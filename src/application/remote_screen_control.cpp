@@ -320,6 +320,33 @@ bool PairingStore::is_paired(const std::string& token) {
     return false;
 }
 
+bool PairingStore::holds(const std::string& token) const {
+    if (token.empty()) {
+        return false;
+    }
+    std::lock_guard<std::mutex> lock(mutex_);
+    return std::any_of(tokens_.begin(), tokens_.end(),
+                       [&token](const std::string& t) { return equal_secret(t, token); });
+}
+
+bool PairingStore::revoke(const std::string& token) {
+    if (token.empty()) {
+        return false;
+    }
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto it = std::find_if(tokens_.begin(), tokens_.end(),
+                                 [&token](const std::string& t) { return equal_secret(t, token); });
+    if (it == tokens_.end()) {
+        return false;
+    }
+    tokens_.erase(it);
+    if (persist_.save_tokens) {
+        persist_.save_tokens(tokens_);
+    }
+    spdlog::info("[RemoteScreen] Forgot one paired browser");
+    return true;
+}
+
 void PairingStore::forget_all() {
     std::lock_guard<std::mutex> lock(mutex_);
     tokens_.clear();

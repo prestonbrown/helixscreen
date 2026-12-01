@@ -51,6 +51,21 @@
     });
   }
   function showPair(on) { $("pair").hidden = !on; }
+  function showPin(on) {
+    $("pin").hidden = !on;
+    if (on) $("pin-code").focus();
+  }
+  // A 401 is an unpaired browser, or, with a screen lock PIN set on the printer, a paired
+  // one that has not entered it lately. Resolves to null, so a caller's chain stops.
+  function authRefused(r) {
+    return r.json().catch(function () { return {}; }).then(function (j) {
+      var pin = !!(j && j.reason === "pin_required");
+      showPair(!pin);
+      showPin(pin);
+      return null;
+    });
+  }
+  window.helixAuthRefused = authRefused;
   function fatal(text) {
     var f = $("fatal");
     f.hidden = !text;
@@ -80,6 +95,34 @@
           : "That code did not match.";
       });
     }).catch(function () { $("pair-error").textContent = "Could not reach the printer."; });
+  });
+
+  $("pin-form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var pin = $("pin-code").value.trim();
+    request("api/unlock", { pin: pin }).then(function (r) {
+      $("pin-code").value = "";
+      if (r.ok) {
+        $("pin-error").textContent = "";
+        showPin(false);
+        load();
+        return;
+      }
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        j = j || {};
+        if (r.status === 429) {
+          $("pin-error").textContent = "Too many wrong PINs. Wait " + (j.retry_after || 60) +
+            " seconds and try again.";
+        } else if (r.status === 401 && j.reason === "wrong_pin") {
+          $("pin-error").textContent = "That PIN is not right.";
+        } else if (r.status === 401) {
+          showPin(false);
+          showPair(true);
+        } else {
+          $("pin-error").textContent = "Enter the PIN as digits.";
+        }
+      });
+    }).catch(function () { $("pin-error").textContent = "Could not reach the printer."; });
   });
 
   // --- messages ------------------------------------------------------------------------
@@ -220,8 +263,9 @@
 
   function load() {
     return request("api/layout").then(function (r) {
-      if (r.status === 401) { showPair(true); return null; }
+      if (r.status === 401) return authRefused(r);
       showPair(false);
+      showPin(false);
       if (!r.ok) throw new Error("HTTP " + r.status);
       return r.json();
     }).then(function (j) {
@@ -305,7 +349,7 @@
     var preSig = signature(normPages(JSON.parse(S.baseline).pages), JSON.parse(S.baseline).main_page_index);
     var sentSig = body && body.pages ? signature(normPages(body.pages), num(body.main_page_index, 0)) : "";
     return request(path, body).then(function (r) {
-      if (r.status === 401) { showPair(true); return null; }
+      if (r.status === 401) return authRefused(r);
       if (r.status === 409) { msg("Close the editor on the printer's screen first.", "err"); return null; }
       if (r.status === 404 && path.indexOf("revert") >= 0) { msg("There is nothing to revert.", "warn"); return null; }
       if (r.status === 403) { msg("The printer refused this request. Reload the page and pair again.", "err"); return null; }

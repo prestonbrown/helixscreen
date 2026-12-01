@@ -332,6 +332,9 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
     impl->router.POST("/setup/api/settings/revert", [this](HttpRequest* req, HttpResponse* resp) {
         return setup_api(req, resp, SetupRoute::RevertSettings);
     });
+    impl->router.POST("/setup/api/unlock", [this](HttpRequest* req, HttpResponse* resp) {
+        return setup_api(req, resp, SetupRoute::Unlock);
+    });
 
     impl->server.registerHttpService(&impl->router);
     impl->server.setListenFD(fd);
@@ -501,7 +504,7 @@ int ScreenHttpServer::setup_api(HttpRequest* req, HttpResponse* resp, SetupRoute
         resp->headers["Retry-After"] = "1";
         return static_cast<int>(HTTP_STATUS_SERVICE_UNAVAILABLE);
     }
-    const SetupReply reply = hooks_.web_setup(route, req->body);
+    const SetupReply reply = hooks_.web_setup(route, req->body, req->GetHeader(kPairHeaderName));
     if (!reply.body.empty()) {
         resp->content_type = APPLICATION_JSON;
         resp->body = reply.body;

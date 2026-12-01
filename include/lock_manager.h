@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <cstdint>
 #include <string>
 
 // Forward declaration for test access (defined in tests/unit/test_lock_manager.cpp)
@@ -34,8 +35,19 @@ class LockManager {
     /** Remove the stored PIN and immediately unlock. */
     void remove_pin();
 
-    /** Verify a candidate PIN against the stored hash. */
+    /** Verify a candidate PIN against the stored hash, in time that does not depend
+     *  on where a wrong one differs. */
     bool verify_pin(const std::string& pin) const;
+
+    /**
+     * @brief Moves on every set_pin() and remove_pin()
+     *
+     * Something granted on the strength of the PIN (a Web Setup unlock) records the
+     * epoch and holds only while it is unchanged, so a changed or removed PIN ends it.
+     */
+    uint32_t pin_epoch() const {
+        return pin_epoch_;
+    }
 
     /** Returns true when the screen is currently locked. */
     bool is_locked() const;
@@ -71,6 +83,7 @@ class LockManager {
     std::string pin_hash_;
     bool locked_ = false;
     bool auto_lock_ = false;
+    uint32_t pin_epoch_ = 0;
 
     static constexpr int kMinPinLength = 4;
     static constexpr int kMaxPinLength = 6;

@@ -20,6 +20,7 @@ class RemoteScreenManager;
 class ScreenFrameStore;
 namespace web_setup {
 class LayoutEndpoint;
+class PinGate;
 class SettingsEndpoint;
 } // namespace web_setup
 
@@ -55,6 +56,12 @@ class RemoteScreenService {
     }
     /// Start, stop or reconfigure the server to match the settings.
     void apply_settings();
+
+    /// One Web Setup API request whose pairing and cross-site checks passed: the lock
+    /// PIN's gate, then the layout or settings endpoint. UI thread; the server's
+    /// thread reaches it through run_web_setup()'s handoff.
+    SetupReply answer_web_setup(SetupRoute route, const std::string& body,
+                                const std::string& pair_token);
     void shutdown();
 
     /// The periodic work: release a gone viewer's buffers and a press nobody
@@ -83,7 +90,8 @@ class RemoteScreenService {
     /// LVGL has sampled it.
     bool apply_touch(const TouchEvent& e);
     /// HTTP thread: run a Web Setup API request on the UI thread and wait for its answer.
-    SetupReply run_web_setup(SetupRoute route, const std::string& body);
+    SetupReply run_web_setup(SetupRoute route, const std::string& body,
+                             const std::string& pair_token);
 
     std::shared_ptr<ScreenFrameStore> store_;
     std::unique_ptr<ScreenHttpServer> server_;
@@ -94,6 +102,8 @@ class RemoteScreenService {
     std::unique_ptr<web_setup::LayoutEndpoint> web_setup_;
     /// Web Setup's settings routes; UI thread only.
     std::unique_ptr<web_setup::SettingsEndpoint> web_settings_;
+    /// The lock PIN in front of every Web Setup route. UI thread.
+    std::unique_ptr<web_setup::PinGate> pin_gate_;
     TouchSession touch_session_;
     /// Read by HTTP handlers; false before the server stops so a waiting touch returns.
     std::atomic<bool> serving_{false};

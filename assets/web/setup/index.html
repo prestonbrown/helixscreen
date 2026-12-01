@@ -80,6 +80,15 @@
     <button type="submit" class="primary">Pair</button>
   </form>
 </div>
+<div id="pin" hidden>
+  <form id="pin-form">
+    <h1>Enter the screen lock PIN</h1>
+    <div>This printer's screen is locked with a PIN. Enter it to change the printer's setup from this browser.</div>
+    <input id="pin-code" type="password" inputmode="numeric" autocomplete="off" maxlength="16" pattern="[0-9]{1,16}" required>
+    <div id="pin-error"></div>
+    <button type="submit" class="primary">Unlock</button>
+  </form>
+</div>
 <div id="zoom" hidden><img id="zoomImg" alt="The printer's screen"></div>
 <div id="fatal" hidden></div>
 

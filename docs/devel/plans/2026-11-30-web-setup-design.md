@@ -289,6 +289,49 @@ The page gets a **Settings** tab beside **Layout**: the three groups, each secti
 toggles, sliders with the unit, dropdowns. Changes batch locally and go out on **Apply**,
 with **Revert** beside it, the same pattern as the layout editor.
 
+**The lock PIN.** A paired browser keeps its token for a year, and pairing proves only that
+someone once read the code off the screen. When the device has a screen-lock PIN
+(`LockManager::has_pin()`), every `setup/api` route, reads included, also needs the PIN:
+`src/application/web_setup_pin.cpp#PinGate` answers 401 `{"reason":"pin_required"}` unless the
+request's pair token holds a live unlock. `POST setup/api/unlock` `{"pin":"<digits>"}` grants
+one, checked with `LockManager::verify_pin` on the UI thread through the same handoff as every
+other route. The page shows a PIN prompt on `pin_required` (both tabs) and retries. No PIN
+set: nothing changes.
+
+Threat check, the lock PIN:
+- Who may call: only a paired browser (the token check in `setup_api` runs first) passing the
+  POST cross-site rules, so a DNS-rebound or cross-site page reaches neither the unlock nor
+  the routes behind it. The unlock is keyed by that pair token and held in memory only.
+- How long: 15 minutes with no request (`kUnlockIdle`), 2 hours at most (`kUnlockMax`): one
+  editing session, not the year a token lives. Ended at once by a changed or removed PIN
+  (`LockManager::pin_epoch()` moves on every `set_pin` and `remove_pin`, and the unlock holds
+  only while it is the one it was granted under), Forget Paired Browsers, and the server
+  stopping.
+- Guessing: 5 wrong PINs per token per minute, then 429 with `retry_after` and the PIN left
+  unchecked; 20 per minute over all browsers, so eight paired browsers cannot share out
+  more. A token's 10th wrong PIN since its last right one, however spread over windows,
+  unpairs it (`PairingStore::revoke`, saved as Forget saves): further guesses need the code
+  read off the screen again, and no token can hold the 20-a-minute total full for long and
+  lock the owner's own browser out with 429s. What the gate counts for a token goes when it
+  is no longer paired, and a refused try creates no entry. The counts are the gate's own: the device's lock screen (`LockManager::try_unlock`)
+  keeps no count here and is never slowed by a browser. A body that is not a PIN (not a
+  string, empty, over `kMaxPinChars` = 16, not digits) is 400 and uncounted; the 32 KB body
+  cap applies as on every route.
+- Leaks: the PIN is never logged, put in a URL (a POST body only) or answered back; the logs
+  say only that a paired browser gave a wrong or right PIN. `verify_pin` compares the digests
+  with `helix::secret_equal` (`include/core/secret_compare.h`), no early exit.
+- Every route is gated: `RemoteScreenService::answer_web_setup` asks the gate before either
+  endpoint for every route but the unlock, and a test walks every `SetupRoute` to hold that.
+- Known limits, out of scope:
+  - The PIN is stored as an unsalted SHA-256 of 4 to 6 digits, so anyone who can read
+    `settings.json` recovers it offline in moments. The gate defends the network path, not
+    the file.
+  - With remote control on, a paired browser drives the device's own touchscreen, Settings
+    included, whenever the screen is not locked; the PIN gates Web Setup's API, not taps.
+  - The lock screen's keypad (`LockManager::try_unlock`) has no attempt limit, so a browser
+    with control can guess the lock screen's PIN through taps. Both are raised with Preston
+    outside this change.
+
 **Phase 3: structured settings**, one endpoint each, each reusing its manager's own
 load/validate/save: macro buttons, theme editor (themes as shareable files), material temps
 and Z offset by material, print cost, printer manager (API keys write-only), hardware role

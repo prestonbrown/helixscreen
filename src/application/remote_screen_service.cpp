@@ -24,6 +24,7 @@
 #include "remote_screen_webcam.h"
 #include "screen_secrets.h"
 #include "web_setup_layout.h"
+#include "web_setup_pin.h"
 #include "web_setup_settings.h"
 
 #include <spdlog/spdlog.h>
@@ -166,6 +167,9 @@ void RemoteScreenService::init(RemoteScreenManager* screens) {
         if (web_settings_) {
             web_settings_->forget_revert();
         }
+        if (pin_gate_) {
+            pin_gate_->forget();
+        }
     });
     settings.set_remote_input_check(
         [] { return remote::RemotePointer::instance().owns(lv_indev_active()); });
@@ -249,14 +253,17 @@ void RemoteScreenService::apply_server() {
     hooks.apply_touch = [this](const TouchEvent& e) { return apply_touch(e); };
     hooks.pairing = pairing_;
     hooks.pair_code_shown = [this] { return pair_code_shown_.load(); };
-    hooks.web_setup = [this](SetupRoute route, const std::string& body) {
-        return run_web_setup(route, body);
+    hooks.web_setup = [this](SetupRoute route, const std::string& body, const std::string& token) {
+        return run_web_setup(route, body, token);
     };
     if (!web_setup_) {
         web_setup_ = make_web_setup();
     }
     if (!web_settings_) {
         web_settings_ = make_web_settings();
+    }
+    if (!pin_gate_) {
+        pin_gate_ = std::make_unique<web_setup::PinGate>(web_setup::app_pin_env(pairing_));
     }
 
     ScreenServerConfig cfg;
@@ -320,6 +327,9 @@ void RemoteScreenService::stop_server() {
     if (web_settings_) {
         web_settings_->forget_revert();
     }
+    if (pin_gate_) {
+        pin_gate_->forget();
+    }
     RemoteScreenSettingsManager::instance().set_control_active(false);
     if (remote::RemotePointer::instance().pressed()) {
         auto& ptr = remote::RemotePointer::instance();
@@ -374,25 +384,40 @@ bool RemoteScreenService::apply_touch(const TouchEvent& e) {
     }) == remote::RemotePointer::WaitResult::Sampled;
 }
 
-SetupReply RemoteScreenService::run_web_setup(SetupRoute route, const std::string& body) {
+SetupReply RemoteScreenService::answer_web_setup(SetupRoute route, const std::string& body,
+                                                 const std::string& pair_token) {
+    if (!serving_.load() || !pin_gate_) {
+        return {503, {}};
+    }
+    // With a lock PIN set, every route but the unlock itself needs a live unlock.
+    if (route == SetupRoute::Unlock) {
+        return pin_gate_->unlock(pair_token, body);
+    }
+    if (auto refused = pin_gate_->check(pair_token)) {
+        return std::move(*refused);
+    }
+    const bool settings_route = route == SetupRoute::GetSettings ||
+                                route == SetupRoute::ApplySettings ||
+                                route == SetupRoute::RevertSettings;
+    if (settings_route && web_settings_) {
+        return web_settings_->handle(route, body);
+    }
+    if (!settings_route && web_setup_) {
+        return web_setup_->handle(route, body);
+    }
+    return {503, {}};
+}
+
+SetupReply RemoteScreenService::run_web_setup(SetupRoute route, const std::string& body,
+                                              const std::string& pair_token) {
     // Shared with the queued work: a request this thread gives up on before the UI
     // thread reaches it is abandoned and never runs, so a 503 means nothing changed.
     auto handoff = std::make_shared<web_setup::RequestHandoff>();
-    ui::queue_update("remote_screen::web_setup", [handoff, route, body] {
+    ui::queue_update("remote_screen::web_setup", [handoff, route, body, pair_token] {
         if (!handoff->begin()) {
             return;
         }
-        auto& self = RemoteScreenService::instance();
-        SetupReply reply{503, {}};
-        const bool settings_route = route == SetupRoute::GetSettings ||
-                                    route == SetupRoute::ApplySettings ||
-                                    route == SetupRoute::RevertSettings;
-        if (self.serving_.load() && settings_route && self.web_settings_) {
-            reply = self.web_settings_->handle(route, body);
-        } else if (self.serving_.load() && !settings_route && self.web_setup_) {
-            reply = self.web_setup_->handle(route, body);
-        }
-        handoff->finish(std::move(reply));
+        handoff->finish(RemoteScreenService::instance().answer_web_setup(route, body, pair_token));
     });
     // Waited in slices so stop_server(), which joins this thread from the UI thread,
     // is never held for the whole wait by a queue only the UI thread can drain. Work

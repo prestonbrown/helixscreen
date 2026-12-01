@@ -30,7 +30,9 @@ enum class SetupRoute {
     RevertLayout,
     GetSettings,
     ApplySettings,
-    RevertSettings
+    RevertSettings,
+    Unlock, ///< POST setup/api/unlock: the lock PIN, when one is set (web_setup::PinGate)
+    Count   ///< Not a route: how many there are, for walking them all
 };
 
 /// A Web Setup API answer: the HTTP status and, when not empty, a JSON body.
@@ -70,9 +72,11 @@ struct ScreenServerHooks {
     /// True while the pairing code is on the device's display. POST pair accepts a
     /// code only then; null refuses every pairing.
     std::function<bool()> pair_code_shown;
-    /// Answer a Web Setup API request whose auth already passed. Blocks until the
-    /// UI thread has answered or given up. Null answers 503.
-    std::function<SetupReply(SetupRoute, const std::string& body)> web_setup;
+    /// Answer a Web Setup API request whose pairing and cross-site checks passed, with
+    /// the pair token it was made with (the lock PIN unlocks one token). Blocks until
+    /// the UI thread has answered or given up. Null answers 503.
+    std::function<SetupReply(SetupRoute, const std::string& body, const std::string& pair_token)>
+        web_setup;
 };
 
 /**
