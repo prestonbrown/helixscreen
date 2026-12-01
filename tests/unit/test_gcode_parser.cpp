@@ -1415,9 +1415,11 @@ TEST_CASE("GCodeParser - a T with parameters or in lower case is a tool change",
     parser.parse_line("T1 X5");
     parser.parse_line("t2");
     parser.parse_line("T3X1");
+    parser.parse_line("N10 T4");
+    parser.parse_line("T5.5");
     parser.parse_line("G1 X10 Y10 E1");
     auto file = parser.finalize();
-    CHECK(file.tools_used_indices == std::set<int>{0, 1, 2});
+    CHECK(file.tools_used_indices == std::set<int>{0, 1, 2, 3, 4});
 }
 
 TEST_CASE("tool_index_for_line - a tool change may carry Klipper macro parameters",
@@ -1434,8 +1436,13 @@ TEST_CASE("tool_index_for_line - a tool change may carry Klipper macro parameter
     CHECK(tool_index_for_line("t1") == 1);
     CHECK(tool_index_for_line("t0 PURGE_LENGTH=1") == 0);
 
-    // A glued suffix is another command; a comment is not a command.
-    CHECK(tool_index_for_line("T0X1") == -1);
+    // Klipper splits the line at letters and skips a line number.
+    CHECK(tool_index_for_line("T0X1") == 0);
+    CHECK(tool_index_for_line("N10 T1") == 1);
+
+    // A number that does not end at a letter or blank is another command; a
+    // comment is not a command.
+    CHECK(tool_index_for_line("T0.5") == -1);
     CHECK(tool_index_for_line("TURN_OFF_HEATERS") == -1);
     CHECK(tool_index_for_line("; T0 PURGE_LENGTH=1") == -1);
 

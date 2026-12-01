@@ -2943,6 +2943,54 @@
       "blocks": true
     },
     {
+      "name": "a T with a letter glued after its number is a tool change",
+      "gcode": "G28\nG1 X10 Y10 Z0.2 F3000\nG1 X20 Y10 E1.0\n;LAYER_CHANGE\n;Z:0.4\nT0\nG1 X15 Y15\nT1X1\nG92 E0\nG1 X20 Y20 E1.0\n; filament used [mm] = 400.00, 900.00\n; filament used [g] = 1.20, 2.70\n",
+      "filaments": [
+        0,
+        1
+      ],
+      "sent": {
+        "commanded_tools": [
+          0,
+          1
+        ],
+        "manual_change_tools": [],
+        "tool_select_macros": false
+      },
+      "blocks": true
+    },
+    {
+      "name": "a T after a line number is a tool change",
+      "gcode": "G28\nG1 X10 Y10 Z0.2 F3000\nG1 X20 Y10 E1.0\n;LAYER_CHANGE\n;Z:0.4\nN10 T0\nG1 X15 Y15\nN11 T1\nG92 E0\nG1 X20 Y20 E1.0\n; filament used [mm] = 400.00, 900.00\n; filament used [g] = 1.20, 2.70\n",
+      "filaments": [
+        0,
+        1
+      ],
+      "sent": {
+        "commanded_tools": [
+          0,
+          1
+        ],
+        "manual_change_tools": [],
+        "tool_select_macros": false
+      },
+      "blocks": true
+    },
+    {
+      "name": "a T with a decimal is another command",
+      "gcode": "G28\nG1 X10 Y10 Z0.2 F3000\nG1 X20 Y10 E1.0\n;LAYER_CHANGE\n;Z:0.4\nT0.5\nG1 X15 Y15\nG92 E0\nG1 X20 Y20 E1.0\n; filament used [mm] = 400.00, 900.00\n; filament used [g] = 1.20, 2.70\n",
+      "filaments": [
+        0,
+        1
+      ],
+      "sent": {
+        "commanded_tools": [],
+        "manual_change_tools": [],
+        "tool_select_macros": false
+      },
+      "blocks": true
+    },
+    {
       "name": "SELECT_TOOL selects a tool by macro",
       "gcode": "G28\nG1 X10 Y10 Z0.2 F3000\nG1 X20 Y10 E1.0\n;LAYER_CHANGE\n;Z:0.4\nSELECT_TOOL T=1\nG92 E0\nG1 X20 Y20 E1.0\n; filament used [mm] = 400.00, 900.00\n; filament used [g] = 1.20, 2.70\n",
       "filaments": [
