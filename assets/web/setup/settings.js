@@ -288,6 +288,14 @@
           bad.forEach(function (k) { if (rows[k]) rows[k].el.classList.add("bad"); });
         });
       }
+      if (r.status === 409) {
+        // A bound list (macros, sound themes, savers) changed since this page read it:
+        // an index would name another entry now.
+        return r.json().catch(function () { return {}; }).then(function (j) {
+          msg("A list on the printer changed since this page loaded, so nothing was applied. Reload the page and pick again.", "err");
+          if (j && typeof j.key === "string" && rows[j.key]) rows[j.key].el.classList.add("bad");
+        });
+      }
       if (!r.ok) { msg("The printer answered " + r.status + ".", "err"); return; }
       return r.json().then(function (j) {
         var back = (j && j.values) || {};
