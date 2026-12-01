@@ -38,13 +38,21 @@ void apply_spool_spin(AmsSlotData* data) {
         lv_subject_get_int(printer.motion_state().get_live_extruder_velocity_subject());
     in.animations_enabled = DisplaySettingsManager::instance().get_animations_enabled();
     in.reduced_effects = helix::ui::reduced_effects();
+    if (const int motion = int_of(ams.get_path_lane_motion_subject(), -1); motion >= 0) {
+        in.motion_lane = motion / 3;
+        in.motion = static_cast<LaneMotion>(motion % 3);
+    }
     helix::ui::ams_lane_spool_set_spin(data->lane_spool, helix::ui::decide_spool_spin(in));
 }
 
-// What else turns the spool: the print, its flow and the animations setting.
+// What else turns the spool: the print, its flow, a lane the unit moves and the animations
+// setting.
 void observe_slot_spin(AmsSlotData* data) {
     lv_obj_t* obj = data->container;
     const auto respin = [](lv_obj_t* o, int /*value*/) { apply_spool_spin(get_slot_data(o)); };
+    AmsState& ams = AmsState::instance();
+    data->lane_motion_observer =
+        observe<int>(ams.get_path_lane_motion_subject(), obj, respin, ams.get_subjects_lifetime());
     PrinterState& printer = get_printer_state();
     const SubjectLifetime printer_subjects = printer.get_subjects_lifetime();
     // RAW_PRINT_STATE_OK: wakes the same decision, which reads the job state above

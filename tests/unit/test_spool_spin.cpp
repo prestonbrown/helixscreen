@@ -128,6 +128,30 @@ TEST_CASE("spool spin: an unload spins the current lane fast and backward", "[sp
     CHECK(decide_spool_spin(moving(3, 1, 3, AmsAction::UNLOADING)) == kStill);
 }
 
+TEST_CASE("spool spin: the lane the unit moves turns, with or without an operation",
+          "[spool_spin][ace_motion]") {
+    const auto with_motion = [](SpoolSpinInput in, int lane, helix::LaneMotion motion) {
+        in.motion_lane = lane;
+        in.motion = motion;
+        return in;
+    };
+    // A spool staged while AFC is idle: only that lane, paying out.
+    CHECK(decide_spool_spin(with_motion(moving(3, 0, -1, AmsAction::IDLE), 3,
+                                        helix::LaneMotion::TowardHub)) == kLoad);
+    CHECK(decide_spool_spin(with_motion(moving(0, 0, -1, AmsAction::IDLE), 3,
+                                        helix::LaneMotion::TowardHub)) == kStill);
+    // An eject reads as an unload, but it is the ejected lane that winds back, not the loaded one.
+    CHECK(decide_spool_spin(with_motion(moving(3, 0, -1, AmsAction::UNLOADING), 3,
+                                        helix::LaneMotion::TowardUnit)) == kUnload);
+    CHECK(decide_spool_spin(with_motion(moving(0, 0, -1, AmsAction::UNLOADING), 3,
+                                        helix::LaneMotion::TowardUnit)) == kStill);
+    // A printing lane keeps its slow turn while another lane stages.
+    CHECK(decide_spool_spin(with_motion(printing_lane(1), 3, helix::LaneMotion::TowardHub))
+              .direction == 1);
+    // Motion cleared: the lane stands still again.
+    CHECK(decide_spool_spin(moving(3, 0, -1, AmsAction::IDLE)) == kStill);
+}
+
 TEST_CASE("spool spin: a load during a print wins over the print's slow turn", "[spool_spin]") {
     auto in = moving(3, 1, 3, AmsAction::LOADING);
     in.printing = true;

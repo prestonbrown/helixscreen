@@ -45,6 +45,13 @@ float load_feed_mm_s(int velocity_centimm) {
 SpoolSpin decide_spool_spin(const SpoolSpinInput& in) {
     if (!in.animations_enabled || in.reduced_effects)
         return {};
+    const bool lane_moves = in.motion_lane >= 0 && in.motion != LaneMotion::None;
+    if (lane_moves && in.lane == in.motion_lane)
+        return {static_cast<int8_t>(in.motion == LaneMotion::TowardHub ? 1 : -1),
+                spool_spin_step_ms(load_feed_mm_s(in.extruder_velocity_centimm))};
+    const bool operation = in.action == AmsAction::LOADING || in.action == AmsAction::UNLOADING;
+    if (lane_moves && operation)
+        return {};
     if (in.action == AmsAction::LOADING) {
         const int moving = in.target_slot >= 0 ? in.target_slot : in.current_slot;
         return in.lane == moving

@@ -46,6 +46,7 @@ struct AmsSlotData {
     ObserverGuard print_state_observer;        ///< Spool spin: printing or not
     ObserverGuard extruder_velocity_observer;  ///< Spool spin: paced by flow
     ObserverGuard animations_enabled_observer; ///< Spool spin: the setting turns it off
+    ObserverGuard lane_motion_observer;        ///< Spool spin: a lane the unit moves
     ObserverGuard slots_version_observer;      ///< Spool table renumber -> badge number
 
     // Lifetime tokens paired with the observers that bind per-backend subjects
