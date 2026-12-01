@@ -196,7 +196,7 @@ struct LinearHubFrame {
     int32_t hub_box_w = 0; // the HUB box's drawn width
     // The hub stands on its lanes' bus where the bus crosses its center, drawn in the unit's
     // perspective: its top and bottom edges run at the bus's slope (hub_slope, 0 when level),
-    // the box as much taller than a level one as its label rises across it (hub_face_height()).
+    // its label and buffer meter sheared onto that face (draw_sheared()).
     bool hub_on_bus = false;
     float hub_slope = 0.0f;
     // HUB with the bypass hidden: hub and buffer stacked upward from the
@@ -337,9 +337,6 @@ HubBoxExtras hub_section_extras(const FilamentPathData& data, const BaseGeometry
 lv_area_t hub_box_drawn_area(const FilamentPathData& data, const BaseGeometry& g,
                              const LinearHubFrame& f);
 
-/// The height of a hub @p hub_h tall when level, drawn on a bus at @p slope: taller by as much
-/// as its upright label rises across its width, so the label keeps a level box's room.
-int32_t hub_face_height(const FilamentPathData& data, int32_t hub_h, float slope);
 /// The highest a HUB on its lanes' bus stands its top: its center on the bus, every lane
 /// dropping its full length (pathgeo::merge_bus_y_at() at hub_junction_drop()).
 float hub_bus_top(const FilamentPathData& data, const LinearHubFrame& f,

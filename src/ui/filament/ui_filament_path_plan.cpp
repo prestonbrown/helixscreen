@@ -903,8 +903,6 @@ LinearHubFrame compute_linear_hub_frame(const FilamentPathData& data, const Base
     // takes its lanes' drops into its top.
     f.hub_on_bus = c.hub_unit;
     f.hub_slope = c.hub_unit ? pg::merge_bus_slope(bus_in, bus_n) : 0.0f;
-    if (c.hub_unit)
-        f.hub_h = hub_face_height(data, f.hub_h, f.hub_slope);
     bool risen = false;
     const int32_t hub_top = choose_hub_top(c, art, bus_in, bus_n, risen);
     set_hub_top(f, hub_top);

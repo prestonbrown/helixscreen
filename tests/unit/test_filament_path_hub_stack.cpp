@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <cmath>
 #include <utility>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -1073,4 +1074,38 @@ TEST_CASE_METHOD(HubStackFixture,
         CAPTURE(i);
         CHECK(f.hub_bus[i].pts[0].y == outlet_y);
     }
+}
+
+TEST_CASE("draw_sheared draws each column once, clipped to it and dropped by the slope",
+          "[filament-path][hub-stack]") {
+    lv_layer_t layer{};
+    layer._clip_area = {0, 0, 199, 199};
+    struct Column {
+        lv_area_t clip;
+        int32_t dy;
+    };
+    std::vector<Column> cols;
+    // Columns 90..110 about x=100, rows 50..60, falling 0.25 px per px to the right.
+    draw_sheared(&layer, 90, 110, 50, 60, 100, 0.25f,
+                 [&](int32_t dy) { cols.push_back({layer._clip_area, dy}); });
+    REQUIRE(cols.size() == 21);
+    int32_t wrong_x = -1;
+    for (size_t i = 0; i < cols.size() && wrong_x < 0; ++i) {
+        const int32_t x = 90 + (int32_t)i;
+        const int32_t dy = (int32_t)std::lround(0.25f * (float)(x - 100));
+        const Column& c = cols[i];
+        if (!(c.dy == dy && c.clip.x1 == x && c.clip.x2 == x && c.clip.y1 == 50 + dy &&
+              c.clip.y2 == 60 + dy))
+            wrong_x = x;
+    }
+    CHECK(wrong_x == -1);
+    // The far columns drop by the slope across half the width.
+    CHECK((cols.front().dy == -3 && cols.back().dy == 3));
+    // The caller's clip comes back, and a column outside it is skipped.
+    CHECK((layer._clip_area.x1 == 0 && layer._clip_area.y2 == 199));
+    layer._clip_area = {95, 0, 199, 199};
+    cols.clear();
+    draw_sheared(&layer, 90, 110, 50, 60, 100, 0.25f,
+                 [&](int32_t dy) { cols.push_back({layer._clip_area, dy}); });
+    CHECK(cols.size() == 16);
 }

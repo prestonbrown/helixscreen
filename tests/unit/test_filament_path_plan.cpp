@@ -2546,7 +2546,11 @@ TEST_CASE_METHOD(LVGLTestFixture,
         w, helix::ui::path_view_scale(H, helix::ui::kPathTubeLimits));
     ui_filament_path_canvas_set_buffer_info(w, true, 0);
     ui_filament_path_canvas_set_offpage_units(w, 2, false, 3, false);
-    ui_filament_path_canvas_set_hub_callback(w, [](lv_point_t, void*) {}, nullptr);
+    static int hub_taps;
+    static int buffer_taps;
+    hub_taps = buffer_taps = 0;
+    ui_filament_path_canvas_set_hub_callback(w, [](lv_point_t, void*) { ++hub_taps; }, nullptr);
+    ui_filament_path_canvas_set_buffer_callback(w, [](void*) { ++buffer_taps; }, nullptr);
     // The unit's edge steps down to the right, as a unit drawn in perspective, its lowest point
     // 60 px under the top of a row of four 100 px slots.
     lv_obj_t* grid = lv_obj_create(test_screen());
@@ -2571,19 +2575,45 @@ TEST_CASE_METHOD(LVGLTestFixture,
     const BaseGeometry g = compute_base_geometry(w, d);
     CHECK(area_eq(d->hits.hub, hub_box_drawn_area(*d, g, f)));
 
-    // The buffer's meter in the sheared box stays inside its sloped edges.
+    // The buffer's meter shears with the face: its tap target spans the face's full height at
+    // both of the meter's ends, inside the box's tap target.
     REQUIRE(f.buffer_in_hub);
     REQUIRE(d->hits.buffer_valid);
     {
         const lv_area_t& m = d->hits.buffer;
         const float cx = (float)(d->hits.hub.x1 + d->hits.hub.x2) / 2.0f;
+        REQUIRE(f.hub_slope * (float)(m.x2 - m.x1) > 3.0f);
         for (const int32_t x : {m.x1, m.x2}) {
             CAPTURE(x, m.y1, m.y2);
             const float top = (float)(f.hub_y - f.hub_h / 2) + f.hub_slope * ((float)x - cx);
             const float bottom = (float)(f.hub_y + f.hub_h / 2) + f.hub_slope * ((float)x - cx);
-            CHECK((float)m.y1 >= top - 1.0f);
-            CHECK((float)m.y2 <= bottom + 1.0f);
+            CHECK((float)m.y1 <= top + 1.0f);
+            CHECK((float)m.y2 >= bottom - 1.0f);
         }
+        CHECK(m.y1 >= d->hits.hub.y1);
+        CHECK(m.y2 <= d->hits.hub.y2);
+    }
+    {
+        // A tap on the meter's sheared middle opens the buffer; one on the gear at the face's
+        // right end opens the hub's menu.
+        const lv_area_t m = d->hits.buffer;
+        const lv_area_t hub = d->hits.hub;
+        const float cx = (float)(hub.x1 + hub.x2) / 2.0f;
+        const auto on_face = [&](int32_t x) {
+            return (int32_t)std::lround((float)f.hub_y + f.hub_slope * ((float)x - cx));
+        };
+        UITest::init(test_screen());
+        const int32_t mx = (m.x1 + m.x2) / 2;
+        REQUIRE(UITest::click_at(mx, on_face(mx)));
+        process_lvgl(20);
+        CHECK(buffer_taps == 1);
+        CHECK(hub_taps == 0);
+        const int32_t gx = hub.x2 - 8;
+        REQUIRE(UITest::click_at(gx, on_face(gx)));
+        process_lvgl(20);
+        CHECK(hub_taps == 1);
+        CHECK(buffer_taps == 1);
+        UITest::cleanup();
     }
 
     static PathPlan plan;
@@ -2847,7 +2877,7 @@ TEST_CASE("FilamentPath: a hub stands on its bus as high as the bus runs: the dr
     }
 }
 
-TEST_CASE("FilamentPath: a hub takes its bus's whole slant, taller by its upright label's rise",
+TEST_CASE("FilamentPath: a hub takes its bus's whole slant at the level box's height",
           "[filament-path][plan][bus]") {
     const int32_t step = GENERATE(0, 12, 30);
     CAPTURE(step);
@@ -2858,15 +2888,10 @@ TEST_CASE("FilamentPath: a hub takes its bus's whole slant, taller by its uprigh
     for (int i = 0; i < 4; ++i)
         starts[i] = {f.hub_bus[i].pts[0].x, f.hub_bus[i].pts[0].y};
     const float bus = pg::merge_bus_slope(starts, 4);
-    const int32_t label_w = helix::ui::text_width("HUB", &noto_sans_12);
-    const int32_t font_h = lv_font_get_line_height(&noto_sans_12);
-    CAPTURE(bus, f.hub_slope, label_w, font_h, f.hub_h, level.f.hub_h);
+    CAPTURE(bus, f.hub_slope, f.hub_h, level.f.hub_h);
     CHECK(f.hub_slope == Catch::Approx(bus));
-    // As much taller than the level box as the label rises across its width: the label keeps
-    // the level box's room above and below it at its corners.
-    CHECK(f.hub_h == level.f.hub_h + (int32_t)std::ceil(std::fabs(bus) * (float)label_w));
-    CHECK((float)(f.hub_h - font_h) >=
-          std::fabs(f.hub_slope) * (float)label_w + (float)(level.f.hub_h - font_h) - 1e-3f);
+    // Its label shears with the face, so the box needs no extra height for it.
+    CHECK(f.hub_h == level.f.hub_h);
 }
 
 TEST_CASE("FilamentPath: a lone lane turns along the bus to the trunk, filleted, never kinked",

@@ -1584,17 +1584,31 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     // A path a pixel or two past the foot still shows whole (the fit's slack).
     if (!smallest)
         CHECK(lv_area_get_height(&cc) >= need - 2);
-    // The hub stands clear of every lane's number.
+    // The hub stands clear of every lane's number: under each badge, the top edge of its face,
+    // which runs at the bus's slope down from the box's high corner.
     auto* cd = helix::ui::fpath::get_data(canvas);
     REQUIRE((cd != nullptr && cd->hits.hub_valid));
+    const float hub_slope = helix::ui::fpath::compute_linear_hub_frame(
+                                *cd, helix::ui::fpath::compute_base_geometry(canvas, cd))
+                                .hub_slope;
+    const lv_area_t& hub = cd->hits.hub;
+    const auto face_top = [&](int32_t x) {
+        const int32_t high_x = hub_slope > 0.0f ? hub.x1 : hub.x2;
+        return (float)hub.y1 + hub_slope * (float)(x - high_x);
+    };
     for (int i = 0; i < 4; ++i) {
         lv_obj_t* badge = ui_ams_slot_get_status_badge(slot(i));
         if (!badge || lv_obj_is_hidden(badge))
             continue;
         lv_area_t ba;
         lv_obj_get_coords(badge, &ba);
-        CAPTURE(i, ba.y2, cd->hits.hub.y1);
-        CHECK(ba.y2 < cd->hits.hub.y1);
+        const int32_t x1 = LV_MAX(ba.x1, hub.x1);
+        const int32_t x2 = LV_MIN(ba.x2, hub.x2);
+        if (x1 > x2)
+            continue;
+        const float top = std::min(face_top(x1), face_top(x2));
+        CAPTURE(i, ba.y2, ba.x1, ba.x2, hub.x1, hub.x2, hub.y1, hub_slope, top);
+        CHECK((float)ba.y2 < top);
     }
     if (!smallest)
         return;

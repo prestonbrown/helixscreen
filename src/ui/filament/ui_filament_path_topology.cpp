@@ -628,8 +628,26 @@ void draw_hub_section(const RenderCtx& ctx, const LinearHubFrame& f) {
                  hub_border_final, hub_section_label(*data), hub_opa,
                  /*interactive=*/hub_section_interactive(*data), &extras);
     if (f.buffer_in_hub && lv_area_get_width(&extras.slot) > 0) {
-        draw_hub_buffer_glyph(ctx, extras.slot);
-        data->hits.buffer = extras.slot;
+        // On the box's face, sheared with it; a tap anywhere over it opens the buffer.
+        const lv_area_t& slot = extras.slot;
+        lv_area_t hit = slot;
+        if (hub_shear_reach_px(extras.slope, extras.box.x2 - extras.box.x1) > 0) {
+            draw_sheared(ctx.layer, slot.x1, slot.x2, slot.y1, slot.y2, extras.face_cx,
+                         extras.slope, [&](int32_t dy) {
+                             lv_area_t at = slot;
+                             lv_area_move(&at, 0, dy);
+                             draw_hub_buffer_glyph(ctx, at);
+                         });
+            const int32_t a =
+                (int32_t)std::lround(extras.slope * (float)(slot.x1 - extras.face_cx));
+            const int32_t b =
+                (int32_t)std::lround(extras.slope * (float)(slot.x2 - extras.face_cx));
+            hit.y1 += LV_MIN(a, b);
+            hit.y2 += LV_MAX(a, b);
+        } else {
+            draw_hub_buffer_glyph(ctx, slot);
+        }
+        data->hits.buffer = hit;
         data->hits.buffer_valid = true;
     }
 

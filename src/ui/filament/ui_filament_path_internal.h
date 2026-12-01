@@ -597,10 +597,12 @@ struct HubBoxExtras {
     /// box's right end instead.
     int32_t max_right = INT32_MAX;
     /// The box's top and bottom edges run at this slope about its center (a parallelogram in
-    /// the unit's perspective); 0 draws the plain rounded box. The label stays upright.
+    /// the unit's perspective); 0 draws the plain rounded box. Its label lies on that face,
+    /// sheared with it (draw_sheared()).
     float slope = 0.0f;
-    lv_area_t slot{}; ///< out: the slot's area
-    lv_area_t box{};  ///< out: the box drawn (its bounds when sheared), without an outside gear
+    lv_area_t slot{};    ///< out: the slot's area, level; drawn sheared about the box's center
+    int32_t face_cx = 0; ///< out: the column the face shears about
+    lv_area_t box{};     ///< out: the box drawn (its bounds when sheared), without an outside gear
     int32_t gear_right = 0; ///< out: the right edge of what was drawn, the gear included
 };
 
@@ -610,6 +612,26 @@ struct HubBoxExtras {
 inline int32_t hub_shear_reach_px(float slope, int32_t width) {
     const float reach = std::fabs(slope) * (float)(width / 2);
     return reach >= 0.5f ? (int32_t)std::ceil(reach) : 0;
+}
+
+/// Draws what @p draw draws sheared onto a face at @p slope about column @p cx: one column at a
+/// time across [@p x1, @p x2], each clipped to rows [@p y1, @p y2] moved by the face's drop there
+/// and drawn by @p draw(dy) with everything it draws moved down by dy. LVGL's software renderer
+/// has no skew, so this is the shear: whole pixels a column, crisp at every size.
+template <typename Draw>
+void draw_sheared(lv_layer_t* layer, int32_t x1, int32_t x2, int32_t y1, int32_t y2, int32_t cx,
+                  float slope, Draw&& draw) {
+    const lv_area_t clip = layer->_clip_area;
+    for (int32_t x = x1; x <= x2; ++x) {
+        const int32_t dy = (int32_t)std::lround(slope * (float)(x - cx));
+        const lv_area_t column = {LV_MAX(x, clip.x1), LV_MAX(y1 + dy, clip.y1), LV_MIN(x, clip.x2),
+                                  LV_MIN(y2 + dy, clip.y2)};
+        if (column.x1 > column.x2 || column.y1 > column.y2)
+            continue;
+        layer->_clip_area = column;
+        draw(dy);
+    }
+    layer->_clip_area = clip;
 }
 
 /// Where a hub box stands once its label and gear fit it.

@@ -151,14 +151,6 @@ lv_area_t hub_box_drawn_area(const FilamentPathData& data, const BaseGeometry& g
     return {shape.cx - shape.width / 2, box.y1 - reach, shape.cx + shape.width / 2, box.y2 + reach};
 }
 
-int32_t hub_face_height(const FilamentPathData& data, int32_t hub_h, float slope) {
-    const lv_font_t* font = data.theme.label_font;
-    const int32_t label_w = font ? helix::ui::text_width(hub_section_label(data), font) : 0;
-    // Its upright label rises across its own width with the face; the box grows by as much, so
-    // the label keeps the room a level box gives it.
-    return hub_h + (int32_t)std::ceil(std::fabs(slope) * (float)label_w);
-}
-
 int32_t draw_hub_box(const RenderCtx& ctx, int32_t cx, int32_t cy, int32_t width, int32_t height,
                      lv_color_t bg_color, lv_color_t border_color, const char* label,
                      lv_opa_t bg_opa, bool interactive, HubBoxExtras* extras) {
@@ -267,11 +259,8 @@ int32_t draw_hub_box(const RenderCtx& ctx, int32_t cx, int32_t cy, int32_t width
     // The slot stands at the box's right end, left of a gear inside it, on the sheared face.
     const int32_t slot_right = box_area.x2 - gear_in;
     if (extras) {
-        // Upright, it keeps clear of the sloped edges at both its sides.
-        const int32_t dy = drop_at(slot_right - slot_w / 2);
-        const int32_t inset = sheared ? hub_shear_reach_px(slope, slot_w) : 0;
-        extras->slot = {slot_right - slot_w, box_area.y1 + dy + inset, slot_right,
-                        box_area.y2 + dy - inset};
+        extras->slot = {slot_right - slot_w, box_area.y1, slot_right, box_area.y2};
+        extras->face_cx = cx;
     }
 
     // Label: centered in what the slot and a gear inside the box leave on their left; with
@@ -287,10 +276,18 @@ int32_t draw_hub_box(const RenderCtx& ctx, int32_t cx, int32_t cy, int32_t width
         int32_t font_h = lv_font_get_line_height(font);
         const int32_t right = slot_w > 0 ? slot_right - slot_w : box_area.x2;
         const int32_t left = slot_w > 0 ? box_area.x1 + gear_in : box_area.x1;
-        // Upright, riding the sheared face at its middle.
-        const int32_t dy = drop_at((left + right) / 2);
-        lv_area_t label_area = {left, cy - font_h / 2 + dy, right, cy + font_h / 2 + dy};
-        lv_draw_label(layer, &label_dsc, &label_area);
+        const lv_area_t label_area = {left, cy - font_h / 2, right, cy + font_h / 2};
+        if (!sheared) {
+            lv_draw_label(layer, &label_dsc, &label_area);
+        } else {
+            // On the face, sheared with it.
+            draw_sheared(layer, left, right, label_area.y1, label_area.y2, cx, slope,
+                         [&](int32_t dy) {
+                             lv_area_t at = label_area;
+                             lv_area_move(&at, 0, dy);
+                             lv_draw_label(layer, &label_dsc, &at);
+                         });
+        }
     }
 
     int32_t gear_right = box_area.x2;
