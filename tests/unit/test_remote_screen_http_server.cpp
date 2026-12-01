@@ -8,6 +8,7 @@
 
 #include "../test_helpers/raw_http_client.h"
 #include "../test_helpers/sanitizer_build.h"
+#include "../test_helpers/unique_temp_dir.h"
 #include "jpeg_encode.h"
 #include "remote_screen_control.h"
 #include "remote_screen_http_server.h"
@@ -149,7 +150,7 @@ TEST_CASE("http: info reports w, h and control", "[remote_screen][http]") {
 }
 
 TEST_CASE("http: index serves the page file, 404 when it is missing", "[remote_screen][http]") {
-    const std::string page = "/tmp/helix_remote_screen_page_test.html";
+    const std::string page = helix::test::unique_temp_file("helix_remote_screen_page_test", "html");
     {
         std::ofstream out(page);
         out << "<html>screen</html>";
