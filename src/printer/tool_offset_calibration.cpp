@@ -149,13 +149,6 @@ RunState& run_state() {
     return state;
 }
 
-/// The longest silence inside a live run. The gap between lines is a head's
-/// nozzle heating to purge temperature, the purge, and two measuring passes,
-/// which takes minutes (Z-Mod documents "several minutes" for the whole run).
-/// An estimate, not a measured figure: a run quiet for longer is treated as
-/// aborted.
-constexpr std::chrono::minutes kRunIdleTimeout{15};
-
 /// How long after the completion sentence the stored-position summary may still
 /// arrive. The printer echoes it in the same command, right after the sentence;
 /// the bound only stops a later "T<n>: X=" line from reading as part of it.
@@ -323,7 +316,7 @@ bool report_progress_line(const std::string& line, std::chrono::steady_clock::ti
         }
         return true;
     }
-    if (run.active && now - run.last_line > kRunIdleTimeout) {
+    if (run.active && now - run.last_line > kRunSilenceLimit) {
         run.active = false;
     }
     if (event->kind == ProgressEvent::Kind::Complete) {
@@ -351,8 +344,15 @@ bool report_progress_line(const std::string& line, std::chrono::steady_clock::ti
 }
 
 void end_progress_run() {
-    run_state().active = false;
+    RunState& run = run_state();
+    const bool was_active = run.active;
+    run.active = false;
     abandon_summary("ended with the run");
+    if (was_active && progress_sink()) {
+        ProgressEvent event;
+        event.kind = ProgressEvent::Kind::Ended;
+        progress_sink()(event);
+    }
 }
 
 Procedure resolve_procedure(const PrinterDiscovery& hw) {
