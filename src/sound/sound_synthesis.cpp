@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
@@ -47,6 +48,15 @@ void generate_samples(float* buffer, int num_samples, int sample_rate, Waveform 
         case Waveform::SINE:
             sample = amplitude * std::sin(2.0f * static_cast<float>(M_PI) * phase);
             break;
+
+        case Waveform::NOISE: {
+            thread_local uint32_t state = 0x9E3779B9u; // xorshift32; never zero
+            state ^= state << 13;
+            state ^= state >> 17;
+            state ^= state << 5;
+            sample = amplitude * (static_cast<float>(state >> 8) * (2.0f / 16777216.0f) - 1.0f);
+            break;
+        }
         }
 
         buffer[i] = sample;
@@ -54,6 +64,34 @@ void generate_samples(float* buffer, int num_samples, int sample_rate, Waveform 
         phase += phase_inc;
         phase -= std::floor(phase);
     }
+}
+
+float adsr_level(float attack_ms, float decay_ms, float sustain, float release_ms, bool exp_decay,
+                 float elapsed_ms, float total_ms) {
+    if (attack_ms <= 0 && decay_ms <= 0 && release_ms <= 0)
+        return 1.0f;
+
+    // Fraction of a fall still remaining at progress x: 1 at x=0, 0 at x=1.
+    auto remaining = [exp_decay](float x) {
+        x = std::clamp(x, 0.0f, 1.0f);
+        if (!exp_decay)
+            return 1.0f - x;
+        constexpr float kRate = 5.0f; // about 99% of the fall is done at x=1
+        const float floor = std::exp(-kRate);
+        return (std::exp(-kRate * x) - floor) / (1.0f - floor);
+    };
+
+    const float release_start = total_ms - release_ms;
+    if (elapsed_ms < attack_ms)
+        return elapsed_ms / attack_ms;
+    if (elapsed_ms < attack_ms + decay_ms) {
+        const float x = (decay_ms > 0) ? (elapsed_ms - attack_ms) / decay_ms : 1.0f;
+        return sustain + (1.0f - sustain) * remaining(x);
+    }
+    if (elapsed_ms < release_start)
+        return sustain;
+    const float x = (release_ms > 0) ? (elapsed_ms - release_start) / release_ms : 1.0f;
+    return sustain * remaining(x);
 }
 
 void compute_biquad_coeffs(BiquadFilter& f, FilterType type, float cutoff, float sample_rate) {

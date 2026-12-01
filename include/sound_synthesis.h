@@ -31,6 +31,12 @@ struct BiquadFilter {
 void generate_samples(float* buffer, int num_samples, int sample_rate, Waveform wave, float freq,
                       float amplitude, float duty_cycle, float& phase);
 
+/// ADSR amplitude (0..1) at `elapsed_ms` into a note lasting `total_ms`. Attack
+/// ramps linearly; decay and release fall linearly, or with `exp_decay` along a
+/// normalized exponential that still lands exactly on its target.
+float adsr_level(float attack_ms, float decay_ms, float sustain, float release_ms, bool exp_decay,
+                 float elapsed_ms, float total_ms);
+
 /// Compute biquad coefficients for lowpass or highpass.
 void compute_biquad_coeffs(BiquadFilter& f, FilterType type, float cutoff, float sample_rate);
 

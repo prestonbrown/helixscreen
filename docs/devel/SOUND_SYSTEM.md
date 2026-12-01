@@ -317,7 +317,7 @@ Shipped themes live in `assets/config/sounds/{name}.json`. The parser is lenient
   "version": 1,                    // Required: schema version (currently 1)
 
   "defaults": {                    // Optional: applied when steps omit fields
-    "wave": "square",              // square | saw | triangle | sine
+    "wave": "square",              // square | saw | triangle | sine | noise
     "vel": 0.8,                    // 0.0-1.0 (clamped)
     "env": {                       // ADSR envelope defaults
       "a": 5,                      // Attack time in ms (ramp 0 -> 1.0)
@@ -332,6 +332,10 @@ Shipped themes live in `assets/config/sounds/{name}.json`. The parser is lenient
       "description": "...",        // Optional: documentation only
       "bpm": 140,                  // Optional: enables musical duration notation
       "repeat": 3,                 // Optional: repeat count (default 1)
+      "humanize": {                // Optional: per-play variation
+        "pitch": 0.04,             // each play scales every freq by 1 +/- 4% (0-0.5)
+        "vel": 0.12                // ...and every velocity by 1 +/- 12% (0-0.5)
+      },
 
       "steps": [
         {
@@ -350,8 +354,13 @@ Shipped themes live in `assets/config/sounds/{name}.json`. The parser is lenient
           "pause": 50,             // Silence in ms (clamped to 1-30000)
 
           // === Synthesis params: ===
-          "wave": "square",        // square | saw | triangle | sine
-                                   // Overrides theme default_wave
+          "wave": "square",        // square | saw | triangle | sine | noise
+                                   // Overrides theme default_wave. noise is white
+                                   // noise (ignores freq); buzzers play it as
+                                   // square at the step's freq
+          "output": "speaker",     // Optional: "speaker" (backends that shape
+                                   // waveforms) | "buzzer" (all others); omitted
+                                   // = both. Lets one sound carry a version per output
           "vel": 0.9,              // Velocity/volume 0.0-1.0
                                    // Overrides theme default_velocity
 
@@ -360,7 +369,9 @@ Shipped themes live in `assets/config/sounds/{name}.json`. The parser is lenient
             "a": 5,                // Attack ms
             "d": 40,               // Decay ms
             "s": 0.6,              // Sustain level
-            "r": 80                // Release ms
+            "r": 80,               // Release ms
+            "curve": "exp"         // Optional: decay and release fall
+                                   // exponentially, like a struck object
           },
 
           // === LFO modulation: ===
@@ -376,7 +387,7 @@ Shipped themes live in `assets/config/sounds/{name}.json`. The parser is lenient
             "end": 2400            // End value -- linearly interpolated over step
           },
 
-          // === Filter (SDL backend only): ===
+          // === Filter (speaker backends: SDL, ALSA, PCM pipe, JzPwm): ===
           "filter": {
             "type": "lowpass",     // "lowpass" | "highpass" (biquad, Butterworth Q)
             "cutoff": 800,         // Initial cutoff frequency in Hz
@@ -395,7 +406,8 @@ Shipped themes live in `assets/config/sounds/{name}.json`. The parser is lenient
 - If `dur` is a string, it requires `bpm` to be set on the sound definition. Without `bpm`, string durations resolve to 0.
 - The `pause` field is exclusive with `freq`/`note` -- if `pause` is present, the step becomes a silence gap.
 - All ADSR/LFO/sweep/filter fields are optional at every level. Missing fields use struct defaults (not theme defaults, unless the envelope is entirely omitted).
-- Filter parameters are only sent to backends that return `supports_filter() == true` (currently SDL only).
+- Filters run per voice in `VoiceSlot::render_sample`, so every note-event backend applies them; tick-driven backends (PWM, M300) ignore them.
+- Each play goes through `shape_for_playback` (`include/sound_theme.h`): it picks the steps for the backend's output class and applies `humanize`.
 
 ---
 
@@ -687,7 +699,7 @@ if (SoundManager::instance().is_available()) {
 
 | Theme | File | Sounds | Style |
 |-------|------|--------|-------|
-| **default** | `assets/config/sounds/default.json` | 13 | Balanced, tasteful. Saw waves with filter sweeps for nav, clean square taps. |
+| **default** | `assets/config/sounds/default.json` | 13 | Balanced, tasteful. Saw waves with filter sweeps for nav; a soft noise-and-thump tap on speakers, a clean square tap on buzzers. |
 | **minimal** | `assets/config/sounds/minimal.json` | 7 | Event/alarm sounds only. No UI interaction sounds. |
 | **retro** | `assets/config/sounds/retro.json` | 13 | 8-bit chiptune. Fast arpeggios, narrow duty cycles, game-style chirps. |
 | **miami_vice** | `assets/config/sounds/miami_vice.json` | 13 | Punchy 80s electronic synth. E minor key, staccato square hits, driving rhythm. |

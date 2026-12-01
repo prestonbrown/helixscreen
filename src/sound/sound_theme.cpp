@@ -40,6 +40,8 @@ static Waveform parse_waveform(const std::string& s) {
         return Waveform::TRIANGLE;
     if (s == "sine")
         return Waveform::SINE;
+    if (s == "noise")
+        return Waveform::NOISE;
     spdlog::warn("[SoundTheme] Unknown waveform '{}', defaulting to square", s);
     return Waveform::SQUARE;
 }
@@ -66,6 +68,8 @@ static ADSREnvelope parse_envelope(const json& j, const ADSREnvelope& defaults) 
     env.decay_ms = json_util::read_field<float>(j, "d").value_or(env.decay_ms);
     env.sustain_level = json_util::read_field<float>(j, "s").value_or(env.sustain_level);
     env.release_ms = json_util::read_field<float>(j, "r").value_or(env.release_ms);
+    if (auto curve = json_util::read_field<std::string>(j, "curve"))
+        env.exp_decay = (*curve == "exp");
     return env;
 }
 
@@ -187,6 +191,15 @@ static SoundStep parse_step(const json& j, float bpm, Waveform default_wave, flo
         step.filter = parse_filter(*filter);
     }
 
+    if (auto output = json_util::read_field<std::string>(j, "output")) {
+        if (*output == "speaker")
+            step.output = helix::audio::StepOutput::SPEAKER;
+        else if (*output == "buzzer")
+            step.output = helix::audio::StepOutput::BUZZER;
+        else
+            spdlog::warn("[SoundTheme] Unknown step output '{}', playing on all outputs", *output);
+    }
+
     return step;
 }
 
@@ -238,6 +251,12 @@ static std::optional<SoundTheme> parse_theme(const json& j) {
             json_util::read_field<std::string>(val, "description").value_or(def.description);
         def.repeat = json_util::read_integer_field(val, "repeat").value_or(def.repeat);
         def.bpm = json_util::read_field<float>(val, "bpm").value_or(def.bpm);
+        if (const json* hum = json_util::find_object(val, "humanize")) {
+            def.humanize.pitch =
+                std::clamp(json_util::read_field<float>(*hum, "pitch").value_or(0.0f), 0.0f, 0.5f);
+            def.humanize.vel =
+                std::clamp(json_util::read_field<float>(*hum, "vel").value_or(0.0f), 0.0f, 0.5f);
+        }
 
         // BPM for duration calculation: sound-level overrides theme-level
         float effective_bpm = def.bpm;
@@ -382,3 +401,36 @@ float SoundThemeParser::musical_duration_to_ms(const std::string& dur, float bpm
 
     return duration_ms;
 }
+
+namespace helix::audio {
+
+SoundDefinition shape_for_playback(const SoundDefinition& def, bool shapes_waveforms,
+                                   float pitch_draw, float vel_draw) {
+    SoundDefinition out = def;
+    out.steps.clear();
+    const float pitch = 1.0f + def.humanize.pitch * std::clamp(pitch_draw, -1.0f, 1.0f);
+    const float vel = 1.0f + def.humanize.vel * std::clamp(vel_draw, -1.0f, 1.0f);
+
+    for (SoundStep step : def.steps) {
+        const StepOutput skipped = shapes_waveforms ? StepOutput::BUZZER : StepOutput::SPEAKER;
+        if (step.output == skipped)
+            continue;
+        if (!shapes_waveforms && step.wave == Waveform::NOISE)
+            step.wave = Waveform::SQUARE;
+        if (!step.is_pause) {
+            if (step.freq_hz > 0)
+                step.freq_hz = clamp_freq(step.freq_hz * pitch);
+            for (uint8_t i = 0; i < step.chord_count; ++i)
+                step.chord_freqs[i] = clamp_freq(step.chord_freqs[i] * pitch);
+            if (step.sweep.target == "freq" && step.sweep.end_value > 0)
+                step.sweep.end_value = clamp_freq(step.sweep.end_value * pitch);
+            step.filter.cutoff *= pitch;
+            step.filter.sweep_to *= pitch;
+            step.velocity = clamp_velocity(step.velocity * vel);
+        }
+        out.steps.push_back(step);
+    }
+    return out;
+}
+
+} // namespace helix::audio

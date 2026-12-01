@@ -6,6 +6,8 @@
 #include "../catch_amalgamated.hpp"
 
 using Catch::Approx;
+using helix::audio::shape_for_playback;
+using helix::audio::StepOutput;
 
 // ============================================================================
 // Helper: minimal valid theme JSON
@@ -557,4 +559,86 @@ TEST_CASE("SoundTheme: theme without defaults section uses struct defaults", "[s
 
 TEST_CASE("SoundTheme: load_from_file with nonexistent file returns nullopt", "[sound][theme]") {
     CHECK_FALSE(SoundThemeParser::load_from_file("/nonexistent/path/theme.json").has_value());
+}
+
+// ============================================================================
+// Tactile sounds: noise, exponential decay, synth-only steps, humanize
+// ============================================================================
+
+static const char* kTactileThemeJson = R"({
+    "name": "tactile",
+    "sounds": {
+        "button_tap": {
+            "humanize": { "pitch": 0.04, "vel": 0.12 },
+            "steps": [
+                { "freq": 3000, "dur": 6, "wave": "square", "output": "buzzer" },
+                { "freq": 4000, "dur": 4, "wave": "noise", "vel": 0.4,
+                  "env": { "a": 0.3, "d": 3.5, "s": 0, "r": 0, "curve": "exp" } },
+                { "freq": 180, "dur": 22, "wave": "sine", "vel": 0.9, "output": "speaker",
+                  "sweep": { "target": "freq", "end": 95 },
+                  "filter": { "type": "lowpass", "cutoff": 1800 } },
+                { "pause": 10 }
+            ]
+        }
+    }
+})";
+
+TEST_CASE("SoundTheme: parses noise, exp decay, step output and humanize", "[sound][theme]") {
+    auto theme = SoundThemeParser::load_from_string(kTactileThemeJson);
+    REQUIRE(theme.has_value());
+    const auto& tap = theme->sounds.at("button_tap");
+    REQUIRE(tap.steps.size() == 4);
+
+    CHECK(tap.steps[0].output == StepOutput::BUZZER);
+    CHECK(tap.steps[1].wave == Waveform::NOISE);
+    CHECK(tap.steps[1].envelope.exp_decay);
+    CHECK(tap.steps[1].output == StepOutput::ANY);
+    CHECK_FALSE(tap.steps[2].envelope.exp_decay);
+    CHECK(tap.steps[2].output == StepOutput::SPEAKER);
+    CHECK(tap.humanize.pitch == Approx(0.04f));
+    CHECK(tap.humanize.vel == Approx(0.12f));
+}
+
+TEST_CASE("shape_for_playback: each output keeps its own steps; a buzzer plays noise as square",
+          "[sound][theme]") {
+    auto tap = SoundThemeParser::load_from_string(kTactileThemeJson)->sounds.at("button_tap");
+
+    auto buzzer = shape_for_playback(tap, false, 0.0f, 0.0f);
+    REQUIRE(buzzer.steps.size() == 3);
+    CHECK(buzzer.steps[0].freq_hz == Approx(3000.0f));
+    CHECK(buzzer.steps[1].wave == Waveform::SQUARE);
+    CHECK(buzzer.steps[1].freq_hz == Approx(4000.0f));
+    CHECK(buzzer.steps[2].is_pause);
+
+    auto speaker = shape_for_playback(tap, true, 0.0f, 0.0f);
+    REQUIRE(speaker.steps.size() == 3);
+    CHECK(speaker.steps[0].wave == Waveform::NOISE);
+    CHECK(speaker.steps[1].wave == Waveform::SINE);
+    CHECK(speaker.steps[2].is_pause);
+}
+
+TEST_CASE("shape_for_playback: humanize scales pitch, sweep, filter and velocity by the draws",
+          "[sound][theme]") {
+    auto tap = SoundThemeParser::load_from_string(kTactileThemeJson)->sounds.at("button_tap");
+
+    // Full-range draws: pitch +4%, velocity -12%.
+    auto played = shape_for_playback(tap, true, 1.0f, -1.0f);
+    const auto& body = played.steps[1];
+    CHECK(played.steps[2].is_pause);
+
+    // A noise step written without a freq stays unpitched.
+    auto unpitched = tap;
+    unpitched.steps[1].freq_hz = 0;
+    CHECK(shape_for_playback(unpitched, true, 1.0f, 0.0f).steps[0].freq_hz == 0.0f);
+    CHECK(body.freq_hz == Approx(180.0f * 1.04f));
+    CHECK(body.sweep.end_value == Approx(95.0f * 1.04f));
+    CHECK(body.filter.cutoff == Approx(1800.0f * 1.04f));
+    CHECK(body.velocity == Approx(0.9f * 0.88f));
+    CHECK(played.steps[0].velocity == Approx(0.4f * 0.88f));
+
+    // A sound without humanize plays exactly as written whatever the draws.
+    tap.humanize = {};
+    auto plain = shape_for_playback(tap, true, 1.0f, 1.0f);
+    CHECK(plain.steps[1].freq_hz == Approx(180.0f));
+    CHECK(plain.steps[1].velocity == Approx(0.9f));
 }

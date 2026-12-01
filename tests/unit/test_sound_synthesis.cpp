@@ -356,3 +356,28 @@ TEST_CASE("All four waveforms produce non-zero output at non-zero amplitude",
         REQUIRE(rms > 0.1f);
     }
 }
+
+// ============================================================================
+// ADSR envelope shape
+// ============================================================================
+
+TEST_CASE("adsr_level: exponential decay falls faster than linear and lands on sustain",
+          "[sound][synthesis]") {
+    // attack 0, decay 10ms to 0.2, no release, 20ms note
+    const float lin_mid = adsr_level(0, 10, 0.2f, 0, false, 5.0f, 20.0f);
+    const float exp_mid = adsr_level(0, 10, 0.2f, 0, true, 5.0f, 20.0f);
+    CHECK(lin_mid == Approx(0.6f));
+    CHECK(exp_mid < 0.4f);
+    CHECK(exp_mid > 0.2f);
+    CHECK(adsr_level(0, 10, 0.2f, 0, true, 0.0f, 20.0f) == Approx(1.0f));
+    CHECK(adsr_level(0, 10, 0.2f, 0, true, 9.999f, 20.0f) == Approx(0.2f).margin(0.01f));
+}
+
+TEST_CASE("adsr_level: exponential release falls from sustain to silence", "[sound][synthesis]") {
+    // sustain 0.5 held, release over the last 10ms of a 30ms note
+    const float lin_mid = adsr_level(0, 0, 0.5f, 10, false, 25.0f, 30.0f);
+    const float exp_mid = adsr_level(0, 0, 0.5f, 10, true, 25.0f, 30.0f);
+    CHECK(lin_mid == Approx(0.25f));
+    CHECK(exp_mid < 0.1f);
+    CHECK(adsr_level(0, 0, 0.5f, 10, true, 30.0f, 30.0f) == Approx(0.0f).margin(1e-4f));
+}
