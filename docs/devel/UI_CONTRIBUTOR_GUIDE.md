@@ -452,6 +452,11 @@ Variants: `primary`, `secondary`, `danger`, `success`, `warning`, `tertiary`, `g
 A button with an icon and a label can restack icon-over-label where a row of them runs out
 of width: `stacked_if_bp_lte="N"` on the breakpoint, or `stacked_subject` + `stacked_if_eq`
 on any int subject (a `<subject_expr>` for conditions like orientation and tier together).
+`icon_fit="auto"` is the measured alternative to stacking for short buttons: the icon sits
+beside the label while the button's width holds both, and the button shows the label alone
+otherwise. Give the button `width="0"` with `flex_grow` so its share does not depend on the
+icon; the label's width is its minimum. The op-state glyph, check and spinner follow the same
+decision.
 The full attribute table is in [LVGL9_XML_GUIDE.md](LVGL9_XML_GUIDE.md) under `ui_button`.
 
 **Choice rows.** A row of mutually exclusive buttons (jog steps, a material, a tab bar) is a
