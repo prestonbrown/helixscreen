@@ -403,13 +403,24 @@ float hub_bus_min_drop(const FilamentPathData& data) {
 }
 
 float hub_junction_drop(const FilamentPathData& data, const LinearHubFrame& f) {
-    return std::max(hub_bus_min_drop(data), (float)(f.hub_h / 2 + f.sensor_r));
+    return std::max(hub_bus_min_drop(data), (float)(f.hub_h / 2 + kBandThickness));
 }
 
 float hub_bus_top(const FilamentPathData& data, const LinearHubFrame& f,
                   const pg::MergeLaneIn* bus_in, int n) {
+    // A lane downhill of the hub runs back up the bus to the hub's face: it drops at least as
+    // far as that run rises, so it never climbs above its own start (half the theme's hub width,
+    // the narrowest the hub is drawn, measures the run long).
+    const float k = pg::merge_bus_slope(bus_in, n);
+    const float half_w = (float)f.hub_box_w / 2.0f;
+    float climb = 0.0f;
+    for (int i = 0; i < n; ++i) {
+        const float dx = bus_in[i].slot_x - (float)f.center_x;
+        if (dx * k > 0.0f)
+            climb = std::max(climb, std::fabs(k) * std::max(0.0f, std::fabs(dx) - half_w));
+    }
     return pg::merge_bus_y_at(bus_in, n, (float)f.center_x, hub_bus_fillet(data),
-                              hub_junction_drop(data, f)) -
+                              std::max(hub_junction_drop(data, f), climb)) -
            (float)(f.hub_h / 2);
 }
 
@@ -521,17 +532,26 @@ void base_rows(const FilamentPathData& data, const BaseGeometry& g, LinearHubFra
 /// Under a drawn unit each lane's number stands centered on its band, the band dropped below
 /// the lane's start by at least half a number (the least drop): the lowest number's bottom
 /// plus a radius, INT32_MIN when no lane drops its band.
-int32_t lane_numbers_bottom(const FilamentPathData& data, const LinearHubFrame& f) {
+/// @p over, where given, takes only the lanes it accepts (by index), each number's bottom moved
+/// by what it returns.
+template <typename Over>
+int32_t lane_numbers_bottom(const FilamentPathData& data, const LinearHubFrame& f, Over over) {
     const int n = LV_MIN(data.slot_count, FilamentPathData::kMaxSlots);
     int32_t least_drop = INT32_MAX;
     for (int i = 0; i < n; ++i)
         if (data.lane_band_drop[i] > 0)
             least_drop = std::min(least_drop, data.lane_band_drop[i]);
     int32_t bottom = INT32_MIN;
-    for (int i = 0; i < n; ++i)
-        if (data.lane_band_drop[i] > 0)
-            bottom = std::max(bottom, lane_band_y(data, f, i) + least_drop + f.sensor_r);
+    for (int i = 0; i < n; ++i) {
+        int32_t shift = 0;
+        if (data.lane_band_drop[i] > 0 && over(i, shift))
+            bottom = std::max(bottom, lane_band_y(data, f, i) + least_drop + f.sensor_r + shift);
+    }
     return bottom;
+}
+
+int32_t lane_numbers_bottom(const FilamentPathData& data, const LinearHubFrame& f) {
+    return lane_numbers_bottom(data, f, [](int, int32_t&) { return true; });
 }
 
 /// The selector's bottom edge: its rail art's outlet, or the bar's bottom.
@@ -769,8 +789,9 @@ int gather_bus_starts(const HubFrameCtx& c, pg::MergeLaneIn* bus_in) {
 /// 3. A hub whose place leaves too little room under it, and every hub under a view scale,
 ///    rises toward the lanes (under the art and the lanes' starts still): the room under it is
 ///    sized for the buffer the hub still carries. Under a view scale it stands on the lanes'
-///    bus and below the rows a lane takes its taps on, and whatever the canvas has past that
-///    goes to the trunk down to the head.
+///    bus as high as the bus runs, so the lanes' drops onto it stay short, and whatever the
+///    canvas has past that goes to the trunk down to the head. Where it reaches a lane's tap
+///    rows the lane keeps its taps (hit-testing gives a lane its own zone).
 /// Every bound on its top holds for its sheared corners too (hub_shear_reach()).
 /// @p risen is set when rule 3 placed it.
 int32_t choose_hub_top(const HubFrameCtx& c, const ThroughPlacement& art,
@@ -802,14 +823,23 @@ int32_t choose_hub_top(const HubFrameCtx& c, const ThroughPlacement& art,
     }
     int32_t rise_to = roomy_top;
     if (scaled && n > 0) {
-        // Just under the bus, the hub and the chips beside it stand below the lanes' own tap
-        // rows too.
-        const int32_t taps_bottom =
-            c.g.y_off + (int32_t)(c.g.height * kPrepYRatio) + kEntryHitMarginBottom + 1;
-        rise_to = std::min(roomy_top, LV_MAX(bus_top, taps_bottom + reach));
+        // On the bus, as high as it runs: the lanes' drops onto it stay short.
+        rise_to = std::min(roomy_top, bus_top);
     }
     risen = true;
-    return LV_MAX(LV_MAX(rise_to, c.lanes_top + reach), art.floor);
+    // A hub on the bus already keeps its top edge clear under the lanes' starts (hub_bus_top());
+    // past that only the numbers of the lanes over it bound it, its top edge sloping under them.
+    int32_t floor = c.lanes_top + reach;
+    if (f.hub_on_bus) {
+        const lv_area_t box = hub_box_drawn_area(data, c.g, f);
+        const int32_t cx = (box.x1 + box.x2) / 2;
+        floor = lane_numbers_bottom(data, f, [&](int i, int32_t& shift) {
+            const int32_t x = c.g.slot_x[i];
+            shift = -(int32_t)std::floor(f.hub_slope * (float)(x - cx));
+            return x > box.x1 && x < box.x2;
+        });
+    }
+    return LV_MAX(LV_MAX(rise_to, floor), art.floor);
 }
 } // namespace
 
@@ -863,8 +893,9 @@ LinearHubFrame compute_linear_hub_frame(const FilamentPathData& data, const Base
     // A hub under the unit stands on its lanes' bus, drawn at the bus's slope; one on the head
     // takes its lanes' drops into its top.
     f.hub_on_bus = c.hub_unit;
-    f.bus_slope = c.hub_unit ? pg::merge_bus_slope(bus_in, bus_n) : 0.0f;
-    f.hub_slope = c.hub_unit ? hub_face_slope(data, g, f, f.bus_slope) : 0.0f;
+    f.hub_slope = c.hub_unit ? pg::merge_bus_slope(bus_in, bus_n) : 0.0f;
+    if (c.hub_unit)
+        f.hub_h = hub_face_height(data, f.hub_h, f.hub_slope);
     bool risen = false;
     const int32_t hub_top = choose_hub_top(c, art, bus_in, bus_n, risen);
     set_hub_top(f, hub_top);

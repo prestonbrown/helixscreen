@@ -2704,10 +2704,52 @@ TEST_CASE("FilamentPath: a hub sheared under half a pixel is the plain box",
     CHECK(box.y2 == s.f.hub_y + s.f.hub_h / 2);
 }
 
-TEST_CASE("FilamentPath: a steep bus draws its hub no steeper than its upright label fits",
+TEST_CASE("FilamentPath: a hub stands on its bus as high as the bus runs: the drops stay short",
           "[filament-path][plan][bus]") {
-    // Steeper than the label allows, not so steep that the lanes need it steeper to meet it.
-    const SlopedHub s = sloped_hub(30, &noto_sans_12);
+    const int32_t step = GENERATE(0, 12, 25);
+    CAPTURE(step);
+    SlopedHub s = sloped_hub(step);
+    // A drawn unit's lane numbers stand on its face, a band's drop under each lane's start.
+    for (int i = 0; i < 4; ++i)
+        s.d->lane_band_drop[i] = 2;
+    s.g.height = linear_hub_required_height(*s.d, s.g);
+    s.f = compute_linear_hub_frame(*s.d, s.g);
+    const LinearHubFrame& f = s.f;
+    pg::MergeLaneIn starts[4];
+    for (int i = 0; i < 4; ++i)
+        starts[i] = {f.hub_bus[i].pts[0].x, f.hub_bus[i].pts[0].y};
+    // Its top at the highest the bus lets it stand, wherever the lanes take their taps.
+    const int32_t highest = (int32_t)std::ceil(hub_bus_top(*s.d, f, starts, 4));
+    CHECK(f.hub_y - f.hub_h / 2 == highest);
+    // Each lane beside it drops only as far as the hub's half height and a sensor band's room,
+    // a fillet's legs, or the rise of a downhill lane's run back up the bus, whichever is more;
+    // and none climbs above its own start.
+    const float k = pg::merge_bus_slope(starts, 4);
+    float climb = 0.0f;
+    for (int i = 0; i < 4; ++i) {
+        const float dx = starts[i].slot_x - (float)f.center_x;
+        if (dx * k > 0.0f)
+            climb = std::max(climb, std::fabs(k) *
+                                        std::max(0.0f, std::fabs(dx) - (float)f.hub_box_w / 2.0f));
+    }
+    const float drop =
+        std::max({hub_junction_drop(*s.d, f), 1.5f * pg::merge_bus_leg(kScaledFillet), climb});
+    for (int i = 0; i < 4; ++i) {
+        CAPTURE(i);
+        const pg::MergeLaneOut& lane = f.hub_bus[i];
+        CHECK(lane.pts[2].y >= lane.pts[0].y);
+        if (lane.pts[2].x == lane.pts[0].x)
+            continue; // over the hub: into its top edge
+        CHECK(lane.pts[1].y - lane.pts[0].y <= drop + 1.0f);
+    }
+}
+
+TEST_CASE("FilamentPath: a hub takes its bus's whole slant, taller by its upright label's rise",
+          "[filament-path][plan][bus]") {
+    const int32_t step = GENERATE(0, 12, 30);
+    CAPTURE(step);
+    const SlopedHub level = sloped_hub(0, &noto_sans_12);
+    const SlopedHub s = sloped_hub(step, &noto_sans_12);
     const LinearHubFrame& f = s.f;
     pg::MergeLaneIn starts[4];
     for (int i = 0; i < 4; ++i)
@@ -2715,20 +2757,13 @@ TEST_CASE("FilamentPath: a steep bus draws its hub no steeper than its upright l
     const float bus = pg::merge_bus_slope(starts, 4);
     const int32_t label_w = helix::ui::text_width("HUB", &noto_sans_12);
     const int32_t font_h = lv_font_get_line_height(&noto_sans_12);
-    CAPTURE(bus, f.hub_slope, label_w, font_h, f.hub_h);
-    REQUIRE(bus * (float)label_w > (float)(f.hub_h - font_h));
-    // Flatter than the bus, and flat enough for the label's corners.
-    CHECK(f.hub_slope < bus);
-    CHECK(f.hub_slope * (float)label_w <= (float)(f.hub_h - font_h) + 1e-3f);
-    // Every lane still meets its side face, or the top edge it drops into, inside the box.
-    const lv_area_t box = hub_box_drawn_area(*s.d, s.g, f);
-    const float cx = (float)(box.x1 + box.x2) / 2.0f;
-    for (int i = 0; i < 4; ++i) {
-        CAPTURE(i);
-        const pg::PathPoint p = f.hub_bus[i].pts[2];
-        const float mid = (float)f.hub_y + f.hub_slope * (p.x - cx);
-        CHECK(std::fabs(p.y - mid) <= (float)(f.hub_h / 2) + 0.01f);
-    }
+    CAPTURE(bus, f.hub_slope, label_w, font_h, f.hub_h, level.f.hub_h);
+    CHECK(f.hub_slope == Catch::Approx(bus));
+    // As much taller than the level box as the label rises across its width: the label keeps
+    // the level box's room above and below it at its corners.
+    CHECK(f.hub_h == level.f.hub_h + (int32_t)std::ceil(std::fabs(bus) * (float)label_w));
+    CHECK((float)(f.hub_h - font_h) >=
+          std::fabs(f.hub_slope) * (float)label_w + (float)(level.f.hub_h - font_h) - 1e-3f);
 }
 
 TEST_CASE("FilamentPath: a lone lane turns along the bus to the trunk, filleted, never kinked",

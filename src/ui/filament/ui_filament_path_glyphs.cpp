@@ -151,23 +151,12 @@ lv_area_t hub_box_drawn_area(const FilamentPathData& data, const BaseGeometry& g
     return {shape.cx - shape.width / 2, box.y1 - reach, shape.cx + shape.width / 2, box.y2 + reach};
 }
 
-float hub_face_slope(const FilamentPathData& data, const BaseGeometry& g, LinearHubFrame f,
-                     float bus_slope) {
-    f.hub_slope = 0.0f;
-    const lv_area_t box = hub_box_drawn_area(data, g, f);
-    const float half_w = (float)(box.x2 - box.x1) / 2.0f;
+int32_t hub_face_height(const FilamentPathData& data, int32_t hub_h, float slope) {
     const lv_font_t* font = data.theme.label_font;
     const int32_t label_w = font ? helix::ui::text_width(hub_section_label(data), font) : 0;
-    const int32_t font_h = font ? lv_font_get_line_height(font) : 0;
-    const float k = std::fabs(bus_slope);
-    // Steep enough to cross its upright label's corners it is drawn no steeper; never so much
-    // flatter that a lane on the bus misses its side face (a tube's width inside it).
-    float steepest = label_w > 0 ? (float)std::max(0, f.hub_h - font_h) / (float)label_w : k;
-    const float least =
-        half_w > 0.0f ? k - std::max(0.0f, (float)(f.hub_h / 2 - data.theme.tube_gauge)) / half_w
-                      : k;
-    const float drawn = std::max(least, std::min(k, steepest));
-    return bus_slope < 0.0f ? -drawn : drawn;
+    // Its upright label rises across its own width with the face; the box grows by as much, so
+    // the label keeps the room a level box gives it.
+    return hub_h + (int32_t)std::ceil(std::fabs(slope) * (float)label_w);
 }
 
 int32_t draw_hub_box(const RenderCtx& ctx, int32_t cx, int32_t cy, int32_t width, int32_t height,
@@ -231,15 +220,36 @@ int32_t draw_hub_box(const RenderCtx& ctx, int32_t cx, int32_t cy, int32_t width
                     (lv_value_precise_t)((float)cy + side * half_h + slope * (x - (float)cx))};
         };
         const lv_point_precise_t corners[4] = {at(x1, -1), at(x2, -1), at(x2, 1), at(x1, 1)};
+        // A level band through the middle and a triangle above and below it, each triangle
+        // reaching a pixel into the band so the band, drawn last, covers their seams.
         lv_draw_triangle_dsc_t face;
         lv_draw_triangle_dsc_init(&face);
         face.color = bg_color;
         face.opa = bg_opa;
-        for (int t = 0; t < 2; ++t) {
+        const bool down = slope > 0.0f; // the right end lower
+        const lv_point_precise_t& high_top = down ? corners[1] : corners[0];
+        const lv_point_precise_t& low_bottom = down ? corners[3] : corners[2];
+        const float band_y1 = (float)high_top.y, band_y2 = (float)low_bottom.y;
+        if (band_y2 - band_y1 >= 2.0f) {
             face.p[0] = corners[0];
-            face.p[1] = corners[1 + t];
-            face.p[2] = corners[2 + t];
+            face.p[1] = corners[1];
+            face.p[2] = {down ? corners[0].x : corners[1].x, (lv_value_precise_t)(band_y1 + 1)};
             lv_draw_triangle(layer, &face);
+            face.p[0] = corners[2];
+            face.p[1] = corners[3];
+            face.p[2] = {down ? corners[2].x : corners[3].x, (lv_value_precise_t)(band_y2 - 1)};
+            lv_draw_triangle(layer, &face);
+            // Out to the pixel rows its edges cross, under the outline drawn over its corners.
+            const lv_area_t band = {box_area.x1, (int32_t)std::floor(band_y1), box_area.x2,
+                                    (int32_t)std::ceil(band_y2)};
+            lv_draw_fill(layer, &fill_dsc, &band);
+        } else {
+            for (int t = 0; t < 2; ++t) {
+                face.p[0] = corners[0];
+                face.p[1] = corners[1 + t];
+                face.p[2] = corners[2 + t];
+                lv_draw_triangle(layer, &face);
+            }
         }
         lv_draw_line_dsc_t edge;
         lv_draw_line_dsc_init(&edge);
@@ -375,7 +385,7 @@ void draw_offpage_chips(const RenderCtx& ctx, const LinearHubFrame& f) {
             // under the bus, clear of its tube along the chip's whole width.
             const float bus_cx = (float)(hub.x1 + hub.x2) / 2.0f;
             const auto bus_y = [&](int32_t x) {
-                return (float)f.hub_y + f.bus_slope * ((float)x - bus_cx);
+                return (float)f.hub_y + f.hub_slope * ((float)x - bus_cx);
             };
             const int32_t top = (int32_t)std::ceil(std::max(bus_y(chip.x1), bus_y(chip.x2))) +
                                 theme.tube_gauge / 2 + gap;

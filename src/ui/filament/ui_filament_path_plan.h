@@ -195,12 +195,10 @@ struct LinearHubFrame {
     pg::MergeLaneOut hub_bus[FilamentPathData::kMaxSlots];
     int32_t hub_box_w = 0; // the HUB box's drawn width
     // The hub stands on its lanes' bus where the bus crosses its center, drawn in the unit's
-    // perspective: its top and bottom edges run at the bus's slope (hub_slope, 0 when level).
+    // perspective: its top and bottom edges run at the bus's slope (hub_slope, 0 when level),
+    // the box as much taller than a level one as its label rises across it (hub_face_height()).
     bool hub_on_bus = false;
     float hub_slope = 0.0f;
-    // The bus's own slope, through the hub's center: hub_slope, or steeper where the box is drawn
-    // flatter than the bus (hub_face_slope()).
-    float bus_slope = 0.0f;
     // HUB with the bypass hidden: hub and buffer stacked upward from the
     // toolhead glyph instead of at their ratio positions.
     bool hub_stacked = false;
@@ -333,17 +331,16 @@ HubBoxExtras hub_section_extras(const FilamentPathData& data, const BaseGeometry
 lv_area_t hub_box_drawn_area(const FilamentPathData& data, const BaseGeometry& g,
                              const LinearHubFrame& f);
 
-/// The slope a hub on its lanes' bus is drawn at, the bus running at @p bus_slope: the bus's,
-/// but no steeper than leaves its upright label inside the box, and never so much flatter that a
-/// lane reaching it along the bus misses its side face.
-float hub_face_slope(const FilamentPathData& data, const BaseGeometry& g, LinearHubFrame f,
-                     float bus_slope);
+/// The height of a hub @p hub_h tall when level, drawn on a bus at @p slope: taller by as much
+/// as its upright label rises across its width, so the label keeps a level box's room.
+int32_t hub_face_height(const FilamentPathData& data, int32_t hub_h, float slope);
 /// The highest a HUB on its lanes' bus stands its top: its center on the bus, every lane
 /// dropping its full length (pathgeo::merge_bus_y_at() at hub_junction_drop()).
 float hub_bus_top(const FilamentPathData& data, const LinearHubFrame& f,
                   const pathgeo::MergeLaneIn* bus_in, int n);
 /// How far a lane drops onto the bus a hub stands on: its usual drop, and at least far enough
-/// that the hub's top edge stands a sensor radius under the lanes' starts.
+/// that the hub's top edge stands a sensor band's width under the lanes' starts, clear of their
+/// exit marks.
 float hub_junction_drop(const FilamentPathData& data, const LinearHubFrame& f);
 /// How far a hub sheared to @p f's bus slope reaches above (and below) its center column's top
 /// (bottom): the slope times half its drawn width.
