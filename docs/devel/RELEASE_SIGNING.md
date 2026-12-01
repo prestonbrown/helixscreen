@@ -49,8 +49,8 @@ two steps (§ "Setting it up", step 5).
 | `scripts/lib/installer/signature.sh` | `install.sh`'s check: fetches the signature, finds a verifier matching its pin, runs it, applies the verdict |
 | `scripts/helix-verify-pins.sh` | The `<platform> <sha256>` pin table, from the built verifiers; `bundle-installer.sh` writes it into `install.sh` (`HELIX_VERIFY_PINS`) |
 | `scripts/release-channel.sh` | Resolves a release's channels and its signing key (`signing=main\|dev`) |
-| `scripts/sign-release-manifest.sh` | Signs and checks each channel manifest in CI; `--key dev` signs only the dev channel's manifest |
-| `.github/workflows/release.yml` (`upload-r2`) | Generates, signs, verifies and uploads each manifest, behind `release-signing` or `release-signing-dev`. Its `build-verify` job builds `helix-verify` per platform for the bundles, and `upload-r2` publishes each at `verify/<platform>/<sha256>/helix-verify` |
+| `scripts/sign-release-manifest.sh` | Signs and checks each channel manifest in CI, and a release's own release-manifest.json (`--release-tag`, `--release-channels`); `--key dev` signs only the dev channel's manifest |
+| `.github/workflows/release.yml` (`upload-r2`) | Generates, signs, verifies and uploads each manifest, behind `release-signing` or `release-signing-dev`, and signs the release's own release-manifest.json, which `publish-release` attaches to the GitHub release before publishing it. Its `build-verify` job builds `helix-verify` per platform for the bundles, and `upload-r2` publishes each at `verify/<platform>/<sha256>/helix-verify` |
 | `.github/workflows/recover-r2.yml` | Republishes a tag's R2 upload, signing its regenerated manifests the same way, in the same environment; dispatched from the tag (`--ref vX.Y.Z`), since both environments admit only tags. A dispatch runs the tag's own copy of the workflow, so a tag whose recover-r2 predates signing would republish an unsigned manifest beside the old signature. If that tag's own `release.yml` already signs (v1.1.0-rc.3 and later on 1.1), re-run its Release `upload-r2` job instead. A tag whose `release.yml` predates signing too (v1.0.9 and earlier, 1.1 betas before rc.3) can't be republished signed by any workflow: recover by cutting a new tag |
 | helix-installer `crates/core/src/keys.rs` (`RELEASE_PUBKEY`) | The release key compiled into the easy installer. It reads the dev channel too (an installed prerelease, a pinned channel), so it needs the dev key, trusted on dev only, before alphas sign with it |
 
@@ -66,7 +66,7 @@ The dev key is equally permanent once compiled in; its secret half reaches CI on
 |---------|---------|-------|
 | Release workflow | A signature that does not verify, prehashed, against the chosen key's `.pub`; a missing secret; a placeholder `.pub`; the dev key on any manifest but dev's | `scripts/sign-release-manifest.sh` |
 | Easy installer | A release list with no signature, a wrong-key, legacy or failing one, before any hash in it is used for `helix_install` or the K-Touch zip | `fetch_signed_release_list()` in helix-installer's release step |
-| HelixScreen's update checker | The same, before the manifest is parsed, plus the dev key on stable or beta and a trusted comment naming another channel; a release that did not come from a verified manifest is never downloaded | `src/update/update_checker.cpp#fetch_verified_manifest`, `#start_download` |
+| HelixScreen's update checker | The same, before the manifest is parsed, plus the dev key on stable or beta and a trusted comment naming another channel; a release that did not come from a verified manifest is never downloaded. On the GitHub fallback, a release's own manifest signed for another tag or for channels leaving this one out | `src/update/update_checker.cpp#fetch_verified_manifest`, `#verify_github_fallback_release`, `#start_download` |
 | `install.sh` | A manifest whose signature is present and does not verify, or that the verifier fails on in any way, before any hash in it is used; no other channel is tried. A release bundle (pinned) also refuses a missing signature, a missing manifest, a verifier it cannot find, a "latest" no signed manifest lists, and an unhashed plain-HTTP archive, each unless `HELIX_ALLOW_UNSIGNED=1`. An `--update` whose channel's latest is older than the installed release installs nothing (exit 0); only `--version` goes back. A verifier that fails its preflight run only warns | `scripts/lib/installer/signature.sh` with `helix-verify`, see below |
 
 ### The update checker
@@ -84,8 +84,9 @@ with no hash rather than skipping the check.
   API only when R2 is unreachable. A manifest that is served but fails its signature is reported
   ("manifest signature refused: ..."), because the GitHub answer carries no signature and would
   only hide the failure.
-- **A GitHub-fallback release announces but never installs.** It has no signature and no hash;
-  Install reports "Error: Update can't be verified".
+- **A GitHub-fallback release installs only through its own signed manifest** (§ "The GitHub
+  fallback" below). Without one it announces but is refused: "Couldn't reach the release
+  server, so vX can't be verified or installed here".
 - **The dev channel and `dev_url`** verify exactly the same way. A test server signing with its
   own key names that key in the root-owned update_urls.json
   (`docs/devel/UPDATE_SYSTEM.md` § "R2 Base URL Override"):
@@ -98,6 +99,53 @@ with no hash rather than skipping the check.
   the same rule that already lets it redirect where updates come from. A key named there
   replaces both compiled-in keys on every channel, and the signature's trusted comment must
   still be exactly `file:manifest.json channel:dev` (`-t "file:manifest.json channel:dev"`).
+
+### The GitHub fallback
+
+A printer that reaches GitHub but not `releases.helixscreen.org` (Cloudflare blocked, as in
+some regions) installs from the GitHub release instead (#2237). Every release-key release
+carries its own manifest as two release assets, release-manifest.json and
+release-manifest.json.minisig: the channel manifest's schema and the same zips and SHA-256s
+(one `generate-manifest.sh` run over the same files), with URLs at
+`https://github.com/<repo>/releases/download/<tag>/`. It is signed in `upload-r2`'s signing
+step with the release key, behind the same approval, with the trusted comment
+
+```
+file:release-manifest.json tag:<tag> channels:<declared channels, comma-separated>
+```
+
+where the channels are the release job's `channels` output (`stable,beta` for a stable
+release, `beta,dev` for a beta). `upload-r2` hands the pair to `publish-release` as the
+`github-release-manifest` artifact, which attaches it to the draft before making the release
+public. A dev-key release (an alpha publishing to dev alone) gets none: the dev key signs the
+dev channel's manifest only, and the dev channel has no GitHub fallback. A dry run signs it
+with its throwaway key and attaches nothing.
+
+The app (`helix::verify_github_fallback_release()`), when R2 is unreachable on stable or beta:
+
+| Step | Refuses |
+|---|---|
+| The API names a release; only one newer than the install is looked up | An older or equal release: every release keeps its signed manifest, so vouching for an old one would let whoever answers the API offer any past release as a downgrade |
+| The manifest URL is built from a fixed prefix and the tag (`helix::github_release_asset_url()`) | A tag that is not `v` + a version of letters, digits, `.` and `-`; nothing the API answers can move the host |
+| release-manifest.json and its .minisig are fetched | A missing manifest or signature (a release from before #2237), a manifest over 4 MiB or a signature over 1 KiB |
+| `release_signature::verify_release_manifest()` | Another key (the dev key on stable or beta, as for channel manifests), a changed byte, a comment for another tag (`WrongRelease`), channels leaving this one out (`WrongChannel`) |
+| The manifest's own `tag` and `version` must equal the tag | A manifest signed under one tag's comment that describes another release |
+
+A refused or missing manifest leaves the API's release unverified, refused as before. The API
+answer is trusted for nothing but the tag to look at: version, URL, size and SHA-256 come from
+the signed manifest.
+
+What it does not stop: whoever answers the API can hold a client on an older release that is
+still newer than its install instead of the newest (a freeze), as withholding the R2 manifest
+can. The app's update GETs read whole bodies before the size check; there is no streaming cap.
+
+**Revert.** App: revert its commit; a GitHub-fallback release is refused again. Workflow:
+revert its commit; releases stop carrying the two assets and the app refuses them as it does a
+pre-#2237 release. Assets already published are inert; `gh release delete-asset <tag>
+release-manifest.json` removes one.
+
+`recover-r2.yml` republishes R2 only and never touches the GitHub release: a release whose
+`publish-release` failed before attaching re-runs that job.
 
 ### The ESP32 firmware
 
@@ -405,8 +453,9 @@ Tests use throwaway keys only (`tests/fixtures/release_signing/README.md`), neve
 | Test | Covers |
 |------|--------|
 | `tests/unit/test_release_signature.cpp` (`[release_signature]`) | Good prehashed signature, tampered manifest, wrong key, legacy signature, edited trusted comment, malformed input; the key matrix (release and dev key, by stable, beta and dev, valid and tampered, with keys made in the test); a manifest signed for one channel refused on another; no dev key; compiled-in keys equal their `.pub` files |
-| `tests/unit/test_update_checker_signature.cpp` (`[update_checker][signature]`) | Unsigned, badly signed and other-channel manifests refused, a good one parsed as verified, GitHub releases never installable, and a full check against a loopback server |
-| `tests/shell/test_release_manifest_signing.bats` | The release and recovery workflows' signing step, upload order, secret gating, and the environment and key for each run mode and signing key; the script's dev-key rules |
+| `tests/unit/test_update_checker_signature.cpp` (`[update_checker][signature]`) | Unsigned, badly signed and other-channel manifests refused, a good one parsed as verified, a bare GitHub release never installable, and a full check against a loopback server. `[2237]`: the GitHub fallback made installable by a release's signed manifest; refused when missing, unsigned, for another channel or tag, tampered, by another key, oversized, mislabeled, or not newer than the install; the URL built from a release tag only |
+| `tests/unit/test_release_signature.cpp` (`[release_signature][2237]`) | `verify_release_manifest()`: the tag and channel binding of the trusted comment, and the channel key rule |
+| `tests/shell/test_release_manifest_signing.bats` | The release and recovery workflows' signing step, upload order, secret gating, and the environment and key for each run mode and signing key; the script's dev-key rules; a release's own manifest: its trusted comment, the flags it needs, never the dev key, attached before the release is public |
 | `tests/shell/test_release_channel.bats` | Which releases resolve to the dev key |
 | `tests/unit/test_helix_verify.cpp` (`[helix_verify]`) | helix-verify's exit status: good signature, one changed byte, another key, malformed, legacy and other-channel signatures, a padded oversized manifest refused, compiled-in keys, usage errors and unreadable files; `version-compare` |
 | `tests/shell/test_installer_signature.bats` | install.sh's verdicts, pinned and not, with a stub verifier pinned by hash; an HTTP 404 body read as missing; the latest-release gate; and end-to-end cases (good, one changed byte, compiled-in keys, the downgrade guard) with helix-verify compiled from source against the signing fixtures |

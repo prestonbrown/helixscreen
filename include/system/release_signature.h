@@ -44,7 +44,9 @@ enum class Verdict {
     LegacySignature,    ///< signed without -H; refused
     WrongKey,           ///< signed by a key other than the one given
     BadSignature,       ///< the message or the trusted comment does not match the signature
-    WrongChannel,       ///< the trusted comment is not `file:manifest.json channel:<fetched>`
+    WrongChannel,       ///< the trusted comment does not name the channel checking it
+    WrongRelease,       ///< verify_release_manifest(): signed for another tag, or not a
+                        ///< per-release manifest
 };
 
 /// Whether @p minisig (the text of a .minisig file) is a valid prehashed signature over
@@ -58,6 +60,20 @@ Verdict verify(std::string_view message, std::string_view minisig, std::string_v
 /// for one channel is refused on another.
 Verdict verify_channel_manifest(std::string_view message, std::string_view minisig,
                                 std::string_view channel, const ChannelKeys& keys);
+
+/// The name of the per-release manifest attached to each GitHub release beside its zips,
+/// with its signature as `<name>.minisig`.
+inline constexpr std::string_view kReleaseManifestFile = "release-manifest.json";
+
+/// Whether @p minisig is a valid signature over the per-release manifest of release @p tag
+/// ("v1.2.0"), checked by a client on @p channel: by the keys verify_channel_manifest() takes
+/// for @p channel, and with a trusted comment that is exactly
+/// `file:release-manifest.json tag:<tag> channels:<list>`, where list is the comma-separated
+/// channels the release was published to and names @p channel. A manifest signed for another
+/// release is refused as WrongRelease, one whose channels leave @p channel out as WrongChannel.
+Verdict verify_release_manifest(std::string_view message, std::string_view minisig,
+                                std::string_view tag, std::string_view channel,
+                                const ChannelKeys& keys);
 
 /// A short English description of @p v for logs and error text.
 const char* describe(Verdict v);

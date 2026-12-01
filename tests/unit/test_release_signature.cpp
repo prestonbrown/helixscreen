@@ -331,3 +331,63 @@ TEST_CASE("release signature: a manifest signed for one channel is refused on an
     CHECK(verify_channel_manifest(fixture("manifest.json"), fixture("good.minisig"), "stable",
                                   ChannelKeys{fixture("test.pub"), ""}) == Verdict::WrongChannel);
 }
+
+TEST_CASE("release signature: a per-release manifest is bound to its tag and its channels",
+          "[release_signature][2237]") {
+    const TestKey release(1);
+    const std::string release_pub = release.pub();
+    const ChannelKeys keys{release_pub, ""};
+    const std::string manifest = R"({"version":"1.2.0","tag":"v1.2.0","assets":{}})";
+    auto sign = [&](const std::string& comment) { return release.sign(manifest, comment); };
+
+    struct Row {
+        const char* comment;
+        const char* channel;
+        Verdict expected;
+    };
+    const Row rows[] = {
+        {"file:release-manifest.json tag:v1.2.0 channels:stable,beta", "stable", Verdict::Ok},
+        {"file:release-manifest.json tag:v1.2.0 channels:stable,beta", "beta", Verdict::Ok},
+        {"file:release-manifest.json tag:v1.2.0 channels:beta,dev", "dev", Verdict::Ok},
+        {"file:release-manifest.json tag:v1.2.0 channels:stable,beta", "dev",
+         Verdict::WrongChannel},
+        {"file:release-manifest.json tag:v1.2.0 channels:dev", "stable", Verdict::WrongChannel},
+        {"file:release-manifest.json tag:v1.2.0 channels:stablex,beta", "stable",
+         Verdict::WrongChannel},
+        {"file:release-manifest.json tag:v1.2.0 channels:", "stable", Verdict::WrongChannel},
+        {"file:release-manifest.json tag:v1.2.1 channels:stable", "stable", Verdict::WrongRelease},
+        {"file:release-manifest.json tag:v1.2.0-rc.1 channels:stable", "stable",
+         Verdict::WrongRelease},
+        {"file:release-manifest.json tag:v1.2 channels:stable", "stable", Verdict::WrongRelease},
+        {"file:manifest.json channel:stable", "stable", Verdict::WrongRelease},
+        {"file:release-manifest.json channels:stable tag:v1.2.0", "stable", Verdict::WrongRelease},
+    };
+    for (const auto& row : rows) {
+        INFO(row.comment << " on " << row.channel);
+        CHECK(verify_release_manifest(manifest, sign(row.comment), "v1.2.0", row.channel, keys) ==
+              row.expected);
+    }
+    CHECK(verify_release_manifest(manifest,
+                                  sign("file:release-manifest.json tag:v1.2.0 channels:stable"), "",
+                                  "stable", keys) == Verdict::WrongRelease);
+}
+
+TEST_CASE("release signature: a per-release manifest takes the channel manifests' keys",
+          "[release_signature][2237]") {
+    const TestKey release(1);
+    const TestKey dev(2);
+    const std::string release_pub = release.pub();
+    const std::string dev_pub = dev.pub();
+    const ChannelKeys keys{release_pub, dev_pub};
+    const std::string manifest = R"({"version":"1.2.0","tag":"v1.2.0","assets":{}})";
+    const std::string comment = "file:release-manifest.json tag:v1.2.0 channels:stable,beta,dev";
+
+    CHECK(verify_release_manifest(manifest, dev.sign(manifest, comment), "v1.2.0", "stable",
+                                  keys) == Verdict::WrongKey);
+    CHECK(verify_release_manifest(manifest, dev.sign(manifest, comment), "v1.2.0", "beta", keys) ==
+          Verdict::WrongKey);
+    CHECK(verify_release_manifest(manifest, dev.sign(manifest, comment), "v1.2.0", "dev", keys) ==
+          Verdict::Ok);
+    CHECK(verify_release_manifest(manifest + " ", release.sign(manifest, comment), "v1.2.0",
+                                  "stable", keys) == Verdict::BadSignature);
+}
