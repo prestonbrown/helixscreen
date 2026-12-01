@@ -15,6 +15,7 @@
  *    subjects alone.
  */
 
+#include "ui_ams_lane_spool.h"
 #include "ui_ams_slot.h"
 #include "ui_spool_canvas.h"
 
@@ -27,6 +28,7 @@
 #include "filament_display_name.h"
 #include "helix/ui/text_metrics.h"
 #include "lvgl.h"
+#include "theme_manager.h"
 #include "utf8_validation.h"
 
 #include <memory>
@@ -394,6 +396,39 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: an Empty lane keeps its placehold
 
     CHECK_FALSE(shown(name_label(slot)));
     CHECK(text_of(material_label(slot)) == std::string(lv_tr("Empty")));
+
+    lv_obj_delete(slot);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "ams_slot: a spool with no material asks for one, dimmed; a crowded card does not",
+                 "[ams][slot_name][ui]") {
+    ui_ams_slot_register();
+    AmsState::instance().init_subjects(true);
+    seed_slot(0, "", "");
+
+    lv_obj_t* slot = create_ams_slot(test_screen(), 0);
+    REQUIRE(slot != nullptr);
+    using helix::ui::LaneMaterialKind;
+    CHECK(helix::ui::lane_material_kind(helix::ui::LaneState::Present, "") ==
+          LaneMaterialKind::Unset);
+    // The ask, not the short form, and dimmer than a material reads.
+    const std::string ask = text_of(material_label(slot));
+    CHECK(ask != helix::ui::lane_material_text(helix::ui::LaneState::Present, ""));
+    CHECK(lv_obj_has_state(material_label(slot), LV_STATE_USER_2));
+    CHECK_FALSE(lv_color_eq(lv_obj_get_style_text_color(material_label(slot), LV_PART_MAIN),
+                            theme_manager_get_color("text")));
+    // A row too crowded for the words keeps the short form, at full strength.
+    ui_ams_slot_set_layout_info(slot, 0, 8);
+    CHECK(text_of(material_label(slot)) ==
+          helix::ui::lane_material_text(helix::ui::LaneState::Present, ""));
+    CHECK_FALSE(lv_obj_has_state(material_label(slot), LV_STATE_USER_2));
+    // A material set reads it, undimmed.
+    ui_ams_slot_set_layout_info(slot, 0, 4);
+    seed_slot(0, "", "PLA");
+    lv_obj_update_layout(test_screen());
+    CHECK(text_of(material_label(slot)) == "PLA");
+    CHECK_FALSE(lv_obj_has_state(material_label(slot), LV_STATE_USER_2));
 
     lv_obj_delete(slot);
 }

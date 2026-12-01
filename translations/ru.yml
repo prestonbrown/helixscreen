@@ -4744,6 +4744,7 @@ translations:
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: 'Настройте яркость экрана и когда он отдыхает. Всё это можно изменить позже в Настройках.'
   Set local timezone for time display: Установить часовой пояс для отображения времени
   Set logging verbosity for troubleshooting: Установить уровень детализации журнала для устранения неполадок
+  Set material: Задать материал
   Set max_accel to your highest.: Задайте max_accel по вашему максимуму.
   Set temperature between {} and {}: Установите температуру от {} до {}
   Set the X and Y belts with the motorized tensioners: "Натянуть ремни X и Y моторизованными натяжителями"

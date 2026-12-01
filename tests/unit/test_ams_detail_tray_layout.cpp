@@ -1990,9 +1990,12 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
         lv_obj_get_coords(pill, &a);
         return a;
     };
+    // One label: lane 0's, the others bare bays with nothing known about a spool.
     set_lane_live(0, "PLA");
+    auto* mock = static_cast<AmsBackendMock*>(AmsState::instance().get_backend());
+    REQUIRE(mock != nullptr);
     for (int i = 1; i < 4; ++i)
-        set_lane_live(i, nullptr);
+        mock->force_slot_cleared(i);
     const lv_area_t one = settle();
     lv_area_t view;
     REQUIRE(helix::ui::ams_detail_layout::shown_area(lv_obj_get_parent(pill), view));

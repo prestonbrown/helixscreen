@@ -796,11 +796,23 @@ void ams_lane_spool_set_highlight(lv_obj_t* spool, SpoolHighlight highlight) {
     apply_highlight(data);
 }
 
-const char* lane_material_text(helix::ui::LaneState state, const char* material) {
+LaneMaterialKind lane_material_kind(helix::ui::LaneState state, const char* material) {
     if (state == helix::ui::LaneState::Empty)
-        return lv_tr("Empty"); // UI copy, not a material name
+        return LaneMaterialKind::Empty;
     if (!material || material[0] == '\0')
+        return LaneMaterialKind::Unset;
+    return LaneMaterialKind::Named;
+}
+
+const char* lane_material_text(helix::ui::LaneState state, const char* material) {
+    switch (lane_material_kind(state, material)) {
+    case LaneMaterialKind::Empty:
+        return lv_tr("Empty"); // UI copy, not a material name
+    case LaneMaterialKind::Unset:
         return "--";
+    case LaneMaterialKind::Named:
+        break;
+    }
     return material;
 }
 

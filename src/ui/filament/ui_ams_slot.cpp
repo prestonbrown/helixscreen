@@ -176,6 +176,15 @@ static void cleanup_all_slot_data() {
  * Reads both subjects rather than taking an observer's value, because either
  * one changing changes what both lines read.
  */
+/// Whether the slot's material line asks for a material: a spool with none set, on a card or
+/// label with room for the words.
+static bool slot_asks_for_material(const AmsSlotData* data, const char* material) {
+    const int shown = data->label_spread ? 1 : data->total_count;
+    return shown <= helix::kSlotCardMaxTwoLineCount &&
+           helix::ui::lane_material_kind(data->last_lane_state, material) ==
+               helix::ui::LaneMaterialKind::Unset;
+}
+
 static helix::SlotCardLines slot_lines(const AmsSlotData* data, bool short_form) {
     AmsState& state = AmsState::instance();
     lv_subject_t* material_subject = state.get_slot_material_subject(data->slot_index);
@@ -184,11 +193,15 @@ static helix::SlotCardLines slot_lines(const AmsSlotData* data, bool short_form)
     const char* name = name_subject ? lv_subject_get_string(name_subject) : "";
 
     // A label standing above a drawn unit has its own share of the width, so it reads
-    // like an uncrowded card's material line, alone.
+    // like an uncrowded card's material line, alone. With that room a spool with no material
+    // asks for one; a crowded card keeps the short form.
+    const int shown = data->label_spread ? 1 : data->total_count;
+    const char* material_text =
+        slot_asks_for_material(data, material)
+            ? lv_tr("Set material")
+            : helix::ui::lane_material_text(data->last_lane_state, material);
     helix::SlotCardLines lines = helix::slot_card_lines(
-        name, material, helix::ui::lane_material_text(data->last_lane_state, material),
-        data->label_spread ? 1 : data->total_count,
-        data->last_lane_state == helix::ui::LaneState::Empty);
+        name, material, material_text, shown, data->last_lane_state == helix::ui::LaneState::Empty);
     if (data->label_spread) {
         lines.name.clear();
         // Too tight for whole names, a spread label reads the base material and the fillers it
@@ -256,8 +269,18 @@ static void apply_slot_label(AmsSlotData* data) {
         return;
     const helix::SlotCardLines lines = card_lines(data, data->label_short);
 
-    if (data->material_label)
+    if (data->material_label) {
         lv_label_set_text(data->material_label, lines.lower.c_str());
+        // Asking for a material, it reads dimmer than a material (the label's user_2 style).
+        lv_subject_t* material_subject =
+            AmsState::instance().get_slot_material_subject(data->slot_index);
+        const char* material = material_subject ? lv_subject_get_string(material_subject) : "";
+        const bool asks = slot_asks_for_material(data, material) && lines.name.empty() &&
+                          lines.lower == lv_tr("Set material");
+        // DECLARATIVE_OK: the dim look is the label's user_2 style; the state follows a rule
+        // over two per-slot subjects
+        lv_obj_set_state(data->material_label, LV_STATE_USER_2, asks);
+    }
     if (data->name_label) {
         // DECLARATIVE_OK: per-slot subjects whose index arrives after view creation
         lv_label_set_text(data->name_label, lines.name.c_str());
