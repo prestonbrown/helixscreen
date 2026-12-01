@@ -3,6 +3,7 @@
 #pragma once
 
 #include "file_version.h"
+#include "gcode_tools_sent.h"
 #include "versioned_lru.h"
 
 #include <cstdint>
@@ -27,24 +28,23 @@ class ToolsUsedCache {
     /// cached value (single-extruder file) and is returned as such.
     std::optional<std::set<int>> lookup(const std::string& file_path, FileVersion version);
 
-    /// The T<n> numbers the file sends, when a whole-file read recorded them
-    /// (the tools set can be the footer's filaments used instead). nullopt
-    /// when never read, or the entry is a miss or stale.
-    std::optional<std::set<int>> lookup_commanded(const std::string& file_path,
-                                                  FileVersion version);
+    /// What a whole-file read of the file's lines says it sends (the tools
+    /// set can be the footer's filaments used instead). nullopt when never
+    /// read, or the entry is a miss or stale.
+    std::optional<gcode::ToolsSent> lookup_sent(const std::string& file_path, FileVersion version);
 
     /// Persist an entry (also compacts when over MAX_ENTRIES — drop
     /// least-recently-LOOKED-UP first). Writes through to disk immediately;
     /// a failed write logs a warning and keeps the in-memory entry.
-    /// @p commanded: the tools the file sends, when this read saw them; unset
-    /// keeps what the entry for this same version already holds.
+    /// @p sent: what the file sends, when this read saw it; unset keeps what
+    /// the entry for this same version already holds.
     void store(const std::string& file_path, FileVersion version, const std::set<int>& tools,
-               std::optional<std::set<int>> commanded = std::nullopt);
+               std::optional<gcode::ToolsSent> sent = std::nullopt);
 
-    /// Record the tools the file sends onto the entry for this version. No
-    /// entry for it (a miss, or stale): nothing is stored.
-    void store_commanded(const std::string& file_path, FileVersion version,
-                         const std::set<int>& commanded);
+    /// Record what the file sends onto the entry for this version. No entry
+    /// for it (a miss, or stale): nothing is stored.
+    void store_sent(const std::string& file_path, FileVersion version,
+                    const gcode::ToolsSent& sent);
 
     static constexpr size_t MAX_ENTRIES = 256;
 
@@ -62,7 +62,7 @@ class ToolsUsedCache {
 
     struct Entry {
         std::set<int> tools;
-        std::optional<std::set<int>> commanded;
+        std::optional<gcode::ToolsSent> sent;
     };
     VersionedLru<Entry> entries_;
     bool loaded_ = false;

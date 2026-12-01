@@ -18,9 +18,10 @@ the nozzles its extruders report at runtime, and gives findings
     nozzle_flow_mismatch    warn   the slicer's nozzle flow type differs from the extruder's
     printer_model_mismatch  note   the slicer's printer is not this printer
 
-Tools are counted from the T<n> numbers a file sends, when its record lists
-them (`commanded_tools`), else from the filaments it uses: a manual filament
-change prints several filaments through one tool and sends no second T.
+Tools are counted from the T<n> numbers a file sends (`commanded_tools`) when
+they account for the filaments it uses, else from those filaments: a manual
+filament change prints several filaments through one tool and sends no second
+T (tools_judged).
 
 Nozzles are compared only for the tools a file uses, when it names any, and
 file tool i with extruder i: a printer's own filament mapping is not followed.
@@ -248,6 +249,24 @@ def _tool_numbers(values: Iterable[Any]) -> List[int]:
     return sorted({t for t in values if isinstance(t, int) and not isinstance(t, bool) and t >= 0})
 
 
+def tools_judged(facts: Dict[str, Any], used: List[int]) -> List[int]:
+    """The tools the tool-count check judges: the ones the file sends, when
+    they account for every filament it uses (it sends at least the tool it
+    starts on, and each manual swap feeds one more filament through a tool
+    already counted), else the filaments. A tool macro can switch tools
+    without a T line, so its file is judged on the filaments.
+    src/printer/fit_check.cpp#tools_judged is the same rule."""
+    sent = facts.get("commanded_tools")
+    if not isinstance(sent, list) or facts.get("tool_select_macros") is True:
+        return used
+    sent = [t for t in sent if isinstance(t, int) and not isinstance(t, bool)]
+    swaps = facts.get("manual_swaps")
+    swaps = max(0, swaps) if isinstance(swaps, int) and not isinstance(swaps, bool) else 0
+    if len(set(used)) > max(1, len(set(sent))) + swaps:
+        return used
+    return sent
+
+
 def fit_file_from_record(record: Any) -> Dict[str, Any]:
     """The checker's file input from a helix_analysis record."""
     record = record if isinstance(record, dict) else {}
@@ -255,6 +274,7 @@ def fit_file_from_record(record: Any) -> Dict[str, Any]:
     header = record.get("header") if isinstance(record.get("header"), dict) else {}
     tools = [t.get("tool") for t in record.get("tools") or [] if isinstance(t, dict)]
     commanded = record.get("commanded_tools")
+    swaps = record.get("manual_swaps")
     return {
         "print": bounds.get("print"),
         "travel": bounds.get("travel"),
@@ -262,6 +282,8 @@ def fit_file_from_record(record: Any) -> Dict[str, Any]:
         "max_bed_temp": bounds.get("max_bed_temp"),
         "tools": _tool_numbers(tools),
         "commanded_tools": _tool_numbers(commanded) if isinstance(commanded, list) else None,
+        "manual_swaps": swaps if isinstance(swaps, int) and not isinstance(swaps, bool) else 0,
+        "tool_select_macros": record.get("tool_select_macros") is True,
         "nozzle_diameters": list(header.get("nozzle_diameters") or []),
         "nozzle_volume_types": _known_volume_types(header.get("nozzle_volume_types")),
         "printer_model": header.get("printer_model"),
@@ -355,9 +377,7 @@ def check_fit(machine: Dict[str, Any], facts: Dict[str, Any]) -> List[Dict[str, 
 
     tool_count = machine.get("tool_count")
     tools = [t for t in facts.get("tools") or [] if isinstance(t, int) and not isinstance(t, bool)]
-    commanded = facts.get("commanded_tools")
-    switched = tools if not isinstance(commanded, list) else \
-        [t for t in commanded if isinstance(t, int) and not isinstance(t, bool)]
+    switched = tools_judged(facts, tools)
     # A tool number names a filament slot as often as a nozzle: a one-filament
     # file sliced on filament 4 says T3 in its accounting, or selects T3 once,
     # and Klipper runs an unknown T3 as a no-op. So a one-tool printer prints

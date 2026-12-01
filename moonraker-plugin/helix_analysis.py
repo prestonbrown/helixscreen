@@ -23,8 +23,12 @@ Record (schema 1); a field the file does not answer is null, never a guess:
          "sources": {"mm": "footer", "grams": "footer", "color": "metadata",
                      "material": "footer"}}  # footer | metadata | scan, per field
       ],
-      "commanded_tools": [0, 1],     # the T<n> numbers the file sends, ascending;
-                                     # absent from a record written before it existed
+      "commanded_tools": [0, 1],     # the T<n> numbers the file sends, ascending
+      "manual_swaps": 1,             # the larger of the pause lines and the slicer's
+                                     # `; MANUAL_TOOL_CHANGE` markers
+      "tool_select_macros": false,   # a tool selected by SELECT_TOOL, KTC_T<n>,
+                                     # ACTIVATE_EXTRUDER or MMU_CHANGE_TOOL
+                                     # (the three are absent from an older record)
       "bounds": {
         "print":  {"min": [x, y, z], "max": [x, y, z]} | null,  # extruding moves
         "travel": {"min": [x, y, z], "max": [x, y, z]} | null,  # every move
@@ -50,7 +54,8 @@ Record (schema 1); a field the file does not answer is null, never a guess:
 
 `tools` are the filaments the file consumes; `commanded_tools` are the tools
 it switches to. They differ for a manual filament change, which prints several
-filaments on one tool and swaps them through M600 without sending a T.
+filaments on one tool and swaps them through M600 without sending a T. The fit
+check trusts `commanded_tools` only as helix_fitcheck.tools_judged says.
 
 Positions are the toolhead frame (what the machine moves to, gcode offsets
 applied). `mm` is filament length; `grams` comes only from a source that
@@ -124,6 +129,12 @@ FOOTPRINT_CELL_MM = 0.5
 PROGRESS_COMMANDS = frozenset((b"M600", b"M601", b"PAUSE", b"M0", b"M73",
                                b"SET_PRINT_STATS_INFO"))
 PAUSE_COMMANDS = frozenset((b"M600", b"M601", b"PAUSE", b"M0"))
+
+# Macros that select a tool without a T line: a file using one sends tool
+# changes its T numbers do not show. KTC_T<n> is matched by prefix.
+TOOL_SELECT_MACROS = frozenset((b"SELECT_TOOL", b"ACTIVATE_EXTRUDER", b"MMU_CHANGE_TOOL"))
+# The slicer's comment at a manual filament change: `; MANUAL_TOOL_CHANGE T1`.
+MANUAL_CHANGE_MARKER = b"MANUAL_TOOL_CHANGE"
 
 # `;TYPE:` sections that are not the part (start gcode purge, wipe tower):
 # a generated thumbnail leaves them out, as the screen's preview does.
@@ -693,6 +704,8 @@ class AnalysisCollector(ScanObserver):
         self._known_z = False
         self.tool_mm = {}  # type: Dict[int, float]
         self.tools_seen = set()  # type: Set[int]
+        self.tool_select_macros = False
+        self.manual_change_markers = 0
         self.max_hotend = None  # type: Optional[float]
         self.max_bed = None  # type: Optional[float]
         self.config = {}  # type: Dict[str, str]
@@ -798,6 +811,9 @@ class AnalysisCollector(ScanObserver):
             if self.initial_tool is None:
                 self.initial_tool = int(cmd[1:])
             return
+        if cmd in TOOL_SELECT_MACROS or (cmd[:5] == b"KTC_T" and cmd[5:].isdigit()):
+            self.tool_select_macros = True
+            return
         if cmd in (b"M104", b"M109", b"M140", b"M190", b"SET_HEATER_TEMPERATURE"):
             for name, target in state.heater_targets.items():
                 if name == "heater_bed":
@@ -842,6 +858,9 @@ class AnalysisCollector(ScanObserver):
             # unterminated, and this line is read as any other comment.
             self._thumb = None
         text = line[1:].lstrip()
+        if text.startswith(MANUAL_CHANGE_MARKER):
+            self.manual_change_markers += 1
+            return
         if text.startswith(b"TYPE:"):
             self.feature = text[5:].strip().decode("utf-8", "replace") or None
             return
@@ -966,6 +985,10 @@ def analyze_file(
         "slicer": collector.slicer,
         "tools": tools,
         "commanded_tools": sorted(collector.tools_seen),
+        # A manual change writes its marker and, through the slicer's change
+        # G-code, usually an M600 too: one swap, counted once.
+        "manual_swaps": max(collector.pauses, collector.manual_change_markers),
+        "tool_select_macros": collector.tool_select_macros,
         "bounds": {
             "print": _box_out(collector.print_box),
             "travel": _box_out(collector.travel_box),

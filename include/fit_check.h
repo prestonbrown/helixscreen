@@ -7,6 +7,7 @@
 // moonraker-plugin/helix_fitcheck.py; tests/fixtures/fit_check/cases.json
 // pins both to one table. Pure: no LVGL objects, no subjects, no I/O.
 
+#include "gcode_tools_sent.h"
 #include "json_fwd.h"
 #include "moonraker_types.h"
 
@@ -63,10 +64,12 @@ struct FitFile {
     std::optional<double> max_hotend_temp;
     std::optional<double> max_bed_temp;
     std::set<int> tools; ///< the tools the file prints with (filament it consumes)
-    /// The T<n> numbers the file sends, when a source read every line. The
-    /// tool-count check judges these: a manual-swap file prints two filaments
-    /// through one tool and sends no T1. Unset, `tools` stands in.
-    std::optional<std::set<int>> commanded_tools;
+    /// What a read of every line says the file sends, when a source read it.
+    /// The tool-count check judges `sent->tools` when they account for the
+    /// filaments used (manual swaps cover the rest and no tool macro hides a
+    /// change): a manual-swap file prints two filaments through one tool and
+    /// sends no T1. Otherwise, or unset, `tools` is judged.
+    std::optional<gcode::ToolsSent> sent;
     std::vector<double> nozzle_diameters; ///< the slicer's, by extruder
     /// The slicer's, by extruder, normalised (fit_nozzle_volume_type()); "" when unknown.
     std::vector<std::string> nozzle_volume_types;
@@ -138,10 +141,10 @@ struct FitLiveNozzle {
 /// are compared only for the tools the file uses, when it names any.
 [[nodiscard]] std::vector<FitFinding> check_fit(const FitMachine& machine, const FitFile& file);
 
-/// True when the tool-count verdict on @p file waits on the tools it sends:
-/// they are unread, and the filaments it uses alone would raise TooManyTools.
-/// A screen without the plugin's record then reads the file's T lines.
-[[nodiscard]] bool fit_wants_commanded_tools(const FitMachine& machine, const FitFile& file);
+/// True when the tool-count verdict on @p file waits on what it sends: unread,
+/// and the filaments it uses alone would raise TooManyTools. A screen without
+/// the plugin's record then reads the file's lines (gcode::ToolsSent).
+[[nodiscard]] bool fit_wants_tools_sent(const FitMachine& machine, const FitFile& file);
 
 /// Whether any finding blocks a start.
 [[nodiscard]] bool fit_blocks(const std::vector<FitFinding>& findings);
@@ -184,13 +187,13 @@ struct FitHeadFacts {
 /// The file side of the check from what this screen holds: the plugin's
 /// analysis when it answered (@p record), else the head scan, Moonraker's
 /// metadata and the preview's model box, field by field. @p tools replaces the
-/// record's filaments used when non-empty; @p commanded (the T lines this screen
-/// read) stands in where the record lists no tools sent.
+/// record's filaments used when non-empty; @p sent (this screen's read of the
+/// file's lines) stands in where the record has none.
 [[nodiscard]] FitFile fit_file_from_sources(const std::optional<FitFile>& record,
                                             const FitHeadFacts* head,
                                             const std::optional<FileMetadata>& metadata,
                                             const std::optional<FitBox>& preview_bounds,
                                             std::set<int> tools,
-                                            std::optional<std::set<int>> commanded = std::nullopt);
+                                            std::optional<gcode::ToolsSent> sent = std::nullopt);
 
 } // namespace helix

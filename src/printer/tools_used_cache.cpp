@@ -19,7 +19,7 @@ std::string cache_file_path() {
     return get_helix_cache_dir("tools_used") + "/cache.json";
 }
 
-/// Version 2 adds `commanded` to an entry; a version 1 entry reads without it.
+/// Version 2 adds `sent` to an entry; a version 1 entry reads without it.
 constexpr int kCacheFileVersion = 2;
 
 /// Non-negative tool numbers from @p arr; nullopt when any entry is not one.
@@ -32,6 +32,22 @@ std::optional<std::set<int>> tool_set_of(const nlohmann::json& arr) {
         tools.insert(static_cast<int>(t.get<int64_t>()));
     }
     return tools;
+}
+
+std::optional<gcode::ToolsSent> sent_of(const nlohmann::json& j) {
+    const nlohmann::json* tools = helix::json_util::find_array(j, "tools");
+    if (tools == nullptr) {
+        return std::nullopt;
+    }
+    auto set = tool_set_of(*tools);
+    if (!set) {
+        return std::nullopt;
+    }
+    gcode::ToolsSent sent;
+    sent.tools = std::move(*set);
+    sent.manual_swaps = std::max(0, helix::json_util::safe_int(j, "manual_swaps", 0));
+    sent.tool_select_macros = helix::json_util::safe_bool(j, "tool_select_macros", false);
+    return sent;
 }
 
 nlohmann::json json_of(const std::set<int>& tools) {
@@ -82,8 +98,8 @@ bool ToolsUsedCache::load_from_disk() {
             continue;
         }
         Entry stored{std::move(*tools), std::nullopt};
-        if (const nlohmann::json* sent = helix::json_util::find_array(e, "commanded")) {
-            stored.commanded = tool_set_of(*sent);
+        if (const nlohmann::json* sent = helix::json_util::find_object(e, "sent")) {
+            stored.sent = sent_of(*sent);
         }
         entries_.put(entry.key(), version, std::move(stored));
     }
@@ -96,8 +112,10 @@ void ToolsUsedCache::save_to_disk() {
         nlohmann::json out = {{"size", e.version.size_bytes},
                               {"mtime", static_cast<int64_t>(e.version.modified)},
                               {"tools", json_of(e.value.tools)}};
-        if (e.value.commanded) {
-            out["commanded"] = json_of(*e.value.commanded);
+        if (const auto& sent = e.value.sent) {
+            out["sent"] = {{"tools", json_of(sent->tools)},
+                           {"manual_swaps", sent->manual_swaps},
+                           {"tool_select_macros", sent->tool_select_macros}};
         }
         j["entries"][key] = std::move(out);
     }
@@ -124,34 +142,34 @@ std::optional<std::set<int>> ToolsUsedCache::lookup(const std::string& file_path
     return std::nullopt;
 }
 
-std::optional<std::set<int>> ToolsUsedCache::lookup_commanded(const std::string& file_path,
-                                                              FileVersion version) {
+std::optional<gcode::ToolsSent> ToolsUsedCache::lookup_sent(const std::string& file_path,
+                                                            FileVersion version) {
     if (!loaded_) {
         load_from_disk();
     }
     if (const Entry* e = entries_.lookup(file_path, version)) {
-        return e->commanded;
+        return e->sent;
     }
     return std::nullopt;
 }
 
 void ToolsUsedCache::store(const std::string& file_path, FileVersion version,
-                           const std::set<int>& tools, std::optional<std::set<int>> commanded) {
+                           const std::set<int>& tools, std::optional<gcode::ToolsSent> sent) {
     if (!loaded_) {
         load_from_disk();
     }
-    if (!commanded) {
+    if (!sent) {
         if (const Entry* e = entries_.lookup(file_path, version)) {
-            commanded = e->commanded;
+            sent = e->sent;
         }
     }
-    entries_.put(file_path, version, Entry{tools, std::move(commanded)});
+    entries_.put(file_path, version, Entry{tools, std::move(sent)});
     entries_.evict(MAX_ENTRIES);
     save_to_disk();
 }
 
-void ToolsUsedCache::store_commanded(const std::string& file_path, FileVersion version,
-                                     const std::set<int>& commanded) {
+void ToolsUsedCache::store_sent(const std::string& file_path, FileVersion version,
+                                const gcode::ToolsSent& sent) {
     if (!loaded_) {
         load_from_disk();
     }
@@ -159,7 +177,7 @@ void ToolsUsedCache::store_commanded(const std::string& file_path, FileVersion v
     if (e == nullptr) {
         return;
     }
-    entries_.put(file_path, version, Entry{e->tools, commanded});
+    entries_.put(file_path, version, Entry{e->tools, sent});
     save_to_disk();
 }
 

@@ -1769,7 +1769,9 @@
         ],
         "nozzle_diameters": [],
         "printer_model": null,
-        "commanded_tools": []
+        "commanded_tools": [],
+        "manual_swaps": 1,
+        "tool_select_macros": false
       },
       "findings": []
     },
@@ -1808,7 +1810,9 @@
         "printer_model": null,
         "commanded_tools": [
           0
-        ]
+        ],
+        "manual_swaps": 1,
+        "tool_select_macros": false
       },
       "findings": []
     },
@@ -1848,7 +1852,9 @@
         "commanded_tools": [
           0,
           1
-        ]
+        ],
+        "manual_swaps": 0,
+        "tool_select_macros": false
       },
       "findings": [
         {
@@ -1860,6 +1866,143 @@
           }
         }
       ]
+    },
+    {
+      "name": "a file that selects its tools by macro is judged on the filaments it uses",
+      "machine": {
+        "kinematics": "corexy",
+        "axis_min": [
+          null,
+          null,
+          null
+        ],
+        "axis_max": [
+          null,
+          null,
+          null
+        ],
+        "print_radius": null,
+        "max_extruder_temp": null,
+        "max_bed_temp": null,
+        "tool_count": 1,
+        "tool_count_confirmed": true,
+        "nozzle_diameters": [],
+        "model": ""
+      },
+      "file": {
+        "print": null,
+        "travel": null,
+        "max_hotend_temp": null,
+        "max_bed_temp": null,
+        "tools": [
+          0,
+          1
+        ],
+        "nozzle_diameters": [],
+        "printer_model": null,
+        "commanded_tools": [],
+        "manual_swaps": 1,
+        "tool_select_macros": true
+      },
+      "findings": [
+        {
+          "kind": "too_many_tools",
+          "severity": "block",
+          "detail": {
+            "tool": 1,
+            "limit": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "a file with fewer manual swaps than extra filaments is judged on the filaments",
+      "machine": {
+        "kinematics": "corexy",
+        "axis_min": [
+          null,
+          null,
+          null
+        ],
+        "axis_max": [
+          null,
+          null,
+          null
+        ],
+        "print_radius": null,
+        "max_extruder_temp": null,
+        "max_bed_temp": null,
+        "tool_count": 1,
+        "tool_count_confirmed": true,
+        "nozzle_diameters": [],
+        "model": ""
+      },
+      "file": {
+        "print": null,
+        "travel": null,
+        "max_hotend_temp": null,
+        "max_bed_temp": null,
+        "tools": [
+          0,
+          1,
+          2
+        ],
+        "nozzle_diameters": [],
+        "printer_model": null,
+        "commanded_tools": [],
+        "manual_swaps": 1,
+        "tool_select_macros": false
+      },
+      "findings": [
+        {
+          "kind": "too_many_tools",
+          "severity": "block",
+          "detail": {
+            "tool": 2,
+            "limit": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "three filaments through two manual swaps print on one tool",
+      "machine": {
+        "kinematics": "corexy",
+        "axis_min": [
+          null,
+          null,
+          null
+        ],
+        "axis_max": [
+          null,
+          null,
+          null
+        ],
+        "print_radius": null,
+        "max_extruder_temp": null,
+        "max_bed_temp": null,
+        "tool_count": 1,
+        "tool_count_confirmed": true,
+        "nozzle_diameters": [],
+        "model": ""
+      },
+      "file": {
+        "print": null,
+        "travel": null,
+        "max_hotend_temp": null,
+        "max_bed_temp": null,
+        "tools": [
+          0,
+          1,
+          2
+        ],
+        "nozzle_diameters": [],
+        "printer_model": null,
+        "commanded_tools": [],
+        "manual_swaps": 2,
+        "tool_select_macros": false
+      },
+      "findings": []
     },
     {
       "name": "a tool number past the last, on a printer with tools enough, only warns",
@@ -2638,6 +2781,183 @@
           }
         }
       ]
+    }
+  ],
+  "_scans_comment": "Whole files on a one-tool printer: what each scanner (the screen's gcode::ToolsSentScanner, the plugin's helix_analysis) reads they send, and whether the fit check then stops them. `filaments` are the tools the footer's usage names.",
+  "scans": [
+    {
+      "name": "a manual change marker and its M600 are one swap",
+      "gcode": "G28\nG1 X10 Y10 Z0.2 F3000\nG1 X20 Y10 E1.0\n; MANUAL_TOOL_CHANGE T1\nM600\nG1 X20 Y20 E1.0\n; filament used [mm] = 400.00, 900.00\n; filament used [g] = 1.20, 2.70\n",
+      "filaments": [
+        0,
+        1
+      ],
+      "sent": {
+        "commanded_tools": [],
+        "manual_swaps": 1,
+        "tool_select_macros": false
+      },
+      "blocks": false
+    },
+    {
+      "name": "a manual change marker alone is a swap",
+      "gcode": "G28\nG1 X10 Y10 Z0.2 F3000\nG1 X20 Y10 E1.0\n; MANUAL_TOOL_CHANGE T1\nG1 X20 Y20 E1.0\n; filament used [mm] = 400.00, 900.00\n; filament used [g] = 1.20, 2.70\n",
+      "filaments": [
+        0,
+        1
+      ],
+      "sent": {
+        "commanded_tools": [],
+        "manual_swaps": 1,
+        "tool_select_macros": false
+      },
+      "blocks": false
+    },
+    {
+      "name": "an M600 alone is a swap",
+      "gcode": "G28\nG1 X10 Y10 Z0.2 F3000\nG1 X20 Y10 E1.0\nM600\nG1 X20 Y20 E1.0\n; filament used [mm] = 400.00, 900.00\n; filament used [g] = 1.20, 2.70\n",
+      "filaments": [
+        0,
+        1
+      ],
+      "sent": {
+        "commanded_tools": [],
+        "manual_swaps": 1,
+        "tool_select_macros": false
+      },
+      "blocks": false
+    },
+    {
+      "name": "a manual change that selects T0 first",
+      "gcode": "G28\nG1 X10 Y10 Z0.2 F3000\nG1 X20 Y10 E1.0\nT0\n; MANUAL_TOOL_CHANGE T1\nM600\nG1 X20 Y20 E1.0\n; filament used [mm] = 400.00, 900.00\n; filament used [g] = 1.20, 2.70\n",
+      "filaments": [
+        0,
+        1
+      ],
+      "sent": {
+        "commanded_tools": [
+          0
+        ],
+        "manual_swaps": 1,
+        "tool_select_macros": false
+      },
+      "blocks": false
+    },
+    {
+      "name": "T0 and T1 sent to one extruder",
+      "gcode": "G28\nG1 X10 Y10 Z0.2 F3000\nG1 X20 Y10 E1.0\nT0\nG1 X15 Y15\nT1\nG1 X20 Y20 E1.0\n; filament used [mm] = 400.00, 900.00\n; filament used [g] = 1.20, 2.70\n",
+      "filaments": [
+        0,
+        1
+      ],
+      "sent": {
+        "commanded_tools": [
+          0,
+          1
+        ],
+        "manual_swaps": 0,
+        "tool_select_macros": false
+      },
+      "blocks": true
+    },
+    {
+      "name": "SELECT_TOOL selects a tool by macro",
+      "gcode": "G28\nG1 X10 Y10 Z0.2 F3000\nG1 X20 Y10 E1.0\nSELECT_TOOL T=1\nG1 X20 Y20 E1.0\n; filament used [mm] = 400.00, 900.00\n; filament used [g] = 1.20, 2.70\n",
+      "filaments": [
+        0,
+        1
+      ],
+      "sent": {
+        "commanded_tools": [],
+        "manual_swaps": 0,
+        "tool_select_macros": true
+      },
+      "blocks": true
+    },
+    {
+      "name": "KTC_T1 selects a tool by macro",
+      "gcode": "G28\nG1 X10 Y10 Z0.2 F3000\nG1 X20 Y10 E1.0\nKTC_T1\nG1 X20 Y20 E1.0\n; filament used [mm] = 400.00, 900.00\n; filament used [g] = 1.20, 2.70\n",
+      "filaments": [
+        0,
+        1
+      ],
+      "sent": {
+        "commanded_tools": [],
+        "manual_swaps": 0,
+        "tool_select_macros": true
+      },
+      "blocks": true
+    },
+    {
+      "name": "ACTIVATE_EXTRUDER selects a tool by macro",
+      "gcode": "G28\nG1 X10 Y10 Z0.2 F3000\nG1 X20 Y10 E1.0\nACTIVATE_EXTRUDER EXTRUDER=extruder1\nG1 X20 Y20 E1.0\n; filament used [mm] = 400.00, 900.00\n; filament used [g] = 1.20, 2.70\n",
+      "filaments": [
+        0,
+        1
+      ],
+      "sent": {
+        "commanded_tools": [],
+        "manual_swaps": 0,
+        "tool_select_macros": true
+      },
+      "blocks": true
+    },
+    {
+      "name": "MMU_CHANGE_TOOL selects a tool by macro",
+      "gcode": "G28\nG1 X10 Y10 Z0.2 F3000\nG1 X20 Y10 E1.0\nMMU_CHANGE_TOOL TOOL=1\nG1 X20 Y20 E1.0\n; filament used [mm] = 400.00, 900.00\n; filament used [g] = 1.20, 2.70\n",
+      "filaments": [
+        0,
+        1
+      ],
+      "sent": {
+        "commanded_tools": [],
+        "manual_swaps": 0,
+        "tool_select_macros": true
+      },
+      "blocks": true
+    },
+    {
+      "name": "a macro beside a manual swap still judges the filaments",
+      "gcode": "G28\nG1 X10 Y10 Z0.2 F3000\nG1 X20 Y10 E1.0\n; MANUAL_TOOL_CHANGE T1\nM600\nSELECT_TOOL T=1\nG1 X20 Y20 E1.0\n; filament used [mm] = 400.00, 900.00\n; filament used [g] = 1.20, 2.70\n",
+      "filaments": [
+        0,
+        1
+      ],
+      "sent": {
+        "commanded_tools": [],
+        "manual_swaps": 1,
+        "tool_select_macros": true
+      },
+      "blocks": true
+    },
+    {
+      "name": "a commented-out macro selects nothing",
+      "gcode": "G28\nG1 X10 Y10 Z0.2 F3000\nG1 X20 Y10 E1.0\n; SELECT_TOOL T=1\nM600\nG1 X20 Y20 E1.0\n; filament used [mm] = 400.00, 900.00\n; filament used [g] = 1.20, 2.70\n",
+      "filaments": [
+        0,
+        1
+      ],
+      "sent": {
+        "commanded_tools": [],
+        "manual_swaps": 1,
+        "tool_select_macros": false
+      },
+      "blocks": false
+    },
+    {
+      "name": "three filaments with one manual swap are judged on the filaments",
+      "gcode": "G28\nG1 X10 Y10 Z0.2 F3000\nG1 X20 Y10 E1.0\n; MANUAL_TOOL_CHANGE T1\nM600\nG1 X20 Y20 E1.0\n; filament used [mm] = 400.00, 900.00, 300.00\n; filament used [g] = 1.20, 2.70, 0.90\n",
+      "filaments": [
+        0,
+        1,
+        2
+      ],
+      "sent": {
+        "commanded_tools": [],
+        "manual_swaps": 1,
+        "tool_select_macros": false
+      },
+      "blocks": true
     }
   ]
 }
