@@ -6,7 +6,8 @@
  * @brief Test mode flags and mock backend selection at runtime
  *
  * @pattern Runtime conditionals instead of compile-time #ifdefs
- * @threading Set once at startup; read-only thereafter
+ * @threading Set once at startup; read-only thereafter, except `sim_speedup`,
+ *            which mock workers read while tests reassign the whole struct
  *
  * @see should_mock_wifi(), should_mock_moonraker() for mock selection pattern
  */
@@ -14,6 +15,7 @@
 #pragma once
 
 #include "env_knobs.h"
+#include "relaxed_atomic.h"
 
 #include <cstdio>      // For snprintf in get_default_test_file_path()
 #include <cstdlib>     // For getenv in should_mock_remote_printer()
@@ -107,7 +109,9 @@ struct RuntimeConfig {
         -1; ///< G-code render mode override (-1=use settings, 0=auto, 1=3D, 2=2D)
 
     // Mock simulation options
-    double sim_speedup = 1.0;    ///< Simulation speedup factor (--sim-speed, requires --test)
+    /// Simulation speedup factor (--sim-speed, requires --test). Atomic because
+    /// mock worker threads read it through `helix::sim::SimSpeed::global()`.
+    helix::RelaxedAtomic<double> sim_speedup = 1.0;
     int mock_ams_gate_count = 4; ///< Number of gates for mock AMS (HELIX_AMS_GATES env var)
 
     // Development/debugging options

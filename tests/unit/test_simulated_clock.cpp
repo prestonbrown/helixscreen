@@ -12,10 +12,13 @@
  */
 
 #include "../test_helpers/scoped_runtime_config.h"
+#include "helix_thread.h"
 #include "runtime_config.h"
 #include "simulated_clock.h"
 
+#include <atomic>
 #include <chrono>
+#include <thread>
 
 #include "../catch_amalgamated.hpp"
 
@@ -257,4 +260,39 @@ TEST_CASE("SimulatedClock: the free-running clock advances", "[sim][simclock][se
     const auto first = SimulatedClock::now();
     const auto second = SimulatedClock::now();
     REQUIRE(second >= first);
+}
+
+TEST_CASE("SimSpeed: global() is safe to read while another thread restores the config",
+          "[sim][simclock][threading]") {
+    // Mock workers (the WiFi scan delay, the AMS operation sleeps) read the
+    // factor on their own threads while a test's ScopedRuntimeConfig puts the
+    // whole RuntimeConfig back. Under ThreadSanitizer an unsynchronized field
+    // reports a data race here; in every build a torn read shows up as a factor
+    // nobody ever wrote.
+    GlobalSpeedScope outer(1.0);
+    std::atomic<bool> stop{false};
+    std::atomic<bool> saw_foreign{false};
+    std::atomic<int> reads{0};
+
+    std::thread reader = helix::make_thread([&] {
+        while (!stop.load()) {
+            const double f = SimSpeed::global().factor();
+            if (f != 1.0 && f != 10.0) {
+                saw_foreign.store(true);
+            }
+            reads.fetch_add(1);
+        }
+    });
+
+    for (int i = 0; i < 2000; ++i) {
+        ScopedRuntimeConfig scoped;
+        get_runtime_config()->sim_speedup = (i % 2 == 0) ? 10.0 : 1.0;
+    }
+    while (reads.load() == 0) {
+        std::this_thread::yield();
+    }
+    stop.store(true);
+    reader.join();
+
+    REQUIRE_FALSE(saw_foreign.load());
 }
