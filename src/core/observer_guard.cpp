@@ -60,18 +60,18 @@ void ObserverGuard::reset() {
             owner_token = locked && locked != subject_never_freed();
         }
         // An observer created before the most recent invalidate_all() MAY
-        // have had its subject freed by StaticSubjectRegistry::deinit_all()
-        // — then LVGL already removed+freed the observer and
+        // have had its subject freed by StaticSubjectRegistry::deinit_all():
+        // LVGL already removed and freed the observer, and
         // lv_observer_delete() would touch freed memory. The epoch is
         // process-global though: it says a registry teardown happened, not
         // that THIS subject was one of the freed ones. A subject declared
         // teardown-exempt by its owner (the reseeded theme globals) keeps
         // its observers allocated across the bump, and skipping removal
         // there orphans a live observer node whose context we are about to
-        // free → UAF on the next notify (#449TVQ82, #X3RA4252). An
-        // observer created during/after the window (e.g. a widget built
-        // mid-reinit) is on a LIVE subject and is removed normally —
-        // created_epoch_ distinguishes the two cases.
+        // free, a use-after-free on the next notify. An observer created
+        // during or after the window (e.g. a widget built mid-reinit) is on
+        // a LIVE subject and is removed normally: created_epoch_
+        // distinguishes the two cases.
         bool freed_by_deinit =
             (!owner_token || s_process_exit.load(std::memory_order_acquire)) &&
             created_epoch_ < s_invalidation_epoch.load(std::memory_order_acquire) &&

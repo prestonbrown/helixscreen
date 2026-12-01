@@ -34,18 +34,10 @@ namespace helix {
 
 namespace {
 
-/**
- * @brief Read entire file content as string
- * @param path File path to read
- * @return File content, or empty string on failure
- */
 std::string read_file_content(const std::string& path) {
     return helix::text_io::read_file(path).value_or("");
 }
 
-/**
- * @brief Classify hardware metrics into a platform tier
- */
 PlatformTier classify_tier(size_t ram_mb, int cores) {
     // EMBEDDED: RAM < 512MB OR single core
     // Note: cores <= 1 includes cores=0 (parse failure) and cores=1 (single core)
@@ -64,29 +56,15 @@ PlatformTier classify_tier(size_t ram_mb, int cores) {
     return PlatformTier::BASIC;
 }
 
-/**
- * @brief Set derived capabilities based on tier
- */
 void set_derived_capabilities(PlatformCapabilities& caps) {
     switch (caps.tier) {
     case PlatformTier::EMBEDDED:
-        // Temp graphs already run 1200 live points on AD5M (EMBEDDED),
-        // so a static 132-point frequency response chart is lighter
-        caps.supports_charts = true;
-        caps.supports_animations = false;
-        caps.max_chart_points = 50;
-        break;
-
     case PlatformTier::BASIC:
-        caps.supports_charts = true;
         caps.supports_animations = false;
-        caps.max_chart_points = PlatformCapabilities::kBasicChartPoints;
         break;
 
     case PlatformTier::STANDARD:
-        caps.supports_charts = true;
         caps.supports_animations = true;
-        caps.max_chart_points = PlatformCapabilities::kStandardChartPoints;
         break;
     }
 }
@@ -94,10 +72,6 @@ void set_derived_capabilities(PlatformCapabilities& caps) {
 // macOS-specific detection
 
 #ifdef __APPLE__
-/**
- * @brief Get total RAM in MB on macOS using sysctl
- * @return Total RAM in MB, or 0 on failure
- */
 size_t get_macos_ram_mb() {
     int64_t memsize = 0;
     size_t len = sizeof(memsize);
@@ -107,10 +81,6 @@ size_t get_macos_ram_mb() {
     return 0;
 }
 
-/**
- * @brief Get CPU core count on macOS using sysctl
- * @return Number of CPU cores, or 0 on failure
- */
 int get_macos_cpu_cores() {
     int ncpu = 0;
     size_t len = sizeof(ncpu);
@@ -171,15 +141,6 @@ CpuInfo parse_cpuinfo(const std::string& content) {
     if (helix::regex_search(content, match, bogomips_regex) && match.size() > 1) {
         // Ignore parse failures
         info.bogomips = helix::text_io::parse_leading<float>(match[1].str()).value_or(0.0f);
-    }
-
-    // Extract CPU MHz if BogoMIPS not found or as supplement
-    // Format: "cpu MHz : 2400.000"
-    helix::Regex mhz_regex(R"(cpu MHz\s*:\s*([0-9.]+))");
-    if (helix::regex_search(content, match, mhz_regex) && match.size() > 1) {
-        // Ignore parse failures
-        info.cpu_mhz =
-            static_cast<int>(helix::text_io::parse_leading<float>(match[1].str()).value_or(0.0f));
     }
 
     // Each core's design. A block per core carries its implementer and part; only
@@ -276,7 +237,6 @@ PlatformCapabilities PlatformCapabilities::from_metrics(size_t ram_mb, int cores
     caps.cpu_cores = cores;
     caps.bogomips = bogomips_val;
 
-    // Classify tier and set derived capabilities
     caps.tier = classify_tier(ram_mb, cores);
     set_derived_capabilities(caps);
 

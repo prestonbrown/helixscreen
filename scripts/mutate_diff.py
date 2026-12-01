@@ -185,6 +185,13 @@
 # kill whichever test made it, and a mutant green there faces the whole suite
 # before it reads SURVIVED.
 #
+# Every filter leaves [slow] cases out, for the same reason it is cut into
+# shards: a mutant costs what its slowest case costs. So a line only a [slow]
+# case reaches would read SURVIVED with the test that pins it one flag away. A
+# mutant green under its filter is therefore asked once more of the [slow] cases
+# that filter leaves out (slow_companion); only a survivor pays for them, once
+# per filter for the baseline and once per mutant for the run.
+#
 # BOUNDS
 #
 # --max-minutes (default 45, 0 for none) caps the whole run, baseline included.
@@ -721,6 +728,39 @@ def auto_tests_filter(path, test_sources, max_files=AUTO_TESTS_MAX_FILES, source
     # the exclusions --tests' default has: [.] and [slow] stay out.
     return ','.join([f'[#{name}]~[.]~[slow]' for name in sorted(hits)]
                     + [f'[{tag}]~[.]~[slow]' for tag in owned_tags(hits, test_sources)])
+
+
+def slow_companion(filt):
+    """The [slow] cases a Catch2 filter leaves out, as a filter of their own.
+
+    Every spec of `filt` that excludes [slow] comes back requiring it, so the
+    companion selects exactly the cases the filter dropped and nothing it ran. A
+    spec that does not exclude [slow] is left out of the companion, whether it
+    requires [slow] or never names it: its slow cases already judged the
+    mutant. '' when no spec excludes [slow].
+    """
+    return ','.join(spec.strip().replace('~[slow]', '[slow]')
+                   for spec in re.split(r'(?<!\\),', filt) if '~[slow]' in spec)
+
+
+def establish_slow_companion(root, args, needed, log):
+    """() -> the Suites of the [slow] cases `args.tests` leaves out, in whatever
+    tree asks; None when the run has no C++ suite, when the filter leaves none
+    out, or when their baseline cannot judge (named on stdout, since a survivor
+    then reads as it did before).
+    """
+    filt = slow_companion(args.tests)
+    if not filt or 'catch2' not in needed:
+        return None
+    slow_args = copy.copy(args)
+    slow_args.tests = filt
+    slow = Suites(root, slow_args, log)
+    try:
+        establish_baseline(slow, {'catch2'})
+    except BaselineRefused as e:
+        print(f'  [slow] cases not judged: {e}', flush=True)
+        return None
+    return lambda tree_root, log: slow.for_tree(tree_root, log)
 
 
 # TEST_CASE("name", "[tags]") and TEST_CASE_METHOD(Fixture, "name", "[tags]"): the
@@ -2530,8 +2570,11 @@ class Suites:
         # build before it: what adopt_baseline() measures.
         self.last_secs = None
         self.last_output = ''             # what the last bats/pytest run printed
-        # () -> Suites for the whole of --tests, in this tree; or None.
+        # (tree_root, log) -> Suites for the whole of --tests, in that tree; or None.
         self.wider = None
+        # (tree_root, log) -> Suites for the [slow] cases this filter leaves
+        # out, in that tree; or None when it leaves none out.
+        self.slow = None
 
     def _set_root(self, root):
         self.root = root
@@ -2861,6 +2904,12 @@ class FilterBaselines:
         self.key_of, self.needed_of = key_of, needed_of
         self.whole_key = (args.tests, '', '')
         needed_of.setdefault(self.whole_key, {'catch2'})
+        self.slow_key_of = {}
+        for key in list(needed_of):
+            companion = slow_companion(key[0])
+            if companion:
+                self.slow_key_of[key] = (companion, '', '')
+                needed_of.setdefault(self.slow_key_of[key], {'catch2'})
         self.locks = {key: threading.Lock() for key in needed_of}
         self.results = {}
         self._log_lock = threading.Lock()
@@ -2915,6 +2964,25 @@ class FilterBaselines:
                 or self.key_of[h['file']] == self.whole_key):
             return None
         return lambda: self._established(self.whole_key).for_tree(tree_root, log)
+
+    def slow_for(self, h, plan):
+        """(tree_root, log) -> the Suites of the [slow] cases this hunk's filter
+        leaves out, in that tree; None when it leaves none out, or when no C++
+        suite judges the hunk at all.
+
+        A callable for the same reason as wider_for(): a filter's companion
+        baseline is taken the first time one of its mutants is green.
+        """
+        slow_key = self.slow_key_of.get(self.key_of[h['file']])
+        if 'catch2' not in plan['suites'] or slow_key is None:
+            return None
+
+        def slow(tree_root, log):
+            try:
+                return self._established(slow_key).for_tree(tree_root, log)
+            except BaselineRefused:
+                return None              # named by _establish
+        return slow
 
 
 # ---------------------------------------------------------------------------
@@ -3614,8 +3682,10 @@ def inside_report(hunks):
 def build_and_judge(root, suites, rel, plan, args, log):
     """(verdict, note, built) for the mutant now in `root`.
 
-    `verdict` is '' when the deadline cut it off. A mutant green under a narrow
-    filter is asked of `suites.wider`, when set, before it reads as a survivor.
+    `verdict` is '' when the deadline cut it off. A mutant green under its
+    filter is asked of the [slow] cases that filter leaves out (`suites.slow`),
+    then of the whole suite (`suites.wider`), each when set, before it reads as
+    a survivor.
     """
     verdict, note_, built_any = '', '', False
     # Only a mutant whose strategy builds, judged by the suite that
@@ -3634,6 +3704,12 @@ def build_and_judge(root, suites, rel, plan, args, log):
             rebuilt = binary_fingerprint(suites.catch2_bin) != was
     if not verdict and not RUN_STATE.out_of_time:
         state, unexplained = judge(suites, plan['suites'])
+        if state == GREEN and suites.slow and not RUN_STATE.out_of_time:
+            slow = suites.slow(suites.root, log)
+            if slow is not None:
+                state, unexplained = judge(slow, ('catch2',))
+                if state == DETECTED:
+                    note('[only [slow] cases detected it] ')
         if state == GREEN and suites.wider and not RUN_STATE.out_of_time:
             state, unexplained = judge(suites.wider(), ('catch2',))
             if state == DETECTED:
@@ -3905,6 +3981,7 @@ def run_parallel(trees, mutable, verdict_of, args, log, pristine, stop_why, prog
                         if baselines:
                             tree.suites = baselines.suites_for(h).for_tree(tree.root, buf)
                             tree.suites.wider = baselines.wider_for(h, plan, tree.root, buf)
+                            tree.suites.slow = baselines.slow_for(h, plan)
                         tree.suites.log = buf
                         verdict, note_, _built = mutate_hunk(
                             tree.root, tree.guard, tree.suites, h, plan, args, buf)
@@ -4427,6 +4504,8 @@ def main():
             baselines.take_whole_suite_first(mutable)
         else:
             establish_baseline(suites, needed)
+            if 'catch2' in needed:
+                suites.slow = establish_slow_companion(root, args, needed, log)
 
         # Read once, before the first mutation: see SAFETY.
         for h in mutable:

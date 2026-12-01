@@ -141,6 +141,7 @@ TEST_CASE("Rollback support: every fact must hold, and some platforms never can"
 TEST_CASE("Rollback support: the capability follows the rule over this process's facts",
           "[auto_update][rollback]") {
     {
+        // FIXED_TMP_OK: read-only input: the facts read the variable, nothing opens the directory
         helix::ScopedEnv dir(kRollbackDirEnv, "/tmp/helix-rollback-guard");
         helix::ScopedEnv supervised("HELIX_SUPERVISED", "1");
         const RollbackFacts facts = current_rollback_facts();
@@ -169,6 +170,7 @@ TEST_CASE("Rollback support: nothing is offered while the rollback path is not d
             set_rollback_device_proven_for_test(std::nullopt);
         }
     } unproven;
+    // FIXED_TMP_OK: read-only input: the facts read the variable, nothing opens the directory
     helix::ScopedEnv dir(kRollbackDirEnv, "/tmp/helix-rollback-guard");
     helix::ScopedEnv supervised("HELIX_SUPERVISED", "1");
     CHECK_FALSE(auto_rollback_supported());

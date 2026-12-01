@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <cstdint>
 #include <mutex>
 
 #ifndef M_PI
@@ -28,6 +29,7 @@ struct NoteEvent {
     float decay_ms = 40;
     float sustain_level = 0.6f;
     float release_ms = 80;
+    bool exp_decay = false;
 
     // LFO (0 rate = disabled)
     float lfo_rate = 0;
@@ -56,6 +58,7 @@ struct VoiceSlot {
     float elapsed_samples = 0;
     float current_amplitude = 0;
     helix::audio::BiquadFilter filter;
+    uint32_t noise_state = 0x9E3779B9u; // xorshift32; never zero
 
     // Snapshot of event params (copied on generation change)
     NoteEvent active;
@@ -72,6 +75,19 @@ struct VoiceSlot {
         fn(event);
         if (restart)
             generation.fetch_add(1, std::memory_order_release);
+    }
+
+    /// Sequencer side: restart the voice as a plain tone (the set_voice /
+    /// set_tone path). The last published note's filter does not carry over.
+    void retune(float freq_hz, float amplitude, float duty_cycle) {
+        edit(
+            [&](NoteEvent& ev) {
+                ev.freq_hz = freq_hz;
+                ev.velocity = amplitude;
+                ev.duty_cycle = duty_cycle;
+                ev.filter_type = 0;
+            },
+            true);
     }
 
     /// Audio side: start the pending note if one was announced. Never blocks:
@@ -101,17 +117,8 @@ struct VoiceSlot {
         phase = 0;
         elapsed_samples = 0;
         current_amplitude = 0;
-        // Reset filter state for new note
-        if (active.filter_type != 0) {
-            auto ft = (active.filter_type == 1) ? helix::audio::FilterType::LOWPASS
-                                                : helix::audio::FilterType::HIGHPASS;
-            helix::audio::compute_biquad_coeffs(filter, ft, active.filter_cutoff,
-                                                0); // sample_rate filled by caller
-            filter.z1 = 0;
-            filter.z2 = 0;
-        } else {
-            filter.active = false;
-        }
+        // render_sample() computes coefficients once it knows the sample rate.
+        filter = {};
     }
 
     /// Compute one sample: envelope * waveform, with sweep/LFO/filter.
@@ -185,7 +192,13 @@ struct VoiceSlot {
         case Waveform::SINE:
             sample = amp * std::sin(2.0f * static_cast<float>(M_PI) * phase);
             break;
+        case Waveform::NOISE:
+            sample = amp * next_noise();
+            break;
         }
+
+        if (active.filter_type != 0)
+            sample = filter_sample(sample, progress, sample_rate);
 
         phase += phase_inc;
         phase -= std::floor(phase);
@@ -195,27 +208,33 @@ struct VoiceSlot {
 
   private:
     float compute_envelope(float elapsed_ms, float total_ms) const {
-        float a = active.attack_ms;
-        float d = active.decay_ms;
-        float s = active.sustain_level;
-        float r = active.release_ms;
+        return helix::audio::adsr_level(active.attack_ms, active.decay_ms, active.sustain_level,
+                                        active.release_ms, active.exp_decay, elapsed_ms, total_ms);
+    }
 
-        if (a <= 0 && d <= 0 && r <= 0)
-            return 1.0f;
+    /// White noise in [-1, 1).
+    float next_noise() {
+        noise_state ^= noise_state << 13;
+        noise_state ^= noise_state >> 17;
+        noise_state ^= noise_state << 5;
+        return static_cast<float>(noise_state >> 8) * (2.0f / 16777216.0f) - 1.0f;
+    }
 
-        float release_start = total_ms - r;
-
-        if (elapsed_ms < a) {
-            return (a > 0) ? (elapsed_ms / a) : 1.0f;
-        } else if (elapsed_ms < a + d) {
-            float decay_progress = (d > 0) ? ((elapsed_ms - a) / d) : 1.0f;
-            return 1.0f - (1.0f - s) * decay_progress;
-        } else if (elapsed_ms < release_start) {
-            return s;
-        } else {
-            float release_elapsed = elapsed_ms - release_start;
-            float release_progress = (r > 0) ? std::clamp(release_elapsed / r, 0.0f, 1.0f) : 1.0f;
-            return s * (1.0f - release_progress);
+    /// The step's lowpass/highpass, its cutoff swept with the note. A sweeping
+    /// cutoff is recomputed every kFilterUpdateSamples, which is inaudible and
+    /// keeps trig out of the per-sample path.
+    float filter_sample(float x, float progress, float sample_rate) {
+        static constexpr int kFilterUpdateSamples = 32;
+        if (!filter.active || (active.filter_sweep_to > 0 &&
+                               static_cast<int>(elapsed_samples) % kFilterUpdateSamples == 0)) {
+            float cutoff = active.filter_cutoff;
+            if (active.filter_sweep_to > 0)
+                cutoff += (active.filter_sweep_to - cutoff) * progress;
+            auto ft = (active.filter_type == 1) ? helix::audio::FilterType::LOWPASS
+                                                : helix::audio::FilterType::HIGHPASS;
+            helix::audio::update_filter_if_needed(filter, ft, cutoff, sample_rate);
         }
+        helix::audio::apply_filter(filter, &x, 1);
+        return x;
     }
 };

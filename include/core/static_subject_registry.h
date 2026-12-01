@@ -76,10 +76,12 @@ class StaticSubjectRegistry {
         /// Untouched by a switch: the subjects stay registered and live until exit. For
         /// subjects that back XML components registered once at boot.
         ///
-        /// Only XML bindings and C++ setters may observe a Process subject, never an
-        /// ObserverGuard owned by printer-scoped code: a switch invalidates every guard,
-        /// so such a guard would release() and leave its observer on a live subject,
-        /// calling into the destroyed owner on the next change.
+        /// An ObserverGuard on a Process subject must carry that subject's own
+        /// lifetime token, as observe_temp_unit_change() does. A guard without one
+        /// (an empty token, or subject_never_freed()) that predates a switch skips
+        /// removal at its next reset(), as though deinit_all() had freed the
+        /// subject, and its observer stays on the live subject; the next
+        /// notification reads its freed context.
         Process,
         /// Runs at a switch AND stays registered, so it runs again at the next switch and
         /// at exit. For cleanup of per-widget state whose registration is process-once
@@ -95,7 +97,9 @@ class StaticSubjectRegistry {
 
     /**
      * @brief Register a deinit callback for a singleton's subjects
-     * @param name Singleton name for logging
+     * @param name Identifies the entry together with @p owner: deinit_one() and
+     *        unregister() look it up, and a repeat register_deinit() under the
+     *        same pair replaces the callback in place. Also logged.
      * @param deinit_fn Function to call during deinit_all()
      * @param lifetime What a printer switch does to the entry (see Lifetime)
      * @param owner The instance the callback captures, for a source that can exist more
@@ -140,14 +144,6 @@ class StaticSubjectRegistry {
      * @return true if an entry was found and dropped
      */
     bool unregister(const char* name, const void* owner = nullptr);
-
-    /**
-     * @brief Clear all registered entries without running callbacks
-     *
-     * Used during soft restart (printer switching) after deinit_all() has run,
-     * to ensure no stale entries remain before re-initialization registers new ones.
-     */
-    void clear();
 
     /**
      * @brief Get count of registered singletons (for testing/debugging)

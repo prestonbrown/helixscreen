@@ -75,6 +75,21 @@ for SIZE in $SIZES; do
     fi
 done
 
+# The Web Setup page's icon font: the same codepoints as one small TTF
+# (scripts/build_web_icon_font.py). fontTools comes from a pinned, build-local
+# venv, made on first use.
+WEB_FONT_VENV=build/tools/fonttools-venv
+FONTTOOLS_PIN=4.55.3
+if ! "$WEB_FONT_VENV/bin/python" -c "import fontTools, sys; sys.exit(fontTools.version != '$FONTTOOLS_PIN')" 2>/dev/null; then
+    echo "  Installing fonttools==$FONTTOOLS_PIN into $WEB_FONT_VENV"
+    python3 -m venv "$WEB_FONT_VENV"
+    "$WEB_FONT_VENV/bin/pip" install --quiet "fonttools==$FONTTOOLS_PIN"
+fi
+echo "  Generating the web icon font -> assets/web/setup/icons.ttf"
+"$WEB_FONT_VENV/bin/python" scripts/build_web_icon_font.py \
+    --mdi-range "$MDI_ICONS" --custom-range "$CUSTOM_ICONS" \
+    --mdi-font "$FONT" --custom-font "$FONT_CUSTOM" --out assets/web/setup/icons.ttf
+
 echo ""
 echo "Done! Generated fonts for sizes: $SIZES"
 echo ""

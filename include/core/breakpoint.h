@@ -5,9 +5,10 @@
  * @file core/breakpoint.h
  * @brief Responsive breakpoint definitions used across the UI
  *
- * Single source of truth for breakpoint enums and screen-height thresholds.
- * Included by grid_layout.h, theme_manager.h, and any code that needs to
- * reason about responsive breakpoints without pulling in the full theme system.
+ * Single source of truth for breakpoint enums and narrow-axis thresholds.
+ * Included through ui_breakpoint.h by grid_layout.h, theme_manager.h, and
+ * directly by any code that needs to reason about responsive breakpoints
+ * without pulling in the full theme system.
  */
 
 #pragma once
@@ -32,6 +33,10 @@
 
 namespace helix {
 
+/// XML name of the int subject the theme publishes the display's tier on. It
+/// holds a UiBreakpoint; services below the UI read it by this name.
+constexpr const char* kBreakpointSubjectName = "ui_breakpoint";
+
 /// Breakpoint tiers — used everywhere instead of magic integers.
 /// Selected from the NARROW axis — min(width, height), what responsive_dimension()
 /// returns — not from the height. On landscape the narrow axis is usually the
@@ -39,10 +44,6 @@ namespace helix {
 /// Underlying integer values are stored in the ui_breakpoint LVGL subject
 /// (kBreakpointSubjectName) and referenced from XML via bind_flag_if_eq
 /// ref_value — do not renumber.
-/// XML name of the int subject the theme publishes the display's tier on. It
-/// holds a UiBreakpoint; services below the UI read it by this name.
-constexpr const char* kBreakpointSubjectName = "ui_breakpoint";
-
 enum class UiBreakpoint : int32_t {
     Micro = 0,   // narrow axis ≤ 272  — 480x272
     Tiny = 1,    // narrow axis ≤ 390  — 480x320

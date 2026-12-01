@@ -38,6 +38,9 @@ setup() {
     # The launch reads the real /proc, where launchers of test files running
     # beside this one would read as predecessors still exiting.
     export HELIX_LAUNCHER_PREDECESSOR_WAIT=0
+    # An app that reported healthy stays up until the watcher has seen it and
+    # finished the guard, which removes the armed marker.
+    WAIT_DISARM="while [ -e '$HELIX_ROLLBACK_DIR/update_rollback.armed' ]; do sleep 0.1; done"
     mkdir -p "$HELIX_ROLLBACK_DIR"
 
     make_tree "$INSTALL" new
@@ -139,14 +142,14 @@ assert_rolled_back() {
 
 @test "rollback: the guarded version runs in the new tree, not the kept copy" {
     # The launcher's own working directory moved with the swap to the kept copy.
-    set_app "$INSTALL" "pwd -P > '$BATS_TEST_TMPDIR/cwd'; touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy'; sleep 2; exit 0"
+    set_app "$INSTALL" "pwd -P > '$BATS_TEST_TMPDIR/cwd'; touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy'; $WAIT_DISARM; exit 0"
     arm
     ( cd "$PREVIOUS" && timeout 60 sh "$INSTALL/bin/helix-launcher.sh" >"$BATS_TEST_TMPDIR/launcher.log" 2>&1 ) || true
     [ "$(cat "$BATS_TEST_TMPDIR/cwd")" = "$(cd "$INSTALL" && pwd -P)" ]
 }
 
 @test "rollback: a healthy report keeps the new version and drops the previous tree" {
-    set_app "$INSTALL" "touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy'; sleep 3; exit 0"
+    set_app "$INSTALL" "touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy'; $WAIT_DISARM; exit 0"
     arm
     launch
     [ "$(cat "$INSTALL/TREE")" = "new" ]
@@ -170,7 +173,7 @@ assert_rolled_back() {
     [ "$(cat "$HELIX_ROLLBACK_DIR/update_rollback.phase")" = "units" ]
 
     # The service restarts it: healthy again, now the previous tree goes.
-    set_app "$INSTALL" "touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy'; sleep 2; exit 0"
+    set_app "$INSTALL" "touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy'; $WAIT_DISARM; exit 0"
     launch
     [ ! -e "$PREVIOUS" ]
     [ ! -e "$HELIX_ROLLBACK_DIR/update_rollback.armed" ]
@@ -180,12 +183,12 @@ assert_rolled_back() {
 
 @test "rollback: the unit-refresh restart waits while a job holds the machine" {
     set_app "$INSTALL" "touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy' '$HELIX_ROLLBACK_DIR/update_rollback.busy'
-sleep 4; rm -f '$HELIX_ROLLBACK_DIR/update_rollback.busy'; sleep 30"
+sleep 2; rm -f '$HELIX_ROLLBACK_DIR/update_rollback.busy'; sleep 30"
     arm
     export HELIX_SERVICE_RESTARTS=1
     SECONDS=0
     launch
-    [ "$SECONDS" -ge 4 ]
+    [ "$SECONDS" -ge 2 ]
     [ "$SECONDS" -lt 30 ]
     [ "$(cat "$HELIX_ROLLBACK_DIR/update_rollback.phase")" = "units" ]
 }
@@ -201,7 +204,7 @@ sleep 4; rm -f '$HELIX_ROLLBACK_DIR/update_rollback.busy'; sleep 30"
     [ ! -e "$HELIX_ROLLBACK_DIR/update_rollback.result" ]
     [ "$(cat "$LAUNCHES")" = "new" ]
 
-    set_app "$INSTALL" "touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy'; sleep 2; exit 0"
+    set_app "$INSTALL" "touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy'; $WAIT_DISARM; exit 0"
     launch
     [ ! -e "$PREVIOUS" ]
     [ ! -e "$HELIX_ROLLBACK_DIR/update_rollback.armed" ]
@@ -221,7 +224,7 @@ sleep 4; rm -f '$HELIX_ROLLBACK_DIR/update_rollback.busy'; sleep 30"
     [ ! -e "$HELIX_ROLLBACK_DIR/update_rollback.result" ]
     [ "$(cat "$LAUNCHES")" = "$(printf 'new\nnew\nnew\nnew')" ]
 
-    set_app "$INSTALL" "touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy'; sleep 2; exit 0"
+    set_app "$INSTALL" "touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy'; $WAIT_DISARM; exit 0"
     launch
     [ "$(cat "$INSTALL/TREE")" = "new" ]
     [ ! -e "$PREVIOUS" ]
@@ -274,8 +277,12 @@ kill_launch_unclean() {
     set_app "$INSTALL" 'sleep 30'
     arm
     sh "$INSTALL/bin/helix-launcher.sh" >"$BATS_TEST_TMPDIR/launcher.log" 2>&1 &
-    local pid=$!
-    sleep 3
+    local pid=$! i=0
+    until [ -s "$LAUNCHES" ] || [ "$i" -ge 100 ]; do
+        sleep 0.1
+        i=$((i + 1))
+    done
+    sleep 0.5
     kill -TERM "$pid"
     wait "$pid" || true
     [ "$(cat "$INSTALL/TREE")" = "new" ]
@@ -375,7 +382,7 @@ exit 0"
     printf 'install_dir=%s\nprevious_dir=%s\nfrom_version=1.0.0\nto_version=1.1.0\n' '$INSTALL' '$PREVIOUS' > '$HELIX_ROLLBACK_DIR/update_rollback.armed'
     exit 0
 fi
-touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy'; sleep 2; exit 0"
+touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy'; $WAIT_DISARM; exit 0"
     launch
     [ "$(cat "$LAUNCHES")" = "$(printf 'new\nnew')" ]
     [ "$(cat "$INSTALL/TREE")" = "new" ]
@@ -391,13 +398,13 @@ second_update_app() {
     local run=$1
     set_app "$INSTALL" "n=\$(cat '$BATS_TEST_TMPDIR/runs' 2>/dev/null || echo 0); n=\$((n+1)); echo \$n > '$BATS_TEST_TMPDIR/runs'
 if [ \$n = $run ]; then
-  touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy'; sleep 4
+  touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy'; $WAIT_DISARM
   cp -r '$INSTALL' '$PREVIOUS'; echo v2 > '$PREVIOUS/TREE'; echo v3 > '$INSTALL/TREE'
   printf 'install_dir=%s\\nprevious_dir=%s\\nfrom_version=1.1.0\\nto_version=1.2.0\\n' '$INSTALL' '$PREVIOUS' > '$HELIX_ROLLBACK_DIR/update_rollback.armed'
   exit 0
 fi
 [ \$n -lt $run ] && { touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy'; sleep 30; }
-touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy'; sleep 3; exit 0"
+touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy'; $WAIT_DISARM; exit 0"
 }
 
 @test "rollback: a second automatic update after a finished guard is guarded, not rolled back" {
@@ -415,13 +422,13 @@ touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy'; sleep 3; exit 0"
     # writes it through a rename.
     set_app "$INSTALL" "n=\$(cat '$BATS_TEST_TMPDIR/runs' 2>/dev/null || echo 0); n=\$((n+1)); echo \$n > '$BATS_TEST_TMPDIR/runs'
 if [ \$n = 1 ]; then
-  touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy'; sleep 4
+  touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy'; $WAIT_DISARM
   cp -r '$INSTALL' '$PREVIOUS'; echo v2 > '$PREVIOUS/TREE'; echo v3 > '$INSTALL/TREE'
   printf 'install_dir=%s\\nprevious_dir=%s\\nfrom_version=1.0.0\\nto_version=1.1.0\\n' '$INSTALL' '$PREVIOUS' > '$HELIX_ROLLBACK_DIR/update_rollback.armed.tmp'
   mv '$HELIX_ROLLBACK_DIR/update_rollback.armed.tmp' '$HELIX_ROLLBACK_DIR/update_rollback.armed'
   exit 0
 fi
-touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy'; sleep 3; exit 0"
+touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy'; $WAIT_DISARM; exit 0"
     arm
     launch
     [ "$(cat "$INSTALL/TREE")" = "v3" ]

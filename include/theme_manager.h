@@ -377,6 +377,14 @@ void theme_manager_init_subjects(lv_display_t* display);
 int theme_manager_full_init_count();
 
 /**
+ * @brief Whether theme_manager_init(@p display, @p use_dark_mode) would take its
+ * repeat guard: the theme is initialized for this display, at this size, in this
+ * mode, with its subjects live and a theme applied, so the call would register nothing.
+ */
+// NAMESPACE_OK: joins the global theme_manager_init/deinit family
+bool theme_manager_init_is_current(lv_display_t* display, bool use_dark_mode);
+
+/**
  * @brief Deinitialize the theme subjects, after the XML engine is gone
  *
  * Deinits theme_changed_subject, the breakpoint/orientation subjects and the
@@ -536,6 +544,22 @@ void theme_manager_register_responsive_spacing(lv_display_t* display);
  *         every pixel, do not count.
  */
 bool theme_manager_refresh_layout_constants(lv_display_t* display);
+
+/**
+ * @brief The resolution the responsive state (px tokens, layout subjects, font
+ * tier, switch presets, layout hooks) was last resolved for
+ *
+ * Set by theme_manager_register_responsive_spacing() and
+ * theme_manager_refresh_layout_constants().
+ *
+ * No production code reads it; it costs 12 bytes. The test fixture does: a
+ * case that resizes the display, refreshes and then restores only the pixels
+ * leaves the tokens resolved for its size, and at the same tier nothing else
+ * the fixture can read tells it so.
+ *
+ * @return false when nothing has resolved it yet; @p w and @p h are then untouched
+ */
+bool theme_manager_layout_resolution(int32_t* w, int32_t* h);
 
 /**
  * @brief Re-point the theme's default text font at the display's breakpoint

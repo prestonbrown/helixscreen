@@ -73,39 +73,32 @@ static void cleanup_mock_sysfs(const std::string& base) {
 // Sysfs path construction
 // ============================================================================
 
-TEST_CASE("PWM backend constructs correct channel path", "[sound][pwm]") {
-    PWMSoundBackend backend("/sys/class/pwm", 0, 6);
-    REQUIRE(backend.channel_path() == "/sys/class/pwm/pwmchip0/pwm6");
-}
-
-TEST_CASE("PWM backend path works with different chip/channel", "[sound][pwm]") {
-    PWMSoundBackend backend("/sys/class/pwm", 2, 3);
-    REQUIRE(backend.channel_path() == "/sys/class/pwm/pwmchip2/pwm3");
-}
-
-TEST_CASE("PWM backend path works with custom base path", "[sound][pwm]") {
-    PWMSoundBackend backend("/tmp/fake_sysfs", 1, 0);
-    REQUIRE(backend.channel_path() == "/tmp/fake_sysfs/pwmchip1/pwm0");
+TEST_CASE("PWM backend builds its channel path from base, chip and channel", "[sound][pwm]") {
+    struct Row {
+        const char* base;
+        int chip;
+        int channel;
+        const char* path;
+    };
+    for (const Row& r : {Row{"/sys/class/pwm", 0, 6, "/sys/class/pwm/pwmchip0/pwm6"},
+                         Row{"/sys/class/pwm", 2, 3, "/sys/class/pwm/pwmchip2/pwm3"},
+                         // FIXED_TMP_OK: read-only input: the backend only joins paths under it
+                         Row{"/tmp/fake_sysfs", 1, 0, "/tmp/fake_sysfs/pwmchip1/pwm0"}}) {
+        INFO(r.path);
+        PWMSoundBackend backend(r.base, r.chip, r.channel);
+        CHECK(backend.channel_path() == r.path);
+    }
 }
 
 // ============================================================================
 // Frequency to period conversion
 // ============================================================================
 
-TEST_CASE("freq_to_period_ns converts 440 Hz correctly", "[sound][pwm]") {
-    // 1e9 / 440 = 2272727.27... → 2272727
-    uint32_t period = PWMSoundBackend::freq_to_period_ns(440.0f);
-    REQUIRE(period == 2272727);
-}
-
-TEST_CASE("freq_to_period_ns converts 1000 Hz correctly", "[sound][pwm]") {
-    uint32_t period = PWMSoundBackend::freq_to_period_ns(1000.0f);
-    REQUIRE(period == 1000000);
-}
-
-TEST_CASE("freq_to_period_ns converts 20000 Hz correctly", "[sound][pwm]") {
-    uint32_t period = PWMSoundBackend::freq_to_period_ns(20000.0f);
-    REQUIRE(period == 50000);
+TEST_CASE("freq_to_period_ns converts a frequency to its period in nanoseconds", "[sound][pwm]") {
+    // 1e9 / 440 = 2272727.27... truncates to 2272727.
+    CHECK(PWMSoundBackend::freq_to_period_ns(440.0f) == 2272727);
+    CHECK(PWMSoundBackend::freq_to_period_ns(1000.0f) == 1000000);
+    CHECK(PWMSoundBackend::freq_to_period_ns(20000.0f) == 50000);
 }
 
 TEST_CASE("freq_to_period_ns returns 0 for zero frequency", "[sound][pwm]") {
@@ -361,6 +354,7 @@ TEST_CASE("set_render_source is refused before initialize", "[sound][pwm]") {
 }
 
 TEST_CASE("PWM backend fails to initialize with missing sysfs paths", "[sound][pwm]") {
+    // FIXED_TMP_OK: read-only input: no sysfs is at this path
     PWMSoundBackend backend("/tmp/nonexistent_pwm_path_12345", 0, 6);
     REQUIRE_FALSE(backend.initialize());
 }
@@ -801,6 +795,7 @@ TEST_CASE("Changing frequency updates period in sysfs", "[sound][pwm]") {
 // ============================================================================
 
 TEST_CASE("set_tone before initialize does not crash", "[sound][pwm]") {
+    // FIXED_TMP_OK: read-only input: no sysfs is at this path
     PWMSoundBackend backend("/tmp/nonexistent", 0, 6);
 
     // Should not crash — just a no-op since not initialized

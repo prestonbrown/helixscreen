@@ -7,8 +7,8 @@
  *
  * The in-memory log ring (see logging_init.cpp) is captured at debug level
  * regardless of the user's configured verbosity, and is uploaded verbatim by
- * the debug bundle, the crash reporter, and the `ctl log` RPC. Anything logged
- * at debug or above leaves the machine.
+ * the debug bundle and the `ctl log` RPC. Anything logged at debug or above
+ * leaves the machine.
  *
  * A WiFi SSID is not just a string: a set of nearby SSIDs with signal strengths
  * resolves to a street address through public WiFi-positioning databases, and
@@ -41,7 +41,7 @@ namespace helix::redact {
  * @brief Reduce an SSID to a non-identifying, session-stable token.
  *
  * @param ssid Network name (may be empty).
- * @return Token of the form `net#a3f1`, or `net#<none>` when @p ssid is empty.
+ * @return Token of the form `net#a3f1c2`, or `net#<none>` when @p ssid is empty.
  *
  * The same SSID yields the same token for the lifetime of the process and a
  * different one after a restart. Safe to log at any level.
@@ -52,7 +52,7 @@ std::string ssid(std::string_view ssid);
  * @brief Reduce a MAC or BSSID to a non-identifying, session-stable token.
  *
  * @param mac Hardware address in any format (may be empty).
- * @return Token of the form `mac#7b2c`, or `mac#<none>` when @p mac is empty.
+ * @return Token of the form `mac#7b2c4e`, or `mac#<none>` when @p mac is empty.
  *
  * Applies to the adapter's own MAC and to AP BSSIDs alike. A BSSID is the most
  * directly geolocatable field in a scan result — never log the raw value above
@@ -167,14 +167,18 @@ std::string names_in_text(std::string_view text, std::string_view known_name);
  *
  * @param text        One line, such as the installer's error line.
  * @param identifiers The device's own names (host name, login), each replaced by
- *                    `<id>` wherever it stands as a whole word. Entries shorter
- *                    than two characters are ignored.
+ *                    `<id>` wherever it stands as a whole word. An entry shorter
+ *                    than four characters, one made only of digits, and a generic
+ *                    name such as "pi" or "printer" are ignored.
  * @param max_len     Byte cap, applied last, on a UTF-8 boundary and never inside
  *                    a placeholder.
- * @return @p text with every IP literal (private ones too) replaced by `<ip>`, a
- *         URL by `<url>`, `user@host` by `<user@host>`, an absolute or `~/` path by
- *         `<path>`, and a dotted host name by `<host>`. A dotted name whose last
- *         label is a known file extension (`install.sh`, `settings.json`) stays.
+ * @return @p text with every IP literal (private ones too) replaced by `<ip>`,
+ *         every MAC address by `<mac>`, a URL by `<url>`, `user@host` by
+ *         `<user@host>`, any other word that holds a slash or starts with `~`
+ *         (a step counter such as `2/6` stays) by `<path>`, and a dotted host
+ *         name by `<host>`. The value after a credential key such as `password=`
+ *         is `<redacted>`. A dotted name whose last label is a known file
+ *         extension (`install.sh`, `settings.json`) stays.
  *
  * Stricter than ips_in_text(): telemetry is aggregated across devices, so a
  * per-boot token buys nothing there and a private address is still topology.
@@ -183,15 +187,13 @@ std::string telemetry_text(std::string_view text, const std::vector<std::string>
                            size_t max_len);
 
 /**
- * @brief Deterministic variants that take an explicit salt.
+ * @brief ip() with a salt of the caller's choosing.
  *
- * `ssid()` and `mac()` are these, applied to the process-wide per-boot salt.
- * Use these directly only when reproducibility matters — resolving an old
- * bundle against a known salt, or asserting on a token in a test. Passing a
- * fixed salt in production would defeat the point of salting.
+ * ip() is this, applied to the process-wide per-boot salt. Only a test has a
+ * reason to pass its own: the boot salt is never logged or exported, so a
+ * token in a bundle cannot be recomputed from one, and a fixed salt in
+ * production would defeat the point of salting.
  */
-std::string ssid_with_salt(std::string_view ssid, uint64_t salt);
-std::string mac_with_salt(std::string_view mac, uint64_t salt);
 std::string ip_with_salt(std::string_view addr, uint64_t salt);
 
 } // namespace helix::redact

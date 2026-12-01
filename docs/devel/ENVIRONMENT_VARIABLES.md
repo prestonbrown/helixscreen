@@ -1544,20 +1544,17 @@ override and not a setting. Logged once at info: `[LiveSweepPreview] HELIX_SWEEP
 ### `HELIX_BELT_CAPTURE_DIR`
 
 Write every resolved pluck event from the pluck belt tuner's `BeltListenSession` to disk, in the
-same format `tests/fixtures/belt_plucks/` already uses. Diagnostic only, for the reference-machine
-hardware pass: every threshold in `PluckDetector` and `pitch_estimator` was measured against a
-small, fixed capture set, and the algorithm has since been tuned against that same set. This is
-the instrument that collects the next round — a capture drops straight in as a new fixture with no
-conversion step.
+same format `tests/fixtures/belt_plucks/` already uses. Diagnostic only, for hardware sessions: the
+pluck engine's thresholds were set on one machine's captures, and this is the instrument that
+collects the next round. A capture drops straight in as a new fixture with no conversion step.
 
-Off unless set: unset costs nothing (no buffering, no allocation, no branch on the sample path) and
-a normal user run never writes these files. When set, each resolved event (accepted **and**
-rejected — a rejection is the case most worth diagnosing) writes the live detection window and,
-once one was extracted, the separate ring-down as two files, since conflating those two buffers is
-exactly the mistake `PluckDetector`'s doc comments exist to prevent. The quiet buffer a session
-learned its noise floor and quiet spectrum from is written once, alongside `learn_noise_floor()`.
-Filenames carry an incrementing sequence number so same-second events cannot collide:
-`event_0000_ACCEPTED_detection.csv` / `event_0000_ACCEPTED_ringdown.csv`, `quiet_0000_quiet.csv`.
+Off unless set: unset costs nothing and a normal user run never writes these files. When set, each
+resolved event (accepted **and** refused - a refusal is the case most worth diagnosing) writes the
+event (from before its onset to the end of its window) and, when the window was read, that window,
+as two files: the two are different buffers and a file always says which it holds. The quiet buffer
+the session learned its background from is written once, from `learn_background()`. Filenames carry
+an incrementing sequence number so same-second events cannot collide:
+`event_0000_ACCEPTED_event.csv` / `event_0000_ACCEPTED_ringdown.csv`, `quiet_0000_quiet.csv`.
 
 | Property | Value |
 |----------|-------|

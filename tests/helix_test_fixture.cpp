@@ -13,6 +13,7 @@
 #include "ui_test_utils.h"
 #include "ui_toast_manager.h"
 
+#include "active_theme.h"
 #include "ams_state.h"
 #include "app_constants.h"
 #include "app_globals.h"
@@ -68,6 +69,8 @@
 #include "test_helpers/printer_state_test_access.h"
 #include "test_helpers/test_sandbox.h"
 #include "test_helpers/tips_manager_test_access.h"
+#include "theme_loader.h"
+#include "theme_manager.h"
 #include "thermal_rate_model.h"
 #include "tool_heads_model.h"
 #include "tool_state.h"
@@ -82,6 +85,7 @@
 #include <memory>
 #include <string>
 #include <thread>
+#include <tuple>
 #include <unistd.h>
 #include <utility>
 
@@ -260,6 +264,116 @@ void reset_config_singleton() {
 
 } // namespace helix::test
 
+namespace {
+
+// The theme as the first LVGLUITestFixture established it, or, in a process
+// where no theme init has run yet, what a fresh process starts with.
+struct ThemeBaseline {
+    helix::ThemeData theme;
+    bool palette_dark = true; // ThemeManager's own default before any init
+    bool dark = false;        // the theme manager's C API default
+    bool glass = false;
+    // The palette manager's two palettes, which a case can replace outright
+    // (ThemeManager::set_palettes) without touching the theme or the mode.
+    ThemePalette light_palette;
+    ThemePalette dark_palette;
+    bool recorded = false;
+};
+
+ThemeBaseline& theme_baseline() {
+    static ThemeBaseline baseline;
+    return baseline;
+}
+
+bool same_theme(const helix::ThemeData& a, const helix::ThemeData& b) {
+    for (size_t i = 0; i < 16; ++i) {
+        if (a.dark.at(i) != b.dark.at(i) || a.light.at(i) != b.light.at(i)) {
+            return false;
+        }
+    }
+    const auto& pa = a.properties;
+    const auto& pb = b.properties;
+    return a.name == b.name && a.filename == b.filename &&
+           std::tie(pa.border_radius_size, pa.border_width, pa.border_opacity, pa.shadow_intensity,
+                    pa.shadow_opa, pa.shadow_offset_y, pa.handle_style, pa.handle_color) ==
+               std::tie(pb.border_radius_size, pb.border_width, pb.border_opacity,
+                        pb.shadow_intensity, pb.shadow_opa, pb.shadow_offset_y, pb.handle_style,
+                        pb.handle_color);
+}
+
+// Every field a theme sets. glass and dark are the manager's own flags,
+// restored through set_glass() and set_dark_mode().
+bool same_palette(const ThemePalette& a, const ThemePalette& b) {
+    const lv_color_t ThemePalette::*const colors[] = {
+        &ThemePalette::screen_bg,   &ThemePalette::overlay_bg,  &ThemePalette::card_bg,
+        &ThemePalette::elevated_bg, &ThemePalette::border,      &ThemePalette::text,
+        &ThemePalette::text_muted,  &ThemePalette::text_subtle, &ThemePalette::primary,
+        &ThemePalette::secondary,   &ThemePalette::tertiary,    &ThemePalette::info,
+        &ThemePalette::success,     &ThemePalette::warning,     &ThemePalette::danger,
+        &ThemePalette::focus};
+    for (const auto color : colors) {
+        if (!lv_color_eq(a.*color, b.*color)) {
+            return false;
+        }
+    }
+    return std::tie(a.border_radius, a.button_radius, a.border_width, a.border_opacity,
+                    a.shadow_width, a.shadow_opa, a.shadow_offset_y) ==
+           std::tie(b.border_radius, b.button_radius, b.border_width, b.border_opacity,
+                    b.shadow_width, b.shadow_opa, b.shadow_offset_y);
+}
+
+} // namespace
+
+namespace helix::test {
+
+void note_theme_baseline() {
+    ThemeBaseline& baseline = theme_baseline();
+    if (baseline.recorded) {
+        return;
+    }
+    baseline.theme = helix::active_theme();
+    baseline.palette_dark = ThemeManager::instance().is_dark_mode();
+    baseline.dark = theme_manager_is_dark_mode();
+    baseline.glass = ThemeManager::instance().is_glass();
+    baseline.light_palette = ThemeManager::instance().light_palette();
+    baseline.dark_palette = ThemeManager::instance().dark_palette();
+    baseline.recorded = true;
+}
+
+void restore_theme() {
+    const ThemeBaseline& baseline = theme_baseline();
+    // The flags first: ending a preview re-applies the palette it interrupted.
+    if (helix::theme_preview_active()) {
+        helix::theme_end_preview();
+    }
+    auto& palettes = ThemeManager::instance();
+    if (palettes.is_previewing()) {
+        palettes.cancel_preview();
+    }
+
+    const bool theme_moved = !same_theme(helix::active_theme(), baseline.theme);
+    const bool mode_moved = baseline.recorded && theme_manager_is_dark_mode() != baseline.dark;
+    if (theme_moved || mode_moved) {
+        if (baseline.recorded) {
+            // The one door that moves both records of the mode, the C API's and
+            // the palette manager's, and registers the theme's colors again.
+            theme_manager_apply_theme(baseline.theme, baseline.dark);
+        } else {
+            helix::set_active_theme(baseline.theme);
+        }
+    }
+    if (baseline.recorded && (!same_palette(palettes.light_palette(), baseline.light_palette) ||
+                              !same_palette(palettes.dark_palette(), baseline.dark_palette))) {
+        palettes.set_palettes(baseline.light_palette, baseline.dark_palette);
+    }
+    if (palettes.is_dark_mode() != baseline.palette_dark) {
+        palettes.set_dark_mode(baseline.palette_dark);
+    }
+    palettes.set_glass(baseline.glass);
+}
+
+} // namespace helix::test
+
 HelixTestFixture::HelixTestFixture()
     : observer_epoch_at_entry_(ObserverGuard::invalidation_epoch()) {
     // Tests opt into strict L081 detection: any bg-thread tok.expired() check
@@ -281,6 +395,9 @@ HelixTestFixture::~HelixTestFixture() {
     // Before reset_all(): its teardown resets long-lived guards, which must see the epoch
     // they were created under.
     ObserverGuard::restore_invalidation_epoch(observer_epoch_at_entry_);
+    // For a case that had no LVGL fixture; LVGLTestFixture's destructor has
+    // already done it for one that had.
+    helix::test::restore_theme();
     reset_all();
 }
 
@@ -802,6 +919,7 @@ void HelixTestFixture::reset_all(bool case_start) {
     // private; shutdown() is a one-way teardown for app exit). Add a reset
     // here if/when test flakiness from leftover panel/overlay state surfaces.
     //
-    // NOTE: theme_manager has no "reset to default" entry point either. If
-    // tests start mutating the active theme, add a reset alongside that work.
+    // The theme is not reset here: restore_theme() puts it back to the
+    // baseline, from the LVGL fixture's destructor while its queue and screen
+    // still exist, and from this one for a case that had neither.
 }

@@ -250,11 +250,11 @@ The chart adapts to hardware capabilities detected at runtime via `PlatformCapab
 ### Constants (from `platform_capabilities.h`)
 
 ```cpp
-static constexpr size_t EMBEDDED_RAM_THRESHOLD_MB = 512;
-static constexpr size_t STANDARD_RAM_THRESHOLD_MB = 768;
-static constexpr int    STANDARD_CPU_CORES_MIN = 4;
-static constexpr size_t STANDARD_CHART_POINTS = 200;
-static constexpr size_t BASIC_CHART_POINTS = 50;
+static constexpr size_t kEmbeddedRamThresholdMb = 512;
+static constexpr size_t kStandardRamThresholdMb = 768;
+static constexpr int    kStandardCpuCoresMin = 4;
+static constexpr size_t kStandardChartPoints = 200;
+static constexpr size_t kBasicChartPoints = 50;
 ```
 
 Memory impact is approximately 10 KB total including widget overhead. The static 50-132 point chart drawn once is lighter than the temperature graph (1,200 points with live updates), which already runs on EMBEDDED hardware.

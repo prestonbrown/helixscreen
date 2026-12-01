@@ -6,7 +6,8 @@
 
 namespace helix {
 
-/// Compute SHA256 hex digest of a file. Returns empty string on error.
+/// Compute SHA256 hex digest of a file. Returns an empty string when the file
+/// cannot be opened or a read of it fails.
 std::string compute_file_sha256(const std::string& file_path);
 
 /// Lowercase hex SHA256 digest of `data`.

@@ -29,6 +29,13 @@ namespace helix {
 SubjectLifetime gate_subject_lifetime(const char* name);
 
 class PanelWidget;
+struct PanelWidgetDef;
+
+/// True when @p def names a hardware gate subject that exists and reads 0: the
+/// printer lacks what the widget shows. No gate, or a gate subject not
+/// registered yet, reads as available, so startup does not grey out the catalog.
+/// Main thread.
+bool widget_hardware_gated(const PanelWidgetDef& def);
 
 /// Map of widget ID → reusable PanelWidget instance, passed into populate_widgets
 /// so that expensive C++ state (e.g. camera streams) survives LVGL tree rebuilds.

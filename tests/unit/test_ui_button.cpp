@@ -116,15 +116,6 @@ class UiButtonTestFixture : public XMLTestFixture {
 
 // bind_icon
 
-TEST_CASE_METHOD(UiButtonTestFixture, "ui_button can be created via XML",
-                 "[ui_button][xml][quick]") {
-    const char* attrs[] = {"text", "Test", nullptr};
-
-    lv_obj_t* btn = create_button(attrs);
-    REQUIRE(btn != nullptr);
-    REQUIRE(helix::test::widget_in_tree(btn));
-}
-
 // A solid variant is an accent fill: the label starts from the palette text
 // colour and shifts toward its own pole only as far as 4:1 contrast needs. On
 // fills where no tint on that side can reach 4:1 (the light theme's dark text
@@ -368,6 +359,267 @@ TEST_CASE_METHOD(UiButtonTestFixture, "ui_button bind_op_state renders idle/busy
     REQUIRE_FALSE(lv_obj_is_hidden(icon));
     REQUIRE(strcmp(lv_label_get_text(icon), idle_cp) == 0);
     REQUIRE(lv_obj_is_hidden(arc));
+
+    lv_obj_delete(btn);
+    process_lvgl(5);
+}
+
+TEST_CASE_METHOD(UiButtonTestFixture, "ui_button op state keeps a hidden icon hidden",
+                 "[ui_button][xml][op_state][quick]") {
+    helix::Subject op_subject;
+    op_subject.init_int(0);
+    lv_xml_register_subject(nullptr, "test_op_hidden_subject", &op_subject);
+
+    const char* attrs[] = {
+        "text", "Unload", "icon", "light", "bind_op_state", "test_op_hidden_subject", nullptr};
+    lv_obj_t* btn = create_button(attrs);
+    REQUIRE(btn != nullptr);
+    process_lvgl(10);
+    lv_obj_t* icon = ui_button_get_icon(btn);
+    REQUIRE(icon != nullptr);
+
+    ui_button_set_icon_hidden(btn, true);
+    REQUIRE(lv_obj_is_hidden(icon));
+
+    for (int state : {1, 2, 0, 1, 0}) {
+        lv_subject_set_int(&op_subject, state);
+        process_lvgl(10);
+        INFO("op state " << state);
+        REQUIRE(lv_obj_is_hidden(icon));
+        lv_obj_t* arc = ui_button_get_op_spinner(btn);
+        if (arc) {
+            REQUIRE(lv_obj_is_hidden(arc));
+        }
+    }
+
+    // Un-hiding while idle shows the glyph; while done it shows the check.
+    ui_button_set_icon_hidden(btn, false);
+    REQUIRE_FALSE(lv_obj_is_hidden(icon));
+    lv_subject_set_int(&op_subject, 2);
+    process_lvgl(10);
+    REQUIRE_FALSE(lv_obj_is_hidden(icon));
+    REQUIRE(strcmp(lv_label_get_text(icon), helix::ui::icon::lookup_codepoint("check")) == 0);
+    lv_subject_set_int(&op_subject, 0);
+    process_lvgl(10);
+    REQUIRE_FALSE(lv_obj_is_hidden(icon));
+    REQUIRE(strcmp(lv_label_get_text(icon), helix::ui::icon::lookup_codepoint("light")) == 0);
+
+    // Hiding while busy leaves no spinner; un-hiding while busy brings it back.
+    lv_subject_set_int(&op_subject, 1);
+    process_lvgl(10);
+    lv_obj_t* arc = ui_button_get_op_spinner(btn);
+    REQUIRE(arc != nullptr);
+    REQUIRE_FALSE(lv_obj_is_hidden(arc));
+    ui_button_set_icon_hidden(btn, true);
+    REQUIRE(lv_obj_is_hidden(arc));
+    REQUIRE(lv_obj_is_hidden(icon));
+    ui_button_set_icon_hidden(btn, false);
+    REQUIRE_FALSE(lv_obj_is_hidden(arc));
+    REQUIRE(lv_obj_is_hidden(icon));
+
+    lv_obj_delete(btn);
+    process_lvgl(5);
+}
+
+TEST_CASE_METHOD(UiButtonTestFixture, "ui_button icon_fit auto shows the icon only where it fits",
+                 "[ui_button][xml][icon_fit][quick]") {
+    helix::Subject op_subject;
+    op_subject.init_int(0);
+    lv_xml_register_subject(nullptr, "test_op_fit_subject", &op_subject);
+
+    const char* attrs[] = {"width",    "300",      "text", "Unload",        "icon",
+                           "arrow_up", "icon_fit", "auto", "bind_op_state", "test_op_fit_subject",
+                           nullptr};
+    lv_obj_t* btn = create_button(attrs);
+    REQUIRE(btn != nullptr);
+    auto settle = [&] {
+        process_lvgl(10);
+        lv_obj_update_layout(btn);
+    };
+    settle();
+    lv_obj_t* icon = ui_button_get_icon(btn);
+    REQUIRE(icon != nullptr);
+    lv_obj_t* label = nullptr;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(btn); ++i) {
+        if (lv_obj_check_type(lv_obj_get_child(btn, i), &lv_label_class) &&
+            lv_obj_get_child(btn, i) != icon) {
+            label = lv_obj_get_child(btn, i);
+        }
+    }
+    REQUIRE(label != nullptr);
+
+    // Wide: the icon sits beside the label, and busy draws the spinner in its place.
+    REQUIRE_FALSE(lv_obj_is_hidden(icon));
+    lv_subject_set_int(&op_subject, 1);
+    settle();
+    lv_obj_t* arc = ui_button_get_op_spinner(btn);
+    REQUIRE(arc != nullptr);
+    REQUIRE_FALSE(lv_obj_is_hidden(arc));
+    lv_subject_set_int(&op_subject, 0);
+    settle();
+
+    // Narrower than icon + label but still wide enough for the label alone:
+    // label only, and the label is not clipped.
+    const int32_t label_w = lv_obj_get_self_width(label);
+    lv_obj_set_width(btn, label_w + 8);
+    settle();
+    REQUIRE(lv_obj_is_hidden(icon));
+
+    // The op state does not bring a non-fitting icon, its check or its spinner back.
+    for (int state : {1, 2, 0}) {
+        lv_subject_set_int(&op_subject, state);
+        settle();
+        REQUIRE(lv_obj_is_hidden(icon));
+        REQUIRE(lv_obj_is_hidden(arc));
+    }
+
+    // Widening again restores it.
+    lv_obj_set_width(btn, 300);
+    settle();
+    REQUIRE_FALSE(lv_obj_is_hidden(icon));
+
+    lv_obj_delete(btn);
+    process_lvgl(5);
+}
+
+TEST_CASE_METHOD(UiButtonTestFixture,
+                 "ui_button icon_fit icon keeps the icon and shows the label only where it fits",
+                 "[ui_button][xml][icon_fit][quick]") {
+    helix::Subject op_subject;
+    op_subject.init_int(0);
+    lv_xml_register_subject(nullptr, "test_op_fit_icon_subject", &op_subject);
+
+    const char* attrs[] = {
+        "width",    "300",      "text", "Unload",        "icon",
+        "arrow_up", "icon_fit", "icon", "bind_op_state", "test_op_fit_icon_subject",
+        nullptr};
+    lv_obj_t* btn = create_button(attrs);
+    REQUIRE(btn != nullptr);
+    auto settle = [&] {
+        process_lvgl(10);
+        lv_obj_update_layout(btn);
+    };
+    settle();
+    lv_obj_t* icon = ui_button_get_icon(btn);
+    lv_obj_t* label = ui_button_get_label(btn);
+    REQUIRE(icon != nullptr);
+    REQUIRE(label != nullptr);
+
+    // Wide: icon and label sit side by side.
+    REQUIRE_FALSE(lv_obj_is_hidden(icon));
+    REQUIRE_FALSE(lv_obj_is_hidden(label));
+
+    // Narrow, but wide enough for the icon: the label goes, the icon stays, and
+    // a busy op state still draws its spinner in the icon slot.
+    const int32_t chrome = lv_obj_get_style_space_left(btn, LV_PART_MAIN) +
+                           lv_obj_get_style_space_right(btn, LV_PART_MAIN);
+    lv_obj_set_width(btn, lv_obj_get_self_width(icon) + chrome + 4);
+    settle();
+    REQUIRE(lv_obj_is_hidden(label));
+    REQUIRE_FALSE(lv_obj_is_hidden(icon));
+    lv_subject_set_int(&op_subject, 1);
+    settle();
+    lv_obj_t* arc = ui_button_get_op_spinner(btn);
+    REQUIRE(arc != nullptr);
+    REQUIRE_FALSE(lv_obj_is_hidden(arc));
+    REQUIRE(lv_obj_is_hidden(label));
+    lv_subject_set_int(&op_subject, 0);
+    settle();
+
+    // Widening restores the label.
+    lv_obj_set_width(btn, 300);
+    settle();
+    REQUIRE_FALSE(lv_obj_is_hidden(label));
+
+    // A longer label re-decides: it no longer fits at this width.
+    lv_obj_set_width(btn, lv_obj_get_self_width(icon) +
+                              lv_obj_get_style_pad_column(btn, LV_PART_MAIN) +
+                              lv_obj_get_self_width(label) + chrome + 6);
+    settle();
+    REQUIRE_FALSE(lv_obj_is_hidden(label));
+    lv_label_set_text(label, "Unload filament now");
+    settle();
+    REQUIRE(lv_obj_is_hidden(label));
+    REQUIRE_FALSE(lv_obj_is_hidden(icon));
+
+    lv_obj_delete(btn);
+    process_lvgl(5);
+}
+
+TEST_CASE_METHOD(UiButtonTestFixture, "ui_button icon_fit auto re-decides when the padding changes",
+                 "[ui_button][xml][icon_fit][quick]") {
+    const char* attrs[] = {"width",    "300",      "text", "Unload", "icon",
+                           "arrow_up", "icon_fit", "auto", nullptr};
+    lv_obj_t* btn = create_button(attrs);
+    REQUIRE(btn != nullptr);
+    auto settle = [&] {
+        process_lvgl(10);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        lv_obj_update_layout(btn);
+    };
+    settle();
+    lv_obj_t* icon = ui_button_get_icon(btn);
+    REQUIRE(icon != nullptr);
+    REQUIRE_FALSE(lv_obj_is_hidden(icon));
+
+    lv_obj_set_style_pad_hor(btn, 120, LV_PART_MAIN);
+    settle();
+    REQUIRE(lv_obj_is_hidden(icon));
+
+    lv_obj_set_style_pad_hor(btn, 4, LV_PART_MAIN);
+    settle();
+    REQUIRE_FALSE(lv_obj_is_hidden(icon));
+
+    lv_obj_delete(btn);
+    process_lvgl(5);
+}
+
+TEST_CASE_METHOD(UiButtonTestFixture, "ui_button icon_fit auto re-decides when the label changes",
+                 "[ui_button][xml][icon_fit][quick]") {
+    const char* attrs[] = {"width",    "300",      "text", "Go",   "icon",
+                           "arrow_up", "icon_fit", "auto", nullptr};
+    lv_obj_t* btn = create_button(attrs);
+    REQUIRE(btn != nullptr);
+    auto settle = [&] {
+        process_lvgl(10);
+        lv_obj_update_layout(btn);
+    };
+    settle();
+    lv_obj_t* icon = ui_button_get_icon(btn);
+    lv_obj_t* label = nullptr;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(btn); ++i) {
+        if (lv_obj_check_type(lv_obj_get_child(btn, i), &lv_label_class) &&
+            lv_obj_get_child(btn, i) != icon) {
+            label = lv_obj_get_child(btn, i);
+        }
+    }
+    REQUIRE(icon != nullptr);
+    REQUIRE(label != nullptr);
+
+    // Room for the icon and the short label, with a little to spare.
+    const int32_t chrome = lv_obj_get_style_space_left(btn, LV_PART_MAIN) +
+                           lv_obj_get_style_space_right(btn, LV_PART_MAIN);
+    lv_obj_set_width(btn, lv_obj_get_self_width(icon) +
+                              lv_obj_get_style_pad_column(btn, LV_PART_MAIN) +
+                              lv_obj_get_self_width(label) + chrome + 6);
+    settle();
+    REQUIRE_FALSE(lv_obj_is_hidden(icon));
+
+    lv_label_set_text(label, "Unload filament now");
+    settle();
+    REQUIRE(lv_obj_is_hidden(icon));
+
+    lv_label_set_text(label, "Go");
+    settle();
+    REQUIRE_FALSE(lv_obj_is_hidden(icon));
+
+    // A collapsed label leaves an icon-only button, which always shows its icon.
+    lv_label_set_text(label, "Unload filament now");
+    settle();
+    REQUIRE(lv_obj_is_hidden(icon));
+    ui_button_set_label_hidden(btn, true);
+    settle();
+    REQUIRE_FALSE(lv_obj_is_hidden(icon));
 
     lv_obj_delete(btn);
     process_lvgl(5);

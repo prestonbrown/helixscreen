@@ -32,33 +32,22 @@ inline constexpr const char* UNAVAILABLE = "—";
 char* format_percent(int percent, char* buf, size_t size);
 
 /**
- * @brief Format fan speed as "Off" (when 0) or "XX%" (when > 0)
+ * @brief Format fan speed as "Off" (when 0) or "XX%" (when non-zero)
  *
  * Returns a pointer suitable for lv_label_set_text(). When speed is 0,
  * returns the static string "Off" (pass through lv_tr() for translation).
- * When speed > 0, formats "XX%" into the provided buffer.
+ * When speed is non-zero, formats "XX%" into the provided buffer.
  *
  * Typical usage:
  *   char buf[8];
  *   lv_label_set_text(label, lv_tr(format_fan_speed(speed, buf, sizeof(buf))));
  *
  * @param speed_pct Fan speed percentage (0-100)
- * @param buf Output buffer (used only when speed > 0)
+ * @param buf Output buffer (used only when speed is non-zero)
  * @param size Buffer size (recommended: 8)
  * @return Pointer to "Off" literal or formatted buffer
  */
 const char* format_fan_speed(int speed_pct, char* buf, size_t size);
-
-/**
- * @brief Format percentage or show UNAVAILABLE when data is missing
- *
- * @param percent Percentage value
- * @param available Whether the data is available
- * @param buf Output buffer
- * @param size Buffer size
- * @return Pointer to buffer for chaining
- */
-char* format_percent_or_unavailable(int percent, bool available, char* buf, size_t size);
 
 /**
  * @brief Format float percentage with configurable decimal places
@@ -70,19 +59,6 @@ char* format_percent_or_unavailable(int percent, bool available, char* buf, size
  * @return Pointer to buffer for chaining
  */
 char* format_percent_float(double percent, int decimals, char* buf, size_t size);
-
-/**
- * @brief Format humidity from x10 value (e.g., 455 → "45%")
- *
- * Sensors often report humidity as value×10 for 0.1% resolution.
- * This function divides by 10 and displays as whole percent.
- *
- * @param humidity_x10 Humidity × 10 (e.g., 455 for 45.5%)
- * @param buf Output buffer
- * @param size Buffer size (recommended: 8)
- * @return Pointer to buffer for chaining
- */
-char* format_humidity(int humidity_x10, char* buf, size_t size);
 
 // Distance/Length Formatting
 
@@ -97,18 +73,6 @@ char* format_humidity(int humidity_x10, char* buf, size_t size);
  */
 char* format_distance_mm(double mm, int precision, char* buf, size_t size);
 
-/**
- * @brief Format filament diameter (always 2 decimal places)
- *
- * Convenience function for common 1.75mm/2.85mm filament diameters.
- *
- * @param mm Diameter in millimeters
- * @param buf Output buffer
- * @param size Buffer size (recommended: 16)
- * @return Pointer to buffer for chaining
- */
-char* format_diameter_mm(float mm, char* buf, size_t size);
-
 // Speed Formatting
 
 /**
@@ -120,16 +84,6 @@ char* format_diameter_mm(float mm, char* buf, size_t size);
  * @return Pointer to buffer for chaining
  */
 char* format_speed_mm_s(double speed, char* buf, size_t size);
-
-/**
- * @brief Format speed in mm/min (whole number)
- *
- * @param speed Speed in mm/min
- * @param buf Output buffer
- * @param size Buffer size (recommended: 16)
- * @return Pointer to buffer for chaining
- */
-char* format_speed_mm_min(double speed, char* buf, size_t size);
 
 /**
  * @brief Format a speed in mm/s with a chosen number of decimals.
@@ -202,8 +156,10 @@ std::string duration(int total_seconds);
  * @brief Format duration with "remaining" suffix for countdowns
  *
  * Produces output like:
- * - "45 min left" for durations under 1 hour
- * - "1:30 left" for durations 1 hour or more (HH:MM format)
+ * - "0 min left" for zero or negative durations
+ * - "0:45 left" (M:SS) for durations under 5 minutes
+ * - "45 min left" from 5 minutes up to 1 hour
+ * - "1:30 left" (H:MM) for 1 hour or more
  *
  * @param total_seconds Duration in seconds (negative values treated as 0)
  * @return Formatted string with " left" suffix
@@ -224,7 +180,7 @@ std::string duration_remaining(int total_seconds);
 std::string duration_from_minutes(int total_minutes);
 
 /**
- * @brief Format duration to a fixed-size buffer (for legacy code)
+ * @brief Format duration to a fixed-size buffer
  *
  * Same output format as duration() but writes to a provided buffer.
  * Useful for code that needs to avoid allocations or use C-style buffers.
@@ -240,8 +196,10 @@ size_t duration_to_buffer(char* buf, size_t buf_size, int total_seconds);
  * @brief Format duration with zero-padded minutes (for progress displays)
  *
  * Produces output like:
- * - "45m" for durations under 1 hour
- * - "2h 05m" for durations 1 hour or more (minutes always 2 digits)
+ * - "0s" for durations under 1 minute (also zero or negative)
+ * - "4m 30s" from 1 minute up to 5 minutes (seconds always 2 digits)
+ * - "45m" from 5 minutes up to 1 hour
+ * - "2h 05m" for 1 hour or more (minutes always 2 digits)
  *
  * @param total_seconds Duration in seconds (negative values treated as 0)
  * @return Formatted string

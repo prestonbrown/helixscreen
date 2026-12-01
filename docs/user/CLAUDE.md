@@ -72,6 +72,7 @@ These docs are **end-user facing**. They must be written for people who are NOT 
 | `guide/security.md` | PIN screen lock, auto-lock tied to display sleep, lock-screen keypad, what a factory reset clears |
 | `guide/install-docker.md` | Running the x86_64 desktop package in a Docker container on a home server: the published image (`ghcr.io/prestonbrown/helixscreen-homeserver`), building it yourself (`docker/Dockerfile.homeserver`), PRINTER_URL, pairing, updating |
 | `guide/screen-sharing.md` | Screen sharing and remote control: enabling, pairing, opening it from a browser or Mainsail/Fluidd |
+| `guide/web-setup.md` | Web Setup: the browser home-layout editor that comes with screen sharing, opening it, pairing, editing, applying (mid-print, waiting, refused while the screen editor is open), revert, export/import |
 | `guide/camera.md` | Webcam viewing via the home widget and fullscreen viewer, rotation/flip, stream status, performance throttling |
 | `guide/print-history.md` | History dashboard with time-range statistics and trend charts, searchable job list, per-job details (spools used, camera photos), reprinting |
 | `guide/advanced.md` | Console, Host Terminal, macros, power, history, timelapse |

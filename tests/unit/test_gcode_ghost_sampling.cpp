@@ -90,11 +90,12 @@ TEST_CASE("plan_ghost_sampling: never fewer samples than the canvas has rows",
     // and 161 samples, so a model whose projection fills the canvas has twice
     // as many rows as samples and renders as stripes. Every row the model
     // occupies must be able to get ink.
+    helix::test::SampleChecks samples;
     for (int total = 1; total <= kRows * 8; ++total) {
         auto plan = plan_ghost_sampling(total, /*streaming=*/true, kRows);
-        CAPTURE(total);
-        REQUIRE(plan.count >= std::min(total, ghost_sample_budget(kRows)));
+        SAMPLE_REQUIRE(samples, plan.count >= std::min(total, ghost_sample_budget(kRows)), total);
     }
+    samples.done(kRows * 8);
     // The boundary the ceil version got wrong, called out by name.
     CHECK(plan_ghost_sampling(kRows + 1, true, kRows).count == kRows + 1);
 }

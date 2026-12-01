@@ -798,12 +798,72 @@ jobs:
           --baseline scripts/update_queue_leak_baseline.txt \
           unsharded.log
 
+    - name: Environment leak gate
+      # Any case that left an environment variable or the working directory
+      # changed is named above by the isolation listener, which put it back.
+      if: always()
+      run: python3 scripts/check_env_leaks.py unsharded.log
+
     - name: Upload unsharded log
       if: always()
       uses: actions/upload-artifact@v7
       with:
         name: unsharded-test-log
         path: unsharded.log
+        retention-days: 14
+
+  # ===========================================================================
+  # The suite in random order, several times.
+  # ===========================================================================
+  # A case that passes or fails by what ran before it is invisible to every
+  # job above: they cut the shards in declaration order. Each round here is the
+  # fast tier under another seed, which picks both the order inside the shards
+  # and the shard split, and a case that fails in some rounds and not others is
+  # named with the shard command that runs it again.
+  # ===========================================================================
+  flake-hunt:
+    name: Flake Hunt (random order)
+    needs: build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v6
+      with:
+        submodules: false
+
+    - name: Initialize submodules
+      uses: ./.github/actions/init-submodules
+
+    - name: Prepare apt
+      uses: ./.github/actions/apt-prepare
+
+    - name: Install runtime deps
+      run: |
+        sudo rm -f /etc/apt/sources.list.d/google-chrome*.list
+        sudo apt-get update
+        sudo apt-get install -y libsdl2-dev libfmt-dev libcairo2 libpango-1.0-0 libpng16-16 libjpeg8 libnl-3-200 libnl-genl-3-200
+
+    - name: Download build
+      uses: actions/download-artifact@v8
+      with:
+        name: nightly-build
+        path: build/bin/
+
+    - name: Fix permissions
+      run: chmod +x build/bin/helix-screen build/bin/helix-tests
+
+    - name: Hunt
+      timeout-minutes: 75
+      run: make flake-hunt FLAKE_LOCAL=1 FLAKE_RUNS=3 FLAKE_AT_ONCE=$(( $(nproc) * 2 ))
+
+    - name: Upload the hunt's reports
+      if: always()
+      uses: actions/upload-artifact@v7
+      with:
+        name: flake-hunt
+        path: build/flake-hunt/
         retention-days: 14
 
   # ===========================================================================
@@ -946,7 +1006,7 @@ jobs:
   nightly-status:
     name: Nightly Status
     runs-on: ubuntu-latest
-    needs: [build, test-all, test-eventloop, test-ui-slow, test-shell, test-asan, test-tsan, test-python, test-unsharded-leaks, suite-report, test-quality-gates, esp32-link]
+    needs: [build, test-all, test-eventloop, test-ui-slow, test-shell, test-asan, test-tsan, test-python, test-unsharded-leaks, suite-report, test-quality-gates, esp32-link, flake-hunt]
     if: always()
 
     steps:
@@ -964,11 +1024,12 @@ jobs:
         echo "Suite report:     ${{ needs.suite-report.result }}"
         echo "Test quality:     ${{ needs.test-quality-gates.result }}"
         echo "ESP32 link:       ${{ needs.esp32-link.result }}"
+        echo "Flake hunt:       ${{ needs.flake-hunt.result }}"
         echo "Old-toolchain:    ${{ needs.build.outputs.old_toolchain_check }}"
         echo "==========================="
 
         FAILED=0
-        for job in test-all test-eventloop test-ui-slow test-shell test-asan test-tsan test-python test-unsharded-leaks suite-report test-quality-gates esp32-link; do
+        for job in test-all test-eventloop test-ui-slow test-shell test-asan test-tsan test-python test-unsharded-leaks suite-report test-quality-gates esp32-link flake-hunt; do
           result="${{ needs[job].result }}" 2>/dev/null || result="unknown"
         done
 
@@ -982,7 +1043,8 @@ jobs:
            [ "${{ needs.test-unsharded-leaks.result }}" != "success" ] || \
            [ "${{ needs.suite-report.result }}" != "success" ] || \
            [ "${{ needs.test-quality-gates.result }}" != "success" ] || \
-           [ "${{ needs.esp32-link.result }}" != "success" ]; then
+           [ "${{ needs.esp32-link.result }}" != "success" ] || \
+           [ "${{ needs.flake-hunt.result }}" != "success" ]; then
           echo "::error::Nightly test suite had failures!"
           exit 1
         fi

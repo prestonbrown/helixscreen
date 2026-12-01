@@ -271,6 +271,15 @@ void helix::theme_manager_init_subjects(lv_display_t* display) {
     publish_layout_subjects(display);
 }
 
+bool theme_manager_init_is_current(lv_display_t* display, bool use_dark_mode) {
+    const int32_t h_res = display ? lv_display_get_horizontal_resolution(display) : 0;
+    const int32_t v_res = display ? lv_display_get_vertical_resolution(display) : 0;
+    return runtime().fully_initialized && runtime().display == display &&
+           use_dark_mode == runtime().dark && h_res == runtime().init_h_res &&
+           v_res == runtime().init_v_res && subjects().changed.is_live() &&
+           helix::active_theme().is_valid();
+}
+
 void theme_manager_init(lv_display_t* display, bool use_dark_mode_param) {
     auto tm_init_start = std::chrono::steady_clock::now();
 
@@ -278,12 +287,10 @@ void theme_manager_init(lv_display_t* display, bool use_dark_mode_param) {
     // the theme still initialized, needs nothing re-registered. theme_manager_
     // apply_theme() owns mode changes and theme_manager_refresh_*() owns
     // republishing, and theme_manager_deinit() clears theme_subject_initialized,
-    // so every path that actually changes the state re-runs.
-    const int32_t h_res = display ? lv_display_get_horizontal_resolution(display) : 0;
-    const int32_t v_res = display ? lv_display_get_vertical_resolution(display) : 0;
-    if (runtime().fully_initialized && runtime().display == display &&
-        use_dark_mode_param == runtime().dark && h_res == runtime().init_h_res &&
-        v_res == runtime().init_v_res && subjects().changed.is_live()) {
+    // so every path that actually changes the state re-runs. A theme is applied
+    // too: the skip below resyncs the palette manager from the active theme,
+    // and with nothing applied that publishes empty palettes.
+    if (theme_manager_init_is_current(display, use_dark_mode_param)) {
         // The registration pass can stay skipped, but two pieces of mutable
         // state still have to come back in line, because this call is the
         // boundary that restores them.
@@ -301,15 +308,15 @@ void theme_manager_init(lv_display_t* display, bool use_dark_mode_param) {
         // the cost this guard exists to skip actually lives.
         theme_manager_refresh_layout_constants(display);
 
-        spdlog::debug("[Theme] theme_manager_init: unchanged target ({}x{} {}), reusing", h_res,
-                      v_res, use_dark_mode_param);
+        spdlog::debug("[Theme] theme_manager_init: unchanged target ({}x{} {}), reusing",
+                      runtime().init_h_res, runtime().init_v_res, use_dark_mode_param);
         return;
     }
 
     runtime().display = display;
     runtime().dark = use_dark_mode_param;
-    runtime().init_h_res = h_res;
-    runtime().init_v_res = v_res;
+    runtime().init_h_res = display ? lv_display_get_horizontal_resolution(display) : 0;
+    runtime().init_v_res = display ? lv_display_get_vertical_resolution(display) : 0;
     runtime().full_init_count++;
 
     publish_changed_subject();

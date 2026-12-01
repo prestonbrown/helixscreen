@@ -32,7 +32,6 @@
 #include "../test_helpers/log_capture.h"
 #include "../test_helpers/navigation_manager_test_access.h"
 #include "../test_helpers/scoped_platform_tier.h"
-#include "../test_helpers/snapshot_backdrops_mode.h"
 #include "app_globals.h"
 #include "connection_state.h"
 #include "core/update_queue.h"
@@ -202,6 +201,9 @@ TEST_CASE_METHOD(OverlayActivationFixture, "Overlay close activates the main pan
                  "[navigation][overlay][lifecycle][1245]") {
     auto& nav = NavigationManager::instance();
 
+    // A destination overlay hides the panel it covers; a transient one leaves it
+    // drawn through the dim backdrop.
+    overlay_lifecycle_.destination = true;
     open_overlay();
     REQUIRE(nav.has_open_overlays());
     // Premise: pushing the overlay hid the panel underneath it.
@@ -263,6 +265,7 @@ TEST_CASE_METHOD(OverlayActivationFixture,
     drain();
     REQUIRE(nav.get_active() == PanelId::Controls);
 
+    overlay_lifecycle_.destination = true; // hides the panel it covers
     open_overlay();
     REQUIRE(lv_obj_is_hidden(controls_widget_));
 
@@ -777,10 +780,9 @@ TEST_CASE_METHOD(OverlayActivationFixture,
 }
 
 TEST_CASE_METHOD(OverlayActivationFixture,
-                 "Over a dim-layer backdrop only a transient overlay leaves the panel drawn",
+                 "Over the dim-layer backdrop only a transient overlay leaves the panel drawn",
                  "[navigation][backdrop][overlay]") {
     auto& nav = NavigationManager::instance();
-    SnapshotBackdropsMode snapshots(false);
 
     SECTION("a transient overlay shows the panel through the dim layer") {
         open_overlay();

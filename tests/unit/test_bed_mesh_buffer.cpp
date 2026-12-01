@@ -1,6 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "../test_helpers/sample_checks.h"
 #include "bed_mesh_buffer.h"
 
 #include "../catch_amalgamated.hpp"
@@ -445,11 +446,13 @@ TEST_CASE("BedMeshBuffer solid triangle fill", "[bed_mesh]") {
         buf.fill_triangle_solid(100, 5, 90, 15, 110, 15, 255, 0, 0, 255);
 
         // Buffer should still be all zeros
+        helix::test::SampleChecks samples;
         for (int y = 0; y < 20; y++) {
             for (int x = 0; x < 20; x++) {
-                CHECK(buf.pixel_at(x, y)[2] == 0);
+                SAMPLE_CHECK(samples, buf.pixel_at(x, y)[2] == 0, y * 100 + x);
             }
         }
+        samples.done(20 * 20);
     }
 
     SECTION("partially off-screen clips correctly") {
@@ -478,11 +481,14 @@ TEST_CASE("BedMeshBuffer solid triangle fill", "[bed_mesh]") {
         buf2.fill_triangle_solid(25, 25, 15, 5, 5, 25, 255, 0, 0, 255);
 
         // Both should produce identical output
+        helix::test::SampleChecks samples;
         for (int y = 0; y < 30; y++) {
             for (int x = 0; x < 30; x++) {
-                CHECK(buf1.pixel_at(x, y)[2] == buf2.pixel_at(x, y)[2]);
+                SAMPLE_CHECK(samples, buf1.pixel_at(x, y)[2] == buf2.pixel_at(x, y)[2],
+                             y * 100 + x);
             }
         }
+        samples.done(30 * 30);
     }
 }
 
@@ -554,13 +560,16 @@ TEST_CASE("BedMeshBuffer gradient triangle fill", "[bed_mesh]") {
         buf.fill_triangle_gradient(15, 5, 255, 0, 0, 5, 25, 0, 255, 0, 25, 25, 0, 0, 255, 0);
 
         // Buffer should still be all zeros
+        helix::test::SampleChecks samples;
         for (int y = 0; y < 30; y++) {
             for (int x = 0; x < 30; x++) {
                 const uint8_t* p = buf.pixel_at(x, y);
-                CHECK(p[2] == 0);
-                CHECK(p[1] == 0);
-                CHECK(p[0] == 0);
+                const std::string at = std::to_string(x) + "," + std::to_string(y);
+                SAMPLE_CHECK(samples, p[2] == 0, at);
+                SAMPLE_CHECK(samples, p[1] == 0, at);
+                SAMPLE_CHECK(samples, p[0] == 0, at);
             }
         }
+        samples.done(30 * 30 * 3);
     }
 }

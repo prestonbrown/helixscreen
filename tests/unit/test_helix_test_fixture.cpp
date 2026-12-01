@@ -4,12 +4,17 @@
 #include "ui_emergency_stop.h"
 
 #include "../helix_test_fixture.h"
+#include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/discovery_of_objects.h"
 #include "../test_helpers/emergency_stop_test_access.h"
+#include "active_theme.h"
 #include "app_globals.h"
 #include "system_settings_manager.h"
 #include "temperature_sensor_manager.h"
+#include "theme_manager.h"
 #include "thermal_rate_model.h"
+
+#include <string>
 
 #include "../catch_amalgamated.hpp"
 
@@ -117,4 +122,76 @@ TEST_CASE_METHOD(HelixTestFixture,
     CHECK_FALSE(completion_fired);
     CHECK(lv_subject_get_int(&get_home_edit_mode_subject()) == 0);
     CHECK(lv_subject_get_int(&get_home_edit_page_deletable_subject()) == 0);
+}
+
+TEST_CASE("A fixture hands the next case the theme every case starts from",
+          "[test-fixture][isolation]") {
+    helix::ThemeData started_with;
+    bool dark = false;
+    bool glass = false;
+    {
+        LVGLUITestFixture fixture;
+        started_with = helix::active_theme();
+        dark = theme_manager_is_dark_mode();
+        glass = ThemeManager::instance().is_glass();
+
+        // What a case leaves when it changes the theme and then fails before
+        // putting it back: the other mode, another theme, glass, and a preview
+        // still showing, on either side of the theme manager.
+        theme_manager_toggle_dark_mode();
+        helix::ThemeData other = started_with;
+        other.name += " (changed by a case)";
+        helix::set_active_theme(other);
+        ThemeManager::instance().set_glass(!glass);
+        theme_manager_preview(helix::active_theme(), theme_manager_is_dark_mode());
+        ThemeManager::instance().preview_palette(ThemeManager::instance().dark_palette());
+        REQUIRE(theme_manager_is_dark_mode() != dark);
+        REQUIRE(helix::active_theme().name != started_with.name);
+        REQUIRE(ThemeManager::instance().is_glass() != glass);
+        REQUIRE(helix::theme_preview_active());
+        REQUIRE(ThemeManager::instance().is_previewing());
+    }
+
+    CHECK(theme_manager_is_dark_mode() == dark);
+    CHECK(ThemeManager::instance().is_dark_mode() == dark);
+    CHECK(helix::active_theme().name == started_with.name);
+    CHECK(helix::active_theme().filename == started_with.filename);
+    CHECK(helix::active_theme().light.primary == started_with.light.primary);
+    CHECK(ThemeManager::instance().is_glass() == glass);
+    CHECK_FALSE(helix::theme_preview_active());
+    CHECK_FALSE(ThemeManager::instance().is_previewing());
+
+    // A case that replaces only the palettes leaves the theme and the mode as
+    // they were, so nothing above puts them back.
+    const lv_color_t primary = ThemeManager::instance().light_palette().primary;
+    {
+        LVGLUITestFixture fixture;
+        ThemePalette replaced = ThemeManager::instance().light_palette();
+        replaced.primary = lv_color_hex(0x123456);
+        ThemeManager::instance().set_palettes(replaced, replaced);
+    }
+    CHECK(lv_color_eq(ThemeManager::instance().light_palette().primary, primary));
+}
+
+TEST_CASE("A fixture repaints the layout a case resolved for another size",
+          "[test-fixture][isolation]") {
+    // 480x1000 is the fixture's tier on its short side, so only the resolved
+    // size tells the tokens apart: the overlay widths follow the width.
+    auto transient = [] {
+        const char* value = lv_xml_get_const(nullptr, "overlay_width_transient");
+        REQUIRE(value != nullptr);
+        return std::string(value);
+    };
+    std::string started_with;
+    {
+        LVGLUITestFixture fixture;
+        started_with = transient();
+        {
+            ScopedResolution tall(lv_display_get_default(), 480, 1000);
+            theme_manager_refresh_layout_constants(lv_display_get_default());
+        }
+        REQUIRE(transient() != started_with);
+    }
+    LVGLTestFixture next;
+    CHECK(transient() == started_with);
 }

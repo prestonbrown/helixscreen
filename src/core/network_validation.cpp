@@ -28,7 +28,7 @@ bool is_valid_ip_or_hostname(const std::string& host_raw) {
     bool has_underscore = false;
     int dot_count = 0;
     for (char c : host) {
-        if (std::isalpha(c)) {
+        if (std::isalpha(static_cast<unsigned char>(c))) {
             has_letter = true;
         } else if (c == '_') {
             has_underscore = true;
@@ -41,19 +41,15 @@ bool is_valid_ip_or_hostname(const std::string& host_raw) {
     // This prevents "192.168.-1.1" from being treated as a hostname
     bool is_ip_attempt = !has_letter && !has_underscore;
 
-    // If it looks like an IP attempt, validate strictly as IPv4
     if (is_ip_attempt) {
-        // Must have exactly 3 dots for valid IPv4
         if (dot_count != 3) {
             return false;
         }
 
-        // Cannot start or end with dot
         if (host[0] == '.' || host.back() == '.') {
             return false;
         }
 
-        // Parse and validate each octet
         size_t segment_start = 0;
         int octet_count = 0;
         for (size_t i = 0; i <= host.length(); i++) {
@@ -65,14 +61,12 @@ bool is_valid_ip_or_hostname(const std::string& host_raw) {
                     return false;
                 }
 
-                // Check for invalid characters (only digits allowed in IP octets)
                 for (char c : segment) {
-                    if (!std::isdigit(c)) {
+                    if (!std::isdigit(static_cast<unsigned char>(c))) {
                         return false;
                     }
                 }
 
-                // Check octet range (0-255)
                 if (segment.length() > 3) {
                     return false;
                 }
@@ -90,13 +84,11 @@ bool is_valid_ip_or_hostname(const std::string& host_raw) {
         return octet_count == 4;
     }
 
-    // Otherwise, validate as hostname
     // RFC 1035: Must start with alphanumeric
     if (!std::isalnum(static_cast<unsigned char>(host[0]))) {
         return false;
     }
 
-    // Cannot end with hyphen or dot
     if (host.back() == '-' || host.back() == '.') {
         return false;
     }
@@ -112,12 +104,10 @@ bool is_valid_ip_or_hostname(const std::string& host_raw) {
                 return false;
             }
 
-            // Label cannot start with hyphen
             if (host[label_start] == '-') {
                 return false;
             }
 
-            // Label cannot end with hyphen (check char before dot or end)
             if (i > 0 && host[i - 1] == '-') {
                 return false;
             }
@@ -159,9 +149,8 @@ bool is_valid_port(const std::string& port_str_raw) {
         return false;
     }
 
-    // Check all characters are digits
     for (char c : port_str) {
-        if (!std::isdigit(c)) {
+        if (!std::isdigit(static_cast<unsigned char>(c))) {
             return false;
         }
     }
@@ -172,7 +161,6 @@ bool is_valid_port(const std::string& port_str_raw) {
         return false;
     }
 
-    // Parse and validate range
     const auto port = helix::text_io::parse_leading<int>(port_str);
     return port && *port > 0 && *port <= 65535;
 }

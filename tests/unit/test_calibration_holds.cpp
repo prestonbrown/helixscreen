@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// A calibration screen shows the E-stop while the app has the machine moving or
-// heating, and keeps the display awake while it waits on the user's hands.
+// A calibration screen shows the E-stop and keeps the display awake while the app
+// has the machine moving or heating, and keeps the display awake while it waits on
+// the user's hands.
 
 #include "ui_calibration_holds.h"
 #include "ui_emergency_stop.h"
@@ -69,7 +70,8 @@ TEST_CASE("A stage's holds follow the stage and end with the screen", "[calibrat
         StageHolds holds;
         holds.apply(StageNeeds{/*machine_busy=*/true, /*hands_on=*/false});
         CHECK(busy_count() == 1);
-        CHECK_FALSE(awake());
+        // A machine the app has moving keeps the screen up as a print does.
+        CHECK(awake());
 
         // A repeated stage change takes nothing twice.
         holds.apply(StageNeeds{true, true});
@@ -79,6 +81,9 @@ TEST_CASE("A stage's holds follow the stage and end with the screen", "[calibrat
         holds.apply(StageNeeds{false, true});
         CHECK(busy_count() == 0);
         CHECK(awake());
+
+        holds.apply(StageNeeds{false, false});
+        CHECK_FALSE(awake());
 
         holds.apply(StageNeeds{true, true});
         holds.release();
@@ -100,6 +105,9 @@ TEST_CASE_METHOD(HeldRoutineFixture, "A firmware routine shows the E-stop until 
     settle();
     CHECK(busy_count() == 1);
 
+    // The screen stays up while the routine runs.
+    CHECK(awake());
+
     SECTION("it answers") {
         client.fire_deferred("printer.gcode.script");
     }
@@ -109,6 +117,7 @@ TEST_CASE_METHOD(HeldRoutineFixture, "A firmware routine shows the E-stop until 
     }
     settle();
     CHECK(busy_count() == 0);
+    CHECK_FALSE(awake());
 }
 
 TEST_CASE("Each calibration screen holds the E-stop while it moves and the screen while it waits",

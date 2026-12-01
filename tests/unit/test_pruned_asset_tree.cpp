@@ -25,6 +25,7 @@
 #include "../../include/prerendered_images.h"
 #include "../../include/printer_image_manager.h"
 #include "../../include/printer_images.h"
+#include "../test_helpers/sample_checks.h"
 
 #include <cstdint>
 #include <cstring>
@@ -98,13 +99,20 @@ void write_compressed_tier(const fs::path& file, int px) {
     const int packed_len =
         LZ4_compress_default(reinterpret_cast<const char*>(raw.data()), packed.data(),
                              static_cast<int>(raw.size()), static_cast<int>(packed.size()));
-    REQUIRE(packed_len > 0);
+    // Staged once per tier file, so a sound file costs no assertion.
+    if (packed_len <= 0) {
+        FAIL("LZ4 compressed nothing for " << file.string());
+    }
     // The whole point of the fixture: a shipped tier is smaller than its pixels.
-    REQUIRE(static_cast<size_t>(packed_len) < raw.size());
+    if (static_cast<size_t>(packed_len) >= raw.size()) {
+        FAIL("tier is not smaller than its pixels: " << file.string());
+    }
 
     fs::create_directories(file.parent_path());
     std::ofstream out(file, std::ios::binary);
-    REQUIRE(out.good());
+    if (!out.good()) {
+        FAIL("cannot open " << file.string());
+    }
 
     const uint8_t header[12] = {
         kLvglMagic,
@@ -126,7 +134,9 @@ void write_compressed_tier(const fs::path& file, int px) {
                                static_cast<uint32_t>(raw.size())};
     out.write(reinterpret_cast<const char*>(block), sizeof(block));
     out.write(packed.data(), packed_len);
-    REQUIRE(out.good());
+    if (!out.good()) {
+        FAIL("short write to " << file.string());
+    }
 }
 
 /// A staged asset root holding exactly what a device receives.
@@ -246,11 +256,13 @@ TEST_CASE("every platform resolves its printer image from what it ships",
             // An empty list would walk zero previews and report success, so the
             // absence has to be ruled out before the loop means anything.
             REQUIRE_FALSE(listed.empty());
+            helix::test::SampleChecks samples;
             for (const auto& img : listed) {
                 INFO(img.id << " preview -> " << img.preview_path);
-                REQUIRE_FALSE(img.preview_path.empty());
-                REQUIRE(img.preview_path.find(".png") == std::string::npos);
+                SAMPLE_REQUIRE(samples, !img.preview_path.empty(), img.id);
+                SAMPLE_REQUIRE(samples, img.preview_path.find(".png") == std::string::npos, img.id);
             }
+            samples.done(2 * listed.size());
         }
 
         SECTION("the database path helper resolves: " + id) {

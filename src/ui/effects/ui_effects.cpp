@@ -230,24 +230,6 @@ void remove_always_on_top(lv_obj_t* obj) {
     }
 }
 
-ScopedHideChrome::ScopedHideChrome() {
-    for (const ChromeEntry& e : s_always_on_top) {
-        lv_obj_t* obj = e.obj;
-        if (obj && !lv_obj_is_hidden(obj)) {
-            hidden_.emplace_back(obj);
-            lv_obj_set_hidden(obj, true);
-        }
-    }
-}
-
-ScopedHideChrome::~ScopedHideChrome() {
-    for (lv_obj_t* obj : hidden_) {
-        if (obj) {
-            lv_obj_set_hidden(obj, false);
-        }
-    }
-}
-
 void bring_to_front(lv_obj_t* obj) {
     if (!obj) {
         return;
@@ -268,7 +250,8 @@ lv_obj_t* create_fullscreen_backdrop(lv_obj_t* parent, lv_opa_t opacity) {
         return nullptr;
     }
 
-    // Try blurred backdrop first (snapshot + blur + image widget)
+    // A blurred picture of the screen on a 32-bit build; a live dim layer where
+    // backdrop_uses_dim_layer() says so, or once blur is off.
     lv_obj_t* blurred = create_blurred_backdrop(parent, opacity);
     if (blurred) {
         spdlog::trace("[UI Effects] Created blurred backdrop with opacity {}", opacity);

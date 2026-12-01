@@ -194,7 +194,7 @@ std::vector<AccelSample> parse_accel_csv(const std::string& csv_data);
 /// @param max_freq_hz Highest frequency to compute, clamped to Nyquist. The
 ///        default preserves the original 250 Hz behaviour. Harmonic analysis
 ///        needs roughly n_harmonics * f0 of bandwidth or the upper harmonics
-///        fall outside the array; see pitch_estimator.h.
+///        fall outside the array.
 std::vector<std::pair<float, float>> compute_psd(const std::vector<AccelSample>& samples,
                                                  float sample_rate = 3200.0f,
                                                  float max_freq_hz = 250.0f);

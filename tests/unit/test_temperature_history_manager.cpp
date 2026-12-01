@@ -23,6 +23,7 @@
 #include "../../lvgl/lvgl.h"
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/discovery_of_objects.h"
+#include "../test_helpers/sample_checks.h"
 #include "../test_helpers/temperature_history_manager_test_access.h"
 #include "../ui_test_utils.h"
 #include "core/update_queue.h"
@@ -260,12 +261,14 @@ TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
     // Given: we fill the buffer with kHistorySize samples
     int64_t base_ts = now_ms();
 
+    helix::test::SampleChecks fill;
     for (int i = 0; i < TemperatureHistoryManager::kHistorySize; ++i) {
         int64_t ts = base_ts + (i * TemperatureHistoryManager::kSampleIntervalMs);
         bool stored = TemperatureHistoryManagerTestAccess::add_sample(*manager_, "extruder",
                                                                       2000 + i, 2100, ts);
-        REQUIRE(stored);
+        SAMPLE_REQUIRE(fill, stored, i);
     }
+    fill.done(TemperatureHistoryManager::kHistorySize);
 
     REQUIRE(manager_->get_sample_count("extruder") == TemperatureHistoryManager::kHistorySize);
 

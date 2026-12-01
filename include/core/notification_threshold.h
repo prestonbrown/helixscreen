@@ -14,7 +14,7 @@
  * can live header-only (an inline atomic, deduped across TUs by C++17 - no
  * dedicated .cpp, so the test build links without pulling ui_notification.cpp).
  * Severity ints mirror the ToastSeverity enum ordering
- * (INFO=0, SUCCESS=1, WARNING=2, ERROR=3) - see ui_toast_manager.h.
+ * (INFO=0, SUCCESS=1, WARNING=2, ERROR=3) - see toast_severity.h.
  *
  * SafetySettingsManager owns the persisted value and pushes it here at init
  * and on change; the toast sites in ui_notification.cpp read the cache.

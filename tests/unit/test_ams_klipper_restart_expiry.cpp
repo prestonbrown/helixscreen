@@ -362,6 +362,8 @@ TEST_CASE_METHOD(KlipperRestartFixture,
             cal::end_progress_run();
         }
     } quiet_after;
+    // Outlives the backend: stopping it ends the run, which the sink hears.
+    std::vector<cal::ProgressEvent> heard;
 
     MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
     helix::PrinterState api_state;
@@ -386,7 +388,6 @@ TEST_CASE_METHOD(KlipperRestartFixture,
     REQUIRE(backend->start().success());
     settle();
 
-    std::vector<cal::ProgressEvent> heard;
     cal::set_progress_sink([&heard](const cal::ProgressEvent& e) { heard.push_back(e); });
     // The frame as the WebSocket delivers it: params is the line itself.
     client.dispatch_gcode_response("// [CALIB] T2: ...");

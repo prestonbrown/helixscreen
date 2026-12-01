@@ -5205,8 +5205,10 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture,
     auto& overlay = get_ams_edit_overlay();
     AmsEditOverlayViewTestAccess access(overlay);
     // The loading line binds the lane-records subject, which exists in the app
-    // before the editor is built.
+    // before the editor is built, and the tag bar binds one of the editor's
+    // own: the app initializes both at boot, before any editor is shown.
     AmsState::instance().init_subjects(true);
+    get_ams_edit_overlay().init_subjects();
     lv_subject_t* records = lv_xml_get_subject(nullptr, "ams_lane_records_ready");
     REQUIRE(records != nullptr);
     lv_subject_t* reset_visible = lv_xml_get_subject(nullptr, "ams_edit_reset_tag_visible");

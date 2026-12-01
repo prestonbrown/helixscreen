@@ -13,10 +13,9 @@
  * @brief Writes raw pluck events to disk so the reference machine can hand
  *        over real fixtures
  *
- * Every threshold in PluckDetector and pitch_estimator is measured and tuned
- * against a small, fixed capture set, so checking them against that same set
- * is circular. This is the instrument that collects more: every resolved
- * event (accepted or rejected) written to disk in the
+ * The pluck engine's thresholds were set on a small capture set, so checking
+ * them against that same set is circular. This is the instrument that collects
+ * more: every resolved event (accepted or rejected) written to disk in the
  * same format tests/fixtures/belt_plucks/ already uses, so a capture drops
  * straight in as a fixture with no conversion step.
  *
@@ -35,38 +34,35 @@ namespace helix::calibration {
 /// because CaptureVerdict below needs it too, and belt_capture.h has no
 /// reason to depend back on the session header.
 enum class PluckReject {
-    NONE,       ///< accepted
-    TOO_SOFT,   ///< cleared kMinDetectableRatio but not the strength gate
-    NOT_A_PLUCK ///< strong enough, but the wrong shape or no belt tone in it
+    NONE,        ///< accepted
+    TOO_SOFT,    ///< a tone, but F and 2F not clear enough of the noise to trust
+    NOT_A_PLUCK, ///< no belt's tone in it
+    KNOCK,       ///< a tone that died fast with no belt's pull at twice it
+    CUT_SHORT,   ///< the next onset came before the window was complete
 };
 
-/// Which buffer a rendered file holds. The live detection window and the
-/// extracted ring-down are different buffers with different meanings -
-/// PluckDetector's doc comments exist specifically to keep them from being
-/// conflated - so a rendered file always says which one it is.
+/// Which buffer a rendered file holds. The event and the window read from it are
+/// different buffers, so a rendered file always says which one it is.
 enum class CaptureBufferKind {
-    DETECTION_WINDOW, ///< the live window the gate and onset checks judged
-    RINGDOWN,         ///< the extracted post-onset segment the estimator saw
-    QUIET,            ///< the buffer the noise floor and quiet spectrum were learned from
+    EVENT,    ///< from before the onset to the end of the window: the onset's evidence
+    RINGDOWN, ///< the window read_pluck read, past the strike
+    QUIET,    ///< the buffer the background was learned from
 };
 
-/// The four numbers behind a verdict, plus the estimate and the running
-/// median at the moment the event resolved. A field left at nullopt was
-/// genuinely never evaluated on this event's path - e.g. harmonic_concentration
-/// on a strike that failed the onset check before pitch estimation ever ran -
-/// and renders as `n/a` rather than a misleading 0.
+/// The numbers behind a verdict, plus the estimate and the running median at the
+/// moment the event resolved. A field left at nullopt was never evaluated on this
+/// event's path (a window cut short is never read) and renders as `n/a` rather
+/// than a misleading 0.
 struct CaptureVerdict {
     bool accepted = false;
     PluckReject reject = PluckReject::NONE;
-    float rms_ratio = 0.0f;
-    std::optional<float> onset_rise;
-    std::optional<float> decay_end_ratio;
-    std::optional<float> harmonic_concentration;
+    std::optional<float> tone_db;  ///< F over the noise
+    std::optional<float> twice_db; ///< 2F over the noise
     float estimate_hz = 0.0f;
     float median_hz = 0.0f;
 
-    /// "ACCEPTED", "TOO_SOFT", or "NOT_A_PLUCK" - what the verdict= field in
-    /// the rendered header carries.
+    /// "ACCEPTED" or the reject reason's name - what the verdict= field in the
+    /// rendered header carries.
     [[nodiscard]] const char* verdict_string() const;
 };
 
@@ -78,10 +74,10 @@ struct CaptureVerdict {
 /// The verdict fields ride on the third comment line, extending the existing
 /// `sample_rate_hz=` / `rms_over_noise_floor=` pair rather than inventing a
 /// second header line - an old and a new capture still parse identically "by
-/// eye". Only rendered for DETECTION_WINDOW and RINGDOWN; a QUIET buffer has
+/// eye". Only rendered for EVENT and RINGDOWN; a QUIET buffer has
 /// no verdict, so its third line carries just the sample rate.
 std::string render_capture(const std::vector<AccelSample>& samples, float sample_rate_hz,
-                           CaptureBufferKind kind, const CaptureVerdict& verdict, float span_mm);
+                           CaptureBufferKind kind, const CaptureVerdict& verdict, float target_hz);
 
 /// Read `sample_rate_hz=` back out of a capture (or fixture) header, for a
 /// replay path that only has the file, not the session that wrote it.
@@ -105,7 +101,7 @@ std::string belt_capture_dir();
  *
  * Filenames carry an incrementing sequence number so two events landing in
  * the same wall-clock second cannot collide and a directory listing sorts in
- * capture order. The detection window and, when one was extracted, the
+ * capture order. The event and, when one was read, the
  * ring-down are written as separate files per event - the format holds one
  * buffer per file, and conflating the two under a shared name is exactly the
  * mistake this whole tool exists to avoid.
@@ -114,22 +110,21 @@ class BeltCaptureWriter {
   public:
     /// @param dir Destination directory. Created on first write if missing.
     ///        Empty disables the writer entirely.
-    /// @param span_mm Forwarded into every rendered header.
-    BeltCaptureWriter(std::string dir, float span_mm);
+    /// @param target_hz Forwarded into every rendered header.
+    BeltCaptureWriter(std::string dir, float target_hz);
 
     [[nodiscard]] bool enabled() const {
         return !dir_.empty();
     }
 
-    /// Write the detection window - and the ring-down, when extract_ringdown()
-    /// produced one - for a single resolved event. No-op if disabled.
-    void write_event(const std::vector<AccelSample>& detection_window,
+    /// Write the event - and the window read from it, when one was read - for a
+    /// single resolved event. No-op if disabled.
+    void write_event(const std::vector<AccelSample>& event,
                      const std::vector<AccelSample>* ringdown, float sample_rate_hz,
                      const CaptureVerdict& verdict);
 
-    /// Write the quiet buffer a session learned its noise floor and quiet
-    /// spectrum from. No-op if disabled. Called once per session, alongside
-    /// BeltListenSession::learn_noise_floor().
+    /// Write the quiet buffer a session learned its background from. No-op if
+    /// disabled. Called once per session, from BeltListenSession::learn_background().
     void write_quiet(const std::vector<AccelSample>& quiet, float sample_rate_hz);
 
   private:
@@ -137,7 +132,7 @@ class BeltCaptureWriter {
                     float sample_rate_hz, CaptureBufferKind kind, const CaptureVerdict& verdict);
 
     std::string dir_;
-    float span_mm_;
+    float target_hz_;
     int sequence_ = 0;
 };
 

@@ -30,6 +30,17 @@ const std::string& config_sandbox_dir();
 /// SECTION leaf).
 void reset_config_singleton();
 
+/// Records the theme as it stands: the active theme, its mode, the glass
+/// flag and the palette manager's palettes. The first LVGLUITestFixture calls it right after its
+/// theme init, once per process; that is the theme every case starts from.
+void note_theme_baseline();
+
+/// Puts the theme back to that baseline. A case that flipped the mode, replaced
+/// the theme or the palettes, turned glass on or left a preview showing would otherwise hand
+/// all of it to the next case, as one does that fails between two toggles.
+/// Nothing moves when nothing was changed.
+void restore_theme();
+
 } // namespace helix::test
 
 // Base fixture for every HelixScreen test. Deterministically resets

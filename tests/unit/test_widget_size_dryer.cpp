@@ -19,6 +19,7 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/panel_widget_size_harness.h"
+#include "../test_helpers/sample_checks.h"
 #include "../test_helpers/tile_boxes.h"
 #include "../test_helpers/zero_lane_numbering.h"
 #include "core/update_queue.h"
@@ -460,15 +461,19 @@ TEST_CASE_METHOD(DryerFixture, "dryer: fits_at refuses what Glance cannot draw",
     CHECK_FALSE(widget.fits_at(20, 54));
 
     // Monotonic: whatever fits keeps fitting as either axis grows.
+    helix::test::SampleChecks samples;
+    std::size_t fitting = 0;
     for (int w = 10; w < 130; w += 3) {
         for (int h = 10; h < 130; h += 3) {
             if (!widget.fits_at(w, h))
                 continue;
-            INFO(w << "x" << h);
-            CHECK(widget.fits_at(w + 3, h));
-            CHECK(widget.fits_at(w, h + 3));
+            ++fitting;
+            const std::string label = std::to_string(w) + "x" + std::to_string(h);
+            SAMPLE_CHECK(samples, widget.fits_at(w + 3, h), label);
+            SAMPLE_CHECK(samples, widget.fits_at(w, h + 3), label);
         }
     }
+    samples.done(fitting * 2);
 }
 
 TEST_CASE_METHOD(DryerFixture, "dryer: half-cell boxes at large and micro land on a rung",

@@ -12,6 +12,7 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/measured_grids.h"
 #include "../test_helpers/panel_widget_size_harness.h"
+#include "../test_helpers/sample_checks.h"
 #include "default_layout_resolver.h"
 #include "grid_layout.h"
 #include "layout_manager.h"
@@ -83,16 +84,20 @@ TEST_CASE("print_status idle card: a box narrower than the widest button is refu
 TEST_CASE("print_status idle card: the verdict is monotonic on both axes",
           "[print_status][min_span]") {
     const IdleCardNeeds n = sample_needs();
+    helix::test::SampleChecks samples;
+    std::size_t fitting = 0;
     for (int w = 60; w <= 300; w += 3) {
         for (int h = 40; h <= 200; h += 3) {
             if (!idle_card_fits(n, w, h)) {
                 continue;
             }
-            INFO(w << "x" << h << " fits");
-            CHECK(idle_card_fits(n, w + 1, h));
-            CHECK(idle_card_fits(n, w, h + 1));
+            ++fitting;
+            const std::string label = std::to_string(w) + "x" + std::to_string(h) + " fits";
+            SAMPLE_CHECK(samples, idle_card_fits(n, w + 1, h), label);
+            SAMPLE_CHECK(samples, idle_card_fits(n, w, h + 1), label);
         }
     }
+    samples.done(fitting * 2);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,

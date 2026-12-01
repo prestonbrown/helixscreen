@@ -315,6 +315,7 @@ TEST_CASE("backup_fallback_dir uses HOME env var", "[config_backup]") {
     // recomputing would silently aim every later test in the shard at the
     // developer's real backup directory.
     const std::string prev_ref = helix::app_constants::update::detail::backup_fallback_dir_ref();
+    // FIXED_TMP_OK: read-only input: computed from HOME, the directory is never opened
     setenv("HOME", "/tmp/fake_home", 1);
     helix::app_constants::update::detail::backup_fallback_dir_ref() =
         helix::app_constants::update::sanitize_home(std::getenv("HOME")) + "/.helixscreen";

@@ -10,6 +10,7 @@
 #include "../../include/settings_manager.h"
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/config_test_access.h"
+#include "../test_helpers/sample_checks.h"
 #include "../test_helpers/telemetry_manager_test_access.h"
 #include "audio_settings_manager.h"
 #include "bed_drying.h"
@@ -460,13 +461,24 @@ int subject_value(const Row& row) {
 
 void require_stored(const Row& row, int expected) {
     const json* node = stored(row);
-    REQUIRE(node != nullptr);
+    // Called per row and per value, so a passing check stays out of the report.
+    if (node == nullptr) {
+        FAIL(row.xml << ": nothing stored");
+    }
     if (row.is_bool) {
-        REQUIRE(node->is_boolean());
-        REQUIRE(node->get<bool>() == (expected != 0));
+        if (!node->is_boolean()) {
+            FAIL(row.xml << ": stored value is not a boolean: " << node->dump());
+        }
+        if (node->get<bool>() != (expected != 0)) {
+            FAIL(row.xml << ": stored " << node->dump() << ", expected " << (expected != 0));
+        }
     } else {
-        REQUIRE(node->is_number_integer());
-        REQUIRE(node->get<int>() == expected);
+        if (!node->is_number_integer()) {
+            FAIL(row.xml << ": stored value is not an integer: " << node->dump());
+        }
+        if (node->get<int>() != expected) {
+            FAIL(row.xml << ": stored " << node->dump() << ", expected " << expected);
+        }
     }
 }
 
@@ -511,19 +523,21 @@ TEST_CASE_METHOD(LVGLTestFixture,
                  "Persisted settings: set updates subject and config, reload keeps it",
                  "[persisted_setting]") {
     init_all();
+    helix::test::SampleChecks samples;
     for (const auto& row : rows()) {
-        INFO(row.xml);
         for (int v : {other_value(row), row.def}) {
+            const std::string label = std::string(row.xml) + " = " + std::to_string(v);
             row.set(v);
-            CHECK(row.get() == v);
-            CHECK(subject_value(row) == v);
+            SAMPLE_CHECK(samples, row.get() == v, label);
+            SAMPLE_CHECK(samples, subject_value(row) == v, label);
             require_stored(row, v);
 
             reinit(row.mgr);
-            CHECK(row.get() == v);
-            CHECK(subject_value(row) == v);
+            SAMPLE_CHECK(samples, row.get() == v, label + " after reload");
+            SAMPLE_CHECK(samples, subject_value(row) == v, label + " after reload");
         }
     }
+    samples.done(rows().size() * 2 * 4);
     // Leave telemetry off for whatever runs next in this process.
     sys().set_telemetry_enabled(false);
 }

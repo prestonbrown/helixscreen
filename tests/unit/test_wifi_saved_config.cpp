@@ -1,6 +1,7 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "../test_helpers/unique_temp_dir.h"
 #include "core/file_io.h"
 #include "wifi_saved_config.h"
 
@@ -72,7 +73,8 @@ TEST_CASE("A healthy platform is left alone", "[network][wifi][savedconfig][regr
     // THE REGRESSION: on the K2 (and every other printer whose wpa_supplicant
     // persists correctly) this feature must do nothing at all.
     SECTION("a plain persistent config yields no mirror target") {
-        const std::string conf = "/tmp/helix_plain_conf_test.conf";
+        helix::test::ScopedTempDir dir("helix_plain_conf_test");
+        const std::string conf = dir.file("wpa.conf");
         {
             std::ofstream out(conf);
             out << kConfigBody;
@@ -81,8 +83,6 @@ TEST_CASE("A healthy platform is left alone", "[network][wifi][savedconfig][regr
         helix::wifi::remember_persistent_target(conf);
         CHECK(helix::wifi::persistent_target().empty());
         CHECK_FALSE(helix::wifi::mirror_to_persistent(conf));
-
-        ::unlink(conf.c_str());
     }
 
     SECTION("an empty path yields no target") {
@@ -96,10 +96,9 @@ TEST_CASE("A symlink to persistent storage is remembered and mirrored",
           "[network][wifi][savedconfig][regression]") {
     // Reproduces the U1 shape: a config path that is a symlink onto durable
     // storage, which wpa_supplicant's rename() will later replace.
-    const std::string durable = "/tmp/helix_durable_wpa.conf";
-    const std::string link = "/tmp/helix_link_wpa.conf";
-    ::unlink(durable.c_str());
-    ::unlink(link.c_str());
+    helix::test::ScopedTempDir dir("helix_durable_wpa");
+    const std::string durable = dir.file("durable.conf");
+    const std::string link = dir.file("link.conf");
 
     {
         std::ofstream out(durable);
@@ -161,19 +160,15 @@ TEST_CASE("A symlink to persistent storage is remembered and mirrored",
         struct stat st {};
         CHECK(::stat((durable + ".helix.tmp").c_str(), &st) != 0);
     }
-
-    ::unlink(link.c_str());
-    ::unlink(durable.c_str());
 }
 
 TEST_CASE("An empty saved config is not mirrored over a good one",
           "[network][wifi][savedconfig][regression]") {
     // Copying an empty file onto the durable target would erase the user's
     // saved network — worse than doing nothing.
-    const std::string durable = "/tmp/helix_durable_guard.conf";
-    const std::string link = "/tmp/helix_link_guard.conf";
-    ::unlink(durable.c_str());
-    ::unlink(link.c_str());
+    helix::test::ScopedTempDir dir("helix_durable_guard");
+    const std::string durable = dir.file("durable.conf");
+    const std::string link = dir.file("link.conf");
 
     {
         std::ofstream out(durable);
@@ -188,7 +183,4 @@ TEST_CASE("An empty saved config is not mirrored over a good one",
     CHECK_FALSE(helix::wifi::mirror_to_persistent(link));
     CHECK(helix::text_io::read_file(durable).value_or("").find("ssid=\"TestNet\"") !=
           std::string::npos);
-
-    ::unlink(link.c_str());
-    ::unlink(durable.c_str());
 }

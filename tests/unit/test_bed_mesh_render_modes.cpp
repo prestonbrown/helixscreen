@@ -7,6 +7,7 @@
  *        2D heatmap's drawing and touch hit-testing share one cell layout.
  */
 
+#include "../test_helpers/sample_checks.h"
 #include "bed_mesh_buffer.h"
 #include "bed_mesh_internal.h"
 #include "bed_mesh_overlays.h"
@@ -231,14 +232,20 @@ TEST_CASE("A round bed's mesh and zero plane stop at their circles", "[bed_mesh]
     DeltaMesh m(true);
     REQUIRE_FALSE(m.r->quads.empty());
     double mesh_reach = 0.0, plane_reach = 0.0;
+    helix::test::SampleChecks samples;
+    std::size_t vertices = 0;
     for (const auto& q : m.r->quads) {
         const bool surface = q.opacity == LV_OPA_COVER;
         for (const auto& v : q.vertices) {
             const double d = m.radius_mm(v);
-            CHECK(d <= (surface ? 100.0 : 125.0) + 1e-6);
+            ++vertices;
+            SAMPLE_CHECK(samples, d <= (surface ? 100.0 : 125.0) + 1e-6,
+                         std::string(surface ? "mesh" : "zero plane") + " vertex at " +
+                             std::to_string(d) + " mm");
             (surface ? mesh_reach : plane_reach) = std::max(surface ? mesh_reach : plane_reach, d);
         }
     }
+    samples.done(vertices);
     // Both reach out to their circle rather than stopping a cell short.
     CHECK(mesh_reach == Approx(100.0).epsilon(0.01));
     CHECK(plane_reach == Approx(125.0).epsilon(0.01));

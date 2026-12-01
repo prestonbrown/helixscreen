@@ -11,6 +11,7 @@
 #include "../test_helpers/filament_sensor_manager_test_access.h"
 #include "../test_helpers/golden_json.h"
 #include "../test_helpers/mock_personas.h"
+#include "../test_helpers/sample_checks.h"
 #include "accel_sensor_manager.h"
 #include "filament_sensor_manager.h"
 #include "humidity_sensor_manager.h"
@@ -281,10 +282,13 @@ TEST_CASE_METHOD(LVGLTestFixture, "every mock persona lists each object once",
                     continue;
                 }
                 std::set<std::string> seen;
+                helix::test::SampleChecks samples;
                 for (const auto& name : names) {
                     INFO(bucket << " lists " << name.get<std::string>() << " twice");
-                    CHECK(seen.insert(name.get<std::string>()).second);
+                    SAMPLE_CHECK(samples, seen.insert(name.get<std::string>()).second,
+                                 name.get<std::string>());
                 }
+                samples.done(names.size());
             }
         }
     }

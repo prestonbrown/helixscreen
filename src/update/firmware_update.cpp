@@ -404,9 +404,6 @@ const char* provider_id(const Provider& p) {
 const char* provider_owner(const Provider& p) {
     return p.owner;
 }
-Mechanism provider_mechanism(const Provider& p) {
-    return p.mechanism;
-}
 Readiness provider_readiness(const Provider& p) {
     return p.readiness;
 }

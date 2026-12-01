@@ -5,6 +5,82 @@ All notable changes to HelixScreen will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0-alpha.4] - 2026-11-30
+
+The fourth alpha of the 1.2 line, published to the dev channel only. The biggest changes are a G-code preview that uses a fraction of the memory it did, a long run of fixes to the filament path drawing and to AFC, INDX Suite support, and a more reliable update and install path. Alphas are development builds: expect rough edges, and stay on the stable or beta channel for a printer you depend on.
+
+**Upgrading from alpha 3?**
+
+- **The Dev update channel no longer needs beta features**: Settings now offers Stable, Beta and Dev on every install, and choosing Dev no longer asks for a dev address. An install that is set to Dev with beta features off, including one installed with `R2_CHANNEL=dev`, now receives Dev builds, where it used to stay on the stable feed.
+
+### Added
+
+- **INDX Suite support** (#2228, #2229) - HelixScreen recognizes the INDX Suite on a printer that has no CHANGE_TOOL macro, and uses the Suite's own commands for tool changes, parking, load, unload, the tool cycle, calibration and speed when it offers them. Unload runs as a tracked operation, so the screen stays busy until INDX finishes moving. Calibrations are plain buttons that send INDX's own asking command, since they may fetch a tool or drive to the purge lane. Docks count as calibrated only when the Suite says so, so a calibrated printer is no longer refused every change and park. INDX Macros and older Suites work as before.
+- **Z-Mod tool offsets shown when calibration finishes** (#2030) - after a Creator 5 Z-Mod run completes, an alert lists each head's measured offset from the first head. The reference head is marked, and a head the run skipped reads "previous measurement". The completion toast only appears when no results arrive.
+- **Red dot on the Settings icon when an update is available** - the navigation bar marks Settings while an update waits, and hides the dot while a job holds the machine.
+- **Heater wattage for 26 more printers** (#2150) - the printer database carries a sourced hotend wattage for printers such as the Creality K2 series, Ender-3 V3 KE, QIDI X-Plus 3, FLSUN SR and V400, Sovol SV06 and SV08 Max, so the heater power setting is pre-filled where the value is well sourced.
+- **A softer button tap sound on speakers** - the tap is now a short noise and thump with a slight random variation each time, so repeated taps do not sound identical. Printers with a piezo buzzer keep the 4 kHz click.
+
+### Fixed
+
+**Crashes**
+
+- **Crash when tapping Load or Unload on the AMS screen** - on release builds, opening the head picker from a Load or Unload tap could crash the app. The picker now opens normally.
+
+**G-code preview and memory**
+
+- **G-code preview uses far less memory** (#2227) - in a test that replays a Raspberry Pi 5 case (a print status preview still held while the detail preview of a large model builds), peak memory fell from about 776 MB to 134 MB. The 3D preview no longer keeps a second copy of the model for the graphics card, and it no longer holds a finished job's geometry after the print status screen closes. This matters most on 1 GB boards, where Klipper and Moonraker could be pushed into swap.
+- **Preview detail is chosen from the real model size** (#2227) - each device now picks the finest detail level that fits its memory by measuring the build, instead of an estimate that could be off by three times. Files such as an exclude-object test and a torture cube keep the detailed preview on a Pi 5 where they had dropped to the coarsest one.
+
+**AMS and filament path**
+
+- **Filament only draws as far as a sensor read it** - each tube span fills once the sensor at its far end reads filament, and the filament tip moves between sensors during a load or unload at the pace AFC reports, never reaching a sensor before it reads. The flow arrows follow the running load or unload and stop with it, instead of streaming toward the nozzle during an unload or after a failed load.
+- **Lanes join the hub over one bus** - in the unit view, mixed hubs and the overview, each lane drops onto a shared line that runs into a narrower hub, which leaves room for a longer trunk and a larger toolhead.
+- **Ejecting a lane no longer empties the loaded one** - an eject draws its own lane streaming out while the lane at the nozzle keeps its filament. A load typed at the console now draws its lane running all the way to the toolhead, and the unit pages open on the lane an operation is working.
+- **A lane's spool stays pressed while its menu is open** - the spool dims and the lane lights until the menu closes, including when a screen rebuild or hot reload closes it.
+- **Toolhead badges and names agree everywhere** (#2030) - head labels on the AMS sidebar, the tool switcher, the head pickers, the runout dialog, offset toasts and the resonance tool list now count heads the way the printer does. A Creator 5 reads 1 to 4 on every surface instead of T0 to T3 on some, and a lane rig's badge keeps its extruder letter such as E2. The loaded card shows the filament, with the head's G-code name only where it is a different number.
+- **No pause from a lane that is still loading** - during the load half of a mid-print tool change, the lane being fed no longer reads as run out, so an empty lane sensor cannot pause the print. The clog meter follows the same lane.
+- **Overview lines fill at the right time** - a unit's line to the toolhead fills only once the toolhead sensor reads, and a parked tool that is loaded to its nozzle shows its filament on the overview.
+- **Tray badges, filament sensors and other fields stay current** (#2030) - the AMS tray badges every toolhead, including on the whole-system view, and AFC and buffer fields such as the incoming lane of a tool change keep updating after the first snapshot instead of freezing.
+
+**AFC**
+
+- **AFC no longer shows a failed load as loaded** - a lane that AFC leaves selected after a failed load is no longer read as loaded.
+- **Stranded filament is reported where it is** - filament that sits in a hub or at the toolhead with no lane loaded shows an error in the tube, and the status line says what to clear. A tap on the faulted head asks about it. The fault waits until it has held for two seconds, never shows during a print, and starts counting when a print ends. Several units show the fault on the unit whose hub reads it.
+- **Cut tip only where there is a cutter** - the tip step now follows the hub's own reported cutter and AFC.cfg, and shows no tip step until AFC.cfg says how the tip is handled. A machine with no cutter no longer shows Cut tip, and a hub no longer listed cannot keep a stale cutter.
+- **Editing a linked spool no longer reverts or times out** - on AFC DEV, a color or weight edit on a lane with a spool could be replaced by AFC's own Spoolman fetch or reported as "did not stick". An edit now sends only what AFC does not fetch, and linking a spool leaves material, color and weight to AFC.
+
+**Tool changers and calibration**
+
+- **Calibration keeps the screen awake and the E-stop visible** (#2030) - every calibration run holds the display awake and shows the E-stop, as a print does, including a Creator 5 Z-Mod tool offset run from its first step until it finishes. The run's end is handled on the main thread, so a late finish can no longer disturb a screen that has closed.
+- **Z-Mod results are read strictly** (#2030) - a head reads "previous measurement" only after the run said it skipped that head, and an unreadable or interrupted summary shows nothing instead of wrong numbers.
+
+**HelixPrint plugin**
+
+- **The plugin install prompt now picks local or remote correctly** - the prompt decided from an address that could still be empty when it was first shown, so a printer running HelixScreen on itself, such as a Centauri Carbon, was shown an SSH command to run. It now reads the live connection and waits until the address is known.
+
+**Updates and installs**
+
+- **Fewer failed installs after a full download** - the free-space check before a download now asks for what the installer needs to extract the archive, with 8 MB of margin. Before, a device with 150 MB free could download a 75 MB update and then fail to install it.
+- **A canceled update no longer reads as timed out** - canceling a plugin or timelapse install, or a command stopped by shutdown, is reported as canceled.
+- **A release with an unexpected field still loads** - a release whose asset has a field of the wrong type is read as missing that field, instead of failing the whole update check.
+- **Update check and download are steadier on shutdown** - a download that is still running when HelixScreen stops can no longer report on a later session, and the update log names the cause when updates are turned off.
+- **Version numbers are read strictly** - a version such as "1.2.3abc", "1..2" or "1.2.3.4" is no longer read as 1.2.3, and surrounding spaces are ignored.
+- **Crash dialog no longer changes your settings file** - the dialog shown after a crash and the splash screen now read the settings without migrating or saving them, so opening the dialog first cannot skip a settings upgrade.
+
+**Other fixes**
+
+- **Filament buttons no longer clip their labels** - after a load or unload, the Load and Unload buttons on the Filament screen could show their icon stacked above the label on small screens such as the Centauri Carbon, cutting the label off. An icon now shows beside its label only when both fit, and the button shows its label alone when they do not.
+- **Home Job Queue widget** - the widget's row buttons now work when the widget is on the home screen.
+- **Terminal shows a replacement character for broken text** - malformed UTF-8 typed or received in the terminal now shows U+FFFD, instead of a wrong character.
+- **Sound** - a plain tone no longer keeps the previous note's filter, and the buzzer clicks are unaffected by the new humanize.
+- **Navigation bar dot on the ESP32 build** - the update dot on the Settings icon shows on the ESP32 firmware too.
+
+### Changed
+
+- **Less memory in use on small printers** - the in-memory log takes about half the space (2000 lines drop from about 304 kB to 148 kB on 32-bit ARM, and about 470 kB instead of 1.15 MB on an AD5X). A small board gives back the AMS screens and the idle print status screen when they close, unless an operation or a dialog is open. Screen definitions are released after their screen closes, and the periodic memory trim now also runs on boards with 110 to 120 MB, such as the Adventurer 5M and Centauri Carbon. The printer database also holds less while idle. The ESP32 keeps its screens resident, where reopening is slow.
+- **Belt tuning reads each pluck more carefully** (#2212) - the tuner learns the printer's background noise from a quiet recording and ignores a steady fan or motor hum sitting on the target tone or twice it. It also learns the toolhead's own tap sound, tells a knock from a belt by how long it rings, and picks the right octave.
+
 ## [1.2.0-alpha.3] - 2026-11-29
 
 The third alpha of the 1.2 line, published to the dev channel only. The biggest changes are redesigned heater and filament dryer screens, a temperature graph that draws as clean lines, follows the mounted tool on tool changers and follows a dark or light switch, a reworked Hardware Health page, signature checks in the installer, and a long run of Wi-Fi and filament system fixes. Alphas are development builds: expect rough edges, and stay on the stable or beta channel for a printer you depend on.
@@ -11073,6 +11149,7 @@ Initial tagged release. Foundation for all subsequent development.
 - Automated GitHub Actions release pipeline
 - One-liner installation script with platform auto-detection
 
+[1.2.0-alpha.4]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-alpha.3...v1.2.0-alpha.4
 [1.2.0-alpha.3]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-alpha.2...v1.2.0-alpha.3
 [1.2.0-alpha.2]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-alpha.1...v1.2.0-alpha.2
 [1.2.0-alpha.1]: https://github.com/prestonbrown/helixscreen/compare/v1.1.0...v1.2.0-alpha.1

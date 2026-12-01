@@ -8,14 +8,6 @@
 /**
  * @file helix_paths.h
  * @brief Shared filesystem-path primitives.
- *
- * Stage 1 of a DRY refactor: these primitives were previously reimplemented
- * (6+ times) across update_checker.cpp, log_path_probe.cpp,
- * thumbnail_cache.cpp, app_globals.cpp,
- * app_constants.h, logging_init.cpp, and data_root_resolver.cpp. Each function
- * documents which existing implementation its semantics were converged from.
- *
- * This module is ADDITIVE. Call sites are migrated in later stages.
  */
 
 namespace helix::paths {
@@ -34,7 +26,8 @@ bool is_writable_dir(const std::string& dir);
  * statvfs, then (uint64_t)f_bavail * (uint64_t)f_frsize with explicit 64-bit
  * casts, the same arithmetic as src/diagnostics/log_path_probe.cpp. The casts
  * matter: on 32-bit platforms (pi32/armhf, MIPS32) the native product wraps for
- * filesystems > ~4 GiB. Returns 0 on statvfs failure.
+ * filesystems > ~4 GiB. Returns 0 on statvfs failure. ESP32 has no statvfs
+ * (newlib), so there it reports a fixed 64 MiB.
  */
 std::uint64_t available_space(const std::string& dir);
 
@@ -56,16 +49,14 @@ bool is_ram_backed(const std::string& dir);
 /**
  * @brief Robust probe: is `dir` writable AND does it have enough free space?
  *
- * Converges the create+write+remove write-test from
- * thumbnail_cache.cpp try_create_cache_dir with the
- * statvfs space check. Creates a UNIQUELY-named temp file inside `dir`
- * (".helix_write_test.<pid>.<tid>.<counter>", unique per process, per thread,
- * and per call so concurrent same-process probes of the same dir never collide),
- * writes a byte, then removes it.
+ * Creates a UNIQUELY-named temp file inside `dir`
+ * (".helix_write_test.<pid>.<thread-id-hash>.<counter>", unique per process, per
+ * thread, and per call so concurrent same-process probes of the same dir never
+ * collide), writes a byte, then removes it.
  *
  * Returns false if `dir` is empty, does not exist, has less than
  * @p min_free_bytes free, or cannot be written. When @p min_free_bytes == 0 the
- * space check is skipped. Does NOT create `dir` itself — the caller uses
+ * space check is skipped. Does NOT create `dir` itself: the caller uses
  * ensure_dir() first if needed.
  */
 bool probe_writable(const std::string& dir, std::uint64_t min_free_bytes = 0);
@@ -73,12 +64,9 @@ bool probe_writable(const std::string& dir, std::uint64_t min_free_bytes = 0);
 /**
  * @brief First candidate directory that is writable, or "" if none qualify.
  *
- * Loops @p candidates in order and returns the first one for which
- * probe_writable(dir, min_free_bytes) passes (honoring the optional free-space
- * gate). Does NOT create directories — candidates must already exist. The order
- * of @p candidates defines preference. Backs app_get_runtime_dir()'s
- * /tmp-then-cache fallback on ProtectSystem=strict devices where /tmp is
- * read-only.
+ * Does NOT create directories: candidates must already exist. Backs
+ * app_get_runtime_dir()'s /tmp-then-cache fallback on ProtectSystem=strict
+ * devices where /tmp is read-only.
  */
 std::string first_writable_dir(const std::vector<std::string>& candidates,
                                std::uint64_t min_free_bytes = 0);
@@ -86,51 +74,47 @@ std::string first_writable_dir(const std::vector<std::string>& candidates,
 /**
  * @brief create_directories(path) and verify the result is a directory.
  *
- * Converges on app_globals.cpp try_create_dir. Swallows std::filesystem
- * exceptions (returns false), matching the current error-code-based behavior.
+ * True when @p path is a directory afterwards, including when it already was;
+ * false when any level cannot be created or is not a directory.
  */
 bool ensure_dir(const std::string& path);
 
 /**
  * @brief Deepest ancestor of @p path that exists as a directory, or "".
  *
- * Walks up from @p path itself (a path that already exists answers with
- * itself) to "/", stopping at the first component that is a directory.
+ * @p path itself counts: when it is already a directory the answer is @p path.
  */
 std::string deepest_existing_dir(const std::string& path);
 
 /**
  * @brief Could ensure_dir(@p path) succeed, WITHOUT finding out by doing it?
  *
- * The cache resolvers used to answer "is this location usable?" by calling
- * ensure_dir() and reading success as the verdict. That makes the question
- * mutating: asking where something would live creates it there, so a caller
- * that only wanted the path — a stale-vs-live classifier, a diagnostic, a
- * predicate over a directory it is not about to write to — left a directory
- * tree behind as the price of asking.
+ * Asking with ensure_dir() makes the question mutating: asking where something
+ * would live creates it there, so a caller that only wants the path (a
+ * stale-vs-live classifier, a diagnostic, a predicate over a directory it is
+ * not about to write to) would leave a directory tree behind as the price of
+ * asking.
  *
- * Answers the same question by walking to the deepest existing ancestor and
- * testing is_writable_dir() on it. Callers that then intend to write should
- * still check ensure_dir()'s result: this predicate cannot see a race, a
- * quota, or ENOSPC, and is a filter for candidates, not a guarantee.
+ * Answers by walking to the deepest existing ancestor and testing
+ * is_writable_dir() on it. Callers that then intend to write should still
+ * check ensure_dir()'s result: this predicate cannot see a race, a quota, or
+ * ENOSPC, and is a filter for candidates, not a guarantee.
  */
 bool can_create_dir(const std::string& path);
 
 /**
  * @brief Sanitized $HOME, or "" when unusable.
  *
- * Converges on app_constants.h sanitize_home: returns $HOME only when it is
- * non-empty and absolute (starts with '/'), also rejecting any value that
- * contains a control character (the heap-corruption guard sanitize_home added
- * after single-char junk directories were observed). Differs from sanitize_home
- * on ONE point: it returns "" instead of "/tmp" — the /tmp fallback policy is
- * left to the caller (see logging_init.cpp / app_constants.h).
+ * Returns $HOME only when it is non-empty, absolute (starts with '/') and free
+ * of control characters. sanitize_home in app_constants.h answers "/tmp" where
+ * this answers "", so the /tmp fallback is left to the caller (see
+ * logging_init.cpp / app_constants.h).
  */
 std::string home();
 
 /**
- * @brief Ordered cache-base candidates: $XDG_CACHE_HOME (if set), then
- *        home()+"/.cache" (if home is usable). May be empty.
+ * @brief Ordered cache-base candidates: $XDG_CACHE_HOME (if set and non-empty),
+ *        then home()+"/.cache" (if home is usable). May be empty.
  *
  * Base directories only: callers append "/helix/<subdir>" and try each in
  * order. Returning BOTH (rather than just the first) preserves the two-step
@@ -144,27 +128,23 @@ std::vector<std::string> xdg_cache_bases();
  * @brief $XDG_DATA_HOME if set and non-empty, else home()+"/.local/share",
  *        else "".
  *
- * Mirrors logging_init.cpp get_xdg_data_home EXCEPT it does not hard-fall-back
- * to "/tmp"; that policy stays at the call site.
+ * logging_init.cpp get_xdg_data_home() wraps this and adds the "/tmp" last
+ * resort; that policy stays at the call site.
  */
 std::string xdg_data_home();
 
 /**
  * @brief dirname without POSIX dirname(3) (which mutates its argument).
  *
- * Converges on update_checker.cpp path_dirname: strip trailing slashes (keeping
- * a lone "/"), return "." for a bare filename or empty input, "/" for a
- * root-level path, else the leading portion.
+ * Strips trailing slashes (keeping a lone "/"), returns "." for a bare filename
+ * or empty input, "/" for a root-level path, else the leading portion.
  */
 std::string dirname(const std::string& path);
 
 /**
  * @brief Strip trailing slashes but keep a lone "/".
  *
- * Converges on update_checker.cpp strip_trailing_slashes (the loop form, which
- * collapses multiple trailing slashes) over data_root_resolver.cpp
- * strip_trailing_slash (which only removed a single trailing slash). Empty input
- * returns "".
+ * Collapses every trailing slash, not just one. Empty input returns "".
  */
 std::string strip_trailing_slash(const std::string& path);
 

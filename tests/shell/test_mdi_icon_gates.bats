@@ -13,8 +13,11 @@ setup() {
     REPO="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
     ROOT="$BATS_TEST_TMPDIR/tree"
     mkdir -p "$ROOT/scripts" "$ROOT/assets/fonts" "$ROOT/include" "$ROOT/ui_xml" \
-             "$ROOT/firmware/helixscreen-esp32/components/helixcore/fonts"
+             "$ROOT/firmware/helixscreen-esp32/components/helixcore/fonts" "$ROOT/assets/web/setup"
     cp "$REPO/scripts/verify_mdi_codepoints.py" "$REPO/scripts/validate_icon_fonts.sh" "$ROOT/scripts/"
+    # The web font stands in as a codepoint list; this stub reads it the way the real
+    # cmap reader reads a TTF.
+    printf 'import sys\nprint(open(sys.argv[1]).read(), end="")\n' > "$ROOT/scripts/font_cmap_codepoints.py"
 }
 
 # table <line>...: the icon table the stub mdi_icon_codepoints.py prints.
@@ -85,9 +88,15 @@ font() {
     { printf '/*\n * range'; for cp in "$@"; do printf ' 0x%s,' "$cp"; done; printf '\n */\n'; } > "$ROOT/$path"
 }
 
+# web_font <codepoint>...: the Web Setup icon font, as the stub cmap reader lists it.
+web_font() {
+    printf '%s\n' "$@" > "$ROOT/assets/web/setup/icons.ttf"
+}
+
 both_fonts() {
     font assets/fonts/mdi_icons_32.c "$@"
     font firmware/helixscreen-esp32/components/helixcore/fonts/mdi_icons_32.c "$@"
+    web_font "$@"
 }
 
 icon_map() {
@@ -124,10 +133,22 @@ validate() { run bash -c 'cd "$1" && bash scripts/validate_icon_fonts.sh' _ "$RO
     table '0xF0001 home' '0xF0002 cog'
     font assets/fonts/mdi_icons_32.c F0001 F0002
     font firmware/helixscreen-esp32/components/helixcore/fonts/mdi_icons_32.c F0001
+    web_font F0001 F0002
     icon_map cog home
     validate
     [ "$status" -eq 1 ]
     contains "MISSING FROM firmware/" "$output"
+}
+
+@test "validate: a glyph missing only from the web font is caught too" {
+    table '0xF0001 home' '0xF0002 cog'
+    both_fonts F0001 F0002
+    web_font F0001
+    icon_map cog home
+    validate
+    [ "$status" -eq 1 ]
+    contains "MISSING FROM assets/web/setup/icons.ttf" "$output"
+    contains "0xF0002 (cog)" "$output"
 }
 
 @test "validate: an XML icon the codepoint table does not define fails" {

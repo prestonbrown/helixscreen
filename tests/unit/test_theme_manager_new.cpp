@@ -350,29 +350,47 @@ TEST_CASE_METHOD(LVGLTestFixture, "ThemeManager toggles dark mode", "[theme-mana
 TEST_CASE_METHOD(LVGLTestFixture, "Styles update when mode changes",
                  "[theme-manager][mode-change]") {
     auto& tm = ThemeManager::instance();
-    // Reset to clean state: prior tests may have called set_palettes() with
-    // identical light/dark palettes, making dark/light comparison impossible
-    tm.shutdown();
-    tm.set_palettes(ThemePalette{}, ThemePalette{});
+    // The palettes are process-wide. Whatever this case leaves them as, the
+    // theme's go back when it ends, however it ends. They are read with the
+    // theme up: in a process that has not brought it up they are empty, and
+    // putting an empty pair back hands the next case's init() no colors.
     tm.init();
+    {
+        struct SavedPalettes {
+            ThemePalette light;
+            ThemePalette dark;
+            ~SavedPalettes() {
+                ThemeManager::instance().set_palettes(light, dark);
+            }
+        } saved{tm.light_palette(), tm.dark_palette()};
+        // Empty palettes differ between the modes only by their mode, so the
+        // card style's background has to change with the mode.
+        tm.shutdown();
+        tm.set_palettes(ThemePalette{}, ThemePalette{});
+        tm.init();
 
-    // Ensure we start in dark mode
-    tm.set_dark_mode(true);
+        // Ensure we start in dark mode
+        tm.set_dark_mode(true);
 
-    lv_style_t* card = tm.get_style(StyleRole::Card);
-    lv_style_value_t dark_bg;
-    lv_style_get_prop(card, LV_STYLE_BG_COLOR, &dark_bg);
+        lv_style_t* card = tm.get_style(StyleRole::Card);
+        lv_style_value_t dark_bg;
+        lv_style_get_prop(card, LV_STYLE_BG_COLOR, &dark_bg);
 
-    tm.set_dark_mode(false);
+        tm.set_dark_mode(false);
 
-    lv_style_value_t light_bg;
-    lv_style_get_prop(card, LV_STYLE_BG_COLOR, &light_bg);
+        lv_style_value_t light_bg;
+        lv_style_get_prop(card, LV_STYLE_BG_COLOR, &light_bg);
 
-    // Colors should be different in light vs dark mode
-    bool different = (dark_bg.color.red != light_bg.color.red) ||
-                     (dark_bg.color.green != light_bg.color.green) ||
-                     (dark_bg.color.blue != light_bg.color.blue);
-    REQUIRE(different);
+        // Colors should be different in light vs dark mode
+        bool different = (dark_bg.color.red != light_bg.color.red) ||
+                         (dark_bg.color.green != light_bg.color.green) ||
+                         (dark_bg.color.blue != light_bg.color.blue);
+        REQUIRE(different);
+    }
+    // With the guard gone the palettes are back, and a later case can read a
+    // color from them.
+    REQUIRE((tm.light_palette().text.red + tm.light_palette().text.green +
+             tm.light_palette().text.blue) > 0);
 }
 
 // ============================================================================

@@ -4,6 +4,7 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../test_fixtures.h"
+#include "../test_helpers/sample_checks.h"
 #include "../test_helpers/screensaver_sim_kit.h"
 #include "../test_helpers/screensaver_test_access.h"
 #include "helix/ui/text_metrics.h"
@@ -250,9 +251,15 @@ TEST_CASE("a fly-through eases in, holds and clears", "[screensaver][highfly]") 
     CHECK(highfly_whiteout(1.5f + 0.65f) == Catch::Approx(0.5f));
     CHECK(highfly_whiteout(2.8f) == Catch::Approx(0.0f).margin(1e-5));
     CHECK(highfly_whiteout(5.0f) == 0.0f);
-    for (float t = -1.0f; t < 4.0f; t += 0.001f) {
-        CHECK(std::fabs(highfly_whiteout(t + 0.001f) - highfly_whiteout(t)) < 0.01f);
+    // The curve has no jump: one thousandth of a second moves it under 0.01.
+    helix::test::SampleChecks samples;
+    constexpr int kSteps = 5000;
+    for (int i = 0; i < kSteps; i++) {
+        const float t = -1.0f + static_cast<float>(i) * 0.001f;
+        SAMPLE_CHECK(samples, std::fabs(highfly_whiteout(t + 0.001f) - highfly_whiteout(t)) < 0.01f,
+                     t);
     }
+    samples.done(kSteps);
 }
 
 // ============================================================================
@@ -345,6 +352,8 @@ TEST_CASE("the sky above the cloud band repaints only for the clock without towe
     sim.init(frame.target, rng, 3, r);
     std::vector<DirtyRect> dirty;
     size_t checked = 0;
+    size_t expected_checks = 0;
+    helix::test::SampleChecks samples;
     for (int i = 0; i < 600; i++) {
         const int32_t band_before = sim.band_top();
         sim.step(50, frame.target, rng, r, dirty);
@@ -354,17 +363,20 @@ TEST_CASE("the sky above the cloud band repaints only for the clock without towe
         }
         // A frame repaints the band from wherever its top was last frame or is now.
         const int32_t band = std::min(band_before, sim.band_top()) * sim.scale();
-        CHECK(band >= 240 * 35 / 100);
+        SAMPLE_CHECK(samples, band >= 240 * 35 / 100, i);
         const DirtyRect clock = sim.clock_layout().bounds;
         DirtyRect padded{clock.x1 - 2 * sim.scale(), clock.y1 - 2 * sim.scale(),
                          clock.x2 + 2 * sim.scale(), clock.y2 + 2 * sim.scale()};
         for (const DirtyRect& d : dirty) {
             if (d.y1 < band) {
-                CHECK(helix::test::contains(padded, d));
+                SAMPLE_CHECK(samples, helix::test::contains(padded, d), i);
+                expected_checks++;
             }
         }
+        expected_checks++;
         checked++;
     }
+    samples.done(expected_checks);
     CHECK(checked > 100);
 }
 
@@ -810,7 +822,7 @@ TEST_CASE("the ladder drops layers before coarsening the deck, slows, and ends s
         const std::vector<uint8_t> before = frame.bytes;
         sim.step(250, frame.target, rng, reading_at(sod), dirty);
         CHECK(dirty.empty());
-        CHECK(frame.bytes == before);
+        CHECK(helix::test::bytes_differing(frame.bytes, before) == 0);
     }
     const DirtyRect clock = sim.clock_layout().bounds;
     const DirtyRect padded{clock.x1 - 4, clock.y1 - 4, clock.x2 + 4, clock.y2 + 4};
@@ -828,7 +840,9 @@ TEST_CASE("the ladder drops layers before coarsening the deck, slows, and ends s
 TEST_CASE(
     "high fly frames and step-downs never grow the heap, and the still rung keeps only the clock",
     "[screensaver][highfly]") {
-    const size_t start = GENERATE(range(size_t{0}, kHighflyLevelCount));
+    // The full-size budget is the first rung's, and the last rung starts already still. Every
+    // starting rung in between is held to the same bound at a small size by the sim contract.
+    const size_t start = GENERATE(size_t{0}, kHighflyLevelCount - 1);
     CAPTURE(start);
     TestFrame frame(800, 480, PixelFormat::XRGB8888);
     std::minstd_rand rng(3);

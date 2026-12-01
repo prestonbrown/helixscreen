@@ -35,11 +35,6 @@
     <prop name="row_height" type="string" default="#touch_target_min"/>
     <prop name="length_height" type="string" default="#touch_target_min"/>
   </api>
-  <subjects>
-    <!-- A landscape row 480 wide is too short for an icon above a label, so
-         the action buttons show their labels alone there. -->
-    <subject_expr name="filament_ops_icons_hidden" expr="ui_is_portrait eq 0 and ui_breakpoint le 1"/>
-  </subjects>
   <view name="operations_group"
         extends="ui_card" width="100%" height="content" style_radius="#border_radius" style_pad_all="#space_sm"
         scrollable="false" flex_flow="column" style_pad_gap="#space_sm">
@@ -174,8 +169,7 @@
                   scrollable="false" flex_flow="row" style_flex_main_place="space_between"
                   style_flex_cross_place="center" style_pad_gap="#space_sm">
             <ui_button name="btn_load"
-                       height="100%" style_min_width="content" style_pad_hor="#space_xxs" icon_position="top"
-                       icon_hidden_subject="filament_ops_icons_hidden" icon_hidden_if_eq="1" flex_grow="1"
+                       width="0" height="100%" style_pad_hor="#space_xxs" icon_fit="auto" flex_grow="1"
                        icon="arrow_down" text="Load" style_text_font="#font_small"
                        bind_op_state="filament_op_load_state">
               <bind_state_if_eq subject="filament_safety_warning_visible" state="disabled" ref_value="1"/>
@@ -184,10 +178,8 @@
               <event_cb trigger="clicked" callback="on_filament_load"/>
             </ui_button>
             <ui_button name="btn_unload"
-                       height="100%" style_min_width="content" style_pad_hor="#space_xxs" icon_position="top"
-                       icon_hidden_subject="filament_ops_icons_hidden" icon_hidden_if_eq="1" flex_grow="1"
-                       icon="arrow_up" text="Unload" style_text_font="#font_small"
-                       bind_op_state="filament_op_unload_state">
+                       width="0" height="100%" style_pad_hor="#space_xxs" icon_fit="auto" flex_grow="1" icon="arrow_up"
+                       text="Unload" style_text_font="#font_small" bind_op_state="filament_op_unload_state">
               <bind_state_if_eq subject="filament_safety_warning_visible" state="disabled" ref_value="1"/>
               <bind_state_if_eq subject="filament_operation_in_progress" state="disabled" ref_value="1"/>
               <bind_state_if_eq subject="filament_unload_disabled" state="disabled" ref_value="1"/>
@@ -199,8 +191,7 @@
               <bind_flag_if cond="not (ui_breakpoint eq 0 or ui_is_portrait eq 1)" flag="hidden"/>
               <if cond="ui_breakpoint eq 0 or ui_is_portrait eq 1">
                 <ui_button name="btn_purge"
-                           width="100%" height="100%" style_min_width="content" style_pad_hor="#space_xxs"
-                           icon_position="top" icon_hidden_subject="filament_ops_icons_hidden" icon_hidden_if_eq="1"
+                           width="100%" height="100%" style_pad_hor="#space_xxs" icon_fit="auto"
                            icon="trash_can_outline" text="Purge" style_text_font="#font_small"
                            bind_op_state="filament_op_purge_state">
                   <bind_state_if_eq subject="filament_safety_warning_visible" state="disabled" ref_value="1"/>
@@ -230,9 +221,8 @@
             <if cond="ui_is_portrait eq 0 and ui_breakpoint eq 0 and target_tool_multi_head eq 1">
               <!-- DUPLICATE_NAME_OK: its <if> excludes the other placements, so one exists -->
               <ui_button name="btn_clean_nozzle"
-                         width="100%" height="100%" style_min_width="content" style_pad_hor="#space_xxs"
-                         icon_position="top" icon_hidden_subject="filament_ops_icons_hidden" icon_hidden_if_eq="1"
-                         icon="nozzle" text="Clean" style_text_font="#font_small" hidden="true">
+                         width="100%" height="100%" style_pad_hor="#space_xxs" icon_fit="auto" icon="nozzle"
+                         text="Clean" style_text_font="#font_small" hidden="true">
                 <bind_flag_if_eq subject="filament_clean_nozzle_shown" flag="hidden" ref_value="0"/>
                 <bind_state_if_eq subject="filament_operation_in_progress" state="disabled" ref_value="1"/>
                 <event_cb trigger="clicked" callback="on_filament_clean_nozzle"/>
@@ -248,8 +238,7 @@
           <if cond="ui_breakpoint ge 1 and ui_is_portrait eq 0">
             <!-- DUPLICATE_NAME_OK: the first row's Purge has the opposite condition -->
             <ui_button name="btn_purge"
-                       height="100%" flex_grow="1" style_min_width="content" style_pad_hor="#space_xxs"
-                       icon_position="top" icon_hidden_subject="filament_ops_icons_hidden" icon_hidden_if_eq="1"
+                       width="0" height="100%" flex_grow="1" style_pad_hor="#space_xxs" icon_fit="auto"
                        icon="trash_can_outline" text="Purge" style_text_font="#font_small"
                        bind_op_state="filament_op_purge_state">
               <bind_state_if_eq subject="filament_safety_warning_visible" state="disabled" ref_value="1"/>
@@ -259,9 +248,8 @@
             </ui_button>
             <!-- Runs the CleanNozzle macro slot, as a Quick Actions button would. -->
             <ui_button name="btn_clean_nozzle"
-                       height="100%" flex_grow="1" style_min_width="content" style_pad_hor="#space_xxs"
-                       icon_position="top" icon_hidden_subject="filament_ops_icons_hidden" icon_hidden_if_eq="1"
-                       icon="nozzle" text="Clean" style_text_font="#font_small" hidden="true">
+                       width="0" height="100%" flex_grow="1" style_pad_hor="#space_xxs" icon_fit="auto" icon="nozzle"
+                       text="Clean" style_text_font="#font_small" hidden="true">
               <bind_flag_if_eq subject="filament_clean_nozzle_shown" flag="hidden" ref_value="0"/>
               <bind_state_if_eq subject="filament_operation_in_progress" state="disabled" ref_value="1"/>
               <event_cb trigger="clicked" callback="on_filament_clean_nozzle"/>
@@ -271,7 +259,8 @@
         <!-- Manual move: the length (tap picks one, hold edits it), then Extrude
              and Retract by that length. A landscape column 480 wide has no
              width for their labels beside the lengths, so there they show their
-             arrows alone. -->
+             arrows alone: the buttons keep the icon and drop the label when it
+             does not fit (icon_fit="icon"). -->
         <lv_obj name="extrude_block"
                 width="100%" height="$row_height" style_min_height="$row_height" flex_grow="1" style_pad_all="0"
                 scrollable="false" flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_sm">
@@ -280,61 +269,58 @@
                carries its unit. The <if> has a container of its own because a
                rebuilt body lands after its siblings. -->
           <lv_obj name="extrude_length_choices"
-                  width="0" height="100%" flex_grow="3" style_pad_all="0" style_bg_opa="0" style_border_width="0"
-                  scrollable="false" flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_xs">
+                  width="content" height="100%" flex_grow="0" style_pad_all="0" style_bg_opa="0" style_border_width="0"
+                  scrollable="false" flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_xxs">
             <if cond="ui_breakpoint ge 2">
               <choice_button name="extrude_length_0"
-                             height="100%" flex_grow="1" bind_text="settings_extrude_length_0" bind_text-fmt="%d"
-                             style_text_font="#font_small" subject="filament_extrude_length_index" value="0"
-                             callback="on_filament_extrude_length_0">
+                             width="content" height="100%" style_min_width="$row_height" style_pad_hor="#space_xs"
+                             bind_text="settings_extrude_length_0" bind_text-fmt="%d" style_text_font="#font_small"
+                             subject="filament_extrude_length_index" value="0" callback="on_filament_extrude_length_0">
                 <event_cb trigger="long_pressed" callback="on_filament_extrude_length_0_hold"/>
               </choice_button>
               <choice_button name="extrude_length_1"
-                             height="100%" flex_grow="1" bind_text="settings_extrude_length_1" bind_text-fmt="%d"
-                             style_text_font="#font_small" subject="filament_extrude_length_index" value="1"
-                             callback="on_filament_extrude_length_1">
+                             width="content" height="100%" style_min_width="$row_height" style_pad_hor="#space_xs"
+                             bind_text="settings_extrude_length_1" bind_text-fmt="%d" style_text_font="#font_small"
+                             subject="filament_extrude_length_index" value="1" callback="on_filament_extrude_length_1">
                 <event_cb trigger="long_pressed" callback="on_filament_extrude_length_1_hold"/>
               </choice_button>
               <choice_button name="extrude_length_2"
-                             height="100%" flex_grow="1" bind_text="settings_extrude_length_2" bind_text-fmt="%d"
-                             style_text_font="#font_small" subject="filament_extrude_length_index" value="2"
-                             callback="on_filament_extrude_length_2">
+                             width="content" height="100%" style_min_width="$row_height" style_pad_hor="#space_xs"
+                             bind_text="settings_extrude_length_2" bind_text-fmt="%d" style_text_font="#font_small"
+                             subject="filament_extrude_length_index" value="2" callback="on_filament_extrude_length_2">
                 <event_cb trigger="long_pressed" callback="on_filament_extrude_length_2_hold"/>
               </choice_button>
               <text_small text="mm"/>
               <else/>
               <choice_button name="extrude_length_0"
-                             height="100%" flex_grow="1" bind_text="settings_extrude_length_0" bind_text-fmt="%dmm"
-                             style_text_font="#font_small" subject="filament_extrude_length_index" value="0"
-                             callback="on_filament_extrude_length_0">
+                             width="content" height="100%" style_min_width="$row_height" style_pad_hor="#space_xs"
+                             bind_text="settings_extrude_length_0" bind_text-fmt="%dmm" style_text_font="#font_small"
+                             subject="filament_extrude_length_index" value="0" callback="on_filament_extrude_length_0">
                 <event_cb trigger="long_pressed" callback="on_filament_extrude_length_0_hold"/>
               </choice_button>
               <choice_button name="extrude_length_1"
-                             height="100%" flex_grow="1" bind_text="settings_extrude_length_1" bind_text-fmt="%dmm"
-                             style_text_font="#font_small" subject="filament_extrude_length_index" value="1"
-                             callback="on_filament_extrude_length_1">
+                             width="content" height="100%" style_min_width="$row_height" style_pad_hor="#space_xs"
+                             bind_text="settings_extrude_length_1" bind_text-fmt="%dmm" style_text_font="#font_small"
+                             subject="filament_extrude_length_index" value="1" callback="on_filament_extrude_length_1">
                 <event_cb trigger="long_pressed" callback="on_filament_extrude_length_1_hold"/>
               </choice_button>
               <choice_button name="extrude_length_2"
-                             height="100%" flex_grow="1" bind_text="settings_extrude_length_2" bind_text-fmt="%dmm"
-                             style_text_font="#font_small" subject="filament_extrude_length_index" value="2"
-                             callback="on_filament_extrude_length_2">
+                             width="content" height="100%" style_min_width="$row_height" style_pad_hor="#space_xs"
+                             bind_text="settings_extrude_length_2" bind_text-fmt="%dmm" style_text_font="#font_small"
+                             subject="filament_extrude_length_index" value="2" callback="on_filament_extrude_length_2">
                 <event_cb trigger="long_pressed" callback="on_filament_extrude_length_2_hold"/>
               </choice_button>
             </if>
           </lv_obj>
           <ui_button name="btn_extrude"
-                     width="0" height="100%" flex_grow="1" style_min_width="content" style_pad_hor="#space_sm"
-                     icon_position="top" label_hidden_cond="ui_is_portrait eq 0 and ui_breakpoint le 1"
-                     icon="arrow_down" text="Extrude" style_text_font="#font_small"
-                     bind_op_state="filament_op_extrude_state">
+                     width="0" height="100%" flex_grow="1" style_pad_hor="#space_xxs" icon_fit="icon" icon="arrow_down"
+                     text="Extrude" style_text_font="#font_small" bind_op_state="filament_op_extrude_state">
             <bind_state_if_eq subject="filament_safety_warning_visible" state="disabled" ref_value="1"/>
             <bind_state_if_eq subject="filament_operation_in_progress" state="disabled" ref_value="1"/>
             <event_cb trigger="clicked" callback="on_filament_extrude"/>
           </ui_button>
           <ui_button name="btn_retract"
-                     width="0" height="100%" flex_grow="1" style_min_width="content" style_pad_hor="#space_sm"
-                     icon_position="top" label_hidden_cond="ui_is_portrait eq 0 and ui_breakpoint le 1" icon="arrow_up"
+                     width="0" height="100%" flex_grow="1" style_pad_hor="#space_xxs" icon_fit="icon" icon="arrow_up"
                      text="Retract" style_text_font="#font_small" bind_op_state="filament_op_retract_state">
             <bind_state_if_eq subject="filament_safety_warning_visible" state="disabled" ref_value="1"/>
             <bind_state_if_eq subject="filament_operation_in_progress" state="disabled" ref_value="1"/>

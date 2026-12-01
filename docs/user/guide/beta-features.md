@@ -29,13 +29,9 @@ Beta features are always enabled when running with `--test`.
 
 ## Beta Feature List
 
-When beta features are enabled, the following appear in the UI:
+No feature needs beta features turned on right now.
 
-| Feature | Location | Description | Status |
-|---------|----------|-------------|--------|
-| **Dev Update Channel** | Settings > Updates | Adds **Dev** to the Update Channel selector, which otherwise offers Stable and Beta to everyone | Functional; needs `dev_url` set in `/var/lib/helixscreen/update_urls.json` (root-owned) |
-
-> **Graduated from beta:** the **Sound System**, PID Calibration, Input Shaper, the **Spool Wizard**, the **G-code Console**, **Probe Management**, **Z-Offset Calibration**, **Timelapse**, the **Macro Browser**, **MPC Calibration**, **Belt Tension**, **Pressure Advance Tuning** (with the print Tune overlay's PA row and saving pressure advance to Spoolman), **Tool Offsets**, **Pause at a Layer** and **Choosing Lanes to Dry** are available to all users without enabling beta features. The **HelixPrint plugin** install prompt and install/uninstall rows, the **Z Calibration** button, and **Multi-Printer Management** are likewise available to everyone.
+> **Graduated from beta:** the **Dev update channel**, the **Sound System**, PID Calibration, Input Shaper, the **Spool Wizard**, the **G-code Console**, **Probe Management**, **Z-Offset Calibration**, **Timelapse**, the **Macro Browser**, **MPC Calibration**, **Belt Tension**, **Pressure Advance Tuning** (with the print Tune overlay's PA row and saving pressure advance to Spoolman), **Tool Offsets**, **Pause at a Layer** and **Choosing Lanes to Dry** are available to all users without enabling beta features. The **HelixPrint plugin** install prompt and install/uninstall rows, the **Z Calibration** button, and **Multi-Printer Management** are likewise available to everyone.
 
 ---
 
@@ -64,18 +60,15 @@ Release builds (1.1 betas and newer) include a ready-to-flash firmware zip. Inst
 
 ## Update Channel Selection
 
-The channel selector in **Settings** → **About** offers **Stable** and **Beta** on
-every install. Enabling beta features adds a third entry:
+The channel selector in **Settings > Updates** offers three channels on every install:
 
-| Channel | Description | Needs beta features |
-|---------|-------------|---------------------|
-| **Stable** | Production releases (default) | No |
-| **Beta** | Pre-release builds for testing upcoming features | No |
-| **Dev** | Development builds — latest code, may be unstable | Yes |
+| Channel | Description |
+|---------|-------------|
+| **Stable** | Production releases (default) |
+| **Beta** | Pre-release builds for testing upcoming features |
+| **Dev** | Development builds: the latest code, and may be unstable |
 
 The update channel can also be set via `update.channel` in the config file (0=Stable, 1=Beta, 2=Dev).
-A stored Dev falls back to Stable while beta features are off; the stored value is
-kept, so turning beta back on restores Dev.
 
 ---
 

@@ -76,6 +76,13 @@ TRIAGE_TOTAL_BUDGET ?= 900
 # exit status, so land-gate sets this; the dev-loop sweep warns and triages it.
 SHARD_CRASH_FAILS ?= 0
 
+# 0 skips the check that no case left an environment variable or the working
+# directory changed for later cases. The isolation listener puts each one back
+# and reports it; scripts/check_env_leaks.py fails the sweep on any report. A
+# tree without that script, a scratch tree a tooling test runs the recipe in,
+# says so and goes on: a checker that did not run has found nothing.
+ENV_LEAK_GATE ?= 1
+
 # Shard count for the [slow] tier in test-all and test-slow. Deliberately far
 # below NPROCS: most [slow] cases wait on wall-clock deadlines, and a busy box
 # stretches those waits into failures. The tier runs after the fast shards
@@ -179,6 +186,17 @@ define run_tests_parallel
 			fi; \
 		fi; \
 	done; \
+	if [ "$(ENV_LEAK_GATE)" != "0" ]; then \
+		if [ -f scripts/check_env_leaks.py ]; then \
+			python3 scripts/check_env_leaks.py "$$shard_dir"/*.log; gate_rc=$$?; \
+			if [ "$$gate_rc" = "1" ]; then \
+				echo "$(RED)$(BOLD)✗ A test case left the process changed for later cases$(RESET)"; \
+				failed=1; \
+			fi; \
+		else \
+			echo "$(YELLOW)⚠ Environment leak gate not run: scripts/check_env_leaks.py is not in this tree$(RESET)"; \
+		fi; \
+	fi; \
 	ran_cases=$$(cat "$$shard_dir"/*.log 2>/dev/null | grep -oE "in [0-9]+ test cases?\)|test cases: +[0-9]+" | \
 		grep -oE "[0-9]+" | awk '{ s += $$1 } END { print s + 0 }'); \
 	if [ -n "$$suspect" ]; then \
@@ -1800,6 +1818,22 @@ ORDER_DEP_JOBS ?= 8
 test-order-dependence: suite-report
 	$(Q)python3 scripts/check_test_order_dependence.py $(SUITE_REPORT) \
 		--jobs $(ORDER_DEP_JOBS) --max-allowed $(ORDER_DEP_MAX)
+
+# The suite in random order several times, in as many shards as the sweep cuts.
+# A case that fails in some rounds and not others is named with the command that
+# runs its shard again. Goes to the test host when one is configured, as
+# mutate-diff does. FLAKE_ARGS passes anything else to scripts/flake_hunt.py.
+FLAKE_RUNS ?= 6
+FLAKE_SEED ?=
+FLAKE_SHARDS ?= 216
+FLAKE_AT_ONCE ?= 36
+FLAKE_FILTER ?= ~[.] ~[slow]
+
+.PHONY: flake-hunt
+flake-hunt:
+	$(Q)scripts/flake-hunt.sh --runs $(FLAKE_RUNS) --shards $(FLAKE_SHARDS) \
+		--at-once $(FLAKE_AT_ONCE) --filter '$(FLAKE_FILTER)' \
+		$(if $(FLAKE_SEED),--seed $(FLAKE_SEED)) $(FLAKE_ARGS)
 
 .PHONY: check-tautology
 check-tautology:

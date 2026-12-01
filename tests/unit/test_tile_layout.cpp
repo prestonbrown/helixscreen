@@ -134,19 +134,24 @@ TEST_CASE("a value-less tile is never refused a size a valued one accepts",
     // The seven action tiles draw no value, so their floor must not be set by
     // one. Dropping content can only ever make a box easier to satisfy.
     int value_only_refusals = 0;
+    helix::test::SampleChecks samples;
+    std::size_t valued_fits = 0;
     for (int w = 12; w <= 200; w += 4) {
         for (int h = 12; h <= 200; h += 4) {
             const bool with = verdict_at(w, h, /*has_value=*/true).fits;
             const bool without = verdict_at(w, h, /*has_value=*/false).fits;
             if (with) {
-                INFO("valued tile fits at " << w << "x" << h << " so a value-less one must");
-                CHECK(without);
+                ++valued_fits;
+                SAMPLE_CHECK(samples, without,
+                             "valued tile fits at " + std::to_string(w) + "x" + std::to_string(h) +
+                                 " so a value-less one must");
             }
             if (without && !with) {
                 ++value_only_refusals;
             }
         }
     }
+    samples.done(valued_fits);
     // If the two never diverged the loop would prove nothing about the value
     // being what sets the floor.
     CHECK(value_only_refusals > 0);

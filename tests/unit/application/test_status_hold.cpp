@@ -5,6 +5,7 @@
 // deltas merge, and the order MoonrakerManager applies them in.
 
 #include "../../test_helpers/moonraker_manager_test_access.h"
+#include "../../test_helpers/sample_checks.h"
 #include "ams_state.h"
 #include "app_globals.h"
 #include "application_test_fixture.h"
@@ -120,6 +121,8 @@ TEST_CASE("a merged delta applied once equals the deltas applied in turn", "[sta
         {"print_stats", "print_duration"}, {"virtual_sdcard", "progress"}, {"fan", "speed"},
         {"motion_report", "live_velocity"}};
     std::mt19937 rng(2037);
+    helix::test::SampleChecks samples;
+    std::size_t expected = 0;
     for (int run = 0; run < 200; ++run) {
         const json base = {{"extruder", {{"temperature", 20.0}, {"target", 0.0}}}};
         json sequential = base;
@@ -137,18 +140,21 @@ TEST_CASE("a merged delta applied once equals the deltas applied in turn", "[sta
             if (delta.empty()) {
                 delta["fan"]["speed"] = 0.5;
             }
-            REQUIRE(status_is_telemetry_only(delta));
+            ++expected;
+            SAMPLE_REQUIRE(samples, status_is_telemetry_only(delta), run);
             sequential.merge_patch(delta);
             coalescer.hold(delta, 10.0 + f, 1, 0);
         }
         auto held = coalescer.take();
-        REQUIRE(held);
-        CHECK(held->eventtime == 10.0 + frames - 1);
+        expected += 4;
+        SAMPLE_REQUIRE(samples, held.has_value(), run);
+        SAMPLE_CHECK(samples, held->eventtime == 10.0 + frames - 1, run);
         json merged = base;
         merged.merge_patch(held->status);
-        CHECK(merged == sequential);
-        CHECK(coalescer.empty());
+        SAMPLE_CHECK(samples, merged == sequential, run);
+        SAMPLE_CHECK(samples, coalescer.empty(), run);
     }
+    samples.done(expected);
 }
 
 TEST_CASE("held telemetry is due an interval after the first hold", "[status_hold]") {

@@ -27,10 +27,11 @@ inline void lv_timer_cancel_safe(lv_timer_t* timer) {
 }
 
 /**
- * @brief RAII wrapper for LVGL timers - automatically deletes timer on destruction
+ * @brief RAII wrapper for LVGL timers - cancels the timer safely on destruction
  *
- * Handles the edge case where LVGL may be deinitialized before the timer owner,
- * preventing crashes during shutdown.
+ * The cancel is lv_timer_cancel_safe(): the timer is neutered here and deleted by
+ * lv_timer_handler on its next pass. Handles the edge case where LVGL may be
+ * deinitialized before the timer owner, preventing crashes during shutdown.
  */
 class LvglTimerGuard {
   public:

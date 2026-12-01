@@ -110,7 +110,6 @@ class ActivePrintMediaManager {
     /// Show a print whose file has no name yet: no display name, the placeholder.
     void publish_unknown_identity();
     void load_thumbnail_for_file(const std::string& filename);
-    void clear_print_info();
 
     /**
      * @brief Drop the current print's identity without touching the subjects

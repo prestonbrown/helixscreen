@@ -1,6 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "../test_helpers/sample_checks.h"
 #include "screensaver_fast_math.h"
 #include "screensaver_pixel_writer.h"
 
@@ -163,17 +164,19 @@ TEST_CASE("PixelWriter dithers RGB565 with a 4x4 ordered pattern and writes XRGB
 
 TEST_CASE("the RGB565 dither tables give dither_channel's level for every value and threshold",
           "[screensaver][pixel_writer]") {
+    helix::test::SampleChecks samples;
     for (int t = 0; t < 16; t++) {
         for (int c = 0; c < 256; c++) {
-            CAPTURE(t, c);
             const auto th = static_cast<uint8_t>(t);
             const auto v = static_cast<uint8_t>(c);
             const auto expect = static_cast<uint16_t>(helix::ui::dither_channel(v, 31, th) << 11 |
                                                       helix::ui::dither_channel(v, 63, th) << 5 |
                                                       helix::ui::dither_channel(v, 31, th));
-            REQUIRE(helix::ui::dither_rgb565(Rgb{v, v, v}, th) == expect);
+            SAMPLE_REQUIRE(samples, helix::ui::dither_rgb565(Rgb{v, v, v}, th) == expect,
+                           t * 256 + c);
         }
     }
+    samples.done(16 * 256);
     // Each channel reads its own table column.
     CHECK(helix::ui::dither_rgb565(Rgb{255, 0, 0}, 0) == 0xF800);
     CHECK(helix::ui::dither_rgb565(Rgb{0, 255, 0}, 0) == 0x07E0);

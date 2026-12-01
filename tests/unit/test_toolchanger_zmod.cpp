@@ -6,6 +6,7 @@
 #include "../test_helpers/toolchanger_test_helper.h"
 #include "../ui_test_utils.h"
 #include "ams_remap.h"
+#include "core/update_queue.h"
 #include "filament_op_dispatch.h"
 #include "filament_op_execute.h"
 #include "filament_op_slot_resolver.h"
@@ -1219,6 +1220,8 @@ TEST_CASE("A Z-Mod calibration run that went quiet or ended no longer owns the c
     CHECK(cal::report_progress_line("// [CALIB] T0: ...", start));
     cal::end_progress_run();
     CHECK_FALSE(cal::report_progress_line("// Calibration complete.", start));
+    // The ended run's Ended event is posted to the main thread; run it here.
+    helix::ui::UpdateQueue::instance().drain_until_empty();
 }
 
 namespace {
@@ -1404,6 +1407,9 @@ struct ResultsCapture {
         namespace cal = helix::tool_offset_calibration;
         cal::set_progress_sink(nullptr);
         cal::end_progress_run();
+        // Ending a run posts its Ended event to the main thread; run it here, with
+        // no sink left to hear it, so nothing this case queued outlives it.
+        helix::ui::UpdateQueue::instance().drain_until_empty();
     }
     ResultsCapture(const ResultsCapture&) = delete;
     ResultsCapture& operator=(const ResultsCapture&) = delete;

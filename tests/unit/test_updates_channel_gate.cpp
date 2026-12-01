@@ -6,13 +6,8 @@
  * @brief Which Update Channel and Automatic Updates pickers the Updates overlay
  *        shows, and what they read.
  *
- * A dropdown's options are a static string, so settings_updates_overlay.xml carries
- * two channel rows with complementary conditions: Stable/Beta for every install,
- * Stable/Beta/Dev only with beta features unlocked. Index 1 is Beta in both lists,
- * so the shared callback and the stored /update/channel mean the same thing
- * whichever row is visible.
- *
- * Both rows are also gated on show_update_settings, because a firmware-managed
+ * One channel row offers Stable, Beta and Dev to every install. It is gated on
+ * show_update_settings, because a firmware-managed
  * install (HELIX_DISABLE_AUTO_UPDATES) has nothing to pick between: picking a
  * channel there persists a setting nothing reads, since on_channel_changed()
  * calls check_for_updates(), which short-circuits on the same predicate.
@@ -30,7 +25,6 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/widget_in_tree.h"
-#include "../test_helpers/xml_stand_in_subject.h"
 #include "core/subject.h"
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml.h"
@@ -56,13 +50,6 @@ namespace {
 /// assertion is not the production one.
 struct UpdatesChannelGateFixture : public LVGLUITestFixture {
     UpdatesChannelGateFixture() {
-        // The test binary links a STUB app_globals_init_subjects()
-        // (tests/ui_test_utils.cpp) that registers only the notification / edit-mode
-        // / wizard / host-power subjects — show_beta_features is absent, so half
-        // this tree's condition would resolve to nothing and the container would
-        // never hide. Supply it the way the stub supplies platform_host_power_supported:
-        // register if absent, function-local static so it outlives the fixture.
-        helix::test::xml_stand_in("show_beta_features", 1);
         get_global_settings_panel().init_subjects();
         helix::settings::get_updates_settings_overlay().init_subjects();
         // XML binds an event callback by name when the tree is created, so the
@@ -82,22 +69,25 @@ struct UpdatesChannelGateFixture : public LVGLUITestFixture {
         UpdateQueue::instance().drain();
     }
 
-    /// Drive both gate subjects, then let the observers land.
-    void set_gates(int beta, int update_settings) {
-        lv_subject_t* b = lv_xml_get_subject(nullptr, "show_beta_features");
+    /// Drive the gate subject, then let the observers land.
+    void set_gates(int update_settings) {
         lv_subject_t* u = lv_xml_get_subject(nullptr, "show_update_settings");
-        REQUIRE(b != nullptr);
         REQUIRE(u != nullptr);
-        lv_subject_set_int(b, beta);
         lv_subject_set_int(u, update_settings);
         process_lvgl(10);
     }
 
+    /// Hidden itself or by any ancestor: the channel row hides with its shared wrapper.
     bool hidden(const char* name) const {
         REQUIRE(root_ != nullptr);
         lv_obj_t* obj = lv_obj_find_by_name(root_, name);
         REQUIRE(obj != nullptr);
-        return lv_obj_is_hidden(obj);
+        for (; obj != nullptr; obj = lv_obj_get_parent(obj)) {
+            if (lv_obj_is_hidden(obj)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     lv_obj_t* dropdown(const char* row_name) const {
@@ -126,113 +116,42 @@ TEST_CASE_METHOD(UpdatesChannelGateFixture, "Updates overlay update-surface visi
                  "[settings][updates][update][channel]") {
     REQUIRE(root_ != nullptr);
 
-    SECTION("a stock install gets the Stable/Beta picker") {
-        // The whole point of the split: with beta locked there is still a channel
-        // control, so a stable-line user can move to beta without the 7-tap egg.
-        set_gates(/*beta=*/0, /*update_settings=*/1);
+    SECTION("every install gets the channel picker") {
+        set_gates(/*update_settings=*/1);
         CHECK_FALSE(hidden("container_update_channel"));
-        CHECK(hidden("container_update_channel_dev"));
         CHECK_FALSE(hidden("container_check_updates"));
     }
 
-    SECTION("beta unlocked swaps in the picker that carries Dev") {
-        set_gates(/*beta=*/1, /*update_settings=*/1);
+    SECTION("firmware-managed hides the channel picker") {
+        // Checking is suppressed, so the picker has nothing to pick between: it
+        // goes with the rest of the update surface.
+        set_gates(/*update_settings=*/0);
         CHECK(hidden("container_update_channel"));
-        CHECK_FALSE(hidden("container_update_channel_dev"));
-        CHECK_FALSE(hidden("container_check_updates"));
-    }
-
-    SECTION("firmware-managed hides both channel pickers") {
-        // Checking is suppressed, so neither picker has anything to pick between —
-        // they must go with the rest of the update surface.
-        set_gates(/*beta=*/1, /*update_settings=*/0);
-        CHECK(hidden("container_update_channel"));
-        CHECK(hidden("container_update_channel_dev"));
         CHECK(hidden("container_check_updates"));
-    }
-
-    SECTION("firmware-managed with beta locked hides both channel pickers") {
-        set_gates(/*beta=*/0, /*update_settings=*/0);
-        CHECK(hidden("container_update_channel"));
-        CHECK(hidden("container_update_channel_dev"));
-        CHECK(hidden("container_check_updates"));
-    }
-
-    SECTION("exactly one picker is ever on screen") {
-        for (int beta = 0; beta <= 1; ++beta) {
-            set_gates(beta, /*update_settings=*/1);
-            CHECK(hidden("container_update_channel") != hidden("container_update_channel_dev"));
-        }
     }
 }
 
-TEST_CASE_METHOD(UpdatesChannelGateFixture, "Update channel pickers agree on what an index means",
+TEST_CASE_METHOD(UpdatesChannelGateFixture, "The update channel picker offers every channel",
                  "[settings][updates][update][channel]") {
     REQUIRE(root_ != nullptr);
-
-    lv_obj_t* basic = dropdown("row_update_channel");
-    lv_obj_t* with_dev = dropdown("row_update_channel_dev");
-
-    SECTION("the stock picker offers Stable and Beta only") {
-        CHECK(lv_dropdown_get_option_count(basic) == 2);
-    }
-
-    SECTION("the beta picker adds Dev as a third entry") {
-        CHECK(lv_dropdown_get_option_count(with_dev) == 3);
-    }
-
-    SECTION("index 0 and index 1 mean the same thing in both") {
-        // /update/channel is an integer index shared by both rows and by the one
-        // callback behind them, so a disagreement here silently moves a user's
-        // channel when the pickers swap.
-        CHECK(option_at(basic, 0) == option_at(with_dev, 0));
-        CHECK(option_at(basic, 1) == option_at(with_dev, 1));
-        CHECK(option_at(with_dev, 1) == "Beta");
-    }
+    set_gates(/*update_settings=*/1);
+    lv_obj_t* dd = dropdown("row_update_channel");
+    // /update/channel is the picker's index.
+    REQUIRE(lv_dropdown_get_option_count(dd) == 3);
+    CHECK(option_at(dd, 0) == "Stable");
+    CHECK(option_at(dd, 1) == "Beta");
+    CHECK(option_at(dd, 2) == "Dev");
 }
 
 TEST_CASE_METHOD(UpdatesChannelGateFixture, "Update channel picker shows the channel it is given",
                  "[settings][updates][update][channel]") {
     REQUIRE(root_ != nullptr);
-
-    // The channel arrives as a parameter, so these pin the widget rule on its own.
-    // That the value is UpdateChecker's effective channel rather than the stored
-    // /update/channel is pinned separately, in test_update_channel_beta_gate.cpp.
-
-    SECTION("Beta shows as Beta on the stock picker") {
-        set_gates(/*beta=*/0, /*update_settings=*/1);
-        UpdatesSettingsOverlay::sync_update_channel_rows(root_, 1);
-        CHECK(lv_dropdown_get_selected(dropdown("row_update_channel")) == 1);
-    }
-
-    SECTION("Stable shows as Stable on the stock picker") {
-        set_gates(/*beta=*/0, /*update_settings=*/1);
-        UpdatesSettingsOverlay::sync_update_channel_rows(root_, 0);
-        CHECK(lv_dropdown_get_selected(dropdown("row_update_channel")) == 0);
-    }
-
-    SECTION("Dev never renders as Beta on the two-entry picker") {
-        // LVGL clamps an out-of-range selection to the last option, so handing
-        // Dev's index 2 to the stock picker would read Beta — a channel the user
-        // did not choose. A row too short for the value is left alone instead.
-        set_gates(/*beta=*/1, /*update_settings=*/1);
-        lv_obj_t* basic = dropdown("row_update_channel");
-        lv_dropdown_set_selected(basic, 0);
-        UpdatesSettingsOverlay::sync_update_channel_rows(root_, 2);
-        CHECK(lv_dropdown_get_selected(basic) == 0);
-    }
-
-    SECTION("Dev shows as Dev on the beta picker") {
-        set_gates(/*beta=*/1, /*update_settings=*/1);
-        UpdatesSettingsOverlay::sync_update_channel_rows(root_, 2);
-        CHECK(lv_dropdown_get_selected(dropdown("row_update_channel_dev")) == 2);
-    }
-
-    SECTION("both pickers move together so a swap shows no stale value") {
-        set_gates(/*beta=*/0, /*update_settings=*/1);
-        UpdatesSettingsOverlay::sync_update_channel_rows(root_, 1);
-        CHECK(lv_dropdown_get_selected(dropdown("row_update_channel")) == 1);
-        CHECK(lv_dropdown_get_selected(dropdown("row_update_channel_dev")) == 1);
+    set_gates(/*update_settings=*/1);
+    for (const int channel : {1, 0, 2}) {
+        UpdatesSettingsOverlay::sync_update_channel_rows(root_, channel);
+        INFO("channel " << channel);
+        CHECK(lv_dropdown_get_selected(dropdown("row_update_channel")) ==
+              static_cast<uint32_t>(channel));
     }
 }
 
@@ -241,7 +160,7 @@ TEST_CASE_METHOD(UpdatesChannelGateFixture,
                  "[wizard][updates][update][channel]") {
     auto& system = SystemSettingsManager::instance();
     const int before = system.get_update_channel();
-    set_gates(/*beta=*/0, /*update_settings=*/1);
+    set_gates(/*update_settings=*/1);
     helix::wizard::Step* steps[] = {get_wizard_telemetry_step(), get_wizard_summary_step()};
     for (helix::wizard::Step* step : steps) {
         system.set_update_channel(1);

@@ -26,7 +26,10 @@ constexpr const char* kFetchLowSpeedTime = "http.lowSpeedTime=30";
 constexpr int kProbeTimeoutSeconds = 15;
 
 std::string failure_detail(const CommandResult& r) {
-    return r.timed_out ? std::string("timed out") : last_output_line(r.output);
+    if (r.timed_out) {
+        return "timed out";
+    }
+    return r.cancelled ? std::string("cancelled") : last_output_line(r.output);
 }
 
 LocalPluginResult failed(LocalPluginStage stage, const CommandResult& r) {

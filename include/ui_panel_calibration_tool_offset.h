@@ -223,4 +223,9 @@ ToolOffsetCalibrationPanel& get_global_tool_offset_cal_panel();
 /// Open the tool offset calibration panel over @p parent_screen.
 void open_tool_offset_cal_panel(lv_obj_t* parent_screen);
 
+/// The silence backstop of the printer-prompt run the screen is following, or
+/// nullptr when it follows none. Test observability only: a test fires it with
+/// lv_timer_ready() instead of waiting out kRunSilenceLimit. Main thread only.
+lv_timer_t* prompt_run_backstop_for_test();
+
 } // namespace helix::ui

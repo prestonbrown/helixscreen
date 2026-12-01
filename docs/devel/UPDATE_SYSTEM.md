@@ -216,28 +216,14 @@ itself.
 
 ### Channel Selection in UI
 
-The Updates settings overlay (`settings_updates_overlay.xml`) carries **two** Update
-Channel rows with complementary conditions, because a dropdown's `options` is a
-static string and the entries on offer differ per install:
+The Update Channel row (`ui_xml/update_channel_rows.xml`, shared by the Updates overlay
+and the setup wizard) offers `"Stable\nBeta\nDev"` on every install, visible while
+`show_update_settings` is 1. Its index is `/update/channel`, set through
+`on_about_update_channel_changed`.
 
-| Row | Options | Visible when |
-|-----|---------|--------------|
-| `row_update_channel` | `"Stable\nBeta"` | `show_beta_features eq 0 and show_update_settings eq 1` |
-| `row_update_channel_dev` | `"Stable\nBeta\nDev"` | `show_beta_features eq 1 and show_update_settings eq 1` |
-
-Index 0 is Stable and index 1 is Beta in both lists, so `/update/channel` and the
-single `on_about_update_channel_changed` callback behind both rows mean the same
-thing whichever row is on screen. Index 2 is reachable only from the beta row.
-
-Dev stays behind the beta gate because it fetches from an arbitrary
-`dev_url` in the root-owned update_urls.json rather than a published channel,
-and because `main` publishes to both the beta and dev channels - the two
-deliver identical builds, so a third entry would offer a stable-line user a
-duplicate of its neighbour.
-
-Neither row binds its selection to a subject; `lv_dropdown` has no such binding in
-the XML engine. `UpdatesSettingsOverlay::sync_update_channel_rows()` seeds both from
-`UpdateChecker::get_channel()` on activate and whenever the 7-tap toggles beta.
+The row does not bind its selection to a subject; `lv_dropdown` has no such binding in
+the XML engine. `UpdatesSettingsOverlay::sync_update_channel_rows()` seeds it from
+`UpdateChecker::get_channel()` on activate.
 
 ### Switching Channels (and moving backward)
 
@@ -545,7 +531,7 @@ itself to that thread via `queue_update()`, with a 5s backstop in case no main l
 
 1. **Safety check**: Refuses to download while a job holds the machine: a print preparing, active or paused.
 2. **Signature gate**: Refuses a release that did not come from a manifest whose signature verified, or has no SHA-256 (`helix::release_is_verified()`).
-3. **Directory selection**: Scans candidate directories (`$TMPDIR`, `/tmp`, `/data`, `$HOME`, etc.) and picks the one with the **most free space** (minimum 50 MB required).
+3. **Directory selection**: Scans candidate directories (`$TMPDIR`, `/tmp`, `/data`, `$HOME`, etc.) and picks the one with the **most free space** (at least 50 MB required, and for a known size four times the archive plus 28 MB: what `install.sh` needs beside the download to extract, and 8 MB for its rounding and the script it extracts first).
 4. **HTTP download**: Uses `helix::tls::trusted_download()` with progress callback. UI updates throttled to every 2%.
 5. **Size validation**: Rejects files < 1 MB or > 150 MB.
 6. **Archive verification**: Validates archive integrity (python's `zipfile.testzip()` when python3 can test, `unzip -l` when it cannot, `gunzip -t` for a tar.gz from an older release) via `safe_exec()` (fork/exec, no shell).
@@ -699,7 +685,7 @@ Every run: the app logs `Automatic install: keeping the previous version` and `R
 Rerunning it on a device:
 
 1. Build the platform with the ctl server compiled in and, as uncommitted edits, `kAutoUpdateIdleSeconds = 60` (`include/system/auto_update_schedule.h`) so the idle wait is short. Install it with `install.sh --local --update`; it is the previous version. `bin/helix-watchdog` must be in the install, or Install overnight is absent and that is the platform's result.
-2. `HELIX_TEST_PRINTER=<host> HELIX_TEST_USERNAME=<user> scripts/serve-local-update.sh --platform <p> --configure-remote` once (on a non-Pi platform write its two files by hand, as the script's header says). Turn on `/beta_features` too, or the app keeps checking Stable instead of the dev channel. On a K1, `--platform k1` serves `helixscreen-mips.zip` under the `mips` asset key the app asks for. `release-mips` refuses a build with the ctl server, so package that one by hand.
+2. `HELIX_TEST_PRINTER=<host> HELIX_TEST_USERNAME=<user> scripts/serve-local-update.sh --platform <p> --configure-remote` once (on a non-Pi platform write its two files by hand, as the script's header says). On a K1, `--platform k1` serves `helixscreen-mips.zip` under the `mips` asset key the app asks for. `release-mips` refuses a build with the ctl server, so package that one by hand.
 3. For each run, start the server, then restart the service: the app reads the manifest about 15 s after start and then once a day.
 4. R1 and R2 need real ELF stand-ins: `UpdateChecker` reads the new `bin/helix-screen`'s ELF header before install.sh runs and refuses a shell script ("Binary too small to be valid ELF"). Build them static with the platform's toolchain (for the K1, `mipsel-k1-linux-musl-gcc -static` from `toolchain-mips`); R2's must answer `--version`, which install.sh runs. R7's launcher can stay a shell script, since only `bin/helix-screen` is checked. Repack the zip with the stand-in and serve it with `--no-build`, which re-signs the manifest.
 5. Reach the window through Settings > Language & Time > Timezone: pick a zone where local time is just before 03:00 and leave the screen untouched. With no job and no power-loss resume pending, the install starts at the first 5-minute tick inside the window.
@@ -1131,7 +1117,7 @@ Run with:
 
 **Symptom**: "Error: No space for download"
 
-- The checker requires at least 50 MB free in any writable directory
+- The checker requires the archive plus three times the archive plus 28 MB free in the download directory (what `install.sh` needs beside the download to extract it, and 8 MB for its rounding and the installer script it extracts first; 50 MB at the minimum)
 - Check disk space: `df -h`
 - On embedded devices, `/tmp` may be a small tmpfs. The checker tries `/data`, `/mnt/data`, and other persistent storage paths.
 

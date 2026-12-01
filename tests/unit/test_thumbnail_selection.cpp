@@ -10,6 +10,7 @@
  */
 
 #include "../../include/moonraker_api.h"
+#include "../test_helpers/sample_checks.h"
 
 #include "../catch_amalgamated.hpp"
 
@@ -289,21 +290,28 @@ TEST_CASE("Card thumbnail target fits the measured card", "[assets][processor][1
     }
 
     SECTION("Art stays inside the card across the whole layout range") {
+        helix::test::SampleChecks samples;
+        int cards = 0;
         for (int w = 130; w <= 230; w += 2) {
             for (int h = 90; h <= 260; h += 2) {
                 auto target = ThumbnailProcessor::get_target_for_card(w, h);
                 INFO("card " << w << "x" << h << " -> " << target.width << "x" << target.height);
-                REQUIRE(target.width <= w);
-                REQUIRE(art_top_gap(h, target.height) >= 0.0);
+                SAMPLE_REQUIRE(samples, target.width <= w, w * 1000 + h);
+                SAMPLE_REQUIRE(samples, art_top_gap(h, target.height) >= 0.0, w * 1000 + h);
+                cards++;
             }
         }
+        REQUIRE(cards == 51 * 86);
+        samples.done(2 * static_cast<std::size_t>(cards));
     }
 
     SECTION("Sides snap to a multiple of 4 so the .bin cache stays small") {
+        helix::test::SampleChecks samples;
         for (int h = 100; h <= 200; h += 1) {
             auto target = ThumbnailProcessor::get_target_for_card(230, h);
-            REQUIRE(target.width % 4 == 0);
+            SAMPLE_REQUIRE(samples, target.width % 4 == 0, h);
         }
+        samples.done(101);
     }
 
     SECTION("Oversized cards clamp to the 220px ceiling") {

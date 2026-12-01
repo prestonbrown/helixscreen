@@ -15,7 +15,6 @@ CoalescedTimer::~CoalescedTimer() {
 CoalescedTimer::CoalescedTimer(CoalescedTimer&& other) noexcept
     : timer_(other.timer_), callback_(std::move(other.callback_)), period_ms_(other.period_ms_) {
     other.timer_ = nullptr;
-    // Update the LVGL timer's user_data to point to this new location
     if (timer_) {
         lv_timer_set_user_data(timer_, this);
     }

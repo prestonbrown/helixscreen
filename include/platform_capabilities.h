@@ -13,14 +13,10 @@
  * Usage:
  * @code
  *   auto caps = PlatformCapabilities::detect();
- *   if (caps.supports_charts) {
- *       // Show frequency response chart
- *   } else {
- *       // Show table fallback
+ *   if (caps.tier == PlatformTier::EMBEDDED) {
+ *       // Keep to what the smallest tier can afford
  *   }
  * @endcode
- *
- * @see docs/INPUT_SHAPING_IMPLEMENTATION.md for design rationale
  */
 
 #include <cstddef>
@@ -38,15 +34,15 @@ namespace helix {
 enum class PlatformTier {
     /**
      * EMBEDDED: Very constrained hardware
-     * - RAM < 512MB OR single core
-     * - No charts, table view only
+     * - RAM < 512MB OR single core (or none detected)
+     * - Charts capped at 50 points, no animations
      * - Examples: AD5M printer, older SBCs
      */
     EMBEDDED,
 
     /**
      * BASIC: Mid-range embedded hardware
-     * - RAM 512-767 MB OR 2-3 cores
+     * - Not EMBEDDED, and RAM 512-767 MB OR 2-3 cores
      * - Simplified charts (50 points), no animations
      * - Examples: 512 MB boards, 2-3 core boards
      */
@@ -67,7 +63,6 @@ enum class PlatformTier {
 struct CpuInfo {
     int core_count = 0;    ///< Number of logical CPU cores
     float bogomips = 0.0f; ///< BogoMIPS value (approximate speed indicator)
-    int cpu_mhz = 0;       ///< CPU frequency in MHz (if available)
     /// Every core reported is one of Arm's in-order efficiency designs (Cortex-A5,
     /// A7, A35, A53, A55, A510, A520), read from "CPU implementer" and "CPU part".
     /// False when any core is another design or no core names one (x86, MIPS).
@@ -95,9 +90,7 @@ struct PlatformCapabilities {
     // Derived capabilities
 
     PlatformTier tier = PlatformTier::EMBEDDED; ///< Classified tier
-    bool supports_charts = false;               ///< Can render LVGL charts
     bool supports_animations = false;           ///< Can render smooth animations
-    size_t max_chart_points = 0;                ///< Max data points for charts
 
     // Tier thresholds (static constexpr for configuration)
 
@@ -125,7 +118,8 @@ struct PlatformCapabilities {
      * then classifies the platform tier.
      *
      * @return PlatformCapabilities with detected values
-     * @note On non-Linux systems, returns default (EMBEDDED tier)
+     * @note macOS reads the same metrics through sysctl. A system without /proc
+     *       reads zeros and classifies as EMBEDDED.
      */
     static PlatformCapabilities detect();
 
@@ -152,7 +146,7 @@ struct PlatformCapabilities {
     static PlatformCapabilities from_metrics(size_t ram_mb, int cores, float bogomips);
 };
 
-// Parsing functions (exposed for testing)
+// Parsing functions
 
 /**
  * @brief Parse total RAM from /proc/meminfo content

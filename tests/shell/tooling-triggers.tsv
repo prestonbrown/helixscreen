@@ -69,7 +69,7 @@ tests/shell/test_esp32_app_srcs_gate.bats	Makefile firmware/helixscreen-esp32/co
 tests/shell/test_esp32_build_debug_heap.bats	scripts/esp32_build_debug_heap.sh scripts/helix-claim scripts/lib/build_hosts.sh scripts/lib/mem_available.sh scripts/pool-docker.sh
 tests/shell/test_esp32_pack_assets_ci.bats	tests/python/test_esp32_pack_assets.py
 tests/shell/test_head_labels_gate.bats	scripts/check_head_labels.py scripts/qc/head_labels.sh scripts/quality-checks.sh scripts/source_strip.py scripts/staged_content.py
-tests/shell/test_mdi_icon_gates.bats	scripts/verify_mdi_codepoints.py scripts/validate_icon_fonts.sh
+tests/shell/test_mdi_icon_gates.bats	scripts/verify_mdi_codepoints.py scripts/validate_icon_fonts.sh scripts/font_cmap_codepoints.py
 tests/shell/test_nightly_esp32_link.bats	.github/workflows/nightly.yml .github/workflows/esp32-build.yml tests/shell/helpers.bash
 tests/shell/test_esp32_package_release.bats	scripts/esp32_package_release.sh
 tests/shell/test_esp32_stub_coverage_gate.bats	scripts/check_esp32_app_srcs.py scripts/check_esp32_stub_coverage.py scripts/qc/_lib.sh scripts/qc/esp32_stub_coverage.sh
@@ -114,7 +114,7 @@ tests/shell/test_json_dump_utf8_gate.bats	scripts/check_source_rules.py scripts/
 tests/shell/test_keep_unchanged_mtimes.bats	Makefile mk/deps.mk scripts/keep-unchanged-mtimes.sh
 tests/shell/test_l081_gate.bats	scripts/check_l081_anti_pattern.py scripts/source_strip.py scripts/staged_content.py
 tests/shell/test_land_gate.bats	.githooks/lib/land-gate-stamp.sh .github/workflows/build.yml Makefile mk/tests.mk scripts/check_no_mocks.py scripts/gate_select.py scripts/helix-claim scripts/land-gate.sh scripts/lib/build_hosts.sh scripts/lib/mem_available.sh scripts/lib/sweep_location.sh
-tests/shell/test_land_gate_select.bats	.githooks/lib/land-gate-stamp.sh Makefile mk/display-lib.mk mk/splash.mk mk/tests.mk mk/watchdog.mk scripts/gate_select.py scripts/helix-claim scripts/land-gate.sh scripts/lib/build_hosts.sh scripts/lib/sweep_location.sh scripts/quality-checks.sh scripts/qc/link_parity.sh scripts/qc/translation_files.sh scripts/qc/shellcheck.sh
+tests/shell/test_land_gate_select.bats	.githooks/lib/land-gate-stamp.sh Makefile mk/display-lib.mk mk/splash.mk mk/tests.mk mk/watchdog.mk scripts/gate_select.py scripts/helix-claim scripts/land-gate.sh scripts/lib/build_hosts.sh scripts/lib/sweep_location.sh scripts/quality-checks.sh scripts/qc/link_parity.sh scripts/qc/translation_files.sh scripts/qc/shellcheck.sh scripts/check_env_leaks.py
 tests/shell/test_latest_green_sha.bats	scripts/latest-green-sha.sh
 tests/shell/test_lfs_sites_gate.bats	mk/patches.mk mk/rules.mk patches/lvgl-drm-mmap64.patch scripts/check_lfs_sites.py
 tests/shell/test_libhv_dns_resolver_patch.bats	lib/libhv mk/patches.mk mk/rules.mk patches/libhv-dns-resolver-fallback.patch
@@ -188,7 +188,7 @@ tests/shell/test_bats_parallel_guard.bats	tests/shell/setup_suite.bash tests/she
 tests/shell/test_screensaver_perf_names.bats	include/screensaver_registry.h scripts/screensaver-perf/
 tests/shell/test_screenshot_printer_ids.bats	include/mock_persona.h scripts/screenshot.sh
 tests/shell/test_section_return_gate.bats	scripts/check_source_rules.py scripts/code_lint.sh scripts/source_strip.py
-tests/shell/test_shard_batching.bats	mk/tests.mk
+tests/shell/test_shard_batching.bats	mk/tests.mk scripts/check_env_leaks.py
 tests/shell/test_shared_callback_std_function.bats	include/exception_policy.h include/helix_callback.h include/helix_shared_callback.h
 tests/shell/test_shellcheck_gate.bats	scripts/qc/shellcheck.sh config/creality-backend.init config/helixscreen.init docs/devel/BUILD_SYSTEM.md scripts/helix-launcher.sh scripts/install-dev.sh scripts/lib/installer/main.sh scripts/qc/_lib.sh src/ui/controls/ui_panel_macros.cpp ui_xml/globals.xml
 tests/shell/test_shipped_spacing_tokens_gate.bats	mk/cross.mk scripts/check_xml_rules.py scripts/path_scope.py scripts/source_strip.py scripts/staged_content.py
@@ -211,6 +211,7 @@ tests/shell/test_telemetry_update_printer_db.bats	scripts/telemetry-update-print
 tests/shell/test_test_host_run_lock.bats	scripts/diff_base.py scripts/lib/build_hosts.sh scripts/lib/ccache_shared.sh scripts/lib/mem_available.sh scripts/mutate_diff.py scripts/test-host-run.sh tests/shell/test_host_run_drop.bash	mk/tests.mk
 tests/shell/test_test_host_run_mirror.bats	lib/lvgl scripts/lib/build_hosts.sh scripts/lib/ccache_shared.sh scripts/lib/mem_available.sh scripts/plugin-host-matrix.sh scripts/test-host-run.sh tests/shell/test_host_run_drop.bash
 tests/shell/test_test_host_setup.bats	scripts/lib/build_hosts.sh scripts/lib/ccache_shared.sh scripts/test-host-setup.sh
+tests/shell/test_test_tmp_paths_gate.bats	scripts/check_test_tmp_paths.py scripts/qc/_lib.sh scripts/qc/test_tmp_paths.sh scripts/quality-checks.sh scripts/source_strip.py scripts/staged_content.py
 tests/shell/test_test_tautology_gate.bats	include/version.h mk/tests.mk scripts/check_test_mirrors.py scripts/check_test_tautology.py scripts/source_strip.py src/ui/notify/ui_toast_manager.cpp tests/ui_test_utils.cpp
 tests/shell/test_test_widget_registry_gate.bats	scripts/check_test_widget_registry.py scripts/qc/_lib.sh scripts/qc/test_widget_registry.sh
 tests/shell/test_theme_artifacts_gate.bats	scripts/check_theme_artifacts.py scripts/gen_theme_tokens.py scripts/qc/theme_artifacts.sh scripts/staged_content.py src/generated/theme_token_table.cpp src/ui/theme/theme_manager.cpp tests/fixtures/theme_const_golden.txt ui_xml/globals.xml
@@ -248,5 +249,7 @@ tests/shell/test_zoneinfo_bundle_gate.bats	assets/zoneinfo/ scripts/regen_zonein
 tests/shell/test_doc_images_gate.bats	scripts/check_doc_images.py scripts/qc/doc_images.sh scripts/quality-checks.sh
 tests/shell/test_doc_anchors_gate.bats	scripts/doc_anchors.py scripts/qc/doc_anchors.sh scripts/quality-checks.sh
 tests/shell/test_depfile_moved_source.bats	mk/depfiles.mk
+tests/shell/test_env_leaks_gate.bats	scripts/check_env_leaks.py mk/tests.mk .github/workflows/nightly.yml
+tests/shell/test_flake_hunt.bats	scripts/flake-hunt.sh scripts/flake_hunt.py scripts/check_test_order_dependence.py mk/tests.mk .github/workflows/nightly.yml
 tests/shell/test_helpers_tmpdir.bats	tests/shell/helpers.bash
 tests/shell/test_lab_smoke.bats	scripts/lab-smoke.sh

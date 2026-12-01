@@ -38,15 +38,13 @@ struct Hiss {
  * beside them carry it on the same axis.
  *
  * The content is broadband on purpose. A bed of pure sinusoids has almost no
- * energy between its lines, which drives the median bin of its spectrum
- * towards zero and makes QuietSpectrum read every bin as wildly contaminated;
- * a few stray tones also land inside the 77-165 Hz search window. Neither
- * resembles a real accelerometer at rest.
+ * energy between its lines, which drives the median of its spectrum towards
+ * zero and makes every line read as far above the noise. Neither resembles a
+ * real accelerometer at rest.
  *
  * @param amplitude Peak deviation per axis. With uniform noise on three axes
- *        the combined broadband RMS that PluckDetector::window_rms() measures
- *        comes out equal to this amplitude, so a caller sizing a noise floor
- *        can use it directly.
+ *        the combined broadband RMS (per-axis mean removed, three-axis norm)
+ *        comes out equal to this amplitude.
  */
 inline std::vector<AccelSample> hiss_bed(size_t count, float amplitude, float rate_hz, Hiss& rng,
                                          float t0 = 0.0f) {

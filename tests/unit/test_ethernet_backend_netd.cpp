@@ -204,6 +204,7 @@ TEST_CASE_METHOD(EthernetNetdFixture, "netd unreachable daemon leaves sysfs dete
                  "[netd][ethernet]") {
     // Repoint inside the case; the guard restores the fake server's path.
     helix_test::EnvVarGuard dead("HELIX_NETD_SOCKET");
+    // FIXED_TMP_OK: read-only input: nothing listens at this socket
     dead.set("/tmp/helix_netd_eth_no_such_dir/netd.sock");
 
     const EthernetInfo info = backend_->get_info(); // connect fails instantly
@@ -225,6 +226,7 @@ TEST_CASE_METHOD(EthernetNetdFixture, "netd unreachable daemon leaves sysfs dete
 TEST_CASE_METHOD(EthernetNetdFixture, "netd dead daemon falls back to kernel truth",
                  "[netd][ethernet]") {
     kernel_connected = true; // the stub's kernel state, injected at construction
+    // FIXED_TMP_OK: read-only input: nothing listens at this socket
     sock_env_.set("/tmp/helix_netd_no_such_daemon/netd.sock");
 
     const EthernetInfo info = backend_->get_info();

@@ -41,7 +41,7 @@ class PluginSelfHeal {
                    ScreenProbe screen);
 
     /// Discovery has reported the plugin (installed or not): run the check,
-    /// the first time in this process.
+    /// the first time in this process, once Moonraker's URL is known.
     void on_plugin_reported();
 
     /// The print lifecycle moved: a restart waiting for the job may go now.
@@ -74,6 +74,8 @@ class PluginSelfHeal {
     /// What the pending or running restart is for; remembered once it finishes.
     PluginSelfHealFacts restart_facts_;
     ui::LvglTimerGuard restart_timer_;
+    /// Re-runs the check until Moonraker's URL is known.
+    ui::LvglTimerGuard url_timer_;
     bool checking_ = false;
     AsyncLifetimeGuard lifetime_;
 

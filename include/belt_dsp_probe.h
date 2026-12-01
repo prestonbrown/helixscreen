@@ -2,51 +2,45 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <cstdint>
+#include <functional>
+
 namespace helix::calibration {
 
-/// Samples per analysis window. Matches the live meter's window, so the probe
-/// measures the work the meter will actually do.
-inline constexpr int kProbeWindowSamples = 2048;
+/// Sample rate to probe at: what the reference machine delivers (configured for 3200 Hz).
+inline constexpr float kProbeSampleRateHz = 3105.0f;
 
-/// Sample rate to probe at. The reference machine is configured for 3200 Hz and
-/// delivers about 3053 Hz; the probe uses the configured figure because it only
-/// needs to size the transform, not to be physically accurate.
-inline constexpr float kProbeSampleRateHz = 3200.0f;
-
-/// Bandwidth to probe at. Must match what the pluck path requests, or the probe
-/// measures a cheaper transform than the one that will run - roughly 700 Hz for
-/// a 150 mm span with four harmonics.
-inline constexpr float kProbeBandwidthHz = 700.0f;
+/// Target to probe at: the reference Voron's, which sets how wide a band is read.
+inline constexpr float kProbeTargetHz = 110.0f;
 
 /**
- * @brief Longest acceptable time for one windowed PSD, in milliseconds
+ * @brief Longest acceptable time to read one pluck, in milliseconds
  *
- * The reference BTT CB1 (Allwinner H616) measures about 23 ms for a 2048-point
- * window at 700 Hz with the phasor inner loop. The gate sits at 60 ms - roughly
- * 2.6x the reference - so the reference machine passes with real margin while a
- * board three times slower than it is excluded. The live meter targets about
- * ten updates a second, so 60 ms still leaves more than a third of the budget
- * for decoding and drawing.
+ * One read_pluck over a BeltListenSession::kWindowS window, the work the live
+ * session does once per pluck. The reference BTT CB1 (Allwinner H616) measured
+ * 93 ms on 2026-11-30. The gate sits at 250 ms, about 2.7x the reference: a pluck
+ * comes every second or two at most, and the reading has to keep up with them.
  */
-inline constexpr double kMaxPsdMs = 60.0;
+inline constexpr double kMaxReadMs = 250.0;
 
 struct DspProbeResult {
-    double psd_ms = 0.0; ///< measured milliseconds for one windowed PSD
+    double read_ms = 0.0; ///< measured milliseconds for one pluck read
     bool capable = false;
 };
 
 /// Pure threshold predicate. A non-positive measurement is never capable - it
 /// means the timing itself is untrustworthy, not that the hardware is fast.
-bool dsp_ms_is_capable(double psd_ms);
+bool dsp_ms_is_capable(double read_ms);
 
-/// Run the benchmark now. Costs roughly one window's worth of work.
+/// Run the benchmark now. Costs one pluck read.
 DspProbeResult probe_dsp_throughput();
 
-/// Run it once per process and reuse the answer.
-///
-/// Deliberately not persisted to settings: a stored number goes stale on a
-/// rebuild with different flags or a board swap, and a wrong cached "too slow"
-/// removes the feature with no way for the user to find out why.
+/// Run it once per process and reuse the answer. The pluck mode keeps its own
+/// measurement per board and version (belt_pluck_gate.h), which a user can redo.
 const DspProbeResult& cached_dsp_probe();
+
+/// One probe read timed by @p clock_ns (nanoseconds, e.g. the thread's CPU time), in
+/// milliseconds.
+double timed_probe_read_ms(const std::function<uint64_t()>& clock_ns);
 
 } // namespace helix::calibration

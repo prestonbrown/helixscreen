@@ -1447,7 +1447,7 @@ bool PanelWidgetConfig::payload_holds_a_widget(const nlohmann::json& payload) {
 }
 
 bool PanelWidgetConfig::import_layout(const helix::home_layout::ParsedLayout& layout, int cols,
-                                      int rows) {
+                                      int rows, bool keep_screen_scoped) {
     if (cols <= 0 || rows <= 0 || layout.cols <= 0 || layout.rows <= 0) {
         spdlog::warn("[PanelWidgetConfig] '{}': import refused, grid {}x{} -> {}x{}", panel_id_,
                      layout.cols, layout.rows, cols, rows);
@@ -1456,8 +1456,9 @@ bool PanelWidgetConfig::import_layout(const helix::home_layout::ParsedLayout& la
     // Validated in full on a copy: restore_pages() rebuilds defaults from a
     // payload with no usable page, so it must only ever see one that has one.
     json payload = layout.pages_payload;
-    if (!helix::home_layout::strip_screen_scoped(payload) || !payload_holds_a_widget(payload)) {
-        spdlog::warn("[PanelWidgetConfig] '{}': import refused, no page holds a printer widget",
+    if ((!keep_screen_scoped && !helix::home_layout::strip_screen_scoped(payload)) ||
+        !payload_holds_a_widget(payload)) {
+        spdlog::warn("[PanelWidgetConfig] '{}': import refused, no page holds a known widget",
                      panel_id_);
         return false;
     }
@@ -1481,7 +1482,11 @@ bool PanelWidgetConfig::import_layout(const helix::home_layout::ParsedLayout& la
     // the registry appended disabled is replaced by the enabled one.
     auto& main_widgets = pages_[main_page_index_].widgets;
     int added = 0;
-    for (auto& entry : build_defaults()) {
+    std::vector<PanelWidgetEntry> screen_defaults;
+    if (!keep_screen_scoped) {
+        screen_defaults = build_defaults();
+    }
+    for (auto& entry : screen_defaults) {
         if (!entry.enabled || !is_screen_scoped(entry.id) || is_enabled(entry.id)) {
             continue;
         }

@@ -25,7 +25,6 @@
 #include <vector>
 
 namespace helix {
-class IMoonrakerAPI;
 struct HelixPluginInstallerTestAccess; // test-only friend (tests/test_helpers/)
 
 // Plugin Install State
@@ -60,13 +59,12 @@ enum class UninstallOutcome {
  *       - uninstall_local(): blocks for as long as the script runs and invokes
  *         its callback inline, on the calling thread. The Advanced panel calls
  *         it on the main thread, where that callback may touch the UI.
- *       - install_local_sync(): Blocks during script execution.
  *       - run_local_install(): Any thread; touches no installer state.
  *       - get_state() / is_installing(): Thread-safe (atomic read).
  *       - All other methods: Main thread only.
  *
  * Usage:
- *   1. Create installer and set its WebSocket URL (set_websocket_url())
+ *   1. Create installer and give it its URL source (set_url_source())
  *   2. Check if plugin is missing:
  *      !get_printer_state().plugin_status_state().service_has_helix_plugin()
  *   3. Check if should prompt: installer.should_prompt_install()
@@ -91,17 +89,20 @@ class HelixPluginInstaller {
     // === Configuration ===
 
     /**
-     * @brief Set the IMoonrakerAPI instance for plugin status checks
-     */
-    void set_api(IMoonrakerAPI* api);
-
-    /**
-     * @brief Set the WebSocket URL (for localhost detection)
+     * @brief Where the installer reads the Moonraker WebSocket URL, each time it decides
      *
-     * The panels that own an installer set it from their API's URL
-     * (api->get_websocket_url()).
+     * The owning panel hands it a reader of its API's live URL, so the answer never
+     * waits on an observer to have copied the URL over first. Without a source there
+     * is no URL, and a caller that must tell local from remote waits for one.
      */
-    void set_websocket_url(const std::string& url);
+    void set_url_source(std::function<std::string()> source);
+    /**
+     * @brief Whether a Moonraker URL is known yet
+     *
+     * Before the first connection attempt there is no URL, and is_local_moonraker()
+     * has nothing to judge; a caller that must tell local from remote waits for this.
+     */
+    [[nodiscard]] bool has_moonraker_url() const;
     // Where install.sh is found and how long it may run. The running app leaves
     // all three alone, and a test that reaches the script sets its own, since the
     // shipped install.sh edits moonraker.conf. Main thread only, as every reader
@@ -141,7 +142,7 @@ class HelixPluginInstaller {
      * @return true when the URL's host is this machine: a loopback literal
      *         (localhost, 127.0.0.1 or ::1), its own hostname or an address on
      *         one of its interfaces (is_moonraker_on_same_host()); false when
-     *         the URL is empty or has no host
+     *         no URL is known or it has no host
      */
     [[nodiscard]] bool is_local_moonraker() const;
 
@@ -180,16 +181,6 @@ class HelixPluginInstaller {
         bool installed = false;
         CommandResult failure; ///< the failing command, when not installed
     };
-
-    /**
-     * @brief Attempt local auto-installation, blocking the calling thread
-     *
-     * begin_local_install(), run_local_install() and finish_local_install()
-     * in a row, for callers that may block (up to the script timeout).
-     *
-     * @return Result with success flag and message
-     */
-    [[nodiscard]] SyncInstallResult install_local_sync();
 
     /**
      * @brief Find install.sh and mark the installer INSTALLING. Main thread only.
@@ -324,8 +315,9 @@ class HelixPluginInstaller {
     /// again clears them itself.
     friend struct HelixPluginInstallerTestAccess;
 
-    IMoonrakerAPI* api_ = nullptr;
-    std::string websocket_url_;
+    std::function<std::string()> url_source_;
+    /// The source's URL now; empty without a source.
+    [[nodiscard]] std::string current_websocket_url() const;
     std::atomic<PluginInstallState> state_{PluginInstallState::IDLE};
 
     // Where install.sh is looked for. Empty means beside the executable, plus the

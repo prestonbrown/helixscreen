@@ -41,18 +41,6 @@ TEST_CASE("format_percent basic cases", "[format_utils][percent]") {
     }
 }
 
-TEST_CASE("format_percent_or_unavailable", "[format_utils][percent]") {
-    char buf[16];
-
-    SECTION("returns formatted percent when available") {
-        CHECK(std::string(format_percent_or_unavailable(50, true, buf, sizeof(buf))) == "50%");
-    }
-
-    SECTION("returns UNAVAILABLE when not available") {
-        CHECK(std::string(format_percent_or_unavailable(50, false, buf, sizeof(buf))) == "—");
-    }
-}
-
 TEST_CASE("format_percent_float with decimals", "[format_utils][percent]") {
     char buf[16];
 
@@ -68,21 +56,6 @@ TEST_CASE("format_percent_float with decimals", "[format_utils][percent]") {
 
     SECTION("formats with 2 decimals") {
         CHECK(std::string(format_percent_float(45.55, 2, buf, sizeof(buf))) == "45.55%");
-    }
-}
-
-TEST_CASE("format_humidity from x10 value", "[format_utils][percent]") {
-    char buf[16];
-
-    SECTION("converts x10 values to whole percent") {
-        CHECK(std::string(format_humidity(455, buf, sizeof(buf))) == "45%");
-        CHECK(std::string(format_humidity(1000, buf, sizeof(buf))) == "100%");
-        CHECK(std::string(format_humidity(0, buf, sizeof(buf))) == "0%");
-    }
-
-    SECTION("rounds correctly") {
-        CHECK(std::string(format_humidity(456, buf, sizeof(buf))) == "45%");
-        CHECK(std::string(format_humidity(459, buf, sizeof(buf))) == "45%");
     }
 }
 
@@ -102,14 +75,6 @@ TEST_CASE("format_distance_mm with precision", "[format_utils][distance]") {
     SECTION("handles negative values") {
         CHECK(std::string(format_distance_mm(-0.5, 2, buf, sizeof(buf))) == "-0.50 mm");
     }
-}
-
-TEST_CASE("format_diameter_mm fixed 2 decimals", "[format_utils][distance]") {
-    char buf[32];
-
-    CHECK(std::string(format_diameter_mm(1.75f, buf, sizeof(buf))) == "1.75 mm");
-    CHECK(std::string(format_diameter_mm(2.85f, buf, sizeof(buf))) == "2.85 mm");
-    CHECK(std::string(format_diameter_mm(1.0f, buf, sizeof(buf))) == "1.00 mm");
 }
 
 // =============================================================================
@@ -146,13 +111,6 @@ TEST_CASE("format_speed_mm_s_float", "[format_utils][speed]") {
     SECTION("Negative decimal count is treated as zero rather than passed to printf") {
         CHECK(std::string(format_speed_mm_s_float(7.0, -1, buf, sizeof(buf))) == "7 mm/s");
     }
-}
-
-TEST_CASE("format_speed_mm_min", "[format_utils][speed]") {
-    char buf[32];
-
-    CHECK(std::string(format_speed_mm_min(300.0, buf, sizeof(buf))) == "300 mm/min");
-    CHECK(std::string(format_speed_mm_min(0.0, buf, sizeof(buf))) == "0 mm/min");
 }
 
 // =============================================================================

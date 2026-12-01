@@ -8,7 +8,6 @@ namespace helix::version {
 
 bool check_version_constraint(const std::string& constraint, const std::string& version) {
     if (constraint.empty()) {
-        // Empty constraint matches anything
         return true;
     }
 

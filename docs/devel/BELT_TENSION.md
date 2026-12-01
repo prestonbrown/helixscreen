@@ -84,7 +84,7 @@ Z belts are deliberately unsupported; see the header comment on
 
 | File | Role |
 |------|------|
-| `src/ui/calibration/ui_panel_belt_tension.cpp`, `include/ui_panel_belt_tension.h`, `ui_xml/panel_belt_tension.xml` | The panel: five view states (START, RUNNING, RESULTS, ERROR, TUNING), subjects, gate wiring, run queue, re-test and ghost bookkeeping |
+| `src/ui/calibration/ui_panel_belt_tension.cpp`, `include/ui_panel_belt_tension.h`, `ui_xml/panel_belt_tension.xml` | The panel: six view states (START, RUNNING, RESULTS, ERROR, TUNING, PLUCK), subjects, gate wiring, run queue, re-test and ghost bookkeeping. START offers two cards, Sweep (this doc) and Pluck (the pluck mode, `BELT_TUNER.md`); one gate serves both |
 | `src/ui/calibration/ui_belt_path_sketch.cpp` | The START-screen sketch widget drawing the two diagonals, labelled with the path names |
 | `src/ui/calibration/ui_belt_path_names.cpp`, `include/ui_belt_path_names.h` | `belt_path_name`: every visible path name, from the saved layout |
 | `src/ui/calibration/ui_belt_names_modal.cpp`, `ui_xml/belt_names_modal.xml` | "Which belt is which?": Identify and the layout choice |

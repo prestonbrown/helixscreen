@@ -5,9 +5,8 @@
  * @file test_belt_capture.cpp
  * @brief BeltCaptureWriter - the raw-sample capture path for hardware fixtures
  *
- * Every threshold in PluckDetector/pitch_estimator was measured against eight
- * captures from one machine on one evening. This is the instrument that
- * collects the next round, so the two things that matter most are: the
+ * The pluck engine's thresholds were set on captures from one machine. This is
+ * the instrument that collects the next round, so the two things that matter most are: the
  * format matches tests/fixtures/belt_plucks/ exactly (a capture must drop
  * straight in as a fixture), and a real fixture survives an unaltered
  * round-trip through it.
@@ -15,6 +14,7 @@
 
 #include "../../include/belt_capture.h"
 #include "../../include/belt_tension_types.h"
+#include "../test_helpers/sample_checks.h"
 #include "core/file_io.h"
 
 #include <chrono>
@@ -53,21 +53,18 @@ TEST_CASE("render_capture writes the exact three-comment-line format",
     CaptureVerdict v;
     v.accepted = true;
     v.reject = PluckReject::NONE;
-    v.rms_ratio = 11.94f;
-    v.onset_rise = 34.21f;
-    v.decay_end_ratio = 0.18f;
-    v.harmonic_concentration = 0.412f;
+    v.tone_db = 17.34f;
+    v.twice_db = 15.06f;
     v.estimate_hz = 86.03f;
     v.median_hz = 85.5f;
 
     const std::string text =
-        render_capture(two_exact_samples(), 3091.2f, CaptureBufferKind::RINGDOWN, v, 151.0f);
+        render_capture(two_exact_samples(), 3091.2f, CaptureBufferKind::RINGDOWN, v, 110.0f);
 
     const std::string expected =
-        "# HelixScreen belt pluck capture - ring-down, 151mm span\n"
-        "# ADXL345 on toolhead, steppers energized, ring-down window only\n"
-        "# sample_rate_hz=3091.2 rms_over_noise_floor=11.94 verdict=ACCEPTED "
-        "onset_rise=34.21 decay_end_ratio=0.180 harmonic_concentration=0.412 "
+        "# HelixScreen belt pluck capture - ring-down, 110 Hz target\n"
+        "# toolhead accelerometer, the window read past the strike\n"
+        "# sample_rate_hz=3091.2 verdict=ACCEPTED tone_db=17.3 twice_db=15.1 "
         "estimate_hz=86.0 median_hz=85.5\n"
         "#time,accel_x,accel_y,accel_z\n"
         "0.000000,100.5000,-50.2500,9800.1250\n"
@@ -76,57 +73,49 @@ TEST_CASE("render_capture writes the exact three-comment-line format",
     CHECK(text == expected);
 }
 
-TEST_CASE("render_capture labels the detection window differently from a ring-down",
+TEST_CASE("render_capture labels the event differently from a ring-down",
           "[belt_tension][belt_capture]") {
     CaptureVerdict v;
     v.accepted = true;
-    v.rms_ratio = 11.94f;
 
-    const std::string text = render_capture(two_exact_samples(), 3091.2f,
-                                            CaptureBufferKind::DETECTION_WINDOW, v, 151.0f);
+    const std::string text =
+        render_capture(two_exact_samples(), 3091.2f, CaptureBufferKind::EVENT, v, 110.0f);
 
-    CHECK(text.find("detection window") != std::string::npos);
+    CHECK(text.find("capture - event") != std::string::npos);
     CHECK(text.find("ring-down") == std::string::npos);
 }
 
-TEST_CASE("render_capture writes n/a for verdict fields the event never reached",
+TEST_CASE("render_capture writes n/a for levels a window cut short never read",
           "[belt_tension][belt_capture]") {
-    // A TOO_SOFT rejection never gets far enough to have a harmonic
-    // concentration or, in this constructed case, a decay ratio either -
-    // exactly the shape a real "cleared the energy gate but nothing else"
-    // event produces.
     CaptureVerdict v;
     v.accepted = false;
-    v.reject = PluckReject::TOO_SOFT;
-    v.rms_ratio = 4.5f;
-    v.onset_rise = 2.1f; // this one WAS evaluated - only some fields are absent
+    v.reject = PluckReject::CUT_SHORT;
 
-    const std::string text = render_capture({{0.0f, 1.0f, 2.0f, 3.0f}}, 3200.0f,
-                                            CaptureBufferKind::DETECTION_WINDOW, v, 150.0f);
+    const std::string text =
+        render_capture({{0.0f, 1.0f, 2.0f, 3.0f}}, 3200.0f, CaptureBufferKind::EVENT, v, 110.0f);
 
-    CHECK(text.find("verdict=TOO_SOFT") != std::string::npos);
-    CHECK(text.find("onset_rise=2.10") != std::string::npos);
-    CHECK(text.find("decay_end_ratio=n/a") != std::string::npos);
-    CHECK(text.find("harmonic_concentration=n/a") != std::string::npos);
+    CHECK(text.find("verdict=CUT_SHORT") != std::string::npos);
+    CHECK(text.find("tone_db=n/a") != std::string::npos);
+    CHECK(text.find("twice_db=n/a") != std::string::npos);
 }
 
-TEST_CASE("render_capture reports NOT_A_PLUCK for a shape rejection",
-          "[belt_tension][belt_capture]") {
-    CaptureVerdict v;
-    v.accepted = false;
-    v.reject = PluckReject::NOT_A_PLUCK;
-    v.rms_ratio = 15.0f;
-
-    const std::string text = render_capture({{0.0f, 1.0f, 2.0f, 3.0f}}, 3200.0f,
-                                            CaptureBufferKind::DETECTION_WINDOW, v, 150.0f);
-
-    CHECK(text.find("verdict=NOT_A_PLUCK") != std::string::npos);
+TEST_CASE("render_capture names each reject reason", "[belt_tension][belt_capture]") {
+    for (const auto& [reject, name] : {std::pair{PluckReject::TOO_SOFT, "verdict=TOO_SOFT"},
+                                       std::pair{PluckReject::NOT_A_PLUCK, "verdict=NOT_A_PLUCK"},
+                                       std::pair{PluckReject::KNOCK, "verdict=KNOCK"},
+                                       std::pair{PluckReject::CUT_SHORT, "verdict=CUT_SHORT"}}) {
+        CaptureVerdict v;
+        v.reject = reject;
+        const std::string text = render_capture({{0.0f, 1.0f, 2.0f, 3.0f}}, 3200.0f,
+                                                CaptureBufferKind::EVENT, v, 110.0f);
+        CHECK(text.find(name) != std::string::npos);
+    }
 }
 
 TEST_CASE("render_capture for a QUIET buffer carries no verdict fields",
           "[belt_tension][belt_capture]") {
     const std::string text = render_capture({{0.0f, 1.0f, 2.0f, 3.0f}}, 3200.0f,
-                                            CaptureBufferKind::QUIET, CaptureVerdict{}, 150.0f);
+                                            CaptureBufferKind::QUIET, CaptureVerdict{}, 110.0f);
 
     CHECK(text.find("# sample_rate_hz=3200.0\n") != std::string::npos);
     CHECK(text.find("verdict=") == std::string::npos);
@@ -138,10 +127,9 @@ TEST_CASE("render_capture's header round-trips through parse_accel_csv unchanged
     const auto samples = two_exact_samples();
     CaptureVerdict v;
     v.accepted = true;
-    v.rms_ratio = 11.94f;
 
     const std::string text =
-        render_capture(samples, 3091.2f, CaptureBufferKind::RINGDOWN, v, 151.0f);
+        render_capture(samples, 3091.2f, CaptureBufferKind::RINGDOWN, v, 110.0f);
     const auto parsed = parse_accel_csv(text);
 
     REQUIRE(parsed.size() == samples.size());
@@ -172,20 +160,20 @@ TEST_CASE("a real fixture survives render_capture unchanged",
 
     CaptureVerdict v;
     v.accepted = true;
-    v.rms_ratio = 11.94f; // matches the fixture's own header; not load-bearing here
 
     const std::string rendered =
-        render_capture(original_samples, rate, CaptureBufferKind::RINGDOWN, v, 151.0f);
+        render_capture(original_samples, rate, CaptureBufferKind::RINGDOWN, v, 110.0f);
     const auto round_tripped = parse_accel_csv(rendered);
 
     REQUIRE(round_tripped.size() == original_samples.size());
+    helix::test::SampleChecks samples;
     for (size_t i = 0; i < original_samples.size(); ++i) {
-        INFO("sample " << i);
-        CHECK(round_tripped[i].time == original_samples[i].time);
-        CHECK(round_tripped[i].x == original_samples[i].x);
-        CHECK(round_tripped[i].y == original_samples[i].y);
-        CHECK(round_tripped[i].z == original_samples[i].z);
+        SAMPLE_CHECK(samples, round_tripped[i].time == original_samples[i].time, i);
+        SAMPLE_CHECK(samples, round_tripped[i].x == original_samples[i].x, i);
+        SAMPLE_CHECK(samples, round_tripped[i].y == original_samples[i].y, i);
+        SAMPLE_CHECK(samples, round_tripped[i].z == original_samples[i].z, i);
     }
+    samples.done(original_samples.size() * 4);
 }
 
 TEST_CASE("parse_capture_sample_rate reads the fixture's own header",
@@ -244,7 +232,7 @@ size_t count_files(const fs::path& dir) {
 
 TEST_CASE("BeltCaptureWriter with an empty directory is disabled and writes nothing",
           "[belt_tension][belt_capture]") {
-    BeltCaptureWriter writer("", 151.0f);
+    BeltCaptureWriter writer("", 110.0f);
     CHECK_FALSE(writer.enabled());
 
     CaptureVerdict v;
@@ -255,62 +243,59 @@ TEST_CASE("BeltCaptureWriter with an empty directory is disabled and writes noth
     writer.write_quiet(two_exact_samples(), 3200.0f);
 }
 
-TEST_CASE("BeltCaptureWriter writes the detection window and ring-down as separate files",
+TEST_CASE("BeltCaptureWriter writes the event and ring-down as separate files",
           "[belt_tension][belt_capture]") {
     TempDirFixture tmp;
-    BeltCaptureWriter writer(tmp.dir().string(), 151.0f);
+    BeltCaptureWriter writer(tmp.dir().string(), 110.0f);
     REQUIRE(writer.enabled());
 
-    const auto detection = two_exact_samples();
+    const auto event = two_exact_samples();
     const std::vector<AccelSample> ringdown = {{1.0f, 5.0f, 6.0f, 7.0f}};
 
     CaptureVerdict v;
     v.accepted = true;
-    v.rms_ratio = 12.3f;
     v.estimate_hz = 86.0f;
-    writer.write_event(detection, &ringdown, 3091.2f, v);
+    writer.write_event(event, &ringdown, 3091.2f, v);
 
     REQUIRE(count_files(tmp.dir()) == 2);
 
-    fs::path detection_file, ringdown_file;
+    fs::path event_file, ringdown_file;
     for (const auto& entry : fs::directory_iterator(tmp.dir())) {
         const std::string name = entry.path().filename().string();
-        if (name.find("_detection.csv") != std::string::npos) {
-            detection_file = entry.path();
+        if (name.find("_event.csv") != std::string::npos) {
+            event_file = entry.path();
         } else if (name.find("_ringdown.csv") != std::string::npos) {
             ringdown_file = entry.path();
         }
     }
-    REQUIRE_FALSE(detection_file.empty());
+    REQUIRE_FALSE(event_file.empty());
     REQUIRE_FALSE(ringdown_file.empty());
 
     // The two files hold different buffers - the whole point of writing them
     // separately - so their data rows must differ, and each must parse back
     // to the buffer it was given.
-    const auto parsed_detection =
-        parse_accel_csv(helix::text_io::read_file(detection_file).value_or(""));
+    const auto parsed_event = parse_accel_csv(helix::text_io::read_file(event_file).value_or(""));
     const auto parsed_ringdown =
         parse_accel_csv(helix::text_io::read_file(ringdown_file).value_or(""));
-    REQUIRE(parsed_detection.size() == detection.size());
+    REQUIRE(parsed_event.size() == event.size());
     REQUIRE(parsed_ringdown.size() == ringdown.size());
-    CHECK(parsed_detection[0].x == detection[0].x);
+    CHECK(parsed_event[0].x == event[0].x);
     CHECK(parsed_ringdown[0].x == ringdown[0].x);
 
-    CHECK(helix::text_io::read_file(detection_file).value_or("").find("detection window") !=
+    CHECK(helix::text_io::read_file(event_file).value_or("").find("capture - event") !=
           std::string::npos);
     CHECK(helix::text_io::read_file(ringdown_file).value_or("").find("ring-down") !=
           std::string::npos);
 }
 
-TEST_CASE("BeltCaptureWriter writes only the detection window when no ring-down was extracted",
+TEST_CASE("BeltCaptureWriter writes only the event when no window was read",
           "[belt_tension][belt_capture]") {
     TempDirFixture tmp;
-    BeltCaptureWriter writer(tmp.dir().string(), 151.0f);
+    BeltCaptureWriter writer(tmp.dir().string(), 110.0f);
 
     CaptureVerdict v;
     v.accepted = false;
-    v.reject = PluckReject::TOO_SOFT;
-    v.rms_ratio = 4.0f;
+    v.reject = PluckReject::CUT_SHORT;
     writer.write_event(two_exact_samples(), nullptr, 3200.0f, v);
 
     REQUIRE(count_files(tmp.dir()) == 1);
@@ -319,12 +304,11 @@ TEST_CASE("BeltCaptureWriter writes only the detection window when no ring-down 
 TEST_CASE("BeltCaptureWriter sequence numbers keep same-second events from colliding",
           "[belt_tension][belt_capture]") {
     TempDirFixture tmp;
-    BeltCaptureWriter writer(tmp.dir().string(), 151.0f);
+    BeltCaptureWriter writer(tmp.dir().string(), 110.0f);
 
     CaptureVerdict v;
     v.accepted = false;
     v.reject = PluckReject::NOT_A_PLUCK;
-    v.rms_ratio = 5.0f;
 
     // Two events back to back - realistic when a rejection immediately
     // precedes an accept, both resolved within the same wall-clock second.
@@ -349,7 +333,7 @@ TEST_CASE("BeltCaptureWriter creates its destination directory if missing",
     const fs::path nested = tmp.dir() / "does" / "not" / "exist";
     REQUIRE_FALSE(fs::exists(nested));
 
-    BeltCaptureWriter writer(nested.string(), 151.0f);
+    BeltCaptureWriter writer(nested.string(), 110.0f);
     CHECK(fs::exists(nested));
 
     CaptureVerdict v;
@@ -361,7 +345,7 @@ TEST_CASE("BeltCaptureWriter creates its destination directory if missing",
 TEST_CASE("BeltCaptureWriter writes the quiet buffer with no verdict",
           "[belt_tension][belt_capture]") {
     TempDirFixture tmp;
-    BeltCaptureWriter writer(tmp.dir().string(), 151.0f);
+    BeltCaptureWriter writer(tmp.dir().string(), 110.0f);
 
     writer.write_quiet(two_exact_samples(), 3200.0f);
 

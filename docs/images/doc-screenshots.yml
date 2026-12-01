@@ -498,6 +498,10 @@ images:
     kind: manual
     source: captured by hand before the manifest existed
     recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+  - path: docs/images/user/web-setup-editor.png
+    kind: manual
+    source: headless Chrome at 1400x900 on the setup/ page of a --test app with Share Screen on, paired, after a corner resize and Apply
+    recapture: start the app with --test, turn on Settings > Connection > Screen Sharing > Share Screen, open http://127.0.0.1:7130/setup/ at 1400x900, pair, edit, Apply
   - path: docs/images/user/screen-sharing-pair.png
     kind: manual
     source: captured by hand before the manifest existed
@@ -624,7 +628,7 @@ images:
     kind: app
     recipe: updates
     markers:
-      - {n: 1, widget: row_update_channel_dev, at: top_right}
+      - {n: 1, widget: row_update_channel, at: top_right}
       - {n: 2, widget: row_check_updates, at: top_right}
   - path: docs/images/user/settings-updates-firmware-managed.png
     kind: app

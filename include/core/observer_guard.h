@@ -36,7 +36,11 @@
  * lifetime — setting the bool ensures ALL ObserverGuards detect subject
  * death, even when the shared_ptr refcount hasn't reached zero. (#816)
  *
- * Static subjects (singleton lifetime) don't need this — pass empty token.
+ * A singleton's subjects need a token as much as a dynamic one's: pass the
+ * owner's get_subjects_lifetime(), or subject_never_freed() for a subject that
+ * is never freed before process exit. An empty token is neither: observe<>()
+ * attaches no token for one, and the guard then has only invalidate_all() to
+ * keep its reset() off a freed subject.
  */
 using SubjectLifetime = std::shared_ptr<bool>;
 
@@ -103,20 +107,22 @@ class ObserverGuard {
      * the teardown exemption (mark_subject_teardown_exempt()), so guards on
      * subjects the registry never frees (the reseeded theme globals) still
      * remove theirs.
-     * Observers created AFTER this call — e.g. widgets built during
-     * init_printer_state()'s finalize_setup() — are
-     * attached to live subjects and are removed normally on reset().
+     * Observers created AFTER this call, for example the home panel widgets
+     * that PrinterSession::rebuild() builds through HomePanel::finalize_setup()
+     * after a printer switch, are attached to live subjects and are removed
+     * normally on reset().
      *
      * Call invalidate_all() AFTER StaticSubjectRegistry::deinit_all() and
      * BEFORE any re-initialization.
      *
-     * The per-creation epoch is why the old global boolean was insufficient:
-     * a boolean suppressed removal for window-created observers too, orphaning
-     * live observers on live subjects → use-after-free when later notified
-     * (debug bundles 449TVQ82 / X3RA4252, LedWidget on the static LED subject).
+     * The epoch is recorded per guard because the decision needs the observer's
+     * age, not only that a teardown happened: suppressing removal for the
+     * observers created after it would orphan live observers on live subjects,
+     * and the next notification would read the context reset() freed (#985).
      */
-    /// @p process_exit: every subject is about to be freed whatever its owner says, so
-    /// owner tokens stop being trusted and every older guard skips removal.
+    /// @p process_exit: every subject is about to be freed whatever its owner
+    /// says, so owner tokens stop being trusted and every older guard skips
+    /// removal, except one on a teardown-exempt subject.
     static void invalidate_all(bool process_exit = false) {
         if (process_exit) {
             s_process_exit.store(true, std::memory_order_release);
@@ -222,9 +228,10 @@ class ObserverGuard {
     /// Monotonic counter bumped by invalidate_all() each teardown. Observers
     /// compare their created_epoch_ against it to decide whether their subject
     /// MAY have been freed by deinit_all() (skip removal unless the subject is
-    /// teardown-exempt) or is untouched (remove normally). Replaces the old
-    /// global s_subjects_valid boolean, which could not tell window-created
-    /// observers from pre-teardown ones.
+    /// teardown-exempt) or is untouched (remove normally). Each guard carries
+    /// its own creation epoch: one process-wide "subjects torn down" flag could
+    /// not tell an observer created after the bump, on a live subject, from one
+    /// created before it.
     static inline std::atomic<uint64_t> s_invalidation_epoch{0};
     static inline std::atomic<bool> s_process_exit{false};
 

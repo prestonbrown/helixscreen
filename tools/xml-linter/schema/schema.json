@@ -1597,6 +1597,10 @@
         "label_hidden_cond": {
           "type": "string"
         },
+        "icon_fit": {
+          "type": "enum",
+          "enum": "icon_fit"
+        },
         "icon_hidden_subject": {
           "type": "string"
         },
@@ -1990,6 +1994,10 @@
       "inherits": "lv_obj"
     },
     "pa_tower": {
+      "attributes": {},
+      "inherits": "lv_obj"
+    },
+    "pluck_animation": {
       "attributes": {},
       "inherits": "lv_obj"
     },
@@ -2582,6 +2590,10 @@
       "top",
       "bottom"
     ],
+    "icon_fit": [
+      "auto",
+      "icon"
+    ],
     "button_layout": [
       "row",
       "column"
@@ -3122,6 +3134,7 @@
     "belt_path_sketch",
     "heater_response_sketch",
     "pa_tower",
+    "pluck_animation",
     "helix_sparkline",
     "leader_line",
     "plate_glow",

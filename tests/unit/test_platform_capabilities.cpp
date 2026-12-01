@@ -13,7 +13,7 @@
  * 1. RAM detection - Parsing /proc/meminfo content
  * 2. CPU core detection - Parsing /proc/cpuinfo content
  * 3. Tier classification - EMBEDDED/BASIC/STANDARD based on hardware
- * 4. Derived capabilities - charts, animations, max_chart_points
+ * 4. Derived capabilities - animations
  */
 
 #include "../../include/platform_capabilities.h"
@@ -264,23 +264,6 @@ TEST_CASE("CPU detection: handle empty content", "[platform][cpuinfo][edge]") {
     REQUIRE(cpu_info.bogomips == 0.0f);
 }
 
-TEST_CASE("CPU detection: parse cpu MHz field when no BogoMIPS", "[platform][cpuinfo]") {
-    // Some systems report cpu MHz instead of BogoMIPS
-    const std::string cpuinfo_content = R"(processor	: 0
-model name	: Intel CPU
-cpu MHz		: 2400.000
-
-processor	: 1
-model name	: Intel CPU
-cpu MHz		: 2400.000
-)";
-
-    auto cpu_info = parse_cpuinfo(cpuinfo_content);
-    REQUIRE(cpu_info.core_count == 2);
-    // Should extract MHz as approximate speed indicator
-    REQUIRE(cpu_info.cpu_mhz >= 2300);
-}
-
 // ============================================================================
 // Tier Classification Tests
 // ============================================================================
@@ -289,16 +272,13 @@ TEST_CASE("Tier classification: EMBEDDED for very low RAM", "[platform][tier]") 
     // Less than 512MB RAM = EMBEDDED, regardless of cores
     auto caps = PlatformCapabilities::from_metrics(256, 4, 1000.0f);
     REQUIRE(caps.tier == PlatformTier::EMBEDDED);
-    REQUIRE(caps.supports_charts);
     REQUIRE_FALSE(caps.supports_animations);
-    REQUIRE(caps.max_chart_points == 50);
 }
 
 TEST_CASE("Tier classification: EMBEDDED for single core", "[platform][tier]") {
     // Single core = EMBEDDED, even with lots of RAM
     auto caps = PlatformCapabilities::from_metrics(4096, 1, 1000.0f);
     REQUIRE(caps.tier == PlatformTier::EMBEDDED);
-    REQUIRE(caps.supports_charts);
 }
 
 TEST_CASE("Tier classification: EMBEDDED for zero cores (parse failure)",
@@ -306,16 +286,13 @@ TEST_CASE("Tier classification: EMBEDDED for zero cores (parse failure)",
     // Zero cores indicates cpuinfo parse failure - should default to EMBEDDED
     auto caps = PlatformCapabilities::from_metrics(4096, 0, 0.0f);
     REQUIRE(caps.tier == PlatformTier::EMBEDDED);
-    REQUIRE(caps.supports_charts);
 }
 
 TEST_CASE("Tier classification: BASIC for mid-range hardware", "[platform][tier]") {
     // 512MB or more RAM with fewer than 4 cores = BASIC
     auto caps = PlatformCapabilities::from_metrics(1024, 2, 500.0f);
     REQUIRE(caps.tier == PlatformTier::BASIC);
-    REQUIRE(caps.supports_charts);
     REQUIRE_FALSE(caps.supports_animations);
-    REQUIRE(caps.max_chart_points == 50);
 }
 
 TEST_CASE("Tier classification: BASIC for dual-core with good RAM", "[platform][tier]") {
@@ -334,9 +311,7 @@ TEST_CASE("Tier classification: STANDARD for high-end hardware", "[platform][tie
     // 768MB+ RAM AND 4+ cores = STANDARD
     auto caps = PlatformCapabilities::from_metrics(4096, 4, 1000.0f);
     REQUIRE(caps.tier == PlatformTier::STANDARD);
-    REQUIRE(caps.supports_charts);
     REQUIRE(caps.supports_animations);
-    REQUIRE(caps.max_chart_points == 200);
 }
 
 TEST_CASE("Tier classification: STANDARD for desktop hardware", "[platform][tier]") {
@@ -365,7 +340,6 @@ TEST_CASE("Tier classification: a 1GB quad-core Pi 3B is STANDARD", "[platform][
     auto caps = PlatformCapabilities::from_metrics(856, 4, 1000.0f);
     REQUIRE(caps.tier == PlatformTier::STANDARD);
     REQUIRE(caps.supports_animations);
-    REQUIRE(caps.max_chart_points == PlatformCapabilities::kStandardChartPoints);
 }
 
 TEST_CASE("Tier classification: boundary at exactly 4 cores", "[platform][tier][boundary]") {
@@ -386,7 +360,6 @@ TEST_CASE("Tier classification: tiers have different capabilities", "[platform][
 
     REQUIRE(embedded.tier != standard.tier);
     REQUIRE(embedded.supports_animations != standard.supports_animations);
-    REQUIRE(embedded.max_chart_points != standard.max_chart_points);
 }
 
 // ============================================================================
@@ -397,27 +370,7 @@ TEST_CASE("Derived capabilities: EMBEDDED tier settings", "[platform][capabiliti
     auto caps = PlatformCapabilities::from_metrics(256, 1, 200.0f);
 
     REQUIRE(caps.tier == PlatformTier::EMBEDDED);
-    REQUIRE(caps.supports_charts);
     REQUIRE_FALSE(caps.supports_animations);
-    REQUIRE(caps.max_chart_points == 50);
-}
-
-TEST_CASE("Derived capabilities: BASIC tier settings", "[platform][capabilities]") {
-    auto caps = PlatformCapabilities::from_metrics(1024, 2, 500.0f);
-
-    REQUIRE(caps.tier == PlatformTier::BASIC);
-    REQUIRE(caps.supports_charts);
-    REQUIRE_FALSE(caps.supports_animations);
-    REQUIRE(caps.max_chart_points == 50);
-}
-
-TEST_CASE("Derived capabilities: STANDARD tier settings", "[platform][capabilities]") {
-    auto caps = PlatformCapabilities::from_metrics(4096, 4, 1000.0f);
-
-    REQUIRE(caps.tier == PlatformTier::STANDARD);
-    REQUIRE(caps.supports_charts);
-    REQUIRE(caps.supports_animations);
-    REQUIRE(caps.max_chart_points == 200);
 }
 
 // ============================================================================
@@ -473,13 +426,4 @@ TEST_CASE("detect(): returns valid capabilities on supported platforms",
     // Tier should be one of the valid values
     REQUIRE((caps.tier == PlatformTier::EMBEDDED || caps.tier == PlatformTier::BASIC ||
              caps.tier == PlatformTier::STANDARD));
-
-    // max_chart_points should match tier
-    if (caps.tier == PlatformTier::EMBEDDED) {
-        REQUIRE(caps.max_chart_points == 50);
-    } else if (caps.tier == PlatformTier::BASIC) {
-        REQUIRE(caps.max_chart_points == 50);
-    } else {
-        REQUIRE(caps.max_chart_points == 200);
-    }
 }

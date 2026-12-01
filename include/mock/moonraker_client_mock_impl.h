@@ -1443,6 +1443,8 @@ class MoonrakerClientMock::Impl {
     /// set_belt_line_interval_ms() override, else one simulated second per
     /// hz_per_sec Hz shortened by the sim speed. Shared by both sweeps.
     [[nodiscard]] uint32_t sweep_line_interval_ms() const;
+    /// A console playback tick of @p base_ms at speed 1, shortened by the simulation speedup.
+    [[nodiscard]] uint32_t scaled_interval_ms(int base_ms) const;
 
     /**
      * @brief Dispatch TEST_RESONANCES response sequence
@@ -2295,8 +2297,9 @@ class MoonrakerClientMock::Impl {
         /// The INDX Suite: publishes indx_api.screen, and TOOL_POSITIONS.docks_calibrated
         /// is its trust-the-config option, left off.
         bool screen_api = false;
-        std::vector<int> spool_ids;  ///< Per tool, with spool_macros
-        std::string mode = "normal"; ///< _TOOLCHANGE_VARS.mode
+        std::vector<int> spool_ids;      ///< Per tool, with spool_macros
+        std::map<int, int> saved_spools; ///< save_variables t<n>_spool, from INDX_SET_SPOOL
+        std::string mode = "normal";     ///< _TOOLCHANGE_VARS.mode
         /// Per tool: the X, Y, Z offset its calibration measured.
         std::vector<std::array<double, 3>> offsets;
         double global_z = -0.05; ///< save_variables global_z_offset
@@ -2652,6 +2655,8 @@ class MoonrakerClientMock::Impl {
         return extruder_target_.load();
     }
     /// Every INDX status object, keyed as Klipper names them.
+    /// indx_api.screen for the Suite mode. Caller holds indx_mutex_.
+    nlohmann::json indx_screen_json() const;
     [[nodiscard]] nlohmann::json indx_status_json() const;
 
     /// display_status.message as the mock publishes it now: the last M117 once one was

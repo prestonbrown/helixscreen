@@ -111,11 +111,6 @@ bool StaticSubjectRegistry::unregister(const char* name, const void* owner) {
     return true;
 }
 
-void StaticSubjectRegistry::clear() {
-    deinitializers_.clear();
-    spdlog::trace("[StaticSubjectRegistry] Cleared all entries (no callbacks run)");
-}
-
 void StaticSubjectRegistry::deinit_all(Scope scope) {
     if (deinitializers_.empty()) {
         spdlog::debug("[StaticSubjectRegistry] No subjects registered, nothing to deinit");

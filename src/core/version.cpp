@@ -5,8 +5,10 @@
 #include "version.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 #include <string_view>
 #include <vector>
 
@@ -126,12 +128,22 @@ bool Version::operator<(const Version& other) const {
 }
 
 std::optional<Version> parse_version(const std::string& version_str) {
-    if (version_str.empty()) {
+    // Whitespace at either end is not part of the version: a string read from
+    // a file or a command's output carries its line end. Inside, every
+    // character counts.
+    const char* begin = version_str.c_str();
+    const char* end = begin + version_str.length();
+    while (begin < end && std::isspace(static_cast<unsigned char>(*begin))) {
+        begin++;
+    }
+    while (end > begin && std::isspace(static_cast<unsigned char>(end[-1]))) {
+        end--;
+    }
+    if (begin == end) {
         return std::nullopt;
     }
 
-    // Skip leading 'v' or 'V' if present (e.g., "v1.2.3")
-    const char* start = version_str.c_str();
+    const char* start = begin;
     if (*start == 'v' || *start == 'V') {
         start++;
     }
@@ -140,19 +152,15 @@ std::optional<Version> parse_version(const std::string& version_str) {
     int* components[] = {&v.major, &v.minor, &v.patch};
     int component_idx = 0;
 
-    const char* end = version_str.c_str() + version_str.length();
-
     while (start < end && component_idx < 3) {
-        while (start < end && (*start == ' ' || *start == '\t')) {
-            start++;
-        }
-
-        if (start >= end) {
+        // Stop at pre-release (-) or build metadata (+)
+        if (*start == '-' || *start == '+') {
             break;
         }
 
-        // Stop at pre-release (-) or build metadata (+)
-        if (*start == '-' || *start == '+') {
+        // Only a digit starts a number. strtol() would also skip whitespace
+        // and read a sign, and neither belongs inside a version.
+        if (*start < '0' || *start > '9') {
             break;
         }
 
@@ -169,8 +177,10 @@ std::optional<Version> parse_version(const std::string& version_str) {
         }
         const char* ptr = parse_end;
 
-        if (value < 0) {
-            return std::nullopt; // Negative versions not allowed
+        // strtol() answers LONG_MAX for a number it cannot hold, and a
+        // component is an int: past INT_MAX either way is out of range.
+        if (value < 0 || value > std::numeric_limits<int>::max()) {
+            return std::nullopt;
         }
 
         *components[component_idx] = static_cast<int>(value);
@@ -178,8 +188,12 @@ std::optional<Version> parse_version(const std::string& version_str) {
         start = ptr;
 
         if (start < end && *start == '.') {
+            // A dot separates two numbers.
             start++;
-        } else if (start < end && *start != '-' && *start != '+' && *start != '\0') {
+            if (start == end || *start < '0' || *start > '9') {
+                return std::nullopt;
+            }
+        } else if (start < end && *start != '-' && *start != '+') {
             // Invalid character
             break;
         }
@@ -189,16 +203,20 @@ std::optional<Version> parse_version(const std::string& version_str) {
         return std::nullopt;
     }
 
-    // Prerelease: everything from the '-' up to build metadata or end of input.
-    // Anything else that stopped the component loop leaves the version bare.
+    // What stopped the numbers has to be a prerelease or build metadata, or
+    // the end of the string. Anything else is a typo or a fourth number, and
+    // the numbers read so far are not the version it names.
+    if (start < end && *start != '-' && *start != '+') {
+        return std::nullopt;
+    }
+
+    // Prerelease: everything from the '-' up to build metadata or the end of
+    // the trimmed string.
     if (start < end && *start == '-') {
         const char* pre_begin = start + 1;
         const char* pre_end = pre_begin;
         while (pre_end < end && *pre_end != '+') {
             pre_end++;
-        }
-        while (pre_end > pre_begin && (pre_end[-1] == ' ' || pre_end[-1] == '\t')) {
-            pre_end--;
         }
         std::string pre(pre_begin, pre_end);
         if (!prerelease_is_valid(pre)) {

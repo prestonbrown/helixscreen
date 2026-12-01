@@ -248,7 +248,22 @@ Nothing at commit, push or landing measures these, and no commit message line gr
 than gated. The judgment is the author's and the reviewer's.
 
 A case that buys nothing (`writing-tests` § "Before writing one") is the one to cut
-(prestonbrown/helixscreen#1965).
+(prestonbrown/helixscreen#1965). These do not earn a place: a case that pins copy (label
+text, a translated string) rather than behavior, one that only constructs or renders something
+another case already constructs, one that restates the implementation line by line, and a sweep that
+drives one branch hundreds of times. Delete them; do not maintain them. A construct-then-destroy
+case whose point is teardown (widget delete paths, observer and timer cleanup, the ASAN runs) is
+behavior, and says so in a one-line comment.
+
+### A test case has a time budget
+
+A case runs in under 100 ms, or it is tagged `[slow]` with a comment saying why. The measure is
+the median of the timing ledger's sweeps on zeus when it is quiet, never a single run, a CI
+runner or a device. The fast tier
+runs on every landing, so a case over budget is paid on every change anyone makes. A case
+that goes over budget is fixed or tagged in the change that made it slow.
+`docs/devel/plans/2026-11-30-test-time-and-dev-flow.md` adds the per-case timing ledger that
+reports offenders.
 
 ### Proving a test can fail
 
@@ -294,6 +309,10 @@ second-guessed.
 | `skipped (declaration-only)` | a revert that can only fail to compile; not built, unexamined |
 | `UNEXAMINED` | the run stopped first (`--max-minutes`, default 45, or its parent exited) |
 | `NOT COVERED` | nothing mutates that path (`tests/`, `lib/`, anything outside `src/`, `include/`, `ui_xml/`, `assets/config/`, scripts) |
+
+A mutant green under its filter is asked once more of the `[slow]` cases that
+filter leaves out, so a line only a slow case reaches reads `killed` (with the
+note `[only [slow] cases detected it]`), not `SURVIVED`.
 
 The run answers `CLEAN` only when every hunk it built was mutated and every
 mutant died. Declaration-only skips do not stop a run being `CLEAN`, but they are
@@ -410,12 +429,38 @@ Fixture ctor **and** dtor call `reset_all()`. Cross-test leaks through `UpdateQu
 ratcheted by `scripts/check_update_queue_leaks.py` — if you add a test that queues callbacks
 without draining, the nightly leak gate will name it.
 
+An environment variable or a working directory a case leaves changed is put back by the
+isolation listener (`tests/unit/test_isolation_listener.cpp`), reported as
+`[ISOLATION-LEAK] ... did not restore`, and fails the sweep and the nightly
+(`scripts/check_env_leaks.py`): take a `helix::ScopedEnv` (`test_helpers/scoped_env.h`) for
+each variable the case sets, and `chdir()` back from where the case started.
+
+The theme goes back too. A case may flip dark mode, apply another theme, turn glass on or
+start a preview; `restore_theme()` puts all of it back to what the first theme init
+established, from `LVGLTestFixture`'s destructor. A case that fails between two
+`theme_manager_toggle_dark_mode()` calls therefore cannot hand the other mode to what runs
+next, and a case that changes the theme for its own body needs no cleanup of its own.
+
 A test that forks keeps every Catch2 macro on the parent side: fork, run the child block
 to `_exit()`, and only then `REQUIRE(pid > 0)`. A macro evaluated in the child is
 reported by the child, and Catch2's XML writer flushes each element into the report file
 description the child shares, so a `--success` report (`make suite-report`) comes out
 with the child's elements spliced into the parent's. `lint_fork_assertions` in
 `scripts/code_lint.sh` enforces it (`qc_test_lint`).
+
+Shards and suites run in separate processes on one machine at the same time, so nothing a
+case touches may be shared between processes: a temp file or directory lives under the run's
+own `mkdtemp` directory, never at a fixed `/tmp` path. A process-wide value a case changes (an
+environment variable, a cached answer, a singleton's mode) is put back by the case or its
+fixture, and a cached answer is settled on the process's own state before the case changes
+what it reads. `scripts/check_test_tmp_paths.py` (`qc_test_tmp_paths`) enforces the first half: a
+`/tmp` path literal in a test carries something of the process's own (an `XXXXXX` template,
+`getpid()`, `unique_suffix()`, `helix::test::ScopedTempDir`), or is only compared, or is marked
+`// FIXED_TMP_OK: <reason>` on its line or the line above.
+
+A red that goes away on a rerun is a bug with an owner, not a pass: `make flake-hunt` runs the
+fast tier in random order for six rounds on the test host and names each such case with the
+command that runs its shard again; fix the cause in its own change.
 
 XML subjects still register into LVGL's **global** scope (per-test scopes are blocked by LVGL
 internals). Each test refreshes them with `init_subjects(true)`.

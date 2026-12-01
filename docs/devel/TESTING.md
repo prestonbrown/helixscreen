@@ -220,6 +220,17 @@ shard 95
 > contents. A failure moving from shard 51 to shard 85 between runs is not
 > evidence that your change caused it — the isolation re-run is.
 
+### A red that goes away: `make flake-hunt`
+
+The triage above sees only the shards the sweep cut, in declaration order. `make flake-hunt`
+runs the fast tier in random order for six rounds (216 shards, a logged seed per round; Catch2
+shuffles before it splits, so a seed picks both the order inside each shard and which cases
+share a process), on the test host when one is set. It names every case that failed in some
+rounds and passed in others, every case that failed in each, and every shard that died, each
+with the command that runs its shard again: the same cases in the same order. The nightly runs
+three rounds. `FLAKE_RUNS`, `FLAKE_SEED`, `FLAKE_SHARDS`, `FLAKE_AT_ONCE` and `FLAKE_FILTER`
+override the defaults; `python3 scripts/flake_hunt.py --dry-run` prints the plan.
+
 ---
 
 ## Excluded Tests Breakdown
@@ -732,6 +743,15 @@ The verdicts are not interchangeable:
 | `skipped (declaration-only)` | every changed line of a C/C++ hunk is one of: a forward declaration (`class X;`, `enum class E : int;`), an access specifier or `friend class`, a `static_assert`, `#pragma once`, a class head with no `alignas` or base that is not changed between `class` and `struct`, or a member function or destructor declaration that is not `virtual` or `explicit` (changes to its signature, `const`, `noexcept` or `= delete` included, as long as `static`/`constexpr`/`inline` match the other side). Its revert can only fail to compile, so it is not built and never counts as a kill. Everything else is mutated: every `#include`, every data member, namespace-scope prototypes, aliases and externs, friend functions and operators, explicit specialisations and instantiations, initialisers, default arguments, inline bodies, enumerators, `#define`. `--no-skip-declarations` mutates them all |
 | `UNEXAMINED` | the run stopped (`--max-minutes`, or its parent exited) before reaching this hunk, or its baseline was known not to fit in what was left |
 | `NOT COVERED` | nothing here can mutate that file, so the gate did not look at it |
+
+Every filter leaves `[slow]` cases out, so that a mutant costs what its fast
+cases cost. A mutant green under its filter is then run once more against the
+`[slow]` cases that filter leaves out, and a detection there reads `killed`
+with the note `[only [slow] cases detected it]`. Only a survivor pays for them:
+once per filter for their baseline, once per mutant for the run. When those
+cases cannot judge, because their baseline is red or the filter leaves out no
+`[slow]` case that exists, the run says so beside the baseline and the verdict
+is what the filter gave.
 
 What it mutates, and what pays for what:
 

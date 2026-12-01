@@ -28,6 +28,7 @@
 // static function in config_migrations.cpp), same as the v18/v21 migration tests.
 
 #include "../test_helpers/mock_config_storage.h"
+#include "../test_helpers/sample_checks.h"
 #include "config.h"
 #include "config_testing.h"
 #include "platform_capabilities.h"
@@ -255,12 +256,16 @@ const std::vector<std::pair<std::string, json>>& untargeted_settings() {
 }
 
 void check_untargeted_survived(const json& doc, int stamp) {
-    for (const auto& [pointer, expected] : untargeted_settings()) {
+    helix::test::SampleChecks samples;
+    const auto& settings = untargeted_settings();
+    for (const auto& [pointer, expected] : settings) {
         const json::json_pointer ptr(pointer);
-        INFO("replayed from stamp " << stamp << ", setting " << pointer);
-        REQUIRE(doc.contains(ptr));
-        CHECK(doc.at(ptr) == expected);
+        const std::string label =
+            "replayed from stamp " + std::to_string(stamp) + ", setting " + pointer;
+        SAMPLE_REQUIRE(samples, doc.contains(ptr), label);
+        SAMPLE_CHECK(samples, doc.at(ptr) == expected, label);
     }
+    samples.done(settings.size() * 2);
 }
 
 } // namespace

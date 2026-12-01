@@ -78,6 +78,19 @@ struct ThreadIdentity {
 /// Empty where /proc is unavailable, which is the signal to fall back to the
 /// count. Reading it costs an opendir plus one small file per thread, so it is
 /// for the moment a report is being written, not for a per-test baseline.
+/// The live thread count once it has come down to @p target, or what it still
+/// reads after @p timeout_ms. A thread that has been joined can stay listed under
+/// /proc/self/task for a moment while the kernel reaps it, longer on a loaded
+/// host, so a thread-neutrality check reads the settled count, not one sample.
+inline int settled_live_thread_count(int target, int timeout_ms = 2000) {
+    int count = live_thread_count();
+    for (int waited = 0; count > target && waited < timeout_ms; waited += 5) {
+        usleep(5000);
+        count = live_thread_count();
+    }
+    return count;
+}
+
 inline std::vector<ThreadIdentity> live_thread_identities() {
     std::vector<ThreadIdentity> threads;
 #if !defined(__APPLE__)

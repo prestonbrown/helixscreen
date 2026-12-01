@@ -147,7 +147,7 @@
   "_telemetry_enabled_comment": "Enable anonymous usage telemetry. Opt-in during setup wizard. Default: false.",
   "upgrade_nudge": {
     "intensity": "off",
-    "_intensity_comment": "In-app upgrade nudging intensity. 'off' = no in-app prompt beyond the Settings > About entry. 'normal' = red dot on Settings icon when an update is available. 'aggressive' = persistent dismissible top-banner for the 1.0 rollout. Default 'off' until 1.0 ships.",
+    "_intensity_comment": "In-app upgrade nudge intensity. 'off' = no nudge; updates show only under Settings > Updates. 'normal' = red dot on the Settings icon while an update is available. 'aggressive' = the red dot plus a persistent dismissible top-banner. Neither appears while a job holds the machine.",
     "dismissed_version": "",
     "_dismissed_version_comment": "Auto-maintained. The version the user dismissed the banner for; resets on each new detected release."
   },

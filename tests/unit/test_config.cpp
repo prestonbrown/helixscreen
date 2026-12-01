@@ -3183,6 +3183,7 @@ TEST_CASE("Config::resolve_path applies HELIX_CONFIG_DIR without losing the file
     }
 
     SECTION("override swaps the directory and keeps the filename") {
+        // FIXED_TMP_OK: read-only input: resolve_path only joins the directory
         setenv("HELIX_CONFIG_DIR", "/tmp/helix-resolve-path", 1);
         // The test/prod distinction rides on the filename, so it must survive.
         REQUIRE(Config::resolve_path("config/settings.json") ==
@@ -3192,6 +3193,7 @@ TEST_CASE("Config::resolve_path applies HELIX_CONFIG_DIR without losing the file
     }
 
     SECTION("a trailing slash on the override does not double the separator") {
+        // FIXED_TMP_OK: read-only input: resolve_path only joins the directory
         setenv("HELIX_CONFIG_DIR", "/tmp/helix-resolve-path/", 1);
         REQUIRE(Config::resolve_path("config/settings.json") ==
                 "/tmp/helix-resolve-path/settings.json");

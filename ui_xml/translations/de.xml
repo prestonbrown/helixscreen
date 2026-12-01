@@ -210,6 +210,7 @@
   <translation tag="A home-origin calibration point failed or stayed unstable." de="Ein Punkt der Nullpunktkalibrierung ist fehlgeschlagen oder blieb instabil."/>
   <translation tag="A hot bed changes shape. Probe at the temperature you print at." de="Ein heißes Heizbett verformt sich. Messe bei der Temperatur, mit der du druckst."/>
   <translation tag="A left, B right" de="A links, B rechts"/>
+  <translation tag="A light knock with a knuckle teaches the toolhead&apos;s own ringing, so it is never read as a belt. Skip it if you like." de="Ein leichtes Klopfen mit dem Fingerknöchel lehrt das Eigenschwingen des Werkzeugkopfs, damit es nie als Riemen gewertet wird. Sie können es überspringen."/>
   <translation tag="A load was asked for while the toolhead holds filament the Box has no record of." de="Ein Laden wurde angefordert, während der Werkzeugkopf Filament enthält, von dem die Box nichts weiß."/>
   <translation tag="A lower, B upper" de="A unten, B oben"/>
   <translation tag="A macro printed stray template text &apos;{}&apos;: check its Jinja tags" de="Ein Makro hat überzähligen Vorlagentext &apos;{}&apos; ausgegeben: Jinja-Tags prüfen"/>
@@ -252,6 +253,7 @@
   <translation tag="A shell on the machine running this screen" de="Eine Shell auf dem Rechner, auf dem dieser Bildschirm läuft"/>
   <translation tag="A spool may be tangled or the drive gear is jammed" de="Eine Spule ist möglicherweise verheddert oder das Antriebsrad blockiert"/>
   <translation tag="A spool&apos;s own price in Spoolman is used when it has one. These prices cover every other spool." de="Der eigene Preis einer Spule in Spoolman wird verwendet, wenn sie einen hat. Diese Preise gelten für jede andere Spule."/>
+  <translation tag="A steady hum at {:.0f} Hz sits on the belts&apos; note (a fan?). Turn fans off for the clearest reading." de="Ein gleichmäßiges Brummen bei {:.0f} Hz liegt auf dem Ton der Riemen (ein Lüfter?). Schalten Sie die Lüfter aus, um das klarste Ergebnis zu erhalten."/>
   <translation tag="A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen." de="Ein System, das mehrere Filamente zum Werkzeugkopf führt, angezeigt mit der Slot-Anzahl. Verwalte die Slots im Filamentsystem-Bildschirm."/>
   <translation tag="A target of {1} °C was asked for, outside this heater&apos;s allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it." de="Es wurde eine Zieltemperatur von {1} °C angefordert, außerhalb des zulässigen Bereichs dieser Heizung von {2} bis {3} °C. Meist fordert der Start-G-Code des Slicers sie für ein heißeres Filament an."/>
   <translation tag="A temperature reading went outside its valid range." de="Ein Temperaturwert lag außerhalb seines gültigen Bereichs."/>
@@ -541,6 +543,8 @@
   <translation tag="Axis limits unknown" de="Achsgrenzen unbekannt"/>
   <translation tag="BACK" de="HINTEN"/>
   <translation tag="BEACON" de="BEACON"/>
+  <translation tag="BELT A" de="RIEMEN A"/>
+  <translation tag="BELT B" de="RIEMEN B"/>
   <translation tag="BETA" de="BETA"/>
   <translation tag="BLE connect failed: {}" de="BLE-Verbindung fehlgeschlagen: {}"/>
   <translation tag="BLE write failed at packet {}: {}" de="BLE-Schreibvorgang bei Paket {} fehlgeschlagen: {}"/>
@@ -616,6 +620,8 @@
   <translation tag="Before the test" de="Vor dem Test"/>
   <translation tag="Before you start" de="Bevor du beginnst"/>
   <translation tag="Below target" de="Unter dem Ziel"/>
+  <translation tag="Belt A" de="Riemen A"/>
+  <translation tag="Belt B" de="Riemen B"/>
   <translation tag="Belt Tension" de="Riemenspannung"/>
   <translation tag="Belt Tension Check" de="Riemenspannungsprüfung"/>
   <translation tag="Belt Tension needs a CoreXY printer. This one is {}." de="Die Riemenspannung benötigt einen CoreXY-Drucker. Dieser Drucker ist {}."/>
@@ -1109,6 +1115,7 @@
   <translation tag="Common spools to start from" de="Gängige Spulen zum Start"/>
   <translation tag="Communication Test" de="Kommunikationstest"/>
   <translation tag="Compact" de="Kompakt"/>
+  <translation tag="Compare" de="Vergleichen"/>
   <translation tag="Compare belt paths with a resonance sweep" de="Riemenpfade mit einem Resonanz-Sweep vergleichen"/>
   <translation tag="Compare belts" de="Riemen vergleichen"/>
   <translation tag="Compare your belt paths" de="Riemenpfade vergleichen"/>
@@ -1270,6 +1277,7 @@
   <translation tag="Could not initialize WiFi hardware. Check system configuration." de="WiFi-Hardware konnte nicht initialisiert werden. Prüfe die Systemkonfiguration."/>
   <translation tag="Could not load printer database" de="Druckerdatenbank konnte nicht geladen werden"/>
   <translation tag="Could not move the plate" de="Heizbett konnte nicht bewegt werden"/>
+  <translation tag="Could not open Klipper&apos;s accelerometer stream. Check that Klipper is running, then retry." de="Der Beschleunigungssensor-Stream von Klipper konnte nicht geöffnet werden. Prüfen Sie, ob Klipper läuft, und versuchen Sie es erneut."/>
   <translation tag="Could not open a browser for the update" de="Browser für das Update konnte nicht geöffnet werden"/>
   <translation tag="Could not parse tips database" de="Tipps-Datenbank konnte nicht ausgelesen werden"/>
   <translation tag="Could not pick up head T{1}" de="Kopf T{1} konnte nicht aufgenommen werden"/>
@@ -1430,7 +1438,6 @@
   <translation tag="Detection Mode" de="Erkennungsmodus"/>
   <translation tag="Detection turned off" de="Erkennung ausgeschaltet"/>
   <translation tag="Dev" de="Dev"/>
-  <translation tag="Dev channel requires dev_url in update_urls.json" de="Dev-Kanal erfordert dev_url in update_urls.json"/>
   <translation tag="Device" de="Gerät"/>
   <translation tag="Device Section" de="Geräteabschnitt"/>
   <translation tag="Device connected" de="Gerät verbunden"/>
@@ -2168,6 +2175,7 @@
   <translation tag="HTTP error: {} {}" de="HTTP-Fehler: {} {}"/>
   <translation tag="HUMIDITY SENSORS" de="FEUCHTIGKEITSSENSOREN"/>
   <translation tag="Halfway through drying: flip the spools over. Use gloves, the plate is hot." de="Halbzeit der Trocknung: Wende die Spulen. Trage Handschuhe, das Heizbett ist heiß."/>
+  <translation tag="Hands off the printer. Every pluck is judged against this quiet, so a fan&apos;s steady hum is never read as a belt." de="Nicht den Drucker berühren. Jedes Zupfen wird an dieser Ruhe gemessen, damit das gleichmäßige Brummen eines Lüfters nie als Riemen gewertet wird."/>
   <translation tag="Hang on, we&apos;ll be right back!" de="Einen Moment, wir sind gleich wieder da!"/>
   <translation tag="Happy Hare MMU" de="Happy Hare MMU"/>
   <translation tag="Hardware" de="Hardware"/>
@@ -2736,6 +2744,8 @@
   <translation tag="Link a slot to the Spoolman spool its tag names" de="Einen Slot mit der Spoolman-Spule verknüpfen, die sein Tag nennt"/>
   <translation tag="List the shared screen with this printer&apos;s webcams" de="Den geteilten Bildschirm bei den Webcams dieses Druckers aufführen"/>
   <translation tag="Listen to all theme sounds" de="Alle Themensounds anhören"/>
+  <translation tag="Listening" de="Hört zu"/>
+  <translation tag="Listening to the room" de="Hört auf die Umgebung"/>
   <translation tag="Live Z-offset, with baby steps and Save" de="Live-Z-Offset mit Feinjustierung und Speichern"/>
   <translation tag="Live now, until Klipper restarts" de="Sofort aktiv, bis Klipper neu startet"/>
   <translation tag="Live view from your webcam" de="Livebild Ihrer Webcam"/>
@@ -2820,6 +2830,7 @@
   <translation tag="Loosen {0} one full turn" de="{0} eine volle Umdrehung lockern"/>
   <translation tag="Loosen {0} {1}" de="{0} um {1} lockern"/>
   <translation tag="Loosen {}" de="{} lockern"/>
+  <translation tag="Lost Klipper&apos;s accelerometer stream: {}" de="Verbindung zum Beschleunigungssensor-Stream von Klipper verloren: {}"/>
   <translation tag="Lost connection during print — try again" de="Verbindung während des Drucks verloren — erneut versuchen"/>
   <translation tag="Lost connection to CFS unit" de="Verbindung zur CFS-Einheit verloren"/>
   <translation tag="Lost connection to board &apos;{1}&apos;" de="Verbindung zu Platine &apos;{1}&apos; verloren"/>
@@ -2931,8 +2942,10 @@
   <translation tag="Master volume level" de="Hauptlautstärke"/>
   <translation tag="Match Mode" de="Abgleichmodus"/>
   <translation tag="Match your typical print fan speed" de="Typische Drucklüftergeschwindigkeit einstellen"/>
+  <translation tag="Matched" de="Übereinstimmend"/>
   <translation tag="Matched at {:.1f} Hz" de="Abgeglichen bei {:.1f} Hz"/>
   <translation tag="Matched belts give curves of the same shape. When the tallest peak on one path has no partner on the other, something besides tension is shaping the response:&#10;&#10;- a worn, frayed or mis-tracking belt&#10;- a loose or slipping pulley grub screw&#10;- an idler or bearing that binds&#10;- debris in the teeth, or a belt rubbing a flange&#10;- a loose accelerometer mount&#10;&#10;Tuning still follows the zone that moved with the turn, but check these before chasing a perfect match." de="Gleich gespannte Riemen ergeben Kurven gleicher Form. Hat die höchste Spitze eines Pfads kein Gegenstück auf dem anderen, prägt etwas anderes als die Spannung die Antwort:&#10;&#10;- ein abgenutzter, ausgefranster oder schief laufender Riemen&#10;- eine lose oder rutschende Madenschraube am Pulley&#10;- eine klemmende Umlenkrolle oder ein Lager&#10;- Schmutz in den Zähnen oder ein Riemen, der an einem Bund schleift&#10;- eine lose Beschleunigungssensor-Halterung&#10;&#10;Die Einstellung folgt weiter der Zone, die sich mit der Drehung bewegt hat, aber prüfe diese Punkte, bevor du einem perfekten Abgleich nachjagst."/>
+  <translation tag="Matched belts ring at the same pitch. Pluck each at the same spot along the belt." de="Passende Riemen schwingen mit derselben Tonhöhe. Zupfen Sie beide an derselben Stelle des Riemens."/>
   <translation tag="Matching Spools" de="Passende Spulen"/>
   <translation tag="Matching printers" de="Passende Drucker"/>
   <translation tag="Material" de="Material"/>
@@ -2956,6 +2969,7 @@
   <translation tag="Maximum toolhead speed (mm/s)" de="Maximale Werkzeugkopfgeschwindigkeit (mm/s)"/>
   <translation tag="Measure" de="Messen"/>
   <translation tag="Measure (~{} min)" de="Messen (~{} Min)"/>
+  <translation tag="Measure again" de="Erneut messen"/>
   <translation tag="Measure each toolhead&apos;s X, Y and Z offset (about 20 minutes)" de="X-, Y- und Z-Offset jedes Werkzeugkopfs messen (etwa 20 Minuten)"/>
   <translation tag="Measure every tool&apos;s XYZ offset automatically" de="Misst den XYZ-Offset jedes Werkzeugs automatisch"/>
   <translation tag="Measure pressure advance" de="Pressure Advance messen"/>
@@ -3128,6 +3142,7 @@
   <translation tag="Next {} in {:.1f} mm" de="Als Nächstes {} in {:.1f} mm"/>
   <translation tag="Next, review the results and save them once" de="Als Nächstes die Ergebnisse prüfen und einmal speichern"/>
   <translation tag="Next, see what finished and why the rest did not" de="Als Nächstes: sehen, was fertig wurde und warum der Rest nicht"/>
+  <translation tag="Next: belt B" de="Weiter: Riemen B"/>
   <translation tag="Next: {}" de="Als Nächstes: {}"/>
   <translation tag="Niimbot (Bluetooth)" de="Niimbot (Bluetooth)"/>
   <translation tag="Nixie Clock" de="Nixie-Röhrenuhr"/>
@@ -3298,6 +3313,7 @@
   <translation tag="Not connected to the printer" de="Nicht mit dem Drucker verbunden"/>
   <translation tag="Not detected" de="Nicht erkannt"/>
   <translation tag="Not drying" de="Trocknet nicht"/>
+  <translation tag="Not enough free memory to listen to belts: {} MB free, {} MB needed." de="Nicht genug freier Speicher, um Riemen abzuhören: {} MB frei, {} MB nötig."/>
   <translation tag="Not enough free space on the printer for this file. Free some in Settings &gt; System &gt; Storage." de="Nicht genug freier Speicher auf dem Drucker für diese Datei. Schaffen Sie Platz unter Einstellungen &gt; System &gt; Speicher."/>
   <translation tag="Not enough free space on the printer to unpack the firmware" de="Nicht genug freier Speicher auf dem Drucker, um die Firmware zu entpacken"/>
   <translation tag="Not enough frequency data from the sweeps. Try again." de="Nicht genügend Frequenzdaten aus den Messungen. Versuchen Sie es erneut."/>
@@ -3613,6 +3629,12 @@
   <translation tag="Please wait while the printer homes and moves to the start position." de="Bitte warten Sie, während der Drucker referenziert und zur Startposition fährt."/>
   <translation tag="Please wait while the printer homes and probes." de="Bitte warten Sie, während der Drucker referenziert und abtastet."/>
   <translation tag="Please wait while the printer probes each screw position." de="Bitte warten Sie, während der Drucker jede Schraubenposition abtastet."/>
+  <translation tag="Pluck" de="Zupfen"/>
+  <translation tag="Pluck A" de="A zupfen"/>
+  <translation tag="Pluck B" de="B zupfen"/>
+  <translation tag="Pluck again to firm it up" de="Nochmal zupfen zur Absicherung"/>
+  <translation tag="Pluck belts" de="Riemen zupfen"/>
+  <translation tag="Pluck the belt and let it ring" de="Riemen zupfen und ausschwingen lassen"/>
   <translation tag="Plugin actions" de="Plugin-Aktionen"/>
   <translation tag="Plugin already installed" de="Plugin bereits installiert"/>
   <translation tag="Plugin disabled" de="Plugin deaktiviert"/>
@@ -4595,6 +4617,7 @@
   <translation tag="Skip" de="Überspringen"/>
   <translation tag="Skip Objects..." de="Objekte überspringen..."/>
   <translation tag="Skip for now" de="Vorerst überspringen"/>
+  <translation tag="Skip taps" de="Klopfen überspringen"/>
   <translation tag="Skip the rest of this layer and resume at the next one" de="Rest dieser Schicht überspringen und bei der nächsten fortsetzen"/>
   <translation tag="Skip this step" de="Diesen Schritt überspringen"/>
   <translation tag="Skipped" de="Übersprungen"/>
@@ -4740,6 +4763,7 @@
   <translation tag="Start next" de="Nächstes starten"/>
   <translation tag="Start next: {}" de="Nächstes starten: {}"/>
   <translation tag="Start options for prints from other apps" de="Startoptionen für Drucke aus anderen Apps"/>
+  <translation tag="Start over" de="Neu starten"/>
   <translation tag="Start print anyway?" de="Druck trotzdem starten?"/>
   <translation tag="Start the calibration again" de="Starten Sie die Kalibrierung erneut"/>
   <translation tag="Start the calibration again from the screen." de="Kalibrierung erneut am Bildschirm starten."/>
@@ -4833,6 +4857,7 @@
   <translation tag="Surfaces inherit app background tokens for light and dark modes." de="Oberflächen erben App-Hintergrund-Tokens für Hell- und Dunkelmodus."/>
   <translation tag="Swap to another slot automatically when one runs out" de="Bei Filamentende automatisch zu einem anderen Slot wechseln"/>
   <translation tag="Sweep" de="Sweep"/>
+  <translation tag="Sweep belts" de="Riemen-Sweep"/>
   <translation tag="Switch Printer" de="Drucker wechseln"/>
   <translation tag="Switch Sensors" de="Schalter-Sensoren"/>
   <translation tag="Switch a power device on or off" de="Stromgerät ein- oder ausschalten"/>
@@ -4908,6 +4933,7 @@
   <translation tag="Tap the light" de="Auf die Beleuchtung tippen"/>
   <translation tag="Tap the nozzle tip" de="Auf die Düsenspitze tippen"/>
   <translation tag="Tap the part cooling fan" de="Auf den Teile-Kühllüfter tippen"/>
+  <translation tag="Tap the toolhead three times" de="Dreimal auf den Werkzeugkopf klopfen"/>
   <translation tag="Tap the window&apos;s bottom-left corner" de="Auf die untere linke Ecke des Fensters tippen"/>
   <translation tag="Tap the window&apos;s bottom-right corner" de="Auf die untere rechte Ecke des Fensters tippen"/>
   <translation tag="Tap the window&apos;s top-left corner, or skip if there is none" de="Auf die obere linke Ecke des Fensters tippen oder überspringen, wenn es keins gibt"/>
@@ -5185,6 +5211,7 @@
   <translation tag="The pick-up failed: every toolhead still reads as docked." de="Das Aufnehmen ist fehlgeschlagen: alle Werkzeugköpfe gelten noch als angedockt."/>
   <translation tag="The plate and the spools are still hot. Use gloves." de="Heizbett und Spulen sind noch heiß. Trage Handschuhe."/>
   <translation tag="The plate finishes its current move, but drying will not start." de="Das Heizbett beendet die laufende Bewegung, aber die Trocknung startet nicht."/>
+  <translation tag="The plucks disagree. Pluck at the same spot each time." de="Die Zupfer weichen voneinander ab. Zupfen Sie jedes Mal an derselben Stelle."/>
   <translation tag="The plugin can&apos;t reach the camera, so this screen takes the photos." de="Das Plugin erreicht die Kamera nicht, daher macht dieser Bildschirm die Fotos."/>
   <translation tag="The plugin can&apos;t save its recovery data to disk." de="Das Plugin kann seine Wiederherstellungsdaten nicht speichern."/>
   <translation tag="The plugin didn&apos;t say why." de="Das Plugin hat keinen Grund genannt."/>
@@ -5348,6 +5375,7 @@
   <translation tag="The toolhead sensor indicates filament is already loaded. Proceed with load anyway?" de="Der Werkzeugkopfsensor zeigt an, dass Filament bereits geladen ist. Trotzdem mit dem Laden fortfahren?"/>
   <translation tag="The toolhead sensor indicates no filament is present. Proceed with unload anyway?" de="Der Werkzeugkopfsensor zeigt an, dass kein Filament vorhanden ist. Trotzdem mit dem Entladen fortfahren?"/>
   <translation tag="The toolhead sensor went empty, and no other lane holds the same type and color, or backup is off." de="Der Werkzeugkopfsensor meldet leer, und keine andere Spur enthält denselben Typ und dieselbe Farbe, oder die Ersatzfunktion ist aus."/>
+  <translation tag="The toolhead shakes along each belt path and the two responses are compared. Hands off." de="Der Werkzeugkopf fährt Schwingungen entlang jedes Riemenpfads, und beide Antworten werden verglichen. Nicht berühren."/>
   <translation tag="The toolhead this lane loads into" de="Der Werkzeugkopf, in den diese Spur lädt"/>
   <translation tag="The toolhead&apos;s pogo pins are not making contact." de="Die Pogo-Pins des Werkzeugkopfs haben keinen Kontakt."/>
   <translation tag="The toolheads have changed enough times since their last maintenance." de="Die Werkzeugköpfe wurden seit der letzten Wartung oft genug gewechselt."/>
@@ -5405,6 +5433,7 @@
   <translation tag="This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen." de="Dieses Gerät hat keine kabelgebundene Netzwerkverbindung. Wenn Sie WiFi ausschalten, kann es nur über diesen Bildschirm wieder eingeschaltet werden."/>
   <translation tag="This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a &quot;Timer Too Close&quot; error or restart mid-test. Continue anyway?" de="Dieses Gerät hat nur {} MB RAM. Die Resonanzkalibrierung ist speicherintensiv und kann dazu führen, dass die Drucker-Firmware einen &quot;Timer Too Close&quot;-Fehler meldet oder mitten im Test neu startet. Trotzdem fortfahren?"/>
   <translation tag="This device has very little RAM. Resonance calibration is memory-intensive and may cause a &quot;Timer Too Close&quot; error. Continue anyway?" de="Dieses Gerät hat sehr wenig RAM. Die Resonanzkalibrierung ist speicherintensiv und kann einen &quot;Timer Too Close&quot;-Fehler verursachen. Trotzdem fortfahren?"/>
+  <translation tag="This display is too slow to listen to belts live: one pluck takes {:.0f} ms here, and it has {:.0f} ms." de="Diese Anzeige ist zu langsam, um Riemen live abzuhören: Ein Zupfen braucht hier {:.0f} ms, verfügbar sind {:.0f} ms."/>
   <translation tag="This doesn&apos;t match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?" de="Dies passt nicht zur verknüpften Spoolman-Spule. Als neue Spule hinzufügen oder die verknüpfte entsprechend aktualisieren?"/>
   <translation tag="This doesn&apos;t match the linked Spoolman spool. Update it in Spoolman, or unlink and keep it on this slot?" de="Das passt nicht zur verknüpften Spoolman-Spule. In Spoolman aktualisieren oder Verknüpfung lösen und auf diesem Platz behalten?"/>
   <translation tag="This dryer cannot change a running cycle. It stops, then starts again at {} for {} h." de="Dieser Trockner kann einen laufenden Zyklus nicht ändern. Er stoppt und startet dann neu mit {} für {} h."/>
@@ -5515,6 +5544,8 @@
   <translation tag="Thumbnail Only" de="Nur Vorschaubild"/>
   <translation tag="Thumbnail: " de="Miniaturbild: "/>
   <translation tag="Thumbnails" de="Vorschaubilder"/>
+  <translation tag="Tighten belt A a little, then pluck A again" de="Riemen A etwas spannen, dann A erneut zupfen"/>
+  <translation tag="Tighten belt B a little, then pluck B again" de="Riemen B etwas spannen, dann B erneut zupfen"/>
   <translation tag="Tighten {0} noticeably" de="{0} spürbar spannen"/>
   <translation tag="Tighten {0} one full turn" de="{0} eine volle Umdrehung spannen"/>
   <translation tag="Tighten {0} {1}" de="{0} um {1} spannen"/>
@@ -6055,6 +6086,8 @@
   <translation tag="You are needed for the first {} min, then it runs on its own" de="Du wirst die ersten {} Min. gebraucht, dann läuft es von selbst"/>
   <translation tag="You can skip this and calibrate later in Settings." de="Sie können dies überspringen und später in den Einstellungen kalibrieren."/>
   <translation tag="You have unsaved changes. Discard them?" de="Sie haben ungespeicherte Änderungen. Verwerfen?"/>
+  <translation tag="You pluck each front belt and the accelerometer hears its tone. Matched belts ring at the same pitch." de="Sie zupfen jeden vorderen Riemen, und der Beschleunigungssensor hört seinen Ton. Passende Riemen schwingen mit derselben Tonhöhe."/>
+  <translation tag="You pluck, quiet, about 2 min" de="Zupfen, Ruhe, ca. 2 Min."/>
   <translation tag="You will judge" de="Das beurteilst du"/>
   <translation tag="You, about {} min" de="Du, etwa {} Min."/>
   <translation tag="You: about {} min at the start, then it runs on its own" de="Du: etwa {} Min. am Anfang, dann läuft es von selbst"/>
@@ -6224,6 +6257,7 @@
   <translation tag="incompatible" de="inkompatibel"/>
   <translation tag="invalid" de="ungültig"/>
   <translation tag="just now" de="gerade eben"/>
+  <translation tag="knock" de="Klopfen"/>
   <translation tag="last 60 s · LOOSE up, TIGHT down" de="letzte 60 s · LOCKER oben, STRAFF unten"/>
   <translation tag="last 60 s · pressure, target dashed" de="letzte 60 s · Druck, Ziel gestrichelt"/>
   <translation tag="last K {}" de="letzter K {}"/>
@@ -6251,6 +6285,7 @@
   <translation tag="never sleeps" de="schläft nie"/>
   <translation tag="no heat" de="ohne Heizen"/>
   <translation tag="no restart" de="kein Neustart"/>
+  <translation tag="no tone" de="kein Ton"/>
   <translation tag="none" de="keins"/>
   <translation tag="not detected" de="nicht erkannt"/>
   <translation tag="not loaded" de="nicht geladen"/>
@@ -6295,6 +6330,7 @@
   <translation tag="sleep {} min" de="Ruhezustand nach {} Min."/>
   <translation tag="slots)" de="Slots)"/>
   <translation tag="slow" de="langsam"/>
+  <translation tag="soft" de="leise"/>
   <translation tag="start position" de="Startposition"/>
   <translation tag="started" de="gestartet"/>
   <translation tag="steppers" de="Schrittmotoren"/>
@@ -6354,6 +6390,8 @@
   <translation tag="{:.0f} g of {} · {}%" de="{:.0f} g von {} · {}%"/>
   <translation tag="{:.0f}-{:.0f} Hz sweep" de="{:.0f}-{:.0f} Hz Durchlauf"/>
   <translation tag="{:.0f}-{:.0f} Hz · about {} min" de="{:.0f}-{:.0f} Hz · ca. {} Min."/>
+  <translation tag="{:.1f} Hz apart" de="{:.1f} Hz Abstand"/>
+  <translation tag="{:.1f} Hz left out: far from the other plucks" de="{:.1f} Hz verworfen: weit von den anderen Zupfern"/>
   <translation tag="{:.1f} to {:.1f} mm" de="{:.1f} bis {:.1f} mm"/>
   <translation tag="{:.2f} mm range" de="{:.2f} mm Spanne"/>
   <translation tag="{} ({})" de="{} ({})"/>
@@ -6425,6 +6463,7 @@
   <translation tag="{} has no filament" de="{} hat kein Filament"/>
   <translation tag="{} has no filament type set" de="{} hat keinen Filamenttyp gesetzt"/>
   <translation tag="{} has no hotend" de="{} hat kein Hotend"/>
+  <translation tag="{} heard, 3 must agree" de="{} gehört, 3 müssen übereinstimmen"/>
   <translation tag="{} heater turned off" de="{}-Heizung ausgeschaltet"/>
   <translation tag="{} holds the same filament, and the printer uses that one." de="{} enthält dasselbe Filament, und der Drucker verwendet diesen."/>
   <translation tag="{} is asking to connect to this printer." de="{} möchte sich mit diesem Drucker verbinden."/>
@@ -6478,6 +6517,7 @@
   <translation tag="{} of {} steps didn&apos;t finish" de="{} von {} Schritten nicht abgeschlossen"/>
   <translation tag="{} of {} steps finished. Review them, then save them all at once." de="{} von {} Schritten abgeschlossen. Prüfe sie und speichere dann alle auf einmal."/>
   <translation tag="{} packages to update" de="{} Pakete zu aktualisieren"/>
+  <translation tag="{} plucks agree, {} heard" de="{} Zupfer stimmen überein, {} gehört"/>
   <translation tag="{} preset" de="{} Voreinstellung"/>
   <translation tag="{} presets" de="{} Voreinstellungen"/>
   <translation tag="{} prints" de="{} Drucke"/>

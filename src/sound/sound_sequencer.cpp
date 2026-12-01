@@ -13,6 +13,7 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <random>
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
@@ -395,34 +396,8 @@ void SoundSequencer::advance_step() {
 
 float SoundSequencer::compute_envelope(const ADSREnvelope& env, float elapsed_ms,
                                        float duration_ms) const {
-    float a = env.attack_ms;
-    float d = env.decay_ms;
-    float s = env.sustain_level;
-    float r = env.release_ms;
-
-    // If all ADSR times are 0, return full amplitude
-    if (a <= 0 && d <= 0 && r <= 0)
-        return 1.0f;
-
-    // Release starts at (duration_ms - release_ms)
-    float release_start = duration_ms - r;
-
-    if (elapsed_ms < a) {
-        // Attack phase: ramp 0 -> 1
-        return (a > 0) ? (elapsed_ms / a) : 1.0f;
-    } else if (elapsed_ms < a + d) {
-        // Decay phase: ramp 1 -> sustain
-        float decay_progress = (d > 0) ? ((elapsed_ms - a) / d) : 1.0f;
-        return 1.0f - (1.0f - s) * decay_progress;
-    } else if (elapsed_ms < release_start) {
-        // Sustain phase: hold at sustain level
-        return s;
-    } else {
-        // Release phase: ramp sustain -> 0
-        float release_elapsed = elapsed_ms - release_start;
-        float release_progress = (r > 0) ? std::clamp(release_elapsed / r, 0.0f, 1.0f) : 1.0f;
-        return s * (1.0f - release_progress);
-    }
+    return helix::audio::adsr_level(env.attack_ms, env.decay_ms, env.sustain_level, env.release_ms,
+                                    env.exp_decay, elapsed_ms, duration_ms);
 }
 
 float SoundSequencer::compute_lfo(const LFOParams& lfo, float elapsed_ms) const {
@@ -454,6 +429,7 @@ void SoundSequencer::publish_note_for_step(const SoundStep& step) {
         event.decay_ms = step.envelope.decay_ms;
         event.sustain_level = step.envelope.sustain_level;
         event.release_ms = step.envelope.release_ms;
+        event.exp_decay = step.envelope.exp_decay;
 
         // Sweep
         if (!step.sweep.target.empty() && step.sweep.target == "freq") {
@@ -532,7 +508,11 @@ void SoundSequencer::publish_note_for_step(const SoundStep& step) {
 }
 
 void SoundSequencer::begin_playback(PlayRequest&& req) {
-    current_sound_ = std::move(req.sound);
+    std::uniform_real_distribution<float> draw(-1.0f, 1.0f);
+    const float pitch_draw = draw(humanize_rng_);
+    const float vel_draw = draw(humanize_rng_);
+    current_sound_ = helix::audio::shape_for_playback(req.sound, backend_->supports_waveforms(),
+                                                      pitch_draw, vel_draw);
     current_priority_ = req.priority;
 
     // Skip empty sequences

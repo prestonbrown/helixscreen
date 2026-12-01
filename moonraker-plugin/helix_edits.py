@@ -581,7 +581,10 @@ def main(argv: Optional[List[str]] = None) -> int:
 
 def default_output_name(temp_dir: str, original_filename: str, now: float) -> str:
     """Where an edited copy goes when the caller names no path: the staging
-    shape the app gives a bare filename."""
+    shape the app gives a bare filename. The app's own producer is
+    make_rewritten_gcode_path() (src/core/gcode_filename.cpp), which encodes the
+    original's full path into the name. This one lands in the bare-filename
+    shape, so the app shows the copy under its bare name."""
     return f"{temp_dir}/modified_{int(now)}_{Path(original_filename).name}"
 
 

@@ -10,7 +10,6 @@
 
 #include "ui_callback_helpers.h"
 #include "ui_panel_history_dashboard.h"
-#include "ui_settings_updates.h"
 #if HELIX_HAS_SNAKE_GAME
 #include "ui_snake_game.h"
 #endif
@@ -39,7 +38,6 @@ inline constexpr int kContributorCount = sizeof(kContributors) / sizeof(kContrib
 #include "lvgl.h"
 #include "replace_method_callback.h"
 #include "system/diagnostics.h"
-#include "system/update_checker.h"
 #include "theme_manager.h"
 #include "ui/ui_widget_helpers.h"
 #include "wizard_config_paths.h"
@@ -179,17 +177,6 @@ void AboutSettingsOverlay::register_callbacks() {
                  if (subject) {
                      lv_subject_set_int(subject, new_value ? 1 : 0);
                  }
-
-                 // The two Update Channel rows swap on that subject, and toggling
-                 // beta also moves the effective channel whenever Dev is stored, so
-                 // the row arriving on screen needs its selection re-seeded. A root
-                 // of nullptr (Updates never opened) is a no-op.
-                 UpdatesSettingsOverlay::sync_update_channel_rows(
-                     get_updates_settings_overlay().get_root(),
-                     static_cast<int>(UpdateChecker::instance().get_channel()));
-                 // With Dev stored, beta decides whether Mainsail and Fluidd list
-                 // HelixScreen at all (only the effective Stable channel is listed).
-                 UpdateChecker::instance().sync_moonraker_channel();
 
                  ToastManager::instance().show(
                      ToastSeverity::SUCCESS,

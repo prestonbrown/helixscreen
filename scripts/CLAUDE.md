@@ -70,6 +70,8 @@ are in `docs/devel/SCRIPTS_REFERENCE.md`, and the script's own header carries th
 | `mdi_icon_codepoints.py` | The icon fonts' codepoint list, read from the icon header and `ICON_*` macros |
 | `gen_icon_consts.py` | `include/ui_icon_codepoints.h` → `ui_xml/globals.xml` icon string constants |
 | `generate_icon_header.py` | Embed PNG icon data into C headers |
+| `build_web_icon_font.py` | The same icon set as one subset TTF for the Web Setup page (`assets/web/setup/icons.ttf`); run by `regen_mdi_fonts.sh` |
+| `font_cmap_codepoints.py` | A TTF's mapped codepoints, standard library only, for `validate_icon_fonts.sh` |
 | `validate_icon_fonts.sh` | Bidirectional check: codepoints ↔ fonts ↔ XML usage |
 
 ### Translation / i18n
@@ -129,11 +131,14 @@ elsewhere. Rows carry what a gate fails on and its opt-out marker.
 | `check_weblate_component.py` | `translations/weblate/component.json` matches the locale files and TRANSLATION_SYSTEM.md; `--live` lists where the hosted component differs. Tests in `tests/python/test_check_weblate_component.py` |
 | `check_cjk_font_staleness.sh` + `check_cjk_font_coverage.py` | Fail if the runtime CJK fonts miss a codepoint translations or filenames need |
 | `check_update_queue_leaks.py` | Ratchet on cross-test UpdateQueue leaks vs a baseline |
+| `check_env_leaks.py` | Fail on a case that left an environment variable or the working directory changed, from the isolation listener's `[ISOLATION-LEAK] ... did not restore` reports; no baseline. Runs after every sweep's shards (`ENV_LEAK_GATE=0` skips) and in the nightly |
 | `check_asan_leaks.py` | Ratchet on LeakSanitizer at-exit leaks vs a baseline |
 | `tsan_resplit_shard.sh` | `make test-tsan` retry that re-splits a shard killed by TSan's reporter abort |
 | `triage_shard.sh` | Unit sweep post-mortem for a failed shard: alone, pinned, repeated |
+| `flake_hunt.py` + `flake-hunt.sh` | `make flake-hunt`: the fast tier in random order for several rounds (216 shards, a logged seed per round), on the test host when one is set. Names every case that fails in some rounds and not others, and every shard that died, each with the command that runs its shard again. The nightly runs it. Tests: `tests/python/test_flake_hunt.py`, `tests/shell/test_flake_hunt.bats` |
 | `shard_budget.sh` | A sweep shard's time budget: the timeout stretched by the load other work puts on the host, at most to twice. Tests: `tests/shell/test_shard_batching.bats` |
 | `check_required_names.py` | Fail if a `find_required()` name is missing from the XML its unit creates |
+| `check_test_tmp_paths.py` | Fail on a `/tmp` path literal in a test that another test process can name too: no `XXXXXX` template, pid or `unique_suffix()`, and not only compared. A path a case only reads takes `// FIXED_TMP_OK: <reason>`. Per-file gate `qc_test_tmp_paths` |
 | `check_orphan_callbacks.py` | Ratchet on XML callbacks nobody registers or registered twice (fail) and registrations nobody uses (warn) |
 | `check_esp32_xml_bindings.py` | XML subjects and callbacks the desktop registers but the ESP32 firmware does not |
 | `check_esp32_stub_coverage.py` | Fail on a virtual or constructor the firmware links that only an excluded file defines; `ESP32_STUB_OK` |
