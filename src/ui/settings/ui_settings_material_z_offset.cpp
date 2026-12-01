@@ -26,9 +26,6 @@ namespace helix::settings {
 
 namespace {
 
-/// The Z offset a keypad accepts, in mm either side of zero.
-constexpr float kMaxOffsetMm = 5.0f;
-
 /// "material_zoffset_<kind>_<material>", static storage: the XML keeps the pointer.
 const char* subject_name(const char* kind, size_t row) {
     static std::array<std::array<std::string, MaterialZOffsetOverlay::kMaterials.size()>, 3> names;
@@ -51,6 +48,35 @@ std::string stored_material(const std::string& row_material) {
 
 } // namespace
 
+std::optional<int> zoffset_stored_microns(const std::string& row_material) {
+    const auto& table = material_zoffset::MaterialZOffsetState::instance().table();
+    const auto key = material_zoffset::material_key(get_printer_state().get_discovery(),
+                                                    stored_material(row_material));
+    const auto it = key ? table.offsets.find(*key) : table.offsets.end();
+    return it == table.offsets.end() ? std::nullopt : std::optional<int>(it->second);
+}
+
+std::string zoffset_row_note(const std::string& row_material) {
+    const std::string material = stored_material(row_material);
+    const int bed = material.empty() ? -1 : material_zoffset::usual_bed_temp(material);
+    if (bed > 0) {
+        return fmt::format(fmt::runtime(lv_tr("Bed {} °C")), bed);
+    }
+    return material.empty() ? lv_tr("Used when a material has no entry") : "";
+}
+
+void save_zoffset_mm(const std::string& row_material, double mm,
+                     std::function<void(bool ok, const std::string& message)> done) {
+    const int microns = static_cast<int>(std::lround(mm * 1000.0));
+    material_zoffset::MaterialZOffsetState::instance().save_offset(
+        stored_material(row_material), microns,
+        [done = std::move(done)](bool ok, const std::string& message) {
+            if (done) {
+                done(ok, message);
+            }
+        });
+}
+
 void MaterialZOffsetOverlay::init_subjects() {
     for (size_t i = 0; i < kMaterials.size(); ++i) {
         UI_MANAGED_SUBJECT_STRING(value_subjects_[i], value_bufs_[i], "", subject_name("value", i),
@@ -59,11 +85,9 @@ void MaterialZOffsetOverlay::init_subjects() {
                                   subjects_);
         UI_MANAGED_SUBJECT_INT(mesh_subjects_[i], 0, subject_name("mesh", i), subjects_);
     }
-    UI_MANAGED_SUBJECT_STRING(macro_line_subject_, macro_line_buf_,
-                              "HELIX_MATERIAL_OFFSET MATERIAL={params.MATERIAL|default(\"\")}",
+    UI_MANAGED_SUBJECT_STRING(macro_line_subject_, macro_line_buf_, kZOffsetMacroLine,
                               "material_zoffset_macro_line", subjects_);
-    UI_MANAGED_SUBJECT_STRING(slicer_line_subject_, slicer_line_buf_,
-                              "MATERIAL={filament_type[initial_extruder]}",
+    UI_MANAGED_SUBJECT_STRING(slicer_line_subject_, slicer_line_buf_, kZOffsetSlicerLine,
                               "material_zoffset_slicer_line", subjects_);
     UI_MANAGED_SUBJECT_INT(step_print_start_subject_, 1, "material_zoffset_step_print_start",
                            subjects_);
@@ -160,22 +184,15 @@ void MaterialZOffsetOverlay::refresh_values() {
     for (size_t i = 0; i < kMaterials.size(); ++i) {
         const std::string material = stored_material(kMaterials[i]);
         const auto key = material_zoffset::material_key(hw, material);
-        const auto it = key ? table.offsets.find(*key) : table.offsets.end();
-        if (it != table.offsets.end()) {
-            std::snprintf(value_bufs_[i], sizeof(value_bufs_[i]), "%+.3f mm", it->second / 1000.0);
+        if (const auto stored = zoffset_stored_microns(kMaterials[i])) {
+            std::snprintf(value_bufs_[i], sizeof(value_bufs_[i]), "%+.3f mm", *stored / 1000.0);
         } else {
             std::snprintf(value_bufs_[i], sizeof(value_bufs_[i]), "%s", lv_tr("Not set"));
         }
         lv_subject_set_string(&value_subjects_[i], value_bufs_[i]);
 
-        const int bed = material.empty() ? -1 : material_zoffset::usual_bed_temp(material);
-        if (bed > 0) {
-            std::snprintf(temp_bufs_[i], sizeof(temp_bufs_[i]), "%s",
-                          fmt::format(fmt::runtime(lv_tr("Bed {} °C")), bed).c_str());
-        } else {
-            std::snprintf(temp_bufs_[i], sizeof(temp_bufs_[i]), "%s",
-                          material.empty() ? lv_tr("Used when a material has no entry") : "");
-        }
+        std::snprintf(temp_bufs_[i], sizeof(temp_bufs_[i]), "%s",
+                      zoffset_row_note(kMaterials[i]).c_str());
         lv_subject_set_string(&temp_subjects_[i], temp_bufs_[i]);
 
         lv_subject_set_int(&mesh_subjects_[i], key && table.meshes.count(*key) ? 1 : 0);
@@ -189,19 +206,18 @@ void MaterialZOffsetOverlay::edit_offset(const std::string& row_material) {
                                                          state.table(), material);
     ui_keypad_config_t config{};
     config.initial_value = static_cast<float>(stored.value_or(0)) / 1000.0f;
-    config.min_value = -kMaxOffsetMm;
-    config.max_value = kMaxOffsetMm;
+    config.min_value = static_cast<float>(-kZOffsetMaxMm);
+    config.max_value = static_cast<float>(kZOffsetMaxMm);
     config.allow_decimal = true;
     config.allow_negative = true;
-    config.max_fraction_digits = 3;
+    config.max_fraction_digits = kZOffsetDecimals;
     // The keypad keeps the title pointer while it is open.
     editing_title_ = material.empty() ? std::string(lv_tr("Any other material")) : row_material;
     config.title_label = editing_title_.c_str();
     config.unit_label = "mm";
-    config.on_confirm = [material](float v) {
-        const int microns = static_cast<int>(std::lround(static_cast<double>(v) * 1000.0));
-        material_zoffset::MaterialZOffsetState::instance().save_offset(
-            material, microns, [](bool ok, const std::string& message) {
+    config.on_confirm = [row_material](float v) {
+        save_zoffset_mm(
+            row_material, static_cast<double>(v), [](bool ok, const std::string& message) {
                 ToastManager::instance().show(ok ? ToastSeverity::SUCCESS : ToastSeverity::ERROR,
                                               message.c_str(), ok ? 2500 : 5000);
             });

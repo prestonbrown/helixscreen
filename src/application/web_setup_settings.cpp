@@ -914,6 +914,41 @@ scan_page_rows(const std::function<std::optional<std::string>(const std::string&
     return scan_rows(read, nullptr, &page);
 }
 
+std::optional<std::string>
+xml_node_text(const std::function<std::optional<std::string>(const std::string& stem)>& read,
+              const std::string& page, const std::string& name) {
+    const auto xml = read(page);
+    const auto tree = xml ? parse_tree(*xml) : std::nullopt;
+    if (!tree) {
+        return std::nullopt;
+    }
+    for (size_t i = 0; i < tree->nodes.size(); ++i) {
+        if (xml_attr(tree->nodes[i], "name") != name) {
+            continue;
+        }
+        // Document order: the node itself, then what it holds.
+        for (size_t j = i; j < tree->nodes.size(); ++j) {
+            bool inside = false;
+            for (int p = static_cast<int>(j); p >= 0;
+                 p = tree->nodes[static_cast<size_t>(p)].parent) {
+                if (p == static_cast<int>(i)) {
+                    inside = true;
+                    break;
+                }
+            }
+            if (!inside) {
+                break;
+            }
+            const std::string text = xml_attr(tree->nodes[j], "text");
+            if (!text.empty()) {
+                return text;
+            }
+        }
+        return std::nullopt;
+    }
+    return std::nullopt;
+}
+
 // ---------------------------------------------------------------------------
 // SettingsEndpoint
 // ---------------------------------------------------------------------------

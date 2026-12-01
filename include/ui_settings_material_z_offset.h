@@ -19,10 +19,34 @@
 #include "subject_managed_panel.h"
 
 #include <array>
+#include <functional>
 #include <optional>
 #include <string>
 
 namespace helix::settings {
+
+/// The offset a Z-offset keypad accepts, in mm either side of zero, and its decimals.
+inline constexpr double kZOffsetMaxMm = 5.0;
+inline constexpr int kZOffsetDecimals = 3;
+
+/// The setup's two lines of code, shown as written in every language.
+inline constexpr const char* kZOffsetMacroLine =
+    "HELIX_MATERIAL_OFFSET MATERIAL={params.MATERIAL|default(\"\")}";
+inline constexpr const char* kZOffsetSlicerLine = "MATERIAL={filament_type[initial_extruder]}";
+
+/// The offset stored for a row's material (@p row_material "DEFAULT" is the fallback
+/// entry), in microns; nullopt when the printer keeps none for it.
+std::optional<int> zoffset_stored_microns(const std::string& row_material);
+
+/// The note under a row, translated: the material's usual bed temperature, or what the
+/// DEFAULT entry is for.
+std::string zoffset_row_note(const std::string& row_material);
+
+/// What a row's keypad confirm runs, on the screen and from a browser: @p mm rounded to
+/// microns, saved for the row's material through the state's one-at-a-time queue.
+/// @p done gets the state's user-facing message on the main thread.
+void save_zoffset_mm(const std::string& row_material, double mm,
+                     std::function<void(bool ok, const std::string& message)> done);
 
 class MaterialZOffsetOverlay : public OverlayBase {
   public:
@@ -44,6 +68,12 @@ class MaterialZOffsetOverlay : public OverlayBase {
 
     /// Open the keypad for @p material's offset ("DEFAULT" for the fallback).
     void edit_offset(const std::string& material);
+
+    /// Whether the print start macro calls the helper, as the page last read it;
+    /// nullopt until it has (setup_steps counts that as not done).
+    [[nodiscard]] std::optional<bool> print_start_calls() const {
+        return print_start_calls_;
+    }
 
   protected:
     void before_show() override;

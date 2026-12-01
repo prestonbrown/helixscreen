@@ -85,6 +85,13 @@ std::vector<XmlSettingRow>
 scan_page_rows(const std::function<std::optional<std::string>(const std::string& stem)>& read,
                const std::string& page);
 
+/// The English text a page shows at the node named @p name: its own `text`, else the first
+/// `text` of a node inside it. nullopt when the page or the node has none. For an endpoint
+/// that shows what a page explains (a setup step) in the page's own words.
+std::optional<std::string>
+xml_node_text(const std::function<std::optional<std::string>(const std::string& stem)>& read,
+              const std::string& page, const std::string& name);
+
 /// Puts a setting back as it was when it was saved; false, changing nothing, when that
 /// is no longer possible (the entry it named is gone from its list).
 using Restore = std::function<bool()>;

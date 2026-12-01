@@ -28,6 +28,7 @@
 #include "web_setup_pin.h"
 #include "web_setup_settings.h"
 #include "web_setup_themes.h"
+#include "web_setup_zoffset.h"
 
 #include <spdlog/spdlog.h>
 
@@ -159,6 +160,10 @@ void RemoteScreenService::init(RemoteScreenManager* screens) {
         if (web_settings_) {
             web_settings_->forget_revert();
         }
+        // Z offsets are the printer's own: neither a revert nor a save in flight carries over.
+        if (web_zoffset_) {
+            web_zoffset_->forget();
+        }
         apply_server();
     });
     settings.set_forget_handler([this] {
@@ -174,6 +179,9 @@ void RemoteScreenService::init(RemoteScreenManager* screens) {
         }
         if (web_themes_) {
             web_themes_->forget_revert();
+        }
+        if (web_zoffset_) {
+            web_zoffset_->forget();
         }
         if (pin_gate_) {
             pin_gate_->forget();
@@ -276,6 +284,9 @@ void RemoteScreenService::apply_server() {
     if (!web_themes_) {
         web_themes_ = std::make_unique<web_setup::ThemesEndpoint>(web_setup::app_themes_env());
     }
+    if (!web_zoffset_) {
+        web_zoffset_ = std::make_unique<web_setup::ZOffsetEndpoint>(web_setup::app_zoffset_env());
+    }
     if (!pin_gate_) {
         pin_gate_ = std::make_unique<web_setup::PinGate>(web_setup::app_pin_env(pairing_));
     }
@@ -346,6 +357,9 @@ void RemoteScreenService::stop_server() {
     }
     if (web_themes_) {
         web_themes_->forget_revert();
+    }
+    if (web_zoffset_) {
+        web_zoffset_->forget();
     }
     if (pin_gate_) {
         pin_gate_->forget();
@@ -432,6 +446,12 @@ SetupReply RemoteScreenService::answer_web_setup(SetupRoute route, const std::st
                               route == SetupRoute::RevertTheme;
     if (themes_route) {
         return web_themes_ ? web_themes_->handle(route, body) : SetupReply{503, {}};
+    }
+    const bool zoffset_route = route == SetupRoute::GetZOffset ||
+                               route == SetupRoute::ApplyZOffset ||
+                               route == SetupRoute::RevertZOffset;
+    if (zoffset_route) {
+        return web_zoffset_ ? web_zoffset_->handle(route, body) : SetupReply{503, {}};
     }
     if (!settings_route && web_setup_) {
         return web_setup_->handle(route, body);

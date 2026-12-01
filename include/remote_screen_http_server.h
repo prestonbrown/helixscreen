@@ -37,6 +37,9 @@ enum class SetupRoute {
     GetThemes,
     SaveTheme,
     RevertTheme,
+    GetZOffset,
+    ApplyZOffset,
+    RevertZOffset,
     Unlock, ///< POST setup/api/unlock: the lock PIN, when one is set (web_setup::PinGate)
     Count   ///< Not a route: how many there are, for walking them all
 };

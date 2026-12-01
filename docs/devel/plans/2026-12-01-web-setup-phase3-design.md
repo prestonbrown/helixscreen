@@ -1,6 +1,6 @@
 # Web Setup phase 3: structured settings
 
-Issues: #1604. Status: slices 1 to 3 built; Z offset by material waits on a decision. Parent design:
+Issues: #1604. Status: slices 1, 2, 2b and 3 built. Parent design:
 `docs/devel/plans/2026-11-30-web-setup-design.md` (intent, anti-goals, the phase 1 and 2
 threat checks, the PIN gate). Everything here inherits those: the same `setup/api` mount,
 pairing, cross-site rules, PIN gate, 32 KB header cap and UI-thread handoff.
@@ -117,12 +117,47 @@ Wire, materials:
 | Validation before anything is stored? | A record is rebuilt from its seven known fields (unknown keys dropped); the material must be in the table; `check_material_edit` (the screen's bounds and order; refusals state degrees C, the wire's unit); max flow is bounded as a double before it narrows; the macro is one `preheat_macro_choices()` lists or the one the material has now; every record is checked before any is saved. Print Cost values: a number in `[min, max]`, rounded by the same function the keypad's confirm runs; a currency only as an option the XML lists. |
 | Exact revert? | Materials: the whole override each changed material had (or none) is put back verbatim, by the table's own name (a POST names a material in any case or alias; it is canonicalized at the door, and one material twice is refused); a type deleted since is left deleted and listed in `skipped`. The override file is global, not per printer. Print Cost: the numbers as they were, and the currency by its code. One deep. Materials are not per printer, so their revert is not dropped on a printer switch; it is dropped when the server stops or the browsers are forgotten. |
 
-### Open
+## Slice 2b: Z offset by material
 
-- Z Offset by Material from a browser: it writes the printer (save_variables, or a line in
-  the user's config file) through an async queue, behind an install flow. Offer the
-  per-material values (and the two switches) as phase 2 rows answered when the queue
-  finishes, or keep it screen-only?
+Preston, 2026-12-01: editable from the browser.
+
+### What the device has
+
+Settings > Printing > Z Offset by Material (`material_z_offset_overlay`, MATERIAL_Z_OFFSET.md):
+one offset per material for DEFAULT and seven materials, a keypad of -5 to 5 mm in three
+decimals, and two switches (Z offset by material; pressure advance by material, shown only
+where the macro can apply it). A save is `MaterialZOffsetState::save_offset`: one at a time,
+whichever surface asked, `SAVE_VARIABLE` for HelixScreen's macro or `SET_GCODE_VARIABLE`
+plus an edit of the file that defines `_START_PRINT_VARS`. It moves nothing and restarts
+nothing, so the screen allows it during a print. Before the printer can store offsets the
+page shows setup steps instead of the rows: install the helper macros, or update them, each
+behind a confirmation that restarts Klipper.
+
+### Design
+
+- **The keypad's confirm, shared.** `save_zoffset_mm`, `zoffset_stored_microns`,
+  `zoffset_row_note` (`include/ui_settings_material_z_offset.h`) are what the screen's
+  keypad and rows run and what the browser runs. The switches call the state's own
+  `set_enabled` / `set_pa_enabled`, as their callbacks do.
+- **Answered when the queue finishes.** `POST setup/api/zoffset` checks every value, then
+  queues the saves and answers 202 `{"pending":n}`; the page polls `GET` until `pending` is 0
+  and shows each save's own message from `results`. A POST while a browser save is still
+  pending is 409 `busy`.
+- **The screen's words.** Row labels and the switches' labels come from the page's XML
+  (`scan_page_rows`); the setup step shown in place of the rows is the page's own text
+  (`xml_node_text` on `step_install` or `update_card`). The browser never runs the install or
+  the update: both ask for a confirmation on the screen and restart Klipper. The page says to
+  finish the setup on the printer's screen.
+
+### Threat check
+
+| Question | Slice 2b |
+|---|---|
+| Who may call it, and how is that authenticated? | `setup_api`: a paired browser, and with a lock PIN set, a live unlock (PinGate before every route); the POSTs pass the cross-site rules. This writes the printer's own state (save_variables, or its config file), so it is never reachable unpaired, in either mode. |
+| Origin and DNS rebinding? | Unchanged: the phase 1 rules. |
+| Size and depth limits? | 32 KB body; `offsets` at most the page's eight materials, each named exactly as the page lists it; booleans for the switches. |
+| Validation before anything is stored? | Each value a JSON number within the keypad's -5 to 5 mm, checked as a double, then kept to its three decimals, before any save is queued; all or nothing. Refused (409 `not_ready`) unless the printer can store offsets, as the screen shows no rows then. Pressure advance only where the screen shows its switch. Not refused during a print, because the screen's per-material save is not: it moves nothing and restarts nothing. |
+| Exact revert? | One deep, for the printer it was made on (409 `printer_changed` after a switch; a printer switch also forgets saves in flight). Each offset is written back through the same save; a material that had no entry is listed in `skipped`, since the screen can set an entry but not remove one. The switches go back to what they were. |
 
 ## Slice 3: theme editor
 
