@@ -11,10 +11,19 @@
  * humidity is on the chip object of the same name (`aht10 Lane_N`).
  */
 
+#include "ui_ams_slot.h"
+
+#include "../test_helpers/ams_tray_panel_harness.h"
 #include "../test_helpers/happy_hare_test_fixtures.h"
 #include "../test_helpers/registered_backend.h"
 #include "ams_backend_happy_hare.h"
+#include "ams_state.h"
+#include "ams_tray_projection.h"
 #include "ams_types.h"
+#include "config.h"
+
+#include <cstring>
+#include <memory>
 
 #include "../catch_amalgamated.hpp"
 
@@ -96,4 +105,46 @@ TEST_CASE("Happy Hare per-gate sensor with no reading yet leaves its gate empty"
     CHECK_FALSE(lane0->environment.has_value());
     REQUIRE(lane1->environment.has_value());
     CHECK(lane1->environment->humidity_pct == Catch::Approx(48.0f));
+}
+
+// Under the EMU's per-lane lid, each lane's humidity row reads its own sensor.
+TEST_CASE_METHOD(helix::test::AmsTrayPanelHarness,
+                 "EMU on Happy Hare: each lane's reading comes from its own sensor",
+                 "[ams][tray][ui_integration][happy_hare][emu]") {
+    // Happy Hare names one sensor per gate; the humidity sits on the chip of the same name.
+    struct EmuBackend : AmsBackendHappyHareTestHelper {
+        EmuBackend() {
+            initialize_test_gates(2);
+            system_info_.units[0].name = "EMU";
+        }
+    };
+    auto hh = std::make_unique<EmuBackend>();
+    hh->test_apply_heater_config(
+        nlohmann::json::object(),
+        {{"happy_hare_version", "4.0.0"},
+         {"num_units", 1},
+         {"unit_0",
+          {{"name", "EMU"},
+           {"num_gates", 2},
+           {"environment_sensors",
+            nlohmann::json::array({"temperature_sensor Lane_0", "temperature_sensor Lane_1"})}}}});
+    REQUIRE(hh->test_apply_environment_sensor_status(
+        {{"temperature_sensor Lane_0", {{"temperature", 24.0}}},
+         {"aht10 Lane_0", {{"temperature", 24.0}, {"humidity", 31.0}}},
+         {"temperature_sensor Lane_1", {{"temperature", 26.0}}},
+         {"aht10 Lane_1", {{"temperature", 26.0}, {"humidity", 58.0}}}}));
+    helix::Config::get_instance()->set<std::string>("/ams/spool_style", "3d");
+    helix::AmsState::instance().set_backend(std::move(hh));
+    build_panel(false);
+
+    REQUIRE(lid_ == helix::ui::tray::LidMode::PerLane);
+    const char* expected[] = {"31%", "58%"};
+    for (int i = 0; i < 2; ++i) {
+        CAPTURE(i);
+        lv_obj_t* row = ui_ams_slot_get_lane_humidity(slot(i));
+        REQUIRE(row != nullptr);
+        lv_obj_t* hum_row = lv_obj_find_by_name(row, "lane_humidity_row");
+        REQUIRE(hum_row != nullptr);
+        CHECK(std::strcmp(lv_label_get_text(lv_obj_get_child(hum_row, 1)), expected[i]) == 0);
+    }
 }
