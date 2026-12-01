@@ -291,8 +291,12 @@ TEST_CASE_METHOD(LVGLTestFixture,
     REQUIRE(rows.selected(dropdown) != nullptr);
     CHECK(rows.selected(dropdown)->ip_address == "192.168.1.10");
 
+    AsyncLifetimeGuard owner;
     lv_dropdown_close(dropdown);
-    rows.closed(dropdown);
+    rows.closed(owner.token(), [dropdown]() { return dropdown; });
+    // The pick that closed the list is handled against the rows it was made on.
+    CHECK(lv_dropdown_get_option_count(dropdown) == 3);
+    drain();
     // .10 is gone from the new results, so nothing stays picked.
     CHECK(lv_dropdown_get_selected(dropdown) == 0);
     CHECK(lv_dropdown_get_option_count(dropdown) == 4);
@@ -301,6 +305,85 @@ TEST_CASE_METHOD(LVGLTestFixture,
     lv_dropdown_set_selected(dropdown, 1);
     REQUIRE(rows.selected(dropdown) != nullptr);
     CHECK(rows.selected(dropdown)->ip_address == "192.168.1.5");
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "Printer discovery: results newer than the held ones win after a close",
+                 "[lan_sweep][discovery_dropdown]") {
+    lv_obj_t* dropdown = lv_dropdown_create(test_screen());
+    DiscoveredPrinterDropdown rows;
+    AsyncLifetimeGuard owner;
+    rows.update(dropdown, {found_at("192.168.1.10")}, true);
+    lv_dropdown_open(dropdown);
+    rows.update(dropdown, {found_at("192.168.1.10"), found_at("192.168.1.20")}, true);
+    lv_dropdown_close(dropdown);
+    rows.closed(owner.token(), [dropdown]() { return dropdown; });
+
+    // A fresh result lands before the held one is shown.
+    rows.update(dropdown, {found_at("192.168.1.30")}, false);
+    drain();
+    REQUIRE(rows.shown().size() == 1);
+    CHECK(rows.shown()[0].ip_address == "192.168.1.30");
+    CHECK(lv_dropdown_get_option_count(dropdown) == 2);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "Printer discovery: a list reopened before held results show keeps them held",
+                 "[lan_sweep][discovery_dropdown]") {
+    lv_obj_t* dropdown = lv_dropdown_create(test_screen());
+    DiscoveredPrinterDropdown rows;
+    AsyncLifetimeGuard owner;
+    rows.update(dropdown, {found_at("192.168.1.10")}, true);
+    lv_dropdown_open(dropdown);
+    rows.update(dropdown, {found_at("192.168.1.10"), found_at("192.168.1.20")}, true);
+    lv_dropdown_close(dropdown);
+    rows.closed(owner.token(), [dropdown]() { return dropdown; });
+    lv_dropdown_open(dropdown);
+
+    drain();
+    CHECK(lv_dropdown_get_option_count(dropdown) == 2);
+    lv_dropdown_close(dropdown);
+    rows.closed(owner.token(), [dropdown]() { return dropdown; });
+    drain();
+    CHECK(lv_dropdown_get_option_count(dropdown) == 3);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "Printer discovery: a newline in a host's name cannot add a row",
+                 "[lan_sweep][discovery_dropdown]") {
+    DiscoveredPrinter forged = found_at("192.168.1.66");
+    forged.hostname = "voron (192.168.1.50)\nx";
+    forged.model = "a\r\x7f\tb";
+    DiscoveredPrinter voron = found_at("192.168.1.50");
+    voron.hostname = "voron.local";
+
+    CHECK(discovered_printer_label(forged) == "voron (192.168.1.50) x \u00b7 a   b (192.168.1.66)");
+
+    lv_obj_t* dropdown = lv_dropdown_create(test_screen());
+    DiscoveredPrinterDropdown rows;
+    rows.update(dropdown, {forged, voron}, false);
+    REQUIRE(lv_dropdown_get_option_count(dropdown) == 3);
+    lv_dropdown_set_selected(dropdown, 1);
+    REQUIRE(rows.selected(dropdown) != nullptr);
+    CHECK(rows.selected(dropdown)->ip_address == "192.168.1.66");
+    lv_dropdown_set_selected(dropdown, 2);
+    REQUIRE(rows.selected(dropdown) != nullptr);
+    CHECK(rows.selected(dropdown)->ip_address == "192.168.1.50");
+}
+
+TEST_CASE("Printer discovery: row text is cut on a character boundary",
+          "[lan_sweep][discovery_dropdown]") {
+    std::string accents;
+    for (int i = 0; i < 40; ++i) {
+        accents += "\u00e9"; // two bytes each
+    }
+    // 63 bytes would split the 32nd character: 31 whole ones are kept.
+    CHECK(discovered_printer_text(accents) == accents.substr(0, 62));
+    CHECK(discovered_printer_text(std::string(100, 'a')) == std::string(63, 'a'));
+    CHECK(discovered_printer_text("voron") == "voron");
+
+    const std::string info =
+        "HTTP/1.1 200 OK\r\n\r\n{\"result\": {\"hostname\": \"" + std::string(200, 'h') + "\"}}";
+    CHECK(read_printer_info_hostname(info) == std::string(63, 'h'));
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "Printer discovery: mDNS and sweep updates merge as they arrive",

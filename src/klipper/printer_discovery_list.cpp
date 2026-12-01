@@ -49,15 +49,34 @@ merge_discovered_printers(const std::vector<DiscoveredPrinter>& mdns,
     return merged;
 }
 
+std::string discovered_printer_text(std::string text) {
+    for (char& c : text) {
+        const auto b = static_cast<unsigned char>(c);
+        if (b < 0x20 || b == 0x7f) {
+            c = ' ';
+        }
+    }
+    if (text.size() > kDiscoveredTextMax) {
+        size_t cut = kDiscoveredTextMax;
+        // Back off to the lead byte of the character the cut would split.
+        while (cut > 0 && (static_cast<unsigned char>(text[cut]) & 0xC0) == 0x80) {
+            --cut;
+        }
+        text.resize(cut);
+    }
+    return text;
+}
+
 std::string discovered_printer_label(const DiscoveredPrinter& printer) {
-    std::string title = short_hostname(printer.hostname);
+    std::string title = discovered_printer_text(short_hostname(printer.hostname));
     if (title.empty() && printer.name != printer.ip_address) {
-        title = printer.name;
+        title = discovered_printer_text(printer.name);
     }
-    if (!printer.model.empty() && !text_io::equals_ignore_case(printer.model, title)) {
-        title += title.empty() ? printer.model : " \u00b7 " + printer.model;
+    const std::string model = discovered_printer_text(printer.model);
+    if (!model.empty() && !text_io::equals_ignore_case(model, title)) {
+        title += title.empty() ? model : " \u00b7 " + model;
     }
-    std::string address = printer.ip_address;
+    std::string address = discovered_printer_text(printer.ip_address);
     if (printer.port != kDefaultMoonrakerPort) {
         address += ":" + std::to_string(printer.port);
     }
@@ -88,11 +107,24 @@ void DiscoveredPrinterDropdown::update(lv_obj_t* dropdown,
         has_waiting_ = true;
         return;
     }
+    // Newer than anything held for a close still to be handled.
+    waiting_.clear();
+    has_waiting_ = false;
     show(dropdown, printers, searching);
 }
 
-void DiscoveredPrinterDropdown::closed(lv_obj_t* dropdown) {
+void DiscoveredPrinterDropdown::closed(const LifetimeToken& owner,
+                                       std::function<lv_obj_t*()> find_dropdown) {
     if (!has_waiting_) {
+        return;
+    }
+    owner.defer("DiscoveredPrinterDropdown::closed",
+                [this, find = std::move(find_dropdown)]() { show_waiting(find()); });
+}
+
+void DiscoveredPrinterDropdown::show_waiting(lv_obj_t* dropdown) {
+    // Open again already: the next close shows them.
+    if (!has_waiting_ || (dropdown && lv_dropdown_is_open(dropdown))) {
         return;
     }
     std::vector<DiscoveredPrinter> printers = std::move(waiting_);

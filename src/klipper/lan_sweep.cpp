@@ -218,8 +218,9 @@ std::string read_printer_info_hostname(const std::string& http_response) {
     const size_t top = http_json_body(r);
     const size_t result =
         top == std::string::npos ? std::string::npos : json_object_member(r, top, "result");
-    return result == std::string::npos ? std::string()
-                                       : json_string_at(r, json_member(r, result, "hostname"));
+    return result == std::string::npos
+               ? std::string()
+               : discovered_printer_text(json_string_at(r, json_member(r, result, "hostname")));
 }
 
 bool is_moonraker_server_info_response(const std::string& http_response) {

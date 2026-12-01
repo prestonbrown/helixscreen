@@ -473,7 +473,8 @@ void ChangeHostModal::on_printer_picked_cb(lv_event_t* e) {
 
 void ChangeHostModal::on_dropdown_closed_cb(lv_event_t* e) {
     if (auto* self = Modal::from_event<ChangeHostModal>(e)) {
-        self->discovered_.closed(static_cast<lv_obj_t*>(lv_event_get_target(e)));
+        self->discovered_.closed(self->discovery_lifetime_.token(),
+                                 [self]() { return self->printer_dropdown(); });
     }
 }
 
@@ -509,10 +510,12 @@ void ChangeHostModal::stop_discovery() {
     discovered_.clear();
 }
 
+lv_obj_t* ChangeHostModal::printer_dropdown() {
+    return dialog() ? helix::ui::find_required(dialog(), "printer_dropdown", get_name()) : nullptr;
+}
+
 void ChangeHostModal::show_discovered(const std::vector<helix::DiscoveredPrinter>& printers) {
-    lv_obj_t* dropdown =
-        dialog() ? helix::ui::find_required(dialog(), "printer_dropdown", get_name()) : nullptr;
-    discovered_.update(dropdown, printers, discovery_ && discovery_->is_discovering());
+    discovered_.update(printer_dropdown(), printers, discovery_ && discovery_->is_discovering());
 }
 
 void ChangeHostModal::handle_printer_picked(lv_obj_t* dropdown) {

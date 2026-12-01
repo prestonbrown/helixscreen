@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "async_lifetime_guard.h"
 #include "lvgl.h"
 #include "mdns_discovery.h"
 
@@ -27,6 +28,12 @@ std::vector<DiscoveredPrinter>
 merge_discovered_printers(const std::vector<DiscoveredPrinter>& mdns,
                           const std::vector<DiscoveredPrinter>& sweep);
 
+/// @p text fit for one dropdown row: control bytes become spaces (a newline would split the
+/// row and shift every row after it), and it is cut to kDiscoveredTextMax bytes on a UTF-8
+/// character boundary.
+std::string discovered_printer_text(std::string text);
+constexpr size_t kDiscoveredTextMax = 63;
+
 /// The host's short name, then the model when it says something the name does not, then
 /// the address, with the port only when it is not Moonraker's default:
 /// "voron · Voron 2.4 (192.168.1.50)", "voron (192.168.1.50)", "192.168.1.52:80".
@@ -50,16 +57,19 @@ const DiscoveredPrinter* discovered_printer_at(const std::vector<DiscoveredPrint
  * - a rebuild keeps the selected printer selected by address, wherever it now sits, and
  *   falls back to the prompt row when it is gone rather than to another printer.
  * The rows and shown() always change together, so a row index maps to the printer on it.
- * The dropdown's XML sends `cancel` (sent on every close, before a pick's value_changed)
- * to closed().
+ * The dropdown's XML sends `cancel` (sent on every close) to closed(), which shows the held
+ * results only after the pick that closed the list has been handled: LVGL decides whether
+ * a keypad pick is a change by comparing the selection before and after the close, so a
+ * rebuild inside the close would swallow it.
  */
 class DiscoveredPrinterDropdown {
   public:
     /// New results for @p dropdown, which may be null (nothing on screen yet).
     /// @param searching Discovery is still looking, which the prompt says when nothing is found
     void update(lv_obj_t* dropdown, const std::vector<DiscoveredPrinter>& printers, bool searching);
-    /// The list closed: show results that arrived while it was open.
-    void closed(lv_obj_t* dropdown);
+    /// The list closed: show results that arrived while it was open, on the next main-loop
+    /// turn while @p owner lives, on the dropdown @p find_dropdown gives then.
+    void closed(const LifetimeToken& owner, std::function<lv_obj_t*()> find_dropdown);
     /// The printer on @p dropdown's selected row, or nullptr for the prompt row.
     const DiscoveredPrinter* selected(lv_obj_t* dropdown) const;
     /// The printers the rows show, row i + 1 being printer i.
@@ -70,6 +80,7 @@ class DiscoveredPrinterDropdown {
     void clear();
 
   private:
+    void show_waiting(lv_obj_t* dropdown);
     void show(lv_obj_t* dropdown, const std::vector<DiscoveredPrinter>& printers, bool searching);
 
     std::vector<DiscoveredPrinter> shown_;

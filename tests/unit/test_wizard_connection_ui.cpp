@@ -524,7 +524,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Connection step: a pick from the open list is the printer its row showed",
+                 "Connection step: a keypad pick from the open list is the printer its row showed",
                  "[wizard][connection][lan_sweep][discovery_dropdown]") {
     WizardConnectionStep* step = get_wizard_connection_step();
     RestoreDefaultPortField restore{step};
@@ -540,6 +540,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     mdns->simulate_discovery();
     lv_obj_t* dropdown = lv_obj_find_by_name(root, "printer_dropdown");
     REQUIRE(dropdown != nullptr);
+    REQUIRE(lv_dropdown_get_option_count(dropdown) == 3);
 
     // A new printer arrives ahead of the others while the list is open under the finger.
     lv_dropdown_open(dropdown);
@@ -551,14 +552,17 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     mdns->simulate_discovery();
     CHECK(lv_dropdown_get_option_count(dropdown) == 3);
 
-    // The user taps row 2, which showed ender; the list closes, then the pick lands.
-    lv_dropdown_set_selected(dropdown, 2);
-    lv_dropdown_close(dropdown);
-    lv_obj_send_event(dropdown, LV_EVENT_VALUE_CHANGED, nullptr);
+    // Keypad: down twice to ender (row 2 of the rows shown), then release to pick.
+    uint32_t key = LV_KEY_DOWN;
+    lv_obj_send_event(dropdown, LV_EVENT_KEY, &key);
+    lv_obj_send_event(dropdown, LV_EVENT_KEY, &key);
+    lv_obj_send_event(dropdown, LV_EVENT_RELEASED, nullptr);
+    REQUIRE_FALSE(lv_dropdown_is_open(dropdown));
 
     CHECK(std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "connection_ip"))) ==
           "192.168.1.30");
-    // The new printer is listed now, with ender still the one chosen.
+    // The new printer is listed after the pick, with ender still the one chosen.
+    helix::ui::UpdateQueue::instance().drain();
     CHECK(lv_dropdown_get_option_count(dropdown) == 4);
     CHECK(lv_dropdown_get_selected(dropdown) == 3);
     lv_subject_set_string(lv_xml_get_subject(nullptr, "connection_ip"), "127.0.0.1");

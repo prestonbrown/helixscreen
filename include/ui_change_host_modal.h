@@ -213,6 +213,8 @@ class ChangeHostModal : public Modal {
     void stop_discovery();
     void show_discovered(const std::vector<helix::DiscoveredPrinter>& printers);
     void handle_printer_picked(lv_obj_t* dropdown);
+    /// The discovered-printers dropdown, or nullptr when the dialog is not up.
+    lv_obj_t* printer_dropdown();
     static void on_input_changed_cb(lv_observer_t* observer, lv_subject_t* subject);
 
     // === Static callback registration ===

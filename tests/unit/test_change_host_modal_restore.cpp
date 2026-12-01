@@ -621,7 +621,7 @@ TEST_CASE_METHOD(ChangeHostRestoreFixture,
 }
 
 TEST_CASE_METHOD(ChangeHostRestoreFixture,
-                 "Add printer: a pick from the open list is the printer its row showed",
+                 "Add printer: a keypad pick from the open list is the printer its row showed",
                  "[change_host][lan_sweep][discovery_dropdown]") {
     auto mock = std::make_unique<MockMdnsDiscovery>();
     MockMdnsDiscovery* mdns = mock.get();
@@ -648,13 +648,17 @@ TEST_CASE_METHOD(ChangeHostRestoreFixture,
     mdns->simulate_discovery();
     CHECK(lv_dropdown_get_option_count(dropdown) == 3);
 
-    // The user taps row 2, which showed ender; the list closes, then the pick lands.
-    lv_dropdown_set_selected(dropdown, 2);
-    lv_dropdown_close(dropdown);
-    lv_obj_send_event(dropdown, LV_EVENT_VALUE_CHANGED, nullptr);
+    // Keypad: down twice to ender (row 2 of the rows shown), then release to pick.
+    uint32_t key = LV_KEY_DOWN;
+    lv_obj_send_event(dropdown, LV_EVENT_KEY, &key);
+    lv_obj_send_event(dropdown, LV_EVENT_KEY, &key);
+    lv_obj_send_event(dropdown, LV_EVENT_RELEASED, nullptr);
+    REQUIRE_FALSE(lv_dropdown_is_open(dropdown));
 
     CHECK(std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "change_host_ip"))) ==
           "192.168.1.30");
+    // The new printer is listed after the pick, with ender still the one chosen.
+    helix::ui::UpdateQueue::instance().drain();
     CHECK(lv_dropdown_get_option_count(dropdown) == 4);
     CHECK(lv_dropdown_get_selected(dropdown) == 3);
 }
