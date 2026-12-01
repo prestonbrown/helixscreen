@@ -22,7 +22,12 @@
   #pair h1 { font-size: 18px; margin: 0 0 8px; }
   #pair input { font-size: 24px; letter-spacing: 6px; width: 8.5em; text-align: center;
                 margin: 12px 0; padding: 6px; }
-  #pair button { font-size: 15px; padding: 6px 16px; margin: 0 4px; }
+  /* The buttons of Web Setup's page (assets/web/setup/editor.css). */
+  #pair button { font: inherit; font-size: 15px; padding: 6px 16px; margin: 0 4px; cursor: pointer;
+                 color: #ddd; background: #222; border: 1px solid #333; border-radius: 5px; }
+  #pair button:hover { border-color: #4aa3ff; }
+  #pair button.primary { background: #4aa3ff; border-color: #4aa3ff; color: #04121f;
+                         font-weight: 600; }
   #pair-error { color: #f88; min-height: 1.2em; }
 </style>
 </head>
@@ -39,7 +44,7 @@
            pattern="[0-9]{6}" required>
     <div id="pair-error"></div>
     <button type="button" id="pair-cancel">Just watch</button>
-    <button type="submit">Pair</button>
+    <button type="submit" class="primary">Pair</button>
   </form>
 </div>
 <script>
