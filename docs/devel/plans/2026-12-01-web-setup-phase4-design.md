@@ -2,7 +2,7 @@
 
 Parent design: `docs/devel/plans/2026-11-30-web-setup-design.md` ("Phase 4", the threat check,
 the lock PIN). This doc holds the per-slice threat answers, written before each slice's code.
-Status: slices 1 to 4 built on feature/web-setup-files; plugin install from a browser not built (see Slice 2).
+Status: slices 1 to 4 built on feature/web-setup-files; no plugin install from a browser (decision in Slice 2).
 
 ## Streaming answers (shared by every download)
 
@@ -79,11 +79,12 @@ Threat check:
 | Exact revert? | Each change is one action whose inverse is one request: disable undoes enable (the granted permissions stay recorded exactly as the touchscreen leaves them), enable undoes disable, and a setting change answers with the value it replaced so the page can send it back. No batch, so no one-deep snapshot is needed. |
 | Secrets in what is served? | Settings of type `string` may hold a plugin's API key; they are served as stored, as the touchscreen's settings screen shows them, to a paired and PIN-unlocked browser only. Plugin output is redacted per line like the app log. |
 
-Installing a plugin from the browser is not built: plugins install by copying a folder into
-the printer's Moonraker config (Mainsail and Fluidd do that, a non-goal here), and the app
-validates a plugin when it syncs and loads it (`plugin_source.h` limits, manifest and XML
-checks), not at an install step a browser upload could call. A browser install would need its
-own validated install path first: a product decision.
+**Decision (Preston, 2026-12-01): no plugin install from the browser.** Web Setup manages
+the plugins already installed; installing one stays with Mainsail's or Fluidd's file manager,
+which copies its folder into the printer's Moonraker config. Why: an install is a code upload,
+and Web Setup would then need a path that takes Lua and XML from a browser and secures it; the
+app validates a plugin only when it syncs and loads it (`plugin_source.h` limits, manifest and
+XML checks), and there is no install step a browser upload could call.
 
 ## Slice 3: uploads (sound themes)
 
