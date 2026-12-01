@@ -415,6 +415,12 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// being blamed on an arbitrary lane.
     [[nodiscard]] bool slot_has_filament_at_toolhead(int slot_index) const override;
 
+    /// One head per AFC extruder, in Klipper extruder order.
+    [[nodiscard]] int filament_head_count() const override;
+    /// The head of the extruder @p slot's lane feeds; head 0 on a one-extruder
+    /// machine; nullopt for a lane naming no known extruder on several.
+    [[nodiscard]] std::optional<int> head_for_slot(int slot) const override;
+
     /// Filament at a toolhead sensor while no lane claims the toolhead —
     /// neither AFC.current (toolhead_lane_) nor any lane's persisted
     /// tool_loaded. See toolhead_is_free_unlocked() for why these three
@@ -1274,6 +1280,11 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// Every per-head toolhead decision goes through here. Caller holds mutex_.
     [[nodiscard]] const AfcExtruderSensors*
     extruder_sensors_for_lane_unlocked(const std::string& lane_name) const;
+
+    /// The Klipper extruder names of AFC's extruders, one per head in head
+    /// order: by extruder number, then name. Resolved through the same
+    /// section-to-Klipper mapping the toolhead sensors use. Caller holds mutex_.
+    [[nodiscard]] std::vector<std::string> head_extruders_unlocked() const;
 
     /**
      * @brief A hub sensor reads filament that no loaded lane accounts for

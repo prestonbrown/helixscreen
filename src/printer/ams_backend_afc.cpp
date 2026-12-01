@@ -840,6 +840,50 @@ bool AmsBackendAfc::load_sensor_at_hub(int slot_index) const {
     return false;
 }
 
+std::vector<std::string> AmsBackendAfc::head_extruders_unlocked() const {
+    std::vector<std::string> heads;
+    for (const auto& section : extruder_names_) {
+        const std::string klipper = klipper_extruder_name_unlocked(section);
+        if (std::find(heads.begin(), heads.end(), klipper) == heads.end()) {
+            heads.push_back(klipper);
+        }
+    }
+    std::stable_sort(heads.begin(), heads.end(), [](const std::string& a, const std::string& b) {
+        const auto na = helix::tool_number_for_extruder(a);
+        const auto nb = helix::tool_number_for_extruder(b);
+        if (na.has_value() != nb.has_value()) {
+            return na.has_value();
+        }
+        return na && *na != *nb ? *na < *nb : a < b;
+    });
+    return heads;
+}
+
+int AmsBackendAfc::filament_head_count() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return std::max<int>(1, static_cast<int>(head_extruders_unlocked().size()));
+}
+
+std::optional<int> AmsBackendAfc::head_for_slot(int slot) const {
+    if (slot < 0) {
+        return std::nullopt;
+    }
+    std::lock_guard<std::mutex> lock(mutex_);
+    const std::vector<std::string> heads = head_extruders_unlocked();
+    if (heads.size() <= 1) {
+        return 0;
+    }
+    const auto* entry = slots_.get(slot);
+    if (entry == nullptr || entry->info.extruder_name.empty()) {
+        return std::nullopt;
+    }
+    const auto it = std::find(heads.begin(), heads.end(), entry->info.extruder_name);
+    if (it == heads.end()) {
+        return std::nullopt;
+    }
+    return static_cast<int>(it - heads.begin());
+}
+
 bool AmsBackendAfc::slot_has_filament_at_toolhead(int slot_index) const {
     std::lock_guard<std::mutex> lock(mutex_);
 

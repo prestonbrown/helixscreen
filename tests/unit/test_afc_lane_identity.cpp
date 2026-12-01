@@ -15,6 +15,9 @@
 #include "../test_helpers/afc_test_fixtures.h"
 #include "ams_backend_afc.h"
 #include "ams_types.h"
+#include "display_numbering.h"
+#include "printer_discovery.h"
+#include "tool_state.h"
 
 #include "../catch_amalgamated.hpp"
 
@@ -178,4 +181,43 @@ TEST_CASE("AFC T-keyed lane_data reaches its lane after the unit reorder",
 
     helix::test::feed_lane_data(helper, {{"T0", {{"color", "#FF0000"}, {"material", "PLA"}}}});
     CHECK(helper.get_slot_info(lane1).color_rgb == 0xFF0000);
+}
+
+// Each lane feeds the head its extruder drives, so the unit view badges a lane on
+// extruder2 E2 rather than the first lane's head.
+TEST_CASE_METHOD(LVGLTestFixture, "AFC lanes badge the head their own extruder drives",
+                 "[ams][afc][multi_extruder][heads]") {
+    helix::PrinterDiscovery hw;
+    hw.parse_objects(nlohmann::json::array(
+        {"AFC", "AFC_extruder extruder", "AFC_extruder extruder1", "AFC_extruder extruder2",
+         "AFC_stepper lane1", "AFC_stepper lane2", "AFC_stepper lane3", "extruder", "extruder1",
+         "extruder2", "heater_bed", "gcode_move"}));
+    auto& tools = helix::ToolState::instance();
+    tools.deinit_subjects();
+    tools.init_subjects(false);
+    tools.init_tools(hw);
+
+    AmsBackendAfcTestHelper helper;
+    helper.initialize_test_lanes(3);
+    helper.feed_afc_state({{"extruders", {"extruder", "extruder1", "extruder2"}}});
+    helper.feed_afc_stepper("lane1", {{"extruder", "extruder"}});
+    helper.feed_afc_stepper("lane2", {{"extruder", "extruder1"}});
+    helper.feed_afc_stepper("lane3", {{"extruder", "extruder2"}});
+
+    CHECK(helper.filament_head_count() == 3);
+    // The badge is the one the overview gives that extruder by name.
+    const auto info = helper.get_system_info();
+    const char* extruders[] = {"extruder", "extruder1", "extruder2"};
+    std::vector<std::string> badges;
+    for (int slot = 0; slot < 3; ++slot) {
+        CAPTURE(slot);
+        CHECK(helper.head_for_slot(slot) == slot);
+        badges.push_back(helix::ui::active_slot_head_badge_label(helper, info, slot));
+        CHECK(badges.back() == helix::ui::active_extruder_head_badge_label(extruders[slot]));
+    }
+    CHECK(badges[0] != badges[1]);
+    CHECK(badges[1] != badges[2]);
+
+    tools.deinit_subjects();
+    helix::ui::UpdateQueue::instance().drain_until_empty();
 }
