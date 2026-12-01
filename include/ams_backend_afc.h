@@ -1269,7 +1269,8 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// Toolhead sensors of the head @p lane_name runs through: the extruder the
     /// lane feeds; else (no lane, or one naming no extruder) the head on the
     /// carriage; else the only head of a single-extruder machine. nullptr when
-    /// several heads exist and none is attributable, or none has reported.
+    /// the lane's head has not reported, when several heads exist and none is
+    /// attributable, or when none has reported.
     /// Every per-head toolhead decision goes through here. Caller holds mutex_.
     [[nodiscard]] const AfcExtruderSensors*
     extruder_sensors_for_lane_unlocked(const std::string& lane_name) const;
@@ -1431,13 +1432,14 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     // the replay itself if records still resolve to nothing.
     std::optional<std::vector<afc::LaneDataRecord>> pending_tool_lane_data_;
 
-    // Slots whose tool mapping the FIRMWARE asserted via a lane "map" field.
+    // Lanes whose tool mapping the FIRMWARE asserted via a lane "map" field.
     // initialize_slots() seeds a 1:1 identity placeholder, and a T(n)-keyed
     // lane_data join that trusted it could paint another lane's spool onto a
     // slot nothing corrects until a real map arrives. apply_lane_data() only
-    // resolves tool keys through slots in this set; everything else parks.
+    // resolves tool keys through lanes in this set; everything else parks.
+    // Keyed by lane name, so a unit reorder cannot move it onto another lane.
     // Reset with the registry in initialize_slots().
-    std::set<int> firmware_mapped_slots_;
+    std::set<std::string> firmware_mapped_lanes_;
 
     // The virtual-tools firmware renamed RESET_AFC_MAPPING → AFC_RESET_MAPPING
     // (#832) and deregistered the old name. Detected by key PRESENCE of

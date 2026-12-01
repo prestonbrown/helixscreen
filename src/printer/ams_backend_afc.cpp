@@ -1321,6 +1321,8 @@ const AfcExtruderSensors*
 AmsBackendAfc::extruder_sensors_for_lane_unlocked(const std::string& lane_name) const {
     // 1. The extruder the lane feeds. The lane names it by Klipper name; the
     //    sensors are keyed by AFC_extruder section, which resolves to that name.
+    //    A lane that names a head reads that head or nothing: another head's
+    //    sensors say nothing about it.
     const auto* entry = lane_name.empty() ? nullptr : slots_.find_by_name(lane_name);
     if (entry != nullptr && !entry->info.extruder_name.empty()) {
         for (const auto& [section, sensors] : extruder_sensors_) {
@@ -1329,6 +1331,7 @@ AmsBackendAfc::extruder_sensors_for_lane_unlocked(const std::string& lane_name) 
                 return &sensors;
             }
         }
+        return nullptr;
     }
     // 2. No lane to go by (bypass, nothing current): the head on the carriage
     //    is the one the filament path runs through.
@@ -2825,7 +2828,7 @@ void AmsBackendAfc::apply_lane_status(int slot_index, const std::string& lane_na
             lane_current_tool_.erase(lane_name);
             lane_map_tools_.erase(lane_name);
             slots_.clear_tool_mapping(slot_index);
-            firmware_mapped_slots_.erase(slot_index);
+            firmware_mapped_lanes_.erase(lane_name);
         } else {
             if (has_map) {
                 lane_map_tools_[lane_name] = tools;
@@ -2871,7 +2874,7 @@ void AmsBackendAfc::apply_lane_status(int slot_index, const std::string& lane_na
                 // this — that one is our own intent, sent as SET_MAP.
                 slots_.set_tool_mapping(slot_index, chosen,
                                         helix::printer::SlotRegistry::MappingSource::Firmware);
-                firmware_mapped_slots_.insert(slot_index);
+                firmware_mapped_lanes_.insert(lane_name);
                 spdlog::trace("[AMS AFC] Lane {} mapped to tool T{}", lane_name, chosen);
 
                 // A T(n)-keyed lane_data payload that arrived before any mapping
@@ -4280,7 +4283,7 @@ void AmsBackendAfc::apply_lane_data(const std::vector<afc::LaneDataRecord>& reco
         }
 
         const int slot = slots_.is_initialized() ? slots_.slot_for_tool(record.tool) : -1;
-        if (slot >= 0 && firmware_mapped_slots_.count(slot) > 0) {
+        if (slot >= 0 && firmware_mapped_lanes_.count(slots_.name_of(slot)) > 0) {
             if (!slot_records[slot]) {
                 slot_records[slot] = &record;
             }
@@ -4718,7 +4721,7 @@ void AmsBackendAfc::initialize_slots(const std::vector<std::string>& lane_names)
 
     // No lane has asserted a mapping yet — the identity map above is a
     // placeholder. apply_lane_data()'s T(n) join must not trust it.
-    firmware_mapped_slots_.clear();
+    firmware_mapped_lanes_.clear();
 
     discovered_lane_names_.clear();
 }

@@ -11,6 +11,7 @@
  * judged by the sensors of the extruder it feeds.
  */
 
+#include "../test_helpers/afc_lane_feed.h"
 #include "../test_helpers/afc_test_fixtures.h"
 #include "ams_backend_afc.h"
 #include "ams_types.h"
@@ -103,8 +104,78 @@ TEST_CASE("AFC toolhead decisions read the head they are about",
         helper.set_lane_load_sensor(0, true);
         REQUIRE(helper.can_recover_lane_position(0));
 
-        helper.feed_afc_extruder("extruder", {{"tool_start_status", true}});
-        helper.feed_afc_extruder("extruder1", {{"tool_start_status", false}});
+        // Another head holds filament; lane1's own head, parsed last, is clear.
+        helper.feed_afc_extruder("extruder1", {{"tool_start_status", true}});
+        helper.feed_afc_extruder("extruder", {{"tool_start_status", false}});
         CHECK_FALSE(helper.can_recover_lane_position(0));
     }
+    SECTION("a lane naming a head that has not reported is not judged by the carriage's") {
+        helper.feed_status_update({{"toolchanger", {{"tool_number", 0}, {"status", "ready"}}}});
+        REQUIRE(helper.get_system_info().mount_state == MountState::MOUNTED);
+        helper.feed_afc_stepper("lane2", {{"prep", true}, {"load", true}});
+        helper.feed_afc_extruder("extruder", {{"tool_start_status", true}});
+        helper.set_current_lane("lane2");
+        CHECK(helper.get_filament_segment() == PathSegment::LANE);
+    }
+}
+
+namespace {
+/// Seeds and reads the slot indices system_info_ holds, which no frame sets directly.
+struct SlotIndexHelper : AmsBackendAfcTestHelper {
+    void seed(int current, int pending, int working) {
+        system_info_.current_slot = current;
+        system_info_.pending_target_slot = pending;
+        system_info_.operation_working_slot = working;
+    }
+    [[nodiscard]] const AmsSystemInfo& held() const {
+        return system_info_;
+    }
+};
+
+nlohmann::json unit_object(const nlohmann::json& lanes) {
+    return {{"lanes", lanes}, {"extruders", {"extruder"}}, {"hubs", {}}, {"buffers", {}}};
+}
+} // namespace
+
+// Every slot index follows its lane across the reorder, and one whose lane is gone
+// names nothing rather than whichever lane took its place.
+TEST_CASE("AFC pending and working slots follow their lanes; a vanished lane's index clears",
+          "[ams][afc][mixed][reconciliation]") {
+    SlotIndexHelper helper;
+    AfcTestAccess::initialize_slots(
+        helper, std::vector<std::string>{"lane1", "lane2", "lane3", "e0", "ghost"});
+    helper.feed_afc_state({{"units", {"Box_Turtle Turtle_1", "Box_Turtle Tools"}},
+                           {"lanes", {"lane1", "lane2", "lane3", "e0"}},
+                           {"extruders", {"extruder"}}});
+    helper.seed(/*current=*/4, /*pending=*/1, /*working=*/2);
+
+    helper.feed_status_update({{"AFC_BoxTurtle Turtle_1", unit_object({"lane1", "lane2", "lane3"})},
+                               {"AFC_BoxTurtle Tools", unit_object({"e0"})}});
+
+    const auto& slots = AfcTestAccess::slots(helper);
+    REQUIRE(slots.name_of(0) == "e0");
+    CHECK(slots.name_of(helper.held().pending_target_slot) == "lane2");
+    CHECK(slots.name_of(helper.held().operation_working_slot) == "lane3");
+    CHECK(helper.held().current_slot == -1);
+}
+
+// A tool mapping AFC asserted before the reorder still resolves lane_data keyed
+// by that tool once its lane has moved.
+TEST_CASE("AFC T-keyed lane_data reaches its lane after the unit reorder",
+          "[ams][afc][lane_data][reconciliation]") {
+    AmsBackendAfcTestHelper helper;
+    AfcTestAccess::initialize_slots(helper, std::vector<std::string>{"lane1", "lane2", "e0"});
+    helper.feed_afc_state({{"units", {"Box_Turtle Turtle_1", "Box_Turtle Tools"}},
+                           {"lanes", {"lane1", "lane2", "e0"}},
+                           {"extruders", {"extruder"}}});
+    helix::test::feed_lane_status(helper, "lane1", {{"map", "T0"}});
+    helix::test::feed_lane_status(helper, "e0", {{"map", "T1"}});
+
+    helper.feed_status_update({{"AFC_BoxTurtle Turtle_1", unit_object({"lane1", "lane2"})},
+                               {"AFC_BoxTurtle Tools", unit_object({"e0"})}});
+    const int lane1 = AfcTestAccess::slots(helper).index_of("lane1");
+    REQUIRE(lane1 == 1);
+
+    helix::test::feed_lane_data(helper, {{"T0", {{"color", "#FF0000"}, {"material", "PLA"}}}});
+    CHECK(helper.get_slot_info(lane1).color_rgb == 0xFF0000);
 }
