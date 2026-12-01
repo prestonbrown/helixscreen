@@ -22,6 +22,8 @@ static constexpr settings::PersistedSetting kRemoteScreenSettings[] = {
      "remote_screen_control"},
     {"settings_remote_screen_webcam", "remote_screen/webcam", Scope::PerPrinter, true, 1, 0, 1,
      "remote_screen_webcam"},
+    {"settings_remote_screen_pairing_off", "remote_screen/pairing_off", Scope::PerPrinter, true, 0,
+     0, 1, "remote_screen_pairing_off"},
 };
 
 RemoteScreenSettingsManager& RemoteScreenSettingsManager::instance() {
@@ -71,8 +73,9 @@ void RemoteScreenSettingsManager::on_printer_changed() {
     }
     settings_.reload();
     drop_control_without_view();
-    spdlog::debug("[RemoteScreenSettings] Active printer changed: share {}, control {}, webcam {}",
-                  get_enabled(), get_control(), get_webcam());
+    spdlog::debug("[RemoteScreenSettings] Active printer changed: share {}, control {}, webcam {}, "
+                  "pairing off {}",
+                  get_enabled(), get_control(), get_webcam(), get_pairing_off());
     if (printer_handler_) {
         printer_handler_();
     }
@@ -111,6 +114,22 @@ void RemoteScreenSettingsManager::set_webcam(bool webcam) {
     spdlog::info("[RemoteScreenSettings] Moonraker webcam entry {}", webcam ? "on" : "off");
     settings_.set(Key::Webcam, webcam);
     notify_changed();
+}
+
+void RemoteScreenSettingsManager::set_pairing_off(bool off) {
+    if (get_pairing_off() == off) {
+        // The toggle may show a choice that was refused or cancelled.
+        settings_.republish(Key::PairingOff);
+        return;
+    }
+    spdlog::info("[RemoteScreenSettings] Pairing code for remote control {}",
+                 off ? "off" : "required");
+    settings_.set(Key::PairingOff, off);
+    notify_changed();
+}
+
+bool RemoteScreenSettingsManager::input_is_remote() const {
+    return remote_input_check_ && remote_input_check_();
 }
 
 void RemoteScreenSettingsManager::notify_changed() {

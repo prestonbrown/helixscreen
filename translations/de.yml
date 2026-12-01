@@ -362,6 +362,8 @@ translations:
     Daten.
   Anonymous usage statistics: Anonyme Nutzungsstatistiken
   Any notes...: Notizen...
+  ? Anyone who can reach this printer on your network will be able to control its screen from a web browser, without entering a code.
+  : 'Jeder, der diesen Drucker in Ihrem Netzwerk erreichen kann, kann seinen Bildschirm dann ohne Code über einen Webbrowser steuern.'
   App Background: App-Hintergrund
   App startup encountered an error. Some features may be unavailable.: Beim Starten
     der App ist ein Fehler aufgetreten. Einige Funktionen sind möglicherweise nicht
@@ -994,6 +996,7 @@ translations:
   Context: Kontext
   Continue: Fortfahren
   Continues from {} on runout: 'Bei Auslauf weiter mit {}'
+  Control Without Pairing Code: 'Steuern ohne Kopplungscode'
   Control optional print start features: Optionale Druckstartfunktionen steuern
   Control power relays and smart outlets: Relais und smarte Steckdosen steuern
   Controllable Fans: Steuerbare Lüfter
@@ -2272,6 +2275,7 @@ translations:
   Length of the cooling tube section: 'Länge des Kühlrohrabschnitts'
   'Length:': 'Länge:'
   Let a browser tap and drag on this screen: 'Einem Browser erlauben, auf diesem Bildschirm zu tippen und zu ziehen'
+  Let any browser on your network control this screen without the code: 'Jedem Browser im Netzwerk erlauben, diesen Bildschirm ohne Code zu steuern'
   Let's take a quick tour so you can find things fast.: 'Machen wir einen kurzen Rundgang, damit Sie sich schnell zurechtfinden.'
   Level: Stufe
   Leveling Gantry...: Gantry nivellieren...
@@ -4658,7 +4662,9 @@ translations:
   Turn Endless Spool on, then set the Backup Gate: 'Aktivieren Sie die Endlosspule und legen Sie dann das Backup-Gate fest'
   'Turn LED off when the print ends': 'LED am Druckende ausschalten'
   Turn Off: Ausschalten
+  Turn Off Code: 'Code ausschalten'
   Turn Off LEDs: "LEDs ausschalten"
+  Turn Off Pairing Code?: 'Kopplungscode ausschalten?'
   Turn Off Toolhead LED: "Werkzeugkopf-LED ausschalten"
   Turn Off WiFi?: WiFi ausschalten?
   Turn On: Einschalten
@@ -4670,6 +4676,7 @@ translations:
   Turn on the lights your light buttons control: Schaltet die Lichter ein, die Ihre Lichttasten steuern
   Turn the extruder heater off after a load or unload finishes: Extruder-Heizung nach Laden oder Entladen ausschalten
   Turn the nozzle heater off first: Schalten Sie zuerst die Düsenheizung aus
+  Turn the pairing code off on the printer's own screen.: 'Schalten Sie den Kopplungscode am Bildschirm des Druckers selbst aus.'
   Turn the picture to match how the screen is mounted. Applies after restart.: Dreht das Bild passend zur Einbaulage des Bildschirms. Wird nach einem Neustart wirksam.
   Turn the printer's lights on or off: Druckerlicht ein- oder ausschalten
   Type: Typ

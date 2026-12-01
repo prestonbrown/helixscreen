@@ -399,6 +399,8 @@ translations:
     данных.
   Anonymous usage statistics: Анонимная статистика использования
   Any notes...: Заметки...
+  ? Anyone who can reach this printer on your network will be able to control its screen from a web browser, without entering a code.
+  : 'Любой, кто может подключиться к этому принтеру в вашей сети, сможет управлять его экраном из веб-браузера без ввода кода.'
   App Background: Фон приложения
   App startup encountered an error. Some features may be unavailable.: При запуске
     приложения произошла ошибка. Некоторые функции могут быть недоступны.
@@ -1034,6 +1036,7 @@ translations:
   Context: Контекст
   Continue: Продолжить
   Continues from {} on runout: 'При окончании продолжает с {}'
+  Control Without Pairing Code: 'Управление без кода сопряжения'
   Control optional print start features: Управление дополнительными функциями начала
     печати
   Control power relays and smart outlets: Управление реле и умными розетками
@@ -2304,6 +2307,7 @@ translations:
   Length of the cooling tube section: 'Длина участка трубки охлаждения'
   'Length:': 'Длина:'
   Let a browser tap and drag on this screen: 'Разрешить браузеру нажимать и перетаскивать на этом экране'
+  Let any browser on your network control this screen without the code: 'Разрешить любому браузеру в сети управлять этим экраном без кода'
   Let's take a quick tour so you can find things fast.: 'Давайте устроим краткий тур, чтобы вы могли быстро находить всё нужное.'
   Level: Уровень
   Leveling Gantry...: Выравнивание портала...
@@ -4694,7 +4698,9 @@ translations:
   Turn Endless Spool on, then set the Backup Gate: 'Включите бесконечную катушку, затем задайте резервный шлюз'
   'Turn LED off when the print ends': 'Выключать светодиод по окончании печати'
   Turn Off: Выключить
+  Turn Off Code: 'Отключить код'
   Turn Off LEDs: "Выключить LED"
+  Turn Off Pairing Code?: 'Отключить код сопряжения?'
   Turn Off Toolhead LED: "Выключить LED печатающей головки"
   Turn Off WiFi?: Выключить WiFi?
   Turn On: Включить
@@ -4706,6 +4712,7 @@ translations:
   Turn on the lights your light buttons control: Включает свет, которым управляют кнопки света
   Turn the extruder heater off after a load or unload finishes: Выключать нагреватель экструдера после загрузки или выгрузки
   Turn the nozzle heater off first: Сначала выключите нагреватель сопла
+  Turn the pairing code off on the printer's own screen.: 'Отключите код сопряжения на экране самого принтера.'
   Turn the picture to match how the screen is mounted. Applies after restart.: Поворачивает изображение в соответствии с положением экрана. Применяется после перезапуска.
   Turn the printer's lights on or off: Включить или выключить подсветку
   Type: Тип

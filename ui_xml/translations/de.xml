@@ -329,6 +329,7 @@
   <translation tag="Anonymous stats — no personal data, ever." de="Anonyme Statistiken — niemals persönliche Daten."/>
   <translation tag="Anonymous usage statistics" de="Anonyme Nutzungsstatistiken"/>
   <translation tag="Any notes..." de="Notizen..."/>
+  <translation tag="Anyone who can reach this printer on your network will be able to control its screen from a web browser, without entering a code." de="Jeder, der diesen Drucker in Ihrem Netzwerk erreichen kann, kann seinen Bildschirm dann ohne Code über einen Webbrowser steuern."/>
   <translation tag="App Background" de="App-Hintergrund"/>
   <translation tag="App startup encountered an error. Some features may be unavailable." de="Beim Starten der App ist ein Fehler aufgetreten. Einige Funktionen sind möglicherweise nicht verfügbar."/>
   <translation tag="Appearance" de="Darstellung"/>
@@ -898,6 +899,7 @@
   <translation tag="Context" de="Kontext"/>
   <translation tag="Continue" de="Fortfahren"/>
   <translation tag="Continues from {} on runout" de="Bei Auslauf weiter mit {}"/>
+  <translation tag="Control Without Pairing Code" de="Steuern ohne Kopplungscode"/>
   <translation tag="Control optional print start features" de="Optionale Druckstartfunktionen steuern"/>
   <translation tag="Control power relays and smart outlets" de="Relais und smarte Steckdosen steuern"/>
   <translation tag="Controllable Fans" de="Steuerbare Lüfter"/>
@@ -2051,6 +2053,7 @@
   <translation tag="Length of the cooling tube section" de="Länge des Kühlrohrabschnitts"/>
   <translation tag="Length:" de="Länge:"/>
   <translation tag="Let a browser tap and drag on this screen" de="Einem Browser erlauben, auf diesem Bildschirm zu tippen und zu ziehen"/>
+  <translation tag="Let any browser on your network control this screen without the code" de="Jedem Browser im Netzwerk erlauben, diesen Bildschirm ohne Code zu steuern"/>
   <translation tag="Let&apos;s take a quick tour so you can find things fast." de="Machen wir einen kurzen Rundgang, damit Sie sich schnell zurechtfinden."/>
   <translation tag="Level" de="Stufe"/>
   <translation tag="Leveling Gantry..." de="Gantry nivellieren..."/>
@@ -4230,7 +4233,9 @@
   <translation tag="Turn Endless Spool on, then set the Backup Gate" de="Aktivieren Sie die Endlosspule und legen Sie dann das Backup-Gate fest"/>
   <translation tag="Turn LED off when the print ends" de="LED am Druckende ausschalten"/>
   <translation tag="Turn Off" de="Ausschalten"/>
+  <translation tag="Turn Off Code" de="Code ausschalten"/>
   <translation tag="Turn Off LEDs" de="LEDs ausschalten"/>
+  <translation tag="Turn Off Pairing Code?" de="Kopplungscode ausschalten?"/>
   <translation tag="Turn Off Toolhead LED" de="Werkzeugkopf-LED ausschalten"/>
   <translation tag="Turn Off WiFi?" de="WiFi ausschalten?"/>
   <translation tag="Turn On" de="Einschalten"/>
@@ -4242,6 +4247,7 @@
   <translation tag="Turn on the lights your light buttons control" de="Schaltet die Lichter ein, die Ihre Lichttasten steuern"/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" de="Extruder-Heizung nach Laden oder Entladen ausschalten"/>
   <translation tag="Turn the nozzle heater off first" de="Schalten Sie zuerst die Düsenheizung aus"/>
+  <translation tag="Turn the pairing code off on the printer&apos;s own screen." de="Schalten Sie den Kopplungscode am Bildschirm des Druckers selbst aus."/>
   <translation tag="Turn the picture to match how the screen is mounted. Applies after restart." de="Dreht das Bild passend zur Einbaulage des Bildschirms. Wird nach einem Neustart wirksam."/>
   <translation tag="Turn the printer&apos;s lights on or off" de="Druckerlicht ein- oder ausschalten"/>
   <translation tag="Type" de="Typ"/>

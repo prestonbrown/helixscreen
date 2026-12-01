@@ -67,6 +67,7 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
     }
     cfg_ = cfg;
     control_allowed_.store(cfg.control_allowed);
+    pairing_required_.store(cfg.pairing_required);
     const SnapshotRateCap cap = snapshot_rate_cap(remote_screen_host_is_constrained());
 
     int port = 0;
@@ -124,10 +125,14 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
 
     impl->router.GET("/info", [this](HttpRequest* req, HttpResponse* resp) {
         const auto [w, h] = store_->frame_size();
+        const TouchPairing pairing = request_pairing(req);
         nlohmann::json j = {{"w", w},
                             {"h", h},
                             {"control", control_allowed_.load()},
-                            {"paired", request_paired(req)}};
+                            {"paired", pairing == TouchPairing::Paired}};
+        if (pairing == TouchPairing::HostNotAllowed) {
+            j["reason"] = kHostNotAllowedReason;
+        }
         resp->headers["Cache-Control"] = "no-store";
         resp->content_type = APPLICATION_JSON;
         resp->body = json_util::safe_dump(j);
@@ -138,7 +143,19 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
         const TouchGate gate = check_touch_request(
             control_allowed_.load(), cfg_.lan_mode, req->GetHeader("Content-Type"),
             req->GetHeader("X-Helix-Touch"), req->GetHeader("Origin"), req->GetHeader("Host"),
-            forwarded_host(cfg_.lan_mode, req), request_paired(req));
+            forwarded_host(cfg_.lan_mode, req), request_pairing(req));
+        if (gate == TouchGate::HostNotAllowed) {
+            spdlog::debug("[RemoteScreen] touch refused: Host {} is not this device's address",
+                          req->GetHeader("Host"));
+            resp->content_type = APPLICATION_JSON;
+            resp->body = json_util::safe_dump(nlohmann::json{
+                {"reason", kHostNotAllowedReason},
+                {"message", "Pairing is off on this printer, so it accepts control only from a "
+                            "page opened by its IP address or " +
+                                cfg_.device_hostname.substr(0, cfg_.device_hostname.find('.')) +
+                                ".local."}});
+            return static_cast<int>(HTTP_STATUS_FORBIDDEN);
+        }
         if (gate != TouchGate::Allowed) {
             spdlog::debug("[RemoteScreen] touch refused ({})", static_cast<int>(gate));
             return static_cast<int>(gate == TouchGate::NotPaired ? HTTP_STATUS_UNAUTHORIZED
@@ -159,10 +176,10 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
 
     impl->router.POST("/pair", [this](HttpRequest* req, HttpResponse* resp) {
         // The same cross-site rules as touch; pairing itself is what this grants.
-        const TouchGate gate =
-            check_touch_request(control_allowed_.load(), false, req->GetHeader("Content-Type"),
-                                req->GetHeader("X-Helix-Touch"), req->GetHeader("Origin"),
-                                req->GetHeader("Host"), forwarded_host(cfg_.lan_mode, req), false);
+        const TouchGate gate = check_touch_request(
+            control_allowed_.load(), false, req->GetHeader("Content-Type"),
+            req->GetHeader("X-Helix-Touch"), req->GetHeader("Origin"), req->GetHeader("Host"),
+            forwarded_host(cfg_.lan_mode, req), TouchPairing::NotPaired);
         if (gate != TouchGate::Allowed || !hooks_.pairing) {
             return static_cast<int>(HTTP_STATUS_FORBIDDEN);
         }
@@ -294,11 +311,14 @@ void ScreenHttpServer::run_streams(Impl* impl, SnapshotRateCap cap) {
     }
 }
 
-bool ScreenHttpServer::request_paired(HttpRequest* req) const {
+TouchPairing ScreenHttpServer::request_pairing(HttpRequest* req) const {
     if (!cfg_.lan_mode) {
-        return true;
+        return TouchPairing::Paired;
     }
-    return hooks_.pairing && hooks_.pairing->is_paired(req->GetHeader(kPairHeaderName));
+    const bool token_paired =
+        hooks_.pairing && hooks_.pairing->is_paired(req->GetHeader(kPairHeaderName));
+    return touch_pairing(pairing_required_.load(), token_paired, req->GetHeader("Host"),
+                         cfg_.device_hostname);
 }
 
 int ScreenHttpServer::port() const {
@@ -307,6 +327,10 @@ int ScreenHttpServer::port() const {
 
 void ScreenHttpServer::set_control_allowed(bool allowed) {
     control_allowed_.store(allowed);
+}
+
+void ScreenHttpServer::set_pairing_required(bool required) {
+    pairing_required_.store(required);
 }
 
 } // namespace helix

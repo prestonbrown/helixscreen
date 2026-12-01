@@ -7,6 +7,7 @@
 // app's own HTTP servers. libhv's requests:: client starts event-loop threads that
 // outlive a test; this one is a connect, a send and a read to EOF.
 
+#include <algorithm>
 #include <arpa/inet.h>
 #include <cctype>
 #include <cstdlib>
@@ -49,8 +50,14 @@ inline RawHttpReply raw_http(int port, const std::string& method, const std::str
     addr.sin_port = htons(static_cast<uint16_t>(port));
     REQUIRE(::connect(fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == 0);
 
-    std::string req =
-        method + " " + path + " HTTP/1.0\r\nHost: 127.0.0.1:" + std::to_string(port) + "\r\n";
+    // A Host among @p headers replaces the loopback one, as a rebound name would.
+    const bool own_host = std::any_of(headers.begin(), headers.end(), [](const auto& h) {
+        return raw_http_lower(h.first) == "host";
+    });
+    std::string req = method + " " + path + " HTTP/1.0\r\n";
+    if (!own_host) {
+        req += "Host: 127.0.0.1:" + std::to_string(port) + "\r\n";
+    }
     for (const auto& [name, value] : headers) {
         req += name + ": " + value + "\r\n";
     }

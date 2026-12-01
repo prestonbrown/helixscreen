@@ -5,11 +5,59 @@
 
 #include "ui_callback_helpers.h"
 #include "ui_modal.h"
+#include "ui_toast_manager.h"
 
 #include "remote_screen_settings_manager.h"
 #include "screen_secrets.h"
 
+#include <spdlog/spdlog.h>
+
 namespace helix::settings {
+
+namespace {
+
+/// Refuses, and republishes off, when the tap came from a browser: a paired browser
+/// must never open control to everyone. True when the request may go on.
+bool pairing_off_tap_is_local() {
+    auto& settings = RemoteScreenSettingsManager::instance();
+    if (!settings.input_is_remote()) {
+        return true;
+    }
+    spdlog::warn("[ScreenSharing] Turning the pairing code off from a browser refused");
+    settings.set_pairing_off(false);
+    ToastManager::instance().show(ToastSeverity::WARNING,
+                                  lv_tr("Turn the pairing code off on the printer's own screen."));
+    return false;
+}
+
+void on_pairing_off_requested(bool off) {
+    auto& settings = RemoteScreenSettingsManager::instance();
+    if (!off) {
+        settings.set_pairing_off(false);
+        return;
+    }
+    if (!pairing_off_tap_is_local()) {
+        return;
+    }
+    // The toggle shows on until the user answers; every way out but Confirm puts it back.
+    auto keep_pairing = [] { RemoteScreenSettingsManager::instance().set_pairing_off(false); };
+    helix::ui::ConfirmOptions options;
+    options.on_cancel = keep_pairing;
+    options.on_dismiss = keep_pairing;
+    helix::ui::modal_confirm(
+        lv_tr("Turn Off Pairing Code?"),
+        lv_tr("Anyone who can reach this printer on your network will be able to control its "
+              "screen from a web browser, without entering a code."),
+        ModalSeverity::Warning, lv_tr("Turn Off Code"),
+        [] {
+            if (pairing_off_tap_is_local()) {
+                RemoteScreenSettingsManager::instance().set_pairing_off(true);
+            }
+        },
+        options);
+}
+
+} // namespace
 
 lv_obj_t* ScreenSharingSettingsOverlay::create(lv_obj_t* parent) {
     lv_obj_t* root = OverlayBase::create(parent);
@@ -36,6 +84,8 @@ void ScreenSharingSettingsOverlay::register_callbacks() {
          [](lv_event_t* e) {
              RemoteScreenSettingsManager::instance().set_control(helix::ui::event_checked(e));
          }},
+        {"on_remote_pairing_off_changed",
+         [](lv_event_t* e) { on_pairing_off_requested(helix::ui::event_checked(e)); }},
         {"on_remote_forget_clicked",
          [](lv_event_t*) {
              helix::ui::modal_confirm(

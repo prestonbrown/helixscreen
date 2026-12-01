@@ -354,6 +354,8 @@ translations:
   Anonymous stats — no personal data, ever.: Anonymous stats — no personal data, ever.
   Anonymous usage statistics: Anonymous usage statistics
   Any notes...: Any notes...
+  ? Anyone who can reach this printer on your network will be able to control its screen from a web browser, without entering a code.
+  : Anyone who can reach this printer on your network will be able to control its screen from a web browser, without entering a code.
   App Background: App Background
   App startup encountered an error. Some features may be unavailable.: App startup
     encountered an error. Some features may be unavailable.
@@ -967,6 +969,7 @@ translations:
   Context: Context
   Continue: Continue
   Continues from {} on runout: Continues from {} on runout
+  Control Without Pairing Code: Control Without Pairing Code
   Control optional print start features: Control optional print start features
   Control power relays and smart outlets: Control power relays and smart outlets
   Controllable Fans: Controllable Fans
@@ -2209,6 +2212,7 @@ translations:
   Length of the cooling tube section: Length of the cooling tube section
   'Length:': 'Length:'
   Let a browser tap and drag on this screen: Let a browser tap and drag on this screen
+  Let any browser on your network control this screen without the code: Let any browser on your network control this screen without the code
   Let's take a quick tour so you can find things fast.: Let's take a quick tour so you can find things fast.
   Level: Level
   Leveling Gantry...: Leveling Gantry...
@@ -4552,7 +4556,9 @@ translations:
   Turn Endless Spool on, then set the Backup Gate: Turn Endless Spool on, then set the Backup Gate
   'Turn LED off when the print ends': 'Turn LED off when the print ends'
   Turn Off: Turn Off
+  Turn Off Code: Turn Off Code
   Turn Off LEDs: Turn Off LEDs
+  Turn Off Pairing Code?: Turn Off Pairing Code?
   Turn Off Toolhead LED: Turn Off Toolhead LED
   Turn Off WiFi?: Turn Off WiFi?
   Turn On: Turn On
@@ -4564,6 +4570,7 @@ translations:
   Turn on the lights your light buttons control: Turn on the lights your light buttons control
   Turn the extruder heater off after a load or unload finishes: Turn the extruder heater off after a load or unload finishes
   Turn the nozzle heater off first: Turn the nozzle heater off first
+  Turn the pairing code off on the printer's own screen.: Turn the pairing code off on the printer's own screen.
   Turn the picture to match how the screen is mounted. Applies after restart.: Turn the picture to match how the screen is mounted. Applies after restart.
   Turn the printer's lights on or off: Turn the printer's lights on or off
   Type: Type

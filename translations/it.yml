@@ -360,6 +360,8 @@ translations:
   Anonymous stats — no personal data, ever.: Statistiche anonime — mai dati personali.
   Anonymous usage statistics: Statistiche di utilizzo anonime
   Any notes...: Note...
+  ? Anyone who can reach this printer on your network will be able to control its screen from a web browser, without entering a code.
+  : 'Chiunque possa raggiungere questa stampante sulla tua rete potrà controllarne lo schermo da un browser web, senza inserire un codice.'
   App Background: Sfondo applicazione
   App startup encountered an error. Some features may be unavailable.: Si è verificato
     un errore all'avvio dell'app. Alcune funzioni potrebbero non essere disponibili.
@@ -986,6 +988,7 @@ translations:
   Context: Contesto
   Continue: Continua
   Continues from {} on runout: 'All''esaurimento continua da {}'
+  Control Without Pairing Code: 'Controllo senza codice di abbinamento'
   Control optional print start features: Controlla funzionalità opzionali avvio stampa
   Control power relays and smart outlets: Controlla relè e prese intelligenti
   Controllable Fans: Ventilatori controllabili
@@ -2263,6 +2266,7 @@ translations:
   Length of the cooling tube section: 'Lunghezza della sezione del tubo di raffreddamento'
   'Length:': 'Lunghezza:'
   Let a browser tap and drag on this screen: 'Consenti a un browser di toccare e trascinare su questo schermo'
+  Let any browser on your network control this screen without the code: 'Consenti a qualsiasi browser della rete di controllare questo schermo senza il codice'
   Let's take a quick tour so you can find things fast.: Facciamo un rapido tour così potrai trovare tutto velocemente.
   Level: Livello
   Leveling Gantry...: Livellamento gantry...
@@ -4650,7 +4654,9 @@ translations:
   Turn Endless Spool on, then set the Backup Gate: 'Attiva la bobina infinita, poi imposta il Gate di riserva'
   'Turn LED off when the print ends': 'Spegni il LED a fine stampa'
   Turn Off: Spegni
+  Turn Off Code: 'Disattiva codice'
   Turn Off LEDs: "Spegni i LED"
+  Turn Off Pairing Code?: 'Disattivare il codice di abbinamento?'
   Turn Off Toolhead LED: "Spegni il LED della testina"
   Turn Off WiFi?: Disattivare il WiFi?
   Turn On: Accendi
@@ -4662,6 +4668,7 @@ translations:
   Turn on the lights your light buttons control: Accende le luci controllate dai pulsanti luce
   Turn the extruder heater off after a load or unload finishes: Spegni il riscaldatore dell'estrusore al termine di un caricamento o scaricamento
   Turn the nozzle heater off first: Spegni prima il riscaldatore dell'ugello
+  Turn the pairing code off on the printer's own screen.: 'Disattiva il codice di abbinamento dallo schermo della stampante stessa.'
   Turn the picture to match how the screen is mounted. Applies after restart.: Ruota l'immagine in base a come è montato lo schermo. Ha effetto dopo il riavvio.
   Turn the printer's lights on or off: Accendi o spegni le luci
   Type: Tipo

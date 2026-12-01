@@ -342,6 +342,8 @@ translations:
   Anonymous stats — no personal data, ever.: 匿名の統計情報 — 個人データは一切収集しません。
   Anonymous usage statistics: 匿名の使用統計
   Any notes...: メモ...
+  ? Anyone who can reach this printer on your network will be able to control its screen from a web browser, without entering a code.
+  : 'ネットワーク上でこのプリンターにアクセスできる人はだれでも、コードを入力せずにWebブラウザからこの画面を操作できるようになります。'
   App Background: アプリ背景
   App startup encountered an error. Some features may be unavailable.: アプリの起動中にエラーが発生しました。一部の機能が利用できない場合があります。
   Appearance: 外観
@@ -925,6 +927,7 @@ translations:
   Context: コンテキスト
   Continue: 続行
   Continues from {} on runout: 'フィラメント切れ時は{}から続行'
+  Control Without Pairing Code: 'ペアリングコードなしで操作'
   Control optional print start features: オプションの印刷開始機能を制御
   Control power relays and smart outlets: 電源リレーとスマートコンセントを制御
   Controllable Fans: 制御可能なファン
@@ -2146,6 +2149,7 @@ translations:
   Length of the cooling tube section: '冷却チューブ区間の長さ'
   'Length:': '長さ:'
   Let a browser tap and drag on this screen: 'ブラウザからこの画面のタップとドラッグを許可'
+  Let any browser on your network control this screen without the code: 'ネットワーク上のどのブラウザからもコードなしでこの画面を操作できるようにする'
   Let's take a quick tour so you can find things fast.: 機能をすぐに見つけられるよう、簡単なツアーを始めましょう。
   Level: レベル
   Leveling Gantry...: ガントリーレベリング中...
@@ -4411,7 +4415,9 @@ translations:
   Turn Endless Spool on, then set the Backup Gate: 'エンドレススプールを有効にしてから、バックアップゲートを設定してください'
   'Turn LED off when the print ends': '印刷終了時に LED を消灯'
   Turn Off: オフにする
+  Turn Off Code: 'コードをオフにする'
   Turn Off LEDs: "LEDを消灯"
+  Turn Off Pairing Code?: 'ペアリングコードをオフにしますか？'
   Turn Off Toolhead LED: "ツールヘッドLEDを消灯"
   Turn Off WiFi?: WiFiをオフにしますか？
   Turn On: オンにする
@@ -4423,6 +4429,7 @@ translations:
   Turn on the lights your light buttons control: ライトボタンが操作するライトを点灯します
   Turn the extruder heater off after a load or unload finishes: 装填または排出の完了後にエクストルーダーヒーターをオフにします
   Turn the nozzle heater off first: 先にノズルヒーターをオフにしてください
+  Turn the pairing code off on the printer's own screen.: 'ペアリングコードはプリンター本体の画面でオフにしてください。'
   Turn the picture to match how the screen is mounted. Applies after restart.: 画面の取り付け向きに合わせて表示を回転します。再起動後に適用されます。
   Turn the printer's lights on or off: プリンターのライトをオン/オフ
   Type: タイプ

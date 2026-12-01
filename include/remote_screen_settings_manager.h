@@ -22,7 +22,8 @@ constexpr int kRemoteScreenDefaultPort = 7130;
  * Two opt-ins, both off by default: share the screen (view), then let a browser
  * drive it (control). Control is only ever on while view is. A third choice, on by
  * default, lists the shared screen among Moonraker's webcams for Mainsail and Fluidd.
- * All three belong to the active printer: a switch reloads them from its config.
+ * A fourth, off by default, lets control go without the pairing code.
+ * All four belong to the active printer: a switch reloads them from its config.
  */
 class RemoteScreenSettingsManager {
   public:
@@ -55,6 +56,22 @@ class RemoteScreenSettingsManager {
         return settings_.get_bool(Key::Webcam);
     }
     void set_webcam(bool webcam);
+
+    /// Whether a browser may control the screen without the pairing code (#2231). Off by
+    /// default; turned on only from the device's own touchscreen, after a confirmation.
+    /// Kept while sharing is off, when nothing is exposed.
+    bool get_pairing_off() const {
+        return settings_.get_bool(Key::PairingOff);
+    }
+    void set_pairing_off(bool off);
+
+    /// Whether the input event being handled came from a browser or `ctl` rather than the
+    /// device's own touchscreen. The screen server's owner installs the check; without one
+    /// (the firmware build has no server) nothing is remote.
+    bool input_is_remote() const;
+    void set_remote_input_check(std::function<bool()> check) {
+        remote_input_check_ = std::move(check);
+    }
 
     /// Re-read view, control and webcam for the active printer, then tell the printer
     /// handler. Runs on every printer switch, while the previous printer is still connected.
@@ -114,12 +131,15 @@ class RemoteScreenSettingsManager {
     lv_subject_t* subject_webcam() {
         return settings_.subject(Key::Webcam);
     }
+    lv_subject_t* subject_pairing_off() {
+        return settings_.subject(Key::PairingOff);
+    }
 
   private:
     RemoteScreenSettingsManager();
     ~RemoteScreenSettingsManager() = default;
 
-    enum class Key : uint8_t { Enabled, Control, Webcam, COUNT };
+    enum class Key : uint8_t { Enabled, Control, Webcam, PairingOff, COUNT };
 
     SubjectManager subjects_;
     settings::PersistedSettings<Key, static_cast<size_t>(Key::COUNT)> settings_;
@@ -130,6 +150,7 @@ class RemoteScreenSettingsManager {
     std::function<void()> change_handler_;
     std::function<void()> printer_handler_;
     std::function<void()> forget_handler_;
+    std::function<bool()> remote_input_check_;
     lv_subject_t available_subject_{};
     lv_subject_t lan_mode_subject_{};
     lv_subject_t control_active_subject_{};

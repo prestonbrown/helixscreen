@@ -98,7 +98,78 @@ TEST_CASE_METHOD(LVGLTestFixture, "settings: defaults are off, port 7130",
     m.init_subjects();
     CHECK_FALSE(m.get_enabled());
     CHECK_FALSE(m.get_control());
+    CHECK_FALSE(m.get_pairing_off());
     CHECK(m.get_port() == 7130);
+}
+
+TEST_CASE_METHOD(RemoteScreenFixture,
+                 "settings: pairing off belongs to the printer it was turned off for",
+                 "[remote_screen][settings][pairing_off]") {
+    auto& m = RemoteScreenSettingsManager::instance();
+    m.set_pairing_off(true);
+    Config* config = Config::get_instance();
+    CHECK(config->get<bool>(config->df() + "remote_screen/pairing_off", false));
+    switch_to(kOtherPrinter);
+    CHECK_FALSE(m.get_pairing_off());
+    switch_to(kPrinter);
+    CHECK(m.get_pairing_off());
+}
+
+TEST_CASE_METHOD(RemoteScreenFixture,
+                 "service: turning pairing off reaches the running server, tokens kept",
+                 "[remote_screen][settings][pairing_off]") {
+    auto& svc = RemoteScreenService::instance();
+    auto& m = RemoteScreenSettingsManager::instance();
+    const std::string kept = "0123456789abcdef0123456789abcdef";
+    Config::get_instance()->set<nlohmann::json>("/remote_screen/paired_tokens",
+                                                nlohmann::json::array({kept}));
+    svc.init(nullptr);
+    m.set_enabled(true);
+    m.set_control(true);
+    REQUIRE(svc.running());
+    helix::ui::UpdateQueue::instance().drain();
+    auto paired = [&](const std::string& token) {
+        std::vector<std::pair<std::string, std::string>> h;
+        if (!token.empty()) {
+            h.push_back({"X-Helix-Pair", token});
+        }
+        auto r = helix::test::raw_http(svc.port(), "GET", "/info", h);
+        return nlohmann::json::parse(r.body, nullptr, false).value("paired", false);
+    };
+    REQUIRE_FALSE(paired(""));
+    REQUIRE(paired(kept));
+
+    m.set_pairing_off(true);
+    CHECK(paired(""));
+    m.set_pairing_off(false);
+    CHECK_FALSE(paired(""));
+    // The browser paired before still is.
+    CHECK(paired(kept));
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(m.get_paired_tokens() == std::vector<std::string>{kept});
+}
+
+TEST_CASE_METHOD(RemoteScreenFixture, "service: no request to the screen server turns pairing off",
+                 "[remote_screen][settings][pairing_off]") {
+    auto& svc = RemoteScreenService::instance();
+    auto& m = RemoteScreenSettingsManager::instance();
+    svc.init(nullptr);
+    m.set_enabled(true);
+    m.set_control(true);
+    REQUIRE(svc.running());
+    const std::vector<std::pair<std::string, std::string>> h = {
+        {"Content-Type", "application/json"}, {"X-Helix-Touch", "1"}};
+    const std::string body =
+        R"({"pairing_off":true,"remote_screen/pairing_off":true,"code":"000000"})";
+    for (const char* path : {"/", "/info", "/pair", "/touch", "/settings", "/pairing_off",
+                             "/remote_screen/pairing_off", "/setup/api/settings"}) {
+        CAPTURE(path);
+        for (const char* method : {"GET", "POST", "PUT"}) {
+            helix::test::raw_http(svc.port(), method, path, h, body);
+        }
+    }
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK_FALSE(m.get_pairing_off());
 }
 
 TEST_CASE_METHOD(RemoteScreenFixture, "settings: control cannot be on while view is off",

@@ -35,20 +35,12 @@ bool is_loopback_literal(std::string_view host) {
     return h == "localhost" || h == "127.0.0.1" || h == "::1";
 }
 
-#if defined(HELIX_PLATFORM_ESP32)
-// IDF has no gethostname(). A firmware panel is never the machine klipper runs
-// on, so co-location is false there by construction rather than by measurement.
-bool matches_own_hostname(std::string_view) {
-    return false;
-}
-#else
+// IDF has no gethostname(), so local_hostname() is "" there: a firmware panel is
+// never the machine klipper runs on, so co-location is false by construction.
 bool matches_own_hostname(std::string_view host) {
-    char buf[256] = {};
-    if (gethostname(buf, sizeof(buf)) != 0)
-        return false;
-    return helix::text_io::to_lower(host) == helix::text_io::to_lower(buf);
+    const std::string own = helix::local_hostname();
+    return !own.empty() && helix::text_io::to_lower(host) == helix::text_io::to_lower(own);
 }
-#endif
 
 #if defined(HELIX_PLATFORM_ESP32)
 // newlib has no ifaddrs; a single-NIC firmware cannot be reached at one of its
@@ -94,6 +86,18 @@ bool matches_local_interface_ip(std::string_view host) {
 #endif
 
 } // namespace
+
+std::string local_hostname() {
+#if defined(HELIX_PLATFORM_ESP32)
+    return {};
+#else
+    char buf[256] = {};
+    if (gethostname(buf, sizeof(buf) - 1) != 0) {
+        return {};
+    }
+    return buf;
+#endif
+}
 
 bool is_moonraker_on_same_host(std::string_view host) {
     std::string key(host);

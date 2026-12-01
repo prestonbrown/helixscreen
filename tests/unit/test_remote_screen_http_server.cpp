@@ -207,7 +207,7 @@ struct ControlFixture {
     std::mutex touches_mutex;
     std::unique_ptr<ScreenHttpServer> server;
 
-    ControlFixture(bool control, bool lan_mode) {
+    ControlFixture(bool control, bool lan_mode, bool pairing_required = true) {
         if (lan_mode) {
             pairing = std::make_shared<PairingStore>("123456", std::vector<std::string>{},
                                                      PairingStore::Persist{});
@@ -227,6 +227,8 @@ struct ControlFixture {
         cfg.port = 0;
         cfg.control_allowed = control;
         cfg.lan_mode = lan_mode;
+        cfg.pairing_required = pairing_required;
+        cfg.device_hostname = "voron";
         REQUIRE(server->start(cfg));
         Frame frame(64, 48);
         store->on_frame(frame.f);
@@ -238,8 +240,12 @@ struct ControlFixture {
 
     helix::test::RawHttpReply touch(const std::string& body, bool header = true,
                                     const std::string& origin = "", const std::string& token = "",
-                                    const std::string& type = "application/json") {
+                                    const std::string& type = "application/json",
+                                    const std::string& host_header = "") {
         std::vector<std::pair<std::string, std::string>> h = {{"Content-Type", type}};
+        if (!host_header.empty()) {
+            h.push_back({"Host", host_header});
+        }
         if (header) {
             h.push_back({"X-Helix-Touch", "1"});
         }
@@ -336,6 +342,74 @@ TEST_CASE("http: pair returns a token that, sent as X-Helix-Pair, allows touch",
         raw_http(fx.server->port(), "GET", "/info", {{"X-Helix-Pair", token}}).body, nullptr,
         false);
     CHECK(paired_info["paired"] == true);
+}
+
+TEST_CASE("http: with pairing off, touch needs no token from the device's own address",
+          "[remote_screen][http][control][pairing_off]") {
+    ControlFixture fx(true, true, false);
+    // The test client's Host is 127.0.0.1:<port>, an IP literal.
+    CHECK(fx.touch(kDown, true, "http://" + fx.host()).status == 204);
+    CHECK(
+        fx.touch(kDown, true, "http://voron.local:7130", "", "application/json", "voron.local:7130")
+            .status == 204);
+    CHECK(fx.touch_count() == 2);
+    auto info =
+        nlohmann::json::parse(raw_http(fx.server->port(), "GET", "/info").body, nullptr, false);
+    CHECK(info["paired"] == true);
+    CHECK_FALSE(info.contains("reason"));
+}
+
+TEST_CASE("http: with pairing off, a DNS-rebound Host is refused with a reason",
+          "[remote_screen][http][control][pairing_off]") {
+    ControlFixture fx(true, true, false);
+    // Same-origin after rebinding: Origin matches Host, and every header the page wants
+    // is set, X-Forwarded-Host naming the printer included.
+    const std::vector<std::pair<std::string, std::string>> h = {
+        {"Host", "evil.example:7130"},        {"Origin", "http://evil.example:7130"},
+        {"Content-Type", "application/json"}, {"X-Helix-Touch", "1"},
+        {"X-Forwarded-Host", "voron.local"},  {"Forwarded", "host=192.168.1.9"}};
+    auto r = raw_http(fx.server->port(), "POST", "/touch", h, kDown);
+    CHECK(r.status == 403);
+    auto body = nlohmann::json::parse(r.body, nullptr, false);
+    REQUIRE(body.is_object());
+    CHECK(body.value("reason", "") == "host_not_allowed");
+    CHECK_THAT(body.value("message", ""), Catch::Matchers::ContainsSubstring("voron.local"));
+    CHECK(fx.touch_count() == 0);
+
+    auto info = nlohmann::json::parse(
+        raw_http(fx.server->port(), "GET", "/info", {{"Host", "evil.example:7130"}}).body, nullptr,
+        false);
+    CHECK(info["paired"] == false);
+    CHECK(info.value("reason", "") == "host_not_allowed");
+}
+
+TEST_CASE("http: with pairing off, the cross-site checks still refuse",
+          "[remote_screen][http][control][pairing_off]") {
+    ControlFixture fx(true, true, false);
+    CHECK(fx.touch(kDown, true, "http://evil.example").status == 403);
+    CHECK(fx.touch(kDown, false).status == 403);
+    CHECK(fx.touch(kDown, true, "", "", "text/plain").status == 403);
+    CHECK(fx.touch_count() == 0);
+}
+
+TEST_CASE("http: a paired browser keeps control on any Host with pairing off",
+          "[remote_screen][http][control][pairing_off]") {
+    ControlFixture fx(true, true, false);
+    std::string token;
+    REQUIRE(fx.pairing->try_pair("123456", token) == PairingStore::PairResult::Paired);
+    CHECK(fx.touch(kDown, true, "http://printer.home.arpa", token, "application/json",
+                   "printer.home.arpa")
+              .status == 204);
+}
+
+TEST_CASE("http: turning pairing back on takes effect on the next request",
+          "[remote_screen][http][control][pairing_off]") {
+    ControlFixture fx(true, true, false);
+    CHECK(fx.touch(kDown).status == 204);
+    fx.server->set_pairing_required(true);
+    CHECK(fx.touch(kDown).status == 401);
+    fx.server->set_pairing_required(false);
+    CHECK(fx.touch(kDown).status == 204);
 }
 
 TEST_CASE("http: pairing past the attempt limit is 429 with Retry-After",
