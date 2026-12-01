@@ -180,6 +180,8 @@ TEST_CASE_METHOD(AutoMatchFixture,
 TEST_CASE_METHOD(AutoMatchFixture,
                  "PrintSelectDetailView::effective_auto_match: editable backend honors the setting",
                  "[auto_match][print_select][detail_view][ams]") {
+    // The pre-print route's hold must not spill onto table-writing backends: they follow the
+    // setting. A hold written one level up (inside can_remap, or as a blanket pin) fails here.
     helix::ui::PrintSelectDetailView view;
     install_backend(Shape::Persistent);
 

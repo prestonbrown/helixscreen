@@ -253,7 +253,7 @@ TEST_CASE_METHOD(PrintCompletionTestFixture,
 
 TEST_CASE_METHOD(PrintCompletionTestFixture,
                  "PrintCompletion: connecting mid-print does NOT trigger on first PRINTING update",
-                 "[print_completion][startup]") {
+                 "[print_completion][startup][no_trigger]") {
     // The scenario:
     // 1. HelixScreen starts while printer is already printing
     // 2. First status update shows PRINTING

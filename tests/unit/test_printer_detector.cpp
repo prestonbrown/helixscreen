@@ -130,127 +130,134 @@ TEST_CASE_METHOD(PrinterDetectorFixture, "PrinterDetector: corpus rows detect th
         return s.find(part) != std::string::npos;
     };
     REQUIRE_FALSE(corpus.empty());
-    helix::test::SampleChecks samples;
-    std::size_t expected_checks = 0;
     for (const auto& row : corpus) {
         const std::string name = row.at("name").get<std::string>();
-        const PrinterHardwareData hardware = row.contains("capture")
-                                                 ? printer_capture(row.at("capture"))
-                                                 : hardware_from_json(row.at("hardware"), name);
-        auto result = PrinterDetector::detect(hardware);
-        const std::string label = "row '" + name + "' detected " + result.type_name +
-                                  " confidence " + std::to_string(result.confidence) +
-                                  " runner-up " + result.runner_up_type_name + " " +
-                                  std::to_string(result.runner_up_confidence) + " margin " +
-                                  std::to_string(result.margin()) + " tied " +
-                                  std::to_string(result.tied_count) + " reason: " + result.reason;
+        // One section per row: a bad row reports on its own and the rows after it still run.
+        DYNAMIC_SECTION(name) {
+            helix::test::SampleChecks samples;
+            std::size_t expected_checks = 0;
+            const PrinterHardwareData hardware = row.contains("capture")
+                                                     ? printer_capture(row.at("capture"))
+                                                     : hardware_from_json(row.at("hardware"), name);
+            auto result = PrinterDetector::detect(hardware);
+            const std::string label =
+                "row '" + name + "' detected " + result.type_name + " confidence " +
+                std::to_string(result.confidence) + " runner-up " + result.runner_up_type_name +
+                " " + std::to_string(result.runner_up_confidence) + " margin " +
+                std::to_string(result.margin()) + " tied " + std::to_string(result.tied_count) +
+                " reason: " + result.reason;
 
-        // "expect": identified outright as this model.
-        if (row.contains("expect")) {
-            expected_checks += 3;
-            SAMPLE_CHECK(samples, result.detected(), label);
-            SAMPLE_CHECK(samples, result.type_name == row.at("expect").get<std::string>(), label);
-            SAMPLE_CHECK(samples, result.margin() >= PrinterDetector::kDetectMinMargin, label);
-        }
-        if (row.value("detected", false)) {
-            ++expected_checks;
-            SAMPLE_CHECK(samples, result.detected(), label);
-        }
-        if (row.value("none", false)) {
-            ++expected_checks;
-            SAMPLE_CHECK_FALSE(samples, result.detected(), label);
-        }
-        if (row.contains("type_name")) {
-            ++expected_checks;
-            SAMPLE_CHECK(samples, result.type_name == row.at("type_name").get<std::string>(),
-                         label);
-        }
-        if (row.contains("confidence")) {
-            ++expected_checks;
-            SAMPLE_CHECK(samples, result.confidence == row.at("confidence").get<int>(), label);
-        }
-        if (row.contains("confidence_below")) {
-            ++expected_checks;
-            SAMPLE_CHECK(samples, result.confidence < row.at("confidence_below").get<int>(), label);
-        }
-        // "family" / "runner_family": the winner or runner-up is SOME model
-        // of that family; "tie": nothing separates it from the runner-up.
-        if (row.contains("family")) {
-            ++expected_checks;
-            SAMPLE_CHECK(samples,
-                         starts_with(result.type_name, row.at("family").get<std::string>()), label);
-        }
-        if (row.contains("runner_family")) {
-            ++expected_checks;
-            SAMPLE_CHECK(
-                samples,
-                starts_with(result.runner_up_type_name, row.at("runner_family").get<std::string>()),
-                label);
-        }
-        if (row.contains("runner_up")) {
-            ++expected_checks;
-            SAMPLE_CHECK(samples,
-                         result.runner_up_type_name == row.at("runner_up").get<std::string>(),
-                         label);
-        }
-        if (row.value("tie", false)) {
-            ++expected_checks;
-            SAMPLE_CHECK(samples, result.margin() == 0, label);
-        }
-        if (row.value("tied", false)) {
-            ++expected_checks;
-            SAMPLE_CHECK(samples, result.tied_count > 1, label);
-        }
-        if (row.contains("margin_above")) {
-            ++expected_checks;
-            SAMPLE_CHECK(samples, result.margin() > row.at("margin_above").get<int>(), label);
-        }
-        if (row.contains("autosave")) {
-            ++expected_checks;
-            SAMPLE_CHECK(samples,
-                         PrinterDetector::meets_autosave_threshold(result) ==
-                             row.at("autosave").get<bool>(),
-                         label);
-        }
-        for (const auto& other : strings(row, "not")) {
-            ++expected_checks;
-            SAMPLE_CHECK(samples, result.type_name != other, label);
-        }
-        for (const auto& part : strings(row, "contains")) {
-            ++expected_checks;
-            SAMPLE_CHECK(samples, has(result.type_name, part), label);
-        }
-        for (const auto& part : strings(row, "not_contains")) {
-            ++expected_checks;
-            SAMPLE_CHECK_FALSE(samples, has(result.type_name, part), label);
-        }
-        for (const auto& part : strings(row, "runner_not_contains")) {
-            ++expected_checks;
-            SAMPLE_CHECK_FALSE(samples, has(result.runner_up_type_name, part), label);
-        }
-        if (row.contains("contains_any")) {
-            ++expected_checks;
-            const auto parts = strings(row, "contains_any");
-            SAMPLE_CHECK(
-                samples,
-                std::any_of(parts.begin(), parts.end(),
-                            [&](const std::string& p) { return has(result.type_name, p); }),
-                label);
-        }
-        if (row.contains("reason_any")) {
-            ++expected_checks;
-            const auto parts = strings(row, "reason_any");
-            SAMPLE_CHECK(samples,
-                         std::any_of(parts.begin(), parts.end(),
-                                     [&](const std::string& p) { return has(result.reason, p); }),
-                         label);
-        }
-        if (row.contains("preset")) {
-            ++expected_checks;
-            SAMPLE_CHECK(samples, result.preset == row.at("preset").get<std::string>(), label);
+            // "expect": identified outright as this model.
+            if (row.contains("expect")) {
+                expected_checks += 3;
+                SAMPLE_CHECK(samples, result.detected(), label);
+                SAMPLE_CHECK(samples, result.type_name == row.at("expect").get<std::string>(),
+                             label);
+                SAMPLE_CHECK(samples, result.margin() >= PrinterDetector::kDetectMinMargin, label);
+            }
+            if (row.value("detected", false)) {
+                ++expected_checks;
+                SAMPLE_CHECK(samples, result.detected(), label);
+            }
+            if (row.value("none", false)) {
+                ++expected_checks;
+                SAMPLE_CHECK_FALSE(samples, result.detected(), label);
+            }
+            if (row.contains("type_name")) {
+                ++expected_checks;
+                SAMPLE_CHECK(samples, result.type_name == row.at("type_name").get<std::string>(),
+                             label);
+            }
+            if (row.contains("confidence")) {
+                ++expected_checks;
+                SAMPLE_CHECK(samples, result.confidence == row.at("confidence").get<int>(), label);
+            }
+            if (row.contains("confidence_below")) {
+                ++expected_checks;
+                SAMPLE_CHECK(samples, result.confidence < row.at("confidence_below").get<int>(),
+                             label);
+            }
+            // "family" / "runner_family": the winner or runner-up is SOME model
+            // of that family; "tie": nothing separates it from the runner-up.
+            if (row.contains("family")) {
+                ++expected_checks;
+                SAMPLE_CHECK(samples,
+                             starts_with(result.type_name, row.at("family").get<std::string>()),
+                             label);
+            }
+            if (row.contains("runner_family")) {
+                ++expected_checks;
+                SAMPLE_CHECK(samples,
+                             starts_with(result.runner_up_type_name,
+                                         row.at("runner_family").get<std::string>()),
+                             label);
+            }
+            if (row.contains("runner_up")) {
+                ++expected_checks;
+                SAMPLE_CHECK(samples,
+                             result.runner_up_type_name == row.at("runner_up").get<std::string>(),
+                             label);
+            }
+            if (row.value("tie", false)) {
+                ++expected_checks;
+                SAMPLE_CHECK(samples, result.margin() == 0, label);
+            }
+            if (row.value("tied", false)) {
+                ++expected_checks;
+                SAMPLE_CHECK(samples, result.tied_count > 1, label);
+            }
+            if (row.contains("margin_above")) {
+                ++expected_checks;
+                SAMPLE_CHECK(samples, result.margin() > row.at("margin_above").get<int>(), label);
+            }
+            if (row.contains("autosave")) {
+                ++expected_checks;
+                SAMPLE_CHECK(samples,
+                             PrinterDetector::meets_autosave_threshold(result) ==
+                                 row.at("autosave").get<bool>(),
+                             label);
+            }
+            for (const auto& other : strings(row, "not")) {
+                ++expected_checks;
+                SAMPLE_CHECK(samples, result.type_name != other, label);
+            }
+            for (const auto& part : strings(row, "contains")) {
+                ++expected_checks;
+                SAMPLE_CHECK(samples, has(result.type_name, part), label);
+            }
+            for (const auto& part : strings(row, "not_contains")) {
+                ++expected_checks;
+                SAMPLE_CHECK_FALSE(samples, has(result.type_name, part), label);
+            }
+            for (const auto& part : strings(row, "runner_not_contains")) {
+                ++expected_checks;
+                SAMPLE_CHECK_FALSE(samples, has(result.runner_up_type_name, part), label);
+            }
+            if (row.contains("contains_any")) {
+                ++expected_checks;
+                const auto parts = strings(row, "contains_any");
+                SAMPLE_CHECK(
+                    samples,
+                    std::any_of(parts.begin(), parts.end(),
+                                [&](const std::string& p) { return has(result.type_name, p); }),
+                    label);
+            }
+            if (row.contains("reason_any")) {
+                ++expected_checks;
+                const auto parts = strings(row, "reason_any");
+                SAMPLE_CHECK(
+                    samples,
+                    std::any_of(parts.begin(), parts.end(),
+                                [&](const std::string& p) { return has(result.reason, p); }),
+                    label);
+            }
+            if (row.contains("preset")) {
+                ++expected_checks;
+                SAMPLE_CHECK(samples, result.preset == row.at("preset").get<std::string>(), label);
+            }
+            samples.done(expected_checks);
         }
     }
-    samples.done(expected_checks);
 }
 
 TEST_CASE("PrinterDetector: corpus rows are unique and use only known keys",

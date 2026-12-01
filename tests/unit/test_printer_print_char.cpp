@@ -1194,7 +1194,7 @@ TEST_CASE_METHOD(FreshPrinterState,
 // ============================================================================
 
 TEST_CASE("Print characterization: parse_print_job_state function",
-          "[characterization][print][parse]") {
+          "[characterization][print][parse][string]") {
     const std::pair<const char*, PrintJobState> rows[] = {
         {"standby", PrintJobState::STANDBY},     {"printing", PrintJobState::PRINTING},
         {"paused", PrintJobState::PAUSED},       {"complete", PrintJobState::COMPLETE},
