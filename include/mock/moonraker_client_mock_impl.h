@@ -2305,6 +2305,23 @@ class MoonrakerClientMock::Impl {
         double global_z = -0.05; ///< save_variables global_z_offset
     };
     // --- AFC rigs (moonraker_client_mock_afc.cpp), behind afc_mutex_ ---
+    /// One unit of the rig init_afc_rig() chose, with the Klipper names AFC gives it.
+    struct AfcUnit {
+        std::string name;                ///< the unit's instance name
+        std::string type;                ///< AFC.units' type token
+        std::string object_prefix;       ///< the unit object's Klipper prefix
+        std::string lane_prefix;         ///< the lanes' Klipper prefix
+        std::string hub;                 ///< its hub's name
+        bool hub_switch = false;         ///< the hub has a switch, `<hub>_Hub`
+        bool has_buffer = false;         ///< a buffer named after the unit sits on its path
+        double fault_distance_mm = -1.0; ///< the buffer's fault detection, off when negative
+        double error_sensitivity = 0.0;
+        std::string buffer_state; ///< "" takes HELIX_MOCK_BUFFER_STATE
+    };
+    std::vector<AfcUnit> afc_units_;
+    /// A one-unit rig (afc, afc_ace, ...): its extruder has a tool_end sensor and its
+    /// ACE reads RFID tags.
+    bool afc_one_unit_ = true;
     struct AfcLane {
         std::string lane;     ///< AFC's lane name
         int unit = 0;         ///< index into the rig's units
@@ -2323,6 +2340,8 @@ class MoonrakerClientMock::Impl {
         int bed_temp = 0;      ///< 0 = none
         int fault = 0; ///< 1 = ran out at its prep sensor, 2 = short of its load sensor, 3 = of
                        ///< the toolhead's post-gear
+        bool staged = true;      ///< present filament reaches the load sensor at the hub inlet
+        std::string status_word; ///< AFC's lane status while a scenario sets it; "" = derived
     };
     mutable std::mutex afc_mutex_;
     std::vector<AfcLane> afc_lanes_;
@@ -2336,14 +2355,22 @@ class MoonrakerClientMock::Impl {
     /// an unload takes 10 s; off by default, so a move completes in 1.5 s.
     bool afc_move_at_hub_ = false;
     std::string afc_state_ = "Idle";
-    /// The dryer of the rig's ACE unit, mid cycle at start.
-    struct AfcAceDryer {
-        std::string status = "drying";
-        int target_c = 50;
-        int duration_min = 240;
-        int remain_min = 205;
+    /// One ACE unit of the rig, as AFC_ACE.py reports it: its own dryer and what the unit
+    /// is doing. Indexed by the unit's place in the rig; a unit that is no ACE keeps the
+    /// idle defaults and publishes none of it.
+    struct AfcAceUnit {
+        std::string dryer = "stop";
+        int target_c = 0;
+        int duration_min = 0;
+        int remain_min = 0;
+        std::string status = "ready"; ///< ace_status
+        std::string action;           ///< ace_action, "" when idle
     };
-    AfcAceDryer afc_ace_dryer_;
+    std::vector<AfcAceUnit> afc_ace_units_;
+    /// Sets the ace_status/ace_action of @p lane's ACE unit: @p action ("feeding",
+    /// "rollback", ...) on that lane's slot, or idle for an empty one. False when the lane
+    /// is in no ACE unit.
+    bool set_afc_ace_action(int lane, const std::string& action);
     /// @p lanes is HELIX_AMS_GATES, clamped to the lanes the mock has spools for; a rig
     /// with a fixed layout ignores it.
     void init_afc_rig(int lanes);

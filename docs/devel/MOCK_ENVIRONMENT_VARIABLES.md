@@ -864,7 +864,7 @@ Select the mock AMS topology/type.
 | `none` | - | No mock AMS at all |
 | `ace` | 1 | **One ACE Pro on the ACEPRO driver - mock HARDWARE, real backend.** Publishes the manager `ace` (and its `ace_state` twin) and `ace_instance_0` in the shape of a live Kobra S1 capture (fw `V1.3.856`, #1069) with no `mmu`, so real discovery builds the production `AmsBackendAce` on its object path. Four slots whatever `HELIX_AMS_GATES` says: a green PLA (seated, feed assist on), a white PETG, a red PETG and an empty bay; dryer off at the unit's 34 °C. `ACE_CHANGE_TOOL TOOL=` walks `target_index`, `toolhead_sensor`, `rdm_sensor` and `current_index` through the captured notify deltas, one every 600 ms (`TOOL=-1` unloads); `ACE_START_DRYING INSTANCE=0 TEMP= DURATION=` counts `dryer_status.remain_time` down with the unit warming toward the target, `ACE_STOP_DRYING` ends it; `ACE_ENABLE_FEED_ASSIST` / `ACE_DISABLE_FEED_ASSIST` and `ACE_SET_SLOT` rewrite the unit (`src/mock/moonraker_client_mock_ace.cpp`). The `HELIX_MOCK_DRYER*` and other `AmsBackendMock` knobs do not apply |
 | `afc` | 1 | **AFC on one Box Turtle - mock HARDWARE, real backend.** Publishes `AFC`, `AFC_BoxTurtle Turtle_1`, its hub, TurtleNeck buffer, `AFC_extruder extruder` and `AFC_stepper lane1`..`laneN` (`HELIX_AMS_GATES`, 2 to 8, the counts a Box Turtle is built in; lane 1 tooled, lane 4 unlinked and weightless) with no `mmu`, and answers `TOOL_LOAD` / `CHANGE_TOOL` / `T<n>` / `TOOL_UNLOAD`, `SET_COLOR` / `SET_MATERIAL` / `SET_WEIGHT` / `SET_SPOOL_ID` / `SET_MAP`, AFC DEV's `AFC_SET_SPOOL_TEMP` and `SET_FILAMENT_INFO` (both listed in `printer.gcode.help`) and `LANE_UNLOAD`, so real discovery builds the production `AmsBackendAfc`. Aliases: `box_turtle`, `boxturtle` |
-| `afc_ace` | 1 | **An ACE Pro run through AFC DEV - mock HARDWARE, real backend.** The `afc` mock with `AFC_ACE Ace_1` over `AFC_lane lane1`..`lane4` (an ACE Pro has four; `HELIX_AMS_GATES` is ignored) and no buffer. The unit object carries AFC_ACE.py's `ace_dryer` / `ace_dryer_target` / `ace_dryer_duration` / `ace_dryer_remain` / `ace_temp` / `ace_humidity`, mid cycle at start (50 °C, 205 of 240 minutes left), and `ace_slots` with an identified RFID tag for every loaded spool, and `AFC_ACE_DRY UNIT=Ace_1 TEMP= DURATION=` / `AFC_ACE_DRY_STOP UNIT=Ace_1` start and stop it. Alias: `afc-ace` |
+| `afc_ace` | 1 | **An ACE Pro run through AFC DEV - mock HARDWARE, real backend.** `_MOCK_ACE_ACTION LANE=<lane> ACTION=<feeding\|rollback\|...>` (any rig's ACE) publishes the unit busy with that action on the lane's slot, and without `ACTION=` puts it back at rest. The `afc` mock with `AFC_ACE Ace_1` over `AFC_lane lane1`..`lane4` (an ACE Pro has four; `HELIX_AMS_GATES` is ignored) and no buffer. The unit object carries AFC_ACE.py's `ace_dryer` / `ace_dryer_target` / `ace_dryer_duration` / `ace_dryer_remain` / `ace_temp` / `ace_humidity`, mid cycle at start (50 °C, 205 of 240 minutes left), and `ace_slots` with an identified RFID tag for every loaded spool, and `AFC_ACE_DRY UNIT=Ace_1 TEMP= DURATION=` / `AFC_ACE_DRY_STOP UNIT=Ace_1` start and stop it. Alias: `afc-ace` |
 | `afc_cfs` | 1 | **A Creality CFS run through AFC DEV - mock HARDWARE, real backend.** The `afc` mock with `AFC_CFS cfs_1` over `AFC_lane lane1`..`lane4` (a CFS has four; `HELIX_AMS_GATES` is ignored) and no buffer; the unit object's `cfs.lanes.<lane>.tag` carries each loaded spool's decoded tag (material, color, 1000 g). Alias: `afc-cfs` |
 | `ercf`, `tradrack` | 1 | Happy Hare on that selector rail - **mock HARDWARE, real backend**, like the default: the same simulation with the unit reporting vendor `ERCF` or `Tradrack` and a `LinearSelector`. `HELIX_AMS_GATES` picks the gate count (art exists for 4, 6, 8, 9 and 12) |
 | `kms` | 1 | Happy Hare on a KMS - **mock HARDWARE, real backend**, as is every `hh_*` row: the default's simulation with the unit reporting vendor `KMS` and a `VirtualSelector` (HUB) |
@@ -885,7 +885,7 @@ Select the mock AMS topology/type.
 | `mixed` | 3 | **AFC rig - mock HARDWARE, real backend**, as is every multi-unit AFC row: a Box Turtle with a direct lane to each of four extruders (its buffer watching for faults) beside two OpenAMS units, each through its own hub to an extruder of its own; 6 tools |
 | `multi` | 2 | AFC: Box Turtle (4 lanes) + Night Owl (2 lanes), both through their hubs to one extruder |
 | `torture` | **5** | AFC. **Its unit-card row overflows.** See below |
-| `stealth` | 5 | AFC StealthChanger-style toolchanger: an ACE straight to T0-T3 (its unit object carries AFC_ACE.py's dryer and climate, as `afc_ace`'s does), four hub units on T4-T6 (two four-lane Bambu AMS, run as AFC runs them, through OpenAMS, share T6), 7 toolheads close together, the mock printer listing all 7 extruders. Exercises the overview's mini-hub row and the head chooser on a hub-fed rig |
+| `stealth` | 5 | AFC StealthChanger-style toolchanger: an ACE 2 (`AFC_ACE2 Ace2_1`) straight to T0-T3 (its unit object carries AFC_ACE.py's state, dryer at rest and climate), four hub units on T4-T6 (two four-lane Bambu AMS, run as AFC runs them, through OpenAMS, share T6), 7 toolheads close together, the mock printer listing all 7 extruders. Exercises the overview's mini-hub row and the head chooser on a hub-fed rig |
 | `afc_direct` | 6 | AFC toolchanger with five hub units on 3 extruders plus a one-lane "Tools" unit wired straight to a fourth, the mock printer listing all 4 extruders, so the overview shows whether a direct unit gets a hub box |
 | `vivid` | 3 | AFC: 2x Box Turtle + ViViD, each through its own hub to one extruder, 12 lanes |
 | `ifs` | 1 | **Native Z-Mod AD5X IFS - mock HARDWARE, real backend.** `zmod_ifs` / `zmod_color` for the stock four ports (black PLA, white PETG, purple PLA, brown ABS; port 1 in the head) with the commands `ifs-jacker` answers, so the production `AmsBackendAd5xIfs` runs. Aliases: `ad5x`, `ad5x_ifs`; the `ad5x` persona's default |
@@ -980,11 +980,11 @@ Klipper extruders:
 
 | Unit | Lanes | Topology | Extruder |
 |------|-------|----------|----------|
-| Box_Turtle Turtle_1 | lane1-4 | HUB | **e0** |
-| Toolchanger Tools | e1, e2 | PARALLEL | e1, e2 |
-| ViViD Vivid_1 | lane5-8 | HUB | **e3** |
-| EMU EMU_1 | lane9-10 | HUB | **e3** |
-| Claymore HTLF_claymore_1 | lane11-14 | HUB | **e0** |
+| Box_Turtle Turtle_1 | lane1-4 | HUB | **extruder** |
+| Toolchanger Tools | extruder1, extruder2 | PARALLEL | extruder1, extruder2 |
+| ViViD Vivid_1 | lane5-8 | HUB | **extruder3** |
+| EMU EMU_1 | lane9-10 | HUB | **extruder3** |
+| Claymore HTLF_claymore_1 | lane11-14 | HUB | **extruder** |
 
 Two pairs of HUB units share a nozzle, two lanes are unmapped, and the AFC tool
 aliases are neither dense nor unit-ordered (T0 and T10 are absent). Only

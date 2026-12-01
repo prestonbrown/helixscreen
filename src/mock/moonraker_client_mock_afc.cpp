@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // AFC rigs under --test: the objects AFC-Klipper-Add-On publishes for each rig's units,
-// lanes, hubs, buffers and extruders, and the Python commands that change them, so real
-// discovery builds the production AmsBackendAfc. The shapes follow tests/fixtures/afc_*.json,
-// captured from a real Box Turtle and a real HTLF toolchanger.
+// lanes, hubs, buffers, extruders and switches, and the Python commands that change them, so
+// real discovery builds the production AmsBackendAfc. Every field is one AFC 1.2.16's
+// get_status() methods publish; the values follow tests/fixtures/afc_*.json, captured from a
+// real Box Turtle, a real HTLF toolchanger and a real five-unit rig with an ACE 2.
 //
 // One-unit rigs: HELIX_MOCK_AMS=afc runs `[AFC_BoxTurtle Turtle_1]` with four
 // `[AFC_stepper laneN]`, one hub, one TurtleNeck buffer and one extruder. afc_ace swaps the
@@ -17,8 +18,10 @@
 // mixed (a Box Turtle with a direct lane per extruder beside two OpenAMS hubs), vivid (two Box
 // Turtles and a ViViD on one extruder), htlf (an HTLF with direct and hub lanes beside a
 // toolchanger's Tools unit), torture (five units over four extruders, two lanes unmapped),
-// stealth (an ACE straight to four heads beside four hub units on three more) and afc_direct
-// (five hub units and a one-lane Tools unit over four extruders).
+// stealth (an ACE 2 straight to four heads beside four hub units on three more) and afc_direct
+// (five hub units and a one-lane Tools unit over four extruders). Each ACE has its own dryer,
+// at rest except on afc_ace, and `_MOCK_ACE_ACTION LANE= ACTION=` sets what its unit is doing
+// on that lane's slot.
 
 #include "core/text_io.h"
 #include "mock/moonraker_client_mock_impl.h"
@@ -143,7 +146,7 @@ constexpr UnitShape kOpenAms2 = {"AMS_2", "OpenAMS", "AFC_OpenAMS ", "AFC_lane "
 // AFC drives Bambu AMS hardware through OpenAMS, whatever the instance is called.
 constexpr UnitShape kOpenAmsBambu1 = {"Bambu_1", "OpenAMS", "AFC_OpenAMS ", "AFC_lane ", false};
 constexpr UnitShape kOpenAmsBambu2 = {"Bambu_2", "OpenAMS", "AFC_OpenAMS ", "AFC_lane ", false};
-constexpr UnitShape kAce2 = {"Ace2_1", "ACE", "AFC_ACE ", "AFC_lane ", false};
+constexpr UnitShape kAce2 = {"Ace2_1", "ACE2", "AFC_ACE2 ", "AFC_lane ", false};
 constexpr UnitShape kTools = {"Tools", "Toolchanger", "AFC_Toolchanger ", "AFC_lane ", false};
 constexpr UnitShape kEmu = {"EMU_1", "EMU", "AFC_EMU ", "AFC_lane ", false};
 constexpr UnitShape kClaymore = {"HTLF_claymore_1", "Claymore", "AFC_Claymore ", "AFC_lane ",
@@ -213,30 +216,30 @@ constexpr RigLane kHtlfLanes[] = {
     {"extruder5", 1, "extruder5", true, 6, "", "", -1.0, false},
 };
 
-// torture: five units over four extruders, after a user rig: the Box Turtle and the
-// Claymore both feed e0, the ViViD and the EMU both feed e3, and the Tools unit's heads
-// sit between them. lane2 and lane9 are unmapped, and the tool numbers are neither dense
-// nor in unit order.
+// torture: five units over four extruders, after a user rig (tests/fixtures/
+// afc_u1_virtual_tools.json): the Box Turtle and the Claymore both feed extruder, the ViViD
+// and the EMU both feed extruder3, and the Tools unit's heads sit between them. lane2 and lane9 are
+// unmapped, and the tool numbers are neither dense nor in unit order.
 constexpr UnitShape kTortureTurtle = {"Turtle_1", "Box_Turtle", "AFC_BoxTurtle ", "AFC_stepper ",
                                       false};
 constexpr UnitShape kTortureUnits[] = {kTortureTurtle, kTools, kVivid, kEmu, kClaymore};
 constexpr RigLane kTortureLanes[] = {
-    {"lane1", 0, "e0", false, 3, "PLA", "#D2C3C3", 612.0, true},
-    {"lane2", 0, "e0", false, -1, "PLA", "#0004FF", 415.0, false},
-    {"lane3", 0, "e0", false, 4, "PLA", "#9000FF", 780.0, false},
-    {"lane4", 0, "e0", false, 5, "PLA", "#0084FF", 233.0, false},
-    {"e1", 1, "e1", true, 1, "PLA", "#101010", 500.0, true},
-    {"e2", 1, "e2", true, 2, "PLA+", "#2B2B2B", 640.0, true},
-    {"lane5", 2, "e3", false, 6, "", "", -1.0, false},
-    {"lane6", 2, "e3", false, 7, "", "", -1.0, false},
-    {"lane7", 2, "e3", false, 8, "", "", -1.0, false},
-    {"lane8", 2, "e3", false, 9, "", "", -1.0, false},
-    {"lane9", 3, "e3", false, -1, "", "", -1.0, false},
-    {"lane10", 3, "e3", false, 11, "PLA", "#DD00FF", 388.0, true},
-    {"lane11", 4, "e0", false, 12, "", "", -1.0, false},
-    {"lane12", 4, "e0", false, 13, "", "", -1.0, false},
-    {"lane13", 4, "e0", false, 14, "", "", -1.0, false},
-    {"lane14", 4, "e0", false, 15, "", "", -1.0, false},
+    {"lane1", 0, "extruder", false, 3, "PLA", "#D2C3C3", 612.0, true},
+    {"lane2", 0, "extruder", false, -1, "PLA", "#0004FF", 415.0, false},
+    {"lane3", 0, "extruder", false, 4, "PLA", "#9000FF", 780.0, false},
+    {"lane4", 0, "extruder", false, 5, "PLA", "#0084FF", 233.0, false},
+    {"extruder1", 1, "extruder1", true, 1, "PLA", "#101010", 500.0, true},
+    {"extruder2", 1, "extruder2", true, 2, "PLA+", "#2B2B2B", 640.0, true},
+    {"lane5", 2, "extruder3", false, 6, "", "", -1.0, false},
+    {"lane6", 2, "extruder3", false, 7, "", "", -1.0, false},
+    {"lane7", 2, "extruder3", false, 8, "", "", -1.0, false},
+    {"lane8", 2, "extruder3", false, 9, "", "", -1.0, false},
+    {"lane9", 3, "extruder3", false, -1, "", "", -1.0, false},
+    {"lane10", 3, "extruder3", false, 11, "PLA", "#DD00FF", 388.0, true},
+    {"lane11", 4, "extruder", false, 12, "", "", -1.0, false},
+    {"lane12", 4, "extruder", false, 13, "", "", -1.0, false},
+    {"lane13", 4, "extruder", false, 14, "", "", -1.0, false},
+    {"lane14", 4, "extruder", false, 15, "", "", -1.0, false},
 };
 
 // stealth: a StealthChanger-style toolchanger. An ACE runs each lane straight to its own
@@ -319,15 +322,42 @@ const Rig* rig_for(std::string_view mode) {
     return nullptr;
 }
 
-/// The units the selected mode runs: a rig's, or the one-unit rig's (the Box Turtle when no
-/// AFC mode is selected).
-std::vector<UnitShape> rig_units() {
-    const std::string mode = effective_mock_ams_env();
+/// The units @p mode runs: a rig's, or the one-unit rig's (the Box Turtle when no AFC mode
+/// is selected).
+std::vector<UnitShape> rig_units_for(std::string_view mode) {
     if (const Rig* rig = rig_for(mode)) {
         return {rig->units, rig->units + rig->unit_count};
     }
     const UnitShape* shape = unit_shape_for(mode);
     return {shape ? *shape : kBoxTurtle};
+}
+
+/// The hub a unit's lanes run through, as AFC's templates name it: an ACE's is
+/// `<unit>_hub`, every other unit's its own name.
+std::string hub_name_for(const UnitShape& unit) {
+    const std::string_view type(unit.type);
+    return type == "ACE" || type == "ACE2" ? std::string(unit.name) + "_hub"
+                                           : std::string(unit.name);
+}
+
+/// Whether the unit's hub has a switch, which AFC_hub.py registers as `<hub>_Hub`. The
+/// templates fit one on these units and leave the rest `switch_pin: virtual`; an ACE 2's
+/// is fitted as on the live rig the review read.
+bool hub_switch_for(const UnitShape& unit) {
+    static constexpr std::string_view kSwitched[] = {"Box_Turtle", "Night_Owl", "Quattro_Box",
+                                                     "Claymore",   "HTLF",      "ACE2"};
+    return std::find(std::begin(kSwitched), std::end(kSwitched), std::string_view(unit.type)) !=
+           std::end(kSwitched);
+}
+
+/// The Klipper extruder an AFC_extruder section drives: `extruder` for `e0`, `extruderN`
+/// for `eN`, and an `extruder*` section is its own.
+std::string klipper_extruder_for(const std::string& afc_extruder) {
+    if (afc_extruder.size() > 1 && afc_extruder[0] == 'e' &&
+        afc_extruder.find_first_not_of("0123456789", 1) == std::string::npos) {
+        return afc_extruder == "e0" ? std::string("extruder") : "extruder" + afc_extruder.substr(1);
+    }
+    return afc_extruder;
 }
 
 std::string lane_name(int lane) {
@@ -372,6 +402,32 @@ void MoonrakerClientMock::Impl::init_afc_rig(int lanes) {
     std::lock_guard<std::mutex> lock(afc_mutex_);
     afc_lanes_.clear();
     afc_loaded_ = -1;
+    // The rig is chosen once, here: everything after reads afc_units_, never the mode again.
+    afc_units_.clear();
+    for (const UnitShape& shape : rig_units_for(mode)) {
+        AfcUnit u;
+        u.name = shape.name;
+        u.type = shape.type;
+        u.object_prefix = shape.object_prefix;
+        u.lane_prefix = shape.lane_prefix;
+        u.hub = hub_name_for(shape);
+        u.hub_switch = hub_switch_for(shape);
+        u.has_buffer = shape.has_buffer;
+        u.fault_distance_mm = shape.fault_distance_mm;
+        u.error_sensitivity = shape.error_sensitivity;
+        u.buffer_state = shape.buffer_state ? shape.buffer_state : "";
+        afc_units_.push_back(std::move(u));
+    }
+    afc_one_unit_ = rig_for(mode) == nullptr;
+    // Each ACE's dryer stands idle; the afc_ace rig's ACE is already part way through a cycle.
+    afc_ace_units_.assign(afc_units_.size(), AfcAceUnit{});
+    if (afc_one_unit_ && afc_units_.front().type == "ACE") {
+        AfcAceUnit& ace = afc_ace_units_.front();
+        ace.dryer = "drying";
+        ace.target_c = 50;
+        ace.duration_min = 240;
+        ace.remain_min = 205;
+    }
     if (const Rig* rig = rig_for(mode)) {
         for (const RigLane* rp = rig->lanes; rp != rig->lanes + rig->lane_count; ++rp) {
             const RigLane& r = *rp;
@@ -461,6 +517,10 @@ void MoonrakerClientMock::Impl::init_afc_rig(int lanes) {
     if (afc_hub_strand_ || afc_head_strand_) {
         afc_loaded_ = -1;
     }
+    // A lane with no filament holds no toolhead.
+    for (AfcLane& l : afc_lanes_) {
+        l.tooled = l.tooled && l.present;
+    }
     // The current lane sits in its extruder's toolhead, alone there.
     if (afc_loaded_ >= 0) {
         const std::string extruder = afc_lanes_[static_cast<size_t>(afc_loaded_)].extruder;
@@ -492,37 +552,54 @@ int MoonrakerClientMock::Impl::afc_rig_extruder_count() const {
     return std::max<int>(1, static_cast<int>(extruders.size()));
 }
 
+namespace {
+/// The toolhead sensor pin an AFC_extruder of @p index reports: a one-unit rig's is the
+/// Box Turtle capture's (tests/fixtures/afc_extruder.json), a multi-unit rig's one per
+/// toolboard as on the HTLF capture (tests/fixtures/afc_toolchanger_multiunit.json).
+std::string tool_start_pin(bool one_unit, size_t index) {
+    return one_unit ? std::string("EBBCan:gpio6") : "nh36_" + std::to_string(index) + ":gpio3";
+}
+} // namespace
+
 void MoonrakerClientMock::Impl::append_afc_rig_objects(nlohmann::json& objects) const {
-    const std::vector<UnitShape> units = rig_units();
     std::lock_guard<std::mutex> lock(afc_mutex_);
     std::vector<std::string> extruders;
     std::vector<std::string> hubs;
     for (const AfcLane& l : afc_lanes_) {
         add_unique(extruders, l.extruder);
         if (!l.direct) {
-            add_unique(hubs, units[static_cast<size_t>(l.unit)].name);
+            add_unique(hubs, afc_units_[static_cast<size_t>(l.unit)].hub);
         }
     }
     objects.push_back("AFC");
-    for (const UnitShape& unit : units) {
-        objects.push_back(std::string(unit.object_prefix) + unit.name);
+    for (const AfcUnit& unit : afc_units_) {
+        objects.push_back(unit.object_prefix + unit.name);
         if (unit.has_buffer) {
-            objects.push_back(std::string("AFC_buffer ") + unit.name);
+            objects.push_back("AFC_buffer " + unit.name);
         }
     }
     for (const std::string& extruder : extruders) {
         objects.push_back("AFC_extruder " + extruder);
+        // AFC_extruder.py registers a switch for each toolhead sensor it has a pin for.
+        objects.push_back("filament_switch_sensor " + extruder + "_tool_start");
+        if (afc_one_unit_) {
+            objects.push_back("filament_switch_sensor " + extruder + "_tool_end");
+        }
     }
     for (const std::string& hub : hubs) {
         objects.push_back("AFC_hub " + hub);
+        const auto unit = std::find_if(afc_units_.begin(), afc_units_.end(),
+                                       [&hub](const AfcUnit& u) { return u.hub == hub; });
+        if (unit != afc_units_.end() && unit->hub_switch) {
+            objects.push_back("filament_switch_sensor " + hub + "_Hub");
+        }
     }
-    // The strand at the head is the question the unclaimed-toolhead prompt asks, and it offers
-    // the bypass only where AFC drives one: the virtual bypass AFC makes without a switch.
-    if (afc_head_strand_) {
-        objects.push_back("filament_switch_sensor virtual_bypass");
-    }
+    // AFC.py makes a virtual bypass switch when no bypass sensor is fitted, and the quiet mode
+    // switch while show_quiet_mode is on (its default).
+    objects.push_back("filament_switch_sensor virtual_bypass");
+    objects.push_back("filament_switch_sensor quiet_mode");
     for (const AfcLane& l : afc_lanes_) {
-        objects.push_back(units[static_cast<size_t>(l.unit)].lane_prefix + l.lane);
+        objects.push_back(afc_units_[static_cast<size_t>(l.unit)].lane_prefix + l.lane);
     }
 }
 
@@ -537,40 +614,80 @@ const char* mock_turtleneck_state() {
         return "Advancing";
     return "Trailing";
 }
+
+/// A filament switch as Klipper's filament_switch_sensor reports it.
+nlohmann::json switch_state(bool detected) {
+    return {{"filament_detected", detected}, {"enabled", true}};
+}
 } // namespace
 
+bool MoonrakerClientMock::Impl::set_afc_ace_action(int lane, const std::string& action) {
+    {
+        std::lock_guard<std::mutex> lock(afc_mutex_);
+        if (lane < 0 || lane >= static_cast<int>(afc_lanes_.size())) {
+            return false;
+        }
+        const int unit = afc_lanes_[static_cast<size_t>(lane)].unit;
+        const std::string& type = afc_units_[static_cast<size_t>(unit)].type;
+        if (type != "ACE" && type != "ACE2") {
+            return false;
+        }
+        // AFC_ACE.py names the slot by its place in the unit: "feeding(slot 2)".
+        int slot = 0;
+        for (int i = 0; i < lane; ++i) {
+            slot += afc_lanes_[static_cast<size_t>(i)].unit == unit ? 1 : 0;
+        }
+        AfcAceUnit& ace = afc_ace_units_[static_cast<size_t>(unit)];
+        ace.status = action.empty() ? "ready" : "busy";
+        ace.action =
+            action.empty() ? std::string{} : action + "(slot " + std::to_string(slot) + ")";
+    }
+    dispatch_status_update(afc_rig_status_json());
+    return true;
+}
+
 nlohmann::json MoonrakerClientMock::Impl::afc_rig_status_json() const {
-    const std::vector<UnitShape> units = rig_units();
+    std::vector<AfcUnit> units;
     std::vector<AfcLane> lanes;
+    std::vector<AfcAceUnit> aces;
     int loaded = -1;
     bool hub_strand = false;
     bool head_strand = false;
+    bool one_unit = true;
     std::string state;
-    AfcAceDryer dryer;
     {
         std::lock_guard<std::mutex> lock(afc_mutex_);
+        units = afc_units_;
         lanes = afc_lanes_;
+        aces = afc_ace_units_;
         loaded = afc_loaded_;
         hub_strand = afc_hub_strand_ || afc_move_at_hub_;
         head_strand = afc_head_strand_;
+        one_unit = afc_one_unit_;
         state = afc_state_;
-        dryer = afc_ace_dryer_;
+    }
+    if (units.empty()) {
+        return nlohmann::json::object();
     }
     const std::string current_extruder =
         loaded >= 0 ? lanes[static_cast<size_t>(loaded)].extruder : std::string("extruder");
 
     nlohmann::json names = nlohmann::json::array();
+    nlohmann::json maps = nlohmann::json::array();
     std::vector<std::string> extruders;
     std::vector<std::string> hubs;
     nlohmann::json buffers = nlohmann::json::array();
     for (const AfcLane& l : lanes) {
         names.push_back(l.lane);
+        if (l.map >= 0 && std::find(maps.begin(), maps.end(), tool_name(l.map)) == maps.end()) {
+            maps.push_back(tool_name(l.map));
+        }
         add_unique(extruders, l.extruder);
         if (!l.direct) {
-            add_unique(hubs, units[static_cast<size_t>(l.unit)].name);
+            add_unique(hubs, units[static_cast<size_t>(l.unit)].hub);
         }
     }
-    for (const UnitShape& unit : units) {
+    for (const AfcUnit& unit : units) {
         if (unit.has_buffer) {
             buffers.push_back(unit.name);
         }
@@ -607,12 +724,13 @@ nlohmann::json MoonrakerClientMock::Impl::afc_rig_status_json() const {
     }
 
     nlohmann::json unit_names = nlohmann::json::array();
-    for (const UnitShape& unit : units) {
-        unit_names.push_back(std::string(unit.type) + " " + unit.name);
+    for (const AfcUnit& unit : units) {
+        unit_names.push_back(unit.type + " " + unit.name);
     }
     nlohmann::json out;
+    // AFC.py get_status, AFC 1.2.16.
     out["AFC"] = {
-        {"version", "1.2.0"},
+        {"version", "1.2.16"},
         {"current_load", loaded_lane},
         {"current_lane", nullptr},
         {"next_lane", nullptr},
@@ -628,14 +746,18 @@ nlohmann::json MoonrakerClientMock::Impl::afc_rig_status_json() const {
         {"position_saved", false},
         {"units", unit_names},
         {"lanes", names},
+        {"maps", maps},
         {"extruders", extruders},
         {"hubs", hubs},
         {"buffers", buffers},
         {"message", {{"message", fault_message}, {"type", fault_message.empty() ? "" : "error"}}},
-        {"led_state", true}};
+        {"led_state", true},
+        {"multiple_tool_mapping", false}};
+    out["filament_switch_sensor virtual_bypass"] = switch_state(false);
+    out["filament_switch_sensor quiet_mode"] = switch_state(false);
 
     for (size_t u = 0; u < units.size(); ++u) {
-        const UnitShape& unit = units[u];
+        const AfcUnit& unit = units[u];
         nlohmann::json unit_lanes = nlohmann::json::array();
         std::vector<std::string> unit_extruders;
         nlohmann::json unit_hubs = nlohmann::json::array();
@@ -646,48 +768,59 @@ nlohmann::json MoonrakerClientMock::Impl::afc_rig_status_json() const {
             unit_lanes.push_back(l.lane);
             add_unique(unit_extruders, l.extruder);
             if (!l.direct && unit_hubs.empty()) {
-                unit_hubs.push_back(unit.name);
+                unit_hubs.push_back(unit.hub);
             }
         }
+        // AFC_unit.py get_status.
         nlohmann::json unit_object = {{"lanes", unit_lanes},
                                       {"extruders", unit_extruders},
                                       {"hubs", unit_hubs},
                                       {"buffers", unit.has_buffer
                                                       ? nlohmann::json::array({unit.name})
                                                       : nlohmann::json::array()}};
-        const std::string_view type(unit.type);
-        if (type == "ACE") {
-            // AFC_ACE.py get_status: the ACE's own dryer and climate readings.
+        if (unit.type == "ACE" || unit.type == "ACE2") {
+            // AFC_ACE.py get_status: the ACE's own state, dryer, climate and slots, as the
+            // ACE 2 capture (tests/fixtures/afc_u1_virtual_tools.json) publishes them.
+            const AfcAceUnit& ace = aces[u];
+            const bool drying = ace.dryer == "drying";
             unit_object["ace_connected"] = true;
-            unit_object["ace_status"] = "ready";
-            unit_object["ace_dryer"] = dryer.status;
-            unit_object["ace_dryer_target"] = dryer.target_c;
-            unit_object["ace_dryer_duration"] = dryer.duration_min;
-            // The firmware states the time left in seconds.
-            unit_object["ace_dryer_remain"] = dryer.remain_min * 60;
-            unit_object["ace_temp"] = dryer.status == "stop" ? 27.5 : 47.0;
+            unit_object["ace_status"] = ace.status;
+            unit_object["ace_action"] = ace.action;
+            unit_object["ace_temp"] = drying ? 47.0 : 27.5;
             unit_object["ace_humidity"] = 21.0;
-            // Every spool in the mock carries an RFID tag the ACE has read.
+            unit_object["ace_dryer"] = ace.dryer;
+            unit_object["ace_dryer_target"] = ace.target_c;
+            unit_object["ace_dryer_duration"] = ace.duration_min;
+            // The firmware states the time left in seconds.
+            unit_object["ace_dryer_remain"] = ace.remain_min * 60;
+            unit_object["ace_dry_rotate"] = false;
+            unit_object["ace_status_age"] = 1.48;
+            unit_object["ace_status_stale"] = false;
+            // The one-unit afc_ace rig's spools carry RFID tags the ACE has read; a rig's ACE
+            // holds untagged spools, as the capture's does.
             nlohmann::json slots = nlohmann::json::array();
             int index = 0;
             for (const AfcLane& l : lanes) {
                 if (l.unit != static_cast<int>(u)) {
                     continue;
                 }
+                const bool tagged = one_unit && l.present;
                 // The mock's own colors, all "#RRGGBB".
                 const auto rgb = static_cast<uint32_t>(
-                    l.color.size() == 7 ? std::strtoul(l.color.c_str() + 1, nullptr, 16) : 0);
+                    tagged && l.color.size() == 7 ? std::strtoul(l.color.c_str() + 1, nullptr, 16)
+                                                  : 0);
                 slots.push_back({{"index", index++},
                                  {"status", l.present ? "ready" : "empty"},
-                                 {"rfid", l.present ? 2 : 0},
+                                 {"rfid", tagged ? nlohmann::json(2) : nlohmann::json(nullptr)},
                                  {"sku", ""},
-                                 {"material", l.present ? l.material : ""},
+                                 {"material", tagged ? l.material : ""},
                                  {"uid", ""},
-                                 {"color", {(rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF}}});
+                                 {"color", {(rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF}},
+                                 {"buffer", "rest"}});
             }
             unit_object["ace_slots"] = std::move(slots);
         }
-        if (type == "CFS") {
+        if (unit.type == "CFS") {
             // AFC_CFS.py get_status: each lane's slot letter and decoded tag.
             nlohmann::json cfs_lanes = nlohmann::json::object();
             char slot = 'A';
@@ -706,93 +839,163 @@ nlohmann::json MoonrakerClientMock::Impl::afc_rig_status_json() const {
             }
             unit_object["cfs"] = {{"online", true}, {"lanes", cfs_lanes}};
         }
-        out[std::string(unit.object_prefix) + unit.name] = std::move(unit_object);
+        out[unit.object_prefix + unit.name] = std::move(unit_object);
 
         if (!unit_hubs.empty()) {
             bool at_hub = hub_strand;
             for (const AfcLane& l : lanes) {
                 at_hub = at_hub || (l.unit == static_cast<int>(u) && !l.direct && l.tooled);
             }
-            out[std::string("AFC_hub ") + unit.name] = {{"state", at_hub},
-                                                        {"afc_bowden_length", 1285.0},
-                                                        {"cut", false},
-                                                        {"lanes", unit_lanes}};
+            // AFC_hub.py get_status, with the Box Turtle capture's cutter settings
+            // (tests/fixtures/afc_hub.json).
+            out["AFC_hub " + unit.hub] = {{"state", at_hub},
+                                          {"cut", false},
+                                          {"cut_cmd", "AFC"},
+                                          {"cut_dist", 50.0},
+                                          {"cut_clear", 120.0},
+                                          {"cut_min_length", 300.0},
+                                          {"cut_servo_pass_angle", 10.0},
+                                          {"cut_servo_clip_angle", 180.0},
+                                          {"cut_servo_prep_angle", 80.0},
+                                          {"lanes", unit_lanes},
+                                          {"afc_bowden_length", 1285.0}};
+            if (unit.hub_switch) {
+                out["filament_switch_sensor " + unit.hub + "_Hub"] = switch_state(at_hub);
+            }
         }
         if (unit.has_buffer) {
+            // AFC_buffer.py get_status.
             const bool detects = unit.fault_distance_mm >= 0.0;
-            out[std::string("AFC_buffer ") + unit.name] = {
+            nlohmann::json active = nullptr;
+            for (const AfcLane& l : lanes) {
+                if (l.unit == static_cast<int>(u) && l.tooled) {
+                    active = l.lane;
+                }
+            }
+            out["AFC_buffer " + unit.name] = {
+                {"state", unit.buffer_state.empty() ? std::string(mock_turtleneck_state())
+                                                    : unit.buffer_state},
+                {"lanes", unit_lanes},
                 {"enabled", true},
+                {"rotation_distance", nullptr},
+                {"active_lane", active},
+                {"multiplier_high", 1.15},
+                {"multiplier_low", 0.9},
+                {"multiplier", 1.0},
                 {"fault_detection_enabled", detects},
                 {"error_sensitivity", unit.error_sensitivity},
+                {"fault_timer", nullptr},
                 {"distance_to_fault",
-                 detects ? nlohmann::json(unit.fault_distance_mm) : nlohmann::json(nullptr)},
-                {"lanes", unit_lanes},
-                {"state", unit.buffer_state ? unit.buffer_state : mock_turtleneck_state()}};
+                 detects ? nlohmann::json(unit.fault_distance_mm) : nlohmann::json(nullptr)}};
         }
     }
 
-    for (const std::string& extruder : extruders) {
+    for (size_t e = 0; e < extruders.size(); ++e) {
+        const std::string& extruder = extruders[e];
         nlohmann::json feeds = nlohmann::json::array();
         nlohmann::json in_tool = nullptr;
+        bool tools_unit = false;
         for (const AfcLane& l : lanes) {
             if (l.extruder != extruder) {
                 continue;
             }
             feeds.push_back(l.lane);
+            tools_unit = units[static_cast<size_t>(l.unit)].type == "Toolchanger";
             if (l.tooled) {
                 in_tool = l.lane;
             }
         }
         const bool current = extruder == current_extruder;
-        const bool head_sees = !in_tool.is_null() || (current && head_strand);
+        const bool start = !in_tool.is_null() || (current && head_strand);
+        const bool end = !in_tool.is_null() && !(current && tool_fault);
+        // AFC_extruder.py get_status. on_shuttle: every multi-extruder rig here is a
+        // toolchanger, whose carriage holds the current lane's tool; a single toolhead is
+        // always on it.
         out["AFC_extruder " + extruder] = {
+            {"tool_stn", one_unit ? 42.0 : 60.0},
+            {"tool_stn_unload", one_unit ? 90.0 : 65.0},
+            {"tool_sensor_after_extruder", 0.0},
+            {"tool_unload_speed", 25.0},
+            {"tool_load_speed", 25.0},
             {"buffer", nullptr},
             {"lane_loaded", in_tool},
+            {"tool_start", tool_start_pin(one_unit, e)},
+            {"tool_start_status", start},
+            {"tool_end", one_unit ? nlohmann::json("EBBCan:gpio24") : nlohmann::json(nullptr)},
+            {"tool_end_status", one_unit && end},
             {"lanes", feeds},
-            {"tool_start", "EBBCan:gpio6"},
-            {"tool_start_status", head_sees},
-            {"tool_end", "EBBCan:gpio24"},
-            {"tool_end_status", !in_tool.is_null() && !(current && tool_fault)},
-            {"tool_stn", 42.0},
-            {"tool_stn_unload", 90.0}};
+            {"on_shuttle", extruders.size() == 1 || current},
+            {"is_standalone", tools_unit},
+            {"next_pickup", false},
+            {"status", "Idle"},
+            {"extruder_name", klipper_extruder_for(extruder)}};
+        out["filament_switch_sensor " + extruder + "_tool_start"] = switch_state(start);
+        if (one_unit) {
+            out["filament_switch_sensor " + extruder + "_tool_end"] = switch_state(end);
+        }
     }
 
     std::vector<int> unit_lane_number(units.size(), 0);
     for (const AfcLane& l : lanes) {
-        const UnitShape& unit = units[static_cast<size_t>(l.unit)];
+        const AfcUnit& unit = units[static_cast<size_t>(l.unit)];
         const int number = ++unit_lane_number[static_cast<size_t>(l.unit)];
+        const bool load = l.present && l.staged;
+        const bool prep = l.present && l.fault != 1;
+        // AFC_functions.py get_filament_status, with AFC.py's default LED colors.
+        const char* filament_status = !prep      ? "Not Ready"
+                                      : !load    ? "Prep"
+                                      : l.tooled ? "In Tool"
+                                                 : "Ready";
+        const char* led = !prep ? "#ff0000" : !load ? "#ffffff" : l.tooled ? "#0000ff" : "#00cc00";
+        const std::string tool = l.map >= 0 ? tool_name(l.map) : std::string("NONE");
+        // AFC_lane.py get_status, AFC 1.2.16: map is the lane's tool list, current_map the one
+        // in use ("" for an unmapped lane). An empty lane reads AFC's cleared values.
         out[unit.lane_prefix + l.lane] = {
             {"name", l.lane},
             {"unit", unit.name},
-            {"hub", l.direct ? nlohmann::json("direct") : nlohmann::json(unit.name)},
+            {"hub", l.direct ? std::string("direct") : unit.hub},
             {"extruder", l.extruder},
             {"buffer", unit.has_buffer ? nlohmann::json(unit.name) : nlohmann::json(nullptr)},
             {"buffer_status",
              l.tooled && unit.has_buffer ? nlohmann::json("Trailing") : nlohmann::json(nullptr)},
             {"lane", number},
-            {"map", l.map >= 0 ? nlohmann::json(tool_name(l.map)) : nlohmann::json(nullptr)},
-            {"load", l.present},
-            {"prep", l.present && l.fault != 1},
+            {"map", nlohmann::json::array({tool})},
+            {"current_map", l.map >= 0 ? tool : std::string()},
+            {"load", load},
+            {"prep", prep},
             {"tool_loaded", l.tooled},
-            {"loaded_to_hub", l.tooled},
+            {"loaded_to_hub", load},
             {"material", l.material},
+            {"remember_spool", false},
             {"spool_id", l.spool_id > 0 ? nlohmann::json(l.spool_id) : nlohmann::json(nullptr)},
             {"color", l.color},
-            {"weight", l.weight >= 0.0 ? nlohmann::json(l.weight) : nlohmann::json(nullptr)},
-            {"initial_weight", l.weight >= 0.0 ? nlohmann::json(1000.0) : nlohmann::json(nullptr)},
             {"filament_name", l.name},
             {"spool_vendor", l.vendor},
-            {"extruder_temp",
-             l.extruder_temp > 0 ? nlohmann::json(l.extruder_temp) : nlohmann::json(nullptr)},
-            {"bed_temp", l.bed_temp > 0 ? nlohmann::json(l.bed_temp) : nlohmann::json(nullptr)},
+            {"multi_color_hexes", nlohmann::json::array()},
+            {"color_mode", ""},
+            {"filament_id", ""},
+            {"initial_weight",
+             l.present && l.weight < 0.0 ? nlohmann::json(nullptr) : nlohmann::json(1000.0)},
+            {"weight", l.weight >= 0.0 ? nlohmann::json(l.weight)
+                       : l.present     ? nlohmann::json(nullptr)
+                                       : nlohmann::json(0.0)},
+            {"extruder_temp", l.extruder_temp > 0 ? nlohmann::json(l.extruder_temp)
+                              : l.present         ? nlohmann::json(nullptr)
+                                                  : nlohmann::json(0)},
+            {"bed_temp", l.bed_temp > 0 ? nlohmann::json(l.bed_temp)
+                         : l.present    ? nlohmann::json(nullptr)
+                                        : nlohmann::json(0)},
             {"runout_lane", nullptr},
-            {"filament_status", l.tooled ? "In Tool" : (l.present ? "Ready" : "Not Ready")},
-            {"status", l.fault == 1 || l.fault == 2 ? "Error"
-                       : l.tooled                   ? "Tooled"
-                                                    : (l.present ? "Loaded" : "None")},
+            {"filament_status", filament_status},
+            {"filament_status_led", led},
+            {"status", !l.status_word.empty()         ? l.status_word
+                       : l.fault == 1 || l.fault == 2 ? "Error"
+                       : l.tooled                     ? "Tooled"
+                       : load                         ? "Loaded"
+                                                      : "None"},
             {"dist_hub", 194.57},
-            {"td1_color", ""},
             {"td1_td", ""},
+            {"td1_color", ""},
             {"td1_scan_time", ""}};
     }
     return out;
@@ -836,6 +1039,9 @@ void MoonrakerClientMock::Impl::afc_move(int lane, const char* state) {
         std::string name = "nothing";
         {
             std::lock_guard<std::mutex> lock(afc_mutex_);
+            if (lane >= static_cast<int>(afc_lanes_.size())) {
+                return;
+            }
             // A load takes its extruder's toolhead from whatever lane held it; an unload
             // empties the current lane's.
             const int moved = lane >= 0 ? lane : afc_loaded_;
@@ -997,27 +1203,36 @@ MoonrakerClientMock::Impl::gcode_afc_rig(const std::string& gcode) {
     }
     if (cmd == "AFC_ACE_DRY" || cmd == "AFC_ACE_DRY_STOP") {
         const std::string unit = param(gcode, "UNIT");
-        const std::vector<UnitShape> units = rig_units();
-        if (std::none_of(units.begin(), units.end(), [&unit](const UnitShape& u) {
-                return std::string_view(u.type) == "ACE" && unit == u.name;
-            })) {
-            return reject("AFC: " + gcode + " names no ACE unit");
-        }
         {
             std::lock_guard<std::mutex> lock(afc_mutex_);
+            const auto it =
+                std::find_if(afc_units_.begin(), afc_units_.end(), [&unit](const AfcUnit& u) {
+                    return (u.type == "ACE" || u.type == "ACE2") && unit == u.name;
+                });
+            if (it == afc_units_.end()) {
+                return reject("AFC: " + gcode + " names no ACE unit");
+            }
+            AfcAceUnit& ace = afc_ace_units_[static_cast<size_t>(it - afc_units_.begin())];
             if (cmd == "AFC_ACE_DRY_STOP") {
-                afc_ace_dryer_.status = "stop";
-                afc_ace_dryer_.remain_min = 0;
+                ace.dryer = "stop";
+                ace.remain_min = 0;
             } else {
-                afc_ace_dryer_.status = "drying";
-                afc_ace_dryer_.target_c =
-                    text_io::parse_leading<int>(param(gcode, "TEMP")).value_or(50);
-                afc_ace_dryer_.duration_min =
+                ace.dryer = "drying";
+                ace.target_c = text_io::parse_leading<int>(param(gcode, "TEMP")).value_or(50);
+                ace.duration_min =
                     text_io::parse_leading<int>(param(gcode, "DURATION")).value_or(90);
-                afc_ace_dryer_.remain_min = afc_ace_dryer_.duration_min;
+                ace.remain_min = ace.duration_min;
             }
         }
         dispatch_status_update(afc_rig_status_json());
+        return 0;
+    }
+    // Mock only: what an ACE unit is doing on a lane's slot, published as its ace_action
+    // ("feeding", "rollback", ...; no ACTION= puts the unit back at rest).
+    if (cmd == "_MOCK_ACE_ACTION") {
+        if (!set_afc_ace_action(lane_param(), param(gcode, "ACTION"))) {
+            return reject("AFC: " + gcode + " names no ACE lane");
+        }
         return 0;
     }
     if (cmd == "LANE_UNLOAD") {
