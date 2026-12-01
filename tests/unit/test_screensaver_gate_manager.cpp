@@ -661,6 +661,32 @@ TEST_CASE_METHOD(
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
+                 "an open screensaver dropdown follows a pick made with no page (Web Setup)",
+                 "[screensaver][screensaver_gate][ui]") {
+    GateHarness gate;
+    StoredTypeRestore restore;
+    store_all_too_heavy_except(gate, ScreensaverType::OFF);
+    helix::DisplaySettingsManager::instance().set_screensaver_type(
+        static_cast<int>(ScreensaverType::FLYING_TOASTERS));
+
+    helix::settings::DisplaySettingsOverlay overlay;
+    lv_obj_t* root = overlay.create(test_screen());
+    REQUIRE(root != nullptr);
+    overlay.init_screensaver_dropdown();
+    lv_obj_t* dropdown =
+        lv_obj_find_by_name(lv_obj_find_by_name(root, "row_screensaver"), "dropdown");
+    REQUIRE(dropdown != nullptr);
+    REQUIRE(lv_dropdown_get_text(dropdown) != nullptr);
+
+    helix::settings::apply_screensaver_pick(nullptr, 0);
+    CHECK(dropdown_lines(dropdown) == std::vector<std::string>{"Off"});
+    CHECK(lv_dropdown_get_selected(dropdown) == 0);
+    CHECK(lv_dropdown_get_text(dropdown) == nullptr);
+
+    lv_obj_delete(root);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
                  "a language change keeps the screensaver dropdown's hidden savers hidden",
                  "[screensaver][screensaver_gate][ui]") {
     GateHarness gate;

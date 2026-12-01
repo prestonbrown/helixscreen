@@ -154,7 +154,10 @@ void AudioSettingsManager::refresh_sound_lists() {
             selected = static_cast<int>(i);
         }
     }
-    lv_subject_set_string(&sound_theme_options_subject_, options.c_str());
+    // An unchanged list is left alone: setting it re-fills every bound dropdown.
+    if (options != lv_subject_get_string(&sound_theme_options_subject_)) {
+        lv_subject_set_string(&sound_theme_options_subject_, options.c_str());
+    }
     lv_subject_set_int(&sound_theme_index_subject_, selected);
 
     options.clear();
@@ -169,7 +172,9 @@ void AudioSettingsManager::refresh_sound_lists() {
             }
         }
     }
-    lv_subject_set_string(&audio_device_options_subject_, options.c_str());
+    if (options != lv_subject_get_string(&audio_device_options_subject_)) {
+        lv_subject_set_string(&audio_device_options_subject_, options.c_str());
+    }
     lv_subject_set_int(&audio_device_index_subject_, selected);
     const char* pinned = std::getenv("HELIX_ALSA_DEVICE");
     lv_subject_set_int(&audio_device_locked_subject_, pinned && pinned[0] != '\0' ? 1 : 0);
@@ -189,5 +194,4 @@ void AudioSettingsManager::refresh_backend_subjects() {
                  music);
     lv_subject_set_int(&audio_device_available_subject_, device);
     lv_subject_set_int(&music_available_subject_, music);
-    refresh_sound_lists();
 }

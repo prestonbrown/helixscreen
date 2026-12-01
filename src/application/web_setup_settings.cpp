@@ -11,7 +11,9 @@
 #include "ui_settings_touch.h"
 #include "ui_settings_updates.h"
 
+#include "alsa_device_enum.h"
 #include "audio_settings_manager.h"
+#include "config.h"
 #include "core/data_root_resolver.h"
 #include "core/text_io.h"
 #include "display_settings_manager.h"
@@ -26,9 +28,11 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <chrono>
 #include <fstream>
 #include <iterator>
 #include <memory>
+#include <set>
 
 #include "hv/json.hpp"
 
@@ -56,20 +60,84 @@ SystemSettingsManager& system_settings() {
     return SystemSettingsManager::instance();
 }
 
+/// Puts back dim and sleep seconds, dim first: a dim above sleep raises sleep.
+void restore_timeouts(int dim_sec, int sleep_sec) {
+    if (display().get_display_dim_sec() != dim_sec) {
+        display().set_display_dim_sec(dim_sec);
+    }
+    if (display().get_display_sleep_sec() != sleep_sec) {
+        display().set_display_sleep_sec(sleep_sec);
+    }
+}
+
+/// A dim change can raise sleep to match, so both are saved, in raw seconds: the row's
+/// presets cannot show a hand-set value such as 900.
+Restore save_timeouts() {
+    const int dim = display().get_display_dim_sec();
+    const int sleep = display().get_display_sleep_sec();
+    return [dim, sleep] {
+        restore_timeouts(dim, sleep);
+        return true;
+    };
+}
+
+Restore save_sleep() {
+    const int sleep = display().get_display_sleep_sec();
+    return [sleep] {
+        if (display().get_display_sleep_sec() != sleep) {
+            display().set_display_sleep_sec(sleep);
+        }
+        return true;
+    };
+}
+
+/// The saver by its type, not its place in a list that changes with the stored saver,
+/// and the dim and sleep seconds turning a saver on can seed.
+Restore save_screensaver() {
+#if HELIX_ENABLE_SCREENSAVER
+    const int type = display().get_screensaver_type();
+    const int dim = display().get_display_dim_sec();
+    const int sleep = display().get_display_sleep_sec();
+    return [type, dim, sleep] {
+        if (display().get_screensaver_type() != type) {
+            display().set_screensaver_type(type);
+        }
+        restore_timeouts(dim, sleep);
+        settings::publish_screensaver_choices();
+        return true;
+    };
+#else
+    return nullptr;
+#endif
+}
+
+Restore save_sound_theme() {
+    const std::string name = audio().get_sound_theme();
+    return
+        [name] { return audio().get_sound_theme() == name || settings::apply_sound_theme(name); };
+}
+
+Restore save_audio_device() {
+    const std::string pcm = helix::audio::resolve_alsa_device();
+    return [pcm] {
+        return helix::audio::resolve_alsa_device() == pcm || settings::apply_audio_device(pcm);
+    };
+}
+
 /// Each `set` is what that row's XML callback runs, with the callback's own value.
 const std::vector<SettingAction> kActions = {
     // Display
     {"row_brightness", "/brightness", [](int v) { display().set_brightness(v); }, nullptr},
     {"row_display_dim", "/display/dim_sec", [](int i) { settings::apply_display_dim_index(i); },
-     [] { return settings::display_dim_index(); }},
+     [] { return settings::display_dim_index(); }, save_timeouts},
     {"row_screensaver_after", "/display/dim_sec",
      [](int i) { settings::apply_display_dim_index(i); },
-     [] { return settings::display_dim_index(); }},
+     [] { return settings::display_dim_index(); }, save_timeouts},
     {"row_screensaver", "/display/screensaver_type",
-     [](int i) { settings::apply_screensaver_pick(nullptr, i); }, nullptr},
+     [](int i) { settings::apply_screensaver_pick(nullptr, i); }, nullptr, save_screensaver},
     {"row_display_sleep", "/display/sleep_sec",
      [](int i) { settings::apply_display_sleep_index(i); },
-     [] { return settings::display_sleep_index(); }},
+     [] { return settings::display_sleep_index(); }, save_sleep},
     {"row_screensaver_clock_face", "/display/screensaver_clock_face",
      [](int v) { display().set_screensaver_clock_face(v); }, nullptr},
     {"row_screensaver_print_progress", "/display/screensaver_print_progress",
@@ -123,9 +191,9 @@ const std::vector<SettingAction> kActions = {
      nullptr},
     {"row_volume", "/sounds/volume", [](int v) { settings::commit_volume(v); }, nullptr},
     {"row_sound_theme", "/sound_theme", [](int i) { settings::apply_sound_theme_index(i); },
-     nullptr},
+     nullptr, save_sound_theme},
     {"row_audio_device", "/sounds/device", [](int i) { settings::apply_audio_device_index(i); },
-     nullptr},
+     nullptr, save_audio_device},
     {"row_ui_sounds", "/ui_sounds_enabled", [](int v) { audio().set_ui_sounds_enabled(v != 0); },
      nullptr},
     // Printing
@@ -169,6 +237,9 @@ constexpr const char* kPluginFeature =
 
 const std::vector<ExcludedRow> kExcluded = {
     {"settings_safety_overlay", kSafety},
+    {"settings_screen_sharing_overlay",
+     "decides who reaches the screen and this page (sharing, control, pairing): only on the "
+     "screen itself"},
     {"row_display_rotation", kRestart},
     {"row_ui_scale", kRestart},
     {"row_scroll_guard", kRestart},
@@ -277,18 +348,26 @@ std::optional<SettingKind> kind_of(const std::string& tag) {
     return std::nullopt;
 }
 
-/// The hide conditions a node's own children bind on it, as lv_xml_expr text.
-std::vector<std::string> hide_conditions(const Tree& tree, const Node& n) {
+std::string resolve(const std::string& value, const std::map<std::string, std::string>& instance,
+                    const std::map<std::string, std::string>& defaults);
+
+/// The hide conditions a node's own children bind on it, as lv_xml_expr text, with the
+/// `$prop`s of the component instance it sits in resolved from @p props.
+std::vector<std::string> hide_conditions(const Tree& tree, const Node& n,
+                                         const std::map<std::string, std::string>& props) {
+    auto attr = [&props](const Node& b, const char* k) {
+        return resolve(xml_attr(b, k), props, {});
+    };
     std::vector<std::string> out;
     bool bound = false;
     for (int c : n.children) {
         const Node& b = tree.nodes[static_cast<size_t>(c)];
-        if (b.tag.rfind("bind_flag_if", 0) != 0 || xml_attr(b, "flag") != "hidden") {
+        if (b.tag.rfind("bind_flag_if", 0) != 0 || attr(b, "flag") != "hidden") {
             continue;
         }
         std::string expr;
         if (b.tag == "bind_flag_if") {
-            expr = xml_attr(b, "cond");
+            expr = attr(b, "cond");
         } else {
             static const std::map<std::string, const char*> kOps = {
                 {"bind_flag_if_eq", "eq"}, {"bind_flag_if_not_eq", "ne"},
@@ -298,16 +377,19 @@ std::vector<std::string> hide_conditions(const Tree& tree, const Node& n) {
             if (op == kOps.end()) {
                 continue;
             }
-            expr = xml_attr(b, "subject") + " " + op->second + " " + xml_attr(b, "ref_value");
+            expr = attr(b, "subject") + " " + op->second + " " + attr(b, "ref_value");
         }
         if (expr.empty()) {
             continue;
         }
         bound = true;
-        out.push_back(xml_attr(b, "invert") == "true" ? "not (" + expr + ")" : "(" + expr + ")");
+        // The engine reads "true" and "1" as inverted.
+        const std::string invert = attr(b, "invert");
+        const bool inverted = invert == "true" || invert == "1";
+        out.push_back(inverted ? "not (" + expr + ")" : "(" + expr + ")");
     }
     // A static hidden with no binding to show it is hidden for good.
-    if (!bound && xml_attr(n, "hidden") == "true") {
+    if (!bound && resolve(xml_attr(n, "hidden"), props, {}) == "true") {
         out.push_back("1");
     }
     return out;
@@ -353,6 +435,14 @@ std::string resolve(const std::string& value, const std::map<std::string, std::s
     }
     const auto it = defaults.find(prop);
     return it == defaults.end() ? std::string() : it->second;
+}
+
+/// A control a setting could be made of that is not one of the three setting rows.
+bool is_other_control(const std::string& tag) {
+    static const std::set<std::string> kTags = {"setting_state_row", "lv_switch",   "lv_slider",
+                                                "lv_dropdown",       "lv_checkbox", "lv_roller",
+                                                "lv_textarea"};
+    return kTags.count(tag) != 0;
 }
 
 /// Engine elements and bindings are never a component file; anything else may be.
@@ -403,7 +493,8 @@ const std::vector<ExcludedRow>& excluded_rows() {
 }
 
 std::vector<XmlSettingRow>
-scan_settings_rows(const std::function<std::optional<std::string>(const std::string& stem)>& read) {
+scan_settings_rows(const std::function<std::optional<std::string>(const std::string& stem)>& read,
+                   std::vector<std::string>* other_controls) {
     std::vector<XmlSettingRow> rows;
     const auto hub_xml = read(kHub);
     const auto hub = hub_xml ? parse_tree(*hub_xml) : std::nullopt;
@@ -454,7 +545,8 @@ scan_settings_rows(const std::function<std::optional<std::string>(const std::str
             auto conditions = [&](int i) {
                 std::vector<std::string> out;
                 for (int p = i; p >= 0; p = tree.nodes[static_cast<size_t>(p)].parent) {
-                    for (auto& c : hide_conditions(tree, tree.nodes[static_cast<size_t>(p)])) {
+                    for (auto& c :
+                         hide_conditions(tree, tree.nodes[static_cast<size_t>(p)], props)) {
                         out.push_back(std::move(c));
                     }
                     if (p == root) {
@@ -488,6 +580,11 @@ scan_settings_rows(const std::function<std::optional<std::string>(const std::str
                     rows.push_back(std::move(row));
                     continue;
                 }
+                if (other_controls && is_other_control(n.tag)) {
+                    other_controls->push_back(place.page + "#" + value(n, "name") + " (" + n.tag +
+                                              ")");
+                    continue;
+                }
                 const Component* c =
                     id != root && might_be_component(n.tag) && depth < kMaxComponentDepth
                         ? component(n.tag)
@@ -509,7 +606,7 @@ scan_settings_rows(const std::function<std::optional<std::string>(const std::str
                         return own != n.attrs.end() ? resolve(own->second, props, {})
                                                     : resolve(xml_attr(view, k), inner, {});
                     });
-                    for (auto& cond : hide_conditions(c->tree, view)) {
+                    for (auto& cond : hide_conditions(c->tree, view, inner)) {
                         row.hidden_when.push_back(std::move(cond));
                     }
                     for (auto& cond : conditions(id)) {
@@ -576,8 +673,17 @@ scan_settings_rows(const std::function<std::optional<std::string>(const std::str
                 page_view = static_cast<int>(i);
             }
         }
+        // The hub row's own hide conditions, and those of what holds it, apply to its
+        // page: a page the hub does not show cannot be reached on the screen.
+        std::vector<std::string> hub_hidden;
+        for (int p = static_cast<int>(&hub_node - hub->nodes.data()); p >= 0;
+             p = hub->nodes[static_cast<size_t>(p)].parent) {
+            for (auto& cond : hide_conditions(*hub, hub->nodes[static_cast<size_t>(p)], {})) {
+                hub_hidden.push_back(std::move(cond));
+            }
+        }
         if (page_view >= 0) {
-            scan(*page, page_view, {}, {}, 0, place);
+            scan(*page, page_view, hub_hidden, {}, 0, place);
         }
     }
     return rows;
@@ -675,11 +781,15 @@ std::vector<SettingsEndpoint::Offered> SettingsEndpoint::offered() {
             spdlog::warn("[WebSetup] Settings row '{}' has no action and no exclusion", row.row);
             continue;
         }
-        // Shown unless a condition evaluates true; one that cannot be evaluated shows.
-        const bool hidden =
-            std::any_of(row.hidden_when.begin(), row.hidden_when.end(), [this](const auto& e) {
+        // Shown unless a condition evaluates true; one that cannot be evaluated hides,
+        // since what it guards cannot be known.
+        const bool hidden = std::any_of(
+            row.hidden_when.begin(), row.hidden_when.end(), [this, &row](const auto& e) {
                 const auto v = env_.evaluate(e);
-                return v && *v != 0;
+                if (!v) {
+                    spdlog::warn("[WebSetup] Settings row '{}': cannot evaluate '{}'", row.row, e);
+                }
+                return !v || *v != 0;
             });
         if (hidden) {
             continue;
@@ -720,6 +830,9 @@ int SettingsEndpoint::read(const Offered& o) const {
 SetupReply SettingsEndpoint::get_settings() {
     nlohmann::json groups = nlohmann::json::array();
     for (const Offered& o : offered()) {
+        if (o.xml.kind == SettingKind::Choice && !o.xml.options_subject.empty()) {
+            served_lists_[o.action->key] = o.options;
+        }
         if (groups.empty() || groups.back()["id"] != o.xml.group) {
             groups.push_back({{"id", o.xml.group},
                               {"name", env_.translate(o.xml.group_title)},
@@ -778,6 +891,10 @@ SetupReply SettingsEndpoint::apply(const std::string& body) {
         return json_reply(
             400, {{"error", "at most " + std::to_string(kMaxSettingValues) + " values at once"}});
     }
+    // Nothing to change: the pending revert stays.
+    if (values->empty()) {
+        return json_reply(200, {{"values", nlohmann::json::object()}});
+    }
     const std::vector<Offered> rows = offered();
     // Every value checked before any action runs: all or nothing.
     std::vector<Change> changes;
@@ -794,7 +911,7 @@ SetupReply SettingsEndpoint::apply(const std::string& body) {
                               {{"error", "not a setting offered now"}, {"key", shown_key(key)}});
         }
         auto bad = [&key](const char* why) {
-            return json_reply(400, {{"error", why}, {"key", key}});
+            return json_reply(400, {{"error", why}, {"key", shown_key(key)}});
         };
         int v = 0;
         if (o->xml.kind == SettingKind::Toggle) {
@@ -816,13 +933,31 @@ SetupReply SettingsEndpoint::apply(const std::string& body) {
             }
             v = static_cast<int>(raw);
         }
-        changes.push_back({key, o->action, o->xml.kind, v, o->xml.subject});
-        before.push_back({key, o->action, o->xml.kind, read(*o), o->xml.subject});
+        // An index into a list that changed since this browser read it names
+        // another entry now.
+        if (o->xml.kind == SettingKind::Choice && !o->xml.options_subject.empty()) {
+            const auto served = served_lists_.find(key);
+            if (served != served_lists_.end() && served->second != o->options) {
+                return json_reply(409,
+                                  {{"error", "the list changed: reload"}, {"key", shown_key(key)}});
+            }
+        }
+        changes.push_back({key, o->action, o->xml.kind, v, o->xml.subject, {}});
+        before.push_back({key, o->action, o->xml.kind, read(*o), o->xml.subject,
+                          o->action->save ? o->action->save() : Restore()});
     }
-    SetupReply reply = run(changes);
+    for (const Change& c : changes) {
+        c.action->set(c.value);
+    }
     revert_ = std::move(before);
+    revert_printer_ = env_.printer_id ? env_.printer_id() : std::string();
     spdlog::info("[WebSetup] {} setting(s) changed from the browser", changes.size());
-    return reply;
+    return json_reply(200, {{"values", values_now(changes)}});
+}
+
+void SettingsEndpoint::forget_revert() {
+    revert_.clear();
+    revert_printer_.clear();
 }
 
 SetupReply SettingsEndpoint::revert() {
@@ -831,23 +966,61 @@ SetupReply SettingsEndpoint::revert() {
     }
     // Back in reverse order, so a key sent twice ends at what it was before both.
     std::vector<Change> back(revert_.rbegin(), revert_.rend());
-    revert_.clear();
-    spdlog::info("[WebSetup] {} setting(s) reverted from the browser", back.size());
-    return run(back);
+    const std::string printer = revert_printer_;
+    forget_revert();
+    // Per-printer settings saved on one printer are not put on another.
+    if (env_.printer_id && env_.printer_id() != printer) {
+        spdlog::info("[WebSetup] Revert dropped: made on another printer");
+        return json_reply(409, {{"reason", "printer_changed"}});
+    }
+    // Checked again as a POST is: a row hidden or disabled since, or a value outside
+    // what the row offers now, is left alone.
+    const std::vector<Offered> rows = offered();
+    std::vector<Change> done;
+    nlohmann::json skipped = nlohmann::json::array();
+    for (const Change& c : back) {
+        // By key: two rows that share one (the dim rows) run the same action.
+        const auto o = std::find_if(rows.begin(), rows.end(),
+                                    [&c](const Offered& r) { return c.key == r.action->key; });
+        bool ok = o != rows.end();
+        if (ok && c.restore) {
+            ok = c.restore();
+        } else if (ok) {
+            const int hi = o->xml.kind == SettingKind::Range ? o->max
+                           : o->xml.kind == SettingKind::Choice
+                               ? static_cast<int>(o->options.size()) - 1
+                               : 1;
+            const int lo = o->xml.kind == SettingKind::Range ? o->min : 0;
+            ok = c.value >= lo && c.value <= hi;
+            if (ok) {
+                c.action->set(c.value);
+            }
+        }
+        if (ok) {
+            done.push_back(c);
+        } else {
+            spdlog::info("[WebSetup] Revert of {} skipped: not offered as it was", c.key);
+            skipped.push_back(c.key);
+        }
+    }
+    spdlog::info("[WebSetup] {} setting(s) reverted from the browser", done.size());
+    return json_reply(200, {{"values", values_now(done)}, {"skipped", std::move(skipped)}});
 }
 
-SetupReply SettingsEndpoint::run(const std::vector<Change>& changes) {
-    for (const Change& c : changes) {
-        c.action->set(c.value);
-    }
+nlohmann::json SettingsEndpoint::values_now(const std::vector<Change>& changes) const {
     nlohmann::json out = nlohmann::json::object();
     for (const Change& c : changes) {
         const int now =
             c.action->get ? c.action->get() : env_.subject_int(c.subject).value_or(c.value);
         out[c.key] = c.kind == SettingKind::Toggle ? nlohmann::json(now != 0) : nlohmann::json(now);
     }
-    return json_reply(200, {{"values", std::move(out)}});
+    return out;
 }
+
+namespace {
+/// How long a published list of output devices is reused before ALSA is asked again.
+constexpr std::chrono::seconds kSoundListMaxAge{10};
+} // namespace
 
 std::optional<std::string> read_ui_xml(const std::string& stem) {
     for (const char* dir : {"ui_xml/", "ui_xml/components/"}) {
@@ -868,8 +1041,15 @@ SettingsEndpoint::Env app_settings_env() {
     env.translate = [](const std::string& s) { return std::string(lv_tr(s.c_str())); };
     env.refresh = [] {
         settings::publish_screensaver_choices();
-        AudioSettingsManager::instance().refresh_sound_lists();
+        // The output devices come from an ALSA enumeration: at most one per interval.
+        static std::optional<std::chrono::steady_clock::time_point> sound_lists_at;
+        const auto now = std::chrono::steady_clock::now();
+        if (!sound_lists_at || now - *sound_lists_at >= kSoundListMaxAge) {
+            AudioSettingsManager::instance().refresh_sound_lists();
+            sound_lists_at = now;
+        }
     };
+    env.printer_id = [] { return Config::get_instance()->get_active_printer_id(); };
     env.evaluate = [](const std::string& expr) -> std::optional<int> {
         lv_xml_expr_t* compiled = lv_xml_expr_compile(
             expr.c_str(), [](void*, const char* name) { return lv_xml_get_subject(nullptr, name); },

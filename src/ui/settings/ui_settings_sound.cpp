@@ -13,6 +13,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <cstdlib>
 #include <string>
 
@@ -77,6 +78,26 @@ void select_volume_slider(lv_obj_t* root) {
 
 // EVENT HANDLERS
 
+namespace {
+
+void open_output_device(const helix::audio::AudioOutputDevice& device) {
+    const std::string& pcm = device.pcm;
+    spdlog::info("[SoundSettings] Output device changed: {} ({})", device.label, pcm);
+    if (!SoundManager::instance().set_output_device(pcm)) {
+        // Device failed (or fell back): the published list shows what is actually open.
+        spdlog::warn("[SoundSettings] Output device '{}' did not apply", pcm);
+    }
+    AudioSettingsManager::instance().refresh_sound_lists();
+}
+
+void switch_sound_theme(const std::string& theme_name) {
+    AudioSettingsManager::instance().set_sound_theme(theme_name);
+    SoundManager::instance().set_theme(theme_name);
+    SoundManager::instance().play("test_beep");
+}
+
+} // namespace
+
 void apply_audio_device_index(int index) {
     auto devices = helix::audio::list();
     if (index < 0 || index >= static_cast<int>(devices.size())) {
@@ -84,13 +105,18 @@ void apply_audio_device_index(int index) {
                      devices.size());
         return;
     }
-    const std::string& pcm = devices[index].pcm;
-    spdlog::info("[SoundSettings] Output device changed: {} ({})", devices[index].label, pcm);
-    if (!SoundManager::instance().set_output_device(pcm)) {
-        // Device failed (or fell back): the published list shows what is actually open.
-        spdlog::warn("[SoundSettings] Output device '{}' did not apply", pcm);
+    open_output_device(devices[static_cast<size_t>(index)]);
+}
+
+bool apply_audio_device(const std::string& pcm) {
+    for (const auto& device : helix::audio::list()) {
+        if (device.pcm == pcm) {
+            open_output_device(device);
+            return true;
+        }
     }
-    AudioSettingsManager::instance().refresh_sound_lists();
+    spdlog::warn("[SoundSettings] Output device '{}' is no longer listed", pcm);
+    return false;
 }
 
 void apply_sounds_enabled(bool enabled) {
@@ -120,14 +146,24 @@ void apply_sound_theme_index(int index) {
     if (index >= 0 && index < static_cast<int>(themes.size())) {
         const auto& theme_name = themes[index];
         spdlog::info("[SoundSettings] Sound theme changed: {} (index {})", theme_name, index);
-        AudioSettingsManager::instance().set_sound_theme(theme_name);
-        SoundManager::instance().set_theme(theme_name);
-        SoundManager::instance().play("test_beep");
+        switch_sound_theme(theme_name);
     } else {
         spdlog::warn("[SoundSettings] Sound theme index {} out of range ({})", index,
                      themes.size());
     }
     AudioSettingsManager::instance().refresh_sound_lists();
+}
+
+bool apply_sound_theme(const std::string& name) {
+    const auto themes = SoundManager::instance().get_available_themes();
+    if (std::find(themes.begin(), themes.end(), name) == themes.end()) {
+        spdlog::warn("[SoundSettings] Sound theme '{}' is no longer available", name);
+        return false;
+    }
+    spdlog::info("[SoundSettings] Sound theme changed: {}", name);
+    switch_sound_theme(name);
+    AudioSettingsManager::instance().refresh_sound_lists();
+    return true;
 }
 
 void SoundSettingsOverlay::handle_preview_sounds() {

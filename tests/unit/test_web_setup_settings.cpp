@@ -8,8 +8,12 @@
  * all-or-nothing apply and one-deep revert.
  */
 
+#include "ui_panel_settings.h"
+
+#include "../lvgl_ui_test_fixture.h"
 #include "web_setup_settings.h"
 
+#include <algorithm>
 #include <map>
 #include <set>
 #include <string>
@@ -29,8 +33,14 @@ using json = nlohmann::json;
 TEST_CASE("web settings: every row on the Settings pages is acted on or excluded, and no "
           "entry names a row the pages lack",
           "[web_setup][web_settings]") {
-    const std::vector<XmlSettingRow> rows = scan_settings_rows(read_ui_xml);
+    std::vector<std::string> other_controls;
+    const std::vector<XmlSettingRow> rows = scan_settings_rows(read_ui_xml, &other_controls);
     REQUIRE(rows.size() > 30);
+    // A control that is not a setting row cannot be offered, so it cannot be on a page.
+    CHECK(other_controls.empty());
+    for (const std::string& c : other_controls) {
+        UNSCOPED_INFO(c);
+    }
 
     std::set<std::string> names, pages;
     for (const XmlSettingRow& r : rows) {
@@ -54,7 +64,10 @@ TEST_CASE("web settings: every row on the Settings pages is acted on or excluded
     for (const ExcludedRow& e : excluded_rows()) {
         INFO(e.name);
         CHECK(std::string(e.reason).size() > 0);
-        CHECK((names.count(e.name) + pages.count(e.name)) == 1);
+        // A row or page scanned now, or a page kept off ahead of any path to it.
+        const bool scanned = names.count(e.name) + pages.count(e.name) == 1;
+        CHECK((scanned || (std::string(e.name).rfind("settings_", 0) == 0 &&
+                           read_ui_xml(e.name).has_value())));
     }
 }
 
@@ -93,7 +106,9 @@ const std::map<std::string, std::string> kFakeXml = {
   </setting_group>
   <setting_group name="group_helixscreen">
     <setting_group_header title="HELIXSCREEN"/>
-    <setting_action_row name="row_system" label="System" callback="y"/>
+    <setting_action_row name="row_system" label="System" callback="y">
+      <bind_flag_if_eq subject="sys_ok" flag="hidden" ref_value="0"/>
+    </setting_action_row>
     <setting_action_row name="row_plugins" label="Plugins" callback="z"/>
   </setting_group>
 </view></component>)"},
@@ -118,7 +133,9 @@ const std::map<std::string, std::string> kFakeXml = {
   <api><prop name="what" type="string" default="Nested"/></api>
   <view name="fake_group_rows" extends="lv_obj">
     <bind_flag_if_eq subject="grp" flag="hidden" ref_value="0"/>
-    <setting_toggle_row name="row_nested" label="$what" subject="n_subj"/>
+    <setting_toggle_row name="row_nested" label="$what" subject="n_subj">
+      <bind_flag_if_eq subject="mode_${what}" flag="hidden" ref_value="0" invert="1"/>
+    </setting_toggle_row>
   </view>
 </component>)"},
     {"fake_choice_row", R"(<component>
@@ -198,12 +215,14 @@ TEST_CASE("web settings: the scanner reads rows, components, groups and hide bin
     REQUIRE(nested != nullptr);
     CHECK(nested->label == "Nested");
     CHECK(nested->section == "Display");
-    CHECK(nested->hidden_when == std::vector<std::string>{"(grp eq 0)"});
+    CHECK(nested->hidden_when == std::vector<std::string>{"not (mode_Nested eq 0)", "(grp eq 0)"});
 
+    // The hub row's own hide binding applies to every row on its page.
     const auto* o = row_named(rows, "row_o");
     REQUIRE(o != nullptr);
     CHECK(o->group == "helixscreen");
     CHECK(o->options_subject == "o_list");
+    CHECK(o->hidden_when == std::vector<std::string>{"(sys_ok eq 0)"});
 }
 
 // ---------------------------------------------------------------------------
@@ -215,6 +234,19 @@ namespace {
 std::map<std::string, int> g_subjects;
 std::vector<std::string> g_order;
 int g_choice = 0;
+/// row_o: a list published as data, and the entry chosen from it, by name.
+std::string g_list;
+std::string g_o;
+
+std::vector<std::string> list_entries() {
+    std::vector<std::string> out;
+    size_t start = 0;
+    for (size_t nl; (nl = g_list.find('\n', start)) != std::string::npos; start = nl + 1) {
+        out.push_back(g_list.substr(start, nl - start));
+    }
+    out.push_back(g_list.substr(start));
+    return out;
+}
 
 const std::vector<SettingAction> kFakeActions = {
     {"row_t", "/t",
@@ -238,37 +270,71 @@ const std::vector<SettingAction> kFakeActions = {
     {"row_boxed", "/b", [](int) {}, nullptr},
     {"row_static", "/s", [](int) {}, nullptr},
     {"row_nested", "/n", [](int) {}, nullptr},
+    {"row_o", "/o",
+     [](int i) {
+         g_o = list_entries().at(static_cast<size_t>(i));
+         g_order.push_back("/o");
+     },
+     [] {
+         const auto e = list_entries();
+         return static_cast<int>(std::find(e.begin(), e.end(), g_o) - e.begin());
+     },
+     // Saved by name, put back while the list still has it.
+     [] {
+         const std::string was = g_o;
+         return Restore([was] {
+             const auto e = list_entries();
+             if (std::find(e.begin(), e.end(), was) == e.end()) {
+                 return false;
+             }
+             g_o = was;
+             return true;
+         });
+     }},
 };
 const std::vector<ExcludedRow> kFakeExcluded = {{"settings_system_overlay", "not offered"}};
+const std::vector<ExcludedRow> kNoneExcluded = {};
 
 struct FakeEndpoint {
     std::map<std::string, int> exprs;
+    std::set<std::string> broken;
     int refreshes = 0;
+    std::string printer = "p1";
     SettingsEndpoint endpoint;
-    FakeEndpoint() : endpoint(make_env(this)) {
+    /// @param system_page Offers the System page's bound-list row (row_o) too.
+    explicit FakeEndpoint(bool system_page = false) : endpoint(make_env(this, system_page)) {
         g_subjects = {{"t_subj", 0}, {"r_subj", 20}};
         g_order.clear();
         g_choice = 1;
+        g_list = "a\nb\nc";
+        g_o = "b";
     }
-    static SettingsEndpoint::Env make_env(FakeEndpoint* self) {
+    static SettingsEndpoint::Env make_env(FakeEndpoint* self, bool system_page) {
         SettingsEndpoint::Env env;
         env.read_xml = fake_read;
         env.actions = &kFakeActions;
-        env.excluded = &kFakeExcluded;
+        env.excluded = system_page ? &kNoneExcluded : &kFakeExcluded;
+        env.printer_id = [self] { return self->printer; };
         env.translate = [](const std::string& s) { return "tr:" + s; };
-        // Only the conditions a case sets evaluate; any other one cannot, and shows.
+        // A condition a case sets has that value, one it marks broken cannot be
+        // evaluated, and any other is false.
         env.evaluate = [self](const std::string& e) -> std::optional<int> {
             if (e == "1") {
                 return 1;
             }
+            if (self->broken.count(e)) {
+                return std::nullopt;
+            }
             const auto it = self->exprs.find(e);
-            return it == self->exprs.end() ? std::nullopt : std::optional<int>(it->second);
+            return it == self->exprs.end() ? 0 : it->second;
         };
         env.subject_int = [](const std::string& s) -> std::optional<int> {
             const auto it = g_subjects.find(s);
             return it == g_subjects.end() ? std::nullopt : std::optional<int>(it->second);
         };
-        env.subject_string = [](const std::string&) { return std::optional<std::string>(); };
+        env.subject_string = [](const std::string& s) {
+            return s == "o_list" ? std::optional<std::string>(g_list) : std::nullopt;
+        };
         env.refresh = [self] { ++self->refreshes; };
         return env;
     }
@@ -392,4 +458,126 @@ TEST_CASE("web settings: revert puts back what the last POST replaced, once",
     CHECK(j["values"] == json{{"/r", 35}, {"/t", false}, {"/c", 1}});
     fx.call(SetupRoute::RevertSettings, "", status);
     CHECK(status == 404);
+}
+
+TEST_CASE("web settings: an empty POST keeps the pending revert", "[web_setup][web_settings]") {
+    FakeEndpoint fx;
+    int status = 0;
+    fx.call(SetupRoute::ApplySettings, R"({"values":{"/r":35}})", status);
+    REQUIRE(status == 200);
+    json j = fx.call(SetupRoute::ApplySettings, R"({"values":{}})", status);
+    CHECK(status == 200);
+    CHECK(j["values"] == json::object());
+    CHECK(fx.endpoint.can_revert());
+    fx.call(SetupRoute::RevertSettings, "", status);
+    CHECK(status == 200);
+    CHECK(g_subjects["r_subj"] == 20);
+}
+
+TEST_CASE("web settings: a condition that cannot be evaluated hides its row",
+          "[web_setup][web_settings]") {
+    FakeEndpoint fx;
+    fx.broken.insert("(has_c eq 0)");
+    CHECK(fx.keys() == std::vector<std::string>{"/t", "/r", "/b", "/n"});
+}
+
+TEST_CASE("web settings: a revert belongs to the printer it was made on",
+          "[web_setup][web_settings]") {
+    FakeEndpoint fx;
+    int status = 0;
+    fx.call(SetupRoute::ApplySettings, R"({"values":{"/r":35}})", status);
+    REQUIRE(status == 200);
+    fx.printer = "p2";
+    json j = fx.call(SetupRoute::RevertSettings, "", status);
+    CHECK(status == 409);
+    CHECK(j["reason"] == "printer_changed");
+    CHECK(g_subjects["r_subj"] == 35);
+    CHECK_FALSE(fx.endpoint.can_revert());
+
+    fx.call(SetupRoute::ApplySettings, R"({"values":{"/r":40}})", status);
+    fx.endpoint.forget_revert();
+    fx.call(SetupRoute::RevertSettings, "", status);
+    CHECK(status == 404);
+}
+
+TEST_CASE("web settings: a revert leaves alone a row hidden since the change",
+          "[web_setup][web_settings]") {
+    FakeEndpoint fx;
+    int status = 0;
+    fx.call(SetupRoute::ApplySettings, R"({"values":{"/c":0,"/r":35}})", status);
+    REQUIRE(status == 200);
+    fx.exprs["(has_c eq 0)"] = 1;
+    json j = fx.call(SetupRoute::RevertSettings, "", status);
+    REQUIRE(status == 200);
+    CHECK(g_choice == 0);
+    CHECK(g_subjects["r_subj"] == 20);
+    CHECK(j["skipped"] == json::array({"/c"}));
+    CHECK(j["values"] == json{{"/r", 20}});
+}
+
+TEST_CASE("web settings: a list row reverts to the entry itself, wherever the list moved it",
+          "[web_setup][web_settings]") {
+    FakeEndpoint fx(true);
+    int status = 0;
+    fx.call(SetupRoute::GetSettings, "", status);
+    fx.call(SetupRoute::ApplySettings, R"({"values":{"/o":2}})", status);
+    REQUIRE(status == 200);
+    CHECK(g_o == "c");
+
+    g_list = "x\ny\nc\nb"; // b moved from 1 to 3
+    json j = fx.call(SetupRoute::RevertSettings, "", status);
+    REQUIRE(status == 200);
+    CHECK(g_o == "b");
+    CHECK(j["values"] == json{{"/o", 3}});
+
+    // An entry gone from the list is not put back.
+    fx.call(SetupRoute::GetSettings, "", status);
+    fx.call(SetupRoute::ApplySettings, R"({"values":{"/o":0}})", status);
+    REQUIRE(g_o == "x");
+    g_list = "x\ny";
+    j = fx.call(SetupRoute::RevertSettings, "", status);
+    REQUIRE(status == 200);
+    CHECK(g_o == "x");
+    CHECK(j["skipped"] == json::array({"/o"}));
+}
+
+TEST_CASE("web settings: a POST into a list that changed since its GET is refused",
+          "[web_setup][web_settings]") {
+    FakeEndpoint fx(true);
+    int status = 0;
+    fx.call(SetupRoute::GetSettings, "", status);
+    g_list = "a\nc"; // b gone: index 1 is c now
+    json j = fx.call(SetupRoute::ApplySettings, R"({"values":{"/t":true,"/o":1}})", status);
+    CHECK(status == 409);
+    CHECK(j["key"] == "/o");
+    CHECK(g_order.empty());
+    CHECK(g_o == "b");
+
+    fx.call(SetupRoute::GetSettings, "", status);
+    fx.call(SetupRoute::ApplySettings, R"({"values":{"/o":1}})", status);
+    CHECK(status == 200);
+    CHECK(g_o == "c");
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "web settings: every condition on an offered real row compiles against the "
+                 "subjects the app registers",
+                 "[web_setup][web_settings][ui]") {
+    // Each owner the Settings pages bind that SubjectInitializer brings up at startup.
+    get_global_settings_panel().init_subjects();
+    const SettingsEndpoint::Env env = app_settings_env();
+    int checked = 0;
+    for (const XmlSettingRow& r : scan_settings_rows(read_ui_xml)) {
+        const bool acted = std::any_of(setting_actions().begin(), setting_actions().end(),
+                                       [&r](const SettingAction& a) { return r.row == a.row; });
+        if (!acted) {
+            continue;
+        }
+        for (const std::string& cond : r.hidden_when) {
+            INFO(r.page << "#" << r.row << ": " << cond);
+            CHECK(env.evaluate(cond).has_value());
+            ++checked;
+        }
+    }
+    CHECK(checked > 20);
 }

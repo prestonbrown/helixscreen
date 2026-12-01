@@ -229,16 +229,23 @@ whose view extends one, `$prop`s resolved): label, description, the bound subjec
 slider min/max and unit (from `value_format`), dropdown options (`options_tag`/`options`, or the
 `bind_options` subject); the page title is the section and the hub's `setting_group` the group.
 Rows the page hides on this screen are hidden from the browser too: every `bind_flag_if*` with
-`flag="hidden"` on the row or a container around it (with `invert`), and a static `hidden="true"`
-with no binding, is evaluated with the XML engine's own `lv_xml_expr` against the live subjects;
-one that cannot be evaluated shows. Labels are translated at answer time with `lv_tr`.
+`flag="hidden"` on the row, a container or component around it, or the hub row that opens its
+page (with `invert` `"true"` or `"1"`, `$prop`s resolved), and a static `hidden="true"` with no
+binding, is evaluated with the XML engine's own `lv_xml_expr` against the live subjects; one
+that cannot be evaluated hides the row (a test compiles every condition of an offered row
+against the subjects the app registers). Labels are translated at answer time with `lv_tr`.
 
 C++ holds only what XML cannot say (`include/web_setup_settings.h`): `setting_actions()`, row
 name → {wire key, the callback's function, and for a row bound to no subject how to read its
 value}, and `excluded_rows()`, a row or a whole page with its reason. Coverage is enforced: a
 test scans the real pages and requires every setting row to be acted on or excluded (never
-both), every action and exclusion to name a row or page that exists, and every hub row to map
-to a known page; so a row added to a Settings page cannot be silently missing.
+both), every action and exclusion to name a row or page that exists, every hub row to map to a
+known page, and no other control (a `setting_state_row`, a bare switch, slider, dropdown,
+checkbox, roller or text area) on those pages. The boundary: the scan reads the hub's pages
+and the components on them, not the pages a `setting_action_row` on them opens (Printing's
+machine limits, retraction and the like); a setting on such a page is not offered and not
+checked. A page that must never be offered is excluded by name ahead of any path to it
+(`settings_screen_sharing_overlay`).
 
 **Excluded from the browser** (the list the coverage test reads): everything in
 `SafetySettingsManager` and the security settings (PIN, lock), Screen Sharing itself
@@ -257,15 +264,26 @@ Wire contract:
   integer in [min, max] for range, an option index for choice), else 400 naming the
   key, and **nothing** is applied. Valid: on the UI thread, each value through its row's
   setter, in the order sent. Answer `{"values": {<key>: <value read back through get>}}`.
-- `POST setup/api/settings/revert`: puts back the values the last POST replaced (one deep,
-  read through `get` before the POST), 404 when there is nothing to revert.
+  A choice row whose options are a bound list (screensavers, sound themes, output devices)
+  answers 409 when the list changed since this server's last GET: the index would name
+  another entry. An empty `values` changes nothing and keeps the pending revert.
+- `POST setup/api/settings/revert`: puts back what the last POST replaced, one deep, 404 when
+  there is nothing to revert, 409 `printer_changed` when another printer is active now (the
+  revert is dropped). What it puts back is saved before the POST: for most rows the value read
+  through `get`; for rows whose shown value does not say it (`SettingAction::save`), the thing
+  itself: the saver type, theme name or output device PCM (skipped when its list no longer has
+  it), dim and sleep in raw seconds, and the dim and sleep a screensaver change can seed. Each
+  entry is checked again as a POST is: a row no longer offered, or a value outside it, is left
+  alone and listed in `skipped`. The pending revert is also dropped when the server stops, the
+  printer changes, or Forget Paired Browsers runs.
 - Same handoff, timeout and abandon rules as the layout routes; settings changes are not held
   for open dialogs (they do not rebuild home).
 
 Threat check, phase 2: same pairing and cross-site rules as phase 1; the 32 KB header cap
 plus the 64-key cap; only allowlisted keys, typed and range-checked before anything runs, all
 or nothing; values reach storage only through the managers' own setters, which clamp again;
-exact one-deep revert of the keys changed; no secrets among int/bool settings.
+exact one-deep revert of the keys changed, scoped to the printer it was made on; no secrets
+among int/bool settings.
 
 The page gets a **Settings** tab beside **Layout**: the three groups, each section a card,
 toggles, sliders with the unit, dropdowns. Changes batch locally and go out on **Apply**,
@@ -310,7 +328,10 @@ validated.
 - Phase 2 wire keys: the setting's json path where it has one (`/display/sleep_sec`,
   `/dark_mode`, `/log_level`); two rows that edit one setting share its key and only one is
   shown at a time (dim / screensaver-after, the two automatic-update rows). The chamber light
-  override has no settings path and uses `capabilities/chamber_light`.
+  override has no settings path and uses `capabilities/chamber_light`. A key without a leading
+  `/` (`appearance/toolhead_style`, `enclosure_style`, `filament/auto_cooldown`) is a
+  per-printer setting: its path is relative to the active printer's node, as the manager
+  stores it.
 
 ## Open
 

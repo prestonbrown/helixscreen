@@ -941,13 +941,16 @@ void DisplaySettingsManager::follow_language_clock() {
 }
 
 void DisplaySettingsManager::set_gcode_render_mode(int mode) {
-    // An explicit user render-mode pick re-enables the GPU paths: clear the
+    // A user pick of another render mode re-enables the GPU paths: clear the
     // persistent crash-loop block (issues #966 / #1084 / #1085) so the user can
     // retry 3D after a driver crash promoted /display/gpu_3d_blocked, and the
-    // 2D backdrop-blur block with it. set() below saves all three.
-    Config* config = Config::get_instance();
-    config->set<bool>("/display/gpu_3d_blocked", false);
-    config->set<bool>("/display/gpu_blur_blocked", false);
+    // 2D backdrop-blur block with it. set() below saves all three. The mode in
+    // use set again (a Web Setup revert, a repeated value) keeps the blocks.
+    if (mode != get_gcode_render_mode()) {
+        Config* config = Config::get_instance();
+        config->set<bool>("/display/gpu_3d_blocked", false);
+        config->set<bool>("/display/gpu_blur_blocked", false);
+    }
     settings_.set(Key::GcodeRenderMode, mode);
     if (subjects_initialized_) {
         lv_subject_set_int(&gcode_mode_index_subject_,

@@ -147,15 +147,23 @@ void RemoteScreenService::init(RemoteScreenManager* screens) {
     settings.set_change_handler([this] { apply_settings(); });
     // The next printer's own connect reconciles its webcam list.
     settings.set_printer_handler([this] {
-        // A held layout change belongs to the printer it was made for.
+        // A held layout change, and a settings revert, belong to the printer they were
+        // made for.
         if (web_setup_) {
             web_setup_->drop_pending();
+        }
+        if (web_settings_) {
+            web_settings_->forget_revert();
         }
         apply_server();
     });
     settings.set_forget_handler([this] {
         if (pairing_) {
             pairing_->forget_all();
+        }
+        // A signed-out browser's change is no longer anyone's to revert.
+        if (web_settings_) {
+            web_settings_->forget_revert();
         }
     });
     apply_settings();
@@ -302,6 +310,9 @@ void RemoteScreenService::stop_server() {
     touch_session_.reset();
     if (web_setup_) {
         web_setup_->drop_pending();
+    }
+    if (web_settings_) {
+        web_settings_->forget_revert();
     }
     RemoteScreenSettingsManager::instance().set_control_active(false);
     if (remote::RemotePointer::instance().pressed()) {

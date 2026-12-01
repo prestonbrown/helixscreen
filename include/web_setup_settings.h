@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "json_fwd.h"
 #include "remote_screen_http_server.h"
 
 #include <functional>
@@ -56,9 +57,20 @@ const std::vector<HubPage>& hub_pages();
 
 /// Every setting row on the hub's pages, in the hub's order, from the XML @p read
 /// returns for a component stem. Rows of a component that extends a setting row
-/// (display_sleep_row) take its view's attributes, `$prop`s resolved.
+/// (display_sleep_row) take its view's attributes, `$prop`s resolved. The scan reads
+/// the hub's pages, not the pages a row on them opens.
+///
+/// @param other_controls When set, receives "<page>#<name> (<tag>)" for each control on
+///        those pages that is not one of the three setting rows (a setting_state_row, a
+///        bare switch, slider, dropdown, checkbox, roller or text area), which the
+///        browser cannot be offered.
 std::vector<XmlSettingRow>
-scan_settings_rows(const std::function<std::optional<std::string>(const std::string& stem)>& read);
+scan_settings_rows(const std::function<std::optional<std::string>(const std::string& stem)>& read,
+                   std::vector<std::string>* other_controls = nullptr);
+
+/// Puts a setting back as it was when it was saved; false, changing nothing, when that
+/// is no longer possible (the entry it named is gone from its list).
+using Restore = std::function<bool()>;
 
 /// What a browser change of one row runs: the same function its XML callback runs.
 struct SettingAction {
@@ -70,6 +82,11 @@ struct SettingAction {
     void (*set)(int value);
     /// The value the row shows; null reads the row's bound subject.
     int (*get)();
+    /// What a revert puts back, saved before a change, for a row whose shown value
+    /// does not say it: a list entry by its identity (saver type, theme name, PCM),
+    /// raw seconds behind a preset index, settings the change also moves. Null: a
+    /// revert sets the shown value back through `set`.
+    Restore (*save)() = nullptr;
 };
 const std::vector<SettingAction>& setting_actions();
 
@@ -107,6 +124,8 @@ class SettingsEndpoint {
         /// Run before rows are read: publishes the lists that can change while the app
         /// runs (screensavers per board and language, sound themes, output devices).
         std::function<void()> refresh;
+        /// The active printer's id: a revert belongs to the printer it was made on.
+        std::function<std::string()> printer_id;
     };
 
     explicit SettingsEndpoint(Env env);
@@ -115,6 +134,8 @@ class SettingsEndpoint {
     bool can_revert() const {
         return !revert_.empty();
     }
+    /// Drops the pending revert: the server stopped, or every paired browser was forgotten.
+    void forget_revert();
 
   private:
     /// A row the browser is offered now: scanned, acted on, not excluded, not hidden.
@@ -135,12 +156,18 @@ class SettingsEndpoint {
         SettingKind kind;
         int value;
         std::string subject;
+        Restore restore; ///< From SettingAction::save; empty sets `value` back
     };
-    SetupReply run(const std::vector<Change>& changes);
+    /// The values now of @p changes' keys, each once.
+    nlohmann::json values_now(const std::vector<Change>& changes) const;
 
     Env env_;
-    /// Values the last POST replaced, in the order it set them.
+    /// Values the last POST replaced, in the order it set them, and the printer then active.
     std::vector<Change> revert_;
+    std::string revert_printer_;
+    /// For each row whose options are a bound list, the list the last GET served: a
+    /// POST index means an entry of that list.
+    std::map<std::string, std::vector<std::string>> served_lists_;
 };
 
 /// The endpoint's Env in the app: files from the asset root, lv_tr, the XML

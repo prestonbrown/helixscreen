@@ -269,14 +269,21 @@ TEST_CASE_METHOD(LVGLTestFixture, "preview_viewer_enabled follows the persisted 
 // An explicit render-mode pick is a clear "retry GPU features" signal, so it must
 // clear BOTH persistent crash-loop blocks (3D GLES viewer + 2D backdrop blur) so
 // a user isn't stuck on the CPU paths forever after one prior driver crash.
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "DisplaySettingsManager set_gcode_render_mode clears GPU crash-loop blocks",
-                 "[display_settings]") {
+TEST_CASE_METHOD(
+    LVGLTestFixture,
+    "DisplaySettingsManager set_gcode_render_mode clears GPU crash-loop blocks on a new mode",
+    "[display_settings]") {
     DisplaySettingsManager::instance().init_subjects();
+    DisplaySettingsManager::instance().set_gcode_render_mode(0);
 
     Config* config = Config::get_instance();
     config->set<bool>("/display/gpu_3d_blocked", true);
     config->set<bool>("/display/gpu_blur_blocked", true);
+
+    // The mode in use set again is no pick: the blocks stay.
+    DisplaySettingsManager::instance().set_gcode_render_mode(0);
+    CHECK(config->get<bool>("/display/gpu_3d_blocked", false) == true);
+    CHECK(config->get<bool>("/display/gpu_blur_blocked", false) == true);
 
     DisplaySettingsManager::instance().set_gcode_render_mode(1);
 

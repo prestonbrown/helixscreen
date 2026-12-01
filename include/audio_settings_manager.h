@@ -121,7 +121,8 @@ class AudioSettingsManager {
      * picks its backend. Called once after SoundManager::initialize() so the
      * values are correct before any overlay binds to them. A later M300
      * takeover only swaps one tones-only backend for another, so a single
-     * refresh is sufficient.
+     * refresh is sufficient. The theme and device lists are left to
+     * refresh_sound_lists(), which enumerates ALSA.
      */
     void refresh_backend_subjects();
 
@@ -133,8 +134,8 @@ class AudioSettingsManager {
      * per line, and the index of the one in use), plus `settings_audio_device_locked`
      * (HELIX_ALSA_DEVICE pins the device). Themes come from SoundManager and devices
      * from the ALSA enumeration, both of which can change while the app runs, so the
-     * Sound page refreshes them when it opens and after a pick. No-op before
-     * init_subjects().
+     * Sound page refreshes them when it opens and after a pick. A list that did
+     * not change is not set again. No-op before init_subjects().
      */
     void refresh_sound_lists();
 

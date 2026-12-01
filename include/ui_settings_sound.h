@@ -16,6 +16,8 @@
 #include "core/static_panel_registry.h"
 #include "overlay_base.h"
 
+#include <string>
+
 namespace helix::settings {
 
 class SoundSettingsOverlay : public OverlayBase {
@@ -50,9 +52,15 @@ inline SoundSettingsOverlay& get_sound_settings_overlay() {
 /// What picking sound theme @p index (of settings_sound_theme_options) does: stored,
 /// switched to, and a test beep in it.
 void apply_sound_theme_index(int index);
+/// apply_sound_theme_index() for the theme named @p name; false, changing nothing,
+/// when no theme has that name now.
+bool apply_sound_theme(const std::string& name);
 /// What picking output device @p index (of settings_audio_device_options) does; a
 /// device that does not open leaves the published lists showing the one in use.
 void apply_audio_device_index(int index);
+/// apply_audio_device_index() for the device whose PCM name is @p pcm; false,
+/// changing nothing, when no listed device has it now.
+bool apply_audio_device(const std::string& pcm);
 
 /// What turning Sounds on or off on the Sound page does: stored, and a test beep when on.
 void apply_sounds_enabled(bool enabled);

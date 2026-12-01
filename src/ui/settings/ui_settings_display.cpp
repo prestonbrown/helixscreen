@@ -345,6 +345,13 @@ void screensaver_language_changed_cb(lv_event_t* e) {
     populate_screensaver_row(screensaver_rows_root(lv_event_get_current_target_obj(e)));
 }
 
+void show_closed_text(lv_observer_t* observer, lv_subject_t* subject) {
+    const char* closed = lv_subject_get_string(subject);
+    // DECLARATIVE_OK: the closed field's text has no binding (populate_screensaver_row).
+    lv_dropdown_set_text(lv_observer_get_target_obj(observer),
+                         closed[0] != '\0' ? closed : nullptr);
+}
+
 bool has_language_rebuild(lv_obj_t* dropdown) {
     const uint32_t count = lv_obj_get_event_count(dropdown);
     for (uint32_t i = 0; i < count; i++) {
@@ -385,13 +392,23 @@ void publish_screensaver_choices() {
             closed_text = label;
         }
     }
-    // The list first, then the selection, so the selection lands on the new list.
-    lv_subject_set_string(&subs.options, options.c_str());
-    lv_subject_set_string(&subs.closed_text, closed_text.c_str());
-    const size_t index = helix::ui::screensaver_choice_index(listed.choices, listed.runs);
-    lv_subject_set_int(&subs.index, static_cast<int>(index));
-    // An unchanged index notifies nothing, yet the list under it may have changed.
-    lv_subject_notify(&subs.index);
+    // The list first, then the selection, so the selection lands on the new list. What did
+    // not change is not set again: setting the list re-fills every bound dropdown.
+    const bool list_changed = options != lv_subject_get_string(&subs.options);
+    if (list_changed) {
+        lv_subject_set_string(&subs.options, options.c_str());
+    }
+    if (closed_text != lv_subject_get_string(&subs.closed_text)) {
+        lv_subject_set_string(&subs.closed_text, closed_text.c_str());
+    }
+    const int index =
+        static_cast<int>(helix::ui::screensaver_choice_index(listed.choices, listed.runs));
+    if (index != lv_subject_get_int(&subs.index)) {
+        lv_subject_set_int(&subs.index, index);
+    } else if (list_changed) {
+        // A refilled list keeps the dropdown's old position, which may now be another saver.
+        lv_subject_notify(&subs.index);
+    }
 
     spdlog::debug("[{}] Screensaver row: {} of {} savers offered, stored type {} runs as {}",
                   kOwner, listed.choices.size() - 1, helix::ui::kScreensaverCount,
@@ -407,16 +424,19 @@ void populate_screensaver_row(lv_obj_t* root) {
     lv_obj_t* dropdown = row_dropdown(root, "row_screensaver");
     if (!dropdown)
         return;
-    if (!has_language_rebuild(dropdown)) {
-        // DECLARATIVE_OK: the list is bound (settings_screensaver_options), but its labels are
-        // translated when published, so a language change publishes it again.
-        lv_obj_add_event_cb(dropdown, screensaver_language_changed_cb,
-                            LV_EVENT_TRANSLATION_LANGUAGE_CHANGED, nullptr);
+    if (has_language_rebuild(dropdown)) {
+        return;
     }
-    // DECLARATIVE_OK: a dropdown's closed field has no binding; where the running saver is
-    // listed as too slow, the field shows its plain label so it fits beside the arrow.
-    const char* closed = lv_subject_get_string(&screensaver_row_subjects().closed_text);
-    lv_dropdown_set_text(dropdown, closed[0] != '\0' ? closed : nullptr);
+    // DECLARATIVE_OK: the list is bound (settings_screensaver_options), but its labels are
+    // translated when published, so a language change publishes it again.
+    lv_obj_add_event_cb(dropdown, screensaver_language_changed_cb,
+                        LV_EVENT_TRANSLATION_LANGUAGE_CHANGED, nullptr);
+    // A dropdown's closed field has no binding: this observer, removed with the dropdown,
+    // follows settings_screensaver_closed_text, whoever publishes it (a pick here, a
+    // browser). Where the running saver is listed as too slow, the field shows its plain
+    // label so it fits beside the arrow.
+    lv_subject_add_observer_obj(&screensaver_row_subjects().closed_text, show_closed_text, dropdown,
+                                nullptr);
 #endif
 }
 
