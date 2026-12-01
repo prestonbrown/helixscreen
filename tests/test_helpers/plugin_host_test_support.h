@@ -8,6 +8,7 @@
 #include "core/update_queue.h"
 #include "plugin_host.h"
 #include "plugin_test_support.h"
+#include "unique_temp_dir.h"
 
 #include <memory>
 #include <string>
@@ -15,6 +16,16 @@
 #include <vector>
 
 namespace helix::plugin::test {
+
+/// The directory this process's plugin hosts keep their settings and their
+/// stores in (a plugin's store is <the settings file's directory>/plugin-data/
+/// <id>.json). It is this process's own: the shards of a parallel run are
+/// separate processes on one /tmp, and at one fixed directory a second shard
+/// removes or rewrites a store between the first one's write and its read.
+inline helix::test::ScopedTempDir& host_root() {
+    static helix::test::ScopedTempDir root("helix-plugin-host-test");
+    return root;
+}
 
 /// A PluginHost over a FakeBackend and an in-memory settings block.
 struct HostRig {
@@ -34,7 +45,7 @@ struct HostRig {
             block = j;
             ++writes;
         };
-        d.settings_path = "/tmp/helix-plugin-host-test/settings.json";
+        d.settings_path = host_root().file("settings.json");
         d.helix_version = "1.1.0";
         d.memory_budget = budget;
         d.entry_time_budget *= time_scale;
