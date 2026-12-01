@@ -604,6 +604,7 @@ TEST_CASE("AD5X IFS offline leaves only the seated lane's tube filled",
         json{{"zmod_ifs_motion_sensor ifs_motion_sensor", {{"filament_detected", false}}}});
 
     backend.feed(ifs_link_frame(false, {true, true, false, false}));
+    CHECK(backend.get_filament_segment() == helix::PathSegment::NOZZLE);
     CHECK(backend.get_slot_info(0).status == helix::SlotStatus::LOADED);
     CHECK(backend.get_slot_filament_segment(0) == helix::PathSegment::NOZZLE);
     CHECK(backend.get_slot_filament_segment(1) == helix::PathSegment::NONE);
@@ -639,4 +640,17 @@ TEST_CASE("AD5X IFS reads the link from a polled IFS_STATUS answer too",
 
     CHECK_FALSE(backend.link_refusal().success());
     CHECK_FALSE(backend.get_system_info().units.at(0).connected);
+}
+
+TEST_CASE_METHOD(ZmodChangeIdleFixture, "AD5X IFS refuses to cancel a Z-Mod filament change",
+                 "[ams][ad5x_ifs][zmod_status][cancel][2240]") {
+    helix::test::GcodeCaptureBackend<AmsBackendAd5xIfs> backend;
+    backend.feed(change_macro_frame(99));
+    set_idle_state("Printing");
+    backend.feed(change_macro_frame(1));
+    REQUIRE(backend.get_current_action() == AmsAction::SELECTING);
+    REQUIRE_FALSE(backend.can_cancel_operation());
+
+    CHECK_FALSE(backend.cancel().success());
+    CHECK(backend.sent().empty());
 }

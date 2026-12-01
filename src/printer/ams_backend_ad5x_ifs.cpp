@@ -1752,7 +1752,7 @@ bool AmsBackendAd5xIfs::can_unload_from_toolhead(int slot_index) const {
 
 PathSegment AmsBackendAd5xIfs::get_filament_segment() const {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (head_filament_) {
+    if (head_reads_loaded_locked()) {
         return PathSegment::NOZZLE;
     }
     // Check if active tool's port has filament
@@ -2592,6 +2592,11 @@ AmsError AmsBackendAd5xIfs::cancel() {
     if (!running_) {
         return AmsErrorHelper::not_connected(std::string(backend_log_tag()) +
                                              " backend not started");
+    }
+    // The rule the Cancel button follows: a Z-Mod filament change owns the
+    // action, and its own macro is moving filament that IFS_UNLOCK would cut.
+    if (!can_cancel_operation()) {
+        return AmsErrorHelper::busy("a Z-Mod filament change");
     }
     // IFS_UNLOCK and IFS_STOP act on the driver whether or not it runs anything.
     if (!operation_in_flight()) {
@@ -5135,6 +5140,9 @@ void AmsBackendAd5xIfs::retry_zmod_status_refresh(int attempt, const std::string
             self->refresh_zmod_status_objects(next);
         },
         delay, this);
+    // One run, after which LVGL deletes the timer itself (its own
+    // lv_timer_delete); a new retry or the backend's destruction cancels it
+    // first through the guard.
     lv_timer_set_repeat_count(timer, 1);
     ifs_refresh_retry_timer_.reset(timer);
 }

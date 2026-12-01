@@ -121,6 +121,9 @@ class RecoveryModalPresenter {
     std::unique_ptr<helix::ui::RecoveryFaultModal> modal_;
     std::string shown_detail_;
     std::vector<helix::RecoveryAction> active_actions_;
+    /// The whole fault last presented: a tap is checked against what its
+    /// filament system still offers for it.
+    helix::ErrorEvent shown_fault_;
 
     // === The user's answer to the fault currently being shown ===
     //
