@@ -654,7 +654,9 @@ translations:
   Before you start: Bevor du beginnst
   Below target: Unter dem Ziel
   Belt A: 'Riemen A'
+  Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'Riemen A klingt deutlich tiefer. Beide Riemen an derselben Stelle erneut zupfen, um es zu bestätigen, bevor du etwas verstellst'
   Belt B: 'Riemen B'
+  Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'Riemen B klingt deutlich tiefer. Beide Riemen an derselben Stelle erneut zupfen, um es zu bestätigen, bevor du etwas verstellst'
   Belt Tension: Riemenspannung
   Belt Tension Check: Riemenspannungsprüfung
   Belt Tension needs a CoreXY printer. This one is {}.: 'Die Riemenspannung benötigt einen CoreXY-Drucker. Dieser Drucker ist {}.'
@@ -5791,7 +5793,9 @@ translations:
   'Thumbnail: ': 'Miniaturbild: '
   Thumbnails: 'Vorschaubilder'
   Tighten belt A a little, then pluck A again: 'Riemen A etwas spannen, dann A erneut zupfen'
+  Tighten belt A, then pluck A again: 'Riemen A spannen, dann A erneut zupfen'
   Tighten belt B a little, then pluck B again: 'Riemen B etwas spannen, dann B erneut zupfen'
+  Tighten belt B, then pluck B again: 'Riemen B spannen, dann B erneut zupfen'
   Tighten {0} noticeably: "{0} spürbar spannen"
   Tighten {0} one full turn: "{0} eine volle Umdrehung spannen"
   Tighten {0} {1}: '{0} um {1} spannen'

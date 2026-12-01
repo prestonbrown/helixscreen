@@ -664,7 +664,9 @@
   <translation tag="Before you start" pl="Zanim zaczniesz"/>
   <translation tag="Below target" pl="Poniżej celu"/>
   <translation tag="Belt A" pl="Pasek A"/>
+  <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" pl="Pasek A brzmi dużo niżej. Szarpnij oba paski ponownie w tym samym miejscu, aby to potwierdzić, zanim cokolwiek zmienisz"/>
   <translation tag="Belt B" pl="Pasek B"/>
+  <translation tag="Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything" pl="Pasek B brzmi dużo niżej. Szarpnij oba paski ponownie w tym samym miejscu, aby to potwierdzić, zanim cokolwiek zmienisz"/>
   <translation tag="Belt Tension" pl="Napięcie pasków"/>
   <translation tag="Belt Tension Check" pl="Sprawdzenie napięcia pasków"/>
   <translation tag="Belt Tension needs a CoreXY printer. This one is {}." pl="Napięcie pasków wymaga drukarki CoreXY. Ta jest {}."/>
@@ -5617,7 +5619,9 @@
   <translation tag="Thumbnail: " pl="Miniatura: "/>
   <translation tag="Thumbnails" pl="Miniatury"/>
   <translation tag="Tighten belt A a little, then pluck A again" pl="Naciągnij pasek A odrobinę, potem szarpnij A ponownie"/>
+  <translation tag="Tighten belt A, then pluck A again" pl="Napnij pasek A, potem szarpnij A ponownie"/>
   <translation tag="Tighten belt B a little, then pluck B again" pl="Naciągnij pasek B odrobinę, potem szarpnij B ponownie"/>
+  <translation tag="Tighten belt B, then pluck B again" pl="Napnij pasek B, potem szarpnij B ponownie"/>
   <translation tag="Tighten {0} noticeably" pl="Dokręć {0} wyraźnie"/>
   <translation tag="Tighten {0} one full turn" pl="Dokręć {0} o jeden pełny obrót"/>
   <translation tag="Tighten {0} {1}" pl="Dokręć {0} {1}"/>

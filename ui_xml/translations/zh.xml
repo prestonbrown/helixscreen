@@ -622,7 +622,9 @@
   <translation tag="Before you start" zh="开始之前"/>
   <translation tag="Below target" zh="低于目标"/>
   <translation tag="Belt A" zh="皮带 A"/>
+  <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" zh="皮带A的音调低得多。调整之前，请在同一位置再拨一次两条皮带以确认"/>
   <translation tag="Belt B" zh="皮带 B"/>
+  <translation tag="Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything" zh="皮带B的音调低得多。调整之前，请在同一位置再拨一次两条皮带以确认"/>
   <translation tag="Belt Tension" zh="皮带张力"/>
   <translation tag="Belt Tension Check" zh="皮带张力检查"/>
   <translation tag="Belt Tension needs a CoreXY printer. This one is {}." zh="皮带张力需要 CoreXY 打印机。此打印机为{}。"/>
@@ -5551,7 +5553,9 @@
   <translation tag="Thumbnail: " zh="缩略图: "/>
   <translation tag="Thumbnails" zh="缩略图"/>
   <translation tag="Tighten belt A a little, then pluck A again" zh="将皮带 A 稍微拧紧，然后再拨一次 A"/>
+  <translation tag="Tighten belt A, then pluck A again" zh="拉紧皮带A，然后再拨一次A"/>
   <translation tag="Tighten belt B a little, then pluck B again" zh="将皮带 B 稍微拧紧，然后再拨一次 B"/>
+  <translation tag="Tighten belt B, then pluck B again" zh="拉紧皮带B，然后再拨一次B"/>
   <translation tag="Tighten {0} noticeably" zh="明显拉紧 {0}"/>
   <translation tag="Tighten {0} one full turn" zh="将 {0} 拉紧一整圈"/>
   <translation tag="Tighten {0} {1}" zh="拉紧 {0} {1}"/>

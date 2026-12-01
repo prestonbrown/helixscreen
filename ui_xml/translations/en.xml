@@ -622,7 +622,9 @@
   <translation tag="Before you start" en="Before you start"/>
   <translation tag="Below target" en="Below target"/>
   <translation tag="Belt A" en="Belt A"/>
+  <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" en="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything"/>
   <translation tag="Belt B" en="Belt B"/>
+  <translation tag="Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything" en="Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything"/>
   <translation tag="Belt Tension" en="Belt Tension"/>
   <translation tag="Belt Tension Check" en="Belt Tension Check"/>
   <translation tag="Belt Tension needs a CoreXY printer. This one is {}." en="Belt Tension needs a CoreXY printer. This one is {}."/>
@@ -5551,7 +5553,9 @@
   <translation tag="Thumbnail: " en="Thumbnail: "/>
   <translation tag="Thumbnails" en="Thumbnails"/>
   <translation tag="Tighten belt A a little, then pluck A again" en="Tighten belt A a little, then pluck A again"/>
+  <translation tag="Tighten belt A, then pluck A again" en="Tighten belt A, then pluck A again"/>
   <translation tag="Tighten belt B a little, then pluck B again" en="Tighten belt B a little, then pluck B again"/>
+  <translation tag="Tighten belt B, then pluck B again" en="Tighten belt B, then pluck B again"/>
   <translation tag="Tighten {0} noticeably" en="Tighten {0} noticeably"/>
   <translation tag="Tighten {0} one full turn" en="Tighten {0} one full turn"/>
   <translation tag="Tighten {0} {1}" en="Tighten {0} {1}"/>

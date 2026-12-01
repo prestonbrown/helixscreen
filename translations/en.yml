@@ -656,7 +656,9 @@ translations:
   Before you start: Before you start
   Below target: Below target
   Belt A: Belt A
+  Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything
   Belt B: Belt B
+  Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything
   Belt Tension: Belt Tension
   Belt Tension Check: Belt Tension Check
   Belt Tension needs a CoreXY printer. This one is {}.: Belt Tension needs a CoreXY printer. This one is {}.
@@ -5751,7 +5753,9 @@ translations:
   'Thumbnail: ': 'Thumbnail: '
   Thumbnails: Thumbnails
   Tighten belt A a little, then pluck A again: Tighten belt A a little, then pluck A again
+  Tighten belt A, then pluck A again: Tighten belt A, then pluck A again
   Tighten belt B a little, then pluck B again: Tighten belt B a little, then pluck B again
+  Tighten belt B, then pluck B again: Tighten belt B, then pluck B again
   Tighten {0} noticeably: Tighten {0} noticeably
   Tighten {0} one full turn: Tighten {0} one full turn
   Tighten {0} {1}: Tighten {0} {1}

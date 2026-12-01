@@ -622,7 +622,9 @@
   <translation tag="Before you start" de="Bevor du beginnst"/>
   <translation tag="Below target" de="Unter dem Ziel"/>
   <translation tag="Belt A" de="Riemen A"/>
+  <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" de="Riemen A klingt deutlich tiefer. Beide Riemen an derselben Stelle erneut zupfen, um es zu bestätigen, bevor du etwas verstellst"/>
   <translation tag="Belt B" de="Riemen B"/>
+  <translation tag="Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything" de="Riemen B klingt deutlich tiefer. Beide Riemen an derselben Stelle erneut zupfen, um es zu bestätigen, bevor du etwas verstellst"/>
   <translation tag="Belt Tension" de="Riemenspannung"/>
   <translation tag="Belt Tension Check" de="Riemenspannungsprüfung"/>
   <translation tag="Belt Tension needs a CoreXY printer. This one is {}." de="Die Riemenspannung benötigt einen CoreXY-Drucker. Dieser Drucker ist {}."/>
@@ -5551,7 +5553,9 @@
   <translation tag="Thumbnail: " de="Miniaturbild: "/>
   <translation tag="Thumbnails" de="Vorschaubilder"/>
   <translation tag="Tighten belt A a little, then pluck A again" de="Riemen A etwas spannen, dann A erneut zupfen"/>
+  <translation tag="Tighten belt A, then pluck A again" de="Riemen A spannen, dann A erneut zupfen"/>
   <translation tag="Tighten belt B a little, then pluck B again" de="Riemen B etwas spannen, dann B erneut zupfen"/>
+  <translation tag="Tighten belt B, then pluck B again" de="Riemen B spannen, dann B erneut zupfen"/>
   <translation tag="Tighten {0} noticeably" de="{0} spürbar spannen"/>
   <translation tag="Tighten {0} one full turn" de="{0} eine volle Umdrehung spannen"/>
   <translation tag="Tighten {0} {1}" de="{0} um {1} spannen"/>

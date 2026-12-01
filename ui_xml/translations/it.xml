@@ -622,7 +622,9 @@
   <translation tag="Before you start" it="Prima di iniziare"/>
   <translation tag="Below target" it="Sotto il target"/>
   <translation tag="Belt A" it="Cinghia A"/>
+  <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" it="La cinghia A suona molto più bassa. Pizzica di nuovo entrambe le cinghie nello stesso punto per confermare prima di regolare qualcosa"/>
   <translation tag="Belt B" it="Cinghia B"/>
+  <translation tag="Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything" it="La cinghia B suona molto più bassa. Pizzica di nuovo entrambe le cinghie nello stesso punto per confermare prima di regolare qualcosa"/>
   <translation tag="Belt Tension" it="Tensione cinghia"/>
   <translation tag="Belt Tension Check" it="Controllo tensione cinghia"/>
   <translation tag="Belt Tension needs a CoreXY printer. This one is {}." it="La tensione cinghia richiede una stampante CoreXY. Questa è {}."/>
@@ -5551,7 +5553,9 @@
   <translation tag="Thumbnail: " it="Miniatura: "/>
   <translation tag="Thumbnails" it="Miniature"/>
   <translation tag="Tighten belt A a little, then pluck A again" it="Tendi un po&apos; la cinghia A, poi pizzica di nuovo A"/>
+  <translation tag="Tighten belt A, then pluck A again" it="Tendi la cinghia A, poi pizzica di nuovo A"/>
   <translation tag="Tighten belt B a little, then pluck B again" it="Tendi un po&apos; la cinghia B, poi pizzica di nuovo B"/>
+  <translation tag="Tighten belt B, then pluck B again" it="Tendi la cinghia B, poi pizzica di nuovo B"/>
   <translation tag="Tighten {0} noticeably" it="Tendi {0} in modo evidente"/>
   <translation tag="Tighten {0} one full turn" it="Tendi {0} di un giro completo"/>
   <translation tag="Tighten {0} {1}" it="Tendi {0} di {1}"/>

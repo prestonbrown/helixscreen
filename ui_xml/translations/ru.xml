@@ -664,7 +664,9 @@
   <translation tag="Before you start" ru="Перед началом"/>
   <translation tag="Below target" ru="Ниже цели"/>
   <translation tag="Belt A" ru="Ремень A"/>
+  <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" ru="Ремень A звучит заметно ниже. Дёрните оба ремня ещё раз в том же месте, чтобы убедиться, прежде чем что-то подтягивать"/>
   <translation tag="Belt B" ru="Ремень B"/>
+  <translation tag="Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything" ru="Ремень B звучит заметно ниже. Дёрните оба ремня ещё раз в том же месте, чтобы убедиться, прежде чем что-то подтягивать"/>
   <translation tag="Belt Tension" ru="Натяжение ремня"/>
   <translation tag="Belt Tension Check" ru="Проверка натяжения ремня"/>
   <translation tag="Belt Tension needs a CoreXY printer. This one is {}." ru="Для натяжения ремня нужен принтер CoreXY. Этот принтер: {}."/>
@@ -5617,7 +5619,9 @@
   <translation tag="Thumbnail: " ru="Миниатюра: "/>
   <translation tag="Thumbnails" ru="Миниатюры"/>
   <translation tag="Tighten belt A a little, then pluck A again" ru="Слегка подтяните ремень A, затем снова щипните A"/>
+  <translation tag="Tighten belt A, then pluck A again" ru="Подтяните ремень A, затем дёрните A ещё раз"/>
   <translation tag="Tighten belt B a little, then pluck B again" ru="Слегка подтяните ремень B, затем снова щипните B"/>
+  <translation tag="Tighten belt B, then pluck B again" ru="Подтяните ремень B, затем дёрните B ещё раз"/>
   <translation tag="Tighten {0} noticeably" ru="Заметно натянуть {0}"/>
   <translation tag="Tighten {0} one full turn" ru="Натянуть {0} на полный оборот"/>
   <translation tag="Tighten {0} {1}" ru="Натянуть {0} на {1}"/>

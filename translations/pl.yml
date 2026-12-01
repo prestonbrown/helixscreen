@@ -711,7 +711,9 @@ translations:
   Before you start: Zanim zaczniesz
   Below target: Poniżej celu
   Belt A: 'Pasek A'
+  Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'Pasek A brzmi dużo niżej. Szarpnij oba paski ponownie w tym samym miejscu, aby to potwierdzić, zanim cokolwiek zmienisz'
   Belt B: 'Pasek B'
+  Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'Pasek B brzmi dużo niżej. Szarpnij oba paski ponownie w tym samym miejscu, aby to potwierdzić, zanim cokolwiek zmienisz'
   Belt Tension: Napięcie pasków
   Belt Tension Check: Sprawdzenie napięcia pasków
   Belt Tension needs a CoreXY printer. This one is {}.: Napięcie pasków wymaga drukarki CoreXY. Ta jest {}.
@@ -5971,7 +5973,9 @@ translations:
   'Thumbnail: ': 'Miniatura: '
   Thumbnails: Miniatury
   Tighten belt A a little, then pluck A again: 'Naciągnij pasek A odrobinę, potem szarpnij A ponownie'
+  Tighten belt A, then pluck A again: 'Napnij pasek A, potem szarpnij A ponownie'
   Tighten belt B a little, then pluck B again: 'Naciągnij pasek B odrobinę, potem szarpnij B ponownie'
+  Tighten belt B, then pluck B again: 'Napnij pasek B, potem szarpnij B ponownie'
   Tighten {0} noticeably: Dokręć {0} wyraźnie
   Tighten {0} one full turn: Dokręć {0} o jeden pełny obrót
   Tighten {0} {1}: Dokręć {0} {1}

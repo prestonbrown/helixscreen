@@ -654,7 +654,9 @@ translations:
   Before you start: 开始之前
   Below target: 低于目标
   Belt A: '皮带 A'
+  Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: '皮带A的音调低得多。调整之前，请在同一位置再拨一次两条皮带以确认'
   Belt B: '皮带 B'
+  Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: '皮带B的音调低得多。调整之前，请在同一位置再拨一次两条皮带以确认'
   Belt Tension: 皮带张力
   Belt Tension Check: 皮带张力检查
   Belt Tension needs a CoreXY printer. This one is {}.: '皮带张力需要 CoreXY 打印机。此打印机为{}。'
@@ -5791,7 +5793,9 @@ translations:
   'Thumbnail: ': '缩略图: '
   Thumbnails: '缩略图'
   Tighten belt A a little, then pluck A again: '将皮带 A 稍微拧紧，然后再拨一次 A'
+  Tighten belt A, then pluck A again: '拉紧皮带A，然后再拨一次A'
   Tighten belt B a little, then pluck B again: '将皮带 B 稍微拧紧，然后再拨一次 B'
+  Tighten belt B, then pluck B again: '拉紧皮带B，然后再拨一次B'
   Tighten {0} noticeably: "明显拉紧 {0}"
   Tighten {0} one full turn: "将 {0} 拉紧一整圈"
   Tighten {0} {1}: '拉紧 {0} {1}'

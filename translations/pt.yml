@@ -654,7 +654,9 @@ translations:
   Before you start: Antes de começar
   Below target: Abaixo do alvo
   Belt A: 'Correia A'
+  Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'A correia A soa bem mais grave. Toque as duas correias de novo no mesmo ponto para confirmar antes de ajustar qualquer coisa'
   Belt B: 'Correia B'
+  Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'A correia B soa bem mais grave. Toque as duas correias de novo no mesmo ponto para confirmar antes de ajustar qualquer coisa'
   Belt Tension: Tensão da correia
   Belt Tension Check: Verificação de tensão da correia
   Belt Tension needs a CoreXY printer. This one is {}.: 'A tensão da correia precisa de uma impressora CoreXY. Esta é {}.'
@@ -5791,7 +5793,9 @@ translations:
   'Thumbnail: ': 'Miniatura: '
   Thumbnails: 'Miniaturas'
   Tighten belt A a little, then pluck A again: 'Aperte um pouco a correia A e dedilhe A de novo'
+  Tighten belt A, then pluck A again: 'Aperte a correia A e toque A de novo'
   Tighten belt B a little, then pluck B again: 'Aperte um pouco a correia B e dedilhe B de novo'
+  Tighten belt B, then pluck B again: 'Aperte a correia B e toque B de novo'
   Tighten {0} noticeably: "Apertar {0} visivelmente"
   Tighten {0} one full turn: "Apertar {0} uma volta completa"
   Tighten {0} {1}: 'Apertar {0} {1}'

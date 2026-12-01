@@ -622,7 +622,9 @@
   <translation tag="Before you start" es="Antes de empezar"/>
   <translation tag="Below target" es="Por debajo del objetivo"/>
   <translation tag="Belt A" es="Correa A"/>
+  <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" es="La correa A suena mucho más grave. Vuelve a pulsar ambas correas en el mismo punto para confirmarlo antes de ajustar nada"/>
   <translation tag="Belt B" es="Correa B"/>
+  <translation tag="Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything" es="La correa B suena mucho más grave. Vuelve a pulsar ambas correas en el mismo punto para confirmarlo antes de ajustar nada"/>
   <translation tag="Belt Tension" es="Tensión de correa"/>
   <translation tag="Belt Tension Check" es="Verificación de tensión de correa"/>
   <translation tag="Belt Tension needs a CoreXY printer. This one is {}." es="La tensión de correa necesita una impresora CoreXY. Esta es {}."/>
@@ -5551,7 +5553,9 @@
   <translation tag="Thumbnail: " es="Miniatura: "/>
   <translation tag="Thumbnails" es="Miniaturas"/>
   <translation tag="Tighten belt A a little, then pluck A again" es="Tense un poco la correa A y vuelva a pulsar A"/>
+  <translation tag="Tighten belt A, then pluck A again" es="Tensa la correa A y vuelve a pulsar A"/>
   <translation tag="Tighten belt B a little, then pluck B again" es="Tense un poco la correa B y vuelva a pulsar B"/>
+  <translation tag="Tighten belt B, then pluck B again" es="Tensa la correa B y vuelve a pulsar B"/>
   <translation tag="Tighten {0} noticeably" es="Tensar {0} notablemente"/>
   <translation tag="Tighten {0} one full turn" es="Tensar {0} una vuelta completa"/>
   <translation tag="Tighten {0} {1}" es="Tensar {0} {1}"/>

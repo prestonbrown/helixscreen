@@ -38,6 +38,8 @@ inline constexpr int kPluckSettleLaps = 1;
 inline constexpr float kPluckMatchedHz = 1.0f;
 /// ...and this close, close.
 inline constexpr float kPluckCloseHz = 3.0f;
+/// Wider than this, a gap is confirmed by plucking both again before any turn.
+inline constexpr float kPluckConfirmHz = 8.0f;
 /// Plucks shown as chips, the latest last.
 inline constexpr size_t kPluckChipsShown = 8;
 /// The display spectrum spans this × the band target: the tone and twice it.
@@ -69,6 +71,8 @@ struct PluckComparison {
     BeltVerdict verdict = BeltVerdict::ADJUST;
     /// The lower belt, the one to tighten; nullopt when matched.
     std::optional<PluckBelt> tighten;
+    /// Wider than kPluckConfirmHz: pluck both again before turning anything.
+    bool confirm_first = false;
 };
 PluckComparison compare_pluck_belts(float a_hz, float b_hz);
 

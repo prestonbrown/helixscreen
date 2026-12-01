@@ -622,7 +622,9 @@
   <translation tag="Before you start" ja="始める前に"/>
   <translation tag="Below target" ja="目標より低い"/>
   <translation tag="Belt A" ja="ベルト A"/>
+  <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" ja="ベルトAがかなり低く鳴っています。調整する前に、両方のベルトを同じ位置でもう一度はじいて確認してください"/>
   <translation tag="Belt B" ja="ベルト B"/>
+  <translation tag="Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything" ja="ベルトBがかなり低く鳴っています。調整する前に、両方のベルトを同じ位置でもう一度はじいて確認してください"/>
   <translation tag="Belt Tension" ja="ベルトテンション"/>
   <translation tag="Belt Tension Check" ja="ベルトテンション確認"/>
   <translation tag="Belt Tension needs a CoreXY printer. This one is {}." ja="ベルトテンションには CoreXY プリンターが必要です。このプリンターは{}です。"/>
@@ -5551,7 +5553,9 @@
   <translation tag="Thumbnail: " ja="サムネイル: "/>
   <translation tag="Thumbnails" ja="サムネイル"/>
   <translation tag="Tighten belt A a little, then pluck A again" ja="ベルト A を少し締めてから、もう一度 A を弾く"/>
+  <translation tag="Tighten belt A, then pluck A again" ja="ベルトAを締めてから、Aをもう一度はじいてください"/>
   <translation tag="Tighten belt B a little, then pluck B again" ja="ベルト B を少し締めてから、もう一度 B を弾く"/>
+  <translation tag="Tighten belt B, then pluck B again" ja="ベルトBを締めてから、Bをもう一度はじいてください"/>
   <translation tag="Tighten {0} noticeably" ja="{0}をはっきり締める"/>
   <translation tag="Tighten {0} one full turn" ja="{0}を1回転締める"/>
   <translation tag="Tighten {0} {1}" ja="{0}を{1}締める"/>

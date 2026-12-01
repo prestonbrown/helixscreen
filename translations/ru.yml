@@ -710,7 +710,9 @@ translations:
   Before you start: Перед началом
   Below target: Ниже цели
   Belt A: 'Ремень A'
+  Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'Ремень A звучит заметно ниже. Дёрните оба ремня ещё раз в том же месте, чтобы убедиться, прежде чем что-то подтягивать'
   Belt B: 'Ремень B'
+  Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'Ремень B звучит заметно ниже. Дёрните оба ремня ещё раз в том же месте, чтобы убедиться, прежде чем что-то подтягивать'
   Belt Tension: Натяжение ремня
   Belt Tension Check: Проверка натяжения ремня
   Belt Tension needs a CoreXY printer. This one is {}.: 'Для натяжения ремня нужен принтер CoreXY. Этот принтер: {}.'
@@ -5879,7 +5881,9 @@ translations:
   'Thumbnail: ': 'Миниатюра: '
   Thumbnails: 'Миниатюры'
   Tighten belt A a little, then pluck A again: 'Слегка подтяните ремень A, затем снова щипните A'
+  Tighten belt A, then pluck A again: 'Подтяните ремень A, затем дёрните A ещё раз'
   Tighten belt B a little, then pluck B again: 'Слегка подтяните ремень B, затем снова щипните B'
+  Tighten belt B, then pluck B again: 'Подтяните ремень B, затем дёрните B ещё раз'
   Tighten {0} noticeably: "Заметно натянуть {0}"
   Tighten {0} one full turn: "Натянуть {0} на полный оборот"
   Tighten {0} {1}: 'Натянуть {0} на {1}'

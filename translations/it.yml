@@ -654,7 +654,9 @@ translations:
   Before you start: Prima di iniziare
   Below target: Sotto il target
   Belt A: 'Cinghia A'
+  Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'La cinghia A suona molto più bassa. Pizzica di nuovo entrambe le cinghie nello stesso punto per confermare prima di regolare qualcosa'
   Belt B: 'Cinghia B'
+  Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'La cinghia B suona molto più bassa. Pizzica di nuovo entrambe le cinghie nello stesso punto per confermare prima di regolare qualcosa'
   Belt Tension: Tensione cinghia
   Belt Tension Check: Controllo tensione cinghia
   Belt Tension needs a CoreXY printer. This one is {}.: 'La tensione cinghia richiede una stampante CoreXY. Questa è {}.'
@@ -5791,7 +5793,9 @@ translations:
   'Thumbnail: ': 'Miniatura: '
   Thumbnails: 'Miniature'
   Tighten belt A a little, then pluck A again: 'Tendi un po'' la cinghia A, poi pizzica di nuovo A'
+  Tighten belt A, then pluck A again: 'Tendi la cinghia A, poi pizzica di nuovo A'
   Tighten belt B a little, then pluck B again: 'Tendi un po'' la cinghia B, poi pizzica di nuovo B'
+  Tighten belt B, then pluck B again: 'Tendi la cinghia B, poi pizzica di nuovo B'
   Tighten {0} noticeably: "Tendi {0} in modo evidente"
   Tighten {0} one full turn: "Tendi {0} di un giro completo"
   Tighten {0} {1}: 'Tendi {0} di {1}'

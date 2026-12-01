@@ -360,10 +360,18 @@ void BeltPluckController::publish(const PluckRunSnapshot& snap, uint64_t seq) {
         set_text(gap_subject_, gap_buf_, sizeof(gap_buf_),
                  fmt::format(fmt::runtime(lv_tr("{:.1f} Hz apart")), std::fabs(c.gap_hz)));
         std::string advice = lv_tr("Matched");
-        if (c.tighten) {
-            advice = *c.tighten == PluckBelt::A
-                         ? lv_tr("Tighten belt A a little, then pluck A again")
-                         : lv_tr("Tighten belt B a little, then pluck B again");
+        const bool a = c.tighten == PluckBelt::A;
+        if (c.tighten && c.confirm_first) {
+            advice = a ? lv_tr("Belt A reads far lower. Pluck both belts again at the same "
+                               "spot to confirm before turning anything")
+                       : lv_tr("Belt B reads far lower. Pluck both belts again at the same "
+                               "spot to confirm before turning anything");
+        } else if (c.tighten && c.verdict == helix::calibration::BeltVerdict::CLOSE) {
+            advice = a ? lv_tr("Tighten belt A a little, then pluck A again")
+                       : lv_tr("Tighten belt B a little, then pluck B again");
+        } else if (c.tighten) {
+            advice = a ? lv_tr("Tighten belt A, then pluck A again")
+                       : lv_tr("Tighten belt B, then pluck B again");
         }
         set_text(advice_subject_, advice_buf_, sizeof(advice_buf_), advice);
         if (gauge_) {

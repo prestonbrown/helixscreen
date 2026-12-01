@@ -654,7 +654,9 @@ translations:
   Before you start: 始める前に
   Below target: 目標より低い
   Belt A: 'ベルト A'
+  Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'ベルトAがかなり低く鳴っています。調整する前に、両方のベルトを同じ位置でもう一度はじいて確認してください'
   Belt B: 'ベルト B'
+  Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'ベルトBがかなり低く鳴っています。調整する前に、両方のベルトを同じ位置でもう一度はじいて確認してください'
   Belt Tension: ベルトテンション
   Belt Tension Check: ベルトテンション確認
   Belt Tension needs a CoreXY printer. This one is {}.: 'ベルトテンションには CoreXY プリンターが必要です。このプリンターは{}です。'
@@ -5791,7 +5793,9 @@ translations:
   'Thumbnail: ': 'サムネイル: '
   Thumbnails: 'サムネイル'
   Tighten belt A a little, then pluck A again: 'ベルト A を少し締めてから、もう一度 A を弾く'
+  Tighten belt A, then pluck A again: 'ベルトAを締めてから、Aをもう一度はじいてください'
   Tighten belt B a little, then pluck B again: 'ベルト B を少し締めてから、もう一度 B を弾く'
+  Tighten belt B, then pluck B again: 'ベルトBを締めてから、Bをもう一度はじいてください'
   Tighten {0} noticeably: "{0}をはっきり締める"
   Tighten {0} one full turn: "{0}を1回転締める"
   Tighten {0} {1}: '{0}を{1}締める'
