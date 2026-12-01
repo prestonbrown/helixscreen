@@ -282,15 +282,19 @@ TEST_CASE("random_between is fireflies' uniform and random_normal(mean, sd) its 
           "[screensaver_motion]") {
     std::minstd_rand a(7);
     std::minstd_rand b(7);
+    helix::test::SampleChecks samples;
     for (int i = 0; i < 2000; i++) {
-        REQUIRE(screensaver_same_bits(random_between(a, -3.5f, 12.25f),
-                                      fireflies_uniform(b, -3.5f, 12.25f)));
+        SAMPLE_REQUIRE(samples,
+                       screensaver_same_bits(random_between(a, -3.5f, 12.25f),
+                                             fireflies_uniform(b, -3.5f, 12.25f)),
+                       i);
     }
     for (int i = 0; i < 2000; i++) {
         const float got = random_normal(a, -0.1f, 0.3f);
         const float expect = -0.1f + 0.3f * random_normal(b);
-        REQUIRE(screensaver_same_bits(got, expect));
+        SAMPLE_REQUIRE(samples, screensaver_same_bits(got, expect), i);
     }
+    samples.done(4000);
 }
 
 TEST_CASE("shuffle_in_place gives the pipes dissolve's permutation for every seed",
@@ -608,10 +612,14 @@ TEST_CASE_METHOD(
 
     // Run the screen out and through its dissolve; the next screen draws at half resolution.
     const uint32_t first = PipesAccess::sim(ss).screens_started();
+    helix::test::SampleChecks samples;
+    size_t frames = 0;
     for (int i = 0; i < 20000 && PipesAccess::sim(ss).screens_started() == first; i++) {
-        REQUIRE(PipesAccess::sim(ss).renderer().scale() == 1);
+        frames++;
+        SAMPLE_REQUIRE(samples, PipesAccess::sim(ss).renderer().scale() == 1, i);
         advance_saver(ss, 300);
     }
+    samples.done(frames);
     REQUIRE(PipesAccess::sim(ss).screens_started() == first + 1);
     CHECK(PipesAccess::sim(ss).renderer().scale() == 2);
 }

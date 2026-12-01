@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/sample_checks.h"
 #include "../test_helpers/widget_in_tree.h"
 #include "config.h"
 #include "display_settings_manager.h"
@@ -1279,11 +1280,15 @@ TEST_CASE("Bouncing printer: fold keeps travel inside the wall", "[screensaver][
     using helix::ui::screensaver::fold;
 
     SECTION("every point of a long run stays in range") {
+        helix::test::SampleChecks samples;
+        size_t points = 0;
         for (float u = -5000.0f; u <= 5000.0f; u += 7.3f) {
             const float x = fold(u, 400.0f);
-            REQUIRE(x >= 0.0f);
-            REQUIRE(x <= 400.0f);
+            points++;
+            SAMPLE_REQUIRE(samples, x >= 0.0f, u);
+            SAMPLE_REQUIRE(samples, x <= 400.0f, u);
         }
+        samples.done(2 * points);
     }
 
     SECTION("reflects at the wall and returns to the origin") {
