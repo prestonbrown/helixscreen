@@ -6,6 +6,7 @@
 #include "system/sha256_util.h"
 #include "version.h"
 
+#include <algorithm>
 #include <string>
 
 #include "hv/json.hpp"
@@ -204,6 +205,85 @@ ApplyResult apply_image(const ImageEntry& image, const std::string& url, ImageSo
     if (!slot.activate(error))
         return ApplyResult::ActivateFailed;
     return ApplyResult::Activated;
+}
+
+HeaderLastWriter::HeaderLastWriter(PartitionIo& io, std::size_t sector_bytes)
+    : io_(io), sector_bytes_(sector_bytes) {}
+
+bool HeaderLastWriter::begin(std::uint64_t image_size, std::string& error) {
+    if (image_size == 0 || image_size > io_.size()) {
+        error = "a " + std::to_string(image_size) + "-byte image does not fit a " +
+                std::to_string(io_.size()) + "-byte partition";
+        return false;
+    }
+    // Erasing the header sector first makes whatever the partition held unmountable at once.
+    if (!io_.erase(0, sector_bytes_, error))
+        return false;
+    image_size_ = image_size;
+    written_ = 0;
+    erased_to_ = sector_bytes_;
+    header_.assign(static_cast<std::size_t>(std::min<std::uint64_t>(image_size, sector_bytes_)),
+                   0xff);
+    return true;
+}
+
+bool HeaderLastWriter::write(const std::uint8_t* data, std::size_t len, std::string& error) {
+    if (written_ + len > image_size_) {
+        error = "write past the image's size";
+        return false;
+    }
+    if (written_ < header_.size()) {
+        const std::size_t held =
+            std::min<std::size_t>(len, header_.size() - static_cast<std::size_t>(written_));
+        std::copy_n(data, held, header_.begin() + static_cast<std::ptrdiff_t>(written_));
+        written_ += held;
+        data += held;
+        len -= held;
+    }
+    if (len == 0)
+        return true;
+    const std::uint64_t end = written_ + len;
+    if (end > erased_to_) {
+        const std::uint64_t to = (end + sector_bytes_ - 1) / sector_bytes_ * sector_bytes_;
+        if (!io_.erase(erased_to_, to - erased_to_, error))
+            return false;
+        erased_to_ = to;
+    }
+    if (!io_.write(written_, data, len, error))
+        return false;
+    written_ = end;
+    return true;
+}
+
+bool HeaderLastWriter::finish(std::string& error) {
+    if (written_ != image_size_) {
+        error = "finish before the whole image was written";
+        return false;
+    }
+    return io_.write(0, header_.data(), header_.size(), error);
+}
+
+void HeaderLastWriter::abort() {
+    header_.clear();
+}
+
+bool HeaderLastWriter::activate(std::string&) {
+    return true;
+}
+
+RecoveryStep next_recovery_step(bool image_pending_verify, int failures) {
+    RecoveryStep step;
+    if (image_pending_verify && failures >= kPendingImageAssetAttempts) {
+        step.roll_back = true;
+        return step;
+    }
+    constexpr std::uint32_t kFirstRetryMs = 10'000;
+    constexpr std::uint32_t kLongestRetryMs = 300'000;
+    std::uint32_t delay = kFirstRetryMs;
+    for (int i = 1; i < failures && delay < kLongestRetryMs; ++i)
+        delay *= 2;
+    step.retry_after_ms = std::min(delay, kLongestRetryMs);
+    return step;
 }
 
 const char* describe(Verdict v) {

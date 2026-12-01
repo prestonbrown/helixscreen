@@ -4,6 +4,7 @@
 #include "system/ota_update.h"
 #include "system/sha256_util.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -359,4 +360,115 @@ TEST_CASE("OTA apply: a failed GET, a refused image and a cancel leave the slot 
         CHECK(slot.aborts == 1);
         CHECK(slot.activations == 0);
     }
+}
+
+namespace {
+
+constexpr std::size_t kSector = 4096;
+
+/// Flash-like: erase sets bytes to 0xff, and a write onto bytes that are not erased fails.
+class FakePartition : public PartitionIo {
+  public:
+    explicit FakePartition(std::size_t size) : mem(size, 0x5a) {}
+
+    std::vector<std::uint8_t> mem;
+    std::vector<std::uint64_t> write_offsets;
+
+    std::uint64_t size() const override {
+        return mem.size();
+    }
+    bool erase(std::uint64_t offset, std::uint64_t len, std::string& error) override {
+        if (offset % kSector || len % kSector || offset + len > mem.size()) {
+            error = "unaligned erase";
+            return false;
+        }
+        std::fill_n(mem.begin() + static_cast<std::ptrdiff_t>(offset), len, 0xff);
+        return true;
+    }
+    bool write(std::uint64_t offset, const std::uint8_t* data, std::size_t len,
+               std::string& error) override {
+        if (offset + len > mem.size()) {
+            error = "write past the partition";
+            return false;
+        }
+        for (std::size_t i = 0; i < len; ++i) {
+            if (mem[offset + i] != 0xff) {
+                error = "write onto flash that was not erased";
+                return false;
+            }
+        }
+        std::copy_n(data, len, mem.begin() + static_cast<std::ptrdiff_t>(offset));
+        write_offsets.push_back(offset);
+        return true;
+    }
+
+    bool header_erased() const {
+        return std::all_of(mem.begin(), mem.begin() + kSector,
+                           [](std::uint8_t b) { return b == 0xff; });
+    }
+};
+
+ApplyResult apply_to_partition(const std::string& served, const ImageEntry& image,
+                               FakePartition& part) {
+    FakeSource src;
+    src.body = served;
+    src.declared = -1;
+    src.chunk = 777; // straddles every sector boundary at a different offset
+    HeaderLastWriter writer(part, kSector);
+    std::vector<std::uint8_t> buf(4096);
+    std::string error;
+    return apply_image(image, "http://dl.example/releases/v1.3.0/s.bin", src, writer, buf.data(),
+                       buf.size(), nullptr, nullptr, error);
+}
+
+} // namespace
+
+TEST_CASE("Asset write: a good image lands whole, its header sector written last", "[ota_update]") {
+    const std::string bytes = image_bytes(3 * kSector + 1234);
+    FakePartition part(8 * kSector);
+
+    REQUIRE(apply_to_partition(bytes, entry_for(bytes), part) == ApplyResult::Activated);
+    CHECK(std::equal(bytes.begin(), bytes.end(), part.mem.begin(),
+                     [](char a, std::uint8_t b) { return static_cast<std::uint8_t>(a) == b; }));
+    REQUIRE_FALSE(part.write_offsets.empty());
+    CHECK(part.write_offsets.back() == 0);
+    CHECK(std::count(part.write_offsets.begin(), part.write_offsets.end(), 0u) == 1);
+}
+
+TEST_CASE("Asset write: an image that never verifies leaves nothing mountable", "[ota_update]") {
+    const std::string bytes = image_bytes(3 * kSector + 1234);
+    FakePartition part(8 * kSector);
+
+    SECTION("the bytes do not hash to the expected sha256") {
+        std::string corrupt = bytes;
+        corrupt[2 * kSector] ^= 0x01;
+        CHECK(apply_to_partition(corrupt, entry_for(bytes), part) == ApplyResult::HashMismatch);
+    }
+    SECTION("the download ends early") {
+        CHECK(apply_to_partition(bytes.substr(0, 2 * kSector), entry_for(bytes), part) ==
+              ApplyResult::Truncated);
+    }
+    CHECK(part.header_erased());
+}
+
+TEST_CASE("Asset write: an image larger than the partition erases nothing", "[ota_update]") {
+    const std::string bytes = image_bytes(3 * kSector);
+    FakePartition part(2 * kSector);
+
+    CHECK(apply_to_partition(bytes, entry_for(bytes), part) == ApplyResult::BeginFailed);
+    CHECK(part.mem[0] == 0x5a);
+}
+
+TEST_CASE("Asset recovery: a pending image rolls back after its attempts, a confirmed one waits",
+          "[ota_update]") {
+    for (int failures = 1; failures < kPendingImageAssetAttempts; ++failures) {
+        INFO(failures);
+        CHECK_FALSE(next_recovery_step(true, failures).roll_back);
+    }
+    CHECK(next_recovery_step(true, kPendingImageAssetAttempts).roll_back);
+
+    CHECK_FALSE(next_recovery_step(false, 50).roll_back);
+    CHECK(next_recovery_step(false, 1).retry_after_ms == 10'000);
+    CHECK(next_recovery_step(false, 2).retry_after_ms == 20'000);
+    CHECK(next_recovery_step(false, 50).retry_after_ms == 300'000);
 }

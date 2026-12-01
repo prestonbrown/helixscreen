@@ -9,6 +9,7 @@
 #include <functional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 /// Over-the-air update of a board that installs a whole app image into its inactive A/B slot
 /// (prestonbrown/helixscreen#2221). The board has no TLS, so the image comes over plain HTTP and
@@ -98,7 +99,7 @@ class ImageSource {
     virtual int read(std::uint8_t* buf, std::size_t len) = 0;
 };
 
-/// The inactive app slot an image is written into.
+/// Where an image is written: the inactive app slot, or a data partition (HeaderLastWriter).
 class SlotWriter {
   public:
     virtual ~SlotWriter() = default;
@@ -138,6 +139,54 @@ ApplyResult apply_image(const ImageEntry& image, const std::string& url, ImageSo
                         SlotWriter& slot, std::uint8_t* buf, std::size_t buf_len,
                         const ProgressFn& progress, const std::atomic<bool>* cancel,
                         std::string& error);
+
+/// A data partition, written the way flash is: a range is erased before it is written.
+class PartitionIo {
+  public:
+    virtual ~PartitionIo() = default;
+    virtual std::uint64_t size() const = 0;
+    virtual bool erase(std::uint64_t offset, std::uint64_t len, std::string& error) = 0;
+    virtual bool write(std::uint64_t offset, const std::uint8_t* data, std::size_t len,
+                       std::string& error) = 0;
+};
+
+/// Writes an image into a partition that has no A/B twin, such as the asset partition, so that
+/// a write that never finishes leaves no mountable image: begin() erases the first sector, the
+/// one the filesystem's header sits in, and the image's first sector is held in RAM and written
+/// only by finish(), which apply_image() calls once the whole image hashed right. Every other
+/// sector is erased just before the image reaches it. activate() has nothing left to do.
+class HeaderLastWriter final : public SlotWriter {
+  public:
+    HeaderLastWriter(PartitionIo& io, std::size_t sector_bytes);
+
+    bool begin(std::uint64_t image_size, std::string& error) override;
+    bool write(const std::uint8_t* data, std::size_t len, std::string& error) override;
+    bool finish(std::string& error) override;
+    void abort() override;
+    bool activate(std::string& error) override;
+
+  private:
+    PartitionIo& io_;
+    std::size_t sector_bytes_;
+    std::vector<std::uint8_t> header_;
+    std::uint64_t image_size_ = 0;
+    std::uint64_t written_ = 0;
+    std::uint64_t erased_to_ = 0;
+};
+
+/// How many asset fetches an app image that has not confirmed its first boot gets before it
+/// gives up and rolls back to the previous slot.
+inline constexpr int kPendingImageAssetAttempts = 3;
+
+struct RecoveryStep {
+    bool roll_back = false;
+    std::uint32_t retry_after_ms = 0;
+};
+
+/// What follows the @p failures th failed fetch of the assets an app was built with. An image
+/// still pending its first-boot confirmation rolls back after kPendingImageAssetAttempts; a
+/// confirmed one has no slot to go back to and keeps retrying, backing off from 10 s to 5 min.
+RecoveryStep next_recovery_step(bool image_pending_verify, int failures);
 
 const char* describe(Verdict v);
 const char* describe(ApplyResult r);
