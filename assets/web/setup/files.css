@@ -1,0 +1,12 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#tabFiles { flex: 1; min-height: 0; overflow: auto; padding: 0 14px 20px; }
+#fmsgs, #fbody { max-width: 1500px; margin: 0 auto; }
+#fbody .card { margin: 8px 0 14px; }
+#fbody .card .body { padding: 10px 14px; display: flex; flex-direction: column; gap: 10px; }
+#fbody .card .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+#fbody .card .row .spacer { flex: 1; }
+#logText { margin: 0; max-height: 55vh; overflow: auto; white-space: pre-wrap; word-break: break-all;
+           font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+           background: #0d1117; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+#bundleState.bad { color: var(--bad); }
+#tabFiles:not([hidden]) ~ #fatal { display: none; }
