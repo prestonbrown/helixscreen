@@ -160,8 +160,66 @@ TEST_CASE("Printer discovery: one entry per address, mDNS's name kept", "[lan_sw
     CHECK(merged[1].ip_address == "192.168.1.52");
     CHECK(merged[1].port == 80);
 
-    CHECK(discovered_printer_label(merged[0]) == "voron (192.168.1.112:7125)");
+    CHECK(discovered_printer_label(merged[0]) == "voron (192.168.1.112)");
     CHECK(discovered_printer_label(merged[1]) == "192.168.1.52:80");
+}
+
+TEST_CASE("Printer discovery: a row names the host, then the model, then the address",
+          "[lan_sweep][discovery_dropdown]") {
+    MdnsTxtFields txt;
+    txt.model_name = "Voron 2.4";
+    // mDNS names a printer that advertises a model after the model; the row still leads
+    // with its host.
+    CHECK(discovered_printer_label(
+              make_discovered_printer("Voron 2.4", "voron.local", "192.168.1.50", 7125, txt)) ==
+          "voron \u00b7 Voron 2.4 (192.168.1.50)");
+    MdnsTxtFields product;
+    product.product = "(Voron 2.4)";
+    CHECK(discovered_printer_label(make_discovered_printer("(Voron 2.4)", "voron.local.",
+                                                           "192.168.1.50", 7126, product)) ==
+          "voron \u00b7 (Voron 2.4) (192.168.1.50:7126)");
+
+    struct Case {
+        DiscoveredPrinter printer;
+        const char* want;
+    };
+    auto row = [](const char* name, const char* hostname, uint16_t port, const char* model) {
+        DiscoveredPrinter p{name, hostname, "192.168.1.50", port, ""};
+        p.model = model;
+        return p;
+    };
+    const Case cases[] = {
+        {row("voron", "voron.local", 7125, ""), "voron (192.168.1.50)"},
+        // A sweep row: Klipper's hostname, no ".local".
+        {row("", "voron", 7125, ""), "voron (192.168.1.50)"},
+        {row("voron", "Voron.local", 7125, "voron"), "Voron (192.168.1.50)"},
+        {row("Voron 2.4", "", 7125, "Voron 2.4"), "Voron 2.4 (192.168.1.50)"},
+        {row("", "", 7125, "Voron 2.4"), "Voron 2.4 (192.168.1.50)"},
+        {row("", "", 7126, ""), "192.168.1.50:7126"},
+        {row("", "", 7125, ""), "192.168.1.50"},
+    };
+    for (const Case& c : cases) {
+        CAPTURE(c.want);
+        CHECK(discovered_printer_label(c.printer) == c.want);
+    }
+}
+
+TEST_CASE("LAN sweep: Klipper's /printer/info gives the host's name", "[lan_sweep]") {
+    const std::string info =
+        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n"
+        "{\"result\": {\"state\": \"ready\", \"state_message\": \"Printer is ready\", "
+        "\"hostname\": \"voron\", \"software_version\": \"v0.12.0\", "
+        "\"cpu_info\": \"4 core ARMv7\", \"klipper_path\": \"/home/pi/klipper\"}}";
+    CHECK(read_printer_info_hostname(info) == "voron");
+    // Klipper not connected: Moonraker answers with an error, and there is no name.
+    CHECK(read_printer_info_hostname("HTTP/1.1 503 Service Unavailable\r\n\r\n"
+                                     "{\"error\": {\"code\": 503, \"message\": \"Klippy "
+                                     "Disconnected\", \"hostname\": \"voron\"}}")
+              .empty());
+    // Only result's own key counts, not one nested deeper.
+    CHECK(read_printer_info_hostname("HTTP/1.1 200 OK\r\n\r\n"
+                                     "{\"result\": {\"app\": {\"hostname\": \"x\"}}}")
+              .empty());
 }
 
 TEST_CASE("Printer discovery: dropdown row 0 is the prompt, row i+1 is printer i", "[lan_sweep]") {
@@ -348,6 +406,28 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK_FALSE(probe.was_asked("192.168.1.112", 80));
     CHECK(probe.was_asked("192.168.1.42", 7125));
     CHECK(probe.started.load() == 254 * 2 - 1);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "LAN sweep: a row carries the host name its probe learned",
+                 "[lan_sweep][discovery_dropdown]") {
+    LanSweepDiscovery sweep(LanSweepLimits{}, on_192_168_1(), [](const std::string& h, uint16_t p) {
+        MoonrakerProbe answer(p == 7125 && (h == "192.168.1.112" || h == "192.168.1.52"));
+        if (answer.moonraker && h == "192.168.1.112") {
+            answer.hostname = "voron";
+        }
+        return answer;
+    });
+    std::vector<DiscoveredPrinter> latest;
+    sweep.start_discovery([&](const std::vector<DiscoveredPrinter>& p) { latest = p; });
+    REQUIRE(pump_until([&] { return !sweep.is_discovering(); }));
+
+    REQUIRE(latest.size() == 2);
+    std::vector<std::string> rows;
+    for (const auto& p : latest) {
+        rows.push_back(discovered_printer_label(p));
+    }
+    std::sort(rows.begin(), rows.end());
+    CHECK(rows == std::vector<std::string>{"192.168.1.52", "voron (192.168.1.112)"});
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "LAN sweep: stopping drops results in flight and asks no more",

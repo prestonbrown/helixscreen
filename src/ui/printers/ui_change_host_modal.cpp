@@ -767,15 +767,7 @@ bool offer_moved_address(const std::string& title, const std::string& message,
 std::string normalized_hostname(std::string name) {
     std::transform(name.begin(), name.end(), name.begin(),
                    [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    if (!name.empty() && name.back() == '.') {
-        name.pop_back();
-    }
-    const std::string suffix = ".local";
-    if (name.size() > suffix.size() &&
-        name.compare(name.size() - suffix.size(), suffix.size(), suffix) == 0) {
-        name.resize(name.size() - suffix.size());
-    }
-    return name;
+    return short_hostname(std::move(name));
 }
 
 /// The one browse a failure escalation runs; `mdns` is set while it is in flight.

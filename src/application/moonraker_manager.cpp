@@ -35,6 +35,7 @@
 #include "lan_sweep.h"
 #include "main_loop_wake.h"
 #include "mock_persona.h"
+#include "mock_printer_discovery.h"
 #include "moonraker_api.h"
 #include "moonraker_client.h"
 #include "moonraker_event_routing.h"
@@ -135,6 +136,9 @@ bool MoonrakerManager::init(const RuntimeConfig& runtime_config, Config* config)
     // mock printer has nothing on the network to find.
     if (!runtime_config.should_mock_mdns()) {
         helix::set_printer_discovery_source(helix::make_moonraker_discovery);
+    } else if (helix::env_flag("HELIX_MOCK_DISCOVERED_PRINTERS")) {
+        helix::set_printer_discovery_source(
+            [] { return std::make_unique<helix::MockPrinterDiscovery>(); });
     }
 
     register_callbacks();

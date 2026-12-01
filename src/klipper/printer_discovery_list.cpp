@@ -3,10 +3,11 @@
 
 #include "printer_discovery_list.h"
 
+#include "core/text_io.h"
 #include "lvgl.h"
+#include "utils/network_validation.h"
 
 #include <algorithm>
-#include <cstdio>
 #include <optional>
 #include <utility>
 
@@ -49,19 +50,18 @@ merge_discovered_printers(const std::vector<DiscoveredPrinter>& mdns,
 }
 
 std::string discovered_printer_label(const DiscoveredPrinter& printer) {
-    std::string label;
-    const bool named = !printer.name.empty() && printer.name != printer.ip_address;
-    if (named) {
-        label = printer.name + " (";
+    std::string title = short_hostname(printer.hostname);
+    if (title.empty() && printer.name != printer.ip_address) {
+        title = printer.name;
     }
-    label += printer.ip_address;
-    char port[8];
-    std::snprintf(port, sizeof(port), ":%u", static_cast<unsigned>(printer.port));
-    label += port;
-    if (named) {
-        label += ")";
+    if (!printer.model.empty() && !text_io::equals_ignore_case(printer.model, title)) {
+        title += title.empty() ? printer.model : " \u00b7 " + printer.model;
     }
-    return label;
+    std::string address = printer.ip_address;
+    if (printer.port != kDefaultMoonrakerPort) {
+        address += ":" + std::to_string(printer.port);
+    }
+    return title.empty() ? address : title + " (" + address + ")";
 }
 
 std::string discovered_printer_options(const std::vector<DiscoveredPrinter>& printers,

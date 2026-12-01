@@ -27,7 +27,9 @@ std::vector<DiscoveredPrinter>
 merge_discovered_printers(const std::vector<DiscoveredPrinter>& mdns,
                           const std::vector<DiscoveredPrinter>& sweep);
 
-/// "voron (192.168.1.112:7125)", or "192.168.1.52:80" for a printer with no name.
+/// The host's short name, then the model when it says something the name does not, then
+/// the address, with the port only when it is not Moonraker's default:
+/// "voron · Voron 2.4 (192.168.1.50)", "voron (192.168.1.50)", "192.168.1.52:80".
 std::string discovered_printer_label(const DiscoveredPrinter& printer);
 
 /// Newline-separated dropdown options: the prompt row, then one row per printer.
