@@ -76,6 +76,32 @@ TEST_CASE("nav active icon renders larger than the inactive icon", "[theme][navb
     }
 }
 
+// The Settings update dot is positioned from the button center, so it has to move
+// out with the active glyph: at micro the 32px gear reaches radius 16 and a 12px
+// offset puts the 8px dot on its rim. The dot must also stay inside the 42px strip
+// (half width 21).
+TEST_CASE("nav update dot clears the active glyph and stays in the strip", "[theme][navbar]") {
+    constexpr int kDotHalf = 4;
+    for (const char* suffix : kSuffixes) {
+        auto strings = theme_manager_parse_all_xml_for_suffix("ui_xml", "string", suffix);
+        const std::string active = lookup(strings, "icon_size_nav_active");
+        const int dx = std::atoi(lookup(strings, "nav_update_dot_x").c_str());
+        const int dy = -std::atoi(lookup(strings, "nav_update_dot_y").c_str());
+        INFO("suffix=" << suffix << " dx=" << dx << " dy=" << dy);
+        REQUIRE(dx > 0);
+        REQUIRE(dy > 0);
+        if (std::string(suffix) == "_micro") {
+            const int glyph_radius = face_px(strings, active) / 2;
+            REQUIRE(dx >= glyph_radius + 1);
+            REQUIRE(dy >= glyph_radius + 1);
+            REQUIRE(dx + kDotHalf <= 21);
+        } else {
+            REQUIRE(dx == 12);
+            REQUIRE(dy == 12);
+        }
+    }
+}
+
 namespace {
 
 /// Instantiates the real navigation_bar component so the crossfade case below
