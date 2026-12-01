@@ -25,8 +25,8 @@ on:
         default: ""
 
 # A ~25 min job. Superseded pushes to the same PR/branch are cancelled rather
-# than queued behind each other; main is keyed per-SHA so pushes there still
-# each get a build.
+# than queued behind each other. main keys on the ref too and never cancels: the
+# in-flight run finishes and queued runs collapse to the newest.
 concurrency:
   group: esp32-build-${{ github.workflow }}-${{ github.event.pull_request.number || (startsWith(github.ref, 'refs/heads/release/') && github.sha || github.ref) }}
   # main does not cancel: at ~28 minutes a run is superseded before it finishes
