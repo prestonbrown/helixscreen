@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include <string>
+
 namespace helix {
 
 // Gate flag for the esp_wifi hardware bring-up (esp_wifi_init/esp_wifi_start
@@ -36,5 +38,10 @@ void wifi_backend_esp_allow_hardware_bringup();
 // the existing on-glass retry behavior; only provisioning's own out-of-box
 // flow rolls back.
 void wifi_backend_esp_clear_stored_credentials();
+
+// Reads the persisted "wifi" NVS creds without bringing anything up, for the asset recovery
+// screen, which joins the network before the app (and its WiFiManager) can start. False when
+// no SSID is stored. NVS must already be initialized.
+bool wifi_backend_esp_read_stored_credentials(std::string& ssid, std::string& psk);
 
 } // namespace helix

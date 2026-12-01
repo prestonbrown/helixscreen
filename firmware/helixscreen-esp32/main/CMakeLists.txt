@@ -71,6 +71,23 @@ add_custom_target(check_storage_asset_staleness ALL
     COMMENT "Checking packed storage asset image is not stale"
     VERBATIM)
 
+# The app embeds the SHA-256 and size of the asset image it is built beside, and checks the
+# storage partition against them at boot (components/helixapp/asset_recovery_esp.h). The
+# header follows the image: a re-pack regenerates it, and a changed hash recompiles app_main.c.
+set(ASSET_ID_DIR ${CMAKE_BINARY_DIR}/asset_image_id)
+set(ASSET_ID_HEADER ${ASSET_ID_DIR}/asset_image_id.h)
+file(MAKE_DIRECTORY ${ASSET_ID_DIR})
+add_custom_command(OUTPUT ${ASSET_ID_HEADER}
+    COMMAND ${CMAKE_COMMAND} -DIMAGE=${STORAGE_IMAGE} -DOUT=${ASSET_ID_HEADER}
+            -P ${CMAKE_CURRENT_LIST_DIR}/asset_image_id.cmake
+    DEPENDS ${STORAGE_IMAGE} ${CMAKE_CURRENT_LIST_DIR}/asset_image_id.cmake
+    COMMENT "Recording the asset image's hash for the boot check"
+    VERBATIM)
+add_custom_target(asset_image_id DEPENDS ${ASSET_ID_HEADER})
+add_dependencies(${COMPONENT_LIB} asset_image_id)
+target_include_directories(${COMPONENT_LIB} PRIVATE ${ASSET_ID_DIR})
+set_source_files_properties(${CMAKE_CURRENT_LIST_DIR}/app_main.c PROPERTIES OBJECT_DEPENDS ${ASSET_ID_HEADER})
+
 partition_table_get_partition_info(storage_offset "--partition-name storage" "offset")
 if(NOT storage_offset)
     message(FATAL_ERROR "Could not find offset of 'storage' partition in partitions.csv")

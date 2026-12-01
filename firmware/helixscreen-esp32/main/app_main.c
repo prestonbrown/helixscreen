@@ -10,10 +10,14 @@
 // enough; the internal-DRAM demand simply exceeded the free budget.
 
 #include "app_boot.h"
+#include "asset_image_id.h"
+#include "asset_recovery_esp.h"
 #include "esp_log.h"
 #include "esp_ota_ops.h"
 #include "ktouch.h"
 #include "lvgl_glue.h"
+#include "ota_health.h"
+#include "ota_update_esp.h"
 #include "sdkconfig.h"
 #include "storage_mount.h"
 
@@ -46,6 +50,20 @@ void app_main(void) {
     ESP_LOGI(TAG, "helixscreen-esp32 booting from partition '%s' @ 0x%08" PRIx32, running->label,
              running->address);
 
+    // The asset partition has no A/B twin, so it must hold exactly the image this app was built
+    // beside. When it does not, nothing on it is mounted or read: the recovery screen fetches
+    // the right image and restarts.
+    bool assets_match = true;
+#if CONFIG_HELIX_ASSET_CHECK
+    assets_match = asset_storage_matches(HELIX_ASSET_SHA256, HELIX_ASSET_SIZE);
+#endif
+    if (!assets_match) {
+        ota_health_set_assets_ready(false);
+        asset_recovery_set_image(HELIX_ASSET_SHA256, HELIX_ASSET_SIZE);
+        lvgl_glue_start(asset_recovery_ui, asset_recovery_tick);
+        return;
+    }
+
     // Assets (/assets, read-only frogfs) and config (/config, writable
     // LittleFS) must be mounted before the UI reads them. Fatal-ish: the shell
     // boots off /assets, so a failure here is loud rather than a silent missing
@@ -55,6 +73,13 @@ void app_main(void) {
         ESP_LOGE(TAG, "storage_mount failed: %s (asset/config storage unavailable)",
                  esp_err_to_name(storage_err));
     }
+    // Assets that hash right and still do not mount mean this app cannot read its own image.
+    ota_health_set_assets_ready(storage_assets_mounted());
+    if (!storage_assets_mounted()) {
+        ota_health_assets_unusable();
+    }
+
+    ota_update_set_available(true);
 
     // Create the UI pthread FIRST — its thread body brings up the panel + LVGL +
     // the real shell. This precedes the network task spawn below so the boot's

@@ -1,7 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+
+#include <stdbool.h>
+
+// Whether the assets this app was built with are mounted. Set once at boot, before the UI
+// thread starts; ota_health_confirm() confirms a new image only when they are.
+void ota_health_set_assets_ready(bool ready);
+
 // Call once after the UI is up. On a normal boot: logs slot + version.
-// On the first boot after an OTA (PENDING_VERIFY): marks the image valid so
-// the bootloader won't roll back. "UI built" is the v1 health criterion;
-// Plan 5 extends it (WiFi up, Moonraker reachable) before the confirm.
+// On the first boot after an OTA (PENDING_VERIFY): marks the image valid so the bootloader
+// won't roll back, provided its assets are mounted. An image booted into the asset recovery
+// screen stays pending: the recovery restarts into it with the assets fetched, or rolls it
+// back after its bounded tries (asset_recovery_esp.h).
 void ota_health_confirm(void);
+
+// The assets hash right but do not mount. A pending image rolls back at once; a confirmed one
+// has no slot to return to and only logs.
+void ota_health_assets_unusable(void);

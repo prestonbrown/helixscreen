@@ -4,14 +4,15 @@
 
 #include "app_globals.h"
 #include "esp_heap_caps.h"
-#include "esp_http_client.h"
+#include "esp_http_image_source.h"
 #include "esp_http_lane.h"
 #include "esp_ota_ops.h"
-#include "esp_pthread.h"
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "internal_stack_thread.h"
+#include "lvgl.h"
 #include "print_lifecycle_state.h"
 #include "printer_state.h"
 #include "sdkconfig.h"
@@ -22,11 +23,12 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <iterator>
 #include <memory>
 #include <mutex>
-#include <pthread.h>
 #include <string>
 
 namespace {
@@ -43,16 +45,17 @@ constexpr const char* kChannels[] = {"stable", "beta", "dev"};
 constexpr size_t kWorkerStackBytes = 10 * 1024;
 constexpr size_t kChunkBytes = 4096;
 
-constexpr int kHttpTimeoutMs = 15000;
-// One read waits this long; a body that delivers nothing for kStallMs fails.
-constexpr int kReadTimeoutMs = 5000;
-constexpr int64_t kStallMs = 20000;
 // The HTTP lane bounds each fetch by its own deadlines; this only stops a lost callback from
 // holding the worker forever.
 constexpr auto kSmallFetchWait = std::chrono::seconds(90);
 
+std::atomic<bool> s_available{false};
 std::atomic<int> s_requested{-1};
 std::atomic<bool> s_running{false};
+// Written by the worker once it starts writing the slot; read by the UI thread's poll.
+std::atomic<bool> s_installing{false};
+std::atomic<int> s_percent{0};
+char s_installing_version[32];
 
 struct SmallFetch {
     std::mutex mutex;
@@ -96,64 +99,6 @@ bool fetch_small(const std::string& url, size_t cap, std::string& body, std::str
     body = std::move(state->body);
     return true;
 }
-
-class EspHttpSource final : public ImageSource {
-  public:
-    ~EspHttpSource() override {
-        if (client_) {
-            esp_http_client_close(client_);
-            esp_http_client_cleanup(client_);
-        }
-    }
-
-    bool open(const std::string& url, std::int64_t& content_length, std::string& error) override {
-        esp_http_client_config_t config = {};
-        config.url = url.c_str();
-        config.timeout_ms = kHttpTimeoutMs;
-        config.method = HTTP_METHOD_GET;
-        client_ = esp_http_client_init(&config);
-        if (!client_) {
-            error = "esp_http_client_init failed";
-            return false;
-        }
-        const esp_err_t err = esp_http_client_open(client_, 0);
-        if (err != ESP_OK) {
-            error = std::string("esp_http_client_open: ") + esp_err_to_name(err);
-            return false;
-        }
-        const int64_t length = esp_http_client_fetch_headers(client_);
-        const int status = esp_http_client_get_status_code(client_);
-        if (status != 200) {
-            error = "HTTP " + std::to_string(status);
-            return false;
-        }
-        if (esp_http_client_is_chunked_response(client_)) {
-            content_length = -1;
-        } else if (length < 0) {
-            error = "no response headers";
-            return false;
-        } else {
-            content_length = length;
-        }
-        esp_http_client_set_timeout_ms(client_, kReadTimeoutMs);
-        return true;
-    }
-
-    int read(std::uint8_t* buf, std::size_t len) override {
-        const int64_t start = esp_timer_get_time() / 1000;
-        while (true) {
-            const int n =
-                esp_http_client_read(client_, reinterpret_cast<char*>(buf), static_cast<int>(len));
-            if (n >= 0)
-                return n;
-            if (n != -ESP_ERR_HTTP_EAGAIN || esp_timer_get_time() / 1000 - start > kStallMs)
-                return -1;
-        }
-    }
-
-  private:
-    esp_http_client_handle_t client_ = nullptr;
-};
 
 class EspOtaSlot final : public SlotWriter {
   public:
@@ -277,8 +222,12 @@ void run_update(const char* channel) {
         spdlog::error("[OTA] no internal RAM for the {}-byte chunk buffer", kChunkBytes);
         return;
     }
+    std::snprintf(s_installing_version, sizeof(s_installing_version), "%s", rel.version.c_str());
+    s_percent.store(0);
+    s_installing.store(true);
     int last_decile = -1;
     const ProgressFn progress = [&last_decile](std::uint64_t done, std::uint64_t total) {
+        s_percent.store(static_cast<int>(done * 100 / total));
         const int decile = static_cast<int>(done * 10 / total);
         if (decile != last_decile) {
             last_decile = decile;
@@ -287,7 +236,7 @@ void run_update(const char* channel) {
     };
     ApplyResult result;
     {
-        EspHttpSource source;
+        helix::esp::EspHttpSource source;
         EspOtaSlot slot(next);
         result =
             apply_image(rel.app, url, source, slot, buf, kChunkBytes, progress, nullptr, error);
@@ -298,6 +247,7 @@ void run_update(const char* channel) {
 
     if (result != ApplyResult::Activated) {
         spdlog::error("[OTA] {} not installed: {}: {}", rel.version, describe(result), error);
+        s_installing.store(false);
         return;
     }
     spdlog::info("[OTA] {} verified and set to boot from {}; restarting", rel.version, next->label);
@@ -313,29 +263,9 @@ void* worker_main(void* arg) {
 }
 
 bool start_worker(int index) {
-    esp_pthread_cfg_t saved{};
-    const bool had_cfg = esp_pthread_get_cfg(&saved) == ESP_OK;
-    esp_pthread_cfg_t cfg = esp_pthread_get_default_config();
-    cfg.stack_size = kWorkerStackBytes;
-    cfg.stack_alloc_caps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
-    cfg.inherit_cfg = false;
-    cfg.thread_name = "ota";
-    esp_pthread_set_cfg(&cfg);
-
-    pthread_attr_t attr;
-    pthread_attr_init(&attr);
-    pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
-    pthread_t thread;
-    const int rc = pthread_create(&thread, &attr, worker_main,
-                                  reinterpret_cast<void*>(static_cast<intptr_t>(index)));
-    pthread_attr_destroy(&attr);
-
-    if (had_cfg) {
-        esp_pthread_set_cfg(&saved);
-    } else {
-        const esp_pthread_cfg_t def = esp_pthread_get_default_config();
-        esp_pthread_set_cfg(&def);
-    }
+    const int rc = helix::esp::start_internal_stack_thread(
+        "ota", kWorkerStackBytes, worker_main,
+        reinterpret_cast<void*>(static_cast<intptr_t>(index)));
     if (rc != 0) {
         spdlog::error("[OTA] no thread for the update ({}): internal RAM is short", rc);
         return false;
@@ -343,7 +273,49 @@ bool start_worker(int index) {
     return true;
 }
 
+// The full-screen notice an install shows from its first written byte until the restart, or
+// until it fails. UI thread only.
+lv_obj_t* s_notice = nullptr;
+lv_obj_t* s_notice_label = nullptr;
+int s_notice_percent = -1;
+
+void show_install_notice() {
+    s_notice = lv_obj_create(lv_layer_top());
+    lv_obj_remove_style_all(s_notice);
+    lv_obj_set_size(s_notice, LV_PCT(100), LV_PCT(100));
+    lv_obj_set_style_bg_color(s_notice, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(s_notice, LV_OPA_COVER, 0);
+    lv_obj_add_flag(s_notice, LV_OBJ_FLAG_CLICKABLE); // swallows taps meant for the UI below
+    s_notice_label = lv_label_create(s_notice);
+    lv_obj_set_style_text_color(s_notice_label, lv_color_white(), 0);
+    lv_obj_set_style_text_font(s_notice_label, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_align(s_notice_label, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_center(s_notice_label);
+    s_notice_percent = -1;
+}
+
+void update_install_notice() {
+    const int percent = s_percent.load();
+    if (percent == s_notice_percent)
+        return;
+    s_notice_percent = percent;
+    char text[96];
+    std::snprintf(text, sizeof(text), "Updating to v%s\nDo not power off\n\n%d%%",
+                  s_installing_version, percent);
+    lv_label_set_text(s_notice_label, text);
+}
+
+void hide_install_notice() {
+    lv_obj_delete_async(s_notice);
+    s_notice = nullptr;
+    s_notice_label = nullptr;
+}
+
 } // namespace
+
+extern "C" void ota_update_set_available(bool available) {
+    s_available.store(available);
+}
 
 extern "C" void ota_update_request(int channel_index) {
     if (channel_index >= 0 && channel_index < static_cast<int>(std::size(kChannels)))
@@ -351,9 +323,20 @@ extern "C" void ota_update_request(int channel_index) {
 }
 
 extern "C" void ota_update_poll(void) {
+    if (s_installing.load()) {
+        if (!s_notice)
+            show_install_notice();
+        update_install_notice();
+    } else if (s_notice) {
+        hide_install_notice();
+    }
     const int index = s_requested.exchange(-1);
     if (index < 0)
         return;
+    if (!s_available.load()) {
+        spdlog::warn("[OTA] refused: the app is not running (asset recovery)");
+        return;
+    }
     if (job_holds_machine(get_printer_state().print_state().get_print_lifecycle())) {
         spdlog::warn("[OTA] refused: the printer is in a job");
         return;

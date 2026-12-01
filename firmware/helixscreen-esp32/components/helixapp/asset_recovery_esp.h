@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+
+// The asset partition has no A/B twin, so the app checks at boot that it holds exactly the asset
+// image the app was built with (prestonbrown/helixscreen#2221). When it does not (after an
+// update, after a rollback, or after an asset write that never finished) the app boots into a
+// recovery screen instead of the shell: plain LVGL with the built-in font, since nothing on the
+// asset partition can be trusted. The screen joins the saved WiFi network, fetches this
+// version's asset image from the release mirror, checks it against the built-in hash while it
+// streams into the partition, and restarts.
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/// Whether the `storage` partition's first @p size bytes hash to @p sha256 (lowercase hex).
+/// Logs how long the check took.
+bool asset_storage_matches(const char* sha256, uint32_t size);
+
+/// The asset image the recovery screen fetches. Call before asset_recovery_ui().
+void asset_recovery_set_image(const char* sha256, uint32_t size);
+
+/// lvgl_glue_start() hooks for the recovery screen. UI thread only.
+void asset_recovery_ui(void);
+void asset_recovery_tick(void);
+
+#ifdef __cplusplus
+}
+#endif

@@ -10,6 +10,10 @@
 extern "C" {
 #endif
 
+/// Lets ota_update_poll() start updates. Off until the app itself boots: the asset recovery
+/// screen runs without the printer state an update's checks read.
+void ota_update_set_available(bool available);
+
 /// Asks for an update from channel @p channel_index (0 stable, 1 beta, 2 dev). Any thread.
 /// The request is taken by the next ota_update_poll().
 void ota_update_request(int channel_index);

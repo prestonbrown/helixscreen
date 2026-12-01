@@ -68,6 +68,10 @@ static esp_err_t mount_cfg(void) {
     return ESP_OK;
 }
 
+bool storage_assets_mounted(void) {
+    return s_assets_fs != NULL;
+}
+
 esp_err_t storage_mount(void) {
     esp_err_t storage_err = mount_assets();
     esp_err_t cfg_err = mount_cfg();

@@ -162,6 +162,17 @@ config HELIX_OTA_MIRROR_URL
         this is plain HTTP; the signed manifest and the image hashes it
         carries are what make the bytes trustworthy, never the transport.
 
+config HELIX_ASSET_CHECK
+    bool "Check the asset partition against this build's asset image at boot"
+    default y
+    help
+        The storage partition has no A/B twin, so at boot the app checks that
+        it holds exactly the packed asset image the app was built beside, and
+        on a mismatch shows a recovery screen that fetches the right image
+        from the release mirror. Turn off only for development flashes that
+        write the app without its matching assets (idf.py app-flash); the
+        app then mounts whatever the partition holds.
+
 config HELIX_OTA_TEST_PUBKEY
     string "Replace the trusted release keys (test only)"
     default ""

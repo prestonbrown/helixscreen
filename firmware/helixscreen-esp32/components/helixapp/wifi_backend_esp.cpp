@@ -210,6 +210,19 @@ void wifi_backend_esp_clear_stored_credentials() {
     spdlog::info("[WifiBackend] esp32: cleared stored WiFi credentials (provisioning rollback)");
 }
 
+bool wifi_backend_esp_read_stored_credentials(std::string& ssid, std::string& psk) {
+    nvs_handle_t h;
+    if (nvs_open(kNvsNamespace, NVS_READONLY, &h) != ESP_OK) {
+        return false;
+    }
+    const bool found = nvs_read_string(h, kNvsKeySsid, ssid) == ESP_OK && !ssid.empty();
+    if (found) {
+        nvs_read_string(h, kNvsKeyPsk, psk); // empty = open network
+    }
+    nvs_close(h);
+    return found;
+}
+
 } // namespace helix
 
 namespace {
