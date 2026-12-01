@@ -1366,6 +1366,25 @@ jobs:
     - name: Checkout repository
       uses: actions/checkout@v6
 
+    # The release's signed manifest goes on before the release is public, so no client sees
+    # the release without it (docs/devel/RELEASE_SIGNING.md).
+    - name: Download the GitHub release manifest
+      if: needs.release.outputs.signing == 'main'
+      uses: actions/download-artifact@v8
+      with:
+        name: github-release-manifest
+        path: github-release-manifest
+
+    - name: Attach the signed release manifest
+      if: needs.release.outputs.signing == 'main'
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        set -euo pipefail
+        gh release upload "$RELEASE_TAG" --repo "${{ github.repository }}" --clobber \
+          github-release-manifest/release-manifest.json \
+          github-release-manifest/release-manifest.json.minisig
+
     - name: Publish the draft
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -1791,6 +1810,7 @@ jobs:
         RELEASE_TAG: ${{ steps.version.outputs.tag }}
         R2_PUBLIC_URL: ${{ needs.plan.outputs.mode == 'publish' && vars.R2_PUBLIC_URL || 'https://scratch.invalid' }}
         UPLOAD_CHANNELS: ${{ steps.guard.outputs.channels }}
+        DECLARED_CHANNELS: ${{ needs.release.outputs.channels }}
       run: |
         chmod +x scripts/generate-manifest.sh
         manifests=()
@@ -1818,6 +1838,38 @@ jobs:
           *) echo "::error::release job resolved no signing key ('$SIGNING_KEY')"; exit 1 ;;
         esac
         scripts/sign-release-manifest.sh --mode "$RELEASE_MODE" --key "$SIGNING_KEY" "${manifests[@]}"
+
+        # The release's own manifest, for the GitHub release: the same zips and hashes, at
+        # that release's download URLs, signed for this tag and the channels it was declared
+        # for. An app that cannot reach R2 installs from GitHub through it. A dev-key release
+        # gets none: the dev key signs the dev channel's manifest only, and no dev client
+        # falls back to GitHub.
+        if [ "$SIGNING_KEY" = main ]; then
+          scripts/generate-manifest.sh \
+            --version "$RELEASE_VERSION" \
+            --tag "$RELEASE_TAG" \
+            --notes "$RELEASE_NOTES" \
+            --dir release-files \
+            --base-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}" \
+            --output release-files/release-manifest.json \
+            --installer installer/install.sh
+          scripts/check-esp32-manifest.sh release-files/release-manifest.json release-files
+          scripts/sign-release-manifest.sh --mode "$RELEASE_MODE" --key main \
+            --release-tag "$RELEASE_TAG" --release-channels "$DECLARED_CHANNELS" \
+            release-files/release-manifest.json
+        fi
+
+    # publish-release attaches these to the draft before making it public.
+    - name: Keep the GitHub release manifest for publish-release
+      if: needs.release.outputs.signing == 'main'
+      uses: actions/upload-artifact@v7
+      with:
+        name: github-release-manifest
+        path: |
+          release-files/release-manifest.json
+          release-files/release-manifest.json.minisig
+        if-no-files-found: error
+        retention-days: 3
 
     - name: Upload artifacts and manifests to R2
       env:
