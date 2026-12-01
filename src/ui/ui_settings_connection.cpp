@@ -7,7 +7,9 @@
 #include "ui_change_host_modal.h"
 #include "ui_overlay_network_settings.h"
 #include "ui_printer_list_overlay.h"
+#if !defined(HELIX_PLATFORM_ESP32)
 #include "ui_settings_screen_sharing.h"
+#endif
 
 #include "config.h"
 #include "printer_retarget.h"
@@ -75,11 +77,14 @@ void ConnectionSettingsOverlay::register_callbacks() {
                  }
              });
          }},
+#if !defined(HELIX_PLATFORM_ESP32)
+        // The firmware has no screen server, and its row is hidden.
         {"on_screen_sharing_clicked",
          [](lv_event_t*) {
              get_screen_sharing_settings_overlay().show(
                  get_connection_settings_overlay().parent_screen_);
          }},
+#endif
     });
 }
 

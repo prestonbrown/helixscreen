@@ -351,6 +351,7 @@ src/ui/ui_screensaver.cpp  # not in the v1 Core+AMS cut
 src/ui/ui_screws_tilt_share_modal.cpp  # not in the v1 Core+AMS cut
 src/ui/ui_settings_barcode_scanner.cpp  # not in the v1 Core+AMS cut
 src/ui/ui_settings_label_printer.cpp  # not in the v1 Core+AMS cut
+src/ui/ui_settings_screen_sharing.cpp  # no screen server on the K-Touch; the row is hidden there
 src/ui/ui_settings_telemetry_data.cpp  # the firmware has no telemetry queue to show; the row is hidden there
 src/ui/ui_shaper_sweep_chart.cpp  # not in the v1 Core+AMS cut
 src/ui/ui_side_band.cpp  # the ultrawide side band, compiled out (HELIX_HAS_SIDE_BAND=0); the K-Touch is never ultrawide

@@ -734,7 +734,6 @@ src/ui/ui_settings_touch.cpp
 src/ui/ui_settings_system.cpp
 src/ui/ui_settings_storage.cpp
 src/ui/ui_settings_connection.cpp
-src/ui/ui_settings_screen_sharing.cpp
 src/ui/ui_settings_updates.cpp
 src/ui/ui_severity_card.cpp
 src/ui/ui_snake_game.cpp
