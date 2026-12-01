@@ -15,6 +15,7 @@
   <span id="version" class="dim"></span>
   <span class="spacer"></span>
   <button id="btnUndo" disabled title="Undo (Ctrl+Z)">Undo</button>
+  <button id="btnRedo" disabled title="Redo (Ctrl+Shift+Z)">Redo</button>
   <button id="btnRevert" disabled title="Restore the layout the last apply replaced">Revert</button>
   <button id="btnImport" title="Load a layout file">Import</button>
   <button id="btnExport" title="Save this layout as a file">Export</button>
@@ -41,9 +42,9 @@
   </section>
 
   <aside id="side">
-    <div id="inspector"></div>
     <h2>On the screen now</h2>
-    <div id="live"><img id="liveImg" alt="The printer's screen" draggable="false"><div id="liveNote" class="dim">Waiting for the screen...</div></div>
+    <div id="live"><img id="liveImg" alt="The printer's screen" draggable="false" title="Click to enlarge"><div id="liveNote" class="dim">Waiting for the screen...</div></div>
+    <div id="inspector"></div>
   </aside>
 </main>
 
@@ -60,6 +61,7 @@
     <button type="submit" class="primary">Pair</button>
   </form>
 </div>
+<div id="zoom" hidden><img id="zoomImg" alt="The printer's screen"></div>
 <div id="fatal" hidden></div>
 
 <script src="editor.js"></script>

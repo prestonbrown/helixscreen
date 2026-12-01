@@ -24,7 +24,7 @@
   // --- state ---------------------------------------------------------------------------
   var meta = null;          // last GET response
   var defs = {};            // widget id -> definition
-  var S = { pages: [], main: 0, page: 0, sel: null, history: [], baseline: "" };
+  var S = { pages: [], main: 0, page: 0, sel: null, history: [], redo: [], baseline: "" };
   var geo = null;
   var busy = false;
 
@@ -171,16 +171,26 @@
 
   // --- history -------------------------------------------------------------------------
   function snapshot() { return JSON.stringify({ pages: S.pages, main: S.main, page: S.page }); }
+  // Every edit (tiles, pages, the main page, import) records the state before it.
   function pushHistory() {
     S.history.push(snapshot());
     if (S.history.length > kHistoryMax) S.history.shift();
+    S.redo = [];
   }
-  function undo() {
-    if (!S.history.length) return;
-    var h = JSON.parse(S.history.pop());
+  function restore(h) {
     S.pages = h.pages; S.main = h.main; S.page = Math.min(h.page, h.pages.length - 1);
     S.sel = null;
     render();
+  }
+  function undo() {
+    if (!S.history.length) return;
+    S.redo.push(snapshot());
+    restore(JSON.parse(S.history.pop()));
+  }
+  function redo() {
+    if (!S.redo.length) return;
+    S.history.push(snapshot());
+    restore(JSON.parse(S.redo.pop()));
   }
 
   // --- loading -------------------------------------------------------------------------
@@ -191,6 +201,7 @@
     S.page = Math.min(S.page, S.pages.length - 1);
     S.sel = null;
     S.history = [];
+    S.redo = [];
     S.baseline = JSON.stringify(stateBody());
   }
   function adoptMeta(j) {
@@ -380,7 +391,7 @@
     var availH = Math.max(150, stage.clientHeight - 8);
     var zoom = Math.min(availW / sc.w, availH / sc.h);
     var portrait = sc.w / sc.h < 0.8;
-    var nav = num(sc.nav, Math.round(Math.min(sc.w, sc.h) * 0.22));
+    var nav = num(sc.nav_w, num(sc.nav, Math.round(Math.min(sc.w, sc.h) * 0.22)));
     var c = sc.content;
     if (!c || !c.w || !c.h) {
       var padX = Math.round(sc.w * 0.02), padY = Math.round(sc.h * 0.03);
@@ -400,12 +411,14 @@
     renderPalette();
     renderGrid();
     renderInspector();
+    $("live").style.aspectRatio = meta.screen.w + " / " + meta.screen.h;
   }
 
   function renderToolbar() {
     if (!meta) return;
     $("btnApply").disabled = busy || !dirty() || !!meta.edit_session_open;
     $("btnUndo").disabled = busy || !S.history.length;
+    $("btnRedo").disabled = busy || !S.redo.length;
     $("btnRevert").disabled = busy || !meta.can_revert;
     $("printing").hidden = !meta.printing;
     $("editing").hidden = !meta.edit_session_open;
@@ -726,6 +739,7 @@
     var probe = new Image();
     probe.onload = function () {
       $("liveImg").src = probe.src;
+      if (!$("zoom").hidden) $("zoomImg").src = probe.src;
       $("liveImg").style.display = "block";
       $("liveNote").style.display = "none";
       liveTimer = setTimeout(liveTick, kLiveMs);
@@ -741,9 +755,12 @@
   document.addEventListener("visibilitychange", function () { if (!document.hidden) liveNow(); });
 
   // --- wiring --------------------------------------------------------------------------
+  $("liveImg").onclick = function () { if (!$("liveImg").src) return; $("zoomImg").src = $("liveImg").src; $("zoom").hidden = false; };
+  $("zoom").onclick = function () { $("zoom").hidden = true; };
   $("btnApply").onclick = apply;
   $("btnRevert").onclick = revert;
   $("btnUndo").onclick = undo;
+  $("btnRedo").onclick = redo;
   $("btnExport").onclick = function () { if (meta) exportFile(); };
   $("btnImport").onclick = function () { if (meta) $("fileIn").click(); };
   $("fileIn").onchange = function () {
@@ -757,6 +774,11 @@
     if ((e.ctrlKey || e.metaKey) && (e.key === "z" || e.key === "Z") && !e.shiftKey) {
       e.preventDefault();
       undo();
+    } else if ((e.ctrlKey || e.metaKey) && (e.key === "y" || e.key === "Y" || ((e.key === "z" || e.key === "Z") && e.shiftKey))) {
+      e.preventDefault();
+      redo();
+    } else if (e.key === "Escape" && !$("zoom").hidden) {
+      $("zoom").hidden = true;
     } else if ((e.key === "Delete" || e.key === "Backspace") && S.sel && meta) {
       var w = curPage().widgets.filter(function (x) { return x.id === S.sel && isPlaced(x); })[0];
       if (w) { e.preventDefault(); removeWidget(w); }
