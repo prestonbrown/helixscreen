@@ -212,12 +212,13 @@ def art_drawn_box(scene):
     return ((min(xs) - vx) / vw, (min(ys) - vy) / vw, (max(xs) - vx) / vw, (max(ys) - vy) / vw)
 
 
-def art_bottom_edge(scene):
-    """The unit's bottom edge as the camera sees it, (x0, y0, x1, y1) in shares of the drawing's
-    width: the longest segment of the lower hull of everything drawn, which for a box in this
-    camera is its front bottom edge."""
+def _hull_bottom_edge(scene, keep=lambda item: True):
+    """The longest segment of the lower hull of the drawn items @p keep takes that runs along the
+    row (within 5 degrees of world x as drawn), (x0, y0, x1, y1) in shares of the drawing's width;
+    for a box in this camera, its front bottom edge, or a plinth's where it stands on one."""
     vx, vy, vw, _ = scene._viewbox()
-    pts = sorted({((p[0] - vx) / vw, (p[1] - vy) / vw) for i in scene.items if not i.blur for p in i.points})
+    pts = sorted({((p[0] - vx) / vw, (p[1] - vy) / vw) for i in scene.items if not i.blur and keep(i)
+                  for p in i.points})
     # Screen y grows downward, so the lower hull is the one bulging toward larger y.
     hull = []
     for p in pts:
@@ -228,8 +229,6 @@ def art_bottom_edge(scene):
             else:
                 break
         hull.append(p)
-    # Of the hull's segments running along the row (within 5 degrees of world x as drawn), the
-    # longest; a unit standing on a narrower plinth has the plinth's edge there.
     ox, oy = scene.camera.project((0.0, 0.0, 0.0))
     rx, ry = scene.camera.project((1.0, 0.0, 0.0))
     along = math.atan2(ry - oy, rx - ox)
@@ -241,6 +240,31 @@ def art_bottom_edge(scene):
     segments = list(zip(hull, hull[1:]))
     a, b = max([s for s in segments if runs_along(s)] or segments, key=lambda s: math.dist(s[0], s[1]))
     return (a[0], a[1], b[0], b[1])
+
+
+# A part this narrow, against the drawing's width, standing past every lane's outlet is a foot
+# or a corner post: the unit stands on it, the lanes leave the body beside it.
+FOOT_WIDTH_SHARE = 0.12
+
+
+def art_bottom_edge(scene, geometry=()):
+    """The unit's bottom edge the lanes leave from, (x0, y0, x1, y1) in shares of the drawing's
+    width: the lower hull's edge along the row (_hull_bottom_edge()) of everything drawn but the
+    feet and corner posts at its ends, which would pull it below the body the lanes leave."""
+    vx, _, vw, _ = scene._viewbox()
+    outlets = [g.outlet[0] for g in geometry]
+    if not outlets:
+        return _hull_bottom_edge(scene)
+    drawn = art_drawn_box(scene)
+    lo, hi = min(outlets), max(outlets)
+
+    def body(item):
+        xs = [(p[0] - vx) / vw for p in item.points]
+        if not xs or max(xs) - min(xs) >= FOOT_WIDTH_SHARE * (drawn[2] - drawn[0]):
+            return True
+        return lo <= max(xs) and min(xs) <= hi
+
+    return _hull_bottom_edge(scene, body)
 
 
 def _hull(points):
@@ -363,7 +387,7 @@ def _bake_layers(unit_id, draw, target, lane_count, render, has_carriage):
             geometry = art_lane_geometry(scene, lane_count)
             if geometry:
                 manifest["drawn"] = _rounded(art_drawn_box(scene))
-                manifest["bottom_edge"] = _rounded(art_bottom_edge(scene))
+                manifest["bottom_edge"] = _rounded(art_bottom_edge(scene, geometry))
                 manifest["geometry"] = [_rounded(dataclasses.asdict(g)) for g in geometry]
                 manifest["lane_order"] = scene.lane_order()
         if has_carriage:
@@ -405,7 +429,7 @@ def _geometry_rows(unit):
             return "{" + ", ".join(fields) + "}"
 
         lane_rows = [lane_row(g) for g in geometry]
-        rows.append((lanes, vw / vh, art_drawn_box(scene), art_bottom_edge(scene), lane_rows,
+        rows.append((lanes, vw / vh, art_drawn_box(scene), art_bottom_edge(scene, geometry), lane_rows,
                      scene.stacks_hold_more_than_spools(), scene.lane_order(),
                      scene.spools_turn()))
     return rows
