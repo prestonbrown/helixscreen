@@ -900,6 +900,8 @@ TEST_CASE("A unit's combiner decides how its lanes reach one extruder", "[filame
         // A sliding selector keeps its rail; one lane has nothing to merge.
         CHECK((combined_topology(Combiner::Internal, true, one) == one &&
                combined_topology(Combiner::Absent, false, one) == one));
+        // A tool dock's lanes each run to their own tool.
+        CHECK(combined_topology(Combiner::PerTool, false, one) == one);
     }
     // Lanes bound for separate tools keep their own drawing.
     for (PathTopology split : {PathTopology::PARALLEL, PathTopology::MIXED})

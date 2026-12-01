@@ -140,6 +140,22 @@ TEST_CASE("unit shell: unidentified hardware keeps the generic tray", "[ams][uni
     CHECK(owl->art_lanes == 2);
 }
 
+TEST_CASE("unit shell: a MedusaHC tool changer draws as its dock", "[ams][unit-art]") {
+    AmsSystemInfo info = one_unit(AmsType::TOOL_CHANGER, "Tool Changer");
+    info.units[0].topology = PathTopology::PARALLEL;
+    // Plain klipper-toolchanger reports no model and keeps the generic tray.
+    CHECK(unit_shell_for(info, 0) == nullptr);
+    info.units[0].model = "MedusaHC";
+    for (int tools : {2, 4, 6}) {
+        CAPTURE(tools);
+        info.units[0].slot_count = tools;
+        const UnitShell* shell = unit_shell_for(info, 0);
+        REQUIRE(shell != nullptr);
+        CHECK(std::string(shell->id) == "medusahc");
+        CHECK(unit_shell_has_art_for(*shell, tools));
+    }
+}
+
 TEST_CASE("unit shell: every unit names where its lanes merge", "[ams][unit-art]") {
     // Preston's table, docs/devel/UNIT_ART.md § "Combiner".
     using helix::ui::tray::Combiner;
@@ -154,6 +170,7 @@ TEST_CASE("unit shell: every unit names where its lanes merge", "[ams][unit-art]
         {"bmcu", Combiner::External},          {"mmx", Combiner::External},
         {"3ms", Combiner::External},           {"kms", Combiner::External},
         {"quattro_box", Combiner::External},   {"ams_ht", Combiner::Absent},
+        {"medusahc", Combiner::PerTool},
     };
     for (const auto& [id, combiner] : table) {
         CAPTURE(id);

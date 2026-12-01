@@ -1019,6 +1019,18 @@ TEST_CASE("Discovery makes a MedusaHC changer load and unload through the carria
     CHECK(plain.head_filament_ops(0).load == FilamentOpSupport::Manual);
 }
 
+TEST_CASE("A MedusaHC names itself as its unit's model", "[ams][toolchanger][unit-art]") {
+    // The drawing lookup tells a MedusaHC dock from other tool changers by the model.
+    ToolChangerHelper tc(4);
+    tc.set_discovery(medusahc_discovery());
+    REQUIRE(tc.get_system_info().units.size() == 1);
+    CHECK(tc.get_system_info().units[0].model == "MedusaHC");
+
+    ToolChangerHelper plain(4);
+    REQUIRE(plain.get_system_info().units.size() == 1);
+    CHECK(plain.get_system_info().units[0].model.empty());
+}
+
 TEST_CASE("A blocked unmount explains itself only when it can", "[ams][toolchanger][labels]") {
     ToolChangerHelper tc(4);
     tc.set_tool_sensor(toolchanger_addon::resolve_tool_sensor(medusahc_discovery()));

@@ -95,6 +95,12 @@ AmsBackendToolChanger::AmsBackendToolChanger(IMoonrakerAPI* api, IMoonrakerClien
 
 void AmsBackendToolChanger::set_discovery(const helix::PrinterDiscovery& discovery) {
     namespace addon = helix::toolchanger_addon;
+    {
+        // Ahead of set_discovered_tools(), which builds the unit: the add-on that drives the
+        // machine is the hardware it reports, so the unit's drawing can name it.
+        std::lock_guard<std::mutex> lock(mutex_);
+        unit_model_ = addon::machine_name(discovery);
+    }
     set_discovered_tools(discovery.tool_names());
     set_configured_tool_numbers(discovery.configured_tool_numbers());
     set_feeder(addon::resolve_feeder(discovery,
@@ -1728,6 +1734,7 @@ void AmsBackendToolChanger::initialize_tools() {
     AmsUnit unit;
     unit.unit_index = 0;
     unit.name = "Tool Changer";
+    unit.model = unit_model_;
     unit.slot_count = tool_count;
     unit.first_slot_global_index = 0;
     unit.connected = true;

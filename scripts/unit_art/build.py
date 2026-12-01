@@ -30,6 +30,7 @@ from unit_art.units import (  # noqa: E402
     emu,
     htlf,
     kms,
+    medusahc_dock,
     mmx,
     night_owl,
     qidi_box,
@@ -65,6 +66,7 @@ UNITS = [
     yammu.LOWER,
     rail.ERCF,
     rail.TRADRACK,
+    medusahc_dock.UNIT,
 ]
 HEADS = [
     stealthburner.HEAD,
@@ -552,7 +554,7 @@ def generate_shell_table(units):
 
 
 # World height, at size 1, of a head drawn at the app's nominal height.
-COMBINERS = {"internal": "Internal", "external": "External", "none": "Absent"}
+COMBINERS = {"internal": "Internal", "external": "External", "none": "Absent", "per_tool": "PerTool"}
 
 
 def unit_color_regions(unit):

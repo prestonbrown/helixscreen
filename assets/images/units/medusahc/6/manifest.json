@@ -1,0 +1,309 @@
+{
+  "id": "medusahc",
+  "lanes": 6,
+  "tiers": {
+    "full": {
+      "width": 320,
+      "back": "full_back.png",
+      "front": "full_front.png",
+      "lanes": [
+        {
+          "color": "full_lane0.png",
+          "shade": "full_lane0_shade.png",
+          "body": "full_lane0_body.png",
+          "glow": "full_lane0_glow.png",
+          "face": "full_lane0_face.png",
+          "far_face": "full_lane0_far_face.png"
+        },
+        {
+          "color": "full_lane1.png",
+          "shade": "full_lane1_shade.png",
+          "body": "full_lane1_body.png",
+          "glow": "full_lane1_glow.png",
+          "face": "full_lane1_face.png",
+          "far_face": "full_lane1_far_face.png"
+        },
+        {
+          "color": "full_lane2.png",
+          "shade": "full_lane2_shade.png",
+          "body": "full_lane2_body.png",
+          "glow": "full_lane2_glow.png",
+          "face": "full_lane2_face.png",
+          "far_face": "full_lane2_far_face.png"
+        },
+        {
+          "color": "full_lane3.png",
+          "shade": "full_lane3_shade.png",
+          "body": "full_lane3_body.png",
+          "glow": "full_lane3_glow.png",
+          "face": "full_lane3_face.png",
+          "far_face": "full_lane3_far_face.png"
+        },
+        {
+          "color": "full_lane4.png",
+          "shade": "full_lane4_shade.png",
+          "body": "full_lane4_body.png",
+          "glow": "full_lane4_glow.png",
+          "face": "full_lane4_face.png",
+          "far_face": "full_lane4_far_face.png"
+        },
+        {
+          "color": "full_lane5.png",
+          "shade": "full_lane5_shade.png",
+          "body": "full_lane5_body.png",
+          "glow": "full_lane5_glow.png",
+          "face": "full_lane5_face.png",
+          "far_face": "full_lane5_far_face.png"
+        }
+      ],
+      "vents": "full_vents.png",
+      "vents_lit": "full_vents_lit.png",
+      "far_vents": "full_far_vents.png"
+    },
+    "thumb": {
+      "width": 40,
+      "back": "thumb_back.png",
+      "front": "thumb_front.png",
+      "lanes": [
+        {
+          "color": "thumb_lane0.png",
+          "shade": "thumb_lane0_shade.png",
+          "body": "thumb_lane0_body.png"
+        },
+        {
+          "color": "thumb_lane1.png",
+          "shade": "thumb_lane1_shade.png",
+          "body": "thumb_lane1_body.png"
+        },
+        {
+          "color": "thumb_lane2.png",
+          "shade": "thumb_lane2_shade.png",
+          "body": "thumb_lane2_body.png"
+        },
+        {
+          "color": "thumb_lane3.png",
+          "shade": "thumb_lane3_shade.png",
+          "body": "thumb_lane3_body.png"
+        },
+        {
+          "color": "thumb_lane4.png",
+          "shade": "thumb_lane4_shade.png",
+          "body": "thumb_lane4_body.png"
+        },
+        {
+          "color": "thumb_lane5.png",
+          "shade": "thumb_lane5_shade.png",
+          "body": "thumb_lane5_body.png"
+        }
+      ]
+    }
+  },
+  "drawn": [
+    0.09252,
+    0.25826,
+    0.96605,
+    0.78772
+  ],
+  "bottom_edge": [
+    0.40078,
+    0.74344,
+    0.65489,
+    0.78772
+  ],
+  "geometry": [
+    {
+      "far": [
+        0.17384,
+        0.42573
+      ],
+      "near": [
+        0.27972,
+        0.44418
+      ],
+      "ey": [
+        0.07707,
+        -0.05173
+      ],
+      "ez": [
+        0.0,
+        -0.15952
+      ],
+      "wound": 0.93,
+      "core": 0.2381,
+      "box": [
+        0.09677,
+        0.25803,
+        0.35678,
+        0.61188
+      ],
+      "outlet": [
+        0.20964,
+        0.70165
+      ],
+      "prep": []
+    },
+    {
+      "far": [
+        0.29484,
+        0.44682
+      ],
+      "near": [
+        0.40072,
+        0.46527
+      ],
+      "ey": [
+        0.07707,
+        -0.05173
+      ],
+      "ez": [
+        0.0,
+        -0.15952
+      ],
+      "wound": 0.93,
+      "core": 0.2381,
+      "box": [
+        0.21777,
+        0.27912,
+        0.47779,
+        0.63297
+      ],
+      "outlet": [
+        0.29434,
+        0.71641
+      ],
+      "prep": []
+    },
+    {
+      "far": [
+        0.41585,
+        0.46791
+      ],
+      "near": [
+        0.52172,
+        0.48636
+      ],
+      "ey": [
+        0.07707,
+        -0.05173
+      ],
+      "ez": [
+        0.0,
+        -0.15952
+      ],
+      "wound": 0.93,
+      "core": 0.2381,
+      "box": [
+        0.33878,
+        0.30021,
+        0.59879,
+        0.65405
+      ],
+      "outlet": [
+        0.37904,
+        0.73118
+      ],
+      "prep": []
+    },
+    {
+      "far": [
+        0.53685,
+        0.48899
+      ],
+      "near": [
+        0.64273,
+        0.50744
+      ],
+      "ey": [
+        0.07707,
+        -0.05173
+      ],
+      "ez": [
+        0.0,
+        -0.15952
+      ],
+      "wound": 0.93,
+      "core": 0.2381,
+      "box": [
+        0.45978,
+        0.3213,
+        0.71979,
+        0.67514
+      ],
+      "outlet": [
+        0.46374,
+        0.74594
+      ],
+      "prep": []
+    },
+    {
+      "far": [
+        0.65785,
+        0.51008
+      ],
+      "near": [
+        0.76373,
+        0.52853
+      ],
+      "ey": [
+        0.07707,
+        -0.05173
+      ],
+      "ez": [
+        0.0,
+        -0.15952
+      ],
+      "wound": 0.93,
+      "core": 0.2381,
+      "box": [
+        0.58078,
+        0.34238,
+        0.8408,
+        0.69623
+      ],
+      "outlet": [
+        0.54844,
+        0.7607
+      ],
+      "prep": []
+    },
+    {
+      "far": [
+        0.77885,
+        0.53117
+      ],
+      "near": [
+        0.88473,
+        0.54962
+      ],
+      "ey": [
+        0.07707,
+        -0.05173
+      ],
+      "ez": [
+        0.0,
+        -0.15952
+      ],
+      "wound": 0.93,
+      "core": 0.2381,
+      "box": [
+        0.70179,
+        0.36347,
+        0.9618,
+        0.71731
+      ],
+      "outlet": [
+        0.63315,
+        0.77546
+      ],
+      "prep": []
+    }
+  ],
+  "lane_order": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+  ]
+}

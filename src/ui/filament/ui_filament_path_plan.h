@@ -232,13 +232,14 @@ struct LinearHubFrame {
 /// The layout a unit view draws a unit's lanes with (docs/devel/UNIT_ART.md § "Combiner"):
 /// lanes that reach one nozzle meet in a hub box below the unit, whether its combiner is
 /// inside it or not, and whatever selector the backend reports. A sliding selector keeps its
-/// rail, a one-lane unit has nothing to merge, and paths that do not end at one nozzle
-/// (PARALLEL, MIXED) keep their own drawing.
+/// rail, a one-lane unit and a tool dock have nothing to merge, and paths that do not end at one
+/// nozzle (PARALLEL, MIXED) keep their own drawing.
 inline helix::PathTopology combined_topology(helix::ui::tray::Combiner combiner, bool has_carriage,
                                              helix::PathTopology reported) {
     using helix::PathTopology;
     const bool one_nozzle = reported == PathTopology::LINEAR || reported == PathTopology::HUB;
-    if (!one_nozzle || has_carriage || combiner == helix::ui::tray::Combiner::Absent)
+    if (!one_nozzle || has_carriage || combiner == helix::ui::tray::Combiner::Absent ||
+        combiner == helix::ui::tray::Combiner::PerTool)
         return reported;
     return PathTopology::HUB;
 }

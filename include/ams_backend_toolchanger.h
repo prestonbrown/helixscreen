@@ -768,6 +768,9 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     /// toolchanger_addon::tool_number_style() of the discovered printer. Set
     /// by set_discovery() before start(), read-only after.
     helix::ui::ToolNumberStyle tool_number_style_ = helix::ui::ToolNumberStyle::Physical;
+    /// The add-on driving this machine (toolchanger_addon::machine_name()), reported as the
+    /// unit's model; empty for plain klipper-toolchanger.
+    std::string unit_model_;
     /// A mount-to-feed load's purge past the nozzle, from the purge_length
     /// device setting. Guarded by mutex_.
     int purge_mm_ = helix::mount_feed::kDefaultPurgeMm;
