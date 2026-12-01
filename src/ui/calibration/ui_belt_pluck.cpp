@@ -22,6 +22,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 
 namespace helix::ui {
 
@@ -46,10 +47,17 @@ constexpr std::array<const char*, helix::calibration::kPluckChipsShown> kChipKin
 constexpr float kGaugeRangeHz = 8.0f;
 
 void set_text(helix::Subject& subject, char* buf, size_t size, const std::string& text) {
-    if (text.size() >= size) {
+    size_t len = text.size();
+    if (len >= size) {
         spdlog::warn("[BeltPluck] text cut to {} bytes: {}", size - 1, text);
+        // Cut before a whole character, never inside a UTF-8 sequence.
+        len = size - 1;
+        while (len > 0 && (static_cast<unsigned char>(text[len]) & 0xC0) == 0x80) {
+            --len;
+        }
     }
-    std::snprintf(buf, size, "%s", text.c_str());
+    std::memcpy(buf, text.data(), len);
+    buf[len] = '\0';
     lv_subject_set_string(&subject, buf);
 }
 

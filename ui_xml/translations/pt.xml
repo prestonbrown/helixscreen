@@ -834,6 +834,7 @@
   <translation tag="Cancel macro not configured" pt="Macro de cancelar não configurado"/>
   <translation tag="Cancel print" pt="Cancelar impressão"/>
   <translation tag="Cancel sent. The printer finishes its start sequence, then stops before printing." pt="Cancelamento enviado. A impressora conclui a sequência de início e para antes de imprimir."/>
+  <translation tag="Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once." pt="Cancelar para de ouvir; o cabeçote termina a volta antes. A parada de emergência o detém na hora."/>
   <translation tag="Canceled" pt="Cancelado"/>
   <translation tag="Canceled From" pt="Cancelado a partir de"/>
   <translation tag="Canceling turns the chamber target off so the wait ends, then stops the print." pt="Cancelar desliga o alvo da câmara para que a espera termine e depois para a impressão."/>

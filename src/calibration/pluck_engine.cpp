@@ -456,12 +456,38 @@ const std::vector<float>* window_noise(const FineSpectrum& s, size_t samples, fl
     return &background->noise.power;
 }
 
-/// How far from exactly twice (or half) a line its partner may sit: a belt's twice-the-
-/// tone runs sharp of 2F, the more so on a short stiff span (a V0's 71.2 Hz belt rings
-/// its second line at 142.6-143.5 Hz), so the reach grows with the frequency.
-float partner_reach_hz(float at_hz) {
-    constexpr float kPartnerSharpFrac = 0.01f;
-    return std::max(0.6f, kPartnerSharpFrac * at_hz);
+/// The highest step from lo_hz to hi_hz, clamped to the spectrum.
+size_t highest_step_between(const FineSpectrum& s, float lo_hz, float hi_hz) {
+    const auto n = static_cast<long>(s.power.size());
+    const long a = std::clamp(static_cast<long>(s.index(lo_hz)), 0L, n - 1);
+    const long b = std::clamp(static_cast<long>(s.index(hi_hz)), a, n - 1);
+    size_t best = static_cast<size_t>(a);
+    for (long j = a; j <= b; ++j) {
+        if (s.power[static_cast<size_t>(j)] > s.power[best]) {
+            best = static_cast<size_t>(j);
+        }
+    }
+    return best;
+}
+
+/// A belt's twice-the-tone runs sharp of exactly 2F, never flat, the more so on a short
+/// stiff span (a V0's 71.2 Hz belt rings its second line at 142.6-143.5 Hz): its partner
+/// is looked for from 0.6 Hz under 2F to 1% over it.
+constexpr float kPartnerNearHz = 0.6f;
+constexpr float kPartnerSharpFrac = 0.01f;
+
+/// The step of the line twice base_hz would be, if base_hz is a belt's tone.
+size_t twice_step(const FineSpectrum& s, float base_hz) {
+    const float at = 2.0f * base_hz;
+    return highest_step_between(s, at - kPartnerNearHz,
+                                at + std::max(kPartnerNearHz, kPartnerSharpFrac * at));
+}
+
+/// The step of the line half upper_hz would be, if upper_hz is a belt's twice-the-tone.
+size_t half_step(const FineSpectrum& s, float upper_hz) {
+    const float at = upper_hz / 2.0f;
+    return highest_step_between(s, at - std::max(kPartnerNearHz / 2.0f, kPartnerSharpFrac * at),
+                                at + kPartnerNearHz / 2.0f);
 }
 
 /// The highest step within half_hz of freq_hz.
@@ -582,14 +608,9 @@ std::vector<ToolheadLine> tap_lines(const std::vector<AccelSample>& ringing, flo
     }
     std::sort(cands.begin(), cands.end(), [&](size_t a, size_t b) { return p[a] > p[b]; });
 
-    // A line of its own at freq_hz, clear of the noise: a belt's F or 2F.
-    auto own = [&](float freq_hz) {
-        if (freq_hz < s.lo_hz || freq_hz > s.freq(n - 1)) {
-            return false;
-        }
-        const size_t j = near_step(s, freq_hz, partner_reach_hz(freq_hz));
-        return snr(j) >= weak && local_max(j);
-    };
+    // A line of its own at step j, clear of the noise: a belt's F or 2F.
+    auto own = [&](size_t j) { return snr(j) >= weak && local_max(j); };
+    const float top_hz = s.freq(n - 1);
     const auto side = static_cast<size_t>(10.0f / s.step_hz);
     std::vector<size_t> kept;
     for (const size_t k : cands) {
@@ -619,15 +640,15 @@ std::vector<ToolheadLine> tap_lines(const std::vector<AccelSample>& ringing, flo
         const float tau = halves.tau(fk);
         // A belt the tap set ringing: a line at twice it, unless that is a knock's
         // click well under a line that dies fast, or a line at half it.
-        if (own(2.0f * fk)) {
-            const size_t j2 = near_step(s, 2.0f * fk, partner_reach_hz(2.0f * fk));
+        const size_t j2 = twice_step(s, fk);
+        if (2.0f * fk <= top_hz && own(j2)) {
             const bool click =
                 tau < kKnockTauS && snr(j2) * std::pow(10.0f, kPullGapDb / 10.0f) <= snr(k);
             if (!click) {
                 continue;
             }
         }
-        if (fk / 2.0f >= lo && own(fk / 2.0f)) {
+        if (fk / 2.0f >= lo && own(half_step(s, fk))) {
             continue;
         }
         if (std::isinf(tau)) {
@@ -861,16 +882,22 @@ PluckReading read_pluck(const std::vector<AccelSample>& samples, float sample_ra
     };
     // fl and 2fl ring like a belt's tone and twice it: the tone rings longer (1), dies
     // faster (-1: not a belt's tone), or it can't be told (0).
+    // The line twice fl would be, where a belt's runs: a little sharp of 2fl.
+    auto twice_of = [&](float fl) { return interpolate_peak(s, twice_step(s, fl)); };
+    auto partner_snr = [&](float fl) {
+        return 2.0f * fl > s.freq(s.power.size() - 1) ? 0.0f : snr[twice_step(s, fl)];
+    };
     auto harmonic = [&](float fl) {
-        if (!timed || guarded(2.0f * fl, true)) {
+        const float f2 = twice_of(fl);
+        if (!timed || guarded(f2, true)) {
             return 0; // twice it is the toolhead ringing: its own time, not the belt's
         }
         const float t1 = halves.tau(fl);
-        const float t2 = halves.tau(2.0f * fl);
+        const float t2 = halves.tau(f2);
         if (t1 == 0.0f || t2 == 0.0f) {
             return 0;
         }
-        if (t1 < t2 && halves.late_line(2.0f * fl)) {
+        if (t1 < t2 && halves.late_line(f2)) {
             return -1;
         }
         return t1 >= kHarmonicTauRatio * t2 && halves.late_line(fl) ? 1 : 0;
@@ -878,7 +905,7 @@ PluckReading read_pluck(const std::vector<AccelSample>& samples, float sample_ra
 
     float fk = interpolate_peak(s, climb(s.power, best, climb_steps));
     float alt = 0.0f;
-    const float lh = fk / 2.0f;
+    const float lh = interpolate_peak(s, half_step(s, fk));
     if (lh >= band_lo + 2.0f * s.step_hz && line_snr(fk) >= strong && line_snr(lh) >= weak &&
         !guarded(lh, false) && own(lh) && harmonic(lh) == 1) {
         alt = lh; // the pick was the belt's 2F
@@ -886,9 +913,9 @@ PluckReading read_pluck(const std::vector<AccelSample>& samples, float sample_ra
     if (alt == 0.0f && 2.0f * fk <= band_hi) {
         // Up only on evidence at 4x the pick: the line at twice the pick has its own
         // 2F, and the pick dies faster than it.
-        const float f2 = interpolate_peak(s, near_step(s, 2.0f * fk, partner_reach_hz(2.0f * fk)));
+        const float f2 = twice_of(fk);
         if (!guarded(f2, false) && line_snr(f2) >= std::max(strong, line_snr(fk)) &&
-            line_snr(2.0f * f2) >= weak && harmonic(fk) == -1) {
+            partner_snr(f2) >= weak && harmonic(fk) == -1) {
             alt = f2;
         }
     }
@@ -898,17 +925,15 @@ PluckReading read_pluck(const std::vector<AccelSample>& samples, float sample_ra
     }
     if (alt == 0.0f && hints.prev_hz > 0.0f) {
         // The ring times can't tell, or nearly: the octave nearer the belt's last reading.
-        auto score = [&](float f) {
-            return std::log1p(line_snr(f)) + std::log1p(line_snr(2.0f * f));
-        };
+        auto score = [&](float f) { return std::log1p(line_snr(f)) + std::log1p(partner_snr(f)); };
         const float edge = 2.0f * s.step_hz;
         for (const float at : {fk / 2.0f, 2.0f * fk}) {
             if (at < band_lo + edge || at > band_hi - edge) {
                 continue;
             }
-            const float c = interpolate_peak(s, near_step(s, at, partner_reach_hz(at)));
+            const float c = interpolate_peak(s, at < fk ? half_step(s, fk) : twice_step(s, fk));
             const bool fits = c < fk ? harmonic(c) != -1 : harmonic(fk) != 1;
-            if (fits && !guarded(c, false) && line_snr(c) >= weak && line_snr(2.0f * c) >= weak &&
+            if (fits && !guarded(c, false) && line_snr(c) >= weak && partner_snr(c) >= weak &&
                 score(c) >= score(fk) - kOctaveTie &&
                 std::fabs(std::log(c / hints.prev_hz)) < std::fabs(std::log(fk / hints.prev_hz))) {
                 alt = c;
@@ -921,7 +946,7 @@ PluckReading read_pluck(const std::vector<AccelSample>& samples, float sample_ra
         best = climb(s.power, s.index(alt), climb_steps);
     }
 
-    const size_t k2 = s.index(2.0f * s.freq(best));
+    const size_t k2 = twice_step(s, s.freq(best));
     float s1 = 0.0f, s2 = 0.0f;
     tone_and_twice(best, k2, &s1, &s2);
     out.found = true;

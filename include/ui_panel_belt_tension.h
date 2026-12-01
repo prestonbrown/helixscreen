@@ -225,8 +225,8 @@ class BeltTensionPanel : public OverlayBase {
 
     /// What a view holds: a sweep shakes the machine; the tuning loop waits on the
     /// user's hands on a tensioner, so the screen stays awake through it.
-    [[nodiscard]] static helix::calibration::StageNeeds stage_needs(ViewState view,
-                                                                    TunePhase phase);
+    [[nodiscard]] static helix::calibration::StageNeeds stage_needs(ViewState view, TunePhase phase,
+                                                                    bool pluck_settling = false);
 
   private:
     helix::calibration::StageHolds holds_;
@@ -265,7 +265,9 @@ class BeltTensionPanel : public OverlayBase {
     void start_settle();
     /// Re-reads [resonance_tester] (the laps run at its probe height), then settles with
     /// `laps` rectangles; one callback of the three fires, on the LVGL thread.
-    void settle_after_query(int laps, std::function<void()> on_done,
+    /// `still_wanted` is asked when the query answers; false sends nothing.
+    void settle_after_query(int laps, std::function<bool()> still_wanted,
+                            std::function<void()> on_done,
                             std::function<void(helix::calibration::BeltSettleRefusal)> on_refused,
                             std::function<void(const std::string&)> on_error);
     /// Pluck mode: home if needed, settle the belts and park at the probe point with the

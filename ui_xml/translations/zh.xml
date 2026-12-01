@@ -834,6 +834,7 @@
   <translation tag="Cancel macro not configured" zh="取消宏未配置"/>
   <translation tag="Cancel print" zh="取消打印"/>
   <translation tag="Cancel sent. The printer finishes its start sequence, then stops before printing." zh="已发送取消。打印机会先完成启动流程，然后在打印前停止。"/>
+  <translation tag="Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once." zh="取消会停止监听，但打印头会先走完这一圈。急停会立即停止它。"/>
   <translation tag="Canceled" zh="已取消"/>
   <translation tag="Canceled From" zh="取消来源"/>
   <translation tag="Canceling turns the chamber target off so the wait ends, then stops the print." zh="取消会关闭腔体目标温度以结束等待，然后停止打印。"/>

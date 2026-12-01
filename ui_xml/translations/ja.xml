@@ -834,6 +834,7 @@
   <translation tag="Cancel macro not configured" ja="キャンセルマクロが未設定です"/>
   <translation tag="Cancel print" ja="印刷をキャンセル"/>
   <translation tag="Cancel sent. The printer finishes its start sequence, then stops before printing." ja="キャンセルを送信しました。プリンターは開始シーケンスを終えてから、印刷前に停止します。"/>
+  <translation tag="Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once." ja="キャンセルすると聞き取りを止めますが、ヘッドは一周を終えるまで動きます。緊急停止ならすぐに止まります。"/>
   <translation tag="Canceled" ja="キャンセル済み"/>
   <translation tag="Canceled From" ja="キャンセル元"/>
   <translation tag="Canceling turns the chamber target off so the wait ends, then stops the print." ja="キャンセルするとチャンバーの目標温度をオフにして待機を終了し、その後印刷を停止します。"/>

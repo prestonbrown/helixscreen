@@ -868,6 +868,7 @@ translations:
   Cancel macro not configured: 取消宏未配置
   Cancel print: '取消打印'
   Cancel sent. The printer finishes its start sequence, then stops before printing.: '已发送取消。打印机会先完成启动流程，然后在打印前停止。'
+  Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once.: '取消会停止监听，但打印头会先走完这一圈。急停会立即停止它。'
   Canceled: 已取消
   Canceled From: '取消来源'
   Canceling turns the chamber target off so the wait ends, then stops the print.: '取消会关闭腔体目标温度以结束等待，然后停止打印。'

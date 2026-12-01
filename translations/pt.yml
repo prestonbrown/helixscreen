@@ -868,6 +868,7 @@ translations:
   Cancel macro not configured: Macro de cancelar não configurado
   Cancel print: 'Cancelar impressão'
   Cancel sent. The printer finishes its start sequence, then stops before printing.: 'Cancelamento enviado. A impressora conclui a sequência de início e para antes de imprimir.'
+  Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once.: 'Cancelar para de ouvir; o cabeçote termina a volta antes. A parada de emergência o detém na hora.'
   Canceled: Cancelado
   Canceled From: 'Cancelado a partir de'
   Canceling turns the chamber target off so the wait ends, then stops the print.: 'Cancelar desliga o alvo da câmara para que a espera termine e depois para a impressão.'

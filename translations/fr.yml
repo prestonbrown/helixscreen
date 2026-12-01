@@ -880,6 +880,7 @@ translations:
   Cancel macro not configured: Macro d'annulation non configurée
   Cancel print: 'Annuler l''impression'
   Cancel sent. The printer finishes its start sequence, then stops before printing.: 'Annulation envoyée. L''imprimante termine sa séquence de démarrage, puis s''arrête avant d''imprimer.'
+  Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once.: 'Annuler arrête l’écoute ; la tête termine d’abord son tour. L’arrêt d’urgence l’arrête aussitôt.'
   Canceled: Annulé
   Canceled From: 'Annulé depuis'
   Canceling turns the chamber target off so the wait ends, then stops the print.: 'L''annulation coupe la consigne de la chambre pour mettre fin à l''attente, puis arrête l''impression.'

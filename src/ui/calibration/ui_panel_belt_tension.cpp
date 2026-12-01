@@ -619,6 +619,7 @@ void BeltTensionPanel::on_deactivating(DeactivateReason reason) {
         spdlog::info("[BeltTension] Cancelling measurement on deactivate");
     }
     cancel_run();
+    cancel_pluck_settle();
     end_tuning();
     pluck_->stop();
     set_view_state(ViewState::START);
@@ -691,16 +692,19 @@ void BeltTensionPanel::set_view_state(ViewState state) {
     refresh_holds();
 }
 
-helix::calibration::StageNeeds BeltTensionPanel::stage_needs(ViewState view, TunePhase phase) {
+helix::calibration::StageNeeds BeltTensionPanel::stage_needs(ViewState view, TunePhase phase,
+                                                             bool pluck_settling) {
     const bool tuning = view == ViewState::TUNING;
     const bool sweeping = view == ViewState::RUNNING || (tuning && phase == TunePhase::SWEEPING);
-    // Plucking is hands on: the user is at the belts, away from the screen.
-    return {/*machine_busy=*/sweeping, /*hands_on=*/tuning || view == ViewState::PLUCK};
+    // Plucking is hands on: the user is at the belts, away from the screen. The settle
+    // before it moves the head, so the E-stop shows meanwhile.
+    return {/*machine_busy=*/sweeping || pluck_settling,
+            /*hands_on=*/tuning || view == ViewState::PLUCK};
 }
 
 void BeltTensionPanel::refresh_holds() {
     holds_.apply(stage_needs(static_cast<ViewState>(lv_subject_get_int(&s_belt_tension_state)),
-                             tune_phase_));
+                             tune_phase_, pluck_settling_));
 }
 
 lv_obj_t* BeltTensionPanel::chart_host_for(ViewState state) const {
@@ -916,6 +920,9 @@ void BeltTensionPanel::handle_pluck_clicked() {
 void BeltTensionPanel::handle_pluck_repluck(helix::calibration::PluckBelt belt) {
     // After an adjustment the change sits in the span beside the tensioner until the
     // belt runs its loop. Compare reads nothing, so the stream may stay open meanwhile.
+    if (pluck_settling_ || !gate_allows_sweep("Pluck again")) {
+        return;
+    }
     pluck_settle_then([this, belt]() { pluck_->repluck(belt); });
 }
 
@@ -1172,6 +1179,9 @@ void BeltTensionPanel::start_settle() {
     settle_after_query(
         helix::calibration::belt_settle::kLaps,
         [this, generation]() {
+            return run_active_ && settling_ && generation == settle_generation_;
+        },
+        [this, generation]() {
             if (generation == settle_generation_) {
                 on_settle_done();
             }
@@ -1189,7 +1199,7 @@ void BeltTensionPanel::start_settle() {
 }
 
 void BeltTensionPanel::settle_after_query(
-    int laps, std::function<void()> on_done,
+    int laps, std::function<bool()> still_wanted, std::function<void()> on_done,
     std::function<void(helix::calibration::BeltSettleRefusal)> on_refused,
     std::function<void(const std::string&)> on_error_cb) {
     if (!calibrator_) {
@@ -1199,9 +1209,13 @@ void BeltTensionPanel::settle_after_query(
     // The laps run at the probe point's height, so the probe point is re-read
     // rather than trusted from a query that may not have answered yet. The
     // stall guard stays off: the script's own timeout covers the laps.
-    auto go = [this, laps, on_done = std::move(on_done), on_refused = std::move(on_refused),
-               on_error_cb = std::move(on_error_cb)]() {
+    auto go = [this, laps, still_wanted = std::move(still_wanted), on_done = std::move(on_done),
+               on_refused = std::move(on_refused), on_error_cb = std::move(on_error_cb)]() {
         settle_query_pending_ = false;
+        // The answer can land after Cancel, Stop, an error or Back: nothing is sent then.
+        if (!still_wanted()) {
+            return;
+        }
         if (!calibrator_) {
             on_error_cb(lv_tr("No printer connection"));
             return;
@@ -1231,15 +1245,17 @@ void BeltTensionPanel::pluck_settle_then(std::function<void()> then) {
     const uint32_t generation = ++pluck_settle_generation_;
     pluck_settling_ = true;
     pluck_->set_preparing(true);
+    refresh_holds();
     auto current = [this, generation]() {
         return pluck_settling_ && generation == pluck_settle_generation_;
     };
     auto finish = [this]() {
         pluck_settling_ = false;
         pluck_->set_preparing(false);
+        refresh_holds();
     };
     settle_after_query(
-        helix::calibration::kPluckSettleLaps,
+        helix::calibration::kPluckSettleLaps, current,
         [current, finish, then = std::move(then)]() {
             if (current()) {
                 finish();
@@ -1270,6 +1286,7 @@ void BeltTensionPanel::cancel_pluck_settle() {
     if (calibrator_) {
         calibrator_->cancel();
     }
+    refresh_holds();
 }
 
 void BeltTensionPanel::on_settle_done() {

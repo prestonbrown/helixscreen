@@ -871,6 +871,7 @@ translations:
   Cancel macro not configured: Cancel macro not configured
   Cancel print: Cancel print
   Cancel sent. The printer finishes its start sequence, then stops before printing.: Cancel sent. The printer finishes its start sequence, then stops before printing.
+  Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once.: Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once.
   Canceled: Canceled
   Canceled From: Canceled From
   Canceling turns the chamber target off so the wait ends, then stops the print.: Canceling turns the chamber target off so the wait ends, then stops the print.

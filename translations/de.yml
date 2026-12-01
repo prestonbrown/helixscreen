@@ -868,6 +868,7 @@ translations:
   Cancel macro not configured: Abbruch-Makro nicht konfiguriert
   Cancel print: 'Druck abbrechen'
   Cancel sent. The printer finishes its start sequence, then stops before printing.: 'Abbruch gesendet. Der Drucker beendet seine Startsequenz und hält dann vor dem Drucken an.'
+  Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once.: 'Abbrechen beendet das Zuhören; der Druckkopf fährt seine Runde noch zu Ende. Der Not-Aus stoppt ihn sofort.'
   Canceled: Abgebrochen
   Canceled From: 'Abgebrochen über'
   Canceling turns the chamber target off so the wait ends, then stops the print.: 'Beim Abbrechen wird das Kammerziel ausgeschaltet, damit das Warten endet; dann wird der Druck gestoppt.'

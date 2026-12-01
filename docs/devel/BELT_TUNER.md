@@ -213,6 +213,9 @@ Measured on the reference machine, so these do not need re-testing first:
 - **Motors off reads the wrong belt.** A free pulley lets the whole belt loop ring, lower
   than the plucked span: on the reference Voron the rear-right belt read 62.7 Hz with the
   motors off and 70.5 Hz homed and parked. Hence the settle before every listen.
+  The motors hold until Klipper's `idle_timeout` (600 s unless the printer sets it): Pluck
+  A / Pluck B settle again, homing if the timeout dropped the motors, but one belt plucked
+  for longer than the timeout reads with its pulleys free.
 - **Toolhead taps ring the belts.** A knock on the toolhead sets the belts fastened to it
   ringing; `tap_lines` drops a line with a partner at twice or half it, searched within
   `partner_reach_hz` because a short span's second line runs sharp.

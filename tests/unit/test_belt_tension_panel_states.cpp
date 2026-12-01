@@ -3093,9 +3093,20 @@ TEST_CASE("Pluck belts settles the belts once and parks, then listens",
     CHECK(fx.state_int("bp_preparing") == 0);
 }
 
+/// Anything that moves the head: a home, or a settle's laps.
+static bool sent_motion(BeltPanelFixture& fx) {
+    for (const auto& g : fx.mock().gcode_script_history()) {
+        if (g.rfind("G28", 0) == 0 || g == "SAVE_GCODE_STATE NAME=helix_belt_settle") {
+            return true;
+        }
+    }
+    return false;
+}
+
 TEST_CASE("Cancel while the belts settle never starts listening", "[belt][panel][pluck_view]") {
     BeltPanelFixture fx;
     REQUIRE(fx.wait_gate_open());
+    fx.mock().clear_gcode_script_history();
     lv_obj_send_event(named(fx, "btn_pluck"), LV_EVENT_CLICKED, nullptr);
     REQUIRE(fx.state_int("bp_preparing") == 1);
     CHECK_FALSE(fx.panel().pluck().listening());
@@ -3105,6 +3116,36 @@ TEST_CASE("Cancel while the belts settle never starts listening", "[belt][panel]
           static_cast<int>(BeltTensionPanel::ViewState::START));
     CHECK(fx.state_int("bp_preparing") == 0);
     CHECK_FALSE(fx.panel().pluck().listening());
+    // The probe point's query answered after Cancel: it homes and laps nothing.
+    CHECK_FALSE(sent_motion(fx));
+}
+
+TEST_CASE("Leaving the panel while a settle's query is out sends no motion",
+          "[belt][panel][pluck_view]") {
+    for (const bool pluck : {true, false}) {
+        INFO((pluck ? "pluck" : "sweep"));
+        BeltPanelFixture fx;
+        REQUIRE(fx.wait_gate_open());
+        fx.mock().clear_gcode_script_history();
+        if (pluck) {
+            lv_obj_send_event(named(fx, "btn_pluck"), LV_EVENT_CLICKED, nullptr);
+        } else {
+            fx.panel().handle_start_clicked();
+        }
+        fx.panel().on_deactivating(DeactivateReason::NavigateAway);
+        fx.pump_ms(2000);
+        CHECK_FALSE(sent_motion(fx));
+        CHECK(fx.state_int("bp_preparing") == 0);
+        CHECK_FALSE(fx.panel().pluck().listening());
+    }
+}
+
+TEST_CASE("The settle before a pluck shows the E-stop", "[belt][panel][pluck_view]") {
+    using V = BeltTensionPanel::ViewState;
+    CHECK(
+        BeltTensionPanel::stage_needs(V::PLUCK, BeltTensionPanel::TunePhase{}, true).machine_busy);
+    CHECK_FALSE(
+        BeltTensionPanel::stage_needs(V::PLUCK, BeltTensionPanel::TunePhase{}, false).machine_busy);
 }
 
 TEST_CASE("Pluck A after an adjustment settles the belts again first",

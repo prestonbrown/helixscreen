@@ -314,6 +314,38 @@ TEST_CASE("pluck_chip_view shows a reading for kept and left-out plucks only",
     CHECK(helix::ui::pluck_chip_view({PluckChip::Kind::NO_TONE, 0.0f}).kind == 6);
 }
 
+TEST_CASE("Every line the pluck view writes fits its buffer in every language",
+          "[belt][pluck_view]") {
+    // Each translated line with the buffer it goes into; 16 bytes over for its numbers.
+    struct Line {
+        const char* key;
+        size_t bytes;
+    };
+    const Line lines[] = {
+        {"A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the "
+         "clearest reading.",
+         BeltPluckController::kLongTextBytes},
+        {"BELT A", BeltPluckController::kShortTextBytes},
+        {"{} plucks agree, {} heard", BeltPluckController::kNoteTextBytes},
+        {"Pluck the belt and let it ring", BeltPluckController::kNoteTextBytes},
+        {"{} heard, 3 must agree", BeltPluckController::kNoteTextBytes},
+        {"{:.1f} Hz left out: far from the other plucks", BeltPluckController::kNoteTextBytes},
+        {"The plucks disagree. Pluck at the same spot each time.",
+         BeltPluckController::kNoteTextBytes},
+        {"Pluck again to firm it up", BeltPluckController::kNoteTextBytes},
+        {"Next: belt B", BeltPluckController::kShortTextBytes},
+        {"{:.1f} Hz apart", BeltPluckController::kShortTextBytes},
+    };
+    for (const char* lang : {"en", "de", "es", "fr", "it", "ja", "pl", "pt", "ru", "zh"}) {
+        helix::ScopedLanguage scoped(lang);
+        for (const auto& line : lines) {
+            const std::string text = lv_tr(line.key);
+            INFO(lang << ": " << text);
+            CHECK(text.size() + 16 < line.bytes);
+        }
+    }
+}
+
 TEST_CASE("Compare's advice fits its buffer in every language", "[belt][pluck_view]") {
     using helix::calibration::compare_pluck_belts;
     const helix::calibration::PluckComparison cases[] = {

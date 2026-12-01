@@ -926,6 +926,7 @@ translations:
   Cancel macro not configured: Makro anulowania nie jest skonfigurowane
   Cancel print: Anuluj druk
   Cancel sent. The printer finishes its start sequence, then stops before printing.: Wysłano anulowanie. Drukarka dokończy sekwencję startową, a potem zatrzyma się przed drukiem.
+  Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once.: 'Anuluj przestaje nasłuchiwać; głowica najpierw kończy swoje okrążenie. Zatrzymanie awaryjne zatrzymuje ją od razu.'
   Canceled: Anulowano
   Canceled From: Anulowano z
   Canceling turns the chamber target off so the wait ends, then stops the print.: Anulowanie wyłącza cel komory, aby zakończyć oczekiwanie, a potem zatrzymuje druk.

@@ -391,7 +391,7 @@ TEST_CASE("A V0's plucks read at the tone after its taps, never twice it",
           "[belt_tension][belt_listen][slow]") {
     auto s = v0_session_after_taps();
     const auto quiet = load("quiet.csv", kV0Session);
-    // Every belt A clip Preston plucked, the one the app called a knock included.
+    // Every belt A clip Preston plucked but a_07 (a knock to the app; its own case).
     std::vector<AccelSample> stream;
     for (const char* c :
          {"a_04_too_soft.csv", "a_05_accepted.csv", "a_06_accepted.csv", "a_08_too_soft.csv",
@@ -408,4 +408,31 @@ TEST_CASE("A V0's plucks read at the tone after its taps, never twice it",
         CHECK(std::fabs(events[i].frequency_hz - 71.7f) < 1.0f);
     }
     CHECK(s.reading().frequency_hz == Catch::Approx(71.7f).margin(0.3f));
+}
+
+TEST_CASE("A V0's belt B and its doubtful clips never read off the tone",
+          "[belt_tension][belt_listen][slow]") {
+    // Belt B's clips, and a_07, which the app called a knock: each is either refused or
+    // read at the belt's tone, never accepted anywhere else.
+    auto s = v0_session_after_taps();
+    const auto quiet = load("quiet.csv", kV0Session);
+    std::vector<AccelSample> stream;
+    for (const char* c : {"a_07_knock.csv", "b_12_knock.csv", "b_13_too_soft.csv",
+                          "b_15_accepted.csv", "b_16_accepted.csv", "b_17_accepted.csv"}) {
+        const auto clip = load(c, kV0Session);
+        stream.insert(stream.end(), clip.begin(), clip.end());
+        stream.insert(stream.end(), quiet.begin(), quiet.begin() + 1500);
+    }
+    const auto events = play(s, stream);
+    REQUIRE(events.size() == 6);
+    size_t accepted = 0;
+    for (size_t i = 0; i < events.size(); ++i) {
+        INFO("clip " << i + 1 << ": " << events[i].frequency_hz << " Hz, accepted "
+                     << events[i].accepted);
+        if (events[i].accepted) {
+            ++accepted;
+            CHECK(std::fabs(events[i].frequency_hz - 71.5f) < 1.0f);
+        }
+    }
+    CHECK(accepted >= 4);
 }

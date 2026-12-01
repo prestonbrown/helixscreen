@@ -834,6 +834,7 @@
   <translation tag="Cancel macro not configured" en="Cancel macro not configured"/>
   <translation tag="Cancel print" en="Cancel print"/>
   <translation tag="Cancel sent. The printer finishes its start sequence, then stops before printing." en="Cancel sent. The printer finishes its start sequence, then stops before printing."/>
+  <translation tag="Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once." en="Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once."/>
   <translation tag="Canceled" en="Canceled"/>
   <translation tag="Canceled From" en="Canceled From"/>
   <translation tag="Canceling turns the chamber target off so the wait ends, then stops the print." en="Canceling turns the chamber target off so the wait ends, then stops the print."/>
