@@ -1047,10 +1047,6 @@ TEST_CASE("UpdateChecker callback is optional", "[update_checker][callback][slow
     // reset_config_singleton() wipes these config keys again for the next test;
     // the ScopedUpdateUrls guard restores the state dir itself.
     auto* config = Config::get_instance();
-    // Dev and Beta are gated behind /beta_features - get_channel() reports Stable
-    // for either one while beta is locked, which would send this check at the real
-    // stable endpoint instead of the loopback port below.
-    config->set<bool>("/beta_features", true);
     config->set<int>("/update/channel", 2); // Dev
     helix::test::ScopedUpdateUrls urls("helix_dev_url", R"({"dev_url": "http://127.0.0.1:1/"})");
 
@@ -4086,10 +4082,8 @@ struct ChannelSyncFixture : public GlobalPrintStateFixture {
         client.set_update_manager_entries(entries);
     }
     std::vector<std::string> seeded_names;
-    void set_app_channel(int channel, bool beta_features) {
-        auto* config = Config::get_instance();
-        config->set<bool>("/beta_features", beta_features);
-        config->set<int>("/update/channel", channel);
+    void set_app_channel(int channel) {
+        Config::get_instance()->set<int>("/update/channel", channel);
     }
     void start_sync() {
         UpdateCheckerTestAccess::sync_moonraker_channel_for(UpdateChecker::instance(),
@@ -4233,7 +4227,7 @@ TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync ignores a leftover /update/mo
                  "[update_checker][moonraker_channel][2147]") {
     Config::get_instance()->set<std::string>("/update/moonraker_channel", "beta");
     seed(conf("stable"));
-    set_app_channel(0, false);
+    set_app_channel(0);
 
     CHECK(sync() == conf("stable"));
     CHECK(api.xfers_.uploads == 0);
@@ -4254,7 +4248,7 @@ TEST_CASE_METHOD(ChannelSyncFixture,
                  "Channel sync switches the stanza back on with the installer's text",
                  "[update_checker][moonraker_channel][2147]") {
     seed(stanza_fixture("off.conf")); // its path: is kInstallRoot
-    set_app_channel(0, false);        // Stable
+    set_app_channel(0);               // Stable
 
     CHECK(sync() == stanza_fixture("on.conf"));
     CHECK(api.xfers_.uploads == 1);
@@ -4265,15 +4259,16 @@ TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync switches a listed stanza off 
                  "[update_checker][moonraker_channel][2147]") {
     SECTION("beta") {
         seed(conf("stable"));
-        set_app_channel(1, true);
+        set_app_channel(1);
     }
-    SECTION("dev with beta features") {
+    SECTION("dev, with beta features off") {
         seed(conf("stable"));
-        set_app_channel(2, true);
+        Config::get_instance()->set<bool>("/beta_features", false);
+        set_app_channel(2);
     }
     SECTION("a stanza still naming beta is switched off naming stable") {
         seed(conf("beta"));
-        set_app_channel(1, true);
+        set_app_channel(1);
     }
     CHECK(sync() == off("stable"));
     CHECK(api.xfers_.uploads == 1);
@@ -4285,7 +4280,7 @@ TEST_CASE_METHOD(ChannelSyncFixture,
                  "[update_checker][moonraker_channel][2147]") {
     // Moonraker would offer the newest stable release, older than this build.
     UpdateCheckerTestAccess::set_running_version(UpdateChecker::instance(), "1.1.0-rc.5");
-    set_app_channel(0, false); // Stable
+    set_app_channel(0); // Stable
     SECTION("a listed stanza is switched off") {
         seed(conf("stable"));
         CHECK(sync() == off("stable"));
@@ -4299,7 +4294,7 @@ TEST_CASE_METHOD(ChannelSyncFixture,
 
 TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync holds a listed stanza to the stable channel",
                  "[update_checker][moonraker_channel][2147]") {
-    set_app_channel(0, false);
+    set_app_channel(0);
     seed(conf("beta"));
     CHECK(sync() == conf("stable"));
     CHECK(api.restarts == 1);
@@ -4309,12 +4304,12 @@ TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync leaves a stanza that already 
                  "[update_checker][moonraker_channel]") {
     SECTION("listed on stable") {
         seed(conf("stable"));
-        set_app_channel(0, false);
+        set_app_channel(0);
         CHECK(sync() == conf("stable"));
     }
     SECTION("switched off on beta") {
         seed(off("stable"));
-        set_app_channel(1, true);
+        set_app_channel(1);
         CHECK(sync() == off("stable"));
     }
     CHECK(api.xfers_.uploads == 0);
@@ -4325,7 +4320,7 @@ TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync never creates a stanza",
                  "[update_checker][moonraker_channel]") {
     const std::string bare = "[server]\nhost: 0.0.0.0\n";
     seed(bare);
-    set_app_channel(0, false);
+    set_app_channel(0);
 
     CHECK(sync() == bare);
     CHECK(api.xfers_.uploads == 0);
@@ -4336,7 +4331,7 @@ TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync switches off a stanza moonrak
                  "[update_checker][moonraker_channel][update_channel_sync]") {
     const std::string root = "[server]\nhost: 0.0.0.0\n\n[include mainsail.conf]\n";
     seed_files({{"moonraker.conf", root}, {"mainsail.conf", conf("stable")}});
-    set_app_channel(1, true);
+    set_app_channel(1);
 
     CHECK(sync() == root);
     CHECK(api.xfers_.get_uploaded_config("mainsail.conf") == off("stable"));
@@ -4349,7 +4344,7 @@ TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync leaves another install's incl
     const std::string root = "[include conf.d/*.conf]\n";
     seed_files(
         {{"moonraker.conf", root}, {"conf.d/helix.conf", conf("stable", "/home/pi/helixscreen")}});
-    set_app_channel(1, true);
+    set_app_channel(1);
 
     CHECK(sync() == root);
     CHECK(api.xfers_.get_uploaded_config("conf.d/helix.conf") ==
@@ -4363,7 +4358,7 @@ TEST_CASE_METHOD(
     "Channel sync waits for a printing or paused job to end, then switches and restarts",
     "[update_checker][moonraker_channel][2147]") {
     seed(conf("stable"));
-    set_app_channel(1, true);
+    set_app_channel(1);
     const char* held = GENERATE("printing", "paused");
     drive_lifecycle(get_printer_state(), held, PrintStartPhase::IDLE);
     REQUIRE(job_holds_machine(get_printer_state().print_state().get_print_lifecycle()));
@@ -4384,7 +4379,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync matches the stanza path after canonicalizing",
                  "[update_checker][moonraker_channel]") {
     seed(conf("stable", "/opt/./helixscreen/"));
-    set_app_channel(1, true);
+    set_app_channel(1);
 
     CHECK(sync() == off("stable", "/opt/./helixscreen/"));
     CHECK(api.restarts == 1);
@@ -4394,17 +4389,17 @@ TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync never touches another install
                  "[update_checker][moonraker_channel]") {
     SECTION("listed, naming a different directory") {
         seed(conf("stable", "/home/pi/helixscreen"));
-        set_app_channel(1, true);
+        set_app_channel(1);
         CHECK(sync() == conf("stable", "/home/pi/helixscreen"));
     }
     SECTION("switched off, naming a different directory") {
         seed(off("stable", "/home/pi/helixscreen"));
-        set_app_channel(0, false);
+        set_app_channel(0);
         CHECK(sync() == off("stable", "/home/pi/helixscreen"));
     }
     SECTION("this install's directory is unknown") {
         seed(conf("stable"));
-        set_app_channel(1, true);
+        set_app_channel(1);
         install_root.clear();
         CHECK(sync() == conf("stable"));
     }
@@ -4415,7 +4410,7 @@ TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync never touches another install
 TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync never writes to a remote Moonraker",
                  "[update_checker][moonraker_channel]") {
     seed(conf("stable"));
-    set_app_channel(1, true);
+    set_app_channel(1);
     api.set_http_base_url("http://203.0.113.7:7125"); // TEST-NET-3, never this host
 
     CHECK(sync() == conf("stable"));
@@ -4426,7 +4421,7 @@ TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync never writes to a remote Moon
 TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync abandons a printer it was detached from",
                  "[update_checker][moonraker_channel]") {
     seed(conf("stable"));
-    set_app_channel(1, true);
+    set_app_channel(1);
 
     // Detached after the read, while the write waits on the queue.
     api.xfers_.after_download = [this] { UpdateChecker::instance().detach(client); };
@@ -4441,7 +4436,7 @@ TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync reads no include after a deta
                  "[update_checker][moonraker_channel][update_channel_sync]") {
     const std::string root = "[include mainsail.conf]\n";
     seed_files({{"moonraker.conf", root}, {"mainsail.conf", conf("stable")}});
-    set_app_channel(1, true);
+    set_app_channel(1);
     // Detached between reading moonraker.conf and the file it includes.
     api.xfers_.after_download = [this] { UpdateChecker::instance().detach(client); };
 
@@ -4458,7 +4453,7 @@ TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync writes nothing when an includ
     const std::string root = conf("stable") + "\n[include mainsail.conf]\n";
     api.files_mock().set_config_files({{"moonraker.conf", root}, {"mainsail.conf", ""}});
     api.xfers_.set_config_files({{"moonraker.conf", root}});
-    set_app_channel(1, true);
+    set_app_channel(1);
 
     CHECK(sync() == root);
     CHECK(api.xfers_.uploads == 0);
@@ -4468,7 +4463,7 @@ TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync writes nothing when an includ
 TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync restarts no printer it was detached from",
                  "[update_checker][moonraker_channel]") {
     seed(conf("stable"));
-    set_app_channel(1, true);
+    set_app_channel(1);
     client.defer_next("machine.update.status");
 
     CHECK(sync() == off("stable"));
@@ -4482,7 +4477,7 @@ TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync restarts no printer it was de
 TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync never restarts a busy update_manager",
                  "[update_checker][moonraker_channel]") {
     seed(conf("stable"));
-    set_app_channel(1, true);
+    set_app_channel(1);
 
     SECTION("update_manager reports busy") {
         client.set_update_manager_busy(true);
@@ -4507,17 +4502,17 @@ TEST_CASE_METHOD(ChannelSyncFixture,
     SECTION("beta, file switched off, Moonraker still listing it") {
         seed(off("stable"));
         client.set_update_manager_entries({{"helixscreen", "stable"}});
-        set_app_channel(1, true);
+        set_app_channel(1);
     }
     SECTION("stable, file listed, Moonraker not listing it") {
         seed(conf("stable"));
         client.set_update_manager_entries({});
-        set_app_channel(0, false);
+        set_app_channel(0);
     }
     SECTION("stable, file listed on stable, Moonraker still on beta") {
         seed(conf("stable"));
         client.set_update_manager_entries({{"helixscreen", "beta"}});
-        set_app_channel(0, false);
+        set_app_channel(0);
     }
     start_sync();
     drain();
@@ -4534,7 +4529,7 @@ TEST_CASE_METHOD(ChannelSyncFixture,
                              "path: /home/pi/helixscreen\n\n[include extra.conf]\n";
     seed_files({{"moonraker.conf", root}, {"extra.conf", conf("stable")}});
     client.set_update_manager_entries({{"helixscreen", "beta"}});
-    set_app_channel(1, true);
+    set_app_channel(1);
 
     for (int round = 0; round < 3; ++round) {
         start_sync();
@@ -4550,7 +4545,7 @@ TEST_CASE_METHOD(ChannelSyncFixture,
     seed(off("stable"));
     client.set_update_manager_entries({{"helixscreen", "stable"}});
     api.on_restart = nullptr; // Moonraker comes back still listing it
-    set_app_channel(1, true);
+    set_app_channel(1);
 
     for (int round = 0; round < 3; ++round) {
         start_sync();
@@ -4564,7 +4559,7 @@ TEST_CASE_METHOD(ChannelSyncFixture,
                  "Channel sync writes nothing when a job starts during the read",
                  "[update_checker][moonraker_channel][2147]") {
     seed(conf("stable"));
-    set_app_channel(1, true);
+    set_app_channel(1);
     bool started = false;
     api.xfers_.after_download = [this, &started] {
         if (started)
@@ -4586,10 +4581,10 @@ TEST_CASE_METHOD(ChannelSyncFixture,
 TEST_CASE_METHOD(ChannelSyncFixture, "The newest channel sync wins over one still in flight",
                  "[update_checker][moonraker_channel]") {
     seed(conf("stable"));
-    set_app_channel(1, true);
+    set_app_channel(1);
     start_sync(); // downloads inline; its switch-off upload waits on the queue
 
-    set_app_channel(0, true);
+    set_app_channel(0);
     start_sync(); // listed on stable already: nothing to write
 
     CHECK(drain() == conf("stable"));
@@ -4600,7 +4595,7 @@ TEST_CASE_METHOD(ChannelSyncFixture,
                  "A job starting during the update status check blocks the restart",
                  "[update_checker][moonraker_channel]") {
     seed(conf("stable"));
-    set_app_channel(1, true);
+    set_app_channel(1);
     client.defer_next("machine.update.status");
 
     CHECK(sync() == off("stable"));

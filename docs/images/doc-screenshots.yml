@@ -624,7 +624,7 @@ images:
     kind: app
     recipe: updates
     markers:
-      - {n: 1, widget: row_update_channel_dev, at: top_right}
+      - {n: 1, widget: row_update_channel, at: top_right}
       - {n: 2, widget: row_check_updates, at: top_right}
   - path: docs/images/user/settings-updates-firmware-managed.png
     kind: app

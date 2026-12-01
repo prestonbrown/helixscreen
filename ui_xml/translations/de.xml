@@ -1430,7 +1430,6 @@
   <translation tag="Detection Mode" de="Erkennungsmodus"/>
   <translation tag="Detection turned off" de="Erkennung ausgeschaltet"/>
   <translation tag="Dev" de="Dev"/>
-  <translation tag="Dev channel requires dev_url in update_urls.json" de="Dev-Kanal erfordert dev_url in update_urls.json"/>
   <translation tag="Device" de="Gerät"/>
   <translation tag="Device Section" de="Geräteabschnitt"/>
   <translation tag="Device connected" de="Gerät verbunden"/>
