@@ -16,31 +16,31 @@ namespace helix::settings {
 
 namespace {
 
-/// Refuses, and republishes off, when the tap came from a browser: a paired browser
-/// must never open control to everyone. True when the request may go on.
-bool pairing_off_tap_is_local() {
+/// Refuses, and republishes on, when the tap came from a browser: a paired browser
+/// must never drop the code for everyone. True when the request may go on.
+bool dropping_pairing_tap_is_local() {
     auto& settings = RemoteScreenSettingsManager::instance();
     if (!settings.input_is_remote()) {
         return true;
     }
     spdlog::warn("[ScreenSharing] Turning the pairing code off from a browser refused");
-    settings.set_pairing_off(false);
+    settings.set_pairing_required(true);
     ToastManager::instance().show(ToastSeverity::WARNING,
                                   lv_tr("Turn the pairing code off on the printer's own screen."));
     return false;
 }
 
-void on_pairing_off_requested(bool off) {
+void on_pairing_required_requested(bool required) {
     auto& settings = RemoteScreenSettingsManager::instance();
-    if (!off) {
-        settings.set_pairing_off(false);
+    if (required) {
+        settings.set_pairing_required(true);
         return;
     }
-    if (!pairing_off_tap_is_local()) {
+    if (!dropping_pairing_tap_is_local()) {
         return;
     }
-    // The toggle shows on until the user answers; every way out but Confirm puts it back.
-    auto keep_pairing = [] { RemoteScreenSettingsManager::instance().set_pairing_off(false); };
+    // The toggle shows off until the user answers; every way out but Confirm puts it back.
+    auto keep_pairing = [] { RemoteScreenSettingsManager::instance().set_pairing_required(true); };
     helix::ui::ConfirmOptions options;
     options.on_cancel = keep_pairing;
     options.on_dismiss = keep_pairing;
@@ -53,8 +53,8 @@ void on_pairing_off_requested(bool off) {
             // ConfirmationModal runs this synchronously inside the button's click, while
             // lv_indev_active() is still the device that pressed it. Deferred, the check
             // would see no indev and take a browser's press for a local one.
-            if (pairing_off_tap_is_local()) {
-                RemoteScreenSettingsManager::instance().set_pairing_off(true);
+            if (dropping_pairing_tap_is_local()) {
+                RemoteScreenSettingsManager::instance().set_pairing_required(false);
             }
         },
         options);
@@ -87,8 +87,8 @@ void ScreenSharingSettingsOverlay::register_callbacks() {
          [](lv_event_t* e) {
              RemoteScreenSettingsManager::instance().set_control(helix::ui::event_checked(e));
          }},
-        {"on_remote_pairing_off_changed",
-         [](lv_event_t* e) { on_pairing_off_requested(helix::ui::event_checked(e)); }},
+        {"on_remote_pairing_required_changed",
+         [](lv_event_t* e) { on_pairing_required_requested(helix::ui::event_checked(e)); }},
         {"on_remote_forget_clicked",
          [](lv_event_t*) {
              helix::ui::modal_confirm(

@@ -75,7 +75,6 @@ translations:
   "Both belts": "Les deux courroies"
   "Cutter Calibration": "Calibrage du coupeur"
   "Find the filament cutter's position": "Trouver la position du coupe-filament"
-  Let any browser on your network control this screen. Web Setup still needs the code.: 'Permettre à tout navigateur de votre réseau de contrôler cet écran. Web Setup demande toujours le code.'
   Let it cool, lower run_current for {1} or improve the cooling over the drivers, then restart the firmware.: Laissez refroidir, réduisez run_current pour {1} ou améliorez le refroidissement des pilotes, puis redémarrez le firmware.
   "Let the printer's tensioners set the belts": "Laisser les tendeurs de l'imprimante régler les courroies"
   ? The printer homes X and Y if needed, then drives the toolhead into the cutter to find its position. Unload the filament and clear the bed first.
@@ -1290,7 +1289,6 @@ translations:
   Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes.: 'Continuer l''impression sur {} ? L''imprimante lui confie le reste de l''impression, la chauffe et reprend.'
   Continue with the remaining steps, or stop the calibration?: 'Continuer avec les étapes restantes ou arrêter l''étalonnage ?'
   Continues from {} on runout: 'En fin de filament, reprend depuis {}'
-  Control Without Pairing Code: 'Contrôle sans code d''appairage'
   Control optional print start features: Contrôler les fonctionnalités optionnelles de démarrage d'impression
   Control power relays and smart outlets: Contrôler les relais et prises connectées
   Controllable Fans: Ventilateurs contrôlables
@@ -1673,6 +1671,7 @@ translations:
   ENDS: 'FIN'
   ETA {}: 'Fin {}'
   EXTRAS: SUPPLÉMENTS
+  Each browser enters a code before it can control this screen: 'Chaque navigateur saisit un code avant de pouvoir contrôler cet écran'
   ? 'Each correction increased the difference between the probe points: the Z motors are mapped to the wrong corners, or the probe is not repeatable.'
   : "Chaque correction a augmenté l'écart entre les points de palpage : les moteurs Z sont associés aux mauvais coins, ou la sonde n'est pas répétable."
   Each fan can only be selected once: Chaque ventilateur ne peut être sélectionné qu'une fois
@@ -3246,6 +3245,7 @@ translations:
   Name, image and model: Nom, image et modèle
   'Name:': 'Nom :'
   Named actions in the LED Controls widget. Not shown under LED selection.: Actions nommées dans le widget Commandes LED. Non affichées dans la sélection LED.
+  Needed for Web Setup, and for control when required: 'Nécessaire pour Web Setup, et pour le contrôle quand il est exigé'
   ? Naming the part fan lets MPC account for its cooling. Klipper restarts, then this heater is calibrated. That takes several minutes at temperature.
   : 'Nommer le ventilateur de pièce permet à MPC de tenir compte de son refroidissement. Klipper redémarre, puis cette chauffe est calibrée. Cela prend plusieurs minutes en température.'
   Needs attention: Attention requise
@@ -4281,6 +4281,7 @@ translations:
   Request Failed: Requête échouée
   Request timed out. The printer may be busy.: La requête a expiré. L'imprimante est peut-être occupée.
   Require Confirmation?: Demander une confirmation ?
+  Require Pairing Code: 'Exiger un code d''appairage'
   Require confirmation before emergency stop: Demander confirmation avant l'arrêt d'urgence
   Required: Requis
   Requires Moonraker power device: 'Nécessite un périphérique d''alimentation Moonraker'

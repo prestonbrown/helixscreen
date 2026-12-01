@@ -1270,7 +1270,6 @@
   <translation tag="Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes." pl="Kontynuować druk na {}? Drukarka przeniesie na nią resztę wydruku, nagrzeje ją i wznowi."/>
   <translation tag="Continue with the remaining steps, or stop the calibration?" pl="Kontynuować pozostałe kroki czy zatrzymać kalibrację?"/>
   <translation tag="Continues from {} on runout" pl="Po skończeniu filamentu kontynuuje z {}"/>
-  <translation tag="Control Without Pairing Code" pl="Sterowanie bez kodu parowania"/>
   <translation tag="Control optional print start features" pl="Steruj opcjonalnymi funkcjami startu druku"/>
   <translation tag="Control power relays and smart outlets" pl="Steruj przekaźnikami zasilania i inteligentnymi gniazdkami"/>
   <translation tag="Controllable Fans" pl="Sterowane wentylatory"/>
@@ -1608,6 +1607,7 @@
   <translation tag="ENDS" pl="KONIEC"/>
   <translation tag="ETA {}" pl="Koniec {}"/>
   <translation tag="EXTRAS" pl="DODATKI"/>
+  <translation tag="Each browser enters a code before it can control this screen" pl="Każda przeglądarka wpisuje kod, zanim będzie mogła sterować tym ekranem"/>
   <translation tag="Each correction increased the difference between the probe points: the Z motors are mapped to the wrong corners, or the probe is not repeatable." pl="Każda korekta zwiększała różnicę między punktami pomiaru: silniki Z są przypisane do złych narożników albo sonda nie jest powtarzalna."/>
   <translation tag="Each fan can only be selected once" pl="Każdy wentylator można wybrać tylko raz"/>
   <translation tag="Each head keeps its own Z offset on this printer. Use its tool offset calibration instead." pl="Na tej drukarce każda głowica ma własny offset Z. Użyj zamiast tego kalibracji offsetu jej narzędzia."/>
@@ -2767,7 +2767,6 @@
   <translation tag="Length of the cooling tube section" pl="Długość odcinka rurki chłodzącej"/>
   <translation tag="Length:" pl="Długość:"/>
   <translation tag="Let a browser tap and drag on this screen" pl="Pozwól przeglądarce dotykać i przeciągać na tym ekranie"/>
-  <translation tag="Let any browser on your network control this screen. Web Setup still needs the code." pl="Pozwól każdej przeglądarce w sieci sterować tym ekranem. Web Setup nadal wymaga kodu."/>
   <translation tag="Let it cool, lower run_current for {1} or improve the cooling over the drivers, then restart the firmware." pl="Pozwól mu ostygnąć, obniż run_current dla {1} albo popraw chłodzenie sterowników, a potem uruchom ponownie firmware."/>
   <translation tag="Let the printer&apos;s tensioners set the belts" pl="Pozwól napinaczom drukarki ustawić paski"/>
   <translation tag="Let&apos;s take a quick tour so you can find things fast." pl="Krótka wycieczka, abyś szybko wszystko znalazł."/>
@@ -3150,6 +3149,7 @@
   <translation tag="Name:" pl="Nazwa:"/>
   <translation tag="Named actions in the LED Controls widget. Not shown under LED selection." pl="Nazwane akcje w widżecie Sterowanie LED. Nie są pokazywane przy wyborze LED."/>
   <translation tag="Naming the part fan lets MPC account for its cooling. Klipper restarts, then this heater is calibrated. That takes several minutes at temperature." pl="Nazwanie wentylatora modelu pozwala MPC uwzględnić jego chłodzenie. Klipper się zrestartuje, potem ta grzałka zostanie skalibrowana. Trwa to kilka minut w temperaturze."/>
+  <translation tag="Needed for Web Setup, and for control when required" pl="Potrzebny do Web Setup oraz do sterowania, gdy jest wymagany"/>
   <translation tag="Needs a newer Moonraker to hold uploads." pl="Wymaga nowszego Moonrakera do przechowywania przesłanych plików."/>
   <translation tag="Needs attention" pl="Wymaga uwagi"/>
   <translation tag="Needs file analysis, which isn&apos;t running." pl="Wymaga analizy plików, która nie działa."/>
@@ -4183,6 +4183,7 @@
   <translation tag="Request Failed" pl="Żądanie nieudane"/>
   <translation tag="Request timed out. The printer may be busy." pl="Przekroczono czas żądania. Drukarka może być zajęta."/>
   <translation tag="Require Confirmation?" pl="Wymagać potwierdzenia?"/>
+  <translation tag="Require Pairing Code" pl="Wymagaj kodu parowania"/>
   <translation tag="Require confirmation before emergency stop" pl="Wymagaj potwierdzenia przed zatrzymaniem awaryjnym"/>
   <translation tag="Required" pl="Wymagane"/>
   <translation tag="Requires Moonraker power device" pl="Wymaga urządzenia zasilania Moonraker"/>

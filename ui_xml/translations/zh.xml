@@ -1225,7 +1225,6 @@
   <translation tag="Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes." zh="在{}上继续打印？打印机会将剩余打印转到该工具头，加热后继续。"/>
   <translation tag="Continue with the remaining steps, or stop the calibration?" zh="继续剩余步骤，还是停止校准？"/>
   <translation tag="Continues from {} on runout" zh="用尽时从{}继续"/>
-  <translation tag="Control Without Pairing Code" zh="无需配对码即可控制"/>
   <translation tag="Control optional print start features" zh="控制可选的打印启动功能"/>
   <translation tag="Control power relays and smart outlets" zh="控制电源继电器和智能插座"/>
   <translation tag="Controllable Fans" zh="可控风扇"/>
@@ -1563,6 +1562,7 @@
   <translation tag="ENDS" zh="结束"/>
   <translation tag="ETA {}" zh="预计 {}"/>
   <translation tag="EXTRAS" zh="其他"/>
+  <translation tag="Each browser enters a code before it can control this screen" zh="每个浏览器需输入代码后才能控制此屏幕"/>
   <translation tag="Each correction increased the difference between the probe points: the Z motors are mapped to the wrong corners, or the probe is not repeatable." zh="每次校正都让探测点之间的差值变大：Z 电机对应的角落配置错误，或探针重复性差。"/>
   <translation tag="Each fan can only be selected once" zh="每个风扇只能选择一次"/>
   <translation tag="Each head keeps its own Z offset on this printer. Use its tool offset calibration instead." zh="此打印机的每个工具头都有自己的 Z 偏移。请改用工具偏移校准。"/>
@@ -2719,7 +2719,6 @@
   <translation tag="Length of the cooling tube section" zh="冷却管段的长度"/>
   <translation tag="Length:" zh="长度："/>
   <translation tag="Let a browser tap and drag on this screen" zh="允许浏览器在此屏幕上点击和拖动"/>
-  <translation tag="Let any browser on your network control this screen. Web Setup still needs the code." zh="允许网络中的任何浏览器控制此屏幕。Web Setup 仍需要配对码。"/>
   <translation tag="Let it cool, lower run_current for {1} or improve the cooling over the drivers, then restart the firmware." zh="请等待冷却，降低 {1} 的 run_current 或改善驱动散热，然后重启固件。"/>
   <translation tag="Let the printer&apos;s tensioners set the belts" zh="由打印机的张紧器调整皮带"/>
   <translation tag="Let&apos;s take a quick tour so you can find things fast." zh="让我们快速浏览一下，帮助您快速找到所需内容。"/>
@@ -3102,6 +3101,7 @@
   <translation tag="Name:" zh="名称:"/>
   <translation tag="Named actions in the LED Controls widget. Not shown under LED selection." zh="在 LED 控制小组件中显示为命名操作。不会出现在 LED 选择中。"/>
   <translation tag="Naming the part fan lets MPC account for its cooling. Klipper restarts, then this heater is calibrated. That takes several minutes at temperature." zh="指定模型风扇后,MPC 可以计入其冷却效果。Klipper 重启后将校准此加热器。在工作温度下需要几分钟。"/>
+  <translation tag="Needed for Web Setup, and for control when required" zh="Web Setup 需要此代码；开启要求时，控制也需要"/>
   <translation tag="Needs a newer Moonraker to hold uploads." zh="需要更新的 Moonraker 才能暂缓上传。"/>
   <translation tag="Needs attention" zh="需要处理"/>
   <translation tag="Needs file analysis, which isn&apos;t running." zh="需要文件分析，但它未在运行。"/>
@@ -4123,6 +4123,7 @@
   <translation tag="Request Failed" zh="请求失败"/>
   <translation tag="Request timed out. The printer may be busy." zh="请求超时。打印机可能正忙。"/>
   <translation tag="Require Confirmation?" zh="需要确认？"/>
+  <translation tag="Require Pairing Code" zh="需要配对码"/>
   <translation tag="Require confirmation before emergency stop" zh="紧急停止前需要确认"/>
   <translation tag="Required" zh="必需"/>
   <translation tag="Requires Moonraker power device" zh="需要 Moonraker 电源设备"/>

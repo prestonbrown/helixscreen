@@ -180,42 +180,42 @@ TEST_CASE_METHOD(ScreenSharingCallbacksFixture,
                  "[settings][remote_screen][screen_sharing_callbacks][pairing_off]") {
     auto& m = RemoteScreenSettingsManager::instance();
     show_pairing_rows();
-    REQUIRE_FALSE(m.get_pairing_off());
+    m.set_pairing_required(true);
+    process_lvgl(5);
 
-    set_toggle("row_remote_pairing_off", true);
+    set_toggle("row_remote_pairing_required", false);
     REQUIRE(ModalStack::instance().top_dialog() != nullptr);
-    CHECK_FALSE(m.get_pairing_off());
+    CHECK(m.get_pairing_required());
 
     SECTION("Cancel keeps the code and puts the toggle back") {
         test::answer_top_modal("btn_secondary");
         process_lvgl(5);
-        CHECK_FALSE(m.get_pairing_off());
-        CHECK_FALSE(lv_obj_has_state(toggle_of("row_remote_pairing_off"), LV_STATE_CHECKED));
+        CHECK(m.get_pairing_required());
+        CHECK(lv_obj_has_state(toggle_of("row_remote_pairing_required"), LV_STATE_CHECKED));
     }
     SECTION("a backdrop tap keeps the code and puts the toggle back") {
         test::dismiss_top_modal();
         process_lvgl(5);
-        CHECK_FALSE(m.get_pairing_off());
-        CHECK_FALSE(lv_obj_has_state(toggle_of("row_remote_pairing_off"), LV_STATE_CHECKED));
+        CHECK(m.get_pairing_required());
+        CHECK(lv_obj_has_state(toggle_of("row_remote_pairing_required"), LV_STATE_CHECKED));
     }
     SECTION("Confirm turns the code off") {
         test::answer_top_modal("btn_primary");
         process_lvgl(5);
-        CHECK(m.get_pairing_off());
+        CHECK_FALSE(m.get_pairing_required());
     }
 }
 
 TEST_CASE_METHOD(ScreenSharingCallbacksFixture,
-                 "Screen Sharing page: turning the pairing code back on asks nothing",
+                 "Screen Sharing page: turning the pairing code on asks nothing",
                  "[settings][remote_screen][screen_sharing_callbacks][pairing_off]") {
     auto& m = RemoteScreenSettingsManager::instance();
     show_pairing_rows();
-    m.set_pairing_off(true);
-    process_lvgl(5);
+    REQUIRE_FALSE(m.get_pairing_required());
 
-    set_toggle("row_remote_pairing_off", false);
+    set_toggle("row_remote_pairing_required", true);
     CHECK(ModalStack::instance().top_dialog() == nullptr);
-    CHECK_FALSE(m.get_pairing_off());
+    CHECK(m.get_pairing_required());
 }
 
 TEST_CASE_METHOD(ScreenSharingCallbacksFixture,
@@ -226,63 +226,66 @@ TEST_CASE_METHOD(ScreenSharingCallbacksFixture,
     Config::get_instance()->set<int>("/remote_screen/port", 0);
     RemoteScreenService::instance().init(nullptr);
     show_pairing_rows();
-    lv_obj_t* toggle = toggle_of("row_remote_pairing_off");
+    lv_obj_t* toggle = toggle_of("row_remote_pairing_required");
 
     // A remote tap reaches the page: the refusal below is the check, not a missed tap.
     const bool webcam = m.get_webcam();
     remote_tap(toggle_of("row_remote_webcam"));
     REQUIRE(m.get_webcam() != webcam);
 
-    remote_tap(toggle);
-    process_lvgl(5);
-    CHECK(ModalStack::instance().top_dialog() == nullptr);
-    CHECK_FALSE(m.get_pairing_off());
-    CHECK_FALSE(lv_obj_has_state(toggle, LV_STATE_CHECKED));
-
-    SECTION("a browser may still turn it back on") {
-        m.set_pairing_off(true);
+    SECTION("a browser may turn it on") {
+        remote_tap(toggle);
+        process_lvgl(5);
+        CHECK(ModalStack::instance().top_dialog() == nullptr);
+        CHECK(m.get_pairing_required());
+    }
+    SECTION("but not off") {
+        m.set_pairing_required(true);
         process_lvgl(5);
         REQUIRE(lv_obj_has_state(toggle, LV_STATE_CHECKED));
         remote_tap(toggle);
         process_lvgl(5);
-        CHECK_FALSE(m.get_pairing_off());
+        CHECK(ModalStack::instance().top_dialog() == nullptr);
+        CHECK(m.get_pairing_required());
+        CHECK(lv_obj_has_state(toggle, LV_STATE_CHECKED));
     }
     RemoteScreenService::instance().shutdown();
 }
 
-TEST_CASE_METHOD(ScreenSharingCallbacksFixture,
-                 "Screen Sharing page: the code stays for Web Setup while control goes without it",
-                 "[settings][remote_screen][screen_sharing_callbacks][pairing_off]") {
+TEST_CASE_METHOD(
+    ScreenSharingCallbacksFixture,
+    "Screen Sharing page: the code stays for Web Setup whether or not control needs it",
+    "[settings][remote_screen][screen_sharing_callbacks][pairing_off]") {
     auto& m = RemoteScreenSettingsManager::instance();
-    CHECK_FALSE(shown("row_remote_pairing_off"));
+    CHECK_FALSE(shown("row_remote_pairing_required"));
 
     show_pairing_rows();
-    CHECK(shown("row_remote_pairing_off"));
+    CHECK(shown("row_remote_pairing_required"));
+    // Web Setup pairs with the code even while control needs none.
     CHECK(shown("row_remote_pair_code"));
     CHECK(shown("row_remote_forget"));
 
-    m.set_pairing_off(true);
+    m.set_pairing_required(true);
     process_lvgl(5);
-    CHECK(shown("row_remote_pairing_off"));
-    // Web Setup still pairs with the code.
+    CHECK(shown("row_remote_pairing_required"));
     CHECK(shown("row_remote_pair_code"));
     CHECK(shown("row_remote_forget"));
 
-    SECTION("behind nginx touch needs pairing too, so it can be turned off there") {
+    SECTION("behind nginx touch is checked too, so pairing can be required there") {
         m.set_lan_mode(false);
         process_lvgl(5);
-        CHECK(shown("row_remote_pairing_off"));
+        CHECK(shown("row_remote_pairing_required"));
         CHECK(shown("row_remote_pair_code"));
     }
-    SECTION("with control off there is nothing to turn off") {
+    SECTION("with control off there is nothing to require it for") {
         m.set_control(false);
         process_lvgl(5);
-        CHECK_FALSE(shown("row_remote_pairing_off"));
+        CHECK_FALSE(shown("row_remote_pairing_required"));
     }
     SECTION("turning sharing off keeps the choice") {
         m.set_enabled(false);
         process_lvgl(5);
-        CHECK(m.get_pairing_off());
+        CHECK(m.get_pairing_required());
     }
 }
 
@@ -293,14 +296,16 @@ TEST_CASE_METHOD(ScreenSharingCallbacksFixture,
     Config::get_instance()->set<int>("/remote_screen/port", 0);
     RemoteScreenService::instance().init(nullptr);
     show_pairing_rows();
+    m.set_pairing_required(true);
+    process_lvgl(5);
 
-    set_toggle("row_remote_pairing_off", true);
+    set_toggle("row_remote_pairing_required", false);
     lv_obj_t* dialog = ModalStack::instance().top_dialog();
     REQUIRE(dialog != nullptr);
     lv_obj_t* confirm = lv_obj_find_by_name(dialog, "btn_primary");
     REQUIRE(confirm != nullptr);
     remote_tap(confirm);
     process_lvgl(5);
-    CHECK_FALSE(m.get_pairing_off());
+    CHECK(m.get_pairing_required());
     RemoteScreenService::instance().shutdown();
 }
