@@ -762,9 +762,12 @@ CheckRefusal check_refusal(const UpdateChecker::ReleaseInfo& info,
                            const std::vector<std::string>& asset_keys) {
     if (!release_has_build_for(info, asset_keys))
         return CheckRefusal::NoBuild;
-    // start_download() refuses a release no signed manifest vouched for, so it is never
-    // offered: the GitHub fallback can name a version, never make it installable.
-    if (!info.signature_verified)
+    // start_download() refuses what release_is_verified() refuses, so it is never offered:
+    // the GitHub fallback can name a version, never make it installable. A build with no
+    // asset keys installs outside the release assets and has no hash to check, so for it
+    // the signature alone decides.
+    const bool verified = asset_keys.empty() ? info.signature_verified : release_is_verified(info);
+    if (!verified)
         return CheckRefusal::Unverified;
     return CheckRefusal::None;
 }

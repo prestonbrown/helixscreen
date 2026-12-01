@@ -713,6 +713,7 @@ TEST_CASE("A release with no asset for this board is refused, never given anothe
         UpdateChecker::ReleaseInfo with_asset = from_manifest;
         with_asset.download_url = "https://r/mips.zip";
         with_asset.signature_verified = true;
+        with_asset.sha256 = "mm";
         auto up = helix::decide_check_outcome("1.0.4", with_asset);
         CHECK(up.status == UpdateChecker::Status::UpdateAvailable);
         CHECK_FALSE(up.is_downgrade);
@@ -745,6 +746,7 @@ TEST_CASE("a release with this board's legacy asset is offered normally",
     CHECK(release.download_url.find("helixscreen-k1-v1.0.5.tar.gz") != std::string::npos);
     CHECK(helix::release_has_build_for_this_board(release));
     release.signature_verified = true; // as a signed manifest naming the same asset
+    release.sha256 = "kk";
     CHECK(helix::decide_check_outcome("1.0.4", release).status ==
           UpdateChecker::Status::UpdateAvailable);
 }
@@ -804,8 +806,13 @@ TEST_CASE("a release only GitHub announces is refused at the check, never offere
     CHECK(helix::decide_check_outcome("1.0.5", github, pi).status ==
           UpdateChecker::Status::UpToDate);
 
+    // Signed but with no hash for the download: start_download() refuses it too.
     UpdateChecker::ReleaseInfo signed_release = github;
     signed_release.signature_verified = true;
+    CHECK(helix::decide_check_outcome("1.0.4", signed_release, pi).refusal ==
+          helix::CheckRefusal::Unverified);
+
+    signed_release.sha256 = "0000000000000000000000000000000000000000000000000000000000000001";
     const auto offered = helix::decide_check_outcome("1.0.4", signed_release, pi);
     CHECK(offered.status == UpdateChecker::Status::UpdateAvailable);
     CHECK(offered.refusal == helix::CheckRefusal::None);
