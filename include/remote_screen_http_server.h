@@ -17,6 +17,7 @@ namespace helix {
 
 class ScreenFrameStore;
 struct SnapshotRateCap;
+struct EncodedSnapshot;
 
 /// snapshot.jpg?viewer=1 is the HelixScreen viewer page's poll (assets/remote_screen/index.html),
 /// the only request that counts as a person watching.
@@ -105,8 +106,14 @@ class ScreenHttpServer {
     int setup_api(::HttpRequest* req, ::HttpResponse* resp, SetupRoute route);
 
     struct Impl;
-    /// The stream thread: one JPEG part per new frame to every open stream.mjpg.
+    /// The stream thread: encodes each new frame and posts it to the event loop.
     void run_streams(Impl* impl, SnapshotRateCap cap);
+    /// Event loop thread only: one JPEG part to every open stream.mjpg ready for it.
+    static void deliver_frame(Impl* impl, const EncodedSnapshot& snap);
+    /// Event loop thread only: drops streams whose client has gone.
+    static void prune_closed_streams(Impl* impl);
+    /// Event loop thread only: hands the stream count to the stream thread.
+    static void publish_stream_count(Impl* impl);
     std::unique_ptr<Impl> impl_;
     std::shared_ptr<ScreenFrameStore> store_;
     ScreenServerHooks hooks_;
