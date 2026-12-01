@@ -2305,13 +2305,15 @@ UpdateChecker::InstallPlan UpdateChecker::make_install_plan(const std::string& v
     return plan;
 }
 
+std::string UpdateChecker::cached_version_locked() const {
+    return cached_info_ ? cached_info_->version : kUncachedVersion;
+}
+
 UpdateChecker::InstallPlan UpdateChecker::make_install_plan() const {
-    std::string version = kUncachedVersion;
+    std::string version;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        if (cached_info_) {
-            version = cached_info_->version;
-        }
+        version = cached_version_locked();
     }
     return make_install_plan(version);
 }
@@ -2320,7 +2322,7 @@ std::shared_ptr<UpdateChecker::DownloadWorker> UpdateChecker::make_download_work
     // Main thread only, before the worker's thread exists: everything the
     // worker reads from then on is copied here.
     std::lock_guard<std::mutex> lock(mutex_);
-    InstallPlan plan = make_install_plan(cached_info_ ? cached_info_->version : kUncachedVersion);
+    InstallPlan plan = make_install_plan(cached_version_locked());
     auto worker = std::make_shared<DownloadWorker>(async_lifetime_.token(), std::move(plan));
     if (cached_info_) {
         worker->url = cached_info_->download_url;

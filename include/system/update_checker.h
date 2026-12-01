@@ -1202,6 +1202,9 @@ class UpdateChecker {
     InstallPlan make_install_plan(const std::string& version) const;
     /// The same for the cached release's version, or "unknown" without one.
     InstallPlan make_install_plan() const;
+    /// The cached release's version, or kUncachedVersion without one. The one
+    /// expression behind both ways to a plan. Caller holds mutex_.
+    std::string cached_version_locked() const;
     /// A download worker for the cached release, ready for its thread: its
     /// lifetime token, the release as this thread sees it, and its install
     /// plan. Main thread only.

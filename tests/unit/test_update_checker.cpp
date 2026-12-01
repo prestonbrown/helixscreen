@@ -3904,6 +3904,21 @@ TEST_CASE("The install suppression reason follows HELIX_DISABLE_AUTO_UPDATES",
     CHECK(std::string(without_flag).find("HELIX_DISABLE_AUTO_UPDATES is set") == std::string::npos);
 }
 
+TEST_CASE("Without a cached release the install plan and the download worker carry one version",
+          "[update_checker][download]") {
+    auto& checker = UpdateChecker::instance();
+    checker.init();
+    const auto saved = UpdateCheckerTestAccess::take_cached_release(checker);
+
+    const auto plan = UpdateCheckerTestAccess::plan_for_main_thread(checker);
+    const auto worker = UpdateCheckerTestAccess::make_download_worker(checker);
+
+    CHECK(plan.version == "unknown");
+    CHECK(worker->plan.version == plan.version);
+
+    UpdateCheckerTestAccess::put_cached_release(checker, saved);
+}
+
 TEST_CASE("An automatic install a busy machine skips reports Idle",
           "[update_checker][installer][do_install][auto_update]") {
     auto tmp = make_temp_dir("helix_install_busy");
