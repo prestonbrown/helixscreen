@@ -208,8 +208,13 @@ MoonrakerProbe read_server_info_response(const std::string& http_response) {
 }
 
 std::string read_printer_info_hostname(const std::string& http_response) {
-    // Moonraker's errors carry an `error` object and no `result`, so they give no name.
+    // Only a success carries Klipper's answer; a refusal or a proxy's error page is not it,
+    // whatever its body says.
     const std::string& r = http_response;
+    const size_t space = r.compare(0, 5, "HTTP/") == 0 ? r.find(' ') : std::string::npos;
+    if (space == std::string::npos || space + 1 >= r.size() || r[space + 1] != '2') {
+        return {};
+    }
     const size_t top = http_json_body(r);
     const size_t result =
         top == std::string::npos ? std::string::npos : json_object_member(r, top, "result");

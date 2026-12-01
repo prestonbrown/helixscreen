@@ -71,7 +71,7 @@ struct MoonrakerProbe {
 /// `message` (Moonraker behind its login). A router's or web server's page on port 80 is not.
 MoonrakerProbe read_server_info_response(const std::string& http_response);
 
-/// The `result.hostname` of an answer to GET /printer/info, or empty.
+/// The `result.hostname` of a 2xx answer to GET /printer/info, or empty.
 std::string read_printer_info_hostname(const std::string& http_response);
 
 /// read_server_info_response(@p http_response).moonraker

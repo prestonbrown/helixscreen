@@ -216,6 +216,11 @@ TEST_CASE("LAN sweep: Klipper's /printer/info gives the host's name", "[lan_swee
                                      "{\"error\": {\"code\": 503, \"message\": \"Klippy "
                                      "Disconnected\", \"hostname\": \"voron\"}}")
               .empty());
+    // A refusal is not Klipper's answer, even with a body shaped like one.
+    CHECK(read_printer_info_hostname("HTTP/1.1 401 Unauthorized\r\n\r\n"
+                                     "{\"result\": {\"hostname\": \"voron\"}}")
+              .empty());
+    CHECK(read_printer_info_hostname("{\"result\": {\"hostname\": \"voron\"}}").empty());
     // Only result's own key counts, not one nested deeper.
     CHECK(read_printer_info_hostname("HTTP/1.1 200 OK\r\n\r\n"
                                      "{\"result\": {\"app\": {\"hostname\": \"x\"}}}")
