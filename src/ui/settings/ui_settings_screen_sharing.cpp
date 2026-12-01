@@ -50,6 +50,9 @@ void on_pairing_off_requested(bool off) {
               "screen from a web browser, without entering a code."),
         ModalSeverity::Warning, lv_tr("Turn Off Code"),
         [] {
+            // ConfirmationModal runs this synchronously inside the button's click, while
+            // lv_indev_active() is still the device that pressed it. Deferred, the check
+            // would see no indev and take a browser's press for a local one.
             if (pairing_off_tap_is_local()) {
                 RemoteScreenSettingsManager::instance().set_pairing_off(true);
             }

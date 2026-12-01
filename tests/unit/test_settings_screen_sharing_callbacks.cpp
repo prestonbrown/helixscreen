@@ -285,3 +285,22 @@ TEST_CASE_METHOD(ScreenSharingCallbacksFixture,
         CHECK(m.get_pairing_off());
     }
 }
+
+TEST_CASE_METHOD(ScreenSharingCallbacksFixture,
+                 "Screen Sharing page: a browser cannot confirm a dialog opened at the printer",
+                 "[settings][remote_screen][screen_sharing_callbacks][pairing_off]") {
+    auto& m = RemoteScreenSettingsManager::instance();
+    Config::get_instance()->set<int>("/remote_screen/port", 0);
+    RemoteScreenService::instance().init(nullptr);
+    show_pairing_rows();
+
+    set_toggle("row_remote_pairing_off", true);
+    lv_obj_t* dialog = ModalStack::instance().top_dialog();
+    REQUIRE(dialog != nullptr);
+    lv_obj_t* confirm = lv_obj_find_by_name(dialog, "btn_primary");
+    REQUIRE(confirm != nullptr);
+    remote_tap(confirm);
+    process_lvgl(5);
+    CHECK_FALSE(m.get_pairing_off());
+    RemoteScreenService::instance().shutdown();
+}

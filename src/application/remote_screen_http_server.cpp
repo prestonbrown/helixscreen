@@ -181,9 +181,7 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
             resp->body = json_util::safe_dump(nlohmann::json{
                 {"reason", kHostNotAllowedReason},
                 {"message", "Pairing is off on this printer, so it accepts control only from a "
-                            "page opened by its IP address or " +
-                                cfg_.device_hostname.substr(0, cfg_.device_hostname.find('.')) +
-                                ".local."}});
+                            "page opened by its IP address or <name>.local."}});
             return static_cast<int>(HTTP_STATUS_FORBIDDEN);
         }
         if (gate != TouchGate::Allowed) {

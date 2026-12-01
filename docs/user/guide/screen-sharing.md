@@ -85,9 +85,9 @@ Any printer where HelixScreen runs on a different computer from the printer's Mo
 
 #### Turning the pairing code off
 
-If every device on your network is one you trust, **Control Without Pairing Code** (above the pairing code) lets any browser control the screen without entering a code. Turning it on asks you to confirm, because anyone who can reach the printer on your network can then tap and drag on its screen. It can only be turned on at the printer itself, not from a browser. The **Pairing Code** stays on the page: [Web Setup](web-setup.md) still asks each browser for it once.
+If every device on your network is one you trust, **Control Without Pairing Code** (above the pairing code) lets any browser control the screen without entering a code. Turning it on asks you to confirm, because anyone who can reach the printer on your network can then tap and drag on its screen. It can only be turned on at the printer itself, not from a browser. Like the other Screen Sharing settings, it belongs to the printer you have selected. The **Pairing Code** stays on the page: [Web Setup](web-setup.md) still asks each browser for it once.
 
-With the code off, open the screen by the printer's **IP address** or its **`<name>.local`** address, for example `http://192.168.1.50:7130/` or `http://k1.local:7130/`. A page opened through any other name, such as a custom name your router hands out, shows the screen but cannot control it: that check is what keeps other websites you visit from taking over the printer's screen. Browsers you paired earlier keep working under any name.
+With the code off, open the screen by the printer's **IP address** or its **`<name>.local`** address, for example `http://192.168.1.50:7130/` or `http://k1.local:7130/`. A page opened through any other name, such as the bare name `http://k1:7130/` or a custom name your router hands out, shows the screen but cannot control it: that check is what keeps other websites you visit from taking over the printer's screen. Browsers you paired earlier keep working under any name.
 
 Turning it back off makes browsers need the code again to control the screen. Browsers you paired before stay paired.
 
