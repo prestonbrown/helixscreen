@@ -643,3 +643,20 @@ TEST_CASE("shape_for_playback: humanize scales pitch, sweep, filter and velocity
     CHECK(plain.steps[1].freq_hz == Approx(180.0f));
     CHECK(plain.steps[1].velocity == Approx(0.9f));
 }
+
+TEST_CASE("Shipped default theme: a soft tap on speakers, the plain click on buzzers",
+          "[sound][theme]") {
+    auto theme = SoundThemeParser::load_from_file("assets/config/sounds/default.json");
+    REQUIRE(theme.has_value());
+    const auto& tap = theme->sounds.at("button_tap");
+
+    auto speaker = shape_for_playback(tap, true, 0.0f, 0.0f);
+    REQUIRE_FALSE(speaker.steps.empty());
+    CHECK(speaker.steps[0].wave == Waveform::NOISE);
+    CHECK(tap.humanize.pitch > 0.0f);
+
+    auto buzzer = shape_for_playback(tap, false, 0.0f, 0.0f);
+    REQUIRE(buzzer.steps.size() == 1);
+    CHECK(buzzer.steps[0].wave == Waveform::SQUARE);
+    CHECK(buzzer.steps[0].freq_hz == Approx(4000.0f));
+}

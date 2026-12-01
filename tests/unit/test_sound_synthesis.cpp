@@ -3,6 +3,7 @@
 
 #include "sound_synthesis.h"
 
+#include <algorithm>
 #include <cmath>
 #include <vector>
 
@@ -380,4 +381,21 @@ TEST_CASE("adsr_level: exponential release falls from sustain to silence", "[sou
     CHECK(lin_mid == Approx(0.25f));
     CHECK(exp_mid < 0.1f);
     CHECK(adsr_level(0, 0, 0.5f, 10, true, 30.0f, 30.0f) == Approx(0.0f).margin(1e-4f));
+}
+
+TEST_CASE("Noise wave is broadband within its amplitude", "[sound][synthesis]") {
+    std::vector<float> buffer(kSamples10ms * 4);
+    float phase = 0;
+    generate_samples(buffer.data(), static_cast<int>(buffer.size()), kSampleRate, Waveform::NOISE,
+                     440.0f, 0.5f, 0.5f, phase);
+    float peak = 0;
+    int crossings = 0;
+    for (size_t i = 0; i < buffer.size(); ++i) {
+        peak = std::max(peak, std::abs(buffer[i]));
+        if (i > 0 && (buffer[i] > 0) != (buffer[i - 1] > 0))
+            ++crossings;
+    }
+    CHECK(peak <= 0.5f);
+    CHECK(compute_rms(buffer.data(), static_cast<int>(buffer.size())) > 0.2f);
+    CHECK(crossings > static_cast<int>(buffer.size()) / 4); // a 440 Hz tone crosses ~35 times
 }

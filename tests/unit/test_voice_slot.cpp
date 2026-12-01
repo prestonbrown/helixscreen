@@ -164,3 +164,32 @@ TEST_CASE("VoiceSlot: a retuned voice drops the last note's filter", "[sound][vo
     CHECK(slot.active.filter_type == 0);
     CHECK_FALSE(slot.filter.active);
 }
+
+TEST_CASE("VoiceSlot: a note started directly (no audio thread) filters at the render rate",
+          "[sound][voice_slot]") {
+    // JzPwm renders offline: it sets `event` and calls reset_for_new_note() itself,
+    // so the filter only learns its sample rate from render_sample().
+    VoiceSlot slot;
+    NoteEvent e;
+    e.wave = Waveform::SQUARE;
+    e.freq_hz = 6000;
+    e.velocity = 0.5f;
+    e.duration_ms = 50;
+    e.attack_ms = 0;
+    e.decay_ms = 0;
+    e.sustain_level = 1.0f;
+    e.release_ms = 0;
+    e.filter_type = 1;
+    e.filter_cutoff = 300;
+    slot.event = e;
+    slot.reset_for_new_note();
+
+    float sum_sq = 0;
+    for (int i = 0; i < 1920; ++i) {
+        const float s = slot.render_sample(48000.0f);
+        sum_sq += s * s;
+    }
+    const float rms = std::sqrt(sum_sq / 1920);
+    CHECK(std::isfinite(rms));
+    CHECK(rms < 0.05f); // a dry 0.5 square reads 0.5
+}
