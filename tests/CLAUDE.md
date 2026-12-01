@@ -447,7 +447,10 @@ case touches may be shared between processes: a temp file or directory lives und
 own `mkdtemp` directory, never at a fixed `/tmp` path. A process-wide value a case changes (an
 environment variable, a cached answer, a singleton's mode) is put back by the case or its
 fixture, and a cached answer is settled on the process's own state before the case changes
-what it reads.
+what it reads. `scripts/check_test_tmp_paths.py` (`qc_test_tmp_paths`) enforces the first half: a
+`/tmp` path literal in a test carries something of the process's own (an `XXXXXX` template,
+`getpid()`, `unique_suffix()`, `helix::test::ScopedTempDir`), or is only compared, or is marked
+`// FIXED_TMP_OK: <reason>` on its line or the line above.
 
 A red that goes away on a rerun is a bug with an owner, not a pass: name the case, reproduce it
 (random order, parallel processes), and fix the cause in its own change.

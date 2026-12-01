@@ -160,6 +160,7 @@ TEST_CASE("Thumbnailer: a frame is extracted only for a local video with no prev
 }
 
 TEST_CASE("Thumbnailer: ffmpeg args are safe from shell injection", "[timelapse][thumbnailer]") {
+    // FIXED_TMP_OK: read-only input: ffmpeg_extract_args only builds the argv
     auto args = ffmpeg_extract_args("/tmp/$(rm -rf /).mp4", "/tmp/out.jpg", ExtractFrame::First);
 
     // The malicious filename is passed as a single argument element, not shell-interpreted

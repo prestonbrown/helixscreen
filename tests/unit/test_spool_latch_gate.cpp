@@ -165,6 +165,7 @@ TEST_CASE_METHOD(SpoolLatchFixture, "the latch refuses every print start and res
         CHECK(mock_client.last_send_method() != "printer.print.start");
     }
     SECTION("start_modified_print") {
+        // FIXED_TMP_OK: read-only input: the latch gate refuses the call, nothing is opened
         api->job().start_modified_print("benchy.gcode", "/tmp/x.gcode", {}, nullptr, on_error());
         CHECK(error_called);
     }

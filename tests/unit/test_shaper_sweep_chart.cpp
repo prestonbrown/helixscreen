@@ -51,6 +51,7 @@ struct ShaperSweepChartFixture : LVGLTestFixture {
     }
 
     static LiveSweepTarget target(SweepPlan plan = {5.0f, 60.0f, 1.0f}) {
+        // FIXED_TMP_OK: read-only input: nothing listens at this socket
         return LiveSweepTarget{"/tmp/k.sock", "adxl345", plan};
     }
 

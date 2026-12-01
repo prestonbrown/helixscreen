@@ -539,6 +539,7 @@ TEST_CASE("DebugBundleCollector: sanitize_value passes diagnostic text through",
           "[debug-bundle][sanitize][privacy][1352]") {
     const char* keep[] = {
         "hello world",
+        // FIXED_TMP_OK: read-only input: a string the sanitizer must keep as it is
         "/tmp/printer_data",
         // The input shaper logs its live config as <name>@<freq><unit>
         "Input shaper config: X=mzv@40.2Hz, Y=ei@52.0Hz",

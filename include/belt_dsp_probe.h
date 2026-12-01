@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <cstdint>
+#include <functional>
+
 namespace helix::calibration {
 
 /// Sample rate to probe at: what the reference machine delivers (configured for 3200 Hz).
@@ -32,11 +35,12 @@ bool dsp_ms_is_capable(double read_ms);
 /// Run the benchmark now. Costs one pluck read.
 DspProbeResult probe_dsp_throughput();
 
-/// Run it once per process and reuse the answer.
-///
-/// Deliberately not persisted to settings: a stored number goes stale on a
-/// rebuild with different flags or a board swap, and a wrong cached "too slow"
-/// removes the feature with no way for the user to find out why.
+/// Run it once per process and reuse the answer. The pluck mode keeps its own
+/// measurement per board and version (belt_pluck_gate.h), which a user can redo.
 const DspProbeResult& cached_dsp_probe();
+
+/// One probe read timed by @p clock_ns (nanoseconds, e.g. the thread's CPU time), in
+/// milliseconds.
+double timed_probe_read_ms(const std::function<uint64_t()>& clock_ns);
 
 } // namespace helix::calibration

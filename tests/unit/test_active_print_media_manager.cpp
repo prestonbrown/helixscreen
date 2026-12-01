@@ -350,6 +350,7 @@ TEST_CASE_METHOD(ActivePrintMediaManagerTestFixture,
                  "[ActivePrintMediaManager]") {
     SECTION("direct path sets thumbnail_path subject") {
         // Pre-extracted thumbnail from USB or G-code
+        // FIXED_TMP_OK: read-only input: the path is stored and read back, nothing is at it
         std::string extracted_path = "/tmp/helix/thumbnails/extracted_12345.png";
 
         // Set the thumbnail path directly via new method
@@ -375,6 +376,7 @@ TEST_CASE_METHOD(ActivePrintMediaManagerTestFixture,
 
     SECTION("direct path not overwritten by filename change if set") {
         // Set thumbnail path first (from PrintStartController)
+        // FIXED_TMP_OK: read-only input: the path is stored and read back, nothing is at it
         std::string preextracted = "/tmp/helix/embedded_thumbnail.png";
         manager().set_thumbnail_path("some_file.gcode", preextracted);
         REQUIRE(get_thumbnail_path() == preextracted);
@@ -392,6 +394,7 @@ TEST_CASE_METHOD(ActivePrintMediaManagerTestFixture,
         // that loads layer_count and estimated_time (#526).
 
         // Set thumbnail path first (simulating PrintStartController pre-extraction)
+        // FIXED_TMP_OK: read-only input: the path is stored and read back, nothing is at it
         manager().set_thumbnail_path("model_with_layers.gcode", "/tmp/helix/preextracted.png");
         REQUIRE(get_thumbnail_path() == "/tmp/helix/preextracted.png");
 
@@ -412,6 +415,7 @@ TEST_CASE_METHOD(ActivePrintMediaManagerTestFixture,
 
     SECTION("empty path clears thumbnail") {
         // Set a thumbnail first
+        // FIXED_TMP_OK: read-only input: the path is stored and read back, nothing is at it
         manager().set_thumbnail_path("cleared.gcode", "/tmp/some_thumbnail.png");
         REQUIRE(get_thumbnail_path() == "/tmp/some_thumbnail.png");
 

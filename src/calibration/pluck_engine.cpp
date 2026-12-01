@@ -157,28 +157,35 @@ FineSpectrum fine_spectrum(const std::vector<AccelSample>& samples, float sample
     }
 
     // Two real axes share one complex transform (x + iy), split by the symmetry of a
-    // real signal's spectrum; z takes a second.
-    std::vector<double> x, y, z;
-    hann_axis(samples, &AccelSample::x, x);
-    hann_axis(samples, &AccelSample::y, y);
-    hann_axis(samples, &AccelSample::z, z);
-    std::vector<std::complex<double>> xy(n), zz(n);
+    // real signal's spectrum; z takes a second through the same buffer, so a read holds
+    // one transform's memory (n complex doubles, 512 KB at 3105 Hz) at a time.
+    std::vector<double> axis_a, axis_b;
+    hann_axis(samples, &AccelSample::x, axis_a);
+    hann_axis(samples, &AccelSample::y, axis_b);
+    std::vector<std::complex<double>> buf(n);
     for (size_t i = 0; i < samples.size(); ++i) {
-        xy[i] = {x[i], y[i]};
-        zz[i] = {z[i], 0.0};
+        buf[i] = {axis_a[i], axis_b[i]};
     }
-    fft(xy);
-    fft(zz);
+    fft(buf);
 
     out.lo_hz = static_cast<float>(static_cast<double>(k0) * bin_hz);
     out.step_hz = static_cast<float>(bin_hz);
-    out.power.resize(k1 - k0 + 1);
+    std::vector<double> power(k1 - k0 + 1);
     for (size_t k = k0; k <= k1; ++k) {
-        const std::complex<double> a = xy[k];
-        const std::complex<double> b = std::conj(xy[(n - k) % n]);
-        const double px = std::norm(a + b) / 4.0;
-        const double py = std::norm(a - b) / 4.0;
-        out.power[k - k0] = static_cast<float>(px + py + std::norm(zz[k]));
+        const std::complex<double> a = buf[k];
+        const std::complex<double> b = std::conj(buf[(n - k) % n]);
+        power[k - k0] = std::norm(a + b) / 4.0 + std::norm(a - b) / 4.0;
+    }
+
+    hann_axis(samples, &AccelSample::z, axis_a);
+    std::fill(buf.begin(), buf.end(), std::complex<double>(0.0, 0.0));
+    for (size_t i = 0; i < samples.size(); ++i) {
+        buf[i] = {axis_a[i], 0.0};
+    }
+    fft(buf);
+    out.power.resize(power.size());
+    for (size_t k = k0; k <= k1; ++k) {
+        out.power[k - k0] = static_cast<float>(power[k - k0] + std::norm(buf[k]));
     }
     return out;
 }
@@ -682,7 +689,8 @@ ToolheadPrint learn_toolhead(const std::vector<std::vector<AccelSample>>& taps, 
 }
 
 PluckReading read_pluck(const std::vector<AccelSample>& samples, float sample_rate, float target_hz,
-                        const PluckBackground* background, const ToolheadPrint* toolhead) {
+                        const PluckBackground* background, const ToolheadPrint* toolhead,
+                        const PluckHints& hints) {
     PluckReading out;
     if (samples.size() < 4 || !(sample_rate > 0.0f) || !(target_hz > 0.0f)) {
         return out;
@@ -822,6 +830,26 @@ PluckReading read_pluck(const std::vector<AccelSample>& samples, float sample_ra
         spdlog::debug("[PluckEngine] {:.2f} Hz dies faster than twice it: no belt's tone", fk);
         return out;
     }
+    if (alt == 0.0f && hints.prev_hz > 0.0f) {
+        // The ring times can't tell, or nearly: the octave nearer the belt's last reading.
+        auto score = [&](float f) {
+            return std::log1p(line_snr(f)) + std::log1p(line_snr(2.0f * f));
+        };
+        const float edge = 2.0f * s.step_hz;
+        for (const float at : {fk / 2.0f, 2.0f * fk}) {
+            if (at < band_lo + edge || at > band_hi - edge) {
+                continue;
+            }
+            const float c = interpolate_peak(s, near_step(s, at, 0.6f));
+            const bool fits = c < fk ? harmonic(c) != -1 : harmonic(fk) != 1;
+            if (fits && !guarded(c, false) && line_snr(c) >= weak && line_snr(2.0f * c) >= weak &&
+                score(c) >= score(fk) - kOctaveTie &&
+                std::fabs(std::log(c / hints.prev_hz)) < std::fabs(std::log(fk / hints.prev_hz))) {
+                alt = c;
+                break;
+            }
+        }
+    }
     if (alt != 0.0f) {
         spdlog::debug("[PluckEngine] octave: {:.2f} Hz read as {:.2f} Hz", fk, alt);
         best = climb(s.power, s.index(alt), climb_steps);
@@ -835,10 +863,11 @@ PluckReading read_pluck(const std::vector<AccelSample>& samples, float sample_ra
     out.twice_db = db(s2);
 
     // A knock rings the toolhead or the frame at a line that dies fast, with only its
-    // click at twice it; a plucked belt's pull stands within kPullGapDb of its tone.
+    // click at twice it; a plucked belt's pull stands within the knock gap of its tone
+    // (hints.pull_gap_db: kPullGapDb, or wider where the session's own plucks pull weakly).
     // Twice the tone on a toolhead line says nothing about a pull.
     const bool pull = !guarded(s.freq(k2), true) && out.twice_db >= kWeakDb &&
-                      out.tone_db < out.twice_db + kPullGapDb;
+                      out.tone_db < out.twice_db + hints.pull_gap_db;
     // A tau of 0 is no ring time read, not a fast one.
     const float tau = timed ? halves.tau(s.freq(best)) : 0.0f;
     out.knock = tau > 0.0f && out.tone_db >= kStrongDb && !pull && tau < kKnockTauS;

@@ -1460,7 +1460,7 @@ def _add_cpp_enums(schema: dict[str, Any]) -> None:
         ],
         "icon_size": ["xs", "sm", "md", "lg", "xl"],
         "icon_position": ["left", "right", "top", "bottom"],
-        "icon_fit": ["auto"],
+        "icon_fit": ["auto", "icon"],
         "button_layout": ["row", "column"],
         "button_label_align": ["start", "center"],
         "spinner_size": ["xs", "sm", "md", "lg"],

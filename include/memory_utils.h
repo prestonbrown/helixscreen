@@ -381,6 +381,16 @@ inline constexpr size_t kResonanceLowRamWarnMb = 200;
 // total RAM, decides it: the AD5M has less RAM than the CC1 but has swap.
 inline constexpr size_t kResonanceMinHeadroomMb = 64;
 
+// Belt Tension's pluck mode holds about 1 MB at its peak (one 512 KB transform while a
+// pluck is read, the stream's buffers and the spectrum). It refuses to start with less
+// than this free, so a board near its limit is not pushed over it.
+inline constexpr size_t kPluckMinHeadroomMb = 16;
+
+/// Whether the pluck mode may start. Unreadable memory info (total 0) never blocks.
+inline bool pluck_memory_ok(const MemoryInfo& mem) {
+    return mem.total_kb == 0 || mem.headroom_mb() >= kPluckMinHeadroomMb;
+}
+
 enum class ResonanceMemory {
     OK,     ///< enough memory; start without asking
     WARN,   ///< small board; ask before starting

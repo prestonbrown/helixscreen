@@ -15,6 +15,7 @@
 #include "../../include/pluck_onsets.h"
 #include "belt_test_signals.h"
 
+#include <algorithm>
 #include <cmath>
 #include <fstream>
 #include <sstream>
@@ -86,6 +87,7 @@ BeltListenSession voron_session() {
 struct Pluck {
     float at_s;
     float freq_hz;
+    float twice_amplitude = 40.0f;
 };
 std::vector<AccelSample> synthetic(float seconds, const std::vector<Pluck>& plucks, float rate) {
     test::Hiss rng;
@@ -99,7 +101,7 @@ std::vector<AccelSample> synthetic(float seconds, const std::vector<Pluck>& pluc
             const float u = t - p.at_s;
             const float w = 2.0f * static_cast<float>(M_PI) * p.freq_hz * u;
             out[i].y += 60.0f * std::exp(-u / 0.4f) * std::sin(w) +
-                        40.0f * std::exp(-u / 0.2f) * std::sin(2.0f * w);
+                        p.twice_amplitude * std::exp(-u / 0.2f) * std::sin(2.0f * w);
         }
     }
     return out;
@@ -138,7 +140,7 @@ TEST_CASE("PluckOnsets finds each pluck where it starts, once", "[belt_tension][
 }
 
 TEST_CASE("BeltListenSession reads each pluck of both belts once, at its tone",
-          "[belt_tension][belt_listen]") {
+          "[belt_tension][belt_listen][slow]") {
     // A phone microphone heard belt A ring at 78 Hz; B rings about 2 Hz above it.
     struct Belt {
         const char* prefix;
@@ -163,11 +165,99 @@ TEST_CASE("BeltListenSession reads each pluck of both belts once, at its tone",
     }
     CHECK(s.accepted_count() == 6);
     CHECK(s.may_advance());
-    CHECK(s.median_hz() == Catch::Approx(belt.median_hz).margin(0.5f));
+    CHECK(s.reading().frequency_hz == Catch::Approx(belt.median_hz).margin(0.5f));
+}
+
+TEST_CASE("BeltListenSession reads the 2026-11-30 plucks as Chordata itself does",
+          "[belt_tension][belt_listen][slow]") {
+    // Chordata's own engine (chordata_belts.analyse, HydrateFrequently/Chordata at
+    // 70c04a0) on the same clips at the same 110 Hz target, pluck by pluck. Its fit of
+    // the lines beside a toolhead line (_refine) is not ported, which moves a few
+    // plucks by up to half a hertz; the readings agree within 0.2 Hz.
+    struct Belt {
+        const char* prefix;
+        std::vector<float> chordata; ///< each pluck, 0 where Chordata left it out
+        float chordata_reading;
+        float other_hz;
+    };
+    const Belt belt =
+        GENERATE(Belt{"a_pluck_", {79.68f, 78.73f, 78.57f, 78.80f, 78.92f, 79.36f}, 79.0f, 0.0f},
+                 // Chordata leaves B's first pluck out: the other belt (A) ringing along.
+                 Belt{"b_pluck_", {0.0f, 81.41f, 81.73f, 81.61f, 81.10f, 81.51f}, 81.47f, 79.08f});
+    INFO("belt " << belt.prefix);
+    std::vector<std::string> clips;
+    for (int i = 1; i <= 6; ++i) {
+        clips.push_back(std::string(belt.prefix) + std::to_string(i) + ".csv");
+    }
+    clips.push_back("quiet.csv");
+    auto s = voron_session();
+    s.set_other_belt(belt.other_hz);
+    const auto events = play(s, stream_of(clips));
+    REQUIRE(events.size() == belt.chordata.size());
+    const SeriesReading r = s.reading();
+    REQUIRE(r.verdict == SeriesVerdict::GOOD);
+    for (size_t i = 0; i < events.size(); ++i) {
+        INFO("pluck " << i + 1 << ": ours " << events[i].frequency_hz << ", Chordata "
+                      << belt.chordata[i]);
+        CHECK(events[i].accepted);
+        if (belt.chordata[i] > 0.0f) {
+            CHECK(std::fabs(events[i].frequency_hz - belt.chordata[i]) < 0.6f);
+            CHECK(r.drops[i] != SeriesDrop::OTHER_BELT);
+        } else {
+            CHECK(r.drops[i] == SeriesDrop::OTHER_BELT);
+        }
+    }
+    CHECK(r.frequency_hz == Catch::Approx(belt.chordata_reading).margin(0.2f));
+}
+
+TEST_CASE("BeltListenSession leaves a double knock out of belt A's reading",
+          "[belt_tension][belt_listen][slow]") {
+    // knock_4 is two knocks 0.3 s apart, inside the dead time: one window, and the
+    // engine reads it as a clear tone. Only the series shows it is no reading of A.
+    auto s = voron_session();
+    const auto events =
+        play(s, stream_of({"a_pluck_1.csv", "a_pluck_2.csv", "a_pluck_3.csv", "knock_4.csv",
+                           "a_pluck_4.csv", "a_pluck_5.csv", "a_pluck_6.csv", "quiet.csv"}));
+    REQUIRE(events.size() == 7);
+    REQUIRE(events[3].accepted);
+    CHECK(events[3].frequency_hz > 84.0f);
+    const SeriesReading r = s.reading();
+    REQUIRE(r.verdict == SeriesVerdict::GOOD);
+    REQUIRE(r.drops.size() == 7);
+    CHECK(r.drops[3] == SeriesDrop::APART);
+    CHECK(r.frequency_hz > 78.0f);
+    CHECK(r.frequency_hz < 80.0f);
+}
+
+TEST_CASE("BeltListenSession widens the knock gap for plucks that pull weakly",
+          "[belt_tension][belt_listen][slow]") {
+    const float rate = 3105.0f;
+    BeltListenSession s(100.0f, rate);
+    REQUIRE(s.learn_background(synthetic(2.0f, {}, rate)));
+    std::vector<Pluck> plucks;
+    for (int i = 0; i < 6; ++i) {
+        plucks.push_back({1.0f + static_cast<float>(i), 88.0f, 60.0f});
+    }
+    const auto events = play(s, synthetic(8.0f, plucks, rate));
+    REQUIRE(events.size() == 6);
+    std::vector<float> gaps;
+    for (const auto& e : events) {
+        REQUIRE(e.accepted);
+        gaps.push_back(e.tone_db - e.twice_db);
+        INFO("gap " << gaps.back() << " dB");
+    }
+    REQUIRE(gaps.size() >= BeltListenSession::kGapMinPlucks);
+    std::sort(gaps.begin(), gaps.end());
+    const float median = 0.5f * (gaps[2] + gaps[3]);
+    REQUIRE(median + BeltListenSession::kGapOverMedianDb > kPullGapDb);
+    REQUIRE(gaps.back() <= kPullGapDb);
+    CHECK(s.pull_gap_db() == Catch::Approx(median + BeltListenSession::kGapOverMedianDb));
+    s.reset();
+    CHECK(s.pull_gap_db() == kPullGapDb);
 }
 
 TEST_CASE("BeltListenSession refuses toolhead taps and frame knocks",
-          "[belt_tension][belt_listen]") {
+          "[belt_tension][belt_listen][slow]") {
     auto s = voron_session();
     const auto events = play(s, stream_of({"tap_1.csv", "tap_2.csv", "tap_3.csv", "tap_4.csv",
                                            "knock_1.csv", "knock_2.csv", "knock_3.csv"}));
@@ -180,7 +270,8 @@ TEST_CASE("BeltListenSession refuses toolhead taps and frame knocks",
     CHECK(s.rejected_count() == 7);
 }
 
-TEST_CASE("BeltListenSession hears no pluck with the fans at full", "[belt_tension][belt_listen]") {
+TEST_CASE("BeltListenSession hears no pluck with the fans at full",
+          "[belt_tension][belt_listen][slow]") {
     auto s = voron_session();
     CHECK(play(s, load("fans_full.csv")).empty());
 }
@@ -243,12 +334,12 @@ TEST_CASE("BeltListenSession refuses a quiet recording shorter than a window",
     CHECK_FALSE(s.background().valid());
 }
 
-TEST_CASE("BeltListenSession reset forgets the plucks", "[belt_tension][belt_listen]") {
+TEST_CASE("BeltListenSession reset forgets the plucks", "[belt_tension][belt_listen][slow]") {
     auto s = voron_session();
     play(s, stream_of({"a_pluck_1.csv", "a_pluck_2.csv"}));
     REQUIRE(s.accepted_count() == 2);
     s.reset();
     CHECK(s.accepted_count() == 0);
     CHECK(s.rejected_count() == 0);
-    CHECK(s.median_hz() == 0.0f);
+    CHECK(s.reading().verdict == SeriesVerdict::AGAIN);
 }

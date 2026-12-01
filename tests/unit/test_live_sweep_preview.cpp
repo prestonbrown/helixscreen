@@ -45,6 +45,7 @@ SweepSynthSpec spec_for(SweepPlan plan) {
 }
 
 LiveSweepTarget target_for(SweepPlan plan) {
+    // FIXED_TMP_OK: read-only input: nothing listens at this socket
     return LiveSweepTarget{"/tmp/k.sock", "adxl345", plan};
 }
 

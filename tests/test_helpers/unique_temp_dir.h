@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <string>
+#include <system_error>
 #include <unistd.h>
 
 namespace helix::test {
@@ -47,5 +48,34 @@ inline int staging_files_beside(const std::string& path) {
 inline std::string unique_temp_file(const std::string& prefix, const std::string& ext) {
     return unique_temp_dir(prefix) + "." + ext;
 }
+
+/// A scratch directory of this process's own, made on construction and removed
+/// with everything in it on destruction, along the path a failed REQUIRE leaves.
+/// When the directory cannot be made its path still names no other process's,
+/// and the first write into it fails where the case sees it.
+class ScopedTempDir {
+  public:
+    explicit ScopedTempDir(const std::string& prefix) : path_(unique_temp_dir(prefix)) {
+        std::error_code ec;
+        std::filesystem::create_directories(path_, ec);
+    }
+    ScopedTempDir(const ScopedTempDir&) = delete;
+    ScopedTempDir& operator=(const ScopedTempDir&) = delete;
+    ~ScopedTempDir() {
+        std::error_code ec;
+        std::filesystem::remove_all(path_, ec);
+    }
+    const std::string& path() const {
+        return path_;
+    }
+    /// A path inside the directory. Nothing is made at it: file("a/b.json")
+    /// names a file whose parent the code under test has to create.
+    std::string file(const std::string& name) const {
+        return path_ + "/" + name;
+    }
+
+  private:
+    std::string path_;
+};
 
 } // namespace helix::test
