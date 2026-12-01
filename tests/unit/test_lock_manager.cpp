@@ -6,6 +6,7 @@
 #include "system/sha256_util.h"
 
 #include <utility>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -68,6 +69,40 @@ TEST_CASE("LockManager: the same PIN stored twice gives two hashes, each verifyi
     CHECK(first.rfind("pbkdf2-sha512$", 0) == 0);
     CHECK(first != second); // a salt of its own
     CHECK(first.find(helix::sha256_hex("1234")) == std::string::npos);
+}
+
+TEST_CASE("LockManager: every stored PIN record carries its own random 16-byte salt", "[lock]") {
+    LockManagerFakeClock clock;
+    auto& mgr = helix::LockManager::instance();
+
+    // pbkdf2-sha512$<iters>$<32 hex salt>$<hex key>
+    struct Record {
+        std::string salt;
+        std::string key;
+    };
+    const auto parse = [](const std::string& record) {
+        std::vector<std::string> parts;
+        size_t from = 0;
+        for (size_t at; (at = record.find('$', from)) != std::string::npos; from = at + 1) {
+            parts.push_back(record.substr(from, at - from));
+        }
+        parts.push_back(record.substr(from));
+        REQUIRE(parts.size() == 4);
+        return Record{parts[2], parts[3]};
+    };
+
+    REQUIRE(mgr.set_pin("1234"));
+    const Record first = parse(LockManagerTestAccess::pin_hash(mgr));
+    REQUIRE(mgr.set_pin("1234"));
+    const Record second = parse(LockManagerTestAccess::pin_hash(mgr));
+
+    for (const Record* r : {&first, &second}) {
+        CHECK(r->salt.size() == 32);
+        CHECK(r->salt.find_first_not_of("0123456789abcdef") == std::string::npos);
+        CHECK(r->salt != std::string(32, '0'));
+    }
+    CHECK(first.salt != second.salt);
+    CHECK(first.key != second.key);
 }
 
 TEST_CASE("LockManager: the PIN key is PBKDF2-HMAC-SHA512", "[lock]") {
