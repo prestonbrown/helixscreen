@@ -17,6 +17,7 @@
 #include "core/update_queue.h"
 #include "display_manager.h"
 #include "display_wake_request.h"
+#include "lock_manager.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
 #include "printer_cache_registry.h"
@@ -436,6 +437,30 @@ TEST_CASE_METHOD(RemoteScreenFixture, "service: firmware-provided screen never s
 
 namespace {
 
+/// Pairs a browser with the running service the way the page does, with the code on the
+/// display; the new token.
+std::string pair_browser() {
+    auto& svc = RemoteScreenService::instance();
+    const std::string code = RemoteScreenSettingsManager::instance().get_pair_code();
+    REQUIRE(code.size() == 6);
+    // A code pairs only while it is on the display: stand in for the Screen
+    // Sharing page's code row, and let the housekeeping tick see it.
+    lv_obj_t* code_row = lv_obj_create(lv_screen_active());
+    lv_obj_set_size(code_row, 40, 20);
+    lv_obj_update_layout(code_row);
+    helix::ui::mark_screen_secret(code_row);
+    svc.housekeeping_tick(std::chrono::steady_clock::now());
+    auto r = helix::test::raw_http(svc.port(), "POST", "/pair",
+                                   {{"Content-Type", "application/json"}, {"X-Helix-Touch", "1"}},
+                                   "{\"code\":\"" + code + "\"}");
+    lv_obj_delete(code_row);
+    svc.housekeeping_tick(std::chrono::steady_clock::now());
+    REQUIRE(r.status == 200);
+    const std::string token = nlohmann::json::parse(r.body, nullptr, false).value("token", "");
+    REQUIRE(token.size() == 32);
+    return token;
+}
+
 /// The service with sharing and control on, facing the LAN, a browser paired, and
 /// the store holding a frame the size of the test display.
 struct TouchFixture : RemoteScreenFixture {
@@ -464,22 +489,7 @@ struct TouchFixture : RemoteScreenFixture {
         svc.store()->note_request();
         svc.store()->on_frame(f);
 
-        const std::string code = m.get_pair_code();
-        REQUIRE(code.size() == 6);
-        // A code pairs only while it is on the display: stand in for the Screen
-        // Sharing page's code row, and let the housekeeping tick see it.
-        lv_obj_t* code_row = lv_obj_create(lv_screen_active());
-        lv_obj_set_size(code_row, 40, 20);
-        lv_obj_update_layout(code_row);
-        helix::ui::mark_screen_secret(code_row);
-        svc.housekeeping_tick(std::chrono::steady_clock::now());
-        auto r = helix::test::raw_http(svc.port(), "POST", "/pair", json_headers(),
-                                       "{\"code\":\"" + code + "\"}");
-        lv_obj_delete(code_row);
-        svc.housekeeping_tick(std::chrono::steady_clock::now());
-        REQUIRE(r.status == 200);
-        token = nlohmann::json::parse(r.body, nullptr, false).value("token", "");
-        REQUIRE(token.size() == 32);
+        token = pair_browser();
     }
 
     static std::vector<std::pair<std::string, std::string>> json_headers() {
@@ -811,4 +821,99 @@ TEST_CASE_METHOD(RemoteScreenFixture,
     sync_remote_screen_webcam(api, MoonrakerLocality::Remote);
     helix::ui::UpdateQueue::instance().drain();
     CHECK(listed() == 1);
+}
+
+// ---------------------------------------------------------------------------
+// Web Setup's lock PIN across the service's own lifecycle
+// ---------------------------------------------------------------------------
+
+namespace {
+
+/// A Web Setup API request from a client thread while this thread runs the UI thread's
+/// queue, which answers it; the status and the body's reason.
+std::pair<int, std::string> setup_request(const char* method, const std::string& path,
+                                          const std::string& token, const std::string& body = "") {
+    std::vector<std::pair<std::string, std::string>> h = {{"X-Helix-Pair", token}};
+    if (std::string(method) == "POST") {
+        h.push_back({"Content-Type", "application/json"});
+        h.push_back({"X-Helix-Touch", "1"});
+    }
+    std::atomic<bool> done{false};
+    helix::test::RawHttpReply reply;
+    const int port = RemoteScreenService::instance().port();
+    std::thread client([&] {
+        reply = helix::test::raw_http(port, method, path, h, body);
+        done = true;
+    });
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    while (!done.load() && std::chrono::steady_clock::now() < deadline) {
+        helix::ui::UpdateQueue::instance().drain();
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    client.join();
+    const auto j = nlohmann::json::parse(reply.body, nullptr, false);
+    return {reply.status, j.is_object() ? j.value("reason", "") : ""};
+}
+
+/// A lock PIN set for the case, removed after it.
+struct LockPin {
+    explicit LockPin(const std::string& pin) {
+        REQUIRE(LockManager::instance().set_pin(pin));
+    }
+    ~LockPin() {
+        LockManager::instance().remove_pin();
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(RemoteScreenFixture,
+                 "service: a server stop and Forget Paired Browsers end Web Setup's PIN unlocks",
+                 "[remote_screen][web_setup][web_pin]") {
+    auto& svc = RemoteScreenService::instance();
+    auto& m = RemoteScreenSettingsManager::instance();
+    // Enough paired browsers to spend every wrong PIN the gate allows per minute.
+    std::vector<std::string> tokens;
+    for (int i = 0; i < 5; ++i) {
+        tokens.push_back(std::string(31, 'a') + static_cast<char>('0' + i));
+    }
+    Config::get_instance()->set<nlohmann::json>("/remote_screen/paired_tokens", tokens);
+    svc.init(nullptr);
+    m.set_enabled(true);
+    REQUIRE(svc.running());
+    helix::ui::UpdateQueue::instance().drain();
+    LockPin pin("2468");
+    const std::string right = R"({"pin":"2468"})";
+
+    CHECK(setup_request("GET", "/setup/api/layout", tokens[0]) ==
+          std::make_pair(401, std::string("pin_required")));
+    REQUIRE(setup_request("POST", "/setup/api/unlock", tokens[0], right).first == 200);
+    REQUIRE(setup_request("GET", "/setup/api/layout", tokens[0]).first == 200);
+
+    SECTION("a server stop") {
+        m.set_enabled(false);
+        m.set_enabled(true);
+        REQUIRE(svc.running());
+        // Still paired, no longer unlocked.
+        CHECK(setup_request("GET", "/setup/api/layout", tokens[0]) ==
+              std::make_pair(401, std::string("pin_required")));
+    }
+    SECTION("Forget Paired Browsers") {
+        // Spend the wrong PINs every browser together may try this minute.
+        for (int t = 1; t < 5; ++t) {
+            for (int i = 0; i < 5; ++i) {
+                REQUIRE(setup_request("POST", "/setup/api/unlock", tokens[t], R"({"pin":"0000"})")
+                            .first == 401);
+            }
+        }
+        REQUIRE(setup_request("POST", "/setup/api/unlock", tokens[0], right).first == 429);
+        m.forget_paired_browsers();
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK(setup_request("GET", "/setup/api/layout", tokens[0]).first == 401);
+        // A browser paired after it starts over: no unlock, and no count held against it.
+        const std::string fresh = pair_browser();
+        CHECK(setup_request("GET", "/setup/api/layout", fresh) ==
+              std::make_pair(401, std::string("pin_required")));
+        CHECK(setup_request("POST", "/setup/api/unlock", fresh, right).first == 200);
+    }
 }
