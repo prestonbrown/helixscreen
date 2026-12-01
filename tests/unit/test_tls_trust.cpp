@@ -28,6 +28,7 @@
 #include <sys/socket.h>
 #include <thread>
 #include <unistd.h>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -435,11 +436,19 @@ namespace {
 using helix::tls::FailureKind;
 using helix::tls::TransferFailure;
 
+/// What a RawServer does to a connection once its reply is written.
+enum class AfterReply {
+    Close,  ///< close it at once
+    Stall,  ///< keep it open and silent until the server is destroyed
+    EndBody ///< end the stream (FIN, no reset over the unread request) and keep it
+};
+
 /// A loopback TCP server that writes `reply` to each connection as soon as it is
-/// accepted and closes it, without reading or speaking TLS.
+/// accepted, without reading or speaking TLS, then does `after` to it.
 class RawServer {
   public:
-    explicit RawServer(std::string reply) : reply_(std::move(reply)) {
+    explicit RawServer(std::string reply, AfterReply after = AfterReply::Close)
+        : reply_(std::move(reply)), after_(after) {
         fd_ = socket(AF_INET, SOCK_STREAM, 0);
         sockaddr_in addr{};
         addr.sin_family = AF_INET;
@@ -456,13 +465,21 @@ class RawServer {
                     continue;
                 const int c = accept(fd_, nullptr, nullptr);
                 (void)!write(c, reply_.data(), reply_.size());
-                close(c);
+                if (after_ == AfterReply::Close) {
+                    close(c);
+                    continue;
+                }
+                if (after_ == AfterReply::EndBody)
+                    shutdown(c, SHUT_WR);
+                held_.push_back(c);
             }
         });
     }
     ~RawServer() {
         stop_ = true;
         thread_.join();
+        for (const int c : held_)
+            close(c);
         close(fd_);
     }
     std::string url(const std::string& scheme, const std::string& path) const {
@@ -471,6 +488,8 @@ class RawServer {
 
   private:
     std::string reply_;
+    AfterReply after_;
+    std::vector<int> held_; ///< touched only by thread_ until it is joined
     int fd_ = -1;
     int port_ = 0;
     std::atomic<bool> stop_{false};
@@ -693,6 +712,66 @@ TEST_CASE("libhv reserves no body for a response that streams through http_cb", 
     CHECK(resp.body.capacity() < 4096);
 }
 
+// ============================================================================
+// Body limit: a response body is never held past the request's limit (#2239)
+// ============================================================================
+
+namespace {
+
+constexpr size_t kBodyLimit = 10;
+
+/// trusted_request() of `url` with kBodyLimit. A server that stalls fails it with
+/// Timeout after one second, never TooLarge.
+HttpResponsePtr limited_get(const std::string& url, TransferFailure& failure) {
+    auto req = std::make_shared<HttpRequest>();
+    req->method = HTTP_GET;
+    req->url = url;
+    req->timeout = 1;
+    return detail::trusted_request(req, nullptr, &failure, kBodyLimit);
+}
+
+} // namespace
+
+TEST_CASE("trusted_request refuses a body over its limit", "[tls][transfer_failure][2239]") {
+    // Each server sends the part of a response that passes the limit and then stalls with
+    // the connection open, so only a refusal made at that part ends the request.
+    std::string reply;
+    SECTION("a Content-Length over the limit, before any of its body") {
+        reply = "HTTP/1.1 200 OK\r\nContent-Length: 11\r\n\r\n";
+    }
+    SECTION("a chunk that takes a chunked body past the limit, before its bytes") {
+        reply = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n6\r\n012345\r\n5\r\n";
+    }
+    SECTION("a body with no declared length that grows past the limit") {
+        reply = "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n0123456789A";
+    }
+    RawServer server(reply, AfterReply::Stall);
+    TransferFailure failure;
+    CHECK_FALSE(limited_get(server.url("http", "/big"), failure));
+    CHECK(failure.kind == FailureKind::TooLarge);
+    CHECK(failure.http_status == 200);
+}
+
+TEST_CASE("trusted_request keeps a body of exactly its limit", "[tls][transfer_failure][2239]") {
+    std::string reply;
+    SECTION("declared by Content-Length") {
+        reply = "HTTP/1.1 200 OK\r\nContent-Length: 10\r\nConnection: close\r\n\r\n0123456789";
+    }
+    SECTION("in chunks") {
+        reply = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n"
+                "6\r\n012345\r\n4\r\n6789\r\n0\r\n\r\n";
+    }
+    SECTION("ended by the connection closing") {
+        reply = "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n0123456789";
+    }
+    RawServer server(reply, AfterReply::EndBody);
+    TransferFailure failure;
+    const auto resp = limited_get(server.url("http", "/exact"), failure);
+    REQUIRE(resp);
+    CHECK(resp->body == "0123456789");
+    CHECK(failure.kind == FailureKind::None);
+}
+
 TEST_CASE("classify_send_failure separates the connection stages", "[tls][transfer_failure]") {
     using detail::classify_send_failure;
     using detail::SendTrace;
@@ -734,6 +813,7 @@ TEST_CASE("failure_kind_name gives every kind a fixed token", "[tls][transfer_fa
     CHECK(std::string(failure_kind_name(FailureKind::NoResponse)) == "no_response");
     CHECK(std::string(failure_kind_name(FailureKind::ShortBody)) == "short_body");
     CHECK(std::string(failure_kind_name(FailureKind::EmptyBody)) == "empty_body");
+    CHECK(std::string(failure_kind_name(FailureKind::TooLarge)) == "too_large");
     CHECK(std::string(failure_kind_name(FailureKind::Redirect)) == "redirect");
     CHECK(std::string(failure_kind_name(FailureKind::FileOpen)) == "file_open");
     CHECK(std::string(failure_kind_name(FailureKind::FileWrite)) == "file_write");

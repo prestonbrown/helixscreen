@@ -108,6 +108,17 @@ constexpr const char* kGithubReleasesUrl =
 /// HTTP request timeout in seconds
 constexpr int kHttpTimeoutSeconds = 30;
 
+/// The largest body each update-check fetch reads. A response that declares or sends more is
+/// refused as a failed fetch, so a hostile or broken server never has the device buffer it.
+/// A channel manifest: the limit helix-verify holds a channel manifest to.
+constexpr size_t kMaxReleaseManifestBytes = 4u << 20;
+/// GitHub's releases/latest answer: one release, about 70 KB.
+constexpr size_t kMaxGithubReleaseBytes = 1u << 20;
+/// GitHub's releases list: a page of 30 releases with their notes, about 2.6 MB.
+constexpr size_t kMaxGithubReleaseListBytes = 8u << 20;
+/// CHANGELOG.md: about 1 MB, growing with each release.
+constexpr size_t kMaxChangelogBytes = 8u << 20;
+
 /// How long the download worker waits for the LVGL thread to run the queued
 /// restart before doing it itself. Must comfortably exceed one main-loop tick;
 /// the only thing it guards against is a main loop that is no longer running.
@@ -120,13 +131,14 @@ constexpr int kRestartMarshalTimeoutMs = 5000;
 /// helix::tls::trusted_request(), which verifies our servers' certificates.
 ///
 /// Returns {status_code, body}. A status_code of 0 means transport failure
-/// (DNS, connection, TLS, JNI) and body carries a short error message.
-static std::pair<int, std::string> do_http_get(const std::string& url,
+/// (DNS, connection, TLS, JNI) or a body over @p max_bytes; the body is then empty
+/// everywhere but Android, where it carries a short error message.
+static std::pair<int, std::string> do_http_get(const std::string& url, size_t max_bytes,
                                                const std::string& accept = "") {
     const std::string ua = HELIX_USER_AGENT;
 
 #ifdef __ANDROID__
-    return helix::android::https_get(url, ua, accept, kHttpTimeoutSeconds);
+    return helix::android::https_get(url, ua, accept, kHttpTimeoutSeconds, max_bytes);
 #else
     auto req = std::make_shared<HttpRequest>();
     req->method = HTTP_GET;
@@ -136,7 +148,7 @@ static std::pair<int, std::string> do_http_get(const std::string& url,
     if (!accept.empty()) {
         req->headers["Accept"] = accept;
     }
-    auto resp = helix::tls::trusted_request(req);
+    auto resp = helix::tls::trusted_request(req, nullptr, max_bytes);
     if (!resp) {
         return {0, ""};
     }
@@ -332,7 +344,7 @@ std::string fetch_changelog_for_version(const std::string& version) {
         "https://raw.githubusercontent.com/prestonbrown/helixscreen/main/CHANGELOG.md";
 
     spdlog::debug("[UpdateChecker] Fetching CHANGELOG.md for v{}", version);
-    auto [status, body] = do_http_get(url);
+    auto [status, body] = do_http_get(url, kMaxChangelogBytes);
 
     if (status != 200) {
         spdlog::debug("[UpdateChecker] CHANGELOG.md fetch failed (HTTP {})", status);
@@ -4093,7 +4105,7 @@ bool UpdateChecker::fetch_r2_manifest(const std::string& channel, ReleaseInfo& i
     std::string manifest_url = base + "/" + channel + "/manifest.json";
 
     spdlog::debug("[UpdateChecker] Requesting R2 manifest: {}", manifest_url);
-    auto [status, body] = do_http_get(manifest_url);
+    auto [status, body] = do_http_get(manifest_url, kMaxReleaseManifestBytes);
 
     if (cancelled_)
         return false;
@@ -4128,7 +4140,8 @@ bool UpdateChecker::fetch_stable_release(ReleaseInfo& info, std::string& error) 
     error.clear();
 
     spdlog::debug("[UpdateChecker] Requesting: {}", kGithubApiUrl);
-    auto [status, body] = do_http_get(kGithubApiUrl, "application/vnd.github.v3+json");
+    auto [status, body] =
+        do_http_get(kGithubApiUrl, kMaxGithubReleaseBytes, "application/vnd.github.v3+json");
 
     if (cancelled_)
         return false;
@@ -4195,7 +4208,8 @@ bool UpdateChecker::fetch_beta_line_release(ReleaseInfo& info, std::string& erro
     error.clear();
 
     spdlog::debug("[UpdateChecker] Requesting (beta): {}", kGithubReleasesUrl);
-    auto [status, body] = do_http_get(kGithubReleasesUrl, "application/vnd.github.v3+json");
+    auto [status, body] = do_http_get(kGithubReleasesUrl, kMaxGithubReleaseListBytes,
+                                      "application/vnd.github.v3+json");
 
     if (cancelled_)
         return false;
@@ -4233,7 +4247,7 @@ bool UpdateChecker::fetch_dev_release(ReleaseInfo& info, std::string& error) {
         std::string manifest_url = dev_url + "manifest.json";
 
         spdlog::debug("[UpdateChecker] Requesting (dev): {}", manifest_url);
-        auto [status, body] = do_http_get(manifest_url);
+        auto [status, body] = do_http_get(manifest_url, kMaxReleaseManifestBytes);
 
         if (cancelled_)
             return false;

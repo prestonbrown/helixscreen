@@ -130,6 +130,31 @@ void set_failure(TransferFailure* failure, FailureKind kind, int code, const Htt
     failure->http_status = http_status;
 }
 
+/// Has @p req keep its response body only up to @p max_bytes. A Content-Length or chunk
+/// size that would pass the limit, or body bytes that do, set @p too_large and cancel the
+/// request, which libhv checks before each receive. Counting from the body itself starts
+/// over with each response libhv parses: a redirect hop's, or a retry's.
+void limit_body(HttpRequest& req, size_t max_bytes, bool& too_large) {
+    HttpRequest* const request = &req;
+    req.http_cb = [request, max_bytes, &too_large](HttpMessage* resp, http_parser_state state,
+                                                   const char* data, size_t size) {
+        size_t incoming = 0;
+        if (state == HP_HEADERS_COMPLETE)
+            incoming = resp->content_length;
+        else if (state == HP_CHUNK_HEADER || (state == HP_BODY && data))
+            incoming = size;
+        if (too_large || incoming > max_bytes - resp->body.size()) {
+            too_large = true;
+            request->Cancel();
+            // libhv reserved room for the declared size before asking.
+            std::string().swap(resp->body);
+            return;
+        }
+        if (state == HP_BODY && data)
+            resp->body.append(data, size);
+    };
+}
+
 } // namespace
 
 CaStore find_ca_store(const std::vector<std::string>& system_files,
@@ -208,6 +233,8 @@ const char* failure_kind_name(FailureKind kind) {
         return "short_body";
     case FailureKind::EmptyBody:
         return "empty_body";
+    case FailureKind::TooLarge:
+        return "too_large";
     case FailureKind::Redirect:
         return "redirect";
     case FailureKind::FileOpen:
@@ -261,12 +288,15 @@ std::string resolve_location(const std::string& current_url, const std::string& 
     return origin + path.substr(0, path.rfind('/') + 1) + location;
 }
 
-HttpResponsePtr trusted_request(const HttpRequestPtr& req, void* ssl_ctx,
-                                TransferFailure* failure) {
+HttpResponsePtr trusted_request(const HttpRequestPtr& req, void* ssl_ctx, TransferFailure* failure,
+                                size_t max_body_bytes) {
     // libhv follows a redirect on a fresh default client, which would drop the
     // verifying context, so redirects are followed here instead.
     constexpr int kMaxRedirects = 5;
     req->redirect = false;
+    bool too_large = false;
+    if (max_body_bytes != kNoBodyLimit)
+        limit_body(*req, max_body_bytes, too_large);
     auto resp = std::make_shared<HttpResponse>();
     for (int hop = 0; hop <= kMaxRedirects; ++hop) {
         hv::HttpClient cli;
@@ -277,6 +307,12 @@ HttpResponsePtr trusted_request(const HttpRequestPtr& req, void* ssl_ctx,
         {
             TraceScope scope(&trace);
             rc = cli.send(req.get(), resp.get());
+        }
+        if (too_large) {
+            spdlog::warn("[TLS] Refusing a response body over {} bytes from {}", max_body_bytes,
+                         req->host);
+            set_failure(failure, FailureKind::TooLarge, 0, *req, resp->status_code);
+            return nullptr;
         }
         if (rc != 0) {
             if (failure) {
@@ -339,8 +375,9 @@ void* trusted_ctx() {
 
 } // namespace
 
-HttpResponsePtr trusted_request(const HttpRequestPtr& req, TransferFailure* failure) {
-    return detail::trusted_request(req, trusted_ctx(), failure);
+HttpResponsePtr trusted_request(const HttpRequestPtr& req, TransferFailure* failure,
+                                size_t max_body_bytes) {
+    return detail::trusted_request(req, trusted_ctx(), failure, max_body_bytes);
 }
 
 size_t trusted_download(const std::string& url, const std::string& path,

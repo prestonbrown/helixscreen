@@ -55,6 +55,7 @@ enum class FailureKind {
     NoResponse,   ///< the connection closed before a status line arrived
     ShortBody,    ///< the body ended before its Content-Length
     EmptyBody,    ///< a 200 response with no body at all
+    TooLarge,     ///< the body is larger than the request's limit
     Redirect,     ///< a redirect that downgrades to http, or too many of them
     FileOpen,     ///< the staging file could not be created
     FileWrite,    ///< writing the staging file failed (ENOSPC, EIO)
@@ -76,11 +77,20 @@ struct TransferFailure {
     std::string host;
 };
 
+/// The body limit of a request that keeps its whole body, however large.
+constexpr size_t kNoBodyLimit = SIZE_MAX;
+
 /// requests::request() for one of our own endpoints: the server certificate is
 /// verified, and redirects are followed on the same verifying context. Null on any
 /// transport or verification failure, with the reason in `failure` when given. With
 /// no CA store on the device it logs one warning and sends unverified.
-HttpResponsePtr trusted_request(const HttpRequestPtr& req, TransferFailure* failure = nullptr);
+///
+/// A response body over `max_body_bytes` is never held: a Content-Length or chunk size
+/// that declares more is refused before its body is read, and a body that grows past
+/// the limit ends the transfer. Either returns null with FailureKind::TooLarge. A
+/// limited request streams its body through `req->http_cb`, so it sets none of its own.
+HttpResponsePtr trusted_request(const HttpRequestPtr& req, TransferFailure* failure = nullptr,
+                                size_t max_body_bytes = kNoBodyLimit);
 
 /// requests::downloadFile() over trusted_request(). 0 on failure, with the reason in
 /// `failure` when given.
@@ -106,7 +116,8 @@ TransferFailure classify_send_failure(int rc, const SendTrace& trace, bool host_
 
 /// trusted_request() with an explicit context, for tests.
 HttpResponsePtr trusted_request(const HttpRequestPtr& req, void* ssl_ctx,
-                                TransferFailure* failure = nullptr);
+                                TransferFailure* failure = nullptr,
+                                size_t max_body_bytes = kNoBodyLimit);
 
 /// trusted_download() with an explicit context, for tests. @p retry_delay_ms is
 /// how long libhv waits before re-sending a request whose connection dropped.

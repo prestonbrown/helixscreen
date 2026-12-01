@@ -24,7 +24,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.util.Scanner;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
@@ -726,11 +726,16 @@ public class HelixActivity extends SDLActivity {
      * indistinguishable from having no network at all. Every body-read failure
      * is absorbed here and reported as an empty body, leaving the status intact.
      *
-     * @param conn    Connection whose response has already been read
-     * @param status  Status code from conn.getResponseCode()
-     * @return        Response body, or "" when there is none to read
+     * @param conn      Connection whose response has already been read
+     * @param status    Status code from conn.getResponseCode()
+     * @param maxBytes  Largest body read
+     * @return          Response body, "" when there is none to read, or null when
+     *                  its Content-Length or its bytes pass maxBytes
      */
-    private static String readResponseBody(HttpURLConnection conn, int status) {
+    private static String readResponseBody(HttpURLConnection conn, int status, int maxBytes) {
+        if (conn.getContentLengthLong() > maxBytes) {
+            return null;
+        }
         InputStream in = null;
         try {
             in = (status >= 200 && status < 400) ? conn.getInputStream() : conn.getErrorStream();
@@ -740,9 +745,17 @@ public class HelixActivity extends SDLActivity {
         if (in == null) {
             return "";
         }
-        try (Scanner s = new Scanner(in, "UTF-8")) {
-            s.useDelimiter("\\A");
-            return s.hasNext() ? s.next() : "";
+        try (InputStream body = in) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] chunk = new byte[16384];
+            int n;
+            while ((n = body.read(chunk)) != -1) {
+                if (n > maxBytes - out.size()) {
+                    return null;
+                }
+                out.write(chunk, 0, n);
+            }
+            return new String(out.toByteArray(), StandardCharsets.UTF_8);
         } catch (Exception e) {
             Log.w("HelixHTTPS", "response body read failed: " + e.getMessage());
             return "";
@@ -757,10 +770,12 @@ public class HelixActivity extends SDLActivity {
      * @param userAgent   User-Agent header value
      * @param accept      Accept header value (may be empty)
      * @param timeoutSec  Connection + read timeout in seconds
+     * @param maxBytes    Largest body read; a larger one, declared or received, fails
      * @return            "STATUS_CODE\nRESPONSE_BODY" on success,
      *                    "0\nERROR_MESSAGE" on failure
      */
-    public static String httpsGet(String url, String userAgent, String accept, int timeoutSec) {
+    public static String httpsGet(String url, String userAgent, String accept, int timeoutSec,
+                                  int maxBytes) {
         HttpURLConnection conn = null;
         try {
             conn = (HttpURLConnection) new URL(url).openConnection();
@@ -773,7 +788,12 @@ public class HelixActivity extends SDLActivity {
             }
 
             int status = conn.getResponseCode();
-            return status + "\n" + readResponseBody(conn, status);
+            String body = readResponseBody(conn, status, maxBytes);
+            if (body == null) {
+                Log.w("HelixHTTPS", "GET body over " + maxBytes + " bytes");
+                return "0\nresponse body over " + maxBytes + " bytes";
+            }
+            return status + "\n" + body;
         } catch (Exception e) {
             Log.w("HelixHTTPS", "GET failed: " + errorText(e));
             return "0\n" + errorText(e);
@@ -875,7 +895,8 @@ public class HelixActivity extends SDLActivity {
                 os.write(body);
             }
             int status = conn.getResponseCode();
-            return status + "\n" + readResponseBody(conn, status);
+            String reply = readResponseBody(conn, status, Integer.MAX_VALUE);
+            return status + "\n" + (reply == null ? "" : reply);
         } catch (Exception e) {
             Log.w("HelixHTTPS", "POST binary failed: " + errorText(e));
             return "0\n" + errorText(e);
