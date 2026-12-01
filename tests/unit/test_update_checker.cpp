@@ -4163,7 +4163,9 @@ TEST_CASE("UpdateChecker do_install refuses a worker whose download was cancelle
     REQUIRE(
         wait_until_true([&] { return !checker.download_in_flight(); }, std::chrono::seconds(5)));
     UpdateCheckerTestAccess::do_install_as(checker, live, tarball);
-    helix::ui::UpdateQueue::instance().drain();
+    // A worker's report is two hops on the queue: the worker's, then the
+    // subject update it defers. One pass leaves the second hop queued.
+    helix::ui::UpdateQueue::instance().drain_until_empty();
     REQUIRE(checker.get_download_status() == UpdateChecker::DownloadStatus::Error);
     REQUIRE(checker.get_download_error() == "Test mode never runs the installer");
 
@@ -4175,7 +4177,7 @@ TEST_CASE("UpdateChecker do_install refuses a worker whose download was cancelle
         wait_until_true([&] { return !checker.download_in_flight(); }, std::chrono::seconds(5)));
     checker.cancel_download();
     UpdateCheckerTestAccess::do_install_as(checker, cancelled, tarball);
-    helix::ui::UpdateQueue::instance().drain();
+    helix::ui::UpdateQueue::instance().drain_until_empty();
     CHECK(checker.get_download_status() == UpdateChecker::DownloadStatus::Idle);
     CHECK(checker.get_download_error().empty());
 }
