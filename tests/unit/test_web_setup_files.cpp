@@ -76,32 +76,6 @@ std::string file_text(const std::string& path) {
     return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
 }
 
-/// The body of a chunked HTTP response; @p ok false when a chunk is cut short or the
-/// terminating chunk is missing.
-std::string dechunk(const std::string& body, bool& ok) {
-    std::string out;
-    size_t pos = 0;
-    ok = false;
-    while (pos < body.size()) {
-        const size_t eol = body.find("\r\n", pos);
-        if (eol == std::string::npos) {
-            return out;
-        }
-        const size_t len = std::stoul(body.substr(pos, eol - pos), nullptr, 16);
-        pos = eol + 2;
-        if (len == 0) {
-            ok = true;
-            return out;
-        }
-        if (pos + len + 2 > body.size()) {
-            return out;
-        }
-        out.append(body, pos, len);
-        pos += len + 2;
-    }
-    return out;
-}
-
 } // namespace
 
 TEST_CASE("web_setup files: the log line count is clamped and defaulted", "[web_setup][files]") {
@@ -487,7 +461,7 @@ TEST_CASE("web_setup http: a download streams whole, chunked, to a paired browse
     CHECK(r.has_header("content-disposition: attachment; filename=\"helixscreen.log\""));
     CHECK(r.has_header("cache-control: no-store"));
     bool ok = false;
-    const std::string body = dechunk(r.body, ok);
+    const std::string body = helix::test::raw_http_dechunk(r.body, ok);
     CHECK(ok);
     REQUIRE(body.size() == 3u * 70000u);
     CHECK(body[0] == 'b');
@@ -506,7 +480,7 @@ TEST_CASE("web_setup http: a download that fails part-way ends broken, never who
     const auto r = fx.get("/setup/api/log/download");
     CHECK(r.status == 200);
     bool ok = true;
-    CHECK(dechunk(r.body, ok) == "first");
+    CHECK(helix::test::raw_http_dechunk(r.body, ok) == "first");
     CHECK_FALSE(ok);
 }
 
@@ -625,7 +599,7 @@ TEST_CASE("web_setup http: a request pipelined behind a download neither breaks 
     const size_t split = raw.find("\r\n\r\n");
     REQUIRE(split != std::string::npos);
     bool ok = false;
-    CHECK(dechunk(raw.substr(split + 4), ok).size() == 3u * 70000u);
+    CHECK(helix::test::raw_http_dechunk(raw.substr(split + 4), ok).size() == 3u * 70000u);
     CHECK(ok);
     // Both download slots are free again.
     for (int i = 0; i < 3; ++i) {

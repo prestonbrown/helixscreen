@@ -91,4 +91,30 @@ inline RawHttpReply raw_http(int port, const std::string& method, const std::str
     return reply;
 }
 
+/// The body of a chunked HTTP response; @p ok false when a chunk is cut short or the
+/// terminating chunk is missing.
+inline std::string raw_http_dechunk(const std::string& body, bool& ok) {
+    std::string out;
+    size_t pos = 0;
+    ok = false;
+    while (pos < body.size()) {
+        const size_t eol = body.find("\r\n", pos);
+        if (eol == std::string::npos) {
+            return out;
+        }
+        const size_t len = std::strtoul(body.substr(pos, eol - pos).c_str(), nullptr, 16);
+        pos = eol + 2;
+        if (len == 0) {
+            ok = true;
+            return out;
+        }
+        if (pos + len + 2 > body.size()) {
+            return out;
+        }
+        out.append(body, pos, len);
+        pos += len + 2;
+    }
+    return out;
+}
+
 } // namespace helix::test
