@@ -552,6 +552,11 @@ bool theme_manager_refresh_layout_constants(lv_display_t* display);
  * Set by theme_manager_register_responsive_spacing() and
  * theme_manager_refresh_layout_constants().
  *
+ * No production code reads it; it costs 12 bytes. The test fixture does: a
+ * case that resizes the display, refreshes and then restores only the pixels
+ * leaves the tokens resolved for its size, and at the same tier nothing else
+ * the fixture can read tells it so.
+ *
  * @return false when nothing has resolved it yet; @p w and @p h are then untouched
  */
 bool theme_manager_layout_resolution(int32_t* w, int32_t* h);

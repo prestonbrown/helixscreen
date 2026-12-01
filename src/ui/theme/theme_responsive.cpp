@@ -357,7 +357,6 @@ bool theme_manager_layout_resolution(int32_t* w, int32_t* h) {
 void theme_manager_register_responsive_spacing(lv_display_t* display) {
     int32_t hor_res = lv_display_get_horizontal_resolution(display);
     int32_t ver_res = lv_display_get_vertical_resolution(display);
-    note_layout_resolution(hor_res, ver_res);
 
     // Logging only — the per-token axis choice lives in the resolver below. The
     // cramped axis is what most tokens follow, so it is what the summary reports.
@@ -370,6 +369,7 @@ void theme_manager_register_responsive_spacing(lv_display_t* display) {
         spdlog::warn("[Theme] Failed to get globals scope for spacing constants");
         return;
     }
+    note_layout_resolution(hor_res, ver_res);
 
     // Auto-discover and resolve every px token — including nav_width, which the
     // resolver gives its own horizontal ladder. Shared with the resize path so
@@ -475,11 +475,11 @@ void helix::theme_manager_remove_layout_refresh_hook(int id) {
 bool theme_manager_refresh_layout_constants(lv_display_t* display) {
     int32_t hor_res = lv_display_get_horizontal_resolution(display);
     int32_t ver_res = lv_display_get_vertical_resolution(display);
-    note_layout_resolution(hor_res, ver_res);
 
     lv_xml_component_scope_t* scope = lv_xml_component_get_scope("globals");
     if (!scope)
         return false;
+    note_layout_resolution(hor_res, ver_res);
     bool moved = false;
 
     // Update every responsive px token for the new size — nav_width included.
