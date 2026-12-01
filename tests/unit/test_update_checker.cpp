@@ -3849,6 +3849,8 @@ TEST_CASE_METHOD(GlobalPrintStateFixture,
         // What the real worker does at its next check after a slow step.
         outcome->store(worker->abandoned.load() ? 1 : 2);
     });
+    const auto worker = UpdateCheckerTestAccess::live_worker(checker);
+    REQUIRE(worker);
     REQUIRE(checker.download_in_flight());
 
     std::thread releaser([release]() {
@@ -3860,12 +3862,31 @@ TEST_CASE_METHOD(GlobalPrintStateFixture,
     const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now() - started);
     // Back after its bound and well before the worker ended, with the worker
-    // still busy and told to stop.
+    // still busy and told to stop both ways.
     CHECK(elapsed < std::chrono::milliseconds(3000));
     CHECK(checker.download_in_flight());
+    CHECK(UpdateCheckerTestAccess::cancelled(*worker));
     releaser.join();
     CHECK(wait_until_true([&] { return !checker.download_in_flight(); }, std::chrono::seconds(5)));
     CHECK(outcome->load() == 1);
+}
+
+TEST_CASE("UpdateChecker download_in_flight ends with the worker body and not the worker state",
+          "[update_checker][download]") {
+    auto& checker = UpdateChecker::instance();
+    checker.init();
+    CHECK_FALSE(checker.download_in_flight());
+
+    UpdateCheckerTestAccess::arm_tail_worker(checker, [](const auto&) {});
+    const auto worker = UpdateCheckerTestAccess::live_worker(checker);
+    REQUIRE(worker);
+    CHECK(checker.download_in_flight());
+
+    // Wait on the worker's own flag, then ask the function under test once,
+    // while the worker's state is still held.
+    REQUIRE(wait_until_true([&] { return !worker->active.load(); }, std::chrono::seconds(5)));
+    CHECK(UpdateCheckerTestAccess::live_worker(checker) == worker);
+    CHECK_FALSE(checker.download_in_flight());
 }
 
 TEST_CASE("The install suppression reason follows HELIX_DISABLE_AUTO_UPDATES",

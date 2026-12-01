@@ -187,6 +187,11 @@ class UpdateCheckerTestAccess {
         return c.make_download_worker();
     }
 
+    /// True while a download worker is told to stop.
+    static bool cancelled(const UpdateChecker::DownloadWorker& worker) {
+        return worker.cancelled.load();
+    }
+
     /// The install suppression reason for the environment as it stands.
     static const char* install_suppression_reason() {
         return UpdateChecker::install_suppression_reason();
