@@ -409,6 +409,64 @@ TEST_CASE_METHOD(UiButtonTestFixture, "ui_button bind_op_state renders idle/busy
     lv_subject_deinit(&op_subject);
 }
 
+TEST_CASE_METHOD(UiButtonTestFixture, "ui_button op state keeps a hidden icon hidden",
+                 "[ui_button][xml][op_state][quick]") {
+    lv_subject_t op_subject;
+    lv_subject_init_int(&op_subject, 0);
+    lv_xml_register_subject(nullptr, "test_op_hidden_subject", &op_subject);
+
+    const char* attrs[] = {
+        "text", "Unload", "icon", "light", "bind_op_state", "test_op_hidden_subject", nullptr};
+    lv_obj_t* btn = create_button(attrs);
+    REQUIRE(btn != nullptr);
+    process_lvgl(10);
+    lv_obj_t* icon = ui_button_get_icon(btn);
+    REQUIRE(icon != nullptr);
+
+    ui_button_set_icon_hidden(btn, true);
+    REQUIRE(lv_obj_has_flag(icon, LV_OBJ_FLAG_HIDDEN));
+
+    for (int state : {1, 2, 0, 1, 0}) {
+        lv_subject_set_int(&op_subject, state);
+        process_lvgl(10);
+        INFO("op state " << state);
+        REQUIRE(lv_obj_has_flag(icon, LV_OBJ_FLAG_HIDDEN));
+        lv_obj_t* arc = ui_button_get_op_spinner(btn);
+        if (arc) {
+            REQUIRE(lv_obj_has_flag(arc, LV_OBJ_FLAG_HIDDEN));
+        }
+    }
+
+    // Un-hiding while idle shows the glyph; while done it shows the check.
+    ui_button_set_icon_hidden(btn, false);
+    REQUIRE_FALSE(lv_obj_has_flag(icon, LV_OBJ_FLAG_HIDDEN));
+    lv_subject_set_int(&op_subject, 2);
+    process_lvgl(10);
+    REQUIRE_FALSE(lv_obj_has_flag(icon, LV_OBJ_FLAG_HIDDEN));
+    REQUIRE(strcmp(lv_label_get_text(icon), helix::ui::icon::lookup_codepoint("check")) == 0);
+    lv_subject_set_int(&op_subject, 0);
+    process_lvgl(10);
+    REQUIRE_FALSE(lv_obj_has_flag(icon, LV_OBJ_FLAG_HIDDEN));
+    REQUIRE(strcmp(lv_label_get_text(icon), helix::ui::icon::lookup_codepoint("light")) == 0);
+
+    // Hiding while busy leaves no spinner; un-hiding while busy brings it back.
+    lv_subject_set_int(&op_subject, 1);
+    process_lvgl(10);
+    lv_obj_t* arc = ui_button_get_op_spinner(btn);
+    REQUIRE(arc != nullptr);
+    REQUIRE_FALSE(lv_obj_has_flag(arc, LV_OBJ_FLAG_HIDDEN));
+    ui_button_set_icon_hidden(btn, true);
+    REQUIRE(lv_obj_has_flag(arc, LV_OBJ_FLAG_HIDDEN));
+    REQUIRE(lv_obj_has_flag(icon, LV_OBJ_FLAG_HIDDEN));
+    ui_button_set_icon_hidden(btn, false);
+    REQUIRE_FALSE(lv_obj_has_flag(arc, LV_OBJ_FLAG_HIDDEN));
+    REQUIRE(lv_obj_has_flag(icon, LV_OBJ_FLAG_HIDDEN));
+
+    lv_obj_delete(btn);
+    process_lvgl(5);
+    lv_subject_deinit(&op_subject);
+}
+
 TEST_CASE_METHOD(UiButtonTestFixture,
                  "ui_button without bind_op_state has no spinner and behaves normally",
                  "[ui_button][xml][op_state][quick]") {
