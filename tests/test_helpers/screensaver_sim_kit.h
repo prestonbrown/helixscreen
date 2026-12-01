@@ -201,7 +201,9 @@ inline size_t lit_pixels(const FrameTarget& frame) {
 
 /// XRGB8888 pixels whose X byte is not 0xFF, which an ARGB8888 display draws see-through.
 inline size_t non_opaque_pixels(const FrameTarget& frame) {
-    REQUIRE(frame.format == PixelFormat::XRGB8888);
+    if (frame.format != PixelFormat::XRGB8888) {
+        FAIL("non_opaque_pixels needs an XRGB8888 frame");
+    }
     size_t n = 0;
     for (uint32_t y = 0; y < frame.h; y++) {
         const uint8_t* row = frame.data + static_cast<size_t>(y) * frame.stride;
@@ -308,7 +310,9 @@ inline helix::ui::ClockReading print_reading_for(helix::ui::ClockMode mode, int3
 
 /// An LVGL draw buffer (a canvas's, say) as a frame, for a format PixelWriter reads.
 inline FrameTarget frame_of(const lv_draw_buf_t* buf) {
-    REQUIRE(buf != nullptr);
+    if (buf == nullptr) {
+        FAIL("no draw buffer to read as a frame");
+    }
     return {buf->data, buf->header.stride, buf->header.w, buf->header.h,
             helix::ui::pixel_format_for(static_cast<lv_color_format_t>(buf->header.cf))};
 }
