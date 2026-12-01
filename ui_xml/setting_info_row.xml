@@ -17,10 +17,10 @@
     <!-- Follow a subject for the label too: the subject name, or empty for the
          static label. -->
     <prop name="bind_label" type="string" default=""/>
-    <!-- An optional line under the label, as on the other setting rows. -->
+    <!-- An optional line under the label and value. -->
     <prop name="description" type="string" default=""/>
     <prop name="description_tag" type="string" default=""/>
-    <!-- Hide the description when ui_breakpoint is below this value. -->
+    <!-- Hide the description when ui_breakpoint is below this value, as on setting_action_row. -->
     <prop name="description_min_bp" type="int" default="2"/>
   </api>
   <!-- The label keeps its content width, so it never breaks mid-word, and the value
@@ -35,27 +35,27 @@
         scrollable="false">
     <!-- Left side: Optional icon -->
     <icon name="row_icon" src="$icon" size="sm" variant="secondary"/>
-    <!-- The label and value on one line, the optional description under them -->
-    <lv_obj width="0"
-            height="content" flex_grow="1" flex_flow="column" style_pad_all="0" style_pad_gap="#space_sm"
-            style_bg_opa="0" style_border_width="0" scrollable="false">
-      <lv_obj name="info_line"
-              width="100%" height="content" flex_flow="row" style_flex_main_place="start"
-              style_flex_cross_place="center" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"
-              style_border_width="0" scrollable="false">
-        <text_body name="label" text="$label" translation_tag="$label_tag" bind_text="$bind_label"/>
-        <!-- Right side: Value (secondary color) -->
-        <text_muted name="value"
-                    text="$value" translation_tag="$value_tag" bind_text="$bind_value" flex_grow="1"
-                    style_text_align="right" long_mode="wrap"/>
-      </lv_obj>
-      <lv_obj name="description_wrap"
-              width="100%" height="content" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false"
-              hidden_if_empty="$description">
+    <!-- Middle: Label -->
+    <text_body name="label" text="$label" translation_tag="$label_tag" bind_text="$bind_label"/>
+    <!-- Right side: Value (secondary color) -->
+    <text_muted name="value"
+                text="$value" translation_tag="$value_tag" bind_text="$bind_value" flex_grow="1"
+                style_text_align="right" long_mode="wrap"/>
+    <!-- The description takes a line of its own, under the label: an invisible copy of
+         the icon indents it. Without one the line is hidden and lays out nothing, so the
+         row is exactly the label and value. -->
+    <lv_obj name="description_line"
+            width="100%" height="content" flex_flow="row" style_flex_cross_place="start" style_pad_all="0"
+            style_pad_gap="#space_sm" style_bg_opa="0" style_border_width="0" scrollable="false"
+            flex_in_new_track="true" hidden_if_empty="$description">
+      <!-- The line carries emptiness, this the breakpoint: one writer per HIDDEN flag. -->
+      <lv_obj name="description_body"
+              width="100%" height="content" flex_flow="row" style_flex_cross_place="start" style_pad_all="0"
+              style_pad_gap="#space_sm" style_bg_opa="0" style_border_width="0" scrollable="false">
+        <bind_flag_if_lt subject="ui_breakpoint" flag="hidden" ref_value="$description_min_bp"/>
+        <icon name="description_indent" src="$icon" size="sm" variant="secondary" style_opa="0"/>
         <text_small name="description"
-                    width="100%" text="$description" translation_tag="$description_tag" long_mode="wrap">
-          <bind_flag_if_lt subject="ui_breakpoint" flag="hidden" ref_value="$description_min_bp"/>
-        </text_small>
+                    width="0" flex_grow="1" text="$description" translation_tag="$description_tag" long_mode="wrap"/>
       </lv_obj>
     </lv_obj>
   </view>
