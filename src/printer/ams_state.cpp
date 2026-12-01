@@ -86,6 +86,14 @@ helix::SlotInfo without_tool_name_as_spool_name(helix::SlotInfo slot) {
     return slot;
 }
 
+/// Whether the sidebar's mounted line already names the head lane @p slot of
+/// @p backend feeds: a printer with several heads, that head mounted.
+bool mounted_line_names_head(const helix::AmsBackend& backend, int slot) {
+    const auto& tools = helix::ToolState::instance();
+    const auto head = backend.head_for_slot(slot);
+    return tools.has_multiple_toolheads() && head && *head == tools.active_tool_index();
+}
+
 /// Whether @p backend's positions are toolheads (a tool changer's tools).
 bool positions_are_heads(const helix::AmsBackend& backend) {
     const helix::ui::LaneNoun noun = backend.lane_noun();
@@ -2130,12 +2138,15 @@ void AmsState::set_current_slot_header(AmsBackend& backend, const AmsSystemInfo&
                                                     helix::ui::ToolLabelForm::Full)
                 : helix::ui::lane_label(noun, slot_index);
         // A lane fed from another unit's lane is named with that lane, where its
-        // spool lives ("Toolhead 1 · MMU 2 Slot 1"); a toolhead needs no unit
-        // name in front of it.
+        // spool lives ("Toolhead 1 · MMU 2 Slot 1"), and by that lane alone
+        // where the mounted line above already names the head. A toolhead
+        // needs no unit name in front of it.
         const std::string source = helix::ui::upstream_lane_caption(
             sys, backend, slot_index, helix::ui::UpstreamLaneForm::Label);
         if (!source.empty()) {
-            text = helix::ui::unit_scoped_label(slot_label, source);
+            text = ams_state_detail::mounted_line_names_head(backend, slot_index)
+                       ? source
+                       : helix::ui::unit_scoped_label(slot_label, source);
         } else if (!unit_display.empty() && sys.units.size() > 1 &&
                    noun != helix::ui::LaneNoun::Toolhead) {
             // Multi-unit: show unit name + slot label on one line

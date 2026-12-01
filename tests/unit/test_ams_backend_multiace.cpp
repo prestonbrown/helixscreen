@@ -28,6 +28,7 @@
 #include "printer_state.h"
 #include "test_helpers/registered_backend.h"
 #include "test_helpers/seeded_override.h"
+#include "tool_state.h"
 #include "ui/ams_drawing_utils.h"
 
 #include <filesystem>
@@ -1623,10 +1624,25 @@ TEST_CASE_METHOD(MultiAceFixture, "the loaded header names the head and the bay 
         helix::ui::upstream_lane_caption(info, b, 1, helix::ui::UpstreamLaneForm::Label);
     CHECK(bay == ams_draw::get_unit_display_name(source, 2) + " " +
                      helix::ui::lane_label(LaneNoun::Slot, 1));
+    // No mounted line names the head: the header names the head and its bay.
     CHECK(header(1) ==
           helix::ui::unit_scoped_label(helix::ui::lane_label(LaneNoun::Toolhead, 1), bay));
     // An unrouted head is named alone: a toolhead needs no unit in front of it.
     CHECK(header(0) == helix::ui::lane_label(LaneNoun::Toolhead, 0));
+
+    // On the four-head U1 with head 2 mounted, the sidebar's mounted line
+    // names the head, so the header names only the bay feeding it. Another
+    // head (a load working head 1 while head 2 is mounted) keeps its name.
+    ToolState& tools = ToolState::instance();
+    tools.deinit_subjects();
+    tools.init_subjects(false);
+    tools.init_tools(discover(kU1Objects));
+    tools.update_from_status(json{{"toolhead", {{"extruder", "extruder1"}}}});
+    REQUIRE(tools.has_multiple_toolheads());
+    REQUIRE(tools.active_tool_index() == 1);
+    CHECK(header(1) == bay);
+    CHECK(header(0) == helix::ui::lane_label(LaneNoun::Toolhead, 0));
+    tools.deinit_subjects();
     // The unit view's caption and the header name one bay from one formatter.
     CHECK(helix::ui::upstream_lane_caption(info, b, 1) ==
           helix::ui::unit_scoped_label(ams_draw::get_unit_display_name(source, 2),
