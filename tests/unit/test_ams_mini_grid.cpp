@@ -13,6 +13,7 @@
 #include "ui_toolhead_badge.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/sample_checks.h"
 #include "../ui_test_utils.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
@@ -145,6 +146,8 @@ TEST_CASE("ams_mini grid: every plan fits its box", "[ams_mini][grid]") {
     std::uniform_int_distribution<int> unit_count(1, 8);
     std::uniform_int_distribution<int> lanes(1, 8);
     std::uniform_int_distribution<int> side(120, 900);
+    helix::test::SampleChecks samples;
+    size_t fitted = 0;
     for (int trial = 0; trial < 300; ++trial) {
         std::vector<int> units(unit_count(rng));
         for (int& n : units)
@@ -158,12 +161,15 @@ TEST_CASE("ams_mini grid: every plan fits its box", "[ams_mini][grid]") {
         const Extent e = extent_of(p, m);
         INFO("trial " << trial << ": " << units.size() << " units in " << w << "x" << h << ", cell "
                       << p.cell_w << "x" << p.row_h);
-        CHECK(e.w <= w);
-        CHECK(e.h <= h);
-        CHECK(p.spool <= m.max_spool);
-        CHECK(p.spool + m.badge_margin <= p.cell_w);
-        CHECK(p.spool + m.badge_margin + m.text_h <= p.row_h);
+        SAMPLE_CHECK(samples, e.w <= w, trial);
+        SAMPLE_CHECK(samples, e.h <= h, trial);
+        SAMPLE_CHECK(samples, p.spool <= m.max_spool, trial);
+        SAMPLE_CHECK(samples, p.spool + m.badge_margin <= p.cell_w, trial);
+        SAMPLE_CHECK(samples, p.spool + m.badge_margin + m.text_h <= p.row_h, trial);
+        fitted++;
     }
+    REQUIRE(fitted > 0);
+    samples.done(5 * fitted);
 }
 
 // Grid or strip
