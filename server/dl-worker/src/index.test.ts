@@ -352,6 +352,34 @@ describe("GET /releases/{version}/helixscreen-*.zip", () => {
   });
 });
 
+describe("GET /releases/{version}/helixscreen-esp32-*.bin", () => {
+  it("returns a board's app and storage images", async () => {
+    const env = createEnv();
+    for (const part of ["app", "storage"]) {
+      const key = `releases/v1.2.0/helixscreen-esp32-ktouch-${part}-v1.2.0.bin`;
+      env.RELEASES_BUCKET.seed(key, `${part}-bytes`);
+      const res = await worker.fetch(makeRequest(`/${key}`), env);
+      expect(res.status).toBe(200);
+      expect(await res.text()).toBe(`${part}-bytes`);
+      expect(res.headers.get("Content-Type")).toBe("application/octet-stream");
+      expect(res.headers.get("Cache-Control")).toBe("public, max-age=86400, immutable");
+    }
+  });
+
+  it("serves no other .bin under releases or by channel", async () => {
+    const env = createEnv();
+    for (const key of [
+      "releases/v1.2.0/helixscreen-esp32-ktouch-factory-v1.2.0.bin",
+      "releases/v1.2.0/firmware.bin",
+      "stable/helixscreen-esp32-ktouch-app-v1.2.0.bin",
+    ]) {
+      env.RELEASES_BUCKET.seed(key, "bytes");
+      const res = await worker.fetch(makeRequest(`/${key}`), env);
+      expect(res.status).toBe(404);
+    }
+  });
+});
+
 describe("GET /{channel}/manifest.json.minisig", () => {
   it("returns the signature beside the manifest", async () => {
     const env = createEnv();

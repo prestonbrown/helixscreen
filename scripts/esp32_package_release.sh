@@ -15,6 +15,10 @@
 #   README.txt                            both esptool commands
 #   helixscreen-esp32-ktouch-logtok.json  the token database that turns this build's
 #                                         console log into text (detokenize_log.py)
+# and, beside the zip, the two images an over-the-air update fetches, which
+# generate-manifest.sh lists under the esp32-ktouch key:
+#   OUT_DIR/helixscreen-esp32-ktouch-app-TAG.bin      the app image
+#   OUT_DIR/helixscreen-esp32-ktouch-storage-TAG.bin  the packed asset image it was built with
 #
 # Needs esptool importable by $PYTHON (default python3): the ESP-IDF image's
 # python has it. Called by .github/workflows/esp32-build.yml when releasing.
@@ -91,4 +95,6 @@ EOF
 
 rm -f "$OUT_DIR/$NAME.zip"
 (cd "$STAGE" && zip -qr "$OUT_DIR/$NAME.zip" "$NAME")
-echo "Packaged $OUT_DIR/$NAME.zip ($FACTORY: $size bytes, cfg at $cfg_offset)"
+cp "$BUILD_DIR/helixscreen_esp32.bin" "$OUT_DIR/helixscreen-esp32-ktouch-app-${TAG}.bin"
+cp "$BUILD_DIR/storage_frogfs.bin" "$OUT_DIR/helixscreen-esp32-ktouch-storage-${TAG}.bin"
+echo "Packaged $OUT_DIR/$NAME.zip ($FACTORY: $size bytes, cfg at $cfg_offset) and its app and storage images"

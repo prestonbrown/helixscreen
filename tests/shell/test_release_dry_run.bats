@@ -241,6 +241,28 @@ verify() {
     [[ "$output" == *"sha256 for ${BASE}releases/v$VERSION/helixscreen-pi.zip"* ]] || fail "$output"
 }
 
+@test "verifier checks an ESP32 board's app and storage images against R2" {
+    command -v jq >/dev/null || skip "jq not installed"
+    make_fixture
+    echo "esp zip" > "$REL/helixscreen-esp32-ktouch-v$VERSION.zip"
+    echo "app" > "$REL/helixscreen-esp32-ktouch-app-v$VERSION.bin"
+    echo "storage" > "$REL/helixscreen-esp32-ktouch-storage-v$VERSION.bin"
+    scripts/generate-manifest.sh --version "$VERSION" --tag "v$VERSION" --notes n \
+        --dir "$REL" --base-url "${BASE}releases/v$VERSION" \
+        --output "$R2/beta/manifest.json" >/dev/null
+    cp "$R2/beta/manifest.json" "$R2/dev/manifest.json"
+    verify
+    [ "$status" -eq 0 ] || fail "$output"
+    [[ "$output" == *"beta -> releases/v$VERSION/helixscreen-esp32-ktouch-storage-v$VERSION.bin"* ]] ||
+        fail "$output"
+
+    echo corrupt >> "$REL/helixscreen-esp32-ktouch-app-v$VERSION.bin"
+    verify
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"sha256 for ${BASE}releases/v$VERSION/helixscreen-esp32-ktouch-app-v$VERSION.bin"* ]] ||
+        fail "$output"
+}
+
 @test "verifier fails when a channel's manifest signature never reached R2" {
     command -v jq >/dev/null || skip "jq not installed"
     make_fixture

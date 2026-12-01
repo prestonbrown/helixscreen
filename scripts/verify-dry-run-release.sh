@@ -88,7 +88,8 @@ for ch in $CHANNELS; do
     [ -s "$manifest.minisig" ] || fail "$ch/manifest.json.minisig missing from R2"
     served=$(jq -r '.version // empty' "$manifest")
     [ "$served" = "$VERSION" ] || fail "$ch manifest carries version '$served', expected '$VERSION'"
-    refs=$(jq -r '.assets[] | ([.url, .sha256], [.zip_url, .zip_sha256]) | select(.[0] != null) | @tsv' "$manifest")
+    # An ESP32 entry also nests its over-the-air images as app and storage.
+    refs=$(jq -r '.assets[] | ([.url, .sha256], [.zip_url, .zip_sha256], [.app.url, .app.sha256], [.storage.url, .storage.sha256]) | select(.[0] != null) | @tsv' "$manifest")
     [ -n "$refs" ] || fail "$ch manifest references no assets"
     while IFS=$'\t' read -r url sha; do
         [ -n "$url" ] || continue

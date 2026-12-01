@@ -141,6 +141,26 @@ setup() {
     [ "$status" -ne 0 ]
 }
 
+@test "the ESP32 app and storage images are listed inside esp32-ktouch" {
+    make_zip esp32 "$TEST_DIR/helixscreen-esp32-ktouch-v0.9.5.zip"
+    printf 'app image' > "$TEST_DIR/helixscreen-esp32-ktouch-app-v0.9.5.bin"
+    printf 'storage image!' > "$TEST_DIR/helixscreen-esp32-ktouch-storage-v0.9.5.bin"
+    # Another version's images are never listed under this one.
+    printf 'old' > "$TEST_DIR/helixscreen-esp32-ktouch-app-v0.9.4.bin"
+    run_manifest "$TEST_DIR"
+
+    local part f
+    for part in app storage; do
+        f="$TEST_DIR/helixscreen-esp32-ktouch-${part}-v0.9.5.bin"
+        run jq -r --arg p "$part" '.assets["esp32-ktouch"][$p].url' "$TEST_DIR/manifest.json"
+        [ "$output" = "https://releases.helixscreen.org/dev/$(basename "$f")" ] || fail "$part url: $output"
+        run jq -r --arg p "$part" '.assets["esp32-ktouch"][$p].sha256' "$TEST_DIR/manifest.json"
+        [ "$output" = "$(sha256sum "$f" | cut -d' ' -f1)" ] || fail "$part sha256: $output"
+        run jq -r --arg p "$part" '.assets["esp32-ktouch"][$p].size' "$TEST_DIR/manifest.json"
+        [ "$output" = "$(wc -c < "$f" | tr -d ' ')" ] || fail "$part size: $output"
+    done
+}
+
 @test "the existing platforms are unchanged by an ESP32 zip being present" {
     bash "$SCRIPT" --version "0.9.5" --tag "v0.9.5" --notes "Test" \
         --dir "$TEST_DIR" --base-url "https://releases.helixscreen.org/dev" \

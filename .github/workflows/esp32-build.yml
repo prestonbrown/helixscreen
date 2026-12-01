@@ -192,6 +192,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: release-esp32-ktouch
-          path: releases/helixscreen-esp32-ktouch-*.zip
+          # The zip, and the app and storage images an over-the-air update fetches.
+          path: |
+            releases/helixscreen-esp32-ktouch-*.zip
+            releases/helixscreen-esp32-ktouch-*.bin
           if-no-files-found: error
           retention-days: 7

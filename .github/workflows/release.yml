@@ -973,6 +973,8 @@ jobs:
       run: |
         mkdir -p release-files
         find artifacts -name '*.zip' -exec mv {} release-files/ \;
+        # The ESP32 boards' over-the-air app and storage images, beside their zips.
+        find artifacts -name 'helixscreen-esp32-*.bin' -exec mv {} release-files/ \;
         find artifacts -name '*.apk' -exec mv {} release-files/ \;
         find artifacts -name '*.aab' -exec mv {} release-files/ \;
         # Include install.sh so users can download it directly from the release
@@ -1323,6 +1325,7 @@ jobs:
         make_latest: ${{ steps.latest.outputs.make_latest }}
         files: |
           release-files/*.zip
+          release-files/helixscreen-esp32-*.bin
           release-files/*.apk
           release-files/*.aab
           release-files/*.sym.zst
@@ -1708,6 +1711,8 @@ jobs:
       run: |
         mkdir -p release-files
         find artifacts -name '*.zip' -exec mv {} release-files/ \;
+        # The ESP32 boards' over-the-air images: the manifests list them, so they upload too.
+        find artifacts -name 'helixscreen-esp32-*.bin' -exec mv {} release-files/ \;
         echo "Release files:"
         ls -lh release-files/
         # Drop the emptied artifact dirs (including the APK/AAB release-android-*,
@@ -1965,6 +1970,15 @@ jobs:
           echo "Uploading ${R2_PREFIX}releases/v${RELEASE_VERSION}/${filename}..."
           s3cp "$zip" "s3://${R2_BUCKET}/${R2_PREFIX}releases/v${RELEASE_VERSION}/${filename}"
         done
+        # The ESP32 over-the-air images the manifests list inside each esp32-* entry; the
+        # board fetches them over plain HTTP through the dl-worker.
+        for image in release-files/helixscreen-esp32-*.bin; do
+          [ -f "$image" ] || continue
+          filename=$(basename "$image")
+          echo "Uploading ${R2_PREFIX}releases/v${RELEASE_VERSION}/${filename}..."
+          s3cp "$image" "s3://${R2_BUCKET}/${R2_PREFIX}releases/v${RELEASE_VERSION}/${filename}" \
+            --content-type "application/octet-stream"
+        done
         # The versioned install.sh the manifest's "installer" entry names: the root copy
         # below is replaced by every release, this one keeps matching its signed hash.
         s3cp installer/install.sh \
@@ -2039,7 +2053,7 @@ jobs:
               echo "::error::${CHANNEL} manifest lists ${esp_url}, which is not downloadable"
               ESP_FAILED="${ESP_FAILED:-} ${esp_url}"
             fi
-          done < <(jq -r '.assets | to_entries[] | select(.key | startswith("esp32-")) | .value.url' <<<"$body")
+          done < <(jq -r '.assets | to_entries[] | select(.key | startswith("esp32-")) | .value | .url, (.app.url // empty), (.storage.url // empty)' <<<"$body")
 
           echo "=== ${CHANNEL} manifest uploaded and verified (v${served}) ==="
         done

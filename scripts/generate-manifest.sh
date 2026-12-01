@@ -136,22 +136,39 @@ done
 # under an `esp32-<board>` key with only url/sha256/size, after every platform
 # so existing keys keep their order. They carry no zip_* fields: nothing
 # self-installs them. An absent zip (a release line with the ESP32 build off)
-# leaves the key out entirely.
+# leaves the key out entirely. The board's over-the-air images beside the zip
+# (`helixscreen-esp32-<board>-{app,storage}-v<version>.bin`) are listed inside
+# that key as `app` and `storage`, each {url, sha256, size}: the board installs
+# the app image from the signed manifest, and fetches the storage image its app
+# was built with.
 for f in "$DIR"/helixscreen-esp32-*-v*.zip; do
     [[ -f "$f" ]] || continue
     base=$(basename "$f")
     [[ "$base" =~ ^helixscreen-(esp32-.+)-v([0-9][0-9A-Za-z.+-]*)\.zip$ ]] || continue
     # A zip left over from another release must not be listed under this one.
-    if [[ "${BASH_REMATCH[2]}" != "${VERSION#v}" ]]; then
+    key="${BASH_REMATCH[1]}"
+    ver="${BASH_REMATCH[2]}"
+    if [[ "$ver" != "${VERSION#v}" ]]; then
         echo "Skipping $base: not version $VERSION" >&2
         continue
     fi
     ASSETS_JSON=$(echo "$ASSETS_JSON" | jq \
-        --arg key "${BASH_REMATCH[1]}" \
+        --arg key "$key" \
         --arg url "${BASE_URL}/${base}" \
         --arg sha256 "$($SHA256_CMD "$f" | awk '{print $1}')" \
         --argjson size "$(wc -c < "$f" | tr -d ' ')" \
         '.[$key] = {url: $url, sha256: $sha256, size: $size}')
+    for part in app storage; do
+        image="$DIR/helixscreen-${key}-${part}-v${ver}.bin"
+        [[ -f "$image" ]] || continue
+        ASSETS_JSON=$(echo "$ASSETS_JSON" | jq \
+            --arg key "$key" \
+            --arg part "$part" \
+            --arg url "${BASE_URL}/$(basename "$image")" \
+            --arg sha256 "$($SHA256_CMD "$image" | awk '{print $1}')" \
+            --argjson size "$(wc -c < "$image" | tr -d ' ')" \
+            '.[$key][$part] = {url: $url, sha256: $sha256, size: $size}')
+    done
 done
 
 if [[ "$FOUND_ANY" == "false" ]]; then

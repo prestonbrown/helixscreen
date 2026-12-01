@@ -13,6 +13,8 @@
 //   GET  /{channel}/helixscreen-*.tar.gz             - Release tarball (by channel)
 //   GET  /releases/{version}/helixscreen-*.tar.gz    - Release tarball (by version)
 //   GET  /releases/{version}/helixscreen-*.zip       - Release zip (by version)
+//   GET  /releases/{version}/helixscreen-esp32-*.bin - An ESP32 board's over-the-air app or
+//                                                      storage image (by version)
 //   HEAD (same paths) - Metadata without body
 
 /** Valid release channels. */
@@ -33,6 +35,14 @@ const TARBALL_PATTERN = /^helixscreen-[a-zA-Z0-9._-]+\.tar\.gz$/;
  * fetch here. The k1/ad5x zips are real objects in R2, so they need no alias.
  */
 const ZIP_PATTERN = /^helixscreen-[a-zA-Z0-9._-]+\.zip$/;
+
+/**
+ * Pattern for an ESP32 board's over-the-air images (helixscreen-esp32-<board>-{app,storage}-
+ * v<version>.bin). The board has no TLS, so it fetches them here; the hashes in the signed
+ * channel manifest (or, for storage, built into the app) are what it trusts, never the
+ * transport.
+ */
+const ESP32_IMAGE_PATTERN = /^helixscreen-esp32-[a-z0-9-]+-(app|storage)-v[a-zA-Z0-9._+-]+\.bin$/;
 
 /**
  * Retired board keys whose tarballs became the unified MIPS package. A
@@ -210,6 +220,14 @@ function resolvePath(path: string): ResolvedPath | null {
       return {
         r2Key: trimmed,
         contentType: "application/zip",
+        cacheControl: "public, max-age=86400, immutable",
+      };
+    }
+
+    if (ESP32_IMAGE_PATTERN.test(filename)) {
+      return {
+        r2Key: trimmed,
+        contentType: "application/octet-stream",
         cacheControl: "public, max-age=86400, immutable",
       };
     }
