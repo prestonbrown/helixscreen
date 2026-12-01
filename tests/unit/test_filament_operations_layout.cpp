@@ -125,17 +125,42 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Operations controls fit the card at each la
                 }
             }
         }
-        // Every length chip is at least a touch target wide, and Extrude and
-        // Retract give up width first.
+        // Every length chip is at least as wide as the row is tall, and a
+        // touch target wide where the column has the width (the narrow columns
+        // have no room for five controls of 48 px).
         const char* touch_c = lv_xml_get_const(nullptr, "touch_target_min");
         REQUIRE(touch_c != nullptr);
         const int touch_w = std::stoi(touch_c);
         for (const char* name : {"extrude_length_0", "extrude_length_1", "extrude_length_2"}) {
             INFO(name);
             lv_obj_t* chip = require_named(card, name);
-            CHECK(lv_obj_get_width(chip) >= touch_w);
+            CHECK(lv_obj_get_width(chip) >= min_h);
+            if (s.icons) {
+                CHECK(lv_obj_get_width(chip) >= touch_w);
+            }
             helix::test::require_label_fits(ui_button_get_label(chip),
                                             std::string(s.what) + " " + name);
+        }
+        // The row's controls sit inside it, in order, without overlapping each
+        // other or the toolhead drawing beside the rows.
+        {
+            lv_area_t row;
+            lv_obj_get_coords(require_named(card, "extrude_block"), &row);
+            lv_area_t glyph;
+            lv_obj_get_coords(require_named(card, "filament_motion_glyph"), &glyph);
+            const char* order[] = {"extrude_length_0", "extrude_length_1", "extrude_length_2",
+                                   "btn_extrude", "btn_retract"};
+            int32_t prev_x2 = row.x1 - 1;
+            for (const char* name : order) {
+                INFO(name);
+                lv_area_t a;
+                lv_obj_get_coords(require_named(card, name), &a);
+                CHECK(a.x1 >= row.x1);
+                CHECK(a.x2 <= row.x2);
+                CHECK(a.x1 > prev_x2);
+                CHECK(a.x2 < glyph.x1);
+                prev_x2 = a.x2;
+            }
         }
         // Extrude and Retract take what the chips leave and keep their arrows;
         // the label shows only where it fits beside the arrow.
