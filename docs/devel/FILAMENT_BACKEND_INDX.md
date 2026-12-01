@@ -112,7 +112,8 @@ are all there is. `indx::screen_api()` is the switch, `indx::Op` names the actio
 | Cycle every tool | `test_all_tools` | `confirmed`: the guided flow asked |
 | Heater and fan calibration | `heater_cal`, `fan_cal` | `cmd`, from a plain button with no guided flow of ours: INDX's step may fetch a tool or drive to the purge lane, and its own dialogs say so, run it and offer the save. Only the hint gates them |
 | Speed | `speed` | `cmd` with the mode as INDX names it; the dropdown lists `speed_modes` (race too), and race brings INDX's own question |
-| Heat gate | `heat` | Its refusal first, then the macro contract's rule (no tool on the head, a no-hotend tool): the hint is silent while INDX does not know the mounted tool, and HelixScreen heats with `SET_HEATER_TEMPERATURE`, which INDX's heat rules never see (#2230) |
+| Nozzle target above 0 | `heat` | `cmd` with `{temp}` rounded to whole degrees (and `{tool}` the mounted tool, should INDX add it), through `AmsBackend::nozzle_target_gcode()`, which `TemperatureController::set_target()` asks before `SET_HEATER_TEMPERATURE`. A target of 0, the bed and any other heater stay `SET_HEATER_TEMPERATURE`, which nothing refuses. A template that cannot be filled sends nothing |
+| Heat gate | `heat` | Its refusal first (for the mounted tool where `tools` names it), then the macro contract's rule (no tool on the head, a no-hotend tool): the hint is silent while INDX does not know the mounted tool |
 | Spool edit | (macro) | `INDX_SET_SPOOL TOOL=<n> ID=<id>` where the macro exists, for any tool, since INDX holds the record |
 
 The hints replace the macro contract's own motion rules (half-seated tool, docks), and a
@@ -148,8 +149,10 @@ Every tool prints through the one `extruder`, so the backend answers
   one heater, nothing to pin. The temp graph series stays "Nozzle": it is the heater's
   history across every change.
 - `nozzle_heat_blocked_reason()` is "No tool on the head" or "Tool 4 (T3) has no hotend".
-  HelixScreen heats with `SET_HEATER_TEMPERATURE`, which bypasses INDX's own `M104` guard,
-  so `TemperatureController::set_target()` refuses a nozzle target above 0 while it is set
+  On INDX Macros, and on a Suite without the `heat` action, HelixScreen heats with
+  `SET_HEATER_TEMPERATURE`, which bypasses INDX's own `M104` guard; on the Suite it sends
+  INDX's `heat` line, whose rules refuse for themselves. Either way
+  `TemperatureController::set_target()` refuses a nozzle target above 0 while it is set
   and toasts the reason. `ams_nozzle_heat_blocked` dims the nozzle presets and Custom button
   (`styles.heat_blocked`), on the temperature overlay and the filament panel; a tap still
   reaches the controller, which says why. PA tuning and extruder PID/MPC calibration, which

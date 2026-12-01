@@ -319,6 +319,31 @@ MoonrakerClientMock::Impl::gcode_indx(const std::string& gcode) {
         }
         return std::nullopt;
     }
+    // The Suite's heat action: INDX's heat rules, then the extruder target.
+    if (cmd == "INDX_SET_TEMP") {
+        const std::string value = param(gcode, "TARGET");
+        const auto target = helix::text_io::parse_leading<double>(value);
+        if (!target) {
+            return refuse("INDX_SET_TEMP: TARGET=");
+        }
+        std::string why;
+        {
+            std::lock_guard<std::mutex> lock(indx_mutex_);
+            const bool no_heat = std::count(indx_.no_heat_tools.begin(), indx_.no_heat_tools.end(),
+                                            indx_.active_tool) > 0;
+            if (*target > 0 && indx_.active_tool < 0) {
+                why = "INDX: no tool on the head";
+            } else if (*target > 0 && no_heat) {
+                why = "INDX: T" +
+                      std::to_string(indx_.active_tool) + // DISPLAY_NUMBERING_OK: INDX's text
+                      " has no heating";
+            }
+        }
+        if (!why.empty()) {
+            return refuse(why);
+        }
+        return gcode_heater_temperature("SET_HEATER_TEMPERATURE HEATER=extruder TARGET=" + value);
+    }
 
     // What every macro that docks refuses on. Caller holds indx_mutex_.
     auto dock_refusal = [this]() -> std::string {

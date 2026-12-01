@@ -276,6 +276,30 @@ void TemperatureController::set_target(const std::string& klipper_name, double c
             return;
         }
     }
+    if (celsius > 0 && helix::is_extruder_name(klipper_name)) {
+        // A filament system whose own heat command keeps its heater rules
+        // takes the target in place of SET_HEATER_TEMPERATURE. Turning the
+        // heater off stays the plain command, which nothing refuses.
+        if (auto line = helix::AmsState::instance().nozzle_target_gcode(klipper_name, celsius)) {
+            if (line->empty()) {
+                spdlog::warn("[TemperatureController] No usable heat command for {} target "
+                             "{:.0f}C; nothing sent",
+                             klipper_name, celsius);
+                MoonrakerError err;
+                err.type = MoonrakerErrorType::VALIDATION_ERROR;
+                err.message = lv_tr("Not available now");
+                if (opts.on_error) {
+                    opts.on_error(err);
+                }
+                if (opts.toast) {
+                    NOTIFY_WARNING("{}", err.message);
+                }
+                return;
+            }
+            send_gcode_target(klipper_name, celsius, std::move(opts), *line);
+            return;
+        }
+    }
     const bool chamber = klipper_name == resolved_name(HeaterType::Chamber);
     if (chamber && celsius > 0) {
         last_chamber_target_c_ = celsius;
@@ -289,7 +313,7 @@ void TemperatureController::set_target(const std::string& klipper_name, double c
 }
 
 void TemperatureController::send_gcode_target(const std::string& klipper_name, double celsius,
-                                              SendOptions opts) {
+                                              SendOptions opts, const std::string& line) {
     // Callers' callbacks toast, which is main-thread only; the printer's answer
     // arrives on the WebSocket thread.
     auto on_ok = [opts]() {
@@ -308,6 +332,12 @@ void TemperatureController::send_gcode_target(const std::string& klipper_name, d
     // set, so a toast=false send has an error callback that reaches no human.
     // Claiming otherwise would record the rejection for dedup and silence
     // GcodeErrorRouter's `!!` report — see include/rpc_error_policy.h.
+    if (!line.empty()) {
+        api_->execute_gcode(line, std::move(on_ok), std::move(on_err), /*timeout_ms=*/0,
+                            /*silent=*/false, /*on_queued=*/nullptr,
+                            /*caller_surfaces_errors=*/opts.toast);
+        return;
+    }
     api_->set_temperature(klipper_name, celsius, std::move(on_ok), std::move(on_err),
                           /*caller_surfaces_errors=*/opts.toast);
 }

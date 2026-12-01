@@ -436,6 +436,19 @@ class AmsBackend : public AmsCapabilityHost {
     }
 
     /**
+     * @brief The system's own line that gives nozzle heater @p heater a target
+     *
+     * For a system whose heat command applies its own heater rules, which a
+     * bare SET_HEATER_TEMPERATURE skips. nullopt sends the plain heater
+     * target. An empty string means the system's command could not be built:
+     * nothing is sent.
+     */
+    [[nodiscard]] virtual std::optional<std::string>
+    nozzle_target_gcode(const std::string& /*heater*/, double /*celsius*/) const {
+        return std::nullopt;
+    }
+
+    /**
      * @brief Toolhead style this backend implies when the printer database has none
      *
      * AUTO means no opinion.

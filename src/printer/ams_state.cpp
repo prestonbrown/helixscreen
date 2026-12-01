@@ -808,6 +808,13 @@ std::string AmsState::nozzle_heat_blocked_reason() const {
     return backend ? backend->nozzle_heat_blocked_reason() : std::string();
 }
 
+std::optional<std::string> AmsState::nozzle_target_gcode(const std::string& heater,
+                                                         double celsius) const {
+    assert_main_thread();
+    const AmsBackend* backend = get_backend();
+    return backend ? backend->nozzle_target_gcode(heater, celsius) : std::nullopt;
+}
+
 void AmsState::sync_lane_records_ready() {
     if (!initialized_) {
         return;

@@ -76,6 +76,12 @@ class AmsBackendIndx : public AmsBackendToolChanger, public IEditFollowUp {
 
     [[nodiscard]] std::string nozzle_heat_blocked_reason() const override;
 
+    /// INDX's `heat` line (INDX_SET_TEMP) for a target above 0 on the Smart
+    /// Head's extruder, so INDX's heat rules apply; nullopt without the screen
+    /// API or the action, and for a target of 0, which is never refused.
+    [[nodiscard]] std::optional<std::string> nozzle_target_gcode(const std::string& heater,
+                                                                 double celsius) const override;
+
     /// The macro homes; HelixScreen sends no G28 of its own.
     [[nodiscard]] bool delegates_homing_to_printer() const override {
         return true;

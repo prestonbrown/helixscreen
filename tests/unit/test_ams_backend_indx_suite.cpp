@@ -385,3 +385,52 @@ TEST_CASE_METHOD(IndxFixture, "INDX Suite: each tool's spool is INDX_SET_SPOOL's
     test::edit_slot_as_user(b, 2, fresh);
     CHECK(b.sent().back() == "INDX_SET_SPOOL TOOL=2 ID=9");
 }
+
+TEST_CASE_METHOD(IndxFixture, "INDX Suite: a nozzle target is INDX's heat line",
+                 "[ams][indx][suite][heat]") {
+    SuiteIndx b;
+    b.set_discovery(discover(suite_objects()));
+    json actions = suite_actions();
+    b.feed(suite_frame(actions, 2, /*active_tool=*/1));
+    CHECK(b.nozzle_target_gcode("extruder", 214.6) == "INDX_SET_TEMP TARGET=215");
+
+    // Off is never refused, and no other heater is INDX's.
+    CHECK_FALSE(b.nozzle_target_gcode("extruder", 0.0).has_value());
+    CHECK_FALSE(b.nozzle_target_gcode("heater_bed", 60.0).has_value());
+    CHECK_FALSE(b.nozzle_target_gcode("extruder1", 210.0).has_value());
+
+    // A template that names the tool gets the mounted one.
+    actions["heat"]["cmd"] = "INDX_SET_TEMP TARGET={temp} TOOL={tool}";
+    b.feed(screen_frame({{"actions", actions}}));
+    CHECK(b.nozzle_target_gcode("extruder", 230.0) == "INDX_SET_TEMP TARGET=230 TOOL=1");
+
+    // With the head empty there is no tool to fill in: an empty line sends nothing.
+    b.feed(json{{"save_variables", {{"variables", {{"active_tool", -1}}}}}});
+    CHECK(b.nozzle_target_gcode("extruder", 230.0) == std::string());
+
+    // An install without the heat action heats with the plain heater command.
+    actions.erase("heat");
+    b.feed(screen_frame({{"actions", actions}}));
+    CHECK_FALSE(b.nozzle_target_gcode("extruder", 230.0).has_value());
+    CHECK(b.sent().empty());
+}
+
+TEST_CASE_METHOD(IndxFixture, "INDX Suite: an older api_minor heats with the heater command",
+                 "[ams][indx][suite][heat]") {
+    SuiteIndx b;
+    b.set_discovery(discover(suite_objects()));
+    b.feed(suite_frame(suite_actions(), /*api_minor=*/1));
+    CHECK_FALSE(b.nozzle_target_gcode("extruder", 210.0).has_value());
+}
+
+TEST_CASE_METHOD(IndxFixture, "INDX Suite: the heat gate reads INDX's hint for the mounted tool",
+                 "[ams][indx][suite][heat]") {
+    SuiteIndx b;
+    b.set_discovery(discover(suite_objects()));
+    json actions = suite_actions();
+    actions["heat"]["tools"] = {{"2", {{"allowed", false}, {"why", "T2 has no heating"}}}};
+    b.feed(suite_frame(actions, 2, /*active_tool=*/1));
+    CHECK(b.nozzle_heat_blocked_reason().empty());
+    b.feed(json{{"save_variables", {{"variables", {{"active_tool", 2}}}}}});
+    CHECK(b.nozzle_heat_blocked_reason() == "T2 has no heating");
+}

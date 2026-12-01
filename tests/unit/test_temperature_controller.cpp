@@ -472,3 +472,56 @@ TEST_CASE("TemperatureController refuses heat on a mounted tool with no hotend",
     f.controller.set_target(helix::HeaterType::Nozzle, 210.0, helix::SendOptions{.toast = false});
     CHECK(last_temp_gcode(f.client) == "SET_HEATER_TEMPERATURE HEATER=extruder TARGET=210");
 }
+
+namespace {
+
+/// The INDX Suite: indx_api lists, and its screen names the heat line.
+helix::PrinterDiscovery indx_suite_discovery() {
+    helix::PrinterDiscovery hw;
+    hw.parse_objects(nlohmann::json::array(
+        {"indx", "indx_api", "save_variables", "extruder", "heater_bed",
+         "gcode_macro TOOL_POSITIONS", "gcode_macro _TOOLCHANGE_VARS", "gcode_macro PARK_TOOL"}));
+    hw.parse_config_keys(
+        nlohmann::json{{"gcode_macro TOOL_POSITIONS", {{"variable_tool_count", "3"}}}});
+    return hw;
+}
+
+nlohmann::json suite_heat_frame(const std::string& heat_cmd) {
+    const nlohmann::json heat = {{"cmd", heat_cmd}, {"confirmed", heat_cmd}, {"allowed", true}};
+    const nlohmann::json screen = {{"actions", {{"heat", heat}}}};
+    return {{"save_variables", {{"variables", {{"active_tool", 1}}}}},
+            {"indx_api", {{"api", 1}, {"api_minor", 2}, {"screen", screen}}}};
+}
+
+} // namespace
+
+TEST_CASE("TemperatureController heats through the filament system's own heat line",
+          "[temp_controller][indx][heat]") {
+    ControllerFixture f;
+    f.state.temperature_state().init_extruders({"extruder"});
+    f.state.set_klippy_state_sync(helix::KlippyState::READY);
+    helix::test::RegisteredBackend<helix::test::GcodeCaptureBackend<helix::AmsBackendIndx>> harness;
+    harness->set_discovery(indx_suite_discovery());
+    harness->feed(suite_heat_frame("INDX_SET_TEMP TARGET={temp}"));
+
+    f.client.clear_gcode_script_history();
+    f.controller.set_target(helix::HeaterType::Nozzle, 215.0, helix::SendOptions{.toast = false});
+    CHECK(last_temp_gcode(f.client) == "INDX_SET_TEMP TARGET=215");
+
+    // Off, and the bed, are the plain heater command.
+    f.controller.set_target(helix::HeaterType::Nozzle, 0.0, helix::SendOptions{.toast = false});
+    CHECK(last_temp_gcode(f.client) == "SET_HEATER_TEMPERATURE HEATER=extruder TARGET=0");
+    f.controller.set_target(helix::HeaterType::Bed, 60.0, helix::SendOptions{.toast = false});
+    CHECK(last_temp_gcode(f.client) == "SET_HEATER_TEMPERATURE HEATER=heater_bed TARGET=60");
+
+    // A heat line that cannot be filled sends nothing at all.
+    harness->feed(suite_heat_frame("INDX_SET_TEMP TARGET={temp} LANE={lane}"));
+    f.client.clear_gcode_script_history();
+    bool refused = false;
+    f.controller.set_target(
+        helix::HeaterType::Nozzle, 215.0,
+        helix::SendOptions{.toast = false,
+                           .on_error = [&](const MoonrakerError&) { refused = true; }});
+    CHECK(refused);
+    CHECK(last_temp_gcode(f.client).empty());
+}

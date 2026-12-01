@@ -24,6 +24,7 @@
 
 #include <algorithm>
 #include <any>
+#include <cmath>
 #include <memory>
 #include <utility>
 
@@ -277,11 +278,15 @@ bool AmsBackendIndx::merge_offsets_locked(const nlohmann::json& status) {
 
 std::string AmsBackendIndx::nozzle_heat_blocked_reason() const {
     std::lock_guard<std::mutex> lock(mutex_);
-    // INDX's hint first, then the rule INDX's own M104 applies: HelixScreen
-    // heats with SET_HEATER_TEMPERATURE, which INDX's heat rules never see, and
-    // the hint is silent while INDX does not know what is on the head.
+    const bool tool_known =
+        state_.active_tool && *state_.active_tool >= 0 && *state_.active_tool < sized_tool_count_;
+    // INDX's hint first, for the mounted tool where INDX names it, then the
+    // rule INDX's own M104 applies: the hint is silent while INDX does not
+    // know what is on the head, and INDX Macros has no hint at all.
     if (const auto* heat = indx::screen_action(state_, indx::Op::Heat)) {
-        if (auto reason = indx::hint_reason(heat->hint); !reason.empty()) {
+        const indx::ActionHint hint =
+            tool_known ? indx::hint_for_tool(*heat, *state_.active_tool) : heat->hint;
+        if (auto reason = indx::hint_reason(hint); !reason.empty()) {
             return reason;
         }
     }
@@ -292,6 +297,29 @@ std::string AmsBackendIndx::nozzle_heat_blocked_reason() const {
     }
     return indx::heat_blocked_reason(*state_.active_tool,
                                      state_.no_heat_tools.value_or(std::set<int>{}));
+}
+
+std::optional<std::string> AmsBackendIndx::nozzle_target_gcode(const std::string& heater,
+                                                               double celsius) const {
+    // Turning the heater off goes through no rule that could refuse it.
+    if (celsius <= 0 || heater != helix::extruder_name_for_tool(0)) {
+        return std::nullopt;
+    }
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!contract_.recognized) {
+        return std::nullopt;
+    }
+    indx::ActionParams params;
+    params.temp = static_cast<int>(std::lround(celsius));
+    if (state_.active_tool && *state_.active_tool >= 0 && *state_.active_tool < sized_tool_count_) {
+        params.tool = *state_.active_tool;
+    }
+    // A target asks nothing of the user: INDX's own question, if it has one, runs.
+    auto line = screen_line_locked(indx::Op::Heat, params, /*user_asked=*/false);
+    if (line && !line->empty()) {
+        spdlog::info("{} Nozzle target {}: {}", backend_log_tag(), *params.temp, *line);
+    }
+    return line;
 }
 
 bool AmsBackendIndx::print_paused() const {
