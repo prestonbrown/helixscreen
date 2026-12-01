@@ -1078,17 +1078,12 @@ TEST_CASE("UpdateChecker lifecycle", "[update_checker][lifecycle]") {
     }
 }
 
-// [slow]: the thread-neutrality assertion below compares live_thread_count()
-// before and after, and that reads /proc/self/status "Threads:", which still
-// counts a thread the kernel has not finished reaping. A correctly JOINED libhv
-// loop therefore lingers in the count for a moment, so under the 96-way parallel
-// shard pool this reports 9 == 8 and reads as the very leak it exists to catch
-// (seen twice; passes 5/5 in isolation). Keeping it out of the parallel run
-// preserves what it is for - naming a regression at its source rather than as a
-// crash in an unrelated test (prestonbrown/helixscreen#1212) - without the false
-// positive. A condition-based wait for the count to settle would let it come
-// back into the default run.
-TEST_CASE("UpdateChecker callback is optional", "[update_checker][callback][slow]") {
+// The thread-neutrality assertion below reads the settled thread count: a
+// correctly joined libhv loop can stay listed for a moment while the kernel
+// reaps it, longest under a loaded parallel shard pool, and one sample would
+// read that as the very leak this case exists to name at its source
+// (prestonbrown/helixscreen#1212).
+TEST_CASE("UpdateChecker callback is optional", "[update_checker][callback]") {
     // Hermetic by construction: no real network. The dev channel reads its
     // endpoint from the root-owned update_urls.json (settings.json's copy is
     // ignored) and is exempt from the rate limiter, so pointing it at a closed
@@ -1148,7 +1143,7 @@ TEST_CASE("UpdateChecker callback is optional", "[update_checker][callback][slow
         // libhv's requests:: client spins up event-loop threads that outlive the
         // call, and an unjoined loop later fires on freed state and crashes an
         // unrelated test (prestonbrown/helixscreen#1212).
-        CHECK(helix::test::live_thread_count() == threads_before);
+        CHECK(helix::test::settled_live_thread_count(threads_before) == threads_before);
     }
 }
 
