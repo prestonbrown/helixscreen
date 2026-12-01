@@ -12,6 +12,7 @@
 #include "../lvgl_test_fixture.h"
 #include "afc_status_parse.h"
 #include "ams_backend_afc.h"
+#include "ams_step_model.h"
 #include "src/ui/filament/ui_filament_path_internal.h"
 #include "test_helpers/afc_test_access.h"
 #include "test_helpers/registered_backend.h"
@@ -157,6 +158,54 @@ TEST_CASE_METHOD(LVGLTestFixture, "AFC Box Turtle: a lane motor staging or eject
     CHECK(afc.get_slot_info(0).motion == LaneMotion::TowardUnit);
     afc.feed({{"AFC_stepper lane1", {{"status", "None"}, {"prep", false}, {"load", false}}}});
     CHECK(afc.get_slot_info(0).motion == LaneMotion::None);
+}
+
+// LANE_UNLOAD from the console: AFC reports Ejecting, which reads as an unload, while lane 4
+// winds back to the unit and lane 1 stays in the toolhead.
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "AFC eject on its own: no heat-first step bar; the card shows the ejected lane",
+                 "[afc][ace_motion][ams][eject]") {
+    helix::test::RegisteredBackend<AfcMotionHelper> reg{
+        std::vector<std::string>{"lane1", "lane2", "lane3", "lane4"}};
+    AfcMotionHelper& afc = *reg;
+    const auto lane = [](const char* status, bool tooled, const char* color) {
+        return nlohmann::json{{"prep", true},          {"load", true},      {"status", status},
+                              {"tool_loaded", tooled}, {"material", "PLA"}, {"color", color}};
+    };
+    afc.feed({{"AFC",
+               {{"units", {"Box_Turtle Turtle_1"}},
+                {"lanes", {"lane1", "lane2", "lane3", "lane4"}},
+                {"current_load", "lane1"},
+                {"current_state", "Idle"}}},
+              {"AFC_BoxTurtle Turtle_1",
+               {{"lanes", {"lane1", "lane2", "lane3", "lane4"}},
+                {"extruders", {"extruder"}},
+                {"hubs", {"Turtle_1"}},
+                {"buffers", nlohmann::json::array()}}},
+              {"AFC_stepper lane1", lane("Tooled", true, "#FF0000")},
+              {"AFC_stepper lane4", lane("Loaded", false, "#0000FF")}});
+    AmsState& ams = AmsState::instance();
+    const auto card_color = [&] {
+        ams.sync_from_backend();
+        helix::ui::UpdateQueue::instance().drain();
+        return static_cast<uint32_t>(lv_subject_get_int(ams.get_current_color_subject())) &
+               0xFFFFFF;
+    };
+    REQUIRE(card_color() == 0xFF0000);
+
+    afc.feed({{"AFC", {{"current_state", "Ejecting"}}},
+              {"AFC_stepper lane4", {{"status", "Ejecting"}}}});
+    const AmsSystemInfo info = afc.get_system_info();
+    REQUIRE(info.operation_working_slot == 3);
+    CHECK(info.hidden_operation);
+    CHECK(operation_step_model(afc, StepOperationType::UNLOAD).suppressed);
+    CHECK(card_color() == 0x0000FF);
+
+    // Ejected: the card is the toolhead's again.
+    afc.feed({{"AFC", {{"current_state", "Idle"}}},
+              {"AFC_stepper lane4", {{"status", "None"}, {"prep", false}, {"load", false}}}});
+    CHECK_FALSE(afc.get_system_info().hidden_operation);
+    CHECK(card_color() == 0xFF0000);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,

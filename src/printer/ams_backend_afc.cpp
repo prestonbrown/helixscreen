@@ -551,11 +551,14 @@ AmsSystemInfo AmsBackendAfc::get_system_info() const {
         info.operation_working_slot = slots_.index_of(active_load_lane_);
     }
     // An eject AFC runs on its own (LANE_UNLOAD from the console) names its lane only in that
-    // lane's status: that is the lane the operation works, not the one in the toolhead.
+    // lane's status: that is the lane the operation works, not the one in the toolhead. It is
+    // the same lane eject the eject queue runs, so it is hidden from the step bar the same way:
+    // AFC reports it as an unload, but it never heats or touches the toolhead.
     if (info.operation_working_slot < 0 && ams_action_is_busy(info.action)) {
         for (const auto& [lane, sensors] : lane_sensors_) {
             if (sensors.status == "Ejecting") {
                 info.operation_working_slot = slots_.index_of(lane);
+                info.hidden_operation = true;
                 break;
             }
         }
