@@ -301,7 +301,7 @@ void GCodeParser::parse_line(std::string_view line) {
         }
     }
 
-    if (trimmed[0] == 'T') {
+    if (trimmed[0] == 'T' || trimmed[0] == 't') {
         parse_tool_change_command(std::string(trimmed));
     }
 
@@ -1995,26 +1995,6 @@ GCodeHeaderMetadata extract_header_metadata_from_content(const std::string& cont
 // Lightweight tool-change scan (memory-safe; no geometry model)
 // ----------------------------------------------------------------------------
 
-namespace {
-
-// One Klipper macro parameter: KEY=VALUE, KEY of letters, digits and '_', VALUE
-// non-empty. The caller has already split on whitespace.
-bool is_macro_param(std::string_view word) {
-    const size_t eq = word.find('=');
-    if (eq == 0 || eq == std::string_view::npos || eq + 1 == word.length()) {
-        return false;
-    }
-    for (size_t i = 0; i < eq; ++i) {
-        const auto c = static_cast<unsigned char>(word[i]);
-        if (!std::isalnum(c) && c != '_') {
-            return false;
-        }
-    }
-    return true;
-}
-
-} // namespace
-
 int arc_segment_count(float radius_mm, float sweep_rad) {
     const float sweep = std::abs(sweep_rad);
     if (!(radius_mm > kArcChordToleranceMm) || !(sweep > 0.0f)) {
@@ -2050,8 +2030,8 @@ int tool_index_for_line(const std::string& raw, std::pair<size_t, size_t>* digit
     }
     sv = sv.substr(start, end - start);
 
-    // Must start with 'T' followed by at least one digit.
-    if (sv.length() < 2 || sv[0] != 'T') {
+    // Must start with 'T' (Klipper upper-cases a command) and at least one digit.
+    if (sv.length() < 2 || (sv[0] != 'T' && sv[0] != 't')) {
         return -1;
     }
 
@@ -2069,24 +2049,11 @@ int tool_index_for_line(const std::string& raw, std::pair<size_t, size_t>* digit
         return -1;
     }
 
-    // Anything after the number must be whitespace-separated macro parameters
-    // ("T0 PURGE_LENGTH=121.4"). A G-code word ("T0 X1") or a glued suffix
-    // ("T0X1", "TURN") is not a tool change.
-    size_t pos = number_end;
-    if (pos < sv.length() && !std::isspace(static_cast<unsigned char>(sv[pos]))) {
+    // Klipper runs the line as Tn whatever parameters follow it, G-code words
+    // ("T0 X1") or macro ones ("T0 PURGE_LENGTH=121.4"). A glued suffix
+    // ("T0X1", "TURN") is another command.
+    if (number_end < sv.length() && !std::isspace(static_cast<unsigned char>(sv[number_end]))) {
         return -1;
-    }
-    while (pos < sv.length()) {
-        while (pos < sv.length() && std::isspace(static_cast<unsigned char>(sv[pos]))) {
-            ++pos;
-        }
-        const size_t word_begin = pos;
-        while (pos < sv.length() && !std::isspace(static_cast<unsigned char>(sv[pos]))) {
-            ++pos;
-        }
-        if (!is_macro_param(sv.substr(word_begin, pos - word_begin))) {
-            return -1;
-        }
     }
 
     if (digits) {
@@ -2188,20 +2155,50 @@ bool is_tool_select_macro(std::string_view line) {
                        [](char c) { return c >= '0' && c <= '9'; });
 }
 
-/// The slicer's manual filament change marker: `; MANUAL_TOOL_CHANGE T<n>`.
-bool is_manual_change_marker(std::string_view line) {
+/// The tool OrcaSlicer's manual filament change marker names, or -1. Orca
+/// writes ";" + " MANUAL_TOOL_CHANGE " + "T<n>" (GCodeWriter::toolchange_prefix()),
+/// sometimes followed by " ; change extruder"; leading whitespace and case are
+/// tolerated.
+int manual_change_tool(std::string_view line) {
     size_t i = 0;
-    while (i < line.size() && (line[i] == ' ' || line[i] == '\t')) {
-        ++i;
-    }
+    const auto skip_blanks = [&line, &i]() {
+        while (i < line.size() && (line[i] == ' ' || line[i] == '\t')) {
+            ++i;
+        }
+    };
+    skip_blanks();
     if (i >= line.size() || line[i] != ';') {
-        return false;
+        return -1;
     }
     ++i;
-    while (i < line.size() && (line[i] == ' ' || line[i] == '\t')) {
+    skip_blanks();
+    constexpr std::string_view kTag = "manual_tool_change";
+    if (line.size() - i < kTag.size()) {
+        return -1;
+    }
+    for (size_t k = 0; k < kTag.size(); ++k) {
+        if (pause_scan_detail::ascii_lower(line[i + k]) != kTag[k]) {
+            return -1;
+        }
+    }
+    i += kTag.size();
+    const size_t before = i;
+    skip_blanks();
+    if (i == before || i >= line.size() || (line[i] != 'T' && line[i] != 't')) {
+        return -1;
+    }
+    ++i;
+    int tool = 0;
+    const size_t digits = i;
+    while (i < line.size() && line[i] >= '0' && line[i] <= '9' && tool < 100000) {
+        tool = tool * 10 + (line[i] - '0');
         ++i;
     }
-    return line.substr(i).rfind("MANUAL_TOOL_CHANGE", 0) == 0;
+    if (i == digits || (i < line.size() && line[i] != ' ' && line[i] != '\t' && line[i] != '\r' &&
+                        line[i] != ';')) {
+        return -1;
+    }
+    return tool;
 }
 
 } // namespace
@@ -2210,21 +2207,15 @@ void ToolsSentScanner::line(const std::string& raw) {
     const int tool = tool_index_for_line(raw);
     if (tool >= 0) {
         sent_.tools.insert(tool);
-    } else if (classify_pause_command(raw)) {
-        ++pause_lines_;
-    } else if (is_manual_change_marker(raw)) {
-        ++markers_;
+    } else if (const int named = manual_change_tool(raw); named >= 0) {
+        sent_.manual_change_tools.insert(named);
     } else if (is_tool_select_macro(raw)) {
         sent_.tool_select_macros = true;
     }
 }
 
 ToolsSent ToolsSentScanner::result() const {
-    ToolsSent out = sent_;
-    // A manual change writes its marker and, through the slicer's change
-    // G-code, usually an M600 too: one swap, counted once.
-    out.manual_swaps = std::max(pause_lines_, markers_);
-    return out;
+    return sent_;
 }
 
 ToolsSent scan_tools_sent_from_content(const std::string& content) {

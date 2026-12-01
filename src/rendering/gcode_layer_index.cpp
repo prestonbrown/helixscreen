@@ -553,7 +553,7 @@ bool GCodeLayerIndex::build_from_file(const std::string& filepath,
             while (lead < line_len && (line[lead] == ' ' || line[lead] == '\t')) {
                 ++lead;
             }
-            if (lead < line_len && line[lead] == 'T') {
+            if (lead < line_len && (line[lead] == 'T' || line[lead] == 't')) {
                 const int tool = tool_index_for_line(line);
                 // Clamp to what StreamingLayerEntry::start_tool can hold. Real
                 // tool indices are single digits; tool_index_for_line already

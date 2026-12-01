@@ -1406,15 +1406,18 @@ TEST_CASE("get_best_thumbnail_from_content - Real-world format variations", "[gc
     }
 }
 
-TEST_CASE("GCodeParser - a T with parameters is not a tool change", "[gcode][parser]") {
+TEST_CASE("GCodeParser - a T with parameters or in lower case is a tool change",
+          "[gcode][parser]") {
     // Same rule as tool_index_for_line(), so the full parse and the streaming
-    // index agree on the tool set.
+    // index agree on the tool set: what Klipper runs as Tn.
     GCodeParser parser;
     parser.parse_line("T0");
     parser.parse_line("T1 X5");
+    parser.parse_line("t2");
+    parser.parse_line("T3X1");
     parser.parse_line("G1 X10 Y10 E1");
     auto file = parser.finalize();
-    CHECK(file.tools_used_indices == std::set<int>{0});
+    CHECK(file.tools_used_indices == std::set<int>{0, 1, 2});
 }
 
 TEST_CASE("tool_index_for_line - a tool change may carry Klipper macro parameters",
@@ -1425,16 +1428,15 @@ TEST_CASE("tool_index_for_line - a tool change may carry Klipper macro parameter
     CHECK(tool_index_for_line("T3 PURGE_LENGTH=0 ; change") == 3);
     CHECK(tool_index_for_line("  T12\tpurge_length=5\r") == 12);
 
-    // A G-code word, an empty key or value, or one bare word among parameters
-    // makes it something other than a tool change.
-    CHECK(tool_index_for_line("T0 X1") == -1);
+    // Klipper runs Tn whatever parameters follow, in either case.
+    CHECK(tool_index_for_line("T0 X1") == 0);
+    CHECK(tool_index_for_line("T0 PURGE_LENGTH=1 X1") == 0);
+    CHECK(tool_index_for_line("t1") == 1);
+    CHECK(tool_index_for_line("t0 PURGE_LENGTH=1") == 0);
+
+    // A glued suffix is another command; a comment is not a command.
     CHECK(tool_index_for_line("T0X1") == -1);
-    CHECK(tool_index_for_line("T0 =5") == -1);
-    CHECK(tool_index_for_line("T0 PURGE_LENGTH=") == -1);
-    CHECK(tool_index_for_line("T0 PURGE-LENGTH=1") == -1);
-    CHECK(tool_index_for_line("T0 PURGE_LENGTH=1 X1") == -1);
     CHECK(tool_index_for_line("TURN_OFF_HEATERS") == -1);
-    CHECK(tool_index_for_line("t0 PURGE_LENGTH=1") == -1);
     CHECK(tool_index_for_line("; T0 PURGE_LENGTH=1") == -1);
 
     // The digit span covers the tool number alone.

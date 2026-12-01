@@ -44,7 +44,13 @@ std::optional<gcode::ToolsSent> sent_of(const nlohmann::json& j) {
     }
     gcode::ToolsSent sent;
     sent.tools = std::move(*set);
-    sent.manual_swaps = std::max(0, helix::json_util::safe_int(j, "manual_swaps", 0));
+    if (j.contains("manual_change_tools") && j["manual_change_tools"].is_array()) {
+        auto marked = tool_set_of(j["manual_change_tools"]);
+        if (!marked) {
+            return std::nullopt;
+        }
+        sent.manual_change_tools = std::move(*marked);
+    }
     sent.tool_select_macros = helix::json_util::safe_bool(j, "tool_select_macros", false);
     return sent;
 }
@@ -113,7 +119,7 @@ void ToolsUsedCache::save_to_disk() {
                               {"tools", json_of(e.value.tools)}};
         if (const auto& sent = e.value.sent) {
             out["sent"] = {{"tools", json_of(sent->tools)},
-                           {"manual_swaps", sent->manual_swaps},
+                           {"manual_change_tools", json_of(sent->manual_change_tools)},
                            {"tool_select_macros", sent->tool_select_macros}};
         }
         j["entries"][key] = std::move(out);

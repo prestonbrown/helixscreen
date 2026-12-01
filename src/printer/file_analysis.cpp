@@ -115,7 +115,15 @@ std::optional<FileAnalysisRecord> record_of(const json& r) {
                 read.tools.insert(static_cast<int>(t.get<int64_t>()));
             }
         }
-        read.manual_swaps = std::max(0, json_util::safe_int(r, "manual_swaps", 0));
+        if (const json* named = json_util::find_member(r, "manual_change_tools");
+            named && named->is_array()) {
+            for (const auto& t : *named) {
+                if (t.is_number_integer() && t.get<int64_t>() >= 0 &&
+                    t.get<int64_t>() < kMaxTools) {
+                    read.manual_change_tools.insert(static_cast<int>(t.get<int64_t>()));
+                }
+            }
+        }
         read.tool_select_macros = json_util::safe_bool(r, "tool_select_macros", false);
         rec.fit.sent = std::move(read);
     }
