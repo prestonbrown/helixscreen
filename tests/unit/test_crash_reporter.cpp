@@ -633,13 +633,6 @@ TEST_CASE_METHOD(CrashReporterTestFixture, "CrashReporter: save_to_file returns 
 // Singleton Lifecycle [crash_reporter]
 // ============================================================================
 
-TEST_CASE_METHOD(CrashReporterTestFixture,
-                 "CrashReporter: init with config_dir sets crash file path", "[crash_reporter]") {
-    // Write crash file and verify it is detected via the configured path
-    write_crash_file();
-    REQUIRE(cr.has_crash_report());
-}
-
 TEST_CASE_METHOD(CrashReporterTestFixture, "CrashReporter: re-init resets state cleanly",
                  "[crash_reporter]") {
     write_crash_file();

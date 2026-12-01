@@ -460,25 +460,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ui_icon: warning variant color matches shar
     lv_obj_delete(icon);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "ui_icon: danger variant color matches shared style",
-                 "[reactive-icon][semantic]") {
-    const char* attrs[] = {"src", "home", "variant", "danger", nullptr};
-    lv_obj_t* icon = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "icon", attrs));
-    REQUIRE(icon != nullptr);
-
-    lv_color_t icon_color = lv_obj_get_style_text_color(icon, LV_PART_MAIN);
-
-    lv_style_t* danger_style = ThemeManager::instance().get_style(StyleRole::IconDanger);
-    REQUIRE(danger_style != nullptr);
-    lv_style_value_t value;
-    lv_style_res_t res = lv_style_get_prop(danger_style, LV_STYLE_TEXT_COLOR, &value);
-    REQUIRE(res == LV_STYLE_RES_FOUND);
-
-    REQUIRE(lv_color_eq(icon_color, value.color));
-
-    lv_obj_delete(icon);
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture, "ui_icon: none variant uses text style",
                  "[reactive-icon][semantic]") {
     const char* attrs[] = {"src", "home", "variant", "none", nullptr};

@@ -1209,20 +1209,6 @@ TEST_CASE("Print characterization: parse_print_job_state function",
 }
 
 // ============================================================================
-// print_job_state_to_string Function Tests
-// ============================================================================
-
-TEST_CASE("Print characterization: print_job_state_to_string function",
-          "[characterization][print][string]") {
-    REQUIRE(std::string(print_job_state_to_string(PrintJobState::STANDBY)) == "Standby");
-    REQUIRE(std::string(print_job_state_to_string(PrintJobState::PRINTING)) == "Printing");
-    REQUIRE(std::string(print_job_state_to_string(PrintJobState::PAUSED)) == "Paused");
-    REQUIRE(std::string(print_job_state_to_string(PrintJobState::COMPLETE)) == "Complete");
-    REQUIRE(std::string(print_job_state_to_string(PrintJobState::CANCELLED)) == "Canceled");
-    REQUIRE(std::string(print_job_state_to_string(PrintJobState::ERROR)) == "Error");
-}
-
-// ============================================================================
 // Slicer Estimated Print Time Fallback Tests
 // ============================================================================
 

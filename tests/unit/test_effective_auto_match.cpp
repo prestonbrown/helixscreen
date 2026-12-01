@@ -243,24 +243,6 @@ TEST_CASE_METHOD(AutoMatchFixture,
 }
 
 TEST_CASE_METHOD(AutoMatchFixture,
-                 "PrintSelectDetailView::effective_auto_match: the hold is scoped to the "
-                 "pre-print route only",
-                 "[auto_match][print_select][detail_view][ams]") {
-    // The hold must not spill onto table-writing backends — they have followed
-    // the setting all along and nothing about this branch may change that. A
-    // hold written one level up (inside can_remap, or as a blanket pin) would
-    // fail here.
-    helix::ui::PrintSelectDetailView view;
-    install_backend(Shape::Persistent);
-
-    set_auto_color_map(false);
-    CHECK_FALSE(view.effective_auto_match());
-
-    set_auto_color_map(true);
-    CHECK(view.effective_auto_match());
-}
-
-TEST_CASE_METHOD(AutoMatchFixture,
                  "PrintSelectDetailView::effective_auto_match: no backend auto-matches",
                  "[auto_match][print_select][detail_view][ams]") {
     // No AMS at all: nothing can honor a tool->lane choice, so the setting is

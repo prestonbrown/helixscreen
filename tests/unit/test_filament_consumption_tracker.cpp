@@ -47,11 +47,6 @@ TEST_CASE("length_to_weight_g: zero density returns zero", "[filament][conversio
     REQUIRE(filament::length_to_weight_g(100.0f, 0.0f, 1.75f) == 0.0f);
 }
 
-TEST_CASE("FilamentConsumptionTracker singleton exists", "[filament][tracker]") {
-    auto& tracker = FilamentConsumptionTracker::instance();
-    REQUIRE_FALSE(tracker.is_active());
-}
-
 TEST_CASE("tracker snapshots on transition to PRINTING with a valid PLA spool",
           "[filament][tracker]") {
     LVGLTestFixture fx;

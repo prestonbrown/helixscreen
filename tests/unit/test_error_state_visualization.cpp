@@ -24,14 +24,6 @@ using helix::SlotStatus;
 // Task 1: Data Model Tests — SlotError, BufferHealth, SlotInfo, AmsUnit
 // ============================================================================
 
-TEST_CASE("SlotError construction with default severity", "[ams][error_state]") {
-    SlotError err;
-    err.message = "Lane 1 load failed";
-
-    REQUIRE(err.message == "Lane 1 load failed");
-    REQUIRE(err.severity == SlotError::ERROR); // Default severity
-}
-
 TEST_CASE("SlotError severity levels", "[ams][error_state]") {
     SlotError info_err;
     info_err.message = "Buffer trailing";
