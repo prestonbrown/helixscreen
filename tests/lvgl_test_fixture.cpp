@@ -10,6 +10,7 @@
 #include "panel_widget_manager.h"
 #include "refresh_period_hold.h"
 #include "screen_hide_hold.h"
+#include "test_helpers/pending_object_deletes.h"
 #include "test_helpers/refresh_period_hold_test_access.h"
 #include "test_helpers/screen_hide_hold_test_access.h"
 #include "theme_manager.h"
@@ -201,6 +202,14 @@ LVGLTestFixture::~LVGLTestFixture() {
         lv_obj_delete(m_test_screen);
         m_test_screen = nullptr;
     }
+
+    // The XML engine parks the branch a rebuilt <if> or <repeat> replaces on the
+    // top layer and frees it on the next LVGL tick, which nothing here runs.
+    // Left alone, every rebuild of every case stays for the rest of the process,
+    // and every later layout, refresh and subject change walks them all. Free
+    // them before the last drain, so whatever their delete handlers queue still
+    // lands.
+    helix::test::run_pending_object_deletes();
 
     // Per L053/L054: Drain pending callbacks before shutdown
     helix::ui::UpdateQueue::instance().drain();
