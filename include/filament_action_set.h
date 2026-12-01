@@ -47,6 +47,10 @@ struct FilamentHeadView {
     bool print_blocks_op = false; ///< print_blocks_filament_op()
     /// print_blocks_filament_load(); unset means Load answers to print_blocks_op.
     std::optional<bool> print_blocks_load{};
+    /// AmsBackend::link_refusal()'s user_msg while the unit does not answer,
+    /// else empty. Every action is refused with it, so every action greys and
+    /// shows it.
+    std::string link_refusal;
 };
 
 struct ActionState {

@@ -2047,7 +2047,7 @@ PathSegment AmsBackendAd5xIfs::get_filament_segment() const {
     if (head_filament_) {
         return PathSegment::NOZZLE;
     }
-    if (active_tool_ >= 0 && active_tool_ < kToolMapSize) {
+    if (ifs_available_.load() && active_tool_ >= 0 && active_tool_ < kToolMapSize) {
         int port = tool_map_[static_cast<size_t>(active_tool_)];
         if (valid_port(port) && port_presence_[static_cast<size_t>(port - 1)]) {
             return PathSegment::LANE;
@@ -2063,11 +2063,16 @@ PathSegment AmsBackendAd5xIfs::get_slot_filament_segment(int slot_index) const {
     }
 
     auto idx = static_cast<size_t>(slot_index);
+    bool is_active = (system_info_.current_slot == slot_index);
+    // With the IFS offline no lane reading is confirmed. Only the head switch,
+    // on the printer's own board, still speaks for the seated lane.
+    if (!ifs_available_.load()) {
+        return is_active && head_filament_ ? PathSegment::NOZZLE : PathSegment::NONE;
+    }
     if (!port_presence_[idx]) {
         return PathSegment::NONE;
     }
 
-    bool is_active = (system_info_.current_slot == slot_index);
     if (is_active && head_filament_) {
         return PathSegment::NOZZLE;
     }
@@ -2865,7 +2870,12 @@ AmsError AmsBackendAd5xIfs::clear_fault(int /*slot_index*/) {
 }
 
 AmsError AmsBackendAd5xIfs::do_cancel() {
-    auto err = check_preconditions();
+    // Cancel stays reachable with the IFS offline: it is the way out of a
+    // stuck operation. Z-Mod's IFS_UNLOCK runs IFS_F18, whose serial wait
+    // yields to Klipper's reactor and gives up after a bounded timeout with a
+    // G-code error, so a dead link costs a delay and a readable error, never a
+    // hung Klipper.
+    auto err = check_preconditions(/*requires_toolhead_motion=*/false, LinkGate::Skip);
     if (!err.success())
         return err;
 
@@ -5149,7 +5159,7 @@ void AmsBackendAd5xIfs::refresh_zmod_status_objects() {
         });
 }
 
-AmsError AmsBackendAd5xIfs::link_preconditions() const {
+AmsError AmsBackendAd5xIfs::link_refusal() const {
     if (!ifs_available_.load()) {
         return AmsErrorHelper::unit_offline(std::string(backend_log_tag()) +
                                             " IFS not responding (zmod_ifs.available=false)");

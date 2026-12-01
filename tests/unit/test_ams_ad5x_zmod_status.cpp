@@ -588,3 +588,28 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     backend->fire_status(json{{"zmod_ifs", {{"available", true}}}});
     CHECK(chip_flag() == 0);
 }
+
+TEST_CASE("AD5X IFS offline still lets a stuck operation be cancelled",
+          "[ams][ad5x_ifs][zmod_status][2240]") {
+    helix::test::GcodeCaptureBackend<AmsBackendAd5xIfs> backend;
+    backend.feed(ifs_link_frame(false, {true, false, false, false}));
+    Ad5xIfsTestAccess::set_action(backend, AmsAction::ERROR);
+
+    CHECK(backend.cancel().success());
+    CHECK(backend.sent() == std::vector<std::string>{"IFS_UNLOCK"});
+}
+
+TEST_CASE("AD5X IFS offline leaves only the seated lane's tube filled",
+          "[ams][ad5x_ifs][zmod_status][2240]") {
+    helix::test::GcodeCaptureBackend<AmsBackendAd5xIfs> backend;
+    const json head_loaded{
+        {"zmod_ifs_switch_sensor head_switch_sensor", {{"filament_detected", true}}}};
+    backend.feed(head_loaded);
+    backend.feed(ifs_link_frame(true, {true, true, false, false}));
+    REQUIRE(backend.get_slot_filament_segment(0) == helix::PathSegment::NOZZLE);
+    REQUIRE(backend.get_slot_filament_segment(1) == helix::PathSegment::HUB);
+
+    backend.feed(ifs_link_frame(false, {true, true, false, false}));
+    CHECK(backend.get_slot_filament_segment(0) == helix::PathSegment::NOZZLE);
+    CHECK(backend.get_slot_filament_segment(1) == helix::PathSegment::NONE);
+}
