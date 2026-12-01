@@ -18,8 +18,8 @@
 namespace helix::settings {
 
 /// The bounds a material's fields accept, in degrees C: properties of the fields
-/// themselves. The printer's live ceiling is a send-time bound (TemperatureController),
-/// so a material may hold values the current printer cannot reach.
+/// themselves. The printer's live ceiling is a send-time bound (MoonrakerAPI::set_temperature
+/// refuses past it), so a material may hold values the current printer cannot reach.
 inline constexpr int kMaterialNozzleMinC = 100;
 inline constexpr int kMaterialNozzleMaxC = 500;
 inline constexpr int kMaterialBedMaxC = 200;
@@ -52,8 +52,13 @@ MaterialEdit material_edit_defaults(const std::string& material);
 /// The edit's fields against their bounds. Pure.
 MaterialEditCheck check_material_edit(const MaterialEdit& edit);
 
-/// The refusal a check states, translated, in the display temperature unit.
-std::string material_edit_refusal(MaterialEditCheck check);
+/// The unit a refusal states its temperature bounds in: the screen's display unit, or
+/// degrees C for Web Setup, whose wire carries degrees C.
+enum class TempWording { Display, Celsius };
+
+/// The refusal a check states, translated.
+std::string material_edit_refusal(MaterialEditCheck check,
+                                  TempWording wording = TempWording::Display);
 
 /// Stores a checked edit as the screen's Save does: sparse against the shipped row (every
 /// field for a type the user defined), or no override at all when nothing differs.

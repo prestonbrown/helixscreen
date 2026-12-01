@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <set>
 #include <strings.h>
 #include <vector>
 
@@ -84,8 +85,14 @@ std::optional<MaterialEdit> parse_edit(const nlohmann::json& j, std::string& why
         return std::nullopt;
     }
     if (flow->is_number()) {
+        // Bounded as a double first: a float cannot hold every number JSON can.
+        const double v = flow->get<double>();
+        if (!(v >= 0.0 && v <= static_cast<double>(max_flow::kMaxSettableMm3S) * 10.0)) {
+            why = "max_flow out of range";
+            return std::nullopt;
+        }
         // Tenths, as the screen's field keeps it.
-        e.max_flow = std::round(flow->get<double>() * 10.0) / 10.0;
+        e.max_flow = static_cast<float>(std::round(v * 10.0) / 10.0);
     }
     const auto macro = j.find("macro");
     if (macro == j.end() || !macro->is_string() ||
@@ -192,13 +199,21 @@ SetupReply MaterialsEndpoint::apply(const std::string& body) {
     const std::vector<std::string> macros = settings::preheat_macro_choices();
     // Every record checked before any is saved: all or nothing.
     std::vector<std::pair<std::string, std::optional<MaterialEdit>>> edits;
+    std::set<std::string> seen;
     for (const auto& item : found->items()) {
-        const std::string name = item.key();
-        auto bad = [&name](const std::string& why) {
-            return json_reply(400, {{"error", why}, {"material", name.substr(0, 32)}});
+        const std::string sent = item.key();
+        auto bad = [&sent](const std::string& why) {
+            return json_reply(400, {{"error", why}, {"material", sent.substr(0, 32)}});
         };
-        if (!in_table(name)) {
+        // The table's own name: lookups take any case or alias, the override store and its
+        // revert key by the name itself.
+        const auto material = filament::find_material(sent);
+        if (!material) {
             return bad("not a material on this screen");
+        }
+        const std::string name = material->name;
+        if (!seen.insert(name).second) {
+            return bad("the same material twice");
         }
         if (item.value().is_null()) {
             // Reset: a shipped material drops its override. A type the user defined has
@@ -219,7 +234,7 @@ SetupReply MaterialsEndpoint::apply(const std::string& body) {
         }
         const MaterialEditCheck check = settings::check_material_edit(*edit);
         if (check != MaterialEditCheck::Ok) {
-            return bad(settings::material_edit_refusal(check));
+            return bad(settings::material_edit_refusal(check, settings::TempWording::Celsius));
         }
         // A macro the printer lists, or the one the material has now (kept while the
         // printer is away).
@@ -260,7 +275,13 @@ SetupReply MaterialsEndpoint::revert() {
     }
     auto& mgr = MaterialSettingsManager::instance();
     nlohmann::json now = nlohmann::json::object();
+    nlohmann::json skipped = nlohmann::json::array();
     for (const auto& [name, ovr] : revert_) {
+        // A type deleted on the screen since the POST stays deleted.
+        if (!in_table(name)) {
+            skipped.push_back(name);
+            continue;
+        }
         if (ovr) {
             mgr.set_override(name, *ovr);
         } else {
@@ -268,9 +289,10 @@ SetupReply MaterialsEndpoint::revert() {
         }
         now[name] = edit_json(settings::material_edit_now(name));
     }
-    spdlog::info("[WebSetup] {} material(s) reverted from the browser", revert_.size());
+    spdlog::info("[WebSetup] {} material(s) reverted from the browser, {} skipped",
+                 revert_.size() - skipped.size(), skipped.size());
     revert_.clear();
-    return json_reply(200, {{"materials", std::move(now)}});
+    return json_reply(200, {{"materials", std::move(now)}, {"skipped", std::move(skipped)}});
 }
 
 } // namespace helix::web_setup

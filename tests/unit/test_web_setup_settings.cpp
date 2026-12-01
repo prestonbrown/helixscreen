@@ -681,6 +681,10 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     // Past the keypad's bound: refused, nothing changed.
     CHECK(post(SetupRoute::ApplySettings, R"({"values":{"/print_cost/price_per_kg/PLA":100001}})")
               .status == 400);
+    CHECK(post(SetupRoute::ApplySettings, R"({"values":{"/print_cost/price_per_kg/PLA":-1}})")
+              .status == 400);
+    CHECK(post(SetupRoute::ApplySettings, R"({"values":{"/print_cost/price_per_kg/PLA":"24"}})")
+              .status == 400);
     CHECK(sm.get_cost_price_per_kg("PLA") == 20.0);
 
     // Kept to the keypad's two decimals; the currency stored as the code the list names.

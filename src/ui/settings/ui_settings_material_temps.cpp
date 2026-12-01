@@ -35,8 +35,14 @@
 namespace helix::settings {
 
 // A field's bounds as its error states them: the lower one bare, the upper one
-// with its unit ("100-500°C" / "212-932°F"), each in the display unit.
-static void temp_input_range_msg(char* msg, size_t size, const char* fmt, int min_c, int max_c) {
+// with its unit ("100-500°C" / "212-932°F"), each in the display unit, or in
+// degrees C for @p celsius.
+static void temp_input_range_msg(char* msg, size_t size, const char* fmt, int min_c, int max_c,
+                                 bool celsius = false) {
+    if (celsius) {
+        snprintf(msg, size, lv_tr(fmt), min_c, (std::to_string(max_c) + "°C").c_str());
+        return;
+    }
     snprintf(msg, size, lv_tr(fmt), helix::units::to_display_temp_whole(min_c),
              helix::units::format_display_temp(max_c).c_str());
 }
@@ -107,22 +113,23 @@ MaterialEditCheck check_material_edit(const MaterialEdit& e) {
     return MaterialEditCheck::Ok;
 }
 
-std::string material_edit_refusal(MaterialEditCheck check) {
+std::string material_edit_refusal(MaterialEditCheck check, TempWording wording) {
+    const bool celsius = wording == TempWording::Celsius;
     char msg[MaterialTempsOverlay::kToastBufBytes];
     switch (check) {
     case MaterialEditCheck::Ok:
         return {};
     case MaterialEditCheck::NozzleRange:
         temp_input_range_msg(msg, sizeof(msg), TR_NOOP("Nozzle temp must be %d-%s"),
-                             kMaterialNozzleMinC, kMaterialNozzleMaxC);
+                             kMaterialNozzleMinC, kMaterialNozzleMaxC, celsius);
         return msg;
     case MaterialEditCheck::BedRange:
         temp_input_range_msg(msg, sizeof(msg), TR_NOOP("Bed temp must be %d-%s"), 0,
-                             kMaterialBedMaxC);
+                             kMaterialBedMaxC, celsius);
         return msg;
     case MaterialEditCheck::ChamberRange:
         temp_input_range_msg(msg, sizeof(msg), TR_NOOP("Chamber temp must be %d-%s"), 0,
-                             kMaterialChamberMaxC);
+                             kMaterialChamberMaxC, celsius);
         return msg;
     case MaterialEditCheck::NozzleOrder:
         return lv_tr("Nozzle min cannot exceed max");

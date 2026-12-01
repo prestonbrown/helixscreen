@@ -14,6 +14,8 @@
 #include "../test_fixtures.h"
 #include "../test_helpers/material_settings_manager_test_access.h"
 #include "../test_helpers/scoped_moonraker_api.h"
+#include "core/temperature_units.h"
+#include "display_settings_manager.h"
 #include "filament_catalog.h"
 #include "filament_database.h"
 #include "material_settings_manager.h"
@@ -197,4 +199,133 @@ TEST_CASE_METHOD(WebMaterialsFixture,
     call(SetupRoute::ApplyMaterials, body("MYPLA", nullptr), status);
     CHECK(status == 400);
     CHECK(filament::find_material("MYPLA").has_value());
+}
+
+TEST_CASE_METHOD(WebMaterialsFixture,
+                 "web materials: a name in another case or spelling edits the table's own "
+                 "material, and revert restores its override",
+                 "[web_setup][web_materials]") {
+    filament::MaterialOverride before;
+    before.bed_temp = 66;
+    MaterialSettingsManager::instance().set_override("PLA", before);
+    json record = pla_record();
+    record["nozzle_max"] = 231;
+
+    int status = 0;
+    const json j = call(SetupRoute::ApplyMaterials, body("pla", record), status);
+    REQUIRE(status == 200);
+    CHECK(j["materials"].contains("PLA"));
+    REQUIRE(MaterialSettingsManager::instance().get_override("PLA") != nullptr);
+    CHECK(MaterialSettingsManager::instance().get_override("PLA")->nozzle_max == 231);
+
+    call(SetupRoute::RevertMaterials, "", status);
+    REQUIRE(status == 200);
+    const auto* restored = MaterialSettingsManager::instance().get_override("PLA");
+    REQUIRE(restored != nullptr);
+    CHECK(restored->bed_temp == 66);
+    CHECK_FALSE(restored->nozzle_max.has_value());
+
+    // The same material twice in one POST, under two spellings.
+    const std::string twice = json{{"materials", {{"PLA", record}, {"pla", record}}}}.dump();
+    call(SetupRoute::ApplyMaterials, twice, status);
+    CHECK(status == 400);
+
+    call(SetupRoute::ApplyMaterials, body("pla", nullptr), status);
+    CHECK(status == 200);
+    CHECK_FALSE(MaterialSettingsManager::instance().has_override("PLA"));
+}
+
+TEST_CASE_METHOD(WebMaterialsFixture,
+                 "web materials: every field outside the screen's rules refuses the POST",
+                 "[web_setup][web_materials]") {
+    auto with = [](const char* key, const json& value) {
+        json r = pla_record();
+        r[key] = value;
+        return body("PLA", r);
+    };
+    json too_many = json::object();
+    for (const auto& m : *filament::materials()) {
+        if (too_many.size() > kMaxMaterialEdits) {
+            break;
+        }
+        too_many[m.name] = nullptr;
+    }
+    REQUIRE(too_many.size() == kMaxMaterialEdits + 1);
+    json low_max = pla_record();
+    low_max["nozzle_min"] = 230;
+    low_max["nozzle_max"] = 220;
+    const std::vector<std::pair<const char*, std::string>> refused = {
+        {"bed past its bound", with("bed", settings::kMaterialBedMaxC + 1)},
+        {"chamber past its bound", with("chamber", settings::kMaterialChamberMaxC + 1)},
+        {"flow under the settable range", with("max_flow", 0.1)},
+        {"flow over the settable range", with("max_flow", 101)},
+        {"flow no float holds", with("max_flow", 1e300)},
+        {"min over max", body("PLA", low_max)},
+        {"a temperature as text", with("bed", "60")},
+        {"macro_heats not a bool", with("macro_heats", 1)},
+        {"an unknown material", body("NOT_A_MATERIAL", pla_record())},
+        {"one material too many", json{{"materials", too_many}}.dump()},
+    };
+    int status = 0;
+    for (const auto& [what, request] : refused) {
+        CAPTURE(what);
+        call(SetupRoute::ApplyMaterials, request, status);
+        CHECK(status == 400);
+    }
+    CHECK(MaterialSettingsManager::instance().get_all_overrides().empty());
+}
+
+TEST_CASE_METHOD(WebMaterialsFixture,
+                 "web materials: a refusal states its bounds in degrees C, the wire's unit",
+                 "[web_setup][web_materials]") {
+    auto& display = DisplaySettingsManager::instance();
+    const auto unit = display.get_temp_unit();
+    display.set_temp_unit(units::TempUnit::Fahrenheit);
+    json record = pla_record();
+    record["bed"] = settings::kMaterialBedMaxC + 1;
+    int status = 0;
+    const json j = call(SetupRoute::ApplyMaterials, body("PLA", record), status);
+    display.set_temp_unit(unit);
+    CHECK(status == 400);
+    CHECK(j["error"].get<std::string>().find(std::to_string(settings::kMaterialBedMaxC) + "°C") !=
+          std::string::npos);
+}
+
+TEST_CASE_METHOD(WebMaterialsFixture, "web materials: revert drops an override the POST added",
+                 "[web_setup][web_materials]") {
+    json petg = pla_record();
+    petg["bed"] = 85;
+    int status = 0;
+    call(SetupRoute::ApplyMaterials, body("PETG", petg), status);
+    REQUIRE(status == 200);
+    REQUIRE(MaterialSettingsManager::instance().has_override("PETG"));
+
+    call(SetupRoute::RevertMaterials, "", status);
+    CHECK(status == 200);
+    CHECK_FALSE(MaterialSettingsManager::instance().has_override("PETG"));
+}
+
+TEST_CASE_METHOD(WebMaterialsFixture,
+                 "web materials: revert leaves a type the user deleted since deleted",
+                 "[web_setup][web_materials]") {
+    filament::MaterialOverride mine;
+    mine.nozzle_min = 200;
+    mine.nozzle_max = 220;
+    mine.bed_temp = 60;
+    mine.chamber_temp = 0;
+    MaterialSettingsManager::instance().set_override("MYPLA", mine);
+    json my = pla_record();
+    my["bed"] = 61;
+    int status = 0;
+    call(SetupRoute::ApplyMaterials, body("MYPLA", my), status);
+    REQUIRE(status == 200);
+
+    // The type is gone from the user's file, as deleting it does.
+    clean();
+    MaterialSettingsManager::instance().init();
+    REQUIRE_FALSE(filament::find_material("MYPLA").has_value());
+    const json j = call(SetupRoute::RevertMaterials, "", status);
+    CHECK(status == 200);
+    CHECK(j["skipped"] == json::array({"MYPLA"}));
+    CHECK_FALSE(filament::find_material("MYPLA").has_value());
 }
