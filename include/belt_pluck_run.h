@@ -38,6 +38,11 @@ inline constexpr float kPluckMatchedHz = 1.0f;
 inline constexpr float kPluckCloseHz = 3.0f;
 /// Plucks shown as chips, the latest last.
 inline constexpr size_t kPluckChipsShown = 8;
+/// The display spectrum spans this × the band target: the tone and twice it.
+inline constexpr float kPluckSpectrumLo = 0.4f;
+inline constexpr float kPluckSpectrumHi = 1.8f;
+/// Its step, in Hz: coarse enough to draw, fine enough to show the peak.
+inline constexpr float kPluckSpectrumStepHz = 0.5f;
 
 enum class PluckPhase { QUIET, TAPS, BELT_A, BELT_B, COMPARE };
 enum class PluckBelt { A, B };
@@ -78,6 +83,11 @@ struct PluckRunSnapshot {
     SeriesReading reading;
     size_t heard = 0;
     std::vector<PluckChip> chips;
+    /// The last pluck read: its spectrum (each step's amplitude, 0 to 1 of the
+    /// tallest) and its reading, 0 when it gave none.
+    std::vector<float> spectrum_hz;
+    std::vector<float> spectrum_level;
+    float last_pluck_hz = 0.0f;
     /// Each belt's reading once it has one, 0 before.
     float belt_a_hz = 0.0f;
     float belt_b_hz = 0.0f;
@@ -106,8 +116,6 @@ class BeltPluckRun {
     [[nodiscard]] const PluckRunSnapshot& snapshot() const {
         return snap_;
     }
-    /// The last pluck's window, for a display spectrum; empty before one.
-    [[nodiscard]] const std::vector<AccelSample>& last_window() const;
     [[nodiscard]] float sample_rate_hz() const {
         return rate_;
     }

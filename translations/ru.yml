@@ -281,6 +281,7 @@ translations:
   A home-origin calibration point failed or stayed unstable.: 'Точка калибровки начала координат не удалась или оставалась нестабильной.'
   A hot bed changes shape. Probe at the temperature you print at.: Нагретый стол меняет форму. Измеряйте при той температуре, на которой печатаете.
   A left, B right: "A слева, B справа"
+  A light knock with a knuckle teaches the toolhead's own ringing, so it is never read as a belt. Skip it if you like.: 'Лёгкий стук костяшкой пальца учит систему собственному звону печатающей головки, чтобы его никогда не принимали за ремень. Можно пропустить.'
   A load was asked for while the toolhead holds filament the Box has no record of.: Запрошена загрузка, хотя в печатающей головке есть филамент, о котором Бокс ничего не знает.
   A lower, B upper: "A снизу, B сверху"
   "A macro printed stray template text '{}': check its Jinja tags": 'Макрос вывел лишний текст шаблона «{}»: проверьте его теги Jinja'
@@ -327,6 +328,7 @@ translations:
   A shell on the machine running this screen: 'Командная оболочка на машине, где работает этот экран'
   A spool may be tangled or the drive gear is jammed: Катушка может быть запутана или заклинило приводную шестерню
   A spool's own price in Spoolman is used when it has one. These prices cover every other spool.: "Если у катушки в Spoolman есть цена, используется она. Эти цены применяются ко всем остальным катушкам."
+  A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.: 'Ровный гул на {:.0f} Гц совпадает с тоном ремней (вентилятор?). Выключите вентиляторы для более чистого результата.'
   ? A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
   : 'Система, подающая несколько филаментов на печатающую головку, отображается с числом слотов. Слотами можно управлять на экране системы филамента.'
   ? A target of {1} °C was asked for, outside this heater's allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it.
@@ -624,6 +626,8 @@ translations:
   Axis limits unknown: Границы оси неизвестны
   BACK: ЗАД
   BEACON: BEACON
+  BELT A: 'РЕМЕНЬ A'
+  BELT B: 'РЕМЕНЬ B'
   BETA: БЕТА
   'BLE connect failed: {}': 'Не удалось подключиться по BLE: {}'
   'BLE write failed at packet {}: {}': 'Не удалось записать по BLE в пакете {}: {}'
@@ -703,6 +707,8 @@ translations:
   Before the test: "Перед тестом"
   Before you start: Перед началом
   Below target: Ниже цели
+  Belt A: 'Ремень A'
+  Belt B: 'Ремень B'
   Belt Tension: Натяжение ремня
   Belt Tension Check: Проверка натяжения ремня
   Belt Tension needs a CoreXY printer. This one is {}.: 'Для натяжения ремня нужен принтер CoreXY. Этот принтер: {}.'
@@ -1213,6 +1219,7 @@ translations:
   Common spools to start from: Популярные катушки для начала
   Communication Test: 'Проверка связи'
   Compact: Компактный
+  Compare: 'Сравнить'
   Compare belt paths with a resonance sweep: "Сравнение путей ремней резонансным свипом"
   Compare belts: Сравнить ремни
   Compare your belt paths: Сравните пути ремней
@@ -1424,6 +1431,7 @@ translations:
   Could not load printer database: Не удалось загрузить базу данных принтеров
   Could not move the plate: Не удалось переместить стол
 
+  Could not open Klipper's accelerometer stream. Check that Klipper is running, then retry.: 'Не удалось открыть поток акселерометра Klipper. Проверьте, что Klipper запущен, и повторите.'
   Could not open a browser for the update: Не удалось открыть браузер для обновления
   Could not parse tips database: Не удалось разобрать базу данных советов
   Could not pick up head T{1}: Не удалось взять головку T{1}
@@ -2338,6 +2346,7 @@ translations:
   HUMIDITY SENSORS: ДАТЧИКИ ВЛАЖНОСТИ
   'Halfway through drying: flip the spools over. Use gloves, the plate is hot.': 'Половина сушки: переверните катушки. Используйте перчатки, стол горячий.'
 
+  Hands off the printer. Every pluck is judged against this quiet, so a fan's steady hum is never read as a belt.: 'Не трогайте принтер. Каждый щипок оценивается на фоне этой тишины, поэтому ровный гул вентилятора никогда не примут за ремень.'
   Hang on, we'll be right back!: Подождите, мы скоро вернёмся!
   Happy Hare MMU: Happy Hare MMU
   Hardware: Оборудование
@@ -2935,6 +2944,8 @@ translations:
   Link a slot to the Spoolman spool its tag names: 'Привязывать слот к катушке Spoolman, указанной в его метке'
   List the shared screen with this printer's webcams: 'Показывать общий экран среди веб-камер этого принтера'
   Listen to all theme sounds: Прослушать все звуки темы
+  Listening: 'Слушаю'
+  Listening to the room: 'Слушаю окружение'
   Live Z-offset, with baby steps and Save: Z-смещение в реальном времени, с подстройкой и сохранением
   Live now, until Klipper restarts: "Действует сейчас, до перезапуска Klipper"
   Live view from your webcam: Прямая трансляция с веб-камеры
@@ -3126,9 +3137,11 @@ translations:
   Master volume level: Основной уровень громкости
   Match Mode: 'Режим сопоставления'
   Match your typical print fan speed: Настройте типичную скорость вентилятора печати
+  Matched: 'Совпадают'
   Matched at {:.1f} Hz: "Совпадает на {:.1f} Гц"
   ? "Matched belts give curves of the same shape. When the tallest peak on one path has no partner on the other, something besides tension is shaping the response:\n\n- a worn, frayed or mis-tracking belt\n- a loose or slipping pulley grub screw\n- an idler or bearing that binds\n- debris in the teeth, or a belt rubbing a flange\n- a loose accelerometer mount\n\nTuning still follows the zone that moved with the turn, but check these before chasing a perfect match."
   : "Одинаково натянутые ремни дают кривые одной формы. Если у самого высокого пика одного пути нет пары на другом, ответ формирует что-то помимо натяжения:\n\n- изношенный, разлохмаченный или уходящий в сторону ремень\n- ослабленный или проскальзывающий винт шкива\n- заедающий ролик или подшипник\n- мусор в зубьях или ремень, трущийся о буртик\n- ослабленное крепление акселерометра\n\nНастройка следует за зоной, которая сдвинулась от поворота, но проверьте это, прежде чем добиваться идеального совпадения."
+  Matched belts ring at the same pitch. Pluck each at the same spot along the belt.: 'Согласованные ремни звучат на одной высоте. Щипайте каждый в одном и том же месте ремня.'
   Matching Spools: Подходящие катушки
   Matching printers: Подходящие принтеры
   Material: Материал
@@ -3321,6 +3334,7 @@ translations:
   Next {} in {:.1f} mm: "Далее {} через {:.1f} mm"
   Next, review the results and save them once: Далее проверьте результаты и сохраните их один раз
   Next, see what finished and why the rest did not: "Далее: посмотрите, что завершилось и почему остальное нет"
+  'Next: belt B': 'Далее: ремень B'
   'Next: {}': 'Далее: {}'
   Niimbot (Bluetooth): Niimbot (Bluetooth)
   Nixie Clock: 'Часы на газоразрядных лампах'
@@ -3817,6 +3831,12 @@ translations:
   Please wait while the printer homes and moves to the start position.: 'Подождите: принтер ищет ноль и перемещается в стартовую позицию.'
   Please wait while the printer homes and probes.: Пожалуйста, подождите, пока принтер паркуется и зондирует.
   Please wait while the printer probes each screw position.: Пожалуйста, подождите, пока принтер возьмет пробу на позиции каждого винта.
+  Pluck: 'Щипок'
+  Pluck A: 'Щипок A'
+  Pluck B: 'Щипок B'
+  Pluck again to firm it up: 'Щипните ещё раз для уточнения'
+  Pluck belts: 'Щипать ремни'
+  Pluck the belt and let it ring: 'Щипните ремень и дайте ему звучать'
   Plugin actions: 'Действия плагина'
   Plugin already installed: Плагин уже установлен
   Plugin disabled: Плагин отключен
@@ -4826,6 +4846,7 @@ translations:
   Skip: Пропустить
   Skip Objects...: 'Пропустить объекты...'
   Skip for now: 'Пропустить пока'
+  Skip taps: 'Пропустить стуки'
   Skip the rest of this layer and resume at the next one: Пропустить остаток этого слоя и продолжить со следующего
   Skip this step: Пропустить этот шаг
   Skipped: 'Пропущено'
@@ -4984,6 +5005,7 @@ translations:
   Start next: 'Запустить следующую'
   'Start next: {}': 'Запустить следующую: {}'
   Start options for prints from other apps: 'Параметры запуска для печати из других приложений'
+  Start over: 'Начать заново'
   Start print anyway?: Всё равно начать печать?
   Start the calibration again: Запустите калибровку снова
   Start the calibration again from the screen.: 'Снова запустите калибровку с экрана.'
@@ -5079,6 +5101,7 @@ translations:
   Surfaces inherit app background tokens for light and dark modes.: Поверхности наследуют токены фона приложения для светлого и тёмного режимов.
   Swap to another slot automatically when one runs out: 'Автоматически переключаться на другой слот, когда в одном кончился пруток'
   Sweep: Свип
+  Sweep belts: 'Прогнать ремни'
   Switch Printer: Переключить принтер
   Switch a power device on or off: Включить или выключить питание
   Switch Sensors: Датчики-переключатели
@@ -5157,6 +5180,7 @@ translations:
   "Tap the window's top-left corner, or skip if there is none": "Нажмите на верхний левый угол окна или пропустите, если его нет"
   "Tap the window's top-right corner": "Нажмите на верхний правый угол окна"
   "Tap the window's bottom-right corner": "Нажмите на нижний правый угол окна"
+  Tap the toolhead three times: 'Постучите по головке три раза'
   "Tap the window's bottom-left corner": "Нажмите на нижний левый угол окна"
   Tap to assign: Нажмите для назначения
   Target: 'Цель'
@@ -5464,6 +5488,7 @@ translations:
   The plate and the spools are still hot. Use gloves.: Стол и катушки ещё горячие. Используйте перчатки.
 
   The plate finishes its current move, but drying will not start.: 'Стол завершит текущее перемещение, но сушка не начнётся.'
+  The plucks disagree. Pluck at the same spot each time.: 'Щипки расходятся. Щипайте каждый раз в одном и том же месте.'
   The plugin can't reach the camera, so this screen takes the photos.: "Плагин не может подключиться к камере, поэтому фотографирует этот экран."
   The plugin can't save its recovery data to disk.: "Плагин не может сохранить данные для восстановления."
   The plugin is turned off in moonraker.conf.: "Плагин выключен в moonraker.conf."
@@ -5629,6 +5654,7 @@ translations:
   The toolhead sensor indicates filament is already loaded. Proceed with load anyway?: Датчик печатающей головки показывает, что филамент уже загружен. Всё равно продолжить загрузку?
   The toolhead sensor indicates no filament is present. Proceed with unload anyway?: Датчик печатающей головки показывает, что филамент отсутствует. Всё равно продолжить выгрузку?
   The toolhead sensor went empty, and no other lane holds the same type and color, or backup is off.: Датчик печатающей головки показывает пусто, а другого канала с тем же типом и цветом нет или резерв выключен.
+  The toolhead shakes along each belt path and the two responses are compared. Hands off.: 'Печатающая головка вибрирует вдоль каждого пути ремня, и два отклика сравниваются. Не трогайте.'
   The toolhead this lane loads into: 'Печатающая головка, в которую подаёт этот канал'
   The toolhead's pogo pins are not making contact.: 'Пого-контакты печатающей головки не замыкаются.'
   The toolheads have changed enough times since their last maintenance.: 'С последнего обслуживания печатающие головки сменились достаточно раз.'
@@ -5840,6 +5866,8 @@ translations:
   Thumbnail Only: Только миниатюра
   'Thumbnail: ': 'Миниатюра: '
   Thumbnails: 'Миниатюры'
+  Tighten belt A a little, then pluck A again: 'Слегка подтяните ремень A, затем снова щипните A'
+  Tighten belt B a little, then pluck B again: 'Слегка подтяните ремень B, затем снова щипните B'
   Tighten {0} noticeably: "Заметно натянуть {0}"
   Tighten {0} one full turn: "Натянуть {0} на полный оборот"
   Tighten {0} {1}: 'Натянуть {0} на {1}'
@@ -6363,6 +6391,8 @@ translations:
   You are needed for the first {} min, then it runs on its own: Вы нужны первые {} мин, дальше всё идёт само
   You can skip this and calibrate later in Settings.: Вы можете пропустить это и откалибровать позже в настройках.
   You have unsaved changes. Discard them?: У вас есть несохранённые изменения. Отменить их?
+  You pluck each front belt and the accelerometer hears its tone. Matched belts ring at the same pitch.: 'Вы щипаете каждый передний ремень, и акселерометр слышит его тон. Согласованные ремни звучат на одной высоте.'
+  You pluck, quiet, about 2 min: 'Щипки, тишина, около 2 мин'
   You will judge: "Что вы оцените"
   You, about {} min: 'Вы, около {} мин'
   'You: about {} min at the start, then it runs on its own': 'Вы: около {} мин в начале, затем всё идёт само'
@@ -6538,6 +6568,7 @@ translations:
   incompatible: несовместим
   invalid: недопустим
   just now: только что
+  knock: 'стук'
   last 60 s · LOOSE up, TIGHT down: 'последние 60 с · вверху ОСЛАБЛЕН, внизу НАТЯНУТ'
   last 60 s · pressure, target dashed: последние 60 с · давление, цель пунктиром
   last K {}: последний K {}
@@ -6565,6 +6596,7 @@ translations:
   never sleeps: никогда не спит
   no heat: без нагрева
   no restart: без перезапуска
+  no tone: 'нет тона'
   none: нет
   not detected: не обнаружено
   not loaded: 'не загружен'
@@ -6616,6 +6648,7 @@ translations:
   sleep {} min: сон через {} мин
   slots): слотов)
   slow: "медленно"
+  soft: 'слабый'
   start position: "стартовое положение"
   started: запущено
   steppers: шаговые двигатели
@@ -6677,6 +6710,8 @@ translations:
   '{:.0f} g of {} · {}%': '{:.0f} г из {} · {}%'
   '{:.0f}-{:.0f} Hz sweep': развертка {:.0f}-{:.0f} Гц
   '{:.0f}-{:.0f} Hz · about {} min': '{:.0f}-{:.0f} Гц · примерно {} мин'
+  '{:.1f} Hz apart': 'Разница {:.1f} Гц'
+  '{:.1f} Hz left out: far from the other plucks': '{:.1f} Гц отброшено: далеко от остальных щипков'
   '{:.1f} to {:.1f} mm': "от {:.1f} до {:.1f} mm"
   '{:.2f} mm range': 'разброс {:.2f} мм'
   '{} ({})': '{} ({})'
@@ -6755,6 +6790,7 @@ translations:
   '{} has no filament': '{}: нет филамента'
   '{} has no filament type set': '{}: не задан тип филамента'
   '{} has no hotend': "У {} нет хотэнда"
+  '{} heard, 3 must agree': 'Услышано {}, нужно 3 совпадения'
   '{} heater turned off': Нагреватель {} выключен
   '{} holds the same filament, and the printer uses that one.': 'В {} тот же филамент, и принтер использует её.'
   '{} is asking to connect to this printer.': '{} запрашивает подключение к этому принтеру.'
@@ -6820,6 +6856,7 @@ translations:
   "{} of {} steps didn't finish": "{} из {} шагов не завершены"
   '{} of {} steps finished. Review them, then save them all at once.': 'Завершено шагов: {} из {}. Проверьте их и сохраните все сразу.'
   '{} packages to update': 'Пакетов для обновления: {}'
+  '{} plucks agree, {} heard': 'Совпало щипков: {}, услышано: {}'
   '{} preset': '{} пресет'
   '{} presets':
     one: '{} пресет'

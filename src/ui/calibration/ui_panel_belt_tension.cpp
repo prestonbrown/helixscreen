@@ -5,6 +5,7 @@
 
 #include "ui_belt_gap_gauge.h"
 #include "ui_belt_path_names.h"
+#include "ui_belt_pluck.h"
 #include "ui_calibration_time.h"
 #include "ui_callback_helpers.h"
 #include "ui_frequency_response_chart.h"
@@ -112,8 +113,10 @@ std::string format_turn_amount(float turns) {
 
 // GLOBAL INSTANCE AND ROW CLICK HANDLER
 
-// State subject (0=START, 1=RUNNING, 2=RESULTS, 3=ERROR, 4=TUNING)
+// State subject (0=START, 1=RUNNING, 2=RESULTS, 3=ERROR, 4=TUNING, 5=PLUCK)
 static helix::Subject s_belt_tension_state;
+
+BeltTensionPanel::BeltTensionPanel() : pluck_(std::make_unique<helix::ui::BeltPluckController>()) {}
 
 BeltTensionPanel::~BeltTensionPanel() {
     // lifetime_'s destructor auto-invalidates all outstanding tokens.
@@ -188,6 +191,25 @@ void ui_panel_belt_tension_register_callbacks() {
          }},
         {"belt_tension_names_cb",
          [](lv_event_t* /*e*/) { get_global_belt_tension_panel().handle_names_clicked(); }},
+        {"belt_tension_pluck_cb",
+         [](lv_event_t* /*e*/) { get_global_belt_tension_panel().handle_pluck_clicked(); }},
+        {"bp_cancel_cb",
+         [](lv_event_t* /*e*/) { get_global_belt_tension_panel().handle_pluck_exit(); }},
+        {"bp_done_cb",
+         [](lv_event_t* /*e*/) { get_global_belt_tension_panel().handle_pluck_exit(); }},
+        {"bp_skip_taps_cb",
+         [](lv_event_t* /*e*/) { get_global_belt_tension_panel().pluck().skip_taps(); }},
+        {"bp_next_cb", [](lv_event_t* /*e*/) { get_global_belt_tension_panel().pluck().next(); }},
+        {"bp_restart_cb",
+         [](lv_event_t* /*e*/) { get_global_belt_tension_panel().pluck().restart_belt(); }},
+        {"bp_repluck_a_cb",
+         [](lv_event_t* /*e*/) {
+             get_global_belt_tension_panel().pluck().repluck(calibration::PluckBelt::A);
+         }},
+        {"bp_repluck_b_cb",
+         [](lv_event_t* /*e*/) {
+             get_global_belt_tension_panel().pluck().repluck(calibration::PluckBelt::B);
+         }},
         {"belt_tension_identify_a_cb",
          [](lv_event_t* /*e*/) {
              get_global_belt_tension_panel().handle_identify_clicked(calibration::BeltPath::PATH_A);
@@ -352,6 +374,7 @@ void BeltTensionPanel::init_subjects() {
     UI_MANAGED_SUBJECT_STRING(tune_next_zone_label_subject_, tune_next_zone_label_buf_, "",
                               "bt_tune_next_zone_label", subjects_);
 
+    pluck_->init_subjects();
     subjects_initialized_ = true;
     refresh_names();
 
@@ -384,6 +407,7 @@ void BeltTensionPanel::deinit_subjects() {
     gate_observers_wired_ = false;
 
     if (subjects_initialized_) {
+        pluck_->deinit_subjects();
         subjects_.deinit_all();
         subjects_initialized_ = false;
     }
@@ -402,6 +426,7 @@ lv_obj_t* BeltTensionPanel::create(lv_obj_t* parent) {
     chart_host_results_ = helix::ui::find_required(overlay_root_, "chart_host_results", get_name());
     chart_host_tuning_ = helix::ui::find_required(overlay_root_, "chart_host_tuning", get_name());
     chart_host_wide_ = helix::ui::find_required(overlay_root_, "chart_host_wide", get_name());
+    pluck_->attach(helix::ui::find_required(overlay_root_, "bp_view", get_name()));
 
     ensure_gate_observers();
     refresh_gate();
@@ -572,6 +597,7 @@ void BeltTensionPanel::on_deactivating(DeactivateReason reason) {
     }
     cancel_run();
     end_tuning();
+    pluck_->stop();
     set_view_state(ViewState::START);
 }
 
@@ -601,6 +627,8 @@ void BeltTensionPanel::cleanup() {
     hide_names_dialog();
 
     destroy_chart();
+    pluck_->stop();
+    pluck_->detach();
 
     // Unregister from NavigationManager
     if (overlay_root_) {
@@ -612,6 +640,7 @@ void BeltTensionPanel::cleanup() {
 
 void BeltTensionPanel::on_ui_destroyed() {
     destroy_chart();
+    pluck_->detach();
     chart_host_running_ = nullptr;
     chart_host_results_ = nullptr;
     chart_host_tuning_ = nullptr;
@@ -642,7 +671,8 @@ void BeltTensionPanel::set_view_state(ViewState state) {
 helix::calibration::StageNeeds BeltTensionPanel::stage_needs(ViewState view, TunePhase phase) {
     const bool tuning = view == ViewState::TUNING;
     const bool sweeping = view == ViewState::RUNNING || (tuning && phase == TunePhase::SWEEPING);
-    return {/*machine_busy=*/sweeping, /*hands_on=*/tuning};
+    // Plucking is hands on: the user is at the belts, away from the screen.
+    return {/*machine_busy=*/sweeping, /*hands_on=*/tuning || view == ViewState::PLUCK};
 }
 
 void BeltTensionPanel::refresh_holds() {
@@ -795,6 +825,25 @@ void BeltTensionPanel::hide_retest_menu() {
 }
 
 // WHICH BELT IS WHICH
+
+void BeltTensionPanel::handle_pluck_clicked() {
+    if (lv_subject_get_int(&can_start_subject_) == 0) {
+        return;
+    }
+    const auto chip = helix::calibration::accel_chip_for_sweep(
+        sweep_cfg_, helix::calibration::SweepAxis::DIAGONAL);
+    if (!pluck_->start(klippy_socket_path_, chip.value_or("adxl345"))) {
+        on_error(lv_tr("Could not open Klipper's accelerometer stream. Check that Klipper "
+                       "is running, then retry."));
+        return;
+    }
+    set_view_state(ViewState::PLUCK);
+}
+
+void BeltTensionPanel::handle_pluck_exit() {
+    pluck_->stop();
+    set_view_state(ViewState::START);
+}
 
 void BeltTensionPanel::handle_names_clicked() {
     if (names_modal_.is_visible()) {

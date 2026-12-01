@@ -26,11 +26,6 @@ PluckComparison compare_pluck_belts(float a_hz, float b_hz) {
 
 BeltPluckRun::BeltPluckRun(float band_target_hz) : band_target_hz_(band_target_hz) {}
 
-const std::vector<AccelSample>& BeltPluckRun::last_window() const {
-    static const std::vector<AccelSample> kNone;
-    return session_ ? session_->last_window() : kNone;
-}
-
 bool BeltPluckRun::push(const AccelBatch& batch, float sample_rate_hz) {
     if (rate_ <= 0.0f) {
         if (!(sample_rate_hz > 0.0f)) {
@@ -127,6 +122,9 @@ void BeltPluckRun::enter_belt(PluckBelt belt) {
     session_->set_collecting_taps(false);
     session_->forget_plucks();
     events_.clear();
+    snap_.spectrum_hz.clear();
+    snap_.spectrum_level.clear();
+    snap_.last_pluck_hz = 0.0f;
     const bool a = belt == PluckBelt::A;
     snap_.phase = a ? PluckPhase::BELT_A : PluckPhase::BELT_B;
     snap_.comparison.reset();
@@ -165,6 +163,20 @@ void BeltPluckRun::restart_belt() {
 
 void BeltPluckRun::record(const PluckEvent& event) {
     events_.push_back(event);
+    const auto& window = session_->last_window();
+    if (event.reject != PluckReject::CUT_SHORT && !window.empty()) {
+        const FineSpectrum s =
+            fine_spectrum(window, rate_, kPluckSpectrumLo * band_target_hz_,
+                          kPluckSpectrumHi * band_target_hz_, kPluckSpectrumStepHz);
+        const float top = s.empty() ? 0.0f : *std::max_element(s.power.begin(), s.power.end());
+        snap_.spectrum_hz.clear();
+        snap_.spectrum_level.clear();
+        for (size_t i = 0; i < s.power.size() && top > 0.0f; ++i) {
+            snap_.spectrum_hz.push_back(s.freq(i));
+            snap_.spectrum_level.push_back(std::sqrt(s.power[i] / top));
+        }
+        snap_.last_pluck_hz = event.accepted ? event.frequency_hz : 0.0f;
+    }
     refresh_reading();
 }
 

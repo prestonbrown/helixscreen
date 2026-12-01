@@ -233,6 +233,7 @@ translations:
   A home-origin calibration point failed or stayed unstable.: '原点校准点失败或始终不稳定。'
   A hot bed changes shape. Probe at the temperature you print at.: 热床受热会变形。请在打印温度下探测。
   A left, B right: "A 左,B 右"
+  A light knock with a knuckle teaches the toolhead's own ringing, so it is never read as a belt. Skip it if you like.: '用指关节轻敲一下，可让系统记住工具头自身的振动，避免被误判为皮带。也可以跳过。'
   A load was asked for while the toolhead holds filament the Box has no record of.: 请求了加载，但工具头内有料盒没有记录的耗材。
   A lower, B upper: "A 下,B 上"
   "A macro printed stray template text '{}': check its Jinja tags": "宏输出了多余的模板文本 '{}'：请检查其 Jinja 标签"
@@ -279,6 +280,7 @@ translations:
   A shell on the machine running this screen: '运行此屏幕的机器上的 Shell'
   A spool may be tangled or the drive gear is jammed: 料盘可能缠绕，或驱动齿轮卡住
   A spool's own price in Spoolman is used when it has one. These prices cover every other spool.: "Spoolman 中的料盘有自己的价格时使用该价格。其他料盘使用这些价格。"
+  A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.: '{:.0f} Hz 的持续嗡鸣与皮带的音调重合（风扇？）。关闭风扇可获得最清晰的读数。'
   ? A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
   : '向工具头供应多种耗材的系统,显示槽位数量。在耗材系统界面管理槽位。'
   ? A target of {1} °C was asked for, outside this heater's allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it.
@@ -572,6 +574,8 @@ translations:
   Axis limits unknown: 轴限位未知
   BACK: 后侧
   BEACON: BEACON
+  BELT A: '皮带 A'
+  BELT B: '皮带 B'
   BETA: 测试版
   'BLE connect failed: {}': 'BLE 连接失败: {}'
   'BLE write failed at packet {}: {}': 'BLE 在数据包 {} 处写入失败: {}'
@@ -647,6 +651,8 @@ translations:
   Before the test: "测试之前"
   Before you start: 开始之前
   Below target: 低于目标
+  Belt A: '皮带 A'
+  Belt B: '皮带 B'
   Belt Tension: 皮带张力
   Belt Tension Check: 皮带张力检查
   Belt Tension needs a CoreXY printer. This one is {}.: '皮带张力需要 CoreXY 打印机。此打印机为{}。'
@@ -1157,6 +1163,7 @@ translations:
   Common spools to start from: 从常用料盘开始
   Communication Test: '通信测试'
   Compact: 紧凑
+  Compare: '对比'
   Compare belt paths with a resonance sweep: "用共振扫频比较皮带路径"
   Compare belts: 比较皮带
   Compare your belt paths: 比较皮带路径
@@ -1364,6 +1371,7 @@ translations:
   Could not load printer database: 无法加载打印机数据库
   Could not move the plate: 无法移动热床
 
+  Could not open Klipper's accelerometer stream. Check that Klipper is running, then retry.: '无法打开 Klipper 的加速度计数据流。请检查 Klipper 是否在运行，然后重试。'
   Could not open a browser for the update: 无法打开浏览器进行更新
   Could not parse tips database: 无法解析提示数据库
   Could not pick up head T{1}: 无法拾取工具头 T{1}
@@ -2274,6 +2282,7 @@ translations:
   HUMIDITY SENSORS: 湿度传感器
   'Halfway through drying: flip the spools over. Use gloves, the plate is hot.': 烘干已过半:请翻转料盘。热床很烫,请戴手套。
 
+  Hands off the printer. Every pluck is judged against this quiet, so a fan's steady hum is never read as a belt.: '请勿触碰打印机。每次拨弦都会与这段安静做对比，因此风扇的持续嗡鸣不会被误判为皮带。'
   Hang on, we'll be right back!: 请稍候，马上回来！
   Happy Hare MMU: Happy Hare MMU
   Hardware: 硬件
@@ -2871,6 +2880,8 @@ translations:
   Link a slot to the Spoolman spool its tag names: '将槽位关联到其标签指定的 Spoolman 料盘'
   List the shared screen with this printer's webcams: '在此打印机的摄像头列表中显示共享屏幕'
   Listen to all theme sounds: 试听所有主题声音
+  Listening: '正在聆听'
+  Listening to the room: '正在聆听环境声音'
   Live Z-offset, with baby steps and Save: 实时 Z 偏移，支持微调与保存
   Live now, until Klipper restarts: "立即生效，直到 Klipper 重启"
   Live view from your webcam: 摄像头实时画面
@@ -3062,9 +3073,11 @@ translations:
   Master volume level: 主音量
   Match Mode: '匹配模式'
   Match your typical print fan speed: 匹配您常用的打印风扇速度
+  Matched: '一致'
   Matched at {:.1f} Hz: "在 {:.1f} Hz 处匹配"
   ? "Matched belts give curves of the same shape. When the tallest peak on one path has no partner on the other, something besides tension is shaping the response:\n\n- a worn, frayed or mis-tracking belt\n- a loose or slipping pulley grub screw\n- an idler or bearing that binds\n- debris in the teeth, or a belt rubbing a flange\n- a loose accelerometer mount\n\nTuning still follows the zone that moved with the turn, but check these before chasing a perfect match."
   : "张力一致的皮带会得到形状相同的曲线。当一条路径的最高峰在另一条路径上没有对应峰时,说明除张力外还有其他因素在影响响应:\n\n- 皮带磨损、起毛或跑偏\n- 同步轮顶丝松动或打滑\n- 惰轮或轴承卡滞\n- 齿间有杂物,或皮带摩擦挡边\n- 加速度计安装松动\n\n调整仍跟随随转动而移动的区间,但在追求完美匹配之前请先检查这些。"
+  Matched belts ring at the same pitch. Pluck each at the same spot along the belt.: '一致的皮带振动音调相同。请在皮带的同一位置拨动两条皮带。'
   Matching Spools: 匹配的料盘
   Matching printers: 匹配的打印机
   Material: 材料
@@ -3257,6 +3270,7 @@ translations:
   Next {} in {:.1f} mm: "下一个 {}：{:.1f} mm 后"
   Next, review the results and save them once: 接下来检查结果并一次保存
   Next, see what finished and why the rest did not: "接下来，查看哪些已完成，以及其余为何未完成"
+  'Next: belt B': '下一步：皮带 B'
   'Next: {}': '下一个：{}'
   Niimbot (Bluetooth): Niimbot（蓝牙）
   Nixie Clock: '辉光管时钟'
@@ -3753,6 +3767,12 @@ translations:
   Please wait while the printer homes and moves to the start position.: 请等待打印机归零并移动到起始位置。
   Please wait while the printer homes and probes.: 请等待打印机归位和探测。
   Please wait while the printer probes each screw position.: 请等待打印机探测每个螺丝位置。
+  Pluck: '拨弦'
+  Pluck A: '拨 A'
+  Pluck B: '拨 B'
+  Pluck again to firm it up: '再拨一次以确认'
+  Pluck belts: '拨动皮带'
+  Pluck the belt and let it ring: '拨动皮带，让它自然振动'
   Plugin actions: '插件操作'
   Plugin already installed: 插件已安装
   Plugin disabled: 插件已禁用
@@ -4746,6 +4766,7 @@ translations:
   Skip: 跳过
   Skip Objects...: '跳过对象...'
   Skip for now: '暂时跳过'
+  Skip taps: '跳过轻敲'
   Skip the rest of this layer and resume at the next one: 跳过本层剩余部分并从下一层恢复
   Skip this step: 跳过此步骤
   Skipped: '已跳过'
@@ -4896,6 +4917,7 @@ translations:
   Start next: '开始下一个'
   'Start next: {}': '开始下一个：{}'
   Start options for prints from other apps: '其他应用发起的打印的启动选项'
+  Start over: '重新开始'
   Start print anyway?: 仍要开始打印吗？
   Start the calibration again: 请重新开始校准
   Start the calibration again from the screen.: '请从屏幕重新开始校准。'
@@ -4991,6 +5013,7 @@ translations:
   Surfaces inherit app background tokens for light and dark modes.: 表面继承应用背景色用于浅色和深色模式。
   Swap to another slot automatically when one runs out: '某个槽位耗尽时自动切换到另一个槽位'
   Sweep: 扫频
+  Sweep belts: '扫频皮带'
   Switch Printer: 切换打印机
   Switch a power device on or off: 开启或关闭电源设备
   Switch Sensors: 开关传感器
@@ -5069,6 +5092,7 @@ translations:
   "Tap the window's top-left corner, or skip if there is none": "点击透明面板的左上角,没有则跳过"
   "Tap the window's top-right corner": "点击透明面板的右上角"
   "Tap the window's bottom-right corner": "点击透明面板的右下角"
+  Tap the toolhead three times: '轻敲工具头三次'
   "Tap the window's bottom-left corner": "点击透明面板的左下角"
   Tap to assign: 点击分配
   Target: '目标'
@@ -5376,6 +5400,7 @@ translations:
   The plate and the spools are still hot. Use gloves.: 热床和料盘仍然很烫。请戴手套。
 
   The plate finishes its current move, but drying will not start.: '热床会完成当前移动,但烘干不会开始。'
+  The plucks disagree. Pluck at the same spot each time.: '几次拨弦结果不一致。请每次都拨在同一位置。'
   The plugin can't reach the camera, so this screen takes the photos.: "插件无法连接摄像头，因此由此屏幕拍照。"
   The plugin can't save its recovery data to disk.: "插件无法保存其恢复数据。"
   The plugin is turned off in moonraker.conf.: "插件已在 moonraker.conf 中关闭。"
@@ -5541,6 +5566,7 @@ translations:
   The toolhead sensor indicates filament is already loaded. Proceed with load anyway?: 工具头传感器显示耗材已装载。仍要继续装载吗？
   The toolhead sensor indicates no filament is present. Proceed with unload anyway?: 工具头传感器显示无耗材。仍要继续卸载吗？
   The toolhead sensor went empty, and no other lane holds the same type and color, or backup is off.: 工具头传感器显示为空，且没有其他耗材通道装有相同类型和颜色的耗材，或备用功能已关闭。
+  The toolhead shakes along each belt path and the two responses are compared. Hands off.: '工具头沿每条皮带路径振动，并对比两次响应。请勿触碰。'
   The toolhead this lane loads into: '此耗材通道装载到的工具头'
   The toolhead's pogo pins are not making contact.: '工具头的弹簧针接触不良。'
   The toolheads have changed enough times since their last maintenance.: '自上次维护以来，工具头切换次数已达上限。'
@@ -5752,6 +5778,8 @@ translations:
   Thumbnail Only: 仅缩略图
   'Thumbnail: ': '缩略图: '
   Thumbnails: '缩略图'
+  Tighten belt A a little, then pluck A again: '将皮带 A 稍微拧紧，然后再拨一次 A'
+  Tighten belt B a little, then pluck B again: '将皮带 B 稍微拧紧，然后再拨一次 B'
   Tighten {0} noticeably: "明显拉紧 {0}"
   Tighten {0} one full turn: "将 {0} 拉紧一整圈"
   Tighten {0} {1}: '拉紧 {0} {1}'
@@ -6275,6 +6303,8 @@ translations:
   You are needed for the first {} min, then it runs on its own: 前 {} 分钟需要您参与，之后自动运行
   You can skip this and calibrate later in Settings.: 您可以跳过此步骤，稍后在设置中进行校准。
   You have unsaved changes. Discard them?: 您有未保存的更改。是否丢弃？
+  You pluck each front belt and the accelerometer hears its tone. Matched belts ring at the same pitch.: '您拨动每条前侧皮带，加速度计会听取其音调。一致的皮带振动音调相同。'
+  You pluck, quiet, about 2 min: '拨弦，安静，约 2 分钟'
   You will judge: "你要评判的"
   You, about {} min: '需要您约 {} 分钟'
   'You: about {} min at the start, then it runs on its own': '开始时需要您约 {} 分钟，之后自动运行'
@@ -6446,6 +6476,7 @@ translations:
   incompatible: 不兼容
   invalid: 无效
   just now: 刚刚
+  knock: '轻敲'
   last 60 s · LOOSE up, TIGHT down: '最近 60 秒 · 上松下紧'
   last 60 s · pressure, target dashed: 最近 60 秒 · 压力，目标为虚线
   last K {}: 上次 K {}
@@ -6473,6 +6504,7 @@ translations:
   never sleeps: 从不休眠
   no heat: 不加热
   no restart: 无需重启
+  no tone: '无音调'
   none: 无
   not detected: 未检测到
   not loaded: '未加载'
@@ -6524,6 +6556,7 @@ translations:
   sleep {} min: '{} 分钟后休眠'
   slots): 个槽位)
   slow: "慢速"
+  soft: '轻'
   start position: "起始位置"
   started: 已启动
   steppers: 步进电机
@@ -6585,6 +6618,8 @@ translations:
   '{:.0f} g of {} · {}%': '{:.0f} g / {} · {}%'
   '{:.0f}-{:.0f} Hz sweep': '{:.0f}-{:.0f} Hz 扫频'
   '{:.0f}-{:.0f} Hz · about {} min': '{:.0f}-{:.0f} Hz · 约 {} 分钟'
+  '{:.1f} Hz apart': '相差 {:.1f} Hz'
+  '{:.1f} Hz left out: far from the other plucks': '已剔除 {:.1f} Hz：与其他拨弦相差过大'
   '{:.1f} to {:.1f} mm': "{:.1f} 至 {:.1f} mm"
   '{:.2f} mm range': '范围 {:.2f} mm'
   '{} ({})': '{}（{}）'
@@ -6655,6 +6690,7 @@ translations:
   '{} has no filament': '{} 没有耗材'
   '{} has no filament type set': '{} 未设置耗材类型'
   '{} has no hotend': "{} 没有热端"
+  '{} heard, 3 must agree': '听到 {} 次，需 3 次一致'
   '{} heater turned off': '{} 加热器已关闭'
   '{} holds the same filament, and the printer uses that one.': '{}装有相同的耗材，打印机将使用它。'
   '{} is asking to connect to this printer.': '{} 请求连接到此打印机。'
@@ -6708,6 +6744,7 @@ translations:
   "{} of {} steps didn't finish": "{}/{} 个步骤未完成"
   '{} of {} steps finished. Review them, then save them all at once.': '已完成 {} 个步骤，共 {} 个。请查看，然后一次性全部保存。'
   '{} packages to update': '{} 个软件包待更新'
+  '{} plucks agree, {} heard': '{} 次拨弦一致，共听到 {} 次'
   '{} preset': '{} 个预设'
   '{} presets': '{} 个预设'
   '{} prints': '{} 次打印'

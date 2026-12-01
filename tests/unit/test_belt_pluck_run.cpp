@@ -10,6 +10,8 @@
 
 #include "../../include/belt_pluck_run.h"
 
+#include <algorithm>
+#include <cmath>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -92,6 +94,12 @@ TEST_CASE("BeltPluckRun reads both belts of the 2026-11-30 Voron and compares th
     CHECK(sa.chips[3].kind == PluckChip::Kind::LEFT_OUT);
     CHECK(sa.chips[3].frequency_hz > 84.0f);
     CHECK(sa.chips[6].kind == PluckChip::Kind::KEPT);
+    // The last pluck's spectrum peaks at its reading.
+    REQUIRE_FALSE(sa.spectrum_level.empty());
+    const auto top = std::max_element(sa.spectrum_level.begin(), sa.spectrum_level.end());
+    const float peak_hz = sa.spectrum_hz[static_cast<size_t>(top - sa.spectrum_level.begin())];
+    CHECK(sa.last_pluck_hz > 78.0f);
+    CHECK(std::fabs(peak_hz - sa.last_pluck_hz) < 1.0f);
 
     REQUIRE(run.next());
     REQUIRE(run.snapshot().phase == PluckPhase::BELT_B);

@@ -210,6 +210,7 @@
   <translation tag="A home-origin calibration point failed or stayed unstable." zh="原点校准点失败或始终不稳定。"/>
   <translation tag="A hot bed changes shape. Probe at the temperature you print at." zh="热床受热会变形。请在打印温度下探测。"/>
   <translation tag="A left, B right" zh="A 左,B 右"/>
+  <translation tag="A light knock with a knuckle teaches the toolhead&apos;s own ringing, so it is never read as a belt. Skip it if you like." zh="用指关节轻敲一下，可让系统记住工具头自身的振动，避免被误判为皮带。也可以跳过。"/>
   <translation tag="A load was asked for while the toolhead holds filament the Box has no record of." zh="请求了加载，但工具头内有料盒没有记录的耗材。"/>
   <translation tag="A lower, B upper" zh="A 下,B 上"/>
   <translation tag="A macro printed stray template text &apos;{}&apos;: check its Jinja tags" zh="宏输出了多余的模板文本 &apos;{}&apos;：请检查其 Jinja 标签"/>
@@ -252,6 +253,7 @@
   <translation tag="A shell on the machine running this screen" zh="运行此屏幕的机器上的 Shell"/>
   <translation tag="A spool may be tangled or the drive gear is jammed" zh="料盘可能缠绕，或驱动齿轮卡住"/>
   <translation tag="A spool&apos;s own price in Spoolman is used when it has one. These prices cover every other spool." zh="Spoolman 中的料盘有自己的价格时使用该价格。其他料盘使用这些价格。"/>
+  <translation tag="A steady hum at {:.0f} Hz sits on the belts&apos; note (a fan?). Turn fans off for the clearest reading." zh="{:.0f} Hz 的持续嗡鸣与皮带的音调重合（风扇？）。关闭风扇可获得最清晰的读数。"/>
   <translation tag="A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen." zh="向工具头供应多种耗材的系统,显示槽位数量。在耗材系统界面管理槽位。"/>
   <translation tag="A target of {1} °C was asked for, outside this heater&apos;s allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it." zh="请求的目标温度为 {1} °C，超出该加热器允许的 {2} 至 {3} °C 范围。通常是为更高温耗材准备的切片起始 G-code 发出的请求。"/>
   <translation tag="A temperature reading went outside its valid range." zh="温度读数超出有效范围。"/>
@@ -541,6 +543,8 @@
   <translation tag="Axis limits unknown" zh="轴限位未知"/>
   <translation tag="BACK" zh="后侧"/>
   <translation tag="BEACON" zh="BEACON"/>
+  <translation tag="BELT A" zh="皮带 A"/>
+  <translation tag="BELT B" zh="皮带 B"/>
   <translation tag="BETA" zh="测试版"/>
   <translation tag="BLE connect failed: {}" zh="BLE 连接失败: {}"/>
   <translation tag="BLE write failed at packet {}: {}" zh="BLE 在数据包 {} 处写入失败: {}"/>
@@ -616,6 +620,8 @@
   <translation tag="Before the test" zh="测试之前"/>
   <translation tag="Before you start" zh="开始之前"/>
   <translation tag="Below target" zh="低于目标"/>
+  <translation tag="Belt A" zh="皮带 A"/>
+  <translation tag="Belt B" zh="皮带 B"/>
   <translation tag="Belt Tension" zh="皮带张力"/>
   <translation tag="Belt Tension Check" zh="皮带张力检查"/>
   <translation tag="Belt Tension needs a CoreXY printer. This one is {}." zh="皮带张力需要 CoreXY 打印机。此打印机为{}。"/>
@@ -1109,6 +1115,7 @@
   <translation tag="Common spools to start from" zh="从常用料盘开始"/>
   <translation tag="Communication Test" zh="通信测试"/>
   <translation tag="Compact" zh="紧凑"/>
+  <translation tag="Compare" zh="对比"/>
   <translation tag="Compare belt paths with a resonance sweep" zh="用共振扫频比较皮带路径"/>
   <translation tag="Compare belts" zh="比较皮带"/>
   <translation tag="Compare your belt paths" zh="比较皮带路径"/>
@@ -1270,6 +1277,7 @@
   <translation tag="Could not initialize WiFi hardware. Check system configuration." zh="无法初始化 WiFi 硬件。请检查系统配置。"/>
   <translation tag="Could not load printer database" zh="无法加载打印机数据库"/>
   <translation tag="Could not move the plate" zh="无法移动热床"/>
+  <translation tag="Could not open Klipper&apos;s accelerometer stream. Check that Klipper is running, then retry." zh="无法打开 Klipper 的加速度计数据流。请检查 Klipper 是否在运行，然后重试。"/>
   <translation tag="Could not open a browser for the update" zh="无法打开浏览器进行更新"/>
   <translation tag="Could not parse tips database" zh="无法解析提示数据库"/>
   <translation tag="Could not pick up head T{1}" zh="无法拾取工具头 T{1}"/>
@@ -2168,6 +2176,7 @@
   <translation tag="HTTP error: {} {}" zh="HTTP 错误: {} {}"/>
   <translation tag="HUMIDITY SENSORS" zh="湿度传感器"/>
   <translation tag="Halfway through drying: flip the spools over. Use gloves, the plate is hot." zh="烘干已过半:请翻转料盘。热床很烫,请戴手套。"/>
+  <translation tag="Hands off the printer. Every pluck is judged against this quiet, so a fan&apos;s steady hum is never read as a belt." zh="请勿触碰打印机。每次拨弦都会与这段安静做对比，因此风扇的持续嗡鸣不会被误判为皮带。"/>
   <translation tag="Hang on, we&apos;ll be right back!" zh="请稍候，马上回来！"/>
   <translation tag="Happy Hare MMU" zh="Happy Hare MMU"/>
   <translation tag="Hardware" zh="硬件"/>
@@ -2736,6 +2745,8 @@
   <translation tag="Link a slot to the Spoolman spool its tag names" zh="将槽位关联到其标签指定的 Spoolman 料盘"/>
   <translation tag="List the shared screen with this printer&apos;s webcams" zh="在此打印机的摄像头列表中显示共享屏幕"/>
   <translation tag="Listen to all theme sounds" zh="试听所有主题声音"/>
+  <translation tag="Listening" zh="正在聆听"/>
+  <translation tag="Listening to the room" zh="正在聆听环境声音"/>
   <translation tag="Live Z-offset, with baby steps and Save" zh="实时 Z 偏移，支持微调与保存"/>
   <translation tag="Live now, until Klipper restarts" zh="立即生效，直到 Klipper 重启"/>
   <translation tag="Live view from your webcam" zh="摄像头实时画面"/>
@@ -2931,8 +2942,10 @@
   <translation tag="Master volume level" zh="主音量"/>
   <translation tag="Match Mode" zh="匹配模式"/>
   <translation tag="Match your typical print fan speed" zh="匹配您常用的打印风扇速度"/>
+  <translation tag="Matched" zh="一致"/>
   <translation tag="Matched at {:.1f} Hz" zh="在 {:.1f} Hz 处匹配"/>
   <translation tag="Matched belts give curves of the same shape. When the tallest peak on one path has no partner on the other, something besides tension is shaping the response:&#10;&#10;- a worn, frayed or mis-tracking belt&#10;- a loose or slipping pulley grub screw&#10;- an idler or bearing that binds&#10;- debris in the teeth, or a belt rubbing a flange&#10;- a loose accelerometer mount&#10;&#10;Tuning still follows the zone that moved with the turn, but check these before chasing a perfect match." zh="张力一致的皮带会得到形状相同的曲线。当一条路径的最高峰在另一条路径上没有对应峰时,说明除张力外还有其他因素在影响响应:&#10;&#10;- 皮带磨损、起毛或跑偏&#10;- 同步轮顶丝松动或打滑&#10;- 惰轮或轴承卡滞&#10;- 齿间有杂物,或皮带摩擦挡边&#10;- 加速度计安装松动&#10;&#10;调整仍跟随随转动而移动的区间,但在追求完美匹配之前请先检查这些。"/>
+  <translation tag="Matched belts ring at the same pitch. Pluck each at the same spot along the belt." zh="一致的皮带振动音调相同。请在皮带的同一位置拨动两条皮带。"/>
   <translation tag="Matching Spools" zh="匹配的料盘"/>
   <translation tag="Matching printers" zh="匹配的打印机"/>
   <translation tag="Material" zh="材料"/>
@@ -3128,6 +3141,7 @@
   <translation tag="Next {} in {:.1f} mm" zh="下一个 {}：{:.1f} mm 后"/>
   <translation tag="Next, review the results and save them once" zh="接下来检查结果并一次保存"/>
   <translation tag="Next, see what finished and why the rest did not" zh="接下来，查看哪些已完成，以及其余为何未完成"/>
+  <translation tag="Next: belt B" zh="下一步：皮带 B"/>
   <translation tag="Next: {}" zh="下一个：{}"/>
   <translation tag="Niimbot (Bluetooth)" zh="Niimbot（蓝牙）"/>
   <translation tag="Nixie Clock" zh="辉光管时钟"/>
@@ -3613,6 +3627,12 @@
   <translation tag="Please wait while the printer homes and moves to the start position." zh="请等待打印机归零并移动到起始位置。"/>
   <translation tag="Please wait while the printer homes and probes." zh="请等待打印机归位和探测。"/>
   <translation tag="Please wait while the printer probes each screw position." zh="请等待打印机探测每个螺丝位置。"/>
+  <translation tag="Pluck" zh="拨弦"/>
+  <translation tag="Pluck A" zh="拨 A"/>
+  <translation tag="Pluck B" zh="拨 B"/>
+  <translation tag="Pluck again to firm it up" zh="再拨一次以确认"/>
+  <translation tag="Pluck belts" zh="拨动皮带"/>
+  <translation tag="Pluck the belt and let it ring" zh="拨动皮带，让它自然振动"/>
   <translation tag="Plugin actions" zh="插件操作"/>
   <translation tag="Plugin already installed" zh="插件已安装"/>
   <translation tag="Plugin disabled" zh="插件已禁用"/>
@@ -4594,6 +4614,7 @@
   <translation tag="Skip" zh="跳过"/>
   <translation tag="Skip Objects..." zh="跳过对象..."/>
   <translation tag="Skip for now" zh="暂时跳过"/>
+  <translation tag="Skip taps" zh="跳过轻敲"/>
   <translation tag="Skip the rest of this layer and resume at the next one" zh="跳过本层剩余部分并从下一层恢复"/>
   <translation tag="Skip this step" zh="跳过此步骤"/>
   <translation tag="Skipped" zh="已跳过"/>
@@ -4739,6 +4760,7 @@
   <translation tag="Start next" zh="开始下一个"/>
   <translation tag="Start next: {}" zh="开始下一个：{}"/>
   <translation tag="Start options for prints from other apps" zh="其他应用发起的打印的启动选项"/>
+  <translation tag="Start over" zh="重新开始"/>
   <translation tag="Start print anyway?" zh="仍要开始打印吗？"/>
   <translation tag="Start the calibration again" zh="请重新开始校准"/>
   <translation tag="Start the calibration again from the screen." zh="请从屏幕重新开始校准。"/>
@@ -4832,6 +4854,7 @@
   <translation tag="Surfaces inherit app background tokens for light and dark modes." zh="表面继承应用背景色用于浅色和深色模式。"/>
   <translation tag="Swap to another slot automatically when one runs out" zh="某个槽位耗尽时自动切换到另一个槽位"/>
   <translation tag="Sweep" zh="扫频"/>
+  <translation tag="Sweep belts" zh="扫频皮带"/>
   <translation tag="Switch Printer" zh="切换打印机"/>
   <translation tag="Switch Sensors" zh="开关传感器"/>
   <translation tag="Switch a power device on or off" zh="开启或关闭电源设备"/>
@@ -4907,6 +4930,7 @@
   <translation tag="Tap the light" zh="点击灯"/>
   <translation tag="Tap the nozzle tip" zh="点击喷嘴尖端"/>
   <translation tag="Tap the part cooling fan" zh="点击零件冷却风扇"/>
+  <translation tag="Tap the toolhead three times" zh="轻敲工具头三次"/>
   <translation tag="Tap the window&apos;s bottom-left corner" zh="点击透明面板的左下角"/>
   <translation tag="Tap the window&apos;s bottom-right corner" zh="点击透明面板的右下角"/>
   <translation tag="Tap the window&apos;s top-left corner, or skip if there is none" zh="点击透明面板的左上角,没有则跳过"/>
@@ -5184,6 +5208,7 @@
   <translation tag="The pick-up failed: every toolhead still reads as docked." zh="装上失败：所有工具头仍显示为已停靠。"/>
   <translation tag="The plate and the spools are still hot. Use gloves." zh="热床和料盘仍然很烫。请戴手套。"/>
   <translation tag="The plate finishes its current move, but drying will not start." zh="热床会完成当前移动,但烘干不会开始。"/>
+  <translation tag="The plucks disagree. Pluck at the same spot each time." zh="几次拨弦结果不一致。请每次都拨在同一位置。"/>
   <translation tag="The plugin can&apos;t reach the camera, so this screen takes the photos." zh="插件无法连接摄像头，因此由此屏幕拍照。"/>
   <translation tag="The plugin can&apos;t save its recovery data to disk." zh="插件无法保存其恢复数据。"/>
   <translation tag="The plugin didn&apos;t say why." zh="插件未说明原因。"/>
@@ -5347,6 +5372,7 @@
   <translation tag="The toolhead sensor indicates filament is already loaded. Proceed with load anyway?" zh="工具头传感器显示耗材已装载。仍要继续装载吗？"/>
   <translation tag="The toolhead sensor indicates no filament is present. Proceed with unload anyway?" zh="工具头传感器显示无耗材。仍要继续卸载吗？"/>
   <translation tag="The toolhead sensor went empty, and no other lane holds the same type and color, or backup is off." zh="工具头传感器显示为空，且没有其他耗材通道装有相同类型和颜色的耗材，或备用功能已关闭。"/>
+  <translation tag="The toolhead shakes along each belt path and the two responses are compared. Hands off." zh="工具头沿每条皮带路径振动，并对比两次响应。请勿触碰。"/>
   <translation tag="The toolhead this lane loads into" zh="此耗材通道装载到的工具头"/>
   <translation tag="The toolhead&apos;s pogo pins are not making contact." zh="工具头的弹簧针接触不良。"/>
   <translation tag="The toolheads have changed enough times since their last maintenance." zh="自上次维护以来，工具头切换次数已达上限。"/>
@@ -5514,6 +5540,8 @@
   <translation tag="Thumbnail Only" zh="仅缩略图"/>
   <translation tag="Thumbnail: " zh="缩略图: "/>
   <translation tag="Thumbnails" zh="缩略图"/>
+  <translation tag="Tighten belt A a little, then pluck A again" zh="将皮带 A 稍微拧紧，然后再拨一次 A"/>
+  <translation tag="Tighten belt B a little, then pluck B again" zh="将皮带 B 稍微拧紧，然后再拨一次 B"/>
   <translation tag="Tighten {0} noticeably" zh="明显拉紧 {0}"/>
   <translation tag="Tighten {0} one full turn" zh="将 {0} 拉紧一整圈"/>
   <translation tag="Tighten {0} {1}" zh="拉紧 {0} {1}"/>
@@ -6054,6 +6082,8 @@
   <translation tag="You are needed for the first {} min, then it runs on its own" zh="前 {} 分钟需要您参与，之后自动运行"/>
   <translation tag="You can skip this and calibrate later in Settings." zh="您可以跳过此步骤，稍后在设置中进行校准。"/>
   <translation tag="You have unsaved changes. Discard them?" zh="您有未保存的更改。是否丢弃？"/>
+  <translation tag="You pluck each front belt and the accelerometer hears its tone. Matched belts ring at the same pitch." zh="您拨动每条前侧皮带，加速度计会听取其音调。一致的皮带振动音调相同。"/>
+  <translation tag="You pluck, quiet, about 2 min" zh="拨弦，安静，约 2 分钟"/>
   <translation tag="You will judge" zh="你要评判的"/>
   <translation tag="You, about {} min" zh="需要您约 {} 分钟"/>
   <translation tag="You: about {} min at the start, then it runs on its own" zh="开始时需要您约 {} 分钟，之后自动运行"/>
@@ -6223,6 +6253,7 @@
   <translation tag="incompatible" zh="不兼容"/>
   <translation tag="invalid" zh="无效"/>
   <translation tag="just now" zh="刚刚"/>
+  <translation tag="knock" zh="轻敲"/>
   <translation tag="last 60 s · LOOSE up, TIGHT down" zh="最近 60 秒 · 上松下紧"/>
   <translation tag="last 60 s · pressure, target dashed" zh="最近 60 秒 · 压力，目标为虚线"/>
   <translation tag="last K {}" zh="上次 K {}"/>
@@ -6250,6 +6281,7 @@
   <translation tag="never sleeps" zh="从不休眠"/>
   <translation tag="no heat" zh="不加热"/>
   <translation tag="no restart" zh="无需重启"/>
+  <translation tag="no tone" zh="无音调"/>
   <translation tag="none" zh="无"/>
   <translation tag="not detected" zh="未检测到"/>
   <translation tag="not loaded" zh="未加载"/>
@@ -6294,6 +6326,7 @@
   <translation tag="sleep {} min" zh="{} 分钟后休眠"/>
   <translation tag="slots)" zh="个槽位)"/>
   <translation tag="slow" zh="慢速"/>
+  <translation tag="soft" zh="轻"/>
   <translation tag="start position" zh="起始位置"/>
   <translation tag="started" zh="已启动"/>
   <translation tag="steppers" zh="步进电机"/>
@@ -6353,6 +6386,8 @@
   <translation tag="{:.0f} g of {} · {}%" zh="{:.0f} g / {} · {}%"/>
   <translation tag="{:.0f}-{:.0f} Hz sweep" zh="{:.0f}-{:.0f} Hz 扫频"/>
   <translation tag="{:.0f}-{:.0f} Hz · about {} min" zh="{:.0f}-{:.0f} Hz · 约 {} 分钟"/>
+  <translation tag="{:.1f} Hz apart" zh="相差 {:.1f} Hz"/>
+  <translation tag="{:.1f} Hz left out: far from the other plucks" zh="已剔除 {:.1f} Hz：与其他拨弦相差过大"/>
   <translation tag="{:.1f} to {:.1f} mm" zh="{:.1f} 至 {:.1f} mm"/>
   <translation tag="{:.2f} mm range" zh="范围 {:.2f} mm"/>
   <translation tag="{} ({})" zh="{}（{}）"/>
@@ -6424,6 +6459,7 @@
   <translation tag="{} has no filament" zh="{} 没有耗材"/>
   <translation tag="{} has no filament type set" zh="{} 未设置耗材类型"/>
   <translation tag="{} has no hotend" zh="{} 没有热端"/>
+  <translation tag="{} heard, 3 must agree" zh="听到 {} 次，需 3 次一致"/>
   <translation tag="{} heater turned off" zh="{} 加热器已关闭"/>
   <translation tag="{} holds the same filament, and the printer uses that one." zh="{}装有相同的耗材，打印机将使用它。"/>
   <translation tag="{} is asking to connect to this printer." zh="{} 请求连接到此打印机。"/>
@@ -6477,6 +6513,7 @@
   <translation tag="{} of {} steps didn&apos;t finish" zh="{}/{} 个步骤未完成"/>
   <translation tag="{} of {} steps finished. Review them, then save them all at once." zh="已完成 {} 个步骤，共 {} 个。请查看，然后一次性全部保存。"/>
   <translation tag="{} packages to update" zh="{} 个软件包待更新"/>
+  <translation tag="{} plucks agree, {} heard" zh="{} 次拨弦一致，共听到 {} 次"/>
   <translation tag="{} preset" zh="{} 个预设"/>
   <translation tag="{} presets" zh="{} 个预设"/>
   <translation tag="{} prints" zh="{} 次打印"/>

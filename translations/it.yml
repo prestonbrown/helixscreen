@@ -233,6 +233,7 @@ translations:
   A home-origin calibration point failed or stayed unstable.: 'Un punto della calibrazione dell''origine di homing è fallito o è rimasto instabile.'
   A hot bed changes shape. Probe at the temperature you print at.: Un piano caldo cambia forma. Misura alla temperatura a cui stampi.
   A left, B right: "A sinistra, B destra"
+  A light knock with a knuckle teaches the toolhead's own ringing, so it is never read as a belt. Skip it if you like.: 'Un leggero colpo con una nocca insegna alla testina la sua risonanza, così non viene mai scambiata per una cinghia. Puoi saltarlo.'
   A load was asked for while the toolhead holds filament the Box has no record of.: È stato richiesto un caricamento mentre la testina contiene un filamento di cui il Box non ha traccia.
   A lower, B upper: "A sotto, B sopra"
   "A macro printed stray template text '{}': check its Jinja tags": "Una macro ha stampato testo di template spurio '{}': controlla i suoi tag Jinja"
@@ -279,6 +280,7 @@ translations:
   A shell on the machine running this screen: 'Una shell sulla macchina che esegue questo schermo'
   A spool may be tangled or the drive gear is jammed: Una bobina potrebbe essere aggrovigliata o l'ingranaggio di trascinamento è bloccato
   A spool's own price in Spoolman is used when it has one. These prices cover every other spool.: "Si usa il prezzo della bobina in Spoolman quando ne ha uno. Questi prezzi valgono per ogni altra bobina."
+  A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.: 'Un ronzio costante a {:.0f} Hz cade sulla nota delle cinghie (una ventola?). Spegni le ventole per una lettura più chiara.'
   ? A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
   : 'Un sistema che alimenta più filamenti alla testina, mostrato con il numero di slot. Gestisci gli slot nella schermata del sistema filamento.'
   ? A target of {1} °C was asked for, outside this heater's allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it.
@@ -572,6 +574,8 @@ translations:
   Axis limits unknown: Limiti dell'asse sconosciuti
   BACK: RETRO
   BEACON: BEACON
+  BELT A: 'CINGHIA A'
+  BELT B: 'CINGHIA B'
   BETA: BETA
   'BLE connect failed: {}': 'Connessione BLE fallita: {}'
   'BLE write failed at packet {}: {}': 'Scrittura BLE fallita al pacchetto {}: {}'
@@ -647,6 +651,8 @@ translations:
   Before the test: "Prima del test"
   Before you start: Prima di iniziare
   Below target: Sotto il target
+  Belt A: 'Cinghia A'
+  Belt B: 'Cinghia B'
   Belt Tension: Tensione cinghia
   Belt Tension Check: Controllo tensione cinghia
   Belt Tension needs a CoreXY printer. This one is {}.: 'La tensione cinghia richiede una stampante CoreXY. Questa è {}.'
@@ -1157,6 +1163,7 @@ translations:
   Common spools to start from: Bobine comuni per iniziare
   Communication Test: 'Test di comunicazione'
   Compact: Compatto
+  Compare: 'Confronta'
   Compare belt paths with a resonance sweep: "Confronta i percorsi delle cinghie con una scansione di risonanza"
   Compare belts: Confronta cinghie
   Compare your belt paths: Confronta i percorsi delle cinghie
@@ -1364,6 +1371,7 @@ translations:
   Could not load printer database: Impossibile caricare il database della stampante
   Could not move the plate: Impossibile spostare il piano
 
+  Could not open Klipper's accelerometer stream. Check that Klipper is running, then retry.: 'Impossibile aprire il flusso dell''accelerometro di Klipper. Controlla che Klipper sia in esecuzione, poi riprova.'
   Could not open a browser for the update: "Impossibile aprire un browser per l'aggiornamento"
   Could not parse tips database: Impossibile analizzare il database dei suggerimenti
   Could not pick up head T{1}: Impossibile prelevare la testina T{1}
@@ -2274,6 +2282,7 @@ translations:
   HUMIDITY SENSORS: SENSORI DI UMIDITÀ
   'Halfway through drying: flip the spools over. Use gloves, the plate is hot.': 'Metà essiccazione: gira le bobine. Usa i guanti, il piano è caldo.'
 
+  Hands off the printer. Every pluck is judged against this quiet, so a fan's steady hum is never read as a belt.: 'Non toccare la stampante. Ogni pizzico viene valutato rispetto a questo silenzio, così il ronzio costante di una ventola non viene mai scambiato per una cinghia.'
   Hang on, we'll be right back!: Aspetta, torniamo subito!
   Happy Hare MMU: Happy Hare MMU
   Hardware: Hardware
@@ -2871,6 +2880,8 @@ translations:
   Link a slot to the Spoolman spool its tag names: 'Collega uno slot alla bobina Spoolman indicata dal suo tag'
   List the shared screen with this printer's webcams: 'Elenca lo schermo condiviso tra le webcam di questa stampante'
   Listen to all theme sounds: Ascolta tutti i suoni del tema
+  Listening: 'In ascolto'
+  Listening to the room: 'In ascolto dell''ambiente'
   Live Z-offset, with baby steps and Save: Z-Offset in tempo reale, con micro-passi e Salva
   Live now, until Klipper restarts: "Attivo ora, fino al riavvio di Klipper"
   Live view from your webcam: Vista live dalla webcam
@@ -3062,9 +3073,11 @@ translations:
   Master volume level: Livello volume principale
   Match Mode: 'Modalità di corrispondenza'
   Match your typical print fan speed: Imposta la velocità ventola di stampa tipica
+  Matched: 'Allineate'
   Matched at {:.1f} Hz: "Allineate a {:.1f} Hz"
   ? "Matched belts give curves of the same shape. When the tallest peak on one path has no partner on the other, something besides tension is shaping the response:\n\n- a worn, frayed or mis-tracking belt\n- a loose or slipping pulley grub screw\n- an idler or bearing that binds\n- debris in the teeth, or a belt rubbing a flange\n- a loose accelerometer mount\n\nTuning still follows the zone that moved with the turn, but check these before chasing a perfect match."
   : "Cinghie allineate danno curve della stessa forma. Quando il picco più alto di un percorso non ha corrispondenza sull'altro, qualcosa oltre alla tensione modella la risposta:\n\n- una cinghia usurata, sfilacciata o che non scorre dritta\n- un grano della puleggia allentato o che slitta\n- un rinvio o un cuscinetto che si blocca\n- sporco nei denti, o una cinghia che sfrega su una flangia\n- un supporto dell'accelerometro allentato\n\nLa regolazione segue la zona che si è spostata con il giro, ma controlla questi punti prima di inseguire un allineamento perfetto."
+  Matched belts ring at the same pitch. Pluck each at the same spot along the belt.: 'Cinghie allineate suonano alla stessa altezza. Pizzica ciascuna nello stesso punto della cinghia.'
   Matching Spools: Bobine corrispondenti
   Matching printers: Stampanti corrispondenti
   Material: Materiale
@@ -3257,6 +3270,7 @@ translations:
   Next {} in {:.1f} mm: "Prossimo {} tra {:.1f} mm"
   Next, review the results and save them once: Poi controlla i risultati e salvali una volta
   Next, see what finished and why the rest did not: "Ora guarda cosa è finito e perché il resto no"
+  'Next: belt B': 'Avanti: cinghia B'
   'Next: {}': 'Prossimo: {}'
   Niimbot (Bluetooth): Niimbot (Bluetooth)
   Nixie Clock: 'Orologio Nixie'
@@ -3753,6 +3767,12 @@ translations:
   Please wait while the printer homes and moves to the start position.: Attendere mentre la stampante si azzera e si sposta alla posizione iniziale.
   Please wait while the printer homes and probes.: Attendere mentre la stampante esegue homing e sondaggio.
   Please wait while the printer probes each screw position.: Attendere mentre la stampante sonda ogni posizione vite.
+  Pluck: 'Pizzica'
+  Pluck A: 'Pizzica A'
+  Pluck B: 'Pizzica B'
+  Pluck again to firm it up: 'Pizzica ancora per confermare'
+  Pluck belts: 'Pizzica le cinghie'
+  Pluck the belt and let it ring: 'Pizzica la cinghia e lasciala vibrare'
   Plugin actions: 'Azioni del plugin'
   Plugin already installed: Plugin già installato
   Plugin disabled: Plugin disabilitato
@@ -4746,6 +4766,7 @@ translations:
   Skip: Salta
   Skip Objects...: 'Salta oggetti...'
   Skip for now: 'Salta per ora'
+  Skip taps: 'Salta i colpi'
   Skip the rest of this layer and resume at the next one: Saltare il resto di questo strato e riprendere dal successivo
   Skip this step: Salta questo passo
   Skipped: 'Saltato'
@@ -4896,6 +4917,7 @@ translations:
   Start next: 'Avvia il prossimo'
   'Start next: {}': 'Avvia il prossimo: {}'
   Start options for prints from other apps: 'Opzioni di avvio per le stampe da altre app'
+  Start over: 'Ricomincia'
   Start print anyway?: Avviare comunque la stampa?
   Start the calibration again: Avvia di nuovo la calibrazione
   Start the calibration again from the screen.: 'Avvia di nuovo la calibrazione dallo schermo.'
@@ -4991,6 +5013,7 @@ translations:
   Surfaces inherit app background tokens for light and dark modes.: Le superfici ereditano i token sfondo app per modalità chiara e scura.
   Swap to another slot automatically when one runs out: 'Passa automaticamente a un altro slot quando uno finisce'
   Sweep: Scansione
+  Sweep belts: 'Scansiona cinghie'
   Switch Printer: Cambia stampante
   Switch a power device on or off: Accendi o spegni un dispositivo
   Switch Sensors: Sensori a interruttore
@@ -5069,6 +5092,7 @@ translations:
   "Tap the window's top-left corner, or skip if there is none": "Tocca l'angolo in alto a sinistra della finestra, o salta se non c'è"
   "Tap the window's top-right corner": "Tocca l'angolo in alto a destra della finestra"
   "Tap the window's bottom-right corner": "Tocca l'angolo in basso a destra della finestra"
+  Tap the toolhead three times: 'Colpisci la testina tre volte'
   "Tap the window's bottom-left corner": "Tocca l'angolo in basso a sinistra della finestra"
   Tap to assign: Tocca per assegnare
   Target: 'Target'
@@ -5376,6 +5400,7 @@ translations:
   The plate and the spools are still hot. Use gloves.: Il piano e le bobine sono ancora caldi. Usa i guanti.
 
   The plate finishes its current move, but drying will not start.: 'Il piano termina lo spostamento in corso, ma l''essiccazione non partirà.'
+  The plucks disagree. Pluck at the same spot each time.: 'I pizzichi non concordano. Pizzica sempre nello stesso punto.'
   The plugin can't reach the camera, so this screen takes the photos.: "Il plugin non raggiunge la fotocamera, quindi le foto le scatta questo schermo."
   The plugin can't save its recovery data to disk.: "Il plugin non può salvare i dati di ripresa."
   The plugin is turned off in moonraker.conf.: "Il plugin è disattivato in moonraker.conf."
@@ -5541,6 +5566,7 @@ translations:
   The toolhead sensor indicates filament is already loaded. Proceed with load anyway?: Il sensore della testina indica che il filamento è già caricato. Procedere comunque con il caricamento?
   The toolhead sensor indicates no filament is present. Proceed with unload anyway?: Il sensore della testina indica che nessun filamento è presente. Procedere comunque con lo scaricamento?
   The toolhead sensor went empty, and no other lane holds the same type and color, or backup is off.: Il sensore della testina risulta vuoto e nessun'altra corsia contiene lo stesso tipo e colore, oppure il backup è disattivato.
+  The toolhead shakes along each belt path and the two responses are compared. Hands off.: 'La testina vibra lungo il percorso di ogni cinghia e le due risposte vengono confrontate. Non toccare.'
   The toolhead this lane loads into: 'La testina in cui carica questa corsia'
   The toolhead's pogo pins are not making contact.: 'I pin pogo della testina non fanno contatto.'
   The toolheads have changed enough times since their last maintenance.: 'Le testine sono state cambiate abbastanza volte dall''ultima manutenzione.'
@@ -5752,6 +5778,8 @@ translations:
   Thumbnail Only: Solo miniatura
   'Thumbnail: ': 'Miniatura: '
   Thumbnails: 'Miniature'
+  Tighten belt A a little, then pluck A again: 'Tendi un po'' la cinghia A, poi pizzica di nuovo A'
+  Tighten belt B a little, then pluck B again: 'Tendi un po'' la cinghia B, poi pizzica di nuovo B'
   Tighten {0} noticeably: "Tendi {0} in modo evidente"
   Tighten {0} one full turn: "Tendi {0} di un giro completo"
   Tighten {0} {1}: 'Tendi {0} di {1}'
@@ -6275,6 +6303,8 @@ translations:
   You are needed for the first {} min, then it runs on its own: Servi per i primi {} min, poi procede da solo
   You can skip this and calibrate later in Settings.: Puoi saltare e calibrare più tardi nelle Impostazioni.
   You have unsaved changes. Discard them?: Hai modifiche non salvate. Scartarle?
+  You pluck each front belt and the accelerometer hears its tone. Matched belts ring at the same pitch.: 'Pizzichi ogni cinghia anteriore e l''accelerometro ne ascolta il tono. Cinghie allineate suonano alla stessa altezza.'
+  You pluck, quiet, about 2 min: 'Pizzico, silenzio, circa 2 min'
   You will judge: "Valuterai"
   You, about {} min: 'Tu, circa {} min'
   'You: about {} min at the start, then it runs on its own': 'Tu: circa {} min all''inizio, poi procede da solo'
@@ -6446,6 +6476,7 @@ translations:
   incompatible: incompatibile
   invalid: non valido
   just now: proprio ora
+  knock: 'colpo'
   last 60 s · LOOSE up, TIGHT down: 'ultimi 60 s · ALLENTATO in alto, TESO in basso'
   last 60 s · pressure, target dashed: ultimi 60 s · pressione, target tratteggiato
   last K {}: ultimo K {}
@@ -6473,6 +6504,7 @@ translations:
   never sleeps: non va mai in sospensione
   no heat: senza calore
   no restart: nessun riavvio
+  no tone: 'nessun tono'
   none: nessuno
   not detected: non rilevato
   not loaded: 'non caricato'
@@ -6524,6 +6556,7 @@ translations:
   sleep {} min: sospensione tra {} min
   slots): slot)
   slow: "lento"
+  soft: 'debole'
   start position: "posizione iniziale"
   started: avviato
   steppers: motori passo-passo
@@ -6585,6 +6618,8 @@ translations:
   '{:.0f} g of {} · {}%': '{:.0f} g di {} · {}%'
   '{:.0f}-{:.0f} Hz sweep': scansione {:.0f}-{:.0f} Hz
   '{:.0f}-{:.0f} Hz · about {} min': '{:.0f}-{:.0f} Hz · circa {} min'
+  '{:.1f} Hz apart': '{:.1f} Hz di differenza'
+  '{:.1f} Hz left out: far from the other plucks': '{:.1f} Hz scartato: lontano dagli altri pizzichi'
   '{:.1f} to {:.1f} mm': "{:.1f} a {:.1f} mm"
   '{:.2f} mm range': '{:.2f} mm di escursione'
   '{} ({})': '{} ({})'
@@ -6655,6 +6690,7 @@ translations:
   '{} has no filament': '{} non ha filamento'
   '{} has no filament type set': '{} non ha un tipo di filamento impostato'
   '{} has no hotend': "{} non ha un hotend"
+  '{} heard, 3 must agree': '{} rilevati, 3 devono concordare'
   '{} heater turned off': Riscaldatore {} spento
   '{} holds the same filament, and the printer uses that one.': '{} contiene lo stesso filamento e la stampante usa quella.'
   '{} is asking to connect to this printer.': '{} chiede di connettersi a questa stampante.'
@@ -6708,6 +6744,7 @@ translations:
   "{} of {} steps didn't finish": "{} passaggi su {} non completati"
   '{} of {} steps finished. Review them, then save them all at once.': '{} passaggi su {} completati. Controllali, poi salvali tutti insieme.'
   '{} packages to update': '{} pacchetti da aggiornare'
+  '{} plucks agree, {} heard': '{} pizzichi concordano, {} rilevati'
   '{} preset': '{} preset'
   '{} presets': '{} preset'
   '{} prints': '{} stampe'

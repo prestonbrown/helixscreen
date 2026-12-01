@@ -246,6 +246,7 @@
   <translation tag="A home-origin calibration point failed or stayed unstable." ru="Точка калибровки начала координат не удалась или оставалась нестабильной."/>
   <translation tag="A hot bed changes shape. Probe at the temperature you print at." ru="Нагретый стол меняет форму. Измеряйте при той температуре, на которой печатаете."/>
   <translation tag="A left, B right" ru="A слева, B справа"/>
+  <translation tag="A light knock with a knuckle teaches the toolhead&apos;s own ringing, so it is never read as a belt. Skip it if you like." ru="Лёгкий стук костяшкой пальца учит систему собственному звону печатающей головки, чтобы его никогда не принимали за ремень. Можно пропустить."/>
   <translation tag="A load was asked for while the toolhead holds filament the Box has no record of." ru="Запрошена загрузка, хотя в печатающей головке есть филамент, о котором Бокс ничего не знает."/>
   <translation tag="A lower, B upper" ru="A снизу, B сверху"/>
   <translation tag="A macro printed stray template text &apos;{}&apos;: check its Jinja tags" ru="Макрос вывел лишний текст шаблона «{}»: проверьте его теги Jinja"/>
@@ -288,6 +289,7 @@
   <translation tag="A shell on the machine running this screen" ru="Командная оболочка на машине, где работает этот экран"/>
   <translation tag="A spool may be tangled or the drive gear is jammed" ru="Катушка может быть запутана или заклинило приводную шестерню"/>
   <translation tag="A spool&apos;s own price in Spoolman is used when it has one. These prices cover every other spool." ru="Если у катушки в Spoolman есть цена, используется она. Эти цены применяются ко всем остальным катушкам."/>
+  <translation tag="A steady hum at {:.0f} Hz sits on the belts&apos; note (a fan?). Turn fans off for the clearest reading." ru="Ровный гул на {:.0f} Гц совпадает с тоном ремней (вентилятор?). Выключите вентиляторы для более чистого результата."/>
   <translation tag="A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen." ru="Система, подающая несколько филаментов на печатающую головку, отображается с числом слотов. Слотами можно управлять на экране системы филамента."/>
   <translation tag="A target of {1} °C was asked for, outside this heater&apos;s allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it." ru="Запрошена температура {1} °C вне допустимого диапазона этого нагревателя от {2} до {3} °C. Обычно её запрашивает стартовый G-code слайсера для более горячего филамента."/>
   <translation tag="A temperature reading went outside its valid range." ru="Показание температуры вышло за допустимый диапазон."/>
@@ -580,6 +582,8 @@
   <translation tag="Axis limits unknown" ru="Границы оси неизвестны"/>
   <translation tag="BACK" ru="ЗАД"/>
   <translation tag="BEACON" ru="BEACON"/>
+  <translation tag="BELT A" ru="РЕМЕНЬ A"/>
+  <translation tag="BELT B" ru="РЕМЕНЬ B"/>
   <translation tag="BETA" ru="БЕТА"/>
   <translation tag="BLE connect failed: {}" ru="Не удалось подключиться по BLE: {}"/>
   <translation tag="BLE write failed at packet {}: {}" ru="Не удалось записать по BLE в пакете {}: {}"/>
@@ -658,6 +662,8 @@
   <translation tag="Before the test" ru="Перед тестом"/>
   <translation tag="Before you start" ru="Перед началом"/>
   <translation tag="Below target" ru="Ниже цели"/>
+  <translation tag="Belt A" ru="Ремень A"/>
+  <translation tag="Belt B" ru="Ремень B"/>
   <translation tag="Belt Tension" ru="Натяжение ремня"/>
   <translation tag="Belt Tension Check" ru="Проверка натяжения ремня"/>
   <translation tag="Belt Tension needs a CoreXY printer. This one is {}." ru="Для натяжения ремня нужен принтер CoreXY. Этот принтер: {}."/>
@@ -1151,6 +1157,7 @@
   <translation tag="Common spools to start from" ru="Популярные катушки для начала"/>
   <translation tag="Communication Test" ru="Проверка связи"/>
   <translation tag="Compact" ru="Компактный"/>
+  <translation tag="Compare" ru="Сравнить"/>
   <translation tag="Compare belt paths with a resonance sweep" ru="Сравнение путей ремней резонансным свипом"/>
   <translation tag="Compare belts" ru="Сравнить ремни"/>
   <translation tag="Compare your belt paths" ru="Сравните пути ремней"/>
@@ -1315,6 +1322,7 @@
   <translation tag="Could not initialize WiFi hardware. Check system configuration." ru="Не удалось инициализировать оборудование WiFi. Проверьте конфигурацию системы."/>
   <translation tag="Could not load printer database" ru="Не удалось загрузить базу данных принтеров"/>
   <translation tag="Could not move the plate" ru="Не удалось переместить стол"/>
+  <translation tag="Could not open Klipper&apos;s accelerometer stream. Check that Klipper is running, then retry." ru="Не удалось открыть поток акселерометра Klipper. Проверьте, что Klipper запущен, и повторите."/>
   <translation tag="Could not open a browser for the update" ru="Не удалось открыть браузер для обновления"/>
   <translation tag="Could not parse tips database" ru="Не удалось разобрать базу данных советов"/>
   <translation tag="Could not pick up head T{1}" ru="Не удалось взять головку T{1}"/>
@@ -2216,6 +2224,7 @@
   <translation tag="HTTP error: {} {}" ru="Ошибка HTTP: {} {}"/>
   <translation tag="HUMIDITY SENSORS" ru="ДАТЧИКИ ВЛАЖНОСТИ"/>
   <translation tag="Halfway through drying: flip the spools over. Use gloves, the plate is hot." ru="Половина сушки: переверните катушки. Используйте перчатки, стол горячий."/>
+  <translation tag="Hands off the printer. Every pluck is judged against this quiet, so a fan&apos;s steady hum is never read as a belt." ru="Не трогайте принтер. Каждый щипок оценивается на фоне этой тишины, поэтому ровный гул вентилятора никогда не примут за ремень."/>
   <translation tag="Hang on, we&apos;ll be right back!" ru="Подождите, мы скоро вернёмся!"/>
   <translation tag="Happy Hare MMU" ru="Happy Hare MMU"/>
   <translation tag="Hardware" ru="Оборудование"/>
@@ -2784,6 +2793,8 @@
   <translation tag="Link a slot to the Spoolman spool its tag names" ru="Привязывать слот к катушке Spoolman, указанной в его метке"/>
   <translation tag="List the shared screen with this printer&apos;s webcams" ru="Показывать общий экран среди веб-камер этого принтера"/>
   <translation tag="Listen to all theme sounds" ru="Прослушать все звуки темы"/>
+  <translation tag="Listening" ru="Слушаю"/>
+  <translation tag="Listening to the room" ru="Слушаю окружение"/>
   <translation tag="Live Z-offset, with baby steps and Save" ru="Z-смещение в реальном времени, с подстройкой и сохранением"/>
   <translation tag="Live now, until Klipper restarts" ru="Действует сейчас, до перезапуска Klipper"/>
   <translation tag="Live view from your webcam" ru="Прямая трансляция с веб-камеры"/>
@@ -2979,8 +2990,10 @@
   <translation tag="Master volume level" ru="Основной уровень громкости"/>
   <translation tag="Match Mode" ru="Режим сопоставления"/>
   <translation tag="Match your typical print fan speed" ru="Настройте типичную скорость вентилятора печати"/>
+  <translation tag="Matched" ru="Совпадают"/>
   <translation tag="Matched at {:.1f} Hz" ru="Совпадает на {:.1f} Гц"/>
   <translation tag="Matched belts give curves of the same shape. When the tallest peak on one path has no partner on the other, something besides tension is shaping the response:&#10;&#10;- a worn, frayed or mis-tracking belt&#10;- a loose or slipping pulley grub screw&#10;- an idler or bearing that binds&#10;- debris in the teeth, or a belt rubbing a flange&#10;- a loose accelerometer mount&#10;&#10;Tuning still follows the zone that moved with the turn, but check these before chasing a perfect match." ru="Одинаково натянутые ремни дают кривые одной формы. Если у самого высокого пика одного пути нет пары на другом, ответ формирует что-то помимо натяжения:&#10;&#10;- изношенный, разлохмаченный или уходящий в сторону ремень&#10;- ослабленный или проскальзывающий винт шкива&#10;- заедающий ролик или подшипник&#10;- мусор в зубьях или ремень, трущийся о буртик&#10;- ослабленное крепление акселерометра&#10;&#10;Настройка следует за зоной, которая сдвинулась от поворота, но проверьте это, прежде чем добиваться идеального совпадения."/>
+  <translation tag="Matched belts ring at the same pitch. Pluck each at the same spot along the belt." ru="Согласованные ремни звучат на одной высоте. Щипайте каждый в одном и том же месте ремня."/>
   <translation tag="Matching Spools" ru="Подходящие катушки"/>
   <translation tag="Matching printers" ru="Подходящие принтеры"/>
   <translation tag="Material" ru="Материал"/>
@@ -3176,6 +3189,7 @@
   <translation tag="Next {} in {:.1f} mm" ru="Далее {} через {:.1f} mm"/>
   <translation tag="Next, review the results and save them once" ru="Далее проверьте результаты и сохраните их один раз"/>
   <translation tag="Next, see what finished and why the rest did not" ru="Далее: посмотрите, что завершилось и почему остальное нет"/>
+  <translation tag="Next: belt B" ru="Далее: ремень B"/>
   <translation tag="Next: {}" ru="Далее: {}"/>
   <translation tag="Niimbot (Bluetooth)" ru="Niimbot (Bluetooth)"/>
   <translation tag="Nixie Clock" ru="Часы на газоразрядных лампах"/>
@@ -3661,6 +3675,12 @@
   <translation tag="Please wait while the printer homes and moves to the start position." ru="Подождите: принтер ищет ноль и перемещается в стартовую позицию."/>
   <translation tag="Please wait while the printer homes and probes." ru="Пожалуйста, подождите, пока принтер паркуется и зондирует."/>
   <translation tag="Please wait while the printer probes each screw position." ru="Пожалуйста, подождите, пока принтер возьмет пробу на позиции каждого винта."/>
+  <translation tag="Pluck" ru="Щипок"/>
+  <translation tag="Pluck A" ru="Щипок A"/>
+  <translation tag="Pluck B" ru="Щипок B"/>
+  <translation tag="Pluck again to firm it up" ru="Щипните ещё раз для уточнения"/>
+  <translation tag="Pluck belts" ru="Щипать ремни"/>
+  <translation tag="Pluck the belt and let it ring" ru="Щипните ремень и дайте ему звучать"/>
   <translation tag="Plugin actions" ru="Действия плагина"/>
   <translation tag="Plugin already installed" ru="Плагин уже установлен"/>
   <translation tag="Plugin disabled" ru="Плагин отключен"/>
@@ -4654,6 +4674,7 @@
   <translation tag="Skip" ru="Пропустить"/>
   <translation tag="Skip Objects..." ru="Пропустить объекты..."/>
   <translation tag="Skip for now" ru="Пропустить пока"/>
+  <translation tag="Skip taps" ru="Пропустить стуки"/>
   <translation tag="Skip the rest of this layer and resume at the next one" ru="Пропустить остаток этого слоя и продолжить со следующего"/>
   <translation tag="Skip this step" ru="Пропустить этот шаг"/>
   <translation tag="Skipped" ru="Пропущено"/>
@@ -4805,6 +4826,7 @@
   <translation tag="Start next" ru="Запустить следующую"/>
   <translation tag="Start next: {}" ru="Запустить следующую: {}"/>
   <translation tag="Start options for prints from other apps" ru="Параметры запуска для печати из других приложений"/>
+  <translation tag="Start over" ru="Начать заново"/>
   <translation tag="Start print anyway?" ru="Всё равно начать печать?"/>
   <translation tag="Start the calibration again" ru="Запустите калибровку снова"/>
   <translation tag="Start the calibration again from the screen." ru="Снова запустите калибровку с экрана."/>
@@ -4898,6 +4920,7 @@
   <translation tag="Surfaces inherit app background tokens for light and dark modes." ru="Поверхности наследуют токены фона приложения для светлого и тёмного режимов."/>
   <translation tag="Swap to another slot automatically when one runs out" ru="Автоматически переключаться на другой слот, когда в одном кончился пруток"/>
   <translation tag="Sweep" ru="Свип"/>
+  <translation tag="Sweep belts" ru="Прогнать ремни"/>
   <translation tag="Switch Printer" ru="Переключить принтер"/>
   <translation tag="Switch Sensors" ru="Датчики-переключатели"/>
   <translation tag="Switch a power device on or off" ru="Включить или выключить питание"/>
@@ -4973,6 +4996,7 @@
   <translation tag="Tap the light" ru="Нажмите на подсветку"/>
   <translation tag="Tap the nozzle tip" ru="Нажмите на кончик сопла"/>
   <translation tag="Tap the part cooling fan" ru="Нажмите на вентилятор охлаждения детали"/>
+  <translation tag="Tap the toolhead three times" ru="Постучите по головке три раза"/>
   <translation tag="Tap the window&apos;s bottom-left corner" ru="Нажмите на нижний левый угол окна"/>
   <translation tag="Tap the window&apos;s bottom-right corner" ru="Нажмите на нижний правый угол окна"/>
   <translation tag="Tap the window&apos;s top-left corner, or skip if there is none" ru="Нажмите на верхний левый угол окна или пропустите, если его нет"/>
@@ -5250,6 +5274,7 @@
   <translation tag="The pick-up failed: every toolhead still reads as docked." ru="Взять головку не удалось: все печатающие головки всё ещё в доках."/>
   <translation tag="The plate and the spools are still hot. Use gloves." ru="Стол и катушки ещё горячие. Используйте перчатки."/>
   <translation tag="The plate finishes its current move, but drying will not start." ru="Стол завершит текущее перемещение, но сушка не начнётся."/>
+  <translation tag="The plucks disagree. Pluck at the same spot each time." ru="Щипки расходятся. Щипайте каждый раз в одном и том же месте."/>
   <translation tag="The plugin can&apos;t reach the camera, so this screen takes the photos." ru="Плагин не может подключиться к камере, поэтому фотографирует этот экран."/>
   <translation tag="The plugin can&apos;t save its recovery data to disk." ru="Плагин не может сохранить данные для восстановления."/>
   <translation tag="The plugin didn&apos;t say why." ru="Плагин не указал причину."/>
@@ -5413,6 +5438,7 @@
   <translation tag="The toolhead sensor indicates filament is already loaded. Proceed with load anyway?" ru="Датчик печатающей головки показывает, что филамент уже загружен. Всё равно продолжить загрузку?"/>
   <translation tag="The toolhead sensor indicates no filament is present. Proceed with unload anyway?" ru="Датчик печатающей головки показывает, что филамент отсутствует. Всё равно продолжить выгрузку?"/>
   <translation tag="The toolhead sensor went empty, and no other lane holds the same type and color, or backup is off." ru="Датчик печатающей головки показывает пусто, а другого канала с тем же типом и цветом нет или резерв выключен."/>
+  <translation tag="The toolhead shakes along each belt path and the two responses are compared. Hands off." ru="Печатающая головка вибрирует вдоль каждого пути ремня, и два отклика сравниваются. Не трогайте."/>
   <translation tag="The toolhead this lane loads into" ru="Печатающая головка, в которую подаёт этот канал"/>
   <translation tag="The toolhead&apos;s pogo pins are not making contact." ru="Пого-контакты печатающей головки не замыкаются."/>
   <translation tag="The toolheads have changed enough times since their last maintenance." ru="С последнего обслуживания печатающие головки сменились достаточно раз."/>
@@ -5580,6 +5606,8 @@
   <translation tag="Thumbnail Only" ru="Только миниатюра"/>
   <translation tag="Thumbnail: " ru="Миниатюра: "/>
   <translation tag="Thumbnails" ru="Миниатюры"/>
+  <translation tag="Tighten belt A a little, then pluck A again" ru="Слегка подтяните ремень A, затем снова щипните A"/>
+  <translation tag="Tighten belt B a little, then pluck B again" ru="Слегка подтяните ремень B, затем снова щипните B"/>
   <translation tag="Tighten {0} noticeably" ru="Заметно натянуть {0}"/>
   <translation tag="Tighten {0} one full turn" ru="Натянуть {0} на полный оборот"/>
   <translation tag="Tighten {0} {1}" ru="Натянуть {0} на {1}"/>
@@ -6120,6 +6148,8 @@
   <translation tag="You are needed for the first {} min, then it runs on its own" ru="Вы нужны первые {} мин, дальше всё идёт само"/>
   <translation tag="You can skip this and calibrate later in Settings." ru="Вы можете пропустить это и откалибровать позже в настройках."/>
   <translation tag="You have unsaved changes. Discard them?" ru="У вас есть несохранённые изменения. Отменить их?"/>
+  <translation tag="You pluck each front belt and the accelerometer hears its tone. Matched belts ring at the same pitch." ru="Вы щипаете каждый передний ремень, и акселерометр слышит его тон. Согласованные ремни звучат на одной высоте."/>
+  <translation tag="You pluck, quiet, about 2 min" ru="Щипки, тишина, около 2 мин"/>
   <translation tag="You will judge" ru="Что вы оцените"/>
   <translation tag="You, about {} min" ru="Вы, около {} мин"/>
   <translation tag="You: about {} min at the start, then it runs on its own" ru="Вы: около {} мин в начале, затем всё идёт само"/>
@@ -6292,6 +6322,7 @@
   <translation tag="incompatible" ru="несовместим"/>
   <translation tag="invalid" ru="недопустим"/>
   <translation tag="just now" ru="только что"/>
+  <translation tag="knock" ru="стук"/>
   <translation tag="last 60 s · LOOSE up, TIGHT down" ru="последние 60 с · вверху ОСЛАБЛЕН, внизу НАТЯНУТ"/>
   <translation tag="last 60 s · pressure, target dashed" ru="последние 60 с · давление, цель пунктиром"/>
   <translation tag="last K {}" ru="последний K {}"/>
@@ -6319,6 +6350,7 @@
   <translation tag="never sleeps" ru="никогда не спит"/>
   <translation tag="no heat" ru="без нагрева"/>
   <translation tag="no restart" ru="без перезапуска"/>
+  <translation tag="no tone" ru="нет тона"/>
   <translation tag="none" ru="нет"/>
   <translation tag="not detected" ru="не обнаружено"/>
   <translation tag="not loaded" ru="не загружен"/>
@@ -6363,6 +6395,7 @@
   <translation tag="sleep {} min" ru="сон через {} мин"/>
   <translation tag="slots)" ru="слотов)"/>
   <translation tag="slow" ru="медленно"/>
+  <translation tag="soft" ru="слабый"/>
   <translation tag="start position" ru="стартовое положение"/>
   <translation tag="started" ru="запущено"/>
   <translation tag="steppers" ru="шаговые двигатели"/>
@@ -6422,6 +6455,8 @@
   <translation tag="{:.0f} g of {} · {}%" ru="{:.0f} г из {} · {}%"/>
   <translation tag="{:.0f}-{:.0f} Hz sweep" ru="развертка {:.0f}-{:.0f} Гц"/>
   <translation tag="{:.0f}-{:.0f} Hz · about {} min" ru="{:.0f}-{:.0f} Гц · примерно {} мин"/>
+  <translation tag="{:.1f} Hz apart" ru="Разница {:.1f} Гц"/>
+  <translation tag="{:.1f} Hz left out: far from the other plucks" ru="{:.1f} Гц отброшено: далеко от остальных щипков"/>
   <translation tag="{:.1f} to {:.1f} mm" ru="от {:.1f} до {:.1f} mm"/>
   <translation tag="{:.2f} mm range" ru="разброс {:.2f} мм"/>
   <translation tag="{} ({})" ru="{} ({})"/>
@@ -6499,6 +6534,7 @@
   <translation tag="{} has no filament" ru="{}: нет филамента"/>
   <translation tag="{} has no filament type set" ru="{}: не задан тип филамента"/>
   <translation tag="{} has no hotend" ru="У {} нет хотэнда"/>
+  <translation tag="{} heard, 3 must agree" ru="Услышано {}, нужно 3 совпадения"/>
   <translation tag="{} heater turned off" ru="Нагреватель {} выключен"/>
   <translation tag="{} holds the same filament, and the printer uses that one." ru="В {} тот же филамент, и принтер использует её."/>
   <translation tag="{} is asking to connect to this printer." ru="{} запрашивает подключение к этому принтеру."/>
@@ -6561,6 +6597,7 @@
   <translation tag="{} of {} steps didn&apos;t finish" ru="{} из {} шагов не завершены"/>
   <translation tag="{} of {} steps finished. Review them, then save them all at once." ru="Завершено шагов: {} из {}. Проверьте их и сохраните все сразу."/>
   <translation tag="{} packages to update" ru="Пакетов для обновления: {}"/>
+  <translation tag="{} plucks agree, {} heard" ru="Совпало щипков: {}, услышано: {}"/>
   <translation tag="{} preset" ru="{} пресет"/>
   <translation tag="{} presets" ru="{} пресета"/>
   <translation tag="{} presets_few" ru="{} пресета"/>

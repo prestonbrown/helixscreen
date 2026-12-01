@@ -1993,6 +1993,10 @@
       "attributes": {},
       "inherits": "lv_obj"
     },
+    "pluck_animation": {
+      "attributes": {},
+      "inherits": "lv_obj"
+    },
     "helix_sparkline": {
       "attributes": {
         "source": {
@@ -3122,6 +3126,7 @@
     "belt_path_sketch",
     "heater_response_sketch",
     "pa_tower",
+    "pluck_animation",
     "helix_sparkline",
     "leader_line",
     "plate_glow",

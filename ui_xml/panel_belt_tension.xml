@@ -25,6 +25,9 @@
     <!-- sits in a fixed-width sidebar on the right instead of stretching. -->
     <style name="bt_flow_column" layout="flex" flex_flow="column"/>
     <style name="bt_flow_row" layout="flex" flex_flow="row"/>
+    <!-- A Start card: side by side in landscape, stacked in portrait -->
+    <style name="bt_card_beside" width="0" height="100%" flex_grow="1"/>
+    <style name="bt_card_stacked" width="100%" height="0" flex_grow="1"/>
     <style name="bt_main_full" width="100%" height="100%" flex_grow="1" pad_all="0"/>
     <style name="bt_main_side"
            width="#belt_sidebar_w" height="100%" flex_grow="0" pad_top="0" pad_bottom="0" pad_right="0"
@@ -62,7 +65,13 @@
         extends="lv_obj" width="#overlay_width_transient" height="100%" align="right_mid" style_border_width="0"
         style_pad_all="0" style_pad_gap="0" style_bg_opa="255" style_bg_color="#card_bg" scrollable="false"
         flex_flow="column">
-    <header_bar name="overlay_header" title="Belt Tension"/>
+    <header_bar name="overlay_header" title="Belt Tension">
+      <header_bar-actions>
+        <header_action name="btn_belt_names" text="Which belt is which?" callback="belt_tension_names_cb">
+          <bind_flag_if_not_eq subject="belt_tension_state" flag="hidden" ref_value="0"/>
+        </header_action>
+      </header_bar-actions>
+    </header_bar>
     <lv_obj name="overlay_content" width="100%" flex_grow="1" style_pad_gap="#space_sm" scrollable="false">
       <bind_style_if_not_eq name="bt_content_padded" subject="belt_tension_state" ref_value="0"/>
       <bind_style_if_eq name="bt_content_flush" subject="belt_tension_state" ref_value="0"/>
@@ -74,15 +83,15 @@
       <lv_obj name="chart_host_wide"
               width="0" height="100%" flex_grow="1" style_pad_all="0" style_radius="#border_radius" style_bg_opa="0"
               scrollable="false">
-        <bind_flag_if cond="ui_is_ultrawide eq 0 or bt_chart_available eq 0 or belt_tension_state eq 0 or belt_tension_state eq 3"
+        <bind_flag_if cond="ui_is_ultrawide eq 0 or bt_chart_available eq 0 or belt_tension_state eq 0 or belt_tension_state eq 3 or belt_tension_state eq 5"
                       flag="hidden"/>
       </lv_obj>
       <!-- Everything but the wide chart: the whole panel, or the ultrawide sidebar -->
       <lv_obj name="bt_main" flex_flow="column" style_pad_gap="#space_sm" scrollable="false">
         <bind_style_if name="bt_main_full"
-                       cond="ui_is_ultrawide eq 0 or bt_chart_available eq 0 or belt_tension_state eq 0 or belt_tension_state eq 3"/>
+                       cond="ui_is_ultrawide eq 0 or bt_chart_available eq 0 or belt_tension_state eq 0 or belt_tension_state eq 3 or belt_tension_state eq 5"/>
         <bind_style_if name="bt_main_side"
-                       cond="ui_is_ultrawide eq 1 and bt_chart_available eq 1 and belt_tension_state ne 0 and belt_tension_state ne 3"/>
+                       cond="ui_is_ultrawide eq 1 and bt_chart_available eq 1 and belt_tension_state ne 0 and belt_tension_state ne 3 and belt_tension_state ne 5"/>
         <!-- ============================================================ -->
         <!-- HERO ROW - shared by RUNNING and RESULTS. Each side carries -->
         <!-- its path label above the status note; the centre is the run -->
@@ -92,8 +101,7 @@
         <lv_obj name="hero_row"
                 width="100%" height="content" style_pad_all="0" flex_flow="row" style_flex_main_place="space_between"
                 style_flex_cross_place="center" scrollable="false">
-          <bind_flag_if cond="belt_tension_state eq 0 or belt_tension_state eq 3 or belt_tension_state eq 4"
-                        flag="hidden"/>
+          <bind_flag_if cond="belt_tension_state eq 0 or belt_tension_state ge 3" flag="hidden"/>
           <!-- Left slot: Path A, or Path B when the layout names A the right belt -->
           <!-- (bt_slots_swapped). Its name opens "Which belt is which?" -->
           <lv_obj width="28%" height="content" style_pad_all="0" flex_flow="column" scrollable="false">
@@ -177,72 +185,76 @@
           </lv_obj>
         </lv_obj>
         <!-- ============================================================ -->
-        <!-- STATE 0: START - the calibration intro: which way each path is -->
-        <!-- shaken, what the check does, and Compare belts at the bottom right -->
+        <!-- STATE 0: START - two ways to compare the belts, side by side:  -->
+        <!-- Sweep (the toolhead shakes) and Pluck (the user plucks)         -->
         <!-- ============================================================ -->
-        <lv_obj name="state_start" width="100%" flex_grow="1" style_pad_all="0" scrollable="false">
+        <lv_obj name="state_start"
+                width="100%" flex_grow="1" style_pad_hor="#space_lg" style_pad_top="0" style_pad_bottom="#space_md"
+                style_pad_gap="#space_sm" flex_flow="column" scrollable="false">
           <bind_flag_if_not_eq subject="belt_tension_state" flag="hidden" ref_value="0"/>
-          <calibration_intro name="bt_intro"
-                             left_label="Two belt paths" right_label="What it does" primary_name="btn_start"
-                             primary_text="Compare belts" primary_callback="belt_tension_start_cb"
-                             primary_moves_machine="true" secondary_name="btn_belt_names"
-                             secondary_text="Which belt is which?" secondary_callback="belt_tension_names_cb"
-                             primary_disabled_cond="bt_can_start eq 0" status_subject="bt_intro_minutes">
-            <!-- The sketch draws its own frame -->
-            <belt_path_sketch name="bt_sketch" width="100%" height="#cal_intro_picture_h"/>
-            <text_small name="bt_intro_caption"
-                        width="100%" bind_text="bt_intro_caption" style_text_font="#cal_font_detail"
-                        style_text_color="#text_muted"/>
-            <calibration_intro-settings>
-              <lv_obj name="bt_start_text"
-                      width="100%" height="content" style_pad_all="0" style_pad_gap="#space_md" style_bg_opa="0"
-                      style_border_width="0" flex_flow="column" scrollable="false">
-                <text_small width="100%"
-                            style_text_font="#cal_font_subtitle" style_text_color="#text_muted"
-                            style_text_line_space="#space_xxs"
-                            text="Shakes the toolhead along each diagonal and overlays the two responses. Matched belts peak at the same frequency; a gap tells you which belt to tighten.">
-                  <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
-                </text_small>
-                <lv_obj name="bt_hw_card"
-                        width="100%" height="content" style_radius="#border_radius" style_bg_color="#elevated_bg"
-                        style_bg_opa="24%" style_border_width="0" style_pad_hor="#space_md" style_pad_ver="#space_xxs"
-                        style_pad_gap="0" flex_flow="column" scrollable="false">
-                  <lv_obj width="100%"
-                          height="content" style_pad_ver="#space_sm" style_pad_hor="0" style_bg_opa="0"
-                          style_border_width="1" style_border_side="bottom" style_border_color="#border" flex_flow="row"
-                          style_flex_main_place="space_between" scrollable="false">
-                    <text_small text="Kinematics" style_text_font="#cal_font_subtitle" style_text_color="#text_muted"/>
-                    <text_small bind_text="bt_hw_kinematics"
-                                style_text_font="#cal_font_subtitle" style_text_color="#text"/>
-                  </lv_obj>
-                  <lv_obj width="100%"
-                          height="content" style_pad_ver="#space_sm" style_pad_hor="0" style_bg_opa="0"
-                          style_border_width="0" flex_flow="row" style_flex_main_place="space_between"
-                          scrollable="false">
-                    <text_small text="Accelerometer" style_text_font="#cal_font_subtitle" style_text_color="#text_muted"/>
-                    <text_small bind_text="bt_hw_accel" style_text_font="#cal_font_subtitle">
-                      <bind_style_if_eq name="bt_accel_ok" subject="printer_has_accelerometer" ref_value="1"/>
-                      <bind_style_if_eq name="bt_accel_unknown" subject="printer_has_accelerometer" ref_value="0"/>
-                    </text_small>
-                  </lv_obj>
-                </lv_obj>
-                <!-- Why Compare belts is refused, shown only when it is -->
-                <lv_obj width="100%"
-                        height="content" style_pad_all="0" flex_flow="row" style_flex_cross_place="center"
-                        style_pad_gap="#space_sm" style_bg_opa="0" style_border_width="0" scrollable="false">
-                  <bind_flag_if_eq subject="bt_can_start" flag="hidden" ref_value="1"/>
-                  <icon src="alert" size="sm" variant="warning"/>
-                  <text_small name="bt_gate_message_label"
-                              flex_grow="1" bind_text="bt_gate_message" long_mode="wrap"
-                              style_text_font="#cal_font_subtitle" style_text_color="#text"/>
-                </lv_obj>
+          <!-- Why both are refused, shown only when they are: one gate serves both -->
+          <lv_obj width="100%"
+                  height="content" style_pad_all="0" flex_flow="row" style_flex_cross_place="center"
+                  style_pad_gap="#space_sm" style_bg_opa="0" style_border_width="0" scrollable="false">
+            <bind_flag_if_eq subject="bt_can_start" flag="hidden" ref_value="1"/>
+            <icon src="alert" size="sm" variant="warning"/>
+            <text_small name="bt_gate_message_label" flex_grow="1" bind_text="bt_gate_message" long_mode="wrap"/>
+          </lv_obj>
+          <lv_obj name="bt_start_cards"
+                  width="100%" height="0" flex_grow="1" style_pad_all="0" style_pad_gap="#space_md" style_bg_opa="0"
+                  style_border_width="0" scrollable="false">
+            <bind_style_if name="bt_flow_row" cond="ui_is_portrait eq 0"/>
+            <bind_style_if name="bt_flow_column" cond="ui_is_portrait eq 1"/>
+            <lv_obj name="bt_card_sweep"
+                    style_radius="#border_radius" style_bg_color="#elevated_bg" style_bg_opa="24%"
+                    style_border_width="0" style_pad_all="#space_md" style_pad_gap="#space_xs" flex_flow="column"
+                    scrollable="false">
+              <bind_style_if name="bt_card_beside" cond="ui_is_portrait eq 0"/>
+              <bind_style_if name="bt_card_stacked" cond="ui_is_portrait eq 1"/>
+              <!-- The sketch draws its own frame -->
+              <belt_path_sketch name="bt_sketch" width="100%" height="0" flex_grow="1"/>
+              <text_heading text="Sweep"/>
+              <text_small width="100%"
+                          text="The toolhead shakes along each belt path and the two responses are compared. Hands off."
+                          style_text_color="#text_muted">
+                <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
+              </text_small>
+              <lv_obj width="100%"
+                      height="content" style_pad_all="0" style_pad_gap="#space_xs" flex_flow="row" style_bg_opa="0"
+                      style_border_width="0" scrollable="false">
+                <cal_intro_badge name="bt_badge_loud" text="loud" variant="warm"/>
+                <cal_intro_badge name="bt_badge_sweep" bind="bt_hw_sweep"/>
               </lv_obj>
-            </calibration_intro-settings>
-            <calibration_intro-badges>
-              <cal_intro_badge name="bt_badge_loud" text="loud" variant="warm"/>
-              <cal_intro_badge name="bt_badge_sweep" bind="bt_hw_sweep"/>
-            </calibration_intro-badges>
-          </calibration_intro>
+              <text_small name="bt_sweep_meta"
+                          width="100%" bind_text="bt_intro_minutes" style_text_color="#text_muted" long_mode="dots"/>
+              <ui_button name="btn_start"
+                         width="100%" height="#button_height" text="Sweep belts" variant="secondary"
+                         moves_machine="true">
+                <bind_state_if_eq subject="bt_can_start" state="disabled" ref_value="0"/>
+                <event_cb trigger="clicked" callback="belt_tension_start_cb"/>
+              </ui_button>
+            </lv_obj>
+            <lv_obj name="bt_card_pluck"
+                    style_radius="#border_radius" style_bg_color="#elevated_bg" style_bg_opa="24%"
+                    style_border_width="0" style_pad_all="#space_md" style_pad_gap="#space_xs" flex_flow="column"
+                    scrollable="false">
+              <bind_style_if name="bt_card_beside" cond="ui_is_portrait eq 0"/>
+              <bind_style_if name="bt_card_stacked" cond="ui_is_portrait eq 1"/>
+              <pluck_animation name="bp_start_anim" width="100%" height="0" flex_grow="1"/>
+              <text_heading text="Pluck"/>
+              <text_small width="100%"
+                          text="You pluck each front belt and the accelerometer hears its tone. Matched belts ring at the same pitch."
+                          style_text_color="#text_muted">
+                <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
+              </text_small>
+              <text_small width="100%"
+                          text="You pluck, quiet, about 2 min" style_text_color="#text_muted" long_mode="dots"/>
+              <ui_button name="btn_pluck" width="100%" height="#button_height" text="Pluck belts" variant="primary">
+                <bind_state_if_eq subject="bt_can_start" state="disabled" ref_value="0"/>
+                <event_cb trigger="clicked" callback="belt_tension_pluck_cb"/>
+              </ui_button>
+            </lv_obj>
+          </lv_obj>
         </lv_obj>
         <!-- ============================================================ -->
         <!-- STATE 1: RUNNING - the frequency axis is the progress bar -->
@@ -356,6 +368,13 @@
         <!-- ============================================================ -->
         <!-- STATE 4: TUNING - turn one tensioner, re-measure the zone -->
         <!-- ============================================================ -->
+        <!-- ============================================================ -->
+        <!-- STATE 5: PLUCK - the pluck mode (belt_pluck_view.xml)        -->
+        <!-- ============================================================ -->
+        <lv_obj name="state_pluck" width="100%" flex_grow="1" style_pad_all="0" scrollable="false">
+          <bind_flag_if_not_eq subject="belt_tension_state" flag="hidden" ref_value="5"/>
+          <belt_pluck_view name="bp_view"/>
+        </lv_obj>
         <lv_obj name="state_tuning"
                 width="100%" flex_grow="1" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xs"
                 scrollable="false">

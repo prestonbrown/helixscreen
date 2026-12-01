@@ -410,6 +410,8 @@ constexpr GuardedFile kGuardedFiles[] = {
 /// in one of these is a stale classification, not a bonus.
 constexpr const char* kNoMachineControlFiles[] = {
     "ui_xml/abort_progress_modal.xml",
+    // The pluck mode listens; the user plucks. Nothing in it commands the printer.
+    "ui_xml/components/belt_pluck_view.xml",
     "ui_xml/about_settings_overlay.xml",
     "ui_xml/advanced_panel.xml",
     "ui_xml/ams_clear_lane_modal.xml",

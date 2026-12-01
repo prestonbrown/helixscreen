@@ -1,0 +1,121 @@
+// Copyright (C) 2025-2026 356C LLC
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+
+#include "ui_frequency_response_chart.h"
+#include "ui_widget_ref.h"
+
+#include "async_lifetime_guard.h"
+#include "belt_pluck_run.h"
+#include "core/subject.h"
+#include "subject_managed_panel.h"
+
+#include <array>
+#include <memory>
+#include <mutex>
+#include <string>
+
+namespace helix::calibration {
+class IAccelBatchSource;
+}
+
+namespace helix::ui {
+
+/**
+ * @brief Belt Tension's pluck mode: the stream, the run, and the bp_* subjects
+ *
+ * belt_pluck_view.xml draws what this publishes. The source's batches are read on
+ * its own thread (a pluck read is tens of milliseconds on a CB1); only the run's
+ * snapshot crosses to the LVGL thread, through a lifetime-token defer, so a panel
+ * that left never hears a late batch. stop() joins the source on every exit path.
+ */
+class BeltPluckController {
+  public:
+    BeltPluckController();
+    ~BeltPluckController();
+    BeltPluckController(const BeltPluckController&) = delete;
+    BeltPluckController& operator=(const BeltPluckController&) = delete;
+
+    void init_subjects();
+    void deinit_subjects();
+
+    /// Find the chart host and the gap gauge in a freshly built view.
+    void attach(lv_obj_t* view_root);
+    /// The view's tree is going away: drop every pointer into it.
+    void detach();
+
+    /// Start listening: a fresh run, from the quiet recording. @p source defaults to
+    /// make_pluck_batch_source(); a test hands in its own.
+    bool start(const std::string& socket_path, const std::string& accel_chip,
+               std::unique_ptr<helix::calibration::IAccelBatchSource> source = nullptr);
+    /// Stop the stream (joins its thread) and forget the run.
+    void stop();
+    [[nodiscard]] bool listening() const {
+        return source_ != nullptr;
+    }
+
+    void skip_taps();
+    void next();
+    void restart_belt();
+    void repluck(helix::calibration::PluckBelt belt);
+
+  private:
+    void on_batch_bg(const helix::calibration::AccelBatch& batch);
+    void publish(const helix::calibration::PluckRunSnapshot& snap);
+    void publish_chart(const helix::calibration::PluckRunSnapshot& snap);
+    void act(const std::function<void(helix::calibration::BeltPluckRun&)>& action);
+
+    std::unique_ptr<helix::calibration::IAccelBatchSource> source_;
+    /// The run, touched on the source's thread and by the buttons on the LVGL thread.
+    std::mutex run_mutex_;
+    std::unique_ptr<helix::calibration::BeltPluckRun> run_;
+    helix::AsyncLifetimeGuard lifetime_;
+
+    helix::ui::WidgetRef chart_host_;
+    helix::ui::WidgetRef gauge_;
+    ui_frequency_response_chart_t* chart_ = nullptr;
+    int chart_series_ = -1;
+
+    SubjectManager subjects_;
+    bool subjects_initialized_ = false;
+    helix::Subject phase_subject_{};
+    helix::Subject quiet_pct_subject_{};
+    helix::Subject taps_subject_{};
+    helix::Subject has_hum_subject_{};
+    helix::Subject hum_subject_{};
+    char hum_buf_[160] = {};
+    helix::Subject belt_title_subject_{};
+    char belt_title_buf_[32] = {};
+    helix::Subject reading_subject_{};
+    char reading_buf_[32] = {};
+    helix::Subject reading_note_subject_{};
+    char reading_note_buf_[96] = {};
+    std::array<helix::Subject, helix::calibration::kPluckChipsShown> chip_text_subjects_{};
+    std::array<std::array<char, 16>, helix::calibration::kPluckChipsShown> chip_text_bufs_{};
+    std::array<helix::Subject, helix::calibration::kPluckChipsShown> chip_kind_subjects_{};
+    helix::Subject listen_hint_subject_{};
+    char listen_hint_buf_[128] = {};
+    helix::Subject listen_status_subject_{};
+    char listen_status_buf_[96] = {};
+    helix::Subject next_text_subject_{};
+    char next_text_buf_[32] = {};
+    helix::Subject can_next_subject_{};
+    helix::Subject a_hz_subject_{};
+    char a_hz_buf_[24] = {};
+    helix::Subject b_hz_subject_{};
+    char b_hz_buf_[24] = {};
+    helix::Subject gap_subject_{};
+    char gap_buf_[32] = {};
+    helix::Subject verdict_subject_{};
+    helix::Subject advice_subject_{};
+    char advice_buf_[96] = {};
+};
+
+/// What a chip's text and kind subject show for one pluck (pure; kind 0 hides it).
+struct PluckChipView {
+    std::string text;
+    int kind = 0;
+};
+PluckChipView pluck_chip_view(const helix::calibration::PluckChip& chip);
+
+} // namespace helix::ui
