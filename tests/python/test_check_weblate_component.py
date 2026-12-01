@@ -94,3 +94,28 @@ def test_drift_ignores_live_settings_the_file_does_not_name():
     live = dict(wanted, merge_style="rebase")
     live["file_format_params"] = dict(wanted["file_format_params"], extra_option=1)
     assert component.drift(wanted, live) == []
+
+
+def plural_count(tmp_path):
+    root = copy_tree(tmp_path)
+    keys = files_gate.plural_keys(sorted((root / "translations").glob("*.yml")))
+    return root, len(keys) + 1
+
+
+def test_live_extras_accepts_the_expected_project(tmp_path):
+    root, want = plural_count(tmp_path)
+    cfg = json.loads((root / component.COMPONENT).read_text())["component"]
+    stats = [{"code": "en", "readonly": 999}, {"code": "de", "readonly": want}]
+    assert component.live_extras(root, cfg, {"addons": []}, [{"code": "de"}, {"code": "zh_Hans"}], stats) == []
+
+
+def test_live_extras_names_an_addon_a_hidden_language_and_a_readonly_miscount(tmp_path):
+    root, want = plural_count(tmp_path)
+    cfg = json.loads((root / component.COMPONENT).read_text())["component"]
+    live = {"addons": [{"name": "weblate.cleanup.generic"}]}
+    stats = [{"code": "de", "readonly": want - 1}]
+    found = component.live_extras(root, cfg, live, [{"code": "en_GB"}], stats)
+    assert len(found) == 3
+    assert any("weblate.cleanup.generic" in m for m in found)
+    assert any("en_GB" in m for m in found)
+    assert any("read-only" in m for m in found)
