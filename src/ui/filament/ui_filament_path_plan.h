@@ -196,7 +196,7 @@ struct LinearHubFrame {
     int32_t hub_box_w = 0; // the HUB box's drawn width
     // The hub stands on its lanes' bus where the bus crosses its center, drawn in the unit's
     // perspective: its top and bottom edges run at the bus's slope (hub_slope, 0 when level),
-    // its label and buffer meter sheared onto that face (draw_sheared()).
+    // its label and buffer meter sheared onto that face (ShearedPiece).
     bool hub_on_bus = false;
     float hub_slope = 0.0f;
     // HUB with the bypass hidden: hub and buffer stacked upward from the

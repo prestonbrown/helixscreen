@@ -632,12 +632,21 @@ void draw_hub_section(const RenderCtx& ctx, const LinearHubFrame& f) {
         const lv_area_t& slot = extras.slot;
         lv_area_t hit = slot;
         if (hub_shear_reach_px(extras.slope, extras.box.x2 - extras.box.x1) > 0) {
-            draw_sheared(ctx.layer, slot.x1, slot.x2, slot.y1, slot.y2, extras.face_cx,
-                         extras.slope, [&](int32_t dy) {
-                             lv_area_t at = slot;
-                             lv_area_move(&at, 0, dy);
-                             draw_hub_buffer_glyph(ctx, at);
-                         });
+            const ThemeCache& t = data->theme;
+            uint64_t key = shear_key(kShearKeySeed, (uint64_t)data->buffer_fault_state);
+            float pos = buffer_tension_position(*data);
+            uint32_t pos_bits = 0;
+            std::memcpy(&pos_bits, &pos, sizeof(pos_bits));
+            key = shear_key(key, pos_bits);
+            for (const lv_color_t c : {t.color_bg, t.color_hub_border, t.color_text, t.color_error,
+                                       t.color_accent, t.color_warning, t.color_success})
+                key = shear_key(key, lv_color_to_u32(c));
+            data->hub_meter_shear.draw(ctx.layer, key, slot, extras.face_cx, extras.slope,
+                                       [&](lv_layer_t* l, const lv_area_t& a) {
+                                           RenderCtx at = ctx;
+                                           at.layer = l;
+                                           draw_hub_buffer_glyph(at, a);
+                                       });
             const int32_t a =
                 (int32_t)std::lround(extras.slope * (float)(slot.x1 - extras.face_cx));
             const int32_t b =

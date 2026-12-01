@@ -14,6 +14,8 @@
 
 #include "helix/ui/text_metrics.h"
 #include "hub_buffer_meter.h"
+#include "lv_draw_buf_guard.h"
+#include "lvgl/src/misc/cache/instance/lv_image_cache.h" // not in the lvgl.h umbrella
 #include "nozzle_renderer_dispatch.h"
 #include "settings_manager.h"
 #include "theme_manager.h"
@@ -151,6 +153,119 @@ lv_area_t hub_box_drawn_area(const FilamentPathData& data, const BaseGeometry& g
     return {shape.cx - shape.width / 2, box.y1 - reach, shape.cx + shape.width / 2, box.y2 + reach};
 }
 
+namespace {
+
+/// Paints @p paint into @p buf (ARGB8888, cleared) and waits for it to land. Runs from the
+/// overlay repaint, outside the display's render pass, so a nested dispatch is legal here.
+void paint_offscreen(lv_draw_buf_t* buf, const ShearedPiece::Paint& paint) {
+    lv_layer_t layer;
+    lv_layer_init(&layer);
+    const lv_area_t area = {0, 0, (int32_t)buf->header.w - 1, (int32_t)buf->header.h - 1};
+    layer.draw_buf = buf;
+    layer.display = lv_display_get_default();
+    layer.color_format = LV_COLOR_FORMAT_ARGB8888;
+    layer.buf_area = area;
+    layer._clip_area = area;
+    layer.phy_clip_area = area;
+    lv_draw_unit_send_event(nullptr, LV_EVENT_CHILD_CREATED, &layer);
+    paint(&layer, area);
+    if (layer.draw_task_head) {
+        layer.all_tasks_added = true;
+        while (layer.draw_task_head) {
+            lv_draw_dispatch_wait_for_request();
+            if (!lv_draw_dispatch_layer(layer.display, &layer)) {
+                lv_draw_wait_for_finish();
+                lv_draw_dispatch_request();
+            }
+        }
+    }
+    lv_draw_unit_send_event(nullptr, LV_EVENT_CHILD_DELETED, &layer);
+}
+
+} // namespace
+
+void ShearedPiece::release() {
+    if (buf_)
+        lv_image_cache_drop(buf_);
+    helix::safe_draw_buf_destroy(buf_, "hub_shear");
+}
+
+void ShearedPiece::draw(lv_layer_t* layer, uint64_t key, const lv_area_t& area, int32_t cx,
+                        float slope, const Paint& paint) {
+    const int32_t w = lv_area_get_width(&area);
+    const int32_t h = lv_area_get_height(&area);
+    if (w <= 0 || h <= 0)
+        return;
+    uint32_t slope_bits = 0;
+    std::memcpy(&slope_bits, &slope, sizeof(slope_bits));
+    key = shear_key(shear_key(shear_key(key, ((uint64_t)(uint32_t)w << 32) | (uint32_t)h),
+                              (uint64_t)(uint32_t)(cx - area.x1)),
+                    slope_bits);
+    if (!buf_ || key != key_) {
+        build(area, cx, slope, paint);
+        key_ = key;
+    }
+    if (!buf_)
+        return;
+    lv_draw_image_dsc_t dsc;
+    lv_draw_image_dsc_init(&dsc);
+    dsc.src = buf_;
+    const lv_area_t at = {area.x1, area.y1 - top_, area.x1 + (int32_t)buf_->header.w - 1,
+                          area.y1 - top_ + (int32_t)buf_->header.h - 1};
+    lv_draw_image(layer, &dsc, &at);
+}
+
+void ShearedPiece::build(const lv_area_t& area, int32_t cx, float slope, const Paint& paint) {
+    release();
+    ++builds_;
+    const int32_t w = lv_area_get_width(&area);
+    const int32_t h = lv_area_get_height(&area);
+    lv_draw_buf_t* flat = lv_draw_buf_create(w, h, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO);
+    if (!flat)
+        return;
+    lv_draw_buf_clear(flat, nullptr);
+    paint_offscreen(flat, [&](lv_layer_t* l, const lv_area_t& a) { paint(l, a); });
+
+    // Column x drops by the face's slope about cx; the image spans the highest to the lowest.
+    const auto drop = [&](int32_t x) { return slope * (float)(area.x1 + x - cx); };
+    const float lo = std::min(drop(0), drop(w - 1));
+    const float hi = std::max(drop(0), drop(w - 1));
+    top_ = (int32_t)std::ceil(-lo);
+    const int32_t img_h = h + top_ + (int32_t)std::ceil(hi);
+    buf_ = lv_draw_buf_create(w, img_h, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO);
+    if (buf_) {
+        lv_draw_buf_clear(buf_, nullptr);
+        const auto px = [&](int32_t x, int32_t y) -> const uint8_t* {
+            static constexpr uint8_t kClear[4] = {0, 0, 0, 0};
+            return y < 0 || y >= h ? kClear
+                                   : static_cast<const uint8_t*>(lv_draw_buf_goto_xy(flat, x, y));
+        };
+        for (int32_t x = 0; x < w; ++x) {
+            // The image row y shows the piece's row y - top_ - drop: between two of its rows,
+            // their colors weighted by coverage.
+            const float shift = (float)top_ + drop(x);
+            const int32_t whole = (int32_t)std::floor(shift);
+            const float t = shift - (float)whole; // the share taken from the row above
+            for (int32_t y = 0; y < img_h; ++y) {
+                const uint8_t* below = px(x, y - whole);
+                const uint8_t* above = px(x, y - whole - 1);
+                const float wa = (float)above[3] * t;
+                const float wb = (float)below[3] * (1.0f - t);
+                const float a = wa + wb;
+                if (a <= 0.0f)
+                    continue;
+                auto* out = static_cast<uint8_t*>(lv_draw_buf_goto_xy(buf_, x, y));
+                for (int c = 0; c < 3; ++c)
+                    out[c] =
+                        (uint8_t)std::lround(((float)above[c] * wa + (float)below[c] * wb) / a);
+                out[3] = (uint8_t)std::lround(a);
+            }
+        }
+        lv_image_cache_drop(buf_);
+    }
+    helix::safe_draw_buf_destroy(flat, "hub_shear_flat");
+}
+
 int32_t draw_hub_box(const RenderCtx& ctx, int32_t cx, int32_t cy, int32_t width, int32_t height,
                      lv_color_t bg_color, lv_color_t border_color, const char* label,
                      lv_opa_t bg_opa, bool interactive, HubBoxExtras* extras) {
@@ -281,12 +396,13 @@ int32_t draw_hub_box(const RenderCtx& ctx, int32_t cx, int32_t cy, int32_t width
             lv_draw_label(layer, &label_dsc, &label_area);
         } else {
             // On the face, sheared with it.
-            draw_sheared(layer, left, right, label_area.y1, label_area.y2, cx, slope,
-                         [&](int32_t dy) {
-                             lv_area_t at = label_area;
-                             lv_area_move(&at, 0, dy);
-                             lv_draw_label(layer, &label_dsc, &at);
-                         });
+            uint64_t key = shear_key(kShearKeySeed, (uint64_t)(uintptr_t)font);
+            key = shear_key(key, lv_color_to_u32(text_color));
+            for (const char* c = label; *c; ++c)
+                key = shear_key(key, (uint8_t)*c);
+            ctx.data->hub_label_shear.draw(
+                layer, key, label_area, cx, slope,
+                [&](lv_layer_t* l, const lv_area_t& a) { lv_draw_label(l, &label_dsc, &a); });
         }
     }
 

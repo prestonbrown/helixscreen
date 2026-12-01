@@ -1076,36 +1076,60 @@ TEST_CASE_METHOD(HubStackFixture,
     }
 }
 
-TEST_CASE("draw_sheared draws each column once, clipped to it and dropped by the slope",
-          "[filament-path][hub-stack]") {
-    lv_layer_t layer{};
-    layer._clip_area = {0, 0, 199, 199};
-    struct Column {
-        lv_area_t clip;
-        int32_t dy;
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "A sheared piece moves each column by the slope, painted once per key",
+                 "[filament-path][hub-stack]") {
+    // A 21x11 piece about column 110 holding one level row at its row 5, sheared 0.25 px per px.
+    lv_draw_buf_t* target = lv_draw_buf_create(200, 120, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO);
+    REQUIRE(target);
+    lv_obj_t* canvas = lv_canvas_create(test_screen());
+    lv_canvas_set_draw_buf(canvas, target);
+    int paints = 0;
+    const ShearedPiece::Paint row = [&](lv_layer_t* l, const lv_area_t& a) {
+        ++paints;
+        lv_draw_fill_dsc_t fill;
+        lv_draw_fill_dsc_init(&fill);
+        fill.color = lv_color_white();
+        const lv_area_t line = {a.x1, a.y1 + 5, a.x2, a.y1 + 5};
+        lv_draw_fill(l, &fill, &line);
     };
-    std::vector<Column> cols;
-    // Columns 90..110 about x=100, rows 50..60, falling 0.25 px per px to the right.
-    draw_sheared(&layer, 90, 110, 50, 60, 100, 0.25f,
-                 [&](int32_t dy) { cols.push_back({layer._clip_area, dy}); });
-    REQUIRE(cols.size() == 21);
+    ShearedPiece piece;
+    const auto draw = [&](uint64_t key, float slope) {
+        lv_layer_t layer;
+        lv_canvas_init_layer(canvas, &layer);
+        piece.draw(&layer, key, {100, 50, 120, 60}, 110, slope, row);
+        lv_canvas_finish_layer(canvas, &layer);
+    };
+    draw(1, 0.25f);
+    const lv_draw_buf_t* img = piece.image();
+    REQUIRE(img);
+    CHECK((img->header.w == 21 && piece.image_top() == 3 && img->header.h == 11 + 3 + 3));
+    // Each column's row, read as the alpha-weighted mean of its pixels, falls by the slope.
     int32_t wrong_x = -1;
-    for (size_t i = 0; i < cols.size() && wrong_x < 0; ++i) {
-        const int32_t x = 90 + (int32_t)i;
-        const int32_t dy = (int32_t)std::lround(0.25f * (float)(x - 100));
-        const Column& c = cols[i];
-        if (!(c.dy == dy && c.clip.x1 == x && c.clip.x2 == x && c.clip.y1 == 50 + dy &&
-              c.clip.y2 == 60 + dy))
+    float wrong_row = 0.0f;
+    for (int32_t x = 0; x < 21 && wrong_x < 0; ++x) {
+        float sum = 0.0f, weight = 0.0f;
+        for (int32_t y = 0; y < (int32_t)img->header.h; ++y) {
+            const float a = (float)static_cast<const uint8_t*>(lv_draw_buf_goto_xy(img, x, y))[3];
+            sum += a * (float)y;
+            weight += a;
+        }
+        const float want = 5.0f + 3.0f + 0.25f * (float)(x - 10);
+        if (weight <= 0.0f || std::fabs(sum / weight - want) > 0.05f) {
             wrong_x = x;
+            wrong_row = weight > 0.0f ? sum / weight : -1.0f;
+        }
     }
+    CAPTURE(wrong_row);
     CHECK(wrong_x == -1);
-    // The far columns drop by the slope across half the width.
-    CHECK((cols.front().dy == -3 && cols.back().dy == 3));
-    // The caller's clip comes back, and a column outside it is skipped.
-    CHECK((layer._clip_area.x1 == 0 && layer._clip_area.y2 == 199));
-    layer._clip_area = {95, 0, 199, 199};
-    cols.clear();
-    draw_sheared(&layer, 90, 110, 50, 60, 100, 0.25f,
-                 [&](int32_t dy) { cols.push_back({layer._clip_area, dy}); });
-    CHECK(cols.size() == 16);
+
+    // An unchanged key draws the image it has; a new slope or key paints and shears again.
+    draw(1, 0.25f);
+    CHECK((piece.builds() == 1 && paints == 1));
+    draw(1, 0.2f);
+    CHECK((piece.builds() == 2 && paints == 2));
+    draw(2, 0.2f);
+    CHECK((piece.builds() == 3 && paints == 3));
+    lv_obj_delete(canvas);
+    lv_draw_buf_destroy(target);
 }

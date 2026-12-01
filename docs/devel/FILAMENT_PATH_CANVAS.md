@@ -365,9 +365,11 @@ parallelogram at the bus's slope (`LinearHubFrame::hub_slope`, `HubBoxExtras::sl
 gear inside its right end, where the lanes come in. It takes the bus's whole slant at a level
 hub's height; under half a pixel of shear (`hub_shear_reach_px()`) it is the plain rounded box.
 The face is a level band with a triangle above and below it, under its outline. Its label and
-buffer meter lie on that face, sheared with it (`draw_sheared()`: LVGL's software renderer has
-no skew, so each is drawn a pixel column at a time, clipped to the column and moved by the face's
-drop there); the gear rides it upright. The meter's tap target is its sheared bounds. `hub_box_drawn_area()` and the hub's tap
+buffer meter lie on that face, sheared with it (`ShearedPiece`: LVGL's software renderer has
+no skew, so each is painted once into its own small buffer, each column moved there by the face's
+drop with its rows interpolated, and drawn as one image until its key changes: the label's text,
+font and color, the meter's position, fault state and colors, the slope, the size); the gear
+rides it upright. The meter's tap target is its sheared bounds. `hub_box_drawn_area()` and the hub's tap
 target are its bounds, the sheared corners included (`hub_shear_reach()`). The hub's center stands no higher than
 `hub_bus_top()`: on the bus, every lane dropping the same short way and the hub's top edge a
 sensor band's width under the lanes' starts, clear of their exit marks (`hub_junction_drop()`).

@@ -55,6 +55,7 @@
 
 #include <array>
 #include <cmath>
+#include <functional>
 #include <optional>
 
 // The configured head is drawn by ui_toolhead_view; the path code names it unqualified.
@@ -309,6 +310,59 @@ struct PathCache {
     bool valid = false;
 };
 
+/// A piece of the hub's face (its label, its buffer meter) painted once into its own buffer and
+/// sheared there by the bus slope, then drawn as one image while its key holds. LVGL's software
+/// renderer has no skew, so the shear is done here on the pixels, each column moved by the face's
+/// drop with its rows interpolated. Owns its buffer, freed with the canvas.
+class ShearedPiece {
+  public:
+    /// Paints the piece into @p layer with its top-left at @p area's.
+    using Paint = std::function<void(lv_layer_t* layer, const lv_area_t& area)>;
+
+    ShearedPiece() = default;
+    ShearedPiece(const ShearedPiece&) = delete;
+    ShearedPiece& operator=(const ShearedPiece&) = delete;
+    ~ShearedPiece() {
+        release();
+    }
+
+    /// Draws on @p layer the piece @p area covers when level, sheared by @p slope about column
+    /// @p cx. @p key names everything @p paint draws from (text, font, colors, state); the piece
+    /// is painted and sheared again only when it, the piece's size, @p cx or @p slope changes.
+    void draw(lv_layer_t* layer, uint64_t key, const lv_area_t& area, int32_t cx, float slope,
+              const Paint& paint);
+    void release();
+
+    /// Times the piece was painted and sheared.
+    int builds() const {
+        return builds_;
+    }
+    /// The sheared image, nullptr before the first draw().
+    const lv_draw_buf_t* image() const {
+        return buf_;
+    }
+    /// Rows the image's top stands above the level piece's.
+    int32_t image_top() const {
+        return top_;
+    }
+
+  private:
+    void build(const lv_area_t& area, int32_t cx, float slope, const Paint& paint);
+
+    lv_draw_buf_t* buf_ = nullptr;
+    uint64_t key_ = 0;
+    int32_t top_ = 0;
+    int builds_ = 0;
+};
+
+/// Mixes @p v into the key @p h (FNV-1a over its bytes).
+inline uint64_t shear_key(uint64_t h, uint64_t v) {
+    for (int i = 0; i < 8; ++i, v >>= 8)
+        h = (h ^ (v & 0xffu)) * 1099511628211ull;
+    return h;
+}
+inline constexpr uint64_t kShearKeySeed = 14695981039346656037ull;
+
 // All per-widget state. Plain fields are the widget's CONFIG (pushed in via
 // the public setters / XML attributes); the named sub-structs hold derived or
 // subsystem-owned state.
@@ -471,6 +525,9 @@ struct FilamentPathData {
     LayerState layers;
     HitRects hits;
     PathCache path_cache;
+    // The hub face's label and buffer meter, sheared to the bus slope.
+    ShearedPiece hub_label_shear;
+    ShearedPiece hub_meter_shear;
 
     FilamentPathData() {
         std::fill(std::begin(mapped_tool), std::end(mapped_tool), -1);
@@ -598,7 +655,7 @@ struct HubBoxExtras {
     int32_t max_right = INT32_MAX;
     /// The box's top and bottom edges run at this slope about its center (a parallelogram in
     /// the unit's perspective); 0 draws the plain rounded box. Its label lies on that face,
-    /// sheared with it (draw_sheared()).
+    /// sheared with it (ShearedPiece).
     float slope = 0.0f;
     lv_area_t slot{};    ///< out: the slot's area, level; drawn sheared about the box's center
     int32_t face_cx = 0; ///< out: the column the face shears about
@@ -612,26 +669,6 @@ struct HubBoxExtras {
 inline int32_t hub_shear_reach_px(float slope, int32_t width) {
     const float reach = std::fabs(slope) * (float)(width / 2);
     return reach >= 0.5f ? (int32_t)std::ceil(reach) : 0;
-}
-
-/// Draws what @p draw draws sheared onto a face at @p slope about column @p cx: one column at a
-/// time across [@p x1, @p x2], each clipped to rows [@p y1, @p y2] moved by the face's drop there
-/// and drawn by @p draw(dy) with everything it draws moved down by dy. LVGL's software renderer
-/// has no skew, so this is the shear: whole pixels a column, crisp at every size.
-template <typename Draw>
-void draw_sheared(lv_layer_t* layer, int32_t x1, int32_t x2, int32_t y1, int32_t y2, int32_t cx,
-                  float slope, Draw&& draw) {
-    const lv_area_t clip = layer->_clip_area;
-    for (int32_t x = x1; x <= x2; ++x) {
-        const int32_t dy = (int32_t)std::lround(slope * (float)(x - cx));
-        const lv_area_t column = {LV_MAX(x, clip.x1), LV_MAX(y1 + dy, clip.y1), LV_MIN(x, clip.x2),
-                                  LV_MIN(y2 + dy, clip.y2)};
-        if (column.x1 > column.x2 || column.y1 > column.y2)
-            continue;
-        layer->_clip_area = column;
-        draw(dy);
-    }
-    layer->_clip_area = clip;
 }
 
 /// Where a hub box stands once its label and gear fit it.

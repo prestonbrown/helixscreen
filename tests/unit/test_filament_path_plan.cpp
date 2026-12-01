@@ -2615,6 +2615,21 @@ TEST_CASE_METHOD(LVGLTestFixture,
         CHECK(buffer_taps == 1);
         UITest::cleanup();
     }
+    {
+        // The sheared meter is drawn again when the buffer moves, and only then.
+        const int built = d->hub_meter_shear.builds();
+        const int label_built = d->hub_label_shear.builds();
+        REQUIRE(built > 0);
+        const int renders = d->layers.render_count;
+        layered_mark_dirty(w);
+        render(*this, w);
+        REQUIRE(d->layers.render_count > renders);
+        CHECK(d->hub_meter_shear.builds() == built);
+        ui_filament_path_canvas_set_buffer_bias(w, 0.8f);
+        render(*this, w);
+        CHECK(d->hub_meter_shear.builds() == built + 1);
+        CHECK(d->hub_label_shear.builds() == label_built);
+    }
 
     static PathPlan plan;
     plan_linear_hub(f, *d, g, plan);
