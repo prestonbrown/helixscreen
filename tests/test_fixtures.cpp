@@ -202,6 +202,8 @@ void XMLTestFixture::setup_global_xml_registrations_once() {
 
     // 3. Initialize theme (uses globals constants, registers responsive values)
     theme_manager_init(lv_display_get_default(), false); // light mode for tests
+    // What every case starts from; the first fixture to get here records it.
+    helix::test::note_theme_baseline();
 
     // 3.5 Shared cross-file styles (ui_xml/styles.xml), same as production's
     // register_xml_components(): must run after theme init so #token values in

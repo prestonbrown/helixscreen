@@ -134,6 +134,8 @@ void LVGLUITestFixture::init_theme() {
     // (dark mode can make screenshots harder to compare)
     theme_manager_init(lv_display_get_default(), false);
     m_theme_initialized = true;
+    // What every case starts from; the first fixture to get here records it.
+    helix::test::note_theme_baseline();
     spdlog::debug("[LVGLUITestFixture] Theme initialized");
 }
 
