@@ -419,3 +419,35 @@ TEST_CASE("shutdown while a sound is streaming joins cleanly", "[sound][pcmpipe]
 
     CHECK(file_contents(dir + "/args").find("-t raw") != std::string::npos);
 }
+
+TEST_CASE("set_voice plays a plain tone without the last note's filter", "[sound][pcmpipe]") {
+    TempDir dir;
+    std::string player = fake_player(dir);
+
+    {
+        PcmPipeSoundBackend backend;
+        backend.set_idle_grace_ms(500);
+        REQUIRE(backend.initialize(player));
+        REQUIRE(wait_until([&] { return backend.is_parked(); }, 1000));
+
+        backend.resume();
+        // A 6 kHz square under a 300 Hz lowpass is near silence...
+        NoteEvent filtered = tone(6000.0f, 200.0f);
+        filtered.filter_type = 1;
+        filtered.filter_cutoff = 300;
+        backend.publish_note(0, filtered);
+        std::this_thread::sleep_for(std::chrono::milliseconds(40));
+        // ...so only an unfiltered retune can reach full swing.
+        backend.set_voice(0, 6000.0f, 0.8f, 0.5f);
+        std::this_thread::sleep_for(std::chrono::milliseconds(250));
+        backend.suspend();
+        REQUIRE(wait_until([&] { return backend.is_parked(); }, 3000));
+    }
+
+    auto pcm = read_pcm(dir + "/pcm");
+    REQUIRE_FALSE(pcm.empty());
+    int16_t peak = 0;
+    for (int16_t s : pcm)
+        peak = std::max<int16_t>(peak, static_cast<int16_t>(std::abs(s)));
+    CHECK(peak > 20000);
+}
