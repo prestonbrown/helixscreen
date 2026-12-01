@@ -192,6 +192,11 @@ class UpdateCheckerTestAccess {
         return worker.cancelled.load();
     }
 
+    /// True while an install holds the self-restart sentinel.
+    static bool installing(const UpdateChecker& c) {
+        return c.install_state_->installing.load();
+    }
+
     /// The install suppression reason for the environment as it stands.
     static const char* install_suppression_reason() {
         return UpdateChecker::install_suppression_reason();

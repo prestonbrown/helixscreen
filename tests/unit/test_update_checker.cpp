@@ -3904,6 +3904,181 @@ TEST_CASE("The install suppression reason follows HELIX_DISABLE_AUTO_UPDATES",
     CHECK(std::string(without_flag).find("HELIX_DISABLE_AUTO_UPDATES is set") == std::string::npos);
 }
 
+TEST_CASE("An automatic install a busy machine skips reports Idle",
+          "[update_checker][installer][do_install][auto_update]") {
+    auto tmp = make_temp_dir("helix_install_busy");
+    REQUIRE(!tmp.empty());
+    std::string inner = tmp + "/helixscreen";
+    mkdir(inner.c_str(), 0755);
+    create_file(inner + "/install.sh", "#!/bin/sh\ntouch '" + tmp + "/ran'\nexit 0\n", true);
+    const std::string tarball = tmp + "/release.tar.gz";
+    std::string cmd =
+        "cd " + tmp + " && COPYFILE_DISABLE=1 tar czf release.tar.gz helixscreen/install.sh";
+    REQUIRE(std::system(cmd.c_str()) == 0);
+
+    auto& checker = UpdateChecker::instance();
+    checker.init();
+    ScopedRuntimeConfig scoped_config;
+    get_runtime_config()->test_mode = false;
+    const std::string prev = helix::app_constants::update::detail::backup_fallback_dir_ref();
+    helix::app_constants::update::detail::backup_fallback_dir_ref() = tmp + "/.helixscreen";
+    UpdateCheckerTestAccess::set_install_log(checker, tmp + "/install.log");
+    UpdateCheckerTestAccess::set_machine_busy_hook(checker, [] { return true; });
+    // Something other than Idle, so the report is seen to land.
+    checker.report_download_status(UpdateChecker::DownloadStatus::Installing, 100, "");
+    REQUIRE(checker.get_download_status() == UpdateChecker::DownloadStatus::Installing);
+
+    // Nothing runs install.sh here: the skip comes first, so this stays in
+    // the test process.
+    UpdateCheckerTestAccess::do_install_automatic(checker, tarball);
+
+    CHECK(checker.get_download_status() == UpdateChecker::DownloadStatus::Idle);
+    CHECK(access((tmp + "/ran").c_str(), F_OK) != 0);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+
+    UpdateCheckerTestAccess::set_machine_busy_hook(checker, nullptr);
+    helix::app_constants::update::detail::backup_fallback_dir_ref() = prev;
+    remove_dir(tmp);
+}
+
+TEST_CASE("A failed install reports the exit code of install.sh and releases the installing flag",
+          "[update_checker][installer][do_install]") {
+    auto tmp = make_temp_dir("helix_install_failed_report");
+    REQUIRE(!tmp.empty());
+    std::string inner = tmp + "/helixscreen";
+    mkdir(inner.c_str(), 0755);
+    create_file(inner + "/install.sh", "#!/bin/sh\nexit 3\n", true);
+    const std::string tarball = tmp + "/release.tar.gz";
+    std::string cmd =
+        "cd " + tmp + " && COPYFILE_DISABLE=1 tar czf release.tar.gz helixscreen/install.sh";
+    REQUIRE(std::system(cmd.c_str()) == 0);
+
+    const pid_t pid = fork();
+    if (pid == 0) {
+        ScopedRuntimeConfig scoped_config;
+        get_runtime_config()->test_mode = false;
+        helix::app_constants::update::detail::backup_fallback_dir_ref() = tmp + "/.helixscreen";
+        auto& checker = UpdateChecker::instance();
+        checker.init();
+        UpdateCheckerTestAccess::set_install_log(checker, tmp + "/install.log");
+        UpdateCheckerTestAccess::set_restart_action(checker, [] {});
+        UpdateCheckerTestAccess::set_status_hold_ms(checker, 0, 0);
+        UpdateCheckerTestAccess::do_install(checker, tarball);
+        // Zero is a pass; each set bit names what was missing.
+        int missing = 0;
+        if (checker.get_download_status() != UpdateChecker::DownloadStatus::Error)
+            missing |= 1;
+        if (checker.get_download_error() != "install.sh returned error code 3")
+            missing |= 2;
+        if (UpdateCheckerTestAccess::installing(checker))
+            missing |= 4;
+        _exit(missing);
+    }
+    REQUIRE(pid > 0);
+    int wstatus = 0;
+    for (int i = 0; i < 3000 && waitpid(pid, &wstatus, WNOHANG) == 0; ++i)
+        usleep(10 * 1000);
+    if (waitpid(pid, &wstatus, WNOHANG) == 0) {
+        kill(pid, SIGKILL);
+        waitpid(pid, &wstatus, 0);
+        FAIL("do_install did not return within 30s");
+    }
+    INFO("child exit " << WEXITSTATUS(wstatus)
+                       << " (bits: 1 no Error status, 2 wrong error text, 4 installing flag set)");
+    CHECK((WIFEXITED(wstatus) && WEXITSTATUS(wstatus) == 0));
+
+    remove_dir(tmp);
+}
+
+TEST_CASE("A successful install shows Installing then the terminal frames then restarts",
+          "[update_checker][installer][do_install][restart]") {
+    auto tmp = make_temp_dir("helix_install_success_report");
+    REQUIRE(!tmp.empty());
+    // The installer takes a moment, so Installing is on screen a while.
+    std::string inner = tmp + "/helixscreen";
+    mkdir(inner.c_str(), 0755);
+    create_file(inner + "/install.sh", "#!/bin/sh\nsleep 0.3\nexit 0\n", true);
+    const std::string tarball = tmp + "/release.tar.gz";
+    std::string cmd =
+        "cd " + tmp + " && COPYFILE_DISABLE=1 tar czf release.tar.gz helixscreen/install.sh";
+    REQUIRE(std::system(cmd.c_str()) == 0);
+
+    const pid_t pid = fork();
+    if (pid == 0) {
+        ScopedRuntimeConfig scoped_config;
+        get_runtime_config()->test_mode = false;
+        helix::app_constants::update::detail::backup_fallback_dir_ref() = tmp + "/.helixscreen";
+        helix::app_constants::update::detail::legacy_self_restart_sentinel_ref() =
+            tmp + "/helixscreen_self_restart";
+        helix::update::detail::sentinel_install_root_ref() = tmp + "/opt/helixscreen";
+        auto& checker = UpdateChecker::instance();
+        checker.init();
+        UpdateCheckerTestAccess::set_install_log(checker, tmp + "/install.log");
+        // The holds are what put each frame on screen before the next step
+        // is queued, as in production; without them all three land in one pass.
+        UpdateCheckerTestAccess::set_status_hold_ms(checker, 30, 30);
+        std::atomic<int> status_at_restart{-1};
+        std::atomic<bool> restarted{false};
+        UpdateCheckerTestAccess::set_restart_action(checker, [&] {
+            status_at_restart.store(lv_subject_get_int(checker.download_status_subject()));
+            restarted.store(true);
+        });
+        // What the screen shows, in order.
+        std::vector<int> seen;
+        lv_subject_add_observer(
+            checker.download_status_subject(),
+            [](lv_observer_t* observer, lv_subject_t* subject) {
+                auto* seen = static_cast<std::vector<int>*>(lv_observer_get_user_data(observer));
+                seen->push_back(lv_subject_get_int(subject));
+            },
+            &seen);
+        const auto worker = UpdateCheckerTestAccess::make_download_worker(checker);
+        // The download worker's half: the install, on a worker with a token
+        // of this run, exactly as production reaches do_install().
+        std::thread installer(
+            [&] { UpdateCheckerTestAccess::do_install_as(checker, worker, tarball); });
+        // The main thread's half: the queue that carries each report and
+        // then the restart.
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(20);
+        while (!restarted.load() && std::chrono::steady_clock::now() < deadline) {
+            helix::ui::UpdateQueue::instance().drain();
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        installer.join();
+
+        const auto shown = [&](UpdateChecker::DownloadStatus status) {
+            return std::find(seen.begin(), seen.end(), static_cast<int>(status)) != seen.end();
+        };
+        // Zero is a pass; each set bit names what was missing.
+        int missing = 0;
+        if (!restarted.load())
+            missing |= 1;
+        if (!shown(UpdateChecker::DownloadStatus::Installing))
+            missing |= 2;
+        if (status_at_restart.load() != static_cast<int>(UpdateChecker::DownloadStatus::Restarting))
+            missing |= 4;
+        if (!shown(UpdateChecker::DownloadStatus::Complete))
+            missing |= 8;
+        std::remove(helix::app_constants::update::update_restart_marker_path().c_str());
+        _exit(missing);
+    }
+    REQUIRE(pid > 0);
+    int wstatus = 0;
+    for (int i = 0; i < 3000 && waitpid(pid, &wstatus, WNOHANG) == 0; ++i)
+        usleep(10 * 1000);
+    if (waitpid(pid, &wstatus, WNOHANG) == 0) {
+        kill(pid, SIGKILL);
+        waitpid(pid, &wstatus, 0);
+        FAIL("do_install did not return within 30s");
+    }
+    INFO("child exit " << WEXITSTATUS(wstatus)
+                       << " (bits: 1 no restart, 2 Installing never shown, 4 not Restarting at the "
+                          "restart, 8 Complete never shown)");
+    CHECK((WIFEXITED(wstatus) && WEXITSTATUS(wstatus) == 0));
+
+    remove_dir(tmp);
+}
+
 TEST_CASE("A download worker starts with the install settings of the checker and a live state",
           "[update_checker][download]") {
     auto& checker = UpdateChecker::instance();
