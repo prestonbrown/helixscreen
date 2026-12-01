@@ -46,6 +46,20 @@ void report_validation_error(const helix::SharedCallback<void(const MoonrakerErr
                              const std::string& user_message);
 
 /**
+ * @brief The one gate every heater target passes: finite, and inside @p heater's limits
+ *
+ * MoonrakerAPI::set_temperature() and TemperatureController (for targets it
+ * sends by another route) both ask it, so no route skips the limits.
+ * Defined in src/api/moonraker_api_validation.cpp.
+ *
+ * @return true when the target is refused (reported through @p on_error, or a
+ *         toast without one); the caller sends nothing
+ */
+bool reject_unsafe_temperature(double temperature, const SafetyLimits& limits,
+                               const std::string& heater, const char* method,
+                               const helix::SharedCallback<void(const MoonrakerError&)>& on_error);
+
+/**
  * @brief Whether @p cp is a non-ASCII codepoint Python's str.isspace() treats as whitespace
  *
  * Klipper strips and splits G-code lines with Python's Unicode-aware whitespace rules, so
@@ -567,19 +581,6 @@ inline bool reject_non_finite(std::initializer_list<double> values, const char* 
     return false; // All finite, continue
 }
 
-/**
- * @brief The one gate every heater target passes: finite, and inside @p heater's limits
- *
- * MoonrakerAPI::set_temperature() and TemperatureController (for targets it
- * sends by another route) both ask it, so no route skips the limits.
- *
- * @return true when the target is refused (reported through @p on_error, or a
- *         toast without one); the caller sends nothing
- */
-bool reject_unsafe_temperature(double temperature, const SafetyLimits& limits,
-                               const std::string& heater, const char* method,
-                               const ErrorCallback& on_error);
-
 // ============================================================================
 // ERROR REPORTING HELPERS
 // ============================================================================
@@ -592,6 +593,7 @@ bool reject_unsafe_temperature(double temperature, const SafetyLimits& limits,
 //   report_error(on_error, MoonrakerErrorType::CONNECTION_LOST, "method", "message");
 //   report_http_error(on_error, 404, "method", "status message");
 
+using helix::reject_unsafe_temperature;
 using helix::report_validation_error;
 
 /**

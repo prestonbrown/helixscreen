@@ -21,13 +21,13 @@ void helix::report_validation_error(
     NOTIFY_ERROR("{}", user_message);
 }
 
-bool moonraker_internal::reject_unsafe_temperature(double temperature, const SafetyLimits& limits,
-                                                   const std::string& heater, const char* method,
-                                                   const ErrorCallback& on_error) {
-    if (reject_non_finite({temperature}, method, on_error)) {
+bool helix::reject_unsafe_temperature(
+    double temperature, const SafetyLimits& limits, const std::string& heater, const char* method,
+    const helix::SharedCallback<void(const MoonrakerError&)>& on_error) {
+    if (moonraker_internal::reject_non_finite({temperature}, method, on_error)) {
         return true;
     }
-    if (is_safe_temperature(temperature, limits, heater)) {
+    if (moonraker_internal::is_safe_temperature(temperature, limits, heater)) {
         return false;
     }
     report_validation_error(

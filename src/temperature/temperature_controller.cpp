@@ -261,16 +261,17 @@ void TemperatureController::set_target(const std::string& klipper_name, double c
     // The heater's limits, ahead of every route a target can take: the plain
     // heater command, a filament system's own heat line, the chamber's direct
     // route.
-    const moonraker_internal::ErrorCallback refused = [opts](const MoonrakerError& err) {
-        if (opts.on_error) {
-            opts.on_error(err);
-        }
-        if (opts.toast) {
-            helix::notify_error_tr(TR_NOOP("Failed to set temperature: {}"), err);
-        }
-    };
-    if (moonraker_internal::reject_unsafe_temperature(celsius, api_->get_safety_limits(),
-                                                      klipper_name, "set_target", refused)) {
+    const helix::SharedCallback<void(const MoonrakerError&)> refused =
+        [opts](const MoonrakerError& err) {
+            if (opts.on_error) {
+                opts.on_error(err);
+            }
+            if (opts.toast) {
+                helix::notify_error_tr(TR_NOOP("Failed to set temperature: {}"), err);
+            }
+        };
+    if (helix::reject_unsafe_temperature(celsius, api_->get_safety_limits(), klipper_name,
+                                         "set_target", refused)) {
         return;
     }
     if (celsius > 0 && helix::is_extruder_name(klipper_name)) {
