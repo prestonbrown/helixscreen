@@ -74,7 +74,7 @@ http://<your server's address>:7130/
 
 For example `http://192.168.1.20:7130/`. The page works on phones and tablets too.
 
-**Watching** needs nothing. **Using** the screen (tapping and dragging) needs a pairing code the first time each browser connects:
+**Watching** needs nothing. **Using** the screen (tapping and dragging) needs nothing either from a page opened by the server's IP address. Turn on **Require Pairing Code** under **Settings > Connection > Screen Sharing** to make each browser enter a code first, and use the code for [Web Setup](web-setup.md), which always asks for it:
 
 1. Get the code. You set it yourself with `PAIR_CODE`, or read the generated one from the server:
    ```bash
@@ -86,7 +86,7 @@ The screen itself never shows the code in the browser. Screen Sharing blanks any
 
 The container skips the setup wizard, and the printer's address comes from `PRINTER_URL`. Open **Settings** in the browser for everything else, such as themes and your update preferences.
 
-Anyone on your network can watch the screen, and anyone with the code can use it. Do not publish port `7130` to the internet. To reach it from outside your home, use a VPN.
+Anyone on your network can watch the screen and, unless you require the code, use it. Do not publish port `7130` to the internet. To reach it from outside your home, use a VPN.
 
 ## Updating
 

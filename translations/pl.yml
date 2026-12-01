@@ -107,7 +107,6 @@ translations:
   Both belts: Oba paski
   Cutter Calibration: Kalibracja obcinaka
   Find the filament cutter's position: Znajdź pozycję obcinaka filamentu
-  Let any browser on your network control this screen. Web Setup still needs the code.: 'Pozwól każdej przeglądarce w sieci sterować tym ekranem. Web Setup nadal wymaga kodu.'
   Let it cool, lower run_current for {1} or improve the cooling over the drivers, then restart the firmware.: Pozwól mu ostygnąć, obniż run_current dla {1} albo popraw chłodzenie sterowników, a potem uruchom ponownie firmware.
   Let the printer's tensioners set the belts: Pozwól napinaczom drukarki ustawić paski
   ? The printer homes X and Y if needed, then drives the toolhead into the cutter to find its position. Unload the filament and clear the bed first.
@@ -1338,7 +1337,6 @@ translations:
   Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes.: Kontynuować druk na {}? Drukarka przeniesie na nią resztę wydruku, nagrzeje ją i wznowi.
   Continue with the remaining steps, or stop the calibration?: Kontynuować pozostałe kroki czy zatrzymać kalibrację?
   Continues from {} on runout: Po skończeniu filamentu kontynuuje z {}
-  Control Without Pairing Code: 'Sterowanie bez kodu parowania'
   Control optional print start features: Steruj opcjonalnymi funkcjami startu druku
   Control power relays and smart outlets: Steruj przekaźnikami zasilania i inteligentnymi gniazdkami
   Controllable Fans: Sterowane wentylatory
@@ -1717,6 +1715,7 @@ translations:
   ENDS: KONIEC
   ETA {}: Koniec {}
   EXTRAS: DODATKI
+  Each browser enters a code before it can control this screen: 'Każda przeglądarka wpisuje kod, zanim będzie mogła sterować tym ekranem'
   ? 'Each correction increased the difference between the probe points: the Z motors are mapped to the wrong corners, or the probe is not repeatable.'
   : 'Każda korekta zwiększała różnicę między punktami pomiaru: silniki Z są przypisane do złych narożników albo sonda nie jest powtarzalna.'
   Each fan can only be selected once: Każdy wentylator można wybrać tylko raz
@@ -4433,6 +4432,7 @@ translations:
   Request Failed: Żądanie nieudane
   Request timed out. The printer may be busy.: Przekroczono czas żądania. Drukarka może być zajęta.
   Require Confirmation?: Wymagać potwierdzenia?
+  Require Pairing Code: 'Wymagaj kodu parowania'
   Require confirmation before emergency stop: Wymagaj potwierdzenia przed zatrzymaniem awaryjnym
   Required: Wymagane
   Requires Moonraker power device: Wymaga urządzenia zasilania Moonraker

@@ -63,7 +63,6 @@ translations:
   "Both belts": "両方のベルト"
   "Cutter Calibration": "カッターのキャリブレーション"
   "Find the filament cutter's position": "フィラメントカッターの位置を検出します"
-  Let any browser on your network control this screen. Web Setup still needs the code.: 'ネットワーク上のどのブラウザからもこの画面を操作できるようにします。Web Setupでは引き続きコードが必要です。'
   Let it cool, lower run_current for {1} or improve the cooling over the drivers, then restart the firmware.: 冷ましてから、{1} の run_current を下げるかドライバーの冷却を改善し、ファームウェアを再起動してください。
   "Let the printer's tensioners set the belts": "プリンターのテンショナーでベルトを調整します"
   ? The printer homes X and Y if needed, then drives the toolhead into the cutter to find its position. Unload the filament and clear the bed first.
@@ -1278,7 +1277,6 @@ translations:
   Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes.: '{}で印刷を続行しますか？プリンターは残りの印刷をそこへ移し、加熱して再開します。'
   Continue with the remaining steps, or stop the calibration?: '残りのステップを続けますか、それともキャリブレーションを停止しますか？'
   Continues from {} on runout: 'フィラメント切れ時は{}から続行'
-  Control Without Pairing Code: 'ペアリングコードなしで操作'
   Control optional print start features: オプションの印刷開始機能を制御
   Control power relays and smart outlets: 電源リレーとスマートコンセントを制御
   Controllable Fans: 制御可能なファン
@@ -1661,6 +1659,7 @@ translations:
   ENDS: '終了'
   ETA {}: '終了予定 {}'
   EXTRAS: その他
+  Each browser enters a code before it can control this screen: '各ブラウザはこの画面を操作する前にコードを入力します'
   ? 'Each correction increased the difference between the probe points: the Z motors are mapped to the wrong corners, or the probe is not repeatable.'
   : '補正するたびにプローブ点の差が大きくなりました: Z モーターが違う角に割り当てられているか、プローブの再現性がありません。'
   Each fan can only be selected once: 各ファンは一度のみ選択できます
@@ -4268,6 +4267,7 @@ translations:
   Request Failed: 要求に失敗しました
   Request timed out. The printer may be busy.: 要求がタイムアウトしました。プリンターがビジー状態の可能性があります。
   Require Confirmation?: 確認が必要ですか？
+  Require Pairing Code: 'ペアリングコードを要求'
   Require confirmation before emergency stop: 緊急停止前に確認を求める
   Required: 必須
   Requires Moonraker power device: 'Moonraker電源デバイスが必要です'

@@ -63,7 +63,6 @@ translations:
   "Both belts": "Both belts"
   "Cutter Calibration": "Cutter Calibration"
   "Find the filament cutter's position": "Find the filament cutter's position"
-  Let any browser on your network control this screen. Web Setup still needs the code.: Let any browser on your network control this screen. Web Setup still needs the code.
   Let it cool, lower run_current for {1} or improve the cooling over the drivers, then restart the firmware.: Let it cool, lower run_current for {1} or improve the cooling over the drivers, then restart the firmware.
   "Let the printer's tensioners set the belts": "Let the printer's tensioners set the belts"
   ? The printer homes X and Y if needed, then drives the toolhead into the cutter to find its position. Unload the filament and clear the bed first.
@@ -1279,7 +1278,6 @@ translations:
   Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes.: Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes.
   Continue with the remaining steps, or stop the calibration?: Continue with the remaining steps, or stop the calibration?
   Continues from {} on runout: Continues from {} on runout
-  Control Without Pairing Code: Control Without Pairing Code
   Control optional print start features: Control optional print start features
   Control power relays and smart outlets: Control power relays and smart outlets
   Controllable Fans: Controllable Fans
@@ -1654,6 +1652,7 @@ translations:
   ENDS: ENDS
   ETA {}: ETA {}
   EXTRAS: EXTRAS
+  Each browser enters a code before it can control this screen: Each browser enters a code before it can control this screen
   ? 'Each correction increased the difference between the probe points: the Z motors are mapped to the wrong corners, or the probe is not repeatable.'
   : 'Each correction increased the difference between the probe points: the Z motors are mapped to the wrong corners, or the probe is not repeatable.'
   Each fan can only be selected once: Each fan can only be selected once
@@ -4240,6 +4239,7 @@ translations:
   Request Failed: Request Failed
   Request timed out. The printer may be busy.: Request timed out. The printer may be busy.
   Require Confirmation?: Require Confirmation?
+  Require Pairing Code: Require Pairing Code
   Require confirmation before emergency stop: Require confirmation before emergency stop
   Required: Required
   Requires Moonraker power device: Requires Moonraker power device

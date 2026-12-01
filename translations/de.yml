@@ -63,7 +63,6 @@ translations:
   "Both belts": "Beide Riemen"
   "Cutter Calibration": "Schneider-Kalibrierung"
   "Find the filament cutter's position": "Position des Filamentschneiders ermitteln"
-  Let any browser on your network control this screen. Web Setup still needs the code.: 'Jedem Browser im Netzwerk die Steuerung dieses Bildschirms erlauben. Web Setup braucht weiterhin den Code.'
   Let it cool, lower run_current for {1} or improve the cooling over the drivers, then restart the firmware.: Abkühlen lassen, run_current für {1} senken oder die Kühlung der Treiber verbessern, dann die Firmware neu starten.
   "Let the printer's tensioners set the belts": "Die Spanner des Druckers stellen die Riemen ein"
   ? The printer homes X and Y if needed, then drives the toolhead into the cutter to find its position. Unload the filament and clear the bed first.
@@ -1278,7 +1277,6 @@ translations:
   Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes.: 'Druck auf {} fortsetzen? Der Drucker verlegt den Rest des Drucks dorthin, heizt ihn auf und setzt fort.'
   Continue with the remaining steps, or stop the calibration?: 'Mit den übrigen Schritten fortfahren oder die Kalibrierung stoppen?'
   Continues from {} on runout: 'Bei Auslauf weiter mit {}'
-  Control Without Pairing Code: 'Steuern ohne Kopplungscode'
   Control optional print start features: Optionale Druckstartfunktionen steuern
   Control power relays and smart outlets: Relais und smarte Steckdosen steuern
   Controllable Fans: Steuerbare Lüfter
@@ -1661,6 +1659,7 @@ translations:
   ENDS: 'ENDE'
   ETA {}: 'Ende {}'
   EXTRAS: EXTRAS
+  Each browser enters a code before it can control this screen: 'Jeder Browser gibt einen Code ein, bevor er diesen Bildschirm steuern kann'
   ? 'Each correction increased the difference between the probe points: the Z motors are mapped to the wrong corners, or the probe is not repeatable.'
   : 'Jede Korrektur hat den Unterschied zwischen den Messpunkten vergrößert: Die Z-Motoren sind den falschen Ecken zugeordnet oder der Taster misst nicht wiederholgenau.'
   Each fan can only be selected once: Jeder Lüfter kann nur einmal ausgewählt werden
@@ -4268,6 +4267,7 @@ translations:
   Request Failed: Anfrage fehlgeschlagen
   Request timed out. The printer may be busy.: Zeitüberschreitung der Anfrage. Der Drucker ist möglicherweise beschäftigt.
   Require Confirmation?: Bestätigung erforderlich?
+  Require Pairing Code: 'Kopplungscode verlangen'
   Require confirmation before emergency stop: Bestätigung vor Notaus erforderlich
   Required: Erforderlich
   Requires Moonraker power device: 'Erfordert ein Moonraker-Stromgerät'

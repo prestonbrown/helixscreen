@@ -63,7 +63,6 @@ translations:
   "Both belts": "两条皮带"
   "Cutter Calibration": "切刀校准"
   "Find the filament cutter's position": "确定耗材切刀的位置"
-  Let any browser on your network control this screen. Web Setup still needs the code.: '允许网络中的任何浏览器控制此屏幕。Web Setup 仍需要配对码。'
   Let it cool, lower run_current for {1} or improve the cooling over the drivers, then restart the firmware.: 请等待冷却，降低 {1} 的 run_current 或改善驱动散热，然后重启固件。
   "Let the printer's tensioners set the belts": "由打印机的张紧器调整皮带"
   ? The printer homes X and Y if needed, then drives the toolhead into the cutter to find its position. Unload the filament and clear the bed first.
@@ -1278,7 +1277,6 @@ translations:
   Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes.: '在{}上继续打印？打印机会将剩余打印转到该工具头，加热后继续。'
   Continue with the remaining steps, or stop the calibration?: '继续剩余步骤，还是停止校准？'
   Continues from {} on runout: '用尽时从{}继续'
-  Control Without Pairing Code: '无需配对码即可控制'
   Control optional print start features: 控制可选的打印启动功能
   Control power relays and smart outlets: 控制电源继电器和智能插座
   Controllable Fans: 可控风扇
@@ -1661,6 +1659,7 @@ translations:
   ENDS: '结束'
   ETA {}: '预计 {}'
   EXTRAS: 其他
+  Each browser enters a code before it can control this screen: '每个浏览器需输入代码后才能控制此屏幕'
   ? 'Each correction increased the difference between the probe points: the Z motors are mapped to the wrong corners, or the probe is not repeatable.'
   : 每次校正都让探测点之间的差值变大：Z 电机对应的角落配置错误，或探针重复性差。
   Each fan can only be selected once: 每个风扇只能选择一次
@@ -4268,6 +4267,7 @@ translations:
   Request Failed: 请求失败
   Request timed out. The printer may be busy.: 请求超时。打印机可能正忙。
   Require Confirmation?: 需要确认？
+  Require Pairing Code: '需要配对码'
   Require confirmation before emergency stop: 紧急停止前需要确认
   Required: 必需
   Requires Moonraker power device: '需要 Moonraker 电源设备'

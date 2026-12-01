@@ -1225,7 +1225,6 @@
   <translation tag="Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes." ja="{}で印刷を続行しますか？プリンターは残りの印刷をそこへ移し、加熱して再開します。"/>
   <translation tag="Continue with the remaining steps, or stop the calibration?" ja="残りのステップを続けますか、それともキャリブレーションを停止しますか？"/>
   <translation tag="Continues from {} on runout" ja="フィラメント切れ時は{}から続行"/>
-  <translation tag="Control Without Pairing Code" ja="ペアリングコードなしで操作"/>
   <translation tag="Control optional print start features" ja="オプションの印刷開始機能を制御"/>
   <translation tag="Control power relays and smart outlets" ja="電源リレーとスマートコンセントを制御"/>
   <translation tag="Controllable Fans" ja="制御可能なファン"/>
@@ -1563,6 +1562,7 @@
   <translation tag="ENDS" ja="終了"/>
   <translation tag="ETA {}" ja="終了予定 {}"/>
   <translation tag="EXTRAS" ja="その他"/>
+  <translation tag="Each browser enters a code before it can control this screen" ja="各ブラウザはこの画面を操作する前にコードを入力します"/>
   <translation tag="Each correction increased the difference between the probe points: the Z motors are mapped to the wrong corners, or the probe is not repeatable." ja="補正するたびにプローブ点の差が大きくなりました: Z モーターが違う角に割り当てられているか、プローブの再現性がありません。"/>
   <translation tag="Each fan can only be selected once" ja="各ファンは一度のみ選択できます"/>
   <translation tag="Each head keeps its own Z offset on this printer. Use its tool offset calibration instead." ja="このプリンターでは各ツールヘッドが自分の Z-offset を持ちます。代わりにツールオフセット校正を使ってください。"/>
@@ -2719,7 +2719,6 @@
   <translation tag="Length of the cooling tube section" ja="冷却チューブ区間の長さ"/>
   <translation tag="Length:" ja="長さ:"/>
   <translation tag="Let a browser tap and drag on this screen" ja="ブラウザからこの画面のタップとドラッグを許可"/>
-  <translation tag="Let any browser on your network control this screen. Web Setup still needs the code." ja="ネットワーク上のどのブラウザからもこの画面を操作できるようにします。Web Setupでは引き続きコードが必要です。"/>
   <translation tag="Let it cool, lower run_current for {1} or improve the cooling over the drivers, then restart the firmware." ja="冷ましてから、{1} の run_current を下げるかドライバーの冷却を改善し、ファームウェアを再起動してください。"/>
   <translation tag="Let the printer&apos;s tensioners set the belts" ja="プリンターのテンショナーでベルトを調整します"/>
   <translation tag="Let&apos;s take a quick tour so you can find things fast." ja="機能をすぐに見つけられるよう、簡単なツアーを始めましょう。"/>
@@ -4122,6 +4121,7 @@
   <translation tag="Request Failed" ja="要求に失敗しました"/>
   <translation tag="Request timed out. The printer may be busy." ja="要求がタイムアウトしました。プリンターがビジー状態の可能性があります。"/>
   <translation tag="Require Confirmation?" ja="確認が必要ですか？"/>
+  <translation tag="Require Pairing Code" ja="ペアリングコードを要求"/>
   <translation tag="Require confirmation before emergency stop" ja="緊急停止前に確認を求める"/>
   <translation tag="Required" ja="必須"/>
   <translation tag="Requires Moonraker power device" ja="Moonraker電源デバイスが必要です"/>

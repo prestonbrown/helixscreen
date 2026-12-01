@@ -58,13 +58,14 @@ class RemoteScreenSettingsManager {
     }
     void set_webcam(bool webcam);
 
-    /// Whether a browser may control the screen without the pairing code (#2231). Off by
-    /// default; turned on only from the device's own touchscreen, after a confirmation.
-    /// Kept while sharing is off, when nothing is exposed.
-    bool get_pairing_off() const {
-        return settings_.get_bool(Key::PairingOff);
+    /// Whether a browser must enter the pairing code before it controls the screen (#2231).
+    /// Off by default, as in Mainsail and Fluidd: the screen server's `Host` allowlist still
+    /// applies. Turned on from anywhere; turned off only from the device's own touchscreen,
+    /// after a confirmation. Kept while sharing is off.
+    bool get_pairing_required() const {
+        return settings_.get_bool(Key::PairingRequired);
     }
-    void set_pairing_off(bool off);
+    void set_pairing_required(bool required);
 
     /// Whether the input event being handled came from a browser or `ctl` rather than the
     /// device's own touchscreen. The screen server's owner installs the check; without one
@@ -132,15 +133,15 @@ class RemoteScreenSettingsManager {
     lv_subject_t* subject_webcam() {
         return settings_.subject(Key::Webcam);
     }
-    lv_subject_t* subject_pairing_off() {
-        return settings_.subject(Key::PairingOff);
+    lv_subject_t* subject_pairing_required() {
+        return settings_.subject(Key::PairingRequired);
     }
 
   private:
     RemoteScreenSettingsManager();
     ~RemoteScreenSettingsManager() = default;
 
-    enum class Key : uint8_t { Enabled, Control, Webcam, PairingOff, COUNT };
+    enum class Key : uint8_t { Enabled, Control, Webcam, PairingRequired, COUNT };
 
     SubjectManager subjects_;
     settings::PersistedSettings<Key, static_cast<size_t>(Key::COUNT)> settings_;

@@ -107,7 +107,6 @@ translations:
   "Both belts": "Оба ремня"
   "Cutter Calibration": "Калибровка резака"
   "Find the filament cutter's position": "Определить положение резака филамента"
-  Let any browser on your network control this screen. Web Setup still needs the code.: 'Разрешить любому браузеру в сети управлять этим экраном. Для Web Setup код по-прежнему нужен.'
   Let it cool, lower run_current for {1} or improve the cooling over the drivers, then restart the firmware.: Дайте ему остыть, уменьшите run_current для {1} или улучшите охлаждение драйверов, затем перезапустите прошивку.
   "Let the printer's tensioners set the belts": "Натяжители принтера сами настроят ремни"
   ? The printer homes X and Y if needed, then drives the toolhead into the cutter to find its position. Unload the filament and clear the bed first.
@@ -1338,7 +1337,6 @@ translations:
   Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes.: 'Продолжить печать на {}? Принтер перенесёт на неё остаток печати, нагреет её и возобновит печать.'
   Continue with the remaining steps, or stop the calibration?: 'Продолжить оставшиеся шаги или остановить калибровку?'
   Continues from {} on runout: 'При окончании продолжает с {}'
-  Control Without Pairing Code: 'Управление без кода сопряжения'
   Control optional print start features: Управление дополнительными функциями начала печати
   Control power relays and smart outlets: Управление реле и умными розетками
   Controllable Fans: Управляемые вентиляторы
@@ -1721,6 +1719,7 @@ translations:
   ENDS: 'КОНЕЦ'
   ETA {}: 'Окончание {}'
   EXTRAS: ДОПОЛНИТЕЛЬНО
+  Each browser enters a code before it can control this screen: 'Каждый браузер вводит код, прежде чем сможет управлять этим экраном'
   ? 'Each correction increased the difference between the probe points: the Z motors are mapped to the wrong corners, or the probe is not repeatable.'
   : 'Каждая коррекция увеличивала разницу между точками зондирования: моторы Z назначены не тем углам или зонд неточен.'
   Each fan can only be selected once: Каждый вентилятор можно выбрать только один раз
@@ -4348,6 +4347,7 @@ translations:
   Request Failed: Запрос не выполнен
   Request timed out. The printer may be busy.: Время ожидания запроса истекло. Возможно, принтер занят.
   Require Confirmation?: Запрашивать подтверждение?
+  Require Pairing Code: 'Требовать код сопряжения'
   Require confirmation before emergency stop: Требовать подтверждение перед аварийной остановкой
   Required: Обязательно
   Requires Moonraker power device: 'Требуется устройство питания Moonraker'

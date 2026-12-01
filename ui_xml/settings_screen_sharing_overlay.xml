@@ -23,13 +23,15 @@
                             description="Let a browser tap and drag on this screen"
                             subject="settings_remote_screen_control" callback="on_remote_control_changed"
                             disabled="settings_remote_screen_enabled" disabled_ref_value="0"/>
-        <!-- Control without the code: touch needs pairing in both modes, so wherever control is on -->
-        <lv_obj name="container_remote_pairing_off" width="100%" style_pad_all="0" scrollable="false" flex_flow="column">
+        <!-- Pairing for control: optional in both modes, so wherever control is on -->
+        <lv_obj name="container_remote_pairing_required"
+                width="100%" style_pad_all="0" scrollable="false" flex_flow="column">
           <bind_flag_if_eq subject="settings_remote_screen_control" flag="hidden" ref_value="0"/>
-          <setting_toggle_row name="row_remote_pairing_off"
-                              label="Control Without Pairing Code" icon="lock_open"
-                              description="Let any browser on your network control this screen. Web Setup still needs the code."
-                              subject="settings_remote_screen_pairing_off" callback="on_remote_pairing_off_changed"/>
+          <setting_toggle_row name="row_remote_pairing_required"
+                              label="Require Pairing Code" icon="lock"
+                              description="Each browser enters a code before it can control this screen"
+                              subject="settings_remote_screen_pairing_required"
+                              callback="on_remote_pairing_required_changed"/>
         </lv_obj>
         <!-- Pairing: whenever sharing is on. Web Setup needs a paired browser in every mode,
              behind nginx too, and whether or not control is on. -->

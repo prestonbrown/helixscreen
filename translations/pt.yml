@@ -63,7 +63,6 @@ translations:
   "Both belts": "Ambas as correias"
   "Cutter Calibration": "Calibração do cortador"
   "Find the filament cutter's position": "Localiza a posição do cortador de filamento"
-  Let any browser on your network control this screen. Web Setup still needs the code.: 'Permitir que qualquer navegador da sua rede controle esta tela. O Web Setup ainda precisa do código.'
   Let it cool, lower run_current for {1} or improve the cooling over the drivers, then restart the firmware.: Deixe esfriar, reduza run_current de {1} ou melhore o resfriamento dos drivers, e reinicie o firmware.
   "Let the printer's tensioners set the belts": "Deixe os tensores da impressora ajustarem as correias"
   ? The printer homes X and Y if needed, then drives the toolhead into the cutter to find its position. Unload the filament and clear the bed first.
@@ -1278,7 +1277,6 @@ translations:
   Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes.: 'Continuar a impressão em {}? A impressora passa o resto da impressão para ele, aquece-o e retoma.'
   Continue with the remaining steps, or stop the calibration?: 'Continuar com as etapas restantes ou parar a calibração?'
   Continues from {} on runout: 'No fim de filamento, continua a partir de {}'
-  Control Without Pairing Code: 'Controlar sem código de pareamento'
   Control optional print start features: Controlar recursos opcionais de início de impressão
   Control power relays and smart outlets: Controlar relés e tomadas inteligentes
   Controllable Fans: Ventiladores controláveis
@@ -1661,6 +1659,7 @@ translations:
   ENDS: 'FIM'
   ETA {}: 'Término {}'
   EXTRAS: EXTRAS
+  Each browser enters a code before it can control this screen: 'Cada navegador insere um código antes de poder controlar esta tela'
   ? 'Each correction increased the difference between the probe points: the Z motors are mapped to the wrong corners, or the probe is not repeatable.'
   : 'Cada correção aumentou a diferença entre os pontos de sondagem: os motores Z estão mapeados nos cantos errados ou a sonda não é repetível.'
   Each fan can only be selected once: Cada ventoinha só pode ser selecionada uma vez
@@ -4268,6 +4267,7 @@ translations:
   Request Failed: Solicitação Falhou
   Request timed out. The printer may be busy.: A solicitação expirou. A impressora pode estar ocupada.
   Require Confirmation?: Exigir confirmação?
+  Require Pairing Code: 'Exigir código de pareamento'
   Require confirmation before emergency stop: Exigir confirmação antes da parada de emergência
   Required: Obrigatório
   Requires Moonraker power device: 'Requer um dispositivo de energia do Moonraker'

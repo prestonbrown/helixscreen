@@ -106,8 +106,8 @@ Opens the **Screen Sharing** page. Its settings belong to the printer you have s
 - **Share Screen** shows this screen live in a web browser.
 - **Add to Mainsail/Fluidd Webcams** also lists it as a **HelixScreen Screen** webcam in this printer's Mainsail and Fluidd. On unless you turn it off; it only matters while **Share Screen** is on.
 - **Allow Remote Control** lets a browser tap and drag on it.
-- **Pairing Code** and **Forget Paired Browsers** appear on printers where a browser needs a code before it can control the screen.
-- **Control Without Pairing Code** (on those printers) lets any browser on your network control the screen without the code, from a page opened by the printer's IP address or `.local` name. It asks you to confirm and can only be turned on at the printer. See [Screen Sharing](../screen-sharing.md#turning-the-pairing-code-off).
+- **Require Pairing Code** (while **Allow Remote Control** is on) makes each browser enter a code before it can control the screen. Pairing is optional, like in Mainsail and Fluidd: with it off, any browser on your network controls the screen from a page opened by the printer's IP address or `.local` name. Turning it off again asks you to confirm and only works at the printer. See [Screen Sharing](../screen-sharing.md#requiring-a-pairing-code).
+- **Pairing Code** and **Forget Paired Browsers** appear while **Share Screen** is on: [Web Setup](../web-setup.md) always asks each browser for the code once.
 
 ![Screen Sharing settings](../../../images/user/screen-sharing-settings.png)
 
