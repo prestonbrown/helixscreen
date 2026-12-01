@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <optional>
 #include <utility>
 
 namespace helix {
@@ -76,6 +77,57 @@ std::string discovered_printer_options(const std::vector<DiscoveredPrinter>& pri
         options += discovered_printer_label(p);
     }
     return options;
+}
+
+void DiscoveredPrinterDropdown::update(lv_obj_t* dropdown,
+                                       const std::vector<DiscoveredPrinter>& printers,
+                                       bool searching) {
+    if (dropdown && lv_dropdown_is_open(dropdown)) {
+        waiting_ = printers;
+        waiting_searching_ = searching;
+        has_waiting_ = true;
+        return;
+    }
+    show(dropdown, printers, searching);
+}
+
+void DiscoveredPrinterDropdown::closed(lv_obj_t* dropdown) {
+    if (!has_waiting_) {
+        return;
+    }
+    std::vector<DiscoveredPrinter> printers = std::move(waiting_);
+    waiting_.clear();
+    has_waiting_ = false;
+    show(dropdown, printers, waiting_searching_);
+}
+
+const DiscoveredPrinter* DiscoveredPrinterDropdown::selected(lv_obj_t* dropdown) const {
+    return dropdown ? discovered_printer_at(shown_, lv_dropdown_get_selected(dropdown)) : nullptr;
+}
+
+void DiscoveredPrinterDropdown::clear() {
+    shown_.clear();
+    waiting_.clear();
+    has_waiting_ = false;
+}
+
+void DiscoveredPrinterDropdown::show(lv_obj_t* dropdown,
+                                     const std::vector<DiscoveredPrinter>& printers,
+                                     bool searching) {
+    const DiscoveredPrinter* was = selected(dropdown);
+    const std::optional<DiscoveredPrinter> keep =
+        was ? std::optional<DiscoveredPrinter>(*was) : std::nullopt;
+    shown_ = printers;
+    if (!dropdown) {
+        return;
+    }
+    lv_dropdown_set_options(dropdown, discovered_printer_options(shown_, searching).c_str());
+    if (keep) {
+        const auto it = std::find(shown_.begin(), shown_.end(), *keep);
+        if (it != shown_.end()) {
+            lv_dropdown_set_selected(dropdown, static_cast<uint32_t>(it - shown_.begin()) + 1);
+        }
+    }
 }
 
 const DiscoveredPrinter* discovered_printer_at(const std::vector<DiscoveredPrinter>& printers,

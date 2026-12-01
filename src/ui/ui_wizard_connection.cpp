@@ -845,6 +845,7 @@ void WizardConnectionStep::register_callbacks() {
         {"on_ip_input_changed", on_ip_input_changed_static},
         {"on_port_input_changed", on_port_input_changed_static},
         {"on_printer_selected", on_printer_selected_cb},
+        {"on_printer_dropdown_closed", on_printer_dropdown_closed_cb},
         {"on_wizard_api_key_changed", on_api_key_input_changed_cb},
     });
 
@@ -1037,8 +1038,6 @@ void WizardConnectionStep::on_printers_discovered(const std::vector<DiscoveredPr
     // NOTE: This callback comes from the mDNS discovery thread via ui_queue_update()
     // but MdnsDiscovery already handles thread marshaling, so we're on main thread here
 
-    discovered_printers_ = printers;
-
     const bool searching = mdns_discovery_ && mdns_discovery_->is_discovering();
 
     // Update status text
@@ -1053,18 +1052,20 @@ void WizardConnectionStep::on_printers_discovered(const std::vector<DiscoveredPr
         lv_subject_copy_string(&mdns_status_, buf);
     }
 
-    // Update dropdown options (newline-separated for LVGL dropdown)
-    const std::string options = discovered_printer_options(printers, searching);
-
-    // Set dropdown options directly (bind_options doesn't work for dropdowns)
-    if (screen_root_) {
-        lv_obj_t* dropdown = helix::ui::find_required(screen_root_, "printer_dropdown", get_name());
-        if (dropdown) {
-            lv_dropdown_set_options(dropdown, options.c_str());
-        }
-    }
+    discovered_printers_.update(printer_dropdown(), printers, searching);
 
     spdlog::debug("[Wizard Connection] mDNS update: {} printers discovered", printers.size());
+}
+
+lv_obj_t* WizardConnectionStep::printer_dropdown() const {
+    return screen_root_ ? helix::ui::find_required(screen_root_, "printer_dropdown", get_name())
+                        : nullptr;
+}
+
+void WizardConnectionStep::on_printer_dropdown_closed_cb(lv_event_t* e) {
+    if (auto* self = get_wizard_connection_step()) {
+        self->discovered_printers_.closed(static_cast<lv_obj_t*>(lv_event_get_target(e)));
+    }
 }
 
 void WizardConnectionStep::on_printer_selected_cb(lv_event_t* e) {
@@ -1074,8 +1075,7 @@ void WizardConnectionStep::on_printer_selected_cb(lv_event_t* e) {
     }
 
     lv_obj_t* dropdown = static_cast<lv_obj_t*>(lv_event_get_target(e));
-    const DiscoveredPrinter* picked =
-        discovered_printer_at(self->discovered_printers_, lv_dropdown_get_selected(dropdown));
+    const DiscoveredPrinter* picked = self->discovered_printers_.selected(dropdown);
 
     if (picked) {
         const DiscoveredPrinter printer = *picked;

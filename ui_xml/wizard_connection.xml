@@ -28,6 +28,7 @@
         </lv_obj>
         <lv_dropdown name="printer_dropdown" width="100%">
           <event_cb trigger="value_changed" callback="on_printer_selected"/>
+          <event_cb trigger="cancel" callback="on_printer_dropdown_closed"/>
         </lv_dropdown>
       </lv_obj>
 

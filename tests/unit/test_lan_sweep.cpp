@@ -179,6 +179,69 @@ TEST_CASE("Printer discovery: dropdown row 0 is the prompt, row i+1 is printer i
     CHECK(discovered_printer_at(found, 2) == nullptr);
 }
 
+namespace {
+
+DiscoveredPrinter found_at(const std::string& ip, uint16_t port = 7125) {
+    return {"", "", ip, port, ""};
+}
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "Printer discovery: a refresh keeps the chosen printer, wherever its row moves",
+                 "[lan_sweep][discovery_dropdown]") {
+    lv_obj_t* dropdown = lv_dropdown_create(test_screen());
+    DiscoveredPrinterDropdown rows;
+    rows.update(dropdown, {found_at("192.168.1.10"), found_at("192.168.1.20")}, true);
+    lv_dropdown_set_selected(dropdown, 2);
+    REQUIRE(rows.selected(dropdown) != nullptr);
+    REQUIRE(rows.selected(dropdown)->ip_address == "192.168.1.20");
+
+    // Another printer ahead of it and the order changed: still .20, now on row 3.
+    rows.update(dropdown,
+                {found_at("192.168.1.5"), found_at("192.168.1.10"), found_at("192.168.1.20")},
+                true);
+    CHECK(lv_dropdown_get_option_count(dropdown) == 4);
+    CHECK(lv_dropdown_get_selected(dropdown) == 3);
+    REQUIRE(rows.selected(dropdown) != nullptr);
+    CHECK(rows.selected(dropdown)->ip_address == "192.168.1.20");
+
+    // The same address on another port is another printer: gone, so back to the prompt.
+    rows.update(dropdown, {found_at("192.168.1.10"), found_at("192.168.1.20", 80)}, false);
+    CHECK(lv_dropdown_get_selected(dropdown) == 0);
+    CHECK(rows.selected(dropdown) == nullptr);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "Printer discovery: results that arrive with the list open wait for it to close",
+                 "[lan_sweep][discovery_dropdown]") {
+    lv_obj_t* dropdown = lv_dropdown_create(test_screen());
+    DiscoveredPrinterDropdown rows;
+    rows.update(dropdown, {found_at("192.168.1.10"), found_at("192.168.1.20")}, true);
+    lv_dropdown_open(dropdown);
+    REQUIRE(lv_dropdown_is_open(dropdown));
+
+    rows.update(dropdown,
+                {found_at("192.168.1.5"), found_at("192.168.1.20"), found_at("192.168.1.30")},
+                true);
+    CHECK(lv_dropdown_get_option_count(dropdown) == 3);
+    REQUIRE(rows.selected(dropdown) == nullptr);
+    lv_dropdown_set_selected(dropdown, 1);
+    REQUIRE(rows.selected(dropdown) != nullptr);
+    CHECK(rows.selected(dropdown)->ip_address == "192.168.1.10");
+
+    lv_dropdown_close(dropdown);
+    rows.closed(dropdown);
+    // .10 is gone from the new results, so nothing stays picked.
+    CHECK(lv_dropdown_get_selected(dropdown) == 0);
+    CHECK(lv_dropdown_get_option_count(dropdown) == 4);
+    REQUIRE(rows.shown().size() == 3);
+    CHECK(rows.shown()[0].ip_address == "192.168.1.5");
+    lv_dropdown_set_selected(dropdown, 1);
+    REQUIRE(rows.selected(dropdown) != nullptr);
+    CHECK(rows.selected(dropdown)->ip_address == "192.168.1.5");
+}
+
 TEST_CASE_METHOD(LVGLTestFixture, "Printer discovery: mDNS and sweep updates merge as they arrive",
                  "[lan_sweep]") {
     auto mdns = std::make_unique<MockMdnsDiscovery>();
