@@ -149,6 +149,9 @@ server_block() {
         [ "$(printf '%s\n' "$blk" | grep -c 'location = /helixscreen/screen-auth {')" -eq 1 ]
         contains "auth_request /helixscreen/screen-auth;" "$blk"
         contains "proxy_pass http://127.0.0.1:7130/;" "$blk"
+        # Control without pairing trusts a Host that addresses the device. Without
+        # this line every request would reach the server as Host 127.0.0.1, an IP
+        # literal, and the allowlist would pass a DNS-rebound page.
         contains 'proxy_set_header Host $http_host;' "$blk"
         contains "proxy_pass http://apiserver/access/user;" "$blk"
         # The mount without its slash redirects relative to the request, so a
