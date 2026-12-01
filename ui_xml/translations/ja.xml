@@ -1316,6 +1316,7 @@
   <translation tag="Couldn&apos;t load spools — tap to retry" ja="スプールを読み込めませんでした — タップして再試行"/>
   <translation tag="Couldn&apos;t map filament: internal error" ja="フィラメントをマッピングできません: 内部エラー"/>
   <translation tag="Couldn&apos;t map filament: no temp directory available" ja="フィラメントをマッピングできません: 一時ディレクトリが利用できません"/>
+  <translation tag="Couldn&apos;t reach the release server, so v%s can&apos;t be verified or installed here." ja="リリースサーバーに接続できないため、v%s をここで検証またはインストールできません。"/>
   <translation tag="Couldn&apos;t save the material name" ja="材料名を保存できませんでした"/>
   <translation tag="Couldn&apos;t save the printer&apos;s gate map" ja="プリンターのゲートマップを保存できませんでした"/>
   <translation tag="Couldn&apos;t save to Spoolman. Nothing changed on this printer." ja="Spoolman に保存できませんでした。このプリンターでは何も変更されていません。"/>

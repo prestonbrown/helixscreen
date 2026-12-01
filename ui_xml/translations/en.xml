@@ -1316,6 +1316,7 @@
   <translation tag="Couldn&apos;t load spools — tap to retry" en="Couldn&apos;t load spools — tap to retry"/>
   <translation tag="Couldn&apos;t map filament: internal error" en="Couldn&apos;t map filament: internal error"/>
   <translation tag="Couldn&apos;t map filament: no temp directory available" en="Couldn&apos;t map filament: no temp directory available"/>
+  <translation tag="Couldn&apos;t reach the release server, so v%s can&apos;t be verified or installed here." en="Couldn&apos;t reach the release server, so v%s can&apos;t be verified or installed here."/>
   <translation tag="Couldn&apos;t save the material name" en="Couldn&apos;t save the material name"/>
   <translation tag="Couldn&apos;t save the printer&apos;s gate map" en="Couldn&apos;t save the printer&apos;s gate map"/>
   <translation tag="Couldn&apos;t save to Spoolman. Nothing changed on this printer." en="Couldn&apos;t save to Spoolman. Nothing changed on this printer."/>

@@ -1316,6 +1316,7 @@
   <translation tag="Couldn&apos;t load spools — tap to retry" de="Spulen konnten nicht geladen werden — tippen zum Wiederholen"/>
   <translation tag="Couldn&apos;t map filament: internal error" de="Filament-Zuordnung nicht möglich: interner Fehler"/>
   <translation tag="Couldn&apos;t map filament: no temp directory available" de="Filament-Zuordnung nicht möglich: kein temporäres Verzeichnis verfügbar"/>
+  <translation tag="Couldn&apos;t reach the release server, so v%s can&apos;t be verified or installed here." de="Der Release-Server war nicht erreichbar, daher kann v%s hier weder geprüft noch installiert werden."/>
   <translation tag="Couldn&apos;t save the material name" de="Materialname konnte nicht gespeichert werden"/>
   <translation tag="Couldn&apos;t save the printer&apos;s gate map" de="Gate-Zuordnung des Druckers konnte nicht gespeichert werden"/>
   <translation tag="Couldn&apos;t save to Spoolman. Nothing changed on this printer." de="Speichern in Spoolman fehlgeschlagen. Auf diesem Drucker wurde nichts geändert."/>
