@@ -38,6 +38,7 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cctype>
 #include <climits>
@@ -5338,6 +5339,30 @@ void AmsBackendAfc::initialize_slots(const std::vector<std::string>& lane_names)
     discovered_lane_names_.clear();
 }
 
+void AmsBackendAfc::reorder_slots_by_name_unlocked(
+    const std::vector<std::pair<std::string, std::vector<std::string>>>& unit_lanes) {
+    // Every slot index system_info_ holds names a lane, and the reorder moves
+    // lanes to new indices. Each one is carried across by its lane's name; a
+    // negative index (none, bypass) is not a lane and stays as it is.
+    std::array<int*, 4> indices = {&system_info_.current_slot, &system_info_.next_slot,
+                                   &system_info_.pending_target_slot,
+                                   &system_info_.operation_working_slot};
+    std::array<std::string, indices.size()> names;
+    for (size_t i = 0; i < indices.size(); ++i) {
+        if (*indices[i] >= 0) {
+            names[i] = slots_.name_of(*indices[i]);
+        }
+    }
+
+    slots_.reorganize(unit_lanes);
+
+    for (size_t i = 0; i < indices.size(); ++i) {
+        if (*indices[i] >= 0) {
+            *indices[i] = names[i].empty() ? -1 : slots_.index_of(names[i]);
+        }
+    }
+}
+
 /**
  * @brief Reorganize flat slot list into multi-unit structure using unit_lane_map_.
  *
@@ -5385,7 +5410,7 @@ void AmsBackendAfc::reorganize_slots() {
             return min_a < min_b;
         return a.first < b.first;
     });
-    slots_.reorganize(sorted_units);
+    reorder_slots_by_name_unlocked(sorted_units);
 
     // Rebuild system_info_.units for the unit-level metadata the registry doesn't
     // track. This DESTROYS every AmsUnit: anything not re-derived below is gone.

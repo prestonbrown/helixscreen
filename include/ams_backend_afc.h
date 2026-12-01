@@ -1245,6 +1245,12 @@ class AmsBackendAfc : public AmsSubscriptionBackend {
      */
     void reorganize_slots();
 
+    /// The one place the slot registry reorders. Lays the lanes out as
+    /// @p unit_lanes lists them and re-resolves every slot index system_info_
+    /// holds by its lane's name. Caller holds mutex_.
+    void reorder_slots_by_name_unlocked(
+        const std::vector<std::pair<std::string, std::vector<std::string>>>& unit_lanes);
+
     /// Re-derive each unit's has_toolhead_sensor from extruder_sensor_fitted_
     /// and the extruders its unit status and lanes name. Returns true when any
     /// unit's flag changed. @pre mutex_ held.
