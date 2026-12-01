@@ -53,6 +53,20 @@ esac'
 echo "claim $*" >> "$CALLS"
 exit 0'
     mock_command_script fake-no-mocks 'echo "no-mocks $*" >> "$CALLS"'
+    # The plan reads the checkout's branch, and a release branch runs
+    # everything. This file states an ordinary branch's plan whatever branch it
+    # runs on, so for this checkout the one question about the branch gets a
+    # pinned answer. Every other git call, and git in any other tree, runs as
+    # it is.
+    local real_git real_root
+    real_git=$(command -v git)
+    real_root=$(cd "$REPO_ROOT" && pwd -P)
+    mock_command_script git "
+if [ \"\$*\" = 'symbolic-ref --quiet --short HEAD' ] && [ \"\$(pwd -P)\" = '$real_root' ]; then
+    echo main
+    exit 0
+fi
+exec '$real_git' \"\$@\""
     export MAKE=fake-make TEST_HOST_RUN=fake-test-host-run HELIX_CLAIM=fake-claim
     export NO_MOCKS_CHECK=fake-no-mocks LAND_GATE_BASE_REF=HEAD
     export SPLASH_LINK_BIN_DIR="$BATS_TEST_TMPDIR/splash-bin"
