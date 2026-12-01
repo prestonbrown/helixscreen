@@ -144,12 +144,14 @@ bool draws_tray() {
 }
 
 /// With no box to stand against, the environment pill stands just past the
-/// last lane's spool and badge, as tall as the spools and level with them.
+/// last lane's spool and badge, as tall as the spools and level with them, where
+/// the row would have stood it at most.
 void place_env_pill_beside_spools(lv_obj_t* pill, lv_obj_t* container,
                                   const helix::ui::WidgetRef slot_widgets[], int n) {
-    if (!pill || lv_obj_is_hidden(pill))
+    s_tray.env_indicator = pill;
+    s_tray.env_pill = {};
+    if (!pill)
         return;
-    clear_translate(pill);
     int32_t top = INT32_MAX, bottom = INT32_MIN, lanes_right = INT32_MIN;
     for (int i = 0; i < n; ++i) {
         lv_obj_t* spool =
@@ -166,22 +168,23 @@ void place_env_pill_beside_spools(lv_obj_t* pill, lv_obj_t* container,
             lanes_right = std::max(lanes_right, a.x2);
         }
     }
-    if (top > bottom) {
-        lv_obj_remove_local_style_prop(pill, LV_STYLE_HEIGHT, LV_PART_MAIN);
-        return;
-    }
-    // The badge layer clips at the container's edge.
+    // The badge layer clips at the container's edge; the row stands the pill past it.
     lv_area_t c;
     lv_obj_get_coords(container, &c);
-    lanes_right = std::min(lanes_right, c.x2);
-    // DECLARATIVE_OK: measured layout; the pill is as tall as the spools beside it
-    lv_obj_set_height(pill, bottom - top + 1);
-    lv_obj_update_layout(pill);
-    lv_area_t a;
-    lv_obj_get_coords(pill, &a);
-    const int32_t left = lanes_right + 1 + theme_manager_get_spacing("space_xs");
-    lv_obj_set_style_translate_x(pill, std::min<int32_t>(0, left - a.x1), LV_PART_MAIN);
-    lv_obj_set_style_translate_y(pill, top - a.y1, LV_PART_MAIN);
+    const int32_t row_left = c.x2 + 1 + lv_obj_get_style_margin_left(pill, LV_PART_MAIN);
+    s_tray.env_pill.valid = true;
+    s_tray.env_pill.in_row = true;
+    if (top > bottom) {
+        s_tray.env_pill.left = row_left;
+        s_tray.env_pill.y = c.y1;
+    } else {
+        lanes_right = std::min(lanes_right, c.x2);
+        s_tray.env_pill.left =
+            std::min(row_left, lanes_right + 1 + theme_manager_get_spacing("space_xs"));
+        s_tray.env_pill.y = top;
+        s_tray.env_pill.height = bottom - top + 1;
+    }
+    update_env_pill();
 }
 
 /// The unit a view shows: the whole-backend view of a one-unit system counts as that unit.
@@ -1014,65 +1017,40 @@ float place_lane_badges(lv_obj_t* badge_layer, const helix::ui::WidgetRef slot_w
     return badge_end;
 }
 
-/// The environment pill at rest: @p height tall (LV_SIZE_CONTENT for its own), no offset.
-lv_area_t rest_env_pill(lv_obj_t* pill, int32_t height) {
-    // DECLARATIVE_OK: measured layout; the pill's place depends on the drawn unit
-    lv_obj_set_height(pill, height);
-    clear_translate(pill);
-    lv_obj_update_layout(pill);
-    lv_area_t a;
-    lv_obj_get_coords(pill, &a);
-    return a;
-}
-
-void offset_env_pill(lv_obj_t* pill, int32_t dx, int32_t dy) {
-    lv_obj_set_style_translate_x(pill, dx, LV_PART_MAIN);
-    lv_obj_set_style_translate_y(pill, dy, LV_PART_MAIN);
-}
-
-/// Places the environment pill against the unit: on art in the labels' row over the unit,
-/// right-justified, where that holds it whole (settle_env_pill()), else at the drawing's
-/// right end level with its foot (over the end, whole, where the row has no room beside it),
-/// inside what shows of the view either way; in a housing low and
+/// Records where the environment pill stands against the unit and places it: on art in the
+/// labels' row over the unit, right-justified, where that holds it whole, else at the drawing's
+/// right end level with its foot, inside what shows of the view either way; in a housing low and
 /// tucked over the end of the body, where it covers neither a spool nor the lid's outline; in
 /// the generic box as tall as the box, right of the lanes' badges (@p badge_end).
 void place_env_pill(lv_obj_t* pill, lv_point_t origin, const UnitViewArt* art, bool shell,
                     const tray::TrayBox& box, float top, float badge_end) {
-    if (!pill || lv_obj_is_hidden(pill))
-        return;
-    s_tray.env_pill_lift = 0;
-    s_tray.env_pill_home_valid = false;
+    s_tray.env_indicator = pill;
+    EnvPillPlan& plan = s_tray.env_pill;
+    plan = {};
+    plan.valid = pill != nullptr;
     const int32_t tuck = theme_manager_get_spacing("space_sm");
     if (art) {
-        const lv_area_t a = rest_env_pill(pill, LV_SIZE_CONTENT);
-        s_tray.env_pill_home_h = lv_area_get_height(&a);
-        int32_t left = origin.x + std::max<int32_t>(art->drawn.x2 - tuck,
-                                                    (int32_t)std::lround(badge_end) + tuck);
-        int32_t bottom = origin.y + art->drawn.y2 + tuck;
-        // Held to what shows of the view, so no clipping ancestor cuts it.
-        lv_area_t view;
-        if (!shown_area(lv_obj_get_parent(pill), view))
-            lv_obj_get_coords(lv_obj_get_parent(pill), &view);
-        left = std::max(view.x1, std::min(left, view.x2 - lv_area_get_width(&a) + 1));
-        bottom = std::max(view.y1 + lv_area_get_height(&a) - 1, std::min(bottom, view.y2));
-        s_tray.env_pill_home_dx = left - a.x1;
-        s_tray.env_pill_home_dy = bottom - a.y2;
-        s_tray.env_pill_home_valid = true;
-        offset_env_pill(pill, s_tray.env_pill_home_dx, s_tray.env_pill_home_dy);
-        settle_env_pill();
+        plan.left = origin.x +
+                    std::max<int32_t>(art->drawn.x2 - tuck, (int32_t)std::lround(badge_end) + tuck);
+        plan.y = origin.y + art->drawn.y2 + tuck;
+        plan.from_bottom = true;
+        plan.in_view = true;
+        plan.over_unit = true;
     } else if (shell) {
-        const lv_area_t a = rest_env_pill(pill, LV_SIZE_CONTENT);
-        const int32_t left =
+        plan.left =
             origin.x + (int32_t)std::lround(tray::pill_left_x(box, badge_end + tuck)) - tuck;
-        const int32_t bottom = origin.y + (int32_t)std::lround(box.fb) + tuck;
-        offset_env_pill(pill, left - a.x1, bottom - a.y2);
+        plan.y = origin.y + (int32_t)std::lround(box.fb) + tuck;
+        plan.from_bottom = true;
+        plan.in_row = true;
     } else {
         const int32_t pill_top = origin.y + (int32_t)std::lround(top);
         const int32_t pill_bottom = origin.y + (int32_t)std::lround(box.fb);
-        const int32_t right = origin.x + (int32_t)std::lround(tray::pill_left_x(box, badge_end));
-        const lv_area_t a = rest_env_pill(pill, std::max<int32_t>(0, pill_bottom - pill_top + 1));
-        offset_env_pill(pill, right - a.x1, pill_top - a.y1);
+        plan.left = origin.x + (int32_t)std::lround(tray::pill_left_x(box, badge_end));
+        plan.y = pill_top;
+        plan.height = std::max<int32_t>(1, pill_bottom - pill_top + 1);
+        plan.in_row = true;
     }
+    update_env_pill();
 }
 
 /// ams_detail_update_tray(), once. Labels that would rise past the container's top push the
@@ -1503,27 +1481,25 @@ void ams_detail_pre_show_env_indicator(AmsDetailWidgets& w, int unit_index) {
     helix::AmsState::instance().set_detail_env_unit(u);
     lv_obj_set_user_data(w.env_indicator, reinterpret_cast<void*>(static_cast<intptr_t>(u)));
 
-    // Shown ahead of its first reading, so the flex layout that sizes the slots
-    // reserves its width; ams_env_ind_detail_visible takes over from the next
-    // reading on.
+    // Shown ahead of its first reading, so the row that sizes the slots keeps its width;
+    // ams_env_ind_detail_visible takes over from the next reading on.
     auto* backend = helix::AmsState::instance().get_backend();
-    // Beside a drawn unit the pill stands at the drawing's foot (ams_detail_update_tray()), out
-    // of the row, so the unit centers over the path's hub instead of beside the pill. A unit
-    // the view draws no art for at its lane count (a wide selector rail) keeps the pill in the
-    // row, which leaves it room beside the spools.
+    // The pill floats over the unit view. Beside a drawn unit it stands at the drawing's foot
+    // (ams_detail_update_tray()) and the row keeps no room for it, so the unit centers over the
+    // path's hub; a unit the view draws no art for at its lane count (a wide selector rail)
+    // keeps the pill's width in the row, room beside the spools.
     const auto info = helix::AmsState::instance().system_info();
     bool art = false;
     for (size_t i = 0; info && i < info->units.size(); ++i)
         art |= info->units[i].unit_index == u &&
                unit_view_draws_art(*info, (int)i, info->units[i].slot_count);
-    // DECLARATIVE_OK: measured layout; the pill leaves the row beside a drawn unit
-    lv_obj_set_floating(w.env_indicator, art);
     if (backend && backend->has_environment_sensors()) {
         lv_obj_set_hidden(w.env_indicator, false); // DECLARATIVE_OK: layout
         spdlog::debug("[AmsDetail] Pre-showed env indicator for unit {}", u);
     } else {
         lv_obj_set_hidden(w.env_indicator, true); // DECLARATIVE_OK: as above
     }
+    reserve_env_pill_room(w.env_indicator, !art);
 }
 
 // Shared Context-Menu Dispatch

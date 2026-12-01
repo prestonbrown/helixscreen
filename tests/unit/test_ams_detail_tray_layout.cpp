@@ -20,6 +20,7 @@
 #include "../test_fixtures.h"
 #include "../test_helpers/ams_panel_test_access.h"
 #include "../test_helpers/backend_user_edit.h"
+#include "../test_helpers/lvgl_assert_count.h"
 #include "../test_helpers/scoped_geometry.h"
 #include "../test_helpers/toolchanger_test_helper.h"
 #include "ams_backend_mock.h"
@@ -31,6 +32,7 @@
 #include "helix-xml/src/xml/lv_xml.h"
 #include "helix/ui/text_metrics.h"
 #include "panel_widget_size.h"
+#include "src/ui/filament/ui_ams_detail_env_pill.h"
 #include "src/ui/filament/ui_ams_detail_labels.h"
 #include "src/ui/filament/ui_ams_detail_tray.h"
 #include "src/ui/filament/ui_filament_path_internal.h"
@@ -83,7 +85,7 @@ class AmsTrayPanelFixture : public XMLTestFixture {
   public:
     // Each case lays its unit out from nothing: the label rows another case kept are not its.
     AmsTrayPanelFixture() {
-        helix::ui::ams_tray::s_tray.labels_kept_lanes = 0;
+        helix::ui::ams_tray::s_tray.label_rows = {};
     }
     /// A tool changer has no housing, and flat spools stand in none, so build()
     /// finds no tray for either.
@@ -454,8 +456,7 @@ TEST_CASE_METHOD(AmsTrayPanelFixture, "AMS unit with a reading: spools in the bo
     // The pill takes its width from the box's row.
     lv_obj_t* pill = lv_obj_find_by_name(panel_obj_, "env_indicator");
     lv_obj_t* unit = lv_obj_get_parent(container_);
-    CHECK(lv_obj_get_width(container_) <
-          lv_obj_get_content_width(unit) - lv_obj_get_width(pill) + 1);
+    CHECK(lv_obj_get_width(container_) < lv_obj_get_width(unit) - lv_obj_get_width(pill) + 1);
 }
 
 TEST_CASE_METHOD(AmsTrayPanelFixture,
@@ -606,7 +607,7 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     }
     lv_obj_t* row = lv_obj_get_parent(container_);
     lv_area_t rc;
-    lv_obj_get_content_coords(row, &rc);
+    lv_obj_get_coords(row, &rc);
     INFO("unit " << left << ".." << right << " in row " << rc.x1 << ".." << rc.x2);
     CHECK(std::abs((left - rc.x1) - (rc.x2 - right)) <= 4);
 
@@ -1477,12 +1478,17 @@ TEST_CASE_METHOD(LVGLTestFixture,
     REQUIRE(info->units.size() == 1);
     REQUIRE(helix::ui::unit_art_available(*info, 0));
     REQUIRE_FALSE(helix::ui::ams_detail_layout::unit_view_draws_art(*info, 0, 12));
+    // The unit view's row, with the pill floating in it.
+    lv_obj_t* row = lv_obj_create(test_screen());
     AmsDetailWidgets w;
-    w.env_indicator = lv_obj_create(test_screen());
+    w.env_indicator = lv_obj_create(row);
+    lv_obj_set_size(w.env_indicator, 60, 40);
+    lv_obj_set_style_margin_left(w.env_indicator, 2, LV_PART_MAIN);
     lv_obj_set_floating(w.env_indicator, true);
     ams_detail_pre_show_env_indicator(w, 0);
-    CHECK_FALSE(lv_obj_is_floating(w.env_indicator));
-    lv_obj_delete(w.env_indicator);
+    CHECK(lv_obj_is_floating(w.env_indicator));
+    CHECK(lv_obj_get_style_pad_right(row, LV_PART_MAIN) == 60 + 2);
+    lv_obj_delete(row);
     AmsState::instance().set_backend(nullptr);
 }
 
@@ -2014,26 +2020,22 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
 TEST_CASE_METHOD(LVGLTestFixture,
                  "The room kept over a unit for its labels starts over on another screen",
                  "[ams][tray][no-jump]") {
-    namespace at = helix::ui::ams_tray;
+    using helix::ui::ams_detail_layout::LabelRowMemory;
     using helix::ui::ams_detail_layout::reserved_labels_top;
-    at::s_tray.unit_index = 0;
-    at::s_tray.lane_count = 4;
-    at::s_tray.labels_kept_lanes = 0;
+    LabelRowMemory memory;
     int32_t compact = 0, gap = 0;
     {
         // Two rows of 22 px kept at 800x480, as a long material's labels take there.
         helix::test::ScopedGeometry wide(800, 480);
-        reserved_labels_top(200, 2, 22);
+        reserved_labels_top(memory, 0, 4, 200, 2, 22);
     }
     {
         // The same unit at 480x272 keeps its own rows, 15 px tall, not the 800's.
         helix::test::ScopedGeometry small(480, 272);
-        compact = reserved_labels_top(200, 1, 15);
+        compact = reserved_labels_top(memory, 0, 4, 200, 1, 15);
         gap = theme_manager_get_spacing("space_xxs");
     }
     CHECK(compact == 200 - 2 * 15 - gap + 1);
-    at::s_tray.lane_count = 0;
-    at::s_tray.labels_kept_lanes = 0;
 }
 
 TEST_CASE_METHOD(AmsTrayPanelFixture,
@@ -2066,29 +2068,23 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
 
 TEST_CASE("The room kept over a unit for its labels holds every row it has needed",
           "[ams][tray][no-jump]") {
-    namespace at = helix::ui::ams_tray;
+    using helix::ui::ams_detail_layout::LabelRowMemory;
     using helix::ui::ams_detail_layout::reserved_labels_top;
-    at::s_tray.unit_index = 0;
-    at::s_tray.lane_count = 4;
-    at::s_tray.labels_kept_lanes = 0;
+    LabelRowMemory memory;
     const int32_t gap = theme_manager_get_spacing("space_xxs");
     // Two rows of 20 px kept with no label shown, where lanes alternate.
-    const int32_t two = reserved_labels_top(200, 0, 20);
+    const int32_t two = reserved_labels_top(memory, 0, 4, 200, 0, 20);
     CHECK(two == 200 - 2 * 20 - gap + 1);
     // A third row, or a taller one, once needed, is kept as the labels go again.
-    const int32_t three = reserved_labels_top(200, 3, 20);
+    const int32_t three = reserved_labels_top(memory, 0, 4, 200, 3, 20);
     CHECK(three == 200 - 3 * 20 - 2 * gap + 1);
-    CHECK(reserved_labels_top(200, 1, 20) == three);
-    CHECK(reserved_labels_top(200, 0, 24) == 200 - 3 * 24 - 2 * gap + 1);
-    CHECK(reserved_labels_top(200, 2, 20) == 200 - 3 * 24 - 2 * gap + 1);
+    CHECK(reserved_labels_top(memory, 0, 4, 200, 1, 20) == three);
+    CHECK(reserved_labels_top(memory, 0, 4, 200, 0, 24) == 200 - 3 * 24 - 2 * gap + 1);
+    CHECK(reserved_labels_top(memory, 0, 4, 200, 2, 20) == 200 - 3 * 24 - 2 * gap + 1);
     // Another unit starts over.
-    at::s_tray.unit_index = 1;
-    CHECK(reserved_labels_top(200, 0, 20) == two);
+    CHECK(reserved_labels_top(memory, 1, 4, 200, 0, 20) == two);
     // One lane alone alternates nothing: one row.
-    at::s_tray.lane_count = 1;
-    CHECK(reserved_labels_top(200, 0, 20) == 200 - 20 + 1);
-    at::s_tray.lane_count = 0;
-    at::s_tray.labels_kept_lanes = 0;
+    CHECK(reserved_labels_top(memory, 1, 1, 200, 0, 20) == 200 - 20 + 1);
 }
 
 TEST_CASE_METHOD(
@@ -2372,9 +2368,11 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
 TEST_CASE_METHOD(AmsTrayPanelFixture,
                  "AMS unit: on a compact screen, the unit reserves the label rows its short "
                  "labels take",
-                 "[ams][tray][ui_integration][over-lane][short-label]") {
+                 "[ams][tray][ui_integration][over-lane][short-label][slow]") {
     // Four "Silk PLA" lanes at 480x272 stand in one row of "PLA": the row laid out for them
-    // reserves that one row, not the two the whole names would take.
+    // reserves that one row, not the two the whole names would take. The row settles: the
+    // environment pill floats over it, so where the pill stands never moves the unit.
+    helix::test::LvglAssertCount asserts;
     helix::test::ScopedGeometry geometry(480, 272);
     build("passive", 4);
     for (int i = 0; i < 4; ++i)
@@ -2389,6 +2387,30 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
         ams_detail_create_slots(w, slots, kAmsDetailMaxSlots, -1, nullptr, nullptr);
     REQUIRE(made.slot_count == 4);
     CHECK(made.layout.label_rows == 1);
+
+    // Wherever the pill stands, lifted clear of the bypass or not, the unit and the canvas
+    // under it keep their places.
+    lv_obj_t* pill = lv_obj_find_by_name(panel_obj_, "env_indicator");
+    lv_obj_t* canvas = lv_obj_find_by_name(panel_obj_, "path_canvas");
+    REQUIRE(pill != nullptr);
+    REQUIRE(canvas != nullptr);
+    REQUIRE_FALSE(lv_obj_is_hidden(pill));
+    auto& plan = helix::ui::ams_tray::s_tray.env_pill;
+    REQUIRE(plan.valid);
+    process_lvgl(20);
+    lv_obj_update_layout(test_screen());
+    lv_area_t unit_before, unit_after, before, after;
+    lv_obj_get_coords(w.root, &unit_before);
+    lv_obj_get_coords(canvas, &before);
+    plan.y += 60;
+    helix::ui::ams_detail_layout::update_env_pill();
+    process_lvgl(20);
+    lv_obj_update_layout(test_screen());
+    lv_obj_get_coords(w.root, &unit_after);
+    lv_obj_get_coords(canvas, &after);
+    CHECK(unit_after.y2 == unit_before.y2);
+    CHECK(after.y1 == before.y1);
+    CHECK(asserts.count() == 0);
 }
 
 TEST_CASE_METHOD(AmsTrayPanelFixture,

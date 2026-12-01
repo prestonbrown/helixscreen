@@ -4,6 +4,8 @@
 #pragma once
 
 #include "ui_ams_detail.h"
+#include "ui_ams_detail_env_pill.h"
+#include "ui_ams_detail_labels.h"
 #include "ui_widget_ref.h"
 
 #include "ams_tray_projection.h"
@@ -70,22 +72,12 @@ struct TrayState {
     helix::ui::WidgetRef labels_layer;
     // The rest of the unit view the tray was laid out in, to lay it out again in place.
     helix::ui::WidgetRef slot_grid, slot_tray, badge_layer, env_indicator;
-    // How far the environment pill stands raised over its place to clear the bypass spool.
-    int32_t env_pill_lift = 0;
-    // The rows kept over a drawn unit for its labels (reserved_labels_top()), for the unit, lane
-    // count and screen size they were kept for: rows measured on another screen are not this one's.
-    int labels_kept_unit = 0;
-    int labels_kept_lanes = 0;
-    int32_t labels_kept_screen_w = 0;
-    int32_t labels_kept_screen_h = 0;
-    int label_rows_kept = 0;
-    int32_t label_row_h_kept = 0;
-    // Over a drawn unit, the environment pill's offset at its place by the unit's foot, where it
-    // stands when no room above the last lane holds it (ams_detail_layout::settle_env_pill()).
-    bool env_pill_home_valid = false;
-    int32_t env_pill_home_dx = 0;
-    int32_t env_pill_home_dy = 0;
-    int32_t env_pill_home_h = 0; // its height when that place was found: it grows from its foot
+    // Where the environment pill stands against the unit (ams_detail_layout::update_env_pill()),
+    // and the path canvas whose bypass spool it keeps clear of.
+    ams_detail_layout::EnvPillPlan env_pill;
+    helix::ui::WidgetRef path_canvas;
+    // The label rows kept over a drawn unit (ams_detail_layout::reserved_labels_top()).
+    ams_detail_layout::LabelRowMemory label_rows;
     float label_x[kAmsDetailMaxSlots] = {};
     float tick_end_y[kAmsDetailMaxSlots] = {};
     int32_t label_bottom = 0;

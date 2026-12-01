@@ -1326,11 +1326,15 @@ drawing is `src/ui/filament/ui_ams_detail.cpp`.
   their own height (`ams_sidebar.xml` binds its height: full in landscape, content in
   portrait).
 - **Environment pill.** `ams_env_pill.xml` (instance `env_indicator` in
-  `ams_unit_detail.xml`) is a flex sibling of the slot container, so it takes its width
-  from the unit's row: the box narrows to make room and box and pill centre as one.
-  `ams_detail_update_tray()` stands it against the box's right end
-  (`tray::pill_left_x`, the back-right corner) at the box's height, unit top to front
-  bottom. It holds two rows, a thermometer beside the temperature over a droplet beside
+  `ams_unit_detail.xml`) floats over the unit view, so where it stands never sizes the
+  row (the row's height feeding the pill's place would never settle). Beside a unit with
+  no drawing the row keeps its width as right padding: the box narrows to make room and
+  box and pill centre as one. `ams_detail_update_tray()` records a plan
+  (`EnvPillPlan`: against the box's right end, `tray::pill_left_x`, at the box's height,
+  unit top to front bottom; under a drawn unit, its bottom right corner), and
+  `update_env_pill()` (`src/ui/filament/ui_ams_detail_env_pill.cpp`) is its one writer:
+  it places the pill from the plan, the labels and the bypass spool's room through the
+  pure `env_pill_spot()`. It holds two rows, a thermometer beside the temperature over a droplet beside
   the humidity (colour-coded by the material comfort range); the box is too short at
   the small sizes to stack each icon over its value. While the unit dries the
   temperature row turns to the heat icon and the dryer's short status (time left) in the

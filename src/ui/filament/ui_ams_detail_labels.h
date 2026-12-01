@@ -71,68 +71,32 @@ int32_t place_unit_labels();
 void place_tool_badges();
 /// A lane's spool changed what it shows: the labels and the art's marks follow.
 void unit_view_lane_changed(void* user);
-/// How far the environment pill at @p pill must rise to stand @p gap clear above @p keep_out
-/// standing below it, where the two overlap, each side grown by @p gap: never past @p top, and
-/// 0 where they do not overlap or @p keep_out stands higher than the pill.
-int32_t env_pill_lift(const lv_area_t& pill, const lv_area_t& keep_out, int32_t gap, int32_t top);
-
-/// The room the environment pill takes over a drawn unit: the labels' row, right-justified.
-struct EnvPillRoom {
-    lv_area_t view{}; ///< what shows of the unit view: the pill stands wholly inside it
-    int32_t gap = 0;  ///< the pill keeps this far from all of them
-    const lv_area_t* keep_out = nullptr; ///< labels' texts and leaders, @p keep_out_n of them
-    int keep_out_n = 0;
+/// The label rows kept over a drawn unit, for the unit, lane count and screen size they were
+/// kept for: rows measured on another screen are not this one's.
+struct LabelRowMemory {
+    int unit = 0;
+    int lanes = 0;
+    int32_t screen_w = 0;
+    int32_t screen_h = 0;
+    int rows = 0;
+    int32_t row_h = 0;
 };
 
-/// Where the environment pill @p w by @p h stands over a drawn unit: in the labels' row, its
-/// right edge a gap inside @p room.view's, its bottom a gap above the unit's highest point in the
-/// view (@p unit_top(x1, x2) over the view's columns, INT32_MAX where it draws nothing), so no
-/// label coming or going moves it. Too tall for that room, it comes down from the view's top
-/// onto the unit's top corner by up to half its height. It stays wholly inside @p room.view and
-/// a gap clear of every keep-out. False, @p out untouched, where the view is too narrow for it,
-/// the unit draws nothing, it would come down further, or a keep-out stands in its way.
-template <typename UnitTop>
-bool env_pill_over_unit(int32_t w, int32_t h, const EnvPillRoom& room, UnitTop unit_top,
-                        lv_area_t& out) {
-    // A gap clear of something is @p room.gap pixels between the two.
-    const int32_t x2 = room.view.x2 - room.gap;
-    const int32_t x1 = x2 - w + 1;
-    if (w <= 0 || h <= 0 || x1 < room.view.x1)
-        return false;
-    const int32_t under = unit_top(room.view.x1, room.view.x2);
-    if (under == INT32_MAX)
-        return false;
-    const int32_t above = std::min(room.view.y2, under - room.gap - 1);
-    const int32_t y2 = std::max(above, room.view.y1 + h - 1);
-    if (y2 > std::min(room.view.y2, above + h / 2))
-        return false;
-    const lv_area_t spot{x1, y2 - h + 1, x2, y2};
-    for (int i = 0; i < room.keep_out_n; ++i) {
-        const lv_area_t& k = room.keep_out[i];
-        if (k.x1 - room.gap <= spot.x2 && k.x2 + room.gap >= spot.x1 &&
-            k.y1 - room.gap <= spot.y2 && k.y2 + room.gap >= spot.y1)
-            return false;
-    }
-    out = spot;
-    return true;
-}
-
-/// The top of the room kept over the drawn unit for its labels, their nearest row's bottom at
-/// @p label_bottom: every row its labels have needed since the unit and its lane count were laid
-/// out on this screen (two at least where its lanes alternate; @p rows_shown now), each as tall
-/// as the tallest it has been (@p row_h now). Kept whichever lanes show a label, so none moves the
-/// unit; a new unit, lane count or screen size starts over.
-int32_t reserved_labels_top(int32_t label_bottom, int rows_shown, int32_t row_h);
+/// The top of the room kept over drawn unit @p unit's @p lanes labels, their nearest row's
+/// bottom at @p label_bottom: every row its labels have needed since @p memory was kept for that
+/// unit, lane count and screen (two at least where its lanes alternate; @p rows_shown now), each
+/// as tall as the tallest it has been (@p row_h now). Kept whichever lanes show a label, so none
+/// moves the unit; a new unit, lane count or screen size starts @p memory over.
+int32_t reserved_labels_top(LabelRowMemory& memory, int unit, int lanes, int32_t label_bottom,
+                            int rows_shown, int32_t row_h);
 
 /// What shows of @p obj: its box cut to every clipping ancestor's (one without
 /// LV_OBJ_FLAG_OVERFLOW_VISIBLE) up to the view's column. False where nothing of it shows.
 bool shown_area(lv_obj_t* obj, lv_area_t& out);
 
-/// Stands the environment pill over a drawn unit where env_pill_over_unit() finds it room in the
-/// labels' row, right-justified, else at its place by the unit's foot. Run
-/// whenever the labels over the unit move.
-void settle_env_pill();
-/// LV_EVENT_SIZE_CHANGED on the environment pill: settles it again once the layout is done.
-void env_pill_resized_cb(lv_event_t* e);
+/// The column of the unit view @p from stands in.
+lv_obj_t* view_column(lv_obj_t* from);
+/// How wide @p label's text shows.
+int32_t shown_text_width(lv_obj_t* label);
 
 } // namespace helix::ui::ams_detail_layout
