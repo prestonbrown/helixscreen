@@ -68,3 +68,43 @@ TEST_CASE("AFC current lane path follows its own extruder's toolhead sensor",
         CHECK(helper.get_filament_segment() == PathSegment::LANE);
     }
 }
+
+// Two heads, the lane's own clear and another loaded, the loaded one parsed
+// last. Each decision reads the head it is about, not the last frame.
+TEST_CASE("AFC toolhead decisions read the head they are about",
+          "[ams][afc][multi_extruder][recovery]") {
+    AmsBackendAfcTestHelper helper;
+    helper.initialize_test_lanes_with_slots(2);
+    helper.set_running(true);
+    helper.feed_afc_state({{"extruders", {"extruder", "extruder1"}}});
+    helper.feed_afc_stepper("lane1", {{"extruder", "extruder"}});
+    helper.feed_afc_stepper("lane2", {{"extruder", "extruder1"}});
+
+    SECTION("recovery for a lane at an empty head ejects it rather than unloading") {
+        helper.feed_afc_extruder("extruder", {{"tool_start_status", false}});
+        helper.feed_afc_extruder("extruder1", {{"tool_start_status", true}});
+        helper.set_current_lane("lane1");
+        helper.feed_afc_state({{"error_state", true},
+                               {"current_state", "Error"},
+                               {"message", {{"message", "Lane 1 jammed"}, {"type", "error"}}}});
+
+        const auto event = helper.current_error();
+        REQUIRE(event.has_value());
+        std::vector<std::string> gcodes;
+        for (const auto& action : event->recovery_actions)
+            gcodes.push_back(action.gcode);
+        CHECK(std::find(gcodes.begin(), gcodes.end(), "LANE_UNLOAD LANE=lane1") != gcodes.end());
+        CHECK(std::find(gcodes.begin(), gcodes.end(), "TOOL_UNLOAD") == gcodes.end());
+    }
+    SECTION("a lane reset is refused while any head holds filament") {
+        helper.set_lane_hub_routing("lane1", "Turtle_1");
+        helper.set_hub_sensor("Turtle_1", true);
+        helper.set_active_load_lane("lane1");
+        helper.set_lane_load_sensor(0, true);
+        REQUIRE(helper.can_recover_lane_position(0));
+
+        helper.feed_afc_extruder("extruder", {{"tool_start_status", true}});
+        helper.feed_afc_extruder("extruder1", {{"tool_start_status", false}});
+        CHECK_FALSE(helper.can_recover_lane_position(0));
+    }
+}

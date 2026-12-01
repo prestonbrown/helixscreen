@@ -114,8 +114,7 @@ struct AfcToolState {
  * and extruder_obj.lane_loaded together, and set_unloaded() clears them
  * together, so the pairing is atomic upstream.
  *
- * Kept per extruder rather than folded into the single tool_start_sensor_ /
- * tool_end_sensor_ pair because a toolchanger has one set per toolhead, and
+ * Kept per extruder because a toolchanger has one set per toolhead, and
  * attribution is only meaningful alongside the sensors it attributes.
  */
 struct AfcExtruderSensors {
@@ -1259,15 +1258,18 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
      * @brief Compute filament segment from sensor states (no locking)
      *
      * Internal helper called from locked contexts to avoid deadlock.
-     * Uses slots_ sensors, hub_sensors_, and the current lane's extruder sensors
-     * (tool_start_sensor_ / tool_end_sensor_ when that extruder is unknown).
+     * Uses slots_ sensors, hub_sensors_, and the toolhead sensors of the head
+     * the current lane feeds (extruder_sensors_for_lane_unlocked()).
      *
      * @return PathSegment indicating filament position
      */
     [[nodiscard]] PathSegment compute_filament_segment_unlocked() const;
 
-    /// Toolhead sensors of the extruder @p lane_name feeds, or nullptr when the
-    /// lane names no extruder or that extruder has not reported. Caller holds mutex_.
+    /// Toolhead sensors of the head @p lane_name runs through: the extruder the
+    /// lane feeds; else (no lane, or one naming no extruder) the head on the
+    /// carriage; else the only head of a single-extruder machine. nullptr when
+    /// several heads exist and none is attributable, or none has reported.
+    /// Every per-head toolhead decision goes through here. Caller holds mutex_.
     [[nodiscard]] const AfcExtruderSensors*
     extruder_sensors_for_lane_unlocked(const std::string& lane_name) const;
 
@@ -1478,13 +1480,10 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// need follow. Main thread.
     ::ObserverGuard print_lifecycle_observer_;
     static constexpr std::chrono::milliseconds kHubStrandHold{2000};
-    bool tool_start_sensor_{false}; ///< Toolhead entry sensor
-    bool tool_end_sensor_{false};   ///< Toolhead exit/nozzle sensor
-
     /// Per-extruder toolhead sensors + the lane each names as loaded, keyed by
-    /// AFC_extruder name. tool_start_sensor_ / tool_end_sensor_ above stay as
-    /// the whole-system view every other caller wants; this map is what lets
-    /// slot_has_filament_at_toolhead() answer per lane.
+    /// AFC_extruder name. The only record of the toolhead sensors: a decision
+    /// about one head reads it through extruder_sensors_for_lane_unlocked(), a
+    /// machine-wide one through toolhead_sensor_reads_locked().
     std::unordered_map<std::string, AfcExtruderSensors> extruder_sensors_;
 
     /// Lane AFC currently names as active, verbatim from AFC.current_load or
