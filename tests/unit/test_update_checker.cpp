@@ -2457,6 +2457,8 @@ TEST_CASE("A reconnect during the restart hold keeps the sentinel of a successfu
             checker.settle_sentinel_after_connect(client);
         });
         UpdateCheckerTestAccess::set_status_hold_ms(checker, 0, 0);
+        // This child runs no main loop, so the worker's own restart is the one that fires.
+        UpdateCheckerTestAccess::set_restart_marshal_timeout_ms(checker, 0);
         UpdateCheckerTestAccess::do_install(checker, tarball);
         // The legacy sentinel lands at its configured path, never the host's /tmp.
         _exit(access(sentinel.c_str(), F_OK) != 0 ? 1 : access(legacy.c_str(), F_OK) != 0 ? 2 : 0);
