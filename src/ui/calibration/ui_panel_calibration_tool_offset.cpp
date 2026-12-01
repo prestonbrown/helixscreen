@@ -741,9 +741,7 @@ void follow_prompt_run(cal::ProgressEvent::Kind kind) {
         prompt_run_hold().release();
         break;
     case cal::ProgressEvent::Kind::Ended:
-        // A backend stopping may end the run off the main thread.
-        helix::ui::queue_update("ToolOffsetCal::prompt_run_ended",
-                                [] { prompt_run_hold().release(); });
+        prompt_run_hold().release();
         break;
     case cal::ProgressEvent::Kind::Refused:
     case cal::ProgressEvent::Kind::Results:

@@ -2,6 +2,7 @@
 
 #include "tool_offset_calibration.h"
 
+#include "core/update_queue.h"
 #include "indx_contract.h"
 #include "printer_discovery.h"
 #include "toolchanger_addon.h"
@@ -348,11 +349,18 @@ void end_progress_run() {
     const bool was_active = run.active;
     run.active = false;
     abandon_summary("ended with the run");
-    if (was_active && progress_sink()) {
-        ProgressEvent event;
-        event.kind = ProgressEvent::Kind::Ended;
-        progress_sink()(event);
+    if (!was_active) {
+        return;
     }
+    // A backend stopping may end the run off the main thread; the sink hears it
+    // on the main thread, as it hears every other event.
+    helix::ui::queue_update("ToolOffsetCal::progress_run_ended", [] {
+        if (progress_sink()) {
+            ProgressEvent event;
+            event.kind = ProgressEvent::Kind::Ended;
+            progress_sink()(event);
+        }
+    });
 }
 
 Procedure resolve_procedure(const PrinterDiscovery& hw) {

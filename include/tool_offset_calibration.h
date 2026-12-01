@@ -120,8 +120,7 @@ struct ProgressEvent {
         Complete, ///< Every offset is written
         Refused,  ///< The macro declined to run ("Nothing was done"); `text` says why
         Results,  ///< After Complete: every head's stored offset, in `offsets`
-        Ended,    ///< A run in progress cannot still be going (end_progress_run());
-                  ///< may arrive off the main thread
+        Ended,    ///< A run in progress cannot still be going (end_progress_run())
     };
     Kind kind = Kind::Started;
     int tool = -1;        ///< The head, or -1 for the station and for Complete
@@ -162,7 +161,8 @@ bool report_progress_line(const std::string& line, std::chrono::steady_clock::ti
                                                        std::chrono::steady_clock::now());
 
 /// The run cannot still be going (Klippy left ready, the connection dropped).
-/// A run that was in progress reaches the sink as Ended.
+/// A run that was in progress reaches the sink as Ended, posted to the main
+/// thread.
 void end_progress_run();
 
 /// The procedure the Tool Offsets entry runs on this printer.
