@@ -1557,7 +1557,7 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
 
 TEST_CASE_METHOD(AmsTrayPanelFixture,
                  "AMS unit art: the path below gets the height its stack needs, the head on screen",
-                 "[ams][tray][ui_integration][unit-art][art-fit]") {
+                 "[ams][tray][ui_integration][unit-art][art-fit][slow]") {
     // Screens, and the panel area each gives the AMS panel: short enough that the drawing,
     // at the size its width gives it, leaves its path too little room.
     const int size = GENERATE(range(0, kHostSizes));
@@ -1778,7 +1778,7 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
 
 TEST_CASE_METHOD(AmsTrayPanelFixture,
                  "AMS unit with baked art: the art stands in for the tray, lanes leave its foot",
-                 "[ams][tray][ui_integration][unit-art]") {
+                 "[ams][tray][ui_integration][unit-art][slow]") {
     unit_name_ = "ACE 1";
     build("passive", 4, /*tool_changer=*/false, /*ace=*/true);
     lv_obj_t* art = lv_obj_find_by_name(container_, "unit_view_art");
@@ -1927,7 +1927,7 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
 
 TEST_CASE_METHOD(AmsTrayPanelFixture,
                  "AMS unit view: the environment pill holds its place as the bypass comes and goes",
-                 "[ams][tray][ui_integration][bypass][no-jump]") {
+                 "[ams][tray][ui_integration][bypass][no-jump][slow]") {
     const bool flat = GENERATE(true, false);
     const int size = GENERATE(range(0, kHostSizes));
     CAPTURE(flat, size);
@@ -1970,7 +1970,7 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
 TEST_CASE_METHOD(AmsTrayPanelFixture,
                  "AMS unit view: the environment pill stands right-justified in the labels' row, "
                  "one label or four",
-                 "[ams][tray][ui_integration][no-jump]") {
+                 "[ams][tray][ui_integration][no-jump][slow]") {
     // 800x480 and 480x272, the sizes with room in the row over an ACE for it.
     const int size = GENERATE(1, 3);
     CAPTURE(size);
@@ -2124,7 +2124,7 @@ TEST_CASE_METHOD(
     AmsTrayPanelFixture,
     "AMS unit art: a pill at the drawing's foot rises clear of the bypass spool and its "
     "label",
-    "[ams][tray][ui_integration][unit-art][bypass]") {
+    "[ams][tray][ui_integration][unit-art][bypass][slow]") {
     const int size = GENERATE(range(0, kHostSizes));
     CAPTURE(size);
     host_at(size);
@@ -2185,7 +2185,7 @@ bool same_area(const lv_area_t& a, const lv_area_t& b) {
 TEST_CASE_METHOD(AmsTrayPanelFixture,
                  "AMS unit with baked art: the unit view holds still as lanes fill, load and the "
                  "bypass comes and goes",
-                 "[ams][tray][ui_integration][unit-art][no-jump]") {
+                 "[ams][tray][ui_integration][unit-art][no-jump][slow]") {
     // The landscape screens: a portrait column scrolls in its viewport as the sidebar under it
     // grows.
     const int size = GENERATE(1, 2, 3);
