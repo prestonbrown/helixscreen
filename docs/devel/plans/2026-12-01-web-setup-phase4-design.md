@@ -137,6 +137,22 @@ Threat check:
 | Validation before anything is stored? | The file is parsed with the app's own theme parser and must contain a sound before it is moved into `sounds/`; until then it is only `<name>.json.part`, which the theme scan ignores (it lists `*.json`). A name that would shadow a shipped theme, or replace a user theme, is refused: nothing the device has is overwritten. |
 | Exact revert? | An upload adds a file that did not exist: deleting it is the exact revert. A delete is reverted by uploading the same file again; the page offers the file's download before it deletes, and the active theme cannot be deleted, so a delete never changes what the device plays. |
 
+**Connections, and a known limit.** The server holds at most 24 connections
+(`setMaxWorkerConnectionNum`), so a flood of them pins at most 24 bodies at their header-stage
+caps, and a connection that sends and receives nothing for 10 s is closed (libhv's keep-alive
+timer, `ScreenServerConfig::idle_timeout_ms`): an idle keep-alive socket, or a client gone
+silent mid-headers or mid-body, gives its slot back within that. `stream.mjpg` is exempt, since a
+still screen writes nothing to it.
+
+Known limit, out of scope: there is no per-address cap. A client that keeps dripping a byte
+every few seconds resets the idle timer, and 24 such sockets from one host can hold every slot,
+locking out stream viewers, `/touch`, `/pair` and Web Setup until it stops. A per-address cap
+needs a libhv patch: `on_accept` is the only place a connection is seen before a request, and it
+has no hook. It would apply on the LAN port only: behind nginx every connection comes from
+127.0.0.1, so a per-address cap there would cap everyone together (nginx's own limits are the
+place for it). Decision (2026-12-01): no libhv patch; the 24-connection cap and the idle
+timeout are the mitigation, and an attacker must already be on the LAN.
+
 ## Slice 4: read-only history
 
 `GET setup/api/history` answers, from the UI thread:
