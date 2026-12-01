@@ -378,12 +378,12 @@ def test_a_capped_run_ends_on_a_summary_naming_what_it_never_reached(tmp_path, g
         assert "VERDICT: INCOMPLETE" in tail, r.stdout
         assert "2 file(s) UNEXAMINED: --max-minutes 0.1 reached" in tail, r.stdout
         return
-    r = _mutate(work, "--base", base, "--max-minutes", "0.1")
+    r = _mutate(work, "--base", base, "--max-minutes", "0.05")
     # The survivor decides the exit; the summary still says the run stopped short.
     assert r.returncode == 1, r.stdout
     assert "src/feature.cpp:1" in r.stdout[r.stdout.index("FAIL: 1 hunk(s) survived"):]
     tail = r.stdout[r.stdout.rindex("=" * 68):]
-    assert "1 hunk(s) UNEXAMINED: --max-minutes 0.1 reached" in tail, r.stdout
+    assert "1 hunk(s) UNEXAMINED: --max-minutes 0.05 reached" in tail, r.stdout
     assert "1 hunk(s) SURVIVED above" in tail, r.stdout
 
 
@@ -913,9 +913,9 @@ def test_a_hung_shard_is_measured_against_its_own_baseline(tmp_path):
 
 
 def test_the_baseline_records_each_shard_and_orders_the_next_run(tmp_path):
-    # Two seconds apart: on a loaded host a process can take over a second
+    # One second apart: on a loaded host a process can take over a second
     # just to start, which would reorder shards spaced closer.
-    exe = _shard_bin(tmp_path, 'sleep "$((i * 2))"\n'
+    exe = _shard_bin(tmp_path, 'sleep "$((i))"\n'
                                'echo "All tests passed (1 assertion in 1 test case)"\n')
     plan = md.Catch2Plan(3, 1)
     state, _, _ = md.run_catch2(tmp_path, exe, '[x]', plan, open(os.devnull, 'w'))
@@ -1290,7 +1290,7 @@ def test_max_minutes_in_a_parallel_run_names_every_hunk_it_did_not_finish(tmp_pa
     t0 = time.monotonic()
     r = subprocess.run(
         [sys.executable, "scripts/mutate_diff.py", "--base", base, "--shards", "1",
-         "--workers", "2", "--max-minutes", "0.1", "--log", str(work / "mutate.log"),
+         "--workers", "2", "--max-minutes", "0.05", "--log", str(work / "mutate.log"),
          "--only", "src/f"],
         cwd=work, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         timeout=120, env=PARALLEL_ENV)
@@ -2266,7 +2266,7 @@ if [ ! -e {tmp_path}/once ]; then
 fi
 exec sleep 30
 """)
-    suites.catch2.limits = {0: 3}
+    suites.catch2.limits = {0: 2}
     state, why = suites.run("catch2")
     assert state == md.INCONCLUSIVE, why
     assert suites.catch2.flaky == set()
