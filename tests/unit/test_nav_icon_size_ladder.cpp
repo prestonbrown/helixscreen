@@ -77,28 +77,41 @@ TEST_CASE("nav active icon renders larger than the inactive icon", "[theme][navb
 }
 
 // The Settings update dot is positioned from the button center, so it has to move
-// out with the active glyph: at micro the 32px gear reaches radius 16 and a 12px
-// offset puts the 8px dot on its rim. The dot must also stay inside the 42px strip
-// (half width 21).
+// out with the active glyph: a fixed offset lands on the rim of a larger gear. At
+// every breakpoint the dot's nearest corner must lie outside the active face's
+// circle and its far edge inside the nav strip.
 TEST_CASE("nav update dot clears the active glyph and stays in the strip", "[theme][navbar]") {
+    struct Geometry {
+        const char* suffix;
+        int hor_res;
+        int ver_res;
+    };
+    const Geometry kGeometries[] = {{"_micro", 480, 272},    {"_tiny", 480, 320},
+                                    {"_small", 480, 400},    {"_medium", 800, 480},
+                                    {"_large", 1024, 600},   {"_xlarge", 1280, 720},
+                                    {"_xxlarge", 1920, 1080}};
     constexpr int kDotHalf = 4;
-    for (const char* suffix : kSuffixes) {
-        auto strings = theme_manager_parse_all_xml_for_suffix("ui_xml", "string", suffix);
-        const std::string active = lookup(strings, "icon_size_nav_active");
+    for (const auto& g : kGeometries) {
+        auto strings = theme_manager_parse_all_xml_for_suffix("ui_xml", "string", g.suffix);
+        const std::string nav_suffix = helix::nav_width_suffix(g.hor_res, g.ver_res);
+        auto nav = theme_manager_parse_all_xml_for_suffix("ui_xml", "px", nav_suffix.c_str());
+
+        const int glyph_radius = face_px(strings, lookup(strings, "icon_size_nav_active")) / 2;
         const int dx = std::atoi(lookup(strings, "nav_update_dot_x").c_str());
         const int dy = -std::atoi(lookup(strings, "nav_update_dot_y").c_str());
-        INFO("suffix=" << suffix << " dx=" << dx << " dy=" << dy);
+        const int strip_half = std::atoi(lookup(nav, "nav_width").c_str()) / 2;
+        INFO("suffix=" << g.suffix << " dx=" << dx << " dy=" << dy
+                       << " glyph_radius=" << glyph_radius << " strip_half=" << strip_half);
+        REQUIRE(glyph_radius > 0);
+        REQUIRE(strip_half > 0);
         REQUIRE(dx > 0);
         REQUIRE(dy > 0);
-        if (std::string(suffix) == "_micro") {
-            const int glyph_radius = face_px(strings, active) / 2;
-            REQUIRE(dx >= glyph_radius + 1);
-            REQUIRE(dy >= glyph_radius + 1);
-            REQUIRE(dx + kDotHalf <= 21);
-        } else {
-            REQUIRE(dx == 12);
-            REQUIRE(dy == 12);
-        }
+
+        const double near_x = dx - kDotHalf;
+        const double near_y = dy - kDotHalf;
+        REQUIRE(near_x * near_x + near_y * near_y >=
+                double(glyph_radius + 1) * double(glyph_radius + 1));
+        REQUIRE(dx + kDotHalf <= strip_half);
     }
 }
 

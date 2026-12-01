@@ -28,22 +28,23 @@
     <string name="icon_size_nav_active_xlarge" value="lg"/>
     <string name="icon_size_nav_active_xxlarge" value="lg"/>
     <!-- Settings update dot offset from the button center (x right, y up as a
-         negative). 12 clears a 24px glyph's rim; micro's 32px active glyph reaches
-         radius 16, so the dot moves out to the corner of the 42px strip. -->
+         negative). The 8px dot's nearest corner, (d-4, d-4), lies at least 1px
+         outside the active glyph's face radius, and its far edge stays inside the
+         nav strip. test_nav_icon_size_ladder.cpp enforces both. -->
     <string name="nav_update_dot_x_micro" value="17"/>
     <string name="nav_update_dot_y_micro" value="-17"/>
-    <string name="nav_update_dot_x_tiny" value="12"/>
-    <string name="nav_update_dot_y_tiny" value="-12"/>
-    <string name="nav_update_dot_x_small" value="12"/>
-    <string name="nav_update_dot_y_small" value="-12"/>
-    <string name="nav_update_dot_x_medium" value="12"/>
-    <string name="nav_update_dot_y_medium" value="-12"/>
-    <string name="nav_update_dot_x_large" value="12"/>
-    <string name="nav_update_dot_y_large" value="-12"/>
-    <string name="nav_update_dot_x_xlarge" value="12"/>
-    <string name="nav_update_dot_y_xlarge" value="-12"/>
-    <string name="nav_update_dot_x_xxlarge" value="12"/>
-    <string name="nav_update_dot_y_xxlarge" value="-12"/>
+    <string name="nav_update_dot_x_tiny" value="17"/>
+    <string name="nav_update_dot_y_tiny" value="-17"/>
+    <string name="nav_update_dot_x_small" value="17"/>
+    <string name="nav_update_dot_y_small" value="-17"/>
+    <string name="nav_update_dot_x_medium" value="22"/>
+    <string name="nav_update_dot_y_medium" value="-22"/>
+    <string name="nav_update_dot_x_large" value="22"/>
+    <string name="nav_update_dot_y_large" value="-22"/>
+    <string name="nav_update_dot_x_xlarge" value="28"/>
+    <string name="nav_update_dot_y_xlarge" value="-28"/>
+    <string name="nav_update_dot_x_xxlarge" value="33"/>
+    <string name="nav_update_dot_y_xxlarge" value="-33"/>
 
     <string name="icon_size_nav_inactive_micro" value="md"/>
     <string name="icon_size_nav_inactive_tiny" value="sm"/>
