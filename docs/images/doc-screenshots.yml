@@ -504,8 +504,8 @@ images:
     recapture: start the app with --test, turn on Settings > Connection > Screen Sharing > Share Screen, open http://127.0.0.1:7130/setup/ at 1400x900, pair, edit, Apply
   - path: docs/images/user/screen-sharing-pair.png
     kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    source: the screen page (assets/remote_screen/index.html) in headless Chrome at 1100x700, after a tap on the picture raised the pairing prompt
+    recapture: run the app with --test, open Settings > Connection > Screen Sharing and turn on Share Screen, Allow Remote Control and Require Pairing Code (ctl click row_remote_screen, row_remote_control, row_remote_pairing_required); open http://127.0.0.1:7130/ in a fresh headless Chrome profile at 1100x700, click the middle of the picture, and screenshot the page
   - path: docs/images/user/screen-sharing-settings.png
     kind: manual
     source: captured by hand before the manifest existed

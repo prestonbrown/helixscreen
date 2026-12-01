@@ -3,6 +3,7 @@
 
 #include "remote_screen_control.h"
 
+#include "core/secret_compare.h"
 #include "core/text_io.h"
 #include "random_bytes.h"
 
@@ -255,21 +256,6 @@ void PairingStore::rotate_code_locked() {
     }
 }
 
-namespace {
-/// Every byte compared, so timing says nothing about how much of a secret matched.
-/// The length is not secret (codes and tokens have fixed lengths).
-bool equal_secret(const std::string& a, const std::string& b) {
-    if (a.size() != b.size()) {
-        return false;
-    }
-    unsigned char diff = 0;
-    for (size_t i = 0; i < a.size(); ++i) {
-        diff |= static_cast<unsigned char>(a[i] ^ b[i]);
-    }
-    return diff == 0;
-}
-} // namespace
-
 PairingStore::PairResult PairingStore::try_pair(const std::string& code, std::string& token_out) {
     std::lock_guard<std::mutex> lock(mutex_);
     const auto t = now();
@@ -280,7 +266,7 @@ PairingStore::PairResult PairingStore::try_pair(const std::string& code, std::st
     if (static_cast<int>(recent_failures_.size()) >= kPairAttemptsPerWindow) {
         return PairResult::RateLimited;
     }
-    if (!equal_secret(code, code_)) {
+    if (!secret_equal(code, code_)) {
         recent_failures_.push_back(t);
         if (++total_failures_ >= kPairFailuresBeforeRotate) {
             spdlog::warn("[RemoteScreen] {} wrong pairing codes; the code has been changed",
@@ -308,7 +294,7 @@ bool PairingStore::is_paired(const std::string& token) {
     }
     std::lock_guard<std::mutex> lock(mutex_);
     for (auto it = tokens_.begin(); it != tokens_.end(); ++it) {
-        if (equal_secret(*it, token)) {
+        if (secret_equal(*it, token)) {
             if (std::next(it) != tokens_.end()) {
                 std::string used = *it;
                 tokens_.erase(it);
@@ -326,7 +312,7 @@ bool PairingStore::holds(const std::string& token) const {
     }
     std::lock_guard<std::mutex> lock(mutex_);
     return std::any_of(tokens_.begin(), tokens_.end(),
-                       [&token](const std::string& t) { return equal_secret(t, token); });
+                       [&token](const std::string& t) { return secret_equal(t, token); });
 }
 
 bool PairingStore::revoke(const std::string& token) {
@@ -335,7 +321,7 @@ bool PairingStore::revoke(const std::string& token) {
     }
     std::lock_guard<std::mutex> lock(mutex_);
     const auto it = std::find_if(tokens_.begin(), tokens_.end(),
-                                 [&token](const std::string& t) { return equal_secret(t, token); });
+                                 [&token](const std::string& t) { return secret_equal(t, token); });
     if (it == tokens_.end()) {
         return false;
     }
