@@ -990,18 +990,15 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     lv_obj_get_coords(right, &ra);
     CHECK(ra.y1 >= ca.y2);
     CHECK(lv_area_get_width(&ra) == lv_obj_get_width(panel_obj_));
-    // The tube run is capped rather than grown to fill, and the toolhead is drawn
-    // whole inside it. The cap's value is resolved when the panel's XML registers,
-    // which in this binary may be at another tier, so only the shape is pinned;
-    // the no-scroll budget is measured on the running app (ctl geom).
+    // The tube run fills the height the sidebar leaves, the unit sized down to fit, and the
+    // toolhead is drawn whole inside it; the sidebar stands at its own height below the
+    // diagram, and nothing scrolls.
     lv_obj_t* path = lv_obj_find_by_name(panel_obj_, "path_container");
     REQUIRE(path != nullptr);
-    CHECK(lv_obj_get_style_flex_grow(path, LV_PART_MAIN) == 0);
-    CHECK(lv_obj_get_style_height(path, LV_PART_MAIN) > 0);
-    // The sidebar stands at its own height below the diagram, in a panel that scrolls to it.
+    CHECK(lv_obj_get_style_flex_grow(path, LV_PART_MAIN) == 1);
     CHECK(lv_obj_get_style_flex_grow(right, LV_PART_MAIN) == 0);
-    CHECK(lv_obj_is_scrollable(panel_obj_));
     CHECK(lv_obj_get_height(right) > 0);
+    CHECK(lv_obj_get_scroll_bottom(panel_obj_) <= 0);
     lv_area_t toolhead, cc;
     REQUIRE(ui_filament_path_canvas_get_toolhead_box(canvas, &toolhead));
     lv_obj_get_coords(canvas, &cc);
@@ -2036,6 +2033,34 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(compact == 200 - 2 * 15 - gap + 1);
     at::s_tray.lane_count = 0;
     at::s_tray.labels_kept_lanes = 0;
+}
+
+TEST_CASE_METHOD(AmsTrayPanelFixture,
+                 "AMS panel: in portrait the unit sizes down so the panel never scrolls",
+                 "[ams][tray][ui_integration][no-jump]") {
+    host_at(0); // 320x480, portrait
+    const bool ace = GENERATE(true, false);
+    CAPTURE(ace);
+    unit_name_ = ace ? "ACE 1" : "BoxTurtle 1";
+    build("passive", 4, /*tool_changer=*/false, ace);
+    for (int i = 0; i < 6; ++i) {
+        process_lvgl(30);
+        lv_obj_update_layout(test_screen());
+    }
+    lv_obj_t* left = lv_obj_find_by_name(panel_obj_, "left_column");
+    lv_obj_t* buttons = lv_obj_find_by_name(panel_obj_, "action_buttons_container");
+    REQUIRE((left && buttons));
+    // Nothing to scroll, in the panel or in the diagram's column.
+    CHECK(lv_obj_get_scroll_bottom(panel_obj_) <= 0);
+    CHECK(lv_obj_get_scroll_bottom(left) <= 0);
+    // The actions stand whole on screen, under the diagram.
+    lv_area_t panel, b, l;
+    lv_obj_get_coords(panel_obj_, &panel);
+    lv_obj_get_coords(buttons, &b);
+    lv_obj_get_coords(left, &l);
+    CAPTURE(panel.y2, b.y1, b.y2, l.y2);
+    CHECK(b.y2 <= panel.y2);
+    CHECK(b.y1 >= l.y2);
 }
 
 TEST_CASE("The room kept over a unit for its labels holds every row it has needed",

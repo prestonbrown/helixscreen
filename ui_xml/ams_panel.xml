@@ -6,22 +6,22 @@
        same pattern as fan_tokens.xml). Referenced here via the bare base name
        e.g. #ams_right_col_w — theme_manager picks the per-breakpoint value. -->
   <!-- One tree, restyled for portrait (ui_is_portrait): landscape is a row, the
-       diagram beside a full-height right column; portrait is a column, the diagram
-       full width on top with its tube run at least ams_portrait_path_h tall, the
-       right column's sidebar below it, reached by scrolling where the screen ends. -->
+       diagram beside a full-height right column; portrait is a column, the right
+       column's sidebar at the bottom at its own height and the diagram full width
+       above it in the height left, the unit sized down to fit, so nothing scrolls. -->
   <styles>
     <style name="panel_row" layout="flex" flex_flow="row"/>
     <style name="panel_column" layout="flex" flex_flow="column"/>
     <style name="content_landscape" height="100%" flex_grow="3"/>
-    <style name="content_portrait" width="100%" height="content" flex_grow="0"/>
+    <style name="content_portrait" width="100%" height="0" flex_grow="1"/>
     <style name="left_landscape" flex_grow="1"/>
-    <style name="left_portrait" height="content" flex_grow="0"/>
+    <style name="left_portrait" height="0" flex_grow="1"/>
     <!-- The canvas tucks under the spool box's front edge, where the lanes enter it;
          deeper in portrait, where every pixel of height goes to the sidebar. -->
     <!-- The bottom margin gives the endless-spool status below back the height the tuck takes:
          the canvas reaches down into it only while that row is hidden. -->
     <style name="path_landscape" flex_grow="1" margin_top="-8" margin_bottom="8"/>
-    <style name="path_portrait" height="#ams_portrait_path_h" flex_grow="0" margin_top="-12"/>
+    <style name="path_portrait" height="0" flex_grow="1" margin_top="-12"/>
     <style name="waiting_landscape" flex_grow="1"/>
     <!-- The header names the system: the logo and the name centred on one axis in
          the header's height. -->
@@ -38,8 +38,6 @@
         style_border_width="0" style_bg_opa="255" style_bg_color="#card_bg" scrollable="false" style_pad_gap="0">
     <bind_style_if_eq name="panel_row" subject="ui_is_portrait" ref_value="0"/>
     <bind_style_if_eq name="panel_column" subject="ui_is_portrait" ref_value="1"/>
-    <!-- Portrait scrolls: the diagram stands whole on screen, the sidebar's actions below it. -->
-    <bind_flag_if_eq subject="ui_is_portrait" flag="scrollable" ref_value="1"/>
     <!-- Left section: header + content (column) -->
     <lv_obj name="overlay_content" style_pad_all="0" style_pad_gap="0" flex_flow="column" scrollable="false">
       <bind_style_if_eq name="content_landscape" subject="ui_is_portrait" ref_value="0"/>
