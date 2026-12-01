@@ -164,3 +164,72 @@ TEST_CASE_METHOD(SidebarGridFixture, "AMS sidebar: labels fit across a live rest
         }
     }
 }
+
+TEST_CASE_METHOD(SidebarGridFixture,
+                 "AMS sidebar: the rows hold still as a reason line comes and goes",
+                 "[ams][sidebar][action_grid]") {
+    lv_subject_t* reason = lv_xml_get_subject(nullptr, "ams_sidebar_action_reason");
+    lv_subject_t* reason_shown = lv_xml_get_subject(nullptr, "ams_sidebar_action_reason_shown");
+    REQUIRE(reason != nullptr);
+    REQUIRE(reason_shown != nullptr);
+    constexpr const char* kRows[] = {"bypass_row", "btn_load", "btn_unload", "btn_reset"};
+    // Tall enough that the column has free height: the actions stand at its foot, over the line.
+    lv_obj_set_height(column_, 700);
+    lv_obj_remove_flag(named("bypass_row"), LV_OBJ_FLAG_HIDDEN);
+    for (int breakpoint = 0; breakpoint <= 4; ++breakpoint) {
+        CAPTURE(breakpoint);
+        use_breakpoint(breakpoint);
+        lv_subject_set_int(reason_shown, 0);
+        process_lvgl(20);
+        lv_obj_update_layout(test_screen());
+        lv_area_t before[4];
+        for (int i = 0; i < 4; ++i)
+            before[i] = at(kRows[i]);
+        lv_subject_copy_string(reason, "Assign a slot first");
+        lv_subject_set_int(reason_shown, 1);
+        process_lvgl(20);
+        lv_obj_update_layout(test_screen());
+        for (int i = 0; i < 4; ++i) {
+            CAPTURE(kRows[i]);
+            const lv_area_t now = at(kRows[i]);
+            CHECK(now.y1 == before[i].y1);
+            CHECK(now.y2 == before[i].y2);
+        }
+    }
+}
+
+TEST_CASE_METHOD(SidebarGridFixture,
+                 "AMS sidebar: a portrait status line keeps the Cancel button's height",
+                 "[ams][sidebar][action_grid][status_floor]") {
+    lv_subject_t* portrait = lv_xml_get_subject(nullptr, "ui_is_portrait");
+    lv_subject_t* cancel_shown = lv_xml_get_subject(nullptr, "ams_sidebar_cancel_shown");
+    REQUIRE(portrait != nullptr);
+    REQUIRE(cancel_shown != nullptr);
+    const int original = lv_subject_get_int(portrait);
+    lv_subject_t* supports_bypass = lv_xml_get_subject(nullptr, "ams_supports_bypass");
+    REQUIRE(supports_bypass != nullptr);
+    const int original_bypass = lv_subject_get_int(supports_bypass);
+    lv_subject_set_int(portrait, 1);
+    // One short line over a column wide enough that it does not wrap.
+    lv_obj_set_width(column_, 600);
+    lv_subject_t* detail = lv_xml_get_subject(nullptr, "ams_action_detail");
+    REQUIRE(detail != nullptr);
+    lv_subject_copy_string(detail, "Ready");
+    // No bypass toggle rides the line: only the label and a Cancel button can fill it.
+    lv_subject_set_int(supports_bypass, 0);
+    const char* floor_text = lv_xml_get_const(nullptr, "touch_target_min");
+    REQUIRE(floor_text != nullptr);
+    const int floor_px = std::atoi(floor_text);
+    REQUIRE(floor_px > 0);
+    for (int shown = 0; shown <= 1; ++shown) {
+        CAPTURE(shown);
+        lv_subject_set_int(cancel_shown, shown);
+        process_lvgl(20);
+        lv_obj_update_layout(test_screen());
+        const lv_area_t status = at("status_section");
+        CAPTURE(lv_area_get_height(&status));
+        CHECK(lv_area_get_height(&status) >= floor_px);
+    }
+    lv_subject_set_int(portrait, original);
+    lv_subject_set_int(supports_bypass, original_bypass);
+}
