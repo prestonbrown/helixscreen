@@ -12,6 +12,7 @@
 #include "ui_toolhead_view.h"
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/sample_checks.h"
 #include "lvgl/lvgl.h"
 #include "path_view_scale.h"
 #include "src/ui/filament/ui_filament_path_internal.h"
@@ -39,12 +40,13 @@ constexpr int32_t kTallestColumn = 700;
 
 TEST_CASE("View scale keeps the tube between its floor and ceiling", "[filament-path]") {
     const TubeLimits limits{4, 8};
+    helix::test::SampleChecks samples;
     for (int32_t h = kShortestColumn; h <= kTallestColumn; ++h) {
-        CAPTURE(h);
         const PathViewScale s = path_view_scale(h, limits);
-        CHECK(s.tube_gauge >= limits.floor);
-        CHECK(s.tube_gauge <= limits.ceil);
+        SAMPLE_CHECK(samples, s.tube_gauge >= limits.floor, h);
+        SAMPLE_CHECK(samples, s.tube_gauge <= limits.ceil, h);
     }
+    samples.done(2 * static_cast<size_t>(kTallestColumn - kShortestColumn + 1));
     // The bounds bind at both ends, and the gauge follows the scale between them.
     CHECK(path_view_scale(120, limits).tube_gauge == 4);
     CHECK(path_view_scale(1200, limits).tube_gauge == 8);
