@@ -190,8 +190,9 @@ The IFS talks to the printer over a serial link. When it stops answering, Klippe
 `AmsBackendAd5xIfs::note_ifs_available()` records the transition and logs it once (warn going down, info coming back). While the IFS is down:
 
 - `get_system_info()` reports its unit(s) `connected = false`, so the filament screens show the existing Disconnected chip (`ams_all_units_disconnected`, `ams_viewed_unit_disconnected`).
-- `apply_zcolor_result()` drops the frame's `Ports` and `Chan`, and lanes read `UNKNOWN` (the seated lane stays LOADED while the head switch, on the printer's own board, sees filament).
-- `link_preconditions()` refuses every gated op (load, unload, tool change, eject, recover, reset, clear fault, cancel, bypass) with `AmsErrorHelper::unit_offline()`, before any G-code is sent.
+- `apply_zcolor_result()` drops the frame's `Ports` and `Chan`, lanes read `UNKNOWN` (the seated lane stays LOADED while the head switch, on the printer's own board, sees filament). `get_slot_filament_segment()` answers NONE for every lane but that seated one, so the tube stubs go neutral and only the seated lane keeps its colour through to the head.
+- `link_refusal()` (`AmsBackend`, public virtual) answers `AmsErrorHelper::unit_offline()`. It is one classification with two readers: the op gate (`AmsSubscriptionBackend::state_preconditions_unlocked()`) refuses load, unload, tool change, eject, recover, reset, clear fault and bypass with it before any G-code is sent, and `read_filament_head_view()` / `compute_machine_op_gating()` grey the sidebar's and the slot menu's actions and put its `user_msg` in the hint under them.
+- Cancel is not refused (`LinkGate::Skip`): it is the way out of a stuck operation. Z-Mod's `IFS_UNLOCK` is `IFS_F18`, whose `send_command_and_wait` yields to Klipper's reactor and raises a G-code error after its timeout (10 s, then `_recover()`'s `IFS_F112` + `IFS_F18`, each bounded), so a dead link costs a delay and a readable error, not a hung Klipper.
 - Nothing raises ERROR, so no new modal appears mid-print; the firmware's own runout handling is unchanged.
 
 When `available` comes back true the backend re-queries `zmod_ifs` / `zmod_color` whole (`refresh_zmod_status_objects()`), since the diff frame carrying `available` does not resend a reading that did not change.

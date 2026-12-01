@@ -932,7 +932,7 @@ AmsError AmsSubscriptionBackend::unload_filament_batch(const std::vector<int>& s
     return run_filament_op(FilamentOp::Unload, -1, &slots);
 }
 
-AmsError AmsSubscriptionBackend::state_preconditions_unlocked() const {
+AmsError AmsSubscriptionBackend::state_preconditions_unlocked(LinkGate link) const {
     if (!running_) {
         return AmsErrorHelper::not_connected(std::string(backend_log_tag()) +
                                              " backend not started");
@@ -945,7 +945,7 @@ AmsError AmsSubscriptionBackend::state_preconditions_unlocked() const {
     if (tracked_run_active_.load()) {
         return AmsErrorHelper::busy("a device action");
     }
-    return link_preconditions();
+    return link == LinkGate::Required ? link_refusal() : AmsErrorHelper::success();
 }
 
 AmsError AmsSubscriptionBackend::validate_slot_index_locked(int slot_index) const {
@@ -964,8 +964,9 @@ AmsError AmsSubscriptionBackend::validate_slot_index(int slot_index) const {
     return validate_slot_index_locked(slot_index);
 }
 
-AmsError AmsSubscriptionBackend::check_preconditions(bool requires_toolhead_motion) const {
-    if (auto e = state_preconditions_unlocked(); !e.success()) {
+AmsError AmsSubscriptionBackend::check_preconditions(bool requires_toolhead_motion,
+                                                     LinkGate link) const {
+    if (auto e = state_preconditions_unlocked(link); !e.success()) {
         return e;
     }
     // Toolhead-motion ops (load/unload/tool-change) additionally refuse while a

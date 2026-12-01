@@ -371,6 +371,8 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend {
     [[nodiscard]] helix::FirmwareRouting firmware_default_routing() const override;
 
     [[nodiscard]] AmsSystemInfo get_system_info() const override;
+    /// unit_offline() while zmod_ifs reports the IFS not answering.
+    [[nodiscard]] AmsError link_refusal() const override;
     [[nodiscard]] bool is_bypass_active() const override;
 
     // Unload-action gate (also suppresses Load for the same slot). Keeps the
@@ -1060,14 +1062,12 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend {
 
     /// Record zmod_ifs `available`. Going false makes the IFS read offline: its
     /// unit reports disconnected, lane presence reads unknown and every gated
-    /// op is refused (link_preconditions()). Coming back re-reads the IFS
+    /// op is refused (link_refusal()). Coming back re-reads the IFS
     /// objects, since a diff frame does not resend a reading that did not
     /// change. Logs each transition once. Call with mutex_ RELEASED.
     void note_ifs_available(bool available);
     /// Query zmod_ifs / zmod_color whole and apply the answer.
     void refresh_zmod_status_objects();
-    /// The IFS link: refuses every gated op while zmod_ifs reports it down.
-    [[nodiscard]] AmsError link_preconditions() const override;
 
     /// Apply a status frame's `ifs` / `ifs_materials` objects (the standalone
     /// IFS module) through the normal apply path, then refine system_info_
