@@ -1385,7 +1385,8 @@ that shows a fifth button adds a third row, which scrolls at 480x272.
 `ams_panel.xml` and `ams_overview_panel.xml` are one tree each, restyled on `ui_is_portrait`
 (`bind_style_if_eq` pairs on the panel, its content column, the left column, the path
 containers and the right column). In portrait the panel is a column, top to bottom: the
-header; the loaded strip and the status line (with the Bypass toggle at its end); the
+header; the loaded strip, its lines truncating first, with the status line and the Bypass
+toggle (its icon alone) at the end of its row, so they cost the diagram no row of their own; the
 diagram full width, filling the height the right column leaves, the canvas tucking 12 px
 under the box instead of 8; and the right column as the bottom section at its own height,
 holding the actions and, during an operation, the step progress. Nothing scrolls: the unit's

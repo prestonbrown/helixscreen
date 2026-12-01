@@ -89,8 +89,9 @@
           <bind_flag_if_eq subject="ams_has_device_ops" flag="hidden" ref_value="0"/>
         </header_action>
       </lv_obj>
-      <!-- Portrait: the loaded strip and the status line stand here, above the diagram.
-           AmsOperationSidebar moves them in from the sidebar and back on rotation. -->
+      <!-- Portrait: the loaded strip stands here, above the diagram, the status line at the
+           end of its row. AmsOperationSidebar moves them in from the sidebar and back on
+           rotation. -->
       <lv_obj name="portrait_summary_slot"
               width="100%" height="content" style_pad_left="#space_sm" style_pad_right="#space_sm" style_pad_top="0"
               style_pad_bottom="#space_xxs" style_pad_row="#space_xxs" flex_flow="column"

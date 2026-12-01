@@ -1004,7 +1004,8 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     REQUIRE(ui_filament_path_canvas_get_toolhead_box(canvas, &toolhead));
     lv_obj_get_coords(canvas, &cc);
     CHECK(toolhead.y2 <= cc.y2);
-    // The loaded strip and the status line stand above the diagram, in that order.
+    // The loaded strip stands above the diagram with the status line at the end of its row:
+    // no row of its own, so that height goes to the diagram.
     lv_obj_t* strip = lv_obj_find_by_name(panel_obj_, "current_loaded_card");
     lv_obj_t* status = lv_obj_find_by_name(panel_obj_, "status_section");
     lv_obj_t* slot_parent = lv_obj_find_by_name(panel_obj_, "portrait_summary_slot");
@@ -1012,13 +1013,18 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     REQUIRE(status != nullptr);
     REQUIRE(slot_parent != nullptr);
     CHECK(lv_obj_get_parent(strip) == slot_parent);
-    CHECK(lv_obj_get_parent(status) == slot_parent);
-    lv_area_t sa, sta, ua;
+    CHECK(lv_obj_get_parent(status) == strip);
+    lv_area_t sa, sta, ua, slot_area;
     lv_obj_get_coords(strip, &sa);
     lv_obj_get_coords(status, &sta);
+    lv_obj_get_coords(slot_parent, &slot_area);
     lv_obj_get_coords(lv_obj_find_by_name(panel_obj_, "ams_unit_card"), &ua);
-    CHECK(sa.y2 < sta.y1);
-    CHECK(sta.y2 < ua.y1);
+    CHECK((sta.y1 >= sa.y1 && sta.y2 <= sa.y2 && sta.x1 > sa.x1));
+    CHECK(sa.y2 < ua.y1);
+    // The summary is the strip's one row.
+    CHECK(lv_obj_get_content_height(slot_parent) == lv_area_get_height(&sa));
+    // The status and the toggle keep their touch size.
+    CHECK(lv_area_get_height(&sta) >= theme_manager_get_spacing("touch_target_min"));
     // The strip is one row: its meters stand right of the lines, not under them.
     lv_obj_t* details = lv_obj_find_by_name(panel_obj_, "loaded_details");
     REQUIRE(details != nullptr);

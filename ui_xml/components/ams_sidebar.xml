@@ -38,11 +38,13 @@
   <styles>
     <style name="gap_landscape" pad_row="#space_sm"/>
     <style name="gap_portrait" pad_row="#space_xxs"/>
-    <style name="status_landscape" pad_all="#space_sm"/>
-    <!-- In portrait the status line stands above the unit: it keeps the Cancel button's
-         height whether or not one shows, so an operation starting never moves the unit. -->
+    <style name="status_landscape" width="100%" pad_all="#space_sm" layout="flex" flex_flow="row_wrap"/>
+    <!-- In portrait the status line rides at the end of the loaded strip's row, at its own
+         width, at most most of the row; the lane's lines truncate first. It keeps the Cancel
+         button's height whether or not one shows, so an operation starting never moves the
+         unit. -->
     <style name="status_portrait"
-           pad_left="#space_sm" pad_right="#space_sm" pad_top="0" pad_bottom="0" min_height="#touch_target_min"/>
+           width="content" max_width="60%" pad_all="0" min_height="#touch_target_min" layout="flex" flex_flow="row"/>
     <!-- The Bypass row is a button's height, except on a 480x320 column, which
          holds three rows of action buttons under it only when it is compact. -->
     <style name="bypass_row" height="#button_height"/>
@@ -56,6 +58,9 @@
          the line: a growing item counts only its min width toward the wrap, so
          the floor is what makes the line wrap there. -->
     <style name="status_text_floor" flex_grow="1" min_width="50%"/>
+    <!-- A landscape status line wraps its text at the line's width; in portrait the line is its
+         text's own width, so the text sets it. -->
+    <style name="status_text_landscape" max_width="100%"/>
     <!-- In landscape the sidebar fills its column; in portrait it stands under the diagram at
          its own height, in a panel that scrolls to it. Bound both ways: an inline height
          would override the bound one. -->
@@ -88,13 +93,14 @@
     </ams_loaded_card>
     <!-- Status Section -->
     <lv_obj name="status_section"
-            width="100%" height="content" flex_flow="row_wrap" style_flex_main_place="center"
-            style_flex_cross_place="center" style_pad_gap="#space_sm" scrollable="false">
+            height="content" style_flex_main_place="center" style_flex_cross_place="center" style_pad_gap="#space_sm"
+            scrollable="false">
       <bind_style_if_eq name="status_landscape" subject="ui_is_portrait" ref_value="0"/>
       <bind_style_if_eq name="status_portrait" subject="ui_is_portrait" ref_value="1"/>
       <!-- Status label - bound to ams_action_detail subject -->
-      <text_body name="status_label" bind_text="ams_action_detail" style_text_align="center" style_max_width="100%">
-        <bind_style_if name="status_text_floor" cond="ams_sidebar_cancel_shown eq 1 or ui_is_portrait eq 1"/>
+      <text_body name="status_label" bind_text="ams_action_detail" style_text_align="center">
+        <bind_style_if_eq name="status_text_landscape" subject="ui_is_portrait" ref_value="0"/>
+        <bind_style_if name="status_text_floor" cond="ams_sidebar_cancel_shown eq 1 and ui_is_portrait eq 0"/>
       </text_body>
       <!-- Cancel rides at the end of the status line while an operation the
            backend can stop is running (AmsOperationSidebar::refresh_button_gating),
@@ -116,7 +122,10 @@
         <bind_flag_if cond="(ui_is_portrait eq 0 and ui_breakpoint ge 1) or ams_supports_bypass eq 0 or ams_action ne 0"
                       flag="hidden"/>
         <icon src="source_branch" size="sm"/>
-        <text_body text="Bypass"/>
+        <!-- In portrait the toggle shares the loaded strip's row: its icon names it there. -->
+        <text_body text="Bypass">
+          <bind_flag_if_eq subject="ui_is_portrait" flag="hidden" ref_value="1"/>
+        </text_body>
         <ui_switch name="bypass_switch_inline" size="small" moves_machine="true">
           <bind_state_if_eq subject="ams_bypass_active" state="checked" ref_value="1"/>
           <event_cb trigger="value_changed" callback="ams_sidebar_bypass_toggled"/>
