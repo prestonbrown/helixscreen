@@ -150,6 +150,14 @@ SetupDownload::Piece MadeDownload::next(std::string& out) {
     return Piece::Done;
 }
 
+uint64_t disk_free_bytes(const std::string& dir) {
+    struct statvfs st {};
+    if (::statvfs(dir.c_str(), &st) != 0) {
+        return 0;
+    }
+    return static_cast<uint64_t>(st.f_bavail) * st.f_frsize;
+}
+
 bool write_file_atomically(const std::string& path, const std::vector<uint8_t>& bytes,
                            const std::function<uint64_t(const std::string& dir)>& free_bytes,
                            std::string& error) {
@@ -162,7 +170,7 @@ bool write_file_atomically(const std::string& path, const std::vector<uint8_t>& 
         error = "cannot create " + dir.string();
         return false;
     }
-    if (free_bytes && free_bytes(dir.string()) < bytes.size() + kBundleSpareBytes) {
+    if (free_bytes && free_bytes(dir.string()) < bytes.size() + kSpareDiskBytes) {
         error = "not enough free space";
         return false;
     }
@@ -363,13 +371,7 @@ FilesEndpoint::Env app_files_env() {
     env.to_ui = [](std::function<void()> work) {
         ui::queue_update("web_setup::bundle", std::move(work));
     };
-    env.free_bytes = [](const std::string& dir) -> uint64_t {
-        struct statvfs st {};
-        if (::statvfs(dir.c_str(), &st) != 0) {
-            return 0;
-        }
-        return static_cast<uint64_t>(st.f_bavail) * st.f_frsize;
-    };
+    env.free_bytes = disk_free_bytes;
     env.now_unix = [] { return static_cast<int64_t>(std::time(nullptr)); };
     return env;
 }

@@ -288,6 +288,96 @@
     }).catch(function () {});
   }
 
+  // --- sound themes --------------------------------------------------------------------
+  var soundMax = 64 * 1024;
+
+  function soundReason(reason) {
+    return {
+      bad_name: "Use 1 to 32 lowercase letters, digits, - or _ for the name.",
+      exists: "A theme with that name is already on the printer.",
+      shipped_name: "That name belongs to a theme HelixScreen ships. Pick another.",
+      invalid_theme: "The file is not a sound theme HelixScreen can play.",
+      too_large: "The file is too large for a sound theme.",
+      no_space: "The printer is out of storage space.",
+      in_use: "This is the theme the printer plays now. Pick another in Settings first.",
+      empty: "The file is empty."
+    }[reason] || "";
+  }
+
+  function renderSounds(j) {
+    soundMax = j.max_bytes || soundMax;
+    var list = $("soundList");
+    list.textContent = "";
+    (j.themes || []).forEach(function (t) {
+      var row = el("div", "row sound");
+      row.appendChild(el("span", "sname", t.name));
+      if (t.active) row.appendChild(el("span", "pstatus st-loaded", "playing"));
+      row.appendChild(el("span", "dim", t.user ? "uploaded" : "built in"));
+      row.appendChild(el("span", "spacer"));
+      if (t.user) {
+        var dl = el("button", "", "Download");
+        dl.onclick = function () { download("api/sounds/file?name=" + encodeURIComponent(t.name), t.name + ".json", dl); };
+        row.appendChild(dl);
+        var del = el("button", "", "Delete");
+        del.disabled = t.active;
+        del.onclick = function () {
+          if (!window.confirm("Delete the sound theme \"" + t.name + "\" from the printer? Download it first to keep a copy.")) return;
+          postPlugin("api/sounds/delete", { name: t.name }).then(function (r) {
+            if (r) msg("Deleted " + t.name + ".", "ok");
+            loadSounds();
+          });
+        };
+        row.appendChild(del);
+      }
+      list.appendChild(row);
+    });
+  }
+
+  function loadSounds() {
+    return request("api/sounds").then(function (r) {
+      if (commonStatus(r)) return;
+      if (!r.ok) return;
+      return r.json().then(renderSounds);
+    }).catch(function () {});
+  }
+
+  function uploadSound() {
+    var file = $("soundFile").files[0];
+    var name = $("soundName").value.trim();
+    clearMsgs();
+    if (!file) { msg("Choose a theme file first.", "warn"); return; }
+    if (file.size > soundMax) { msg(soundReason("too_large"), "err"); return; }
+    var btn = $("btnSoundUpload");
+    btn.disabled = true;
+    fetch("api/upload/sound?name=" + encodeURIComponent(name), {
+      method: "POST",
+      cache: "no-store",
+      headers: authHeaders({ "Content-Type": "application/json", "X-Helix-Touch": "1" }),
+      body: file
+    }).then(function (r) {
+      if (commonStatus(r)) return;
+      if (r.status === 201) {
+        msg("Uploaded " + name + ". Pick it under Settings > Sound.", "ok");
+        $("soundFile").value = "";
+        $("soundName").value = "";
+        return loadSounds();
+      }
+      return errorReason(r).then(function (reason) {
+        msg(soundReason(reason) || ("The printer answered " + r.status + "."), "err");
+      });
+    }).catch(function () {
+      msg("The upload did not finish. Nothing was saved.", "err");
+    }).then(function () { btn.disabled = false; });
+  }
+
+  $("soundFile").onchange = function () {
+    var f = this.files[0];
+    if (f && !$("soundName").value) {
+      $("soundName").value = f.name.replace(/\.json$/i, "").toLowerCase().replace(/[^a-z0-9_-]/g, "-").slice(0, 32);
+    }
+  };
+  $("btnSoundUpload").onclick = uploadSound;
+
   // --- tab -----------------------------------------------------------------------------
   var loaded = false;
   function load() {
@@ -296,6 +386,7 @@
     loadLog();
     bundleStatus();
     loadPlugins();
+    loadSounds();
   }
 
   function showFiles() {

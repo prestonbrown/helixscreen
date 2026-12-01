@@ -1,0 +1,85 @@
+// Copyright (C) 2026 356C LLC
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#pragma once
+
+#include "remote_screen_http_server.h"
+
+#include <cstdint>
+#include <fstream>
+#include <functional>
+#include <string>
+
+/// Web Setup's sound theme routes, the Files tab's uploads
+/// (docs/devel/plans/2026-12-01-web-setup-phase4-design.md, slice 3).
+namespace helix::web_setup {
+
+/// The largest sound theme file an upload may carry; the shipped ones are under 13 KB.
+inline constexpr size_t kMaxSoundThemeBytes = 64 * 1024;
+
+/// A theme name a browser may use: 1 to 32 of `[a-z0-9_-]`, so it never forms a path.
+bool is_valid_theme_name(const std::string& name);
+
+/**
+ * @brief One file arriving: written to `<final>.part` beside its destination, moved
+ * into place by finish() only once @p validate accepts it
+ *
+ * Destroyed before a successful finish(), it removes the temp file. Event loop thread.
+ */
+class FileUpload : public SetupUpload {
+  public:
+    using Validate = std::function<bool(const std::string& path)>;
+    /// Null when the temp file cannot be created.
+    static std::shared_ptr<FileUpload> open(const std::string& final_path, Validate validate,
+                                            std::string reply_name);
+    ~FileUpload() override;
+
+    bool write(const char* data, size_t size) override;
+    SetupReply finish() override;
+
+  private:
+    FileUpload() = default;
+    std::string final_path_;
+    std::string tmp_path_;
+    std::ofstream out_;
+    Validate validate_;
+    std::string reply_name_;
+    bool done_ = false;
+};
+
+/**
+ * @brief List, upload, download and delete sound themes
+ *
+ * User themes live in `user_dir` (`helix::writable_path("sounds")`), where
+ * SoundManager::get_available_themes() already looks; an upload never replaces a file
+ * there and never shadows a shipped theme. handle() runs on the UI thread.
+ */
+class SoundsEndpoint {
+  public:
+    struct Env {
+        std::string user_dir;
+        std::string shipped_dir;
+        /// The theme the device plays now. UI thread.
+        std::function<std::string()> active_theme;
+        /// Whether the file at a path is a theme the app would load. Event loop thread.
+        std::function<bool(const std::string& path)> valid_theme;
+        /// Free bytes on the disk holding a directory.
+        std::function<uint64_t(const std::string& dir)> free_bytes;
+    };
+
+    explicit SoundsEndpoint(Env env);
+
+    /// For UploadSound, @p body is the request's Content-Length.
+    SetupReply handle(SetupRoute route, const std::string& body, const std::string& query);
+
+  private:
+    bool user_theme_exists(const std::string& name) const;
+    bool shipped_theme_exists(const std::string& name) const;
+    Env env_;
+};
+
+/// The endpoint's Env in the app: the writable and shipped sound dirs, SoundManager's
+/// current theme, and SoundThemeParser for validation.
+SoundsEndpoint::Env app_sounds_env();
+
+} // namespace helix::web_setup

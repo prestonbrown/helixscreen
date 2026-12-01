@@ -188,13 +188,13 @@ TEST_CASE("web_setup files: a file is written whole or not at all", "[web_setup]
     const std::vector<uint8_t> bytes(1000, 0xAB);
     std::string error;
 
-    const auto tight = [&](const std::string&) { return kBundleSpareBytes + bytes.size() - 1; };
+    const auto tight = [&](const std::string&) { return kSpareDiskBytes + bytes.size() - 1; };
     CHECK_FALSE(write_file_atomically(path, bytes, tight, error));
     CHECK(error == "not enough free space");
     CHECK_FALSE(std::filesystem::exists(path));
     CHECK_FALSE(std::filesystem::exists(path + ".part"));
 
-    const auto roomy = [&](const std::string&) { return kBundleSpareBytes + bytes.size(); };
+    const auto roomy = [&](const std::string&) { return kSpareDiskBytes + bytes.size(); };
     REQUIRE(write_file_atomically(path, bytes, roomy, error));
     CHECK(file_text(path) == std::string(1000, static_cast<char>(0xAB)));
     CHECK_FALSE(std::filesystem::exists(path + ".part"));

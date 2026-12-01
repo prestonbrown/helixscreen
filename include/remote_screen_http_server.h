@@ -43,6 +43,10 @@ enum class SetupRoute {
     DisablePlugin,    ///< POST setup/api/plugins/disable
     SetPluginSetting, ///< POST setup/api/plugins/setting
     GetPluginLog,     ///< GET setup/api/plugins/log?id=: one plugin's output
+    GetSounds,        ///< GET setup/api/sounds: the sound themes
+    UploadSound,      ///< POST setup/api/upload/sound?name=: a theme file, streamed
+    DownloadSound,    ///< GET setup/api/sounds/file?name=: a user theme's file
+    DeleteSound,      ///< POST setup/api/sounds/delete
     Count             ///< Not a route: how many there are, for walking them all
 };
 
@@ -67,6 +71,26 @@ class SetupDownload {
     virtual Piece next(std::string& out) = 0;
 };
 
+struct SetupReply;
+
+/**
+ * @brief Where an upload route's body goes as it arrives
+ *
+ * Handed out by the app when it accepts an upload (SetupReply::upload), before any of
+ * the body is read. The server calls it on its event loop: write() for each piece as
+ * it arrives, then finish() once the whole declared length has. Destroyed without a
+ * successful finish() (a disconnect, a write error, a refusal), it leaves nothing
+ * behind.
+ */
+class SetupUpload {
+  public:
+    virtual ~SetupUpload() = default;
+    /// Appends one piece; false stops the upload.
+    virtual bool write(const char* data, size_t size) = 0;
+    /// Validates what arrived and moves it into place; the answer to send.
+    virtual SetupReply finish() = 0;
+};
+
 /// A Web Setup API answer: the HTTP status and, when not empty, a JSON body; or a
 /// download, streamed with @p content_type and, when @p filename is set, as an attachment.
 struct SetupReply {
@@ -76,6 +100,8 @@ struct SetupReply {
     int status = 200;
     std::string body;
     std::shared_ptr<SetupDownload> download;
+    /// An accepted upload: the server streams the body into it.
+    std::shared_ptr<SetupUpload> upload;
     std::string content_type;
     std::string filename;
 };
@@ -115,6 +141,8 @@ struct ScreenServerHooks {
     /// the pair token it was made with (the lock PIN unlocks one token). Blocks until
     /// the UI thread has answered or given up. Null answers 503.
     /// @p query is the request's query string (`lines=200`), for the routes that read one.
+    /// For an upload route, called once the headers are in, @p body is the request's
+    /// Content-Length: the body itself goes to the SetupUpload the reply hands back.
     std::function<SetupReply(SetupRoute, const std::string& body, const std::string& pair_token,
                              const std::string& query)>
         web_setup;
@@ -166,6 +194,10 @@ class ScreenHttpServer {
     /// storage nor the device's own address travels with it. Web Setup never uses this:
     /// it asks for the token itself.
     TouchPairing request_pairing(::HttpRequest* req) const;
+
+    /// An upload route at its headers: the same auth as setup_api, then the app's
+    /// answer, whose SetupUpload (when it accepts) takes the body. Event loop thread.
+    SetupReply begin_upload(::HttpRequest* req, SetupRoute route);
 
     /// Auth for one API request, then hand it to hooks_.web_setup. A JSON answer goes
     /// into @p resp; a download is handed back in @p download for the caller to stream.

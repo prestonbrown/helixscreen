@@ -28,6 +28,7 @@
 #include "web_setup_pin.h"
 #include "web_setup_plugins.h"
 #include "web_setup_settings.h"
+#include "web_setup_sounds.h"
 
 #include <spdlog/spdlog.h>
 
@@ -271,6 +272,9 @@ void RemoteScreenService::apply_server() {
     if (!web_files_) {
         web_files_ = std::make_unique<web_setup::FilesEndpoint>(web_setup::app_files_env());
     }
+    if (!web_sounds_) {
+        web_sounds_ = std::make_unique<web_setup::SoundsEndpoint>(web_setup::app_sounds_env());
+    }
     if (!web_plugins_) {
         web_plugins_ = std::make_unique<web_setup::PluginsEndpoint>(web_setup::app_plugins_env());
     }
@@ -427,6 +431,12 @@ SetupReply RemoteScreenService::answer_web_setup(SetupRoute route, const std::st
         route == SetupRoute::GetPluginLog;
     if (plugins_route) {
         return web_plugins_ ? web_plugins_->handle(route, body, query) : SetupReply{503, {}};
+    }
+    const bool sounds_route = route == SetupRoute::GetSounds || route == SetupRoute::UploadSound ||
+                              route == SetupRoute::DownloadSound ||
+                              route == SetupRoute::DeleteSound;
+    if (sounds_route) {
+        return web_sounds_ ? web_sounds_->handle(route, body, query) : SetupReply{503, {}};
     }
     if (settings_route && web_settings_) {
         return web_settings_->handle(route, body);

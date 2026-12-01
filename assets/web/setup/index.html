@@ -101,6 +101,19 @@
       </div>
     </section>
     <section class="card">
+      <h3>Sound themes</h3>
+      <div class="body">
+        <div id="soundList"></div>
+        <div class="row">
+          <input id="soundFile" type="file" accept=".json,application/json">
+          <label for="soundName">Name</label>
+          <input id="soundName" type="text" maxlength="32" pattern="[a-z0-9_-]{1,32}" placeholder="my-theme">
+          <button id="btnSoundUpload" class="primary">Upload theme</button>
+        </div>
+        <div class="dim">A sound theme is a JSON file in the same form as the themes HelixScreen ships. The printer checks that it can play it before keeping it.</div>
+      </div>
+    </section>
+    <section class="card">
       <h3>Debug bundle</h3>
       <div class="body">
         <div>Everything a developer needs to look into a problem: HelixScreen's log, the Klipper and Moonraker logs, settings and system details, with secrets removed. The same bundle Settings &rsaquo; Help makes on the printer, saved to this computer instead of uploaded.</div>

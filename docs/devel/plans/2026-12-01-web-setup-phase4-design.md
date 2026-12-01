@@ -84,3 +84,48 @@ the printer's Moonraker config (Mainsail and Fluidd do that, a non-goal here), a
 validates a plugin when it syncs and loads it (`plugin_source.h` limits, manifest and XML
 checks), not at an install step a browser upload could call. A browser install would need its
 own validated install path first: a product decision.
+
+## Slice 3: uploads (sound themes)
+
+What the app can take from a user today: sound themes, JSON files in the writable
+`sounds/` directory beside the config (`helix::writable_path("sounds")`, SOUND_SYSTEM.md "User
+drop-in themes"), picked up by `SoundManager::get_available_themes`. Neither the screensavers
+nor the splash take a user's image, so there is no image upload. (Printer pictures under
+`custom_images/` are a Printer Manager feature outside this brief.)
+
+Routes:
+
+| Route | Does |
+|---|---|
+| `GET sounds` | `{"themes":[{"name","user","active"}],"max_bytes"}` |
+| `POST upload/sound?name=<name>` | The theme file as the raw body (`Content-Length` required, at most `kMaxSoundThemeBytes` = 64 KB). 201 `{"name"}`; 400 `bad_name`/`invalid_theme`; 409 `exists` or `shipped_name`; 413 too large; 507 no space |
+| `GET sounds/file?name=<name>` | A user theme's file, as an attachment |
+| `POST sounds/delete` | `{"name"}`: removes a user theme; 409 `in_use` for the active one, 404 for a shipped or unknown one |
+
+**The upload route.** The header-stage cap stays on every route. `request_body_allowed` takes
+the route's own ceiling, and only the upload paths (`is_setup_upload_path`) get
+`kMaxUploadBytes` (1 MB) there; a chunked body or one without a length is refused on them as
+everywhere. The route is a libhv state handler: at the headers it runs the usual auth (pair
+token, touch cross-site rules), then asks the app on the UI thread (the same handoff, so the
+PIN gate runs first) for a `SetupUpload`, handing it the declared length. The app checks the
+name, the per-route limit and free space (`statvfs`, the length plus 1 MB spare) before it
+accepts, and opens `<dest>.part` in the destination directory: real storage beside the config,
+never `/tmp`. A refusal is answered at once and the connection closed, so the body is never
+read. Each body chunk is appended to the temp file as it arrives (`HP_BODY`, a buffered write
+of what one socket read delivered: libhv hands the chunks to the loop, so they are written
+there, and a theme is 64 KB at most). At the end the temp file is parsed exactly as the app
+loads a theme (`SoundThemeParser::load_from_file`) and must hold at least one sound; only then
+is it renamed into place. A disconnect mid-upload (`HP_ERROR`), a write error, a body longer
+than declared or a theme that does not parse removes the temp file: the `SetupUpload`
+destructor removes it unless the move succeeded, so no path leaves a partial file. One upload
+at a time; a second answers 503.
+
+Threat check:
+
+| Question | Slice 3 |
+|---|---|
+| Who may call it, and how is that authenticated? | A paired browser and the PIN gate, as every route; the upload and delete pass touch's cross-site rules (`application/json` is required on delete; the upload carries `Content-Type: application/json` and `X-Helix-Touch: 1`, so a form post cannot reach it without the preflight the server never answers). |
+| Origin and DNS rebinding? | As every route: no token, no answer. |
+| Size and depth limits? | 1 MB at the headers for upload paths only, 64 KB for a theme, checked against `Content-Length` before a byte is read and again as bytes arrive (a body past its declared length is refused). Names `[a-z0-9_-]{1,32}`, so no path can be formed from one. JSON depth is the parser's own; nothing from the file is kept but the file itself, which the app parses on every load anyway. |
+| Validation before anything is stored? | The file is parsed with the app's own theme parser and must contain a sound before it is moved into `sounds/`; until then it is only `<name>.json.part`, which the theme scan ignores (it lists `*.json`). A name that would shadow a shipped theme, or replace a user theme, is refused: nothing the device has is overwritten. |
+| Exact revert? | An upload adds a file that did not exist: deleting it is the exact revert. A delete is reverted by uploading the same file again; the page offers the file's download before it deletes, and the active theme cannot be deleted, so a delete never changes what the device plays. |

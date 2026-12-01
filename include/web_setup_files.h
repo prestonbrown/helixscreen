@@ -25,8 +25,8 @@ inline constexpr size_t kDownloadPieceBytes = 64 * 1024;
 /// A log line longer than this is cut there and redacted as one piece (sanitize_value
 /// replaces any value over 4 KB whole, so a cut never shows half a secret).
 inline constexpr size_t kMaxLogLineBytes = 8 * 1024;
-/// Free space a bundle must leave behind on the disk it is written to.
-inline constexpr uint64_t kBundleSpareBytes = 1024 * 1024;
+/// Free space a bundle or an upload must leave behind on the disk it is written to.
+inline constexpr uint64_t kSpareDiskBytes = 1024 * 1024;
 /// The bundle's file name in FilesEndpoint::Env::bundle_dir.
 inline constexpr const char* kBundleFileName = "debug-bundle.json.gz";
 
@@ -81,9 +81,12 @@ class MadeDownload : public SetupDownload {
     std::function<std::string()> make_;
 };
 
+/// Free bytes for an unprivileged writer on the disk holding @p dir; 0 when unknown.
+uint64_t disk_free_bytes(const std::string& dir);
+
 /// Writes @p bytes to @p path through a temp file beside it, renamed into place once
 /// whole; nothing is left at either name when it fails. Refuses when the disk would
-/// keep less than kBundleSpareBytes free (@p free_bytes of the directory).
+/// keep less than kSpareDiskBytes free (@p free_bytes of the directory).
 bool write_file_atomically(const std::string& path, const std::vector<uint8_t>& bytes,
                            const std::function<uint64_t(const std::string& dir)>& free_bytes,
                            std::string& error);

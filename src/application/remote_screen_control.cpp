@@ -98,8 +98,13 @@ std::string trusted_forwarded_host(bool behind_nginx, const std::string& x_forwa
     return {};
 }
 
+bool is_setup_upload_path(const std::string& path) {
+    static constexpr std::string_view kPrefix = "/setup/api/upload/";
+    return path.size() > kPrefix.size() && path.compare(0, kPrefix.size(), kPrefix) == 0;
+}
+
 bool request_body_allowed(bool is_post, const std::string& content_length,
-                          const std::string& transfer_encoding) {
+                          const std::string& transfer_encoding, size_t max_bytes) {
     if (!transfer_encoding.empty()) {
         return false;
     }
@@ -107,7 +112,7 @@ bool request_body_allowed(bool is_post, const std::string& content_length,
         return !is_post;
     }
     const auto length = text_io::parse_int<unsigned long long>(content_length);
-    return length && *length <= kMaxRequestBodyBytes;
+    return length && *length <= max_bytes;
 }
 
 namespace {
