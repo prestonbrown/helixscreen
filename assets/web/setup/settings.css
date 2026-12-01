@@ -1,0 +1,41 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+[hidden] { display: none !important; }
+#tabLayout { display: contents; }
+.tools { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+#tabs { display: inline-flex; gap: 4px; margin-left: 12px; }
+.tab { background: transparent; border-color: transparent; padding: 5px 14px; }
+.tab.active { border-color: var(--accent); background: #16283a; }
+#tabDot { color: var(--warn); }
+
+#tabSettings { flex: 1; min-height: 0; overflow: auto; padding: 0 14px 20px; }
+#smsgs { max-width: 900px; margin: 0 auto; }
+#sbody { max-width: 900px; margin: 0 auto; }
+#sbody h2.grp { font-size: 13px; margin: 22px 0 4px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; margin-top: 10px; overflow: hidden; }
+.card h3 { margin: 0; padding: 10px 14px; font-size: 14px; border-bottom: 1px solid var(--line); }
+.srow { display: flex; align-items: center; gap: 16px; padding: 10px 14px; border-left: 3px solid transparent;
+        border-bottom: 1px solid var(--line); }
+.srow:last-child { border-bottom: 0; }
+.srow.changed { border-left-color: var(--accent); background: #16222f; }
+.srow.bad { border-left-color: var(--bad); background: #2a1719; }
+.srow .txt { flex: 1; min-width: 0; }
+.srow .lbl { font-size: 14px; }
+.srow .desc { font-size: 12px; color: var(--dim); margin-top: 2px; }
+.srow .ctl { display: flex; align-items: center; gap: 8px; flex: none; }
+.srow input[type=range] { width: 200px; accent-color: var(--accent); }
+.srow input[type=number] { width: 78px; padding: 3px 6px; }
+.srow .unit { color: var(--dim); min-width: 2.5em; }
+.srow select { max-width: 240px; }
+.sw { position: relative; display: inline-block; width: 42px; height: 24px; }
+.sw input { opacity: 0; width: 100%; height: 100%; margin: 0; position: absolute; inset: 0; cursor: pointer; z-index: 1; }
+.sw span { position: absolute; inset: 0; background: #444; border-radius: 12px; transition: background .12s; }
+.sw span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%;
+                  background: #ddd; transition: transform .12s; }
+.sw input:checked + span { background: var(--accent); }
+.sw input:checked + span::after { transform: translateX(18px); }
+.sw input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 640px) {
+  .srow { flex-wrap: wrap; }
+  .srow input[type=range] { width: 130px; }
+}
+#tabSettings:not([hidden]) ~ #fatal { display: none; }

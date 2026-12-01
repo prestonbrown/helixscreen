@@ -8,12 +8,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HelixScreen Setup</title>
 <link rel="stylesheet" href="editor.css">
+<link rel="stylesheet" href="settings.css">
 </head>
 <body>
 <header id="top">
   <h1>HelixScreen Setup</h1>
   <span id="version" class="dim"></span>
+  <nav id="tabs" role="tablist">
+    <button id="tabBtnLayout" role="tab" class="tab active" aria-selected="true">Layout</button>
+    <button id="tabBtnSettings" role="tab" class="tab" aria-selected="false">Settings<span id="tabDot" hidden title="Unsent changes"> &bull;</span></button>
+  </nav>
   <span class="spacer"></span>
+  <span id="layoutTools" class="tools">
   <button id="btnUndo" disabled title="Undo (Ctrl+Z)">Undo</button>
   <button id="btnRedo" disabled title="Redo (Ctrl+Shift+Z)">Redo</button>
   <button id="btnRevert" disabled title="Restore the layout the last apply replaced">Revert</button>
@@ -21,8 +27,15 @@
   <button id="btnExport" title="Save this layout as a file">Export</button>
   <button id="btnApply" class="primary" disabled>Apply</button>
   <input id="fileIn" type="file" accept=".json,application/json" hidden>
+  </span>
+  <span id="settingsTools" class="tools" hidden>
+    <button id="btnSDiscard" disabled title="Drop the changes that have not been sent">Discard</button>
+    <button id="btnSRevert" disabled title="Put back the values the last apply replaced">Revert</button>
+    <button id="btnSApply" class="primary" disabled>Apply</button>
+  </span>
 </header>
 
+<div id="tabLayout">
 <div id="notices">
   <div id="printing" class="notice" hidden>A print is running. Applying only rebuilds the home screen; the print is not touched.</div>
   <div id="editing" class="notice warn" hidden>The layout editor is open on the printer's screen. Close it there before applying.</div>
@@ -51,6 +64,12 @@
 <footer>Layout editor design based on
   <a href="https://github.com/DIEHARDave/helixscreen-layout-editor" target="_blank" rel="noopener">DIEHARDave's helixscreen-layout-editor</a>
 </footer>
+</div>
+
+<div id="tabSettings" hidden>
+  <div id="smsgs"></div>
+  <div id="sbody"><div class="dim">Loading settings...</div></div>
+</div>
 
 <div id="pair" hidden>
   <form id="pair-form">
@@ -65,5 +84,6 @@
 <div id="fatal" hidden></div>
 
 <script src="editor.js"></script>
+<script src="settings.js"></script>
 </body>
 </html>
