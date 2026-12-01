@@ -125,6 +125,19 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Operations controls fit the card at each la
                 }
             }
         }
+        // Where the card is wide the length chips take their own width and
+        // Extrude and Retract the rest, so their arrows fit beside the labels.
+        if (s.icons) {
+            for (const char* name : {"extrude_length_0", "extrude_length_1", "extrude_length_2",
+                                     "btn_extrude", "btn_retract"}) {
+                lv_obj_t* btn = require_named(card, name);
+                helix::test::require_label_fits(ui_button_get_label(btn),
+                                                std::string(s.what) + " " + name);
+            }
+            for (const char* name : {"btn_extrude", "btn_retract"}) {
+                CHECK_FALSE(lv_obj_is_hidden(ui_button_get_icon(require_named(card, name))));
+            }
+        }
         lv_obj_delete(card);
     }
 }
