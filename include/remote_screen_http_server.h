@@ -47,6 +47,7 @@ enum class SetupRoute {
     UploadSound,      ///< POST setup/api/upload/sound?name=: a theme file, streamed
     DownloadSound,    ///< GET setup/api/sounds/file?name=: a user theme's file
     DeleteSound,      ///< POST setup/api/sounds/delete
+    GetHistory,       ///< GET setup/api/history: calibration results, hardware health
     Count             ///< Not a route: how many there are, for walking them all
 };
 

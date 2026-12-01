@@ -2,7 +2,7 @@
 
 Parent design: `docs/devel/plans/2026-11-30-web-setup-design.md` ("Phase 4", the threat check,
 the lock PIN). This doc holds the per-slice threat answers, written before each slice's code.
-Status: slice 1 in progress.
+Status: slices 1 to 4 built on feature/web-setup-files; plugin install from a browser not built (see Slice 2).
 
 ## Streaming answers (shared by every download)
 
@@ -129,3 +129,28 @@ Threat check:
 | Size and depth limits? | 1 MB at the headers for upload paths only, 64 KB for a theme, checked against `Content-Length` before a byte is read and again as bytes arrive (a body past its declared length is refused). Names `[a-z0-9_-]{1,32}`, so no path can be formed from one. JSON depth is the parser's own; nothing from the file is kept but the file itself, which the app parses on every load anyway. |
 | Validation before anything is stored? | The file is parsed with the app's own theme parser and must contain a sound before it is moved into `sounds/`; until then it is only `<name>.json.part`, which the theme scan ignores (it lists `*.json`). A name that would shadow a shipped theme, or replace a user theme, is refused: nothing the device has is overwritten. |
 | Exact revert? | An upload adds a file that did not exist: deleting it is the exact revert. A delete is reverted by uploading the same file again; the page offers the file's download before it deletes, and the active theme cannot be deleted, so a delete never changes what the device plays. |
+
+## Slice 4: read-only history
+
+`GET setup/api/history` answers, from the UI thread:
+
+- `calibration`: `{"loaded", "steps":[{"id","name","date","summary"}]}`, each step's last result
+  from `CalibrationHistory` (the active printer's, the same entries the Calibration screen's
+  tiles read), in catalog run order, named by the catalog (`calibration::step_name`,
+  translated). `loaded` is false until the history has answered from Moonraker.
+- `hardware`: the last hardware validation, as Hardware Health shows it: `critical`,
+  `missing` and `new` issues `{"name","kind","message"}`, and `items` (`{"name","kind","state",
+  "label","present"}`) for the rows not already listed as an issue
+  (`inventory::listed_as_issue`, the overlay's own filter). Messages and state labels are the
+  overlay's strings, translated.
+
+Threat check:
+
+| Question | Slice 4 |
+|---|---|
+| Who may call it, and how is that authenticated? | A paired browser and the PIN gate, as every route. A GET. |
+| Origin and DNS rebinding? | As every route: no token, no answer. |
+| Size and depth limits? | No body. The answer is bounded by the catalog (13 steps) and the printer's hardware objects. |
+| Validation before anything is stored? | Nothing is stored. |
+| Exact revert? | Does not apply: nothing changes. The touchscreen's own actions on these rows (Ignore, Set up, Not a tool, a calibration run) are not offered. |
+| Secrets in what is served? | Hardware object names and calibration numbers; no credentials live in either. |

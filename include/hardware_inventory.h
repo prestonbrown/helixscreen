@@ -93,6 +93,16 @@ struct Item {
     }
 };
 
+/// Whether Hardware Health lists @p item among the issues (not found, or new and
+/// present) rather than under All hardware.
+[[nodiscard]] bool listed_as_issue(const Item& item);
+/// The untranslated words Hardware Health shows for a row's state.
+[[nodiscard]] const char* state_label(State state);
+/// The kind's stable name, for the wire: "extruder", "heater", ...
+[[nodiscard]] const char* kind_name(Kind kind);
+/// The state's stable name, for the wire: "in_use", "new", ...
+[[nodiscard]] const char* state_name(State state);
+
 /// What a Hardware Health row's buttons do.
 enum class RowAction : uint8_t {
     None,

@@ -378,6 +378,61 @@
   };
   $("btnSoundUpload").onclick = uploadSound;
 
+  // --- history (read-only) -------------------------------------------------------------
+  function renderHistory(j) {
+    var cal = $("calibrationList");
+    cal.textContent = "";
+    var steps = (j.calibration && j.calibration.steps) || [];
+    if (!j.calibration || !j.calibration.loaded) {
+      cal.appendChild(el("div", "dim", "The printer has not loaded its calibration history yet."));
+    } else if (!steps.length) {
+      cal.appendChild(el("div", "dim", "No guided calibration has been run on this printer yet."));
+    }
+    steps.forEach(function (s) {
+      var row = el("div", "row hrow");
+      row.appendChild(el("span", "hname", s.name));
+      row.appendChild(el("span", "", s.summary || ""));
+      row.appendChild(el("span", "spacer"));
+      row.appendChild(el("span", "dim", s.date || ""));
+      cal.appendChild(row);
+    });
+
+    var hw = j.hardware || {};
+    var box = $("hardwareList");
+    box.textContent = "";
+    function issueRows(list, title, cls) {
+      if (!list || !list.length) return;
+      box.appendChild(el("div", "htitle " + cls, title));
+      list.forEach(function (i) {
+        var row = el("div", "row hrow");
+        row.appendChild(el("span", "hname", i.name));
+        row.appendChild(el("span", "dim", i.message));
+        box.appendChild(row);
+      });
+    }
+    issueRows(hw.critical, "Critical", "bad");
+    issueRows(hw.missing, "Not found", "warn");
+    issueRows(hw["new"], "New", "");
+    if (hw.items && hw.items.length) {
+      box.appendChild(el("div", "htitle", "All hardware"));
+      hw.items.forEach(function (i) {
+        var row = el("div", "row hrow");
+        row.appendChild(el("span", "hname", i.name));
+        row.appendChild(el("span", i.state === "in_use" ? "" : "dim", i.label));
+        box.appendChild(row);
+      });
+    }
+    if (!box.childNodes.length) box.appendChild(el("div", "dim", "The printer has not checked its hardware yet."));
+  }
+
+  function loadHistory() {
+    return request("api/history").then(function (r) {
+      if (commonStatus(r)) return;
+      if (!r.ok) return;
+      return r.json().then(renderHistory);
+    }).catch(function () {});
+  }
+
   // --- tab -----------------------------------------------------------------------------
   var loaded = false;
   function load() {
@@ -387,6 +442,7 @@
     bundleStatus();
     loadPlugins();
     loadSounds();
+    loadHistory();
   }
 
   function showFiles() {

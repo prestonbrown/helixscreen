@@ -281,6 +281,7 @@ bool setup_route_changes_state(SetupRoute route) {
     case SetupRoute::GetPluginLog:
     case SetupRoute::GetSounds:
     case SetupRoute::DownloadSound:
+    case SetupRoute::GetHistory:
         return false;
     case SetupRoute::ApplyLayout:
     case SetupRoute::RevertLayout:
@@ -559,6 +560,7 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
         {HTTP_GET, "/setup/api/sounds", SetupRoute::GetSounds},
         {HTTP_GET, "/setup/api/sounds/file", SetupRoute::DownloadSound},
         {HTTP_POST, "/setup/api/sounds/delete", SetupRoute::DeleteSound},
+        {HTTP_GET, "/setup/api/history", SetupRoute::GetHistory},
     };
     for (const ApiRoute& r : kApiRoutes) {
         impl->router.Handle(

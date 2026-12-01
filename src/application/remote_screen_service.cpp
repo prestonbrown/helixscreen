@@ -24,6 +24,7 @@
 #include "remote_screen_webcam.h"
 #include "screen_secrets.h"
 #include "web_setup_files.h"
+#include "web_setup_history.h"
 #include "web_setup_layout.h"
 #include "web_setup_pin.h"
 #include "web_setup_plugins.h"
@@ -419,6 +420,9 @@ SetupReply RemoteScreenService::answer_web_setup(SetupRoute route, const std::st
     const bool settings_route = route == SetupRoute::GetSettings ||
                                 route == SetupRoute::ApplySettings ||
                                 route == SetupRoute::RevertSettings;
+    if (route == SetupRoute::GetHistory) {
+        return web_setup::history_reply(web_setup::app_history_sources());
+    }
     const bool files_route = route == SetupRoute::GetLog || route == SetupRoute::DownloadLog ||
                              route == SetupRoute::StartBundle || route == SetupRoute::GetBundle ||
                              route == SetupRoute::DownloadBundle;

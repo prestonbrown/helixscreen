@@ -28,3 +28,8 @@
              border-radius: 6px; padding: 5px 8px; width: 12em; }
 .sound { padding: 4px 0; border-bottom: 1px solid var(--line); }
 .sound .sname { font-weight: 600; min-width: 10em; }
+.hrow { padding: 4px 0; border-bottom: 1px solid var(--line); }
+.hrow .hname { font-weight: 600; min-width: 14em; }
+.htitle { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--dim); margin-top: 8px; }
+.htitle.warn { color: var(--warn); }
+#calibrationList, #hardwareList { color: var(--text); }
