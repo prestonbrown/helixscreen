@@ -21,7 +21,8 @@
 // stealth (an ACE 2 straight to four heads beside four hub units on three more) and afc_direct
 // (five hub units and a one-lane Tools unit over four extruders). Each ACE has its own dryer,
 // at rest except on afc_ace, and `_MOCK_ACE_ACTION LANE= ACTION=` sets what its unit is doing
-// on that lane's slot.
+// on that lane's slot. `_MOCK_LANE_STAGE LANE=`, `LANE_UNLOAD LANE=` and (ACE lanes)
+// `_MOCK_ACE_ROLLBACK LANE=` replay what a lane's drive does on its own over a few seconds.
 
 #include "core/text_io.h"
 #include "mock/moonraker_client_mock_impl.h"
@@ -668,29 +669,118 @@ nlohmann::json switch_state(bool detected) {
 }
 } // namespace
 
+bool MoonrakerClientMock::Impl::set_afc_ace_action_locked(int lane, const std::string& action) {
+    if (lane < 0 || lane >= static_cast<int>(afc_lanes_.size())) {
+        return false;
+    }
+    const int unit = afc_lanes_[static_cast<size_t>(lane)].unit;
+    const std::string& type = afc_units_[static_cast<size_t>(unit)].type;
+    if (type != "ACE" && type != "ACE2") {
+        return false;
+    }
+    // AFC_ACE.py names the slot by its place in the unit: "feeding(slot 2)".
+    int slot = 0;
+    for (int i = 0; i < lane; ++i) {
+        slot += afc_lanes_[static_cast<size_t>(i)].unit == unit ? 1 : 0;
+    }
+    AfcAceUnit& ace = afc_ace_units_[static_cast<size_t>(unit)];
+    ace.status = action.empty() ? "ready" : "busy";
+    ace.action = action.empty() ? std::string{} : action + "(slot " + std::to_string(slot) + ")";
+    return true;
+}
+
 bool MoonrakerClientMock::Impl::set_afc_ace_action(int lane, const std::string& action) {
     {
         std::lock_guard<std::mutex> lock(afc_mutex_);
-        if (lane < 0 || lane >= static_cast<int>(afc_lanes_.size())) {
+        if (!set_afc_ace_action_locked(lane, action)) {
             return false;
         }
-        const int unit = afc_lanes_[static_cast<size_t>(lane)].unit;
-        const std::string& type = afc_units_[static_cast<size_t>(unit)].type;
-        if (type != "ACE" && type != "ACE2") {
-            return false;
-        }
-        // AFC_ACE.py names the slot by its place in the unit: "feeding(slot 2)".
-        int slot = 0;
-        for (int i = 0; i < lane; ++i) {
-            slot += afc_lanes_[static_cast<size_t>(i)].unit == unit ? 1 : 0;
-        }
-        AfcAceUnit& ace = afc_ace_units_[static_cast<size_t>(unit)];
-        ace.status = action.empty() ? "ready" : "busy";
-        ace.action =
-            action.empty() ? std::string{} : action + "(slot " + std::to_string(slot) + ")";
     }
     dispatch_status_update(afc_rig_status_json());
     return true;
+}
+
+void MoonrakerClientMock::Impl::afc_lane_replay(const std::string& kind, int lane) {
+    // One step a second; the busy spell is shorter than a V0 ACE's (14 s staging, 14 s eject)
+    // so a recording shows it whole.
+    constexpr uint32_t kStepMs = 1000;
+    constexpr int kBusySteps = 5;
+    const auto publish = [this](auto&& change) {
+        {
+            std::lock_guard<std::mutex> lock(afc_mutex_);
+            change();
+        }
+        dispatch_status_update(afc_rig_status_json());
+    };
+    const auto lane_at = [this, lane]() -> AfcLane& {
+        return afc_lanes_[static_cast<size_t>(lane)];
+    };
+    std::vector<helix::SharedCallback<void()>> steps;
+    helix::SharedCallback<void()> done;
+    if (kind == "stage") {
+        // The lane reads empty first, so the prep sensor rises as a real insertion's does;
+        // the ACE or the lane motor then feeds it to the hub inlet, where the load sensor trips.
+        publish([this, lane, lane_at] {
+            AfcLane& l = lane_at();
+            l.present = false;
+            l.staged = false;
+            l.tooled = false;
+            if (afc_loaded_ == lane)
+                afc_loaded_ = -1;
+        });
+        steps.push_back([publish, this, lane, lane_at] {
+            publish([this, lane, lane_at] {
+                lane_at().present = true;
+                set_afc_ace_action_locked(lane, "feeding");
+            });
+        });
+        for (int i = 1; i < kBusySteps; ++i)
+            steps.push_back([] {});
+        done = [publish, this, lane, lane_at] {
+            publish([this, lane, lane_at] {
+                set_afc_ace_action_locked(lane, "");
+                lane_at().staged = true;
+            });
+        };
+    } else if (kind == "eject") {
+        // AFC marks the lane Ejecting, the ACE or the lane motor winds it back, and the lane
+        // clears its sensors.
+        publish([this, lane_at] {
+            afc_state_ = "Ejecting";
+            lane_at().status_word = "Ejecting";
+        });
+        steps.push_back([publish, this, lane] {
+            publish([this, lane] { set_afc_ace_action_locked(lane, "rollback"); });
+        });
+        for (int i = 1; i < kBusySteps; ++i)
+            steps.push_back([] {});
+        steps.push_back([publish, this, lane, lane_at] {
+            publish([this, lane, lane_at] {
+                set_afc_ace_action_locked(lane, "");
+                afc_state_ = "Idle";
+                lane_at().status_word = "None";
+                lane_at().staged = false;
+            });
+        });
+        done = [publish, lane_at] {
+            publish([lane_at] {
+                AfcLane& l = lane_at();
+                l.present = false;
+                l.status_word.clear();
+            });
+        };
+    } else {
+        // The firmware's periodic rewind of a slot, whatever it holds.
+        publish([this, lane] { set_afc_ace_action_locked(lane, "rollback"); });
+        for (int i = 1; i < kBusySteps; ++i)
+            steps.push_back([] {});
+        done = [publish, this, lane] {
+            publish([this, lane] { set_afc_ace_action_locked(lane, ""); });
+        };
+    }
+    spdlog::info("[MoonrakerClientMock] AFC lane replay: {} {}", kind,
+                 afc_lanes_[static_cast<size_t>(lane)].lane);
+    play_console_steps(std::move(steps), kStepMs, std::move(done));
 }
 
 nlohmann::json MoonrakerClientMock::Impl::afc_rig_status_json() const {
@@ -1285,9 +1375,31 @@ MoonrakerClientMock::Impl::gcode_afc_rig(const std::string& gcode) {
         }
         return 0;
     }
+    // Mock only: what a unit's lane drive does with no command sent (afc_lane_replay()).
+    if (cmd == "_MOCK_LANE_STAGE" || cmd == "_MOCK_ACE_ROLLBACK") {
+        const int lane = lane_param();
+        const bool stage = cmd == "_MOCK_LANE_STAGE";
+        bool ace = false;
+        if (lane >= 0) {
+            std::lock_guard<std::mutex> lock(afc_mutex_);
+            const std::string& type =
+                afc_units_[static_cast<size_t>(afc_lanes_[static_cast<size_t>(lane)].unit)].type;
+            ace = type == "ACE" || type == "ACE2";
+        }
+        if (lane < 0 || (!stage && !ace)) {
+            return reject("AFC: " + gcode + (stage ? " names no lane" : " names no ACE lane"));
+        }
+        afc_lane_replay(stage ? "stage" : "rollback", lane);
+        return 0;
+    }
     if (cmd == "LANE_UNLOAD") {
-        // Ejects the lane's filament back to the spool: it reads empty after.
-        return edit([](AfcLane& l) { l.present = false; });
+        // The lane's drive winds the filament back off it over seconds; it reads empty after.
+        const int lane = lane_param();
+        if (lane < 0) {
+            return reject("AFC: " + gcode + " names no lane");
+        }
+        afc_lane_replay("eject", lane);
+        return 0;
     }
     return std::nullopt;
 }

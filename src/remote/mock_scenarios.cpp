@@ -393,13 +393,13 @@ static std::vector<MockScenario> build_scenarios() {
              mock->gcode_script("PAUSE");
          }});
 
-    // What an ACE run through AFC does on its own, as a V0 recorded it (HELIX_MOCK_AMS=afc_ace):
-    // a spool pushed into lane 4's slot fed to the hub inlet, lane 4 ejected, and the
-    // firmware's rewind of lane 4's slot (empty it first: HELIX_MOCK_AMS_FILL=,,,empty).
+    // What an AFC unit's lane drive does on its own, as a V0's ACE recorded it (HELIX_MOCK_AMS=
+    // afc_ace or afc): a spool pushed into lane 4 fed to the hub inlet, lane 4 ejected, and an
+    // ACE firmware's rewind of lane 4's slot (empty it first: HELIX_MOCK_AMS_FILL=,,,empty).
     for (const auto& [name, label, gcode] :
-         {std::tuple{"ace_stage", "ACE feeds a spool pushed into lane 4 to the hub",
-                     "_MOCK_ACE_STAGE LANE=lane4"},
-          std::tuple{"ace_eject", "AFC ejects lane 4; the ACE winds it back",
+         {std::tuple{"lane_stage", "The unit feeds a spool pushed into lane 4 to the hub",
+                     "_MOCK_LANE_STAGE LANE=lane4"},
+          std::tuple{"lane_eject", "AFC ejects lane 4; the unit winds it back",
                      "LANE_UNLOAD LANE=lane4"},
           std::tuple{"ace_rollback", "The ACE firmware rewinds lane 4's slot",
                      "_MOCK_ACE_ROLLBACK LANE=lane4"}}) {

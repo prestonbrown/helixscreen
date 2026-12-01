@@ -410,7 +410,11 @@ TEST_CASE_METHOD(AfcMock, "AFC mock: lane edits and eject republish the lane", "
     CHECK(lane(2)["current_map"] == "T3");
     CHECK(frames.values("AFC_stepper lane2", "color").back() == "#00FF00");
 
+    // The lane motor winds lane 4 back over seconds before it reads empty.
     REQUIRE(mock->gcode_script("LANE_UNLOAD LANE=lane4") == 0);
+    CHECK(lane(4)["status"] == "Ejecting");
+    CHECK(lane(4)["prep"] == true);
+    process_lvgl(8000);
     CHECK(lane(4)["status"] == "None");
     CHECK(lane(4)["prep"] == false);
 }

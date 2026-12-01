@@ -2314,13 +2314,14 @@ The Happy Hare mock's `sync_feedback_bias_modelled`, from `-1` (tight) to `1` (l
 HELIX_MOCK_SYNC_BIAS=-0.45 ./build/bin/helix-screen --test -vv
 ```
 
-### ACE motion scenarios
+### Lane motion scenarios
 
-Under `HELIX_MOCK_AMS=afc_ace`, `helix-screen ctl scenario <name>` replays what an ACE does on
-its own, as a V0 recorded it, a step a second: `ace_stage` (a spool pushed into lane 4's slot:
-prep only, then the ACE feeding it for 5 s until the load sensor at the hub inlet reads),
-`ace_eject` (AFC ejecting lane 4: `Ejecting`, the ACE winding it back for 5 s, then the lane
-empty; `LANE_UNLOAD` does the same for any lane), and `ace_rollback` (the firmware rewinding
+Under `HELIX_MOCK_AMS=afc_ace` (an ACE) or `afc` (a Box Turtle's lane motors), `helix-screen ctl
+scenario <name>` replays what the unit's lane drive does on its own, timed after a V0's ACE, a
+step a second: `lane_stage` (a spool pushed into lane 4: prep only, then the unit feeding it for
+5 s until the load sensor at the hub inlet reads; the ACE also reports `feeding`), `lane_eject`
+(AFC ejecting lane 4: `Ejecting`, the unit winding it back for 5 s, then the lane empty;
+`LANE_UNLOAD` does the same for any lane), and, ACE only, `ace_rollback` (the firmware rewinding
 lane 4's slot; empty it first with `HELIX_MOCK_AMS_FILL=,,,empty`, and no lane moves).
 
 ### Buffer reading scenarios
