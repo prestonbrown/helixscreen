@@ -2544,13 +2544,15 @@ extract_release() {
             $(file_sudo "${INSTALL_BACKUP}/config") rm -rf "${INSTALL_BACKUP}/config/${_legacy_seed_dir}" 2>/dev/null || true
         done
         # config/sounds/ holds the user's own sound themes (uploaded from Web Setup or
-        # dropped in by hand). Older releases also shipped their themes there; a copy
-        # of a theme this release ships would shadow it, so only those names go.
-        if [ -d "${INSTALL_BACKUP}/config/sounds" ]; then
-            for _shipped_sound in "${INSTALL_DIR}/assets/config/sounds"/*.json; do
-                [ -e "$_shipped_sound" ] || continue
+        # dropped in by hand). Releases before the assets/config split shipped their
+        # themes there too, exactly these five; only an install of that layout (no
+        # assets/config/sounds) can hold such copies, and only those names go. A
+        # newer install's config/sounds is the user's alone, whatever a release
+        # later ships under the same name.
+        if [ -d "${INSTALL_BACKUP}/config/sounds" ] && [ ! -d "${INSTALL_BACKUP}/assets/config/sounds" ]; then
+            for _legacy_sound in crocketts_theme default miami_vice minimal retro; do
                 $(file_sudo "${INSTALL_BACKUP}/config/sounds") rm -f \
-                    "${INSTALL_BACKUP}/config/sounds/$(basename "$_shipped_sound")" 2>/dev/null || true
+                    "${INSTALL_BACKUP}/config/sounds/${_legacy_sound}.json" 2>/dev/null || true
             done
         fi
         # themes/defaults moved out of themes/; keep user themes (sibling files).
