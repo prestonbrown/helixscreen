@@ -27,6 +27,7 @@
  */
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/unique_temp_dir.h"
 #include "screenshot.h"
 
 #include <cstdint>
@@ -117,8 +118,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "write_png emits a real PNG with the right dim
         put_bgra(argb, i, static_cast<uint8_t>(i * 10), 20, 30, 255);
     }
 
-    std::string path = "/tmp/helix-test-write-png.png";
-    std::remove(path.c_str());
+    helix::test::ScopedTempDir dir("helix-test-write-png");
+    const std::string path = dir.file("out.png");
 
     REQUIRE(helix::write_png(path.c_str(), argb.data(), W, H));
 
@@ -143,8 +144,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "write_png emits a real PNG with the right dim
     // a frame whose pixels are all opaque loses its redundant alpha channel.
     // Screenshots always are opaque, so this is the production shape.
     CHECK(png[25] == 2);
-
-    std::remove(path.c_str());
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "write_png keeps the alpha channel when a pixel is translucent",
@@ -158,22 +157,21 @@ TEST_CASE_METHOD(LVGLTestFixture, "write_png keeps the alpha channel when a pixe
     put_bgra(argb, 0, 10, 20, 30, 255);
     put_bgra(argb, 1, 10, 20, 30, 64); // translucent
 
-    std::string path = "/tmp/helix-test-write-png-alpha.png";
-    std::remove(path.c_str());
+    helix::test::ScopedTempDir dir("helix-test-write-png-alpha");
+    const std::string path = dir.file("out.png");
 
     REQUIRE(helix::write_png(path.c_str(), argb.data(), W, H));
 
     std::vector<uint8_t> png = read_file(path);
     REQUIRE(png.size() > 33);
     CHECK(png[25] == 6); // colour type 6 = RGBA
-
-    std::remove(path.c_str());
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "write_png rejects a degenerate size", "[screenshot][png]") {
     std::vector<uint8_t> argb(4, 0);
-    CHECK_FALSE(helix::write_png("/tmp/helix-test-should-not-exist.png", argb.data(), 0, 1));
-    CHECK_FALSE(helix::write_png("/tmp/helix-test-should-not-exist.png", argb.data(), 1, 0));
+    const std::string absent = helix::test::unique_temp_file("helix-test-absent", "png");
+    CHECK_FALSE(helix::write_png(absent.c_str(), argb.data(), 0, 1));
+    CHECK_FALSE(helix::write_png(absent.c_str(), argb.data(), 1, 0));
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "write_png reports failure on an unwritable path",
@@ -200,8 +198,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "write_bmp reports a failed write", "[screensh
 
 TEST_CASE_METHOD(LVGLTestFixture, "write_bmp writes the header and every row",
                  "[screenshot][bmp]") {
-    const std::string path = "/tmp/helix-test-write-bmp.bmp";
-    std::remove(path.c_str());
+    helix::test::ScopedTempDir dir("helix-test-write-bmp");
+    const std::string path = dir.file("out.bmp");
     std::vector<uint8_t> argb(3 * 2 * 4, 0x5a);
 
     REQUIRE(helix::write_bmp(path.c_str(), argb.data(), 3, 2));
@@ -210,5 +208,4 @@ TEST_CASE_METHOD(LVGLTestFixture, "write_bmp writes the header and every row",
     std::vector<uint8_t> written = read_file(path);
     CHECK(written.size() == 54 + 3 * 2 * 4);
     CHECK((written.size() >= 2 && written[0] == 'B' && written[1] == 'M'));
-    std::remove(path.c_str());
 }
