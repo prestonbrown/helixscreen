@@ -14,6 +14,7 @@
 #include "ui_nav_manager.h"
 #include "ui_panel_settings.h"
 #include "ui_settings_appearance.h"
+#include "ui_settings_display.h"
 #include "ui_settings_hardware.h"
 #include "ui_settings_printing.h"
 #include "ui_settings_safety.h"
@@ -24,6 +25,7 @@
 #include "../test_helpers/widget_in_tree.h"
 #include "audio_settings_manager.h"
 #include "core/update_queue.h"
+#include "display_settings_manager.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "settings_manager.h"
 #include "storage_report.h"
@@ -65,7 +67,25 @@ struct PageRowsFixture : LVGLUITestFixture {
     bool has(const char* row) const {
         return lv_obj_find_by_name(root_, row) != nullptr;
     }
+
+    lv_obj_t* dropdown(const char* row) const {
+        lv_obj_t* row_obj = lv_obj_find_by_name(root_, row);
+        REQUIRE(row_obj != nullptr);
+        lv_obj_t* dd = lv_obj_find_by_name(row_obj, "dropdown");
+        REQUIRE(dd != nullptr);
+        return dd;
+    }
 };
+
+lv_subject_t* named_subject(const char* name) {
+    lv_subject_t* subject = lv_xml_get_subject(nullptr, name);
+    REQUIRE(subject != nullptr);
+    return subject;
+}
+
+std::string options_of(lv_obj_t* dd) {
+    return lv_dropdown_get_options(dd);
+}
 
 struct Placement {
     const char* view;
@@ -265,4 +285,64 @@ TEST_CASE_METHOD(PageRowsFixture, "settings pages: touch calibration row shows c
     lv_obj_delete(root_);
     root_ = nullptr;
     helix::settings::get_touch_settings_overlay().deinit_subjects();
+}
+
+// Each of these rows binds its list and its selection to subjects its settings manager
+// publishes, so the page shows what the manager offers and follows a pick made anywhere.
+TEST_CASE_METHOD(PageRowsFixture, "settings dropdowns show the lists and picks their subjects hold",
+                 "[settings][settings_pages]") {
+    SECTION("G-code Preview") {
+        auto& display = DisplaySettingsManager::instance();
+        const int saved = display.get_gcode_render_mode();
+        build("settings_appearance_overlay");
+        lv_obj_t* dd = dropdown("row_gcode_mode");
+        CHECK(options_of(dd) ==
+              lv_subject_get_string(named_subject("settings_gcode_mode_options")));
+        display.set_gcode_render_mode(3); // Thumbnail Only: in every build, never first
+        process_lvgl(5);
+        const auto picked = lv_dropdown_get_selected(dd);
+        display.set_gcode_render_mode(saved);
+        CHECK(picked == static_cast<uint32_t>(DisplaySettingsManager::gcode_index_for_mode(3)));
+    }
+    SECTION("Language and Timezone") {
+        build("settings_language_time_overlay");
+        CHECK(options_of(dropdown("row_language")) ==
+              lv_subject_get_string(named_subject("settings_language_options")));
+        CHECK(lv_dropdown_get_selected(dropdown("row_language")) ==
+              static_cast<uint32_t>(lv_subject_get_int(named_subject("settings_language"))));
+        CHECK(options_of(dropdown("row_timezone")) ==
+              lv_subject_get_string(named_subject("settings_timezone_options")));
+        CHECK(lv_dropdown_get_option_count(dropdown("row_timezone")) > 1);
+    }
+    SECTION("Sound Theme and Output Device") {
+        AudioSettingsManager::instance().refresh_sound_lists();
+        build("settings_sound_overlay");
+        CHECK(options_of(dropdown("row_sound_theme")) ==
+              lv_subject_get_string(named_subject("settings_sound_theme_options")));
+        CHECK(lv_dropdown_get_option_count(dropdown("row_sound_theme")) > 1);
+        lv_subject_t* locked = named_subject("settings_audio_device_locked");
+        lv_subject_set_int(locked, 1); // HELIX_ALSA_DEVICE pins the device
+        process_lvgl(5);
+        const bool disabled = lv_obj_has_state(dropdown("row_audio_device"), LV_STATE_DISABLED);
+        lv_subject_set_int(locked, 0);
+        CHECK(disabled);
+    }
+    SECTION("Screensaver") {
+        helix::settings::publish_screensaver_choices();
+        build("settings_display_overlay");
+        lv_obj_t* dd = dropdown("row_screensaver");
+        CHECK(options_of(dd) ==
+              lv_subject_get_string(named_subject("settings_screensaver_options")));
+        lv_subject_t* index = named_subject("settings_screensaver_index");
+        const int count = static_cast<int>(lv_dropdown_get_option_count(dd));
+        if (count > 1) {
+            const int saved = lv_subject_get_int(index);
+            const int other = saved == count - 1 ? 0 : count - 1;
+            lv_subject_set_int(index, other);
+            process_lvgl(5);
+            const auto picked = lv_dropdown_get_selected(dd);
+            lv_subject_set_int(index, saved);
+            CHECK(picked == static_cast<uint32_t>(other));
+        }
+    }
 }
