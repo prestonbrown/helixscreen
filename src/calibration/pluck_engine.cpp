@@ -783,7 +783,8 @@ PluckReading read_pluck(const std::vector<AccelSample>& samples, float sample_ra
         const size_t j = near_step(s, freq_hz, 1.0f);
         const auto a =
             static_cast<std::ptrdiff_t>(j > static_cast<size_t>(own_reach) ? j - own_reach : 0);
-        const auto b = static_cast<std::ptrdiff_t>(std::min(s.power.size() - 1, j + own_reach));
+        const auto b = static_cast<std::ptrdiff_t>(
+            std::min<std::size_t>(s.power.size() - 1, j + static_cast<std::size_t>(own_reach)));
         return s.power[j] >= *std::max_element(s.power.begin() + a, s.power.begin() + b + 1);
     };
     // fl and 2fl ring like a belt's tone and twice it: the tone rings longer (1), dies
