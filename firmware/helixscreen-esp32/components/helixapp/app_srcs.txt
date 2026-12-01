@@ -376,8 +376,6 @@ src/system/remote_screen_settings_manager.cpp
 src/system/safety_settings_manager.cpp
 src/system/settings_manager.cpp
 src/system/sha256_util.cpp
-# The lock PIN salt.
-src/system/random_bytes.cpp
 src/system/simulated_clock.cpp
 src/system/sound_manager.cpp
 src/system/sound_sequencer.cpp

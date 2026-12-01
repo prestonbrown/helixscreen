@@ -116,6 +116,12 @@ TEST_CASE("LockManager: a stored record outside the format verifies no PIN", "[l
                  "a579247341df4ffccf44ac570661f7d0edc0e38b51b0262d8ad483c2bf9cbbc1");
         CHECK(answer_to("1234").first == Result::Wrong);
     }
+    SECTION("a 17-byte salt whose first 16 bytes give the key") {
+        LockManagerTestAccess::set_pin_hash(
+            mgr, "pbkdf2-sha512$1200$3031323334353637383961626364656678$"
+                 "14de4bb835d7089051337eef2b837476f90db14848aa4ed364b14dad2937c046");
+        CHECK(answer_to("1234").first == Result::Wrong);
+    }
     SECTION("a 15-byte salt") {
         LockManagerTestAccess::set_pin_hash(
             mgr, "pbkdf2-sha512$1200$303132333435363738396162636465$"

@@ -46,9 +46,13 @@ void update_pin_dots(lv_obj_t* parent, const char* dot_prefix, int max_dots, int
 }
 
 helix::PinSource pin_input_source() {
+#if defined(HELIX_PIN_READER_ONLY)
+    return helix::PinSource::Local; // the firmware has no screen server
+#else
     return helix::RemoteScreenSettingsManager::instance().input_is_remote()
                ? helix::PinSource::Remote
                : helix::PinSource::Local;
+#endif
 }
 
 std::string pin_wait_message(int seconds) {
@@ -57,9 +61,13 @@ std::string pin_wait_message(int seconds) {
 }
 
 std::string pin_attempt_message(const helix::PinAttempt& attempt) {
+#if !defined(HELIX_PIN_READER_ONLY) // no waits on the firmware
     if (attempt.wait_seconds > 0) {
         return pin_wait_message(attempt.wait_seconds);
     }
+#else
+    (void)attempt;
+#endif
     return lv_tr("Wrong PIN");
 }
 

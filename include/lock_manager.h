@@ -8,6 +8,12 @@
 #include <string>
 #include <string_view>
 
+// This line's ESP32 firmware reads the salted PIN format but never writes it and keeps no
+// miss count; the top of lock_manager.cpp says why.
+#if defined(HELIX_PLATFORM_ESP32)
+#define HELIX_PIN_READER_ONLY 1
+#endif
+
 // Forward declaration for test access (defined in tests/unit/test_lock_manager.cpp)
 class LockManagerTestAccess;
 
@@ -76,6 +82,9 @@ std::string pin_record(std::string_view pin, std::string_view salt);
  * restart re-arms the waits they were in rather than clearing them; the cap means a
  * wait always ends.
  *
+ * On this line's ESP32 firmware the class only reads the salted format: it stores a new
+ * PIN as unsalted SHA-256 and keeps no miss count (why: the top of lock_manager.cpp).
+ *
  * LVGL subjects (for UI binding) are initialised lazily in init_subjects()
  * and are NOT declared in this header so that the class compiles cleanly
  * in test contexts where LVGL is not fully available.
@@ -104,10 +113,22 @@ class LockManager {
      * Refused, unchecked, while a wait from earlier misses runs. The comparison takes
      * time that does not depend on where a wrong PIN differs.
      */
+#if defined(HELIX_PIN_READER_ONLY)
+    PinAttempt attempt_pin(const std::string& pin, PinSource) const {
+        return {pin_matches(pin) ? PinAttempt::Result::Accepted : PinAttempt::Result::Wrong, 0};
+    }
+#else
     PinAttempt attempt_pin(const std::string& pin, PinSource source);
+#endif
 
     /** Seconds left of @p source's wait after too many misses; 0 when its PIN is taken. */
+#if defined(HELIX_PIN_READER_ONLY)
+    int retry_wait_seconds(PinSource) const {
+        return 0;
+    }
+#else
     int retry_wait_seconds(PinSource source) const;
+#endif
 
     /** Returns true when the screen is currently locked. */
     bool is_locked() const;
@@ -121,7 +142,17 @@ class LockManager {
     /**
      * @brief attempt_pin(), clearing the locked state when it is Accepted
      */
+#if defined(HELIX_PIN_READER_ONLY)
+    PinAttempt try_unlock(const std::string& pin, PinSource source) {
+        const PinAttempt attempt = attempt_pin(pin, source);
+        if (attempt.result == PinAttempt::Result::Accepted) {
+            locked_ = false;
+        }
+        return attempt;
+    }
+#else
     PinAttempt try_unlock(const std::string& pin, PinSource source);
+#endif
 
     bool auto_lock_enabled() const;
     void set_auto_lock(bool enabled);

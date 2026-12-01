@@ -3,7 +3,6 @@
 
 #include "config.h"
 #include "core/secret_compare.h"
-#include "random_bytes.h"
 #include "static_subject_registry.h"
 #include "subject_managed_panel.h"
 #include "system/sha256_util.h"
@@ -15,10 +14,18 @@
 #include <lvgl.h>
 #include <optional>
 
-#if defined(HELIX_PLATFORM_ESP32)
+// The ESP32 firmware (the K-Touch) on this line only READS the salted format: it has no
+// screen server, so no remote taps reach its keypad, and its settings live on its own
+// flash, which no Moonraker serves, so neither threat the salted format and the try limit
+// answer reaches it. It must still verify a record a 1.2 K-Touch wrote, so a downgrade
+// locks nobody out, but it stores a new PIN as the unsalted SHA-256 a later upgrade
+// migrates, and keeps no miss count. That keeps the image inside its flash budget.
+#if defined(HELIX_PIN_READER_ONLY)
 #include "mbedtls/md.h"
 #include "mbedtls/platform_util.h"
 #else
+#include "random_bytes.h"
+
 #include <monocypher-ed25519.h>
 #include <monocypher.h>
 #endif
@@ -39,8 +46,10 @@ constexpr size_t kKeyBytes = 32;
 /// Misses a saved count may claim; beyond this it is corrupt, and the wait is capped
 /// long before anyway.
 constexpr int kMaxSavedMisses = 1000;
+#if !defined(HELIX_PIN_READER_ONLY)
 /// Where each PinSource's miss count is saved, in PinSource order.
 constexpr const char* kMissesKeys[] = {"/security/pin_misses", "/security/pin_misses_remote"};
+#endif
 
 std::string to_hex(const uint8_t* data, size_t n) {
     static constexpr char kDigits[] = "0123456789abcdef";
@@ -53,8 +62,12 @@ std::string to_hex(const uint8_t* data, size_t n) {
 }
 
 bool is_lower_hex(std::string_view s) {
-    return std::all_of(s.begin(), s.end(),
-                       [](char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'); });
+    for (const char c : s) {
+        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) {
+            return false;
+        }
+    }
+    return true;
 }
 
 /// A digest of the older format: unsalted SHA-256, lowercase hex.
@@ -64,16 +77,22 @@ bool is_legacy_hash(std::string_view stored) {
 
 struct KdfRecord {
     uint32_t iterations = 0;
-    std::string salt; ///< Raw bytes
+    char salt[kSaltBytes] = {}; ///< Raw bytes
     std::string_view key_hex;
 };
 
 /// "pbkdf2-sha512$<iterations>$<salt hex>$<key hex>", or nothing for any other text.
 std::optional<KdfRecord> parse_kdf_record(std::string_view stored) {
+    // Splits at '$' without substr(), whose range check the firmware would carry.
     const auto field = [&stored]() -> std::string_view {
         const size_t end = stored.find('$');
-        const std::string_view f = stored.substr(0, end);
-        stored = end == std::string_view::npos ? std::string_view{} : stored.substr(end + 1);
+        if (end == std::string_view::npos) {
+            const std::string_view f = stored;
+            stored = {};
+            return f;
+        }
+        const std::string_view f(stored.data(), end);
+        stored = std::string_view(stored.data() + end + 1, stored.size() - end - 1);
         return f;
     };
     if (field() != kKdfTag) {
@@ -83,7 +102,7 @@ std::optional<KdfRecord> parse_kdf_record(std::string_view stored) {
     const std::string_view salt_hex = field();
     const std::string_view key_hex = stored;
     if (iters.empty() || iters.size() > 7 ||
-        !std::all_of(iters.begin(), iters.end(), [](char c) { return c >= '0' && c <= '9'; }) ||
+        iters.find_first_not_of("0123456789") != std::string_view::npos ||
         salt_hex.size() != kSaltBytes * 2 || !is_lower_hex(salt_hex) ||
         key_hex.size() != kKeyBytes * 2 || !is_lower_hex(key_hex)) {
         return std::nullopt;
@@ -96,8 +115,8 @@ std::optional<KdfRecord> parse_kdf_record(std::string_view stored) {
         return std::nullopt;
     }
     const auto nibble = [](char c) { return c <= '9' ? c - '0' : c - 'a' + 10; };
-    for (size_t i = 0; i < salt_hex.size(); i += 2) {
-        r.salt.push_back(static_cast<char>(nibble(salt_hex[i]) << 4 | nibble(salt_hex[i + 1])));
+    for (size_t i = 0; i < kSaltBytes; ++i) {
+        r.salt[i] = static_cast<char>(nibble(salt_hex[2 * i]) << 4 | nibble(salt_hex[2 * i + 1]));
     }
     r.key_hex = key_hex;
     return r;
@@ -105,7 +124,7 @@ std::optional<KdfRecord> parse_kdf_record(std::string_view stored) {
 
 } // namespace
 
-#if defined(HELIX_PLATFORM_ESP32)
+#if defined(HELIX_PIN_READER_ONLY)
 std::string pin_kdf_hex(std::string_view pin, std::string_view salt, uint32_t iterations) {
     // PBKDF2 (RFC 8018) for one block, as the Linux build computes it: U1 = HMAC(pin,
     // salt || INT(1)), Un = HMAC(pin, Un-1), key = U1 ^ ... ^ Uc. mbedtls keeps the keyed
@@ -200,6 +219,7 @@ std::string pin_kdf_hex(std::string_view pin, std::string_view salt, uint32_t it
 }
 #endif
 
+#if !defined(HELIX_PIN_READER_ONLY)
 std::string pin_record(std::string_view pin, std::string_view salt) {
     const std::string key = pin_kdf_hex(pin, salt, kPinKdfIterations);
     if (key.empty()) {
@@ -208,6 +228,7 @@ std::string pin_record(std::string_view pin, std::string_view salt) {
     return std::string(kKdfTag) + "$" + std::to_string(kPinKdfIterations) + "$" +
            to_hex(reinterpret_cast<const uint8_t*>(salt.data()), salt.size()) + "$" + key;
 }
+#endif
 
 LockManager& LockManager::instance() {
     static LockManager inst;
@@ -231,10 +252,12 @@ bool LockManager::set_pin(const std::string& pin) {
         return false;
     }
     std::string record = hash_pin(pin);
+#if !defined(HELIX_PIN_READER_ONLY)
     if (record.empty()) {
         spdlog::error("[LockManager] PIN not set: the key derivation could not run");
         return false;
     }
+#endif
     pin_hash_ = std::move(record);
     misses_ = {};
     retry_at_ = {};
@@ -269,13 +292,19 @@ bool LockManager::pin_matches(const std::string& pin) const {
     if (!record) {
         // No PIN can match; the owner clears it by deleting security.pin_hash from
         // settings.json (docs/user/guide/security.md, "Forgot Your PIN?").
-        spdlog::error("[LockManager] The stored PIN is corrupt or in no format this build "
-                      "reads; no PIN can unlock until security.pin_hash is cleared");
+        spdlog::error("[LockManager] Stored PIN unreadable: clear security.pin_hash");
         return false;
     }
-    return secret_equal(pin_kdf_hex(pin, record->salt, record->iterations), record->key_hex);
+    return secret_equal(
+        pin_kdf_hex(pin, std::string_view(record->salt, kSaltBytes), record->iterations),
+        record->key_hex);
 }
 
+#if defined(HELIX_PIN_READER_ONLY)
+int LockManager::miss_wait_seconds(int) {
+    return 0;
+}
+#else
 int LockManager::miss_wait_seconds(int misses) {
     if (misses <= kFreeMisses) {
         return 0;
@@ -331,6 +360,7 @@ PinAttempt LockManager::attempt_pin(const std::string& pin, PinSource source) {
     }
     return {PinAttempt::Result::Accepted, 0};
 }
+#endif
 
 bool LockManager::is_locked() const {
     return locked_;
@@ -343,6 +373,7 @@ void LockManager::lock() {
     spdlog::info("[LockManager] Screen locked");
 }
 
+#if !defined(HELIX_PIN_READER_ONLY)
 PinAttempt LockManager::try_unlock(const std::string& pin, PinSource source) {
     const PinAttempt attempt = attempt_pin(pin, source);
     if (attempt.result == PinAttempt::Result::Accepted) {
@@ -351,6 +382,7 @@ PinAttempt LockManager::try_unlock(const std::string& pin, PinSource source) {
     }
     return attempt;
 }
+#endif
 
 bool LockManager::auto_lock_enabled() const {
     return auto_lock_;
@@ -362,29 +394,37 @@ void LockManager::set_auto_lock(bool enabled) {
 }
 
 std::string LockManager::hash_pin(const std::string& pin) {
+#if defined(HELIX_PIN_READER_ONLY)
+    return sha256_hex(pin);
+#else
     uint8_t salt[kSaltBytes];
     fill_random_bytes(salt, sizeof(salt));
     return pin_record(pin, std::string_view(reinterpret_cast<const char*>(salt), sizeof(salt)));
+#endif
 }
 
 void LockManager::load_from_config() {
     auto* config = Config::get_instance();
     pin_hash_ = config->get<std::string>("/security/pin_hash", "");
     auto_lock_ = config->get<bool>("/security/auto_lock", false);
+#if !defined(HELIX_PIN_READER_ONLY)
     // A restart starts the wait each count is in over, so forcing one never shortens it.
     for (size_t at = 0; at < misses_.size(); ++at) {
         misses_[at] = std::clamp(config->get<int>(kMissesKeys[at], 0), 0, kMaxSavedMisses);
         retry_at_[at] = now_() + std::chrono::seconds(miss_wait_seconds(misses_[at]));
     }
+#endif
 }
 
 void LockManager::save_to_config() {
     auto* config = Config::get_instance();
     config->set<std::string>("/security/pin_hash", pin_hash_);
     config->set<bool>("/security/auto_lock", auto_lock_);
+#if !defined(HELIX_PIN_READER_ONLY)
     for (size_t at = 0; at < misses_.size(); ++at) {
         config->set<int>(kMissesKeys[at], misses_[at]);
     }
+#endif
     config->save();
 }
 
