@@ -735,6 +735,19 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
         (void)changed;
     }
 
+    /// Runs after the U1's own sections of every frame, so the extension sees
+    /// this frame's head state (head_loaded_locked()). Sets @p changed when it
+    /// moved anything published.
+    virtual void finish_extension_locked(bool& changed) {
+        (void)changed;
+    }
+
+    /// @p head holds filament loaded to its nozzle: the channel_state load
+    /// latch, set at load_finish. Caller holds mutex_.
+    [[nodiscard]] bool head_loaded_locked(int head) const {
+        return head >= 0 && head < kNumTools && loaded_at_toolhead_[static_cast<size_t>(head)];
+    }
+
     void on_started() override;
     void on_lane_records_read_locked() override;
     void handle_status(const nlohmann::json& status) override;

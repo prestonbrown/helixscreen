@@ -310,7 +310,10 @@ TEST_CASE_METHOD(MultiAceFixture, "head mode shows each ACE as a hub into its he
     }
     CHECK(b.get_unit_topology(0) == PathTopology::PARALLEL);
 
-    // Head 0 is routed from ACE 1 bay 1 and head 2 from ACE 3 bay 4.
+    // Head 0 is routed from ACE 1 bay 1 and head 2 from ACE 3 bay 4, both
+    // loaded to the nozzle.
+    b.frame(feed_frame(0, "load_finish"));
+    b.frame(feed_frame(2, "load_finish"));
     CHECK(b.get_slot_info(multiace::bay_global(0, 0)).status == SlotStatus::LOADED);
     CHECK(b.get_slot_info(multiace::bay_global(2, 3)).status == SlotStatus::LOADED);
     CHECK(b.get_slot_info(multiace::bay_global(1, 0)).status == SlotStatus::AVAILABLE);
@@ -1645,4 +1648,62 @@ TEST_CASE_METHOD(MultiAceFixture, "each unit carries its model and is named by i
     CHECK(info.units[3].model == "Anycubic Color Engine Pro");
     CHECK(info.units[4].name == "MMU 4");
     CHECK(info.units[4].model == "Creality CFS Nano");
+}
+
+TEST_CASE_METHOD(MultiAceFixture, "a routed bay is loaded once its head's load finishes",
+                 "[multiace][capture]") {
+    for (const CapturedSwap& swap : kCapturedSwaps) {
+        INFO(swap.load);
+        CapturingMultiAce b;
+        replay(b, swap.load);
+        const int bay = multiace::bay_global(swap.ace, swap.bay);
+        // The captures carry the engine's frames alone: head_source names the
+        // bay from the load's first seconds, while the head is still feeding.
+        REQUIRE(b.upstream_slot(swap.head) == std::optional<int>{bay});
+        CHECK(b.get_slot_info(bay).status == SlotStatus::AVAILABLE);
+        CHECK_FALSE(b.slot_is_actively_loaded(bay));
+
+        b.frame(feed_frame(swap.head, "load_finish"));
+        CHECK(b.get_slot_info(bay).status == SlotStatus::LOADED);
+        CHECK(b.slot_is_actively_loaded(bay));
+
+        b.frame(feed_frame(swap.head, "preload_finish"));
+        CHECK(b.get_slot_info(bay).status == SlotStatus::AVAILABLE);
+    }
+}
+
+TEST_CASE_METHOD(MultiAceFixture, "an empty bay keeps no identity from the spool it last held",
+                 "[multiace][capture]") {
+    CapturingMultiAce b;
+    b.frame(ace_frame("capture_run2_idle.json"));
+    // The ACE Pro at place 3 reports bays 1 and 4 empty with the last spool's
+    // material and colour still in them.
+    for (int s : {0, 3}) {
+        INFO("bay " << s);
+        const SlotInfo empty = b.get_slot_info(multiace::bay_global(2, s));
+        CHECK(empty.status == SlotStatus::EMPTY);
+        CHECK(empty.material.empty());
+        CHECK(empty.color_rgb == kAmsDefaultSlotColor);
+    }
+    const SlotInfo loaded = b.get_slot_info(multiace::bay_global(2, 2));
+    CHECK(loaded.material == "PLA");
+}
+
+TEST_CASE_METHOD(MultiAceFixture, "a routed bay stating no filament shows what the engine loaded",
+                 "[multiace][capture]") {
+    CapturingMultiAce b;
+    b.frame(ace_frame("capture_run2_idle.json"));
+    const int bay = multiace::bay_global(3, 3);
+    // The CFS Nano reports bay 4 ready with no material while nothing is routed.
+    CHECK(b.get_slot_info(bay).material.empty());
+
+    replay(b, "capture_run2_load_cfs.json");
+    const SlotInfo routed = b.get_slot_info(bay);
+    CHECK(routed.material == "PLA");
+    CHECK(routed.color_rgb == 0xFF5AA8);
+    CHECK(routed.brand == "Generic");
+
+    // A bay stating its own filament keeps it whatever the head recorded.
+    replay(b, "capture_run1_load_ace2k.json");
+    CHECK(b.get_slot_info(multiace::bay_global(1, 1)).material == "PETG");
 }
