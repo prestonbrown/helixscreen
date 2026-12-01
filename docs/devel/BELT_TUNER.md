@@ -172,9 +172,9 @@ the band's bins. That is a third of the work of one 32768-point transform, and t
 use real arithmetic, since `std::complex`'s product checks every result for inf and NaN.
 
 **RAM**: a read holds the window and one n2-point buffer (32 KB for a whole ring): x and y
-share a transform, then z takes a second. Measured on the desktop mock with a 32768-point
-buffer (512 KB), against a control run that sat on Start for the same time: about 1.1 MB more
-while listening, 0.8 MB still held after Done; the smaller buffer only lowers that.
+share a transform, then z takes a second. Measured on the desktop mock over two full sessions
+(quiet, taps, both belts, Compare, Done), resident memory against the same instance on Start:
+about 0.2 MB more while listening, and nothing still held after Done.
 Pluck mode allocates nothing until **Pluck belts**, frees the stream, run and session on
 every exit, and asks `NavigationManager::request_heap_trim()` to hand freed heap back. It
 refuses to start with less than `kPluckMinHeadroomMb` (16 MB) free (`pluck_memory_ok`).
