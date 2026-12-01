@@ -1049,7 +1049,7 @@ AmsError AmsSubscriptionBackend::state_preconditions_unlocked() const {
     if (tracked_run_active_.load()) {
         return AmsErrorHelper::busy("a device action");
     }
-    return AmsErrorHelper::success();
+    return link_preconditions();
 }
 
 AmsError AmsSubscriptionBackend::validate_slot_index_locked(int slot_index) const {

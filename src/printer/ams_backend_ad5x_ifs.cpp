@@ -1162,7 +1162,8 @@ bool AmsBackendAd5xIfs::apply_ifs_tool_map_locked(const ad5x::ToolMap& parsed) {
 
 std::optional<bool> AmsBackendAd5xIfs::slot_insert_presence(int slot_index) const {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (!valid_slot(slot_index) || !(ifs_status_ports_seen_.load() || has_per_port_sensors_))
+    if (!valid_slot(slot_index) || !ifs_available_.load() ||
+        !(ifs_status_ports_seen_.load() || has_per_port_sensors_))
         return std::nullopt;
     return port_presence_[static_cast<size_t>(slot_index)];
 }
@@ -1281,6 +1282,9 @@ void AmsBackendAd5xIfs::update_slot_from_state(int slot_index) {
 
     bool is_active_slot = (system_info_.current_slot == slot_index);
     bool has_filament = port_presence_[idx];
+    // The head switch is on the printer's own board and stays live; the port
+    // reading comes over the IFS link and does not.
+    const bool ports_live = ifs_available_.load();
 
     SlotStatus prev_status = entry->info.status;
     // The seated lane is LOADED whenever the head sensor sees filament,
@@ -1298,6 +1302,8 @@ void AmsBackendAd5xIfs::update_slot_from_state(int slot_index) {
     // the precondition for has_per_slot_loaded_authority().
     if (is_active_slot && head_filament_) {
         entry->info.status = SlotStatus::LOADED;
+    } else if (!ports_live) {
+        entry->info.status = SlotStatus::UNKNOWN;
     } else if (has_filament) {
         entry->info.status = SlotStatus::AVAILABLE;
     } else {
@@ -1347,7 +1353,7 @@ void AmsBackendAd5xIfs::update_slot_from_state(int slot_index) {
         // spoken, which is a sensor nobody has queried rather than an empty
         // lane. The record is filed either way: "nothing observed" and "no
         // translation ran" are different facts.
-        if (ifs_status_ports_seen_.load() || has_per_port_sensors_) {
+        if (ports_live && (ifs_status_ports_seen_.load() || has_per_port_sensors_)) {
             // The seated lane holding the head's filament is present whatever its port
             // reads: the tail of a spool has cleared the port sensor and still prints.
             sensed.present = port_presence_[idx] || entry->info.status == SlotStatus::LOADED;
@@ -1963,8 +1969,10 @@ AmsSystemInfo AmsBackendAd5xIfs::get_system_info() const {
 
     auto info = slots_.build_system_info(system_info_);
     // Motion-only firmware publishes no head switch: no toolhead sensor to show.
-    for (auto& unit : info.units)
+    for (auto& unit : info.units) {
         unit.has_toolhead_sensor = head_switch_seen_;
+        unit.connected = ifs_available_.load();
+    }
 
     info.tool_to_slot_map.clear();
     for (int t = 0; t < kToolMapSize; ++t) {
@@ -5054,6 +5062,11 @@ bool AmsBackendAd5xIfs::apply_zmod_status_objects(const json& status) {
     if (const auto* it = json_util::find_object(status, "zmod_ifs")) {
         ad5x::read_ifs_status_object(*it, result);
         saw_object = true;
+        // Before the reading is applied: apply_zcolor_result() drops the port
+        // reading of a frame that arrives while the IFS is offline.
+        if (result.ifs_available) {
+            note_ifs_available(*result.ifs_available);
+        }
 
         // Re-supply an omitted Chan from the last frame that carried one: a
         // diff frame leaves out what did not change, and dropping the field
@@ -5087,6 +5100,61 @@ bool AmsBackendAd5xIfs::apply_zmod_status_objects(const json& status) {
         apply_zcolor_result(result);
     }
     return true;
+}
+
+void AmsBackendAd5xIfs::note_ifs_available(bool available) {
+    if (ifs_available_.exchange(available) == available) {
+        return;
+    }
+    if (available) {
+        spdlog::info("{} IFS answering again (zmod_ifs.available=true); re-reading its state",
+                     backend_log_tag());
+    } else {
+        spdlog::warn("{} IFS not responding (zmod_ifs.available=false): lane presence unknown, "
+                     "lane actions refused until it answers",
+                     backend_log_tag());
+    }
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        for (int i = 0; i < port_count_.load(); ++i) {
+            update_slot_from_state(i);
+        }
+    }
+    emit_event(EVENT_STATE_CHANGED);
+    if (available) {
+        refresh_zmod_status_objects();
+    }
+}
+
+void AmsBackendAd5xIfs::refresh_zmod_status_objects() {
+    if (!client_) {
+        return;
+    }
+    auto token = lifetime_.token();
+    client_->send_jsonrpc(
+        "printer.objects.query",
+        json{{"objects", json{{"zmod_ifs", nullptr}, {"zmod_color", nullptr}}}},
+        [this, token](const json& response) {
+            json status = json::object();
+            if (const json* found = json_util::find_path(response, "result", "status")) {
+                status = *found;
+            }
+            token.defer("Ad5xIfsBackend::zmod_status_refresh",
+                        [this, status]() { apply_zmod_status_objects(status); });
+        },
+        [this, token](const MoonrakerError& err) {
+            token.defer("Ad5xIfsBackend::zmod_status_refresh_err", [this, msg = err.message]() {
+                spdlog::warn("{} zmod_ifs re-read failed: {}", backend_log_tag(), msg);
+            });
+        });
+}
+
+AmsError AmsBackendAd5xIfs::link_preconditions() const {
+    if (!ifs_available_.load()) {
+        return AmsErrorHelper::unit_offline(std::string(backend_log_tag()) +
+                                            " IFS not responding (zmod_ifs.available=false)");
+    }
+    return AmsErrorHelper::success();
 }
 
 bool AmsBackendAd5xIfs::apply_ifs_module_objects(const json& status) {
@@ -5266,6 +5334,15 @@ bool AmsBackendAd5xIfs::apply_port_count_locked(int count) {
 }
 
 void AmsBackendAd5xIfs::apply_zcolor_result(const ZColorSilentResult& result) {
+    // An offline IFS keeps publishing the Ports and Chan it read before the
+    // link dropped. Neither is evidence of anything now.
+    if (!ifs_available_.load() && (result.ifs_ports || result.ifs_chan)) {
+        ZColorSilentResult live = result;
+        live.ifs_ports.reset();
+        live.ifs_chan.reset();
+        apply_zcolor_result(live);
+        return;
+    }
     // The port count comes first: every reading below is indexed by it.
     if (result.port_count) {
         bool regrouped = false;

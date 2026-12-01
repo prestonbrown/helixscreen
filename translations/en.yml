@@ -960,6 +960,7 @@ translations:
   Check filament: Check filament
   Check for Updates: Check for Updates
   Check Slot: Check Slot
+  Check its cable and power. Lane actions return once it answers.: Check its cable and power. Lane actions return once it answers.
   Check slot failed: Check slot failed
   Check Slots: Check Slots
   Check slots failed: Check slots failed
@@ -2109,6 +2110,7 @@ translations:
   Filament stuck inside the CFS hub: Filament stuck inside the CFS hub
   Filament stuck on the nozzle: Filament stuck on the nozzle
   Filament system found: Filament system found
+  Filament system not responding: Filament system not responding
   Filament tracking & label printing: Filament tracking & label printing
   Filament tracking and inventory: Filament tracking and inventory
   FilamentSensor: FilamentSensor

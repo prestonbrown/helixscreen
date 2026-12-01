@@ -821,6 +821,15 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// system_info_.action race-free on the filament-op path.
     [[nodiscard]] AmsError state_preconditions_unlocked() const;
 
+    /// The unit's own link to the printer, the last check
+    /// state_preconditions_unlocked() runs: a backend whose hardware the
+    /// firmware reports as not answering refuses every gated op here, so no
+    /// command reaches a unit that cannot act on it. Runs with or without
+    /// mutex_ held, so an override must not take it. Default: always answers.
+    [[nodiscard]] virtual AmsError link_preconditions() const {
+        return AmsErrorHelper::success();
+    }
+
     /// cancel()'s question: an action other than IDLE (ERROR and PAUSED
     /// included: each is an operation left standing), system_info_.hidden_operation,
     /// a tracked device action, or a filament op holding its claim.

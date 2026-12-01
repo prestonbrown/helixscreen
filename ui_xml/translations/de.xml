@@ -923,6 +923,7 @@
   <translation tag="Check failed" de="Prüfung fehlgeschlagen"/>
   <translation tag="Check filament" de="Filament prüfen"/>
   <translation tag="Check for Updates" de="Nach Updates suchen"/>
+  <translation tag="Check its cable and power. Lane actions return once it answers." de="Kabel und Stromversorgung prüfen. Spur-Aktionen sind wieder verfügbar, sobald es antwortet."/>
   <translation tag="Check slot failed" de="Slot prüfen fehlgeschlagen"/>
   <translation tag="Check slots failed" de="Slots prüfen fehlgeschlagen"/>
   <translation tag="Check that every head is seated in its dock and that the dock and grab switches work." de="Prüfen, ob jeder Kopf in seinem Dock sitzt und die Dock- und Greifschalter funktionieren."/>
@@ -2014,6 +2015,7 @@
   <translation tag="Filament stuck inside the CFS hub" de="Filament im CFS-Hub verklemmt"/>
   <translation tag="Filament stuck on the nozzle" de="Filament klebt an der Düse"/>
   <translation tag="Filament system found" de="Filamentsystem gefunden"/>
+  <translation tag="Filament system not responding" de="Filamentsystem antwortet nicht"/>
   <translation tag="Filament tracking &amp; label printing" de="Filamentverfolgung &amp; Etikettendruck"/>
   <translation tag="Filament tracking and inventory" de="Filamentverfolgung und Inventar"/>
   <translation tag="FilamentSensor" de="Filamentsensor"/>

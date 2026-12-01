@@ -923,6 +923,7 @@
   <translation tag="Check failed" en="Check failed"/>
   <translation tag="Check filament" en="Check filament"/>
   <translation tag="Check for Updates" en="Check for Updates"/>
+  <translation tag="Check its cable and power. Lane actions return once it answers." en="Check its cable and power. Lane actions return once it answers."/>
   <translation tag="Check slot failed" en="Check slot failed"/>
   <translation tag="Check slots failed" en="Check slots failed"/>
   <translation tag="Check that every head is seated in its dock and that the dock and grab switches work." en="Check that every head is seated in its dock and that the dock and grab switches work."/>
@@ -2014,6 +2015,7 @@
   <translation tag="Filament stuck inside the CFS hub" en="Filament stuck inside the CFS hub"/>
   <translation tag="Filament stuck on the nozzle" en="Filament stuck on the nozzle"/>
   <translation tag="Filament system found" en="Filament system found"/>
+  <translation tag="Filament system not responding" en="Filament system not responding"/>
   <translation tag="Filament tracking &amp; label printing" en="Filament tracking &amp; label printing"/>
   <translation tag="Filament tracking and inventory" en="Filament tracking and inventory"/>
   <translation tag="FilamentSensor" en="FilamentSensor"/>

@@ -1087,6 +1087,17 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     /// @return true if the frame carried either object.
     bool apply_zmod_status_objects(const nlohmann::json& status);
 
+    /// Record zmod_ifs `available`. Going false makes the IFS read offline: its
+    /// unit reports disconnected, lane presence reads unknown and every gated
+    /// op is refused (link_preconditions()). Coming back re-reads the IFS
+    /// objects, since a diff frame does not resend a reading that did not
+    /// change. Logs each transition once. Call with mutex_ RELEASED.
+    void note_ifs_available(bool available);
+    /// Query zmod_ifs / zmod_color whole and apply the answer.
+    void refresh_zmod_status_objects();
+    /// The IFS link: refuses every gated op while zmod_ifs reports it down.
+    [[nodiscard]] AmsError link_preconditions() const override;
+
     /// Apply a status frame's `ifs` / `ifs_materials` objects (the standalone
     /// IFS module) through the normal apply path, then refine system_info_
     /// .action from the board's `activity`. Call with mutex_ RELEASED - it
@@ -1753,6 +1764,10 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     /// went looking for, so both stand down: no loopback HTTP GET every 5s on a
     /// 2-core board, no gcode round trip that queues behind a stalled IFS op.
     std::atomic<bool> zmod_status_live_{false};
+    /// zmod_ifs `available`, true until a frame says otherwise: firmware that
+    /// does not publish the field keeps the IFS answering. While false, Ports
+    /// and Chan are the reading from before the link dropped, and are ignored.
+    std::atomic<bool> ifs_available_{true};
     /// Last `Chan` a zmod_ifs frame actually carried. Moonraker publishes
     /// diffs, so a frame that moved only a silk sensor omits Chan entirely -
     /// and every presence update in apply_zcolor_result() lives inside its

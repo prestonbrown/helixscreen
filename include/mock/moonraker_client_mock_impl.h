@@ -2816,6 +2816,9 @@ class MoonrakerClientMock::Impl {
     std::atomic<int> ifs_jacker_chan_{0};
     std::atomic<bool> ifs_jacker_head_loaded_{false};
     std::atomic<uint32_t> ifs_jacker_presence_{0};
+    /// HELIX_MOCK_IFS_OFFLINE=1: zmod_ifs reports `available: false`, the IFS's
+    /// serial link down, with its last port reading kept.
+    bool ifs_jacker_offline_ = false;
     /// Slot -> {type, bare-hex colour}; IFS_SET_MATERIAL writes land here.
     mutable std::mutex ifs_module_materials_mutex_;
     std::map<int, std::pair<std::string, std::string>> ifs_module_materials_{

@@ -8,12 +8,14 @@
 // including Moonraker's diff frames, which carry only what changed.
 
 #include "../lvgl_test_fixture.h"
+#include "../lvgl_ui_test_fixture.h"
 #include "ams_backend_ad5x_ifs.h"
 #include "ams_backend_mock.h"
 #include "ams_insert_signals.h"
 #include "ams_state.h"
 #include "ams_types.h"
 #include "app_globals.h"
+#include "helix-xml/src/xml/lv_xml.h"
 #include "preflight_validator.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
@@ -496,4 +498,93 @@ TEST_CASE_METHOD(LVGLTestFixture, "A backend without insert signals keeps its sl
     const auto info = backend->get_slot_info(0);
     CHECK(slots[0].is_empty ==
           (info.status == helix::SlotStatus::EMPTY || info.status == helix::SlotStatus::UNKNOWN));
+}
+
+namespace {
+
+/// zmod_ifs as Z-Mod publishes it once the IFS stops answering on its serial
+/// link: available=false beside the Ports and Chan read before the drop.
+json ifs_link_frame(bool available, std::vector<bool> ports) {
+    return json{{"zmod_ifs", {{"available", available}, {"Chan", 1}, {"Ports", ports}}}};
+}
+
+} // namespace
+
+TEST_CASE("AD5X IFS reads offline while zmod_ifs reports it unavailable",
+          "[ams][ad5x_ifs][zmod_status][2240]") {
+    helix::test::GcodeCaptureBackend<AmsBackendAd5xIfs> backend;
+    LogCapture log;
+    backend.feed(ifs_link_frame(true, {true, true, false, false}));
+    REQUIRE(backend.get_slot_info(1).status == helix::SlotStatus::AVAILABLE);
+    REQUIRE(backend.get_system_info().units.at(0).connected);
+
+    backend.feed(ifs_link_frame(false, {true, true, false, false}));
+    // A second offline frame carrying a changed stale reading.
+    backend.feed(json{{"zmod_ifs", {{"Ports", json::array({false, false, false, true})}}}});
+
+    // The unit the screens bind to reads disconnected, and the last port
+    // reading is not shown as presence.
+    CHECK_FALSE(backend.get_system_info().units.at(0).connected);
+    CHECK(backend.get_slot_info(1).status == helix::SlotStatus::UNKNOWN);
+    CHECK_FALSE(backend.as<helix::IInsertSignals>()->slot_insert_presence(1).has_value());
+    CHECK_FALSE(Ad5xIfsTestAccess::port_presence(backend, 3));
+    CHECK(log.count_containing("IFS not responding") == 1);
+
+    // Every lane action is refused before anything is sent.
+    CHECK(backend.load_filament(1).result == helix::AmsResult::NOT_CONNECTED);
+    CHECK(backend.unload_filament(0).result == helix::AmsResult::NOT_CONNECTED);
+    CHECK(backend.change_tool(1).result == helix::AmsResult::NOT_CONNECTED);
+    CHECK(backend.eject_lane(1).result == helix::AmsResult::NOT_CONNECTED);
+    CHECK(backend.recover().result == helix::AmsResult::NOT_CONNECTED);
+    CHECK(backend.sent().empty());
+
+    backend.feed(json{{"zmod_ifs", {{"available", true}}}});
+    CHECK(log.count_containing("IFS answering again") == 1);
+    CHECK(backend.get_system_info().units.at(0).connected);
+    CHECK(backend.get_slot_info(1).status == helix::SlotStatus::AVAILABLE);
+    CHECK(backend.eject_lane(1).success());
+    CHECK_FALSE(backend.sent().empty());
+}
+
+TEST_CASE("AD5X IFS re-reads its state when the link comes back",
+          "[ams][ad5x_ifs][zmod_status][2240]") {
+    helix::test::StartedBackend<AmsBackendAd5xIfs> backend;
+    backend.fire_status(ifs_link_frame(true, {true, false, false, false}));
+    backend.fire_status(ifs_link_frame(false, {true, false, false, false}));
+
+    // Lane 1 was emptied and lane 2 filled while the link was down. The frame
+    // that brings it back is a diff and carries only `available`.
+    backend.wire().respond_to(
+        "printer.objects.query",
+        json{{"status",
+              {{"zmod_ifs",
+                {{"available", true}, {"Chan", 2}, {"Ports", {false, true, false, false}}}}}}});
+    backend.fire_status(json{{"zmod_ifs", {{"available", true}}}});
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+
+    CHECK_FALSE(Ad5xIfsTestAccess::port_presence(backend, 0));
+    CHECK(Ad5xIfsTestAccess::port_presence(backend, 1));
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "AD5X IFS offline drives the filament screens' disconnected chip",
+                 "[ams][ad5x_ifs][zmod_status][disconnected][2240]") {
+    auto& ams = helix::AmsState::instance();
+    ams.deinit_subjects();
+    helix::test::RegisteredWired<AmsBackendAd5xIfs> backend;
+    ams.init_subjects(true);
+    const auto chip_flag = [&ams]() {
+        ams.sync_from_backend();
+        helix::ui::UpdateQueue::instance().drain();
+        lv_subject_t* subject = lv_xml_get_subject(nullptr, "ams_all_units_disconnected");
+        REQUIRE(subject != nullptr);
+        return lv_subject_get_int(subject);
+    };
+
+    backend->fire_status(ifs_link_frame(true, {true, false, false, false}));
+    CHECK(chip_flag() == 0);
+    backend->fire_status(ifs_link_frame(false, {true, false, false, false}));
+    CHECK(chip_flag() == 1);
+    backend->fire_status(json{{"zmod_ifs", {{"available", true}}}});
+    CHECK(chip_flag() == 0);
 }

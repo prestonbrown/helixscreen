@@ -957,6 +957,7 @@ translations:
   Check filament: フィラメントを確認
   Check for Updates: 更新を確認
   Check Slot: スロットを確認
+  Check its cable and power. Lane actions return once it answers.: "ケーブルと電源を確認してください。応答が戻るとレーン操作が使えるようになります。"
   Check slot failed: スロットの確認に失敗しました
   Check Slots: スロット確認
   Check slots failed: スロットの確認に失敗しました
@@ -2119,6 +2120,7 @@ translations:
   Filament stuck inside the CFS hub: CFS ハブ内でフィラメントが詰まっています
   Filament stuck on the nozzle: 'ノズルにフィラメントが付着しています'
   Filament system found: 'フィラメントシステムが見つかりました'
+  Filament system not responding: "フィラメントシステムが応答しません"
   Filament tracking & label printing: フィラメント追跡とラベル印刷
   Filament tracking and inventory: フィラメント追跡と在庫管理
   FilamentSensor: フィラメントセンサー

@@ -192,6 +192,19 @@ empty lane, as on AFC and Happy Hare (#1071).
 
 Tool mapping: array index = tool number (T0-T15), value = physical port (1-4, 5=unmapped). The backend holds an unmapped tool as `ad5x::kUnmappedPort` (0) and translates the plugin's 5 at the parse and in `build_tool_map_value()`.
 
+#### IFS link down (`zmod_ifs.available`)
+
+The IFS talks to the printer over a serial link. When it stops answering, Klipper logs `IFS is not available` and Z-Mod publishes `zmod_ifs.available: false`, while `Ports`, `Chan` and `RawData` keep the reading from before the drop (#2240). `ad5x::read_ifs_status_object()` reads the field into `ZColorSilentResult::ifs_available`; a frame without it (older Z-Mod, or a diff frame where it did not change) says nothing, so the IFS stays available until a frame says otherwise.
+
+`AmsBackendAd5xIfs::note_ifs_available()` records the transition and logs it once (warn going down, info coming back). While the IFS is down:
+
+- `get_system_info()` reports its unit(s) `connected = false`, so the filament screens show the existing Disconnected chip (`ams_all_units_disconnected`, `ams_viewed_unit_disconnected`).
+- `apply_zcolor_result()` drops the frame's `Ports` and `Chan`, lanes read `UNKNOWN` (the seated lane stays LOADED while the head switch, on the printer's own board, sees filament) and `slot_insert_presence()` answers nullopt.
+- `link_preconditions()` refuses every gated op (load, unload, tool change, eject, recover, reset, clear fault, cancel, bypass) with `AmsErrorHelper::unit_offline()`, before any G-code is sent.
+- Nothing raises ERROR, so no new modal appears mid-print; the firmware's own runout handling is unchanged.
+
+When `available` comes back true the backend re-queries `zmod_ifs` / `zmod_color` whole (`refresh_zmod_status_objects()`), since the diff frame carrying `available` does not resend a reading that did not change.
+
 #### Polling caution: IFS contention and print-time backoff
 
 Two upstream-documented platform properties bound how hard HelixScreen may lean on the

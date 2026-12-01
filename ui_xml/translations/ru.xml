@@ -965,6 +965,7 @@
   <translation tag="Check failed" ru="Ошибка проверки"/>
   <translation tag="Check filament" ru="Проверьте филамент"/>
   <translation tag="Check for Updates" ru="Проверить обновления"/>
+  <translation tag="Check its cable and power. Lane actions return once it answers." ru="Проверьте кабель и питание. Действия с каналами вернутся, когда она ответит."/>
   <translation tag="Check slot failed" ru="Ошибка проверки слота"/>
   <translation tag="Check slots failed" ru="Ошибка проверки слотов"/>
   <translation tag="Check that every head is seated in its dock and that the dock and grab switches work." ru="Убедитесь, что каждая головка стоит в своём доке и что переключатели дока и захвата работают."/>
@@ -2059,6 +2060,7 @@
   <translation tag="Filament stuck inside the CFS hub" ru="Филамент застрял внутри хаба CFS"/>
   <translation tag="Filament stuck on the nozzle" ru="Филамент налип на сопло"/>
   <translation tag="Filament system found" ru="Найдена система филамента"/>
+  <translation tag="Filament system not responding" ru="Система филамента не отвечает"/>
   <translation tag="Filament tracking &amp; label printing" ru="Учёт филамента и печать этикеток"/>
   <translation tag="Filament tracking and inventory" ru="Отслеживание и учёт филамента"/>
   <translation tag="FilamentSensor" ru="Датчик филамента"/>

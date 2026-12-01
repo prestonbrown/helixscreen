@@ -957,6 +957,7 @@ translations:
   Check filament: 检查耗材
   Check for Updates: 检查更新
   Check Slot: 检查槽位
+  Check its cable and power. Lane actions return once it answers.: "请检查其线缆和电源。恢复响应后即可再次操作耗材通道。"
   Check slot failed: 检查槽位失败
   Check Slots: 检查槽位
   Check slots failed: 检查槽位失败
@@ -2119,6 +2120,7 @@ translations:
   Filament stuck inside the CFS hub: 耗材卡在 CFS 集线器内
   Filament stuck on the nozzle: '耗材粘在喷嘴上'
   Filament system found: '发现耗材系统'
+  Filament system not responding: "耗材系统无响应"
   Filament tracking & label printing: 耗材跟踪和标签打印
   Filament tracking and inventory: 耗材跟踪和库存
   FilamentSensor: 耗材传感器

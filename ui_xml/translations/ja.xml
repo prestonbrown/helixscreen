@@ -923,6 +923,7 @@
   <translation tag="Check failed" ja="確認に失敗しました"/>
   <translation tag="Check filament" ja="フィラメントを確認"/>
   <translation tag="Check for Updates" ja="更新を確認"/>
+  <translation tag="Check its cable and power. Lane actions return once it answers." ja="ケーブルと電源を確認してください。応答が戻るとレーン操作が使えるようになります。"/>
   <translation tag="Check slot failed" ja="スロットの確認に失敗しました"/>
   <translation tag="Check slots failed" ja="スロットの確認に失敗しました"/>
   <translation tag="Check that every head is seated in its dock and that the dock and grab switches work." ja="すべてのヘッドがドックに収まっていること、ドックとグラブのスイッチが動作することを確認してください。"/>
@@ -2014,6 +2015,7 @@
   <translation tag="Filament stuck inside the CFS hub" ja="CFS ハブ内でフィラメントが詰まっています"/>
   <translation tag="Filament stuck on the nozzle" ja="ノズルにフィラメントが付着しています"/>
   <translation tag="Filament system found" ja="フィラメントシステムが見つかりました"/>
+  <translation tag="Filament system not responding" ja="フィラメントシステムが応答しません"/>
   <translation tag="Filament tracking &amp; label printing" ja="フィラメント追跡とラベル印刷"/>
   <translation tag="Filament tracking and inventory" ja="フィラメント追跡と在庫管理"/>
   <translation tag="FilamentSensor" ja="フィラメントセンサー"/>

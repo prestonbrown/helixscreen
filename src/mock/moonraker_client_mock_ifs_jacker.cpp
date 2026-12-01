@@ -17,6 +17,7 @@
 #include <array>
 #include <cstdlib>
 #include <string>
+#include <string_view>
 
 using namespace helix;
 using mock_internal::effective_mock_ams_env;
@@ -81,6 +82,9 @@ void MoonrakerClientMock::Impl::init_ifs_jacker_from_env() {
     if (!is_mock_zmod_ifs()) {
         return;
     }
+    if (const char* offline = std::getenv("HELIX_MOCK_IFS_OFFLINE")) {
+        ifs_jacker_offline_ = std::string_view(offline) == "1";
+    }
     if (is_mock_zmod_ifs_stock()) {
         // The stock IFS: four full ports, port 1 in the head.
         ifs_jacker_ports_ = 4;
@@ -109,11 +113,16 @@ nlohmann::json MoonrakerClientMock::Impl::ifs_jacker_zmod_ifs_json() const {
         ports.push_back((presence & (1u << i)) != 0);
     }
     // Shape of zmod_ifs.get_status(): the IFS_STATUS keys plus color_limit.
-    return json{{"available", true}, {"color_limit", ifs_jacker_ports_},
-                {"State", 5},        {"Ports", std::move(ports)},
-                {"Silk", presence},  {"Chan", ifs_jacker_chan_.load()},
-                {"Insert", 0},       {"NeedInsert", false},
-                {"Stall", false},    {"stall_state", 0}};
+    return json{{"available", !ifs_jacker_offline_},
+                {"color_limit", ifs_jacker_ports_},
+                {"State", 5},
+                {"Ports", std::move(ports)},
+                {"Silk", presence},
+                {"Chan", ifs_jacker_chan_.load()},
+                {"Insert", 0},
+                {"NeedInsert", false},
+                {"Stall", false},
+                {"stall_state", 0}};
 }
 
 nlohmann::json MoonrakerClientMock::Impl::ifs_jacker_zmod_color_json() const {
