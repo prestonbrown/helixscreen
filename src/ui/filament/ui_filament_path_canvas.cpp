@@ -1494,7 +1494,15 @@ bool helix::ui::filament_path_get_hub_box_unclipped(lv_obj_t* obj, lv_area_t* ar
 }
 
 bool helix::ui::filament_path_get_bypass_home(lv_obj_t* obj, int32_t* cx_out, int32_t* cy_out) {
-    if (!ui_filament_path_canvas_get_bypass_merge_pos(obj, nullptr, cy_out))
+    // A bypass whose room the path keeps has its home whether or not it is drawn.
+    auto* data = get_data(obj);
+    const bool hidden_room = data && !data->show_bypass && data->bypass_room;
+    if (hidden_room)
+        data->show_bypass = true;
+    const bool on_path = ui_filament_path_canvas_get_bypass_merge_pos(obj, nullptr, cy_out);
+    if (hidden_room)
+        data->show_bypass = false;
+    if (!on_path)
         return false;
     if (cx_out) {
         lv_area_t c;

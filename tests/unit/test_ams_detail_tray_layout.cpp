@@ -1910,6 +1910,48 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     CHECK((after.x1 == pa.x1 && after.y1 == pa.y1));
 }
 
+TEST_CASE_METHOD(AmsTrayPanelFixture,
+                 "AMS unit view: the environment pill holds its place as the bypass comes and goes",
+                 "[ams][tray][ui_integration][bypass][no-jump]") {
+    const bool flat = GENERATE(true, false);
+    const int size = GENERATE(range(0, kHostSizes));
+    CAPTURE(flat, size);
+    flat_ = flat;
+    host_at(size);
+    unit_name_ = "ACE 1";
+    build("passive", 4, /*tool_changer=*/false, /*ace=*/true);
+    auto* backend = static_cast<AmsBackendMock*>(AmsState::instance().get_backend());
+    REQUIRE(backend != nullptr);
+    // AFC's bypass: drawn only while engaged.
+    backend->set_bypass_is_virtual_for_testing(true);
+    lv_obj_t* pill = lv_obj_find_by_name(panel_obj_, "env_indicator");
+    REQUIRE(pill != nullptr);
+    // Labels across the unit's whole width leave the pill no room over it: it stands at the
+    // drawing's foot, where the bypass spool stands near it.
+    for (int i = 0; i < 4; ++i)
+        set_lane_live(i, "Polymaker PolyTerra Matte PLA Cotton White");
+    const auto settle = [&] {
+        AmsState::instance().sync_from_backend();
+        panel_->refresh_slots();
+        for (int i = 0; i < 6; ++i) {
+            process_lvgl(30);
+            lv_obj_update_layout(test_screen());
+        }
+        REQUIRE_FALSE(lv_obj_is_hidden(pill));
+        lv_area_t a;
+        lv_obj_get_coords(pill, &a);
+        return a;
+    };
+    const lv_area_t off = settle();
+    REQUIRE(backend->enable_bypass().success());
+    const lv_area_t on = settle();
+    REQUIRE(backend->disable_bypass().success());
+    const lv_area_t off_again = settle();
+    CAPTURE(off.x1, off.y1, on.x1, on.y1, off_again.x1, off_again.y1);
+    CHECK((on.x1 == off.x1 && on.y1 == off.y1 && on.x2 == off.x2 && on.y2 == off.y2));
+    CHECK((off_again.x1 == off.x1 && off_again.y1 == off.y1));
+}
+
 TEST_CASE("The room kept over a unit for its labels holds every row it has needed",
           "[ams][tray][no-jump]") {
     namespace at = helix::ui::ams_tray;

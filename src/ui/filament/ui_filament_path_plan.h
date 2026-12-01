@@ -106,8 +106,8 @@ inline float hub_bus_fillet(const FilamentPathData& data) {
 float hub_bus_min_drop(const FilamentPathData& data);
 
 /// Under a view scale a hub path's head stands this share of a view unit above the canvas
-/// bottom, never under kMinHeadFoot px.
-inline constexpr float kHeadFootUnits = 0.25f;
+/// bottom (about 7 px at 800x480, 4 at 480x272), never under kMinHeadFoot px.
+inline constexpr float kHeadFootUnits = 0.7f;
 inline constexpr int32_t kMinHeadFoot = 2;
 /// The head's foot room at @p view_unit pixels to the unit.
 inline int32_t head_foot(float view_unit) {
@@ -247,6 +247,12 @@ int32_t lanes_leave_y(const FilamentPathData& data, const BaseGeometry& g);
 /// The lanes' row (their prep sensors' straight run's end): its ratio row, or lower when lanes
 /// drop their bands below a box edge, by a band's room under the lowest band.
 int32_t lanes_row_y(const FilamentPathData& data, const BaseGeometry& g);
+
+/// The slope of the line the lanes start on under a drawn unit (the first lane's start to the
+/// last's): the unit's slanted bottom edge as the lanes meet it, the slope their bus runs at and
+/// the slope their exit marks lie along.
+float lane_starts_slope(const FilamentPathData& data, const BaseGeometry& g,
+                        const LinearHubFrame& f);
 
 /// A sliding selector's art in the LINEAR bar's place: between the lanes' sensors and the
 /// buffer, centred, as tall as fits. Empty for a canvas without such art, and for one too small
@@ -493,6 +499,7 @@ struct SensorBand {
     bool dot = false;         // a round dot, ringed dark, instead of a band across the tube
     int32_t thickness = 0;    // the band's stroke along the tube; 0 for kBandThickness
     bool merge = false;       // the bypass merge's clamp: no sensor stands there
+    bool tube_wide = false;   // an inline mark on the trunk: across the tube and no wider
 };
 
 inline constexpr int kMaxRoutes = FilamentPathData::kMaxSlots + 2; // lanes + trunk + bypass
@@ -701,7 +708,8 @@ inline constexpr int32_t kBandThickness = 4; // stroke width, round caps
 /// tube so the box's label keeps clear of it on a short box.
 inline constexpr int32_t kHubSensorThickness = 3;
 
-/// Centerline of the band bar: at ± normal * ((gauge + kBandExtra)/2 - kBandThickness/2).
+/// Centerline of the band bar: at ± normal * ((gauge + kBandExtra)/2 - kBandThickness/2), or with
+/// no kBandExtra for a mark no wider than its tube (SensorBand::tube_wide).
 void band_segment(const SensorBand& band, int32_t gauge, pg::PathPoint& p0, pg::PathPoint& p1);
 void draw_sensor_band(lv_layer_t* layer, const SensorBand& band, int32_t gauge, lv_color_t color);
 

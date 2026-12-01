@@ -500,6 +500,33 @@ TEST_CASE("FilamentPath plan: band_segment crosses the tube", "[filament-path][p
     band_segment(b, 5, p0, p1);
     CHECK(((near(p0, 200, 134.5f) && near(p1, 200, 145.5f)) ||
            (near(p1, 200, 134.5f) && near(p0, 200, 145.5f))));
+
+    // A mark inline on the trunk is no wider than its tube: the bar's ends and round caps span
+    // the gauge exactly.
+    b.tube_wide = true;
+    band_segment(b, 5, p0, p1);
+    CHECK(std::fabs(p1.y - p0.y) + (float)kBandThickness == Catch::Approx(5.0f));
+}
+
+TEST_CASE("FilamentPath plan: the trunk's inline marks span the tube, a box edge's the box",
+          "[filament-path][plan]") {
+    auto d = make_data(helix::PathTopology::HUB);
+    load_active(*d, 1, PathSegment::NOZZLE);
+    const PathPlan& plan = plan_for(*d);
+    int inline_marks = 0;
+    for (int i = 0; i < plan.band_count; ++i) {
+        const SensorBand& b = plan.bands[i];
+        CAPTURE(i, b.at.x, b.at.y, b.on_box_edge);
+        // The trunk runs down x 200 under the hub; its bypass merge and toolhead marks lie on it.
+        const bool on_trunk = std::fabs(b.at.x - 200.0f) < 0.5f && b.at.y > (float)kHubOutputBandY;
+        if (on_trunk) {
+            CHECK(b.tube_wide);
+            ++inline_marks;
+        } else {
+            CHECK_FALSE(b.tube_wide);
+        }
+    }
+    CHECK(inline_marks >= 2);
 }
 
 TEST_CASE("FilamentPath plan: one lane into a hub is no hub: its tube runs on drawn",
@@ -640,13 +667,20 @@ TEST_CASE("FilamentPath plan: under a drawn unit a prep-only lane's mark lies al
     for (int i = 0; i < 4; i++) {
         d->slot_has_prep_sensor[i] = true;
         d->slot_has_load_sensor[i] = false;
+        // The lanes start on the slanted edge, stepping down 20 px a lane.
+        d->lane_entry_rise[i] = 20 * (3 - i);
+        d->lane_band_drop[i] = 2;
     }
-    const PathPlan& plan = plan_for(*d);
+    BaseGeometry g = geometry();
+    g.lane_entry_y = 60;
+    static PathPlan plan;
+    plan_linear_hub(compute_linear_hub_frame(*d, g, kGlyphTop), *d, g, plan);
     for (int i = 0; i < 4; i++) {
         CAPTURE(i);
         const SensorBand* mark = nullptr;
         for (int b = 0; b < plan.band_count; b++)
-            if (std::fabs(plan.bands[b].at.x - (50.0f + 100 * i)) < 1.0f)
+            if (std::fabs(plan.bands[b].at.x - (50.0f + 100 * i)) < 1.0f &&
+                plan.bands[b].at.y < 70.0f)
                 mark = &plan.bands[b];
         REQUIRE(mark != nullptr);
         // Tilted with the edge, not square across the tube.
@@ -2704,6 +2738,35 @@ TEST_CASE("FilamentPath: a hub sheared under half a pixel is the plain box",
     CHECK(box.y2 == s.f.hub_y + s.f.hub_h / 2);
 }
 
+TEST_CASE("FilamentPath: a lane's exit mark lies along the line its lanes start on",
+          "[filament-path][plan][bus]") {
+    SlopedHub s = sloped_hub(16);
+    FilamentPathData& d = *s.d;
+    d.art_sensors = true;
+    // The edge slope handed in off the line the lanes start on: the marks follow the lanes.
+    d.art_edge_slope = 0.3f;
+    s.f = compute_linear_hub_frame(d, s.g);
+    static PathPlan plan;
+    plan_linear_hub(s.f, d, s.g, plan);
+    const float k = lane_starts_slope(d, s.g, s.f);
+    CHECK(k == Catch::Approx((float)(lane_start_y(d, s.f, 3) - lane_start_y(d, s.f, 0)) /
+                             (float)(s.g.slot_x[3] - s.g.slot_x[0])));
+    REQUIRE(k > 0.1f);
+    int marks = 0;
+    for (int b = 0; b < plan.band_count; ++b) {
+        const SensorBand& band = plan.bands[b];
+        for (int i = 0; i < 4; ++i) {
+            if (!near(band.at, (float)s.g.slot_x[i], (float)lane_start_y(d, s.f, i), 0.5f))
+                continue;
+            CAPTURE(i, band.tangent.x, band.tangent.y);
+            // Across the tube along (1, k): the bar's slope is the lanes' line's.
+            CHECK(-band.tangent.x / band.tangent.y == Catch::Approx(k).margin(1e-4));
+            ++marks;
+        }
+    }
+    CHECK(marks == 4);
+}
+
 TEST_CASE("FilamentPath: a hub stands on its bus as high as the bus runs: the drops stay short",
           "[filament-path][plan][bus]") {
     const int32_t step = GENERATE(0, 12, 25);
@@ -3341,7 +3404,7 @@ TEST_CASE("FilamentPath plan: a strand faulted at the toolhead fills the run int
     REQUIRE(d->active_slot < 0);
     // The run into the head: filled in the error color on the tube's own line, plain walls, no
     // sensor mark; nothing above it filled or marked.
-    const auto check_fault_run = [&](const PathPlan& plan) {
+    const auto check_fault_run = [&](const PathPlan& plan, float run_len) {
         REQUIRE(plan.trunk_route >= 0);
         const Route& t = plan.routes[plan.trunk_route];
         REQUIRE(t.path.count >= 2);
@@ -3352,7 +3415,7 @@ TEST_CASE("FilamentPath plan: a strand faulted at the toolhead fills the run int
         CHECK(lv_color_eq(st.bore, d->theme.color_error));
         CHECK(seg_start(run).x == Catch::Approx(200));
         CHECK(seg_end(run).x == Catch::Approx(200));
-        CHECK(seg_end(run).y - seg_start(run).y == Catch::Approx(head_fault_run(*d)));
+        CHECK(seg_end(run).y - seg_start(run).y == Catch::Approx(run_len));
         bool above = false;
         for (int i = 0; i + 1 < t.path.count; i++)
             above |= t.style[i].filled || t.style[i].wall == TubeWall::Error;
@@ -3363,12 +3426,18 @@ TEST_CASE("FilamentPath plan: a strand faulted at the toolhead fills the run int
         CHECK_FALSE(head_mark);
     };
     SECTION("the toolhead band drawn on the tube") {
-        check_fault_run(plan_for(*d));
+        check_fault_run(plan_for(*d), head_fault_run(*d));
         CHECK(band_at(plan_for(*d), 200, kHubOutputBandY)->state == BandState::Empty);
     }
     SECTION("the toolhead sensor drawn as the head's inlet dot") {
         d->view_hub_h = 24;
-        check_fault_run(plan_for(*d));
+        // Under a view scale the head stands on the canvas foot, its top the frame's own: the run
+        // starts no higher than the toolhead band in the clear room over the head.
+        static PathPlan plan;
+        const BaseGeometry g = geometry();
+        const LinearHubFrame f = compute_linear_hub_frame(*d, g);
+        plan_linear_hub(f, *d, g, plan);
+        check_fault_run(plan, std::min(head_fault_run(*d), (float)(f.inlet_y - f.toolhead_y)));
     }
     SECTION("a hub reading the same strand shows it at its band too") {
         d->hub_sensor_triggered = true;

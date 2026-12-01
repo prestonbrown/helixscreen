@@ -612,7 +612,7 @@ TEST_CASE("Under a view scale a hub path keeps its runs under the unit short at 
         d.lane_band_drop[i] = 2;
     // 480x272's unit, 800x480's and 1280x720's, and the head's foot room at each.
     const auto [unit, want_foot] =
-        GENERATE(std::pair{5.45f, 2}, std::pair{9.5f, 2}, std::pair{14.6f, 4});
+        GENERATE(std::pair{5.45f, 4}, std::pair{9.5f, 7}, std::pair{14.6f, 10});
     CAPTURE(unit);
     d.view_unit = unit;
     // Below the spool box's edge the lanes keep one tube and band straight before their row,
@@ -732,9 +732,9 @@ TEST_CASE("Under a view scale per-lane paths keep their box-edge rule; a selecto
     SECTION("a LINEAR selector's head stands its foot off the canvas bottom") {
         d.topology = static_cast<int>(helix::PathTopology::LINEAR);
         const int32_t nozzle = linear_hub_nozzle_y(d, g);
-        // 9.5 px to the unit: a quarter unit rounds to 2 px.
+        // 9.5 px to the unit: seven-tenths of a unit rounds to 7 px.
         CHECK(toolhead_glyph_bounds(0, nozzle, d.theme.extruder_scale).bottom ==
-              g.y_off + g.height - 2);
+              g.y_off + g.height - 7);
     }
 }
 

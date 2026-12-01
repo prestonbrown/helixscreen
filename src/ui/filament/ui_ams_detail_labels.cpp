@@ -1247,9 +1247,12 @@ void keep_env_pill_clear_of_bypass(lv_obj_t* canvas) {
             LV_PART_MAIN);
         s_tray.env_pill_lift = 0;
     }
+    // Clear of the room the bypass spool keeps on the path, drawn or not, so the bypass coming
+    // and going never moves the pill.
     lv_area_t spool;
     if (lv_obj_is_hidden(pill) ||
-        !helix::ui::bypass_spool_drawn_area(lv_obj_get_parent(canvas), &spool))
+        !helix::ui::filament_path_get_bypass_home(canvas, nullptr, nullptr) ||
+        !helix::ui::bypass_spool_reserved_area(lv_obj_get_parent(canvas), &spool))
         return;
     lv_obj_update_layout(pill);
     lv_area_t a, view;
@@ -1398,8 +1401,8 @@ void helix::ui::ams_detail_place_bypass_spool(lv_obj_t* canvas, BypassSpoolWidge
         return;
     int32_t home_x = 0;
     int32_t merge_y = 0;
-    if (lv_obj_is_hidden(w.box) ||
-        !helix::ui::filament_path_get_bypass_home(canvas, &home_x, &merge_y)) {
+    // A hidden spool whose room the path keeps is placed all the same: the pill clears it.
+    if (!helix::ui::filament_path_get_bypass_home(canvas, &home_x, &merge_y)) {
         // Off the path, the spool leaves the canvas nothing to clear or route to.
         helix::ui::filament_path_set_bypass_spot(canvas, -1, 0, false);
         keep_env_pill_clear_of_bypass(canvas);
@@ -1410,8 +1413,12 @@ void helix::ui::ams_detail_place_bypass_spool(lv_obj_t* canvas, BypassSpoolWidge
     const bool home = !spot.side_entry && spot.cx == home_x && spot.spool == ams_slot_spool_size();
     lv_area_t c;
     lv_obj_get_coords(canvas, &c);
-    helix::ui::filament_path_set_bypass_spot(canvas, home ? -1 : spot.cx - c.x1,
-                                             home ? 0 : spot.spool, spot.side_entry);
+    // Hidden, the spool keeps its room for the pill to clear but gives the path no spot to
+    // route to.
+    const bool shown = !lv_obj_is_hidden(w.box);
+    helix::ui::filament_path_set_bypass_spot(canvas, home || !shown ? -1 : spot.cx - c.x1,
+                                             home || !shown ? 0 : spot.spool,
+                                             shown && spot.side_entry);
     lv_area_t parent_abs;
     lv_obj_get_content_coords(lv_obj_get_parent(w.box), &parent_abs);
     if (spot.side_entry)

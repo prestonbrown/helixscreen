@@ -615,7 +615,8 @@ void filament_path_set_bypass_spot(lv_obj_t* obj, int32_t cx, int32_t spool_size
 bool filament_path_get_hub_box_unclipped(lv_obj_t* obj, lv_area_t* area_out);
 
 /// Where the bypass tube would terminate at its default spot, before any
-/// filament_path_set_bypass_spot(): the spot a unit view starts from.
+/// filament_path_set_bypass_spot(): the spot a unit view starts from. A bypass the path keeps the
+/// room of (ui_filament_path_canvas_set_bypass_room()) has its home drawn or not.
 bool filament_path_get_bypass_home(lv_obj_t* obj, int32_t* cx_out, int32_t* cy_out);
 } // namespace helix::ui
 

@@ -305,6 +305,15 @@ int32_t lane_start_y(const FilamentPathData& data, const LinearHubFrame& f, int 
     return f.entry_y - std::max<int32_t>(0, data.lane_entry_rise[lane]);
 }
 
+float lane_starts_slope(const FilamentPathData& data, const BaseGeometry& g,
+                        const LinearHubFrame& f) {
+    const int n = LV_MIN(data.slot_count, FilamentPathData::kMaxSlots);
+    if (n < 2 || g.slot_x[n - 1] == g.slot_x[0])
+        return 0.0f;
+    return (float)(lane_start_y(data, f, n - 1) - lane_start_y(data, f, 0)) /
+           (float)(g.slot_x[n - 1] - g.slot_x[0]);
+}
+
 int32_t lane_band_y(const FilamentPathData& data, const LinearHubFrame& f, int lane) {
     // Below its start, on a line parallel to the edge; a band's width above its row at most.
     if (f.rail.w != 0 || f.through.w != 0 || lane < 0 || lane >= FilamentPathData::kMaxSlots)
@@ -1497,7 +1506,7 @@ BandState band_state(PathSegment sensor, PathSegment reached, bool on_active_rou
 }
 
 void band_segment(const SensorBand& band, int32_t gauge, pg::PathPoint& p0, pg::PathPoint& p1) {
-    const float h = (gauge + kBandExtra) / 2.0f - kBandThickness / 2.0f;
+    const float h = (gauge + (band.tube_wide ? 0 : kBandExtra)) / 2.0f - kBandThickness / 2.0f;
     const float nx = -band.tangent.y;
     const float ny = band.tangent.x;
     p0 = {band.at.x - nx * h, band.at.y - ny * h};
@@ -1589,6 +1598,8 @@ void add_band(PathPlan& plan, BandKind kind, pg::PathPoint at, pg::PathPoint tan
     }
     plan.trunk_band_count += kind == BandKind::Trunk;
     plan.bands[plan.band_count++] = {at, tangent, state, fill, on_box_edge};
+    // A mark inline on the trunk spans its tube and no more; one on a box edge clamps the box.
+    plan.bands[plan.band_count - 1].tube_wide = kind == BandKind::Trunk && !on_box_edge;
 }
 
 // A band where the route currently ends, across its last segment.
@@ -2184,7 +2195,7 @@ void plan_linear_hub(const LinearHubFrame& f, const FilamentPathData& data, cons
             const bool load = data.slot_has_load_sensor[i];
             const bool prep_mark = !load && data.slot_has_prep_sensor[i] && !data.art_draws_prep;
             if (load || prep_mark) {
-                const float k = data.art_edge_slope;
+                const float k = lane_starts_slope(data, g, f);
                 const float norm = std::sqrt(1.0f + k * k);
                 // A prep fault the art cannot show reddens the one mark too.
                 const bool prep_fault = prep == BandState::Error && !data.art_draws_prep;
