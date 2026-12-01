@@ -410,7 +410,7 @@ class PaSweepRunFixture : public LVGLTestFixture {
         api_.reset();
     }
 
-    void start() {
+    void start(uint32_t verdict_deadline_ms = 5000) {
         pacal::RunCallbacks cb;
         cb.on_result = [this](float k) {
             k_ = k;
@@ -426,7 +426,8 @@ class PaSweepRunFixture : public LVGLTestFixture {
                 at_attempt_();
             }
         };
-        run_ = pacal::start_run(*api_, mock_client_, hw_, {0, 220, "extruder"}, std::move(cb));
+        run_ = pacal::start_run(*api_, mock_client_, hw_, {0, 220, "extruder", verdict_deadline_ms},
+                                std::move(cb));
         REQUIRE(run_);
     }
 
@@ -536,7 +537,7 @@ TEST_CASE_METHOD(PaSweepRunFixture,
 TEST_CASE_METHOD(PaSweepRunFixture, "PA sweep run ends when a line never gets a verdict",
                  "[pa_sweep]") {
     mock_client_.impl().set_pa_verdicts({0, -1}); // the second line's PA_GET is never answered
-    start();
+    start(150);
     REQUIRE(wait_until([this]() { return done_.load(); }, 15000));
     INFO("error: " << error_);
     CHECK(error_.find("did not report a verdict") != std::string::npos);

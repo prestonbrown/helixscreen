@@ -36,7 +36,7 @@ done
 echo "ran under token=${FAKE_TOKEN:-none}"
 [ "$i" = "${FAIL_SHARD:-x}" ] && { echo "test cases: 1 | 1 failed"; exit 1; }
 [ -n "${HELIX_TEST_PROGRESS_FILE:-}" ] && echo "running case of shard $i" > "$HELIX_TEST_PROGRESS_FILE"
-[ "$i" = "${HANG_SHARD:-x}" ] && sleep 5
+[ "$i" = "${HANG_SHARD:-x}" ] && sleep "${HANG_SECS:-5}"
 echo "All tests passed"
 [ "$i" = "${CRASH_SHARD:-x}" ] && exit 139
 [ -n "${FAKE_TOKEN:-}" ] && echo "end $FAKE_TOKEN" >> "$POOL_LOG"
@@ -99,7 +99,7 @@ token_of() { # <shard> <output>
 
 @test "a failing and a timed-out shard are reported, and their tokens come back" {
     live_pool
-    FAIL_SHARD=1 HANG_SHARD=4 run sweep 6 SHARD_TIMEOUT=1
+    HANG_SECS=3 FAIL_SHARD=1 HANG_SHARD=4 run sweep 6 SHARD_TIMEOUT=1
     [ "$status" -ne 0 ]
     contains "Shard 1 had test failures" "$output"
     contains "Shard 4 failed (exit 124)" "$output"
@@ -109,7 +109,7 @@ token_of() { # <shard> <output>
 }
 
 @test "a timed-out shard is named by the case it was running" {
-    HANG_SHARD=2 run sweep 3 SHARD_TIMEOUT=1
+    HANG_SECS=3 HANG_SHARD=2 run sweep 3 SHARD_TIMEOUT=1
     [ "$status" -ne 0 ]
     contains "Shard 2 failed (exit 124)" "$output"
     contains "died inside: case of shard 2" "$output"
@@ -179,7 +179,7 @@ token_of() { # <shard> <output>
 }
 
 @test "the triage's budgets stretch with the shard's" {
-    HELIX_SHARD_HOST_LOAD=11700 HELIX_SHARD_HOST_CORES=72 HANG_SHARD=2 run sweep 3 SHARD_TIMEOUT=1
+    HANG_SECS=3 HELIX_SHARD_HOST_LOAD=11700 HELIX_SHARD_HOST_CORES=72 HANG_SHARD=2 run sweep 3 SHARD_TIMEOUT=1
     [ "$status" -ne 0 ]
     contains "Shard 2 failed (exit 124)" "$output"
     contains "triage: up to 2s per re-run, 1800s for every failed shard together" "$output"

@@ -28,9 +28,6 @@ using nlohmann::json;
 
 /// Each step is a few seconds of motion; the home is the long one.
 constexpr uint32_t kStepTimeoutMs = IAdvancedAPI::kProbingTimeoutMs;
-/// PA_GET's reply prints before the script returns; this long after the
-/// script returned, it is not coming.
-constexpr uint32_t kVerdictDeadlineMs = 5000;
 
 const json* query_status(const json& response) {
     if (!response.is_object()) {
@@ -363,9 +360,10 @@ class SweepRun final : public pacal::Run, public std::enable_shared_from_this<Sw
     /// seconds, then end the run rather than wait latched and hot.
     void arm_verdict_deadline() {
         const uint64_t serial = step_serial_;
+        const uint32_t deadline_ms = req_.verdict_deadline_ms;
         std::weak_ptr<SweepRun> weak = shared_from_this();
-        helix::ui::queue_update("PaSweep::verdict_deadline", [weak, serial]() {
-            helix::run_after_ms(kVerdictDeadlineMs, [weak, serial]() {
+        helix::ui::queue_update("PaSweep::verdict_deadline", [weak, serial, deadline_ms]() {
+            helix::run_after_ms(deadline_ms, [weak, serial]() {
                 if (auto self = weak.lock()) {
                     self->on_verdict_deadline(serial);
                 }

@@ -1083,6 +1083,7 @@ class UpdateChecker {
         int timeout_seconds = 0;
         uint32_t complete_hold_ms = 0;
         uint32_t restart_hold_ms = 0;
+        uint32_t restart_marshal_timeout_ms = 5000;
         bool stop_after_arm_for_test = false;
         std::function<bool()> machine_busy_hook;
     };
@@ -1154,6 +1155,10 @@ class UpdateChecker {
     /// Restarting. Members rather than constants so tests need not wait 3s.
     uint32_t complete_hold_ms_{2000};
     uint32_t restart_hold_ms_{1000};
+    /// How long the worker waits for the LVGL thread to run the queued restart
+    /// before doing it itself. Must comfortably exceed one main-loop tick; it
+    /// guards only against a main loop that is no longer running.
+    uint32_t restart_marshal_timeout_ms_{5000};
 
     // Download LVGL subjects
     helix::Subject download_status_subject_{};

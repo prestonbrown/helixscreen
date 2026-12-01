@@ -2,6 +2,7 @@
 """The unit art kit: camera, spools tied to the app's values, baked layers."""
 import subprocess
 import dataclasses
+import functools
 import json
 import math
 import sys
@@ -14,6 +15,12 @@ sys.path.insert(0, str(REPO / "scripts"))
 
 from unit_art import build, kit, spool  # noqa: E402
 from unit_art.units import ace_pro, ad5x_ifs, ams_ht, ams_lite, bmcu, box_turtle, cfs, elegoo_canvas, emu, htlf, mmx, night_owl, quattro_box, rail, three_ms, yammu  # noqa: E402
+
+
+@functools.cache
+def _all_units_table():
+    """The shell table of every unit, drawn once for the cases that read it."""
+    return build.generate_shell_table(build.UNITS)
 
 
 def test_camera_is_the_agreed_three_quarter():
@@ -79,7 +86,10 @@ def test_every_unit_keeps_its_filament_tintable(unit):
     assert "<text" not in scene.svg(100)
 
 
-def test_every_unit_is_baked_through_the_one_camera(tmp_path):
+def test_every_unit_is_baked_through_the_one_camera(tmp_path, monkeypatch):
+    # Both tiers open their scene on the same camera; the thumb tier draws it for a fraction of
+    # the full tier's cost, which is all the camera check needs.
+    monkeypatch.setattr(build, "TIER_WIDTH", {"thumb": build.TIER_WIDTH["thumb"]})
     seen = []
     real = build.kit.Scene
 
@@ -212,7 +222,7 @@ def test_a_scaled_scene_scales_lengths_and_strokes():
 
 def test_generated_shell_table_is_current():
     generated = REPO / "src/generated/ams_unit_shells_gen.cpp"
-    assert generated.read_text() == build.generate_shell_table(build.UNITS)
+    assert generated.read_text() == _all_units_table()
 
 
 def test_manifest_lists_every_lane_mask(tmp_path):
@@ -605,7 +615,7 @@ def test_every_lane_records_its_spool_and_outlet(unit):
 
 
 def test_the_shell_table_carries_each_arts_lane_geometry():
-    table = build.generate_shell_table(build.UNITS)
+    table = _all_units_table()
     assert "constexpr ArtLaneGeom k_box_turtle_4_lanes[]" in table
     assert '{"box_turtle", 4, ' in table
     # A rail draws no spools and records none.
@@ -637,7 +647,7 @@ def test_the_bake_records_the_units_bottom_edge(unit):
 
 
 def test_the_shell_table_carries_each_arts_bottom_edge():
-    table = build.generate_shell_table(build.UNITS)
+    table = _all_units_table()
     row = next(line for line in table.splitlines() if line.startswith('    {"box_turtle", 4, '))
     assert row.count("{") == 3  # the row, its drawn box and its bottom edge
 
@@ -684,7 +694,7 @@ def test_a_unit_painted_out_of_lane_order_records_its_order(tmp_path):
     manifest = json.loads(next(tmp_path.rglob("manifest.json")).read_text())
     assert manifest["lane_order"] == _art_scene(ams_lite).lane_order() != sorted(manifest["lane_order"])
     # The generated table carries it; a unit painted in lane order leaves it out.
-    table = build.generate_shell_table(build.UNITS)
+    table = _all_units_table()
     row = next(line for line in table.splitlines() if line.startswith('    {"ams_lite", 4, '))
     assert row.rstrip("},").endswith("{" + ", ".join(str(lane) for lane in manifest["lane_order"]))
     bt = next(line for line in table.splitlines() if line.startswith('    {"box_turtle", 4, '))
@@ -717,7 +727,7 @@ def test_only_a_drawing_with_more_than_spools_in_its_stacks_bakes_silhouettes(tm
     manifest = json.loads((tmp_path / "emu" / "2" / "manifest.json").read_text())
     for lane, names in enumerate(manifest["tiers"]["full"]["lanes"]):
         assert names["silhouette"] == f"full_lane{lane}_silhouette.png"
-    table = build.generate_shell_table(build.UNITS)
+    table = _all_units_table()
     rows = [line for line in table.splitlines() if line.startswith("    {\"") and "_lanes" in line]
     # Each row's spools turn, then its silhouettes flag.
     assert any(r.startswith('    {"emu", 2, ') and r.endswith("_lanes, true, true},") for r in rows)

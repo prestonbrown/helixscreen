@@ -1290,7 +1290,7 @@ def test_max_minutes_in_a_parallel_run_names_every_hunk_it_did_not_finish(tmp_pa
     t0 = time.monotonic()
     r = subprocess.run(
         [sys.executable, "scripts/mutate_diff.py", "--base", base, "--shards", "1",
-         "--workers", "2", "--max-minutes", "0.1", "--log", str(work / "mutate.log"),
+         "--workers", "2", "--max-minutes", "0.05", "--log", str(work / "mutate.log"),
          "--only", "src/f"],
         cwd=work, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         timeout=120, env=PARALLEL_ENV)
