@@ -27,6 +27,7 @@
 #include "core/update_queue.h"
 #include "display_settings_manager.h"
 #include "helix-xml/src/xml/lv_xml.h"
+#include "post_op_cooldown_manager.h"
 #include "settings_manager.h"
 #include "storage_report.h"
 
@@ -345,4 +346,57 @@ TEST_CASE_METHOD(PageRowsFixture, "settings dropdowns show the lists and picks t
             CHECK(picked == static_cast<uint32_t>(other));
         }
     }
+}
+
+// The page callbacks and Web Setup both act through these helpers.
+TEST_CASE_METHOD(PageRowsFixture, "settings helpers do what the page's controls promise",
+                 "[settings][settings_pages]") {
+    SECTION("dark mode saves the choice") {
+        auto& display = DisplaySettingsManager::instance();
+        const bool saved = display.get_dark_mode();
+        helix::settings::apply_dark_mode(!saved);
+        const bool stored = display.get_dark_mode();
+        helix::settings::apply_dark_mode(saved);
+        CHECK(stored == !saved);
+    }
+    SECTION("turning auto cooldown off stops a countdown already running") {
+        auto& cooldown = PostOpCooldownManager::instance();
+        cooldown.init();
+        helix::settings::apply_filament_auto_cooldown(true);
+        cooldown.schedule();
+        helix::ui::UpdateQueue::instance().drain();
+        process_lvgl(10);
+        REQUIRE(cooldown.has_pending_timer());
+
+        helix::settings::apply_filament_auto_cooldown(false);
+        helix::ui::UpdateQueue::instance().drain();
+        process_lvgl(10);
+        const bool still_pending = cooldown.has_pending_timer();
+        helix::settings::apply_filament_auto_cooldown(true);
+        cooldown.cancel();
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK_FALSE(still_pending);
+    }
+    SECTION("the sleep row reads the saved timeout's position") {
+        auto& display = DisplaySettingsManager::instance();
+        const int saved = display.get_display_sleep_sec();
+        display.set_display_sleep_sec(600);
+        const int index = helix::settings::display_sleep_index();
+        display.set_display_sleep_sec(saved);
+        REQUIRE(DisplaySettingsManager::sleep_seconds_to_index(600) != 0);
+        CHECK(index == DisplaySettingsManager::sleep_seconds_to_index(600));
+    }
+}
+
+// Themes can be added while the app runs, so opening the page lists them again.
+TEST_CASE_METHOD(PageRowsFixture, "opening Sound lists the sound themes afresh",
+                 "[settings][settings_pages]") {
+    lv_subject_set_string(named_subject("settings_sound_theme_options"), "");
+    auto& page = helix::settings::get_sound_settings_overlay();
+    page.show(test_screen());
+    process_lvgl(5);
+    const std::string listed = lv_subject_get_string(named_subject("settings_sound_theme_options"));
+    NavigationManager::instance().go_back();
+    process_lvgl(5);
+    CHECK(listed.find('\n') != std::string::npos);
 }
