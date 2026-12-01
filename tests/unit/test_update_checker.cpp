@@ -1078,12 +1078,13 @@ TEST_CASE("UpdateChecker lifecycle", "[update_checker][lifecycle]") {
     }
 }
 
-// The thread-neutrality assertion below reads the settled thread count: a
-// correctly joined libhv loop can stay listed for a moment while the kernel
-// reaps it, longest under a loaded parallel shard pool, and one sample would
-// read that as the very leak this case exists to name at its source
-// (prestonbrown/helixscreen#1212).
-TEST_CASE("UpdateChecker callback is optional", "[update_checker][callback]") {
+// [slow]: the thread-neutrality assertion below reads a process-wide count, so
+// a case sharing the fast tier's processes could start or end a thread of its
+// own between the two samples. It reads the settled count and bounds it from
+// above: a correctly joined libhv loop can stay listed for a moment while the
+// kernel reaps it, and one sample would read that as the very leak this case
+// exists to name at its source (prestonbrown/helixscreen#1212).
+TEST_CASE("UpdateChecker callback is optional", "[update_checker][callback][slow]") {
     // Hermetic by construction: no real network. The dev channel reads its
     // endpoint from the root-owned update_urls.json (settings.json's copy is
     // ignored) and is exempt from the rate limiter, so pointing it at a closed
@@ -1143,7 +1144,9 @@ TEST_CASE("UpdateChecker callback is optional", "[update_checker][callback]") {
         // libhv's requests:: client spins up event-loop threads that outlive the
         // call, and an unjoined loop later fires on freed state and crashes an
         // unrelated test (prestonbrown/helixscreen#1212).
-        CHECK(helix::test::settled_live_thread_count(threads_before) == threads_before);
+        const int threads_added =
+            helix::test::settled_live_thread_count(threads_before) - threads_before;
+        CHECK(threads_added <= 0);
     }
 }
 
