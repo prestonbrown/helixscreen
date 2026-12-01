@@ -159,8 +159,7 @@ class UpdateCheckerTestAccess {
         if (c.download_thread_.joinable()) {
             c.download_thread_.join();
         }
-        c.download_worker_ =
-            std::make_shared<UpdateChecker::DownloadWorker>(c.async_lifetime_.token());
+        c.download_worker_ = c.make_download_worker();
         c.download_thread_ =
             helix::make_thread([worker = c.download_worker_, body = std::move(body)]() {
                 UpdateChecker::DownloadWorker::ActiveGuard guard{worker};
@@ -179,8 +178,13 @@ class UpdateCheckerTestAccess {
     static void do_install_as(UpdateChecker& c,
                               const std::shared_ptr<UpdateChecker::DownloadWorker>& worker,
                               const std::string& tarball_path) {
-        UpdateChecker::do_install(&c, c.make_install_plan(), tarball_path,
+        UpdateChecker::do_install(&c, worker->plan, tarball_path,
                                   UpdateChecker::InstallOrigin::User, worker.get());
+    }
+
+    /// The worker start_download() hands its thread, without starting one.
+    static std::shared_ptr<UpdateChecker::DownloadWorker> make_download_worker(UpdateChecker& c) {
+        return c.make_download_worker();
     }
 
     /// The state of the last download worker started, if one was.

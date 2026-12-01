@@ -3816,6 +3816,37 @@ TEST_CASE_METHOD(GlobalPrintStateFixture,
     CHECK(outcome->load() == 1);
 }
 
+TEST_CASE("A download worker starts with the install settings of the checker and a live state",
+          "[update_checker][download]") {
+    auto& checker = UpdateChecker::instance();
+    checker.init();
+    UpdateCheckerTestAccess::seed_available_update(checker, "9.9.9",
+                                                   "https://invalid.test/plan.zip");
+    // A setting of the checker's own, so the plan is seen to carry it and not
+    // a constant. Back to the default when this ends, however it ends.
+    UpdateCheckerTestAccess::set_install_timeout(checker, 7);
+    struct RestoreTimeout {
+        ~RestoreTimeout() {
+            UpdateCheckerTestAccess::set_install_timeout(UpdateChecker::instance(), 600);
+        }
+    } restore_timeout;
+
+    const auto worker = UpdateCheckerTestAccess::make_download_worker(checker);
+
+    REQUIRE(worker);
+    // The flags do_install() sets on this worker's own copy.
+    REQUIRE(worker->plan.state);
+    CHECK_FALSE(worker->plan.state->installing.load());
+    // The release as the main thread sees it.
+    CHECK(worker->version == "9.9.9");
+    CHECK(worker->url == "https://invalid.test/plan.zip");
+    CHECK(worker->sha256 == std::string(64, '0'));
+    CHECK(worker->download_bytes == 1024);
+    // And the install plan it will run.
+    CHECK(worker->plan.version == "9.9.9");
+    CHECK(worker->plan.timeout_seconds == 7);
+}
+
 TEST_CASE("UpdateChecker do_install refuses a worker whose download was cancelled",
           "[update_checker][download]") {
     auto& checker = UpdateChecker::instance();
