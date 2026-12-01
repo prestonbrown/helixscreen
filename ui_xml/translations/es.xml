@@ -2667,6 +2667,7 @@
   <translation tag="PETG" es="PETG"/>
   <translation tag="PID" es="PID"/>
   <translation tag="PIN must be 4-6 digits" es="El PIN debe tener 4-6 dígitos"/>
+  <translation tag="PIN must be at least 4 digits" es="El PIN debe tener al menos 4 dígitos"/>
   <translation tag="PIN removed" es="PIN eliminado"/>
   <translation tag="PIN set" es="PIN establecido"/>
   <translation tag="PINs don&apos;t match" es="Los PIN no coinciden"/>
@@ -4164,6 +4165,7 @@
   <translation tag="Toggle toolhead LED for an extruder" es="Alternar el LED del cabezal para un extrusor"/>
   <translation tag="Toggle:" es="Conmutar:"/>
   <translation tag="Too humid" es="Demasiado húmedo"/>
+  <translation tag="Too many wrong PINs.&#10;Try again in {}" es="Demasiados PIN incorrectos.&#10;Inténtalo de nuevo en {}"/>
   <translation tag="Tool" es="Herramienta"/>
   <translation tag="Tool Change Failed" es="Fallo al cambiar de herramienta"/>
   <translation tag="Tool Changer" es="Cambiador de Herramientas"/>

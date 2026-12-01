@@ -2712,6 +2712,7 @@
   <translation tag="PETG" ru="PETG"/>
   <translation tag="PID" ru="PID"/>
   <translation tag="PIN must be 4-6 digits" ru="PIN должен содержать 4-6 цифр"/>
+  <translation tag="PIN must be at least 4 digits" ru="PIN должен содержать не менее 4 цифр"/>
   <translation tag="PIN removed" ru="PIN удалён"/>
   <translation tag="PIN set" ru="PIN установлен"/>
   <translation tag="PINs don&apos;t match" ru="PIN-коды не совпадают"/>
@@ -4227,6 +4228,7 @@
   <translation tag="Toggle toolhead LED for an extruder" ru="Переключить LED печатающей головки для экструдера"/>
   <translation tag="Toggle:" ru="Переключить:"/>
   <translation tag="Too humid" ru="Слишком влажно"/>
+  <translation tag="Too many wrong PINs.&#10;Try again in {}" ru="Слишком много неверных PIN.&#10;Повторите через {}"/>
   <translation tag="Tool" ru="Инструмент"/>
   <translation tag="Tool Change Failed" ru="Ошибка смены инструмента"/>
   <translation tag="Tool Changer" ru="Сменщик инструментов"/>

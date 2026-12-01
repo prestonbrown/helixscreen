@@ -2667,6 +2667,7 @@
   <translation tag="PETG" ja="PETG"/>
   <translation tag="PID" ja="PID"/>
   <translation tag="PIN must be 4-6 digits" ja="PIN は 4〜6 桁にしてください"/>
+  <translation tag="PIN must be at least 4 digits" ja="PIN は4桁以上にしてください"/>
   <translation tag="PIN removed" ja="PIN を削除しました"/>
   <translation tag="PIN set" ja="PIN を設定しました"/>
   <translation tag="PINs don&apos;t match" ja="PIN が一致しません"/>
@@ -4164,6 +4165,7 @@
   <translation tag="Toggle toolhead LED for an extruder" ja="エクストルーダーのツールヘッドLEDを切り替え"/>
   <translation tag="Toggle:" ja="切り替え:"/>
   <translation tag="Too humid" ja="湿度が高すぎます"/>
+  <translation tag="Too many wrong PINs.&#10;Try again in {}" ja="PIN の誤りが多すぎます。&#10;{} 後に再試行してください"/>
   <translation tag="Tool" ja="ツール"/>
   <translation tag="Tool Change Failed" ja="ツール変更に失敗しました"/>
   <translation tag="Tool Changer" ja="ツールチェンジャー"/>

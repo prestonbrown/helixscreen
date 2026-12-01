@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "lock_manager.h"
+
 #include <lvgl.h>
+#include <string>
 
 namespace helix::ui {
 
@@ -28,5 +31,12 @@ void show_pin_error(lv_obj_t* parent, const char* label_name, const char* text);
  * @param label_name Name of the label object
  */
 void hide_pin_error(lv_obj_t* parent, const char* label_name);
+
+/// "Too many wrong PINs." over "Try again in m:ss", translated, for a wait of @p seconds.
+std::string pin_wait_message(int seconds);
+
+/// What a PIN pad shows for a try that was not Accepted: the wait when one runs, else
+/// "Wrong PIN". Translated.
+std::string pin_attempt_message(const helix::PinAttempt& attempt);
 
 } // namespace helix::ui

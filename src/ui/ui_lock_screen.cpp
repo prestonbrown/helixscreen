@@ -84,6 +84,8 @@ void LockScreenOverlay::create_overlay() {
 
     // Reset digit state
     clear_digits();
+    // A wait from misses elsewhere (Settings, before a restart) shows at once.
+    show_wait();
 
     spdlog::debug("[LockScreen] Overlay created on lv_layer_top()");
 }
@@ -98,6 +100,7 @@ void LockScreenOverlay::destroy_overlay() {
         // Use lv_obj_delete_async — if called from a next-tick chain (e.g.,
         // on_confirm → hide → destroy_overlay), synchronous deletion can corrupt
         // LVGL's event linked list in lv_event_mark_deleted (#543).
+        wait_timer_.reset();
         lv_obj_delete_async(overlay_);
         overlay_ = nullptr;
         digit_buffer_.clear();
@@ -111,6 +114,11 @@ void LockScreenOverlay::destroy_overlay() {
 
 void LockScreenOverlay::on_digit(int digit) {
     if (!is_visible()) {
+        return;
+    }
+
+    if (show_wait()) {
+        spdlog::debug("[LockScreen] Digit ignored: waiting out wrong PINs");
         return;
     }
 
@@ -133,7 +141,7 @@ void LockScreenOverlay::on_digit(int digit) {
 }
 
 void LockScreenOverlay::on_backspace() {
-    if (!is_visible() || digit_buffer_.empty()) {
+    if (!is_visible() || digit_buffer_.empty() || show_wait()) {
         return;
     }
 
@@ -145,7 +153,7 @@ void LockScreenOverlay::on_backspace() {
 }
 
 void LockScreenOverlay::on_confirm() {
-    if (!is_visible()) {
+    if (!is_visible() || show_wait()) {
         return;
     }
 
@@ -153,21 +161,62 @@ void LockScreenOverlay::on_confirm() {
         spdlog::debug("[LockScreen] PIN too short ({} digits, need {})", digit_buffer_.size(),
                       kMinDigits);
         clear_digits();
-        show_error("PIN must be at least 4 digits");
+        show_error(lv_tr("PIN must be at least 4 digits"));
         return;
     }
 
     spdlog::debug("[LockScreen] Attempting unlock with {} digit PIN", digit_buffer_.size());
 
-    if (helix::LockManager::instance().try_unlock(digit_buffer_)) {
+    const helix::PinAttempt attempt = helix::LockManager::instance().try_unlock(digit_buffer_);
+    if (attempt.result == helix::PinAttempt::Result::Accepted) {
         spdlog::info("[LockScreen] Unlock successful");
         // Defer hide() to avoid deleting objects in input event handler
         helix::ui::run_next_tick([]() { LockScreenOverlay::instance().hide(); });
+    } else if (attempt.wait_seconds > 0) {
+        spdlog::info("[LockScreen] PIN not taken: {} s to wait", attempt.wait_seconds);
+        digit_buffer_.clear();
+        update_dots();
+        show_wait();
     } else {
         spdlog::info("[LockScreen] Wrong PIN entered");
-        show_error("Wrong PIN");
+        show_error(lv_tr("Wrong PIN"));
         shake_dots();
         // clear_digits() is called from shake_dots() completed callback
+    }
+}
+
+// ============================================================================
+// Wait after too many wrong PINs
+// ============================================================================
+
+bool LockScreenOverlay::show_wait() {
+    const int wait = helix::LockManager::instance().retry_wait_seconds();
+    if (wait <= 0) {
+        if (wait_timer_) {
+            wait_timer_.reset();
+            hide_error();
+            set_keys_disabled(false);
+        }
+        return false;
+    }
+    show_error(pin_wait_message(wait).c_str());
+    set_keys_disabled(true);
+    if (!wait_timer_) {
+        wait_timer_.reset(lv_timer_create(
+            [](lv_timer_t*) { LockScreenOverlay::instance().show_wait(); }, 1000, nullptr));
+    }
+    return true;
+}
+
+void LockScreenOverlay::set_keys_disabled(bool disabled) {
+    lv_obj_t* keypad = overlay_ ? lv_obj_find_by_name(overlay_, "lock_keypad") : nullptr;
+    if (!keypad) {
+        return;
+    }
+    // The theme draws each key's disabled state; a disabled key takes no tap.
+    for (uint32_t i = 0; i < lv_obj_get_child_count(keypad); ++i) {
+        lv_obj_set_state(lv_obj_get_child(keypad, static_cast<int32_t>(i)), LV_STATE_DISABLED,
+                         disabled);
     }
 }
 

@@ -2667,6 +2667,7 @@
   <translation tag="PETG" zh="PETG"/>
   <translation tag="PID" zh="PID"/>
   <translation tag="PIN must be 4-6 digits" zh="PIN 码必须为 4-6 位数字"/>
+  <translation tag="PIN must be at least 4 digits" zh="PIN 至少需要 4 位数字"/>
   <translation tag="PIN removed" zh="PIN 码已移除"/>
   <translation tag="PIN set" zh="PIN 码已设置"/>
   <translation tag="PINs don&apos;t match" zh="PIN 码不匹配"/>
@@ -4164,6 +4165,7 @@
   <translation tag="Toggle toolhead LED for an extruder" zh="切换某个挤出机的工具头 LED"/>
   <translation tag="Toggle:" zh="切换:"/>
   <translation tag="Too humid" zh="湿度过高"/>
+  <translation tag="Too many wrong PINs.&#10;Try again in {}" zh="PIN 错误次数过多。&#10;请在 {} 后重试"/>
   <translation tag="Tool" zh="工具"/>
   <translation tag="Tool Change Failed" zh="工具切换失败"/>
   <translation tag="Tool Changer" zh="换刀器"/>

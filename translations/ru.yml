@@ -2947,6 +2947,7 @@ translations:
   PETG: PETG
   PID: PID
   PIN must be 4-6 digits: PIN должен содержать 4-6 цифр
+  PIN must be at least 4 digits: PIN должен содержать не менее 4 цифр
   PIN removed: PIN удалён
   PIN set: PIN установлен
   PINs don't match: PIN-коды не совпадают
@@ -4627,6 +4628,8 @@ translations:
   Toggle toolhead LED for an extruder: 'Переключить LED печатающей головки для экструдера'
   'Toggle:': 'Переключить:'
   Too humid: Слишком влажно
+  ? "Too many wrong PINs.\nTry again in {}"
+  : "Слишком много неверных PIN.\nПовторите через {}"
   Tool: Инструмент
   Tool Change Failed: 'Ошибка смены инструмента'
   Tool Changer: Сменщик инструментов

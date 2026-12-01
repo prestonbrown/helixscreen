@@ -2766,6 +2766,7 @@ translations:
   PETG: PETG
   PID: PID
   PIN must be 4-6 digits: PIN 码必须为 4-6 位数字
+  PIN must be at least 4 digits: PIN 至少需要 4 位数字
   PIN removed: PIN 码已移除
   PIN set: PIN 码已设置
   PINs don't match: PIN 码不匹配
@@ -4336,6 +4337,8 @@ translations:
   Toggle toolhead LED for an extruder: '切换某个挤出机的工具头 LED'
   'Toggle:': '切换:'
   Too humid: 湿度过高
+  ? "Too many wrong PINs.\nTry again in {}"
+  : "PIN 错误次数过多。\n请在 {} 后重试"
   Tool: 工具
   Tool Change Failed: '工具切换失败'
   Tool Changer: 换刀器

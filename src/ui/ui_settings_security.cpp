@@ -10,6 +10,7 @@
 
 #include "ui_callback_helpers.h"
 #include "ui_pin_entry_modal.h"
+#include "ui_pin_utils.h"
 #include "ui_toast_manager.h"
 
 #include "lock_manager.h"
@@ -104,9 +105,11 @@ void SecuritySettingsOverlay::handle_change_pin_clicked() {
                 spdlog::debug("[SecuritySettings] Change PIN cancelled at current PIN step");
                 return "";
             }
-            if (!helix::LockManager::instance().verify_pin(current)) {
+            if (const helix::PinAttempt attempt =
+                    helix::LockManager::instance().attempt_pin(current);
+                attempt.result != helix::PinAttempt::Result::Accepted) {
                 spdlog::info("[SecuritySettings] Change PIN: wrong current PIN");
-                return lv_tr("Wrong PIN");
+                return helix::ui::pin_attempt_message(attempt);
             }
             // Current PIN verified — proceed to set new PIN
             get_security_settings_overlay().run_set_pin_flow();
@@ -123,9 +126,11 @@ void SecuritySettingsOverlay::handle_remove_pin_clicked() {
                 spdlog::debug("[SecuritySettings] Remove PIN cancelled");
                 return "";
             }
-            if (!helix::LockManager::instance().verify_pin(current)) {
+            if (const helix::PinAttempt attempt =
+                    helix::LockManager::instance().attempt_pin(current);
+                attempt.result != helix::PinAttempt::Result::Accepted) {
                 spdlog::info("[SecuritySettings] Remove PIN: wrong PIN");
-                return lv_tr("Wrong PIN");
+                return helix::ui::pin_attempt_message(attempt);
             }
             helix::LockManager::instance().remove_pin();
             spdlog::info("[SecuritySettings] PIN removed");

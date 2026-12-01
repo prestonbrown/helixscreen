@@ -4,6 +4,7 @@
 
 #include "theme_manager.h"
 
+#include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
 
 #include <cstdio>
@@ -41,6 +42,18 @@ void update_pin_dots(lv_obj_t* parent, const char* dot_prefix, int max_dots, int
             lv_obj_set_style_border_opa(dot, LV_OPA_COVER, 0);
         }
     }
+}
+
+std::string pin_wait_message(int seconds) {
+    const std::string clock = fmt::format("{}:{:02}", seconds / 60, seconds % 60);
+    return fmt::format(fmt::runtime(lv_tr("Too many wrong PINs.\nTry again in {}")), clock);
+}
+
+std::string pin_attempt_message(const helix::PinAttempt& attempt) {
+    if (attempt.wait_seconds > 0) {
+        return pin_wait_message(attempt.wait_seconds);
+    }
+    return lv_tr("Wrong PIN");
 }
 
 void show_pin_error(lv_obj_t* parent, const char* label_name, const char* text) {

@@ -2936,6 +2936,7 @@ translations:
   PETG: PETG
   PID: PID
   PIN must be 4-6 digits: Le code PIN doit comporter 4 à 6 chiffres
+  PIN must be at least 4 digits: Le PIN doit comporter au moins 4 chiffres
   PIN removed: Code PIN supprimé
   PIN set: Code PIN défini
   PINs don't match: Les codes PIN ne correspondent pas
@@ -4626,6 +4627,8 @@ translations:
   Toggle toolhead LED for an extruder: 'Basculer la LED de la tête d''outil pour un extrudeur'
   'Toggle:': 'Basculer :'
   Too humid: Trop humide
+  ? "Too many wrong PINs.\nTry again in {}"
+  : "Trop de PIN incorrects.\nRéessayez dans {}"
   Tool: Outil
   Tool Change Failed: 'Échec du changement d''outil'
   Tool Changer: Changeur d'outils

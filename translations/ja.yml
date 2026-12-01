@@ -2773,6 +2773,7 @@ translations:
   PETG: PETG
   PID: PID
   PIN must be 4-6 digits: PIN は 4〜6 桁にしてください
+  PIN must be at least 4 digits: PIN は4桁以上にしてください
   PIN removed: PIN を削除しました
   PIN set: PIN を設定しました
   PINs don't match: PIN が一致しません
@@ -4345,6 +4346,8 @@ translations:
   Toggle toolhead LED for an extruder: 'エクストルーダーのツールヘッドLEDを切り替え'
   'Toggle:': '切り替え:'
   Too humid: 湿度が高すぎます
+  ? "Too many wrong PINs.\nTry again in {}"
+  : "PIN の誤りが多すぎます。\n{} 後に再試行してください"
   Tool: ツール
   Tool Change Failed: 'ツール変更に失敗しました'
   Tool Changer: ツールチェンジャー

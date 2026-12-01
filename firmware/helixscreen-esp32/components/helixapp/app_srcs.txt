@@ -85,6 +85,8 @@
 lib/lv_markdown/deps/md4c/md4c.c
 lib/lv_markdown/src/lv_markdown.c
 lib/lv_markdown/src/lv_markdown_style.c
+lib/monocypher/monocypher.c
+lib/monocypher/monocypher-ed25519.c
 src/abort/abort_manager.cpp
 src/application/asset_manager.cpp
 src/application/data_root_resolver.cpp
@@ -376,6 +378,8 @@ src/system/remote_screen_settings_manager.cpp
 src/system/safety_settings_manager.cpp
 src/system/settings_manager.cpp
 src/system/sha256_util.cpp
+# The lock PIN salt.
+src/system/random_bytes.cpp
 src/system/simulated_clock.cpp
 src/system/sound_manager.cpp
 src/system/sound_sequencer.cpp

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "ui_timer_guard.h"
+
 #include <lvgl.h>
 #include <string>
 
@@ -49,8 +51,14 @@ class LockScreenOverlay {
     void shake_dots();
     void show_error(const char* text = nullptr);
     void hide_error();
+    /// Shows the time left of a wait after too many wrong PINs, ticking each second until
+    /// it ends, with the keys disabled; true while one runs.
+    bool show_wait();
+    /// Shows every keypad key disabled, or enabled again.
+    void set_keys_disabled(bool disabled);
 
     lv_obj_t* overlay_ = nullptr;
+    LvglTimerGuard wait_timer_; ///< 1 Hz while a wait shows
     std::string digit_buffer_;
 
     static constexpr int kMaxDigits = 6;

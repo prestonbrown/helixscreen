@@ -412,7 +412,6 @@ src/plugin/plugin_surfaces.cpp  # not in the v1 Core+AMS cut
 src/plugin/plugin_consts.cpp  # not in the v1 Core+AMS cut
 src/system/jpeg_encode.cpp  # no screen server on the K-Touch: nothing to encode
 src/system/http_listen_socket.cpp  # only the screen server and the mock file server listen
-src/system/random_bytes.cpp  # its callers (telemetry, screen server pairing) are not in the firmware
 src/system/android_lan_route.cpp  # Android only
 src/utils/lan_host.cpp  # only the Android LAN routing uses it
 src/plugin/lua_bind_sound.cpp  # not in the v1 Core+AMS cut
