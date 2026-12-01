@@ -241,6 +241,9 @@ class SystemSettingsManager {
     settings::PersistedSettings<Key, static_cast<size_t>(Key::COUNT)> settings_;
 
     helix::Subject language_subject_{};
+    /// The language dropdown's options, in language-index order (bind_options).
+    helix::Subject language_options_subject_{};
+    char language_options_buf_[192] = {};
     helix::Subject log_level_subject_{};
 
     bool subjects_initialized_ = false;

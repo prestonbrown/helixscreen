@@ -737,6 +737,10 @@ class DisplaySettingsManager {
     helix::Subject is_android_subject_{};
     helix::Subject rotation_available_subject_{};
     helix::Subject timezone_subject_{};
+    /// The timezone dropdown's options, in row order (bind_options); its "System" row
+    /// is translated, so it is rewritten on a language change.
+    helix::Subject timezone_options_subject_{};
+    char timezone_options_buf_[1536] = {};
     helix::Subject glass_available_subject_{};
 
     helix::Subject screensaver_type_subject_{};

@@ -104,6 +104,9 @@ void SystemSettingsManager::init_subjects() {
     std::string lang_code = config->get_language();
     int lang_index = language_code_to_index(lang_code);
     UI_MANAGED_SUBJECT_INT(language_subject_, lang_index, "settings_language", subjects_);
+    static_assert(sizeof(language_options_buf_) > 160, "room for every language name");
+    UI_MANAGED_SUBJECT_STRING(language_options_subject_, language_options_buf_,
+                              kLanguageOptionsText, "settings_language_options", subjects_);
     spdlog::debug("[SystemSettingsManager] Language initialized to {} (index {})", lang_code,
                   lang_index);
 

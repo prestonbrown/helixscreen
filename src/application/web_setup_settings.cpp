@@ -134,6 +134,10 @@ const std::vector<SettingAction> kActions = {
     {"row_chamber_light_fitted", "capabilities/chamber_light",
      [](int v) { settings::set_chamber_light_fitted(v != 0); }, nullptr},
     // Language & Time
+    {"row_language", "/language", [](int i) { system_settings().set_language_by_index(i); },
+     nullptr},
+    {"row_timezone", "/display/timezone", [](int i) { display().set_timezone_by_index(i); },
+     nullptr},
     {"row_time_format", "/display/time_format",
      [](int i) { display().set_time_format(static_cast<TimeFormat>(i)); }, nullptr},
     {"row_date_format", "/display/date_format",
@@ -166,8 +170,6 @@ const std::vector<ExcludedRow> kExcluded = {
     {"row_gcode_mode", kCppOptions},
     {"row_sound_theme", kCppOptions},
     {"row_audio_device", kCppOptions},
-    {"row_language", kCppOptions},
-    {"row_timezone", kCppOptions},
 };
 
 const std::vector<HubPage> kHubPages = {
@@ -642,9 +644,12 @@ SetupReply SettingsEndpoint::get_settings() {
             setting["unit"] = unit_of(o.xml.value_format);
         } else if (o.xml.kind == SettingKind::Choice) {
             nlohmann::json options = nlohmann::json::array();
+            // A bound list is display text already (names, translated rows); a static
+            // list is English keys, translated as the dropdown's options_tag is.
+            const bool keys = o.xml.options_subject.empty();
             for (size_t i = 0; i < o.options.size(); ++i) {
-                options.push_back(
-                    {{"value", static_cast<int>(i)}, {"label", env_.translate(o.options[i])}});
+                options.push_back({{"value", static_cast<int>(i)},
+                                   {"label", keys ? env_.translate(o.options[i]) : o.options[i]}});
             }
             setting["options"] = std::move(options);
         }

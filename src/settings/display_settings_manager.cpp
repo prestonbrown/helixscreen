@@ -401,6 +401,9 @@ void DisplaySettingsManager::init_subjects() {
     // go through apply_configured_timezone(), so they cannot disagree.
     const int tz_row = apply_configured_timezone();
     UI_MANAGED_SUBJECT_INT(timezone_subject_, tz_row, "settings_timezone", subjects_);
+    UI_MANAGED_SUBJECT_STRING(timezone_options_subject_, timezone_options_buf_,
+                              get_timezone_options().c_str(), "settings_timezone_options",
+                              subjects_);
     spdlog::info("[DisplaySettingsManager] Timezone set to '{}' (index {})",
                  get_timezone().empty() ? "system" : get_timezone(), tz_row);
 
@@ -909,6 +912,7 @@ void DisplaySettingsManager::on_language_changed() {
     }
     if (subjects_initialized_) {
         follow_language_clock();
+        lv_subject_set_string(&timezone_options_subject_, get_timezone_options().c_str());
     }
 }
 

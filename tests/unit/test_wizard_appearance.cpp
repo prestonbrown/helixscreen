@@ -95,6 +95,9 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Appearance rows write the setting Settings 
         pick(dd, 3);
         CHECK(display.get_timezone_index() == 3);
         CHECK_FALSE(display.get_timezone().empty());
+        // The row binds the setting: a change made elsewhere (the browser) shows here.
+        display.set_timezone_by_index(5);
+        CHECK(lv_dropdown_get_selected(dd) == 5);
         display.set_timezone_by_index(0);
     }
 

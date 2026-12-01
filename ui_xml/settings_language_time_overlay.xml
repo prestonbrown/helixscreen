@@ -20,10 +20,12 @@
         <!-- Language Dropdown -->
         <setting_dropdown_row name="row_language"
                               label="Language" icon="translate" description="Choose display language"
+                              bind_options="settings_language_options" bind_selected="settings_language"
                               callback="on_language_changed"/>
-        <!-- Timezone Dropdown (options populated dynamically in C++) -->
+        <!-- Timezone Dropdown: the offered zones, published by DisplaySettingsManager -->
         <setting_dropdown_row name="row_timezone"
-                              label="Timezone" icon="clock" description="Set local timezone for time display" options=""
+                              label="Timezone" icon="clock" description="Set local timezone for time display"
+                              bind_options="settings_timezone_options" bind_selected="settings_timezone"
                               callback="on_timezone_changed"/>
         <!-- Time Format Dropdown -->
         <setting_dropdown_row name="row_time_format"

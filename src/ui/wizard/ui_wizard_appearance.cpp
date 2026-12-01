@@ -127,9 +127,6 @@ lv_obj_t* WizardAppearanceStep::create(lv_obj_t* parent) {
         return nullptr;
     }
 
-    helix::settings::populate_timezone_row(
-        helix::ui::find_required(root_, "row_timezone", log_name()), log_name());
-
     lv_obj_t* theme_row = helix::ui::find_required(root_, "row_theme", log_name());
     if (lv_obj_t* dropdown =
             theme_row ? helix::ui::find_required(theme_row, "dropdown", log_name()) : nullptr) {

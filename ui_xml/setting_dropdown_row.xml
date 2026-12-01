@@ -13,6 +13,8 @@
     <prop name="options" type="string" default=""/>
     <prop name="options_tag" type="string" default=""/>
     <prop name="bind_selected" type="string"/>
+    <!-- A string subject holding the options, one per line, for a list that is data. -->
+    <prop name="bind_options" type="string"/>
     <prop name="callback" type="string" default=""/>
     <prop name="disabled" type="string" default=""/>
     <prop name="dropdown_width" type="string" default="33%"/>
@@ -26,7 +28,7 @@
         info_callback="$info_callback">
     <lv_dropdown name="dropdown"
                  width="$dropdown_width" height="content" options="$options" options_tag="$options_tag"
-                 bind_selected="$bind_selected" style_radius="#border_radius">
+                 bind_selected="$bind_selected" bind_options="$bind_options" style_radius="#border_radius">
       <bind_state_if_eq subject="$disabled" state="disabled" ref_value="1"/>
       <event_cb trigger="value_changed" callback="$callback"/>
     </lv_dropdown>
