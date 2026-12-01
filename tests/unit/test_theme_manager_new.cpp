@@ -350,8 +350,17 @@ TEST_CASE_METHOD(LVGLTestFixture, "ThemeManager toggles dark mode", "[theme-mana
 TEST_CASE_METHOD(LVGLTestFixture, "Styles update when mode changes",
                  "[theme-manager][mode-change]") {
     auto& tm = ThemeManager::instance();
-    // Reset to clean state: prior tests may have called set_palettes() with
-    // identical light/dark palettes, making dark/light comparison impossible
+    // The palettes are process-wide. Whatever this case leaves them as, the
+    // theme's go back when it ends, however it ends.
+    struct SavedPalettes {
+        ThemePalette light;
+        ThemePalette dark;
+        ~SavedPalettes() {
+            ThemeManager::instance().set_palettes(light, dark);
+        }
+    } saved{tm.light_palette(), tm.dark_palette()};
+    // Empty palettes differ between the modes only by their mode, so the card
+    // style's background has to change with the mode.
     tm.shutdown();
     tm.set_palettes(ThemePalette{}, ThemePalette{});
     tm.init();
