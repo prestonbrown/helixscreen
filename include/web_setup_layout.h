@@ -7,7 +7,10 @@
 #include "panel_widget_registry.h"
 #include "remote_screen_http_server.h"
 
+#include <chrono>
+#include <condition_variable>
 #include <functional>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <utility>
@@ -82,6 +85,43 @@ struct PlacementDiff {
 PlacementDiff diff_placements(const nlohmann::json& requested_pages,
                               const nlohmann::json& result_pages);
 
+/// @p requested_pages (a `pages` array placed on a @p from_cols x @p from_rows grid)
+/// as the import seats them on a @p cols x @p rows grid: through the same porter,
+/// page by page, an entry it cannot seat left at -1. What a cross-grid apply asked
+/// for in this grid's coordinates, so its diff names only what the port could not
+/// keep.
+nlohmann::json port_requested_pages(const nlohmann::json& requested_pages, int from_cols,
+                                    int from_rows, int cols, int rows);
+
+/**
+ * @brief One Web Setup request handed from the HTTP thread to the UI thread.
+ *
+ * Shared by both. The HTTP side waits for the answer; when it gives up before
+ * the UI thread has started the work, the work is abandoned and never runs, so
+ * a timeout answer means nothing changed. Work the UI thread has started is
+ * always waited for.
+ */
+class RequestHandoff {
+  public:
+    /// UI thread: true when the request is still wanted, and from then on the
+    /// HTTP side waits for finish(). False when it was abandoned.
+    bool begin();
+    /// UI thread: the answer to a begun request.
+    void finish(SetupReply reply);
+    /// HTTP thread: the answer, or nullopt when @p give_up() turned true (checked
+    /// every @p slice) before the UI thread began; the request is then abandoned.
+    std::optional<SetupReply> wait(const std::function<bool()>& give_up,
+                                   std::chrono::milliseconds slice);
+
+  private:
+    std::mutex mutex_;
+    std::condition_variable cv_;
+    bool started_ = false;
+    bool abandoned_ = false;
+    bool done_ = false;
+    SetupReply reply_;
+};
+
 /// The content type to serve a file of the setup page as, or nullptr when @p name
 /// is not one: a plain name of [A-Za-z0-9._-] with no "..", ending .html, .js,
 /// .css or .svg.
@@ -94,7 +134,7 @@ const char* static_content_type(const std::string& name);
  * belongs to the UI thread; the screen server hands requests here through
  * ui::queue_update. An apply that would rebuild home under an open modal,
  * picker or widget overlay is held (202) and run by tick() once it closes;
- * a newer apply or revert replaces it.
+ * a newer apply or revert replaces it, and a printer switch drops it.
  */
 class LayoutEndpoint {
   public:
@@ -119,7 +159,7 @@ class LayoutEndpoint {
     SetupReply handle(SetupRoute route, const std::string& body);
     /// Run the held apply or revert once nothing on screen would close under it.
     void tick();
-    /// Forget a held apply or revert (the server stopped).
+    /// Forget a held apply or revert (the server stopped, the printer changed).
     void drop_pending();
     bool pending() const {
         return pending_.has_value();
@@ -130,6 +170,8 @@ class LayoutEndpoint {
     struct Op {
         OpKind kind;
         std::optional<home_layout::ParsedLayout> layout; ///< Apply only.
+        /// The active printer when it was asked for: a held op is that printer's.
+        std::string printer_id;
     };
 
     SetupReply get_layout();

@@ -25,12 +25,10 @@
 
 #include <spdlog/spdlog.h>
 
-#include <condition_variable>
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <future>
-#include <mutex>
 
 namespace helix {
 
@@ -47,15 +45,6 @@ constexpr uint64_t kNoPointer = UINT64_MAX;
 /// home, which takes seconds of UI thread on a slow board.
 constexpr auto kSetupWait = std::chrono::seconds(15);
 constexpr const char* kHomePanelId = "home";
-
-/// A Web Setup answer handed from the UI thread to the waiting HTTP thread. Owned by
-/// both, so a request that gave up leaves the queued work safe to run.
-struct SetupHandoff {
-    std::mutex mutex;
-    std::condition_variable cv;
-    bool done = false;
-    SetupReply reply;
-};
 
 web_setup::ScreenGeometry web_setup_screen_geometry() {
     web_setup::ScreenGeometry g;
@@ -155,7 +144,13 @@ void RemoteScreenService::init(RemoteScreenManager* screens) {
     }
     settings.set_change_handler([this] { apply_settings(); });
     // The next printer's own connect reconciles its webcam list.
-    settings.set_printer_handler([this] { apply_server(); });
+    settings.set_printer_handler([this] {
+        // A held layout change belongs to the printer it was made for.
+        if (web_setup_) {
+            web_setup_->drop_pending();
+        }
+        apply_server();
+    });
     settings.set_forget_handler([this] {
         if (pairing_) {
             pairing_->forget_all();
@@ -353,30 +348,35 @@ bool RemoteScreenService::apply_touch(const TouchEvent& e) {
 }
 
 SetupReply RemoteScreenService::run_web_setup(SetupRoute route, const std::string& body) {
-    auto handoff = std::make_shared<SetupHandoff>();
+    // Shared with the queued work: a request this thread gives up on before the UI
+    // thread reaches it is abandoned and never runs, so a 503 means nothing changed.
+    auto handoff = std::make_shared<web_setup::RequestHandoff>();
     ui::queue_update("remote_screen::web_setup", [handoff, route, body] {
+        if (!handoff->begin()) {
+            return;
+        }
         auto& self = RemoteScreenService::instance();
         SetupReply reply{503, {}};
         if (self.serving_.load() && self.web_setup_) {
             reply = self.web_setup_->handle(route, body);
         }
-        std::lock_guard<std::mutex> lock(handoff->mutex);
-        handoff->reply = std::move(reply);
-        handoff->done = true;
-        handoff->cv.notify_all();
+        handoff->finish(std::move(reply));
     });
     // Waited in slices so stop_server(), which joins this thread from the UI thread,
-    // is never held for the whole wait by a queue only the UI thread can drain.
+    // is never held for the whole wait by a queue only the UI thread can drain. Work
+    // the UI thread has begun is that thread's until it finishes, so it is waited for.
     const auto deadline = std::chrono::steady_clock::now() + kSetupWait;
-    std::unique_lock<std::mutex> lock(handoff->mutex);
-    while (!handoff->done) {
-        if (!serving_.load() || std::chrono::steady_clock::now() >= deadline) {
-            spdlog::warn("[RemoteScreen] Web Setup request got no answer from the UI thread");
-            return {503, {}};
-        }
-        handoff->cv.wait_for(lock, kTouchWaitSlice);
+    auto reply = handoff->wait(
+        [this, deadline] {
+            return !serving_.load() || std::chrono::steady_clock::now() >= deadline;
+        },
+        kTouchWaitSlice);
+    if (!reply) {
+        spdlog::warn("[RemoteScreen] Web Setup request got no answer from the UI thread; "
+                     "abandoned unrun");
+        return {503, {}};
     }
-    return handoff->reply;
+    return *reply;
 }
 
 void RemoteScreenService::cancel_housekeeping_timer() {

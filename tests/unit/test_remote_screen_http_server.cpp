@@ -86,6 +86,7 @@ TEST_CASE("http: snapshot returns image/jpeg with no-store after a frame",
     CHECK(r.status == 200);
     CHECK(r.has_header("content-type: image/jpeg"));
     CHECK(r.has_header("cache-control: no-store"));
+    CHECK(r.has_header("x-frame-generation: " + std::to_string(fx.store->generation())));
     REQUIRE(r.body.size() > 4);
     CHECK(static_cast<uint8_t>(r.body[0]) == 0xFF);
     CHECK(static_cast<uint8_t>(r.body[1]) == 0xD8);

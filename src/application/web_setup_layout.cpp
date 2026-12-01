@@ -7,6 +7,7 @@
 
 #include "config.h"
 #include "json_utils.h"
+#include "layout_port.h"
 #include "panel_widget_config.h"
 
 #include <spdlog/spdlog.h>
@@ -262,6 +263,67 @@ PlacementDiff diff_placements(const nlohmann::json& requested_pages,
     return diff;
 }
 
+nlohmann::json port_requested_pages(const nlohmann::json& requested_pages, int from_cols,
+                                    int from_rows, int cols, int rows) {
+    nlohmann::json out = requested_pages.is_array() ? requested_pages : nlohmann::json::array();
+    for (nlohmann::json& page : out) {
+        nlohmann::json* widgets = json_util::find_array(page, "widgets");
+        if (!widgets) {
+            continue;
+        }
+        // The fields PanelWidgetConfig::port_pages hands the porter.
+        std::vector<LegacyPlacement> saved;
+        for (const nlohmann::json& w : *widgets) {
+            saved.push_back({json_util::safe_string(w, "id"), json_util::safe_int(w, "col", -1),
+                             json_util::safe_int(w, "row", -1),
+                             json_util::safe_int(w, "colspan", 1),
+                             json_util::safe_int(w, "rowspan", 1)});
+        }
+        const auto ported = port_legacy_layout(saved, from_cols, from_rows, cols, rows);
+        for (size_t i = 0; i < widgets->size() && i < ported.size(); ++i) {
+            nlohmann::json& w = (*widgets)[i];
+            w["col"] = ported[i].seated ? ported[i].col : -1;
+            w["row"] = ported[i].seated ? ported[i].row : -1;
+            if (ported[i].seated) {
+                w["colspan"] = ported[i].colspan;
+                w["rowspan"] = ported[i].rowspan;
+            }
+        }
+    }
+    return out;
+}
+
+// RequestHandoff
+
+bool RequestHandoff::begin() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (abandoned_) {
+        return false;
+    }
+    started_ = true;
+    return true;
+}
+
+void RequestHandoff::finish(SetupReply reply) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    reply_ = std::move(reply);
+    done_ = true;
+    cv_.notify_all();
+}
+
+std::optional<SetupReply> RequestHandoff::wait(const std::function<bool()>& give_up,
+                                               std::chrono::milliseconds slice) {
+    std::unique_lock<std::mutex> lock(mutex_);
+    while (!done_) {
+        if (!started_ && give_up && give_up()) {
+            abandoned_ = true;
+            return std::nullopt;
+        }
+        cv_.wait_for(lock, slice);
+    }
+    return reply_;
+}
+
 const char* static_content_type(const std::string& name) {
     if (name.empty() || name.find("..") != std::string::npos) {
         return nullptr;
@@ -306,10 +368,10 @@ SetupReply LayoutEndpoint::handle(SetupRoute route, const std::string& body) {
             spdlog::info("[WebSetup] Layout apply refused: {}", error);
             return json_reply(400, {{"error", error}});
         }
-        return submit({OpKind::Apply, std::move(layout)});
+        return submit({OpKind::Apply, std::move(layout), {}});
     }
     case SetupRoute::RevertLayout:
-        return submit({OpKind::Revert, std::nullopt});
+        return submit({OpKind::Revert, std::nullopt, {}});
     }
     return {404, {}};
 }
@@ -347,6 +409,7 @@ SetupReply LayoutEndpoint::submit(Op op) {
     if (op.kind == OpKind::Revert && !can_revert(*settings)) {
         return json_reply(404, {{"reason", "nothing_to_revert"}});
     }
+    op.printer_id = settings->get_active_printer_id();
     if (env_.would_close_ui && env_.would_close_ui()) {
         spdlog::info("[WebSetup] Home has a dialog open; holding the {} until it closes",
                      op.kind == OpKind::Apply ? "apply" : "revert");
@@ -363,6 +426,13 @@ void LayoutEndpoint::tick() {
     }
     const Op op = std::move(*pending_);
     pending_.reset();
+    Config* settings = env_.settings ? env_.settings() : nullptr;
+    if (!settings || settings->get_active_printer_id() != op.printer_id) {
+        spdlog::info("[WebSetup] Dropping a held layout change for printer '{}': the active "
+                     "printer changed",
+                     op.printer_id);
+        return;
+    }
     const SetupReply r = run(op);
     spdlog::info("[WebSetup] Held layout {} ran: {}", op.kind == OpKind::Apply ? "apply" : "revert",
                  r.status);
@@ -370,7 +440,8 @@ void LayoutEndpoint::tick() {
 
 void LayoutEndpoint::drop_pending() {
     if (pending_) {
-        spdlog::info("[WebSetup] Dropping a held layout change: the server stopped");
+        spdlog::info("[WebSetup] Dropping a held layout change: the server stopped or the "
+                     "printer changed");
     }
     pending_.reset();
 }
@@ -421,8 +492,14 @@ SetupReply LayoutEndpoint::run(const Op& op) {
     const nlohmann::json result = after ? after->published_pages() : nlohmann::json::object();
     const nlohmann::json* requested = json_util::find_array(layout->pages_payload, "pages");
     const nlohmann::json* resulting = json_util::find_array(result, "pages");
-    const PlacementDiff diff = diff_placements(requested ? *requested : nlohmann::json::array(),
-                                               resulting ? *resulting : nlohmann::json::array());
+    nlohmann::json asked = requested ? *requested : nlohmann::json::array();
+    // A layout from another grid is compared as the porter seats it here: a port
+    // moves and resizes everything, and only what it could not keep is news.
+    if (layout->cols != cols || layout->rows != rows) {
+        asked = port_requested_pages(asked, layout->cols, layout->rows, cols, rows);
+    }
+    const PlacementDiff diff =
+        diff_placements(asked, resulting ? *resulting : nlohmann::json::array());
     return json_reply(200, {{"applied", true},
                             {"layout", layout_of(result)},
                             {"moved", diff.moved},

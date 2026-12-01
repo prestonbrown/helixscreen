@@ -980,10 +980,29 @@ void HomePanel::register_config_rebuild_callback() {
             config_rebuild_deferred_ = true;
             return;
         }
+        if (rebuild_carousel_for_page_count()) {
+            return;
+        }
         if (!reseat_widgets()) {
             populate_widgets();
         }
     });
+}
+
+bool HomePanel::rebuild_carousel_for_page_count() {
+    const auto& config = helix::PanelWidgetManager::instance().get_widget_config("home");
+    const size_t page_count = config.page_count();
+    if (!carousel_host_ || page_count == pages_.size()) {
+        return false;
+    }
+    const int shown =
+        active_page_index_ >= 0 && static_cast<size_t>(active_page_index_) < page_count
+            ? active_page_index_
+            : static_cast<int>(config.main_page_index());
+    spdlog::debug("[{}] Config now has {} page(s), the carousel {}; rebuilding it", get_name(),
+                  page_count, pages_.size());
+    rebuild_carousel(shown);
+    return true;
 }
 
 void HomePanel::wire_grid_edit_page_callbacks() {
@@ -1319,7 +1338,7 @@ void HomePanel::exit_grid_edit_mode() {
     // every page, a gate change only the pages whose widget list it changed.
     const bool force = std::exchange(config_rebuild_deferred_, false);
     helix::ui::run_next_tick(lifetime_.token(), [this, force]() {
-        if (!grid_edit_mode_.is_active()) {
+        if (!grid_edit_mode_.is_active() && !rebuild_carousel_for_page_count()) {
             populate_widgets(force);
         }
     });

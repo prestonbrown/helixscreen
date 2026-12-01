@@ -221,6 +221,11 @@ class HomePanel : public PanelBase {
     /// the config pages. A live edit session forgets its scope first, since the
     /// teardown deletes it.
     void rebuild_carousel(int shown);
+    /// Rebuild the carousel when the config's page count no longer matches it
+    /// (a layout applied, reset or copied from outside edit mode), keeping the
+    /// shown page when it still exists. True when it rebuilt; the rebuild
+    /// populates every page.
+    bool rebuild_carousel_for_page_count();
     /// Release everything build_carousel() created: the page widgets and page
     /// lists, the page observer, the carousel_host children (async-deleted),
     /// the object pointers into them and the page subject. carousel_host_ stays.

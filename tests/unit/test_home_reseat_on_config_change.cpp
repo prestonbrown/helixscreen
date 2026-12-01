@@ -170,3 +170,54 @@ TEST_CASE_METHOD(XMLTestFixture,
     PanelWidgetManager::instance().unregister_rebuild_callback("home");
     HomePanelTestAccess::clear_page_containers(panel);
 }
+
+TEST_CASE_METHOD(XMLTestFixture,
+                 "Home config change: a new page count rebuilds the carousel to match",
+                 "[home][reseat][web_setup]") {
+    helix::test::init_panel_widget_subjects();
+    lv_xml_register_component_from_data(
+        "test_home_reseat_stub",
+        "<component><view extends=\"lv_obj\" width=\"100%\" height=\"100%\"/></component>");
+    REQUIRE(lv_xml_register_component_from_file("A:ui_xml/components/home_page_container.xml") ==
+            LV_RESULT_OK);
+    REQUIRE(lv_xml_register_component_from_file("A:ui_xml/components/home_next_page_slot.xml") ==
+            LV_RESULT_OK);
+    ScopedWidgetFactory a("shutdown", stub_factory());
+    ScopedWidgetFactory b("lock", stub_factory());
+    ScopedHomeLayout home;
+    home.set(layout({entry("shutdown", true, 0, 0)}));
+
+    HomePanel& panel = get_global_home_panel();
+    lv_obj_t* root = lv_obj_create(test_screen());
+    lv_obj_set_size(root, 800, 480);
+    lv_obj_t* host = lv_obj_create(root);
+    lv_obj_set_name(host, "carousel_host");
+    lv_obj_set_size(host, LV_PCT(100), LV_PCT(100));
+    HomePanelTestAccess::set_panel_root(panel, root);
+    HomePanelTestAccess::build_carousel(panel);
+    HomePanelTestAccess::register_config_rebuild_callback(panel);
+    REQUIRE(HomePanelTestAccess::page_containers(panel).size() == 2);
+
+    // A third page, as a layout applied from Web Setup adds one.
+    nlohmann::json three = layout({entry("shutdown", true, 0, 0)});
+    three["pages"].push_back({{"id", "third"}, {"widgets", {entry("lock", true, 0, 0)}}});
+    three["next_page_id"] = 3;
+    home.set(three);
+    PanelWidgetManager::instance().notify_config_changed("home");
+    helix::ui::UpdateQueue::instance().drain();
+    auto containers = HomePanelTestAccess::page_containers(panel);
+    REQUIRE(containers.size() == 3);
+    lv_obj_update_layout(root);
+    CHECK(lv_obj_find_by_name(containers[2], "lock") != nullptr);
+
+    // Back to two pages: the third container goes with its page.
+    home.set(layout({entry("shutdown", true, 0, 0)}));
+    PanelWidgetManager::instance().notify_config_changed("home");
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(HomePanelTestAccess::page_containers(panel).size() == 2);
+
+    PanelWidgetManager::instance().unregister_rebuild_callback("home");
+    HomePanelTestAccess::release_carousel(panel);
+    HomePanelTestAccess::set_panel_root(panel, nullptr);
+    helix::ui::UpdateQueue::instance().drain();
+}

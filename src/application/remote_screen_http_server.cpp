@@ -114,6 +114,8 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
             return static_cast<int>(HTTP_STATUS_SERVICE_UNAVAILABLE);
         }
         resp->content_type = IMAGE_JPEG;
+        // Lets a page that polls ignore a frame older than one it already shows.
+        resp->headers["X-Frame-Generation"] = std::to_string(snap->generation);
         resp->body.assign(reinterpret_cast<const char*>(snap->jpeg->data()), snap->jpeg->size());
         return static_cast<int>(HTTP_STATUS_OK);
     });

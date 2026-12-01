@@ -22,6 +22,7 @@
 #include <fstream>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -355,6 +356,60 @@ TEST_CASE("web_setup: an apply waits while a dialog is open, then runs", "[web_s
     CHECK(fx.layout()["apply_pending"] == false);
     REQUIRE(fx.entry("clock") != nullptr);
     CHECK(fx.entry("clock")->col == 6);
+}
+
+TEST_CASE("web_setup: a held apply is dropped when the printer changes first",
+          "[web_setup][endpoint]") {
+    EndpointFixture fx;
+    fx.busy = true;
+    int status = 0;
+    fx.call(SetupRoute::ApplyLayout, apply_body(6).dump(), status);
+    REQUIRE(status == 202);
+    ConfigTestAccess::active_printer_id(fx.config) = "another_printer";
+    fx.busy = false;
+    fx.endpoint->tick();
+    CHECK(fx.rebuilds == 0);
+    CHECK_FALSE(fx.endpoint->pending());
+}
+
+TEST_CASE("web_setup: a layout from another grid reports only what the port could not keep",
+          "[web_setup][endpoint]") {
+    EndpointFixture fx;
+    json body = apply_body();
+    body["grid"] = {{"cols", 16}, {"rows", 10}};
+    body["pages"] = json::array(
+        {page("main", {widget("temperature", 0, 0, 2, 2), widget("clock", 8, 2, 4, 2)})});
+    int status = 0;
+    json r = fx.call(SetupRoute::ApplyLayout, body.dump(), status);
+    REQUIRE(status == 200);
+    const PanelWidgetEntry* clock = fx.entry("clock");
+    REQUIRE(clock != nullptr);
+    REQUIRE(clock->is_placed());
+    CHECK(r["moved"].empty());
+    CHECK(r["resized"].empty());
+    CHECK(r["dropped"].empty());
+}
+
+TEST_CASE("web_setup: a request given up before the UI thread starts it never runs",
+          "[web_setup][handoff]") {
+    RequestHandoff h;
+    CHECK_FALSE(h.wait([] { return true; }, std::chrono::milliseconds(1)).has_value());
+    CHECK_FALSE(h.begin());
+}
+
+TEST_CASE("web_setup: a request the UI thread has started is waited for past the give-up",
+          "[web_setup][handoff]") {
+    RequestHandoff h;
+    REQUIRE(h.begin());
+    std::thread ui([&h] {
+        std::this_thread::sleep_for(std::chrono::milliseconds(30));
+        h.finish({200, "done"});
+    });
+    const auto reply = h.wait([] { return true; }, std::chrono::milliseconds(1));
+    ui.join();
+    REQUIRE(reply.has_value());
+    CHECK(reply->status == 200);
+    CHECK(reply->body == "done");
 }
 
 TEST_CASE("web_setup: a held apply is dropped when the editor opens first",

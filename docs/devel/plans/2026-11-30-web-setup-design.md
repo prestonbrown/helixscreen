@@ -79,8 +79,9 @@ installer change.
 
 Handlers parse JSON on the libhv thread, hand the work to the UI thread with
 `helix::ui::queue_update`, and wait with a timeout (same pattern as `apply_touch`). The UI
-thread does all reads of `PanelWidgetConfig` and the settings managers. A timeout answers
-503 and the queued work still runs; it must be safe to run with nobody waiting.
+thread does all reads of `PanelWidgetConfig` and the settings managers. A timeout before the
+UI thread starts the work answers 503 and abandons it (`web_setup::RequestHandoff`), so a 503
+means nothing changed; work already started is waited for.
 
 ### Page
 
