@@ -4,6 +4,7 @@
 #include "sound_theme.h"
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 using Catch::Approx;
 using helix::audio::shape_for_playback;
@@ -659,4 +660,45 @@ TEST_CASE("Shipped default theme: a soft tap on speakers, the plain click on buz
     REQUIRE(buzzer.steps.size() == 1);
     CHECK(buzzer.steps[0].wave == Waveform::SQUARE);
     CHECK(buzzer.steps[0].freq_hz == Approx(4000.0f));
+}
+
+TEST_CASE("SoundTheme: every value a theme file sets is held to a playable range",
+          "[sound][theme]") {
+    // A theme can arrive from a browser (Web Setup), so no field may make a sound
+    // endless or the parse large.
+    const nlohmann::json wild = {
+        {"freq", 440},
+        {"dur", 10},
+        {"env", {{"a", 1e9}, {"d", -5}, {"s", 7}, {"r", 1e9}}},
+        {"lfo", {{"target", "freq"}, {"rate", 1e6}, {"depth", 1e9}}},
+        {"filter", {{"type", "lowpass"}, {"cutoff", 1e9}, {"sweep_to", 1e9}}},
+        {"sweep", {{"target", "freq"}, {"end", 1e9}}}};
+    nlohmann::json long_steps = nlohmann::json::array();
+    for (size_t i = 0; i < SoundThemeParser::kMaxSoundSteps + 5; ++i) {
+        long_steps.push_back(wild);
+    }
+    nlohmann::json sounds = nlohmann::json::object();
+    sounds["a_long"] = {{"steps", long_steps}, {"repeat", 100000}, {"bpm", 1e6}};
+    for (size_t i = 0; i < SoundThemeParser::kMaxThemeSounds + 5; ++i) {
+        sounds["s" + std::to_string(i)] = {{"steps", {{{"freq", 440}, {"dur", 10}}}}};
+    }
+    const auto theme = SoundThemeParser::load_from_string(
+        nlohmann::json{{"name", "big"}, {"sounds", sounds}}.dump());
+    REQUIRE(theme);
+    CHECK(theme->sounds.size() == SoundThemeParser::kMaxThemeSounds);
+    REQUIRE(theme->sounds.count("a_long") == 1); // keys parse in order; it comes first
+    const SoundDefinition& def = theme->sounds.at("a_long");
+    CHECK(def.steps.size() == SoundThemeParser::kMaxSoundSteps);
+    CHECK(def.repeat == SoundThemeParser::kMaxSoundRepeat);
+    CHECK(def.bpm == 400.0f);
+    const SoundStep& st = def.steps.front();
+    CHECK(st.envelope.attack_ms == 10000.0f);
+    CHECK(st.envelope.decay_ms == 0.0f);
+    CHECK(st.envelope.sustain_level == 1.0f);
+    CHECK(st.envelope.release_ms == 10000.0f);
+    CHECK(st.lfo.rate == SoundThemeParser::kMaxLfoRateHz);
+    CHECK(st.lfo.depth == SoundThemeParser::kMaxLfoDepth);
+    CHECK(st.filter.cutoff == 20000.0f);
+    CHECK(st.filter.sweep_to == 20000.0f);
+    CHECK(st.sweep.end_value == 20000.0f);
 }

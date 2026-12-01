@@ -31,6 +31,13 @@ static const std::unordered_map<std::string, int>& note_semitones() {
 
 // Waveform string -> enum
 
+namespace {
+/// Values a parse ignored or could not read (an unknown waveform or output, a sound
+/// or step past a cap). Counted, then reported in one line: a theme can come from a
+/// browser, and its text is not echoed into the log.
+thread_local int t_ignored = 0;
+} // namespace
+
 static Waveform parse_waveform(const std::string& s) {
     if (s == "square")
         return Waveform::SQUARE;
@@ -42,7 +49,7 @@ static Waveform parse_waveform(const std::string& s) {
         return Waveform::SINE;
     if (s == "noise")
         return Waveform::NOISE;
-    spdlog::warn("[SoundTheme] Unknown waveform '{}', defaulting to square", s);
+    ++t_ignored; // unknown: square
     return Waveform::SQUARE;
 }
 
@@ -60,14 +67,24 @@ static float clamp_velocity(float vel) {
     return std::clamp(vel, 0.0f, 1.0f);
 }
 
+static float clamp_unit(float v) {
+    return std::clamp(v, 0.0f, 1.0f);
+}
+
+/// Envelope stage lengths.
+static float clamp_stage_ms(float ms) {
+    return std::clamp(ms, 0.0f, 10000.0f);
+}
+
 // ADSR parsing
 
 static ADSREnvelope parse_envelope(const json& j, const ADSREnvelope& defaults) {
     ADSREnvelope env = defaults;
-    env.attack_ms = json_util::read_field<float>(j, "a").value_or(env.attack_ms);
-    env.decay_ms = json_util::read_field<float>(j, "d").value_or(env.decay_ms);
-    env.sustain_level = json_util::read_field<float>(j, "s").value_or(env.sustain_level);
-    env.release_ms = json_util::read_field<float>(j, "r").value_or(env.release_ms);
+    env.attack_ms = clamp_stage_ms(json_util::read_field<float>(j, "a").value_or(env.attack_ms));
+    env.decay_ms = clamp_stage_ms(json_util::read_field<float>(j, "d").value_or(env.decay_ms));
+    env.sustain_level =
+        clamp_unit(json_util::read_field<float>(j, "s").value_or(env.sustain_level));
+    env.release_ms = clamp_stage_ms(json_util::read_field<float>(j, "r").value_or(env.release_ms));
     if (auto curve = json_util::read_field<std::string>(j, "curve"))
         env.exp_decay = (*curve == "exp");
     return env;
@@ -78,8 +95,10 @@ static ADSREnvelope parse_envelope(const json& j, const ADSREnvelope& defaults) 
 static LFOParams parse_lfo(const json& j) {
     LFOParams lfo;
     lfo.target = json_util::read_field<std::string>(j, "target").value_or(lfo.target);
-    lfo.rate = json_util::read_field<float>(j, "rate").value_or(lfo.rate);
-    lfo.depth = json_util::read_field<float>(j, "depth").value_or(lfo.depth);
+    lfo.rate = std::clamp(json_util::read_field<float>(j, "rate").value_or(lfo.rate), 0.0f,
+                          SoundThemeParser::kMaxLfoRateHz);
+    lfo.depth = std::clamp(json_util::read_field<float>(j, "depth").value_or(lfo.depth), 0.0f,
+                           SoundThemeParser::kMaxLfoDepth);
     return lfo;
 }
 
@@ -88,7 +107,8 @@ static LFOParams parse_lfo(const json& j) {
 static SweepParams parse_sweep(const json& j) {
     SweepParams sweep;
     sweep.target = json_util::read_field<std::string>(j, "target").value_or(sweep.target);
-    sweep.end_value = json_util::read_field<float>(j, "end").value_or(sweep.end_value);
+    sweep.end_value = std::clamp(json_util::read_field<float>(j, "end").value_or(sweep.end_value),
+                                 0.0f, 20000.0f);
     return sweep;
 }
 
@@ -97,8 +117,9 @@ static SweepParams parse_sweep(const json& j) {
 static FilterParams parse_filter(const json& j) {
     FilterParams filter;
     filter.type = json_util::read_field<std::string>(j, "type").value_or(filter.type);
-    filter.cutoff = json_util::read_field<float>(j, "cutoff").value_or(filter.cutoff);
-    filter.sweep_to = json_util::read_field<float>(j, "sweep_to").value_or(filter.sweep_to);
+    filter.cutoff = clamp_freq(json_util::read_field<float>(j, "cutoff").value_or(filter.cutoff));
+    filter.sweep_to = std::clamp(
+        json_util::read_field<float>(j, "sweep_to").value_or(filter.sweep_to), 0.0f, 20000.0f);
     return filter;
 }
 
@@ -197,7 +218,7 @@ static SoundStep parse_step(const json& j, float bpm, Waveform default_wave, flo
         else if (*output == "buzzer")
             step.output = helix::audio::StepOutput::BUZZER;
         else
-            spdlog::warn("[SoundTheme] Unknown step output '{}', playing on all outputs", *output);
+            ++t_ignored; // unknown: every output
     }
 
     return step;
@@ -218,6 +239,7 @@ static std::optional<SoundTheme> parse_theme(const json& j) {
     }
 
     SoundTheme theme;
+    t_ignored = 0;
 
     // Metadata
     theme.name = json_util::read_field<std::string>(j, "name").value_or(theme.name);
@@ -239,8 +261,8 @@ static std::optional<SoundTheme> parse_theme(const json& j) {
     }
 
     for (auto& [key, val] : sounds->items()) {
-        if (!val.is_object()) {
-            spdlog::warn("[SoundTheme] Sound '{}' is not an object, skipping", key);
+        if (!val.is_object() || theme.sounds.size() >= SoundThemeParser::kMaxThemeSounds) {
+            ++t_ignored;
             continue;
         }
 
@@ -249,8 +271,11 @@ static std::optional<SoundTheme> parse_theme(const json& j) {
 
         def.description =
             json_util::read_field<std::string>(val, "description").value_or(def.description);
-        def.repeat = json_util::read_integer_field(val, "repeat").value_or(def.repeat);
+        def.repeat = std::clamp(json_util::read_integer_field(val, "repeat").value_or(def.repeat),
+                                1, SoundThemeParser::kMaxSoundRepeat);
         def.bpm = json_util::read_field<float>(val, "bpm").value_or(def.bpm);
+        // 0 means durations are in ms; any tempo is kept to one a tune could use.
+        def.bpm = def.bpm > 0 ? std::clamp(def.bpm, 20.0f, 400.0f) : 0.0f;
         if (const json* hum = json_util::find_object(val, "humanize")) {
             def.humanize.pitch =
                 std::clamp(json_util::read_field<float>(*hum, "pitch").value_or(0.0f), 0.0f, 0.5f);
@@ -263,6 +288,10 @@ static std::optional<SoundTheme> parse_theme(const json& j) {
 
         if (const json* steps = json_util::find_array(val, "steps")) {
             for (const auto& step_json : *steps) {
+                if (def.steps.size() >= SoundThemeParser::kMaxSoundSteps) {
+                    ++t_ignored;
+                    break;
+                }
                 if (step_json.is_object()) {
                     def.steps.push_back(parse_step(step_json, effective_bpm, theme.default_wave,
                                                    theme.default_velocity, theme.default_envelope));
@@ -273,7 +302,10 @@ static std::optional<SoundTheme> parse_theme(const json& j) {
         theme.sounds[key] = std::move(def);
     }
 
-    spdlog::debug("[SoundTheme] Loaded theme '{}' with {} sounds", theme.name, theme.sounds.size());
+    if (t_ignored > 0) {
+        spdlog::warn("[SoundTheme] {} value(s) in the theme were ignored or defaulted", t_ignored);
+    }
+    spdlog::debug("[SoundTheme] Loaded a theme with {} sounds", theme.sounds.size());
     return theme;
 }
 

@@ -111,6 +111,15 @@ struct SoundTheme {
 /// JSON theme parser for sound definitions
 class SoundThemeParser {
   public:
+    /// Caps a parse holds every value to: a theme may come from a browser (Web Setup),
+    /// so no file can make a sound endless or the parse large.
+    static constexpr size_t kMaxThemeSounds = 64;
+    static constexpr size_t kMaxSoundSteps = 64;
+    static constexpr int kMaxSoundRepeat = 16;
+    static constexpr float kMaxLfoRateHz = 100.0f;
+    /// In the target's own unit: Hz for "freq", a fraction for "amplitude" and "duty".
+    static constexpr float kMaxLfoDepth = 2000.0f;
+
     /// Load theme from JSON file on disk
     /// @return parsed theme, or nullopt on error
     static std::optional<SoundTheme> load_from_file(const std::string& path);
