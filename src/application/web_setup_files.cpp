@@ -15,6 +15,7 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <ctime>
 #include <filesystem>
@@ -258,8 +259,9 @@ SetupReply FilesEndpoint::start_bundle() {
     if (!env_.prepare_bundle || !env_.run_slow || !env_.to_ui) {
         return {503, {}};
     }
-    const int64_t now = env_.now_unix ? env_.now_unix() : 0;
-    if (bundle_->state == BundleState::Ready && now - bundle_->created < kBundleReuseSeconds) {
+    const int64_t now = env_.now_steady ? env_.now_steady() : 0;
+    if (bundle_->state == BundleState::Ready &&
+        now - bundle_->created_steady < kBundleReuseSeconds) {
         return bundle_status(); // fresh enough: the page downloads this one
     }
     if (started_any_ && now - last_start_ < kBundleCooldownSeconds) {
@@ -277,8 +279,10 @@ SetupReply FilesEndpoint::start_bundle() {
     auto to_ui = env_.to_ui;
     auto free_bytes = env_.free_bytes;
     auto now_unix = env_.now_unix;
+    auto now_steady = env_.now_steady;
     spdlog::info("[WebSetup] Making a debug bundle for a paired browser");
-    env_.run_slow([build = std::move(build), path, weak, generation, to_ui, free_bytes, now_unix] {
+    env_.run_slow([build = std::move(build), path, weak, generation, to_ui, free_bytes, now_unix,
+                   now_steady] {
         std::string error;
         uint64_t size = 0;
         const std::vector<uint8_t> bytes = build ? build() : std::vector<uint8_t>{};
@@ -288,7 +292,8 @@ SetupReply FilesEndpoint::start_bundle() {
             size = bytes.size();
         }
         const int64_t created = now_unix ? now_unix() : 0;
-        to_ui([weak, generation, path, error, size, created] {
+        const int64_t created_steady = now_steady ? now_steady() : 0;
+        to_ui([weak, generation, path, error, size, created, created_steady] {
             auto bundle = weak.lock();
             if (!bundle || bundle->generation != generation) {
                 // Forgotten while it was being made: nobody may download it now.
@@ -305,6 +310,7 @@ SetupReply FilesEndpoint::start_bundle() {
             bundle->state = BundleState::Ready;
             bundle->size = size;
             bundle->created = created;
+            bundle->created_steady = created_steady;
         });
     });
     return json_reply(202, {{"state", "working"}});
@@ -392,6 +398,11 @@ FilesEndpoint::Env app_files_env() {
     };
     env.free_bytes = disk_free_bytes;
     env.now_unix = [] { return static_cast<int64_t>(std::time(nullptr)); };
+    env.now_steady = [] {
+        return static_cast<int64_t>(std::chrono::duration_cast<std::chrono::seconds>(
+                                        std::chrono::steady_clock::now().time_since_epoch())
+                                        .count());
+    };
     return env;
 }
 

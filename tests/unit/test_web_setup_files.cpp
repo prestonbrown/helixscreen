@@ -189,6 +189,7 @@ struct BundleFixture {
     std::vector<uint8_t> bytes = std::vector<uint8_t>(500, 0x1F);
     std::unique_ptr<FilesEndpoint> ep;
     int64_t now = 1764547200;
+    int64_t steady = 1000; ///< the spacing clock, apart from the wall clock
 
     BundleFixture() {
         FilesEndpoint::Env env;
@@ -201,6 +202,7 @@ struct BundleFixture {
         env.to_ui = [this](std::function<void()> w) { ui.push_back(std::move(w)); };
         env.free_bytes = [](const std::string&) { return uint64_t{1} << 40; };
         env.now_unix = [this] { return now; };
+        env.now_steady = [this] { return steady; };
         ep = std::make_unique<FilesEndpoint>(std::move(env));
     }
 
@@ -260,7 +262,7 @@ TEST_CASE("web_setup files: a bundle forgotten while it is made is thrown away",
     CHECK_FALSE(std::filesystem::exists(fx.bundle_file()));
 
     // A ready one is deleted by forget() too.
-    fx.now += kBundleCooldownSeconds;
+    fx.steady += kBundleCooldownSeconds;
     REQUIRE(fx.ep->handle(SetupRoute::StartBundle, "{}", "").status == 202);
     fx.run_all();
     REQUIRE(std::filesystem::exists(fx.bundle_file()));
@@ -277,7 +279,7 @@ TEST_CASE("web_setup files: a fresh bundle is reused, and bundles are spaced out
     REQUIRE(fx.status()["state"] == "ready");
 
     // A looped POST gets the bundle it already has: nothing is collected or written.
-    fx.now += 30;
+    fx.steady += 30;
     const SetupReply again = fx.ep->handle(SetupRoute::StartBundle, "{}", "");
     CHECK(again.status == 200);
     CHECK(fx.prepares == 1);
@@ -290,7 +292,11 @@ TEST_CASE("web_setup files: a fresh bundle is reused, and bundles are spaced out
     CHECK(nlohmann::json::parse(soon.body)["retry_after"] == kBundleCooldownSeconds - 30);
     CHECK(fx.prepares == 1);
 
-    fx.now += kBundleCooldownSeconds;
+    // A wall clock jumping a day ahead (an NTP sync after boot) does not reopen
+    // the window: only the steady clock counts.
+    fx.now += 86400;
+    CHECK(fx.ep->handle(SetupRoute::StartBundle, "{}", "").status == 429);
+    fx.steady += kBundleCooldownSeconds;
     CHECK(fx.ep->handle(SetupRoute::StartBundle, "{}", "").status == 202);
     CHECK(fx.prepares == 2);
 }

@@ -125,6 +125,9 @@ class FilesEndpoint {
         std::function<uint64_t(const std::string& dir)> free_bytes;
         /// Seconds since the epoch, for the bundle's timestamp.
         std::function<int64_t()> now_unix;
+        /// Seconds on a clock no wall-clock change moves, for the reuse and cooldown
+        /// spacing.
+        std::function<int64_t()> now_steady;
     };
 
     explicit FilesEndpoint(Env env);
@@ -142,6 +145,7 @@ class FilesEndpoint {
         BundleState state = BundleState::Idle;
         uint64_t size = 0;
         int64_t created = 0;
+        int64_t created_steady = 0; ///< Env::now_steady when it was ready
         std::string error;
         /// Moves on every forget() and start, so a finished build that is no longer
         /// wanted is thrown away.
@@ -153,7 +157,7 @@ class FilesEndpoint {
     std::string bundle_path() const;
 
     Env env_;
-    /// When the last bundle was started (Env::now_unix), kept across forget().
+    /// When the last bundle was started (Env::now_steady), kept across forget().
     int64_t last_start_ = 0;
     bool started_any_ = false;
     /// Shared with the build's completion, which holds it weakly.
