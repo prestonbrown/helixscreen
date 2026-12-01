@@ -2906,6 +2906,7 @@ void AmsBackendSnapmaker::handle_status(const nlohmann::json& status) {
         apply_toolhead_sensors_locked(delta, fx);
 
         converge_locked(fx);
+        finish_extension_locked(fx.changed);
 
         fx.official_repairs = official_flag_repairs_locked();
         fx.record_restores = record_restores_locked();

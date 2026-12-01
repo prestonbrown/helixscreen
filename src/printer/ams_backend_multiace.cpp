@@ -221,6 +221,7 @@ void AmsBackendMultiAce::rebuild_units_locked() {
     heads.display_name =
         active ? helix::ui::noun_text_plural(helix::ui::LaneNoun::Toolhead) : kUnitName;
     for (int h = 0; h < kHeads; ++h) {
+        built_head_loaded_[static_cast<size_t>(h)] = head_loaded_locked(h);
         head_nouns_[static_cast<size_t>(h)] = active && ace_fed_locked(h)
                                                   ? helix::ui::LaneNoun::Toolhead
                                                   : helix::ui::LaneNoun::Feeder;
@@ -262,9 +263,27 @@ void AmsBackendMultiAce::rebuild_units_locked() {
                 SlotInfo slot;
                 slot.slot_index = s;
                 slot.global_index = multiace::bay_global(u.idx, s);
-                const auto bay = std::find_if(u.bays.begin(), u.bays.end(),
-                                              [s](const multiace::Bay& b) { return b.index == s; });
-                if (bay != u.bays.end()) {
+                const auto found =
+                    std::find_if(u.bays.begin(), u.bays.end(),
+                                 [s](const multiace::Bay& b) { return b.index == s; });
+                std::optional<multiace::Bay> bay;
+                if (found != u.bays.end()) {
+                    bay = *found;
+                }
+                const auto head = multiace::head_for_bay(mode_, u.idx, s, head_ace_, feed);
+                const bool routed = head && routed_bay_locked(*head) == std::make_pair(u.idx, s);
+                // A bay that states no filament of its own (a CFS reports a
+                // ready bay with no material) is named by what the engine
+                // recorded loading from it.
+                if (routed && bay && bay->material.empty() && !bay->color) {
+                    const multiace::HeadSource& src = *head_source_[static_cast<size_t>(*head)];
+                    bay->material = src.type;
+                    bay->color = multiace::head_source_color(src);
+                    if (bay->brand.empty()) {
+                        bay->brand = src.brand;
+                    }
+                }
+                if (bay) {
                     slot.status = bay->status;
                     slot.material = bay->material;
                     slot.brand = bay->brand;
@@ -272,11 +291,12 @@ void AmsBackendMultiAce::rebuild_units_locked() {
                         slot.color_rgb = *bay->color;
                     }
                 }
-                const auto head = multiace::head_for_bay(mode_, u.idx, s, head_ace_, feed);
                 if (head) {
                     slot.mapped_tool = *head;
                     slot.extruder_name = helix::extruder_name_for_tool(*head);
-                    if (routed_bay_locked(*head) == std::make_pair(u.idx, s)) {
+                    // head_source names the bay as soon as a load starts; the
+                    // bay is loaded once the head's own load finishes.
+                    if (routed && head_loaded_locked(*head)) {
                         slot.status = SlotStatus::LOADED;
                     }
                 }
@@ -291,7 +311,7 @@ void AmsBackendMultiAce::rebuild_units_locked() {
                 // Must run before the ingest below so the clear sees the
                 // engine's own reading, not the lane's resolved view.
                 helix::ams::SpoolEvidence bay_evidence;
-                if (bay != u.bays.end()) {
+                if (bay) {
                     bay_evidence.tag_uid = bay->uid;
                     bay_evidence.material = bay->material;
                     bay_evidence.color_rgb = bay->color;
@@ -308,7 +328,7 @@ void AmsBackendMultiAce::rebuild_units_locked() {
                 // holds. Temps no engine frame carries come from the stored
                 // record alone.
                 helix::ams::Observation engine(helix::ams::ObservationSource::Firmware);
-                if (bay != u.bays.end()) {
+                if (bay) {
                     if (!bay->material.empty()) {
                         engine.material = bay->material;
                     }
@@ -355,6 +375,19 @@ helix::ui::LaneNoun AmsBackendMultiAce::lane_noun_for(int global_slot) const {
 
 // Base hooks
 // ============================================================================
+
+void AmsBackendMultiAce::finish_extension_locked(bool& changed) {
+    if (!active_locked()) {
+        return;
+    }
+    for (int h = 0; h < kHeads; ++h) {
+        if (head_loaded_locked(h) != built_head_loaded_[static_cast<size_t>(h)]) {
+            rebuild_units_locked();
+            changed = true;
+            return;
+        }
+    }
+}
 
 bool AmsBackendMultiAce::head_is_upstream_fed_locked(int head) const {
     return ace_fed_locked(head);

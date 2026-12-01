@@ -126,6 +126,9 @@ class AmsBackendMultiAce : public AmsBackendSnapmaker {
     /// While the engine is active, Resume never sends the stock AUTO_FEEDING load.
     [[nodiscard]] bool resume_may_refeed_locked(int head) const override;
     void apply_extension_locked(const nlohmann::json& status, bool& changed) override;
+    /// Rebuilds the units when a head's load latch moved since they were
+    /// built: a routed bay reads LOADED only once its head's load finished.
+    void finish_extension_locked(bool& changed) override;
 
     /// The base frame parse, then the deferred bay load it may release.
     void handle_status(const nlohmann::json& status) override;
@@ -209,6 +212,8 @@ class AmsBackendMultiAce : public AmsBackendSnapmaker {
     int64_t event_seq_ = -1;
     /// api_version mismatch already logged, so a stream of frames logs once.
     bool api_mismatch_logged_ = false;
+    /// Each head's load latch as the units were last built from it.
+    std::array<bool, kHeads> built_head_loaded_{};
 
     /// Each head's lane_noun_for(), written by rebuild_units_locked() and read
     /// without mutex_, since error text composed under it names heads too.

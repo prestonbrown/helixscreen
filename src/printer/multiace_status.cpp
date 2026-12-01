@@ -133,6 +133,18 @@ Bay parse_bay(const json& slot, int position, const std::vector<int>& gate_statu
         }
     }
 
+    if (bay.status == SlotStatus::EMPTY) {
+        // An empty bay holds no spool. The tag fields an ACE Pro keeps from
+        // the last one say nothing about the next.
+        bay.material.clear();
+        bay.subtype.clear();
+        bay.brand.clear();
+        bay.sku.clear();
+        bay.uid.clear();
+        bay.rfid = 0;
+        return bay;
+    }
+
     if (const json* color = field(slot, "color")) {
         bay.color = ace::parse_slot_color(*color);
         // The raw device triple [0,0,0] is the tag's black only beside a

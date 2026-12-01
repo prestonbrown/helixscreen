@@ -474,3 +474,17 @@ TEST_CASE("an unnamed unit is named by its place, whatever kind it is", "[multia
     REQUIRE(moved.aces);
     CHECK(unit_display_name((*moved.aces)[0]) == "MMU 3");
 }
+
+TEST_CASE("a stock ACE 2 Pro's unknown bay status reads its gate", "[multiace][capture]") {
+    const StatusDelta d = parse_ace_status(load_fixture("capture_run3_idle.json"));
+    REQUIRE(d.aces);
+    REQUIRE(d.aces->size() == 2);
+    const Unit& v2 = (*d.aces)[1];
+    REQUIRE(v2.kind == "v2");
+    REQUIRE(v2.bays.size() == 4);
+    // Firmware V1.1.31 answers "unknown" for three loaded bays; each gate holds filament.
+    for (const Bay& bay : v2.bays) {
+        INFO("bay " << bay.index);
+        CHECK(bay.status == SlotStatus::AVAILABLE);
+    }
+}
