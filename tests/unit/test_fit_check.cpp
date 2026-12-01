@@ -117,6 +117,9 @@ FitFile file_of(const json& j) {
     for (const auto& t : j["tools"]) {
         f.tools.insert(t.get<int>());
     }
+    if (j.contains("commanded_tools")) {
+        f.commanded_tools = j["commanded_tools"].get<std::set<int>>();
+    }
     f.nozzle_diameters = j["nozzle_diameters"].get<std::vector<double>>();
     if (j.contains("nozzle_volume_types")) {
         f.nozzle_volume_types = j["nozzle_volume_types"].get<std::vector<std::string>>();
@@ -513,6 +516,51 @@ TEST_CASE("a record's bounds and header reach the fit check", "[plugin_fitcheck]
     CHECK((findings[0].axis + findings[0].side) == "xmax");
     CHECK((findings[1].axis + findings[1].side) == "ymin");
     CHECK(findings[2].kind == FitKind::TooManyTools); // tools 0 and 1 on one extruder
+}
+
+TEST_CASE("a one-extruder printer judges the tools a record says the file sends",
+          "[plugin_fitcheck][2236]") {
+    // Two filaments used, as a manual filament change writes them; what the
+    // file sends varies by section.
+    const auto findings_for = [](const json* commanded) {
+        json analysis = {{"schema", 1},
+                         {"filename", "swap.gcode"},
+                         {"tools", json::array({json{{"tool", 0}}, json{{"tool", 1}}})}};
+        if (commanded != nullptr) {
+            analysis["commanded_tools"] = *commanded;
+        }
+        const FileAnalysisReply reply =
+            parse_file_analysis_reply(json{{"status", "ready"}, {"analysis", analysis}});
+        REQUIRE(reply.record.has_value());
+        FileStartFacts facts;
+        apply_file_analysis(facts, *reply.record);
+        PrintStartContext ctx;
+        fill_file_context(ctx, facts);
+        return check_fit(fit_machine_from_settings(kSettings), ctx.fit_file);
+    };
+
+    SECTION("a file that sends no T prints") {
+        const json none = json::array();
+        CHECK(findings_for(&none).empty());
+    }
+    SECTION("a file that sends only T0 prints") {
+        const json t0 = json::array({0});
+        CHECK(findings_for(&t0).empty());
+    }
+    SECTION("a file that sends T0 and T1 is stopped") {
+        const json both = json::array({0, 1});
+        const auto findings = findings_for(&both);
+        REQUIRE(findings.size() == 1);
+        CHECK(findings[0].kind == FitKind::TooManyTools);
+        CHECK(findings[0].severity == FitSeverity::Block);
+        CHECK(findings[0].tool == 1);
+    }
+    SECTION("a record that does not say is judged on the filaments it uses") {
+        const auto findings = findings_for(nullptr);
+        REQUIRE(findings.size() == 1);
+        CHECK(findings[0].kind == FitKind::TooManyTools);
+        CHECK(findings[0].severity == FitSeverity::Block);
+    }
 }
 
 // ============================================================================

@@ -583,7 +583,10 @@ nothing listens for `notify_analysis_ready` there.
 **Tool count.** The screen nulls the tool count whenever any filament backend exists (the
 unresolved-tools gate covers lanes); the plugin always nulls it, since it cannot see a filament
 system's `T` commands. So `too_many_tools` never holds a slicer start and fires on the screen
-only on a printer with no filament system.
+only on a printer with no filament system. The tools counted are the record's `commanded_tools`
+(the `T<n>` lines the file sends) when the record has that field, else the tools whose filament
+it uses: a manual filament change prints two filaments on one tool through `M600` and sends no
+`T1`.
 
 **Plugin hold.** Which uploads: one into `gcodes` whose form asks for the print (`print=true`)
 of a file Moonraker prints (`holds_upload`, with the extensions read from Moonraker's own

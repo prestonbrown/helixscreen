@@ -1695,6 +1695,131 @@
       ]
     },
     {
+      "name": "a manual-swap file that sends no T prints two filaments on a one-tool printer",
+      "machine": {
+        "kinematics": "corexy",
+        "axis_min": [
+          null,
+          null,
+          null
+        ],
+        "axis_max": [
+          null,
+          null,
+          null
+        ],
+        "print_radius": null,
+        "max_extruder_temp": null,
+        "max_bed_temp": null,
+        "tool_count": 1,
+        "tool_count_confirmed": true,
+        "nozzle_diameters": [],
+        "model": ""
+      },
+      "file": {
+        "print": null,
+        "travel": null,
+        "max_hotend_temp": null,
+        "max_bed_temp": null,
+        "tools": [
+          0,
+          1
+        ],
+        "nozzle_diameters": [],
+        "printer_model": null,
+        "commanded_tools": []
+      },
+      "findings": []
+    },
+    {
+      "name": "a manual-swap file that sends only T0 prints two filaments on a one-tool printer",
+      "machine": {
+        "kinematics": "corexy",
+        "axis_min": [
+          null,
+          null,
+          null
+        ],
+        "axis_max": [
+          null,
+          null,
+          null
+        ],
+        "print_radius": null,
+        "max_extruder_temp": null,
+        "max_bed_temp": null,
+        "tool_count": 1,
+        "tool_count_confirmed": true,
+        "nozzle_diameters": [],
+        "model": ""
+      },
+      "file": {
+        "print": null,
+        "travel": null,
+        "max_hotend_temp": null,
+        "max_bed_temp": null,
+        "tools": [
+          0,
+          1
+        ],
+        "nozzle_diameters": [],
+        "printer_model": null,
+        "commanded_tools": [
+          0
+        ]
+      },
+      "findings": []
+    },
+    {
+      "name": "a file that sends T0 and T1 to a one-tool printer still blocks",
+      "machine": {
+        "kinematics": "corexy",
+        "axis_min": [
+          null,
+          null,
+          null
+        ],
+        "axis_max": [
+          null,
+          null,
+          null
+        ],
+        "print_radius": null,
+        "max_extruder_temp": null,
+        "max_bed_temp": null,
+        "tool_count": 1,
+        "tool_count_confirmed": true,
+        "nozzle_diameters": [],
+        "model": ""
+      },
+      "file": {
+        "print": null,
+        "travel": null,
+        "max_hotend_temp": null,
+        "max_bed_temp": null,
+        "tools": [
+          0,
+          1
+        ],
+        "nozzle_diameters": [],
+        "printer_model": null,
+        "commanded_tools": [
+          0,
+          1
+        ]
+      },
+      "findings": [
+        {
+          "kind": "too_many_tools",
+          "severity": "block",
+          "detail": {
+            "tool": 1,
+            "limit": 1
+          }
+        }
+      ]
+    },
+    {
       "name": "a tool number past the last, on a printer with tools enough, only warns",
       "machine": {
         "kinematics": "corexy",

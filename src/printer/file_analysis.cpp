@@ -108,6 +108,15 @@ std::optional<FileAnalysisRecord> record_of(const json& r) {
     for (const auto& t : rec.tools) {
         rec.fit.tools.insert(t.tool);
     }
+    if (const json* sent = json_util::find_member(r, "commanded_tools"); sent && sent->is_array()) {
+        std::set<int> commanded;
+        for (const auto& t : *sent) {
+            if (t.is_number_integer() && t.get<int64_t>() >= 0 && t.get<int64_t>() < kMaxTools) {
+                commanded.insert(static_cast<int>(t.get<int64_t>()));
+            }
+        }
+        rec.fit.commanded_tools = std::move(commanded);
+    }
     if (const json* bounds = json_util::find_member(r, "bounds")) {
         if (const json* b = json_util::find_member(*bounds, "print")) {
             rec.fit.print = fit_box_from_json(*b);

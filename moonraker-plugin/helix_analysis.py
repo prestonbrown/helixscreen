@@ -23,6 +23,8 @@ Record (schema 1); a field the file does not answer is null, never a guess:
          "sources": {"mm": "footer", "grams": "footer", "color": "metadata",
                      "material": "footer"}}  # footer | metadata | scan, per field
       ],
+      "commanded_tools": [0, 1],     # the T<n> numbers the file sends, ascending;
+                                     # absent from a record written before it existed
       "bounds": {
         "print":  {"min": [x, y, z], "max": [x, y, z]} | null,  # extruding moves
         "travel": {"min": [x, y, z], "max": [x, y, z]} | null,  # every move
@@ -45,6 +47,10 @@ Record (schema 1); a field the file does not answer is null, never a guess:
       "thumbnail": {"relative_path": "sub/.thumbs/part-300x300.png", "width": 300,
                     "height": 300, "generated": true} | null
     }
+
+`tools` are the filaments the file consumes; `commanded_tools` are the tools
+it switches to. They differ for a manual filament change, which prints several
+filaments on one tool and swaps them through M600 without sending a T.
 
 Positions are the toolhead frame (what the machine moves to, gcode offsets
 applied). `mm` is filament length; `grams` comes only from a source that
@@ -959,6 +965,7 @@ def analyze_file(
         "analyzed_at": time.time() if now is None else now,
         "slicer": collector.slicer,
         "tools": tools,
+        "commanded_tools": sorted(collector.tools_seen),
         "bounds": {
             "print": _box_out(collector.print_box),
             "travel": _box_out(collector.travel_box),
