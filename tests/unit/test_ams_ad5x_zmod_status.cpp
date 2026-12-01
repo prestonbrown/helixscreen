@@ -7,14 +7,21 @@
 // the pushed frames land through the SAME apply path the macro responses use,
 // including Moonraker's diff frames, which carry only what changed.
 
+#include "ui_update_queue.h"
+
+#include "../fake_moonraker_client.h"
 #include "../lvgl_test_fixture.h"
+#include "../lvgl_ui_test_fixture.h"
 #include "ams_backend_ad5x_ifs.h"
+#include "ams_state.h"
 #include "ams_types.h"
 #include "app_globals.h"
+#include "helix-xml/src/xml/lv_xml.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
 #include "test_helpers/ad5x_ifs_test_access.h"
 #include "test_helpers/log_capture.h"
+#include "test_helpers/registered_backend.h"
 #include "test_helpers/toolchanger_test_helper.h"
 
 #include <string>
@@ -400,4 +407,114 @@ TEST_CASE("AD5X IFS keeps Z-Mod's AFC lane map in step with a pick",
         backend.set_tool_mapping(0, 2);
         CHECK(backend.sent().empty());
     }
+}
+
+namespace {
+
+/// zmod_ifs as Z-Mod publishes it once the IFS stops answering on its serial
+/// link: available=false beside the Ports and Chan read before the drop.
+json ifs_link_frame(bool available, std::vector<bool> ports) {
+    return json{{"zmod_ifs", {{"available", available}, {"Chan", 1}, {"Ports", ports}}}};
+}
+
+} // namespace
+
+TEST_CASE("AD5X zmod_ifs object reads available only when the frame states it",
+          "[ams][ad5x_ifs][zmod_status][2240]") {
+    // Older Z-Mod, and every diff frame where it did not change, say nothing.
+    const auto missing = Ad5xIfsTestAccess::parse_zcolor_silent(
+        {R"(// {"Chan": 1, "Ports": [true, false, false, false]})"});
+    CHECK_FALSE(missing.ifs_available.has_value());
+
+    const auto up =
+        Ad5xIfsTestAccess::parse_zcolor_silent({R"(// {"Chan": 1, "available": true})"});
+    CHECK(up.ifs_available == std::optional<bool>(true));
+
+    // The link-down shape: stale Ports and Chan beside available=false. The
+    // reader still hands the reading on; the backend decides it is stale.
+    const auto down = Ad5xIfsTestAccess::parse_zcolor_silent(
+        {R"(// {"available": false, "Chan": 1, "Ports": [true, false, false, false]})"});
+    CHECK(down.ifs_available == std::optional<bool>(false));
+    CHECK(down.ifs_ports);
+}
+
+TEST_CASE("AD5X IFS reads offline while zmod_ifs reports it unavailable",
+          "[ams][ad5x_ifs][zmod_status][2240]") {
+    helix::test::GcodeCaptureBackend<AmsBackendAd5xIfs> backend;
+    LogCapture log;
+    backend.feed(ifs_link_frame(true, {true, true, false, false}));
+    REQUIRE(backend.get_slot_info(1).status == helix::SlotStatus::AVAILABLE);
+    REQUIRE(backend.get_system_info().units.at(0).connected);
+
+    backend.feed(ifs_link_frame(false, {true, true, false, false}));
+    // A second offline frame carrying a changed stale reading.
+    backend.feed(json{{"zmod_ifs", {{"Ports", json::array({false, false, false, true})}}}});
+
+    // The unit the screens bind to reads disconnected, and the last port
+    // reading is not shown as presence.
+    CHECK_FALSE(backend.get_system_info().units.at(0).connected);
+    CHECK(backend.get_slot_info(1).status == helix::SlotStatus::UNKNOWN);
+    CHECK_FALSE(Ad5xIfsTestAccess::port_presence(backend, 3));
+    CHECK(log.count_containing("IFS not responding") == 1);
+
+    // Every lane action is refused before anything is sent.
+    CHECK(backend.load_filament(1).result == helix::AmsResult::NOT_CONNECTED);
+    CHECK(backend.unload_filament(0).result == helix::AmsResult::NOT_CONNECTED);
+    CHECK(backend.change_tool(1).result == helix::AmsResult::NOT_CONNECTED);
+    CHECK(backend.eject_lane(1).result == helix::AmsResult::NOT_CONNECTED);
+    CHECK(backend.recover().result == helix::AmsResult::NOT_CONNECTED);
+    CHECK(backend.sent().empty());
+
+    backend.feed(json{{"zmod_ifs", {{"available", true}}}});
+    CHECK(log.count_containing("IFS answering again") == 1);
+    CHECK(backend.get_system_info().units.at(0).connected);
+    CHECK(backend.get_slot_info(1).status == helix::SlotStatus::AVAILABLE);
+    CHECK(backend.eject_lane(1).success());
+    CHECK_FALSE(backend.sent().empty());
+}
+
+TEST_CASE("AD5X IFS re-reads its state when the link comes back",
+          "[ams][ad5x_ifs][zmod_status][2240]") {
+    helix::test::FakeMoonrakerClient client;
+    AmsBackendAd5xIfs backend(nullptr, &client);
+    Ad5xIfsTestAccess::handle_status(backend, ifs_link_frame(true, {true, false, false, false}));
+    Ad5xIfsTestAccess::handle_status(backend, ifs_link_frame(false, {true, false, false, false}));
+
+    // Lane 1 was emptied and lane 2 filled while the link was down. The frame
+    // that brings it back is a diff and carries only `available`.
+    Ad5xIfsTestAccess::handle_status(backend, json{{"zmod_ifs", {{"available", true}}}});
+    const auto* query = client.last_rpc();
+    REQUIRE(query != nullptr);
+    REQUIRE(query->method == "printer.objects.query");
+    REQUIRE(query->success_cb);
+    query->success_cb(
+        json{{"result",
+              {{"status",
+                {{"zmod_ifs",
+                  {{"available", true}, {"Chan", 2}, {"Ports", {false, true, false, false}}}}}}}}});
+    helix::ui::UpdateQueue::instance().drain();
+
+    CHECK_FALSE(Ad5xIfsTestAccess::port_presence(backend, 0));
+    CHECK(Ad5xIfsTestAccess::port_presence(backend, 1));
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "AD5X IFS offline drives the filament screens' disconnected chip",
+                 "[ams][ad5x_ifs][zmod_status][disconnected][2240]") {
+    auto& ams = helix::AmsState::instance();
+    ams.deinit_subjects();
+    helix::test::RegisteredBackend<AmsBackendAd5xIfs> backend(nullptr, nullptr);
+    ams.init_subjects(true);
+    const auto chip_flag = [&ams, &backend](const json& frame) {
+        Ad5xIfsTestAccess::handle_status(*backend, frame);
+        ams.sync_from_backend();
+        helix::ui::UpdateQueue::instance().drain();
+        lv_subject_t* subject = lv_xml_get_subject(nullptr, "ams_all_units_disconnected");
+        REQUIRE(subject != nullptr);
+        return lv_subject_get_int(subject);
+    };
+
+    CHECK(chip_flag(ifs_link_frame(true, {true, false, false, false})) == 0);
+    CHECK(chip_flag(ifs_link_frame(false, {true, false, false, false})) == 1);
+    CHECK(chip_flag(json{{"zmod_ifs", {{"available", true}}}}) == 0);
 }

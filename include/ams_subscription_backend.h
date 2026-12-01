@@ -728,6 +728,15 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// system_info_.action race-free on the filament-op path.
     [[nodiscard]] AmsError state_preconditions_unlocked() const;
 
+    /// The unit's own link to the printer, the last check
+    /// state_preconditions_unlocked() runs: a backend whose hardware the
+    /// firmware reports as not answering refuses every gated op here, so no
+    /// command reaches a unit that cannot act on it. Runs with or without
+    /// mutex_ held, so an override must not take it. Default: always answers.
+    [[nodiscard]] virtual AmsError link_preconditions() const {
+        return AmsErrorHelper::success();
+    }
+
     /// Test-and-set the in-flight claim, in the SAME critical section as the
     /// started/busy read it has to be atomic with. Returns the refusal when the
     /// claim is denied; on success the caller owns the claim and must release it

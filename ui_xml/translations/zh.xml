@@ -697,6 +697,7 @@
   <translation tag="Check failed" zh="检查失败"/>
   <translation tag="Check filament" zh="检查耗材"/>
   <translation tag="Check for Updates" zh="检查更新"/>
+  <translation tag="Check its cable and power. Lane actions return once it answers." zh="请检查其线缆和电源。恢复响应后即可再次操作耗材通道。"/>
   <translation tag="Check slot failed" zh="检查槽位失败"/>
   <translation tag="Check slots failed" zh="检查槽位失败"/>
   <translation tag="Check that only one filament path is active" zh="请确认只有一条耗材通路处于活动状态"/>
@@ -1541,6 +1542,7 @@
   <translation tag="Filament stalled between CFS hub and extruder sensor" zh="耗材停滞在 CFS 集线器与挤出机传感器之间"/>
   <translation tag="Filament stuck in connector during unload" zh="退料时耗材卡在接头内"/>
   <translation tag="Filament stuck inside the CFS hub" zh="耗材卡在 CFS 集线器内"/>
+  <translation tag="Filament system not responding" zh="耗材系统无响应"/>
   <translation tag="Filament tracking &amp; label printing" zh="耗材跟踪和标签打印"/>
   <translation tag="Filament tracking and inventory" zh="耗材跟踪和库存"/>
   <translation tag="FilamentSensor" zh="耗材传感器"/>
