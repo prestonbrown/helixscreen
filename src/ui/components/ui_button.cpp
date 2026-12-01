@@ -60,6 +60,14 @@ struct UiButtonData {
     // never reflows. op_idle_glyph caches the original icon codepoint so the idle
     // glyph can be restored after busy/done.
     lv_obj_t* op_spinner{nullptr};
+    // Latest bind_op_state value (valid once op_state_bound), re-rendered when the
+    // icon's hidden request changes.
+    int op_state{0};
+    bool op_state_bound{false};
+    // icon_hidden_subject / ui_button_set_icon_hidden asked for a text-only button.
+    // The op-state glyph, check and spinner all live in the icon slot, so none of
+    // them may show while this is set.
+    bool icon_hidden_requested{false};
 
     // The height the button declares in XML, which the row layout returns to
     // when a stacked button unstacks. A button sized by its container
@@ -1015,15 +1023,20 @@ void apply_op_state(lv_obj_t* btn, UiButtonData* data, int op_state) {
     if (!data || data->magic != UiButtonData::kMagic || !data->icon) {
         return;
     }
+    data->op_state = op_state;
+    data->op_state_bound = true;
+    const bool slot_visible = !data->icon_hidden_requested;
 
     switch (op_state) {
     case 1: { // busy: hide glyph, show animated spinner
-        lv_obj_t* arc = ensure_op_spinner(btn, data);
         lv_obj_set_hidden(data->icon, true);
+        lv_obj_t* arc = slot_visible ? ensure_op_spinner(btn, data) : data->op_spinner;
         if (arc) {
-            lv_obj_set_hidden(arc, false);
             op_spinner_anim::stop(arc); // restart cleanly if re-entered
-            op_spinner_anim::start(arc);
+            lv_obj_set_hidden(arc, !slot_visible);
+            if (slot_visible) {
+                op_spinner_anim::start(arc);
+            }
         }
         break;
     }
@@ -1036,7 +1049,7 @@ void apply_op_state(lv_obj_t* btn, UiButtonData* data, int op_state) {
         if (check_cp) {
             lv_label_set_text(data->icon, check_cp);
         }
-        lv_obj_set_hidden(data->icon, false);
+        lv_obj_set_hidden(data->icon, !slot_visible);
         break;
     }
     case 0:
@@ -1048,7 +1061,7 @@ void apply_op_state(lv_obj_t* btn, UiButtonData* data, int op_state) {
         if (data->op_idle_glyph[0] != '\0') {
             lv_label_set_text(data->icon, data->op_idle_glyph);
         }
-        lv_obj_set_hidden(data->icon, false);
+        lv_obj_set_hidden(data->icon, !slot_visible);
         break;
     }
     }
@@ -1507,10 +1520,12 @@ void ui_button_set_icon_hidden(lv_obj_t* btn, bool hidden) {
     if (!data || data->magic != UiButtonData::kMagic || !data->icon) {
         return;
     }
-    if (hidden) {
-        lv_obj_set_hidden(data->icon, true);
+    data->icon_hidden_requested = hidden;
+    if (data->op_state_bound) {
+        // The op state decides what the slot shows (glyph, spinner or check).
+        apply_op_state(btn, data, data->op_state);
     } else {
-        lv_obj_set_hidden(data->icon, false);
+        lv_obj_set_hidden(data->icon, hidden);
     }
     if (data->min_width_content) {
         fit_column_min_width(btn, data);
