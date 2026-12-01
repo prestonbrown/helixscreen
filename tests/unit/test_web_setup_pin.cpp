@@ -8,9 +8,12 @@
  */
 
 #include "lock_manager.h"
+#include "remote_screen_control.h"
 #include "web_setup_pin.h"
 
+#include <set>
 #include <string>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -30,6 +33,8 @@ struct FakeGate {
     uint32_t epoch = 1;
     int verifies = 0;
     std::chrono::steady_clock::time_point at{std::chrono::hours(1000)};
+    std::set<std::string> unpaired; ///< Tokens no longer paired
+    std::vector<std::string> unpair_calls;
     PinGate gate;
 
     FakeGate() : gate(make_env(this)) {}
@@ -42,6 +47,11 @@ struct FakeGate {
         };
         env.pin_epoch = [self] { return self->epoch; };
         env.now = [self] { return self->at; };
+        env.still_paired = [self](const std::string& t) { return !self->unpaired.count(t); };
+        env.unpair = [self](const std::string& t) {
+            self->unpair_calls.push_back(t);
+            self->unpaired.insert(t);
+        };
         return env;
     }
     /// The status of an unlock attempt, and its body.
@@ -88,7 +98,7 @@ TEST_CASE("web pin: a PIN locks every token until that token unlocks", "[web_set
 TEST_CASE("web pin: a body that is no PIN is refused without a guess counted",
           "[web_setup][web_pin]") {
     FakeGate fx;
-    for (const std::string body :
+    for (const std::string& body :
          {std::string("not json"), json{{"pin", 2468}}.dump(), json{{"other", "2468"}}.dump(),
           json{{"pin", "24a8"}}.dump(), json{{"pin", ""}}.dump(),
           json{{"pin", std::string(kMaxPinChars + 1, '2')}}.dump()}) {
@@ -173,7 +183,8 @@ TEST_CASE("web pin: forgetting ends every unlock and resets the counts", "[web_s
 TEST_CASE("web pin: removing or changing the device's PIN ends an unlock", "[web_setup][web_pin]") {
     auto& lock = LockManager::instance();
     lock.remove_pin();
-    PinGate gate(app_pin_env());
+    PinGate gate(app_pin_env(std::make_shared<PairingStore>(
+        "123456", std::vector<std::string>{"tok"}, PairingStore::Persist{})));
     REQUIRE(lock.set_pin(kPin));
     REQUIRE(gate.unlock("tok", json{{"pin", kPin}}.dump()).status == 200);
     REQUIRE_FALSE(gate.check("tok").has_value());
@@ -186,5 +197,76 @@ TEST_CASE("web pin: removing or changing the device's PIN ends an unlock", "[web
     REQUIRE(gate.unlock("tok", json{{"pin", kPin}}.dump()).status == 200);
     REQUIRE(lock.set_pin("1357"));
     CHECK(gate.check("tok").has_value());
+    lock.remove_pin();
+}
+
+TEST_CASE("web pin: a token that keeps guessing across windows is unpaired",
+          "[web_setup][web_pin]") {
+    FakeGate fx;
+    REQUIRE(fx.unlock("tok", kPin) == 200);
+    // A right PIN starts the count over.
+    for (int i = 0; i < kMaxWrongPinsBeforeUnpair - 1; ++i) {
+        if (i > 0 && i % kMaxWrongPinsPerToken == 0) {
+            fx.at += kWrongPinWindow;
+        }
+        REQUIRE(fx.unlock("tok", "0000") == 401);
+    }
+    fx.at += kWrongPinWindow;
+    REQUIRE(fx.unlock("tok", kPin) == 200);
+    for (int i = 0; i < kMaxWrongPinsBeforeUnpair - 1; ++i) {
+        if (i > 0 && i % kMaxWrongPinsPerToken == 0) {
+            fx.at += kWrongPinWindow;
+        }
+        REQUIRE(fx.unlock("tok", "0000") == 401);
+    }
+    CHECK(fx.unpair_calls.empty());
+
+    json body;
+    CHECK(fx.unlock("tok", "0000", &body) == 401);
+    CHECK(body["reason"] == "unpaired");
+    CHECK(fx.unpair_calls == std::vector<std::string>{"tok"});
+    CHECK_FALSE(fx.passes("tok")); // its unlock went with it
+}
+
+TEST_CASE("web pin: what the gate holds for a token goes when the token is unpaired",
+          "[web_setup][web_pin]") {
+    FakeGate fx;
+    for (int i = 0; i < kMaxWrongPinsPerToken; ++i) {
+        REQUIRE(fx.unlock("old", "0000") == 401);
+    }
+    REQUIRE(fx.unlock("old", kPin) == 429);
+    fx.unpaired.insert("old"); // forgotten on the screen, say, then the same token returns
+    fx.unlock("other", "1111");
+    fx.unpaired.erase("old");
+    CHECK(fx.unlock("old", kPin) == 200);
+}
+
+TEST_CASE("web pin: unpairing in the app takes the token out of the pairing store, saved",
+          "[web_setup][web_pin]") {
+    const std::string token(32, 'd');
+    const std::string other(32, 'e');
+    std::vector<std::string> saved;
+    PairingStore::Persist persist;
+    persist.save_tokens = [&saved](const std::vector<std::string>& t) { saved = t; };
+    auto store =
+        std::make_shared<PairingStore>("123456", std::vector<std::string>{token, other}, persist);
+    auto& lock = LockManager::instance();
+    lock.remove_pin();
+    REQUIRE(lock.set_pin(kPin));
+    PinGate::Env env = app_pin_env(store);
+    auto at = std::chrono::steady_clock::time_point(std::chrono::hours(1000));
+    env.now = [&at] { return at; };
+    PinGate gate(env);
+
+    const std::string wrong = json{{"pin", "0000"}}.dump();
+    for (int i = 0; i < kMaxWrongPinsBeforeUnpair; ++i) {
+        if (i > 0 && i % kMaxWrongPinsPerToken == 0) {
+            at += kWrongPinWindow;
+        }
+        gate.unlock(token, wrong);
+    }
+    CHECK_FALSE(store->holds(token));
+    CHECK(store->holds(other));
+    CHECK(saved == std::vector<std::string>{other});
     lock.remove_pin();
 }

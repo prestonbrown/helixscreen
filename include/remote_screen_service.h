@@ -56,6 +56,12 @@ class RemoteScreenService {
     }
     /// Start, stop or reconfigure the server to match the settings.
     void apply_settings();
+
+    /// One Web Setup API request whose pairing and cross-site checks passed: the lock
+    /// PIN's gate, then the layout or settings endpoint. UI thread; the server's
+    /// thread reaches it through run_web_setup()'s handoff.
+    SetupReply answer_web_setup(SetupRoute route, const std::string& body,
+                                const std::string& pair_token);
     void shutdown();
 
     /// The periodic work: release a gone viewer's buffers and a press nobody

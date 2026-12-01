@@ -263,7 +263,7 @@ void RemoteScreenService::apply_server() {
         web_settings_ = make_web_settings();
     }
     if (!pin_gate_) {
-        pin_gate_ = std::make_unique<web_setup::PinGate>(web_setup::app_pin_env());
+        pin_gate_ = std::make_unique<web_setup::PinGate>(web_setup::app_pin_env(pairing_));
     }
 
     ScreenServerConfig cfg;
@@ -384,6 +384,30 @@ bool RemoteScreenService::apply_touch(const TouchEvent& e) {
     }) == remote::RemotePointer::WaitResult::Sampled;
 }
 
+SetupReply RemoteScreenService::answer_web_setup(SetupRoute route, const std::string& body,
+                                                 const std::string& pair_token) {
+    if (!serving_.load() || !pin_gate_) {
+        return {503, {}};
+    }
+    // With a lock PIN set, every route but the unlock itself needs a live unlock.
+    if (route == SetupRoute::Unlock) {
+        return pin_gate_->unlock(pair_token, body);
+    }
+    if (auto refused = pin_gate_->check(pair_token)) {
+        return std::move(*refused);
+    }
+    const bool settings_route = route == SetupRoute::GetSettings ||
+                                route == SetupRoute::ApplySettings ||
+                                route == SetupRoute::RevertSettings;
+    if (settings_route && web_settings_) {
+        return web_settings_->handle(route, body);
+    }
+    if (!settings_route && web_setup_) {
+        return web_setup_->handle(route, body);
+    }
+    return {503, {}};
+}
+
 SetupReply RemoteScreenService::run_web_setup(SetupRoute route, const std::string& body,
                                               const std::string& pair_token) {
     // Shared with the queued work: a request this thread gives up on before the UI
@@ -393,25 +417,7 @@ SetupReply RemoteScreenService::run_web_setup(SetupRoute route, const std::strin
         if (!handoff->begin()) {
             return;
         }
-        auto& self = RemoteScreenService::instance();
-        SetupReply reply{503, {}};
-        const bool settings_route = route == SetupRoute::GetSettings ||
-                                    route == SetupRoute::ApplySettings ||
-                                    route == SetupRoute::RevertSettings;
-        if (self.serving_.load() && self.pin_gate_) {
-            // With a lock PIN set, every route but the unlock itself needs a live unlock.
-            std::optional<SetupReply> refused;
-            if (route == SetupRoute::Unlock) {
-                reply = self.pin_gate_->unlock(pair_token, body);
-            } else if ((refused = self.pin_gate_->check(pair_token))) {
-                reply = std::move(*refused);
-            } else if (settings_route && self.web_settings_) {
-                reply = self.web_settings_->handle(route, body);
-            } else if (!settings_route && self.web_setup_) {
-                reply = self.web_setup_->handle(route, body);
-            }
-        }
-        handoff->finish(std::move(reply));
+        handoff->finish(RemoteScreenService::instance().answer_web_setup(route, body, pair_token));
     });
     // Waited in slices so stop_server(), which joins this thread from the UI thread,
     // is never held for the whole wait by a queue only the UI thread can drain. Work

@@ -917,3 +917,30 @@ TEST_CASE_METHOD(RemoteScreenFixture,
         CHECK(setup_request("POST", "/setup/api/unlock", fresh, right).first == 200);
     }
 }
+
+TEST_CASE_METHOD(RemoteScreenFixture,
+                 "service: every Web Setup route but the unlock asks for the lock PIN",
+                 "[remote_screen][web_setup][web_pin]") {
+    auto& svc = RemoteScreenService::instance();
+    const std::string token = std::string(32, 'b');
+    Config::get_instance()->set<nlohmann::json>("/remote_screen/paired_tokens",
+                                                nlohmann::json::array({token}));
+    svc.init(nullptr);
+    RemoteScreenSettingsManager::instance().set_enabled(true);
+    REQUIRE(svc.running());
+    LockPin pin("2468");
+
+    // Every route there is, so a new one that skips the gate fails here.
+    for (int i = 0; i < static_cast<int>(SetupRoute::Count); ++i) {
+        const auto route = static_cast<SetupRoute>(i);
+        if (route == SetupRoute::Unlock) {
+            continue;
+        }
+        INFO("route " << i);
+        const SetupReply r = svc.answer_web_setup(route, "{}", token);
+        CHECK(r.status == 401);
+        CHECK(nlohmann::json::parse(r.body, nullptr, false).value("reason", "") == "pin_required");
+    }
+    CHECK(svc.answer_web_setup(SetupRoute::Unlock, R"({"pin":"2468"})", token).status == 200);
+    CHECK(svc.answer_web_setup(SetupRoute::GetLayout, "", token).status == 200);
+}

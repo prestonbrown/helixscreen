@@ -31,7 +31,8 @@ enum class SetupRoute {
     GetSettings,
     ApplySettings,
     RevertSettings,
-    Unlock ///< POST setup/api/unlock: the lock PIN, when one is set (web_setup::PinGate)
+    Unlock, ///< POST setup/api/unlock: the lock PIN, when one is set (web_setup::PinGate)
+    Count   ///< Not a route: how many there are, for walking them all
 };
 
 /// A Web Setup API answer: the HTTP status and, when not empty, a JSON body.

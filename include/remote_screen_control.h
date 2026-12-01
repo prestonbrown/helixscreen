@@ -130,6 +130,10 @@ class PairingStore {
     /// On Paired, @p token_out is the new browser token.
     PairResult try_pair(const std::string& code, std::string& token_out);
     bool is_paired(const std::string& token);
+    /// Whether @p token is paired, without counting it as used.
+    bool holds(const std::string& token) const;
+    /// Forget one browser, persisted as forget_all() is; false when it was not paired.
+    bool revoke(const std::string& token);
     /// Forget every browser and change the code.
     void forget_all();
     std::string code() const;
