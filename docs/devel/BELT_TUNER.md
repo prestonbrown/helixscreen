@@ -124,9 +124,16 @@ On the reference CB1 (Allwinner H616): one `read_pluck` 93 ms, `learn_background
 of quiet 0.85 s, `learn_toolhead` from three taps 0.28 s. Each runs once per event, never
 per frame, on the stream's thread.
 
-On the K1C (Ingenic XBurst2 MIPS, 2 cores), in the thread's CPU time: one read 135-150 ms
-against its 250 ms budget, `learn_background` 1.1 s, peak resident memory 1.7 MB for the
-engine alone in a static binary.
+In the thread's CPU time, with the engine alone in a static binary (peak resident memory
+1.7-1.8 MB), against the 250 ms budget both boards get with two cores:
+
+| Board | One read | `learn_background` |
+|---|---|---|
+| K1C (Ingenic XBurst2 MIPS, 2 cores) | 135-150 ms | 1.1 s |
+| AD5M (Allwinner ARMv7, 2 cores) | 197-206 ms | 1.7 s |
+
+The AD5M passes with a fifth of the budget to spare, so a busy board there can come close to
+the two-in-a-row stop.
 
 **The gate** (`belt_pluck_gate.h`), measured as the screensavers are, never guessed:
 
