@@ -479,6 +479,14 @@ TEST_CASE_METHOD(UnitTypePanel, "overview: a HUB unit with no art keeps its smal
     lv_obj_update_layout(bars);
     REQUIRE(lv_obj_get_child_count(bars) > 0);
     CHECK(lv_obj_get_height(lv_obj_get_child(bars, 0)) < lv_obj_get_content_height(bars));
+
+    // They sit in the middle of the container, not on its bottom edge.
+    lv_area_t box;
+    lv_obj_get_content_coords(bars, &box);
+    lv_area_t bar;
+    lv_obj_get_coords(lv_obj_get_child(bars, 0), &bar);
+    INFO("bar " << bar.y1 << ".." << bar.y2 << " box " << box.y1 << ".." << box.y2);
+    CHECK(std::abs((bar.y1 + bar.y2) - (box.y1 + box.y2)) <= 2);
 }
 
 TEST_CASE_METHOD(

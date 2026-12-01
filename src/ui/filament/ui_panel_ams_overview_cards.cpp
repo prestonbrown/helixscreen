@@ -587,10 +587,6 @@ void AmsOverviewPanel::create_unit_cards(const AmsSystemInfo& info, helix::ui::L
             } else {
                 // required-names: ams_unit_tile
                 uc.bars_container = helix::ui::find_required(uc.card, "bars_container", get_name());
-                if (tall_bars(true, false, unit) && uc.bars_container) {
-                    // DECLARATIVE_OK: per-unit topology; the heads' bars rest on the art's baseline
-                    lv_obj_set_style_flex_cross_place(uc.bars_container, LV_FLEX_ALIGN_END, 0);
-                }
             }
         } else {
             // required-names: ams_unit_card
