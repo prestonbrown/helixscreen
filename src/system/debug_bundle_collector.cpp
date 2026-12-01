@@ -836,9 +836,18 @@ bool DebugBundleCollector::is_sensitive_key(const std::string& key) {
     // the bundle's device_id. Matched as the full compound word rather than a
     // bare "serial" so Klipper's `serial: /dev/serial/by-id/...` MCU path,
     // which names the chip and is genuinely diagnostic, survives.
+    //
+    // The lock PIN's record and miss counts are named in full: a bare "pin"
+    // would take every Klipper MCU pin (`step_pin`, `pin: PB3`, BLTouch's
+    // `pin_up_*`), and a bare "hash" the update manager's git hashes.
+    //
+    // A denylist fails open on a secret under a name nobody listed; settings
+    // would be safer as an allowlist of the keys triage reads, with everything
+    // else redacted.
     static const std::vector<std::string> sensitive_patterns = {
-        "token",      "password", "secret",        "key",          "webhook",
-        "credential", "auth",     "serial_number", "serialnumber", "bearer"};
+        "token", "password",      "secret",       "key",    "webhook",  "credential",
+        "auth",  "serial_number", "serialnumber", "bearer", "pin_hash", "pin_misses",
+        "salt",  "psk",           "passphrase",   "ssid"};
 
     // Klipper's `webhooks` object is klippy state and state_message, not a
     // notification URL; webhook URLs are caught by value in sanitize_value().
@@ -892,6 +901,17 @@ std::string DebugBundleCollector::sanitize_value(const std::string& value) {
             result = helix::regex_replace(result, re, fmt, &aborted);
             gave_up = gave_up || aborted;
         };
+
+        // A password-hash record is its salt and derived key, enough for an
+        // offline guess at what it hashes: `<kdf>$<iterations>$<salt>$<key>`
+        // (the lock PIN's pbkdf2-sha512 record) and the crypt(3) family
+        // (`$6$...`, `$2b$12$...`, `$argon2id$v=19$...`).
+        static const helix::Regex kdf_record_re(
+            R"(\b[a-z0-9][a-z0-9-]*\$\d+\$[0-9a-f]+\$[0-9a-f]+\b)", helix::Regex::ICase);
+        redact(kdf_record_re, "[REDACTED_HASH]");
+        static const helix::Regex crypt_record_re(R"(\$[a-z0-9-]{1,32}\$[^\s"'<>]{4,})",
+                                                  helix::Regex::ICase);
+        redact(crypt_record_re, "[REDACTED_HASH]");
 
         // Redact URL credentials: ://user:pass@ -> ://[REDACTED_CREDENTIALS]@
         static const helix::Regex cred_url_re(R"(://[^@/\s]+:[^@/\s]+@)");
