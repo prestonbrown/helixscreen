@@ -72,10 +72,12 @@ struct TrayState {
     helix::ui::WidgetRef slot_grid, slot_tray, badge_layer, env_indicator;
     // How far the environment pill stands raised over its place to clear the bypass spool.
     int32_t env_pill_lift = 0;
-    // The rows kept over a drawn unit for its labels (reserved_labels_top()), for the unit and
-    // lane count they were kept for.
+    // The rows kept over a drawn unit for its labels (reserved_labels_top()), for the unit, lane
+    // count and screen size they were kept for: rows measured on another screen are not this one's.
     int labels_kept_unit = 0;
     int labels_kept_lanes = 0;
+    int32_t labels_kept_screen_w = 0;
+    int32_t labels_kept_screen_h = 0;
     int label_rows_kept = 0;
     int32_t label_row_h_kept = 0;
     // Over a drawn unit, the environment pill's offset at its place by the unit's foot, where it

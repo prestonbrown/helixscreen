@@ -81,6 +81,10 @@ void register_ams_xml_once() {
 
 class AmsTrayPanelFixture : public XMLTestFixture {
   public:
+    // Each case lays its unit out from nothing: the label rows another case kept are not its.
+    AmsTrayPanelFixture() {
+        helix::ui::ams_tray::s_tray.labels_kept_lanes = 0;
+    }
     /// A tool changer has no housing, and flat spools stand in none, so build()
     /// finds no tray for either.
     static constexpr int kAllLanesEmpty = -2;
@@ -2007,6 +2011,31 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     const lv_area_t four = settle();
     CAPTURE(four.x1, four.y1);
     CHECK((four.x1 == one.x1 && four.y1 == one.y1 && four.x2 == one.x2 && four.y2 == one.y2));
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "The room kept over a unit for its labels starts over on another screen",
+                 "[ams][tray][no-jump]") {
+    namespace at = helix::ui::ams_tray;
+    using helix::ui::ams_detail_layout::reserved_labels_top;
+    at::s_tray.unit_index = 0;
+    at::s_tray.lane_count = 4;
+    at::s_tray.labels_kept_lanes = 0;
+    int32_t compact = 0, gap = 0;
+    {
+        // Two rows of 22 px kept at 800x480, as a long material's labels take there.
+        helix::test::ScopedGeometry wide(800, 480);
+        reserved_labels_top(200, 2, 22);
+    }
+    {
+        // The same unit at 480x272 keeps its own rows, 15 px tall, not the 800's.
+        helix::test::ScopedGeometry small(480, 272);
+        compact = reserved_labels_top(200, 1, 15);
+        gap = theme_manager_get_spacing("space_xxs");
+    }
+    CHECK(compact == 200 - 2 * 15 - gap + 1);
+    at::s_tray.lane_count = 0;
+    at::s_tray.labels_kept_lanes = 0;
 }
 
 TEST_CASE("The room kept over a unit for its labels holds every row it has needed",

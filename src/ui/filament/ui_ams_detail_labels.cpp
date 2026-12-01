@@ -857,9 +857,15 @@ int32_t reserved_labels_top(int32_t label_bottom, int rows_shown, int32_t row_h)
     const int n = s_tray.lane_count;
     if (n <= 0)
         return INT32_MAX;
-    if (s_tray.labels_kept_unit != s_tray.unit_index || s_tray.labels_kept_lanes != n) {
+    lv_display_t* display = lv_display_get_default();
+    const int32_t screen_w = display ? lv_display_get_horizontal_resolution(display) : 0;
+    const int32_t screen_h = display ? lv_display_get_vertical_resolution(display) : 0;
+    if (s_tray.labels_kept_unit != s_tray.unit_index || s_tray.labels_kept_lanes != n ||
+        s_tray.labels_kept_screen_w != screen_w || s_tray.labels_kept_screen_h != screen_h) {
         s_tray.labels_kept_unit = s_tray.unit_index;
         s_tray.labels_kept_lanes = n;
+        s_tray.labels_kept_screen_w = screen_w;
+        s_tray.labels_kept_screen_h = screen_h;
         s_tray.label_rows_kept = 0;
         s_tray.label_row_h_kept = 0;
     }
