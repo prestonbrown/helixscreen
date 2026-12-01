@@ -22,21 +22,23 @@ using namespace helix::plugin::test;
 
 namespace {
 
-/// Where HostRig's settings path puts the plugin's store.
-const char* kStorePath = "/tmp/helix-plugin-host-test/plugin-data/maintenance-meter.json";
+/// Where this process's HostRig puts the plugin's store.
+std::string store_path() {
+    return host_root().file("plugin-data/maintenance-meter.json");
+}
 
 /// Printer subjects are global and the store is a file, so each case starts
 /// from an idle, connected printer and no store, and leaves no store behind.
 class MeterFx : public XMLTestFixture {
   public:
     MeterFx() {
-        std::filesystem::remove(kStorePath);
+        std::filesystem::remove(store_path());
         printer_state("standby");
         connection(helix::ConnectionState::CONNECTED);
     }
     ~MeterFx() override {
         drain();
-        std::filesystem::remove(kStorePath);
+        std::filesystem::remove(store_path());
     }
 
     static void printer_state(const char* state) {
@@ -56,11 +58,11 @@ class MeterFx : public XMLTestFixture {
     }
 
     static void seed_store(const json& state) {
-        std::filesystem::create_directories(std::filesystem::path(kStorePath).parent_path());
-        std::ofstream(kStorePath) << json{{"state", state}}.dump();
+        std::filesystem::create_directories(std::filesystem::path(store_path()).parent_path());
+        std::ofstream(store_path()) << json{{"state", state}}.dump();
     }
     static json stored_state() {
-        std::ifstream in(kStorePath);
+        std::ifstream in(store_path());
         if (!in)
             return json();
         return json::parse(in, nullptr, false)["state"];
@@ -135,9 +137,9 @@ TEST_CASE_METHOD(MeterFx, "a saved store loads into the meters", "[plugin][examp
     CHECK(str("maintenance-meter__big_name") == "HEPA filter");
     CHECK(str("maintenance-meter__big_value") == "50h");
     // Loading changes nothing, so it writes nothing.
-    std::filesystem::remove(kStorePath);
+    std::filesystem::remove(store_path());
     process_lvgl(1000);
-    CHECK_FALSE(std::filesystem::exists(kStorePath));
+    CHECK_FALSE(std::filesystem::exists(store_path()));
 }
 
 TEST_CASE_METHOD(MeterFx, "a hand-edited store loads with defaults and never faults",

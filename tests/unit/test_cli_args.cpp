@@ -204,6 +204,7 @@ TEST_CASE("parse_cli_args: --skip-wizard sets the flag", "[cli_args][remote]") {
 
 TEST_CASE("parse_cli_args: --remote-socket overrides path and implies --remote",
           "[cli_args][remote]") {
+    // FIXED_TMP_OK: read-only input: the argument parser only reads the option
     const char* argv[] = {"helix-screen", "--remote-socket", "/tmp/custom.sock"};
     CliArgs args;
     int w = 0, h = 0;

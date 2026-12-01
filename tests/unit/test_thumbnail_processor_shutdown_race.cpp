@@ -169,6 +169,7 @@ TEST_CASE_METHOD(ThumbnailRaceFixture, "process_file_async after shutdown report
     std::atomic<int> errors{0};
     std::atomic<int> successes{0};
     proc->process_file_async(
+        // FIXED_TMP_OK: read-only input: the processor is shut down and reads nothing
         "/tmp/whatever.png", "after_shutdown.png", target_120(),
         [&successes](const std::string&) { ++successes; },
         [&errors](const std::string&) { ++errors; });

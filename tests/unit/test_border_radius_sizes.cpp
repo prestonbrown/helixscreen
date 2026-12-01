@@ -1,6 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "../test_helpers/unique_temp_dir.h"
 #include "border_radius_sizes.h"
 
 #include "../catch_amalgamated.hpp"
@@ -106,7 +107,8 @@ TEST_CASE("Theme JSON save: writes border_radius_size, not raw border_radius", "
     auto theme = helix::get_builtin_fallback_theme();
     theme.properties.border_radius_size = 4;
 
-    std::string tmp = "/tmp/test_theme_save.json";
+    helix::test::ScopedTempDir dir("test_theme_save");
+    const std::string tmp = dir.file("theme.json");
     REQUIRE(helix::save_theme_to_file(theme, tmp));
 
     auto reloaded = helix::load_theme_from_file(tmp);

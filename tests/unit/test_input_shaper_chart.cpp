@@ -254,6 +254,7 @@ TEST_CASE("Unusable CSV input produces no frequency data", "[input_shaper_chart]
     // (src/api/moonraker_advanced_api.cpp:1334, :1350).
 
     SECTION("nonexistent file path") {
+        // FIXED_TMP_OK: read-only input: the file does not exist
         auto csv_data = parse_shaper_csv("/tmp/nonexistent_chart_test.csv", 'X');
         CHECK(csv_data.frequencies.empty());
         CHECK(csv_data.raw_psd.empty());

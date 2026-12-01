@@ -31,6 +31,7 @@ void check_plan(const std::optional<SweepPlan>& plan, float start, float end, fl
 
 LiveSweepFacts reachable_facts() {
     LiveSweepFacts facts;
+    // FIXED_TMP_OK: read-only input: nothing listens at this socket
     facts.socket_path = "/tmp/k.sock";
     facts.socket_reachable = true;
     facts.cfg.accel_chip = "adxl345";
@@ -222,5 +223,6 @@ TEST_CASE("parse_klippy_uds_address reads /server/config", "[sweep_preview][targ
     CHECK(parse_klippy_uds_address(json::parse(R"({"config":{"server":{"klippy_uds_address":7}}})"))
               .empty());
     CHECK(parse_klippy_uds_address(json::parse(R"(["/tmp/k"])")).empty());
+    // FIXED_TMP_OK: read-only input: a JSON value for the parser
     CHECK(parse_klippy_uds_address(json("/tmp/k")).empty());
 }

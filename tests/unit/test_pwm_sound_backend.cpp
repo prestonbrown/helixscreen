@@ -84,6 +84,7 @@ TEST_CASE("PWM backend path works with different chip/channel", "[sound][pwm]") 
 }
 
 TEST_CASE("PWM backend path works with custom base path", "[sound][pwm]") {
+    // FIXED_TMP_OK: read-only input: the backend only joins paths under it
     PWMSoundBackend backend("/tmp/fake_sysfs", 1, 0);
     REQUIRE(backend.channel_path() == "/tmp/fake_sysfs/pwmchip1/pwm0");
 }
@@ -361,6 +362,7 @@ TEST_CASE("set_render_source is refused before initialize", "[sound][pwm]") {
 }
 
 TEST_CASE("PWM backend fails to initialize with missing sysfs paths", "[sound][pwm]") {
+    // FIXED_TMP_OK: read-only input: no sysfs is at this path
     PWMSoundBackend backend("/tmp/nonexistent_pwm_path_12345", 0, 6);
     REQUIRE_FALSE(backend.initialize());
 }
@@ -801,6 +803,7 @@ TEST_CASE("Changing frequency updates period in sysfs", "[sound][pwm]") {
 // ============================================================================
 
 TEST_CASE("set_tone before initialize does not crash", "[sound][pwm]") {
+    // FIXED_TMP_OK: read-only input: no sysfs is at this path
     PWMSoundBackend backend("/tmp/nonexistent", 0, 6);
 
     // Should not crash — just a no-op since not initialized
