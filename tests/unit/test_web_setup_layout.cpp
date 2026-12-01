@@ -20,6 +20,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <future>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -393,19 +394,36 @@ TEST_CASE("web_setup: a layout from another grid reports only what the port coul
 TEST_CASE("web_setup: a request given up before the UI thread starts it never runs",
           "[web_setup][handoff]") {
     RequestHandoff h;
-    CHECK_FALSE(h.wait([] { return true; }, std::chrono::milliseconds(1)).has_value());
+    CHECK_FALSE(h.wait([] { return true; }, [] { return false; }, std::chrono::milliseconds(1))
+                    .has_value());
     CHECK_FALSE(h.begin());
 }
 
-TEST_CASE("web_setup: a request the UI thread has started is waited for past the give-up",
-          "[web_setup][handoff]") {
+TEST_CASE("web_setup: a server stop ends the wait even after the UI thread started",
+          "[web_setup][handoff][slow]") {
+    RequestHandoff h;
+    REQUIRE(h.begin());
+    // Never finished in time: the stop is the only way out, as when the work itself
+    // stops the server and joins the waiting thread.
+    auto waited = std::async(std::launch::async, [&h] {
+        return h.wait([] { return false; }, [] { return true; }, std::chrono::milliseconds(1));
+    });
+    const bool returned = waited.wait_for(std::chrono::seconds(2)) == std::future_status::ready;
+    h.finish({200, "late"}); // lands on the shared handoff; unblocks a wait that missed the stop
+    CHECK(returned);
+    CHECK_FALSE(waited.get().has_value());
+}
+
+TEST_CASE("web_setup: a request the UI thread has started is waited for past the deadline",
+          "[web_setup][handoff][slow]") {
     RequestHandoff h;
     REQUIRE(h.begin());
     std::thread ui([&h] {
         std::this_thread::sleep_for(std::chrono::milliseconds(30));
         h.finish({200, "done"});
     });
-    const auto reply = h.wait([] { return true; }, std::chrono::milliseconds(1));
+    const auto reply =
+        h.wait([] { return true; }, [] { return false; }, std::chrono::milliseconds(1));
     ui.join();
     REQUIRE(reply.has_value());
     CHECK(reply->status == 200);

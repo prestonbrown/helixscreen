@@ -7,7 +7,6 @@
 
 #include "config.h"
 #include "json_utils.h"
-#include "layout_port.h"
 #include "panel_widget_config.h"
 
 #include <spdlog/spdlog.h>
@@ -263,36 +262,6 @@ PlacementDiff diff_placements(const nlohmann::json& requested_pages,
     return diff;
 }
 
-nlohmann::json port_requested_pages(const nlohmann::json& requested_pages, int from_cols,
-                                    int from_rows, int cols, int rows) {
-    nlohmann::json out = requested_pages.is_array() ? requested_pages : nlohmann::json::array();
-    for (nlohmann::json& page : out) {
-        nlohmann::json* widgets = json_util::find_array(page, "widgets");
-        if (!widgets) {
-            continue;
-        }
-        // The fields PanelWidgetConfig::port_pages hands the porter.
-        std::vector<LegacyPlacement> saved;
-        for (const nlohmann::json& w : *widgets) {
-            saved.push_back({json_util::safe_string(w, "id"), json_util::safe_int(w, "col", -1),
-                             json_util::safe_int(w, "row", -1),
-                             json_util::safe_int(w, "colspan", 1),
-                             json_util::safe_int(w, "rowspan", 1)});
-        }
-        const auto ported = port_legacy_layout(saved, from_cols, from_rows, cols, rows);
-        for (size_t i = 0; i < widgets->size() && i < ported.size(); ++i) {
-            nlohmann::json& w = (*widgets)[i];
-            w["col"] = ported[i].seated ? ported[i].col : -1;
-            w["row"] = ported[i].seated ? ported[i].row : -1;
-            if (ported[i].seated) {
-                w["colspan"] = ported[i].colspan;
-                w["rowspan"] = ported[i].rowspan;
-            }
-        }
-    }
-    return out;
-}
-
 // RequestHandoff
 
 bool RequestHandoff::begin() {
@@ -311,12 +280,14 @@ void RequestHandoff::finish(SetupReply reply) {
     cv_.notify_all();
 }
 
-std::optional<SetupReply> RequestHandoff::wait(const std::function<bool()>& give_up,
+std::optional<SetupReply> RequestHandoff::wait(const std::function<bool()>& deadline_passed,
+                                               const std::function<bool()>& stopping,
                                                std::chrono::milliseconds slice) {
     std::unique_lock<std::mutex> lock(mutex_);
     while (!done_) {
-        if (!started_ && give_up && give_up()) {
-            abandoned_ = true;
+        const bool stop = stopping && stopping();
+        if (stop || (!started_ && deadline_passed && deadline_passed())) {
+            abandoned_ = !started_;
             return std::nullopt;
         }
         cv_.wait_for(lock, slice);
@@ -484,6 +455,10 @@ SetupReply LayoutEndpoint::run(const Op& op) {
     spdlog::info("[WebSetup] Home layout {} from the browser ({}x{} onto {}x{})",
                  op.kind == OpKind::Apply ? "applied" : "reverted", layout->cols, layout->rows,
                  cols, rows);
+    // A layout from another grid is judged as the import's own port seated it: a
+    // port moves and resizes everything, and only what it could not keep is news.
+    const bool cross_grid = layout->cols != cols || layout->rows != rows;
+    const nlohmann::json ported = cross_grid ? cfg->published_pages() : nlohmann::json();
     if (env_.rebuild) {
         env_.rebuild();
     }
@@ -492,14 +467,18 @@ SetupReply LayoutEndpoint::run(const Op& op) {
     const nlohmann::json result = after ? after->published_pages() : nlohmann::json::object();
     const nlohmann::json* requested = json_util::find_array(layout->pages_payload, "pages");
     const nlohmann::json* resulting = json_util::find_array(result, "pages");
-    nlohmann::json asked = requested ? *requested : nlohmann::json::array();
-    // A layout from another grid is compared as the porter seats it here: a port
-    // moves and resizes everything, and only what it could not keep is news.
-    if (layout->cols != cols || layout->rows != rows) {
-        asked = port_requested_pages(asked, layout->cols, layout->rows, cols, rows);
+    const nlohmann::json result_pages = resulting ? *resulting : nlohmann::json::array();
+    PlacementDiff diff =
+        diff_placements(requested ? *requested : nlohmann::json::array(), result_pages);
+    if (cross_grid) {
+        // Dropped stays judged against the request: a widget the port could not
+        // seat and nothing placed afterwards is gone either way.
+        const nlohmann::json* seated = json_util::find_array(ported, "pages");
+        const PlacementDiff after_port =
+            diff_placements(seated ? *seated : nlohmann::json::array(), result_pages);
+        diff.moved = after_port.moved;
+        diff.resized = after_port.resized;
     }
-    const PlacementDiff diff =
-        diff_placements(asked, resulting ? *resulting : nlohmann::json::array());
     return json_reply(200, {{"applied", true},
                             {"layout", layout_of(result)},
                             {"moved", diff.moved},

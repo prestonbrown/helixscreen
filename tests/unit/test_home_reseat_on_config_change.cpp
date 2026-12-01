@@ -203,7 +203,10 @@ TEST_CASE_METHOD(XMLTestFixture,
     three["pages"].push_back({{"id", "third"}, {"widgets", {entry("lock", true, 0, 0)}}});
     three["next_page_id"] = 3;
     home.set(three);
-    PanelWidgetManager::instance().notify_config_changed("home");
+    // From inside a queued callback, as the screen server's apply runs it: the
+    // carousel teardown's drain is then nested in the batch.
+    helix::ui::queue_update("test::web_apply",
+                            [] { PanelWidgetManager::instance().notify_config_changed("home"); });
     helix::ui::UpdateQueue::instance().drain();
     auto containers = HomePanelTestAccess::page_containers(panel);
     REQUIRE(containers.size() == 3);
@@ -212,7 +215,8 @@ TEST_CASE_METHOD(XMLTestFixture,
 
     // Back to two pages: the third container goes with its page.
     home.set(layout({entry("shutdown", true, 0, 0)}));
-    PanelWidgetManager::instance().notify_config_changed("home");
+    helix::ui::queue_update("test::web_apply",
+                            [] { PanelWidgetManager::instance().notify_config_changed("home"); });
     helix::ui::UpdateQueue::instance().drain();
     CHECK(HomePanelTestAccess::page_containers(panel).size() == 2);
 

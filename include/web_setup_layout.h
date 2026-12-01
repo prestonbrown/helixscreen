@@ -85,21 +85,13 @@ struct PlacementDiff {
 PlacementDiff diff_placements(const nlohmann::json& requested_pages,
                               const nlohmann::json& result_pages);
 
-/// @p requested_pages (a `pages` array placed on a @p from_cols x @p from_rows grid)
-/// as the import seats them on a @p cols x @p rows grid: through the same porter,
-/// page by page, an entry it cannot seat left at -1. What a cross-grid apply asked
-/// for in this grid's coordinates, so its diff names only what the port could not
-/// keep.
-nlohmann::json port_requested_pages(const nlohmann::json& requested_pages, int from_cols,
-                                    int from_rows, int cols, int rows);
-
 /**
  * @brief One Web Setup request handed from the HTTP thread to the UI thread.
  *
- * Shared by both. The HTTP side waits for the answer; when it gives up before
- * the UI thread has started the work, the work is abandoned and never runs, so
- * a timeout answer means nothing changed. Work the UI thread has started is
- * always waited for.
+ * Shared by both. The HTTP side waits for the answer; when its deadline passes
+ * before the UI thread has started the work, the work is abandoned and never
+ * runs, so a timeout answer means nothing changed. Started work is waited for
+ * unless the server stops.
  */
 class RequestHandoff {
   public:
@@ -108,9 +100,13 @@ class RequestHandoff {
     bool begin();
     /// UI thread: the answer to a begun request.
     void finish(SetupReply reply);
-    /// HTTP thread: the answer, or nullopt when @p give_up() turned true (checked
-    /// every @p slice) before the UI thread began; the request is then abandoned.
-    std::optional<SetupReply> wait(const std::function<bool()>& give_up,
+    /// HTTP thread: the answer, or nullopt. Checked every @p slice:
+    /// @p deadline_passed ends the wait only before the UI thread began, and the
+    /// request is then abandoned and never runs. @p stopping (the server stops)
+    /// ends it even after: a stop reached from inside the work joins this thread,
+    /// and the work's later finish() lands on the shared handoff unread.
+    std::optional<SetupReply> wait(const std::function<bool()>& deadline_passed,
+                                   const std::function<bool()>& stopping,
                                    std::chrono::milliseconds slice);
 
   private:

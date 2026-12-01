@@ -364,13 +364,11 @@ SetupReply RemoteScreenService::run_web_setup(SetupRoute route, const std::strin
     });
     // Waited in slices so stop_server(), which joins this thread from the UI thread,
     // is never held for the whole wait by a queue only the UI thread can drain. Work
-    // the UI thread has begun is that thread's until it finishes, so it is waited for.
+    // the UI thread has begun is waited for, unless the server stops: that stop may
+    // come from inside the work itself, and it joins this thread.
     const auto deadline = std::chrono::steady_clock::now() + kSetupWait;
-    auto reply = handoff->wait(
-        [this, deadline] {
-            return !serving_.load() || std::chrono::steady_clock::now() >= deadline;
-        },
-        kTouchWaitSlice);
+    auto reply = handoff->wait([deadline] { return std::chrono::steady_clock::now() >= deadline; },
+                               [this] { return !serving_.load(); }, kTouchWaitSlice);
     if (!reply) {
         spdlog::warn("[RemoteScreen] Web Setup request got no answer from the UI thread; "
                      "abandoned unrun");
