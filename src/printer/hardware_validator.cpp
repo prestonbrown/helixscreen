@@ -110,7 +110,7 @@ HardwareValidationResult HardwareValidator::validate(Config* config,
     }
     result.fresh_new_count = recorded_new.size();
 
-    result.items = inventory.classify(present, in_use);
+    result.items = inventory.classify(present, in_use, hardware);
     result.not_a_tool_applies = inv::not_a_tool_applies(hardware);
     for (const auto& item : result.items) {
         const HardwareType type = hardware_type_for(item.kind);
