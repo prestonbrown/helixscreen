@@ -268,16 +268,19 @@ TEST_CASE("a tool change's macro parameters survive the rewrite byte for byte",
           "T2 PURGE_LENGTH=121.399 NEW_EXTRUDER_TEMP=222\n");
     CHECK(stream_remap("  T0\tPURGE_LENGTH=0 ; change\r\n", remap) ==
           "  T2\tPURGE_LENGTH=0 ; change\r\n");
-    // A G-code word among the parameters keeps the line out of the rewrite.
-    CHECK(stream_remap("T0 PURGE_LENGTH=1 X1\n", remap) == "T0 PURGE_LENGTH=1 X1\n");
+    // Klipper runs it as T0 whatever follows, so it is rewritten too.
+    CHECK(stream_remap("T0 PURGE_LENGTH=1 X1\n", remap) == "T2 PURGE_LENGTH=1 X1\n");
+    CHECK(stream_remap("t0\n", remap) == "t2\n");
+    // Klipper splits at letters, so "T0X" runs as T0 too.
+    CHECK(stream_remap("T0X\n", remap) == "T2X\n");
 }
 
 TEST_CASE("near-miss tokens are left alone", "[remap][gcode][stream]") {
     std::map<int, int> remap = {{1, 2}};
-    // Each of these is a corrupted print if the match is ever loosened: a
-    // parameterised toolchange, a macro whose name starts with T, a temperature
-    // line with no tool token, and a filename that contains one.
-    CHECK(stream_remap("T1X\n", remap) == "T1X\n");
+    // Each of these is a corrupted print if the match is ever loosened: a T
+    // number Klipper reads as another command, a macro whose name starts with
+    // T, a temperature line with no tool token, and a filename that contains one.
+    CHECK(stream_remap("T1.5\n", remap) == "T1.5\n");
     CHECK(stream_remap("TOOL\n", remap) == "TOOL\n");
     CHECK(stream_remap("M104 S200\n", remap) == "M104 S200\n");
     CHECK(stream_remap("; printing T1_bracket.gcode\n", remap) == "; printing T1_bracket.gcode\n");

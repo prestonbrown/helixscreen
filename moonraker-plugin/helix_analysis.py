@@ -23,6 +23,12 @@ Record (schema 1); a field the file does not answer is null, never a guess:
          "sources": {"mm": "footer", "grams": "footer", "color": "metadata",
                      "material": "footer"}}  # footer | metadata | scan, per field
       ],
+      "commanded_tools": [0, 1],     # the T<n> numbers the file sends, ascending
+      "manual_change_tools": [1],    # the tools OrcaSlicer's `; MANUAL_TOOL_CHANGE T<n>`
+                                     # markers name, ascending
+      "tool_select_macros": false,   # a tool selected by SELECT_TOOL, KTC_T<n>,
+                                     # ACTIVATE_EXTRUDER or MMU_CHANGE_TOOL
+                                     # (the three are absent from an older record)
       "bounds": {
         "print":  {"min": [x, y, z], "max": [x, y, z]} | null,  # extruding moves
         "travel": {"min": [x, y, z], "max": [x, y, z]} | null,  # every move
@@ -45,6 +51,11 @@ Record (schema 1); a field the file does not answer is null, never a guess:
       "thumbnail": {"relative_path": "sub/.thumbs/part-300x300.png", "width": 300,
                     "height": 300, "generated": true} | null
     }
+
+`tools` are the filaments the file consumes; `commanded_tools` are the tools
+it switches to. They differ for a manual filament change, which prints several
+filaments on one tool and swaps them through M600 without sending a T. The fit
+check trusts `commanded_tools` only as helix_fitcheck.tools_judged says.
 
 Positions are the toolhead frame (what the machine moves to, gcode offsets
 applied). `mm` is filament length; `grams` comes only from a source that
@@ -118,6 +129,13 @@ FOOTPRINT_CELL_MM = 0.5
 PROGRESS_COMMANDS = frozenset((b"M600", b"M601", b"PAUSE", b"M0", b"M73",
                                b"SET_PRINT_STATS_INFO"))
 PAUSE_COMMANDS = frozenset((b"M600", b"M601", b"PAUSE", b"M0"))
+
+# Macros that select a tool without a T line: a file using one sends tool
+# changes its T numbers do not show. KTC_T<n> is matched by prefix.
+TOOL_SELECT_MACROS = frozenset((b"SELECT_TOOL", b"ACTIVATE_EXTRUDER", b"MMU_CHANGE_TOOL"))
+# OrcaSlicer's comment at a manual filament change, ";" + " MANUAL_TOOL_CHANGE "
+# + "T<n>" (GCodeWriter::toolchange_prefix()), compared upper-cased.
+MANUAL_CHANGE_MARKER = b"MANUAL_TOOL_CHANGE"
 
 # `;TYPE:` sections that are not the part (start gcode purge, wipe tower):
 # a generated thumbnail leaves them out, as the screen's preview does.
@@ -349,6 +367,16 @@ def merge_tools(used: Iterable[int], footer: Dict[str, List[Any]],
         entry["sources"] = sources
         out.append(entry)
     return out
+
+
+def _manual_change_tool(rest: bytes) -> Optional[int]:
+    """The tool after a manual change marker's tag: ` T1`, ` t1 ; change extruder`."""
+    if not rest[:1].isspace():
+        return None
+    word = rest.split(b";", 1)[0].split()
+    if not word or word[0][:1] not in (b"T", b"t") or not word[0][1:].isdigit():
+        return None
+    return int(word[0][1:])
 
 
 def tools_used(footer: Dict[str, List[Any]], scan_mm: Dict[int, float],
@@ -687,6 +715,8 @@ class AnalysisCollector(ScanObserver):
         self._known_z = False
         self.tool_mm = {}  # type: Dict[int, float]
         self.tools_seen = set()  # type: Set[int]
+        self.tool_select_macros = False
+        self.manual_change_tools = set()  # type: Set[int]
         self.max_hotend = None  # type: Optional[float]
         self.max_bed = None  # type: Optional[float]
         self.config = {}  # type: Dict[str, str]
@@ -792,6 +822,9 @@ class AnalysisCollector(ScanObserver):
             if self.initial_tool is None:
                 self.initial_tool = int(cmd[1:])
             return
+        if cmd in TOOL_SELECT_MACROS or (cmd[:5] == b"KTC_T" and cmd[5:].isdigit()):
+            self.tool_select_macros = True
+            return
         if cmd in (b"M104", b"M109", b"M140", b"M190", b"SET_HEATER_TEMPERATURE"):
             for name, target in state.heater_targets.items():
                 if name == "heater_bed":
@@ -836,6 +869,11 @@ class AnalysisCollector(ScanObserver):
             # unterminated, and this line is read as any other comment.
             self._thumb = None
         text = line[1:].lstrip()
+        if text.upper().startswith(MANUAL_CHANGE_MARKER):
+            tool = _manual_change_tool(text[len(MANUAL_CHANGE_MARKER):])
+            if tool is not None:
+                self.manual_change_tools.add(tool)
+                return
         if text.startswith(b"TYPE:"):
             self.feature = text[5:].strip().decode("utf-8", "replace") or None
             return
@@ -959,6 +997,9 @@ def analyze_file(
         "analyzed_at": time.time() if now is None else now,
         "slicer": collector.slicer,
         "tools": tools,
+        "commanded_tools": sorted(collector.tools_seen),
+        "manual_change_tools": sorted(collector.manual_change_tools),
+        "tool_select_macros": collector.tool_select_macros,
         "bounds": {
             "print": _box_out(collector.print_box),
             "travel": _box_out(collector.travel_box),
