@@ -137,22 +137,28 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Operations controls fit the card at each la
             helix::test::require_label_fits(ui_button_get_label(chip),
                                             std::string(s.what) + " " + name);
         }
-        // Extrude and Retract take what the chips leave: their labels stay whole,
-        // and an icon shows only where it fits beside the label.
-        if (s.icons) {
-            for (const char* name : {"btn_extrude", "btn_retract"}) {
-                lv_obj_t* btn = require_named(card, name);
-                helix::test::require_label_fits(ui_button_get_label(btn),
-                                                std::string(s.what) + " " + name);
-                lv_obj_t* icon = ui_button_get_icon(btn);
-                if (!lv_obj_is_hidden(icon)) {
-                    lv_area_t ia;
-                    lv_area_t la;
-                    lv_obj_get_coords(icon, &ia);
-                    lv_obj_get_coords(ui_button_get_label(btn), &la);
-                    CHECK(ia.x2 < la.x1);
-                }
+        // Extrude and Retract take what the chips leave and keep their arrows;
+        // the label shows only where it fits beside the arrow.
+        for (const char* name : {"btn_extrude", "btn_retract"}) {
+            lv_obj_t* btn = require_named(card, name);
+            INFO(name);
+            lv_obj_t* icon = ui_button_get_icon(btn);
+            REQUIRE_FALSE(lv_obj_is_hidden(icon));
+            lv_obj_t* label = ui_button_get_label(btn);
+            if (!lv_obj_is_hidden(label)) {
+                helix::test::require_label_fits(label, std::string(s.what) + " " + name);
+                lv_area_t ia;
+                lv_area_t la;
+                lv_obj_get_coords(icon, &ia);
+                lv_obj_get_coords(label, &la);
+                CHECK(ia.x2 < la.x1);
             }
+            lv_area_t ba;
+            lv_obj_get_coords(btn, &ba);
+            lv_area_t ic;
+            lv_obj_get_coords(icon, &ic);
+            CHECK(ic.x1 >= ba.x1);
+            CHECK(ic.x2 <= ba.x2);
         }
         lv_obj_delete(card);
     }
