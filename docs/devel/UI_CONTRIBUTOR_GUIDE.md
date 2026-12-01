@@ -449,6 +449,11 @@ Variants: `primary`, `secondary`, `danger`, `success`, `warning`, `tertiary`, `g
 A button with an icon and a label can restack icon-over-label where a row of them runs out
 of width: `stacked_if_bp_lte="N"` on the breakpoint, or `stacked_subject` + `stacked_if_eq`
 on any int subject (a `<subject_expr>` for conditions like orientation and tier together).
+`icon_fit="auto"` is the measured alternative to stacking for short buttons: the icon sits
+beside the label while the button's width holds both, and the button shows the label alone
+otherwise. Give the button `width="0"` with `flex_grow` so its share does not depend on the
+icon; the label's width is its minimum. The op-state glyph, check and spinner follow the same
+decision.
 The full attribute table is in [LVGL9_XML_GUIDE.md](LVGL9_XML_GUIDE.md) under `ui_button`.
 
 **Stop buttons.** A control that ends a running operation with an emergency stop (`M112` plus `FIRMWARE_RESTART`) reads "Stop", carries `icon="alert_octagon"` and `variant="danger"`: `<ui_button icon="alert_octagon" text="Stop" variant="danger"/>`. Do not label it "Abort" or "Cancel" (it cannot cancel cleanly) and do not use the `close` icon. Examples: `ui_xml/input_shaper_panel.xml#btn_abort`, `ui_xml/calibration_pid_panel.xml#btn_abort`, `ui_xml/calibration_tool_offset_panel.xml#tool_cal_stop_btn`, `ui_xml/wizard_input_shaper.xml#cancel_calibration_btn`, `ui_xml/panel_belt_tension.xml#btn_stop`.

@@ -1588,6 +1588,9 @@
         "label_hidden_cond": {
           "type": "string"
         },
+        "icon_fit": {
+          "type": "string"
+        },
         "icon_hidden_subject": {
           "type": "string"
         },

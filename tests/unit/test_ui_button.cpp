@@ -467,6 +467,59 @@ TEST_CASE_METHOD(UiButtonTestFixture, "ui_button op state keeps a hidden icon hi
     lv_subject_deinit(&op_subject);
 }
 
+TEST_CASE_METHOD(UiButtonTestFixture, "ui_button icon_fit auto shows the icon only where it fits",
+                 "[ui_button][xml][icon_fit][quick]") {
+    lv_subject_t op_subject;
+    lv_subject_init_int(&op_subject, 0);
+    lv_xml_register_subject(nullptr, "test_op_fit_subject", &op_subject);
+
+    const char* attrs[] = {"width",    "300",      "text", "Unload",        "icon",
+                           "arrow_up", "icon_fit", "auto", "bind_op_state", "test_op_fit_subject",
+                           nullptr};
+    lv_obj_t* btn = create_button(attrs);
+    REQUIRE(btn != nullptr);
+    process_lvgl(10);
+    lv_obj_update_layout(btn);
+    lv_obj_t* icon = ui_button_get_icon(btn);
+    REQUIRE(icon != nullptr);
+
+    // Wide: the icon sits beside the label.
+    REQUIRE_FALSE(lv_obj_has_flag(icon, LV_OBJ_FLAG_HIDDEN));
+
+    // Narrower than icon + label but still wide enough for the label alone:
+    // label only, and the label is not clipped.
+    lv_obj_t* label = nullptr;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(btn); ++i) {
+        if (lv_obj_check_type(lv_obj_get_child(btn, i), &lv_label_class) &&
+            lv_obj_get_child(btn, i) != icon) {
+            label = lv_obj_get_child(btn, i);
+        }
+    }
+    REQUIRE(label != nullptr);
+    const int32_t label_w = lv_obj_get_self_width(label);
+    lv_obj_set_width(btn, label_w + 8);
+    process_lvgl(10);
+    lv_obj_update_layout(btn);
+    REQUIRE(lv_obj_has_flag(icon, LV_OBJ_FLAG_HIDDEN));
+
+    // The op state does not bring a non-fitting icon back.
+    for (int state : {1, 2, 0}) {
+        lv_subject_set_int(&op_subject, state);
+        process_lvgl(10);
+        lv_obj_update_layout(btn);
+        REQUIRE(lv_obj_has_flag(icon, LV_OBJ_FLAG_HIDDEN));
+    }
+
+    // Widening again restores it.
+    lv_obj_set_width(btn, 300);
+    process_lvgl(10);
+    lv_obj_update_layout(btn);
+    REQUIRE_FALSE(lv_obj_has_flag(icon, LV_OBJ_FLAG_HIDDEN));
+
+    lv_obj_delete(btn);
+    process_lvgl(5);
+}
+
 TEST_CASE_METHOD(UiButtonTestFixture,
                  "ui_button without bind_op_state has no spinner and behaves normally",
                  "[ui_button][xml][op_state][quick]") {
