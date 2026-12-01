@@ -99,10 +99,8 @@ void SaverCanvas::finish_layer(lv_layer_t* layer) {
     // scene step changes a few patches of it. Suppressing invalidation around
     // lv_canvas_finish_layer() is no substitute: the display's enable count is shared, and while
     // it is above 1 a single disable leaves invalidation on.
-    if (layer->draw_task_head) {
+    if (layer->draw_task_head)
         drain_layer(layer, lv_obj_get_display(canvas_));
-        lv_draw_unit_send_event(nullptr, LV_EVENT_SCREEN_LOAD_START, layer);
-    }
     lv_draw_unit_send_event(nullptr, LV_EVENT_CHILD_DELETED, layer);
 
     invalidate(layer_dirty_);

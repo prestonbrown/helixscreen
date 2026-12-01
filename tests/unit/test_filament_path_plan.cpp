@@ -2659,6 +2659,10 @@ TEST_CASE_METHOD(LVGLTestFixture,
         render(*this, w);
         CHECK(d->hub_meter_shear.builds() == built + 1);
         CHECK(d->hub_label_shear.builds() == label_built);
+        // A canvas giving up its buffer gives up the sheared pieces' with it.
+        layered_release_buffer(get_data(w));
+        CHECK(d->hub_meter_shear.image() == nullptr);
+        CHECK(d->hub_label_shear.image() == nullptr);
     }
 
     static PathPlan plan;

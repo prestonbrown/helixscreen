@@ -8,9 +8,10 @@
 
 namespace helix::ui {
 
-/// Dispatches every draw task @p layer holds on @p display and waits until each has landed in
-/// its buffer. The body of lv_canvas_finish_layer() without its invalidation: a caller that
-/// draws outside the render pass owns what, if anything, it invalidates.
+/// Dispatches every draw task @p layer holds on @p display, waits until each has landed in its
+/// buffer, and has a GPU draw unit read its result back there. The body of
+/// lv_canvas_finish_layer() without its invalidation: a caller that draws outside the render
+/// pass owns what, if anything, it invalidates.
 void drain_layer(lv_layer_t* layer, lv_display_t* display);
 
 /// Paints into @p area of @p layer, whose top-left is the buffer's (0, 0).

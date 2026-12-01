@@ -233,6 +233,9 @@ void layered_release_buffer(FilamentPathData* data) {
     if (ls.overlay_canvas)
         lv_canvas_set_draw_buf(ls.overlay_canvas, empty_canvas_buf());
     layered_destroy_buffers(data);
+    // The hub face's sheared pieces are painted again with the canvas.
+    data->hub_label_shear.release();
+    data->hub_meter_shear.release();
     ls.canvas_w = 0;
     ls.canvas_h = 0;
     ls.overlay_dirty = true;
