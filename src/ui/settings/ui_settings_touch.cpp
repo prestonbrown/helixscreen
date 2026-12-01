@@ -55,6 +55,13 @@ void TouchSettingsOverlay::init_subjects() {
     });
 }
 
+void apply_page_scroll_buttons(bool on) {
+    DisplaySettingsManager::instance().set_page_scroll_buttons(on);
+    // The toggle is the authoritative user-toggle signal; a subject observer cannot
+    // be used (see PageScrollAutoInject::init).
+    helix::ui::PageScrollAutoInject::instance().on_setting_toggled(on);
+}
+
 void TouchSettingsOverlay::register_callbacks() {
     using helix::ui::event_checked;
     using helix::ui::event_selected;
@@ -108,13 +115,7 @@ void TouchSettingsOverlay::register_callbacks() {
              DisplaySettingsManager::instance().set_keep_navbar_visible(event_checked(e));
          }},
         {"on_page_scroll_buttons_changed",
-         [](lv_event_t* e) {
-             bool on = event_checked(e);
-             DisplaySettingsManager::instance().set_page_scroll_buttons(on);
-             // The callback is the authoritative user-toggle signal; a subject observer
-             // cannot be used (see PageScrollAutoInject::init).
-             helix::ui::PageScrollAutoInject::instance().on_setting_toggled(on);
-         }},
+         [](lv_event_t* e) { apply_page_scroll_buttons(event_checked(e)); }},
     });
 }
 

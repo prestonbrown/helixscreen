@@ -23,6 +23,7 @@
 #include "remote_screen_webcam.h"
 #include "screen_secrets.h"
 #include "web_setup_layout.h"
+#include "web_setup_settings.h"
 
 #include <spdlog/spdlog.h>
 
@@ -62,6 +63,20 @@ web_setup::ScreenGeometry web_setup_screen_geometry() {
     }
     g.nav_w = nav::side_navbar_width();
     return g;
+}
+
+std::unique_ptr<web_setup::SettingsEndpoint> make_web_settings() {
+    web_setup::SettingsEndpoint::Env env;
+    env.rows = &web_setup::web_settings();
+    env.read_xml = [](const std::string& stem) -> std::optional<std::string> {
+        std::ifstream in(asset_path("ui_xml/" + stem + ".xml"), std::ios::binary);
+        if (!in) {
+            return std::nullopt;
+        }
+        return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    };
+    env.translate = [](const std::string& s) { return std::string(lv_tr(s.c_str())); };
+    return std::make_unique<web_setup::SettingsEndpoint>(std::move(env));
 }
 
 std::unique_ptr<web_setup::LayoutEndpoint> make_web_setup() {
@@ -238,6 +253,9 @@ void RemoteScreenService::apply_server() {
     if (!web_setup_) {
         web_setup_ = make_web_setup();
     }
+    if (!web_settings_) {
+        web_settings_ = make_web_settings();
+    }
 
     ScreenServerConfig cfg;
     cfg.bind_host = lan_mode ? "0.0.0.0" : "127.0.0.1";
@@ -359,7 +377,12 @@ SetupReply RemoteScreenService::run_web_setup(SetupRoute route, const std::strin
         }
         auto& self = RemoteScreenService::instance();
         SetupReply reply{503, {}};
-        if (self.serving_.load() && self.web_setup_) {
+        const bool settings_route = route == SetupRoute::GetSettings ||
+                                    route == SetupRoute::ApplySettings ||
+                                    route == SetupRoute::RevertSettings;
+        if (self.serving_.load() && settings_route && self.web_settings_) {
+            reply = self.web_settings_->handle(route, body);
+        } else if (self.serving_.load() && !settings_route && self.web_setup_) {
             reply = self.web_setup_->handle(route, body);
         }
         handoff->finish(std::move(reply));

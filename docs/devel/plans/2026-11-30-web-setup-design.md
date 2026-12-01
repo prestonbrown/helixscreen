@@ -303,6 +303,16 @@ validated.
   the screen server's housekeeping tick once that clears, and is dropped if the
   touchscreen editor opened meanwhile or the server stops.
 - Page layout and styling, within the existing screen page's look.
+- Phase 2 table: `include/web_setup_settings.h` (`web_settings()`, `excluded_settings()`). A row
+  names its page and its XML row (`row_file`, `row`) instead of copying the strings: label,
+  description, a slider's min/max/step and a dropdown's options are read from that XML row at
+  request time and translated with `lv_tr`, so they cannot drift from the touchscreen. Options
+  the device builds in C++ (language) come from the same function its dropdown calls. The
+  second coverage test therefore checks each row resolves in its XML (and that the page
+  includes the row's component), not a copied label. Rows outside `PersistedSettings` use their
+  config path as the key: `/dark_mode`, `/display/animations_enabled`, `/display/sleep_sec`,
+  `/language`, `/log_level`. Settings whose page row shows only in some states (sound on a
+  screen without a speaker, the clock face for the analog saver) are offered regardless.
 
 ## Open
 

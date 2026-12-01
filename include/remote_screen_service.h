@@ -20,7 +20,8 @@ class RemoteScreenManager;
 class ScreenFrameStore;
 namespace web_setup {
 class LayoutEndpoint;
-}
+class SettingsEndpoint;
+} // namespace web_setup
 
 /// The firmware already runs a screen server of its own (a platform hook exported
 /// HELIX_REMOTE_SCREEN=firmware, or set up the fb0 mirror it serves from).
@@ -91,6 +92,8 @@ class RemoteScreenService {
     std::shared_ptr<PairingStore> pairing_;
     /// Web Setup's layout routes; UI thread only.
     std::unique_ptr<web_setup::LayoutEndpoint> web_setup_;
+    /// Web Setup's settings routes; UI thread only.
+    std::unique_ptr<web_setup::SettingsEndpoint> web_settings_;
     TouchSession touch_session_;
     /// Read by HTTP handlers; false before the server stops so a waiting touch returns.
     std::atomic<bool> serving_{false};

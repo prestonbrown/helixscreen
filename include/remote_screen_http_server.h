@@ -23,7 +23,14 @@ struct SnapshotRateCap;
 constexpr const char* kViewerPageParam = "viewer";
 
 /// The Web Setup API routes the server hands to the app (ScreenServerHooks::web_setup).
-enum class SetupRoute { GetLayout, ApplyLayout, RevertLayout };
+enum class SetupRoute {
+    GetLayout,
+    ApplyLayout,
+    RevertLayout,
+    GetSettings,
+    ApplySettings,
+    RevertSettings
+};
 
 /// A Web Setup API answer: the HTTP status and, when not empty, a JSON body.
 struct SetupReply {

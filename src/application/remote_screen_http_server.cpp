@@ -252,9 +252,12 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
         return serve_file(resp, cfg_.setup_dir + "/index.html",
                           web_setup::static_content_type("index.html"), "no-cache");
     });
-    // One path segment: a name with a '/' never reaches this route.
+    // One path segment: a name with a '/' never reaches this route. It also matches
+    // "/setup/" (an empty name), and libhv keeps routes in an unordered map, so which
+    // of the two answers depends on hashing: both serve the index.
     impl->router.GET("/setup/:file", [this](HttpRequest* req, HttpResponse* resp) {
-        const std::string name = req->GetParam("file");
+        const std::string param = req->GetParam("file");
+        const std::string name = param.empty() ? "index.html" : param;
         const char* type = web_setup::static_content_type(name);
         if (!type) {
             resp->content_type = TEXT_PLAIN;
@@ -276,6 +279,15 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
     });
     impl->router.POST("/setup/api/layout/revert", [this](HttpRequest* req, HttpResponse* resp) {
         return setup_api(req, resp, SetupRoute::RevertLayout);
+    });
+    impl->router.GET("/setup/api/settings", [this](HttpRequest* req, HttpResponse* resp) {
+        return setup_api(req, resp, SetupRoute::GetSettings);
+    });
+    impl->router.POST("/setup/api/settings", [this](HttpRequest* req, HttpResponse* resp) {
+        return setup_api(req, resp, SetupRoute::ApplySettings);
+    });
+    impl->router.POST("/setup/api/settings/revert", [this](HttpRequest* req, HttpResponse* resp) {
+        return setup_api(req, resp, SetupRoute::RevertSettings);
     });
 
     impl->server.registerHttpService(&impl->router);
@@ -379,7 +391,7 @@ int ScreenHttpServer::setup_api(HttpRequest* req, HttpResponse* resp, SetupRoute
     if (!request_paired(req)) {
         return static_cast<int>(HTTP_STATUS_UNAUTHORIZED);
     }
-    if (route != SetupRoute::GetLayout) {
+    if (route != SetupRoute::GetLayout && route != SetupRoute::GetSettings) {
         // touch's cross-site rules; Web Setup is not remote control, so control is
         // not asked for (true).
         const TouchGate gate =

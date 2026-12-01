@@ -391,6 +391,8 @@ SetupReply LayoutEndpoint::handle(SetupRoute route, const std::string& body) {
     }
     case SetupRoute::RevertLayout:
         return submit({OpKind::Revert, std::nullopt, {}});
+    default:
+        break;
     }
     return {404, {}};
 }

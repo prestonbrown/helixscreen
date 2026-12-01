@@ -110,6 +110,14 @@ void apply_plr_mesh_include(bool add) {
 
 } // namespace
 
+void apply_filament_auto_cooldown(bool enabled) {
+    SettingsManager::instance().set_filament_auto_cooldown(enabled);
+    // Turning it off mid-countdown takes effect now, not when the countdown ends.
+    if (!enabled) {
+        PostOpCooldownManager::instance().cancel();
+    }
+}
+
 void PrintingSettingsOverlay::register_callbacks() {
     // The Toolhead row's description binds this overlay's summary subject, which has
     // to exist before the page's XML does.
@@ -157,14 +165,7 @@ void PrintingSettingsOverlay::register_callbacks() {
              SafetySettingsManager::instance().set_allow_cold_extrude(event_checked(e));
          }},
         {"on_filament_auto_cooldown_changed",
-         [](lv_event_t* e) {
-             const bool enabled = event_checked(e);
-             SettingsManager::instance().set_filament_auto_cooldown(enabled);
-             // Turning it off mid-countdown takes effect now, not when the countdown ends.
-             if (!enabled) {
-                 PostOpCooldownManager::instance().cancel();
-             }
-         }},
+         [](lv_event_t* e) { apply_filament_auto_cooldown(event_checked(e)); }},
         {"on_material_presets_heat_bed_and_chamber_changed",
          [](lv_event_t* e) {
              SettingsManager::instance().set_material_presets_heat_bed_and_chamber(

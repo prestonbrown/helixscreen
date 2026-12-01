@@ -31,6 +31,10 @@
 
 namespace helix::settings {
 
+/// The cool-after-filament-ops setting as the Printing page sets it: stored, and a
+/// countdown already running is cancelled when it turns off. Main thread.
+void apply_filament_auto_cooldown(bool enabled);
+
 /**
  * @class PrintingSettingsOverlay
  * @brief Overlay for configuring printing-related settings

@@ -22,6 +22,10 @@
 
 namespace helix::settings {
 
+/// The scroll-buttons setting as the Touch page sets it: stored, and the buttons
+/// added to or removed from lists already on screen. Main thread.
+void apply_page_scroll_buttons(bool on);
+
 class TouchSettingsOverlay : public OverlayBase {
   public:
     ~TouchSettingsOverlay() override;

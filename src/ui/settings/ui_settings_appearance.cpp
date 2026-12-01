@@ -69,6 +69,11 @@ void AppearanceSettingsOverlay::init_subjects() {
     UI_MANAGED_SUBJECT_INT(theme_explorer_picked_subject_, 0, "theme_explorer_picked", subjects_);
 }
 
+void apply_dark_mode(bool enabled) {
+    DisplaySettingsManager::instance().set_dark_mode(enabled);
+    theme_manager_apply_theme(theme_manager_get_active_theme(), enabled);
+}
+
 void AppearanceSettingsOverlay::register_callbacks() {
     register_xml_callbacks({
         {"on_animations_changed",
@@ -79,12 +84,7 @@ void AppearanceSettingsOverlay::register_callbacks() {
          [](lv_event_t* e) {
              DisplaySettingsManager::instance().set_glass_effects(event_checked(e));
          }},
-        {"on_dark_mode_changed",
-         [](lv_event_t* e) {
-             bool enabled = event_checked(e);
-             DisplaySettingsManager::instance().set_dark_mode(enabled);
-             theme_manager_apply_theme(theme_manager_get_active_theme(), enabled);
-         }},
+        {"on_dark_mode_changed", [](lv_event_t* e) { apply_dark_mode(event_checked(e)); }},
         {"on_widget_labels_changed",
          [](lv_event_t* e) {
              SettingsManager::instance().set_show_widget_labels(event_checked(e));
