@@ -420,6 +420,66 @@ void place_env_pill_beside_spools(lv_obj_t* pill, lv_obj_t* container,
     lv_obj_set_style_translate_y(pill, top - a.y1, LV_PART_MAIN);
 }
 
+/// What a pill's row watches for: while `container` is set the pill stands beside the spools
+/// (a unit drawn without a box), and `placed` says it already does. One per row, freed with it.
+struct EnvPillWatch {
+    lv_obj_t* container = nullptr;
+    bool placed = false;
+};
+
+/// The pill's binding unhides it after the layout that skipped it: that lays its row out again,
+/// which is when it takes its place. Placing sets the pill's size, which lays the row out once
+/// more; `placed` ends that.
+void env_pill_row_laid_out_cb(lv_event_t* e) {
+    auto* watch = static_cast<EnvPillWatch*>(lv_event_get_user_data(e));
+    lv_obj_t* row = lv_event_get_current_target_obj(e);
+    lv_obj_t* pill = lv_obj_find_by_name(row, "env_indicator");
+    lv_obj_t* grid =
+        watch->container ? lv_obj_find_by_name(watch->container, "slot_grid") : nullptr;
+    if (!pill || !grid)
+        return;
+    if (lv_obj_has_flag(pill, LV_OBJ_FLAG_HIDDEN)) {
+        watch->placed = false;
+        return;
+    }
+    if (watch->placed)
+        return;
+    lv_obj_t* slots[kAmsDetailMaxSlots] = {};
+    const int n = std::min<int>(lv_obj_get_child_count(grid), kAmsDetailMaxSlots);
+    for (int i = 0; i < n; ++i)
+        slots[i] = lv_obj_get_child(grid, i);
+    watch->placed = true;
+    place_env_pill_beside_spools(pill, watch->container, slots, n);
+}
+
+void env_pill_row_deleted_cb(lv_event_t* e) {
+    delete static_cast<EnvPillWatch*>(lv_event_get_user_data(e));
+}
+
+/// The watch on @p row, made on first use.
+EnvPillWatch* env_pill_watch(lv_obj_t* row) {
+    const uint32_t count = lv_obj_get_event_count(row);
+    for (uint32_t i = 0; i < count; ++i) {
+        lv_event_dsc_t* dsc = lv_obj_get_event_dsc(row, i);
+        if (lv_event_dsc_get_cb(dsc) == env_pill_row_laid_out_cb)
+            return static_cast<EnvPillWatch*>(lv_event_dsc_get_user_data(dsc));
+    }
+    auto* watch = new EnvPillWatch;
+    lv_obj_add_event_cb(row, env_pill_row_laid_out_cb, LV_EVENT_LAYOUT_CHANGED, watch);
+    lv_obj_add_event_cb(row, env_pill_row_deleted_cb, LV_EVENT_DELETE, watch);
+    return watch;
+}
+
+/// Points the pill's row at @p container (null: the unit has a box, which places the pill).
+void watch_env_pill(lv_obj_t* pill, lv_obj_t* container) {
+    lv_obj_t* row = pill ? lv_obj_get_parent(pill) : nullptr;
+    if (!row)
+        return;
+    EnvPillWatch* watch = env_pill_watch(row);
+    watch->container = container;
+    watch->placed = container && !lv_obj_has_flag(pill, LV_OBJ_FLAG_HIDDEN);
+}
+
 } // namespace
 
 AmsDetailWidgets ams_detail_find_widgets(lv_obj_t* root) {
@@ -707,9 +767,11 @@ void ams_detail_update_tray(AmsDetailWidgets& w, lv_obj_t* const slot_widgets[],
         show_lane_humidity(slot_widgets, n, unit_lid_mode(unit_index));
         lv_obj_update_layout(container);
         place_env_pill_beside_spools(w.env_indicator, container, slot_widgets, n);
+        watch_env_pill(w.env_indicator, container);
         return;
     }
     lv_obj_remove_flag(w.slot_tray, LV_OBJ_FLAG_HIDDEN);
+    watch_env_pill(w.env_indicator, nullptr);
 
     // Attach draw callbacks once per object instance. This function runs on every
     // panel rebuild, so remove-then-add is what keeps it idempotent:

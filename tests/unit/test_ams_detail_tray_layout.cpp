@@ -541,6 +541,68 @@ TEST_CASE_METHOD(AmsTrayPanelFixture, "AMS flat spool style: the readout stands 
 }
 
 TEST_CASE_METHOD(AmsTrayPanelFixture,
+                 "AMS flat spool style: a readout that appears later stands beside the spools",
+                 "[ams][tray][ui_integration]") {
+    flat_ = true;
+    build("off");
+    lv_obj_t* pill = lv_obj_find_by_name(panel_obj_, "env_indicator");
+    REQUIRE(pill != nullptr);
+    REQUIRE(lv_obj_has_flag(pill, LV_OBJ_FLAG_HIDDEN));
+
+    // The sensors report after the layout: the binding unhides the pill, nothing resizes.
+    lv_subject_t* visible = lv_xml_get_subject(nullptr, "ams_env_ind_detail_visible");
+    REQUIRE(visible != nullptr);
+    lv_subject_set_int(visible, 1);
+    process_lvgl(20);
+    lv_obj_update_layout(test_screen());
+    REQUIRE_FALSE(lv_obj_has_flag(pill, LV_OBJ_FLAG_HIDDEN));
+
+    lv_area_t pa, sa;
+    lv_obj_get_coords(pill, &pa);
+    lv_obj_get_coords(lv_obj_find_by_name(slot(0), "spool_graphic"), &sa);
+    CAPTURE(pa.y1, pa.y2, sa.y1, sa.y2);
+    CHECK(std::abs(pa.y1 - sa.y1) <= 1);
+    CHECK(std::abs(pa.y2 - sa.y2) <= 1);
+}
+
+TEST_CASE_METHOD(AmsTrayPanelFixture,
+                 "AMS spool style flat to 3D: the box keeps the pill when it hides and shows again",
+                 "[ams][tray][ui_integration]") {
+    flat_ = true;
+    build("passive");
+    lv_obj_t* pill = lv_obj_find_by_name(panel_obj_, "env_indicator");
+    REQUIRE(pill != nullptr);
+
+    // The same tree is laid out again with a box, as after a printer switch.
+    helix::Config::get_instance()->set<std::string>("/ams/spool_style", "3d");
+    AmsDetailWidgets widgets = ams_detail_find_widgets(panel_obj_);
+    lv_obj_t* slots[4];
+    for (int i = 0; i < 4; ++i)
+        slots[i] = slot(i);
+    ams_detail_update_tray(widgets, slots, 4, -1);
+    process_lvgl(20);
+    lv_obj_update_layout(test_screen());
+    REQUIRE_FALSE(lv_obj_has_flag(pill, LV_OBJ_FLAG_HIDDEN));
+    REQUIRE(helix::ui::ams_detail_tray_geometry(box_, lid_, lid_h_, half_));
+    lv_area_t before, after;
+    lv_obj_get_coords(pill, &before);
+
+    lv_subject_t* visible = lv_xml_get_subject(nullptr, "ams_env_ind_detail_visible");
+    REQUIRE(visible != nullptr);
+    lv_subject_set_int(visible, 0);
+    process_lvgl(20);
+    lv_obj_update_layout(test_screen());
+    lv_subject_set_int(visible, 1);
+    process_lvgl(20);
+    lv_obj_update_layout(test_screen());
+    REQUIRE_FALSE(lv_obj_has_flag(pill, LV_OBJ_FLAG_HIDDEN));
+    lv_obj_get_coords(pill, &after);
+    CAPTURE(before.y1, before.y2, after.y1, after.y2);
+    CHECK(after.y1 == before.y1);
+    CHECK(after.y2 == before.y2);
+}
+
+TEST_CASE_METHOD(AmsTrayPanelFixture,
                  "AMS tool changer: every lane's number badge stays inside its row",
                  "[ams][tray][ui_integration]") {
     // Without a tray the badges keep the spool container's corner, which is

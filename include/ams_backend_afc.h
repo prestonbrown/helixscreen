@@ -93,6 +93,7 @@ struct AfcLaneSensors {
     std::string filament_status;     ///< In Tool / Ready / Prep / Not Ready
     std::string filament_status_led; ///< Hex colour AFC drives the lane's status LED to
     std::string endstops;            ///< Comma-separated homing endstops configured on the lane
+    std::string status;              ///< AFC's lane status word ("Loaded", "Ejecting", ...)
     float dist_hub = 0.0f;           ///< Lane extruder's distance from the hub
 };
 

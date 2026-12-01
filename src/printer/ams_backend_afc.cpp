@@ -555,6 +555,16 @@ AmsSystemInfo AmsBackendAfc::get_system_info() const {
         ams_action_is_busy(info.action)) {
         info.operation_working_slot = slots_.index_of(active_load_lane_);
     }
+    // An eject AFC runs on its own (LANE_UNLOAD from the console) names its lane only in that
+    // lane's status: that is the lane the operation works, not the one in the toolhead.
+    if (info.operation_working_slot < 0 && ams_action_is_busy(info.action)) {
+        for (const auto& [lane, sensors] : lane_sensors_) {
+            if (sensors.status == "Ejecting") {
+                info.operation_working_slot = slots_.index_of(lane);
+                break;
+            }
+        }
+    }
 
     return info;
 }
@@ -2661,6 +2671,9 @@ void AmsBackendAfc::parse_afc_stepper(int slot_index, const std::string& lane_na
     }
     if (auto v = ams::read_field<float>(data, "dist_hub")) {
         sensors.dist_hub = *v;
+    }
+    if (auto v = ams::read_field<std::string>(data, "status")) {
+        sensors.status = std::move(*v);
     }
     // `lane`: the lane's 1-based position in its unit, the ACE slot an ACE lane draws from.
     if (auto v = ams::read_integer_field(data, "lane")) {
