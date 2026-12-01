@@ -3233,6 +3233,7 @@ translations:
   Name, image and model: Nome, imagem e modelo
   'Name:': 'Nome:'
   Named actions in the LED Controls widget. Not shown under LED selection.: Ações nomeadas no widget Controles LED. Não aparecem na seleção de LED.
+  Needed for Web Setup, and for control when required: 'Necessário para o Web Setup e para o controle quando exigido'
   ? Naming the part fan lets MPC account for its cooling. Klipper restarts, then this heater is calibrated. That takes several minutes at temperature.
   : 'Indicar a ventoinha da peça permite que o MPC considere o seu arrefecimento. O Klipper reinicia e depois este aquecedor é calibrado. Demora vários minutos em temperatura.'
   Needs attention: Requer atenção

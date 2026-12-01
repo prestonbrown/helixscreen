@@ -38,7 +38,8 @@
         <lv_obj name="container_remote_pairing" width="100%" style_pad_all="0" scrollable="false" flex_flow="column">
           <bind_flag_if cond="settings_remote_screen_enabled eq 0" flag="hidden"/>
           <setting_info_row name="row_remote_pair_code"
-                            label="Pairing Code" icon="link" bind_value="remote_screen_pair_code"/>
+                            label="Pairing Code" icon="link" bind_value="remote_screen_pair_code"
+                            description="Needed for Web Setup, and for control when required"/>
           <setting_action_row name="row_remote_forget"
                               label="Forget Paired Browsers" icon="close_circle"
                               description="Every browser needs a new code to control this screen"

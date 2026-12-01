@@ -3297,6 +3297,7 @@ translations:
   Name, image and model: Имя, изображение и модель
   'Name:': 'Имя:'
   Named actions in the LED Controls widget. Not shown under LED selection.: Именованные действия в виджете «Управление LED». Не отображаются в разделе «Выбор LED».
+  Needed for Web Setup, and for control when required: 'Нужен для Web Setup, а также для управления, если он требуется'
   ? Naming the part fan lets MPC account for its cooling. Klipper restarts, then this heater is calibrated. That takes several minutes at temperature.
   : 'Указание вентилятора детали позволяет MPC учитывать его охлаждение. Klipper перезапустится, затем этот нагреватель будет откалиброван. Это займёт несколько минут при рабочей температуре.'
   Needs attention: Требует внимания

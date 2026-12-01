@@ -3213,6 +3213,7 @@ translations:
   Name, image and model: ''
   'Name:': ''
   Named actions in the LED Controls widget. Not shown under LED selection.: ''
+  Needed for Web Setup, and for control when required: ''
   ? Naming the part fan lets MPC account for its cooling. Klipper restarts, then this heater is calibrated. That takes several minutes at temperature.
   : ''
   Needs attention: ''
