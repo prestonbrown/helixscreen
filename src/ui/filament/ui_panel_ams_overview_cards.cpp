@@ -552,15 +552,6 @@ void AmsOverviewPanel::create_unit_cards(const AmsSystemInfo& info, helix::ui::L
             } else {
                 // required-names: ams_unit_tile
                 uc.bars_container = helix::ui::find_required(uc.card, "bars_container", get_name());
-                // A unit of toolheads draws the configured head over a strip of its bars.
-                if (unit.topology == PathTopology::PARALLEL && uc.bars_container) {
-                    // required-names: ams_unit_tile
-                    if (lv_obj_t* head = helix::ui::find_required(uc.card, "tile_head", get_name()))
-                        lv_obj_set_hidden(head, false); // DECLARATIVE_OK: per-unit topology
-                    // DECLARATIVE_OK: per-unit topology; the bars take the strip under the head
-                    lv_obj_set_height(uc.bars_container, lv_pct(35));
-                    lv_obj_set_align(uc.bars_container, LV_ALIGN_BOTTOM_MID);
-                }
             }
         } else {
             // required-names: ams_unit_card

@@ -400,6 +400,31 @@ TEST_CASE_METHOD(UnitTypePanel, "unit type: the overview and its unit page draw 
     CHECK(tile_drawing(0) == first);
 }
 
+TEST_CASE_METHOD(UnitTypePanel, "overview: a toolchanger unit with no art shows lane bars, no head",
+                 "[ams][ui_integration][htlf]") {
+    auto mock = std::make_unique<AmsBackendMock>(4);
+    mock->set_htlf_toolchanger_mode(true);
+    install(std::move(mock));
+    open();
+
+    const auto tiles = AmsPanelTestAccess::unit_cards(overview());
+    const auto units = AmsPanelTestAccess::unit_card_units(overview());
+    lv_obj_t* tools = nullptr;
+    for (size_t i = 0; i < tiles.size(); ++i) {
+        if (units[i] == 1)
+            tools = tiles[i];
+    }
+    REQUIRE(tools != nullptr);
+    REQUIRE(drawn_id(lv_obj_find_by_name(tools, "unit_art")).empty());
+
+    // The heads are drawn once, in the tool row below the units.
+    lv_obj_t* head = lv_obj_find_by_name(tools, "tile_head");
+    CHECK((head == nullptr || lv_obj_is_hidden(head)));
+    lv_obj_t* bars = lv_obj_find_by_name(tools, "bars_container");
+    REQUIRE(bars != nullptr);
+    CHECK(lv_obj_get_child_count(bars) > 0);
+}
+
 TEST_CASE_METHOD(UnitTypePanel, "unit type: the detail page draws the pick",
                  "[ams][unit-type][ui_integration]") {
     install(false);
