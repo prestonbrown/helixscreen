@@ -1113,6 +1113,14 @@ enum class ZoneDryingState : int {
 
 } // namespace printer
 
+/// Filament a unit moves along a lane on its own, with no load or unload of the toolhead
+/// running: staging fed from the spool toward the hub, or an eject or rewind back to it.
+enum class LaneMotion : uint8_t {
+    None = 0,
+    TowardHub = 1,  ///< fed from the spool toward the hub inlet
+    TowardUnit = 2, ///< drawn back from the hub toward the spool
+};
+
 /**
  * @brief Information about a single slot/lane
  *
@@ -1123,6 +1131,9 @@ struct SlotInfo {
     int slot_index = -1;   ///< Slot/lane number (0-based within unit)
     int global_index = -1; ///< Global index across all units
     SlotStatus status = SlotStatus::UNKNOWN;
+    /// Filament the unit is moving along this lane on its own (LaneMotion), whatever the
+    /// toolhead is doing. Sensors still say how far the lane is filled.
+    LaneMotion motion = LaneMotion::None;
 
     // Filament information
     std::string color_name;                    ///< Named color (e.g., "Red", "Blue")

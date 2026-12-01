@@ -550,6 +550,16 @@ AmsSystemInfo AmsBackendAfc::get_system_info() const {
         ams_action_is_busy(info.action)) {
         info.operation_working_slot = slots_.index_of(active_load_lane_);
     }
+    // An eject AFC runs on its own (LANE_UNLOAD from the console) names its lane only in that
+    // lane's status: that is the lane the operation works, not the one in the toolhead.
+    if (info.operation_working_slot < 0 && ams_action_is_busy(info.action)) {
+        for (const auto& [lane, sensors] : lane_sensors_) {
+            if (sensors.status == "Ejecting") {
+                info.operation_working_slot = slots_.index_of(lane);
+                break;
+            }
+        }
+    }
     // AFC moves the bowden at long_moves_speed (AFC.cfg, default 100 mm/s) over the hub's
     // afc_bowden_length.
     {
@@ -1837,6 +1847,10 @@ void AmsBackendAfc::handle_status(const nlohmann::json& params) {
         // The lane scans above answer for lanes only, so they read an engaged
         // bypass as an empty toolhead.
         apply_bypass_to_system_info();
+        // Filament the unit moves on its own reads from this frame's lanes and units together.
+        if (refresh_lane_motion_locked()) {
+            state_changed = true;
+        }
 
         // Single authority for machines that have a carriage. Runs last, so it
         // overrides whatever the individual parsers negotiated among themselves
@@ -2714,6 +2728,9 @@ void AmsBackendAfc::apply_lane_status(int slot_index, const std::string& lane_na
     if (data.dist_hub) {
         sensors.dist_hub = *data.dist_hub;
     }
+    if (data.status) {
+        sensors.status = *data.status;
+    }
     if (data.unit_position) {
         lane_unit_positions_[lane_name] = *data.unit_position;
     }
@@ -3264,6 +3281,13 @@ void AmsBackendAfc::apply_ace_unit(const AfcUnitInfo& unit_info, const afc::AceU
     }
     if (data.slot_tags) {
         ace.slot_tags = *data.slot_tags;
+    }
+    // The action names what the ACE does only while it is busy; at rest it is stale or empty.
+    if (data.status || data.action) {
+        const bool busy = data.status ? *data.status == "busy" : ace.action.has_value();
+        ace.action = busy && data.action ? afc::parse_ace_action(*data.action)
+                     : busy              ? ace.action
+                                         : std::nullopt;
     }
     if (data.temperature_c || data.humidity_pct) {
         EnvironmentData env = ace.environment.value_or(EnvironmentData{});
@@ -6208,6 +6232,17 @@ AmsBackendAfc::lane_rfid_tag_locked(const std::string& lane_name) const {
     if (const auto cfs = cfs_lane_tags_.find(lane_name); cfs != cfs_lane_tags_.end()) {
         return cfs->second;
     }
+    int slot = -1;
+    const AfcAceUnit* ace = ace_slot_of_locked(lane_name, slot);
+    if (!ace || slot < 0 || static_cast<size_t>(slot) >= ace->slot_tags.size()) {
+        return std::nullopt;
+    }
+    return ace->slot_tags[static_cast<size_t>(slot)];
+}
+
+const AmsBackendAfc::AfcAceUnit* AmsBackendAfc::ace_slot_of_locked(const std::string& lane_name,
+                                                                   int& slot) const {
+    slot = -1;
     for (const auto& unit : unit_infos_) {
         const auto lane = std::find(unit.lanes.begin(), unit.lanes.end(), lane_name);
         if (lane == unit.lanes.end()) {
@@ -6215,20 +6250,37 @@ AmsBackendAfc::lane_rfid_tag_locked(const std::string& lane_name) const {
         }
         const auto ace = ace_units_.find(unit.type + " " + unit.name);
         if (ace == ace_units_.end()) {
-            return std::nullopt;
+            return nullptr;
         }
-        // An ACE lane draws from the slot its `lane` index names; the unit's
-        // lane order stands in until the lane has published it.
         const auto position = lane_unit_positions_.find(lane_name);
-        const int slot = position != lane_unit_positions_.end()
-                             ? position->second - 1
-                             : static_cast<int>(lane - unit.lanes.begin());
-        if (slot < 0 || static_cast<size_t>(slot) >= ace->second.slot_tags.size()) {
-            return std::nullopt;
-        }
-        return ace->second.slot_tags[static_cast<size_t>(slot)];
+        slot = position != lane_unit_positions_.end() ? position->second - 1
+                                                      : static_cast<int>(lane - unit.lanes.begin());
+        return &ace->second;
     }
-    return std::nullopt;
+    return nullptr;
+}
+
+bool AmsBackendAfc::refresh_lane_motion_locked() {
+    bool changed = false;
+    for (int i = 0; i < slots_.slot_count(); ++i) {
+        auto* entry = slots_.get_mut(i);
+        if (!entry) {
+            continue;
+        }
+        const auto sensors = lane_sensors_.find(entry->backend_name);
+        const bool known = sensors != lane_sensors_.end();
+        int slot = -1;
+        const AfcAceUnit* ace = ace_slot_of_locked(entry->backend_name, slot);
+        const LaneMotion motion =
+            afc::lane_motion(known && sensors->second.status == "Ejecting",
+                             known && (sensors->second.prep || sensors->second.load),
+                             ace ? ace->action : std::nullopt, slot);
+        if (entry->info.motion != motion) {
+            entry->info.motion = motion;
+            changed = true;
+        }
+    }
+    return changed;
 }
 
 std::string AmsBackendAfc::tag_lane_name(int slot_index) const {

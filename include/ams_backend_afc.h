@@ -85,6 +85,7 @@ struct AfcLaneSensors {
     std::string filament_status;     ///< In Tool / Ready / Prep / Not Ready
     std::string filament_status_led; ///< Hex colour AFC drives the lane's status LED to
     std::string endstops;            ///< Comma-separated homing endstops configured on the lane
+    std::string status;              ///< AFC's lane status word ("Loaded", "Ejecting", ...)
     float dist_hub = 0.0f;           ///< Lane extruder's distance from the hub
 };
 
@@ -1704,6 +1705,8 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         std::optional<EnvironmentData> environment;
         /// Each ACE slot's RFID tag, by 0-based slot; nullopt where none was read.
         std::vector<std::optional<ams::TagReading>> slot_tags;
+        /// What the ACE is doing while it moves filament (`ace_status` busy); empty at rest.
+        std::optional<afc::AceAction> action;
     };
     std::unordered_map<std::string, AfcAceUnit> ace_units_;
 
@@ -1717,6 +1720,14 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// or nullopt. Caller holds mutex_.
     [[nodiscard]] std::optional<ams::TagReading>
     lane_rfid_tag_locked(const std::string& lane_name) const;
+    /// The ACE unit @p lane_name draws from, with its 0-based ACE slot in @p slot; null where the
+    /// lane is in no ACE unit. An ACE lane's slot is the one its `lane` index names, the unit's
+    /// lane order standing in until the lane has published it. Caller holds mutex_.
+    [[nodiscard]] const AfcAceUnit* ace_slot_of_locked(const std::string& lane_name,
+                                                       int& slot) const;
+    /// Each lane's LaneMotion from its status and its ACE's action; true when one changed.
+    /// Caller holds mutex_.
+    bool refresh_lane_motion_locked();
 
     /// The ACE unit behind @p unit, or nullptr. Caller holds mutex_.
     [[nodiscard]] const AfcAceUnit* ace_unit_locked(int unit) const;

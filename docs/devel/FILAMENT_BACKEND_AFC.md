@@ -986,6 +986,7 @@ the usual `lanes` / `extruders` / `hubs` / `buffers`:
 | `ace_dryer_duration` / `ace_dryer_remain` | Cycle length and time left as the firmware states them: time left in seconds, length in minutes on the ACE Pro and seconds on the ACE 2 Pro (`src/printer/ace_slot_parse.cpp#dryer_duration_minutes`) | `DryerInfo::duration_min` / `remaining_min` |
 | `ace_temp` | The box's temperature | `AmsUnit::environment` and `DryerInfo::current_temp_c` |
 | `ace_humidity` | Relative humidity (the ACE 2 always; the ACE Pro when its status carries it) | `AmsUnit::environment` |
+| `ace_status` / `ace_action` | `busy` while the ACE moves filament, and what it does: `feeding(slot N)`, `preloading`, `rollback(slot N)`, `unwinding` (AFC_ACE.py `_derive_action`) | `SlotInfo::motion` of the lane drawing from slot N, through `afc::lane_motion`: feeding or preloading a lane that holds filament moves it toward the hub, rollback or unwinding moves it back; a lane whose status is `Ejecting` moves back whatever the ACE does. The firmware's periodic rewind of an empty slot moves no lane. A lane `Ejecting` while AFC is busy is also the operation's working lane |
 
 `afc::parse_unit_object` reads them into `afc::AceUnitDelta`, and
 `AmsBackendAfc::apply_ace_unit` keeps them per unit across deltas and reorganizes. The

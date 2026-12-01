@@ -46,7 +46,9 @@
     "ace_dryer_duration",
     "ace_temp",
     "ace_humidity",
-    "ace_slots"
+    "ace_slots",
+    "ace_status",
+    "ace_action"
   ],
   "AFC_buffer Turtle_1": [
     "state",

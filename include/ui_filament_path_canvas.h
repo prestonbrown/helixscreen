@@ -187,6 +187,15 @@ void ui_filament_path_canvas_set_active_slot(lv_obj_t* obj, int slot);
 void ui_filament_path_canvas_set_working_slot(lv_obj_t* obj, int slot);
 
 /**
+ * @brief Name a lane the unit moves filament along on its own, and which way (a LaneMotion)
+ *
+ * The flow chevrons stream along that lane's run to the hub inlet, toward the hub or back
+ * toward the unit, whatever the toolhead does; the fill still follows the sensors. -1 or
+ * LaneMotion::None: none.
+ */
+void ui_filament_path_canvas_set_lane_motion(lv_obj_t* obj, int slot, int motion);
+
+/**
  * @brief Set the current filament segment position
  *
  * @param obj The filament_path_canvas widget

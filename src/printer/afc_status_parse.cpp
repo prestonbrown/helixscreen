@@ -712,7 +712,7 @@ parse_cfs_lane_tags(const nlohmann::json& data) {
 
 constexpr const char* kAceKeys[] = {"ace_dryer",          "ace_dryer_target", "ace_dryer_remain",
                                     "ace_dryer_duration", "ace_temp",         "ace_humidity",
-                                    "ace_slots"};
+                                    "ace_slots",          "ace_status",       "ace_action"};
 
 std::optional<AceUnitDelta> parse_ace_unit(const nlohmann::json& data) {
     if (std::none_of(std::begin(kAceKeys), std::end(kAceKeys),
@@ -731,6 +731,8 @@ std::optional<AceUnitDelta> parse_ace_unit(const nlohmann::json& data) {
     }
     ace.temperature_c = ams::read_field<float>(data, "ace_temp");
     ace.humidity_pct = ams::read_field<float>(data, "ace_humidity");
+    ace.status = ams::read_field<std::string>(data, "ace_status");
+    ace.action = ams::read_field<std::string>(data, "ace_action");
     if (auto* slots = helix::json_util::find_array(data, "ace_slots")) {
         // Each entry names its slot; the array order is AFC's, not a promise.
         constexpr int kMaxAceSlots = 16;
@@ -752,6 +754,44 @@ std::optional<AceUnitDelta> parse_ace_unit(const nlohmann::json& data) {
 }
 
 } // namespace
+
+std::optional<AceAction> parse_ace_action(std::string_view action) {
+    action = helix::text_io::trim(action);
+    const size_t open = action.find('(');
+    AceAction out;
+    out.verb = std::string(helix::text_io::trim(action.substr(0, open)));
+    if (out.verb.empty()) {
+        return std::nullopt;
+    }
+    if (open != std::string_view::npos) {
+        // "(slot N)": the number after the last space before the closing parenthesis.
+        std::string_view inner = action.substr(open + 1);
+        inner = inner.substr(0, inner.find(')'));
+        const size_t space = inner.find_last_of(' ');
+        const std::string_view number =
+            space == std::string_view::npos ? inner : inner.substr(space + 1);
+        out.slot = helix::text_io::parse_leading<int>(number).value_or(-1);
+    }
+    return out;
+}
+
+LaneMotion lane_motion(bool ejecting, bool holds_filament,
+                       const std::optional<AceAction>& ace_action, int ace_slot) {
+    if (ejecting) {
+        return LaneMotion::TowardUnit;
+    }
+    if (!holds_filament || !ace_action || ace_slot < 0 || ace_action->slot != ace_slot) {
+        return LaneMotion::None;
+    }
+    const std::string& verb = ace_action->verb;
+    if (verb == "feeding" || verb == "preloading" || verb == "preload") {
+        return LaneMotion::TowardHub;
+    }
+    if (verb == "rollback" || verb == "unwinding") {
+        return LaneMotion::TowardUnit;
+    }
+    return LaneMotion::None;
+}
 
 std::vector<std::string> unit_object_fields() {
     std::vector<std::string> fields = {"lanes", "extruders", "hubs", "buffers", "cfs"};

@@ -299,7 +299,29 @@ struct AceUnitDelta {
     /// `ace_slots`, by ACE slot (0-based): each slot's tag, nullopt where the
     /// ACE has no tag read for it (no tag, a read in progress, no spool).
     std::optional<std::vector<std::optional<ams::TagReading>>> slot_tags;
+    /// `ace_status`: "busy" while the ACE moves filament, "ready" at rest.
+    std::optional<std::string> status;
+    /// `ace_action`: what the ACE is doing, "feeding(slot 0)" or "" at rest.
+    std::optional<std::string> action;
 };
+
+/// What an ACE's `ace_action` says it is doing: a verb ("feeding", "rollback",
+/// "preloading", "unwinding") and the ACE slot it works, -1 where it names none.
+struct AceAction {
+    std::string verb;
+    int slot = -1;
+};
+
+/// Read an `ace_action` value (AFC_ACE.py `_derive_action`: "verb(slot N)", a bare verb, or ""
+/// at rest). Empty for "" and for a value with no verb.
+[[nodiscard]] std::optional<AceAction> parse_ace_action(std::string_view action);
+
+/// Which way, if any, filament moves along a lane on its own. An eject (lane status Ejecting)
+/// draws it back toward the unit. Otherwise a busy ACE working the lane's ACE slot @p ace_slot
+/// feeds it toward the hub (feeding, preloading) or draws it back (rollback, unwinding), but only
+/// where the lane @p holds_filament: an ACE rewinding an empty slot moves nothing along a lane.
+[[nodiscard]] LaneMotion lane_motion(bool ejecting, bool holds_filament,
+                                     const std::optional<AceAction>& ace_action, int ace_slot);
 
 /// Whether an action prompt titled @p title is one AFC raised.
 ///

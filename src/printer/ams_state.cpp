@@ -510,6 +510,7 @@ void AmsState::reset_backend_subjects() {
 
     lv_subject_set_int(&path_topology_, static_cast<int>(PathTopology::HUB));
     lv_subject_set_int(&path_filament_segment_, static_cast<int>(PathSegment::NONE));
+    lv_subject_set_int(&path_lane_motion_, -1);
 
     lv_subject_set_int(&all_units_disconnected_, 0);
     lv_subject_set_int(&viewed_unit_disconnected_, 0);
@@ -652,6 +653,7 @@ void AmsState::sync_from_backend() {
     lv_subject_set_int(&path_topology_, new_topology);
     int new_filament_seg = static_cast<int>(backend->get_filament_segment());
     lv_subject_set_int(&path_filament_segment_, new_filament_seg);
+    lv_subject_set_int(&path_lane_motion_, path_lane_motion_value(info));
 
     // Update per-slot subjects, only firing when values actually change
     bool any_slot_changed = false;
@@ -2687,4 +2689,12 @@ void AmsState::finish_tag_spool_link(int slot_index, int spool_id,
     NOTIFY_INFO(lv_tr("{} linked to Spoolman spool #{} from its tag"), lane, spool_id);
 }
 
+int AmsState::path_lane_motion_value(const AmsSystemInfo& info) {
+    for (int i = 0; i < info.total_slots; ++i) {
+        const SlotInfo* slot = info.get_slot_global(i);
+        if (slot && slot->motion != LaneMotion::None)
+            return i * 3 + static_cast<int>(slot->motion);
+    }
+    return -1;
+}
 } // namespace helix

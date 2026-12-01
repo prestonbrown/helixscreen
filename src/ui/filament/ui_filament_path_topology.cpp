@@ -788,6 +788,20 @@ void render_linear_hub(lv_obj_t* obj, lv_layer_t* layer, FilamentPathData* data)
     data->path_cache.work_color = work ? f.states[ws].color : lv_color_t{};
     for (int i = 0; i < pg::FilamentPath::kMaxSegs; ++i)
         data->path_cache.work_shown[i] = work && plan.routes[ws].style[i].painted;
+    // The moving lane's own run up to the hub inlet: its route as far as it stays painted.
+    const int ms = data->anim.lane_motion_slot;
+    const bool moving = ms >= 0 && ms < plan.route_count && ms < data->slot_count &&
+                        ms < FilamentPathData::kMaxSlots;
+    data->path_cache.motion_path = {};
+    if (moving) {
+        const Route& r = plan.routes[ms];
+        for (int i = 0; i < r.path.count && r.style[i].painted; ++i)
+            data->path_cache.motion_path.segs[data->path_cache.motion_path.count++] =
+                r.path.segs[i];
+    }
+    data->path_cache.motion_color = moving ? f.states[ms].color : lv_color_t{};
+    for (int i = 0; i < pg::FilamentPath::kMaxSegs; ++i)
+        data->path_cache.motion_shown[i] = moving && i < data->path_cache.motion_path.count;
     // The run the operation's tip moves along, on the route that flows. A sensor reading moves
     // its start, and the tip begins the next run from there.
     const int tip_route = work ? ws : plan.active_route;
@@ -854,7 +868,7 @@ void draw_animation_linear_hub(lv_obj_t* obj, lv_layer_t* layer, FilamentPathDat
     pg::translate_path(path, static_cast<float>(dx), static_cast<float>(dy));
 
     // Flow chevrons along the active filament path, unless the operation works another lane.
-    if (flow_visible(*data) && data->active_slot >= 0 && data->working_slot < 0) {
+    if (stream_flows(*data) && data->active_slot >= 0 && data->working_slot < 0) {
         // The route ends at the head's filament inlet, painted over the head like the tube.
         const pg::FilamentPath flow_path = path;
         // The hub and buffer boxes are drawn over the tube with their labels.
@@ -869,15 +883,25 @@ void draw_animation_linear_hub(lv_obj_t* obj, lv_layer_t* layer, FilamentPathDat
                     static_cast<float>(rect.x1 + hx), static_cast<float>(rect.y1 + hy),
                     static_cast<float>(rect.x2 + hx), static_cast<float>(rect.y2 + hy)};
         }
-        draw_flow(layer, *data, flow_path, active_color, data->path_cache.seg_shown, avoid,
-                  n_avoid);
+        draw_flow(layer, *data, flow_path, active_color, flow_reversed(*data),
+                  data->path_cache.seg_shown, avoid, n_avoid);
     }
     // A lane worked off the active route streams along its own filled run.
-    if (flow_visible(*data) && data->path_cache.work_path.count > 0) {
+    if (stream_flows(*data) && data->path_cache.work_path.count > 0) {
         pg::FilamentPath work = data->path_cache.work_path;
         pg::translate_path(work, static_cast<float>(dx), static_cast<float>(dy));
-        draw_flow(layer, *data, work, data->path_cache.work_color, data->path_cache.work_shown,
-                  nullptr, 0);
+        draw_flow(layer, *data, work, data->path_cache.work_color, flow_reversed(*data),
+                  data->path_cache.work_shown, nullptr, 0);
+    }
+    // A lane the unit moves on its own streams along its run to the hub, unless the
+    // operation already streams it as the lane it works.
+    const int moving = data->anim.lane_motion_slot;
+    if (moving >= 0 && data->path_cache.motion_path.count > 0 &&
+        !(moving == data->working_slot && stream_flows(*data))) {
+        pg::FilamentPath run = data->path_cache.motion_path;
+        pg::translate_path(run, static_cast<float>(dx), static_cast<float>(dy));
+        draw_flow(layer, *data, run, data->path_cache.motion_color, data->anim.lane_motion_back,
+                  data->path_cache.motion_shown, nullptr, 0);
     }
 
     // Heat glow halo around the nozzle tip.
@@ -919,7 +943,7 @@ void draw_animation_linear_hub(lv_obj_t* obj, lv_layer_t* layer, FilamentPathDat
 // run. Painted via DRAW_POST on top of the overlay canvas.
 void draw_animation_parallel(lv_layer_t* layer, const BaseGeometry& g,
                              const SlotRenderStates& states, const FilamentPathData* data) {
-    if (!flow_visible(*data))
+    if (!stream_flows(*data))
         return;
     const ParallelRows rows = parallel_rows(*data, g);
     int32_t entry_y = rows.entry_y;
@@ -933,7 +957,7 @@ void draw_animation_parallel(lv_layer_t* layer, const BaseGeometry& g,
         pg::FilamentPath run;
         run.add_line(static_cast<float>(g.slot_x[i]), static_cast<float>(entry_y),
                      static_cast<float>(g.slot_x[i]), static_cast<float>(sensor_y - sensor_r));
-        draw_flow(layer, *data, run, s.color);
+        draw_flow(layer, *data, run, s.color, flow_reversed(*data));
     }
 }
 

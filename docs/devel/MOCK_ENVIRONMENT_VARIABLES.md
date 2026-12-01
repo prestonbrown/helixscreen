@@ -2314,6 +2314,15 @@ The Happy Hare mock's `sync_feedback_bias_modelled`, from `-1` (tight) to `1` (l
 HELIX_MOCK_SYNC_BIAS=-0.45 ./build/bin/helix-screen --test -vv
 ```
 
+### ACE motion scenarios
+
+Under `HELIX_MOCK_AMS=afc_ace`, `helix-screen ctl scenario <name>` replays what an ACE does on
+its own, as a V0 recorded it, a step a second: `ace_stage` (a spool pushed into lane 4's slot:
+prep only, then the ACE feeding it for 5 s until the load sensor at the hub inlet reads),
+`ace_eject` (AFC ejecting lane 4: `Ejecting`, the ACE winding it back for 5 s, then the lane
+empty; `LANE_UNLOAD` does the same for any lane), and `ace_rollback` (the firmware rewinding
+lane 4's slot; empty it first with `HELIX_MOCK_AMS_FILL=,,,empty`, and no lane moves).
+
 ### Buffer reading scenarios
 
 Mock scenarios that put a filament buffer reading on the Filament Buffer widget, the loaded-spool card, the path box and the Buffer Status modal. Apply one with `helix-screen ctl scenario <name>` (they drive the mock AMS backend, so the whole reading chain runs). `buffer_fps*` set the pressure sensor on the mock AMS units, so they work with any `HELIX_MOCK_AMS` type but Happy Hare; `sync_feedback_tight` is Happy Hare's. The set point is 50% unless noted.
