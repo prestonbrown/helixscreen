@@ -575,3 +575,44 @@ TEST_CASE_METHOD(ToolCalRowsFixture,
     P::settle();
     CHECK_FALSE(P::awake());
 }
+
+TEST_CASE_METHOD(ToolCalRowsFixture, "tool offset entry: each Z-Mod run takes the hold afresh",
+                 "[ui_integration][toolchanger][tool_offset_cal]") {
+    namespace cal = helix::tool_offset_calibration;
+    using P = RunHoldProbe;
+    helix::AmsState::instance().init_subjects(true);
+    helix::test::RegisteredBackend<helix::test::ToolChangerHelper> tc(4);
+    get_printer_state().set_hardware(creator5(/*opencreator=*/false));
+    P::settle();
+    helix::ui::init_tool_offset_row_handler();
+    struct Unhook {
+        ~Unhook() {
+            cal::end_progress_run();
+            cal::set_progress_sink(nullptr);
+            RunHoldProbe::idle_timeout("Ready");
+            RunHoldProbe::settle();
+        }
+    } unhook;
+    cal::end_progress_run();
+    P::settle();
+
+    const auto run_to = [](const char* end) {
+        P::idle_timeout("Printing");
+        cal::report_progress_line("// [CALIB] TS: ...");
+        P::settle();
+        CHECK(P::busy() == 1);
+        CHECK(P::awake());
+        cal::report_progress_line(end);
+        P::settle();
+    };
+
+    // The first run ends on Klipper going idle, the second on its completion.
+    run_to("// [CALIB] T0: X=14.816852 Y=213.866394 Z=1.751736");
+    P::idle_timeout("Ready");
+    P::settle();
+    REQUIRE_FALSE(P::awake());
+
+    run_to("// Calibration complete.");
+    CHECK(P::busy() == 0);
+    CHECK_FALSE(P::awake());
+}

@@ -741,7 +741,10 @@ void follow_prompt_run(cal::ProgressEvent::Kind kind) {
         prompt_run_hold().release();
         break;
     case cal::ProgressEvent::Kind::Ended:
-        prompt_run_hold().release();
+        // Posted, so it can land after teardown: never rebuild the hold for it.
+        if (auto* hold = helix::lazy_global_if_exists<PromptRunHold>()) {
+            hold->release();
+        }
         break;
     case cal::ProgressEvent::Kind::Refused:
     case cal::ProgressEvent::Kind::Results:
