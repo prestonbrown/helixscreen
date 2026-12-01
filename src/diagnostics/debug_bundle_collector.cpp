@@ -884,10 +884,12 @@ std::string DebugBundleCollector::sanitize_value(const std::string& value) {
         // writes `psk="..."`. A quoted value ends at its unescaped closing
         // quote; a bare one runs to the end of the line or the next `key:` /
         // `key=`. A lone boolean is a setting about a credential
-        // (`enable_api_key = True`), not one.
+        // (`enable_api_key = True`), not one. The lock PIN's record (`pin_hash`) and
+        // a token list (`paired_tokens`) are named as the settings that hold them.
         static const helix::Regex key_value_re(
             R"(((?:\b|[_.-]))"
-            R"((?:password|passwd|passphrase|psk|secret|token|api[_-]?key|apikey|auth|authorization))"
+            R"((?:password|passwd|passphrase|psk|secret|tokens?|api[_-]?key|apikey|auth|)"
+            R"(authorization|pin_hash))"
             R"(["']?\s*[:=]\s*))"
             R"((?!\[REDACTED|[A-Za-z][\w-]*\s+\[REDACTED\]))"
             R"((?!(?:true|false|yes|no|none|null|on|off)\s*(?:$|[,;&])))"
