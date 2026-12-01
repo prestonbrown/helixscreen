@@ -210,6 +210,10 @@ struct LinearHubFrame {
     // The lanes' bus runs parallel to the unit's bottom edge (lane_starts_slope()), whatever
     // each lane's own drop onto it; the hub face on it takes the same slope.
     float bus_slope = 0.0f;
+    // The bypass spool stands across the merge line, right of the hub: it clips no hub box
+    // (hub_box_right_limit()). The widget's spot by default; a caller asking for the box drawn
+    // whole sets it on its own copy of the frame.
+    bool bypass_beside_hub = false;
     // HUB with the bypass hidden: hub and buffer stacked upward from the
     // toolhead glyph instead of at their ratio positions.
     bool hub_stacked = false;

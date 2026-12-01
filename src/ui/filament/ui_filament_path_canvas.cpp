@@ -1442,7 +1442,11 @@ bool ui_filament_path_canvas_get_lane_rows(lv_obj_t* obj, int slot, int32_t* sta
 }
 
 // NAMESPACE_OK: the widget's C getter API, beside its siblings
-bool ui_filament_path_canvas_get_hub_box(lv_obj_t* obj, lv_area_t* area_out) {
+namespace helix::ui {
+namespace {
+/// The hub or selector box as drawn, absolute; @p whole draws it as a spool beside the hub
+/// leaves it, clipped by none.
+bool hub_box_of(lv_obj_t* obj, bool whole, lv_area_t* area_out) {
     auto* data = get_data(obj);
     if (!data || !area_out)
         return false;
@@ -1453,9 +1457,17 @@ bool ui_filament_path_canvas_get_hub_box(lv_obj_t* obj, lv_area_t* area_out) {
     if (g.width <= 0 || g.height <= 0)
         return false;
     refresh_theme_colors(data);
-    const LinearHubFrame f = compute_linear_hub_frame(*data, g);
+    LinearHubFrame f = compute_linear_hub_frame(*data, g);
+    f.bypass_beside_hub = f.bypass_beside_hub || whole;
     *area_out = hub_box_drawn_area(*data, g, f);
     return true;
+}
+} // namespace
+} // namespace helix::ui
+
+// NAMESPACE_OK: the widget's C getter API, beside its siblings
+bool ui_filament_path_canvas_get_hub_box(lv_obj_t* obj, lv_area_t* area_out) {
+    return helix::ui::hub_box_of(obj, /*whole=*/false, area_out);
 }
 
 namespace {
@@ -1498,15 +1510,7 @@ int32_t helix::ui::filament_path_tube_width(lv_obj_t* obj) {
 }
 
 bool helix::ui::filament_path_get_hub_box_unclipped(lv_obj_t* obj, lv_area_t* area_out) {
-    auto* data = get_data(obj);
-    if (!data)
-        return false;
-    // The bar as drawn with the spool standing across the merge line, where it clips nothing.
-    const bool side_entry = data->bypass_side_entry;
-    data->bypass_side_entry = true;
-    const bool ok = ui_filament_path_canvas_get_hub_box(obj, area_out);
-    data->bypass_side_entry = side_entry;
-    return ok;
+    return hub_box_of(obj, /*whole=*/true, area_out);
 }
 
 bool helix::ui::filament_path_get_bypass_home(lv_obj_t* obj, int32_t* cx_out, int32_t* cy_out) {

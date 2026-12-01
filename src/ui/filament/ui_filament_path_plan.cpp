@@ -92,8 +92,7 @@ int32_t hub_box_right_limit(const FilamentPathData& data, const BaseGeometry& g,
                             const LinearHubFrame& f) {
     // A spool standing across the merge line stands right of the hub, which it never clips.
     if (data.topology != static_cast<int>(PathTopology::LINEAR) || !lays_out_bypass(data) ||
-        !data.feeds_toolhead || data.hub_on_toolhead || data.slot_count < 1 ||
-        data.bypass_side_entry)
+        !data.feeds_toolhead || data.hub_on_toolhead || data.slot_count < 1 || f.bypass_beside_hub)
         return INT32_MAX;
     // The box the spool widget stands in, over the merge line at its spot.
     const int32_t spool =
@@ -532,6 +531,7 @@ int32_t lowest_free_hub_top(const HubFrameCtx& c) {
 /// The ratio layout's rows, the lanes' row moved onto the spool box's edge where they leave it
 /// there, and the sizes every later step reads.
 void base_rows(const FilamentPathData& data, const BaseGeometry& g, LinearHubFrame& f) {
+    f.bypass_beside_hub = data.bypass_side_entry;
     f.entry_y = g.y_off + (int32_t)(g.height * kEntryYRatio);
     f.prep_y = lanes_row_y(data, g);
     f.prep_band_y = lanes_leave_y(data, g);
