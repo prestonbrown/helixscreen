@@ -1,8 +1,11 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "ui_filament_path_canvas.h"
+
 #include "../lvgl_test_fixture.h"
 #include "lvgl/lvgl.h"
+#include "path_view_scale.h"
 #include "src/ui/filament/ui_filament_path_internal.h"
 #include "src/ui/filament/ui_filament_path_plan.h"
 
@@ -92,6 +95,71 @@ TEST_CASE_METHOD(LVGLTestFixture,
     pg::PathPoint a{34.5f, 25.0f}, b{45.5f, 25.0f};
     snap_skewed_line(a, b);
     CHECK((a.x == 34.5f && b.x == 45.5f && a.y == 25.0f && b.y == 25.0f));
+    lv_obj_delete(canvas);
+    lv_draw_buf_destroy(buf);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "FilamentPath: a sloped hub's sensor mark lies along its bottom edge",
+                 "[filament-path][bus]") {
+    // A hub on the bus of a unit whose edge steps down to the right, its sensor at its outlet.
+    lv_obj_t* w = ui_filament_path_canvas_create(test_screen());
+    lv_obj_set_size(w, 400, 400);
+    ui_filament_path_canvas_set_slot_count(w, 4);
+    ui_filament_path_canvas_set_slot_width(w, 100);
+    ui_filament_path_canvas_set_slot_overlap(w, 0);
+    ui_filament_path_canvas_set_topology(w, static_cast<int>(helix::PathTopology::HUB));
+    ui_filament_path_canvas_set_view_scale(
+        w, helix::ui::path_view_scale(400, helix::ui::kPathTubeLimits));
+    ui_filament_path_canvas_set_hub_sensor(w, true, true);
+    ui_filament_path_canvas_set_hub_callback(w, [](lv_point_t, void*) {}, nullptr);
+    lv_obj_t* grid = lv_obj_create(test_screen());
+    lv_obj_set_size(grid, 400, 40);
+    lv_obj_set_style_pad_all(grid, 0, LV_PART_MAIN);
+    lv_obj_set_flex_flow(grid, LV_FLEX_FLOW_ROW);
+    for (int i = 0; i < 4; ++i)
+        lv_obj_set_size(lv_obj_create(grid), 100, 40);
+    ui_filament_path_canvas_set_slot_grid(w, grid);
+    ui_filament_path_canvas_set_lane_entry(w, 60);
+    for (int i = 0; i < 4; ++i) {
+        ui_filament_path_canvas_set_lane_entry_rise(w, i, 20 * (3 - i));
+        ui_filament_path_canvas_set_lane_band_drop(w, i, 12);
+    }
+    lv_obj_update_layout(test_screen());
+    process_lvgl(120);
+    const FilamentPathData* d = get_data(w);
+    const BaseGeometry g = compute_base_geometry(w, d);
+    const LinearHubFrame f = compute_linear_hub_frame(*d, g);
+    REQUIRE((f.hub_on_bus && f.hub_slope > 0.05f));
+    static PathPlan plan;
+    plan_linear_hub(f, *d, g, plan);
+    const SensorBand* hub = nullptr;
+    for (int i = 0; i < plan.band_count; ++i)
+        if (plan.bands[i].thickness == kHubSensorThickness)
+            hub = &plan.bands[i];
+    REQUIRE(hub);
+
+    // At the outlet, the face's center column, a band's half thickness inside its bottom edge.
+    const lv_area_t box = hub_box_drawn_area(*d, g, f);
+    CHECK(hub->at.x == Catch::Approx((float)(box.x1 + box.x2) / 2.0f).margin(0.01));
+    CHECK(hub->at.y ==
+          Catch::Approx((float)(f.hub_y + f.hub_h / 2) - (kHubSensorThickness - 1) / 2.0f)
+              .margin(0.01));
+
+    // Drawn alone at the same place within a pixel, it lies at the face's slope.
+    lv_draw_buf_t* buf = lv_draw_buf_create(80, 50, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO);
+    REQUIRE(buf);
+    lv_obj_t* canvas = lv_canvas_create(test_screen());
+    lv_canvas_set_draw_buf(canvas, buf);
+    SensorBand alone = *hub;
+    alone.at = {40.0f + (hub->at.x - std::floor(hub->at.x)),
+                25.0f + (hub->at.y - std::floor(hub->at.y))};
+    const double got = drawn_angle_deg(canvas, buf, [&](lv_layer_t* l) {
+        draw_sensor_band(l, alone, d->theme.tube_gauge, lv_color_white());
+    });
+    const double want = std::atan(f.hub_slope) * 180.0 / kPi;
+    CAPTURE(want, got, d->theme.tube_gauge);
+    CHECK(std::fabs(got - want) <= 1.0);
     lv_obj_delete(canvas);
     lv_draw_buf_destroy(buf);
 }

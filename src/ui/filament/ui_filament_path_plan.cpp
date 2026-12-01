@@ -1732,7 +1732,7 @@ namespace {
 // carries its sync sensor instead, banded in the buffer's colour while there is a reading to judge.
 
 void add_hub_output_band(PathPlan& plan, const Lane& lane, const LinearHubFrame& f,
-                         const FilamentPathData& data) {
+                         const FilamentPathData& data, const BaseGeometry& g) {
     const bool sync = f.sync_on_output;
     if (!sync && (data.hub_on_toolhead || !data.has_hub_sensor))
         return;
@@ -1751,8 +1751,18 @@ void add_hub_output_band(PathPlan& plan, const Lane& lane, const LinearHubFrame&
     // In the box: its bottom row is the box's last (f.output_y), the band's thickness above it.
     const float y =
         in_box ? (float)f.output_y - (kHubSensorThickness - 1) / 2.0f : (float)f.output_y;
+    // A hub drawn sloped carries it along its bottom edge, tilted with it; the outlet stands at
+    // the face's center column, where that edge is at the level box's bottom row.
+    pg::PathPoint tangent{0, 1};
+    if (in_box && f.hub_on_bus) {
+        const lv_area_t box = hub_box_drawn_area(data, g, f);
+        if (hub_shear_reach_px(f.hub_slope, box.x2 - box.x1) > 0) {
+            const float norm = std::sqrt(1.0f + f.hub_slope * f.hub_slope);
+            tangent = {-f.hub_slope / norm, 1.0f / norm};
+        }
+    }
     const int before = plan.band_count;
-    add_band(plan, BandKind::Trunk, {(float)f.output_x, y}, {0, 1}, state, fill,
+    add_band(plan, BandKind::Trunk, {(float)f.output_x, y}, tangent, state, fill,
              /*on_box_edge=*/true);
     if (in_box && plan.band_count > before)
         plan.bands[plan.band_count - 1].thickness = kHubSensorThickness;
@@ -1761,7 +1771,8 @@ void add_hub_output_band(PathPlan& plan, const Lane& lane, const LinearHubFrame&
 // Hub bottom → inlet, appended to the route that owns the trunk. Ends at the
 // merge when an active bypass (@p bypass_owner) owns everything below it.
 void append_trunk(PathPlan& plan, Route& r, const Lane& owner, const LinearHubFrame& f,
-                  const FilamentPathData& data, bool bypass_on_trunk, const Lane* bypass_owner) {
+                  const FilamentPathData& data, const BaseGeometry& g, bool bypass_on_trunk,
+                  const Lane* bypass_owner) {
     // A strand faulted at the toolhead shows as filament in the error color filling the tube's
     // last short run into the head, in place of the toolhead sensor's mark, and nothing above.
     const bool head_strand = !owner.on && toolhead_strand_fault(data);
@@ -1771,7 +1782,7 @@ void append_trunk(PathPlan& plan, Route& r, const Lane& owner, const LinearHubFr
     const BandState head_band = lane.band(PathSegment::TOOLHEAD);
     const float cx = (float)f.center_x;
     const float hub_bot = (float)f.output_y;
-    add_hub_output_band(plan, lane, f, data);
+    add_hub_output_band(plan, lane, f, data, g);
 
     const float output_end = (float)(bypass_on_trunk ? f.bypass_merge_y : f.toolhead_y);
     // LINEAR: the exit jogs from under the active slot to the center above the buffer.
@@ -2316,9 +2327,9 @@ void plan_linear_hub(const LinearHubFrame& f, const FilamentPathData& data, cons
 
         out.active_route = i;
         if (feeds)
-            append_trunk(out, r, lane, f, data, bypass_on_trunk, bypass_owner);
+            append_trunk(out, r, lane, f, data, g, bypass_on_trunk, bypass_owner);
         else
-            add_hub_output_band(out, lane, f, data);
+            add_hub_output_band(out, lane, f, data, g);
     }
 
     if (active < 0) {
@@ -2331,9 +2342,9 @@ void plan_linear_hub(const LinearHubFrame& f, const FilamentPathData& data, cons
         if (feeds) {
             out.trunk_route = out.route_count;
             Route& r = new_route(out);
-            append_trunk(out, r, idle, f, data, bypass_on_trunk, bypass_owner);
+            append_trunk(out, r, idle, f, data, g, bypass_on_trunk, bypass_owner);
         } else {
-            add_hub_output_band(out, idle, f, data);
+            add_hub_output_band(out, idle, f, data, g);
         }
     }
 
