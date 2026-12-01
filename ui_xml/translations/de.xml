@@ -3512,6 +3512,7 @@
   <translation tag="PID: heating the bed in cycles to tune its control" de="PID: heizt das Heizbett in Zyklen, um die Regelung abzustimmen"/>
   <translation tag="PID: heating the nozzle in cycles to tune its control" de="PID: heizt die Düse in Zyklen, um die Regelung abzustimmen"/>
   <translation tag="PIN must be 4-6 digits" de="PIN muss 4-6 Ziffern haben"/>
+  <translation tag="PIN must be at least 4 digits" de="PIN muss mindestens 4 Ziffern haben"/>
   <translation tag="PIN removed" de="PIN entfernt"/>
   <translation tag="PIN set" de="PIN gesetzt"/>
   <translation tag="PINs don&apos;t match" de="PINs stimmen nicht überein"/>
@@ -5601,6 +5602,7 @@
   <translation tag="Toggle:" de="Umschalten:"/>
   <translation tag="Too humid" de="Zu feucht"/>
   <translation tag="Too little" de="Zu wenig"/>
+  <translation tag="Too many wrong PINs.&#10;Try again in {}" de="Zu viele falsche PINs.&#10;Erneut versuchen in {}"/>
   <translation tag="Too much" de="Zu viel"/>
   <translation tag="Too much filament for one move" de="Zu viel Filament für eine Bewegung"/>
   <translation tag="Tool" de="Werkzeug"/>

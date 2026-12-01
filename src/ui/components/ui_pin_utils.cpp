@@ -4,6 +4,7 @@
 
 #include "core/subject.h"
 
+#include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
 
 #include <cstring>
@@ -24,6 +25,18 @@ int key_digit(lv_event_t* e) {
         return -1;
     }
     return name[len - 1] - '0';
+}
+
+std::string pin_wait_message(int seconds) {
+    const std::string clock = fmt::format("{}:{:02}", seconds / 60, seconds % 60);
+    return fmt::format(fmt::runtime(lv_tr("Too many wrong PINs.\nTry again in {}")), clock);
+}
+
+std::string pin_attempt_message(const helix::PinAttempt& attempt) {
+    if (attempt.wait_seconds > 0) {
+        return pin_wait_message(attempt.wait_seconds);
+    }
+    return lv_tr("Wrong PIN");
 }
 
 PinDisplay::PinDisplay(const char* prefix) : names_(prefix) {

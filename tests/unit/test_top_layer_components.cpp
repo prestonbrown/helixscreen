@@ -11,6 +11,7 @@
 #include "ui_utils.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/lock_manager_test_access.h"
 #include "core/update_queue.h"
 #include "theme_manager.h"
 #include "utf8_validation.h"
@@ -194,5 +195,46 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Lock screen component is the full-screen to
         process_lvgl(20);
     }
     CHECK(lv_obj_get_child_count(lv_layer_top()) == before);
+    helix::ui::UpdateQueue::instance().drain();
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture, "Lock screen counts down a wait and takes no PIN during it",
+                 "[lock_screen][top_layer][lock]") {
+    LockManagerFakeClock clock;
+    auto& mgr = helix::LockManager::instance();
+    REQUIRE(mgr.set_pin("1234"));
+    mgr.lock();
+    for (int i = 0; i < 5; ++i) {
+        mgr.attempt_pin("0000");
+    }
+    REQUIRE(mgr.retry_wait_seconds() == 30);
+
+    auto& screen = helix::ui::LockScreenOverlay::instance();
+    screen.hide();
+    process_lvgl(20);
+    screen.show();
+    REQUIRE(screen.is_visible());
+    const auto shows_wait = [](const char* left) {
+        const char* text = label_text("lock_error_label");
+        return text && std::string(text).find(left) != std::string::npos;
+    };
+    CHECK(shows_wait("0:30"));
+
+    clock.at += std::chrono::seconds(5);
+    for (int d : {1, 2, 3, 4}) {
+        screen.on_digit(d);
+    }
+    screen.on_confirm();
+    CHECK(shows_wait("0:25")); // a key refreshes the wait and is not taken
+    CHECK(mgr.is_locked());
+
+    clock.at += std::chrono::seconds(25);
+    for (int d : {1, 2, 3, 4}) {
+        screen.on_digit(d);
+    }
+    screen.on_confirm();
+    CHECK_FALSE(mgr.is_locked());
+    process_lvgl(20);
+    CHECK_FALSE(screen.is_visible());
     helix::ui::UpdateQueue::instance().drain();
 }

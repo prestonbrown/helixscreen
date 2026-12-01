@@ -3652,6 +3652,7 @@ translations:
   ? 'PID corrects the temperature after it drifts. MPC predicts the drift: it learns how the heater, the block and the fan move heat, so the nozzle holds steady when the fan or the flow changes.'
   : PID は温度がずれてから補正します。MPC はずれを予測します。ヒーター、ブロック、ファンが熱をどう動かすかを覚えるので、ファンや流量が変わってもノズル温度が安定します。
   PIN must be 4-6 digits: PIN は 4〜6 桁にしてください
+  PIN must be at least 4 digits: PIN は4桁以上にしてください
   PIN removed: PIN を削除しました
   PIN set: PIN を設定しました
   PINs don't match: PIN が一致しません
@@ -5838,6 +5839,8 @@ translations:
   'Toggle:': '切り替え:'
   Too humid: 湿度が高すぎます
   Too little: "少なすぎ"
+  ? "Too many wrong PINs.\nTry again in {}"
+  : "PIN の誤りが多すぎます。\n{} 後に再試行してください"
   Too much: "多すぎ"
   Too much filament for one move: 1 回の移動のフィラメント量が多すぎます
   Tool: ツール

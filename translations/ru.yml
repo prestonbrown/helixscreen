@@ -3716,6 +3716,7 @@ translations:
   ? 'PID corrects the temperature after it drifts. MPC predicts the drift: it learns how the heater, the block and the fan move heat, so the nozzle holds steady when the fan or the flow changes.'
   : 'PID исправляет температуру после того, как она ушла. MPC предсказывает уход: он изучает, как нагреватель, блок и вентилятор переносят тепло, поэтому сопло держит температуру при смене вентилятора или потока.'
   PIN must be 4-6 digits: PIN должен содержать 4-6 цифр
+  PIN must be at least 4 digits: PIN должен содержать не менее 4 цифр
   PIN removed: PIN удалён
   PIN set: PIN установлен
   PINs don't match: PIN-коды не совпадают
@@ -5926,6 +5927,8 @@ translations:
   'Toggle:': 'Переключить:'
   Too humid: Слишком влажно
   Too little: "Слишком мало"
+  ? "Too many wrong PINs.\nTry again in {}"
+  : "Слишком много неверных PIN.\nПовторите через {}"
   Too much: "Слишком много"
   Too much filament for one move: Слишком много филамента для одного перемещения
   Tool: Инструмент

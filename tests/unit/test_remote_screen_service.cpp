@@ -872,11 +872,7 @@ TEST_CASE_METHOD(RemoteScreenFixture,
                  "[remote_screen][web_setup][web_pin]") {
     auto& svc = RemoteScreenService::instance();
     auto& m = RemoteScreenSettingsManager::instance();
-    // Enough paired browsers to spend every wrong PIN the gate allows per minute.
-    std::vector<std::string> tokens;
-    for (int i = 0; i < 5; ++i) {
-        tokens.push_back(std::string(31, 'a') + static_cast<char>('0' + i));
-    }
+    const std::vector<std::string> tokens{std::string(32, 'a')};
     Config::get_instance()->set<nlohmann::json>("/remote_screen/paired_tokens", tokens);
     svc.init(nullptr);
     m.set_enabled(true);
@@ -899,18 +895,10 @@ TEST_CASE_METHOD(RemoteScreenFixture,
               std::make_pair(401, std::string("pin_required")));
     }
     SECTION("Forget Paired Browsers") {
-        // Spend the wrong PINs every browser together may try this minute.
-        for (int t = 1; t < 5; ++t) {
-            for (int i = 0; i < 5; ++i) {
-                REQUIRE(setup_request("POST", "/setup/api/unlock", tokens[t], R"({"pin":"0000"})")
-                            .first == 401);
-            }
-        }
-        REQUIRE(setup_request("POST", "/setup/api/unlock", tokens[0], right).first == 429);
         m.forget_paired_browsers();
         helix::ui::UpdateQueue::instance().drain();
         CHECK(setup_request("GET", "/setup/api/layout", tokens[0]).first == 401);
-        // A browser paired after it starts over: no unlock, and no count held against it.
+        // A browser paired after it starts over: no unlock until it gives the PIN.
         const std::string fresh = pair_browser();
         CHECK(setup_request("GET", "/setup/api/layout", fresh) ==
               std::make_pair(401, std::string("pin_required")));

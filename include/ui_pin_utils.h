@@ -3,6 +3,7 @@
 
 #include "core/subject.h"
 #include "instance_subjects.h"
+#include "lock_manager.h"
 
 #include <lvgl.h>
 #include <string>
@@ -16,6 +17,13 @@ namespace helix::ui {
  * clicked callback across their ten digit keys this way.
  */
 int key_digit(lv_event_t* e);
+
+/// "Too many wrong PINs." over "Try again in m:ss", translated, for a wait of @p seconds.
+std::string pin_wait_message(int seconds);
+
+/// What a PIN pad shows for a try that was not Accepted: the wait when one runs, else
+/// "Wrong PIN". Translated.
+std::string pin_attempt_message(const helix::PinAttempt& attempt);
 
 /**
  * The dot row and error line of a PIN pad, as subjects its component binds.

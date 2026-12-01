@@ -294,7 +294,7 @@ someone once read the code off the screen. When the device has a screen-lock PIN
 (`LockManager::has_pin()`), every `setup/api` route, reads included, also needs the PIN:
 `src/application/web_setup_pin.cpp#PinGate` answers 401 `{"reason":"pin_required"}` unless the
 request's pair token holds a live unlock. `POST setup/api/unlock` `{"pin":"<digits>"}` grants
-one, checked with `LockManager::verify_pin` on the UI thread through the same handoff as every
+one, checked with `LockManager::attempt_pin` on the UI thread through the same handoff as every
 other route. The page shows a PIN prompt on `pin_required` (both tabs) and retries. No PIN
 set: nothing changes.
 
@@ -307,30 +307,31 @@ Threat check, the lock PIN:
   (`LockManager::pin_epoch()` moves on every `set_pin` and `remove_pin`, and the unlock holds
   only while it is the one it was granted under), Forget Paired Browsers, and the server
   stopping.
-- Guessing: 5 wrong PINs per token per minute, then 429 with `retry_after` and the PIN left
-  unchecked; 20 per minute over all browsers, so eight paired browsers cannot share out
-  more. A token's 10th wrong PIN since its last right one, however spread over windows,
+- Guessing: every PIN goes to `LockManager::attempt_pin`, the one count of wrong PINs the
+  device keeps for the lock screen, Settings and Web Setup alike. From the fifth miss on, each
+  miss starts a wait (30 s, doubling, capped at 15 minutes) in which no PIN is checked: the
+  unlock answers 429 with `retry_after` and the PIN unchecked. A right PIN anywhere clears the
+  count, and the count is saved, so a restart re-arms its wait rather than clearing it. A
+  browser guessing therefore slows the owner at the touchscreen too; that is the same rule a
+  remote tap on the lock screen meets. A token's 10th wrong PIN since its last right one
   unpairs it (`PairingStore::revoke`, saved as Forget saves): further guesses need the code
-  read off the screen again, and no token can hold the 20-a-minute total full for long and
-  lock the owner's own browser out with 429s. What the gate counts for a token goes when it
-  is no longer paired, and a refused try creates no entry. The counts are the gate's own: the device's lock screen (`LockManager::try_unlock`)
-  keeps no count here and is never slowed by a browser. A body that is not a PIN (not a
-  string, empty, over `kMaxPinChars` = 16, not digits) is 400 and uncounted; the 32 KB body
-  cap applies as on every route.
+  read off the screen again. What the gate counts for a token goes when it is no longer
+  paired, and a refused try is not counted. A body that is not a PIN (not a string, empty,
+  over `kMaxPinChars` = 16, not digits) is 400 and uncounted; the 32 KB body cap applies as on
+  every route.
 - Leaks: the PIN is never logged, put in a URL (a POST body only) or answered back; the logs
-  say only that a paired browser gave a wrong or right PIN. `verify_pin` compares the digests
-  with `helix::secret_equal` (`include/core/secret_compare.h`), no early exit.
+  say only that a paired browser gave a wrong or right PIN. The stored PIN is
+  PBKDF2-HMAC-SHA512 under a random salt, compared with `helix::secret_equal`
+  (`include/core/secret_compare.h`), no early exit.
 - Every route is gated: `RemoteScreenService::answer_web_setup` asks the gate before either
   endpoint for every route but the unlock, and a test walks every `SetupRoute` to hold that.
 - Known limits, out of scope:
-  - The PIN is stored as an unsalted SHA-256 of 4 to 6 digits, so anyone who can read
-    `settings.json` recovers it offline in moments. The gate defends the network path, not
-    the file.
+  - The stored PIN lives in `settings.json`. Salt and stretching make an offline search of
+    the 10^6 PINs cost hours of a device's CPU rather than a moment, but a desktop GPU still
+    finishes it in seconds; where Moonraker serves the config directory, a 4-6 digit PIN
+    cannot be kept from someone who can read the file.
   - With remote control on, a paired browser drives the device's own touchscreen, Settings
     included, whenever the screen is not locked; the PIN gates Web Setup's API, not taps.
-  - The lock screen's keypad (`LockManager::try_unlock`) has no attempt limit, so a browser
-    with control can guess the lock screen's PIN through taps. Both are raised with Preston
-    outside this change.
 
 **Phase 3: structured settings**, one endpoint each, each reusing its manager's own
 load/validate/save: macro buttons, theme editor (themes as shareable files), material temps

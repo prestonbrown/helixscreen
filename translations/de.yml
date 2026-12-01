@@ -3652,6 +3652,7 @@ translations:
   ? 'PID corrects the temperature after it drifts. MPC predicts the drift: it learns how the heater, the block and the fan move heat, so the nozzle holds steady when the fan or the flow changes.'
   : 'PID korrigiert die Temperatur, nachdem sie abweicht. MPC sagt die Abweichung voraus: Es lernt, wie Heizung, Heizblock und Lüfter Wärme bewegen, damit die Düse stabil bleibt, wenn sich Lüfter oder Durchfluss ändern.'
   PIN must be 4-6 digits: PIN muss 4-6 Ziffern haben
+  PIN must be at least 4 digits: PIN muss mindestens 4 Ziffern haben
   PIN removed: PIN entfernt
   PIN set: PIN gesetzt
   PINs don't match: PINs stimmen nicht überein
@@ -5838,6 +5839,8 @@ translations:
   'Toggle:': 'Umschalten:'
   Too humid: Zu feucht
   Too little: "Zu wenig"
+  ? "Too many wrong PINs.\nTry again in {}"
+  : "Zu viele falsche PINs.\nErneut versuchen in {}"
   Too much: "Zu viel"
   Too much filament for one move: Zu viel Filament für eine Bewegung
   Tool: Werkzeug

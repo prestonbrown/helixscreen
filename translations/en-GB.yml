@@ -3629,6 +3629,7 @@ translations:
   ? 'PID corrects the temperature after it drifts. MPC predicts the drift: it learns how the heater, the block and the fan move heat, so the nozzle holds steady when the fan or the flow changes.'
   : ''
   PIN must be 4-6 digits: ''
+  PIN must be at least 4 digits: ''
   PIN removed: ''
   PIN set: ''
   PINs don't match: ''
@@ -5801,6 +5802,8 @@ translations:
   'Toggle:': ''
   Too humid: ''
   Too little: ''
+  ? "Too many wrong PINs.\nTry again in {}"
+  : ''
   Too much: ''
   Too much filament for one move: ''
   Tool: ''

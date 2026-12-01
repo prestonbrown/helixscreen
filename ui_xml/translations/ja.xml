@@ -3512,6 +3512,7 @@
   <translation tag="PID: heating the bed in cycles to tune its control" ja="PID: ベッドを繰り返し加熱して制御を調整中"/>
   <translation tag="PID: heating the nozzle in cycles to tune its control" ja="PID: ノズルを繰り返し加熱して制御を調整中"/>
   <translation tag="PIN must be 4-6 digits" ja="PIN は 4〜6 桁にしてください"/>
+  <translation tag="PIN must be at least 4 digits" ja="PIN は4桁以上にしてください"/>
   <translation tag="PIN removed" ja="PIN を削除しました"/>
   <translation tag="PIN set" ja="PIN を設定しました"/>
   <translation tag="PINs don&apos;t match" ja="PIN が一致しません"/>
@@ -5601,6 +5602,7 @@
   <translation tag="Toggle:" ja="切り替え:"/>
   <translation tag="Too humid" ja="湿度が高すぎます"/>
   <translation tag="Too little" ja="少なすぎ"/>
+  <translation tag="Too many wrong PINs.&#10;Try again in {}" ja="PIN の誤りが多すぎます。&#10;{} 後に再試行してください"/>
   <translation tag="Too much" ja="多すぎ"/>
   <translation tag="Too much filament for one move" ja="1 回の移動のフィラメント量が多すぎます"/>
   <translation tag="Tool" ja="ツール"/>

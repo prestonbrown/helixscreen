@@ -3652,6 +3652,7 @@ translations:
   ? 'PID corrects the temperature after it drifts. MPC predicts the drift: it learns how the heater, the block and the fan move heat, so the nozzle holds steady when the fan or the flow changes.'
   : PID 在温度偏离后才修正。MPC 预测偏离：它会记住加热器、加热块和风扇的热量变化，因此风扇或流量变化时喷嘴温度保持稳定。
   PIN must be 4-6 digits: PIN 码必须为 4-6 位数字
+  PIN must be at least 4 digits: PIN 至少需要 4 位数字
   PIN removed: PIN 码已移除
   PIN set: PIN 码已设置
   PINs don't match: PIN 码不匹配
@@ -5838,6 +5839,8 @@ translations:
   'Toggle:': '切换:'
   Too humid: 湿度过高
   Too little: "太少"
+  ? "Too many wrong PINs.\nTry again in {}"
+  : "PIN 错误次数过多。\n请在 {} 后重试"
   Too much: "太多"
   Too much filament for one move: 单次移动的耗材过多
   Tool: 工具

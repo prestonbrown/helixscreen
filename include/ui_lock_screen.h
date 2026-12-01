@@ -3,6 +3,8 @@
 
 #include "ui_pin_utils.h"
 
+#include "core/timer_guard.h"
+
 #include <lvgl.h>
 #include <memory>
 #include <string>
@@ -52,8 +54,12 @@ class LockScreenOverlay {
     void shake_dots();
     void show_error(const char* text);
     void hide_error();
+    /// Shows the time left of a wait after too many wrong PINs, ticking each second until
+    /// it ends; true while one runs.
+    bool show_wait();
 
     lv_obj_t* overlay_ = nullptr;
+    LvglTimerGuard wait_timer_;               ///< 1 Hz while a wait shows
     std::unique_ptr<PinDisplay> pin_display_; ///< Lives as long as overlay_ does
     std::string digit_buffer_;
 
