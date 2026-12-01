@@ -491,11 +491,34 @@ struct SpanStyle {
 };
 bool operator==(const SpanStyle& a, const SpanStyle& b);
 
+/// A tube's open end cut along the sloped edge it meets (a drawn unit's bottom, a sheared hub
+/// face's top): each wall, its halo and its bore end where the edge crosses their column.
+struct TubeCut {
+    int seg = 0;            // the route segment whose open end is cut (a line)
+    bool at_start = true;   // its start, leaving the edge; else its end, entering it
+    pg::PathPoint at;       // a point on the edge
+    float slope = 0.0f;     // the edge's dy/dx
+    bool keep_below = true; // the tube stands below the edge, else above it
+
+    /// The edge's row in column @p col: the first the tube keeps below it, the first it gives up
+    /// above it.
+    int32_t row(int32_t col) const {
+        return (int32_t)std::lround(at.y + slope * ((float)col + 0.5f - at.x));
+    }
+};
+
 struct Route {
     pg::FilamentPath path;
     SpanStyle style[pg::FilamentPath::kMaxSegs];
     int dropped = 0; // segments that did not fit in kMaxSegs
+    TubeCut cuts[2];
+    int cut_count = 0;
 };
+
+/// Cuts @p r's start (@p at_start), or its end so far, along the edge through @p at at
+/// @p slope, the tube standing below the edge (@p keep_below) or above it. A level edge needs no
+/// cut: the open end is level already.
+void cut_tube_end(Route& r, bool at_start, pg::PathPoint at, float slope, bool keep_below);
 
 /// Append @p piece's segments with style @p s. Segments past kMaxSegs are
 /// dropped and counted in Route::dropped; returns false when any were.

@@ -12,6 +12,7 @@
 
 #include "i18n_plural.h"
 #include "lvgl.h"
+#include "lvgl/src/misc/lv_area_private.h" // lv_area_intersect
 #include "path_view_scale.h"
 #include "theme_manager.h"
 #include "tube_router.h"
@@ -1665,7 +1666,14 @@ Route& new_route(PathPlan& plan) {
     Route& r = plan.routes[plan.route_count++];
     r.path.clear();
     r.dropped = 0;
+    r.cut_count = 0;
     return r;
+}
+
+void cut_tube_end(Route& r, bool at_start, pg::PathPoint at, float slope, bool keep_below) {
+    if (slope == 0.0f || r.path.count == 0 || r.cut_count >= 2)
+        return;
+    r.cuts[r.cut_count++] = {at_start ? 0 : r.path.count - 1, at_start, at, slope, keep_below};
 }
 
 SpanStyle unpainted(SpanStyle s) {
@@ -1982,11 +1990,12 @@ void plan_parallel(const FilamentPathData& data, const BaseGeometry& g, PathPlan
             // Leaving a drawn unit, the tube starts where the unit's slanted edge crosses its
             // column, and the lane's one sensor mark lies along that edge, as on a hub's lanes.
             const float start = (float)(entry_y - std::max<int32_t>(0, data.lane_entry_rise[i]));
+            const float k = unit_edge_slope(data, g);
             append_line(*r, x, start, x, top, lane.style(PathSegment::SPOOL, kParallelRunUntil));
+            cut_tube_end(*r, true, {x, start}, k, true);
             const bool load =
                 lane_load_mark(data, i, /*tube_shows_run=*/false) == LaneLoadMark::OnArtEdge;
             if (load || (data.slot_has_prep_sensor[i] && !data.art_draws_prep)) {
-                const float k = unit_edge_slope(data, g);
                 const float norm = std::sqrt(1.0f + k * k);
                 const BandState state = data.lane_load_fault[i] ? BandState::Error
                                         : load                  ? lane.band(PathSegment::LANE)
@@ -2211,6 +2220,11 @@ void plan_linear_hub(const LinearHubFrame& f, const FilamentPathData& data, cons
         pg::FilamentPath bus;
         pg::route_polyline_filleted(bus, pts, shown, hub_bus_fillet(data));
         route_append(r, bus, lane.style(PathSegment::LANE, f.hub_face ? to_inlet : to_hub));
+        // A drop into a sheared face's top edge is cut along it; one into its side, a plumb
+        // edge, stays level.
+        if (f.hub_face && f.hub_face->reach() > 0 && pts[1].x == pts[2].x)
+            cut_tube_end(r, false, {pts[2].x, f.hub_face->edge_y(pts[2].x, -1)}, f.hub_face->slope,
+                         false);
         if (!bare && !lane.on)
             return false;
         const SpanStyle inside = bare ? lane.style(PathSegment::HUB, to_hub)
@@ -2252,6 +2266,8 @@ void plan_linear_hub(const LinearHubFrame& f, const FilamentPathData& data, cons
                     lane.style(PathSegment::SPOOL, data.slot_has_prep_sensor[i]
                                                        ? PathSegment::PREP
                                                        : PathSegment::SPOOL));
+        // Leaving the unit along its slanted edge, the tube's end is cut along it.
+        cut_tube_end(r, true, {x, start_y}, lane_starts_slope(data, g, f), true);
         // Leaving a drawn unit, a lane shows one sensor mark: a short marker where its tube
         // leaves the unit, lying along the unit's bottom edge as drawn. It stands for the load
         // sensor, or for the prep sensor where the lane has no load sensor and the art draws
@@ -2405,6 +2421,91 @@ LaneStyle lane_style_for(const SpanStyle& s, const TubePalette& pal) {
     return {wall, s.bore, pal.bg, pal.gauge, s.wall == TubeWall::Active};
 }
 
+/// The clips that together cover what a tube cut at @p cut keeps within @p clip, its end in
+/// column @p x and @p half columns either side: everything past the edge's farthest row, then
+/// each run of columns the edge crosses at one row, down (or up) to that row. They never overlap.
+int cut_keep_rects(const TubeCut& cut, float x, int32_t half, const lv_area_t& clip, lv_area_t* out,
+                   int max_out) {
+    const int32_t c0 = (int32_t)std::floor(x) - half;
+    const int32_t c1 = (int32_t)std::floor(x) + half;
+    int32_t lo = INT32_MAX, hi = INT32_MIN;
+    for (int32_t c = c0; c <= c1; ++c) {
+        lo = std::min(lo, cut.row(c));
+        hi = std::max(hi, cut.row(c));
+    }
+    int count = 0;
+    const auto add = [&](lv_area_t a) {
+        if (count < max_out && lv_area_intersect(&a, &a, &clip))
+            out[count++] = a;
+    };
+    if (cut.keep_below)
+        add({clip.x1, hi, clip.x2, clip.y2});
+    else
+        add({clip.x1, clip.y1, clip.x2, lo - 1});
+    for (int32_t c = c0; c <= c1;) {
+        const int32_t row = cut.row(c);
+        int32_t e = c;
+        while (e + 1 <= c1 && cut.row(e + 1) == row)
+            ++e;
+        if (cut.keep_below && row < hi)
+            add({c, row, e, hi - 1});
+        else if (!cut.keep_below && row > lo)
+            add({c, lo, e, row - 1});
+        c = e + 1;
+    }
+    return count;
+}
+
+/// Strokes @p sub with its open ends at @p cuts cut along their edges: each cut end runs on past
+/// its edge, and the stroke is drawn once in each clip of what every cut keeps, so no pixel is
+/// painted twice.
+void stroke_cut(lv_layer_t* layer, pg::FilamentPath sub, const TubePass* passes, int n,
+                bool open_start, bool open_end, const TubeCut* const* cuts, int cut_count) {
+    int32_t width = 0;
+    for (int i = 0; i < n; ++i)
+        width = std::max(width, passes[i].width);
+    const int32_t half = width / 2 + 2;
+    // One per column the end spans, at most, and the whole tube past the edge.
+    constexpr int kMaxRects = 64;
+    lv_area_t keep[2][kMaxRects];
+    int keep_n[2] = {0, 0};
+    const lv_area_t clip = layer->_clip_area;
+    for (int k = 0; k < cut_count; ++k) {
+        const TubeCut& cut = *cuts[k];
+        pg::PathSeg& seg = cut.at_start ? sub.segs[0] : sub.segs[sub.count - 1];
+        const float dx = seg.p1.x - seg.p0.x;
+        const float dy = seg.p1.y - seg.p0.y;
+        const float len = std::sqrt(dx * dx + dy * dy);
+        if (seg.type != pg::PathSeg::LINE || len <= 0.0f) {
+            stroke_path(layer, sub, passes, n, open_start, open_end);
+            return;
+        }
+        const float end_x = cut.at_start ? seg.p0.x : seg.p1.x;
+        const float past = std::fabs(cut.slope) * (float)half + 2.0f;
+        if (cut.at_start)
+            seg.p0 = {seg.p0.x - dx / len * past, seg.p0.y - dy / len * past};
+        else
+            seg.p1 = {seg.p1.x + dx / len * past, seg.p1.y + dy / len * past};
+        keep_n[k] = cut_keep_rects(cut, end_x, half, clip, keep[k], kMaxRects);
+    }
+    const auto draw_in = [&](const lv_area_t& a) {
+        layer->_clip_area = a;
+        stroke_path(layer, sub, passes, n, open_start, open_end);
+    };
+    for (int i = 0; i < keep_n[0]; ++i) {
+        if (cut_count == 1) {
+            draw_in(keep[0][i]);
+            continue;
+        }
+        for (int j = 0; j < keep_n[1]; ++j) {
+            lv_area_t both;
+            if (lv_area_intersect(&both, &keep[0][i], &keep[1][j]))
+                draw_in(both);
+        }
+    }
+    layer->_clip_area = clip;
+}
+
 void stroke_layer(lv_layer_t* layer, const Route& r, const Stroke& st, const TubePalette& pal,
                   TubeLayer which, bool simple) {
     TubePass passes[2];
@@ -2419,7 +2520,18 @@ void stroke_layer(lv_layer_t* layer, const Route& r, const Stroke& st, const Tub
     // it joins round.
     const bool open_start = st.first == 0 || !r.style[st.first - 1].painted;
     const bool open_end = st.end == r.path.count || !r.style[st.end].painted;
-    stroke_path(layer, sub, passes, n, open_start, open_end);
+    const TubeCut* cuts[2];
+    int cut_count = 0;
+    for (int i = 0; i < r.cut_count; ++i) {
+        const TubeCut& cut = r.cuts[i];
+        if ((cut.at_start && open_start && cut.seg == st.first) ||
+            (!cut.at_start && open_end && cut.seg == st.end - 1))
+            cuts[cut_count++] = &cut;
+    }
+    if (cut_count > 0)
+        stroke_cut(layer, sub, passes, n, open_start, open_end, cuts, cut_count);
+    else
+        stroke_path(layer, sub, passes, n, open_start, open_end);
 }
 
 void paint_bands(lv_layer_t* layer, const PathPlan& plan, const TubePalette& pal,
