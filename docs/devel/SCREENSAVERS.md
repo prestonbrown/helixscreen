@@ -250,14 +250,15 @@ it the moment a running saver is marked. A static black `SaverOverlay` with no f
 the last resort, when every saver is too heavy. The stored `/display/screensaver_type` is never
 rewritten, so a config moved to a faster board runs the saver it names.
 
-The settings dropdown (`DisplaySettingsOverlay::init_screensaver_dropdown`) lists Off, the
-savers `ScreensaverManager::settings_dropdown()` keeps, then Random, so its index is not the type: the overlay keeps
-the stable name at each position and stores the picked one. A too-heavy stored choice is hidden
-and the dropdown selects the saver that runs in its place. On a board where every saver is too
-heavy, the stored one stays listed and selected, marked "(too slow)" in the list, so choosing
-Off is a real change; the closed field shows its plain label. The XML `options` still carry the
-full registry list as the translation source, and the row's `options_tag` puts that list back
-on a language change, so the overlay rebuilds its own list after it.
+The settings dropdown (`row_screensaver` in `ui_xml/display_screensaver_row.xml`) binds
+`settings_screensaver_options` and `settings_screensaver_index`, which
+`src/ui/settings/ui_settings_display.cpp#publish_screensaver_choices` publishes: Off, the savers
+`ScreensaverManager::settings_dropdown()` keeps, then Random, translated, so the index is not the
+type, and `apply_screensaver_pick()` maps a picked index back to its type. A too-heavy stored
+choice is hidden and the dropdown selects the saver that runs in its place. On a board where every
+saver is too heavy, the stored one stays listed and selected, marked "(too slow)" in the list, so
+choosing Off is a real change; the closed field shows its plain label, the one part set in C++. A
+pick and a language change publish the list again; Web Setup offers the same row.
 
 Random (`ScreensaverType::RANDOM`, stored as `"random"`) is a choice, not a saver: it has no
 `kScreensavers` row, and its value sits outside the row range so savers added later never
@@ -332,9 +333,8 @@ disagree, and `set_screensaver_type()` republishes the row kind when the saver c
 1. Add the type to `ScreensaverType` and a row to `kScreensavers` with a stable name and depths.
    The name is what configs store, so it never changes once shipped.
    `kLegacyScreensaverTypeNames` stays as it is: a new saver has no legacy number.
-2. Add the label to `row_screensaver` in `ui_xml/settings_display_overlay.xml` (a test
-   compares it with the registry; the overlay builds the shown options from the registry, and
-   this list is their translation source), run `make translation-sync`, translate the new key in every
+2. Wrap the row's label in `TR_NOOP()` (the translation source for the dropdown), run
+   `make translation-sync`, translate the new key in every
    `translations/*.yml`, then `make translations` (and `make regen-text-fonts` for new CJK text).
 3. Derive from `SaverBase` in `include/screensaver_<name>.h` and `src/ui/screensaver/screensaver_<name>.cpp`;
    keep the scene in a pure simulation class when it writes pixels, so it is testable without a
