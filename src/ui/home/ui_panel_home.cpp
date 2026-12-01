@@ -887,6 +887,11 @@ bool HomePanel::widget_overlay_open() const {
     return false;
 }
 
+bool HomePanel::rebuild_would_close_ui() const {
+    return !ModalStack::instance().empty() || helix::ui::ContextMenu::active() ||
+           widget_overlay_open();
+}
+
 void HomePanel::setup_widget_gate_observers() {
     auto& mgr = helix::PanelWidgetManager::instance();
     // Gate observer rebuilds are the only path that benefits from the
@@ -1334,9 +1339,4 @@ void HomePanel::request_delete_edit_page() {
 
 HomePanel& get_global_home_panel() {
     return helix::lazy_global<HomePanel>("HomePanel", get_printer_state(), nullptr);
-}
-
-bool home_rebuild_would_close_ui() {
-    return !ModalStack::instance().empty() || helix::ui::ContextMenu::active() ||
-           get_global_home_panel().widget_overlay_open();
 }

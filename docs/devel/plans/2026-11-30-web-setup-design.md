@@ -221,7 +221,7 @@ management, uploaded sounds and images, read-only calibration and hardware-healt
 - Icon fonts: whole files from `assets/fonts/`. Release archives strip
   `assets/fonts/*.ttf` (`mk/cross.mk#release-clean-assets`), so the font routes answer 404
   on an installed device until packaging keeps these two (open).
-- The wait (202): `home_rebuild_would_close_ui()` (`src/ui/home/ui_panel_home.cpp`): a
+- The wait (202): `src/ui/home/ui_panel_home.cpp#rebuild_would_close_ui`: a
   modal, a context menu or picker, or a home widget's own overlay is open. Home widgets
   close what they opened in `detach()`, which a rebuild calls on every widget, so a
   rebuild never frees a dialog under the user but does shut it. The held change runs from

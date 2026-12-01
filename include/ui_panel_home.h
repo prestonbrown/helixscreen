@@ -53,6 +53,12 @@ class HomePanel : public PanelBase {
     /// True while a built home widget has an overlay of its own open
     /// (PanelWidget::has_overlay_open), which a rebuild would tear down.
     bool widget_overlay_open() const;
+    /// True while rebuilding home would close something the user has open: a
+    /// modal, a context menu or picker, or a home widget's own overlay. A home
+    /// widget closes what it opened in detach(), so a layout applied from outside
+    /// the screen waits for this to clear rather than shutting a dialog under the
+    /// user.
+    bool rebuild_would_close_ui() const;
     /// Complete the parts of setup that depend on the widget config / AMS
     /// detection state. Called after the first-run wizard finishes (so Moonraker
     /// has had a chance to report ams_slot_count), or immediately after setup
@@ -325,10 +331,3 @@ class HomePanel : public PanelBase {
 
 // Global instance accessor (needed by main.cpp)
 HomePanel& get_global_home_panel();
-
-/// True while rebuilding the home panel would close something the user has open:
-/// a modal, a context menu or picker, or a home widget's own overlay. A home
-/// widget closes what it opened in detach(), so a layout applied from outside the
-/// screen waits for this to clear rather than shutting a dialog under the user.
-/// Main thread.
-bool home_rebuild_would_close_ui();

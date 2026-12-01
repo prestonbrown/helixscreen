@@ -217,7 +217,46 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
         return static_cast<int>(HTTP_STATUS_OK);
     });
 
-    register_setup_routes(impl->router);
+    // Relative links in the page resolve against "setup/", so the bare mount
+    // point sends the browser there (relative too: nginx may have a prefix).
+    impl->router.GET("/setup", [](HttpRequest*, HttpResponse* resp) {
+        resp->headers["Location"] = "setup/";
+        return static_cast<int>(HTTP_STATUS_FOUND);
+    });
+    impl->router.GET("/setup/", [this](HttpRequest*, HttpResponse* resp) {
+        return serve_file(resp, cfg_.setup_dir + "/index.html",
+                          web_setup::static_content_type("index.html"), "no-cache");
+    });
+    // One path segment: a name with a '/' never reaches this route.
+    impl->router.GET("/setup/:file", [this](HttpRequest* req, HttpResponse* resp) {
+        const std::string name = req->GetParam("file");
+        const char* type = web_setup::static_content_type(name);
+        if (!type) {
+            resp->content_type = TEXT_PLAIN;
+            resp->body = "not found\n";
+            return static_cast<int>(HTTP_STATUS_NOT_FOUND);
+        }
+        return serve_file(resp, cfg_.setup_dir + "/" + name, type, "no-cache");
+    });
+    impl->router.GET("/setup/fonts/mdi.ttf", [this](HttpRequest*, HttpResponse* resp) {
+        return serve_file(resp, cfg_.font_dir + "/materialdesignicons-webfont.ttf", "font/ttf",
+                          "max-age=86400");
+    });
+    impl->router.GET("/setup/fonts/helix-custom-icons.ttf",
+                     [this](HttpRequest*, HttpResponse* resp) {
+                         return serve_file(resp, cfg_.font_dir + "/helix-custom-icons.ttf",
+                                           "font/ttf", "max-age=86400");
+                     });
+
+    impl->router.GET("/setup/api/layout", [this](HttpRequest* req, HttpResponse* resp) {
+        return setup_api(req, resp, SetupRoute::GetLayout);
+    });
+    impl->router.POST("/setup/api/layout", [this](HttpRequest* req, HttpResponse* resp) {
+        return setup_api(req, resp, SetupRoute::ApplyLayout);
+    });
+    impl->router.POST("/setup/api/layout/revert", [this](HttpRequest* req, HttpResponse* resp) {
+        return setup_api(req, resp, SetupRoute::RevertLayout);
+    });
 
     impl->server.registerHttpService(&impl->router);
     impl->server.setListenFD(fd);
@@ -310,48 +349,6 @@ void ScreenHttpServer::run_streams(Impl* impl, SnapshotRateCap cap) {
         impl->streams_cv.wait_for(lock, min_encode_interval(cap, printing),
                                   [impl] { return impl->stopping; });
     }
-}
-
-void ScreenHttpServer::register_setup_routes(hv::HttpService& router) {
-    // Relative links in the page resolve against "setup/", so the bare mount
-    // point sends the browser there (relative too: nginx may have a prefix).
-    router.GET("/setup", [](HttpRequest*, HttpResponse* resp) {
-        resp->headers["Location"] = "setup/";
-        return static_cast<int>(HTTP_STATUS_FOUND);
-    });
-    router.GET("/setup/", [this](HttpRequest*, HttpResponse* resp) {
-        return serve_file(resp, cfg_.setup_dir + "/index.html",
-                          web_setup::static_content_type("index.html"), "no-cache");
-    });
-    // One path segment: a name with a '/' never reaches this route.
-    router.GET("/setup/:file", [this](HttpRequest* req, HttpResponse* resp) {
-        const std::string name = req->GetParam("file");
-        const char* type = web_setup::static_content_type(name);
-        if (!type) {
-            resp->content_type = TEXT_PLAIN;
-            resp->body = "not found\n";
-            return static_cast<int>(HTTP_STATUS_NOT_FOUND);
-        }
-        return serve_file(resp, cfg_.setup_dir + "/" + name, type, "no-cache");
-    });
-    router.GET("/setup/fonts/mdi.ttf", [this](HttpRequest*, HttpResponse* resp) {
-        return serve_file(resp, cfg_.font_dir + "/materialdesignicons-webfont.ttf", "font/ttf",
-                          "max-age=86400");
-    });
-    router.GET("/setup/fonts/helix-custom-icons.ttf", [this](HttpRequest*, HttpResponse* resp) {
-        return serve_file(resp, cfg_.font_dir + "/helix-custom-icons.ttf", "font/ttf",
-                          "max-age=86400");
-    });
-
-    router.GET("/setup/api/layout", [this](HttpRequest* req, HttpResponse* resp) {
-        return setup_api(req, resp, SetupRoute::GetLayout);
-    });
-    router.POST("/setup/api/layout", [this](HttpRequest* req, HttpResponse* resp) {
-        return setup_api(req, resp, SetupRoute::ApplyLayout);
-    });
-    router.POST("/setup/api/layout/revert", [this](HttpRequest* req, HttpResponse* resp) {
-        return setup_api(req, resp, SetupRoute::RevertLayout);
-    });
 }
 
 int ScreenHttpServer::setup_api(HttpRequest* req, HttpResponse* resp, SetupRoute route) {

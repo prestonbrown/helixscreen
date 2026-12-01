@@ -62,7 +62,7 @@ std::unique_ptr<web_setup::LayoutEndpoint> make_web_setup() {
         return &PanelWidgetManager::instance().get_widget_config(kHomePanelId);
     };
     env.settings = [] { return Config::get_instance(); };
-    env.would_close_ui = [] { return home_rebuild_would_close_ui(); };
+    env.would_close_ui = [] { return get_global_home_panel().rebuild_would_close_ui(); };
     env.rebuild = [] { PanelWidgetManager::instance().notify_config_changed(kHomePanelId); };
     env.printing = [] { return RemoteScreenService::instance().printing(); };
     env.screen_size = []() -> std::pair<int, int> {

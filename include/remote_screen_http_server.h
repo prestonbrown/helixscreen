@@ -12,9 +12,6 @@
 
 class HttpRequest;  // NAMESPACE_OK: libhv declares it globally
 class HttpResponse; // NAMESPACE_OK: libhv declares it globally
-namespace hv {
-struct HttpService;
-}
 
 namespace helix {
 
@@ -103,8 +100,6 @@ class ScreenHttpServer {
     /// one carrying a paired browser's token in kPairHeaderName.
     bool request_paired(::HttpRequest* req) const;
 
-    /// Web Setup: its page, its fonts and its API (hooks_.web_setup).
-    void register_setup_routes(hv::HttpService& router);
     /// Auth for one API request, then hand it to hooks_.web_setup.
     int setup_api(::HttpRequest* req, ::HttpResponse* resp, SetupRoute route);
 
