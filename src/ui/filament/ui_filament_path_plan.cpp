@@ -1535,9 +1535,41 @@ lv_color_t band_color(const SensorBand& b, const TubePalette& pal) {
     return pal.idle_wall;
 }
 
+void snap_skewed_line(pg::PathPoint& p0, pg::PathPoint& p1) {
+    const float dx = p1.x - p0.x;
+    const float dy = p1.y - p0.y;
+    if (std::fabs(dx) < 1e-3f || std::fabs(dy) < 1e-3f)
+        return;
+    const bool flat = std::fabs(dx) >= std::fabs(dy);
+    const float major = flat ? dx : dy;
+    const float k = (flat ? dy : dx) / major;
+    // The whole-pixel length near the line's whose whole-pixel rise comes closest to its slope,
+    // the nearer length breaking a tie.
+    const float len = std::fabs(major);
+    int best = 1;
+    float best_err = INFINITY;
+    for (int run = LV_MAX(1, (int)std::floor(len) - 1); run <= (int)std::ceil(len) + 1; ++run) {
+        const float err = std::fabs(std::round(k * (float)run) / (float)run - k) +
+                          1e-4f * std::fabs((float)run - len);
+        if (err < best_err) {
+            best_err = err;
+            best = run;
+        }
+    }
+    const float run = major < 0.0f ? -(float)best : (float)best;
+    const float rise = std::round(k * run);
+    const float sx = flat ? run : rise;
+    const float sy = flat ? rise : run;
+    const float cx = (p0.x + p1.x) / 2.0f;
+    const float cy = (p0.y + p1.y) / 2.0f;
+    p0 = {std::round(cx - sx / 2.0f), std::round(cy - sy / 2.0f)};
+    p1 = {p0.x + sx, p0.y + sy};
+}
+
 void draw_sensor_band(lv_layer_t* layer, const SensorBand& band, int32_t gauge, lv_color_t color) {
     pg::PathPoint p0, p1;
     band_segment(band, gauge, p0, p1);
+    snap_skewed_line(p0, p1);
     if (band.dot) {
         // A sensor drawn round, small enough to leave the art round it: a faint light halo keeps
         // it legible on a head of its own color.

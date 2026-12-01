@@ -708,6 +708,11 @@ inline constexpr int32_t kHubSensorThickness = 3;
 /// Centerline of the band bar: at ± normal * ((gauge + kBandExtra)/2 - kBandThickness/2), or with
 /// no kBandExtra for a mark no wider than its tube (SensorBand::tube_wide).
 void band_segment(const SensorBand& band, int32_t gauge, pg::PathPoint& p0, pg::PathPoint& p1);
+/// Moves a skewed line's ends @p p0, @p p1 to whole pixels whose whole-pixel rise over run
+/// comes closest to its slope, about its middle. LVGL's software renderer truncates a line's
+/// ends to whole pixels, which can tilt a short bar several degrees off its slope. A level or
+/// plumb line is left as it is.
+void snap_skewed_line(pg::PathPoint& p0, pg::PathPoint& p1);
 void draw_sensor_band(lv_layer_t* layer, const SensorBand& band, int32_t gauge, lv_color_t color);
 
 } // namespace helix::ui::fpath
