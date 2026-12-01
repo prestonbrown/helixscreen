@@ -399,15 +399,6 @@ void populate_release_urls_from_manifest(const json& platform_asset,
     }
 }
 
-// The checker's answer for this process: the flag from the environment, the
-// platform default through the cached predicate. Asked only when installing is
-// suppressed.
-const char* install_suppression_reason() {
-    const char* flag = std::getenv("HELIX_DISABLE_AUTO_UPDATES");
-    return UpdateChecker::suppression_reason(flag != nullptr && helix::env_truthy(flag),
-                                             updates_externally_managed());
-}
-
 /**
  * @brief Execute a command safely via fork/exec (no shell interpretation)
  *
@@ -523,6 +514,11 @@ const char* UpdateChecker::suppression_reason(bool disable_flag_truthy, bool ext
                "HELIX_DISABLE_AUTO_UPDATES=0 turns self-update back on)";
     }
     return "install tree not writable and root not obtainable";
+}
+
+const char* UpdateChecker::install_suppression_reason() {
+    return suppression_reason(helix::env_flag("HELIX_DISABLE_AUTO_UPDATES"),
+                              updates_externally_managed());
 }
 
 /**
@@ -2309,13 +2305,15 @@ UpdateChecker::InstallPlan UpdateChecker::make_install_plan(const std::string& v
     return plan;
 }
 
+std::string UpdateChecker::cached_version_locked() const {
+    return cached_info_ ? cached_info_->version : kUncachedVersion;
+}
+
 UpdateChecker::InstallPlan UpdateChecker::make_install_plan() const {
-    std::string version = kUncachedVersion;
+    std::string version;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        if (cached_info_) {
-            version = cached_info_->version;
-        }
+        version = cached_version_locked();
     }
     return make_install_plan(version);
 }
@@ -2324,7 +2322,7 @@ std::shared_ptr<UpdateChecker::DownloadWorker> UpdateChecker::make_download_work
     // Main thread only, before the worker's thread exists: everything the
     // worker reads from then on is copied here.
     std::lock_guard<std::mutex> lock(mutex_);
-    InstallPlan plan = make_install_plan(cached_info_ ? cached_info_->version : kUncachedVersion);
+    InstallPlan plan = make_install_plan(cached_version_locked());
     auto worker = std::make_shared<DownloadWorker>(async_lifetime_.token(), std::move(plan));
     if (cached_info_) {
         worker->url = cached_info_->download_url;
