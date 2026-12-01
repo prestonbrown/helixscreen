@@ -1160,7 +1160,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     process_lvgl(120);
     const FilamentPathData* d = get_data(w);
     int32_t merge_y = 0;
-    REQUIRE(helix::ui::filament_path_bypass_tube_y(w, &merge_y));
+    REQUIRE(ui_filament_path_canvas_get_bypass_merge_pos(w, nullptr, &merge_y));
     lv_area_t pc;
     lv_obj_get_coords(w, &pc);
     const lv_draw_buf_t* buf = d->layers.overlay_buf;

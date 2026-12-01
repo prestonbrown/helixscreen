@@ -2636,8 +2636,25 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     if (!d->bypass_side_entry)
         SKIP("the spool stands beside the unit at this size");
     int32_t merge_y = 0;
-    REQUIRE(helix::ui::filament_path_bypass_tube_y(path, &merge_y));
+    REQUIRE(ui_filament_path_canvas_get_bypass_merge_pos(path, nullptr, &merge_y));
 
+    // The card is placed from the row the tube is drawn along, and stands across it clear of
+    // its rounded corners.
+    {
+        using namespace helix::ui::fpath;
+        const BaseGeometry g = compute_base_geometry(path, d);
+        const LinearHubFrame f = compute_linear_hub_frame(*d, g);
+        static PathPlan plan;
+        plan_linear_hub(f, *d, g, plan);
+        REQUIRE(plan.bypass_route >= 0);
+        const float tube_y = plan.routes[plan.bypass_route].path.segs[0].p0.y;
+        lv_area_t c;
+        lv_obj_get_coords(w.box, &c);
+        const int32_t clear = theme_manager_get_spacing("border_radius");
+        CAPTURE(c.y1, c.y2, merge_y, tube_y, clear);
+        CHECK((float)merge_y == Catch::Approx(tube_y).margin(0.5));
+        CHECK((c.y1 + clear <= merge_y && merge_y <= c.y2 - clear));
+    }
     // The spool's drawn rim across the tube's rows.
     lv_area_t sc, card;
     lv_obj_get_coords(w.spool_canvas, &sc);
@@ -2655,7 +2672,7 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
         process_lvgl(60);
         lv_obj_update_layout(test_screen());
     }
-    REQUIRE(helix::ui::filament_path_bypass_tube_y(path, &merge_y));
+    REQUIRE(ui_filament_path_canvas_get_bypass_merge_pos(path, nullptr, &merge_y));
     const lv_draw_buf_t* buf = d->layers.overlay_buf;
     REQUIRE(buf);
     lv_area_t pc;

@@ -1430,11 +1430,9 @@ void helix::ui::ams_detail_place_bypass_spool(lv_obj_t* canvas, BypassSpoolWidge
         lv_area_t sc;
         lv_obj_get_coords(w.spool_canvas, &sc);
         const int32_t half = (helix::ui::filament_path_tube_width(canvas) + 1) / 2;
-        int32_t tube_y = merge_y;
-        helix::ui::filament_path_bypass_tube_y(canvas, &tube_y);
         const int32_t rim =
             helix::ui::spool_canvas_silhouette_edge(w.spool_canvas, helix::ui::SilhouetteSide::Left,
-                                                    tube_y - half - sc.y1, tube_y + half - sc.y1);
+                                                    merge_y - half - sc.y1, merge_y + half - sc.y1);
         if (rim >= 0)
             helix::ui::filament_path_set_bypass_spot(canvas, spot.cx - c.x1, spot.spool, true,
                                                      sc.x1 + rim - c.x1);

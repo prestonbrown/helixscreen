@@ -1486,7 +1486,12 @@ bool ui_filament_path_canvas_get_bypass_merge_pos(lv_obj_t* obj, int32_t* cx_out
         *cx_out = bypass_spool_x(*data, obj_coords.x1, width);
     }
     if (cy_out) {
-        *cy_out = obj_coords.y1 + (int32_t)(height * kBypassMergeYRatio);
+        // The row the path draws the bypass tube on: the frame's, which keeps it clear of the
+        // head; a share of the height where no linear/hub frame lays the path out.
+        *cy_out =
+            is_linear_hub(*data)
+                ? compute_linear_hub_frame(*data, compute_base_geometry(obj, data)).bypass_merge_y
+                : obj_coords.y1 + (int32_t)(height * kBypassMergeYRatio);
     }
     return true;
 }
@@ -1494,16 +1499,6 @@ bool ui_filament_path_canvas_get_bypass_merge_pos(lv_obj_t* obj, int32_t* cx_out
 int32_t helix::ui::filament_path_tube_width(lv_obj_t* obj) {
     auto* data = get_data(obj);
     return data ? haloed_tube_width(data->theme.tube_gauge) : 0;
-}
-
-bool helix::ui::filament_path_bypass_tube_y(lv_obj_t* obj, int32_t* y_out) {
-    auto* data = get_data(obj);
-    if (!data || !data->show_bypass || !is_linear_hub(*data) || !y_out)
-        return false;
-    lv_obj_update_layout(obj);
-    const BaseGeometry g = compute_base_geometry(obj, data);
-    *y_out = compute_linear_hub_frame(*data, g).bypass_merge_y;
-    return true;
 }
 
 bool helix::ui::filament_path_get_hub_box_unclipped(lv_obj_t* obj, lv_area_t* area_out) {
