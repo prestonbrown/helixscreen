@@ -247,7 +247,7 @@ static void draw_mini_hubs(lv_layer_t* layer, const SystemPathData* data,
     }
 }
 
-// Tool nozzles along the bottom row, then each one's corner badge.
+// Tool nozzles along the bottom row, then each one's badge under it.
 static void draw_tool_row(lv_layer_t* layer, SystemPathData* data, const SysLayout& L) {
     const int32_t small_scale = L.tool_scale;
     const lv_color_t active = lv_color_hex(data->active_color);
@@ -269,7 +269,7 @@ static void draw_tool_row(lv_layer_t* layer, SystemPathData* data, const SysLayo
                 data->toolhead_style,
                 tool_x + helix::ui::toolhead_inlet(data->toolhead_style, L.tools_y, small_scale).dx,
                 L.tools_y, small_scale),
-            data->tool_labels[t]);
+            data->tool_labels[t], helix::ui::kToolRowBadgeCorner);
     }
 }
 

@@ -356,8 +356,10 @@ Each toolhead carries its tool label as a corner badge (`ui_toolhead_badge.h`):
 the spool tool badge's look from the shared `ams_slot_tool_badge_*` tokens and
 `tool_badge_colors()`, in the glyph's lower-right corner for every nozzle style
 (`kToolheadBadgeCorner`), clear of the tube entering at the top center.
-`toolhead_bounds()` gives each style's drawn extent. The overview uses the
-same badge.
+`toolhead_bounds()` gives each style's drawn extent. The overview's single
+nozzle uses the same badge. Its tool row packs heads about a badge's width
+apart, where a corner badge would sit under the neighboring head, so each badge
+there is centered under its own head (`kToolRowBadgeCorner`).
 
 ### The route plan
 
