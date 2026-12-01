@@ -218,6 +218,31 @@ TEST_CASE_METHOD(ValidatorFixture, "A filament system's own sensors are never ne
     CHECK_FALSE(lists(result.newly_discovered, "filament_switch_sensor tool_end"));
 }
 
+TEST_CASE_METHOD(ValidatorFixture, "A filament system's own sensors are never reported missing",
+                 "[hardware][validator]") {
+    const std::vector<std::string> owned = {
+        "filament_switch_sensor Ace2_1_hub_Hub", "filament_switch_sensor virtual_bypass",
+        "filament_switch_sensor quiet_mode", "filament_switch_sensor extruder_tool_start"};
+    const std::string gone = "filament_switch_sensor toolhead_sensor";
+
+    inventory::Inventory seeded;
+    for (const auto& name : owned) {
+        seeded.set(name, Stored::Acknowledged);
+    }
+    seeded.set(gone, Stored::Acknowledged);
+    seeded.store(config);
+
+    client.set_additional_objects({"AFC"});
+    client.set_filament_sensors(owned);
+    REQUIRE(client.hardware().mmu_type() == AmsType::AFC);
+    const auto result = connect();
+
+    for (const auto& name : owned) {
+        CHECK_FALSE(lists(result.expected_missing, name));
+    }
+    CHECK(lists(result.expected_missing, gone));
+}
+
 TEST_CASE_METHOD(ValidatorFixture, "A detected filament system that goes away warns",
                  "[hardware][validator]") {
     client.set_additional_objects({"AFC"});

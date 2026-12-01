@@ -64,6 +64,10 @@ struct Discovered {
     Kind kind;
 };
 
+/// True for a filament sensor that a filament system's backend owns. Discovery
+/// leaves these out, and classify() never reports one missing.
+[[nodiscard]] bool is_ams_owned(const std::string& name, Kind kind, const PrinterDiscovery& hw);
+
 /// Every object with a row in this discovery, in discovery order. A filament
 /// system's own sensors are left out: its backend owns them.
 [[nodiscard]] std::vector<Discovered> discovered_items(const PrinterDiscovery& hw);
@@ -141,9 +145,11 @@ class Inventory {
                                               const std::vector<std::string>& in_use);
 
     /// Every present object and every stored one, for display and warnings. A New
-    /// entry that is absent has no row; nor has a Seen one no longer in use.
+    /// entry that is absent has no row; nor has a Seen one no longer in use, nor a
+    /// stored filament sensor that @p hw's filament system owns.
     [[nodiscard]] std::vector<Item> classify(const std::vector<Discovered>& present,
-                                             const std::vector<std::string>& in_use) const;
+                                             const std::vector<std::string>& in_use,
+                                             const PrinterDiscovery& hw) const;
 
   private:
     std::map<std::string, Stored> entries_;
