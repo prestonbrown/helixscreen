@@ -3895,10 +3895,16 @@ TEST_CASE("UpdateChecker download_in_flight ends with the worker body and not th
     checker.init();
     CHECK_FALSE(checker.download_in_flight());
 
-    UpdateCheckerTestAccess::arm_tail_worker(checker, [](const auto&) {});
+    // The worker is held in its body until the first question is asked. With
+    // an empty body it may already have ended, and the answer is then left to
+    // the scheduler.
+    auto release = std::make_shared<std::promise<void>>();
+    const auto gate = release->get_future().share();
+    UpdateCheckerTestAccess::arm_tail_worker(checker, [gate](const auto&) { gate.wait(); });
     const auto worker = UpdateCheckerTestAccess::live_worker(checker);
     REQUIRE(worker);
     CHECK(checker.download_in_flight());
+    release->set_value();
 
     // Wait on the worker's own flag, then ask the function under test once,
     // while the worker's state is still held.
