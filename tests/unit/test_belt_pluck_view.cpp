@@ -13,6 +13,7 @@
 #include "ui_belt_pluck.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/scoped_language.h"
 #include "../test_helpers/sweep_preview_fakes.h"
 #include "../test_helpers/widget_in_tree.h"
 #include "belt_pluck_run.h"
@@ -311,4 +312,21 @@ TEST_CASE("pluck_chip_view shows a reading for kept and left-out plucks only",
     CHECK(helix::ui::pluck_chip_view({PluckChip::Kind::KNOCK, 0.0f}).kind == 4);
     CHECK(helix::ui::pluck_chip_view({PluckChip::Kind::TOO_SOFT, 0.0f}).kind == 5);
     CHECK(helix::ui::pluck_chip_view({PluckChip::Kind::NO_TONE, 0.0f}).kind == 6);
+}
+
+TEST_CASE("Compare's advice fits its buffer in every language", "[belt][pluck_view]") {
+    using helix::calibration::compare_pluck_belts;
+    const helix::calibration::PluckComparison cases[] = {
+        compare_pluck_belts(70.0f, 70.5f), compare_pluck_belts(70.0f, 72.0f),
+        compare_pluck_belts(72.0f, 70.0f), compare_pluck_belts(70.0f, 75.0f),
+        compare_pluck_belts(75.0f, 70.0f), compare_pluck_belts(62.7f, 78.1f),
+        compare_pluck_belts(78.1f, 62.7f)};
+    for (const char* lang : {"en", "de", "es", "fr", "it", "ja", "pl", "pt", "ru", "zh"}) {
+        helix::ScopedLanguage scoped(lang);
+        for (const auto& c : cases) {
+            const std::string advice = helix::ui::pluck_advice(c);
+            INFO(lang << ": " << advice);
+            CHECK(advice.size() < BeltPluckController::kLongTextBytes);
+        }
+    }
 }

@@ -46,11 +46,33 @@ constexpr std::array<const char*, helix::calibration::kPluckChipsShown> kChipKin
 constexpr float kGaugeRangeHz = 8.0f;
 
 void set_text(helix::Subject& subject, char* buf, size_t size, const std::string& text) {
+    if (text.size() >= size) {
+        spdlog::warn("[BeltPluck] text cut to {} bytes: {}", size - 1, text);
+    }
     std::snprintf(buf, size, "%s", text.c_str());
     lv_subject_set_string(&subject, buf);
 }
 
 } // namespace
+
+std::string pluck_advice(const helix::calibration::PluckComparison& c) {
+    if (!c.tighten) {
+        return lv_tr("Matched");
+    }
+    const bool a = *c.tighten == PluckBelt::A;
+    if (c.confirm_first) {
+        return a ? lv_tr("Belt A reads far lower. Pluck both belts again at the same spot to "
+                         "confirm before turning anything")
+                 : lv_tr("Belt B reads far lower. Pluck both belts again at the same spot to "
+                         "confirm before turning anything");
+    }
+    if (c.verdict == helix::calibration::BeltVerdict::CLOSE) {
+        return a ? lv_tr("Tighten belt A a little, then pluck A again")
+                 : lv_tr("Tighten belt B a little, then pluck B again");
+    }
+    return a ? lv_tr("Tighten belt A, then pluck A again")
+             : lv_tr("Tighten belt B, then pluck B again");
+}
 
 PluckChipView pluck_chip_view(const PluckChip& chip) {
     switch (chip.kind) {
@@ -359,21 +381,7 @@ void BeltPluckController::publish(const PluckRunSnapshot& snap, uint64_t seq) {
         lv_subject_set_int(&verdict_subject_, static_cast<int>(c.verdict));
         set_text(gap_subject_, gap_buf_, sizeof(gap_buf_),
                  fmt::format(fmt::runtime(lv_tr("{:.1f} Hz apart")), std::fabs(c.gap_hz)));
-        std::string advice = lv_tr("Matched");
-        const bool a = c.tighten == PluckBelt::A;
-        if (c.tighten && c.confirm_first) {
-            advice = a ? lv_tr("Belt A reads far lower. Pluck both belts again at the same "
-                               "spot to confirm before turning anything")
-                       : lv_tr("Belt B reads far lower. Pluck both belts again at the same "
-                               "spot to confirm before turning anything");
-        } else if (c.tighten && c.verdict == helix::calibration::BeltVerdict::CLOSE) {
-            advice = a ? lv_tr("Tighten belt A a little, then pluck A again")
-                       : lv_tr("Tighten belt B a little, then pluck B again");
-        } else if (c.tighten) {
-            advice = a ? lv_tr("Tighten belt A, then pluck A again")
-                       : lv_tr("Tighten belt B, then pluck B again");
-        }
-        set_text(advice_subject_, advice_buf_, sizeof(advice_buf_), advice);
+        set_text(advice_subject_, advice_buf_, sizeof(advice_buf_), pluck_advice(c));
         if (gauge_) {
             ui_belt_gap_gauge_set(gauge_, c.gap_hz, std::nullopt,
                                   helix::calibration::kPluckMatchedHz, kGaugeRangeHz);
