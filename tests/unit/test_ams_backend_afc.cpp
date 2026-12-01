@@ -3536,6 +3536,25 @@ TEST_CASE("AFC names the lane its own load works until the toolhead holds it",
     CHECK(helper.get_system_info().loading_slot() == -1);
 }
 
+TEST_CASE("AFC names the staged lane a console eject works, not the one in the toolhead",
+          "[ams][afc][loading_slot]") {
+    AmsBackendAfcTestHelper helper;
+    helper.initialize_test_lanes_with_slots(4);
+    helper.set_running(true);
+
+    // lane1 sits in the toolhead; LANE_UNLOAD lane3 ejects a staged lane.
+    helper.feed_afc_state({{"current_state", "Idle"}, {"current_load", "lane1"}});
+    helper.feed_afc_stepper("lane3", {{"status", "Ejecting"}});
+    helper.feed_afc_state({{"current_state", "Ejecting"}});
+    REQUIRE(helper.get_system_info().action == AmsAction::UNLOADING);
+    CHECK(helper.get_system_info().operation_working_slot == 2);
+
+    // The eject finishes: the lane is no longer the worked one.
+    helper.feed_afc_stepper("lane3", {{"status", "None"}});
+    helper.feed_afc_state({{"current_state", "Idle"}});
+    CHECK(helper.get_system_info().operation_working_slot == -1);
+}
+
 TEST_CASE("AFC lane reset is refused for a lane routed direct (no hub)", "[ams][afc][recovery]") {
     // "direct" routing means the lane bypasses the hub entirely, so there is no
     // hub sensor to consult and no hub-retract to perform.
