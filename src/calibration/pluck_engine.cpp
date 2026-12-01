@@ -86,7 +86,8 @@ size_t FineSpectrum::index(float freq_hz) const {
 namespace {
 
 /// In-place radix-2 FFT; size a power of two.
-void fft(std::vector<std::complex<double>>& a) {
+/// In-place radix-2 FFT of a power-of-two buffer; tw[j] = e^{-2 pi i j / a.size()}.
+void fft(std::vector<std::complex<double>>& a, const std::vector<std::complex<double>>& tw) {
     const size_t n = a.size();
     for (size_t i = 1, j = 0; i < n; ++i) {
         size_t bit = n >> 1;
@@ -98,17 +99,75 @@ void fft(std::vector<std::complex<double>>& a) {
             std::swap(a[i], a[j]);
         }
     }
+    // Real arithmetic: std::complex's operator* checks every product for inf and NaN.
     for (size_t len = 2; len <= n; len <<= 1) {
-        const double angle = -2.0 * M_PI / static_cast<double>(len);
-        const std::complex<double> step(std::cos(angle), std::sin(angle));
+        const size_t half = len / 2;
+        const size_t stride = n / len;
         for (size_t i = 0; i < n; i += len) {
-            std::complex<double> w(1.0, 0.0);
-            for (size_t k = 0; k < len / 2; ++k) {
-                const std::complex<double> u = a[i + k];
-                const std::complex<double> v = a[i + k + len / 2] * w;
-                a[i + k] = u + v;
-                a[i + k + len / 2] = u - v;
-                w *= step;
+            for (size_t k = 0; k < half; ++k) {
+                const double wr = tw[k * stride].real();
+                const double wi = tw[k * stride].imag();
+                const double br = a[i + k + half].real();
+                const double bi = a[i + k + half].imag();
+                const double vr = br * wr - bi * wi;
+                const double vi = br * wi + bi * wr;
+                const double ur = a[i + k].real();
+                const double ui = a[i + k].imag();
+                a[i + k] = {ur + vr, ui + vi};
+                a[i + k + half] = {ur - vr, ui - vi};
+            }
+        }
+    }
+}
+
+/// The DFT of @p x zero-padded to @p n points (a power of two, at least x.size()), at bins
+/// k0..k1 only: at[k - k0] = X[k] and, when @p mirror is given, mirror[k - k0] = X[(n - k) % n].
+///
+/// The padded transform is L = n / n2 transforms of n2 points, n2 the power of two that holds
+/// x: X[L q + r] = sum_i (x_i e^{-2 pi i r i / n}) e^{-2 pi i q i / n2}. That is fewer
+/// multiplies than one n-point transform, and holds n2 points instead of n.
+void padded_bins(const std::vector<std::complex<double>>& x, size_t n, size_t k0, size_t k1,
+                 std::vector<std::complex<double>>& at, std::vector<std::complex<double>>* mirror) {
+    const size_t m = x.size();
+    size_t n2 = 1;
+    while (n2 < m) {
+        n2 <<= 1;
+    }
+    const size_t L = n / n2;
+    std::vector<std::complex<double>> tw(n2 / 2);
+    for (size_t j = 0; j < tw.size(); ++j) {
+        tw[j] = std::polar(1.0, -2.0 * M_PI * static_cast<double>(j) / static_cast<double>(n2));
+    }
+    at.assign(k1 - k0 + 1, {});
+    if (mirror) {
+        mirror->assign(k1 - k0 + 1, {});
+    }
+    std::vector<std::complex<double>> buf(n2);
+    for (size_t r = 0; r < L; ++r) {
+        const double sr = std::cos(-2.0 * M_PI * static_cast<double>(r) / static_cast<double>(n));
+        const double si = std::sin(-2.0 * M_PI * static_cast<double>(r) / static_cast<double>(n));
+        double wr = 1.0;
+        double wi = 0.0;
+        for (size_t i = 0; i < m; ++i) {
+            const double xr = x[i].real();
+            const double xi = x[i].imag();
+            buf[i] = {xr * wr - xi * wi, xr * wi + xi * wr};
+            const double next = wr * sr - wi * si;
+            wi = wr * si + wi * sr;
+            wr = next;
+        }
+        std::fill(buf.begin() + static_cast<std::ptrdiff_t>(m), buf.end(),
+                  std::complex<double>(0.0, 0.0));
+        fft(buf, tw);
+        // Bin L q + r is this pass's q-th output.
+        for (size_t k = k0 + (r + L - k0 % L) % L; k <= k1; k += L) {
+            at[k - k0] = buf[k / L];
+        }
+        if (mirror) {
+            // (n - k) % n has residue r when k has residue (L - r) % L.
+            const size_t want = (L - r) % L;
+            for (size_t k = k0 + (want + L - k0 % L) % L; k <= k1; k += L) {
+                (*mirror)[k - k0] = buf[((n - k) % n) / L];
             }
         }
     }
@@ -157,35 +216,34 @@ FineSpectrum fine_spectrum(const std::vector<AccelSample>& samples, float sample
     }
 
     // Two real axes share one complex transform (x + iy), split by the symmetry of a
-    // real signal's spectrum; z takes a second through the same buffer, so a read holds
-    // one transform's memory (n complex doubles, 512 KB at 3105 Hz) at a time.
+    // real signal's spectrum; z takes a second. Only the band's bins are kept.
     std::vector<double> axis_a, axis_b;
     hann_axis(samples, &AccelSample::x, axis_a);
     hann_axis(samples, &AccelSample::y, axis_b);
-    std::vector<std::complex<double>> buf(n);
+    std::vector<std::complex<double>> x(samples.size());
     for (size_t i = 0; i < samples.size(); ++i) {
-        buf[i] = {axis_a[i], axis_b[i]};
+        x[i] = {axis_a[i], axis_b[i]};
     }
-    fft(buf);
+    std::vector<std::complex<double>> at, mirror;
+    padded_bins(x, n, k0, k1, at, &mirror);
 
     out.lo_hz = static_cast<float>(static_cast<double>(k0) * bin_hz);
     out.step_hz = static_cast<float>(bin_hz);
     std::vector<double> power(k1 - k0 + 1);
     for (size_t k = k0; k <= k1; ++k) {
-        const std::complex<double> a = buf[k];
-        const std::complex<double> b = std::conj(buf[(n - k) % n]);
+        const std::complex<double> a = at[k - k0];
+        const std::complex<double> b = std::conj(mirror[k - k0]);
         power[k - k0] = std::norm(a + b) / 4.0 + std::norm(a - b) / 4.0;
     }
 
     hann_axis(samples, &AccelSample::z, axis_a);
-    std::fill(buf.begin(), buf.end(), std::complex<double>(0.0, 0.0));
     for (size_t i = 0; i < samples.size(); ++i) {
-        buf[i] = {axis_a[i], 0.0};
+        x[i] = {axis_a[i], 0.0};
     }
-    fft(buf);
+    padded_bins(x, n, k0, k1, at, nullptr);
     out.power.resize(power.size());
     for (size_t k = k0; k <= k1; ++k) {
-        out.power[k - k0] = static_cast<float>(power[k - k0] + std::norm(buf[k]));
+        out.power[k - k0] = static_cast<float>(power[k - k0] + std::norm(at[k - k0]));
     }
     return out;
 }

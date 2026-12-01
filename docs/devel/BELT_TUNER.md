@@ -124,16 +124,27 @@ On the reference CB1 (Allwinner H616): one `read_pluck` 93 ms, `learn_background
 of quiet 0.85 s, `learn_toolhead` from three taps 0.28 s. Each runs once per event, never
 per frame, on the stream's thread.
 
-In the thread's CPU time, with the engine alone in a static binary (peak resident memory
-1.7-1.8 MB), against the 250 ms budget both boards get with two cores:
+Every board a release ships to, measured 2026-12-01 with the engine alone in a static binary
+(peak resident memory 1.4-2.5 MB) on idle printers, whatever screen each runs: 15 reads of one
+synthetic pluck per run. Each read is the thread's CPU time; "wall" is the slowest read by the
+clock, which counts time the board gave to other work. Every board read the same 79.10 Hz.
 
-| Board | One read | `learn_background` |
-|---|---|---|
-| K1C (Ingenic XBurst2 MIPS, 2 cores) | 135-150 ms | 1.1 s |
-| AD5M (Allwinner ARMv7, 2 cores) | 197-206 ms | 1.7 s |
+| Board | Cores | Typical read | Slowest read | Slowest, wall | `learn_background` | Free RAM |
+|---|---|---|---|---|---|---|
+| Pi 5 | 4 | 7 ms | 7 ms | 7 ms | 0.05 s | 3.6 GB |
+| Voron V0 (Pi 4) | 4 | 14 ms | 14 ms | 14 ms | 0.1 s | 3.3 GB |
+| Snapmaker U1 | 4 | 27 ms | 29 ms | 29 ms | 0.2 s | 566 MB |
+| CB1 (reference Voron) | 4 | 34 ms | 35 ms | 35 ms | 0.3 s | 618 MB |
+| Pi 3B | 4 | 42 ms | 43 ms | 43 ms | 0.3 s | 543 MB |
+| K1C (MIPS) | 2 | 49 ms | 58 ms | 65 ms | 0.4 s | 131 MB |
+| AD5X (MIPS) | 2 | 58 ms | 61 ms | 82 ms | 0.5 s | 384 MB |
+| Creator 5 Pro (MIPS) | 2 | 58 ms | 67 ms | 69 ms | 0.5 s | 128 MB |
+| K2 Plus (ARMv7) | 2 | 69 ms | 71 ms | 71 ms | 0.6 s | 299 MB |
+| AD5M (ARMv7) | 2 | 76 ms | 76 ms | 77 ms | 0.7 s | 44 MB |
+| CC1 (ARMv7) | 2 | 77 ms | 86 ms | 117 ms | 0.7 s | 32 MB |
 
-The AD5M passes with a fifth of the budget to spare, so a busy board there can come close to
-the two-in-a-row stop.
+The slowest board uses about a third of the 250 ms budget. The CC1 has the least memory to
+spare, twice the 16 MB floor.
 
 **The gate** (`belt_pluck_gate.h`), measured as the screensavers are, never guessed:
 
@@ -153,9 +164,17 @@ the two-in-a-row stop.
   reason on the card and a **Measure again** button that forgets it; another board or
   version measures again by itself.
 
-**RAM**: a read holds one transform, n complex doubles (512 KB at 3105 samples/s): x and y
-share it, then z reuses it. Measured on the desktop mock against a control run that sat on
-Start for the same time: about 1.1 MB more while listening, 0.8 MB still held after Done.
+**The transform**: each spectrum is the window zero-padded to n points (0.1 Hz steps, 32768
+points at 3105 samples/s), but only the band's bins are used. `padded_bins` computes it as
+n / n2 transforms of n2 points, n2 the power of two that holds the window (2048 for a whole
+ring), one per bin residue, each on the window turned by that residue's phase; it keeps only
+the band's bins. That is a third of the work of one 32768-point transform, and the butterflies
+use real arithmetic, since `std::complex`'s product checks every result for inf and NaN.
+
+**RAM**: a read holds the window and one n2-point buffer (32 KB for a whole ring): x and y
+share a transform, then z takes a second. Measured on the desktop mock over two full sessions
+(quiet, taps, both belts, Compare, Done), resident memory against the same instance on Start:
+about 0.2 MB more while listening, and nothing still held after Done.
 Pluck mode allocates nothing until **Pluck belts**, frees the stream, run and session on
 every exit, and asks `NavigationManager::request_heap_trim()` to hand freed heap back. It
 refuses to start with less than `kPluckMinHeadroomMb` (16 MB) free (`pluck_memory_ok`).

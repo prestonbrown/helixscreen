@@ -95,9 +95,9 @@ TEST_CASE("fine_spectrum is the windowed signal's power at each bin, all three a
     const HannWindowedSignal x = windowed(&AccelSample::x);
     const HannWindowedSignal y = windowed(&AccelSample::y);
     const HannWindowedSignal z = windowed(&AccelSample::z);
+    // Every bin: the transform is split by bin residue, so a slip shows in one bin in many.
     double worst = 0.0;
-    for (const float hz : {61.3f, 97.37f, 143.9f, 120.0f, 50.0f + 37.0f * spec.step_hz}) {
-        const size_t k = spec.index(hz);
+    for (size_t k = 0; k < spec.power.size(); ++k) {
         const double omega = 2.0 * M_PI * spec.freq(k) / kRate;
         const double direct = x.power(omega) + y.power(omega) + z.power(omega);
         worst = std::max(worst, std::fabs(spec.power[k] - direct) / direct);
