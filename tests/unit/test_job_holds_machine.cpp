@@ -17,6 +17,7 @@
 // job_holds_machine is 1 where print_active is 0.
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/sample_checks.h"
 #include "core/update_queue.h"
 #include "print_lifecycle_state.h"
 #include "printer_state.h"
@@ -1002,18 +1003,22 @@ TEST_CASE("each guarded file carries exactly the toolhead guards its census row 
 
 TEST_CASE("a file classified as commanding nothing carries no toolhead guard",
           "[ui][xml][job_holds_machine]") {
+    helix::test::SampleChecks samples;
+    size_t files = 0;
     for (const char* path : kNoMachineControlFiles) {
         const std::string xml = read_xml(path);
-        INFO("reading " << path);
-        REQUIRE_FALSE(xml.empty());
+        ++files;
+        SAMPLE_REQUIRE(samples, !xml.empty(), std::string("reading ") + path);
         const GuardScan scan = scan_guards(xml);
-        INFO(path << " carries " << scan.attributes << " moves_machine attributes and "
-                  << scan.recognized - scan.spelled_true
-                  << " derived guards, so a control in it does command the printer. "
-                     "Move its row to kGuardedFiles with that count.");
-        REQUIRE(scan.attributes == 0);
-        REQUIRE(scan.recognized == 0);
+        const std::string label =
+            std::string(path) + " carries " + std::to_string(scan.attributes) +
+            " moves_machine attributes and " + std::to_string(scan.recognized - scan.spelled_true) +
+            " derived guards, so a control in it does command the printer. "
+            "Move its row to kGuardedFiles with that count.";
+        SAMPLE_REQUIRE(samples, scan.attributes == 0, label);
+        SAMPLE_REQUIRE(samples, scan.recognized == 0, label);
     }
+    samples.done(files * 3);
 }
 
 TEST_CASE("every forwarded toolhead guard names a prop its component declares",
