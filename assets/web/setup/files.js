@@ -6,7 +6,6 @@
   "use strict";
 
   var kTokenKey = "helix_screen_token"; // shared with the other tabs and the screen-sharing page
-  var kTabKey = "helix_setup_tab";
   var kBundlePollMs = 1500;
 
   function $(id) { return document.getElementById(id); }
@@ -445,30 +444,14 @@
     loadHistory();
   }
 
-  function showFiles() {
-    ["tabLayout", "tabSettings", "layoutTools", "settingsTools"].forEach(function (id) { $(id).hidden = true; });
-    $("tabFiles").hidden = false;
-    document.querySelectorAll("#tabs .tab").forEach(function (b) {
-      var on = b.id === "tabBtnFiles";
-      b.classList.toggle("active", on);
-      b.setAttribute("aria-selected", String(on));
-    });
-    try { localStorage.setItem(kTabKey, "files"); } catch (e) {}
-    load();
-  }
-  window.helixShowFiles = showFiles;
-
-  // Another tab's button hides this one.
-  document.querySelectorAll("#tabs .tab").forEach(function (b) {
-    if (b.id === "tabBtnFiles") return;
-    b.addEventListener("click", function () {
-      $("tabFiles").hidden = true;
-      $("tabBtnFiles").classList.remove("active");
-      $("tabBtnFiles").setAttribute("aria-selected", "false");
-      if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
-    });
+  window.addEventListener("helix-setup-tab", function (e) {
+    if (e.detail === "files") {
+      load();
+    } else if (pollTimer) {
+      clearTimeout(pollTimer);
+      pollTimer = null;
+    }
   });
-  $("tabBtnFiles").onclick = showFiles;
   $("btnLogRefresh").onclick = loadLog;
   $("logLines").onchange = loadLog;
   $("btnLogDownload").onclick = function () { download("api/log/download", "helixscreen.log", this); };
@@ -484,7 +467,4 @@
   authObserver.observe($("pair"), { attributes: true, attributeFilter: ["hidden"] });
   authObserver.observe($("pin"), { attributes: true, attributeFilter: ["hidden"] });
 
-  var saved = "";
-  try { saved = localStorage.getItem(kTabKey) || ""; } catch (e) {}
-  if (saved === "files") showFiles();
 })();
