@@ -56,22 +56,6 @@ TEST_CASE("LockManager: set and verify PIN", "[lock]") {
     mgr.remove_pin();
 }
 
-TEST_CASE("LockManager: the same PIN stored twice gives two hashes, each verifying", "[lock]") {
-    LockManagerFakeClock clock;
-    auto& mgr = helix::LockManager::instance();
-
-    REQUIRE(mgr.set_pin("1234"));
-    const std::string first = LockManagerTestAccess::pin_hash(mgr);
-    CHECK(answer_to("1234") == std::pair{Result::Accepted, 0});
-    REQUIRE(mgr.set_pin("1234"));
-    const std::string second = LockManagerTestAccess::pin_hash(mgr);
-    CHECK(answer_to("1234") == std::pair{Result::Accepted, 0});
-
-    CHECK(first.rfind("pbkdf2-sha512$", 0) == 0);
-    CHECK(first != second); // a salt of its own
-    CHECK(first.find(helix::sha256_hex("1234")) == std::string::npos);
-}
-
 TEST_CASE("LockManager: every stored PIN record carries its own random 16-byte salt", "[lock]") {
     LockManagerFakeClock clock;
     auto& mgr = helix::LockManager::instance();
@@ -93,9 +77,16 @@ TEST_CASE("LockManager: every stored PIN record carries its own random 16-byte s
     };
 
     REQUIRE(mgr.set_pin("1234"));
-    const Record first = parse(LockManagerTestAccess::pin_hash(mgr));
+    const std::string first_record = LockManagerTestAccess::pin_hash(mgr);
+    CHECK(answer_to("1234") == std::pair{Result::Accepted, 0});
     REQUIRE(mgr.set_pin("1234"));
-    const Record second = parse(LockManagerTestAccess::pin_hash(mgr));
+    const std::string second_record = LockManagerTestAccess::pin_hash(mgr);
+    CHECK(answer_to("1234") == std::pair{Result::Accepted, 0});
+
+    CHECK(first_record.rfind("pbkdf2-sha512$", 0) == 0);
+    CHECK(first_record.find(helix::sha256_hex("1234")) == std::string::npos);
+    const Record first = parse(first_record);
+    const Record second = parse(second_record);
 
     for (const Record* r : {&first, &second}) {
         CHECK(r->salt.size() == 32);
