@@ -262,7 +262,9 @@ class PrinterState {
      * Clears every plain (non-subject) member of PrinterState and its domains,
      * which deinit_subjects() runs last: a printer switch rebuilds the UI on
      * this same object before the next printer's discovery and type arrive.
-     * Touches no subject. capability_overrides_ is not cleared:
+     * On a switch its subjects are down by then and it touches none; with them
+     * up (the test fixture between cases) the capability subjects return to
+     * the values init_subjects() seeds. capability_overrides_ is not cleared:
      * the per-printer cache invalidator has already loaded the next printer's.
      * The fan and extruder lists go with their subjects in deinit_subjects().
      * The probe type override the printer's type gave ProbeSensorManager goes
