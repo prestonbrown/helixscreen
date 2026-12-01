@@ -65,6 +65,7 @@
 #include "test_helpers/emergency_stop_test_access.h"
 #include "test_helpers/filament_sensor_manager_test_access.h"
 #include "test_helpers/layout_manager_test_access.h"
+#include "test_helpers/navigation_manager_test_access.h"
 #include "test_helpers/print_control_buttons_test_access.h"
 #include "test_helpers/printer_state_test_access.h"
 #include "test_helpers/test_sandbox.h"
@@ -915,9 +916,20 @@ void HelixTestFixture::reset_all(bool case_start) {
     // re-arms it. Cases that schedule cooldowns init() the manager themselves.
     PostOpCooldownManager::instance().shutdown();
 
-    // NOTE: NavigationManager has no public reset API (clear_overlay_stack is
-    // private; shutdown() is a one-way teardown for app exit). Add a reset
-    // here if/when test flakiness from leftover panel/overlay state surfaces.
+    // A case that closed its last overlay on a stack with no main panel under
+    // it leaves the main panel "covered": go_back_now() clears that only when
+    // one panel remains, and the next case reads a panel switch as one from
+    // under an overlay. The latch for the activation that close meant to
+    // restore is left with it. NavigationManager has no public reset API
+    // (shutdown() is a one-way teardown for app exit), so both go back through
+    // its test access; an overlay still open keeps both until it closes.
+    {
+        auto& nav = NavigationManager::instance();
+        if (!nav.has_open_overlays()) {
+            NavigationManagerTestAccess::set_main_panel_covered(nav, false);
+            NavigationManagerTestAccess::set_restore_pending(nav, false);
+        }
+    }
     //
     // The theme is not reset here: restore_theme() puts it back to the
     // baseline, from the LVGL fixture's destructor while its queue and screen

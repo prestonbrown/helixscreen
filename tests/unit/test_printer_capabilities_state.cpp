@@ -6,6 +6,7 @@
 
 #include "../lvgl_test_fixture.h"
 #include "capability_overrides.h"
+#include "core/update_queue.h"
 #include "printer_capabilities_state.h"
 #include "printer_discovery.h"
 
@@ -297,5 +298,36 @@ TEST_CASE("enclosure top: a report before the subjects exist is kept",
     CHECK(caps.enclosure_top_fitted());
     caps.init_subjects(false);
     CHECK(cap(caps, Capability::EnclosureTopFitted) == 1);
+    caps.deinit_subjects();
+}
+
+// A printer switch takes the subjects down, and the next init_subjects() seeds
+// them again. With them up there is no re-init (PrinterStateTestAccess::clear_data()
+// from the shared fixture between cases): clear_data() seeds them itself, or the
+// last printer's answers stay on for every later case to read.
+TEST_CASE("clear_data returns subjects that are up to the value init_subjects seeds",
+          "[printer_capabilities]") {
+    LVGLTestFixture fixture;
+    PrinterCapabilitiesState caps;
+    caps.init_subjects(false);
+
+    PrinterDiscovery full;
+    full.parse_objects(json{"fan", "fan_generic exhaust", "fan_feedback", "led_effect rainbow"});
+    CapabilityOverrides full_overrides;
+    full_overrides.set_hardware(full);
+    caps.set_hardware(full, full_overrides);
+    caps.set_spoolman_available(true);
+    helix::ui::UpdateQueue::instance().drain();
+    REQUIRE(cap(caps, Capability::HasFanFeedback) == 1);
+    REQUIRE(cap(caps, Capability::HasExtraFans) == 1);
+    REQUIRE(cap(caps, Capability::HasLedEffects) == 1);
+    REQUIRE(cap(caps, Capability::HasSpoolman) == 1);
+
+    caps.clear_data();
+    CHECK(cap(caps, Capability::HasFanFeedback) == 0);
+    CHECK(cap(caps, Capability::HasExtraFans) == 0);
+    CHECK(cap(caps, Capability::HasLedEffects) == 0);
+    CHECK(cap(caps, Capability::HasSpoolman) == 0);
+
     caps.deinit_subjects();
 }

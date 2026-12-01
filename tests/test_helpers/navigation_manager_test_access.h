@@ -20,6 +20,12 @@ class NavigationManagerTestAccess {
         nav.main_panel_deactivated_for_overlay_ = covered;
     }
 
+    /// Stand in for the close of the last overlay on a stack that holds no
+    /// main panel under it, whose restored activation nothing can deliver.
+    static void set_restore_pending(NavigationManager& nav, bool pending) {
+        nav.restore_activation_pending_ = pending;
+    }
+
     /// Stand in for a panel switch whose loading pill is up.
     static void set_nav_scrim_active(NavigationManager& nav, bool active) {
         nav.nav_scrim_active_ = active;

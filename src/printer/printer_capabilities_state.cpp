@@ -105,6 +105,20 @@ static_assert(defs_in_enum_order());
 
 } // namespace
 
+void PrinterCapabilitiesState::clear_data() {
+    // Values latched while the subjects were down are replayed by the next
+    // init_subjects(), so a latched answer would seed the next printer's.
+    pending_capability_values_.fill(std::nullopt);
+    stepper_z_endstop_microns_ = 0;
+    // A subject that is up gets no re-init to seed it: it goes back to the
+    // value one would, or it keeps the last printer's answer.
+    if (subjects_initialized_) {
+        for (const auto& def : kCapabilityDefs) {
+            set_capability(def.cap, def.initial);
+        }
+    }
+}
+
 void PrinterCapabilitiesState::init_subjects(bool register_xml) {
     if (subjects_initialized_) {
         spdlog::debug("[PrinterCapabilitiesState] Subjects already initialized, skipping");
