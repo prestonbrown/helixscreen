@@ -735,12 +735,12 @@ def slow_companion(filt):
 
     Every spec of `filt` that excludes [slow] comes back requiring it, so the
     companion selects exactly the cases the filter dropped and nothing it ran. A
-    spec that leaves [slow] in is left out of the companion: its slow cases
-    already judged the mutant. '' when no spec excludes [slow].
+    spec that does not exclude [slow] is left out of the companion, whether it
+    requires [slow] or never names it: its slow cases already judged the
+    mutant. '' when no spec excludes [slow].
     """
-    specs = [spec.strip().replace('~[slow]', '[slow]')
-             for spec in re.split(r'(?<!\\),', filt)]
-    return ','.join(spec for spec in specs if '[slow]' in spec)
+    return ','.join(spec.strip().replace('~[slow]', '[slow]')
+                   for spec in re.split(r'(?<!\\),', filt) if '~[slow]' in spec)
 
 
 def establish_slow_companion(root, args, needed, log):

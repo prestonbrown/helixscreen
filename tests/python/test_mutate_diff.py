@@ -2747,6 +2747,8 @@ def test_printer_print_state_reaches_every_remap_restart_case():
     ("~[.]~[slow]", "~[.][slow]"),
     ("[#test_a]~[.]~[slow],[tag]~[.]~[slow]", "[#test_a]~[.][slow],[tag]~[.][slow]"),
     ("[#test_a]~[.]~[slow],[#test_b]", "[#test_a]~[.][slow]"),
+    ("[slow][tag]~[.]", ""),
+    ("[a]~[.]~[slow],[slow][tag]", "[a]~[.][slow]"),
     ("[ams]", ""),
     ("", ""),
     (r"a name with 1-4\, or more~[.]~[slow],[#test_b]~[.]~[slow]",
