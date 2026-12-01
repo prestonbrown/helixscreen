@@ -52,8 +52,9 @@ std::string sign_for(const std::string& manifest, const std::string& channel) {
 
 Selection select_from(const std::string& manifest, const std::string& sig,
                       const std::string& channel = "stable", const std::string& installed = "1.2.0",
-                      std::uint64_t slot = kSlotBytes) {
-    return select_release(manifest, sig, channel, test_keys(), installed, kBoard, slot);
+                      std::uint64_t slot = kSlotBytes,
+                      DowngradePolicy downgrade = DowngradePolicy::Refuse) {
+    return select_release(manifest, sig, channel, test_keys(), installed, kBoard, slot, downgrade);
 }
 
 /// Serves @p body in chunks of at most @p chunk, then ends (or fails, or stops early).
@@ -180,6 +181,26 @@ TEST_CASE("OTA select: a manifest signed for another channel is refused", "[ota_
     const Selection s = select_from(manifest, sign_for(manifest, "dev"), "stable");
     CHECK(s.verdict == Verdict::BadSignature);
     CHECK(s.signature == helix::release_signature::Verdict::WrongChannel);
+}
+
+TEST_CASE("OTA select: an older version is offered only once the user confirmed it",
+          "[ota_update]") {
+    const std::string manifest = manifest_json("1.2.0", std::string(64, 'a'), 5000);
+    const std::string sig = sign_for(manifest, "stable");
+    const auto confirmed = [&](const std::string& installed) {
+        return select_from(manifest, sig, "stable", installed, kSlotBytes,
+                           DowngradePolicy::AllowConfirmed);
+    };
+
+    const Selection older = confirmed("1.3.0-beta.2");
+    CHECK(older.verdict == Verdict::Available);
+    CHECK(older.downgrade);
+    CHECK(older.release.app.size == 5000);
+    // Confirming a downgrade never reinstalls the same version or marks an update as one.
+    CHECK(confirmed("1.2.0").verdict == Verdict::UpToDate);
+    const Selection newer = confirmed("1.1.0");
+    CHECK(newer.verdict == Verdict::Available);
+    CHECK_FALSE(newer.downgrade);
 }
 
 TEST_CASE("OTA select: only a newer version is offered", "[ota_update]") {

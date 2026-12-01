@@ -55,7 +55,7 @@ std::string_view trim_trailing_slash(std::string_view s) {
 Selection select_release(std::string_view manifest, std::string_view minisig,
                          std::string_view channel, const release_signature::ChannelKeys& keys,
                          std::string_view installed_version, std::string_view board_key,
-                         std::uint64_t slot_bytes) {
+                         std::uint64_t slot_bytes, DowngradePolicy downgrade) {
     Selection out;
     if (manifest.size() > kMaxManifestBytes || minisig.size() > kMaxSignatureBytes) {
         out.verdict = Verdict::Malformed;
@@ -94,8 +94,11 @@ Selection select_release(std::string_view manifest, std::string_view minisig,
         return out;
     }
     if (*served < *installed) {
-        out.verdict = Verdict::Downgrade;
-        return out;
+        if (downgrade != DowngradePolicy::AllowConfirmed) {
+            out.verdict = Verdict::Downgrade;
+            return out;
+        }
+        out.downgrade = true;
     }
 
     const json* app = json_util::find_path(j, "assets", std::string(board_key).c_str(), "app");

@@ -40,9 +40,9 @@ struct Release {
 };
 
 enum class Verdict {
-    Available,      ///< a newer release with an app image this board can take
+    Available,      ///< a release with an app image this board can take (Selection::downgrade)
     UpToDate,       ///< the channel serves the installed version
-    Downgrade,      ///< the channel serves an older version; never installed
+    Downgrade,      ///< the channel serves an older version the user has not confirmed
     BadSignature,   ///< the signature check refused the manifest (Selection::signature says why)
     Malformed,      ///< too large, not JSON, no version, or a tag that is not v<version>
     UnknownVersion, ///< the installed or the served version does not parse
@@ -51,22 +51,32 @@ enum class Verdict {
     TooLarge,       ///< the app image is larger than the slot it would go into
 };
 
+/// Whether an older release than the installed one may be selected. A replayed old manifest
+/// still verifies, so an older version is installed only after the user confirms it.
+enum class DowngradePolicy {
+    Refuse,         ///< an older release is Verdict::Downgrade
+    AllowConfirmed, ///< the user confirmed installing an older release
+};
+
 struct Selection {
     Verdict verdict = Verdict::Malformed;
     release_signature::Verdict signature = release_signature::Verdict::Ok;
     /// version, tag and notes once the signature verified; app only when Available.
     Release release;
+    /// The selected release is older than the installed one.
+    bool downgrade = false;
 };
 
 /// What a board should do with the manifest @p manifest, signed by @p minisig, of @p channel:
 /// the signature must hold for @p channel by @p keys (release_signature::verify_channel_manifest),
-/// the served version must be newer than @p installed_version, and the manifest's
+/// the served version must differ from @p installed_version and be newer unless @p downgrade
+/// allows an older one, and the manifest's
 /// `assets.<board_key>.app` entry must name a `.bin` file with a sha256 and a size no larger
 /// than @p slot_bytes.
 Selection select_release(std::string_view manifest, std::string_view minisig,
                          std::string_view channel, const release_signature::ChannelKeys& keys,
                          std::string_view installed_version, std::string_view board_key,
-                         std::uint64_t slot_bytes);
+                         std::uint64_t slot_bytes, DowngradePolicy downgrade);
 
 /// `<mirror_base>/<channel>/manifest.json`; its signature is that plus ".minisig".
 std::string channel_manifest_url(std::string_view mirror_base, std::string_view channel);

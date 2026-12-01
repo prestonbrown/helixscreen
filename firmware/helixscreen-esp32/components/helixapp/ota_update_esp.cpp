@@ -252,8 +252,9 @@ void run_update(const char* channel) {
         return;
     }
 
-    const Selection sel = select_release(manifest, signature, channel, trusted_keys(),
-                                         HELIX_VERSION, kBoardKey, next->size);
+    const Selection sel =
+        select_release(manifest, signature, channel, trusted_keys(), HELIX_VERSION, kBoardKey,
+                       next->size, DowngradePolicy::Refuse);
     if (sel.verdict != Verdict::Available) {
         if (sel.verdict == Verdict::BadSignature) {
             spdlog::error("[OTA] {} refused: {}", manifest_url,
