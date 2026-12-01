@@ -341,10 +341,13 @@ std::vector<FitFinding> check_fit(const FitMachine& machine, const FitFile& file
     // file sliced on filament 4 says T3 in its accounting, or selects T3 once,
     // and Klipper runs an unknown T3 as a no-op. So a one-tool printer prints
     // any one-tool file, and only a file needing more tools than the printer
-    // has blocks; a number past the last otherwise asks.
-    if (machine.tool_count && !file.tools.empty()) {
-        const int highest = *file.tools.rbegin();
-        const int needed = static_cast<int>(file.tools.size());
+    // has blocks; a number past the last otherwise asks. The tools judged are
+    // the ones the file sends, where known: a manual filament change swaps
+    // through M600 on the one tool and never sends the next T.
+    const std::set<int>& switched = file.commanded_tools ? *file.commanded_tools : file.tools;
+    if (machine.tool_count && !switched.empty()) {
+        const int highest = *switched.rbegin();
+        const int needed = static_cast<int>(switched.size());
         const bool one_on_one = *machine.tool_count == 1 && needed == 1;
         if (highest >= *machine.tool_count && !one_on_one) {
             const bool blocks = machine.tool_count_confirmed && needed > *machine.tool_count;

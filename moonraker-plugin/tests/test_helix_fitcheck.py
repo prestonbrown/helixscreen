@@ -188,6 +188,45 @@ def test_a_real_analysis_record_feeds_the_checker(tmp_path):
     assert check_fit(limits, facts) == []
 
 
+MANUAL_SWAP = """\
+;TYPE:External perimeter
+G1 X10 Y10 Z0.2 F3000
+G1 X20 Y10 E1.0
+; MANUAL_TOOL_CHANGE T1
+M600
+G1 X20 Y20 E1.0
+{swap}
+G1 X10 Y20 E1.0
+; filament used [mm] = 400.00, 900.00
+; filament used [g] = 1.20, 2.70
+"""
+
+
+@pytest.mark.parametrize("swap,commanded,blocked", [
+    ("", [], False),          # a manual filament change sends no T
+    ("T0", [0], False),       # or only selects the one tool
+    ("T1", [1], False),       # a one-tool file whatever its number
+    ("T0\nT1", [0, 1], True),  # really switching to a second tool
+])
+def test_a_one_tool_printer_judges_the_tools_a_file_sends(tmp_path, swap, commanded, blocked):
+    from helix_analysis import analyze_file
+    gc = tmp_path / "gcodes"
+    gc.mkdir()
+    (gc / "swap.gcode").write_text(MANUAL_SWAP.format(swap=swap))
+    record = analyze_file(gc, "swap.gcode", {}).record
+    assert [t["tool"] for t in record["tools"]] == [0, 1]
+    assert record["commanded_tools"] == commanded
+    kinds = [f["kind"] for f in check_fit(machine_limits(SETTINGS), fit_file_from_record(record))]
+    assert ("too_many_tools" in kinds) is blocked
+
+
+def test_a_record_that_does_not_list_the_tools_sent_is_judged_on_the_filaments_used():
+    facts = fit_file_from_record(_record(tools=(0, 1)))
+    assert facts["commanded_tools"] is None
+    found = check_fit(machine_limits(SETTINGS), facts)
+    assert [(f["kind"], f["severity"]) for f in found] == [("too_many_tools", "block")]
+
+
 def test_file_facts_of_a_record_without_bounds_check_nothing():
     facts = fit_file_from_record({"schema": 1})
     assert check_fit(machine_limits(SETTINGS), facts) == []

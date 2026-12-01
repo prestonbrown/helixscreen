@@ -62,7 +62,11 @@ struct FitFile {
     std::optional<FitBox> travel; ///< every move; checked in preference to print
     std::optional<double> max_hotend_temp;
     std::optional<double> max_bed_temp;
-    std::set<int> tools;
+    std::set<int> tools; ///< the tools the file prints with (filament it consumes)
+    /// The T<n> numbers the file sends, when a source read every line. The
+    /// tool-count check judges these: a manual-swap file prints two filaments
+    /// through one tool and sends no T1. Unset, `tools` stands in.
+    std::optional<std::set<int>> commanded_tools;
     std::vector<double> nozzle_diameters; ///< the slicer's, by extruder
     /// The slicer's, by extruder, normalised (fit_nozzle_volume_type()); "" when unknown.
     std::vector<std::string> nozzle_volume_types;
