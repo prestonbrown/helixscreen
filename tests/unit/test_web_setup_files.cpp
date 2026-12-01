@@ -143,21 +143,25 @@ TEST_CASE("web_setup files: a log download redacts every whole line, across piec
     CHECK(got == want);
 }
 
-TEST_CASE("web_setup files: a line with no end is cut and redacted whole", "[web_setup][files]") {
+TEST_CASE("web_setup files: an over-long log line is left out whole, never cut",
+          "[web_setup][files]") {
     ScopedTempDir dir("web_setup_files");
-    write_file(dir.file("app.log"), std::string(3 * kMaxLogLineBytes, 'k') + "\nnext\n");
+    // The secret sits past the piece boundary, after a key that sits before it: a cut
+    // there would hand the value to the redactor without its key.
+    const std::string secret = "S3CRETVALUE";
+    const std::string line =
+        "[info] cfg " + std::string(kDownloadPieceBytes - 20, 'k') + " api_key=" + secret;
+    write_file(dir.file("app.log"), "before\n" + line + "\nafter\n");
     std::vector<std::string> seen;
-    auto d = RedactedFileDownload::open(dir.file("app.log"), [&](const std::string& line) {
-        seen.push_back(line);
-        return std::string("R");
+    auto d = RedactedFileDownload::open(dir.file("app.log"), [&](const std::string& l) {
+        seen.push_back(l);
+        return l; // pass-through: only the cut can hide the value
     });
     REQUIRE(d);
-    read_all_pieces(*d);
-    REQUIRE(!seen.empty());
-    for (const auto& line : seen) {
-        CHECK(line.size() <= kDownloadPieceBytes + kMaxLogLineBytes);
-    }
-    CHECK(seen.back() == "next");
+    const std::string got = read_all_pieces(*d);
+    CHECK(got == std::string("before\n") + kLongLineMarker + "\nafter\n");
+    CHECK(got.find(secret) == std::string::npos);
+    CHECK(seen == std::vector<std::string>{"before", "after"});
 }
 
 TEST_CASE("web_setup files: a download stops at the size the file had when it opened",
@@ -210,6 +214,7 @@ struct BundleFixture {
     int prepares = 0;
     std::vector<uint8_t> bytes = std::vector<uint8_t>(500, 0x1F);
     std::unique_ptr<FilesEndpoint> ep;
+    int64_t now = 1764547200;
 
     BundleFixture() {
         FilesEndpoint::Env env;
@@ -221,7 +226,7 @@ struct BundleFixture {
         env.run_slow = [this](std::function<void()> w) { slow.push_back(std::move(w)); };
         env.to_ui = [this](std::function<void()> w) { ui.push_back(std::move(w)); };
         env.free_bytes = [](const std::string&) { return uint64_t{1} << 40; };
-        env.now_unix = [] { return int64_t{1764547200}; };
+        env.now_unix = [this] { return now; };
         ep = std::make_unique<FilesEndpoint>(std::move(env));
     }
 
@@ -281,12 +286,39 @@ TEST_CASE("web_setup files: a bundle forgotten while it is made is thrown away",
     CHECK_FALSE(std::filesystem::exists(fx.bundle_file()));
 
     // A ready one is deleted by forget() too.
+    fx.now += kBundleCooldownSeconds;
     REQUIRE(fx.ep->handle(SetupRoute::StartBundle, "{}", "").status == 202);
     fx.run_all();
     REQUIRE(std::filesystem::exists(fx.bundle_file()));
     fx.ep->forget();
     CHECK_FALSE(std::filesystem::exists(fx.bundle_file()));
     CHECK(fx.ep->handle(SetupRoute::DownloadBundle, "", "").status == 404);
+}
+
+TEST_CASE("web_setup files: a fresh bundle is reused, and bundles are spaced out",
+          "[web_setup][files]") {
+    BundleFixture fx;
+    REQUIRE(fx.ep->handle(SetupRoute::StartBundle, "{}", "").status == 202);
+    fx.run_all();
+    REQUIRE(fx.status()["state"] == "ready");
+
+    // A looped POST gets the bundle it already has: nothing is collected or written.
+    fx.now += 30;
+    const SetupReply again = fx.ep->handle(SetupRoute::StartBundle, "{}", "");
+    CHECK(again.status == 200);
+    CHECK(fx.prepares == 1);
+    CHECK(fx.slow.empty());
+
+    // A failed one cannot be retried in a loop either.
+    fx.ep->forget();
+    const SetupReply soon = fx.ep->handle(SetupRoute::StartBundle, "{}", "");
+    CHECK(soon.status == 429);
+    CHECK(nlohmann::json::parse(soon.body)["retry_after"] == kBundleCooldownSeconds - 30);
+    CHECK(fx.prepares == 1);
+
+    fx.now += kBundleCooldownSeconds;
+    CHECK(fx.ep->handle(SetupRoute::StartBundle, "{}", "").status == 202);
+    CHECK(fx.prepares == 2);
 }
 
 TEST_CASE("web_setup files: a bundle that cannot be made or stored says so", "[web_setup][files]") {
@@ -559,4 +591,72 @@ TEST_CASE("web_setup http: only POST bundle changes state among the files routes
         "{}");
     CHECK(ok.status == 202);
     CHECK(calls == 1);
+}
+
+TEST_CASE("web_setup http: a request pipelined behind a download neither breaks it nor holds "
+          "its slot",
+          "[web_setup][files][http][remote_screen]") {
+    DownloadServerFixture fx;
+    fx.answer = [](SetupRoute) {
+        SetupReply r;
+        r.download = std::make_shared<CountingDownload>(3, 70000);
+        return r;
+    };
+    const int fd = ::socket(AF_INET, SOCK_STREAM, 0);
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    addr.sin_port = htons(static_cast<uint16_t>(fx.server->port()));
+    REQUIRE(::connect(fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == 0);
+    timeval tv{2, 0};
+    ::setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+    const std::string one = "GET /setup/api/log/download HTTP/1.1\r\nHost: 127.0.0.1\r\n" +
+                            std::string(kPairHeaderName) + ": tok\r\n\r\n";
+    const std::string two = one + one;
+    ::send(fd, two.data(), two.size(), 0);
+    std::string raw;
+    char buf[8192];
+    ssize_t n = 0;
+    while ((n = ::recv(fd, buf, sizeof(buf), 0)) > 0) {
+        raw.append(buf, static_cast<size_t>(n));
+    }
+    ::close(fd);
+    CHECK(n == 0); // closed, not left hanging
+    const size_t split = raw.find("\r\n\r\n");
+    REQUIRE(split != std::string::npos);
+    bool ok = false;
+    CHECK(dechunk(raw.substr(split + 4), ok).size() == 3u * 70000u);
+    CHECK(ok);
+    // Both download slots are free again.
+    for (int i = 0; i < 3; ++i) {
+        CHECK(fx.get("/setup/api/log/download").status == 200);
+    }
+}
+
+TEST_CASE("web_setup http: a download ends when its browser is unpaired",
+          "[web_setup][files][http][remote_screen]") {
+    DownloadServerFixture fx;
+    auto source = std::make_shared<CountingDownload>(2000, 64 * 1024);
+    fx.answer = [&](SetupRoute) {
+        SetupReply r;
+        r.download = source;
+        return r;
+    };
+    const int fd = open_get(fx.server->port(), "/setup/api/log/download");
+    REQUIRE(fd >= 0);
+    REQUIRE(wait_until([&] { return source->asked.load() > 0; }, 2000ms));
+    fx.pairing->forget_all();
+    // Reading lets the server ask for more; an unpaired browser gets no more pieces.
+    timeval tv{2, 0};
+    ::setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+    std::string body;
+    char buf[65536];
+    ssize_t n = 0;
+    while ((n = ::recv(fd, buf, sizeof(buf), 0)) > 0) {
+        body.append(buf, static_cast<size_t>(n));
+    }
+    ::close(fd);
+    CHECK(n == 0);
+    CHECK(source->asked.load() < 2000);
+    CHECK(body.find("\r\n0\r\n\r\n") == std::string::npos); // ended broken, not whole
 }

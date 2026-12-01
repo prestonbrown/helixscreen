@@ -102,22 +102,31 @@ SetupDownload::Piece RedactedFileDownload::next(std::string& out) {
         return Piece::Failed;
     }
     size_t start = 0;
-    while (true) {
+    while (start <= raw.size()) {
         const size_t nl = raw.find('\n', start);
+        const size_t end = nl == std::string::npos ? raw.size() : nl;
+        if (!skipping_) {
+            carry_.append(raw, start, end - start);
+            // An over-long line is dropped whole, never cut: a cut can fall between a
+            // key and its value, and redacting the parts apart would pass the value.
+            if (carry_.size() > kMaxLogLineBytes) {
+                out += kLongLineMarker;
+                carry_.clear();
+                skipping_ = true;
+            }
+        }
         if (nl == std::string::npos) {
-            carry_.append(raw, start, std::string::npos);
             break;
         }
-        carry_.append(raw, start, nl - start);
-        out += redact_(carry_);
-        out += '\n';
-        carry_.clear();
+        if (skipping_) {
+            out += '\n';
+            skipping_ = false;
+        } else {
+            out += redact_(carry_);
+            out += '\n';
+            carry_.clear();
+        }
         start = nl + 1;
-    }
-    // A line that never ends is cut, and its piece redacted whole.
-    if (carry_.size() > kMaxLogLineBytes) {
-        out += redact_(carry_);
-        carry_.clear();
     }
     if (remaining_ == 0) {
         if (!carry_.empty()) {
@@ -249,6 +258,16 @@ SetupReply FilesEndpoint::start_bundle() {
     if (!env_.prepare_bundle || !env_.run_slow || !env_.to_ui) {
         return {503, {}};
     }
+    const int64_t now = env_.now_unix ? env_.now_unix() : 0;
+    if (bundle_->state == BundleState::Ready && now - bundle_->created < kBundleReuseSeconds) {
+        return bundle_status(); // fresh enough: the page downloads this one
+    }
+    if (started_any_ && now - last_start_ < kBundleCooldownSeconds) {
+        return json_reply(429, {{"reason", "cooldown"},
+                                {"retry_after", kBundleCooldownSeconds - (now - last_start_)}});
+    }
+    started_any_ = true;
+    last_start_ = now;
     forget();
     bundle_->state = BundleState::Working;
     const uint64_t generation = bundle_->generation;

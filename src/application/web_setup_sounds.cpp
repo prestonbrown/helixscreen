@@ -14,9 +14,14 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cerrno>
+#include <fcntl.h>
 #include <filesystem>
 #include <set>
+#include <stdio.h>
+#include <sys/syscall.h>
 #include <system_error>
+#include <unistd.h>
 
 #include "hv/json.hpp"
 
@@ -52,6 +57,25 @@ bool is_valid_theme_name(const std::string& name) {
            });
 }
 
+bool rename_no_replace(const std::string& from, const std::string& to) {
+#if defined(SYS_renameat2)
+    constexpr unsigned kRenameNoReplace = 1; // RENAME_NOREPLACE
+    if (::syscall(SYS_renameat2, AT_FDCWD, from.c_str(), AT_FDCWD, to.c_str(), kRenameNoReplace) ==
+        0) {
+        return true;
+    }
+    if (errno != ENOSYS && errno != EINVAL) {
+        return false; // EEXIST, or a real failure
+    }
+#endif
+    // link() fails when @p to exists, so the pair never replaces a file either.
+    if (::link(from.c_str(), to.c_str()) != 0) {
+        return false;
+    }
+    ::unlink(from.c_str());
+    return true;
+}
+
 std::shared_ptr<FileUpload> FileUpload::open(const std::string& final_path, Validate validate,
                                              std::string reply_name) {
     std::shared_ptr<FileUpload> u(new FileUpload());
@@ -59,32 +83,47 @@ std::shared_ptr<FileUpload> FileUpload::open(const std::string& final_path, Vali
     u->tmp_path_ = final_path + ".part";
     u->validate_ = std::move(validate);
     u->reply_name_ = std::move(reply_name);
-    u->out_.open(u->tmp_path_, std::ios::binary | std::ios::trunc);
-    if (!u->out_) {
+    // A .part left by a crash is this server's own (one upload runs at a time). unlink
+    // removes a link planted at that name, never what it points to, and O_EXCL |
+    // O_NOFOLLOW then creates a fresh file or fails.
+    ::unlink(u->tmp_path_.c_str());
+    u->fd_ =
+        ::open(u->tmp_path_.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0644);
+    if (u->fd_ < 0) {
         return nullptr;
     }
     return u;
 }
 
 FileUpload::~FileUpload() {
-    if (out_.is_open()) {
-        out_.close();
+    if (fd_ >= 0) {
+        ::close(fd_);
     }
     if (!done_) {
-        std::error_code ec;
-        std::filesystem::remove(tmp_path_, ec);
+        ::unlink(tmp_path_.c_str());
     }
 }
 
 bool FileUpload::write(const char* data, size_t size) {
-    out_.write(data, static_cast<std::streamsize>(size));
-    return static_cast<bool>(out_);
+    while (size > 0 && !write_failed_) {
+        const ssize_t n = ::write(fd_, data, size);
+        if (n < 0 && errno == EINTR) {
+            continue;
+        }
+        if (n <= 0) {
+            write_failed_ = true;
+            break;
+        }
+        data += n;
+        size -= static_cast<size_t>(n);
+    }
+    return !write_failed_;
 }
 
 SetupReply FileUpload::finish() {
-    out_.flush();
-    const bool written = static_cast<bool>(out_);
-    out_.close();
+    const bool written = !write_failed_ && ::fsync(fd_) == 0;
+    ::close(fd_);
+    fd_ = -1;
     if (!written) {
         return json_reply(507, {{"reason", "write_failed"}});
     }
@@ -92,13 +131,9 @@ SetupReply FileUpload::finish() {
         return json_reply(400, {{"reason", "invalid_theme"}});
     }
     // Never replaces a file that appeared while this one arrived.
-    std::error_code ec;
-    if (std::filesystem::exists(final_path_, ec)) {
-        return json_reply(409, {{"reason", "exists"}});
-    }
-    std::filesystem::rename(tmp_path_, final_path_, ec);
-    if (ec) {
-        return json_reply(507, {{"reason", "write_failed"}});
+    if (!rename_no_replace(tmp_path_, final_path_)) {
+        return errno == EEXIST ? json_reply(409, {{"reason", "exists"}})
+                               : json_reply(507, {{"reason", "write_failed"}});
     }
     done_ = true;
     spdlog::info("[WebSetup] Sound theme '{}' uploaded by a paired browser", reply_name_);

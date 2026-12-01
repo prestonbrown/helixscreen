@@ -122,6 +122,9 @@ struct ScreenServerConfig {
     std::string page_path = "assets/remote_screen/index.html";
     /// The Web Setup page's files, served under /setup/, and its icons.ttf.
     std::string setup_dir = "assets/web/setup";
+    /// How long one Web Setup upload may take from its headers to its last byte; a
+    /// browser that stalls mid-body would otherwise hold the one upload slot.
+    int upload_deadline_ms = 60 * 1000;
 };
 
 /// What the server needs from the app. Called on the HTTP thread, so an
@@ -196,9 +199,10 @@ class ScreenHttpServer {
     /// it asks for the token itself.
     TouchPairing request_pairing(::HttpRequest* req) const;
 
-    /// An upload route at its headers: the same auth as setup_api, then the app's
-    /// answer, whose SetupUpload (when it accepts) takes the body. Event loop thread.
-    SetupReply begin_upload(::HttpRequest* req, SetupRoute route);
+    /// An upload route at its headers: the same auth as setup_api, then 503 when
+    /// another upload is running (@p busy), then the app's answer, whose SetupUpload
+    /// (when it accepts) takes the body. Event loop thread.
+    SetupReply begin_upload(::HttpRequest* req, SetupRoute route, bool busy);
 
     /// Auth for one API request, then hand it to hooks_.web_setup. A JSON answer goes
     /// into @p resp; a download is handed back in @p download for the caller to stream.

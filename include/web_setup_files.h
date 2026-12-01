@@ -22,11 +22,15 @@ inline constexpr int kDefaultLogLines = 500;
 inline constexpr int kMaxLogLines = 2000;
 /// How much of a file one download piece reads.
 inline constexpr size_t kDownloadPieceBytes = 64 * 1024;
-/// A log line longer than this is cut there and redacted as one piece (sanitize_value
-/// replaces any value over 4 KB whole, so a cut never shows half a secret).
+/// A log line longer than this is left out whole, kLongLineMarker in its place.
 inline constexpr size_t kMaxLogLineBytes = 8 * 1024;
+inline constexpr const char* kLongLineMarker = "[REDACTED_LONG_LINE]";
 /// Free space a bundle or an upload must leave behind on the disk it is written to.
 inline constexpr uint64_t kSpareDiskBytes = 1024 * 1024;
+/// A Ready bundle younger than this is handed back instead of made again.
+inline constexpr int64_t kBundleReuseSeconds = 5 * 60;
+/// The least time between two bundles: each walks the host and writes flash.
+inline constexpr int64_t kBundleCooldownSeconds = 60;
 /// The bundle's file name in FilesEndpoint::Env::bundle_dir.
 inline constexpr const char* kBundleFileName = "debug-bundle.json.gz";
 
@@ -54,7 +58,8 @@ class RedactedFileDownload : public SetupDownload {
     RedactedFileDownload() = default;
     std::ifstream in_;
     uint64_t remaining_ = 0;
-    std::string carry_; ///< A line not yet ended by a newline
+    std::string carry_;     ///< A line not yet ended by a newline
+    bool skipping_ = false; ///< Inside an over-long line, dropped up to its newline
     Redact redact_;
 };
 
@@ -148,6 +153,9 @@ class FilesEndpoint {
     std::string bundle_path() const;
 
     Env env_;
+    /// When the last bundle was started (Env::now_unix), kept across forget().
+    int64_t last_start_ = 0;
+    bool started_any_ = false;
     /// Shared with the build's completion, which holds it weakly.
     std::shared_ptr<Bundle> bundle_ = std::make_shared<Bundle>();
 };

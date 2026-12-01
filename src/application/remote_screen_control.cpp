@@ -98,9 +98,8 @@ std::string trusted_forwarded_host(bool behind_nginx, const std::string& x_forwa
     return {};
 }
 
-bool is_setup_upload_path(const std::string& path) {
-    static constexpr std::string_view kPrefix = "/setup/api/upload/";
-    return path.size() > kPrefix.size() && path.compare(0, kPrefix.size(), kPrefix) == 0;
+bool is_setup_upload_route(bool is_post, const std::string& path) {
+    return is_post && path == kSoundUploadPath;
 }
 
 bool request_body_allowed(bool is_post, const std::string& content_length,

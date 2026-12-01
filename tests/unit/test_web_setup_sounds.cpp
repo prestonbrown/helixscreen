@@ -182,10 +182,12 @@ TEST_CASE("web_setup sounds: the list marks user themes and the active one; only
 
 TEST_CASE("web_setup sounds: only upload paths get the larger header-stage ceiling",
           "[web_setup][sounds]") {
-    CHECK(is_setup_upload_path("/setup/api/upload/sound"));
-    CHECK_FALSE(is_setup_upload_path("/setup/api/upload/"));
-    CHECK_FALSE(is_setup_upload_path("/setup/api/layout"));
-    CHECK_FALSE(is_setup_upload_path("/x/setup/api/upload/sound"));
+    CHECK(is_setup_upload_route(true, "/setup/api/upload/sound"));
+    CHECK_FALSE(is_setup_upload_route(false, "/setup/api/upload/sound")); // a PUT or GET
+    CHECK_FALSE(is_setup_upload_route(true, "/setup/api/upload/other"));
+    CHECK_FALSE(is_setup_upload_route(true, "/setup/api/upload/"));
+    CHECK_FALSE(is_setup_upload_route(true, "/setup/api/layout"));
+    CHECK_FALSE(is_setup_upload_route(true, "/x/setup/api/upload/sound"));
     CHECK(request_body_allowed(true, "40000", "", kMaxUploadBytes));
     CHECK_FALSE(request_body_allowed(true, "40000", ""));
     CHECK_FALSE(
@@ -202,7 +204,7 @@ struct UploadServerFx : SoundsFx {
     std::mutex mutex;
     std::unique_ptr<ScreenHttpServer> server;
 
-    UploadServerFx() {
+    explicit UploadServerFx(int deadline_ms = 60 * 1000) {
         ScreenServerHooks hooks;
         hooks.request_full_redraw = [] {};
         hooks.is_printing = [] { return false; };
@@ -217,6 +219,7 @@ struct UploadServerFx : SoundsFx {
         cfg.bind_host = "127.0.0.1";
         cfg.port = 0;
         cfg.lan_mode = true;
+        cfg.upload_deadline_ms = deadline_ms;
         REQUIRE(server->start(cfg));
     }
     ~UploadServerFx() {
@@ -235,28 +238,54 @@ struct UploadServerFx : SoundsFx {
         return raw_http(server->port(), "POST", "/setup/api/upload/sound?name=" + name, h, body);
     }
 
-    /// Sends the headers for @p declared bytes and only @p sent of them, waits until
-    /// @p started says the upload is under way, then hangs up.
-    void upload_and_hang_up(const std::string& name, size_t declared, size_t sent,
-                            const std::function<bool()>& started) {
+    /// Sends @p head (request line and headers) and @p body on a connection it leaves
+    /// open; the socket, or -1.
+    int send_raw(const std::string& head, const std::string& body) {
         const int fd = ::socket(AF_INET, SOCK_STREAM, 0);
         sockaddr_in addr{};
         addr.sin_family = AF_INET;
         addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
         addr.sin_port = htons(static_cast<uint16_t>(server->port()));
-        REQUIRE(::connect(fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == 0);
-        const std::string head =
-            "POST /setup/api/upload/sound?name=" + name +
-            " HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\n"
-            "X-Helix-Touch: 1\r\n" +
-            kPairHeaderName + ": tok\r\nContent-Length: " + std::to_string(declared) + "\r\n\r\n" +
-            std::string(sent, '{');
-        ::send(fd, head.data(), head.size(), 0);
+        if (::connect(fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) != 0) {
+            ::close(fd);
+            return -1;
+        }
+        timeval tv{2, 0};
+        ::setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+        const std::string all = head + body;
+        ::send(fd, all.data(), all.size(), 0);
+        return fd;
+    }
+
+    /// An upload's headers for @p declared bytes and @p sent bytes of its body, on a
+    /// connection left open.
+    int open_upload(const std::string& name, size_t declared, size_t sent,
+                    const std::string& token = "tok") {
+        return send_raw("POST /setup/api/upload/sound?name=" + name +
+                            " HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\n"
+                            "X-Helix-Touch: 1\r\n" +
+                            kPairHeaderName + ": " + token +
+                            "\r\nContent-Length: " + std::to_string(declared) + "\r\n\r\n",
+                        std::string(sent, '{'));
+    }
+
+    /// Sends the headers for @p declared bytes and only @p sent of them, waits until
+    /// @p started says the upload is under way, then hangs up.
+    void upload_and_hang_up(const std::string& name, size_t declared, size_t sent,
+                            const std::function<bool()>& started) {
+        const int fd = open_upload(name, declared, sent);
+        REQUIRE(fd >= 0);
         const auto end = std::chrono::steady_clock::now() + 2s;
         while (!started() && std::chrono::steady_clock::now() < end) {
             std::this_thread::sleep_for(2ms);
         }
         ::close(fd);
+    }
+
+    bool part_has_bytes(const std::string& name) {
+        std::error_code ec;
+        const std::string part = user_file(name) + ".part";
+        return on_disk(part) && std::filesystem::file_size(part, ec) > 0;
     }
 };
 
@@ -311,4 +340,105 @@ TEST_CASE("web_setup http: a browser that leaves mid-upload leaves no partial fi
     CHECK_FALSE(on_disk(fx.user_file("halfway")));
     // The server takes the next upload.
     CHECK(fx.upload("after", theme_text()).status == 201);
+}
+
+namespace {
+
+/// Reads @p fd until the server closes it or 2 s pass; true when it closed.
+bool read_to_close(int fd, std::string* got = nullptr) {
+    char buf[4096];
+    ssize_t n = 0;
+    while ((n = ::recv(fd, buf, sizeof(buf), 0)) > 0) {
+        if (got) {
+            got->append(buf, static_cast<size_t>(n));
+        }
+    }
+    return n == 0;
+}
+
+} // namespace
+
+TEST_CASE("web_setup http: only a POST to a real upload route gets the larger body cap",
+          "[web_setup][sounds][http][remote_screen]") {
+    UploadServerFx fx;
+    const std::string rest = " HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\n"
+                             "Content-Length: 100000\r\n\r\n";
+    // No handler takes these bodies, so libhv would buffer them, before any auth.
+    for (const std::string& line :
+         {std::string("POST /setup/api/upload/other"), std::string("PUT /setup/api/upload/sound"),
+          std::string("GET /setup/api/upload/sound")}) {
+        INFO(line);
+        const int fd = fx.send_raw(line + rest, "");
+        REQUIRE(fd >= 0);
+        std::string got;
+        CHECK(read_to_close(fd, &got)); // refused without waiting for 100 KB
+        CHECK((got.empty() || got.find(" 413 ") != std::string::npos));
+        ::close(fd);
+    }
+}
+
+TEST_CASE("web_setup http: a stalled upload is ended at its deadline, its file removed",
+          "[web_setup][sounds][http][remote_screen]") {
+    UploadServerFx fx(80);
+    const int fd = fx.open_upload("stalled", 50000, 1000);
+    REQUIRE(fd >= 0);
+    REQUIRE(wait_for([&] { return fx.part_has_bytes("stalled"); }));
+    CHECK(read_to_close(fd)); // the server hangs up on it
+    CHECK(no_partial_files(fx.user()));
+    ::close(fd);
+    CHECK(fx.upload("next", theme_text()).status == 201);
+}
+
+TEST_CASE("web_setup http: an upload ends when its browser is unpaired mid-body",
+          "[web_setup][sounds][http][remote_screen]") {
+    UploadServerFx fx;
+    const int fd = fx.open_upload("unpaired", 50000, 1000);
+    REQUIRE(fd >= 0);
+    REQUIRE(wait_for([&] { return fx.part_has_bytes("unpaired"); }));
+    fx.pairing->forget_all(); // Forget Paired Browsers
+    const std::string more(1000, '{');
+    ::send(fd, more.data(), more.size(), MSG_NOSIGNAL);
+    CHECK(wait_for([&] { return no_partial_files(fx.user()); }));
+    CHECK_FALSE(on_disk(fx.user_file("unpaired")));
+    ::close(fd);
+}
+
+TEST_CASE("web_setup http: a busy upload slot is told only to a browser that passed auth",
+          "[web_setup][sounds][http][remote_screen]") {
+    UploadServerFx fx;
+    const int fd = fx.open_upload("first", 50000, 1000);
+    REQUIRE(fd >= 0);
+    REQUIRE(wait_for([&] { return fx.part_has_bytes("first"); }));
+    CHECK(fx.upload("second", theme_text(), true, false).status == 401);
+    CHECK(fx.upload("second", theme_text()).status == 503);
+    ::close(fd);
+}
+
+TEST_CASE("web_setup sounds: a temp file never follows a planted link, and a theme never "
+          "replaces a file",
+          "[web_setup][sounds]") {
+    SoundsFx fx;
+    std::filesystem::create_directories(fx.user());
+    const std::string victim = fx.dir.file("victim.txt");
+    put(victim, "keep");
+    std::filesystem::create_symlink(victim, fx.user_file("planted") + ".part");
+    SetupReply r = fx.begin("planted", 10);
+    REQUIRE(r.upload);
+    r.upload->write("0123456789", 10);
+    r.upload.reset();
+    std::ifstream in(victim);
+    std::string kept;
+    std::getline(in, kept);
+    CHECK(kept == "keep");
+
+    put(fx.dir.file("a"), "new");
+    put(fx.dir.file("b"), "old");
+    CHECK_FALSE(rename_no_replace(fx.dir.file("a"), fx.dir.file("b")));
+    CHECK(on_disk(fx.dir.file("a")));
+    std::ifstream b(fx.dir.file("b"));
+    std::string old_text;
+    std::getline(b, old_text);
+    CHECK(old_text == "old");
+    CHECK(rename_no_replace(fx.dir.file("a"), fx.dir.file("c")));
+    CHECK_FALSE(on_disk(fx.dir.file("a")));
 }

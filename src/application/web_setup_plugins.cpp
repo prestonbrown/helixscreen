@@ -204,12 +204,19 @@ SetupReply set_setting(PluginHost& host, const PluginInfo& info, const nlohmann:
             decl = &d;
         }
     }
-    if (!decl || !value || !host.set_setting(info.dir_name, key, *value)) {
+    if (!decl || !value) {
         return json_reply(400, {{"reason", "invalid_value"}, {"key", key}});
     }
-    const nlohmann::json* now = host.loaded_settings(info.dir_name);
-    return json_reply(
-        200, {{"key", key}, {"value", now ? plugin::effective_setting(*now, *decl) : *value}});
+    // Copies: set_setting runs the plugin's on_change, whose Lua may reload or unload it
+    // and free the manifest @p info and @p decl point into.
+    const plugin::SettingDecl d = *decl;
+    const std::string id = info.dir_name;
+    const nlohmann::json v = *value;
+    if (!host.set_setting(id, key, v)) {
+        return json_reply(400, {{"reason", "invalid_value"}, {"key", key}});
+    }
+    const nlohmann::json* now = host.loaded_settings(id);
+    return json_reply(200, {{"key", key}, {"value", now ? plugin::effective_setting(*now, d) : v}});
 }
 #endif // HELIX_HAS_PLUGINS
 

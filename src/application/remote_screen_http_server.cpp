@@ -36,6 +36,9 @@ namespace {
 constexpr size_t kMaxStreams = 4;
 /// Web Setup downloads served at once; each holds one piece in memory.
 constexpr size_t kMaxDownloads = 2;
+/// Connections the server holds open at once. Each may have a body of up to its
+/// header-stage cap in flight, so this bounds what a flood of them can pin in memory.
+constexpr uint32_t kMaxConnections = 24;
 constexpr const char* kStreamBoundary = "helixframe";
 
 /// Shared with every download's worker task, which can outlive the server: once
@@ -55,6 +58,9 @@ struct Download {
     std::shared_ptr<DownloadGate> gate;
     hv::EventLoop* loop = nullptr;
     HttpResponseWriterPtr writer; ///< event loop thread only
+    /// Whether the browser that asked is still paired: checked before each piece, so
+    /// Forget Paired Browsers or an unpair ends a download in flight.
+    std::function<bool()> still_allowed;
     /// The client went away or the server is stopping: the worker stops asking the source.
     std::atomic<bool> cancelled{false};
     bool awaiting_drain = false; ///< event loop thread only
@@ -71,6 +77,14 @@ void pull_download(const std::shared_ptr<Download>& dl) {
             return;
         }
         std::string piece;
+        if (dl->still_allowed && !dl->still_allowed()) {
+            std::lock_guard<std::mutex> lock(dl->gate->mutex);
+            if (!dl->gate->stopping) {
+                dl->loop->queueInLoop(
+                    [dl] { write_download(dl, std::string(), SetupDownload::Piece::Failed); });
+            }
+            return;
+        }
         const SetupDownload::Piece kind = dl->source->next(piece);
         std::lock_guard<std::mutex> lock(dl->gate->mutex);
         if (dl->gate->stopping) {
@@ -103,6 +117,9 @@ void write_download(const std::shared_ptr<Download>& dl, std::string piece,
         }
         dl->finished = true;
         writer.End();
+        // The response said Connection: close, and the connection reads no more
+        // requests (stopRead): close it whatever keep-alive the request asked for.
+        writer.close(true);
         return;
     }
     if (piece.empty()) {
@@ -141,7 +158,7 @@ void answer_and_close(const HttpContextPtr& ctx, int status, const std::string& 
 /// it, or 503 when too many are open or the server is stopping.
 int start_download(std::vector<std::shared_ptr<Download>>& downloads,
                    const std::shared_ptr<DownloadGate>& gate, const HttpContextPtr& ctx,
-                   SetupReply reply) {
+                   SetupReply reply, std::function<bool()> still_allowed) {
     downloads.erase(std::remove_if(downloads.begin(), downloads.end(),
                                    [](const std::shared_ptr<Download>& d) {
                                        return d->finished || !d->writer->isConnected();
@@ -167,7 +184,11 @@ int start_download(std::vector<std::shared_ptr<Download>>& downloads,
     dl->gate = gate;
     dl->loop = here;
     dl->writer = ctx->writer;
+    dl->still_allowed = std::move(still_allowed);
     downloads.push_back(dl);
+    // The connection serves this one response: a request pipelined behind it would
+    // reset the writer mid-stream, so nothing more is read from it.
+    dl->writer->stopRead();
 
     const std::weak_ptr<Download> weak = dl;
     dl->writer->onclose = [weak] {
@@ -265,8 +286,13 @@ struct ScreenHttpServer::Impl {
         size_t declared = 0;
         size_t received = 0;
         bool failed = false;
+        /// The browser's pair token: a body piece that arrives after it was unpaired
+        /// (Forget Paired Browsers, too many wrong PINs) ends the upload.
+        std::string token;
+        uint64_t id = 0; ///< Tells this upload's deadline from a later one's
     };
     std::map<const hv::HttpContext*, Upload> uploads;
+    uint64_t next_upload_id = 1;
 };
 
 bool setup_route_changes_state(SetupRoute route) {
@@ -332,8 +358,9 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
     impl->router.headerHandler = [](HttpRequest* req, HttpResponse*) {
         // Upload routes stream their body to a file, so they get a larger ceiling here;
         // each checks its own limit before it accepts a byte.
-        const size_t cap =
-            is_setup_upload_path(req->Path()) ? kMaxUploadBytes : kMaxRequestBodyBytes;
+        const size_t cap = is_setup_upload_route(req->method == HTTP_POST, req->Path())
+                               ? kMaxUploadBytes
+                               : kMaxRequestBodyBytes;
         if (request_body_allowed(req->method == HTTP_POST, req->GetHeader("Content-Length"),
                                  req->GetHeader("Transfer-Encoding"), cap)) {
             return static_cast<int>(HTTP_STATUS_NEXT);
@@ -572,14 +599,18 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
                 if (!download.download) {
                     return status;
                 }
-                return start_download(raw->downloads, raw->download_gate, ctx, std::move(download));
+                return start_download(
+                    raw->downloads, raw->download_gate, ctx, std::move(download),
+                    [pairing = hooks_.pairing, token = ctx->request->GetHeader(kPairHeaderName)] {
+                        return pairing && pairing->holds(token);
+                    });
             }));
     }
 
     // The body goes straight to the app's SetupUpload as it arrives; libhv keeps none of
     // it (a state handler takes every HP_BODY piece instead of req->body).
     impl->router.Handle(
-        "POST", "/setup/api/upload/sound",
+        "POST", kSoundUploadPath,
         http_state_handler([this, raw = impl.get()](const HttpContextPtr& ctx,
                                                     http_parser_state state, const char* data,
                                                     size_t size) {
@@ -587,19 +618,36 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
             const auto it = uploads.find(ctx.get());
             switch (state) {
             case HP_HEADERS_COMPLETE: {
-                if (!uploads.empty()) {
-                    answer_and_close(ctx, HTTP_STATUS_SERVICE_UNAVAILABLE, {});
-                    return 0;
-                }
-                SetupReply reply = begin_upload(ctx->request.get(), SetupRoute::UploadSound);
+                SetupReply reply =
+                    begin_upload(ctx->request.get(), SetupRoute::UploadSound, !uploads.empty());
                 if (!reply.upload) {
                     answer_and_close(ctx, reply.status == 200 ? 500 : reply.status, reply.body);
                     return 0;
                 }
                 const auto declared = text_io::parse_int<unsigned long long>(
                     ctx->request->GetHeader("Content-Length"));
+                const uint64_t id = raw->next_upload_id++;
                 uploads[ctx.get()] = {std::move(reply.upload),
-                                      static_cast<size_t>(declared.value_or(0)), 0, false};
+                                      static_cast<size_t>(declared.value_or(0)),
+                                      0,
+                                      false,
+                                      ctx->request->GetHeader(kPairHeaderName),
+                                      id};
+                if (hv::EventLoop* loop = currentThreadEventLoop) {
+                    const hv::HttpContext* key = ctx.get();
+                    std::weak_ptr<hv::HttpResponseWriter> writer = ctx->writer;
+                    loop->setTimeout(cfg_.upload_deadline_ms, [raw, key, id, writer](hv::TimerID) {
+                        auto found = raw->uploads.find(key);
+                        if (found == raw->uploads.end() || found->second.id != id) {
+                            return;
+                        }
+                        spdlog::info("[RemoteScreen] Web Setup upload timed out");
+                        raw->uploads.erase(found); // removes the partial file
+                        if (auto w = writer.lock()) {
+                            w->close(true);
+                        }
+                    });
+                }
                 return 0;
             }
             case HP_BODY:
@@ -608,6 +656,7 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
                 }
                 it->second.received += size;
                 if (it->second.received > it->second.declared ||
+                    !hooks_.pairing->holds(it->second.token) ||
                     !it->second.sink->write(data, size)) {
                     it->second.failed = true;
                     uploads.erase(it); // removes what was written
@@ -648,6 +697,7 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
     impl->server.setListenFD(fd);
     impl->server.setPort(0); // leave libhv's own Listen() path disabled
     impl->server.setThreadNum(1);
+    impl->server.setMaxWorkerConnectionNum(kMaxConnections);
     if (impl->server.start() != 0) {
         spdlog::warn("[RemoteScreen] Screen server failed to start on port {}", port);
         ::close(fd);
@@ -847,7 +897,7 @@ int ScreenHttpServer::setup_api(HttpRequest* req, HttpResponse* resp, SetupRoute
     return reply.status;
 }
 
-SetupReply ScreenHttpServer::begin_upload(HttpRequest* req, SetupRoute route) {
+SetupReply ScreenHttpServer::begin_upload(HttpRequest* req, SetupRoute route, bool busy) {
     if (!hooks_.pairing || !hooks_.pairing->is_paired(req->GetHeader(kPairHeaderName))) {
         return {static_cast<int>(HTTP_STATUS_UNAUTHORIZED)};
     }
@@ -859,7 +909,7 @@ SetupReply ScreenHttpServer::begin_upload(HttpRequest* req, SetupRoute route) {
         spdlog::debug("[RemoteScreen] upload refused ({})", static_cast<int>(gate));
         return {static_cast<int>(HTTP_STATUS_FORBIDDEN)};
     }
-    if (!hooks_.web_setup) {
+    if (busy || !hooks_.web_setup) {
         return {static_cast<int>(HTTP_STATUS_SERVICE_UNAVAILABLE)};
     }
     const size_t q = req->url.find('?');

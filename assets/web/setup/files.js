@@ -132,7 +132,13 @@
     $("btnBundleMake").disabled = true;
     request("api/bundle", {}).then(function (r) {
       if (commonStatus(r)) { $("btnBundleMake").disabled = false; return; }
-      if (r.status === 409 || r.status === 202) return bundleStatus();
+      if (r.status === 409 || r.status === 202 || r.status === 200) return bundleStatus();
+      if (r.status === 429) {
+        return r.json().catch(function () { return {}; }).then(function (j) {
+          msg("A bundle was made moments ago. Try again in " + (j.retry_after || 60) + " seconds.", "warn");
+          $("btnBundleMake").disabled = false;
+        });
+      }
       msg("The printer answered " + r.status + ".", "err");
       $("btnBundleMake").disabled = false;
     }).catch(function () {

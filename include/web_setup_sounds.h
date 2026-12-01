@@ -6,7 +6,6 @@
 #include "remote_screen_http_server.h"
 
 #include <cstdint>
-#include <fstream>
 #include <functional>
 #include <string>
 
@@ -19,6 +18,11 @@ inline constexpr size_t kMaxSoundThemeBytes = 64 * 1024;
 
 /// A theme name a browser may use: 1 to 32 of `[a-z0-9_-]`, so it never forms a path.
 bool is_valid_theme_name(const std::string& name);
+
+/// Renames @p from to @p to unless @p to exists, atomically: renameat2 with
+/// RENAME_NOREPLACE, or link() and unlink() where the kernel or filesystem has no
+/// renameat2. False, with @p from left in place, when @p to exists or the move fails.
+bool rename_no_replace(const std::string& from, const std::string& to);
 
 /**
  * @brief One file arriving: written to `<final>.part` beside its destination, moved
@@ -41,7 +45,8 @@ class FileUpload : public SetupUpload {
     FileUpload() = default;
     std::string final_path_;
     std::string tmp_path_;
-    std::ofstream out_;
+    int fd_ = -1;
+    bool write_failed_ = false;
     Validate validate_;
     std::string reply_name_;
     bool done_ = false;
