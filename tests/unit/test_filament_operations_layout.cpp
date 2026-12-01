@@ -7,6 +7,8 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/scoped_breakpoint.h"
 
+#include <string>
+
 #include "../catch_amalgamated.hpp"
 
 namespace {
@@ -46,15 +48,44 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Operations button labels fit a 480x272 row"
     lv_obj_delete(card);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "Operations buttons keep their icons at 480x320",
+// An action button shows its icon only where it fits beside the label, never
+// above it. Where it does not fit the label stands alone, whole.
+TEST_CASE_METHOD(LVGLUITestFixture, "Operations buttons never put the icon above the label",
                  "[filament][layout]") {
     helix::test::ScopedBreakpoint tiny(UiBreakpoint::Tiny);
-    lv_obj_t* card = make_operations_card(test_screen(), "42");
-    for (const char* name : {"btn_load", "btn_unload", "btn_purge"}) {
-        INFO(name);
-        lv_obj_t* icon = ui_button_get_icon(lv_obj_find_by_name(card, name));
-        REQUIRE(icon != nullptr);
-        CHECK_FALSE(lv_obj_has_flag(icon, LV_OBJ_FLAG_HIDDEN));
+    for (const char* width : {"250", "400"}) {
+        INFO("card width " << width);
+        const char* attrs[] = {"row_height", "42", "length_height", "42", "width", width, nullptr};
+        lv_obj_t* card = static_cast<lv_obj_t*>(
+            lv_xml_create(test_screen(), "filament_operations_group", attrs));
+        REQUIRE(card != nullptr);
+        lv_obj_update_layout(test_screen());
+        for (const char* name : {"btn_load", "btn_unload", "btn_purge"}) {
+            INFO(name);
+            lv_obj_t* btn = lv_obj_find_by_name(card, name);
+            REQUIRE(btn != nullptr);
+            lv_obj_t* icon = ui_button_get_icon(btn);
+            lv_obj_t* label = ui_button_get_label(btn);
+            REQUIRE(icon != nullptr);
+            REQUIRE(label != nullptr);
+            lv_area_t b;
+            lv_area_t l;
+            lv_obj_get_coords(btn, &b);
+            lv_obj_get_coords(label, &l);
+            CHECK(l.x1 >= b.x1);
+            CHECK(l.x2 <= b.x2);
+            if (!lv_obj_has_flag(icon, LV_OBJ_FLAG_HIDDEN)) {
+                lv_area_t i;
+                lv_obj_get_coords(icon, &i);
+                CHECK(i.x1 >= b.x1);
+                CHECK(i.x2 < l.x1);
+                CHECK(i.y1 < l.y2);
+                CHECK(i.y2 > l.y1);
+            } else {
+                // Only a narrow card drops the icon.
+                CHECK(std::string(width) == "250");
+            }
+        }
+        lv_obj_delete(card);
     }
-    lv_obj_delete(card);
 }
