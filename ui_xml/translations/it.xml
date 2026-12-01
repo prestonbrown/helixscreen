@@ -1496,6 +1496,7 @@
   <translation tag="Do not turn the printer off until the update finishes." it="Non spegnere la stampante finché l&apos;aggiornamento non è terminato."/>
   <translation tag="Do what the message asks, then try again." it="Fai ciò che chiede il messaggio, poi riprova."/>
   <translation tag="Dock" it="Aggancia"/>
+  <translation tag="Dock checks and diagnostics" it="Controllo dei dock e diagnostica"/>
   <translation tag="Dock every toolhead first" it="Aggancia prima tutte le testine"/>
   <translation tag="Dock position change too large" it="Modifica della posizione del dock troppo grande"/>
   <translation tag="Dock position check failed for {}" it="Verifica della posizione del dock non riuscita per {}"/>
@@ -1503,6 +1504,7 @@
   <translation tag="Dock sensors disagree" it="Sensori di aggancio discordanti"/>
   <translation tag="Dock tool" it="Aggancia utensile"/>
   <translation tag="Docking tool" it="Rilascio utensile"/>
+  <translation tag="Docks, offsets and heater, step by step in INDX&apos;s dialogs" it="Dock, offset e riscaldatore, passo per passo nelle finestre di INDX"/>
   <translation tag="Does clean filament come out of the nozzle?" it="Dall&apos;ugello esce filamento pulito?"/>
   <translation tag="Don&apos;t Save" it="Non salvare"/>
   <translation tag="Don&apos;t ask again" it="Non chiedere più"/>
@@ -2406,7 +2408,10 @@
   <translation tag="IMPORT FROM USB" it="IMPORTA DA USB"/>
   <translation tag="INCOMPLETE" it="INCOMPLETA"/>
   <translation tag="INDX dock positions are not calibrated" it="Le posizioni dei dock INDX non sono calibrate"/>
+  <translation tag="INDX gathers its logs and settings for Bondtech support" it="INDX raccoglie i suoi log e le impostazioni per il supporto Bondtech"/>
   <translation tag="INDX macros not recognized" it="Macro INDX non riconosciute"/>
+  <translation tag="INDX writes its state to the console" it="INDX scrive il suo stato nella console"/>
+  <translation tag="INDX&apos;s own guided setup" it="La configurazione guidata di INDX"/>
   <translation tag="INPUTS" it="INGRESSI"/>
   <translation tag="IP Address / Hostname" it="Indirizzo IP / Hostname"/>
   <translation tag="IP address" it="Indirizzo IP"/>
@@ -4117,6 +4122,7 @@
   <translation tag="Replay Welcome Tour" it="Rivedi il tour di benvenuto"/>
   <translation tag="Replenish ignores color" it="Il rifornimento ignora il colore"/>
   <translation tag="Replenishing filament..." it="Rifornimento filamento..."/>
+  <translation tag="Report INDX status" it="Segnala lo stato di INDX"/>
   <translation tag="Report saved to crash_report.txt" it="Report salvato in crash_report.txt"/>
   <translation tag="Reprint" it="Ristampa"/>
   <translation tag="Reprint Last" it="Ristampa ultima"/>
@@ -4273,6 +4279,7 @@
   <translation tag="Run BLTOUCH_DEBUG COMMAND=reset and check that the pin moves freely and the wiring is sound. Clones may need pin_up_touch_mode_reports_triggered set to False." it="Esegui BLTOUCH_DEBUG COMMAND=reset e verifica che il pin si muova liberamente e che il cablaggio sia integro. I cloni potrebbero richiedere pin_up_touch_mode_reports_triggered impostato su False."/>
   <translation tag="Run Calibration Wizard" it="Avvia la procedura guidata di calibrazione"/>
   <translation tag="Run Dangerous Macro?" it="Eseguire macro pericolosa?"/>
+  <translation tag="Run INDX setup" it="Avvia la configurazione di INDX"/>
   <translation tag="Run Macro" it="Esegui macro"/>
   <translation tag="Run Macro?" it="Eseguire la macro?"/>
   <translation tag="Run a Klipper macro when preheating this material" it="Esegui una macro Klipper durante il preriscaldamento di questo materiale"/>
@@ -4343,6 +4350,7 @@
   <translation tag="Save Z-Offset" it="Salva Z-Offset"/>
   <translation tag="Save Z-Offset Buttons" it="Pulsanti salva Z-Offset"/>
   <translation tag="Save Z-Offset?" it="Salvare Z-Offset?"/>
+  <translation tag="Save a support bundle" it="Salva un pacchetto di supporto"/>
   <translation tag="Save all" it="Salva tutto"/>
   <translation tag="Save and restart Klipper" it="Salva e riavvia Klipper"/>
   <translation tag="Save as {} mesh?" it="Salvare come mesh {}?"/>

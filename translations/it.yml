@@ -1590,6 +1590,7 @@ translations:
   Do not turn the printer off until the update finishes.: 'Non spegnere la stampante finché l''aggiornamento non è terminato.'
   Do what the message asks, then try again.: 'Fai ciò che chiede il messaggio, poi riprova.'
   Dock: Aggancia
+  Dock checks and diagnostics: Controllo dei dock e diagnostica
   Dock every toolhead first: 'Aggancia prima tutte le testine'
   Dock position change too large: 'Modifica della posizione del dock troppo grande'
   Dock position check failed for {}: 'Verifica della posizione del dock non riuscita per {}'
@@ -1597,6 +1598,7 @@ translations:
   Dock sensors disagree: Sensori di aggancio discordanti
   Dock tool: Aggancia utensile
   Docking tool: Rilascio utensile
+  Docks, offsets and heater, step by step in INDX's dialogs: Dock, offset e riscaldatore, passo per passo nelle finestre di INDX
   Does clean filament come out of the nozzle?: "Dall'ugello esce filamento pulito?"
   Don't Save: Non salvare
   Don't ask again: Non chiedere più
@@ -2519,7 +2521,10 @@ translations:
   IMPORT FROM USB: IMPORTA DA USB
   INCOMPLETE: "INCOMPLETA"
   INDX dock positions are not calibrated: "Le posizioni dei dock INDX non sono calibrate"
+  INDX gathers its logs and settings for Bondtech support: INDX raccoglie i suoi log e le impostazioni per il supporto Bondtech
   INDX macros not recognized: "Macro INDX non riconosciute"
+  INDX writes its state to the console: INDX scrive il suo stato nella console
+  INDX's own guided setup: La configurazione guidata di INDX
   INPUTS: INGRESSI
   IP Address / Hostname: Indirizzo IP / Hostname
   IP address: 'Indirizzo IP'
@@ -4263,6 +4268,7 @@ translations:
   Replay Welcome Tour: Rivedi il tour di benvenuto
   Replenish ignores color: 'Il rifornimento ignora il colore'
   Replenishing filament...: Rifornimento filamento...
+  Report INDX status: Segnala lo stato di INDX
   Report saved to crash_report.txt: Report salvato in crash_report.txt
   Reprint: Ristampa
   Reprint Last: Ristampa ultima
@@ -4419,6 +4425,7 @@ translations:
   : Esegui BLTOUCH_DEBUG COMMAND=reset e verifica che il pin si muova liberamente e che il cablaggio sia integro. I cloni potrebbero richiedere pin_up_touch_mode_reports_triggered impostato su False.
   Run Calibration Wizard: 'Avvia la procedura guidata di calibrazione'
   Run Dangerous Macro?: Eseguire macro pericolosa?
+  Run INDX setup: Avvia la configurazione di INDX
   Run Macro: Esegui macro
   Run Macro?: Eseguire la macro?
   Run a Klipper macro when preheating this material: Esegui una macro Klipper durante il preriscaldamento di questo materiale
@@ -4492,6 +4499,7 @@ translations:
   Save Z-Offset: Salva Z-Offset
   Save Z-Offset Buttons: 'Pulsanti salva Z-Offset'
   Save Z-Offset?: Salvare Z-Offset?
+  Save a support bundle: Salva un pacchetto di supporto
   Save all: 'Salva tutto'
   Save and restart Klipper: Salva e riavvia Klipper
   Save as {} mesh?: "Salvare come mesh {}?"

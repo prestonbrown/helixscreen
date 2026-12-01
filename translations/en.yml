@@ -1588,6 +1588,7 @@ translations:
   Do not turn the printer off until the update finishes.: Do not turn the printer off until the update finishes.
   Do what the message asks, then try again.: Do what the message asks, then try again.
   Dock: Dock
+  Dock checks and diagnostics: Dock checks and diagnostics
   Dock every toolhead first: Dock every toolhead first
   Dock position change too large: Dock position change too large
   Dock position check failed for {}: Dock position check failed for {}
@@ -1595,6 +1596,7 @@ translations:
   Dock sensors disagree: Dock sensors disagree
   Dock tool: Dock tool
   Docking tool: Docking tool
+  Docks, offsets and heater, step by step in INDX's dialogs: Docks, offsets and heater, step by step in INDX's dialogs
   Does clean filament come out of the nozzle?: Does clean filament come out of the nozzle?
   Don't Save: Don't Save
   Don't ask again: Don't ask again
@@ -2506,7 +2508,10 @@ translations:
   IMPORT FROM USB: IMPORT FROM USB
   INCOMPLETE: INCOMPLETE
   INDX dock positions are not calibrated: INDX dock positions are not calibrated
+  INDX gathers its logs and settings for Bondtech support: INDX gathers its logs and settings for Bondtech support
   INDX macros not recognized: INDX macros not recognized
+  INDX writes its state to the console: INDX writes its state to the console
+  INDX's own guided setup: INDX's own guided setup
   INPUTS: INPUTS
   IP Address / Hostname: IP Address / Hostname
   IP address: IP address
@@ -4235,6 +4240,7 @@ translations:
   Replay Welcome Tour: Replay Welcome Tour
   Replenish ignores color: Replenish ignores color
   'Replenishing filament...': 'Replenishing filament...'
+  Report INDX status: Report INDX status
   Report saved to crash_report.txt: Report saved to crash_report.txt
   Reprint: Reprint
   Reprint Last: Reprint Last
@@ -4392,6 +4398,7 @@ translations:
   : Run BLTOUCH_DEBUG COMMAND=reset and check that the pin moves freely and the wiring is sound. Clones may need pin_up_touch_mode_reports_triggered set to False.
   Run Calibration Wizard: Run Calibration Wizard
   Run Dangerous Macro?: Run Dangerous Macro?
+  Run INDX setup: Run INDX setup
   Run Macro: Run Macro
   Run Macro?: Run Macro?
   Run a Klipper macro when preheating this material: Run a Klipper macro when preheating this material
@@ -4464,6 +4471,7 @@ translations:
   Save Z-Offset: Save Z-Offset
   Save Z-Offset Buttons: Save Z-Offset Buttons
   Save Z-Offset?: Save Z-Offset?
+  Save a support bundle: Save a support bundle
   Save all: Save all
   Save and restart Klipper: Save and restart Klipper
   Save as {} mesh?: Save as {} mesh?

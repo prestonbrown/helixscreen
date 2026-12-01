@@ -205,6 +205,10 @@ nlohmann::json MoonrakerClientMock::Impl::indx_screen_json() const {
     }
     actions["heat"] =
         action("INDX_SET_TEMP TARGET={temp}", "INDX_SET_TEMP TARGET={temp}", heat_why);
+    actions["setup"] = action("INDX_SETUP", nullptr, "");
+    // Bondtech has not published these two lines; the names are the mock's own.
+    actions["support_bundle"] = action("INDX_SUPPORT_BUNDLE", "INDX_SUPPORT_BUNDLE", "");
+    actions["status"] = action("INDX_STATUS", "INDX_STATUS", "");
 
     nlohmann::json offsets = nlohmann::json::array();
     for (const auto& o : indx_.offsets) {
@@ -442,6 +446,24 @@ MoonrakerClientMock::Impl::gcode_indx(const std::string& gcode) {
             }
         }
         spdlog::info("[MoonrakerClientMock] INDX: {}", gcode);
+        return 0;
+    }
+    if (cmd == "INDX_SETUP") {
+        dispatch_gcode_response("// INDX: setup asks before each step");
+        return 0;
+    }
+    if (cmd == "INDX_SUPPORT_BUNDLE") {
+        dispatch_gcode_response("// INDX: support bundle saved to ~/printer_data/logs");
+        return 0;
+    }
+    if (cmd == "INDX_STATUS") {
+        std::string line;
+        {
+            std::lock_guard<std::mutex> lock(indx_mutex_);
+            line = "// INDX: " + std::to_string(indx_.tool_count) + " tools, active " +
+                   std::to_string(indx_.active_tool);
+        }
+        dispatch_gcode_response(line);
         return 0;
     }
     if (cmd == "INDX_CAL_HEATER" || cmd == "INDX_CAL_FAN") {

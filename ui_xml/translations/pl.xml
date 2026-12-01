@@ -1541,6 +1541,7 @@
   <translation tag="Do not turn the printer off until the update finishes." pl="Nie wyłączaj drukarki do końca aktualizacji."/>
   <translation tag="Do what the message asks, then try again." pl="Zrób to, o co prosi komunikat, i spróbuj ponownie."/>
   <translation tag="Dock" pl="Dok"/>
+  <translation tag="Dock checks and diagnostics" pl="Sprawdzanie doków i diagnostyka"/>
   <translation tag="Dock every toolhead first" pl="Najpierw zadokuj każdą głowicę"/>
   <translation tag="Dock position change too large" pl="Zbyt duża zmiana pozycji doku"/>
   <translation tag="Dock position check failed for {}" pl="Sprawdzenie pozycji doku nieudane dla {}"/>
@@ -1548,6 +1549,7 @@
   <translation tag="Dock sensors disagree" pl="Czujniki doku są sprzeczne"/>
   <translation tag="Dock tool" pl="Zadokuj narzędzie"/>
   <translation tag="Docking tool" pl="Dokowanie narzędzia"/>
+  <translation tag="Docks, offsets and heater, step by step in INDX&apos;s dialogs" pl="Doki, przesunięcia i grzałka, krok po kroku w oknach INDX"/>
   <translation tag="Does clean filament come out of the nozzle?" pl="Czy z dyszy wychodzi czysty filament?"/>
   <translation tag="Don&apos;t Save" pl="Nie zapisuj"/>
   <translation tag="Don&apos;t ask again" pl="Nie pytaj ponownie"/>
@@ -2454,7 +2456,10 @@
   <translation tag="IMPORT FROM USB" pl="IMPORT Z USB"/>
   <translation tag="INCOMPLETE" pl="NIEKOMPLETNE"/>
   <translation tag="INDX dock positions are not calibrated" pl="Pozycje doków INDX nie są skalibrowane"/>
+  <translation tag="INDX gathers its logs and settings for Bondtech support" pl="INDX zbiera swoje logi i ustawienia dla wsparcia Bondtech"/>
   <translation tag="INDX macros not recognized" pl="Nie rozpoznano makr INDX"/>
+  <translation tag="INDX writes its state to the console" pl="INDX zapisuje swój stan w konsoli"/>
+  <translation tag="INDX&apos;s own guided setup" pl="Konfiguracja krok po kroku INDX"/>
   <translation tag="INPUTS" pl="WEJŚCIA"/>
   <translation tag="IP Address / Hostname" pl="Adres IP / nazwa hosta"/>
   <translation tag="IP address" pl="Adres IP"/>
@@ -4177,6 +4182,7 @@
   <translation tag="Replay Welcome Tour" pl="Powtórz wycieczkę powitalną"/>
   <translation tag="Replenish ignores color" pl="Uzupełnianie ignoruje kolor"/>
   <translation tag="Replenishing filament..." pl="Uzupełnianie filamentu..."/>
+  <translation tag="Report INDX status" pl="Zgłoś stan INDX"/>
   <translation tag="Report saved to crash_report.txt" pl="Zapisano raport w crash_report.txt"/>
   <translation tag="Reprint" pl="Drukuj ponownie"/>
   <translation tag="Reprint Last" pl="Drukuj ostatni ponownie"/>
@@ -4333,6 +4339,7 @@
   <translation tag="Run BLTOUCH_DEBUG COMMAND=reset and check that the pin moves freely and the wiring is sound. Clones may need pin_up_touch_mode_reports_triggered set to False." pl="Uruchom BLTOUCH_DEBUG COMMAND=reset i sprawdź, czy pin porusza się swobodnie, a okablowanie jest sprawne. Klony mogą wymagać ustawienia pin_up_touch_mode_reports_triggered na False."/>
   <translation tag="Run Calibration Wizard" pl="Uruchom kreator kalibracji"/>
   <translation tag="Run Dangerous Macro?" pl="Uruchomić niebezpieczne makro?"/>
+  <translation tag="Run INDX setup" pl="Uruchom konfigurację INDX"/>
   <translation tag="Run Macro" pl="Uruchom makro"/>
   <translation tag="Run Macro?" pl="Uruchomić makro?"/>
   <translation tag="Run a Klipper macro when preheating this material" pl="Uruchom makro Klippera przy podgrzewaniu tego materiału"/>
@@ -4403,6 +4410,7 @@
   <translation tag="Save Z-Offset" pl="Zapisz offset Z"/>
   <translation tag="Save Z-Offset Buttons" pl="Przyciski zapisu offsetu Z"/>
   <translation tag="Save Z-Offset?" pl="Zapisać offset Z?"/>
+  <translation tag="Save a support bundle" pl="Zapisz pakiet dla wsparcia"/>
   <translation tag="Save all" pl="Zapisz wszystko"/>
   <translation tag="Save and restart Klipper" pl="Zapisz i uruchom ponownie Klippera"/>
   <translation tag="Save as {} mesh?" pl="Zapisać jako siatkę {}?"/>

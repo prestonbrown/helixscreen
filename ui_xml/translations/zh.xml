@@ -1496,6 +1496,7 @@
   <translation tag="Do not turn the printer off until the update finishes." zh="更新完成之前请勿关闭打印机。"/>
   <translation tag="Do what the message asks, then try again." zh="请按消息的要求操作，然后重试。"/>
   <translation tag="Dock" zh="归位"/>
+  <translation tag="Dock checks and diagnostics" zh="停靠位检查与诊断"/>
   <translation tag="Dock every toolhead first" zh="请先停靠所有工具头"/>
   <translation tag="Dock position change too large" zh="停靠位置变化过大"/>
   <translation tag="Dock position check failed for {}" zh="{} 停靠位置检查失败"/>
@@ -1503,6 +1504,7 @@
   <translation tag="Dock sensors disagree" zh="归位传感器不一致"/>
   <translation tag="Dock tool" zh="归位工具"/>
   <translation tag="Docking tool" zh="正在归位工具"/>
+  <translation tag="Docks, offsets and heater, step by step in INDX&apos;s dialogs" zh="在INDX的对话框中逐步设置停靠位、偏移和加热器"/>
   <translation tag="Does clean filament come out of the nozzle?" zh="喷嘴是否挤出干净的耗材?"/>
   <translation tag="Don&apos;t Save" zh="不保存"/>
   <translation tag="Don&apos;t ask again" zh="不再询问"/>
@@ -2406,7 +2408,10 @@
   <translation tag="IMPORT FROM USB" zh="从 USB 导入"/>
   <translation tag="INCOMPLETE" zh="未完成"/>
   <translation tag="INDX dock positions are not calibrated" zh="INDX 停靠位置未校准"/>
+  <translation tag="INDX gathers its logs and settings for Bondtech support" zh="INDX收集日志和设置供Bondtech支持使用"/>
   <translation tag="INDX macros not recognized" zh="无法识别 INDX 宏"/>
+  <translation tag="INDX writes its state to the console" zh="INDX将其状态写入控制台"/>
+  <translation tag="INDX&apos;s own guided setup" zh="INDX自带的引导式设置"/>
   <translation tag="INPUTS" zh="输入"/>
   <translation tag="IP Address / Hostname" zh="IP 地址 / 主机名"/>
   <translation tag="IP address" zh="IP 地址"/>
@@ -4117,6 +4122,7 @@
   <translation tag="Replay Welcome Tour" zh="重播欢迎漫游"/>
   <translation tag="Replenish ignores color" zh="补充时忽略颜色"/>
   <translation tag="Replenishing filament..." zh="正在补充耗材..."/>
+  <translation tag="Report INDX status" zh="报告INDX状态"/>
   <translation tag="Report saved to crash_report.txt" zh="报告已保存到 crash_report.txt"/>
   <translation tag="Reprint" zh="重新打印"/>
   <translation tag="Reprint Last" zh="重印上次"/>
@@ -4273,6 +4279,7 @@
   <translation tag="Run BLTOUCH_DEBUG COMMAND=reset and check that the pin moves freely and the wiring is sound. Clones may need pin_up_touch_mode_reports_triggered set to False." zh="请运行 BLTOUCH_DEBUG COMMAND=reset，并检查探针销移动顺畅、接线良好。仿制品可能需要将 pin_up_touch_mode_reports_triggered 设为 False。"/>
   <translation tag="Run Calibration Wizard" zh="运行校准向导"/>
   <translation tag="Run Dangerous Macro?" zh="运行危险宏？"/>
+  <translation tag="Run INDX setup" zh="运行INDX设置"/>
   <translation tag="Run Macro" zh="运行宏"/>
   <translation tag="Run Macro?" zh="运行宏？"/>
   <translation tag="Run a Klipper macro when preheating this material" zh="预热此材料时运行 Klipper 宏"/>
@@ -4343,6 +4350,7 @@
   <translation tag="Save Z-Offset" zh="保存 Z 偏移"/>
   <translation tag="Save Z-Offset Buttons" zh="保存 Z 偏移按钮"/>
   <translation tag="Save Z-Offset?" zh="保存 Z 偏移？"/>
+  <translation tag="Save a support bundle" zh="保存支持包"/>
   <translation tag="Save all" zh="全部保存"/>
   <translation tag="Save and restart Klipper" zh="保存并重启 Klipper"/>
   <translation tag="Save as {} mesh?" zh="另存为 {} 网格？"/>

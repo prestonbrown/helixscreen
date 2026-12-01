@@ -276,6 +276,12 @@ const char* op_name(Op op) {
         return "speed";
     case Op::Heat:
         return "heat";
+    case Op::Setup:
+        return "setup";
+    case Op::SupportBundle:
+        return "support_bundle";
+    case Op::Status:
+        return "status";
     }
     return "";
 }
@@ -412,6 +418,56 @@ std::optional<Reading> read_status(const nlohmann::json& status) {
         return std::nullopt;
     }
     return r;
+}
+
+namespace {
+
+/// status.indx_api.screen, or nullptr.
+const json* screen_of(const json& status) {
+    if (!status.is_object()) {
+        return nullptr;
+    }
+    const json* api = helix::json_util::find_object(status, kSuiteApi);
+    return api != nullptr ? helix::json_util::find_object(*api, "screen") : nullptr;
+}
+
+/// @p value when it is a number; null and anything else are no reading.
+const json* number_or_null(const json* value) {
+    return value != nullptr && value->is_number() ? value : nullptr;
+}
+
+} // namespace
+
+const json* screen_tool_offset(const json& status, int tool, char axis) {
+    const json* screen = screen_of(status);
+    if (screen == nullptr || tool < 0) {
+        return nullptr;
+    }
+    const auto it = screen->find("offsets");
+    if (it == screen->end()) {
+        return nullptr;
+    }
+    // One entry per tool: a list indexed by tool, or an object keyed by its number.
+    const json* entry = nullptr;
+    if (it->is_array() && static_cast<size_t>(tool) < it->size()) {
+        entry = &(*it)[static_cast<size_t>(tool)];
+    } else if (it->is_object()) {
+        entry = helix::json_util::find_object(*it, std::to_string(tool));
+    }
+    if (entry == nullptr || !entry->is_object()) {
+        return nullptr;
+    }
+    const auto value = entry->find(std::string(1, axis));
+    return number_or_null(value == entry->end() ? nullptr : &*value);
+}
+
+const json* screen_global_z_offset(const json& status) {
+    const json* screen = screen_of(status);
+    if (screen == nullptr) {
+        return nullptr;
+    }
+    const auto it = screen->find("global_z_offset");
+    return number_or_null(it == screen->end() ? nullptr : &*it);
 }
 
 void merge(Reading& into, const Reading& update) {

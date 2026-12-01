@@ -1502,6 +1502,7 @@
   <translation tag="Do not turn the printer off until the update finishes." fr="N&apos;éteignez pas l&apos;imprimante avant la fin de la mise à jour."/>
   <translation tag="Do what the message asks, then try again." fr="Faites ce que demande le message, puis réessayez."/>
   <translation tag="Dock" fr="Ranger"/>
+  <translation tag="Dock checks and diagnostics" fr="Vérification des docks et diagnostic"/>
   <translation tag="Dock every toolhead first" fr="Rangez d&apos;abord toutes les têtes d&apos;outil"/>
   <translation tag="Dock position change too large" fr="Changement de position du dock trop important"/>
   <translation tag="Dock position check failed for {}" fr="Échec de la vérification de position du dock pour {}"/>
@@ -1509,6 +1510,7 @@
   <translation tag="Dock sensors disagree" fr="Capteurs du dock incohérents"/>
   <translation tag="Dock tool" fr="Ranger l&apos;outil"/>
   <translation tag="Docking tool" fr="Rangement de l&apos;outil"/>
+  <translation tag="Docks, offsets and heater, step by step in INDX&apos;s dialogs" fr="Docks, décalages et chauffage, étape par étape dans les dialogues d&apos;INDX"/>
   <translation tag="Does clean filament come out of the nozzle?" fr="Du filament propre sort-il de la buse ?"/>
   <translation tag="Don&apos;t Save" fr="Ne pas enregistrer"/>
   <translation tag="Don&apos;t ask again" fr="Ne plus demander"/>
@@ -2412,7 +2414,10 @@
   <translation tag="IMPORT FROM USB" fr="IMPORTER DEPUIS USB"/>
   <translation tag="INCOMPLETE" fr="INCOMPLÈTE"/>
   <translation tag="INDX dock positions are not calibrated" fr="Les positions des docks INDX ne sont pas calibrées"/>
+  <translation tag="INDX gathers its logs and settings for Bondtech support" fr="INDX rassemble ses journaux et réglages pour le support Bondtech"/>
   <translation tag="INDX macros not recognized" fr="Macros INDX non reconnues"/>
+  <translation tag="INDX writes its state to the console" fr="INDX écrit son état dans la console"/>
+  <translation tag="INDX&apos;s own guided setup" fr="La configuration guidée d&apos;INDX"/>
   <translation tag="INPUTS" fr="ENTRÉES"/>
   <translation tag="IP Address / Hostname" fr="Adresse IP / Nom d&apos;hôte"/>
   <translation tag="IP address" fr="Adresse IP"/>
@@ -4123,6 +4128,7 @@
   <translation tag="Replay Welcome Tour" fr="Rejouer la visite de bienvenue"/>
   <translation tag="Replenish ignores color" fr="Le réapprovisionnement ignore la couleur"/>
   <translation tag="Replenishing filament..." fr="Réapprovisionnement en filament..."/>
+  <translation tag="Report INDX status" fr="Signaler l&apos;état d&apos;INDX"/>
   <translation tag="Report saved to crash_report.txt" fr="Rapport enregistré dans crash_report.txt"/>
   <translation tag="Reprint" fr="Réimprimer"/>
   <translation tag="Reprint Last" fr="Réimprimer la dernière"/>
@@ -4279,6 +4285,7 @@
   <translation tag="Run BLTOUCH_DEBUG COMMAND=reset and check that the pin moves freely and the wiring is sound. Clones may need pin_up_touch_mode_reports_triggered set to False." fr="Lancez BLTOUCH_DEBUG COMMAND=reset et vérifiez que la tige bouge librement et que le câblage est en bon état. Les clones peuvent nécessiter pin_up_touch_mode_reports_triggered réglé sur False."/>
   <translation tag="Run Calibration Wizard" fr="Lancer l&apos;assistant de calibration"/>
   <translation tag="Run Dangerous Macro?" fr="Exécuter le macro dangereux ?"/>
+  <translation tag="Run INDX setup" fr="Lancer la configuration d&apos;INDX"/>
   <translation tag="Run Macro" fr="Exécuter la macro"/>
   <translation tag="Run Macro?" fr="Exécuter la macro ?"/>
   <translation tag="Run a Klipper macro when preheating this material" fr="Exécuter une macro Klipper lors du préchauffage de ce matériau"/>
@@ -4349,6 +4356,7 @@
   <translation tag="Save Z-Offset" fr="Enregistrer le Z-Offset"/>
   <translation tag="Save Z-Offset Buttons" fr="Boutons d&apos;enregistrement du Z-Offset"/>
   <translation tag="Save Z-Offset?" fr="Enregistrer le Z-Offset ?"/>
+  <translation tag="Save a support bundle" fr="Enregistrer un paquet de support"/>
   <translation tag="Save all" fr="Tout enregistrer"/>
   <translation tag="Save and restart Klipper" fr="Enregistrer et redémarrer Klipper"/>
   <translation tag="Save as {} mesh?" fr="Enregistrer comme maillage {} ?"/>

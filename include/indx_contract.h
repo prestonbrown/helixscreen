@@ -93,6 +93,9 @@ enum class Op {
     FanCal,        ///< "fan_cal"
     Speed,         ///< "speed"
     Heat,          ///< "heat"
+    Setup,         ///< "setup"
+    SupportBundle, ///< "support_bundle"
+    Status,        ///< "status"
 };
 
 using Presets = std::map<std::string, FilamentPreset>;
@@ -180,6 +183,15 @@ struct ActionParams {
 /// Pull a reading out of a status frame. nullopt when the frame held nothing
 /// this module reads.
 [[nodiscard]] std::optional<Reading> read_status(const nlohmann::json& status);
+
+/// indx_api.screen.offsets[@p tool].<@p axis> (x, y or z, millimeters) in
+/// @p status, or nullptr when the frame does not carry it or INDX has never
+/// saved it (null). The Suite publishes the same values save_variables keeps.
+[[nodiscard]] const nlohmann::json* screen_tool_offset(const nlohmann::json& status, int tool,
+                                                       char axis);
+
+/// indx_api.screen.global_z_offset in @p status, or nullptr (absent or null).
+[[nodiscard]] const nlohmann::json* screen_global_z_offset(const nlohmann::json& status);
 
 /// Fold @p update into @p into: every field the update carried replaces the
 /// held one, every field it did not carry is kept.

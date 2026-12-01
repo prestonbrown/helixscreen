@@ -1496,6 +1496,7 @@
   <translation tag="Do not turn the printer off until the update finishes." de="Schalte den Drucker nicht aus, bis das Update abgeschlossen ist."/>
   <translation tag="Do what the message asks, then try again." de="Tun, was die Meldung verlangt, dann erneut versuchen."/>
   <translation tag="Dock" de="Andocken"/>
+  <translation tag="Dock checks and diagnostics" de="Dock-Prüfungen und Diagnose"/>
   <translation tag="Dock every toolhead first" de="Zuerst alle Werkzeugköpfe andocken"/>
   <translation tag="Dock position change too large" de="Änderung der Dock-Position zu groß"/>
   <translation tag="Dock position check failed for {}" de="Dock-Positionsprüfung für {} fehlgeschlagen"/>
@@ -1503,6 +1504,7 @@
   <translation tag="Dock sensors disagree" de="Dock-Sensoren widersprüchlich"/>
   <translation tag="Dock tool" de="Werkzeug andocken"/>
   <translation tag="Docking tool" de="Werkzeug andocken"/>
+  <translation tag="Docks, offsets and heater, step by step in INDX&apos;s dialogs" de="Docks, Offsets und Heizung, Schritt für Schritt in den INDX-Dialogen"/>
   <translation tag="Does clean filament come out of the nozzle?" de="Kommt sauberes Filament aus der Düse?"/>
   <translation tag="Don&apos;t Save" de="Nicht speichern"/>
   <translation tag="Don&apos;t ask again" de="Nicht erneut fragen"/>
@@ -2406,7 +2408,10 @@
   <translation tag="IMPORT FROM USB" de="VON USB IMPORTIEREN"/>
   <translation tag="INCOMPLETE" de="UNVOLLSTÄNDIG"/>
   <translation tag="INDX dock positions are not calibrated" de="INDX-Dockpositionen sind nicht kalibriert"/>
+  <translation tag="INDX gathers its logs and settings for Bondtech support" de="INDX sammelt seine Protokolle und Einstellungen für den Bondtech-Support"/>
   <translation tag="INDX macros not recognized" de="INDX-Makros nicht erkannt"/>
+  <translation tag="INDX writes its state to the console" de="INDX schreibt seinen Zustand in die Konsole"/>
+  <translation tag="INDX&apos;s own guided setup" de="Die geführte Einrichtung von INDX"/>
   <translation tag="INPUTS" de="EINGÄNGE"/>
   <translation tag="IP Address / Hostname" de="IP-Adresse / Hostname"/>
   <translation tag="IP address" de="IP-Adresse"/>
@@ -4117,6 +4122,7 @@
   <translation tag="Replay Welcome Tour" de="Willkommens-Rundgang erneut abspielen"/>
   <translation tag="Replenish ignores color" de="Nachfüllen ignoriert Farbe"/>
   <translation tag="Replenishing filament..." de="Filament nachfüllen..."/>
+  <translation tag="Report INDX status" de="INDX-Status melden"/>
   <translation tag="Report saved to crash_report.txt" de="Bericht in crash_report.txt gespeichert"/>
   <translation tag="Reprint" de="Erneut drucken"/>
   <translation tag="Reprint Last" de="Letzten nachdrucken"/>
@@ -4273,6 +4279,7 @@
   <translation tag="Run BLTOUCH_DEBUG COMMAND=reset and check that the pin moves freely and the wiring is sound. Clones may need pin_up_touch_mode_reports_triggered set to False." de="BLTOUCH_DEBUG COMMAND=reset ausführen und prüfen, ob sich der Stift frei bewegt und die Verkabelung in Ordnung ist. Klone benötigen eventuell pin_up_touch_mode_reports_triggered auf False."/>
   <translation tag="Run Calibration Wizard" de="Kalibrierungsassistent starten"/>
   <translation tag="Run Dangerous Macro?" de="Gefährliches Makro ausführen?"/>
+  <translation tag="Run INDX setup" de="INDX-Einrichtung starten"/>
   <translation tag="Run Macro" de="Makro ausführen"/>
   <translation tag="Run Macro?" de="Makro ausführen?"/>
   <translation tag="Run a Klipper macro when preheating this material" de="Klipper-Makro beim Vorheizen dieses Materials ausführen"/>
@@ -4343,6 +4350,7 @@
   <translation tag="Save Z-Offset" de="Z-Offset speichern"/>
   <translation tag="Save Z-Offset Buttons" de="Z-Offset-Speichern-Tasten"/>
   <translation tag="Save Z-Offset?" de="Z-Offset speichern?"/>
+  <translation tag="Save a support bundle" de="Support-Paket speichern"/>
   <translation tag="Save all" de="Alle speichern"/>
   <translation tag="Save and restart Klipper" de="Speichern und Klipper neu starten"/>
   <translation tag="Save as {} mesh?" de="Als {}-Netz speichern?"/>

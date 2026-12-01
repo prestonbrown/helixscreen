@@ -99,6 +99,7 @@ are all there is. `indx::screen_api()` is the switch, `indx::Op` names the actio
 | `indx_api.api`, `.api_minor` | `api` changes only when something is removed or changes meaning; `api_minor` when something is added. Only `api` 1 with `api_minor` 2 or later is read as the screen API |
 | `screen.actions.<name>` | `cmd` (placeholders `{tool}`, `{type}`, `{temp}`, `{mode}`), `confirmed` (the line for a screen that asked the user itself; null when INDX has none), `allowed`/`why` hints, `tools` (only the tools whose hint differs, keyed by tool number as a string), `modes` for `speed`. An action this install cannot run is left out, and that holds while Klipper runs |
 | `screen.seat_suspect`, `.latch`, `.speed_mode`, `.speed_modes`, `.toolchange_count`, `.docks_calibrated` | Read in place of the macro variables they replace; within one frame the screen value wins. Null is no news |
+| `screen.offsets[n].x\|y\|z`, `screen.global_z_offset` | The tool offsets save_variables carries, read first by the `INDX save_variables` row of `src/printer/tool_offsets.cpp` (`indx::screen_tool_offset`). Null is never saved, not zero: the same frame's save_variables answers, or nothing does |
 | `save_variables.variables.t<n>_spool` | The spool `INDX_SET_SPOOL` recorded for tool n, 0 for none |
 
 | Op | Action | Line sent |
@@ -114,6 +115,7 @@ are all there is. `indx::screen_api()` is the switch, `indx::Op` names the actio
 | Speed | `speed` | `cmd` with the mode as INDX names it; the dropdown lists `speed_modes` (race too), and race brings INDX's own question |
 | Nozzle target above 0 | `heat` | `cmd` with `{temp}` rounded to whole degrees (and `{tool}` the mounted tool, should INDX add it), through `INozzleHeatCommand` (`include/ams_nozzle_heat_command.h`), which `TemperatureController::set_target()` asks before `SET_HEATER_TEMPERATURE`. A target of 0, the bed and any other heater stay `SET_HEATER_TEMPERATURE`, which nothing refuses. A template that cannot be filled sends nothing |
 | Heat gate | `heat` | Its refusal first (for the mounted tool where `tools` names it), then the macro contract's rule (no tool on the head, a no-hotend tool): the hint is silent while INDX does not know the mounted tool |
+| Setup, support bundle, status | `setup`, `support_bundle`, `status` | `cmd`, from a plain button (Run INDX setup, Save a support bundle, Report INDX status): INDX's own dialogs ask and run the rest. Only the hint gates them; setup moves the machine, so it is also refused while printing |
 | Spool edit | (macro) | `INDX_SET_SPOOL TOOL=<n> ID=<id>` where the macro exists, for any tool, since INDX holds the record |
 
 The hints replace the macro contract's own motion rules (half-seated tool, docks), and a
@@ -184,14 +186,15 @@ dialog has no buttons.
 
 ## Device actions
 
-Four sections on the device operations overlay, each listed only when it holds an action, and
+Five sections on the device operations overlay, each listed only when it holds an action, and
 nothing at all on an unrecognized contract:
 
 | Section | Actions | Gates |
 |---|---|---|
 | Speed | Tool change speed dropdown (`MODE_*`) | Any time, printing included. An unknown `mode` selects nothing and sends nothing |
+| Setup | Run INDX setup (the Suite's `setup`) | INDX's hint; refused printing or paused |
 | Calibration | Calibrate heater, Calibrate part fan (guided flows), Seat a tool by hand | Calibrations move the machine (refused printing or paused) and need a mounted tool with a hotend; the heater fit also a nozzle target of 0 ("Turn the nozzle heater off first"). Seat by hand is never greyed by a seat fault, uncalibrated docks or an empty head: it is how those get unstuck |
-| Maintenance | Cycle every tool (guided flow) | Refused printing or paused; greyed by a seat fault or uncalibrated docks |
+| Maintenance | Cycle every tool (guided flow); on the Suite, Save a support bundle and Report INDX status | The cycle is refused printing or paused, and greyed by a seat fault or uncalibrated docks; the other two only by INDX's hint |
 | Tool Offsets | One read-only row per tool ("X 0.120  Y -0.045  Z 0.030 mm", an unknown axis `-`), and the global Z offset | None |
 
 The flows live in `src/ui/filament/ui_indx_device_flows.cpp`: each asks first, then runs through

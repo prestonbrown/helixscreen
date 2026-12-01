@@ -1496,6 +1496,7 @@
   <translation tag="Do not turn the printer off until the update finishes." pt="Não desligue a impressora até a atualização terminar."/>
   <translation tag="Do what the message asks, then try again." pt="Faça o que a mensagem pede e tente novamente."/>
   <translation tag="Dock" pt="Encaixar"/>
+  <translation tag="Dock checks and diagnostics" pt="Verificação das docas e diagnóstico"/>
   <translation tag="Dock every toolhead first" pt="Coloque todos os cabeçotes na doca primeiro"/>
   <translation tag="Dock position change too large" pt="Mudança da posição da doca grande demais"/>
   <translation tag="Dock position check failed for {}" pt="Falha na verificação da posição da doca de {}"/>
@@ -1503,6 +1504,7 @@
   <translation tag="Dock sensors disagree" pt="Sensores de encaixe divergentes"/>
   <translation tag="Dock tool" pt="Encaixar ferramenta"/>
   <translation tag="Docking tool" pt="Encaixando ferramenta"/>
+  <translation tag="Docks, offsets and heater, step by step in INDX&apos;s dialogs" pt="Docas, deslocamentos e aquecedor, passo a passo nos diálogos do INDX"/>
   <translation tag="Does clean filament come out of the nozzle?" pt="Sai filamento limpo do bico?"/>
   <translation tag="Don&apos;t Save" pt="Não Salvar"/>
   <translation tag="Don&apos;t ask again" pt="Não perguntar novamente"/>
@@ -2406,7 +2408,10 @@
   <translation tag="IMPORT FROM USB" pt="IMPORTAR DO USB"/>
   <translation tag="INCOMPLETE" pt="INCOMPLETA"/>
   <translation tag="INDX dock positions are not calibrated" pt="As posições das docas do INDX não estão calibradas"/>
+  <translation tag="INDX gathers its logs and settings for Bondtech support" pt="O INDX reúne os seus registos e definições para o suporte da Bondtech"/>
   <translation tag="INDX macros not recognized" pt="Macros do INDX não reconhecidas"/>
+  <translation tag="INDX writes its state to the console" pt="O INDX escreve o seu estado na consola"/>
+  <translation tag="INDX&apos;s own guided setup" pt="A configuração guiada do INDX"/>
   <translation tag="INPUTS" pt="ENTRADAS"/>
   <translation tag="IP Address / Hostname" pt="Endereço IP / Hostname"/>
   <translation tag="IP address" pt="Endereço IP"/>
@@ -4117,6 +4122,7 @@
   <translation tag="Replay Welcome Tour" pt="Repetir Tour de Boas-Vindas"/>
   <translation tag="Replenish ignores color" pt="O reabastecimento ignora a cor"/>
   <translation tag="Replenishing filament..." pt="Reabastecendo filamento..."/>
+  <translation tag="Report INDX status" pt="Comunicar o estado do INDX"/>
   <translation tag="Report saved to crash_report.txt" pt="Relatório salvo em crash_report.txt"/>
   <translation tag="Reprint" pt="Reimprimir"/>
   <translation tag="Reprint Last" pt="Reimprimir última"/>
@@ -4273,6 +4279,7 @@
   <translation tag="Run BLTOUCH_DEBUG COMMAND=reset and check that the pin moves freely and the wiring is sound. Clones may need pin_up_touch_mode_reports_triggered set to False." pt="Execute BLTOUCH_DEBUG COMMAND=reset e verifique se o pino se move livremente e se a fiação está boa. Clones podem precisar de pin_up_touch_mode_reports_triggered definido como False."/>
   <translation tag="Run Calibration Wizard" pt="Executar o assistente de calibração"/>
   <translation tag="Run Dangerous Macro?" pt="Executar Macro Perigosa?"/>
+  <translation tag="Run INDX setup" pt="Executar a configuração do INDX"/>
   <translation tag="Run Macro" pt="Executar macro"/>
   <translation tag="Run Macro?" pt="Executar Macro?"/>
   <translation tag="Run a Klipper macro when preheating this material" pt="Executar uma macro Klipper ao pré-aquecer este material"/>
@@ -4343,6 +4350,7 @@
   <translation tag="Save Z-Offset" pt="Salvar Z-Offset"/>
   <translation tag="Save Z-Offset Buttons" pt="Botões de salvar Z-Offset"/>
   <translation tag="Save Z-Offset?" pt="Salvar Z-Offset?"/>
+  <translation tag="Save a support bundle" pt="Guardar um pacote de suporte"/>
   <translation tag="Save all" pt="Salvar tudo"/>
   <translation tag="Save and restart Klipper" pt="Salvar e reiniciar o Klipper"/>
   <translation tag="Save as {} mesh?" pt="Salvar como malha de {}?"/>

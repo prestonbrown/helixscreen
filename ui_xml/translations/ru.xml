@@ -1541,6 +1541,7 @@
   <translation tag="Do not turn the printer off until the update finishes." ru="Не выключайте принтер до завершения обновления."/>
   <translation tag="Do what the message asks, then try again." ru="Выполните то, что требует сообщение, затем попробуйте снова."/>
   <translation tag="Dock" ru="Парковать"/>
+  <translation tag="Dock checks and diagnostics" ru="Проверка доков и диагностика"/>
   <translation tag="Dock every toolhead first" ru="Сначала поставьте все головки в доки"/>
   <translation tag="Dock position change too large" ru="Слишком большое изменение положения дока"/>
   <translation tag="Dock position check failed for {}" ru="Проверка положения дока не удалась: {}"/>
@@ -1548,6 +1549,7 @@
   <translation tag="Dock sensors disagree" ru="Противоречие датчиков стыковки"/>
   <translation tag="Dock tool" ru="Состыковать инструмент"/>
   <translation tag="Docking tool" ru="Парковка инструмента"/>
+  <translation tag="Docks, offsets and heater, step by step in INDX&apos;s dialogs" ru="Доки, смещения и нагреватель, шаг за шагом в диалогах INDX"/>
   <translation tag="Does clean filament come out of the nozzle?" ru="Из сопла выходит чистый филамент?"/>
   <translation tag="Don&apos;t Save" ru="Не сохранять"/>
   <translation tag="Don&apos;t ask again" ru="Больше не спрашивать"/>
@@ -2454,7 +2456,10 @@
   <translation tag="IMPORT FROM USB" ru="ИМПОРТ С USB"/>
   <translation tag="INCOMPLETE" ru="НЕ ПОЛНОСТЬЮ"/>
   <translation tag="INDX dock positions are not calibrated" ru="Позиции доков INDX не откалиброваны"/>
+  <translation tag="INDX gathers its logs and settings for Bondtech support" ru="INDX собирает свои журналы и настройки для поддержки Bondtech"/>
   <translation tag="INDX macros not recognized" ru="Макросы INDX не распознаны"/>
+  <translation tag="INDX writes its state to the console" ru="INDX выводит своё состояние в консоль"/>
+  <translation tag="INDX&apos;s own guided setup" ru="Пошаговая настройка INDX"/>
   <translation tag="INPUTS" ru="ВХОДЫ"/>
   <translation tag="IP Address / Hostname" ru="IP-адрес / Имя хоста"/>
   <translation tag="IP address" ru="IP-адрес"/>
@@ -4177,6 +4182,7 @@
   <translation tag="Replay Welcome Tour" ru="Повторить приветственный тур"/>
   <translation tag="Replenish ignores color" ru="Пополнение игнорирует цвет"/>
   <translation tag="Replenishing filament..." ru="Пополнение филамента..."/>
+  <translation tag="Report INDX status" ru="Сообщить состояние INDX"/>
   <translation tag="Report saved to crash_report.txt" ru="Отчёт сохранён в crash_report.txt"/>
   <translation tag="Reprint" ru="Повторить печать"/>
   <translation tag="Reprint Last" ru="Перепечатать последнюю"/>
@@ -4333,6 +4339,7 @@
   <translation tag="Run BLTOUCH_DEBUG COMMAND=reset and check that the pin moves freely and the wiring is sound. Clones may need pin_up_touch_mode_reports_triggered set to False." ru="Выполните BLTOUCH_DEBUG COMMAND=reset и убедитесь, что щуп двигается свободно, а проводка исправна. Клонам может потребоваться pin_up_touch_mode_reports_triggered со значением False."/>
   <translation tag="Run Calibration Wizard" ru="Запустить мастер калибровки"/>
   <translation tag="Run Dangerous Macro?" ru="Запустить опасный макрос?"/>
+  <translation tag="Run INDX setup" ru="Запустить настройку INDX"/>
   <translation tag="Run Macro" ru="Запустить макрос"/>
   <translation tag="Run Macro?" ru="Запустить макрос?"/>
   <translation tag="Run a Klipper macro when preheating this material" ru="Запускать макрос Klipper при преднагреве этого материала"/>
@@ -4403,6 +4410,7 @@
   <translation tag="Save Z-Offset" ru="Сохранить Z-Offset"/>
   <translation tag="Save Z-Offset Buttons" ru="Кнопки сохранения Z-Offset"/>
   <translation tag="Save Z-Offset?" ru="Сохранить Z-Offset?"/>
+  <translation tag="Save a support bundle" ru="Сохранить пакет для поддержки"/>
   <translation tag="Save all" ru="Сохранить все"/>
   <translation tag="Save and restart Klipper" ru="Сохранить и перезапустить Klipper"/>
   <translation tag="Save as {} mesh?" ru="Сохранить как сетку {}?"/>

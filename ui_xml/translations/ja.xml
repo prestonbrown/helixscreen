@@ -1496,6 +1496,7 @@
   <translation tag="Do not turn the printer off until the update finishes." ja="更新が完了するまでプリンターの電源を切らないでください。"/>
   <translation tag="Do what the message asks, then try again." ja="メッセージの指示に従ってから、もう一度お試しください。"/>
   <translation tag="Dock" ja="ドック"/>
+  <translation tag="Dock checks and diagnostics" ja="ドックの確認と診断"/>
   <translation tag="Dock every toolhead first" ja="先にすべてのツールヘッドをドックに戻してください"/>
   <translation tag="Dock position change too large" ja="ドック位置の変更が大きすぎます"/>
   <translation tag="Dock position check failed for {}" ja="{} のドック位置確認に失敗しました"/>
@@ -1503,6 +1504,7 @@
   <translation tag="Dock sensors disagree" ja="ドックセンサーが不一致"/>
   <translation tag="Dock tool" ja="ツールを格納"/>
   <translation tag="Docking tool" ja="ツールを格納中"/>
+  <translation tag="Docks, offsets and heater, step by step in INDX&apos;s dialogs" ja="ドック、オフセット、ヒーターをINDXのダイアログで順に設定"/>
   <translation tag="Does clean filament come out of the nozzle?" ja="ノズルからきれいなフィラメントが出ていますか?"/>
   <translation tag="Don&apos;t Save" ja="保存しない"/>
   <translation tag="Don&apos;t ask again" ja="今後表示しない"/>
@@ -2406,7 +2408,10 @@
   <translation tag="IMPORT FROM USB" ja="USBからインポート"/>
   <translation tag="INCOMPLETE" ja="未完了"/>
   <translation tag="INDX dock positions are not calibrated" ja="INDXのドック位置がキャリブレーションされていません"/>
+  <translation tag="INDX gathers its logs and settings for Bondtech support" ja="INDXがBondtechサポート用にログと設定を収集"/>
   <translation tag="INDX macros not recognized" ja="INDXマクロを認識できません"/>
+  <translation tag="INDX writes its state to the console" ja="INDXが状態をコンソールに出力"/>
+  <translation tag="INDX&apos;s own guided setup" ja="INDX独自のガイド付きセットアップ"/>
   <translation tag="INPUTS" ja="入力"/>
   <translation tag="IP Address / Hostname" ja="IPアドレス / ホスト名"/>
   <translation tag="IP address" ja="IPアドレス"/>
@@ -4117,6 +4122,7 @@
   <translation tag="Replay Welcome Tour" ja="ウェルカムツアーを再生"/>
   <translation tag="Replenish ignores color" ja="補充時に色を無視"/>
   <translation tag="Replenishing filament..." ja="フィラメントを補充中..."/>
+  <translation tag="Report INDX status" ja="INDXの状態を報告"/>
   <translation tag="Report saved to crash_report.txt" ja="crash_report.txt にレポートを保存しました"/>
   <translation tag="Reprint" ja="再印刷"/>
   <translation tag="Reprint Last" ja="前回を再印刷"/>
@@ -4273,6 +4279,7 @@
   <translation tag="Run BLTOUCH_DEBUG COMMAND=reset and check that the pin moves freely and the wiring is sound. Clones may need pin_up_touch_mode_reports_triggered set to False." ja="BLTOUCH_DEBUG COMMAND=reset を実行し、ピンがスムーズに動くこと、配線に問題がないことを確認してください。互換品では pin_up_touch_mode_reports_triggered を False に設定する必要がある場合があります。"/>
   <translation tag="Run Calibration Wizard" ja="キャリブレーションウィザードを実行"/>
   <translation tag="Run Dangerous Macro?" ja="危険なマクロを実行しますか？"/>
+  <translation tag="Run INDX setup" ja="INDXセットアップを実行"/>
   <translation tag="Run Macro" ja="マクロを実行"/>
   <translation tag="Run Macro?" ja="マクロを実行しますか？"/>
   <translation tag="Run a Klipper macro when preheating this material" ja="この素材の予熱時に Klipper マクロを実行"/>
@@ -4343,6 +4350,7 @@
   <translation tag="Save Z-Offset" ja="Z-Offset を保存"/>
   <translation tag="Save Z-Offset Buttons" ja="Z-Offset 保存ボタン"/>
   <translation tag="Save Z-Offset?" ja="Z-Offset を保存しますか？"/>
+  <translation tag="Save a support bundle" ja="サポートバンドルを保存"/>
   <translation tag="Save all" ja="すべて保存"/>
   <translation tag="Save and restart Klipper" ja="保存してKlipperを再起動"/>
   <translation tag="Save as {} mesh?" ja="{} のメッシュとして保存しますか？"/>

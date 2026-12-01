@@ -452,3 +452,43 @@ TEST_CASE_METHOD(IndxFixture, "INDX Suite: up to 64 tools, the last one changed 
     b.feed(json{{"gcode_macro TOOL_POSITIONS", {{"tool_count", 65}}}});
     CHECK(b.get_system_info().total_slots == 64);
 }
+
+TEST_CASE_METHOD(IndxFixture, "INDX Suite: setup, support bundle and status send INDX's lines",
+                 "[ams][indx][suite][device]") {
+    SuiteIndx b;
+    b.set_discovery(discover(suite_objects()));
+    json actions = suite_actions();
+    actions["setup"] = action("INDX_SETUP");
+    actions["support_bundle"] = action("INDX_BUNDLE", "INDX_BUNDLE");
+    actions["status"] = action("INDX_STATE", "INDX_STATE");
+    b.feed(suite_frame(actions));
+
+    auto device = b.get_device_actions();
+    const auto* setup = find_action(device, "indx_setup");
+    REQUIRE(setup != nullptr);
+    CHECK(setup->section == "setup");
+    CHECK(setup->moves_machine);
+    CHECK(setup->enabled);
+    REQUIRE(find_action(device, "support_bundle") != nullptr);
+    REQUIRE(find_action(device, "indx_status") != nullptr);
+    REQUIRE(b.execute_device_action("indx_setup", {}).success());
+    REQUIRE(b.execute_device_action("support_bundle", {}).success());
+    REQUIRE(b.execute_device_action("indx_status", {}).success());
+    CHECK(b.sent() == std::vector<std::string>{"INDX_SETUP", "INDX_BUNDLE", "INDX_STATE"});
+
+    // INDX's hint greys the button and refuses it; a missing action has no
+    // button, and nothing is sent for either.
+    actions["setup"]["allowed"] = false;
+    actions["setup"]["why"] = "Park the tool first";
+    actions.erase("status");
+    b.feed(screen_frame({{"actions", actions}}));
+    device = b.get_device_actions();
+    setup = find_action(device, "indx_setup");
+    REQUIRE(setup != nullptr);
+    CHECK_FALSE(setup->enabled);
+    CHECK(setup->disable_reason == "Park the tool first");
+    CHECK(find_action(device, "indx_status") == nullptr);
+    CHECK_FALSE(b.execute_device_action("indx_setup", {}).success());
+    CHECK_FALSE(b.execute_device_action("indx_status", {}).success());
+    CHECK(b.sent().size() == 3);
+}

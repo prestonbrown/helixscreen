@@ -682,6 +682,27 @@ constexpr const char* kCalibrateHeaterAction = "calibrate_heater";
 constexpr const char* kCalibrateFanAction = "calibrate_fan";
 constexpr const char* kCycleAllAction = "cycle_all";
 
+/// The INDX Suite's actions that are plain buttons: the device action id and
+/// the screen action it sends.
+struct PlainAction {
+    const char* id;
+    indx::Op op;
+};
+constexpr PlainAction kPlainActions[] = {
+    {"indx_setup", indx::Op::Setup},
+    {"support_bundle", indx::Op::SupportBundle},
+    {"indx_status", indx::Op::Status},
+};
+
+std::optional<indx::Op> plain_action_op(const std::string& action_id) {
+    for (const auto& a : kPlainActions) {
+        if (action_id == a.id) {
+            return a.op;
+        }
+    }
+    return std::nullopt;
+}
+
 /// "X 0.120  Y -0.045  Z 0.030 mm", each unknown axis "-"; "-" when none is known.
 std::string offsets_text(const std::map<std::pair<int, Axis>, int>& offsets, int tool) {
     std::string text;
@@ -746,16 +767,20 @@ std::vector<helix::printer::DeviceSection> AmsBackendIndx::get_device_sections()
         sections.push_back(
             device_section("speed", 0, TR_NOOP("How fast the head moves while changing tools")));
     }
+    if (has("setup")) {
+        sections.push_back(device_section("setup", 1, TR_NOOP("INDX's own guided setup")));
+    }
     if (has("calibration")) {
         sections.push_back(
-            device_section("calibration", 1, TR_NOOP("Fit the induction heater's safety model")));
+            device_section("calibration", 2, TR_NOOP("Fit the induction heater's safety model")));
     }
     if (has("maintenance")) {
-        sections.push_back(device_section("maintenance", 2, TR_NOOP("Check every dock")));
+        sections.push_back(
+            device_section("maintenance", 3, TR_NOOP("Dock checks and diagnostics")));
     }
     if (has("tool_offsets")) {
         sections.push_back(
-            device_section("tool_offsets", 3, TR_NOOP("Measured offsets, read-only")));
+            device_section("tool_offsets", 4, TR_NOOP("Measured offsets, read-only")));
     }
     return sections;
 }
@@ -853,6 +878,28 @@ std::vector<helix::printer::DeviceAction> AmsBackendIndx::get_device_actions() c
         actions.push_back(std::move(cycle));
     }
 
+    // INDX's guided setup, support bundle and status report send INDX's line
+    // and nothing more: INDX's own dialogs ask and run the rest.
+    if (const auto* setup = indx::screen_action(state_, indx::Op::Setup)) {
+        DA action = DA::button("indx_setup", "Run INDX setup", "setup", "cog",
+                               "Docks, offsets and heater, step by step in INDX's dialogs")
+                        .with_machine_motion();
+        gate(action, indx::hint_reason(setup->hint));
+        actions.push_back(std::move(action));
+    }
+    if (const auto* bundle = indx::screen_action(state_, indx::Op::SupportBundle)) {
+        DA action = DA::button("support_bundle", "Save a support bundle", "maintenance", "bug",
+                               "INDX gathers its logs and settings for Bondtech support");
+        gate(action, indx::hint_reason(bundle->hint));
+        actions.push_back(std::move(action));
+    }
+    if (const auto* status = indx::screen_action(state_, indx::Op::Status)) {
+        DA action = DA::button("indx_status", "Report INDX status", "maintenance", "info_outline",
+                               "INDX writes its state to the console");
+        gate(action, indx::hint_reason(status->hint));
+        actions.push_back(std::move(action));
+    }
+
     if (offsets_readable_) {
         for (int tool = 0; tool < std::max(sized_tool_count_, 0); ++tool) {
             DA row = DA::info("tool_offset", "Offset", "tool_offsets",
@@ -928,6 +975,19 @@ AmsError AmsBackendIndx::do_execute_device_action(const std::string& action_id,
         }
         spdlog::info("{} Speed mode {}", backend_log_tag(), indx::speed_mode_option(*mode));
         return execute_gcode(indx::speed_mode_gcode(*mode));
+    }
+    if (const auto op = plain_action_op(action_id)) {
+        // Nothing here asked, so INDX's own dialogs run.
+        std::optional<std::string> cmd;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            cmd = screen_line_locked(*op, {}, /*user_asked=*/false);
+        }
+        if (!cmd || cmd->empty()) {
+            return AmsErrorHelper::not_supported("INDX " + action_id);
+        }
+        spdlog::info("{} {}: {}", backend_log_tag(), action_id, *cmd);
+        return execute_gcode(*cmd);
     }
     if (action_id == kCycleAllAction || calibration_for(action_id)) {
         // Untracked: nothing here asked, so INDX's own question runs.
