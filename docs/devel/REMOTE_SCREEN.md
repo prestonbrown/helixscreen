@@ -51,7 +51,7 @@ All relative to the mount (`/helixscreen/screen/` behind nginx, `/` on the LAN p
 | Route | Purpose |
 |---|---|
 | `GET snapshot.jpg` | One JPEG, query string ignored, `Cache-Control: no-store` |
-| `GET stream.mjpg` | `multipart/x-mixed-replace; boundary=helixframe`, one part per new frame. One joinable thread feeds every open stream, at most 4 |
+| `GET stream.mjpg` | `multipart/x-mixed-replace; boundary=helixframe`, one part per new frame. One joinable thread encodes the frames and posts each to the server's event loop, which writes it to every open stream (libhv's channels are touched only on their loop); at most 4 |
 | `GET info` | `{w, h, control, paired}` |
 | `GET /` | The page |
 | `POST touch` | `{type: down|move|up, x, y}` in image pixels |
