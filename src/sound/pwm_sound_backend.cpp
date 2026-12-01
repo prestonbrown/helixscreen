@@ -192,6 +192,8 @@ float PWMSoundBackend::waveform_duty_ratio(Waveform w) {
         return 0.35f;
     case Waveform::SINE:
         return 0.40f;
+    case Waveform::NOISE:
+        return 0.50f;
     }
     return 0.50f;
 }

@@ -778,11 +778,10 @@ PluckReading read_pluck(const std::vector<AccelSample>& samples, float sample_ra
     };
     // A line of its own, not the skirt of a strong line close by: the top within 1 Hz
     // of it is the top within 3 Hz.
-    const auto own_reach = static_cast<long>(3.0f / s.step_hz);
+    const auto own_reach = static_cast<size_t>(3.0f / s.step_hz);
     auto own = [&](float freq_hz) {
         const size_t j = near_step(s, freq_hz, 1.0f);
-        const auto a =
-            static_cast<std::ptrdiff_t>(j > static_cast<size_t>(own_reach) ? j - own_reach : 0);
+        const auto a = static_cast<std::ptrdiff_t>(j > own_reach ? j - own_reach : 0);
         const auto b = static_cast<std::ptrdiff_t>(std::min(s.power.size() - 1, j + own_reach));
         return s.power[j] >= *std::max_element(s.power.begin() + a, s.power.begin() + b + 1);
     };

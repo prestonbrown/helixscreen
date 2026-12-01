@@ -182,9 +182,42 @@ class UpdateCheckerTestAccess {
                                   UpdateChecker::InstallOrigin::User, worker.get());
     }
 
+    /// Take the cached release out of the checker, to put back with
+    /// put_cached_release() when the case ends.
+    static std::optional<UpdateChecker::ReleaseInfo> take_cached_release(UpdateChecker& c) {
+        std::lock_guard<std::mutex> lock(c.mutex_);
+        return std::exchange(c.cached_info_, std::nullopt);
+    }
+
+    static void put_cached_release(UpdateChecker& c,
+                                   std::optional<UpdateChecker::ReleaseInfo> info) {
+        std::lock_guard<std::mutex> lock(c.mutex_);
+        c.cached_info_ = std::move(info);
+    }
+
+    /// The plan do_install() runs when it is asked for on the main thread.
+    static UpdateChecker::InstallPlan plan_for_main_thread(UpdateChecker& c) {
+        return c.make_install_plan();
+    }
+
     /// The worker start_download() hands its thread, without starting one.
     static std::shared_ptr<UpdateChecker::DownloadWorker> make_download_worker(UpdateChecker& c) {
         return c.make_download_worker();
+    }
+
+    /// True while a download worker is told to stop.
+    static bool cancelled(const UpdateChecker::DownloadWorker& worker) {
+        return worker.cancelled.load();
+    }
+
+    /// True while an install holds the self-restart sentinel.
+    static bool installing(const UpdateChecker& c) {
+        return c.install_state_->installing.load();
+    }
+
+    /// The install suppression reason for the environment as it stands.
+    static const char* install_suppression_reason() {
+        return UpdateChecker::install_suppression_reason();
     }
 
     /// The state of the last download worker started, if one was.

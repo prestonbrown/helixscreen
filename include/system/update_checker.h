@@ -325,6 +325,10 @@ class UpdateChecker {
      * is true; the check gate has one cause and names it inline.
      */
     static const char* suppression_reason(bool disable_flag_truthy, bool externally_managed);
+    /// The checker's answer for this process: the flag from the environment
+    /// (HELIX_DISABLE_AUTO_UPDATES), then the platform default through the
+    /// cached predicate. Asked only when installing is suppressed.
+    static const char* install_suppression_reason();
 
     DownloadStatus get_download_status() const;
     int get_download_progress() const;
@@ -1198,6 +1202,9 @@ class UpdateChecker {
     InstallPlan make_install_plan(const std::string& version) const;
     /// The same for the cached release's version, or "unknown" without one.
     InstallPlan make_install_plan() const;
+    /// The cached release's version, or kUncachedVersion without one. The one
+    /// expression behind both ways to a plan. Caller holds mutex_.
+    std::string cached_version_locked() const;
     /// A download worker for the cached release, ready for its thread: its
     /// lifetime token, the release as this thread sees it, and its install
     /// plan. Main thread only.
