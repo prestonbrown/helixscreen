@@ -184,6 +184,8 @@
     var n = 0;
     (data.groups || []).forEach(function (g) {
       body.appendChild(el("h2", "grp", g.name || g.id));
+      var cards = el("div", "cards");
+      body.appendChild(cards);
       (g.sections || []).forEach(function (s) {
         var card = el("div", "card");
         card.appendChild(el("h3", "", s.name));
@@ -196,7 +198,7 @@
           }
           card.appendChild(r.el);
         });
-        body.appendChild(card);
+        cards.appendChild(card);
       });
     });
     if (!n) body.appendChild(el("div", "dim", "This screen has no settings to show."));
