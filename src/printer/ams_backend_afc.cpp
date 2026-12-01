@@ -840,48 +840,120 @@ bool AmsBackendAfc::load_sensor_at_hub(int slot_index) const {
     return false;
 }
 
-std::vector<std::string> AmsBackendAfc::head_extruders_unlocked() const {
-    std::vector<std::string> heads;
+bool AmsBackendAfc::names_extruder_unlocked(const std::string& lane_extruder,
+                                            const std::string& section) const {
+    // A lane names its extruder by Klipper name, resolved when its frame arrived;
+    // the section's own name stands in until configfile maps it.
+    return !lane_extruder.empty() &&
+           (section == lane_extruder || klipper_extruder_name_unlocked(section) == lane_extruder);
+}
+
+void AmsBackendAfc::refresh_heads_unlocked() {
+    heads_.clear();
     for (const auto& section : extruder_names_) {
         const std::string klipper = klipper_extruder_name_unlocked(section);
-        if (std::find(heads.begin(), heads.end(), klipper) == heads.end()) {
-            heads.push_back(klipper);
+        if (std::none_of(heads_.begin(), heads_.end(),
+                         [&](const AfcHead& h) { return h.klipper == klipper; })) {
+            heads_.push_back({section, klipper});
         }
     }
-    std::stable_sort(heads.begin(), heads.end(), [](const std::string& a, const std::string& b) {
-        const auto na = helix::tool_number_for_extruder(a);
-        const auto nb = helix::tool_number_for_extruder(b);
+    std::stable_sort(heads_.begin(), heads_.end(), [](const AfcHead& a, const AfcHead& b) {
+        const auto na = helix::tool_number_for_extruder(a.klipper);
+        const auto nb = helix::tool_number_for_extruder(b.klipper);
         if (na.has_value() != nb.has_value()) {
             return na.has_value();
         }
-        return na && *na != *nb ? *na < *nb : a < b;
+        return na && *na != *nb ? *na < *nb : a.klipper < b.klipper;
     });
-    return heads;
+}
+
+std::optional<int> AmsBackendAfc::head_of_slot_unlocked(int slot) const {
+    if (slot < 0) {
+        return std::nullopt;
+    }
+    if (heads_.size() <= 1) {
+        return 0;
+    }
+    const auto* entry = slots_.get(slot);
+    if (entry == nullptr) {
+        return std::nullopt;
+    }
+    for (size_t h = 0; h < heads_.size(); ++h) {
+        if (names_extruder_unlocked(entry->info.extruder_name, heads_[h].section)) {
+            return static_cast<int>(h);
+        }
+    }
+    return std::nullopt;
 }
 
 int AmsBackendAfc::filament_head_count() const {
     std::lock_guard<std::mutex> lock(mutex_);
-    return std::max<int>(1, static_cast<int>(head_extruders_unlocked().size()));
+    return std::max<int>(1, static_cast<int>(heads_.size()));
 }
 
 std::optional<int> AmsBackendAfc::head_for_slot(int slot) const {
-    if (slot < 0) {
-        return std::nullopt;
-    }
     std::lock_guard<std::mutex> lock(mutex_);
-    const std::vector<std::string> heads = head_extruders_unlocked();
-    if (heads.size() <= 1) {
-        return 0;
+    return head_of_slot_unlocked(slot);
+}
+
+std::optional<int> AmsBackendAfc::head_source_slot(int head, const AmsSystemInfo& info) const {
+    (void)info;
+    std::lock_guard<std::mutex> lock(mutex_);
+    // AFC's T numbers are virtual tools, not heads, so the lane comes from the
+    // head itself: the lane seated in it (AFC_extruder.lane_loaded), else the
+    // only lane that feeds it. Several unseated lanes leave the choice per lane.
+    if (head >= 0 && static_cast<size_t>(head) < heads_.size()) {
+        const auto seated = extruder_sensors_.find(heads_[static_cast<size_t>(head)].section);
+        if (seated != extruder_sensors_.end() && !seated->second.lane_loaded.empty()) {
+            const int slot = slots_.index_of(seated->second.lane_loaded);
+            if (slot >= 0 && head_of_slot_unlocked(slot) == head) {
+                return slot;
+            }
+        }
     }
-    const auto* entry = slots_.get(slot);
-    if (entry == nullptr || entry->info.extruder_name.empty()) {
+    std::optional<int> only;
+    for (int slot = 0; slot < slots_.slot_count(); ++slot) {
+        if (head_of_slot_unlocked(slot) != head) {
+            continue;
+        }
+        if (only) {
+            return std::nullopt;
+        }
+        only = slot;
+    }
+    return only;
+}
+
+std::optional<int> AmsBackendAfc::head_unload_slot(int head, const AmsSystemInfo& info) const {
+    return head_source_slot(head, info);
+}
+
+std::optional<bool> AmsBackendAfc::head_has_filament(int head) const {
+    if (head < 0) {
         return std::nullopt;
     }
-    const auto it = std::find(heads.begin(), heads.end(), entry->info.extruder_name);
-    if (it == heads.end()) {
-        return std::nullopt;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (heads_.size() > 1) {
+            if (static_cast<size_t>(head) >= heads_.size()) {
+                return std::nullopt;
+            }
+            const std::string& section = heads_[static_cast<size_t>(head)].section;
+            const auto it = extruder_sensors_.find(section);
+            if (it == extruder_sensors_.end()) {
+                return std::nullopt;
+            }
+            if (!it->second.lane_loaded.empty() || it->second.tool_start || it->second.tool_end) {
+                return true;
+            }
+            const auto fitted = extruder_sensor_fitted_.find(helix::text_io::to_lower(section));
+            if (fitted != extruder_sensor_fitted_.end() && fitted->second) {
+                return false;
+            }
+            return std::nullopt;
+        }
     }
-    return static_cast<int>(it - heads.begin());
+    return AmsBackend::head_has_filament(head);
 }
 
 bool AmsBackendAfc::slot_has_filament_at_toolhead(int slot_index) const {
@@ -1370,8 +1442,7 @@ AmsBackendAfc::extruder_sensors_for_lane_unlocked(const std::string& lane_name) 
     const auto* entry = lane_name.empty() ? nullptr : slots_.find_by_name(lane_name);
     if (entry != nullptr && !entry->info.extruder_name.empty()) {
         for (const auto& [section, sensors] : extruder_sensors_) {
-            if (section == entry->info.extruder_name ||
-                klipper_extruder_name_unlocked(section) == entry->info.extruder_name) {
+            if (names_extruder_unlocked(entry->info.extruder_name, section)) {
                 return &sensors;
             }
         }
@@ -2404,6 +2475,7 @@ void AmsBackendAfc::apply_afc_state(const afc::StateDelta& afc, std::string& def
     // Top-level AFC.extruders, a flat name list (for multi-extruder iteration)
     if (afc.extruders) {
         extruder_names_ = *afc.extruders;
+        refresh_heads_unlocked();
         spdlog::debug("[AMS AFC] Discovered {} extruder names from AFC state",
                       extruder_names_.size());
 
@@ -4022,6 +4094,7 @@ void AmsBackendAfc::apply_configfile_topology(ConfigfileTopology topo) {
     {
         std::lock_guard<std::mutex> lock(mutex_);
         extruder_klipper_names_ = std::move(topo.extruder_names);
+        refresh_heads_unlocked();
         unit_oams_names_ = std::move(topo.oams_names);
         toolchanger_extruder_sections_ = std::move(topo.toolchanger_extruders);
         if (!topo.extruder_sensor_fitted.empty()) {

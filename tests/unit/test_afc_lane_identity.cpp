@@ -15,7 +15,10 @@
 #include "../test_helpers/afc_test_fixtures.h"
 #include "ams_backend_afc.h"
 #include "ams_types.h"
+#include "app_globals.h"
 #include "display_numbering.h"
+#include "filament_action_set.h"
+#include "filament_op_execute.h"
 #include "printer_discovery.h"
 #include "tool_state.h"
 
@@ -205,19 +208,89 @@ TEST_CASE_METHOD(LVGLTestFixture, "AFC lanes badge the head their own extruder d
     helper.feed_afc_stepper("lane3", {{"extruder", "extruder2"}});
 
     CHECK(helper.filament_head_count() == 3);
-    // The badge is the one the overview gives that extruder by name.
+    // This fixture numbers heads 1-based, as a printer with no T-named tools does.
     const auto info = helper.get_system_info();
-    const char* extruders[] = {"extruder", "extruder1", "extruder2"};
-    std::vector<std::string> badges;
+    const char* badges[] = {"1", "2", "3"};
     for (int slot = 0; slot < 3; ++slot) {
         CAPTURE(slot);
         CHECK(helper.head_for_slot(slot) == slot);
-        badges.push_back(helix::ui::active_slot_head_badge_label(helper, info, slot));
-        CHECK(badges.back() == helix::ui::active_extruder_head_badge_label(extruders[slot]));
+        CHECK(helix::ui::active_slot_head_badge_label(helper, info, slot) == badges[slot]);
     }
-    CHECK(badges[0] != badges[1]);
-    CHECK(badges[1] != badges[2]);
 
     tools.deinit_subjects();
     helix::ui::UpdateQueue::instance().drain_until_empty();
+}
+
+// Heads run in Klipper extruder order whatever order AFC lists its extruders in,
+// and an AFC_extruder section named apart from its extruder sorts by the extruder.
+TEST_CASE("AFC heads follow Klipper extruder order, not AFC's list or section names",
+          "[ams][afc][multi_extruder][heads]") {
+    AmsBackendAfcTestHelper helper;
+    AfcTestAccess::apply_configfile_topology(
+        helper, AmsBackendAfc::parse_configfile_topology(
+                    {{"result",
+                      {{"status",
+                        {{"configfile",
+                          {{"settings",
+                            {{"afc_extruder e0", {{"extruder_name", "extruder2"}}},
+                             {"afc_extruder e1", {{"extruder_name", "extruder"}}},
+                             {"afc_extruder e2", {{"extruder_name", "extruder1"}}}}}}}}}}}}));
+    helper.initialize_test_lanes(3);
+    helper.feed_afc_state({{"extruders", {"e1", "e0", "e2"}}});
+    helper.feed_afc_stepper("lane1", {{"extruder", "e0"}});
+    helper.feed_afc_stepper("lane2", {{"extruder", "e1"}});
+    helper.feed_afc_stepper("lane3", {{"extruder", "e2"}});
+
+    REQUIRE(helper.filament_head_count() == 3);
+    CHECK(helper.head_for_slot(0) == 2); // e0 drives extruder2
+    CHECK(helper.head_for_slot(1) == 0); // e1 drives extruder
+    CHECK(helper.head_for_slot(2) == 1); // e2 drives extruder1
+}
+
+namespace {
+/// Two heads: extruder fed from a hub by lane1 and lane2, lane2 seated in it;
+/// extruder1 fed directly by lane3 alone.
+void stage_two_heads(AmsBackendAfcTestHelper& helper) {
+    helper.initialize_test_lanes_with_slots(3);
+    helper.set_running(true);
+    helper.feed_afc_state({{"extruders", {"extruder", "extruder1"}}});
+    helper.feed_afc_stepper("lane1", {{"extruder", "extruder"}, {"prep", true}, {"load", true}});
+    helper.feed_afc_stepper("lane2", {{"extruder", "extruder"}, {"prep", true}, {"load", true}});
+    helper.feed_afc_stepper("lane3", {{"extruder", "extruder1"}, {"prep", true}, {"load", true}});
+    helper.feed_afc_extruder("extruder", {{"lane_loaded", "lane2"}, {"tool_start_status", true}});
+    helper.feed_afc_extruder("extruder1", {{"lane_loaded", nullptr}});
+}
+} // namespace
+
+// The pickers load and unload each head through its own lane: the one seated in
+// it, else the only lane that feeds it.
+TEST_CASE("AFC head pickers act on each head's own lane", "[ams][afc][multi_extruder][heads]") {
+    AmsBackendAfcTestHelper helper;
+    stage_two_heads(helper);
+    const auto view = helix::ui::read_filament_head_view(&helper, get_printer_state());
+    REQUIRE(view.heads.size() == 2);
+
+    const auto load = helix::ui::decide_head_picker_rows(view, helix::ui::HeadPickOp::Load);
+    const auto unload = helix::ui::decide_head_picker_rows(view, helix::ui::HeadPickOp::Unload);
+    REQUIRE(load.size() == 2);
+    REQUIRE(unload.size() == 2);
+    CHECK(load[0].slot == 1); // lane2, seated in extruder
+    CHECK(load[1].slot == 2); // lane3, extruder1's only lane
+    CHECK(unload[0].slot == 1);
+    CHECK(unload[0].enabled);
+    CHECK(unload[1].slot == 2);
+}
+
+// A head several lanes feed with none seated names no lane of its own: loading it
+// is a per-lane choice, and nothing is seated to unload.
+TEST_CASE("AFC head fed by several lanes with none seated names no lane",
+          "[ams][afc][multi_extruder][heads]") {
+    AmsBackendAfcTestHelper helper;
+    stage_two_heads(helper);
+    helper.feed_afc_extruder("extruder", {{"lane_loaded", nullptr}, {"tool_start_status", false}});
+    const auto view = helix::ui::read_filament_head_view(&helper, get_printer_state());
+    REQUIRE(view.heads.size() == 2);
+    CHECK_FALSE(view.heads[0].source_slot.has_value());
+    CHECK_FALSE(view.heads[0].unload_slot.has_value());
+    CHECK(view.heads[1].source_slot == 2);
 }

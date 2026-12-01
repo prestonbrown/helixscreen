@@ -420,6 +420,18 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// The head of the extruder @p slot's lane feeds; head 0 on a one-extruder
     /// machine; nullopt for a lane naming no known extruder on several.
     [[nodiscard]] std::optional<int> head_for_slot(int slot) const override;
+    /// The lane seated in @p head, else the only lane that feeds it; nullopt
+    /// when several lanes feed it and none is seated, a choice made per lane.
+    [[nodiscard]] std::optional<int> head_source_slot(int head,
+                                                      const AmsSystemInfo& info) const override;
+    /// The lane an unload of @p head acts on: its source lane, never a slot that
+    /// merely shares its index.
+    [[nodiscard]] std::optional<int> head_unload_slot(int head,
+                                                      const AmsSystemInfo& info) const override;
+    /// Whether @p head holds filament, from its own AFC_extruder: a lane seated
+    /// in it or its toolhead sensor reading. nullopt when it has reported
+    /// neither and has no sensor that could.
+    [[nodiscard]] std::optional<bool> head_has_filament(int head) const override;
 
     /// Filament at a toolhead sensor while no lane claims the toolhead —
     /// neither AFC.current (toolhead_lane_) nor any lane's persisted
@@ -1281,10 +1293,15 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     [[nodiscard]] const AfcExtruderSensors*
     extruder_sensors_for_lane_unlocked(const std::string& lane_name) const;
 
-    /// The Klipper extruder names of AFC's extruders, one per head in head
-    /// order: by extruder number, then name. Resolved through the same
-    /// section-to-Klipper mapping the toolhead sensors use. Caller holds mutex_.
-    [[nodiscard]] std::vector<std::string> head_extruders_unlocked() const;
+    /// Whether a lane naming @p lane_extruder feeds AFC_extruder @p section: the
+    /// one lane-to-extruder match the heads and the toolhead sensors share.
+    [[nodiscard]] bool names_extruder_unlocked(const std::string& lane_extruder,
+                                               const std::string& section) const;
+    /// Rebuilds heads_ from extruder_names_ and their Klipper names. Called
+    /// wherever either changes. Caller holds mutex_.
+    void refresh_heads_unlocked();
+    /// The head @p slot's lane feeds; 0 on a one-head machine. Caller holds mutex_.
+    [[nodiscard]] std::optional<int> head_of_slot_unlocked(int slot) const;
 
     /**
      * @brief A hub sensor reads filament that no loaded lane accounts for
@@ -1750,6 +1767,12 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// G-code mux keys, NOT Klipper extruder names — go through
     /// klipper_extruder_name_unlocked() before deriving a tool number.
     std::vector<std::string> extruder_names_;
+    /// One head per AFC extruder, by Klipper extruder number, then name.
+    struct AfcHead {
+        std::string section; ///< AFC_extruder section name
+        std::string klipper; ///< the Klipper extruder it drives
+    };
+    std::vector<AfcHead> heads_;
 
     /// AFC_extruder SECTION name -> Klipper extruder name, read from
     /// configfile.settings["afc_extruder <section>"]["extruder_name"]. Empty

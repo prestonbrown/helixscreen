@@ -136,12 +136,7 @@ FilamentHeadView read_filament_head_view(AmsBackend* backend, PrinterState& stat
             }
         }
         hs.has_filament = backend->head_has_filament(head);
-        // A head with no assigned source still unloads through its own slot,
-        // where the slot of the same index feeds it.
-        hs.unload_slot = hs.source_slot;
-        if (!hs.unload_slot && backend->head_for_slot(head) == head) {
-            hs.unload_slot = head;
-        }
+        hs.unload_slot = backend->head_unload_slot(head, sys);
         view.heads.push_back(std::move(hs));
     }
     return view;

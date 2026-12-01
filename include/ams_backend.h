@@ -1335,6 +1335,12 @@ class AmsBackend : public AmsCapabilityHost {
     [[nodiscard]] virtual std::optional<int> head_source_slot(int head,
                                                               const AmsSystemInfo& info) const;
 
+    /// The slot an unload of @p head acts on: its source slot, else the slot of
+    /// the same index where that slot feeds @p head, as on a machine whose
+    /// slots and heads pair one to one. nullopt when neither holds.
+    [[nodiscard]] virtual std::optional<int> head_unload_slot(int head,
+                                                              const AmsSystemInfo& info) const;
+
     /**
      * @brief Whether a batch this process dispatched is still unverified
      *
