@@ -159,37 +159,6 @@ lv_area_t hub_box_drawn_area(const FilamentPathData& data, const BaseGeometry& g
     return {shape.cx - shape.width / 2, box.y1 - reach, shape.cx + shape.width / 2, box.y2 + reach};
 }
 
-namespace {
-
-/// Paints @p paint into @p buf (ARGB8888, cleared) and waits for it to land. Runs from the
-/// overlay repaint, outside the display's render pass, so a nested dispatch is legal here.
-void paint_offscreen(lv_draw_buf_t* buf, const ShearedPiece::Paint& paint) {
-    lv_layer_t layer;
-    lv_layer_init(&layer);
-    const lv_area_t area = {0, 0, (int32_t)buf->header.w - 1, (int32_t)buf->header.h - 1};
-    layer.draw_buf = buf;
-    layer.display = lv_display_get_default();
-    layer.color_format = LV_COLOR_FORMAT_ARGB8888;
-    layer.buf_area = area;
-    layer._clip_area = area;
-    layer.phy_clip_area = area;
-    lv_draw_unit_send_event(nullptr, LV_EVENT_CHILD_CREATED, &layer);
-    paint(&layer, area);
-    if (layer.draw_task_head) {
-        layer.all_tasks_added = true;
-        while (layer.draw_task_head) {
-            lv_draw_dispatch_wait_for_request();
-            if (!lv_draw_dispatch_layer(layer.display, &layer)) {
-                lv_draw_wait_for_finish();
-                lv_draw_dispatch_request();
-            }
-        }
-    }
-    lv_draw_unit_send_event(nullptr, LV_EVENT_CHILD_DELETED, &layer);
-}
-
-} // namespace
-
 void ShearedPiece::release() {
     if (buf_)
         lv_image_cache_drop(buf_);
@@ -230,7 +199,7 @@ void ShearedPiece::build(const lv_area_t& area, int32_t cx, float slope, const P
     if (!flat)
         return;
     lv_draw_buf_clear(flat, nullptr);
-    paint_offscreen(flat, [&](lv_layer_t* l, const lv_area_t& a) { paint(l, a); });
+    helix::ui::paint_offscreen(flat, paint);
 
     // Column x drops by the face's slope about cx; the image spans the highest to the lowest.
     const auto drop = [&](int32_t x) { return slope * (float)(area.x1 + x - cx); };
@@ -252,6 +221,61 @@ void ShearedPiece::build(const lv_area_t& area, int32_t cx, float slope, const P
     }
     helix::safe_draw_buf_destroy(flat, "hub_shear_flat");
 }
+
+namespace {
+/// Paints @p face over @p box (its level bounds) in @p fill and outlines it in @p border: the
+/// face as a level band through its middle and a triangle above and below it, each triangle
+/// reaching a pixel into the band so the band, drawn last, covers their seams; then its outline
+/// over their edges, half a pixel inside them.
+void fill_sheared_face(lv_layer_t* layer, const pg::HubFace& face, const lv_area_t& box,
+                       const lv_draw_fill_dsc_t& fill, lv_color_t border) {
+    const float x1 = (float)box.x1 + 0.5f, x2 = (float)box.x2 - 0.5f;
+    const auto at = [&](float x, int side) -> lv_point_precise_t {
+        return {(lv_value_precise_t)x, (lv_value_precise_t)(face.edge_y(x, side) - 0.5f * side)};
+    };
+    const lv_point_precise_t corners[4] = {at(x1, -1), at(x2, -1), at(x2, 1), at(x1, 1)};
+    lv_draw_triangle_dsc_t tri;
+    lv_draw_triangle_dsc_init(&tri);
+    tri.color = fill.color;
+    tri.opa = fill.opa;
+    const bool down = face.slope > 0.0f; // the right end lower
+    const lv_point_precise_t& high_top = down ? corners[1] : corners[0];
+    const lv_point_precise_t& low_bottom = down ? corners[3] : corners[2];
+    const float band_y1 = (float)high_top.y, band_y2 = (float)low_bottom.y;
+    if (band_y2 - band_y1 >= 2.0f) {
+        tri.p[0] = corners[0];
+        tri.p[1] = corners[1];
+        tri.p[2] = {down ? corners[0].x : corners[1].x, (lv_value_precise_t)(band_y1 + 1)};
+        lv_draw_triangle(layer, &tri);
+        tri.p[0] = corners[2];
+        tri.p[1] = corners[3];
+        tri.p[2] = {down ? corners[2].x : corners[3].x, (lv_value_precise_t)(band_y2 - 1)};
+        lv_draw_triangle(layer, &tri);
+        // Out to the pixel rows its edges cross, under the outline drawn over its corners.
+        const lv_area_t band = {box.x1, (int32_t)std::floor(band_y1), box.x2,
+                                (int32_t)std::ceil(band_y2)};
+        lv_draw_fill(layer, &fill, &band);
+    } else {
+        for (int t = 0; t < 2; ++t) {
+            tri.p[0] = corners[0];
+            tri.p[1] = corners[1 + t];
+            tri.p[2] = corners[2 + t];
+            lv_draw_triangle(layer, &tri);
+        }
+    }
+    lv_draw_line_dsc_t edge;
+    lv_draw_line_dsc_init(&edge);
+    edge.color = border;
+    edge.width = 2;
+    edge.round_start = 1;
+    edge.round_end = 1;
+    for (int i = 0; i < 4; ++i) {
+        edge.p1 = corners[i];
+        edge.p2 = corners[(i + 1) % 4];
+        lv_draw_line(layer, &edge);
+    }
+}
+} // namespace
 
 int32_t draw_hub_box(const RenderCtx& ctx, int32_t cx, int32_t cy, int32_t width, int32_t height,
                      lv_color_t bg_color, lv_color_t border_color, const char* label,
@@ -304,56 +328,7 @@ int32_t draw_hub_box(const RenderCtx& ctx, int32_t cx, int32_t cy, int32_t width
         border_dsc.radius = radius;
         lv_draw_border(layer, &border_dsc, &box_area);
     } else {
-        // The face as two triangles, then its outline over their edges, half a pixel inside
-        // its edges.
-        const float x1 = (float)box_area.x1 + 0.5f, x2 = (float)box_area.x2 - 0.5f;
-        const auto at = [&](float x, int side) -> lv_point_precise_t {
-            return {(lv_value_precise_t)x,
-                    (lv_value_precise_t)(face->edge_y(x, side) - 0.5f * side)};
-        };
-        const lv_point_precise_t corners[4] = {at(x1, -1), at(x2, -1), at(x2, 1), at(x1, 1)};
-        // A level band through the middle and a triangle above and below it, each triangle
-        // reaching a pixel into the band so the band, drawn last, covers their seams.
-        lv_draw_triangle_dsc_t tri;
-        lv_draw_triangle_dsc_init(&tri);
-        tri.color = bg_color;
-        tri.opa = bg_opa;
-        const bool down = face->slope > 0.0f; // the right end lower
-        const lv_point_precise_t& high_top = down ? corners[1] : corners[0];
-        const lv_point_precise_t& low_bottom = down ? corners[3] : corners[2];
-        const float band_y1 = (float)high_top.y, band_y2 = (float)low_bottom.y;
-        if (band_y2 - band_y1 >= 2.0f) {
-            tri.p[0] = corners[0];
-            tri.p[1] = corners[1];
-            tri.p[2] = {down ? corners[0].x : corners[1].x, (lv_value_precise_t)(band_y1 + 1)};
-            lv_draw_triangle(layer, &tri);
-            tri.p[0] = corners[2];
-            tri.p[1] = corners[3];
-            tri.p[2] = {down ? corners[2].x : corners[3].x, (lv_value_precise_t)(band_y2 - 1)};
-            lv_draw_triangle(layer, &tri);
-            // Out to the pixel rows its edges cross, under the outline drawn over its corners.
-            const lv_area_t band = {box_area.x1, (int32_t)std::floor(band_y1), box_area.x2,
-                                    (int32_t)std::ceil(band_y2)};
-            lv_draw_fill(layer, &fill_dsc, &band);
-        } else {
-            for (int t = 0; t < 2; ++t) {
-                tri.p[0] = corners[0];
-                tri.p[1] = corners[1 + t];
-                tri.p[2] = corners[2 + t];
-                lv_draw_triangle(layer, &tri);
-            }
-        }
-        lv_draw_line_dsc_t edge;
-        lv_draw_line_dsc_init(&edge);
-        edge.color = border_color;
-        edge.width = 2;
-        edge.round_start = 1;
-        edge.round_end = 1;
-        for (int i = 0; i < 4; ++i) {
-            edge.p1 = corners[i];
-            edge.p2 = corners[(i + 1) % 4];
-            lv_draw_line(layer, &edge);
-        }
+        fill_sheared_face(layer, *face, box_area, fill_dsc, border_color);
     }
 
     // The slot stands at the box's right end, left of a gear inside it, on the sheared face.

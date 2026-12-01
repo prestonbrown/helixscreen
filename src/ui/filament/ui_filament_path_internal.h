@@ -52,6 +52,7 @@
 #include "filament_tube_stroker.h"
 #include "hub_buffer_meter.h"
 #include "lvgl/lvgl.h"
+#include "lvgl_offscreen.h"
 
 #include <array>
 #include <cmath>
@@ -317,7 +318,7 @@ struct PathCache {
 class ShearedPiece {
   public:
     /// Paints the piece into @p layer with its top-left at @p area's.
-    using Paint = std::function<void(lv_layer_t* layer, const lv_area_t& area)>;
+    using Paint = helix::ui::OffscreenPaint;
 
     ShearedPiece() = default;
     ShearedPiece(const ShearedPiece&) = delete;

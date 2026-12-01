@@ -1,0 +1,36 @@
+// Copyright (C) 2025-2026 356C LLC
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "lvgl_offscreen.h"
+
+namespace helix::ui {
+
+void drain_layer(lv_layer_t* layer, lv_display_t* display) {
+    layer->all_tasks_added = true;
+    while (layer->draw_task_head) {
+        lv_draw_dispatch_wait_for_request();
+        if (!lv_draw_dispatch_layer(display, layer)) {
+            lv_draw_wait_for_finish();
+            lv_draw_dispatch_request();
+        }
+    }
+}
+
+void paint_offscreen(lv_draw_buf_t* buf, const OffscreenPaint& paint) {
+    lv_layer_t layer;
+    lv_layer_init(&layer);
+    const lv_area_t area = {0, 0, (int32_t)buf->header.w - 1, (int32_t)buf->header.h - 1};
+    layer.draw_buf = buf;
+    layer.display = lv_display_get_default();
+    layer.color_format = LV_COLOR_FORMAT_ARGB8888;
+    layer.buf_area = area;
+    layer._clip_area = area;
+    layer.phy_clip_area = area;
+    lv_draw_unit_send_event(nullptr, LV_EVENT_CHILD_CREATED, &layer);
+    paint(&layer, area);
+    if (layer.draw_task_head)
+        drain_layer(&layer, layer.display);
+    lv_draw_unit_send_event(nullptr, LV_EVENT_CHILD_DELETED, &layer);
+}
+
+} // namespace helix::ui

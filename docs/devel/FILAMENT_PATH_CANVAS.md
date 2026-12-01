@@ -369,9 +369,10 @@ parallelogram at the bus's slope (`pathgeo::HubFace`, built once in the frame an
 paint through `HubBoxExtras::face`), its
 gear inside its right end, where the lanes come in. It takes the bus's whole slant at a level
 hub's height; under half a pixel of shear (`HubFace::reach()`) it is the plain rounded box.
-The face is a level band with a triangle above and below it, under its outline. Its label and
-buffer meter lie on that face, sheared with it (`ShearedPiece`: LVGL's software renderer has
-no skew, so each is painted once into its own small buffer, each column moved there by the face's
+The face is a level band with a triangle above and below it, under its outline
+(`fill_sheared_face()`). Its label and buffer meter lie on that face, sheared with it
+(`ShearedPiece`: LVGL's software renderer has no skew, so each is painted once into its own
+small buffer through `helix::ui::paint_offscreen()` (`include/lvgl_offscreen.h`), each column moved there by the face's
 drop to whole pixel rows, and drawn as one image until its key changes: the label's text,
 font and color, the meter's position, fault state and colors, the slope, the size); the gear
 rides it upright. The meter's tap target is its sheared bounds. `hub_box_drawn_area()` and the hub's tap
