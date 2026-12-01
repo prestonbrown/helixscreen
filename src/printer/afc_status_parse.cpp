@@ -775,22 +775,24 @@ std::optional<AceAction> parse_ace_action(std::string_view action) {
     return out;
 }
 
-LaneMotion lane_motion(bool ejecting, bool holds_filament,
-                       const std::optional<AceAction>& ace_action, int ace_slot) {
-    if (ejecting) {
-        return LaneMotion::TowardUnit;
+LaneDrive lane_drive(std::string_view lane_status, bool prep_staging,
+                     const std::optional<AceAction>& ace_action, int ace_slot) {
+    if (lane_status == "Ejecting") {
+        return LaneDrive::Retracting;
     }
-    if (!holds_filament || !ace_action || ace_slot < 0 || ace_action->slot != ace_slot) {
-        return LaneMotion::None;
+    if (lane_status == "HUB Loading") {
+        return LaneDrive::Feeding;
     }
-    const std::string& verb = ace_action->verb;
-    if (verb == "feeding" || verb == "preloading" || verb == "preload") {
-        return LaneMotion::TowardHub;
+    if (ace_action && ace_slot >= 0 && ace_action->slot == ace_slot) {
+        const std::string& verb = ace_action->verb;
+        if (verb == "feeding" || verb == "preloading" || verb == "preload") {
+            return LaneDrive::Feeding;
+        }
+        if (verb == "rollback" || verb == "unwinding") {
+            return LaneDrive::Retracting;
+        }
     }
-    if (verb == "rollback" || verb == "unwinding") {
-        return LaneMotion::TowardUnit;
-    }
-    return LaneMotion::None;
+    return prep_staging ? LaneDrive::Feeding : LaneDrive::Idle;
 }
 
 std::vector<std::string> unit_object_fields() {

@@ -316,12 +316,12 @@ struct AceAction {
 /// at rest). Empty for "" and for a value with no verb.
 [[nodiscard]] std::optional<AceAction> parse_ace_action(std::string_view action);
 
-/// Which way, if any, filament moves along a lane on its own. An eject (lane status Ejecting)
-/// draws it back toward the unit. Otherwise a busy ACE working the lane's ACE slot @p ace_slot
-/// feeds it toward the hub (feeding, preloading) or draws it back (rollback, unwinding), but only
-/// where the lane @p holds_filament: an ACE rewinding an empty slot moves nothing along a lane.
-[[nodiscard]] LaneMotion lane_motion(bool ejecting, bool holds_filament,
-                                     const std::optional<AceAction>& ace_action, int ace_slot);
+/// What an AFC lane's own drive is doing (helix::lane_motion_for() turns it into motion): its
+/// @p lane_status `Ejecting` retracts and `HUB Loading` feeds; a busy ACE working the lane's ACE
+/// slot @p ace_slot feeds (feeding, preloading) or retracts (rollback, unwinding); and a lane
+/// motor @p prep_staging a spool just inserted (its prep sensor up, its load sensor not yet) feeds.
+[[nodiscard]] LaneDrive lane_drive(std::string_view lane_status, bool prep_staging,
+                                   const std::optional<AceAction>& ace_action, int ace_slot);
 
 /// Whether an action prompt titled @p title is one AFC raised.
 ///

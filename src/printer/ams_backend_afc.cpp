@@ -1457,6 +1457,29 @@ void AmsBackendAfc::arm_hub_strand_timer() {
     });
 }
 
+void AmsBackendAfc::arm_prep_staging_timer() {
+    auto tok = lifetime_.token();
+    tok.defer("AmsBackendAfc::arm_prep_staging_timer", [this]() {
+        if (!lv_is_initialized())
+            return;
+        // A touch past the window, so the refresh that follows sees it elapsed.
+        prep_staging_timer_.reset(lv_timer_create(
+            [](lv_timer_t* timer) {
+                auto* self = static_cast<AmsBackendAfc*>(lv_timer_get_user_data(timer));
+                self->prep_staging_timer_.reset();
+                bool changed = false;
+                {
+                    std::lock_guard<std::mutex> lock(self->mutex_);
+                    changed = self->refresh_lane_motion_locked();
+                }
+                if (changed)
+                    self->emit_event(EVENT_STATE_CHANGED);
+            },
+            static_cast<uint32_t>(kPrepStagingWindow.count() + 100), this));
+        lv_timer_set_repeat_count(prep_staging_timer_.get(), 1);
+    });
+}
+
 bool AmsBackendAfc::hub_holds_unowned_strand_locked() const {
     // Held, not a flash: filament crossing the sensor on insertion or a settle must not raise it.
     return !stranded_hub_locked().empty() && hub_strand_since_ &&
@@ -1848,6 +1871,7 @@ void AmsBackendAfc::handle_status(const nlohmann::json& params) {
         // bypass as an empty toolhead.
         apply_bypass_to_system_info();
         // Filament the unit moves on its own reads from this frame's lanes and units together.
+        lanes_seen_ = lanes_seen_ || slots_.slot_count() > 0;
         if (refresh_lane_motion_locked()) {
             state_changed = true;
         }
@@ -2704,11 +2728,19 @@ void AmsBackendAfc::apply_lane_status(int slot_index, const std::string& lane_na
     }
 
     auto& sensors = lane_sensors_for(lane_name);
+    // The first lane frame states what was staged before we connected; a delta after it
+    // carries prep only when the sensor changed.
+    const bool prep_rose = lanes_seen_ && data.prep && *data.prep && !sensors.prep;
     if (data.prep) {
         sensors.prep = *data.prep;
     }
     if (data.load) {
         sensors.load = *data.load;
+    }
+    if (prep_rose) {
+        sensors.prep_since = std::chrono::steady_clock::now();
+        if (!sensors.load)
+            arm_prep_staging_timer();
     }
     if (data.loaded_to_hub) {
         sensors.loaded_to_hub = *data.loaded_to_hub;
@@ -6271,10 +6303,15 @@ bool AmsBackendAfc::refresh_lane_motion_locked() {
         const bool known = sensors != lane_sensors_.end();
         int slot = -1;
         const AfcAceUnit* ace = ace_slot_of_locked(entry->backend_name, slot);
+        // A lane motor stages a spool just inserted; an ACE says what it does itself.
+        const bool staging =
+            known && !ace && sensors->second.prep && !sensors->second.load &&
+            sensors->second.status != "Error" && sensors->second.prep_since &&
+            std::chrono::steady_clock::now() - *sensors->second.prep_since < kPrepStagingWindow;
         const LaneMotion motion =
-            afc::lane_motion(known && sensors->second.status == "Ejecting",
-                             known && (sensors->second.prep || sensors->second.load),
-                             ace ? ace->action : std::nullopt, slot);
+            lane_motion_for(afc::lane_drive(known ? sensors->second.status : std::string(), staging,
+                                            ace ? ace->action : std::nullopt, slot),
+                            known && (sensors->second.prep || sensors->second.load));
         if (entry->info.motion != motion) {
             entry->info.motion = motion;
             changed = true;

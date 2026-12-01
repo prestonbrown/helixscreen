@@ -1121,6 +1121,18 @@ enum class LaneMotion : uint8_t {
     TowardUnit = 2, ///< drawn back from the hub toward the spool
 };
 
+/// What a backend reads a lane's own drive doing from its own signals: an ACE slot feeding or
+/// rewinding, an AFC lane motor staging a spool or ejecting it, a Happy Hare gate preloading.
+enum class LaneDrive : uint8_t { Idle, Feeding, Retracting };
+
+/// The one rule from a lane's drive to the motion the path shows: a drive moves filament along
+/// a lane only where the lane holds some, so a unit exercising an empty slot moves no lane.
+[[nodiscard]] inline LaneMotion lane_motion_for(LaneDrive drive, bool holds_filament) {
+    if (!holds_filament || drive == LaneDrive::Idle)
+        return LaneMotion::None;
+    return drive == LaneDrive::Feeding ? LaneMotion::TowardHub : LaneMotion::TowardUnit;
+}
+
 /**
  * @brief Information about a single slot/lane
  *

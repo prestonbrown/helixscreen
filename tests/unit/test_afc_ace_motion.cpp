@@ -13,6 +13,7 @@
 #include "afc_status_parse.h"
 #include "ams_backend_afc.h"
 #include "src/ui/filament/ui_filament_path_internal.h"
+#include "test_helpers/afc_test_access.h"
 #include "test_helpers/registered_backend.h"
 
 #include <string>
@@ -28,7 +29,9 @@ class AfcMotionHelper : public AmsBackendAfc {
   public:
     explicit AfcMotionHelper(const std::vector<std::string>& names)
         : AmsBackendAfc(nullptr, nullptr) {
+        // start()'s discovery bootstrap: the lanes exist before the first status frame.
         set_discovered_lanes(names, {});
+        AfcTestAccess::initialize_slots(*this, names);
     }
 
     void feed(const nlohmann::json& params) {
@@ -49,16 +52,23 @@ TEST_CASE("AFC ACE action: which way filament moves along a lane on its own", "[
     CHECK(afc::parse_ace_action("preload")->slot == -1);
     CHECK_FALSE(afc::parse_ace_action("").has_value());
 
-    // A busy ACE feeding a lane that holds filament moves it toward the hub; rewinding one being
-    // ejected draws it back; rewinding an empty slot moves nothing along a lane.
-    CHECK(afc::lane_motion(false, true, feeding, 0) == LaneMotion::TowardHub);
-    CHECK(afc::lane_motion(true, true, afc::parse_ace_action("rollback(slot 0)"), 0) ==
-          LaneMotion::TowardUnit);
-    CHECK(afc::lane_motion(false, false, afc::parse_ace_action("rollback(slot 0)"), 0) ==
-          LaneMotion::None);
-    // Another slot's action is not this lane's; an eject draws back whatever the ACE does.
-    CHECK(afc::lane_motion(false, true, feeding, 1) == LaneMotion::None);
-    CHECK(afc::lane_motion(true, false, std::nullopt, 0) == LaneMotion::TowardUnit);
+    // An AFC lane's drive: an eject retracts, HUB Loading feeds, a busy ACE on the lane's slot
+    // feeds or rewinds, a lane motor staging a spool just inserted feeds.
+    CHECK(afc::lane_drive("Loaded", false, feeding, 0) == LaneDrive::Feeding);
+    CHECK(afc::lane_drive("Ejecting", false, std::nullopt, 0) == LaneDrive::Retracting);
+    CHECK(afc::lane_drive("HUB Loading", false, std::nullopt, 0) == LaneDrive::Feeding);
+    CHECK(afc::lane_drive("None", false, afc::parse_ace_action("rollback(slot 0)"), 0) ==
+          LaneDrive::Retracting);
+    CHECK(afc::lane_drive("Loaded", true, std::nullopt, -1) == LaneDrive::Feeding);
+    // Another slot's action is not this lane's.
+    CHECK(afc::lane_drive("Loaded", false, feeding, 1) == LaneDrive::Idle);
+
+    // The shared rule: a drive moves filament only along a lane that holds some, so a unit
+    // rewinding an empty slot moves no lane.
+    CHECK(lane_motion_for(LaneDrive::Feeding, true) == LaneMotion::TowardHub);
+    CHECK(lane_motion_for(LaneDrive::Retracting, true) == LaneMotion::TowardUnit);
+    CHECK(lane_motion_for(LaneDrive::Retracting, false) == LaneMotion::None);
+    CHECK(lane_motion_for(LaneDrive::Idle, true) == LaneMotion::None);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "AFC ACE unit: a lane the ACE moves reports its motion",
@@ -105,6 +115,46 @@ TEST_CASE_METHOD(LVGLTestFixture, "AFC ACE unit: a lane the ACE moves reports it
     afc.feed({{"AFC", {{"current_state", "Idle"}}}});
     afc.feed({{"AFC_lane lane1", {{"status", "None"}, {"load", false}}}});
     afc.feed(unit("ready", ""));
+    CHECK(afc.get_slot_info(0).motion == LaneMotion::None);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "AFC Box Turtle: a lane motor staging or ejecting reports it",
+                 "[afc][ace_motion][ams]") {
+    helix::test::RegisteredBackend<AfcMotionHelper> reg{
+        std::vector<std::string>{"lane1", "lane2", "lane3", "lane4"}};
+    AfcMotionHelper& afc = *reg;
+    afc.feed({{"AFC",
+               {{"units", {"Box_Turtle Turtle_1"}},
+                {"lanes", {"lane1", "lane2", "lane3", "lane4"}},
+                {"current_state", "Idle"}}},
+              {"AFC_BoxTurtle Turtle_1",
+               {{"lanes", {"lane1", "lane2", "lane3", "lane4"}},
+                {"extruders", {"extruder"}},
+                {"hubs", {"Turtle_1"}},
+                {"buffers", nlohmann::json::array()}}},
+              {"AFC_stepper lane1", {{"prep", false}, {"load", false}, {"status", "None"}}},
+              {"AFC_stepper lane2", {{"prep", false}, {"load", false}, {"status", "None"}}},
+              {"AFC_stepper lane3", {{"prep", true}, {"load", false}, {"status", "Ready"}}}});
+    CHECK(afc.get_slot_info(0).motion == LaneMotion::None);
+    // Prepped before we connected: nothing is moving it now.
+    CHECK(afc.get_slot_info(2).motion == LaneMotion::None);
+
+    // A spool pushed in: the prep sensor comes up and the lane motor drives it to the load
+    // sensor, AFC saying nothing else about the move.
+    afc.feed({{"AFC_stepper lane1", {{"prep", true}}}});
+    CHECK(afc.get_slot_info(0).motion == LaneMotion::TowardHub);
+    afc.feed({{"AFC_stepper lane1", {{"load", true}, {"status", "Loaded"}}}});
+    CHECK(afc.get_slot_info(0).motion == LaneMotion::None);
+    // A staging that failed stops: AFC puts the lane in error.
+    afc.feed({{"AFC_stepper lane2", {{"prep", true}, {"load", false}, {"status", "Error"}}}});
+    CHECK(afc.get_slot_info(1).motion == LaneMotion::None);
+
+    // HUB_LOAD feeds the lane to the hub; LANE_UNLOAD winds it back.
+    afc.feed({{"AFC_stepper lane1", {{"status", "HUB Loading"}}}});
+    CHECK(afc.get_slot_info(0).motion == LaneMotion::TowardHub);
+    afc.feed({{"AFC_stepper lane1", {{"status", "Ejecting"}}}});
+    CHECK(afc.get_slot_info(0).motion == LaneMotion::TowardUnit);
+    afc.feed({{"AFC_stepper lane1", {{"status", "None"}, {"prep", false}, {"load", false}}}});
     CHECK(afc.get_slot_info(0).motion == LaneMotion::None);
 }
 

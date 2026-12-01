@@ -140,6 +140,23 @@ Status values observed in production and their mapping to `SlotStatus`:
 
 **Critical**: AFC's `"Loaded"` status means hub-loaded, NOT toolhead-loaded. The `tool_loaded` boolean is the authoritative indicator of toolhead presence. Only `tool_loaded: true` or `status: "Tooled"` maps to `SlotStatus::LOADED`. The `"Loaded"` status string alone (with `tool_loaded: false`) maps to `AVAILABLE`.
 
+### Lane motion outside a load
+
+`SlotInfo::motion` is a lane whose filament the unit moves on its own, outside a full load or
+unload. `afc::lane_drive()` reads it from the lane and `lane_motion_for()` (ams_types.h) drops
+it on a lane that holds no filament:
+
+| Signal | Units | Drive |
+|--------|-------|-------|
+| status `HUB Loading` | lane-motor units (`AFC_stepper` lanes: Box Turtle and the like) | toward the hub |
+| status `Ejecting` (`LANE_UNLOAD`) | all | back toward the unit |
+| `prep` rising while `load` stays false, under 20 s (`kPrepStagingWindow`), status not `Error` | lane-motor units | toward the hub: AFC's prep callback stages the spool to the hub inlet (`prep_load`) and publishes no status while it does |
+| `ace_action` on the lane's slot (below) | ACE | either way |
+
+The `prep` inference is the only signal a Box Turtle gives for auto-prep; a one-shot timer
+re-reads the lanes when the window closes, so a spool that never reaches the load sensor stops
+moving there.
+
 ### Other AFC Lane Fields
 
 Fields present in production `AFC_lane` data but not in `AFC_stepper`:
@@ -986,7 +1003,7 @@ the usual `lanes` / `extruders` / `hubs` / `buffers`:
 | `ace_dryer_duration` / `ace_dryer_remain` | Cycle length and time left as the firmware states them: time left in seconds, length in minutes on the ACE Pro and seconds on the ACE 2 Pro (`src/printer/ace_slot_parse.cpp#dryer_duration_minutes`) | `DryerInfo::duration_min` / `remaining_min` |
 | `ace_temp` | The box's temperature | `AmsUnit::environment` and `DryerInfo::current_temp_c` |
 | `ace_humidity` | Relative humidity (the ACE 2 always; the ACE Pro when its status carries it) | `AmsUnit::environment` |
-| `ace_status` / `ace_action` | `busy` while the ACE moves filament, and what it does: `feeding(slot N)`, `preloading`, `rollback(slot N)`, `unwinding` (AFC_ACE.py `_derive_action`) | `SlotInfo::motion` of the lane drawing from slot N, through `afc::lane_motion`: feeding or preloading a lane that holds filament moves it toward the hub, rollback or unwinding moves it back; a lane whose status is `Ejecting` moves back whatever the ACE does. The firmware's periodic rewind of an empty slot moves no lane. A lane `Ejecting` while AFC is busy is also the operation's working lane |
+| `ace_status` / `ace_action` | `busy` while the ACE moves filament, and what it does: `feeding(slot N)`, `preloading`, `rollback(slot N)`, `unwinding` (AFC_ACE.py `_derive_action`) | `SlotInfo::motion` of the lane drawing from slot N, through `afc::lane_drive` and `lane_motion_for`: feeding or preloading a lane that holds filament moves it toward the hub, rollback or unwinding moves it back; a lane whose status is `Ejecting` moves back whatever the ACE does. The firmware's periodic rewind of an empty slot moves no lane. A lane `Ejecting` while AFC is busy is also the operation's working lane |
 
 `afc::parse_unit_object` reads them into `afc::AceUnitDelta`, and
 `AmsBackendAfc::apply_ace_unit` keeps them per unit across deltas and reorganizes. The

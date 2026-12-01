@@ -86,7 +86,10 @@ struct AfcLaneSensors {
     std::string filament_status_led; ///< Hex colour AFC drives the lane's status LED to
     std::string endstops;            ///< Comma-separated homing endstops configured on the lane
     std::string status;              ///< AFC's lane status word ("Loaded", "Ejecting", ...)
-    float dist_hub = 0.0f;           ///< Lane extruder's distance from the hub
+    /// When the prep sensor last came up: a lane motor stages a spool just inserted from then
+    /// until its load sensor reads, for at most AmsBackendAfc::kPrepStagingWindow.
+    std::optional<std::chrono::steady_clock::time_point> prep_since;
+    float dist_hub = 0.0f; ///< Lane extruder's distance from the hub
 };
 
 /**
@@ -1523,6 +1526,13 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// that republishes state once it has held kHubStrandHold.
     std::optional<std::chrono::steady_clock::time_point> hub_strand_since_;
     helix::ui::LvglTimerGuard hub_strand_timer_;
+    /// A lane motor stages a spool inserted at its prep sensor until its load sensor reads, AFC
+    /// publishing nothing about the move (AFC_lane prep callback, unit prep_load()); a staging
+    /// that outlasts this has stopped. The one-shot republishes state when the window ends.
+    static constexpr std::chrono::milliseconds kPrepStagingWindow{20000};
+    bool lanes_seen_ = false; ///< A status frame has been read with the lanes known
+    helix::ui::LvglTimerGuard prep_staging_timer_;
+    void arm_prep_staging_timer();
     /// Re-weighs the strand faults when a print stops holding the machine, which no AFC frame
     /// need follow. Main thread.
     ::ObserverGuard print_lifecycle_observer_;
