@@ -20,6 +20,7 @@
 #include "../test_helpers/print_select_panel_fixture.h"
 #include "../test_helpers/print_select_panel_test_access.h"
 #include "../test_helpers/print_start_controller_test_access.h"
+#include "../test_helpers/scoped_cache_dir.h"
 #include "app_globals.h"
 #include "file_analysis.h"
 #include "fit_check.h"
@@ -1045,4 +1046,134 @@ TEST_CASE_METHOD(FitRecordFixture,
     REQUIRE(panel_->select_file_by_name(cool_.name()));
     drain();
     CHECK(severity() == 0);
+}
+
+namespace {
+
+/// Two filaments by the footer's usage; the body sends @p tools between them.
+std::string two_filament_file(const std::string& tools_sent) {
+    return "G28\n"
+           "G1 X10 Y10 Z0.2 F3000\n"
+           "G1 X20 Y10 E1.0\n" +
+           tools_sent +
+           "G1 X20 Y20 E1.0\n"
+           "; filament used [mm] = 400.00, 900.00\n"
+           "; filament used [g] = 1.20, 2.70\n"
+           "; filament_colour = #FF0000;#0000FF\n"
+           "; filament_type = PLA;PLA\n";
+}
+
+const std::string kManualSwap = two_filament_file("; MANUAL_TOOL_CHANGE T1\nM600\n");
+const std::string kToolChange = two_filament_file("T0\nG1 X15 Y15\nT1\n");
+
+/// A one-extruder printer over the mock API with no HelixPrint plugin: the
+/// screen reads each file itself.
+class FitNoPluginFixture : private test::ScopedCacheDir,
+                           private PrintSelectGlobalStateReset,
+                           public PrintSelectPanelFixture {
+  public:
+    FitNoPluginFixture()
+        : PrintSelectPanelFixture(PrintSelectFilelistHandler::Unregistered,
+                                  PrintSelectVisit::Immediate, PrintSelectApi::Mock) {
+        set_moonraker_api(api_.get());
+        PrinterDiscovery hw;
+        hw.parse_objects(json{"extruder"});
+        hw.parse_fit_limits(kSettings);
+        get_printer_state().set_hardware(hw);
+    }
+
+    ~FitNoPluginFixture() override {
+        get_printer_state().set_hardware(PrinterDiscovery{});
+        set_moonraker_api(nullptr);
+        drain();
+    }
+
+    /// Open @p file in the detail view; the card's severity (3 = blocks).
+    int open(const PlantedGcode& file) {
+        panel_->refresh_files(/*force=*/true);
+        drain();
+        REQUIRE(panel_->select_file_by_name(file.name()));
+        drain();
+        auto* detail = PrintSelectPanelTestAccess::detail_view(*panel_);
+        REQUIRE(detail != nullptr);
+        // Its reads of the file run on worker threads.
+        REQUIRE(wait_until([this, detail]() {
+            drain();
+            return detail->is_print_start_ready();
+        }));
+        return lv_subject_get_int(lv_xml_get_subject(nullptr, "detail_fit_check_severity"));
+    }
+
+    /// The fit gate at Print from the open detail view.
+    CheckResult::Verdict start_from_view(const PlantedGcode& file) {
+        auto* controller = PrintSelectPanelTestAccess::print_controller(*panel_);
+        REQUIRE(controller != nullptr);
+        controller->set_file(file.name(), "", {}, "");
+        const PrintStartContext ctx = PrintStartControllerTestAccess::gather(*controller);
+        REQUIRE(ctx.fit_machine.has_value());
+        return gate_fit_check(ctx).verdict;
+    }
+
+    /// The fit gate of a start with no detail view (the print queue's facts).
+    CheckResult::Verdict start_queued(const PlantedGcode& file) {
+        FileStartFactsLoader loader(api_.get());
+        std::optional<FileStartFacts> facts;
+        loader.load(file.name(), [&facts](FileStartFacts f) { facts = std::move(f); });
+        REQUIRE(wait_until([this, &facts]() {
+            drain();
+            return facts.has_value();
+        }));
+        PrintStartContext ctx;
+        fill_file_context(ctx, *facts);
+        ctx.fit_machine = current_fit_machine();
+        REQUIRE(ctx.fit_machine.has_value());
+        return gate_fit_check(ctx).verdict;
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(FitNoPluginFixture,
+                 "without the plugin a one-extruder printer judges the tools a file sends",
+                 "[plugin_fitcheck][2236]") {
+    SECTION("a manual filament change prints from the view and from the queue") {
+        PlantedGcode file("swap_manual.gcode", "", kManualSwap);
+        CHECK(open(file) == 0);
+        CHECK(start_from_view(file) != CheckResult::Verdict::Block);
+        CHECK(start_queued(file) != CheckResult::Verdict::Block);
+    }
+    SECTION("a file that sends T0 and T1 is stopped from the view and from the queue") {
+        PlantedGcode file("swap_tools.gcode", "", kToolChange);
+        CHECK(open(file) == 3);
+        CHECK(start_from_view(file) == CheckResult::Verdict::Block);
+        CHECK(start_queued(file) == CheckResult::Verdict::Block);
+    }
+}
+
+TEST_CASE_METHOD(FitNoPluginFixture,
+                 "a queued start's read of the tools a file sends reaches the detail view",
+                 "[plugin_fitcheck][2236]") {
+    PlantedGcode file("swap_queued_first.gcode", "", kManualSwap);
+    CHECK(start_queued(file) != CheckResult::Verdict::Block);
+    CHECK(open(file) == 0);
+    CHECK(start_from_view(file) != CheckResult::Verdict::Block);
+}
+
+TEST_CASE_METHOD(
+    FitNoPluginFixture,
+    "a cached read that names only the filaments used is read again for the tools sent",
+    "[plugin_fitcheck][2236]") {
+    PlantedGcode file("swap_cached.gcode", "", kManualSwap);
+    FileStartFactsLoader loader(api_.get());
+    std::optional<FileStartFacts> facts;
+    loader.load(
+        file.name(), [&facts](FileStartFacts f) { facts = std::move(f); }, nullptr, nullptr,
+        FileRead::MetadataOnly);
+    drain();
+    REQUIRE(facts.has_value());
+    REQUIRE(facts->metadata.has_value());
+    tools_used_cache().store(file.name(), file_version_of(facts->metadata), {0, 1});
+
+    CHECK(open(file) == 0);
+    CHECK(start_from_view(file) != CheckResult::Verdict::Block);
 }

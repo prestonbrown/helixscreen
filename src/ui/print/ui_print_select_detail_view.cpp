@@ -462,6 +462,7 @@ void PrintSelectDetailView::set_analysis_dependencies(IMoonrakerAPI* api,
     api_ = api;
     gcode_fetcher_.set_api(api);
     facts_loader_.set_api(api);
+    commanded_loader_.set_api(api);
     printer_state_ = printer_state;
     observe_printer();
     publish_rewrite_availability(); // the transport is half the answer
@@ -603,6 +604,10 @@ void PrintSelectDetailView::show(const std::string& filename, const std::string&
 
     lv_subject_set_int(&detail_prefer_sliced_colors_, 0); // every open starts on actual colors
     fit_record_.reset();
+    fit_record_settled_ = false;
+    commanded_tools_.reset();
+    commanded_scan_pending_ = false;
+    commanded_loader_.cancel();
     refresh_fit_check();
 
     // Drop any cached pre-flight result from a previously-selected file. The
@@ -644,6 +649,8 @@ void PrintSelectDetailView::show(const std::string& filename, const std::string&
 
     if (auto cached = helix::tools_used_cache().lookup(current_file_key(), current_file_version_)) {
         headless_tools_used_ = *cached;
+        commanded_tools_ =
+            helix::tools_used_cache().lookup_commanded(current_file_key(), current_file_version_);
         headless_scan_done_ = true;    // readiness now true; the scan below is skipped
         headless_scan_settled_ = true; // the cached answer IS the settled answer
         spdlog::debug("[DetailView] Tools-used cache hit ({} tools)", cached->size());
@@ -1063,6 +1070,8 @@ void PrintSelectDetailView::cleanup() {
 
     lifetime_.invalidate();
     facts_loader_.cancel();
+    commanded_loader_.cancel();
+    commanded_scan_pending_ = false;
     // The scroll area, the card and the content container are children of
     // overlay_root_; their events can still fire between cleanup() and the
     // widgets' deletion, and a fresh lifetime_.token() is valid again, so
@@ -1151,6 +1160,8 @@ void PrintSelectDetailView::on_ui_destroyed() {
     // New tokens from lifetime_.token() will be valid for the next create() cycle.
     lifetime_.invalidate();
     facts_loader_.cancel();
+    commanded_loader_.cancel();
+    commanded_scan_pending_ = false;
 
     // Drop the view's loaded flag for the gcode viewer (the widget itself is
     // already deleted by base).
@@ -1553,8 +1564,13 @@ void PrintSelectDetailView::try_extract_gcode_colors(lv_obj_t* viewer) {
     const bool set_is_authoritative =
         helix::ui::gcode_viewer_get_parsed_file(viewer) != nullptr || headless_scan_settled_;
     if (set_is_authoritative) {
+        // A full parse read every T line, so its set is also what the file sends.
+        std::optional<std::set<int>> commanded;
+        if (helix::ui::gcode_viewer_get_parsed_file(viewer) != nullptr) {
+            commanded = tools_used_effective();
+        }
         helix::tools_used_cache().store(current_file_key(), current_file_version_,
-                                        tools_used_effective());
+                                        tools_used_effective(), std::move(commanded));
     } else {
         spdlog::debug("[DetailView] Streaming load with the tools scan still pending — "
                       "not caching a provisional used-tool set");
@@ -1968,6 +1984,7 @@ void PrintSelectDetailView::run_when_preflight_ready(helix::SharedCallback<void(
             // poison — see load_gcode_for_preview's oversize gate).
             self->headless_scan_done_ = true;
             self->printer_stop_wait_timed_out_ = true;
+            self->commanded_scan_pending_ = false;
             self->fire_on_preflight_ready();
         },
         kPreflightReadyTimeoutMs, this);
@@ -1978,7 +1995,7 @@ bool PrintSelectDetailView::is_print_start_ready() const {
     const bool stop_check_answered = printer_stop_wait_timed_out_ || !prep_manager_ ||
                                      current_filename_.empty() ||
                                      prep_manager_->has_printer_stop_answer_for(current_file_key());
-    return is_preflight_ready() && stop_check_answered;
+    return is_preflight_ready() && stop_check_answered && !commanded_scan_pending_;
 }
 
 void PrintSelectDetailView::fire_on_preflight_ready() {
@@ -2027,7 +2044,57 @@ helix::FitFile PrintSelectDetailView::get_fit_file() const {
         preview = helix::ui::gcode_viewer_get_model_bounds(gcode_viewer_);
     }
     return helix::fit_file_from_sources(fit_record_, scan ? &scan->fit_head : nullptr,
-                                        cached_file_metadata_, preview, tools_used_effective());
+                                        cached_file_metadata_, preview, tools_used_effective(),
+                                        commanded_tools_read());
+}
+
+std::optional<std::set<int>> PrintSelectDetailView::commanded_tools_read() const {
+    // The viewer's set comes from the file's T lines (or the sidecar index
+    // the plugin wrote from them), never from the footer's usage.
+    if (gcode_viewer_ && viewer_file_ == current_filename_) {
+        std::set<int> parsed = helix::ui::gcode_viewer_get_tools_used(gcode_viewer_);
+        if (!parsed.empty()) {
+            return parsed;
+        }
+    }
+    return commanded_tools_;
+}
+
+void PrintSelectDetailView::read_commanded_tools_if_wanted() {
+    if (commanded_scan_pending_ || !fit_record_settled_ || current_filename_.empty()) {
+        return;
+    }
+    const auto machine = helix::current_fit_machine();
+    if (!machine || !helix::fit_wants_commanded_tools(*machine, get_fit_file())) {
+        return;
+    }
+    helix::FileStartFactsLoader::ScanRequest req;
+    req.file_key = current_file_key();
+    req.version = current_file_version_;
+    req.palette_size = current_filament_colors_.size();
+    req.on_moonraker = current_local_path_.empty();
+    req.download = [this](helix::SharedCallback<void(bool, const std::string&)> done) {
+        ensure_gcode_downloaded(std::move(done));
+    };
+    helix::FileStartFactsLoader::ScanHooks hooks;
+    const std::string file_key = req.file_key;
+    hooks.on_tools_scanned = [this, file_key](std::set<int> tools, bool read_file) {
+        if (file_key != current_file_key()) {
+            return;
+        }
+        commanded_scan_pending_ = false;
+        if (read_file) {
+            commanded_tools_ = std::move(tools);
+        }
+        spdlog::debug("[DetailView] Tools the file sends read for the fit check: {}",
+                      commanded_tools_ ? commanded_tools_->size() : 0);
+        refresh_fit_check();
+        fire_on_preflight_ready();
+    };
+    if (commanded_loader_.scan_commanded(std::move(req), std::move(hooks)) ==
+        helix::FileStartFactsLoader::ScanStart::Started) {
+        commanded_scan_pending_ = true;
+    }
 }
 
 void PrintSelectDetailView::refresh_fit_check() {
@@ -2044,6 +2111,7 @@ void PrintSelectDetailView::refresh_fit_check() {
     lv_subject_set_string(&detail_fit_text_,
                           helix::fit_findings_text(findings, helix::FitSeverity::Note).c_str());
     lv_subject_set_int(&detail_fit_severity_, severity);
+    read_commanded_tools_if_wanted();
 }
 
 void PrintSelectDetailView::request_fit_record() {
@@ -2053,6 +2121,8 @@ void PrintSelectDetailView::request_fit_record() {
             printer_state_->plugin_status_state().plugin_feature(helix::kFileAnalysisFeature,
                                                                  helix::kFileAnalysisMinVersion),
             current_filename_) != helix::FileAnalysisSource::Plugin) {
+        fit_record_settled_ = true;
+        refresh_fit_check();
         return;
     }
     const std::string key = current_file_key();
@@ -2060,12 +2130,16 @@ void PrintSelectDetailView::request_fit_record() {
     helix::request_file_analysis(
         api_, helix::gcode::join_gcode_path(current_path_, current_filename_),
         [this, token, key](helix::FileAnalysisReply reply) {
-            if (reply.status != helix::FileAnalysisReply::Status::Ready || !reply.record) {
-                return;
+            std::optional<helix::FitFile> fit;
+            if (reply.status == helix::FileAnalysisReply::Status::Ready && reply.record) {
+                fit = reply.record->fit;
             }
-            token.defer("DetailView::fit_record", [this, key, fit = reply.record->fit]() {
+            token.defer("DetailView::fit_record", [this, key, fit = std::move(fit)]() {
                 if (key == current_file_key()) {
-                    fit_record_ = fit;
+                    if (fit) {
+                        fit_record_ = fit;
+                    }
+                    fit_record_settled_ = true;
                     refresh_fit_check();
                 }
             });
@@ -2229,6 +2303,8 @@ void PrintSelectDetailView::apply_scan_result(std::set<int> tools) {
         publish_card_visibility();
     }
 
+    // The tool verdict may wait on a read of the T lines the file sends.
+    refresh_fit_check();
     fire_on_preflight_ready();
 }
 
@@ -2275,7 +2351,10 @@ void PrintSelectDetailView::kick_off_headless_tools_scan() {
         mark_palette_settled();
         publish_mapping_ready();
     };
-    hooks.on_tools_scanned = [this](std::set<int> tools, bool /*read_file*/) {
+    hooks.on_tools_scanned = [this](std::set<int> tools, bool read_file) {
+        if (read_file) {
+            commanded_tools_ = tools;
+        }
         apply_scan_result(std::move(tools));
     };
 

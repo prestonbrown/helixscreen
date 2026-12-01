@@ -58,6 +58,10 @@ struct FileStartFacts {
     std::optional<float> outer_wall_speed_mm_s;
     /// The plugin's analysis as the fit check reads it; unset without one.
     std::optional<FitFile> fit_record;
+    /// The T<n> numbers the file sends, from a whole-file read of its lines;
+    /// unset when nothing read them. `tools_used` can be the footer's
+    /// filaments used instead, which a manual filament change makes differ.
+    std::optional<std::set<int>> commanded_tools;
 };
 
 /// The mapping a print uses: @p card_mappings when the file view's mapping card
@@ -99,6 +103,11 @@ void fill_file_context(PrintStartContext& ctx, const FileStartFacts& facts);
 /// nozzles its extruders report live: fit_machine_with_live_nozzles()), or
 /// unset before the printer's config was read.
 [[nodiscard]] std::optional<FitMachine> current_fit_machine();
+
+/// True when the fit check of @p facts on the connected printer waits on the
+/// tools the file sends: unread, and the filaments it uses alone would raise
+/// TooManyTools (fit_wants_commanded_tools()).
+[[nodiscard]] bool file_wants_commanded_tools(const FileStartFacts& facts);
 
 /// The tools @p facts shows the file using: its scanned tools, else the tools
 /// its metadata gives filament weight to. Empty when neither answers; a palette
@@ -165,6 +174,10 @@ class FileStartFactsLoader {
         DownloadFn download;      ///< null: download to a temp file, deleted after the scan
         /// false: a footer that does not answer ends the read; no download.
         bool allow_full_scan = true;
+        /// The whole-file read is for the tools the file sends alone: its
+        /// answer joins the ToolsUsedCache entry as those, leaving the entry's
+        /// tools as they were.
+        bool commanded_only = false;
     };
 
     /// What a scan reports. Each runs on the main thread, and none runs once a
@@ -192,6 +205,11 @@ class FileStartFactsLoader {
 
     /// Read @p req's file; supersedes any scan or load still unanswered.
     [[nodiscard]] ScanStart scan(ScanRequest req, ScanHooks hooks);
+
+    /// Read the whole of @p req's file for the T<n> numbers it sends, answered
+    /// through hooks.on_tools_scanned; supersedes like scan(). For a fit check
+    /// whose tool verdict waits on them (fit_wants_commanded_tools()).
+    [[nodiscard]] ScanStart scan_commanded(ScanRequest req, ScanHooks hooks);
 
     /// Drop every unanswered scan or load.
     void cancel();
