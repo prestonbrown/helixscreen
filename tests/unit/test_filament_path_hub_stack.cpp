@@ -1185,3 +1185,44 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(tube_right < pc.x1 + rim);
     CHECK(pc.x1 + rim - tube_right <= 3);
 }
+
+TEST_CASE_METHOD(
+    LVGLTestFixture,
+    "A route's tube is open where it meets a part: its own ends and a box it goes into",
+    "[filament-path][hub-stack][stroker]") {
+    lv_draw_buf_t* buf = lv_draw_buf_create(60, 120, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO);
+    REQUIRE(buf);
+    lv_obj_t* canvas = lv_canvas_create(test_screen());
+    lv_canvas_set_draw_buf(canvas, buf);
+    // Down a column: an empty run from y = 20, a filled run to y = 60, then hidden in a box.
+    static PathPlan plan;
+    reset_plan(plan);
+    Route& r = plan.routes[plan.route_count++];
+    r.path.clear();
+    const lv_color_t fil = lv_color_hex(0xE53935);
+    const lv_color_t bg = lv_color_black();
+    append_line(r, 30, 20, 30, 40, SpanStyle{TubeWall::Plain, bg, false, true});
+    append_line(r, 30, 40, 30, 60, SpanStyle{TubeWall::Plain, fil, true, true});
+    append_line(r, 30, 60, 30, 90, SpanStyle{TubeWall::Plain, fil, true, false});
+    const TubePalette pal{lv_color_white(), lv_color_white(), lv_color_white(), bg, 9};
+    lv_canvas_fill_bg(canvas, lv_color_black(), LV_OPA_TRANSP);
+    lv_layer_t layer;
+    lv_canvas_init_layer(canvas, &layer);
+    paint_tubes(&layer, plan, pal, /*simple=*/true);
+    lv_canvas_finish_layer(canvas, &layer);
+    const auto painted_rows = [&](int32_t y1, int32_t y2) {
+        for (int32_t y = y1; y <= y2; ++y)
+            for (int32_t x = 20; x <= 40; ++x)
+                if (static_cast<const uint8_t*>(lv_draw_buf_goto_xy(buf, x, y))[3] > 0)
+                    return true;
+        return false;
+    };
+    // Nothing past the route's start, nor past where it goes into the box.
+    CHECK_FALSE(painted_rows(0, 19));
+    CHECK_FALSE(painted_rows(61, 119));
+    // The tube runs whole between them.
+    CHECK(painted_rows(20, 20));
+    CHECK(painted_rows(59, 59));
+    lv_obj_delete(canvas);
+    lv_draw_buf_destroy(buf);
+}

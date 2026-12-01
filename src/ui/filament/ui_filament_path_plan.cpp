@@ -2131,16 +2131,11 @@ void plan_mixed(const MixedFrame& f, const FilamentPathData& data, const BaseGeo
     total_dropped(out);
 }
 
-float bypass_side_tube_end(const FilamentPathData& data, const BaseGeometry& g, float card_x,
-                           const SpanStyle& style) {
+float bypass_side_tube_end(const FilamentPathData& data, const BaseGeometry& g, float card_x) {
     if (data.bypass_rim_x < 0)
         return card_x;
-    // The span's round end, as wide as it is stroked, stops a pixel short of the rim.
-    const int32_t width = style.wall == TubeWall::Active && !reduced_effects()
-                              ? haloed_tube_width(data.theme.tube_gauge)
-                              : data.theme.tube_gauge;
-    const float end = (float)(g.x_off + data.bypass_rim_x - 1) - (float)(width + 1) / 2.0f;
-    return std::max(card_x, std::floor(end));
+    // The tube is open where it meets the spool: its square end stops a pixel short of the rim.
+    return std::max(card_x, (float)(g.x_off + data.bypass_rim_x - 1));
 }
 
 void plan_linear_hub(const LinearHubFrame& f, const FilamentPathData& data, const BaseGeometry& g,
@@ -2367,9 +2362,8 @@ void plan_linear_hub(const LinearHubFrame& f, const FilamentPathData& data, cons
         Route& b = new_route(out);
         // Spool → merge carries the SPOOL tag: no AMS error lands on it.
         if (data.bypass_side_entry) {
-            const SpanStyle style = bypass_lane.style(PathSegment::SPOOL);
-            append_line(b, bypass_side_tube_end(data, g, spool_x, style), merge_y, cx, merge_y,
-                        style);
+            append_line(b, bypass_side_tube_end(data, g, spool_x), merge_y, cx, merge_y,
+                        bypass_lane.style(PathSegment::SPOOL));
         } else
             append_bypass_feed(b, spool_x, merge_y, cx, bypass_lane.style(PathSegment::SPOOL));
         if (bypass_owns) {
@@ -2406,7 +2400,12 @@ void stroke_layer(lv_layer_t* layer, const Route& r, const Stroke& st, const Tub
     pg::FilamentPath sub;
     for (int i = st.first; i < st.end; i++)
         sub.segs[sub.count++] = r.path.segs[i];
-    stroke_path(layer, sub, passes, n);
+    // Where the tube meets a part (a route's own end: the unit it leaves, the head or spool it
+    // reaches; or a box it goes on into unseen) it is open; where it goes on in another style
+    // it joins round.
+    const bool open_start = st.first == 0 || !r.style[st.first - 1].painted;
+    const bool open_end = st.end == r.path.count || !r.style[st.end].painted;
+    stroke_path(layer, sub, passes, n, open_start, open_end);
 }
 
 void paint_bands(lv_layer_t* layer, const PathPlan& plan, const TubePalette& pal,

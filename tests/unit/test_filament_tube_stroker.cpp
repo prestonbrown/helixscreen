@@ -152,3 +152,50 @@ TEST_CASE("reduced_effects follows a board override instead of freezing the firs
     helix::test::ScopedBoard board(helix::board::Board::Generic);
     CHECK(helix::ui::reduced_effects() == helix::get_system_memory_info().is_constrained_device());
 }
+
+namespace {
+/// Whether anything at all is painted in rows [@p y1, @p y2] of columns [@p x1, @p x2].
+bool painted_in(const lv_draw_buf_t* buf, int32_t x1, int32_t x2, int32_t y1, int32_t y2) {
+    for (int32_t y = y1; y <= y2; ++y)
+        for (int32_t x = x1; x <= x2; ++x)
+            if (static_cast<const uint8_t*>(lv_draw_buf_goto_xy(buf, x, y))[3] > 0)
+                return true;
+    return false;
+}
+} // namespace
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "A tube's open end stops square at its end point; a closed end rounds past it",
+                 "[filament-path][stroker]") {
+    lv_draw_buf_t* buf = lv_draw_buf_create(60, 100, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO);
+    REQUIRE(buf);
+    lv_obj_t* canvas = lv_canvas_create(lv_screen_active());
+    lv_canvas_set_draw_buf(canvas, buf);
+    // A vertical tube 9 px wide from y = 30 to y = 70: a wall pass and a bore pass inside it.
+    pg::FilamentPath path;
+    path.add_line(30.0f, 30.0f, 30.0f, 70.0f);
+    const TubePass passes[2] = {{lv_color_white(), 9, LV_OPA_COVER},
+                                {lv_color_black(), 7, LV_OPA_COVER}};
+    const auto paint = [&](bool open_start, bool open_end) {
+        lv_canvas_fill_bg(canvas, lv_color_black(), LV_OPA_TRANSP);
+        lv_layer_t layer;
+        lv_canvas_init_layer(canvas, &layer);
+        stroke_path(&layer, path, passes, 2, open_start, open_end);
+        lv_canvas_finish_layer(canvas, &layer);
+    };
+    // Closed, the outline wraps past both ends.
+    paint(false, false);
+    CHECK(painted_in(buf, 26, 34, 26, 29));
+    CHECK(painted_in(buf, 26, 34, 71, 74));
+    // Open at its start only: nothing past the start, the end still rounded.
+    paint(true, false);
+    CHECK_FALSE(painted_in(buf, 20, 40, 0, 29));
+    CHECK(painted_in(buf, 26, 34, 71, 74));
+    // Open at both: nothing past either end, and the end row is the bore between two walls.
+    paint(true, true);
+    CHECK_FALSE(painted_in(buf, 20, 40, 70, 99));
+    const auto* row = static_cast<const uint8_t*>(lv_draw_buf_goto_xy(buf, 0, 69));
+    CHECK(row[30 * 4 + 0] < 64); // bore (black) at the middle, not wall (white)
+    lv_obj_delete(canvas);
+    lv_draw_buf_destroy(buf);
+}
