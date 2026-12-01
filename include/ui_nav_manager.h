@@ -770,7 +770,7 @@ class NavigationManager {
     void adopt_overlay_backdrop(lv_obj_t* screen);
 
     /// Have every open modal re-take the picture behind it once this navigation
-    /// has settled: on a 32-bit display its backdrop is a picture of the screen it
+    /// has settled: on a 32-bit build its backdrop is a picture of the screen it
     /// opened over. A dim layer has nothing to re-take.
     void refresh_modal_backdrops_after_settle();
 

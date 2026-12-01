@@ -250,8 +250,8 @@ lv_obj_t* create_fullscreen_backdrop(lv_obj_t* parent, lv_opa_t opacity) {
         return nullptr;
     }
 
-    // A blurred picture of the screen on a 32-bit display; a live dim layer on a
-    // 16-bit one, or once blur is off.
+    // A blurred picture of the screen on a 32-bit build; a live dim layer where
+    // backdrop_uses_dim_layer() says so, or once blur is off.
     lv_obj_t* blurred = create_blurred_backdrop(parent, opacity);
     if (blurred) {
         spdlog::trace("[UI Effects] Created blurred backdrop with opacity {}", opacity);

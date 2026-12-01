@@ -751,13 +751,10 @@ void copy_shot(const BlurredShot& shot, lv_draw_buf_t* dst) {
 
 } // namespace
 
-/// A 16-bit panel gets a live dim layer instead of a picture: a picture freezes
-/// whatever the dialog covers (temperatures, position) for as long as it stays
-/// open, and holds a full frame. On a 480x272 armv7 panel the dim layer costs
-/// about 3 ms per redraw and no measurable CPU, and saves about 0.5 MB.
-static bool renders_16_bit(lv_obj_t* screen) {
-    lv_display_t* disp = lv_obj_get_display(screen);
-    return disp && lv_display_get_color_format(disp) == LV_COLOR_FORMAT_RGB565;
+bool backdrop_uses_dim_layer(int build_color_depth, lv_color_format_t display_format) {
+    // A 16-bit build runs a 32bpp framebuffer on several boards, so the build
+    // decides, not only what the display renders.
+    return build_color_depth == 16 || display_format == LV_COLOR_FORMAT_RGB565;
 }
 
 lv_obj_t* create_blurred_backdrop(lv_obj_t* parent, lv_opa_t dim_opacity) {
@@ -778,7 +775,9 @@ lv_obj_t* create_blurred_backdrop(lv_obj_t* parent, lv_opa_t dim_opacity) {
         return nullptr;
     }
 
-    if (renders_16_bit(screen)) {
+    lv_display_t* disp = lv_obj_get_display(screen);
+    if (backdrop_uses_dim_layer(LV_COLOR_DEPTH, disp ? lv_display_get_color_format(disp)
+                                                     : LV_COLOR_FORMAT_UNKNOWN)) {
         return nullptr;
     }
 

@@ -259,6 +259,18 @@ TEST_CASE_METHOD(LVGLTestFixture, "backdrop image delete drains the draw units b
 // Modal backdrop by display depth
 // ============================================================================
 
+TEST_CASE("a 16-bit build dims whatever format its framebuffer runs",
+          "[backdrop_blur][modal][backdrop]") {
+    using helix::ui::backdrop_uses_dim_layer;
+    // CC1, AD5M, K1 and Creator 5: built 16-bit, scanned out from a 32bpp framebuffer.
+    CHECK(backdrop_uses_dim_layer(16, LV_COLOR_FORMAT_ARGB8888));
+    CHECK(backdrop_uses_dim_layer(16, LV_COLOR_FORMAT_RGB565));
+    // A 32-bit build on a display that renders RGB565.
+    CHECK(backdrop_uses_dim_layer(32, LV_COLOR_FORMAT_RGB565));
+    CHECK_FALSE(backdrop_uses_dim_layer(32, LV_COLOR_FORMAT_ARGB8888));
+    CHECK_FALSE(backdrop_uses_dim_layer(32, LV_COLOR_FORMAT_XRGB8888));
+}
+
 TEST_CASE_METHOD(LVGLTestFixture, "a modal backdrop is a live dim layer on 16 bits, blurred on 32",
                  "[backdrop_blur][modal][backdrop]") {
     reset_circuit_breaker();

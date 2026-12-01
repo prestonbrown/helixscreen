@@ -9,11 +9,18 @@
 
 namespace helix::ui {
 
+/// Whether a modal backdrop is a live dim layer rather than a blurred picture.
+/// A picture freezes whatever the dialog covers (temperatures, position) for as
+/// long as it stays open and holds a full frame, which a 16-bit build cannot
+/// spare: true on every 16-bit build (CC1, AD5M, K1, Creator 5, ESP32), whatever
+/// format its framebuffer runs, and on any display that renders RGB565.
+bool backdrop_uses_dim_layer(int build_color_depth, lv_color_format_t display_format);
+
 /// Returns an lv_image widget containing a blurred snapshot of the current
-/// screen, or nullptr where blur is not used: a 16-bit display, where the caller's
-/// dim layer keeps what the dialog covers live and holds no frame, or once blur
-/// is permanently disabled. A failed snapshot or allocation disables it for the
-/// rest of the app lifecycle (circuit breaker pattern).
+/// screen, or nullptr where blur is not used: where backdrop_uses_dim_layer()
+/// says so, the caller's dim layer keeps what the dialog covers live and holds
+/// no frame; or once blur is permanently disabled. A failed snapshot or allocation disables it for
+/// the rest of the app lifecycle (circuit breaker pattern).
 ///
 /// @param parent  Parent object for the image widget
 /// @param dim_opacity  Opacity of the dark tint overlay (0-255)
