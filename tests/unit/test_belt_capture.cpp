@@ -14,6 +14,7 @@
 
 #include "../../include/belt_capture.h"
 #include "../../include/belt_tension_types.h"
+#include "../test_helpers/sample_checks.h"
 #include "core/file_io.h"
 
 #include <chrono>
@@ -165,13 +166,14 @@ TEST_CASE("a real fixture survives render_capture unchanged",
     const auto round_tripped = parse_accel_csv(rendered);
 
     REQUIRE(round_tripped.size() == original_samples.size());
+    helix::test::SampleChecks samples;
     for (size_t i = 0; i < original_samples.size(); ++i) {
-        INFO("sample " << i);
-        CHECK(round_tripped[i].time == original_samples[i].time);
-        CHECK(round_tripped[i].x == original_samples[i].x);
-        CHECK(round_tripped[i].y == original_samples[i].y);
-        CHECK(round_tripped[i].z == original_samples[i].z);
+        SAMPLE_CHECK(samples, round_tripped[i].time == original_samples[i].time, i);
+        SAMPLE_CHECK(samples, round_tripped[i].x == original_samples[i].x, i);
+        SAMPLE_CHECK(samples, round_tripped[i].y == original_samples[i].y, i);
+        SAMPLE_CHECK(samples, round_tripped[i].z == original_samples[i].z, i);
     }
+    samples.done(original_samples.size() * 4);
 }
 
 TEST_CASE("parse_capture_sample_rate reads the fixture's own header",
