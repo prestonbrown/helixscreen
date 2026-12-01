@@ -214,28 +214,31 @@ the API says so (202 with a status the page polls), rather than rebuilding under
 The touchscreen never writes a setting's stored value directly: it calls the owning manager's
 public setter, and many setters do more than store (`DisplaySettingsManager::set_brightness`
 drives the backlight, `InputSettingsManager::set_scroll_throw` re-applies to the pointers).
-So the web path calls **the same public setter** the settings page calls, on the UI thread,
-never `PersistedSettings::set`.
+So a browser change runs **exactly what the touchscreen row's XML callback runs**, on the
+UI thread, never `PersistedSettings::set`. Where a callback does only the manager setter, the
+row's action calls that setter; where it does more (re-applies the theme, beeps, cancels a
+countdown), that body is one named function the callback and the web row both call
+(`apply_dark_mode`, `apply_sounds_enabled`, `commit_volume`, ...), so the two paths cannot
+drift. A row whose in-app flow needs an on-screen confirmation or a restart prompt is excluded
+with that reason (phase 3 can add a browser-side confirm).
 
-One table, `web_setup_settings` (its own `.cpp`, on the ESP32 excluded list), one row per
-web-editable setting:
+**The structure comes from the device's own XML.** At request time the endpoint reads the
+Settings hub (`ui_xml/settings_panel.xml`) and the pages it opens, in the hub's order, and takes
+from each `setting_toggle_row` / `setting_slider_row` / `setting_dropdown_row` (or a component
+whose view extends one, `$prop`s resolved): label, description, the bound subject, the kind,
+slider min/max and unit (from `value_format`), dropdown options (`options_tag`/`options`, or the
+`bind_options` subject); the page title is the section and the hub's `setting_group` the group.
+Rows the page hides on this screen are hidden from the browser too: every `bind_flag_if*` with
+`flag="hidden"` on the row or a container around it (with `invert`), and a static `hidden="true"`
+with no binding, is evaluated with the XML engine's own `lv_xml_expr` against the live subjects;
+one that cannot be evaluated shows. Labels are translated at answer time with `lv_tr`.
 
-| Field | Meaning |
-|---|---|
-| `key` | The setting's json path (`/display/sleep_while_printing`); the wire id |
-| `group` | `screen`, `printer` or `helixscreen`: the Settings hub group (`ui_xml/settings_panel.xml`) |
-| `section` | The settings page it lives on (`Display`, `Sound`, ...), same English text as that page's title |
-| `label`, `description` | The same English strings the touchscreen row uses; they are translation keys, so the server answers in the screen's language through the existing translations |
-| `kind` | `toggle`, `range` (min, max, step, unit) or `choice` (option labels, same strings as the device dropdown) |
-| `get`, `set` | Lambdas calling the manager's own public getter and setter |
-
-Coverage is enforced, not remembered: a test walks every manager's `TableView` and requires
-each row to be either in `web_setup_settings` or in the excluded list below, with a reason. A
-second test requires every `label` to appear as a `label=` in some `ui_xml/settings*.xml`
-file, so the web copy cannot drift from the screen's. Settings stored outside
-`PersistedSettings` but set through an int/bool/index setter (dark mode, animations, dim and
-sleep timeouts, UI scale, screensaver type, theme, language, log level) are rows too, with
-their option lists from the same source the device dropdown uses.
+C++ holds only what XML cannot say (`include/web_setup_settings.h`): `setting_actions()`, row
+name → {wire key, the callback's function, and for a row bound to no subject how to read its
+value}, and `excluded_rows()`, a row or a whole page with its reason. Coverage is enforced: a
+test scans the real pages and requires every setting row to be acted on or excluded (never
+both), every action and exclusion to name a row or page that exists, and every hub row to map
+to a known page; so a row added to a Settings page cannot be silently missing.
 
 **Excluded from the browser** (the list the coverage test reads): everything in
 `SafetySettingsManager` and the security settings (PIN, lock), Screen Sharing itself
@@ -247,10 +250,11 @@ Wire contract:
 
 - `GET setup/api/settings` → `{"groups":[{"id","name","sections":[{"name","settings":[{"key",
   "label","description","kind","value", "min","max","step","unit" | "options":[{"value","label"}]}]}]}],
-  "can_revert": bool}`. Names and labels already translated.
+  "can_revert": bool}`. Names and labels already translated. A choice's values are its option
+  indexes (what the device's dropdown hands its callback). Rows hidden on this screen are left out.
 - `POST setup/api/settings` body `{"values": {"<key>": <int|bool>, ...}}`, at most 64 keys.
-  Every key must be a row; every value must match its kind (bool for toggle, integer in
-  [min, max] on the step for range, one of the option values for choice), else 400 naming the
+  Every key must be a row offered now; every value must match its kind (bool for toggle,
+  integer in [min, max] for range, an option index for choice), else 400 naming the
   key, and **nothing** is applied. Valid: on the UI thread, each value through its row's
   setter, in the order sent. Answer `{"values": {<key>: <value read back through get>}}`.
 - `POST setup/api/settings/revert`: puts back the values the last POST replaced (one deep,
@@ -303,16 +307,10 @@ validated.
   the screen server's housekeeping tick once that clears, and is dropped if the
   touchscreen editor opened meanwhile or the server stops.
 - Page layout and styling, within the existing screen page's look.
-- Phase 2 table: `include/web_setup_settings.h` (`web_settings()`, `excluded_settings()`). A row
-  names its page and its XML row (`row_file`, `row`) instead of copying the strings: label,
-  description, a slider's min/max/step and a dropdown's options are read from that XML row at
-  request time and translated with `lv_tr`, so they cannot drift from the touchscreen. Options
-  the device builds in C++ (language) come from the same function its dropdown calls. The
-  second coverage test therefore checks each row resolves in its XML (and that the page
-  includes the row's component), not a copied label. Rows outside `PersistedSettings` use their
-  config path as the key: `/dark_mode`, `/display/animations_enabled`, `/display/sleep_sec`,
-  `/language`, `/log_level`. Settings whose page row shows only in some states (sound on a
-  screen without a speaker, the clock face for the analog saver) are offered regardless.
+- Phase 2 wire keys: the setting's json path where it has one (`/display/sleep_sec`,
+  `/dark_mode`, `/log_level`); two rows that edit one setting share its key and only one is
+  shown at a time (dim / screensaver-after, the two automatic-update rows). The chamber light
+  override has no settings path and uses `capabilities/chamber_light`.
 
 ## Open
 

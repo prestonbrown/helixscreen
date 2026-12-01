@@ -60,6 +60,15 @@ void select_brightness_slider(lv_obj_t* root);
 /// Selects the stored dim timeout in row_display_dim and row_screensaver_after.
 void select_dim_rows(lv_obj_t* root);
 
+/// The dim-timeout option index those rows show for the stored timeout.
+int display_dim_index();
+/// What picking dim-timeout option @p index on either row does.
+void apply_display_dim_index(int index);
+/// The sleep-timeout option index row_display_sleep shows for the stored timeout.
+int display_sleep_index();
+/// What picking sleep-timeout option @p index does.
+void apply_display_sleep_index(int index);
+
 /// Selects the stored sleep timeout in row_display_sleep.
 void select_sleep_row(lv_obj_t* root);
 

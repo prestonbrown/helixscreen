@@ -94,16 +94,8 @@ void DisplaySettingsOverlay::register_callbacks() {
                  lv_slider_get_value(lv_event_get_current_target_obj(e)));
          }},
         {"on_ui_scale_changed", [](lv_event_t* e) { apply_ui_scale_pick(event_selected(e)); }},
-        {"on_dim_changed",
-         [](lv_event_t* e) {
-             DisplaySettingsManager::instance().set_display_dim_sec(
-                 DisplaySettingsManager::index_to_dim_seconds(event_selected(e)));
-         }},
-        {"on_sleep_changed",
-         [](lv_event_t* e) {
-             DisplaySettingsManager::instance().set_display_sleep_sec(
-                 DisplaySettingsManager::index_to_sleep_seconds(event_selected(e)));
-         }},
+        {"on_dim_changed", [](lv_event_t* e) { apply_display_dim_index(event_selected(e)); }},
+        {"on_sleep_changed", [](lv_event_t* e) { apply_display_sleep_index(event_selected(e)); }},
         {"on_sleep_while_printing_changed",
          [](lv_event_t* e) {
              DisplaySettingsManager::instance().set_sleep_while_printing(event_checked(e));
@@ -187,9 +179,29 @@ void select_brightness_slider(lv_obj_t* root) {
 }
 
 // Both rows edit the dim timeout; settings_dim_row_kind shows at most one of them.
+int display_dim_index() {
+    return DisplaySettingsManager::dim_seconds_to_index(
+        DisplaySettingsManager::instance().get_display_dim_sec());
+}
+
+void apply_display_dim_index(int index) {
+    DisplaySettingsManager::instance().set_display_dim_sec(
+        DisplaySettingsManager::index_to_dim_seconds(index));
+}
+
+int display_sleep_index() {
+    return DisplaySettingsManager::sleep_seconds_to_index(
+        DisplaySettingsManager::instance().get_display_sleep_sec());
+}
+
+void apply_display_sleep_index(int index) {
+    DisplaySettingsManager::instance().set_display_sleep_sec(
+        DisplaySettingsManager::index_to_sleep_seconds(index));
+}
+
 void select_dim_rows(lv_obj_t* root) {
     const int current_sec = DisplaySettingsManager::instance().get_display_dim_sec();
-    const int index = DisplaySettingsManager::dim_seconds_to_index(current_sec);
+    const int index = display_dim_index();
     for (const char* row_name : {"row_display_dim", "row_screensaver_after"}) {
         if (lv_obj_t* dropdown = row_dropdown(root, row_name)) {
             lv_dropdown_set_selected(dropdown, static_cast<uint32_t>(index));
@@ -201,7 +213,7 @@ void select_dim_rows(lv_obj_t* root) {
 void select_sleep_row(lv_obj_t* root) {
     if (lv_obj_t* dropdown = row_dropdown(root, "row_display_sleep")) {
         const int current_sec = DisplaySettingsManager::instance().get_display_sleep_sec();
-        const int index = DisplaySettingsManager::sleep_seconds_to_index(current_sec);
+        const int index = display_sleep_index();
         lv_dropdown_set_selected(dropdown, static_cast<uint32_t>(index));
         spdlog::debug("[{}] Sleep row at index {} ({}s)", kOwner, index, current_sec);
     }

@@ -9,67 +9,78 @@
 #include <map>
 #include <optional>
 #include <string>
-#include <utility>
 #include <vector>
-
-#include "hv/json.hpp" // JSON_HPP_OK: the endpoint builds and returns json by value
 
 /// Web Setup's settings API (docs/devel/plans/2026-11-30-web-setup-design.md,
 /// "Phase 2: every int/bool setting, generically").
+///
+/// What the browser shows is what the device's Settings pages declare: the
+/// groups, pages, order, labels, descriptions, kinds, slider bounds, dropdown
+/// options and visibility are read from `ui_xml/settings*.xml` at request time.
+/// C++ holds only what XML cannot say: for each row, the function its callback
+/// runs (and, for a row bound to no subject, how to read its value), and the rows
+/// kept off the browser with the reason.
 namespace helix::web_setup {
 
 enum class SettingKind { Toggle, Range, Choice };
 
-/**
- * @brief One setting the browser may read and change.
- *
- * What the screen shows for it (label, description, a slider's bounds, a
- * dropdown's options) is read from the settings page's own XML row at run time,
- * so the browser shows the touchscreen's words and nothing here can drift from
- * them. The value goes through the same public setter that row's callback calls.
- */
-struct WebSetting {
-    /// The setting's json path (relative to the printer's node for a per-printer
-    /// setting): the wire id.
-    const char* key;
-    /// "screen", "printer" or "helixscreen": the Settings hub group.
-    const char* group;
-    /// The settings page's component (`ui_xml/<page>.xml`); its title is the section.
-    const char* page;
-    /// The component holding the row: the page itself, or a row component it includes.
-    const char* row_file;
-    /// The row's `name=` in row_file.
-    const char* row;
-    SettingKind kind;
-    /// Range only: the unit shown after the value ("" when none).
-    const char* unit;
-    /// Choice only: the stored value of option @p index; null means the index itself.
-    int (*option_value)(int index);
-    /// Choice only: the options as C++ builds them for the device dropdown
-    /// ('\n'-separated); null means the row's `options` attribute.
-    const char* (*options)();
-    int (*get)();
-    void (*set)(int value);
+/// One setting row as a Settings page declares it, in hub order.
+struct XmlSettingRow {
+    std::string group;       ///< "screen", "printer", "helixscreen" (hub setting_group)
+    std::string group_title; ///< The hub group header's English title
+    std::string page;        ///< The page component (`ui_xml/<page>.xml`)
+    std::string section;     ///< The page's English title
+    std::string row;         ///< The row's name
+    SettingKind kind = SettingKind::Toggle;
+    std::string label;
+    std::string description;
+    /// The subject the row binds: a toggle's `subject`, a slider's `value_subject`,
+    /// a dropdown's `bind_selected`; "" when it binds none.
+    std::string subject;
+    std::string options;         ///< Dropdown options, '\n'-separated English keys
+    std::string options_subject; ///< Dropdown `bind_options` string subject, "" when none
+    std::string min, max, value_format;
+    /// The row is hidden while any of these lv_xml_expr expressions is nonzero
+    /// ("1" for a row hidden with nothing to show it).
+    std::vector<std::string> hidden_when;
 };
 
-/// A setting a manager persists that the browser may not change, and why.
-struct ExcludedSetting {
+/// A hub row and the Settings page it opens ("" for a page that is not a list of
+/// settings, such as the printer manager or plugins).
+struct HubPage {
+    const char* hub_row;
+    const char* page;
+};
+const std::vector<HubPage>& hub_pages();
+
+/// Every setting row on the hub's pages, in the hub's order, from the XML @p read
+/// returns for a component stem. Rows of a component that extends a setting row
+/// (display_sleep_row) take its view's attributes, `$prop`s resolved.
+std::vector<XmlSettingRow>
+scan_settings_rows(const std::function<std::optional<std::string>(const std::string& stem)>& read);
+
+/// What a browser change of one row runs: the same function its XML callback runs.
+struct SettingAction {
+    const char* row;
+    /// The setting's json path: the wire id.
     const char* key;
+    /// Called with what the callback receives: 0/1 for a toggle, the slider value,
+    /// the dropdown's selected index.
+    void (*set)(int value);
+    /// The value the row shows; null reads the row's bound subject.
+    int (*get)();
+};
+const std::vector<SettingAction>& setting_actions();
+
+/// A row, or a whole page, kept off the browser, and why.
+struct ExcludedRow {
+    const char* name; ///< A row name, or a page component for every row on it
     const char* reason;
 };
+const std::vector<ExcludedRow>& excluded_rows();
 
-/// Every web-editable setting, in page order.
-const std::vector<WebSetting>& web_settings();
-/// Every manager-table setting kept off the browser, each with its reason.
-const std::vector<ExcludedSetting>& excluded_settings();
-
-/// The attributes of the element named @p name in XML text @p xml, entities
-/// decoded; nullopt when no element carries that name.
-std::optional<std::map<std::string, std::string>> xml_named_attributes(const std::string& xml,
-                                                                       const std::string& name);
-/// The `title` of the first element carrying one at or after the element named
-/// @p name ("" when none): a settings group's header inside its setting_group.
-std::string xml_title_after(const std::string& xml, const std::string& name);
+/// The XML of a component stem as the app loads it (ui_xml/, then ui_xml/components/).
+std::optional<std::string> read_ui_xml(const std::string& stem);
 
 /// The largest number of values one POST may carry.
 inline constexpr size_t kMaxSettingValues = 64;
@@ -78,17 +89,20 @@ inline constexpr size_t kMaxSettingValues = 64;
  * @brief The settings routes, run on the UI thread (same handoff as the layout routes).
  *
  * All or nothing: every value of a POST is checked against its row before any
- * setter runs. One-deep revert of the values the last POST replaced.
+ * action runs. One-deep revert of the values the last POST replaced.
  */
 class SettingsEndpoint {
   public:
     struct Env {
-        /// The settings rows (web_settings() in the app).
-        const std::vector<WebSetting>* rows = nullptr;
-        /// The text of `ui_xml/<stem>.xml`, or nullopt when it cannot be read.
         std::function<std::optional<std::string>(const std::string& stem)> read_xml;
+        const std::vector<SettingAction>* actions = nullptr;
+        const std::vector<ExcludedRow>* excluded = nullptr;
         /// The screen's language for an English string (lv_tr in the app).
         std::function<std::string(const std::string&)> translate;
+        /// An lv_xml_expr expression's value, nullopt when it cannot be evaluated.
+        std::function<std::optional<int>(const std::string& expr)> evaluate;
+        std::function<std::optional<int>(const std::string& subject)> subject_int;
+        std::function<std::optional<std::string>(const std::string& subject)> subject_string;
     };
 
     explicit SettingsEndpoint(Env env);
@@ -99,24 +113,34 @@ class SettingsEndpoint {
     }
 
   private:
-    /// What the screen shows for one row, read from its XML.
-    struct Shown {
-        std::string label;
-        std::string description;
-        int min = 0, max = 0, step = 1;
-        std::vector<std::pair<int, std::string>> options; ///< value, English label
+    /// A row the browser is offered now: scanned, acted on, not excluded, not hidden.
+    struct Offered {
+        XmlSettingRow xml;
+        const SettingAction* action;
+        std::vector<std::string> options; ///< Choice: English option keys
+        int min = 0, max = 0;
     };
-    std::optional<Shown> shown(const WebSetting& row);
-    const WebSetting* find(const std::string& key) const;
+    std::vector<Offered> offered();
+    int read(const Offered& o) const;
     SetupReply get_settings();
     SetupReply apply(const std::string& body);
     SetupReply revert();
-    /// Set @p values in order, each through its row's setter; answer them read back.
-    SetupReply set_values(const std::vector<std::pair<const WebSetting*, int>>& values);
+    struct Change {
+        std::string key;
+        const SettingAction* action;
+        SettingKind kind;
+        int value;
+        std::string subject;
+    };
+    SetupReply run(const std::vector<Change>& changes);
 
     Env env_;
     /// Values the last POST replaced, in the order it set them.
-    std::vector<std::pair<const WebSetting*, int>> revert_;
+    std::vector<Change> revert_;
 };
+
+/// The endpoint's Env in the app: files from the asset root, lv_tr, the XML
+/// engine's expression evaluator and global subjects. UI thread.
+SettingsEndpoint::Env app_settings_env();
 
 } // namespace helix::web_setup

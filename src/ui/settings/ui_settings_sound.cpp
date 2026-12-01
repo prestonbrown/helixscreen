@@ -40,11 +40,7 @@ void SoundSettingsOverlay::register_callbacks() {
          [](lv_event_t* e) {
              get_sound_settings_overlay().handle_volume_changed(event_slider_value(e));
          }},
-        {"on_volume_commit",
-         [](lv_event_t* e) {
-             AudioSettingsManager::instance().set_volume(event_slider_value(e));
-             SoundManager::instance().play_test_beep();
-         }},
+        {"on_volume_commit", [](lv_event_t* e) { commit_volume(event_slider_value(e)); }},
         {"on_ui_sounds_changed",
          [](lv_event_t* e) {
              AudioSettingsManager::instance().set_ui_sounds_enabled(event_checked(e));
@@ -168,11 +164,20 @@ void SoundSettingsOverlay::handle_audio_device_changed(int index) {
     }
 }
 
-void SoundSettingsOverlay::handle_sounds_changed(bool enabled) {
+void apply_sounds_enabled(bool enabled) {
     AudioSettingsManager::instance().set_sounds_enabled(enabled);
     if (enabled) {
         SoundManager::instance().play_test_beep();
     }
+}
+
+void commit_volume(int volume) {
+    AudioSettingsManager::instance().set_volume(volume);
+    SoundManager::instance().play_test_beep();
+}
+
+void SoundSettingsOverlay::handle_sounds_changed(bool enabled) {
+    apply_sounds_enabled(enabled);
 }
 
 void SoundSettingsOverlay::handle_volume_changed(int value) {

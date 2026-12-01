@@ -4,12 +4,20 @@
 #include "web_setup_settings.h"
 
 #include "ui_settings_appearance.h"
+#include "ui_settings_display.h"
+#include "ui_settings_hardware.h"
 #include "ui_settings_printing.h"
+#include "ui_settings_sound.h"
 #include "ui_settings_touch.h"
+#include "ui_settings_updates.h"
 
 #include "audio_settings_manager.h"
+#include "core/data_root_resolver.h"
 #include "core/text_io.h"
 #include "display_settings_manager.h"
+#include "helix-xml/src/libs/expat/expat.h"
+#include "helix-xml/src/xml/lv_xml.h"
+#include "helix-xml/src/xml/lv_xml_expr.h"
 #include "input_settings_manager.h"
 #include "json_utils.h"
 #include "settings_manager.h"
@@ -18,11 +26,19 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
-#include <cstring>
+#include <fstream>
+#include <iterator>
+#include <memory>
+
+#include "hv/json.hpp"
 
 namespace helix::web_setup {
 
 namespace {
+
+// ---------------------------------------------------------------------------
+// The C++ half: what each row's callback runs, and what stays off the browser
+// ---------------------------------------------------------------------------
 
 DisplaySettingsManager& display() {
     return DisplaySettingsManager::instance();
@@ -40,260 +56,437 @@ SystemSettingsManager& system_settings() {
     return SystemSettingsManager::instance();
 }
 
-constexpr const char* kDisplayPage = "settings_display_overlay";
-constexpr const char* kAppearancePage = "settings_appearance_overlay";
-constexpr const char* kTouchPage = "settings_touch_overlay";
-constexpr const char* kSoundPage = "settings_sound_overlay";
-constexpr const char* kPrintingPage = "settings_printing_overlay";
-constexpr const char* kLanguagePage = "settings_language_time_overlay";
-constexpr const char* kSystemPage = "settings_system_overlay";
-/// The Settings hub, whose group headers name the groups.
-constexpr const char* kHubPage = "settings_panel";
-
-using K = SettingKind;
-
-/// Each set calls what that row's callback on the settings page calls.
-const std::vector<WebSetting> kRows = {
-    // Screen: Display
-    {"/brightness", "screen", kDisplayPage, "display_brightness_row", "row_brightness", K::Range,
-     "%", nullptr, nullptr, [] { return display().get_brightness(); },
-     [](int v) { display().set_brightness(v); }},
-    {"/display/sleep_sec", "screen", kDisplayPage, "display_sleep_row", "row_display_sleep",
-     K::Choice, "", &DisplaySettingsManager::index_to_sleep_seconds, nullptr,
-     [] { return display().get_display_sleep_sec(); },
-     [](int v) { display().set_display_sleep_sec(v); }},
-    {"/display/screensaver_clock_face", "screen", kDisplayPage, kDisplayPage,
-     "row_screensaver_clock_face", K::Choice, "", nullptr, nullptr,
-     [] { return display().get_screensaver_clock_face(); },
-     [](int v) { display().set_screensaver_clock_face(v); }},
-    {"/display/screensaver_print_progress", "screen", kDisplayPage, kDisplayPage,
-     "row_screensaver_print_progress", K::Toggle, "", nullptr, nullptr,
-     [] { return static_cast<int>(display().get_screensaver_print_progress()); },
-     [](int v) { display().set_screensaver_print_progress(v != 0); }},
-    {"/display/sleep_while_printing", "screen", kDisplayPage, kDisplayPage,
-     "row_sleep_while_printing", K::Toggle, "", nullptr, nullptr,
-     [] { return static_cast<int>(display().get_sleep_while_printing()); },
-     [](int v) { display().set_sleep_while_printing(v != 0); }},
-    // Screen: Appearance
-    {"/dark_mode", "screen", kAppearancePage, kAppearancePage, "row_dark_mode", K::Toggle, "",
-     nullptr, nullptr, [] { return static_cast<int>(display().get_dark_mode()); },
-     [](int v) { settings::apply_dark_mode(v != 0); }},
-    {"/display/glass_effects", "screen", kAppearancePage, kAppearancePage, "row_glass_effects",
-     K::Toggle, "", nullptr, nullptr,
-     [] { return static_cast<int>(display().get_glass_effects()); },
-     [](int v) { display().set_glass_effects(v != 0); }},
-    {"/display/animations_enabled", "screen", kAppearancePage, kAppearancePage, "row_animations",
-     K::Toggle, "", nullptr, nullptr,
-     [] { return static_cast<int>(display().get_animations_enabled()); },
-     [](int v) { display().set_animations_enabled(v != 0); }},
-    {"/appearance/show_widget_labels", "screen", kAppearancePage, kAppearancePage,
-     "row_widget_labels", K::Toggle, "", nullptr, nullptr,
-     [] { return static_cast<int>(printer().get_show_widget_labels()); },
-     [](int v) { printer().set_show_widget_labels(v != 0); }},
-    {"/display/speed_flow_physical_units", "screen", kAppearancePage, kAppearancePage,
-     "row_speed_flow_units", K::Toggle, "", nullptr, nullptr,
-     [] { return static_cast<int>(display().get_speed_flow_physical_units()); },
-     [](int v) { display().set_speed_flow_physical_units(v != 0); }},
-    {"/display/temp_unit", "screen", kAppearancePage, kAppearancePage, "row_temp_unit", K::Choice,
-     "", nullptr, nullptr, [] { return static_cast<int>(display().get_temp_unit()); },
-     [](int v) { display().set_temp_unit(static_cast<units::TempUnit>(v)); }},
-    {"appearance/tool_number_style", "screen", kAppearancePage, kAppearancePage,
-     "row_tool_number_style", K::Choice, "", nullptr, nullptr,
-     [] { return static_cast<int>(printer().get_tool_number_style_setting()); },
-     [](int v) {
-         printer().set_tool_number_style_setting(static_cast<ui::ToolNumberStyleSetting>(v));
-     }},
-    {"/display/bed_mesh_render_mode", "screen", kAppearancePage, kAppearancePage,
-     "row_bed_mesh_mode", K::Choice, "", nullptr, nullptr,
-     [] { return display().get_bed_mesh_render_mode(); },
-     [](int v) { display().set_bed_mesh_render_mode(v); }},
-    // Screen: Touch & Input
-    {"/input/debug_touches", "screen", kTouchPage, kTouchPage, "row_debug_touches", K::Toggle, "",
-     nullptr, nullptr, [] { return static_cast<int>(input().get_debug_touches()); },
-     [](int v) { input().set_debug_touches(v != 0); }},
-    {"/input/scroll_limit", "screen", kTouchPage, kTouchPage, "row_scroll_limit", K::Range, "px",
-     nullptr, nullptr, [] { return input().get_scroll_limit(); },
-     [](int v) { input().set_scroll_limit(v); }},
-    {"/input/long_press_time", "screen", kTouchPage, kTouchPage, "row_long_press_time", K::Range,
-     "ms", nullptr, nullptr, [] { return input().get_long_press_time(); },
-     [](int v) { input().set_long_press_time(v); }},
-    {"/input/home_edit_mode_enabled", "screen", kTouchPage, kTouchPage, "row_home_edit_mode",
-     K::Toggle, "", nullptr, nullptr,
-     [] { return static_cast<int>(input().get_home_edit_mode_enabled()); },
-     [](int v) { input().set_home_edit_mode_enabled(v != 0); }},
-    {"/input/keypad_layout", "screen", kTouchPage, kTouchPage, "row_keypad_layout", K::Choice, "",
-     nullptr, nullptr, [] { return static_cast<int>(input().get_keypad_layout()); },
-     [](int v) { input().set_keypad_layout(static_cast<KeypadLayout>(v)); }},
-    {"/display/hide_keyboard_with_hardware", "screen", kTouchPage, kTouchPage,
-     "row_hide_keyboard_with_hardware", K::Toggle, "", nullptr, nullptr,
-     [] { return static_cast<int>(display().get_hide_keyboard_with_hardware()); },
-     [](int v) { display().set_hide_keyboard_with_hardware(v != 0); }},
-    {"/display/page_scroll_buttons", "screen", kTouchPage, kTouchPage, "row_page_scroll_buttons",
-     K::Toggle, "", nullptr, nullptr,
-     [] { return static_cast<int>(display().get_page_scroll_buttons()); },
-     [](int v) { settings::apply_page_scroll_buttons(v != 0); }},
-    // Screen: Sound
-    {"/sounds_enabled", "screen", kSoundPage, kSoundPage, "row_sounds", K::Toggle, "", nullptr,
-     nullptr, [] { return static_cast<int>(audio().get_sounds_enabled()); },
-     [](int v) { audio().set_sounds_enabled(v != 0); }},
-    {"/sounds/volume", "screen", kSoundPage, kSoundPage, "row_volume", K::Range, "%", nullptr,
-     nullptr, [] { return audio().get_volume(); }, [](int v) { audio().set_volume(v); }},
-    {"/ui_sounds_enabled", "screen", kSoundPage, kSoundPage, "row_ui_sounds", K::Toggle, "",
-     nullptr, nullptr, [] { return static_cast<int>(audio().get_ui_sounds_enabled()); },
-     [](int v) { audio().set_ui_sounds_enabled(v != 0); }},
-    // Printer: Printing
-    {"enclosure_style", "printer", kPrintingPage, kPrintingPage, "row_enclosure_style", K::Choice,
-     "", nullptr, nullptr, [] { return static_cast<int>(printer().get_enclosure_style()); },
-     [](int v) { printer().set_enclosure_style(static_cast<bed_drying::EnclosureStyle>(v)); }},
-    {"filament/auto_cooldown", "printer", kPrintingPage, kPrintingPage,
-     "row_filament_auto_cooldown", K::Toggle, "", nullptr, nullptr,
-     [] { return static_cast<int>(printer().get_filament_auto_cooldown()); },
-     [](int v) { settings::apply_filament_auto_cooldown(v != 0); }},
-    {"filament/auto_open_editor", "printer", kPrintingPage, kPrintingPage,
-     "row_filament_auto_open_editor", K::Toggle, "", nullptr, nullptr,
-     [] { return static_cast<int>(printer().get_filament_auto_open_editor()); },
-     [](int v) { printer().set_filament_auto_open_editor(v != 0); }},
-    {"filament/presets_heat_bed_and_chamber", "printer", kPrintingPage, kPrintingPage,
-     "row_material_presets_heat_bed_and_chamber", K::Toggle, "", nullptr, nullptr,
-     [] { return static_cast<int>(printer().get_material_presets_heat_bed_and_chamber()); },
-     [](int v) { printer().set_material_presets_heat_bed_and_chamber(v != 0); }},
-    {"ams/number_lanes_from_zero", "printer", kPrintingPage, kPrintingPage,
-     "row_number_lanes_from_zero", K::Toggle, "", nullptr, nullptr,
-     [] { return static_cast<int>(printer().get_number_lanes_from_zero()); },
-     [](int v) { printer().set_number_lanes_from_zero(v != 0); }},
-    // HelixScreen: Language & Time
-    {"/language", "helixscreen", kLanguagePage, kLanguagePage, "row_language", K::Choice, "",
-     nullptr, &SystemSettingsManager::get_language_options,
-     [] { return system_settings().get_language_index(); },
-     [](int v) { system_settings().set_language_by_index(v); }},
-    {"/display/time_format", "helixscreen", kLanguagePage, kLanguagePage, "row_time_format",
-     K::Choice, "", nullptr, nullptr, [] { return static_cast<int>(display().get_time_format()); },
-     [](int v) { display().set_time_format(static_cast<TimeFormat>(v)); }},
-    {"/display/date_format", "helixscreen", kLanguagePage, kLanguagePage, "row_date_format",
-     K::Choice, "", nullptr, nullptr, [] { return static_cast<int>(display().get_date_format()); },
-     [](int v) { display().set_date_format(static_cast<DateFormat>(v)); }},
-    // HelixScreen: System
-    {"/log_level", "helixscreen", kSystemPage, kSystemPage, "row_log_level", K::Choice, "", nullptr,
-     nullptr, [] { return system_settings().get_log_level_index(); },
-     [](int v) { system_settings().set_log_level_by_index(v); }},
+/// Each `set` is what that row's XML callback runs, with the callback's own value.
+const std::vector<SettingAction> kActions = {
+    // Display
+    {"row_brightness", "/brightness", [](int v) { display().set_brightness(v); }, nullptr},
+    {"row_display_dim", "/display/dim_sec", [](int i) { settings::apply_display_dim_index(i); },
+     [] { return settings::display_dim_index(); }},
+    {"row_screensaver_after", "/display/dim_sec",
+     [](int i) { settings::apply_display_dim_index(i); },
+     [] { return settings::display_dim_index(); }},
+    {"row_display_sleep", "/display/sleep_sec",
+     [](int i) { settings::apply_display_sleep_index(i); },
+     [] { return settings::display_sleep_index(); }},
+    {"row_screensaver_clock_face", "/display/screensaver_clock_face",
+     [](int v) { display().set_screensaver_clock_face(v); }, nullptr},
+    {"row_screensaver_print_progress", "/display/screensaver_print_progress",
+     [](int v) { display().set_screensaver_print_progress(v != 0); }, nullptr},
+    {"row_sleep_while_printing", "/display/sleep_while_printing",
+     [](int v) { display().set_sleep_while_printing(v != 0); }, nullptr},
+    // Appearance
+    {"row_dark_mode", "/dark_mode", [](int v) { settings::apply_dark_mode(v != 0); }, nullptr},
+    {"row_glass_effects", "/display/glass_effects",
+     [](int v) { display().set_glass_effects(v != 0); }, nullptr},
+    {"row_animations", "/display/animations_enabled",
+     [](int v) { display().set_animations_enabled(v != 0); }, nullptr},
+    {"row_widget_labels", "/appearance/show_widget_labels",
+     [](int v) { printer().set_show_widget_labels(v != 0); }, nullptr},
+    {"row_speed_flow_units", "/display/speed_flow_physical_units",
+     [](int v) { display().set_speed_flow_physical_units(v != 0); }, nullptr},
+    {"row_temp_unit", "/display/temp_unit",
+     [](int i) { display().set_temp_unit(static_cast<units::TempUnit>(i)); }, nullptr},
+    {"row_tool_number_style", "appearance/tool_number_style",
+     [](int i) {
+         printer().set_tool_number_style_setting(static_cast<ui::ToolNumberStyleSetting>(i));
+     },
+     nullptr},
+    {"row_bed_mesh_mode", "/display/bed_mesh_render_mode",
+     [](int i) { display().set_bed_mesh_render_mode(i); }, nullptr},
+    // Touch & Input
+    {"row_debug_touches", "/input/debug_touches", [](int v) { input().set_debug_touches(v != 0); },
+     nullptr},
+    {"row_scroll_limit", "/input/scroll_limit", [](int v) { input().set_scroll_limit(v); },
+     nullptr},
+    {"row_long_press_time", "/input/long_press_time", [](int v) { input().set_long_press_time(v); },
+     nullptr},
+    {"row_home_edit_mode", "/input/home_edit_mode_enabled",
+     [](int v) { input().set_home_edit_mode_enabled(v != 0); }, nullptr},
+    {"row_keypad_layout", "/input/keypad_layout",
+     [](int i) { input().set_keypad_layout(static_cast<KeypadLayout>(i)); }, nullptr},
+    {"row_system_keyboard", "/display/use_system_keyboard",
+     [](int v) { display().set_use_system_keyboard(v != 0); }, nullptr},
+    {"row_hide_keyboard_with_hardware", "/display/hide_keyboard_with_hardware",
+     [](int v) { display().set_hide_keyboard_with_hardware(v != 0); }, nullptr},
+    {"row_keep_navbar", "/display/keep_navbar_visible",
+     [](int v) { display().set_keep_navbar_visible(v != 0); }, nullptr},
+    {"row_page_scroll_buttons", "/display/page_scroll_buttons",
+     [](int v) { settings::apply_page_scroll_buttons(v != 0); }, nullptr},
+    // Sound
+    {"row_sounds", "/sounds_enabled", [](int v) { settings::apply_sounds_enabled(v != 0); },
+     nullptr},
+    {"row_volume", "/sounds/volume", [](int v) { settings::commit_volume(v); }, nullptr},
+    {"row_ui_sounds", "/ui_sounds_enabled", [](int v) { audio().set_ui_sounds_enabled(v != 0); },
+     nullptr},
+    // Printing
+    {"row_enclosure_style", "enclosure_style",
+     [](int i) { printer().set_enclosure_style(static_cast<bed_drying::EnclosureStyle>(i)); },
+     nullptr},
+    {"row_filament_auto_cooldown", "filament/auto_cooldown",
+     [](int v) { settings::apply_filament_auto_cooldown(v != 0); }, nullptr},
+    {"row_filament_auto_open_editor", "filament/auto_open_editor",
+     [](int v) { printer().set_filament_auto_open_editor(v != 0); }, nullptr},
+    {"row_material_presets_heat_bed_and_chamber", "filament/presets_heat_bed_and_chamber",
+     [](int v) { printer().set_material_presets_heat_bed_and_chamber(v != 0); }, nullptr},
+    {"row_number_lanes_from_zero", "ams/number_lanes_from_zero",
+     [](int v) { printer().set_number_lanes_from_zero(v != 0); }, nullptr},
+    // Devices
+    {"row_chamber_light_fitted", "capabilities/chamber_light",
+     [](int v) { settings::set_chamber_light_fitted(v != 0); }, nullptr},
+    // Language & Time
+    {"row_time_format", "/display/time_format",
+     [](int i) { display().set_time_format(static_cast<TimeFormat>(i)); }, nullptr},
+    {"row_date_format", "/display/date_format",
+     [](int i) { display().set_date_format(static_cast<DateFormat>(i)); }, nullptr},
+    // System
+    {"row_log_level", "/log_level", [](int i) { system_settings().set_log_level_by_index(i); },
+     nullptr},
+    // Updates
+    {"row_auto_update_mode", "/update/auto_mode",
+     [](int i) { settings::apply_auto_update_mode(i); }, nullptr},
+    {"row_auto_update_mode_overnight", "/update/auto_mode",
+     [](int i) { settings::apply_auto_update_mode(i); }, nullptr},
 };
 
-constexpr const char* kNotOnSettings =
-    "not on a Settings page: set where it is used (its own panel or modal)";
-constexpr const char* kSafety = "Safety & Alerts: never changed from a browser";
-constexpr const char* kSharing = "Screen Sharing: turning it off would cut off the browser";
-constexpr const char* kAndroid = "Android only";
-constexpr const char* kRestart = "needs a restart to apply";
+constexpr const char* kRestart = "needs a restart: the screen asks to restart after it";
+constexpr const char* kSafety = "safety setting: never changed from a browser";
+constexpr const char* kCppOptions =
+    "its options are filled in C++, so the browser cannot read them from the page";
 
-const std::vector<ExcludedSetting> kExcluded = {
-    // DisplaySettingsManager
-    {"/display/use_system_keyboard", kAndroid},
-    {"/display/keep_navbar_visible", kAndroid},
-    {"/display/print_status_show_camera", kNotOnSettings},
-    {"/display/gcode_render_mode",
-     "its options depend on the build's 3D support and are rewritten in C++"},
-    // InputSettingsManager
-    {"/input/scroll_throw", kNotOnSettings},
-    {"/input/scroll_guard", kRestart},
-    // SystemSettingsManager
-    {"/update/channel", "update channel: chosen on the screen, with its warnings"},
-    {"/telemetry_enabled", "privacy opt-in: chosen on the screen, with its explanation"},
-    {"/wifi_enabled", "Wi-Fi: one bad change cuts off the browser making it"},
-    {"/update/auto_mode", "the Updates page offers two or three options by platform"},
-    // AudioSettingsManager
-    {"/completion_alert", kSafety},
-    // SettingsManager
-    {"z_movement_style", kNotOnSettings},
-    {"filament/extrude_speed", kNotOnSettings},
-    {"filament/extrude_length_0", kNotOnSettings},
-    {"filament/extrude_length_1", kNotOnSettings},
-    {"filament/extrude_length_2", kNotOnSettings},
-    {"motion/jog_speed_xy", kNotOnSettings},
-    {"motion/jog_speed_z", kNotOnSettings},
-    {"motion/show_actual_position", kNotOnSettings},
-    {"motion/bed_map_clearance", kNotOnSettings},
-    {"motion/layout", kNotOnSettings},
-    {"ams/eject_distance", kNotOnSettings},
-    {"ams/eject_velocity", kNotOnSettings},
-    {"appearance/toolhead_style", "its options are built at run time from the printer's heads"},
-    {"/printers/show_printer_switcher", kNotOnSettings},
-    {"filament/auto_color_map", kNotOnSettings},
-    {"ams/unload_after_print", kNotOnSettings},
-    {"ams/end_of_print_unload_tools", kNotOnSettings},
-    {"nozzle/high_flow_heads", kNotOnSettings},
-    {"nozzle/flow_set_heads", kNotOnSettings},
-    {"ams/always_show_bypass_spool", kNotOnSettings},
-    {"ams/keep_spool_info_on_eject", kNotOnSettings},
-    {"ams/tag_links_spoolman", kNotOnSettings},
-    {"ams/force_bypass_controls", kNotOnSettings},
-    {"/console/filter_temps", kNotOnSettings},
-    {"/console/filter_firmware_noise", kNotOnSettings},
-    {"/detection/enabled", kSafety},
-    {"/detection/pause_on_detect", kSafety},
-    {"detection/policy_u1", kNotOnSettings},
-    {"z_offset/save_mode", kNotOnSettings},
-    {"belt_tension/layout", kNotOnSettings},
-    {"temp_graph/show_mcu", kNotOnSettings},
-    {"temp_graph/show_host", kNotOnSettings},
-    {"temp_graph/show_drivers", kNotOnSettings},
-    {"/host_terminal/enabled", "host shell access: turned on at the screen, never remotely"},
-    {"/host_terminal/warning_seen", kNotOnSettings},
-    // SafetySettingsManager
-    {"/safety/estop_require_confirmation", kSafety},
-    {"/safety/cancel_escalation_enabled", kSafety},
-    {"/safety/macro_require_confirmation", kSafety},
-    {"/safety/allow_cold_extrude", kSafety},
-    {"/safety/tool_change_require_confirmation", kSafety},
-    {"/safety/motors_off_require_confirmation", kSafety},
-    {"/safety/power_require_confirmation", kSafety},
-    {"/safety/power_target", kSafety},
-    // RemoteScreenSettingsManager
-    {"remote_screen/enabled", kSharing},
-    {"remote_screen/control", kSharing},
-    {"remote_screen/webcam", kSharing},
+const std::vector<ExcludedRow> kExcluded = {
+    {"settings_safety_overlay", kSafety},
+    {"row_display_rotation", kRestart},
+    {"row_ui_scale", kRestart},
+    {"row_scroll_guard", kRestart},
+    {"row_allow_cold_extrude", kSafety},
+    {"row_tool_change_confirm", kSafety},
+    {"row_nozzle_offset_cal", "a macro choice, from the printer's macro list (phase 3)"},
+    {"row_screensaver", kCppOptions},
+    {"row_toolhead_style", kCppOptions},
+    {"row_gcode_mode", kCppOptions},
+    {"row_sound_theme", kCppOptions},
+    {"row_audio_device", kCppOptions},
+    {"row_language", kCppOptions},
+    {"row_timezone", kCppOptions},
 };
 
-std::string decode_entities(const std::string& s) {
-    std::string out;
-    out.reserve(s.size());
-    for (size_t i = 0; i < s.size(); ++i) {
-        if (s[i] != '&') {
-            out += s[i];
+const std::vector<HubPage> kHubPages = {
+    {"row_display", "settings_display_overlay"},
+    {"row_appearance", "settings_appearance_overlay"},
+    {"row_touch_input", "settings_touch_overlay"},
+    {"row_sound", "settings_sound_overlay"},
+    {"row_printer", ""}, // the printer manager
+    {"row_printing", "settings_printing_overlay"},
+    {"row_devices", "settings_hardware_overlay"},
+    {"row_safety", "settings_safety_overlay"},
+    {"row_connection", "settings_connection_overlay"},
+    {"row_language_time", "settings_language_time_overlay"},
+    {"row_system", "settings_system_overlay"},
+    {"row_updates", "settings_updates_overlay"},
+    {"row_plugins", ""}, // the plugins list
+    {"row_help", "settings_help_overlay"},
+};
+
+constexpr const char* kHub = "settings_panel";
+
+// ---------------------------------------------------------------------------
+// The XML half: a page parsed into a small tree with expat
+// ---------------------------------------------------------------------------
+
+struct Node {
+    std::string tag;
+    std::map<std::string, std::string> attrs;
+    int parent = -1;
+    std::vector<int> children;
+};
+
+struct Tree {
+    std::vector<Node> nodes;
+    std::vector<int> stack;
+};
+
+void on_start(void* user, const char* tag, const char** atts) {
+    auto* tree = static_cast<Tree*>(user);
+    Node n;
+    n.tag = tag;
+    n.parent = tree->stack.empty() ? -1 : tree->stack.back();
+    for (size_t i = 0; atts[i] && atts[i + 1]; i += 2) {
+        n.attrs[atts[i]] = atts[i + 1];
+    }
+    const int id = static_cast<int>(tree->nodes.size());
+    if (n.parent >= 0) {
+        tree->nodes[static_cast<size_t>(n.parent)].children.push_back(id);
+    }
+    tree->nodes.push_back(std::move(n));
+    tree->stack.push_back(id);
+}
+
+void on_end(void* user, const char*) {
+    auto* tree = static_cast<Tree*>(user);
+    if (!tree->stack.empty()) {
+        tree->stack.pop_back();
+    }
+}
+
+std::optional<Tree> parse(const std::string& xml) {
+    Tree tree;
+    std::unique_ptr<XML_ParserStruct, decltype(&XML_ParserFree)> parser(XML_ParserCreate(nullptr),
+                                                                        &XML_ParserFree);
+    if (!parser) {
+        return std::nullopt;
+    }
+    XML_SetUserData(parser.get(), &tree);
+    XML_SetElementHandler(parser.get(), on_start, on_end);
+    if (XML_Parse(parser.get(), xml.data(), static_cast<int>(xml.size()), 1) == XML_STATUS_ERROR) {
+        return std::nullopt;
+    }
+    return tree;
+}
+
+std::string attr(const Node& n, const char* key) {
+    const auto it = n.attrs.find(key);
+    return it == n.attrs.end() ? std::string() : it->second;
+}
+
+/// The row kinds the settings pages use, by the component a row is or extends.
+std::optional<SettingKind> kind_of(const std::string& tag) {
+    if (tag == "setting_toggle_row") {
+        return SettingKind::Toggle;
+    }
+    if (tag == "setting_slider_row") {
+        return SettingKind::Range;
+    }
+    if (tag == "setting_dropdown_row") {
+        return SettingKind::Choice;
+    }
+    return std::nullopt;
+}
+
+/// The hide conditions a node's own children bind on it, as lv_xml_expr text.
+std::vector<std::string> hide_conditions(const Tree& tree, const Node& n) {
+    std::vector<std::string> out;
+    bool bound = false;
+    for (int c : n.children) {
+        const Node& b = tree.nodes[static_cast<size_t>(c)];
+        if (b.tag.rfind("bind_flag_if", 0) != 0 || attr(b, "flag") != "hidden") {
             continue;
         }
-        const size_t semi = s.find(';', i);
-        if (semi == std::string::npos) {
-            out += s[i];
-            continue;
-        }
-        const std::string ent = s.substr(i + 1, semi - i - 1);
-        if (ent == "amp") {
-            out += '&';
-        } else if (ent == "lt") {
-            out += '<';
-        } else if (ent == "gt") {
-            out += '>';
-        } else if (ent == "quot") {
-            out += '"';
-        } else if (ent == "apos") {
-            out += '\'';
-        } else if (!ent.empty() && ent[0] == '#') {
-            const auto cp = ent.size() > 1 && (ent[1] == 'x' || ent[1] == 'X')
-                                ? text_io::parse_int<unsigned>(ent.substr(2), 16)
-                                : text_io::parse_int<unsigned>(ent.substr(1));
-            if (!cp || *cp >= 0x80) {
-                out += s.substr(i, semi - i + 1); // only ASCII is ever escaped in our XML
-                i = semi;
+        std::string expr;
+        if (b.tag == "bind_flag_if") {
+            expr = attr(b, "cond");
+        } else {
+            static const std::map<std::string, const char*> kOps = {
+                {"bind_flag_if_eq", "eq"}, {"bind_flag_if_not_eq", "ne"},
+                {"bind_flag_if_gt", "gt"}, {"bind_flag_if_ge", "ge"},
+                {"bind_flag_if_lt", "lt"}, {"bind_flag_if_le", "le"}};
+            const auto op = kOps.find(b.tag);
+            if (op == kOps.end()) {
                 continue;
             }
-            out += static_cast<char>(*cp);
-        } else {
-            out += s.substr(i, semi - i + 1);
+            expr = attr(b, "subject") + " " + op->second + " " + attr(b, "ref_value");
         }
-        i = semi;
+        if (expr.empty()) {
+            continue;
+        }
+        bound = true;
+        out.push_back(attr(b, "invert") == "true" ? "not (" + expr + ")" : "(" + expr + ")");
+    }
+    // A static hidden with no binding to show it is hidden for good.
+    if (!bound && attr(n, "hidden") == "true") {
+        out.push_back("1");
     }
     return out;
 }
+
+/// A component's view, with its props' defaults, when it extends a setting row.
+struct RowComponent {
+    Tree tree;
+    int view = -1;
+    SettingKind kind;
+    std::map<std::string, std::string> defaults;
+};
+
+std::string resolve(const std::string& value, const std::map<std::string, std::string>& instance,
+                    const std::map<std::string, std::string>& defaults) {
+    if (value.empty() || value[0] != '$') {
+        return value;
+    }
+    const std::string prop = value.substr(1);
+    if (const auto it = instance.find(prop); it != instance.end()) {
+        return it->second;
+    }
+    const auto it = defaults.find(prop);
+    return it == defaults.end() ? std::string() : it->second;
+}
+
+/// Engine elements and bindings are never a component file; anything else may be.
+bool might_be_component(const std::string& tag) {
+    for (const char* prefix : {"lv_", "bind_", "style", "event_cb", "setting_", "overlay_"}) {
+        if (tag.rfind(prefix, 0) == 0) {
+            return false;
+        }
+    }
+    return tag.find('_') != std::string::npos;
+}
+
+void fill_row(XmlSettingRow& row, SettingKind kind,
+              const std::function<std::string(const char*)>& get) {
+    row.kind = kind;
+    row.label = get("label");
+    row.description = get("description");
+    row.min = get("min");
+    row.max = get("max");
+    row.value_format = get("value_format");
+    row.options = get("options_tag");
+    if (row.options.empty()) {
+        row.options = get("options");
+    }
+    row.options_subject = get("bind_options");
+    row.subject = kind == SettingKind::Toggle  ? get("subject")
+                  : kind == SettingKind::Range ? get("value_subject")
+                                               : get("bind_selected");
+}
+
+} // namespace
+
+const std::vector<HubPage>& hub_pages() {
+    return kHubPages;
+}
+
+const std::vector<SettingAction>& setting_actions() {
+    return kActions;
+}
+
+const std::vector<ExcludedRow>& excluded_rows() {
+    return kExcluded;
+}
+
+std::vector<XmlSettingRow>
+scan_settings_rows(const std::function<std::optional<std::string>(const std::string& stem)>& read) {
+    std::vector<XmlSettingRow> rows;
+    const auto hub_xml = read(kHub);
+    const auto hub = hub_xml ? parse(*hub_xml) : std::nullopt;
+    if (!hub) {
+        spdlog::warn("[WebSetup] Settings hub XML unreadable");
+        return rows;
+    }
+    std::map<std::string, std::optional<RowComponent>> components;
+    auto component = [&](const std::string& tag) -> const RowComponent* {
+        auto it = components.find(tag);
+        if (it == components.end()) {
+            std::optional<RowComponent> found;
+            if (const auto xml = read(tag)) {
+                if (auto tree = parse(*xml)) {
+                    RowComponent rc{std::move(*tree), -1, SettingKind::Toggle, {}};
+                    for (size_t i = 0; i < rc.tree.nodes.size(); ++i) {
+                        const Node& n = rc.tree.nodes[i];
+                        if (n.tag == "prop") {
+                            rc.defaults[attr(n, "name")] = attr(n, "default");
+                        } else if (n.tag == "view" && rc.view < 0) {
+                            rc.view = static_cast<int>(i);
+                        }
+                    }
+                    if (rc.view >= 0) {
+                        const auto kind =
+                            kind_of(attr(rc.tree.nodes[static_cast<size_t>(rc.view)], "extends"));
+                        if (kind) {
+                            rc.kind = *kind;
+                            found = std::move(rc);
+                        }
+                    }
+                }
+            }
+            it = components.emplace(tag, std::move(found)).first;
+        }
+        return it->second ? &*it->second : nullptr;
+    };
+
+    for (const Node& hub_node : hub->nodes) {
+        if (hub_node.tag != "setting_action_row") {
+            continue;
+        }
+        const std::string hub_row = attr(hub_node, "name");
+        const auto page_it = std::find_if(kHubPages.begin(), kHubPages.end(),
+                                          [&](const HubPage& p) { return hub_row == p.hub_row; });
+        if (page_it == kHubPages.end() || page_it->page[0] == '\0') {
+            continue;
+        }
+        // The hub's setting_group around this row, and its header's title.
+        std::string group, group_title;
+        for (int p = hub_node.parent; p >= 0; p = hub->nodes[static_cast<size_t>(p)].parent) {
+            const Node& g = hub->nodes[static_cast<size_t>(p)];
+            if (g.tag != "setting_group") {
+                continue;
+            }
+            group = attr(g, "name");
+            if (group.rfind("group_", 0) == 0) {
+                group = group.substr(6);
+            }
+            for (int c : g.children) {
+                const Node& h = hub->nodes[static_cast<size_t>(c)];
+                if (h.tag == "setting_group_header") {
+                    group_title = attr(h, "title");
+                }
+            }
+            break;
+        }
+
+        const auto page_xml = read(page_it->page);
+        const auto page = page_xml ? parse(*page_xml) : std::nullopt;
+        if (!page) {
+            spdlog::warn("[WebSetup] Settings page {} unreadable", page_it->page);
+            continue;
+        }
+        std::string section;
+        for (const Node& n : page->nodes) {
+            if (n.tag == "view") {
+                section = attr(n, "title");
+                break;
+            }
+        }
+        for (size_t i = 0; i < page->nodes.size(); ++i) {
+            const Node& n = page->nodes[i];
+            XmlSettingRow row;
+            row.group = group;
+            row.group_title = group_title;
+            row.page = page_it->page;
+            row.section = section;
+            if (const auto kind = kind_of(n.tag)) {
+                row.row = attr(n, "name");
+                fill_row(row, *kind, [&n](const char* k) { return attr(n, k); });
+            } else if (const RowComponent* rc =
+                           might_be_component(n.tag) ? component(n.tag) : nullptr) {
+                const Node& view = rc->tree.nodes[static_cast<size_t>(rc->view)];
+                row.row = attr(n, "name").empty() ? attr(view, "name") : attr(n, "name");
+                fill_row(row, rc->kind, [&](const char* k) {
+                    const auto own = n.attrs.find(k);
+                    return own != n.attrs.end() ? own->second
+                                                : resolve(attr(view, k), n.attrs, rc->defaults);
+                });
+                for (auto& c : hide_conditions(rc->tree, view)) {
+                    row.hidden_when.push_back(std::move(c));
+                }
+            } else {
+                continue;
+            }
+            // The row's own bindings, then every container around it.
+            for (int p = static_cast<int>(i); p >= 0;
+                 p = page->nodes[static_cast<size_t>(p)].parent) {
+                for (auto& c : hide_conditions(*page, page->nodes[static_cast<size_t>(p)])) {
+                    row.hidden_when.push_back(std::move(c));
+                }
+            }
+            rows.push_back(std::move(row));
+        }
+    }
+    return rows;
+}
+
+// ---------------------------------------------------------------------------
+// SettingsEndpoint
+// ---------------------------------------------------------------------------
+
+namespace {
 
 std::vector<std::string> split_lines(const std::string& s) {
     std::vector<std::string> out;
@@ -328,85 +521,23 @@ const char* kind_name(SettingKind kind) {
     return "toggle";
 }
 
-/// A browser-chosen key as an error repeats it.
+/// The unit a slider's value_format prints after the number ("%d%%" -> "%").
+std::string unit_of(const std::string& format) {
+    const size_t d = format.find("%d");
+    std::string unit = d == std::string::npos ? std::string() : format.substr(d + 2);
+    for (size_t p = unit.find("%%"); p != std::string::npos; p = unit.find("%%", p + 1)) {
+        unit.erase(p, 1);
+    }
+    const size_t first = unit.find_first_not_of(' ');
+    return first == std::string::npos ? std::string() : unit.substr(first);
+}
+
 std::string shown_key(const std::string& key) {
     constexpr size_t kMaxShown = 32;
     return key.size() <= kMaxShown ? key : key.substr(0, kMaxShown) + "...";
 }
 
 } // namespace
-
-const std::vector<WebSetting>& web_settings() {
-    return kRows;
-}
-
-const std::vector<ExcludedSetting>& excluded_settings() {
-    return kExcluded;
-}
-
-std::optional<std::map<std::string, std::string>> xml_named_attributes(const std::string& xml,
-                                                                       const std::string& name) {
-    const std::string needle = "name=\"" + name + "\"";
-    size_t at = 0;
-    while ((at = xml.find(needle, at)) != std::string::npos) {
-        const size_t open = xml.rfind('<', at);
-        // Inside a comment: the last "<!--" before the match has no "-->" after it.
-        const size_t comment = xml.rfind("<!--", at);
-        const bool commented = comment != std::string::npos && xml.find("-->", comment) > at;
-        if (open == std::string::npos || commented) {
-            at += needle.size();
-            continue;
-        }
-        std::map<std::string, std::string> attrs;
-        size_t i = open + 1;
-        while (i < xml.size() && !std::isspace(static_cast<unsigned char>(xml[i])) &&
-               xml[i] != '>') {
-            ++i; // the tag name
-        }
-        while (i < xml.size() && xml[i] != '>') {
-            while (i < xml.size() && std::isspace(static_cast<unsigned char>(xml[i]))) {
-                ++i;
-            }
-            const size_t key_start = i;
-            while (i < xml.size() && xml[i] != '=' && xml[i] != '>' && xml[i] != '/' &&
-                   !std::isspace(static_cast<unsigned char>(xml[i]))) {
-                ++i;
-            }
-            const std::string key = xml.substr(key_start, i - key_start);
-            if (i < xml.size() && xml[i] == '=' && i + 1 < xml.size() && xml[i + 1] == '"') {
-                const size_t value_start = i + 2;
-                const size_t value_end = xml.find('"', value_start);
-                if (value_end == std::string::npos) {
-                    return std::nullopt;
-                }
-                attrs[key] = decode_entities(xml.substr(value_start, value_end - value_start));
-                i = value_end + 1;
-            } else if (i < xml.size() && xml[i] != '>') {
-                ++i;
-            }
-        }
-        return attrs;
-    }
-    return std::nullopt;
-}
-
-std::string xml_title_after(const std::string& xml, const std::string& name) {
-    const size_t at = xml.find("name=\"" + name + "\"");
-    if (at == std::string::npos) {
-        return {};
-    }
-    const std::string needle = "title=\"";
-    const size_t t = xml.find(needle, at);
-    if (t == std::string::npos) {
-        return {};
-    }
-    const size_t end = xml.find('"', t + needle.size());
-    return end == std::string::npos
-               ? std::string()
-               : decode_entities(xml.substr(t + needle.size(), end - t - needle.size()));
-}
-
-// SettingsEndpoint
 
 SettingsEndpoint::SettingsEndpoint(Env env) : env_(std::move(env)) {}
 
@@ -423,105 +554,97 @@ SetupReply SettingsEndpoint::handle(SetupRoute route, const std::string& body) {
     }
 }
 
-const WebSetting* SettingsEndpoint::find(const std::string& key) const {
-    for (const WebSetting& row : *env_.rows) {
-        if (key == row.key) {
-            return &row;
+std::vector<SettingsEndpoint::Offered> SettingsEndpoint::offered() {
+    std::vector<Offered> out;
+    for (XmlSettingRow& row : scan_settings_rows(env_.read_xml)) {
+        const bool excluded =
+            std::any_of(env_.excluded->begin(), env_.excluded->end(), [&row](const ExcludedRow& e) {
+                return row.row == e.name || row.page == e.name;
+            });
+        if (excluded) {
+            continue;
         }
+        const auto action =
+            std::find_if(env_.actions->begin(), env_.actions->end(),
+                         [&row](const SettingAction& a) { return row.row == a.row; });
+        if (action == env_.actions->end()) {
+            spdlog::warn("[WebSetup] Settings row '{}' has no action and no exclusion", row.row);
+            continue;
+        }
+        // Shown unless a condition evaluates true; one that cannot be evaluated shows.
+        const bool hidden =
+            std::any_of(row.hidden_when.begin(), row.hidden_when.end(), [this](const auto& e) {
+                const auto v = env_.evaluate(e);
+                return v && *v != 0;
+            });
+        if (hidden) {
+            continue;
+        }
+        Offered o{std::move(row), &*action, {}, 0, 0};
+        if (o.xml.kind == SettingKind::Choice) {
+            std::string options = o.xml.options;
+            if (!o.xml.options_subject.empty()) {
+                options = env_.subject_string(o.xml.options_subject).value_or("");
+            }
+            o.options = split_lines(options);
+            if (o.options.empty()) {
+                spdlog::warn("[WebSetup] Settings row '{}' has no options", o.xml.row);
+                continue;
+            }
+        } else if (o.xml.kind == SettingKind::Range) {
+            const auto min = text_io::parse_int<int>(o.xml.min.empty() ? "0" : o.xml.min);
+            const auto max = text_io::parse_int<int>(o.xml.max.empty() ? "100" : o.xml.max);
+            if (!min || !max || *min > *max) {
+                spdlog::warn("[WebSetup] Settings row '{}' has no usable bounds", o.xml.row);
+                continue;
+            }
+            o.min = *min;
+            o.max = *max;
+        }
+        out.push_back(std::move(o));
     }
-    return nullptr;
+    return out;
 }
 
-std::optional<SettingsEndpoint::Shown> SettingsEndpoint::shown(const WebSetting& row) {
-    const auto xml = env_.read_xml(row.row_file);
-    const auto attrs = xml ? xml_named_attributes(*xml, row.row) : std::nullopt;
-    if (!attrs) {
-        spdlog::warn("[WebSetup] Settings row '{}' not found in {}.xml", row.row, row.row_file);
-        return std::nullopt;
+int SettingsEndpoint::read(const Offered& o) const {
+    if (o.action->get) {
+        return o.action->get();
     }
-    auto attr = [&attrs](const char* k) {
-        const auto it = attrs->find(k);
-        return it == attrs->end() ? std::string() : it->second;
-    };
-    Shown s;
-    s.label = attr("label");
-    s.description = attr("description");
-    if (row.kind == SettingKind::Range) {
-        const auto min = text_io::parse_int<int>(attr("min"));
-        const auto max = text_io::parse_int<int>(attr("max"));
-        const auto step = text_io::parse_int<int>(attr("step"));
-        if (!min || !max || *min > *max) {
-            spdlog::warn("[WebSetup] Settings row '{}' has no usable min/max", row.row);
-            return std::nullopt;
-        }
-        s.min = *min;
-        s.max = *max;
-        s.step = step && *step > 0 ? *step : 1;
-    } else if (row.kind == SettingKind::Choice) {
-        std::string options = row.options ? row.options() : attr("options_tag");
-        if (options.empty()) {
-            options = attr("options");
-        }
-        const auto lines = split_lines(options);
-        for (size_t i = 0; i < lines.size(); ++i) {
-            const int index = static_cast<int>(i);
-            s.options.emplace_back(row.option_value ? row.option_value(index) : index, lines[i]);
-        }
-        if (s.options.empty()) {
-            spdlog::warn("[WebSetup] Settings row '{}' has no options", row.row);
-            return std::nullopt;
-        }
-    }
-    return s;
+    return env_.subject_int(o.xml.subject).value_or(0);
 }
 
 SetupReply SettingsEndpoint::get_settings() {
-    const auto hub = env_.read_xml(kHubPage);
     nlohmann::json groups = nlohmann::json::array();
-    std::map<std::string, std::optional<std::string>> page_xml;
-    for (const WebSetting& row : *env_.rows) {
-        const auto s = shown(row);
-        if (!s) {
-            continue;
-        }
-        if (groups.empty() || groups.back()["id"] != row.group) {
-            const std::string title =
-                hub ? xml_title_after(*hub, std::string("group_") + row.group) : std::string();
-            groups.push_back({{"id", row.group},
-                              {"name", env_.translate(title.empty() ? row.group : title)},
+    for (const Offered& o : offered()) {
+        if (groups.empty() || groups.back()["id"] != o.xml.group) {
+            groups.push_back({{"id", o.xml.group},
+                              {"name", env_.translate(o.xml.group_title)},
                               {"sections", nlohmann::json::array()}});
         }
         nlohmann::json& sections = groups.back()["sections"];
-        if (sections.empty() || sections.back()["page"] != row.page) {
-            auto& xml = page_xml[row.page];
-            if (!xml) {
-                xml = env_.read_xml(row.page);
-            }
-            const auto page_attrs = xml ? xml_named_attributes(*xml, row.page) : std::nullopt;
-            std::string title = row.page;
-            if (page_attrs && page_attrs->count("title")) {
-                title = page_attrs->at("title");
-            }
-            sections.push_back({{"page", row.page},
-                                {"name", env_.translate(title)},
+        if (sections.empty() || sections.back()["page"] != o.xml.page) {
+            sections.push_back({{"page", o.xml.page},
+                                {"name", env_.translate(o.xml.section)},
                                 {"settings", nlohmann::json::array()}});
         }
-        nlohmann::json setting = {{"key", row.key},
-                                  {"label", env_.translate(s->label)},
-                                  {"description", env_.translate(s->description)},
-                                  {"kind", kind_name(row.kind)},
-                                  {"value", row.kind == SettingKind::Toggle
-                                                ? nlohmann::json(row.get() != 0)
-                                                : nlohmann::json(row.get())}};
-        if (row.kind == SettingKind::Range) {
-            setting["min"] = s->min;
-            setting["max"] = s->max;
-            setting["step"] = s->step;
-            setting["unit"] = row.unit ? row.unit : "";
-        } else if (row.kind == SettingKind::Choice) {
+        const int value = read(o);
+        nlohmann::json setting = {
+            {"key", o.action->key},
+            {"label", env_.translate(o.xml.label)},
+            {"description", o.xml.description.empty() ? "" : env_.translate(o.xml.description)},
+            {"kind", kind_name(o.xml.kind)},
+            {"value", o.xml.kind == SettingKind::Toggle ? nlohmann::json(value != 0)
+                                                        : nlohmann::json(value)}};
+        if (o.xml.kind == SettingKind::Range) {
+            setting["min"] = o.min;
+            setting["max"] = o.max;
+            setting["step"] = 1;
+            setting["unit"] = unit_of(o.xml.value_format);
+        } else if (o.xml.kind == SettingKind::Choice) {
             nlohmann::json options = nlohmann::json::array();
-            for (const auto& [value, label] : s->options) {
-                options.push_back({{"value", value}, {"label", env_.translate(label)}});
+            for (size_t i = 0; i < o.options.size(); ++i) {
+                options.push_back(
+                    {{"value", static_cast<int>(i)}, {"label", env_.translate(o.options[i])}});
             }
             setting["options"] = std::move(options);
         }
@@ -548,18 +671,22 @@ SetupReply SettingsEndpoint::apply(const std::string& body) {
         return json_reply(
             400, {{"error", "at most " + std::to_string(kMaxSettingValues) + " values at once"}});
     }
-    // Every value checked before any setter runs: all or nothing.
-    std::vector<std::pair<const WebSetting*, int>> checked;
+    const std::vector<Offered> rows = offered();
+    // Every value checked before any action runs: all or nothing.
+    std::vector<Change> changes;
+    std::vector<Change> before;
     for (const auto& [key, value] : values->items()) {
-        const WebSetting* row = find(key);
-        if (!row) {
-            return json_reply(400, {{"error", "not a web setting"}, {"key", shown_key(key)}});
+        const auto o = std::find_if(rows.begin(), rows.end(),
+                                    [&key](const Offered& r) { return key == r.action->key; });
+        if (o == rows.end()) {
+            return json_reply(400,
+                              {{"error", "not a setting offered now"}, {"key", shown_key(key)}});
         }
         auto bad = [&key](const char* why) {
             return json_reply(400, {{"error", why}, {"key", key}});
         };
         int v = 0;
-        if (row->kind == SettingKind::Toggle) {
+        if (o->xml.kind == SettingKind::Toggle) {
             if (!value.is_boolean()) {
                 return bad("needs true or false");
             }
@@ -568,35 +695,22 @@ SetupReply SettingsEndpoint::apply(const std::string& body) {
             if (!value.is_number_integer()) {
                 return bad("needs an integer");
             }
-            const auto s = shown(*row);
-            if (!s) {
-                return json_reply(503, {{"reason", "setting unavailable"}, {"key", key}});
-            }
             const long long raw = value.get<long long>();
-            if (row->kind == SettingKind::Range) {
-                if (raw < s->min || raw > s->max || (raw - s->min) % s->step != 0) {
-                    return bad("out of range");
-                }
-                v = static_cast<int>(raw);
-            } else {
-                const auto it = std::find_if(s->options.begin(), s->options.end(),
-                                             [raw](const auto& o) { return o.first == raw; });
-                if (it == s->options.end()) {
-                    return bad("not one of the options");
-                }
-                v = it->first;
+            const long long lo = o->xml.kind == SettingKind::Range ? o->min : 0;
+            const long long hi = o->xml.kind == SettingKind::Range
+                                     ? o->max
+                                     : static_cast<long long>(o->options.size()) - 1;
+            if (raw < lo || raw > hi) {
+                return bad("out of range");
             }
+            v = static_cast<int>(raw);
         }
-        checked.emplace_back(row, v);
+        changes.push_back({key, o->action, o->xml.kind, v, o->xml.subject});
+        before.push_back({key, o->action, o->xml.kind, read(*o), o->xml.subject});
     }
-    std::vector<std::pair<const WebSetting*, int>> before;
-    before.reserve(checked.size());
-    for (const auto& [row, v] : checked) {
-        before.emplace_back(row, row->get());
-    }
-    SetupReply reply = set_values(checked);
+    SetupReply reply = run(changes);
     revert_ = std::move(before);
-    spdlog::info("[WebSetup] {} setting(s) changed from the browser", checked.size());
+    spdlog::info("[WebSetup] {} setting(s) changed from the browser", changes.size());
     return reply;
 }
 
@@ -605,25 +719,68 @@ SetupReply SettingsEndpoint::revert() {
         return json_reply(404, {{"reason", "nothing_to_revert"}});
     }
     // Back in reverse order, so a key sent twice ends at what it was before both.
-    std::vector<std::pair<const WebSetting*, int>> back(revert_.rbegin(), revert_.rend());
+    std::vector<Change> back(revert_.rbegin(), revert_.rend());
     revert_.clear();
     spdlog::info("[WebSetup] {} setting(s) reverted from the browser", back.size());
-    return set_values(back);
+    return run(back);
 }
 
-SetupReply
-SettingsEndpoint::set_values(const std::vector<std::pair<const WebSetting*, int>>& values) {
-    for (const auto& [row, v] : values) {
-        row->set(v);
+SetupReply SettingsEndpoint::run(const std::vector<Change>& changes) {
+    for (const Change& c : changes) {
+        c.action->set(c.value);
     }
     nlohmann::json out = nlohmann::json::object();
-    for (const auto& [row, v] : values) {
-        (void)v;
-        const int now = row->get();
-        out[row->key] =
-            row->kind == SettingKind::Toggle ? nlohmann::json(now != 0) : nlohmann::json(now);
+    for (const Change& c : changes) {
+        const int now =
+            c.action->get ? c.action->get() : env_.subject_int(c.subject).value_or(c.value);
+        out[c.key] = c.kind == SettingKind::Toggle ? nlohmann::json(now != 0) : nlohmann::json(now);
     }
     return json_reply(200, {{"values", std::move(out)}});
+}
+
+std::optional<std::string> read_ui_xml(const std::string& stem) {
+    for (const char* dir : {"ui_xml/", "ui_xml/components/"}) {
+        std::ifstream in(asset_path(std::string(dir) + stem + ".xml"), std::ios::binary);
+        if (in) {
+            return std::string(std::istreambuf_iterator<char>(in),
+                               std::istreambuf_iterator<char>());
+        }
+    }
+    return std::nullopt;
+}
+
+SettingsEndpoint::Env app_settings_env() {
+    SettingsEndpoint::Env env;
+    env.read_xml = read_ui_xml;
+    env.actions = &setting_actions();
+    env.excluded = &excluded_rows();
+    env.translate = [](const std::string& s) { return std::string(lv_tr(s.c_str())); };
+    env.evaluate = [](const std::string& expr) -> std::optional<int> {
+        lv_xml_expr_t* compiled = lv_xml_expr_compile(
+            expr.c_str(), [](void*, const char* name) { return lv_xml_get_subject(nullptr, name); },
+            nullptr);
+        if (!compiled) {
+            return std::nullopt;
+        }
+        const int value = lv_xml_expr_eval(compiled);
+        lv_xml_expr_free(compiled);
+        return value;
+    };
+    env.subject_int = [](const std::string& name) -> std::optional<int> {
+        lv_subject_t* s = name.empty() ? nullptr : lv_xml_get_subject(nullptr, name.c_str());
+        if (!s || s->type != LV_SUBJECT_TYPE_INT) {
+            return std::nullopt;
+        }
+        return lv_subject_get_int(s);
+    };
+    env.subject_string = [](const std::string& name) -> std::optional<std::string> {
+        lv_subject_t* s = name.empty() ? nullptr : lv_xml_get_subject(nullptr, name.c_str());
+        if (!s || s->type != LV_SUBJECT_TYPE_STRING) {
+            return std::nullopt;
+        }
+        return std::string(lv_subject_get_string(s));
+    };
+    return env;
 }
 
 } // namespace helix::web_setup

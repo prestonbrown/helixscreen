@@ -66,17 +66,7 @@ web_setup::ScreenGeometry web_setup_screen_geometry() {
 }
 
 std::unique_ptr<web_setup::SettingsEndpoint> make_web_settings() {
-    web_setup::SettingsEndpoint::Env env;
-    env.rows = &web_setup::web_settings();
-    env.read_xml = [](const std::string& stem) -> std::optional<std::string> {
-        std::ifstream in(asset_path("ui_xml/" + stem + ".xml"), std::ios::binary);
-        if (!in) {
-            return std::nullopt;
-        }
-        return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
-    };
-    env.translate = [](const std::string& s) { return std::string(lv_tr(s.c_str())); };
-    return std::make_unique<web_setup::SettingsEndpoint>(std::move(env));
+    return std::make_unique<web_setup::SettingsEndpoint>(web_setup::app_settings_env());
 }
 
 std::unique_ptr<web_setup::LayoutEndpoint> make_web_setup() {

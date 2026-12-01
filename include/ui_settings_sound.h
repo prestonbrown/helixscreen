@@ -53,6 +53,11 @@ inline SoundSettingsOverlay& get_sound_settings_overlay() {
     return lazy_global<SoundSettingsOverlay>("SoundSettingsOverlay");
 }
 
+/// What turning Sounds on or off on the Sound page does: stored, and a test beep when on.
+void apply_sounds_enabled(bool enabled);
+/// What releasing the volume slider does: stored, and a test beep at the new level.
+void commit_volume(int volume);
+
 /// Moves the slider of the row_volume under @p root (Settings > Sound or the setup
 /// wizard) to the stored volume; the readout binds settings_volume.
 void select_volume_slider(lv_obj_t* root);

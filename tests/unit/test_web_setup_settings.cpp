@@ -3,23 +3,15 @@
 
 /**
  * @file test_web_setup_settings.cpp
- * @brief Web Setup's settings API: coverage of every manager's table, the rows'
- * anchors in the settings pages' XML, and the endpoint's all-or-nothing apply and
- * one-deep revert.
+ * @brief Web Setup's settings API: the settings pages' XML read as the browser's
+ * structure, every row on them decided (acted on or excluded), and the endpoint's
+ * all-or-nothing apply and one-deep revert.
  */
 
-#include "audio_settings_manager.h"
-#include "display_settings_manager.h"
-#include "input_settings_manager.h"
-#include "remote_screen_settings_manager.h"
-#include "safety_settings_manager.h"
-#include "settings_manager.h"
-#include "system_settings_manager.h"
 #include "web_setup_settings.h"
 
-#include <fstream>
+#include <map>
 #include <set>
-#include <sstream>
 #include <string>
 #include <vector>
 
@@ -30,169 +22,235 @@ using namespace helix;
 using namespace helix::web_setup;
 using json = nlohmann::json;
 
-namespace {
+// ---------------------------------------------------------------------------
+// The real settings pages
+// ---------------------------------------------------------------------------
 
-std::optional<std::string> read_ui_xml(const std::string& stem) {
-    std::ifstream in("ui_xml/" + stem + ".xml", std::ios::binary);
-    if (!in) {
-        return std::nullopt;
+TEST_CASE("web settings: every row on the Settings pages is acted on or excluded, and no "
+          "entry names a row the pages lack",
+          "[web_setup][web_settings]") {
+    const std::vector<XmlSettingRow> rows = scan_settings_rows(read_ui_xml);
+    REQUIRE(rows.size() > 30);
+
+    std::set<std::string> names, pages;
+    for (const XmlSettingRow& r : rows) {
+        names.insert(r.row);
+        pages.insert(r.page);
+        const bool acted = std::any_of(setting_actions().begin(), setting_actions().end(),
+                                       [&r](const SettingAction& a) { return r.row == a.row; });
+        const bool excluded =
+            std::any_of(excluded_rows().begin(), excluded_rows().end(),
+                        [&r](const ExcludedRow& e) { return r.row == e.name || r.page == e.name; });
+        INFO(r.page << "#" << r.row);
+        CHECK(acted != excluded);
+        CHECK_FALSE(r.label.empty());
+        CHECK_FALSE(r.section.empty());
+        CHECK_FALSE(r.group_title.empty());
     }
-    std::stringstream ss;
-    ss << in.rdbuf();
-    return ss.str();
+    for (const SettingAction& a : setting_actions()) {
+        INFO(a.row);
+        CHECK(names.count(a.row) == 1);
+    }
+    for (const ExcludedRow& e : excluded_rows()) {
+        INFO(e.name);
+        CHECK(std::string(e.reason).size() > 0);
+        CHECK((names.count(e.name) + pages.count(e.name)) == 1);
+    }
 }
 
-std::vector<settings::TableView> all_tables() {
-    return {DisplaySettingsManager::persisted_table(),
-            InputSettingsManager::persisted_table(),
-            SystemSettingsManager::persisted_table(),
-            AudioSettingsManager::persisted_table(),
-            SettingsManager::persisted_table(),
-            SafetySettingsManager::persisted_table(),
-            RemoteScreenSettingsManager::persisted_table()};
+TEST_CASE("web settings: every row the hub shows opens a known page", "[web_setup][web_settings]") {
+    const auto hub = read_ui_xml("settings_panel");
+    REQUIRE(hub.has_value());
+    size_t at = 0;
+    int seen = 0;
+    while ((at = hub->find("<setting_action_row", at)) != std::string::npos) {
+        const size_t n = hub->find("name=\"", at) + 6;
+        const std::string name = hub->substr(n, hub->find('"', n) - n);
+        INFO(name);
+        const auto page = std::find_if(hub_pages().begin(), hub_pages().end(),
+                                       [&name](const HubPage& p) { return name == p.hub_row; });
+        REQUIRE(page != hub_pages().end());
+        if (page->page[0] != '\0') {
+            CHECK(read_ui_xml(page->page).has_value());
+        }
+        ++seen;
+        at = n;
+    }
+    CHECK(seen == static_cast<int>(hub_pages().size()));
+}
+
+// ---------------------------------------------------------------------------
+// The scanner on pages of its own
+// ---------------------------------------------------------------------------
+
+namespace {
+
+const std::map<std::string, std::string> kFakeXml = {
+    {"settings_panel", R"(<component><view>
+  <setting_group name="group_screen">
+    <setting_group_header title="SCREEN"/>
+    <setting_action_row name="row_display" label="Display" callback="x"/>
+  </setting_group>
+  <setting_group name="group_helixscreen">
+    <setting_group_header title="HELIXSCREEN"/>
+    <setting_action_row name="row_system" label="System" callback="y"/>
+    <setting_action_row name="row_plugins" label="Plugins" callback="z"/>
+  </setting_group>
+</view></component>)"},
+    {"settings_display_overlay", R"(<component>
+  <view name="settings_display_overlay" extends="overlay_panel" title="Display">
+    <!-- <setting_toggle_row name="row_commented" label="Not a row"/> -->
+    <setting_toggle_row name="row_t" label="Toggle It" description="On &amp; off" subject="t_subj"/>
+    <setting_slider_row name="row_r" label="Range" min="10" max="50" value_format="%d%%"
+                        value_subject="r_subj"/>
+    <fake_choice_row/>
+    <lv_obj name="box">
+      <bind_flag_if cond="cap eq 0" flag="hidden" invert="true"/>
+      <setting_toggle_row name="row_boxed" label="Boxed" subject="b_subj">
+        <bind_flag_if_not_eq subject="kind" flag="hidden" ref_value="2"/>
+      </setting_toggle_row>
+    </lv_obj>
+    <setting_toggle_row name="row_static" label="Static" subject="s_subj" hidden="true"/>
+  </view>
+</component>)"},
+    {"fake_choice_row", R"(<component>
+  <api><prop name="label" type="string" default="Picked"/></api>
+  <view name="row_c" extends="setting_dropdown_row" label="$label"
+        options="Never&#10;Soon&#10;Later" options_tag="Never&#10;Soon&#10;Later">
+    <bind_flag_if_eq subject="has_c" flag="hidden" ref_value="0"/>
+  </view>
+</component>)"},
+    {"settings_system_overlay", R"(<component>
+  <view name="settings_system_overlay" title="System">
+    <setting_dropdown_row name="row_o" label="Data" bind_options="o_list" bind_selected="o_subj"/>
+  </view>
+</component>)"},
+};
+
+std::optional<std::string> fake_read(const std::string& stem) {
+    const auto it = kFakeXml.find(stem);
+    return it == kFakeXml.end() ? std::nullopt : std::optional<std::string>(it->second);
+}
+
+const XmlSettingRow* row_named(const std::vector<XmlSettingRow>& rows, const std::string& name) {
+    for (const auto& r : rows) {
+        if (r.row == name) {
+            return &r;
+        }
+    }
+    return nullptr;
 }
 
 } // namespace
 
-TEST_CASE("web settings: every manager table row is a web row or excluded with a reason",
+TEST_CASE("web settings: the scanner reads rows, components, groups and hide bindings from XML",
           "[web_setup][web_settings]") {
-    std::set<std::string> web;
-    for (const WebSetting& row : web_settings()) {
-        CHECK(web.insert(row.key).second); // one row per key
+    const auto rows = scan_settings_rows(fake_read);
+    std::vector<std::string> order;
+    for (const auto& r : rows) {
+        order.push_back(r.row);
     }
-    std::set<std::string> excluded;
-    for (const ExcludedSetting& e : excluded_settings()) {
-        INFO(e.key);
-        CHECK(std::string(e.reason).size() > 0);
-        CHECK(excluded.insert(e.key).second);
-        CHECK(web.count(e.key) == 0);
-    }
-    std::set<std::string> table_keys;
-    for (const settings::TableView& table : all_tables()) {
-        for (const settings::PersistedSetting& s : table) {
-            table_keys.insert(s.json_path);
-            INFO(s.json_path);
-            CHECK((web.count(s.json_path) + excluded.count(s.json_path)) == 1);
-        }
-    }
-    // An exclusion names a real setting, so the list cannot hide a typo.
-    for (const std::string& key : excluded) {
-        INFO(key);
-        CHECK(table_keys.count(key) == 1);
-    }
+    CHECK(order ==
+          std::vector<std::string>{"row_t", "row_r", "row_c", "row_boxed", "row_static", "row_o"});
+
+    const auto* t = row_named(rows, "row_t");
+    REQUIRE(t != nullptr);
+    CHECK(t->group == "screen");
+    CHECK(t->group_title == "SCREEN");
+    CHECK(t->section == "Display");
+    CHECK(t->kind == SettingKind::Toggle);
+    CHECK(t->description == "On & off");
+    CHECK(t->subject == "t_subj");
+    CHECK(t->hidden_when.empty());
+
+    const auto* r = row_named(rows, "row_r");
+    REQUIRE(r != nullptr);
+    CHECK(r->kind == SettingKind::Range);
+    CHECK(r->min == "10");
+    CHECK(r->subject == "r_subj");
+
+    const auto* c = row_named(rows, "row_c");
+    REQUIRE(c != nullptr);
+    CHECK(c->kind == SettingKind::Choice);
+    CHECK(c->label == "Picked"); // the prop's default, through $label
+    CHECK(c->options == "Never\nSoon\nLater");
+    CHECK(c->hidden_when == std::vector<std::string>{"(has_c eq 0)"});
+
+    const auto* boxed = row_named(rows, "row_boxed");
+    REQUIRE(boxed != nullptr);
+    CHECK(boxed->hidden_when == std::vector<std::string>{"(kind ne 2)", "not (cap eq 0)"});
+
+    const auto* s = row_named(rows, "row_static");
+    REQUIRE(s != nullptr);
+    CHECK(s->hidden_when == std::vector<std::string>{"1"});
+
+    const auto* o = row_named(rows, "row_o");
+    REQUIRE(o != nullptr);
+    CHECK(o->group == "helixscreen");
+    CHECK(o->options_subject == "o_list");
 }
 
-TEST_CASE("web settings: every row is anchored to its settings page's XML",
-          "[web_setup][web_settings]") {
-    // The real rows with a stand-in getter: this case reads XML, not the managers.
-    std::vector<WebSetting> rows = web_settings();
-    for (WebSetting& row : rows) {
-        row.get = [] { return 0; };
-    }
-    SettingsEndpoint::Env env;
-    env.rows = &rows;
-    env.read_xml = read_ui_xml;
-    env.translate = [](const std::string& s) { return s; };
-    SettingsEndpoint endpoint(env);
-    for (const WebSetting& row : web_settings()) {
-        INFO(row.key << " -> " << row.row_file << "#" << row.row);
-        REQUIRE(std::string(row.page).rfind("settings_", 0) == 0);
-        const auto page = read_ui_xml(row.page);
-        REQUIRE(page.has_value());
-        // The row lives on the page itself or in a row component the page includes.
-        CHECK((std::string(row.row_file) == row.page ||
-               page->find(std::string("<") + row.row_file) != std::string::npos));
-        const auto file = read_ui_xml(row.row_file);
-        REQUIRE(file.has_value());
-        const auto attrs = xml_named_attributes(*file, row.row);
-        REQUIRE(attrs.has_value());
-        CHECK_FALSE(attrs->at("label").empty());
-    }
-    // Every row the XML anchors makes it into GET (none is dropped as unreadable).
-    const SetupReply r = endpoint.handle(SetupRoute::GetSettings, "");
-    REQUIRE(r.status == 200);
-    const json j = json::parse(r.body, nullptr, false);
-    size_t shown = 0;
-    for (const auto& group : j["groups"]) {
-        CHECK_FALSE(group["name"].get<std::string>().empty());
-        for (const auto& section : group["sections"]) {
-            CHECK_FALSE(section["name"].get<std::string>().empty());
-            shown += section["settings"].size();
-        }
-    }
-    CHECK(shown == web_settings().size());
-}
+// ---------------------------------------------------------------------------
+// The endpoint
+// ---------------------------------------------------------------------------
 
 namespace {
 
-int g_toggle = 0;
-int g_range = 10;
-int g_choice = 0;
+std::map<std::string, int> g_subjects;
 std::vector<std::string> g_order;
+int g_choice = 0;
 
-const char* fake_options() {
-    return "Low\nHigh";
-}
-
-const std::vector<WebSetting> kFakeRows = {
-    {"/t", "screen", "settings_fake", "settings_fake", "row_t", SettingKind::Toggle, "", nullptr,
-     nullptr, [] { return g_toggle; },
+const std::vector<SettingAction> kFakeActions = {
+    {"row_t", "/t",
      [](int v) {
-         g_toggle = v;
+         g_subjects["t_subj"] = v;
          g_order.push_back("/t");
-     }},
-    {"/r", "screen", "settings_fake", "settings_fake", "row_r", SettingKind::Range, "ms", nullptr,
-     nullptr, [] { return g_range; },
+     },
+     nullptr},
+    {"row_r", "/r",
      [](int v) {
-         g_range = v;
+         g_subjects["r_subj"] = v;
          g_order.push_back("/r");
-     }},
-    {"/c", "printer", "settings_fake", "settings_fake", "row_c", SettingKind::Choice, "",
-     [](int i) { return i * 30; }, nullptr, [] { return g_choice; },
+     },
+     nullptr},
+    {"row_c", "/c",
      [](int v) {
          g_choice = v;
          g_order.push_back("/c");
-     }},
-    {"/o", "printer", "settings_fake", "settings_fake", "row_o", SettingKind::Choice, "", nullptr,
-     &fake_options, [] { return 0; }, [](int) {}},
+     },
+     [] { return g_choice; }},
+    {"row_boxed", "/b", [](int) {}, nullptr},
+    {"row_static", "/s", [](int) {}, nullptr},
 };
-
-const char* const kFakeXml = R"(<component>
-  <view name="settings_fake" extends="overlay_panel" title="Fake &amp; Page">
-    <!-- <setting_toggle_row name="row_t" label="Commented out"/> -->
-    <setting_toggle_row name="row_t" label="Toggle It" description="On &amp; off"/>
-    <setting_slider_row name="row_r" label="Range" min="10" max="50" step="5"/>
-    <setting_dropdown_row name="row_c" label="Choice"
-                          options="Never&#10;Soon&#10;Later" options_tag="Never&#10;Soon&#10;Later"/>
-    <setting_dropdown_row name="row_o" label="Built in C++" options=""/>
-  </view>
-</component>)";
-
-const char* const kFakeHub = R"(<setting_group name="group_screen">
-  <setting_group_header title="SCREEN"/></setting_group>
-<setting_group name="group_printer"><setting_group_header title="PRINTER"/></setting_group>)";
+const std::vector<ExcludedRow> kFakeExcluded = {{"settings_system_overlay", "not offered"}};
 
 struct FakeEndpoint {
+    std::map<std::string, int> exprs;
     SettingsEndpoint endpoint;
-    FakeEndpoint() : endpoint(make_env()) {
-        g_toggle = 0;
-        g_range = 10;
-        g_choice = 0;
+    FakeEndpoint() : endpoint(make_env(this)) {
+        g_subjects = {{"t_subj", 0}, {"r_subj", 20}};
         g_order.clear();
+        g_choice = 1;
     }
-    static SettingsEndpoint::Env make_env() {
+    static SettingsEndpoint::Env make_env(FakeEndpoint* self) {
         SettingsEndpoint::Env env;
-        env.rows = &kFakeRows;
-        env.read_xml = [](const std::string& stem) -> std::optional<std::string> {
-            if (stem == "settings_fake") {
-                return std::string(kFakeXml);
+        env.read_xml = fake_read;
+        env.actions = &kFakeActions;
+        env.excluded = &kFakeExcluded;
+        env.translate = [](const std::string& s) { return "tr:" + s; };
+        // Only the conditions a case sets evaluate; any other one cannot, and shows.
+        env.evaluate = [self](const std::string& e) -> std::optional<int> {
+            if (e == "1") {
+                return 1;
             }
-            if (stem == "settings_panel") {
-                return std::string(kFakeHub);
-            }
-            return std::nullopt;
+            const auto it = self->exprs.find(e);
+            return it == self->exprs.end() ? std::nullopt : std::optional<int>(it->second);
         };
-        env.translate = [](const std::string& s) { return s.empty() ? s : "tr:" + s; };
+        env.subject_int = [](const std::string& s) -> std::optional<int> {
+            const auto it = g_subjects.find(s);
+            return it == g_subjects.end() ? std::nullopt : std::optional<int>(it->second);
+        };
+        env.subject_string = [](const std::string&) { return std::optional<std::string>(); };
         return env;
     }
     json call(SetupRoute route, const std::string& body, int& status) {
@@ -200,59 +258,68 @@ struct FakeEndpoint {
         status = r.status;
         return r.body.empty() ? json() : json::parse(r.body, nullptr, false);
     }
+    std::vector<std::string> keys() {
+        int status = 0;
+        const json j = call(SetupRoute::GetSettings, "", status);
+        std::vector<std::string> out;
+        for (const auto& g : j["groups"]) {
+            for (const auto& s : g["sections"]) {
+                for (const auto& v : s["settings"]) {
+                    out.push_back(v["key"]);
+                }
+            }
+        }
+        return out;
+    }
 };
 
 } // namespace
 
-TEST_CASE("web settings: GET reads labels, bounds and options from the row's XML, translated",
+TEST_CASE("web settings: GET offers what the page shows, translated, hidden rows left out",
           "[web_setup][web_settings]") {
     FakeEndpoint fx;
-    g_range = 25;
+    fx.exprs["(kind ne 2)"] = 1; // the boxed row is hidden on this screen
     int status = 0;
     json j = fx.call(SetupRoute::GetSettings, "", status);
     REQUIRE(status == 200);
     CHECK(j["can_revert"] == false);
-    REQUIRE(j["groups"].size() == 2);
-    CHECK(j["groups"][0]["id"] == "screen");
+    REQUIRE(j["groups"].size() == 1); // the System page is excluded
     CHECK(j["groups"][0]["name"] == "tr:SCREEN");
     const json& section = j["groups"][0]["sections"][0];
-    CHECK(section["name"] == "tr:Fake & Page");
-    const json& t = section["settings"][0];
-    CHECK(t["key"] == "/t");
-    CHECK(t["kind"] == "toggle");
-    CHECK(t["label"] == "tr:Toggle It");
-    CHECK(t["description"] == "tr:On & off");
-    CHECK(t["value"] == false);
-    const json& r = section["settings"][1];
-    CHECK(r["kind"] == "range");
-    CHECK(r["min"] == 10);
-    CHECK(r["max"] == 50);
-    CHECK(r["step"] == 5);
-    CHECK(r["unit"] == "ms");
-    CHECK(r["value"] == 25);
-    const json& c = j["groups"][1]["sections"][0]["settings"][0];
-    CHECK(c["options"] == json::array({{{"value", 0}, {"label", "tr:Never"}},
-                                       {{"value", 30}, {"label", "tr:Soon"}},
-                                       {{"value", 60}, {"label", "tr:Later"}}}));
-    const json& o = j["groups"][1]["sections"][0]["settings"][1];
-    REQUIRE(o["options"].size() == 2);
-    CHECK(o["options"][1]["label"] == "tr:High");
+    CHECK(section["name"] == "tr:Display");
+    const json& settings = section["settings"];
+    REQUIRE(settings.size() == 3); // row_boxed and the statically hidden row left out
+    CHECK(settings[0] == json{{"key", "/t"},
+                              {"label", "tr:Toggle It"},
+                              {"description", "tr:On & off"},
+                              {"kind", "toggle"},
+                              {"value", false}});
+    CHECK(settings[1]["min"] == 10);
+    CHECK(settings[1]["max"] == 50);
+    CHECK(settings[1]["unit"] == "%");
+    CHECK(settings[1]["value"] == 20);
+    CHECK(settings[2]["value"] == 1);
+    CHECK(settings[2]["options"] == json::array({{{"value", 0}, {"label", "tr:Never"}},
+                                                 {{"value", 1}, {"label", "tr:Soon"}},
+                                                 {{"value", 2}, {"label", "tr:Later"}}}));
+
+    fx.exprs["(kind ne 2)"] = 0;
+    CHECK(fx.keys() == std::vector<std::string>{"/t", "/r", "/c", "/b"});
 }
 
-TEST_CASE("web settings: a valid POST sets every value in order and answers them read back",
+TEST_CASE("web settings: a valid POST runs every action in order and answers them read back",
           "[web_setup][web_settings]") {
     FakeEndpoint fx;
     int status = 0;
-    json j =
-        fx.call(SetupRoute::ApplySettings, R"({"values":{"/r":35,"/t":true,"/c":60}})", status);
+    json j = fx.call(SetupRoute::ApplySettings, R"({"values":{"/r":35,"/t":true,"/c":2}})", status);
     REQUIRE(status == 200);
     CHECK(g_order == std::vector<std::string>{"/r", "/t", "/c"});
-    CHECK(j["values"] == json{{"/r", 35}, {"/t", true}, {"/c", 60}});
-    CHECK(g_toggle == 1);
+    CHECK(j["values"] == json{{"/r", 35}, {"/t", true}, {"/c", 2}});
 }
 
 TEST_CASE("web settings: one bad value refuses the whole POST", "[web_setup][web_settings]") {
     FakeEndpoint fx;
+    fx.exprs["(kind ne 2)"] = 1;
     json many = json::object();
     for (size_t i = 0; i <= kMaxSettingValues; ++i) {
         many["/k" + std::to_string(i)] = 1;
@@ -262,13 +329,15 @@ TEST_CASE("web settings: one bad value refuses the whole POST", "[web_setup][web
         R"({"values":[]})",
         R"({"other":{}})",
         R"({"values":{"/r":35,"/nope":1}})",
+        R"({"values":{"/r":35,"/b":true}})", // hidden on this screen
+        R"({"values":{"/r":35,"/s":true}})", // never shown
         R"({"values":{"/r":35,"/t":1}})",
         R"({"values":{"/r":35,"/t":"true"}})",
         R"({"values":{"/t":true,"/r":55}})",
         R"({"values":{"/t":true,"/r":5}})",
-        R"({"values":{"/t":true,"/r":37}})",
         R"({"values":{"/t":true,"/r":35.0}})",
-        R"({"values":{"/t":true,"/c":45}})",
+        R"({"values":{"/t":true,"/c":3}})",
+        R"({"values":{"/t":true,"/c":-1}})",
         json{{"values", many}}.dump(),
     };
     for (const auto& body : bodies) {
@@ -290,15 +359,16 @@ TEST_CASE("web settings: revert puts back what the last POST replaced, once",
 
     fx.call(SetupRoute::ApplySettings, R"({"values":{"/r":35}})", status);
     REQUIRE(status == 200);
-    fx.call(SetupRoute::ApplySettings, R"({"values":{"/r":40,"/t":true}})", status);
+    fx.call(SetupRoute::ApplySettings, R"({"values":{"/r":40,"/t":true,"/c":0}})", status);
     REQUIRE(status == 200);
     REQUIRE(fx.endpoint.can_revert());
 
     json j = fx.call(SetupRoute::RevertSettings, "", status);
     REQUIRE(status == 200);
-    CHECK(g_range == 35); // one deep: the second POST's replaced values
-    CHECK(g_toggle == 0);
-    CHECK(j["values"] == json{{"/r", 35}, {"/t", false}});
+    CHECK(g_subjects["r_subj"] == 35); // one deep: the second POST's replaced values
+    CHECK(g_subjects["t_subj"] == 0);
+    CHECK(g_choice == 1);
+    CHECK(j["values"] == json{{"/r", 35}, {"/t", false}, {"/c", 1}});
     fx.call(SetupRoute::RevertSettings, "", status);
     CHECK(status == 404);
 }
