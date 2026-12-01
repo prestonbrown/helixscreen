@@ -4158,14 +4158,14 @@ TEST_CASE("effective_channel answers the installer's channel table",
             continue;
         std::istringstream fields(line);
         int stored = 0;
-        std::string beta, want;
-        fields >> stored >> beta >> want;
+        std::string want;
+        fields >> stored >> want;
         INFO(line);
-        CHECK(std::string(UpdateChecker::channel_name(
-                  UpdateChecker::effective_channel(stored, beta == "true"))) == want);
+        CHECK(std::string(UpdateChecker::channel_name(UpdateChecker::effective_channel(stored))) ==
+              want);
         ++rows;
     }
-    CHECK(rows >= 6);
+    CHECK(rows >= 5);
 }
 
 TEST_CASE("Only the installer's exact switched-off block is ever switched on",
@@ -4299,12 +4299,7 @@ TEST_CASE_METHOD(ChannelSyncFixture,
 
 TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync holds a listed stanza to the stable channel",
                  "[update_checker][moonraker_channel][2147]") {
-    SECTION("stable") {
-        set_app_channel(0, false);
-    }
-    SECTION("dev without beta features is effectively stable") {
-        set_app_channel(2, false);
-    }
+    set_app_channel(0, false);
     seed(conf("beta"));
     CHECK(sync() == conf("stable"));
     CHECK(api.restarts == 1);

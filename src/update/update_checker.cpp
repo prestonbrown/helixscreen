@@ -3925,20 +3925,12 @@ void UpdateChecker::restart_moonraker_for_channel(IMoonrakerAPI& api, uint64_t g
         0, /*silent=*/true);
 }
 
-UpdateChecker::UpdateChannel UpdateChecker::effective_channel(int stored, bool beta_features) {
-    // /update/channel persists independently of /beta_features. Stable and Beta
-    // are both offered on a stock install (ui_xml/update_channel_rows.xml), so only
-    // Dev is gated here: it fetches from the arbitrary dev_url in the
-    // root-owned update_urls.json rather than a published channel, and its
-    // picker appears only with beta unlocked.
-    // Fall back to Stable, not to the Beta neighbour, since Beta is a choice the
-    // user never made. Clamp the EFFECTIVE channel rather than rewriting the
-    // stored value, so re-unlocking beta restores the channel the user picked.
+UpdateChecker::UpdateChannel UpdateChecker::effective_channel(int stored) {
     switch (stored) {
     case 1:
         return UpdateChannel::Beta;
     case 2:
-        return beta_features ? UpdateChannel::Dev : UpdateChannel::Stable;
+        return UpdateChannel::Dev;
     default:
         return UpdateChannel::Stable;
     }
@@ -3946,12 +3938,7 @@ UpdateChecker::UpdateChannel UpdateChecker::effective_channel(int stored, bool b
 
 UpdateChecker::UpdateChannel UpdateChecker::get_channel() const {
     auto* config = Config::get_instance();
-    const int channel = config->get<int>("/update/channel", 0);
-    const bool beta_features = config->is_beta_features_enabled();
-    if (channel == static_cast<int>(UpdateChannel::Dev) && !beta_features) {
-        spdlog::info("[UpdateChecker] Dev channel needs beta features (disabled) — using stable");
-    }
-    return effective_channel(channel, beta_features);
+    return effective_channel(config->get<int>("/update/channel", 0));
 }
 
 const char* UpdateChecker::channel_name(UpdateChannel channel) {

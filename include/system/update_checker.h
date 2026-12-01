@@ -539,11 +539,11 @@ class UpdateChecker {
     /**
      * @brief The channel followed for stored /update/channel @p stored
      *
-     * Dev needs beta features (@p beta_features) and is Stable without them; an unknown
-     * value is Stable. The installer's helix_effective_channel applies the same rule,
-     * and tests/fixtures/update_channel_mapping.tsv pins both.
+     * 0 Stable, 1 Beta, 2 Dev; an unknown value is Stable. The installer's
+     * helix_effective_channel applies the same rule, and
+     * tests/fixtures/update_channel_mapping.tsv pins both.
      */
-    static UpdateChannel effective_channel(int stored, bool beta_features);
+    static UpdateChannel effective_channel(int stored);
 
     /**
      * @brief Human-readable name for a channel ("stable", "beta", "dev").
