@@ -95,6 +95,18 @@ std::string trusted_forwarded_host(bool behind_nginx, const std::string& x_forwa
     return {};
 }
 
+bool request_body_allowed(bool is_post, const std::string& content_length,
+                          const std::string& transfer_encoding) {
+    if (!is_post) {
+        return true;
+    }
+    if (!transfer_encoding.empty() || content_length.empty()) {
+        return false;
+    }
+    const auto length = text_io::parse_int<unsigned long long>(content_length);
+    return length && *length <= kMaxRequestBodyBytes;
+}
+
 TouchGate check_touch_request(bool control_allowed, bool lan_mode, const std::string& content_type,
                               const std::string& x_helix_touch, const std::string& origin,
                               const std::string& host, const std::string& forwarded_host,

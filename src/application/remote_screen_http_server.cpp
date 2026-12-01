@@ -95,6 +95,18 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
 
     auto impl = std::make_unique<Impl>();
 
+    // At the headers, before libhv reads the body: an error status set here makes its
+    // parser skip every HP_BODY callback (HttpHandler::Init's http_cb), so an oversized
+    // body is never stored, on any route.
+    impl->router.headerHandler = [](HttpRequest* req, HttpResponse*) {
+        if (request_body_allowed(req->method == HTTP_POST, req->GetHeader("Content-Length"),
+                                 req->GetHeader("Transfer-Encoding"))) {
+            return static_cast<int>(HTTP_STATUS_NEXT);
+        }
+        spdlog::debug("[RemoteScreen] request body refused at the headers");
+        return static_cast<int>(HTTP_STATUS_PAYLOAD_TOO_LARGE);
+    };
+
     impl->router.GET("/snapshot.jpg", [this, cap](HttpRequest* req, HttpResponse* resp) {
         if (req->GetParam(kViewerPageParam) == "1") {
             store_->note_page_view();
@@ -377,10 +389,6 @@ int ScreenHttpServer::setup_api(HttpRequest* req, HttpResponse* resp, SetupRoute
             spdlog::debug("[RemoteScreen] setup request refused ({})", static_cast<int>(gate));
             return static_cast<int>(HTTP_STATUS_FORBIDDEN);
         }
-    }
-    // Refused before it costs the UI thread anything.
-    if (req->body.size() > web_setup::kMaxBodyBytes) {
-        return static_cast<int>(HTTP_STATUS_PAYLOAD_TOO_LARGE);
     }
     if (!hooks_.web_setup) {
         resp->headers["Retry-After"] = "1";

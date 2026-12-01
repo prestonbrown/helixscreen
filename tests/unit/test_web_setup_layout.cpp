@@ -17,13 +17,18 @@
 #include "remote_screen_server_sink.h"
 #include "web_setup_layout.h"
 
+#include <arpa/inet.h>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <future>
 #include <mutex>
+#include <netinet/in.h>
 #include <string>
+#include <sys/socket.h>
+#include <sys/time.h>
 #include <thread>
+#include <unistd.h>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -615,14 +620,80 @@ TEST_CASE("web_setup http: behind nginx the API still needs a paired browser",
               .status == 200);
 }
 
-TEST_CASE("web_setup http: a body over the cap is refused before the UI thread sees it",
-          "[web_setup][http][remote_screen]") {
+namespace {
+
+struct HeadersOnlyReply {
+    std::string bytes;
+    bool closed = false; ///< The server closed; false when 2 s passed with it still waiting.
+};
+
+/// Send @p head (request line and headers, no body) and read until the server closes
+/// or 2 s pass.
+HeadersOnlyReply send_headers_only(int port, const std::string& head) {
+    const int fd = ::socket(AF_INET, SOCK_STREAM, 0);
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    addr.sin_port = htons(static_cast<uint16_t>(port));
+    HeadersOnlyReply got;
+    if (fd < 0 || ::connect(fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) != 0) {
+        if (fd >= 0) {
+            ::close(fd);
+        }
+        return got;
+    }
+    timeval tv{2, 0};
+    ::setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+    ::send(fd, head.data(), head.size(), 0);
+    char buf[512];
+    ssize_t n = 0;
+    while ((n = ::recv(fd, buf, sizeof(buf), 0)) > 0) {
+        got.bytes.append(buf, static_cast<size_t>(n));
+    }
+    got.closed = n == 0;
+    ::close(fd);
+    return got;
+}
+
+} // namespace
+
+TEST_CASE("web_setup: a request body is allowed only with a stated length under the cap",
+          "[web_setup][remote_screen]") {
+    const std::string cap = std::to_string(kMaxRequestBodyBytes);
+    const std::string over = std::to_string(kMaxRequestBodyBytes + 1);
+    CHECK(request_body_allowed(true, "2", ""));
+    CHECK(request_body_allowed(true, cap, ""));
+    CHECK(request_body_allowed(false, "", ""));
+    CHECK(request_body_allowed(false, over, "chunked"));
+    CHECK_FALSE(request_body_allowed(true, over, ""));
+    CHECK_FALSE(request_body_allowed(true, "", ""));
+    CHECK_FALSE(request_body_allowed(true, "2", "chunked"));
+    CHECK_FALSE(request_body_allowed(true, "-1", ""));
+    CHECK_FALSE(request_body_allowed(true, "99999999999999999999999", ""));
+    CHECK_FALSE(request_body_allowed(true, "12abc", ""));
+}
+
+TEST_CASE("web_setup http: an oversized POST is refused at its headers, body never sent",
+          "[web_setup][http][remote_screen][slow]") {
     SetupServerFixture fx(true);
-    const std::vector<std::pair<std::string, std::string>> h = {
-        {"Content-Type", "application/json"}, {"X-Helix-Touch", "1"}, {kPairHeaderName, "tok"}};
-    const std::string big(kMaxBodyBytes + 1, ' ');
-    CHECK(raw_http(fx.server->port(), "POST", "/setup/api/layout", h, big).status == 413);
+    const int port = fx.server->port();
+    const std::string head =
+        "POST /setup/api/layout HTTP/1.1\r\nHost: 127.0.0.1:" + std::to_string(port) +
+        "\r\nContent-Type: application/json\r\nX-Helix-Touch: 1\r\n" +
+        std::string(kPairHeaderName) + ": tok\r\n";
+    for (const std::string& framing :
+         {std::string("Content-Length: 100000000\r\n"),
+          std::string("Transfer-Encoding: chunked\r\n"), std::string()}) {
+        INFO(framing);
+        // Refused before any body: the server closes (or answers 413) without waiting
+        // for 100 MB that never comes.
+        const HeadersOnlyReply reply = send_headers_only(port, head + framing + "\r\n");
+        CHECK(reply.closed);
+        CHECK((reply.bytes.empty() || reply.bytes.find(" 413 ") != std::string::npos));
+    }
     CHECK(fx.call_count() == 0);
+    // The server is still serving.
+    CHECK(raw_http(port, "GET", "/setup/api/layout", {{kPairHeaderName, "tok"}}).status == 200);
 }
 
 TEST_CASE("web_setup http: state changes pass touch's cross-site rules, without control",

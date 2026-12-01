@@ -27,9 +27,7 @@ class PanelWidgetConfig;
 /// "Phase 1 wire contract"). Spans and positions on the wire are grid tracks.
 namespace web_setup {
 
-/// The largest API request body accepted; a larger one is refused (413) unread.
-inline constexpr size_t kMaxBodyBytes = 32 * 1024;
-/// Caps on what one apply may carry.
+/// Caps on what one apply may carry (the body itself: kMaxRequestBodyBytes).
 inline constexpr size_t kMaxWidgetsPerPage = 64;
 inline constexpr size_t kMaxIdChars = 64;
 /// How much of a browser-chosen id a log line or error repeats.

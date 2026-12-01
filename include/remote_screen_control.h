@@ -27,6 +27,17 @@ constexpr int kPairFailuresBeforeRotate = 50;
 constexpr size_t kMaxPairedBrowsers = 8;
 /// Header a paired browser presents its token in.
 constexpr const char* kPairHeaderName = "X-Helix-Pair";
+/// The largest request body the screen server reads. The router's header stage
+/// refuses anything larger (request_body_allowed) before libhv stores a byte of it:
+/// the connection gets a 413, or is closed when the body has not arrived with the
+/// headers.
+constexpr size_t kMaxRequestBodyBytes = 32 * 1024;
+
+/// Whether a request's body may be read, judged from its headers alone. A request
+/// that is not a POST carries none we read. A POST must state a Content-Length of at
+/// most kMaxRequestBodyBytes: a chunked one, or one with no length, could be any size.
+bool request_body_allowed(bool is_post, const std::string& content_length,
+                          const std::string& transfer_encoding);
 
 /// One pointer event from the control page, in served-image pixels, which are the
 /// display's logical coordinates.
