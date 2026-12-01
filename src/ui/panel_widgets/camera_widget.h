@@ -69,16 +69,6 @@ class CameraWidget : public PanelWidget {
     /// without running the NavigationManager close callback (#1430).
     static void on_fullscreen_overlay_deleted(lv_event_t* e);
 
-    /// A copy of the frame the tile shows, scaled to the tile, or nullptr when
-    /// it shows none.
-    lv_draw_buf_t* copy_shown_frame() const;
-    /// Show @p still on the tile in place of the stopped stream's frames; it is
-    /// freed when the next frame lands, the tile goes compact, or the tile dies.
-    void hold_frame(lv_draw_buf_t* still);
-    /// Free the held still. @p tile_live is false when the tile is being
-    /// deleted and its image must not be touched.
-    void release_held_frame(bool tile_live = true);
-
     /// Null the tile-tree pointers (root, screen, image) without touching
     /// the stream, the observers, or the fullscreen overlay. Shared by
     /// detach() and the raw-delete hook.
@@ -91,8 +81,6 @@ class CameraWidget : public PanelWidget {
     lv_obj_t* widget_obj_ = nullptr;
     lv_obj_t* parent_screen_ = nullptr;
     lv_obj_t* camera_image_ = nullptr;
-    // The last frame, kept while the stream is stopped behind an overlay.
-    lv_draw_buf_t* held_frame_ = nullptr;
 
     // Fullscreen overlay state
     lv_obj_t* fullscreen_overlay_ = nullptr;

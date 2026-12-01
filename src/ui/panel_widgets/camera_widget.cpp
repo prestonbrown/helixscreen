@@ -14,13 +14,11 @@
 
 #include "app_globals.h"
 #include "camera_config_modal.h"
-#include "camera_frame.h"
 #include "core/subject.h"
 #include "core/update_queue.h"
 #include "display_manager.h"
 #include "i_moonraker_api.h"
 #include "json_utils.h"
-#include "lv_draw_buf_guard.h"
 #include "panel_widget_registry.h"
 #include "panel_widget_size.h"
 #include "printer_state.h"
@@ -240,7 +238,6 @@ void CameraWidget::detach() {
     // since been re-attached.
     uninstall_delete_hook();
 
-    release_held_frame();
     forget_tile_widgets();
 
     auto it = std::find(s_attached_widgets.begin(), s_attached_widgets.end(), this);
@@ -267,7 +264,6 @@ void CameraWidget::on_hooked_root_deleted() {
     // frame lambda resolves its target as
     // `fullscreen_image_ ? fullscreen_image_ : camera_image_` and no-ops on a
     // null target, so a frame arriving after the tile died writes nothing.
-    release_held_frame(/*tile_live=*/false);
     forget_tile_widgets();
 }
 
@@ -319,45 +315,8 @@ void CameraWidget::on_deactivate() {
     active_ = false;
     // Don't stop the stream if fullscreen is open — we're still showing frames
     if (!fullscreen_overlay_) {
-        // A transient overlay leaves this tile drawn under its dim backdrop, so
-        // it keeps the last frame rather than going blank.
-        lv_draw_buf_t* still = copy_shown_frame();
         stop_stream();
-        hold_frame(still);
     }
-}
-
-lv_draw_buf_t* CameraWidget::copy_shown_frame() const {
-    if (!camera_image_ || compact_)
-        return nullptr;
-    const void* src = lv_image_get_src(camera_image_);
-    if (!src || src == held_frame_ || lv_image_src_get_type(src) != LV_IMAGE_SRC_VARIABLE)
-        return nullptr;
-    const auto* frame = static_cast<const lv_draw_buf_t*>(src);
-    if (frame->header.cf != LV_COLOR_FORMAT_RGB888 || !frame->data)
-        return nullptr;
-    const int tile_w = std::max<int32_t>(1, lv_obj_get_width(camera_image_));
-    const int tile_h = std::max<int32_t>(1, lv_obj_get_height(camera_image_));
-    return to_draw_buf(downscale_bgr(frame->data, static_cast<int>(frame->header.w),
-                                     static_cast<int>(frame->header.h),
-                                     static_cast<int>(frame->header.stride), tile_w, tile_h));
-}
-
-void CameraWidget::hold_frame(lv_draw_buf_t* still) {
-    if (!still)
-        return;
-    release_held_frame();
-    held_frame_ = still;
-    if (camera_image_)
-        lv_image_set_src(camera_image_, held_frame_);
-}
-
-void CameraWidget::release_held_frame(bool tile_live) {
-    if (!held_frame_)
-        return;
-    if (tile_live && camera_image_ && lv_image_get_src(camera_image_) == held_frame_)
-        lv_image_set_src(camera_image_, nullptr);
-    helix::safe_draw_buf_destroy(held_frame_, "cam_still");
 }
 
 void CameraWidget::on_size_changed(int /*colspan*/, int /*rowspan*/, int width_px,
@@ -378,7 +337,6 @@ void CameraWidget::on_size_changed(int /*colspan*/, int /*rowspan*/, int width_p
         if (!fullscreen_overlay_) {
             stop_stream();
         }
-        release_held_frame();
         if (camera_image_) {
             lv_image_set_src(camera_image_, nullptr);
         }
@@ -408,7 +366,6 @@ void CameraWidget::start_stream() {
             lv_obj_t* target = fullscreen_image_ ? fullscreen_image_ : camera_image_;
             if (target) {
                 lv_image_set_src(target, frame);
-                release_held_frame();
                 set_status_text("");
                 // Drop the "Connecting" indicator of the view this frame went
                 // to: the fullscreen one while it is open, else the tile's.
