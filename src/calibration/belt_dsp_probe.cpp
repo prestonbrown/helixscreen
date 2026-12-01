@@ -17,7 +17,10 @@ bool dsp_ms_is_capable(double read_ms) {
     return read_ms > 0.0 && read_ms < kMaxReadMs;
 }
 
-DspProbeResult probe_dsp_throughput() {
+namespace {
+
+/// A belt ringing at 86 Hz and twice it, one live window long.
+std::vector<AccelSample> probe_samples() {
     const auto n = static_cast<size_t>(BeltListenSession::kWindowS * kProbeSampleRateHz);
     std::vector<AccelSample> samples;
     samples.reserve(n);
@@ -28,6 +31,23 @@ DspProbeResult probe_dsp_throughput() {
                                  400.0f * std::sin(2.0f * 3.14159265f * 172.0f * t));
         samples.push_back(AccelSample{t, v, v * 0.5f, v * 0.25f});
     }
+    return samples;
+}
+
+} // namespace
+
+double timed_probe_read_ms(const std::function<uint64_t()>& clock_ns) {
+    const auto samples = probe_samples();
+    const uint64_t t0 = clock_ns();
+    const PluckReading reading = read_pluck(samples, kProbeSampleRateHz, kProbeTargetHz);
+    const double ms = static_cast<double>(clock_ns() - t0) / 1.0e6;
+    spdlog::debug("[BeltDsp] probe read {:.1f} ms, {:.1f} Hz", ms, reading.frequency_hz);
+    return ms;
+}
+
+DspProbeResult probe_dsp_throughput() {
+    const auto samples = probe_samples();
+    const size_t n = samples.size();
 
     const auto t0 = std::chrono::steady_clock::now();
     const PluckReading reading = read_pluck(samples, kProbeSampleRateHz, kProbeTargetHz);

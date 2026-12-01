@@ -1939,6 +1939,10 @@ bool is_on_top(lv_obj_t* panel) {
     return NavigationManager::instance().is_panel_on_top(panel);
 }
 
+void request_heap_trim() {
+    NavigationManager::instance().request_heap_trim();
+}
+
 bool is_in_stack(lv_obj_t* panel) {
     return NavigationManager::instance().is_panel_in_stack(panel);
 }

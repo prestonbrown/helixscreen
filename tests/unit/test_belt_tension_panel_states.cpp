@@ -29,6 +29,7 @@
 #include "ui_belt_gap_gauge.h"
 #include "ui_belt_path_names.h"
 #include "ui_belt_path_sketch.h"
+#include "ui_belt_pluck.h"
 #include "ui_context_menu.h"
 #include "ui_fonts.h"
 #include "ui_frequency_response_chart.h"
@@ -42,7 +43,9 @@
 #include "../test_helpers/sweep_preview_fakes.h"
 #include "../test_helpers/widget_in_tree.h"
 #include "app_globals.h"
+#include "belt_pluck_gate.h"
 #include "belt_tension_types.h"
+#include "config.h"
 #include "core/subject.h"
 #include "core/update_queue.h"
 #include "lvgl/lvgl.h"
@@ -3022,7 +3025,7 @@ TEST_CASE("portrait gives the primary action its own line and caps the chart",
     }
 }
 
-TEST_CASE("portrait START stacks the sketch over the text", "[belt][panel][portrait]") {
+TEST_CASE("portrait START stacks the Sweep card over the Pluck card", "[belt][panel][portrait]") {
     BeltPanelFixture fx;
     ScopedLayoutSubject bp("ui_breakpoint", kBpMedium);
     ScopedLayoutSubject portrait("ui_is_portrait", 1);
@@ -3031,9 +3034,8 @@ TEST_CASE("portrait START stacks the sketch over the text", "[belt][panel][portr
             static_cast<int>(BeltTensionPanel::ViewState::START));
 
     lv_obj_update_layout(fx.view());
-    lv_obj_t* sketch = named(fx, "bt_sketch");
-    lv_obj_t* text = named(fx, "bt_start_text");
-    // The two sit in different columns of the intro, so compare screen coords.
+    lv_obj_t* sketch = named(fx, "bt_card_sweep");
+    lv_obj_t* text = named(fx, "bt_card_pluck");
     lv_area_t s_area;
     lv_area_t t_area;
     lv_obj_get_coords(sketch, &s_area);
@@ -3048,6 +3050,54 @@ TEST_CASE("portrait START stacks the sketch over the text", "[belt][panel][portr
         lv_obj_get_coords(text, &t_area);
         CHECK(t_area.x1 > s_area.x1);
     }
+}
+
+TEST_CASE("Pluck belts opens the pluck mode, and Cancel ends it", "[belt][panel][pluck_view]") {
+    BeltPanelFixture fx;
+    REQUIRE(fx.wait_gate_open());
+    lv_obj_send_event(named(fx, "btn_pluck"), LV_EVENT_CLICKED, nullptr);
+    REQUIRE(fx.state_int("belt_tension_state") ==
+            static_cast<int>(BeltTensionPanel::ViewState::PLUCK));
+    CHECK(fx.panel().pluck().listening());
+    CHECK(fx.state_int("bp_phase") == 0);
+    lv_obj_send_event(named(fx, "bp_btn_cancel"), LV_EVENT_CLICKED, nullptr);
+    CHECK(fx.state_int("belt_tension_state") ==
+          static_cast<int>(BeltTensionPanel::ViewState::START));
+    CHECK_FALSE(fx.panel().pluck().listening());
+}
+
+TEST_CASE("A board measured too slow cannot open the pluck mode, and says why",
+          "[belt][panel][pluck_gate]") {
+    BeltPanelFixture fx;
+    REQUIRE(fx.wait_gate_open());
+    auto* config = helix::Config::get_instance();
+    const auto& key = helix::ui::pluck_measurement_key();
+    helix::ui::save_pluck_read(*config, {5000.0, key.board, key.version});
+    fx.panel().refresh_pluck_cpu();
+    CHECK(fx.state_int("bp_too_slow") == 1);
+    CHECK(fx.text("bp_slow_message").find("5000 ms") != std::string::npos);
+    CHECK(lv_obj_has_state(named(fx, "btn_pluck"), LV_STATE_DISABLED));
+    fx.panel().handle_pluck_clicked();
+    CHECK(fx.state_int("belt_tension_state") ==
+          static_cast<int>(BeltTensionPanel::ViewState::START));
+    // Measure again forgets the verdict; the next Pluck belts measures afresh.
+    lv_obj_send_event(named(fx, "btn_pluck_remeasure"), LV_EVENT_CLICKED, nullptr);
+    CHECK(fx.state_int("bp_too_slow") == 0);
+    CHECK(helix::ui::stored_pluck_read_ms(*config, key) == 0.0);
+    CHECK_FALSE(lv_obj_has_state(named(fx, "btn_pluck"), LV_STATE_DISABLED));
+}
+
+TEST_CASE("Pluck belts refuses with too little free memory", "[belt][panel][pluck_gate]") {
+    BeltPanelFixture fx;
+    REQUIRE(fx.wait_gate_open());
+    helix::MemoryInfo m;
+    m.total_kb = 128 * 1024;
+    m.available_kb = 8 * 1024;
+    fx.panel().set_memory_for_test(m);
+    fx.panel().handle_pluck_clicked();
+    CHECK(fx.state_int("belt_tension_state") ==
+          static_cast<int>(BeltTensionPanel::ViewState::ERROR));
+    CHECK_FALSE(fx.panel().pluck().listening());
 }
 
 TEST_CASE("portrait shows the full tuning hero, stacked", "[belt][panel][portrait][tune]") {

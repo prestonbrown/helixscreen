@@ -43,6 +43,7 @@
 #include "ui_panel_settings.h"
 #include "ui_pin_entry_modal.h"
 #include "ui_plate_glow.h"
+#include "ui_pluck_animation.h"
 #include "ui_plugin_feature_row.h"
 #include "ui_plugin_menu_rows.h"
 #include "ui_printer_switch_menu.h"
@@ -450,6 +451,7 @@ void register_xml_components() {
 
 #if HELIX_HAS_BELT_TUNER
     helix::ui::register_belt_path_sketch_widget(); // before the panel XML that uses it
+    helix::ui::register_pluck_animation_widget();  // <pluck_animation>, the pluck mode
     helix::ui::register_belt_gap_gauge_widget();
 #endif
     helix::ui::register_cold_pull_tip_sketch_widget(); // before the cold pull overlay XML

@@ -14,6 +14,7 @@
 #include "runtime_config.h"
 
 #ifdef HELIX_ENABLE_MOCKS
+#include "accel_batch_source_mock.h"
 #include "moonraker_client_mock.h"
 #endif
 
@@ -235,6 +236,16 @@ std::unique_ptr<IAccelBatchSource> make_accel_batch_source(const SweepPlan& plan
     }
 #else
     (void)plan;
+#endif
+    return std::make_unique<StreamClientBatchSource>();
+}
+
+std::unique_ptr<IAccelBatchSource> make_pluck_batch_source() {
+#ifdef HELIX_ENABLE_MOCKS
+    if (get_runtime_config()->should_mock_moonraker()) {
+        const MoonrakerClientMock* mock = get_moonraker_client_mock();
+        return std::make_unique<MockPluckBatchSource>(mock ? mock->get_simulation_speedup() : 1.0);
+    }
 #endif
     return std::make_unique<StreamClientBatchSource>();
 }

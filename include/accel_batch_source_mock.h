@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <vector>
 
 /**
  * @file accel_batch_source_mock.h
@@ -74,6 +75,57 @@ class MockAccelBatchSource final : public IAccelBatchSource {
     void emit_batch();
 
     SweepSynth synth_;
+    double sim_speed_;
+    BatchCallback on_batch_;
+    std::unique_ptr<hv::EventLoopThread> loop_thread_;
+    std::atomic<bool> running_{false};
+};
+
+/**
+ * @brief A scripted pluck session for Belt Tension's pluck mode under --test
+ *
+ * Hiss throughout; three toolhead taps (a click that rings nothing) after
+ * kQuietS; then a pluck every kPluckEveryS, belt A's tone for the first
+ * kPlucksPerBelt and belt B's after, each a tone and twice it that ring down
+ * as a belt does. The tones hold the reference Voron's 2026-11-30 readings.
+ */
+class MockPluckSynth {
+  public:
+    static constexpr float kRateHz = 3105.0f;
+    static constexpr float kQuietS = 4.0f;
+    static constexpr float kFirstTapS = 4.5f;
+    static constexpr float kTapEveryS = 1.0f;
+    static constexpr float kFirstPluckS = 8.0f;
+    static constexpr float kPluckEveryS = 1.8f;
+    static constexpr int kPlucksPerBelt = 6;
+    static constexpr float kBeltAHz = 79.1f;
+    static constexpr float kBeltBHz = 81.5f;
+
+    /// The next @p count samples.
+    std::vector<AccelSample> next(size_t count);
+
+  private:
+    uint64_t index_ = 0;
+    uint32_t noise_ = 0x2545F491u;
+};
+
+/// MockPluckSynth through the same callbacks klippy's dump endpoint feeds.
+class MockPluckBatchSource final : public IAccelBatchSource {
+  public:
+    explicit MockPluckBatchSource(double sim_speed);
+    ~MockPluckBatchSource() override;
+    MockPluckBatchSource(const MockPluckBatchSource&) = delete;
+    MockPluckBatchSource& operator=(const MockPluckBatchSource&) = delete;
+
+    bool start(const std::string& socket_path, const std::string& accel_chip,
+               BatchCallback on_batch, ErrorCallback on_error) override;
+    void stop() override;
+    [[nodiscard]] float sample_rate_hz() const override;
+
+  private:
+    void emit_batch();
+
+    MockPluckSynth synth_;
     double sim_speed_;
     BatchCallback on_batch_;
     std::unique_ptr<hv::EventLoopThread> loop_thread_;

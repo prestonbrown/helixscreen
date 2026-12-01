@@ -210,6 +210,7 @@
   <translation tag="A home-origin calibration point failed or stayed unstable." en="A home-origin calibration point failed or stayed unstable."/>
   <translation tag="A hot bed changes shape. Probe at the temperature you print at." en="A hot bed changes shape. Probe at the temperature you print at."/>
   <translation tag="A left, B right" en="A left, B right"/>
+  <translation tag="A light knock with a knuckle teaches the toolhead&apos;s own ringing, so it is never read as a belt. Skip it if you like." en="A light knock with a knuckle teaches the toolhead&apos;s own ringing, so it is never read as a belt. Skip it if you like."/>
   <translation tag="A load was asked for while the toolhead holds filament the Box has no record of." en="A load was asked for while the toolhead holds filament the Box has no record of."/>
   <translation tag="A lower, B upper" en="A lower, B upper"/>
   <translation tag="A macro printed stray template text &apos;{}&apos;: check its Jinja tags" en="A macro printed stray template text &apos;{}&apos;: check its Jinja tags"/>
@@ -252,6 +253,7 @@
   <translation tag="A shell on the machine running this screen" en="A shell on the machine running this screen"/>
   <translation tag="A spool may be tangled or the drive gear is jammed" en="A spool may be tangled or the drive gear is jammed"/>
   <translation tag="A spool&apos;s own price in Spoolman is used when it has one. These prices cover every other spool." en="A spool&apos;s own price in Spoolman is used when it has one. These prices cover every other spool."/>
+  <translation tag="A steady hum at {:.0f} Hz sits on the belts&apos; note (a fan?). Turn fans off for the clearest reading." en="A steady hum at {:.0f} Hz sits on the belts&apos; note (a fan?). Turn fans off for the clearest reading."/>
   <translation tag="A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen." en="A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen."/>
   <translation tag="A target of {1} °C was asked for, outside this heater&apos;s allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it." en="A target of {1} °C was asked for, outside this heater&apos;s allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it."/>
   <translation tag="A temperature reading went outside its valid range." en="A temperature reading went outside its valid range."/>
@@ -541,6 +543,8 @@
   <translation tag="Axis limits unknown" en="Axis limits unknown"/>
   <translation tag="BACK" en="BACK"/>
   <translation tag="BEACON" en="BEACON"/>
+  <translation tag="BELT A" en="BELT A"/>
+  <translation tag="BELT B" en="BELT B"/>
   <translation tag="BETA" en="BETA"/>
   <translation tag="BLE connect failed: {}" en="BLE connect failed: {}"/>
   <translation tag="BLE write failed at packet {}: {}" en="BLE write failed at packet {}: {}"/>
@@ -616,6 +620,8 @@
   <translation tag="Before the test" en="Before the test"/>
   <translation tag="Before you start" en="Before you start"/>
   <translation tag="Below target" en="Below target"/>
+  <translation tag="Belt A" en="Belt A"/>
+  <translation tag="Belt B" en="Belt B"/>
   <translation tag="Belt Tension" en="Belt Tension"/>
   <translation tag="Belt Tension Check" en="Belt Tension Check"/>
   <translation tag="Belt Tension needs a CoreXY printer. This one is {}." en="Belt Tension needs a CoreXY printer. This one is {}."/>
@@ -1109,6 +1115,7 @@
   <translation tag="Common spools to start from" en="Common spools to start from"/>
   <translation tag="Communication Test" en="Communication Test"/>
   <translation tag="Compact" en="Compact"/>
+  <translation tag="Compare" en="Compare"/>
   <translation tag="Compare belt paths with a resonance sweep" en="Compare belt paths with a resonance sweep"/>
   <translation tag="Compare belts" en="Compare belts"/>
   <translation tag="Compare your belt paths" en="Compare your belt paths"/>
@@ -1270,6 +1277,7 @@
   <translation tag="Could not initialize WiFi hardware. Check system configuration." en="Could not initialize WiFi hardware. Check system configuration."/>
   <translation tag="Could not load printer database" en="Could not load printer database"/>
   <translation tag="Could not move the plate" en="Could not move the plate"/>
+  <translation tag="Could not open Klipper&apos;s accelerometer stream. Check that Klipper is running, then retry." en="Could not open Klipper&apos;s accelerometer stream. Check that Klipper is running, then retry."/>
   <translation tag="Could not open a browser for the update" en="Could not open a browser for the update"/>
   <translation tag="Could not parse tips database" en="Could not parse tips database"/>
   <translation tag="Could not pick up head T{1}" en="Could not pick up head T{1}"/>
@@ -2167,6 +2175,7 @@
   <translation tag="HTTP error: {} {}" en="HTTP error: {} {}"/>
   <translation tag="HUMIDITY SENSORS" en="HUMIDITY SENSORS"/>
   <translation tag="Halfway through drying: flip the spools over. Use gloves, the plate is hot." en="Halfway through drying: flip the spools over. Use gloves, the plate is hot."/>
+  <translation tag="Hands off the printer. Every pluck is judged against this quiet, so a fan&apos;s steady hum is never read as a belt." en="Hands off the printer. Every pluck is judged against this quiet, so a fan&apos;s steady hum is never read as a belt."/>
   <translation tag="Hang on, we&apos;ll be right back!" en="Hang on, we&apos;ll be right back!"/>
   <translation tag="Happy Hare MMU" en="Happy Hare MMU"/>
   <translation tag="Hardware" en="Hardware"/>
@@ -2735,6 +2744,8 @@
   <translation tag="Link a slot to the Spoolman spool its tag names" en="Link a slot to the Spoolman spool its tag names"/>
   <translation tag="List the shared screen with this printer&apos;s webcams" en="List the shared screen with this printer&apos;s webcams"/>
   <translation tag="Listen to all theme sounds" en="Listen to all theme sounds"/>
+  <translation tag="Listening" en="Listening"/>
+  <translation tag="Listening to the room" en="Listening to the room"/>
   <translation tag="Live Z-offset, with baby steps and Save" en="Live Z-offset, with baby steps and Save"/>
   <translation tag="Live now, until Klipper restarts" en="Live now, until Klipper restarts"/>
   <translation tag="Live view from your webcam" en="Live view from your webcam"/>
@@ -2819,6 +2830,7 @@
   <translation tag="Loosen {0} one full turn" en="Loosen {0} one full turn"/>
   <translation tag="Loosen {0} {1}" en="Loosen {0} {1}"/>
   <translation tag="Loosen {}" en="Loosen {}"/>
+  <translation tag="Lost Klipper&apos;s accelerometer stream: {}" en="Lost Klipper&apos;s accelerometer stream: {}"/>
   <translation tag="Lost connection during print — try again" en="Lost connection during print — try again"/>
   <translation tag="Lost connection to CFS unit" en="Lost connection to CFS unit"/>
   <translation tag="Lost connection to board &apos;{1}&apos;" en="Lost connection to board &apos;{1}&apos;"/>
@@ -2930,8 +2942,10 @@
   <translation tag="Master volume level" en="Master volume level"/>
   <translation tag="Match Mode" en="Match Mode"/>
   <translation tag="Match your typical print fan speed" en="Match your typical print fan speed"/>
+  <translation tag="Matched" en="Matched"/>
   <translation tag="Matched at {:.1f} Hz" en="Matched at {:.1f} Hz"/>
   <translation tag="Matched belts give curves of the same shape. When the tallest peak on one path has no partner on the other, something besides tension is shaping the response:&#10;&#10;- a worn, frayed or mis-tracking belt&#10;- a loose or slipping pulley grub screw&#10;- an idler or bearing that binds&#10;- debris in the teeth, or a belt rubbing a flange&#10;- a loose accelerometer mount&#10;&#10;Tuning still follows the zone that moved with the turn, but check these before chasing a perfect match." en="Matched belts give curves of the same shape. When the tallest peak on one path has no partner on the other, something besides tension is shaping the response:&#10;&#10;- a worn, frayed or mis-tracking belt&#10;- a loose or slipping pulley grub screw&#10;- an idler or bearing that binds&#10;- debris in the teeth, or a belt rubbing a flange&#10;- a loose accelerometer mount&#10;&#10;Tuning still follows the zone that moved with the turn, but check these before chasing a perfect match."/>
+  <translation tag="Matched belts ring at the same pitch. Pluck each at the same spot along the belt." en="Matched belts ring at the same pitch. Pluck each at the same spot along the belt."/>
   <translation tag="Matching Spools" en="Matching Spools"/>
   <translation tag="Matching printers" en="Matching printers"/>
   <translation tag="Material" en="Material"/>
@@ -2955,6 +2969,7 @@
   <translation tag="Maximum toolhead speed (mm/s)" en="Maximum toolhead speed (mm/s)"/>
   <translation tag="Measure" en="Measure"/>
   <translation tag="Measure (~{} min)" en="Measure (~{} min)"/>
+  <translation tag="Measure again" en="Measure again"/>
   <translation tag="Measure each toolhead&apos;s X, Y and Z offset (about 20 minutes)" en="Measure each toolhead&apos;s X, Y and Z offset (about 20 minutes)"/>
   <translation tag="Measure every tool&apos;s XYZ offset automatically" en="Measure every tool&apos;s XYZ offset automatically"/>
   <translation tag="Measure pressure advance" en="Measure pressure advance"/>
@@ -3127,6 +3142,7 @@
   <translation tag="Next {} in {:.1f} mm" en="Next {} in {:.1f} mm"/>
   <translation tag="Next, review the results and save them once" en="Next, review the results and save them once"/>
   <translation tag="Next, see what finished and why the rest did not" en="Next, see what finished and why the rest did not"/>
+  <translation tag="Next: belt B" en="Next: belt B"/>
   <translation tag="Next: {}" en="Next: {}"/>
   <translation tag="Niimbot (Bluetooth)" en="Niimbot (Bluetooth)"/>
   <translation tag="Nixie Clock" en="Nixie Clock"/>
@@ -3297,6 +3313,7 @@
   <translation tag="Not connected to the printer" en="Not connected to the printer"/>
   <translation tag="Not detected" en="Not detected"/>
   <translation tag="Not drying" en="Not drying"/>
+  <translation tag="Not enough free memory to listen to belts: {} MB free, {} MB needed." en="Not enough free memory to listen to belts: {} MB free, {} MB needed."/>
   <translation tag="Not enough free space on the printer for this file. Free some in Settings &gt; System &gt; Storage." en="Not enough free space on the printer for this file. Free some in Settings &gt; System &gt; Storage."/>
   <translation tag="Not enough free space on the printer to unpack the firmware" en="Not enough free space on the printer to unpack the firmware"/>
   <translation tag="Not enough frequency data from the sweeps. Try again." en="Not enough frequency data from the sweeps. Try again."/>
@@ -3612,6 +3629,12 @@
   <translation tag="Please wait while the printer homes and moves to the start position." en="Please wait while the printer homes and moves to the start position."/>
   <translation tag="Please wait while the printer homes and probes." en="Please wait while the printer homes and probes."/>
   <translation tag="Please wait while the printer probes each screw position." en="Please wait while the printer probes each screw position."/>
+  <translation tag="Pluck" en="Pluck"/>
+  <translation tag="Pluck A" en="Pluck A"/>
+  <translation tag="Pluck B" en="Pluck B"/>
+  <translation tag="Pluck again to firm it up" en="Pluck again to firm it up"/>
+  <translation tag="Pluck belts" en="Pluck belts"/>
+  <translation tag="Pluck the belt and let it ring" en="Pluck the belt and let it ring"/>
   <translation tag="Plugin actions" en="Plugin actions"/>
   <translation tag="Plugin already installed" en="Plugin already installed"/>
   <translation tag="Plugin disabled" en="Plugin disabled"/>
@@ -4593,6 +4616,7 @@
   <translation tag="Skip" en="Skip"/>
   <translation tag="Skip Objects..." en="Skip Objects..."/>
   <translation tag="Skip for now" en="Skip for now"/>
+  <translation tag="Skip taps" en="Skip taps"/>
   <translation tag="Skip the rest of this layer and resume at the next one" en="Skip the rest of this layer and resume at the next one"/>
   <translation tag="Skip this step" en="Skip this step"/>
   <translation tag="Skipped" en="Skipped"/>
@@ -4738,6 +4762,7 @@
   <translation tag="Start next" en="Start next"/>
   <translation tag="Start next: {}" en="Start next: {}"/>
   <translation tag="Start options for prints from other apps" en="Start options for prints from other apps"/>
+  <translation tag="Start over" en="Start over"/>
   <translation tag="Start print anyway?" en="Start print anyway?"/>
   <translation tag="Start the calibration again" en="Start the calibration again"/>
   <translation tag="Start the calibration again from the screen." en="Start the calibration again from the screen."/>
@@ -4831,6 +4856,7 @@
   <translation tag="Surfaces inherit app background tokens for light and dark modes." en="Surfaces inherit app background tokens for light and dark modes."/>
   <translation tag="Swap to another slot automatically when one runs out" en="Swap to another slot automatically when one runs out"/>
   <translation tag="Sweep" en="Sweep"/>
+  <translation tag="Sweep belts" en="Sweep belts"/>
   <translation tag="Switch Printer" en="Switch Printer"/>
   <translation tag="Switch Sensors" en="Switch Sensors"/>
   <translation tag="Switch a power device on or off" en="Switch a power device on or off"/>
@@ -4906,6 +4932,7 @@
   <translation tag="Tap the light" en="Tap the light"/>
   <translation tag="Tap the nozzle tip" en="Tap the nozzle tip"/>
   <translation tag="Tap the part cooling fan" en="Tap the part cooling fan"/>
+  <translation tag="Tap the toolhead three times" en="Tap the toolhead three times"/>
   <translation tag="Tap the window&apos;s bottom-left corner" en="Tap the window&apos;s bottom-left corner"/>
   <translation tag="Tap the window&apos;s bottom-right corner" en="Tap the window&apos;s bottom-right corner"/>
   <translation tag="Tap the window&apos;s top-left corner, or skip if there is none" en="Tap the window&apos;s top-left corner, or skip if there is none"/>
@@ -5183,6 +5210,7 @@
   <translation tag="The pick-up failed: every toolhead still reads as docked." en="The pick-up failed: every toolhead still reads as docked."/>
   <translation tag="The plate and the spools are still hot. Use gloves." en="The plate and the spools are still hot. Use gloves."/>
   <translation tag="The plate finishes its current move, but drying will not start." en="The plate finishes its current move, but drying will not start."/>
+  <translation tag="The plucks disagree. Pluck at the same spot each time." en="The plucks disagree. Pluck at the same spot each time."/>
   <translation tag="The plugin can&apos;t reach the camera, so this screen takes the photos." en="The plugin can&apos;t reach the camera, so this screen takes the photos."/>
   <translation tag="The plugin can&apos;t save its recovery data to disk." en="The plugin can&apos;t save its recovery data to disk."/>
   <translation tag="The plugin didn&apos;t say why." en="The plugin didn&apos;t say why."/>
@@ -5346,6 +5374,7 @@
   <translation tag="The toolhead sensor indicates filament is already loaded. Proceed with load anyway?" en="The toolhead sensor indicates filament is already loaded. Proceed with load anyway?"/>
   <translation tag="The toolhead sensor indicates no filament is present. Proceed with unload anyway?" en="The toolhead sensor indicates no filament is present. Proceed with unload anyway?"/>
   <translation tag="The toolhead sensor went empty, and no other lane holds the same type and color, or backup is off." en="The toolhead sensor went empty, and no other lane holds the same type and color, or backup is off."/>
+  <translation tag="The toolhead shakes along each belt path and the two responses are compared. Hands off." en="The toolhead shakes along each belt path and the two responses are compared. Hands off."/>
   <translation tag="The toolhead this lane loads into" en="The toolhead this lane loads into"/>
   <translation tag="The toolhead&apos;s pogo pins are not making contact." en="The toolhead&apos;s pogo pins are not making contact."/>
   <translation tag="The toolheads have changed enough times since their last maintenance." en="The toolheads have changed enough times since their last maintenance."/>
@@ -5403,6 +5432,7 @@
   <translation tag="This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen." en="This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen."/>
   <translation tag="This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a &quot;Timer Too Close&quot; error or restart mid-test. Continue anyway?" en="This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a &quot;Timer Too Close&quot; error or restart mid-test. Continue anyway?"/>
   <translation tag="This device has very little RAM. Resonance calibration is memory-intensive and may cause a &quot;Timer Too Close&quot; error. Continue anyway?" en="This device has very little RAM. Resonance calibration is memory-intensive and may cause a &quot;Timer Too Close&quot; error. Continue anyway?"/>
+  <translation tag="This display is too slow to listen to belts live: one pluck takes {:.0f} ms here, and it has {:.0f} ms." en="This display is too slow to listen to belts live: one pluck takes {:.0f} ms here, and it has {:.0f} ms."/>
   <translation tag="This doesn&apos;t match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?" en="This doesn&apos;t match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?"/>
   <translation tag="This doesn&apos;t match the linked Spoolman spool. Update it in Spoolman, or unlink and keep it on this slot?" en="This doesn&apos;t match the linked Spoolman spool. Update it in Spoolman, or unlink and keep it on this slot?"/>
   <translation tag="This dryer cannot change a running cycle. It stops, then starts again at {} for {} h." en="This dryer cannot change a running cycle. It stops, then starts again at {} for {} h."/>
@@ -5513,6 +5543,8 @@
   <translation tag="Thumbnail Only" en="Thumbnail Only"/>
   <translation tag="Thumbnail: " en="Thumbnail: "/>
   <translation tag="Thumbnails" en="Thumbnails"/>
+  <translation tag="Tighten belt A a little, then pluck A again" en="Tighten belt A a little, then pluck A again"/>
+  <translation tag="Tighten belt B a little, then pluck B again" en="Tighten belt B a little, then pluck B again"/>
   <translation tag="Tighten {0} noticeably" en="Tighten {0} noticeably"/>
   <translation tag="Tighten {0} one full turn" en="Tighten {0} one full turn"/>
   <translation tag="Tighten {0} {1}" en="Tighten {0} {1}"/>
@@ -6053,6 +6085,8 @@
   <translation tag="You are needed for the first {} min, then it runs on its own" en="You are needed for the first {} min, then it runs on its own"/>
   <translation tag="You can skip this and calibrate later in Settings." en="You can skip this and calibrate later in Settings."/>
   <translation tag="You have unsaved changes. Discard them?" en="You have unsaved changes. Discard them?"/>
+  <translation tag="You pluck each front belt and the accelerometer hears its tone. Matched belts ring at the same pitch." en="You pluck each front belt and the accelerometer hears its tone. Matched belts ring at the same pitch."/>
+  <translation tag="You pluck, quiet, about 2 min" en="You pluck, quiet, about 2 min"/>
   <translation tag="You will judge" en="You will judge"/>
   <translation tag="You, about {} min" en="You, about {} min"/>
   <translation tag="You: about {} min at the start, then it runs on its own" en="You: about {} min at the start, then it runs on its own"/>
@@ -6222,6 +6256,7 @@
   <translation tag="incompatible" en="incompatible"/>
   <translation tag="invalid" en="invalid"/>
   <translation tag="just now" en="just now"/>
+  <translation tag="knock" en="knock"/>
   <translation tag="last 60 s · LOOSE up, TIGHT down" en="last 60 s · LOOSE up, TIGHT down"/>
   <translation tag="last 60 s · pressure, target dashed" en="last 60 s · pressure, target dashed"/>
   <translation tag="last K {}" en="last K {}"/>
@@ -6249,6 +6284,7 @@
   <translation tag="never sleeps" en="never sleeps"/>
   <translation tag="no heat" en="no heat"/>
   <translation tag="no restart" en="no restart"/>
+  <translation tag="no tone" en="no tone"/>
   <translation tag="none" en="none"/>
   <translation tag="not detected" en="not detected"/>
   <translation tag="not loaded" en="not loaded"/>
@@ -6293,6 +6329,7 @@
   <translation tag="sleep {} min" en="sleep {} min"/>
   <translation tag="slots)" en="slots)"/>
   <translation tag="slow" en="slow"/>
+  <translation tag="soft" en="soft"/>
   <translation tag="start position" en="start position"/>
   <translation tag="started" en="started"/>
   <translation tag="steppers" en="steppers"/>
@@ -6352,6 +6389,8 @@
   <translation tag="{:.0f} g of {} · {}%" en="{:.0f} g of {} · {}%"/>
   <translation tag="{:.0f}-{:.0f} Hz sweep" en="{:.0f}-{:.0f} Hz sweep"/>
   <translation tag="{:.0f}-{:.0f} Hz · about {} min" en="{:.0f}-{:.0f} Hz · about {} min"/>
+  <translation tag="{:.1f} Hz apart" en="{:.1f} Hz apart"/>
+  <translation tag="{:.1f} Hz left out: far from the other plucks" en="{:.1f} Hz left out: far from the other plucks"/>
   <translation tag="{:.1f} to {:.1f} mm" en="{:.1f} to {:.1f} mm"/>
   <translation tag="{:.2f} mm range" en="{:.2f} mm range"/>
   <translation tag="{} ({})" en="{} ({})"/>
@@ -6423,6 +6462,7 @@
   <translation tag="{} has no filament" en="{} has no filament"/>
   <translation tag="{} has no filament type set" en="{} has no filament type set"/>
   <translation tag="{} has no hotend" en="{} has no hotend"/>
+  <translation tag="{} heard, 3 must agree" en="{} heard, 3 must agree"/>
   <translation tag="{} heater turned off" en="{} heater turned off"/>
   <translation tag="{} holds the same filament, and the printer uses that one." en="{} holds the same filament, and the printer uses that one."/>
   <translation tag="{} is asking to connect to this printer." en="{} is asking to connect to this printer."/>
@@ -6476,6 +6516,7 @@
   <translation tag="{} of {} steps didn&apos;t finish" en="{} of {} steps didn&apos;t finish"/>
   <translation tag="{} of {} steps finished. Review them, then save them all at once." en="{} of {} steps finished. Review them, then save them all at once."/>
   <translation tag="{} packages to update" en="{} packages to update"/>
+  <translation tag="{} plucks agree, {} heard" en="{} plucks agree, {} heard"/>
   <translation tag="{} preset" en="{} preset"/>
   <translation tag="{} presets" en="{} presets"/>
   <translation tag="{} prints" en="{} prints"/>

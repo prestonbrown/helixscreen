@@ -84,7 +84,7 @@ All developer documentation lives here. When working on features, look up the re
 | `INPUT_SHAPER.md` | Calibration panels, frequency response charts, CSV parser, PID |
 | `PRESSURE_ADVANCE_TUNING.md` | Pressure advance tuning by eye: tower, ramp, band picker, the Moonraker key slicers read |
 | `MAX_VOLUMETRIC_FLOW.md` | Max volumetric flow per material and per head: where the limit comes from (user, catalog product, Orca type default, family, hotend cap), the flow formula, how the PA towers pick their speeds |
-| `BELT_TUNER.md` | Pluck-based belt tuner (Chordata's method: tone and twice the tone, background, toolhead taps, ring time). **Read its Validation status first: one machine, no UI** |
+| `BELT_TUNER.md` | Pluck-based belt tuner (Chordata's method: tone and twice the tone, background, toolhead taps, ring time). Belt Tension's Pluck mode. **Read its Validation status first: one machine** |
 | `MOTOR_RIPPLE_CHECK.md` | Vertical Artifact Check: motor ripple speed sweep, band rule, FlashForge compensation compare, print-start warning, mock stream |
 | `BELT_TENSION.md` | Belt Tension: `TEST_RESONANCES` sweep comparison, the Start gate, the guided tuning loop, mock knobs |
 | `PREPRINT_PREDICTION.md` | ETA prediction engine, phase timing, weighted history |

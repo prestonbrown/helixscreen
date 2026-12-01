@@ -1,0 +1,212 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2025-2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<component>
+  <!-- Belt Tension's pluck mode: get ready (quiet, then taps), listen to belt A,
+       then belt B, then compare. Driven by the bp_* subjects of BeltPluckController
+       (ui_belt_pluck.h); bp_phase is BeltPluckRun's PluckPhase (0 quiet, 1 taps,
+       2 belt A, 3 belt B, 4 compare). -->
+  <styles>
+    <style name="bp_chip_kept" bg_color="#primary" bg_opa="30%" text_color="#text"/>
+    <style name="bp_chip_older" bg_color="#elevated_bg" bg_opa="60%" text_color="#text_muted"/>
+    <style name="bp_chip_left_out" bg_color="#warning" bg_opa="20%" text_color="#warning" text_decor="strikethrough"/>
+    <style name="bp_chip_refused" bg_color="#elevated_bg" bg_opa="60%" text_color="#text_muted"/>
+    <style name="bp_dimmed" opa="50%"/>
+    <style name="bp_tap_waiting" bg_opa="0%" border_color="#text_muted"/>
+    <style name="bp_tap_heard" bg_color="#success" bg_opa="100%" border_color="#success"/>
+    <style name="bp_title_a" text_color="#belt_path_a"/>
+    <style name="bp_title_b" text_color="#belt_path_b"/>
+    <style name="bp_gap_matched" text_color="#success"/>
+    <style name="bp_gap_close" text_color="#warning"/>
+    <style name="bp_gap_adjust" text_color="#danger"/>
+  </styles>
+  <view name="belt_pluck_view"
+        extends="lv_obj" width="100%" height="100%" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"
+        style_border_width="0" flex_flow="column" scrollable="false">
+    <!-- ======================================================= -->
+    <!-- GET READY: quiet (bp_phase 0), then taps (bp_phase 1)  -->
+    <!-- ======================================================= -->
+    <lv_obj name="bp_prepare"
+            width="100%" flex_grow="1" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"
+            style_border_width="0" flex_flow="column" scrollable="false">
+      <bind_flag_if cond="bp_phase gt 1" flag="hidden"/>
+      <lv_obj name="bp_quiet_card"
+              width="100%" height="content" style_radius="#border_radius" style_bg_color="#elevated_bg"
+              style_bg_opa="24%" style_border_width="0" style_pad_all="#space_md" style_pad_gap="#space_xs"
+              flex_flow="column" scrollable="false">
+        <text_heading text="Listening to the room"/>
+        <text_small width="100%"
+                    style_text_color="#text_muted"
+                    text="Hands off the printer. Every pluck is judged against this quiet, so a fan's steady hum is never read as a belt.">
+          <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
+        </text_small>
+        <!-- SIZE_OK: a fixed hairline track, as the other progress bars. -->
+        <lv_bar name="bp_quiet_bar"
+                width="100%" height="6" bind_value="bp_quiet_pct" min_value="0" max_value="100"
+                style_radius="#border_radius" style_radius-indicator="#border_radius"/>
+      </lv_obj>
+      <lv_obj name="bp_taps_card"
+              width="100%" height="content" style_radius="#border_radius" style_bg_color="#elevated_bg"
+              style_bg_opa="24%" style_border_width="0" style_pad_all="#space_md" style_pad_gap="#space_md"
+              flex_flow="row" style_flex_cross_place="center" scrollable="false">
+        <bind_style_if_eq name="bp_dimmed" subject="bp_phase" ref_value="0"/>
+        <lv_obj width="0"
+                height="content" flex_grow="1" style_pad_all="0" style_pad_gap="#space_xxs" style_bg_opa="0"
+                style_border_width="0" flex_flow="column" scrollable="false">
+          <text_body text="Tap the toolhead three times"/>
+          <text_small width="100%"
+                      style_text_color="#text_muted"
+                      text="A light knock with a knuckle teaches the toolhead's own ringing, so it is never read as a belt. Skip it if you like.">
+            <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
+          </text_small>
+        </lv_obj>
+        <lv_obj width="content"
+                height="content" style_pad_all="0" style_pad_gap="#space_xs" style_bg_opa="0" style_border_width="0"
+                flex_flow="row" scrollable="false">
+          <repeat count="3">
+            <!-- SIZE_OK: a tap dot, the size of a small icon -->
+            <lv_obj width="#space_lg" height="#space_lg" style_radius="9999" style_border_width="2" scrollable="false">
+              <bind_style_if name="bp_tap_waiting" cond="bp_taps le ${i}"/>
+              <bind_style_if name="bp_tap_heard" cond="bp_taps gt ${i}"/>
+            </lv_obj>
+          </repeat>
+        </lv_obj>
+      </lv_obj>
+      <lv_obj width="100%"
+              height="content" style_radius="#border_radius" style_bg_color="#warning" style_bg_opa="15%"
+              style_border_width="0" style_pad_all="#space_sm" style_pad_gap="#space_sm" flex_flow="row"
+              style_flex_cross_place="center" scrollable="false">
+        <bind_flag_if_eq subject="bp_has_hum" flag="hidden" ref_value="0"/>
+        <icon src="alert" size="xs" variant="warning"/>
+        <text_small width="0" flex_grow="1" bind_text="bp_hum" long_mode="wrap"/>
+      </lv_obj>
+      <lv_obj width="100%" flex_grow="1" style_bg_opa="0" style_border_width="0" scrollable="false"/>
+      <lv_obj width="100%"
+              height="content" style_pad_all="0" style_pad_gap="#space_md" style_bg_opa="0" style_border_width="0"
+              flex_flow="row" style_flex_main_place="end" scrollable="false">
+        <ui_button name="bp_btn_cancel" height="#button_height" text="Cancel" variant="secondary">
+          <event_cb trigger="clicked" callback="bp_cancel_cb"/>
+        </ui_button>
+        <lv_obj width="0" height="1" flex_grow="1" style_bg_opa="0" style_border_width="0" scrollable="false"/>
+        <ui_button name="bp_btn_skip_taps" height="#button_height" text="Skip taps" variant="primary">
+          <bind_flag_if_not_eq subject="bp_phase" flag="hidden" ref_value="1"/>
+          <event_cb trigger="clicked" callback="bp_skip_taps_cb"/>
+        </ui_button>
+      </lv_obj>
+    </lv_obj>
+    <!-- ======================================================= -->
+    <!-- LISTEN: belt A (bp_phase 2) or belt B (bp_phase 3)     -->
+    <!-- ======================================================= -->
+    <lv_obj name="bp_listen"
+            width="100%" flex_grow="1" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"
+            style_border_width="0" flex_flow="column" scrollable="false">
+      <bind_flag_if cond="bp_phase lt 2 or bp_phase gt 3" flag="hidden"/>
+      <lv_obj width="100%"
+              height="content" style_pad_all="0" style_pad_gap="#space_lg" style_bg_opa="0" style_border_width="0"
+              flex_flow="row" scrollable="false">
+        <lv_obj width="content"
+                height="content" style_pad_all="0" style_pad_gap="0" style_bg_opa="0" style_border_width="0"
+                flex_flow="column" scrollable="false">
+          <text_small name="bp_belt_title" bind_text="bp_belt_title">
+            <bind_style_if_eq name="bp_title_a" subject="bp_phase" ref_value="2"/>
+            <bind_style_if_eq name="bp_title_b" subject="bp_phase" ref_value="3"/>
+          </text_small>
+          <text_heading name="bp_reading" bind_text="bp_reading" style_text_font="#font_display"/>
+          <text_small name="bp_reading_note" bind_text="bp_reading_note" style_text_color="#text_muted"/>
+        </lv_obj>
+        <lv_obj width="0"
+                height="content" flex_grow="1" style_pad_all="0" style_pad_gap="#space_xs" style_bg_opa="0"
+                style_border_width="0" flex_flow="column" scrollable="false">
+          <lv_obj name="bp_chips"
+                  width="100%" height="content" style_pad_all="0" style_pad_gap="#space_xxs" style_bg_opa="0"
+                  style_border_width="0" flex_flow="row_wrap" scrollable="false">
+            <repeat count="8">
+              <text_small name="bp_chip_${i}"
+                          bind_text="bp_chip_${i}_text" style_radius="9999" style_pad_hor="#space_xs"
+                          style_pad_ver="#space_xxs">
+                <bind_flag_if_eq subject="bp_chip_${i}_kind" flag="hidden" ref_value="0"/>
+                <bind_style_if_eq name="bp_chip_kept" subject="bp_chip_${i}_kind" ref_value="1"/>
+                <bind_style_if_eq name="bp_chip_older" subject="bp_chip_${i}_kind" ref_value="2"/>
+                <bind_style_if_eq name="bp_chip_left_out" subject="bp_chip_${i}_kind" ref_value="3"/>
+                <bind_style_if name="bp_chip_refused" cond="bp_chip_${i}_kind gt 3"/>
+              </text_small>
+            </repeat>
+          </lv_obj>
+          <text_small name="bp_listen_hint"
+                      width="100%" bind_text="bp_listen_hint" long_mode="wrap" style_text_color="#warning"/>
+        </lv_obj>
+      </lv_obj>
+      <!-- BeltPluckController draws the last pluck's spectrum here -->
+      <lv_obj name="bp_chart_host"
+              width="100%" height="0" flex_grow="1" style_pad_all="0" style_radius="#border_radius" style_bg_opa="0"
+              style_border_width="0" scrollable="false"/>
+      <lv_obj width="100%"
+              height="content" style_pad_all="0" style_pad_gap="#space_md" style_bg_opa="0" style_border_width="0"
+              flex_flow="row" style_flex_cross_place="center" scrollable="false">
+        <ui_button name="bp_btn_restart" height="#button_height" text="Start over" variant="secondary">
+          <event_cb trigger="clicked" callback="bp_restart_cb"/>
+        </ui_button>
+        <text_small width="0"
+                    flex_grow="1" bind_text="bp_listen_status" style_text_align="center" long_mode="dots"
+                    style_text_color="#text_muted"/>
+        <ui_button name="bp_btn_next" height="#button_height" bind_text="bp_next_text" variant="primary">
+          <bind_state_if_eq subject="bp_can_next" state="disabled" ref_value="0"/>
+          <event_cb trigger="clicked" callback="bp_next_cb"/>
+        </ui_button>
+      </lv_obj>
+    </lv_obj>
+    <!-- ======================================================= -->
+    <!-- COMPARE (bp_phase 4)                                    -->
+    <!-- ======================================================= -->
+    <lv_obj name="bp_compare"
+            width="100%" flex_grow="1" style_pad_all="0" style_pad_gap="#space_md" style_bg_opa="0"
+            style_border_width="0" flex_flow="column" scrollable="false">
+      <bind_flag_if_not_eq subject="bp_phase" flag="hidden" ref_value="4"/>
+      <lv_obj width="100%"
+              height="content" style_pad_all="0" style_bg_opa="0" style_border_width="0" flex_flow="row"
+              style_flex_main_place="space_between" style_flex_cross_place="center" scrollable="false">
+        <lv_obj width="30%"
+                height="content" style_pad_all="0" style_pad_gap="0" style_bg_opa="0" style_border_width="0"
+                flex_flow="column" scrollable="false">
+          <text_small text="Belt A" style_text_color="#belt_path_a"/>
+          <text_heading name="bp_a_hz" bind_text="bp_a_hz" style_text_font="#font_display"/>
+        </lv_obj>
+        <lv_obj width="40%"
+                height="content" style_pad_all="0" style_pad_gap="#space_xs" style_bg_opa="0" style_border_width="0"
+                flex_flow="column" style_flex_cross_place="center" scrollable="false">
+          <text_heading name="bp_gap" bind_text="bp_gap">
+            <bind_style_if_eq name="bp_gap_matched" subject="bp_verdict" ref_value="0"/>
+            <bind_style_if_eq name="bp_gap_close" subject="bp_verdict" ref_value="1"/>
+            <bind_style_if_eq name="bp_gap_adjust" subject="bp_verdict" ref_value="2"/>
+          </text_heading>
+        </lv_obj>
+        <lv_obj width="30%"
+                height="content" style_pad_all="0" style_pad_gap="0" style_bg_opa="0" style_border_width="0"
+                flex_flow="column" style_flex_cross_place="end" scrollable="false">
+          <text_small text="Belt B" style_text_color="#belt_path_b"/>
+          <text_heading name="bp_b_hz" bind_text="bp_b_hz" style_text_font="#font_display"/>
+        </lv_obj>
+      </lv_obj>
+      <belt_gap_gauge name="bp_gauge" width="100%" height="#space_xl"/>
+      <text_body name="bp_advice" width="100%" bind_text="bp_advice" style_text_align="center" long_mode="wrap"/>
+      <text_small width="100%"
+                  style_text_align="center" style_text_color="#text_muted" long_mode="wrap"
+                  text="Matched belts ring at the same pitch. Pluck each at the same spot along the belt."/>
+      <lv_obj width="100%" flex_grow="1" style_bg_opa="0" style_border_width="0" scrollable="false"/>
+      <lv_obj width="100%"
+              height="content" style_pad_all="0" style_pad_gap="#space_md" style_bg_opa="0" style_border_width="0"
+              flex_flow="row" scrollable="false">
+        <ui_button name="bp_btn_repluck_a" height="#button_height" icon="refresh" text="Pluck A" variant="secondary">
+          <event_cb trigger="clicked" callback="bp_repluck_a_cb"/>
+        </ui_button>
+        <ui_button name="bp_btn_repluck_b" height="#button_height" icon="refresh" text="Pluck B" variant="secondary">
+          <event_cb trigger="clicked" callback="bp_repluck_b_cb"/>
+        </ui_button>
+        <lv_obj width="0" height="1" flex_grow="1" style_bg_opa="0" style_border_width="0" scrollable="false"/>
+        <ui_button name="bp_btn_done" height="#button_height" text="Done" variant="primary">
+          <event_cb trigger="clicked" callback="bp_done_cb"/>
+        </ui_button>
+      </lv_obj>
+    </lv_obj>
+  </view>
+</component>
