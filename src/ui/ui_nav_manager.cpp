@@ -1976,4 +1976,13 @@ bool main_panel_covered() {
     return NavigationManager::instance().main_panel_deactivated_for_overlay();
 }
 
+int side_navbar_width() {
+    lv_obj_t* nav = NavigationManager::instance().navbar();
+    // A bottom navbar (portrait) takes height, not width.
+    if (!nav || !lv_obj_is_visible(nav) || lv_obj_get_height(nav) <= lv_obj_get_width(nav)) {
+        return 0;
+    }
+    return lv_obj_get_width(nav);
+}
+
 } // namespace helix::nav

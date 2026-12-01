@@ -3,7 +3,7 @@
 
 #include "remote_screen_service.h"
 
-#include "ui_nav_manager.h"
+#include "ui_nav.h"
 #include "ui_panel_home.h"
 
 #include "app_globals.h"
@@ -60,11 +60,7 @@ web_setup::ScreenGeometry web_setup_screen_geometry() {
         g.content_w = lv_area_get_width(&area);
         g.content_h = lv_area_get_height(&area);
     }
-    // A bottom navbar (portrait) takes height, not width.
-    lv_obj_t* nav = NavigationManager::instance().navbar();
-    if (nav && lv_obj_is_visible(nav) && lv_obj_get_height(nav) > lv_obj_get_width(nav)) {
-        g.nav_w = lv_obj_get_width(nav);
-    }
+    g.nav_w = nav::side_navbar_width();
     return g;
 }
 

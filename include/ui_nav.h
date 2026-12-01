@@ -125,4 +125,8 @@ bool main_panel_covered();
 /// Open or close the printer switch menu under the navbar's printer badge.
 void toggle_printer_menu();
 
+/// Width in pixels of the navbar when it is a visible column beside the panels; 0
+/// when it is hidden, along the bottom (portrait), or not built yet.
+int side_navbar_width();
+
 } // namespace helix::nav
