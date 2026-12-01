@@ -757,8 +757,9 @@
   }
 
   // --- live view -----------------------------------------------------------------------
-  // One snapshot request at a time, one timer. The server numbers frames in X-Frame-Generation;
-  // a response older than the one on show is dropped. Without the header, request order stands.
+  // One snapshot request at a time, one timer, so replies arrive in order. The server numbers
+  // frames in X-Frame-Generation; the page only asks whether the number differs from the last one
+  // (it restarts with the app), to know when an apply has reached the picture.
   var liveTimer = null, liveBusy = false, liveFast = false, liveUrl = "";
   var liveGen = -1, burstUntil = 0, burstGen = -1;
 
@@ -786,7 +787,7 @@
     if (!$("zoom").hidden) $("zoomImg").src = liveUrl;
     $("liveImg").style.display = "block";
     $("liveNote").style.display = "none";
-    if (gen >= 0) liveGen = gen;
+    liveGen = gen;
   }
 
   function liveTick() {
@@ -800,7 +801,7 @@
       var gen = h === null || isNaN(+h) ? -1 : +h;
       return r.blob().then(function (b) { return { b: b, gen: gen }; });
     }).then(function (f) {
-      if (f.gen < 0 || f.gen >= liveGen) showFrame(f.b, f.gen);
+      showFrame(f.b, f.gen);
     }).catch(function () {
       $("liveImg").style.display = "none";
       $("liveNote").style.display = "block";
