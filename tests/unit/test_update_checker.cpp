@@ -94,6 +94,44 @@ std::string platform_tarball(const std::string& version) {
     return "helixscreen-" + helix::platform::current_key() + "-v" + version + ".tar.gz";
 }
 
+/// True once @p pid is gone, or is a zombie waiting for whichever ancestor reaps
+/// orphans here (init, or a subreaper above the test runner). Polls for @p budget.
+bool wait_until_dead(pid_t pid, std::chrono::milliseconds budget) {
+    const auto deadline = std::chrono::steady_clock::now() + budget;
+    for (;;) {
+        if (kill(pid, 0) != 0 && errno == ESRCH) {
+            return true;
+        }
+        std::ifstream stat("/proc/" + std::to_string(pid) + "/stat");
+        std::string pid_field, comm, state;
+        stat >> pid_field >> comm >> state;
+        if (state == "Z") {
+            return true;
+        }
+        if (std::chrono::steady_clock::now() >= deadline) {
+            return false;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+}
+
+/// True once the forked child @p pid has exec'd and its command line names @p script.
+bool wait_until_runs(pid_t pid, const std::string& script, std::chrono::milliseconds budget) {
+    const auto deadline = std::chrono::steady_clock::now() + budget;
+    for (;;) {
+        std::ifstream cmdline("/proc/" + std::to_string(pid) + "/cmdline");
+        const std::string args((std::istreambuf_iterator<char>(cmdline)),
+                               std::istreambuf_iterator<char>());
+        if (args.find(script) != std::string::npos) {
+            return true;
+        }
+        if (std::chrono::steady_clock::now() >= deadline) {
+            return false;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+}
+
 } // anonymous namespace
 
 // ============================================================================
@@ -182,7 +220,11 @@ TEST_CASE("Every self-restart sentinel caller uses both directories",
             _exit(127);
         }
         REQUIRE(installer > 0);
-        usleep(200 * 1000);
+        if (!wait_until_runs(installer, script.string(), std::chrono::seconds(5))) {
+            kill(installer, SIGKILL);
+            waitpid(installer, nullptr, 0);
+            FAIL("the stand-in installer did not start within 5s");
+        }
         aged(only, installer);
         CHECK(UpdateChecker::sentinel_installer_running());
         kill(installer, SIGKILL);
@@ -243,7 +285,11 @@ TEST_CASE("The sentinel names install.sh and is kept only while it runs",
         _exit(127);
     }
     REQUIRE(installer > 0);
-    usleep(200 * 1000);
+    if (!wait_until_runs(installer, script.string(), std::chrono::seconds(5))) {
+        kill(installer, SIGKILL);
+        waitpid(installer, nullptr, 0);
+        FAIL("the stand-in installer did not start within 5s");
+    }
 
     REQUIRE(UpdateChecker::write_self_restart_sentinel(installer));
     CHECK(UpdateChecker::sentinel_installer_running());
@@ -339,22 +385,7 @@ TEST_CASE("run_restore_user_config runs the root's script and is bounded",
         pid_t child = 0;
         in >> child;
         REQUIRE(child > 0);
-        // Killed means gone, or a zombie waiting for whichever ancestor reaps
-        // orphans here (init, or a subreaper above the test runner).
-        const auto dead = [child] {
-            if (kill(child, 0) != 0 && errno == ESRCH)
-                return true;
-            std::ifstream stat("/proc/" + std::to_string(child) + "/stat");
-            std::string pid_field, comm, state;
-            stat >> pid_field >> comm >> state;
-            return state == "Z";
-        };
-        bool gone = false;
-        for (int i = 0; i < 100 && !gone; ++i) {
-            gone = dead();
-            if (!gone)
-                std::this_thread::sleep_for(std::chrono::milliseconds(20));
-        }
+        const bool gone = wait_until_dead(child, std::chrono::seconds(2));
         if (!gone)
             kill(child, SIGKILL);
         CHECK(gone);
@@ -2259,12 +2290,13 @@ TEST_CASE("A timed-out install.sh is stopped together with everything it started
     pid_t child = 0;
     REQUIRE(in >> child);
     REQUIRE(child > 0);
-    usleep(200 * 1000);
-    const bool alive = kill(child, 0) == 0;
-    if (alive) {
+    // Killed means gone, or a zombie: whichever ancestor reaps orphans here
+    // takes the process asynchronously, so poll for it.
+    const bool gone = wait_until_dead(child, std::chrono::seconds(2));
+    if (!gone) {
         kill(child, SIGKILL);
     }
-    CHECK_FALSE(alive);
+    CHECK(gone);
 
     remove_dir(tmp);
 }
@@ -3814,6 +3846,37 @@ TEST_CASE_METHOD(GlobalPrintStateFixture,
     releaser.join();
     CHECK(wait_until_true([&] { return !checker.download_in_flight(); }, std::chrono::seconds(5)));
     CHECK(outcome->load() == 1);
+}
+
+TEST_CASE("A download worker starts with the install settings of the checker and a live state",
+          "[update_checker][download]") {
+    auto& checker = UpdateChecker::instance();
+    checker.init();
+    UpdateCheckerTestAccess::seed_available_update(checker, "9.9.9",
+                                                   "https://invalid.test/plan.zip");
+    // A setting of the checker's own, so the plan is seen to carry it and not
+    // a constant. Back to the default when this ends, however it ends.
+    UpdateCheckerTestAccess::set_install_timeout(checker, 7);
+    struct RestoreTimeout {
+        ~RestoreTimeout() {
+            UpdateCheckerTestAccess::set_install_timeout(UpdateChecker::instance(), 600);
+        }
+    } restore_timeout;
+
+    const auto worker = UpdateCheckerTestAccess::make_download_worker(checker);
+
+    REQUIRE(worker);
+    // The flags do_install() sets on this worker's own copy.
+    REQUIRE(worker->plan.state);
+    CHECK_FALSE(worker->plan.state->installing.load());
+    // The release as the main thread sees it.
+    CHECK(worker->version == "9.9.9");
+    CHECK(worker->url == "https://invalid.test/plan.zip");
+    CHECK(worker->sha256 == std::string(64, '0'));
+    CHECK(worker->download_bytes == 1024);
+    // And the install plan it will run.
+    CHECK(worker->plan.version == "9.9.9");
+    CHECK(worker->plan.timeout_seconds == 7);
 }
 
 TEST_CASE("UpdateChecker do_install refuses a worker whose download was cancelled",

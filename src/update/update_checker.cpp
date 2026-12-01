@@ -1770,17 +1770,7 @@ void UpdateChecker::start_download(InstallOrigin origin) {
     // body would leave a window where neither is true. The worker takes the
     // release and the lifetime token with it, on this thread, and from then on
     // reads neither the cached release nor the lifetime guard.
-    auto worker = std::make_shared<DownloadWorker>(async_lifetime_.token());
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (cached_info_) {
-            worker->url = cached_info_->download_url;
-            worker->version = cached_info_->version;
-            worker->sha256 = cached_info_->sha256;
-            worker->download_bytes = cached_info_->download_bytes;
-        }
-    }
-    worker->plan = make_install_plan(worker->version);
+    auto worker = make_download_worker();
     download_worker_ = worker;
     try {
         download_thread_ = helix::make_thread([this, worker, origin]() {
@@ -2305,8 +2295,7 @@ bool UpdateChecker::validate_elf_architecture(const std::string& tarball_path) {
 
 UpdateChecker::InstallPlan UpdateChecker::make_install_plan(const std::string& version) const {
     // Every field here belongs to the main thread, which is the only caller.
-    InstallPlan plan;
-    plan.state = install_state_;
+    InstallPlan plan(install_state_);
     plan.version = version;
     plan.install_root_override = install_root_override_;
     plan.install_log_override = install_log_override_;
@@ -2329,11 +2318,24 @@ UpdateChecker::InstallPlan UpdateChecker::make_install_plan() const {
     return make_install_plan(version);
 }
 
+std::shared_ptr<UpdateChecker::DownloadWorker> UpdateChecker::make_download_worker() {
+    // Main thread only, before the worker's thread exists: everything the
+    // worker reads from then on is copied here.
+    std::lock_guard<std::mutex> lock(mutex_);
+    InstallPlan plan = make_install_plan(cached_info_ ? cached_info_->version : std::string());
+    auto worker = std::make_shared<DownloadWorker>(async_lifetime_.token(), std::move(plan));
+    if (cached_info_) {
+        worker->url = cached_info_->download_url;
+        worker->version = cached_info_->version;
+        worker->sha256 = cached_info_->sha256;
+        worker->download_bytes = cached_info_->download_bytes;
+    }
+    return worker;
+}
+
 void UpdateChecker::do_install(UpdateChecker* checker, const InstallPlan& plan,
                                const std::string& tarball_path, InstallOrigin origin,
                                DownloadWorker* worker) {
-    flog_info("[UpdateChecker] do_install() ENTER: tarball={}", tarball_path);
-
     // On the download worker every report is queued for the main thread
     // through the worker's token; on the main thread it is written at once.
     const auto report = [checker, worker](DownloadStatus status, int progress,
@@ -2350,6 +2352,7 @@ void UpdateChecker::do_install(UpdateChecker* checker, const InstallPlan& plan,
         report(DownloadStatus::Idle, 0, "");
         return;
     }
+    flog_info("[UpdateChecker] do_install() ENTER: tarball={}", tarball_path);
 
     // install.sh stops, reloads and restarts systemd units with the host's own
     // systemctl, and on a dev machine every one of those asks polkit.

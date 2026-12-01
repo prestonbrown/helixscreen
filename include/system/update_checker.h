@@ -1068,6 +1068,10 @@ class UpdateChecker {
     /// at a call from there, and after that the install reads no member of
     /// the checker.
     struct InstallPlan {
+        /// A plan cannot exist without the flags it sets.
+        explicit InstallPlan(std::shared_ptr<InstallState> install_state)
+            : state(std::move(install_state)) {}
+
         std::shared_ptr<InstallState> state;
         std::string version;
         std::string install_root_override; // tests only
@@ -1083,7 +1087,10 @@ class UpdateChecker {
     /// worker holds its own counted copy, so a worker that outlives shutdown()
     /// or the checker itself reads and writes only this.
     struct DownloadWorker {
-        DownloadWorker(helix::LifetimeToken start_lifetime) : lifetime(std::move(start_lifetime)) {}
+        /// @param start_lifetime The checker's generation when the worker starts.
+        /// @param start_plan What do_install() will read; it carries the install flags.
+        DownloadWorker(helix::LifetimeToken start_lifetime, InstallPlan start_plan)
+            : lifetime(std::move(start_lifetime)), plan(std::move(start_plan)) {}
 
         /// Clears `active` when the worker's body returns, however it returns.
         struct ActiveGuard {
@@ -1106,9 +1113,10 @@ class UpdateChecker {
         /// worker stops once its transfer has returned, and do_install()
         /// refuses to start for it. A worker can pass that refusal just
         /// before the flag is set and install on. That is safe: do_install()
-        /// reads only `plan` and reports only through `lifetime`, so it needs
-        /// nothing of the checker, not even the one being destroyed at
-        /// process exit.
+        /// reads only `plan` and reaches the checker only through the lambdas
+        /// `lifetime` queues, so it needs nothing of the checker, not even the
+        /// one being destroyed at process exit. Its one other stop is
+        /// TelemetryManager, where a failed install leaves its record.
         std::atomic<bool> cancelled{false};
         /// The checker's generation when the worker started. Every report the
         /// worker makes is queued through it, and the queue drops a report once
@@ -1190,6 +1198,10 @@ class UpdateChecker {
     InstallPlan make_install_plan(const std::string& version) const;
     /// The same for the cached release's version, or "unknown" without one.
     InstallPlan make_install_plan() const;
+    /// A download worker for the cached release, ready for its thread: its
+    /// lifetime token, the release as this thread sees it, and its install
+    /// plan. Main thread only.
+    std::shared_ptr<DownloadWorker> make_download_worker();
     /// Runs install.sh from `plan`. Static: it reads no member of the checker.
     /// A download worker whose download was cancelled reports Idle instead.
     /// @param checker Receives the status reports.
