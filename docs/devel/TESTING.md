@@ -733,6 +733,15 @@ The verdicts are not interchangeable:
 | `UNEXAMINED` | the run stopped (`--max-minutes`, or its parent exited) before reaching this hunk, or its baseline was known not to fit in what was left |
 | `NOT COVERED` | nothing here can mutate that file, so the gate did not look at it |
 
+Every filter leaves `[slow]` cases out, so that a mutant costs what its fast
+cases cost. A mutant green under its filter is then run once more against the
+`[slow]` cases that filter leaves out, and a detection there reads `killed`
+with the note `[only [slow] cases detected it]`. Only a survivor pays for them:
+once per filter for their baseline, once per mutant for the run. When those
+cases cannot judge, because their baseline is red or the filter leaves out no
+`[slow]` case that exists, the run says so beside the baseline and the verdict
+is what the filter gave.
+
 What it mutates, and what pays for what:
 
 | Path | Refresh per mutant | Suite |
