@@ -27,6 +27,7 @@
 #include "remote_screen_service.h"
 #include "remote_screen_settings_manager.h"
 #include "remote_screen_webcam.h"
+#include "screen_secrets.h"
 #include "system/debug_bundle_collector.h"
 #include "webcam_selection.h"
 
@@ -394,8 +395,17 @@ struct TouchFixture : RemoteScreenFixture {
 
         const std::string code = m.get_pair_code();
         REQUIRE(code.size() == 6);
+        // A code pairs only while it is on the display: stand in for the Screen
+        // Sharing page's code row, and let the housekeeping tick see it.
+        lv_obj_t* code_row = lv_obj_create(lv_screen_active());
+        lv_obj_set_size(code_row, 40, 20);
+        lv_obj_update_layout(code_row);
+        helix::ui::mark_screen_secret(code_row);
+        svc.housekeeping_tick(std::chrono::steady_clock::now());
         auto r = helix::test::raw_http(svc.port(), "POST", "/pair", json_headers(),
                                        "{\"code\":\"" + code + "\"}");
+        lv_obj_delete(code_row);
+        svc.housekeeping_tick(std::chrono::steady_clock::now());
         REQUIRE(r.status == 200);
         token = nlohmann::json::parse(r.body, nullptr, false).value("token", "");
         REQUIRE(token.size() == 32);
@@ -542,7 +552,7 @@ TEST_CASE_METHOD(TouchFixture, "touch through LVGL: down/up at a button center f
 
 TEST_CASE_METHOD(TouchFixture,
                  "touch through LVGL: a drag across a list scrolls it and clicks nothing",
-                 "[remote_screen][control]") {
+                 "[remote_screen][control][slow]") {
     lv_obj_t* list = lv_obj_create(lv_screen_active());
     lv_obj_set_pos(list, 0, 0);
     lv_obj_set_size(list, 300, 300);
@@ -566,6 +576,18 @@ TEST_CASE_METHOD(TouchFixture,
     CHECK(lv_obj_get_scroll_y(list) > 0);
     CHECK(g_clicks.load() == 0);
     lv_obj_delete(list);
+}
+
+TEST_CASE_METHOD(TouchFixture,
+                 "service: once the code row is gone and housekeeping ran, the right code pairs "
+                 "nothing",
+                 "[remote_screen][http][control]") {
+    // The fixture paired with the row up, then deleted it and ticked housekeeping.
+    const std::string code = RemoteScreenSettingsManager::instance().get_pair_code();
+    auto r = helix::test::raw_http(RemoteScreenService::instance().port(), "POST", "/pair",
+                                   json_headers(), "{\"code\":\"" + code + "\"}");
+    CHECK(r.status == 403);
+    CHECK(r.body.find("code_not_shown") != std::string::npos);
 }
 
 TEST_CASE_METHOD(TouchFixture, "the remote-control indicator follows accepted touches",
@@ -606,7 +628,7 @@ TEST_CASE_METHOD(RemoteScreenFixture, "pairing secrets never reach a debug bundl
 
 TEST_CASE_METHOD(TouchFixture,
                  "turning sharing off mid-touch neither strands a press nor stalls the UI",
-                 "[remote_screen][control]") {
+                 "[remote_screen][control][slow]") {
     auto& svc = RemoteScreenService::instance();
     auto headers = json_headers();
     headers.push_back({"X-Helix-Pair", token});

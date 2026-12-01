@@ -95,6 +95,18 @@ std::string trusted_forwarded_host(bool behind_nginx, const std::string& x_forwa
     return {};
 }
 
+bool request_body_allowed(bool is_post, const std::string& content_length,
+                          const std::string& transfer_encoding) {
+    if (!transfer_encoding.empty()) {
+        return false;
+    }
+    if (content_length.empty()) {
+        return !is_post;
+    }
+    const auto length = text_io::parse_int<unsigned long long>(content_length);
+    return length && *length <= kMaxRequestBodyBytes;
+}
+
 TouchGate check_touch_request(bool control_allowed, bool lan_mode, const std::string& content_type,
                               const std::string& x_helix_touch, const std::string& origin,
                               const std::string& host, const std::string& forwarded_host,
@@ -173,6 +185,21 @@ void PairingStore::rotate_code_locked() {
     }
 }
 
+namespace {
+/// Every byte compared, so timing says nothing about how much of a secret matched.
+/// The length is not secret (codes and tokens have fixed lengths).
+bool equal_secret(const std::string& a, const std::string& b) {
+    if (a.size() != b.size()) {
+        return false;
+    }
+    unsigned char diff = 0;
+    for (size_t i = 0; i < a.size(); ++i) {
+        diff |= static_cast<unsigned char>(a[i] ^ b[i]);
+    }
+    return diff == 0;
+}
+} // namespace
+
 PairingStore::PairResult PairingStore::try_pair(const std::string& code, std::string& token_out) {
     std::lock_guard<std::mutex> lock(mutex_);
     const auto t = now();
@@ -183,7 +210,7 @@ PairingStore::PairResult PairingStore::try_pair(const std::string& code, std::st
     if (static_cast<int>(recent_failures_.size()) >= kPairAttemptsPerWindow) {
         return PairResult::RateLimited;
     }
-    if (code.size() != code_.size() || code != code_) {
+    if (!equal_secret(code, code_)) {
         recent_failures_.push_back(t);
         if (++total_failures_ >= kPairFailuresBeforeRotate) {
             spdlog::warn("[RemoteScreen] {} wrong pairing codes; the code has been changed",
@@ -211,15 +238,7 @@ bool PairingStore::is_paired(const std::string& token) {
     }
     std::lock_guard<std::mutex> lock(mutex_);
     for (auto it = tokens_.begin(); it != tokens_.end(); ++it) {
-        if (it->size() != token.size()) {
-            continue;
-        }
-        // Compare every byte, so timing says nothing about how much matched.
-        unsigned char diff = 0;
-        for (size_t i = 0; i < token.size(); ++i) {
-            diff |= static_cast<unsigned char>((*it)[i] ^ token[i]);
-        }
-        if (diff == 0) {
+        if (equal_secret(*it, token)) {
             if (std::next(it) != tokens_.end()) {
                 std::string used = *it;
                 tokens_.erase(it);
