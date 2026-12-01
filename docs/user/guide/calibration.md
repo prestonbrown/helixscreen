@@ -468,26 +468,29 @@ On FlashForge printers whose motors have **Vertical Artifact Compensation**, the
 
 > Added in 1.1.
 
-For CoreXY printers: compares the tension of the two belt paths by driving each one with the motors and measuring how it responds, so both paths get the same excitation every run instead of relying on a hand-plucked belt.
+For CoreXY printers: compares the tension of the two belt paths. The screen offers two ways to do it:
+
+- **Sweep** drives each belt path with the motors and measures how it responds, so both paths get the same excitation every run. It runs on its own and takes about 5 minutes. See [Running a Sweep](#running-a-sweep).
+- **Pluck** listens while you pluck each front belt by hand and compares the two tones. It is quiet, keeps the motors still, and takes about 2 minutes. See [Plucking the Belts](#plucking-the-belts).
 
 ### Requirements
 
-The **Belt compare** tile appears under **Advanced > Calibration** on a CoreXY printer whose Klipper config has an accelerometer. **Compare belts** stays disabled until all of these hold:
+The **Belt compare** tile appears under **Advanced > Calibration** on a CoreXY printer whose Klipper config has an accelerometer. **Sweep belts** and **Pluck belts** stay disabled until all of these hold:
 
 - A **CoreXY** printer. The check compares the two diagonals only a CoreXY has, so it is unavailable on other kinematics
 - An **accelerometer** configured in Klipper, and exactly one. When more than one accelerometer reports during the sweep, the check stops with a message rather than guess which one to compare
-- **HelixScreen running on the printer's own computer.** Klipper writes its measurements to a file as it sweeps; only a HelixScreen installed on the same machine can read it. A remote session from another computer cannot run the check
+- **HelixScreen running on the printer's own computer.** Both ways read the accelerometer live from Klipper on the same machine. A remote session from another computer cannot run them
 - On a printer with **less than 200 MB of memory**, the check warns you first. Klipper analyzes each sweep on the printer itself, and on a small board that analysis can run out of memory and leave Klipper stuck until it is restarted
 - Klipper ready, and **no print running**. The toolhead has to be free to move
 
-### Running a Check
+### Running a Sweep
 
 1. Navigate to **Advanced > Calibration > Belt compare**
-2. The panel shows what it found: your kinematics, your accelerometer, and the frequency range the sweep will cover. If a requirement is not met, the reason appears above the **Compare belts** button
+2. The screen shows two cards, **Sweep** and **Pluck**. The Sweep card shows the frequency range the sweep will cover. If a requirement is not met, the reason appears above the cards
 
-   ![Belt Tension before a check: the two belt paths, what the check does, the kinematics and accelerometer, and Compare belts](../../images/user/calibration-belt-compare.png)
+   ![Belt Tension before a check: the Sweep and Pluck cards](../../images/user/calibration-belt-compare.png)
 
-3. Tap **Compare belts**. The printer homes first if it needs to, runs three quick laps to settle the belts, then sweeps each belt path in turn: the toolhead moves back and forth along one diagonal while the accelerometer listens, then the other. Two full sweeps take about 5 minutes at Klipper's default settings - keep clear of the printer while it moves. Each path's curve draws live on the chart while it sweeps, as on the [Input Shaper live chart](#the-live-chart), and Klipper's analysis replaces it when the sweep ends
+3. Tap **Sweep belts**. The printer homes first if it needs to, runs three quick laps to settle the belts, then sweeps each belt path in turn: the toolhead moves back and forth along one diagonal while the accelerometer listens, then the other. Two full sweeps take about 5 minutes at Klipper's default settings - keep clear of the printer while it moves. Each path's curve draws live on the chart while it sweeps, as on the [Input Shaper live chart](#the-live-chart), and Klipper's analysis replaces it when the sweep ends
 4. Both curves appear on one chart, each path in its own color
 
 The sweeps stay inside the frequency range set in your printer's `[resonance_tester]` section; nothing goes past its `max_freq`. On a printer with less than 512 MB of memory or a single-core processor, the panel shows the results without a chart.
@@ -581,6 +584,21 @@ The shape warning also appears if the gap is not closing after many rounds.
 **On small, tall and very wide screens.** The same steps apply, laid out to fit. On a small or tall (portrait) screen the instruction, amount and gap gauge collapse into one line: tap the thin gauge to adjust the other path instead, and the two Re-test buttons share one **Re-test** menu. Buttons wrap onto their own lines in portrait so every label stays readable. On a very wide screen the chart takes the left side and the buttons and status sit in a column on the right.
 
 The matched band and the other limits are provisional while they are being checked against more printers, so treat a "matched" result as a good sign and the final full check as the verdict.
+
+### Plucking the Belts
+
+Each belt rings at its own pitch when plucked, like a guitar string: a tighter belt rings higher. Matched belts ring at the same pitch. The accelerometer on the toolhead hears that tone, so HelixScreen can compare the two front belts without moving the motors.
+
+1. Navigate to **Advanced > Calibration > Belt compare** and tap **Pluck belts**
+2. **Listening to the room.** Keep your hands off the printer for 3 seconds. HelixScreen records the quiet first, so that a fan's steady hum is never read as a belt. If a fan hums close to the belts' note, a warning suggests turning fans off
+3. **Tap the toolhead three times** with a knuckle, lightly. This teaches HelixScreen the toolhead's own ringing, so it is never mistaken for a belt. A dot fills for each tap it hears. You can tap **Skip taps**: on many printers the toolhead rings nothing anyway
+4. **Belt A.** Pluck belt A (**Which belt is which?** at the top of the start screen shows which one that is on your printer): hook the top edge of the outer run with a finger, pull it toward you and let go. Pluck it again every few seconds. Each pluck appears as a chip with its reading, and the chart shows the last pluck's tone and twice its tone. Once three plucks agree, the reading appears in large type. A pluck far from the others (a double knock, or a pluck on another stretch of belt) is struck through and left out. A knock on the toolhead or frame shows as **knock** and does not count
+5. Tap **Next: belt B** and pluck the other front belt the same way, at the same spot along the belt
+6. Tap **Compare**. The screen shows both readings, how far apart they are, and which belt to tighten: the lower one. Matched belts are within 1 Hz of each other
+
+Use **Pluck A** or **Pluck B** to measure one belt again after turning its tensioner; the other belt's reading stays. **Start over** forgets the belt you are plucking. **Done** returns to the start.
+
+Pluck each belt at the same spot every time, and pluck firmly enough that it rings. The reading compares the two belts with each other; it does not tell you an absolute tension.
 
 ---
 

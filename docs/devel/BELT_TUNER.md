@@ -3,10 +3,12 @@
 Developer guide for the pluck-based belt-tension libraries: a belt plucked by hand is
 heard on Klipper's live accelerometer stream, and the belt's tone is read from its ringing.
 
-**Panel**: none. The pluck libraries back no UI, and no user can reach them. The Belt
-Tension screen users see is the driven-sweep comparison in `BELT_TENSION.md`, which shares
-two pieces with this code: `BeltStreamClient` and `evaluate_belt_gate`.
-**User guide**: none.
+**Panel**: Belt Tension's Pluck mode. Its Start screen offers two cards, Sweep
+(`BELT_TENSION.md`) and Pluck; the pluck mode is `BeltPluckController`
+(`ui_belt_pluck.h`) drawing `ui_xml/components/belt_pluck_view.xml`, hosted by
+`BeltTensionPanel` as view state PLUCK. Both modes share `BeltStreamClient` and
+`evaluate_belt_gate`.
+**User guide**: `docs/user/guide/calibration.md` § Plucking the Belts.
 
 The method follows [Chordata](https://github.com/HydrateFrequently/Chordata)
 (its belt engine, chordata_belts.py, GPL-3.0-or-later), whose values were set on its own recordings and
@@ -17,7 +19,8 @@ checked against a microphone. The port, stage by stage, and what is still to com
 
 ## Validation status
 
-**Read this before changing a threshold or wiring a UI to these libraries.**
+**Read this before changing a threshold.** The Pluck mode ships in 1.2 once a session
+beside Chordata itself on the Voron agrees with it.
 
 Everything here has been measured on **one machine**: the reference Voron 2.4 (300 mm,
 CB1, ADXL345 on the toolhead), in two sessions. Its fixtures are
@@ -44,7 +47,8 @@ What the 2026-11-30 session shows, end to end through `BeltListenSession`:
 
 ## Architecture
 
-No panel drives this chain; the unit tests do. Two pieces have users outside it:
+`BeltPluckController` drives this chain through `BeltPluckRun`; the unit tests drive it
+with recorded sessions. Two pieces have users outside it:
 
 - `evaluate_belt_gate()` (`belt_gating.h`) is the Belt Tension panel's Start gate: one
   ordered predicate chain to one user-facing reason string.
@@ -54,9 +58,14 @@ No panel drives this chain; the unit tests do. Two pieces have users outside it:
   preview (`BELT_TENSION.md` § Live preview) through `IAccelBatchSource`.
 
 ```
-BeltStreamClient (accelerometer batches)
-  |
-  +-> BeltListenSession             belt_listen_session.h
+BeltStreamClient (accelerometer batches), or MockPluckBatchSource under --test
+  |   (make_pluck_batch_source, live_sweep_preview.h)
+  v
+BeltPluckController (ui_belt_pluck.h)    the bp_* subjects; reads on the stream's
+  |                                      thread, publishes through a lifetime defer
+  +-> BeltPluckRun (belt_pluck_run.h)    quiet (3 s), taps (optional), belt A,
+        |                                belt B, compare (compare_pluck_belts)
+        +-> BeltListenSession           belt_listen_session.h
         Learns the background from a quiet recording first, and the toolhead's
         fingerprint from taps when there is one. One window per onset, kSkipS
         past it and kWindowS long; a window the next onset cuts short, or one

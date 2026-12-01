@@ -60,9 +60,10 @@ and synthetic signals. Synthetic signals may only veto a change, never set a thr
    reading, every pluck as a chip (left out and knocks marked), and the last pluck's spectrum.
    Compare shows the A/B match only: the absolute target waits for a measured span per model.
    The isometric pluck animation comes back from `8f43a70a84^`. Ships in 1.2 without a beta
-   gate. Code: `BeltPluckRun` (pure flow, played the 11-30 session in tests), a pluck view
-   component and controller, and the panel hosting it. Then the run beside Chordata on the
-   Voron, which gates the release. The 2026-11-30 session
+   gate. Done: `BeltPluckRun` (pure flow, played the 11-30 session in tests),
+   `BeltPluckController` with `belt_pluck_view.xml`, the panel's PLUCK state, a scripted mock
+   session for `--test`, the restored animation, all locales. Left: the run beside Chordata
+   on the Voron, which gates the release. The 2026-11-30 session
    (`tests/fixtures/belt_plucks/voron_2026_11_30/`) covers the recording half, with a phone
    memo as the microphone; the run beside Chordata is still to do. The
    `BELT_TUNER.md` matrix (fan on/off, knocks, a loose belt, a second machine) gates it.
