@@ -924,10 +924,6 @@ std::optional<int> AmsBackendAfc::head_source_slot(int head, const AmsSystemInfo
     return only;
 }
 
-std::optional<int> AmsBackendAfc::head_unload_slot(int head, const AmsSystemInfo& info) const {
-    return head_source_slot(head, info);
-}
-
 std::optional<bool> AmsBackendAfc::head_has_filament(int head) const {
     if (head < 0) {
         return std::nullopt;

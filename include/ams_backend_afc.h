@@ -424,10 +424,6 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// when several lanes feed it and none is seated, a choice made per lane.
     [[nodiscard]] std::optional<int> head_source_slot(int head,
                                                       const AmsSystemInfo& info) const override;
-    /// The lane an unload of @p head acts on: its source lane, never a slot that
-    /// merely shares its index.
-    [[nodiscard]] std::optional<int> head_unload_slot(int head,
-                                                      const AmsSystemInfo& info) const override;
     /// Whether @p head holds filament, from its own AFC_extruder: a lane seated
     /// in it or its toolhead sensor reading. nullopt when it has reported
     /// neither and has no sensor that could.

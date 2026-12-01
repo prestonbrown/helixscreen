@@ -470,16 +470,6 @@ std::optional<int> AmsBackend::head_source_slot(int head, const AmsSystemInfo& i
     return std::nullopt;
 }
 
-std::optional<int> AmsBackend::head_unload_slot(int head, const AmsSystemInfo& info) const {
-    if (const auto source = head_source_slot(head, info)) {
-        return source;
-    }
-    if (head_for_slot(head) == head) {
-        return head;
-    }
-    return std::nullopt;
-}
-
 AmsError AmsBackend::unload_active_filament() {
     // Single source of truth for "unload active slot". Reads current_slot ONCE
     // from the same get_system_info() snapshot the caller would use, then
