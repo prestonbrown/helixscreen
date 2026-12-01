@@ -68,6 +68,11 @@ struct UiButtonData {
     // The op-state glyph, check and spinner all live in the icon slot, so none of
     // them may show while this is set.
     bool icon_hidden_requested{false};
+    // icon_fit="auto": the icon shows beside the label only while the button is
+    // wide enough for both, and the button is label-only otherwise.
+    bool icon_fit_auto{false};
+    bool icon_no_fit{false};
+    bool in_fit_pass{false};
 
     // The height the button declares in XML, which the row layout returns to
     // when a stacked button unstacks. A button sized by its container
@@ -570,6 +575,61 @@ void fit_column_min_width(lv_obj_t* btn, UiButtonData* data) {
     }
 }
 
+/// Does the icon slot (glyph, check or spinner) show at all?
+bool icon_slot_visible(const UiButtonData* data) {
+    return !data->icon_hidden_requested && !data->icon_no_fit;
+}
+
+void apply_op_state(lv_obj_t* btn, UiButtonData* data, int op_state);
+
+/// Re-render the icon slot after its visibility inputs changed.
+void refresh_icon_slot(lv_obj_t* btn, UiButtonData* data) {
+    if (data->op_state_bound) {
+        // The op state decides what the slot shows (glyph, spinner or check).
+        apply_op_state(btn, data, data->op_state);
+    } else {
+        lv_obj_set_hidden(data->icon, !icon_slot_visible(data));
+    }
+    if (data->min_width_content) {
+        fit_column_min_width(btn, data);
+    }
+    sync_icon_only_state(btn, data);
+}
+
+/// icon_fit="auto": show the icon beside the label only when the button's width
+/// holds both, so a narrow or short button never stacks them or clips the label.
+/// The button keeps the label's width as its minimum, so the decision does not
+/// depend on whether the icon is showing.
+void update_icon_fit(lv_obj_t* btn, UiButtonData* data) {
+    if (!data->icon_fit_auto || !data->icon || !data->label || data->in_fit_pass) {
+        return;
+    }
+    data->in_fit_pass = true;
+    const int32_t chrome = lv_obj_get_style_space_left(btn, LV_PART_MAIN) +
+                           lv_obj_get_style_space_right(btn, LV_PART_MAIN);
+    const int32_t label_w = lv_obj_get_self_width(data->label);
+    const int32_t icon_w = lv_obj_get_self_width(data->icon);
+    const int32_t gap = lv_obj_get_style_pad_column(btn, LV_PART_MAIN);
+    if (lv_obj_get_style_min_width(btn, LV_PART_MAIN) != label_w + chrome) {
+        // DECLARATIVE_OK: measured from the button's own label, which XML cannot name
+        lv_obj_set_style_min_width(btn, label_w + chrome, LV_PART_MAIN);
+    }
+    const bool no_fit = lv_obj_get_width(btn) < icon_w + gap + label_w + chrome;
+    if (no_fit != data->icon_no_fit) {
+        data->icon_no_fit = no_fit;
+        refresh_icon_slot(btn, data);
+    }
+    data->in_fit_pass = false;
+}
+
+void button_resized_cb(lv_event_t* e) {
+    auto* btn = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
+    auto* data = static_cast<UiButtonData*>(lv_obj_get_user_data(btn));
+    if (data && data->magic == UiButtonData::kMagic) {
+        update_icon_fit(btn, data);
+    }
+}
+
 /// The label or icon of a button changed size. A flex_grow button with a
 /// content minimum takes at least that width from its row, but the row only
 /// reruns its layout when one of its own children resizes, and a grow item
@@ -583,6 +643,9 @@ void part_resized_cb(lv_event_t* e) {
         return;
     }
     auto* data = static_cast<UiButtonData*>(lv_obj_get_user_data(btn));
+    if (data && data->magic == UiButtonData::kMagic) {
+        update_icon_fit(btn, data);
+    }
     if (data && data->magic == UiButtonData::kMagic && data->min_width_content &&
         (data->label == part || data->icon == part) && is_column(btn)) {
         apply_stacked_min_width(btn, data);
@@ -1025,7 +1088,7 @@ void apply_op_state(lv_obj_t* btn, UiButtonData* data, int op_state) {
     }
     data->op_state = op_state;
     data->op_state_bound = true;
-    const bool slot_visible = !data->icon_hidden_requested;
+    const bool slot_visible = icon_slot_visible(data);
 
     switch (op_state) {
     case 1: { // busy: hide glyph, show animated spinner
@@ -1355,6 +1418,14 @@ void ui_button_apply(lv_xml_parser_state_t* state, const char** attrs) {
         }
     }
 
+    const char* icon_fit = lv_xml_get_value_of(attrs, "icon_fit");
+    if (icon_fit && strcmp(icon_fit, "auto") == 0 && data && data->magic == UiButtonData::kMagic &&
+        data->icon && data->label) {
+        data->icon_fit_auto = true;
+        // DECLARATIVE_OK: the widget's own size drives the fit decision
+        lv_obj_add_event_cb(btn, button_resized_cb, LV_EVENT_SIZE_CHANGED, nullptr);
+    }
+
     // The icon's spelling of label_hidden_subject: a button that reads as text
     // alone at some sizes keeps one declaration instead of two instances.
     if (data && data->magic == UiButtonData::kMagic && data->icon) {
@@ -1521,16 +1592,7 @@ void ui_button_set_icon_hidden(lv_obj_t* btn, bool hidden) {
         return;
     }
     data->icon_hidden_requested = hidden;
-    if (data->op_state_bound) {
-        // The op state decides what the slot shows (glyph, spinner or check).
-        apply_op_state(btn, data, data->op_state);
-    } else {
-        lv_obj_set_hidden(data->icon, hidden);
-    }
-    if (data->min_width_content) {
-        fit_column_min_width(btn, data);
-    }
-    sync_icon_only_state(btn, data);
+    refresh_icon_slot(btn, data);
 }
 
 // NAMESPACE_OK: joins this header's global ui_button_* free-function API
