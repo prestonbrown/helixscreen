@@ -94,7 +94,7 @@ struct Version {
  * followed by a digit, and what follows the numbers is a prerelease or build
  * metadata. A prerelease must be dot-separated identifiers of [0-9A-Za-z-];
  * an empty identifier or a leading zero on a numeric identifier is rejected,
- * as is a negative component.
+ * as is a negative component or one that does not fit an int.
  *
  * @param version_str Version string to parse
  * @return Parsed version, or nullopt if invalid
