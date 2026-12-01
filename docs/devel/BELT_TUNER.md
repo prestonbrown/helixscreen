@@ -124,6 +124,10 @@ On the reference CB1 (Allwinner H616): one `read_pluck` 93 ms, `learn_background
 of quiet 0.85 s, `learn_toolhead` from three taps 0.28 s. Each runs once per event, never
 per frame, on the stream's thread.
 
+On the K1C (Ingenic XBurst2 MIPS, 2 cores), in the thread's CPU time: one read 135-150 ms
+against its 250 ms budget, `learn_background` 1.1 s, peak resident memory 1.7 MB for the
+engine alone in a static binary.
+
 **The gate** (`belt_pluck_gate.h`), measured as the screensavers are, never guessed:
 
 - The budget for one read is the share of one core `saver_budget_share` gives a job beside
