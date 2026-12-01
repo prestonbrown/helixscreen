@@ -57,6 +57,9 @@ static constexpr int32_t kTileMinSharePct = 45;
 /// Height of each mini slot bar on a card (decorative, no need for responsive scaling)
 static constexpr int32_t kMiniBarHeightPx = 40;
 
+/// A tall bar is never shorter than this, however little art area the tile has.
+static constexpr int32_t kTallBarMinHeightPx = 6;
+
 /// A tile's lane bars are at most this many times taller than wide.
 static constexpr int32_t kTileBarAspect = 4;
 
@@ -134,9 +137,9 @@ static int32_t measured_bar_height(lv_obj_t* bars_container, bool tall) {
         return kMiniBarHeightPx;
     lv_obj_update_layout(bars_container);
     // The widget is the bar plus its status line underneath.
-    return LV_MAX(kMiniBarMinWidthPx, lv_obj_get_content_height(bars_container) -
-                                          ams_draw::kStatusLineHeightPx -
-                                          ams_draw::kStatusLineGapPx);
+    return LV_MAX(kTallBarMinHeightPx, lv_obj_get_content_height(bars_container) -
+                                           ams_draw::kStatusLineHeightPx -
+                                           ams_draw::kStatusLineGapPx);
 }
 
 /// The measured width one mini bar gets for this container and lane count.
