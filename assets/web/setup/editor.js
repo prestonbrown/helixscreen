@@ -70,9 +70,15 @@
           load();
         });
       }
-      $("pair-error").textContent = r.status === 429
-        ? "Too many tries. Wait a minute and try again."
-        : "That code did not match.";
+      if (r.status === 429) {
+        $("pair-error").textContent = "Too many tries. Wait a minute and try again.";
+        return;
+      }
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        $("pair-error").textContent = j && j.reason === "code_not_shown"
+          ? "Open Screen Sharing on the printer so the code is on its screen, then try again."
+          : "That code did not match.";
+      });
     }).catch(function () { $("pair-error").textContent = "Could not reach the printer."; });
   });
 
@@ -303,6 +309,7 @@
       if (r.status === 409) { msg("Close the editor on the printer's screen first.", "err"); return null; }
       if (r.status === 404 && path.indexOf("revert") >= 0) { msg("There is nothing to revert.", "warn"); return null; }
       if (r.status === 403) { msg("The printer refused this request. Reload the page and pair again.", "err"); return null; }
+      if (r.status === 413) { msg("This layout is too large for the printer to accept.", "err"); return null; }
       if (r.status === 503) { msg("The screen did not answer in time, so nothing was changed. Try again.", "err"); return null; }
       if (r.status === 400) {
         return r.json().catch(function () { return {}; }).then(function (j) {

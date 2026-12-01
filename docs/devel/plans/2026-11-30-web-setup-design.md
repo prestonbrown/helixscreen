@@ -186,8 +186,13 @@ to revert.
 from another screen. A web apply is this screen's own layout, so the apply path keeps them:
 extend `import_layout` with a parameter, never a second import.
 
-**Revert** keeps one slot: the pages replaced by the last web apply, persisted next to the
-home layout so it survives a restart.
+**Revert** keeps one slot: the whole stored home panel node the last web apply replaced
+(pages, parked grids, default block), persisted next to the home layout so it survives a
+restart, and restored verbatim.
+
+**What the browser may store:** only the contract's fields (page id; widget id, enabled, col,
+row, colspan, rowspan), capped (32 KB body, the page cap, 64 widgets a page, 64-character ids of
+`[A-Za-z0-9_:.-]`, coordinates in -1..64). Per-widget config stays the device's, kept by id.
 
 **Mid-print apply:** Klipper is untouched. The builder must check one case: a modal or
 overlay opened from a home widget (temp keypad and the like) while home is rebuilt. If
@@ -221,7 +226,7 @@ management, uploaded sounds and images, read-only calibration and hardware-healt
   is false. A page removes a widget by sending it back with `enabled: false`: an entry a
   page omits is appended from the registry, enabled when the widget is default-enabled.
 - Revert slot: `/printers/<id>/home_layout_revert` (`web_setup::kRevertKey`, beside
-  `panel_widgets`), a `home_layout::build_payload` value. A revert empties it.
+  `panel_widgets`), `{"node": <panel_widgets/home before the apply>}`. A revert empties it.
 - Icon font: a subset (`assets/web/setup/icons.ttf`, about 34 KB) holding exactly the
   codepoints `scripts/mdi_icon_codepoints.py` lists, built by `scripts/build_web_icon_font.py`
   from `make regen-fonts` with a pinned fontTools in `build/tools/fonttools-venv`, and

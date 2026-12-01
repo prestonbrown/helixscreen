@@ -28,7 +28,7 @@ If HelixScreen controls more than one printer, each printer keeps its own Screen
 
 ![Screen Sharing settings](../../images/user/screen-sharing-settings.png)
 
-On some printers a **Pairing Code** row and a **Forget Paired Browsers** row appear once **Share Screen** is on. A browser needs the code to control the screen or to use [Web Setup](web-setup.md). See [Two ways it works](#two-ways-it-works) below for which printers, and why.
+A **Pairing Code** row and a **Forget Paired Browsers** row appear once **Share Screen** is on. Every browser needs the code once to use [Web Setup](web-setup.md); on some printers it also needs it to control the screen. See [Two ways it works](#two-ways-it-works) below for which printers, and why. The printer accepts the code only while this page is open on its screen, so keep it open while you pair.
 
 > The **Screen Sharing** row is hidden on printers whose own firmware already shares the screen, such as the Snapmaker U1 with its stock screen page. Use that instead.
 >
@@ -68,7 +68,7 @@ Who may see and use the screen depends on what your printer runs in front of Moo
 
 ### Printers that ask for a pairing code
 
-Any printer where HelixScreen runs on a different computer from the printer's Moonraker, and any printer whose web server cannot check Moonraker's access rules. That includes the Creality K1 series and K2 series. If the **Pairing Code** row appears, your printer works this way.
+Any printer where HelixScreen runs on a different computer from the printer's Moonraker, and any printer whose web server cannot check Moonraker's access rules. That includes the Creality K1 series and K2 series. If the address that works for you is the `:7130` one, your printer works this way.
 
 - **Watching** is open to anyone on your home network.
 - **Controlling** needs pairing. The first time a browser tries to use the screen, it asks for a six-digit code:
@@ -91,6 +91,7 @@ The installer adds the screen to that web server, and Moonraker's own access rul
 
 - If your computer is on Moonraker's **trusted clients** list (the usual home setup), the screen opens with no code.
 - If Moonraker has logins turned on and your computer is **not** trusted, the screen won't show. A webcam picture can't carry a Mainsail login, so only trusted addresses can see it.
+- [Web Setup](web-setup.md) still asks each browser for the pairing code once.
 
 This is set up when HelixScreen is installed or updated, and only when the printer's web server supports it and Moonraker has its authorization section enabled. Otherwise the printer uses a pairing code instead.
 

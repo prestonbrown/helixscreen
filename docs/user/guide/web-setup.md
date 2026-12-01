@@ -21,7 +21,7 @@ Use the Screen Sharing address with `setup/` added to the end:
 
 `<printer address>` is the IP address or name you already use for Mainsail or Fluidd. [Screen Sharing § Two ways it works](screen-sharing.md#two-ways-it-works) explains which kind your printer is.
 
-On a printer that asks for a pairing code, Web Setup asks for it the first time, even if **Allow Remote Control** is off. Read the code from **Settings > Connection > Screen Sharing** on the printer and type it in. A browser you already paired for Screen Sharing is paired for Web Setup too.
+Web Setup asks for the pairing code the first time a browser opens it, on every printer, even if **Allow Remote Control** is off. Open **Settings > Connection > Screen Sharing** on the printer, read the **Pairing Code**, and type it in while that page is still showing: the printer only accepts the code while it is on its own screen. A browser you already paired for Screen Sharing is paired for Web Setup too.
 
 ---
 

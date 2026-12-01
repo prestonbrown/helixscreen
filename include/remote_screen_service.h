@@ -94,6 +94,8 @@ class RemoteScreenService {
     TouchSession touch_session_;
     /// Read by HTTP handlers; false before the server stops so a waiting touch returns.
     std::atomic<bool> serving_{false};
+    /// The pairing code is on this display (housekeeping_tick, from screen_secret_state()).
+    std::atomic<bool> pair_code_shown_{false};
     lv_timer_t* housekeeping_timer_ = nullptr;
     std::atomic<bool> printing_{false};
     ObserverGuard print_observer_;

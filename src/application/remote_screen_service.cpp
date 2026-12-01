@@ -21,6 +21,7 @@
 #include "remote_screen_server_sink.h"
 #include "remote_screen_settings_manager.h"
 #include "remote_screen_webcam.h"
+#include "screen_secrets.h"
 #include "web_setup_layout.h"
 
 #include <spdlog/spdlog.h>
@@ -201,7 +202,9 @@ void RemoteScreenService::apply_server() {
         return;
     }
 
-    if (lan_mode) {
+    // In every mode: behind nginx, Web Setup still pairs (a rebound host name passes
+    // the Origin check there, and only a paired browser may use the setup API).
+    {
         PairingStore::Persist persist;
         // The store is used from the HTTP thread; config and subjects belong to the UI thread.
         persist.save_code = [](const std::string& code) {
@@ -216,8 +219,6 @@ void RemoteScreenService::apply_server() {
         };
         pairing_ = std::make_shared<PairingStore>(settings.get_pair_code(),
                                                   settings.get_paired_tokens(), persist);
-    } else {
-        pairing_.reset();
     }
 
     ScreenServerHooks hooks;
@@ -234,6 +235,7 @@ void RemoteScreenService::apply_server() {
     hooks.is_printing = [this] { return printing_.load(); };
     hooks.apply_touch = [this](const TouchEvent& e) { return apply_touch(e); };
     hooks.pairing = pairing_;
+    hooks.pair_code_shown = [this] { return pair_code_shown_.load(); };
     hooks.web_setup = [this](SetupRoute route, const std::string& body) {
         return run_web_setup(route, body);
     };
@@ -277,6 +279,9 @@ void RemoteScreenService::housekeeping_tick(std::chrono::steady_clock::time_poin
     }
     RemoteScreenSettingsManager::instance().set_control_active(
         serving_.load() && remote_control_active(touch_session_.last_event(), now));
+    // Read by POST pair on the HTTP thread: a code is accepted only while it is on
+    // this display, where whoever types it read it.
+    pair_code_shown_.store(serving_.load() && ui::screen_secret_state() == ScreenSecret::Shown);
     if (web_setup_) {
         web_setup_->tick();
     }
@@ -289,6 +294,7 @@ void RemoteScreenService::stop_server() {
         server_.reset();
     }
     cancel_housekeeping_timer();
+    pair_code_shown_.store(false);
     touch_session_.reset();
     if (web_setup_) {
         web_setup_->drop_pending();

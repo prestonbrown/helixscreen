@@ -186,6 +186,14 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
         if (gate != TouchGate::Allowed || !hooks_.pairing) {
             return static_cast<int>(HTTP_STATUS_FORBIDDEN);
         }
+        // Only while the code is on the display: a code guessed with the Screen
+        // Sharing page closed pairs nothing.
+        if (!hooks_.pair_code_shown || !hooks_.pair_code_shown()) {
+            spdlog::debug("[RemoteScreen] pair refused: the code is not on the display");
+            resp->content_type = APPLICATION_JSON;
+            resp->body = R"({"reason":"code_not_shown"})";
+            return static_cast<int>(HTTP_STATUS_FORBIDDEN);
+        }
         const auto j = nlohmann::json::parse(req->body, nullptr, false);
         const auto code = j.is_object() ? j.find("code") : j.end();
         if (!j.is_object() || code == j.end() || !code->is_string()) {
@@ -353,8 +361,9 @@ void ScreenHttpServer::run_streams(Impl* impl, SnapshotRateCap cap) {
 int ScreenHttpServer::setup_api(HttpRequest* req, HttpResponse* resp, SetupRoute route) {
     resp->headers["Cache-Control"] = "no-store";
     // A settings read can return what the browser must not see unpaired, so every
-    // API route needs a paired browser, reads included.
-    if (!request_paired(req)) {
+    // API route needs a paired browser, reads included, and in both modes: behind
+    // nginx a DNS-rebound host name passes the Origin check, a pairing token does not.
+    if (!hooks_.pairing || !hooks_.pairing->is_paired(req->GetHeader(kPairHeaderName))) {
         return static_cast<int>(HTTP_STATUS_UNAUTHORIZED);
     }
     if (route != SetupRoute::GetLayout) {
@@ -368,6 +377,10 @@ int ScreenHttpServer::setup_api(HttpRequest* req, HttpResponse* resp, SetupRoute
             spdlog::debug("[RemoteScreen] setup request refused ({})", static_cast<int>(gate));
             return static_cast<int>(HTTP_STATUS_FORBIDDEN);
         }
+    }
+    // Refused before it costs the UI thread anything.
+    if (req->body.size() > web_setup::kMaxBodyBytes) {
+        return static_cast<int>(HTTP_STATUS_PAYLOAD_TOO_LARGE);
     }
     if (!hooks_.web_setup) {
         resp->headers["Retry-After"] = "1";

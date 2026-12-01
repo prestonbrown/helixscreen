@@ -27,6 +27,7 @@
 #include "remote_screen_service.h"
 #include "remote_screen_settings_manager.h"
 #include "remote_screen_webcam.h"
+#include "screen_secrets.h"
 #include "system/debug_bundle_collector.h"
 #include "webcam_selection.h"
 
@@ -394,8 +395,17 @@ struct TouchFixture : RemoteScreenFixture {
 
         const std::string code = m.get_pair_code();
         REQUIRE(code.size() == 6);
+        // A code pairs only while it is on the display: stand in for the Screen
+        // Sharing page's code row, and let the housekeeping tick see it.
+        lv_obj_t* code_row = lv_obj_create(lv_screen_active());
+        lv_obj_set_size(code_row, 40, 20);
+        lv_obj_update_layout(code_row);
+        helix::ui::mark_screen_secret(code_row);
+        svc.housekeeping_tick(std::chrono::steady_clock::now());
         auto r = helix::test::raw_http(svc.port(), "POST", "/pair", json_headers(),
                                        "{\"code\":\"" + code + "\"}");
+        lv_obj_delete(code_row);
+        svc.housekeeping_tick(std::chrono::steady_clock::now());
         REQUIRE(r.status == 200);
         token = nlohmann::json::parse(r.body, nullptr, false).value("token", "");
         REQUIRE(token.size() == 32);

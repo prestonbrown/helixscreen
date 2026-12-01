@@ -207,6 +207,8 @@ struct ControlFixture {
     std::shared_ptr<PairingStore> pairing;
     std::vector<TouchEvent> touches;
     std::mutex touches_mutex;
+    /// The pairing code is on the display (POST pair accepts a code only then).
+    std::atomic<bool> code_shown{true};
     std::unique_ptr<ScreenHttpServer> server;
 
     ControlFixture(bool control, bool lan_mode) {
@@ -223,6 +225,7 @@ struct ControlFixture {
             return true;
         };
         hooks.pairing = pairing;
+        hooks.pair_code_shown = [this] { return code_shown.load(); };
         server = std::make_unique<ScreenHttpServer>(store, hooks);
         ScreenServerConfig cfg;
         cfg.bind_host = "127.0.0.1";
@@ -354,6 +357,19 @@ TEST_CASE("http: pairing works with control off, and the token still drives no t
 
     CHECK(fx.touch(kDown, true, "", token).status == 403);
     CHECK(fx.touch_count() == 0);
+}
+
+TEST_CASE("http: a code pairs only while it is on the display", "[remote_screen][http][control]") {
+    ControlFixture fx(true, true);
+    const std::vector<std::pair<std::string, std::string>> h = {
+        {"Content-Type", "application/json"}, {"X-Helix-Touch", "1"}};
+    fx.code_shown = false;
+    auto refused = raw_http(fx.server->port(), "POST", "/pair", h, R"({"code":"123456"})");
+    CHECK(refused.status == 403);
+    CHECK(refused.body.find("code_not_shown") != std::string::npos);
+
+    fx.code_shown = true;
+    CHECK(raw_http(fx.server->port(), "POST", "/pair", h, R"({"code":"123456"})").status == 200);
 }
 
 TEST_CASE("http: pairing past the attempt limit is 429 with Retry-After",

@@ -27,8 +27,17 @@ class PanelWidgetConfig;
 /// "Phase 1 wire contract"). Spans and positions on the wire are grid tracks.
 namespace web_setup {
 
-/// Settings key, under the active printer's node (Config::df()), holding the
-/// layout the last web apply replaced, as a home_layout::build_payload value.
+/// The largest API request body accepted; a larger one is refused (413) unread.
+inline constexpr size_t kMaxBodyBytes = 32 * 1024;
+/// Caps on what one apply may carry.
+inline constexpr size_t kMaxWidgetsPerPage = 64;
+inline constexpr size_t kMaxIdChars = 64;
+/// How much of a browser-chosen id a log line or error repeats.
+inline constexpr size_t kMaxLoggedIdChars = 32;
+
+/// Settings key, under the active printer's node (Config::df()), holding
+/// `{"node": <the home panel's stored node before the last web apply>}`, restored
+/// verbatim on revert (null: the node was absent).
 inline constexpr const char* kRevertKey = "home_layout_revert";
 
 /// The wire id of a catalog category ("print_status", "plugins").
@@ -69,7 +78,9 @@ nlohmann::json build_schema(const SchemaInputs& in);
 
 /// A POST api/layout body (`{"grid":{"cols","rows"},"main_page_index","pages"}`) as
 /// a layout that keeps its screen-scoped widgets, or nullopt with @p error set to
-/// why it is malformed.
+/// why it is malformed. Pages and entries are rebuilt from the contract's fields
+/// alone (page id; widget id, enabled, col, row, colspan, rowspan): per-widget
+/// config and any other key the browser sent is dropped.
 std::optional<home_layout::ParsedLayout> parse_apply_body(const std::string& body,
                                                           std::string& error);
 
@@ -175,7 +186,11 @@ class LayoutEndpoint {
     SetupReply run(const Op& op);
     std::string revert_path(Config& config) const;
     bool can_revert(Config& config) const;
-    void set_revert_slot(Config& config, const nlohmann::json& value);
+    /// Rebuild home and answer with the result and the diff against @p requested
+    /// (or, for moved/resized, against @p ported when a cross-grid port seated it).
+    SetupReply finish_reply(const nlohmann::json* requested, const nlohmann::json* ported);
+    /// Set @p path to @p value; a null value erases the key.
+    static void set_path(Config& config, const std::string& path, const nlohmann::json& value);
 
     Env env_;
     std::optional<Op> pending_;

@@ -32,23 +32,55 @@ bool is_int(const nlohmann::json& obj, const char* key) {
     return v && v->is_number_integer();
 }
 
-/// Why one widget entry of a body is malformed, or "" when it is usable.
-std::string entry_error(const nlohmann::json& w) {
+/// A browser-chosen string as it may appear in a log line or an error.
+std::string shown(const std::string& s) {
+    return s.size() <= kMaxLoggedIdChars ? s : s.substr(0, kMaxLoggedIdChars) + "...";
+}
+
+/// A widget or page id: 1..kMaxIdChars of [A-Za-z0-9_:.-].
+bool id_ok(const nlohmann::json* id) {
+    if (!id || !id->is_string()) {
+        return false;
+    }
+    const auto& s = id->get_ref<const std::string&>();
+    if (s.empty() || s.size() > kMaxIdChars) {
+        return false;
+    }
+    return std::all_of(s.begin(), s.end(), [](char c) {
+        return std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == ':' || c == '.' ||
+               c == '-';
+    });
+}
+
+/// One widget entry of a body rebuilt from the contract's fields alone into @p out,
+/// or why it is malformed. A browser's per-widget config, or any key the contract
+/// does not define, never reaches settings.
+std::string clean_entry(const nlohmann::json& w, nlohmann::json& out) {
     if (!w.is_object()) {
         return "a widget entry is not an object";
     }
     const nlohmann::json* id = json_util::find_member(w, "id");
-    if (!id || !id->is_string() || id->get_ref<const std::string&>().empty()) {
-        return "a widget entry has no id";
+    if (!id_ok(id)) {
+        return "a widget entry has no usable id";
     }
+    const std::string& name = id->get_ref<const std::string&>();
     const nlohmann::json* enabled = json_util::find_member(w, "enabled");
     if (!enabled || !enabled->is_boolean()) {
-        return "widget '" + id->get<std::string>() + "' has no enabled flag";
+        return "widget '" + shown(name) + "' has no enabled flag";
     }
+    out = {{"id", name}, {"enabled", enabled->get<bool>()}};
     for (const char* key : {"col", "row", "colspan", "rowspan"}) {
-        if (json_util::find_member(w, key) && !is_int(w, key)) {
-            return "widget '" + id->get<std::string>() + "' has a non-integer " + key;
+        if (!json_util::find_member(w, key)) {
+            continue;
         }
+        if (!is_int(w, key)) {
+            return "widget '" + shown(name) + "' has a non-integer " + key;
+        }
+        const int v = json_util::safe_int(w, key, 0);
+        if (v < -1 || v > kMaxGridAxis) {
+            return "widget '" + shown(name) + "' has " + key + " out of range";
+        }
+        out[key] = v;
     }
     return {};
 }
@@ -190,6 +222,7 @@ std::optional<home_layout::ParsedLayout> parse_apply_body(const std::string& bod
             return std::nullopt;
         }
     }
+    nlohmann::json clean_pages = nlohmann::json::array();
     for (const nlohmann::json& page : *pages) {
         const nlohmann::json* widgets =
             page.is_object() ? json_util::find_array(page, "widgets") : nullptr;
@@ -197,18 +230,33 @@ std::optional<home_layout::ParsedLayout> parse_apply_body(const std::string& bod
             error = "a page has no widgets array";
             return std::nullopt;
         }
+        if (widgets->size() > kMaxWidgetsPerPage) {
+            error = "a page holds more than " + std::to_string(kMaxWidgetsPerPage) + " widgets";
+            return std::nullopt;
+        }
+        nlohmann::json clean = {{"widgets", nlohmann::json::array()}};
+        if (const nlohmann::json* page_id = json_util::find_member(page, "id")) {
+            if (!id_ok(page_id)) {
+                error = "a page id is not usable";
+                return std::nullopt;
+            }
+            clean["id"] = *page_id;
+        }
         for (const nlohmann::json& w : *widgets) {
-            error = entry_error(w);
+            nlohmann::json entry;
+            error = clean_entry(w, entry);
             if (!error.empty()) {
                 return std::nullopt;
             }
+            clean["widgets"].push_back(std::move(entry));
         }
+        clean_pages.push_back(std::move(clean));
     }
 
     const nlohmann::json value = {{"schema", home_layout::kSchema},
                                   {"grid", std::to_string(cols) + "x" + std::to_string(rows)},
                                   {"main_page_index", main_page},
-                                  {"pages", *pages}};
+                                  {"pages", std::move(clean_pages)}};
     auto parsed = home_layout::parse_payload(value, /*keep_screen_scoped=*/true);
     if (!parsed) {
         error = "layout is unreadable";
@@ -431,51 +479,81 @@ SetupReply LayoutEndpoint::run(const Op& op) {
         return json_reply(503, {{"reason", "no_grid"}});
     }
 
+    // The home panel's whole stored node is what a revert restores: its parked
+    // grids and default block as well as its pages. A held save is written first so
+    // the node read here is the one in effect.
+    cfg->flush_pending_save();
+    const std::string node_path = settings->df() + "panel_widgets/" + cfg->panel_id();
+    const nlohmann::json node_before = settings->get<nlohmann::json>(node_path, nlohmann::json());
     const std::string slot_path = revert_path(*settings);
     const nlohmann::json old_slot = settings->get<nlohmann::json>(slot_path, nlohmann::json());
-    const nlohmann::json replaced =
-        home_layout::build_payload(cfg->published_pages(), cfg->grid_signature(), env_.app_version,
-                                   static_cast<int64_t>(std::time(nullptr)));
 
-    std::optional<home_layout::ParsedLayout> layout = op.layout;
     if (op.kind == OpKind::Revert) {
-        layout = home_layout::parse_payload(old_slot, /*keep_screen_scoped=*/true);
-        if (!layout) {
-            set_revert_slot(*settings, nlohmann::json());
+        const nlohmann::json* node = json_util::find_member(old_slot, "node");
+        set_path(*settings, slot_path, nlohmann::json());
+        if (!node) {
             return json_reply(404, {{"reason", "nothing_to_revert"}});
+        }
+        set_path(*settings, node_path, *node);
+        settings->save();
+        cfg->mark_dirty();
+        spdlog::info("[WebSetup] Home layout reverted from the browser");
+        return finish_reply(node->is_object() ? json_util::find_array(*node, "pages") : nullptr,
+                            nullptr);
+    }
+
+    // Per-widget config is the device's: each widget keeps what it has by id, and a
+    // new instance id starts with none.
+    home_layout::ParsedLayout layout = *op.layout;
+    if (nlohmann::json* pages = json_util::find_array(layout.pages_payload, "pages")) {
+        for (nlohmann::json& page : *pages) {
+            nlohmann::json* widgets = json_util::find_array(page, "widgets");
+            if (!widgets) {
+                continue;
+            }
+            for (nlohmann::json& w : *widgets) {
+                if (!w.is_object()) {
+                    continue;
+                }
+                const nlohmann::json kept = cfg->get_widget_config(json_util::safe_string(w, "id"));
+                if (kept.is_object() && !kept.empty()) {
+                    w["config"] = kept;
+                }
+            }
         }
     }
 
     // Written before the import, whose own save persists it with the layout.
-    set_revert_slot(*settings, op.kind == OpKind::Apply ? replaced : nlohmann::json());
-    if (!cfg->import_layout(*layout, cols, rows, /*keep_screen_scoped=*/true)) {
-        set_revert_slot(*settings, old_slot);
+    set_path(*settings, slot_path, nlohmann::json{{"node", node_before}});
+    if (!cfg->import_layout(layout, cols, rows, /*keep_screen_scoped=*/true)) {
+        set_path(*settings, slot_path, old_slot);
         return json_reply(400, {{"error", "no page holds a widget this screen can show"}});
     }
-    spdlog::info("[WebSetup] Home layout {} from the browser ({}x{} onto {}x{})",
-                 op.kind == OpKind::Apply ? "applied" : "reverted", layout->cols, layout->rows,
-                 cols, rows);
+    spdlog::info("[WebSetup] Home layout applied from the browser ({}x{} onto {}x{})", layout.cols,
+                 layout.rows, cols, rows);
     // A layout from another grid is judged as the import's own port seated it: a
     // port moves and resizes everything, and only what it could not keep is news.
-    const bool cross_grid = layout->cols != cols || layout->rows != rows;
+    const bool cross_grid = layout.cols != cols || layout.rows != rows;
     const nlohmann::json ported = cross_grid ? cfg->published_pages() : nlohmann::json();
+    const nlohmann::json* seated = cross_grid ? json_util::find_array(ported, "pages") : nullptr;
+    return finish_reply(json_util::find_array(layout.pages_payload, "pages"), seated);
+}
+
+SetupReply LayoutEndpoint::finish_reply(const nlohmann::json* requested,
+                                        const nlohmann::json* ported) {
     if (env_.rebuild) {
         env_.rebuild();
     }
-
     PanelWidgetConfig* after = env_.home_config();
     const nlohmann::json result = after ? after->published_pages() : nlohmann::json::object();
-    const nlohmann::json* requested = json_util::find_array(layout->pages_payload, "pages");
     const nlohmann::json* resulting = json_util::find_array(result, "pages");
     const nlohmann::json result_pages = resulting ? *resulting : nlohmann::json::array();
     PlacementDiff diff =
         diff_placements(requested ? *requested : nlohmann::json::array(), result_pages);
-    if (cross_grid) {
+    if (ported) {
         // Dropped stays judged against the request: a widget the port could not
         // seat and nothing placed afterwards is gone either way.
-        const nlohmann::json* seated = json_util::find_array(ported, "pages");
-        const PlacementDiff after_port =
-            diff_placements(seated ? *seated : nlohmann::json::array(), result_pages);
+        const PlacementDiff after_port = diff_placements(*ported, result_pages);
         diff.moved = after_port.moved;
         diff.resized = after_port.resized;
     }
@@ -491,24 +569,24 @@ std::string LayoutEndpoint::revert_path(Config& config) const {
 }
 
 bool LayoutEndpoint::can_revert(Config& config) const {
-    return config.get<nlohmann::json>(revert_path(config), nlohmann::json()).is_object();
+    return json_util::find_member(config.get<nlohmann::json>(revert_path(config), nlohmann::json()),
+                                  "node") != nullptr;
 }
 
-void LayoutEndpoint::set_revert_slot(Config& config, const nlohmann::json& value) {
-    if (value.is_object()) {
-        config.set<nlohmann::json>(revert_path(config), value);
+void LayoutEndpoint::set_path(Config& config, const std::string& path,
+                              const nlohmann::json& value) {
+    if (!value.is_null()) {
+        config.set<nlohmann::json>(path, value);
         return;
     }
-    std::string parent = config.df();
-    if (!parent.empty() && parent.back() == '/') {
-        parent.pop_back();
-    }
-    if (!config.exists(revert_path(config))) {
+    // Null erases the key, so a node that was absent is absent again.
+    if (!config.exists(path)) {
         return;
     }
-    nlohmann::json& node = config.get_json(parent);
-    if (node.is_object()) {
-        node.erase(kRevertKey);
+    const auto slash = path.rfind('/');
+    nlohmann::json& parent = config.get_json(path.substr(0, slash));
+    if (parent.is_object()) {
+        parent.erase(path.substr(slash + 1));
     }
 }
 

@@ -52,8 +52,11 @@ struct ScreenServerHooks {
     /// Drive the screen with one pointer event; false when the UI never sampled it.
     /// Blocks until it has (a tap's press must be seen before its release arrives).
     std::function<bool(const TouchEvent&)> apply_touch;
-    /// Paired browsers when the server faces the LAN; null behind nginx.
+    /// Paired browsers. Touch consults it only facing the LAN; Web Setup always.
     std::shared_ptr<PairingStore> pairing;
+    /// True while the pairing code is on the device's display. POST pair accepts a
+    /// code only then; null refuses every pairing.
+    std::function<bool()> pair_code_shown;
     /// Answer a Web Setup API request whose auth already passed. Blocks until the
     /// UI thread has answered or given up. Null answers 503.
     std::function<SetupReply(SetupRoute, const std::string& body)> web_setup;

@@ -152,6 +152,20 @@ TEST_CASE("web_setup: malformed apply bodies are refused", "[web_setup]") {
     for (int i = 0; i < 9; ++i) {
         too_many["pages"].push_back(page("p" + std::to_string(i), {}));
     }
+    json crowded = apply_body();
+    for (size_t i = 0; i <= kMaxWidgetsPerPage; ++i) {
+        crowded["pages"][0]["widgets"].push_back(widget("fan:" + std::to_string(i), -1, -1, 2, 2));
+    }
+    json long_id = apply_body();
+    long_id["pages"][0]["widgets"][0]["id"] = std::string(kMaxIdChars + 1, 'a');
+    json odd_id = apply_body();
+    odd_id["pages"][0]["widgets"][0]["id"] = "temp<script>";
+    json far = apply_body();
+    far["pages"][0]["widgets"][0]["col"] = 65;
+    json below = apply_body();
+    below["pages"][0]["widgets"][0]["rowspan"] = -2;
+    json long_page = apply_body();
+    long_page["pages"][0]["id"] = std::string(kMaxIdChars + 1, 'p');
 
     const std::vector<std::string> bodies = {
         "not json",
@@ -169,6 +183,12 @@ TEST_CASE("web_setup: malformed apply bodies are refused", "[web_setup]") {
         bad_entry.dump(),
         no_enabled.dump(),
         too_many.dump(),
+        crowded.dump(),
+        long_id.dump(),
+        odd_id.dump(),
+        far.dump(),
+        below.dump(),
+        long_page.dump(),
     };
     for (const auto& body : bodies) {
         INFO(body);
@@ -229,7 +249,11 @@ struct EndpointFixture {
         REQUIRE(wc->stamped_grid() == std::pair<int, int>{12, 8});
 
         LayoutEndpoint::Env env;
-        env.home_config = [this] { return wc.get(); };
+        // Loaded on every access, as cached_panel_widget_config() hands it out.
+        env.home_config = [this] {
+            wc->load();
+            return wc.get();
+        };
         env.settings = [this] { return &config; };
         env.would_close_ui = [this] { return busy; };
         env.rebuild = [this] { ++rebuilds; };
@@ -309,6 +333,54 @@ TEST_CASE("web_setup: revert restores the replaced layout once", "[web_setup][en
 
     fx.call(SetupRoute::RevertLayout, "", status);
     CHECK(status == 404);
+}
+
+TEST_CASE("web_setup: apply keeps the device's widget config and stores only contract fields",
+          "[web_setup][endpoint]") {
+    EndpointFixture fx;
+    fx.wc->set_widget_config("temperature", {{"mode", "device"}});
+    json body = apply_body();
+    body["pages"][0]["widgets"][0]["config"] = {{"mode", "browser"}};
+    body["pages"][0]["widgets"][0]["evil"] = "payload";
+    json unknown = widget("plugin_absent", 6, 0, 2, 2);
+    unknown["blob"] = std::string(100, 'x');
+    unknown["config"] = {{"k", 1}};
+    body["pages"][0]["widgets"].push_back(unknown);
+    body["pages"][0]["junk"] = 1;
+    int status = 0;
+    fx.call(SetupRoute::ApplyLayout, body.dump(), status);
+    REQUIRE(status == 200);
+
+    const PanelWidgetEntry* temp = fx.entry("temperature");
+    REQUIRE(temp != nullptr);
+    CHECK(temp->config == json{{"mode", "device"}});
+    const std::string stored =
+        fx.config.get<json>(fx.config.df() + "panel_widgets/home", json()).dump();
+    CHECK(stored.find("evil") == std::string::npos);
+    CHECK(stored.find("blob") == std::string::npos);
+    CHECK(stored.find("browser") == std::string::npos);
+    CHECK(stored.find("junk") == std::string::npos);
+    CHECK(stored.find("plugin_absent") != std::string::npos);
+}
+
+TEST_CASE("web_setup: revert restores the stored home node byte for byte",
+          "[web_setup][endpoint]") {
+    EndpointFixture fx;
+    // A parked grid is part of the node a revert must bring back.
+    fx.wc->switch_to_grid(16, 10);
+    fx.wc->switch_to_grid(12, 8);
+    fx.wc->save();
+    const std::string path = fx.config.df() + "panel_widgets/home";
+    const std::string before = fx.config.get<json>(path, json()).dump();
+    REQUIRE(before.find("parked_grids") != std::string::npos);
+
+    int status = 0;
+    fx.call(SetupRoute::ApplyLayout, apply_body(6).dump(), status);
+    REQUIRE(status == 200);
+    REQUIRE(fx.config.get<json>(path, json()).dump() != before);
+    fx.call(SetupRoute::RevertLayout, "", status);
+    REQUIRE(status == 200);
+    CHECK(fx.config.get<json>(path, json()).dump() == before);
 }
 
 TEST_CASE("web_setup: apply is refused while the screen's editor is open",
@@ -467,10 +539,8 @@ struct SetupServerFixture {
         std::ofstream(dir + "/app.js") << "js";
         std::ofstream(dir + "/secret.txt") << "no";
         std::ofstream(dir + "/icons.ttf") << "ttf";
-        if (lan_mode) {
-            pairing = std::make_shared<PairingStore>("123456", std::vector<std::string>{"tok"},
-                                                     PairingStore::Persist{});
-        }
+        pairing = std::make_shared<PairingStore>("123456", std::vector<std::string>{"tok"},
+                                                 PairingStore::Persist{});
         ScreenServerHooks hooks;
         hooks.request_full_redraw = [] {};
         hooks.is_printing = [] { return false; };
@@ -533,6 +603,26 @@ TEST_CASE("web_setup http: the API needs a paired browser on the LAN",
     CHECK(get.has_header("cache-control: no-store"));
     REQUIRE(fx.call_count() == 1);
     CHECK(fx.calls[0].first == SetupRoute::GetLayout);
+}
+
+TEST_CASE("web_setup http: behind nginx the API still needs a paired browser",
+          "[web_setup][http][remote_screen]") {
+    SetupServerFixture fx(false);
+    CHECK(raw_http(fx.server->port(), "GET", "/setup/api/layout").status == 401);
+    CHECK(fx.post("/setup/api/layout").status == 401);
+    CHECK(fx.call_count() == 0);
+    CHECK(raw_http(fx.server->port(), "GET", "/setup/api/layout", {{kPairHeaderName, "tok"}})
+              .status == 200);
+}
+
+TEST_CASE("web_setup http: a body over the cap is refused before the UI thread sees it",
+          "[web_setup][http][remote_screen]") {
+    SetupServerFixture fx(true);
+    const std::vector<std::pair<std::string, std::string>> h = {
+        {"Content-Type", "application/json"}, {"X-Helix-Touch", "1"}, {kPairHeaderName, "tok"}};
+    const std::string big(kMaxBodyBytes + 1, ' ');
+    CHECK(raw_http(fx.server->port(), "POST", "/setup/api/layout", h, big).status == 413);
+    CHECK(fx.call_count() == 0);
 }
 
 TEST_CASE("web_setup http: state changes pass touch's cross-site rules, without control",
