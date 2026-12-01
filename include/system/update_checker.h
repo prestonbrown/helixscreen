@@ -1422,15 +1422,18 @@ bool parse_signed_github_release_manifest(const std::string& json_str, int sig_s
                                           UpdateChecker::ReleaseInfo& info, std::string& error,
                                           const std::vector<std::string>& asset_keys);
 
-/// A GET returning {status, body}; status 0 when the request failed.
-using HttpGet = std::function<std::pair<int, std::string>(const std::string& url)>;
+/// A GET returning {status, body}; status 0 when the request failed or its body was over
+/// @p max_bytes.
+using HttpGet =
+    std::function<std::pair<int, std::string>(const std::string& url, size_t max_bytes)>;
 
 /// What a stable or beta check falls back to when the channel manifest is unreachable:
 /// @p api_release, the release the GitHub API picked, replaced by the release its signed
 /// `release-manifest.json` describes (verified, with that manifest's GitHub URLs and SHA-256)
 /// when parse_signed_github_release_manifest() accepts it for @p channel. Only a release newer
 /// than @p installed is looked up. A missing or refused manifest returns @p api_release,
-/// which check_refusal() refuses as Unverified.
+/// which check_refusal() refuses as Unverified. The manifest is read within 4 MiB and its
+/// signature within 1 KiB, and the signature is asked for only after a 200 manifest.
 UpdateChecker::ReleaseInfo verify_github_fallback_release(
     const UpdateChecker::ReleaseInfo& api_release, const std::string& installed,
     std::string_view channel, const HttpGet& get, const helix::release_signature::ChannelKeys& keys,

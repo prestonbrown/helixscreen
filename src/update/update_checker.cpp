@@ -86,6 +86,7 @@
 #include <sys/statvfs.h>
 #include <sys/wait.h>
 #include <thread>
+#include <tuple>
 #include <unistd.h>
 
 #include "hv/json.hpp"
@@ -112,10 +113,18 @@ constexpr const char* kGithubReleasesUrl =
 constexpr const char* kGithubDownloadPrefix =
     "https://github.com/prestonbrown/helixscreen/releases/download/";
 
-/// The largest per-release manifest and signature a GitHub-fallback check reads, the limits
-/// helix-verify holds a channel manifest and install.sh a signature to.
+/// The largest body each update-check fetch reads. A response that declares or sends more is
+/// refused as a failed fetch, so a hostile or broken server never has the device buffer it.
+/// A channel or per-release manifest and its signature: the limits helix-verify holds a
+/// channel manifest and install.sh a signature to.
 constexpr size_t kMaxReleaseManifestBytes = 4u << 20;
 constexpr size_t kMaxReleaseSignatureBytes = 1024;
+/// GitHub's releases/latest answer: one release, about 70 KB.
+constexpr size_t kMaxGithubReleaseBytes = 1u << 20;
+/// GitHub's releases list: a page of 30 releases with their notes, about 2.6 MB.
+constexpr size_t kMaxGithubReleaseListBytes = 8u << 20;
+/// CHANGELOG.md: about 1 MB, growing with each release.
+constexpr size_t kMaxChangelogBytes = 8u << 20;
 
 constexpr int kHttpTimeoutSeconds = 30;
 
@@ -139,14 +148,14 @@ constexpr int kRollbackNoticeSeconds = 120;
 /// helix::tls::trusted_request(), which verifies our servers' certificates.
 ///
 /// Returns {status_code, body}. A status_code of 0 means transport failure
-/// (DNS, connection, TLS, JNI); the body is then empty everywhere but Android,
-/// where it carries a short error message.
-static std::pair<int, std::string> do_http_get(const std::string& url,
+/// (DNS, connection, TLS, JNI) or a body over @p max_bytes; the body is then empty
+/// everywhere but Android, where it carries a short error message.
+static std::pair<int, std::string> do_http_get(const std::string& url, size_t max_bytes,
                                                const std::string& accept = "") {
     const std::string ua = HELIX_USER_AGENT;
 
 #ifdef __ANDROID__
-    return helix::android::https_get(url, ua, accept, kHttpTimeoutSeconds);
+    return helix::android::https_get(url, ua, accept, kHttpTimeoutSeconds, max_bytes);
 #else
     auto req = std::make_shared<HttpRequest>();
     req->method = HTTP_GET;
@@ -156,12 +165,22 @@ static std::pair<int, std::string> do_http_get(const std::string& url,
     if (!accept.empty()) {
         req->headers["Accept"] = accept;
     }
-    auto resp = helix::tls::trusted_request(req);
+    auto resp = helix::tls::trusted_request(req, nullptr, max_bytes);
     if (!resp) {
         return {0, ""};
     }
-    return {resp->status_code, resp->body};
+    return {resp->status_code, std::move(resp->body)};
 #endif
+}
+
+/// do_http_get() as a helix::HttpGet that fails at once after @p cancelled is set.
+helix::HttpGet cancellable_http_get(const std::atomic<bool>& cancelled) {
+    return [&cancelled](const std::string& url, size_t max_bytes) -> std::pair<int, std::string> {
+        if (cancelled)
+            return {0, ""};
+        spdlog::debug("[UpdateChecker] Requesting: {}", url);
+        return do_http_get(url, max_bytes);
+    };
 }
 
 /// Pre-update backup paths (fallback tier, defined in app_constants.h)
@@ -332,7 +351,7 @@ std::string fetch_changelog_for_version(const std::string& version) {
         "https://raw.githubusercontent.com/prestonbrown/helixscreen/main/CHANGELOG.md";
 
     spdlog::debug("[UpdateChecker] Fetching CHANGELOG.md for v{}", version);
-    auto [status, body] = do_http_get(url);
+    auto [status, body] = do_http_get(url, kMaxChangelogBytes);
 
     if (status != 200) {
         spdlog::debug("[UpdateChecker] CHANGELOG.md fetch failed (HTTP {})", status);
@@ -964,6 +983,30 @@ bool parse_signed_github_release_manifest(const std::string& json_str, int sig_s
     return true;
 }
 
+namespace {
+
+/// A signed manifest and its `.minisig`, as fetched.
+struct SignedManifestFetch {
+    int status = 0; ///< the manifest's; 0 when it failed or passed its size limit
+    std::string body;
+    int sig_status = 0; ///< 0 also when the signature was never asked for
+    std::string sig_body;
+};
+
+/// Fetches @p manifest_url and, only when that answers 200, its `.minisig`, each within its
+/// size limit.
+SignedManifestFetch fetch_signed_manifest(const std::string& manifest_url, const HttpGet& get) {
+    SignedManifestFetch out;
+    std::tie(out.status, out.body) = get(manifest_url, kMaxReleaseManifestBytes);
+    if (out.status == 200) {
+        std::tie(out.sig_status, out.sig_body) =
+            get(manifest_url + ".minisig", kMaxReleaseSignatureBytes);
+    }
+    return out;
+}
+
+} // namespace
+
 UpdateChecker::ReleaseInfo
 verify_github_fallback_release(const UpdateChecker::ReleaseInfo& api_release,
                                const std::string& installed, std::string_view channel,
@@ -979,17 +1022,17 @@ verify_github_fallback_release(const UpdateChecker::ReleaseInfo& api_release,
         spdlog::warn("[UpdateChecker] GitHub tag '{}' is not a release tag", api_release.tag_name);
         return api_release;
     }
-    const auto [status, body] = get(manifest_url);
-    if (status != 200) {
+    const auto fetched = fetch_signed_manifest(manifest_url, get);
+    if (fetched.status != 200) {
         spdlog::warn("[UpdateChecker] {} has no {} (HTTP {})", api_release.tag_name,
-                     release_signature::kReleaseManifestFile, status);
+                     release_signature::kReleaseManifestFile, fetched.status);
         return api_release;
     }
-    const auto [sig_status, sig_body] = get(manifest_url + ".minisig");
     UpdateChecker::ReleaseInfo verified;
     std::string error;
-    if (!parse_signed_github_release_manifest(body, sig_status, sig_body, api_release.tag_name,
-                                              channel, keys, verified, error, asset_keys)) {
+    if (!parse_signed_github_release_manifest(fetched.body, fetched.sig_status, fetched.sig_body,
+                                              api_release.tag_name, channel, keys, verified, error,
+                                              asset_keys)) {
         spdlog::error("[UpdateChecker] {} refused: {}", manifest_url, error);
         return api_release;
     }
@@ -4629,31 +4672,26 @@ UpdateChecker::ManifestFetch UpdateChecker::fetch_verified_manifest(const std::s
                                                                     const std::string& channel,
                                                                     ReleaseInfo& info,
                                                                     std::string& error) {
-    spdlog::debug("[UpdateChecker] Requesting manifest: {}", manifest_url);
-    auto [status, body] = do_http_get(manifest_url);
+    const auto fetched =
+        helix::fetch_signed_manifest(manifest_url, cancellable_http_get(cancelled_));
 
     if (cancelled_)
         return ManifestFetch::Unreachable;
 
-    if (status == 0) {
+    if (fetched.status == 0) {
         error = "Connection failed (" + manifest_url + ")";
         return ManifestFetch::Unreachable;
     }
 
-    if (status != 200) {
-        error = "HTTP " + std::to_string(status) + " (" + manifest_url + ")";
+    if (fetched.status != 200) {
+        error = "HTTP " + std::to_string(fetched.status) + " (" + manifest_url + ")";
         return ManifestFetch::Unreachable;
     }
 
-    const std::string sig_url = manifest_url + ".minisig";
-    auto [sig_status, sig_body] = do_http_get(sig_url);
-
-    if (cancelled_)
-        return ManifestFetch::Unreachable;
-
     const helix::release_signature::ChannelKeys keys{cached_release_pubkey_, cached_dev_pubkey_};
-    if (!helix::parse_signed_release_manifest(body, sig_status, sig_body, channel, keys, info,
-                                              error, this_build_release_asset_keys())) {
+    if (!helix::parse_signed_release_manifest(fetched.body, fetched.sig_status, fetched.sig_body,
+                                              channel, keys, info, error,
+                                              this_build_release_asset_keys())) {
         spdlog::error("[UpdateChecker] {} refused: {}", manifest_url, error);
         return ManifestFetch::Refused;
     }
@@ -4676,7 +4714,8 @@ bool UpdateChecker::fetch_stable_release(ReleaseInfo& info, std::string& error) 
     error.clear();
 
     spdlog::debug("[UpdateChecker] Requesting: {}", kGithubApiUrl);
-    auto [status, body] = do_http_get(kGithubApiUrl, "application/vnd.github.v3+json");
+    auto [status, body] =
+        do_http_get(kGithubApiUrl, kMaxGithubReleaseBytes, "application/vnd.github.v3+json");
 
     if (cancelled_)
         return false;
@@ -4750,7 +4789,8 @@ bool UpdateChecker::fetch_beta_line_release(ReleaseInfo& info, std::string& erro
     error.clear();
 
     spdlog::debug("[UpdateChecker] Requesting (beta): {}", kGithubReleasesUrl);
-    auto [status, body] = do_http_get(kGithubReleasesUrl, "application/vnd.github.v3+json");
+    auto [status, body] = do_http_get(kGithubReleasesUrl, kMaxGithubReleaseListBytes,
+                                      "application/vnd.github.v3+json");
 
     if (cancelled_)
         return false;
@@ -4774,13 +4814,8 @@ bool UpdateChecker::fetch_beta_line_release(ReleaseInfo& info, std::string& erro
 
 void UpdateChecker::verify_github_release(ReleaseInfo& info, std::string_view channel) {
     const helix::release_signature::ChannelKeys keys{cached_release_pubkey_, cached_dev_pubkey_};
-    const helix::HttpGet get = [this](const std::string& url) -> std::pair<int, std::string> {
-        if (cancelled_)
-            return {0, ""};
-        spdlog::debug("[UpdateChecker] Requesting: {}", url);
-        return do_http_get(url);
-    };
-    info = helix::verify_github_fallback_release(info, HELIX_VERSION, channel, get, keys,
+    info = helix::verify_github_fallback_release(info, HELIX_VERSION, channel,
+                                                 cancellable_http_get(cancelled_), keys,
                                                  this_build_release_asset_keys());
 }
 

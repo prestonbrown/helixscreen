@@ -17,10 +17,11 @@ namespace helix::android {
 /// update-check traffic through the platform TLS stack instead.
 ///
 /// Returns {status_code, body_or_error}. status_code == 0 means the
-/// request never reached the server (network, DNS, JNI, or TLS failure)
-/// and the second element carries a short error message instead of a body.
+/// request never reached the server (network, DNS, JNI, or TLS failure) or its
+/// body, declared or received, was over @p max_bytes; the second element then
+/// carries a short error message instead of a body.
 std::pair<int, std::string> https_get(const std::string& url, const std::string& user_agent,
-                                      const std::string& accept, int timeout_sec);
+                                      const std::string& accept, int timeout_sec, size_t max_bytes);
 
 /// HTTP(S) POST with a raw binary body via Android's Java HttpURLConnection.
 /// Used by the debug-bundle upload, which sends gzip-compressed bytes that

@@ -10,6 +10,7 @@
 #include "config.h"
 #include "system/update_checker.h"
 
+#include <atomic>
 #include <chrono>
 #include <fstream>
 #include <map>
@@ -134,12 +135,15 @@ TEST_CASE("signed manifest: a release is installable only when signed and hashed
 
 TEST_CASE("update check verifies the served manifest's signature end to end",
           "[update_checker][signature][slow]") {
+    std::string served_manifest = fixture("manifest.json");
     std::string served_sig;
+    std::atomic<int> sig_requests{0};
     helix::test::LoopbackHttpServer server;
-    server.service().GET("/manifest.json", [](HttpRequest*, HttpResponse* resp) {
-        return resp->String(fixture("manifest.json"));
+    server.service().GET("/manifest.json", [&served_manifest](HttpRequest*, HttpResponse* resp) {
+        return resp->String(served_manifest);
     });
-    server.service().GET("/manifest.json.minisig", [&served_sig](HttpRequest*, HttpResponse* resp) {
+    server.service().GET("/manifest.json.minisig", [&](HttpRequest*, HttpResponse* resp) {
+        ++sig_requests;
         if (served_sig.empty()) {
             resp->status_code = HTTP_STATUS_NOT_FOUND;
             return 404;
@@ -182,6 +186,13 @@ TEST_CASE("update check verifies the served manifest's signature end to end",
         served_sig = fixture("other.minisig");
         REQUIRE(run_check() == UpdateChecker::Status::Error);
         CHECK(checker.get_error_message().find("signature refused") != std::string::npos);
+        CHECK_FALSE(checker.get_cached_update());
+    }
+    SECTION("a manifest over 4 MiB is refused before its signature is asked for") {
+        served_manifest = fixture("manifest.json") + std::string(4u << 20, ' ');
+        served_sig = fixture("good.minisig");
+        REQUIRE(run_check() == UpdateChecker::Status::Error);
+        CHECK(sig_requests == 0);
         CHECK_FALSE(checker.get_cached_update());
     }
     checker.shutdown();
@@ -296,17 +307,22 @@ UpdateChecker::ReleaseInfo github_api_release(const std::string& tag = "v99.0.0"
     return info;
 }
 
-// A GitHub stand-in serving @p files by exact URL, 404 for anything else, recording each URL.
+// A GitHub stand-in serving @p files by exact URL, 404 for anything else, recording each URL
+// and the size limit it was asked with. A file over its limit fails as the real fetch does.
 struct FakeGithub {
     std::map<std::string, std::string> files;
     std::vector<std::string> requested;
+    std::map<std::string, size_t> limits;
 
     helix::HttpGet get() {
-        return [this](const std::string& url) -> std::pair<int, std::string> {
+        return [this](const std::string& url, size_t max_bytes) -> std::pair<int, std::string> {
             requested.push_back(url);
+            limits[url] = max_bytes;
             const auto it = files.find(url);
             if (it == files.end())
                 return {404, "Not Found"};
+            if (it->second.size() > max_bytes)
+                return {0, ""};
             return {200, it->second};
         };
     }
@@ -346,6 +362,9 @@ TEST_CASE("GitHub fallback: a release's signed manifest makes it installable",
         CHECK(outcome.refusal == helix::CheckRefusal::None);
     }
     CHECK(github.requested.front() == kGithubV99);
+    CHECK(github.limits ==
+          std::map<std::string, size_t>{{kGithubV99, 4u << 20},
+                                        {std::string(kGithubV99) + ".minisig", 1024}});
 }
 
 TEST_CASE("GitHub fallback: a release without a good signed manifest stays refused",
@@ -436,8 +455,9 @@ TEST_CASE("GitHub fallback: the manifest URL is built from a release tag only",
     }
 }
 
-TEST_CASE("GitHub fallback: a release manifest over 4 MiB is refused",
-          "[update_checker][signature][2237]") {
+TEST_CASE(
+    "GitHub fallback: a release manifest over 4 MiB is refused unread, with no signature fetch",
+    "[update_checker][signature][2237][2239]") {
     // Validly signed and valid JSON (trailing whitespace), so only the size limit refuses it.
     const helix::test::MinisignTestKey key(9);
     const std::string pub = key.pub();
@@ -451,4 +471,5 @@ TEST_CASE("GitHub fallback: a release manifest over 4 MiB is refused",
                                                             github.get(), test_keys(pub), kPi);
     CHECK_FALSE(info.signature_verified);
     CHECK(info.sha256.empty());
+    CHECK(github.requested == std::vector<std::string>{kGithubV99});
 }
