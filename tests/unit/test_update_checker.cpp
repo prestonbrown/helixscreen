@@ -480,6 +480,30 @@ TEST_CASE("GitHub release JSON parsing", "[update_checker][json]") {
         REQUIRE(release.download_url.empty());
     }
 
+    SECTION("a tar.gz asset field of the wrong type is read, not thrown on") {
+        // Not what GitHub sends, but a JSON value can be of any type. The zip's
+        // fields are read the same way above; this is the tar.gz path.
+        const std::string tarball = platform_tarball("1.2.3");
+        const std::string url_is_a_number = R"({
+            "tag_name": "v1.2.3",
+            "assets": [{"name": ")" + tarball +
+                                            R"(", "browser_download_url": 42, "size": 1024}]
+        })";
+        // A url that is not a string reads as absent, so the asset is not picked.
+        CHECK(helix::parse_github_release(url_is_a_number, release, error));
+        CHECK(release.download_url.empty());
+
+        const std::string size_is_a_number_in_a_string = R"({
+            "tag_name": "v1.2.3",
+            "assets": [{"name": ")" + tarball + R"(", "browser_download_url": "https://x/)" +
+                                                         tarball + R"(", "size": "1024"}]
+        })";
+        // A size that is a numeric string reads as that number.
+        REQUIRE(helix::parse_github_release(size_is_a_number_in_a_string, release, error));
+        CHECK(release.download_url == "https://x/" + tarball);
+        CHECK(release.download_bytes == 1024);
+    }
+
     SECTION("handles empty assets array") {
         const char* json_str = R"({
             "tag_name": "v1.0.0",
