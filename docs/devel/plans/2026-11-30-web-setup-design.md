@@ -218,6 +218,13 @@ mapping (fans, LEDs, sensors, toolhead), label printer templates, barcode scanne
 **Phase 4: files and support:** HelixScreen's log and debug bundle download, Lua plugin
 management, uploaded sounds and images, read-only calibration and hardware-health history.
 
+Uploads never use the in-memory body. The header-stage size cap stays the default on every
+route; an upload is its own route that opts out of it and streams the body to a file chunk by
+chunk as it arrives, with a per-route limit sized to what it accepts. It checks free space
+before accepting, writes to real storage beside the config dir (never `/tmp`, which is
+RAM-backed on the K1 and AD5M), and moves the file into place only once it is complete and
+validated.
+
 ## Left to the builder
 
 - Exact JSON field names for the catalog and the apply result: as in the contract above.
