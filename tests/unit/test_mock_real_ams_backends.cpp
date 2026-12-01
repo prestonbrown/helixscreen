@@ -322,6 +322,31 @@ TEST_CASE_METHOD(AfcMock, "AFC mock: discovery claims AFC on one Box Turtle, lan
     CHECK(lane(4)["spool_id"].is_null());
     CHECK(lane(4)["weight"].is_null());
     CHECK(lane(2)["status"] == "Loaded");
+    // AFC 1.2.16: a lane's tools are a list beside the one in use, and a lane staged at
+    // its hub reads loaded_to_hub while it waits.
+    CHECK(lane(1)["map"] == json::array({"T0"}));
+    CHECK(lane(1)["current_map"] == "T0");
+    CHECK(lane(2)["loaded_to_hub"] == true);
+}
+
+TEST_CASE("AFC mock: a rig's ACE 2 publishes as one and reports what it is doing",
+          "[ams][mock][afc]") {
+    MockHardware rig("stealth");
+    const auto ace = [&rig] { return rig.mock->impl().afc_rig_status_json()["AFC_ACE2 Ace2_1"]; };
+    REQUIRE(rig.mock->impl().afc_rig_status_json()["AFC"]["units"][0] == "ACE2 Ace2_1");
+    CHECK(ace()["ace_status"] == "ready");
+    CHECK(ace()["ace_action"] == "");
+    CHECK(ace()["ace_dryer"] == "stop");
+
+    REQUIRE(rig.mock->gcode_script("_MOCK_ACE_ACTION LANE=lane2 ACTION=feeding") == 0);
+    CHECK(ace()["ace_status"] == "busy");
+    CHECK(ace()["ace_action"] == "feeding(slot 1)");
+
+    REQUIRE(rig.mock->gcode_script("_MOCK_ACE_ACTION LANE=lane2") == 0);
+    CHECK(ace()["ace_status"] == "ready");
+    CHECK(ace()["ace_action"] == "");
+    // A lane of no ACE has no slot to act on.
+    CHECK(rig.mock->gcode_script("_MOCK_ACE_ACTION LANE=lane5 ACTION=feeding") != 0);
 }
 
 TEST_CASE("AFC mock: a first lane with no spool is not the loaded one", "[ams][mock][afc]") {
@@ -364,7 +389,8 @@ TEST_CASE_METHOD(AfcMock, "AFC mock: lane edits and eject republish the lane", "
     REQUIRE(mock->gcode_script("SET_MAP LANE=lane2 MAP=T3") == 0);
     CHECK(lane(2)["color"] == "#00FF00");
     CHECK(lane(2)["material"] == "PETG");
-    CHECK(lane(2)["map"] == "T3");
+    CHECK(lane(2)["map"] == json::array({"T3"}));
+    CHECK(lane(2)["current_map"] == "T3");
     CHECK(frames.values("AFC_stepper lane2", "color").back() == "#00FF00");
 
     REQUIRE(mock->gcode_script("LANE_UNLOAD LANE=lane4") == 0);
@@ -629,31 +655,37 @@ TEST_CASE_METHOD(ProductionOverMock,
     };
     constexpr PathTopology kHub = PathTopology::HUB;
     constexpr PathTopology kParallel = PathTopology::PARALLEL;
-    const auto [mode, units] = GENERATE_COPY(table<const char*, std::vector<Unit>>({
-        {"multi", {{4, kHub, true}, {2, kHub, true}}},
-        {"mixed", {{4, kParallel, false}, {4, kHub, true}, {4, kHub, true}}},
-        {"vivid", {{4, kHub, true}, {4, kHub, true}, {4, kHub, true}}},
-        {"htlf", {{4, PathTopology::MIXED, true}, {3, kParallel, false}}},
-        {"torture",
-         {{4, kHub, true},
-          {2, kParallel, false},
-          {4, kHub, true},
-          {2, kHub, true},
-          {4, kHub, true}}},
-        {"stealth",
-         {{4, kParallel, false},
-          {4, kHub, true},
-          {4, kHub, true},
-          {4, kHub, true},
-          {4, kHub, true}}},
-        {"afc_direct",
-         {{4, kHub, true},
-          {1, kParallel, false},
-          {4, kHub, true},
-          {2, kHub, true},
-          {4, kHub, true},
-          {4, kHub, true}}},
-    }));
+    // Every rig loads lane1, the first lane of its first unit. mounted_tool is the tool
+    // whose extruder holds it, -1 where there is one extruder and so no carriage.
+    const auto [mode, units, mounted_tool] =
+        GENERATE_COPY(table<const char*, std::vector<Unit>, int>({
+            {"multi", {{4, kHub, true}, {2, kHub, true}}, -1},
+            {"mixed", {{4, kParallel, false}, {4, kHub, true}, {4, kHub, true}}, 0},
+            {"vivid", {{4, kHub, true}, {4, kHub, true}, {4, kHub, true}}, -1},
+            {"htlf", {{4, PathTopology::MIXED, true}, {3, kParallel, false}}, 0},
+            {"torture",
+             {{4, kHub, true},
+              {2, kParallel, false},
+              {4, kHub, true},
+              {2, kHub, true},
+              {4, kHub, true}},
+             0},
+            {"stealth",
+             {{4, kParallel, false},
+              {4, kHub, true},
+              {4, kHub, true},
+              {4, kHub, true},
+              {4, kHub, true}},
+             0},
+            {"afc_direct",
+             {{4, kHub, true},
+              {1, kParallel, false},
+              {4, kHub, true},
+              {2, kHub, true},
+              {4, kHub, true},
+              {4, kHub, true}},
+             0},
+        }));
     CAPTURE(mode);
     helix::ScopedEnv ams{"HELIX_MOCK_AMS", mode};
     helix::ScopedEnv printer{"HELIX_MOCK_PRINTER", nullptr};
@@ -669,6 +701,10 @@ TEST_CASE_METHOD(ProductionOverMock,
         CHECK(info.units[u].topology == units[u].topology);
         CHECK(info.units[u].has_hub_sensor == units[u].hub_sensor);
     }
+    CHECK(info.current_slot == 0);
+    CHECK(info.mounted_tool == mounted_tool);
+    // AFC's virtual bypass switch, which it makes when no bypass sensor is fitted.
+    CHECK_FALSE(info.has_hardware_bypass_sensor);
 }
 
 TEST_CASE_METHOD(ProductionOverMock,

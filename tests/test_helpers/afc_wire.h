@@ -18,6 +18,7 @@
 #include "test_helpers/scoped_env.h"
 #include "test_helpers/scoped_runtime_config.h"
 
+#include <map>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
@@ -43,6 +44,17 @@ inline AfcRig afc_rig(const char* mode, int lanes = 4) {
     ScopedEnv fill{"HELIX_MOCK_AMS_FILL", nullptr};
     const MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
     return {mock.impl().afc_rig_status_json(), mock.hardware()};
+}
+
+/// afc_rig(@p mode) built once per process, for the fixtures that bring one up in every
+/// case. Only for a rig no case alters: the status is the rig at rest.
+inline const AfcRig& shared_afc_rig(const char* mode) {
+    static std::map<std::string, AfcRig> rigs;
+    auto it = rigs.find(mode);
+    if (it == rigs.end()) {
+        it = rigs.emplace(mode, afc_rig(mode)).first;
+    }
+    return it->second;
 }
 
 /// The Box Turtle the --test printer runs with @p lanes lanes: lane 1 in the

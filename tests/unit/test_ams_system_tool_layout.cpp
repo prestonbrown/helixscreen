@@ -99,9 +99,11 @@ TEST_CASE_METHOD(LVGLTestFixture, "SystemToolLayout: user's exact mixed setup",
     CHECK(layout.units[2].tool_count == 1);
 }
 
-// Mock mixed topology (HUB + HUB + PARALLEL)
+// The mixed AFC rig (PARALLEL + HUB + HUB)
 
-TEST_CASE_METHOD(LVGLTestFixture, "SystemToolLayout: mock mixed topology", "[ams][tool_layout]") {
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "SystemToolLayout: the mixed AFC rig gives a PARALLEL unit 4 tools",
+                 "[ams][tool_layout]") {
     helix::test::StartedAfc<> backend(helix::test::afc_rig("mixed"));
 
     auto info = backend.get_system_info();
@@ -939,9 +941,9 @@ TEST_CASE("SystemToolLayout: MIXED with all hub lanes gives tool_count 1",
     CHECK(layout.units[0].tool_count == 1);
 }
 
-// Multi-unit mock regression: single toolhead must produce 1 nozzle
+// The multi AFC rig: a single toolhead must produce 1 nozzle
 
-TEST_CASE_METHOD(LVGLTestFixture, "SystemToolLayout: multi-unit mock produces 1 physical tool",
+TEST_CASE_METHOD(LVGLTestFixture, "SystemToolLayout: the multi AFC rig produces 1 physical tool",
                  "[ams][tool_layout]") {
     // A Box Turtle and a Night Owl both feed the one extruder through their
     // hubs, so both units share one physical nozzle position.

@@ -317,7 +317,7 @@ class UnitTypePanel : public LVGLUITestFixture {
 
     void install(bool multi_unit) {
         if (multi_unit) {
-            afc_.emplace(helix::test::afc_rig("multi"));
+            afc_.emplace(helix::test::shared_afc_rig("multi"));
             AmsState::instance().init_subjects(true);
             AmsState::instance().sync_from_backend();
             return;
