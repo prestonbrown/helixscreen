@@ -8,6 +8,7 @@
 #include "ams_dryer.h"
 #include "ams_lane_faults.h"
 #include "ams_lane_recovery.h"
+#include "ams_load_sensor_place.h"
 #include "ams_narration_matcher.h"
 #include "ams_spool_retention.h"
 #include "ams_subscription_backend.h"
@@ -166,7 +167,8 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
                       public helix::IDryer,
                       public helix::ISpoolRetention,
                       public helix::ILaneFaults,
-                      public helix::IToolPark {
+                      public helix::IToolPark,
+                      public helix::ILoadSensorPlace {
   public:
     // The namespace is PRIVATE, deliberately NOT the shared "lane_data": AFC's
     // own plugin owns that one, deletes the whole namespace on every Klipper
@@ -183,6 +185,9 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     [[nodiscard]] void* capability(helix::TypeTag tag) override {
         if (tag == helix::type_tag<helix::IDryer>()) {
             return static_cast<helix::IDryer*>(this);
+        }
+        if (tag == helix::type_tag<helix::ILoadSensorPlace>()) {
+            return static_cast<helix::ILoadSensorPlace*>(this);
         }
         if (tag == helix::type_tag<helix::ILaneRecovery>()) {
             return static_cast<helix::ILaneRecovery*>(this);
@@ -399,6 +404,9 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     [[nodiscard]] PathSegment infer_error_segment() const override;
     [[nodiscard]] bool slot_has_prep_sensor(int slot_index) const override;
     [[nodiscard]] bool slot_has_load_sensor(int slot_index) const override;
+    /// An ACE unit's lanes have no load switch of their own: AFC's `load` reads the lane staged
+    /// at the hub, its filament parked just before it.
+    [[nodiscard]] bool load_sensor_at_hub(int slot_index) const override;
 
     /// True when the extruder that names this lane as loaded has filament at
     /// either of its sensors. AFC_extruder carries tool_start_status /

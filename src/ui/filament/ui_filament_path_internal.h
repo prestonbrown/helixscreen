@@ -344,6 +344,8 @@ struct FilamentPathData {
     int32_t lane_band_drop[kMaxSlots] = {};
     // Per-slot load sensor between prep and hub (AFC), read as LANE
     bool slot_has_load_sensor[kMaxSlots] = {};
+    // Per-slot: that load sensor stands at the hub's inlet (an ACE lane staged at the hub)
+    bool slot_load_at_hub[kMaxSlots] = {};
     // Lanes leaving a unit's drawing (ui_filament_path_canvas_set_art_sensors): its prep
     // sensors drawn in the art, so no prep band on the tube; each load sensor a short marker
     // where the tube leaves the unit, along its bottom edge (art_edge_slope, dy over dx), red

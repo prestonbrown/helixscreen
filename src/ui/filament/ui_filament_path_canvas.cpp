@@ -966,6 +966,16 @@ void ui_filament_path_canvas_set_lane_band_drop(lv_obj_t* obj, int slot, int32_t
     }
 }
 
+// NAMESPACE_OK: the widget's C setter API, beside its siblings
+void ui_filament_path_canvas_set_slot_load_at_hub(lv_obj_t* obj, int slot, bool at_hub) {
+    auto* data = get_data(obj);
+    if (!data || slot < 0 || slot >= FilamentPathData::kMaxSlots ||
+        data->slot_load_at_hub[slot] == at_hub)
+        return;
+    data->slot_load_at_hub[slot] = at_hub;
+    layered_mark_dirty(obj);
+}
+
 void ui_filament_path_canvas_set_slot_load_sensor(lv_obj_t* obj, int slot, bool has_sensor) {
     auto* data = get_data(obj);
     if (!data || slot < 0 || slot >= FilamentPathData::kMaxSlots)

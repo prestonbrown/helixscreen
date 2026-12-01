@@ -406,7 +406,7 @@ float hub_bus_min_drop(const FilamentPathData& data) {
     if (data.art_sensors)
         return 0.0f;
     for (int i = 0; i < LV_MIN(data.slot_count, FilamentPathData::kMaxSlots); ++i)
-        if (data.slot_has_load_sensor[i])
+        if (data.slot_has_load_sensor[i] && !data.slot_load_at_hub[i])
             return 4.0f * (float)data.theme.tube_gauge;
     return 0.0f;
 }
@@ -2128,8 +2128,10 @@ void plan_linear_hub(const LinearHubFrame& f, const FilamentPathData& data, cons
     // and down to its outlet; on a hub on the head, its drop into the hub's top. Inside the hub
     // the tube is hidden under the box; a lone lane's tube runs on, drawn, where a hub box would
     // stand. False for a lane that ends at the hub: only the lane that goes on runs through it.
+    // @p to_inlet: what fills the run up to the hub's inlet (the hub sensor's reading, or the
+    // lane's load sensor where that stands at the inlet).
     const auto into_hub = [&](Route& r, const pg::PathPoint* pts, const Lane& lane,
-                              PathSegment to_hub) {
+                              PathSegment to_hub, PathSegment to_inlet) {
         if (bare && f.hub_on_bus) {
             // No hub box stands here: the lone lane drops to the bus's row, turns along it to the
             // trunk's column and down it, filleted at both corners, in the hub's style past the
@@ -2139,14 +2141,14 @@ void plan_linear_hub(const LinearHubFrame& f, const FilamentPathData& data, cons
             pg::FilamentPath whole, head, tail;
             pg::route_polyline_filleted(whole, run, 4, hub_bus_fillet(data));
             pg::split_path(whole, pg::path_project(whole, pts[3], nullptr), head, tail);
-            route_append(r, head, lane.style(PathSegment::LANE, to_hub));
+            route_append(r, head, lane.style(PathSegment::LANE, to_inlet));
             route_append(r, tail, lane.style(PathSegment::HUB, to_hub));
             return lane.on;
         }
         const int shown = f.hub_on_bus ? 3 : 4;
         pg::FilamentPath bus;
         pg::route_polyline_filleted(bus, pts, shown, hub_bus_fillet(data));
-        route_append(r, bus, lane.style(PathSegment::LANE, to_hub));
+        route_append(r, bus, lane.style(PathSegment::LANE, f.hub_on_bus ? to_inlet : to_hub));
         if (!bare && !lane.on)
             return false;
         const SpanStyle inside = bare ? lane.style(PathSegment::HUB, to_hub)
@@ -2172,10 +2174,14 @@ void plan_linear_hub(const LinearHubFrame& f, const FilamentPathData& data, cons
         const float band_y = (float)lane_band_y(data, f, i);
         // Each span fills only once the sensor at its far end reads filament: the prep sensor,
         // the load sensor where the tube shows one, then the hub's output sensor.
-        const bool load_on_tube =
-            data.slot_has_load_sensor[i] && !data.art_sensors && !linear && f.through.w == 0;
+        // A load sensor at the hub's inlet (an ACE lane staged at the hub) fills the lane's whole
+        // run up to the hub; one at the lane's exit stands on the tube there.
+        const bool load_at_hub = data.slot_has_load_sensor[i] && data.slot_load_at_hub[i];
+        const bool load_on_tube = data.slot_has_load_sensor[i] && !load_at_hub &&
+                                  !data.art_sensors && !linear && f.through.w == 0;
         const PathSegment to_hub = data.has_hub_sensor ? PathSegment::OUTPUT : PathSegment::HUB;
         const PathSegment to_load = load_on_tube ? PathSegment::LANE : to_hub;
+        const PathSegment to_inlet = load_at_hub ? PathSegment::LANE : to_hub;
         // The lane whose strand reached past the hub tops the shared bus, the loaded lane's
         // first: a stuck strand shows over an empty lane that is merely selected.
         if (is_segment_active(to_hub, lane.reached) && (out.top_route < 0 || i == active))
@@ -2192,7 +2198,9 @@ void plan_linear_hub(const LinearHubFrame& f, const FilamentPathData& data, cons
         // sensor is a band across the tube.
         const BandState prep = lane.band(PathSegment::PREP);
         if (data.art_sensors) {
-            const bool load = data.slot_has_load_sensor[i];
+            // The mark where the lane leaves the drawing stands for its load sensor where that
+            // stands there, else for its prep sensor.
+            const bool load = data.slot_has_load_sensor[i] && !load_at_hub;
             const bool prep_mark = !load && data.slot_has_prep_sensor[i] && !data.art_draws_prep;
             if (load || prep_mark) {
                 const float k = lane_starts_slope(data, g, f);
@@ -2226,7 +2234,7 @@ void plan_linear_hub(const LinearHubFrame& f, const FilamentPathData& data, cons
             // Into the unit's art and out of its own outlet, then down onto the bus to the hub.
             route_into_art(r, data, f.through, i, x, (float)f.prep_band_y,
                            lane.style(PathSegment::LANE, to_hub));
-            if (!into_hub(r, f.hub_bus[i].pts, lane, to_hub))
+            if (!into_hub(r, f.hub_bus[i].pts, lane, to_hub, to_inlet))
                 continue;
         } else if (linear) {
             append_line(r, x, (float)f.prep_y, x, hub_top, lane.style(PathSegment::LANE, to_hub));
@@ -2241,7 +2249,7 @@ void plan_linear_hub(const LinearHubFrame& f, const FilamentPathData& data, cons
                                     f.hub_bus[i].pts[3]};
             // The lane's load sensor sits midway down its straight run below
             // the prep sensor (to the selector, or to its corner onto the bus).
-            const bool load_band = data.slot_has_load_sensor[i] && !data.art_sensors;
+            const bool load_band = load_on_tube;
             if (on_head && data.art_sensors) {
                 // The unit's drawing shows its own selector: each tube runs unbroken from its
                 // outlet down to the combiner on the head.
@@ -2272,7 +2280,7 @@ void plan_linear_hub(const LinearHubFrame& f, const FilamentPathData& data, cons
                     pts[0].y = load_y;
                 }
             }
-            if (!into_hub(r, pts, lane, to_hub))
+            if (!into_hub(r, pts, lane, to_hub, to_inlet))
                 continue;
         }
 

@@ -330,6 +330,13 @@ bool ui_filament_path_canvas_get_lane_rows(lv_obj_t* obj, int slot, int32_t* sta
 void ui_filament_path_canvas_set_slot_load_sensor(lv_obj_t* obj, int slot, bool has_sensor);
 
 /**
+ * @brief Stand a slot's load sensor at its hub's inlet (ILoadSensorPlace::load_sensor_at_hub())
+ *
+ * Its LANE reading then fills the lane's run up to the hub's inlet, not just its exit.
+ */
+void ui_filament_path_canvas_set_slot_load_at_hub(lv_obj_t* obj, int slot, bool at_hub);
+
+/**
  * @brief Set whether a slot reports an error of its own. A lane off the active
  *        route shows it at the point its filament reached.
  */

@@ -2767,6 +2767,46 @@ TEST_CASE("FilamentPath: a lane's exit mark lies along the line its lanes start 
     CHECK(marks == 4);
 }
 
+TEST_CASE("FilamentPath: a lane staged at an ACE's hub fills its run up to the hub's inlet",
+          "[filament-path][plan][bus][sensor_bound]") {
+    SlopedHub s = sloped_hub(12);
+    FilamentPathData& d = *s.d;
+    d.art_sensors = true;
+    d.buffer_present = false;
+    d.buffer_in_hub = false;
+    // Lane 0 staged: its load sensor reads, the hub's does not; nothing at the head.
+    d.slot_filament_states[0] = {PathSegment::LANE, kSlotColors[0]};
+    const auto filled_end = [&](bool at_hub) {
+        for (int i = 0; i < 4; ++i)
+            d.slot_load_at_hub[i] = at_hub;
+        s.f = compute_linear_hub_frame(d, s.g);
+        static PathPlan plan;
+        plan_linear_hub(s.f, d, s.g, plan);
+        const pg::FilamentPath filled = filled_prefix(plan.routes[0]);
+        REQUIRE(filled.count > 0);
+        return seg_end(filled.segs[filled.count - 1]);
+    };
+    // An ACE's lane: filled down its drop and along the bus to the hub's face, no further.
+    const pg::PathPoint ace = filled_end(true);
+    CHECK(near(ace, s.f.hub_bus[0].pts[2].x, s.f.hub_bus[0].pts[2].y, 0.5f));
+    // A Box Turtle's lane, the same readings: its load switch at the lane's exit stops it on
+    // the stub there.
+    const pg::PathPoint turtle = filled_end(false);
+    CHECK(near(turtle, (float)s.g.slot_x[0], (float)lane_band_y(d, s.f, 0), 0.5f));
+    // Tool-loaded, an ACE's lane fills on through the hub to the head.
+    d.slot_filament_states[0] = {PathSegment::NOZZLE, kSlotColors[0]};
+    load_active(d, 0, PathSegment::NOZZLE);
+    for (int i = 0; i < 4; ++i)
+        d.slot_load_at_hub[i] = true;
+    s.f = compute_linear_hub_frame(d, s.g);
+    static PathPlan loaded;
+    plan_linear_hub(s.f, d, s.g, loaded);
+    const pg::FilamentPath through = filled_prefix(loaded.routes[loaded.active_route]);
+    REQUIRE(through.count > 0);
+    CHECK(near(seg_end(through.segs[through.count - 1]), (float)s.f.center_x, (float)s.f.inlet_y,
+               0.5f));
+}
+
 TEST_CASE("FilamentPath: a hub stands on its bus as high as the bus runs: the drops stay short",
           "[filament-path][plan][bus]") {
     const int32_t step = GENERATE(0, 12, 25);

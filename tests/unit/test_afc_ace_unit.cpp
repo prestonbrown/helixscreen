@@ -108,6 +108,25 @@ TEST_CASE("ACE dryer status words: AFC's idle words are not a cycle", "[afc][afc
     CHECK(afc::ace_dryer_running("heater_err"));
 }
 
+TEST_CASE_METHOD(LVGLTestFixture, "AFC ACE unit: its lanes' load sensors stand at the hub",
+                 "[afc][afc_ace][ams][sensor_bound]") {
+    helix::test::RegisteredBackend<AfcAceHelper> reg{eight_lanes()};
+    AfcAceHelper& afc = *reg;
+    afc.feed(ace_and_turtle(nlohmann::json::object()));
+    REQUIRE(afc.get_system_info().units.size() == 2);
+    // The ACE's four lanes read `load` staged at the hub; the Box Turtle's at its own switch.
+    for (int i = 0; i < 8; ++i) {
+        CAPTURE(i);
+        CHECK(afc.slot_has_load_sensor(i));
+        CHECK(afc.load_sensor_at_hub(i) == (i < 4));
+    }
+    CHECK_FALSE(afc.load_sensor_at_hub(8));
+    // Asked through the capability, as the path asks it.
+    const helix::ILoadSensorPlace* place = afc.as<helix::ILoadSensorPlace>();
+    REQUIRE(place != nullptr);
+    CHECK(place->load_sensor_at_hub(0));
+}
+
 TEST_CASE_METHOD(LVGLTestFixture, "AFC ACE unit: the dryer and climate reach the unit",
                  "[afc][afc_ace][ams]") {
     helix::test::RegisteredBackend<AfcAceHelper> reg{eight_lanes()};
