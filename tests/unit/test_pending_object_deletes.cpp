@@ -55,9 +55,43 @@ TEST_CASE_METHOD(XMLTestFixture,
     REQUIRE(lv_obj_find_by_name(lv_layer_top(), "pd_off") != nullptr);
     REQUIRE(lv_obj_get_child_count(lv_layer_top()) == before + 1);
 
-    CHECK(run_pending_object_deletes() >= 1);
+    // A LVGL that moves its deferred deletes out of the helper's reach is
+    // heard here, in every sweep.
+    REQUIRE(run_pending_object_deletes() >= 1);
     CHECK(lv_obj_find_by_name(lv_layer_top(), "pd_off") == nullptr);
     CHECK(lv_obj_get_child_count(lv_layer_top()) == before);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "a deleted widget's own timer deletions do not disturb the run",
+                 "[fixture][pending-deletes]") {
+    run_pending_object_deletes();
+    const uint32_t before = lv_obj_get_child_count(lv_screen_active());
+
+    // Two deferred deletes with a timer between them in LVGL's list, owned by
+    // the first object: its delete handler removes that timer, the one a walk
+    // would step to next. The newest timer is first in the list.
+    struct Owned {
+        lv_timer_t* timer;
+        bool deleted = false;
+    } owned;
+    lv_obj_delete_async(lv_obj_create(lv_screen_active()));
+    owned.timer = lv_timer_create([](lv_timer_t*) {}, 1000, nullptr);
+    lv_obj_t* first = lv_obj_create(lv_screen_active());
+    lv_obj_add_event_cb(
+        first,
+        [](lv_event_t* event) {
+            auto* owned = static_cast<Owned*>(lv_event_get_user_data(event));
+            lv_timer_delete(owned->timer);
+            owned->deleted = true;
+        },
+        LV_EVENT_DELETE, &owned);
+    lv_obj_delete_async(first);
+    REQUIRE(helix::test::detail::lv_timer_after(helix::test::detail::lv_first_timer()) ==
+            owned.timer);
+
+    CHECK(run_pending_object_deletes() == 2);
+    CHECK(owned.deleted);
+    CHECK(lv_obj_get_child_count(lv_screen_active()) == before);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "the deferred deletes run no other timer and no other async call",
