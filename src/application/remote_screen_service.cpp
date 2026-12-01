@@ -26,6 +26,7 @@
 #include "web_setup_files.h"
 #include "web_setup_layout.h"
 #include "web_setup_pin.h"
+#include "web_setup_plugins.h"
 #include "web_setup_settings.h"
 
 #include <spdlog/spdlog.h>
@@ -270,6 +271,9 @@ void RemoteScreenService::apply_server() {
     if (!web_files_) {
         web_files_ = std::make_unique<web_setup::FilesEndpoint>(web_setup::app_files_env());
     }
+    if (!web_plugins_) {
+        web_plugins_ = std::make_unique<web_setup::PluginsEndpoint>(web_setup::app_plugins_env());
+    }
     if (!pin_gate_) {
         pin_gate_ = std::make_unique<web_setup::PinGate>(web_setup::app_pin_env(pairing_));
     }
@@ -416,6 +420,13 @@ SetupReply RemoteScreenService::answer_web_setup(SetupRoute route, const std::st
                              route == SetupRoute::DownloadBundle;
     if (files_route) {
         return web_files_ ? web_files_->handle(route, body, query) : SetupReply{503, {}};
+    }
+    const bool plugins_route =
+        route == SetupRoute::GetPlugins || route == SetupRoute::EnablePlugin ||
+        route == SetupRoute::DisablePlugin || route == SetupRoute::SetPluginSetting ||
+        route == SetupRoute::GetPluginLog;
+    if (plugins_route) {
+        return web_plugins_ ? web_plugins_->handle(route, body, query) : SetupReply{503, {}};
     }
     if (settings_route && web_settings_) {
         return web_settings_->handle(route, body);

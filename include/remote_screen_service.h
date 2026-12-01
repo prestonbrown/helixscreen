@@ -22,6 +22,7 @@ namespace web_setup {
 class LayoutEndpoint;
 class FilesEndpoint;
 class PinGate;
+class PluginsEndpoint;
 class SettingsEndpoint;
 } // namespace web_setup
 
@@ -105,6 +106,8 @@ class RemoteScreenService {
     std::unique_ptr<web_setup::SettingsEndpoint> web_settings_;
     /// Web Setup's log and bundle routes; UI thread only.
     std::unique_ptr<web_setup::FilesEndpoint> web_files_;
+    /// Web Setup's plugin routes; UI thread only.
+    std::unique_ptr<web_setup::PluginsEndpoint> web_plugins_;
     /// The lock PIN in front of every Web Setup route. UI thread.
     std::unique_ptr<web_setup::PinGate> pin_gate_;
     TouchSession touch_session_;

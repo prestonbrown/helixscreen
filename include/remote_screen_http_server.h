@@ -32,13 +32,18 @@ enum class SetupRoute {
     GetSettings,
     ApplySettings,
     RevertSettings,
-    Unlock,         ///< POST setup/api/unlock: the lock PIN, when one is set (web_setup::PinGate)
-    GetLog,         ///< GET setup/api/log?lines=N: the log's newest lines, redacted
-    DownloadLog,    ///< GET setup/api/log/download: the whole log, redacted
-    StartBundle,    ///< POST setup/api/bundle: make a debug bundle
-    GetBundle,      ///< GET setup/api/bundle: whether one is being made or ready
-    DownloadBundle, ///< GET setup/api/bundle/download: the last bundle made
-    Count           ///< Not a route: how many there are, for walking them all
+    Unlock,           ///< POST setup/api/unlock: the lock PIN, when one is set (web_setup::PinGate)
+    GetLog,           ///< GET setup/api/log?lines=N: the log's newest lines, redacted
+    DownloadLog,      ///< GET setup/api/log/download: the whole log, redacted
+    StartBundle,      ///< POST setup/api/bundle: make a debug bundle
+    GetBundle,        ///< GET setup/api/bundle: whether one is being made or ready
+    DownloadBundle,   ///< GET setup/api/bundle/download: the last bundle made
+    GetPlugins,       ///< GET setup/api/plugins: the Lua plugins and their settings
+    EnablePlugin,     ///< POST setup/api/plugins/enable
+    DisablePlugin,    ///< POST setup/api/plugins/disable
+    SetPluginSetting, ///< POST setup/api/plugins/setting
+    GetPluginLog,     ///< GET setup/api/plugins/log?id=: one plugin's output
+    Count             ///< Not a route: how many there are, for walking them all
 };
 
 /// Whether @p route changes something, so it must pass touch's cross-site rules.

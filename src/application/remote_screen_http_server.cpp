@@ -246,6 +246,8 @@ bool setup_route_changes_state(SetupRoute route) {
     case SetupRoute::DownloadLog:
     case SetupRoute::GetBundle:
     case SetupRoute::DownloadBundle:
+    case SetupRoute::GetPlugins:
+    case SetupRoute::GetPluginLog:
         return false;
     case SetupRoute::ApplyLayout:
     case SetupRoute::RevertLayout:
@@ -253,6 +255,9 @@ bool setup_route_changes_state(SetupRoute route) {
     case SetupRoute::RevertSettings:
     case SetupRoute::Unlock:
     case SetupRoute::StartBundle:
+    case SetupRoute::EnablePlugin:
+    case SetupRoute::DisablePlugin:
+    case SetupRoute::SetPluginSetting:
     case SetupRoute::Count:
         break;
     }
@@ -507,6 +512,11 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
         {HTTP_POST, "/setup/api/bundle", SetupRoute::StartBundle},
         {HTTP_GET, "/setup/api/bundle", SetupRoute::GetBundle},
         {HTTP_GET, "/setup/api/bundle/download", SetupRoute::DownloadBundle},
+        {HTTP_GET, "/setup/api/plugins", SetupRoute::GetPlugins},
+        {HTTP_POST, "/setup/api/plugins/enable", SetupRoute::EnablePlugin},
+        {HTTP_POST, "/setup/api/plugins/disable", SetupRoute::DisablePlugin},
+        {HTTP_POST, "/setup/api/plugins/setting", SetupRoute::SetPluginSetting},
+        {HTTP_GET, "/setup/api/plugins/log", SetupRoute::GetPluginLog},
     };
     for (const ApiRoute& r : kApiRoutes) {
         impl->router.Handle(

@@ -63,8 +63,7 @@ bool read_piece(std::ifstream& in, uint64_t& remaining, std::string& out) {
 
 } // namespace
 
-int log_lines_from_query(const std::string& query) {
-    // One parameter is read; the rest of the query is ignored.
+std::string query_param(const std::string& query, std::string_view name) {
     size_t pos = 0;
     while (pos <= query.size()) {
         size_t amp = query.find('&', pos);
@@ -72,16 +71,18 @@ int log_lines_from_query(const std::string& query) {
             amp = query.size();
         }
         const std::string_view pair(query.data() + pos, amp - pos);
-        if (pair.substr(0, 6) == "lines=") {
-            const auto n = text_io::parse_leading<int>(pair.substr(6));
-            if (!n) {
-                return kDefaultLogLines;
-            }
-            return std::clamp(*n, 1, kMaxLogLines);
+        if (pair.size() > name.size() && pair.substr(0, name.size()) == name &&
+            pair[name.size()] == '=') {
+            return std::string(pair.substr(name.size() + 1));
         }
         pos = amp + 1;
     }
-    return kDefaultLogLines;
+    return {};
+}
+
+int log_lines_from_query(const std::string& query) {
+    const auto n = text_io::parse_leading<int>(query_param(query, "lines"));
+    return n ? std::clamp(*n, 1, kMaxLogLines) : kDefaultLogLines;
 }
 
 std::shared_ptr<RedactedFileDownload> RedactedFileDownload::open(const std::string& path,

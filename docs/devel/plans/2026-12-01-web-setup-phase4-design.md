@@ -55,3 +55,32 @@ Klipper and Moonraker logs, as the touchscreen's "include logs" switch does when
 **Diagnostic-upload gate.** `diag::uploads_enabled()` guards shipping data to our ingest
 service. A bundle downloaded to the owner's browser never reaches it, so the local download is
 not gated; the upload stays gated where it was.
+
+## Slice 2: Lua plugins
+
+Routes (all under `setup/api/`, UI thread through the handoff, `PluginHost` main thread only):
+
+| Route | Does |
+|---|---|
+| `GET plugins` | `{"available", "plugins":[{"id","name","version","author","description","status","reason","enabled","action","consent":{"message","permissions"},"permissions","settings"}]}`. `action` is what turning it on takes (`PluginHost::enable_plan`, the decision Settings > Plugins acts on): `consent`, `direct` (re-enable after a fault), `on` (loaded), `none` (invalid or incompatible). `settings` only for a loaded plugin: its `bool`/`int`/`float`/`enum`/`string` rows with the value `helix.settings.get` would read |
+| `POST plugins/enable` | `{"id","permissions":[names]}`. For `consent` the names must be exactly the set the consent dialog would approve (`approving_permissions`, the growth on an update), else 409 `consent_changed` and nothing changes; then `PluginHost::enable`, as the dialog's Enable does |
+| `POST plugins/disable` | `{"id"}`: `PluginHost::disable` |
+| `POST plugins/setting` | `{"id","key","value"}`: one value through `PluginHost::set_setting`, the rule `helix.settings.set` and the generated settings screen write through (declared key, type, min/max, enum membership, string size); 400 naming the key when it refuses, 409 `not_loaded` |
+| `GET plugins/log?id=<id>&lines=N` | The plugin's own output: the newest N lines (1..2000) of the in-memory log tagged `[plugin <id>]`, redacted like the log route |
+
+Threat check:
+
+| Question | Slice 2 |
+|---|---|
+| Who may call it, and how is that authenticated? | As every `setup/api` route: a paired browser, the PIN gate when a PIN is set, and the touch cross-site rules on the three POSTs. Enabling a plugin can grant `gcode` (full printer control) or `moonraker_write`: the browser must show the device's own consent text (`consent_message`) and send back the exact permission set it approved; a plugin updated in between (a different set) answers 409 and the page asks again. |
+| Origin and DNS rebinding? | Same as every route: no token, no answer; POSTs need the forced preflight. |
+| Size and depth limits? | The 32 KB body cap; `id` must pass `is_valid_plugin_id`; one setting per request; the value is checked by the plugin's own declaration (strings at most 1024 bytes as `helix.settings.set` enforces). Log lines clamp to 1..2000 and are read off the UI thread by the download worker. |
+| Validation before anything is stored? | Nothing from the browser reaches storage but a setting value, and only through `set_plugin_setting`, which refuses an undeclared key, an `action`/`info` row, or a value its declaration rejects, with nothing stored. Enable/disable store only the enable entry `PluginHost` writes itself. |
+| Exact revert? | Each change is one action whose inverse is one request: disable undoes enable (the granted permissions stay recorded exactly as the touchscreen leaves them), enable undoes disable, and a setting change answers with the value it replaced so the page can send it back. No batch, so no one-deep snapshot is needed. |
+| Secrets in what is served? | Settings of type `string` may hold a plugin's API key; they are served as stored, as the touchscreen's settings screen shows them, to a paired and PIN-unlocked browser only. Plugin output is redacted per line like the app log. |
+
+Installing a plugin from the browser is not built: plugins install by copying a folder into
+the printer's Moonraker config (Mainsail and Fluidd do that, a non-goal here), and the app
+validates a plugin when it syncs and loads it (`plugin_source.h` limits, manifest and XML
+checks), not at an install step a browser upload could call. A browser install would need its
+own validated install path first: a product decision.

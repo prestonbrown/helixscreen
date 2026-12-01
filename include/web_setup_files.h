@@ -10,6 +10,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 /// Web Setup's Files tab: HelixScreen's log and debug bundle
@@ -28,6 +29,9 @@ inline constexpr size_t kMaxLogLineBytes = 8 * 1024;
 inline constexpr uint64_t kBundleSpareBytes = 1024 * 1024;
 /// The bundle's file name in FilesEndpoint::Env::bundle_dir.
 inline constexpr const char* kBundleFileName = "debug-bundle.json.gz";
+
+/// The value of @p name in @p query (`a=1&b=2`), undecoded; empty when absent.
+std::string query_param(const std::string& query, std::string_view name);
 
 /// The text of @p query's `lines` value clamped to 1..kMaxLogLines; kDefaultLogLines when
 /// it is absent or not a number.

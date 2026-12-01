@@ -142,6 +142,152 @@
     });
   }
 
+  // --- plugins -------------------------------------------------------------------------
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  function errorReason(r) {
+    return r.json().catch(function () { return {}; }).then(function (j) { return (j && j.reason) || ""; });
+  }
+
+  function postPlugin(path, body) {
+    clearMsgs();
+    return request(path, body).then(function (r) {
+      if (commonStatus(r)) return null;
+      if (r.ok) return r.json();
+      return errorReason(r).then(function (reason) {
+        if (reason === "consent_changed") msg("The plugin changed on the printer. Check what it asks for and try again.", "warn");
+        else if (reason === "invalid_value") msg("The plugin did not accept that value.", "err");
+        else if (reason === "not_loaded") msg("Enable the plugin before changing its settings.", "warn");
+        else msg("The printer answered " + r.status + (reason ? " (" + reason + ")" : "") + ".", "err");
+        return null;
+      });
+    }).catch(function () { msg("Could not reach the printer.", "err"); return null; });
+  }
+
+  function settingControl(p, s) {
+    var input;
+    if (s.type === "bool") {
+      input = el("input");
+      input.type = "checkbox";
+      input.checked = s.value === true;
+    } else if (s.type === "enum") {
+      input = el("select");
+      (s.options || []).forEach(function (o) {
+        var opt = el("option", "", o);
+        opt.value = o;
+        input.appendChild(opt);
+      });
+      input.value = s.value;
+    } else {
+      input = el("input");
+      input.type = s.type === "string" ? "text" : "number";
+      if (s.type === "int") input.step = "1";
+      if (s.type === "float") input.step = "any";
+      if (s.min !== undefined) input.min = s.min;
+      if (s.max !== undefined) input.max = s.max;
+      if (s.type === "string") input.maxLength = 1024;
+      input.value = s.value;
+    }
+    input.onchange = function () {
+      var v = s.type === "bool" ? input.checked
+            : s.type === "int" ? parseInt(input.value, 10)
+            : s.type === "float" ? parseFloat(input.value)
+            : input.value;
+      var before = s.value;
+      postPlugin("api/plugins/setting", { id: p.id, key: s.key, value: v }).then(function (j) {
+        if (j) { s.value = j.value; msg(p.name + ": " + s.label + " saved (was " + JSON.stringify(before) + ").", "ok"); }
+        loadPlugins();
+      });
+    };
+    return input;
+  }
+
+  function showPluginLog(p, box, button) {
+    button.disabled = true;
+    request("api/plugins/log?lines=500&id=" + encodeURIComponent(p.id)).then(function (r) {
+      if (commonStatus(r)) return;
+      if (!r.ok) { msg("The printer answered " + r.status + ".", "err"); return; }
+      return r.text().then(function (t) {
+        box.hidden = false;
+        box.textContent = t || "No output from this plugin since HelixScreen started.";
+        box.scrollTop = box.scrollHeight;
+      });
+    }).catch(function () { msg("Could not reach the printer.", "err"); })
+      .then(function () { button.disabled = false; });
+  }
+
+  function toggle(p) {
+    if (p.action === "on") {
+      return postPlugin("api/plugins/disable", { id: p.id }).then(loadPlugins);
+    }
+    var perms = [];
+    if (p.action === "consent") {
+      if (!window.confirm("Enable plugin?\n\n" + p.consent.message)) return;
+      perms = p.consent.permissions;
+    }
+    return postPlugin("api/plugins/enable", { id: p.id, permissions: perms }).then(function (j) {
+      if (j && j.status !== "loaded") msg(p.name + " is " + j.status + (j.reason ? ": " + j.reason : "") + ".", "warn");
+      loadPlugins();
+    });
+  }
+
+  function renderPlugins(j) {
+    var list = $("pluginList");
+    list.className = "";
+    list.textContent = "";
+    if (!j.available) { list.appendChild(el("div", "dim", "This HelixScreen has no plugin support.")); return; }
+    if (!j.plugins.length) {
+      list.appendChild(el("div", "dim", "No plugins are installed. Copy a plugin's folder into the printer's config/helixscreen/plugins/ folder with Mainsail or Fluidd."));
+      return;
+    }
+    j.plugins.forEach(function (p) {
+      var item = el("div", "plugin");
+      var head = el("div", "row");
+      var title = el("div", "ptitle");
+      title.appendChild(el("span", "pname", p.name));
+      if (p.version) title.appendChild(el("span", "dim", " " + p.version + (p.author ? " by " + p.author : "")));
+      head.appendChild(title);
+      head.appendChild(el("span", "pstatus st-" + p.status.replace(/ /g, "-"), p.status));
+      head.appendChild(el("span", "spacer"));
+      var out = el("button", "", "Output");
+      var box = el("pre", "plog");
+      box.hidden = true;
+      out.onclick = function () { showPluginLog(p, box, out); };
+      head.appendChild(out);
+      if (p.action !== "none") {
+        var b = el("button", p.action === "on" ? "" : "primary", p.action === "on" ? "Disable" : (p.action === "direct" ? "Re-enable" : "Enable"));
+        b.onclick = function () { toggle(p); };
+        head.appendChild(b);
+      }
+      item.appendChild(head);
+      if (p.description) item.appendChild(el("div", "dim", p.description));
+      if (p.reason) item.appendChild(el("div", "dim bad", p.reason));
+      if (p.permissions && p.permissions.length) item.appendChild(el("div", "dim", "Permissions: " + p.permissions.join(", ")));
+      (p.settings || []).forEach(function (s) {
+        var row = el("label", "row psetting");
+        row.appendChild(el("span", "plabel", s.label));
+        row.appendChild(settingControl(p, s));
+        if (s.min !== undefined) row.appendChild(el("span", "dim", s.min + " to " + s.max));
+        item.appendChild(row);
+      });
+      item.appendChild(box);
+      list.appendChild(item);
+    });
+  }
+
+  function loadPlugins() {
+    return request("api/plugins").then(function (r) {
+      if (commonStatus(r)) return;
+      if (!r.ok) return;
+      return r.json().then(renderPlugins);
+    }).catch(function () {});
+  }
+
   // --- tab -----------------------------------------------------------------------------
   var loaded = false;
   function load() {
@@ -149,6 +295,7 @@
     clearMsgs();
     loadLog();
     bundleStatus();
+    loadPlugins();
   }
 
   function showFiles() {
