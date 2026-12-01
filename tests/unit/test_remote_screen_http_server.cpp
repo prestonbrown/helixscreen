@@ -725,3 +725,34 @@ TEST_CASE("viewer: the served page marks its snapshot polls",
     CHECK(r.body.find(std::string("\"snapshot.jpg?") + kViewerPageParam + "=1") !=
           std::string::npos);
 }
+
+TEST_CASE("http: a silent connection is closed at the idle timeout, a still stream is not",
+          "[remote_screen][http]") {
+    ScreenServerConfig cfg;
+    cfg.idle_timeout_ms = 100;
+    ServerFixture fx(cfg);
+
+    // Connected and silent (or stalled mid-headers): the slot comes back.
+    const int fd = ::socket(AF_INET, SOCK_STREAM, 0);
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    addr.sin_port = htons(static_cast<uint16_t>(fx.server->port()));
+    REQUIRE(::connect(fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == 0);
+    const std::string partial = "GET /info HTTP/1.1\r\nHost: 127";
+    ::send(fd, partial.data(), partial.size(), 0);
+    timeval tv{2, 0};
+    ::setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+    char buf[64];
+    const auto start = std::chrono::steady_clock::now();
+    const ssize_t n = ::recv(fd, buf, sizeof(buf), 0);
+    const auto took = std::chrono::steady_clock::now() - start;
+    ::close(fd);
+    CHECK(n == 0);
+    CHECK(took < 1s);
+
+    // A stream of a screen that does not change writes nothing, and stays open.
+    std::atomic<bool> closed{false};
+    read_stream(fx.server->port(), 1000, 400ms, &closed);
+    CHECK_FALSE(closed.load());
+}

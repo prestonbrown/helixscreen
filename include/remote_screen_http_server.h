@@ -125,6 +125,12 @@ struct ScreenServerConfig {
     /// How long one Web Setup upload may take from its headers to its last byte; a
     /// browser that stalls mid-body would otherwise hold the one upload slot.
     int upload_deadline_ms = 60 * 1000;
+    /// A connection that sends and receives nothing for this long is closed (libhv's
+    /// keep-alive timer, reset by every byte either way): an idle keep-alive socket, or
+    /// a client gone silent mid-headers or mid-body, gives its slot back within it. It
+    /// does not bound a client that keeps dripping bytes. stream.mjpg is exempt: a
+    /// still screen sends it nothing for as long as it stays still.
+    int idle_timeout_ms = 10 * 1000;
 };
 
 /// What the server needs from the app. Called on the HTTP thread, so an

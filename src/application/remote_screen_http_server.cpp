@@ -428,6 +428,8 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
             "Content-Type", std::string("multipart/x-mixed-replace; boundary=") + kStreamBoundary);
         ctx->writer->WriteHeader("Cache-Control", "no-store");
         ctx->writer->EndHeaders();
+        // A still screen writes nothing to the stream; the idle timeout must not end it.
+        ctx->writer->setKeepaliveTimeout(0);
         raw->streams.push_back({ctx->writer});
         publish_stream_count(raw);
         return static_cast<int>(HTTP_STATUS_UNFINISHED);
@@ -703,6 +705,7 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
     impl->server.setPort(0); // leave libhv's own Listen() path disabled
     impl->server.setThreadNum(1);
     impl->server.setMaxWorkerConnectionNum(kMaxConnections);
+    impl->router.keepalive_timeout = cfg.idle_timeout_ms;
     if (impl->server.start() != 0) {
         spdlog::warn("[RemoteScreen] Screen server failed to start on port {}", port);
         ::close(fd);
