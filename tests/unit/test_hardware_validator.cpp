@@ -232,7 +232,10 @@ TEST_CASE_METHOD(ValidatorFixture, "A filament system's own sensors are never re
     seeded.set(gone, Stored::Acknowledged);
     seeded.store(config);
 
-    client.set_additional_objects({"AFC"});
+    // The AFC objects of an ACE 2 printer: <extruder>_tool_start is owned through the
+    // AFC extruder, so the fixture needs one.
+    client.set_additional_objects(
+        {"AFC", "AFC_ACE2 Ace2_1", "AFC_extruder extruder", "AFC_hub Ace2_1_hub"});
     client.set_filament_sensors(owned);
     REQUIRE(client.hardware().mmu_type() == AmsType::AFC);
     const auto result = connect();
