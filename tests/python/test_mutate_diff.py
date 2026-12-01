@@ -2738,3 +2738,99 @@ def test_printer_print_state_reaches_every_remap_restart_case():
     filt = md.auto_tests_filter(path, md._test_sources(REPO_ROOT),
                                 source_text=(REPO_ROOT / path).read_text())
     assert "[remap-restart]~[.]~[slow]" in filt, filt
+
+
+# ---------------------------------------------------------------------------
+# The [slow] cases a filter leaves out
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize("filt, companion", [
+    ("~[.]~[slow]", "~[.][slow]"),
+    ("[#test_a]~[.]~[slow],[tag]~[.]~[slow]", "[#test_a]~[.][slow],[tag]~[.][slow]"),
+    ("[#test_a]~[.]~[slow],[#test_b]", "[#test_a]~[.][slow]"),
+    ("[ams]", ""),
+    ("", ""),
+    (r"a name with 1-4\, or more~[.]~[slow],[#test_b]~[.]~[slow]",
+     r"a name with 1-4\, or more~[.][slow],[#test_b]~[.][slow]"),
+])
+def test_slow_companion_is_what_the_filter_left_out(filt, companion):
+    assert md.slow_companion(filt) == companion
+
+
+def test_every_filter_the_tool_builds_leaves_slow_cases_to_a_companion():
+    for filt in (md.auto_tests_filter("src/core/network_validation.cpp", SOURCES),
+                 md.auto_tests_filter("src/gizmo_bar.cpp", SPLIT_SOURCES,
+                                      source_text=SPLIT_TU)):
+        assert filt, "the fixture no longer reaches a filter"
+        assert "~[slow]" in filt and md.slow_companion(filt), filt
+
+
+# Green under any filter that leaves [slow] out, so the mutant reads as a
+# survivor there; under a filter that requires [slow] it fails without the
+# marker, in either file. Its listing answers {listing} cases for the slow
+# filter, 2 otherwise.
+SLOW_BLIND_SUITE = """#!/usr/bin/env bash
+is_slow=0
+case "$1" in *"[slow]"*) is_slow=1 ;; esac
+case "$1" in *"~[slow]"*) is_slow=0 ;; esac
+case " $* " in
+    *" --list-tests "*)
+        n=2
+        [ "$is_slow" = 1 ] && n={listing}
+        echo "$n matching test cases"
+        exit 0 ;;
+esac
+[ "$is_slow" = 1 ] || exit 0
+fail() {
+    echo "tests/unit/test_feature.cpp:40: FAILED:"
+    echo "assertions: 1 | 1 failed"
+    exit 1
+}
+grep -q NEW_BEHAVIOR src/feature.cpp || fail
+[ ! -e src/other.cpp ] || grep -q NEW_TOO src/other.cpp || fail
+exit 0
+"""
+
+
+def _slow_blind_fixture(tmp_path, listing="2"):
+    work = _fixture(tmp_path)
+    suite = work / "build" / "bin" / "helix-tests"
+    suite.write_text(SLOW_BLIND_SUITE.replace("{listing}", listing))
+    return work
+
+
+def test_a_mutant_only_slow_cases_detect_reads_killed(tmp_path):
+    work = _slow_blind_fixture(tmp_path)
+    r = _mutate(work, "--no-record")
+    assert r.returncode == 0, r.stdout
+    assert re.search(r"killed\s+src/feature\.cpp:1", r.stdout), r.stdout
+    assert "[only [slow] cases detected it]" in r.stdout
+    assert "SURVIVED" not in r.stdout
+
+
+@linux_only
+def test_a_pool_mutant_only_slow_cases_detect_reads_killed(tmp_path):
+    work, base = _two_hunk_fixture(tmp_path, FAST_MAKEFILE)
+    suite = work / "build" / "bin" / "helix-tests"
+    suite.write_text(SLOW_BLIND_SUITE.replace("{listing}", "2"))
+    r = _pool(work, "--base", base, "--no-record")
+    assert r.returncode == 0, r.stdout
+    assert len(re.findall(r"killed\s+src/\w+\.cpp:1", r.stdout)) == 2, r.stdout
+    assert r.stdout.count("[only [slow] cases detected it]") == 2, r.stdout
+    assert "SURVIVED" not in r.stdout
+
+
+def test_a_filter_that_keeps_slow_cases_asks_nothing_more(tmp_path):
+    work = _slow_blind_fixture(tmp_path)
+    r = _mutate(work, "--no-record", "--tests", "[feat]")
+    assert r.returncode == 1, r.stdout
+    assert "SURVIVED" in r.stdout
+    assert "[slow]" not in r.stdout
+
+
+def test_a_slow_companion_matching_no_case_is_named_and_changes_no_verdict(tmp_path):
+    work = _slow_blind_fixture(tmp_path, listing="0")
+    r = _mutate(work, "--no-record")
+    assert r.returncode == 1, r.stdout
+    assert "[slow] cases not judged" in r.stdout, r.stdout
+    assert "matches no test case" in r.stdout, r.stdout
+    assert re.search(r"SURVIVED\s+src/feature\.cpp:1", r.stdout), r.stdout
