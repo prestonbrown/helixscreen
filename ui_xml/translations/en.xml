@@ -457,6 +457,7 @@
   <translation tag="Another update is already running" en="Another update is already running"/>
   <translation tag="Any notes..." en="Any notes..."/>
   <translation tag="Any other material" en="Any other material"/>
+  <translation tag="Anyone who can reach this printer on your network will be able to control its screen from a web browser, without entering a code." en="Anyone who can reach this printer on your network will be able to control its screen from a web browser, without entering a code."/>
   <translation tag="App Background" en="App Background"/>
   <translation tag="App startup encountered an error. Some features may be unavailable." en="App startup encountered an error. Some features may be unavailable."/>
   <translation tag="Appearance" en="Appearance"/>
@@ -1224,6 +1225,7 @@
   <translation tag="Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes." en="Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes."/>
   <translation tag="Continue with the remaining steps, or stop the calibration?" en="Continue with the remaining steps, or stop the calibration?"/>
   <translation tag="Continues from {} on runout" en="Continues from {} on runout"/>
+  <translation tag="Control Without Pairing Code" en="Control Without Pairing Code"/>
   <translation tag="Control optional print start features" en="Control optional print start features"/>
   <translation tag="Control power relays and smart outlets" en="Control power relays and smart outlets"/>
   <translation tag="Controllable Fans" en="Controllable Fans"/>
@@ -2717,6 +2719,7 @@
   <translation tag="Length of the cooling tube section" en="Length of the cooling tube section"/>
   <translation tag="Length:" en="Length:"/>
   <translation tag="Let a browser tap and drag on this screen" en="Let a browser tap and drag on this screen"/>
+  <translation tag="Let any browser on your network control this screen. Web Setup still needs the code." en="Let any browser on your network control this screen. Web Setup still needs the code."/>
   <translation tag="Let it cool, lower run_current for {1} or improve the cooling over the drivers, then restart the firmware." en="Let it cool, lower run_current for {1} or improve the cooling over the drivers, then restart the firmware."/>
   <translation tag="Let the printer&apos;s tensioners set the belts" en="Let the printer&apos;s tensioners set the belts"/>
   <translation tag="Let&apos;s take a quick tour so you can find things fast." en="Let&apos;s take a quick tour so you can find things fast."/>
@@ -5692,7 +5695,9 @@
   <translation tag="Turn Endless Spool on, then set the Backup Gate" en="Turn Endless Spool on, then set the Backup Gate"/>
   <translation tag="Turn LED off when the print ends" en="Turn LED off when the print ends"/>
   <translation tag="Turn Off" en="Turn Off"/>
+  <translation tag="Turn Off Code" en="Turn Off Code"/>
   <translation tag="Turn Off LEDs" en="Turn Off LEDs"/>
+  <translation tag="Turn Off Pairing Code?" en="Turn Off Pairing Code?"/>
   <translation tag="Turn Off Toolhead LED" en="Turn Off Toolhead LED"/>
   <translation tag="Turn Off WiFi?" en="Turn Off WiFi?"/>
   <translation tag="Turn On" en="Turn On"/>
@@ -5708,6 +5713,7 @@
   <translation tag="Turn on the lights your light buttons control" en="Turn on the lights your light buttons control"/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" en="Turn the extruder heater off after a load or unload finishes"/>
   <translation tag="Turn the nozzle heater off first" en="Turn the nozzle heater off first"/>
+  <translation tag="Turn the pairing code off on the printer&apos;s own screen." en="Turn the pairing code off on the printer&apos;s own screen."/>
   <translation tag="Turn the picture to match how the screen is mounted. Applies after restart." en="Turn the picture to match how the screen is mounted. Applies after restart."/>
   <translation tag="Turn the printer&apos;s lights on or off" en="Turn the printer&apos;s lights on or off"/>
   <translation tag="Two belt paths" en="Two belt paths"/>

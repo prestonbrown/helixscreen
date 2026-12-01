@@ -457,6 +457,7 @@
   <translation tag="Another update is already running" ja="別の更新が既に実行中です"/>
   <translation tag="Any notes..." ja="メモ..."/>
   <translation tag="Any other material" ja="その他の素材"/>
+  <translation tag="Anyone who can reach this printer on your network will be able to control its screen from a web browser, without entering a code." ja="ネットワーク上でこのプリンターにアクセスできる人はだれでも、コードを入力せずにWebブラウザからこの画面を操作できるようになります。"/>
   <translation tag="App Background" ja="アプリ背景"/>
   <translation tag="App startup encountered an error. Some features may be unavailable." ja="アプリの起動中にエラーが発生しました。一部の機能が利用できない場合があります。"/>
   <translation tag="Appearance" ja="外観"/>
@@ -1224,6 +1225,7 @@
   <translation tag="Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes." ja="{}で印刷を続行しますか？プリンターは残りの印刷をそこへ移し、加熱して再開します。"/>
   <translation tag="Continue with the remaining steps, or stop the calibration?" ja="残りのステップを続けますか、それともキャリブレーションを停止しますか？"/>
   <translation tag="Continues from {} on runout" ja="フィラメント切れ時は{}から続行"/>
+  <translation tag="Control Without Pairing Code" ja="ペアリングコードなしで操作"/>
   <translation tag="Control optional print start features" ja="オプションの印刷開始機能を制御"/>
   <translation tag="Control power relays and smart outlets" ja="電源リレーとスマートコンセントを制御"/>
   <translation tag="Controllable Fans" ja="制御可能なファン"/>
@@ -2717,6 +2719,7 @@
   <translation tag="Length of the cooling tube section" ja="冷却チューブ区間の長さ"/>
   <translation tag="Length:" ja="長さ:"/>
   <translation tag="Let a browser tap and drag on this screen" ja="ブラウザからこの画面のタップとドラッグを許可"/>
+  <translation tag="Let any browser on your network control this screen. Web Setup still needs the code." ja="ネットワーク上のどのブラウザからもこの画面を操作できるようにします。Web Setupでは引き続きコードが必要です。"/>
   <translation tag="Let it cool, lower run_current for {1} or improve the cooling over the drivers, then restart the firmware." ja="冷ましてから、{1} の run_current を下げるかドライバーの冷却を改善し、ファームウェアを再起動してください。"/>
   <translation tag="Let the printer&apos;s tensioners set the belts" ja="プリンターのテンショナーでベルトを調整します"/>
   <translation tag="Let&apos;s take a quick tour so you can find things fast." ja="機能をすぐに見つけられるよう、簡単なツアーを始めましょう。"/>
@@ -5692,7 +5695,9 @@
   <translation tag="Turn Endless Spool on, then set the Backup Gate" ja="エンドレススプールを有効にしてから、バックアップゲートを設定してください"/>
   <translation tag="Turn LED off when the print ends" ja="印刷終了時に LED を消灯"/>
   <translation tag="Turn Off" ja="オフにする"/>
+  <translation tag="Turn Off Code" ja="コードをオフにする"/>
   <translation tag="Turn Off LEDs" ja="LEDを消灯"/>
+  <translation tag="Turn Off Pairing Code?" ja="ペアリングコードをオフにしますか？"/>
   <translation tag="Turn Off Toolhead LED" ja="ツールヘッドLEDを消灯"/>
   <translation tag="Turn Off WiFi?" ja="WiFiをオフにしますか？"/>
   <translation tag="Turn On" ja="オンにする"/>
@@ -5708,6 +5713,7 @@
   <translation tag="Turn on the lights your light buttons control" ja="ライトボタンが操作するライトを点灯します"/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" ja="装填または排出の完了後にエクストルーダーヒーターをオフにします"/>
   <translation tag="Turn the nozzle heater off first" ja="先にノズルヒーターをオフにしてください"/>
+  <translation tag="Turn the pairing code off on the printer&apos;s own screen." ja="ペアリングコードはプリンター本体の画面でオフにしてください。"/>
   <translation tag="Turn the picture to match how the screen is mounted. Applies after restart." ja="画面の取り付け向きに合わせて表示を回転します。再起動後に適用されます。"/>
   <translation tag="Turn the printer&apos;s lights on or off" ja="プリンターのライトをオン/オフ"/>
   <translation tag="Two belt paths" ja="2つのベルト経路"/>
