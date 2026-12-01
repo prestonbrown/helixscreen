@@ -132,6 +132,13 @@ TEST_CASE("parse_version() handles invalid version strings", "[version][parse]")
         REQUIRE_FALSE(parse_version("  \n").has_value());
     }
 
+    SECTION("a number too large for its component") {
+        REQUIRE_FALSE(parse_version("99999999999.0.0").has_value());
+        REQUIRE_FALSE(parse_version("1.99999999999.0").has_value());
+        // The largest component there is still parses.
+        REQUIRE(parse_version("2147483647.0.0").has_value());
+    }
+
     SECTION("a dot with no number after it") {
         REQUIRE_FALSE(parse_version("1.").has_value());
         REQUIRE_FALSE(parse_version("1.2.").has_value());

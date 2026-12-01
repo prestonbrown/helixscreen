@@ -272,25 +272,22 @@ _settings_with_channel() {
     [ "$R2_CHANNEL" = "beta" ]
 }
 
-@test "resolve_update_channel maps settings channel 2 to dev only with beta features" {
-    # The app follows Stable for a stored Dev without beta features; the installer
-    # must agree, or every run switches the Moonraker entry off for the app to
-    # switch back on.
-    _settings_with_channel 2 true
-    resolve_update_channel
-    [ "$R2_CHANNEL" = "dev" ] || fail "with beta features: $R2_CHANNEL"
+@test "resolve_update_channel maps settings channel 2 to dev whatever beta features says" {
+    # The app follows a stored Dev with beta features off; the installer must
+    # agree, or every run switches the Moonraker entry off for the app to switch
+    # back on.
     _settings_with_channel 2 false
     resolve_update_channel
-    [ "$R2_CHANNEL" = "stable" ] || fail "without beta features: $R2_CHANNEL"
+    [ "$R2_CHANNEL" = "dev" ] || fail "without beta features: $R2_CHANNEL"
 }
 
 @test "helix_effective_channel answers the app's channel table" {
     # tests/fixtures/update_channel_mapping.tsv is read by the [2147] unit test too.
-    local stored beta want got bad=""
-    while IFS="$(printf '\t')" read -r stored beta want; do
+    local stored want got bad=""
+    while IFS="$(printf '\t')" read -r stored want; do
         case "$stored" in '#'* | '') continue ;; esac
-        got=$(helix_effective_channel "$stored" "$beta")
-        [ "$got" = "$want" ] || bad="$bad $stored/$beta=$got(want $want)"
+        got=$(helix_effective_channel "$stored")
+        [ "$got" = "$want" ] || bad="$bad $stored=$got(want $want)"
     done < "$BATS_TEST_DIRNAME/../fixtures/update_channel_mapping.tsv"
     [ -z "$bad" ] || fail "mismatches:$bad"
 }

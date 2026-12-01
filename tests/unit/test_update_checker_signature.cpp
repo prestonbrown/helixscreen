@@ -145,7 +145,6 @@ TEST_CASE("update check verifies the served manifest's signature end to end",
     REQUIRE(server.start());
 
     auto* config = helix::Config::get_instance();
-    config->set<bool>("/beta_features", true);
     config->set<int>("/update/channel", 2); // Dev: reads dev_url and skips the rate limiter
     helix::test::ScopedUpdateUrls urls("helix_sig_check", R"({"dev_url": ")" + server.url("/") +
                                                               R"(", "release_pubkey": ")" +

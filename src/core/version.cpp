@@ -8,6 +8,7 @@
 #include <cctype>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 #include <string_view>
 #include <vector>
 
@@ -176,7 +177,9 @@ std::optional<Version> parse_version(const std::string& version_str) {
         }
         const char* ptr = parse_end;
 
-        if (value < 0) {
+        // strtol() answers LONG_MAX for a number it cannot hold, and a
+        // component is an int: past INT_MAX either way is out of range.
+        if (value < 0 || value > std::numeric_limits<int>::max()) {
             return std::nullopt;
         }
 

@@ -37,6 +37,7 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <chrono>
 #include <memory>
 
 namespace helix::ui {
@@ -650,6 +651,107 @@ constexpr uint32_t kResultsGraceMs = 2000;
 uint32_t s_completion = 0;
 uint32_t s_completion_with_results = 0;
 
+/// The printer-prompt run the screen follows, from its first narrated step
+/// until it completes. It holds the machine as any run the app starts does
+/// (MachineBusyToken): the E-stop shows and the display stays awake, so the
+/// progress toasts are not hidden behind a screen saver.
+///
+/// A run that dies without its completion line ends on Klipper's busy->idle
+/// edge: the macro holds idle_timeout at "Printing" for as long as it runs.
+/// A printer that never reported "Printing" for the run ends it after
+/// kRunSilenceLimit without a step, the parser's own bound.
+class PromptRunHold {
+  public:
+    ~PromptRunHold() {
+        idle_observer_.reset();
+    }
+
+    /// A step of the run arrived: hold, and restart the silence backstop.
+    void on_step() {
+        busy_.acquire();
+        const auto limit_ms = static_cast<uint32_t>(
+            std::chrono::duration_cast<std::chrono::milliseconds>(cal::kRunSilenceLimit).count());
+        backstop_.begin(limit_ms, [this]() {
+            spdlog::warn("[ToolOffsetCal] Printer-prompt run silent for {} min; releasing its hold",
+                         cal::kRunSilenceLimit.count());
+            release();
+        });
+        if (idle_observer_) {
+            return;
+        }
+        seen_printing_ = false;
+        helix::PrinterState& ps = get_printer_state();
+        std::shared_ptr<bool> lifetime;
+        lv_subject_t* idle = ps.calibration_state().get_idle_timeout_printing_subject(lifetime);
+        idle_observer_ = helix::ui::observe<int>(
+            idle, this,
+            [](PromptRunHold* self, int) {
+                // observe<int> defers through the UpdateQueue: read the subject
+                // now, as the panel's own idle wait does.
+                const bool printing =
+                    lv_subject_get_int(get_printer_state()
+                                           .calibration_state()
+                                           .get_idle_timeout_printing_subject()) == 1;
+                if (printing) {
+                    self->seen_printing_ = true;
+                } else if (self->seen_printing_) {
+                    spdlog::info("[ToolOffsetCal] Printer went idle during a printer-prompt run; "
+                                 "releasing its hold");
+                    self->release();
+                }
+            },
+            lifetime);
+    }
+
+    /// The run is over.
+    void release() {
+        backstop_.end();
+        busy_.reset();
+        seen_printing_ = false;
+        // Last: this may run inside the observer's own deferred callback.
+        idle_observer_.reset();
+    }
+
+    [[nodiscard]] lv_timer_t* backstop_timer() const {
+        return backstop_.pending_timer();
+    }
+
+  private:
+    MachineBusyToken busy_;
+    OperationTimeoutGuard backstop_;
+    ObserverGuard idle_observer_;
+    bool seen_printing_ = false;
+};
+
+PromptRunHold& prompt_run_hold() {
+    return helix::lazy_global<PromptRunHold>("ToolOffsetPromptRunHold");
+}
+
+/// A step holds the run; its completion ends it, as does the parser giving it
+/// up. A refusal answers a start and joins no run, and the results follow a
+/// completion.
+void follow_prompt_run(cal::ProgressEvent::Kind kind) {
+    switch (kind) {
+    case cal::ProgressEvent::Kind::Started:
+    case cal::ProgressEvent::Kind::Skipped:
+    case cal::ProgressEvent::Kind::Measured:
+        prompt_run_hold().on_step();
+        break;
+    case cal::ProgressEvent::Kind::Complete:
+        prompt_run_hold().release();
+        break;
+    case cal::ProgressEvent::Kind::Ended:
+        // Posted, so it can land after teardown: never rebuild the hold for it.
+        if (auto* hold = helix::lazy_global_if_exists<PromptRunHold>()) {
+            hold->release();
+        }
+        break;
+    case cal::ProgressEvent::Kind::Refused:
+    case cal::ProgressEvent::Kind::Results:
+        break;
+    }
+}
+
 /// A printer-prompt calibration has no panel; its steps surface as toasts, and
 /// its results in one alert. The completion toast waits out kResultsGraceMs and
 /// shows only when no results came, since the alert says the same thing.
@@ -657,6 +759,7 @@ void show_calibration_progress(const cal::ProgressEvent& event) {
     const std::string target = event.station
                                    ? std::string(lv_tr("Station"))
                                    : helix::ui::active_head_name_label_for_tool(event.tool);
+    follow_prompt_run(event.kind);
     switch (event.kind) {
     case cal::ProgressEvent::Kind::Started:
         NOTIFY_INFO("{}", fmt::format(fmt::runtime(lv_tr("Measuring {}")), target));
@@ -693,6 +796,8 @@ void show_calibration_progress(const cal::ProgressEvent& event) {
             run->on_run_refused(event.text);
         }
         break;
+    case cal::ProgressEvent::Kind::Ended:
+        break;
     }
 }
 
@@ -718,6 +823,10 @@ void init_tool_offset_row_handler() {
         {"on_tool_offset_row_clicked",
          [](lv_event_t*) { open_tool_offset_cal_panel(lv_screen_active()); }},
     });
+}
+
+lv_timer_t* prompt_run_backstop_for_test() {
+    return prompt_run_hold().backstop_timer();
 }
 
 ToolOffsetCalibrationPanel& get_global_tool_offset_cal_panel() {

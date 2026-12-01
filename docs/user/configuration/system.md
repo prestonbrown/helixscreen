@@ -26,8 +26,8 @@ The update channel is in the `update` section. **Settings > Updates > Update Cha
 
 | Key | Default | Values | What it does |
 |-----|---------|--------|--------------|
-| `update.channel` | `0` | `0` Stable, `1` Beta, `2` Dev | Which releases HelixScreen offers. Stable and Beta come from HelixScreen's release servers and fall back to GitHub releases. Dev needs a dev address (below) and is offered only when `beta_features` is on. |
-| `beta_features` (top level) | `false` | `true` or `false` | Turns on beta features, including the **Dev** entry in the channel list. Always on under `--test`. You can also switch it by tapping the version button seven times in **Settings > Help & About > About**. See [Beta Features](../guide/beta-features.md). |
+| `update.channel` | `0` | `0` Stable, `1` Beta, `2` Dev | Which releases HelixScreen offers. Stable and Beta come from HelixScreen's release servers and fall back to GitHub releases. Dev reads the dev channel from the same servers, with no GitHub fallback. |
+| `beta_features` (top level) | `false` | `true` or `false` | Turns on beta features. Always on under `--test`. You can also switch it by tapping the version button seven times in **Settings > Help & About > About**. See [Beta Features](../guide/beta-features.md). |
 
 The server addresses are **not** in `settings.json`. The updater installs whatever those addresses serve, and `settings.json` can be edited from the web, so they live in a separate file that only root can write: `/var/lib/helixscreen/update_urls.json`. HelixScreen ignores `r2_url` and `dev_url` in `settings.json` and logs a warning if it finds them.
 
@@ -41,7 +41,7 @@ The server addresses are **not** in `settings.json`. The updater installs whatev
 | Key | Default | What it does |
 |-----|---------|--------------|
 | `r2_url` | `""` (HelixScreen's own server, `https://releases.helixscreen.org`) | The base address for update manifests. Every channel reads `<r2_url>/<channel>/manifest.json`. Self-hosters can point this at their own server. A trailing slash is removed. |
-| `dev_url` | `""` | The address of the Dev channel. When set and the channel is Dev, HelixScreen reads `<dev_url>/manifest.json` directly. It must start with `http://` or `https://`. Choosing Dev in the menu while this is empty is refused with the message "Dev channel requires dev_url in update_urls.json". |
+| `dev_url` | `""` | The address of the Dev channel. When set and the channel is Dev, HelixScreen reads `<dev_url>/manifest.json` directly. It must start with `http://` or `https://`. Empty, the Dev channel reads `https://releases.helixscreen.org/dev/manifest.json` (or `<r2_url>/dev/manifest.json`), and unlike Beta it has no GitHub fallback. |
 
 The file is used only when it is owned by root or the user HelixScreen runs as, and neither the group nor others can write to it. The folder `/var/lib/helixscreen` is created by the service unit or init script on every platform. Where it is missing:
 

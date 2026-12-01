@@ -120,6 +120,7 @@ struct ProgressEvent {
         Complete, ///< Every offset is written
         Refused,  ///< The macro declined to run ("Nothing was done"); `text` says why
         Results,  ///< After Complete: every head's stored offset, in `offsets`
+        Ended,    ///< A run in progress cannot still be going (end_progress_run())
     };
     Kind kind = Kind::Started;
     int tool = -1;        ///< The head, or -1 for the station and for Complete
@@ -140,6 +141,13 @@ bool is_progress_line(const std::string& line);
 /// Classify one console line; nullopt when it narrates no step.
 std::optional<ProgressEvent> parse_progress_line(const std::string& line);
 
+/// The longest silence inside a live run. The gap between lines is a head's
+/// nozzle heating to purge temperature, the purge, and two measuring passes,
+/// which takes minutes (Z-Mod documents "several minutes" for the whole run;
+/// a Creator 5 Pro's longest gap is about 4 minutes). An estimate, not a
+/// measured bound: a run quiet for longer is treated as aborted.
+constexpr std::chrono::minutes kRunSilenceLimit{15};
+
 /// Who hears progress. Set once by the UI; main thread.
 using ProgressSink = std::function<void(const ProgressEvent&)>;
 void set_progress_sink(ProgressSink sink);
@@ -153,6 +161,8 @@ bool report_progress_line(const std::string& line, std::chrono::steady_clock::ti
                                                        std::chrono::steady_clock::now());
 
 /// The run cannot still be going (Klippy left ready, the connection dropped).
+/// A run that was in progress reaches the sink as Ended, posted to the main
+/// thread.
 void end_progress_run();
 
 /// The procedure the Tool Offsets entry runs on this printer.

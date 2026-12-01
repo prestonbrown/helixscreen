@@ -10,9 +10,11 @@ namespace helix::calibration {
 
 /// What a calibration screen's current stage needs held while it shows.
 struct StageNeeds {
-    /// The app has the machine moving or heating: the E-stop shows (MachineBusyToken).
+    /// The app has the machine moving or heating: the E-stop shows and the screen
+    /// stays awake (MachineBusyToken).
     bool machine_busy = false;
-    /// The user's hands are on the printer: the screen stays awake (DisplayAwakeToken).
+    /// The user's hands are on the printer while nothing moves: the screen stays
+    /// awake (DisplayAwakeToken).
     bool hands_on = false;
 };
 
@@ -21,8 +23,9 @@ struct StageNeeds {
  *
  * A screen maps each of its stages to StageNeeds and calls apply() on every stage
  * change, and release() when it closes or is torn down. Holding both here keeps
- * the two rules in one place: a stage that moves the machine shows the E-stop,
- * a stage that waits on the user's hands keeps the display up. Main thread only.
+ * the two rules in one place: a stage that moves the machine shows the E-stop and
+ * keeps the display up, a stage that waits on the user's hands keeps the display
+ * up. Main thread only.
  */
 class StageHolds {
   public:
