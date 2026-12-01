@@ -155,10 +155,6 @@ lv_area_t hub_box_drawn_area(const FilamentPathData& data, const BaseGeometry& g
 
 namespace {
 
-/// A sheared column lands on whole pixel rows (crisp, a one-pixel step where the drop crosses a
-/// row) or between them, its rows blended (smooth edges, level strokes a little softer).
-constexpr bool kShearInterpolateRows = false;
-
 /// Paints @p paint into @p buf (ARGB8888, cleared) and waits for it to land. Runs from the
 /// overlay repaint, outside the display's render pass, so a nested dispatch is legal here.
 void paint_offscreen(lv_draw_buf_t* buf, const ShearedPiece::Paint& paint) {
@@ -239,32 +235,12 @@ void ShearedPiece::build(const lv_area_t& area, int32_t cx, float slope, const P
     buf_ = lv_draw_buf_create(w, img_h, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO);
     if (buf_) {
         lv_draw_buf_clear(buf_, nullptr);
-        const auto px = [&](int32_t x, int32_t y) -> const uint8_t* {
-            static constexpr uint8_t kClear[4] = {0, 0, 0, 0};
-            return y < 0 || y >= h ? kClear
-                                   : static_cast<const uint8_t*>(lv_draw_buf_goto_xy(flat, x, y));
-        };
+        // Each column moves down by the face's drop there, to the nearest whole row.
         for (int32_t x = 0; x < w; ++x) {
-            // The image row y shows the piece's row y - top_ - drop: the nearest row, or between
-            // two of its rows with their colors weighted by coverage.
-            const float shift = kShearInterpolateRows ? (float)top_ + drop(x)
-                                                      : (float)(top_ + std::lround(drop(x)));
-            const int32_t whole = (int32_t)std::floor(shift);
-            const float t = shift - (float)whole; // the share taken from the row above
-            for (int32_t y = 0; y < img_h; ++y) {
-                const uint8_t* below = px(x, y - whole);
-                const uint8_t* above = px(x, y - whole - 1);
-                const float wa = (float)above[3] * t;
-                const float wb = (float)below[3] * (1.0f - t);
-                const float a = wa + wb;
-                if (a <= 0.0f)
-                    continue;
-                auto* out = static_cast<uint8_t*>(lv_draw_buf_goto_xy(buf_, x, y));
-                for (int c = 0; c < 3; ++c)
-                    out[c] =
-                        (uint8_t)std::lround(((float)above[c] * wa + (float)below[c] * wb) / a);
-                out[3] = (uint8_t)std::lround(a);
-            }
+            const int32_t dy = top_ + (int32_t)std::lround(drop(x));
+            for (int32_t y = 0; y < h; ++y)
+                std::memcpy(lv_draw_buf_goto_xy(buf_, x, y + dy), lv_draw_buf_goto_xy(flat, x, y),
+                            4);
         }
         lv_image_cache_drop(buf_);
     }
