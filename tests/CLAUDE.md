@@ -248,7 +248,22 @@ Nothing at commit, push or landing measures these, and no commit message line gr
 than gated. The judgment is the author's and the reviewer's.
 
 A case that buys nothing (`writing-tests` § "Before writing one") is the one to cut
-(prestonbrown/helixscreen#1965).
+(prestonbrown/helixscreen#1965). These do not earn a place: a case that pins copy (label
+text, a translated string) rather than behavior, one that only constructs or renders something
+another case already constructs, one that restates the implementation line by line, and a sweep that
+drives one branch hundreds of times. Delete them; do not maintain them. A construct-then-destroy
+case whose point is teardown (widget delete paths, observer and timer cleanup, the ASAN runs) is
+behavior, and says so in a one-line comment.
+
+### A test case has a time budget
+
+A case runs in under 100 ms, or it is tagged `[slow]` with a comment saying why. The measure is
+the median of the timing ledger's sweeps on zeus when it is quiet, never a single run, a CI
+runner or a device. The fast tier
+runs on every landing, so a case over budget is paid on every change anyone makes. A case
+that goes over budget is fixed or tagged in the change that made it slow.
+`docs/devel/plans/2026-11-30-test-time-and-dev-flow.md` adds the per-case timing ledger that
+reports offenders.
 
 ### Proving a test can fail
 
@@ -426,6 +441,16 @@ reported by the child, and Catch2's XML writer flushes each element into the rep
 description the child shares, so a `--success` report (`make suite-report`) comes out
 with the child's elements spliced into the parent's. `lint_fork_assertions` in
 `scripts/code_lint.sh` enforces it (`qc_test_lint`).
+
+Shards and suites run in separate processes on one machine at the same time, so nothing a
+case touches may be shared between processes: a temp file or directory lives under the run's
+own `mkdtemp` directory, never at a fixed `/tmp` path. A process-wide value a case changes (an
+environment variable, a cached answer, a singleton's mode) is put back by the case or its
+fixture, and a cached answer is settled on the process's own state before the case changes
+what it reads.
+
+A red that goes away on a rerun is a bug with an owner, not a pass: name the case, reproduce it
+(random order, parallel processes), and fix the cause in its own change.
 
 XML subjects still register into LVGL's **global** scope (per-test scopes are blocked by LVGL
 internals). Each test refreshes them with `init_subjects(true)`.
