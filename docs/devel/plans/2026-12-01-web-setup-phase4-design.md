@@ -79,6 +79,12 @@ Threat check:
 | Exact revert? | Each change is one action whose inverse is one request: disable undoes enable (the granted permissions stay recorded exactly as the touchscreen leaves them), enable undoes disable, and a setting change answers with the value it replaced so the page can send it back. No batch, so no one-deep snapshot is needed. |
 | Secrets in what is served? | Settings of type `string` may hold a plugin's API key; they are served as stored, as the touchscreen's settings screen shows them, to a paired and PIN-unlocked browser only. Plugin output is redacted per line like the app log. |
 
+**Decision (Preston, 2026-12-01): enabling a plugin from the browser stays as built.**
+The browser shows the device's own consent text (`consent_message`) and must send back exactly
+the permission set that consent approves (`approving_permissions`); a plugin that changed in
+between answers 409 and the page asks again. A paired, PIN-unlocked browser is trusted with the
+same choice the touchscreen's consent dialog offers.
+
 **Decision (Preston, 2026-12-01): no plugin install from the browser.** Web Setup manages
 the plugins already installed; installing one stays with Mainsail's or Fluidd's file manager,
 which copies its folder into the printer's Moonraker config. Why: an install is a code upload,
