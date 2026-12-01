@@ -116,8 +116,10 @@ class SoundThemeParser {
     static constexpr size_t kMaxThemeSounds = 64;
     static constexpr size_t kMaxSoundSteps = 64;
     static constexpr int kMaxSoundRepeat = 16;
+    /// The longest one play of a sound may last, repeats included.
+    static constexpr float kMaxSoundMs = 30000.0f;
     static constexpr float kMaxLfoRateHz = 100.0f;
-    /// In the target's own unit: Hz for "freq", a fraction for "amplitude" and "duty".
+    /// A pitch LFO's depth in Hz; every other target's depth is a fraction, at most 1.
     static constexpr float kMaxLfoDepth = 2000.0f;
 
     /// Load theme from JSON file on disk

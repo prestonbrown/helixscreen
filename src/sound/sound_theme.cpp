@@ -97,8 +97,11 @@ static LFOParams parse_lfo(const json& j) {
     lfo.target = json_util::read_field<std::string>(j, "target").value_or(lfo.target);
     lfo.rate = std::clamp(json_util::read_field<float>(j, "rate").value_or(lfo.rate), 0.0f,
                           SoundThemeParser::kMaxLfoRateHz);
-    lfo.depth = std::clamp(json_util::read_field<float>(j, "depth").value_or(lfo.depth), 0.0f,
-                           SoundThemeParser::kMaxLfoDepth);
+    // Hz for a pitch LFO; for amplitude and duty a fraction of full scale, added
+    // before the volume scales the sound, so anything past 1 plays loud at any volume.
+    const float max_depth = lfo.target == "freq" ? SoundThemeParser::kMaxLfoDepth : 1.0f;
+    lfo.depth =
+        std::clamp(json_util::read_field<float>(j, "depth").value_or(lfo.depth), 0.0f, max_depth);
     return lfo;
 }
 
@@ -297,6 +300,23 @@ static std::optional<SoundTheme> parse_theme(const json& j) {
                                                    theme.default_velocity, theme.default_envelope));
                 }
             }
+        }
+
+        // A whole play, every repeat included, is held to kMaxSoundMs: steps past it
+        // are dropped, then the repeats that would cross it.
+        float pass_ms = 0;
+        size_t keep = 0;
+        for (; keep < def.steps.size(); ++keep) {
+            if (pass_ms + def.steps[keep].duration_ms > SoundThemeParser::kMaxSoundMs) {
+                ++t_ignored;
+                break;
+            }
+            pass_ms += def.steps[keep].duration_ms;
+        }
+        def.steps.resize(keep);
+        if (pass_ms > 0) {
+            const int fits = static_cast<int>(SoundThemeParser::kMaxSoundMs / pass_ms);
+            def.repeat = std::clamp(def.repeat, 1, std::max(1, fits));
         }
 
         theme.sounds[key] = std::move(def);

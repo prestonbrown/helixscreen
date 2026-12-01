@@ -702,3 +702,47 @@ TEST_CASE("SoundTheme: every value a theme file sets is held to a playable range
     CHECK(st.filter.sweep_to == 20000.0f);
     CHECK(st.sweep.end_value == 20000.0f);
 }
+
+TEST_CASE("SoundTheme: one play of a sound, repeats included, is held to kMaxSoundMs",
+          "[sound][theme]") {
+    nlohmann::json steps = nlohmann::json::array();
+    for (int i = 0; i < 20; ++i) {
+        steps.push_back({{"freq", 440}, {"dur", 3000}}); // 60 s in all
+    }
+    const auto theme = SoundThemeParser::load_from_string(nlohmann::json{
+        {"sounds",
+         {{"long", {{"steps", steps}}},
+          {"looped", {{"steps", {{{"freq", 440}, {"dur", 4000}}}}, {"repeat", 16}}}}}}
+                                                              .dump());
+    REQUIRE(theme);
+    const SoundDefinition& longs = theme->sounds.at("long");
+    float total = 0;
+    for (const auto& st : longs.steps) {
+        total += st.duration_ms;
+    }
+    CHECK(total <= SoundThemeParser::kMaxSoundMs);
+    CHECK(longs.steps.size() == 10);
+    // 4 s a pass: seven passes fit in 30 s.
+    CHECK(theme->sounds.at("looped").repeat == 7);
+}
+
+TEST_CASE("SoundTheme: an amplitude or duty LFO swings at most full scale", "[sound][theme]") {
+    // The sequencer adds an amplitude LFO before the volume scales the sound, so a
+    // deeper one would play loud at any volume.
+    const auto lfo_step = [](const char* target, double depth) {
+        return nlohmann::json{{"freq", 440},
+                              {"dur", 100},
+                              {"lfo", {{"target", target}, {"rate", 5}, {"depth", depth}}}};
+    };
+    const auto theme = SoundThemeParser::load_from_string(nlohmann::json{
+        {"sounds",
+         {{"s",
+           {{"steps", {lfo_step("amplitude", 50), lfo_step("duty", 3), lfo_step("freq", 400)}}}}}}}
+                                                              .dump());
+    REQUIRE(theme);
+    const auto& steps = theme->sounds.at("s").steps;
+    REQUIRE(steps.size() == 3);
+    CHECK(steps[0].lfo.depth == 1.0f);
+    CHECK(steps[1].lfo.depth == 1.0f);
+    CHECK(steps[2].lfo.depth == 400.0f); // a pitch swing in Hz keeps its depth
+}
