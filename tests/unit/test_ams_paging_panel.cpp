@@ -126,6 +126,13 @@ class PagedFleet : public AmsBackendMock {
         return loaded_slot;
     }
 
+    SlotInfo get_slot_info(int global_index) const override {
+        SlotInfo slot = AmsBackendMock::get_slot_info(global_index);
+        if (global_index == moving_slot)
+            slot.motion = LaneMotion::TowardHub;
+        return slot;
+    }
+
     DryerInfo get_dryer_info(int unit = 0) const override {
         DryerInfo d;
         d.supported = true;
@@ -142,6 +149,7 @@ class PagedFleet : public AmsBackendMock {
     mutable int info_reads = 0;              ///< get_system_info() calls, a full copy each
     int loaded_slot = 2 * kSlotsPerUnit + 1; ///< a bay of unit 2
     int drying_unit = kOwnNumberBase + 6;    ///< by the unit's own number
+    int moving_slot = -1;                    ///< the bay the unit moves on its own, -1 none
 };
 
 class PagingFixture : public LVGLUITestFixture {
@@ -745,6 +753,22 @@ TEST_CASE_METHOD(PagingFixture, "Unit view: the canvas is told the units on othe
         CHECK_FALSE(data->offpage_after_drying);
         CHECK(page_current() == 2);
     }
+}
+
+TEST_CASE_METHOD(PagingFixture, "Unit view: the path streams a lane the unit moves on its own",
+                 "[ams][pages][panel][overview][ace_motion]") {
+    PagedFleet* fleet = install([](PagedFleet& f) { f.loaded_slot = -1; });
+    open_at(0);
+    const auto* d = helix::ui::fpath::get_data(named("detail_path_canvas"));
+    REQUIRE(d);
+    REQUIRE(d->anim.lane_motion_slot == -1);
+
+    // Only the motion changes: no slot, version or action subject moves with it.
+    fleet->moving_slot = 1;
+    lv_subject_set_int(AmsState::instance().get_path_lane_motion_subject(),
+                       1 * 3 + static_cast<int>(LaneMotion::TowardHub));
+    settle();
+    CHECK(d->anim.lane_motion_slot == 1);
 }
 
 TEST_CASE_METHOD(PagingFixture, "Unit view: the env chip shows the unit on screen",

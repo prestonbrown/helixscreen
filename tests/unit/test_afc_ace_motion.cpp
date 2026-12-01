@@ -16,6 +16,7 @@
 #include "test_helpers/afc_test_access.h"
 #include "test_helpers/registered_backend.h"
 
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -161,16 +162,21 @@ TEST_CASE_METHOD(LVGLTestFixture, "AFC Box Turtle: a lane motor staging or eject
 TEST_CASE_METHOD(LVGLTestFixture,
                  "FilamentPath: a lane the unit moves on its own streams along its run",
                  "[filament-path][ace_motion]") {
+    const auto topology = GENERATE(helix::PathTopology::HUB, helix::PathTopology::PARALLEL,
+                                   helix::PathTopology::MIXED);
+    CAPTURE(static_cast<int>(topology));
     lv_obj_t* w = ui_filament_path_canvas_create(test_screen());
     lv_obj_set_size(w, 400, 400);
     ui_filament_path_canvas_set_slot_count(w, 4);
-    ui_filament_path_canvas_set_topology(w, static_cast<int>(helix::PathTopology::HUB));
+    ui_filament_path_canvas_set_topology(w, static_cast<int>(topology));
     lv_obj_update_layout(test_screen());
     process_lvgl(50);
     auto* d = helix::ui::fpath::get_data(w);
     REQUIRE(d);
     // No operation runs: nothing streams.
     REQUIRE_FALSE(helix::ui::fpath::flow_visible(*d));
+    lv_draw_buf_t* still = lv_snapshot_take(w, LV_COLOR_FORMAT_ARGB8888);
+    REQUIRE(still != nullptr);
 
     ui_filament_path_canvas_set_lane_motion(w, 1, static_cast<int>(LaneMotion::TowardHub));
     process_lvgl(50);
@@ -178,8 +184,15 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK_FALSE(helix::ui::fpath::stream_flows(*d));
     CHECK(d->anim.lane_motion_slot == 1);
     CHECK_FALSE(d->anim.lane_motion_back);
-    // The lane's own run to the hub inlet is what streams.
+    // The lane's own run is what streams, and its chevrons are drawn.
     CHECK(d->path_cache.motion_path.count > 0);
+    lv_draw_buf_t* moving = lv_snapshot_take(w, LV_COLOR_FORMAT_ARGB8888);
+    REQUIRE(moving != nullptr);
+    REQUIRE(moving->data_size == still->data_size);
+    const bool drawn = std::memcmp(moving->data, still->data, still->data_size) != 0;
+    CHECK(drawn);
+    lv_draw_buf_destroy(moving);
+    lv_draw_buf_destroy(still);
 
     ui_filament_path_canvas_set_lane_motion(w, 1, static_cast<int>(LaneMotion::TowardUnit));
     CHECK(d->anim.lane_motion_back);

@@ -121,6 +121,39 @@ PathPlan& plan_scratch() {
     return plan;
 }
 
+// The lane the unit moves on its own: its route as far as it stays painted, kept for the
+// animation pass. Every topology plans one route per lane, in lane order.
+void cache_lane_motion(FilamentPathData& data, const PathPlan& plan,
+                       const SlotRenderStates& states) {
+    const int ms = data.anim.lane_motion_slot;
+    const bool moving = ms >= 0 && ms < plan.route_count && ms < data.slot_count &&
+                        ms < FilamentPathData::kMaxSlots;
+    data.path_cache.motion_path = {};
+    if (moving) {
+        const Route& r = plan.routes[ms];
+        for (int i = 0; i < r.path.count && r.style[i].painted; ++i)
+            data.path_cache.motion_path.segs[data.path_cache.motion_path.count++] = r.path.segs[i];
+    }
+    data.path_cache.motion_color = moving ? states[ms].color : lv_color_t{};
+    for (int i = 0; i < pg::FilamentPath::kMaxSegs; ++i)
+        data.path_cache.motion_shown[i] = moving && i < data.path_cache.motion_path.count;
+}
+
+// Streams the lane the unit moves along its cached run, unless @p operation_streams_it.
+void draw_lane_motion(lv_obj_t* obj, lv_layer_t* layer, const FilamentPathData& data,
+                      bool operation_streams_it) {
+    if (data.anim.lane_motion_slot < 0 || data.path_cache.motion_path.count == 0 ||
+        operation_streams_it)
+        return;
+    lv_area_t coords;
+    lv_obj_get_coords(obj, &coords);
+    pg::FilamentPath run = data.path_cache.motion_path;
+    pg::translate_path(run, static_cast<float>(coords.x1 - data.path_cache.origin.x),
+                       static_cast<float>(coords.y1 - data.path_cache.origin.y));
+    draw_flow(layer, data, run, data.path_cache.motion_color, data.anim.lane_motion_back,
+              data.path_cache.motion_shown, nullptr, 0);
+}
+
 // Hub box tint priority: error at hub > loaded-filament tint > plain theme
 // colors. A buffer fault is the buffer box's to show: it sits downstream.
 BoxColors resolve_hub_tint(const FilamentPathData& data, const LinearHubFrame& f,
@@ -258,6 +291,8 @@ void render_parallel(lv_obj_t* obj, lv_layer_t* layer, FilamentPathData* data) {
     for (int i = 0; i < tools; i++)
         draw_parallel_tool(ctx, states, i, rows, ToolPass::Badge);
     draw_upstream_captions(ctx, rows);
+    data->path_cache.origin = {ctx.geo.x_off, ctx.geo.y_off};
+    cache_lane_motion(*data, plan, states);
 }
 
 // MIXED topology (HTLF: direct + hub lanes)
@@ -400,6 +435,8 @@ void render_mixed(lv_obj_t* obj, lv_layer_t* layer, FilamentPathData* data) {
     }
     paint_box_bands(layer, plan, pal);
     draw_tools(ToolPass::Badge);
+    data->path_cache.origin = {ctx.geo.x_off, ctx.geo.y_off};
+    cache_lane_motion(*data, plan, f.states);
 }
 
 // LINEAR / HUB topology
@@ -788,20 +825,7 @@ void render_linear_hub(lv_obj_t* obj, lv_layer_t* layer, FilamentPathData* data)
     data->path_cache.work_color = work ? f.states[ws].color : lv_color_t{};
     for (int i = 0; i < pg::FilamentPath::kMaxSegs; ++i)
         data->path_cache.work_shown[i] = work && plan.routes[ws].style[i].painted;
-    // The moving lane's own run up to the hub inlet: its route as far as it stays painted.
-    const int ms = data->anim.lane_motion_slot;
-    const bool moving = ms >= 0 && ms < plan.route_count && ms < data->slot_count &&
-                        ms < FilamentPathData::kMaxSlots;
-    data->path_cache.motion_path = {};
-    if (moving) {
-        const Route& r = plan.routes[ms];
-        for (int i = 0; i < r.path.count && r.style[i].painted; ++i)
-            data->path_cache.motion_path.segs[data->path_cache.motion_path.count++] =
-                r.path.segs[i];
-    }
-    data->path_cache.motion_color = moving ? f.states[ms].color : lv_color_t{};
-    for (int i = 0; i < pg::FilamentPath::kMaxSegs; ++i)
-        data->path_cache.motion_shown[i] = moving && i < data->path_cache.motion_path.count;
+    cache_lane_motion(*data, plan, f.states);
     // The run the operation's tip moves along, on the route that flows. A sensor reading moves
     // its start, and the tip begins the next run from there.
     const int tip_route = work ? ws : plan.active_route;
@@ -895,14 +919,8 @@ void draw_animation_linear_hub(lv_obj_t* obj, lv_layer_t* layer, FilamentPathDat
     }
     // A lane the unit moves on its own streams along its run to the hub, unless the
     // operation already streams it as the lane it works.
-    const int moving = data->anim.lane_motion_slot;
-    if (moving >= 0 && data->path_cache.motion_path.count > 0 &&
-        !(moving == data->working_slot && stream_flows(*data))) {
-        pg::FilamentPath run = data->path_cache.motion_path;
-        pg::translate_path(run, static_cast<float>(dx), static_cast<float>(dy));
-        draw_flow(layer, *data, run, data->path_cache.motion_color, data->anim.lane_motion_back,
-                  data->path_cache.motion_shown, nullptr, 0);
-    }
+    draw_lane_motion(obj, layer, *data,
+                     data->anim.lane_motion_slot == data->working_slot && stream_flows(*data));
 
     // Heat glow halo around the nozzle tip.
     if (data->anim.heat_active && data->feeds_toolhead) {
@@ -941,8 +959,13 @@ void draw_animation_linear_hub(lv_obj_t* obj, lv_layer_t* layer, FilamentPathDat
 
 // Animation overlay for PARALLEL — flow chevrons on the mounted slot's entry
 // run. Painted via DRAW_POST on top of the overlay canvas.
-void draw_animation_parallel(lv_layer_t* layer, const BaseGeometry& g,
+void draw_animation_parallel(lv_obj_t* obj, lv_layer_t* layer, const BaseGeometry& g,
                              const SlotRenderStates& states, const FilamentPathData* data) {
+    // The operation streams the mounted lane; a lane the unit moves streams on its own.
+    const int moving = data->anim.lane_motion_slot;
+    draw_lane_motion(obj, layer, *data,
+                     stream_flows(*data) && moving >= 0 && moving < FilamentPathData::kMaxSlots &&
+                         states[moving].is_mounted);
     if (!stream_flows(*data))
         return;
     const ParallelRows rows = parallel_rows(*data, g);
@@ -983,13 +1006,15 @@ void render_animation_overlay(lv_obj_t* obj, lv_layer_t* layer, FilamentPathData
     if (topo == static_cast<int>(PathTopology::PARALLEL)) {
         BaseGeometry g = compute_base_geometry(obj, data);
         SlotRenderStates states = compute_slot_render_states(data);
-        draw_animation_parallel(layer, g, states, data);
+        draw_animation_parallel(obj, layer, g, states, data);
     } else if (topo == static_cast<int>(PathTopology::LINEAR) ||
                topo == static_cast<int>(PathTopology::HUB)) {
         draw_rail_carriage(obj, layer, data);
         draw_animation_linear_hub(obj, layer, data);
+    } else {
+        // MIXED animates only a lane the unit moves on its own.
+        draw_lane_motion(obj, layer, *data, false);
     }
-    // MIXED has no per-frame animation — nothing to paint here.
 }
 
 } // namespace helix::ui::fpath

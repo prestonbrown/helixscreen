@@ -638,9 +638,9 @@ canvas:
   `LaneMotion`: an ACE or a lane motor staging a spool toward the hub, Happy Hare
   preloading a gate, or an eject winding back; each backend maps its own signals
   through `lane_motion_for()`)
-  streams along its own run to the hub inlet, painted segments only
-  (`PathCache::motion_path`), toward the hub or back, whether or not an
-  operation runs (`ui_filament_path_canvas_set_lane_motion()`, fed from the
+  streams along its own run, painted segments only (`PathCache::motion_path`,
+  kept by `cache_lane_motion()` in every topology), toward the hub or back,
+  whether or not an operation runs (`ui_filament_path_canvas_set_lane_motion()`, fed from the
   `path_lane_motion` subject). The fill still follows the sensors.
 - **Operation tip**: while a load or unload runs, the filament's tip moves along
   its run (`tip_run()`, cached per render in `PathCache::tip_*`), between the
