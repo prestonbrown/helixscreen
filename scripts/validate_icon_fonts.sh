@@ -29,9 +29,11 @@ CODEPOINTS_FILE="include/ui_icon_codepoints.h"
 FONT_FILES=(
     "assets/fonts/mdi_icons_32.c"
     "firmware/helixscreen-esp32/components/helixcore/fonts/mdi_icons_32.c"
+    "assets/web/setup/icons.ttf"
 )
 declare -A REGEN_SCRIPT=(
     ["assets/fonts/mdi_icons_32.c"]="./scripts/regen_mdi_fonts.sh"
+    ["assets/web/setup/icons.ttf"]="./scripts/regen_mdi_fonts.sh"
     ["firmware/helixscreen-esp32/components/helixcore/fonts/mdi_icons_32.c"]="./scripts/esp32_regen_compressed_fonts.sh"
 )
 
@@ -60,6 +62,12 @@ extract_font_codepoints() {
         echo "ERROR: Font file not found: $font_file" >&2
         echo "Run '${REGEN_SCRIPT[$font_file]}' to generate fonts" >&2
         exit 2
+    fi
+
+    # The Web Setup page's TTF lists its glyphs in its cmap table.
+    if [[ "$font_file" == *.ttf ]]; then
+        python3 scripts/font_cmap_codepoints.py "$font_file"
+        return
     fi
 
     sed -n '1,/\*\//p' "$font_file" |

@@ -253,7 +253,6 @@ void RemoteScreenService::apply_server() {
     cfg.lan_mode = lan_mode;
     cfg.page_path = asset_path("assets/remote_screen/index.html");
     cfg.setup_dir = asset_path("assets/web/setup");
-    cfg.font_dir = asset_path("assets/fonts");
 
     auto server = std::make_unique<ScreenHttpServer>(store_, hooks);
     if (!server->start(cfg)) {

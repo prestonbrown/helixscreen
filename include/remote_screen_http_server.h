@@ -39,10 +39,8 @@ struct ScreenServerConfig {
     /// Facing the LAN with nothing in front: control needs a paired browser.
     bool lan_mode = false;
     std::string page_path = "assets/remote_screen/index.html";
-    /// The Web Setup page's files, served under /setup/.
+    /// The Web Setup page's files, served under /setup/, and its icons.ttf.
     std::string setup_dir = "assets/web/setup";
-    /// Where /setup/fonts/ reads the icon fonts from.
-    std::string font_dir = "assets/fonts";
 };
 
 /// What the server needs from the app. Called on the HTTP thread, so an
@@ -71,7 +69,7 @@ struct ScreenServerHooks {
  *   GET /              the control page
  *   POST /touch        {"type":"down|move|up","x","y"} in image pixels (control on)
  *   POST /pair         {"code":"123456"}, answered with the browser's token (LAN mode)
- *   GET /setup/        Web Setup: its page and files (setup_dir) and icon fonts
+ *   GET /setup/        Web Setup: its page and files (setup_dir), and fonts/icons.ttf
  *   GET|POST /setup/api/layout, POST /setup/api/layout/revert
  *                      the home layout, through hooks.web_setup; paired browsers only
  *

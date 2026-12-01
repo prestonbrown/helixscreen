@@ -339,6 +339,22 @@ TEST_CASE("http: pair returns a token that, sent as X-Helix-Pair, allows touch",
     CHECK(paired_info["paired"] == true);
 }
 
+TEST_CASE("http: pairing works with control off, and the token still drives no touch",
+          "[remote_screen][http][control]") {
+    ControlFixture fx(false, true);
+    const std::vector<std::pair<std::string, std::string>> h = {
+        {"Content-Type", "application/json"}, {"X-Helix-Touch", "1"}};
+    auto ok = raw_http(fx.server->port(), "POST", "/pair", h, R"({"code":"123456"})");
+    REQUIRE(ok.status == 200);
+    const auto body = nlohmann::json::parse(ok.body, nullptr, false);
+    REQUIRE(body.is_object());
+    const std::string token = body.value("token", "");
+    REQUIRE(fx.pairing->is_paired(token));
+
+    CHECK(fx.touch(kDown, true, "", token).status == 403);
+    CHECK(fx.touch_count() == 0);
+}
+
 TEST_CASE("http: pairing past the attempt limit is 429 with Retry-After",
           "[remote_screen][http][control]") {
     ControlFixture fx(true, true);

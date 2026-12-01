@@ -174,9 +174,11 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
     });
 
     impl->router.POST("/pair", [this](HttpRequest* req, HttpResponse* resp) {
-        // The same cross-site rules as touch; pairing itself is what this grants.
+        // The same cross-site rules as touch. Pairing works with control off: it
+        // grants nothing by itself (touch still needs control), and Web Setup,
+        // which is on whenever the server is, needs a paired browser.
         const TouchGate gate =
-            check_touch_request(control_allowed_.load(), false, req->GetHeader("Content-Type"),
+            check_touch_request(true, false, req->GetHeader("Content-Type"),
                                 req->GetHeader("X-Helix-Touch"), req->GetHeader("Origin"),
                                 req->GetHeader("Host"), forwarded_host(cfg_.lan_mode, req), false);
         if (gate != TouchGate::Allowed || !hooks_.pairing) {
@@ -238,15 +240,10 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
         }
         return serve_file(resp, cfg_.setup_dir + "/" + name, type, "no-cache");
     });
-    impl->router.GET("/setup/fonts/mdi.ttf", [this](HttpRequest*, HttpResponse* resp) {
-        return serve_file(resp, cfg_.font_dir + "/materialdesignicons-webfont.ttf", "font/ttf",
-                          "max-age=86400");
+    // The app's icon set as one subset face (scripts/build_web_icon_font.py).
+    impl->router.GET("/setup/fonts/icons.ttf", [this](HttpRequest*, HttpResponse* resp) {
+        return serve_file(resp, cfg_.setup_dir + "/icons.ttf", "font/ttf", "no-cache");
     });
-    impl->router.GET("/setup/fonts/helix-custom-icons.ttf",
-                     [this](HttpRequest*, HttpResponse* resp) {
-                         return serve_file(resp, cfg_.font_dir + "/helix-custom-icons.ttf",
-                                           "font/ttf", "max-age=86400");
-                     });
 
     impl->router.GET("/setup/api/layout", [this](HttpRequest* req, HttpResponse* resp) {
         return setup_api(req, resp, SetupRoute::GetLayout);

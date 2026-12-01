@@ -393,6 +393,7 @@ struct SetupServerFixture {
         std::ofstream(dir + "/index.html") << "<html>setup</html>";
         std::ofstream(dir + "/app.js") << "js";
         std::ofstream(dir + "/secret.txt") << "no";
+        std::ofstream(dir + "/icons.ttf") << "ttf";
         if (lan_mode) {
             pairing = std::make_shared<PairingStore>("123456", std::vector<std::string>{"tok"},
                                                      PairingStore::Persist{});
@@ -413,7 +414,6 @@ struct SetupServerFixture {
         cfg.control_allowed = false; // Web Setup needs no remote control
         cfg.lan_mode = lan_mode;
         cfg.setup_dir = dir;
-        cfg.font_dir = dir;
         REQUIRE(server->start(cfg));
     }
 
@@ -488,12 +488,18 @@ TEST_CASE("web_setup http: the page and its files are served, nothing outside th
     CHECK(index.has_header("content-type: text/html"));
     CHECK(raw_http(port, "GET", "/setup/app.js").body == "js");
 
+    auto font = raw_http(port, "GET", "/setup/fonts/icons.ttf");
+    CHECK(font.status == 200);
+    CHECK(font.body == "ttf");
+    CHECK(font.has_header("content-type: font/ttf"));
+
     auto bare = raw_http(port, "GET", "/setup");
     CHECK(bare.status == 302);
     CHECK(bare.has_header("location: setup/"));
 
-    for (const char* path : {"/setup/secret.txt", "/setup/..", "/setup/../setup/index.html",
-                             "/setup/..%2fsecret.txt", "/setup/missing.js"}) {
+    for (const char* path :
+         {"/setup/secret.txt", "/setup/icons.ttf", "/setup/fonts/mdi.ttf", "/setup/..",
+          "/setup/../setup/index.html", "/setup/..%2fsecret.txt", "/setup/missing.js"}) {
         INFO(path);
         auto r = raw_http(port, "GET", path);
         // libhv itself answers 400 to a path that climbs out of the root.

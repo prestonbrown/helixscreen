@@ -141,9 +141,9 @@ else 403; they do **not** need `control_allowed`. Pairing reuses `POST pair` and
 `kPairHeaderName`; the page does what `assets/remote_screen/index.html` does.
 
 `GET setup/` serves `assets/web/setup/index.html`; `GET setup/<file>` serves files from
-`assets/web/setup/` (`.js`, `.css`, `.svg`; reject `..` and anything else). `GET setup/fonts/mdi.ttf`
-and `setup/fonts/helix-custom-icons.ttf` serve `assets/fonts/materialdesignicons-webfont.ttf` and
-`assets/fonts/helix-custom-icons.ttf`.
+`assets/web/setup/` (`.js`, `.css`, `.svg`; reject `..` and anything else). `GET setup/fonts/icons.ttf`
+serves `assets/web/setup/icons.ttf`, the app's icon set (MDI and the custom block) as one subset
+face that `make regen-fonts` writes with the LVGL faces.
 
 `GET setup/api/layout` → 200:
 
@@ -221,9 +221,11 @@ management, uploaded sounds and images, read-only calibration and hardware-healt
   page omits is appended from the registry, enabled when the widget is default-enabled.
 - Revert slot: `/printers/<id>/home_layout_revert` (`web_setup::kRevertKey`, beside
   `panel_widgets`), a `home_layout::build_payload` value. A revert empties it.
-- Icon fonts: whole files from `assets/fonts/`. Release archives strip
-  `assets/fonts/*.ttf` (`mk/cross.mk#release-clean-assets`), so the font routes answer 404
-  on an installed device until packaging keeps these two (open).
+- Icon font: a subset (`assets/web/setup/icons.ttf`, about 34 KB) holding exactly the
+  codepoints `scripts/mdi_icon_codepoints.py` lists, built by `scripts/build_web_icon_font.py`
+  from `make regen-fonts` with a pinned fontTools in `build/tools/fonttools-venv`, and
+  committed. `scripts/validate_icon_fonts.sh` fails when it lacks a codepoint, as it does for
+  the `.c` faces. Release archives strip `assets/fonts/*.ttf`, never `assets/web/`.
 - The wait (202): `src/ui/home/ui_panel_home.cpp#rebuild_would_close_ui`: a
   modal, a context menu or picker, or a home widget's own overlay is open. Home widgets
   close what they opened in `detach()`, which a rebuild calls on every widget, so a
