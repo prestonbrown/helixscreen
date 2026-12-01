@@ -93,4 +93,5 @@ UNIT = UnitDef(
         combiner="per_tool",
     ),
     lane_variants=(4,),
+    mounted_head=True,
 )
