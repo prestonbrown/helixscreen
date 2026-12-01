@@ -409,8 +409,11 @@
     var availH = Math.max(150, stage.clientHeight - 8);
     var zoom = Math.min(availW / sc.w, availH / sc.h);
     var portrait = sc.w / sc.h < 0.8;
-    var nav = num(sc.nav_w, num(sc.nav, Math.round(Math.min(sc.w, sc.h) * 0.22)));
     var c = sc.content;
+    // A missing or zero nav_w falls back to the room the content box leaves, then to proportion.
+    var nav = num(sc.nav_w, 0) > 0 ? num(sc.nav_w, 0) : num(sc.nav, 0);
+    if (nav <= 0 && c && c.w && c.h) nav = portrait ? sc.h - (c.y + c.h) : c.x;
+    if (nav <= 0) nav = Math.round(Math.min(sc.w, sc.h) * 0.22);
     if (!c || !c.w || !c.h) {
       var padX = Math.round(sc.w * 0.02), padY = Math.round(sc.h * 0.03);
       c = portrait
