@@ -14,6 +14,9 @@ namespace helix {
 /// getifaddrs() scan. Result cached per distinct host string.
 bool is_moonraker_on_same_host(std::string_view host);
 
+/// This machine's host name from gethostname(); "" where there is none (ESP32).
+[[nodiscard]] std::string local_hostname();
+
 /// Extract the host portion of a websocket URL ("ws://host:port/..." or
 /// "wss://..."; bracketed IPv6 handled). Returns "" for empty input or an
 /// unknown scheme. Canonical home for "which host are we talking to" —

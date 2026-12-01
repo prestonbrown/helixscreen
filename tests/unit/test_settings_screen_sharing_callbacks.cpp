@@ -12,12 +12,16 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/config_test_access.h"
+#include "../test_helpers/modal_answer.h"
 #include "../test_helpers/widget_in_tree.h"
 #include "config.h"
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml.h"
+#include "remote_pointer.h"
+#include "remote_screen_service.h"
 #include "remote_screen_settings_manager.h"
 #include "settings_manager.h"
+#include "wake_touch_latch.h"
 
 #include "../catch_amalgamated.hpp"
 
@@ -66,7 +70,67 @@ struct ScreenSharingCallbacksFixture : LVGLUITestFixture {
         lv_obj_send_event(toggle, LV_EVENT_VALUE_CHANGED, nullptr);
         helix::ui::UpdateQueue::instance().drain();
     }
+
+    lv_obj_t* toggle_of(const char* row) {
+        lv_obj_t* r = lv_obj_find_by_name(root_, row);
+        REQUIRE(r != nullptr);
+        lv_obj_t* toggle = lv_obj_find_by_name(r, "toggle");
+        REQUIRE(toggle != nullptr);
+        return toggle;
+    }
+
+    /// Neither @p name nor any container above it on the page is hidden.
+    bool shown(const char* name) {
+        lv_obj_t* obj = lv_obj_find_by_name(root_, name);
+        REQUIRE(obj != nullptr);
+        for (; obj && obj != root_; obj = lv_obj_get_parent(obj)) {
+            if (lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /// Sharing and control on, facing the LAN: the pairing rows' own condition.
+    void show_pairing_rows() {
+        auto& m = RemoteScreenSettingsManager::instance();
+        m.set_enabled(true);
+        m.set_control(true);
+        m.set_lan_mode(true);
+        helix::ui::UpdateQueue::instance().drain();
+        process_lvgl(5);
+    }
 };
+
+/// Tap @p obj's center through the remote pointer, the device a browser drives the
+/// screen with: LVGL's own press and release, as a remote tap arrives.
+void remote_tap(lv_obj_t* obj) {
+    auto& pointer = helix::remote::RemotePointer::instance();
+    REQUIRE(pointer.ensure_created());
+    lv_obj_update_layout(obj);
+    lv_area_t a;
+    lv_obj_get_coords(obj, &a);
+    const int32_t x = (a.x1 + a.x2) / 2;
+    const int32_t y = (a.y1 + a.y2) / 2;
+    auto read_all = [] {
+        for (lv_indev_t* i = lv_indev_get_next(nullptr); i; i = lv_indev_get_next(i)) {
+            lv_indev_read(i);
+        }
+        lv_tick_inc(5);
+    };
+    // Start released and past the wake latch's rearm window, whatever ran before.
+    REQUIRE(pointer.set_logical_state(x, y, false));
+    read_all();
+    lv_tick_inc(WakeTouchLatch::kRearmMs + 1);
+    read_all();
+    REQUIRE(pointer.set_logical_state(x, y, true));
+    read_all();
+    read_all();
+    REQUIRE(pointer.set_logical_state(x, y, false));
+    read_all();
+    read_all();
+    helix::ui::UpdateQueue::instance().drain();
+}
 
 } // namespace
 
@@ -109,4 +173,134 @@ TEST_CASE_METHOD(ScreenSharingCallbacksFixture,
 
     set_toggle("row_remote_control", false);
     CHECK_FALSE(m.get_control());
+}
+
+TEST_CASE_METHOD(ScreenSharingCallbacksFixture,
+                 "Screen Sharing page: turning the pairing code off asks first",
+                 "[settings][remote_screen][screen_sharing_callbacks][pairing_off]") {
+    auto& m = RemoteScreenSettingsManager::instance();
+    show_pairing_rows();
+    REQUIRE_FALSE(m.get_pairing_off());
+
+    set_toggle("row_remote_pairing_off", true);
+    REQUIRE(ModalStack::instance().top_dialog() != nullptr);
+    CHECK_FALSE(m.get_pairing_off());
+
+    SECTION("Cancel keeps the code and puts the toggle back") {
+        test::answer_top_modal("btn_secondary");
+        process_lvgl(5);
+        CHECK_FALSE(m.get_pairing_off());
+        CHECK_FALSE(lv_obj_has_state(toggle_of("row_remote_pairing_off"), LV_STATE_CHECKED));
+    }
+    SECTION("a backdrop tap keeps the code and puts the toggle back") {
+        test::dismiss_top_modal();
+        process_lvgl(5);
+        CHECK_FALSE(m.get_pairing_off());
+        CHECK_FALSE(lv_obj_has_state(toggle_of("row_remote_pairing_off"), LV_STATE_CHECKED));
+    }
+    SECTION("Confirm turns the code off") {
+        test::answer_top_modal("btn_primary");
+        process_lvgl(5);
+        CHECK(m.get_pairing_off());
+    }
+}
+
+TEST_CASE_METHOD(ScreenSharingCallbacksFixture,
+                 "Screen Sharing page: turning the pairing code back on asks nothing",
+                 "[settings][remote_screen][screen_sharing_callbacks][pairing_off]") {
+    auto& m = RemoteScreenSettingsManager::instance();
+    show_pairing_rows();
+    m.set_pairing_off(true);
+    process_lvgl(5);
+
+    set_toggle("row_remote_pairing_off", false);
+    CHECK(ModalStack::instance().top_dialog() == nullptr);
+    CHECK_FALSE(m.get_pairing_off());
+}
+
+TEST_CASE_METHOD(ScreenSharingCallbacksFixture,
+                 "Screen Sharing page: a browser's tap cannot turn the pairing code off",
+                 "[settings][remote_screen][screen_sharing_callbacks][pairing_off]") {
+    auto& m = RemoteScreenSettingsManager::instance();
+    // The service installs the check that tells a browser's tap from a finger's.
+    Config::get_instance()->set<int>("/remote_screen/port", 0);
+    RemoteScreenService::instance().init(nullptr);
+    show_pairing_rows();
+    lv_obj_t* toggle = toggle_of("row_remote_pairing_off");
+
+    // A remote tap reaches the page: the refusal below is the check, not a missed tap.
+    const bool webcam = m.get_webcam();
+    remote_tap(toggle_of("row_remote_webcam"));
+    REQUIRE(m.get_webcam() != webcam);
+
+    remote_tap(toggle);
+    process_lvgl(5);
+    CHECK(ModalStack::instance().top_dialog() == nullptr);
+    CHECK_FALSE(m.get_pairing_off());
+    CHECK_FALSE(lv_obj_has_state(toggle, LV_STATE_CHECKED));
+
+    SECTION("a browser may still turn it back on") {
+        m.set_pairing_off(true);
+        process_lvgl(5);
+        REQUIRE(lv_obj_has_state(toggle, LV_STATE_CHECKED));
+        remote_tap(toggle);
+        process_lvgl(5);
+        CHECK_FALSE(m.get_pairing_off());
+    }
+    RemoteScreenService::instance().shutdown();
+}
+
+TEST_CASE_METHOD(ScreenSharingCallbacksFixture,
+                 "Screen Sharing page: the code stays for Web Setup while control goes without it",
+                 "[settings][remote_screen][screen_sharing_callbacks][pairing_off]") {
+    auto& m = RemoteScreenSettingsManager::instance();
+    CHECK_FALSE(shown("row_remote_pairing_off"));
+
+    show_pairing_rows();
+    CHECK(shown("row_remote_pairing_off"));
+    CHECK(shown("row_remote_pair_code"));
+    CHECK(shown("row_remote_forget"));
+
+    m.set_pairing_off(true);
+    process_lvgl(5);
+    CHECK(shown("row_remote_pairing_off"));
+    // Web Setup still pairs with the code.
+    CHECK(shown("row_remote_pair_code"));
+    CHECK(shown("row_remote_forget"));
+
+    SECTION("behind nginx touch needs pairing too, so it can be turned off there") {
+        m.set_lan_mode(false);
+        process_lvgl(5);
+        CHECK(shown("row_remote_pairing_off"));
+        CHECK(shown("row_remote_pair_code"));
+    }
+    SECTION("with control off there is nothing to turn off") {
+        m.set_control(false);
+        process_lvgl(5);
+        CHECK_FALSE(shown("row_remote_pairing_off"));
+    }
+    SECTION("turning sharing off keeps the choice") {
+        m.set_enabled(false);
+        process_lvgl(5);
+        CHECK(m.get_pairing_off());
+    }
+}
+
+TEST_CASE_METHOD(ScreenSharingCallbacksFixture,
+                 "Screen Sharing page: a browser cannot confirm a dialog opened at the printer",
+                 "[settings][remote_screen][screen_sharing_callbacks][pairing_off]") {
+    auto& m = RemoteScreenSettingsManager::instance();
+    Config::get_instance()->set<int>("/remote_screen/port", 0);
+    RemoteScreenService::instance().init(nullptr);
+    show_pairing_rows();
+
+    set_toggle("row_remote_pairing_off", true);
+    lv_obj_t* dialog = ModalStack::instance().top_dialog();
+    REQUIRE(dialog != nullptr);
+    lv_obj_t* confirm = lv_obj_find_by_name(dialog, "btn_primary");
+    REQUIRE(confirm != nullptr);
+    remote_tap(confirm);
+    process_lvgl(5);
+    CHECK_FALSE(m.get_pairing_off());
+    RemoteScreenService::instance().shutdown();
 }

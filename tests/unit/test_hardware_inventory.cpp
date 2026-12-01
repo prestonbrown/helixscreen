@@ -109,7 +109,7 @@ TEST_CASE("Inventory: a new object is recorded New once", "[inventory]") {
     CHECK(inv.stored("fan") == Stored::Seen);
     CHECK(inv.record_discovery(present, in_use).empty());
 
-    const auto items = inv.classify(present, in_use);
+    const auto items = inv.classify(present, in_use, PrinterDiscovery{});
     REQUIRE(find_item(items, "fan_generic aux") != nullptr);
     CHECK(find_item(items, "fan_generic aux")->state == State::New);
     CHECK(find_item(items, "fan")->state == State::InUse);
@@ -124,7 +124,7 @@ TEST_CASE("Inventory: what goes missing warns, by state", "[inventory]") {
     inv.set("heater_fan hotend_fan", Stored::Seen);
 
     SECTION("Acknowledged, Not a tool and in use warn; Ignored and New do not") {
-        const auto items = inv.classify({}, {"heater_fan hotend_fan"});
+        const auto items = inv.classify({}, {"heater_fan hotend_fan"}, PrinterDiscovery{});
         auto missing = missing_names(items);
         std::sort(missing.begin(), missing.end());
         CHECK(missing ==
@@ -133,12 +133,12 @@ TEST_CASE("Inventory: what goes missing warns, by state", "[inventory]") {
     }
 
     SECTION("Re-pointing the role settles a Seen object") {
-        const auto items = inv.classify({}, {});
+        const auto items = inv.classify({}, {}, PrinterDiscovery{});
         CHECK(find_item(items, "heater_fan hotend_fan") == nullptr);
     }
 
     SECTION("An object that comes back stops warning") {
-        const auto items = inv.classify({{"neopixel lights", Kind::Led}}, {});
+        const auto items = inv.classify({{"neopixel lights", Kind::Led}}, {}, PrinterDiscovery{});
         CHECK_FALSE(find_item(items, "neopixel lights")->missing());
     }
 }

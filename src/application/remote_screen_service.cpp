@@ -13,6 +13,7 @@
 #include "core/timer_guard.h"
 #include "core/update_queue.h"
 #include "helix_version.h"
+#include "host_identity.h"
 #include "panel_widget_manager.h"
 #include "printer_state.h"
 #include "remote_pointer.h"
@@ -166,6 +167,8 @@ void RemoteScreenService::init(RemoteScreenManager* screens) {
             web_settings_->forget_revert();
         }
     });
+    settings.set_remote_input_check(
+        [] { return remote::RemotePointer::instance().owns(lv_indev_active()); });
     apply_settings();
 }
 
@@ -208,6 +211,7 @@ void RemoteScreenService::apply_server() {
     }
     if (server_) {
         server_->set_control_allowed(settings.get_control());
+        server_->set_pairing_required(!settings.get_pairing_off());
         return;
     }
 
@@ -260,6 +264,8 @@ void RemoteScreenService::apply_server() {
     cfg.port = settings.get_port();
     cfg.control_allowed = settings.get_control();
     cfg.lan_mode = lan_mode;
+    cfg.pairing_required = !settings.get_pairing_off();
+    cfg.device_hostname = local_hostname();
     cfg.page_path = asset_path("assets/remote_screen/index.html");
     cfg.setup_dir = asset_path("assets/web/setup");
 
@@ -413,6 +419,7 @@ void RemoteScreenService::shutdown() {
     settings.set_change_handler(nullptr);
     settings.set_printer_handler(nullptr);
     settings.set_forget_handler(nullptr);
+    settings.set_remote_input_check(nullptr);
     print_observer_.reset();
     stop_server();
     pairing_.reset();

@@ -1203,6 +1203,9 @@ git log --no-merges --oneline 2ad32dc6e..main --not release/1.0
 
 ### Fixed
 
+- **Probe handling after switching from a K2 to a printer HelixScreen cannot name** - the
+  second printer kept the K2's probe, so Calibration offered it the K2's nozzle-touch probe
+  steps and the Printer Manager named the K2's sensor. It is treated as a standard probe again.
 - **The sample Bed Level button runs a real macro** - the settings template and the
   configuration guide named a macro the helper pack does not define, so a button copied from
   them got `Unknown command`. They now use `HELIX_BED_MESH_IF_NEEDED`.

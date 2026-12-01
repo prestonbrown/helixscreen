@@ -85,6 +85,12 @@ template <typename Key, size_t N> class PersistedSettings {
         detail::set_setting(table_[idx(k)], subjects_[idx(k)], value);
     }
 
+    /// Notify @p k's observers with its current value again: a widget that changed
+    /// ahead of a refused or cancelled set shows the stored value.
+    void republish(Key k) {
+        lv_subject_notify(&subjects_[idx(k)]);
+    }
+
     /// Whether settings.json holds a value for @p k: someone chose it.
     bool stored(Key k) const {
         return detail::setting_stored(table_[idx(k)]);

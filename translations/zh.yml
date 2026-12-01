@@ -63,6 +63,7 @@ translations:
   "Both belts": "两条皮带"
   "Cutter Calibration": "切刀校准"
   "Find the filament cutter's position": "确定耗材切刀的位置"
+  Let any browser on your network control this screen. Web Setup still needs the code.: '允许网络中的任何浏览器控制此屏幕。Web Setup 仍需要配对码。'
   Let it cool, lower run_current for {1} or improve the cooling over the drivers, then restart the firmware.: 请等待冷却，降低 {1} 的 run_current 或改善驱动散热，然后重启固件。
   "Let the printer's tensioners set the belts": "由打印机的张紧器调整皮带"
   ? The printer homes X and Y if needed, then drives the toolhead into the cutter to find its position. Unload the filament and clear the bed first.
@@ -486,6 +487,8 @@ translations:
   Another update is already running: '另一个更新正在进行'
   Any notes...: 备注...
   Any other material: "其他所有材料"
+  ? Anyone who can reach this printer on your network will be able to control its screen from a web browser, without entering a code.
+  : '网络中任何能访问此打印机的人都可以通过网页浏览器控制其屏幕，无需输入配对码。'
   App Background: 应用背景
   App startup encountered an error. Some features may be unavailable.: 应用程序启动时遇到错误。某些功能可能不可用。
   Appearance: 外观
@@ -1275,6 +1278,7 @@ translations:
   Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes.: '在{}上继续打印？打印机会将剩余打印转到该工具头，加热后继续。'
   Continue with the remaining steps, or stop the calibration?: '继续剩余步骤，还是停止校准？'
   Continues from {} on runout: '用尽时从{}继续'
+  Control Without Pairing Code: '无需配对码即可控制'
   Control optional print start features: 控制可选的打印启动功能
   Control power relays and smart outlets: 控制电源继电器和智能插座
   Controllable Fans: 可控风扇
@@ -1410,6 +1414,7 @@ translations:
   Couldn't load spools — tap to retry: 无法加载料盘 — 点按重试
   "Couldn't map filament: internal error": 无法映射耗材：内部错误
   "Couldn't map filament: no temp directory available": 无法映射耗材：没有可用的临时目录
+  Couldn't reach the release server, so v%s can't be verified or installed here.: "无法连接发布服务器，因此无法在此验证或安装 v%s。"
   Couldn't save the material name: '无法保存材料名称'
   Couldn't save the printer's gate map: 无法保存打印机的通道映射
   Couldn't save to Spoolman. Nothing changed on this printer.: 无法保存到 Spoolman。此打印机上未做任何更改。
@@ -5927,7 +5932,9 @@ translations:
   Turn Endless Spool on, then set the Backup Gate: '请先开启无限料盘，再设置备用通道'
   'Turn LED off when the print ends': '打印结束时关闭 LED'
   Turn Off: 关闭
+  Turn Off Code: '关闭配对码'
   Turn Off LEDs: "关闭 LED"
+  Turn Off Pairing Code?: '关闭配对码？'
   Turn Off Toolhead LED: "关闭工具头 LED"
   Turn Off WiFi?: 关闭 WiFi？
   Turn On: 开启
@@ -5943,6 +5950,7 @@ translations:
   Turn on the lights your light buttons control: 开启灯光按钮所控制的灯光
   Turn the extruder heater off after a load or unload finishes: 加载或卸载完成后关闭挤出机加热器
   Turn the nozzle heater off first: 请先关闭喷嘴加热器
+  Turn the pairing code off on the printer's own screen.: '请在打印机本身的屏幕上关闭配对码。'
   Turn the picture to match how the screen is mounted. Applies after restart.: 旋转画面以匹配屏幕的安装方向。重启后生效。
   Turn the printer's lights on or off: 开启或关闭打印机灯光
   Two belt paths: 两条皮带路径

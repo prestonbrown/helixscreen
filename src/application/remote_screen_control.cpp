@@ -9,6 +9,8 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <arpa/inet.h>
+#include <cctype>
 #include <cstdio>
 #include <utility>
 
@@ -107,10 +109,75 @@ bool request_body_allowed(bool is_post, const std::string& content_length,
     return length && *length <= kMaxRequestBodyBytes;
 }
 
+namespace {
+
+bool is_port(std::string_view s) {
+    return !s.empty() && s.size() <= 5 &&
+           std::all_of(s.begin(), s.end(), [](unsigned char c) { return std::isdigit(c); });
+}
+
+} // namespace
+
+bool host_addresses_device(const std::string& host, const std::string& device_hostname) {
+    std::string_view h = text_io::trim(host);
+    if (!h.empty() && h.front() == '[') {
+        const size_t close = h.find(']');
+        if (close == std::string_view::npos) {
+            return false;
+        }
+        const std::string_view rest = h.substr(close + 1);
+        if (!rest.empty() && (rest.front() != ':' || !is_port(rest.substr(1)))) {
+            return false;
+        }
+        const std::string literal(h.substr(1, close - 1));
+        in6_addr a6{};
+        return inet_pton(AF_INET6, literal.c_str(), &a6) == 1;
+    }
+    if (const size_t colon = h.find(':'); colon != std::string_view::npos) {
+        // One colon separates the port; more is an unbracketed IPv6 address, which no
+        // browser sends as Host.
+        if (h.find(':', colon + 1) != std::string_view::npos || !is_port(h.substr(colon + 1))) {
+            return false;
+        }
+        h = h.substr(0, colon);
+    }
+    if (!h.empty() && h.back() == '.') {
+        h.remove_suffix(1);
+    }
+    if (h.empty()) {
+        return false;
+    }
+    const std::string name = text_io::to_lower(h);
+    in_addr a4{};
+    if (inet_pton(AF_INET, name.c_str(), &a4) == 1 || name == "localhost") {
+        return true;
+    }
+    std::string own = text_io::to_lower(text_io::trim(device_hostname));
+    if (!own.empty() && own.back() == '.') {
+        own.pop_back();
+    }
+    if (own.empty()) {
+        return false;
+    }
+    return name == own.substr(0, own.find('.')) + ".local";
+}
+
+TouchPairing touch_pairing(bool pairing_required, bool token_paired, const std::string& host,
+                           const std::string& device_hostname) {
+    if (token_paired) {
+        return TouchPairing::Paired;
+    }
+    if (pairing_required) {
+        return TouchPairing::NotPaired;
+    }
+    return host_addresses_device(host, device_hostname) ? TouchPairing::Paired
+                                                        : TouchPairing::HostNotAllowed;
+}
+
 TouchGate check_touch_request(bool control_allowed, bool require_paired,
                               const std::string& content_type, const std::string& x_helix_touch,
                               const std::string& origin, const std::string& host,
-                              const std::string& forwarded_host, bool paired) {
+                              const std::string& forwarded_host, TouchPairing pairing) {
     if (!control_allowed) {
         return TouchGate::ControlOff;
     }
@@ -124,8 +191,11 @@ TouchGate check_touch_request(bool control_allowed, bool require_paired,
         (forwarded_host.empty() || origin_authority(origin) != forwarded_host)) {
         return TouchGate::OriginMismatch;
     }
-    if (require_paired && !paired) {
+    if (require_paired && pairing == TouchPairing::NotPaired) {
         return TouchGate::NotPaired;
+    }
+    if (require_paired && pairing == TouchPairing::HostNotAllowed) {
+        return TouchGate::HostNotAllowed;
     }
     return TouchGate::Allowed;
 }

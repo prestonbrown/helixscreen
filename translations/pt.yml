@@ -63,6 +63,7 @@ translations:
   "Both belts": "Ambas as correias"
   "Cutter Calibration": "Calibração do cortador"
   "Find the filament cutter's position": "Localiza a posição do cortador de filamento"
+  Let any browser on your network control this screen. Web Setup still needs the code.: 'Permitir que qualquer navegador da sua rede controle esta tela. O Web Setup ainda precisa do código.'
   Let it cool, lower run_current for {1} or improve the cooling over the drivers, then restart the firmware.: Deixe esfriar, reduza run_current de {1} ou melhore o resfriamento dos drivers, e reinicie o firmware.
   "Let the printer's tensioners set the belts": "Deixe os tensores da impressora ajustarem as correias"
   ? The printer homes X and Y if needed, then drives the toolhead into the cutter to find its position. Unload the filament and clear the bed first.
@@ -486,6 +487,8 @@ translations:
   Another update is already running: 'Outra atualização já está em andamento'
   Any notes...: Alguma nota...
   Any other material: "Qualquer outro material"
+  ? Anyone who can reach this printer on your network will be able to control its screen from a web browser, without entering a code.
+  : 'Qualquer pessoa que alcance esta impressora na sua rede poderá controlar a tela dela por um navegador web, sem digitar um código.'
   App Background: Fundo do Aplicativo
   App startup encountered an error. Some features may be unavailable.: A inicialização do aplicativo encontrou um erro. Alguns recursos podem estar indisponíveis.
   Appearance: Aparência
@@ -1275,6 +1278,7 @@ translations:
   Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes.: 'Continuar a impressão em {}? A impressora passa o resto da impressão para ele, aquece-o e retoma.'
   Continue with the remaining steps, or stop the calibration?: 'Continuar com as etapas restantes ou parar a calibração?'
   Continues from {} on runout: 'No fim de filamento, continua a partir de {}'
+  Control Without Pairing Code: 'Controlar sem código de pareamento'
   Control optional print start features: Controlar recursos opcionais de início de impressão
   Control power relays and smart outlets: Controlar relés e tomadas inteligentes
   Controllable Fans: Ventiladores controláveis
@@ -1410,6 +1414,7 @@ translations:
   Couldn't load spools — tap to retry: Não foi possível carregar os carretéis — toque para tentar novamente
   "Couldn't map filament: internal error": 'Não foi possível mapear o filamento: erro interno'
   "Couldn't map filament: no temp directory available": 'Não foi possível mapear o filamento: nenhum diretório temporário disponível'
+  Couldn't reach the release server, so v%s can't be verified or installed here.: "Não foi possível acessar o servidor de versões, então a v%s não pode ser verificada nem instalada aqui."
   Couldn't save the material name: 'Não foi possível salvar o nome do material'
   Couldn't save the printer's gate map: Não foi possível salvar o mapa de gates da impressora
   Couldn't save to Spoolman. Nothing changed on this printer.: Não foi possível salvar no Spoolman. Nada foi alterado nesta impressora.
@@ -5927,7 +5932,9 @@ translations:
   Turn Endless Spool on, then set the Backup Gate: 'Ative o carretel infinito e depois defina o Gate de reserva'
   'Turn LED off when the print ends': 'Desligar o LED ao terminar a impressão'
   Turn Off: Desligar
+  Turn Off Code: 'Desativar código'
   Turn Off LEDs: "Desligar os LEDs"
+  Turn Off Pairing Code?: 'Desativar o código de pareamento?'
   Turn Off Toolhead LED: "Desligar o LED do cabeçote"
   Turn Off WiFi?: Desligar WiFi?
   Turn On: Ligar
@@ -5943,6 +5950,7 @@ translations:
   Turn on the lights your light buttons control: Liga as luzes que os botões de luz controlam
   Turn the extruder heater off after a load or unload finishes: Desliga o aquecedor do extrusor ao concluir um carregamento ou descarregamento
   Turn the nozzle heater off first: Desligue primeiro o aquecedor do bico
+  Turn the pairing code off on the printer's own screen.: 'Desative o código de pareamento na própria tela da impressora.'
   Turn the picture to match how the screen is mounted. Applies after restart.: Gira a imagem para corresponder à montagem da tela. Aplicado após reiniciar.
   Turn the printer's lights on or off: Ligar ou desligar as luzes
   Two belt paths: Dois percursos de correia

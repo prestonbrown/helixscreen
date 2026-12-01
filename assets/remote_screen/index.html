@@ -82,7 +82,12 @@
   // --- the picture ---------------------------------------------------------
   // The screen is fetched only once the server has said what this browser may do, and
   // never while the pairing prompt covers it.
-  function pairing() { return !!(wantPair && info && info.control && !info.paired); }
+  // Pairing off on the printer, and this page opened by a name it does not own: the
+  // printer refuses control from here, and no code would change that.
+  function hostRefused() {
+    return !!(info && info.control && !info.paired && info.reason === "host_not_allowed");
+  }
+  function pairing() { return !!(wantPair && info && info.control && !info.paired && !hostRefused()); }
 
   function schedule(ms) {
     clearTimeout(timer);
@@ -128,9 +133,12 @@
 
   // @p polling: whether the picture was being fetched before this change.
   function updateView(polling) {
-    img.classList.toggle("control", !!(info.control));
-    show(viewonly, !info.control);
-    show(tappair, !!(info.control && !info.paired && !wantPair));
+    img.classList.toggle("control", !!(info.control && !hostRefused()));
+    viewonly.textContent = hostRefused()
+      ? "View only: open this page by the printer's IP address or <name>.local to control it"
+      : "View only";
+    show(viewonly, !info.control || hostRefused());
+    show(tappair, !!(info.control && !info.paired && !wantPair && !hostRefused()));
     show(pair, pairing());
     if (pairing()) {
       schedule(0);
@@ -231,7 +239,7 @@
   function canControl() { return !!(info && info.control && info.paired); }
 
   img.addEventListener("pointerdown", function (e) {
-    if (info && info.control && !info.paired) {
+    if (info && info.control && !info.paired && !hostRefused()) {
       e.preventDefault();
       askToPair();
       return;

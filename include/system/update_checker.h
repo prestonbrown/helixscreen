@@ -71,6 +71,13 @@ namespace helix {
 class IMoonrakerClient;
 class IMoonrakerAPI;
 
+/// Why a check refuses a release it found, so the row can say so.
+enum class CheckRefusal {
+    None,
+    NoBuild,    ///< the release has no download for this board
+    Unverified, ///< no signed manifest vouches for it (only GitHub announced it)
+};
+
 namespace update::detail {
 /// Install root the self-restart sentinel is placed beside. Empty means
 /// app_get_install_root(); tests set it, because the test binary resolves none.
@@ -1036,9 +1043,9 @@ class UpdateChecker {
         std::string version;
         bool is_downgrade = false;
         std::string error;
-        /// Error only: the release named by `version` has no build for this board.
-        /// The text is composed at render time, where lv_tr is safe.
-        bool no_build_for_board = false;
+        /// Error only: why the release named by `version` is refused. The text is
+        /// composed at render time, where lv_tr is safe.
+        helix::CheckRefusal refusal = helix::CheckRefusal::None;
     };
     ShownVersionText shown_{};
     void render_version_text();
@@ -1404,12 +1411,22 @@ bool release_has_build_for_this_board(const UpdateChecker::ReleaseInfo& info);
 /// ("FlashForge Creator 5"). Translated with lv_tr, so main thread only.
 std::string no_build_message(const std::string& version, const std::string& board_name);
 
+/// Why @p info, a release other than the installed one, cannot be installed on a build
+/// whose asset may sit under any of @p asset_keys; None when it can.
+CheckRefusal check_refusal(const UpdateChecker::ReleaseInfo& info,
+                           const std::vector<std::string>& asset_keys);
+
+/// The refusal shown for release @p version when only GitHub could be reached to find it.
+/// Translated with lv_tr, so main thread only.
+std::string unverified_release_message(const std::string& version);
+
 /// What a check that fetched @p info concludes on a build at @p installed. A newer or
-/// older release with no download for this board is an Error, the same version is
-/// UpToDate whether or not it has one.
+/// older release that check_refusal() refuses is an Error, the same version is
+/// UpToDate whether or not it could be installed.
 struct CheckOutcome {
     UpdateChecker::Status status = UpdateChecker::Status::UpToDate;
     bool is_downgrade = false; ///< UpdateAvailable only: the channel is behind the install
+    CheckRefusal refusal = CheckRefusal::None; ///< Error only: why the release is refused
 };
 CheckOutcome decide_check_outcome(const std::string& installed,
                                   const UpdateChecker::ReleaseInfo& info);

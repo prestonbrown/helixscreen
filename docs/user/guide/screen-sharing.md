@@ -85,6 +85,14 @@ Any printer where HelixScreen runs on a different computer from the printer's Mo
 - **Forget Paired Browsers** (under the pairing code) asks you to confirm, then signs every browser out and makes a new code. Use it if someone you shared the code with should no longer have access.
 - After five wrong codes in a minute the browser has to wait before trying again. After fifty wrong codes the printer changes the code on its own.
 
+#### Turning the pairing code off
+
+If every device on your network is one you trust, **Control Without Pairing Code** (above the pairing code) lets any browser control the screen without entering a code. Turning it on asks you to confirm, because anyone who can reach the printer on your network can then tap and drag on its screen. It can only be turned on at the printer itself, not from a browser. Like the other Screen Sharing settings, it belongs to the printer you have selected. The **Pairing Code** stays on the page: [Web Setup](web-setup.md) still asks each browser for it once.
+
+With the code off, open the screen by the printer's **IP address** or its **`<name>.local`** address, for example `http://192.168.1.50:7130/` or `http://k1.local:7130/`. A page opened through any other name, such as the bare name `http://k1:7130/` or a custom name your router hands out, shows the screen but cannot control it: that check is what keeps other websites you visit from taking over the printer's screen. Browsers you paired earlier keep working under any name.
+
+Turning it back off makes browsers need the code again to control the screen. Browsers you paired before stay paired.
+
 ### Printers where Moonraker decides who watches
 
 **Raspberry Pi and similar boards running MainsailOS, or set up with KIAUH**, where Mainsail or Fluidd is served by nginx.
@@ -92,7 +100,7 @@ Any printer where HelixScreen runs on a different computer from the printer's Mo
 The installer adds the screen to that web server, and Moonraker's own access rules decide who may watch, exactly as they do for Mainsail:
 
 - If your computer is on Moonraker's **trusted clients** list (the usual home setup), the screen opens with no code.
-- **Controlling** still needs the pairing code, once per browser, just as on the printers above: the first tap asks for it.
+- **Controlling** still needs the pairing code, once per browser, just as on the printers above: the first tap asks for it. **Control Without Pairing Code** works here too, with the same rule: open Mainsail or Fluidd by the printer's IP address or `<name>.local` address.
 - If Moonraker has logins turned on and your computer is **not** trusted, the screen won't show. A webcam picture can't carry a Mainsail login, so only trusted addresses can see it.
 - [Web Setup](web-setup.md) still asks each browser for the pairing code once.
 
@@ -128,6 +136,9 @@ The printer is starting up, or HelixScreen isn't running. The page keeps trying 
 
 **"That code did not match."**
 Read the code again from **Settings > Connection > Screen Sharing**. If someone pressed **Forget Paired Browsers**, the code has changed.
+
+**"View only: open this page by the printer's IP address or <name>.local to control it"**
+The pairing code is off on this printer, and the page was opened through another name. Use the printer's IP address or its `.local` name, or turn the code back on and pair this browser.
 
 **"Too many tries. Wait a minute and try again."**
 Five wrong codes in a minute pause pairing for everyone. Wait a minute.

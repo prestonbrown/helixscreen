@@ -493,6 +493,7 @@
   <translation tag="Another update is already running" pl="Inna aktualizacja już trwa"/>
   <translation tag="Any notes..." pl="Notatki..."/>
   <translation tag="Any other material" pl="Dowolny inny materiał"/>
+  <translation tag="Anyone who can reach this printer on your network will be able to control its screen from a web browser, without entering a code." pl="Każdy, kto ma dostęp do tej drukarki w Twojej sieci, będzie mógł sterować jej ekranem z przeglądarki internetowej bez podawania kodu."/>
   <translation tag="App Background" pl="Tło aplikacji"/>
   <translation tag="App startup encountered an error. Some features may be unavailable." pl="Podczas startu aplikacji wystąpił błąd. Niektóre funkcje mogą być niedostępne."/>
   <translation tag="Appearance" pl="Wygląd"/>
@@ -1269,6 +1270,7 @@
   <translation tag="Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes." pl="Kontynuować druk na {}? Drukarka przeniesie na nią resztę wydruku, nagrzeje ją i wznowi."/>
   <translation tag="Continue with the remaining steps, or stop the calibration?" pl="Kontynuować pozostałe kroki czy zatrzymać kalibrację?"/>
   <translation tag="Continues from {} on runout" pl="Po skończeniu filamentu kontynuuje z {}"/>
+  <translation tag="Control Without Pairing Code" pl="Sterowanie bez kodu parowania"/>
   <translation tag="Control optional print start features" pl="Steruj opcjonalnymi funkcjami startu druku"/>
   <translation tag="Control power relays and smart outlets" pl="Steruj przekaźnikami zasilania i inteligentnymi gniazdkami"/>
   <translation tag="Controllable Fans" pl="Sterowane wentylatory"/>
@@ -1361,6 +1363,7 @@
   <translation tag="Couldn&apos;t load spools — tap to retry" pl="Nie udało się wczytać szpul — dotknij, aby ponowić"/>
   <translation tag="Couldn&apos;t map filament: internal error" pl="Nie udało się zmapować filamentu: błąd wewnętrzny"/>
   <translation tag="Couldn&apos;t map filament: no temp directory available" pl="Nie udało się zmapować filamentu: brak katalogu tymczasowego"/>
+  <translation tag="Couldn&apos;t reach the release server, so v%s can&apos;t be verified or installed here." pl="Nie udało się połączyć z serwerem wydań, więc v%s nie może zostać tutaj zweryfikowana ani zainstalowana."/>
   <translation tag="Couldn&apos;t save the material name" pl="Nie udało się zapisać nazwy materiału"/>
   <translation tag="Couldn&apos;t save the printer&apos;s gate map" pl="Nie udało się zapisać mapy gate&apos;ów drukarki"/>
   <translation tag="Couldn&apos;t save to Spoolman. Nothing changed on this printer." pl="Nie udało się zapisać w Spoolman. Na tej drukarce nic się nie zmieniło."/>
@@ -2764,6 +2767,7 @@
   <translation tag="Length of the cooling tube section" pl="Długość odcinka rurki chłodzącej"/>
   <translation tag="Length:" pl="Długość:"/>
   <translation tag="Let a browser tap and drag on this screen" pl="Pozwól przeglądarce dotykać i przeciągać na tym ekranie"/>
+  <translation tag="Let any browser on your network control this screen. Web Setup still needs the code." pl="Pozwól każdej przeglądarce w sieci sterować tym ekranem. Web Setup nadal wymaga kodu."/>
   <translation tag="Let it cool, lower run_current for {1} or improve the cooling over the drivers, then restart the firmware." pl="Pozwól mu ostygnąć, obniż run_current dla {1} albo popraw chłodzenie sterowników, a potem uruchom ponownie firmware."/>
   <translation tag="Let the printer&apos;s tensioners set the belts" pl="Pozwól napinaczom drukarki ustawić paski"/>
   <translation tag="Let&apos;s take a quick tour so you can find things fast." pl="Krótka wycieczka, abyś szybko wszystko znalazł."/>
@@ -5757,7 +5761,9 @@
   <translation tag="Turn Endless Spool on, then set the Backup Gate" pl="Włącz Nieskończoną szpulę, potem ustaw zapasowy gate"/>
   <translation tag="Turn LED off when the print ends" pl="Wyłącz LED po zakończeniu druku"/>
   <translation tag="Turn Off" pl="Wyłącz"/>
+  <translation tag="Turn Off Code" pl="Wyłącz kod"/>
   <translation tag="Turn Off LEDs" pl="Wyłącz LED"/>
+  <translation tag="Turn Off Pairing Code?" pl="Wyłączyć kod parowania?"/>
   <translation tag="Turn Off Toolhead LED" pl="Wyłącz LED głowicy"/>
   <translation tag="Turn Off WiFi?" pl="Wyłączyć WiFi?"/>
   <translation tag="Turn On" pl="Włącz"/>
@@ -5773,6 +5779,7 @@
   <translation tag="Turn on the lights your light buttons control" pl="Włącz oświetlenie sterowane przyciskami światła"/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" pl="Wyłączaj grzałkę ekstrudera po zakończeniu ładowania lub rozładowania"/>
   <translation tag="Turn the nozzle heater off first" pl="Najpierw wyłącz grzałkę dyszy"/>
+  <translation tag="Turn the pairing code off on the printer&apos;s own screen." pl="Wyłącz kod parowania na ekranie samej drukarki."/>
   <translation tag="Turn the picture to match how the screen is mounted. Applies after restart." pl="Obróć obraz zgodnie z montażem ekranu. Zadziała po restarcie."/>
   <translation tag="Turn the printer&apos;s lights on or off" pl="Włącz lub wyłącz oświetlenie drukarki"/>
   <translation tag="Two belt paths" pl="Dwie ścieżki pasów"/>
