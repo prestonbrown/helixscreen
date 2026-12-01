@@ -107,6 +107,80 @@ TEST_CASE("Happy Hare per-gate sensor with no reading yet leaves its gate empty"
     CHECK(lane1->environment->humidity_pct == Catch::Approx(48.0f));
 }
 
+namespace {
+nlohmann::json reading(double temp, double humidity) {
+    return {{"temperature", temp}, {"humidity", humidity}};
+}
+} // namespace
+
+// A sensor a unit names on several gates is one box around them, not each gate's own.
+TEST_CASE("Happy Hare sensor named on several gates stays off those gates",
+          "[ams][happy_hare][emu][environment]") {
+    helix::test::RegisteredBackend<AmsBackendHappyHareTestHelper> helper_reg;
+    AmsBackendHappyHareTestHelper& helper = *helper_reg;
+    helper.initialize_test_gates(4);
+    helper.test_apply_heater_config(
+        nlohmann::json::object(),
+        {{"happy_hare_version", "4.0.0"},
+         {"num_units", 1},
+         {"unit_0",
+          {{"name", "EMU"},
+           {"num_gates", 4},
+           {"environment_sensors",
+            nlohmann::json::array({"temperature_sensor box_a", "temperature_sensor box_a",
+                                   "temperature_sensor Lane_2", "temperature_sensor Lane_3"})}}}});
+    REQUIRE(helper.test_apply_environment_sensor_status(
+        {{"temperature_sensor box_a", {{"temperature", 30.0}}},
+         {"aht10 box_a", reading(30.0, 20.0)},
+         {"temperature_sensor Lane_2", {{"temperature", 25.0}}},
+         {"aht10 Lane_2", reading(25.0, 40.0)},
+         {"temperature_sensor Lane_3", {{"temperature", 26.0}}},
+         {"aht10 Lane_3", reading(26.0, 50.0)}}));
+
+    const auto info = helper.get_system_info();
+    CHECK_FALSE(info.get_slot_global(0)->environment.has_value());
+    CHECK_FALSE(info.get_slot_global(1)->environment.has_value());
+    REQUIRE(info.get_slot_global(2)->environment.has_value());
+    CHECK(info.get_slot_global(2)->environment->humidity_pct == Catch::Approx(40.0f));
+    REQUIRE(info.get_slot_global(3)->environment.has_value());
+    CHECK(info.get_slot_global(3)->environment->humidity_pct == Catch::Approx(50.0f));
+}
+
+// A unit whose list is shorter than its gates leaves its last gates bare and does
+// not slide the next unit's sensors onto them.
+TEST_CASE("Happy Hare short per-gate list does not shift the next unit's gates",
+          "[ams][happy_hare][emu][environment]") {
+    helix::test::RegisteredBackend<AmsBackendHappyHareTestHelper> helper_reg;
+    AmsBackendHappyHareTestHelper& helper = *helper_reg;
+    helper.initialize_test_gates_multi({3, 2});
+    helper.test_apply_heater_config(
+        nlohmann::json::object(),
+        {{"happy_hare_version", "4.0.0"},
+         {"num_units", 2},
+         {"unit_0",
+          {{"name", "EMU"},
+           {"num_gates", 3},
+           {"environment_sensors",
+            nlohmann::json::array({"temperature_sensor Lane_0", "temperature_sensor Lane_1"})}}},
+         {"unit_1",
+          {{"name", "EMU2"},
+           {"num_gates", 2},
+           {"environment_sensors",
+            nlohmann::json::array({"temperature_sensor Lane_3", "temperature_sensor Lane_4"})}}}});
+    REQUIRE(helper.test_apply_environment_sensor_status({{"aht10 Lane_0", reading(24.0, 10.0)},
+                                                         {"aht10 Lane_1", reading(24.0, 11.0)},
+                                                         {"aht10 Lane_3", reading(24.0, 13.0)},
+                                                         {"aht10 Lane_4", reading(24.0, 14.0)}}));
+
+    const auto info = helper.get_system_info();
+    CHECK_FALSE(info.get_slot_global(2)->environment.has_value());
+    REQUIRE(info.get_slot_global(3)->environment.has_value());
+    CHECK(info.get_slot_global(3)->environment->humidity_pct == Catch::Approx(13.0f));
+    // The unit's own reading comes from its first gate's sensor.
+    REQUIRE(info.units[1].environment.has_value());
+    CHECK(info.units[1].environment->humidity_pct == Catch::Approx(13.0f));
+}
+
 // Under the EMU's per-lane lid, each lane's humidity row reads its own sensor.
 TEST_CASE_METHOD(helix::test::AmsTrayPanelHarness,
                  "EMU on Happy Hare: each lane's reading comes from its own sensor",
