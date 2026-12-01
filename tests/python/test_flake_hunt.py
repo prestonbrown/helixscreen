@@ -54,9 +54,20 @@ if mode == "flaky" and seed == 35 and index == 2:
 names = ["alpha %d" % index, "bravo %d" % index,
          "wobbly" if index == 1 else "common %d" % index]
 def case(name, ok):
-    return ('  <TestCase name="%s" tags="[t]" filename="tests/unit/test_%d.cpp">\n'
-            '    <OverallResult success="%s" skips="0"/>\n  </TestCase>\n'
-            ) % (name, index, "true" if ok else "false")
+    # What Catch2's XML reporter writes for a failed case: the INFO messages
+    # ahead of the assertion, then the expression with what it came to.
+    failed = ""
+    if not ok:
+        failed = (
+            '    <Info filename="tests/unit/test_wobbly.cpp" line="11">\n'
+            '      under seed ' + str(seed) + '\n    </Info>\n'
+            '    <Expression success="false" type="REQUIRE" filename="tests/unit/test_wobbly.cpp" line="12">\n'
+            '      <Original>\n        ready\n      </Original>\n'
+            '      <Expanded>\n        false\n      </Expanded>\n    </Expression>\n')
+    return ('  <TestCase name="%s" tags="[t]" filename="tests/unit/test_%d.cpp">\n' % (name, index)
+            + failed
+            + '    <OverallResult success="%s" skips="0"/>\n  </TestCase>\n'
+            % ("true" if ok else "false"))
 body, failed = "", 0
 for name in names:
     ok = name != "wobbly" or not (mode == "always" or (mode == "flaky" and seed == 33))
@@ -72,7 +83,7 @@ with open(out, "w") as f:
             '<Catch2TestRun name="helix-tests" rng-seed="%d">\n%s'
             '  <OverallResultsCases successes="%d" failures="%d"/>\n</Catch2TestRun>\n'
             % (seed, body, len(names) - failed, failed))
-print("shard %d under seed %d" % (index, seed))
+# Nothing on stdout: the binary's XML reporter is its only one.
 sys.exit(1 if failed else 0)
 '''
 
@@ -195,6 +206,9 @@ def test_a_flaky_case_is_named_with_the_shard_to_run_again(stub, tmp_path, monke
     assert wobbly["failed"][0]["round"] == 1
     assert wobbly["failed"][0]["seed"] == 33
     assert wobbly["failed"][0]["shard"] == 1
+    assert wobbly["failed"][0]["failure"] == [
+        "info: under seed 33", "tests/unit/test_wobbly.cpp:12: FAILED:", "REQUIRE( ready )",
+        "with expansion: false"]
     assert wobbly["failed"][0]["repro"] == (
         f"{stub} '~[.] ~[slow]' --order rand --rng-seed 33 --shard-count 3 --shard-index 1")
     assert [f["case"] for f in summary["findings"]] == ["wobbly"]
@@ -275,23 +289,93 @@ def test_no_more_shards_run_at_once_than_asked(stub, tmp_path, monkeypatch):
     assert peak == 2
 
 
-def test_the_failed_lines_are_read_from_the_case_block_of_the_shard_log(tmp_path):
-    log = tmp_path / "shard-1.log"
-    rule = "-" * 79 + "\n"
-    log.write_text(
-        rule + "alpha\n" + rule + "t.cpp:1\n...\n" + rule
-        + "wobbly, with a comma\n" + rule
-        + "tests/unit/test_a.cpp:12\n...\n"
-        "tests/unit/test_a.cpp:12: FAILED:\n  CHECK( area.y1 == label.y1 )\nwith expansion:\n"
-        "  184 == 0\n\n"
-        "tests/unit/test_a.cpp:13: FAILED:\n  CHECK( width > 0 )\nwith expansion:\n  -62 > 8\n"
-        "tests/unit/test_a.cpp:14: FAILED:\n  CHECK( a third one )\n"
-        + rule + "bravo\n" + rule + "t.cpp:9: FAILED:\n  CHECK( other )\n")
-    assert fh.failures_in_log(str(log), "wobbly, with a comma") == [
-        "tests/unit/test_a.cpp:12: FAILED:", "CHECK( area.y1 == label.y1 )", "184 == 0",
-        "tests/unit/test_a.cpp:13: FAILED:", "CHECK( width > 0 )", "-62 > 8"]
-    assert fh.failures_in_log(str(log), "bravo") == ["t.cpp:9: FAILED:", "CHECK( other )"]
-    assert fh.failures_in_log(str(log), "never ran") == []
+def test_a_long_message_is_cut_in_the_reported_lines(tmp_path):
+    report = tmp_path / "shard-1.xml"
+    rows = "\n".join('      "fan_generic fan%d",' % n for n in range(12))
+    write_report(report,
+                 '  <TestCase name="golden" tags="[t]" filename="tests/unit/test_a.cpp">\n'
+                 '    <Info filename="tests/unit/test_a.cpp" line="40">\n' + rows + '\n    </Info>\n'
+                 '    <Info filename="tests/unit/test_a.cpp" line="41">\n      expected:\n' + rows + '\n    </Info>\n'
+                 '    <Expression success="false" type="CHECK" filename="tests/unit/test_a.cpp" line="42">\n'
+                 '      <Original>\n        actual == expected\n      </Original>\n'
+                 '      <Expanded>\n        ' + "x" * 500 + '\n      </Expanded>\n    </Expression>\n'
+                 '    <OverallResult success="false" skips="0"/>\n  </TestCase>\n')
+    lines = fh.failures_in_report(str(report), "golden")
+    assert lines[0] == ('info: "fan_generic fan0",\n   "fan_generic fan1",\n   "fan_generic fan2", ...')
+    assert lines[1] == 'info: expected:\n   "fan_generic fan0",\n   "fan_generic fan1", ...'
+    assert lines[4] == "with expansion: " + "x" * 200 + " ..."
+    assert all(len(line) <= 230 for line in lines)
+
+
+def test_the_failed_assertions_are_read_from_the_case_block_of_the_shard_report(tmp_path):
+    report = tmp_path / "shard-1.xml"
+    write_report(report,
+                 case_xml("passes", True)
+                 + '  <TestCase name="wobbly, with a comma" tags="[t]" filename="tests/unit/test_a.cpp">\n'
+                 '    <Info filename="tests/unit/test_a.cpp" line="10">\n      on the second pass\n    </Info>\n'
+                 '    <Expression success="false" type="CHECK" filename="tests/unit/test_a.cpp" line="12">\n'
+                 '      <Original>\n        area.y1 == label.y1\n      </Original>\n'
+                 '      <Expanded>\n        184 == 0\n      </Expanded>\n    </Expression>\n'
+                 '    <Expression success="false" type="CHECK" filename="tests/unit/test_a.cpp" line="13">\n'
+                 '      <Original>\n        width > 0\n      </Original>\n'
+                 '      <Expanded>\n        -62 > 8\n      </Expanded>\n    </Expression>\n'
+                 '    <Expression success="false" type="CHECK" filename="tests/unit/test_a.cpp" line="14">\n'
+                 '      <Original>\n        a third one\n      </Original>\n'
+                 '      <Expanded>\n        a third one\n      </Expanded>\n    </Expression>\n'
+                 '    <OverallResult success="false" skips="0"/>\n  </TestCase>\n')
+    assert fh.failures_in_report(str(report), "wobbly, with a comma") == [
+        "info: on the second pass",
+        "tests/unit/test_a.cpp:12: FAILED:", "CHECK( area.y1 == label.y1 )", "with expansion: 184 == 0",
+        "tests/unit/test_a.cpp:13: FAILED:", "CHECK( width > 0 )", "with expansion: -62 > 8"]
+    # Asked for three, the third one comes with no expansion line: it came to itself.
+    assert fh.failures_in_report(str(report), "wobbly, with a comma", groups=3)[-2:] == [
+        "tests/unit/test_a.cpp:14: FAILED:", "CHECK( a third one )"]
+    assert fh.failures_in_report(str(report), "passes") == []
+    assert fh.failures_in_report(str(report), "never ran") == []
+
+
+def test_a_case_is_found_by_its_name_after_the_report_s_xml_entities_are_undone(tmp_path):
+    report = tmp_path / "shard-1.xml"
+    write_report(report,
+                 '  <TestCase name="said &quot;hi&quot;, twice" tags="[t]" filename="tests/unit/test_a.cpp">\n'
+                 '    <Expression success="false" type="CHECK_FALSE" filename="tests/unit/test_a.cpp" line="3">\n'
+                 '      <Original>\n        !(log.contains("fault"))\n      </Original>\n'
+                 '      <Expanded>\n        !true\n      </Expanded>\n    </Expression>\n'
+                 '    <OverallResult success="false" skips="0"/>\n  </TestCase>\n')
+    assert fh.failures_in_report(str(report), 'said "hi", twice') == [
+        "tests/unit/test_a.cpp:3: FAILED:", 'CHECK_FALSE( !(log.contains("fault")) )',
+        "with expansion: !true"]
+
+
+def test_a_failure_with_no_expression_is_its_message(tmp_path):
+    report = tmp_path / "shard-1.xml"
+    write_report(report,
+                 '  <TestCase name="gives up" tags="[t]" filename="tests/unit/test_a.cpp">\n'
+                 '    <Failure filename="tests/unit/test_a.cpp" line="9">\n      the thing never happened\n    </Failure>\n'
+                 '    <OverallResult success="false" skips="0"/>\n  </TestCase>\n'
+                 '  <TestCase name="throws" tags="[t]" filename="tests/unit/test_a.cpp">\n'
+                 '    <Exception filename="tests/unit/test_a.cpp" line="20">\n      std::runtime_error: boom\n    </Exception>\n'
+                 '    <OverallResult success="false" skips="0"/>\n  </TestCase>\n')
+    assert fh.failures_in_report(str(report), "gives up") == [
+        "tests/unit/test_a.cpp:9: FAILED:", "the thing never happened"]
+    assert fh.failures_in_report(str(report), "throws") == [
+        "tests/unit/test_a.cpp:20: FAILED:", "unexpected exception: std::runtime_error: boom"]
+
+
+def test_a_failed_case_keeps_its_lines_when_its_shard_died_right_after_it(tmp_path):
+    # The report ends at the case's closing tag: nothing follows it that a
+    # search for the block's end could find.
+    report = tmp_path / "shard-1.xml"
+    write_report(report,
+                 case_xml("first", True)
+                 + '  <TestCase name="died after me" tags="[t]" filename="tests/unit/test_a.cpp">\n'
+                 '    <Expression success="false" type="CHECK" filename="tests/unit/test_a.cpp" line="6">\n'
+                 '      <Original>\n        completion_fired\n      </Original>\n'
+                 '      <Expanded>\n        false\n      </Expanded>\n    </Expression>\n'
+                 '    <OverallResult success="false" skips="0"/>\n  </TestCase>\n',
+                 closed=False)
+    assert fh.failures_in_report(str(report), "died after me") == [
+        "tests/unit/test_a.cpp:6: FAILED:", "CHECK( completion_fired )", "with expansion: false"]
 
 
 def test_a_dry_run_prints_the_plan_and_runs_nothing(stub, tmp_path, capsys):
@@ -318,6 +402,7 @@ def test_the_report_names_each_kind_and_the_command_to_run_a_shard_again(stub, t
             "0 failing in every round, 1 dead shard(s)") in out
     assert "FLAKY  wobbly" in out
     assert "failed in round 1 (seed 33, shard 1); passed in 2 round(s)" in out
+    assert "   tests/unit/test_wobbly.cpp:12: FAILED:\n   REQUIRE( ready )" in out
     assert "DEAD SHARD  round 3, shard 2: signal 9" in out
     assert f"{stub} '~[.] ~[slow]' --order rand --rng-seed 35 --shard-count 3 --shard-index 2" in out
 

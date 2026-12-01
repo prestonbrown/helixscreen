@@ -16,9 +16,10 @@ Catch2 shuffles before it splits into shards (measured on 3.5.1: under another
 --rng-seed the same shard holds other cases), so one seed picks both the order
 inside every shard and which cases share a process. Each round runs the filter
 in N shards, a process each, all under `--order rand --rng-seed S`, and every
-shard writes a Catch2 XML report and a console log. From the reports each case
-gets, for that round, pass, fail or no verdict: no verdict when its shard died
-before it (a signal, a timeout, a cut report), which is a finding of its own.
+shard writes a Catch2 XML report (its stderr goes to a log beside it). From the
+reports each case gets, for that round, pass, fail or no verdict: no verdict when
+its shard died before it (a signal, a timeout, a cut report), which is a finding
+of its own.
 A case that failed in at least one round is
 
   flaky        it passed in another round
@@ -57,6 +58,7 @@ import signal
 import subprocess
 import sys
 import time
+import xml.sax.saxutils as saxutils
 from collections import defaultdict
 from pathlib import Path
 
@@ -75,7 +77,24 @@ SHARD_TIMEOUT = 600
 # is read from its report, never from its exit status: a failing run's is the
 # number of its failed assertions.
 REFUSED = 200
-RULE = re.compile(r"^-{20,}$")
+# What Catch2's XML reporter writes inside a case for what failed there: an
+# INFO message ahead of the assertion it belongs to, an expression with what it
+# came to, or a message on its own (FAIL(), an exception). The report is a
+# shard's only reporter, so no other file holds these lines. A dead shard's
+# report is cut anywhere, so a case's block ends at the next case or there.
+CASE_BLOCK = re.compile(
+    r'<TestCase name="(?P<name>[^"]*)"[^>]*>(?P<body>.*?)(?=<TestCase |</Catch2TestRun>|\Z)', re.S)
+REPORT_BLOCK = re.compile(
+    r'<Info filename="[^"]*" line="\d+">\n(?P<info>.*?)\n\s*</Info>'
+    r'|<Expression success="false" type="(?P<kind>[^"]*)" filename="(?P<file>[^"]*)"'
+    r' line="(?P<line>\d+)">\n(?P<body>.*?)</Expression>'
+    r'|<(?P<alone>Failure|Exception|FatalErrorCondition) filename="(?P<where>[^"]*)"'
+    r' line="(?P<at>\d+)">\n(?P<message>.*?)\n\s*</(?P=alone)>', re.S)
+EXPRESSION_TEXT = re.compile(r"<(?:Original|Expanded)>\n(.*?)\n\s*</", re.S)
+EXPRESSION_MESSAGE = re.compile(
+    r'<(?:Failure|Exception|FatalErrorCondition) filename="[^"]*" line="\d+">\n(.*?)\n\s*</', re.S)
+HOW_IT_ENDED = {"Failure": "", "Exception": "unexpected exception: ",
+                "FatalErrorCondition": "fatal error condition: "}
 
 
 def round_seeds(runs: int, seed: int) -> list[int]:
@@ -192,29 +211,60 @@ def tail(path, lines=4) -> str:
     return "\n".join(text_lines(path)[-lines:])
 
 
-def failures_in_log(path, case: str, groups=2) -> list[str]:
-    """The first FAILED lines a shard's console log holds for @p case, each
-    with what follows it up to its blank line."""
-    lines = text_lines(path)
+def unescape(text) -> str:
+    return saxutils.unescape(text, {"&quot;": '"', "&apos;": "'"})
+
+
+def tidy(text) -> str:
+    """A report's text with the indentation it was written under dropped."""
+    return "\n".join(line.strip() for line in text.strip().splitlines())
+
+
+def clipped(text, lines=3, width=200) -> str:
+    """@p tidy text kept to @p lines lines of @p width characters, each after
+    the first indented as the report prints it, and " ..." where it was cut.
+    A golden compared whole is a finding's least useful thousand lines."""
+    kept = [line[:width] for line in text.splitlines()[:lines]]
+    if kept and (len(text.splitlines()) > len(kept) or any(
+            len(line) > width for line in text.splitlines()[:lines])):
+        kept[-1] += " ..."
+    return "\n   ".join(kept)
+
+
+def failures_in_report(report, case, groups=2) -> list[str]:
+    """The first @p groups failed assertions @p case's block of a Catch2 XML
+    report holds, each as the lines the console reporter prints for it, after
+    the INFO messages that lead up to it."""
     try:
-        start = lines.index(case)
-    except ValueError:
+        with open(report, errors="replace") as f:
+            text = f.read()
+    except OSError:
         return []
-    # Catch2 closes the case's title with its second rule; the block runs from
-    # there to the rule that opens the next case's.
-    first = start + 2 if start + 1 < len(lines) and RULE.match(lines[start + 1]) else start + 1
-    found = []
-    for i in range(first, len(lines)):
-        if RULE.match(lines[i]):
+    block = next((m["body"] for m in CASE_BLOCK.finditer(text)
+                  if unescape(m["name"]) == unescape(case)), None)
+    if block is None:
+        return []
+    found, lead, failed = [], [], 0
+    for part in REPORT_BLOCK.finditer(block):
+        if part["info"] is not None:
+            lead.append("info: " + clipped(tidy(part["info"])))
+            continue
+        if part["kind"]:
+            original, expanded = (tidy(t) for t in EXPRESSION_TEXT.findall(part["body"]))
+            lines = [f'{part["file"]}:{part["line"]}: FAILED:', f'{part["kind"]}( {original} )']
+            if expanded != original:
+                lines.append("with expansion: " + clipped(expanded))
+            message = EXPRESSION_MESSAGE.search(part["body"])
+            if message:
+                lines.append("with message: " + clipped(tidy(message[1])))
+        else:
+            lines = [f'{part["where"]}:{part["at"]}: FAILED:',
+                     HOW_IT_ENDED[part["alone"]] + clipped(tidy(part["message"]))]
+        found += lead + lines
+        lead = []
+        failed += 1
+        if failed == groups:
             break
-        if "FAILED:" in lines[i]:
-            end = i + 1
-            while (end < len(lines) and lines[end].strip() and "FAILED:" not in lines[end]
-                   and not RULE.match(lines[end])):
-                end += 1
-            found += [line.strip() for line in lines[i:end] if line.strip() != "with expansion:"]
-            if sum(1 for f in found if "FAILED:" in f) >= groups:
-                break
     return found
 
 
@@ -296,7 +346,7 @@ def hunt(binary, filt, runs, seed, shards, at_once, out, timeout=SHARD_TIMEOUT,
             entry["failed"].append({
                 "round": number, "seed": seeds[number - 1], "shard": index,
                 "repro": repro_command(binary, filt, seeds[number - 1], shards, index),
-                "log": failures_in_log(out / f"round-{number}" / f"shard-{index}.log", case)})
+                "failure": failures_in_report(out / f"round-{number}" / f"shard-{index}.xml", case)})
         summary["findings"].append(entry)
     (out / "summary.json").write_text(json.dumps(summary, indent=1) + "\n")
     return summary
@@ -328,7 +378,7 @@ def report(summary, out) -> int:
             where += f" and {len(entry['failed']) - 4} more"
         print(f"\n{entry['kind'].upper()}  {entry['case']}")
         print(f"   failed in {where}; passed in {entry['passed_rounds']} round(s)")
-        for line in entry["failed"][0]["log"]:
+        for line in entry["failed"][0]["failure"]:
             print(f"   {line}")
         print(f"   again: {entry['failed'][0]['repro']}")
     for entry in dead:
