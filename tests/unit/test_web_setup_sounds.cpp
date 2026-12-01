@@ -372,9 +372,12 @@ TEST_CASE("web_setup http: only a POST to a real upload route gets the larger bo
     const std::string rest = " HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\n"
                              "Content-Length: 100000\r\n\r\n";
     // No handler takes these bodies, so libhv would buffer them, before any auth.
+    // A path that reads as the upload route once decoded or cut at '#' is not the
+    // string the router matches, so it matches no handler either.
     for (const std::string& line :
          {std::string("POST /setup/api/upload/other"), std::string("PUT /setup/api/upload/sound"),
-          std::string("GET /setup/api/upload/sound")}) {
+          std::string("GET /setup/api/upload/sound"), std::string("POST /setup/api/upload/%73ound"),
+          std::string("POST /setup/api/upload/sound#x")}) {
         INFO(line);
         const int fd = fx.send_raw(line + rest, "");
         REQUIRE(fd >= 0);

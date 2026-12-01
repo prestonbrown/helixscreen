@@ -358,7 +358,12 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
     impl->router.headerHandler = [](HttpRequest* req, HttpResponse*) {
         // Upload routes stream their body to a file, so they get a larger ceiling here;
         // each checks its own limit before it accepts a byte.
-        const size_t cap = is_setup_upload_route(req->method == HTTP_POST, req->Path())
+        // The raw path cut at '?', the exact string the router matches: Path() is
+        // percent-decoded and cut at '#', so "%73ound" or "sound#x" would pass as
+        // the upload route here and then match no handler, and libhv would buffer
+        // the body before any auth.
+        const size_t cap = is_setup_upload_route(req->method == HTTP_POST,
+                                                 req->path.substr(0, req->path.find('?')))
                                ? kMaxUploadBytes
                                : kMaxRequestBodyBytes;
         if (request_body_allowed(req->method == HTTP_POST, req->GetHeader("Content-Length"),
