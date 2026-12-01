@@ -265,19 +265,19 @@
     setTimeout(liveNow, 2000);
   }
 
+  // Polls while the device reports apply_pending. Without that field it falls back to waiting
+  // for the layout to match what was sent.
   function pollUntil(sentSig, started) {
     return new Promise(function (resolve) {
       (function tick() {
         request("api/layout").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+          var timedOut = Date.now() - started > kPollMaxMs;
           if (j && j.layout) {
-            var pages = normPages(j.layout.pages);
-            if (signature(pages, num(j.layout.main_page_index, 0)) === sentSig) {
-              adoptMeta(j);
-              return resolve({ done: true, j: j });
-            }
-            if (Date.now() - started > kPollMaxMs) { adoptMeta(j); return resolve({ done: false, j: j }); }
-          } else if (Date.now() - started > kPollMaxMs) {
-            return resolve({ done: false, j: null });
+            var match = signature(normPages(j.layout.pages), num(j.layout.main_page_index, 0)) === sentSig;
+            var settled = typeof j.apply_pending === "boolean" ? !j.apply_pending : match;
+            if (settled || timedOut) { adoptMeta(j); return resolve({ done: match, settled: settled, j: j }); }
+          } else if (timedOut) {
+            return resolve({ done: false, settled: false, j: null });
           }
           setTimeout(tick, kPollMs);
         }).catch(function () { setTimeout(tick, kPollMs); });
@@ -308,7 +308,9 @@
           if (res.j && res.j.layout) {
             adoptLayout(res.j.layout);
             render();
-            msg(res.done ? what : "The screen is still waiting. Showing the layout it has now.", res.done ? "ok" : "warn");
+            msg(res.done ? what : res.settled
+              ? "The change was not applied (the screen's editor opened first). Showing the layout the screen has."
+              : "The screen is still waiting. Showing the layout it has now.", res.done ? "ok" : "warn");
             refreshFlags();
             liveNow();
           } else {
@@ -718,10 +720,9 @@
   function removeWidget(w) {
     pushHistory();
     var page = curPage();
-    var d = def(w.id);
-    if (S.page === 0 && d.default_enabled) {
-      // The screen re-adds a missing default-on widget to the first page, so a removal there is
-      // written as a switched-off entry.
+    // The device appends any registry widget a page does not mention, so a known widget is
+    // switched off in place rather than omitted. A numbered instance is simply dropped.
+    if (!def(w.id).unknown && String(w.id).indexOf(":") < 0) {
       w.enabled = false; w.col = -1; w.row = -1;
     } else {
       page.widgets = page.widgets.filter(function (x) { return x !== w; });
