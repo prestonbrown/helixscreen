@@ -1483,7 +1483,6 @@
   <translation tag="Detection Mode" pl="Tryb wykrywania"/>
   <translation tag="Detection turned off" pl="Wykrywanie wyłączone"/>
   <translation tag="Dev" pl="Dev"/>
-  <translation tag="Dev channel requires dev_url in update_urls.json" pl="Kanał dev wymaga dev_url w update_urls.json"/>
   <translation tag="Device" pl="Urządzenie"/>
   <translation tag="Device Section" pl="Sekcja urządzenia"/>
   <translation tag="Device connected" pl="Urządzenie połączone"/>
