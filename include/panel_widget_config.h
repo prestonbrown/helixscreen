@@ -471,7 +471,12 @@ class PanelWidgetConfig {
     ///
     /// Returns false, changing nothing and saving nothing, when either grid has
     /// a non-positive axis or no page keeps a known widget after stripping.
-    bool import_layout(const helix::home_layout::ParsedLayout& layout, int cols, int rows);
+    ///
+    /// @p keep_screen_scoped is for a layout that is this screen's own (Web
+    /// Setup): its screen-scoped entries are kept as given, and none of this
+    /// screen's defaults is added, since the layout already says where they go.
+    bool import_layout(const helix::home_layout::ParsedLayout& layout, int cols, int rows,
+                       bool keep_screen_scoped = false);
 
     /// Apply the default anchors for a now-known grid, stamp the default block
     /// with their signature and hash, and persist. No-op unless has_pending_anchors().

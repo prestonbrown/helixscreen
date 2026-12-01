@@ -108,20 +108,26 @@ TEST_CASE_METHOD(ScreenSharingPageFixture,
     open();
     CHECK(state_after_layout() == ScreenSecret::Shown);
 
-    // Page open, code row hidden (control off): the screen is served live.
+    // Control off: pairing still works (Web Setup needs it), so the code row stays.
     m.set_control(false);
     helix::ui::UpdateQueue::instance().drain();
     process_lvgl(5);
-    CHECK(state_after_layout() == ScreenSecret::Absent);
+    CHECK(state_after_layout() == ScreenSecret::Shown);
 
-    // Behind nginx there is no pairing, and no code on the page.
+    // Behind nginx too: Web Setup pairs in every mode.
     m.set_control(true);
     m.set_lan_mode(false);
     helix::ui::UpdateQueue::instance().drain();
     process_lvgl(5);
+    CHECK(state_after_layout() == ScreenSecret::Shown);
+
+    // Sharing off: no pairing, no code on the page.
+    m.set_enabled(false);
+    helix::ui::UpdateQueue::instance().drain();
+    process_lvgl(5);
     CHECK(state_after_layout() == ScreenSecret::Absent);
 
-    m.set_lan_mode(true);
+    m.set_enabled(true);
     helix::ui::UpdateQueue::instance().drain();
     process_lvgl(5);
     REQUIRE(state_after_layout() == ScreenSecret::Shown);

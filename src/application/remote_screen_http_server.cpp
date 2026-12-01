@@ -8,6 +8,7 @@
 #include "hv/HttpServer.h"
 #include "json_utils.h"
 #include "remote_screen_server_sink.h"
+#include "web_setup_layout.h"
 
 #include <spdlog/spdlog.h>
 
@@ -34,6 +35,21 @@ constexpr const char* kStreamBoundary = "helixframe";
 std::string forwarded_host(bool lan_mode, HttpRequest* req) {
     return trusted_forwarded_host(!lan_mode, req->GetHeader("X-Forwarded-Host"),
                                   req->GetHeader("Forwarded"));
+}
+
+/// @p path as the response body, or 404 when it cannot be read.
+int serve_file(HttpResponse* resp, const std::string& path, const char* content_type,
+               const char* cache_control) {
+    std::ifstream in(path, std::ios::binary);
+    if (!in) {
+        resp->content_type = TEXT_PLAIN;
+        resp->body = "not found\n";
+        return static_cast<int>(HTTP_STATUS_NOT_FOUND);
+    }
+    resp->headers["Content-Type"] = content_type;
+    resp->headers["Cache-Control"] = cache_control;
+    resp->body.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    return static_cast<int>(HTTP_STATUS_OK);
 }
 } // namespace
 
@@ -79,6 +95,18 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
 
     auto impl = std::make_unique<Impl>();
 
+    // At the headers, before libhv reads the body: an error status set here makes its
+    // parser skip every HP_BODY callback (HttpHandler::Init's http_cb), so an oversized
+    // body is never stored, on any route.
+    impl->router.headerHandler = [](HttpRequest* req, HttpResponse*) {
+        if (request_body_allowed(req->method == HTTP_POST, req->GetHeader("Content-Length"),
+                                 req->GetHeader("Transfer-Encoding"))) {
+            return static_cast<int>(HTTP_STATUS_NEXT);
+        }
+        spdlog::debug("[RemoteScreen] request body refused at the headers");
+        return static_cast<int>(HTTP_STATUS_PAYLOAD_TOO_LARGE);
+    };
+
     impl->router.GET("/snapshot.jpg", [this, cap](HttpRequest* req, HttpResponse* resp) {
         if (req->GetParam(kViewerPageParam) == "1") {
             store_->note_page_view();
@@ -98,6 +126,8 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
             return static_cast<int>(HTTP_STATUS_SERVICE_UNAVAILABLE);
         }
         resp->content_type = IMAGE_JPEG;
+        // Lets a page that polls ignore a frame older than one it already shows.
+        resp->headers["X-Frame-Generation"] = std::to_string(snap->generation);
         resp->body.assign(reinterpret_cast<const char*>(snap->jpeg->data()), snap->jpeg->size());
         return static_cast<int>(HTTP_STATUS_OK);
     });
@@ -158,12 +188,22 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
     });
 
     impl->router.POST("/pair", [this](HttpRequest* req, HttpResponse* resp) {
-        // The same cross-site rules as touch; pairing itself is what this grants.
+        // The same cross-site rules as touch. Pairing works with control off: it
+        // grants nothing by itself (touch still needs control), and Web Setup,
+        // which is on whenever the server is, needs a paired browser.
         const TouchGate gate =
-            check_touch_request(control_allowed_.load(), false, req->GetHeader("Content-Type"),
+            check_touch_request(true, false, req->GetHeader("Content-Type"),
                                 req->GetHeader("X-Helix-Touch"), req->GetHeader("Origin"),
                                 req->GetHeader("Host"), forwarded_host(cfg_.lan_mode, req), false);
         if (gate != TouchGate::Allowed || !hooks_.pairing) {
+            return static_cast<int>(HTTP_STATUS_FORBIDDEN);
+        }
+        // Only while the code is on the display: a code guessed with the Screen
+        // Sharing page closed pairs nothing.
+        if (!hooks_.pair_code_shown || !hooks_.pair_code_shown()) {
+            spdlog::debug("[RemoteScreen] pair refused: the code is not on the display");
+            resp->content_type = APPLICATION_JSON;
+            resp->body = R"({"reason":"code_not_shown"})";
             return static_cast<int>(HTTP_STATUS_FORBIDDEN);
         }
         const auto j = nlohmann::json::parse(req->body, nullptr, false);
@@ -199,6 +239,42 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
         resp->content_type = TEXT_HTML;
         resp->body.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
         return static_cast<int>(HTTP_STATUS_OK);
+    });
+
+    // Relative links in the page resolve against "setup/", so the bare mount
+    // point sends the browser there (relative too: nginx may have a prefix).
+    impl->router.GET("/setup", [](HttpRequest*, HttpResponse* resp) {
+        resp->headers["Location"] = "setup/";
+        return static_cast<int>(HTTP_STATUS_FOUND);
+    });
+    impl->router.GET("/setup/", [this](HttpRequest*, HttpResponse* resp) {
+        return serve_file(resp, cfg_.setup_dir + "/index.html",
+                          web_setup::static_content_type("index.html"), "no-cache");
+    });
+    // One path segment: a name with a '/' never reaches this route.
+    impl->router.GET("/setup/:file", [this](HttpRequest* req, HttpResponse* resp) {
+        const std::string name = req->GetParam("file");
+        const char* type = web_setup::static_content_type(name);
+        if (!type) {
+            resp->content_type = TEXT_PLAIN;
+            resp->body = "not found\n";
+            return static_cast<int>(HTTP_STATUS_NOT_FOUND);
+        }
+        return serve_file(resp, cfg_.setup_dir + "/" + name, type, "no-cache");
+    });
+    // The app's icon set as one subset face (scripts/build_web_icon_font.py).
+    impl->router.GET("/setup/fonts/icons.ttf", [this](HttpRequest*, HttpResponse* resp) {
+        return serve_file(resp, cfg_.setup_dir + "/icons.ttf", "font/ttf", "no-cache");
+    });
+
+    impl->router.GET("/setup/api/layout", [this](HttpRequest* req, HttpResponse* resp) {
+        return setup_api(req, resp, SetupRoute::GetLayout);
+    });
+    impl->router.POST("/setup/api/layout", [this](HttpRequest* req, HttpResponse* resp) {
+        return setup_api(req, resp, SetupRoute::ApplyLayout);
+    });
+    impl->router.POST("/setup/api/layout/revert", [this](HttpRequest* req, HttpResponse* resp) {
+        return setup_api(req, resp, SetupRoute::RevertLayout);
     });
 
     impl->server.registerHttpService(&impl->router);
@@ -292,6 +368,41 @@ void ScreenHttpServer::run_streams(Impl* impl, SnapshotRateCap cap) {
         impl->streams_cv.wait_for(lock, min_encode_interval(cap, printing),
                                   [impl] { return impl->stopping; });
     }
+}
+
+int ScreenHttpServer::setup_api(HttpRequest* req, HttpResponse* resp, SetupRoute route) {
+    resp->headers["Cache-Control"] = "no-store";
+    // A settings read can return what the browser must not see unpaired, so every
+    // API route needs a paired browser, reads included, and in both modes: behind
+    // nginx a DNS-rebound host name passes the Origin check, a pairing token does not.
+    if (!hooks_.pairing || !hooks_.pairing->is_paired(req->GetHeader(kPairHeaderName))) {
+        return static_cast<int>(HTTP_STATUS_UNAUTHORIZED);
+    }
+    if (route != SetupRoute::GetLayout) {
+        // touch's cross-site rules; Web Setup is not remote control, so control is
+        // not asked for (true).
+        const TouchGate gate =
+            check_touch_request(true, cfg_.lan_mode, req->GetHeader("Content-Type"),
+                                req->GetHeader("X-Helix-Touch"), req->GetHeader("Origin"),
+                                req->GetHeader("Host"), forwarded_host(cfg_.lan_mode, req), true);
+        if (gate != TouchGate::Allowed) {
+            spdlog::debug("[RemoteScreen] setup request refused ({})", static_cast<int>(gate));
+            return static_cast<int>(HTTP_STATUS_FORBIDDEN);
+        }
+    }
+    if (!hooks_.web_setup) {
+        resp->headers["Retry-After"] = "1";
+        return static_cast<int>(HTTP_STATUS_SERVICE_UNAVAILABLE);
+    }
+    const SetupReply reply = hooks_.web_setup(route, req->body);
+    if (!reply.body.empty()) {
+        resp->content_type = APPLICATION_JSON;
+        resp->body = reply.body;
+    }
+    if (reply.status == static_cast<int>(HTTP_STATUS_SERVICE_UNAVAILABLE)) {
+        resp->headers["Retry-After"] = "1";
+    }
+    return reply.status;
 }
 
 bool ScreenHttpServer::request_paired(HttpRequest* req) const {

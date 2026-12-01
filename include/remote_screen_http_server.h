@@ -10,7 +10,8 @@
 #include <memory>
 #include <string>
 
-class HttpRequest; // NAMESPACE_OK: libhv declares it globally
+class HttpRequest;  // NAMESPACE_OK: libhv declares it globally
+class HttpResponse; // NAMESPACE_OK: libhv declares it globally
 
 namespace helix {
 
@@ -21,6 +22,15 @@ struct SnapshotRateCap;
 /// the only request that counts as a person watching.
 constexpr const char* kViewerPageParam = "viewer";
 
+/// The Web Setup API routes the server hands to the app (ScreenServerHooks::web_setup).
+enum class SetupRoute { GetLayout, ApplyLayout, RevertLayout };
+
+/// A Web Setup API answer: the HTTP status and, when not empty, a JSON body.
+struct SetupReply {
+    int status = 200;
+    std::string body;
+};
+
 struct ScreenServerConfig {
     /// "127.0.0.1" behind an nginx route, "0.0.0.0" when the server faces the LAN.
     std::string bind_host = "127.0.0.1";
@@ -29,6 +39,8 @@ struct ScreenServerConfig {
     /// Facing the LAN with nothing in front: control needs a paired browser.
     bool lan_mode = false;
     std::string page_path = "assets/remote_screen/index.html";
+    /// The Web Setup page's files, served under /setup/, and its icons.ttf.
+    std::string setup_dir = "assets/web/setup";
 };
 
 /// What the server needs from the app. Called on the HTTP thread, so an
@@ -40,8 +52,14 @@ struct ScreenServerHooks {
     /// Drive the screen with one pointer event; false when the UI never sampled it.
     /// Blocks until it has (a tap's press must be seen before its release arrives).
     std::function<bool(const TouchEvent&)> apply_touch;
-    /// Paired browsers when the server faces the LAN; null behind nginx.
+    /// Paired browsers. Touch consults it only facing the LAN; Web Setup always.
     std::shared_ptr<PairingStore> pairing;
+    /// True while the pairing code is on the device's display. POST pair accepts a
+    /// code only then; null refuses every pairing.
+    std::function<bool()> pair_code_shown;
+    /// Answer a Web Setup API request whose auth already passed. Blocks until the
+    /// UI thread has answered or given up. Null answers 503.
+    std::function<SetupReply(SetupRoute, const std::string& body)> web_setup;
 };
 
 /**
@@ -54,6 +72,9 @@ struct ScreenServerHooks {
  *   GET /              the control page
  *   POST /touch        {"type":"down|move|up","x","y"} in image pixels (control on)
  *   POST /pair         {"code":"123456"}, answered with the browser's token (LAN mode)
+ *   GET /setup/        Web Setup: its page and files (setup_dir), and fonts/icons.ttf
+ *   GET|POST /setup/api/layout, POST /setup/api/layout/revert
+ *                      the home layout, through hooks.web_setup; paired browsers only
  *
  * One libhv worker thread. A request may block for up to kFirstFrameWaitMs while
  * a full repaint lands; stop() wakes it.
@@ -79,6 +100,9 @@ class ScreenHttpServer {
     /// Behind nginx every request that reached us is authenticated; on the LAN, only
     /// one carrying a paired browser's token in kPairHeaderName.
     bool request_paired(::HttpRequest* req) const;
+
+    /// Auth for one API request, then hand it to hooks_.web_setup.
+    int setup_api(::HttpRequest* req, ::HttpResponse* resp, SetupRoute route);
 
     struct Impl;
     /// The stream thread: one JPEG part per new frame to every open stream.mjpg.

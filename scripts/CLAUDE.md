@@ -70,6 +70,8 @@ are in `docs/devel/SCRIPTS_REFERENCE.md`, and the script's own header carries th
 | `mdi_icon_codepoints.py` | The icon fonts' codepoint list, read from the icon header and `ICON_*` macros |
 | `gen_icon_consts.py` | `include/ui_icon_codepoints.h` → `ui_xml/globals.xml` icon string constants |
 | `generate_icon_header.py` | Embed PNG icon data into C headers |
+| `build_web_icon_font.py` | The same icon set as one subset TTF for the Web Setup page (`assets/web/setup/icons.ttf`); run by `regen_mdi_fonts.sh` |
+| `font_cmap_codepoints.py` | A TTF's mapped codepoints, standard library only, for `validate_icon_fonts.sh` |
 | `validate_icon_fonts.sh` | Bidirectional check: codepoints ↔ fonts ↔ XML usage |
 
 ### Translation / i18n

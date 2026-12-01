@@ -4,6 +4,8 @@ Edit Mode is how you customize the dashboard. While you are in it, widgets stop 
 
 > **Edit Mode is on by default.** If it starts by accident, for example when a finger rests on a tablet lying flat, you have two options. Turn it off entirely with **Settings > Touch & Input > Allow Home Screen Editing**, or raise **Settings > Touch & Input > Long Press Time** (500 ms by default, adjustable from 300 to 1500) so a longer hold is needed. Both take effect immediately.
 
+> With **Screen Sharing** on, you can also arrange the home screen from a computer's browser, with a mouse: see [Web Setup](web-setup.md).
+
 **Swiping between pages** works in Edit Mode as it does outside it: between your pages, plus the Add page tile past your last one, and never further. Swiping pauses from the moment your finger lands on the selected widget until you lift it, while you drag or resize a widget, and while the Widget Catalog is open. To take a widget to another page, drag it across the page border (see [Moving a Widget to Another Page](#moving-a-widget-to-another-page)).
 
 ## Entering Edit Mode
