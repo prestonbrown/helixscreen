@@ -12,6 +12,7 @@
 #include "ams_print_routing.h"
 #include "ams_state.h"
 #include "ams_tool_park.h"
+#include "ams_unit_link.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "filament_macro_profiles.h"
@@ -115,7 +116,7 @@ FilamentHeadView read_filament_head_view(AmsBackend* backend, PrinterState& stat
     view.print_blocks_op = print_blocks_filament_op(state.print_state().get_print_lifecycle(),
                                                     backend->filament_ops_self_home());
     view.print_blocks_load = print_blocks_load_now(backend, state);
-    if (const AmsError link = backend->link_refusal(); !link.success()) {
+    if (const AmsError link = unit_link_refusal(*backend); !link.success()) {
         view.link_refusal = link.user_msg;
     }
     // Which head is on the carriage means something only where heads dock.

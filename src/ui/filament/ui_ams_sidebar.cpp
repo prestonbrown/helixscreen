@@ -26,6 +26,7 @@
 #include "ams_step_model.h"
 #include "ams_tip_label.h"
 #include "ams_types.h"
+#include "ams_unit_link.h"
 #include "app_constants.h"
 #include "app_globals.h"
 #include "buffer_status_modal.h"
@@ -642,7 +643,7 @@ void AmsOperationSidebar::init_observers() {
         AmsState::instance().get_ams_can_cancel_subject(), this,
         [](AmsOperationSidebar* self, int) { self->refresh_button_gating(); },
         AmsState::instance().get_subjects_lifetime());
-    // A unit can stop answering (AmsBackend::link_refusal()) with no action or
+    // A unit can stop answering (IUnitLink) with no action or
     // slot edge to say so.
     data_revision_observer_ = observe<int>(
         AmsState::instance().get_ams_data_revision_subject(), this,
@@ -1535,7 +1536,7 @@ helix::ui::MachineOpGating AmsOperationSidebar::read_machine_op_gating() const {
         helix::ui::print_blocks_filament_op(printer_state_.print_state().get_print_lifecycle(),
                                             backend && backend->filament_ops_self_home()),
         /*reset_moves_filament=*/backend && backend->reset_moves_filament(),
-        /*unit_offline=*/backend && !backend->link_refusal().success());
+        /*unit_offline=*/backend && !helix::unit_link_refusal(*backend).success());
 }
 
 std::string mounted_tool_text(int active_tool) {

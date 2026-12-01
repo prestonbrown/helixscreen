@@ -10,6 +10,7 @@
 #include "ams_print_routing.h"
 #include "ams_step_model.h"
 #include "ams_subscription_backend.h"
+#include "ams_unit_link.h"
 #include "error_event.h"
 #include "filament_slot_override.h"
 #include "filament_slot_override_store.h"
@@ -120,7 +121,8 @@ class Ad5xIfsTestAccess;
 class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
                           public helix::IStepOperation,
                           public helix::IPrintRouting,
-                          public helix::IInsertSignals {
+                          public helix::IInsertSignals,
+                          public helix::IUnitLink {
   public:
     [[nodiscard]] void* capability(helix::TypeTag tag) override {
         if (tag == helix::type_tag<helix::IStepOperation>()) {
@@ -131,6 +133,9 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
         }
         if (tag == helix::type_tag<helix::IInsertSignals>()) {
             return static_cast<helix::IInsertSignals*>(this);
+        }
+        if (tag == helix::type_tag<helix::IUnitLink>()) {
+            return static_cast<helix::IUnitLink*>(this);
         }
         return AmsSubscriptionBackend::capability(tag);
     }

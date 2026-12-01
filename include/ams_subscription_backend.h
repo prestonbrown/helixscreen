@@ -172,7 +172,7 @@ class AmsSubscriptionBackend : public AmsBackend {
 
     // --- Shared utilities (public for AmsState and tests) ---
     void emit_event(const std::string& event, const std::string& data = "");
-    /// Whether a gate asks link_refusal(). Skip is for the way out of a stuck
+    /// Whether a gate asks the unit's link (IUnitLink). Skip is for the way out of a stuck
     /// operation (cancel), which must stay reachable when the unit stops
     /// answering.
     enum class LinkGate { Required, Skip };

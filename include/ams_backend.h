@@ -748,19 +748,6 @@ class AmsBackend : public AmsCapabilityHost {
     }
 
     /**
-     * @brief Whether the unit answers its link to the printer, and the refusal when not.
-     *
-     * One answer for both sides of a lane action: the backend's op gate refuses
-     * with it, and every action surface disables its buttons and shows its
-     * user_msg. Success when the unit answers, and on a backend that publishes
-     * no link state. Must not take the backend's mutex: the gate asks it with
-     * the mutex held.
-     */
-    [[nodiscard]] virtual AmsError link_refusal() const {
-        return AmsErrorHelper::success();
-    }
-
-    /**
      * @brief Why this slot's unload is unavailable, in one line, or empty.
      *
      * A disabled button with no explanation reads as a bug. This is for the case
