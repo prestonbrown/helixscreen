@@ -1819,6 +1819,22 @@ test-order-dependence: suite-report
 	$(Q)python3 scripts/check_test_order_dependence.py $(SUITE_REPORT) \
 		--jobs $(ORDER_DEP_JOBS) --max-allowed $(ORDER_DEP_MAX)
 
+# The suite in random order several times, in as many shards as the sweep cuts.
+# A case that fails in some rounds and not others is named with the command that
+# runs its shard again. Goes to the test host when one is configured, as
+# mutate-diff does. FLAKE_ARGS passes anything else to scripts/flake_hunt.py.
+FLAKE_RUNS ?= 6
+FLAKE_SEED ?=
+FLAKE_SHARDS ?= 216
+FLAKE_AT_ONCE ?= 36
+FLAKE_FILTER ?= ~[.] ~[slow]
+
+.PHONY: flake-hunt
+flake-hunt:
+	$(Q)scripts/flake-hunt.sh --runs $(FLAKE_RUNS) --shards $(FLAKE_SHARDS) \
+		--at-once $(FLAKE_AT_ONCE) --filter '$(FLAKE_FILTER)' \
+		$(if $(FLAKE_SEED),--seed $(FLAKE_SEED)) $(FLAKE_ARGS)
+
 .PHONY: check-tautology
 check-tautology:
 	$(Q)python3 scripts/check_test_tautology.py --max-allowed $(TAUTOLOGY_MAX)

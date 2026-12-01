@@ -458,8 +458,9 @@ what it reads. `scripts/check_test_tmp_paths.py` (`qc_test_tmp_paths`) enforces 
 `getpid()`, `unique_suffix()`, `helix::test::ScopedTempDir`), or is only compared, or is marked
 `// FIXED_TMP_OK: <reason>` on its line or the line above.
 
-A red that goes away on a rerun is a bug with an owner, not a pass: name the case, reproduce it
-(random order, parallel processes), and fix the cause in its own change.
+A red that goes away on a rerun is a bug with an owner, not a pass: `make flake-hunt` runs the
+fast tier in random order for six rounds on the test host and names each such case with the
+command that runs its shard again; fix the cause in its own change.
 
 XML subjects still register into LVGL's **global** scope (per-test scopes are blocked by LVGL
 internals). Each test refreshes them with `init_subjects(true)`.
