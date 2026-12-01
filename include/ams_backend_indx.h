@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-// Bondtech INDX: up to ten passive nozzles parked in a dock, picked up one at a
+// Bondtech INDX: up to 64 passive nozzles parked in a dock, picked up one at a
 // time by a Smart Head that carries the only extruder and the only (induction)
 // heater. A tool changer to the UI: one slot per tool, each with its own
 // filament and spool, a change is a swap.
@@ -13,6 +13,7 @@
 
 #include "ams_backend_toolchanger.h"
 #include "ams_edit_follow_up.h"
+#include "ams_nozzle_heat_command.h"
 #include "axis.h"
 #include "indx_contract.h"
 #include "tool_offsets.h"
@@ -25,11 +26,16 @@
 
 namespace helix {
 
-class AmsBackendIndx : public AmsBackendToolChanger, public IEditFollowUp {
+class AmsBackendIndx : public AmsBackendToolChanger,
+                       public IEditFollowUp,
+                       public INozzleHeatCommand {
   public:
     [[nodiscard]] void* capability(helix::TypeTag tag) override {
         if (tag == helix::type_tag<IEditFollowUp>()) {
             return static_cast<IEditFollowUp*>(this);
+        }
+        if (tag == helix::type_tag<INozzleHeatCommand>()) {
+            return static_cast<INozzleHeatCommand*>(this);
         }
         return AmsBackendToolChanger::capability(tag);
     }

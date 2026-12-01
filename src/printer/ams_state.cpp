@@ -19,6 +19,7 @@
 #include "ams_feeder_control.h"
 #include "ams_lane_faults.h"
 #include "ams_lane_state.h"
+#include "ams_nozzle_heat_command.h"
 #include "ams_print_area_intrusion.h"
 #include "ams_runout_grace.h"
 #include "ams_standing_fault.h"
@@ -812,7 +813,8 @@ std::optional<std::string> AmsState::nozzle_target_gcode(const std::string& heat
                                                          double celsius) const {
     assert_main_thread();
     const AmsBackend* backend = get_backend();
-    return backend ? backend->nozzle_target_gcode(heater, celsius) : std::nullopt;
+    const auto* command = backend ? backend->as<INozzleHeatCommand>() : nullptr;
+    return command ? command->nozzle_target_gcode(heater, celsius) : std::nullopt;
 }
 
 void AmsState::sync_lane_records_ready() {

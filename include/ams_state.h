@@ -870,7 +870,7 @@ class AmsState {
     [[nodiscard]] std::string nozzle_heat_blocked_reason() const;
 
     /// The primary backend's own line for a nozzle target
-    /// (AmsBackend::nozzle_target_gcode()), or nullopt. Main thread.
+    /// (INozzleHeatCommand), or nullopt. Main thread.
     [[nodiscard]] std::optional<std::string> nozzle_target_gcode(const std::string& heater,
                                                                  double celsius) const;
 

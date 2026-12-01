@@ -1,6 +1,6 @@
 # Bondtech INDX Filament Backend
 
-Bondtech INDX is a tool changer built around one **Smart Head** on the gantry and up to ten
+Bondtech INDX is a tool changer built around one **Smart Head** on the gantry and up to 64
 **passive tools** parked in a dock (prestonbrown/helixscreen#1333). A passive tool is a
 nozzle and a filament path, nothing else: the Smart Head carries the only extruder (the DX
 drive), the only heater (an induction coil read by an IR sensor) and a load cell. Each tool
@@ -112,7 +112,7 @@ are all there is. `indx::screen_api()` is the switch, `indx::Op` names the actio
 | Cycle every tool | `test_all_tools` | `confirmed`: the guided flow asked |
 | Heater and fan calibration | `heater_cal`, `fan_cal` | `cmd`, from a plain button with no guided flow of ours: INDX's step may fetch a tool or drive to the purge lane, and its own dialogs say so, run it and offer the save. Only the hint gates them |
 | Speed | `speed` | `cmd` with the mode as INDX names it; the dropdown lists `speed_modes` (race too), and race brings INDX's own question |
-| Nozzle target above 0 | `heat` | `cmd` with `{temp}` rounded to whole degrees (and `{tool}` the mounted tool, should INDX add it), through `AmsBackend::nozzle_target_gcode()`, which `TemperatureController::set_target()` asks before `SET_HEATER_TEMPERATURE`. A target of 0, the bed and any other heater stay `SET_HEATER_TEMPERATURE`, which nothing refuses. A template that cannot be filled sends nothing |
+| Nozzle target above 0 | `heat` | `cmd` with `{temp}` rounded to whole degrees (and `{tool}` the mounted tool, should INDX add it), through `INozzleHeatCommand` (`include/ams_nozzle_heat_command.h`), which `TemperatureController::set_target()` asks before `SET_HEATER_TEMPERATURE`. A target of 0, the bed and any other heater stay `SET_HEATER_TEMPERATURE`, which nothing refuses. A template that cannot be filled sends nothing |
 | Heat gate | `heat` | Its refusal first (for the mounted tool where `tools` names it), then the macro contract's rule (no tool on the head, a no-hotend tool): the hint is silent while INDX does not know the mounted tool |
 | Spool edit | (macro) | `INDX_SET_SPOOL TOOL=<n> ID=<id>` where the macro exists, for any tool, since INDX holds the record |
 
