@@ -2336,8 +2336,6 @@ std::shared_ptr<UpdateChecker::DownloadWorker> UpdateChecker::make_download_work
 void UpdateChecker::do_install(UpdateChecker* checker, const InstallPlan& plan,
                                const std::string& tarball_path, InstallOrigin origin,
                                DownloadWorker* worker) {
-    flog_info("[UpdateChecker] do_install() ENTER: tarball={}", tarball_path);
-
     // On the download worker every report is queued for the main thread
     // through the worker's token; on the main thread it is written at once.
     const auto report = [checker, worker](DownloadStatus status, int progress,
@@ -2354,6 +2352,7 @@ void UpdateChecker::do_install(UpdateChecker* checker, const InstallPlan& plan,
         report(DownloadStatus::Idle, 0, "");
         return;
     }
+    flog_info("[UpdateChecker] do_install() ENTER: tarball={}", tarball_path);
 
     // install.sh stops, reloads and restarts systemd units with the host's own
     // systemctl, and on a dev machine every one of those asks polkit.
