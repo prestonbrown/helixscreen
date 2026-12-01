@@ -23,3 +23,16 @@ the trusted comment `file:manifest.json channel:<channel>`:
 | `stable_manifest.json` + `.minisig` | 99.0.0 | `minisign -S -t "file:manifest.json channel:stable"` |
 
 Regenerate both together with a fresh `channels.pub` when either manifest changes.
+
+A fourth throwaway key, `release.pub`, signs a GitHub release's own manifest
+(`release-manifest.json`, #2237), whose trusted comment names the release's tag and channels:
+
+| File | Signs | Trusted comment |
+|------|-------|-----------------|
+| `release_manifest.minisig` | `release_manifest.json` (v99.0.0, GitHub URLs) | `file:release-manifest.json tag:v99.0.0 channels:stable,beta` |
+| `release_manifest_dev.minisig` | `release_manifest.json` | `file:release-manifest.json tag:v99.0.0 channels:dev` |
+| `release_manifest_other_tag.minisig` | `release_manifest.json` | `file:release-manifest.json tag:v98.0.0 channels:stable,beta` |
+| `release_manifest_v98.minisig` | `release_manifest_v98.json` (a v98.0.0 manifest) | `file:release-manifest.json tag:v99.0.0 channels:stable,beta` |
+
+Each made with `minisign -S -s release.key -m <manifest> -x <sig> -t "<comment>"`. Regenerate all
+four with a fresh `release.pub` when either manifest changes.

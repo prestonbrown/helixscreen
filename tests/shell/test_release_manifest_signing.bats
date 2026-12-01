@@ -479,3 +479,85 @@ if "--installer installer/install.sh" not in gen:
 PY
     [ "$status" -eq 0 ] || fail "$output"
 }
+
+# ------------------------------------------------- the release's own manifest (#2237)
+
+@test "a release's own manifest is signed for its tag and its channels" {
+    command -v minisign >/dev/null || skip "minisign not installed"
+    keypair rel
+    R="$BATS_TEST_TMPDIR/release-manifest.json"
+    echo '{"version":"1.2.3","tag":"v1.2.3","assets":{}}' > "$R"
+    run env HELIX_RELEASE_MINISIGN_KEY="$(cat "$BATS_TEST_TMPDIR/rel.key")" \
+        "$SIGN" --mode publish --pubkey "$BATS_TEST_TMPDIR/rel.pub" \
+        --release-tag v1.2.3 --release-channels "stable beta" "$R"
+    [ "$status" -eq 0 ] || fail "$output"
+    run minisign -V -H -p "$BATS_TEST_TMPDIR/rel.pub" -m "$R" -x "$R.minisig"
+    [ "$status" -eq 0 ] || fail "$output"
+    [[ "$output" == *"Trusted comment: file:release-manifest.json tag:v1.2.3 channels:stable,beta"* ]] ||
+        fail "$output"
+}
+
+@test "a release's own manifest is refused without its tag and channels, and signs nothing" {
+    command -v minisign >/dev/null || skip "minisign not installed"
+    keypair rel
+    R="$BATS_TEST_TMPDIR/release-manifest.json"
+    echo '{"version":"1.2.3","tag":"v1.2.3","assets":{}}' > "$R"
+    for args in "--release-channels stable" "--release-tag v1.2.3" \
+                "--release-tag v1.2.3 --release-channels nightly" \
+                "--release-tag 1.2.3 --release-channels stable"; do
+        # shellcheck disable=SC2086  # $args is a word list on purpose
+        run env HELIX_RELEASE_MINISIGN_KEY="$(cat "$BATS_TEST_TMPDIR/rel.key")" \
+            "$SIGN" --mode publish --pubkey "$BATS_TEST_TMPDIR/rel.pub" $args "$M" "$R"
+        [ "$status" -eq 2 ] || fail "$args: $output"
+        [ ! -e "$R.minisig" ] && [ ! -e "$M.minisig" ] || fail "$args: a signature was left"
+    done
+}
+
+@test "the dev key never signs a release's own manifest" {
+    command -v minisign >/dev/null || skip "minisign not installed"
+    keypair dev
+    R="$BATS_TEST_TMPDIR/release-manifest.json"
+    echo '{"version":"1.3.0-alpha.1","tag":"v1.3.0-alpha.1","assets":{}}' > "$R"
+    run env HELIX_DEV_MINISIGN_KEY="$(cat "$BATS_TEST_TMPDIR/dev.key")" \
+        "$SIGN" --mode publish --key dev --pubkey "$BATS_TEST_TMPDIR/dev.pub" \
+        --release-tag v1.3.0-alpha.1 --release-channels dev "$R"
+    [ "$status" -eq 1 ] || fail "$output"
+    [ ! -e "$R.minisig" ] || fail "a signature was left"
+}
+
+@test "a release-key release signs its GitHub manifest and attaches it before the release is public" {
+    run python3 - "$YML" <<'PY'
+import sys, yaml
+jobs = yaml.safe_load(open(sys.argv[1]))["jobs"]
+bad = []
+up = jobs["upload-r2"]["steps"]
+names = [s.get("name", "") for s in up]
+gen = up[names.index("Generate and sign channel manifests")]
+run = gen["run"]
+i_main = run.find('if [ "$SIGNING_KEY" = main ]')
+i_gen = run.find("--output release-files/release-manifest.json")
+i_sign = run.find("--release-tag \"$RELEASE_TAG\" --release-channels \"$DECLARED_CHANNELS\"")
+if not 0 <= i_main < i_gen < i_sign:
+    bad.append("the GitHub manifest is not generated and signed under the release key")
+if 'releases/download/${RELEASE_TAG}"' not in run or "--installer installer/install.sh" not in run[i_main:]:
+    bad.append("the GitHub manifest does not point at the release's downloads, or lists no install.sh")
+if gen.get("env", {}).get("DECLARED_CHANNELS") != "${{ needs.release.outputs.channels }}":
+    bad.append("the GitHub manifest is not bound to the release's declared channels")
+keep = up[names.index("Keep the GitHub release manifest for publish-release")]
+if keep.get("if") != "needs.release.outputs.signing == 'main'":
+    bad.append("the manifest artifact is not kept for a release-key release")
+pub = jobs["publish-release"]["steps"]
+pnames = [s.get("name", "") for s in pub]
+try:
+    attach = pnames.index("Attach the signed release manifest")
+    publish = pnames.index("Publish the draft")
+except ValueError as e:
+    sys.exit(f"publish-release: missing step: {e}")
+if not attach < publish:
+    bad.append("the release is published before its manifest is attached")
+if "release-manifest.json.minisig" not in pub[attach]["run"]:
+    bad.append("the signature is not attached")
+print("\n".join(bad)); sys.exit(1 if bad else 0)
+PY
+    [ "$status" -eq 0 ] || fail "$output"
+}

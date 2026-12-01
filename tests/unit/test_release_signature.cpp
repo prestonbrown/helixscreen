@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "monocypher-ed25519.h"
-#include "monocypher.h"
+#include "../test_helpers/minisign_test_key.h"
 #include "system/release_signature.h"
 
 #include <array>
@@ -45,69 +44,7 @@ std::string key_line(const std::string& pub) {
     return pub.substr(first + 1, second - first - 1);
 }
 
-std::string b64(const uint8_t* data, size_t len) {
-    static constexpr char kAlphabet[] =
-        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    std::string out;
-    for (size_t i = 0; i < len; i += 3) {
-        const uint32_t n = (uint32_t{data[i]} << 16) |
-                           (i + 1 < len ? uint32_t{data[i + 1]} << 8 : 0) |
-                           (i + 2 < len ? uint32_t{data[i + 2]} : 0);
-        out += kAlphabet[(n >> 18) & 63];
-        out += kAlphabet[(n >> 12) & 63];
-        out += i + 1 < len ? kAlphabet[(n >> 6) & 63] : '=';
-        out += i + 2 < len ? kAlphabet[n & 63] : '=';
-    }
-    return out;
-}
-
-// A throwaway minisign key made in the test from a fixed seed, signing as `minisign -S` does
-// (prehashed, algorithm "ED").
-class TestKey {
-  public:
-    explicit TestKey(uint8_t seed_byte) {
-        std::array<uint8_t, 32> seed{};
-        seed.fill(seed_byte);
-        crypto_ed25519_key_pair(secret_.data(), public_.data(), seed.data());
-        id_.fill(static_cast<uint8_t>(seed_byte ^ 0x5a));
-    }
-
-    // The base64 key line of the .pub file.
-    std::string pub() const {
-        std::vector<uint8_t> raw{'E', 'd'};
-        raw.insert(raw.end(), id_.begin(), id_.end());
-        raw.insert(raw.end(), public_.begin(), public_.end());
-        return b64(raw.data(), raw.size());
-    }
-
-    // The text of the .minisig file over @p message with @p trusted as its trusted comment.
-    std::string sign(const std::string& message, const std::string& trusted) const {
-        std::array<uint8_t, 64> digest{};
-        crypto_blake2b(digest.data(), digest.size(),
-                       reinterpret_cast<const uint8_t*>(message.data()), message.size());
-        std::array<uint8_t, 64> sig{};
-        crypto_ed25519_sign(sig.data(), secret_.data(), digest.data(), digest.size());
-
-        std::vector<uint8_t> sig_line{'E', 'D'};
-        sig_line.insert(sig_line.end(), id_.begin(), id_.end());
-        sig_line.insert(sig_line.end(), sig.begin(), sig.end());
-
-        std::vector<uint8_t> signed_comment(sig.begin(), sig.end());
-        signed_comment.insert(signed_comment.end(), trusted.begin(), trusted.end());
-        std::array<uint8_t, 64> global{};
-        crypto_ed25519_sign(global.data(), secret_.data(), signed_comment.data(),
-                            signed_comment.size());
-
-        return "untrusted comment: signature from a test key\n" +
-               b64(sig_line.data(), sig_line.size()) + "\ntrusted comment: " + trusted + "\n" +
-               b64(global.data(), global.size()) + "\n";
-    }
-
-  private:
-    std::array<uint8_t, 64> secret_{};
-    std::array<uint8_t, 32> public_{};
-    std::array<uint8_t, 8> id_{};
-};
+using TestKey = helix::test::MinisignTestKey;
 
 std::string channel_comment(const std::string& channel) {
     return "file:manifest.json channel:" + channel;
@@ -330,4 +267,64 @@ TEST_CASE("release signature: a manifest signed for one channel is refused on an
                                   ChannelKeys{fixture("test.pub"), ""}) == Verdict::Ok);
     CHECK(verify_channel_manifest(fixture("manifest.json"), fixture("good.minisig"), "stable",
                                   ChannelKeys{fixture("test.pub"), ""}) == Verdict::WrongChannel);
+}
+
+TEST_CASE("release signature: a per-release manifest is bound to its tag and its channels",
+          "[release_signature][2237]") {
+    const TestKey release(1);
+    const std::string release_pub = release.pub();
+    const ChannelKeys keys{release_pub, ""};
+    const std::string manifest = R"({"version":"1.2.0","tag":"v1.2.0","assets":{}})";
+    auto sign = [&](const std::string& comment) { return release.sign(manifest, comment); };
+
+    struct Row {
+        const char* comment;
+        const char* channel;
+        Verdict expected;
+    };
+    const Row rows[] = {
+        {"file:release-manifest.json tag:v1.2.0 channels:stable,beta", "stable", Verdict::Ok},
+        {"file:release-manifest.json tag:v1.2.0 channels:stable,beta", "beta", Verdict::Ok},
+        {"file:release-manifest.json tag:v1.2.0 channels:beta,dev", "dev", Verdict::Ok},
+        {"file:release-manifest.json tag:v1.2.0 channels:stable,beta", "dev",
+         Verdict::WrongChannel},
+        {"file:release-manifest.json tag:v1.2.0 channels:dev", "stable", Verdict::WrongChannel},
+        {"file:release-manifest.json tag:v1.2.0 channels:stablex,beta", "stable",
+         Verdict::WrongChannel},
+        {"file:release-manifest.json tag:v1.2.0 channels:", "stable", Verdict::WrongChannel},
+        {"file:release-manifest.json tag:v1.2.1 channels:stable", "stable", Verdict::WrongRelease},
+        {"file:release-manifest.json tag:v1.2.0-rc.1 channels:stable", "stable",
+         Verdict::WrongRelease},
+        {"file:release-manifest.json tag:v1.2 channels:stable", "stable", Verdict::WrongRelease},
+        {"file:manifest.json channel:stable", "stable", Verdict::WrongRelease},
+        {"file:release-manifest.json channels:stable tag:v1.2.0", "stable", Verdict::WrongRelease},
+    };
+    for (const auto& row : rows) {
+        INFO(row.comment << " on " << row.channel);
+        CHECK(verify_release_manifest(manifest, sign(row.comment), "v1.2.0", row.channel, keys) ==
+              row.expected);
+    }
+    CHECK(verify_release_manifest(manifest,
+                                  sign("file:release-manifest.json tag:v1.2.0 channels:stable"), "",
+                                  "stable", keys) == Verdict::WrongRelease);
+}
+
+TEST_CASE("release signature: a per-release manifest takes the channel manifests' keys",
+          "[release_signature][2237]") {
+    const TestKey release(1);
+    const TestKey dev(2);
+    const std::string release_pub = release.pub();
+    const std::string dev_pub = dev.pub();
+    const ChannelKeys keys{release_pub, dev_pub};
+    const std::string manifest = R"({"version":"1.2.0","tag":"v1.2.0","assets":{}})";
+    const std::string comment = "file:release-manifest.json tag:v1.2.0 channels:stable,beta,dev";
+
+    CHECK(verify_release_manifest(manifest, dev.sign(manifest, comment), "v1.2.0", "stable",
+                                  keys) == Verdict::WrongKey);
+    CHECK(verify_release_manifest(manifest, dev.sign(manifest, comment), "v1.2.0", "beta", keys) ==
+          Verdict::WrongKey);
+    CHECK(verify_release_manifest(manifest, dev.sign(manifest, comment), "v1.2.0", "dev", keys) ==
+          Verdict::Ok);
+    CHECK(verify_release_manifest(manifest + " ", release.sign(manifest, comment), "v1.2.0",
+                                  "stable", keys) == Verdict::BadSignature);
 }

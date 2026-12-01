@@ -459,7 +459,7 @@ The signature's trusted comment must also be exactly `file:manifest.json channel
 
 ### GitHub API Fallback
 
-If the R2 manifest is unreachable (network error, HTTP error, missing manifest), the checker falls back to the GitHub API. A manifest that is served but fails its signature does **not** fall back: the check reports the refusal. A release found through GitHub carries no signature and no hash, so it announces an update but Install refuses it ("Error: Update can't be verified").
+If the R2 manifest is unreachable (network error, HTTP error, missing manifest), the checker falls back to the GitHub API. A manifest that is served but fails its signature does **not** fall back: the check reports the refusal. The API only picks the release: when it is newer than the install, the checker fetches that release's own signed manifest, release-manifest.json and its .minisig, from `https://github.com/prestonbrown/helixscreen/releases/download/<tag>/`, and offers the release as installable only when the signature verifies for that tag and this channel (`helix::verify_github_fallback_release()`; [RELEASE_SIGNING.md](RELEASE_SIGNING.md) § "The GitHub fallback"). Version, download URL and SHA-256 then come from that manifest. A release with no such manifest (published before #2237), or one that fails, announces an update but is refused ("Couldn't reach the release server, so vX can't be verified or installed here").
 
 - **Stable**: `GET /repos/prestonbrown/helixscreen/releases/latest` - parses single release object
 - **Beta**: `GET /repos/prestonbrown/helixscreen/releases` - scans array for first non-draft prerelease, falls back to latest stable

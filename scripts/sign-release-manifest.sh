@@ -1,11 +1,19 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# sign-release-manifest.sh --mode publish|dryrun [--key main|dev] [--pubkey FILE] MANIFEST...
+# sign-release-manifest.sh --mode publish|dryrun [--key main|dev] [--pubkey FILE]
+#                          [--release-tag TAG --release-channels "CHANNEL..."] MANIFEST...
 #
 # Signs each channel manifest with minisign (prehashed) into MANIFEST.minisig and checks the
 # signature before anything is uploaded. The easy installer refuses a release list whose
 # signature does not verify against the release key compiled into it.
+#
+# A manifest named manifest-<channel>.json is signed for that channel
+# (`file:manifest.json channel:<channel>`). One named release-manifest.json is the release's
+# own manifest, published on its GitHub release, and is signed for the tag and the channels
+# the release belongs to (`file:release-manifest.json tag:<TAG> channels:<a>,<b>`), so a client
+# refuses it on another release or another channel; it needs --release-tag and
+# --release-channels.
 #
 #   publish  Signs with the secret key from the environment and verifies against FILE, the
 #            public key the clients compile in. A missing secret, a placeholder FILE or a
@@ -26,16 +34,23 @@
 
 set -euo pipefail
 
-usage() { echo "Usage: $0 --mode publish|dryrun [--key main|dev] [--pubkey FILE] MANIFEST..." >&2; exit 2; }
+usage() {
+    echo "Usage: $0 --mode publish|dryrun [--key main|dev] [--pubkey FILE] [--release-tag TAG --release-channels \"CHANNEL...\"] MANIFEST..." >&2
+    exit 2
+}
 
 MODE=""
 KEY=main
 PUBKEY=""
+RELEASE_TAG=""
+RELEASE_CHANNELS=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --mode) MODE="${2:-}"; shift 2 ;;
         --key) KEY="${2:-}"; shift 2 ;;
         --pubkey) PUBKEY="${2:-}"; shift 2 ;;
+        --release-tag) RELEASE_TAG="${2:-}"; shift 2 ;;
+        --release-channels) RELEASE_CHANNELS="${2:-}"; shift 2 ;;
         --) shift; break ;;
         -*) usage ;;
         *) break ;;
@@ -44,6 +59,37 @@ done
 [[ "$MODE" == publish || "$MODE" == dryrun ]] || usage
 [[ $# -ge 1 ]] || usage
 for m in "$@"; do [[ -f "$m" ]] || { echo "::error::no manifest at $m" >&2; exit 2; }; done
+
+# The trusted comment each manifest is signed with, refused before anything is signed.
+trusted_comment() {
+    local base
+    base=$(basename "$1")
+    case "$base" in
+        manifest-stable.json|manifest-beta.json|manifest-dev.json)
+            base=${base#manifest-}
+            echo "file:manifest.json channel:${base%.json}"
+            ;;
+        release-manifest.json)
+            local list="" ch
+            for ch in $RELEASE_CHANNELS; do
+                case "$ch" in
+                    stable|beta|dev) list="${list:+$list,}$ch" ;;
+                    *) echo "::error::--release-channels names '$ch', not stable, beta or dev" >&2; return 1 ;;
+                esac
+            done
+            if [[ ! "$RELEASE_TAG" =~ ^v[0-9][0-9A-Za-z.-]*$ || -z "$list" ]]; then
+                echo "::error::$1 is a release's own manifest: --release-tag vX.Y.Z and --release-channels are required" >&2
+                return 1
+            fi
+            echo "file:release-manifest.json tag:${RELEASE_TAG} channels:${list}"
+            ;;
+        *)
+            echo "::error::$1 is neither manifest-<channel>.json nor release-manifest.json" >&2
+            return 1
+            ;;
+    esac
+}
+for m in "$@"; do trusted_comment "$m" >/dev/null || exit 2; done
 
 case "$KEY" in
     main)
@@ -104,8 +150,7 @@ for m in "$@"; do
     rm -f "$m.minisig"
     # The signed comment names the file as published (<channel>/manifest.json), not the
     # local manifest-<channel>.json it is signed from.
-    channel=$(basename "$m" .json)
-    trusted="file:manifest.json channel:${channel#manifest-}"
+    trusted=$(trusted_comment "$m")
     if [[ -n "$password" ]]; then
         printf '%s\n' "$password" | minisign -S -s "$seckey" -m "$m" -x "$m.minisig" -t "$trusted" >/dev/null
     else

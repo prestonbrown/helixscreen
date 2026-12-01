@@ -38,6 +38,7 @@
 #include <string>
 #include <string_view>
 #include <thread>
+#include <utility>
 #include <vector>
 
 /**
@@ -129,7 +130,7 @@ class UpdateChecker {
         std::string download_url;  ///< Asset download URL for binary
         std::string release_notes; ///< Body markdown
         std::string published_at;  ///< ISO 8601 timestamp
-        std::string sha256;        ///< SHA-256 from the manifest; empty for a GitHub release
+        std::string sha256; ///< SHA-256 from a signed manifest; empty for a bare GitHub release
         size_t download_bytes = 0; ///< Asset size in bytes (0 if unknown)
         /// True when this release is OLDER than what is installed — the selected
         /// channel is behind, typically right after switching from a faster
@@ -908,13 +909,16 @@ class UpdateChecker {
     /// The beta manifest, or GitHub's newest beta-line release when it cannot be reached.
     bool fetch_beta_line_release(ReleaseInfo& info, std::string& error);
     bool fetch_dev_release(ReleaseInfo& info, std::string& error);
+    /// helix::verify_github_fallback_release() on @p info, a release the GitHub API picked
+    /// for @p channel because its manifest on R2 could not be reached.
+    void verify_github_release(ReleaseInfo& info, std::string_view channel);
     /// Replace a manifest-read release's sparse notes with its CHANGELOG.md entry.
     void add_changelog_notes(ReleaseInfo& info);
 
     /// How fetching a channel manifest ended. Unreachable lets stable and beta fall back to
-    /// GitHub, whose answer can announce a release but never install one (it carries no
-    /// signature); Refused does not: a manifest whose signature fails is reported, not
-    /// papered over with an unverifiable source.
+    /// GitHub, whose answer installs only through the release's own signed manifest
+    /// (verify_github_release()); Refused does not: a manifest whose signature fails is
+    /// reported, not papered over with another source.
     enum class ManifestFetch { Ok, Unreachable, Refused };
 
     // R2 CDN fetch (used as primary source before GitHub fallback)
@@ -1396,6 +1400,41 @@ bool parse_signed_release_manifest(const std::string& json_str, int sig_status,
 /// Whether @p info may be downloaded and installed: it came from a manifest whose signature
 /// verified and carries the SHA-256 the download is checked against.
 bool release_is_verified(const UpdateChecker::ReleaseInfo& info);
+
+/// `https://github.com/prestonbrown/helixscreen/releases/download/<tag>/<file>`, or empty when
+/// @p tag is not `v` plus a version made only of letters, digits, '.' and '-'. The host and
+/// repository are fixed: nothing a GitHub API answer says can move where the file comes from.
+std::string github_release_asset_url(const std::string& tag, std::string_view file);
+
+/**
+ * @brief parse_release_manifest() of a GitHub release's own signed manifest
+ *
+ * The manifest is the `release-manifest.json` asset of release @p tag, its signature the
+ * `.minisig` beside it (@p sig_status, @p sig_body: that fetch's HTTP result). It is used only
+ * when release_signature::verify_release_manifest() accepts it for @p tag on @p channel, both
+ * bodies are within the size limits, and the manifest's own tag and version are @p tag's.
+ * Otherwise false with @p error set and @p info untouched. docs/devel/RELEASE_SIGNING.md.
+ */
+bool parse_signed_github_release_manifest(const std::string& json_str, int sig_status,
+                                          const std::string& sig_body, const std::string& tag,
+                                          std::string_view channel,
+                                          const helix::release_signature::ChannelKeys& keys,
+                                          UpdateChecker::ReleaseInfo& info, std::string& error,
+                                          const std::vector<std::string>& asset_keys);
+
+/// A GET returning {status, body}; status 0 when the request failed.
+using HttpGet = std::function<std::pair<int, std::string>(const std::string& url)>;
+
+/// What a stable or beta check falls back to when the channel manifest is unreachable:
+/// @p api_release, the release the GitHub API picked, replaced by the release its signed
+/// `release-manifest.json` describes (verified, with that manifest's GitHub URLs and SHA-256)
+/// when parse_signed_github_release_manifest() accepts it for @p channel. Only a release newer
+/// than @p installed is looked up. A missing or refused manifest returns @p api_release,
+/// which check_refusal() refuses as Unverified.
+UpdateChecker::ReleaseInfo verify_github_fallback_release(
+    const UpdateChecker::ReleaseInfo& api_release, const std::string& installed,
+    std::string_view channel, const HttpGet& get, const helix::release_signature::ChannelKeys& keys,
+    const std::vector<std::string>& asset_keys);
 
 /// True when @p info carries a download under one of @p asset_keys, or the build has
 /// no asset keys at all (an Android APK updates outside the release assets). A release

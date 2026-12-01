@@ -165,31 +165,73 @@ Verdict verify(std::string_view message, std::string_view minisig, std::string_v
 
 namespace {
 
-// Whether the trusted comment of @p minisig, a signature verify() accepted, is exactly
-// `file:manifest.json channel:<channel>`, the comment every channel manifest is signed with.
-bool trusted_comment_names_channel(std::string_view minisig, std::string_view channel) {
+// The trusted comment of @p minisig, a signature verify() accepted.
+std::string_view trusted_comment(std::string_view minisig) {
     const auto lines = split_lines(trim(minisig));
     if (lines.size() != 4)
-        return false;
-    const std::string_view comment = lines[2].substr(kTrustedPrefix.size());
+        return {};
+    return lines[2].substr(kTrustedPrefix.size());
+}
+
+// Whether the trusted comment of @p minisig is exactly `file:manifest.json channel:<channel>`,
+// the comment every channel manifest is signed with.
+bool trusted_comment_names_channel(std::string_view minisig, std::string_view channel) {
+    const std::string_view comment = trusted_comment(minisig);
     constexpr std::string_view kExpectedPrefix = "file:manifest.json channel:";
     return starts_with(comment, kExpectedPrefix) &&
            comment.substr(kExpectedPrefix.size()) == channel;
 }
 
-} // namespace
+// Whether the comma-separated @p list names @p channel as one whole entry.
+bool channel_list_names(std::string_view list, std::string_view channel) {
+    while (true) {
+        const size_t comma = list.find(',');
+        if (list.substr(0, comma) == channel)
+            return true;
+        if (comma == std::string_view::npos)
+            return false;
+        list.remove_prefix(comma + 1);
+    }
+}
 
-Verdict verify_channel_manifest(std::string_view message, std::string_view minisig,
-                                std::string_view channel, const ChannelKeys& keys) {
+// verify() by keys.release, or by keys.dev when @p channel is the dev channel.
+Verdict verify_for_channel(std::string_view message, std::string_view minisig,
+                           std::string_view channel, const ChannelKeys& keys) {
     Verdict verdict = verify(message, minisig, keys.release);
     if (verdict == Verdict::WrongKey && channel == kDevChannel && !keys.dev.empty()) {
         verdict = verify(message, minisig, keys.dev);
         if (verdict == Verdict::MalformedKey)
             verdict = Verdict::MalformedDevKey;
     }
+    return verdict;
+}
+
+} // namespace
+
+Verdict verify_channel_manifest(std::string_view message, std::string_view minisig,
+                                std::string_view channel, const ChannelKeys& keys) {
+    const Verdict verdict = verify_for_channel(message, minisig, channel, keys);
     if (verdict != Verdict::Ok)
         return verdict;
     return trusted_comment_names_channel(minisig, channel) ? Verdict::Ok : Verdict::WrongChannel;
+}
+
+Verdict verify_release_manifest(std::string_view message, std::string_view minisig,
+                                std::string_view tag, std::string_view channel,
+                                const ChannelKeys& keys) {
+    const Verdict verdict = verify_for_channel(message, minisig, channel, keys);
+    if (verdict != Verdict::Ok)
+        return verdict;
+    std::string_view comment = trusted_comment(minisig);
+    constexpr std::string_view kFilePrefix = "file:release-manifest.json tag:";
+    constexpr std::string_view kChannelsField = " channels:";
+    if (tag.empty() || !starts_with(comment, kFilePrefix))
+        return Verdict::WrongRelease;
+    comment.remove_prefix(kFilePrefix.size());
+    if (!starts_with(comment, tag) || !starts_with(comment.substr(tag.size()), kChannelsField))
+        return Verdict::WrongRelease;
+    comment.remove_prefix(tag.size() + kChannelsField.size());
+    return channel_list_names(comment, channel) ? Verdict::Ok : Verdict::WrongChannel;
 }
 
 const char* describe(Verdict v) {
@@ -210,6 +252,8 @@ const char* describe(Verdict v) {
         return "the signature does not match the manifest";
     case Verdict::WrongChannel:
         return "the signature was made for another channel";
+    case Verdict::WrongRelease:
+        return "the signature was made for another release";
     }
     return "unknown signature verdict";
 }

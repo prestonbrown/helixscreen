@@ -108,6 +108,15 @@ constexpr const char* kGithubApiUrl =
 constexpr const char* kGithubReleasesUrl =
     "https://api.github.com/repos/prestonbrown/helixscreen/releases";
 
+/// Where a GitHub release's assets download from: `<prefix><tag>/<file>`.
+constexpr const char* kGithubDownloadPrefix =
+    "https://github.com/prestonbrown/helixscreen/releases/download/";
+
+/// The largest per-release manifest and signature a GitHub-fallback check reads, the limits
+/// helix-verify holds a channel manifest and install.sh a signature to.
+constexpr size_t kMaxReleaseManifestBytes = 4u << 20;
+constexpr size_t kMaxReleaseSignatureBytes = 1024;
+
 constexpr int kHttpTimeoutSeconds = 30;
 
 /// Where the "Update Rolled Back" notice waits until it has been seen.
@@ -763,7 +772,8 @@ CheckRefusal check_refusal(const UpdateChecker::ReleaseInfo& info,
     if (!release_has_build_for(info, asset_keys))
         return CheckRefusal::NoBuild;
     // start_download() refuses what release_is_verified() refuses, so it is never offered:
-    // the GitHub fallback can name a version, never make it installable. A build with no
+    // a GitHub-fallback release whose own signed manifest did not verify can name a version,
+    // never make it installable. A build with no
     // asset keys installs outside the release assets and has no hash to check, so for it
     // the signature alone decides.
     const bool verified = asset_keys.empty() ? info.signature_verified : release_is_verified(info);
@@ -905,6 +915,86 @@ bool parse_signed_release_manifest(const std::string& json_str, int sig_status,
 
 bool release_is_verified(const UpdateChecker::ReleaseInfo& info) {
     return info.signature_verified && !info.sha256.empty();
+}
+
+std::string github_release_asset_url(const std::string& tag, std::string_view file) {
+    // The tag lands in a URL path, so it is held to what a release tag is made of.
+    if (tag.size() < 2 || tag[0] != 'v' || !version::parse_version(tag.substr(1)))
+        return "";
+    for (const char c : tag) {
+        if (!std::isalnum(static_cast<unsigned char>(c)) && c != '.' && c != '-')
+            return "";
+    }
+    return std::string(kGithubDownloadPrefix) + tag + "/" + std::string(file);
+}
+
+bool parse_signed_github_release_manifest(const std::string& json_str, int sig_status,
+                                          const std::string& sig_body, const std::string& tag,
+                                          std::string_view channel,
+                                          const release_signature::ChannelKeys& keys,
+                                          UpdateChecker::ReleaseInfo& info, std::string& error,
+                                          const std::vector<std::string>& asset_keys) {
+    if (sig_status != 200) {
+        error = sig_status == 0 ? "could not fetch the release manifest signature"
+                                : "release manifest is not signed (signature HTTP " +
+                                      std::to_string(sig_status) + ")";
+        return false;
+    }
+    if (json_str.size() > kMaxReleaseManifestBytes || sig_body.size() > kMaxReleaseSignatureBytes) {
+        error = "release manifest or signature is too large";
+        return false;
+    }
+    const auto verdict =
+        release_signature::verify_release_manifest(json_str, sig_body, tag, channel, keys);
+    if (verdict != release_signature::Verdict::Ok) {
+        error = std::string("release manifest signature refused: ") +
+                release_signature::describe(verdict);
+        return false;
+    }
+    UpdateChecker::ReleaseInfo parsed;
+    if (!parse_release_manifest(json_str, parsed, error, asset_keys))
+        return false;
+    // The signature names the tag; the manifest it covers must describe that same release.
+    if (parsed.tag_name != tag || parsed.version != strip_version_prefix(tag)) {
+        error = "release manifest describes " + parsed.tag_name + ", not " + tag;
+        return false;
+    }
+    parsed.signature_verified = true;
+    info = std::move(parsed);
+    return true;
+}
+
+UpdateChecker::ReleaseInfo
+verify_github_fallback_release(const UpdateChecker::ReleaseInfo& api_release,
+                               const std::string& installed, std::string_view channel,
+                               const HttpGet& get, const release_signature::ChannelKeys& keys,
+                               const std::vector<std::string>& asset_keys) {
+    // Every release keeps its signed manifest, so a source steering the fallback could pick
+    // any past one; only a forward move is vouched for.
+    if (compare_channel_version(installed, api_release.version) != ChannelVersionRelation::Newer)
+        return api_release;
+    const std::string manifest_url =
+        github_release_asset_url(api_release.tag_name, release_signature::kReleaseManifestFile);
+    if (manifest_url.empty()) {
+        spdlog::warn("[UpdateChecker] GitHub tag '{}' is not a release tag", api_release.tag_name);
+        return api_release;
+    }
+    const auto [status, body] = get(manifest_url);
+    if (status != 200) {
+        spdlog::warn("[UpdateChecker] {} has no {} (HTTP {})", api_release.tag_name,
+                     release_signature::kReleaseManifestFile, status);
+        return api_release;
+    }
+    const auto [sig_status, sig_body] = get(manifest_url + ".minisig");
+    UpdateChecker::ReleaseInfo verified;
+    std::string error;
+    if (!parse_signed_github_release_manifest(body, sig_status, sig_body, api_release.tag_name,
+                                              channel, keys, verified, error, asset_keys)) {
+        spdlog::error("[UpdateChecker] {} refused: {}", manifest_url, error);
+        return api_release;
+    }
+    spdlog::info("[UpdateChecker] {} signature verified for {}", manifest_url, channel);
+    return verified;
 }
 } // namespace helix
 
@@ -4601,7 +4691,10 @@ bool UpdateChecker::fetch_stable_release(ReleaseInfo& info, std::string& error) 
         return false;
     }
 
-    return helix::parse_github_release(body, info, error);
+    if (!helix::parse_github_release(body, info, error))
+        return false;
+    verify_github_release(info, "stable");
+    return true;
 }
 
 bool UpdateChecker::fetch_beta_release(ReleaseInfo& info, std::string& error) {
@@ -4675,7 +4768,20 @@ bool UpdateChecker::fetch_beta_line_release(ReleaseInfo& info, std::string& erro
     if (!helix::parse_github_beta_release(body, info, error, this_build_release_asset_keys()))
         return false;
     spdlog::debug("[UpdateChecker] Beta: GitHub offers {}", info.tag_name);
+    verify_github_release(info, "beta");
     return true;
+}
+
+void UpdateChecker::verify_github_release(ReleaseInfo& info, std::string_view channel) {
+    const helix::release_signature::ChannelKeys keys{cached_release_pubkey_, cached_dev_pubkey_};
+    const helix::HttpGet get = [this](const std::string& url) -> std::pair<int, std::string> {
+        if (cancelled_)
+            return {0, ""};
+        spdlog::debug("[UpdateChecker] Requesting: {}", url);
+        return do_http_get(url);
+    };
+    info = helix::verify_github_fallback_release(info, HELIX_VERSION, channel, get, keys,
+                                                 this_build_release_asset_keys());
 }
 
 bool UpdateChecker::fetch_dev_release(ReleaseInfo& info, std::string& error) {
