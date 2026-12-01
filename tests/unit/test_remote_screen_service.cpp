@@ -977,3 +977,17 @@ TEST_CASE_METHOD(RemoteScreenFixture,
     CHECK(svc.answer_web_setup(SetupRoute::Unlock, R"({"pin":"2468"})", token).status == 200);
     CHECK(svc.answer_web_setup(SetupRoute::GetLayout, "", token).status == 200);
 }
+
+TEST_CASE_METHOD(RemoteScreenFixture, "service: a started server answers the Settings routes",
+                 "[remote_screen][web_setup][web_settings]") {
+    auto& svc = RemoteScreenService::instance();
+    const std::string token = std::string(32, 'c');
+    Config::get_instance()->set<nlohmann::json>("/remote_screen/paired_tokens",
+                                                nlohmann::json::array({token}));
+    svc.init(nullptr);
+    RemoteScreenSettingsManager::instance().set_enabled(true);
+    REQUIRE(svc.running());
+
+    CHECK(svc.answer_web_setup(SetupRoute::GetSettings, "", token).status == 200);
+    CHECK(svc.answer_web_setup(SetupRoute::GetLayout, "", token).status == 200);
+}

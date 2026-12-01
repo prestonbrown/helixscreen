@@ -674,6 +674,48 @@ TEST_CASE("stream: an open stream keeps wants_frames true past kViewerIdleMs",
     client.join();
 }
 
+// [slow]: it waits real time, several encode intervals, for the encoder to stop.
+TEST_CASE("stream: the encoder stops once its only stream closes", "[remote_screen][http][slow]") {
+    auto store = std::make_shared<ScreenFrameStore>();
+    std::atomic<int> encoder_passes{0};
+    ScreenServerHooks hooks;
+    hooks.request_full_redraw = [] {};
+    // The encoding thread asks this once per pass, and nothing else does.
+    hooks.is_printing = [&encoder_passes] {
+        encoder_passes.fetch_add(1);
+        return false;
+    };
+    ScreenHttpServer server(store, hooks);
+    ScreenServerConfig cfg;
+    cfg.bind_host = "127.0.0.1";
+    cfg.port = 0;
+    REQUIRE(server.start(cfg));
+    std::atomic<bool> stop_feeding{false};
+    std::thread feeder([&] {
+        int shade = 0;
+        while (!stop_feeding.load()) {
+            Frame frame(16, 16);
+            std::fill(frame.px.begin(), frame.px.end(), static_cast<uint8_t>(shade++ * 40));
+            store->on_frame(frame.f);
+            std::this_thread::sleep_for(20ms);
+        }
+    });
+
+    const std::string raw = read_stream(server.port(), 2, 3s);
+    // The closed client is found on the next frame the loop delivers.
+    std::this_thread::sleep_for(600ms);
+    const int before = encoder_passes.load();
+    std::this_thread::sleep_for(600ms);
+    const int after = encoder_passes.load();
+    stop_feeding = true;
+    feeder.join();
+    server.stop();
+
+    REQUIRE_FALSE(raw.empty());
+    CHECK(before > 0);
+    CHECK(after == before);
+}
+
 // ---------------------------------------------------------------------------
 // Who counts as a viewer
 // ---------------------------------------------------------------------------
