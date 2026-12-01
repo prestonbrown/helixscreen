@@ -567,6 +567,19 @@ inline bool reject_non_finite(std::initializer_list<double> values, const char* 
     return false; // All finite, continue
 }
 
+/**
+ * @brief The one gate every heater target passes: finite, and inside @p heater's limits
+ *
+ * MoonrakerAPI::set_temperature() and TemperatureController (for targets it
+ * sends by another route) both ask it, so no route skips the limits.
+ *
+ * @return true when the target is refused (reported through @p on_error, or a
+ *         toast without one); the caller sends nothing
+ */
+bool reject_unsafe_temperature(double temperature, const SafetyLimits& limits,
+                               const std::string& heater, const char* method,
+                               const ErrorCallback& on_error);
+
 // ============================================================================
 // ERROR REPORTING HELPERS
 // ============================================================================

@@ -2,8 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "core/error_reporting.h"
+#include "core/temperature_units.h"
 #include "moonraker_api.h"
 #include "moonraker_api_internal.h"
+
+#include <spdlog/fmt/fmt.h>
 
 #include <algorithm>
 
@@ -16,6 +19,28 @@ void helix::report_validation_error(
         return;
     }
     NOTIFY_ERROR("{}", user_message);
+}
+
+bool moonraker_internal::reject_unsafe_temperature(double temperature, const SafetyLimits& limits,
+                                                   const std::string& heater, const char* method,
+                                                   const ErrorCallback& on_error) {
+    if (reject_non_finite({temperature}, method, on_error)) {
+        return true;
+    }
+    if (is_safe_temperature(temperature, limits, heater)) {
+        return false;
+    }
+    report_validation_error(
+        on_error, method,
+        "Temperature " + std::to_string(static_cast<int>(temperature)) +
+            "°C exceeds safety limits (" +
+            std::to_string(static_cast<int>(limits.min_temperature_celsius)) + "-" +
+            std::to_string(static_cast<int>(limits.max_temp_for(heater))) + "°C)",
+        fmt::format("Temperature {} is out of range. Valid: {} to {}.",
+                    helix::units::format_display_temp(temperature),
+                    helix::units::format_display_temp(limits.min_temperature_celsius),
+                    helix::units::format_display_temp(limits.max_temp_for(heater))));
+    return true;
 }
 
 bool helix::IMoonrakerAPI::is_safe_gcode_param(const std::string& str) {

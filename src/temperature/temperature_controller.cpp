@@ -12,6 +12,7 @@
 #include "json_utils.h"
 #include "klipper_extruder_naming.h"
 #include "lvgl.h"
+#include "moonraker_validation.h"
 #include "printer_state.h"
 #include "spdlog/spdlog.h"
 #include "spool_latch_gate.h"
@@ -256,6 +257,21 @@ void TemperatureController::set_target(const std::string& klipper_name, double c
             // {requested}°C" toast that contradicts the temp we actually held.
             opts.on_success = nullptr;
         }
+    }
+    // The heater's limits, ahead of every route a target can take: the plain
+    // heater command, a filament system's own heat line, the chamber's direct
+    // route.
+    const moonraker_internal::ErrorCallback refused = [opts](const MoonrakerError& err) {
+        if (opts.on_error) {
+            opts.on_error(err);
+        }
+        if (opts.toast) {
+            helix::notify_error_tr(TR_NOOP("Failed to set temperature: {}"), err);
+        }
+    };
+    if (moonraker_internal::reject_unsafe_temperature(celsius, api_->get_safety_limits(),
+                                                      klipper_name, "set_target", refused)) {
+        return;
     }
     if (celsius > 0 && helix::is_extruder_name(klipper_name)) {
         // A direct heater target bypasses any M104 guard the printer's own
