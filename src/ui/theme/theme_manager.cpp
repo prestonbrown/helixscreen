@@ -278,12 +278,15 @@ void theme_manager_init(lv_display_t* display, bool use_dark_mode_param) {
     // the theme still initialized, needs nothing re-registered. theme_manager_
     // apply_theme() owns mode changes and theme_manager_refresh_*() owns
     // republishing, and theme_manager_deinit() clears theme_subject_initialized,
-    // so every path that actually changes the state re-runs.
+    // so every path that actually changes the state re-runs. A theme is applied
+    // too: the skip below resyncs the palette manager from the active theme,
+    // and with nothing applied that publishes empty palettes.
     const int32_t h_res = display ? lv_display_get_horizontal_resolution(display) : 0;
     const int32_t v_res = display ? lv_display_get_vertical_resolution(display) : 0;
     if (runtime().fully_initialized && runtime().display == display &&
         use_dark_mode_param == runtime().dark && h_res == runtime().init_h_res &&
-        v_res == runtime().init_v_res && subjects().changed.is_live()) {
+        v_res == runtime().init_v_res && subjects().changed.is_live() &&
+        helix::active_theme().is_valid()) {
         // The registration pass can stay skipped, but two pieces of mutable
         // state still have to come back in line, because this call is the
         // boundary that restores them.

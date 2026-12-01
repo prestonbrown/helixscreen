@@ -50,6 +50,18 @@ class HomePanel : public PanelBase {
         return subjects_.get_subjects_lifetime();
     }
     void setup(lv_obj_t* panel, lv_obj_t* parent_screen) override;
+    /// True while a built home widget has an overlay of its own open
+    /// (PanelWidget::has_overlay_open), which a rebuild would tear down.
+    bool widget_overlay_open() const;
+    /// True while rebuilding home would close something the user has open: a
+    /// modal, a context menu or picker, or a home widget's own overlay. A home
+    /// widget closes what it opened in detach(), so a layout applied from outside
+    /// the screen waits for this to clear rather than shutting a dialog under the
+    /// user.
+    bool rebuild_would_close_ui() const;
+    /// The shown page's widget grid content box, in screen pixels; false with
+    /// no page built.
+    bool grid_content_area(lv_area_t& out) const;
     /// Complete the parts of setup that depend on the widget config / AMS
     /// detection state. Called after the first-run wizard finishes (so Moonraker
     /// has had a chance to report ams_slot_count), or immediately after setup
@@ -209,6 +221,11 @@ class HomePanel : public PanelBase {
     /// the config pages. A live edit session forgets its scope first, since the
     /// teardown deletes it.
     void rebuild_carousel(int shown);
+    /// Rebuild the carousel when the config's page count no longer matches it
+    /// (a layout applied, reset or copied from outside edit mode), keeping the
+    /// shown page when it still exists. True when it rebuilt; the rebuild
+    /// populates every page.
+    bool rebuild_carousel_for_page_count();
     /// Release everything build_carousel() created: the page widgets and page
     /// lists, the page observer, the carousel_host children (async-deleted),
     /// the object pointers into them and the page subject. carousel_host_ stays.

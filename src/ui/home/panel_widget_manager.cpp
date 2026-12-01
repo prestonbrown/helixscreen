@@ -394,6 +394,14 @@ bool PanelWidgetManager::refuse_layout_edit() {
     return true;
 }
 
+bool widget_hardware_gated(const PanelWidgetDef& def) {
+    if (!def.hardware_gate_subject) {
+        return false;
+    }
+    lv_subject_t* gate = lv_xml_get_subject(nullptr, def.hardware_gate_subject);
+    return gate && lv_subject_get_int(gate) == 0;
+}
+
 void PanelWidgetManager::notify_config_changed(const std::string& panel_id) {
     // Invalidate the cached PanelWidgetConfig so the next access reloads from disk.
     // Callers that mutate panel_widgets/<panel_id> directly via Config (rather
@@ -440,15 +448,8 @@ struct WidgetSlot {
 // badged, with no PanelWidget attached. Gates are checked here instead of via
 // XML bind_flag_if_eq to avoid orphaned dividers.
 const char* gate_hint_if_gated(const PanelWidgetDef* def, bool& gated) {
-    gated = false;
-    if (def && def->hardware_gate_subject) {
-        lv_subject_t* gate = lv_xml_get_subject(nullptr, def->hardware_gate_subject);
-        if (gate && lv_subject_get_int(gate) == 0) {
-            gated = true;
-            return def->hardware_gate_hint;
-        }
-    }
-    return nullptr;
+    gated = def && widget_hardware_gated(*def);
+    return gated ? def->hardware_gate_hint : nullptr;
 }
 
 std::string visible_id(const std::string& widget_id, bool gated) {

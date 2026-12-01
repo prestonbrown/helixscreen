@@ -5,6 +5,7 @@
 
 #include "ui_callback_helpers.h"
 #include "ui_carousel.h"
+#include "ui_context_menu.h"
 #include "ui_drag_surface.h"
 #include "ui_event_safety.h"
 #include "ui_fonts.h"
@@ -875,6 +876,34 @@ void HomePanel::populate_widgets(bool force) {
     update_populated_pages_subject();
 }
 
+bool HomePanel::widget_overlay_open() const {
+    for (const auto& page : pages_) {
+        for (const auto& w : page.widgets) {
+            if (w && w->has_overlay_open()) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+bool HomePanel::grid_content_area(lv_area_t& out) const {
+    if (active_page_index_ < 0 || active_page_index_ >= static_cast<int>(pages_.size())) {
+        return false;
+    }
+    lv_obj_t* container = pages_[static_cast<size_t>(active_page_index_)].container;
+    if (!container) {
+        return false;
+    }
+    lv_obj_get_content_coords(container, &out);
+    return true;
+}
+
+bool HomePanel::rebuild_would_close_ui() const {
+    return !ModalStack::instance().empty() || helix::ui::ContextMenu::active() ||
+           widget_overlay_open();
+}
+
 void HomePanel::setup_widget_gate_observers() {
     auto& mgr = helix::PanelWidgetManager::instance();
     // Gate observer rebuilds are the only path that benefits from the
@@ -888,15 +917,10 @@ void HomePanel::setup_widget_gate_observers() {
             spdlog::debug("[{}] Skipping gate rebuild during edit mode", get_name());
             return;
         }
-        // Skip if any widget on any page has a fullscreen overlay open
-        for (const auto& page : pages_) {
-            for (const auto& w : page.widgets) {
-                if (w && w->has_overlay_open()) {
-                    spdlog::debug("[{}] Skipping gate rebuild while widget '{}' has overlay open",
-                                  get_name(), w->id());
-                    return;
-                }
-            }
+        if (widget_overlay_open()) {
+            spdlog::debug("[{}] Skipping gate rebuild while a widget has its overlay open",
+                          get_name());
+            return;
         }
         // A live default rearranged by this change can keep the same widget
         // list, which the unforced path would read as nothing to do.
@@ -956,10 +980,29 @@ void HomePanel::register_config_rebuild_callback() {
             config_rebuild_deferred_ = true;
             return;
         }
+        if (rebuild_carousel_for_page_count()) {
+            return;
+        }
         if (!reseat_widgets()) {
             populate_widgets();
         }
     });
+}
+
+bool HomePanel::rebuild_carousel_for_page_count() {
+    const auto& config = helix::PanelWidgetManager::instance().get_widget_config("home");
+    const size_t page_count = config.page_count();
+    if (!carousel_host_ || page_count == pages_.size()) {
+        return false;
+    }
+    const int shown =
+        active_page_index_ >= 0 && static_cast<size_t>(active_page_index_) < page_count
+            ? active_page_index_
+            : static_cast<int>(config.main_page_index());
+    spdlog::debug("[{}] Config now has {} page(s), the carousel {}; rebuilding it", get_name(),
+                  page_count, pages_.size());
+    rebuild_carousel(shown);
+    return true;
 }
 
 void HomePanel::wire_grid_edit_page_callbacks() {
@@ -1295,7 +1338,7 @@ void HomePanel::exit_grid_edit_mode() {
     // every page, a gate change only the pages whose widget list it changed.
     const bool force = std::exchange(config_rebuild_deferred_, false);
     helix::ui::run_next_tick(lifetime_.token(), [this, force]() {
-        if (!grid_edit_mode_.is_active()) {
+        if (!grid_edit_mode_.is_active() && !rebuild_carousel_for_page_count()) {
             populate_widgets(force);
         }
     });

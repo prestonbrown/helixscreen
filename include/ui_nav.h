@@ -98,6 +98,10 @@ void shutdown();
 /// True when @p panel is the topmost stack entry, so go_back() would pop it.
 bool is_on_top(lv_obj_t* panel);
 
+/// A screen freed a large working set without closing: release freed heap as closes do
+/// (NavigationManager::request_heap_trim()).
+void request_heap_trim();
+
 /// True when @p panel is anywhere in the overlay stack.
 bool is_in_stack(lv_obj_t* panel);
 
@@ -124,5 +128,9 @@ bool main_panel_covered();
 
 /// Open or close the printer switch menu under the navbar's printer badge.
 void toggle_printer_menu();
+
+/// Width in pixels of the navbar when it is a visible column beside the panels; 0
+/// when it is hidden, along the bottom (portrait), or not built yet.
+int side_navbar_width();
 
 } // namespace helix::nav

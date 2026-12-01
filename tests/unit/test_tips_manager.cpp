@@ -146,6 +146,7 @@ TEST_CASE_METHOD(TipsManagerTestFixture, "TipsManager: init() loads valid JSON f
 TEST_CASE_METHOD(TipsManagerTestFixture, "TipsManager: init() fails on missing file",
                  "[ui][init]") {
     TipsManager* mgr = TipsManager::get_instance();
+    // FIXED_TMP_OK: read-only input: the file does not exist
     bool result = mgr->init("/tmp/nonexistent_tips.json");
 
     REQUIRE(result == false);

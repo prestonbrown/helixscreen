@@ -90,7 +90,7 @@ bool strip_screen_scoped(nlohmann::json& pages_payload) {
     return true;
 }
 
-std::optional<ParsedLayout> parse_payload(const nlohmann::json& value) {
+std::optional<ParsedLayout> parse_payload(const nlohmann::json& value, bool keep_screen_scoped) {
     if (!value.is_object() || json_util::safe_int(value, "schema", 0) != kSchema) {
         return std::nullopt;
     }
@@ -107,7 +107,7 @@ std::optional<ParsedLayout> parse_payload(const nlohmann::json& value) {
     parsed.pages_payload["pages"] = *pages;
     parsed.pages_payload["main_page_index"] = json_util::safe_int(value, "main_page_index", 0);
 
-    if (!strip_screen_scoped(parsed.pages_payload)) {
+    if (!keep_screen_scoped && !strip_screen_scoped(parsed.pages_payload)) {
         return std::nullopt;
     }
     return parsed;

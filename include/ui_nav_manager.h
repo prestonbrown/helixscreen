@@ -52,6 +52,14 @@ class NavigationManager {
     friend class NavigationManagerTestAccess;
 
   public:
+    /// Release what closed overlays leave behind once closes settle,
+    /// kHeapTrimSettleMs after the last close: the XML component definitions no
+    /// live widget uses (unregister_idle_xml_components(), where
+    /// kReleaseClosedUi), then the freed heap, returned to the OS on a worker at
+    /// most once per kHeapTrimMinIntervalMs where the libc has malloc_trim().
+    /// Also for a screen that frees a large working set without closing.
+    void request_heap_trim();
+
     /**
      * @brief Get singleton instance
      * @return Reference to the NavigationManager singleton
@@ -123,6 +131,11 @@ class NavigationManager {
     /// to clear it and back to its slot after; under a portrait bottom navbar the
     /// keyboard covers it.
     void set_navbar_estop_keyboard_top(int32_t top);
+
+    /// The navigation bar wire_events() was given, or nullptr before then.
+    [[nodiscard]] lv_obj_t* navbar() const {
+        return navbar_widget_;
+    }
 
     /// The E-stop kept over the navbar's nav_estop_slot, or nullptr.
     [[nodiscard]] lv_obj_t* navbar_estop() const {
@@ -681,12 +694,6 @@ class NavigationManager {
     // Tear down what an overlay leaving the stack owns: its nested-overlay
     // backdrop is deleted and its close callback runs, both on the next tick.
     void retire_overlay(lv_obj_t* overlay);
-    /// Release what closed overlays leave behind once closes settle,
-    /// kHeapTrimSettleMs after the last close: the XML component definitions no
-    /// live widget uses (unregister_idle_xml_components(), where
-    /// kReleaseClosedUi), then the freed heap, returned to the OS on a worker at
-    /// most once per kHeapTrimMinIntervalMs where the libc has malloc_trim().
-    void request_heap_trim();
     /// Arm the settle timer; a trim not yet due re-arms it without a new release.
     void schedule_heap_trim();
 

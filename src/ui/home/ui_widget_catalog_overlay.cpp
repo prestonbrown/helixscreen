@@ -349,20 +349,6 @@ lv_obj_t* WidgetCatalogOverlay::create_row(lv_obj_t* parent, const char* name, c
     return row;
 }
 
-/// True when this widget's hardware gate subject exists and reads 0.
-///
-/// A def with no gate subject is never gated. A gate subject that is not
-/// registered yet also reads as available: the subjects come up with the panel,
-/// and treating "not yet known" as missing hardware would grey out half the
-/// catalog during startup.
-static bool is_hardware_gated(const PanelWidgetDef& def) {
-    if (!def.hardware_gate_subject) {
-        return false;
-    }
-    lv_subject_t* gate = lv_xml_get_subject(nullptr, def.hardware_gate_subject);
-    return gate && lv_subject_get_int(gate) == 0;
-}
-
 /// Appends " (<reason>)" to a gated widget's catalog name.
 static std::string with_gate_hint(const char* display_name, const PanelWidgetDef& def) {
     std::string name(display_name);
@@ -399,7 +385,7 @@ static std::vector<const PanelWidgetDef*> all_widget_def_ptrs() {
 static std::vector<const PanelWidgetDef*> available_in_category(WidgetCategory category) {
     std::vector<const PanelWidgetDef*> out;
     for (const auto& def : get_all_widget_defs()) {
-        if (def.category == category && !is_hardware_gated(def)) {
+        if (def.category == category && !helix::widget_hardware_gated(def)) {
             out.push_back(&def);
         }
     }
@@ -411,7 +397,7 @@ static std::vector<const PanelWidgetDef*> available_in_category(WidgetCategory c
 static std::vector<const PanelWidgetDef*> gated_widget_defs() {
     std::vector<const PanelWidgetDef*> out;
     for (const auto& def : get_all_widget_defs()) {
-        if (is_hardware_gated(def)) {
+        if (helix::widget_hardware_gated(def)) {
             out.push_back(&def);
         }
     }
@@ -437,7 +423,7 @@ static std::vector<DefRowIdentity> def_row_snapshot() {
     for (const auto& def : defs) {
         out.push_back({def.id, def.display_name ? def.display_name : "", def.icon ? def.icon : "",
                        def.description ? def.description : "", def.colspan, def.rowspan,
-                       is_hardware_gated(def)});
+                       helix::widget_hardware_gated(def)});
     }
     return out;
 }
@@ -671,7 +657,7 @@ lv_obj_t* WidgetCatalogOverlay::create_widget_row(
     // are both: power_device and thermistor. Skipping the gate check let you
     // add a Power tile on a printer with no Moonraker power device, which then
     // rendered as a dead control.
-    bool hardware_gated = is_hardware_gated(def);
+    bool hardware_gated = helix::widget_hardware_gated(def);
 
     // Single-instance widget: is_placed(), not is_enabled() — a widget enabled
     // at (-1,-1) is on no grid, and the catalog is the only surface that can

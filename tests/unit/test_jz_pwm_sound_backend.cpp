@@ -405,6 +405,7 @@ TEST_CASE("backend: uninitialized backend drops steps without spawning", "[sound
     }
     // No fx-pwm resolved: publishing a full 4-voice step must not crash
     // and must not write the words file.
+    // FIXED_TMP_OK: production's own path: the backend must not write it without fx-pwm
     unlink("/tmp/helixscreen-jz-pwm.words");
     NoteEvent e = plain_note(440, 100);
     backend.publish_note(0, e);

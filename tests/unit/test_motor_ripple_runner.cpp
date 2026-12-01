@@ -168,6 +168,7 @@ class RunnerFixture : public LVGLTestFixture {
         r.geometry[MotorId::StepperY] = {40.0f, 1.0f, 200};
         r.accel_chip[MotorId::StepperX] = "adxl345";
         r.accel_chip[MotorId::StepperY] = "adxl345";
+        // FIXED_TMP_OK: read-only input: nothing listens at this socket
         r.klippy_socket = "/tmp/klippy_uds";
         r.toggle.enable_gcode = "DAMP_ON";
         r.toggle.disable_gcode = "DAMP_OFF";

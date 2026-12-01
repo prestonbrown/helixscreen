@@ -231,6 +231,7 @@ translations:
   A home-origin calibration point failed or stayed unstable.: A home-origin calibration point failed or stayed unstable.
   A hot bed changes shape. Probe at the temperature you print at.: A hot bed changes shape. Probe at the temperature you print at.
   A left, B right: A left, B right
+  A light knock with a knuckle teaches the toolhead's own ringing, so it is never read as a belt. Skip it if you like.: A light knock with a knuckle teaches the toolhead's own ringing, so it is never read as a belt. Skip it if you like.
   A load was asked for while the toolhead holds filament the Box has no record of.: A load was asked for while the toolhead holds filament the Box has no record of.
   A lower, B upper: A lower, B upper
   "A macro printed stray template text '{}': check its Jinja tags": "A macro printed stray template text '{}': check its Jinja tags"
@@ -277,6 +278,7 @@ translations:
   A shell on the machine running this screen: A shell on the machine running this screen
   A spool may be tangled or the drive gear is jammed: A spool may be tangled or the drive gear is jammed
   A spool's own price in Spoolman is used when it has one. These prices cover every other spool.: A spool's own price in Spoolman is used when it has one. These prices cover every other spool.
+  A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.: A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.
   ? A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
   : A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
   ? A target of {1} °C was asked for, outside this heater's allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it.
@@ -575,6 +577,8 @@ translations:
   Axis limits unknown: Axis limits unknown
   BACK: BACK
   BEACON: BEACON
+  BELT A: BELT A
+  BELT B: BELT B
   BETA: BETA
   'BLE connect failed: {}': 'BLE connect failed: {}'
   'BLE write failed at packet {}: {}': 'BLE write failed at packet {}: {}'
@@ -649,6 +653,8 @@ translations:
   Before the test: Before the test
   Before you start: Before you start
   Below target: Below target
+  Belt A: Belt A
+  Belt B: Belt B
   Belt Tension: Belt Tension
   Belt Tension Check: Belt Tension Check
   Belt Tension needs a CoreXY printer. This one is {}.: Belt Tension needs a CoreXY printer. This one is {}.
@@ -1158,6 +1164,7 @@ translations:
   Common spools to start from: Common spools to start from
   Communication Test: Communication Test
   Compact: Compact
+  Compare: Compare
   Compare belt paths with a resonance sweep: Compare belt paths with a resonance sweep
   Compare belts: Compare belts
   Compare your belt paths: Compare your belt paths
@@ -1364,6 +1371,7 @@ translations:
   Could not initialize WiFi hardware. Check system configuration.: Could not initialize WiFi hardware. Check system configuration.
   Could not load printer database: Could not load printer database
   Could not move the plate: Could not move the plate
+  Could not open Klipper's accelerometer stream. Check that Klipper is running, then retry.: Could not open Klipper's accelerometer stream. Check that Klipper is running, then retry.
   Could not open a browser for the update: Could not open a browser for the update
   Could not parse tips database: Could not parse tips database
   Could not pick up head T{1}: Could not pick up head T{1}
@@ -2261,6 +2269,7 @@ translations:
   'HTTP error: {} {}': 'HTTP error: {} {}'
   HUMIDITY SENSORS: HUMIDITY SENSORS
   'Halfway through drying: flip the spools over. Use gloves, the plate is hot.': 'Halfway through drying: flip the spools over. Use gloves, the plate is hot.'
+  Hands off the printer. Every pluck is judged against this quiet, so a fan's steady hum is never read as a belt.: Hands off the printer. Every pluck is judged against this quiet, so a fan's steady hum is never read as a belt.
   Hang on, we'll be right back!: Hang on, we'll be right back!
   Happy Hare MMU: Happy Hare MMU
   Hardware: Hardware
@@ -2845,6 +2854,8 @@ translations:
   Link a slot to the Spoolman spool its tag names: Link a slot to the Spoolman spool its tag names
   List the shared screen with this printer's webcams: List the shared screen with this printer's webcams
   Listen to all theme sounds: Listen to all theme sounds
+  Listening: Listening
+  Listening to the room: Listening to the room
   Live Z-offset, with baby steps and Save: Live Z-offset, with baby steps and Save
   Live now, until Klipper restarts: Live now, until Klipper restarts
   Live view from your webcam: Live view from your webcam
@@ -2921,6 +2932,7 @@ translations:
   Loosen {0} {1}: Loosen {0} {1}
   Loosen {}: Loosen {}
   Looking for the active spool...: Looking for the active spool...
+  "Lost Klipper's accelerometer stream: {}": "Lost Klipper's accelerometer stream: {}"
   Lost connection during print — try again: Lost connection during print — try again
   Lost connection to CFS unit: Lost connection to CFS unit
   Lost connection to board '{1}': Lost connection to board '{1}'
@@ -3034,9 +3046,11 @@ translations:
   Master volume level: Master volume level
   Match Mode: Match Mode
   Match your typical print fan speed: Match your typical print fan speed
+  Matched: Matched
   Matched at {:.1f} Hz: Matched at {:.1f} Hz
   ? "Matched belts give curves of the same shape. When the tallest peak on one path has no partner on the other, something besides tension is shaping the response:\n\n- a worn, frayed or mis-tracking belt\n- a loose or slipping pulley grub screw\n- an idler or bearing that binds\n- debris in the teeth, or a belt rubbing a flange\n- a loose accelerometer mount\n\nTuning still follows the zone that moved with the turn, but check these before chasing a perfect match."
   : "Matched belts give curves of the same shape. When the tallest peak on one path has no partner on the other, something besides tension is shaping the response:\n\n- a worn, frayed or mis-tracking belt\n- a loose or slipping pulley grub screw\n- an idler or bearing that binds\n- debris in the teeth, or a belt rubbing a flange\n- a loose accelerometer mount\n\nTuning still follows the zone that moved with the turn, but check these before chasing a perfect match."
+  Matched belts ring at the same pitch. Pluck each at the same spot along the belt.: Matched belts ring at the same pitch. Pluck each at the same spot along the belt.
   Matching Spools: Matching Spools
   Matching printers: Matching printers
   Material: Material
@@ -3060,6 +3074,7 @@ translations:
   Maximum toolhead speed (mm/s): Maximum toolhead speed (mm/s)
   Measure: Measure
   Measure (~{} min): Measure (~{} min)
+  Measure again: Measure again
   Measure each toolhead's X, Y and Z offset (about 20 minutes): Measure each toolhead's X, Y and Z offset (about 20 minutes)
   Measure every tool's XYZ offset automatically: Measure every tool's XYZ offset automatically
   Measure pressure advance: Measure pressure advance
@@ -3233,6 +3248,7 @@ translations:
   Next {} in {:.1f} mm: Next {} in {:.1f} mm
   Next, review the results and save them once: Next, review the results and save them once
   Next, see what finished and why the rest did not: Next, see what finished and why the rest did not
+  'Next: belt B': 'Next: belt B'
   'Next: {}': 'Next: {}'
   Niimbot (Bluetooth): Niimbot (Bluetooth)
   Nixie Clock: Nixie Clock
@@ -3400,6 +3416,7 @@ translations:
   Not connected to the printer: Not connected to the printer
   Not detected: Not detected
   Not drying: Not drying
+  'Not enough free memory to listen to belts: {} MB free, {} MB needed.': 'Not enough free memory to listen to belts: {} MB free, {} MB needed.'
   Not enough free space on the printer for this file. Free some in Settings > System > Storage.: Not enough free space on the printer for this file. Free some in Settings > System > Storage.
   Not enough free space on the printer to unpack the firmware: Not enough free space on the printer to unpack the firmware
   Not enough frequency data from the sweeps. Try again.: 'Not enough frequency data from the sweeps. Try again.'
@@ -3725,6 +3742,12 @@ translations:
   Please wait while the printer homes and moves to the start position.: Please wait while the printer homes and moves to the start position.
   Please wait while the printer homes and probes.: Please wait while the printer homes and probes.
   Please wait while the printer probes each screw position.: Please wait while the printer probes each screw position.
+  Pluck: Pluck
+  Pluck A: Pluck A
+  Pluck B: Pluck B
+  Pluck again to firm it up: Pluck again to firm it up
+  Pluck belts: Pluck belts
+  Pluck the belt and let it ring: Pluck the belt and let it ring
   Plugin actions: Plugin actions
   Plugin already installed: Plugin already installed
   Plugin disabled: Plugin disabled
@@ -4718,6 +4741,7 @@ translations:
   Skip: Skip
   Skip Objects...: Skip Objects...
   Skip for now: Skip for now
+  Skip taps: Skip taps
   Skip the rest of this layer and resume at the next one: Skip the rest of this layer and resume at the next one
   Skip this step: Skip this step
   Skipped: Skipped
@@ -4864,6 +4888,7 @@ translations:
   Start next: Start next
   'Start next: {}': 'Start next: {}'
   Start options for prints from other apps: Start options for prints from other apps
+  Start over: Start over
   Start print anyway?: Start print anyway?
   Start the calibration again: Start the calibration again
   Start the calibration again from the screen.: Start the calibration again from the screen.
@@ -4958,6 +4983,7 @@ translations:
   Surfaces inherit app background tokens for light and dark modes.: Surfaces inherit app background tokens for light and dark modes.
   Swap to another slot automatically when one runs out: Swap to another slot automatically when one runs out
   Sweep: Sweep
+  Sweep belts: Sweep belts
   Switch Printer: Switch Printer
   Switch a power device on or off: Switch a power device on or off
   Switch Sensors: Switch Sensors
@@ -5036,6 +5062,7 @@ translations:
   "Tap the window's top-left corner, or skip if there is none": "Tap the window's top-left corner, or skip if there is none"
   "Tap the window's top-right corner": "Tap the window's top-right corner"
   "Tap the window's bottom-right corner": "Tap the window's bottom-right corner"
+  Tap the toolhead three times: Tap the toolhead three times
   "Tap the window's bottom-left corner": "Tap the window's bottom-left corner"
   Tap to assign: Tap to assign
   Target: Target
@@ -5340,6 +5367,7 @@ translations:
   'The pick-up failed: every toolhead still reads as docked.': 'The pick-up failed: every toolhead still reads as docked.'
   The plate and the spools are still hot. Use gloves.: The plate and the spools are still hot. Use gloves.
   The plate finishes its current move, but drying will not start.: The plate finishes its current move, but drying will not start.
+  The plucks disagree. Pluck at the same spot each time.: The plucks disagree. Pluck at the same spot each time.
   The plugin can't reach the camera, so this screen takes the photos.: The plugin can't reach the camera, so this screen takes the photos.
   The plugin can't save its recovery data to disk.: The plugin can't save its recovery data to disk.
   The plugin is turned off in moonraker.conf.: The plugin is turned off in moonraker.conf.
@@ -5503,6 +5531,7 @@ translations:
   The toolhead sensor indicates filament is already loaded. Proceed with load anyway?: The toolhead sensor indicates filament is already loaded. Proceed with load anyway?
   The toolhead sensor indicates no filament is present. Proceed with unload anyway?: The toolhead sensor indicates no filament is present. Proceed with unload anyway?
   The toolhead sensor went empty, and no other lane holds the same type and color, or backup is off.: The toolhead sensor went empty, and no other lane holds the same type and color, or backup is off.
+  The toolhead shakes along each belt path and the two responses are compared. Hands off.: The toolhead shakes along each belt path and the two responses are compared. Hands off.
   The toolhead this lane loads into: The toolhead this lane loads into
   The toolhead's pogo pins are not making contact.: The toolhead's pogo pins are not making contact.
   The toolheads have changed enough times since their last maintenance.: The toolheads have changed enough times since their last maintenance.
@@ -5581,6 +5610,7 @@ translations:
   : This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a "Timer Too Close" error or restart mid-test. Continue anyway?
   ? This device has very little RAM. Resonance calibration is memory-intensive and may cause a "Timer Too Close" error. Continue anyway?
   : This device has very little RAM. Resonance calibration is memory-intensive and may cause a "Timer Too Close" error. Continue anyway?
+  'This display is too slow to listen to belts live: one pluck takes {:.0f} ms here, and it has {:.0f} ms.': 'This display is too slow to listen to belts live: one pluck takes {:.0f} ms here, and it has {:.0f} ms.'
   This doesn't match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?: This doesn't match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?
   This doesn't match the linked Spoolman spool. Update it in Spoolman, or unlink and keep it on this slot?: This doesn't match the linked Spoolman spool. Update it in Spoolman, or unlink and keep it on this slot?
   This dryer cannot change a running cycle. It stops, then starts again at {} for {} h.: This dryer cannot change a running cycle. It stops, then starts again at {} for {} h.
@@ -5711,6 +5741,8 @@ translations:
   Thumbnail Only: Thumbnail Only
   'Thumbnail: ': 'Thumbnail: '
   Thumbnails: Thumbnails
+  Tighten belt A a little, then pluck A again: Tighten belt A a little, then pluck A again
+  Tighten belt B a little, then pluck B again: Tighten belt B a little, then pluck B again
   Tighten {0} noticeably: Tighten {0} noticeably
   Tighten {0} one full turn: Tighten {0} one full turn
   Tighten {0} {1}: Tighten {0} {1}
@@ -6240,6 +6272,8 @@ translations:
   You are needed for the first {} min, then it runs on its own: You are needed for the first {} min, then it runs on its own
   You can skip this and calibrate later in Settings.: You can skip this and calibrate later in Settings.
   You have unsaved changes. Discard them?: You have unsaved changes. Discard them?
+  You pluck each front belt and the accelerometer hears its tone. Matched belts ring at the same pitch.: You pluck each front belt and the accelerometer hears its tone. Matched belts ring at the same pitch.
+  You pluck, quiet, about 2 min: You pluck, quiet, about 2 min
   You will judge: You will judge
   You, about {} min: You, about {} min
   'You: about {} min at the start, then it runs on its own': 'You: about {} min at the start, then it runs on its own'
@@ -6412,6 +6446,7 @@ translations:
   incompatible: incompatible
   invalid: invalid
   just now: just now
+  knock: knock
   last 60 s · LOOSE up, TIGHT down: last 60 s · LOOSE up, TIGHT down
   last 60 s · pressure, target dashed: last 60 s · pressure, target dashed
   last K {}: last K {}
@@ -6439,6 +6474,7 @@ translations:
   never sleeps: never sleeps
   no heat: no heat
   no restart: no restart
+  no tone: no tone
   none: none
   not detected: not detected
   not loaded: not loaded
@@ -6484,6 +6520,7 @@ translations:
   sleep {} min: sleep {} min
   slots): slots)
   slow: slow
+  soft: soft
   start position: start position
   started: started
   steppers: steppers
@@ -6545,6 +6582,8 @@ translations:
   '{:.0f} g of {} · {}%': '{:.0f} g of {} · {}%'
   '{:.0f}-{:.0f} Hz sweep': '{:.0f}-{:.0f} Hz sweep'
   '{:.0f}-{:.0f} Hz · about {} min': '{:.0f}-{:.0f} Hz · about {} min'
+  '{:.1f} Hz apart': '{:.1f} Hz apart'
+  '{:.1f} Hz left out: far from the other plucks': '{:.1f} Hz left out: far from the other plucks'
   '{:.1f} to {:.1f} mm': '{:.1f} to {:.1f} mm'
   '{:.2f} mm range': '{:.2f} mm range'
   '{} ({})': '{} ({})'
@@ -6615,6 +6654,7 @@ translations:
   '{} has no filament': '{} has no filament'
   '{} has no filament type set': '{} has no filament type set'
   '{} has no hotend': '{} has no hotend'
+  '{} heard, 3 must agree': '{} heard, 3 must agree'
   '{} heater turned off': '{} heater turned off'
   '{} holds the same filament, and the printer uses that one.': '{} holds the same filament, and the printer uses that one.'
   '{} is asking to connect to this printer.': '{} is asking to connect to this printer.'
@@ -6668,6 +6708,7 @@ translations:
   "{} of {} steps didn't finish": "{} of {} steps didn't finish"
   '{} of {} steps finished. Review them, then save them all at once.': '{} of {} steps finished. Review them, then save them all at once.'
   '{} packages to update': '{} packages to update'
+  '{} plucks agree, {} heard': '{} plucks agree, {} heard'
   '{} preset': '{} preset'
   '{} presets': '{} presets'
   '{} prints': '{} prints'

@@ -233,6 +233,7 @@ translations:
   A home-origin calibration point failed or stayed unstable.: '原点キャリブレーションの測定点が失敗したか、安定しませんでした。'
   A hot bed changes shape. Probe at the temperature you print at.: ベッドは温まると形が変わります。印刷するときの温度で測定してください。
   A left, B right: "A左・B右"
+  A light knock with a knuckle teaches the toolhead's own ringing, so it is never read as a belt. Skip it if you like.: '指の関節で軽くたたくと、ツールヘッド自身の響きを学習し、ベルトと誤認しなくなります。省略もできます。'
   A load was asked for while the toolhead holds filament the Box has no record of.: ボックスが把握していないフィラメントがツールヘッドにある状態で装填が要求されました。
   A lower, B upper: "A下・B上"
   "A macro printed stray template text '{}': check its Jinja tags": "マクロが不要なテンプレート文字列 '{}' を出力しました: Jinja タグを確認してください"
@@ -279,6 +280,7 @@ translations:
   A shell on the machine running this screen: 'この画面を動かしているマシンのシェル'
   A spool may be tangled or the drive gear is jammed: スプールが絡まっているか、駆動ギアが詰まっている可能性があります
   A spool's own price in Spoolman is used when it has one. These prices cover every other spool.: "Spoolmanのスプールに価格がある場合はその価格を使います。それ以外のスプールにはこれらの価格を使います。"
+  A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.: '{:.0f} Hz の一定のうなりがベルトの音と重なっています（ファン？）。ファンを止めると、よりはっきり測定できます。'
   ? A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
   : '複数のフィラメントをツールヘッドに送るシステムで、スロット数を表示します。スロットはフィラメントシステム画面で管理できます。'
   ? A target of {1} °C was asked for, outside this heater's allowed range of {2} to {3} °C. Slicer start G-code for a hotter filament usually asks for it.
@@ -572,6 +574,8 @@ translations:
   Axis limits unknown: 軸の限界は不明です
   BACK: 背面
   BEACON: BEACON
+  BELT A: 'ベルト A'
+  BELT B: 'ベルト B'
   BETA: BETA
   'BLE connect failed: {}': 'BLE 接続に失敗しました: {}'
   'BLE write failed at packet {}: {}': 'パケット {} で BLE 書き込みに失敗しました: {}'
@@ -647,6 +651,8 @@ translations:
   Before the test: "テストの前に"
   Before you start: 始める前に
   Below target: 目標より低い
+  Belt A: 'ベルト A'
+  Belt B: 'ベルト B'
   Belt Tension: ベルトテンション
   Belt Tension Check: ベルトテンション確認
   Belt Tension needs a CoreXY printer. This one is {}.: 'ベルトテンションには CoreXY プリンターが必要です。このプリンターは{}です。'
@@ -1157,6 +1163,7 @@ translations:
   Common spools to start from: よく使うスプールから始める
   Communication Test: '通信テスト'
   Compact: コンパクト
+  Compare: '比較'
   Compare belt paths with a resonance sweep: "共振スイープでベルトパスを比較"
   Compare belts: ベルトを比較
   Compare your belt paths: ベルト経路を比較
@@ -1364,6 +1371,7 @@ translations:
   Could not load printer database: プリンターデータベースを読み込めませんでした
   Could not move the plate: ベッドを動かせませんでした
 
+  Could not open Klipper's accelerometer stream. Check that Klipper is running, then retry.: 'Klipper の加速度センサーストリームを開けませんでした。Klipper が動作しているか確認して、再試行してください。'
   Could not open a browser for the update: 更新用のブラウザを開けませんでした
   Could not parse tips database: ヒントデータベースを解析できませんでした
   Could not pick up head T{1}: ヘッド T{1} を取り上げられませんでした
@@ -2273,6 +2281,7 @@ translations:
   HUMIDITY SENSORS: 湿度センサー
   'Halfway through drying: flip the spools over. Use gloves, the plate is hot.': '乾燥の折り返し地点です: スプールを裏返してください。ベッドが熱いので手袋を使ってください。'
 
+  Hands off the printer. Every pluck is judged against this quiet, so a fan's steady hum is never read as a belt.: 'プリンターに触れないでください。弾くたびにこの静けさと比べて判定するので、ファンの一定のうなりがベルトと誤認されることはありません。'
   Hang on, we'll be right back!: しばらくお待ちください。すぐに戻ります！
   Happy Hare MMU: Happy Hare MMU
   Hardware: ハードウェア
@@ -2870,6 +2879,8 @@ translations:
   Link a slot to the Spoolman spool its tag names: 'タグが示す Spoolman スプールにスロットをリンク'
   List the shared screen with this printer's webcams: '共有画面をこのプリンターのウェブカメラ一覧に表示'
   Listen to all theme sounds: すべてのテーマサウンドを試聴
+  Listening: '聴取中'
+  Listening to the room: '周囲の音を聴取中'
   Live Z-offset, with baby steps and Save: ライブ Z-Offset、微調整と保存つき
   Live now, until Klipper restarts: "今すぐ有効、Klipper の再起動まで"
   Live view from your webcam: ウェブカメラのライブ表示
@@ -2946,6 +2957,7 @@ translations:
   Loosen {0} {1}: '{0}を{1}緩める'
   Loosen {}: "{}を緩める"
   Looking for the active spool...: 使用中のスプールを検索中...
+  "Lost Klipper's accelerometer stream: {}": 'Klipper の加速度センサーストリームが切断されました: {}'
   Lost connection during print — try again: 印刷中に接続が切断されました — もう一度お試しください
   Lost connection to CFS unit: CFS ユニットとの接続が切断されました
   Lost connection to board '{1}': ボード '{1}' との接続が切れました
@@ -3061,9 +3073,11 @@ translations:
   Master volume level: マスター音量
   Match Mode: '一致モード'
   Match your typical print fan speed: 通常の印刷ファン速度に合わせてください
+  Matched: '一致'
   Matched at {:.1f} Hz: "{:.1f} Hzで一致"
   ? "Matched belts give curves of the same shape. When the tallest peak on one path has no partner on the other, something besides tension is shaping the response:\n\n- a worn, frayed or mis-tracking belt\n- a loose or slipping pulley grub screw\n- an idler or bearing that binds\n- debris in the teeth, or a belt rubbing a flange\n- a loose accelerometer mount\n\nTuning still follows the zone that moved with the turn, but check these before chasing a perfect match."
   : "張力のそろったベルトは同じ形のカーブになります。一方のパスの最も高いピークに、もう一方で対になるピークがない場合、張力以外の何かが応答に影響しています:\n\n- 摩耗、ほつれ、または片寄って走るベルト\n- プーリーのイモネジの緩みや滑り\n- 引っかかるアイドラーやベアリング\n- 歯の中のごみ、またはフランジに擦れるベルト\n- 加速度センサーの取り付けの緩み\n\n調整は回転に応じて動いたゾーンに従いますが、完全な一致を目指す前にこれらを確認してください。"
+  Matched belts ring at the same pitch. Pluck each at the same spot along the belt.: '張りが揃ったベルトは同じ音程で鳴ります。それぞれベルトの同じ位置を弾いてください。'
   Matching Spools: 一致するスプール
   Matching printers: 一致するプリンター
   Material: 素材
@@ -3087,6 +3101,7 @@ translations:
   Maximum toolhead speed (mm/s): ツールヘッドの最大速度 (mm/s)
   Measure: '測定'
   Measure (~{} min): "測定 (約{}分)"
+  Measure again: '再測定'
   Measure each toolhead's X, Y and Z offset (about 20 minutes): 各ツールヘッドのX・Y・Zオフセットを計測します（約20分）
   Measure every tool's XYZ offset automatically: 各ツールの XYZ オフセットを自動で測定します
   Measure pressure advance: Pressure Advanceを測定
@@ -3256,6 +3271,7 @@ translations:
   Next {} in {:.1f} mm: "次は {}、{:.1f} mm 先"
   Next, review the results and save them once: 次に結果を確認して一度に保存します
   Next, see what finished and why the rest did not: "次に、完了したものと残りが完了しなかった理由を確認します"
+  'Next: belt B': '次: ベルト B'
   'Next: {}': '次の印刷：{}'
   Niimbot (Bluetooth): Niimbot (Bluetooth)
   Nixie Clock: 'ニキシー管時計'
@@ -3425,6 +3441,7 @@ translations:
   Not connected to the printer: プリンターに未接続
   Not detected: 検出されません
   Not drying: 乾燥していません
+  'Not enough free memory to listen to belts: {} MB free, {} MB needed.': 'ベルトを聴き取るための空きメモリが足りません: 空き {} MB、必要 {} MB。'
   Not enough free space on the printer for this file. Free some in Settings > System > Storage.: 'このファイルを置く空き容量がプリンターにありません。設定 > システム > ストレージで空き容量を確保してください。'
   Not enough free space on the printer to unpack the firmware: 'ファームウェアを展開するための空き容量がプリンターにありません'
   Not enough frequency data from the sweeps. Try again.: '測定から十分な周波数データが得られませんでした。再試行してください。'
@@ -3752,6 +3769,12 @@ translations:
   Please wait while the printer homes and moves to the start position.: プリンターが原点復帰して開始位置へ移動するまでお待ちください。
   Please wait while the printer homes and probes.: プリンターがホーミングとプローブを行う間お待ちください。
   Please wait while the printer probes each screw position.: プリンターが各ネジ位置をプローブする間お待ちください。
+  Pluck: '弾く'
+  Pluck A: 'A を弾く'
+  Pluck B: 'B を弾く'
+  Pluck again to firm it up: 'もう一度弾いて確かめる'
+  Pluck belts: 'ベルトを弾く'
+  Pluck the belt and let it ring: 'ベルトを弾いて、響かせてください'
   Plugin actions: 'プラグインの操作'
   Plugin already installed: プラグインは既にインストール済みです
   Plugin disabled: プラグインが無効になりました
@@ -4745,6 +4768,7 @@ translations:
   Skip: スキップ
   Skip Objects...: 'オブジェクトをスキップ...'
   Skip for now: '今はスキップ'
+  Skip taps: 'タップを省略'
   Skip the rest of this layer and resume at the next one: このレイヤーの残りをスキップして次のレイヤーから再開する
   Skip this step: このステップをスキップ
   Skipped: 'スキップ'
@@ -4895,6 +4919,7 @@ translations:
   Start next: '次を開始'
   'Start next: {}': '次を開始：{}'
   Start options for prints from other apps: '他のアプリからの印刷の開始オプション'
+  Start over: '最初からやり直す'
   Start print anyway?: それでも印刷を開始しますか？
   Start the calibration again: キャリブレーションをやり直してください
   Start the calibration again from the screen.: '画面からキャリブレーションをやり直してください。'
@@ -4990,6 +5015,7 @@ translations:
   Surfaces inherit app background tokens for light and dark modes.: サーフェスはライトモードとダークモードのアプリ背景トークンを継承します。
   Swap to another slot automatically when one runs out: 'スロットのフィラメントが切れたら自動で別のスロットに切り替えます'
   Sweep: スイープ
+  Sweep belts: 'ベルトをスイープ'
   Switch Printer: プリンターを切り替え
   Switch a power device on or off: 電源デバイスのオン/オフ切り替え
   Switch Sensors: スイッチセンサー
@@ -5068,6 +5094,7 @@ translations:
   "Tap the window's top-left corner, or skip if there is none": "ガラス面の左上の角をタップ(なければスキップ)"
   "Tap the window's top-right corner": "ガラス面の右上の角をタップ"
   "Tap the window's bottom-right corner": "ガラス面の右下の角をタップ"
+  Tap the toolhead three times: 'ツールヘッドを 3 回たたく'
   "Tap the window's bottom-left corner": "ガラス面の左下の角をタップ"
   Tap to assign: タップして割当
   Target: '目標'
@@ -5375,6 +5402,7 @@ translations:
   The plate and the spools are still hot. Use gloves.: ベッドとスプールはまだ熱いです。手袋を使ってください。
 
   The plate finishes its current move, but drying will not start.: 'ベッドは現在の移動を完了しますが、乾燥は開始しません。'
+  The plucks disagree. Pluck at the same spot each time.: '弾いた結果がばらついています。毎回同じ位置を弾いてください。'
   The plugin can't reach the camera, so this screen takes the photos.: "プラグインがカメラに接続できないため、この画面が写真を撮ります。"
   The plugin can't save its recovery data to disk.: "プラグインが復帰データを保存できません。"
   The plugin is turned off in moonraker.conf.: "プラグインはmoonraker.confでオフになっています。"
@@ -5540,6 +5568,7 @@ translations:
   The toolhead sensor indicates filament is already loaded. Proceed with load anyway?: ツールヘッドセンサーがフィラメント装填済みを検出しました。それでも装填を続行しますか？
   The toolhead sensor indicates no filament is present. Proceed with unload anyway?: ツールヘッドセンサーがフィラメント未検出を報告しました。それでもアンロードを続行しますか？
   The toolhead sensor went empty, and no other lane holds the same type and color, or backup is off.: ツールヘッドセンサーが空になりましたが、同じ種類と色のレーンが他にないか、予備がオフです。
+  The toolhead shakes along each belt path and the two responses are compared. Hands off.: 'ツールヘッドが各ベルト経路に沿って振動し、2 つの応答を比較します。触れないでください。'
   The toolhead this lane loads into: 'このレーンが装填するツールヘッド'
   The toolhead's pogo pins are not making contact.: 'ツールヘッドのポゴピンが接触していません。'
   The toolheads have changed enough times since their last maintenance.: '前回のメンテナンス以降、ツールヘッドの交換回数が規定に達しました。'
@@ -5618,6 +5647,7 @@ translations:
   : このデバイスの RAM は {} MB しかありません。共振キャリブレーションはメモリを大量に消費し、プリンターのファームウェアが "Timer Too Close" エラーを報告したり、テスト中に再起動したりする可能性があります。それでも続行しますか？
   ? This device has very little RAM. Resonance calibration is memory-intensive and may cause a "Timer Too Close" error. Continue anyway?
   : このデバイスの RAM は非常に少ないです。共振キャリブレーションはメモリを大量に消費し、"Timer Too Close" エラーを引き起こす可能性があります。それでも続行しますか？
+  'This display is too slow to listen to belts live: one pluck takes {:.0f} ms here, and it has {:.0f} ms.': 'このディスプレイはベルトをリアルタイムで聴き取るには遅すぎます: ここでは1回の弾きに {:.0f} ms かかり、使える時間は {:.0f} ms です。'
   This doesn't match the linked Spoolman spool. Add it as a new spool, or update the linked one to match?: リンクされた Spoolman のスプールと一致しません。新しいスプールとして追加しますか、それともリンク先を一致するよう更新しますか？
   This dryer cannot change a running cycle. It stops, then starts again at {} for {} h.: 'このドライヤーは実行中のサイクルを変更できません。停止してから {} で {} 時間、再び開始します。'
   This dryer cannot run while filament from the unit is loaded: 'このユニットのフィラメントが装填されている間は乾燥機を動作できません'
@@ -5751,6 +5781,8 @@ translations:
   Thumbnail Only: サムネイルのみ
   'Thumbnail: ': 'サムネイル: '
   Thumbnails: 'サムネイル'
+  Tighten belt A a little, then pluck A again: 'ベルト A を少し締めてから、もう一度 A を弾く'
+  Tighten belt B a little, then pluck B again: 'ベルト B を少し締めてから、もう一度 B を弾く'
   Tighten {0} noticeably: "{0}をはっきり締める"
   Tighten {0} one full turn: "{0}を1回転締める"
   Tighten {0} {1}: '{0}を{1}締める'
@@ -6274,6 +6306,8 @@ translations:
   You are needed for the first {} min, then it runs on its own: 最初の{}分は操作が必要で、その後は自動で進みます
   You can skip this and calibrate later in Settings.: スキップして後で設定でキャリブレーションできます。
   You have unsaved changes. Discard them?: 保存されていない変更があります。破棄しますか？
+  You pluck each front belt and the accelerometer hears its tone. Matched belts ring at the same pitch.: '前側の各ベルトを弾くと、加速度センサーがその音を拾います。張りが揃ったベルトは同じ音程で鳴ります。'
+  You pluck, quiet, about 2 min: '弾く、静音、約 2 分'
   You will judge: "判定するところ"
   You, about {} min: 'あなたの操作、約{}分'
   'You: about {} min at the start, then it runs on its own': '最初の約{}分だけ操作が必要で、その後は自動で進みます'
@@ -6445,6 +6479,7 @@ translations:
   incompatible: 互換性なし
   invalid: 不正
   just now: たった今
+  knock: 'ノック'
   last 60 s · LOOSE up, TIGHT down: '直近60秒 · 上が緩み、下が張り'
   last 60 s · pressure, target dashed: 直近60秒 · 圧力、目標は破線
   last K {}: 前回のK {}
@@ -6472,6 +6507,7 @@ translations:
   never sleeps: スリープしない
   no heat: 加熱なし
   no restart: 再起動なし
+  no tone: '音なし'
   none: なし
   not detected: 未検出
   not loaded: '未装填'
@@ -6523,6 +6559,7 @@ translations:
   sleep {} min: '{}分でスリープ'
   slots): スロット)
   slow: "遅い"
+  soft: '弱い'
   start position: "開始位置"
   started: 開始
   steppers: ステッパー
@@ -6584,6 +6621,8 @@ translations:
   '{:.0f} g of {} · {}%': '{:.0f} g / {} · {}%'
   '{:.0f}-{:.0f} Hz sweep': '{:.0f}-{:.0f} Hz スイープ'
   '{:.0f}-{:.0f} Hz · about {} min': '{:.0f}-{:.0f} Hz · 約{}分'
+  '{:.1f} Hz apart': '{:.1f} Hz の差'
+  '{:.1f} Hz left out: far from the other plucks': '{:.1f} Hz を除外: 他の測定から離れています'
   '{:.1f} to {:.1f} mm': "{:.1f} ～ {:.1f} mm"
   '{:.2f} mm range': '範囲 {:.2f} mm'
   '{} ({})': '{}（{}）'
@@ -6654,6 +6693,7 @@ translations:
   '{} has no filament': '{} にフィラメントがありません'
   '{} has no filament type set': '{} にフィラメントの種類が設定されていません'
   '{} has no hotend': "{}にはホットエンドがありません"
+  '{} heard, 3 must agree': '{} 回検出、3 回の一致が必要'
   '{} heater turned off': '{} ヒーターをオフにしました'
   '{} holds the same filament, and the printer uses that one.': '{}に同じフィラメントがあり、プリンターはそちらを使用します。'
   '{} is asking to connect to this printer.': '{} がこのプリンターへの接続を求めています。'
@@ -6707,6 +6747,7 @@ translations:
   "{} of {} steps didn't finish": "{}/{}ステップが未完了"
   '{} of {} steps finished. Review them, then save them all at once.': '{}/{} ステップが完了しました。確認してから、まとめて保存してください。'
   '{} packages to update': '更新するパッケージ {} 件'
+  '{} plucks agree, {} heard': '{} 回が一致、{} 回検出'
   '{} preset': '{} 個のプリセット'
   '{} presets': '{} 個のプリセット'
   '{} prints': '{} 件'

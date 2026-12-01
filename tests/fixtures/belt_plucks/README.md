@@ -35,6 +35,10 @@ is a clip from a continuous recording: 0.25 s before the onset (`onset_s` in the
 | `tap_{1..4}.csv` | A knuckle tap on the toolhead body: the toolhead's own lines, no belt |
 | `knock_{1..4}.csv` | A knock on the frame, a door or the bench: no belt |
 
+**Checked against Chordata itself**: its engine (`chordata_belts.analyse`, at
+HydrateFrequently/Chordata 70c04a0) on these clips reads belt A 79.0 Hz and belt B 81.5 Hz,
+each pluck within half a hertz of ours; `test_belt_listen_session.cpp` holds its numbers.
+
 A phone tuner app (Gates Carbon Drive) read these belts at 58 and 62 Hz: it took the
 loudest low line, a 61 Hz frame line that decays twice as fast as the belt.
 
