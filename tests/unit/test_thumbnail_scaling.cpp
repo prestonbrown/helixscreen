@@ -12,11 +12,23 @@
 
 #include "../../include/thumbnail_processor.h"
 #include "../test_helpers/thumbnail_test_png.h"
+#include "../test_helpers/unique_temp_dir.h"
 
 #include "../catch_amalgamated.hpp"
 
 using helix::ThumbnailProcessor;
 using helix::ThumbnailTarget;
+
+namespace {
+
+/// The processor is a singleton and keeps the first cache directory it is
+/// given, so the directory is this process's own and goes when the process does.
+helix::test::ScopedTempDir& scaling_cache_dir() {
+    static helix::test::ScopedTempDir dir("helix_thumb_test_scaling");
+    return dir;
+}
+
+} // namespace
 
 // ============================================================================
 // Test PNG data (solid-color images of various aspect ratios); the square
@@ -73,7 +85,7 @@ TEST_CASE("ThumbnailProcessor output fits within target dimensions",
     // Ensure cache dir exists
     std::string cache_dir = processor.get_cache_dir();
     if (cache_dir.empty()) {
-        processor.set_cache_dir("/tmp/helix_thumb_test_scaling");
+        processor.set_cache_dir(scaling_cache_dir().path());
     }
 
     ThumbnailTarget target;
@@ -156,7 +168,7 @@ TEST_CASE("ThumbnailProcessor preserves aspect ratio", "[assets][processor][scal
 
     std::string cache_dir = processor.get_cache_dir();
     if (cache_dir.empty()) {
-        processor.set_cache_dir("/tmp/helix_thumb_test_scaling");
+        processor.set_cache_dir(scaling_cache_dir().path());
     }
 
     ThumbnailTarget target;
@@ -186,7 +198,7 @@ TEST_CASE("ThumbnailProcessor handles invalid input", "[assets][processor][scali
 
     std::string cache_dir = processor.get_cache_dir();
     if (cache_dir.empty()) {
-        processor.set_cache_dir("/tmp/helix_thumb_test_scaling");
+        processor.set_cache_dir(scaling_cache_dir().path());
     }
 
     ThumbnailTarget target;
