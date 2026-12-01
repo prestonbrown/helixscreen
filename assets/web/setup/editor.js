@@ -9,6 +9,8 @@
   "use strict";
 
   var kLiveMs = 2500;
+  var kBurstMs = 500;
+  var kBurstSpanMs = 4000;
   var kPollMs = 1500;
   var kPollMaxMs = 45000;
   var kHistoryMax = 100;
@@ -254,30 +256,34 @@
       if (ids.length) { any = true; msg(k[1] + ": " + describeIds(ids) + ".", "warn"); }
     });
     msg(what + (any ? " Some widgets did not fit as placed." : " Every widget went where you put it."), any ? "warn" : "ok");
+    flushWarn();
   }
+
+  // A note that must survive the result message replacing the old ones.
+  var pendingWarn = "";
+  function flushWarn() { if (pendingWarn) msg(pendingWarn, "warn"); pendingWarn = ""; }
 
   function handleApplied(j, what) {
     if (j.layout) adoptLayout(j.layout);
     showResult(j, what);
     render();
     refreshFlags();
-    liveNow();
-    setTimeout(liveNow, 2000);
+    liveBurst();
   }
 
-  // Polls while the device reports apply_pending. Without that field it falls back to waiting
-  // for the layout to match what was sent.
-  function pollUntil(sentSig, started) {
+  // Polls while the device reports apply_pending. Without that field it waits for the layout to
+  // differ from what the screen had when the request was made.
+  function pollUntil(preSig, started) {
     return new Promise(function (resolve) {
       (function tick() {
         request("api/layout").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
           var timedOut = Date.now() - started > kPollMaxMs;
           if (j && j.layout) {
-            var match = signature(normPages(j.layout.pages), num(j.layout.main_page_index, 0)) === sentSig;
-            var settled = typeof j.apply_pending === "boolean" ? !j.apply_pending : match;
-            if (settled || timedOut) { adoptMeta(j); return resolve({ done: match, settled: settled, j: j }); }
+            var sig = signature(normPages(j.layout.pages), num(j.layout.main_page_index, 0));
+            var settled = typeof j.apply_pending === "boolean" ? !j.apply_pending : sig !== preSig;
+            if (settled || timedOut) { adoptMeta(j); return resolve({ settled: settled, changed: sig !== preSig, j: j }); }
           } else if (timedOut) {
-            return resolve({ done: false, settled: false, j: null });
+            return resolve({ settled: false, changed: false, j: null });
           }
           setTimeout(tick, kPollMs);
         }).catch(function () { setTimeout(tick, kPollMs); });
@@ -288,6 +294,10 @@
   function post(path, body, what) {
     setBusy(true);
     clearMsgs();
+    // What the screen had before this request: a held request that settled with this layout
+    // unchanged did not run.
+    var preSig = signature(normPages(JSON.parse(S.baseline).pages), JSON.parse(S.baseline).main_page_index);
+    var sentSig = body && body.pages ? signature(normPages(body.pages), num(body.main_page_index, 0)) : "";
     return request(path, body).then(function (r) {
       if (r.status === 401) { showPair(true); return null; }
       if (r.status === 409) { msg("Close the editor on the printer's screen first.", "err"); return null; }
@@ -302,17 +312,23 @@
       }
       if (r.status === 202) {
         var note = msg("Waiting for the screen. A window on the printer is open; the change applies when it closes.", "warn");
-        var sig = signature(S.pages, S.main);
-        return pollUntil(sig, Date.now()).then(function (res) {
+        return pollUntil(preSig, Date.now()).then(function (res) {
           note.remove();
           if (res.j && res.j.layout) {
             adoptLayout(res.j.layout);
             render();
-            msg(res.done ? what : res.settled
-              ? "The change was not applied (the screen's editor opened first). Showing the layout the screen has."
-              : "The screen is still waiting. Showing the layout it has now.", res.done ? "ok" : "warn");
+            var after = signature(normPages(res.j.layout.pages), num(res.j.layout.main_page_index, 0));
+            if (!res.settled) {
+              msg("The screen is still waiting. Showing the layout it has now.", "warn");
+            } else if (!res.changed && sentSig !== preSig) {
+              msg("The change was not applied (the screen's editor opened first). Showing the layout the screen has.", "warn");
+            } else {
+              msg(what + (sentSig && after !== sentSig ? " The screen adjusted some widgets; what you see is what it has." : ""),
+                  sentSig && after !== sentSig ? "warn" : "ok");
+            }
+            flushWarn();
             refreshFlags();
-            liveNow();
+            liveBurst();
           } else {
             msg("The screen did not answer. Try again.", "err");
           }
@@ -328,10 +344,10 @@
 
   function apply() {
     var bad = countProblems();
+    pendingWarn = bad ? bad + " widget(s) were marked red; the screen decides where they end up." : "";
     post("api/layout", stateBody(), "Applied.");
-    if (bad) msg(bad + " widget(s) were marked red; the screen decides where they end up.", "warn");
   }
-  function revert() { post("api/layout/revert", {}, "Reverted."); }
+  function revert() { pendingWarn = ""; post("api/layout/revert", {}, "Reverted."); }
 
   // --- export / import -----------------------------------------------------------------
   function exportFile() {
@@ -707,11 +723,17 @@
     if (!spot) { msg("There is no free space for " + d.name + " on this page.", "warn"); return; }
     pushHistory();
     var newId = d.multi_instance ? nextInstanceId(id) : id;
-    // A switched-off entry for this widget is replaced by the new one.
+    // A switched-off entry for this widget is re-enabled in its new place, keeping its config.
+    var config;
     S.pages.forEach(function (p) {
-      p.widgets = p.widgets.filter(function (w) { return !(w.id === newId && !isPlaced(w)); });
+      p.widgets = p.widgets.filter(function (w) {
+        var old = w.id === newId && !isPlaced(w);
+        if (old && w.config !== undefined && config === undefined) config = w.config;
+        return !old;
+      });
     });
     var entry = { id: newId, enabled: true, col: spot.col, row: spot.row, colspan: spot.colspan, rowspan: spot.rowspan };
+    if (config !== undefined) entry.config = config;
     page.widgets.push(entry);
     S.sel = newId;
     render();
@@ -732,26 +754,59 @@
   }
 
   // --- live view -----------------------------------------------------------------------
-  var liveTimer = null;
-  function liveNow() { clearTimeout(liveTimer); liveTick(); }
-  function liveTick() {
+  // One snapshot request at a time, one timer. The server numbers frames in X-Frame-Generation;
+  // a response older than the one on show is dropped. Without the header, request order stands.
+  var liveTimer = null, liveBusy = false, liveFast = false, liveUrl = "";
+  var liveGen = -1, burstUntil = 0, burstGen = -1;
+
+  function liveSchedule(ms) {
     clearTimeout(liveTimer);
-    if (document.hidden || !meta) { liveTimer = setTimeout(liveTick, kLiveMs); return; }
-    var probe = new Image();
-    probe.onload = function () {
-      $("liveImg").src = probe.src;
-      if (!$("zoom").hidden) $("zoomImg").src = probe.src;
-      $("liveImg").style.display = "block";
-      $("liveNote").style.display = "none";
-      liveTimer = setTimeout(liveTick, kLiveMs);
-    };
-    probe.onerror = function () {
+    liveTimer = setTimeout(liveTick, ms);
+  }
+  function liveDelay() {
+    if (Date.now() < burstUntil && liveGen === burstGen) return kBurstMs;
+    burstUntil = 0;
+    return kLiveMs;
+  }
+  function liveNow() { if (liveBusy) liveFast = true; else liveSchedule(0); }
+  // After an apply the screen needs a moment to repaint: poll quickly until the frame changes.
+  function liveBurst() {
+    burstUntil = Date.now() + kBurstSpanMs;
+    burstGen = liveGen;
+    liveNow();
+  }
+
+  function showFrame(blob, gen) {
+    if (liveUrl) URL.revokeObjectURL(liveUrl);
+    liveUrl = URL.createObjectURL(blob);
+    $("liveImg").src = liveUrl;
+    if (!$("zoom").hidden) $("zoomImg").src = liveUrl;
+    $("liveImg").style.display = "block";
+    $("liveNote").style.display = "none";
+    if (gen >= 0) liveGen = gen;
+  }
+
+  function liveTick() {
+    if (liveBusy) return;
+    if (document.hidden || !meta) { liveSchedule(kLiveMs); return; }
+    liveBusy = true;
+    // viewer=1 marks a person watching, which keeps the printer's screen awake.
+    fetch("../snapshot.jpg?viewer=1&t=" + Date.now(), { cache: "no-store", headers: authHeaders() }).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      var h = r.headers.get("X-Frame-Generation");
+      var gen = h === null || isNaN(+h) ? -1 : +h;
+      return r.blob().then(function (b) { return { b: b, gen: gen }; });
+    }).then(function (f) {
+      if (f.gen < 0 || f.gen >= liveGen) showFrame(f.b, f.gen);
+    }).catch(function () {
       $("liveImg").style.display = "none";
       $("liveNote").style.display = "block";
-      liveTimer = setTimeout(liveTick, kLiveMs);
-    };
-    // viewer=1 marks a person watching, which keeps the printer's screen awake.
-    probe.src = "../snapshot.jpg?viewer=1&t=" + Date.now();
+    }).then(function () {
+      liveBusy = false;
+      var fast = liveFast;
+      liveFast = false;
+      liveSchedule(fast ? 0 : liveDelay());
+    });
   }
   document.addEventListener("visibilitychange", function () { if (!document.hidden) liveNow(); });
 
