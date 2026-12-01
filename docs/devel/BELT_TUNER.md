@@ -22,14 +22,16 @@ checked against a microphone. The port, stage by stage, and what is still to com
 **Read this before changing a threshold.** The Pluck mode ships in 1.2 once a session
 beside Chordata itself on the Voron agrees with it.
 
-Everything here has been measured on **one machine**: the reference Voron 2.4 (300 mm,
-CB1, ADXL345 on the toolhead), in two sessions. Its fixtures are
-`tests/fixtures/belt_plucks/` (that directory's `README.md` says what each file is).
+Everything here has been measured on **two machines**: the reference Voron 2.4 (300 mm,
+CB1, ADXL345 on the toolhead), in two sessions, and a Voron V0.2 (120 mm, Pi 4, ADXL345
+on an SHT36 CAN toolhead), in one. The fixtures are `tests/fixtures/belt_plucks/` (that
+directory's `README.md` says what each file is).
 
 | Session | What it holds | Checked against |
 |---|---|---|
 | 2026-08-09 | Eight 0.5 s ring-downs, belts at 86 and 82 Hz | nothing independent |
-| 2026-11-30 | A quiet recording, fans at full, six plucks per belt, four toolhead taps, four frame knocks | a phone microphone on belt A: 78 Hz, where the session reads 79.1 |
+| 2026-11-30 | A quiet recording, fans at full, six plucks per belt, four toolhead taps, four frame knocks | a phone microphone on belt A: 78 Hz, where the session reads 79.1; Chordata's own engine, within 0.2 Hz per belt |
+| 2026-12-01, V0 | A quiet recording, three toolhead taps, both belts plucked, captured by the app | Chordata's own engine on belt A: 71.6 Hz, where the session reads 71.7; the belt sweep agrees the belts match |
 
 What the 2026-11-30 session shows, end to end through `BeltListenSession`:
 
@@ -41,8 +43,7 @@ What the 2026-11-30 session shows, end to end through `BeltListenSession`:
 
 **Still open:**
 
-- A run beside Chordata itself, on the same plucks.
-- A second machine, a belt far from 79 to 86 Hz, and a fan with a line inside the belt band.
+- A third kind of machine, a belt far from 71 to 86 Hz, and a fan with a line inside the belt band.
 - The K1's MIPS core has no timing yet (see CPU).
 
 ## Architecture

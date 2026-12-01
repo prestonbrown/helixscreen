@@ -456,6 +456,14 @@ const std::vector<float>* window_noise(const FineSpectrum& s, size_t samples, fl
     return &background->noise.power;
 }
 
+/// How far from exactly twice (or half) a line its partner may sit: a belt's twice-the-
+/// tone runs sharp of 2F, the more so on a short stiff span (a V0's 71.2 Hz belt rings
+/// its second line at 142.6-143.5 Hz), so the reach grows with the frequency.
+float partner_reach_hz(float at_hz) {
+    constexpr float kPartnerSharpFrac = 0.01f;
+    return std::max(0.6f, kPartnerSharpFrac * at_hz);
+}
+
 /// The highest step within half_hz of freq_hz.
 size_t near_step(const FineSpectrum& s, float freq_hz, float half_hz) {
     const auto reach = static_cast<long>(std::max(1.5f, half_hz / s.step_hz));
@@ -579,7 +587,7 @@ std::vector<ToolheadLine> tap_lines(const std::vector<AccelSample>& ringing, flo
         if (freq_hz < s.lo_hz || freq_hz > s.freq(n - 1)) {
             return false;
         }
-        const size_t j = near_step(s, freq_hz, 0.6f);
+        const size_t j = near_step(s, freq_hz, partner_reach_hz(freq_hz));
         return snr(j) >= weak && local_max(j);
     };
     const auto side = static_cast<size_t>(10.0f / s.step_hz);
@@ -612,7 +620,7 @@ std::vector<ToolheadLine> tap_lines(const std::vector<AccelSample>& ringing, flo
         // A belt the tap set ringing: a line at twice it, unless that is a knock's
         // click well under a line that dies fast, or a line at half it.
         if (own(2.0f * fk)) {
-            const size_t j2 = near_step(s, 2.0f * fk, 0.6f);
+            const size_t j2 = near_step(s, 2.0f * fk, partner_reach_hz(2.0f * fk));
             const bool click =
                 tau < kKnockTauS && snr(j2) * std::pow(10.0f, kPullGapDb / 10.0f) <= snr(k);
             if (!click) {
@@ -878,7 +886,7 @@ PluckReading read_pluck(const std::vector<AccelSample>& samples, float sample_ra
     if (alt == 0.0f && 2.0f * fk <= band_hi) {
         // Up only on evidence at 4x the pick: the line at twice the pick has its own
         // 2F, and the pick dies faster than it.
-        const float f2 = interpolate_peak(s, near_step(s, 2.0f * fk, 0.6f));
+        const float f2 = interpolate_peak(s, near_step(s, 2.0f * fk, partner_reach_hz(2.0f * fk)));
         if (!guarded(f2, false) && line_snr(f2) >= std::max(strong, line_snr(fk)) &&
             line_snr(2.0f * f2) >= weak && harmonic(fk) == -1) {
             alt = f2;
@@ -898,7 +906,7 @@ PluckReading read_pluck(const std::vector<AccelSample>& samples, float sample_ra
             if (at < band_lo + edge || at > band_hi - edge) {
                 continue;
             }
-            const float c = interpolate_peak(s, near_step(s, at, 0.6f));
+            const float c = interpolate_peak(s, near_step(s, at, partner_reach_hz(at)));
             const bool fits = c < fk ? harmonic(c) != -1 : harmonic(fk) != 1;
             if (fits && !guarded(c, false) && line_snr(c) >= weak && line_snr(2.0f * c) >= weak &&
                 score(c) >= score(fk) - kOctaveTie &&
