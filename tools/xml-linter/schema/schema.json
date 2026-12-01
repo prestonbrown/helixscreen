@@ -2587,7 +2587,8 @@
       "bottom"
     ],
     "icon_fit": [
-      "auto"
+      "auto",
+      "icon"
     ],
     "button_layout": [
       "row",

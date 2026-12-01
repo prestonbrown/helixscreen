@@ -70,8 +70,14 @@ struct UiButtonData {
     bool icon_hidden_requested{false};
     // icon_fit="auto": the icon shows beside the label only while the button is
     // wide enough for both, and the button is label-only otherwise.
+    // icon_fit="icon" is the opposite call: the icon wins and the label shows
+    // beside it only while the button is wide enough for both.
     bool icon_fit_auto{false};
+    bool icon_fit_icon{false};
     bool icon_no_fit{false};
+    bool label_no_fit{false};
+    // label_hidden_* / ui_button_set_label_hidden asked for an icon-only button.
+    bool label_hidden_requested{false};
     bool in_fit_pass{false};
 
     // The height the button declares in XML, which the row layout returns to
@@ -613,13 +619,34 @@ void refresh_icon_slot(lv_obj_t* btn, UiButtonData* data) {
 /// The button keeps the label's width as its minimum, so the decision does not
 /// depend on whether the icon is showing.
 void update_icon_fit(lv_obj_t* btn, UiButtonData* data) {
-    if (!data->icon_fit_auto || !data->icon || !data->label || data->in_fit_pass) {
+    if (!(data->icon_fit_auto || data->icon_fit_icon) || !data->icon || !data->label ||
+        data->in_fit_pass) {
         return;
     }
     data->in_fit_pass = true;
     const int32_t chrome = lv_obj_get_style_space_left(btn, LV_PART_MAIN) +
                            lv_obj_get_style_space_right(btn, LV_PART_MAIN);
     const int32_t icon_w = icon_slot_size(data->icon);
+    if (data->icon_fit_icon) {
+        // The icon slot always holds its width; the label shows beside it only
+        // when the button is wide enough for both.
+        const int32_t label_w = lv_obj_get_self_width(data->label);
+        const int32_t gap = lv_obj_get_style_pad_column(btn, LV_PART_MAIN);
+        const int32_t min_w = icon_w + chrome;
+        if (lv_obj_get_style_min_width(btn, LV_PART_MAIN) != min_w) {
+            // DECLARATIVE_OK: measured from the button's own parts, which XML cannot name
+            lv_obj_set_style_min_width(btn, min_w, LV_PART_MAIN);
+        }
+        const bool no_fit = !data->label_hidden_requested &&
+                            lv_obj_get_width(btn) < icon_w + gap + label_w + chrome;
+        if (no_fit != data->label_no_fit) {
+            data->label_no_fit = no_fit;
+            lv_obj_set_hidden(data->label, data->label_hidden_requested || no_fit);
+            sync_icon_only_state(btn, data);
+        }
+        data->in_fit_pass = false;
+        return;
+    }
     // A collapsed label leaves an icon-only button: nothing to fit against, so
     // the icon holds its slot and the button's minimum is the icon's.
     const bool label_shown = !lv_obj_is_hidden(data->label);
@@ -760,6 +787,9 @@ lv_obj_t* create_button_icon(lv_obj_t* btn, const char* icon_name,
  *   included). Needs a width that does not depend on the icon (width="0" with
  *   flex_grow); the button's minimum is the label's width. While the label is
  *   collapsed by a label_hidden_* binding the icon always shows.
+ *   "icon" is the opposite call: the icon always shows, and the label shows beside
+ *   it only while the button is wide enough for both. Same width advice; the
+ *   button's minimum is the icon slot plus its padding.
  *
  * @param state XML parser state
  * @param attrs XML attributes
@@ -1440,9 +1470,11 @@ void ui_button_apply(lv_xml_parser_state_t* state, const char** attrs) {
     }
 
     const char* icon_fit = lv_xml_get_value_of(attrs, "icon_fit");
-    if (icon_fit && strcmp(icon_fit, "auto") == 0 && data && data->magic == UiButtonData::kMagic &&
-        data->icon && data->label) {
-        data->icon_fit_auto = true;
+    const bool fit_icon = icon_fit && strcmp(icon_fit, "icon") == 0;
+    if (icon_fit && (strcmp(icon_fit, "auto") == 0 || fit_icon) && data &&
+        data->magic == UiButtonData::kMagic && data->icon && data->label) {
+        data->icon_fit_auto = !fit_icon;
+        data->icon_fit_icon = fit_icon;
         // DECLARATIVE_OK: the widget's own size drives the fit decision
         lv_obj_add_event_cb(btn, button_resized_cb, LV_EVENT_SIZE_CHANGED, nullptr);
     }
@@ -1592,11 +1624,8 @@ void ui_button_set_label_hidden(lv_obj_t* btn, bool hidden) {
     if (!data || data->magic != UiButtonData::kMagic || !data->label) {
         return;
     }
-    if (hidden) {
-        lv_obj_set_hidden(data->label, true);
-    } else {
-        lv_obj_set_hidden(data->label, false);
-    }
+    data->label_hidden_requested = hidden;
+    lv_obj_set_hidden(data->label, hidden || data->label_no_fit);
     if (data->min_width_content) {
         fit_column_min_width(btn, data);
     }

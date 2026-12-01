@@ -125,18 +125,65 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Operations controls fit the card at each la
                 }
             }
         }
-        // Where the card is wide the length chips take their own width and
-        // Extrude and Retract the rest, so their arrows fit beside the labels.
-        if (s.icons) {
-            for (const char* name : {"extrude_length_0", "extrude_length_1", "extrude_length_2",
-                                     "btn_extrude", "btn_retract"}) {
-                lv_obj_t* btn = require_named(card, name);
-                helix::test::require_label_fits(ui_button_get_label(btn),
-                                                std::string(s.what) + " " + name);
+        // Every length chip is at least as wide as the row is tall, and a
+        // touch target wide where the column has the width (the narrow columns
+        // have no room for five controls of 48 px).
+        const char* touch_c = lv_xml_get_const(nullptr, "touch_target_min");
+        REQUIRE(touch_c != nullptr);
+        const int touch_w = std::stoi(touch_c);
+        for (const char* name : {"extrude_length_0", "extrude_length_1", "extrude_length_2"}) {
+            INFO(name);
+            lv_obj_t* chip = require_named(card, name);
+            CHECK(lv_obj_get_width(chip) >= min_h);
+            if (s.icons) {
+                CHECK(lv_obj_get_width(chip) >= touch_w);
             }
-            for (const char* name : {"btn_extrude", "btn_retract"}) {
-                CHECK_FALSE(lv_obj_is_hidden(ui_button_get_icon(require_named(card, name))));
+            helix::test::require_label_fits(ui_button_get_label(chip),
+                                            std::string(s.what) + " " + name);
+        }
+        // The row's controls sit inside it, in order, without overlapping each
+        // other or the toolhead drawing beside the rows.
+        {
+            lv_area_t row;
+            lv_obj_get_coords(require_named(card, "extrude_block"), &row);
+            lv_area_t glyph;
+            lv_obj_get_coords(require_named(card, "filament_motion_glyph"), &glyph);
+            const char* order[] = {"extrude_length_0", "extrude_length_1", "extrude_length_2",
+                                   "btn_extrude", "btn_retract"};
+            int32_t prev_x2 = row.x1 - 1;
+            for (const char* name : order) {
+                INFO(name);
+                lv_area_t a;
+                lv_obj_get_coords(require_named(card, name), &a);
+                CHECK(a.x1 >= row.x1);
+                CHECK(a.x2 <= row.x2);
+                CHECK(a.x1 > prev_x2);
+                CHECK(a.x2 < glyph.x1);
+                prev_x2 = a.x2;
             }
+        }
+        // Extrude and Retract take what the chips leave and keep their arrows;
+        // the label shows only where it fits beside the arrow.
+        for (const char* name : {"btn_extrude", "btn_retract"}) {
+            lv_obj_t* btn = require_named(card, name);
+            INFO(name);
+            lv_obj_t* icon = ui_button_get_icon(btn);
+            REQUIRE_FALSE(lv_obj_is_hidden(icon));
+            lv_obj_t* label = ui_button_get_label(btn);
+            if (!lv_obj_is_hidden(label)) {
+                helix::test::require_label_fits(label, std::string(s.what) + " " + name);
+                lv_area_t ia;
+                lv_area_t la;
+                lv_obj_get_coords(icon, &ia);
+                lv_obj_get_coords(label, &la);
+                CHECK(ia.x2 < la.x1);
+            }
+            lv_area_t ba;
+            lv_obj_get_coords(btn, &ba);
+            lv_area_t ic;
+            lv_obj_get_coords(icon, &ic);
+            CHECK(ic.x1 >= ba.x1);
+            CHECK(ic.x2 <= ba.x2);
         }
         lv_obj_delete(card);
     }
