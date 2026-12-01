@@ -1,0 +1,69 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- HelixScreen Web Setup: the home layout editor, served by the printer's own screen server.
+     Layout editor design based on DIEHARDave's helixscreen-layout-editor (GPL-3.0). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HelixScreen Setup</title>
+<link rel="stylesheet" href="editor.css">
+</head>
+<body>
+<header id="top">
+  <h1>HelixScreen Setup</h1>
+  <span id="version" class="dim"></span>
+  <span class="spacer"></span>
+  <button id="btnUndo" disabled title="Undo (Ctrl+Z)">Undo</button>
+  <button id="btnRedo" disabled title="Redo (Ctrl+Shift+Z)">Redo</button>
+  <button id="btnRevert" disabled title="Restore the layout the last apply replaced">Revert</button>
+  <button id="btnImport" title="Load a layout file">Import</button>
+  <button id="btnExport" title="Save this layout as a file">Export</button>
+  <button id="btnApply" class="primary" disabled>Apply</button>
+  <input id="fileIn" type="file" accept=".json,application/json" hidden>
+</header>
+
+<div id="notices">
+  <div id="printing" class="notice" hidden>A print is running. Applying only rebuilds the home screen; the print is not touched.</div>
+  <div id="editing" class="notice warn" hidden>The layout editor is open on the printer's screen. Close it there before applying.</div>
+</div>
+<div id="msgs"></div>
+
+<main id="main">
+  <aside id="palette">
+    <h2>Widgets</h2>
+    <div id="paletteList"></div>
+  </aside>
+
+  <section id="center">
+    <div id="pages"></div>
+    <div id="stage"><div id="panel"><div id="navbar"></div><div id="grid"></div></div></div>
+    <div id="gridInfo" class="dim"></div>
+  </section>
+
+  <aside id="side">
+    <h2>On the screen now</h2>
+    <div id="live"><img id="liveImg" alt="The printer's screen" draggable="false" title="Click to enlarge"><div id="liveNote" class="dim">Waiting for the screen...</div></div>
+    <div id="inspector"></div>
+  </aside>
+</main>
+
+<footer>Layout editor design based on
+  <a href="https://github.com/DIEHARDave/helixscreen-layout-editor" target="_blank" rel="noopener">DIEHARDave's helixscreen-layout-editor</a>
+</footer>
+
+<div id="pair" hidden>
+  <form id="pair-form">
+    <h1>Pair this browser</h1>
+    <div>Enter the six-digit code the printer shows under Settings &rsaquo; Connection &rsaquo; Screen Sharing &rsaquo; Pairing Code.</div>
+    <input id="pair-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required>
+    <div id="pair-error"></div>
+    <button type="submit" class="primary">Pair</button>
+  </form>
+</div>
+<div id="zoom" hidden><img id="zoomImg" alt="The printer's screen"></div>
+<div id="fatal" hidden></div>
+
+<script src="editor.js"></script>
+</body>
+</html>
