@@ -168,7 +168,7 @@ SetupReply enable(PluginHost& host, const PluginInfo& info, const nlohmann::json
             plugin::PermissionSet set;
             for (const auto& name : *got) {
                 const auto p = name.is_string()
-                                   ? plugin::permission_from_string(name.get<std::string>())
+                                   ? plugin::permission_from_string(json_util::as_string(name))
                                    : std::nullopt;
                 if (!p) {
                     return json_reply(400, {{"reason", "bad_permissions"}});
