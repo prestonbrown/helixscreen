@@ -2852,6 +2852,50 @@ TEST_CASE("FilamentPath: a lane staged at an ACE's hub fills its run up to the h
                0.5f));
 }
 
+TEST_CASE("FilamentPath: every lane staged at an ACE's hub fills in its color; only the active "
+          "lane glows, on top",
+          "[filament-path][plan][bus][sensor_bound]") {
+    SlopedHub s = sloped_hub(12);
+    FilamentPathData& d = *s.d;
+    d.art_sensors = true;
+    d.buffer_present = false;
+    d.buffer_in_hub = false;
+    for (int i = 0; i < 4; ++i)
+        d.slot_load_at_hub[i] = true;
+    // Lanes 1 and 2 staged at the hub, lane 3 loaded through to the head.
+    d.slot_filament_states[1] = {PathSegment::LANE, kSlotColors[1]};
+    d.slot_filament_states[2] = {PathSegment::LANE, kSlotColors[2]};
+    d.slot_filament_states[3] = {PathSegment::NOZZLE, kSlotColors[3]};
+    load_active(d, 3, PathSegment::NOZZLE);
+    s.f = compute_linear_hub_frame(d, s.g);
+    static PathPlan plan;
+    plan_linear_hub(s.f, d, s.g, plan);
+    // Each staged lane fills to the hub's face in its own color, with a plain wall: no glow.
+    for (const int i : {1, 2}) {
+        CAPTURE(i);
+        const Route& r = plan.routes[i];
+        const pg::FilamentPath filled = filled_prefix(r);
+        REQUIRE(filled.count > 0);
+        CHECK(near(seg_end(filled.segs[filled.count - 1]), s.f.hub_bus[i].pts[2].x,
+                   s.f.hub_bus[i].pts[2].y, 0.5f));
+        bool glow = false, own_color = true;
+        for (int k = 0; k < r.path.count; ++k) {
+            glow = glow || r.style[k].wall == TubeWall::Active;
+            if (r.style[k].filled)
+                own_color = own_color && lv_color_eq(r.style[k].bore, lv_color_hex(kSlotColors[i]));
+        }
+        CHECK_FALSE(glow);
+        CHECK(own_color);
+    }
+    // The loaded lane glows and is painted over them.
+    bool active_glows = false;
+    for (int k = 0; k < plan.routes[3].path.count; ++k)
+        active_glows = active_glows || plan.routes[3].style[k].wall == TubeWall::Active;
+    CHECK(active_glows);
+    const int top = plan.top_route >= 0 ? plan.top_route : plan.active_route;
+    CHECK(top == 3);
+}
+
 TEST_CASE("FilamentPath: a hub stands on its bus as high as the bus runs: the drops stay short",
           "[filament-path][plan][bus]") {
     const int32_t step = GENERATE(0, 12, 25);
