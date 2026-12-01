@@ -3652,6 +3652,10 @@ json MoonrakerClientMock::Impl::build_input_shaper_config() const {
     };
 }
 
+uint32_t MoonrakerClientMock::Impl::scaled_interval_ms(int base_ms) const {
+    return static_cast<uint32_t>(std::max(1, sim_speed().shorten_wait_ms(base_ms)));
+}
+
 uint32_t MoonrakerClientMock::Impl::sweep_line_interval_ms() const {
     if (belt_line_interval_ms_ != 0) {
         return belt_line_interval_ms_;
@@ -3823,11 +3827,12 @@ void MoonrakerClientMock::Impl::dispatch_shaper_calibrate_response(char axis) {
                      static_cast<char>(std::toupper(static_cast<unsigned char>(axis_lower))));
     };
     if (sweep_lines.empty()) {
-        play_console_lines(std::move(lines), 100, std::move(finish));
+        play_console_lines(std::move(lines), scaled_interval_ms(100), std::move(finish));
     } else {
         play_console_lines(std::move(sweep_lines), sweep_line_interval_ms(),
                            [this, rest = std::move(lines), finish = std::move(finish)]() mutable {
-                               play_console_lines(std::move(rest), 100, std::move(finish));
+                               play_console_lines(std::move(rest), scaled_interval_ms(100),
+                                                  std::move(finish));
                            });
     }
 

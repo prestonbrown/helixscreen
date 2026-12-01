@@ -120,7 +120,7 @@ MoonrakerClientMock::Impl::gcode_pid_calibrate(const std::string& gcode) {
     }
     snprintf(buf, sizeof(buf), "PID parameters: pid_Kp=%.3f pid_Ki=%.3f pid_Kd=%.3f", kp, ki, kd);
     hold_heater_for_calibration(heater, target);
-    play_console_lines(std::move(lines), 500,
+    play_console_lines(std::move(lines), scaled_interval_ms(500),
                        [this, heater, kp, ki, kd, result = std::string(buf)] {
                            hold_heater_for_calibration(heater, 0.0);
                            // Klipper stages the gains for the next SAVE_CONFIG as it reports them.
@@ -171,7 +171,7 @@ MoonrakerClientMock::Impl::gcode_mpc_calibrate(const std::string& gcode) {
         lines.emplace_back(buf);
     }
     // Kalico reports the result as one respond_info, so one multi-line message.
-    play_console_lines(std::move(lines), 500, [this, heater, fan_breakpoints] {
+    play_console_lines(std::move(lines), scaled_interval_ms(500), [this, heater, fan_breakpoints] {
         hold_heater_for_calibration(heater, 0.0);
         std::string result = "// Finished MPC calibration of heater '" + heater +
                              "'\n"
