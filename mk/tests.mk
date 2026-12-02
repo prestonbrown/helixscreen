@@ -289,6 +289,10 @@ DNS_RESOLV_OBJ := $(OBJ_DIR)/tests/dns_resolv.o
 # lv_evdev.c compiled with the driver enabled, for the evdev read tests. The LVGL
 # library itself builds it empty on desktop; only this object defines its symbols.
 # Linux only: the driver needs linux/input.h.
+# This object sees lv_global_t with the evdev_discovery field the rest of the
+# build compiles out, so every lv_global_t field after it sits at a different
+# offset here: the tests must not exercise discovery, and the driver must reach
+# no lv_global_t field beyond it.
 ifeq ($(UNAME_S),Linux)
 TEST_EVDEV_OBJ := $(OBJ_DIR)/tests/lv_evdev_under_test.o
 else
