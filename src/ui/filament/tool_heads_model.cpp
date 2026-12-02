@@ -119,6 +119,22 @@ HeadFilament read_filament(const ToolInfo& tool) {
     return out;
 }
 
+/// Whether @p head holds filament. A tool that is its own head carries its own
+/// filament; where tools are lanes, the head holds its active or seated lane,
+/// or the backend senses filament in the head its tool's lane feeds.
+bool head_holds_filament(const PhysicalHead& head, int active_tool, const ToolInfo& tool) {
+    if (!ToolState::instance().tools_are_lanes() || head.holds_tool(active_tool) ||
+        head.seated_tool >= 0)
+        return true;
+    if (tool.backend_index != 0 || tool.backend_slot < 0)
+        return false;
+    const AmsBackend* backend = AmsState::instance().get_backend();
+    if (!backend)
+        return false;
+    const auto backend_head = backend->head_for_slot(tool.backend_slot);
+    return backend_head && backend->head_has_filament(*backend_head).value_or(false);
+}
+
 /// Text that reads on a band filled with @p rgb.
 uint32_t band_text_rgb(uint32_t rgb) {
     return lv_color_to_u32(theme_manager_get_readable_on(lv_color_hex(rgb))) & 0xFFFFFF;
@@ -454,16 +470,14 @@ void ToolHeadsModel::publish() {
     const auto& ts = ToolState::instance();
     const auto& all_heads = ts.physical_heads();
     for (int i = 0; i < heads; ++i) {
-        // What the head is loaded with is what the tool it stands for draws. A
-        // head several lanes feed holds only the active or seated one; with
-        // neither it holds nothing, and its first lane's color is not its own.
+        // What the head is loaded with is what the tool it stands for draws, and
+        // only while it holds filament: nothing in the toolhead, no color.
         const PhysicalHead& head = all_heads[static_cast<size_t>(i)];
         const int active = ts.active_tool_index();
-        const bool holds_nothing =
-            head.tool_indices.size() > 1 && !head.holds_tool(active) && head.seated_tool < 0;
+        const ToolInfo& tool = ts.tools()[static_cast<size_t>(head.representative_tool(active))];
         HeadFilament& f = filament_[static_cast<size_t>(i)];
-        if (!holds_nothing) {
-            f = read_filament(ts.tools()[static_cast<size_t>(head.representative_tool(active))]);
+        if (head_holds_filament(head, active, tool)) {
+            f = read_filament(tool);
         }
         copy_string_if_changed(s_seg_temp.at(i), head_temp_text(i).c_str());
         set_int_if_changed(s_seg_has_color.at(i), f.has_color ? 1 : 0);
