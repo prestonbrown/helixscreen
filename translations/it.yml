@@ -58,6 +58,7 @@ translations:
   Cannot restore the stock screen while printing: 'Impossibile ripristinare lo schermo originale durante una stampa'
   Could not restart the printer; the stock screen was not restored: 'Impossibile riavviare la stampante; lo schermo originale non è stato ripristinato'
   Could not restore the stock screen: 'Impossibile ripristinare lo schermo originale'
+  'Dev is 1.2 test builds; returning is a downgrade': 'Dev sono build di prova 1.2; tornare indietro è un downgrade'
   Restart the printer to finish restoring the stock screen: 'Riavvia la stampante per completare il ripristino dello schermo originale'
   Restarting the printer...: 'Riavvio della stampante...'
   Restore: 'Ripristina'
@@ -1398,6 +1399,7 @@ translations:
     stampa'
   'Error: Checksum mismatch': 'Errore: Checksum non corrispondente'
   'Error: Corrupt download': 'Errore: Download corrotto'
+  "Error: Update can't be verified": "Errore: Impossibile verificare l'aggiornamento"
   'Error: Download failed': 'Errore: Download fallito'
   'Error: Installer not found': 'Errore: Installer non trovato'
   'Error: Invalid download': 'Errore: Download non valido'

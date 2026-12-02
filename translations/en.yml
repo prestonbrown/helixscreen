@@ -58,6 +58,7 @@ translations:
   Cannot restore the stock screen while printing: Cannot restore the stock screen while printing
   Could not restart the printer; the stock screen was not restored: Could not restart the printer; the stock screen was not restored
   Could not restore the stock screen: Could not restore the stock screen
+  'Dev is 1.2 test builds; returning is a downgrade': 'Dev is 1.2 test builds; returning is a downgrade'
   Restart the printer to finish restoring the stock screen: Restart the printer to finish restoring the stock screen
   Restarting the printer...: Restarting the printer...
   Restore: Restore
@@ -1362,6 +1363,7 @@ translations:
   'Error: Cannot update while printing': 'Error: Cannot update while printing'
   'Error: Checksum mismatch': 'Error: Checksum mismatch'
   'Error: Corrupt download': 'Error: Corrupt download'
+  "Error: Update can't be verified": "Error: Update can't be verified"
   'Error: Download failed': 'Error: Download failed'
   'Error: Installer not found': 'Error: Installer not found'
   'Error: Invalid download': 'Error: Invalid download'

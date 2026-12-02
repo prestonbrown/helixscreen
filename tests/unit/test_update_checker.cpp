@@ -22,6 +22,7 @@
 #include "../fake_moonraker_client.h"
 #include "../helix_test_fixture.h"
 #include "../test_helpers/live_thread_count.h"
+#include "../test_helpers/loopback_http_server.h"
 #include "../test_helpers/scoped_board.h"
 #include "../test_helpers/scoped_env.h"
 #include "../test_helpers/scoped_runtime_config.h"
@@ -973,7 +974,8 @@ TEST_CASE("a release file on the CDN has its GitHub copy as a mirror", "[update_
               r2 + "/releases/v1.1.0/helixscreen-pi.zip", r2 + "/beta/helixscreen-pi.zip",
               r2 + "/releases/v1.1.1/", r2 + "/releases/v1.1.1/sub/helixscreen-pi.zip",
               r2 + "/releases/v1.1.1/helixscreen-pi.zip?x=1",
-              r2 + "/releases/v1.1.1/../v1.0.0/helixscreen-pi.zip"}) {
+              r2 + "/releases/v1.1.1/../v1.0.0/helixscreen-pi.zip", r2 + "/releases/v1.1.1/..",
+              r2 + "/releases/v1.1.1/.", r2 + "/releases/v1.1.1/.hidden.zip"}) {
             CAPTURE(url);
             CHECK(helix::release_mirror_url(url, r2, "v1.1.1").empty());
         }
@@ -1027,6 +1029,46 @@ TEST_CASE("a download tries the mirror only after the first source fails", "[upd
                                               [&] { return cancelled; }) == 0);
         CHECK(tried == std::vector<std::string>{"cdn"});
     }
+}
+
+TEST_CASE("a download is checked against the hash taken with its URL",
+          "[update_checker][download]") {
+    // The release is forgotten while its file downloads, as a channel change does; the
+    // file must still be held to the hash the release named, never installed unchecked.
+    auto& checker = UpdateChecker::instance();
+    checker.init();
+    helix::test::LoopbackHttpServer server;
+    server.service().GET("/releases/v9.9.9/helixscreen-pi.zip",
+                         [&checker](HttpRequest*, HttpResponse* resp) {
+                             UpdateCheckerTestAccess::clear(checker);
+                             return resp->String(std::string(1100 * 1024, 'x'));
+                         });
+    REQUIRE(server.start());
+    UpdateCheckerTestAccess::seed_available_update(
+        checker, "9.9.9", server.url("/releases/v9.9.9/helixscreen-pi.zip"));
+    UpdateCheckerTestAccess::set_cached_sha256(checker, std::string(64, 'a'));
+
+    UpdateCheckerTestAccess::run_download(checker);
+
+    CHECK(checker.get_download_status() == UpdateChecker::DownloadStatus::Error);
+    CHECK(checker.get_download_error() == "Downloaded file does not match expected checksum");
+    UpdateCheckerTestAccess::clear(checker);
+    helix::ui::UpdateQueueTestAccess::drain_all(helix::ui::UpdateQueue::instance());
+}
+
+TEST_CASE("a release from the CDN without a hash is never downloaded",
+          "[update_checker][download]") {
+    auto& checker = UpdateChecker::instance();
+    checker.init();
+    UpdateCheckerTestAccess::seed_available_update(
+        checker, "9.9.9", "https://releases.helixscreen.org/releases/v9.9.9/helixscreen-pi.zip");
+
+    UpdateCheckerTestAccess::run_download(checker);
+
+    CHECK(checker.get_download_status() == UpdateChecker::DownloadStatus::Error);
+    CHECK(checker.get_download_error() == "The release manifest names no checksum for this file");
+    UpdateCheckerTestAccess::clear(checker);
+    helix::ui::UpdateQueueTestAccess::drain_all(helix::ui::UpdateQueue::instance());
 }
 
 // ============================================================================

@@ -99,6 +99,7 @@ translations:
     many: '%zu zdarzeń w kolejce'
     other: '%zu zdarzenia w kolejce'
   '%zu plugins failed to load': Nie udało się wczytać %zu wtyczek
+  'Dev is 1.2 test builds; returning is a downgrade': 'Dev to wersje testowe 1.2; powrót oznacza obniżenie wersji'
   The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting.: Drukarka nie podała jeszcze, jak pobrać tę głowicę. Spróbuj ponownie, gdy jej system filamentu zakończy łączenie.
   '''{}'' already exists. Replace the stored mesh?': „{}” już istnieje. Zastąpić zapisaną siatkę?
   '''{}'' and ''{}'' already exist. Replace the stored meshes?': „{}” i „{}” już istnieją. Zastąpić zapisane siatki?
@@ -1359,6 +1360,7 @@ translations:
   'Error: Cannot update while printing': 'Błąd: nie można aktualizować w trakcie druku'
   'Error: Checksum mismatch': 'Błąd: niezgodna suma kontrolna'
   'Error: Corrupt download': 'Błąd: uszkodzony plik'
+  "Error: Update can't be verified": 'Błąd: nie można zweryfikować aktualizacji'
   'Error: Download failed': 'Błąd: pobieranie nieudane'
   'Error: Installer not found': 'Błąd: nie znaleziono instalatora'
   'Error: Invalid download': 'Błąd: nieprawidłowy plik'

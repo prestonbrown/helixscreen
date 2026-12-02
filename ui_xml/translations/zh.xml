@@ -1080,6 +1080,7 @@
   <translation tag="Detection turned off" zh="检测已关闭"/>
   <translation tag="Dev" zh="开发版"/>
   <translation tag="Dev channel requires dev_url in update_urls.json" zh="开发频道需要在 update_urls.json 中设置 dev_url"/>
+  <translation tag="Dev is 1.2 test builds; returning is a downgrade" zh="Dev 为 1.2 测试版本；返回即为降级"/>
   <translation tag="Device" zh="设备"/>
   <translation tag="Device Section" zh="设备区域"/>
   <translation tag="Device connected" zh="设备已连接"/>
@@ -1266,6 +1267,7 @@
   <translation tag="Error: Not enough disk space" zh="错误: 磁盘空间不足"/>
   <translation tag="Error: Previous download still finishing" zh="错误: 上一次下载尚未结束"/>
   <translation tag="Error: This install can&apos;t update itself" zh="错误: 此安装无法自我更新"/>
+  <translation tag="Error: Update can&apos;t be verified" zh="错误: 无法验证更新"/>
   <translation tag="Error: Verification failed" zh="错误: 验证失败"/>
   <translation tag="Error: Wrong architecture" zh="错误: 架构错误"/>
   <translation tag="Error: `unzip` not installed" zh="错误: 未安装 `unzip`"/>

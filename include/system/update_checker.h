@@ -64,6 +64,9 @@ ChannelVersionRelation compare_channel_version(const std::string& installed,
 namespace helix {
 class IMoonrakerClient;
 class IMoonrakerAPI;
+namespace tls {
+class TransferCancel;
+}
 
 /// Ask Moonraker's update manager to re-read one of its entries
 /// (machine.update.refresh), so a client like Mainsail sees the repository as
@@ -929,6 +932,9 @@ class UpdateChecker {
     std::string download_error_;
     std::thread download_thread_;
     std::atomic<bool> download_cancelled_{false};
+    /// Ends the running transfer on cancel_download(); replaced, under mutex_, by each
+    /// start_download() before its worker exists.
+    std::shared_ptr<helix::tls::TransferCancel> transfer_cancel_;
     /// True from just before the worker is spawned until its body returns.
     /// The re-entry guard and the shutdown reap both key off this rather than
     /// download_status_, which a cancel resets to Idle under a live worker.

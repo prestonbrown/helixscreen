@@ -625,6 +625,58 @@ TEST_CASE("trusted_download names why it failed", "[tls][transfer_failure]") {
     SSL_CTX_free(static_cast<SSL_CTX*>(ctx));
 }
 
+TEST_CASE("trusted_request gives up on a server that never answers the TLS handshake",
+          "[tls][transfer_failure][slow]") {
+    // The connect timeout also bounds each read of the handshake, so a CDN a middlebox
+    // silences after the ClientHello fails the request and the update check moves on.
+    RawServer server("", AfterReply::Stall);
+    auto req = std::make_shared<HttpRequest>();
+    req->method = HTTP_GET;
+    req->url = server.url("https", "/beta/manifest.json");
+    req->timeout = 30;
+    req->connect_timeout = 1;
+    TransferFailure failure;
+    const auto start = std::chrono::steady_clock::now();
+    CHECK(detail::trusted_request(req, nullptr, &failure) == nullptr);
+    CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(5));
+}
+
+TEST_CASE("trusted_download fails a response that stalls after its headers",
+          "[tls][transfer_failure]") {
+    TempDir dir;
+    RawServer server("HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n0123456789", AfterReply::Stall);
+    TransferFailure failure;
+    const auto start = std::chrono::steady_clock::now();
+    CHECK(detail::trusted_download(server.url("http", "/f"), (dir.path / "out").string(), nullptr,
+                                   nullptr, &failure, kRetryDelayMs, nullptr,
+                                   /*idle_timeout_ms=*/50) == 0);
+    // The request's own timeout is an hour; only the idle bound ends it this soon.
+    CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(2));
+    CHECK(failure.kind == FailureKind::Timeout);
+}
+
+TEST_CASE("a cancel ends a trusted_download whose server sends nothing",
+          "[tls][transfer_failure][slow]") {
+    TempDir dir;
+    const std::string dest = (dir.path / "out").string();
+    RawServer server("HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n0123456789", AfterReply::Stall);
+    helix::tls::TransferCancel cancel;
+    std::thread canceller([&cancel] {
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        cancel.cancel();
+    });
+    TransferFailure failure;
+    const auto start = std::chrono::steady_clock::now();
+    const size_t got = detail::trusted_download(server.url("http", "/f"), dest, nullptr, nullptr,
+                                                &failure, kRetryDelayMs, &cancel);
+    const auto took = std::chrono::steady_clock::now() - start;
+    canceller.join();
+    CHECK(got == 0);
+    CHECK(took < std::chrono::seconds(3));
+    CHECK(failure.code == ECANCELED);
+    CHECK_FALSE(std::filesystem::exists(dest));
+}
+
 TEST_CASE("trusted_download restarts the file when libhv retries a dropped body",
           "[tls][transfer_failure]") {
     // libhv re-sends a request once when the connection drops mid-response, and the

@@ -40,6 +40,18 @@ class UpdateCheckerTestAccess {
         c.status_ = UpdateChecker::Status::UpdateAvailable;
     }
 
+    /// The SHA-256 the seeded release's manifest vouches for.
+    static void set_cached_sha256(UpdateChecker& c, const std::string& sha256) {
+        std::lock_guard<std::mutex> lock(c.mutex_);
+        if (c.cached_info_)
+            c.cached_info_->sha256 = sha256;
+    }
+
+    /// Runs the download worker's body on this thread.
+    static void run_download(UpdateChecker& c) {
+        c.do_download();
+    }
+
     /// Undo seed_available_update(). The checker is a process singleton, so a
     /// seeded release outlives the test that made it unless this runs.
     static void clear(UpdateChecker& c) {

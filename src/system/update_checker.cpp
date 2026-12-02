@@ -785,6 +785,8 @@ std::string release_mirror_url(const std::string& download_url, const std::strin
     if (download_url.size() <= dir.size() || download_url.compare(0, dir.size(), dir) != 0)
         return "";
     const std::string file = download_url.substr(dir.size());
+    if (file[0] == '.')
+        return "";
     for (const char c : file) {
         if (!std::isalnum(static_cast<unsigned char>(c)) && c != '.' && c != '-' && c != '_')
             return "";
@@ -1763,9 +1765,8 @@ void UpdateChecker::start_download() {
     // NEVER join the previous worker here. This runs on the LVGL thread from a
     // button's event callback, and the worker can be parked inside the
     // SYNCHRONOUS helix::tls::trusted_download(), whose req->timeout is 3600 seconds
-    // and which offers no abort hook at all — its progress callback returns
-    // void. A join therefore freezes the touchscreen for up to an hour with no
-    // repaint, which is the reported "froze and needed a power cycle".
+    // and which only a TransferCancel ends early. A join therefore freezes the
+    // touchscreen for up to an hour with no repaint.
     //
     // The status enum checked above cannot answer "is a worker alive":
     // cancel_download() only sets a flag the worker reads AFTER downloadFile()
@@ -1788,6 +1789,10 @@ void UpdateChecker::start_download() {
     }
 
     download_cancelled_ = false;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        transfer_cancel_ = std::make_shared<helix::tls::TransferCancel>();
+    }
     report_download_status(DownloadStatus::Downloading, 0, lv_tr("Starting download..."));
 
     // Wrap — pthread_create EAGAIN under thread exhaustion throws
@@ -1819,12 +1824,15 @@ void UpdateChecker::start_download() {
 
 void UpdateChecker::cancel_download() {
     download_cancelled_ = true;
-    // Deferred, not immediate. helix::tls::trusted_download() runs to
-    // completion or timeout with no way to abort it, so the worker only
-    // observes this flag once the transfer ends or the socket drops.
-    // download_in_flight() stays true until then and start_download() refuses
-    // re-entry on it — the caller resets download_status_ to Idle long before
-    // the worker is actually gone.
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (transfer_cancel_)
+            transfer_cancel_->cancel();
+    }
+    // Deferred, not immediate. The transfer ends within about a second of the
+    // cancel, and the worker observes the flag only then. download_in_flight()
+    // stays true until then and start_download() refuses re-entry on it: the
+    // caller resets download_status_ to Idle before the worker is gone.
     if (download_worker_active_.load()) {
         spdlog::info("[UpdateChecker] Download cancel requested — the worker stops when the "
                      "current transfer ends");
@@ -1839,7 +1847,7 @@ void UpdateChecker::reap_download_thread(std::chrono::milliseconds wait) {
     while (download_worker_active_.load()) {
         if (std::chrono::steady_clock::now() >= deadline) {
             // Give up and detach. The worker is inside the synchronous
-            // trusted_download() (req->timeout = 3600s, no abort hook),
+            // trusted_download() (req->timeout = 3600s),
             // so joining would hang shutdown — and on the destructor path,
             // process exit — for up to an hour. This is the same escape hatch
             // HttpExecutor::stop() takes, for the same reason.
@@ -1863,6 +1871,9 @@ void UpdateChecker::do_download() {
     std::string url;
     std::string mirror_url;
     std::string version;
+    std::string expected_sha256;
+    bool from_manifest = false;
+    std::shared_ptr<helix::tls::TransferCancel> transfer_cancel;
     size_t download_bytes = 0;
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -1872,6 +1883,20 @@ void UpdateChecker::do_download() {
         mirror_url = helix::release_mirror_url(url, kDefaultR2BaseUrl, cached_info_->tag_name);
         version = cached_info_->version;
         download_bytes = cached_info_->download_bytes;
+        expected_sha256 = cached_info_->sha256;
+        from_manifest = cached_info_->from_manifest;
+        transfer_cancel = transfer_cancel_;
+    }
+
+    // A file the CDN serves is only ever installed against the hash its manifest names.
+    if (expected_sha256.empty() &&
+        (from_manifest || url.rfind(std::string(kDefaultR2BaseUrl) + "/", 0) == 0)) {
+        spdlog::error("[UpdateChecker] Download refused: {} has no SHA-256 in its manifest", url);
+        report_download_status(DownloadStatus::Error, 0, lv_tr("Error: Update can't be verified"),
+                               "The release manifest names no checksum for this file");
+        TelemetryManager::instance().record_update_failure("missing_sha256", version,
+                                                           helix::platform::current_key());
+        return;
     }
 
     // Installing a zip release needs *some* way to read a zip. `unzip` is the
@@ -1952,7 +1977,8 @@ void UpdateChecker::do_download() {
                              helix::tls::failure_kind_name(transfer.kind), source);
             }
             transfer = {};
-            return helix::tls::trusted_download(source, download_path, progress_cb, &transfer);
+            return helix::tls::trusted_download(source, download_path, progress_cb, &transfer,
+                                                transfer_cancel.get());
         },
         [this] { return shutting_down_.load() || download_cancelled_.load(); });
 
@@ -2012,6 +2038,41 @@ void UpdateChecker::do_download() {
     }
 
     spdlog::info("[UpdateChecker] Download complete: {} bytes", result);
+
+    // The hash comes from the release as it stood when the download began: a channel change
+    // since then must not leave the file unchecked. A GitHub fallback release carries none.
+    {
+        if (expected_sha256.empty()) {
+            spdlog::info("[UpdateChecker] No SHA256 hash available, skipping verification");
+        } else {
+            report_download_status(DownloadStatus::Verifying, 100,
+                                   lv_tr("Verifying SHA256 checksum..."));
+            auto actual_sha256 = helix::compute_file_sha256(download_path);
+            if (actual_sha256.empty()) {
+                spdlog::error("[UpdateChecker] Failed to compute SHA256 of {}", download_path);
+                std::remove(download_path.c_str());
+                report_download_status(DownloadStatus::Error, 0,
+                                       lv_tr("Error: Verification failed"),
+                                       "Could not compute checksum of downloaded file");
+                TelemetryManager::instance().record_update_failure("sha256_compute_failed", version,
+                                                                   helix::platform::current_key());
+                return;
+            }
+
+            if (actual_sha256 != expected_sha256) {
+                spdlog::error("[UpdateChecker] SHA256 mismatch! expected={} actual={}",
+                              expected_sha256, actual_sha256);
+                std::remove(download_path.c_str());
+                report_download_status(DownloadStatus::Error, 0, lv_tr("Error: Checksum mismatch"),
+                                       "Downloaded file does not match expected checksum");
+                TelemetryManager::instance().record_update_failure("sha256_mismatch", version,
+                                                                   helix::platform::current_key());
+                return;
+            }
+
+            spdlog::info("[UpdateChecker] SHA256 verified OK: {}", actual_sha256);
+        }
+    }
     report_download_status(DownloadStatus::Verifying, 100, lv_tr("Verifying download..."));
 
     // Verify archive integrity (fork/exec to avoid shell injection)
@@ -2056,47 +2117,6 @@ void UpdateChecker::do_download() {
         TelemetryManager::instance().record_update_failure("wrong_architecture", version,
                                                            helix::platform::current_key());
         return;
-    }
-
-    // Verify SHA256 hash if available (R2 manifest provides this; GitHub fallback does not)
-    {
-        std::string expected_sha256;
-        {
-            std::lock_guard<std::mutex> lock(mutex_);
-            if (cached_info_)
-                expected_sha256 = cached_info_->sha256;
-        }
-
-        if (expected_sha256.empty()) {
-            spdlog::info("[UpdateChecker] No SHA256 hash available, skipping verification");
-        } else {
-            report_download_status(DownloadStatus::Verifying, 100,
-                                   lv_tr("Verifying SHA256 checksum..."));
-            auto actual_sha256 = helix::compute_file_sha256(download_path);
-            if (actual_sha256.empty()) {
-                spdlog::error("[UpdateChecker] Failed to compute SHA256 of {}", download_path);
-                std::remove(download_path.c_str());
-                report_download_status(DownloadStatus::Error, 0,
-                                       lv_tr("Error: Verification failed"),
-                                       "Could not compute checksum of downloaded file");
-                TelemetryManager::instance().record_update_failure("sha256_compute_failed", version,
-                                                                   helix::platform::current_key());
-                return;
-            }
-
-            if (actual_sha256 != expected_sha256) {
-                spdlog::error("[UpdateChecker] SHA256 mismatch! expected={} actual={}",
-                              expected_sha256, actual_sha256);
-                std::remove(download_path.c_str());
-                report_download_status(DownloadStatus::Error, 0, lv_tr("Error: Checksum mismatch"),
-                                       "Downloaded file does not match expected checksum");
-                TelemetryManager::instance().record_update_failure("sha256_mismatch", version,
-                                                                   helix::platform::current_key());
-                return;
-            }
-
-            spdlog::info("[UpdateChecker] SHA256 verified OK: {}", actual_sha256);
-        }
     }
 
     do_install(download_path);
@@ -3775,9 +3795,9 @@ void UpdateChecker::restart_moonraker_for_channel(IMoonrakerAPI& api, uint64_t g
 UpdateChecker::UpdateChannel UpdateChecker::effective_channel(int stored, bool beta_features) {
     // /update/channel persists independently of /beta_features. Stable and Beta
     // are both offered on a stock install (settings_updates_overlay.xml), so only
-    // Dev is gated here: it fetches from the arbitrary dev_url in the
-    // root-owned update_urls.json rather than a published channel, and its
-    // picker appears only with beta unlocked.
+    // Dev is gated here: it follows the next version's alphas (the published dev
+    // channel, or a dev_url in the root-owned update_urls.json), and its picker
+    // appears only with beta unlocked.
     // Fall back to Stable, not to the Beta neighbour, since Beta is a choice the
     // user never made. Clamp the EFFECTIVE channel rather than rewriting the
     // stored value, so re-unlocking beta restores the channel the user picked.

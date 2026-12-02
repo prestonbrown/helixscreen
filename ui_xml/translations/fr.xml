@@ -1086,6 +1086,7 @@
   <translation tag="Detection turned off" fr="Détection désactivée"/>
   <translation tag="Dev" fr="Dev"/>
   <translation tag="Dev channel requires dev_url in update_urls.json" fr="Le canal de développement nécessite dev_url dans update_urls.json"/>
+  <translation tag="Dev is 1.2 test builds; returning is a downgrade" fr="Dev contient des versions de test 1.2 ; revenir est une rétrogradation"/>
   <translation tag="Device" fr="Appareil"/>
   <translation tag="Device Section" fr="Section des appareils"/>
   <translation tag="Device connected" fr="Appareil connecté"/>
@@ -1272,6 +1273,7 @@
   <translation tag="Error: Not enough disk space" fr="Erreur : espace disque insuffisant"/>
   <translation tag="Error: Previous download still finishing" fr="Erreur : le téléchargement précédent n&apos;est pas terminé"/>
   <translation tag="Error: This install can&apos;t update itself" fr="Erreur : cette installation ne peut pas se mettre à jour"/>
+  <translation tag="Error: Update can&apos;t be verified" fr="Erreur : impossible de vérifier la mise à jour"/>
   <translation tag="Error: Verification failed" fr="Erreur : échec de la vérification"/>
   <translation tag="Error: Wrong architecture" fr="Erreur : mauvaise architecture"/>
   <translation tag="Error: `unzip` not installed" fr="Erreur : `unzip` non installé"/>
