@@ -123,12 +123,11 @@ TEST_CASE("AFC hub-blocked load: a load that finished retires the lane the toolh
           "[afc][hub_blocked]") {
     AmsBackendAfcTestHelper afc;
     setup_hub(afc);
-    // lane2 went out through the hub, then lane1 loaded through it and unloaded
-    // cleanly: lane2's tip is long gone and says nothing about this hub.
+    // lane2 went out through the hub, then lane3 loaded through it: lane2's tip went
+    // ahead of it and says nothing about what is in the hub now.
     afc.feed_afc_state({{"current_load", "lane2"}});
     afc.feed_afc_state({{"current_load", nullptr}});
     afc.feed_afc_state({{"current_load", "lane3"}});
-    afc.feed_afc_state({{"current_load", nullptr}});
 
     const auto e = refused(afc);
     REQUIRE(e);
@@ -167,7 +166,7 @@ TEST_CASE("AFC hub-blocked load: a hub the status cannot attribute names no lane
     CHECK(e->detail == "lane3 couldn't load: filament is still in the hub.");
     // No lane to eject; the load still waits on the hub.
     CHECK(find_action(*e, "afc::lane_unload") == nullptr);
-    CHECK(find_action(*e, "afc::load_and_resume") != nullptr);
+    CHECK(find_action(*e, "afc::load_lane") != nullptr);
     CHECK(find_action(*e, "afc::reset") != nullptr);
 }
 
