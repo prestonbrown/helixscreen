@@ -895,12 +895,12 @@ bool AmsBackendSnapmaker::can_unload_from_toolhead(int slot_index) const {
     return head_loaded_locked(slot_index);
 }
 
-bool AmsBackendSnapmaker::channel_loading_locked(int head) const {
+const std::string& AmsBackendSnapmaker::channel_state_locked(int head) const {
+    static const std::string kNone;
     if (head < 0 || head >= kNumTools) {
-        return false;
+        return kNone;
     }
-    const std::string& state = channel_snapshots_[static_cast<size_t>(head)].state;
-    return helix::snapmaker::channel_state_in_progress(state) && state.rfind("load_", 0) == 0;
+    return channel_snapshots_[static_cast<size_t>(head)].state;
 }
 
 bool AmsBackendSnapmaker::slot_has_filament_at_toolhead(int slot_index) const {

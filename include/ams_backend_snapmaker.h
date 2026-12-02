@@ -761,16 +761,15 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
             loaded_at_toolhead_[static_cast<size_t>(head)]);
     }
 
-    /// @p head's feed channel reports a load under way (a load_* step).
+    /// The channel_state load latch alone, whatever the extension answers.
     /// Caller holds mutex_.
-    [[nodiscard]] bool channel_loading_locked(int head) const;
-
-    /// The toolhead switch has reported and reads filament. Caller holds mutex_.
-    [[nodiscard]] bool toolhead_switch_reads_filament_locked(int head) const {
-        return head >= 0 && head < kNumTools &&
-               toolhead_switch_reported_[static_cast<size_t>(head)] &&
-               sensor_filament_present_[static_cast<size_t>(head)];
+    [[nodiscard]] bool load_latch_locked(int head) const {
+        return head >= 0 && head < kNumTools && loaded_at_toolhead_[static_cast<size_t>(head)];
     }
+
+    /// @p head's feed channel_state as last reported ("" before any).
+    /// Caller holds mutex_.
+    [[nodiscard]] const std::string& channel_state_locked(int head) const;
 
     void on_started() override;
     void on_lane_records_read_locked() override;

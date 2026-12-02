@@ -150,7 +150,10 @@ void AmsBackendMultiAce::apply_extension_locked(const nlohmann::json& status, bo
     }
     if (d.head_loading) {
         head_loading_ = *d.head_loading;
-        head_loading_reported_ = true;
+    } else if (d.api_version) {
+        // A whole object (the subscription's first frame) with no
+        // head_loading: an engine that does not report it.
+        head_loading_.fill(std::nullopt);
     }
     std::vector<int> load_failed_heads;
     if (d.head_source) {
@@ -159,6 +162,12 @@ void AmsBackendMultiAce::apply_extension_locked(const nlohmann::json& status, bo
             const auto& prev = head_source_[static_cast<size_t>(h)];
             if (src && src->load_failed && !(prev && prev->load_failed)) {
                 load_failed_heads.push_back(h);
+            }
+            const auto bay = [](const std::optional<multiace::HeadSource>& s) {
+                return s ? std::optional<std::pair<int, int>>{{s->ace, s->slot}} : std::nullopt;
+            };
+            if (bay(src) != bay(prev)) {
+                route_outlived_[static_cast<size_t>(h)] = false;
             }
         }
         head_source_ = *d.head_source;
@@ -389,15 +398,45 @@ helix::ui::LaneNoun AmsBackendMultiAce::lane_noun_for(int global_slot) const {
 void AmsBackendMultiAce::note_head_latches_locked() {
     for (int h = 0; h < kHeads; ++h) {
         auto& latched = latched_bay_[static_cast<size_t>(h)];
+        const auto routed = routed_bay_locked(h);
         if (!head_loaded_locked(h)) {
             latched.reset();
         } else if (!latched) {
-            latched = routed_bay_locked(h);
+            latched = routed;
+        } else if (routed && routed != latched && head_loading_[static_cast<size_t>(h)]) {
+            // An engine that reports head_loading answers for the bay itself:
+            // a route moved to another bay with no load running is loaded.
+            latched = routed;
         }
     }
 }
 
+void AmsBackendMultiAce::note_route_evidence_locked() {
+    for (int h = 0; h < kHeads; ++h) {
+        const auto i = static_cast<size_t>(h);
+        const bool latch = load_latch_locked(h);
+        if (head_loading_[i].value_or(false) && !latch) {
+            route_outlived_[i] = true;
+        }
+        const std::string& state = channel_state_locked(h);
+        if (state != seen_channel_state_[i]) {
+            const bool unload_ended =
+                state == "unload_finish" ||
+                (state == "preload_finish" && seen_channel_state_[i].rfind("unload_", 0) == 0);
+            if (unload_ended) {
+                route_outlived_[i] = true;
+            }
+            seen_channel_state_[i] = state;
+        }
+        if (latch && !seen_load_latch_[i]) {
+            route_outlived_[i] = false;
+        }
+        seen_load_latch_[i] = latch;
+    }
+}
+
 void AmsBackendMultiAce::finish_extension_locked(bool& changed) {
+    note_route_evidence_locked();
     if (!active_locked()) {
         return;
     }
@@ -419,24 +458,18 @@ std::optional<bool> AmsBackendMultiAce::head_loaded_override_locked(int head) co
         return std::nullopt;
     }
     const auto h = static_cast<size_t>(head);
+    const std::optional<bool> loading = head_loading_[h];
     // head_loading covers feeder heads too, and a side-feeder load reaches
     // load_finish a frame before the engine finishes it.
-    if (head_loading_reported_ && head_loading_[h]) {
+    if (loading.value_or(false)) {
         return false;
     }
     // head_source is written at a load's start and survives a Klipper
-    // restart, which resets the channel to wait_insert: once no load runs,
-    // the route is the engine's word that the head holds that bay's filament.
-    // An engine without head_loading says nothing about the load, so the
-    // route counts only with the toolhead switch reading filament and no load
-    // step on the channel (the switch trips while a load is still feeding).
-    if (ace_fed_locked(head) && routed_bay_locked(head)) {
-        if (head_loading_reported_) {
-            return true;
-        }
-        if (toolhead_switch_reads_filament_locked(head) && !channel_loading_locked(head)) {
-            return true;
-        }
+    // restart, which resets the channel to wait_insert: with no load running,
+    // the route is the engine's word that the head holds that bay's filament,
+    // unless this screen saw the route outlive the filament.
+    if (loading && ace_fed_locked(head) && routed_bay_locked(head) && !route_outlived_[h]) {
+        return true;
     }
     return std::nullopt;
 }
@@ -856,6 +889,12 @@ void AmsBackendMultiAce::handle_status(const nlohmann::json& status) {
 
 void AmsBackendMultiAce::on_klipper_restarted() {
     cancel_pending_load("Klipper restarted");
+    {
+        // The engine restarts with Klipper; its first frame says again
+        // whether it reports head_loading.
+        std::lock_guard<std::mutex> lock(mutex_);
+        head_loading_.fill(std::nullopt);
+    }
     AmsBackendSnapmaker::on_klipper_restarted();
 }
 

@@ -231,7 +231,15 @@ StatusDelta parse_ace_status(const json& ace) {
     const auto no = [](int) { return false; };
     d.head_feeder = per_head<bool>(ace, "head_feeder", read_bool, no);
     d.head_manual = per_head<bool>(ace, "head_manual", read_bool, no);
-    d.head_loading = per_head<bool>(ace, "head_loading", read_bool, no);
+    d.head_loading = per_head<std::optional<bool>>(
+        ace, "head_loading",
+        [](const json& v) -> std::optional<std::optional<bool>> {
+            if (const auto b = bool_of(&v)) {
+                return std::optional<bool>{*b};
+            }
+            return std::nullopt;
+        },
+        [](int) { return std::optional<bool>{}; });
     d.head_source = per_head<std::optional<HeadSource>>(
         ace, "head_source",
         [](const json& v) -> std::optional<std::optional<HeadSource>> {

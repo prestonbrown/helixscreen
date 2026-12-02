@@ -82,7 +82,9 @@ TEST_CASE("parse reads string head keys and drops anything else", "[multiace]") 
     REQUIRE(d.head_manual);
     CHECK(*d.head_manual == std::array<bool, 4>{false, true, false, false});
     REQUIRE(d.head_loading);
-    CHECK(*d.head_loading == std::array<bool, 4>{false, false, true, false});
+    // A head the dict leaves out, or names with a wrong-typed value, is unknown.
+    CHECK(*d.head_loading ==
+          std::array<std::optional<bool>, 4>{std::nullopt, std::nullopt, true, std::nullopt});
 }
 
 TEST_CASE("parse leaves absent fields unset", "[multiace]") {

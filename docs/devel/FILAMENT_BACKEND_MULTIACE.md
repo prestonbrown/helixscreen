@@ -88,9 +88,13 @@ U1 base's `head_loaded_override_locked` hook):
 | Engine reports | Head is loaded |
 |---|---|
 | `head_loading[h]` true (multiACE 1.99+, feeder heads included) | no: a load is running; a side-feeder load reaches `load_finish` a frame before it clears |
-| `head_loading` present, ACE-fed head routed by `head_source` | yes |
-| no `head_loading`, ACE-fed head routed | yes while the toolhead switch (`filament_motion_sensor eN_filament`) reads filament and the channel shows no `load_*` step |
-| anything else (feeder heads, unrouted heads) | the channel_state latch the U1 sets at `load_finish` |
+| `head_loading[h]` false, ACE-fed head routed by `head_source` | yes, unless since the route was written this screen saw a load run on it that never reached `load_finish`, or the head's channel end an unload (a stock unload from another client leaves the route standing) |
+| anything else: feeder heads, unrouted heads, a head `head_loading` leaves out, an engine without `head_loading` | the channel_state latch the U1 sets at `load_finish` |
+
+`head_loading` is forgotten on a Klipper restart and when a whole `ace` object arrives without
+it. The toolhead switch is no load signal here: it still reads filament after an unload and
+dips with motion mid-print. On a head the engine answers for, a route that moves to another
+bay with no load running moves the loaded bay with it.
 
 The units are rebuilt when that answer moves
 (`AmsBackendMultiAce::finish_extension_locked`, run after the U1's own sections of a frame).
