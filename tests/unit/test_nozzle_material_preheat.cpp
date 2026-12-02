@@ -15,8 +15,10 @@
 #include "ams_state.h"
 #include "core/update_queue.h"
 #include "filament_op_heater.h"
+#include "printer_cache_registry.h"
 #include "printer_state.h"
 
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -246,4 +248,62 @@ TEST_CASE_METHOD(NozzleMaterialFixture, "An extrude after a swap heats for the l
     backend->loaded = 1;
     CHECK(material_c(*heater, FilamentHeatOp::Purge, 1) == temp_of("ASA"));
     CHECK(material_c(*heater, FilamentHeatOp::Extrude, 1) == temp_of("PLA"));
+}
+
+namespace {
+
+void bump_slots_version() {
+    lv_subject_t* version = helix::AmsState::instance().get_slots_version_subject();
+    lv_subject_set_int(version, lv_subject_get_int(version) + 1);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+}
+
+} // namespace
+
+TEST_CASE_METHOD(NozzleMaterialFixture,
+                 "After a printer switch the old backend's lanes reach no printer's record",
+                 "[filament][preheat][nozzle_material]") {
+    LoadedLaneBackend* backend = install_backend();
+    backend->loaded = 0;
+    std::map<std::string, std::string> per_printer;
+    std::string active = "old";
+    FilamentOpHeater::MaterialStore store;
+    store.load = [&]() { return per_printer[active]; };
+    store.save = [&](const std::string& text) { per_printer[active] = text; };
+    FilamentOpHeater heater(state, FilamentOpHeater::Clock{}, std::move(store));
+    CHECK(material_c(heater, FilamentHeatOp::Purge, 0) == temp_of("ASA"));
+    REQUIRE_FALSE(per_printer["old"].empty());
+
+    // Config::df() moves first; the old backend is torn down after.
+    active = "new";
+    helix::PrinterCacheRegistry::instance().invalidate_all();
+    backend->loaded = 1;
+    bump_slots_version();
+    CHECK(per_printer["new"].empty());
+}
+
+TEST_CASE_METHOD(NozzleMaterialFixture,
+                 "The heater watches AmsState's lanes again once they are rebuilt",
+                 "[filament][preheat][nozzle_material]") {
+    LoadedLaneBackend* backend = install_backend();
+    auto heater = make_heater();
+    backend->loaded = 0;
+    CHECK(material_c(*heater, FilamentHeatOp::Purge, 0) == temp_of("ASA"));
+
+    // Tearing the subjects down drops the backend with them.
+    auto& ams = helix::AmsState::instance();
+    ams.deinit_subjects();
+    ams.init_subjects(true);
+    backend = install_backend();
+    backend->loaded = 0;
+    CHECK(material_c(*heater, FilamentHeatOp::Purge, 0) == temp_of("ASA"));
+
+    // A swap the heater hears of only through the rebuilt subject.
+    backend->loaded = 1;
+    bump_slots_version();
+    const helix::ui::NozzleMaterialMemory memory = heater->nozzle_materials();
+    const auto* head = memory.find("extruder");
+    REQUIRE(head);
+    REQUIRE(head->last);
+    CHECK(head->last->material_name == "PLA");
 }

@@ -2914,7 +2914,9 @@ record being corrected, so the new material replaces the old one and nothing bec
 
 Unlike the latch it **is persisted**, as JSON at `Config::df() + "filament/nozzle_materials"`
 (`FilamentOpHeater::config_material_store()`), so it follows a printer switch and survives a
-restart. The lane's material is always one of the candidates, so a memory that missed a change
+restart. A switch moves `df()` to the next printer before the old backend is torn down, so the
+heater's `PrinterCacheRegistry` invalidator stops all recording until the session's heater is
+rebuilt; the slots observer re-attaches when AmsState's subjects are rebuilt. The lane's material is always one of the candidates, so a memory that missed a change
 (a load from another client on a printer with no filament system) can only raise an op's
 temperature, never take it below the lane's.
 Tests: `[nozzle_material]`.

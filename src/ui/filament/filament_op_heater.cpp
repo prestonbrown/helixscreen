@@ -19,6 +19,7 @@
 #include "panel_widget_manager.h"
 #include "post_op_cooldown_manager.h"
 #include "print_lifecycle_state.h"
+#include "printer_cache_registry.h"
 #include "printer_state.h"
 #include "safety_settings_manager.h"
 #include "temperature_controller.h"
@@ -165,7 +166,17 @@ FilamentOpHeater::MaterialStore FilamentOpHeater::config_material_store() {
 }
 
 FilamentOpHeater::FilamentOpHeater(PrinterState& state, Clock clock, MaterialStore store)
-    : state_(state), clock_(std::move(clock)), store_(std::move(store)) {}
+    : state_(state), clock_(std::move(clock)), store_(std::move(store)) {
+    // A switch moves Config::df() to the next printer before the old backend is torn
+    // down, and anything that backend still reports belongs to the printer before.
+    PrinterCacheRegistry::instance().register_invalidator(
+        "FilamentOpHeater",
+        [this]() {
+            printer_switched_ = true;
+            slots_observer_.reset();
+        },
+        this);
+}
 
 FilamentOpHeater::~FilamentOpHeater() {
     // Teardown sends nothing: the printer this heater talked to may already be
@@ -177,6 +188,9 @@ FilamentOpHeater::~FilamentOpHeater() {
     lifecycle_observer_.reset();
     action_observer_.reset();
     slots_observer_.reset();
+    if (!PrinterCacheRegistry::is_destroyed()) {
+        PrinterCacheRegistry::instance().unregister("FilamentOpHeater", this);
+    }
 }
 
 FilamentOpHeater::TimePoint FilamentOpHeater::now() const {
@@ -310,9 +324,23 @@ std::optional<PreheatTarget> FilamentOpHeater::firmware_loaded_material(const st
     return std::nullopt;
 }
 
+void FilamentOpHeater::watch_slots() {
+    if (printer_switched_ || (slots_observer_ && slots_life_ && *slots_life_)) {
+        return;
+    }
+    auto& ams = AmsState::instance();
+    slots_life_ = ams.get_subjects_lifetime();
+    slots_observer_ = observe<int>(
+        ams.get_slots_version_subject(), this,
+        [](FilamentOpHeater* self, int) { self->sync_firmware_materials(); }, slots_life_);
+}
+
 void FilamentOpHeater::sync_firmware_materials() {
     if (store_.load) {
         materials_ = NozzleMaterialMemory::from_json(store_.load());
+    }
+    if (printer_switched_) {
+        return;
     }
     AmsBackend* backend = AmsState::instance().get_backend();
     const auto info = backend ? AmsState::instance().system_info() : nullptr;
@@ -345,12 +373,7 @@ FilamentOpHeater::material_for_op(FilamentHeatOp op, int slot,
                                   const std::optional<PreheatTarget>& fallback) {
     // Loads and swaps run by another client, or by a print, reach the memory
     // through the firmware's loaded lanes.
-    if (!slots_observer_) {
-        slots_observer_ = observe<int>(
-            AmsState::instance().get_slots_version_subject(), this,
-            [](FilamentOpHeater* self, int) { self->sync_firmware_materials(); },
-            AmsState::instance().get_subjects_lifetime());
-    }
+    watch_slots();
     sync_firmware_materials();
 
     std::optional<PreheatTarget> lane = preheat_material_for_slot(slot);
@@ -382,7 +405,7 @@ void FilamentOpHeater::settle_material_op(FilamentOpTicket ticket, bool succeede
     }
     const MaterialOp done = *it;
     material_ops_.erase(it);
-    if (!succeeded) {
+    if (!succeeded || printer_switched_) {
         return;
     }
     if (store_.load) {

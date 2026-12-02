@@ -364,6 +364,8 @@ class FilamentOpHeater {
     [[nodiscard]] std::optional<PreheatTarget> firmware_loaded_material(const std::string& heater);
     /// Fold the firmware's loaded lanes into the memory; saves on a change.
     void sync_firmware_materials();
+    /// Observe AmsState's slots_version, again once its subjects were rebuilt.
+    void watch_slots();
     void save_materials();
     /// Apply @p ticket's success to the memory, and drop its record.
     void settle_material_op(FilamentOpTicket ticket, bool succeeded);
@@ -411,6 +413,11 @@ class FilamentOpHeater {
     NozzleMaterialMemory materials_;
     std::vector<MaterialOp> material_ops_;
     ObserverGuard slots_observer_;
+    /// AmsState's subjects the observer above is on; dead once they are rebuilt.
+    SubjectLifetime slots_life_;
+    /// The active printer changed: Config::df() names the next printer while this
+    /// heater and the old backend live on until teardown, so nothing more is recorded.
+    bool printer_switched_ = false;
     std::optional<Pending> pending_;
     FilamentOpTicket next_ticket_ = 0;
     std::vector<Heated> heated_;
