@@ -51,7 +51,7 @@ namespace {
 void install_afc_backend() {
     auto afc = std::make_unique<AmsBackendAfc>(nullptr, nullptr);
     // Stock AFC.cfg has tool_cut on: the swap's steps carry the cut.
-    AfcTestAccess::system_info(*afc).tip_method = TipMethod::CUT;
+    AfcTestAccess::load_afc_cfg(*afc, AfcTestAccess::kStockAfcCfg);
     AmsState::instance().set_backend(std::move(afc));
 }
 
@@ -80,7 +80,7 @@ std::string current_detail() {
 class ScriptedAfcBackend : public AmsBackendAfc {
   public:
     ScriptedAfcBackend() : AmsBackendAfc(nullptr, nullptr) {
-        AfcTestAccess::system_info(*this).tip_method = TipMethod::CUT; // stock tool_cut on
+        AfcTestAccess::load_afc_cfg(*this, AfcTestAccess::kStockAfcCfg);
     }
 
     AmsSystemInfo get_system_info() const override {
@@ -341,11 +341,13 @@ TEST_CASE_METHOD(LVGLTestFixture,
     reset_step_baseline();
     GcodeNarrationRouter router(nullptr, nullptr);
 
-    // Verbatim shapes AFC emits at variable_verbose: 1.
+    // Verbatim shapes AFC emits at variable_verbose: 1, in TOOL_UNLOAD's order: the lane is
+    // named, then cut, and the retract that follows narrates nothing until the unload is done.
     const char* const stock_toolchange[] = {
         "// Heat nozzle",
-        "// AFC_Cut: Cutting Filament",
         "Unloading lane1",
+        "// AFC_Cut: Cut Filament",
+        "Lane lane1 unload done t:0",
         "Loading lane2",
         "// AFC_Poop: Starting poop",
         "// AFC_Brush: Clean Nozzle",          // first wipe
@@ -362,8 +364,9 @@ TEST_CASE_METHOD(LVGLTestFixture,
     }
 
     // The exact indices, so a template reshuffle is caught rather than absorbed.
-    // heat, cut, unload, feed, poop, brush, kick, (wipe swallowed), load.
-    REQUIRE(published == std::vector<int>{0, 1, 2, 3, 4, 5, 6, 6, 7});
+    // heat, cut (named lane, then the cut), unload, feed, poop, brush, kick, (wipe swallowed),
+    // load.
+    REQUIRE(published == std::vector<int>{0, 1, 1, 2, 3, 4, 5, 6, 6, 7});
 
     // The invariant, stated independently of the numbers above: a progress bar
     // that goes backwards is the user-visible defect.
@@ -469,8 +472,8 @@ TEST_CASE_METHOD(LVGLTestFixture,
     // finished one's high-water mark.
     GcodeNarrationRouterTestAccess::feed(router, "Unloading lane19");
     helix::ui::UpdateQueue::instance().drain();
-    CHECK(current_step() == 2);
-    CHECK(current_detail() == std::string("Unload filament"));
+    CHECK(current_step() == 1);
+    CHECK(current_detail() == std::string("Cut tip"));
 
     AmsState::instance().set_narration_phase(-1, "");
     install_afc_backend();
@@ -485,7 +488,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
 
     SECTION("a phase the current template lacks resolves once the operation is known") {
         ams.set_active_step_operation(StepOperationType::LOAD_FRESH);
-        GcodeNarrationRouterTestAccess::feed(router, "Unloading lane1");
+        GcodeNarrationRouterTestAccess::feed(router, "Lane lane1 unload done t:0");
         helix::ui::UpdateQueue::instance().drain();
         REQUIRE(current_step() == -1);
 
@@ -496,7 +499,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     }
 
     SECTION("a narrated phase is re-resolved against the new template") {
-        GcodeNarrationRouterTestAccess::feed(router, "Unloading lane1");
+        GcodeNarrationRouterTestAccess::feed(router, "Lane lane1 unload done t:0");
         helix::ui::UpdateQueue::instance().drain();
         REQUIRE(current_step() == 2);
 
@@ -590,8 +593,8 @@ TEST_CASE_METHOD(NarratedSidebarFixture,
     sync_action(backend_, AmsAction::UNLOADING);
 
     CHECK(AmsState::instance().get_active_step_operation() == StepOperationType::LOAD_SWAP);
-    CHECK(current_step() == 2);
-    CHECK(status_text() == std::string("Unload filament"));
+    CHECK(current_step() == 1);
+    CHECK(status_text() == std::string("Cut tip"));
 }
 
 TEST_CASE_METHOD(NarratedSidebarFixture, "AMS sidebar starts its own operation from the first step",
@@ -599,7 +602,7 @@ TEST_CASE_METHOD(NarratedSidebarFixture, "AMS sidebar starts its own operation f
     GcodeNarrationRouter router(nullptr, nullptr);
 
     // Narration seen while idle belongs to no operation this UI starts.
-    GcodeNarrationRouterTestAccess::feed(router, "Unloading lane19");
+    GcodeNarrationRouterTestAccess::feed(router, "Lane lane19 unload done t:0");
     helix::ui::UpdateQueue::instance().drain();
     REQUIRE(current_step() == 2);
 
@@ -615,7 +618,7 @@ namespace {
 class FramedAfcBackend : public AmsBackendAfc {
   public:
     FramedAfcBackend() : AmsBackendAfc(nullptr, nullptr) {
-        AfcTestAccess::system_info(*this).tip_method = TipMethod::CUT; // stock tool_cut on
+        AfcTestAccess::load_afc_cfg(*this, AfcTestAccess::kStockAfcCfg);
     }
 
     void feed(const nlohmann::json& afc) {
@@ -769,8 +772,8 @@ TEST_CASE_METHOD(XMLTestFixture, "AFC cold swap holds Heat before the unload, th
     set_nozzle(1500, 2200);
     CHECK(current_step() == 0);
     set_nozzle(2160, 2200);
-    CHECK(current_step() == 2);
-    CHECK(current_detail() == std::string("Unload filament"));
+    CHECK(current_step() == 1);
+    CHECK(current_detail() == std::string("Cut tip"));
 
     // TOOL_LOAD of the new lane on the now-hot nozzle: no second wait.
     CHECK(narrate(router, "Loading lane2") == 3);
@@ -781,11 +784,13 @@ TEST_CASE_METHOD(XMLTestFixture, "AFC cold swap holds Heat before the unload, th
 
 namespace {
 
-void install_afc_backend_with_tip(TipMethod tip) {
+void install_afc_backend_with_cfg(const char* afc_cfg) {
     auto afc = std::make_unique<AmsBackendAfc>(nullptr, nullptr);
-    AfcTestAccess::system_info(*afc).tip_method = tip;
+    AfcTestAccess::load_afc_cfg(*afc, afc_cfg);
     AmsState::instance().set_backend(std::move(afc));
 }
+
+constexpr const char* kFormTipCfg = "[AFC]\nform_tip: True\n";
 
 // AFC's TOOL_UNLOAD with form_tip on and a toolchange_temp below the print
 // temperature, as a Voron V0 with an ACE 2 Pro printed it. The lane is named
@@ -807,7 +812,7 @@ TEST_CASE_METHOD(XMLTestFixture, "AFC unload steps follow the tip forming and th
     GcodeNarrationRouter router(nullptr, nullptr);
 
     SECTION("UNLOAD, hot nozzle: tip forming, then retract once it is done") {
-        install_afc_backend_with_tip(TipMethod::TIP_FORM);
+        install_afc_backend_with_cfg(kFormTipCfg);
         ams.set_active_step_operation(StepOperationType::UNLOAD);
         // UNLOAD: heat=0, form_tip=1, unload=2.
         set_nozzle(2200, 2200);
@@ -823,7 +828,7 @@ TEST_CASE_METHOD(XMLTestFixture, "AFC unload steps follow the tip forming and th
     }
 
     SECTION("UNLOAD, cold nozzle: heat, then the tip forming it interrupted") {
-        install_afc_backend_with_tip(TipMethod::TIP_FORM);
+        install_afc_backend_with_cfg(kFormTipCfg);
         ams.set_active_step_operation(StepOperationType::UNLOAD);
         set_nozzle(450, 0);
         narrate(router, "Unloading lane0");
@@ -834,7 +839,7 @@ TEST_CASE_METHOD(XMLTestFixture, "AFC unload steps follow the tip forming and th
     }
 
     SECTION("UNLOAD with no tip step goes straight to the retract") {
-        install_afc_backend_with_tip(TipMethod::NONE);
+        install_afc_backend_with_cfg("[AFC]\n");
         ams.set_active_step_operation(StepOperationType::UNLOAD);
         set_nozzle(2200, 2200);
         CHECK(narrate(router, "Unloading lane0") == 1);
@@ -842,13 +847,85 @@ TEST_CASE_METHOD(XMLTestFixture, "AFC unload steps follow the tip forming and th
     }
 
     SECTION("LOAD_SWAP: tip forming, unload, then the new lane's feed") {
-        install_afc_backend_with_tip(TipMethod::TIP_FORM);
+        install_afc_backend_with_cfg(kFormTipCfg);
         ams.set_active_step_operation(StepOperationType::LOAD_SWAP);
         // LOAD_SWAP: heat=0, form_tip=1, unload=2, feed=3, ...
         set_nozzle(2200, 2200);
         CHECK(narrate(router, "Unloading lane0") == 1);
         CHECK(narrate(router, "AFC-TIP-FORM: Done") == 2);
         CHECK(narrate(router, "Lane lane0 unload done t:37.575") == 2);
+        CHECK(narrate(router, "Loading lane1") == 3);
+    }
+
+    ams.set_active_step_operation(StepOperationType::LOAD_SWAP);
+    ams.set_narration_phase(-1, "");
+    set_nozzle(0, 0);
+    install_afc_backend();
+}
+
+namespace {
+
+// AFC_CUT at the shipped variable_verbose: 1 says only "AFC_Cut: Cut Filament" (Cut.cfg);
+// the rest print at verbose 2. None of them, nor AFC_Park, marks the cut's end.
+constexpr const char* kCutLines[] = {
+    "// AFC_Cut: Cut Filament",
+    "// AFC_Cut: Retract Filament for Cut",
+    "// AFC_Cut: Performing Quick Tip Form",
+    "// AFC_Cut: Final Cut...",
+    "// AFC_Cut: Push cut tip back into hotend",
+    "// AFC_Park: Park Toolhead",
+};
+
+} // namespace
+
+TEST_CASE_METHOD(XMLTestFixture, "AFC cutter unload steps follow AFC's cut and tip order",
+                 "[ams][afc][narration][stepbar][unload_steps][cutter]") {
+    reset_step_baseline();
+    auto& ams = AmsState::instance();
+    GcodeNarrationRouter router(nullptr, nullptr);
+    set_nozzle(2200, 2200);
+
+    SECTION("toolhead cut: the cut lights with the lane and holds to the unload's end") {
+        install_afc_backend_with_cfg("[AFC]\ntool_cut: True\n");
+        ams.set_active_step_operation(StepOperationType::UNLOAD);
+        // UNLOAD: heat=0, cut=1, unload=2.
+        CHECK(narrate(router, "Unloading lane0") == 1);
+        for (const char* line : kCutLines) {
+            CAPTURE(line);
+            CHECK(narrate(router, line) == 1);
+        }
+        CHECK(narrate(router, "Lane lane0 unload done t:41.2") == 2);
+    }
+
+    SECTION("toolhead cut and tip forming: cut, then the tip, then the retract") {
+        install_afc_backend_with_cfg("[AFC]\ntool_cut: True\nform_tip: True\n");
+        ams.set_active_step_operation(StepOperationType::UNLOAD);
+        // UNLOAD: heat=0, cut=1, form_tip=2, unload=3.
+        CHECK(narrate(router, "Unloading lane0") == 1);
+        for (const char* line : kCutLines) {
+            CAPTURE(line);
+            CHECK(narrate(router, line) == 1);
+        }
+        CHECK(narrate(router, "AFC-TIP-FORM: Step 1: Ramming") == 2);
+        CHECK(narrate(router, "AFC-TIP-FORM: Done") == 3);
+        CHECK(narrate(router, "Lane lane0 unload done t:52.9") == 3);
+    }
+
+    SECTION("hub cut only: the plain unload, since AFC narrates no hub cut") {
+        install_afc_backend_with_cfg("[AFC]\n[AFC_hub Turtle_1]\ncut: True\n");
+        ams.set_active_step_operation(StepOperationType::UNLOAD);
+        // UNLOAD: heat=0, unload=1.
+        CHECK(narrate(router, "Unloading lane0") == 1);
+        CHECK(narrate(router, "Lane lane0 unload done t:30.4") == 1);
+    }
+
+    SECTION("LOAD_SWAP with both cutters: the cut, the unload, then the feed") {
+        install_afc_backend_with_cfg("[AFC]\ntool_cut: True\n[AFC_hub Turtle_1]\ncut: True\n");
+        ams.set_active_step_operation(StepOperationType::LOAD_SWAP);
+        // LOAD_SWAP: heat=0, cut=1, unload=2, feed=3.
+        CHECK(narrate(router, "Unloading lane0") == 1);
+        CHECK(narrate(router, "// AFC_Cut: Cut Filament") == 1);
+        CHECK(narrate(router, "Lane lane0 unload done t:44.0") == 2);
         CHECK(narrate(router, "Loading lane1") == 3);
     }
 
@@ -868,7 +945,8 @@ TEST_CASE_METHOD(NarratedSidebarFixture,
         sync_action(backend_, AmsAction::UNLOADING);
         CHECK(AmsState::instance().get_active_step_operation() == StepOperationType::UNLOAD);
         // UNLOAD with the stock cutter: heat=0, cut=1, unload=2.
-        CHECK(narrate(router, "Unloading lane0") == 2);
+        CHECK(narrate(router, "Unloading lane0") == 1);
+        CHECK(narrate(router, "Lane lane0 unload done t:1") == 2);
         CHECK(status_text() == std::string("Retract filament"));
     }
 

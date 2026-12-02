@@ -89,6 +89,10 @@ class AmsBackendAfcConfigHelper {
     static void set_tip_method(AmsBackendAfc& backend, TipMethod method) {
         AfcTestAccess::system_info(backend).tip_method = method;
     }
+
+    static void set_forms_tip(AmsBackendAfc& backend) {
+        AfcTestAccess::set_forms_tip(backend);
+    }
 };
 } // namespace helix
 
@@ -156,10 +160,10 @@ TEST_CASE("Device sections with no tip method known hide tip_forming",
     }
 }
 
-TEST_CASE("Device sections show tip_forming when tip_method is TIP_FORM",
+TEST_CASE("Device sections show tip_forming when AFC forms tips",
           "[ams][afc][device_actions][config]") {
     AmsBackendAfc backend(nullptr, nullptr);
-    AmsBackendAfcConfigHelper::set_tip_method(backend, TipMethod::TIP_FORM);
+    AmsBackendAfcConfigHelper::set_forms_tip(backend);
 
     auto sections = backend.get_device_sections();
 
@@ -265,6 +269,19 @@ TEST_CASE("Hub actions disabled when config not loaded", "[ams][afc][device_acti
     }
 }
 
+TEST_CASE("Device sections show tip_forming when AFC both cuts and forms tips",
+          "[ams][afc][device_actions][config][tip_method]") {
+    AmsBackendAfc backend(nullptr, nullptr);
+    AmsBackendAfcConfigHelper::create_configs(backend);
+    AfcTestAccess::afc_config(backend)->load_from_string("[AFC]\ntool_cut: True\nform_tip: True\n",
+                                                         "AFC/AFC.cfg");
+    AfcTestAccess::update_tip_method_from_config(backend);
+
+    // do_tool_cut_tip_form() forms the tip after the cut, so its settings apply.
+    CHECK(find_section(backend.get_device_sections(), "tip_forming") != nullptr);
+    CHECK(find_action(backend.get_device_actions(), "ramming_volume") != nullptr);
+}
+
 // =============================================================================
 // Tip Forming Actions Tests
 // =============================================================================
@@ -274,7 +291,7 @@ TEST_CASE("Tip forming actions read macro vars", "[ams][afc][device_actions][con
     AmsBackendAfcConfigHelper::load_test_configs(backend);
     // Tip forming actions are exposed only while tip forming is the active
     // method — the same condition that shows the tip_forming section.
-    AmsBackendAfcConfigHelper::set_tip_method(backend, TipMethod::TIP_FORM);
+    AmsBackendAfcConfigHelper::set_forms_tip(backend);
 
     auto actions = backend.get_device_actions();
 
@@ -395,7 +412,7 @@ TEST_CASE("Execute macro var slider modifies config", "[ams][afc][device_actions
     AmsBackendAfc backend(nullptr, nullptr);
     AmsBackendAfcConfigHelper::load_test_configs(backend);
     // The tip-forming sliders are offered, and so run, only while tip forming is the method.
-    AmsBackendAfcConfigHelper::set_tip_method(backend, TipMethod::TIP_FORM);
+    AmsBackendAfcConfigHelper::set_forms_tip(backend);
 
     SECTION("change ramming_volume") {
         auto result = backend.execute_device_action("ramming_volume", std::any(45.0f));
@@ -439,7 +456,7 @@ TEST_CASE("Config sections show correct values from parser", "[ams][afc][device_
     AmsBackendAfcConfigHelper::create_configs(backend);
     // The macro-var SECTION below reads tip forming actions, exposed only
     // while tip forming is the active method.
-    AmsBackendAfcConfigHelper::set_tip_method(backend, TipMethod::TIP_FORM);
+    AmsBackendAfcConfigHelper::set_forms_tip(backend);
 
     // Load custom config with different values
     const char* custom_afc = R"(

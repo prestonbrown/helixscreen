@@ -967,7 +967,7 @@ TEST_CASE("AFC narration ignores unrelated lines", "[unit][ams][afc][narration]"
 TEST_CASE("AFC LOAD_SWAP template mirrors AFC's real CHANGE_TOOL order",
           "[unit][ams][afc][narration]") {
     AmsBackendAfcTestHelper afc;
-    AfcTestAccess::system_info(afc).tip_method = TipMethod::CUT; // AFC.cfg: tool_cut on
+    AfcTestAccess::load_afc_cfg(afc, AfcTestAccess::kStockAfcCfg);
     auto tmpl = afc.toolchange_phase_template(StepOperationType::LOAD_SWAP);
     REQUIRE_FALSE(tmpl.empty());
     auto idx = [&](const std::string& id) {
@@ -1024,7 +1024,7 @@ TEST_CASE("AFC LOAD_FRESH and UNLOAD templates match the real sequences",
     REQUIRE(ids(StepOperationType::LOAD_FRESH) ==
             std::vector<std::string>{"heat", "feed", "poop", "brush", "kick", "load"});
     // TOOL_UNLOAD alone: heat, the tip step AFC.cfg configures, then pull back to the lane.
-    AfcTestAccess::system_info(afc).tip_method = TipMethod::CUT;
+    AfcTestAccess::load_afc_cfg(afc, "[AFC]\ntool_cut: True\n");
     REQUIRE(ids(StepOperationType::UNLOAD) == std::vector<std::string>{"heat", "cut", "unload"});
 }
 
@@ -1038,15 +1038,19 @@ TEST_CASE("AFC unload and swap steps carry the tip step AFC.cfg configures",
         return out;
     };
     SECTION("form_tip on, no cutter: a tip-forming step") {
-        AfcTestAccess::system_info(afc).tip_method = TipMethod::TIP_FORM;
+        AfcTestAccess::load_afc_cfg(afc, "[AFC]\nform_tip: True\n");
         CHECK(ids(StepOperationType::UNLOAD) ==
               std::vector<std::string>{"heat", "form_tip", "unload"});
         CHECK(ids(StepOperationType::LOAD_SWAP)[1] == "form_tip");
         CHECK(afc.match_narration_phase("AFC-TIP-FORM: Step 2: Retraction & Nozzle Separation") ==
               std::optional<std::string>("form_tip"));
     }
-    SECTION("neither, or not known yet: no tip step") {
-        AfcTestAccess::system_info(afc).tip_method = TipMethod::NONE;
+    SECTION("not known yet: no tip step") {
+        CHECK(ids(StepOperationType::UNLOAD) == std::vector<std::string>{"heat", "unload"});
+        CHECK(ids(StepOperationType::LOAD_SWAP)[1] == "unload");
+    }
+    SECTION("neither: no tip step") {
+        AfcTestAccess::load_afc_cfg(afc, "[AFC]\ntool_cut: False\nform_tip: False\n");
         CHECK(ids(StepOperationType::UNLOAD) == std::vector<std::string>{"heat", "unload"});
         CHECK(ids(StepOperationType::LOAD_SWAP)[1] == "unload");
     }

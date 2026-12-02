@@ -84,6 +84,7 @@ void check_prefixed(const AmsBackendAfc& afc, const CorpusCase& c) {
 // LOAD_SWAP template order, needed to turn a phase id into the step index the
 // router publishes: heat,cut,unload,feed,poop,brush,kick,load. (brush precedes
 // kick because AFC's wipe runs before the kick as well as after it.)
+constexpr int kStepCut = 1;
 constexpr int kStepUnload = 2;
 constexpr int kStepFeed = 3;
 constexpr int kStepPoop = 4;
@@ -92,7 +93,7 @@ constexpr int kStepLoad = 7;
 /// AFC as stock AFC.cfg configures it, tool_cut on: its steps carry the cut.
 std::unique_ptr<AmsBackendAfc> stock_afc() {
     auto afc = std::make_unique<AmsBackendAfc>(nullptr, nullptr);
-    AfcTestAccess::system_info(*afc).tip_method = TipMethod::CUT;
+    AfcTestAccess::load_afc_cfg(*afc, AfcTestAccess::kStockAfcCfg);
     return afc;
 }
 
@@ -241,6 +242,13 @@ TEST_CASE("AFC // narration classifies as it did before", "[afc][narration][corp
         {"AFC_Cut: Moving to cutter pin", "cut"},
         {"AFC_Cut: Retract Filament for Cut", "cut"},
         {"AFC_Cut: Push cut tip back into hotend", "cut"},
+        // Cut.cfg AFC_CUT at verbose 2: its quick tip form is part of the cut, not AFC's tip
+        // forming, and the servo lines carry no AFC_Cut prefix.
+        {"AFC_Cut: Performing Quick Tip Form", "cut"},
+        {"AFC_Cut: Cut Move...", "cut"},
+        {"AFC_Cut: Final Cut...", "cut"},
+        {"Cut Servo Extended", "cut"},
+        {"Cut Servo Retracted", "cut"},
         {"AFC_Brush: Clean Nozzle", "brush"},
         {"AFC_Brush: Move to Brush.", "brush"},
         {"AFC_Brush: Y Brush Moves", "brush"},
@@ -272,7 +280,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "bare AFC narration reaches the step bar",
 
     CHECK(step_isolated(router, "Loading lane3") == kStepFeed);
     CHECK(step_isolated(router, "lane3 is now loaded in toolhead t:0") == kStepLoad);
-    CHECK(step_isolated(router, "Unloading lane1") == kStepUnload);
+    // TOOL_UNLOAD names the lane, then cuts.
+    CHECK(step_isolated(router, "Unloading lane1") == kStepCut);
     CHECK(step_isolated(router, "Lane lane1 unload done t:0") == kStepUnload);
 }
 
