@@ -172,11 +172,12 @@ TEST_CASE("Happy Hare short per-gate list does not shift the next unit's gates",
                                                          {"aht10 Lane_3", reading(24.0, 13.0)},
                                                          {"aht10 Lane_4", reading(24.0, 14.0)}}));
 
+    helper.test_parse_mmu_state({{"gate", 3}});
     const auto info = helper.get_system_info();
     CHECK_FALSE(info.get_slot_global(2)->environment.has_value());
     REQUIRE(info.get_slot_global(3)->environment.has_value());
     CHECK(info.get_slot_global(3)->environment->humidity_pct == Catch::Approx(13.0f));
-    // The unit's own reading comes from its first gate's sensor.
+    // The unit's chip reads its active lane.
     REQUIRE(info.units[1].environment.has_value());
     CHECK(info.units[1].environment->humidity_pct == Catch::Approx(13.0f));
 }
@@ -220,5 +221,52 @@ TEST_CASE_METHOD(helix::test::AmsTrayPanelHarness,
         lv_obj_t* hum_row = lv_obj_find_by_name(row, "lane_humidity_row");
         REQUIRE(hum_row != nullptr);
         CHECK(std::strcmp(lv_label_get_text(lv_obj_get_child(hum_row, 1)), expected[i]) == 0);
+    }
+}
+
+// An EMU's unit chip reads the lane feeding from it, then the lane last used.
+TEST_CASE("Happy Hare EMU unit climate follows the active, then the last used, lane",
+          "[ams][happy_hare][emu][environment]") {
+    helix::test::RegisteredBackend<AmsBackendHappyHareTestHelper> helper_reg;
+    AmsBackendHappyHareTestHelper& helper = *helper_reg;
+    helper.initialize_test_gates_multi({2, 2});
+    helper.test_apply_heater_config(nlohmann::json::object(), emu_beside_shared_box());
+
+    SECTION("nothing selected yet shows no reading") {
+        REQUIRE(helper.test_apply_environment_sensor_status(readings()));
+        CHECK_FALSE(helper.get_system_info().units[0].environment.has_value());
+    }
+
+    SECTION("the active lane, then the new lane after a switch") {
+        REQUIRE(helper.test_apply_environment_sensor_status(readings()));
+        helper.test_parse_mmu_state({{"gate", 1}});
+        auto info = helper.get_system_info();
+        REQUIRE(info.units[0].environment.has_value());
+        CHECK(info.units[0].environment->humidity_pct == Catch::Approx(48.0f));
+
+        helper.test_parse_mmu_state({{"gate", 0}});
+        info = helper.get_system_info();
+        REQUIRE(info.units[0].environment.has_value());
+        CHECK(info.units[0].environment->humidity_pct == Catch::Approx(31.0f));
+    }
+
+    SECTION("after an unload the last used lane stays") {
+        REQUIRE(helper.test_apply_environment_sensor_status(readings()));
+        helper.test_parse_mmu_state({{"gate", 1}});
+        helper.test_parse_mmu_state({{"gate", -1}});
+        const auto info = helper.get_system_info();
+        REQUIRE(info.units[0].environment.has_value());
+        CHECK(info.units[0].environment->humidity_pct == Catch::Approx(48.0f));
+    }
+
+    SECTION("a lane in the other unit leaves this unit on its last used lane") {
+        REQUIRE(helper.test_apply_environment_sensor_status(readings()));
+        helper.test_parse_mmu_state({{"gate", 0}});
+        helper.test_parse_mmu_state({{"gate", 2}});
+        const auto info = helper.get_system_info();
+        REQUIRE(info.units[0].environment.has_value());
+        CHECK(info.units[0].environment->humidity_pct == Catch::Approx(31.0f));
+        REQUIRE(info.units[1].environment.has_value());
+        CHECK(info.units[1].environment->humidity_pct == Catch::Approx(60.0f));
     }
 }
