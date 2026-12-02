@@ -273,16 +273,17 @@ TEST_CASE("YUV buffer: a missing or impossible crop falls back to the video's ow
     CHECK(image->height == 360);
 }
 
-TEST_CASE("YUV luma samples: a flat frame reads flat, a picture does not",
+TEST_CASE("YUV luma samples: the range spans the picture's darkest and brightest",
           "[timelapse][player][yuv]") {
     TestImage flat(64, 32, kRed601);
-    CHECK(sample_luma(flat.image).flat());
+    const LumaRange flat_range = sample_luma(flat.image);
+    CHECK(flat_range.min == kRed601[0]);
+    CHECK(flat_range.max == kRed601[0]);
     TestImage picture(64, 32, kRed601);
     for (int r = 0; r < 16; ++r) {
         std::fill_n(picture.y.begin() + r * 64, 64, 235); // a bright top half
     }
     const LumaRange range = sample_luma(picture.image);
-    CHECK_FALSE(range.flat());
     CHECK(range.min == kRed601[0]);
     CHECK(range.max == 235);
 }

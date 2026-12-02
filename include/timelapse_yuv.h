@@ -80,9 +80,6 @@ struct ByteBufferLayout {
 struct LumaRange {
     int min = 255;
     int max = 0;
-    [[nodiscard]] bool flat() const {
-        return max <= min;
-    }
 };
 [[nodiscard]] LumaRange sample_luma(const YuvImage& image);
 
