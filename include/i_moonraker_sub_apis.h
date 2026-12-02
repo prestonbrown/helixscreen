@@ -44,6 +44,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -538,6 +539,8 @@ class ITransfersAPI {
     /// Set by the requester when it no longer wants the result: a request still
     /// queued is dropped unsent and reports an error instead.
     using CancelFlag = std::shared_ptr<const std::atomic<bool>>;
+    /// Appended to download_file_to_path()'s destination while the file arrives.
+    static constexpr std::string_view kPartialSuffix = ".part";
 
     virtual ~ITransfersAPI() = default;
 
@@ -575,10 +578,16 @@ class ITransfersAPI {
                                      uint64_t offset, size_t len, StringCallback on_success,
                                      ErrorCallback on_error, CancelFlag cancelled = nullptr) = 0;
 
+    /// Stream a file to @p dest_path. The bytes land in `<dest_path>.part` and
+    /// are renamed to @p dest_path only once all of them have arrived; a
+    /// failure, an error status or a cancel deletes the partial file, so
+    /// @p dest_path is either the whole file or absent. Setting @p cancelled
+    /// stops the transfer at the next chunk and reports an error.
     virtual void download_file_to_path(const std::string& root, const std::string& path,
                                        const std::string& dest_path, StringCallback on_success,
                                        ErrorCallback on_error,
-                                       ProgressCallback on_progress = nullptr) = 0;
+                                       ProgressCallback on_progress = nullptr,
+                                       CancelFlag cancelled = nullptr) = 0;
 
     /// Whether download_file_range() can fetch bytes from inside a file.
     virtual bool supports_range_reads() const {

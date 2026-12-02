@@ -3375,6 +3375,7 @@
   <translation tag="Not enough free memory to listen to belts: {} MB free, {} MB needed." ru="Недостаточно свободной памяти, чтобы слушать ремни: свободно {} МБ, нужно {} МБ."/>
   <translation tag="Not enough free space on the printer for this file. Free some in Settings &gt; System &gt; Storage." ru="На принтере недостаточно свободного места для этого файла. Освободите место в разделе Настройки &gt; Система &gt; Хранилище."/>
   <translation tag="Not enough free space on the printer to unpack the firmware" ru="Недостаточно свободного места на принтере для распаковки прошивки"/>
+  <translation tag="Not enough free space to download this video ({} needed)" ru="Недостаточно свободного места для загрузки этого видео (нужно {})"/>
   <translation tag="Not enough frequency data from the sweeps. Try again." ru="Недостаточно данных о частоте по результатам измерений. Попробуйте снова."/>
   <translation tag="Not enough room for this widget. Rearrange or remove widgets to make space." ru="Недостаточно места для этого виджета. Измените раскладку или удалите виджеты, чтобы освободить место."/>
   <translation tag="Not enough room to put the widget back. It stays removed." ru="Недостаточно места, чтобы вернуть виджет. Он остаётся удалённым."/>
@@ -5587,6 +5588,8 @@
   <translation tag="This replaces this screen&apos;s home layout for this printer with the one on the printer&apos;s own screen." ru="Раскладка главного экрана этого экрана для данного принтера будет заменена раскладкой с экрана самого принтера."/>
   <translation tag="This resume needs a newer version of HelixScreen." ru="Для этого продолжения нужна более новая версия HelixScreen."/>
   <translation tag="This screen" ru="Этот экран"/>
+  <translation tag="This screen can&apos;t download videos over HTTPS" ru="Этот экран не может загружать видео по HTTPS"/>
+  <translation tag="This screen can&apos;t download videos over HTTPS. Scan the code with your phone to watch the timelapse." ru="Этот экран не может загружать видео по HTTPS. Отсканируйте код телефоном, чтобы посмотреть таймлапс."/>
   <translation tag="This screen can&apos;t play videos" ru="Этот экран не может воспроизводить видео"/>
   <translation tag="This screen can&apos;t play videos. Scan the code with your phone to watch the timelapse." ru="Этот экран не может воспроизводить видео. Отсканируйте код телефоном, чтобы посмотреть таймлапс."/>
   <translation tag="This sets the nozzle size in the printer config." ru="Задаёт размер сопла в конфигурации принтера."/>
