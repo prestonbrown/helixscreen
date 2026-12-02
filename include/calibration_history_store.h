@@ -72,6 +72,11 @@ class CalibrationHistory {
     [[nodiscard]] const History& entries() const {
         return history_;
     }
+    /// A load() has answered: entries() is the printer's stored history, not a
+    /// placeholder while Moonraker is asked.
+    [[nodiscard]] bool loaded() const {
+        return loaded_;
+    }
 
     /// Changes whenever entries() does: a load answered, a result recorded, a
     /// clear. Screens showing the history observe it. Created on first call;

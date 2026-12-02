@@ -46,6 +46,21 @@ enum class PluginStatus {
 
 const char* plugin_status_name(PluginStatus s);
 
+/// What turning a plugin on takes, decided by its status. Settings > Plugins and Web
+/// Setup both act on it.
+struct EnablePlan {
+    enum class Kind {
+        Consent,   ///< ask the user (consent_message(manifest, grown)), then enable()
+        Direct,    ///< enable() at once: a re-enable the granted set already covers
+        AlreadyOn, ///< loaded
+        Refused    ///< the manifest itself is the problem, or the plugin is unknown
+    };
+    Kind kind = Kind::Refused;
+    /// On an update that grew the permission set, only the growth; empty for a first
+    /// enable, which asks for the whole set.
+    std::vector<Permission> grown;
+};
+
 struct PluginInfo {
     std::string dir_name;
     std::optional<Manifest> manifest; ///< unset when the manifest failed to parse
@@ -92,6 +107,8 @@ class PluginHost : public PluginHostApi {
         return plugins_;
     }
 
+    /// What enabling `id` takes now.
+    EnablePlan enable_plan(const std::string& id) const;
     /// Grants the manifest's current permissions and loads the plugin.
     bool enable(const std::string& id);
     void disable(const std::string& id);
@@ -121,6 +138,8 @@ class PluginHost : public PluginHostApi {
     /// set_plugin_setting for the loaded plugin `id`: the same rule the Lua side
     /// writes through. False when it is not loaded or the value does not fit.
     bool set_setting(const std::string& id, const std::string& key, const json& value);
+    /// The loaded plugin's stored settings object, or null when it is not loaded.
+    const json* loaded_settings(const std::string& id) const;
     /// The generated settings screen currently showing `id`, or null.
     PluginSettingsOverlay* settings_screen(const std::string& id);
     /// True when an open settings screen owns the row binding at `ud`.
