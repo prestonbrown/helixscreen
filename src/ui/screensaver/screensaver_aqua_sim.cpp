@@ -683,12 +683,13 @@ class AquaSim::Scene : public HeightfieldScene {
                 shade_column(c, heights[c]);
             }
         } else {
-            // A column is shaded when it or its left neighbour is wanted, and the lane's first
-            // column regardless, as its neighbour belongs to another lane. A column shaded
-            // without being read changes nothing: every elevation read is this slice's or, for
-            // a column wanted now and so wanted in the slice before, that slice's.
+            // A column is shaded when it or its left neighbor in this lane is wanted. A column
+            // shaded without being read changes nothing. Every elevation that reaches a pixel
+            // is this slice's or, for a column drawn now and so wanted in the slice before,
+            // that slice's. The lane's first column is read by its left neighbor only in the
+            // other lane, which shades it past its own end.
             for (int32_t c = x0; c < x1; c++) {
-                const bool left = c > x0 ? wanted[c - 1] != 0 : x0 > 0;
+                const bool left = c > x0 && wanted[c - 1] != 0;
                 if (wanted[c] != 0 || left) {
                     shade_column(c, heights[c]);
                 }
