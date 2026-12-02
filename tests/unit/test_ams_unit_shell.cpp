@@ -140,7 +140,7 @@ TEST_CASE("unit shell: unidentified hardware keeps the generic tray", "[ams][uni
     CHECK(owl->art_lanes == 2);
 }
 
-TEST_CASE("unit shell: a MedusaHC tool changer draws as its dock", "[ams][unit-art]") {
+TEST_CASE("unit shell: a MedusaHC tool changer draws as its mounted head", "[ams][unit-art]") {
     AmsSystemInfo info = one_unit(AmsType::TOOL_CHANGER, "Tool Changer");
     info.units[0].topology = PathTopology::PARALLEL;
     // Plain klipper-toolchanger reports no model and keeps the generic tray.
