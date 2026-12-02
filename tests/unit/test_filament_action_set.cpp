@@ -528,3 +528,15 @@ TEST_CASE("head picker: a head whose source is empty is no Load target",
     CHECK_FALSE(rows[0].reason.empty());
     CHECK(rows[1].enabled);
 }
+
+TEST_CASE("head picker: an empty head's Unload row names no lane", "[filament][actions][picker]") {
+    // The lane beside it may hold filament ready to load; the row is about the head.
+    HeadState empty = ready_head(4);
+    empty.unload_slot = 4;
+    empty.has_filament = false;
+    const auto rows = decide_head_picker_rows(view_of({empty}), HeadPickOp::Unload);
+    REQUIRE(rows.size() == 1);
+    CHECK_FALSE(rows[0].enabled);
+    CHECK_FALSE(rows[0].reason.empty());
+    CHECK(rows[0].slot == -1);
+}

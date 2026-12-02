@@ -244,8 +244,10 @@ std::vector<HeadPickRow> decide_head_picker_rows(const FilamentHeadView& view, H
                        !*state.has_filament) {
                 // A head its own sensor reports empty has nothing for an
                 // unload to act on; offering the tick sends a command the
-                // firmware would refuse or, worse, run against nothing.
+                // firmware would refuse or, worse, run against nothing. The row
+                // names the head alone: its lane may hold filament ready to load.
                 row.reason = lv_tr("Empty");
+                row.slot = -1;
             } else {
                 row.enabled = state.unload_slot.has_value();
             }
