@@ -50,6 +50,12 @@ class AfcTestAccess {
     template <class B> static auto& lane_sensors(B& b) {
         return b.lane_sensors_;
     }
+    template <class B> static lv_timer_t* prep_staging_timer(B& b) {
+        return b.prep_staging_timer_.get();
+    }
+    template <class B> static constexpr auto prep_staging_window(const B&) {
+        return B::kPrepStagingWindow;
+    }
     template <class B> static auto& hub_names(B& b) {
         return b.hub_names_;
     }

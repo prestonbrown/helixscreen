@@ -14,6 +14,10 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#ifdef __ANDROID__
+#include <sys/system_properties.h>
+#endif
+
 namespace helix::timezone_env {
 
 namespace {
@@ -103,6 +107,20 @@ bool parse_m_rule(const char*& p, int& month) {
     return true;
 }
 
+#ifdef __ANDROID__
+// bionic opens only zone names, from the system tzdata it ships.
+constexpr bool kLibcOpensTzPaths = false;
+
+// The device zone that bionic's tzset reads when TZ is unset.
+std::string android_zone_property() {
+    char buf[PROP_VALUE_MAX] = {};
+    ::__system_property_get("persist.sys.timezone", buf);
+    return buf;
+}
+#else
+constexpr bool kLibcOpensTzPaths = true;
+#endif
+
 bool path_exists(const std::string& p) {
     struct stat st;
     return ::stat(p.c_str(), &st) == 0;
@@ -177,6 +195,20 @@ bool posix_offsets(const char* posix_tz, int& jan_minutes_east, int& jul_minutes
     return true;
 }
 
+std::string tz_value(const char* iana_id, const std::string& bundled_tzdir,
+                     bool libc_opens_tz_paths) {
+    if (!libc_opens_tz_paths || bundled_tzdir.empty()) {
+        return iana_id;
+    }
+    return bundled_tzdir + "/" + iana_id;
+}
+
+bool host_zone_known(const char* startup_tz, bool has_localtime, const char* android_zone) {
+    // bionic ignores a property of three characters or fewer and uses GMT.
+    return (startup_tz != nullptr && *startup_tz != '\0') || has_localtime ||
+           (android_zone != nullptr && std::strlen(android_zone) > 3);
+}
+
 void apply_system() {
     record_startup_tz();
 #ifdef ESP_PLATFORM
@@ -187,6 +219,10 @@ void apply_system() {
     } else {
         ::unsetenv("TZ");
     }
+#ifdef __ANDROID__
+    spdlog::info("[timezone_env] Following the device zone: TZ={}, persist.sys.timezone={}",
+                 startup_tz_set_ ? startup_tz_ : "(unset)", android_zone_property());
+#endif
 #endif
     ::tzset();
 }
@@ -196,7 +232,14 @@ bool system_zone_known() {
     return false;
 #else
     record_startup_tz();
-    return (startup_tz_set_ && !startup_tz_.empty()) || ::access("/etc/localtime", F_OK) == 0;
+    const bool has_localtime = ::access("/etc/localtime", F_OK) == 0;
+#ifdef __ANDROID__
+    const std::string android_zone = android_zone_property();
+    return host_zone_known(startup_tz_set_ ? startup_tz_.c_str() : nullptr, has_localtime,
+                           android_zone.c_str());
+#else
+    return host_zone_known(startup_tz_set_ ? startup_tz_.c_str() : nullptr, has_localtime, nullptr);
+#endif
 #endif
 }
 
@@ -214,10 +257,12 @@ void apply(const char* iana_id, const char* posix_tz) {
 #endif
     // musl ignores TZDIR, and every static device build links musl, so a zone
     // from the bundled tree is named by its absolute path. glibc reads that the same way.
-    const std::string tzdir = configure_tzdir();
-    const std::string tz = tzdir.empty() ? std::string(iana_id) : tzdir + "/" + iana_id;
+    // bionic reads neither and resolves the bare name from the system tzdata.
+    const std::string tzdir = kLibcOpensTzPaths ? std::string(configure_tzdir()) : std::string();
+    const std::string tz = tz_value(iana_id, tzdir, kLibcOpensTzPaths);
     ::setenv("TZ", tz.c_str(), 1);
     ::tzset();
+    spdlog::info("[timezone_env] Applied zone {}: TZ={}", iana_id, tz);
 }
 
 void reset_probe_state() {

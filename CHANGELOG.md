@@ -5,6 +5,36 @@ All notable changes to HelixScreen will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0-alpha.5] - 2026-12-02
+
+The fifth alpha of the 1.2 line, published to the dev channel only. It brings Web Setup's Settings and Files tabs in the browser, a pluck mode for the belt tuner, filament that moves on screen as the unit moves it, multiACE on the Snapmaker U1, and a safer update path. Alphas are development builds: expect rough edges, and stay on the stable or beta channel for a printer you depend on.
+
+### Added
+
+- **Web Setup: Settings and Files in the browser** (#1604, #775) - the setup page gains a Settings tab with every web-safe setting and the macro pickers, a home-layout editor, a Files tab with the log, debug bundle, Lua plugins and sound theme uploads, and read-only calibration and hardware health history. A screen-lock PIN is asked for when one is set, and ten wrong PINs unpair the browser.
+- **Belt tuner pluck mode** (#2212) - Belt Tension can measure a belt from plucks: it homes, runs the belts once, parks, names the belt to pluck and can buzz it, and reads the belt from the plucks that agree. It measures what it costs the board first and refuses on boards too slow for it.
+- **Filament moves with the unit** - a lane's filament and spool stream and spin as AFC, the ACE or Happy Hare moves them, including preloads, gate checks, staging and ejects, in the unit view, the overview and mixed paths.
+- **multiACE on the Snapmaker U1** (#1660) - while multiACE feeds the U1, its heads show as toolheads, each loaded header names the bay feeding it, and unnamed units read "MMU n".
+- **INDX Suite: offsets, setup and up to 64 tools** (#2230) - Suite offsets come from INDX's screen data, setup, the support bundle and status are device actions, and the nozzle heats through INDX's own heat action.
+- **Advanced settings regrouped** - Console, Maintenance, Filament, History and Add-ons.
+- **Discovered printers show their host names** in the first-start wizard, and a refresh keeps the printer you picked.
+- **Android kiosk mode** - opt-in kiosk mode, a HOME launcher alias and start at boot for Fire tablets.
+
+### Fixed
+
+- **Updates fall back to GitHub** - a release download that fails on the CDN retries from the same file on the GitHub release, still checked against the release's hash. stable and beta releases on GitHub now carry a signed manifest the app can verify (#2237), and the update check caps every body as it reads it (#2239).
+- **Installing an alpha puts the install on the dev channel**, so later updates follow the alphas.
+- **Remote screen taps** (#2226) - a tap that arrives whole between two touch reads now reaches the screen, and on the U1 fb-http's errors reach the launcher log. Control from the browser needs no pairing by default, and behind nginx it needs a paired browser (#2231, #2233).
+- **QIDI Z offset** (#2234) - QIDI printers keep their own Z offset instead of having it applied twice, Save is gone from the filament screens, and an aborted calibration gives the offset back.
+- **AD5X IFS offline** (#2240) - while Z-Mod reports the IFS unavailable, its lanes read unknown and its actions are refused instead of offered.
+- **Multi-tool fit check** (#2236) - a file's tools are counted the way Klipper reads tool changes, so files with tool swaps are no longer flagged wrongly.
+- **AFC with several extruders** - each lane feeds the head its own extruder drives, the current lane survives a unit reorder, and each head picker acts on its own lane.
+- **K-Touch Wi-Fi** - a 64-character hex password or a 32-character network name now reaches the driver whole.
+- **Screen lock** - PIN tries are limited, and the PIN is stored salted and stretched.
+- **Android time zone** - Android follows the device's zone instead of showing UTC.
+- **Spoolman** - network errors no longer trip the Spoolman breaker.
+- **Debug bundles** redact the lock PIN record, tokens, and the Wi-Fi SSID and password.
+
 ## [1.2.0-alpha.4] - 2026-11-30
 
 The fourth alpha of the 1.2 line, published to the dev channel only. The biggest changes are a G-code preview that uses a fraction of the memory it did, a long run of fixes to the filament path drawing and to AFC, INDX Suite support, and a more reliable update and install path. Alphas are development builds: expect rough edges, and stay on the stable or beta channel for a printer you depend on.
@@ -11149,6 +11179,7 @@ Initial tagged release. Foundation for all subsequent development.
 - Automated GitHub Actions release pipeline
 - One-liner installation script with platform auto-detection
 
+[1.2.0-alpha.5]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-alpha.4...v1.2.0-alpha.5
 [1.2.0-alpha.4]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-alpha.3...v1.2.0-alpha.4
 [1.2.0-alpha.3]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-alpha.2...v1.2.0-alpha.3
 [1.2.0-alpha.2]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-alpha.1...v1.2.0-alpha.2

@@ -148,10 +148,16 @@ class AmsTrayPanelFixture : public helix::test::AmsTrayPanelHarness {
     /// Puts the panel in a borderless area of kHostSize[@p size] on that screen.
     void host_at(int size) {
         const int32_t* s = kHostSize[size];
-        CAPTURE(s[0], s[1], s[3]);
-        geometry_ = std::make_unique<helix::test::ScopedGeometry>(s[0], s[1]);
+        host_sized(s[0], s[1], s[2], s[3]);
+    }
+
+    /// Puts the panel in a borderless @p host_w x @p host_h area of a @p screen_w x
+    /// @p screen_h screen.
+    void host_sized(int32_t screen_w, int32_t screen_h, int32_t host_w, int32_t host_h) {
+        CAPTURE(screen_w, screen_h, host_h);
+        geometry_ = std::make_unique<helix::test::ScopedGeometry>(screen_w, screen_h);
         host_ = lv_obj_create(test_screen());
-        lv_obj_set_size(host_, s[2], s[3]);
+        lv_obj_set_size(host_, host_w, host_h);
         lv_obj_set_style_pad_all(host_, 0, LV_PART_MAIN);
         lv_obj_set_style_border_width(host_, 0, LV_PART_MAIN);
     }
@@ -1263,8 +1269,8 @@ TEST_CASE_METHOD(AmsTrayPanelFixture, "AMS unit art: no two lane numbers overlap
           /*buffer=*/unit == 2, /*empty_lane=*/1);
     lv_obj_update_layout(test_screen());
     lv_obj_t* drawing = lv_obj_find_by_name(container_, "unit_view_art");
-    if (!drawing || lv_obj_is_hidden(drawing))
-        SKIP("no art for this unit here");
+    REQUIRE(drawing != nullptr);
+    REQUIRE_FALSE(lv_obj_is_hidden(drawing));
     check_badges_apart(4);
     lv_obj_t* empty = ui_ams_slot_get_material_label(slot(1));
     REQUIRE(empty != nullptr);
@@ -1440,10 +1446,8 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
           /*buffer=*/unit == 2);
     lv_obj_update_layout(test_screen());
     lv_obj_t* drawing = lv_obj_find_by_name(container_, "unit_view_art");
-    // A Box Turtle has its drawing at every host size; an AMS 2 Pro may not.
-    REQUIRE((unit != 0 || (drawing && !lv_obj_is_hidden(drawing))));
-    if (!drawing || lv_obj_is_hidden(drawing))
-        SKIP("no art for this unit here");
+    REQUIRE(drawing != nullptr);
+    REQUIRE_FALSE(lv_obj_is_hidden(drawing));
     // Each lane's number stands centered over its outlet: their spacing is the lanes' pitch.
     int32_t pitch = INT32_MAX;
     for (int i = 1; i < 4; ++i) {
@@ -1643,8 +1647,9 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
 TEST_CASE_METHOD(AmsTrayPanelFixture,
                  "AMS unit: each label stands over its own spool on a short vertical tick",
                  "[ams][tray][ui_integration][stagger][over-lane]") {
-    const bool art = GENERATE(false, true);
-    const int lanes = GENERATE(4, 8);
+    // The ACE's art is baked at its four lanes only; the tray shell takes any count.
+    const auto [art, lanes] =
+        GENERATE(std::pair{false, 4}, std::pair{false, 8}, std::pair{true, 4});
     const bool small = GENERATE(false, true);
     CAPTURE(art, lanes, small);
     helix::test::ScopedGeometry geometry(small ? 480 : 800, small ? 272 : 480);
@@ -1653,8 +1658,8 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     build("passive", lanes, /*tool_changer=*/false, /*ace=*/art);
     if (art) {
         lv_obj_t* drawing = lv_obj_find_by_name(container_, "unit_view_art");
-        if (!drawing || lv_obj_is_hidden(drawing))
-            SKIP("no art for this lane count");
+        REQUIRE(drawing != nullptr);
+        REQUIRE_FALSE(lv_obj_is_hidden(drawing));
     }
     lv_obj_update_layout(test_screen());
     REQUIRE(lv_obj_find_by_name(panel_obj_, "labels_layer") != nullptr);
@@ -2115,8 +2120,8 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     AmsState::instance().sync_from_backend();
     panel_->refresh_slots();
     lv_obj_t* art = lv_obj_find_by_name(container_, "unit_view_art");
-    if (!art || lv_obj_is_hidden(art))
-        SKIP("no art for this unit here");
+    REQUIRE(art != nullptr);
+    REQUIRE_FALSE(lv_obj_is_hidden(art));
     lv_obj_t* box = lv_obj_find_by_name(panel_obj_, "path_container");
     lv_obj_t* canvas = lv_obj_find_by_name(panel_obj_, "path_canvas");
     REQUIRE(box != nullptr);
@@ -2534,8 +2539,8 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     process_lvgl(20);
     lv_obj_update_layout(test_screen());
     lv_obj_t* drawing = lv_obj_find_by_name(container_, "unit_view_art");
-    if (!drawing || lv_obj_is_hidden(drawing))
-        SKIP("no art for this unit here");
+    REQUIRE(drawing != nullptr);
+    REQUIRE_FALSE(lv_obj_is_hidden(drawing));
     lv_obj_t* box = lv_obj_find_by_name(panel_obj_, "bypass_spool_box");
     REQUIRE(box != nullptr);
     REQUIRE_FALSE(lv_obj_is_hidden(box));
@@ -2617,8 +2622,8 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     process_lvgl(50);
     lv_obj_update_layout(test_screen());
     lv_obj_t* drawing = lv_obj_find_by_name(container_, "unit_view_art");
-    if (!drawing || lv_obj_is_hidden(drawing))
-        SKIP("no art for this unit here");
+    REQUIRE(drawing != nullptr);
+    REQUIRE_FALSE(lv_obj_is_hidden(drawing));
     auto& w = helix::AmsPanelTestAccess::bypass(*panel_);
     REQUIRE(w.valid());
     lv_obj_t* path = helix::AmsPanelTestAccess::path_canvas(*panel_);
@@ -2647,12 +2652,13 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
 TEST_CASE_METHOD(AmsTrayPanelFixture,
                  "AMS unit art: a bypass tube into the spool's side runs up to its drawn rim",
                  "[ams][tray][ui_integration][unit-art][bypass]") {
-    const int size = GENERATE(range(0, kHostSizes));
-    CAPTURE(size);
-    host_at(size);
-    // A Box Turtle's spool stands across the merge line beside it.
+    // A six-lane Box Turtle fills a panel this narrow, so no lane-sized card fits beside it
+    // and the spool stands below it, across the merge line.
+    const auto dims = GENERATE(std::array<int32_t, 4>{800, 480, 520, 400},
+                               std::array<int32_t, 4>{1024, 600, 600, 500});
+    host_sized(dims[0], dims[1], dims[2], dims[3]);
     unit_name_ = "BoxTurtle 1";
-    build("passive", 4, /*tool_changer=*/false, /*ace=*/false, /*openams=*/false,
+    build("passive", 6, /*tool_changer=*/false, /*ace=*/false, /*openams=*/false,
           /*buffer=*/false, /*empty_lane=*/kAllLanesEmpty);
     REQUIRE(AmsState::instance().get_backend()->enable_bypass().success());
     AmsState::instance().sync_from_backend();
@@ -2665,10 +2671,7 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     lv_obj_t* path = helix::AmsPanelTestAccess::path_canvas(*panel_);
     const auto* d = helix::ui::fpath::get_data(path);
     REQUIRE(w.valid());
-    // Portrait puts the spool across the merge line here; the others stand it beside the unit
-    // (the canvas-level case covers 800 and 480 wide).
-    if (!d->bypass_side_entry)
-        SKIP("the spool stands beside the unit at this size");
+    REQUIRE(d->bypass_side_entry);
     int32_t merge_y = 0;
     REQUIRE(ui_filament_path_canvas_get_bypass_merge_pos(path, nullptr, &merge_y));
 
@@ -2743,8 +2746,8 @@ TEST_CASE_METHOD(
     AmsState::instance().sync_from_backend();
     process_lvgl(50);
     lv_obj_t* drawing = lv_obj_find_by_name(container_, "unit_view_art");
-    if (!drawing || lv_obj_is_hidden(drawing))
-        SKIP("no art for this unit here");
+    REQUIRE(drawing != nullptr);
+    REQUIRE_FALSE(lv_obj_is_hidden(drawing));
     auto& w = helix::AmsPanelTestAccess::bypass(*panel_);
     const auto* d = helix::ui::fpath::get_data(helix::AmsPanelTestAccess::path_canvas(*panel_));
     helix::AmsPanelTestAccess::sync_bypass(*panel_);

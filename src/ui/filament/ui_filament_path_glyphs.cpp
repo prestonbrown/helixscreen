@@ -789,8 +789,12 @@ pg::ChevronSize flow_chevron_size(const FilamentPathData& data) {
     return pg::chevron_size_for_gauge(static_cast<float>(data.theme.tube_gauge));
 }
 
-bool flow_visible(const FilamentPathData& data) {
+bool stream_flows(const FilamentPathData& data) {
     return data.anim.flow_active || data.anim.manual_motion != helix::FilamentMotion::Idle;
+}
+
+bool flow_visible(const FilamentPathData& data) {
+    return stream_flows(data) || data.anim.lane_motion_slot >= 0;
 }
 
 bool flow_reversed(const FilamentPathData& data) {
@@ -802,12 +806,13 @@ bool flow_reversed(const FilamentPathData& data) {
 }
 
 void draw_flow(lv_layer_t* layer, const FilamentPathData& data, const pg::FilamentPath& path,
-               lv_color_t filament, const bool* seg_shown, const pg::PathBox* avoid, int n_avoid) {
+               lv_color_t filament, bool reversed, const bool* seg_shown, const pg::PathBox* avoid,
+               int n_avoid) {
     // Ink that reads against the filament the chevrons ride on, whatever its color.
     const lv_color_t ink = theme_manager_get_contrast_color(filament);
     helix::ui::draw_flow_chevrons(layer, path, flow_chevron_size(data),
-                                  static_cast<float>(data.anim.flow_offset), flow_reversed(data),
-                                  ink, kFlowChevronOpa, seg_shown, avoid, n_avoid);
+                                  static_cast<float>(data.anim.flow_offset), reversed, ink,
+                                  kFlowChevronOpa, seg_shown, avoid, n_avoid);
 }
 
 // Toolhead glyph

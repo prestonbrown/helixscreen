@@ -322,6 +322,29 @@ void set_manual_motion(lv_obj_t* obj, FilamentPathData* data, helix::FilamentMot
     queue_invalidate(obj);
 }
 
+void set_lane_motion(lv_obj_t* obj, FilamentPathData* data, int slot, bool back) {
+    if (!obj || !data)
+        return;
+    if (slot < 0)
+        back = false;
+    if (data->anim.lane_motion_slot == slot && data->anim.lane_motion_back == back)
+        return;
+    const bool new_lane = data->anim.lane_motion_slot != slot;
+    data->anim.lane_motion_slot = slot;
+    data->anim.lane_motion_back = back;
+    spdlog::debug("[FilamentPath] Lane motion: slot {} {}", slot, back ? "back" : "on");
+    if (slot >= 0 && animations_enabled()) {
+        run_flow_cycle(obj, data);
+    } else {
+        end_flow_cycle_if_unused(obj, data);
+    }
+    // The moving lane's run is planned with the overlay; the way it streams needs only a
+    // DRAW_POST pass.
+    if (new_lane)
+        layered_mark_dirty(obj);
+    queue_invalidate(obj);
+}
+
 void set_operation(lv_obj_t* obj, FilamentPathData* data, helix::AmsAction action) {
     if (!obj || !data)
         return;

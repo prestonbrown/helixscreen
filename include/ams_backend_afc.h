@@ -85,7 +85,11 @@ struct AfcLaneSensors {
     std::string filament_status;     ///< In Tool / Ready / Prep / Not Ready
     std::string filament_status_led; ///< Hex colour AFC drives the lane's status LED to
     std::string endstops;            ///< Comma-separated homing endstops configured on the lane
-    float dist_hub = 0.0f;           ///< Lane extruder's distance from the hub
+    std::string status;              ///< AFC's lane status word ("Loaded", "Ejecting", ...)
+    /// When the prep sensor last came up: a lane motor stages a spool just inserted from then
+    /// until its load sensor reads, for at most AmsBackendAfc::kPrepStagingWindow.
+    std::optional<std::chrono::steady_clock::time_point> prep_since;
+    float dist_hub = 0.0f; ///< Lane extruder's distance from the hub
 };
 
 /**
@@ -1522,6 +1526,20 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// that republishes state once it has held kHubStrandHold.
     std::optional<std::chrono::steady_clock::time_point> hub_strand_since_;
     helix::ui::LvglTimerGuard hub_strand_timer_;
+    /// A lane motor stages a spool inserted at its prep sensor until its load sensor reads, AFC
+    /// publishing nothing about the move (AFC_lane prep callback, unit prep_load()); a staging
+    /// that outlasts this has stopped. The one-shot republishes state when the window ends.
+    static constexpr std::chrono::milliseconds kPrepStagingWindow{20000};
+    bool lanes_seen_ = false; ///< A status frame has been read with the lanes known
+    helix::ui::LvglTimerGuard prep_staging_timer_;
+    /// Arms the one-shot for the earliest staging window still open, if any. Caller holds
+    /// mutex_.
+    void arm_prep_staging_timer_locked();
+    /// When @p lane_name's lane motor stops staging the spool at its prep sensor, nullopt when
+    /// it is not staging one: a lane-motor lane with prep up, load down and no error, from the
+    /// prep rise for kPrepStagingWindow. Caller holds mutex_.
+    [[nodiscard]] std::optional<std::chrono::steady_clock::time_point>
+    prep_staging_ends_locked(const std::string& lane_name) const;
     /// Re-weighs the strand faults when a print stops holding the machine, which no AFC frame
     /// need follow. Main thread.
     ::ObserverGuard print_lifecycle_observer_;
@@ -1704,6 +1722,10 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         std::optional<EnvironmentData> environment;
         /// Each ACE slot's RFID tag, by 0-based slot; nullopt where none was read.
         std::vector<std::optional<ams::TagReading>> slot_tags;
+        /// The last `ace_status` read busy: a delta may carry the status and the action apart.
+        bool busy = false;
+        /// What the ACE is doing while it moves filament (`ace_status` busy); empty at rest.
+        std::optional<afc::AceAction> action;
     };
     std::unordered_map<std::string, AfcAceUnit> ace_units_;
 
@@ -1717,6 +1739,14 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// or nullopt. Caller holds mutex_.
     [[nodiscard]] std::optional<ams::TagReading>
     lane_rfid_tag_locked(const std::string& lane_name) const;
+    /// The ACE unit @p lane_name draws from, with its 0-based ACE slot in @p slot; null where the
+    /// lane is in no ACE unit. An ACE lane's slot is the one its `lane` index names, the unit's
+    /// lane order standing in until the lane has published it. Caller holds mutex_.
+    [[nodiscard]] const AfcAceUnit* ace_slot_of_locked(const std::string& lane_name,
+                                                       int& slot) const;
+    /// Each lane's LaneMotion from its status and its ACE's action; true when one changed.
+    /// Caller holds mutex_.
+    bool refresh_lane_motion_locked();
 
     /// The ACE unit behind @p unit, or nullptr. Caller holds mutex_.
     [[nodiscard]] const AfcAceUnit* ace_unit_locked(int unit) const;

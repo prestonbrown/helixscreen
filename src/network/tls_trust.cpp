@@ -290,7 +290,7 @@ std::string resolve_location(const std::string& current_url, const std::string& 
 }
 
 HttpResponsePtr trusted_request(const HttpRequestPtr& req, void* ssl_ctx, TransferFailure* failure,
-                                size_t max_body_bytes) {
+                                size_t max_body_bytes, int recv_idle_timeout_ms) {
     // libhv follows a redirect on a fresh default client, which would drop the
     // verifying context, so redirects are followed here instead.
     constexpr int kMaxRedirects = 5;
@@ -312,6 +312,7 @@ HttpResponsePtr trusted_request(const HttpRequestPtr& req, void* ssl_ctx, Transf
         hv::HttpClient cli;
         if (ssl_ctx)
             cli.setSslCtx(ssl_ctx);
+        cli.setRecvIdleTimeout(recv_idle_timeout_ms);
         SendTrace trace;
         int rc;
         {
@@ -392,15 +393,40 @@ HttpResponsePtr trusted_request(const HttpRequestPtr& req, TransferFailure* fail
 
 size_t trusted_download(const std::string& url, const std::string& path,
                         const std::function<void(size_t received, size_t total)>& progress,
-                        TransferFailure* failure) {
-    return detail::trusted_download(url, path, progress, trusted_ctx(), failure);
+                        TransferFailure* failure, TransferCancel* cancel) {
+    return detail::trusted_download(url, path, progress, trusted_ctx(), failure,
+                                    DEFAULT_HTTP_FAIL_RETRY_DELAY, cancel);
+}
+
+void TransferCancel::cancel() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    cancelled_ = true;
+    if (req_)
+        req_->Cancel();
+}
+
+bool TransferCancel::cancelled() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return cancelled_;
+}
+
+bool TransferCancel::attach(HttpRequest* req) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    req_ = req;
+    return !cancelled_;
+}
+
+void TransferCancel::detach() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    req_ = nullptr;
 }
 
 namespace detail {
 
 size_t trusted_download(const std::string& url, const std::string& path,
                         const std::function<void(size_t received, size_t total)>& progress,
-                        void* ssl_ctx, TransferFailure* failure, uint32_t retry_delay_ms) {
+                        void* ssl_ctx, TransferFailure* failure, uint32_t retry_delay_ms,
+                        TransferCancel* cancel, int idle_timeout_ms) {
     const std::string partial = path + ".download";
     auto req = std::make_shared<HttpRequest>();
     req->method = HTTP_GET;
@@ -442,13 +468,21 @@ size_t trusted_download(const std::string& url, const std::string& path,
         }
     };
     TransferFailure sent;
-    auto resp = trusted_request(req, ssl_ctx, &sent);
+    HttpResponsePtr resp;
+    if (!cancel || cancel->attach(req.get()))
+        resp = trusted_request(req, ssl_ctx, &sent, kNoBodyLimit, idle_timeout_ms);
+    if (cancel)
+        cancel->detach();
+    const bool cancelled = cancel && cancel->cancelled();
     if (std::fclose(file) != 0 && write_errno == 0)
         write_errno = errno ? errno : EIO;
 
     const bool short_body = content_length != 0 && received != content_length;
     TransferFailure f;
-    if (!resp && sent.kind != FailureKind::Transfer) {
+    if (cancelled) {
+        f.kind = FailureKind::Transfer;
+        f.code = ECANCELED;
+    } else if (!resp && sent.kind != FailureKind::Transfer) {
         f = sent;
     } else if (write_errno != 0) {
         f.kind = FailureKind::FileWrite;

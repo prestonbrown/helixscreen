@@ -200,6 +200,11 @@ class UpdateCheckerTestAccess {
         return c.make_install_plan();
     }
 
+    /// Where the release-list GitHub fallbacks ask; empty restores GitHub's API.
+    static void set_github_releases_url(UpdateChecker& c, const std::string& url) {
+        c.github_releases_url_ = url;
+    }
+
     /// The worker start_download() hands its thread, without starting one.
     static std::shared_ptr<UpdateChecker::DownloadWorker> make_download_worker(UpdateChecker& c) {
         return c.make_download_worker();

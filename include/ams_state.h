@@ -1282,6 +1282,18 @@ class AmsState {
         return &path_filament_segment_;
     }
 
+    /**
+     * @brief The lane a unit moves filament along on its own (SlotInfo::motion), and which way
+     * @return Subject holding path_lane_motion_value(): -1 when no lane moves
+     */
+    lv_subject_t* get_path_lane_motion_subject() {
+        return &path_lane_motion_;
+    }
+
+    /// The first lane of @p info that moves on its own, as `global_index * 3 + LaneMotion`; -1
+    /// when none moves.
+    static int path_lane_motion_value(const AmsSystemInfo& info);
+
     // ========================================================================
     // Dryer Subject Accessors (for AMS systems with integrated drying)
     // ========================================================================
@@ -2859,6 +2871,7 @@ class AmsState {
     // Filament path visualization subjects
     helix::Subject path_topology_{};
     helix::Subject path_filament_segment_{};
+    helix::Subject path_lane_motion_{};
 
     // Dryer subjects (for AMS systems with integrated drying)
     helix::Subject dryer_supported_{};

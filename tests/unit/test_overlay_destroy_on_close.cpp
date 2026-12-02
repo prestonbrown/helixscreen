@@ -643,8 +643,9 @@ TEST_CASE_METHOD(LedDestroyFixture,
     auto& ctrl = helix::led::LedController::instance();
     lv_subject_set_int(ctrl.get_led_state_version_subject(),
                        lv_subject_get_int(ctrl.get_led_state_version_subject()) + 1);
-    lv_subject_set_int(theme_manager_get_changed_subject(),
-                       lv_subject_get_int(theme_manager_get_changed_subject()) + 1);
+    // Through the theme manager: it numbers the changes itself, and a hand-set value would
+    // match its next one, so that real change would notify no one.
+    theme_manager_notify_change();
     process_lvgl(4500);
     settle();
     CHECK(p.get_root() == nullptr);

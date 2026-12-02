@@ -36,3 +36,14 @@ A fourth throwaway key, `release.pub`, signs a GitHub release's own manifest
 
 Each made with `minisign -S -s release.key -m <manifest> -x <sig> -t "<comment>"`. Regenerate all
 four with a fresh `release.pub` when either manifest changes.
+
+A fifth throwaway key, `dev.pub`, stands in for the dev-channel key on the same
+`release_manifest.json`:
+
+| File | Trusted comment |
+|------|-----------------|
+| `release_manifest_devkey.minisig` | `file:release-manifest.json tag:v99.0.0 channels:dev` |
+| `release_manifest_devkey_stable.minisig` | `file:release-manifest.json tag:v99.0.0 channels:stable,beta,dev` |
+
+Each made with `minisign -S -s dev.key -m release_manifest.json -x <sig> -t "<comment>"`; the
+secret half was deleted after signing.

@@ -625,6 +625,167 @@ TEST_CASE("trusted_download names why it failed", "[tls][transfer_failure]") {
     SSL_CTX_free(static_cast<SSL_CTX*>(ctx));
 }
 
+TEST_CASE("trusted_request gives up on a server that never answers the TLS handshake",
+          "[tls][transfer_failure][slow]") {
+    // The connect timeout also bounds each read of the handshake, so a CDN a middlebox
+    // silences after the ClientHello fails the request and the update check moves on.
+    RawServer server("", AfterReply::Stall);
+    auto req = std::make_shared<HttpRequest>();
+    req->method = HTTP_GET;
+    req->url = server.url("https", "/beta/manifest.json");
+    req->timeout = 30;
+    req->connect_timeout = 1;
+    TransferFailure failure;
+    const auto start = std::chrono::steady_clock::now();
+    CHECK(detail::trusted_request(req, nullptr, &failure) == nullptr);
+    CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(5));
+}
+
+TEST_CASE("trusted_download fails a response that stalls after its headers",
+          "[tls][transfer_failure]") {
+    TempDir dir;
+    RawServer server("HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n0123456789", AfterReply::Stall);
+    TransferFailure failure;
+    const auto start = std::chrono::steady_clock::now();
+    CHECK(detail::trusted_download(server.url("http", "/f"), (dir.path / "out").string(), nullptr,
+                                   nullptr, &failure, kRetryDelayMs, nullptr,
+                                   /*idle_timeout_ms=*/50) == 0);
+    // The request's own timeout is an hour; only the idle bound ends it this soon.
+    CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(2));
+    CHECK(failure.kind == FailureKind::Timeout);
+}
+
+namespace {
+
+/// A TLS server whose response is one record, sent as raw TLS bytes in two parts with
+/// `pause` between them, so the client's read times out in the middle of the record.
+class PausingTlsServer {
+  public:
+    PausingTlsServer(const TestCert& cert, std::string body, std::chrono::milliseconds pause)
+        : body_(std::move(body)), pause_(pause), ctx_(cert.make_server_ctx()) {
+        fd_ = socket(AF_INET, SOCK_STREAM, 0);
+        sockaddr_in addr{};
+        addr.sin_family = AF_INET;
+        addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        socklen_t len = sizeof(addr);
+        bind(fd_, reinterpret_cast<sockaddr*>(&addr), sizeof(addr));
+        listen(fd_, 4);
+        getsockname(fd_, reinterpret_cast<sockaddr*>(&addr), &len);
+        port_ = ntohs(addr.sin_port);
+        thread_ = std::thread([this] { serve(); });
+    }
+    ~PausingTlsServer() {
+        stop_ = true;
+        thread_.join();
+        close(fd_);
+        SSL_CTX_free(ctx_);
+    }
+    std::string url() const {
+        return "https://127.0.0.1:" + std::to_string(port_) + "/f";
+    }
+
+  private:
+    void serve() {
+        while (!stop_) {
+            pollfd p{fd_, POLLIN, 0};
+            if (poll(&p, 1, 20) <= 0)
+                continue;
+            const int c = accept(fd_, nullptr, nullptr);
+            SSL* ssl = SSL_new(ctx_);
+            SSL_set_fd(ssl, c);
+            if (SSL_accept(ssl) == 1) {
+                std::string req;
+                char buf[1024];
+                int n;
+                while (req.find("\r\n\r\n") == std::string::npos &&
+                       (n = SSL_read(ssl, buf, sizeof(buf))) > 0)
+                    req.append(buf, static_cast<size_t>(n));
+                // The response is encrypted into memory, then written by hand.
+                BIO* out = BIO_new(BIO_s_mem());
+                SSL_set0_wbio(ssl, out);
+                const std::string response = ok_response(body_);
+                SSL_write(ssl, response.data(), static_cast<int>(response.size()));
+                std::string wire;
+                while ((n = BIO_read(out, buf, sizeof(buf))) > 0)
+                    wire.append(buf, static_cast<size_t>(n));
+                const size_t half = wire.size() / 2;
+                (void)!write(c, wire.data(), half);
+                std::this_thread::sleep_for(pause_);
+                (void)!write(c, wire.data() + half, wire.size() - half);
+            }
+            SSL_free(ssl);
+            close(c);
+        }
+    }
+
+    std::string body_;
+    std::chrono::milliseconds pause_;
+    SSL_CTX* ctx_ = nullptr;
+    int fd_ = -1;
+    int port_ = 0;
+    std::atomic<bool> stop_{false};
+    std::thread thread_;
+};
+
+} // namespace
+
+TEST_CASE("a TLS download survives a pause in the middle of a record shorter than its idle limit",
+          "[tls][transfer_failure][slow]") {
+    TempDir dir;
+    TestCert trusted("IP:127.0.0.1");
+    void* ctx = make_client_ctx({trusted.write_pem(dir.path), {}});
+    const std::string body(4000, 'b');
+    PausingTlsServer server(trusted, body, std::chrono::milliseconds(2500));
+    const std::string dest = (dir.path / "out").string();
+    TransferFailure failure;
+    // Each receive waits one second at most, so the pause expires two of them mid-record.
+    CHECK(detail::trusted_download(server.url(), dest, nullptr, ctx, &failure, kRetryDelayMs,
+                                   nullptr, /*idle_timeout_ms=*/10000) == body.size());
+    CHECK(failure.kind == FailureKind::None);
+    std::ifstream in(dest, std::ios::binary);
+    const std::string got((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    CHECK(got == body);
+    SSL_CTX_free(static_cast<SSL_CTX*>(ctx));
+}
+
+TEST_CASE("a TLS download fails a pause in the middle of a record past its idle limit",
+          "[tls][transfer_failure][slow]") {
+    TempDir dir;
+    TestCert trusted("IP:127.0.0.1");
+    void* ctx = make_client_ctx({trusted.write_pem(dir.path), {}});
+    PausingTlsServer server(trusted, std::string(4000, 'b'), std::chrono::milliseconds(2500));
+    TransferFailure failure;
+    const auto start = std::chrono::steady_clock::now();
+    CHECK(detail::trusted_download(server.url(), (dir.path / "out").string(), nullptr, ctx,
+                                   &failure, kRetryDelayMs, nullptr,
+                                   /*idle_timeout_ms=*/1200) == 0);
+    CHECK(std::chrono::steady_clock::now() - start < std::chrono::milliseconds(2400));
+    CHECK(failure.kind == FailureKind::Timeout);
+    SSL_CTX_free(static_cast<SSL_CTX*>(ctx));
+}
+
+TEST_CASE("a cancel ends a trusted_download whose server sends nothing",
+          "[tls][transfer_failure][slow]") {
+    TempDir dir;
+    const std::string dest = (dir.path / "out").string();
+    RawServer server("HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n0123456789", AfterReply::Stall);
+    helix::tls::TransferCancel cancel;
+    std::thread canceller([&cancel] {
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        cancel.cancel();
+    });
+    TransferFailure failure;
+    const auto start = std::chrono::steady_clock::now();
+    const size_t got = detail::trusted_download(server.url("http", "/f"), dest, nullptr, nullptr,
+                                                &failure, kRetryDelayMs, &cancel);
+    const auto took = std::chrono::steady_clock::now() - start;
+    canceller.join();
+    CHECK(got == 0);
+    CHECK(took < std::chrono::seconds(3));
+    CHECK(failure.code == ECANCELED);
+    CHECK_FALSE(std::filesystem::exists(dest));
+}
+
 TEST_CASE("trusted_download restarts the file when libhv retries a dropped body",
           "[tls][transfer_failure]") {
     // libhv re-sends a request once when the connection drops mid-response, and the
