@@ -547,14 +547,36 @@ run_link_gate() {
     [ "$status" -eq 0 ]
 }
 
-@test "--link passes a weak reference, which links whether or not anything defines it" {
+# compiled.cpp calls $1 through a C-linkage weak reference.
+build_weak_ref_fixture() {
     build_link_fixture 'return 0;'
-    printf '%s\n' '__attribute__((weak)) int only_excluded_defines();' \
-        'int caller() { return only_excluded_defines ? only_excluded_defines() : 0; }' \
-        > "$ROOT/src/printer/compiled.cpp"
+    printf '%s\n' "extern \"C\" __attribute__((weak)) int $1();" \
+        "int caller() { return $1 ? $1() : 0; }" > "$ROOT/src/printer/compiled.cpp"
     c++ -c "$ROOT/src/printer/compiled.cpp" -o "$ROOT/obj/printer/compiled.o"
+}
+
+@test "--link reports a weak reference nothing in the firmware link defines" {
+    build_weak_ref_fixture only_excluded_defines
+    run_link_gate
+    [ "$status" -eq 1 ]
+    contains "src/printer/compiled.cpp  weak ref to undefined only_excluded_defines: resolves to null" "$output"
+}
+
+@test "--link passes a weak reference the firmware's own sources define" {
+    build_weak_ref_fixture only_excluded_defines
+    printf 'extern "C" int only_excluded_defines() { return 0; }\n' > "$ROOT/fwroot/stubs.cpp"
     run_link_gate
     [ "$status" -eq 0 ]
+}
+
+@test "--link passes an optional weak hook only while the firmware compiles its callers out" {
+    build_weak_ref_fixture helix_lvgl_thread_check
+    run_link_gate
+    [ "$status" -eq 0 ]
+    printf '#define LV_HELIX_THREAD_CHECK 1\n' > "$ROOT/fwroot/lv_conf.h"
+    run_link_gate
+    [ "$status" -eq 1 ]
+    contains "weak ref to undefined helix_lvgl_thread_check: resolves to null" "$output"
 }
 
 @test "--link passes a call inside a branch the firmware does not compile" {
