@@ -14,6 +14,7 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "config.h"
+#include "helix-xml/src/xml/lv_xml.h"
 #include "label_printer.h"
 #include "label_printer_settings.h"
 #include "label_printer_utils.h"
@@ -92,15 +93,17 @@ bool same(const LabelsEndpoint::Stored& a, const LabelsEndpoint::Stored& b) {
 
 TEST_CASE("label printer address: an IP address or a hostname, nothing else",
           "[web_setup][web_labels]") {
-    for (const char* ok :
-         {"192.168.1.50", "printer.local", "label-printer", "fe80::1", "::ffff:192.168.1.2", "a"}) {
+    for (const char* ok : {"192.168.1.50", "printer.local", "brother-ql.local", "label-printer",
+                           "fe80::1", "::ffff:192.168.1.2", "a"}) {
         CAPTURE(ok);
         CHECK(label_printer_address_ok(ok));
     }
     for (const std::string& refused :
          {std::string(), std::string("printer local"), std::string("a..b"), std::string(".a"),
           std::string("-a.local"), std::string("a-.local"), std::string("a/b"), std::string("a;b"),
-          std::string("fe80::1%eth0"), std::string(64, 'a') + ".local", std::string(254, 'a')}) {
+          std::string("fe80::1%eth0"), std::string(64, 'a') + ".local", std::string(254, 'a'),
+          // A bracketed IPv6 address is a URL's form, not an address.
+          std::string("[fe80::1]")}) {
         CAPTURE(refused);
         CHECK_FALSE(label_printer_address_ok(refused));
     }
@@ -251,4 +254,28 @@ TEST_CASE_METHOD(LabelsFixture, "label printer page: a typed address it cannot u
     CHECK(LabelPrinterSettingsManager::instance().get_printer_address() == "192.168.1.50");
     CHECK(settings::apply_label_printer_address(""));
     CHECK(LabelPrinterSettingsManager::instance().get_printer_address().empty());
+}
+
+TEST_CASE_METHOD(LabelsFixture,
+                 "web labels: a stored address the check refuses is shown, never rewritten",
+                 "[web_setup][web_labels]") {
+    auto& lp = LabelPrinterSettingsManager::instance();
+    lp.set_printer_address("my printer");
+    settings::publish_label_printer_choices();
+    lv_subject_t* invalid = lv_xml_get_subject(nullptr, "lp_address_invalid");
+    REQUIRE(invalid != nullptr);
+    CHECK(lv_subject_get_int(invalid) == 1);
+
+    int status = 0;
+    CHECK(call(SetupRoute::GetLabels, "", status)["printer"]["address_invalid"] == true);
+    call(SetupRoute::ApplyLabels, json{{"port", 9101}}.dump(), status);
+    CHECK(status == 200);
+    CHECK(lp.get_printer_address() == "my printer");
+
+    // Only a new save must pass the check.
+    call(SetupRoute::ApplyLabels, json{{"address", "my printer 2"}}.dump(), status);
+    CHECK(status == 400);
+    call(SetupRoute::ApplyLabels, json{{"address", "brother-ql.local"}}.dump(), status);
+    CHECK(status == 200);
+    CHECK(lv_subject_get_int(invalid) == 0);
 }

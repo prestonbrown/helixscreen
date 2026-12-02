@@ -76,6 +76,7 @@ translations:
   'PRESETS: {}': '预设: {}'
   'Save LED macros from a browser?': '保存来自浏览器的 LED 宏？'
   The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting.: 打印机尚未告知如何切换到此打印头。请在其耗材系统完成连接后重试。
+  'This address is not one the printer can use. Enter an IP address or a host name.': '打印机无法使用此地址。请输入 IP 地址或主机名。'
   "X belt": "X 皮带"
   "Y belt": "Y 皮带"
   "'{}' already exists. Replace the stored mesh?": "'{}' 已存在。替换已保存的网格？"

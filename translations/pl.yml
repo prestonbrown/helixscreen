@@ -120,6 +120,7 @@ translations:
   'PRESETS: {}': 'USTAWIENIA: {}'
   'Save LED macros from a browser?': 'Zapisać makra LED z przeglądarki?'
   The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting.: Drukarka nie podała jeszcze, jak pobrać tę głowicę. Spróbuj ponownie, gdy jej system filamentu zakończy łączenie.
+  'This address is not one the printer can use. Enter an IP address or a host name.': 'Drukarka nie może użyć tego adresu. Wpisz adres IP lub nazwę hosta.'
   X belt: Pasek X
   Y belt: Pasek Y
   '''{}'' already exists. Replace the stored mesh?': „{}” już istnieje. Zastąpić zapisaną siatkę?

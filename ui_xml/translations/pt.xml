@@ -5454,6 +5454,7 @@
   <translation tag="This AFC system does not support bypass mode" pt="Este sistema AFC não oferece suporte ao modo bypass"/>
   <translation tag="This CFS firmware exposes no external spool slot" pt="Este firmware do CFS não expõe um slot para carretel externo"/>
   <translation tag="This Happy Hare system does not support bypass mode" pt="Este sistema Happy Hare não oferece suporte ao modo bypass"/>
+  <translation tag="This address is not one the printer can use. Enter an IP address or a host name." pt="A impressora não pode usar este endereço. Digite um endereço IP ou um nome de host."/>
   <translation tag="This applies now. Klipper&apos;s extrusion limit follows at its next restart." pt="Aplica-se agora. O limite de extrusão do Klipper muda no próximo reinício."/>
   <translation tag="This button controls" pt="Este botão controla"/>
   <translation tag="This calibration uses the paper friction method to set your Z-offset." pt="Esta calibração usa o método de fricção de papel para definir seu Z-offset."/>

@@ -5454,6 +5454,7 @@
   <translation tag="This AFC system does not support bypass mode" zh="此 AFC 系统不支持旁通模式"/>
   <translation tag="This CFS firmware exposes no external spool slot" zh="此 CFS 固件没有外部料盘槽位"/>
   <translation tag="This Happy Hare system does not support bypass mode" zh="此 Happy Hare 系统不支持旁通模式"/>
+  <translation tag="This address is not one the printer can use. Enter an IP address or a host name." zh="打印机无法使用此地址。请输入 IP 地址或主机名。"/>
   <translation tag="This applies now. Klipper&apos;s extrusion limit follows at its next restart." zh="立即生效。Klipper 的挤出限制将在下次重启时更新。"/>
   <translation tag="This button controls" zh="此按钮控制"/>
   <translation tag="This calibration uses the paper friction method to set your Z-offset." zh="此校准使用纸张摩擦法设置 Z 偏移。"/>

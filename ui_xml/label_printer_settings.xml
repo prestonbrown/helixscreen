@@ -55,6 +55,14 @@
               <event_cb trigger="defocused" callback="on_lp_port_done"/>
             </text_input>
           </lv_obj>
+          <!-- A stored address the check refuses: shown, never rewritten. -->
+          <text_small name="address_invalid_note"
+                      width="100%"
+                      text="This address is not one the printer can use. Enter an IP address or a host name."
+                      long_mode="wrap" style_text_color="#warning" style_pad_left="#space_lg"
+                      style_pad_right="#space_lg" style_pad_bottom="#space_sm">
+            <bind_flag_if_eq subject="lp_address_invalid" flag="hidden" ref_value="0"/>
+          </text_small>
         </setting_group>
       </lv_obj>
 

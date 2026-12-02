@@ -76,6 +76,7 @@ translations:
   'PRESETS: {}': 'PREDEFINIÇÕES: {}'
   'Save LED macros from a browser?': 'Salvar macros de LED de um navegador?'
   The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting.: A impressora ainda não informou como pegar este cabeçote. Tente novamente quando o sistema de filamento terminar de se conectar.
+  'This address is not one the printer can use. Enter an IP address or a host name.': 'A impressora não pode usar este endereço. Digite um endereço IP ou um nome de host.'
   "X belt": "Correia X"
   "Y belt": "Correia Y"
   "'{}' already exists. Replace the stored mesh?": "'{}' já existe. Substituir a malha salva?"

@@ -5454,6 +5454,7 @@
   <translation tag="This AFC system does not support bypass mode" ja="この AFC システムはバイパスモードに対応していません"/>
   <translation tag="This CFS firmware exposes no external spool slot" ja="この CFS ファームウェアには外部スプール用スロットがありません"/>
   <translation tag="This Happy Hare system does not support bypass mode" ja="この Happy Hare システムはバイパスモードに対応していません"/>
+  <translation tag="This address is not one the printer can use. Enter an IP address or a host name." ja="このアドレスはプリンターで使用できません。IPアドレスまたはホスト名を入力してください。"/>
   <translation tag="This applies now. Klipper&apos;s extrusion limit follows at its next restart." ja="すぐに適用されます。Klipper の押出し上限は次回の再起動で反映されます。"/>
   <translation tag="This button controls" ja="このボタンの制御対象"/>
   <translation tag="This calibration uses the paper friction method to set your Z-offset." ja="このキャリブレーションは紙の摩擦方式を使用して Z-offset を設定します。"/>

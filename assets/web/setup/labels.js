@@ -76,6 +76,10 @@
       a.onchange = function () { draft.address = a.value.trim(); changed(); };
       r.ctl.appendChild(a);
       body.appendChild(r.row);
+      if (p.address_invalid && draft.address === p.address) {
+        r.row.classList.add("bad");
+        body.appendChild(el("div", "msg warn", L.address_invalid));
+      }
 
       r = row(L.port);
       var n = document.createElement("input");

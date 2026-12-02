@@ -76,6 +76,7 @@ translations:
   'PRESETS: {}': 'PRESETS: {}'
   'Save LED macros from a browser?': 'Save LED macros from a browser?'
   The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting.: The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting.
+  'This address is not one the printer can use. Enter an IP address or a host name.': 'This address is not one the printer can use. Enter an IP address or a host name.'
   "X belt": "X belt"
   "Y belt": "Y belt"
   "'{}' already exists. Replace the stored mesh?": "'{}' already exists. Replace the stored mesh?"

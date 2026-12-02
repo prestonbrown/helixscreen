@@ -120,6 +120,7 @@ translations:
   'PRESETS: {}': 'ПРЕСЕТЫ: {}'
   'Save LED macros from a browser?': 'Сохранить макросы LED из браузера?'
   The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting.: Принтер ещё не сообщил, как взять эту печатающую головку. Повторите попытку, когда его система подачи филамента завершит подключение.
+  'This address is not one the printer can use. Enter an IP address or a host name.': 'Принтер не может использовать этот адрес. Введите IP-адрес или имя хоста.'
   "X belt": "Ремень X"
   "Y belt": "Ремень Y"
   "'{}' already exists. Replace the stored mesh?": "'{}' уже существует. Заменить сохранённую сетку?"

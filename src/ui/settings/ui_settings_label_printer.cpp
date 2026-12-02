@@ -30,6 +30,7 @@
 #include "spoolman_types.h"
 #include "ui/ui_widget_helpers.h"
 #include "usb_printer_detector.h"
+#include "widget_subjects.h"
 
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
@@ -113,20 +114,7 @@ void LabelPrinterSettingsOverlay::init_subjects() {
                           : 0;
     UI_MANAGED_SUBJECT_INT(ipp_selected_subject_, ipp_initial, "ipp_selected", subjects_);
 
-    UI_MANAGED_SUBJECT_STRING_N(type_options_, type_options_buf_, kTypeOptionsSize, "",
-                                "lp_type_options", subjects_);
-    UI_MANAGED_SUBJECT_INT(type_selected_, 0, "lp_type_selected", subjects_);
-    UI_MANAGED_SUBJECT_STRING_N(size_options_, size_options_buf_, kSizeOptionsSize, "",
-                                "lp_size_options", subjects_);
-    UI_MANAGED_SUBJECT_INT(size_selected_, 0, "lp_size_selected", subjects_);
-    UI_MANAGED_SUBJECT_INT(size_disabled_, 0, "lp_size_disabled", subjects_);
-    UI_MANAGED_SUBJECT_STRING_N(preset_options_, preset_options_buf_, kPresetOptionsSize, "",
-                                "lp_preset_options", subjects_);
-    UI_MANAGED_SUBJECT_INT(preset_selected_, 0, "lp_preset_selected", subjects_);
-    UI_MANAGED_SUBJECT_INT(preset_disabled_, 0, "lp_preset_disabled", subjects_);
-    UI_MANAGED_SUBJECT_STRING_N(count_options_, count_options_buf_, kCountOptionsSize, "",
-                                "lp_count_options", subjects_);
-    UI_MANAGED_SUBJECT_INT(count_selected_, 0, "lp_count_selected", subjects_);
+    publish_label_printer_choices();
 }
 
 void LabelPrinterSettingsOverlay::register_callbacks() {
@@ -525,6 +513,7 @@ bool apply_label_printer_type(const std::string& type) {
         settings.set_printer_protocol("raw");
     }
     settings.set_label_size_index(0);
+    publish_label_printer_choices();
     return true;
 }
 
@@ -533,6 +522,7 @@ bool apply_label_printer_address(const std::string& address) {
         return false;
     }
     LabelPrinterSettingsManager::instance().set_printer_address(address);
+    publish_label_printer_choices();
     return true;
 }
 
@@ -541,6 +531,7 @@ bool apply_label_printer_port(int port) {
         return false;
     }
     LabelPrinterSettingsManager::instance().set_printer_port(port);
+    publish_label_printer_choices();
     return true;
 }
 
@@ -555,6 +546,7 @@ bool apply_label_size(int index) {
     if (label_size_forces_qr(configured_label_sizes()[static_cast<size_t>(index)])) {
         settings.set_label_preset(static_cast<int>(LabelPreset::MINIMAL));
     }
+    publish_label_printer_choices();
     return true;
 }
 
@@ -565,6 +557,7 @@ bool apply_label_preset(int preset) {
         return false;
     }
     LabelPrinterSettingsManager::instance().set_label_preset(preset);
+    publish_label_printer_choices();
     return true;
 }
 
@@ -574,37 +567,98 @@ bool apply_label_count(int count) {
         return false;
     }
     LabelPrinterSettingsManager::instance().set_label_count(count);
+    publish_label_printer_choices();
     return true;
 }
 
-void LabelPrinterSettingsOverlay::publish_choices() {
-    if (!subjects_initialized_) {
-        return;
-    }
-    const auto c = label_printer_choices();
-    auto join = [](const std::vector<std::string>& items, size_t cap) {
-        std::string out;
-        for (const auto& item : items) {
-            if (out.size() + 1 + item.size() >= cap) {
-                break;
-            }
-            out += (out.empty() ? "" : "\n") + item;
+namespace {
+
+constexpr size_t kTypeOptionsSize = 128;
+constexpr size_t kSizeOptionsSize = 1024;
+constexpr size_t kPresetOptionsSize = 128;
+constexpr size_t kCountOptionsSize = 256;
+
+struct LabelPrinterChoiceSubjects {
+    Subject type_options{};
+    char type_options_buf[kTypeOptionsSize] = {};
+    Subject type_selected{};
+    Subject size_options{};
+    char size_options_buf[kSizeOptionsSize] = {};
+    Subject size_selected{};
+    Subject size_disabled{};
+    Subject preset_options{};
+    char preset_options_buf[kPresetOptionsSize] = {};
+    Subject preset_selected{};
+    Subject preset_disabled{};
+    Subject count_options{};
+    char count_options_buf[kCountOptionsSize] = {};
+    Subject count_selected{};
+    Subject address_invalid{};
+};
+
+WidgetSubjects s_choice_subjects{"LabelPrinterChoices", StaticSubjectRegistry::Lifetime::Process};
+
+LabelPrinterChoiceSubjects& choice_subjects() {
+    static LabelPrinterChoiceSubjects s;
+    // Allocated on first use: most sessions never open the label printer page.
+    s_choice_subjects.ensure_init(
+        [] {
+            UI_MANAGED_SUBJECT_STRING_N(s.type_options, s.type_options_buf, kTypeOptionsSize, "",
+                                        "lp_type_options", s_choice_subjects);
+            UI_MANAGED_SUBJECT_INT(s.type_selected, 0, "lp_type_selected", s_choice_subjects);
+            UI_MANAGED_SUBJECT_STRING_N(s.size_options, s.size_options_buf, kSizeOptionsSize, "",
+                                        "lp_size_options", s_choice_subjects);
+            UI_MANAGED_SUBJECT_INT(s.size_selected, 0, "lp_size_selected", s_choice_subjects);
+            UI_MANAGED_SUBJECT_INT(s.size_disabled, 0, "lp_size_disabled", s_choice_subjects);
+            UI_MANAGED_SUBJECT_STRING_N(s.preset_options, s.preset_options_buf, kPresetOptionsSize,
+                                        "", "lp_preset_options", s_choice_subjects);
+            UI_MANAGED_SUBJECT_INT(s.preset_selected, 0, "lp_preset_selected", s_choice_subjects);
+            UI_MANAGED_SUBJECT_INT(s.preset_disabled, 0, "lp_preset_disabled", s_choice_subjects);
+            UI_MANAGED_SUBJECT_STRING_N(s.count_options, s.count_options_buf, kCountOptionsSize, "",
+                                        "lp_count_options", s_choice_subjects);
+            UI_MANAGED_SUBJECT_INT(s.count_selected, 0, "lp_count_selected", s_choice_subjects);
+            UI_MANAGED_SUBJECT_INT(s.address_invalid, 0, "lp_address_invalid", s_choice_subjects);
+        },
+        [] {});
+    return s;
+}
+
+std::string join_options(const std::vector<std::string>& items, size_t cap) {
+    std::string out;
+    for (const auto& item : items) {
+        if (out.size() + 1 + item.size() >= cap) {
+            break;
         }
-        return out;
-    };
+        out += (out.empty() ? "" : "\n") + item;
+    }
+    return out;
+}
+
+void set_flag(Subject& subject, bool on) {
+    if (lv_subject_get_int(&subject) != (on ? 1 : 0)) {
+        lv_subject_set_int(&subject, on ? 1 : 0);
+    }
+}
+
+} // namespace
+
+void publish_label_printer_choices() {
+    LabelPrinterChoiceSubjects& s = choice_subjects();
+    const auto c = label_printer_choices();
 
     std::vector<std::string> types;
     for (const auto& t : c.types) {
         types.emplace_back(lv_tr(label_printer_type_name(t)));
     }
-    helix::ui::publish_options(type_options_, join(types, kTypeOptionsSize));
-    helix::ui::publish_selected(type_selected_, c.type);
+    helix::ui::publish_options(s.type_options, join_options(types, kTypeOptionsSize));
+    helix::ui::publish_selected(s.type_selected, c.type);
 
     // A printer that detects its size shows that, and nothing to pick.
-    helix::ui::publish_options(size_options_, c.sizes.empty() ? std::string(lv_tr("Auto-detect"))
-                                                              : join(c.sizes, kSizeOptionsSize));
-    helix::ui::publish_selected(size_selected_, c.sizes.empty() ? 0 : c.size);
-    lv_subject_set_int(&size_disabled_, c.sizes.empty() ? 1 : 0);
+    helix::ui::publish_options(s.size_options, c.sizes.empty()
+                                                   ? std::string(lv_tr("Auto-detect"))
+                                                   : join_options(c.sizes, kSizeOptionsSize));
+    helix::ui::publish_selected(s.size_selected, c.sizes.empty() ? 0 : c.size);
+    set_flag(s.size_disabled, c.sizes.empty());
 
     // A size too small for text offers QR Only alone.
     std::vector<std::string> presets;
@@ -613,17 +667,24 @@ void LabelPrinterSettingsOverlay::publish_choices() {
             presets.emplace_back(lv_tr(label_preset_name(static_cast<LabelPreset>(p))));
         }
     }
-    helix::ui::publish_options(preset_options_, join(presets, kPresetOptionsSize));
-    helix::ui::publish_selected(preset_selected_, c.qr_only ? 0 : c.preset);
-    lv_subject_set_int(&preset_disabled_, c.qr_only ? 1 : 0);
+    helix::ui::publish_options(s.preset_options, join_options(presets, kPresetOptionsSize));
+    helix::ui::publish_selected(s.preset_selected, c.qr_only ? 0 : c.preset);
+    set_flag(s.preset_disabled, c.qr_only);
 
     std::vector<std::string> counts;
     for (int i = 1; i <= c.label_count_max; ++i) {
         counts.push_back(std::to_string(i));
     }
-    helix::ui::publish_options(count_options_, join(counts, kCountOptionsSize));
-    helix::ui::publish_selected(count_selected_, c.label_count - 1);
+    helix::ui::publish_options(s.count_options, join_options(counts, kCountOptionsSize));
+    helix::ui::publish_selected(s.count_selected, c.label_count - 1);
 
+    // A stored address the check refuses is shown as such, never rewritten.
+    const std::string address = LabelPrinterSettingsManager::instance().get_printer_address();
+    set_flag(s.address_invalid, !address.empty() && !label_printer_address_ok(address));
+}
+
+void LabelPrinterSettingsOverlay::publish_choices() {
+    publish_label_printer_choices();
     update_ipp_selected_subject();
 }
 

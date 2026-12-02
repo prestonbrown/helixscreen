@@ -76,6 +76,7 @@ translations:
   'PRESETS: {}': 'プリセット: {}'
   'Save LED macros from a browser?': 'ブラウザーからのLEDマクロを保存しますか？'
   The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting.: このツールヘッドを取り付ける方法がまだプリンターから送られていません。フィラメントシステムの接続が完了してから、もう一度お試しください。
+  'This address is not one the printer can use. Enter an IP address or a host name.': 'このアドレスはプリンターで使用できません。IPアドレスまたはホスト名を入力してください。'
   "X belt": "Xベルト"
   "Y belt": "Yベルト"
   "'{}' already exists. Replace the stored mesh?": "'{}' は既に存在します。保存されたメッシュを置き換えますか？"

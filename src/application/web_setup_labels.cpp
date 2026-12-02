@@ -138,6 +138,7 @@ SetupReply LabelsEndpoint::get() const {
               {"labels",
                {{"type", row("row_printer_type")},
                 {"address", muted("label_address")},
+                {"address_invalid", muted("address_invalid_note")},
                 {"port", muted("label_port")},
                 {"size", row("row_label_size")},
                 {"preset", row("row_preset")},
@@ -150,6 +151,8 @@ SetupReply LabelsEndpoint::get() const {
                {{"types", std::move(types)},
                 {"type", c.types[static_cast<size_t>(c.type)]},
                 {"address", now.address},
+                // A stored address the check refuses: shown as it is, never rewritten.
+                {"address_invalid", !now.address.empty() && !label_printer_address_ok(now.address)},
                 {"port", now.port},
                 {"device", device},
                 {"sizes", c.sizes},

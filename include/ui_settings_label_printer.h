@@ -59,6 +59,17 @@ bool apply_label_size(int index); ///< a size too small for text sets QR Only
 bool apply_label_preset(int preset);
 bool apply_label_count(int count);
 
+/**
+ * @brief The page's dropdown lists, selections and flags, as subjects its rows bind:
+ * `lp_type_options`/`lp_type_selected`, `lp_size_options`/`lp_size_selected`/
+ * `lp_size_disabled` (the printer detects its size), `lp_preset_options`/
+ * `lp_preset_selected`/`lp_preset_disabled` (QR Only forced), `lp_count_options`/
+ * `lp_count_selected`, and `lp_address_invalid` (a stored address the check refuses).
+ * Created on first use and kept for the process; every apply_* above publishes after it
+ * stores, so the page follows a change made anywhere.
+ */
+void publish_label_printer_choices();
+
 class LabelPrinterSettingsOverlay : public OverlayBase {
     friend class LabelPrinterSettingsOverlayTestAccess;
 
@@ -163,26 +174,8 @@ class LabelPrinterSettingsOverlay : public OverlayBase {
     helix::Subject bt_scanning_subject_{};   ///< 0=idle, 1=scanning
     helix::Subject test_printing_subject_{}; ///< 0=idle, 1=printing
 
-    // The dropdowns' lists and selections (label_printer_settings.xml binds them).
+    /// Publishes the page's choices and its IPP flag.
     void publish_choices();
-    static constexpr size_t kTypeOptionsSize = 128;
-    static constexpr size_t kSizeOptionsSize = 1024;
-    static constexpr size_t kPresetOptionsSize = 128;
-    static constexpr size_t kCountOptionsSize = 256;
-    helix::Subject type_options_{};
-    char type_options_buf_[kTypeOptionsSize] = {};
-    helix::Subject type_selected_{};
-    helix::Subject size_options_{};
-    char size_options_buf_[kSizeOptionsSize] = {};
-    helix::Subject size_selected_{};
-    helix::Subject size_disabled_{};
-    helix::Subject preset_options_{};
-    char preset_options_buf_[kPresetOptionsSize] = {};
-    helix::Subject preset_selected_{};
-    helix::Subject preset_disabled_{};
-    helix::Subject count_options_{};
-    char count_options_buf_[kCountOptionsSize] = {};
-    helix::Subject count_selected_{};
 
   public:
     void test_printing_subject_set(int val) {
