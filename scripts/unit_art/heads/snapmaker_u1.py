@@ -5,6 +5,7 @@ import math
 from ..head import Drawing, HeadDef, lofted_cover, rounded, wordmark
 
 WHITE, TRIM, BLACK, HOLE, ORANGE = "#ececea", "#cfcfcc", "#1d1e21", "#0f1012", "#e0772c"
+FAN_CORE, FAN_BLADES, FAN_HUB = "#e7b622", "#a88213", "#d4a21c"  # the fan is yellow
 HALF_WIDTH, DEPTH, BOTTOM, TOP = 0.3, 0.5, 0.05, 1.0
 FAN_Z, SEAM_Z = 0.47, 0.14
 CORNER_BEVEL = 0.1
@@ -30,15 +31,15 @@ def _top_plate(d):
     d.tube(0.0, 0.28, TOP, TOP + 0.045, 0.06, "#26272b")
 
 
-def _fan(d, core=ORANGE, blades="#a9531c", hub="#c56624", z=FAN_Z):
+def _fan(d, z=FAN_Z):
     d.disc(0.0, z, 0.185, -0.002, TRIM)
     d.disc(0.0, z, 0.157, -0.003, HOLE, amb=0.9, dif=0.2, spec=0.0)
-    d.disc(0.0, z, 0.135, -0.004, core)
+    d.disc(0.0, z, 0.135, -0.004, FAN_CORE)
     if d.detail:
         for i in range(20):
             t = 2 * math.pi * i / 20
-            d.scene.line([(0.135 * k * math.cos(t), -0.005, z + 0.135 * k * math.sin(t)) for k in (0.72, 0.98)], blades, 0.005)
-        d.disc(0.0, z, 0.02, -0.005, hub, sides=12)
+            d.scene.line([(0.135 * k * math.cos(t), -0.005, z + 0.135 * k * math.sin(t)) for k in (0.72, 0.98)], FAN_BLADES, 0.005)
+        d.disc(0.0, z, 0.02, -0.005, FAN_HUB, sides=12)
 
 
 def draw_art(scene, tier):

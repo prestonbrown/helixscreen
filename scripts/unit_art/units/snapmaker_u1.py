@@ -19,7 +19,6 @@ from ..kit import TrayShellDef, UnitDef
 SHROUD_DEPTH = 0.25  # the white shroud covers the front half of the head's depth
 ROUND = 0.12  # the radius of the shroud's top front edge
 BODY, TOP_FACE, HOLE = "#2b2c30", "#1d1e21", "#0f1012"
-FAN_CORE, FAN_BLADES, FAN_HUB = "#e7b622", "#a88213", "#d4a21c"  # yellow, as in the photos
 FAN_Z, LOGO_Z = 0.41, 0.63  # the fan sits low on the shroud, the logo just above it
 TUBE, CABLE, CLIP = "#a9adb2", "#1a1a1d", "#232428"
 TUBE_W, CABLE_W = 0.065, 0.045
@@ -65,7 +64,7 @@ def draw_art(scene, colors, tier):
     _top(d)
     scene.line(_tube_path(CLIP_X, CLIP_Y, u1.TOP + 0.07), CABLE, CABLE_W)
     scene.line(_tube_path(COLLAR_X, COLLAR_Y, u1.TOP + 0.045), TUBE, TUBE_W)
-    u1._fan(d, FAN_CORE, FAN_BLADES, FAN_HUB, FAN_Z)
+    u1._fan(d, FAN_Z)
     if d.detail:
         wordmark(d, "snapmaker", 0.0, LOGO_Z, 0.034, 0.05, 0.01, "#4a4d54")
         scene.line([(-0.26, -0.001, u1.SEAM_Z), (0.26, -0.001, u1.SEAM_Z)], u1.TRIM, 0.005)
