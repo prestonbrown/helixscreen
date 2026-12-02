@@ -802,9 +802,9 @@ SNIPPET
 # the holder is a remote shell that waits for its stdin to close, which happens
 # when this process ends, however it ends. The lock has to cover the sync and
 # the job both, and they are two connections, so neither can hold it alone.
-# The holder's connection is this script's descriptors 7 and 8 from here to the
-# end, and a child started in between inherits them: none may outlive the run,
-# or the holder waits for it too.
+# The holder's connection stays bash's own coproc: its pipes are not handed to
+# any command this script starts, so the holder sees this script's end and
+# nothing that outlives it.
 # The holder is also what starts the job (run_detached), and the job inherits
 # its lock descriptor: a link that drops kills the holder, but the tree stays
 # locked until the job itself has finished.
@@ -818,25 +818,14 @@ SNIPPET
 # from the new one, nor take it a second time.
 # A host that never answered at all is not retried.
 take_lock() { # <lock file name> <what it guards> <holder note>
-    local attempt=0 connected=0 down_since="" line rc pid
+    local attempt=0 connected=0 down_since="" line rc pid lock_script lock_in lock_out
     while :; do
         attempt=$((attempt + 1))
-        coproc LOCKER { ssh "${SSH_OPTS[@]}" "$HOST" bash -s 2>&1; }
-        pid=${LOCKER_PID-}
-        # Bash drops the coproc's array, and closes its pipes, the moment it reaps
-        # the connection. One that dies as soon as it locks can be reaped while the
-        # lock script is still being written, and what it printed would go with the
-        # pipes. Descriptors of this script's own keep it until it has been read; a
-        # connection reaped before they are taken makes the copy below fail.
-        if ! { exec 7<&"${LOCKER[0]:-}" 8>&"${LOCKER[1]:-}"; } 2>/dev/null; then
-            echo "✗ could not take the $2 lock on $HOST: the connection was lost as it opened" >&2
-            return 1
-        fi
+        # Built before the connection exists: its snippets run commands, and bash
+        # reaps a coproc only while waiting for a command.
         # hold is defined before it is called on the script's last line, so bash
         # has read the whole script by then and its read gets the JOB line.
-        # A connection that left already has no reader for the script: its write
-        # fails where SIGPIPE is ignored, and the read below reports the lock lost.
-        ( trap '' PIPE; cat >&8 <<LOCK
+        lock_script=$(cat <<LOCK
 set -eu
 mkdir -p "$JOB_DIR"
 ATTEMPT="$JOB_DIR/attempt"
@@ -892,8 +881,21 @@ hold() {
 }
 hold
 LOCK
-        ) || true
-        while IFS= read -r line <&7; do
+        )
+        coproc LOCKER { ssh "${SSH_OPTS[@]}" "$HOST" bash -s 2>&1; }
+        pid=$LOCKER_PID
+        lock_in=${LOCKER[0]} lock_out=${LOCKER[1]}
+        # Bash reaps a coproc, closing its pipes and dropping its array, while a
+        # command makes it wait. One that dies as soon as it locks must still be
+        # unreaped when its LOCKED is read, so from here to that read nothing but
+        # builtins run. A builtin that blocks comes back with it reaped, so the
+        # read goes through a number taken now: closed, it ends the loop like EOF.
+        # SIGPIPE is held off for the write: a connection already gone must not
+        # end the runner, and the read reports the lock that could not be taken.
+        trap '' PIPE
+        printf '%s\n' "$lock_script" >&"$lock_out" || true
+        trap - PIPE
+        while IFS= read -r line 2>/dev/null <&"$lock_in"; do
             [ "$line" = LOCKED ] && return 0
             printf '%s\n' "$line"
             connected=1
@@ -903,13 +905,11 @@ LOCK
         wait "$pid" 2>/dev/null || rc=$?
         if [ "$rc" -ne 255 ] || [ "$connected" = 0 ]; then
             echo "✗ could not take the $2 lock on $HOST" >&2
-            exec 7<&- 8>&-
             return 1
         fi
         [ -n "$down_since" ] || down_since=$(date +%s)
         if [ $(( $(date +%s) - down_since )) -ge "$RECONNECT_SECS" ]; then
             echo "✗ $HOST unreachable for ${RECONNECT_SECS}s while waiting for the $2 lock" >&2
-            exec 7<&- 8>&-
             return 1
         fi
         echo "→ lost the connection to $HOST while waiting for the $2 lock (ssh exit $rc); reconnecting" >&2
@@ -939,22 +939,27 @@ client_pings() {
 }
 
 run_detached() {
-    local copy="${TMPDIR:-/tmp}/test-host-follow.$$" got rc status down_since="" phase=follow line
-    # bash unsets a coproc's array once it exits, and the connection holding the
-    # lock can drop at any moment after LOCKED.
+    local copy="${TMPDIR:-/tmp}/test-host-follow.$$" got rc status down_since="" phase=follow line lock_in lock_out job
+    # Built before the connection is touched: it runs commands, and bash reaps
+    # the connection while waiting for a command, which closes its pipes.
+    local job
+    job=$(base64 | tr -d '\n')
+    # bash unsets a coproc's array once it has reaped it, and the connection
+    # holding the lock can drop at any moment after LOCKED.
     if [ -z "${LOCKER[1]-}" ]; then
         echo "✗ could not start the job on $HOST: the connection holding the lock is gone" >&2
-        exec 7<&- 8>&-
         return 255
     fi
-    # Until bash has reaped the connection the array still says it is up, and a write
-    # into a dead connection's pipe would end this script by SIGPIPE. The write may
-    # fail: the read below says whether the job started.
-    ( trap '' PIPE; printf 'JOB %s\n' "$(base64 | tr -d '\n')" >&8 ) || true
+    lock_out=${LOCKER[1]} lock_in=${LOCKER[0]}
+    # The connection may have left since without bash reaping it, and a write into
+    # its pipe would end this script by SIGPIPE. The write may fail, and may come
+    # back with the connection reaped: the read below says whether the job started.
+    trap '' PIPE
+    printf 'JOB %s\n' "$job" >&"$lock_out" || true
+    trap - PIPE
     while :; do
-        if ! IFS= read -r line <&7; then
+        if ! IFS= read -r line 2>/dev/null <&"$lock_in"; then
             echo "✗ could not start the job on $HOST" >&2
-            exec 7<&- 8>&-
             return 255
         fi
         [ "$line" = STARTED ] && break
