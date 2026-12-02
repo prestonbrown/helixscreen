@@ -110,6 +110,19 @@ public class HelixActivity extends SDLActivity {
     private static volatile boolean sKeepScreenOn = true;
 
     /**
+     * True while a kiosk sleep wants the backlight at its minimum. Static and
+     * re-applied from {@link #onResume} for the same reason as {@link #sKeepScreenOn}.
+     */
+    private static volatile boolean sWindowDim = false;
+
+    /**
+     * Minimum window brightness override that keeps the panel on. 0.0f
+     * (BRIGHTNESS_OVERRIDE_OFF) can switch the backlight off entirely on some
+     * devices, which risks losing touch; a small positive value never does.
+     */
+    private static final float DIM_BRIGHTNESS = 0.01f;
+
+    /**
      * Incremented on every {@link #onResume}. Native code samples this when it
      * releases the screen lock and again while idle: a change means the app was
      * paused and resumed (i.e. the panel powered off and came back), which is the
@@ -396,6 +409,8 @@ public class HelixActivity extends SDLActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // A dim left by a native exit that skipped its wake must not return on this launch.
+        sWindowDim = false;
         mWifiBinder = new WifiBinder(this);
         mWifiBinder.start();
     }
@@ -418,6 +433,7 @@ public class HelixActivity extends SDLActivity {
         // Android may have recreated the window with default flags, so re-apply
         // the desired keep-screen-on state. We are already on the UI thread here.
         applyKeepScreenOn();
+        applyWindowDim();
         // SDL's COMMAND_CHANGE_WINDOW_STYLE handler applies immersive-sticky
         // flags asynchronously on the main thread during startup.  Post our
         // reapply to run after those messages drain so we win the race.
@@ -532,6 +548,53 @@ public class HelixActivity extends SDLActivity {
                 helix.applyKeepScreenOn();
             }
         });
+    }
+
+    /**
+     * True when kiosk mode is on: the KioskHome alias is enabled. Cheap enough to
+     * read at every sleep entry.
+     */
+    public static boolean isKioskMode() {
+        final android.content.Context ctx = SDLActivity.getContext();
+        if (ctx == null) return false;
+        try {
+            return ctx.getPackageManager().getComponentEnabledSetting(
+                    new android.content.ComponentName(ctx, "org.helixscreen.app.KioskHome"))
+                    == PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
+        } catch (RuntimeException e) {
+            Log.w("HelixScreen", "isKioskMode failed", e);
+            return false;
+        }
+    }
+
+    /**
+     * Drop the window brightness override to its minimum (true) or restore the
+     * system brightness (false). Used by kiosk sleep, where the panel stays on so
+     * touch keeps working.
+     */
+    public static void setWindowDim(final boolean dim) {
+        sWindowDim = dim;
+
+        final android.content.Context ctx = SDLActivity.getContext();
+        if (!(ctx instanceof HelixActivity)) return;
+        final HelixActivity helix = (HelixActivity) ctx;
+        helix.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                helix.applyWindowDim();
+            }
+        });
+    }
+
+    /** Push {@link #sWindowDim} onto the window. UI thread only. */
+    private void applyWindowDim() {
+        Window window = getWindow();
+        if (window == null) return;
+        WindowManager.LayoutParams lp = window.getAttributes();
+        lp.screenBrightness = sWindowDim
+                ? DIM_BRIGHTNESS
+                : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+        window.setAttributes(lp);
     }
 
     /**

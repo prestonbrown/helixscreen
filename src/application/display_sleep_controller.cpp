@@ -68,6 +68,8 @@ static void android_set_keep_screen_on(bool keep_on) {
     }
 
     env->CallStaticVoidMethod(cls, method, static_cast<jboolean>(keep_on));
+    if (env->ExceptionCheck())
+        env->ExceptionClear();
 }
 
 /// Read HelixActivity's onResume counter. Returns 0 when the bridge is
@@ -91,7 +93,58 @@ static int android_get_resume_seq() {
     }
 
     jint seq = env->CallStaticIntMethod(cls, method);
+    if (env->ExceptionCheck()) {
+        env->ExceptionClear();
+        return 0;
+    }
     return static_cast<int>(seq);
+}
+
+/// True when the KioskHome alias is enabled (HelixActivity.isKioskMode()). Read at
+/// every sleep entry so toggling kiosk mode takes effect without a restart.
+static bool android_is_kiosk_mode() {
+    JNIEnv* env = static_cast<JNIEnv*>(SDL_AndroidGetJNIEnv());
+    if (!env)
+        return false;
+
+    jclass cls = helix::android::helix_activity_class(env);
+    if (!cls)
+        return false;
+
+    jmethodID method = env->GetStaticMethodID(cls, "isKioskMode", "()Z");
+    if (!method) {
+        env->ExceptionClear();
+        return false;
+    }
+
+    const jboolean kiosk = env->CallStaticBooleanMethod(cls, method);
+    if (env->ExceptionCheck()) {
+        env->ExceptionClear();
+        return false;
+    }
+    return kiosk == JNI_TRUE;
+}
+
+/// Ask HelixActivity to set the window brightness override to its minimum (true)
+/// or BRIGHTNESS_OVERRIDE_NONE (false); applied on the UI thread.
+static void android_set_window_dim(bool dim) {
+    JNIEnv* env = static_cast<JNIEnv*>(SDL_AndroidGetJNIEnv());
+    if (!env)
+        return;
+
+    jclass cls = helix::android::helix_activity_class(env);
+    if (!cls)
+        return;
+
+    jmethodID method = env->GetStaticMethodID(cls, "setWindowDim", "(Z)V");
+    if (!method) {
+        env->ExceptionClear();
+        return;
+    }
+
+    env->CallStaticVoidMethod(cls, method, static_cast<jboolean>(dim));
+    if (env->ExceptionCheck())
+        env->ExceptionClear();
 }
 #endif // __ANDROID__
 
@@ -130,9 +183,14 @@ void DisplaySleepController::enter_sleep(int timeout_sec) {
 #endif
     m_display_sleeping = true;
 
+    // A kiosk tablet keeps Android awake on purpose, so host sleep would never darken it.
+    bool kiosk = false;
+#ifdef __ANDROID__
+    kiosk = android_is_kiosk_mode();
+#endif
     SleepMechanism mechanism =
         helix::select_sleep_mechanism(helix::platform_is_android(), m_use_hardware_blank,
-                                      m_use_power_off && backend != nullptr, timeout_sec);
+                                      m_use_power_off && backend != nullptr, timeout_sec, kiosk);
 
     switch (mechanism) {
     case SleepMechanism::HardwareBlank:
@@ -183,6 +241,12 @@ void DisplaySleepController::enter_sleep(int timeout_sec) {
         // before LVGL renders, leaving a black screen even after the overlay is
         // removed (#303).
         create_sleep_overlay();
+        // Kiosk tablet: the overlay is black and touch still wakes it, and the
+        // minimum window brightness makes the backlight as dark as Android allows.
+        // FLAG_KEEP_SCREEN_ON stays asserted so the panel keeps receiving touches.
+        if (helix::platform_is_android() && kiosk) {
+            set_window_dim(true);
+        }
         break;
     }
     m_last_sleep_mechanism = mechanism;
@@ -214,6 +278,19 @@ void DisplaySleepController::set_keep_screen_on(bool keep_on) {
     // Nothing else runs a display timeout behind our back — we own the panel on
     // every non-Android target, so the flag has no meaning and stays asserted.
     (void)keep_on;
+#endif
+}
+
+void DisplaySleepController::set_window_dim(bool dim) {
+#ifdef __ANDROID__
+    if (m_window_dimmed == dim) {
+        return;
+    }
+    m_window_dimmed = dim;
+    android_set_window_dim(dim);
+    spdlog::info("[DisplaySleep] Android window brightness override: {}", dim ? "minimum" : "none");
+#else
+    (void)dim;
 #endif
 }
 
@@ -522,6 +599,7 @@ void DisplaySleepController::restore_display_output() {
     // back here, and on every other path (including all non-Android targets) this
     // is a no-op because the flag was never released.
     set_keep_screen_on(true);
+    set_window_dim(false);
 
     // Rendering comes back first, and unconditionally. enter_sleep() engages the
     // suppression on its own, so undoing it must not depend on which panel mechanism is
@@ -775,6 +853,7 @@ void DisplaySleepController::restore_on_shutdown() {
 
     destroy_sleep_overlay();
     show_screen_after_dark_panel();
+    set_window_dim(false);
 
     // Re-enable rendering before the framebuffer clear / final brightness below,
     // otherwise the clear is committed through the no-op flush and never reaches

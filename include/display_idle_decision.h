@@ -200,16 +200,20 @@ constexpr bool platform_is_android() {
  * @param use_hardware_blank   A hardware backlight blank is in use
  * @param can_power_off        Panel power-off is enabled AND a backend exists
  * @param sleep_timeout_sec    Configured Display Sleep timeout (0 = Never)
+ * @param host_never_sleeps    The host is configured never to power the panel off (an
+ *                             Android kiosk tablet). Host sleep would then freeze the
+ *                             last frame on a lit panel, so Android takes the overlay.
  */
 inline SleepMechanism select_sleep_mechanism(bool on_android, bool use_hardware_blank,
-                                             bool can_power_off, int sleep_timeout_sec) {
+                                             bool can_power_off, int sleep_timeout_sec,
+                                             bool host_never_sleeps = false) {
     if (use_hardware_blank) {
         return SleepMechanism::HardwareBlank;
     }
     if (can_power_off) {
         return SleepMechanism::PanelPowerOff;
     }
-    if (on_android && sleep_timeout_sec > 0) {
+    if (on_android && sleep_timeout_sec > 0 && !host_never_sleeps) {
         return SleepMechanism::HostSleep;
     }
     return SleepMechanism::SoftwareOverlay;

@@ -155,6 +155,10 @@ class DisplaySleepController {
     /// transition-guarded so JNI is crossed only on a real change.
     void set_keep_screen_on(bool keep_on);
 
+    /// Android: drop the window brightness override to its minimum (true) or back to
+    /// the system value (false). Transition-guarded; a no-op elsewhere.
+    void set_window_dim(bool dim);
+
     DisplaySleepHost m_host;
 
     bool m_display_sleeping = false;
@@ -186,6 +190,8 @@ class DisplaySleepController {
     /// Mirror of the Android window's FLAG_KEEP_SCREEN_ON. SDL asserts it at video init, so
     /// true is the startup truth. Always true off Android.
     bool m_keep_screen_on = true;
+    /// Android window brightness override is at its minimum (kiosk overlay sleep).
+    bool m_window_dimmed = false;
 
     /// HelixActivity.onResume() counter captured at host-sleep entry.
     int m_resume_seq_at_sleep = 0;
