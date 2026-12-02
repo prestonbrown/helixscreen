@@ -679,6 +679,12 @@ void ZOffsetCalibrationPanel::begin_probe_sequence() {
             return;
         }
         std::string gcode = approach.gcode + "G1 Z0.1 F300";
+        // The accept sets the offset absolutely, so the paper test must run
+        // with nothing under it where a leftover live offset would be dropped.
+        if (const std::string reset = helix::zoffset::calibration_reset_gcode(api_->hardware());
+            !reset.empty()) {
+            gcode = reset + "\n" + gcode;
+        }
 
         spdlog::info("[ZOffsetCal] Starting gcode_offset calibration (center={:.1f},{:.1f})",
                      *approach.nozzle->x, *approach.nozzle->y);
@@ -861,10 +867,13 @@ void ZOffsetCalibrationPanel::send_accept() {
                 cmd = clear + "\n" + cmd;
             }
             // Firmware that stores the offset only when a print ends needs its
-            // own save, or the next print start replaces this value.
+            // own save, or the next print start replaces this value. Only where
+            // a stored value has been reported: macros that merely share the
+            // names may have no store behind them.
             const std::string store =
                 helix::zoffset::idle_store_gcode(get_printer_state().get_discovery());
-            if (!store.empty()) {
+            if (!store.empty() &&
+                get_printer_state().get_persisted_z_offset_microns().has_value()) {
                 cmd += "\n" + store;
             }
         }

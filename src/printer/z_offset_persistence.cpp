@@ -470,6 +470,14 @@ std::string idle_store_gcode(const PrinterDiscovery& hw) {
     return {};
 }
 
+std::string calibration_reset_gcode(const PrinterDiscovery& hw) {
+    // A row with an idle store is one whose SET_GCODE_OFFSET stores nothing.
+    if (idle_store_gcode(hw).empty()) {
+        return {};
+    }
+    return "SET_GCODE_OFFSET Z=0 MOVE=0";
+}
+
 std::optional<int> idle_store_limit_microns(const PrinterDiscovery& hw) {
     const Provider* p = match(hw);
     if (p && p->idle_store_gcode) {

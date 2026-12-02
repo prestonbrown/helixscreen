@@ -188,9 +188,18 @@ every field.)
   firmware's variables file; the command stores the live offset when it runs. A
   print start cancels the pending store, and the timer re-checks `print_active`
   when it fires, because mid-start the live offset is the start macro's and
-  storing it would overwrite the stored value. `adjust()` sends the store only
-  when the stored value is known: from an unknown base it would store the bare
-  delta.
+  storing it would overwrite the stored value. The timer also records the live
+  offset the taps left and stores only if Klipper is ready and the live offset
+  still equals it: a restart in the window resets the live offset to 0.
+  `adjust()` and the calibration accept send the store only when the stored
+  value is known: from an unknown base it would store the bare delta, and a
+  printer that has reported none may share the macro names without the store.
+- **calibration reset** — for the same rows, `calibration_reset_gcode()` is
+  `SET_GCODE_OFFSET Z=0 MOVE=0`, sent before the manual calibration's approach
+  (as QIDI's own M4029 does). PRINT_END leaves the print's offset applied, and
+  the accept is an absolute `SET_GCODE_OFFSET Z=`, so a paper test on top of it
+  would store a result off by that leftover. Empty for rows whose
+  `SET_GCODE_OFFSET` stores, where a zero would overwrite the stored offset.
 - **idle store limit** — `std::nullopt` unless the store silently skips some
   offsets. QIDI's `save_zoffset` stores only `homing_origin.z < 0.5`, so the row
   carries 500 microns (`idle_store_limit_microns()`). An idle adjustment at or
@@ -315,7 +324,8 @@ No Save is offered from a filament workflow (prestonbrown/helixscreen#2234):
   icon-only green check from `z_offset_save_subject` (default
   `z_offset_save_available`, forwarded by `overlay_panel`). Every filament screen
   with a header (the lane editor, device operations, humidity, the spool wizard,
-  Spoolman, CFS chute calibration) passes it empty, which keeps the button
+  Spoolman, CFS chute calibration), and the shared screens a filament flow
+  opens (the color picker, the temperature graph), passes it empty, which keeps the button
   hidden: there it sits where the screen's own confirm would, and a tap raises
   the restart confirmation. A test in `tests/unit/test_ams_edit_overlay_views.cpp`
   scans the `ams_`, `spool`, `cold_pull` and `cfs_` screens for the opt-out.

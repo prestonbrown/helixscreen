@@ -117,7 +117,7 @@
            width="100%" height="content" layout="flex" flex_flow="column" flex_main_place="start"
            flex_cross_place="center"/>
   </styles>
-  <view name="temp_graph_overlay" extends="overlay_panel" title="Temperature">
+  <view name="temp_graph_overlay" extends="overlay_panel" z_offset_save_subject="" title="Temperature">
     <!-- Content area: graph+chips left, controls right (side-by-side) -->
     <lv_obj name="overlay_content"
             width="100%" flex_grow="1" style_pad_all="#space_lg" style_pad_top="0" scrollable="false"

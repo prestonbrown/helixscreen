@@ -560,6 +560,63 @@ TEST_CASE_METHOD(ControlsSaveZOffsetFixture,
 }
 
 TEST_CASE_METHOD(ControlsSaveZOffsetFixture,
+                 "QIDI: a print that starts and ends inside the window still cancels the store",
+                 "[controls][zoffset][qidi][2234]") {
+    // When the timer fires no print is running, so only the print-start cancel
+    // keeps the store from going out over whatever that print left.
+    discover_as(state(), qidi_objects());
+    settle();
+    state().update_from_status(qidi_store(0.09));
+    set_global_offset_mm(0.0);
+
+    REQUIRE(helix::zoffset::adjust(&api, &state(), 0.09, 0.09, 0.010).sent);
+    settle();
+    state().update_from_status(json{{"print_stats", {{"state", "printing"}}}});
+    settle();
+    state().update_from_status(json{{"print_stats", {{"state", "standby"}}}});
+    settle();
+    REQUIRE(lv_subject_get_int(state().print_state().get_print_active_subject()) == 0);
+
+    process_lvgl(2000);
+    settle();
+    CHECK(sent("SAVE_ZOFFSET") == 0);
+
+    forget_printer(state());
+    settle();
+}
+
+TEST_CASE_METHOD(ControlsSaveZOffsetFixture,
+                 "QIDI: a Klipper restart inside the window stores nothing",
+                 "[controls][zoffset][qidi][2234]") {
+    discover_as(state(), qidi_objects());
+    settle();
+    state().update_from_status(qidi_store(0.09));
+    set_global_offset_mm(0.0);
+    REQUIRE(helix::zoffset::adjust(&api, &state(), 0.09, 0.09, 0.010).sent);
+    settle();
+
+    SECTION("still restarting when the window ends") {
+        state().set_klippy_state_sync(helix::KlippyState::STARTUP);
+        process_lvgl(2000);
+        settle();
+        CHECK(sent("SAVE_ZOFFSET") == 0);
+    }
+    SECTION("back up, with the live offset reset by the restart") {
+        state().set_klippy_state_sync(helix::KlippyState::STARTUP);
+        settle();
+        state().set_klippy_state_sync(helix::KlippyState::READY);
+        set_global_offset_mm(0.0);
+        process_lvgl(2000);
+        settle();
+        CHECK(sent("SAVE_ZOFFSET") == 0);
+    }
+
+    state().set_klippy_state_sync(helix::KlippyState::READY);
+    forget_printer(state());
+    settle();
+}
+
+TEST_CASE_METHOD(ControlsSaveZOffsetFixture,
                  "QIDI: an idle offset its store skips is not shown as stored",
                  "[controls][zoffset][qidi][2234]") {
     // QIDI's save_zoffset stores only offsets below 0.5 mm.

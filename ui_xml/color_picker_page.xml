@@ -10,7 +10,7 @@
     <!-- A slot tag takes no attributes: the header strip grows by this style. -->
     <style name="cpp_header_grow" flex_grow="20" pad_gap="#space_md"/>
   </styles>
-  <view name="color_picker_page" extends="overlay_panel" title="" title_transform="none">
+  <view name="color_picker_page" extends="overlay_panel" z_offset_save_subject="" title="" title_transform="none">
     <!-- The readout takes the header and goes back like the arrow beside it,
          so the whole left of the header is one back target. -->
     <header_bar-header_content>
