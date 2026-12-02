@@ -230,6 +230,16 @@ TEST_CASE_METHOD(SwitchMenuFixture,
     show();
     lv_obj_t* list = lv_obj_find_by_name(test_screen(), "printer_list");
     REQUIRE(list != nullptr);
+    // The largest breakpoints draw the check in a 32 px icon font, wider than
+    // any fixed slot sized for the small screens.
+    const lv_font_t* big_icons = lv_xml_get_font(nullptr, "mdi_icons_32");
+    REQUIRE(big_icons != nullptr);
+    for (const char* id : {"p0", "p1"}) {
+        lv_obj_t* row = lv_obj_find_by_name(list, id);
+        REQUIRE(row != nullptr);
+        lv_obj_set_style_text_font(lv_obj_find_by_name(row, "indicator"), big_icons, 0);
+    }
+    lv_obj_update_layout(list);
     auto name_x = [&](const char* id) {
         lv_obj_t* row = lv_obj_find_by_name(list, id);
         REQUIRE(row != nullptr);
