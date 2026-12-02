@@ -476,3 +476,4 @@ src/update/firmware_update_check.cpp  # firmware updates run on the printer's ho
 src/ui/panel_widgets/clock_face_view.cpp  # hosts the screensaver painters, which the firmware builds none of
 src/ui/panel_widgets/clock_face_picker.cpp  # picks among the screensaver painters, which the firmware builds none of
 src/ui/display_sleep_listener.cpp  # not in the v1 Core+AMS cut
+src/platform/android_render_scale.cpp  # Android-only render scale rule
