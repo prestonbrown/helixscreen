@@ -11,6 +11,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Kiosk installs start at boot (KioskBootReceiver) -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- Touchscreen (not required - works on emulator too) -->
     <uses-feature
@@ -44,5 +46,40 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Kiosk mode: makes HelixScreen eligible as the home app, so a
+             dedicated tablet boots straight into it. Disabled by default so a
+             phone never offers it as a launcher; KioskSwitchActivity turns it
+             on and off. -->
+        <activity-alias
+            android:name="org.helixscreen.app.KioskHome"
+            android:targetActivity="org.helixscreen.app.HelixActivity"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Kiosk on/off switch for adb only: DUMP is held by the adb shell and
+             cannot be granted to an ordinary app, so no other app can turn a
+             phone into a kiosk. -->
+        <activity
+            android:name="org.helixscreen.app.KioskSwitchActivity"
+            android:theme="@android:style/Theme.NoDisplay"
+            android:permission="android.permission.DUMP"
+            android:excludeFromRecents="true"
+            android:exported="true" />
+
+        <!-- Starts HelixScreen at boot once KioskHome is enabled; a no-op otherwise. -->
+        <receiver
+            android:name="org.helixscreen.app.KioskBootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>
