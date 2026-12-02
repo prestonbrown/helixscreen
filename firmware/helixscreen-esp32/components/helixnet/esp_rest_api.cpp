@@ -151,8 +151,10 @@ constexpr size_t kWholeFileCapBytes = 64 * 1024;
 // ============================================================================
 
 MoonrakerFileTransferAPI::MoonrakerFileTransferAPI(helix::IMoonrakerClient& client,
-                                                   const std::string& http_base_url)
-    : client_(client), http_base_url_(http_base_url) {}
+                                                   const std::string& http_base_url,
+                                                   int download_idle_timeout_ms)
+    : client_(client), http_base_url_(http_base_url),
+      download_idle_timeout_ms_(download_idle_timeout_ms) {}
 
 MoonrakerFileTransferAPI::~MoonrakerFileTransferAPI() = default;
 
