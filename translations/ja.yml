@@ -1596,6 +1596,7 @@ translations:
   Do not turn the printer off until the update finishes.: '更新が完了するまでプリンターの電源を切らないでください。'
   Do what the message asks, then try again.: 'メッセージの指示に従ってから、もう一度お試しください。'
   Dock: ドック
+  Dock checks and diagnostics: ドックの確認と診断
   Dock every toolhead first: '先にすべてのツールヘッドをドックに戻してください'
   Dock position change too large: 'ドック位置の変更が大きすぎます'
   Dock position check failed for {}: '{} のドック位置確認に失敗しました'
@@ -1603,6 +1604,7 @@ translations:
   Dock sensors disagree: ドックセンサーが不一致
   Dock tool: ツールを格納
   Docking tool: ツールを格納中
+  Docks, offsets and heater, step by step in INDX's dialogs: ドック、オフセット、ヒーターをINDXのダイアログで順に設定
   Does clean filament come out of the nozzle?: "ノズルからきれいなフィラメントが出ていますか?"
   Don't Save: 保存しない
   Don't ask again: 今後表示しない
@@ -2526,7 +2528,10 @@ translations:
   IMPORT FROM USB: USBからインポート
   INCOMPLETE: "未完了"
   INDX dock positions are not calibrated: "INDXのドック位置がキャリブレーションされていません"
+  INDX gathers its logs and settings for Bondtech support: INDXがBondtechサポート用にログと設定を収集
   INDX macros not recognized: "INDXマクロを認識できません"
+  INDX writes its state to the console: INDXが状態をコンソールに出力
+  INDX's own guided setup: INDX独自のガイド付きセットアップ
   INPUTS: 入力
   IP Address / Hostname: IPアドレス / ホスト名
   IP address: 'IPアドレス'
@@ -4270,6 +4275,7 @@ translations:
   Replay Welcome Tour: ウェルカムツアーを再生
   Replenish ignores color: '補充時に色を無視'
   Replenishing filament...: フィラメントを補充中...
+  Report INDX status: INDXの状態を報告
   Report saved to crash_report.txt: crash_report.txt にレポートを保存しました
   Reprint: 再印刷
   Reprint Last: 前回を再印刷
@@ -4426,6 +4432,7 @@ translations:
   : BLTOUCH_DEBUG COMMAND=reset を実行し、ピンがスムーズに動くこと、配線に問題がないことを確認してください。互換品では pin_up_touch_mode_reports_triggered を False に設定する必要がある場合があります。
   Run Calibration Wizard: 'キャリブレーションウィザードを実行'
   Run Dangerous Macro?: 危険なマクロを実行しますか？
+  Run INDX setup: INDXセットアップを実行
   Run Macro: マクロを実行
   Run Macro?: マクロを実行しますか？
   Run a Klipper macro when preheating this material: この素材の予熱時に Klipper マクロを実行
@@ -4499,6 +4506,7 @@ translations:
   Save Z-Offset: Z-Offset を保存
   Save Z-Offset Buttons: 'Z-Offset 保存ボタン'
   Save Z-Offset?: Z-Offset を保存しますか？
+  Save a support bundle: サポートバンドルを保存
   Save all: 'すべて保存'
   Save and restart Klipper: 保存してKlipperを再起動
   Save as {} mesh?: "{} のメッシュとして保存しますか？"

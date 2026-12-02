@@ -869,6 +869,11 @@ class AmsState {
     /// Why the primary backend refuses a nozzle target now, or empty. Main thread.
     [[nodiscard]] std::string nozzle_heat_blocked_reason() const;
 
+    /// The primary backend's own line for a nozzle target
+    /// (INozzleHeatCommand), or nullopt. Main thread.
+    [[nodiscard]] std::optional<std::string> nozzle_target_gcode(const std::string& heater,
+                                                                 double celsius) const;
+
     /**
      * @brief Get current action subject
      * @return Subject holding AmsAction enum as int

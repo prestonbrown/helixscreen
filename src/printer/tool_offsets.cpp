@@ -212,7 +212,9 @@ std::string activate_tool_offset_macro(const PrinterDiscovery& hw, int tool_inde
 // INDX's calibration macros measure each tool against tool 0 and keep the
 // result in save_variables as t<n>_offset_x|y|z, plus a global_z_offset added
 // to every tool. Its tool-change macros apply them; nothing else writes them,
-// so the row is read-only.
+// so the row is read-only. The INDX Suite also publishes them in
+// indx_api.screen (offsets, global_z_offset), read first: null there means
+// never saved.
 bool supports_axis_all(Axis /*axis*/) {
     return true;
 }
@@ -228,6 +230,11 @@ const nlohmann::json* save_variables(const nlohmann::json& status) {
 
 std::optional<int> read_indx(const nlohmann::json& status, const std::string& /*store_object*/,
                              Axis axis, int tool_index, const std::string& /*tool_name*/) {
+    // The INDX Suite's screen copy first; null there (never saved) is no reading.
+    if (const auto* screen =
+            helix::indx::screen_tool_offset(status, tool_index, axis_letter(axis))) {
+        return to_microns(*screen);
+    }
     const nlohmann::json* vars = save_variables(status);
     if (!vars || tool_index < 0) {
         return std::nullopt;
@@ -241,6 +248,9 @@ std::optional<int> read_indx(const nlohmann::json& status, const std::string& /*
 }
 
 std::optional<int> read_global_z_indx(const nlohmann::json& status) {
+    if (const auto* screen = helix::indx::screen_global_z_offset(status)) {
+        return to_microns(*screen);
+    }
     const nlohmann::json* vars = save_variables(status);
     if (!vars) {
         return std::nullopt;

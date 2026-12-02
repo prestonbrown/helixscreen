@@ -1656,6 +1656,7 @@ translations:
   Do not turn the printer off until the update finishes.: 'Не выключайте принтер до завершения обновления.'
   Do what the message asks, then try again.: 'Выполните то, что требует сообщение, затем попробуйте снова.'
   Dock: Парковать
+  Dock checks and diagnostics: Проверка доков и диагностика
   Dock every toolhead first: 'Сначала поставьте все головки в доки'
   Dock position change too large: 'Слишком большое изменение положения дока'
   Dock position check failed for {}: 'Проверка положения дока не удалась: {}'
@@ -1663,6 +1664,7 @@ translations:
   Dock sensors disagree: Противоречие датчиков стыковки
   Dock tool: Состыковать инструмент
   Docking tool: Парковка инструмента
+  Docks, offsets and heater, step by step in INDX's dialogs: Доки, смещения и нагреватель, шаг за шагом в диалогах INDX
   Does clean filament come out of the nozzle?: "Из сопла выходит чистый филамент?"
   Don't Save: Не сохранять
   Don't ask again: Больше не спрашивать
@@ -2590,7 +2592,10 @@ translations:
   IMPORT FROM USB: ИМПОРТ С USB
   INCOMPLETE: "НЕ ПОЛНОСТЬЮ"
   INDX dock positions are not calibrated: "Позиции доков INDX не откалиброваны"
+  INDX gathers its logs and settings for Bondtech support: INDX собирает свои журналы и настройки для поддержки Bondtech
   INDX macros not recognized: "Макросы INDX не распознаны"
+  INDX writes its state to the console: INDX выводит своё состояние в консоль
+  INDX's own guided setup: Пошаговая настройка INDX
   INPUTS: ВХОДЫ
   IP Address / Hostname: IP-адрес / Имя хоста
   IP address: 'IP-адрес'
@@ -4350,6 +4355,7 @@ translations:
   Replay Welcome Tour: Повторить приветственный тур
   Replenish ignores color: 'Пополнение игнорирует цвет'
   Replenishing filament...: Пополнение филамента...
+  Report INDX status: Сообщить состояние INDX
   Report saved to crash_report.txt: Отчёт сохранён в crash_report.txt
   Reprint: Повторить печать
   Reprint Last: Перепечатать последнюю
@@ -4506,6 +4512,7 @@ translations:
   : Выполните BLTOUCH_DEBUG COMMAND=reset и убедитесь, что щуп двигается свободно, а проводка исправна. Клонам может потребоваться pin_up_touch_mode_reports_triggered со значением False.
   Run Calibration Wizard: 'Запустить мастер калибровки'
   Run Dangerous Macro?: Запустить опасный макрос?
+  Run INDX setup: Запустить настройку INDX
   Run Macro: Запустить макрос
   Run Macro?: Запустить макрос?
   Run a Klipper macro when preheating this material: Запускать макрос Klipper при преднагреве этого материала
@@ -4579,6 +4586,7 @@ translations:
   Save Z-Offset: Сохранить Z-Offset
   Save Z-Offset Buttons: 'Кнопки сохранения Z-Offset'
   Save Z-Offset?: Сохранить Z-Offset?
+  Save a support bundle: Сохранить пакет для поддержки
   Save all: 'Сохранить все'
   Save and restart Klipper: Сохранить и перезапустить Klipper
   Save as {} mesh?: "Сохранить как сетку {}?"

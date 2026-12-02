@@ -1596,6 +1596,7 @@ translations:
   Do not turn the printer off until the update finishes.: '更新完成之前请勿关闭打印机。'
   Do what the message asks, then try again.: '请按消息的要求操作，然后重试。'
   Dock: 归位
+  Dock checks and diagnostics: 停靠位检查与诊断
   Dock every toolhead first: '请先停靠所有工具头'
   Dock position change too large: '停靠位置变化过大'
   Dock position check failed for {}: '{} 停靠位置检查失败'
@@ -1603,6 +1604,7 @@ translations:
   Dock sensors disagree: 归位传感器不一致
   Dock tool: 归位工具
   Docking tool: 正在归位工具
+  Docks, offsets and heater, step by step in INDX's dialogs: 在INDX的对话框中依次设置停靠位、偏移和加热器
   Does clean filament come out of the nozzle?: "喷嘴是否挤出干净的耗材?"
   Don't Save: 不保存
   Don't ask again: 不再询问
@@ -2526,7 +2528,10 @@ translations:
   IMPORT FROM USB: 从 USB 导入
   INCOMPLETE: "未完成"
   INDX dock positions are not calibrated: "INDX 停靠位置未校准"
+  INDX gathers its logs and settings for Bondtech support: INDX收集日志和设置供Bondtech支持使用
   INDX macros not recognized: "无法识别 INDX 宏"
+  INDX writes its state to the console: INDX将其状态写入控制台
+  INDX's own guided setup: INDX自带的引导式设置
   INPUTS: 输入
   IP Address / Hostname: IP 地址 / 主机名
   IP address: 'IP 地址'
@@ -4270,6 +4275,7 @@ translations:
   Replay Welcome Tour: 重播欢迎漫游
   Replenish ignores color: '补充时忽略颜色'
   Replenishing filament...: 正在补充耗材...
+  Report INDX status: 报告INDX状态
   Report saved to crash_report.txt: 报告已保存到 crash_report.txt
   Reprint: 重新打印
   Reprint Last: 重印上次
@@ -4426,6 +4432,7 @@ translations:
   : 请运行 BLTOUCH_DEBUG COMMAND=reset，并检查探针销移动顺畅、接线良好。仿制品可能需要将 pin_up_touch_mode_reports_triggered 设为 False。
   Run Calibration Wizard: '运行校准向导'
   Run Dangerous Macro?: 运行危险宏？
+  Run INDX setup: 运行INDX设置
   Run Macro: 运行宏
   Run Macro?: 运行宏？
   Run a Klipper macro when preheating this material: 预热此材料时运行 Klipper 宏
@@ -4499,6 +4506,7 @@ translations:
   Save Z-Offset: 保存 Z 偏移
   Save Z-Offset Buttons: '保存 Z 偏移按钮'
   Save Z-Offset?: 保存 Z 偏移？
+  Save a support bundle: 保存支持包
   Save all: '全部保存'
   Save and restart Klipper: 保存并重启 Klipper
   Save as {} mesh?: "另存为 {} 网格？"
