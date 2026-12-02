@@ -176,7 +176,68 @@ wait_for_line() { # <substring> <file>
     contains "awake: -is $SCRIPT --help" "$output"
 }
 
+# The lock connection, ssh [-o opt]... <host> bash -s. It reads the lock script
+# through hold and answers LOCKED, unless what it is given first has it leave.
+lock_connection() { # <shell run before the script is read> <shell run after LOCKED>
+    mock_command_script ssh "
+while [ \$# -gt 0 ]; do
+    case \"\$1\" in -o) shift 2 ;; -*) shift ;; *) break ;; esac
+done
+shift
+if [ \"\$*\" = 'bash -s' ]; then
+    $1
+    while IFS= read -r line; do [ \"\$line\" = hold ] && break; done
+    echo LOCKED
+    $2
+fi
+exec \"\$@\""
+}
+
+# The connection here dies the moment it locks, and whether bash reaps it before
+# or after the lock script's write returns is a race the runner wins on a quiet
+# machine. A stand-in for that write which lingers after it has the runner still
+# waiting on the write with the connection reaped, on every run. The real cat by
+# its path: a stand-in calling `cat` calls itself.
 @test "a lock connection lost right after locking reports the failed start" {
+    mock_command_script cat '/bin/cat "$@"; exec sleep "${MOCK_CAT_HOLD:-0}"'
+    lock_connection '' 'exit 0'
+    run env MOCK_CAT_HOLD=0.1 "$SCRIPT" --commit test "[tag]"
+    [ "$status" -eq 255 ]
+    contains "could not start the job" "$output"
+    ! contains "unbound variable" "$output"
+}
+
+# The connection can also die with the job line on its way. A line longer than the
+# pipe, as a long command to exec makes, blocks its writer until the reader is gone,
+# and the byte written next then meets a closed pipe, which ends a writer by SIGPIPE
+# without a word. This connection leaves as the line's first byte lands.
+@test "a lock connection that dies as the job line is written reports the failed start" {
+    lock_connection '' 'dd bs=1 count=1 2>/dev/null; exit 0'
+    # Three hundred arguments of a thousand characters: one long one is too long for exec.
+    run "$SCRIPT" --commit test $(head -c 300000 /dev/zero | tr '\0' x | fold -w 1000)
+    [ "$status" -eq 255 ]
+    contains "could not start the job" "$output"
+}
+
+# The connection can be gone before the lock script is written, as one to a host
+# that refuses it can be: nothing reads the script then, and its write ended the
+# runner by SIGPIPE, without a word.
+@test "a lock connection gone before the lock script is written reports the failed lock" {
+    lock_connection 'exit 255' ''
+    run "$SCRIPT" --commit test "[tag]"
+    [ "$status" -eq 1 ]
+    contains "could not take the" "$output"
+}
+
+# The connection can go at any moment after the lock is taken, with a sync or
+# more still to run before the job is asked for. This one lives until the sync's
+# first remote script runs, which is after the lock and before the job.
+@test "a lock connection that dies between the lock and the job reports the failed start" {
+    export MOCK_DIE_AT="$BATS_TEST_TMPDIR/sync-begun"
+    # A tree to sync with nothing in it: this file's git stand-in lists no files.
+    mkdir -p "$BATS_TEST_TMPDIR/tree-x"
+    cp "$BATS_TEST_TMPDIR/bin/git" "$BATS_TEST_TMPDIR/git-of-setup"
+    mock_command_script git 'case "$*" in ls-files*) exit 0 ;; esac; exec "$BATS_TEST_TMPDIR/git-of-setup" "$@"'
     mock_command_script ssh '
 while [ $# -gt 0 ]; do
     case "$1" in -o) shift 2 ;; -*) shift ;; *) break ;; esac
@@ -185,13 +246,17 @@ shift
 if [ "$*" = "bash -s" ]; then
     while IFS= read -r line; do [ "$line" = hold ] && break; done
     echo LOCKED
+    while [ ! -e "$MOCK_DIE_AT" ]; do sleep 0.01; done
     exit 0
 fi
-exec "$@"'
-    run "$SCRIPT" --commit test "[tag]"
+[ "$1 $2" = "bash -se" ] && : > "$MOCK_DIE_AT"
+# The sync reaches rsync as one command line for a shell, as under sshd.
+exec bash -c "$*"'
+    run "$SCRIPT" test "[tag]"
     [ "$status" -eq 255 ]
-    contains "could not start the job" "$output"
+    contains "could not start the job on testhost.invalid" "$output"
     ! contains "unbound variable" "$output"
+    [ -e "$MOCK_DIE_AT" ]
 }
 
 @test "a run over the load ceiling waits, then starts when the load falls" {
