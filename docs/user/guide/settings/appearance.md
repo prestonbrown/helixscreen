@@ -29,6 +29,8 @@ To change your theme:
 3. If the theme has both a light and a dark version, the **Dark Mode** switch picks which one you see.
 4. Tap **Apply**. The new theme takes effect everywhere right away. No restart needed.
 
+HelixScreen saves the colors of your active theme to Moonraker after it connects and every time you change the theme, so other displays on your printer can follow them. A theme you are only previewing is not saved until you apply it.
+
 To back out, leave the explorer without tapping **Apply**. Your previous theme comes back, in the light or dark version it was in when you opened the explorer, even if you flipped the **Dark Mode** switch while looking around.
 
 ### Built-in Themes

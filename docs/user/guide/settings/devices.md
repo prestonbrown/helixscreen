@@ -112,7 +112,7 @@ Shows light controls for a light connected to this printer. Turn it off if your 
 
 > Only shown when power devices are set up in Moonraker.
 
-Turns individual relays and smart plugs on or off. It's the same screen as **Advanced > Power Devices**, or a long-press on the power button on the home screen. See [Power Device Control](../advanced.md#power-device-control).
+Turns individual relays and smart plugs on or off. A long-press on the power button on the home screen opens the same screen. See [Power Device Control](../advanced.md#power-device-control).
 
 ---
 

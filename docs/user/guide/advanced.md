@@ -251,7 +251,7 @@ A **power-cycle button** appears on the home panel when power devices are config
 
 ### Full Power Panel
 
-1. Navigate to **Advanced > Power Devices**, or **Settings > Devices > Power Devices** (hidden when no power devices are detected)
+1. Navigate to **Settings > Devices > Power Devices** (hidden when no power devices are detected)
 2. Toggle individual devices on/off with switches
 
 **Main Power Button section:**
@@ -264,7 +264,7 @@ At the top of the power panel, a **"Main Power Button"** section lets you choose
 
 ### Auto-Discovery
 
-HelixScreen automatically discovers power devices from Moonraker when it connects to your printer. On first discovery, all devices are selected for the home panel button by default. The **Power Devices** row in the Advanced panel is hidden when no power devices are available.
+HelixScreen automatically discovers power devices from Moonraker when it connects to your printer. On first discovery, all devices are selected for the home panel button by default. The **Power Devices** row in **Settings > Devices** is hidden when no power devices are available.
 
 ### Locking During Prints
 
