@@ -1388,6 +1388,12 @@ struct SlotInfo {
      * to the alphabetically-first variant of their material on the next open,
      * which is precisely the failure these fields exist to prevent.
      */
+    /// The filament name a firmware's lane store gets for this slot: the catalog
+    /// product picked, else the spool's own name.
+    [[nodiscard]] const std::string& firmware_filament_name() const {
+        return product_name.empty() ? spool_name : product_name;
+    }
+
     void clear_spoolman_link() {
         spoolman_id = 0;
         spoolman_filament_id = 0;

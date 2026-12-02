@@ -1258,7 +1258,7 @@ catalog_products(const helix::printer::FilamentCatalog& catalog, size_t n) {
 
 TEST_CASE_METHOD(PagesFixture,
                  "a new spool starts from the user's favorites, then the common spools",
-                 "[ams_edit_overlay][pages][favorites]") {
+                 "[ams_edit_overlay][pages][favorites][lane_material_save]") {
     const auto catalog = helix::printer::FilamentCatalog::load_full();
     const auto favs = catalog_products(catalog, 3);
     REQUIRE(favs.size() == 3);
@@ -1291,6 +1291,14 @@ TEST_CASE_METHOD(PagesFixture,
     CHECK(access.sel().product_id == favs[1]->id);
     CHECK(access.sel().brand == favs[1]->brand);
     CHECK(access.sel().family == filament::display_family(favs[1]->type));
+
+    // Save writes the product the tile named onto the lane.
+    access.call_handle_save();
+    settle();
+    const SlotInfo saved = backend->get_slot_info(1);
+    CHECK(saved.material == favs[1]->type);
+    CHECK(saved.brand == favs[1]->brand);
+    CHECK(saved.firmware_filament_name() == favs[1]->name);
     close_editor_overlay();
 }
 
@@ -1640,5 +1648,36 @@ TEST_CASE_METHOD(PagesFixture, "a lane change never moves an edit in progress or
         CHECK(access.page() == AmsEditOverlay::kPageSummary);
     }
     ModalStack::instance().clear();
+    close_editor_overlay();
+}
+
+TEST_CASE_METHOD(PagesFixture,
+                 "Save on a lane with no material commits the material the form shows",
+                 "[ams_edit_overlay][pages][lane_material_save]") {
+    // A lane AFC emptied on eject and then loaded again: filament in, no record.
+    SlotInfo blank = backend->get_slot_info(1);
+    blank.clear_spoolman_link();
+    blank.material.clear();
+    blank.brand.clear();
+    blank.spool_name.clear();
+    blank.catalog_id.clear();
+    blank.product_name.clear();
+    blank.status = SlotStatus::AVAILABLE;
+    REQUIRE(helix::test::apply_edit(*backend, 1, blank).success());
+    REQUIRE(backend->get_slot_info(1).material.empty());
+    REQUIRE(backend->get_slot_info(1).spoolman_id <= 0);
+
+    open(1, backend->get_slot_info(1));
+    REQUIRE(access.mode() != AmsEditOverlay::kModeAssign);
+    const std::string shown = access.dropdown_selected("dropdown_material");
+    REQUIRE_FALSE(shown.empty());
+
+    // Only the color is picked.
+    access.set_details_color(0xE30273);
+    access.call_handle_save();
+    settle();
+    const SlotInfo saved = backend->get_slot_info(1);
+    CHECK(saved.color_rgb == 0xE30273);
+    CHECK(saved.material == shown);
     close_editor_overlay();
 }

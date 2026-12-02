@@ -2506,7 +2506,7 @@ AmsError AmsBackendCfs::push_slot_identity_to_firmware(
         // empties the slot's profile. NAME is the product the bay holds, which
         // the box reports back as the product (file_box_readings), so a catalog
         // pick writes the product's name; without one, the spool's own name.
-        const std::string& name = info.product_name.empty() ? info.spool_name : info.product_name;
+        const std::string& name = info.firmware_filament_name();
         // A material outside is_safe_material_param()'s set (letters, digits,
         // space and + - _ . ( ) /) cannot be left out, since the command
         // requires one, so the whole write is refused.

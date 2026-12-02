@@ -17,20 +17,25 @@ using helix::printer::EffectiveFilament;
 using helix::ui::FilamentCatalogPickerModal;
 using helix::ui::FilamentPickerTestAccess;
 
-TEST_CASE_METHOD(XMLTestFixture, "picker emits selected EffectiveFilament", "[filament_picker]") {
+TEST_CASE_METHOD(XMLTestFixture, "a tap on a product row picks it and closes the picker",
+                 "[filament_picker][lane_material_save]") {
     FilamentCatalogPickerModal modal;
     std::optional<EffectiveFilament> got;
     modal.show(lv_screen_active(), std::string("PLA"),
                [&](const EffectiveFilament& ef) { got = ef; });
 
-    // Drive: select the first Generic PLA product via the test accessor, then confirm.
+    // A highlight the picker moves on its own is not a pick.
     FilamentPickerTestAccess::select_first_product(modal);
-    FilamentPickerTestAccess::press_select(modal);
+    const std::string id = FilamentPickerTestAccess::highlighted_id(modal);
+    REQUIRE_FALSE(id.empty());
+    REQUIRE_FALSE(got.has_value());
+
+    FilamentPickerTestAccess::tap_row(modal, id);
     helix::ui::UpdateQueue::instance().drain();
 
     REQUIRE(got.has_value());
-    REQUIRE(got->type == "PLA");
-    REQUIRE(!got->brand.empty());
+    CHECK(got->id == id);
+    CHECK_FALSE(modal.is_visible());
 }
 
 TEST_CASE_METHOD(XMLTestFixture, "picker clears highlight on vendor change", "[filament_picker]") {
@@ -47,27 +52,6 @@ TEST_CASE_METHOD(XMLTestFixture, "picker clears highlight on vendor change", "[f
     // stale highlight, since that product row is no longer visible.
     FilamentPickerTestAccess::change_vendor(modal, 1);
     REQUIRE(FilamentPickerTestAccess::highlighted_id(modal).empty());
-
-    // Pressing Select now must be a no-op: no callback fire for a product the user can
-    // no longer see.
-    FilamentPickerTestAccess::press_select(modal);
-    helix::ui::UpdateQueue::instance().drain();
-
-    REQUIRE_FALSE(got.has_value());
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "picker Select with no highlight is a graceful no-op",
-                 "[filament_picker]") {
-    FilamentCatalogPickerModal modal;
-    std::optional<EffectiveFilament> got;
-    modal.show(lv_screen_active(), std::string("PLA"),
-               [&](const EffectiveFilament& ef) { got = ef; });
-
-    REQUIRE(FilamentPickerTestAccess::highlighted_id(modal).empty());
-
-    // No row ever selected — Select must not crash and must not invoke the callback.
-    FilamentPickerTestAccess::press_select(modal);
-    helix::ui::UpdateQueue::instance().drain();
 
     REQUIRE_FALSE(got.has_value());
 }

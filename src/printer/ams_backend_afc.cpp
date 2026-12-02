@@ -6238,16 +6238,18 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
         const bool info_sendable =
             unlinked && has_filament_info_command_ &&
             (info.brand.empty() || IMoonrakerAPI::is_safe_text_param(info.brand)) &&
-            (info.spool_name.empty() || IMoonrakerAPI::is_safe_text_param(info.spool_name));
+            (info.firmware_filament_name().empty() ||
+             IMoonrakerAPI::is_safe_text_param(info.firmware_filament_name()));
         // A vendor or name still in HelixScreen's record has never reached AFC, so
         // it goes out once, edited or not, before the record lets go of it.
         const auto prior_record = overrides_.find(slot_index);
         const bool record_holds_info =
             prior_record != overrides_.end() &&
             (!prior_record->second.brand.empty() || !prior_record->second.spool_name.empty());
-        const bool info_changed = info.brand != before.brand ||
-                                  info.spool_name != before.spool_name || record_holds_info ||
-                                  unlinking;
+        const bool info_changed =
+            info.brand != before.brand ||
+            info.firmware_filament_name() != before.firmware_filament_name() || record_holds_info ||
+            unlinking;
 
         // Record the user's identity in the override store as well. AFC cannot
         // hold total_weight / color name / filament+vendor ids at all, nor a
@@ -6371,7 +6373,8 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
                     return v.empty() ? std::string() : IMoonrakerAPI::quoted_gcode_param_value(v);
                 };
                 execute_gcode(fmt::format("SET_FILAMENT_INFO LANE={} VENDOR={} NAME={}", lane_name,
-                                          quoted(info.brand), quoted(info.spool_name)));
+                                          quoted(info.brand),
+                                          quoted(info.firmware_filament_name())));
             }
 
             // Tool mapping (lane → tool number) via SET_MAP.
