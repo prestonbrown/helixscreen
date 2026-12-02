@@ -68,6 +68,7 @@ class ClockInputSink {
  */
 class SaverBase : public Screensaver, public ClockInputSink {
   public:
+    ~SaverBase() override;
     /// Every saver reads the time and the print, whether or not its scene shows them.
     ClockInputSink* clock_input_sink() override {
         return this;
@@ -96,6 +97,15 @@ class SaverBase : public Screensaver, public ClockInputSink {
     /// Asks a running saver to run at `level`, clamped to the ladder. Ignored while stopped.
     void request_level(size_t level);
 
+    /// From the next start(), a frame that falls due before the display has refreshed the last
+    /// one is held, and its time carried into the next frame that runs: a frame drawn over
+    /// before it is shown costs its CPU for nothing. kMaxHeldFrames in a row at most, so a
+    /// display that stops refreshing cannot stop the saver.
+    void set_waits_for_refresh(bool waits) {
+        waits_for_refresh_ = waits;
+    }
+    static constexpr uint32_t kMaxHeldFrames = 4;
+
     /// Whether the print progress card is on screen now.
     bool print_card_shown() const {
         return card_.shown;
@@ -122,6 +132,10 @@ class SaverBase : public Screensaver, public ClockInputSink {
     virtual void on_frame(uint32_t dt_ms, std::vector<DirtyRect>& dirty) = 0;
     /// Releases scene state once the timer, canvas and overlay are gone.
     virtual void on_stop() = 0;
+    /// Most canvas areas a frame invalidates; LVGL draws each one as a pass of its own.
+    virtual size_t max_dirty_areas() const {
+        return kSaverMaxDirtyAreas;
+    }
     /// Number of quality levels, at least 1.
     virtual size_t ladder_size() const = 0;
     /// Frame period, in ms, of `level` (below ladder_size()).
@@ -164,6 +178,8 @@ class SaverBase : public Screensaver, public ClockInputSink {
     friend class SaverTestAccess;
 
     void run_frame(uint32_t dt_ms);
+    void unhook_refresh();
+    static void on_refresh_ready(lv_event_t* e);
     /// Reads the input source and steps print_ by `dt_ms` with it.
     void step_print_reading(uint32_t dt_ms);
     /// Creates the progress card above the scene for a saver the registry marks CARD.
@@ -195,6 +211,13 @@ class SaverBase : public Screensaver, public ClockInputSink {
     SaverCanvas canvas_;
     SaverFrameTimer timer_;
     std::vector<DirtyRect> dirty_;
+    bool waits_for_refresh_ = false;
+    // The display whose refresh a running saver waits for; null when it does not wait.
+    lv_display_t* refresh_display_ = nullptr;
+    // The last frame invalidated the canvas and the display has not refreshed since.
+    bool awaiting_refresh_ = false;
+    uint32_t held_frames_ = 0;
+    uint32_t held_ms_ = 0;
     // Owned random sequence, seeded in start(); a fixed seed makes a run replay exactly.
     std::minstd_rand rng_;
     std::optional<uint32_t> fixed_seed_;

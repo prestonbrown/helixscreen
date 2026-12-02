@@ -125,7 +125,7 @@ class SaverCanvas {
 
     /// Invalidates `areas`, in canvas pixels, after reduce_dirty() to kSaverMaxDirtyAreas: the
     /// whole canvas when they reduce to it.
-    void invalidate(std::vector<DirtyRect>& areas);
+    void invalidate(std::vector<DirtyRect>& areas, size_t max_areas = kSaverMaxDirtyAreas);
 
     /// Opens a layer session for lv_draw_* calls on the canvas.
     void begin_layer(lv_layer_t* layer);

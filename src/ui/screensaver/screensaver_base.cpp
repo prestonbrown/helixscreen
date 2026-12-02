@@ -14,6 +14,24 @@
 
 namespace helix::ui {
 
+SaverBase::~SaverBase() {
+    unhook_refresh();
+}
+
+void SaverBase::unhook_refresh() {
+    if (refresh_display_ != nullptr && lv_is_initialized()) {
+        lv_display_remove_event_cb_with_user_data(refresh_display_, on_refresh_ready, this);
+    }
+    refresh_display_ = nullptr;
+    awaiting_refresh_ = false;
+    held_frames_ = 0;
+    held_ms_ = 0;
+}
+
+void SaverBase::on_refresh_ready(lv_event_t* e) {
+    static_cast<SaverBase*>(lv_event_get_user_data(e))->awaiting_refresh_ = false;
+}
+
 void SaverBase::start() {
     if (active_) {
         spdlog::debug("[Screensaver] Type {} already active, ignoring start()",
@@ -57,6 +75,10 @@ void SaverBase::start() {
     // The display refreshes as often as the saver draws.
     helix::active_refresh_period_hold().follow(period_ms);
     active_ = true;
+    if (waits_for_refresh_) {
+        refresh_display_ = disp;
+        lv_display_add_event_cb(disp, on_refresh_ready, LV_EVENT_REFR_READY, this);
+    }
     saver_phase_timing_start(disp);
     spdlog::info("[Screensaver] Type {} running at level {} ({} ms frames, {}x{})",
                  static_cast<int>(type()), level_, period_ms, screen_w_, screen_h_);
@@ -68,6 +90,7 @@ void SaverBase::stop() {
     }
     spdlog::info("[Screensaver] Stopping type {}", static_cast<int>(type()));
     saver_phase_timing_stop();
+    unhook_refresh();
     timer_.cancel();
     stop_print_card();
     canvas_.release();
@@ -110,6 +133,14 @@ void SaverBase::run_frame(uint32_t dt_ms) {
     if (!active_) {
         return;
     }
+    if (awaiting_refresh_ && held_frames_ < kMaxHeldFrames) {
+        held_frames_++;
+        held_ms_ += dt_ms;
+        return;
+    }
+    dt_ms += held_ms_;
+    held_frames_ = 0;
+    held_ms_ = 0;
     step_print_reading(dt_ms);
     dirty_.clear();
     {
@@ -117,7 +148,8 @@ void SaverBase::run_frame(uint32_t dt_ms) {
         on_frame(dt_ms, dirty_);
     }
     if (!dirty_.empty()) {
-        canvas_.invalidate(dirty_);
+        canvas_.invalidate(dirty_, max_dirty_areas());
+        awaiting_refresh_ = refresh_display_ != nullptr;
     }
     step_print_card(dt_ms, print_input_);
     saver_phase_frame_done();

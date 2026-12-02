@@ -36,6 +36,12 @@ class AquaScreensaver : public ClockSaver<AquaSim> {
     void draw_clock_text(const std::vector<DirtyRect>& under,
                          std::vector<DirtyRect>& dirty) override;
     void reset_clock_text() override;
+    /// The water band, which holds the clock and its text, and one box around the spray above
+    /// it: each area is a draw pass of its own, and a pass costs more than the few rows a merge
+    /// adds.
+    size_t max_dirty_areas() const override {
+        return 2;
+    }
 
   private:
     friend class AquaScreensaverTestAccess;

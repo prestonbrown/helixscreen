@@ -190,6 +190,7 @@ void ScreensaverManager::launch(ScreensaverType type) {
     // The saver moves the held display refresh to its level's period as it starts.
     hold_refresh_period();
     saver->set_start_level(plan.level);
+    saver->set_waits_for_refresh(true);
     saver->start();
     if (!saver->is_active()) {
         spdlog::warn("[ScreensaverManager] Screensaver type {} did not start",
