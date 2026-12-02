@@ -721,6 +721,9 @@ class AmsEditOverlay : public OverlayBase {
     /// summary, logistics fields) from state this object already holds.
     void populate_editor_view();
     void stage_selection_into_working();
+    /// stage_selection_into_working(), with an unlinked lane that has no
+    /// material taking the type the form shows.
+    void stage_shown_selection();
     /// Copy a colour picked in the editor into working_info_, dropping any
     /// stored colour name.
     void stage_pending_color_into_working();
