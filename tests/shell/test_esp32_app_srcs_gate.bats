@@ -547,6 +547,16 @@ run_link_gate() {
     [ "$status" -eq 0 ]
 }
 
+@test "--link passes a weak reference, which links whether or not anything defines it" {
+    build_link_fixture 'return 0;'
+    printf '%s\n' '__attribute__((weak)) int only_excluded_defines();' \
+        'int caller() { return only_excluded_defines ? only_excluded_defines() : 0; }' \
+        > "$ROOT/src/printer/compiled.cpp"
+    c++ -c "$ROOT/src/printer/compiled.cpp" -o "$ROOT/obj/printer/compiled.o"
+    run_link_gate
+    [ "$status" -eq 0 ]
+}
+
 @test "--link passes a call inside a branch the firmware does not compile" {
     build_link_fixture $'\n#if HELIX_HAS_CAMERA\n    return only_excluded_defines();\n#else\n    return 0;\n#endif\n'
     run_link_gate

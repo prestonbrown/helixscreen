@@ -598,6 +598,9 @@ def older_than_inputs(objects: dict[str, Path], base: Path) -> list[str]:
 def nm_symbols(objects: dict[str, Path], flag: str) -> dict[str, set[str]]:
     """rel -> symbols `nm <flag>` lists for that object.
 
+    A weak undefined reference (nm type `w` or `v`) is left out: it links whether or
+    not anything defines the symbol, resolving to null when nothing does.
+
     The objects go to nm in batches of 200, four at a time: one nm over thousands of
     objects is the slowest step of the link check.
     """
@@ -614,8 +617,9 @@ def nm_symbols(objects: dict[str, Path], flag: str) -> dict[str, set[str]]:
     for listing in listings:
         for line in listing.splitlines():
             obj, _, rest = line.partition(": ")
-            if rest:
-                out[by_path[obj]].add(rest.split()[0])
+            fields = rest.split()
+            if fields and fields[1:2] not in (["w"], ["v"]):
+                out[by_path[obj]].add(fields[0])
     return out
 
 
