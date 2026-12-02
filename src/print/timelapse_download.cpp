@@ -61,10 +61,18 @@ DownloadRefusal check_download(const DownloadCheck& check) {
         return DownloadRefusal::NeedsTls;
     }
     if (check.listed_size > 0 && check.free_bytes &&
-        check.listed_size + kDownloadHeadroomBytes > *check.free_bytes) {
+        (*check.free_bytes < kDownloadHeadroomBytes ||
+         check.listed_size > *check.free_bytes - kDownloadHeadroomBytes)) {
         return DownloadRefusal::NoSpace;
     }
     return DownloadRefusal::None;
+}
+
+int64_t download_progress_step(uint64_t received, uint64_t size) {
+    if (size == 0) {
+        return static_cast<int64_t>(received / (1024 * 1024));
+    }
+    return static_cast<int64_t>(std::min<uint64_t>(received * 100 / size, 100));
 }
 
 bool reuse_local_copy(std::optional<uint64_t> on_disk_size, uint64_t listed_size) {

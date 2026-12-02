@@ -92,6 +92,20 @@ TEST_CASE("Timelapse download: refused without TLS or without room, allowed when
     CHECK(check(100 * kMiB, std::nullopt, false) == DownloadRefusal::None);
     CHECK(check(1, 1000 * kMiB, true) == DownloadRefusal::NeedsTls);
     CHECK(check(100 * kMiB, 1, true) == DownloadRefusal::NeedsTls);
+    // A listed size near the top of the range never wraps past the free space.
+    CHECK(check(UINT64_MAX - 1, 1000 * kMiB, false) == DownloadRefusal::NoSpace);
+    CHECK(check(1, 1 * kMiB, false) == DownloadRefusal::NoSpace);
+}
+
+TEST_CASE("Timelapse download: progress is a percent of the size, or MiB when it is unknown",
+          "[timelapse][download]") {
+    constexpr uint64_t kMiB = 1024 * 1024;
+    CHECK(download_progress_step(0, 100 * kMiB) == 0);
+    // 99 MiB of 100: received * 100 wraps a 32-bit size_t above ~42.9 MB.
+    CHECK(download_progress_step(99 * kMiB, 100 * kMiB) == 99);
+    CHECK(download_progress_step(100 * kMiB, 100 * kMiB) == 100);
+    CHECK(download_progress_step(120 * kMiB, 100 * kMiB) == 100);
+    CHECK(download_progress_step(5 * kMiB + 1, 0) == 5);
 }
 
 TEST_CASE("Timelapse download: a copy of the listed size is played again",

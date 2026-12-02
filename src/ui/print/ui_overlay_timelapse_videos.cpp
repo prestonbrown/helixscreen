@@ -919,12 +919,11 @@ void TimelapseVideosOverlay::start_download(const std::string& filename,
     auto on_progress = [this, tok, cancel, last_step, listed_size](size_t received, size_t total) {
         constexpr double kMiB = 1024.0 * 1024.0;
         const uint64_t size = total > 0 ? total : listed_size;
-        const int64_t step = size > 0 ? static_cast<int64_t>(received * 100 / size)
-                                      : static_cast<int64_t>(received / (1024 * 1024));
+        const int64_t step = helix::timelapse::download_progress_step(received, size);
         if (last_step->exchange(step) == step) {
             return;
         }
-        const int percent = size > 0 ? static_cast<int>(std::min<int64_t>(step, 100)) : 0;
+        const int percent = size > 0 ? static_cast<int>(step) : 0;
         const double mb_received = static_cast<double>(received) / kMiB;
         const double mb_total = static_cast<double>(size) / kMiB;
         tok.defer("TimelapseVideosOverlay::download_progress", [this, cancel, percent, mb_received,

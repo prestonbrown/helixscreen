@@ -52,6 +52,11 @@ struct DownloadCheck {
 /// fails cleanly when the disk fills.
 [[nodiscard]] DownloadRefusal check_download(const DownloadCheck& check);
 
+/// How far a download of @p size bytes is after @p received: the percent,
+/// 0 to 100, or with an unknown size (0) the whole MiB received. The math is
+/// 64-bit, so a 32-bit size_t never wraps it.
+[[nodiscard]] int64_t download_progress_step(uint64_t received, uint64_t size);
+
 /// A copy already on disk is played again instead of downloaded when its size
 /// is the listing's. A listing without a size never matches.
 [[nodiscard]] bool reuse_local_copy(std::optional<uint64_t> on_disk_size, uint64_t listed_size);
