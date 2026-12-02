@@ -5,7 +5,7 @@
 <!-- Quick Actions, system info, and progressive disclosure sections -->
 <component>
   <view name="ams_device_operations"
-        extends="overlay_panel" title="Multi-Filament System Management" bg_color="#screen_bg">
+        extends="overlay_panel" z_offset_save_subject="" title="Multi-Filament System Management" bg_color="#screen_bg">
     <!-- Content Area (scrollable) -->
     <lv_obj name="overlay_content"
             width="100%" flex_grow="1" style_pad_all="#space_md" scrollable="true" flex_flow="column"

@@ -4731,6 +4731,7 @@
   <translation tag="{} axes homed" pt="Eixos {} referenciados"/>
   <translation tag="{} axis homed" pt="Eixo {} referenciado"/>
   <translation tag="{} cannot be skipped: its name has characters the printer cannot be sent" pt="{} não pode ser excluído: o nome tem caracteres que não podem ser enviados à impressora"/>
+  <translation tag="{} cannot be stored on this printer." pt="{} não pode ser salvo nesta impressora."/>
   <translation tag="{} changed" pt="{} alterado(s)"/>
   <translation tag="{} command timed out" pt="Comando {} expirou"/>
   <translation tag="{} complete" pt="{} concluído"/>

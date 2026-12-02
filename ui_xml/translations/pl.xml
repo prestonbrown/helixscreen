@@ -4794,6 +4794,7 @@
   <translation tag="{} axes homed" pl="Zbazowane osie: {}"/>
   <translation tag="{} axis homed" pl="Zbazowana oś {}"/>
   <translation tag="{} cannot be skipped: its name has characters the printer cannot be sent" pl="Nie można pominąć {}: nazwa zawiera znaki, których nie można wysłać do drukarki"/>
+  <translation tag="{} cannot be stored on this printer." pl="Nie można zapisać {} na tej drukarce."/>
   <translation tag="{} changed" pl="Zmieniono {}"/>
   <translation tag="{} command timed out" pl="Przekroczono czas polecenia {}"/>
   <translation tag="{} complete" pl="{} zakończone"/>

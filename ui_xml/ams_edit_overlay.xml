@@ -207,7 +207,7 @@
            pad_ver="#space_xs"/>
   </styles>
   <view name="ams_edit_overlay"
-        extends="overlay_panel" hide_action_button="true" title="Lane" title_transform="none"
+        extends="overlay_panel" z_offset_save_subject="" hide_action_button="true" title="Lane" title_transform="none"
         title_badge_icon="spoolman" title_badge_subject="ams_edit_is_managed" back_button_callback="ams_edit_back_cb">
     <header_bar-header_content>
       <lv_obj name="hdr_actions"

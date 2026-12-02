@@ -8,10 +8,10 @@
         style_pad_all="0" style_bg_opa="255" style_bg_color="#card_bg" scrollable="false" flex_flow="column">
     <!-- Header Bar with back button -->
     <header_bar name="overlay_header"
-                title="Spoolman" hide_action_button="false" action_button_icon="refresh" hide_action_button_text="true"
-                action_button_callback="on_spoolman_refresh_clicked" action_button_bg_color="#elevated_bg"
-                action_button_width="40" action_button_height="40" action_button_radius="9999"
-                hide_action_button_2="false" action_button_2_text="+ Add"
+                z_offset_save_subject="" title="Spoolman" hide_action_button="false" action_button_icon="refresh"
+                hide_action_button_text="true" action_button_callback="on_spoolman_refresh_clicked"
+                action_button_bg_color="#elevated_bg" action_button_width="40" action_button_height="40"
+                action_button_radius="9999" hide_action_button_2="false" action_button_2_text="+ Add"
                 action_button_2_callback="on_spoolman_add_spool_clicked" action_button_2_bg_color="#primary"/>
     <!-- Search Row -->
     <lv_obj name="search_row"

@@ -5173,6 +5173,7 @@ translations:
   '{} axes homed': 'Ejes {} en origen'
   '{} axis homed': Eje {} en origen
   '{} cannot be skipped: its name has characters the printer cannot be sent': '{} no se puede excluir: su nombre tiene caracteres que no se pueden enviar a la impresora'
+  '{} cannot be stored on this printer.': "{} no se puede guardar en esta impresora."
   '{} changed': '{} cambiado(s)'
   '{} command timed out': Tiempo agotado del comando {}
   '{} complete': '{} completado'

@@ -5026,6 +5026,7 @@ translations:
   '{} axes homed': 'Zbazowane osie: {}'
   '{} axis homed': Zbazowana oś {}
   '{} cannot be skipped: its name has characters the printer cannot be sent': 'Nie można pominąć {}: nazwa zawiera znaki, których nie można wysłać do drukarki'
+  '{} cannot be stored on this printer.': Nie można zapisać {} na tej drukarce.
   '{} changed': Zmieniono {}
   '{} command timed out': Przekroczono czas polecenia {}
   '{} complete': '{} zakończone'

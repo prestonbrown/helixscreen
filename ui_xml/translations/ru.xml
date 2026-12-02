@@ -4797,6 +4797,7 @@
   <translation tag="{} axes homed" ru="Оси {} запаркованы"/>
   <translation tag="{} axis homed" ru="Ось {} запаркована"/>
   <translation tag="{} cannot be skipped: its name has characters the printer cannot be sent" ru="{} нельзя исключить: имя содержит символы, которые нельзя отправить на принтер"/>
+  <translation tag="{} cannot be stored on this printer." ru="{} нельзя сохранить на этом принтере."/>
   <translation tag="{} changed" ru="изменено: {}"/>
   <translation tag="{} command timed out" ru="Время команды {} истекло"/>
   <translation tag="{} complete" ru="{} завершено"/>

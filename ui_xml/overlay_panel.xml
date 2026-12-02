@@ -57,6 +57,9 @@
     <prop name="title_badge_icon" type="string" default=""/>
     <prop name="title_badge_subject" type="string" default=""/>
     <prop name="bg_color" type="string" default="#card_bg"/>
+    <!-- Forwarded to header_bar: empty keeps the z-offset Save out of this
+         screen's header (filament workflows). -->
+    <prop name="z_offset_save_subject" type="string" default="z_offset_save_available"/>
   </api>
   <!-- Outer container with consistent overlay panel styling -->
   <!-- Width is deliberately NOT a prop. Every overlay is born a transient
@@ -96,7 +99,8 @@
     <bind_style_if_lt name="corners_square" subject="platform_tier" ref_value="2"/>
     <!-- Header Bar -->
     <header_bar name="overlay_header"
-                title="$title" title_tag="$title_tag" title_subject="$title_subject" title_transform="$title_transform"
+                z_offset_save_subject="$z_offset_save_subject" title="$title" title_tag="$title_tag"
+                title_subject="$title_subject" title_transform="$title_transform"
                 action_button_text="$action_button_text" action_button_text_tag="$action_button_text_tag"
                 hide_action_button="$hide_action_button" action_button_callback="$action_button_callback"
                 action_button_height="$action_button_height" action_button_pad="$action_button_pad"

@@ -4731,6 +4731,7 @@
   <translation tag="{} axes homed" zh="{} 轴已归位"/>
   <translation tag="{} axis homed" zh="{} 轴已归位"/>
   <translation tag="{} cannot be skipped: its name has characters the printer cannot be sent" zh="无法排除 {}：名称包含无法发送到打印机的字符"/>
+  <translation tag="{} cannot be stored on this printer." zh="{} 无法保存在这台打印机上。"/>
   <translation tag="{} changed" zh="{} 个已更改"/>
   <translation tag="{} command timed out" zh="{} 命令超时"/>
   <translation tag="{} complete" zh="{} 完成"/>

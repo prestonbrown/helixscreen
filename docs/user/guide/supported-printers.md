@@ -136,6 +136,7 @@ The 4-series QIDI printers use the **QIDI Box** filament changer. The Q2, Plus 5
 - **Chamber heater** control on enclosed models
 - **Power-loss recovery** on the Q2, Q1 Pro and Plus 4 with stock firmware: after a power cut the resume dialog offers the printer's own recovery or a clean discard
 - **Print-start tracking** through QIDI's steps (homing, bed heat, nozzle clean, Z tilt, mesh, nozzle heat, chamber heat)
+- **Firmware-managed Z-offset** on stock firmware: QIDI stores the offset, so there is no Save step. See [Printing: Z-Offset](printing.md#z-offset--baby-steps)
 - WiFi setup
 
 **Requirements:** stock firmware works (it runs standard Moonraker); FreeDi and FreeQIDI are supported too. On-printer install is for the Q2, Plus 5 and Max 4 only; everything else is [remote control](../INSTALL.md#remote-screen-setup-run-on-a-separate-device).

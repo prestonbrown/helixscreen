@@ -4908,6 +4908,7 @@ translations:
   '{} axes homed': '{} 轴已归位'
   '{} axis homed': '{} 轴已归位'
   '{} cannot be skipped: its name has characters the printer cannot be sent': '无法排除 {}：名称包含无法发送到打印机的字符'
+  '{} cannot be stored on this printer.': "{} 无法保存在这台打印机上。"
   '{} changed': '{} 个已更改'
   '{} command timed out': '{} 命令超时'
   '{} complete': '{} 完成'

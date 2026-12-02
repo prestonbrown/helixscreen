@@ -5177,6 +5177,7 @@ translations:
   '{} axes homed': 'Eixos {} referenciados'
   '{} axis homed': Eixo {} referenciado
   '{} cannot be skipped: its name has characters the printer cannot be sent': '{} não pode ser excluído: o nome tem caracteres que não podem ser enviados à impressora'
+  '{} cannot be stored on this printer.': "{} não pode ser salvo nesta impressora."
   '{} changed': '{} alterado(s)'
   '{} command timed out': Comando {} expirou
   '{} complete': '{} concluído'

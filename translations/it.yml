@@ -5174,6 +5174,7 @@ translations:
   '{} axes homed': 'Assi {} in posizione'
   '{} axis homed': Asse {} in posizione
   '{} cannot be skipped: its name has characters the printer cannot be sent': '{} non può essere escluso: il nome contiene caratteri che non possono essere inviati alla stampante'
+  '{} cannot be stored on this printer.': "{} non può essere salvato su questa stampante."
   '{} changed': '{} modificati'
   '{} command timed out': Comando {} scaduto
   '{} complete': '{} completato'
