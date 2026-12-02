@@ -4276,6 +4276,7 @@
   <translation tag="Restored to {:.3f} mm" de="Wiederhergestellt auf {:.3f} mm"/>
   <translation tag="Restoring position" de="Position wiederherstellen"/>
   <translation tag="Restoring the print settings" de="Druckeinstellungen werden wiederhergestellt"/>
+  <translation tag="Result" de="Ergebnis"/>
   <translation tag="Results are saved together at the end" de="Die Ergebnisse werden am Ende gemeinsam gespeichert"/>
   <translation tag="Resume" de="Fortsetzen"/>
   <translation tag="Resume Print" de="Druck fortsetzen"/>
@@ -4421,6 +4422,7 @@
   <translation tag="Save changes to persist them across restarts?" de="Änderungen speichern, um sie über Neustarts hinweg zu erhalten?"/>
   <translation tag="Save failed: {}" de="Speichern fehlgeschlagen: {}"/>
   <translation tag="Save for {}" de="Für {} speichern"/>
+  <translation tag="Save keeps the values this pass ran. Try again runs the marked changes." de="Speichern behält die Werte dieses Durchgangs. Erneut versuchen nutzt die markierten Änderungen."/>
   <translation tag="Save offsets?" de="Offsets speichern?"/>
   <translation tag="Save the Z-offset after the print: saving restarts Klipper." de="Speichere den Z-Offset nach dem Druck: Speichern startet Klipper neu."/>
   <translation tag="Save the changes to this spool?" de="Änderungen an dieser Spule speichern?"/>
@@ -5280,7 +5282,6 @@
   <translation tag="The mounted nozzle heats to {} and cools again while the heater&apos;s safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes." de="Die montierte Düse heizt auf {} und kühlt wieder ab, während das Sicherheitsmodell der Heizung ermittelt wird. Lassen Sie den Bauteillüfter aus und halten Sie brennbares Material vom Kopf fern. Das dauert mehrere Minuten."/>
   <translation tag="The new IPv4 settings could not be marked as kept, so the next start undoes them." de="Die neuen IPv4-Einstellungen konnten nicht als behalten markiert werden, daher macht der nächste Start sie rückgängig."/>
   <translation tag="The new dock position is too far from the current one." de="Die neue Dock-Position liegt zu weit von der aktuellen entfernt."/>
-  <translation tag="The next pass" de="Der nächste Durchgang"/>
   <translation tag="The nozzle cooled during the pause, so the firmware refused to resume." de="Die Düse ist während der Pause abgekühlt, daher hat die Firmware das Fortsetzen verweigert."/>
   <translation tag="The nozzle did not heat up at the expected rate." de="Die Düse hat sich nicht wie erwartet erwärmt."/>
   <translation tag="The nozzle extrudes a few short test moves in a corner, away from the print area, and repeats until it agrees with itself." de="Die Düse macht ein paar kurze Testbewegungen in einer Ecke, abseits des Druckbereichs, und wiederholt sie, bis die Werte übereinstimmen."/>

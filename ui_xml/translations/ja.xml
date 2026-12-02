@@ -4276,6 +4276,7 @@
   <translation tag="Restored to {:.3f} mm" ja="{:.3f} mm に戻しました"/>
   <translation tag="Restoring position" ja="位置を復元中"/>
   <translation tag="Restoring the print settings" ja="印刷設定を復元中"/>
+  <translation tag="Result" ja="結果"/>
   <translation tag="Results are saved together at the end" ja="結果は最後にまとめて保存されます"/>
   <translation tag="Resume" ja="再開"/>
   <translation tag="Resume Print" ja="印刷を再開"/>
@@ -4421,6 +4422,7 @@
   <translation tag="Save changes to persist them across restarts?" ja="再起動後も変更を保持するために保存しますか？"/>
   <translation tag="Save failed: {}" ja="保存に失敗しました: {}"/>
   <translation tag="Save for {}" ja="{} 用に保存"/>
+  <translation tag="Save keeps the values this pass ran. Try again runs the marked changes." ja="保存するとこのパスの値が残ります。再試行すると印の付いた変更で実行します。"/>
   <translation tag="Save offsets?" ja="オフセットを保存しますか？"/>
   <translation tag="Save the Z-offset after the print: saving restarts Klipper." ja="印刷後に Z-Offset を保存してください。保存すると Klipper が再起動します。"/>
   <translation tag="Save the changes to this spool?" ja="このスプールの変更を保存しますか？"/>
@@ -5280,7 +5282,6 @@
   <translation tag="The mounted nozzle heats to {} and cools again while the heater&apos;s safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes." ja="ヒーターの安全モデルを測定する間、装着中のノズルが{}まで加熱され再び冷却されます。パーツファンはオフにし、引火しやすい物をヘッドから遠ざけてください。数分かかります。"/>
   <translation tag="The new IPv4 settings could not be marked as kept, so the next start undoes them." ja="新しいIPv4設定を保持済みとして記録できなかったため、次回の起動時に元に戻されます。"/>
   <translation tag="The new dock position is too far from the current one." ja="新しいドック位置が現在の位置から離れすぎています。"/>
-  <translation tag="The next pass" ja="次のパス"/>
   <translation tag="The nozzle cooled during the pause, so the firmware refused to resume." ja="一時停止中にノズルが冷えたため、ファームウェアが再開を拒否しました。"/>
   <translation tag="The nozzle did not heat up at the expected rate." ja="ノズルが想定どおりの速さで加熱しませんでした。"/>
   <translation tag="The nozzle extrudes a few short test moves in a corner, away from the print area, and repeats until it agrees with itself." ja="ノズルは印刷領域から離れた隅で短いテスト移動を数回行い、結果が一致するまで繰り返します。"/>

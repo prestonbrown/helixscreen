@@ -4336,6 +4336,7 @@
   <translation tag="Restored to {:.3f} mm" pl="Przywrócono do {:.3f} mm"/>
   <translation tag="Restoring position" pl="Przywracanie pozycji"/>
   <translation tag="Restoring the print settings" pl="Przywracanie ustawień druku"/>
+  <translation tag="Result" pl="Wynik"/>
   <translation tag="Results are saved together at the end" pl="Wyniki są zapisywane razem na końcu"/>
   <translation tag="Resume" pl="Wznów"/>
   <translation tag="Resume Print" pl="Wznów druk"/>
@@ -4481,6 +4482,7 @@
   <translation tag="Save changes to persist them across restarts?" pl="Zapisać zmiany, aby przetrwały restart?"/>
   <translation tag="Save failed: {}" pl="Zapis nieudany: {}"/>
   <translation tag="Save for {}" pl="Zapisz dla {}"/>
+  <translation tag="Save keeps the values this pass ran. Try again runs the marked changes." pl="Zapisz zachowuje wartości tego przebiegu. Spróbuj ponownie użyje zaznaczonych zmian."/>
   <translation tag="Save offsets?" pl="Zapisać offsety?"/>
   <translation tag="Save the Z-offset after the print: saving restarts Klipper." pl="Zapisz offset Z po wydruku: zapis restartuje Klippera."/>
   <translation tag="Save the changes to this spool?" pl="Zapisać zmiany tej szpuli?"/>
@@ -5346,7 +5348,6 @@
   <translation tag="The mounted nozzle heats to {} and cools again while the heater&apos;s safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes." pl="Zamontowana dysza nagrzeje się do {} i ostygnie, podczas gdy dopasowywany jest model bezpieczeństwa grzałki. Wentylator części ma być wyłączony, a materiały łatwopalne z dala od głowicy. Trwa to kilka minut."/>
   <translation tag="The new IPv4 settings could not be marked as kept, so the next start undoes them." pl="Nie udało się oznaczyć nowych ustawień IPv4 jako zachowanych, więc następny start je cofnie."/>
   <translation tag="The new dock position is too far from the current one." pl="Nowa pozycja doku jest za daleko od bieżącej."/>
-  <translation tag="The next pass" pl="Następny przebieg"/>
   <translation tag="The nozzle cooled during the pause, so the firmware refused to resume." pl="Dysza ostygła podczas pauzy, więc firmware odmówiło wznowienia."/>
   <translation tag="The nozzle did not heat up at the expected rate." pl="Dysza nie grzała się w oczekiwanym tempie."/>
   <translation tag="The nozzle extrudes a few short test moves in a corner, away from the print area, and repeats until it agrees with itself." pl="Dysza wykonuje kilka krótkich ruchów testowych w rogu, z dala od obszaru druku, i powtarza je, aż wyniki będą zgodne."/>

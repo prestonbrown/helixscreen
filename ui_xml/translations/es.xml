@@ -4276,6 +4276,7 @@
   <translation tag="Restored to {:.3f} mm" es="Restaurado a {:.3f} mm"/>
   <translation tag="Restoring position" es="Restaurando posición"/>
   <translation tag="Restoring the print settings" es="Restaurando los ajustes de impresión"/>
+  <translation tag="Result" es="Resultado"/>
   <translation tag="Results are saved together at the end" es="Los resultados se guardan juntos al final"/>
   <translation tag="Resume" es="Reanudar"/>
   <translation tag="Resume Print" es="Reanudar Impresión"/>
@@ -4421,6 +4422,7 @@
   <translation tag="Save changes to persist them across restarts?" es="¿Guardar cambios para mantenerlos entre reinicios?"/>
   <translation tag="Save failed: {}" es="Error al guardar: {}"/>
   <translation tag="Save for {}" es="Guardar para {}"/>
+  <translation tag="Save keeps the values this pass ran. Try again runs the marked changes." es="Guardar conserva los valores de esta pasada. Intentar de nuevo usa los cambios marcados."/>
   <translation tag="Save offsets?" es="¿Guardar offsets?"/>
   <translation tag="Save the Z-offset after the print: saving restarts Klipper." es="Guarda el Z-Offset después de la impresión: guardar reinicia Klipper."/>
   <translation tag="Save the changes to this spool?" es="¿Guardar los cambios de este carrete?"/>
@@ -5280,7 +5282,6 @@
   <translation tag="The mounted nozzle heats to {} and cools again while the heater&apos;s safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes." es="La boquilla montada se calienta a {} y vuelve a enfriarse mientras se ajusta el modelo de seguridad del calentador. Mantenga apagado el ventilador de pieza y el material inflamable lejos del cabezal. Esto tarda varios minutos."/>
   <translation tag="The new IPv4 settings could not be marked as kept, so the next start undoes them." es="No se pudo marcar la nueva configuración IPv4 como mantenida, así que el próximo inicio la deshará."/>
   <translation tag="The new dock position is too far from the current one." es="La nueva posición de la base está demasiado lejos de la actual."/>
-  <translation tag="The next pass" es="La siguiente pasada"/>
   <translation tag="The nozzle cooled during the pause, so the firmware refused to resume." es="La boquilla se enfrió durante la pausa, así que el firmware se negó a reanudar."/>
   <translation tag="The nozzle did not heat up at the expected rate." es="La boquilla no se calentó al ritmo esperado."/>
   <translation tag="The nozzle extrudes a few short test moves in a corner, away from the print area, and repeats until it agrees with itself." es="La boquilla hace unos movimientos de prueba cortos en una esquina, lejos de la zona de impresión, y repite hasta que los valores coinciden."/>

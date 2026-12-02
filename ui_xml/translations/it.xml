@@ -4276,6 +4276,7 @@
   <translation tag="Restored to {:.3f} mm" it="Ripristinato a {:.3f} mm"/>
   <translation tag="Restoring position" it="Ripristino posizione"/>
   <translation tag="Restoring the print settings" it="Ripristino delle impostazioni di stampa"/>
+  <translation tag="Result" it="Risultato"/>
   <translation tag="Results are saved together at the end" it="I risultati vengono salvati insieme alla fine"/>
   <translation tag="Resume" it="Riprendi"/>
   <translation tag="Resume Print" it="Riprendi stampa"/>
@@ -4421,6 +4422,7 @@
   <translation tag="Save changes to persist them across restarts?" it="Salvare le modifiche per mantenerle dopo i riavvii?"/>
   <translation tag="Save failed: {}" it="Salvataggio fallito: {}"/>
   <translation tag="Save for {}" it="Salva per {}"/>
+  <translation tag="Save keeps the values this pass ran. Try again runs the marked changes." it="Salva mantiene i valori di questo passaggio. Riprova usa le modifiche evidenziate."/>
   <translation tag="Save offsets?" it="Salvare gli offset?"/>
   <translation tag="Save the Z-offset after the print: saving restarts Klipper." it="Salva lo Z-Offset dopo la stampa: il salvataggio riavvia Klipper."/>
   <translation tag="Save the changes to this spool?" it="Salvare le modifiche a questa bobina?"/>
@@ -5280,7 +5282,6 @@
   <translation tag="The mounted nozzle heats to {} and cools again while the heater&apos;s safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes." it="L&apos;ugello montato si scalda a {} e si raffredda di nuovo mentre viene adattato il modello di sicurezza del riscaldatore. Tieni spenta la ventola pezzo e il materiale infiammabile lontano dalla testina. Richiede diversi minuti."/>
   <translation tag="The new IPv4 settings could not be marked as kept, so the next start undoes them." it="Impossibile segnare come mantenute le nuove impostazioni IPv4, quindi il prossimo avvio le annullerà."/>
   <translation tag="The new dock position is too far from the current one." it="La nuova posizione del dock è troppo lontana da quella attuale."/>
-  <translation tag="The next pass" it="Il prossimo passaggio"/>
   <translation tag="The nozzle cooled during the pause, so the firmware refused to resume." it="L&apos;ugello si è raffreddato durante la pausa, quindi il firmware si è rifiutato di riprendere."/>
   <translation tag="The nozzle did not heat up at the expected rate." it="L&apos;ugello non si è scaldato alla velocità prevista."/>
   <translation tag="The nozzle extrudes a few short test moves in a corner, away from the print area, and repeats until it agrees with itself." it="L&apos;ugello fa alcuni brevi movimenti di prova in un angolo, lontano dall&apos;area di stampa, e ripete finché i valori convergono."/>

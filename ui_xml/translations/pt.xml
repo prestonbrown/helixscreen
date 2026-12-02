@@ -4276,6 +4276,7 @@
   <translation tag="Restored to {:.3f} mm" pt="Restaurado para {:.3f} mm"/>
   <translation tag="Restoring position" pt="Restaurando posição"/>
   <translation tag="Restoring the print settings" pt="Restaurando as configurações de impressão"/>
+  <translation tag="Result" pt="Resultado"/>
   <translation tag="Results are saved together at the end" pt="Os resultados são salvos juntos no final"/>
   <translation tag="Resume" pt="Retomar"/>
   <translation tag="Resume Print" pt="Retomar Impressão"/>
@@ -4421,6 +4422,7 @@
   <translation tag="Save changes to persist them across restarts?" pt="Salvar alterações para persistir entre reinicializações?"/>
   <translation tag="Save failed: {}" pt="Falha ao salvar: {}"/>
   <translation tag="Save for {}" pt="Salvar para {}"/>
+  <translation tag="Save keeps the values this pass ran. Try again runs the marked changes." pt="Salvar mantém os valores desta passagem. Tentar novamente usa as mudanças marcadas."/>
   <translation tag="Save offsets?" pt="Salvar offsets?"/>
   <translation tag="Save the Z-offset after the print: saving restarts Klipper." pt="Salve o Z-Offset depois da impressão: salvar reinicia o Klipper."/>
   <translation tag="Save the changes to this spool?" pt="Salvar as alterações deste carrete?"/>
@@ -5280,7 +5282,6 @@
   <translation tag="The mounted nozzle heats to {} and cools again while the heater&apos;s safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes." pt="O bico montado aquece até {} e esfria de novo enquanto o modelo de segurança do aquecedor é ajustado. Mantenha a ventoinha da peça desligada e material inflamável longe do cabeçote. Isso leva vários minutos."/>
   <translation tag="The new IPv4 settings could not be marked as kept, so the next start undoes them." pt="Não foi possível marcar as novas configurações IPv4 como mantidas, então a próxima inicialização as desfaz."/>
   <translation tag="The new dock position is too far from the current one." pt="A nova posição da doca está longe demais da atual."/>
-  <translation tag="The next pass" pt="A próxima passagem"/>
   <translation tag="The nozzle cooled during the pause, so the firmware refused to resume." pt="O bico esfriou durante a pausa, então o firmware se recusou a retomar."/>
   <translation tag="The nozzle did not heat up at the expected rate." pt="O bico não aqueceu no ritmo esperado."/>
   <translation tag="The nozzle extrudes a few short test moves in a corner, away from the print area, and repeats until it agrees with itself." pt="O bico faz alguns movimentos curtos de teste num canto, longe da área de impressão, e repete até os valores convergirem."/>

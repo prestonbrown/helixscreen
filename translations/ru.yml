@@ -4504,6 +4504,7 @@ translations:
   Restored to {:.3f} mm: 'Восстановлено: {:.3f} мм'
   Restoring position: Восстановление позиции
   Restoring the print settings: Восстановление настроек печати
+  Result: 'Результат'
   Results are saved together at the end: Результаты сохраняются вместе в конце
   Resume: Продолжить
   Resume Print: Продолжить печать
@@ -4653,6 +4654,7 @@ translations:
   'Save failed: {}': 'Ошибка сохранения: {}'
   Save Offsets: Сохранить смещения
   Save for {}: "Сохранить для {}"
+  Save keeps the values this pass ran. Try again runs the marked changes.: 'Сохранить оставит значения этого прохода. Повторить запустит отмеченные изменения.'
   Save offsets?: Сохранить смещения?
   Save the new heater values to printer.cfg?: Сохранить новые значения нагревателя в printer.cfg?
   Save the new heater values to printer.cfg? Klipper restarts.: Сохранить новые значения нагревателя в printer.cfg? Klipper перезапустится.
@@ -5558,7 +5560,6 @@ translations:
   : Установленное сопло нагреется до {} и снова остынет, пока определяется модель безопасности нагревателя. Держите обдув выключенным, а горючие материалы подальше от головки. Это займёт несколько минут.
   The new IPv4 settings could not be marked as kept, so the next start undoes them.: 'Не удалось отметить новые настройки IPv4 как сохранённые, поэтому при следующем запуске они будут отменены.'
   The new dock position is too far from the current one.: 'Новое положение дока слишком далеко от текущего.'
-  The next pass: 'Следующий проход'
   The nozzle cooled during the pause, so the firmware refused to resume.: Сопло остыло во время паузы, поэтому прошивка отказалась продолжить печать.
   The nozzle did not heat up at the expected rate.: 'Сопло грелось медленнее ожидаемого.'
   The nozzle extrudes a few short test moves in a corner, away from the print area, and repeats until it agrees with itself.: 'Сопло делает несколько коротких тестовых перемещений в углу, в стороне от зоны печати, и повторяет их до сходимости.'

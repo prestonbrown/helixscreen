@@ -4424,6 +4424,7 @@ translations:
   Restored to {:.3f} mm: '{:.3f} mm に戻しました'
   Restoring position: 位置を復元中
   Restoring the print settings: 印刷設定を復元中
+  Result: '結果'
   Results are saved together at the end: 結果は最後にまとめて保存されます
   Resume: 再開
   Resume Print: 印刷を再開
@@ -4573,6 +4574,7 @@ translations:
   'Save failed: {}': '保存に失敗しました: {}'
   Save Offsets: オフセットを保存
   Save for {}: "{} 用に保存"
+  Save keeps the values this pass ran. Try again runs the marked changes.: '保存するとこのパスの値が残ります。再試行すると印の付いた変更で実行します。'
   Save offsets?: オフセットを保存しますか？
   Save the new heater values to printer.cfg?: 新しいヒーター値をprinter.cfgに保存しますか？
   Save the new heater values to printer.cfg? Klipper restarts.: 新しいヒーター値をprinter.cfgに保存しますか？Klipperが再起動します。
@@ -5470,7 +5472,6 @@ translations:
   : ヒーターの安全モデルを測定する間、装着中のノズルが{}まで加熱され再び冷却されます。パーツファンはオフにし、引火しやすい物をヘッドから遠ざけてください。数分かかります。
   The new IPv4 settings could not be marked as kept, so the next start undoes them.: '新しいIPv4設定を保持済みとして記録できなかったため、次回の起動時に元に戻されます。'
   The new dock position is too far from the current one.: '新しいドック位置が現在の位置から離れすぎています。'
-  The next pass: '次のパス'
   The nozzle cooled during the pause, so the firmware refused to resume.: 一時停止中にノズルが冷えたため、ファームウェアが再開を拒否しました。
   The nozzle did not heat up at the expected rate.: 'ノズルが想定どおりの速さで加熱しませんでした。'
   The nozzle extrudes a few short test moves in a corner, away from the print area, and repeats until it agrees with itself.: 'ノズルは印刷領域から離れた隅で短いテスト移動を数回行い、結果が一致するまで繰り返します。'

@@ -4336,6 +4336,7 @@
   <translation tag="Restored to {:.3f} mm" ru="Восстановлено: {:.3f} мм"/>
   <translation tag="Restoring position" ru="Восстановление позиции"/>
   <translation tag="Restoring the print settings" ru="Восстановление настроек печати"/>
+  <translation tag="Result" ru="Результат"/>
   <translation tag="Results are saved together at the end" ru="Результаты сохраняются вместе в конце"/>
   <translation tag="Resume" ru="Продолжить"/>
   <translation tag="Resume Print" ru="Продолжить печать"/>
@@ -4481,6 +4482,7 @@
   <translation tag="Save changes to persist them across restarts?" ru="Сохранить изменения, чтобы они сохранились после перезапуска?"/>
   <translation tag="Save failed: {}" ru="Ошибка сохранения: {}"/>
   <translation tag="Save for {}" ru="Сохранить для {}"/>
+  <translation tag="Save keeps the values this pass ran. Try again runs the marked changes." ru="Сохранить оставит значения этого прохода. Повторить запустит отмеченные изменения."/>
   <translation tag="Save offsets?" ru="Сохранить смещения?"/>
   <translation tag="Save the Z-offset after the print: saving restarts Klipper." ru="Сохраните Z-Offset после печати: сохранение перезапускает Klipper."/>
   <translation tag="Save the changes to this spool?" ru="Сохранить изменения этой катушки?"/>
@@ -5346,7 +5348,6 @@
   <translation tag="The mounted nozzle heats to {} and cools again while the heater&apos;s safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes." ru="Установленное сопло нагреется до {} и снова остынет, пока определяется модель безопасности нагревателя. Держите обдув выключенным, а горючие материалы подальше от головки. Это займёт несколько минут."/>
   <translation tag="The new IPv4 settings could not be marked as kept, so the next start undoes them." ru="Не удалось отметить новые настройки IPv4 как сохранённые, поэтому при следующем запуске они будут отменены."/>
   <translation tag="The new dock position is too far from the current one." ru="Новое положение дока слишком далеко от текущего."/>
-  <translation tag="The next pass" ru="Следующий проход"/>
   <translation tag="The nozzle cooled during the pause, so the firmware refused to resume." ru="Сопло остыло во время паузы, поэтому прошивка отказалась продолжить печать."/>
   <translation tag="The nozzle did not heat up at the expected rate." ru="Сопло грелось медленнее ожидаемого."/>
   <translation tag="The nozzle extrudes a few short test moves in a corner, away from the print area, and repeats until it agrees with itself." ru="Сопло делает несколько коротких тестовых перемещений в углу, в стороне от зоны печати, и повторяет их до сходимости."/>

@@ -7,6 +7,11 @@
      cooling strokes run in, and the values the pass runs (on Result, the next pass's,
      each change beside what it was). -->
 <component>
+  <styles>
+    <!-- The values card takes more of a small screen, where the hotend drawing is hidden. -->
+    <style name="values_standard" width="41%"/>
+    <style name="values_micro" width="46%"/>
+  </styles>
   <view name="tip_forming_overlay" extends="overlay_panel" title="Tip Forming" bg_color="#screen_bg">
     <overlay_panel-overlay_content style_pad_all="#space_md"
                                    scrollable="false" flex_flow="row" style_pad_gap="#space_md">
@@ -62,7 +67,7 @@
               <ui_button name="btn_tip_form_geo0_down" width="content" text="-" variant="secondary">
                 <event_cb trigger="clicked" callback="on_tip_form_geo_0" user_data="-5"/>
               </ui_button>
-              <text_body width="22%" style_text_align="center" bind_text="tip_form_geo_0"/>
+              <text_body width="27%" style_text_align="center" long_mode="dots" bind_text="tip_form_geo_0"/>
               <ui_button name="btn_tip_form_geo0_up" width="content" text="+" variant="secondary">
                 <event_cb trigger="clicked" callback="on_tip_form_geo_0" user_data="5"/>
               </ui_button>
@@ -74,7 +79,7 @@
               <ui_button name="btn_tip_form_geo1_down" width="content" text="-" variant="secondary">
                 <event_cb trigger="clicked" callback="on_tip_form_geo_1" user_data="-5"/>
               </ui_button>
-              <text_body width="22%" style_text_align="center" bind_text="tip_form_geo_1"/>
+              <text_body width="27%" style_text_align="center" long_mode="dots" bind_text="tip_form_geo_1"/>
               <ui_button name="btn_tip_form_geo1_up" width="content" text="+" variant="secondary">
                 <event_cb trigger="clicked" callback="on_tip_form_geo_1" user_data="5"/>
               </ui_button>
@@ -86,7 +91,7 @@
               <ui_button name="btn_tip_form_geo2_down" width="content" text="-" variant="secondary">
                 <event_cb trigger="clicked" callback="on_tip_form_geo_2" user_data="-5"/>
               </ui_button>
-              <text_body width="22%" style_text_align="center" bind_text="tip_form_geo_2"/>
+              <text_body width="27%" style_text_align="center" long_mode="dots" bind_text="tip_form_geo_2"/>
               <ui_button name="btn_tip_form_geo2_up" width="content" text="+" variant="secondary">
                 <event_cb trigger="clicked" callback="on_tip_form_geo_2" user_data="5"/>
               </ui_button>
@@ -95,7 +100,7 @@
           <text_small name="tip_form_hint"
                       width="100%" long_mode="wrap" style_text_color="#text_muted"
                       text="The cooling strokes run in the blue band. It belongs inside the heatsink.">
-            <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
+            <bind_flag_if cond="ui_breakpoint eq 0 or tip_form_hotend eq 1" flag="hidden"/>
           </text_small>
           <lv_obj width="100%" flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0"/>
           <text_small name="tip_form_refused_job"
@@ -268,8 +273,13 @@
                 style_pad_gap="#space_sm" scrollable="false">
           <bind_flag_if cond="tip_form_stage ne 7 and tip_form_stage ne 8" flag="hidden"/>
           <text_small bind_text="tip_form_pass_text" style_text_color="#text_muted"/>
-          <text_heading width="100%" long_mode="wrap" text="The next pass"/>
+          <text_heading width="100%" long_mode="wrap" text="Result"/>
           <text_body name="tip_form_advice" width="100%" long_mode="wrap" bind_text="tip_form_change_text"/>
+          <text_small name="tip_form_save_note"
+                      width="100%" long_mode="wrap" style_text_color="#text_muted"
+                      text="Save keeps the values this pass ran. Try again runs the marked changes.">
+            <bind_flag_if_lt subject="tip_form_value_hl" flag="hidden" ref_value="0"/>
+          </text_small>
           <text_small name="tip_form_result_error"
                       width="100%" long_mode="wrap" style_text_color="#danger" bind_text="tip_form_error"
                       hidden_if_empty="tip_form_error"/>
@@ -281,13 +291,13 @@
                   height="content" style_pad_all="0" style_bg_opa="0" style_border_width="0" flex_flow="row"
                   style_pad_gap="#space_sm" scrollable="false">
             <bind_flag_if_eq subject="tip_form_stage" flag="hidden" ref_value="8"/>
-            <ui_button name="btn_tip_form_result_close" flex_grow="1" text="Stop" variant="secondary">
+            <ui_button name="btn_tip_form_result_close" width="0" flex_grow="1" text="Stop" variant="secondary">
               <event_cb trigger="clicked" callback="on_tip_form_close"/>
             </ui_button>
-            <ui_button name="btn_tip_form_try_again" flex_grow="2" text="Try again" variant="secondary">
+            <ui_button name="btn_tip_form_try_again" width="0" flex_grow="1" text="Try again" variant="secondary">
               <event_cb trigger="clicked" callback="on_tip_form_try_again"/>
             </ui_button>
-            <ui_button name="btn_tip_form_save" flex_grow="2" text="Save">
+            <ui_button name="btn_tip_form_save" width="0" flex_grow="1" text="Save">
               <event_cb trigger="clicked" callback="on_tip_form_save"/>
             </ui_button>
           </lv_obj>
@@ -338,9 +348,11 @@
         <bind_flag_if cond="tip_form_stage eq 6 or ui_breakpoint eq 0" flag="hidden"/>
       </hotend_side_view>
       <lv_obj name="tip_form_values"
-              width="38%" height="content" style_pad_hor="#space_sm" style_pad_ver="#space_sm" style_bg_color="#card_bg"
+              height="content" style_pad_hor="#space_sm" style_pad_ver="#space_sm" style_bg_color="#card_bg"
               style_bg_opa="255" style_border_width="1" style_border_color="#border" style_radius="#border_radius"
               flex_flow="column" style_pad_gap="#space_xxs" scrollable="false">
+        <bind_style_if name="values_standard" cond="ui_breakpoint gt 0"/>
+        <bind_style_if name="values_micro" cond="ui_breakpoint eq 0"/>
         <bind_flag_if_eq subject="tip_form_stage" flag="hidden" ref_value="6"/>
         <pa_value_row label="Cooling band"
                       bind_value="tip_form_value_0" bind_detail="tip_form_detail_0" hl_subject="tip_form_value_hl"

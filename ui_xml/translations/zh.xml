@@ -4276,6 +4276,7 @@
   <translation tag="Restored to {:.3f} mm" zh="已恢复为 {:.3f} mm"/>
   <translation tag="Restoring position" zh="正在恢复位置"/>
   <translation tag="Restoring the print settings" zh="正在恢复打印设置"/>
+  <translation tag="Result" zh="结果"/>
   <translation tag="Results are saved together at the end" zh="结果在最后一起保存"/>
   <translation tag="Resume" zh="恢复"/>
   <translation tag="Resume Print" zh="恢复打印"/>
@@ -4421,6 +4422,7 @@
   <translation tag="Save changes to persist them across restarts?" zh="保存更改以便在重启后保留？"/>
   <translation tag="Save failed: {}" zh="保存失败: {}"/>
   <translation tag="Save for {}" zh="为 {} 保存"/>
+  <translation tag="Save keeps the values this pass ran. Try again runs the marked changes." zh="保存将保留本轮的数值。重试将使用标记的更改。"/>
   <translation tag="Save offsets?" zh="保存偏移？"/>
   <translation tag="Save the Z-offset after the print: saving restarts Klipper." zh="请在打印结束后保存 Z 偏移：保存会重启 Klipper。"/>
   <translation tag="Save the changes to this spool?" zh="保存此料盘的更改？"/>
@@ -5280,7 +5282,6 @@
   <translation tag="The mounted nozzle heats to {} and cools again while the heater&apos;s safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes." zh="测定加热器安全模型时，已安装的喷嘴会加热到{}再冷却。请保持模型风扇关闭，并让易起火的物品远离打印头。这需要几分钟。"/>
   <translation tag="The new IPv4 settings could not be marked as kept, so the next start undoes them." zh="无法将新的 IPv4 设置标记为已保留，因此下次启动时会撤销它们。"/>
   <translation tag="The new dock position is too far from the current one." zh="新的停靠位置离当前位置太远。"/>
-  <translation tag="The next pass" zh="下一轮"/>
   <translation tag="The nozzle cooled during the pause, so the firmware refused to resume." zh="暂停期间喷嘴已冷却，固件拒绝恢复。"/>
   <translation tag="The nozzle did not heat up at the expected rate." zh="喷嘴未按预期速度升温。"/>
   <translation tag="The nozzle extrudes a few short test moves in a corner, away from the print area, and repeats until it agrees with itself." zh="喷嘴在远离打印区域的角落进行几次短促的测试挤出，并重复直到读数一致。"/>

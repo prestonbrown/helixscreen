@@ -4276,6 +4276,7 @@
   <translation tag="Restored to {:.3f} mm" en="Restored to {:.3f} mm"/>
   <translation tag="Restoring position" en="Restoring position"/>
   <translation tag="Restoring the print settings" en="Restoring the print settings"/>
+  <translation tag="Result" en="Result"/>
   <translation tag="Results are saved together at the end" en="Results are saved together at the end"/>
   <translation tag="Resume" en="Resume"/>
   <translation tag="Resume Print" en="Resume Print"/>
@@ -4421,6 +4422,7 @@
   <translation tag="Save changes to persist them across restarts?" en="Save changes to persist them across restarts?"/>
   <translation tag="Save failed: {}" en="Save failed: {}"/>
   <translation tag="Save for {}" en="Save for {}"/>
+  <translation tag="Save keeps the values this pass ran. Try again runs the marked changes." en="Save keeps the values this pass ran. Try again runs the marked changes."/>
   <translation tag="Save offsets?" en="Save offsets?"/>
   <translation tag="Save the Z-offset after the print: saving restarts Klipper." en="Save the Z-offset after the print: saving restarts Klipper."/>
   <translation tag="Save the changes to this spool?" en="Save the changes to this spool?"/>
@@ -5280,7 +5282,6 @@
   <translation tag="The mounted nozzle heats to {} and cools again while the heater&apos;s safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes." en="The mounted nozzle heats to {} and cools again while the heater&apos;s safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes."/>
   <translation tag="The new IPv4 settings could not be marked as kept, so the next start undoes them." en="The new IPv4 settings could not be marked as kept, so the next start undoes them."/>
   <translation tag="The new dock position is too far from the current one." en="The new dock position is too far from the current one."/>
-  <translation tag="The next pass" en="The next pass"/>
   <translation tag="The nozzle cooled during the pause, so the firmware refused to resume." en="The nozzle cooled during the pause, so the firmware refused to resume."/>
   <translation tag="The nozzle did not heat up at the expected rate." en="The nozzle did not heat up at the expected rate."/>
   <translation tag="The nozzle extrudes a few short test moves in a corner, away from the print area, and repeats until it agrees with itself." en="The nozzle extrudes a few short test moves in a corner, away from the print area, and repeats until it agrees with itself."/>

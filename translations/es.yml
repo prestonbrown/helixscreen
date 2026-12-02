@@ -4424,6 +4424,7 @@ translations:
   Restored to {:.3f} mm: 'Restaurado a {:.3f} mm'
   Restoring position: Restaurando posición
   Restoring the print settings: Restaurando los ajustes de impresión
+  Result: 'Resultado'
   Results are saved together at the end: Los resultados se guardan juntos al final
   Resume: Reanudar
   Resume Print: Reanudar Impresión
@@ -4573,6 +4574,7 @@ translations:
   'Save failed: {}': 'Error al guardar: {}'
   Save Offsets: Guardar offsets
   Save for {}: "Guardar para {}"
+  Save keeps the values this pass ran. Try again runs the marked changes.: 'Guardar conserva los valores de esta pasada. Intentar de nuevo usa los cambios marcados.'
   Save offsets?: ¿Guardar offsets?
   Save the new heater values to printer.cfg?: ¿Guardar los nuevos valores del calentador en printer.cfg?
   Save the new heater values to printer.cfg? Klipper restarts.: ¿Guardar los nuevos valores del calentador en printer.cfg? Klipper se reiniciará.
@@ -5470,7 +5472,6 @@ translations:
   : La boquilla montada se calienta a {} y vuelve a enfriarse mientras se ajusta el modelo de seguridad del calentador. Mantenga apagado el ventilador de pieza y el material inflamable lejos del cabezal. Esto tarda varios minutos.
   The new IPv4 settings could not be marked as kept, so the next start undoes them.: 'No se pudo marcar la nueva configuración IPv4 como mantenida, así que el próximo inicio la deshará.'
   The new dock position is too far from the current one.: 'La nueva posición de la base está demasiado lejos de la actual.'
-  The next pass: 'La siguiente pasada'
   The nozzle cooled during the pause, so the firmware refused to resume.: La boquilla se enfrió durante la pausa, así que el firmware se negó a reanudar.
   The nozzle did not heat up at the expected rate.: 'La boquilla no se calentó al ritmo esperado.'
   The nozzle extrudes a few short test moves in a corner, away from the print area, and repeats until it agrees with itself.: 'La boquilla hace unos movimientos de prueba cortos en una esquina, lejos de la zona de impresión, y repite hasta que los valores coinciden.'

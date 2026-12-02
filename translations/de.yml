@@ -4424,6 +4424,7 @@ translations:
   Restored to {:.3f} mm: 'Wiederhergestellt auf {:.3f} mm'
   Restoring position: Position wiederherstellen
   Restoring the print settings: Druckeinstellungen werden wiederhergestellt
+  Result: 'Ergebnis'
   Results are saved together at the end: Die Ergebnisse werden am Ende gemeinsam gespeichert
   Resume: Fortsetzen
   Resume Print: Druck fortsetzen
@@ -4573,6 +4574,7 @@ translations:
   'Save failed: {}': 'Speichern fehlgeschlagen: {}'
   Save Offsets: Offsets speichern
   Save for {}: "Für {} speichern"
+  Save keeps the values this pass ran. Try again runs the marked changes.: 'Speichern behält die Werte dieses Durchgangs. Erneut versuchen nutzt die markierten Änderungen.'
   Save offsets?: Offsets speichern?
   Save the new heater values to printer.cfg?: Die neuen Heizungswerte in printer.cfg speichern?
   Save the new heater values to printer.cfg? Klipper restarts.: Die neuen Heizungswerte in printer.cfg speichern? Klipper startet neu.
@@ -5470,7 +5472,6 @@ translations:
   : Die montierte Düse heizt auf {} und kühlt wieder ab, während das Sicherheitsmodell der Heizung ermittelt wird. Lassen Sie den Bauteillüfter aus und halten Sie brennbares Material vom Kopf fern. Das dauert mehrere Minuten.
   The new IPv4 settings could not be marked as kept, so the next start undoes them.: 'Die neuen IPv4-Einstellungen konnten nicht als behalten markiert werden, daher macht der nächste Start sie rückgängig.'
   The new dock position is too far from the current one.: 'Die neue Dock-Position liegt zu weit von der aktuellen entfernt.'
-  The next pass: 'Der nächste Durchgang'
   The nozzle cooled during the pause, so the firmware refused to resume.: Die Düse ist während der Pause abgekühlt, daher hat die Firmware das Fortsetzen verweigert.
   The nozzle did not heat up at the expected rate.: 'Die Düse hat sich nicht wie erwartet erwärmt.'
   The nozzle extrudes a few short test moves in a corner, away from the print area, and repeats until it agrees with itself.: 'Die Düse macht ein paar kurze Testbewegungen in einer Ecke, abseits des Druckbereichs, und wiederholt sie, bis die Werte übereinstimmen.'

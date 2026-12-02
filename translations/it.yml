@@ -4424,6 +4424,7 @@ translations:
   Restored to {:.3f} mm: 'Ripristinato a {:.3f} mm'
   Restoring position: Ripristino posizione
   Restoring the print settings: Ripristino delle impostazioni di stampa
+  Result: 'Risultato'
   Results are saved together at the end: I risultati vengono salvati insieme alla fine
   Resume: Riprendi
   Resume Print: Riprendi stampa
@@ -4573,6 +4574,7 @@ translations:
   'Save failed: {}': 'Salvataggio fallito: {}'
   Save Offsets: Salva offset
   Save for {}: "Salva per {}"
+  Save keeps the values this pass ran. Try again runs the marked changes.: 'Salva mantiene i valori di questo passaggio. Riprova usa le modifiche evidenziate.'
   Save offsets?: Salvare gli offset?
   Save the new heater values to printer.cfg?: Salvare i nuovi valori del riscaldatore in printer.cfg?
   Save the new heater values to printer.cfg? Klipper restarts.: Salvare i nuovi valori del riscaldatore in printer.cfg? Klipper si riavvia.
@@ -5470,7 +5472,6 @@ translations:
   : L'ugello montato si scalda a {} e si raffredda di nuovo mentre viene adattato il modello di sicurezza del riscaldatore. Tieni spenta la ventola pezzo e il materiale infiammabile lontano dalla testina. Richiede diversi minuti.
   The new IPv4 settings could not be marked as kept, so the next start undoes them.: 'Impossibile segnare come mantenute le nuove impostazioni IPv4, quindi il prossimo avvio le annullerà.'
   The new dock position is too far from the current one.: 'La nuova posizione del dock è troppo lontana da quella attuale.'
-  The next pass: 'Il prossimo passaggio'
   The nozzle cooled during the pause, so the firmware refused to resume.: L'ugello si è raffreddato durante la pausa, quindi il firmware si è rifiutato di riprendere.
   The nozzle did not heat up at the expected rate.: 'L''ugello non si è scaldato alla velocità prevista.'
   The nozzle extrudes a few short test moves in a corner, away from the print area, and repeats until it agrees with itself.: 'L''ugello fa alcuni brevi movimenti di prova in un angolo, lontano dall''area di stampa, e ripete finché i valori convergono.'

@@ -4592,6 +4592,7 @@ translations:
   Restored to {:.3f} mm: Przywrócono do {:.3f} mm
   Restoring position: Przywracanie pozycji
   Restoring the print settings: Przywracanie ustawień druku
+  Result: 'Wynik'
   Results are saved together at the end: Wyniki są zapisywane razem na końcu
   Resume: Wznów
   Resume Print: Wznów druk
@@ -4740,6 +4741,7 @@ translations:
   'Save failed: {}': 'Zapis nieudany: {}'
   Save Offsets: Zapisz offsety
   Save for {}: Zapisz dla {}
+  Save keeps the values this pass ran. Try again runs the marked changes.: 'Zapisz zachowuje wartości tego przebiegu. Spróbuj ponownie użyje zaznaczonych zmian.'
   Save offsets?: Zapisać offsety?
   'Save the Z-offset after the print: saving restarts Klipper.': 'Zapisz offset Z po wydruku: zapis restartuje Klippera.'
   Save the changes to this spool?: Zapisać zmiany tej szpuli?
@@ -5644,7 +5646,6 @@ translations:
   : Zamontowana dysza nagrzeje się do {} i ostygnie, podczas gdy dopasowywany jest model bezpieczeństwa grzałki. Wentylator części ma być wyłączony, a materiały łatwopalne z dala od głowicy. Trwa to kilka minut.
   The new IPv4 settings could not be marked as kept, so the next start undoes them.: Nie udało się oznaczyć nowych ustawień IPv4 jako zachowanych, więc następny start je cofnie.
   The new dock position is too far from the current one.: Nowa pozycja doku jest za daleko od bieżącej.
-  The next pass: 'Następny przebieg'
   The nozzle cooled during the pause, so the firmware refused to resume.: Dysza ostygła podczas pauzy, więc firmware odmówiło wznowienia.
   The nozzle did not heat up at the expected rate.: Dysza nie grzała się w oczekiwanym tempie.
   The nozzle extrudes a few short test moves in a corner, away from the print area, and repeats until it agrees with itself.: Dysza wykonuje kilka krótkich ruchów testowych w rogu, z dala od obszaru druku, i powtarza je, aż wyniki będą zgodne.

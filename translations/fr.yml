@@ -4436,6 +4436,7 @@ translations:
   Restored to {:.3f} mm: 'Restauré à {:.3f} mm'
   Restoring position: Restauration de la position
   Restoring the print settings: Restauration des réglages d'impression
+  Result: 'Résultat'
   Results are saved together at the end: Les résultats sont enregistrés ensemble à la fin
   Resume: Reprendre
   Resume Print: Reprendre l'impression
@@ -4585,6 +4586,7 @@ translations:
   'Save failed: {}': 'Échec de l''enregistrement : {}'
   Save Offsets: Enregistrer les offsets
   Save for {}: "Enregistrer pour {}"
+  Save keeps the values this pass ran. Try again runs the marked changes.: 'Enregistrer garde les valeurs de ce passage. Réessayer applique les changements marqués.'
   Save offsets?: Enregistrer les offsets ?
   Save the new heater values to printer.cfg?: Enregistrer les nouvelles valeurs du chauffage dans printer.cfg ?
   Save the new heater values to printer.cfg? Klipper restarts.: Enregistrer les nouvelles valeurs du chauffage dans printer.cfg ? Klipper redémarre.
@@ -5482,7 +5484,6 @@ translations:
   : La buse montée chauffe à {} puis refroidit pendant l'ajustement du modèle de sécurité du chauffage. Laissez le ventilateur de pièce éteint et éloignez tout matériau inflammable de la tête. Cela prend plusieurs minutes.
   The new IPv4 settings could not be marked as kept, so the next start undoes them.: 'Les nouveaux paramètres IPv4 n''ont pas pu être marqués comme conservés ; le prochain démarrage les annulera.'
   The new dock position is too far from the current one.: 'La nouvelle position du dock est trop éloignée de l''actuelle.'
-  The next pass: 'Le prochain passage'
   The nozzle cooled during the pause, so the firmware refused to resume.: La buse a refroidi pendant la pause, le firmware a donc refusé de reprendre.
   The nozzle did not heat up at the expected rate.: 'La buse n''a pas chauffé à la vitesse attendue.'
   The nozzle extrudes a few short test moves in a corner, away from the print area, and repeats until it agrees with itself.: 'La buse fait quelques mouvements de test dans un coin, à l''écart de la zone d''impression, et répète jusqu''à convergence.'

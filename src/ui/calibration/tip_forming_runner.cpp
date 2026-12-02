@@ -93,6 +93,15 @@ std::string row_text(const tip::TipFormValues& v, int row) {
     }
 }
 
+/// A row's earlier value, short enough to sit beside the new one: the band by its
+/// bottom, since its length never changes between passes.
+std::string was_text(const tip::TipFormValues& v, int row) {
+    if (row == kRowSpan) {
+        return fmt::format("{:g}", tip::cooling_span(v).low_mm);
+    }
+    return row_text(v, row);
+}
+
 int row_of(tip::TipKey key) {
     switch (key) {
     case tip::TipKey::RammingVolume:
@@ -318,6 +327,10 @@ void TipFormRunner::refresh_setup() {
         suggested_ = tip::suggest(*zones, print_temp_c_, loaded_);
         if (print_temp_c_ <= 0) {
             suggested_.toolchange_temp = loaded_.toolchange_temp;
+        } else {
+            // Never below what the material prints at.
+            suggested_.toolchange_temp =
+                std::max(suggested_.toolchange_temp, static_cast<float>(min_temp_c_));
         }
     }
 
@@ -763,7 +776,7 @@ void TipFormRunner::publish() {
         set_text(values_[i], value_bufs_[i], row_text(shown, i));
         set_text(details_[i], detail_bufs_[i],
                  changed[i]
-                     ? fmt::format(fmt::runtime(lv_tr("was {}")), row_text(flow_->values(), i))
+                     ? fmt::format(fmt::runtime(lv_tr("was {}")), was_text(flow_->values(), i))
                      : std::string());
     }
     lv_subject_set_int(&value_hl_, hl);

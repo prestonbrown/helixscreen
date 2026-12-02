@@ -4399,6 +4399,7 @@ translations:
   Restored to {:.3f} mm: Restored to {:.3f} mm
   Restoring position: Restoring position
   Restoring the print settings: Restoring the print settings
+  Result: Result
   Results are saved together at the end: Results are saved together at the end
   Resume: Resume
   Resume Print: Resume Print
@@ -4547,6 +4548,7 @@ translations:
   'Save failed: {}': 'Save failed: {}'
   Save Offsets: Save Offsets
   Save for {}: Save for {}
+  Save keeps the values this pass ran. Try again runs the marked changes.: Save keeps the values this pass ran. Try again runs the marked changes.
   Save offsets?: Save offsets?
   'Save the Z-offset after the print: saving restarts Klipper.': 'Save the Z-offset after the print: saving restarts Klipper.'
   Save the changes to this spool?: Save the changes to this spool?
@@ -5438,7 +5440,6 @@ translations:
   : The mounted nozzle heats to {} and cools again while the heater's safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes.
   The new IPv4 settings could not be marked as kept, so the next start undoes them.: The new IPv4 settings could not be marked as kept, so the next start undoes them.
   The new dock position is too far from the current one.: The new dock position is too far from the current one.
-  The next pass: The next pass
   The nozzle cooled during the pause, so the firmware refused to resume.: The nozzle cooled during the pause, so the firmware refused to resume.
   The nozzle did not heat up at the expected rate.: The nozzle did not heat up at the expected rate.
   The nozzle extrudes a few short test moves in a corner, away from the print area, and repeats until it agrees with itself.: The nozzle extrudes a few short test moves in a corner, away from the print area, and repeats until it agrees with itself.
