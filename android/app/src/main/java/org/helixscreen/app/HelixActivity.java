@@ -409,6 +409,8 @@ public class HelixActivity extends SDLActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // A dim left by a native exit that skipped its wake must not return on this launch.
+        sWindowDim = false;
         mWifiBinder = new WifiBinder(this);
         mWifiBinder.start();
     }

@@ -68,6 +68,8 @@ static void android_set_keep_screen_on(bool keep_on) {
     }
 
     env->CallStaticVoidMethod(cls, method, static_cast<jboolean>(keep_on));
+    if (env->ExceptionCheck())
+        env->ExceptionClear();
 }
 
 /// Read HelixActivity's onResume counter. Returns 0 when the bridge is
@@ -91,6 +93,10 @@ static int android_get_resume_seq() {
     }
 
     jint seq = env->CallStaticIntMethod(cls, method);
+    if (env->ExceptionCheck()) {
+        env->ExceptionClear();
+        return 0;
+    }
     return static_cast<int>(seq);
 }
 
@@ -137,6 +143,8 @@ static void android_set_window_dim(bool dim) {
     }
 
     env->CallStaticVoidMethod(cls, method, static_cast<jboolean>(dim));
+    if (env->ExceptionCheck())
+        env->ExceptionClear();
 }
 #endif // __ANDROID__
 
