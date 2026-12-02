@@ -928,15 +928,53 @@ TEST_CASE_METHOD(XMLTestFixture, "A heat hold does not outlive its connection or
         install_afc_backend();
         ams.set_active_step_operation(StepOperationType::LOAD_FRESH);
     }
+    SECTION("the action returns to idle") {
+        ams.set_action(AmsAction::LOADING);
+        ams.set_action(AmsAction::IDLE);
+    }
+    SECTION("the narration is cleared") {
+        ams.set_narration_phase(-1, "");
+    }
+    SECTION("Klipper is no longer ready") {
+        get_printer_state().set_klippy_state_sync(KlippyState::SHUTDOWN);
+        helix::ui::UpdateQueue::instance().drain();
+    }
 
     set_nozzle(2200, 2200);
     CHECK(current_step() != 1);
 
+    get_printer_state().set_klippy_state_sync(KlippyState::READY);
     lv_subject_set_int(conn, conn_before);
     ams.set_active_step_operation(StepOperationType::LOAD_SWAP);
     ams.set_narration_phase(-1, "");
     set_nozzle(0, 0);
     install_afc_backend();
+}
+
+TEST_CASE_METHOD(XMLTestFixture, "The heat hold's temperature observer follows the subjects",
+                 "[ams][afc][narration][stepbar][heat_hold]") {
+    auto& ams = AmsState::instance();
+    lv_subject_t* temp = get_printer_state().temperature_state().get_active_extruder_temp_subject();
+
+    // A first init, not the re-entry that every earlier case in the process takes.
+    reset_step_baseline();
+    const auto observers_up = lv_ll_get_len(&temp->subs_ll);
+    ams.deinit_subjects();
+    CHECK(lv_ll_get_len(&temp->subs_ll) < observers_up);
+
+    reset_step_baseline();
+    CHECK(lv_ll_get_len(&temp->subs_ll) == observers_up);
+    ams.set_active_step_operation(StepOperationType::LOAD_FRESH);
+    GcodeNarrationRouter router(nullptr, nullptr);
+    set_nozzle(508, 0);
+    narrate(router, kLoadingLane);
+    REQUIRE(narrate(router, kHeatWait) == 0);
+    set_nozzle(2200, 2200);
+    CHECK(current_step() == 1);
+
+    ams.set_active_step_operation(StepOperationType::LOAD_SWAP);
+    ams.set_narration_phase(-1, "");
+    set_nozzle(0, 0);
 }
 
 TEST_CASE_METHOD(NarratedSidebarFixture,
