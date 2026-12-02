@@ -343,7 +343,6 @@ translations:
   ASA: "ASA"
   AUTO FANS: VENTILATEURS AUTO
   AUTO STATE: ÉTAT AUTO
-  AUTOMATION: AUTOMATISATION
   Abort: Abandonner
   Abort already in progress: Annulation déjà en cours
   Abort failed: Échec de l'annulation
@@ -783,6 +782,7 @@ translations:
   CHANGED FROM LAST SESSION: MODIFIÉ DEPUIS LA DERNIÈRE SESSION
   CLOG: BOUCHON
   COLOR SENSORS: CAPTEURS DE COULEUR
+  CONSOLE: CONSOLE
   Clipboard: "Presse-papiers"
   'Completed: {}': 'Terminé : {}'
   CONFIGURATION: CONFIGURATION
@@ -2301,6 +2301,7 @@ translations:
   HEPA: 'HEPA'
   HEPA filter: 'Filtre HEPA'
   HEPA filter interval: 'Intervalle du filtre HEPA'
+  HISTORY: HISTORIQUE
   HOST: Hôte
   HOST ACCESS: 'ACCÈS À L''HÔTE'
   HOT: 'CHAUD'
@@ -3015,6 +3016,7 @@ translations:
   MACHINE: MACHINE
   MACRO DEVICES: APPAREILS MACRO
   MAIN POWER BUTTON: BOUTON D'ALIMENTATION PRINCIPAL
+  MAINTENANCE: MAINTENANCE
   MANUAL: MANUEL
   MB RAM: Mo de RAM
   MCU: MCU
@@ -4764,7 +4766,7 @@ translations:
   Show Sections: Afficher les sections
   Show Touch Points: Afficher les points de contact
   Show a confirmation dialog when tapping a macro: Afficher une boîte de dialogue de confirmation lors de l'appui sur une macro
-  Show a shell on this machine under Tools. Anyone at the screen can then run commands on it.: 'Affiche un shell de cette machine dans Outils. Toute personne devant l''écran pourra alors y exécuter des commandes.'
+  Show a shell on this machine under Console. Anyone at the screen can then run commands on it.: 'Affiche un shell de cette machine dans Console. Toute personne devant l''écran pourra alors y exécuter des commandes.'
   Show and enter temperatures in Celsius or Fahrenheit: Afficher et saisir les températures en Celsius ou en Fahrenheit
   Show instead of dimming: Afficher au lieu d'atténuer
   Show light controls for a light connected to this printer: 'Afficher les commandes d''éclairage d''une lumière connectée à cette imprimante'
@@ -5101,7 +5103,6 @@ translations:
   THEME COLORS: COULEURS DU THÈME
   THERMAL & AIR: 'THERMIQUE & AIR'
   'TOGGLE: {}': 'BASCULER : {}'
-  TOOLS: OUTILS
   TPU: TPU
   Tab: 'Tab'
   Tag Parts: Repérer les éléments

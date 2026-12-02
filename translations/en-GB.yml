@@ -334,7 +334,6 @@ translations:
   ASA: "ASA"
   AUTO FANS: ''
   AUTO STATE: ''
-  AUTOMATION: ''
   Abort: ''
   Abort already in progress: ''
   Abort failed: ''
@@ -777,6 +776,7 @@ translations:
   CHANGED FROM LAST SESSION: ''
   CLOG: ''
   COLOR SENSORS: COLOUR SENSORS
+  CONSOLE: ''
   Clipboard: ''
   'Completed: {}': ''
   CONFIGURATION: ''
@@ -2281,6 +2281,7 @@ translations:
   HEPA: ''
   HEPA filter: ''
   HEPA filter interval: ''
+  HISTORY: ''
   HOST: ''
   HOST ACCESS: ''
   HOT: ''
@@ -2981,6 +2982,7 @@ translations:
   MACHINE: ''
   MACRO DEVICES: ''
   MAIN POWER BUTTON: ''
+  MAINTENANCE: ''
   MANUAL: ''
   MB RAM: ''
   MCU: ''
@@ -4728,7 +4730,7 @@ translations:
   Show Sections: ''
   Show Touch Points: ''
   Show a confirmation dialog when tapping a macro: ''
-  Show a shell on this machine under Tools. Anyone at the screen can then run commands on it.: ''
+  Show a shell on this machine under Console. Anyone at the screen can then run commands on it.: ''
   Show and enter temperatures in Celsius or Fahrenheit: ''
   Show instead of dimming: ''
   Show light controls for a light connected to this printer: ''
@@ -5060,7 +5062,6 @@ translations:
   THEME COLORS: THEME COLOURS
   THERMAL & AIR: ''
   'TOGGLE: {}': ''
-  TOOLS: ''
   TPU: ''
   Tab: ''
   Tag Parts: ''

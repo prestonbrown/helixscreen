@@ -303,7 +303,6 @@
   <translation tag="ASA" ja="ASA"/>
   <translation tag="AUTO FANS" ja="自動ファン"/>
   <translation tag="AUTO STATE" ja="自動ステータス"/>
-  <translation tag="AUTOMATION" ja="自動化"/>
   <translation tag="Abort" ja="中止"/>
   <translation tag="Abort already in progress" ja="中止がすでに進行中です"/>
   <translation tag="Abort failed" ja="中止に失敗"/>
@@ -743,6 +742,7 @@
   <translation tag="COLOR SENSORS" ja="カラーセンサー"/>
   <translation tag="CONFIGURATION" ja="設定"/>
   <translation tag="CONNECTION TYPE" ja="接続タイプ"/>
+  <translation tag="CONSOLE" ja="コンソール"/>
   <translation tag="CONTROLLABLE FANS" ja="制御可能なファン"/>
   <translation tag="CPU" ja="CPU"/>
   <translation tag="CPU: " ja="CPU: "/>
@@ -2183,6 +2183,7 @@
   <translation tag="HEPA" ja="HEPA"/>
   <translation tag="HEPA filter" ja="HEPAフィルター"/>
   <translation tag="HEPA filter interval" ja="HEPAフィルターの間隔"/>
+  <translation tag="HISTORY" ja="履歴"/>
   <translation tag="HOST" ja="ホスト"/>
   <translation tag="HOST ACCESS" ja="ホストへのアクセス"/>
   <translation tag="HOT" ja="高温"/>
@@ -2875,6 +2876,7 @@
   <translation tag="MACHINE" ja="マシン"/>
   <translation tag="MACRO DEVICES" ja="マクロデバイス"/>
   <translation tag="MAIN POWER BUTTON" ja="メイン電源ボタン"/>
+  <translation tag="MAINTENANCE" ja="メンテナンス"/>
   <translation tag="MANUAL" ja="手動"/>
   <translation tag="MB RAM" ja="MB RAM"/>
   <translation tag="MCU" ja="MCU"/>
@@ -4599,7 +4601,7 @@
   <translation tag="Show Sections" ja="セクションを表示"/>
   <translation tag="Show Touch Points" ja="タッチポイントを表示"/>
   <translation tag="Show a confirmation dialog when tapping a macro" ja="マクロをタップした際に確認ダイアログを表示"/>
-  <translation tag="Show a shell on this machine under Tools. Anyone at the screen can then run commands on it." ja="ツールにこのマシンのシェルを表示します。画面の前にいる人はだれでもコマンドを実行できるようになります。"/>
+  <translation tag="Show a shell on this machine under Console. Anyone at the screen can then run commands on it." ja="コンソールにこのマシンのシェルを表示します。画面の前にいる人はだれでもコマンドを実行できるようになります。"/>
   <translation tag="Show and enter temperatures in Celsius or Fahrenheit" ja="温度を°Cまたは°Fで表示・入力します"/>
   <translation tag="Show instead of dimming" ja="暗くする代わりに表示"/>
   <translation tag="Show light controls for a light connected to this printer" ja="このプリンターに接続したライトの操作を表示"/>
@@ -4928,7 +4930,6 @@
   <translation tag="THEME COLORS" ja="テーマカラー"/>
   <translation tag="THERMAL &amp; AIR" ja="温度とエア"/>
   <translation tag="TOGGLE: {}" ja="切り替え: {}"/>
-  <translation tag="TOOLS" ja="ツール"/>
   <translation tag="TPU" ja="TPU"/>
   <translation tag="Tab" ja="Tab"/>
   <translation tag="Tag Parts" ja="部位をタグ付け"/>

@@ -379,7 +379,6 @@ translations:
   ASA: "ASA"
   AUTO FANS: АВТО ВЕНТИЛЯТОРЫ
   AUTO STATE: АВТО СОСТОЯНИЕ
-  AUTOMATION: АВТОМАТИЗАЦИЯ
   Abort: Прервать
   Abort already in progress: Прерывание уже выполняется
   Abort failed: Ошибка прерывания
@@ -827,6 +826,7 @@ translations:
   CHANGED FROM LAST SESSION: ИЗМЕНЕНО С ПРОШЛОЙ СЕССИИ
   CLOG: ЗАСОР
   COLOR SENSORS: ДАТЧИКИ ЦВЕТА
+  CONSOLE: КОНСОЛЬ
   Clipboard: "Буфер обмена"
   'Completed: {}': 'Завершено: {}'
   CONFIGURATION: КОНФИГУРАЦИЯ
@@ -2353,6 +2353,7 @@ translations:
   HEPA: 'HEPA'
   HEPA filter: 'HEPA-фильтр'
   HEPA filter interval: 'Интервал HEPA-фильтра'
+  HISTORY: ИСТОРИЯ
   HOST: Хост
   HOST ACCESS: 'ДОСТУП К ХОСТУ'
   HOT: 'ГОРЯЧО'
@@ -3067,6 +3068,7 @@ translations:
   MACHINE: МАШИНА
   MACRO DEVICES: МАКРО-УСТРОЙСТВА
   MAIN POWER BUTTON: ГЛАВНАЯ КНОПКА ПИТАНИЯ
+  MAINTENANCE: ОБСЛУЖИВАНИЕ
   MANUAL: ВРУЧНУЮ
   MB RAM: МБ ОЗУ
   MCU: MCU
@@ -4832,7 +4834,7 @@ translations:
   Show Sections: Показать разделы
   Show Touch Points: Показывать точки касания
   Show a confirmation dialog when tapping a macro: Показывать диалог подтверждения при нажатии на макрос
-  Show a shell on this machine under Tools. Anyone at the screen can then run commands on it.: 'Показывает в разделе «Инструменты» командную оболочку этой машины. Любой у экрана сможет выполнять на ней команды.'
+  Show a shell on this machine under Console. Anyone at the screen can then run commands on it.: 'Показывает в разделе «Консоль» командную оболочку этой машины. Любой у экрана сможет выполнять на ней команды.'
   Show and enter temperatures in Celsius or Fahrenheit: Показывать и вводить температуру в градусах Цельсия или Фаренгейта
   Show instead of dimming: Показывать вместо затемнения
   Show light controls for a light connected to this printer: 'Показывать управление подсветкой, подключённой к этому принтеру'
@@ -5177,7 +5179,6 @@ translations:
   THEME COLORS: ЦВЕТА ТЕМЫ
   THERMAL & AIR: 'ТЕПЛО И ВОЗДУХ'
   'TOGGLE: {}': 'ПЕРЕКЛЮЧИТЬ: {}'
-  TOOLS: ИНСТРУМЕНТЫ
   TPU: TPU
   Tab: 'Tab'
   Tag Parts: Отметить узлы

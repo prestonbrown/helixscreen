@@ -331,7 +331,6 @@ translations:
   ASA: "ASA"
   AUTO FANS: VENTOLE AUTO
   AUTO STATE: STATO AUTO
-  AUTOMATION: AUTOMAZIONE
   Abort: Interrompi
   Abort already in progress: Interruzione già in corso
   Abort failed: Interruzione fallita
@@ -771,6 +770,7 @@ translations:
   CHANGED FROM LAST SESSION: MODIFICATO DALLA SESSIONE PRECEDENTE
   CLOG: INTASAMENTO
   COLOR SENSORS: SENSORI DI COLORE
+  CONSOLE: CONSOLE
   Clipboard: "Appunti"
   'Completed: {}': 'Completato: {}'
   CONFIGURATION: CONFIGURAZIONE
@@ -2289,6 +2289,7 @@ translations:
   HEPA: 'HEPA'
   HEPA filter: 'Filtro HEPA'
   HEPA filter interval: 'Intervallo filtro HEPA'
+  HISTORY: CRONOLOGIA
   HOST: Host
   HOST ACCESS: 'ACCESSO ALL''HOST'
   HOT: 'CALDO'
@@ -3003,6 +3004,7 @@ translations:
   MACHINE: MACCHINA
   MACRO DEVICES: DISPOSITIVI MACRO
   MAIN POWER BUTTON: PULSANTE DI ACCENSIONE PRINCIPALE
+  MAINTENANCE: MANUTENZIONE
   MANUAL: MANUALE
   MB RAM: MB RAM
   MCU: MCU
@@ -4752,7 +4754,7 @@ translations:
   Show Sections: Mostra sezioni
   Show Touch Points: Mostra punti di tocco
   Show a confirmation dialog when tapping a macro: Mostra una finestra di conferma quando si tocca una macro
-  Show a shell on this machine under Tools. Anyone at the screen can then run commands on it.: 'Mostra una shell di questa macchina in Strumenti. Chiunque davanti allo schermo potrà eseguirvi comandi.'
+  Show a shell on this machine under Console. Anyone at the screen can then run commands on it.: 'Mostra una shell di questa macchina in Console. Chiunque davanti allo schermo potrà eseguirvi comandi.'
   Show and enter temperatures in Celsius or Fahrenheit: Mostra e inserisci le temperature in Celsius o Fahrenheit
   Show instead of dimming: Mostra invece di attenuare
   Show light controls for a light connected to this printer: 'Mostra i controlli di una luce collegata a questa stampante'
@@ -5089,7 +5091,6 @@ translations:
   THEME COLORS: COLORI TEMA
   THERMAL & AIR: 'TERMICA E ARIA'
   'TOGGLE: {}': 'COMMUTA: {}'
-  TOOLS: STRUMENTI
   TPU: TPU
   Tab: 'Tab'
   Tag Parts: Contrassegna componenti

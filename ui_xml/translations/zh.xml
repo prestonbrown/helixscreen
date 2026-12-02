@@ -303,7 +303,6 @@
   <translation tag="ASA" zh="ASA"/>
   <translation tag="AUTO FANS" zh="自动风扇"/>
   <translation tag="AUTO STATE" zh="自动状态"/>
-  <translation tag="AUTOMATION" zh="自动化"/>
   <translation tag="Abort" zh="中止"/>
   <translation tag="Abort already in progress" zh="中止操作正在进行中"/>
   <translation tag="Abort failed" zh="中止失败"/>
@@ -743,6 +742,7 @@
   <translation tag="COLOR SENSORS" zh="颜色传感器"/>
   <translation tag="CONFIGURATION" zh="配置"/>
   <translation tag="CONNECTION TYPE" zh="连接类型"/>
+  <translation tag="CONSOLE" zh="控制台"/>
   <translation tag="CONTROLLABLE FANS" zh="可控风扇"/>
   <translation tag="CPU" zh="CPU"/>
   <translation tag="CPU: " zh="CPU: "/>
@@ -2183,6 +2183,7 @@
   <translation tag="HEPA" zh="HEPA"/>
   <translation tag="HEPA filter" zh="HEPA 过滤器"/>
   <translation tag="HEPA filter interval" zh="HEPA 过滤器间隔"/>
+  <translation tag="HISTORY" zh="历史"/>
   <translation tag="HOST" zh="主机"/>
   <translation tag="HOST ACCESS" zh="主机访问"/>
   <translation tag="HOT" zh="高温"/>
@@ -2875,6 +2876,7 @@
   <translation tag="MACHINE" zh="机器"/>
   <translation tag="MACRO DEVICES" zh="宏设备"/>
   <translation tag="MAIN POWER BUTTON" zh="主电源按钮"/>
+  <translation tag="MAINTENANCE" zh="维护"/>
   <translation tag="MANUAL" zh="手动"/>
   <translation tag="MB RAM" zh="MB 内存"/>
   <translation tag="MCU" zh="MCU"/>
@@ -4599,7 +4601,7 @@
   <translation tag="Show Sections" zh="显示区段"/>
   <translation tag="Show Touch Points" zh="显示触摸点"/>
   <translation tag="Show a confirmation dialog when tapping a macro" zh="点击宏时显示确认对话框"/>
-  <translation tag="Show a shell on this machine under Tools. Anyone at the screen can then run commands on it." zh="在“工具”中显示此机器的 Shell。任何在屏幕前的人都可以在其上运行命令。"/>
+  <translation tag="Show a shell on this machine under Console. Anyone at the screen can then run commands on it." zh="在“控制台”中显示此机器的 Shell。任何在屏幕前的人都可以在其上运行命令。"/>
   <translation tag="Show and enter temperatures in Celsius or Fahrenheit" zh="以 °C 或 °F 显示和输入温度"/>
   <translation tag="Show instead of dimming" zh="显示而非变暗"/>
   <translation tag="Show light controls for a light connected to this printer" zh="显示连接到此打印机的灯的控制"/>
@@ -4928,7 +4930,6 @@
   <translation tag="THEME COLORS" zh="主题颜色"/>
   <translation tag="THERMAL &amp; AIR" zh="温控与空气"/>
   <translation tag="TOGGLE: {}" zh="切换: {}"/>
-  <translation tag="TOOLS" zh="工具"/>
   <translation tag="TPU" zh="TPU"/>
   <translation tag="Tab" zh="Tab"/>
   <translation tag="Tag Parts" zh="标记部件"/>

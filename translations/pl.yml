@@ -379,7 +379,6 @@ translations:
   ASA: ASA
   AUTO FANS: AUTO WENTYLATORY
   AUTO STATE: AUTO STAN
-  AUTOMATION: AUTOMATYZACJA
   Abort: Przerwij
   Abort already in progress: Przerywanie już trwa
   Abort failed: Przerwanie nieudane
@@ -829,6 +828,7 @@ translations:
   CHANGED FROM LAST SESSION: ZMIENIONE OD OSTATNIEJ SESJI
   CLOG: ZATOR
   COLOR SENSORS: CZUJNIKI KOLORU
+  CONSOLE: KONSOLA
   Clipboard: Schowek
   'Completed: {}': 'Zakończono: {}'
   CONFIGURATION: KONFIGURACJA
@@ -1405,6 +1405,7 @@ translations:
   Load, unload, and swap spools, set temperatures, and monitor runout sensors.: Ładuj, rozładowuj i wymieniaj szpule, ustawiaj temperatury i monitoruj czujniki końca filamentu.
   ? Long-press any tile to enter edit mode. The rebuilt grid lets you rearrange, resize, remove, or add widgets, and drag them between pages.
   : Przytrzymaj dowolny kafelek, aby wejść w tryb edycji. Nowa siatka pozwala przestawiać, zmieniać rozmiar, usuwać lub dodawać widżety i przeciągać je między stronami.
+  MAINTENANCE: KONSERWACJA
   Moonraker answered at {}.: Moonraker odpowiedział pod {}.
   New hardware found: 'Znaleziono nowy sprzęt'
   New in 1.1: Nowości w 1.1
@@ -2369,6 +2370,7 @@ translations:
   HEPA: HEPA
   HEPA filter: Filtr HEPA
   HEPA filter interval: Interwał filtra HEPA
+  HISTORY: HISTORIA
   HOST: HOST
   HOST ACCESS: DOSTĘP DO HOSTA
   HOT: GORĄCY
@@ -4918,7 +4920,7 @@ translations:
   Show Sections: Pokaż sekcje
   Show Touch Points: Pokaż punkty dotyku
   Show a confirmation dialog when tapping a macro: Pokazuj okno potwierdzenia po dotknięciu makra
-  Show a shell on this machine under Tools. Anyone at the screen can then run commands on it.: Pokaż powłokę tej maszyny w Narzędziach. Każdy przy ekranie może wtedy wykonywać na niej polecenia.
+  Show a shell on this machine under Console. Anyone at the screen can then run commands on it.: Pokaż powłokę tej maszyny w Konsoli. Każdy przy ekranie może wtedy wykonywać na niej polecenia.
   Show and enter temperatures in Celsius or Fahrenheit: Pokazuj i wpisuj temperatury w stopniach Celsjusza lub Fahrenheita
   Show instead of dimming: Pokaż zamiast przyciemniać
   Show light controls for a light connected to this printer: Pokaż sterowanie oświetleniem podłączonym do tej drukarki
@@ -5264,7 +5266,6 @@ translations:
   THEME COLORS: KOLORY MOTYWU
   THERMAL & AIR: TEMPERATURA I POWIETRZE
   'TOGGLE: {}': 'PRZEŁĄCZ: {}'
-  TOOLS: NARZĘDZIA
   TPU: TPU
   Tab: Karta
   Tag Parts: Oznacz części
