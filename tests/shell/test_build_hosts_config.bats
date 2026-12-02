@@ -167,23 +167,84 @@ cat > "$BATS_TEST_TMPDIR/ssh-in-$n"; exit 0'
     mock_command_script scp 'exit 0'
 }
 
+# A history of the test's own for remote-build.sh to read: a bare origin with
+# one commit on main and a second only under a pull request's ref, as a PR's
+# head is on the server. <dir>/pr is a checkout of that head one commit deep,
+# which is what a CI run of a pull request holds. Prints both commits.
+remote_build_history() { # <dir>
+    local d=$1
+    git init -q --bare -b main "$d/origin.git"
+    git init -q -b main "$d/work"
+    git -C "$d/work" config user.email t@example.com
+    git -C "$d/work" config user.name tester
+    git -C "$d/work" remote add origin "$d/origin.git"
+    echo a > "$d/work/a.txt"
+    git -C "$d/work" add a.txt
+    git -C "$d/work" commit -qm a
+    git -C "$d/work" push -q origin main
+    echo b > "$d/work/b.txt"
+    git -C "$d/work" add b.txt
+    git -C "$d/work" commit -qm b
+    git -C "$d/work" push -q origin HEAD:refs/pull/1/head
+    git init -q "$d/pr"
+    git -C "$d/pr" remote add origin "$d/origin.git"
+    git -C "$d/pr" fetch -q --depth 1 origin refs/pull/1/head
+    git -C "$d/pr" switch -q --detach FETCH_HEAD
+    git -C "$d/work" rev-parse HEAD~1 HEAD
+}
+
+# The build script remote-build.sh sent resets the remote clone to <sha>.
+resets_to() { # <sha>
+    local build
+    build=$(grep -l "JOBS_ARG=" "$BATS_TEST_TMPDIR"/ssh-in-*)
+    [ -n "$build" ] || fail "no build script captured: $(ls "$BATS_TEST_TMPDIR")"
+    grep -qF "git reset --quiet --hard $1" "$build"
+}
+
 @test "remote-build.sh passes no -j unless JOBS names one, so the remote make sizes its own" {
     capture_ssh
     hosts REMOTE_HOST=ok.invalid
-    # It reads only git (a diff, the untracked list) and writes a temp dir, so the
-    # real checkout is safe; the scratch tree has no .git for it to read.
-    cd "$ROOT"
-    run scripts/remote-build.sh test
+    # It reads git and writes a temp dir, in a checkout of the test's own: the
+    # real one's history is CI's to shape.
+    remote_build_history "$BATS_TEST_TMPDIR/history"
+    cd "$BATS_TEST_TMPDIR/history/pr"
+    run "$ROOT/scripts/remote-build.sh" test
     [ "$status" -eq 0 ] || fail "remote-build failed: $output"
     build=$(grep -l "JOBS_ARG=" "$BATS_TEST_TMPDIR"/ssh-in-*)
     [ -n "$build" ] || fail "no build script captured: $(ls "$BATS_TEST_TMPDIR")"
     grep -qx 'JOBS_ARG=""' "$build" || fail "$(grep JOBS_ARG= "$build")"
 
     rm -f "$BATS_TEST_TMPDIR"/ssh-in-*
-    JOBS=-j7 run scripts/remote-build.sh test
+    JOBS=-j7 run "$ROOT/scripts/remote-build.sh" test
     [ "$status" -eq 0 ] || fail "remote-build failed: $output"
     build=$(grep -l "JOBS_ARG=" "$BATS_TEST_TMPDIR"/ssh-in-*)
     grep -qx 'JOBS_ARG="-j7"' "$build" || fail "$(grep JOBS_ARG= "$build")"
+}
+
+# Everything after the newest commit origin has travels as one patch, and the
+# remote resets its clone to that commit first. It is the parent of the oldest
+# commit origin lacks; one commit deep there is no parent to name, and the
+# commit itself is the base: the remote says whether origin has it.
+@test "remote-build.sh bases its patch on the parent of the first commit origin lacks, or on that commit when the checkout has no parent" {
+    capture_ssh
+    hosts REMOTE_HOST=ok.invalid
+    local d="$BATS_TEST_TMPDIR/history" a b
+    remote_build_history "$d"
+    read -r a b <<<"$(git -C "$d/work" rev-parse HEAD~1 HEAD)"
+
+    git clone -q "$d/origin.git" "$d/full"
+    git -C "$d/full" fetch -q origin refs/pull/1/head
+    git -C "$d/full" switch -q --detach FETCH_HEAD
+    cd "$d/full"
+    run "$ROOT/scripts/remote-build.sh" test
+    [ "$status" -eq 0 ] || fail "remote-build failed: $output"
+    resets_to "$a"
+
+    rm -f "$BATS_TEST_TMPDIR"/ssh-in-*
+    cd "$d/pr"
+    run "$ROOT/scripts/remote-build.sh" test
+    [ "$status" -eq 0 ] || fail "remote-build failed: $output"
+    resets_to "$b"
 }
 
 @test "a file that exists but cannot be read says so" {
