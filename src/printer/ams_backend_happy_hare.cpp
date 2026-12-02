@@ -332,6 +332,42 @@ AmsSystemInfo AmsBackendHappyHare::get_system_info() const {
         }
     }
 
+    // A unit whose gates each have their own sensor has no one climate: its chip shows
+    // the lane feeding from it, else the lane last used. Neither known shows no reading.
+    for (auto& unit : info.units) {
+        const int first = unit.first_slot_global_index;
+        const int count = static_cast<int>(unit.slots.size());
+        const auto has_own_sensor = [&](int gate) {
+            return gate >= 0 && gate < static_cast<int>(lane_environment_sensors_.size()) &&
+                   !lane_environment_sensors_[gate].empty();
+        };
+        bool per_lane = false;
+        for (int g = first; g < first + count; ++g) {
+            per_lane = per_lane || has_own_sensor(g);
+        }
+        if (!per_lane) {
+            continue;
+        }
+        int shown = -1;
+        const int active = system_info_.current_slot;
+        if (active >= first && active < first + count) {
+            shown = active;
+        } else {
+            uint64_t newest = 0;
+            for (int g = first; g < first + count; ++g) {
+                const auto it = gate_selected_order_.find(g);
+                if (it != gate_selected_order_.end() && it->second > newest) {
+                    newest = it->second;
+                    shown = g;
+                }
+            }
+        }
+        unit.environment.reset();
+        if (const SlotInfo* lane = shown >= 0 ? info.get_slot_global(shown) : nullptr) {
+            unit.environment = lane->environment;
+        }
+    }
+
     return info;
 }
 
@@ -554,6 +590,9 @@ void AmsBackendHappyHare::apply_mmu_selector_locked(const happy_hare::MmuCoreDel
     // printer.mmu.gate: -1 = no gate selected, -2 = bypass
     if (core.gate) {
         system_info_.current_slot = *core.gate;
+        if (*core.gate >= 0) {
+            gate_selected_order_[*core.gate] = ++gate_selected_counter_;
+        }
         spdlog::trace("[AMS HappyHare] Current slot: {}", system_info_.current_slot);
     }
 

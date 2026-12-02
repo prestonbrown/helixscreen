@@ -823,6 +823,10 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     /// Each gate's own sensor, indexed globally: "" for a gate whose unit has
     /// none or one shared by the whole unit, whose reading is the unit's.
     std::vector<std::string> lane_environment_sensors_;
+    /// Gate -> when it was last selected (a rising counter), so a unit whose gates
+    /// each have a sensor can show the lane last used while none is active.
+    std::map<int, uint64_t> gate_selected_order_;
+    uint64_t gate_selected_counter_ = 0;
     /// Firmware drying state per gate, indexed globally. Empty on the scalar form.
     std::vector<std::string> gate_drying_states_;
     std::map<std::string, float> heater_temp_; ///< live temp (°C) keyed by heater object name
