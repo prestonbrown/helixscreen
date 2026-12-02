@@ -6,6 +6,7 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/scoped_breakpoint.h"
+#include "../test_helpers/scoped_int_subject.h"
 
 #include <string>
 
@@ -88,4 +89,33 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Operations buttons never put the icon above
         }
         lv_obj_delete(card);
     }
+}
+
+// The Material card's layout <if> reads ui_breakpoint. A size change that keeps
+// the 3x2 grid leaves the presets as they are, the same widgets; one that moves
+// to a single row builds them anew.
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "A screen size that keeps the Material layout leaves its presets in place",
+                 "[filament][layout][xml]") {
+    helix::test::ScopedIntSubject landscape("ui_is_portrait", 0);
+    helix::test::ScopedIntSubject breakpoint("ui_breakpoint", 3);
+    lv_subject_t* bp = lv_xml_get_subject(nullptr, "ui_breakpoint");
+    REQUIRE(bp != nullptr);
+    lv_obj_t* card =
+        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "filament_material_group", nullptr));
+    REQUIRE(card != nullptr);
+    process_lvgl(30);
+    REQUIRE(lv_obj_find_by_name(card, "preset_grid") != nullptr);
+    lv_obj_t* abs = lv_obj_find_by_name(card, "preset_abs");
+    REQUIRE(abs != nullptr);
+
+    lv_subject_set_int(bp, 4);
+    process_lvgl(30);
+    CHECK(lv_obj_find_by_name(card, "preset_abs") == abs);
+
+    lv_subject_set_int(bp, 1);
+    process_lvgl(30);
+    CHECK(lv_obj_find_by_name(card, "preset_grid") == nullptr);
+    CHECK(lv_obj_find_by_name(card, "spool_preset_row") != nullptr);
+    lv_obj_delete(card);
 }

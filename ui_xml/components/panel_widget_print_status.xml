@@ -200,8 +200,8 @@
          and 4), built only while a print holds the machine: it is most of this widget's
          build cost and idle Home never shows it. The slot keeps the space accounted for
          and hidden in the idle views; the <if> is its only child because a rebuilt branch
-         is appended at the end of its parent. Any change of print_status_view rebuilds
-         the branch, and PrintStatusWidget::update_view_subject() rebinds its widgets.
+         is appended at the end of its parent. A change of print_status_view across 3
+         builds or drops the branch, and PrintStatusWidget::update_view_subject() rebinds its widgets.
          Visibility follows print_status_view, the source of truth its children use,
          not the separately set print_active subject. -->
     <lv_obj name="print_card_printing_slot"
