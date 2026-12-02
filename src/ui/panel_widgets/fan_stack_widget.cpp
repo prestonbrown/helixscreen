@@ -39,6 +39,7 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <optional>
 
 #include "hv/json.hpp"
 
@@ -314,94 +315,87 @@ void FanStackWidget::on_size_changed(int colspan, int rowspan, int width_px, int
     StackLayout layout = classify_stack_layout(colspan, rowspan, box_px, height_px, visible_rows,
                                                stacked_row, row_gap_px, ColumnWidths{});
 
-    // A glyph more than twice the percentage's height reads as a pictogram,
-    // not a fan with a speed. 24px is the floor and always suits.
-    auto glyph_suits = [](const lv_font_t* icon, const lv_font_t* speed_font) {
-        return icon == &mdi_icons_24 || icon->line_height <= 2 * speed_font->line_height;
+    // The big arrangements try the speed fonts largest first, each with the
+    // largest glyph that suits it: a glyph more than twice the percentage's
+    // height reads as a pictogram, not a fan with a speed, and 24px is the
+    // floor. @p fits answers for one pairing; the first that fits wins.
+    struct BigPick {
+        StackLayout layout;
+        const lv_font_t* speed_font = nullptr;
+        const lv_font_t* icon = &mdi_icons_24;
     };
-
-    const lv_font_t* name_font = theme_manager_get_font(kFontColumnName);
-    const lv_font_t* column_speed_font = nullptr;
-    const lv_font_t* column_icon = &mdi_icons_24;
-    if (layout.shape != StackShape::Columns && name_font) {
+    auto pick_big = [&](auto fits) -> std::optional<BigPick> {
         for (const char* token : kFontColumnSpeed) {
             const lv_font_t* speed_font = theme_manager_get_font(token);
             if (!speed_font)
                 continue;
-            for (lv_font_t* icon : {&mdi_icons_32, &mdi_icons_24}) {
-                if (!glyph_suits(icon, speed_font))
+            for (const lv_font_t* icon : {&mdi_icons_32, &mdi_icons_24}) {
+                if (icon != &mdi_icons_24 && icon->line_height > 2 * speed_font->line_height)
                     continue;
+                if (const std::optional<StackLayout> found = fits(speed_font, icon))
+                    return BigPick{*found, speed_font, icon};
+            }
+        }
+        return std::nullopt;
+    };
+
+    const lv_font_t* name_font = theme_manager_get_font(kFontColumnName);
+    int widest_word = 0;
+    if (name_font) {
+        for (int i = 0; i < visible_rows; i++)
+            widest_word = std::max(widest_word, measure_text_px(visible_words[i], name_font));
+    }
+    // Smaller than the temp stack's: a fan carries one text line under its
+    // speed. margin_px counts on both sides, so this is 2*space_xs in all.
+    const int big_margin_px = static_cast<int>(theme_manager_get_spacing("space_xs"));
+
+    // Side by side, each fan a column of its glyph, its speed and its word.
+    std::optional<BigPick> columns_pick;
+    if (name_font) {
+        columns_pick = pick_big(
+            [&](const lv_font_t* speed_font, const lv_font_t* icon) -> std::optional<StackLayout> {
                 const StackedRowMetrics row{static_cast<int>(icon->line_height),
                                             static_cast<int>(speed_font->line_height), icon_gap_px,
                                             static_cast<int>(name_font->line_height)};
-                // The widest of the glyph, the speed at its widest and the
-                // longest name. There is no nameless column to offer
-                // (plain_px stays 0).
-                int widest = std::max(static_cast<int>(icon->line_height),
-                                      measure_text_px(kWidestSpeedText, speed_font));
-                for (int i = 0; i < visible_rows; i++)
-                    widest = std::max(widest, measure_text_px(visible_words[i], name_font));
+                // The widest of the glyph, the speed at its widest and the longest
+                // name. There is no nameless column to offer (plain_px stays 0).
                 ColumnWidths cols;
-                cols.captioned_px = widest;
+                cols.captioned_px =
+                    std::max({static_cast<int>(icon->line_height),
+                              measure_text_px(kWidestSpeedText, speed_font), widest_word});
                 cols.min_box_px = widget_size::w_normal() - pad_px;
-                // Smaller than the temp stack's: a fan column carries one text line under
-                // the glyph. margin_px counts on both sides, so this is 2*space_xs in all.
-                cols.margin_px = static_cast<int>(theme_manager_get_spacing("space_xs"));
+                cols.margin_px = big_margin_px;
                 const StackLayout candidate = classify_stack_layout(
                     colspan, rowspan, box_px, height_px, visible_rows, row, row_gap_px, cols);
-                if (candidate.shape == StackShape::Columns) {
-                    layout = candidate;
-                    column_speed_font = speed_font;
-                    column_icon = icon;
-                    break;
-                }
-            }
-            if (column_speed_font)
-                break;
-        }
+                if (candidate.shape == StackShape::Columns)
+                    return candidate;
+                return std::nullopt;
+            });
     }
 
     // Taller than a cell but not wide enough for columns: one fan per line
     // down the box, its glyph beside the large percentage and the one-word
-    // name under the percentage. The same speed fonts and glyphs as the
-    // columns, largest first; the name has to fit at its word length.
-    const lv_font_t* rows_speed_font = nullptr;
-    const lv_font_t* rows_icon = &mdi_icons_24;
-    if (layout.shape != StackShape::Columns && name_font) {
-        int widest_word = 0;
-        for (int i = 0; i < visible_rows; i++)
-            widest_word = std::max(widest_word, measure_text_px(visible_words[i], name_font));
-        for (const char* token : kFontColumnSpeed) {
-            const lv_font_t* speed_font = theme_manager_get_font(token);
-            if (!speed_font)
-                continue;
-            for (lv_font_t* icon : {&mdi_icons_32, &mdi_icons_24}) {
-                if (!glyph_suits(icon, speed_font))
-                    continue;
-                const int icon_px = static_cast<int>(icon->line_height);
-                // Beside the glyph: the percentage over the name.
-                const StackedRowMetrics row{icon_px,
-                                            static_cast<int>(speed_font->line_height) +
-                                                icon_gap_px +
-                                                static_cast<int>(name_font->line_height),
-                                            icon_gap_px};
-                ColumnWidths cols;
-                cols.beside_plain_px =
-                    icon_px + row_gap_px +
-                    std::max(measure_text_px(kWidestSpeedText, speed_font), widest_word);
-                cols.margin_px = static_cast<int>(theme_manager_get_spacing("space_xs"));
-                if (const auto rows = classify_rows(rowspan, box_px, height_px, visible_rows, row,
-                                                    row_gap_px, cols)) {
-                    layout = *rows;
-                    rows_speed_font = speed_font;
-                    rows_icon = icon;
-                    break;
-                }
-            }
-            if (rows_speed_font)
-                break;
-        }
+    // name under the percentage.
+    std::optional<BigPick> rows_pick;
+    if (name_font && !columns_pick) {
+        rows_pick = pick_big([&](const lv_font_t* speed_font,
+                                 const lv_font_t* icon) -> std::optional<StackLayout> {
+            const int icon_px = static_cast<int>(icon->line_height);
+            const StackedRowMetrics row{icon_px,
+                                        static_cast<int>(speed_font->line_height) + icon_gap_px +
+                                            static_cast<int>(name_font->line_height),
+                                        icon_gap_px};
+            ColumnWidths cols;
+            cols.beside_plain_px =
+                icon_px + row_gap_px +
+                std::max(measure_text_px(kWidestSpeedText, speed_font), widest_word);
+            cols.margin_px = big_margin_px;
+            return classify_rows(rowspan, box_px, height_px, visible_rows, row, row_gap_px, cols);
+        });
     }
+    const BigPick* big = columns_pick ? &*columns_pick : (rows_pick ? &*rows_pick : nullptr);
+    if (big)
+        layout = big->layout;
 
     const bool columns = layout.shape == StackShape::Columns;
     const bool rows_big = layout.shape == StackShape::Rows;
@@ -410,9 +404,7 @@ void FanStackWidget::on_size_changed(int colspan, int rowspan, int width_px, int
         layout.shape == StackShape::IconAbove || layout.shape == StackShape::Columns;
 
     const char* font_token = icon_above ? kFontStacked : (bigger ? "font_small" : "font_xs");
-    const lv_font_t* text_font = columns    ? column_speed_font
-                                 : rows_big ? rows_speed_font
-                                            : theme_manager_get_font(font_token);
+    const lv_font_t* text_font = big ? big->speed_font : theme_manager_get_font(font_token);
     if (!text_font)
         return;
 
@@ -420,10 +412,8 @@ void FanStackWidget::on_size_changed(int colspan, int rowspan, int width_px, int
     // rows, and in columns the largest glyph (32px or 24px) that suits the
     // speed font. The spin pivot is LV_PCT(50) (set_icon_pivot), so it stays
     // centered at any glyph size.
-    const lv_font_t* icon_font = columns ? column_icon
-                                 : rows_big
-                                     ? rows_icon
-                                     : ((bigger || icon_above) ? &mdi_icons_24 : &mdi_icons_16);
+    const lv_font_t* icon_font =
+        big ? big->icon : ((bigger || icon_above) ? &mdi_icons_24 : &mdi_icons_16);
 
     for (lv_obj_t* label : {part_label_.get(), hotend_label_.get(), aux_label_.get()}) {
         if (label)
