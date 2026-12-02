@@ -8,6 +8,7 @@
 #include "grid_edit_cross_page.h"
 #include "grid_edit_drop.h"
 #include "grid_edit_page_set.h"
+#include "grid_edit_press_motion.h"
 #include "grid_layout.h"
 #include "lvgl/lvgl.h"
 
@@ -271,11 +272,14 @@ class GridEditMode {
     void begin_press();
     /// PRESSING while edit mode is active. Moves the drag or resize the
     /// gesture holds. Otherwise the gesture's first pressing cycle decides
-    /// its grab latch from the selection standing at the press: a press on
-    /// the selected widget, its grab band included, arms, and travel past
-    /// kDragThresholdPx starts a drag or a resize. Any other press selects
-    /// the widget under the pointer on that first cycle, and no later cycle
-    /// of the gesture selects again.
+    /// what the press is on: the selected widget (its grab band included) or
+    /// any other widget arms the press, which holds the page swipe off; a
+    /// press on empty grid selects nothing (deselects) on that cycle and
+    /// never arms. When an armed press's travel passes kDragThresholdPx,
+    /// classify_press_motion() decides it: a swipe hands the gesture back to
+    /// the page scroller in the same read and takes no further grid action; a
+    /// grab selects the widget, if it was not, and starts a drag, or a resize
+    /// when the press landed in a resizable widget's edge band.
     void handle_pressing(lv_event_t* e);
     void handle_released(lv_event_t* e);
 
@@ -436,6 +440,13 @@ class GridEditMode {
     /// testing it there rejects exactly the gestures that should have become
     /// resizes. Where the finger first landed is what decides ownership.
     bool press_owns_widget(lv_point_t origin, const lv_area_t& area) const;
+
+    /// The grid widget under screen point @p pt, the topmost when widgets
+    /// overlap, or nullptr on empty grid. Skips the session's own objects.
+    lv_obj_t* widget_at(lv_point_t pt) const;
+    /// The widget a press at @p pt arms on: the selected widget when its grab
+    /// band holds @p pt, else the widget under @p pt, else nullptr.
+    lv_obj_t* press_target_at(lv_point_t pt) const;
 
     /// Create the persistent event shield in the scoped container, or move the
     /// existing one there, then redraw its lattice. The object must survive
@@ -651,6 +662,9 @@ class GridEditMode {
     void on_callout_action(helix::ui::TileCalloutAction action);
     /// Whether @p pt is past the drag threshold from the press.
     [[nodiscard]] bool past_drag_threshold(lv_point_t pt) const;
+    /// Decide the armed press whose travel just passed the drag threshold:
+    /// hand a swipe to the page scroller, or grab its target.
+    void decide_armed_press(lv_event_t* e);
     /// Whether this hold, latched on the selected tile, raises its callout
     /// instead of grabbing at once: a hold inside the tile that does not start
     /// a resize.
@@ -732,26 +746,30 @@ class GridEditMode {
 
     // Drag threshold: track press origin, only start real drag after movement
     static constexpr int kDragThresholdPx = 12;
-    /// A press on the selected widget is armed, watching for the drag threshold.
+    /// A press on a widget is armed, watching for the drag threshold. It
+    /// holds the page swipe off until then (owns_gesture()).
     bool press_armed_ = false;
+    /// The widget an armed press landed on: the selected widget, or the
+    /// unselected one under the press, which a grab or a tap selects.
+    helix::ui::WidgetRef press_target_;
     /// Where the grab's press armed: the arming cycle's point, or the point
     /// of the hold that grabbed. Drag start classifies against it.
     lv_point_t press_origin_ = {0, 0};
+    /// The armed press's pointer samples, which classify_press_motion() reads
+    /// when its travel passes the drag threshold.
+    PressMotionTracker press_motion_;
+    /// A hold has raised the callout over the armed press: its travel grabs
+    /// whatever its speed, since the hold already chose the tile.
+    bool press_held_ = false;
 
-    /// Grab latch for the current gesture. A press-and-move grabs only a widget
-    /// selected before the press: the latch is decided on the gesture's first
-    /// PRESSING from the selection standing then, so a press that selects on
-    /// that cycle and keeps moving stays a swipe. A hold grabs whatever it
-    /// selects (handle_long_press sets the latch). clear_gesture_state()
-    /// resets it.
-    bool gesture_can_arm_ = false;
-    /// The latch above has been decided for the current gesture, and a
-    /// gesture that cannot arm has made its one selection.
+    /// The current gesture's first PRESSING has decided whether it arms. A
+    /// gesture that did not arm takes no later arm or selection.
     bool gesture_press_seen_ = false;
     /// The current gesture takes no further grid action: its pressing cycles
     /// neither arm nor select, and its holds neither grab nor open the
     /// catalog. Set for the hold that entered edit mode, which has made its
-    /// one selection, and for a press that finished a resize snap, whose
+    /// one selection, for a press on a widget that classified as a page
+    /// swipe, and for a press that finished a resize snap, whose
     /// relayout can fall back to a rebuild that replaces every object under
     /// the press on the next tick.
     /// clear_gesture_state() resets it.

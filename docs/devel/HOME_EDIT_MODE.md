@@ -149,24 +149,42 @@ a hot reload with the catalog open closes it.
 A press in a session becomes a selection, a grab or a swipe. The rules keep a packed grid
 swipeable: a swipe that starts on a widget must still flip the page.
 
-- **Press-and-move grabs only a widget selected before the press.** The gesture's first PRESSING
-  cycle, which LVGL dispatches in the same read as the PRESSED, decides the grab latch from the
-  selection standing at the press. A press on the selected widget, or inside its edge grab band,
-  arms (`press_armed_`), and travel past `kDragThresholdPx` starts a drag, or a resize when the
-  press landed on a resizable widget's edge. Any other press selects the widget under the finger
-  on that first cycle, and no later cycle of the gesture selects again: a finger moving on is a
-  swipe, never a new selection.
+- **A press on a widget arms; its speed decides swipe or grab.** The gesture's first PRESSING
+  cycle, which LVGL dispatches in the same read as the PRESSED, picks the press's target
+  (`press_target_at`): the selected widget when the press is inside it or its edge grab band,
+  else the widget under the finger. A press on a target arms (`press_armed_`, `press_target_`),
+  which holds the page swipe off (see below). A press on empty grid deselects on that cycle and
+  never arms. When the travel passes `kDragThresholdPx`, `classify_press_motion()`
+  (`include/grid_edit_press_motion.h`) decides from the pointer samples since the press: a
+  **swipe** when the average speed since the press, or the speed over the last
+  `kSwipeRecentWindowMs`, reaches `kSwipeMinSpeedMmPerS` (120 mm/s, at LVGL's display DPI: the
+  160 DPI reference scaled by the UI scale); otherwise a **grab**. A grab selects the target if it was
+  not selected and starts a drag, or a resize when the press landed in a resizable widget's edge
+  band (`press_starts_resize`); a fixed-size widget drags from its edge. The rule is the same for
+  a selected and an unselected target. A press that lifts before the threshold is a tap: its
+  CLICKED selects the widget under it.
+- **A swipe hands the gesture back in the same read.** The armed press keeps
+  `owns_gesture()` true, so `HomePanel::apply_edit_swipe_policy()` clears the carousel's
+  SCROLLABLE flag from the first PRESSING on. LVGL runs the scroll handler after the PRESSING
+  event returns (`indev_proc_press()` in `lib/lvgl/src/indev/lv_indev.c`), and while nothing is
+  scrollable it keeps adding the travel to the indev's `scroll_sum`. A swipe verdict disarms and
+  notifies inside that PRESSING, so the scroll handler in the same read finds the carousel
+  scrollable again with `scroll_sum` already past the scroll limit, adopts it and scrolls by that
+  read's travel. The page trails the finger by the sub-threshold travel of earlier reads, at most
+  `kDragThresholdPx`, much as LVGL's own scroll limit drops its first 10 px; no frame jumps. The
+  swiped gesture is inert from then on, so a later hold cannot select or grab.
 - **A hold raises the tile callout and arms a grab.** LONG_PRESSED in a session
-  (`src/ui/home/grid_edit_mode.cpp#handle_long_press`) acts on the selected widget, or selects the
-  widget under the finger. Inside the tile it arms the grab and opens the callout at that moment,
-  with the finger down (`hold_raises_callout`). Travel past `kDragThresholdPx` closes the callout
-  and starts the drag; lifting without that travel leaves the callout open. On a resizable tile's
+  (`src/ui/home/grid_edit_mode.cpp#handle_long_press`) selects the armed press's target, or with
+  none armed, the widget under the finger. Inside the tile it arms the grab and opens the callout
+  at that moment, with the finger down (`hold_raises_callout`, `press_held_`). Travel past
+  `kDragThresholdPx` closes the callout and starts the drag at any speed, since the hold has
+  chosen the tile; lifting without that travel leaves the callout open. On a resizable tile's
   edge band the hold starts the resize at once and raises no callout. A hold on empty grid with
   nothing selected opens the widget catalog at that cell. A swipe never gets here: once
   a scroll owns the gesture, LVGL sends no LONG_PRESSED.
 - **An inert gesture takes no further grid action** (`gesture_inert_`): its pressing cycles
-  neither arm nor select, and its holds neither grab nor open the catalog. Two gestures are
-  inert. The hold that enters edit mode has made its one selection, and stays inert however long
+  neither arm nor select, and its holds neither grab nor open the catalog. Three gestures are
+  inert. A press on a widget that classified as a swipe belongs to the page scroller. The hold that enters edit mode has made its one selection, and stays inert however long
   it lasts: the entry's `lv_indev_reset()` lets LVGL send LONG_PRESSED a second time, and that
   hold must not grab. A press that lands while a resize snap animation runs finishes the snap
   (`finish_resize_snap()`), whose rebuild replaces the objects under it on the next tick.
@@ -920,8 +938,10 @@ built around:
 - A read advances no time, and nothing reads on its own: `lv_timer_handler_safe()` fires one-shot
   timers only, never the indev's periodic read timer. `hold(ms)` reads every `kReadPeriodMs` and
   advances the tick and the one-shot timers between reads, the device's cadence.
-- `grab(x, y)` is the two-step grab. `long_press_hold_ms()` ends a hold on the read that dispatches
-  LONG_PRESSED.
+- `grab(x, y)` selects the widget with a tap, presses it again and rests `kGrabSettleReads` reads
+  (`settle_press()`), so a move of up to a few dozen px in the next read is a grab rather than a
+  flick. A `move()` straight after a `press()` advances no time, which the classifier reads as a
+  flick. `long_press_hold_ms()` ends a hold on the read that dispatches LONG_PRESSED.
 
 The test binary links a stub `ToastManager`, so toast teardown is exercised through
 `reset_input_within()` on a toast's shape (`tests/unit/test_reset_input_within.cpp`), not through
@@ -939,7 +959,7 @@ make test
 ```
 
 **Live.** `helix-screen ctl` drives the real input pipeline on a mock instance; the Edit Mode
-recipes (entering, swiping, the two-step grab, dragging onto the next-page slot) are in
+recipes (entering, swiping, grabbing, dragging onto the next-page slot) are in
 [HELIXCTL.md](HELIXCTL.md). `ctl get home_edit_mode` and `home_populated_pages` read the
 session's state. The log lines worth watching at `-vv`:
 

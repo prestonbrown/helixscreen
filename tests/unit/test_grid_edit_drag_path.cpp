@@ -38,6 +38,10 @@ using helix_test::ScopedPointerIndev;
 
 namespace {
 
+/// The finger rests this long after landing before its first move, so a move
+/// of a few dozen px in one read is a drag's pace, not a page flick's.
+constexpr uint32_t kRestBeforeDragMs = 300;
+
 /// Forwards LV_EVENT_PRESSING to the GridEditMode instance under test — the
 /// same wiring HomePanel::on_home_grid_pressing uses in production
 /// (src/ui/home/ui_panel_home.cpp), minus the safe-event-cb exception handling this
@@ -220,6 +224,7 @@ TEST_CASE_METHOD(XMLTestFixture, "GridEditMode: real drag lands on the gutter-aw
     // Frame 1: press at the widget's center. handle_pressing() selects the
     // drag-pending path (selected_ is already set) and records press_origin_.
     indev.send(center.x, center.y, LV_INDEV_STATE_PRESSED);
+    lv_tick_inc(kRestBeforeDragMs);
     REQUIRE_FALSE(em.is_catalog_open());
 
     // Frame 2: move to the widget's exact top-left corner (still >12px from
@@ -364,6 +369,7 @@ TEST_CASE_METHOD(XMLTestFixture,
 
     // Frame 1: press at the widget's center.
     indev.send(center.x, center.y, LV_INDEV_STATE_PRESSED);
+    lv_tick_inc(kRestBeforeDragMs);
     REQUIRE_FALSE(em.is_catalog_open());
 
     // Frame 2: move to the widget's top-left corner — crosses kDragThresholdPx
@@ -530,6 +536,7 @@ TEST_CASE_METHOD(XMLTestFixture,
 
     // Frame 1: finger lands. handle_pressing() records press_origin_ here.
     indev.send(origin.x, origin.y, LV_INDEV_STATE_PRESSED);
+    lv_tick_inc(kRestBeforeDragMs);
 
     // Frame 2: drag outward to grow — 40px past the right edge, well beyond
     // the grab band, and >12px of travel so kDragThresholdPx is crossed and
@@ -578,6 +585,7 @@ TEST_CASE_METHOD(XMLTestFixture,
     REQUIRE(em.detect_resize_edge(centre.x, centre.y, sel_area) == GridEditMode::ResizeEdge::None);
 
     indev.send(centre.x, centre.y, LV_INDEV_STATE_PRESSED);
+    lv_tick_inc(kRestBeforeDragMs);
 
     // Same destination as the grow test — only the origin differs.
     const int far_x = sel_area.x2 + 40;

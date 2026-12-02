@@ -112,13 +112,25 @@ class ScopedPointerIndev {
         press(x, y);
     }
 
-    /// The two-step grab: a press that selects the widget under the point, the
-    /// lift, then a fresh press on the now-selected widget, whose first
-    /// PRESSING arms it. Returns with that press still down.
+    /// Reads a grab rests for before it moves: long enough that a move of a
+    /// few dozen px in the next read is a drag's pace, not a flick's, and well
+    /// short of a long press.
+    static constexpr uint32_t kGrabSettleReads = 3;
+
+    /// A grab of a selected widget: a tap that selects the widget under the
+    /// point, then a fresh press on it whose first PRESSING arms it, held
+    /// still for kGrabSettleReads reads. Returns with that press still down.
     void grab(int x, int y) {
         prime(x, y);
         release(x, y);
-        prime(x, y);
+        press(x, y);
+        settle_press();
+    }
+
+    /// Hold the press still for kGrabSettleReads reads, so the travel that
+    /// follows reads as a drag rather than a flick.
+    void settle_press() {
+        hold(kGrabSettleReads * kReadPeriodMs);
     }
 
     /// Hold the pointer down at the last point sent for @p ms at the device's
