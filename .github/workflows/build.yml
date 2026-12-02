@@ -535,7 +535,10 @@ jobs:
     # armeabi-v7a for the 32-bit userland of Fire tablets and LineageOS Echo
     # Shows. x86_64 is a third full native build, roughly half again on the job,
     # and is 64-bit like arm64, so only the release workflow builds it.
-    timeout-minutes: 50
+    # A cold ccache builds for about an hour, and the cache is saved only after
+    # the build finishes, so the ceiling has to clear a cold build: a timeout
+    # leaves the cache empty and the next run cold again.
+    timeout-minutes: 90
 
     steps:
     - name: Checkout repository
