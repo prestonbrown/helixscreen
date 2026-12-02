@@ -5,13 +5,12 @@ Seen from the side the shroud is an upside-down L: a white top that runs back ov
 and a full-height column at the front. A low white band closes the L's foot under the core. The top
 rolls over into the front and both sides; the front face is framed by a chamfer up both upright
 edges, and its bottom edge rolls under. On the face: the Snapmaker logo, a clean round opening with
-the yellow fan a little way inside it, and a seam across the bottom cap. A small rectangular mark
+the yellow fan down a white bore, and a seam across the bottom cap. A small rectangular mark
 sits on the top just behind the front edge.
 
 Behind the white, the black body stands as tall as the white top, its top and back edges rounded.
-Its deck carries the orange release tab standing in a slot at its left edge, four screw holes, the
-filament tube's collar with a curved slot beside it, and the cable clip across its back. The unit
-drawing (units/snapmaker_u1.py) draws the same head.
+Its deck carries the orange release paddle lying in a slot at its left edge, four screw holes,
+the filament tube's collar with a curved slot beside it, and the cable clip across its back.
 """
 import dataclasses
 import math
@@ -48,12 +47,12 @@ BODY_ROUND = 0.06
 # centre 0.77 W and its radius 0.31 W, the logo's x-height centre 1.36 W and the logo 0.59 W wide.
 SEAM_Z = 0.26
 FAN_Z, OPENING_R = 0.48, 0.176
-# The fan sits 0.03 down a white bore as wide as the opening, so the bore's wall shows all round
-# it and widest at the bottom; its blade ring is 0.88 of the opening's width and its hub 0.73 of
-# the ring's (547c744d: the ring's top gap 25 px and bottom gap 40, ring 290 px across a 325 px
-# rim, hub 225 px across a 295 px ring). The hub sits back in the impeller, so the blades show
-# most below it.
-BORE_DEPTH, FAN_R, HUB_R, HUB_SINK, RIM_SHADOW = 0.03, 0.155, 0.118, 0.02, 0.035
+# The fan sits 0.055 down a white bore that slopes in from the rim to the fan's blade ring, 0.91
+# of the opening across. Seen head on the sloping wall shows 0.09 of the radius all round; tilted,
+# it shows most on the side away from the camera (547c744d: 55 px of a 217 px radius at the
+# bottom; 0addcaac: about 0.3 of the radius on the side away from the camera). The hub is 0.76 of
+# the ring and sits back in the impeller, so the blades show most below it.
+BORE_DEPTH, FAN_R, HUB_R, HUB_SINK, RIM_SHADOW = 0.055, 0.16, 0.12, 0.02, 0.03
 LOGO_Z, LOGO_X_HEIGHT, LOGO_GAP = 0.81, 0.0375, 0.0035
 MARK = (0.0, 0.155, 0.065, 0.026)  # the top's small mark: centre x, centre y, width, depth
 # On the deck.
@@ -354,20 +353,21 @@ def _clip(poly, window):
 
 
 def _bore(d):
-    """The opening's white bore: its floor round the fan, half in the rim's shadow, and its inner
-    wall from the rim back to the floor, each strip shaded by where it faces."""
-    back = BORE_DEPTH + 0.004
-    d.disc(0.0, FAN_Z, OPENING_R, back, BORE, sides=48, amb=0.55, dif=0.2, spec=0.0)
+    """The opening's white bore, sloping in from the rim to the fan: each strip of its inner wall
+    shaded by where it faces, the near ones hidden behind the rim."""
     n = 48
     for i in range(n):
         a0, a1 = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n
         mid = (a0 + a1) / 2
-        inward = (-math.cos(mid), 0.0, -math.sin(mid))
+        # The inward normal of a cone narrowing from OPENING_R at the face to FAN_R at the fan.
+        inward = kit.norm((-math.cos(mid) * BORE_DEPTH, -(OPENING_R - FAN_R), -math.sin(mid) * BORE_DEPTH))
         if kit.dot(inward, d.camera.view) <= 0:
             continue
-        rim = [(OPENING_R * math.cos(a), FAN_Z + OPENING_R * math.sin(a)) for a in (a0, a1)]
-        quad = [(rim[0][0], 0.0, rim[0][1]), (rim[1][0], 0.0, rim[1][1]), (rim[1][0], back, rim[1][1]), (rim[0][0], back, rim[0][1])]
-        d.scene.poly(quad, kit.shade(d.camera, BORE, inward, amb=0.62, dif=0.5, spec=0.05))
+        quad = [(OPENING_R * math.cos(a0), 0.0, FAN_Z + OPENING_R * math.sin(a0)),
+                (OPENING_R * math.cos(a1), 0.0, FAN_Z + OPENING_R * math.sin(a1)),
+                (FAN_R * math.cos(a1), BORE_DEPTH, FAN_Z + FAN_R * math.sin(a1)),
+                (FAN_R * math.cos(a0), BORE_DEPTH, FAN_Z + FAN_R * math.sin(a0))]
+        d.scene.poly(quad, kit.shade(d.camera, BORE, inward, amb=0.66, dif=0.45, spec=0.05))
 
 
 def _fan_parts(d):
@@ -405,6 +405,9 @@ def _fan(d):
         pts = _clip(item.points, window) if item.closed else item.points
         if len(pts) >= (3 if item.closed else 2):
             d.scene.items.append(dataclasses.replace(item, points=pts, layer=d.scene.layer))
+    # The rim's edge, where the face turns into the bore.
+    rim = [(x, -0.001, z) for x, z in circle(0.0, FAN_Z, OPENING_R, 48)]
+    d.scene.line(rim + rim[:1], TRIM, 0.004)
 
 
 def _arc(cx, cz, r, a0, a1, steps=8):
@@ -441,7 +444,7 @@ def _logo(d):
 
 
 def draw_head(d):
-    """The head itself, for the toolhead art and the unit drawing alike."""
+    """The head itself, without its nozzle."""
     steps = 14 if d.detail else 4
     # The body stands behind the core seen from the front, in front of it seen from the back.
     parts = [_body, _foot, _core] if d.camera.view[1] < 0 else [_foot, _core, _body]
