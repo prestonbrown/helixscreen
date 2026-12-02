@@ -50,6 +50,7 @@
 #include "wall_clock_esp.h"
 #include "wifi_ap_steering.h"
 #include "wifi_backend.h"
+#include "wifi_station_config.h"
 
 #include <spdlog/spdlog.h>
 
@@ -607,10 +608,15 @@ class WifiBackendEsp : public WifiBackend {
     void apply_wifi_config_locked() {
         std::lock_guard<std::mutex> lock(cfg_mutex_);
         wifi_config_t wifi_config = {};
-        std::strncpy(reinterpret_cast<char*>(wifi_config.sta.ssid), current_ssid_.c_str(),
-                     sizeof(wifi_config.sta.ssid) - 1);
-        std::strncpy(reinterpret_cast<char*>(wifi_config.sta.password), current_psk_.c_str(),
-                     sizeof(wifi_config.sta.password) - 1);
+        static_assert(sizeof(wifi_config.sta.ssid) == helix::esp::kWifiSsidField &&
+                      sizeof(wifi_config.sta.password) == helix::esp::kWifiPasswordField);
+        if (!helix::esp::copy_wifi_field(wifi_config.sta.ssid, sizeof(wifi_config.sta.ssid),
+                                         current_ssid_) ||
+            !helix::esp::copy_wifi_field(wifi_config.sta.password, sizeof(wifi_config.sta.password),
+                                         current_psk_)) {
+            spdlog::warn("[WifiBackend] esp32: the stored SSID or password is longer than the "
+                         "driver takes");
+        }
         wifi_config.sta.threshold.authmode =
             current_psk_.empty() ? WIFI_AUTH_OPEN : WIFI_AUTH_WPA2_PSK;
         // The driver's default fast scan joins the first AP answering for the
