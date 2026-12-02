@@ -9,6 +9,7 @@
 #include "ams_backend_lane_status.h"
 #include "ams_backend_openams.h"
 #include "ams_dryer.h"
+#include "ams_lane_nouns.h"
 #include "ams_shared_spool_lanes.h"
 #include "ams_state.h"
 #include "ams_step_model.h"
@@ -438,6 +439,11 @@ std::vector<helix::printer::EnvironmentZone> AmsBackend::get_environment_zones(i
 DryerInfo dryer_info(const AmsBackend& backend, int unit) {
     const IDryer* const dryer = backend.as<IDryer>();
     return dryer ? dryer->get_dryer_info(unit) : DryerInfo{.supported = false};
+}
+
+helix::ui::LaneNoun lane_noun_for(const AmsBackend& backend, int global_slot) {
+    const auto* const nouns = backend.as<ILaneNouns>();
+    return nouns ? nouns->lane_noun_for(global_slot) : backend.lane_noun();
 }
 
 std::optional<int> upstream_slot(const AmsBackend& backend, int slot_index) {

@@ -20,6 +20,7 @@
 
 #include "ams_dryer.h"
 #include "ams_gate_selector.h"
+#include "ams_lane_nouns.h"
 #include "ams_lane_recovery.h"
 #include "ams_load_sensor_place.h"
 #include "ams_state.h"
@@ -1582,7 +1583,8 @@ bool clear_slot_spool(int slot) {
     if (helix::ui::clear_spool_blocked_by_print(
             get_printer_state().print_state().get_print_lifecycle(),
             backend->slot_is_actively_loaded(slot))) {
-        NOTIFY_WARNING("{}", helix::ui::clear_spool_blocked_hint(backend->lane_noun(), slot));
+        NOTIFY_WARNING(
+            "{}", helix::ui::clear_spool_blocked_hint(helix::lane_noun_for(*backend, slot), slot));
         return false;
     }
     // The menu greys Clear with this reason; a caller holding an older
@@ -1633,7 +1635,7 @@ bool clear_slot_spool(int slot) {
     }
     if (error.success()) {
         NOTIFY_INFO(lv_tr("{} spool cleared"),
-                    helix::ui::active_tool_lane_label(backend->lane_noun(), slot));
+                    helix::ui::active_tool_lane_label(helix::lane_noun_for(*backend, slot), slot));
     } else {
         notify_ams_error(error, lv_tr("Clear failed"));
     }
@@ -1871,7 +1873,7 @@ void offer_clear_after_unverified_insert(int slot) {
     offers[slot] = {snapshot, now};
     const std::string message =
         fmt::format(lv_tr("Same spool in {}? Tap Clear if it is a new one."),
-                    active_tool_lane_label(backend->lane_noun(), slot));
+                    active_tool_lane_label(helix::lane_noun_for(*backend, slot), slot));
     // The slot rides in user_data by value: the toast can outlive any object
     // that could own it, and the dispatch re-checks every guard at tap time.
     ToastManager::instance().show_with_action(

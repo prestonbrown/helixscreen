@@ -18,6 +18,7 @@
 #include "ams_bypass_policy.h"
 #include "ams_gate_selector.h"
 #include "ams_lane_faults.h"
+#include "ams_lane_nouns.h"
 #include "ams_lane_recovery.h"
 #include "ams_state.h"
 #include "ams_types.h"
@@ -491,9 +492,9 @@ void AmsContextMenu::on_created(lv_obj_t* menu_obj) {
         const bool clear_blocked = print_blocks_clear || !refusal.empty();
         lv_subject_set_int(&slot_can_clear_subject_, clear_blocked ? 0 : 1);
         const std::string clear_hint =
-            print_blocks_clear
-                ? helix::ui::clear_spool_blocked_hint(backend_->lane_noun(), slot_index)
-                : refusal;
+            print_blocks_clear ? helix::ui::clear_spool_blocked_hint(
+                                     helix::lane_noun_for(*backend_, slot_index), slot_index)
+                               : refusal;
         lv_subject_set_string(&slot_clear_hint_subject_, clear_hint.c_str());
         lv_subject_set_int(&slot_clear_hint_visible_subject_, clear_hint.empty() ? 0 : 1);
     }
@@ -512,7 +513,7 @@ void AmsContextMenu::append_slot_plugin_rows(lv_obj_t* menu_obj, int slot_index)
     const AmsSystemInfo info = backend_->get_system_info();
     const plugin_menu::json context = plugin_menu::slot_context(
         backend_->get_slot_info(slot_index), slot_index, info.unit_for_slot(slot_index),
-        helix::ui::lane_label(menu_lane_noun(), slot_index));
+        helix::ui::lane_label(menu_lane_noun(slot_index), slot_index));
     helix::ui::append_plugin_rows(
         *this, lv_obj_find_by_name(menu_obj, "col_plugins"),
         plugin_menu::resolve(plugin_menu::MenuKind::FilamentSlot, context), context,
@@ -929,13 +930,14 @@ void AmsContextMenu::on_scan_qr_cb(lv_event_t* /*e*/) {
     }
 }
 
-LaneNoun AmsContextMenu::menu_lane_noun() const {
-    return backend_ ? backend_->lane_noun() : helix::ui::active_lane_noun();
+LaneNoun AmsContextMenu::menu_lane_noun(int slot_index) const {
+    return backend_ ? helix::lane_noun_for(*backend_, slot_index) : helix::ui::active_lane_noun();
 }
 
 std::string AmsContextMenu::menu_lane_label(int slot_index) const {
     const std::string name = backend_ ? backend_->lane_name(slot_index) : std::string{};
-    return name.empty() ? helix::ui::active_tool_lane_label(menu_lane_noun(), slot_index) : name;
+    return name.empty() ? helix::ui::active_tool_lane_label(menu_lane_noun(slot_index), slot_index)
+                        : name;
 }
 
 void open_slot_editor(lv_obj_t* parent_screen, IMoonrakerAPI* api, int slot_index,

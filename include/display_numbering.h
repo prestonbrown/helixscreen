@@ -247,6 +247,14 @@ bool tool_badges_add_information(const std::vector<int>& tool_to_slot, int slot_
 std::string noun_text(LaneNoun noun);
 
 /**
+ * @brief The translated plural for @p noun ("Slots", "Toolheads"), as a header
+ *        or a group of positions is named.
+ *
+ * One fixed nominative plural per noun per locale, never derived from a count.
+ */
+std::string noun_text_plural(LaneNoun noun);
+
+/**
  * @brief The Endless Spool field's name for @p noun: "Backup Slot", "Backup Gate".
  *
  * A whole translated phrase per noun, not "Backup " + noun_text(): the
@@ -345,9 +353,27 @@ std::string active_lane_label(int slot);
  * @brief What @p backend calls the lane at @p slot.
  *
  * Its lane_name() when it has one ("1A" on a CFS), else lane_label() under
- * its lane_noun(). For a surface shown for one backend rather than the active one.
+ * helix::lane_noun_for() @p slot. For a surface shown for one backend rather than
+ * the active one.
  */
 std::string backend_lane_label(const AmsBackend& backend, int slot);
+
+/// How upstream_lane_caption() spells the lane it names.
+enum class UpstreamLaneForm {
+    Caption, ///< Unit and 1-based position, "ACE 2 · 3": a fed lane's column caption
+    Label,   ///< Unit and the position's own label, "MMU 2 Slot 3": a header naming the source
+};
+
+/**
+ * @brief The lane whose spool feeds @p slot, named by its unit and position.
+ *
+ * Built from helix::upstream_slot(): empty when the lane's spool is its own,
+ * when it has no backend answer, or when the upstream lane is not one @p info
+ * shows. The position counts from 1 inside its unit.
+ */
+[[nodiscard]] std::string upstream_lane_caption(const helix::AmsSystemInfo& info,
+                                                const AmsBackend& backend, int slot,
+                                                UpstreamLaneForm form = UpstreamLaneForm::Caption);
 
 /**
  * @brief The noun for the printing end of the currently connected printer.

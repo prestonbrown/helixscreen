@@ -18,6 +18,7 @@
 #include "ams_dryer.h"
 #include "ams_feeder_control.h"
 #include "ams_lane_faults.h"
+#include "ams_lane_nouns.h"
 #include "ams_lane_state.h"
 #include "ams_nozzle_heat_command.h"
 #include "ams_print_area_intrusion.h"
@@ -91,6 +92,14 @@ helix::SlotInfo without_tool_name_as_spool_name(helix::SlotInfo slot) {
         }
     }
     return slot;
+}
+
+/// Whether the sidebar's mounted line already names the head lane @p slot of
+/// @p backend feeds: a printer with several heads, that head mounted.
+bool mounted_line_names_head(const helix::AmsBackend& backend, int slot) {
+    const auto& tools = helix::ToolState::instance();
+    const auto head = backend.head_for_slot(slot);
+    return tools.has_multiple_toolheads() && head && *head == tools.active_tool_index();
 }
 
 /// Whether @p backend's positions are toolheads (a tool changer's tools).
@@ -2141,11 +2150,10 @@ void AmsState::sync_current_loaded_from_backend() {
 
 void AmsState::set_current_slot_header(AmsBackend& backend, const AmsSystemInfo& sys,
                                        int slot_index) {
-    char tmp[64];
+    std::string text;
     if (is_tool_changer(sys.type) && sys.units.empty()) {
         // Pure tool changer with no AMS units: name the toolhead the slot is
-        snprintf(tmp, sizeof(tmp), "%s",
-                 helix::ui::active_slot_head_name_label(backend, slot_index).c_str());
+        text = helix::ui::active_slot_head_name_label(backend, slot_index);
     } else {
         std::string unit_display;
         for (const auto& unit : sys.units) {
@@ -2158,20 +2166,31 @@ void AmsState::set_current_slot_header(AmsBackend& backend, const AmsSystemInfo&
         }
         // A position that is a toolhead names the head, with the G-code name it
         // answers to where that is another number ("Tool 2 (T1)").
-        const helix::ui::LaneNoun noun = backend.lane_noun();
+        const helix::ui::LaneNoun noun = helix::lane_noun_for(backend, slot_index);
         const std::string slot_label =
             ams_state_detail::positions_are_heads(backend)
                 ? helix::ui::active_slot_head_label(backend, sys, slot_index,
                                                     helix::ui::ToolLabelForm::Full)
                 : helix::ui::active_tool_lane_label(noun, slot_index);
-        if (!unit_display.empty() && sys.units.size() > 1) {
-            snprintf(tmp, sizeof(tmp), "%s · %s", unit_display.c_str(), slot_label.c_str());
+        // A lane fed from another unit's lane is named with that lane, where its
+        // spool lives ("Toolhead 1 · MMU 2 Slot 1"), and by that lane alone
+        // where the mounted line above already names the head. A toolhead
+        // needs no unit name in front of it.
+        const std::string source = helix::ui::upstream_lane_caption(
+            sys, backend, slot_index, helix::ui::UpstreamLaneForm::Label);
+        if (!source.empty()) {
+            text = ams_state_detail::mounted_line_names_head(backend, slot_index)
+                       ? source
+                       : helix::ui::unit_scoped_label(slot_label, source);
+        } else if (!unit_display.empty() && sys.units.size() > 1 &&
+                   noun != helix::ui::LaneNoun::Toolhead) {
+            text = helix::ui::unit_scoped_label(unit_display, slot_label);
         } else {
-            snprintf(tmp, sizeof(tmp), "%s", slot_label.c_str());
+            text = slot_label;
         }
     }
-    if (strcmp(lv_subject_get_string(&current_slot_text_), tmp) != 0) {
-        lv_subject_set_string(&current_slot_text_, tmp);
+    if (text != lv_subject_get_string(&current_slot_text_)) {
+        lv_subject_set_string(&current_slot_text_, text.c_str());
     }
 }
 
@@ -2645,7 +2664,8 @@ void AmsState::finish_tag_spool_link(int slot_index, int spool_id,
     if (!backend) {
         return;
     }
-    const std::string lane = helix::ui::active_tool_lane_label(backend->lane_noun(), slot_index);
+    const std::string lane =
+        helix::ui::active_tool_lane_label(helix::lane_noun_for(*backend, slot_index), slot_index);
     if (!spool) {
         // A spool seated across a restart warned when it was put in.
         if (!inserted) {

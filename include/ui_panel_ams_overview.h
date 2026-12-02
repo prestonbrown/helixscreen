@@ -312,9 +312,10 @@ class AmsOverviewPanel : public PanelBase {
     int units_refreshes_ = 0; ///< refresh_units() runs, for tests
 
     // === Setup Helpers ===
-    /// @p noun is the backend's word for one position, so a card reads "4 lanes"
-    /// on AFC and "4 gates" on Happy Hare rather than always "4 slots".
-    void create_unit_cards(const helix::AmsSystemInfo& info, helix::ui::LaneNoun noun);
+    /// Each card counts its unit's positions in @p backend's word for them
+    /// (helix::lane_noun_for() its first lane), so a card reads "4 lanes" on AFC and
+    /// "4 gates" on Happy Hare rather than always "4 slots".
+    void create_unit_cards(const helix::AmsSystemInfo& info, const helix::AmsBackend& backend);
     // The mini bars take no current_slot: the active-lane outline comes from the
     // per-slot active-loaded subject, not from comparing against current_slot.
     /// Whether a unit is drawn as an art tile.
@@ -344,7 +345,8 @@ class AmsOverviewPanel : public PanelBase {
     /// The share of the overview's column, in percent, the path below the tiles keeps.
     static constexpr int32_t kOverviewPathSharePct = 45;
     static void on_cards_row_resized(lv_event_t* e);
-    void update_unit_card(UnitCard& card, const helix::AmsUnit& unit, helix::ui::LaneNoun noun);
+    void update_unit_card(UnitCard& card, const helix::AmsUnit& unit,
+                          const helix::AmsBackend& backend);
     void create_mini_bars(UnitCard& card, const helix::AmsUnit& unit);
     void refresh_system_path(const helix::AmsSystemInfo& info, int current_slot);
     /// Re-sample every unit card's centre and push it to the path canvas. Must run
