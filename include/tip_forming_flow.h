@@ -103,6 +103,11 @@ class TipFormFlow {
     TipFormActions start_pass();
     /// Confirm -> back to where it came from; nothing sent.
     TipFormActions back();
+    /// Confirm -> back to where it came from, with @p why as the error to show.
+    TipFormActions refused(const std::string& why);
+    /// What putting the firmware's own values back would send now, without sending
+    /// it: a link that drops owes it to the reconnect.
+    [[nodiscard]] TipFormActions owed_restore() const;
     /// Confirm -> the pass. @p loaded_slot is the lane in the toolhead now (-1 none).
     TipFormActions confirmed(int loaded_slot);
     /// The running lane operation ended.

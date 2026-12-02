@@ -500,7 +500,7 @@ Pull the filament out of the unit if it is not out already and look at its end, 
 | **Fat and ribbed** | The cooling strokes run too low, or too much was pushed in first | Less ramming, or the cooling band 2 mm higher |
 | **Blob** | The tip was still molten | Two more cooling strokes, and a cooler cool-down |
 
-Cut the formed end off before the next pass. The result screen marks the changed values. Tap **Try again** to run a pass with them, or **Save** to keep the values the last pass ran.
+Cut the formed end off, then push the filament back into its lane so the unit loads it again; the next pass needs it there. The result screen marks the changed values. Tap **Try again** to run a pass with them, or **Save** to keep the values the last pass ran.
 
 ### Saving
 

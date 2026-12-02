@@ -73,6 +73,26 @@ TipFormActions TipFormFlow::back() {
     return {};
 }
 
+TipFormActions TipFormFlow::refused(const std::string& why) {
+    if (stage_ == TipFormStage::Confirm) {
+        stage_ = confirm_from_;
+        error_ = why;
+    }
+    return {};
+}
+
+TipFormActions TipFormFlow::owed_restore() const {
+    TipFormActions a;
+    if (ended_) {
+        return a;
+    }
+    a.apply_loaded = applied_ && !saved_;
+    if (forced_form_tip_ && !(saved_ && saved_form_tip_on_)) {
+        a.form_tip = 0;
+    }
+    return a;
+}
+
 TipFormActions TipFormFlow::confirmed(int loaded_slot) {
     if (ended_ || stage_ != TipFormStage::Confirm) {
         return {};
@@ -250,10 +270,9 @@ TipFormActions TipFormFlow::abandon() {
 }
 
 void TipFormFlow::restore_into(TipFormActions& a) {
-    if (applied_ && !saved_) {
-        a.apply_loaded = true;
-    }
-    if (forced_form_tip_ && !(saved_ && saved_form_tip_on_)) {
+    const TipFormActions owed = owed_restore();
+    a.apply_loaded = a.apply_loaded || owed.apply_loaded;
+    if (owed.form_tip == 0) {
         a.form_tip = 0;
     }
     applied_ = false;

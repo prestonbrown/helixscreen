@@ -4121,8 +4121,8 @@ translations:
   Pull: "Tirar"
   Pull now: "Tire ahora"
   Pull the filament out of the toolhead by hand, then load again.: Saca a mano el filamento del cabezal y vuelve a cargar.
-  ? Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off before the next pass.
-  : 'Saque el filamento de la unidad si aún no está fuera y mire su extremo. Corte el extremo formado antes de la siguiente pasada.'
+  ? Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass.
+  : 'Saque el filamento de la unidad si aún no está fuera y mire su extremo. Corte el extremo formado y vuelva a meter el filamento en su carril para que la unidad lo cargue para la siguiente pasada.'
   Pulled: "Extraído"
   ? "Pulling the filament back from the toolhead never cleared the Box's buffer sensor: the filament was not cut through, its tip swelled, or it tangled."
   : 'Al retirar el filamento del cabezal nunca se liberó el sensor del búfer de la Caja: el filamento no se cortó del todo, su punta se hinchó o se enredó.'
@@ -4151,6 +4151,7 @@ translations:
   : Empuja el filamento en {} hasta que el alimentador lo agarre, corta su extremo limpio y comprueba que el sensor de la ranura no esté atascado, e inténtalo de nuevo.
   Put the build plate back on the bed.: 'Vuelve a colocar la placa de impresión en la cama.'
   Put the build plate back on, aligned, then retry.: 'Vuelve a colocar la placa de impresión alineada y reintenta.'
+  Put the strand back into its lane so the unit loads it, then run the pass.: 'Vuelva a meter el filamento en su carril para que la unidad lo cargue y luego ejecute la pasada.'
   QGL: QGL
   'QGL failed: {}': 'Error en QGL: {}'
   QGL may still be running — response timed out: QGL puede seguir en curso — tiempo de espera agotado

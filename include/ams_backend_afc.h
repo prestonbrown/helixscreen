@@ -233,6 +233,11 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     [[nodiscard]] bool tip_forming_cutter_on() const override;
     [[nodiscard]] bool tip_forming_enabled() const override;
     [[nodiscard]] helix::tip::TipFormValues tip_forming_values() const override;
+    [[nodiscard]] bool tip_forming_enabled_in_config() const override;
+    void refresh_tip_forming(std::function<void()> done) override;
+    /// Klipper reads ready: its config may have changed, and whatever the screen
+    /// switched at runtime is gone with a restart.
+    void on_klippy_ready() override;
     [[nodiscard]] std::string tip_forming_system_name() const override;
     [[nodiscard]] std::string tip_forming_config_file() const override;
     void apply_tip_forming(const helix::tip::TipFormValues& v, Done done) override;
@@ -1042,7 +1047,8 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
      * Costs one query of the whole resolved config at startup; the same query
      * the bed-mesh and screws-tilt panels already make on demand.
      */
-    void query_afc_configfile_topology();
+    /// @param on_done runs on the main thread once the answer is applied, or failed.
+    void query_afc_configfile_topology(std::function<void()> on_done = nullptr);
 
     /**
      * @brief Klipper extruder object name for an AFC_extruder section name.

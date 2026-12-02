@@ -4097,8 +4097,8 @@ translations:
   Pull: Pull
   Pull now: Pull now
   Pull the filament out of the toolhead by hand, then load again.: Pull the filament out of the toolhead by hand, then load again.
-  ? Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off before the next pass.
-  : Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off before the next pass.
+  ? Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass.
+  : Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass.
   Pulled: Pulled
   ? "Pulling the filament back from the toolhead never cleared the Box's buffer sensor: the filament was not cut through, its tip swelled, or it tangled."
   : "Pulling the filament back from the toolhead never cleared the Box's buffer sensor: the filament was not cut through, its tip swelled, or it tangled."
@@ -4126,6 +4126,7 @@ translations:
   : Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   Put the build plate back on the bed.: Put the build plate back on the bed.
   Put the build plate back on, aligned, then retry.: Put the build plate back on, aligned, then retry.
+  Put the strand back into its lane so the unit loads it, then run the pass.: Put the strand back into its lane so the unit loads it, then run the pass.
   QGL: QGL
   'QGL failed: {}': 'QGL failed: {}'
   QGL may still be running — response timed out: QGL may still be running — response timed out

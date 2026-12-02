@@ -4037,7 +4037,7 @@
   <translation tag="Pull" ru="Вытянуть"/>
   <translation tag="Pull now" ru="Тяните сейчас"/>
   <translation tag="Pull the filament out of the toolhead by hand, then load again." ru="Вручную вытяните филамент из печатающей головки, затем загрузите снова."/>
-  <translation tag="Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off before the next pass." ru="Вытащите пруток из блока, если он ещё не вышел, и осмотрите его конец. Перед следующим проходом отрежьте сформированный конец."/>
+  <translation tag="Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass." ru="Вытащите пруток из блока, если он ещё не вышел, и осмотрите его конец. Отрежьте сформированный конец и вставьте пруток обратно в канал, чтобы блок загрузил его для следующего прохода."/>
   <translation tag="Pulled" ru="Вытянуто"/>
   <translation tag="Pulling the filament back from the toolhead never cleared the Box&apos;s buffer sensor: the filament was not cut through, its tip swelled, or it tangled." ru="Обратная протяжка филамента из печатающей головки так и не освободила датчик буфера Бокса: филамент не обрезан до конца, его кончик разбух или он запутался."/>
   <translation tag="Pulling the filament back into the Box did not clear the slot&apos;s sensor: a tangled spool, or stuck or snapped filament." ru="Обратная протяжка филамента в Бокс не освободила датчик слота: катушка запутана, филамент застрял или оборвался."/>
@@ -4064,6 +4064,7 @@
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." ru="Протолкните филамент в {}, пока фидер его не захватит, ровно обрежьте его конец и убедитесь, что датчик слота не залип, затем попробуйте снова."/>
   <translation tag="Put the build plate back on the bed." ru="Установите печатную пластину обратно на стол."/>
   <translation tag="Put the build plate back on, aligned, then retry." ru="Установите печатную пластину на место ровно, затем повторите."/>
+  <translation tag="Put the strand back into its lane so the unit loads it, then run the pass." ru="Вставьте пруток обратно в канал, чтобы блок его загрузил, затем запустите проход."/>
   <translation tag="QGL" ru="QGL"/>
   <translation tag="QGL failed: {}" ru="Ошибка QGL: {}"/>
   <translation tag="QGL may still be running — response timed out" ru="QGL может ещё выполняться — время ожидания истекло"/>

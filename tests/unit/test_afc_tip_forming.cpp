@@ -51,6 +51,32 @@ class TipBackend : public AmsBackendAfcTestHelper {
 
 tip::TipFormValues tuned();
 
+/// Answers the configfile query from settings the test changes between restarts.
+class SettingsClient : public MoonrakerClientMock {
+  public:
+    using MoonrakerClientMock::MoonrakerClientMock;
+    nlohmann::json response;
+    int queries = 0;
+
+    helix::RequestId send_jsonrpc(
+        const std::string& method, const nlohmann::json& params,
+        helix::SharedCallback<void(const nlohmann::json&)> success_cb,
+        helix::SharedCallback<void(const MoonrakerError&)> error_cb, uint32_t timeout_ms = 0,
+        bool silent = false,
+        std::optional<helix::rpc_error_policy::CallerIntent> intent = std::nullopt) override {
+        if (method == "printer.objects.query" && params.contains("objects") &&
+            params["objects"].contains("configfile")) {
+            ++queries;
+            if (success_cb) {
+                success_cb(response);
+            }
+            return 0;
+        }
+        return MoonrakerClientMock::send_jsonrpc(method, params, std::move(success_cb),
+                                                 std::move(error_cb), timeout_ms, silent, intent);
+    }
+};
+
 /// A backend whose AFC.cfg lives in a mock config root, so a save reads and writes it.
 class SaveFixture : public LVGLTestFixture {
   public:
@@ -258,4 +284,46 @@ TEST_CASE_METHOD(SaveFixture, "AFC with no tip forming section in AFC.cfg names 
     CHECK_FALSE(answer.first);
     CHECK(answer.second.find("[AFC_form_tip]") != std::string::npos);
     CHECK(answer.second.find("cooling_moves: 8") != std::string::npos);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "AFC reads its config again on READY and forgets runtime switches",
+                 "[afc_tip_forming]") {
+    SettingsClient client(MoonrakerClientMock::PrinterType::VORON_24);
+    TipBackend b(nullptr, &client);
+    client.response = settings_response("AFC", true, false, /*form_tip=*/false);
+    b.on_klippy_ready();
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    auto* tf = b.as<ITipForming>();
+    REQUIRE(tf->tip_forming_unavailable_reason().empty());
+    tf->set_tip_forming_enabled(true, nullptr); // the tune switched it on
+    CHECK(tf->tip_forming_enabled());
+
+    // Klipper restarts on a config the user changed meanwhile.
+    client.response = settings_response("AFC", true, false, /*form_tip=*/false);
+    client.response["result"]["status"]["configfile"]["settings"]["afc_form_tip"]["cooling_moves"] =
+        6;
+    b.on_klipper_restarted();
+    b.on_klippy_ready();
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(client.queries == 2);
+    CHECK(tf->tip_forming_values().cooling_moves == 6);
+    CHECK_FALSE(tf->tip_forming_enabled()); // the runtime switch did not survive
+}
+
+TEST_CASE_METHOD(SaveFixture, "AFC writes a tested value the file holds differently",
+                 "[afc_tip_forming]") {
+    // Klipper read 4 at connect; the file says 6 now; the pass ran 4.
+    std::string file = kAfcCfg;
+    file.replace(file.find("cooling_moves: 4"), std::string("cooling_moves: 4").size(),
+                 "cooling_moves: 6");
+    api->transfers_mock().set_config_files({{"AFC/AFC.cfg", file}});
+    tip::TipFormValues v = tuned();
+    v.cooling_moves = 4;
+    bool ok = false;
+    backend->as<ITipForming>()->save_tip_forming(v, false,
+                                                 [&ok](bool o, const std::string&) { ok = o; });
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(ok);
+    CHECK(written().find("cooling_moves: 4") != std::string::npos);
 }

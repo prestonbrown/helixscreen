@@ -3977,7 +3977,7 @@
   <translation tag="Pull" en="Pull"/>
   <translation tag="Pull now" en="Pull now"/>
   <translation tag="Pull the filament out of the toolhead by hand, then load again." en="Pull the filament out of the toolhead by hand, then load again."/>
-  <translation tag="Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off before the next pass." en="Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off before the next pass."/>
+  <translation tag="Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass." en="Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass."/>
   <translation tag="Pulled" en="Pulled"/>
   <translation tag="Pulling the filament back from the toolhead never cleared the Box&apos;s buffer sensor: the filament was not cut through, its tip swelled, or it tangled." en="Pulling the filament back from the toolhead never cleared the Box&apos;s buffer sensor: the filament was not cut through, its tip swelled, or it tangled."/>
   <translation tag="Pulling the filament back into the Box did not clear the slot&apos;s sensor: a tangled spool, or stuck or snapped filament." en="Pulling the filament back into the Box did not clear the slot&apos;s sensor: a tangled spool, or stuck or snapped filament."/>
@@ -4004,6 +4004,7 @@
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." en="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again."/>
   <translation tag="Put the build plate back on the bed." en="Put the build plate back on the bed."/>
   <translation tag="Put the build plate back on, aligned, then retry." en="Put the build plate back on, aligned, then retry."/>
+  <translation tag="Put the strand back into its lane so the unit loads it, then run the pass." en="Put the strand back into its lane so the unit loads it, then run the pass."/>
   <translation tag="QGL" en="QGL"/>
   <translation tag="QGL failed: {}" en="QGL failed: {}"/>
   <translation tag="QGL may still be running — response timed out" en="QGL may still be running — response timed out"/>

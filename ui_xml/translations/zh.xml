@@ -3977,7 +3977,7 @@
   <translation tag="Pull" zh="拉出"/>
   <translation tag="Pull now" zh="立即拉出"/>
   <translation tag="Pull the filament out of the toolhead by hand, then load again." zh="请手动将耗材从工具头中拉出，然后重新加载。"/>
-  <translation tag="Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off before the next pass." zh="如果耗材尚未出来，请将其从单元中拉出并查看末端。下一轮之前请剪掉成型的末端。"/>
+  <translation tag="Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass." zh="如果耗材尚未出来，请将其从单元中拉出并查看末端。剪掉成型的末端，然后把耗材放回耗材通道，让单元为下一轮加载它。"/>
   <translation tag="Pulled" zh="已拉出"/>
   <translation tag="Pulling the filament back from the toolhead never cleared the Box&apos;s buffer sensor: the filament was not cut through, its tip swelled, or it tangled." zh="从工具头回抽耗材时始终未让料盒的缓冲器传感器复位：耗材未被切断、料头膨胀，或耗材缠绕。"/>
   <translation tag="Pulling the filament back into the Box did not clear the slot&apos;s sensor: a tangled spool, or stuck or snapped filament." zh="将耗材回抽到料盒后槽位传感器仍未复位：料盘缠绕，或耗材卡住或断裂。"/>
@@ -4004,6 +4004,7 @@
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." zh="请将耗材推入 {} 直到送料器夹住它，将末端剪平，并检查槽位传感器没有卡住，然后重试。"/>
   <translation tag="Put the build plate back on the bed." zh="请将打印板放回热床。"/>
   <translation tag="Put the build plate back on, aligned, then retry." zh="请将打印板对准放回，然后重试。"/>
+  <translation tag="Put the strand back into its lane so the unit loads it, then run the pass." zh="把耗材放回耗材通道让单元加载，然后运行本轮。"/>
   <translation tag="QGL" zh="QGL"/>
   <translation tag="QGL failed: {}" zh="QGL 失败: {}"/>
   <translation tag="QGL may still be running — response timed out" zh="QGL 可能仍在运行 — 响应超时"/>

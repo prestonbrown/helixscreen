@@ -49,6 +49,8 @@ class TipFormRunner {
     /// answers, before the step counts as failed.
     static constexpr uint32_t kSettleTimeoutMs = 60000;
     static constexpr uint32_t kSettlePollMs = 250;
+    /// After a reconnect, how long before an owed restore is read and sent.
+    static constexpr uint32_t kOwedSettleMs = 5000;
 
     explicit TipFormRunner(PrinterState& state);
     ~TipFormRunner(); ///< ends a live tune with its cleanup sent
@@ -91,6 +93,11 @@ class TipFormRunner {
         return suggested_;
     }
 
+    /// A link drop left the tune's changes to put back once the printer answers again.
+    [[nodiscard]] bool owes_restore() const {
+        return owed_.has_value();
+    }
+
     /// The filament system to tune instead of the app's: tests only.
     void set_backend_for_test(AmsBackend* backend) {
         backend_override_ = backend;
@@ -117,6 +124,13 @@ class TipFormRunner {
     void stop_waiting_on_step();
     /// Drop the flow with its timer and any answer still on its way.
     void reset_flow();
+    /// A link drop leaves what the tune changed live: owe its undoing to the reconnect.
+    void owe(const tip::TipFormActions& owed);
+    void drop_owed();
+    void on_owed_link();
+    void settle_owed();
+    void send_owed();
+    void cancel_owed_timer();
     void own_heat();
     void refresh_setup();
     void publish();
@@ -152,6 +166,16 @@ class TipFormRunner {
 
     ObserverGuard lifecycle_observer_;
     ObserverGuard klippy_observer_;
+    ObserverGuard connection_observer_;
+    /// What a link drop left to put back; outlives the flow until it is sent.
+    struct OwedRestore {
+        bool values;
+        bool form_tip_off;
+    };
+    std::optional<OwedRestore> owed_;
+    ObserverGuard owed_conn_observer_;
+    ObserverGuard owed_klippy_observer_;
+    lv_timer_t* owed_timer_ = nullptr;
     AsyncLifetimeGuard lifetime_;
 
     SubjectManager subjects_;

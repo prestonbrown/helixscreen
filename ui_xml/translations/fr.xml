@@ -3983,7 +3983,7 @@
   <translation tag="Pull" fr="Tirer"/>
   <translation tag="Pull now" fr="Tirez maintenant"/>
   <translation tag="Pull the filament out of the toolhead by hand, then load again." fr="Retirez le filament de la tête d&apos;outil à la main, puis relancez le chargement."/>
-  <translation tag="Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off before the next pass." fr="Sortez le brin de l&apos;unité s&apos;il n&apos;est pas déjà sorti, et regardez son extrémité. Coupez l&apos;extrémité formée avant le prochain passage."/>
+  <translation tag="Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass." fr="Sortez le brin de l&apos;unité s&apos;il n&apos;est pas déjà sorti, et regardez son extrémité. Coupez l&apos;extrémité formée, puis remettez le brin dans sa voie pour que l&apos;unité le charge pour le prochain passage."/>
   <translation tag="Pulled" fr="Tiré"/>
   <translation tag="Pulling the filament back from the toolhead never cleared the Box&apos;s buffer sensor: the filament was not cut through, its tip swelled, or it tangled." fr="Le retrait du filament depuis la tête d&apos;outil n&apos;a jamais libéré le capteur du tampon de la Box : le filament n&apos;a pas été coupé net, sa pointe a gonflé, ou il s&apos;est emmêlé."/>
   <translation tag="Pulling the filament back into the Box did not clear the slot&apos;s sensor: a tangled spool, or stuck or snapped filament." fr="Le retour du filament dans la Box n&apos;a pas libéré le capteur du slot : une bobine emmêlée, ou un filament coincé ou cassé."/>
@@ -4010,6 +4010,7 @@
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." fr="Poussez le filament dans {} jusqu&apos;à ce que l&apos;alimentateur le saisisse, coupez son extrémité proprement et vérifiez que le capteur du slot n&apos;est pas bloqué, puis réessayez."/>
   <translation tag="Put the build plate back on the bed." fr="Remettez la plaque d&apos;impression sur le plateau."/>
   <translation tag="Put the build plate back on, aligned, then retry." fr="Remettez la plaque d&apos;impression bien alignée, puis réessayez."/>
+  <translation tag="Put the strand back into its lane so the unit loads it, then run the pass." fr="Remettez le brin dans sa voie pour que l&apos;unité le charge, puis lancez le passage."/>
   <translation tag="QGL" fr="QGL"/>
   <translation tag="QGL failed: {}" fr="Échec du QGL : {}"/>
   <translation tag="QGL may still be running — response timed out" fr="QGL peut-être encore en cours — délai dépassé"/>

@@ -3977,7 +3977,7 @@
   <translation tag="Pull" it="Tira"/>
   <translation tag="Pull now" it="Tirare ora"/>
   <translation tag="Pull the filament out of the toolhead by hand, then load again." it="Estrai a mano il filamento dalla testina, poi carica di nuovo."/>
-  <translation tag="Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off before the next pass." it="Estrai il filo dall&apos;unità se non è già fuori e guarda la sua estremità. Taglia l&apos;estremità formata prima del prossimo passaggio."/>
+  <translation tag="Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass." it="Estrai il filo dall&apos;unità se non è già fuori e guarda la sua estremità. Taglia l&apos;estremità formata, poi rimetti il filo nella sua corsia perché l&apos;unità lo carichi per il prossimo passaggio."/>
   <translation tag="Pulled" it="Tirato"/>
   <translation tag="Pulling the filament back from the toolhead never cleared the Box&apos;s buffer sensor: the filament was not cut through, its tip swelled, or it tangled." it="Ritirare il filamento dalla testina non ha mai liberato il sensore del buffer del Box: il filamento non è stato tagliato del tutto, la sua punta si è ingrossata oppure si è aggrovigliato."/>
   <translation tag="Pulling the filament back into the Box did not clear the slot&apos;s sensor: a tangled spool, or stuck or snapped filament." it="Ritirare il filamento nel Box non ha liberato il sensore dello slot: una bobina aggrovigliata, oppure filamento bloccato o spezzato."/>
@@ -4004,6 +4004,7 @@
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." it="Spingi il filamento in {} finché l&apos;alimentatore non lo afferra, taglia la punta in modo netto e verifica che il sensore dello slot non sia bloccato, poi riprova."/>
   <translation tag="Put the build plate back on the bed." it="Rimetti il piano di stampa sul letto."/>
   <translation tag="Put the build plate back on, aligned, then retry." it="Rimetti il piano di stampa, allineato, poi riprova."/>
+  <translation tag="Put the strand back into its lane so the unit loads it, then run the pass." it="Rimetti il filo nella sua corsia perché l&apos;unità lo carichi, poi avvia il passaggio."/>
   <translation tag="QGL" it="QGL"/>
   <translation tag="QGL failed: {}" it="QGL fallito: {}"/>
   <translation tag="QGL may still be running — response timed out" it="QGL potrebbe essere ancora in corso — tempo scaduto"/>

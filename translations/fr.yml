@@ -4133,8 +4133,8 @@ translations:
   Pull: "Tirer"
   Pull now: "Tirez maintenant"
   Pull the filament out of the toolhead by hand, then load again.: Retirez le filament de la tête d'outil à la main, puis relancez le chargement.
-  ? Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off before the next pass.
-  : 'Sortez le brin de l''unité s''il n''est pas déjà sorti, et regardez son extrémité. Coupez l''extrémité formée avant le prochain passage.'
+  ? Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass.
+  : 'Sortez le brin de l''unité s''il n''est pas déjà sorti, et regardez son extrémité. Coupez l''extrémité formée, puis remettez le brin dans sa voie pour que l''unité le charge pour le prochain passage.'
   Pulled: "Tiré"
   ? "Pulling the filament back from the toolhead never cleared the Box's buffer sensor: the filament was not cut through, its tip swelled, or it tangled."
   : "Le retrait du filament depuis la tête d'outil n'a jamais libéré le capteur du tampon de la Box : le filament n'a pas été coupé net, sa pointe a gonflé, ou il s'est emmêlé."
@@ -4163,6 +4163,7 @@ translations:
   : Poussez le filament dans {} jusqu'à ce que l'alimentateur le saisisse, coupez son extrémité proprement et vérifiez que le capteur du slot n'est pas bloqué, puis réessayez.
   Put the build plate back on the bed.: 'Remettez la plaque d''impression sur le plateau.'
   Put the build plate back on, aligned, then retry.: 'Remettez la plaque d''impression bien alignée, puis réessayez.'
+  Put the strand back into its lane so the unit loads it, then run the pass.: 'Remettez le brin dans sa voie pour que l''unité le charge, puis lancez le passage.'
   QGL: QGL
   'QGL failed: {}': 'Échec du QGL : {}'
   QGL may still be running — response timed out: QGL peut-être encore en cours — délai dépassé

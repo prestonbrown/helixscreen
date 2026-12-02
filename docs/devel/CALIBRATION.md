@@ -765,7 +765,8 @@ pulls and 8 strokes: for a TZ V6 2.0 with PLA at 220 °C that is the V0's tuned
 the toolhead, the heat, load, form and unload, eject), then the lane operations through
 `ITipForming::run_tip_forming_step()`. The trial values go to the firmware just before
 the load, with `form_tip` switched on for every pass while it was off (a firmware restart
-puts it back off). A refused `SET_TIP_FORMING` or `AFC_TOGGLE_MACRO` stops the pass. A step counts done
+puts it back off). A refused `SET_TIP_FORMING` or `AFC_TOGGLE_MACRO` stops the pass. A confirm the printer is no longer ready for goes back with
+the reason on screen; on a later pass that is usually the strand not back in its lane. A step counts done
 once the firmware answers and the toolhead shows the lane in (or out), within
 `TipFormRunner::kSettleTimeoutMs`.
 
@@ -780,7 +781,7 @@ once the firmware answers and the toolhead shows the lane in (or out), within
 
 **Save** writes the values the pass ran, and asks first ("Tip forming is off. Turn it on
 too?") when `form_tip` is off. It sends them with `SET_TIP_FORMING` too, and reads AFC.cfg
-fresh before editing it, so edits made in a web editor since connect stay and nothing else
+fresh before editing it, writing each value that differs from what the file holds now, so edits made in a web editor since connect stay and nothing else
 the screen holds unsaved goes with it; a failed save leaves nothing staged. With no
 `[AFC_form_tip]` section in AFC.cfg the save fails with the lines to add by hand. AFC is
 tunable only with `form_tip_cmd: AFC`: left out, the option reads None. `tool_cut` and
@@ -791,7 +792,11 @@ cutter.
 everything Start did again; the runner looks once more right before each lane operation.
 A print starting at any point of a live tune puts the firmware's own values and
 `form_tip` back at once and stops a pass under way (`TipFormFlow::interrupted()`); Klipper
-going away stops it with nothing to send back. Every ending but Saved puts them back
+restarting stops it with nothing to send back. A dropped link stops it too and owes the
+restore to the reconnect: once the printer answers again, after
+`TipFormRunner::kOwedSettleMs`, the runner reads the firmware's values again and sends
+them, and the configured `form_tip`, once. `AmsBackendAfc::on_klippy_ready()` reads the
+config again on every READY and forgets any runtime `form_tip` switch. Every ending but Saved puts them back
 too (`TipFormFlow::exit_actions()`); leaving mid-operation or mid-save waits for that to
 answer first, and only a save that lands is recorded. The nozzle is turned off at the end only when it was off at the start.
 

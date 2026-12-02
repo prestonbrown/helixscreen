@@ -102,6 +102,29 @@ std::string was_text(const tip::TipFormValues& v, int row) {
     return row_text(v, row);
 }
 
+/// Why a pass cannot run now, for a screen that has no refusal line of its own.
+std::string refusal_text(tip::TipFormRefusal refusal, ITipForming* tf) {
+    switch (refusal) {
+    case tip::TipFormRefusal::JobHoldsMachine:
+        return lv_tr("A print holds the printer.");
+    case tip::TipFormRefusal::NotReady:
+        return lv_tr("The printer is not ready.");
+    case tip::TipFormRefusal::NoTipForming:
+        return tf ? tf->tip_forming_unavailable_reason()
+                  : std::string(lv_tr("This filament system has no tip forming to tune"));
+    case tip::TipFormRefusal::CutterInUse:
+        return lv_tr("Unloads cut the filament, so no formed tip comes out to tune.");
+    case tip::TipFormRefusal::NoLane:
+        return lv_tr("Put the strand back into its lane so the unit loads it, then run the "
+                     "pass.");
+    case tip::TipFormRefusal::SystemBusy:
+        return lv_tr("The filament system is busy. Try again when it is idle.");
+    case tip::TipFormRefusal::Ok:
+        break;
+    }
+    return {};
+}
+
 int row_of(tip::TipKey key) {
     switch (key) {
     case tip::TipKey::RammingVolume:
@@ -174,6 +197,9 @@ TipFormRunner::~TipFormRunner() {
         apply(flow_->abandon());
     }
     cancel_settle_timer();
+    cancel_owed_timer();
+    owed_conn_observer_.reset();
+    owed_klippy_observer_.reset();
     watch(false);
     holds_.release();
     lifetime_.invalidate();
@@ -191,6 +217,10 @@ void TipFormRunner::before_disconnect() {
     }
     cancel_settle_timer();
     watch(false);
+    if (owed_) {
+        spdlog::warn("{} Leaving this printer with tip forming still owed back", kLogTag);
+    }
+    drop_owed();
     heat_.before_disconnect();
 }
 
@@ -515,7 +545,7 @@ void TipFormRunner::confirm() {
     if (refusal != tip::TipFormRefusal::Ok) {
         spdlog::info("{} Confirm refused ({})", kLogTag, static_cast<int>(refusal));
         lv_subject_set_int(&refusal_, static_cast<int>(refusal));
-        apply(flow_->back());
+        apply(flow_->refused(refusal_text(refusal, control())));
         publish();
         return;
     }
@@ -750,6 +780,7 @@ void TipFormRunner::cancel_settle_timer() {
 void TipFormRunner::watch(bool on) {
     lifecycle_observer_.reset();
     klippy_observer_.reset();
+    connection_observer_.reset();
     if (!on) {
         return;
     }
@@ -759,6 +790,9 @@ void TipFormRunner::watch(bool on) {
         [](TipFormRunner* self, int) { self->on_printer_state(); }, life);
     klippy_observer_ = observe<int>(
         state_.network_state().get_klippy_state_subject(), this,
+        [](TipFormRunner* self, int) { self->on_printer_state(); }, life);
+    connection_observer_ = observe<int>(
+        state_.network_state().get_printer_connection_state_subject(), this,
         [](TipFormRunner* self, int) { self->on_printer_state(); }, life);
 }
 
@@ -773,17 +807,123 @@ void TipFormRunner::on_printer_state() {
     if (!flow_ || flow_->ended()) {
         return;
     }
+    constexpr int kPrinterConnected = 2;
+    auto& net = state_.network_state();
+    const bool connected =
+        lv_subject_get_int(net.get_printer_connection_state_subject()) == kPrinterConnected;
     if (job_holds_machine(state_.print_state().get_print_lifecycle())) {
         stop_waiting_on_step();
         apply(flow_->interrupted(lv_tr("A print started")));
         publish();
-    } else if (!printer_reachable(state_)) {
-        // A restart has put the firmware's own values back, and nothing can be sent.
+    } else if (!connected) {
+        // Klipper may still run the trial values: owe their undoing to the reconnect.
+        owe(flow_->owed_restore());
+        stop_waiting_on_step();
+        apply(flow_->interrupted(lv_tr("The printer stopped answering"),
+                                 /*firmware_restarted=*/true));
+        publish();
+    } else if (lv_subject_get_int(net.get_klippy_state_subject()) !=
+               static_cast<int>(KlippyState::READY)) {
+        // A restart has put the firmware's own values back, and nothing can be sent. An
+        // owed restore stays: sending it again after READY is harmless.
         stop_waiting_on_step();
         apply(flow_->interrupted(lv_tr("The printer stopped answering"),
                                  /*firmware_restarted=*/true));
         publish();
     }
+}
+
+void TipFormRunner::owe(const tip::TipFormActions& owed) {
+    if (!owed.apply_loaded && owed.form_tip != 0) {
+        return;
+    }
+    if (!owed_) {
+        owed_ = OwedRestore{false, false};
+    }
+    owed_->values = owed_->values || owed.apply_loaded;
+    owed_->form_tip_off = owed_->form_tip_off || owed.form_tip == 0;
+    spdlog::info("{} Link lost: owing tip forming back (values {}, form_tip {})", kLogTag,
+                 owed_->values, owed_->form_tip_off);
+    const SubjectLifetime life = state_.get_subjects_lifetime();
+    auto& net = state_.network_state();
+    owed_conn_observer_ = observe<int>(
+        net.get_printer_connection_state_subject(), this,
+        [](TipFormRunner* self, int) { self->on_owed_link(); }, life);
+    owed_klippy_observer_ = observe<int>(
+        net.get_klippy_state_subject(), this,
+        [](TipFormRunner* self, int) { self->on_owed_link(); }, life);
+}
+
+void TipFormRunner::drop_owed() {
+    owed_.reset();
+    cancel_owed_timer();
+    owed_conn_observer_.reset();
+    owed_klippy_observer_.reset();
+}
+
+void TipFormRunner::cancel_owed_timer() {
+    lv_timer_cancel_safe(owed_timer_);
+    owed_timer_ = nullptr;
+}
+
+void TipFormRunner::on_owed_link() {
+    if (!owed_) {
+        return;
+    }
+    if (!printer_reachable(state_)) {
+        cancel_owed_timer();
+        return;
+    }
+    if (owed_timer_) {
+        return;
+    }
+    // The first status after a reconnect lands within this; then the values are read
+    // again before anything is sent.
+    // TIMER_DTOR_OK: cancelled in the destructor through cancel_owed_timer().
+    owed_timer_ = lv_timer_create(
+        [](lv_timer_t* t) {
+            auto* self = static_cast<TipFormRunner*>(lv_timer_get_user_data(t));
+            self->cancel_owed_timer();
+            self->settle_owed();
+        },
+        kOwedSettleMs, this);
+    lv_timer_set_repeat_count(owed_timer_, 1);
+}
+
+void TipFormRunner::settle_owed() {
+    ITipForming* tf = control();
+    if (!owed_ || !printer_reachable(state_)) {
+        return;
+    }
+    if (!tf) {
+        drop_owed();
+        return;
+    }
+    auto tok = lifetime_.token();
+    tf->refresh_tip_forming(
+        [this, tok]() { tok.defer("TipFormRunner::owed_refreshed", [this]() { send_owed(); }); });
+}
+
+void TipFormRunner::send_owed() {
+    ITipForming* tf = control();
+    if (!owed_ || !tf || !printer_reachable(state_)) {
+        return;
+    }
+    auto log_only = [](bool ok, const std::string& error) {
+        if (!ok) {
+            spdlog::warn("{} Putting tip forming back after the reconnect was refused: {}", kLogTag,
+                         error);
+        }
+    };
+    spdlog::info("{} Reconnected: putting tip forming back", kLogTag);
+    // The firmware's values as read just now, not as the tune started with them.
+    if (owed_->values) {
+        tf->apply_tip_forming(tf->tip_forming_values(), log_only);
+    }
+    if (owed_->form_tip_off) {
+        tf->set_tip_forming_enabled(tf->tip_forming_enabled_in_config(), log_only);
+    }
+    drop_owed();
 }
 
 void TipFormRunner::command_refused(uint32_t gen, const std::string& error) {

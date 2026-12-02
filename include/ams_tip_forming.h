@@ -31,6 +31,12 @@ class ITipForming {
     [[nodiscard]] virtual bool tip_forming_cutter_on() const = 0;
     /// Whether unloads form a tip now.
     [[nodiscard]] virtual bool tip_forming_enabled() const = 0;
+    /// Whether the firmware's config turns tip forming on, whatever the screen
+    /// switched at runtime since.
+    [[nodiscard]] virtual bool tip_forming_enabled_in_config() const = 0;
+    /// Reads the firmware's values and switches again; @p done runs on the main thread
+    /// once they are in, or once reading them failed.
+    virtual void refresh_tip_forming(std::function<void()> done) = 0;
     /// The values the firmware started with, as far as the screen knows.
     [[nodiscard]] virtual tip::TipFormValues tip_forming_values() const = 0;
     /// The system's name as the user knows it ("AFC").

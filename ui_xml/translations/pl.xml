@@ -4037,7 +4037,7 @@
   <translation tag="Pull" pl="Wyciągnij"/>
   <translation tag="Pull now" pl="Wyciągnij teraz"/>
   <translation tag="Pull the filament out of the toolhead by hand, then load again." pl="Wyciągnij filament z głowicy ręcznie, potem załaduj ponownie."/>
-  <translation tag="Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off before the next pass." pl="Wyciągnij filament z modułu, jeśli jeszcze nie wyszedł, i obejrzyj jego koniec. Przed następnym przebiegiem odetnij uformowany koniec."/>
+  <translation tag="Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass." pl="Wyciągnij filament z modułu, jeśli jeszcze nie wyszedł, i obejrzyj jego koniec. Odetnij uformowany koniec, a potem włóż filament z powrotem do toru, aby moduł załadował go na następny przebieg."/>
   <translation tag="Pulled" pl="Wyciągnięto"/>
   <translation tag="Pulling the filament back from the toolhead never cleared the Box&apos;s buffer sensor: the filament was not cut through, its tip swelled, or it tangled." pl="Cofanie filamentu z głowicy nie zwolniło czujnika bufora Boxa: filament nie został przecięty, jego końcówka spuchła albo się splątał."/>
   <translation tag="Pulling the filament back into the Box did not clear the slot&apos;s sensor: a tangled spool, or stuck or snapped filament." pl="Cofanie filamentu do Boxa nie zwolniło czujnika slotu: splątana szpula albo zablokowany lub pęknięty filament."/>
@@ -4064,6 +4064,7 @@
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." pl="Wsuń filament do {}, aż podajnik go chwyci, utnij koniec równo i sprawdź, czy czujnik slotu się nie zaciął, potem spróbuj ponownie."/>
   <translation tag="Put the build plate back on the bed." pl="Załóż z powrotem płytę roboczą na stół."/>
   <translation tag="Put the build plate back on, aligned, then retry." pl="Załóż z powrotem płytę roboczą, wyrównaną, potem ponów."/>
+  <translation tag="Put the strand back into its lane so the unit loads it, then run the pass." pl="Włóż filament z powrotem do toru, aby moduł go załadował, a potem uruchom przebieg."/>
   <translation tag="QGL" pl="QGL"/>
   <translation tag="QGL failed: {}" pl="QGL nieudane: {}"/>
   <translation tag="QGL may still be running — response timed out" pl="QGL może nadal trwać — przekroczono czas odpowiedzi"/>

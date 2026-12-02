@@ -69,6 +69,13 @@ class RecordingTipBackend : public helix::AmsBackendMock, public ITipForming {
     helix::tip::TipFormValues tip_forming_values() const override {
         return helix::tip::TipFormValues{};
     }
+    bool tip_forming_enabled_in_config() const override {
+        return false;
+    }
+    void refresh_tip_forming(std::function<void()> done) override {
+        log.push_back("refresh");
+        done();
+    }
     std::string tip_forming_system_name() const override {
         return "AFC";
     }
@@ -105,6 +112,9 @@ class RecordingTipBackend : public helix::AmsBackendMock, public ITipForming {
                 loaded = pending_slot;
             } else if (pending_step == Step::Unload) {
                 loaded = -1;
+            } else {
+                // AFC's LANE_UNLOAD leaves the lane empty until the strand goes back in.
+                force_slot_status(pending_slot, helix::SlotStatus::EMPTY);
             }
         }
         Done d = std::move(pending);
@@ -307,4 +317,47 @@ TEST_CASE_METHOD(TipRunnerFixture, "saving after a clean tip asks the system to 
     CHECK(backend.log.back() == "save with form_tip");
     runner->leave();
     CHECK(backend.log.back() == "save with form_tip"); // nothing put back
+}
+
+TEST_CASE_METHOD(TipRunnerFixture, "a second pass waits for the strand back in its lane",
+                 "[tip_forming_runner]") {
+    run_to_first_step();
+    backend.finish();
+    backend.finish();
+    backend.finish(); // ejected: the lane reads empty
+    runner->judge(TipShape::Blob);
+    runner->try_again();
+    const size_t sent = backend.log.size();
+    runner->confirm();
+    CHECK(runner->flow()->stage() == TipFormStage::Result);
+    CHECK_FALSE(runner->flow()->error().empty());
+    CHECK(backend.log.size() == sent);
+
+    backend.force_slot_status(0, helix::SlotStatus::AVAILABLE); // the strand is back
+    runner->try_again();
+    runner->confirm();
+    CHECK(runner->flow()->stage() == TipFormStage::Loading);
+    CHECK(runner->flow()->pass() == 2);
+}
+
+TEST_CASE_METHOD(TipRunnerFixture, "a dropped link owes the restore to the reconnect, sent once",
+                 "[tip_forming_runner]") {
+    run_to_first_step();
+    state.set_printer_connection_state(0, "Disconnected");
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(runner->flow()->stage() == TipFormStage::Failed);
+    CHECK(backend.log.back() == "load 0"); // nothing can reach the printer yet
+    CHECK(runner->owes_restore());
+    runner->leave(); // the owed restore outlives the tune
+    CHECK(runner->owes_restore());
+
+    state.set_printer_connection_state(2, "Connected");
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(backend.log.back() == "load 0"); // not before the settle
+    process_lvgl(TipFormRunner::kOwedSettleMs + 100);
+    CHECK(backend.log == std::vector<std::string>{"apply trial", "form_tip on", "load 0", "refresh",
+                                                  "apply loaded", "form_tip off"});
+    CHECK_FALSE(runner->owes_restore());
+    process_lvgl(TipFormRunner::kOwedSettleMs + 100);
+    CHECK(backend.log.size() == 6);
 }

@@ -4121,8 +4121,8 @@ translations:
   Pull: "Puxar"
   Pull now: "Puxe agora"
   Pull the filament out of the toolhead by hand, then load again.: Puxe o filamento para fora do cabeçote à mão e carregue novamente.
-  ? Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off before the next pass.
-  : 'Puxe o filamento para fora da unidade se ainda não saiu e olhe a ponta. Corte a ponta formada antes da próxima passagem.'
+  ? Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass.
+  : 'Puxe o filamento para fora da unidade se ainda não saiu e olhe a ponta. Corte a ponta formada e coloque o filamento de volta na lane para que a unidade o carregue para a próxima passagem.'
   Pulled: "Puxado"
   ? "Pulling the filament back from the toolhead never cleared the Box's buffer sensor: the filament was not cut through, its tip swelled, or it tangled."
   : 'Puxar o filamento de volta do cabeçote nunca liberou o sensor do buffer da Caixa: o filamento não foi cortado por completo, a ponta inchou ou ele embaraçou.'
@@ -4151,6 +4151,7 @@ translations:
   : Empurre o filamento em {} até o alimentador pegá-lo, corte a ponta reta e verifique se o sensor do slot não está preso, e tente novamente.
   Put the build plate back on the bed.: 'Recoloque a placa na mesa.'
   Put the build plate back on, aligned, then retry.: 'Recoloque a placa, alinhada, e tente novamente.'
+  Put the strand back into its lane so the unit loads it, then run the pass.: 'Coloque o filamento de volta na lane para que a unidade o carregue e então execute a passagem.'
   QGL: QGL
   'QGL failed: {}': 'Falha no QGL: {}'
   QGL may still be running — response timed out: QGL pode ainda estar em execução — tempo esgotado

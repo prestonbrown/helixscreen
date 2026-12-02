@@ -3977,7 +3977,7 @@
   <translation tag="Pull" de="Ziehen"/>
   <translation tag="Pull now" de="Jetzt ziehen"/>
   <translation tag="Pull the filament out of the toolhead by hand, then load again." de="Filament von Hand aus dem Werkzeugkopf ziehen, dann erneut laden."/>
-  <translation tag="Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off before the next pass." de="Ziehen Sie den Strang aus der Einheit, falls er noch nicht draußen ist, und sehen Sie sich das Ende an. Schneiden Sie das geformte Ende vor dem nächsten Durchgang ab."/>
+  <translation tag="Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass." de="Ziehen Sie den Strang aus der Einheit, falls er noch nicht draußen ist, und sehen Sie sich das Ende an. Schneiden Sie das geformte Ende ab und stecken Sie den Strang wieder in seine Spur, damit die Einheit ihn für den nächsten Durchgang lädt."/>
   <translation tag="Pulled" de="Gezogen"/>
   <translation tag="Pulling the filament back from the toolhead never cleared the Box&apos;s buffer sensor: the filament was not cut through, its tip swelled, or it tangled." de="Beim Zurückziehen des Filaments aus dem Werkzeugkopf wurde der Puffersensor der Box nie frei: Das Filament wurde nicht ganz durchgeschnitten, seine Spitze ist aufgequollen oder es hat sich verheddert."/>
   <translation tag="Pulling the filament back into the Box did not clear the slot&apos;s sensor: a tangled spool, or stuck or snapped filament." de="Beim Zurückziehen des Filaments in die Box wurde der Sensor des Slots nicht frei: eine verhedderte Spule oder festsitzendes oder gerissenes Filament."/>
@@ -4004,6 +4004,7 @@
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." de="Filament in {} schieben, bis die Zuführung es greift, das Ende sauber abschneiden und prüfen, ob der Sensor des Slots nicht klemmt, dann erneut versuchen."/>
   <translation tag="Put the build plate back on the bed." de="Druckplatte wieder auf das Bett legen."/>
   <translation tag="Put the build plate back on, aligned, then retry." de="Druckplatte ausgerichtet wieder auflegen, dann erneut versuchen."/>
+  <translation tag="Put the strand back into its lane so the unit loads it, then run the pass." de="Stecken Sie den Strang wieder in seine Spur, damit die Einheit ihn lädt, und starten Sie dann den Durchgang."/>
   <translation tag="QGL" de="QGL"/>
   <translation tag="QGL failed: {}" de="QGL fehlgeschlagen: {}"/>
   <translation tag="QGL may still be running — response timed out" de="QGL läuft möglicherweise noch — Zeitüberschreitung"/>

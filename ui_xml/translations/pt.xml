@@ -3977,7 +3977,7 @@
   <translation tag="Pull" pt="Puxar"/>
   <translation tag="Pull now" pt="Puxe agora"/>
   <translation tag="Pull the filament out of the toolhead by hand, then load again." pt="Puxe o filamento para fora do cabeçote à mão e carregue novamente."/>
-  <translation tag="Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off before the next pass." pt="Puxe o filamento para fora da unidade se ainda não saiu e olhe a ponta. Corte a ponta formada antes da próxima passagem."/>
+  <translation tag="Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass." pt="Puxe o filamento para fora da unidade se ainda não saiu e olhe a ponta. Corte a ponta formada e coloque o filamento de volta na lane para que a unidade o carregue para a próxima passagem."/>
   <translation tag="Pulled" pt="Puxado"/>
   <translation tag="Pulling the filament back from the toolhead never cleared the Box&apos;s buffer sensor: the filament was not cut through, its tip swelled, or it tangled." pt="Puxar o filamento de volta do cabeçote nunca liberou o sensor do buffer da Caixa: o filamento não foi cortado por completo, a ponta inchou ou ele embaraçou."/>
   <translation tag="Pulling the filament back into the Box did not clear the slot&apos;s sensor: a tangled spool, or stuck or snapped filament." pt="Puxar o filamento de volta para a Caixa não liberou o sensor do slot: um carretel embaraçado, ou filamento preso ou partido."/>
@@ -4004,6 +4004,7 @@
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." pt="Empurre o filamento em {} até o alimentador pegá-lo, corte a ponta reta e verifique se o sensor do slot não está preso, e tente novamente."/>
   <translation tag="Put the build plate back on the bed." pt="Recoloque a placa na mesa."/>
   <translation tag="Put the build plate back on, aligned, then retry." pt="Recoloque a placa, alinhada, e tente novamente."/>
+  <translation tag="Put the strand back into its lane so the unit loads it, then run the pass." pt="Coloque o filamento de volta na lane para que a unidade o carregue e então execute a passagem."/>
   <translation tag="QGL" pt="QGL"/>
   <translation tag="QGL failed: {}" pt="Falha no QGL: {}"/>
   <translation tag="QGL may still be running — response timed out" pt="QGL pode ainda estar em execução — tempo esgotado"/>

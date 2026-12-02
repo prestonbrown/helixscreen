@@ -4201,8 +4201,8 @@ translations:
   Pull: "Вытянуть"
   Pull now: "Тяните сейчас"
   Pull the filament out of the toolhead by hand, then load again.: Вручную вытяните филамент из печатающей головки, затем загрузите снова.
-  ? Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off before the next pass.
-  : 'Вытащите пруток из блока, если он ещё не вышел, и осмотрите его конец. Перед следующим проходом отрежьте сформированный конец.'
+  ? Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass.
+  : 'Вытащите пруток из блока, если он ещё не вышел, и осмотрите его конец. Отрежьте сформированный конец и вставьте пруток обратно в канал, чтобы блок загрузил его для следующего прохода.'
   Pulled: "Вытянуто"
   ? "Pulling the filament back from the toolhead never cleared the Box's buffer sensor: the filament was not cut through, its tip swelled, or it tangled."
   : 'Обратная протяжка филамента из печатающей головки так и не освободила датчик буфера Бокса: филамент не обрезан до конца, его кончик разбух или он запутался.'
@@ -4231,6 +4231,7 @@ translations:
   : Протолкните филамент в {}, пока фидер его не захватит, ровно обрежьте его конец и убедитесь, что датчик слота не залип, затем попробуйте снова.
   Put the build plate back on the bed.: 'Установите печатную пластину обратно на стол.'
   Put the build plate back on, aligned, then retry.: 'Установите печатную пластину на место ровно, затем повторите.'
+  Put the strand back into its lane so the unit loads it, then run the pass.: 'Вставьте пруток обратно в канал, чтобы блок его загрузил, затем запустите проход.'
   QGL: QGL
   'QGL failed: {}': 'Ошибка QGL: {}'
   QGL may still be running — response timed out: QGL может ещё выполняться — время ожидания истекло

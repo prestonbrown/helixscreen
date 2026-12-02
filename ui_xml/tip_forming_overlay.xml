@@ -206,7 +206,7 @@
           <text_heading width="100%" long_mode="wrap" text="Which one is the tip?"/>
           <text_small width="100%"
                       long_mode="wrap" style_text_color="#text_muted"
-                      text="Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off before the next pass."/>
+                      text="Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass."/>
           <lv_obj width="100%"
                   flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0" flex_flow="row"
                   style_pad_gap="#space_sm" scrollable="false">

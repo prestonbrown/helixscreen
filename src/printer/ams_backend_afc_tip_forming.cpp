@@ -20,6 +20,20 @@ namespace {
 constexpr const char* kTipSection = "AFC_form_tip";
 constexpr const char* kAfcConfigFile = "AFC/AFC.cfg";
 
+/// The tip forming section as @p parser holds it; a key it leaves out reads as the
+/// firmware's default, as AFC reads it.
+helix::tip::TipFormValues file_section_values(const KlipperConfigParser& parser) {
+    nlohmann::json section = nlohmann::json::object();
+    for (const auto& key : parser.get_keys(kTipSection)) {
+        if (key == "use_skinnydip") {
+            section[key] = parser.get_bool(kTipSection, key, false);
+        } else {
+            section[key] = parser.get_float(kTipSection, key, 0.0f);
+        }
+    }
+    return helix::tip::values_from_settings(section);
+}
+
 /// @p done wrapped so it answers once, whichever of the send's paths reports.
 std::function<void(bool, const std::string&)> answer_once(helix::ITipForming::Done done) {
     auto once = std::make_shared<helix::ITipForming::Done>(std::move(done));
@@ -82,6 +96,27 @@ bool AmsBackendAfc::tip_forming_enabled() const {
         return *afc_form_tip_setting_;
     }
     return tip_config_ && tip_config_->form_tip;
+}
+
+bool AmsBackendAfc::tip_forming_enabled_in_config() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (afc_form_tip_setting_) {
+        return *afc_form_tip_setting_;
+    }
+    return tip_config_ && tip_config_->form_tip;
+}
+
+void AmsBackendAfc::refresh_tip_forming(std::function<void()> done) {
+    query_afc_configfile_topology(std::move(done));
+}
+
+void AmsBackendAfc::on_klippy_ready() {
+    // A restart dropped every runtime switch; the config may have changed with it.
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        form_tip_runtime_.reset();
+    }
+    query_afc_configfile_topology();
 }
 
 std::string AmsBackendAfc::tip_forming_system_name() const {
@@ -173,11 +208,6 @@ void AmsBackendAfc::run_tip_forming_step(Step step, int slot_index, Done done) {
 
 void AmsBackendAfc::save_tip_forming(const helix::tip::TipFormValues& v, bool turn_on, Done done) {
     auto finish = answer_once(std::move(done));
-    helix::tip::TipFormValues loaded;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        loaded = tip_form_values_.value_or(helix::tip::TipFormValues{});
-    }
     const std::string by_hand = fmt::format(
         "{}\n{}", lv_tr("AFC.cfg could not be changed. Add these lines to your AFC config:"),
         manual_lines(v, helix::tip::TipFormValues{}));
@@ -190,16 +220,18 @@ void AmsBackendAfc::save_tip_forming(const helix::tip::TipFormValues& v, bool tu
     auto token = lifetime_.token();
     api_->transfers().download_file(
         "config", kAfcConfigFile,
-        [this, token, v, loaded, turn_on, finish, by_hand](const std::string& content) {
+        [this, token, v, turn_on, finish, by_hand](const std::string& content) {
             // L081 Mechanism C: the edit and the upload touch members on the main thread.
-            token.defer("AmsBackendAfc::save_tip_forming_read", [this, token, content, v, loaded,
-                                                                 turn_on, finish, by_hand]() {
+            token.defer("AmsBackendAfc::save_tip_forming_read", [this, token, content, v, turn_on,
+                                                                 finish, by_hand]() {
                 KlipperConfigParser parser;
                 if (!parser.parse(content) || !parser.has_section(kTipSection)) {
                     finish(false, by_hand);
                     return;
                 }
-                const auto lines = helix::tip::config_lines(v, loaded);
+                // Against the file as it is now: a value edited there since connect is
+                // written over when the tested value differs from it, however Klipper read it.
+                const auto lines = helix::tip::config_lines(v, file_section_values(parser));
                 for (const auto& [key, value] : lines) {
                     parser.set(kTipSection, key, value);
                 }

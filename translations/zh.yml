@@ -4121,8 +4121,8 @@ translations:
   Pull: "拉出"
   Pull now: "立即拉出"
   Pull the filament out of the toolhead by hand, then load again.: 请手动将耗材从工具头中拉出，然后重新加载。
-  ? Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off before the next pass.
-  : '如果耗材尚未出来，请将其从单元中拉出并查看末端。下一轮之前请剪掉成型的末端。'
+  ? Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass.
+  : '如果耗材尚未出来，请将其从单元中拉出并查看末端。剪掉成型的末端，然后把耗材放回耗材通道，让单元为下一轮加载它。'
   Pulled: "已拉出"
   ? "Pulling the filament back from the toolhead never cleared the Box's buffer sensor: the filament was not cut through, its tip swelled, or it tangled."
   : 从工具头回抽耗材时始终未让料盒的缓冲器传感器复位：耗材未被切断、料头膨胀，或耗材缠绕。
@@ -4151,6 +4151,7 @@ translations:
   : 请将耗材推入 {} 直到送料器夹住它，将末端剪平，并检查槽位传感器没有卡住，然后重试。
   Put the build plate back on the bed.: '请将打印板放回热床。'
   Put the build plate back on, aligned, then retry.: '请将打印板对准放回，然后重试。'
+  Put the strand back into its lane so the unit loads it, then run the pass.: '把耗材放回耗材通道让单元加载，然后运行本轮。'
   QGL: QGL
   'QGL failed: {}': 'QGL 失败: {}'
   QGL may still be running — response timed out: QGL 可能仍在运行 — 响应超时

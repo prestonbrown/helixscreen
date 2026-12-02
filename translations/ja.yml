@@ -4121,8 +4121,8 @@ translations:
   Pull: "引く"
   Pull now: "今すぐ引く"
   Pull the filament out of the toolhead by hand, then load again.: ツールヘッドからフィラメントを手で引き抜いてから、もう一度装填してください。
-  ? Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off before the next pass.
-  : 'まだ出ていなければフィラメントをユニットから引き出し、先端を見てください。次のパスの前に成形した先端を切り落としてください。'
+  ? Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass.
+  : 'まだ出ていなければフィラメントをユニットから引き出し、先端を見てください。成形した先端を切り落とし、次のパスのためにユニットが装填できるようフィラメントをレーンに戻してください。'
   Pulled: "引き抜き完了"
   ? "Pulling the filament back from the toolhead never cleared the Box's buffer sensor: the filament was not cut through, its tip swelled, or it tangled."
   : 'ツールヘッドからフィラメントを引き戻しても、ボックスのバッファーセンサーが解除されませんでした: フィラメントが切れていない、先端が膨らんだ、または絡まりました。'
@@ -4151,6 +4151,7 @@ translations:
   : フィーダーがつかむまで {} にフィラメントを押し込み、先端をきれいにカットし、スロットのセンサーが固着していないことを確認してから、もう一度お試しください。
   Put the build plate back on the bed.: 'ビルドプレートをベッドに戻してください。'
   Put the build plate back on, aligned, then retry.: 'ビルドプレートを位置を合わせて戻してから、再試行してください。'
+  Put the strand back into its lane so the unit loads it, then run the pass.: 'ユニットが装填できるようフィラメントをレーンに戻してから、パスを実行してください。'
   QGL: QGL
   'QGL failed: {}': 'QGL に失敗しました: {}'
   QGL may still be running — response timed out: QGL がまだ実行中の可能性があります — 応答タイムアウト
