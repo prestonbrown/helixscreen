@@ -115,6 +115,8 @@ class TipFormFlow {
     TipFormActions interrupted(const std::string& why);
     /// The user leaves. Mid-operation the tune ends when the operation does.
     TipFormActions leave();
+    /// The screen is going away: the tune ends now, mid-operation or not.
+    TipFormActions abandon();
 
     [[nodiscard]] const TipAdjustment& last_adjustment() const {
         return adjustment_;

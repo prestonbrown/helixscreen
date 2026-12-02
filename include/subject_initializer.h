@@ -31,6 +31,7 @@ class PluginStatusRefresh;
 namespace helix::ui {
 class FilamentOpHeater;
 class ColdPullRunner;
+class TipFormRunner;
 class PlrOfferController;
 class ChamberStallPrompt;
 } // namespace helix::ui
@@ -165,6 +166,10 @@ class SubjectInitializer {
     std::unique_ptr<helix::TemperatureController> m_temp_controller;
     std::unique_ptr<helix::ui::FilamentOpHeater> m_filament_op_heater;
     std::unique_ptr<helix::ui::ColdPullRunner> m_cold_pull_runner;
+#if !defined(HELIX_PLATFORM_ESP32)
+    // The tip forming tuner: the overlay can close mid-pass, with trial values live.
+    std::unique_ptr<helix::ui::TipFormRunner> m_tip_form_runner;
+#endif
     std::unique_ptr<helix::BedDryingController> m_bed_drying;
     std::unique_ptr<TemperatureService> m_temp_control_panel;
     // Registered as a shared resource by this object, owned by MoonrakerManager.

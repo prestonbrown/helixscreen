@@ -39,6 +39,7 @@ enum class StepKind : uint8_t {
     VerticalArtifact,      ///< stepper resonance compensation for fine vertical lines
     PressureAdvanceTuning, ///< pressure advance tuned by eye on a test print
     VibrationCheck,        ///< the print speeds that shake the printer
+    TipForming,            ///< the filament system's tip forming, tuned by eye
 };
 
 /// How much a step matters on this printer. Order is significance: Required first.
@@ -108,6 +109,8 @@ struct CatalogInputs {
     bool has_stepper_resonance_cal = false;
     bool supports_belt_compare = false;
     bool supports_ripple_check = false;
+    /// The filament system forms tips on unloads that the screen can tune.
+    bool has_tip_forming_tuning = false;
     /// The firmware applies each head's own Z offset at pickup.
     bool z_offset_reapplied_per_head = false;
     /// The tool offset calibration also sets the reference tool's Z.
@@ -128,7 +131,7 @@ struct CatalogInputs {
 };
 
 /// How many steps the catalog knows.
-inline constexpr size_t kStepCount = 13;
+inline constexpr size_t kStepCount = 14;
 /// Every step id the catalog knows, in run order, whatever the printer has.
 [[nodiscard]] const std::array<const char*, kStepCount>& all_step_ids();
 /// The untranslated English name of the step @p id, or nullptr for an unknown id.

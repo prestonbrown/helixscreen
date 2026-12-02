@@ -60,6 +60,7 @@ memory_stats_overlay.xml
 motor_ripple_panel.xml
 pa_nonlinear_overlay.xml
 pa_tuning_overlay.xml
+tip_forming_overlay.xml
 panel_belt_tension.xml
 printer_image_tagger_overlay.xml
 qr_scanner_overlay.xml

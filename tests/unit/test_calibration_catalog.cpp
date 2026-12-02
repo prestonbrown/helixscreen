@@ -76,6 +76,7 @@ TEST_CASE("each step appears only with the capability that runs it", "[calibrati
         {[](CatalogInputs& in) { in.has_tool_offset_cal = true; }, "tool_offsets"},
         {[](CatalogInputs& in) { in.has_stepper_resonance_cal = true; }, "vertical_artifact"},
         {[](CatalogInputs& in) { in.supports_ripple_check = true; }, "vibration_check"},
+        {[](CatalogInputs& in) { in.has_tip_forming_tuning = true; }, "tip_forming"},
     };
     for (const auto& c : cases) {
         CAPTURE(c.id);
@@ -193,11 +194,13 @@ TEST_CASE("every step runs in the fixed order", "[calibration_catalog]") {
     in.has_stepper_resonance_cal = true;
     in.supports_belt_compare = true;
     in.supports_ripple_check = true;
+    in.has_tip_forming_tuning = true;
     const auto steps = applicable_steps(in);
-    CHECK(ids(steps) == std::vector<std::string>{
-                            "belt_tension", "cutter", "z_offset", "heaters", "bed_mesh",
-                            "input_shaper", "pressure_advance", "belt_compare", "bed_screws",
-                            "tool_offsets", "vertical_artifact", "pa_tuning", "vibration_check"});
+    CHECK(ids(steps) == std::vector<std::string>{"belt_tension", "cutter", "z_offset", "heaters",
+                                                 "bed_mesh", "input_shaper", "pressure_advance",
+                                                 "belt_compare", "bed_screws", "tool_offsets",
+                                                 "vertical_artifact", "pa_tuning",
+                                                 "vibration_check", "tip_forming"});
     for (size_t i = 1; i < steps.size(); ++i) {
         CHECK(steps[i - 1].order < steps[i].order);
     }

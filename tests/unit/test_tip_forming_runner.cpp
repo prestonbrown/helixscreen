@@ -1,0 +1,240 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+/**
+ * @file test_tip_forming_runner.cpp
+ * @brief TipFormRunner against a filament system that records what it is asked:
+ *        the order of a pass, the print guard, leaving mid-pass and saving (#2187).
+ *
+ * Run with: ./build/bin/helix-tests "[tip_forming_runner]"
+ */
+
+#include "../lvgl_test_fixture.h"
+#include "ams_backend_mock.h"
+#include "ams_state.h"
+#include "ams_tip_forming.h"
+#include "core/update_queue.h"
+#include "moonraker_client_mock.h"
+#include "printer_state.h"
+#include "tip_forming_runner.h"
+
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "../catch_amalgamated.hpp"
+
+using helix::ITipForming;
+using helix::tip::TipFormRefusal;
+using helix::tip::TipFormStage;
+using helix::tip::TipShape;
+using helix::ui::TipFormRunner;
+
+namespace {
+
+/// A four-lane filament system whose tip forming records each request and holds
+/// each lane operation's answer for the test to give.
+class RecordingTipBackend : public helix::AmsBackendMock, public ITipForming {
+  public:
+    RecordingTipBackend() : AmsBackendMock(4) {}
+
+    void* capability(helix::TypeTag tag) override {
+        if (tag == helix::type_tag<ITipForming>()) {
+            return static_cast<ITipForming*>(this);
+        }
+        return AmsBackendMock::capability(tag);
+    }
+
+    helix::AmsSystemInfo get_system_info() const override {
+        helix::AmsSystemInfo info = AmsBackendMock::get_system_info();
+        info.current_slot = loaded;
+        info.filament_loaded = loaded >= 0;
+        return info;
+    }
+    bool is_filament_loaded() const override {
+        return loaded >= 0;
+    }
+
+    std::string tip_forming_unavailable_reason() const override {
+        return {};
+    }
+    bool tip_forming_cutter_on() const override {
+        return false;
+    }
+    bool tip_forming_enabled() const override {
+        return enabled;
+    }
+    helix::tip::TipFormValues tip_forming_values() const override {
+        return helix::tip::TipFormValues{};
+    }
+    void apply_tip_forming(const helix::tip::TipFormValues& v) override {
+        log.push_back(v.cooling_moves == helix::tip::TipFormValues{}.cooling_moves ? "apply loaded"
+                                                                                   : "apply trial");
+    }
+    void set_tip_forming_enabled(bool on) override {
+        enabled = on;
+        log.push_back(on ? "form_tip on" : "form_tip off");
+    }
+    void run_tip_forming_step(Step step, int slot, Done done) override {
+        static const char* kNames[] = {"load", "unload", "eject"};
+        log.push_back(std::string(kNames[static_cast<int>(step)]) + " " + std::to_string(slot));
+        pending = std::move(done);
+        pending_step = step;
+        pending_slot = slot;
+    }
+    void save_tip_forming(const helix::tip::TipFormValues&, bool turn_on, Done done) override {
+        log.push_back(turn_on ? "save with form_tip" : "save");
+        done(true, {});
+    }
+
+    /// The firmware finishes the held operation, the lane moving as it would.
+    void finish(bool ok = true) {
+        REQUIRE(pending);
+        if (ok) {
+            if (pending_step == Step::Load) {
+                loaded = pending_slot;
+            } else if (pending_step == Step::Unload) {
+                loaded = -1;
+            }
+        }
+        Done d = std::move(pending);
+        pending = nullptr;
+        d(ok, ok ? "" : "Hub not clear");
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    }
+
+    int loaded = -1;
+    bool enabled = false;
+    std::vector<std::string> log;
+    Done pending;
+    Step pending_step = Step::Load;
+    int pending_slot = -1;
+};
+
+class TipRunnerFixture : public LVGLTestFixture {
+  public:
+    TipRunnerFixture() : client(MoonrakerClientMock::PrinterType::VORON_24) {
+        state.init_subjects(false);
+        state.temperature_state().init_extruders({"extruder"});
+        state.set_klippy_state_sync(helix::KlippyState::READY);
+        state.set_printer_connection_state(2, "Connected");
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        runner = std::make_unique<TipFormRunner>(state);
+        runner->set_backend_for_test(&backend);
+        runner->prepare_setup();
+    }
+    ~TipRunnerFixture() override {
+        runner.reset();
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    }
+
+    void printing() {
+        state.update_from_status({{"print_stats", {{"state", "printing"}}}});
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    }
+
+    /// Setup -> Confirm -> the pass's first operation.
+    void run_to_first_step() {
+        REQUIRE(runner->start() == TipFormRefusal::Ok);
+        REQUIRE(runner->flow()->stage() == TipFormStage::Confirm);
+        runner->confirm();
+    }
+
+    MoonrakerClientMock client;
+    helix::PrinterState state;
+    RecordingTipBackend backend;
+    std::unique_ptr<TipFormRunner> runner;
+};
+
+} // namespace
+
+TEST_CASE_METHOD(TipRunnerFixture, "a pass tries the values, then loads, forms and ejects",
+                 "[tip_forming_runner]") {
+    run_to_first_step();
+    backend.finish(); // loaded
+    backend.finish(); // tip formed and unloaded
+    backend.finish(); // ejected
+    CHECK(runner->flow()->stage() == TipFormStage::Judge);
+    CHECK(backend.log ==
+          std::vector<std::string>{"apply trial", "form_tip on", "load 0", "unload 0", "eject 0"});
+}
+
+TEST_CASE_METHOD(TipRunnerFixture, "nothing starts while a print holds the printer",
+                 "[tip_forming_runner]") {
+    printing();
+    CHECK(runner->start() == TipFormRefusal::JobHoldsMachine);
+    CHECK(backend.log.empty());
+}
+
+TEST_CASE_METHOD(TipRunnerFixture, "a print starting at the confirm sends nothing",
+                 "[tip_forming_runner]") {
+    REQUIRE(runner->start() == TipFormRefusal::Ok);
+    printing();
+    runner->confirm();
+    CHECK(backend.log.empty());
+    CHECK(runner->flow()->stage() == TipFormStage::Setup);
+}
+
+TEST_CASE_METHOD(TipRunnerFixture, "a print starting mid-pass stops it before the next move",
+                 "[tip_forming_runner]") {
+    run_to_first_step();
+    printing();
+    CHECK(runner->flow()->stage() == TipFormStage::Failed);
+    backend.finish(); // the firmware still finishes the load it had
+    CHECK(runner->flow()->stage() == TipFormStage::Failed);
+    CHECK(backend.log.back() == "load 0");
+}
+
+TEST_CASE_METHOD(TipRunnerFixture, "a load the firmware answers before the lane arrives waits",
+                 "[tip_forming_runner]") {
+    run_to_first_step();
+    ITipForming::Done d = std::move(backend.pending);
+    backend.pending = nullptr;
+    d(true, {});
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(runner->flow()->stage() == TipFormStage::Loading);
+    backend.loaded = 0;
+    process_lvgl(2 * TipFormRunner::kSettlePollMs);
+    CHECK(runner->flow()->stage() == TipFormStage::Forming);
+    CHECK(backend.log.back() == "unload 0");
+}
+
+TEST_CASE_METHOD(TipRunnerFixture, "another lane in the toolhead is unloaded first",
+                 "[tip_forming_runner]") {
+    backend.loaded = 2;
+    runner->prepare_setup(); // picks the loaded lane
+    REQUIRE(runner->slot() == 2);
+    runner->select_lane(1);
+    const int chosen = runner->slot();
+    REQUIRE(chosen != 2);
+    run_to_first_step();
+    CHECK(backend.log == std::vector<std::string>{"unload 2"});
+    backend.finish();
+    CHECK(backend.log.back() == "load " + std::to_string(chosen));
+}
+
+TEST_CASE_METHOD(TipRunnerFixture, "leaving mid-pass puts the values back when the move ends",
+                 "[tip_forming_runner]") {
+    run_to_first_step();
+    backend.finish(); // now forming
+    runner->leave();
+    CHECK(backend.log.back() == "unload 0");
+    backend.finish();
+    CHECK(runner->flow()->ended());
+    CHECK(backend.log == std::vector<std::string>{"apply trial", "form_tip on", "load 0",
+                                                  "unload 0", "apply loaded", "form_tip off"});
+}
+
+TEST_CASE_METHOD(TipRunnerFixture, "saving after a clean tip asks the system to keep the values",
+                 "[tip_forming_runner]") {
+    run_to_first_step();
+    backend.finish();
+    backend.finish();
+    backend.finish();
+    runner->judge(TipShape::CleanTaper);
+    runner->save(true);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(runner->flow()->stage() == TipFormStage::Saved);
+    CHECK(backend.log.back() == "save with form_tip");
+    runner->leave();
+    CHECK(backend.log.back() == "save with form_tip"); // nothing put back
+}

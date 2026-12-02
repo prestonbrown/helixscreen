@@ -58,6 +58,9 @@
 #include "bed_mesh_state.h"
 #include "chamber_stall_prompt.h"
 #include "cold_pull_runner.h"
+#if !defined(HELIX_PLATFORM_ESP32)
+#include "tip_forming_runner.h"
+#endif
 #include "core/update_queue.h"
 #include "filament_accounting_controller.h"
 #include "filament_catalog.h"
@@ -121,12 +124,20 @@ SubjectInitializer::~SubjectInitializer() {
     widgets.unregister_shared_resource<helix::TemperatureController>(m_temp_controller.get());
     widgets.unregister_shared_resource<helix::ui::FilamentOpHeater>(m_filament_op_heater.get());
     widgets.unregister_shared_resource<helix::ui::ColdPullRunner>(m_cold_pull_runner.get());
+#if !defined(HELIX_PLATFORM_ESP32)
+    widgets.unregister_shared_resource<helix::ui::TipFormRunner>(m_tip_form_runner.get());
+#endif
 }
 
 void SubjectInitializer::before_disconnect() {
     if (m_cold_pull_runner) {
         m_cold_pull_runner->before_disconnect();
     }
+#if !defined(HELIX_PLATFORM_ESP32)
+    if (m_tip_form_runner) {
+        m_tip_form_runner->before_disconnect();
+    }
+#endif
     if (m_filament_op_heater) {
         m_filament_op_heater->before_disconnect();
     }
@@ -454,6 +465,13 @@ void SubjectInitializer::init_temperature_control(helix::IMoonrakerAPI* api) {
     helix::PanelWidgetManager::instance().register_shared_resource<helix::ui::ColdPullRunner>(
         m_cold_pull_runner.get());
     helix::ui::register_cold_pull_flow();
+#if !defined(HELIX_PLATFORM_ESP32)
+    // The tip forming tuner (#2187): here for the same reason, a pass outlives the overlay.
+    m_tip_form_runner = std::make_unique<helix::ui::TipFormRunner>(get_printer_state());
+    m_tip_form_runner->init_subjects();
+    helix::PanelWidgetManager::instance().register_shared_resource<helix::ui::TipFormRunner>(
+        m_tip_form_runner.get());
+#endif
 
     // Drying on the heated bed (prestonbrown/helixscreen#1730). restore() brings
     // back a persisted spools-on-the-bed latch before any panel can move the

@@ -213,6 +213,10 @@ TipFormActions TipFormFlow::leave() {
     return exit_actions();
 }
 
+TipFormActions TipFormFlow::abandon() {
+    return ended_ ? TipFormActions{} : exit_actions();
+}
+
 TipFormActions TipFormFlow::exit_actions() {
     TipFormActions a;
     a.apply_loaded = applied_ && !saved_;

@@ -13,6 +13,9 @@
 #include "core/static_subject_registry.h"
 #include "locale_formats.h"
 #include "printer_state.h"
+#if !defined(HELIX_PLATFORM_ESP32)
+#include "tip_forming_runner.h"
+#endif
 
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
@@ -39,6 +42,7 @@ bool tile_shows_reading(calibration::StepKind kind) {
     case StepKind::ToolOffsets:
     case StepKind::VerticalArtifact:
     case StepKind::VibrationCheck:
+    case StepKind::TipForming:
         break;
     }
     return false;
@@ -175,6 +179,13 @@ void init_calibration_hub_row_handler() {
         {"on_calibration_hub_clicked",
          [](lv_event_t*) { get_calibration_hub_overlay().show(lv_screen_active()); }},
         // The firmware hides the banner: the guided run is not in its build.
+        // The tuner is not in the firmware's build, and its catalog row never applies there.
+        {"on_tip_forming_clicked",
+         [](lv_event_t*) {
+#if !defined(HELIX_PLATFORM_ESP32)
+             open_tip_forming_overlay();
+#endif
+         }},
         {"on_guided_calibration_clicked",
          [](lv_event_t*) {
 #if !defined(HELIX_PLATFORM_ESP32)

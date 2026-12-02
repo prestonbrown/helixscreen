@@ -242,3 +242,14 @@ TEST_CASE("a print starting mid-pass stops it with no further moves", "[tip_form
     CHECK(f.op_finished(true, "").empty());
     CHECK(f.stage() == TipFormStage::Failed);
 }
+
+TEST_CASE("abandoning mid-operation ends the tune at once", "[tip_forming_flow]") {
+    TipFormFlow f(setup(false));
+    (void)f.start_pass();
+    (void)f.confirmed(-1);
+    const TipFormActions out = f.abandon();
+    CHECK(out.apply_loaded);
+    CHECK(out.form_tip == 0);
+    CHECK(f.ended());
+    CHECK(f.abandon().empty());
+}
