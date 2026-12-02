@@ -124,6 +124,8 @@ What must be internal, and why:
 - **The UI thread's 40KB stack** (`firmware/helixscreen-esp32/main/lvgl_glue.c#UI_THREAD_STACK_BYTES`): it writes
   settings to flash, which cannot run from a PSRAM stack.
 - **The two 32KB RGB bounce buffers** and the presenter's 16KB staging band: DMA and the refill ISR read them.
+- **The update screen's two 19.2KB bands**, only while an OTA install or asset recovery is on screen: the refill ISR
+  reads them with the cache off.
 - **LVGL's 38.4KB draw buffer** (`firmware/helixscreen-esp32/main/lvgl_glue.c#"static uint8_t s_draw_buf1"`),
   static so it is reserved at link time.
 - **The WebSocket task's 10KB stack**
@@ -232,7 +234,11 @@ of work, which is one `vTaskDelay(1)` here and nothing on desktop.
 ### Display, touch and rendering
 
 The panel scans out one RGB565 framebuffer in PSRAM through two internal bounce buffers that an EOF ISR refills
-(`firmware/helixscreen-esp32/main/board_display.c#board_display_init`). Two framebuffers with a pointer flip is
+(`firmware/helixscreen-esp32/main/board_display.c#board_display_init`). The driver keeps no framebuffer: lvgl_glue
+owns it and refills the bounce buffers from an IRAM-safe ISR (`firmware/helixscreen-esp32/main/lvgl_glue.c#on_bounce_empty`),
+which skips the copy while flash is written and the cache is off. While an update screen is up (an OTA install or the
+asset recovery, `lvgl_glue_set_update_screen`), the refill reads a 2-bit band of it from internal RAM instead, so the
+panel holds steady through every flash write. Two framebuffers with a pointer flip is
 ruled out on this hardware: with bounce buffers the driver loses track of which buffer feeds scan-out and the panel
 drops into its colour-cycling test pattern. Direct PSRAM scan-out without bounce buffers desyncs under redraw
 bandwidth. So tearing is solved in software (`main/lvgl_glue.c`, its header comment is the full account):
