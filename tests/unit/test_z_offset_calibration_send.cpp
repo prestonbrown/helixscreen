@@ -763,6 +763,39 @@ TEST_CASE_METHOD(CalibrationSendFixture,
 }
 
 TEST_CASE_METHOD(CalibrationSendFixture,
+                 "Calibration abort: QIDI gets back the offset the start cleared",
+                 "[ui_integration][zoffset][zoffset_center][qidi][2234]") {
+    auto& ps = get_printer_state();
+    helix::PrinterStateTestAccess::pin_z_offset_strategy(
+        ps, ZOffsetCalibrationStrategy::FIRMWARE_MANAGED);
+    ps.update_from_status(json{{"toolhead",
+                                {{"homed_axes", "xyz"},
+                                 {"axis_minimum", {0.0, 0.0, 0.0, 0.0}},
+                                 {"axis_maximum", {350.0, 350.0, 340.0, 0.0}}}},
+                               {"gcode_move", {{"homing_origin", {0.0, 0.0, -0.09, 0.0}}}}});
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+    MoonrakerAPI api(client, ps);
+    api.hardware().parse_objects(
+        json::array({"save_variables", "gcode_macro save_zoffset", "gcode_macro set_zoffset"}));
+    ZOffsetCalibrationPanel panel;
+    panel.init_subjects();
+    panel.set_api(&api);
+    begin_probe_sequence_of(panel);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    REQUIRE(client.gcode_script_history().front().rfind("SET_GCODE_OFFSET Z=0 MOVE=0", 0) == 0);
+
+    ZOffsetCalibrationTestAccess::force_state(panel, ZOffsetCalibrationPanel::State::ADJUSTING);
+    ZOffsetCalibrationTestAccess::send_abort(panel);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    const auto& sent = client.gcode_script_history();
+    CHECK(std::any_of(sent.begin(), sent.end(), [](const std::string& s) {
+        return s.find("SET_GCODE_OFFSET Z=-0.090 MOVE=0") != std::string::npos;
+    }));
+}
+
+TEST_CASE_METHOD(CalibrationSendFixture,
                  "Calibration start: the manual gcode offset refuses an unknown plate",
                  "[ui_integration][zoffset][zoffset_center]") {
     // Lowering to Z0.1 at a guessed XY can put the nozzle off the plate.
