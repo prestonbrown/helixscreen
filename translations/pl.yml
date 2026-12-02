@@ -3616,6 +3616,7 @@ translations:
   'Not enough free memory to listen to belts: {} MB free, {} MB needed.': 'Za mało wolnej pamięci, aby słuchać pasków: wolne {} MB, potrzeba {} MB.'
   Not enough free space on the printer for this file. Free some in Settings > System > Storage.: Za mało wolnego miejsca na drukarce na ten plik. Zwolnij miejsce w Ustawienia > System > Pamięć.
   Not enough free space on the printer to unpack the firmware: Za mało wolnego miejsca na drukarce, aby rozpakować firmware
+  Not enough free space to download this video ({} needed): 'Za mało wolnego miejsca, aby pobrać ten film (potrzeba {})'
   Not enough frequency data from the sweeps. Try again.: Za mało danych częstotliwości z przemiatań. Spróbuj ponownie.
   Not enough room for this widget. Rearrange or remove widgets to make space.: Za mało miejsca na ten widżet. Przestaw lub usuń widżety, aby zrobić miejsce.
   Not enough room to put the widget back. It stays removed.: Za mało miejsca, aby przywrócić widżet. Pozostaje usunięty.
@@ -5955,6 +5956,8 @@ translations:
   This replaces this screen's home layout for this printer with the one on the printer's own screen.: To zastąpi układ ekranu głównego tego ekranu dla tej drukarki układem z własnego ekranu drukarki.
   This resume needs a newer version of HelixScreen.: To wznowienie wymaga nowszej wersji HelixScreen.
   This screen: Ten ekran
+  This screen can't download videos over HTTPS: 'Ten ekran nie pobiera filmów przez HTTPS'
+  This screen can't download videos over HTTPS. Scan the code with your phone to watch the timelapse.: 'Ten ekran nie pobiera filmów przez HTTPS. Zeskanuj kod telefonem, aby obejrzeć timelapse.'
   This screen can't play videos: Ten ekran nie odtwarza filmów
   This screen can't play videos. Scan the code with your phone to watch the timelapse.: Ten ekran nie odtwarza filmów. Zeskanuj kod telefonem, aby obejrzeć timelapse.
   This sets the nozzle size in the printer config.: "Ustawia rozmiar dyszy w konfiguracji drukarki."

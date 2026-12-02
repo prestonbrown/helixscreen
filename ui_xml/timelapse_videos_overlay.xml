@@ -53,6 +53,19 @@
                      event_bubble="true"/>
         </lv_button>
       </lv_obj>
+      <!-- A remote video copying to this screen before it plays: status,
+           progress and Cancel, shown only while the download runs. -->
+      <lv_obj name="download_progress_container"
+              width="100%" height="content" scrollable="false" flex_flow="row" style_flex_cross_place="center"
+              style_pad_gap="#space_sm" style_pad_top="#space_xs" style_pad_bottom="#space_xs" hidden="true">
+        <bind_flag_if_eq subject="timelapse_download_active" flag="hidden" ref_value="0"/>
+        <text_small name="download_status_text"
+                    width="content" bind_text="timelapse_download_status" style_text_color="#text_muted"/>
+        <progress_bar name="download_progress_bar" bind_value="timelapse_download_progress" flex_grow="1"/>
+        <ui_button name="btn_cancel_download" height="#button_height_sm" text="Cancel" variant="secondary">
+          <event_cb trigger="clicked" callback="on_timelapse_download_cancel"/>
+        </ui_button>
+      </lv_obj>
       <!-- ================================================================== -->
       <!-- VIDEO GRID -->
       <!-- ================================================================== -->

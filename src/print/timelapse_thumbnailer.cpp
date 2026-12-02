@@ -4,6 +4,7 @@
 #include "timelapse_thumbnailer.h"
 
 #include "cloexec_pipe.h"
+#include "core/run_capture.h"
 #include "core/text_io.h"
 #include "host_identity.h"
 #include "hv/hurl.h"
@@ -64,6 +65,15 @@ std::vector<std::string> ffmpeg_extract_args(const std::string& input_path,
 std::string extracted_thumbnail_key(const std::string& filename, uint64_t size, double modified) {
     return filename + "@frame-" + std::to_string(size) + "-" +
            std::to_string(static_cast<long long>(modified));
+}
+
+bool ffmpeg_on_path() {
+    // ffmpeg is installed or removed with the system, never while the app runs.
+    static const bool found = [] {
+        int exit_code = -1;
+        return !helix::run_capture("which ffmpeg 2>/dev/null", exit_code).empty();
+    }();
+    return found;
 }
 
 bool should_extract_thumbnail(const ThumbnailExtractInputs& in) {

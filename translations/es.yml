@@ -3473,6 +3473,7 @@ translations:
   'Not enough free memory to listen to belts: {} MB free, {} MB needed.': 'No hay suficiente memoria libre para escuchar las correas: {} MB libres, se necesitan {} MB.'
   Not enough free space on the printer for this file. Free some in Settings > System > Storage.: 'No hay suficiente espacio libre en la impresora para este archivo. Libera espacio en Ajustes > Sistema > Almacenamiento.'
   Not enough free space on the printer to unpack the firmware: 'No hay suficiente espacio libre en la impresora para descomprimir el firmware'
+  Not enough free space to download this video ({} needed): 'No hay espacio libre suficiente para descargar este vídeo (se necesitan {})'
   Not enough frequency data from the sweeps. Try again.: 'No hay suficientes datos de frecuencia de los barridos. Intente de nuevo.'
   Not enough room for this widget. Rearrange or remove widgets to make space.: No hay espacio suficiente para este widget. Reorganiza o elimina widgets para hacer espacio.
   Not enough room to put the widget back. It stays removed.: 'No hay espacio suficiente para restaurar el widget. Sigue eliminado.'
@@ -5775,6 +5776,8 @@ translations:
   This replaces this screen's home layout for this printer with the one on the printer's own screen.: "Esto reemplaza el diseño de la pantalla de inicio de esta pantalla para esta impresora por el de la pantalla de la propia impresora."
   This resume needs a newer version of HelixScreen.: Esta reanudación necesita una versión más reciente de HelixScreen.
   This screen: 'Esta pantalla'
+  This screen can't download videos over HTTPS: 'Esta pantalla no puede descargar vídeos por HTTPS'
+  This screen can't download videos over HTTPS. Scan the code with your phone to watch the timelapse.: 'Esta pantalla no puede descargar vídeos por HTTPS. Escanea el código con tu teléfono para ver el timelapse.'
   This screen can't play videos: 'Esta pantalla no puede reproducir vídeos'
   This screen can't play videos. Scan the code with your phone to watch the timelapse.: 'Esta pantalla no puede reproducir vídeos. Escanea el código con tu teléfono para ver el timelapse.'
   This sets the nozzle size in the printer config.: "Esto establece el tamaño de la boquilla en la configuración de la impresora."

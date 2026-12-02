@@ -3473,6 +3473,7 @@ translations:
   'Not enough free memory to listen to belts: {} MB free, {} MB needed.': 'Nicht genug freier Speicher, um Riemen abzuhören: {} MB frei, {} MB nötig.'
   Not enough free space on the printer for this file. Free some in Settings > System > Storage.: 'Nicht genug freier Speicher auf dem Drucker für diese Datei. Schaffen Sie Platz unter Einstellungen > System > Speicher.'
   Not enough free space on the printer to unpack the firmware: 'Nicht genug freier Speicher auf dem Drucker, um die Firmware zu entpacken'
+  Not enough free space to download this video ({} needed): 'Nicht genug freier Speicher, um dieses Video herunterzuladen ({} benötigt)'
   Not enough frequency data from the sweeps. Try again.: 'Nicht genügend Frequenzdaten aus den Messungen. Versuchen Sie es erneut.'
   Not enough room for this widget. Rearrange or remove widgets to make space.: Nicht genug Platz für dieses Widget. Ordnen Sie Widgets neu an oder entfernen Sie welche, um Platz zu schaffen.
   Not enough room to put the widget back. It stays removed.: 'Nicht genug Platz, um das Widget wiederherzustellen. Es bleibt entfernt.'
@@ -5775,6 +5776,8 @@ translations:
   This replaces this screen's home layout for this printer with the one on the printer's own screen.: "Dadurch wird das Startbildschirm-Layout dieses Bildschirms für diesen Drucker durch das Layout vom Bildschirm des Druckers ersetzt."
   This resume needs a newer version of HelixScreen.: Dieses Fortsetzen braucht eine neuere Version von HelixScreen.
   This screen: 'Dieser Bildschirm'
+  This screen can't download videos over HTTPS: 'Dieser Bildschirm kann keine Videos über HTTPS herunterladen'
+  This screen can't download videos over HTTPS. Scan the code with your phone to watch the timelapse.: 'Dieser Bildschirm kann keine Videos über HTTPS herunterladen. Scannen Sie den Code mit Ihrem Telefon, um den Zeitraffer anzusehen.'
   This screen can't play videos: 'Dieser Bildschirm kann keine Videos abspielen'
   This screen can't play videos. Scan the code with your phone to watch the timelapse.: 'Dieser Bildschirm kann keine Videos abspielen. Scannen Sie den Code mit Ihrem Telefon, um den Zeitraffer anzusehen.'
   This sets the nozzle size in the printer config.: "Dies setzt die Düsengröße in der Druckerkonfiguration."

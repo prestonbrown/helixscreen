@@ -3473,6 +3473,7 @@ translations:
   'Not enough free memory to listen to belts: {} MB free, {} MB needed.': 'Memoria libera insufficiente per ascoltare le cinghie: {} MB liberi, {} MB necessari.'
   Not enough free space on the printer for this file. Free some in Settings > System > Storage.: 'Spazio libero insufficiente sulla stampante per questo file. Liberane in Impostazioni > Sistema > Archiviazione.'
   Not enough free space on the printer to unpack the firmware: 'Spazio libero insufficiente sulla stampante per estrarre il firmware'
+  Not enough free space to download this video ({} needed): 'Spazio libero insufficiente per scaricare questo video (servono {})'
   Not enough frequency data from the sweeps. Try again.: 'Dati di frequenza insufficienti dalle misurazioni. Riprovare.'
   Not enough room for this widget. Rearrange or remove widgets to make space.: Non c'è abbastanza spazio per questo widget. Riorganizza o rimuovi widget per fare spazio.
   Not enough room to put the widget back. It stays removed.: 'Non c''è abbastanza spazio per ripristinare il widget. Resta rimosso.'
@@ -5775,6 +5776,8 @@ translations:
   This replaces this screen's home layout for this printer with the one on the printer's own screen.: "Questo sostituisce il layout della schermata iniziale di questo schermo per questa stampante con quello dello schermo della stampante."
   This resume needs a newer version of HelixScreen.: Questa ripresa richiede una versione più recente di HelixScreen.
   This screen: 'Questo schermo'
+  This screen can't download videos over HTTPS: 'Questo schermo non può scaricare video tramite HTTPS'
+  This screen can't download videos over HTTPS. Scan the code with your phone to watch the timelapse.: 'Questo schermo non può scaricare video tramite HTTPS. Scansiona il codice con il telefono per guardare il timelapse.'
   This screen can't play videos: 'Questo schermo non può riprodurre video'
   This screen can't play videos. Scan the code with your phone to watch the timelapse.: 'Questo schermo non può riprodurre video. Scansiona il codice con il telefono per guardare il timelapse.'
   This sets the nozzle size in the printer config.: "Imposta la dimensione dell'ugello nella configurazione della stampante."

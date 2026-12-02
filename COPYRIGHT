@@ -46,6 +46,7 @@ This project includes third-party components with their own licenses:
 - quirc (lib/quirc) - ISC License
 - lv_i18n (lib/lv_i18n) - MIT License
 - lv_markdown (lib/lv_markdown) - MIT License
+- libyuv (lib/libyuv) - BSD 3-Clause License
 - linenoise (lib/linenoise) - BSD 2-Clause License
 - cpp-terminal (lib/cpp-terminal) - MIT License
 - mdns (lib/mdns) - Public Domain

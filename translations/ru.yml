@@ -3537,6 +3537,7 @@ translations:
   'Not enough free memory to listen to belts: {} MB free, {} MB needed.': 'Недостаточно свободной памяти, чтобы слушать ремни: свободно {} МБ, нужно {} МБ.'
   Not enough free space on the printer for this file. Free some in Settings > System > Storage.: 'На принтере недостаточно свободного места для этого файла. Освободите место в разделе Настройки > Система > Хранилище.'
   Not enough free space on the printer to unpack the firmware: 'Недостаточно свободного места на принтере для распаковки прошивки'
+  Not enough free space to download this video ({} needed): 'Недостаточно свободного места для загрузки этого видео (нужно {})'
   Not enough frequency data from the sweeps. Try again.: 'Недостаточно данных о частоте по результатам измерений. Попробуйте снова.'
   Not enough room for this widget. Rearrange or remove widgets to make space.: Недостаточно места для этого виджета. Измените раскладку или удалите виджеты, чтобы освободить место.
   Not enough room to put the widget back. It stays removed.: 'Недостаточно места, чтобы вернуть виджет. Он остаётся удалённым.'
@@ -5863,6 +5864,8 @@ translations:
   This replaces this screen's home layout for this printer with the one on the printer's own screen.: "Раскладка главного экрана этого экрана для данного принтера будет заменена раскладкой с экрана самого принтера."
   This resume needs a newer version of HelixScreen.: Для этого продолжения нужна более новая версия HelixScreen.
   This screen: 'Этот экран'
+  This screen can't download videos over HTTPS: 'Этот экран не может загружать видео по HTTPS'
+  This screen can't download videos over HTTPS. Scan the code with your phone to watch the timelapse.: 'Этот экран не может загружать видео по HTTPS. Отсканируйте код телефоном, чтобы посмотреть таймлапс.'
   This screen can't play videos: 'Этот экран не может воспроизводить видео'
   This screen can't play videos. Scan the code with your phone to watch the timelapse.: 'Этот экран не может воспроизводить видео. Отсканируйте код телефоном, чтобы посмотреть таймлапс.'
   This sets the nozzle size in the printer config.: "Задаёт размер сопла в конфигурации принтера."

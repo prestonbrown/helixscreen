@@ -3339,6 +3339,7 @@
   <translation tag="Not enough free memory to listen to belts: {} MB free, {} MB needed." ja="ベルトを聴き取るための空きメモリが足りません: 空き {} MB、必要 {} MB。"/>
   <translation tag="Not enough free space on the printer for this file. Free some in Settings &gt; System &gt; Storage." ja="このファイルを置く空き容量がプリンターにありません。設定 &gt; システム &gt; ストレージで空き容量を確保してください。"/>
   <translation tag="Not enough free space on the printer to unpack the firmware" ja="ファームウェアを展開するための空き容量がプリンターにありません"/>
+  <translation tag="Not enough free space to download this video ({} needed)" ja="この動画をダウンロードする空き容量が不足しています ({} 必要)"/>
   <translation tag="Not enough frequency data from the sweeps. Try again." ja="測定から十分な周波数データが得られませんでした。再試行してください。"/>
   <translation tag="Not enough room for this widget. Rearrange or remove widgets to make space." ja="このウィジェットを配置するスペースが足りません。スペースを確保するためにウィジェットを整理または削除してください。"/>
   <translation tag="Not enough room to put the widget back. It stays removed." ja="ウィジェットを元に戻すスペースが足りません。削除されたままです。"/>
@@ -5540,6 +5541,8 @@
   <translation tag="This replaces this screen&apos;s home layout for this printer with the one on the printer&apos;s own screen." ja="この画面のこのプリンター用ホームレイアウトを、プリンター本体の画面のレイアウトに置き換えます。"/>
   <translation tag="This resume needs a newer version of HelixScreen." ja="この再開には新しいバージョンのHelixScreenが必要です。"/>
   <translation tag="This screen" ja="この画面"/>
+  <translation tag="This screen can&apos;t download videos over HTTPS" ja="この画面ではHTTPSで動画をダウンロードできません"/>
+  <translation tag="This screen can&apos;t download videos over HTTPS. Scan the code with your phone to watch the timelapse." ja="この画面ではHTTPSで動画をダウンロードできません。スマートフォンでコードを読み取ってタイムラプスをご覧ください。"/>
   <translation tag="This screen can&apos;t play videos" ja="この画面では動画を再生できません"/>
   <translation tag="This screen can&apos;t play videos. Scan the code with your phone to watch the timelapse." ja="この画面では動画を再生できません。スマートフォンでコードを読み取ってタイムラプスをご覧ください。"/>
   <translation tag="This sets the nozzle size in the printer config." ja="プリンターの設定でノズルサイズを設定します。"/>

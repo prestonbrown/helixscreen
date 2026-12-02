@@ -46,3 +46,6 @@
 	path = lib/lua
 	url = https://github.com/lua/lua.git
 	ignore = dirty
+[submodule "lib/libyuv"]
+	path = lib/libyuv
+	url = https://chromium.googlesource.com/libyuv/libyuv

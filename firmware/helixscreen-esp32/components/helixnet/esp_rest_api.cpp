@@ -308,7 +308,8 @@ bool MoonrakerFileTransferAPI::supports_range_reads() const {
 
 void MoonrakerFileTransferAPI::download_file_to_path(const std::string&, const std::string&,
                                                      const std::string&, StringCallback,
-                                                     ErrorCallback on_error, ProgressCallback) {
+                                                     ErrorCallback on_error, ProgressCallback,
+                                                     CancelFlag) {
     esp_rest_unimplemented_err("MoonrakerFileTransferAPI::download_file_to_path", on_error);
 }
 

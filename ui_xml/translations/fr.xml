@@ -3345,6 +3345,7 @@
   <translation tag="Not enough free memory to listen to belts: {} MB free, {} MB needed." fr="Pas assez de mémoire libre pour écouter les courroies : {} Mo libres, {} Mo nécessaires."/>
   <translation tag="Not enough free space on the printer for this file. Free some in Settings &gt; System &gt; Storage." fr="Pas assez d&apos;espace libre sur l&apos;imprimante pour ce fichier. Libérez-en dans Paramètres &gt; Système &gt; Stockage."/>
   <translation tag="Not enough free space on the printer to unpack the firmware" fr="Espace libre insuffisant sur l&apos;imprimante pour décompresser le firmware"/>
+  <translation tag="Not enough free space to download this video ({} needed)" fr="Espace libre insuffisant pour télécharger cette vidéo ({} nécessaires)"/>
   <translation tag="Not enough frequency data from the sweeps. Try again." fr="Pas assez de données de fréquence après les balayages. Réessayez."/>
   <translation tag="Not enough room for this widget. Rearrange or remove widgets to make space." fr="Pas assez de place pour ce widget. Réorganisez ou supprimez des widgets pour libérer de l&apos;espace."/>
   <translation tag="Not enough room to put the widget back. It stays removed." fr="Pas assez de place pour remettre le widget. Il reste supprimé."/>
@@ -5546,6 +5547,8 @@
   <translation tag="This replaces this screen&apos;s home layout for this printer with the one on the printer&apos;s own screen." fr="Cela remplace la disposition de l&apos;écran d&apos;accueil de cet écran pour cette imprimante par celle de l&apos;écran de l&apos;imprimante."/>
   <translation tag="This resume needs a newer version of HelixScreen." fr="Cette reprise nécessite une version plus récente de HelixScreen."/>
   <translation tag="This screen" fr="Cet écran"/>
+  <translation tag="This screen can&apos;t download videos over HTTPS" fr="Cet écran ne peut pas télécharger de vidéos en HTTPS"/>
+  <translation tag="This screen can&apos;t download videos over HTTPS. Scan the code with your phone to watch the timelapse." fr="Cet écran ne peut pas télécharger de vidéos en HTTPS. Scannez le code avec votre téléphone pour regarder le timelapse."/>
   <translation tag="This screen can&apos;t play videos" fr="Cet écran ne peut pas lire de vidéos"/>
   <translation tag="This screen can&apos;t play videos. Scan the code with your phone to watch the timelapse." fr="Cet écran ne peut pas lire de vidéos. Scannez le code avec votre téléphone pour regarder le timelapse."/>
   <translation tag="This sets the nozzle size in the printer config." fr="Ceci définit la taille de la buse dans la configuration de l&apos;imprimante."/>

@@ -12,16 +12,16 @@ using namespace helix::timelapse;
 
 // --- Routing ---
 
-static VideoOpenInputs inputs(bool ffmpeg, bool board, bool local, std::string url) {
+static VideoOpenInputs inputs(bool decoder, bool board, bool local, std::string url) {
     VideoOpenInputs in;
-    in.ffmpeg_available = ffmpeg;
+    in.decoder_available = decoder;
     in.board_can_decode = board;
     in.moonraker_local = local;
     in.phone_url = std::move(url);
     return in;
 }
 
-TEST_CASE("Video open: ffmpeg on a capable board plays in the app",
+TEST_CASE("Video open: a decoder on a capable board plays in the app",
           "[timelapse][player][routing]") {
     CHECK(choose_video_open_action(inputs(true, true, true, "")) == VideoOpenAction::PlayInApp);
     CHECK(choose_video_open_action(inputs(true, true, true, "http://x/v.mp4")) ==
@@ -34,7 +34,7 @@ TEST_CASE("Video open: a remote Moonraker's video is downloaded, then played in 
           VideoOpenAction::DownloadThenPlay);
 }
 
-TEST_CASE("Video open: without ffmpeg or on a weak board, the phone QR, else a toast",
+TEST_CASE("Video open: without a decoder or on a weak board, the phone QR, else a toast",
           "[timelapse][player][routing]") {
     CHECK(choose_video_open_action(inputs(false, true, true, "http://x/v.mp4")) ==
           VideoOpenAction::PhoneQr);
@@ -587,4 +587,48 @@ TEST_CASE("Assembler: a frame swapped out by the reader is replaced, not shrunk"
     std::vector<uint8_t> second;
     a.feed(bytes + 3, 3, [&](std::vector<uint8_t>& f) { second = f; });
     CHECK(second == std::vector<uint8_t>{4, 5, 6});
+}
+
+// --- StallWatch: times are seconds on a fake clock ---
+
+TEST_CASE("timelapse: a decoder making no progress while it is read from stalls",
+          "[timelapse][player]") {
+    StallWatch watch(5.0);
+    watch.reset(100.0);
+    watch.enter(100.0);
+    CHECK_FALSE(watch.stalled(104.0));
+    CHECK(watch.stalled(105.5));
+    watch.progress(105.5);
+    CHECK_FALSE(watch.stalled(110.0));
+}
+
+TEST_CASE("timelapse: a pause between reads is not a stall", "[timelapse][player]") {
+    StallWatch watch(5.0);
+    watch.reset(100.0);
+    watch.enter(100.0);
+    watch.leave(101.0); // paused here for 60 s
+    watch.enter(161.0);
+    CHECK_FALSE(watch.stalled(161.0));
+    // Reading time on both sides of the pause still adds up: 1 s + 4.5 s.
+    CHECK(watch.stalled(165.5));
+}
+
+TEST_CASE("timelapse: a decoder check keeps a yes and asks a no again later",
+          "[timelapse][player]") {
+    SettledCheck check(30.0);
+    int asked = 0;
+    bool answer = false;
+    auto probe = [&] {
+        ++asked;
+        return answer;
+    };
+    CHECK_FALSE(check.get(100.0, probe));
+    CHECK_FALSE(check.get(110.0, probe));
+    CHECK(asked == 1);
+    answer = true;
+    CHECK(check.get(130.0, probe));
+    CHECK(asked == 2);
+    answer = false;
+    CHECK(check.get(500.0, probe));
+    CHECK(asked == 2);
 }

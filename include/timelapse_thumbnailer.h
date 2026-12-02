@@ -57,6 +57,9 @@ struct ThumbnailExtractInputs {
     bool already_failed = false;   ///< extraction failed for this file before
 };
 
+/// Whether ffmpeg is on this host's PATH. Runs `which` once; cheap after.
+[[nodiscard]] bool ffmpeg_on_path();
+
 /// Whether to extract a thumbnail from the video itself.
 [[nodiscard]] bool should_extract_thumbnail(const ThumbnailExtractInputs& in);
 

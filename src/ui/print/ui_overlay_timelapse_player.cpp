@@ -52,11 +52,7 @@ TimelapsePlayerOverlay::TimelapsePlayerOverlay() = default;
 TimelapsePlayerOverlay::~TimelapsePlayerOverlay() {
     cancel_present_timer();
     stop_decoder();
-    // The image must not be left pointing at the buffer freed next.
-    if (video_frame_ && lv_is_initialized()) {
-        lv_image_set_src(video_frame_, nullptr);
-    }
-    free_draw_buf();
+    release_frame_buffer();
     subjects_.deinit_all();
 }
 
@@ -126,10 +122,7 @@ void TimelapsePlayerOverlay::on_deactivating(DeactivateReason) {
 void TimelapsePlayerOverlay::cleanup() {
     cancel_present_timer();
     stop_decoder();
-    if (video_frame_) {
-        lv_image_set_src(video_frame_, nullptr);
-    }
-    free_draw_buf();
+    release_frame_buffer();
     OverlayBase::cleanup();
 }
 
@@ -170,6 +163,8 @@ void TimelapsePlayerOverlay::start_decoder() {
     config.box = {static_cast<int>(lv_display_get_horizontal_resolution(disp)),
                   static_cast<int>(lv_display_get_vertical_resolution(disp))};
     config.format = format_;
+    config.probe = decoder_overrides_.probe;
+    config.make_source = decoder_overrides_.make_source;
 
     helix::timelapse::PlayerDecoder::Events events;
     auto tok = decoder_lifetime_.token();
@@ -268,6 +263,21 @@ void TimelapsePlayerOverlay::ensure_draw_buf(helix::timelapse::FrameSize size) {
 
 void TimelapsePlayerOverlay::free_draw_buf() {
     helix::safe_draw_buf_destroy(draw_buf_, "tl_player");
+}
+
+void TimelapsePlayerOverlay::release_frame_buffer() {
+    // The image must not be left pointing at the buffer freed next.
+    if (video_frame_ && lv_is_initialized()) {
+        lv_image_set_src(video_frame_, nullptr);
+    }
+    free_draw_buf();
+}
+
+void TimelapsePlayerOverlay::on_ui_destroyed() {
+    // The buffer belongs to the image going away with this tree. Kept, it would
+    // match the next video's size and never be handed to that tree's image.
+    release_frame_buffer();
+    video_frame_ = nullptr;
 }
 
 void TimelapsePlayerOverlay::present_frame() {

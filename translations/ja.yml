@@ -3473,6 +3473,7 @@ translations:
   'Not enough free memory to listen to belts: {} MB free, {} MB needed.': 'ベルトを聴き取るための空きメモリが足りません: 空き {} MB、必要 {} MB。'
   Not enough free space on the printer for this file. Free some in Settings > System > Storage.: 'このファイルを置く空き容量がプリンターにありません。設定 > システム > ストレージで空き容量を確保してください。'
   Not enough free space on the printer to unpack the firmware: 'ファームウェアを展開するための空き容量がプリンターにありません'
+  Not enough free space to download this video ({} needed): 'この動画をダウンロードする空き容量が不足しています ({} 必要)'
   Not enough frequency data from the sweeps. Try again.: '測定から十分な周波数データが得られませんでした。再試行してください。'
   Not enough room for this widget. Rearrange or remove widgets to make space.: このウィジェットを配置するスペースが足りません。スペースを確保するためにウィジェットを整理または削除してください。
   Not enough room to put the widget back. It stays removed.: 'ウィジェットを元に戻すスペースが足りません。削除されたままです。'
@@ -5775,6 +5776,8 @@ translations:
   This replaces this screen's home layout for this printer with the one on the printer's own screen.: "この画面のこのプリンター用ホームレイアウトを、プリンター本体の画面のレイアウトに置き換えます。"
   This resume needs a newer version of HelixScreen.: この再開には新しいバージョンのHelixScreenが必要です。
   This screen: 'この画面'
+  This screen can't download videos over HTTPS: 'この画面ではHTTPSで動画をダウンロードできません'
+  This screen can't download videos over HTTPS. Scan the code with your phone to watch the timelapse.: 'この画面ではHTTPSで動画をダウンロードできません。スマートフォンでコードを読み取ってタイムラプスをご覧ください。'
   This screen can't play videos: 'この画面では動画を再生できません'
   This screen can't play videos. Scan the code with your phone to watch the timelapse.: 'この画面では動画を再生できません。スマートフォンでコードを読み取ってタイムラプスをご覧ください。'
   This sets the nozzle size in the printer config.: "プリンターの設定でノズルサイズを設定します。"
