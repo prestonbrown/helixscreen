@@ -77,9 +77,18 @@ std::string no_source_reason(SourceGap gap) {
     return gap == SourceGap::SeveralLanes ? lv_tr("Choose a lane") : lv_tr("Assign a slot first");
 }
 
+/// A head holding filament has nothing to load, unless the machine knows that
+/// filament stops short of the nozzle, where a load finishes the feed.
+bool holds_loaded_filament(const HeadState& head) {
+    return head.has_filament.value_or(false) && head.at_nozzle != std::optional<bool>(false);
+}
+
 } // namespace
 
 bool head_can_load(const HeadState& head) {
+    if (holds_loaded_filament(head)) {
+        return false;
+    }
     if (loads_by_hand(head.ops)) {
         // The user pushes the filament into the head, so no lane sensor has to see it.
         return head.source_slot.has_value() && !head.at_nozzle.value_or(false);
@@ -192,6 +201,8 @@ std::vector<HeadPickRow> decide_head_picker_rows(const FilamentHeadView& view, H
             row.slot = state.source_slot.value_or(-1);
             if (!automatic(state.ops.load) && !loads_by_hand(state.ops)) {
                 row.reason = state.ops.load_reason;
+            } else if (holds_loaded_filament(state)) {
+                row.reason = lv_tr("Loaded");
             } else if (!state.source_slot) {
                 row.reason = no_source_reason(state.source_gap);
             } else {

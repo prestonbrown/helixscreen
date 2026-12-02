@@ -303,7 +303,7 @@ TEST_CASE("head picker: rows follow the source slot, preselect the selected or m
     // A preselection is never forced onto a head with nothing to do.
     view.selected_head = 2;
     rows = decide_head_picker_rows(view, HeadPickOp::Load);
-    CHECK(rows[2].enabled);
+    CHECK_FALSE(rows[2].enabled);
     CHECK_FALSE(rows[2].preselected);
     rows = decide_head_picker_rows(view, HeadPickOp::Unload);
     CHECK(rows[2].preselected);
@@ -464,4 +464,28 @@ TEST_CASE("head picker: a head several lanes feed asks for a lane, not an assign
     // The Load button says the same for a machine whose heads all want a lane.
     CHECK(decide_filament_actions(view_of({several})).load.reason == rows[0].reason);
     CHECK(decide_filament_actions(view_of({unassigned})).load.reason == rows[1].reason);
+}
+
+TEST_CASE("head picker: a loaded head is no Load target, whatever the machine can sense",
+          "[filament][actions][picker]") {
+    // Fed-ness unknown (a machine that cannot tell a fed strand), but the head
+    // reports filament: nothing to load into it.
+    HeadState loaded = ready_head(0);
+    loaded.at_nozzle.reset();
+    loaded.has_filament = true;
+    HeadState empty = ready_head(1);
+
+    const auto rows = decide_head_picker_rows(view_of({loaded, empty}), HeadPickOp::Load);
+    REQUIRE(rows.size() == 2);
+    CHECK_FALSE(rows[0].enabled);
+    CHECK_FALSE(rows[0].preselected);
+    CHECK_FALSE(rows[0].reason.empty());
+    CHECK(rows[1].enabled);
+    CHECK_FALSE(head_can_load(loaded));
+
+    // Filament the machine knows stops short of the nozzle still loads the rest.
+    HeadState parked = loaded;
+    parked.at_nozzle = false;
+    CHECK(head_can_load(parked));
+    CHECK(decide_head_picker_rows(view_of({parked}), HeadPickOp::Load)[0].enabled);
 }
