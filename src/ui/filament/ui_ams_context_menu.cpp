@@ -19,6 +19,7 @@
 #include "ams_bypass_policy.h"
 #include "ams_gate_selector.h"
 #include "ams_lane_faults.h"
+#include "ams_lane_full_eject.h"
 #include "ams_lane_nouns.h"
 #include "ams_lane_recovery.h"
 #include "ams_state.h"
@@ -388,8 +389,10 @@ void AmsContextMenu::on_created(lv_obj_t* menu_obj) {
 
     // A unit that can also take the strand out of itself offers both: Unload keeps its
     // name (back to staging) and Eject sits under it.
+    const ILaneFullEject* full_ejector = backend_ ? backend_->as<ILaneFullEject>() : nullptr;
     const int full_eject = decide_full_eject(
-        unload_mode_, backend_ && backend_->supports_full_eject(slot_index), unload_enabled);
+        unload_mode_, full_ejector && full_ejector->supports_full_eject(slot_index),
+        unload_enabled);
     lv_subject_set_int(&slot_full_eject_subject_, full_eject);
 
     lv_obj_t* btn_unload = helix::ui::find_required(menu_obj, "btn_unload", "AmsContextMenu");

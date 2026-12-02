@@ -19,7 +19,7 @@ class AmsBackend;
 namespace helix::ui {
 
 /**
- * @brief The hand step after a lane's Eject (AmsBackend::eject_lane_full()).
+ * @brief The hand step after a lane's Eject (ILaneFullEject::eject_lane_full()).
  *
  * The unit has backed the strand past its gears; the user pulls it out of the
  * lane's inlet. The lane's pill follows the backend live: Done is enabled once

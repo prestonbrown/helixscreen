@@ -287,7 +287,7 @@ bool ams_dispatch_backend_action(AmsContextMenu::MenuAction action, int slot,
  *
  * Flips @p path_canvas into eject mode while the backend works, and undoes it with a
  * toast when the backend refuses. With @p full the strand goes out of the unit
- * (AmsBackend::eject_lane_full()); otherwise AmsBackend::eject_lane().
+ * (ILaneFullEject::eject_lane_full()); otherwise AmsBackend::eject_lane().
  *
  * @return true if the backend started the eject
  */

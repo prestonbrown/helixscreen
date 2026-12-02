@@ -7,6 +7,7 @@
 #include "afc_status_parse.h"
 #include "ams_dryer.h"
 #include "ams_lane_faults.h"
+#include "ams_lane_full_eject.h"
 #include "ams_lane_recovery.h"
 #include "ams_load_sensor_place.h"
 #include "ams_narration_matcher.h"
@@ -187,7 +188,8 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
                       public helix::ISpoolRetention,
                       public helix::ILaneFaults,
                       public helix::IToolPark,
-                      public helix::ILoadSensorPlace {
+                      public helix::ILoadSensorPlace,
+                      public helix::ILaneFullEject {
   public:
     // The namespace is PRIVATE, deliberately NOT the shared "lane_data": AFC's
     // own plugin owns that one, deletes the whole namespace on every Klipper
@@ -222,6 +224,9 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         }
         if (tag == helix::type_tag<helix::IToolPark>()) {
             return static_cast<helix::IToolPark*>(this);
+        }
+        if (tag == helix::type_tag<helix::ILaneFullEject>()) {
+            return static_cast<helix::ILaneFullEject*>(this);
         }
         return AmsSubscriptionBackend::capability(tag);
     }

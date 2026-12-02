@@ -20,6 +20,7 @@
 
 #include "ams_dryer.h"
 #include "ams_gate_selector.h"
+#include "ams_lane_full_eject.h"
 #include "ams_lane_nouns.h"
 #include "ams_lane_recovery.h"
 #include "ams_load_sensor_place.h"
@@ -1699,7 +1700,11 @@ bool ams_eject_lane(AmsBackend& backend, int slot, lv_obj_t* path_canvas, bool f
     if (path_canvas) {
         ui_filament_path_canvas_set_eject_mode(path_canvas, true);
     }
-    AmsError error = full ? backend.eject_lane_full(slot) : backend.eject_lane(slot);
+    ILaneFullEject* const full_ejector = full ? backend.as<ILaneFullEject>() : nullptr;
+    AmsError error = !full ? backend.eject_lane(slot)
+                     : full_ejector
+                         ? full_ejector->eject_lane_full(slot)
+                         : AmsErrorHelper::not_supported("Full lane eject not supported");
     if (error.result != AmsResult::SUCCESS) {
         notify_ams_error(error, lv_tr("Eject failed"));
         if (path_canvas) {

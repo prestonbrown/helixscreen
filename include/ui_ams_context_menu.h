@@ -71,11 +71,11 @@ class AmsContextMenu : public ContextMenu {
 
   public:
     enum class MenuAction {
-        CANCELLED,        ///< User dismissed menu without action
-        LOAD,             ///< Load filament from this slot
-        UNLOAD,           ///< Unload filament from toolhead
-        EJECT,            ///< Eject filament from lane (release spool)
-        EJECT_FULL,       ///< Eject the lane's strand out of its unit (AmsBackend::eject_lane_full)
+        CANCELLED,  ///< User dismissed menu without action
+        LOAD,       ///< Load filament from this slot
+        UNLOAD,     ///< Unload filament from toolhead
+        EJECT,      ///< Eject filament from lane (release spool)
+        EJECT_FULL, ///< Eject the lane's strand out of its unit (ILaneFullEject::eject_lane_full)
         RECOVER_POSITION, ///< Retract filament stranded past the hub back into the lane
         CHECK_GATE,       ///< Check filament state of this gate (Happy Hare)
         PRELOAD,          ///< Park this lane's filament ready for a later load
@@ -440,7 +440,7 @@ class AmsContextMenu : public ContextMenu {
     // carries it: 0 hidden, 1 disabled, 2 enabled.
     //
     // Offered only where the Unload button is the cold lane eject (mode Eject) and the
-    // backend can also take the strand out of the unit (AmsBackend::supports_full_eject()):
+    // backend can also take the strand out of the unit (ILaneFullEject::supports_full_eject()):
     // the lane menu then has both, Unload back to staging and Eject out of the unit. It
     // answers to the same gates as that Unload (@p unload_enabled), since the firmware runs
     // both through one command.

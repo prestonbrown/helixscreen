@@ -23,6 +23,7 @@
 #include "ams_backend_mock.h"
 #include "ams_backend_snapmaker.h"
 #include "ams_backend_toolchanger.h"
+#include "ams_lane_full_eject.h"
 #include "ams_lane_recovery.h"
 #include "ams_types.h"
 #include "app_globals.h"
@@ -1144,9 +1145,18 @@ namespace {
 /// an editable Endless Spool and a writable tool map. With Spoolman on and the
 /// mock's seeded material, Select Spool, Scan QR and Clear Spool show too.
 /// A lane whose unit can eject a strand out of itself as well as unload it.
-class FullEjectMock : public AmsBackendMock {
+class FullEjectMock : public AmsBackendMock, public ILaneFullEject {
   public:
     using AmsBackendMock::AmsBackendMock;
+    [[nodiscard]] void* capability(helix::TypeTag tag) override {
+        if (tag == helix::type_tag<ILaneFullEject>()) {
+            return static_cast<ILaneFullEject*>(this);
+        }
+        return AmsBackendMock::capability(tag);
+    }
+    AmsError eject_lane_full(int /*slot_index*/) override {
+        return AmsErrorHelper::success();
+    }
     bool full_eject = true;
     bool busy = false;
     /// AFC's: no Check Slot or Preload, so the lane rows are Load, Unload and Eject.
