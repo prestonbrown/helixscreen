@@ -10083,3 +10083,55 @@ TEST_CASE("AFC tip method takes a hub's cut from its own status", "[ams][afc][hu
         CHECK(helper.get_system_info().tip_method == TipMethod::NONE);
     }
 }
+
+TEST_CASE("AFC load steps follow the poop, wipe and kick settings",
+          "[ams][afc][phase_template][service_steps]") {
+    AmsBackendAfcTestHelper helper;
+    helper.initialize_test_lanes_with_slots(4);
+
+    const auto swap_ids = [&helper]() {
+        std::vector<std::string> ids;
+        for (const auto& p : helper.toolchange_phase_template(StepOperationType::LOAD_SWAP))
+            ids.push_back(p.id);
+        return ids;
+    };
+    const auto fresh_ids = [&helper]() {
+        std::vector<std::string> ids;
+        for (const auto& p : helper.toolchange_phase_template(StepOperationType::LOAD_FRESH))
+            ids.push_back(p.id);
+        return ids;
+    };
+    const auto load_cfg = [&helper](const char* cfg) {
+        AfcTestAccess::afc_config(helper) = std::make_unique<AfcConfigManager>(nullptr);
+        AfcTestAccess::afc_config(helper)->load_from_string(cfg, "AFC/AFC.cfg");
+        AfcTestAccess::update_tip_method_from_config(helper);
+    };
+    using Ids = std::vector<std::string>;
+
+    SECTION("AFC.cfg not loaded: all three steps show, in order") {
+        CHECK(swap_ids() == Ids{"heat", "unload", "feed", "poop", "brush", "kick", "load"});
+        CHECK(fresh_ids() == Ids{"heat", "feed", "poop", "brush", "kick", "load"});
+    }
+    SECTION("only poop on: Purge stays, Brush and Kick go") {
+        load_cfg("[AFC]\npoop: True\nwipe: False\nkick: False\n");
+        CHECK(swap_ids() == Ids{"heat", "unload", "feed", "poop", "load"});
+        CHECK(fresh_ids() == Ids{"heat", "feed", "poop", "load"});
+    }
+    SECTION("all off: none of the three") {
+        load_cfg("[AFC]\npoop: False\nwipe: False\nkick: False\n");
+        CHECK(swap_ids() == Ids{"heat", "unload", "feed", "load"});
+        CHECK(fresh_ids() == Ids{"heat", "feed", "load"});
+    }
+    SECTION("all on: poop, brush, kick in order") {
+        load_cfg("[AFC]\npoop: True\nwipe: True\nkick: True\n");
+        CHECK(swap_ids() == Ids{"heat", "unload", "feed", "poop", "brush", "kick", "load"});
+    }
+    SECTION("loaded but the keys are absent: today's list") {
+        load_cfg("[AFC]\ntool_cut: False\n");
+        CHECK(swap_ids() == Ids{"heat", "unload", "feed", "poop", "brush", "kick", "load"});
+    }
+    SECTION("the tip step and the service steps filter independently") {
+        load_cfg("[AFC]\nform_tip: True\npoop: False\nwipe: True\nkick: False\n");
+        CHECK(swap_ids() == Ids{"heat", "form_tip", "unload", "feed", "brush", "load"});
+    }
+}
