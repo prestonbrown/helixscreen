@@ -421,7 +421,7 @@ given machine. `BT_*` macros are BoxTurtle-specific and do not exist on other un
 | `CHANGE_TOOL LANE={name}` / `T{n}` | Python | Tool change (unload + load) |
 | `TOOL_LOAD LANE={name}` | Python | Load a lane into the toolhead |
 | `TOOL_UNLOAD` | Python | Unload the toolhead |
-| `LANE_UNLOAD LANE={name}` | Python | Eject a lane's filament back to the spool |
+| `LANE_UNLOAD LANE={name}` | Python | Eject a lane's filament back to the spool. On an ACE unit it stops in staging and the lane's spring-loaded feeder keeps the strand, so the backend marks ACE units `AmsUnit::unload_leaves_strand_gripped` and an eject from the lane menu that finishes with the strand still in the slot offers "Remove filament" (nothing while it runs, after a failure, or once the slot reads empty): a prompt to press the lane's lever and pull the strand out, done once the lane reads empty (#2188) |
 | `LANE_MOVE LANE={name} DISTANCE={float}` | Python | Manual lane move. Negative retracts. **Refuses while printing** unless `FORCE=1`. Zero distance is an error. See the note below on `DISTANCE`'s type. |
 | `HUB_LOAD LANE={name}` | Python | Advance a lane to its hub |
 | `AFC_LANE_RESET LANE={name}` | Python | Retract a lane from the bowden back to its hub. Requires hub occupied + toolhead free. |

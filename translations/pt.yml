@@ -2830,6 +2830,8 @@ translations:
   : 'O sensor da lane {1} perdeu o filamento durante a alimentação: o carretel está vazio, o filamento quebrou ou nunca passou do sensor.'
   Lane {}: 'Lane {}'
   Lane {} · {}: 'Lane {} · {}'
+  'Lane: empty': 'Lane: vazia'
+  'Lane: filament': 'Lane: filamento'
   Lanes: Lanes
   Language: Idioma
   Language & Time: Idioma e hora
@@ -2970,6 +2972,7 @@ translations:
   Push filament into the toolhead by hand, then tap Resume.: "Empurre o filamento manualmente para o cabeçote e toque em Retomar."
   Load it in the filament panel, then tap Resume.: 'Carregue-o no painel de filamento e toque em Retomar.'
   Load or unload filament.: Carregue ou descarregue o filamento.
+  Load It Back: 'Carregar de volta'
   Load Profile: 'Carregar perfil'
   Load the head again. If it fails again, unload it, cut the filament end square and load it once more.: 'Carregue o cabeçote novamente. Se falhar de novo, descarregue-o, corte a ponta do filamento reta e carregue mais uma vez.'
   Load the lane to the nozzle: 'Carregar a lane até o bico'
@@ -3932,6 +3935,8 @@ translations:
   Pressure advance {} is written to the {} section.: "Pressure advance {} é gravado na seção {}."
   Pressure on the bed: Pressão na mesa
   'Pressure:': 'Pressão:'
+  Press {}'s lever and pull the filament out.: 'Pressione a alavanca de {} e puxe o filamento para fora.'
+  Press {}'s lever on {} and pull the filament out.: 'Pressione a alavanca de {} em {} e puxe o filamento para fora.'
   Pressed: Pressionado
   Pressure Adv.: 'Pressure Adv.'
   Pressure Advance: 'Pressure Advance'
@@ -4288,10 +4293,12 @@ translations:
   Reminder Intervals: "Intervalos de lembrete"
   Reminder intervals: "Intervalos de lembrete"
   Remove: Remover
+  Remove Filament: 'Remover filamento'
   Remove HelixScreen's include lines from printer.cfg; a resume then uses the printer's default mesh profile: Remove as linhas include do HelixScreen do printer.cfg; uma retomada usará então o perfil de malha padrão da impressora
   Remove PIN: Remover PIN
   Remove Spoolman?: Remover Spoolman?
   Remove any loose part and clear the nozzle, then resume. For false alarms, raise the limit with NOZZLE_CONTROL WEIGHT=.: Remova qualquer peça solta e limpe o bico, e retome. Para alarmes falsos, aumente o limite com NOZZLE_CONTROL WEIGHT=.
+  Remove filament: 'Remover filamento'
   Remove or comment out '{2}' under [{1}] in the included file, then save again.: Remova ou comente '{2}' em [{1}] no arquivo incluído e salve novamente.
   Remove plugin from printer: Remover plugin da impressora
   Remove the PEI Sheet: Retirar a folha PEI
@@ -5448,12 +5455,14 @@ translations:
   "The label didn't print: {}": "A etiqueta não foi impressa: {}"
   The lane did not reach the toolhead: 'A lane não chegou ao cabeçote'
   The lane forgets this spool. The filament itself stays where it is.: 'A lane esquece este carretel. O filamento continua onde está.'
+  The lane is empty and ready for a new spool.: 'A lane está vazia e pronta para um novo carretel.'
   The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.: 'As configurações da lane não foram alteradas e o carretel não foi salvo. Toque em Salvar para salvar o carretel.'
   The lane settings weren't changed.: 'As configurações da lane não foram alteradas.'
   The lane that takes over when this one runs out: 'A lane que assume quando esta acaba'
   The last print may still be on the bed. Remove it before the toolhead moves, then tap Cleared.: "A última impressão pode ainda estar na mesa. Retire-a antes de a cabeça se mover e depois toque em Liberado."
   The latch opens and {} can drop. Hold it before you continue, then put it in its dock.: A trava se abre e {} pode cair. Segure-a antes de continuar e depois coloque-a na sua doca.
   The left RFID reader in this CFS unit may need service: O leitor RFID esquerdo desta unidade CFS pode precisar de manutenção
+  The lever releases the feeder's grip on the strand.: 'A alavanca solta a pegada do alimentador no filamento.'
   'The linked spool says {}.': 'O carretel vinculado indica {}.'
   ? 'The load cell read {1} g on the bed: the nozzle hit the print or a part came loose. During a print the firmware stops the printer.'
   : 'A célula de carga leu {1} g na mesa: o bico bateu na impressão ou uma peça se soltou. Durante uma impressão, o firmware para a impressora.'
@@ -6832,6 +6841,8 @@ translations:
   '{} is feeding the current print. Clear it after the print ends.': '{}: alimenta a impressão atual. Remova a bobina após o fim da impressão.'
   '{} is installed but its Endless Spool setting is turned off, so nothing will switch on runout.': '{} está instalado mas sua configuração de carretel infinito está desligada, então nada trocará ao acabar o filamento.'
   '{} is installed, but its Endless Spool setting could not be read - do not count on Endless Spool.': '{} está instalado, mas não foi possível ler sua configuração de carretel infinito - não conte com o carretel infinito.'
+  '{} is out of the unit.': '{} está fora da unidade.'
+  '{} is out of {}.': '{} está fora de {}.'
   '{} is still printing. The print keeps running after you switch.': '{} ainda está imprimindo. A impressão continua depois da troca.'
   '{} is looser': "{} está mais frouxa"
   '{} is not available on this device. Printing original file.': '{} não está disponível neste dispositivo. O arquivo original será impresso.'
@@ -6894,6 +6905,8 @@ translations:
   '{} spool cleared': '{}: bobina removida'
   '{} started': '{} iniciado'
   '{} steps in {} min · review, then save once': '{} etapas em {} min · revise e salve uma vez'
+  '{} stays in the unit until you remove it.': '{} fica na unidade até você removê-lo.'
+  '{} stays in {} until you remove it.': '{} fica em {} até você removê-lo.'
   '{} steps due · about {} min': '{} etapas pendentes · cerca de {} min'
   '{} steps in {} min · saved': '{} etapas em {} min · salvas'
   '{} steps never run · about {} min': '{} etapas nunca executadas · cerca de {} min'

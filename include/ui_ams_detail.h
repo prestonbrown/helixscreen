@@ -276,11 +276,18 @@ void ams_detail_sync_slot_states(helix::ui::WidgetRef slot_widgets[], int slot_c
  *
  * @param action      Menu action to dispatch
  * @param slot        Slot index the menu was opened for
+ * An accepted EJECT on a unit that keeps the strand
+ * (AmsUnit::unload_leaves_strand_gripped) offers the hand pull-out step
+ * (AmsLanePullOutModal::offer_after_unload()).
+ *
+ * @param action      Menu action to dispatch
+ * @param slot        Slot index the menu was opened for
  * @param path_canvas Filament path canvas to flip into eject mode, or nullptr
+ * @param load_back   The lane menu's Load, for the pull-out prompt's Load It Back
  * @return true if @p action was handled here; false if the caller must handle it
  */
-bool ams_dispatch_backend_action(AmsContextMenu::MenuAction action, int slot,
-                                 lv_obj_t* path_canvas);
+bool ams_dispatch_backend_action(AmsContextMenu::MenuAction action, int slot, lv_obj_t* path_canvas,
+                                 std::function<void(int slot)> load_back = {});
 
 /**
  * @brief Clear @p slot's spool the way the lane menus' Clear does.

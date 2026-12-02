@@ -2750,6 +2750,8 @@
   <translation tag="Lane {1}&apos;s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor." pl="Czujnik toru {1} zgubił filament podczas podawania: szpula jest pusta, filament pękł albo nie przeszedł za czujnik."/>
   <translation tag="Lane {}" pl="Tor {}"/>
   <translation tag="Lane {} · {}" pl="Tor {} · {}"/>
+  <translation tag="Lane: empty" pl="Tor: pusty"/>
+  <translation tag="Lane: filament" pl="Tor: filament"/>
   <translation tag="Lanes" pl="Tory"/>
   <translation tag="Language" pl="Język"/>
   <translation tag="Language &amp; Time" pl="Język i czas"/>
@@ -2853,6 +2855,7 @@
   <translation tag="Load Extruder" pl="Załaduj ekstruder"/>
   <translation tag="Load Failed" pl="Ładowanie nieudane"/>
   <translation tag="Load Filament" pl="Załaduj filament"/>
+  <translation tag="Load It Back" pl="Załaduj ponownie"/>
   <translation tag="Load Profile" pl="Wczytaj profil"/>
   <translation tag="Load a filament first before trying to unload" pl="Najpierw załaduj filament, zanim spróbujesz go rozładować"/>
   <translation tag="Load a matching spool, or load any slot by hand and resume." pl="Załaduj pasującą szpulę albo załaduj dowolny slot ręcznie i wznów."/>
@@ -3827,6 +3830,8 @@
   <translation tag="Presets come from the WLED device. Edit them in the WLED app." pl="Presety pochodzą z urządzenia WLED. Edytujesz je w aplikacji WLED."/>
   <translation tag="Press Abort to stop" pl="Naciśnij Przerwij, aby zatrzymać"/>
   <translation tag="Press Scan to search" pl="Naciśnij Skanuj, aby wyszukać"/>
+  <translation tag="Press {}&apos;s lever and pull the filament out." pl="Naciśnij dźwignię toru {} i wyciągnij filament."/>
+  <translation tag="Press {}&apos;s lever on {} and pull the filament out." pl="Naciśnij dźwignię toru {} na {} i wyciągnij filament."/>
   <translation tag="Pressed" pl="Wciśnięty"/>
   <translation tag="Pressure Adv." pl="Pressure adv."/>
   <translation tag="Pressure Advance" pl="Pressure advance"/>
@@ -4202,10 +4207,12 @@
   <translation tag="Reminder Intervals" pl="Interwały przypomnień"/>
   <translation tag="Reminder intervals" pl="Interwały przypomnień"/>
   <translation tag="Remove" pl="Usuń"/>
+  <translation tag="Remove Filament" pl="Wyjmij filament"/>
   <translation tag="Remove HelixScreen&apos;s include lines from printer.cfg; a resume then uses the printer&apos;s default mesh profile" pl="Usuń linie include HelixScreen z printer.cfg; wznowienie użyje wtedy domyślnego profilu siatki drukarki"/>
   <translation tag="Remove PIN" pl="Usuń PIN"/>
   <translation tag="Remove Spoolman?" pl="Usunąć Spoolman?"/>
   <translation tag="Remove any loose part and clear the nozzle, then resume. For false alarms, raise the limit with NOZZLE_CONTROL WEIGHT=." pl="Usuń luźne części i oczyść dyszę, potem wznów. Przy fałszywych alarmach zwiększ limit poleceniem NOZZLE_CONTROL WEIGHT=."/>
+  <translation tag="Remove filament" pl="Wyjmij filament"/>
   <translation tag="Remove or comment out &apos;{2}&apos; under [{1}] in the included file, then save again." pl="Usuń lub zakomentuj „{2}” w sekcji [{1}] w dołączanym pliku, potem zapisz ponownie."/>
   <translation tag="Remove plugin from printer" pl="Usuń wtyczkę z drukarki"/>
   <translation tag="Remove the PEI Sheet" pl="Zdejmij płytę PEI"/>
@@ -5328,12 +5335,14 @@
   <translation tag="The label didn&apos;t print: {}" pl="Etykieta się nie wydrukowała: {}"/>
   <translation tag="The lane did not reach the toolhead" pl="Tor nie dotarł do głowicy"/>
   <translation tag="The lane forgets this spool. The filament itself stays where it is." pl="Tor zapomina tę szpulę. Sam filament zostaje na miejscu."/>
+  <translation tag="The lane is empty and ready for a new spool." pl="Tor jest pusty i gotowy na nową szpulę."/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Press Save to save the spool." pl="Ustawień toru nie zmieniono, a szpuli nie zapisano. Naciśnij Zapisz, aby zapisać szpulę."/>
   <translation tag="The lane settings weren&apos;t changed." pl="Ustawień toru nie zmieniono."/>
   <translation tag="The lane that takes over when this one runs out" pl="Tor, który przejmuje druk, gdy ten się skończy"/>
   <translation tag="The last print may still be on the bed. Remove it before the toolhead moves, then tap Cleared." pl="Ostatni wydruk może być nadal na stole. Zdejmij go, zanim głowica się ruszy, potem dotknij Usunięto."/>
   <translation tag="The latch opens and {} can drop. Hold it before you continue, then put it in its dock." pl="Zatrzask się otworzy i {} może spaść. Przytrzymaj ją, zanim przejdziesz dalej, potem odłóż do doku."/>
   <translation tag="The left RFID reader in this CFS unit may need service" pl="Lewy czytnik RFID w tej jednostce CFS może wymagać serwisu"/>
+  <translation tag="The lever releases the feeder&apos;s grip on the strand." pl="Dźwignia zwalnia chwyt podajnika na filamencie."/>
   <translation tag="The linked spool says {}." pl="Powiązana szpula to {}."/>
   <translation tag="The load cell read {1} g on the bed: the nozzle hit the print or a part came loose. During a print the firmware stops the printer." pl="Czujnik nacisku odczytał {1} g na stole: dysza uderzyła w wydruk albo część się oderwała. Podczas druku firmware zatrzymuje drukarkę."/>
   <translation tag="The load cell would not zero" pl="Nie udało się wyzerować czujnika nacisku"/>
@@ -6675,6 +6684,8 @@
   <translation tag="{} is not available on this device. Printing original file." pl="{} jest niedostępne na tym urządzeniu. Drukowanie oryginalnego pliku."/>
   <translation tag="{} is not heating" pl="{} nie grzeje"/>
   <translation tag="{} is not set up on this printer" pl="{} nie jest skonfigurowany na tej drukarce"/>
+  <translation tag="{} is out of the unit." pl="{} jest poza jednostką."/>
+  <translation tag="{} is out of {}." pl="{} jest poza {}."/>
   <translation tag="{} is still printing. The print keeps running after you switch." pl="{} nadal drukuje. Wydruk trwa dalej po przełączeniu."/>
   <translation tag="{} is tighter" pl="{} jest ciaśniejszy"/>
   <translation tag="{} is too cold to extrude" pl="{} jest za zimny do ekstruzji"/>
@@ -6749,6 +6760,8 @@
   <translation tag="{} slots_one" pl="{} slot"/>
   <translation tag="{} spool cleared" pl="Wyczyszczono szpulę {}"/>
   <translation tag="{} started" pl="Rozpoczęto {}"/>
+  <translation tag="{} stays in the unit until you remove it." pl="{} zostaje w jednostce, dopóki go nie wyjmiesz."/>
+  <translation tag="{} stays in {} until you remove it." pl="{} zostaje w {}, dopóki go nie wyjmiesz."/>
   <translation tag="{} steps due · about {} min" pl="Kroki do wykonania: {} · około {} min"/>
   <translation tag="{} steps in {} min · review, then save once" pl="Kroki: {} w {} min · przejrzyj, potem zapisz raz"/>
   <translation tag="{} steps in {} min · saved" pl="Kroki: {} w {} min · zapisano"/>

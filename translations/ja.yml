@@ -2830,6 +2830,8 @@ translations:
   : '送り中にレーン {1} のセンサーがフィラメントを見失いました: スプールが空、フィラメントが切れた、またはセンサーの先まで入っていません。'
   Lane {}: 'レーン {}'
   Lane {} · {}: 'レーン {} · {}'
+  'Lane: empty': 'レーン: 空'
+  'Lane: filament': 'レーン: フィラメントあり'
   Lanes: レーン
   Language: 言語
   Language & Time: 言語と時刻
@@ -2970,6 +2972,7 @@ translations:
   Push filament into the toolhead by hand, then tap Resume.: "フィラメントを手でツールヘッドに押し込んでから、再開をタップしてください。"
   Load it in the filament panel, then tap Resume.: 'フィラメントパネルでロードしてから、再開をタップしてください。'
   Load or unload filament.: フィラメントを装填または排出します。
+  Load It Back: '再装填'
   Load Profile: 'プロファイルを読み込む'
   Load the head again. If it fails again, unload it, cut the filament end square and load it once more.: 'ヘッドに再度装填してください。再び失敗した場合は、排出してフィラメントの先端をまっすぐに切り、もう一度装填してください。'
   Load the lane to the nozzle: 'レーンをノズルまで装填する'
@@ -3932,6 +3935,8 @@ translations:
   Pressure advance {} is written to the {} section.: "Pressure advance {}を{}セクションに書き込みます。"
   Pressure on the bed: ベッドに圧力がかかっています
   'Pressure:': '圧力:'
+  Press {}'s lever and pull the filament out.: '{}のレバーを押してフィラメントを引き抜いてください。'
+  Press {}'s lever on {} and pull the filament out.: '{}の{}にあるレバーを押してフィラメントを引き抜いてください。'
   Pressed: 押下
   Pressure Adv.: 'Pressure Adv.'
   Pressure Advance: 'Pressure Advance'
@@ -4288,10 +4293,12 @@ translations:
   Reminder Intervals: "リマインダー間隔"
   Reminder intervals: "リマインダー間隔"
   Remove: 削除
+  Remove Filament: 'フィラメントを取り外す'
   Remove HelixScreen's include lines from printer.cfg; a resume then uses the printer's default mesh profile: printer.cfg から HelixScreen の include 行を削除します。再開時にはプリンターのデフォルトのメッシュプロファイルが使われます
   Remove PIN: PIN を削除
   Remove Spoolman?: Spoolman を削除しますか？
   Remove any loose part and clear the nozzle, then resume. For false alarms, raise the limit with NOZZLE_CONTROL WEIGHT=.: 外れた部品を取り除いてノズルを掃除してから、再開してください。誤検出の場合は、NOZZLE_CONTROL WEIGHT= で上限を上げてください。
+  Remove filament: 'フィラメントを取り外す'
   Remove or comment out '{2}' under [{1}] in the included file, then save again.: インクルードされたファイルの [{1}] にある '{2}' を削除またはコメントアウトしてから、もう一度保存してください。
   Remove plugin from printer: プリンターからプラグインを削除
   Remove the PEI Sheet: PEIシートを外す
@@ -5448,12 +5455,14 @@ translations:
   "The label didn't print: {}": "ラベルを印刷できませんでした: {}"
   The lane did not reach the toolhead: 'レーンがツールヘッドに届きませんでした'
   The lane forgets this spool. The filament itself stays where it is.: 'レーンはこのスプールの情報を消去します。フィラメント自体はそのままです。'
+  The lane is empty and ready for a new spool.: 'レーンは空で、新しいスプールを入れられます。'
   The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.: 'レーン設定は変更されず、スプールも保存されていません。保存をタップしてスプールを保存してください。'
   The lane settings weren't changed.: 'レーン設定は変更されていません。'
   The lane that takes over when this one runs out: 'このレーンが切れたときに引き継ぐレーン'
   The last print may still be on the bed. Remove it before the toolhead moves, then tap Cleared.: "最後のプリントがまだベッドに残っている可能性があります。ツールヘッドが動く前に取り除き、「クリア済み」をタップしてください。"
   The latch opens and {} can drop. Hold it before you continue, then put it in its dock.: ラッチが開き、{}が落ちる可能性があります。続行する前に手で支え、その後ドックに戻してください。
   The left RFID reader in this CFS unit may need service: この CFS ユニットの左側 RFID リーダーは修理が必要な可能性があります
+  The lever releases the feeder's grip on the strand.: 'レバーでフィーダーのフィラメント保持が解除されます。'
   'The linked spool says {}.': 'リンクされたスプールの情報: {}'
   ? 'The load cell read {1} g on the bed: the nozzle hit the print or a part came loose. During a print the firmware stops the printer.'
   : 'ロードセルがベッドで {1} g を検出しました: ノズルが造形物に当たったか、部品が外れました。印刷中はファームウェアがプリンターを停止します。'
@@ -6832,6 +6841,8 @@ translations:
   '{} is feeding the current print. Clear it after the print ends.': '{} は現在の印刷に給紙中です。印刷終了後にクリアしてください。'
   '{} is installed but its Endless Spool setting is turned off, so nothing will switch on runout.': '{} はインストールされていますが、エンドレススプールの設定がオフになっているため、フィラメント切れになっても何も切り替わりません。'
   '{} is installed, but its Endless Spool setting could not be read - do not count on Endless Spool.': '{} はインストールされていますが、エンドレススプールの設定を読み取れませんでした - エンドレススプールを当てにしないでください。'
+  '{} is out of the unit.': '{}はユニットから取り出されました。'
+  '{} is out of {}.': '{}は{}から取り出されました。'
   '{} is still printing. The print keeps running after you switch.': '{}は印刷中です。切り替えても印刷は続行されます。'
   '{} is looser': "{}の方が緩い"
   '{} is not available on this device. Printing original file.': 'このデバイスでは {} を利用できません。元のファイルを印刷します。'
@@ -6894,6 +6905,8 @@ translations:
   '{} spool cleared': '{} のスプールをクリアしました'
   '{} started': '{} を開始しました'
   '{} steps in {} min · review, then save once': '{}ステップ {}分 · 確認して一度に保存'
+  '{} stays in the unit until you remove it.': '{}は取り外すまでユニット内に残ります。'
+  '{} stays in {} until you remove it.': '{}は取り外すまで{}内に残ります。'
   '{} steps due · about {} min': '実行が必要なステップ {} · 約{}分'
   '{} steps in {} min · saved': '{}ステップ {}分 · 保存済み'
   '{} steps never run · about {} min': '未実行のステップ {} · 約{}分'

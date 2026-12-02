@@ -6,6 +6,7 @@
 #include "ui_ams_detail_labels.h"
 #include "ui_ams_detail_tray.h"
 #include "ui_ams_edit_follow_up.h"
+#include "ui_ams_lane_pull_out_modal.h"
 #include "ui_ams_lane_spool.h"
 #include "ui_ams_slot.h"
 #include "ui_bypass_spool_widget.h"
@@ -1692,8 +1693,8 @@ bool clear_slot_spool(int slot) {
     return error.success() || error.partially_applied;
 }
 
-bool ams_dispatch_backend_action(AmsContextMenu::MenuAction action, int slot,
-                                 lv_obj_t* path_canvas) {
+bool ams_dispatch_backend_action(AmsContextMenu::MenuAction action, int slot, lv_obj_t* path_canvas,
+                                 std::function<void(int slot)> load_back) {
     using MenuAction = AmsContextMenu::MenuAction;
 
     switch (action) {
@@ -1740,7 +1741,9 @@ bool ams_dispatch_backend_action(AmsContextMenu::MenuAction action, int slot,
             if (path_canvas) {
                 ui_filament_path_canvas_set_eject_mode(path_canvas, false);
             }
+            break;
         }
+        (void)AmsLanePullOutModal::offer_after_unload(*backend, slot, std::move(load_back));
         break;
     }
 

@@ -1557,6 +1557,10 @@ struct AmsUnit {
     /// Configured to report its climate (an environment sensor or an enclosure heater), whether
     /// or not a reading has arrived: what the unit is, known before its first reading.
     bool reports_climate = false;
+    /// A plain unload leaves the strand in the unit's feeder, still gripped, so taking
+    /// the spool out is a hand step: on an ACE Pro the lane's feeder is spring-loaded and
+    /// its lever releases the strand. The lane menu offers that step after an unload.
+    bool unload_leaves_strand_gripped = false;
 
     // Sensors (Happy Hare)
     bool has_encoder = false;               ///< Has filament encoder
@@ -1798,6 +1802,11 @@ struct AmsSystemInfo {
     /// between LANE_UNLOADs, a tool changer's mount-to-feed run between
     /// publishes. cancel() acts on it, so a surface offering Abort counts it.
     bool hidden_operation = false;
+    /// Warnings and errors the firmware has reported this session, counted as they
+    /// arrive. A surface waiting on an operation compares it before and after to
+    /// tell a refused or failed run from a clean one. A backend whose firmware
+    /// reports no such messages leaves it 0.
+    uint32_t firmware_alert_count = 0;
     /// The status line. A fixed phrase is stored as its untranslated catalog
     /// key (TR_NOOP) and AmsState translates it at display time, so it follows
     /// a language switch; firmware or composed text is shown as it is.

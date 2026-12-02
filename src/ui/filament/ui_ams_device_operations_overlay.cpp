@@ -10,6 +10,7 @@
 
 #include "ui_ams_detail.h"
 #include "ui_ams_device_section_detail_overlay.h"
+#include "ui_ams_lane_pull_out_modal.h"
 #include "ui_ams_recover_state_modal.h"
 #include "ui_callback_helpers.h"
 #include "ui_error_reporting.h"
@@ -376,6 +377,7 @@ void abort_ams_operation() {
     // cancel(), and that toast must come after this one.
     NOTIFY_INFO("{}", lv_tr("Aborting..."));
     TelemetryManager::instance().notify_filament_op_cancel_requested();
+    helix::ui::AmsLanePullOutModal::withdraw_offer();
     AmsError result = backend->cancel();
     if (!result.success()) {
         helix::ui::notify_ams_error(result, lv_tr("Abort failed"));

@@ -2912,6 +2912,8 @@ translations:
   : 'Czujnik toru {1} zgubił filament podczas podawania: szpula jest pusta, filament pękł albo nie przeszedł za czujnik.'
   Lane {}: 'Tor {}'
   Lane {} · {}: 'Tor {} · {}'
+  'Lane: empty': 'Tor: pusty'
+  'Lane: filament': 'Tor: filament'
   Lanes: Tory
   Language: Język
   Language & Time: Język i czas
@@ -3071,6 +3073,7 @@ translations:
   Push filament into the toolhead by hand, then tap Resume.: Wepchnij filament ręcznie do głowicy, potem dotknij Wznów.
   Load it in the filament panel, then tap Resume.: Załaduj go w panelu filamentu, potem dotknij Wznów.
   Load or unload filament.: Załaduj lub rozładuj filament.
+  Load It Back: 'Załaduj ponownie'
   Load Profile: Wczytaj profil
   Load the head again. If it fails again, unload it, cut the filament end square and load it once more.: Załaduj głowicę ponownie. Jeśli znów się nie uda, rozładuj ją, utnij koniec filamentu prosto i załaduj jeszcze raz.
   Load the lane to the nozzle: 'Załadować tor do dyszy'
@@ -4086,6 +4089,8 @@ translations:
   Pressure advance {} is written to the {} section.: Pressure advance {} zapisano w sekcji {}.
   Pressure on the bed: Nacisk na stół
   'Pressure:': 'Nacisk:'
+  Press {}'s lever and pull the filament out.: 'Naciśnij dźwignię toru {} i wyciągnij filament.'
+  Press {}'s lever on {} and pull the filament out.: 'Naciśnij dźwignię toru {} na {} i wyciągnij filament.'
   Pressed: Wciśnięty
   Pressure Adv.: Pressure adv.
   Pressure Advance: Pressure advance
@@ -4457,10 +4462,12 @@ translations:
   Reminder Intervals: Interwały przypomnień
   Reminder intervals: Interwały przypomnień
   Remove: Usuń
+  Remove Filament: 'Wyjmij filament'
   Remove HelixScreen's include lines from printer.cfg; a resume then uses the printer's default mesh profile: Usuń linie include HelixScreen z printer.cfg; wznowienie użyje wtedy domyślnego profilu siatki drukarki
   Remove PIN: Usuń PIN
   Remove Spoolman?: Usunąć Spoolman?
   Remove any loose part and clear the nozzle, then resume. For false alarms, raise the limit with NOZZLE_CONTROL WEIGHT=.: Usuń luźne części i oczyść dyszę, potem wznów. Przy fałszywych alarmach zwiększ limit poleceniem NOZZLE_CONTROL WEIGHT=.
+  Remove filament: 'Wyjmij filament'
   Remove or comment out '{2}' under [{1}] in the included file, then save again.: Usuń lub zakomentuj „{2}” w sekcji [{1}] w dołączanym pliku, potem zapisz ponownie.
   Remove plugin from printer: Usuń wtyczkę z drukarki
   Remove the PEI Sheet: Zdejmij płytę PEI
@@ -5621,12 +5628,14 @@ translations:
   'The label didn''t print: {}': 'Etykieta się nie wydrukowała: {}'
   The lane did not reach the toolhead: 'Tor nie dotarł do głowicy'
   The lane forgets this spool. The filament itself stays where it is.: Tor zapomina tę szpulę. Sam filament zostaje na miejscu.
+  The lane is empty and ready for a new spool.: 'Tor jest pusty i gotowy na nową szpulę.'
   The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.: Ustawień toru nie zmieniono, a szpuli nie zapisano. Naciśnij Zapisz, aby zapisać szpulę.
   The lane settings weren't changed.: Ustawień toru nie zmieniono.
   The lane that takes over when this one runs out: Tor, który przejmuje druk, gdy ten się skończy
   The last print may still be on the bed. Remove it before the toolhead moves, then tap Cleared.: Ostatni wydruk może być nadal na stole. Zdejmij go, zanim głowica się ruszy, potem dotknij Usunięto.
   The latch opens and {} can drop. Hold it before you continue, then put it in its dock.: Zatrzask się otworzy i {} może spaść. Przytrzymaj ją, zanim przejdziesz dalej, potem odłóż do doku.
   The left RFID reader in this CFS unit may need service: Lewy czytnik RFID w tej jednostce CFS może wymagać serwisu
+  The lever releases the feeder's grip on the strand.: 'Dźwignia zwalnia chwyt podajnika na filamencie.'
   The linked spool says {}.: Powiązana szpula to {}.
   ? 'The load cell read {1} g on the bed: the nozzle hit the print or a part came loose. During a print the firmware stops the printer.'
   : 'Czujnik nacisku odczytał {1} g na stole: dysza uderzyła w wydruk albo część się oderwała. Podczas druku firmware zatrzymuje drukarkę.'
@@ -7039,6 +7048,8 @@ translations:
   '{} is feeding the current print. Clear it after the print ends.': '{} zasila bieżący wydruk. Wyczyść go po zakończeniu wydruku.'
   '{} is installed but its Endless Spool setting is turned off, so nothing will switch on runout.': '{} jest zainstalowany, ale jego ustawienie Nieskończonej szpuli jest wyłączone, więc nic się nie przełączy po skończeniu filamentu.'
   '{} is installed, but its Endless Spool setting could not be read - do not count on Endless Spool.': '{} jest zainstalowany, ale nie udało się odczytać ustawienia Nieskończonej szpuli - nie licz na Nieskończoną szpulę.'
+  '{} is out of the unit.': '{} jest poza jednostką.'
+  '{} is out of {}.': '{} jest poza {}.'
   '{} is still printing. The print keeps running after you switch.': '{} nadal drukuje. Wydruk trwa dalej po przełączeniu.'
   '{} is looser': '{} jest luźniejszy'
   '{} is not available on this device. Printing original file.': '{} jest niedostępne na tym urządzeniu. Drukowanie oryginalnego pliku.'
@@ -7124,6 +7135,8 @@ translations:
     other: '{} slotu'
   '{} spool cleared': Wyczyszczono szpulę {}
   '{} started': Rozpoczęto {}
+  '{} stays in the unit until you remove it.': '{} zostaje w jednostce, dopóki go nie wyjmiesz.'
+  '{} stays in {} until you remove it.': '{} zostaje w {}, dopóki go nie wyjmiesz.'
   '{} steps due · about {} min': 'Kroki do wykonania: {} · około {} min'
   '{} steps in {} min · review, then save once': 'Kroki: {} w {} min · przejrzyj, potem zapisz raz'
   '{} steps in {} min · saved': 'Kroki: {} w {} min · zapisano'

@@ -2830,6 +2830,8 @@ translations:
   : 耗材通道 {1} 的传感器在送料时失去了耗材：料盘已空、耗材断裂，或耗材从未越过传感器。
   Lane {}: '耗材通道 {}'
   Lane {} · {}: '耗材通道 {} · {}'
+  'Lane: empty': '耗材通道：空'
+  'Lane: filament': '耗材通道：有耗材'
   Lanes: 耗材通道
   Language: 语言
   Language & Time: 语言与时间
@@ -2970,6 +2972,7 @@ translations:
   Push filament into the toolhead by hand, then tap Resume.: "请用手将耗材推入工具头，然后点按恢复。"
   Load it in the filament panel, then tap Resume.: '请在耗材面板中装载，然后点按恢复。'
   Load or unload filament.: 装载或卸载耗材。
+  Load It Back: '重新加载'
   Load Profile: '加载配置'
   Load the head again. If it fails again, unload it, cut the filament end square and load it once more.: '请重新装载该工具头。如再次失败，请卸载，将耗材端部剪平后再装载一次。'
   Load the lane to the nozzle: '将耗材通道加载到喷嘴'
@@ -3932,6 +3935,8 @@ translations:
   Pressure advance {} is written to the {} section.: "Pressure advance {} 将写入 {} 部分。"
   Pressure on the bed: 热床受压
   'Pressure:': '压力:'
+  Press {}'s lever and pull the filament out.: '按下{}的拨杆，然后拉出耗材。'
+  Press {}'s lever on {} and pull the filament out.: '按下{}上{}的拨杆，然后拉出耗材。'
   Pressed: 按下
   Pressure Adv.: '压力提前'
   Pressure Advance: '压力提前'
@@ -4288,10 +4293,12 @@ translations:
   Reminder Intervals: "提醒间隔"
   Reminder intervals: "提醒间隔"
   Remove: 移除
+  Remove Filament: '取出耗材'
   Remove HelixScreen's include lines from printer.cfg; a resume then uses the printer's default mesh profile: 从 printer.cfg 中移除 HelixScreen 的 include 行；恢复时将使用打印机的默认网格配置
   Remove PIN: 移除 PIN
   Remove Spoolman?: 移除 Spoolman？
   Remove any loose part and clear the nozzle, then resume. For false alarms, raise the limit with NOZZLE_CONTROL WEIGHT=.: 请移除松脱的部件并清理喷嘴，然后恢复。如果是误报，请用 NOZZLE_CONTROL WEIGHT= 调高上限。
+  Remove filament: '取出耗材'
   Remove or comment out '{2}' under [{1}] in the included file, then save again.: 请在被包含的文件中删除或注释掉 [{1}] 下的 '{2}'，然后重新保存。
   Remove plugin from printer: 从打印机移除插件
   Remove the PEI Sheet: 取下 PEI 板
@@ -5448,12 +5455,14 @@ translations:
   "The label didn't print: {}": "标签未打印：{}"
   The lane did not reach the toolhead: '耗材通道未到达工具头'
   The lane forgets this spool. The filament itself stays where it is.: '耗材通道将忘记此料盘。耗材本身保持原位。'
+  The lane is empty and ready for a new spool.: '耗材通道已空，可放入新料盘。'
   The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.: '耗材通道设置未更改，料盘也未保存。请点击保存以保存料盘。'
   The lane settings weren't changed.: '耗材通道设置未更改。'
   The lane that takes over when this one runs out: '此耗材通道用尽时接替的耗材通道'
   The last print may still be on the bed. Remove it before the toolhead moves, then tap Cleared.: "最后一次打印件可能仍在热床上。请在工具头移动前将其取下，然后点按“已清空”。"
   The latch opens and {} can drop. Hold it before you continue, then put it in its dock.: 锁定装置会打开，{}可能掉落。继续前请用手接住它，然后将其放回停靠位。
   The left RFID reader in this CFS unit may need service: 此 CFS 单元的左侧 RFID 读取器可能需要维修
+  The lever releases the feeder's grip on the strand.: '拨杆会松开送料器对耗材的夹持。'
   'The linked spool says {}.': '关联的料盘显示为 {}。'
   ? 'The load cell read {1} g on the bed: the nozzle hit the print or a part came loose. During a print the firmware stops the printer.'
   : 称重传感器在热床上读数为 {1} g：喷嘴撞到打印件或零件松脱。打印过程中固件会停止打印机。
@@ -6832,6 +6841,8 @@ translations:
   '{} is feeding the current print. Clear it after the print ends.': '{} 正在为当前打印供料。请在打印结束后清除。'
   '{} is installed but its Endless Spool setting is turned off, so nothing will switch on runout.': '{} 已安装，但其无限料盘设置已关闭，因此耗材用尽时不会切换。'
   '{} is installed, but its Endless Spool setting could not be read - do not count on Endless Spool.': '{} 已安装，但无法读取其无限料盘设置 - 请勿指望无限料盘。'
+  '{} is out of the unit.': '{}已退出单元。'
+  '{} is out of {}.': '{}已退出{}。'
   '{} is still printing. The print keeps running after you switch.': '{} 仍在打印。切换后打印会继续进行。'
   '{} is looser': "{} 更松"
   '{} is not available on this device. Printing original file.': '此设备不支持{}。将打印原始文件。'
@@ -6894,6 +6905,8 @@ translations:
   '{} spool cleared': '{} 料盘已清除'
   '{} started': '已开始{}'
   '{} steps in {} min · review, then save once': '{} 个步骤，用时 {} 分钟 · 检查后一次保存'
+  '{} stays in the unit until you remove it.': '{}会留在单元中，直到你将其取出。'
+  '{} stays in {} until you remove it.': '{}会留在{}中，直到你将其取出。'
   '{} steps due · about {} min': '{} 个步骤待完成 · 约 {} 分钟'
   '{} steps in {} min · saved': '{} 个步骤，用时 {} 分钟 · 已保存'
   '{} steps never run · about {} min': '{} 个步骤从未运行 · 约 {} 分钟'

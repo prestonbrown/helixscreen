@@ -64,6 +64,11 @@ std::string timed_out_line(const std::string& what) {
     return std::string(lv_tr(what.c_str())) + lv_tr(" (timed out)");
 }
 
+/// Whether an AFC.units type token names a unit AFC_ACE.py drives ("ACE", "ACE2").
+bool is_ace_unit_type(const std::string& type) {
+    return type.rfind("ACE", 0) == 0;
+}
+
 /// The section of AFC_Macro_Vars.cfg holding the tip-forming variables.
 constexpr const char* kMacroVarsSection = "gcode_macro AFC_MacroVars";
 
@@ -844,11 +849,11 @@ bool AmsBackendAfc::load_sensor_at_hub(int slot_index) const {
     const std::string lane_name = slots_.name_of(slot_index);
     if (lane_name.empty())
         return false;
-    // AFC_ACE.py: an ACE unit's lanes ("ACE" and "ACE2" units) have no load switch, and AFC
-    // reads `load` as the lane staged at the hub.
+    // AFC_ACE.py: an ACE unit's lanes have no load switch, and AFC reads `load` as the lane
+    // staged at the hub.
     for (const AfcUnitInfo& unit : unit_infos_) {
         if (std::find(unit.lanes.begin(), unit.lanes.end(), lane_name) != unit.lanes.end())
-            return unit.type.rfind("ACE", 0) == 0;
+            return is_ace_unit_type(unit.type);
     }
     return false;
 }
@@ -2535,6 +2540,9 @@ void AmsBackendAfc::apply_afc_state(const afc::StateDelta& afc, std::string& def
         } else if (msg_text != last_seen_message_) {
             last_seen_message_ = msg_text;
             rederive_lane_sensors_locked();
+            if (msg_type == "warning" || msg_type == "error") {
+                ++system_info_.firmware_alert_count;
+            }
 
             // The seed answers one question — is the text at the queue head
             // the one a previous session already surfaced — so it is spent
@@ -3883,6 +3891,9 @@ void AmsBackendAfc::rebuild_unit_map_from_klipper() {
                     if (sys_unit.name == display_name) {
                         sys_unit.topology = ui.topology;
                         sys_unit.lane_is_hub_routed = ui.lane_is_hub_routed;
+                        // An ACE's LANE_UNLOAD stops short of its spring-loaded feeder,
+                        // which keeps the strand until its lever is pressed.
+                        sys_unit.unload_leaves_strand_gripped = is_ace_unit_type(ui.type);
                         // For HUB units, derive physical tool label from extruder
                         // name. An unrecognisable name leaves hub_tool_label at its
                         // -1 "absent" default rather than inventing a number.

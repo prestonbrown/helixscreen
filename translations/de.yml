@@ -2830,6 +2830,8 @@ translations:
   : 'Der Sensor von Spur {1} hat beim Zuführen das Filament verloren: Die Spule ist leer, das Filament ist gerissen oder es wurde nie am Sensor vorbei eingeführt.'
   Lane {}: 'Spur {}'
   Lane {} · {}: 'Spur {} · {}'
+  'Lane: empty': 'Spur: leer'
+  'Lane: filament': 'Spur: Filament'
   Lanes: Spuren
   Language: Sprache
   Language & Time: Sprache & Zeit
@@ -2970,6 +2972,7 @@ translations:
   Push filament into the toolhead by hand, then tap Resume.: "Schieben Sie das Filament von Hand in den Werkzeugkopf und tippen Sie dann auf Fortsetzen."
   Load it in the filament panel, then tap Resume.: 'Laden Sie es im Filament-Panel und tippen Sie dann auf Fortsetzen.'
   Load or unload filament.: Filament laden oder entladen.
+  Load It Back: 'Wieder laden'
   Load Profile: 'Profil laden'
   Load the head again. If it fails again, unload it, cut the filament end square and load it once more.: 'Kopf erneut laden. Schlägt es wieder fehl, entladen, das Filamentende gerade abschneiden und noch einmal laden.'
   Load the lane to the nozzle: 'Spur bis zur Düse laden'
@@ -3932,6 +3935,8 @@ translations:
   Pressure advance {} is written to the {} section.: "Pressure Advance {} wird in den Abschnitt {} geschrieben."
   Pressure on the bed: Druck auf dem Bett
   'Pressure:': 'Druck:'
+  Press {}'s lever and pull the filament out.: 'Drücke den Hebel von {} und ziehe das Filament heraus.'
+  Press {}'s lever on {} and pull the filament out.: 'Drücke den Hebel von {} an {} und ziehe das Filament heraus.'
   Pressed: Gedrückt
   Pressure Adv.: 'Pressure Adv.'
   Pressure Advance: 'Pressure Advance'
@@ -4288,10 +4293,12 @@ translations:
   Reminder Intervals: "Erinnerungsintervalle"
   Reminder intervals: "Erinnerungsintervalle"
   Remove: Entfernen
+  Remove Filament: 'Filament entnehmen'
   Remove HelixScreen's include lines from printer.cfg; a resume then uses the printer's default mesh profile: Entfernt die Include-Zeilen von HelixScreen aus printer.cfg; ein Fortsetzen verwendet dann das Standard-Bettnetzprofil des Druckers
   Remove PIN: PIN entfernen
   Remove Spoolman?: Spoolman entfernen?
   Remove any loose part and clear the nozzle, then resume. For false alarms, raise the limit with NOZZLE_CONTROL WEIGHT=.: Lose Teile entfernen und die Düse freimachen, dann fortsetzen. Bei Fehlalarmen den Grenzwert mit NOZZLE_CONTROL WEIGHT= erhöhen.
+  Remove filament: 'Filament entnehmen'
   Remove or comment out '{2}' under [{1}] in the included file, then save again.: "'{2}' unter [{1}] in der eingebundenen Datei entfernen oder auskommentieren, dann erneut speichern."
   Remove plugin from printer: Plugin vom Drucker entfernen
   Remove the PEI Sheet: PEI-Platte entfernen
@@ -5448,12 +5455,14 @@ translations:
   "The label didn't print: {}": "Das Etikett wurde nicht gedruckt: {}"
   The lane did not reach the toolhead: 'Die Spur hat den Werkzeugkopf nicht erreicht'
   The lane forgets this spool. The filament itself stays where it is.: 'Die Spur vergisst diese Spule. Das Filament selbst bleibt, wo es ist.'
+  The lane is empty and ready for a new spool.: 'Die Spur ist leer und bereit für eine neue Spule.'
   The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.: 'Die Spur-Einstellungen wurden nicht geändert, und die Spule wurde nicht gespeichert. Tippe auf Speichern, um die Spule zu speichern.'
   The lane settings weren't changed.: 'Die Spur-Einstellungen wurden nicht geändert.'
   The lane that takes over when this one runs out: 'Die Spur, die übernimmt, wenn diese ausläuft'
   The last print may still be on the bed. Remove it before the toolhead moves, then tap Cleared.: "Der letzte Druck liegt möglicherweise noch auf dem Heizbett. Entfernen Sie ihn, bevor sich der Werkzeugkopf bewegt, und tippen Sie dann auf Geräumt."
   The latch opens and {} can drop. Hold it before you continue, then put it in its dock.: Die Verriegelung öffnet sich und {} kann herunterfallen. Halten Sie es fest, bevor Sie fortfahren, und stellen Sie es dann in sein Dock.
   The left RFID reader in this CFS unit may need service: Der linke RFID-Leser dieser CFS-Einheit muss möglicherweise gewartet werden
+  The lever releases the feeder's grip on the strand.: 'Der Hebel löst den Griff der Zuführung am Strang.'
   'The linked spool says {}.': 'Die verknüpfte Spule gibt {} an.'
   ? 'The load cell read {1} g on the bed: the nozzle hit the print or a part came loose. During a print the firmware stops the printer.'
   : 'Die Wägezelle hat {1} g auf dem Bett gemessen: Die Düse ist gegen den Druck gestoßen oder ein Teil hat sich gelöst. Während eines Drucks stoppt die Firmware den Drucker.'
@@ -6832,6 +6841,8 @@ translations:
   '{} is feeding the current print. Clear it after the print ends.': '{}: versorgt den laufenden Druck. Erst nach Druckende löschen.'
   '{} is installed but its Endless Spool setting is turned off, so nothing will switch on runout.': '{} ist installiert, aber die Endlosspulen-Einstellung ist ausgeschaltet, daher wird bei Filamentende nichts gewechselt.'
   '{} is installed, but its Endless Spool setting could not be read - do not count on Endless Spool.': '{} ist installiert, aber die Endlosspulen-Einstellung konnte nicht gelesen werden - verlasse dich nicht auf die Endlosspule.'
+  '{} is out of the unit.': '{} ist aus der Einheit heraus.'
+  '{} is out of {}.': '{} ist aus {} heraus.'
   '{} is still printing. The print keeps running after you switch.': '{} druckt noch. Der Druck läuft nach dem Wechsel weiter.'
   '{} is looser': "{} ist lockerer"
   '{} is not available on this device. Printing original file.': '{} ist auf diesem Gerät nicht verfügbar. Die Originaldatei wird gedruckt.'
@@ -6894,6 +6905,8 @@ translations:
   '{} spool cleared': '{}: Spule gelöscht'
   '{} started': '{} gestartet'
   '{} steps in {} min · review, then save once': '{} Schritte in {} Min. · prüfen, dann einmal speichern'
+  '{} stays in the unit until you remove it.': '{} bleibt in der Einheit, bis du es entnimmst.'
+  '{} stays in {} until you remove it.': '{} bleibt in {}, bis du es entnimmst.'
   '{} steps due · about {} min': '{} Schritte fällig · etwa {} Min.'
   '{} steps in {} min · saved': '{} Schritte in {} Min. · gespeichert'
   '{} steps never run · about {} min': '{} Schritte nie ausgeführt · etwa {} Min.'

@@ -62,6 +62,11 @@ class AmsContextMenu : public ContextMenu {
     /// dropped.
     static void init_subjects();
 
+    /// What the lane menus call the lane at @p slot_index: @p backend's own lane name
+    /// when it has one ("2B" on a CFS), else the numbered label ("Gate 3"). With no
+    /// backend, the active printer's word.
+    [[nodiscard]] static std::string lane_label_for(const AmsBackend* backend, int slot_index);
+
     friend class ::AmsContextMenuTestAccess;
 
   public:
