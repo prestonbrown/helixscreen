@@ -38,6 +38,9 @@ struct WebThemesFixture : LVGLUITestFixture {
     ScopedEnv config_dir{"HELIX_CONFIG_DIR", dir.c_str()};
     std::string active_before = DisplaySettingsManager::instance().get_theme_name();
     bool editing = false;
+    /// The file system refuses the revert's write while set (as a full disk or a
+    /// read-only mount would, whoever runs the test).
+    bool restore_fails = false;
     ThemesEndpoint endpoint{make_env()};
 
     WebThemesFixture() {
@@ -52,6 +55,9 @@ struct WebThemesFixture : LVGLUITestFixture {
     ThemesEndpoint::Env make_env() {
         ThemesEndpoint::Env env = app_themes_env();
         env.editing = [this] { return editing; };
+        env.restore = [this](const std::string& path, const std::optional<std::string>& before) {
+            return !restore_fails && ThemesEndpoint::restore_theme_file(path, before);
+        };
         return env;
     }
 
@@ -275,11 +281,9 @@ TEST_CASE_METHOD(WebThemesFixture,
     int status = 0;
     call(SetupRoute::SaveTheme, json{{"theme", theme}}.dump(), status);
     REQUIRE(status == 200);
-    const auto themes = std::filesystem::path(dir) / "themes";
-    std::filesystem::permissions(themes, std::filesystem::perms::owner_read |
-                                             std::filesystem::perms::owner_exec);
+    restore_fails = true;
     call(SetupRoute::RevertTheme, "", status);
-    std::filesystem::permissions(themes, std::filesystem::perms::owner_all);
+    restore_fails = false;
     CHECK(status == 500);
     CHECK(endpoint.can_revert());
 

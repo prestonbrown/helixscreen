@@ -368,8 +368,8 @@ SetupReply ThemesEndpoint::revert() {
         revert_.reset();
         return json_reply(409, {{"reason", "changed_on_screen"}});
     }
-    const bool restored = revert_->before ? text_io::write_file_atomic(path, *revert_->before)
-                                          : (!fs::exists(path) || fs::remove(path));
+    const bool restored = env_.restore ? env_.restore(path, revert_->before)
+                                       : restore_theme_file(path, revert_->before);
     if (!restored) {
         // Kept: the next try may succeed.
         spdlog::warn("[WebSetup] Theme revert could not restore {}", path);
@@ -384,6 +384,12 @@ SetupReply ThemesEndpoint::revert() {
     settings::apply_as_active_theme(active);
     spdlog::info("[WebSetup] Theme {} reverted from the browser", r.filename);
     return json_reply(200, {{"active", active.filename}});
+}
+
+bool ThemesEndpoint::restore_theme_file(const std::string& path,
+                                        const std::optional<std::string>& before) {
+    return before ? text_io::write_file_atomic(path, *before)
+                  : (!fs::exists(path) || fs::remove(path));
 }
 
 ThemesEndpoint::Env app_themes_env() {
