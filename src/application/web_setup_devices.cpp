@@ -17,6 +17,7 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <set>
 
 #include "hv/json.hpp"
 
@@ -356,6 +357,22 @@ SetupReply DevicesEndpoint::apply(const std::string& body) {
     if (door_check) {
         env_.set_door_check(*door_check);
     }
+    // What the POST left, so a revert can tell what changed on the screen since.
+    for (const auto& [object, name] : before.fan_names) {
+        before.fan_names_after[object] = env_.fan_custom_name(object);
+    }
+    for (auto& [klipper_name, b] : before.sensors) {
+        if (const auto now = find_sensor(managers, klipper_name)) {
+            b.role_after = now->view.role;
+            b.toggle_after = now->view.toggle_value;
+        }
+    }
+    if (monitoring) {
+        before.monitoring_after = env_.monitoring();
+    }
+    if (door_check) {
+        before.door_check_after = env_.door_check();
+    }
     revert_ = std::move(before);
     spdlog::info("[WebSetup] {} device change(s) from the browser", count);
     return json_reply(200, {{"changed", count}});
@@ -373,50 +390,76 @@ SetupReply DevicesEndpoint::revert() {
     revert_.reset();
     const auto fans = env_.fans();
     nlohmann::json skipped = nlohmann::json::array();
+    nlohmann::json changed = nlohmann::json::array();
     for (const auto& [object, name] : r.fan_names) {
         if (std::none_of(fans.begin(), fans.end(),
                          [&object = object](const Fan& x) { return x.object == object; })) {
             skipped.push_back(object);
             continue;
         }
+        // Renamed on the screen since: newer than this revert.
+        const auto after = r.fan_names_after.find(object);
+        if (after != r.fan_names_after.end() && env_.fan_custom_name(object) != after->second) {
+            changed.push_back(object);
+            continue;
+        }
         env_.rename_fan(object, name);
+    }
+    // A row is put back only while it still holds what the POST left: a role or switch
+    // the screen changed since is newer than this revert. Vanished rows are skipped.
+    const auto managers = env_.sensor_managers();
+    std::set<std::string> untouchable;
+    for (const auto& [klipper_name, b] : r.sensors) {
+        const auto now = find_sensor(managers, klipper_name);
+        if (!now || now->manager != b.manager) {
+            skipped.push_back(klipper_name);
+            untouchable.insert(klipper_name);
+        } else if (now->view.role != b.role_after || now->view.toggle_value != b.toggle_after) {
+            changed.push_back(klipper_name);
+            untouchable.insert(klipper_name);
+        }
     }
     // Roles back holders of nothing first, then the rest, so an exclusive role lands on
     // the row that held it.
-    const auto managers = env_.sensor_managers();
     for (const bool holders : {false, true}) {
         for (const auto& [klipper_name, b] : r.sensors) {
-            if ((b.role != 0) != holders) {
+            if ((b.role != 0) != holders || untouchable.count(klipper_name)) {
                 continue;
             }
             const auto now = find_sensor(managers, klipper_name);
-            if (!now || now->manager != b.manager) {
-                if (holders) {
-                    skipped.push_back(klipper_name);
-                }
-                continue;
-            }
-            if (now->view.role != b.role) {
+            if (now && now->view.role != b.role) {
                 b.manager->set_role(klipper_name, b.role);
                 b.manager->save_settings();
             }
         }
     }
     for (const auto& [klipper_name, b] : r.sensors) {
+        if (untouchable.count(klipper_name)) {
+            continue;
+        }
         const auto now = find_sensor(managers, klipper_name);
-        if (now && now->manager == b.manager && b.toggle != sensors::RowToggle::None &&
+        if (now && b.toggle != sensors::RowToggle::None &&
             now->view.toggle_value != b.toggle_value) {
             settings::apply_sensor_toggle(*b.manager, klipper_name, b.toggle, b.toggle_value);
         }
     }
     if (r.monitoring) {
-        env_.set_monitoring(*r.monitoring);
+        if (env_.monitoring() == r.monitoring_after) {
+            env_.set_monitoring(*r.monitoring);
+        } else {
+            changed.push_back("monitoring");
+        }
     }
     if (r.door_check) {
-        env_.set_door_check(*r.door_check);
+        if (env_.door_check() == r.door_check_after) {
+            env_.set_door_check(*r.door_check);
+        } else {
+            changed.push_back("door_check");
+        }
     }
     spdlog::info("[WebSetup] Device changes reverted from the browser, {} skipped", skipped.size());
-    return json_reply(200, {{"skipped", std::move(skipped)}});
+    return json_reply(200,
+                      {{"skipped", std::move(skipped)}, {"changed_on_device", std::move(changed)}});
 }
 
 DevicesEndpoint::Env app_devices_env() {

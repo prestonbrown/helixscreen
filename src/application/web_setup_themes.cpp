@@ -193,10 +193,15 @@ std::optional<std::string> unreadable_text_pair(const nlohmann::json& theme,
                 const std::string b = color(*p, bg);
                 // A pair the edit did not change is never refused: shipped themes keep
                 // their own choices.
+                // Compared as colors, not text: "#1a1b26" and "#1A1B26" are one color.
+                const auto same = [](const std::string& x, const std::string& y) {
+                    return lv_color_to_u32(theme_manager_parse_hex_color(x.c_str())) ==
+                           lv_color_to_u32(theme_manager_parse_hex_color(y.c_str()));
+                };
                 const bool unchanged = std::any_of(
                     unchanged_from.begin(), unchanged_from.end(), [&](const nlohmann::json& base) {
                         const nlohmann::json* bp = json_util::find_member(base, mode);
-                        return bp && color(*bp, fg) == f && color(*bp, bg) == b;
+                        return bp && same(color(*bp, fg), f) && same(color(*bp, bg), b);
                     });
                 if (unchanged) {
                     continue;

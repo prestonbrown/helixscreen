@@ -19,6 +19,7 @@
 #include "web_setup_settings.h"
 #include "web_setup_themes.h"
 
+#include <cctype>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -209,6 +210,9 @@ TEST_CASE_METHOD(WebThemesFixture, "web themes: malformed themes and names are r
         {"DEL", named("A\x7f")},
         {"a direction override", named("abc\xE2\x80\xAE")},
         {"a zero-width space", named("ab\xE2\x80\x8B")},
+        {"only spaces", named("   ")},
+        {"a Hangul filler", named("\xE3\x85\xA4")},
+        {"a variation selector", named("ab\xEF\xB8\x8F")},
         {"too long", named(std::string(kMaxThemeNameChars + 1, 'a'))},
         {"not UTF-8",
          [&named] {
@@ -299,6 +303,14 @@ TEST_CASE_METHOD(WebThemesFixture,
     REQUIRE(unreadable_text_pair(midnight, {}).has_value());
     midnight["name"] = "Midnight Square";
     midnight["border_radius_size"] = 0;
+    // The page writes colors upper-case: the same color is still unchanged.
+    for (const char* role : {"text", "text_muted", "card_bg", "elevated_bg", "overlay_bg"}) {
+        std::string c = midnight["dark"][role].get<std::string>();
+        for (char& ch : c) {
+            ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
+        }
+        midnight["dark"][role] = c;
+    }
     int status = 0;
     call(SetupRoute::SaveTheme, json{{"theme", midnight}, {"base", "midnight"}}.dump(), status);
     CHECK(status == 200);

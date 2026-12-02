@@ -129,7 +129,7 @@ SetupReply ZOffsetEndpoint::get() const {
         for (const std::string& m : env_.materials) {
             const auto stored = env_.stored_microns(m);
             // Applied as stored even outside today's bound; flagged so it is entered again.
-            const bool out_of_range = stored && std::abs(mm_of(*stored)) > env_.max_mm + 1e-9;
+            const bool out_of_range = stored && !settings::zoffset_in_range(*stored);
             materials.push_back(
                 {{"material", m},
                  {"label", label(row_name(m), m)},
@@ -288,6 +288,10 @@ SetupReply ZOffsetEndpoint::revert() {
     nlohmann::json skipped = nlohmann::json::array();
     nlohmann::json changed = nlohmann::json::array();
     for (const auto& [material, microns] : r.microns) {
+        // The POST's own save did not land: nothing of it to put back.
+        if (env_.stored_microns(material) == microns) {
+            continue;
+        }
         // A save on the screen since, or one it queued first, is newer than this revert.
         const auto wrote = r.wrote.find(material);
         if (wrote != r.wrote.end() && env_.stored_microns(material) != wrote->second) {

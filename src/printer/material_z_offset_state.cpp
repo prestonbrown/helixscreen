@@ -170,7 +170,16 @@ void MaterialZOffsetState::on_discovery(const PrinterDiscovery& discovered) {
 }
 
 void MaterialZOffsetState::update_from_status(const nlohmann::json& status) {
-    table_loaded_ = true;
+    // Loaded once a frame carries the objects the row stores in; another object's frame
+    // says nothing about the table.
+    if (!table_loaded_ && status.is_object()) {
+        for (const auto& object : required_status_objects(hw())) {
+            if (status.contains(object)) {
+                table_loaded_ = true;
+                break;
+            }
+        }
+    }
     if (merge_status(hw(), status, table_)) {
         spdlog::debug("[MaterialZOffset] Table: {} offsets, {} meshes, applied '{}' (#{})",
                       table_.offsets.size(), table_.meshes.size(), table_.applied,

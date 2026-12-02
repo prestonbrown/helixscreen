@@ -951,10 +951,20 @@ bool name_char_ok(uint32_t cp) {
         return false;
     }
     // Direction marks and overrides, and characters that show nothing (zero-width,
-    // word joiner, BOM, soft hyphen, line and paragraph separators).
+    // joiners and invisible operators, BOM, soft hyphen, line and paragraph separators,
+    // Hangul fillers, variation selectors, tag characters).
     return !(cp == 0x061C || cp == 0x200E || cp == 0x200F || (cp >= 0x202A && cp <= 0x202E) ||
-             (cp >= 0x2066 && cp <= 0x2069) || (cp >= 0x200B && cp <= 0x200D) || cp == 0x2060 ||
-             cp == 0xFEFF || cp == 0x00AD || cp == 0x2028 || cp == 0x2029);
+             (cp >= 0x2066 && cp <= 0x2069) || (cp >= 0x200B && cp <= 0x200D) ||
+             (cp >= 0x2060 && cp <= 0x2064) || cp == 0xFEFF || cp == 0x00AD || cp == 0x2028 ||
+             cp == 0x2029 || cp == 0x034F || cp == 0x115F || cp == 0x1160 || cp == 0x180E ||
+             cp == 0x3164 || cp == 0xFFA0 || (cp >= 0xFE00 && cp <= 0xFE0F) ||
+             (cp >= 0xE0000 && cp <= 0xE01EF));
+}
+
+/// A character that shows something: not a space of any width.
+bool visible(uint32_t cp) {
+    return !(cp == 0x20 || cp == 0xA0 || cp == 0x1680 || (cp >= 0x2000 && cp <= 0x200A) ||
+             cp == 0x202F || cp == 0x205F || cp == 0x3000);
 }
 
 } // namespace
@@ -995,7 +1005,8 @@ xml_nodes(const std::function<std::optional<std::string>(const std::string& stem
 bool is_display_name(const std::string& name, size_t max_chars) {
     const auto cps = code_points(name);
     return cps && !cps->empty() && cps->size() <= max_chars &&
-           std::all_of(cps->begin(), cps->end(), name_char_ok);
+           std::all_of(cps->begin(), cps->end(), name_char_ok) &&
+           std::any_of(cps->begin(), cps->end(), visible);
 }
 
 std::optional<std::string>

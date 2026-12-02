@@ -766,3 +766,14 @@ TEST_CASE_METHOD(MaterialStateFixture,
     process_lvgl(200);
     CHECK(answers.size() == 2);
 }
+
+TEST_CASE_METHOD(MaterialStateFixture,
+                 "material zoffset state: the table counts as read only once its storage reports",
+                 "[material_zoffset]") {
+    discover_helix_macro();
+    REQUIRE_FALSE(state().table_loaded());
+    status(json{{"toolhead", {{"homed_axes", "xyz"}}}});
+    CHECK_FALSE(state().table_loaded());
+    status(kPetgApplied);
+    CHECK(state().table_loaded());
+}

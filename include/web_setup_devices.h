@@ -73,13 +73,19 @@ class DevicesEndpoint {
         uint8_t role = 0;
         sensors::RowToggle toggle = sensors::RowToggle::None;
         bool toggle_value = false;
+        /// As the POST left it: a revert touches the row only while it still is.
+        uint8_t role_after = 0;
+        bool toggle_after = false;
     };
     struct Revert {
         std::string printer;
-        std::map<std::string, std::string> fan_names; ///< object -> custom name before
-        std::map<std::string, SensorBefore> sensors;  ///< klipper name -> as it was
+        std::map<std::string, std::string> fan_names;       ///< object -> custom name before
+        std::map<std::string, std::string> fan_names_after; ///< object -> as the POST left it
+        std::map<std::string, SensorBefore> sensors;        ///< klipper name -> as it was
         std::optional<bool> monitoring;
         std::optional<bool> door_check;
+        std::optional<bool> monitoring_after;
+        std::optional<bool> door_check_after;
     };
 
     Env env_;

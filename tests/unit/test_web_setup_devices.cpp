@@ -8,6 +8,8 @@
  *        with a revert that puts exclusive roles back where they were.
  */
 
+#include "ui_settings_sensors.h"
+
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/scoped_sensor_managers.h"
 #include "filament_sensor_manager.h"
@@ -15,6 +17,7 @@
 #include "web_setup_settings.h"
 
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -174,4 +177,48 @@ TEST_CASE_METHOD(DevicesFixture, "web devices: a revert belongs to the printer i
     call(SetupRoute::RevertDevices, "", status);
     CHECK(status == 409);
     CHECK(custom["fan"] == "Part cooling");
+}
+
+TEST_CASE_METHOD(DevicesFixture,
+                 "web devices: revert leaves what the screen changed since, and says so",
+                 "[web_setup][web_devices]") {
+    auto& filament = FilamentSensorManager::instance();
+    const uint8_t role_before = runout_role();
+    const bool monitoring_before = filament.is_master_enabled();
+    int status = 0;
+    const std::string body =
+        json{{"sensors", {{"roles", {{kRunout, 2}}}, {"monitoring", !monitoring_before}}},
+             {"fans", {{"fan", "Part cooling"}}}}
+            .dump();
+    call(SetupRoute::ApplyDevices, body, status);
+    REQUIRE(status == 200);
+
+    // The screen, after the browser: another role, the switch back, another name.
+    REQUIRE(settings::apply_sensor_role(filament, kRunout, 3));
+    const uint8_t screen_role = runout_role();
+    REQUIRE(screen_role != role_before);
+    settings::apply_filament_monitoring(monitoring_before);
+    custom["fan"] = "Screen name";
+
+    const json j = call(SetupRoute::RevertDevices, "", status);
+    CHECK(status == 200);
+    CHECK(runout_role() == screen_role);
+    CHECK(custom["fan"] == "Screen name");
+    std::set<std::string> changed;
+    for (const auto& c : j["changed_on_device"]) {
+        changed.insert(c.get<std::string>());
+    }
+    CHECK(changed == std::set<std::string>{kRunout, "fan", "monitoring"});
+}
+
+TEST_CASE_METHOD(DevicesFixture, "web devices: revert skips every sensor gone since",
+                 "[web_setup][web_devices]") {
+    int status = 0;
+    call(SetupRoute::ApplyDevices, json{{"sensors", {{"roles", {{kRunout, 2}}}}}}.dump(), status);
+    REQUIRE(status == 200);
+    FilamentSensorManager::instance().discover(PrinterDiscovery{});
+    ScopedSensorManagers::drain();
+    const json j = call(SetupRoute::RevertDevices, "", status);
+    CHECK(status == 200);
+    CHECK(j["skipped"] == json::array({kRunout}));
 }

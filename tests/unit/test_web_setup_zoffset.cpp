@@ -297,3 +297,16 @@ TEST_CASE("material zoffset: the screen marks a stored value outside the bound",
     CHECK(settings::zoffset_value_text(-2500).find("-2.500 mm") == 0);
     CHECK(settings::zoffset_value_text(-2500) != "-2.500 mm");
 }
+
+TEST_CASE_METHOD(ZOffsetFixture,
+                 "web zoffset: a save that failed is not reported as changed on the device",
+                 "[web_setup][web_zoffset]") {
+    printer.stored["PLA"] = -50;
+    int status = 0;
+    call(SetupRoute::ApplyZOffset, R"({"offsets":{"PLA":0.1}})", status);
+    printer.finish(false);
+    REQUIRE(printer.stored["PLA"] == -50);
+    const json j = call(SetupRoute::RevertZOffset, "", status);
+    CHECK(status == 200);
+    CHECK(j["changed_on_device"].empty());
+}
