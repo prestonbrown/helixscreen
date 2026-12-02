@@ -42,6 +42,7 @@ void apply_spool_spin(AmsSlotData* data) {
         in.motion_lane = motion / 3;
         in.motion = static_cast<LaneMotion>(motion % 3);
     }
+    in.hidden_operation = int_of(ams.get_ams_hidden_operation_subject(), 0) != 0;
     helix::ui::ams_lane_spool_set_spin(data->lane_spool, helix::ui::decide_spool_spin(in));
 }
 
@@ -53,6 +54,8 @@ void observe_slot_spin(AmsSlotData* data) {
     AmsState& ams = AmsState::instance();
     data->lane_motion_observer =
         observe<int>(ams.get_path_lane_motion_subject(), obj, respin, ams.get_subjects_lifetime());
+    data->hidden_operation_observer = observe<int>(ams.get_ams_hidden_operation_subject(), obj,
+                                                   respin, ams.get_subjects_lifetime());
     PrinterState& printer = get_printer_state();
     const SubjectLifetime printer_subjects = printer.get_subjects_lifetime();
     // RAW_PRINT_STATE_OK: wakes the same decision, which reads the job state above

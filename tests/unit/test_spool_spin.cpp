@@ -141,10 +141,19 @@ TEST_CASE("spool spin: the lane the unit moves turns, with or without an operati
     CHECK(decide_spool_spin(with_motion(moving(0, 0, -1, AmsAction::IDLE), 3,
                                         helix::LaneMotion::TowardHub)) == kStill);
     // An eject reads as an unload, but it is the ejected lane that winds back, not the loaded one.
-    CHECK(decide_spool_spin(with_motion(moving(3, 0, -1, AmsAction::UNLOADING), 3,
-                                        helix::LaneMotion::TowardUnit)) == kUnload);
-    CHECK(decide_spool_spin(with_motion(moving(0, 0, -1, AmsAction::UNLOADING), 3,
-                                        helix::LaneMotion::TowardUnit)) == kStill);
+    const auto eject = [&](int lane) {
+        SpoolSpinInput in = with_motion(moving(lane, 0, -1, AmsAction::UNLOADING), 3,
+                                        helix::LaneMotion::TowardUnit);
+        in.hidden_operation = true;
+        return in;
+    };
+    CHECK(decide_spool_spin(eject(3)) == kUnload);
+    CHECK(decide_spool_spin(eject(0)) == kStill);
+    // A spool pushed into lane 3 while lane 1 loads: both turn.
+    CHECK(decide_spool_spin(with_motion(moving(1, 0, 1, AmsAction::LOADING), 3,
+                                        helix::LaneMotion::TowardHub)) == kLoad);
+    CHECK(decide_spool_spin(with_motion(moving(3, 0, 1, AmsAction::LOADING), 3,
+                                        helix::LaneMotion::TowardHub)) == kLoad);
     // A printing lane keeps its slow turn while another lane stages.
     CHECK(decide_spool_spin(with_motion(printing_lane(1), 3, helix::LaneMotion::TowardHub))
               .direction == 1);

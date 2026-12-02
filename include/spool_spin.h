@@ -65,13 +65,15 @@ struct SpoolSpinInput {
     /// whether or not an operation runs, and a load or unload elsewhere is that lane's.
     int motion_lane = -1;
     LaneMotion motion = LaneMotion::None;
+    /// The operation is one the action does not show (AmsSystemInfo::hidden_operation, an AFC
+    /// lane eject): the moving lane is its whole work, whatever lane the action names.
+    bool hidden_operation = false;
 };
 
 /// The rotation for one lane. The lane the unit moves on its own (motion_lane) spins fast,
-/// paying out toward the hub or winding back, and while it moves no other lane spins for a
-/// load or unload; otherwise a load or unload spins its lane fast; a printing lane turns
-/// slowly, paced by the flow when it is known; anything else stands still, as does every lane
-/// with animations off or on a slow board.
+/// paying out toward the hub or winding back; a hidden operation spins no other lane; a load or
+/// unload spins its lane fast; a printing lane turns slowly, paced by the flow when it is known;
+/// anything else stands still, as does every lane with animations off or on a slow board.
 SpoolSpin decide_spool_spin(const SpoolSpinInput& input);
 
 } // namespace helix::ui

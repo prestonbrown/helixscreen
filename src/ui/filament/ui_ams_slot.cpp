@@ -114,6 +114,7 @@ static void unregister_slot_data(lv_obj_t* obj) {
             data->extruder_velocity_observer.reset();
             data->animations_enabled_observer.reset();
             data->lane_motion_observer.reset();
+            data->hidden_operation_observer.reset();
         }
         s_slot_registry.take(obj);
     }
@@ -154,6 +155,7 @@ static void cleanup_all_slot_data() {
         data->extruder_velocity_observer.reset();
         data->animations_enabled_observer.reset();
         data->lane_motion_observer.reset();
+        data->hidden_operation_observer.reset();
 
         delete data;
     });
