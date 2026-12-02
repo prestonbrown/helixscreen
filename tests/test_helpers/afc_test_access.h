@@ -128,11 +128,12 @@ class AfcTestAccess {
     template <class B> static auto& toolhead_lane(B& b) {
         return b.toolhead_lane_;
     }
+    /// The toolhead sensors of a single-extruder machine's one head.
     template <class B> static auto& tool_start_sensor(B& b) {
-        return b.tool_start_sensor_;
+        return b.extruder_sensors_["extruder"].tool_start;
     }
     template <class B> static auto& tool_end_sensor(B& b) {
-        return b.tool_end_sensor_;
+        return b.extruder_sensors_["extruder"].tool_end;
     }
     template <class B> static auto& unit_oams_names(B& b) {
         return b.unit_oams_names_;

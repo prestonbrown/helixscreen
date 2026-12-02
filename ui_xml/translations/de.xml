@@ -1011,6 +1011,7 @@
   <translation tag="Choose Model" de="Modell auswählen"/>
   <translation tag="Choose a Different Spool" de="Andere Spule wählen"/>
   <translation tag="Choose a discovered printer" de="Gefundenen Drucker wählen"/>
+  <translation tag="Choose a lane" de="Spur wählen"/>
   <translation tag="Choose an existing filament, or tap + New to create one." de="Vorhandenes Filament wählen oder + Neu tippen."/>
   <translation tag="Choose display language" de="Anzeigesprache wählen"/>
   <translation tag="Choose head" de="Kopf wählen"/>

@@ -71,9 +71,31 @@ void set_mount_and_park(const FilamentHeadView& view, FilamentActionSet& out) {
     out.park.enabled = out.park.visible && !gated(view);
 }
 
+/// Why a head with no source cannot load: several lanes want a choice, an
+/// unmapped head wants an assignment.
+std::string no_source_reason(SourceGap gap) {
+    return gap == SourceGap::SeveralLanes ? lv_tr("Choose a lane") : lv_tr("Assign a slot first");
+}
+
+/// A head holding filament has nothing to load, unless the machine knows that
+/// filament stops short of the nozzle, where a load finishes the feed.
+bool holds_loaded_filament(const HeadState& head) {
+    return head.has_filament.value_or(false) && head.at_nozzle != std::optional<bool>(false);
+}
+
 } // namespace
 
 bool head_can_load(const HeadState& head) {
+    if (holds_loaded_filament(head)) {
+        return false;
+    }
+    // No source of its own, but lanes to pick from: loadable where one may hold filament.
+    if (!head.source_slot && !head.lane_options.empty()) {
+        const bool any_lane =
+            std::any_of(head.lane_options.begin(), head.lane_options.end(),
+                        [](const LaneOption& lane) { return lane.present.value_or(true); });
+        return (automatic(head.ops.load) || loads_by_hand(head.ops)) && any_lane;
+    }
     if (loads_by_hand(head.ops)) {
         // The user pushes the filament into the head, so no lane sensor has to see it.
         return head.source_slot.has_value() && !head.at_nozzle.value_or(false);
@@ -131,7 +153,12 @@ FilamentActionSet decide_filament_actions_ignoring_link(const FilamentHeadView& 
                 return automatic(head.ops.load) && head.source_slot.has_value();
             });
         if (out.load.reason.empty() && !any_source) {
-            out.load.reason = lv_tr("Assign a slot first");
+            const bool any_several =
+                std::any_of(view.heads.begin(), view.heads.end(), [](const HeadState& head) {
+                    return head.source_gap == SourceGap::SeveralLanes;
+                });
+            out.load.reason =
+                no_source_reason(any_several ? SourceGap::SeveralLanes : SourceGap::Unassigned);
         }
     }
 
@@ -204,13 +231,34 @@ std::vector<HeadPickRow> decide_head_picker_rows(const FilamentHeadView& view, H
         const HeadState& state = view.heads[static_cast<size_t>(head)];
         HeadPickRow row;
         row.head = head;
+        // A head several lanes feed, with none its source, offers each lane.
+        if (op == HeadPickOp::Load && !state.source_slot && !state.lane_options.empty() &&
+            (automatic(state.ops.load) || loads_by_hand(state.ops)) &&
+            !holds_loaded_filament(state)) {
+            for (const LaneOption& lane : state.lane_options) {
+                HeadPickRow choice = row;
+                choice.slot = lane.slot;
+                choice.lane_choice = true;
+                choice.enabled = lane.present.value_or(true);
+                if (!choice.enabled) {
+                    choice.reason = lv_tr("Empty");
+                }
+                rows.push_back(std::move(choice));
+            }
+            continue;
+        }
         switch (op) {
         case HeadPickOp::Load:
             row.slot = state.source_slot.value_or(-1);
             if (!automatic(state.ops.load) && !loads_by_hand(state.ops)) {
                 row.reason = state.ops.load_reason;
+            } else if (holds_loaded_filament(state)) {
+                row.reason = lv_tr("Loaded");
             } else if (!state.source_slot) {
-                row.reason = lv_tr("Assign a slot first");
+                row.reason = no_source_reason(state.source_gap);
+            } else if (!loads_by_hand(state.ops) && !state.source_present.value_or(true)) {
+                // A hand load needs no lane sensor to see the filament first.
+                row.reason = lv_tr("Empty");
             } else {
                 row.enabled = true;
             }
@@ -224,8 +272,10 @@ std::vector<HeadPickRow> decide_head_picker_rows(const FilamentHeadView& view, H
                        !*state.has_filament) {
                 // A head its own sensor reports empty has nothing for an
                 // unload to act on; offering the tick sends a command the
-                // firmware would refuse or, worse, run against nothing.
+                // firmware would refuse or, worse, run against nothing. The row
+                // names the head alone: its lane may hold filament ready to load.
                 row.reason = lv_tr("Empty");
+                row.slot = -1;
             } else {
                 row.enabled = state.unload_slot.has_value();
             }

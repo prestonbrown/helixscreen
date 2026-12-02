@@ -492,6 +492,13 @@ std::string active_slot_head_label(const AmsBackend& backend, const AmsSystemInf
 std::string active_slot_head_badge_label(const AmsBackend& backend, const AmsSystemInfo& info,
                                          int slot);
 
+/// The badge on @p backend's head @p head, as active_slot_head_badge_label()
+/// badges the slots that feed it: what the load and unload pickers name a head
+/// by. A head whose extruder cannot tell it apart is badged as tool @p head.
+/// @return empty when @p head is negative
+std::string active_backend_head_badge_label(const AmsBackend& backend, const AmsSystemInfo& info,
+                                            int head);
+
 /**
  * @brief The badge on the toolhead that prints through @p extruder
  *        (head_toolhead_badge_label()): as the tool list names that head, else

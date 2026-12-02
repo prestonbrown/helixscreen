@@ -11,6 +11,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -263,6 +264,9 @@ void apply_buffer_delta(BufferHealth& health, const BufferDelta& delta);
 /// One AFC_extruder object.
 struct ExtruderObjectDelta {
     std::optional<bool> tool_start;
+    /// AFC_extruder.tool_start / tool_end: the sensors' pin options, null where unset.
+    Clearable<std::string> tool_start_pin;
+    Clearable<std::string> tool_end_pin;
     std::optional<bool> tool_end;
     std::optional<bool> on_shuttle;
     Clearable<std::string> lane_loaded;
@@ -272,6 +276,12 @@ struct ExtruderObjectDelta {
 };
 
 [[nodiscard]] ExtruderObjectDelta parse_extruder_object(const nlohmann::json& data);
+
+/// Whether an AFC_extruder pin option names a sensor at the toolhead, as the
+/// configfile's pin_tool_start / pin_tool_end and the status's tool_start /
+/// tool_end both spell it. "buffer" borrows the buffer's switch and registers
+/// none; empty, "none" and "unknown" name none.
+[[nodiscard]] bool toolhead_sensor_pin_fitted(std::string_view pin);
 
 /// The live hardware state an ACE Pro unit run through AFC publishes on its
 /// `AFC_ACE <name>` / `AFC_ACE2 <name>` object (AFC DEV, AFC_ACE.py get_status).
