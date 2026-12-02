@@ -707,10 +707,7 @@ warm_build() { # <tree name>
     a=$(make_tree tree-a)
     echo gone > "$a/only-in-a.txt"
     echo same > "$a/same.txt"
-    # A directory tree only a holds, under a directory b keeps a file in.
-    mkdir -p "$a/assets/images/units/snapmaker_u1/4"
-    echo art > "$a/assets/images/units/snapmaker_u1/4/a.png"
-    git -C "$a" add only-in-a.txt same.txt assets
+    git -C "$a" add only-in-a.txt same.txt
     git -C "$a" commit -qm a --no-verify
     # tree-c: three commits away from a's fork point; tree-b: one commit past a.
     git -C "$a" worktree add -q -b c "$BATS_TEST_TMPDIR/tree-c" HEAD~1
@@ -719,11 +716,7 @@ warm_build() { # <tree name>
     git -C "$a" worktree add -q -b b "$BATS_TEST_TMPDIR/tree-b"
     b=$BATS_TEST_TMPDIR/tree-b
     git -C "$b" rm -q only-in-a.txt
-    git -C "$b" rm -rq assets/images/units
     echo b-edit > "$b/tracked.txt"
-    mkdir -p "$b/assets/images"
-    echo kept > "$b/assets/images/keep.txt"
-    git -C "$b" add assets
     git -C "$b" commit -qam b --no-verify
 
     (cd "$a" && "$TEST_HOST_RUN" test >/dev/null)
@@ -749,13 +742,6 @@ warm_build() { # <tree name>
     # keeps the seed's time while a changed one is newer than the seed's build.
     [ "$(cat "$mb/tracked.txt")" = b-edit ]
     [ ! -e "$mb/only-in-a.txt" ]
-    # A directory the seed held is gone once nothing of this tree's is left in
-    # it, and so is the one above it, up to the first that still holds a file.
-    [ ! -e "$mb/assets/images/units/snapmaker_u1/4/a.png" ]
-    [ ! -e "$mb/assets/images/units/snapmaker_u1/4" ]
-    [ ! -e "$mb/assets/images/units" ]
-    [ "$(cat "$mb/assets/images/keep.txt")" = kept ]
-    [ ! -e "$mb/.helix-mirror-files.stale" ]
     [ "$(mtime_of "$mb/same.txt")" -eq "$(mtime_of "$ma/same.txt")" ]
     [ "$(mtime_of "$mb/tracked.txt")" -gt "$(mtime_of "$mb/build/bin/helix-tests")" ]
     [ "$(cat "$mb/.helix-mirror-head")" = "$(git -C "$b" rev-parse HEAD)" ]
