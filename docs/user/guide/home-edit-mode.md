@@ -13,10 +13,9 @@ Edit Mode is how you customize the dashboard. While you are in it, widgets stop 
 **Long-press** (press and hold for the Long Press Time, half a second by default) **anywhere on the widget grid**. You will see:
 
 - A faint **grid of dots** showing the grid. **Every dot you can see is somewhere the selected widget may land** (see [Snapping and half cells](#snapping-and-half-cells)).
-- **Corner brackets** on the widget under your finger, which means it is selected.
 - Normal widget taps are disabled, and the navigation bar shows the **+** and **Done** buttons in place of the usual ones.
 
-The widget you long-pressed is selected, not picked up, however long you keep holding. To move it, lift your finger and press it again.
+Nothing is selected yet, however long you keep holding. To select a widget, lift your finger and tap it; to move one, press it and drag.
 
 A long press on a control you drag does not start Edit Mode: the arc on a Fan Speeds carousel, and the plate of a homed [Toolhead widget](home-widgets-controls.md#toolhead-widget). Long-press another part of that widget, or another widget, instead.
 

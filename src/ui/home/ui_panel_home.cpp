@@ -1250,12 +1250,9 @@ void HomePanel::on_home_grid_long_press(lv_event_t* e) {
                 // reach. Flags only, so this dispatch creates and deletes
                 // nothing.
                 panel.apply_edit_swipe_policy();
-                // Select the widget under the finger (if any). The entry hold
-                // selects and never grabs: enter() latched this gesture as a
-                // non-grab, so moving the widget takes a fresh press on it or
-                // a hold within the session.
-                panel.grid_edit_mode_.handle_click(e);
-                panel.grid_edit_mode_.open_tile_callout_next_tick();
+                // The entry hold only enters: it selects nothing and never
+                // grabs, since enter() latched this gesture as a non-grab.
+                // Selecting or moving a widget takes a fresh press.
             }
         } else {
             // Already in edit mode: the hold raises the tile's callout and arms

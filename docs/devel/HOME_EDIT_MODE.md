@@ -190,7 +190,7 @@ swipeable: a swipe that starts on a widget must still flip the page.
   a scroll owns the gesture, LVGL sends no LONG_PRESSED.
 - **An inert gesture takes no further grid action** (`gesture_inert_`): its pressing cycles
   neither arm nor select, and its holds neither grab nor open the catalog. Three gestures are
-  inert. A press on a widget that classified as a swipe belongs to the page scroller. The hold that enters edit mode has made its one selection, and stays inert however long
+  inert. A press on a widget that classified as a swipe belongs to the page scroller. The hold that enters edit mode selects nothing, and stays inert however long
   it lasts: the entry's `lv_indev_reset()` lets LVGL send LONG_PRESSED a second time, and that
   hold must not grab. A press that lands while a resize snap animation runs finishes the snap
   (`finish_resize_snap()`), whose rebuild replaces the objects under it on the next tick.
@@ -204,10 +204,9 @@ swipeable: a swipe that starts on a widget must still flip the page.
   unselected tile only selects it, and a drag or a resize never opens the callout.
 - **The finger that raised the callout is not a press on it.** The shield keeps the press lock
   under the backdrop, so a hold's RELEASED reaches the grid and leaves the callout open. The hold
-  that enters edit mode raises it on the next tick (`open_tile_callout_next_tick`). That hold ended
-  its press, so its release arrives as PRESS_LOST
-  (`src/ui/home/grid_edit_mode.cpp#handle_press_cancelled`), and lifting past `kDragThresholdPx`
-  closes the callout there.
+  that enters edit mode raises no callout: it ended its press, so its release arrives as
+  PRESS_LOST (`src/ui/home/grid_edit_mode.cpp#handle_press_cancelled`) and only clears the
+  gesture.
 - **The tile callout** (`include/ui_tile_edit_callout.h`, `ui_xml/tile_edit_callout.xml`) is a
   `ContextMenu` placed with `AnchorMode::AroundAnchor`: below the tile, else above, else right,
   else left, else over it, clamped to the screen. A ring on its backdrop outlines the tile. Its

@@ -3029,18 +3029,7 @@ void GridEditMode::handle_press_cancelled(lv_event_t* e) {
     // place of RELEASED (lib/lvgl/src/indev/lv_indev.c#indev_proc_release).
     if (active_ && gesture_entered_ && lv_event_get_code(e) == LV_EVENT_PRESS_LOST) {
         // The hold that entered edit mode ended its press, so its release
-        // arrives as this and no PRESSING reports the finger moving. The
-        // callout it raised closes here if the finger left the tile's hold.
-        if (lv_indev_t* indev = lv_indev_active()) {
-            lv_point_t at;
-            lv_indev_get_point(indev, &at);
-            track_gesture_travel(at);
-        }
-        if (gesture_max_travel_px_ > kDragThresholdPx) {
-            close_tile_callout();
-        } else {
-            restart_callout_lockout();
-        }
+        // arrives as this. It selected nothing and raised nothing.
         clear_gesture_state();
         return;
     }

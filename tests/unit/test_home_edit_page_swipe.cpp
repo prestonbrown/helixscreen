@@ -2418,6 +2418,37 @@ TEST_CASE_METHOD(EditHomeFixture,
     settle();
 }
 
+TEST_CASE_METHOD(EditHomeFixture, "the hold that enters edit mode selects nothing",
+                 "[1638][edit-swipe][home][grid_edit]") {
+    build_home();
+    lv_obj_t* temperature = widget_on(0, "temperature");
+    const lv_point_t c = center_of(temperature);
+
+    indev.press(c.x, c.y);
+    indev.hold(indev.long_press_hold_ms());
+    REQUIRE(HomePanelTestAccess::edit_mode_active(panel()));
+    CHECK(grid().selected_widget() == nullptr);
+
+    // Held on well past the grab deadline, then lifted: still nothing.
+    indev.hold(2 * kFlickLiftWindowMs + indev.long_press_hold_ms());
+    CHECK(grid().selected_widget() == nullptr);
+    CHECK_FALSE(grid().is_dragging());
+    indev.release(c.x, c.y);
+    settle();
+    CHECK(grid().selected_widget() == nullptr);
+    CHECK_FALSE(grid().is_dragging());
+    lv_tick_inc(helix::ui::TapLockout::kDefaultMs);
+
+    // The next press is a tap like any other.
+    temperature = widget_on(0, "temperature");
+    const lv_point_t t = center_of(temperature);
+    indev.press(t.x, t.y);
+    lv_tick_inc(kReadPeriodMs);
+    indev.release(t.x, t.y);
+    CHECK(grid().selected_widget() == temperature);
+    settle();
+}
+
 TEST_CASE_METHOD(EditHomeFixture, "a tap at the touch read cadence selects the widget it lands on",
                  "[1638][edit-swipe][home][grid_edit]") {
     build_home();
@@ -3997,34 +4028,33 @@ TEST_CASE_METHOD(EditHomeFixture, "an edge long-press resize owns the gesture, n
     // The entry hold below lands on the widget, not the page, so it bubbles.
     lv_obj_t* widget = widget_on(0, "temperature");
 
-    // The hold that enters edit mode SELECTS the widget under the finger and
-    // arms nothing, so the swipe stays live. A later press on the widget arms,
-    // and a drag-paced move starts a drag, or a resize from the edge band.
+    // The hold that enters edit mode selects nothing and arms nothing, so the
+    // swipe stays live. A later press on the widget arms, and a drag-paced move
+    // starts a drag, or a resize from the edge band.
     const lv_area_t wa = area_of(widget);
     const int mid_y = (wa.y1 + wa.y2) / 2;
 
-    auto hold_to_select = [&](int x, int y) {
+    auto hold_to_enter = [&](int x, int y) {
         indev.press(x, y);
         indev.hold(indev.long_press_hold_ms()); // its last read dispatches LONG_PRESSED
     };
 
-    SECTION("entry hold selects without locking; edge press then resizes") {
+    SECTION("entry hold enters without locking; edge press then resizes") {
         // Inside the left edge's grab band, which the session derives from the
         // cell size.
         const helix::CellMetrics m = page_metrics(0);
         const int edge_x =
             wa.x1 +
             GridEditModeTestAccess::edge_hit_band_for_cell(std::min(m.cell_w, m.cell_h)) / 2;
-        hold_to_select(edge_x, mid_y);
+        hold_to_enter(edge_x, mid_y);
 
         REQUIRE(HomePanelTestAccess::edit_mode_active(panel()));
-        REQUIRE(grid().selected_widget() == widget);
+        REQUIRE(grid().selected_widget() == nullptr);
         REQUIRE(grid().detect_resize_edge(edge_x, mid_y, wa) ==
                 helix::GridEditMode::ResizeEdge::Left);
-        CHECK(scroll_live()); // selection alone must not own the swipe
+        CHECK(scroll_live());
 
         indev.release(edge_x, mid_y);
-        grid().close_tile_callout();
         settle();
         indev.prime(edge_x, mid_y); // a fresh press on the edge: arms pending
         CHECK(GridEditModeTestAccess::press_armed(grid()));
@@ -4038,16 +4068,15 @@ TEST_CASE_METHOD(EditHomeFixture, "an edge long-press resize owns the gesture, n
         CHECK(scroll_live());
     }
 
-    SECTION("entry hold selects without locking; center press then drags") {
+    SECTION("entry hold enters without locking; center press then drags") {
         const int center_x = (wa.x1 + wa.x2) / 2;
-        hold_to_select(center_x, mid_y);
+        hold_to_enter(center_x, mid_y);
 
         REQUIRE(HomePanelTestAccess::edit_mode_active(panel()));
-        REQUIRE(grid().selected_widget() == widget);
+        REQUIRE(grid().selected_widget() == nullptr);
         CHECK(scroll_live());
 
         indev.release(center_x, mid_y);
-        grid().close_tile_callout();
         settle();
         indev.prime(center_x, mid_y); // a fresh press on the widget: arms pending
         CHECK(GridEditModeTestAccess::press_armed(grid()));
@@ -4279,7 +4308,8 @@ TEST_CASE_METHOD(EditHomeFixture, "a commit saves the layout once when edits set
     }
 }
 
-TEST_CASE_METHOD(EditHomeFixture, "the hold that enters edit mode only selects, however long",
+TEST_CASE_METHOD(EditHomeFixture,
+                 "the hold that enters edit mode selects and arms nothing, however long",
                  "[1638][edit-swipe][home][grid_edit]") {
     build_home();
     lv_obj_t* widget = widget_on(0, "temperature");
@@ -4294,7 +4324,7 @@ TEST_CASE_METHOD(EditHomeFixture, "the hold that enters edit mode only selects, 
         indev.press(c.x, c.y);
         indev.hold(hold_ms);
         REQUIRE(HomePanelTestAccess::edit_mode_active(panel()));
-        CHECK(grid().selected_widget() == widget);
+        CHECK(grid().selected_widget() == nullptr);
         // The same finger stays down: nothing arms, and the swipe stays live.
         indev.move(c.x, c.y);
         CHECK_FALSE(GridEditModeTestAccess::press_armed(grid()));
@@ -5650,11 +5680,7 @@ TEST_CASE_METHOD(EditHomeFixture,
 TEST_CASE_METHOD(EditHomeFixture, "a raising finger's lift restarts the callout's row lockout",
                  "[edit-callout][grid_edit][home]") {
     build_home();
-    const bool entering = GENERATE(false, true);
-    CAPTURE(entering);
-    if (!entering) {
-        enter_edit_mode();
-    }
+    enter_edit_mode();
     const lv_point_t c = center_of(widget_on(0, "temperature"));
     indev.press(c.x, c.y);
     indev.hold(indev.long_press_hold_ms() + 2 * helix::ui::TapLockout::kDefaultMs);
@@ -5673,31 +5699,6 @@ TEST_CASE_METHOD(EditHomeFixture, "a raising finger's lift restarts the callout'
     tap_callout_row("tile_callout_remove");
     CHECK_FALSE(grid().is_callout_open());
     CHECK_FALSE(config().is_placed("temperature"));
-}
-
-TEST_CASE_METHOD(EditHomeFixture, "the hold that enters edit mode on a tile raises its callout",
-                 "[edit-callout][grid_edit][home]") {
-    build_home();
-    lv_obj_t* widget = widget_on(0, "temperature");
-    const lv_point_t c = center_of(widget);
-    indev.press(c.x, c.y);
-    indev.hold(indev.long_press_hold_ms());
-    REQUIRE(HomePanelTestAccess::edit_mode_active(panel()));
-    REQUIRE(grid().selected_widget() == widget);
-    process_lvgl(static_cast<int>(kReadPeriodMs));
-    REQUIRE(grid().is_callout_open()); // up with the finger still down
-    SECTION("released where it held") {
-        indev.release(c.x, c.y);
-        process_lvgl(static_cast<int>(kReadPeriodMs));
-        CHECK(grid().is_callout_open());
-    }
-    SECTION("released past the drag threshold") {
-        indev.move(c.x, c.y + past_drag_threshold());
-        indev.release(c.x, c.y + past_drag_threshold());
-        process_lvgl(static_cast<int>(kReadPeriodMs));
-        CHECK_FALSE(grid().is_callout_open());
-        CHECK(grid().selected_widget() == widget);
-    }
 }
 
 TEST_CASE_METHOD(EditHomeFixture,

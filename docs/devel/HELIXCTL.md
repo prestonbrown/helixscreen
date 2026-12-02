@@ -541,7 +541,7 @@ as a carousel property (`src/ui/components/ui_carousel.cpp#carousel_set_bubble_e
 tile is fine - it is not necessary to hit the gutter between tiles.
 
 **Open the catalog with `click nav_btn_edit_add`, not a second long press.** The long press
-that enters Edit Mode selects the widget under the press and does not start dragging it,
+that enters Edit Mode selects nothing and does not start dragging the widget under it,
 however long it is held: `enter()` marks that hold inert (`src/ui/home/grid_edit_mode.cpp#enter`), and
 an inert hold's long press does nothing. Inside Edit Mode a long press grabs: it picks up the
 selected widget, or the widget under the press once it selects it, and opens the catalog only on
@@ -552,7 +552,7 @@ such condition, so it is the case that always works.
 
 The recipes below enter Edit Mode with `long_press` and pick a widget up with a `press` and
 short `move` steps. A `press`, `sleep`, `release` is a hold like any other: on the grid outside
-Edit Mode it enters Edit Mode and only selects, however long the sleep; inside Edit Mode, on a
+Edit Mode it enters Edit Mode and selects nothing, however long the sleep; inside Edit Mode, on a
 widget, it grabs that widget.
 
 **Swiping works in Edit Mode as it does outside it.** While no widget gesture owns the pointer (a
