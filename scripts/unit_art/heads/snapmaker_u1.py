@@ -20,7 +20,10 @@ HALF_WIDTH, DEPTH, BOTTOM, TOP = 0.3, 1.0, 0.05, 1.0
 SHROUD_DEPTH = 0.55
 ROUND = 0.12  # the radius of the shroud's top front edge
 CORNER_BEVEL = 0.1
-FAN_Z, LOGO_Z, SEAM_Z = 0.41, 0.63, 0.14  # the fan sits low on the shroud, the logo just above it
+FAN_Z, SEAM_Z = 0.41, 0.14  # the fan's opening sits low on the shroud
+FAN_SINK = 0.014  # how far the fan shows below its opening's centre, under the upper wall's shadow
+# The logo is small and stands just over the fan's opening.
+LOGO_Z, LOGO_LETTER_W, LOGO_LETTER_H, LOGO_GAP = 0.62, 0.024, 0.032, 0.007
 COLLAR = (0.04, 0.8)
 CLIP = (-0.1, 0.92)
 SLOT_Y0, SLOT_Y1 = 0.6, 0.74  # the lever's slot, at the deck's left edge just behind the white
@@ -68,14 +71,18 @@ def _deck(d):
 
 
 def _fan(d):
+    """The fan set back in a round opening in the shroud: the opening's rim, its white inner wall
+    in shade, then the fan, sitting low in the opening so the wall shows most above it."""
     d.disc(0.0, FAN_Z, 0.185, -0.002, TRIM)
-    d.disc(0.0, FAN_Z, 0.157, -0.003, HOLE, amb=0.9, dif=0.2, spec=0.0)
-    d.disc(0.0, FAN_Z, 0.135, -0.004, FAN_CORE)
+    d.disc(0.0, FAN_Z, 0.172, -0.003, "#a9aaa6", amb=0.9, dif=0.2, spec=0.0)
+    z = FAN_Z - FAN_SINK
+    d.disc(0.0, z, 0.15, -0.004, HOLE, amb=0.9, dif=0.2, spec=0.0)
+    d.disc(0.0, z, 0.12, -0.005, FAN_CORE)
     if d.detail:
         for i in range(20):
             t = 2 * math.pi * i / 20
-            d.scene.line([(0.135 * k * math.cos(t), -0.005, FAN_Z + 0.135 * k * math.sin(t)) for k in (0.72, 0.98)], FAN_BLADES, 0.005)
-        d.disc(0.0, FAN_Z, 0.02, -0.005, FAN_HUB, sides=12)
+            d.scene.line([(0.12 * k * math.cos(t), -0.006, z + 0.12 * k * math.sin(t)) for k in (0.72, 0.98)], FAN_BLADES, 0.005)
+        d.disc(0.0, z, 0.02, -0.006, FAN_HUB, sides=12)
 
 
 def draw_head(d):
@@ -87,7 +94,7 @@ def draw_head(d):
     _deck(d)
     _fan(d)
     if d.detail:
-        wordmark(d, "snapmaker", 0.0, LOGO_Z, 0.034, 0.05, 0.01, "#4a4d54")
+        wordmark(d, "snapmaker", 0.0, LOGO_Z, LOGO_LETTER_W, LOGO_LETTER_H, LOGO_GAP, "#4a4d54", stroke=0.005)
         d.scene.line([(-0.26, -0.001, SEAM_Z), (0.26, -0.001, SEAM_Z)], TRIM, 0.005)
 
 
