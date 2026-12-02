@@ -400,6 +400,127 @@ TEST_CASE_METHOD(UnitTypePanel, "unit type: the overview and its unit page draw 
     CHECK(tile_drawing(0) == first);
 }
 
+namespace {
+/// The multi-unit mock with its second unit a PARALLEL "Tools" unit no drawing names: a
+/// toolchanger's heads, each fed by its own lane.
+class ToolsUnitBackend : public AmsBackendMock {
+  public:
+    explicit ToolsUnitBackend(PathTopology topology = PathTopology::PARALLEL, int lanes = 0)
+        : AmsBackendMock(4), topology_(topology), lanes_(lanes) {
+        set_multi_unit_mode(true);
+    }
+    [[nodiscard]] AmsSystemInfo get_system_info() const override {
+        AmsSystemInfo info = AmsBackendMock::get_system_info();
+        if (info.units.size() > 1) {
+            info.units[1].name = "Toolchanger Tools";
+            info.units[1].display_name = "Tools";
+            info.units[1].model.clear();
+            info.units[1].topology = topology_;
+            // More lanes than the mock's unit carries, as a six-head toolchanger has.
+            auto& slots = info.units[1].slots;
+            while (lanes_ > 0 && static_cast<int>(slots.size()) < lanes_) {
+                SlotInfo extra = slots.back();
+                extra.slot_index = static_cast<int>(slots.size());
+                extra.global_index = info.units[1].first_slot_global_index + extra.slot_index;
+                slots.push_back(extra);
+            }
+            info.units[1].slot_count = static_cast<int>(slots.size());
+        }
+        return info;
+    }
+    [[nodiscard]] PathTopology get_unit_topology(int unit_index) const override {
+        return unit_index == 1 ? topology_ : AmsBackendMock::get_unit_topology(unit_index);
+    }
+
+  private:
+    PathTopology topology_;
+    int lanes_;
+};
+} // namespace
+
+namespace {
+/// The bars container of the second unit's tile on the overview, nullptr without one.
+lv_obj_t* second_tile_bars(AmsOverviewPanel& panel) {
+    const auto tiles = AmsPanelTestAccess::unit_cards(panel);
+    const auto units = AmsPanelTestAccess::unit_card_units(panel);
+    for (size_t i = 0; i < tiles.size(); ++i) {
+        if (units[i] == 1)
+            return lv_obj_find_by_name(tiles[i], "bars_container");
+    }
+    return nullptr;
+}
+} // namespace
+
+TEST_CASE_METHOD(UnitTypePanel, "overview: six PARALLEL lanes all stand inside the tile",
+                 "[ams][ui_integration][unit-type]") {
+    install(std::make_unique<ToolsUnitBackend>(PathTopology::PARALLEL, 6));
+    open();
+    lv_obj_t* bars = second_tile_bars(overview());
+    REQUIRE(bars != nullptr);
+    lv_obj_update_layout(bars);
+    REQUIRE(lv_obj_get_child_count(bars) == 6);
+    lv_area_t box;
+    lv_obj_get_content_coords(bars, &box);
+    for (uint32_t i = 0; i < lv_obj_get_child_count(bars); ++i) {
+        lv_area_t bar;
+        lv_obj_get_coords(lv_obj_get_child(bars, i), &bar);
+        INFO("bar " << i);
+        CHECK(bar.x1 >= box.x1);
+        CHECK(bar.x2 <= box.x2);
+    }
+}
+
+TEST_CASE_METHOD(UnitTypePanel, "overview: a HUB unit with no art keeps its small bars",
+                 "[ams][ui_integration][unit-type]") {
+    install(std::make_unique<ToolsUnitBackend>(PathTopology::HUB));
+    open();
+    lv_obj_t* bars = second_tile_bars(overview());
+    REQUIRE(bars != nullptr);
+    lv_obj_update_layout(bars);
+    REQUIRE(lv_obj_get_child_count(bars) > 0);
+    CHECK(lv_obj_get_height(lv_obj_get_child(bars, 0)) < lv_obj_get_content_height(bars));
+
+    // They sit in the middle of the container, not on its bottom edge.
+    lv_area_t box;
+    lv_obj_get_content_coords(bars, &box);
+    lv_area_t bar;
+    lv_obj_get_coords(lv_obj_get_child(bars, 0), &bar);
+    INFO("bar " << bar.y1 << ".." << bar.y2 << " box " << box.y1 << ".." << box.y2);
+    CHECK(std::abs((bar.y1 + bar.y2) - (box.y1 + box.y2)) <= 2);
+}
+
+TEST_CASE_METHOD(
+    UnitTypePanel,
+    "overview: a PARALLEL unit with no art stands its lane bars on the art's baseline, "
+    "with no head",
+    "[ams][ui_integration][unit-type]") {
+    install(std::make_unique<ToolsUnitBackend>());
+    open();
+
+    const auto tiles = AmsPanelTestAccess::unit_cards(overview());
+    const auto units = AmsPanelTestAccess::unit_card_units(overview());
+    lv_obj_t* tools = nullptr;
+    for (size_t i = 0; i < tiles.size(); ++i) {
+        if (units[i] == 1)
+            tools = tiles[i];
+    }
+    REQUIRE(tools != nullptr);
+    REQUIRE(drawn_id(lv_obj_find_by_name(tools, "unit_art")).empty());
+
+    // The heads are drawn once, in the tool row below the units.
+    lv_obj_t* head = lv_obj_find_by_name(tools, "tile_head");
+    CHECK((head == nullptr || lv_obj_is_hidden(head)));
+
+    // The bars take the art's area: down to the art frame's bottom edge, as tall as it allows.
+    lv_obj_t* bars = lv_obj_find_by_name(tools, "bars_container");
+    REQUIRE(bars != nullptr);
+    REQUIRE(lv_obj_get_child_count(bars) > 0);
+    lv_obj_update_layout(bars);
+    lv_obj_t* bar = lv_obj_get_child(bars, 0);
+    CHECK(lv_obj_get_y2(bar) == lv_obj_get_y2(bars));
+    CHECK(lv_obj_get_height(bar) == lv_obj_get_content_height(bars));
+}
+
 TEST_CASE_METHOD(UnitTypePanel, "unit type: the detail page draws the pick",
                  "[ams][unit-type][ui_integration]") {
     install(false);
