@@ -353,3 +353,14 @@ TEST_CASE("AFC head with nothing seated is no Unload target", "[ams][afc][multi_
     CHECK(unload[0].enabled); // lane2 seated in extruder
     CHECK_FALSE(unload[1].enabled);
 }
+
+// AFC publishes tool_start as the raw pin option. "buffer" borrows the buffer's
+// switch and registers no toolhead sensor, so its status never trips and says
+// nothing about the head.
+TEST_CASE("AFC head whose tool_start is the buffer is not read as empty",
+          "[ams][afc][multi_extruder][heads]") {
+    AmsBackendAfcTestHelper helper;
+    stage_two_heads(helper);
+    helper.feed_afc_extruder("extruder1", {{"tool_start", "buffer"}, {"tool_start_status", false}});
+    CHECK(helper.head_has_filament(1) != std::optional<bool>(false));
+}

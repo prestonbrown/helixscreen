@@ -421,7 +421,7 @@ nlohmann::json AmsBackendAfc::required_status_objects(const std::vector<std::str
     // which head a toolchanger has mounted (#2191).
     static const json extruder_fields = helix::json_util::string_array(
         {"extruder_name", "is_standalone", "lane_loaded", "next_pickup", "on_shuttle", "status",
-         "tool_end_status", "tool_start", "tool_start_status"});
+         "tool_end", "tool_end_status", "tool_start", "tool_start_status"});
     // Unit-level objects (AFC_BoxTurtle, AFC_OpenAMS, AFC_ACE2, ...): topology arrays,
     // plus an ACE's dryer and climate and a CFS unit's lane tags.
     static const json unit_fields = afc::unit_object_fields();
@@ -963,8 +963,8 @@ std::optional<bool> AmsBackendAfc::head_has_filament(int head) const {
             // AFC_extruder.tool_start names the sensor's pin, so the head's own
             // status says whether it is fitted; configfile answers until it does.
             bool fitted = false;
-            if (it->second.sensor_fitted) {
-                fitted = *it->second.sensor_fitted;
+            if (const auto from_status = it->second.sensor_fitted()) {
+                fitted = *from_status;
             } else if (const auto from_config =
                            extruder_sensor_fitted_.find(helix::text_io::to_lower(section));
                        from_config != extruder_sensor_fitted_.end()) {
@@ -3503,9 +3503,15 @@ void AmsBackendAfc::apply_extruder_object(const std::string& ext_name,
     if (data.tool_end) {
         sensors.tool_end = *data.tool_end;
     }
+    // The pin options, read as the configfile's are: AFC publishes them raw.
+    auto fitted = [](const afc::Clearable<std::string>& pin) {
+        return pin->has_value() && afc::toolhead_sensor_pin_fitted(**pin);
+    };
     if (data.tool_start_pin) {
-        sensors.sensor_fitted =
-            data.tool_start_pin->has_value() && !(*data.tool_start_pin)->empty();
+        sensors.start_sensor_fitted = fitted(data.tool_start_pin);
+    }
+    if (data.tool_end_pin) {
+        sensors.end_sensor_fitted = fitted(data.tool_end_pin);
     }
 
     // has_on_shuttle records whether we may draw any conclusion at all — "not
@@ -4084,13 +4090,10 @@ AmsBackendAfc::parse_configfile_topology(const nlohmann::json& response) {
         if (key.rfind(kExtruderPrefix, 0) != 0 || !it.value().is_object()) {
             continue;
         }
-        // `buffer` borrows the buffer's ram sensor: no sensor at the toolhead.
         auto wired = [&](const char* option) {
             const auto pin = it.value().find(option);
-            if (pin == it.value().end() || !pin->is_string())
-                return false;
-            const std::string v = helix::text_io::to_lower(pin->get<std::string>());
-            return !v.empty() && v != "buffer" && v != "none" && v != "unknown";
+            return pin != it.value().end() && pin->is_string() &&
+                   afc::toolhead_sensor_pin_fitted(pin->get<std::string>());
         };
         topo.extruder_sensor_fitted[key.substr(std::strlen(kExtruderPrefix))] =
             wired("pin_tool_start") || wired("pin_tool_end");

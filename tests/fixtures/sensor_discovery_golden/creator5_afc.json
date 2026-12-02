@@ -399,6 +399,7 @@
       "next_pickup",
       "on_shuttle",
       "status",
+      "tool_end",
       "tool_end_status",
       "tool_start",
       "tool_start_status"
@@ -410,6 +411,7 @@
       "next_pickup",
       "on_shuttle",
       "status",
+      "tool_end",
       "tool_end_status",
       "tool_start",
       "tool_start_status"
@@ -421,6 +423,7 @@
       "next_pickup",
       "on_shuttle",
       "status",
+      "tool_end",
       "tool_end_status",
       "tool_start",
       "tool_start_status"
@@ -432,6 +435,7 @@
       "next_pickup",
       "on_shuttle",
       "status",
+      "tool_end",
       "tool_end_status",
       "tool_start",
       "tool_start_status"

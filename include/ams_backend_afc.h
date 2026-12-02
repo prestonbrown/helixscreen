@@ -133,9 +133,19 @@ struct AfcExtruderSensors {
     /// Whether AFC ever reported on_shuttle for this extruder. Older AFC omits
     /// it entirely, and "absent" must not be read as "not mounted".
     bool has_on_shuttle = false;
-    /// Whether a tool_start sensor is fitted, from AFC_extruder.tool_start (its
-    /// pin; null when none). Unset until AFC reports it.
-    std::optional<bool> sensor_fitted;
+    /// Whether a tool_start / tool_end sensor is fitted, from AFC_extruder's
+    /// tool_start / tool_end pin options. Unset until AFC reports each.
+    std::optional<bool> start_sensor_fitted;
+    std::optional<bool> end_sensor_fitted;
+
+    /// Whether a toolhead sensor is fitted, as far as AFC's status has said.
+    [[nodiscard]] std::optional<bool> sensor_fitted() const {
+        if (start_sensor_fitted.value_or(false) || end_sensor_fitted.value_or(false))
+            return true;
+        if (start_sensor_fitted && end_sensor_fitted)
+            return false;
+        return std::nullopt;
+    }
 };
 
 /**
