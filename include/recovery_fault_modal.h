@@ -7,6 +7,7 @@
 #include "ui_modal.h"
 
 #include "error_event.h"
+#include "helix_type_tag.h"
 #include "recovery_hub_block.h"
 
 #include <cstddef>
@@ -74,6 +75,12 @@ class RecoveryFaultModal : public Modal {
     }
     [[nodiscard]] const char* component_name() const override {
         return "recovery_fault_modal";
+    }
+    HELIX_KIND_TAG(RecoveryFaultModal)
+
+    /// The hub card, which the card's XML callbacks reach through Modal::from_event().
+    [[nodiscard]] RecoveryHubBlock& hub_block() {
+        return hub_block_;
     }
 
     /// The modal_button_row variant for a RecoveryAction::style.

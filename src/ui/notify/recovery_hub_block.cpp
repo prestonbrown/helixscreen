@@ -13,6 +13,7 @@
 #include "core/static_subject_registry.h"
 #include "core/subject.h"
 #include "helix-xml/src/xml/lv_xml.h"
+#include "recovery_fault_modal.h"
 #include "subject_managed_panel.h"
 
 #include <spdlog/spdlog.h>
@@ -39,9 +40,6 @@ char g_lane_name_buf[64] = {};
 char g_clear_text_buf[256] = {};
 SubjectManager g_subjects;
 bool g_initialized = false;
-
-/// The dialog whose card is up; the jog callbacks act on it.
-RecoveryHubBlock* g_active = nullptr;
 
 void deinit_subjects() {
     if (!g_initialized) {
@@ -101,14 +99,14 @@ void recovery_hub_block_register() {
     lv_xml_register_event_cb(nullptr, "on_recovery_hub_jog_step", [](lv_event_t* e) {
         lv_subject_set_int(g_jog_step.get(), user_data_int(e));
     });
-    lv_xml_register_event_cb(nullptr, "on_recovery_hub_retract", [](lv_event_t*) {
-        if (g_active) {
-            g_active->jog(-1);
+    lv_xml_register_event_cb(nullptr, "on_recovery_hub_retract", [](lv_event_t* e) {
+        if (auto* modal = Modal::from_event<RecoveryFaultModal>(e)) {
+            modal->hub_block().jog(-1);
         }
     });
-    lv_xml_register_event_cb(nullptr, "on_recovery_hub_feed", [](lv_event_t*) {
-        if (g_active) {
-            g_active->jog(1);
+    lv_xml_register_event_cb(nullptr, "on_recovery_hub_feed", [](lv_event_t* e) {
+        if (auto* modal = Modal::from_event<RecoveryFaultModal>(e)) {
+            modal->hub_block().jog(1);
         }
     });
 }
@@ -123,7 +121,6 @@ void RecoveryHubBlock::begin(const HubBlockedLoad& block, FaultPathHold* fault_p
     block_ = block;
     fault_path_ = fault_path;
     active_ = true;
-    g_active = this;
 
     AmsState& ams = AmsState::instance();
     const AmsBackend* backend = ams.get_backend();
@@ -149,9 +146,6 @@ void RecoveryHubBlock::end() {
     revision_observer_.reset();
     active_ = false;
     fault_path_ = nullptr;
-    if (g_active == this) {
-        g_active = nullptr;
-    }
     if (g_initialized) {
         lv_subject_set_int(g_state.get(), static_cast<int>(HubBlockState::None));
         lv_subject_set_int(g_load_held.get(), 0);

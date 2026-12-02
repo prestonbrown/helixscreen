@@ -92,7 +92,9 @@ TEST_CASE("AFC hub-blocked load: a lane AFC places on the shared path is the one
     REQUIRE(e);
     REQUIRE(e->hub_blocked);
     CHECK(e->hub_blocked->hub_lane == 3);
-    CHECK(find_action(*e, "afc::lane_unload")->gcode == "LANE_UNLOAD LANE=lane4");
+    const auto* eject = find_action(*e, "afc::lane_unload");
+    REQUIRE(eject != nullptr);
+    CHECK(eject->gcode == "LANE_UNLOAD LANE=lane4");
 }
 
 TEST_CASE("AFC hub-blocked load: the hub's only other lane is the one in it",

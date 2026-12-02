@@ -54,8 +54,8 @@ void recovery_hub_block_register();
 /**
  * @brief One fault dialog's hub card
  *
- * Main thread only. One instance is active at a time: the jog callbacks act on
- * the instance begin() made active.
+ * Main thread only. The jog callbacks reach the card through the dialog that
+ * holds it (RecoveryFaultModal::hub_block()).
  */
 class RecoveryHubBlock {
   public:
