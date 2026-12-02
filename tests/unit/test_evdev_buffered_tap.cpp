@@ -90,9 +90,9 @@ class EvdevPipeFixture : public LVGLTestFixture {
     }
 
     /// The frames a multitouch panel (or fb-http) writes for a finger landing.
-    void press_frame(lv_point_t p) {
+    void press_frame(lv_point_t p, int32_t tracking_id = 1) {
         emit(EV_ABS, ABS_MT_SLOT, 0);
-        emit(EV_ABS, ABS_MT_TRACKING_ID, 1);
+        emit(EV_ABS, ABS_MT_TRACKING_ID, tracking_id);
         emit(EV_ABS, ABS_MT_POSITION_X, p.x);
         emit(EV_ABS, ABS_MT_POSITION_Y, p.y);
         emit(EV_KEY, BTN_TOUCH, 1);
@@ -148,6 +148,22 @@ TEST_CASE_METHOD(EvdevPipeFixture,
     REQUIRE(g_samples.size() == 1);
     CHECK_FALSE(g_samples.front().pressed);
     CHECK(clicks == 1);
+}
+
+TEST_CASE_METHOD(EvdevPipeFixture,
+                 "A finger that bounces as it lifts reads as one release, not a second click",
+                 "[evdev][indev][2226]") {
+    press_frame(kTap);
+    release_frame();
+    press_frame(kTap, 2);
+    release_frame();
+
+    lv_indev_read(indev);
+
+    REQUIRE_FALSE(g_samples.empty());
+    CHECK_FALSE(g_samples.back().pressed);
+    CHECK(clicks == 1);
+    CHECK(bytes_queued() == 0);
 }
 
 TEST_CASE_METHOD(EvdevPipeFixture, "A queued drag's moves still collapse into one read",
