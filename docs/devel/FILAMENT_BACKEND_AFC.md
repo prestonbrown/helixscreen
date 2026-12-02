@@ -489,7 +489,9 @@ the decorative cut/brush lines.
 | Shape | Phase | Source |
 |-------|-------|--------|
 | `Loading laneN` | `feed` | AFC.py `TOOL_LOAD` |
-| `Unloading laneN` | `unload` | AFC.py `TOOL_UNLOAD` |
+| `Unloading laneN` | `form_tip` when AFC.cfg forms tips, else `unload` | AFC.py `TOOL_UNLOAD` |
+| `AFC-TIP-FORM: <step>` | `form_tip` | AFC_form_tip.py, every step including the cooldown wait |
+| `AFC-TIP-FORM: Done` | `unload` | tip forming over; TOOL_UNLOAD retracts next |
 | `laneN is now loaded in toolhead t:N` | `load` | load complete (`t:N` absent on pre-toolchanger builds) |
 | `Lane laneN unload done t:N` | `unload` | unload complete |
 | `Setting extruder temperature to N and waiting for extruder to reach temperature` | `heat` | AFC.py `_check_extruder_temp()`, a cold nozzle. The form without the wait (a lowered target) has no phase |
@@ -505,6 +507,12 @@ deprecation notice — and `File opened: <name>.gcode Size: N`, where the filena
 So each shape is pinned on fixed words in fixed positions plus a token count: `Loading laneN` matches
 only as exactly two whitespace-separated tokens, and the load-complete line needs all five of
 `is now loaded in toolhead` in sequence.
+
+**The unload names the lane before the tip.** `TOOL_UNLOAD` prints `Unloading laneN`, heats if
+needed, forms the tip or cuts, then retracts to the unit, and the retract narrates nothing until
+`Lane laneN unload done`. With `form_tip` on, the lane line lights Form tip and the tip former's
+`Done` moves the bar to the retract. A cut has no end line at the default verbosity, so with a
+cutter the lane line still lights the retract.
 
 **The lane is named before the heat wait.** `TOOL_LOAD` and `TOOL_UNLOAD` print `Loading laneN` /
 `Unloading laneN` first and only then heat, so on a cold nozzle the bar would sit on Feed (or Unload)

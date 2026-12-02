@@ -146,6 +146,15 @@ TEST_CASE("AFC bare narration resolves to a phase", "[afc][narration][corpus]") 
          "heat"},
         {"Setting extruder temperature to 220.0 and waiting for extruder to reach temperature",
          "heat"},
+        // AFC_form_tip.tip_form(): every step is tip forming until it reports Done,
+        // after which TOOL_UNLOAD retracts.
+        {"AFC-TIP-FORM: Step 1: Ramming", "form_tip"},
+        {"AFC-TIP-FORM: Step 1: Retraction & Nozzle Separation", "form_tip"},
+        {"AFC-TIP-FORM: Waiting for temperature to get to 200.0", "form_tip"},
+        {"AFC-TIP-FORM: Step 2: Cooling Moves", "form_tip"},
+        {"AFC-TIP-FORM: Step 3: Skinny Dipping", "form_tip"},
+        {"AFC-TIP-FORM: Setting temperature back to 220.0", "form_tip"},
+        {"AFC-TIP-FORM: Done", "unload"},
     };
     for (const auto& c : cases) {
         check_bare(afc, c);

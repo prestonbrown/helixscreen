@@ -494,6 +494,9 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// and docs/devel/FILAMENT_MANAGEMENT.md § "AFC console response contract".
     [[nodiscard]] std::optional<std::string>
     match_bare_narration_phase(const std::string& line) const override;
+    /// The phase "Unloading laneN" lights: form_tip when AFC.cfg forms tips,
+    /// otherwise the retract.
+    [[nodiscard]] std::string unload_first_phase() const;
 
     /// A line naming AFC or a lane that matched no phase, minus AFC's known
     /// phase-less lines (tool-change banners, `already loaded`, buffer
