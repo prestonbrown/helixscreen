@@ -153,6 +153,18 @@ TEST_CASE("KlipperConfigEditor - value editing", "[config][editor]") {
         REQUIRE(result->find("# Important comment") != std::string::npos);
     }
 
+    SECTION("set_value keeps an inline comment in its column") {
+        std::string content = "[AFC_form_tip]\ncooling_moves: 4                # strokes\n"
+                              "skinnydip_distance: 30\t; mm\n";
+        auto result = editor.set_value(content, "AFC_form_tip", "cooling_moves", "12");
+        REQUIRE(result.has_value());
+        CHECK(*result == "[AFC_form_tip]\ncooling_moves: 12               # strokes\n"
+                         "skinnydip_distance: 30\t; mm\n");
+        auto semi = editor.set_value(*result, "AFC_form_tip", "skinnydip_distance", "20");
+        REQUIRE(semi.has_value());
+        CHECK(semi->find("skinnydip_distance: 20 ; mm") != std::string::npos);
+    }
+
     SECTION("set_value returns nullopt for missing key") {
         std::string content = "[probe]\npin: PA1\n";
         auto result = editor.set_value(content, "probe", "samples", "5");

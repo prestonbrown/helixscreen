@@ -354,7 +354,25 @@ std::optional<std::string> KlipperConfigEditor::set_value(const std::string& con
     // A bare `key:` has no spacing to preserve.
     if (spacing.empty() && !new_value.empty())
         spacing = " ";
-    lines[target] = prefix + spacing + new_value;
+    // An inline comment stays, in its column where the new value leaves room. Klipper
+    // ends a value at any `#`, and at a `;` after whitespace.
+    std::string comment;
+    size_t comment_col = std::string::npos;
+    for (size_t i = value_start; i < raw_line.size(); ++i) {
+        const char c = raw_line[i];
+        if (c == '#' ||
+            (c == ';' && i > value_start && (raw_line[i - 1] == ' ' || raw_line[i - 1] == '\t'))) {
+            comment = raw_line.substr(i);
+            comment_col = i;
+            break;
+        }
+    }
+    std::string line = prefix + spacing + new_value;
+    if (!comment.empty()) {
+        line += line.size() < comment_col ? std::string(comment_col - line.size(), ' ') : " ";
+        line += comment;
+    }
+    lines[target] = line;
 
     bool trailing = !content.empty() && content.back() == '\n';
     return join_lines(lines, trailing);
