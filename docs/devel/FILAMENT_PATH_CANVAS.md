@@ -356,8 +356,10 @@ Each toolhead carries its tool label as a corner badge (`ui_toolhead_badge.h`):
 the spool tool badge's look from the shared `ams_slot_tool_badge_*` tokens and
 `tool_badge_colors()`, in the glyph's lower-right corner for every nozzle style
 (`kToolheadBadgeCorner`), clear of the tube entering at the top center.
-`toolhead_bounds()` gives each style's drawn extent. The overview uses the
-same badge.
+`toolhead_bounds()` gives each style's drawn extent. The overview's single
+nozzle uses the same badge. Its tool row packs heads about a badge's width
+apart, where a corner badge would sit under the neighboring head, so each badge
+there is centered under its own head (`kToolRowBadgeCorner`).
 
 ### The route plan
 
@@ -632,6 +634,14 @@ canvas:
   widget has moved since; chevrons skip runs hidden in a box (`seg_shown`)
   and the hub and buffer boxes' hit rects. With animations off a manual move
   shows still chevrons; a load/unload shows none.
+  A lane the unit moves filament along on its own (`SlotInfo::motion`, a
+  `LaneMotion`: an ACE or a lane motor staging a spool toward the hub, Happy Hare
+  preloading a gate, or an eject winding back; each backend maps its own signals
+  through `lane_motion_for()`)
+  streams along its own run, painted segments only (`PathCache::motion_path`,
+  kept by `cache_lane_motion()` in every topology), toward the hub or back,
+  whether or not an operation runs (`ui_filament_path_canvas_set_lane_motion()`, fed from the
+  `path_lane_motion` subject). The fill still follows the sensors.
 - **Operation tip**: while a load or unload runs, the filament's tip moves along
   its run (`tip_run()`, cached per render in `PathCache::tip_*`), between the
   furthest sensor still reading (the static fill's end) and the next sensor,

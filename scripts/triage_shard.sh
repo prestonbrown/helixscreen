@@ -25,6 +25,10 @@
 #   fails only in shard composition  order dependence or state leaked by an
 #                                    earlier case in the shard
 #   did not reproduce
+#   crashed                          the shard's own exit status (DIR/SHARD.exit)
+#                                    says it died by a signal, or left with no
+#                                    failure in its log; the verdict names it
+#                                    even when no re-run repeats it
 #
 # An idle machine with free cores is the condition a timing flake never fails
 # under, which is why the pinned runs exist: one core makes every thread the
@@ -192,6 +196,31 @@ if [ -z "$asserts" ] && [ -z "$killed" ]; then
             echo "  no FAILED marker and no progress record ($dir/$shard.progress): cannot say where it died" ;;
     esac
 fi
+# The sweep records the shard's exit status beside its log. Over 128 is the
+# signal that ended the process. An abort from the allocator, or a fault
+# outside a case body, leaves no FAILED marker, so the status is the only
+# thing that says the shard crashed: it is named here and in the verdict,
+# whether or not a re-run repeats it. A status the log explains on its own (a
+# failing assertion, the SIGTERM of the time limit) is not a crash, nor is the
+# time limit itself.
+shard_exit=""
+[ -r "$dir/$shard.exit" ] && shard_exit=$(tr -d '[:space:]' < "$dir/$shard.exit")
+crashed=""
+case $shard_exit in
+    '' | 0 | *[!0-9]*) ;;
+    124 | 137)
+        echo "  the shard ran past its time limit (exit $shard_exit)" ;;
+    *)
+        if [ "$shard_exit" -gt 128 ] && [ "$shard_exit" -le 192 ]; then
+            crashed="exit $shard_exit (signal $((shard_exit - 128)), SIG$(kill -l $((shard_exit - 128)) 2>/dev/null))"
+        elif [ "$nfail" -eq 0 ] && [ -z "$asserts" ] && [ -z "$killed" ]; then
+            crashed="exit $shard_exit with no test failure reported"
+        fi
+        ;;
+esac
+if [ -n "$crashed" ]; then
+    echo "  the shard crashed: $crashed"
+fi
 if [ "$nfail" -gt 0 ]; then
     echo "  failing case(s) -> $dir/$shard.failed:"
     sed 's/^/    /' "$dir/$shard.failed"
@@ -207,6 +236,7 @@ echo "  shard repro: $(quote "$bin" "${shard_args[@]}")"
 stage_hits=0
 stage_ran=0
 stage_timeouts=0
+stage_rc=0
 total_timeouts=0
 timeout_at=""
 stage() {
@@ -215,6 +245,7 @@ stage() {
     stage_hits=0
     stage_ran=0
     stage_timeouts=0
+    stage_rc=0
     local out="$dir/$shard.$name.run.log" i rc limit
     for ((i = 1; i <= retries; i++)); do
         limit=$((budget - (SECONDS - started)))
@@ -238,15 +269,20 @@ stage() {
             mv -f "$out" "$dir/$shard.$name.timeout.log"
         elif [ "$rc" -ne 0 ]; then
             stage_hits=$((stage_hits + 1))
+            stage_rc=$rc
             mv -f "$out" "$dir/$shard.$name.log"
         fi
     done
     rm -f "$out"
+    # The exit status of the last failing run: a count of failed cases, or 128
+    # and a signal when the run itself died.
+    last=""
+    [ "$stage_hits" -gt 0 ] && last=" (last exit $stage_rc)"
     if [ "$stage_ran" -gt 0 ]; then
         if [ "$stage_timeouts" -gt 0 ]; then
             echo "  $name: failed $stage_hits/$stage_ran, $stage_timeouts timed out at ${timeout_at}s"
         else
-            echo "  $name: failed $stage_hits/$stage_ran"
+            echo "  $name: failed $stage_hits/$stage_ran$last"
         fi
     fi
 }
@@ -301,7 +337,11 @@ if [ -n "$verdict" ]; then
     echo "  repro log: $repro_log"
     tail -25 "$repro_log" 2>/dev/null | sed 's/^/     | /'
 else
-    echo "  verdict: did not reproduce ($retries run(s) per stage, $((SECONDS - started))s)"
+    if [ -n "$crashed" ]; then
+        echo "  verdict: crashed ($crashed); no re-run reproduced it ($retries run(s) per stage, $((SECONDS - started))s)"
+    else
+        echo "  verdict: did not reproduce ($retries run(s) per stage, $((SECONDS - started))s)"
+    fi
     echo "     An intermittent fault can pass every re-run: this does not prove the diff"
     echo "     is clean. Raise TRIAGE_RETRIES or TRIAGE_BUDGET to sample harder."
 fi

@@ -74,9 +74,6 @@ _ARG_KEYS = {
     "tool_remap": (("map",), ()),
 }
 
-# tool_index_for_line ignores a tool number above this
-_MAX_TOOL_INDEX = 100000
-
 _COPY_CHUNK = 1024 * 1024
 
 # The app's own bounds: a line number past INT32_MAX is no line it sends.
@@ -265,49 +262,8 @@ def _parse_uint(line: bytes, pos: int) -> Tuple[int, int]:
     return int(line[pos:end]), end
 
 
-def _is_macro_param(word: bytes) -> bool:
-    eq = word.find(b"=")
-    if eq <= 0 or eq + 1 == len(word):
-        return False
-    return all(c in _DIGITS or (65 <= c <= 90) or (97 <= c <= 122) or c == 95
-               for c in word[:eq])
-
-
-def tool_index_for_line(raw: bytes) -> Optional[Tuple[int, int, int]]:
-    """(tool, digits_begin, digits_end) when `raw` is a standalone tool change,
-    as helix::gcode::tool_index_for_line reads one, else None."""
-    end = raw.find(b";")
-    if end < 0:
-        end = len(raw)
-    start = 0
-    while start < end and raw[start] in _SPACE:
-        start += 1
-    while end > start and raw[end - 1] in _SPACE:
-        end -= 1
-    sv = raw[start:end]
-    if len(sv) < 2 or sv[0] != ord("T"):
-        return None
-    value = 0
-    number_end = 1
-    while number_end < len(sv) and sv[number_end] in _DIGITS:
-        value = value * 10 + (sv[number_end] - 48)
-        if value > _MAX_TOOL_INDEX:
-            return None
-        number_end += 1
-    if number_end == 1:
-        return None
-    pos = number_end
-    if pos < len(sv) and sv[pos] not in _SPACE:
-        return None
-    while pos < len(sv):
-        while pos < len(sv) and sv[pos] in _SPACE:
-            pos += 1
-        word_begin = pos
-        while pos < len(sv) and sv[pos] not in _SPACE:
-            pos += 1
-        if not _is_macro_param(sv[word_begin:pos]):
-            return None
-    return value, start + 1, start + number_end
+# The one Python T-parse, shared with the analysis scan.
+tool_index_for_line = reader.tool_index_for_line
 
 
 _PRESTART_PREFIXES = (

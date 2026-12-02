@@ -131,6 +131,8 @@ struct CatalogInputs {
 inline constexpr size_t kStepCount = 13;
 /// Every step id the catalog knows, in run order, whatever the printer has.
 [[nodiscard]] const std::array<const char*, kStepCount>& all_step_ids();
+/// The untranslated English name of the step @p id, or nullptr for an unknown id.
+[[nodiscard]] const char* step_name(std::string_view id);
 
 /// The steps this printer has, in run order. Heaters is Optional when every
 /// heater it tunes already has tuning in the config, whatever the database

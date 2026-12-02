@@ -204,6 +204,44 @@ mirror_of() { echo "$HELIX_TEST_TREES_HOST/$1"; }
     [ -e "$m/build/keep.o" ]
 }
 
+@test "a mirror directory the runner cannot write to still loses what went stale" {
+    [ "$(id -u)" != 0 ] || skip "root writes into a read-only directory"
+    local t m
+    t=$(make_tree tree-a)
+    m=$(mirror_of tree-a)
+    mkdir -p "$t/gone/deep"
+    echo bye > "$t/gone/deep/a.txt"
+    git -C "$t" add gone
+    git -C "$t" commit -qm more --no-verify
+    cd "$t"
+    run "$TEST_HOST_RUN" test
+    [ "$status" -eq 0 ]
+    [ -e "$m/gone/deep/a.txt" ]
+
+    # On a real host the container owns the mirror, so only what runs through
+    # sudo writes there: the stand-in lends root's write for its command.
+    chmod a-w "$m"
+    export MOCK_ROOT_WRITABLE="$m"
+    mock_command_script sudo '
+shift
+[ -z "${MOCK_ROOT_WRITABLE:-}" ] || chmod u+w "$MOCK_ROOT_WRITABLE"
+"$@"
+rc=$?
+[ -z "${MOCK_ROOT_WRITABLE:-}" ] || chmod a-w "$MOCK_ROOT_WRITABLE"
+exit $rc'
+
+    git -C "$t" rm -rq gone
+    git -C "$t" commit -qm drop --no-verify
+    run "$TEST_HOST_RUN" test
+    chmod -R u+w "$m"
+    [ "$status" -eq 0 ]
+    [ ! -e "$m/gone/deep/a.txt" ]
+    [ ! -e "$m/gone" ]
+    [ -s "$m/.helix-mirror-files" ]
+    # The list of what went stale is written outside the mirror and leaves nothing behind.
+    [ -z "$(ls "$BATS_TEST_TMPDIR"/helix-mirror-stale.* 2>/dev/null)" ]
+}
+
 # A submodule at lib/<name> whose checkout lives elsewhere, reached through a
 # symlink the way setup-worktree.sh shares lib/ with the main tree.
 add_symlinked_submodule() { # <tree> <name> [private]
@@ -707,7 +745,10 @@ warm_build() { # <tree name>
     a=$(make_tree tree-a)
     echo gone > "$a/only-in-a.txt"
     echo same > "$a/same.txt"
-    git -C "$a" add only-in-a.txt same.txt
+    # A directory tree only a holds, under a directory b keeps a file in.
+    mkdir -p "$a/assets/images/units/snapmaker_u1/4"
+    echo art > "$a/assets/images/units/snapmaker_u1/4/a.png"
+    git -C "$a" add only-in-a.txt same.txt assets
     git -C "$a" commit -qm a --no-verify
     # tree-c: three commits away from a's fork point; tree-b: one commit past a.
     git -C "$a" worktree add -q -b c "$BATS_TEST_TMPDIR/tree-c" HEAD~1
@@ -716,7 +757,11 @@ warm_build() { # <tree name>
     git -C "$a" worktree add -q -b b "$BATS_TEST_TMPDIR/tree-b"
     b=$BATS_TEST_TMPDIR/tree-b
     git -C "$b" rm -q only-in-a.txt
+    git -C "$b" rm -rq assets/images/units
     echo b-edit > "$b/tracked.txt"
+    mkdir -p "$b/assets/images"
+    echo kept > "$b/assets/images/keep.txt"
+    git -C "$b" add assets
     git -C "$b" commit -qam b --no-verify
 
     (cd "$a" && "$TEST_HOST_RUN" test >/dev/null)
@@ -742,6 +787,13 @@ warm_build() { # <tree name>
     # keeps the seed's time while a changed one is newer than the seed's build.
     [ "$(cat "$mb/tracked.txt")" = b-edit ]
     [ ! -e "$mb/only-in-a.txt" ]
+    # A directory the seed held is gone once nothing of this tree's is left in
+    # it, and so is the one above it, up to the first that still holds a file.
+    [ ! -e "$mb/assets/images/units/snapmaker_u1/4/a.png" ]
+    [ ! -e "$mb/assets/images/units/snapmaker_u1/4" ]
+    [ ! -e "$mb/assets/images/units" ]
+    [ "$(cat "$mb/assets/images/keep.txt")" = kept ]
+    [ ! -e "$mb/.helix-mirror-files.stale" ]
     [ "$(mtime_of "$mb/same.txt")" -eq "$(mtime_of "$ma/same.txt")" ]
     [ "$(mtime_of "$mb/tracked.txt")" -gt "$(mtime_of "$mb/build/bin/helix-tests")" ]
     [ "$(cat "$mb/.helix-mirror-head")" = "$(git -C "$b" rev-parse HEAD)" ]

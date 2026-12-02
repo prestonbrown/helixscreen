@@ -6,7 +6,6 @@
 #include "ams_backend.h"
 #include "ams_backend_ace.h"
 #include "ams_backend_afc.h"
-#include "ams_backend_mock.h"
 #include "ams_backend_snapmaker.h"
 #include "ams_backend_toolchanger.h"
 #include "ams_state.h"
@@ -16,6 +15,7 @@
 #include "display_numbering.h"
 #include "lvgl_test_fixture.h"
 #include "printer_discovery.h"
+#include "test_helpers/afc_wire.h"
 #include "test_helpers/ams_backend_probes.h"
 #include "test_helpers/backend_harness.h"
 #include "test_helpers/log_capture.h"
@@ -1081,11 +1081,10 @@ TEST_CASE("physical_heads keeps a tool naming no extruder as a head of its own",
     CHECK(heads[2].tool_indices == std::vector<int>{2});
 }
 
-TEST_CASE("build_ams_topology carries each lane's extruder",
-          "[tool-state][ams-topology][physical-heads]") {
-    helix::AmsBackendMock mock(4);
-    mock.set_stealth_mode(true);
-    auto topo = helix::build_ams_topology(&mock);
+TEST_CASE_METHOD(LVGLTestFixture, "build_ams_topology carries each lane's extruder",
+                 "[tool-state][ams-topology][physical-heads]") {
+    helix::test::StartedAfc<> afc(helix::test::afc_rig("stealth"));
+    auto topo = helix::build_ams_topology(&afc);
     REQUIRE(topo.has_value());
     REQUIRE(topo->tool_count == 20);
     REQUIRE(topo->tool_extruder.size() == 20);

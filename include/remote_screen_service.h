@@ -20,8 +20,11 @@ class RemoteScreenManager;
 class ScreenFrameStore;
 namespace web_setup {
 class LayoutEndpoint;
+class FilesEndpoint;
 class PinGate;
+class PluginsEndpoint;
 class SettingsEndpoint;
+class SoundsEndpoint;
 } // namespace web_setup
 
 /// The firmware already runs a screen server of its own (a platform hook exported
@@ -61,7 +64,7 @@ class RemoteScreenService {
     /// PIN's gate, then the layout or settings endpoint. UI thread; the server's
     /// thread reaches it through run_web_setup()'s handoff.
     SetupReply answer_web_setup(SetupRoute route, const std::string& body,
-                                const std::string& pair_token);
+                                const std::string& pair_token, const std::string& query = {});
     void shutdown();
 
     /// The periodic work: release a gone viewer's buffers and a press nobody
@@ -91,7 +94,7 @@ class RemoteScreenService {
     bool apply_touch(const TouchEvent& e);
     /// HTTP thread: run a Web Setup API request on the UI thread and wait for its answer.
     SetupReply run_web_setup(SetupRoute route, const std::string& body,
-                             const std::string& pair_token);
+                             const std::string& pair_token, const std::string& query);
 
     std::shared_ptr<ScreenFrameStore> store_;
     std::unique_ptr<ScreenHttpServer> server_;
@@ -102,6 +105,12 @@ class RemoteScreenService {
     std::unique_ptr<web_setup::LayoutEndpoint> web_setup_;
     /// Web Setup's settings routes; UI thread only.
     std::unique_ptr<web_setup::SettingsEndpoint> web_settings_;
+    /// Web Setup's log and bundle routes; UI thread only.
+    std::unique_ptr<web_setup::FilesEndpoint> web_files_;
+    /// Web Setup's plugin routes; UI thread only.
+    std::unique_ptr<web_setup::PluginsEndpoint> web_plugins_;
+    /// Web Setup's sound theme routes; UI thread only.
+    std::unique_ptr<web_setup::SoundsEndpoint> web_sounds_;
     /// The lock PIN in front of every Web Setup route. UI thread.
     std::unique_ptr<web_setup::PinGate> pin_gate_;
     TouchSession touch_session_;

@@ -196,7 +196,7 @@
            pad_ver="#space_xs"/>
   </styles>
   <view name="ams_edit_overlay"
-        extends="overlay_panel" title="Lane" title_transform="none" title_badge_icon="spoolman"
+        extends="overlay_panel" z_offset_save_subject="" title="Lane" title_transform="none" title_badge_icon="spoolman"
         title_badge_subject="ams_edit_is_managed" back_button_callback="ams_edit_back_cb">
     <!-- The New Spool list's search: name, brand, color or #ID. -->
     <overlay_panel-header_content>

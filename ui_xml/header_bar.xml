@@ -73,6 +73,12 @@
     <!-- 1 hides the back arrow and makes the title inert: the view is embedded
          beside a panel (an ultrawide side band), with nothing to go back to. -->
     <prop name="back_hidden_subject" type="string" default=""/>
+    <!-- What shows the unsaved z-offset Save button below. A screen whose own
+         task ends in a confirmation passes it empty, which keeps the button
+         hidden: an icon-only green check there reads as that task's confirm,
+         and a tap on it saves the Z offset and restarts Klipper. Every
+         filament workflow screen does this (#2234). -->
+    <prop name="z_offset_save_subject" type="string" default="z_offset_save_available"/>
   </api>
   <view extends="lv_obj"
         width="100%" height="#header_height" style_pad_left="0" style_pad_right="#space_lg" style_pad_top="0"
@@ -151,7 +157,7 @@
     <ui_button name="header_save_z_offset"
                width="content" height="content" style_max_height="#header_button_height" style_bg_color="#success"
                icon="check" icon_size="sm" hidden="true">
-      <bind_flag_if_eq subject="z_offset_save_available" flag="hidden" ref_value="0"/>
+      <bind_flag_if_eq subject="$z_offset_save_subject" flag="hidden" ref_value="0"/>
       <!-- The toolhead guard follows the save a tap would make: the machine-wide
            save restarts Klipper and waits while a job holds the machine; a
            per-material one moves nothing and restarts nothing. -->

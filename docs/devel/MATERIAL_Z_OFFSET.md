@@ -40,7 +40,7 @@ One provider row per storage scheme, in the `z_offset_persistence` shape
 | HelixScreen's macro | `gcode_macro HELIX_MATERIAL_OFFSET` | `helix_zoffset_<key>` from `save_variables`, `bed_mesh.profiles` named `helix_<key>`, `_HELIX_MATERIAL.applied` / `apply_count` | `SAVE_VARIABLE VARIABLE=helix_zoffset_<key>`, which persists at once | yes |
 
 No row matches on a printer a `z_offset_persistence` provider matches (ZMOD, Forge-X,
-Helper-Script): that firmware already owns the gcode offset and re-applies its own.
+QIDI, Helper-Script): that firmware already owns the gcode offset and re-applies its own.
 
 **`_START_PRINT_VARS` first.** A printer whose own start macro keeps the table applies it
 on every print; HelixScreen's macro is in the helper pack on every printer that installs
@@ -230,7 +230,7 @@ Each one is a decision or a gap a reader will otherwise rediscover:
   from the slicer's material before using it (free-text filament types in PrusaSlicer can
   carry them) and says so on the console, so a name never aborts PRINT_START; `PLA "Silk"`
   becomes `PLA SILK`.
-- **No row on firmware that owns the offset.** ZMOD, Forge-X and Helper-Script re-apply their
+- **No row on firmware that owns the offset.** ZMOD, Forge-X, QIDI and Helper-Script re-apply their
   own stored value at print start, and a per-head toolchanger sets each head's offset
   absolutely at pickup, so a second per-material value would be overwritten or doubled.
 

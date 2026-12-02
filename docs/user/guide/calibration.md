@@ -471,7 +471,7 @@ On FlashForge printers whose motors have **Vertical Artifact Compensation**, the
 For CoreXY printers: compares the tension of the two belt paths. The screen offers two ways to do it:
 
 - **Sweep** drives each belt path with the motors and measures how it responds, so both paths get the same excitation every run. It runs on its own and takes about 5 minutes. See [Running a Sweep](#running-a-sweep).
-- **Pluck** listens while you pluck each front belt by hand and compares the two tones. It is quiet, keeps the motors still, and takes about 2 minutes. See [Plucking the Belts](#plucking-the-belts).
+- **Pluck** listens while you pluck each front belt by hand and compares the two tones. It homes the printer and runs the belts once around first, then stays quiet while you pluck, and takes about 2 minutes. See [Plucking the Belts](#plucking-the-belts).
 
 ### Requirements
 
@@ -587,16 +587,17 @@ The matched band and the other limits are provisional while they are being check
 
 ### Plucking the Belts
 
-Each belt rings at its own pitch when plucked, like a guitar string: a tighter belt rings higher. Matched belts ring at the same pitch. The accelerometer on the toolhead hears that tone, so HelixScreen can compare the two front belts without moving the motors.
+Each belt rings at its own pitch when plucked, like a guitar string: a tighter belt rings higher. Matched belts ring at the same pitch. The accelerometer on the toolhead hears that tone, so HelixScreen can compare the two front belts without a sweep.
 
-1. Navigate to **Advanced > Calibration > Belt compare** and tap **Pluck belts**
-2. **Listening to the room.** Keep your hands off the printer for 3 seconds. HelixScreen records the quiet first, so that a fan's steady hum is never read as a belt. If a fan hums close to the belts' note, a warning suggests turning fans off
-3. **Tap the toolhead three times** with a knuckle, lightly. This teaches HelixScreen the toolhead's own ringing, so it is never mistaken for a belt. A dot fills for each tap it hears. You can tap **Skip taps**: on many printers the toolhead rings nothing anyway
-4. **Belt A.** Pluck belt A (**Which belt is which?** at the top of the start screen shows which one that is on your printer): hook the top edge of the outer run with a finger, pull it toward you and let go. Pluck it again every few seconds. Each pluck appears as a chip with its reading, and the chart shows the last pluck's tone and twice its tone. Once three plucks agree, the reading appears in large type. A pluck far from the others (a double knock, or a pluck on another stretch of belt) is struck through and left out. A knock on the toolhead or frame shows as **knock** and does not count
-5. Tap **Next: belt B** and pluck the other front belt the same way, at the same spot along the belt
-6. Tap **Compare**. The screen shows both readings, how far apart they are, and which belt to tighten: the lower one. Matched belts are within 1 Hz of each other
+1. Navigate to **Advanced > Calibration > Belt compare** and tap **Pluck belts**. Confirm the bed is clear if asked
+2. **Settling the belts.** The printer homes if it needs to, runs the belts once around, and parks the toolhead at the spot it measures resonances from (`[resonance_tester]`'s probe point). The motors stay on: a motor left free lets the whole belt loop ring at a lower pitch than the stretch you pluck, so readings with the motors off are wrong
+3. **Listening to the room.** Keep your hands off the printer for 3 seconds. HelixScreen records the quiet first, so that a fan's steady hum is never read as a belt. If a fan hums close to the belts' note, a warning suggests turning fans off
+4. **Tap the toolhead three times** with a knuckle, lightly. This teaches HelixScreen the toolhead's own ringing, so it is never mistaken for a belt. A dot fills for each tap it hears. You can tap **Skip taps**: on many printers the toolhead rings nothing anyway
+5. **Belt A.** Pluck belt A (**Which belt is which?** at the top of the start screen shows which one that is on your printer): hook the top edge of the outer run with a finger, pull it toward you and let go. Pluck it again every few seconds. Each pluck appears as a chip with its reading, and the chart shows the last pluck's tone and twice its tone. Once three plucks agree, the reading appears in large type. A pluck far from the others (a double knock, or a pluck on another stretch of belt) is struck through and left out. A knock on the toolhead or frame shows as **knock** and does not count
+6. Tap **Next: belt B** and pluck the other front belt the same way, at the same spot along the belt
+7. Tap **Compare**. The screen shows both readings, how far apart they are, and which belt to tighten: the lower one. Matched belts are within 1 Hz of each other. When the belts read more than 8 Hz apart, it asks you to pluck both again before turning anything: a gap that wide is more often a pluck in the wrong place than a belt that far off
 
-Use **Pluck A** or **Pluck B** to measure one belt again after turning its tensioner; the other belt's reading stays. **Start over** forgets the belt you are plucking. **Done** returns to the start.
+Use **Pluck A** or **Pluck B** to measure one belt again after turning its tensioner; the other belt's reading stays. The belts run once around first, so the change spreads along the whole belt, and the toolhead parks at the same spot. **Start over** forgets the belt you are plucking. **Done** returns to the start.
 
 **On a slow display.** The first time you tap **Pluck belts**, HelixScreen times one reading on your printer's computer. If it is too slow to keep up with your plucks, it says so and stops; from then on **Pluck belts** stays disabled with the reason on its card, and **Sweep belts** still works. If the printer was busy with something else that time, tap **Measure again** on the card and then **Pluck belts** to measure afresh. A display with one processor core gets less time than one with several, so the screen stays responsive. The measurement is kept in `calibration.belt_pluck_read` and is redone after an update or on different hardware. Pluck mode also needs 16 MB of free memory to start.
 

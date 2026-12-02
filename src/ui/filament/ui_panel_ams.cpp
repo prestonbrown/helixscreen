@@ -341,6 +341,10 @@ void AmsPanel::init_subjects() {
     path_topology_observer_ =
         observe<int>(AmsState::instance().get_path_topology_subject(), this, path_handler,
                      AmsState::instance().get_subjects_lifetime());
+    // A lane the unit moves on its own streams on the path, with no operation running.
+    path_lane_motion_observer_ =
+        observe<int>(AmsState::instance().get_path_lane_motion_subject(), this, path_handler,
+                     AmsState::instance().get_subjects_lifetime());
 
     // The path canvas's buffer control follows the buffer reading while the panel is open.
     auto& ams_state = AmsState::instance();
@@ -714,6 +718,7 @@ void AmsPanel::clear_panel_reference() {
     slot_count_observer_.reset();
     path_segment_observer_.reset();
     path_topology_observer_.reset();
+    path_lane_motion_observer_.reset();
     buffer_present_observer_.reset();
     buffer_slider_observer_.reset();
     buffer_bias_observer_.reset();

@@ -31,8 +31,9 @@ using namespace moonraker_internal;
 void MoonrakerAPI::set_temperature(const std::string& heater, double temperature,
                                    SuccessCallback on_success, ErrorCallback on_error,
                                    bool caller_surfaces_errors) {
-    // Reject NaN/Inf before any G-code generation
-    if (reject_non_finite({temperature}, "set_temperature", on_error)) {
+    // NaN, Inf and targets outside the heater's limits never reach a G-code line
+    if (reject_unsafe_temperature(temperature, safety_limits_, heater, "set_temperature",
+                                  on_error)) {
         return;
     }
 
@@ -41,21 +42,6 @@ void MoonrakerAPI::set_temperature(const std::string& heater, double temperature
         report_validation_error(
             on_error, "set_temperature", "Invalid heater name contains illegal characters",
             fmt::format("Invalid heater name '{}'. Contains unsafe characters.", heater));
-        return;
-    }
-
-    // Validate temperature range
-    if (!is_safe_temperature(temperature, safety_limits_, heater)) {
-        report_validation_error(
-            on_error, "set_temperature",
-            "Temperature " + std::to_string(static_cast<int>(temperature)) +
-                "°C exceeds safety limits (" +
-                std::to_string(static_cast<int>(safety_limits_.min_temperature_celsius)) + "-" +
-                std::to_string(static_cast<int>(safety_limits_.max_temp_for(heater))) + "°C)",
-            fmt::format("Temperature {} is out of range. Valid: {} to {}.",
-                        helix::units::format_display_temp(temperature),
-                        helix::units::format_display_temp(safety_limits_.min_temperature_celsius),
-                        helix::units::format_display_temp(safety_limits_.max_temp_for(heater))));
         return;
     }
 

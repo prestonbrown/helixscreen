@@ -339,7 +339,6 @@
   <translation tag="ASA" ru="ASA"/>
   <translation tag="AUTO FANS" ru="АВТО ВЕНТИЛЯТОРЫ"/>
   <translation tag="AUTO STATE" ru="АВТО СОСТОЯНИЕ"/>
-  <translation tag="AUTOMATION" ru="АВТОМАТИЗАЦИЯ"/>
   <translation tag="Abort" ru="Прервать"/>
   <translation tag="Abort already in progress" ru="Прерывание уже выполняется"/>
   <translation tag="Abort failed" ru="Ошибка прерывания"/>
@@ -584,7 +583,9 @@
   <translation tag="BACK" ru="ЗАД"/>
   <translation tag="BEACON" ru="BEACON"/>
   <translation tag="BELT A" ru="РЕМЕНЬ A"/>
+  <translation tag="BELT A · {}" ru="РЕМЕНЬ A · {}"/>
   <translation tag="BELT B" ru="РЕМЕНЬ B"/>
+  <translation tag="BELT B · {}" ru="РЕМЕНЬ B · {}"/>
   <translation tag="BETA" ru="БЕТА"/>
   <translation tag="BLE connect failed: {}" ru="Не удалось подключиться по BLE: {}"/>
   <translation tag="BLE write failed at packet {}: {}" ru="Не удалось записать по BLE в пакете {}: {}"/>
@@ -664,7 +665,9 @@
   <translation tag="Before you start" ru="Перед началом"/>
   <translation tag="Below target" ru="Ниже цели"/>
   <translation tag="Belt A" ru="Ремень A"/>
+  <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" ru="Ремень A звучит заметно ниже. Дёрните оба ремня ещё раз в том же месте, чтобы убедиться, прежде чем что-то подтягивать"/>
   <translation tag="Belt B" ru="Ремень B"/>
+  <translation tag="Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything" ru="Ремень B звучит заметно ниже. Дёрните оба ремня ещё раз в том же месте, чтобы убедиться, прежде чем что-то подтягивать"/>
   <translation tag="Belt Tension" ru="Натяжение ремня"/>
   <translation tag="Belt Tension Check" ru="Проверка натяжения ремня"/>
   <translation tag="Belt Tension needs a CoreXY printer. This one is {}." ru="Для натяжения ремня нужен принтер CoreXY. Этот принтер: {}."/>
@@ -781,6 +784,7 @@
   <translation tag="COLOR SENSORS" ru="ДАТЧИКИ ЦВЕТА"/>
   <translation tag="CONFIGURATION" ru="КОНФИГУРАЦИЯ"/>
   <translation tag="CONNECTION TYPE" ru="ТИП ПОДКЛЮЧЕНИЯ"/>
+  <translation tag="CONSOLE" ru="КОНСОЛЬ"/>
   <translation tag="CONTROLLABLE FANS" ru="УПРАВЛЯЕМЫЕ ВЕНТИЛЯТОРЫ"/>
   <translation tag="CPU" ru="CPU"/>
   <translation tag="CPU: " ru="CPU: "/>
@@ -874,6 +878,7 @@
   <translation tag="Cancel macro not configured" ru="Макрос отмены не настроен"/>
   <translation tag="Cancel print" ru="Отменить печать"/>
   <translation tag="Cancel sent. The printer finishes its start sequence, then stops before printing." ru="Отмена отправлена. Принтер завершит стартовую последовательность и остановится до начала печати."/>
+  <translation tag="Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once." ru="«Отмена» прекращает прослушивание; голова сначала закончит круг. Аварийная остановка остановит её сразу."/>
   <translation tag="Canceled" ru="Отменено"/>
   <translation tag="Canceled From" ru="Отменено из"/>
   <translation tag="Canceling turns the chamber target off so the wait ends, then stops the print." ru="Отмена выключит целевую температуру камеры, чтобы ожидание закончилось, затем остановит печать."/>
@@ -965,6 +970,7 @@
   <translation tag="Check failed" ru="Ошибка проверки"/>
   <translation tag="Check filament" ru="Проверьте филамент"/>
   <translation tag="Check for Updates" ru="Проверить обновления"/>
+  <translation tag="Check its cable and power. Lane actions return once it answers." ru="Проверьте кабель и питание. Действия с каналами вернутся, когда она ответит."/>
   <translation tag="Check slot failed" ru="Ошибка проверки слота"/>
   <translation tag="Check slots failed" ru="Ошибка проверки слотов"/>
   <translation tag="Check that every head is seated in its dock and that the dock and grab switches work." ru="Убедитесь, что каждая головка стоит в своём доке и что переключатели дока и захвата работают."/>
@@ -1047,6 +1053,7 @@
   <translation tag="Choose Model" ru="Выберите модель"/>
   <translation tag="Choose a Different Spool" ru="Выбрать другую катушку"/>
   <translation tag="Choose a discovered printer" ru="Выберите найденный принтер"/>
+  <translation tag="Choose a lane" ru="Выберите канал"/>
   <translation tag="Choose an existing filament, or tap + New to create one." ru="Выберите существующий филамент или нажмите + Новый, чтобы создать."/>
   <translation tag="Choose display language" ru="Выберите язык интерфейса"/>
   <translation tag="Choose head" ru="Выберите головку"/>
@@ -1247,6 +1254,7 @@
   <translation tag="Connection Request" ru="Запрос на подключение"/>
   <translation tag="Connection Stability" ru="Стабильность подключения"/>
   <translation tag="Connection failed" ru="Ошибка подключения"/>
+  <translation tag="Connection failed (R2 + GitHub)" ru="Не удалось подключиться (R2 + GitHub)"/>
   <translation tag="Connection failed to {}:{}" ru="Не удалось подключиться к {}:{}"/>
   <translation tag="Connection failed. Check IP/port and try again." ru="Ошибка подключения. Проверьте IP/порт и попробуйте снова."/>
   <translation tag="Connection failed. Check credentials." ru="Ошибка подключения. Проверьте учётные данные."/>
@@ -1541,6 +1549,7 @@
   <translation tag="Do not turn the printer off until the update finishes." ru="Не выключайте принтер до завершения обновления."/>
   <translation tag="Do what the message asks, then try again." ru="Выполните то, что требует сообщение, затем попробуйте снова."/>
   <translation tag="Dock" ru="Парковать"/>
+  <translation tag="Dock checks and diagnostics" ru="Проверка доков и диагностика"/>
   <translation tag="Dock every toolhead first" ru="Сначала поставьте все головки в доки"/>
   <translation tag="Dock position change too large" ru="Слишком большое изменение положения дока"/>
   <translation tag="Dock position check failed for {}" ru="Проверка положения дока не удалась: {}"/>
@@ -1548,6 +1557,7 @@
   <translation tag="Dock sensors disagree" ru="Противоречие датчиков стыковки"/>
   <translation tag="Dock tool" ru="Состыковать инструмент"/>
   <translation tag="Docking tool" ru="Парковка инструмента"/>
+  <translation tag="Docks, offsets and heater, step by step in INDX&apos;s dialogs" ru="Доки, смещения и нагреватель, шаг за шагом в диалогах INDX"/>
   <translation tag="Does clean filament come out of the nozzle?" ru="Из сопла выходит чистый филамент?"/>
   <translation tag="Don&apos;t Save" ru="Не сохранять"/>
   <translation tag="Don&apos;t ask again" ru="Больше не спрашивать"/>
@@ -2059,6 +2069,7 @@
   <translation tag="Filament stuck inside the CFS hub" ru="Филамент застрял внутри хаба CFS"/>
   <translation tag="Filament stuck on the nozzle" ru="Филамент налип на сопло"/>
   <translation tag="Filament system found" ru="Найдена система филамента"/>
+  <translation tag="Filament system not responding" ru="Система филамента не отвечает"/>
   <translation tag="Filament tracking &amp; label printing" ru="Учёт филамента и печать этикеток"/>
   <translation tag="Filament tracking and inventory" ru="Отслеживание и учёт филамента"/>
   <translation tag="FilamentSensor" ru="Датчик филамента"/>
@@ -2194,6 +2205,7 @@
   <translation tag="Getting address…" ru="Получение адреса…"/>
   <translation tag="Getting ready..." ru="Подготовка..."/>
   <translation tag="Getting worse as it climbs? Stop Tower and judge it." ru="Становится хуже по мере роста? Остановите башню и оцените."/>
+  <translation tag="GitHub response too large" ru="Ответ GitHub слишком большой"/>
   <translation tag="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper." ru="Назначьте каждой функции свой пин и сверьте написание с примером конфигурации платы, затем перезапустите Klipper."/>
   <translation tag="Glass Effects" ru="Эффекты стекла"/>
   <translation tag="Global" ru="Общий"/>
@@ -2219,6 +2231,7 @@
   <translation tag="HEPA" ru="HEPA"/>
   <translation tag="HEPA filter" ru="HEPA-фильтр"/>
   <translation tag="HEPA filter interval" ru="Интервал HEPA-фильтра"/>
+  <translation tag="HISTORY" ru="ИСТОРИЯ"/>
   <translation tag="HOST" ru="Хост"/>
   <translation tag="HOST ACCESS" ru="ДОСТУП К ХОСТУ"/>
   <translation tag="HOT" ru="ГОРЯЧО"/>
@@ -2454,7 +2467,10 @@
   <translation tag="IMPORT FROM USB" ru="ИМПОРТ С USB"/>
   <translation tag="INCOMPLETE" ru="НЕ ПОЛНОСТЬЮ"/>
   <translation tag="INDX dock positions are not calibrated" ru="Позиции доков INDX не откалиброваны"/>
+  <translation tag="INDX gathers its logs and settings for Bondtech support" ru="INDX собирает свои журналы и настройки для поддержки Bondtech"/>
   <translation tag="INDX macros not recognized" ru="Макросы INDX не распознаны"/>
+  <translation tag="INDX writes its state to the console" ru="INDX выводит своё состояние в консоль"/>
+  <translation tag="INDX&apos;s own guided setup" ru="Пошаговая настройка INDX"/>
   <translation tag="INPUTS" ru="ВХОДЫ"/>
   <translation tag="IP Address / Hostname" ru="IP-адрес / Имя хоста"/>
   <translation tag="IP address" ru="IP-адрес"/>
@@ -2908,6 +2924,7 @@
   <translation tag="MACHINE" ru="МАШИНА"/>
   <translation tag="MACRO DEVICES" ru="МАКРО-УСТРОЙСТВА"/>
   <translation tag="MAIN POWER BUTTON" ru="ГЛАВНАЯ КНОПКА ПИТАНИЯ"/>
+  <translation tag="MAINTENANCE" ru="ОБСЛУЖИВАНИЕ"/>
   <translation tag="MANUAL" ru="ВРУЧНУЮ"/>
   <translation tag="MB RAM" ru="МБ ОЗУ"/>
   <translation tag="MCU" ru="MCU"/>
@@ -4177,6 +4194,7 @@
   <translation tag="Replay Welcome Tour" ru="Повторить приветственный тур"/>
   <translation tag="Replenish ignores color" ru="Пополнение игнорирует цвет"/>
   <translation tag="Replenishing filament..." ru="Пополнение филамента..."/>
+  <translation tag="Report INDX status" ru="Сообщить состояние INDX"/>
   <translation tag="Report saved to crash_report.txt" ru="Отчёт сохранён в crash_report.txt"/>
   <translation tag="Reprint" ru="Повторить печать"/>
   <translation tag="Reprint Last" ru="Перепечатать последнюю"/>
@@ -4333,6 +4351,7 @@
   <translation tag="Run BLTOUCH_DEBUG COMMAND=reset and check that the pin moves freely and the wiring is sound. Clones may need pin_up_touch_mode_reports_triggered set to False." ru="Выполните BLTOUCH_DEBUG COMMAND=reset и убедитесь, что щуп двигается свободно, а проводка исправна. Клонам может потребоваться pin_up_touch_mode_reports_triggered со значением False."/>
   <translation tag="Run Calibration Wizard" ru="Запустить мастер калибровки"/>
   <translation tag="Run Dangerous Macro?" ru="Запустить опасный макрос?"/>
+  <translation tag="Run INDX setup" ru="Запустить настройку INDX"/>
   <translation tag="Run Macro" ru="Запустить макрос"/>
   <translation tag="Run Macro?" ru="Запустить макрос?"/>
   <translation tag="Run a Klipper macro when preheating this material" ru="Запускать макрос Klipper при преднагреве этого материала"/>
@@ -4403,6 +4422,7 @@
   <translation tag="Save Z-Offset" ru="Сохранить Z-Offset"/>
   <translation tag="Save Z-Offset Buttons" ru="Кнопки сохранения Z-Offset"/>
   <translation tag="Save Z-Offset?" ru="Сохранить Z-Offset?"/>
+  <translation tag="Save a support bundle" ru="Сохранить пакет для поддержки"/>
   <translation tag="Save all" ru="Сохранить все"/>
   <translation tag="Save and restart Klipper" ru="Сохранить и перезапустить Klipper"/>
   <translation tag="Save as {} mesh?" ru="Сохранить как сетку {}?"/>
@@ -4619,6 +4639,7 @@
   <translation tag="Settings Snapshot" ru="Снимок настроек"/>
   <translation tag="Settings reset to defaults. Restarting..." ru="Настройки сброшены к значениям по умолчанию. Перезапуск..."/>
   <translation tag="Settling belts" ru="Приработка ремней"/>
+  <translation tag="Settling the belts" ru="Обкатка ремней"/>
   <translation tag="Setup" ru="Настройка"/>
   <translation tag="Setup Timelapse" ru="Настроить таймлапс"/>
   <translation tag="Setup, navigation and gestures" ru="Настройка, навигация и жесты"/>
@@ -4640,10 +4661,11 @@
   <translation tag="Show Sections" ru="Показать разделы"/>
   <translation tag="Show Touch Points" ru="Показывать точки касания"/>
   <translation tag="Show a confirmation dialog when tapping a macro" ru="Показывать диалог подтверждения при нажатии на макрос"/>
-  <translation tag="Show a shell on this machine under Tools. Anyone at the screen can then run commands on it." ru="Показывает в разделе «Инструменты» командную оболочку этой машины. Любой у экрана сможет выполнять на ней команды."/>
+  <translation tag="Show a shell on this machine under Console. Anyone at the screen can then run commands on it." ru="Показывает в разделе «Консоль» командную оболочку этой машины. Любой у экрана сможет выполнять на ней команды."/>
   <translation tag="Show and enter temperatures in Celsius or Fahrenheit" ru="Показывать и вводить температуру в градусах Цельсия или Фаренгейта"/>
   <translation tag="Show instead of dimming" ru="Показывать вместо затемнения"/>
   <translation tag="Show light controls for a light connected to this printer" ru="Показывать управление подсветкой, подключённой к этому принтеру"/>
+  <translation tag="Show me" ru="Показать"/>
   <translation tag="Show print speed and flow as mm/s and mm³/s instead of percent" ru="Показывать скорость и поток в мм/с и мм³/с вместо процентов"/>
   <translation tag="Show printer icon in navigation bar" ru="Показывать значок принтера в панели навигации"/>
   <translation tag="Show sliced colors" ru="Показать цвета из слайсера"/>
@@ -4974,7 +4996,6 @@
   <translation tag="THEME COLORS" ru="ЦВЕТА ТЕМЫ"/>
   <translation tag="THERMAL &amp; AIR" ru="ТЕПЛО И ВОЗДУХ"/>
   <translation tag="TOGGLE: {}" ru="ПЕРЕКЛЮЧИТЬ: {}"/>
-  <translation tag="TOOLS" ru="ИНСТРУМЕНТЫ"/>
   <translation tag="TPU" ru="TPU"/>
   <translation tag="Tab" ru="Tab"/>
   <translation tag="Tag Parts" ru="Отметить узлы"/>
@@ -5436,6 +5457,7 @@
   <translation tag="The tool list is read when HelixScreen connects. Restart now to apply the change." ru="Список инструментов читается при подключении HelixScreen. Перезапустите сейчас, чтобы применить изменение."/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?" ru="В печатающей головке есть филамент, но ни один слот AMS не сообщает о его загрузке. Извлеките его вручную перед печатью. Всё равно начать?"/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?" ru="В печатающей головке есть филамент, но ни один слот AMS не сообщает о его загрузке. Принтер может отказаться загружать слот, пока она не будет очищена. Всё равно начать?"/>
+  <translation tag="The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off." ru="Голова при необходимости паркуется в ноль, прогоняет ремни один круг и встаёт туда, где ремни измеряются. Моторы остаются включёнными, поэтому каждый ремень звучит на своём участке. Не трогайте принтер."/>
   <translation tag="The toolhead is already loaded" ru="Печатающая головка уже загружена"/>
   <translation tag="The toolhead is not homed, so this would home into the print" ru="Печатающая головка не запаркована, парковка ударит её о модель"/>
   <translation tag="The toolhead is not loaded" ru="Печатающая головка не загружена"/>
@@ -5617,7 +5639,9 @@
   <translation tag="Thumbnail: " ru="Миниатюра: "/>
   <translation tag="Thumbnails" ru="Миниатюры"/>
   <translation tag="Tighten belt A a little, then pluck A again" ru="Слегка подтяните ремень A, затем снова щипните A"/>
+  <translation tag="Tighten belt A, then pluck A again" ru="Подтяните ремень A, затем дёрните A ещё раз"/>
   <translation tag="Tighten belt B a little, then pluck B again" ru="Слегка подтяните ремень B, затем снова щипните B"/>
+  <translation tag="Tighten belt B, then pluck B again" ru="Подтяните ремень B, затем дёрните B ещё раз"/>
   <translation tag="Tighten {0} noticeably" ru="Заметно натянуть {0}"/>
   <translation tag="Tighten {0} one full turn" ru="Натянуть {0} на полный оборот"/>
   <translation tag="Tighten {0} {1}" ru="Натянуть {0} на {1}"/>
@@ -5650,6 +5674,7 @@
   <translation tag="Tip Forming Failed" ru="Не удалось сформировать кончик"/>
   <translation tag="Tip shaping configuration" ru="Настройка формирования кончика"/>
   <translation tag="Tip:" ru="Совет:"/>
+  <translation tag="Tip: name the belts with Which belt is which? first." ru="Совет: сначала назовите ремни в «Где какой ремень?»."/>
   <translation tag="Tips" ru="Советы"/>
   <translation tag="Tips database format error" ru="Ошибка формата базы данных советов"/>
   <translation tag="Tips database not found" ru="База данных советов не найдена"/>

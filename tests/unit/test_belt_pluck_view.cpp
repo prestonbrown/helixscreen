@@ -10,9 +10,11 @@
  * the subjects belt_pluck_view.xml draws.
  */
 
+#include "ui_belt_path_names.h"
 #include "ui_belt_pluck.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/scoped_language.h"
 #include "../test_helpers/sweep_preview_fakes.h"
 #include "../test_helpers/widget_in_tree.h"
 #include "belt_pluck_run.h"
@@ -241,8 +243,9 @@ struct BeltAFixture : PluckViewFixture {
 
 } // namespace
 
+// Slow: it plays the quiet and the taps through a whole session.
 TEST_CASE("Learning the background and the toolhead is never timed as a read",
-          "[belt][pluck_view][pluck_gate]") {
+          "[belt][pluck_view][pluck_gate][slow]") {
     BeltAFixture fx({});
     REQUIRE(PluckViewFixture::num("bp_phase") == 2);
     // Only the probe's reads touched the clock.
@@ -311,4 +314,69 @@ TEST_CASE("pluck_chip_view shows a reading for kept and left-out plucks only",
     CHECK(helix::ui::pluck_chip_view({PluckChip::Kind::KNOCK, 0.0f}).kind == 4);
     CHECK(helix::ui::pluck_chip_view({PluckChip::Kind::TOO_SOFT, 0.0f}).kind == 5);
     CHECK(helix::ui::pluck_chip_view({PluckChip::Kind::NO_TONE, 0.0f}).kind == 6);
+}
+
+// Slow: it loads every language's catalog.
+TEST_CASE("Every line the pluck view writes fits its buffer in every language",
+          "[belt][pluck_view][slow]") {
+    // Each translated line with the buffer it goes into; 16 bytes over for its numbers.
+    struct Line {
+        const char* key;
+        size_t bytes;
+    };
+    const Line lines[] = {
+        {"A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the "
+         "clearest reading.",
+         BeltPluckController::kLongTextBytes},
+        {"BELT A", BeltPluckController::kShortTextBytes},
+        {"{} plucks agree, {} heard", BeltPluckController::kNoteTextBytes},
+        {"Pluck the belt and let it ring", BeltPluckController::kNoteTextBytes},
+        {"{} heard, 3 must agree", BeltPluckController::kNoteTextBytes},
+        {"{:.1f} Hz left out: far from the other plucks", BeltPluckController::kNoteTextBytes},
+        {"The plucks disagree. Pluck at the same spot each time.",
+         BeltPluckController::kNoteTextBytes},
+        {"Pluck again to firm it up", BeltPluckController::kNoteTextBytes},
+        {"Next: belt B", BeltPluckController::kShortTextBytes},
+        {"{:.1f} Hz apart", BeltPluckController::kShortTextBytes},
+    };
+    for (const char* lang : {"en", "de", "es", "fr", "it", "ja", "pl", "pt", "ru", "zh"}) {
+        helix::ScopedLanguage scoped(lang);
+        for (const auto& line : lines) {
+            const std::string text = lv_tr(line.key);
+            INFO(lang << ": " << text);
+            CHECK(text.size() + 16 < line.bytes);
+        }
+    }
+}
+
+TEST_CASE("Compare's advice fits its buffer in every language", "[belt][pluck_view]") {
+    using helix::calibration::compare_pluck_belts;
+    const helix::calibration::PluckComparison cases[] = {
+        compare_pluck_belts(70.0f, 70.5f), compare_pluck_belts(70.0f, 72.0f),
+        compare_pluck_belts(72.0f, 70.0f), compare_pluck_belts(70.0f, 75.0f),
+        compare_pluck_belts(75.0f, 70.0f), compare_pluck_belts(62.7f, 78.1f),
+        compare_pluck_belts(78.1f, 62.7f)};
+    for (const char* lang : {"en", "de", "es", "fr", "it", "ja", "pl", "pt", "ru", "zh"}) {
+        helix::ScopedLanguage scoped(lang);
+        for (const auto& c : cases) {
+            const std::string advice = helix::ui::pluck_advice(c);
+            INFO(lang << ": " << advice);
+            CHECK(advice.size() < BeltPluckController::kLongTextBytes);
+        }
+    }
+}
+
+TEST_CASE("A belt's title takes its name once the belts are named", "[belt][pluck_view]") {
+    using helix::calibration::BeltLayout;
+    using helix::calibration::BeltPath;
+    using helix::calibration::PluckBelt;
+    CHECK(helix::ui::pluck_belt_title(PluckBelt::A, BeltLayout::UNSET) == "BELT A");
+    CHECK(helix::ui::pluck_belt_title(PluckBelt::B, BeltLayout::UNSET) == "BELT B");
+    const auto a = helix::ui::pluck_belt_title(PluckBelt::A, BeltLayout::A_RIGHT_B_LEFT);
+    const auto b = helix::ui::pluck_belt_title(PluckBelt::B, BeltLayout::A_RIGHT_B_LEFT);
+    CHECK(a.find(helix::ui::belt_path_name(BeltPath::PATH_A, BeltLayout::A_RIGHT_B_LEFT).title) !=
+          std::string::npos);
+    CHECK(b.find(helix::ui::belt_path_name(BeltPath::PATH_B, BeltLayout::A_RIGHT_B_LEFT).title) !=
+          std::string::npos);
+    CHECK(a != b);
 }

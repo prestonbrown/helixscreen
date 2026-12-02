@@ -8,7 +8,6 @@
   "use strict";
 
   var kTokenKey = "helix_screen_token"; // shared with the layout tab and the screen-sharing page
-  var kTabKey = "helix_setup_tab";
 
   function $(id) { return document.getElementById(id); }
 
@@ -288,6 +287,14 @@
           bad.forEach(function (k) { if (rows[k]) rows[k].el.classList.add("bad"); });
         });
       }
+      if (r.status === 409) {
+        // A bound list (macros, sound themes, savers) changed since this page read it:
+        // an index would name another entry now.
+        return r.json().catch(function () { return {}; }).then(function (j) {
+          msg("A list on the printer changed since this page loaded, so nothing was applied. Reload the page and pick again.", "err");
+          if (j && typeof j.key === "string" && rows[j.key]) rows[j.key].el.classList.add("bad");
+        });
+      }
       if (!r.ok) { msg("The printer answered " + r.status + ".", "err"); return; }
       return r.json().then(function (j) {
         var back = (j && j.values) || {};
@@ -336,26 +343,12 @@
     }).then(function () { setBusy(false); });
   }
 
-  // --- tabs ----------------------------------------------------------------------------
-  function showTab(name) {
-    var s = name === "settings";
-    $("tabLayout").hidden = s;
-    $("tabSettings").hidden = !s;
-    $("layoutTools").hidden = s;
-    $("settingsTools").hidden = !s;
-    $("tabBtnLayout").classList.toggle("active", !s);
-    $("tabBtnSettings").classList.toggle("active", s);
-    $("tabBtnLayout").setAttribute("aria-selected", String(!s));
-    $("tabBtnSettings").setAttribute("aria-selected", String(s));
-    try { localStorage.setItem(kTabKey, s ? "settings" : "layout"); } catch (e) {}
-    // The layout tab sizes its preview from the stage, which has no size while hidden.
-    if (!s) window.dispatchEvent(new Event("resize"));
-    // Unsent edits stay in the page across tab switches; a clean view is refreshed on entry.
-    if (s && !dirty()) load();
-  }
+  // --- tab -----------------------------------------------------------------------------
+  // Unsent edits stay in the page across tab switches; a clean view is refreshed on entry.
+  window.addEventListener("helix-setup-tab", function (e) {
+    if (e.detail === "settings" && !dirty()) load();
+  });
 
-  $("tabBtnLayout").onclick = function () { showTab("layout"); };
-  $("tabBtnSettings").onclick = function () { showTab("settings"); };
   $("btnSApply").onclick = apply;
   $("btnSDiscard").onclick = discard;
   $("btnSRevert").onclick = revert;
@@ -373,7 +366,4 @@
   authObserver.observe($("pair"), { attributes: true, attributeFilter: ["hidden"] });
   authObserver.observe($("pin"), { attributes: true, attributeFilter: ["hidden"] });
 
-  var saved = "layout";
-  try { saved = localStorage.getItem(kTabKey) || "layout"; } catch (e) {}
-  if (saved === "settings") showTab("settings");
 })();

@@ -47,8 +47,6 @@ TEST_CASE("unit shell: each identified unit finds its own drawing", "[ams][unit-
     };
     CHECK(id(AmsType::CFS, "CFS 1") == "cfs");
     CHECK(id(AmsType::QIDI_BOX, "Box 1") == "qidi_box");
-    // multiACE: the ACEs beside a SnapSwap; the SnapSwap's own feeders stay undrawn.
-    CHECK(id(AmsType::SNAPMAKER, "ACE 1") == "ace_pro");
     CHECK(unit_shell_for(one_unit(AmsType::SNAPMAKER, "SnapSwap"), 0) == nullptr);
     CHECK(id(AmsType::AFC, "ViViD_1") == "btt_vivid");
     CHECK(id(AmsType::AFC, "ViViD turtle_2") == "btt_vivid");
@@ -297,4 +295,24 @@ TEST_CASE("unit shell: the dome starts and ends on the cheek", "[ams][unit-art]"
     for (int i = 0; i < shell->dome_n; ++i)
         crest = std::max(crest, shell->dome[i].height_px);
     CHECK(crest > shell->back_extra_px);
+}
+
+TEST_CASE("unit shell: a multiACE unit is drawn by its model, never its name",
+          "[ams][unit-art][multiace]") {
+    const auto shell = [](const char* name, const char* model) {
+        AmsSystemInfo info = one_unit(AmsType::SNAPMAKER, name);
+        info.units[0].model = model;
+        const UnitShell* found = unit_shell_for(info, 0);
+        return found ? std::string(found->id) : std::string();
+    };
+    // The models three real rigs report.
+    CHECK(shell("MMU 1", "ACE 2 Pro (ace2k)") == "ace_pro");
+    CHECK(shell("MMU 2", "ACE 2 Pro") == "ace_pro");
+    CHECK(shell("MMU 3", "Anycubic Color Engine Pro") == "ace_pro");
+    CHECK(shell("MMU 4", "Creality CFS Nano") == "cfs");
+    // The user names a unit what they like: a CFS called "ACE spare" is a CFS,
+    // and an unreported model draws nothing rather than a guess.
+    CHECK(shell("ACE spare", "Creality CFS Nano") == "cfs");
+    CHECK(shell("Upper", "ACE 2 Pro (ace2k)") == "ace_pro");
+    CHECK(shell("ACE 1", "") == "");
 }

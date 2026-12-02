@@ -72,6 +72,7 @@ class FavoriteMacroWidget : public TiledPanelWidget {
     helix::Subject named_subject_{};
     helix::Subject badge_color_subject_{};
     SubjectManager subjects_;
+    ObserverGuard theme_observer_;
 
     IMoonrakerAPI* get_api() const;
 

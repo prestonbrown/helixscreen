@@ -10,6 +10,7 @@
 #include "config.h"
 #include "system/update_checker.h"
 
+#include <atomic>
 #include <chrono>
 #include <fstream>
 #include <map>
@@ -134,12 +135,15 @@ TEST_CASE("signed manifest: a release is installable only when signed and hashed
 
 TEST_CASE("update check verifies the served manifest's signature end to end",
           "[update_checker][signature][slow]") {
+    std::string served_manifest = fixture("manifest.json");
     std::string served_sig;
+    std::atomic<int> sig_requests{0};
     helix::test::LoopbackHttpServer server;
-    server.service().GET("/manifest.json", [](HttpRequest*, HttpResponse* resp) {
-        return resp->String(fixture("manifest.json"));
+    server.service().GET("/manifest.json", [&served_manifest](HttpRequest*, HttpResponse* resp) {
+        return resp->String(served_manifest);
     });
-    server.service().GET("/manifest.json.minisig", [&served_sig](HttpRequest*, HttpResponse* resp) {
+    server.service().GET("/manifest.json.minisig", [&](HttpRequest*, HttpResponse* resp) {
+        ++sig_requests;
         if (served_sig.empty()) {
             resp->status_code = HTTP_STATUS_NOT_FOUND;
             return 404;
@@ -182,6 +186,14 @@ TEST_CASE("update check verifies the served manifest's signature end to end",
         served_sig = fixture("other.minisig");
         REQUIRE(run_check() == UpdateChecker::Status::Error);
         CHECK(checker.get_error_message().find("signature refused") != std::string::npos);
+        CHECK_FALSE(checker.get_cached_update());
+    }
+    SECTION("a manifest over 4 MiB is refused before its signature is asked for") {
+        served_manifest = fixture("manifest.json") + std::string(4u << 20, ' ');
+        served_sig = fixture("good.minisig");
+        REQUIRE(run_check() == UpdateChecker::Status::Error);
+        CHECK(checker.get_error_message().find("too large") != std::string::npos);
+        CHECK(sig_requests == 0);
         CHECK_FALSE(checker.get_cached_update());
     }
     checker.shutdown();
@@ -296,17 +308,22 @@ UpdateChecker::ReleaseInfo github_api_release(const std::string& tag = "v99.0.0"
     return info;
 }
 
-// A GitHub stand-in serving @p files by exact URL, 404 for anything else, recording each URL.
+// A GitHub stand-in serving @p files by exact URL, 404 for anything else, recording each URL
+// and the size limit it was asked with. A file over its limit fails as the real fetch does.
 struct FakeGithub {
     std::map<std::string, std::string> files;
     std::vector<std::string> requested;
+    std::map<std::string, size_t> limits;
 
     helix::HttpGet get() {
-        return [this](const std::string& url) -> std::pair<int, std::string> {
+        return [this](const std::string& url, size_t max_bytes) -> helix::HttpGetResult {
             requested.push_back(url);
+            limits[url] = max_bytes;
             const auto it = files.find(url);
             if (it == files.end())
                 return {404, "Not Found"};
+            if (it->second.size() > max_bytes)
+                return {0, "", true};
             return {200, it->second};
         };
     }
@@ -346,6 +363,9 @@ TEST_CASE("GitHub fallback: a release's signed manifest makes it installable",
         CHECK(outcome.refusal == helix::CheckRefusal::None);
     }
     CHECK(github.requested.front() == kGithubV99);
+    CHECK(github.limits ==
+          std::map<std::string, size_t>{{kGithubV99, 4u << 20},
+                                        {std::string(kGithubV99) + ".minisig", 1024}});
 }
 
 TEST_CASE("GitHub fallback: a release without a good signed manifest stays refused",
@@ -397,6 +417,87 @@ TEST_CASE("GitHub fallback: a release without a good signed manifest stays refus
     CHECK(outcome.refusal == helix::CheckRefusal::Unverified);
 }
 
+TEST_CASE("GitHub fallback: a dev-key release manifest vouches on the dev channel only",
+          "[update_checker][signature]") {
+    static const std::string release_key = test_key("release.pub");
+    static const std::string dev_key = test_key("dev.pub");
+    const helix::release_signature::ChannelKeys keys{release_key, dev_key};
+    const auto check = [&keys](const char* sig, const char* channel) {
+        FakeGithub github;
+        github.serve(fixture("release_manifest.json"), fixture(sig));
+        return helix::verify_github_fallback_release(github_api_release(), "1.0.0", channel,
+                                                     github.get(), keys, kPi)
+            .signature_verified;
+    };
+    CHECK(check("release_manifest_devkey.minisig", "dev"));
+    CHECK(check("release_manifest_devkey_stable.minisig", "dev"));
+    for (const char* channel : {"stable", "beta"}) {
+        CAPTURE(channel);
+        CHECK_FALSE(check("release_manifest_devkey.minisig", channel));
+        // The dev key naming stable and beta in its comment buys it nothing there.
+        CHECK_FALSE(check("release_manifest_devkey_stable.minisig", channel));
+    }
+}
+
+TEST_CASE("the Dev channel's GitHub answer is the newest prerelease", "[update_checker]") {
+    const auto release = [](const std::string& tag, bool prerelease, bool draft = false) {
+        return R"({"tag_name":")" + tag + R"(","prerelease":)" + (prerelease ? "true" : "false") +
+               R"(,"draft":)" + (draft ? "true" : "false") +
+               R"(,"assets":[{"name":"helixscreen-pi.zip","browser_download_url":"https://github.com/x/)" +
+               tag + R"(/helixscreen-pi.zip"}]})";
+    };
+    UpdateChecker::ReleaseInfo info;
+    std::string error;
+    SECTION("alphas and betas of every line, a newer stable and a newer draft") {
+        const std::string list =
+            "[" + release("v99.0.0", false) + "," + release("v1.3.0-alpha.2", true) + "," +
+            release("v1.3.0-alpha.10", true) + "," + release("v1.2.0-beta.1", true) + "," +
+            release("v1.4.0-alpha.1", true, true) + "]";
+        REQUIRE(helix::parse_github_dev_release(list, info, error, kPi));
+        CHECK(info.tag_name == "v1.3.0-alpha.10");
+    }
+    SECTION("no prerelease at all") {
+        CHECK_FALSE(helix::parse_github_dev_release("[" + release("v1.1.1", false) + "]", info,
+                                                    error, kPi));
+    }
+}
+
+TEST_CASE("a Dev check reads GitHub when the dev manifest cannot be reached",
+          "[update_checker][signature][slow]") {
+    // An alpha older than this build, so no release manifest is looked up on github.com.
+    helix::test::LoopbackHttpServer github;
+    github.service().GET("/releases", [](HttpRequest*, HttpResponse* resp) {
+        return resp->String(
+            R"([{"tag_name":"v0.0.1-alpha.1","prerelease":true,"draft":false,"assets":[)"
+            R"({"name":"helixscreen-pi.zip","browser_download_url":"https://github.com/x/p.zip"}]}])");
+    });
+    REQUIRE(github.start());
+    helix::test::ScopedUpdateUrls urls("helix_dev_github", R"({"r2_url": "http://127.0.0.1:1"})");
+    auto* config = helix::Config::get_instance();
+    config->set<int>("/update/channel", 2);
+
+    auto& checker = UpdateChecker::instance();
+    checker.init();
+    checker.clear_cache();
+    UpdateCheckerTestAccess::reset_rate_limit(checker);
+    UpdateCheckerTestAccess::set_github_releases_url(checker, github.url("/releases"));
+    std::optional<UpdateChecker::ReleaseInfo> seen;
+    checker.check_for_updates(
+        [&seen](UpdateChecker::Status, std::optional<UpdateChecker::ReleaseInfo> info) {
+            seen = std::move(info);
+        });
+    for (int i = 0; i < 8000 && checker.get_status() == UpdateChecker::Status::Checking; ++i)
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    helix::ui::UpdateQueue::instance().drain();
+
+    INFO(checker.get_error_message());
+    REQUIRE(seen);
+    CHECK(seen->version == "0.0.1-alpha.1");
+    CHECK_FALSE(seen->signature_verified);
+    UpdateCheckerTestAccess::set_github_releases_url(checker, "");
+    checker.shutdown();
+}
+
 TEST_CASE("GitHub fallback: a release's manifest is never used for another tag",
           "[update_checker][signature][2237]") {
     // The API names v98.0.0, and the v98.0.0 download serves v99.0.0's signed manifest.
@@ -436,8 +537,82 @@ TEST_CASE("GitHub fallback: the manifest URL is built from a release tag only",
     }
 }
 
-TEST_CASE("GitHub fallback: a release manifest over 4 MiB is refused",
-          "[update_checker][signature][2237]") {
+TEST_CASE("a release file on the CDN has its GitHub copy as a mirror", "[update_checker]") {
+    const std::string r2 = "https://releases.helixscreen.org";
+    CHECK(helix::release_mirror_url(r2 + "/releases/v1.1.1/helixscreen-pi.zip", r2, "v1.1.1") ==
+          "https://github.com/prestonbrown/helixscreen/releases/download/v1.1.1/"
+          "helixscreen-pi.zip");
+    CHECK(helix::release_mirror_url(r2 + "/releases/v1.2.0-alpha.4/helixscreen-k1.zip", r2,
+                                    "v1.2.0-alpha.4") ==
+          "https://github.com/prestonbrown/helixscreen/releases/download/v1.2.0-alpha.4/"
+          "helixscreen-k1.zip");
+
+    SECTION("a file anywhere else has none") {
+        for (const std::string& url :
+             {std::string("https://dev.example.com/releases/v1.1.1/helixscreen-pi.zip"),
+              r2 + "/releases/v1.1.0/helixscreen-pi.zip", r2 + "/beta/helixscreen-pi.zip",
+              r2 + "/releases/v1.1.1/", r2 + "/releases/v1.1.1/sub/helixscreen-pi.zip",
+              r2 + "/releases/v1.1.1/helixscreen-pi.zip?x=1",
+              r2 + "/releases/v1.1.1/../v1.0.0/helixscreen-pi.zip", r2 + "/releases/v1.1.1/..",
+              r2 + "/releases/v1.1.1/.", r2 + "/releases/v1.1.1/.hidden.zip"}) {
+            CAPTURE(url);
+            CHECK(helix::release_mirror_url(url, r2, "v1.1.1").empty());
+        }
+    }
+    SECTION("nor without a CDN or a release tag") {
+        CHECK(helix::release_mirror_url(r2 + "/releases/v1.1.1/helixscreen-pi.zip", "", "v1.1.1")
+                  .empty());
+        CHECK(helix::release_mirror_url(r2 + "/releases//helixscreen-pi.zip", r2, "").empty());
+        CHECK(helix::release_mirror_url(r2 + "/releases/latest/helixscreen-pi.zip", r2, "latest")
+                  .empty());
+    }
+}
+
+TEST_CASE("a download tries the mirror only after the first source fails", "[update_checker]") {
+    std::vector<std::string> tried;
+    std::map<std::string, size_t> sizes;
+    const auto download = [&](const std::string& url) {
+        tried.push_back(url);
+        return sizes[url];
+    };
+    const auto never = [] { return false; };
+    std::string used;
+
+    SECTION("the first source answers") {
+        sizes = {{"cdn", 100}, {"mirror", 200}};
+        CHECK(helix::download_first_available({"cdn", "mirror"}, download, never, &used) == 100);
+        CHECK(tried == std::vector<std::string>{"cdn"});
+        CHECK(used == "cdn");
+    }
+    SECTION("the first source fails") {
+        sizes = {{"cdn", 0}, {"mirror", 200}};
+        CHECK(helix::download_first_available({"cdn", "mirror"}, download, never, &used) == 200);
+        CHECK(tried == std::vector<std::string>{"cdn", "mirror"});
+        CHECK(used == "mirror");
+    }
+    SECTION("every source fails, or there is no mirror") {
+        CHECK(helix::download_first_available({"cdn", "mirror"}, download, never) == 0);
+        CHECK(tried == std::vector<std::string>{"cdn", "mirror"});
+        tried.clear();
+        CHECK(helix::download_first_available({"cdn", ""}, download, never) == 0);
+        CHECK(tried == std::vector<std::string>{"cdn"});
+    }
+    SECTION("a cancel after the first failure stops it") {
+        bool cancelled = false;
+        const auto failing_then_cancel = [&](const std::string& url) {
+            tried.push_back(url);
+            cancelled = true;
+            return size_t{0};
+        };
+        CHECK(helix::download_first_available({"cdn", "mirror"}, failing_then_cancel,
+                                              [&] { return cancelled; }) == 0);
+        CHECK(tried == std::vector<std::string>{"cdn"});
+    }
+}
+
+TEST_CASE(
+    "GitHub fallback: a release manifest over 4 MiB is refused unread, with no signature fetch",
+    "[update_checker][signature][2237][2239]") {
     // Validly signed and valid JSON (trailing whitespace), so only the size limit refuses it.
     const helix::test::MinisignTestKey key(9);
     const std::string pub = key.pub();
@@ -451,4 +626,5 @@ TEST_CASE("GitHub fallback: a release manifest over 4 MiB is refused",
                                                             github.get(), test_keys(pub), kPi);
     CHECK_FALSE(info.signature_verified);
     CHECK(info.sha256.empty());
+    CHECK(github.requested == std::vector<std::string>{kGithubV99});
 }

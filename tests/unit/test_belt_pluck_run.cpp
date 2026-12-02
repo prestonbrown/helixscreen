@@ -161,4 +161,17 @@ TEST_CASE("compare_pluck_belts names the lower belt to tighten", "[belt_tension]
     const auto far = compare_pluck_belts(86.0f, 82.0f);
     CHECK(far.verdict == BeltVerdict::ADJUST);
     CHECK(far.tighten == PluckBelt::B);
+    CHECK_FALSE(far.confirm_first);
+}
+
+TEST_CASE("compare_pluck_belts asks to confirm a gap wider than belts usually drift",
+          "[belt_tension][pluck_run]") {
+    // A free pulley (motors off) read 62.7 Hz on a belt that rings 70.5 Hz; a gap that
+    // wide is worth a second pluck of both before anyone turns a tensioner.
+    const auto wide = compare_pluck_belts(62.7f, 78.1f);
+    CHECK(wide.verdict == BeltVerdict::ADJUST);
+    CHECK(wide.tighten == PluckBelt::A);
+    CHECK(wide.confirm_first);
+    CHECK_FALSE(compare_pluck_belts(70.0f, 70.0f + kPluckConfirmHz).confirm_first);
+    CHECK(compare_pluck_belts(70.0f, 70.1f + kPluckConfirmHz).confirm_first);
 }

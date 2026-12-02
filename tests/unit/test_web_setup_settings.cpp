@@ -11,6 +11,7 @@
 #include "ui_panel_settings.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "display_settings_manager.h"
 #include "web_setup_settings.h"
 
 #include <algorithm>
@@ -167,6 +168,64 @@ const XmlSettingRow* row_named(const std::vector<XmlSettingRow>& rows, const std
 }
 
 } // namespace
+
+TEST_CASE("web settings: a sub-page is scanned after its parent, hidden where its opener is",
+          "[web_setup][web_settings]") {
+    const std::map<std::string, std::string> xml = {
+        {"settings_panel", R"(<component><view>
+  <setting_group name="group_printer">
+    <setting_group_header title="PRINTER"/>
+    <setting_action_row name="row_printing" label="Printing" callback="x"/>
+  </setting_group>
+</view></component>)"},
+        {"settings_printing_overlay", R"(<component>
+  <view name="settings_printing_overlay" title="Printing">
+    <setting_toggle_row name="row_p" label="P" subject="p_subj"/>
+    <setting_action_row name="row_macro_buttons" label="Macro Buttons" callback="y">
+      <bind_flag_if_eq subject="has_macros" flag="hidden" ref_value="0"/>
+    </setting_action_row>
+    <setting_action_row name="row_elsewhere" label="Elsewhere" callback="z"/>
+  </view>
+</component>)"},
+        {"macro_buttons_overlay", R"(<component>
+  <view name="macro_buttons_overlay" title="Macro Buttons">
+    <setting_dropdown_row name="row_m" label="M" bind_options="m_list" bind_selected="m_subj"/>
+  </view>
+</component>)"},
+    };
+    const auto rows = scan_settings_rows([&xml](const std::string& stem) {
+        const auto it = xml.find(stem);
+        return it == xml.end() ? std::nullopt : std::optional<std::string>(it->second);
+    });
+    REQUIRE(rows.size() == 2);
+    CHECK(rows[0].row == "row_p");
+    const XmlSettingRow& m = rows[1];
+    CHECK(m.row == "row_m");
+    CHECK(m.page == "macro_buttons_overlay");
+    CHECK(m.section == "Macro Buttons");
+    CHECK(m.group == "printer");
+    CHECK(m.group_title == "PRINTER");
+    CHECK(m.options_subject == "m_list");
+    REQUIRE(m.hidden_when.size() == 1);
+    CHECK(m.hidden_when[0] == "(has_macros eq 0)");
+}
+
+TEST_CASE("web settings: every sub-page is opened by a row on its parent hub page",
+          "[web_setup][web_settings]") {
+    REQUIRE_FALSE(sub_pages().empty());
+    for (const SubPage& sub : sub_pages()) {
+        INFO(sub.page);
+        const bool parent_is_hub_page =
+            std::any_of(hub_pages().begin(), hub_pages().end(), [&sub](const HubPage& p) {
+                return std::string(sub.parent_page) == p.page;
+            });
+        CHECK(parent_is_hub_page);
+        const auto parent = read_ui_xml(sub.parent_page);
+        REQUIRE(parent.has_value());
+        CHECK(parent->find("name=\"" + std::string(sub.action_row) + "\"") != std::string::npos);
+        CHECK(read_ui_xml(sub.page).has_value());
+    }
+}
 
 TEST_CASE("web settings: the scanner reads rows, components, groups and hide bindings from XML",
           "[web_setup][web_settings]") {
@@ -580,4 +639,32 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         }
     }
     CHECK(checked > 20);
+}
+
+// The dim row saves raw seconds before a change, so a revert puts back a hand-set value
+// its presets cannot show, and only what the change moved.
+TEST_CASE_METHOD(LVGLUITestFixture, "web settings: a dim revert puts back the seconds it saved",
+                 "[web_setup][web_settings]") {
+    auto& display = DisplaySettingsManager::instance();
+    const int saved_dim = display.get_display_dim_sec();
+    const int saved_sleep = display.get_display_sleep_sec();
+    display.set_display_sleep_sec(3600);
+    display.set_display_dim_sec(290);
+    const auto& actions = setting_actions();
+    const auto dim_row = std::find_if(actions.begin(), actions.end(), [](const SettingAction& a) {
+        return std::string(a.row) == "row_display_dim";
+    });
+    REQUIRE(dim_row != actions.end());
+    REQUIRE(dim_row->save != nullptr);
+
+    const Restore restore = dim_row->save();
+    display.set_display_dim_sec(600);
+    restore();
+    const int dim = display.get_display_dim_sec();
+    const int sleep = display.get_display_sleep_sec();
+    display.set_display_dim_sec(saved_dim);
+    display.set_display_sleep_sec(saved_sleep);
+
+    CHECK(dim == 290);
+    CHECK(sleep == 3600);
 }

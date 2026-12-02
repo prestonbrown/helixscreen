@@ -569,8 +569,8 @@ class AmsEnvDestroyFixture : public DestroyOnCloseFixture {
     AmsEnvDestroyFixture() {
         auto& ams = AmsState::instance();
         ams.deinit_subjects();
-        auto backend = std::make_unique<AmsBackendMock>();
-        backend->set_multi_unit_mode(true);
+        auto backend = std::make_unique<AmsBackendMock>(6);
+        backend->set_unit_layout({4, 2});
         backend->set_environment_mode("capped");
         REQUIRE(backend->start().success());
         ams.set_backend(std::move(backend));
@@ -643,8 +643,9 @@ TEST_CASE_METHOD(LedDestroyFixture,
     auto& ctrl = helix::led::LedController::instance();
     lv_subject_set_int(ctrl.get_led_state_version_subject(),
                        lv_subject_get_int(ctrl.get_led_state_version_subject()) + 1);
-    lv_subject_set_int(theme_manager_get_changed_subject(),
-                       lv_subject_get_int(theme_manager_get_changed_subject()) + 1);
+    // Through the theme manager: it numbers the changes itself, and a hand-set value would
+    // match its next one, so that real change would notify no one.
+    theme_manager_notify_change();
     process_lvgl(4500);
     settle();
     CHECK(p.get_root() == nullptr);

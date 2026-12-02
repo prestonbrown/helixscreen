@@ -38,18 +38,6 @@ using namespace helix;
 
 namespace {
 
-/// The extruders an AFC toolchanger profile's lanes feed (AmsBackendMock's
-/// stealth and afc_direct lane tables), which Klipper lists as objects of their
-/// own. 1 for every other mode.
-int afc_toolchanger_extruders() {
-    const std::string ams = mock_internal::effective_mock_ams_env();
-    if (ams == "stealth")
-        return 7;
-    if (ams == "afc_direct")
-        return 4;
-    return 1;
-}
-
 /// The objects VRTX (Slimohan/VRTX) adds beside klipper-toolchanger on a hotend swapper:
 /// its T<n> macros over `_VRTX_T`, its settings macro, the shared extruder motor
 /// ([extruder_stepper]) and its calibration commands. VRTX defines no CALIBRATE_TOOL_OFFSETS.
@@ -280,7 +268,7 @@ void MoonrakerClientMock::Impl::populate_capabilities() {
     if (is_mock_openams() && (openams_two_lane_units() || openams_fleet_lane_units())) {
         mock_objects.push_back("extruder1");
     }
-    for (int e = 1; e < afc_toolchanger_extruders(); ++e) {
+    for (int e = 1; e < afc_rig_extruder_count(); ++e) {
         mock_objects.push_back("extruder" + std::to_string(e));
     }
     mock_objects.push_back("bed_mesh");
@@ -923,10 +911,10 @@ void MoonrakerClientMock::Impl::populate_capabilities() {
         append_indx_objects(mock_objects);
     }
 
-    // AFC on one Box Turtle (HELIX_MOCK_AMS=afc): real discovery claims AFC
-    // from these and builds the production AmsBackendAfc.
-    if (is_mock_afc_boxturtle()) {
-        append_afc_boxturtle_objects(mock_objects);
+    // An AFC rig (HELIX_MOCK_AMS=afc and the multi-unit modes): real discovery
+    // claims AFC from these and builds the production AmsBackendAfc.
+    if (is_mock_afc_rig()) {
+        append_afc_rig_objects(mock_objects);
     }
 
     // Lane Status Surface mock hardware (HELIX_MOCK_AMS=lane_status): the

@@ -29,10 +29,18 @@ struct ShellRow {
     /// The whole device's shell, for a unit drawn as one slice of it; nullptr otherwise.
     const char* device_shell_id = nullptr;
     bool model_unreported = false; ///< Match only units that report no model.
+    /// unit_name_part names the model alone: the unit's name is the user's own,
+    /// and says nothing about the hardware.
+    bool model_only = false;
 };
 
 [[maybe_unused]] std::string unit_name_key(const AmsUnit& unit) {
     return helix::text_io::to_lower("\n" + unit.name + "\n" + unit.model);
+}
+
+/// The text @p row matches against for @p unit.
+[[maybe_unused]] std::string row_key(const ShellRow& row, const AmsUnit& unit) {
+    return row.model_only ? helix::text_io::to_lower("\n" + unit.model) : unit_name_key(unit);
 }
 
 [[maybe_unused]] bool name_matches(const ShellRow& row, const std::string& key) {
@@ -43,7 +51,7 @@ struct ShellRow {
 [[maybe_unused]] int named_before(const ShellRow& row, const AmsSystemInfo& info, int unit_index) {
     int n = 0;
     for (int i = 0; i < unit_index; ++i)
-        n += name_matches(row, unit_name_key(info.units[static_cast<size_t>(i)])) ? 1 : 0;
+        n += name_matches(row, row_key(row, info.units[static_cast<size_t>(i)])) ? 1 : 0;
     return n;
 }
 
@@ -104,8 +112,11 @@ constexpr ShellRow kShellRows[] = {
     {"happy_hare", "ercf", "ercf_rail", nullptr, 0, true},
     {"happy_hare", "tradrack", "tradrack_rail", nullptr, 0, true},
     {"cfs", nullptr, "cfs", nullptr, 0},
-    // multiACE reports each ACE beside the SnapSwap as "ACE <n>".
-    {"snapmaker", "\nace ", "ace_pro", nullptr, 0},
+    // multiACE names each unit beside the U1's heads by its model: "ACE 2 Pro",
+    // "Anycubic Color Engine Pro", "Creality CFS Nano". Its name is the user's.
+    {"snapmaker", "\nace ", "ace_pro", nullptr, 0, false, -1, nullptr, false, true},
+    {"snapmaker", "color engine", "ace_pro", nullptr, 0, false, -1, nullptr, false, true},
+    {"snapmaker", "cfs", "cfs", nullptr, 0, false, -1, nullptr, false, true},
     {"qidi_box", nullptr, "qidi_box", nullptr, 0},
     // openams publishes each unit's family as its model; a family with no drawing keeps the logo.
     {"openams", "\nams1", "ams", nullptr, 0},
@@ -189,9 +200,8 @@ const ShellRow* row_for(const AmsSystemInfo& info, int unit_index) {
         return nullptr;
     const char* slug = ams_type_telemetry_slug(info.type);
     const AmsUnit& unit = info.units[static_cast<size_t>(unit_index)];
-    const std::string unit_name = unit_name_key(unit);
     for (const ShellRow& row : kShellRows) {
-        if (std::strcmp(row.backend_slug, slug) == 0 && name_matches(row, unit_name) &&
+        if (std::strcmp(row.backend_slug, slug) == 0 && name_matches(row, row_key(row, unit)) &&
             (row.only_lanes == 0 || unit.slot_count == row.only_lanes) &&
             (!row.selector_rail || unit.topology == PathTopology::LINEAR) &&
             (!row.model_unreported || unit.model.empty()) &&

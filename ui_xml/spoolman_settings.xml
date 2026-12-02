@@ -4,7 +4,7 @@
 <!-- Spoolman Settings Overlay Panel -->
 <!-- Configures Spoolman integration (sync, polling) and label printer settings -->
 <component>
-  <view name="spoolman_settings" extends="overlay_panel" title="Spoolman" bg_color="#screen_bg">
+  <view name="spoolman_settings" extends="overlay_panel" z_offset_save_subject="" title="Spoolman" bg_color="#screen_bg">
     <!-- Content Area (scrollable) -->
     <overlay_panel-overlay_content style_pad_top="0"
                                    style_pad_left="0" style_pad_right="0" style_pad_bottom="#space_lg" scrollable="true"

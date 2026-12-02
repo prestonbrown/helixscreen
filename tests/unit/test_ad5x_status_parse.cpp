@@ -3,6 +3,7 @@
 #include "ad5x_status_parse.h"
 
 #include <array>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -122,6 +123,27 @@ TEST_CASE("AD5X IFS_STATUS object reads Chan and Ports independently, Ports all 
     ad5x::read_ifs_status_object(json{{"Ports", {true, false}}}, short_ports);
     CHECK_FALSE(short_ports.ifs_ports);
     CHECK_FALSE(short_ports.saw_valid_response);
+}
+
+TEST_CASE("AD5X zmod_ifs object reads available only when the frame states it",
+          "[ad5x][status_parse][2240]") {
+    // Older Z-Mod, and every diff frame where it did not change, say nothing.
+    ad5x::ZColorSilentResult missing;
+    ad5x::read_ifs_status_object(json{{"Chan", 1}, {"Ports", {true, false, false, false}}},
+                                 missing);
+    CHECK_FALSE(missing.ifs_available.has_value());
+
+    ad5x::ZColorSilentResult up;
+    ad5x::read_ifs_status_object(json{{"available", true}}, up);
+    CHECK(up.ifs_available == std::optional<bool>(true));
+
+    // The link-down shape: stale Ports and Chan beside available=false. The
+    // reader still hands the reading on; the backend decides it is stale.
+    ad5x::ZColorSilentResult down;
+    ad5x::read_ifs_status_object(
+        json{{"available", false}, {"Chan", 1}, {"Ports", {true, false, false, false}}}, down);
+    CHECK(down.ifs_available == std::optional<bool>(false));
+    CHECK(down.ifs_ports);
 }
 
 TEST_CASE("AD5X ifs_materials object files string-keyed slots and blanks the ? sentinel",

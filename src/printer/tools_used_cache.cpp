@@ -18,6 +18,51 @@ namespace {
 std::string cache_file_path() {
     return get_helix_cache_dir("tools_used") + "/cache.json";
 }
+
+/// Version 2 adds `sent` to an entry; a version 1 entry reads without it.
+constexpr int kCacheFileVersion = 2;
+
+/// Non-negative tool numbers from @p arr; nullopt when any entry is not one.
+std::optional<std::set<int>> tool_set_of(const nlohmann::json& arr) {
+    std::set<int> tools;
+    for (const auto& t : arr) {
+        if (!t.is_number() || t.get<int64_t>() < 0) {
+            return std::nullopt;
+        }
+        tools.insert(static_cast<int>(t.get<int64_t>()));
+    }
+    return tools;
+}
+
+std::optional<gcode::ToolsSent> sent_of(const nlohmann::json& j) {
+    const nlohmann::json* tools = helix::json_util::find_array(j, "tools");
+    if (tools == nullptr) {
+        return std::nullopt;
+    }
+    auto set = tool_set_of(*tools);
+    if (!set) {
+        return std::nullopt;
+    }
+    gcode::ToolsSent sent;
+    sent.tools = std::move(*set);
+    if (const nlohmann::json* named = helix::json_util::find_array(j, "manual_change_tools")) {
+        auto marked = tool_set_of(*named);
+        if (!marked) {
+            return std::nullopt;
+        }
+        sent.manual_change_tools = std::move(*marked);
+    }
+    sent.tool_select_macros = helix::json_util::safe_bool(j, "tool_select_macros", false);
+    return sent;
+}
+
+nlohmann::json json_of(const std::set<int>& tools) {
+    nlohmann::json arr = nlohmann::json::array();
+    for (int t : tools) {
+        arr.push_back(t);
+    }
+    return arr;
+}
 } // namespace
 
 bool ToolsUsedCache::load_from_disk() {
@@ -54,31 +99,31 @@ bool ToolsUsedCache::load_from_disk() {
             continue; // drop malformed entry, keep the rest
         }
         const FileVersion version{*size, static_cast<time_t>(*mtime)};
-        std::set<int> tools;
-        bool ok = true;
-        for (const auto& t : *tools_arr) {
-            if (!t.is_number() || t.get<int64_t>() < 0) {
-                ok = false;
-                break;
-            }
-            tools.insert(static_cast<int>(t.get<int64_t>()));
+        auto tools = tool_set_of(*tools_arr);
+        if (!tools) {
+            continue;
         }
-        if (ok) {
-            entries_.put(entry.key(), version, std::move(tools));
+        Entry stored{std::move(*tools), std::nullopt};
+        if (const nlohmann::json* sent = helix::json_util::find_object(e, "sent")) {
+            stored.sent = sent_of(*sent);
         }
+        entries_.put(entry.key(), version, std::move(stored));
     }
     return true;
 }
 
 void ToolsUsedCache::save_to_disk() {
-    nlohmann::json j = {{"v", 1}, {"entries", nlohmann::json::object()}};
+    nlohmann::json j = {{"v", kCacheFileVersion}, {"entries", nlohmann::json::object()}};
     for (const auto& [key, e] : entries_.entries()) {
-        nlohmann::json tools = nlohmann::json::array();
-        for (int t : e.value)
-            tools.push_back(t);
-        j["entries"][key] = {{"size", e.version.size_bytes},
-                             {"mtime", static_cast<int64_t>(e.version.modified)},
-                             {"tools", std::move(tools)}};
+        nlohmann::json out = {{"size", e.version.size_bytes},
+                              {"mtime", static_cast<int64_t>(e.version.modified)},
+                              {"tools", json_of(e.value.tools)}};
+        if (const auto& sent = e.value.sent) {
+            out["sent"] = {{"tools", json_of(sent->tools)},
+                           {"manual_change_tools", json_of(sent->manual_change_tools)},
+                           {"tool_select_macros", sent->tool_select_macros}};
+        }
+        j["entries"][key] = std::move(out);
     }
     const std::string path = cache_file_path();
     FILE* f = std::fopen(path.c_str(), "wb");
@@ -97,19 +142,48 @@ std::optional<std::set<int>> ToolsUsedCache::lookup(const std::string& file_path
         load_from_disk();
     }
     // A miss, or stale: same key, changed file.
-    if (const std::set<int>* tools = entries_.lookup(file_path, version)) {
-        return *tools;
+    if (const Entry* e = entries_.lookup(file_path, version)) {
+        return e->tools;
+    }
+    return std::nullopt;
+}
+
+std::optional<gcode::ToolsSent> ToolsUsedCache::lookup_sent(const std::string& file_path,
+                                                            FileVersion version) {
+    if (!loaded_) {
+        load_from_disk();
+    }
+    if (const Entry* e = entries_.lookup(file_path, version)) {
+        return e->sent;
     }
     return std::nullopt;
 }
 
 void ToolsUsedCache::store(const std::string& file_path, FileVersion version,
-                           const std::set<int>& tools) {
+                           const std::set<int>& tools, std::optional<gcode::ToolsSent> sent) {
     if (!loaded_) {
         load_from_disk();
     }
-    entries_.put(file_path, version, tools);
+    if (!sent) {
+        if (const Entry* e = entries_.lookup(file_path, version)) {
+            sent = e->sent;
+        }
+    }
+    entries_.put(file_path, version, Entry{tools, std::move(sent)});
     entries_.evict(MAX_ENTRIES);
+    save_to_disk();
+}
+
+void ToolsUsedCache::store_sent(const std::string& file_path, FileVersion version,
+                                const gcode::ToolsSent& sent) {
+    if (!loaded_) {
+        load_from_disk();
+    }
+    const Entry* e = entries_.lookup(file_path, version);
+    if (e == nullptr) {
+        return;
+    }
+    entries_.put(file_path, version, Entry{e->tools, sent});
     save_to_disk();
 }
 

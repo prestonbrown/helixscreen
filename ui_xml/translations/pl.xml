@@ -339,7 +339,6 @@
   <translation tag="ASA" pl="ASA"/>
   <translation tag="AUTO FANS" pl="AUTO WENTYLATORY"/>
   <translation tag="AUTO STATE" pl="AUTO STAN"/>
-  <translation tag="AUTOMATION" pl="AUTOMATYZACJA"/>
   <translation tag="Abort" pl="Przerwij"/>
   <translation tag="Abort already in progress" pl="Przerywanie już trwa"/>
   <translation tag="Abort failed" pl="Przerwanie nieudane"/>
@@ -584,7 +583,9 @@
   <translation tag="BACK" pl="WSTECZ"/>
   <translation tag="BEACON" pl="BEACON"/>
   <translation tag="BELT A" pl="PASEK A"/>
+  <translation tag="BELT A · {}" pl="PASEK A · {}"/>
   <translation tag="BELT B" pl="PASEK B"/>
+  <translation tag="BELT B · {}" pl="PASEK B · {}"/>
   <translation tag="BETA" pl="BETA"/>
   <translation tag="BLE connect failed: {}" pl="Połączenie BLE nieudane: {}"/>
   <translation tag="BLE write failed at packet {}: {}" pl="Zapis BLE nieudany przy pakiecie {}: {}"/>
@@ -664,7 +665,9 @@
   <translation tag="Before you start" pl="Zanim zaczniesz"/>
   <translation tag="Below target" pl="Poniżej celu"/>
   <translation tag="Belt A" pl="Pasek A"/>
+  <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" pl="Pasek A brzmi dużo niżej. Szarpnij oba paski ponownie w tym samym miejscu, aby to potwierdzić, zanim cokolwiek zmienisz"/>
   <translation tag="Belt B" pl="Pasek B"/>
+  <translation tag="Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything" pl="Pasek B brzmi dużo niżej. Szarpnij oba paski ponownie w tym samym miejscu, aby to potwierdzić, zanim cokolwiek zmienisz"/>
   <translation tag="Belt Tension" pl="Napięcie pasków"/>
   <translation tag="Belt Tension Check" pl="Sprawdzenie napięcia pasków"/>
   <translation tag="Belt Tension needs a CoreXY printer. This one is {}." pl="Napięcie pasków wymaga drukarki CoreXY. Ta jest {}."/>
@@ -781,6 +784,7 @@
   <translation tag="COLOR SENSORS" pl="CZUJNIKI KOLORU"/>
   <translation tag="CONFIGURATION" pl="KONFIGURACJA"/>
   <translation tag="CONNECTION TYPE" pl="TYP POŁĄCZENIA"/>
+  <translation tag="CONSOLE" pl="KONSOLA"/>
   <translation tag="CONTROLLABLE FANS" pl="STEROWANE WENTYLATORY"/>
   <translation tag="CPU" pl="CPU"/>
   <translation tag="CPU: " pl="CPU: "/>
@@ -874,6 +878,7 @@
   <translation tag="Cancel macro not configured" pl="Makro anulowania nie jest skonfigurowane"/>
   <translation tag="Cancel print" pl="Anuluj druk"/>
   <translation tag="Cancel sent. The printer finishes its start sequence, then stops before printing." pl="Wysłano anulowanie. Drukarka dokończy sekwencję startową, a potem zatrzyma się przed drukiem."/>
+  <translation tag="Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once." pl="Anuluj przestaje nasłuchiwać; głowica najpierw kończy swoje okrążenie. Zatrzymanie awaryjne zatrzymuje ją od razu."/>
   <translation tag="Canceled" pl="Anulowano"/>
   <translation tag="Canceled From" pl="Anulowano z"/>
   <translation tag="Canceling turns the chamber target off so the wait ends, then stops the print." pl="Anulowanie wyłącza cel komory, aby zakończyć oczekiwanie, a potem zatrzymuje druk."/>
@@ -965,6 +970,7 @@
   <translation tag="Check failed" pl="Sprawdzenie nieudane"/>
   <translation tag="Check filament" pl="Sprawdź filament"/>
   <translation tag="Check for Updates" pl="Sprawdź aktualizacje"/>
+  <translation tag="Check its cable and power. Lane actions return once it answers." pl="Sprawdź kabel i zasilanie. Akcje torów wrócą, gdy odpowie."/>
   <translation tag="Check slot failed" pl="Sprawdzenie slotu nieudane"/>
   <translation tag="Check slots failed" pl="Sprawdzenie slotów nieudane"/>
   <translation tag="Check that every head is seated in its dock and that the dock and grab switches work." pl="Sprawdź, czy każda głowica jest osadzona w doku i czy przełączniki doku i chwytu działają."/>
@@ -1047,6 +1053,7 @@
   <translation tag="Choose Model" pl="Wybierz model"/>
   <translation tag="Choose a Different Spool" pl="Wybierz inną szpulę"/>
   <translation tag="Choose a discovered printer" pl="Wybierz wykrytą drukarkę"/>
+  <translation tag="Choose a lane" pl="Wybierz tor"/>
   <translation tag="Choose an existing filament, or tap + New to create one." pl="Wybierz istniejący filament albo dotknij + Nowy, aby utworzyć nowy."/>
   <translation tag="Choose display language" pl="Wybierz język ekranu"/>
   <translation tag="Choose head" pl="Wybierz głowicę"/>
@@ -1247,6 +1254,7 @@
   <translation tag="Connection Request" pl="Prośba o połączenie"/>
   <translation tag="Connection Stability" pl="Stabilność połączenia"/>
   <translation tag="Connection failed" pl="Połączenie nieudane"/>
+  <translation tag="Connection failed (R2 + GitHub)" pl="Połączenie nie powiodło się (R2 + GitHub)"/>
   <translation tag="Connection failed to {}:{}" pl="Nie udało się połączyć z {}:{}"/>
   <translation tag="Connection failed. Check IP/port and try again." pl="Połączenie nieudane. Sprawdź IP/port i spróbuj ponownie."/>
   <translation tag="Connection failed. Check credentials." pl="Połączenie nieudane. Sprawdź dane logowania."/>
@@ -1541,6 +1549,7 @@
   <translation tag="Do not turn the printer off until the update finishes." pl="Nie wyłączaj drukarki do końca aktualizacji."/>
   <translation tag="Do what the message asks, then try again." pl="Zrób to, o co prosi komunikat, i spróbuj ponownie."/>
   <translation tag="Dock" pl="Dok"/>
+  <translation tag="Dock checks and diagnostics" pl="Sprawdzanie doków i diagnostyka"/>
   <translation tag="Dock every toolhead first" pl="Najpierw zadokuj każdą głowicę"/>
   <translation tag="Dock position change too large" pl="Zbyt duża zmiana pozycji doku"/>
   <translation tag="Dock position check failed for {}" pl="Sprawdzenie pozycji doku nieudane dla {}"/>
@@ -1548,6 +1557,7 @@
   <translation tag="Dock sensors disagree" pl="Czujniki doku są sprzeczne"/>
   <translation tag="Dock tool" pl="Zadokuj narzędzie"/>
   <translation tag="Docking tool" pl="Dokowanie narzędzia"/>
+  <translation tag="Docks, offsets and heater, step by step in INDX&apos;s dialogs" pl="Doki, przesunięcia i grzałka, krok po kroku w oknach INDX"/>
   <translation tag="Does clean filament come out of the nozzle?" pl="Czy z dyszy wychodzi czysty filament?"/>
   <translation tag="Don&apos;t Save" pl="Nie zapisuj"/>
   <translation tag="Don&apos;t ask again" pl="Nie pytaj ponownie"/>
@@ -2059,6 +2069,7 @@
   <translation tag="Filament stuck inside the CFS hub" pl="Filament utknął w hubie CFS"/>
   <translation tag="Filament stuck on the nozzle" pl="Filament przykleił się do dyszy"/>
   <translation tag="Filament system found" pl="Znaleziono system filamentu"/>
+  <translation tag="Filament system not responding" pl="System filamentu nie odpowiada"/>
   <translation tag="Filament tracking &amp; label printing" pl="Śledzenie filamentu i drukowanie etykiet"/>
   <translation tag="Filament tracking and inventory" pl="Śledzenie i magazyn filamentu"/>
   <translation tag="FilamentSensor" pl="FilamentSensor"/>
@@ -2194,6 +2205,7 @@
   <translation tag="Getting address…" pl="Pobieranie adresu…"/>
   <translation tag="Getting ready..." pl="Przygotowywanie..."/>
   <translation tag="Getting worse as it climbs? Stop Tower and judge it." pl="Pogarsza się w miarę wzrostu? Zatrzymaj wieżę i oceń ją."/>
+  <translation tag="GitHub response too large" pl="Odpowiedź GitHub jest zbyt duża"/>
   <translation tag="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper." pl="Daj każdej funkcji własny pin i sprawdź pisownię z przykładową konfiguracją płyty, potem uruchom ponownie Klippera."/>
   <translation tag="Glass Effects" pl="Efekty szkła"/>
   <translation tag="Global" pl="Globalny"/>
@@ -2219,6 +2231,7 @@
   <translation tag="HEPA" pl="HEPA"/>
   <translation tag="HEPA filter" pl="Filtr HEPA"/>
   <translation tag="HEPA filter interval" pl="Interwał filtra HEPA"/>
+  <translation tag="HISTORY" pl="HISTORIA"/>
   <translation tag="HOST" pl="HOST"/>
   <translation tag="HOST ACCESS" pl="DOSTĘP DO HOSTA"/>
   <translation tag="HOT" pl="GORĄCY"/>
@@ -2454,7 +2467,10 @@
   <translation tag="IMPORT FROM USB" pl="IMPORT Z USB"/>
   <translation tag="INCOMPLETE" pl="NIEKOMPLETNE"/>
   <translation tag="INDX dock positions are not calibrated" pl="Pozycje doków INDX nie są skalibrowane"/>
+  <translation tag="INDX gathers its logs and settings for Bondtech support" pl="INDX zbiera swoje logi i ustawienia dla wsparcia Bondtech"/>
   <translation tag="INDX macros not recognized" pl="Nie rozpoznano makr INDX"/>
+  <translation tag="INDX writes its state to the console" pl="INDX zapisuje swój stan w konsoli"/>
+  <translation tag="INDX&apos;s own guided setup" pl="Konfiguracja krok po kroku INDX"/>
   <translation tag="INPUTS" pl="WEJŚCIA"/>
   <translation tag="IP Address / Hostname" pl="Adres IP / nazwa hosta"/>
   <translation tag="IP address" pl="Adres IP"/>
@@ -2908,6 +2924,7 @@
   <translation tag="MACHINE" pl="MASZYNA"/>
   <translation tag="MACRO DEVICES" pl="URZĄDZENIA MAKR"/>
   <translation tag="MAIN POWER BUTTON" pl="GŁÓWNY PRZYCISK ZASILANIA"/>
+  <translation tag="MAINTENANCE" pl="KONSERWACJA"/>
   <translation tag="MANUAL" pl="RĘCZNIE"/>
   <translation tag="MB RAM" pl="MB RAM"/>
   <translation tag="MCU" pl="MCU"/>
@@ -4177,6 +4194,7 @@
   <translation tag="Replay Welcome Tour" pl="Powtórz wycieczkę powitalną"/>
   <translation tag="Replenish ignores color" pl="Uzupełnianie ignoruje kolor"/>
   <translation tag="Replenishing filament..." pl="Uzupełnianie filamentu..."/>
+  <translation tag="Report INDX status" pl="Zgłoś stan INDX"/>
   <translation tag="Report saved to crash_report.txt" pl="Zapisano raport w crash_report.txt"/>
   <translation tag="Reprint" pl="Drukuj ponownie"/>
   <translation tag="Reprint Last" pl="Drukuj ostatni ponownie"/>
@@ -4333,6 +4351,7 @@
   <translation tag="Run BLTOUCH_DEBUG COMMAND=reset and check that the pin moves freely and the wiring is sound. Clones may need pin_up_touch_mode_reports_triggered set to False." pl="Uruchom BLTOUCH_DEBUG COMMAND=reset i sprawdź, czy pin porusza się swobodnie, a okablowanie jest sprawne. Klony mogą wymagać ustawienia pin_up_touch_mode_reports_triggered na False."/>
   <translation tag="Run Calibration Wizard" pl="Uruchom kreator kalibracji"/>
   <translation tag="Run Dangerous Macro?" pl="Uruchomić niebezpieczne makro?"/>
+  <translation tag="Run INDX setup" pl="Uruchom konfigurację INDX"/>
   <translation tag="Run Macro" pl="Uruchom makro"/>
   <translation tag="Run Macro?" pl="Uruchomić makro?"/>
   <translation tag="Run a Klipper macro when preheating this material" pl="Uruchom makro Klippera przy podgrzewaniu tego materiału"/>
@@ -4403,6 +4422,7 @@
   <translation tag="Save Z-Offset" pl="Zapisz offset Z"/>
   <translation tag="Save Z-Offset Buttons" pl="Przyciski zapisu offsetu Z"/>
   <translation tag="Save Z-Offset?" pl="Zapisać offset Z?"/>
+  <translation tag="Save a support bundle" pl="Zapisz pakiet dla wsparcia"/>
   <translation tag="Save all" pl="Zapisz wszystko"/>
   <translation tag="Save and restart Klipper" pl="Zapisz i uruchom ponownie Klippera"/>
   <translation tag="Save as {} mesh?" pl="Zapisać jako siatkę {}?"/>
@@ -4619,6 +4639,7 @@
   <translation tag="Settings Snapshot" pl="Migawka ustawień"/>
   <translation tag="Settings reset to defaults. Restarting..." pl="Przywrócono ustawienia domyślne. Restart..."/>
   <translation tag="Settling belts" pl="Układanie się pasów"/>
+  <translation tag="Settling the belts" pl="Układanie pasków"/>
   <translation tag="Setup" pl="Konfiguracja"/>
   <translation tag="Setup Timelapse" pl="Konfiguruj timelapse"/>
   <translation tag="Setup, navigation and gestures" pl="Konfiguracja, nawigacja i gesty"/>
@@ -4640,10 +4661,11 @@
   <translation tag="Show Sections" pl="Pokaż sekcje"/>
   <translation tag="Show Touch Points" pl="Pokaż punkty dotyku"/>
   <translation tag="Show a confirmation dialog when tapping a macro" pl="Pokazuj okno potwierdzenia po dotknięciu makra"/>
-  <translation tag="Show a shell on this machine under Tools. Anyone at the screen can then run commands on it." pl="Pokaż powłokę tej maszyny w Narzędziach. Każdy przy ekranie może wtedy wykonywać na niej polecenia."/>
+  <translation tag="Show a shell on this machine under Console. Anyone at the screen can then run commands on it." pl="Pokaż powłokę tej maszyny w Konsoli. Każdy przy ekranie może wtedy wykonywać na niej polecenia."/>
   <translation tag="Show and enter temperatures in Celsius or Fahrenheit" pl="Pokazuj i wpisuj temperatury w stopniach Celsjusza lub Fahrenheita"/>
   <translation tag="Show instead of dimming" pl="Pokaż zamiast przyciemniać"/>
   <translation tag="Show light controls for a light connected to this printer" pl="Pokaż sterowanie oświetleniem podłączonym do tej drukarki"/>
+  <translation tag="Show me" pl="Pokaż"/>
   <translation tag="Show print speed and flow as mm/s and mm³/s instead of percent" pl="Pokazuj prędkość druku i przepływ jako mm/s i mm³/s zamiast procentów"/>
   <translation tag="Show printer icon in navigation bar" pl="Pokaż ikonę drukarki na pasku nawigacji"/>
   <translation tag="Show sliced colors" pl="Pokaż kolory z slicera"/>
@@ -4974,7 +4996,6 @@
   <translation tag="THEME COLORS" pl="KOLORY MOTYWU"/>
   <translation tag="THERMAL &amp; AIR" pl="TEMPERATURA I POWIETRZE"/>
   <translation tag="TOGGLE: {}" pl="PRZEŁĄCZ: {}"/>
-  <translation tag="TOOLS" pl="NARZĘDZIA"/>
   <translation tag="TPU" pl="TPU"/>
   <translation tag="Tab" pl="Karta"/>
   <translation tag="Tag Parts" pl="Oznacz części"/>
@@ -5436,6 +5457,7 @@
   <translation tag="The tool list is read when HelixScreen connects. Restart now to apply the change." pl="Lista narzędzi jest odczytywana, gdy HelixScreen się łączy. Uruchom ponownie teraz, aby zastosować zmianę."/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?" pl="Głowica ma filament, ale żaden slot AMS nie zgłasza go jako załadowanego. Wyciągnij go ręcznie przed drukiem. Rozpocząć mimo to?"/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?" pl="Głowica ma filament, ale żaden slot AMS nie zgłasza go jako załadowanego. Drukarka może odmówić załadowania slotu, dopóki go nie usuniesz. Rozpocząć mimo to?"/>
+  <translation tag="The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off." pl="Głowica w razie potrzeby bazuje, przeprowadza paski raz dookoła i parkuje tam, gdzie paski są mierzone. Silniki pozostają włączone, więc każdy pasek drga na własnym odcinku. Nie dotykaj drukarki."/>
   <translation tag="The toolhead is already loaded" pl="Głowica jest już załadowana"/>
   <translation tag="The toolhead is not homed, so this would home into the print" pl="Głowica nie jest zbazowana, więc bazowanie uderzyłoby w wydruk"/>
   <translation tag="The toolhead is not loaded" pl="Głowica nie jest załadowana"/>
@@ -5617,7 +5639,9 @@
   <translation tag="Thumbnail: " pl="Miniatura: "/>
   <translation tag="Thumbnails" pl="Miniatury"/>
   <translation tag="Tighten belt A a little, then pluck A again" pl="Naciągnij pasek A odrobinę, potem szarpnij A ponownie"/>
+  <translation tag="Tighten belt A, then pluck A again" pl="Napnij pasek A, potem szarpnij A ponownie"/>
   <translation tag="Tighten belt B a little, then pluck B again" pl="Naciągnij pasek B odrobinę, potem szarpnij B ponownie"/>
+  <translation tag="Tighten belt B, then pluck B again" pl="Napnij pasek B, potem szarpnij B ponownie"/>
   <translation tag="Tighten {0} noticeably" pl="Dokręć {0} wyraźnie"/>
   <translation tag="Tighten {0} one full turn" pl="Dokręć {0} o jeden pełny obrót"/>
   <translation tag="Tighten {0} {1}" pl="Dokręć {0} {1}"/>
@@ -5650,6 +5674,7 @@
   <translation tag="Tip Forming Failed" pl="Formowanie końcówki nieudane"/>
   <translation tag="Tip shaping configuration" pl="Konfiguracja kształtowania końcówki"/>
   <translation tag="Tip:" pl="Wskazówka:"/>
+  <translation tag="Tip: name the belts with Which belt is which? first." pl="Wskazówka: najpierw nazwij paski w „Który pasek jest który?”."/>
   <translation tag="Tips" pl="Wskazówki"/>
   <translation tag="Tips database format error" pl="Błąd formatu bazy wskazówek"/>
   <translation tag="Tips database not found" pl="Nie znaleziono bazy wskazówek"/>

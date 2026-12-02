@@ -203,6 +203,7 @@ void AmsState::init_subjects(bool register_xml) {
     INIT_SUBJECT_INT(path_topology, static_cast<int>(PathTopology::HUB), subjects_, register_xml);
     INIT_SUBJECT_INT(path_filament_segment, static_cast<int>(PathSegment::NONE), subjects_,
                      register_xml);
+    INIT_SUBJECT_INT(path_lane_motion, -1, subjects_, register_xml);
 
     // Dryer subjects (for AMS systems with integrated drying)
     INIT_SUBJECT_INT(dryer_supported, 0, subjects_, register_xml);
@@ -828,6 +829,7 @@ void AmsState::register_xml_subject_names() {
     // Filament path visualization subjects
     helix::xml::register_subject_in_current_scope("path_topology", &path_topology_);
     helix::xml::register_subject_in_current_scope("path_filament_segment", &path_filament_segment_);
+    helix::xml::register_subject_in_current_scope("path_lane_motion", &path_lane_motion_);
 
     // Dryer subjects
     helix::xml::register_subject_in_current_scope("dryer_supported", &dryer_supported_);

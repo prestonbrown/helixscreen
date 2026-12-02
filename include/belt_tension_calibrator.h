@@ -144,6 +144,16 @@ class BeltTensionCalibrator {
     /// Stop listening to the running sweep. The printer keeps sweeping.
     void cancel();
 
+    /// A G28, settle or buzz this calibrator sent is still running on the printer,
+    /// whether or not anyone still listens for it.
+    [[nodiscard]] bool motion_in_flight() const {
+        return motion_in_flight_.load() > 0;
+    }
+    /// Called on the LVGL thread when the last such command answers or fails.
+    void set_on_motion_settled(std::function<void()> cb) {
+        on_motion_settled_ = std::move(cb);
+    }
+
     /// Stop the printer: cancel() then emergency_stop_and_restart().
     void emergency_abort();
 
@@ -152,6 +162,12 @@ class BeltTensionCalibrator {
 
   private:
     std::atomic<State> state_{State::IDLE};
+    /// Commands that move the head and have not answered yet (a G28, a settle's laps, a
+    /// buzz): cancel() stops listening but the printer still runs them.
+    std::atomic<int> motion_in_flight_{0};
+    std::function<void()> on_motion_settled_;
+    void motion_begin();
+    void motion_end();
     IMoonrakerAPI* api_ = nullptr;
     BeltTensionHardware hardware_;
 

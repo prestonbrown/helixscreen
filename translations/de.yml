@@ -331,7 +331,6 @@ translations:
   ASA: "ASA"
   AUTO FANS: AUTO-LÜFTER
   AUTO STATE: AUTO-STATUS
-  AUTOMATION: AUTOMATISIERUNG
   Abort: Abbrechen
   Abort already in progress: Abbruch läuft bereits
   Abort failed: Abbruch fehlgeschlagen
@@ -577,7 +576,9 @@ translations:
   BACK: HINTEN
   BEACON: BEACON
   BELT A: 'RIEMEN A'
+  BELT A · {}: 'RIEMEN A · {}'
   BELT B: 'RIEMEN B'
+  BELT B · {}: 'RIEMEN B · {}'
   BETA: BETA
   'BLE connect failed: {}': 'BLE-Verbindung fehlgeschlagen: {}'
   'BLE write failed at packet {}: {}': 'BLE-Schreibvorgang bei Paket {} fehlgeschlagen: {}'
@@ -654,7 +655,9 @@ translations:
   Before you start: Bevor du beginnst
   Below target: Unter dem Ziel
   Belt A: 'Riemen A'
+  Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'Riemen A klingt deutlich tiefer. Beide Riemen an derselben Stelle erneut zupfen, um es zu bestätigen, bevor du etwas verstellst'
   Belt B: 'Riemen B'
+  Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'Riemen B klingt deutlich tiefer. Beide Riemen an derselben Stelle erneut zupfen, um es zu bestätigen, bevor du etwas verstellst'
   Belt Tension: Riemenspannung
   Belt Tension Check: Riemenspannungsprüfung
   Belt Tension needs a CoreXY printer. This one is {}.: 'Die Riemenspannung benötigt einen CoreXY-Drucker. Dieser Drucker ist {}.'
@@ -767,6 +770,7 @@ translations:
   CHANGED FROM LAST SESSION: SEIT LETZTER SITZUNG GEÄNDERT
   CLOG: VERSTOPFUNG
   COLOR SENSORS: FARBSENSOREN
+  CONSOLE: KONSOLE
   Clipboard: "Zwischenablage"
   'Completed: {}': 'Abgeschlossen: {}'
   CONFIGURATION: KONFIGURATION
@@ -866,6 +870,7 @@ translations:
   Cancel macro not configured: Abbruch-Makro nicht konfiguriert
   Cancel print: 'Druck abbrechen'
   Cancel sent. The printer finishes its start sequence, then stops before printing.: 'Abbruch gesendet. Der Drucker beendet seine Startsequenz und hält dann vor dem Drucken an.'
+  Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once.: 'Abbrechen beendet das Zuhören; der Druckkopf fährt seine Runde noch zu Ende. Der Not-Aus stoppt ihn sofort.'
   Canceled: Abgebrochen
   Canceled From: 'Abgebrochen über'
   Canceling turns the chamber target off so the wait ends, then stops the print.: 'Beim Abbrechen wird das Kammerziel ausgeschaltet, damit das Warten endet; dann wird der Druck gestoppt.'
@@ -957,6 +962,7 @@ translations:
   Check filament: Filament prüfen
   Check for Updates: Nach Updates suchen
   Check Slot: Slot prüfen
+  Check its cable and power. Lane actions return once it answers.: "Kabel und Stromversorgung prüfen. Spur-Aktionen sind wieder verfügbar, sobald es antwortet."
   Check slot failed: Slot prüfen fehlgeschlagen
   Check Slots: Slots prüfen
   Check slots failed: Slots prüfen fehlgeschlagen
@@ -1045,6 +1051,7 @@ translations:
   Checking...: Prüfe...
   Checking…: Prüfe…
   Choose a Different Spool: 'Andere Spule wählen'
+  Choose a lane: 'Spur wählen'
   Choose a discovered printer: "Gefundenen Drucker wählen"
   Choose 12-hour or 24-hour time display: 12-Stunden- oder 24-Stunden-Zeitformat wählen
   Choose Filament: Filament auswählen
@@ -1254,6 +1261,7 @@ translations:
   Connection Request: 'Verbindungsanfrage'
   Connection Stability: Verbindungsstabilität
   Connection failed: Verbindung fehlgeschlagen
+  Connection failed (R2 + GitHub): 'Verbindung fehlgeschlagen (R2 + GitHub)'
   Connection failed to {}:{}: Verbindung zu {}:{} fehlgeschlagen
   Connection failed. Check IP/port and try again.: Verbindung fehlgeschlagen. IP/Port prüfen und erneut versuchen.
   Connection failed. Check credentials.: Verbindung fehlgeschlagen. Zugangsdaten prüfen.
@@ -1590,6 +1598,7 @@ translations:
   Do not turn the printer off until the update finishes.: 'Schalte den Drucker nicht aus, bis das Update abgeschlossen ist.'
   Do what the message asks, then try again.: 'Tun, was die Meldung verlangt, dann erneut versuchen.'
   Dock: Andocken
+  Dock checks and diagnostics: Dock-Prüfungen und Diagnose
   Dock every toolhead first: 'Zuerst alle Werkzeugköpfe andocken'
   Dock position change too large: 'Änderung der Dock-Position zu groß'
   Dock position check failed for {}: 'Dock-Positionsprüfung für {} fehlgeschlagen'
@@ -1597,6 +1606,7 @@ translations:
   Dock sensors disagree: Dock-Sensoren widersprüchlich
   Dock tool: Werkzeug andocken
   Docking tool: Werkzeug andocken
+  Docks, offsets and heater, step by step in INDX's dialogs: Docks, Offsets und Heizung, Schritt für Schritt in den INDX-Dialogen
   Does clean filament come out of the nozzle?: "Kommt sauberes Filament aus der Düse?"
   Don't Save: Nicht speichern
   Don't ask again: Nicht erneut fragen
@@ -2119,6 +2129,7 @@ translations:
   Filament stuck inside the CFS hub: Filament im CFS-Hub verklemmt
   Filament stuck on the nozzle: 'Filament klebt an der Düse'
   Filament system found: 'Filamentsystem gefunden'
+  Filament system not responding: "Filamentsystem antwortet nicht"
   Filament tracking & label printing: Filamentverfolgung & Etikettendruck
   Filament tracking and inventory: Filamentverfolgung und Inventar
   FilamentSensor: Filamentsensor
@@ -2252,6 +2263,7 @@ translations:
   No address from the network: Keine Adresse vom Netzwerk
   Getting ready...: 'Wird vorbereitet...'
   Getting worse as it climbs? Stop Tower and judge it.: Wird es nach oben schlechter? Turm stoppen und beurteilen.
+  GitHub response too large: 'GitHub-Antwort zu groß'
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Jeder Funktion einen eigenen Pin geben und die Schreibweise mit der Beispielkonfiguration der Platine vergleichen, dann Klipper neu starten.
   Glass Effects: Glaseffekte
   Global: Global
@@ -2277,6 +2289,7 @@ translations:
   HEPA: 'HEPA'
   HEPA filter: 'HEPA-Filter'
   HEPA filter interval: 'Intervall HEPA-Filter'
+  HISTORY: VERLAUF
   HOST: Host
   HOST ACCESS: 'HOST-ZUGRIFF'
   HOT: 'HEISS'
@@ -2519,7 +2532,10 @@ translations:
   IMPORT FROM USB: VON USB IMPORTIEREN
   INCOMPLETE: "UNVOLLSTÄNDIG"
   INDX dock positions are not calibrated: "INDX-Dockpositionen sind nicht kalibriert"
+  INDX gathers its logs and settings for Bondtech support: INDX sammelt seine Protokolle und Einstellungen für den Bondtech-Support
   INDX macros not recognized: "INDX-Makros nicht erkannt"
+  INDX writes its state to the console: INDX schreibt seinen Zustand in die Konsole
+  INDX's own guided setup: Die geführte Einrichtung von INDX
   INPUTS: EINGÄNGE
   IP Address / Hostname: IP-Adresse / Hostname
   IP address: 'IP-Adresse'
@@ -2988,6 +3004,7 @@ translations:
   MACHINE: MASCHINE
   MACRO DEVICES: MAKRO-GERÄTE
   MAIN POWER BUTTON: HAUPTSCHALTER
+  MAINTENANCE: WARTUNG
   MANUAL: MANUELL
   MB RAM: MB RAM
   MCU: MCU
@@ -4263,6 +4280,7 @@ translations:
   Replay Welcome Tour: Willkommens-Rundgang erneut abspielen
   Replenish ignores color: 'Nachfüllen ignoriert Farbe'
   Replenishing filament...: Filament nachfüllen...
+  Report INDX status: INDX-Status melden
   Report saved to crash_report.txt: Bericht in crash_report.txt gespeichert
   Reprint: Erneut drucken
   Reprint Last: Letzten nachdrucken
@@ -4419,6 +4437,7 @@ translations:
   : BLTOUCH_DEBUG COMMAND=reset ausführen und prüfen, ob sich der Stift frei bewegt und die Verkabelung in Ordnung ist. Klone benötigen eventuell pin_up_touch_mode_reports_triggered auf False.
   Run Calibration Wizard: 'Kalibrierungsassistent starten'
   Run Dangerous Macro?: Gefährliches Makro ausführen?
+  Run INDX setup: INDX-Einrichtung starten
   Run Macro: Makro ausführen
   Run Macro?: Makro ausführen?
   Run a Klipper macro when preheating this material: Klipper-Makro beim Vorheizen dieses Materials ausführen
@@ -4492,6 +4511,7 @@ translations:
   Save Z-Offset: Z-Offset speichern
   Save Z-Offset Buttons: 'Z-Offset-Speichern-Tasten'
   Save Z-Offset?: Z-Offset speichern?
+  Save a support bundle: Support-Paket speichern
   Save all: 'Alle speichern'
   Save and restart Klipper: Speichern und Klipper neu starten
   Save as {} mesh?: "Als {}-Netz speichern?"
@@ -4712,6 +4732,7 @@ translations:
   Settings Snapshot: Einstellungen-Momentaufnahme
   Settings reset to defaults. Restarting...: Einstellungen auf Standardwerte zurückgesetzt. Neustart...
   Settling belts: 'Riemen setzen sich'
+  Settling the belts: 'Riemen werden eingelaufen'
   Setup: 'Einrichtung'
   Setup Timelapse: Zeitraffer einrichten
   Several printers match - choose yours: Mehrere Drucker passen - Drucker auswählen
@@ -4733,10 +4754,11 @@ translations:
   Show Sections: Abschnitte anzeigen
   Show Touch Points: Berührungspunkte anzeigen
   Show a confirmation dialog when tapping a macro: Bestätigungsdialog beim Antippen eines Makros anzeigen
-  Show a shell on this machine under Tools. Anyone at the screen can then run commands on it.: 'Zeigt unter Werkzeuge eine Shell auf diesem Rechner. Jeder am Bildschirm kann dann Befehle darauf ausführen.'
+  Show a shell on this machine under Console. Anyone at the screen can then run commands on it.: 'Zeigt unter Konsole eine Shell auf diesem Rechner. Jeder am Bildschirm kann dann Befehle darauf ausführen.'
   Show and enter temperatures in Celsius or Fahrenheit: Temperaturen in Celsius oder Fahrenheit anzeigen und eingeben
   Show instead of dimming: Anzeigen statt Abdunkeln
   Show light controls for a light connected to this printer: 'Lichtsteuerung für ein an diesen Drucker angeschlossenes Licht anzeigen'
+  Show me: 'Zeigen'
   Show print speed and flow as mm/s and mm³/s instead of percent: "Druckgeschwindigkeit und Fluss in mm/s und mm³/s statt in Prozent anzeigen"
   Show printer icon in navigation bar: Druckersymbol in Navigationsleiste anzeigen
   Show sliced colors: Slice-Farben anzeigen
@@ -5069,7 +5091,6 @@ translations:
   THEME COLORS: THEMENFARBEN
   THERMAL & AIR: 'THERMIK & LUFT'
   'TOGGLE: {}': 'UMSCHALTEN: {}'
-  TOOLS: WERKZEUGE
   TPU: TPU
   Tab: 'Tab'
   Tag Parts: Bauteile markieren
@@ -5564,6 +5585,8 @@ translations:
   The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?: Im Werkzeugkopf befindet sich Filament, aber kein AMS-Slot meldet es als geladen. Ziehen Sie es vor dem Drucken manuell heraus. Trotzdem starten?
   ? The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?
   : Im Werkzeugkopf befindet sich Filament, aber kein AMS-Slot meldet es als geladen. Der Drucker verweigert möglicherweise das Laden eines Slots, bis er geleert ist. Trotzdem starten?
+  ? The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off.
+  : 'Der Druckkopf fährt bei Bedarf in die Referenzposition, lässt die Riemen einmal umlaufen und parkt dort, wo die Riemen gemessen werden. Die Motoren bleiben an, damit jeder Riemen auf seinem eigenen Abschnitt schwingt. Hände weg.'
   The toolhead is already loaded: Der Werkzeugkopf ist bereits geladen
   The toolhead is not homed, so this would home into the print: 'Der Werkzeugkopf ist nicht referenziert, das Referenzieren würde in den Druck fahren'
   The toolhead is not loaded: Der Werkzeugkopf ist nicht geladen
@@ -5790,7 +5813,9 @@ translations:
   'Thumbnail: ': 'Miniaturbild: '
   Thumbnails: 'Vorschaubilder'
   Tighten belt A a little, then pluck A again: 'Riemen A etwas spannen, dann A erneut zupfen'
+  Tighten belt A, then pluck A again: 'Riemen A spannen, dann A erneut zupfen'
   Tighten belt B a little, then pluck B again: 'Riemen B etwas spannen, dann B erneut zupfen'
+  Tighten belt B, then pluck B again: 'Riemen B spannen, dann B erneut zupfen'
   Tighten {0} noticeably: "{0} spürbar spannen"
   Tighten {0} one full turn: "{0} eine volle Umdrehung spannen"
   Tighten {0} {1}: '{0} um {1} spannen'
@@ -5819,6 +5844,7 @@ translations:
   Tip Forming Failed: 'Spitzenformung fehlgeschlagen'
   Tip shaping configuration: 'Konfiguration der Spitzenformung'
   'Tip:': 'Tipp:'
+  'Tip: name the belts with Which belt is which? first.': 'Tipp: Benenne die Riemen zuerst mit „Welcher Riemen ist welcher?“.'
   Tips: 'Tipps'
   Tips database format error: Formatfehler der Tipps-Datenbank
   Tips database not found: Tipps-Datenbank nicht gefunden

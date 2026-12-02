@@ -671,6 +671,30 @@ TEST_CASE("tool offsets: INDX reads save_variables", "[tool_offsets]") {
     CHECK_FALSE(to_::read_global_z_offset_microns(reader, text).has_value());
 }
 
+TEST_CASE("tool offsets: the INDX Suite's screen copy is read first", "[tool_offsets][indx]") {
+    auto reader = to_::resolve_reader(indx_printer());
+    const json offsets = json::array({{{"x", 0.0}, {"y", 0.0}, {"z", 0.0}},
+                                      {{"x", 0.2}, {"y", nullptr}, {"z", -0.01}},
+                                      nullptr});
+    const json frame = {
+        {"indx_api", {{"screen", {{"offsets", offsets}, {"global_z_offset", 0.07}}}}},
+        {"save_variables",
+         {{"variables", {{"t1_offset_x", 0.12}, {"t1_offset_y", -0.045}, {"t2_offset_z", 0.3}}}}}};
+    CHECK(to_::read_tool_offset_microns(reader, frame, Axis::X, 1, "T1") == 200);
+    CHECK(to_::read_tool_offset_microns(reader, frame, Axis::Z, 1, "T1") == -10);
+    CHECK(to_::read_global_z_offset_microns(reader, frame) == 70);
+    // A saved zero is a reading.
+    CHECK(to_::read_tool_offset_microns(reader, frame, Axis::Z, 0, "T0") == 0);
+    // Null on the screen is never saved, not zero: save_variables answers, or nothing does.
+    CHECK(to_::read_tool_offset_microns(reader, frame, Axis::Y, 1, "T1") == -45);
+    CHECK(to_::read_tool_offset_microns(reader, frame, Axis::Z, 2, "T2") == 300);
+    const json screen_only = {{"indx_api", {{"screen", {{"offsets", offsets}}}}}};
+    CHECK_FALSE(to_::read_tool_offset_microns(reader, screen_only, Axis::Y, 1, "T1").has_value());
+    CHECK_FALSE(to_::read_tool_offset_microns(reader, screen_only, Axis::X, 2, "T2").has_value());
+    CHECK_FALSE(to_::read_tool_offset_microns(reader, screen_only, Axis::X, 5, "T5").has_value());
+    CHECK_FALSE(to_::read_global_z_offset_microns(reader, screen_only).has_value());
+}
+
 TEST_CASE("tool offsets: models without a global Z read none", "[tool_offsets]") {
     auto reader = to_::resolve_reader(toolchanger_printer());
     CHECK_FALSE(to_::read_global_z_offset_microns(reader, indx_frame()).has_value());

@@ -303,7 +303,6 @@
   <translation tag="ASA" zh="ASA"/>
   <translation tag="AUTO FANS" zh="自动风扇"/>
   <translation tag="AUTO STATE" zh="自动状态"/>
-  <translation tag="AUTOMATION" zh="自动化"/>
   <translation tag="Abort" zh="中止"/>
   <translation tag="Abort already in progress" zh="中止操作正在进行中"/>
   <translation tag="Abort failed" zh="中止失败"/>
@@ -545,7 +544,9 @@
   <translation tag="BACK" zh="后侧"/>
   <translation tag="BEACON" zh="BEACON"/>
   <translation tag="BELT A" zh="皮带 A"/>
+  <translation tag="BELT A · {}" zh="皮带A · {}"/>
   <translation tag="BELT B" zh="皮带 B"/>
+  <translation tag="BELT B · {}" zh="皮带B · {}"/>
   <translation tag="BETA" zh="测试版"/>
   <translation tag="BLE connect failed: {}" zh="BLE 连接失败: {}"/>
   <translation tag="BLE write failed at packet {}: {}" zh="BLE 在数据包 {} 处写入失败: {}"/>
@@ -622,7 +623,9 @@
   <translation tag="Before you start" zh="开始之前"/>
   <translation tag="Below target" zh="低于目标"/>
   <translation tag="Belt A" zh="皮带 A"/>
+  <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" zh="皮带A的音调低得多。调整之前，请在同一位置再拨一次两条皮带以确认"/>
   <translation tag="Belt B" zh="皮带 B"/>
+  <translation tag="Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything" zh="皮带B的音调低得多。调整之前，请在同一位置再拨一次两条皮带以确认"/>
   <translation tag="Belt Tension" zh="皮带张力"/>
   <translation tag="Belt Tension Check" zh="皮带张力检查"/>
   <translation tag="Belt Tension needs a CoreXY printer. This one is {}." zh="皮带张力需要 CoreXY 打印机。此打印机为{}。"/>
@@ -739,6 +742,7 @@
   <translation tag="COLOR SENSORS" zh="颜色传感器"/>
   <translation tag="CONFIGURATION" zh="配置"/>
   <translation tag="CONNECTION TYPE" zh="连接类型"/>
+  <translation tag="CONSOLE" zh="控制台"/>
   <translation tag="CONTROLLABLE FANS" zh="可控风扇"/>
   <translation tag="CPU" zh="CPU"/>
   <translation tag="CPU: " zh="CPU: "/>
@@ -832,6 +836,7 @@
   <translation tag="Cancel macro not configured" zh="取消宏未配置"/>
   <translation tag="Cancel print" zh="取消打印"/>
   <translation tag="Cancel sent. The printer finishes its start sequence, then stops before printing." zh="已发送取消。打印机会先完成启动流程，然后在打印前停止。"/>
+  <translation tag="Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once." zh="取消会停止监听，但打印头会先走完这一圈。急停会立即停止它。"/>
   <translation tag="Canceled" zh="已取消"/>
   <translation tag="Canceled From" zh="取消来源"/>
   <translation tag="Canceling turns the chamber target off so the wait ends, then stops the print." zh="取消会关闭腔体目标温度以结束等待，然后停止打印。"/>
@@ -923,6 +928,7 @@
   <translation tag="Check failed" zh="检查失败"/>
   <translation tag="Check filament" zh="检查耗材"/>
   <translation tag="Check for Updates" zh="检查更新"/>
+  <translation tag="Check its cable and power. Lane actions return once it answers." zh="请检查其线缆和电源。恢复响应后即可再次操作耗材通道。"/>
   <translation tag="Check slot failed" zh="检查槽位失败"/>
   <translation tag="Check slots failed" zh="检查槽位失败"/>
   <translation tag="Check that every head is seated in its dock and that the dock and grab switches work." zh="请检查每个工具头都已在停靠位就位，且停靠和抓取开关工作正常。"/>
@@ -1005,6 +1011,7 @@
   <translation tag="Choose Model" zh="选择型号"/>
   <translation tag="Choose a Different Spool" zh="选择其他料盘"/>
   <translation tag="Choose a discovered printer" zh="选择发现的打印机"/>
+  <translation tag="Choose a lane" zh="选择耗材通道"/>
   <translation tag="Choose an existing filament, or tap + New to create one." zh="选择已有耗材，或点击 + 新建来创建。"/>
   <translation tag="Choose display language" zh="选择显示语言"/>
   <translation tag="Choose head" zh="选择打印头"/>
@@ -1202,6 +1209,7 @@
   <translation tag="Connection Request" zh="连接请求"/>
   <translation tag="Connection Stability" zh="连接稳定性"/>
   <translation tag="Connection failed" zh="连接失败"/>
+  <translation tag="Connection failed (R2 + GitHub)" zh="连接失败 (R2 + GitHub)"/>
   <translation tag="Connection failed to {}:{}" zh="连接 {}:{} 失败"/>
   <translation tag="Connection failed. Check IP/port and try again." zh="连接失败。请检查 IP/端口并重试。"/>
   <translation tag="Connection failed. Check credentials." zh="连接失败，请检查凭据。"/>
@@ -1496,6 +1504,7 @@
   <translation tag="Do not turn the printer off until the update finishes." zh="更新完成之前请勿关闭打印机。"/>
   <translation tag="Do what the message asks, then try again." zh="请按消息的要求操作，然后重试。"/>
   <translation tag="Dock" zh="归位"/>
+  <translation tag="Dock checks and diagnostics" zh="停靠位检查与诊断"/>
   <translation tag="Dock every toolhead first" zh="请先停靠所有工具头"/>
   <translation tag="Dock position change too large" zh="停靠位置变化过大"/>
   <translation tag="Dock position check failed for {}" zh="{} 停靠位置检查失败"/>
@@ -1503,6 +1512,7 @@
   <translation tag="Dock sensors disagree" zh="归位传感器不一致"/>
   <translation tag="Dock tool" zh="归位工具"/>
   <translation tag="Docking tool" zh="正在归位工具"/>
+  <translation tag="Docks, offsets and heater, step by step in INDX&apos;s dialogs" zh="在INDX的对话框中依次设置停靠位、偏移和加热器"/>
   <translation tag="Does clean filament come out of the nozzle?" zh="喷嘴是否挤出干净的耗材?"/>
   <translation tag="Don&apos;t Save" zh="不保存"/>
   <translation tag="Don&apos;t ask again" zh="不再询问"/>
@@ -2014,6 +2024,7 @@
   <translation tag="Filament stuck inside the CFS hub" zh="耗材卡在 CFS 集线器内"/>
   <translation tag="Filament stuck on the nozzle" zh="耗材粘在喷嘴上"/>
   <translation tag="Filament system found" zh="发现耗材系统"/>
+  <translation tag="Filament system not responding" zh="耗材系统无响应"/>
   <translation tag="Filament tracking &amp; label printing" zh="耗材跟踪和标签打印"/>
   <translation tag="Filament tracking and inventory" zh="耗材跟踪和库存"/>
   <translation tag="FilamentSensor" zh="耗材传感器"/>
@@ -2146,6 +2157,7 @@
   <translation tag="Getting address…" zh="正在获取地址…"/>
   <translation tag="Getting ready..." zh="正在准备..."/>
   <translation tag="Getting worse as it climbs? Stop Tower and judge it." zh="越往上越差？停止测试塔并判断。"/>
+  <translation tag="GitHub response too large" zh="GitHub 响应过大"/>
   <translation tag="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper." zh="请为每个功能分配独立的引脚，并对照主板的示例配置检查拼写，然后重启 Klipper。"/>
   <translation tag="Glass Effects" zh="玻璃效果"/>
   <translation tag="Global" zh="全局"/>
@@ -2171,6 +2183,7 @@
   <translation tag="HEPA" zh="HEPA"/>
   <translation tag="HEPA filter" zh="HEPA 过滤器"/>
   <translation tag="HEPA filter interval" zh="HEPA 过滤器间隔"/>
+  <translation tag="HISTORY" zh="历史"/>
   <translation tag="HOST" zh="主机"/>
   <translation tag="HOST ACCESS" zh="主机访问"/>
   <translation tag="HOT" zh="高温"/>
@@ -2406,7 +2419,10 @@
   <translation tag="IMPORT FROM USB" zh="从 USB 导入"/>
   <translation tag="INCOMPLETE" zh="未完成"/>
   <translation tag="INDX dock positions are not calibrated" zh="INDX 停靠位置未校准"/>
+  <translation tag="INDX gathers its logs and settings for Bondtech support" zh="INDX收集日志和设置供Bondtech支持使用"/>
   <translation tag="INDX macros not recognized" zh="无法识别 INDX 宏"/>
+  <translation tag="INDX writes its state to the console" zh="INDX将其状态写入控制台"/>
+  <translation tag="INDX&apos;s own guided setup" zh="INDX自带的引导式设置"/>
   <translation tag="INPUTS" zh="输入"/>
   <translation tag="IP Address / Hostname" zh="IP 地址 / 主机名"/>
   <translation tag="IP address" zh="IP 地址"/>
@@ -2860,6 +2876,7 @@
   <translation tag="MACHINE" zh="机器"/>
   <translation tag="MACRO DEVICES" zh="宏设备"/>
   <translation tag="MAIN POWER BUTTON" zh="主电源按钮"/>
+  <translation tag="MAINTENANCE" zh="维护"/>
   <translation tag="MANUAL" zh="手动"/>
   <translation tag="MB RAM" zh="MB 内存"/>
   <translation tag="MCU" zh="MCU"/>
@@ -4117,6 +4134,7 @@
   <translation tag="Replay Welcome Tour" zh="重播欢迎漫游"/>
   <translation tag="Replenish ignores color" zh="补充时忽略颜色"/>
   <translation tag="Replenishing filament..." zh="正在补充耗材..."/>
+  <translation tag="Report INDX status" zh="报告INDX状态"/>
   <translation tag="Report saved to crash_report.txt" zh="报告已保存到 crash_report.txt"/>
   <translation tag="Reprint" zh="重新打印"/>
   <translation tag="Reprint Last" zh="重印上次"/>
@@ -4273,6 +4291,7 @@
   <translation tag="Run BLTOUCH_DEBUG COMMAND=reset and check that the pin moves freely and the wiring is sound. Clones may need pin_up_touch_mode_reports_triggered set to False." zh="请运行 BLTOUCH_DEBUG COMMAND=reset，并检查探针销移动顺畅、接线良好。仿制品可能需要将 pin_up_touch_mode_reports_triggered 设为 False。"/>
   <translation tag="Run Calibration Wizard" zh="运行校准向导"/>
   <translation tag="Run Dangerous Macro?" zh="运行危险宏？"/>
+  <translation tag="Run INDX setup" zh="运行INDX设置"/>
   <translation tag="Run Macro" zh="运行宏"/>
   <translation tag="Run Macro?" zh="运行宏？"/>
   <translation tag="Run a Klipper macro when preheating this material" zh="预热此材料时运行 Klipper 宏"/>
@@ -4343,6 +4362,7 @@
   <translation tag="Save Z-Offset" zh="保存 Z 偏移"/>
   <translation tag="Save Z-Offset Buttons" zh="保存 Z 偏移按钮"/>
   <translation tag="Save Z-Offset?" zh="保存 Z 偏移？"/>
+  <translation tag="Save a support bundle" zh="保存支持包"/>
   <translation tag="Save all" zh="全部保存"/>
   <translation tag="Save and restart Klipper" zh="保存并重启 Klipper"/>
   <translation tag="Save as {} mesh?" zh="另存为 {} 网格？"/>
@@ -4559,6 +4579,7 @@
   <translation tag="Settings Snapshot" zh="设置快照"/>
   <translation tag="Settings reset to defaults. Restarting..." zh="设置已重置为默认值。正在重启..."/>
   <translation tag="Settling belts" zh="正在稳定皮带"/>
+  <translation tag="Settling the belts" zh="正在磨合皮带"/>
   <translation tag="Setup" zh="设置向导"/>
   <translation tag="Setup Timelapse" zh="设置延时摄影"/>
   <translation tag="Setup, navigation and gestures" zh="设置、导航和手势"/>
@@ -4580,10 +4601,11 @@
   <translation tag="Show Sections" zh="显示区段"/>
   <translation tag="Show Touch Points" zh="显示触摸点"/>
   <translation tag="Show a confirmation dialog when tapping a macro" zh="点击宏时显示确认对话框"/>
-  <translation tag="Show a shell on this machine under Tools. Anyone at the screen can then run commands on it." zh="在“工具”中显示此机器的 Shell。任何在屏幕前的人都可以在其上运行命令。"/>
+  <translation tag="Show a shell on this machine under Console. Anyone at the screen can then run commands on it." zh="在“控制台”中显示此机器的 Shell。任何在屏幕前的人都可以在其上运行命令。"/>
   <translation tag="Show and enter temperatures in Celsius or Fahrenheit" zh="以 °C 或 °F 显示和输入温度"/>
   <translation tag="Show instead of dimming" zh="显示而非变暗"/>
   <translation tag="Show light controls for a light connected to this printer" zh="显示连接到此打印机的灯的控制"/>
+  <translation tag="Show me" zh="指给我看"/>
   <translation tag="Show print speed and flow as mm/s and mm³/s instead of percent" zh="以 mm/s 和 mm³/s 而非 % 显示打印速度和流量"/>
   <translation tag="Show printer icon in navigation bar" zh="在导航栏中显示打印机图标"/>
   <translation tag="Show sliced colors" zh="显示切片颜色"/>
@@ -4908,7 +4930,6 @@
   <translation tag="THEME COLORS" zh="主题颜色"/>
   <translation tag="THERMAL &amp; AIR" zh="温控与空气"/>
   <translation tag="TOGGLE: {}" zh="切换: {}"/>
-  <translation tag="TOOLS" zh="工具"/>
   <translation tag="TPU" zh="TPU"/>
   <translation tag="Tab" zh="Tab"/>
   <translation tag="Tag Parts" zh="标记部件"/>
@@ -5370,6 +5391,7 @@
   <translation tag="The tool list is read when HelixScreen connects. Restart now to apply the change." zh="工具列表在 HelixScreen 连接时读取。立即重启以应用更改。"/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?" zh="工具头内有耗材，但没有 AMS 槽位报告已装载。请在打印前手动取出耗材。仍要开始打印吗？"/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?" zh="工具头内有耗材，但没有 AMS 槽位报告已装载。在清空之前，打印机可能拒绝装载槽位。仍要开始打印吗？"/>
+  <translation tag="The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off." zh="如有需要，打印头会先归零，让皮带运转一圈，然后停在测量皮带的位置。电机保持通电，这样每条皮带只在自己的那一段上振动。请勿触碰打印机。"/>
   <translation tag="The toolhead is already loaded" zh="工具头已加载"/>
   <translation tag="The toolhead is not homed, so this would home into the print" zh="工具头尚未归位，归位会使喷嘴碰到打印件"/>
   <translation tag="The toolhead is not loaded" zh="工具头未加载"/>
@@ -5551,7 +5573,9 @@
   <translation tag="Thumbnail: " zh="缩略图: "/>
   <translation tag="Thumbnails" zh="缩略图"/>
   <translation tag="Tighten belt A a little, then pluck A again" zh="将皮带 A 稍微拧紧，然后再拨一次 A"/>
+  <translation tag="Tighten belt A, then pluck A again" zh="拉紧皮带A，然后再拨一次A"/>
   <translation tag="Tighten belt B a little, then pluck B again" zh="将皮带 B 稍微拧紧，然后再拨一次 B"/>
+  <translation tag="Tighten belt B, then pluck B again" zh="拉紧皮带B，然后再拨一次B"/>
   <translation tag="Tighten {0} noticeably" zh="明显拉紧 {0}"/>
   <translation tag="Tighten {0} one full turn" zh="将 {0} 拉紧一整圈"/>
   <translation tag="Tighten {0} {1}" zh="拉紧 {0} {1}"/>
@@ -5584,6 +5608,7 @@
   <translation tag="Tip Forming Failed" zh="料尖成型失败"/>
   <translation tag="Tip shaping configuration" zh="尖端成型配置"/>
   <translation tag="Tip:" zh="提示："/>
+  <translation tag="Tip: name the belts with Which belt is which? first." zh="提示：先用“哪条皮带是哪条?”给皮带命名。"/>
   <translation tag="Tips" zh="提示"/>
   <translation tag="Tips database format error" zh="提示数据库格式错误"/>
   <translation tag="Tips database not found" zh="未找到提示数据库"/>

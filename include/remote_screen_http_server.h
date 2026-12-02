@@ -9,6 +9,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <utility>
 
 class HttpRequest;  // NAMESPACE_OK: libhv declares it globally
 class HttpResponse; // NAMESPACE_OK: libhv declares it globally
@@ -31,14 +32,79 @@ enum class SetupRoute {
     GetSettings,
     ApplySettings,
     RevertSettings,
-    Unlock, ///< POST setup/api/unlock: the lock PIN, when one is set (web_setup::PinGate)
-    Count   ///< Not a route: how many there are, for walking them all
+    Unlock,           ///< POST setup/api/unlock: the lock PIN, when one is set (web_setup::PinGate)
+    GetLog,           ///< GET setup/api/log?lines=N: the log's newest lines, redacted
+    DownloadLog,      ///< GET setup/api/log/download: the whole log, redacted
+    StartBundle,      ///< POST setup/api/bundle: make a debug bundle
+    GetBundle,        ///< GET setup/api/bundle: whether one is being made or ready
+    DownloadBundle,   ///< GET setup/api/bundle/download: the last bundle made
+    GetPlugins,       ///< GET setup/api/plugins: the Lua plugins and their settings
+    EnablePlugin,     ///< POST setup/api/plugins/enable
+    DisablePlugin,    ///< POST setup/api/plugins/disable
+    SetPluginSetting, ///< POST setup/api/plugins/setting
+    GetPluginLog,     ///< GET setup/api/plugins/log?id=: one plugin's output
+    GetSounds,        ///< GET setup/api/sounds: the sound themes
+    UploadSound,      ///< POST setup/api/upload/sound?name=: a theme file, streamed
+    DownloadSound,    ///< GET setup/api/sounds/file?name=: a user theme's file
+    DeleteSound,      ///< POST setup/api/sounds/delete
+    GetHistory,       ///< GET setup/api/history: calibration results, hardware health
+    Count             ///< Not a route: how many there are, for walking them all
 };
 
-/// A Web Setup API answer: the HTTP status and, when not empty, a JSON body.
+/// Whether @p route changes something, so it must pass touch's cross-site rules.
+bool setup_route_changes_state(SetupRoute route);
+
+/**
+ * @brief A response body handed out a piece at a time (a log, a bundle)
+ *
+ * The server calls next() on an HttpExecutor worker, never on its event loop or the
+ * UI thread, and never on two threads at once; it asks for the next piece only once
+ * the socket has taken the last, so one piece at a time is in memory.
+ */
+class SetupDownload {
+  public:
+    enum class Piece {
+        More,  ///< @p out holds the next piece (it may be empty)
+        Done,  ///< Nothing is left; @p out may hold a last piece
+        Failed ///< The source broke: the response ends broken, never short and whole-looking
+    };
+    virtual ~SetupDownload() = default;
+    virtual Piece next(std::string& out) = 0;
+};
+
+struct SetupReply;
+
+/**
+ * @brief Where an upload route's body goes as it arrives
+ *
+ * Handed out by the app when it accepts an upload (SetupReply::upload), before any of
+ * the body is read. The server calls it on its event loop: write() for each piece as
+ * it arrives, then finish() once the whole declared length has. Destroyed without a
+ * successful finish() (a disconnect, a write error, a refusal), it leaves nothing
+ * behind.
+ */
+class SetupUpload {
+  public:
+    virtual ~SetupUpload() = default;
+    /// Appends one piece; false stops the upload.
+    virtual bool write(const char* data, size_t size) = 0;
+    /// Validates what arrived and moves it into place; the answer to send.
+    virtual SetupReply finish() = 0;
+};
+
+/// A Web Setup API answer: the HTTP status and, when not empty, a JSON body; or a
+/// download, streamed with @p content_type and, when @p filename is set, as an attachment.
 struct SetupReply {
+    SetupReply(int status_ = 200, std::string body_ = {})
+        : status(status_), body(std::move(body_)) {}
+
     int status = 200;
     std::string body;
+    std::shared_ptr<SetupDownload> download;
+    /// An accepted upload: the server streams the body into it.
+    std::shared_ptr<SetupUpload> upload;
+    std::string content_type;
+    std::string filename;
 };
 
 struct ScreenServerConfig {
@@ -56,6 +122,15 @@ struct ScreenServerConfig {
     std::string page_path = "assets/remote_screen/index.html";
     /// The Web Setup page's files, served under /setup/, and its icons.ttf.
     std::string setup_dir = "assets/web/setup";
+    /// How long one Web Setup upload may take from its headers to its last byte; a
+    /// browser that stalls mid-body would otherwise hold the one upload slot.
+    int upload_deadline_ms = 60 * 1000;
+    /// A connection that sends and receives nothing for this long is closed (libhv's
+    /// keep-alive timer, reset by every byte either way): an idle keep-alive socket, or
+    /// a client gone silent mid-headers or mid-body, gives its slot back within it. It
+    /// does not bound a client that keeps dripping bytes. stream.mjpg is exempt: a
+    /// still screen sends it nothing for as long as it stays still.
+    int idle_timeout_ms = 10 * 1000;
 };
 
 /// What the server needs from the app. Called on the HTTP thread, so an
@@ -75,7 +150,11 @@ struct ScreenServerHooks {
     /// Answer a Web Setup API request whose pairing and cross-site checks passed, with
     /// the pair token it was made with (the lock PIN unlocks one token). Blocks until
     /// the UI thread has answered or given up. Null answers 503.
-    std::function<SetupReply(SetupRoute, const std::string& body, const std::string& pair_token)>
+    /// @p query is the request's query string (`lines=200`), for the routes that read one.
+    /// For an upload route, called once the headers are in, @p body is the request's
+    /// Content-Length: the body itself goes to the SetupUpload the reply hands back.
+    std::function<SetupReply(SetupRoute, const std::string& body, const std::string& pair_token,
+                             const std::string& query)>
         web_setup;
 };
 
@@ -93,6 +172,8 @@ struct ScreenServerHooks {
  *   GET /setup/        Web Setup: its page and files (setup_dir), and fonts/icons.ttf
  *   GET|POST /setup/api/layout, POST /setup/api/layout/revert
  *                      the home layout, through hooks.web_setup; paired browsers only
+ *   /setup/api/settings, /setup/api/unlock, /setup/api/log, /setup/api/bundle
+ *                      the same way; a reply with a download streams it chunk by chunk
  *
  * One libhv worker thread. A request may block for up to kFirstFrameWaitMs while
  * a full repaint lands; stop() wakes it.
@@ -124,8 +205,15 @@ class ScreenHttpServer {
     /// it asks for the token itself.
     TouchPairing request_pairing(::HttpRequest* req) const;
 
-    /// Auth for one API request, then hand it to hooks_.web_setup.
-    int setup_api(::HttpRequest* req, ::HttpResponse* resp, SetupRoute route);
+    /// An upload route at its headers: the same auth as setup_api, then 503 when
+    /// another upload is running (@p busy), then the app's answer, whose SetupUpload
+    /// (when it accepts) takes the body. Event loop thread.
+    SetupReply begin_upload(::HttpRequest* req, SetupRoute route, bool busy);
+
+    /// Auth for one API request, then hand it to hooks_.web_setup. A JSON answer goes
+    /// into @p resp; a download is handed back in @p download for the caller to stream.
+    /// Event loop thread.
+    int setup_api(::HttpRequest* req, ::HttpResponse* resp, SetupRoute route, SetupReply& download);
 
     struct Impl;
     /// The stream thread: encodes each new frame and posts it to the event loop.

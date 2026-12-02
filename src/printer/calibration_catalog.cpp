@@ -127,6 +127,15 @@ const std::array<const char*, kStepCount>& all_step_ids() {
     return ids;
 }
 
+const char* step_name(std::string_view id) {
+    for (const StepRow& r : kSteps) {
+        if (id == r.id) {
+            return r.name;
+        }
+    }
+    return nullptr;
+}
+
 std::optional<Tier> parse_tier(std::string_view text) {
     for (Tier t : {Tier::Required, Tier::Recommended, Tier::Optional, Tier::OnRequest}) {
         if (text == tier_id(t)) {

@@ -7,6 +7,7 @@
 #include "ams_device_sections.h"
 #include "ams_error.h"
 #include "ams_fault_event.h"
+#include "ams_lane_nouns.h"
 #include "ams_state.h"
 #include "app_globals.h"
 #include "batch_feed_reconcile.h"
@@ -292,8 +293,8 @@ AmsBackendSnapmaker::AmsBackendSnapmaker(IMoonrakerAPI* api, helix::IMoonrakerCl
 
     AmsUnit unit;
     unit.unit_index = 0;
-    unit.name = "SnapSwap";
-    unit.display_name = "SnapSwap";
+    unit.name = kUnitName;
+    unit.display_name = kUnitName;
     unit.slot_count = kNumTools;
     unit.first_slot_global_index = 0;
     unit.connected = true;
@@ -483,8 +484,8 @@ void AmsBackendSnapmaker::refresh_translated_texts() {
         return;
     }
     ChannelFaultText& text = *channel_fault_text_;
-    text.shown = channel_fault_detail(text.from_error_token, text.error, text.op_state, lane_noun(),
-                                      text.lane);
+    text.shown = channel_fault_detail(text.from_error_token, text.error, text.op_state,
+                                      helix::lane_noun_for(*this, text.lane), text.lane);
     system_info_.operation_detail = text.shown;
 }
 
@@ -652,13 +653,13 @@ AmsError AmsBackendSnapmaker::do_load_filament(int slot_index) {
     case FilamentOpEligibility::FeederUnavailable:
         if (auto_load_off(channel_snapshot(slot_index))) {
             return AmsErrorHelper::slot_ineligible(
-                lane_noun(), slot_index,
+                helix::lane_noun_for(*this, slot_index), slot_index,
                 TR_NOOP("Auto loading is off; turn it on under Print Behavior"));
         }
         [[fallthrough]];
     case FilamentOpEligibility::AlreadyLoaded:
     case FilamentOpEligibility::SensorDisabled:
-        return AmsErrorHelper::slot_ineligible(lane_noun(), slot_index,
+        return AmsErrorHelper::slot_ineligible(helix::lane_noun_for(*this, slot_index), slot_index,
                                                filament_op_eligibility_reason(eligibility));
     default:
         break;
@@ -1479,7 +1480,7 @@ AmsError AmsBackendSnapmaker::unconfirmed_load_error(int head, std::string techn
                     tool),
         retry_on_resume
             ? fmt::format(fmt::runtime(lv_tr("Tap Resume to try the load again from {}.")),
-                          AmsErrorHelper::position_label(lane_noun(), head))
+                          AmsErrorHelper::position_label(helix::lane_noun_for(*this, head), head))
             : std::string(lv_tr("Load it in the filament panel, then tap Resume.")));
 }
 
@@ -2279,8 +2280,8 @@ void AmsBackendSnapmaker::apply_channel_outcome_locked(int i, const std::string&
                           error, op_state, i);
         } else {
             system_info_.action = AmsAction::ERROR;
-            system_info_.operation_detail =
-                channel_fault_detail(has_error_token, error, op_state, lane_noun(), i);
+            system_info_.operation_detail = channel_fault_detail(has_error_token, error, op_state,
+                                                                 helix::lane_noun_for(*this, i), i);
             channel_fault_text_ = ChannelFaultText{i, has_error_token, error, op_state,
                                                    system_info_.operation_detail};
             fx.changed = true;
@@ -2967,6 +2968,7 @@ void AmsBackendSnapmaker::handle_status(const nlohmann::json& status) {
         apply_toolhead_sensors_locked(delta, fx);
 
         converge_locked(fx);
+        finish_extension_locked(fx.changed);
 
         fx.official_repairs = official_flag_repairs_locked();
         fx.record_restores = record_restores_locked();

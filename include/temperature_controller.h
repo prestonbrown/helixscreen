@@ -213,7 +213,9 @@ class TemperatureController {
   private:
     friend struct TemperatureControllerTestAccess;
     void set_configured_max(HeaterType type, int deg);
-    void send_gcode_target(const std::string& klipper_name, double celsius, SendOptions opts);
+    /// @p line, when given, is sent in place of SET_HEATER_TEMPERATURE.
+    void send_gcode_target(const std::string& klipper_name, double celsius, SendOptions opts,
+                           const std::string& line = {});
     /// @p gcode_fallback resends through gcode when the printer reports the
     /// route does not exist.
     /// @p on_reply, when given, hears every outcome on the main thread.
