@@ -191,7 +191,7 @@ void ScreensaverManager::launch(ScreensaverType type) {
     hold_refresh_period();
     saver->set_start_level(plan.level);
     saver->set_waits_for_refresh(true);
-    saver->set_threads(helix::ui::saver_cpu_plan(cores_, efficiency_cores_only_,
+    saver->set_threads(helix::ui::saver_cpu_plan(cores_, fast_cores_, efficiency_cores_only_,
                                                  host_.is_printing && host_.is_printing(),
                                                  saver->max_threads())
                            .threads);
@@ -290,6 +290,8 @@ void ScreensaverManager::refresh_identity() {
     const helix::PlatformCapabilities caps = helix::PlatformCapabilities::detect();
     cores_ = caps.cpu_cores;
     efficiency_cores_only_ = caps.efficiency_cores_only;
+    fast_cores_ =
+        helix::ui::saver_fast_cores(caps.cpu_cores, caps.mixed_cores, caps.fast_cpus.size());
     version_ = helix_version_full();
     board_ = helix::ui::board_fingerprint(board_facts(caps));
 }
@@ -437,8 +439,8 @@ void ScreensaverManager::on_idle_check_tick() {
     }
 
     const bool printing = host_.is_printing && host_.is_printing();
-    const helix::ui::SaverCpuPlan cpu =
-        helix::ui::saver_cpu_plan(cores_, efficiency_cores_only_, printing, active_->max_threads());
+    const helix::ui::SaverCpuPlan cpu = helix::ui::saver_cpu_plan(
+        cores_, fast_cores_, efficiency_cores_only_, printing, active_->max_threads());
     // A print starting or ending changes the threads from the next frame on.
     active_->set_threads(cpu.threads);
     const double budget = budget_override_.value_or(cpu.budget_share);

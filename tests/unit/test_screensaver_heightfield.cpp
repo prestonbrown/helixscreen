@@ -401,6 +401,11 @@ class CarryScene : public HeightfieldScene {
     const std::vector<int>& touched(size_t lane) const {
         return touched_[lane];
     }
+    void clear_touched() {
+        for (auto& t : touched_) {
+            std::fill(t.begin(), t.end(), 0);
+        }
+    }
 
     static float row(size_t s, int32_t x) {
         return 40.0f +
@@ -476,12 +481,13 @@ TEST_CASE("a split scene renders exactly as it would with every column coloured"
     CHECK(renders_differ(split, whole, v) == 0);
 }
 
-TEST_CASE("a render split into lanes draws what one lane draws, each lane in its own columns",
+TEST_CASE("a render split into lanes draws what one lane draws, each column in one lane",
           "[screensaver][heightfield]") {
     const size_t lanes = GENERATE(size_t{2}, size_t{3});
     CAPTURE(lanes);
-    // 47 columns split unevenly between the lanes.
-    const HeightfieldView v = test_view(47, 80, 40);
+    // Four chunks of columns, the last one short.
+    const int32_t w = 3 * helix::ui::kRenderChunkColumns + 7;
+    const HeightfieldView v = test_view(w, 80, 40);
     HeightfieldRenderer one;
     HeightfieldRenderer many;
     one.init(v);
@@ -492,6 +498,7 @@ TEST_CASE("a render split into lanes draws what one lane draws, each lane in its
     REQUIRE(workers.lanes() == lanes);
     // Twice, so the second render also clears what each lane wrote in the first.
     for (int pass = 0; pass < 2; pass++) {
+        shared.clear_touched();
         one.render(alone);
         many.render(shared, &workers);
     }
@@ -500,22 +507,16 @@ TEST_CASE("a render split into lanes draws what one lane draws, each lane in its
     CHECK(many.shaded() == one.shaded());
     CHECK(many.span_pixels() == one.span_pixels());
     CHECK(renders_differ(many, one, v) == 0);
-    // Every column was coloured by exactly one lane, each lane in one run of columns.
-    size_t shared_columns = 0;
-    std::vector<size_t> lane_of(static_cast<size_t>(v.w), lanes);
-    for (size_t lane = 0; lane < lanes; lane++) {
-        for (int32_t x = 0; x < v.w; x++) {
-            if (shared.touched(lane)[x] == 0) {
-                continue;
-            }
-            shared_columns += lane_of[x] != lanes ? 1 : 0;
-            lane_of[x] = lane;
+    // Every column of the last render was coloured by exactly one lane.
+    size_t columns_off_by_lanes = 0;
+    for (int32_t x = 0; x < v.w; x++) {
+        size_t lanes_here = 0;
+        for (size_t lane = 0; lane < lanes; lane++) {
+            lanes_here += shared.touched(lane)[x] != 0 ? 1 : 0;
         }
+        columns_off_by_lanes += lanes_here == 1 ? 0 : 1;
     }
-    CHECK(shared_columns == 0);
-    CHECK(std::is_sorted(lane_of.begin(), lane_of.end()));
-    CHECK(lane_of.front() == 0);
-    CHECK(lane_of.back() == lanes - 1);
+    CHECK(columns_off_by_lanes == 0);
 }
 
 TEST_CASE("a render leaves nothing of the last one where it draws less",

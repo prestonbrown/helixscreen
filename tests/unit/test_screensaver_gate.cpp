@@ -62,8 +62,10 @@ TEST_CASE("a saver draws on two threads with two cores of budget only on an idle
           "[screensaver][screensaver_gate]") {
     using helix::ui::saver_cpu_plan;
     using helix::ui::SaverCpuPlan;
+    // A board of one design: every core is fast.
     const auto plan = [](int cores, bool efficiency_only, bool printing, size_t saver_threads) {
-        const SaverCpuPlan p = saver_cpu_plan(cores, efficiency_only, printing, saver_threads);
+        const SaverCpuPlan p =
+            saver_cpu_plan(cores, cores, efficiency_only, printing, saver_threads);
         return std::make_pair(p.threads, p.budget_share);
     };
     using P = std::pair<size_t, double>;
@@ -80,6 +82,23 @@ TEST_CASE("a saver draws on two threads with two cores of budget only on an idle
     CHECK(plan(2, false, false, 4) == P{1, 0.50});
     CHECK(plan(1, false, false, 4) == P{1, 0.10});
     CHECK(plan(0, false, false, 4) == P{1, 0.10});
+}
+
+TEST_CASE("on mixed cores only the fast ones count toward a second saver thread",
+          "[screensaver][screensaver_gate]") {
+    using helix::ui::saver_cpu_plan;
+    using helix::ui::saver_fast_cores;
+    CHECK(saver_fast_cores(8, false, 0) == 8);
+    CHECK(saver_fast_cores(8, true, 4) == 4);
+    CHECK(saver_fast_cores(8, true, 0) == 0); // mixed, fast kind unknown
+    // Four big and four little cores: two threads.
+    CHECK(saver_cpu_plan(8, saver_fast_cores(8, true, 4), false, false, 4).threads == 2);
+    // Two big cores of six: one thread, with the whole board's single-thread budget.
+    const auto two_big = saver_cpu_plan(6, saver_fast_cores(6, true, 2), false, false, 4);
+    CHECK(two_big.threads == 1);
+    CHECK(two_big.budget_share == 1.00);
+    // Mixed cores that can't be ranked: one thread.
+    CHECK(saver_cpu_plan(8, saver_fast_cores(8, true, 0), false, false, 4).threads == 1);
 }
 
 TEST_CASE("over budget steps down one level, at the bottom it is too heavy",

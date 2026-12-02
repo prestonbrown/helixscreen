@@ -1079,7 +1079,7 @@ DirtyRect AquaSim::paint_water(FrameTarget& frame) {
     derive_grids();
     Scene scene(*this);
     if (lanes_ > 1 && !workers_) {
-        workers_ = std::make_unique<SaverWorkers>(lanes_);
+        workers_ = std::make_unique<SaverWorkers>(lanes_, lane_cpus_);
         size_shade_lanes(workers_->lanes());
     }
     renderer_.render(scene, lanes_ > 1 ? workers_.get() : nullptr);
@@ -1537,8 +1537,9 @@ size_t AquaSim::heap_bytes() const {
            }();
 }
 
-void AquaSim::set_lanes(size_t lanes) {
+void AquaSim::set_lanes(size_t lanes, const std::vector<int>& cpus) {
     lanes_ = std::clamp<size_t>(lanes, 1, kMaxRenderLanes);
+    lane_cpus_ = cpus;
 }
 
 void AquaSim::size_shade_lanes(size_t count) {

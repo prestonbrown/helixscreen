@@ -223,9 +223,15 @@ samples `CLOCK_PROCESS_CPUTIME_ID` (every thread, LVGL's draw thread included) a
 - A run ignores its first second, then closes a 5 s window after another for as long as it runs:
   `(cpu delta - baseline * wall) / wall` as a share of one core.
 - The budget and the threads a saver draws with come from `saver_cpu_plan`. Idle on 4 or more
-  cores, not all of them efficiency cores, a saver that can split its frame
+  fast cores, not all of them efficiency cores, a saver that can split its frame
   (`SaverBase::max_threads` above 1, so far only Aqua Surface) draws with `kSaverMaxThreads` (2)
-  threads and a budget of one core per thread, 200%. Everything else draws on the LVGL thread
+  threads and a budget of one core per thread, 200%. Fast cores (`saver_fast_cores`) are every
+  core on a board of one design and the big cores of a big.LITTLE board
+  (`PlatformCapabilities::fast_cpus`, the cores whose Arm part is not an in-order efficiency
+  design); a board that mixes designs it cannot rank has none. On a big.LITTLE board the
+  saver's threads, the LVGL thread included, keep to the big cores while the saver's workers
+  exist (`SaverWorkers`), since the scheduler otherwise settles two half-loaded threads on the
+  little cores. Everything else draws on the LVGL thread
   alone with `saver_budget_share`, as a share of one core: 4 or more cores 100% (50% when every
   core is an in-order efficiency design, `PlatformCapabilities::efficiency_cores_only`), 3 cores
   75%, 2 cores 50%, 1 core 10%. While `SaverHost::is_printing` says a print holds the machine:
@@ -788,10 +794,11 @@ other scale (replicated), dithered at 16 bpp. It decides the output format once 
 the three channels in 16-bit lanes of one word, and at 32 bpp copies a replicated row from the
 row above. Both savers render at half the canvas and upscale.
 
-Every column of a render is independent, so `render(scene, workers)` splits the columns into
-lanes, one per `SaverWorkers` thread, when the scene's `max_lanes()` allows (Aqua's does; High
-Fly's is 1). Each lane runs every slice on its own columns (`HeightfieldColumns`) and keeps its
-own scratch, the scene takes the column past a lane's end from the grid rather than from the
+Every column of a render is independent, so `render(scene, workers)` runs it in lanes, one
+per `SaverWorkers` thread, when the scene's `max_lanes()` allows (Aqua's does; High Fly's is 1).
+Lanes pull chunks of `kRenderChunkColumns` columns until none are left, so a lane on a slower
+core draws fewer. A lane runs every slice over one chunk at a time (`HeightfieldColumns`) and
+keeps its own scratch, the scene takes the column past a lane's end from the grid rather than from the
 neighbouring lane, and `render()` returns once every lane has, before the silhouette pass that
 reads across columns. The output is the same, byte for byte, for any number of lanes.
 

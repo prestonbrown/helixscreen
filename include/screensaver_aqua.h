@@ -46,9 +46,8 @@ class AquaScreensaver : public ClockSaver<AquaSim> {
     size_t max_threads() const override {
         return kMaxRenderLanes;
     }
-    void on_threads(size_t threads) override {
-        sim_.set_lanes(threads);
-    }
+    /// On a big.LITTLE board the lanes keep to the big cores.
+    void on_threads(size_t threads) override;
 
   private:
     friend class AquaScreensaverTestAccess;

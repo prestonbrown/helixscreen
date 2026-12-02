@@ -41,13 +41,19 @@ struct SaverCpuPlan {
 /**
  * @brief The threads and budget for a saver able to draw with `saver_threads` threads
  *
- * Idle on 4 or more cores, not all of them efficiency cores, the budget is kSaverMaxThreads
- * cores and the saver draws with as many threads as both it and that budget allow, one core
- * each. Every other board, a print in progress, or a saver that draws on one thread: one
- * thread and saver_budget_share.
+ * `fast_cores` is the cores a saver thread may run on at full speed: every core on a board of
+ * one design, the big cores of a big.LITTLE board, and 0 when a board mixes designs it cannot
+ * rank (saver_fast_cores). Idle with 4 or more of them, not all efficiency cores, the budget
+ * is kSaverMaxThreads cores and the saver draws with as many threads as both it and that
+ * budget allow, one core each. Every other board, a print in progress, or a saver that draws
+ * on one thread: one thread and saver_budget_share of all `cores`.
  */
-SaverCpuPlan saver_cpu_plan(int cores, bool efficiency_cores_only, bool printing,
+SaverCpuPlan saver_cpu_plan(int cores, int fast_cores, bool efficiency_cores_only, bool printing,
                             size_t saver_threads);
+
+/// saver_cpu_plan's `fast_cores`: `cores` on a board of one design, the fast cores on mixed
+/// cores, 0 on mixed cores none of which can be named fast.
+int saver_fast_cores(int cores, bool mixed_cores, size_t fast_cpu_count);
 
 enum class GateDecision {
     KEEP,      ///< within budget: the level stays

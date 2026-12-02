@@ -11,6 +11,7 @@
 #include "screensaver_workers.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstring>
 
@@ -152,11 +153,23 @@ void HeightfieldRenderer::render(HeightfieldScene& scene, SaverWorkers* workers)
     if (lanes <= 1) {
         tally[0] = render_columns(scene, {0, W, 0});
     } else {
+        // Lanes pull chunks of columns until none are left, so a lane on a slower core simply
+        // draws fewer of them.
+        const int32_t chunks = (W + kRenderChunkColumns - 1) / kRenderChunkColumns;
+        std::atomic<int32_t> next{0};
         workers->run(lanes, [&](size_t lane) {
-            const auto n = static_cast<int64_t>(lanes);
-            const auto x0 = static_cast<int32_t>(W * static_cast<int64_t>(lane) / n);
-            const auto x1 = static_cast<int32_t>(W * static_cast<int64_t>(lane + 1) / n);
-            tally[lane] = render_columns(scene, {x0, x1, lane});
+            for (;;) {
+                const int32_t k = next.fetch_add(1, std::memory_order_relaxed);
+                if (k >= chunks) {
+                    break;
+                }
+                const int32_t x0 = k * kRenderChunkColumns;
+                const int32_t x1 = std::min(W, x0 + kRenderChunkColumns);
+                const LaneTally t = render_columns(scene, {x0, x1, lane});
+                tally[lane].samples += t.samples;
+                tally[lane].shaded += t.shaded;
+                tally[lane].span_pixels += t.span_pixels;
+            }
         });
     }
     for (size_t lane = 0; lane < lanes; lane++) {

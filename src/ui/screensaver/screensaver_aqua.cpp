@@ -4,6 +4,7 @@
 
 #include "screensaver_aqua.h"
 
+#include "platform_capabilities.h"
 #include "screensaver_print_colors.h"
 
 #include <string>
@@ -47,6 +48,10 @@ void AquaScreensaver::draw_clock_text(const std::vector<DirtyRect>& under,
     }
     meridiem_.draw(canvas(), meridiem, mbox, print_state_color(reading.mode, LINE_COLOR), LV_OPA_90,
                    LV_TEXT_ALIGN_CENTER, under, dirty);
+}
+
+void AquaScreensaver::on_threads(size_t threads) {
+    sim_.set_lanes(threads, helix::PlatformCapabilities::cached().fast_cpus);
 }
 
 void AquaScreensaver::reset_clock_text() {

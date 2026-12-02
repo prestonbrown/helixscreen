@@ -22,6 +22,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace helix {
 
@@ -67,6 +68,13 @@ struct CpuInfo {
     /// A7, A35, A53, A55, A510, A520), read from "CPU implementer" and "CPU part".
     /// False when any core is another design or no core names one (x86, MIPS).
     bool efficiency_cores_only = false;
+    /// The cores are not all one design (big.LITTLE and the like): two cores name a different
+    /// implementer or part.
+    bool mixed_cores = false;
+    /// On mixed cores, the processor numbers of the cores that are not in-order efficiency
+    /// designs, when every core is an Arm design and both kinds are present; empty otherwise,
+    /// including mixed cores whose faster kind cannot be told from their parts.
+    std::vector<int> fast_cpus;
     /// Human-readable CPU name. Which key carries it is architecture-specific
     /// ("model name" on x86, "Hardware" on ARM, "cpu model" on MIPS), so the
     /// parser tries each; "" when none of them appears.
@@ -86,6 +94,8 @@ struct PlatformCapabilities {
     int cpu_cores = 0;                  ///< Number of CPU cores from /proc/cpuinfo
     float bogomips = 0.0f;              ///< BogoMIPS value (speed indicator)
     bool efficiency_cores_only = false; ///< CpuInfo::efficiency_cores_only
+    bool mixed_cores = false;           ///< CpuInfo::mixed_cores
+    std::vector<int> fast_cpus;         ///< CpuInfo::fast_cpus
 
     // Derived capabilities
 

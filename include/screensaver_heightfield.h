@@ -104,11 +104,11 @@ void build_heightfield_slices(const HeightfieldView& view, std::vector<Heightfie
  * would with every column coloured.
  */
 /**
- * @brief The columns [x0, x1) one lane of a render draws
+ * @brief The columns [x0, x1) one lane of a render draws in one pass over the slices
  *
- * Lanes of one render run at once, each on its own thread. A lane reads and writes only its
- * own columns of the arrays a scene is handed; anything else a scene keeps per call belongs
- * to `lane`.
+ * Lanes of one render run at once, each on its own thread, and a lane may make several
+ * passes, each over other columns. A pass reads and writes only its own columns of the arrays
+ * a scene is handed; anything else a scene keeps per call belongs to `lane`.
  */
 struct HeightfieldColumns {
     int32_t x0 = 0;
@@ -118,6 +118,9 @@ struct HeightfieldColumns {
 
 /// The most lanes one render splits into.
 constexpr size_t kMaxRenderLanes = 4;
+/// Columns a lane takes at a time when a render runs in more than one. Each one costs a lane
+/// its own pass over the slices' grid and wrinkle rows.
+constexpr int32_t kRenderChunkColumns = 48;
 
 class SaverWorkers;
 
@@ -147,7 +150,7 @@ class HeightfieldScene {
      * @brief Fills `colors` of slice `index` in columns `cols`, whose heights
      * sample_heights() gave, wherever `wanted` is non-zero (every column when it is null)
      *
-     * Each lane's slices come in order, each once. Colours of columns not wanted are never
+     * Each pass's slices come in order, each once. Colours of columns not wanted are never
      * read, and neither is `wanted` outside `cols`.
      */
     virtual void shade_slice(size_t /*index*/, const HeightfieldSlice& /*slice*/,

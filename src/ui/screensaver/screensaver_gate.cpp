@@ -21,9 +21,13 @@ double saver_budget_share(int cores, bool efficiency_cores_only, bool printing) 
     return printing ? 0.05 : 0.10;
 }
 
-SaverCpuPlan saver_cpu_plan(int cores, bool efficiency_cores_only, bool printing,
+int saver_fast_cores(int cores, bool mixed_cores, size_t fast_cpu_count) {
+    return mixed_cores ? static_cast<int>(fast_cpu_count) : cores;
+}
+
+SaverCpuPlan saver_cpu_plan(int cores, int fast_cores, bool efficiency_cores_only, bool printing,
                             size_t saver_threads) {
-    if (cores >= 4 && !efficiency_cores_only && !printing && saver_threads > 1) {
+    if (fast_cores >= 4 && !efficiency_cores_only && !printing && saver_threads > 1) {
         const size_t threads = std::min(saver_threads, kSaverMaxThreads);
         return {threads, static_cast<double>(threads)};
     }

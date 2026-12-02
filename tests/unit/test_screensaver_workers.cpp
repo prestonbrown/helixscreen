@@ -4,7 +4,12 @@
 
 #include "screensaver_workers.h"
 
+#if defined(__linux__)
+#include <sched.h>
+#endif
+
 #include <atomic>
+#include <set>
 #include <thread>
 #include <vector>
 
@@ -58,5 +63,38 @@ TEST_CASE("one saver lane is the caller alone", "[screensaver][saver_workers]") 
     workers.run(3, [&](size_t) { on = std::this_thread::get_id(); });
     CHECK(on == std::this_thread::get_id());
 }
+
+#if defined(__linux__)
+namespace {
+std::set<int> calling_thread_cpus() {
+    cpu_set_t set;
+    CPU_ZERO(&set);
+    std::set<int> cpus;
+    if (sched_getaffinity(0, sizeof(set), &set) == 0) {
+        for (int c = 0; c < CPU_SETSIZE; c++) {
+            if (CPU_ISSET(c, &set)) {
+                cpus.insert(c);
+            }
+        }
+    }
+    return cpus;
+}
+} // namespace
+
+TEST_CASE("saver workers given cores keep every lane to them and give the caller its own back",
+          "[screensaver][saver_workers]") {
+    const std::set<int> before = calling_thread_cpus();
+    REQUIRE_FALSE(before.empty());
+    const int fast = *before.rbegin();
+    {
+        SaverWorkers workers(2, {fast});
+        std::vector<std::set<int>> on(2);
+        workers.run(2, [&](size_t lane) { on[lane] = calling_thread_cpus(); });
+        CHECK(on[0] == std::set<int>{fast});
+        CHECK(on[1] == std::set<int>{fast});
+    }
+    CHECK(calling_thread_cpus() == before);
+}
+#endif
 
 #endif // HELIX_ENABLE_SCREENSAVER

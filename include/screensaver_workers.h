@@ -22,8 +22,15 @@ namespace helix::ui {
  */
 class SaverWorkers {
   public:
-    /// Starts `wanted` - 1 workers; lanes() is fewer when a thread could not start.
-    explicit SaverWorkers(size_t wanted);
+    /**
+     * @brief Starts `wanted` - 1 workers; lanes() is fewer when a thread could not start
+     *
+     * With `cpus` (processor numbers, such as a big.LITTLE board's big cores) the workers and
+     * the constructing thread run on those cores only, until the destructor, which must run
+     * on the constructing thread, puts that thread's cores back. Where the cores cannot be
+     * set, everything runs wherever the scheduler puts it.
+     */
+    explicit SaverWorkers(size_t wanted, const std::vector<int>& cpus = {});
     ~SaverWorkers();
     SaverWorkers(const SaverWorkers&) = delete;
     SaverWorkers& operator=(const SaverWorkers&) = delete;
@@ -46,6 +53,9 @@ class SaverWorkers {
     uint64_t generation_ = 0;
     bool stopping_ = false;
     std::vector<std::thread> threads_;
+    std::vector<int> cpus_;
+    /// The constructing thread's cores before they were set, to put back; empty when unset.
+    std::vector<unsigned char> caller_mask_;
 };
 
 } // namespace helix::ui
