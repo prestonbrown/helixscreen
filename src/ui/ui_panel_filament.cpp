@@ -434,6 +434,7 @@ void FilamentPanel::deinit_subjects() {
 
     external_spool_observer_.reset();
     orientation_observer_.reset();
+    breakpoint_observer_.reset();
     ams_loaded_observer_.reset();
     ams_current_slot_observer_.reset();
     // Watches PrinterState's print_state_enum, a subject tests deinit between
@@ -560,12 +561,6 @@ void FilamentPanel::bind_widgets() {
     if (!panel_)
         return;
 
-    // Find preset buttons (for visual state updates)
-    const char* preset_names[] = {"preset_pla", "preset_petg", "preset_abs", "preset_tpu"};
-    for (int i = 0; i < 4; i++) {
-        preset_buttons_[i] = lv_obj_find_by_name(panel_, preset_names[i]);
-    }
-
     // Action buttons (btn_load, btn_unload, btn_purge) - disabled state managed by XML bindings
 
     // Find safety warning card
@@ -600,16 +595,6 @@ void FilamentPanel::bind_widgets() {
         helix::ui::find_required(panel_, "external_spool_material_label", get_name());
     external_spool_color_label_ =
         helix::ui::find_required(panel_, "external_spool_color_label", get_name());
-
-    // Find spool preset widgets
-    spool_preset_row_ = helix::ui::find_required(panel_, "spool_preset_row", get_name());
-    spool_preset_button_ = helix::ui::find_required(panel_, "preset_spool", get_name());
-    spool_preset_label_ = helix::ui::find_required(panel_, "spool_preset_label", get_name());
-    // Every preset button holds a "preset_temps"; this one is the spool's.
-    spool_preset_temps_ =
-        helix::ui::find_required(spool_preset_button_, "preset_temps", get_name());
-    spool_preset_nozzle_temp_ =
-        helix::ui::find_required(spool_preset_button_, "preset_nozzle_temp", get_name());
 
     // Setup external spool display (creates canvas, wires observer)
     setup_external_spool_display();
@@ -740,9 +725,46 @@ void FilamentPanel::setup_orientation_rewire_observer() {
     // The immediate registration fire is harmless: bind_widgets() is
     // idempotent (creation steps compare their container), so re-running it
     // against the tree setup() just bound creates nothing twice.
+    //
+    // The flip builds the cards' own <if>s afresh, and their observers join
+    // this subject's list during this same notification, behind this one: LVGL
+    // calls them before the notification ends. So the panel binds again once
+    // the notification is over, and registers the breakpoint observer again
+    // behind the new <if>s.
     orientation_observer_ = helix::ui::observe<int>(
         portrait_subject, this,
-        [](FilamentPanel* self, int /*is_portrait*/) { self->bind_widgets(); },
+        [](FilamentPanel* self, int /*is_portrait*/) {
+            self->bind_widgets();
+            self->observe_breakpoint_rebuilds();
+            self->object_lifetime_.defer("FilamentPanel::orientation_rebind",
+                                         [self]() { self->bind_widgets(); });
+        },
+        subject_never_freed(), helix::ui::Dispatch::Immediate);
+}
+
+void FilamentPanel::observe_breakpoint_rebuilds() {
+    // filament_material_group.xml rebuilds the presets and the spool preset in
+    // <if>s on ui_breakpoint: the new branch is built inside
+    // lv_subject_set_int(), and the old one is detached then and freed on the
+    // next timer pass. The panel finds those widgets live, but their checked
+    // state is applied here, so it binds again once they are built. Same
+    // contract as the orientation observer: Immediate, and registered after
+    // those <if>s, which an orientation flip re-creates; so the orientation
+    // observer registers this one again after each flip. Only a change
+    // rebinds, so the registration fire is a no-op.
+    lv_subject_t* breakpoint = theme_manager_get_breakpoint_subject();
+    if (!breakpoint) {
+        return;
+    }
+    breakpoint_observer_ = helix::ui::observe<int>(
+        breakpoint, this,
+        [bound = lv_subject_get_int(breakpoint)](FilamentPanel* self, int value) mutable {
+            if (value == bound) {
+                return;
+            }
+            bound = value;
+            self->bind_widgets();
+        },
         subject_never_freed(), helix::ui::Dispatch::Immediate);
 }
 
@@ -856,20 +878,35 @@ void FilamentPanel::update_safety_state() {
                   allowed, has_known_spool, nozzle_current_);
 }
 
+lv_obj_t* FilamentPanel::preset_button(int slot) const {
+    static constexpr const char* kPresetButtonNames[kPresetCount] = {"preset_pla", "preset_petg",
+                                                                     "preset_abs", "preset_tpu"};
+    if (!panel_ || slot < 0 || slot >= kPresetCount) {
+        return nullptr;
+    }
+    return lv_obj_find_by_name(panel_, kPresetButtonNames[slot]);
+}
+
+lv_obj_t* FilamentPanel::spool_preset_button() const {
+    return panel_ ? lv_obj_find_by_name(panel_, "preset_spool") : nullptr;
+}
+
 void FilamentPanel::update_preset_buttons_visual() {
-    for (int i = 0; i < 4; i++) {
-        if (!preset_buttons_[i])
+    for (int i = 0; i < kPresetCount; i++) {
+        lv_obj_t* button = preset_button(i);
+        if (!button)
             continue;
 
         if (i == selected_material_) {
-            lv_obj_add_state(preset_buttons_[i], LV_STATE_CHECKED);
+            lv_obj_add_state(button, LV_STATE_CHECKED);
         } else {
-            lv_obj_remove_state(preset_buttons_[i], LV_STATE_CHECKED);
+            lv_obj_remove_state(button, LV_STATE_CHECKED);
         }
     }
     // Deselect spool preset when a standard preset is selected
-    if (spool_preset_button_ && selected_material_ >= 0) {
-        lv_obj_remove_state(spool_preset_button_, LV_STATE_CHECKED);
+    lv_obj_t* spool = spool_preset_button();
+    if (spool && selected_material_ >= 0) {
+        lv_obj_remove_state(spool, LV_STATE_CHECKED);
     }
 }
 
@@ -1142,10 +1179,11 @@ void FilamentPanel::reset_presets_to_defaults() {
 }
 
 bool FilamentPanel::handle_preset_longpress(int slot) {
-    if (slot < 0 || slot >= kPresetCount || !preset_buttons_[slot]) {
+    lv_obj_t* button = preset_button(slot);
+    if (!button) {
         return false;
     }
-    lv_obj_t* screen = lv_obj_get_screen(preset_buttons_[slot]);
+    lv_obj_t* screen = lv_obj_get_screen(button);
     // Reset-to-defaults affordance is preset-editing-only — gated purely on whether
     // this callback is set before show() (matches the retired MaterialPickerMenu's
     // reset_callback_ gate). The AMS slot-assignment picker never calls this, so its
@@ -2089,8 +2127,8 @@ void FilamentPanel::handle_spool_preset_button() {
     update_preset_buttons_visual();
 
     // Highlight spool preset
-    if (spool_preset_button_) {
-        lv_obj_add_state(spool_preset_button_, LV_STATE_CHECKED);
+    if (lv_obj_t* spool = spool_preset_button()) {
+        lv_obj_add_state(spool, LV_STATE_CHECKED);
     }
 
     update_temp_display();
@@ -2121,11 +2159,12 @@ void FilamentPanel::handle_spool_preset_button() {
 void FilamentPanel::update_spool_preset() {
     cached_active_material_ = helix::get_active_material();
 
-    if (!spool_preset_button_)
+    lv_obj_t* spool = spool_preset_button();
+    if (!spool)
         return;
 
     if (!cached_active_material_.has_value()) {
-        lv_obj_add_flag(spool_preset_button_, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(spool, LV_OBJ_FLAG_HIDDEN);
         return;
     }
 
@@ -2138,7 +2177,7 @@ void FilamentPanel::update_spool_preset() {
         preset_lower = helix::text_io::to_lower(preset_lower);
         mat_lower = helix::text_io::to_lower(mat_lower);
         if (preset_lower == mat_lower) {
-            lv_obj_add_flag(spool_preset_button_, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_add_flag(spool, LV_OBJ_FLAG_HIDDEN);
             return;
         }
     }
@@ -2146,26 +2185,28 @@ void FilamentPanel::update_spool_preset() {
     // Novel material — show spool preset button.
     // Using lv_label_set_text directly: text is dynamic (material name + computed temps)
     // so subject binding is not practical here.
-    lv_obj_remove_flag(spool_preset_button_, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_remove_flag(spool, LV_OBJ_FLAG_HIDDEN);
 
-    if (spool_preset_label_) {
-        lv_label_set_text(spool_preset_label_, active.material_name.c_str());
+    // Every preset button holds a "preset_temps"; these are the spool's.
+    lv_obj_t* label = lv_obj_find_by_name(spool, "spool_preset_label");
+    lv_obj_t* temps = lv_obj_find_by_name(spool, "preset_temps");
+    lv_obj_t* nozzle_temp = lv_obj_find_by_name(spool, "preset_nozzle_temp");
+    if (label) {
+        lv_label_set_text(label, active.material_name.c_str());
     }
-    if (spool_preset_temps_) {
+    if (temps) {
         auto text = fmt::format("{} / {}°C", active.material_info.nozzle_recommended(),
                                 active.material_info.bed_temp);
-        lv_label_set_text(spool_preset_temps_, text.c_str());
+        lv_label_set_text(temps, text.c_str());
     }
-    if (spool_preset_nozzle_temp_) {
-        lv_label_set_text(spool_preset_nozzle_temp_,
+    if (nozzle_temp) {
+        lv_label_set_text(nozzle_temp,
                           fmt::format("{}°C", active.material_info.nozzle_recommended()).c_str());
-        helix::ui::show_label_that_fits(spool_preset_temps_, spool_preset_nozzle_temp_);
+        helix::ui::show_label_that_fits(temps, nozzle_temp);
     }
 
     // Deselect spool button initially (user must tap)
-    if (spool_preset_button_) {
-        lv_obj_remove_state(spool_preset_button_, LV_STATE_CHECKED);
-    }
+    lv_obj_remove_state(spool, LV_STATE_CHECKED);
 
     spdlog::debug("[{}] Spool preset shown: {} ({}°C / {}°C)", get_name(), active.display_name,
                   active.material_info.nozzle_recommended(), active.material_info.bed_temp);

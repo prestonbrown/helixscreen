@@ -251,6 +251,11 @@ class FilamentPanel : public PanelBase {
     /// XML <if> rebuild. Registration order is load-bearing — see the .cpp.
     void setup_orientation_rewire_observer();
 
+    /// Owns the ui_breakpoint observer that calls bind_widgets() after the
+    /// Material card's <if> rebuilds. Re-registered after every orientation
+    /// flip, which re-creates those <if>s; see the .cpp.
+    void observe_breakpoint_rebuilds();
+
     /// Creates the mini combined graph and the open-overlay click wiring in
     /// the current tree's temp_graph_container. Idempotent per container.
     void setup_temp_graph();
@@ -549,14 +554,12 @@ class FilamentPanel : public PanelBase {
     // Action buttons (btn_load_, btn_unload_, btn_purge_) - disabled state managed by XML bindings
     lv_obj_t* safety_warning_ = nullptr;
     lv_obj_t* status_icon_ = nullptr;
-    lv_obj_t* preset_buttons_[4] = {nullptr};
 
-    // Dynamic spool preset button (shown when active material != standard preset)
-    lv_obj_t* spool_preset_row_ = nullptr;
-    lv_obj_t* spool_preset_button_ = nullptr;
-    lv_obj_t* spool_preset_label_ = nullptr;
-    lv_obj_t* spool_preset_temps_ = nullptr;
-    lv_obj_t* spool_preset_nozzle_temp_ = nullptr;
+    // The preset buttons and the spool's own (shown when the active material
+    // matches no preset) live in <if>s that rebuild them, so they are found
+    // in the live tree on every use, never kept.
+    [[nodiscard]] lv_obj_t* preset_button(int slot) const;
+    [[nodiscard]] lv_obj_t* spool_preset_button() const;
     std::optional<helix::ActiveMaterial> cached_active_material_;
     // Warning dialogs for filament sensor integration
     lv_obj_t* load_warning_dialog_ = nullptr;
@@ -622,6 +625,7 @@ class FilamentPanel : public PanelBase {
     ObserverGuard ams_action_observer_; ///< Ends operation guard when AMS action returns to idle
     ObserverGuard
         orientation_observer_; ///< Rebinds widgets after the portrait/landscape <if> rebuild
+    ObserverGuard breakpoint_observer_; ///< Rebinds widgets after the ui_breakpoint <if> rebuilds
 
     //
     // === Private Helpers ===
