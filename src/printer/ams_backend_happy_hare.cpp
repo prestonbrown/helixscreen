@@ -246,12 +246,13 @@ AmsSystemInfo AmsBackendHappyHare::get_system_info() const {
     // panel indicator (heat-waves icon, live temp) and the dryer overlay show a
     // reading. Each unit resolves its OWN heater + env sensor: a scalar shared
     // sensor/heater applies to every unit (QIDI Box, common case); a per-gate
-    // (EMU) list maps each unit to the object at its first gate, so multi-MMU rigs
-    // with distinct box sensors read correctly. Happy Hare keeps one setpoint and one
-    // end-of-cycle clock, so the countdown stays global even where gates dry one by one.
-    // Environment is independent of dryer support: a passive enclosure has a sensor and
-    // no heater, and a heater reports a temperature with no sensor configured. Each unit
-    // below is skipped on its own when it has neither, so no outer gate is needed.
+    // list maps each unit to the object at its first gate, so multi-MMU rigs with
+    // distinct box sensors read correctly. A unit with a sensor per lane (EMU) is
+    // then overridden below: its active lane, else its last used lane, else nothing. Happy Hare
+    // keeps one setpoint and one end-of-cycle clock, so the countdown stays global even where gates
+    // dry one by one. Environment is independent of dryer support: a passive enclosure has a sensor
+    // and no heater, and a heater reports a temperature with no sensor configured. Each unit below
+    // is skipped on its own when it has neither, so no outer gate is needed.
     for (auto& unit : info.units) {
         const int gi = unit.first_slot_global_index;
 
