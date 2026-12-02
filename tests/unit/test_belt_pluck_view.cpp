@@ -20,6 +20,7 @@
 #include "belt_pluck_run.h"
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml.h"
+#include "settings_manager.h"
 
 #include <fstream>
 #include <sstream>
@@ -162,10 +163,13 @@ TEST_CASE_METHOD(PluckViewFixture, "The pluck view follows a session from quiet 
     CHECK(hidden("bp_prepare"));
     CHECK_FALSE(hidden("bp_listen"));
     CHECK(num("bp_can_next") == 0);
+    CHECK_FALSE(hidden("bp_btn_show_belt"));
 
     auto a = plucks("a");
     a.insert(a.begin() + 3, "knock_4.csv");
     play(a);
+    // Show me only helps before the belt is heard.
+    CHECK(hidden("bp_btn_show_belt"));
     CHECK(text("bp_reading").rfind("79.", 0) == 0);
     CHECK(num("bp_can_next") == 1);
     CHECK(text("bp_next_text") == "Next: belt B");
@@ -188,6 +192,63 @@ TEST_CASE_METHOD(PluckViewFixture, "The pluck view follows a session from quiet 
     CHECK(text("bp_b_hz").rfind("81.", 0) == 0);
     CHECK(num("bp_verdict") == static_cast<int>(BeltVerdict::CLOSE));
     CHECK(text("bp_advice").find("belt A") != std::string::npos);
+
+    // Belt A tightened past B: Pluck A again reads it higher, and the advice follows.
+    controller.repluck(PluckBelt::A);
+    REQUIRE(num("bp_phase") == 2);
+    std::vector<std::string> tighter;
+    for (int round = 0; round < 2; ++round) {
+        for (int i = 1; i <= 3; ++i) {
+            tighter.push_back("../a_belt_86hz_" + std::to_string(i) + ".csv");
+            tighter.push_back("quiet.csv");
+        }
+    }
+    play(tighter);
+    REQUIRE(num("bp_can_next") == 1);
+    controller.next();
+    REQUIRE(num("bp_phase") == 4);
+    const auto c = compare_pluck_belts(std::stof(text("bp_a_hz")), std::stof(text("bp_b_hz")));
+    INFO(text("bp_a_hz") << " vs " << text("bp_b_hz"));
+    REQUIRE(c.verdict == BeltVerdict::ADJUST);
+    CHECK(num("bp_verdict") == static_cast<int>(BeltVerdict::ADJUST));
+    CHECK(text("bp_advice") == helix::ui::pluck_advice(c));
+}
+
+TEST_CASE_METHOD(PluckViewFixture, "The belt being plucked is titled by its saved name",
+                 "[belt][pluck_view]") {
+    struct LayoutGuard {
+        ~LayoutGuard() {
+            helix::SettingsManager::instance().set_belt_layout(static_cast<int>(BeltLayout::UNSET));
+        }
+    } guard;
+    helix::SettingsManager::instance().set_belt_layout(
+        static_cast<int>(BeltLayout::A_RIGHT_B_LEFT));
+    play({"quiet.csv"});
+    const std::string title = text("bp_belt_title");
+    INFO(title);
+    CHECK((
+        title.find(helix::ui::belt_path_name(BeltPath::PATH_A, BeltLayout::A_RIGHT_B_LEFT).title) !=
+            std::string::npos ||
+        title.find(helix::ui::belt_path_name(BeltPath::PATH_B, BeltLayout::A_RIGHT_B_LEFT).title) !=
+            std::string::npos));
+}
+
+TEST_CASE_METHOD(PluckViewFixture, "While the head settles, only the settling card shows",
+                 "[belt][pluck_view]") {
+    lv_subject_t* phase = lv_xml_get_subject(nullptr, "bp_phase");
+    REQUIRE(phase != nullptr);
+    for (const auto& [value, section] : {std::pair{0, "bp_prepare"}, std::pair{2, "bp_listen"},
+                                         std::pair{3, "bp_listen"}, std::pair{4, "bp_compare"}}) {
+        INFO("bp_phase " << value);
+        lv_subject_set_int(phase, value);
+        controller.set_preparing(false);
+        REQUIRE_FALSE(hidden(section));
+        CHECK(hidden("bp_preparing_card"));
+        controller.set_preparing(true);
+        CHECK(hidden(section));
+        CHECK_FALSE(hidden("bp_preparing_card"));
+    }
+    controller.set_preparing(false);
 }
 
 TEST_CASE("A board too slow for the pluck mode is reported and stops listening",

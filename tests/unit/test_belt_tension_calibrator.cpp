@@ -442,10 +442,12 @@ TEST_CASE_METHOD(BeltCalibratorFixture, "buzz_path buzzes the path's own stepper
             path, [&]() { done = true; }, [&](const std::string& msg) { FAIL(msg); });
         // Busy until Klipper answers: the panel's gate reads this state.
         CHECK(calibrator_->get_state() == BeltTensionCalibrator::State::BUZZING);
+        CHECK(calibrator_->motion_in_flight());
         mock_client_.fire_deferred("printer.gcode.script");
         REQUIRE(pump_until(done));
         CHECK(mock_client_.gcode_script_history() == std::vector<std::string>{gcode});
         CHECK(calibrator_->get_state() == BeltTensionCalibrator::State::IDLE);
+        CHECK_FALSE(calibrator_->motion_in_flight());
     }
 }
 
@@ -466,6 +468,7 @@ TEST_CASE_METHOD(BeltCalibratorFixture,
     REQUIRE(pump_until(failed));
     CHECK(message.find("Unknown stepper stepper_y") != std::string::npos);
     CHECK(calibrator_->get_state() == BeltTensionCalibrator::State::IDLE);
+    CHECK_FALSE(calibrator_->motion_in_flight());
 }
 
 TEST_CASE_METHOD(BeltCalibratorFixture, "measure_path reports both curves",
@@ -686,6 +689,20 @@ TEST_CASE_METHOD(BeltCalibratorFixture, "a lap the printer rejects is a settle e
     REQUIRE(pump_until(failed));
     CHECK(message.find("Move out of range") != std::string::npos);
     CHECK(calibrator_->get_state() == BeltTensionCalibrator::State::ERROR);
+    CHECK_FALSE(calibrator_->motion_in_flight());
+}
+
+TEST_CASE_METHOD(BeltCalibratorFixture, "a failed homing ends the settle's motion",
+                 "[belt_tension][calibrator][settle]") {
+    lv_subject_set_string(get_printer_state().motion_state().get_homed_axes_subject(), "");
+    mock_client_.fail_next("printer.gcode.script", MoonrakerError::unknown("Homing failed"));
+    std::atomic<bool> failed{false};
+    calibrator_->settle(
+        voron_settle_inputs(), [&]() { FAIL("settle reported done"); },
+        [&](BeltSettleRefusal r) { FAIL("refused: " << static_cast<int>(r)); },
+        [&](const std::string&) { failed = true; });
+    REQUIRE(pump_until(failed));
+    CHECK_FALSE(calibrator_->motion_in_flight());
 }
 
 TEST_CASE_METHOD(BeltCalibratorFixture, "cancel during settle silences its ack",

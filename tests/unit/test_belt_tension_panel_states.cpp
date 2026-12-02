@@ -3214,7 +3214,7 @@ TEST_CASE("Pluck A after an adjustment settles the belts again first",
     lv_obj_send_event(named(fx, "btn_pluck"), LV_EVENT_CLICKED, nullptr);
     REQUIRE(fx.pump_until([&] { return fx.panel().pluck().listening(); }, 10000));
     fx.mock().clear_gcode_script_history();
-    fx.panel().handle_pluck_repluck(helix::calibration::PluckBelt::A);
+    lv_obj_send_event(named(fx, "bp_btn_repluck_a"), LV_EVENT_CLICKED, nullptr);
     CHECK(fx.state_int("bp_preparing") == 1);
     REQUIRE(fx.pump_until_int("bp_preparing", 0, 10000));
     CHECK(settle_laps_sent(fx) == std::vector<int>{helix::calibration::kPluckSettleLaps});
@@ -4457,7 +4457,7 @@ TEST_CASE("Show me buzzes the motor of the belt being plucked", "[belt][panel][p
           std::pair{helix::calibration::PluckPhase::BELT_B, "STEPPER_BUZZ STEPPER=stepper_x"}}) {
         fx.mock().clear_gcode_script_history();
         lv_subject_set_int(lv_xml_get_subject(nullptr, "bp_phase"), static_cast<int>(phase));
-        fx.panel().handle_pluck_show_belt();
+        lv_obj_send_event(named(fx, "bp_btn_show_belt"), LV_EVENT_CLICKED, nullptr);
         REQUIRE(fx.pump_until([&] { return !buzz_lines(fx).empty(); }, 5000));
         CHECK(buzz_lines(fx).front() == stepper);
         REQUIRE(fx.pump_until([&] { return fx.state_int("bt_can_start") == 1; }, 5000));
