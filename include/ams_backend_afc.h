@@ -1949,7 +1949,8 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         bool form_tip = false;
     };
     std::optional<TipConfig> tip_config_;
-    /// The toolhead cut and tip forming TOOL_UNLOAD runs, from AFC.cfg; both off until it loads.
+    /// The toolhead cut and tip forming TOOL_UNLOAD runs: a runtime switch, else what Klipper
+    /// read (configfile.settings), else AFC.cfg; both off until one of them answers.
     /// Must be called with mutex_ held.
     [[nodiscard]] TipConfig unload_tip_steps_locked() const;
     /// [AFC_form_tip] as Klipper read it, then as the screen last sent it; unset until

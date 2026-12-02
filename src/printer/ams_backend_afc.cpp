@@ -7180,7 +7180,15 @@ void AmsBackendAfc::update_tip_method_from_config() {
 }
 
 AmsBackendAfc::TipConfig AmsBackendAfc::unload_tip_steps_locked() const {
-    return tip_config_.value_or(TipConfig{});
+    // What Klipper runs wins over the AFC.cfg copy, and a runtime switch over both.
+    TipConfig tip = tip_config_.value_or(TipConfig{});
+    if (afc_tool_cut_setting_)
+        tip.tool_cut = *afc_tool_cut_setting_;
+    if (form_tip_runtime_)
+        tip.form_tip = *form_tip_runtime_;
+    else if (afc_form_tip_setting_)
+        tip.form_tip = *afc_form_tip_setting_;
+    return tip;
 }
 
 void AmsBackendAfc::refresh_tip_method_locked() {

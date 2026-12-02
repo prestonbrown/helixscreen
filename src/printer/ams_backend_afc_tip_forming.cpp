@@ -107,21 +107,12 @@ std::string AmsBackendAfc::tip_forming_unavailable_reason() const {
 
 bool AmsBackendAfc::tip_forming_cutter_on() const {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (afc_tool_cut_setting_) {
-        return *afc_tool_cut_setting_;
-    }
-    return tip_config_ && tip_config_->tool_cut;
+    return unload_tip_steps_locked().tool_cut;
 }
 
 bool AmsBackendAfc::tip_forming_enabled() const {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (form_tip_runtime_) {
-        return *form_tip_runtime_;
-    }
-    if (afc_form_tip_setting_) {
-        return *afc_form_tip_setting_;
-    }
-    return tip_config_ && tip_config_->form_tip;
+    return unload_tip_steps_locked().form_tip;
 }
 
 bool AmsBackendAfc::tip_forming_enabled_in_config() const {

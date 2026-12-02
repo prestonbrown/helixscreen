@@ -342,3 +342,22 @@ TEST_CASE_METHOD(SaveFixture, "AFC writes a key the file holds no readable value
     CHECK(ok);
     CHECK(written().find("ramming_volume: 0") != std::string::npos);
 }
+
+TEST_CASE("AFC's unload steps follow the cutter and tip forming Klipper runs",
+          "[afc_tip_forming][tip_method]") {
+    TipBackend b; // AFC.cfg never downloaded
+    const auto ids = [&b]() {
+        std::vector<std::string> v;
+        for (const auto& p : b.toolchange_phase_template(StepOperationType::UNLOAD))
+            v.push_back(p.id);
+        return v;
+    };
+    using Ids = std::vector<std::string>;
+
+    b.answer("AFC", true, /*tool_cut=*/true, /*form_tip=*/true);
+    CHECK(ids() == Ids{"heat", "cut", "form_tip", "unload"});
+
+    // A runtime switch is what the next unload runs.
+    b.as<ITipForming>()->set_tip_forming_enabled(false, nullptr);
+    CHECK(ids() == Ids{"heat", "cut", "unload"});
+}
