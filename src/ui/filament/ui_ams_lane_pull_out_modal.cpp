@@ -229,6 +229,17 @@ void AmsLanePullOutModal::withdraw_offer() {
     watch.active = false;
 }
 
+void AmsLanePullOutModal::reset_offers_for_test() {
+    UnloadWatch& watch = unload_watch();
+    watch.active = false;
+    watch.revision_observer.reset();
+    watch.backend_observer.reset();
+    watch.load_back = nullptr;
+    watch.backend = nullptr;
+    watch.slot = -1;
+    offers().clear();
+}
+
 void AmsLanePullOutModal::populate(const AmsBackend* backend, int slot) {
     const std::string lane = AmsContextMenu::lane_label_for(backend, slot);
     SlotInfo info;

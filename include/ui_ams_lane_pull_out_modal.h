@@ -84,6 +84,10 @@ class AmsLanePullOutModal : public Modal {
     /// stopped leaves nothing to offer, so an unfinished watch ends without a toast.
     static void withdraw_offer();
 
+    /// End any watch, release its observers and forget every offer, so a test case
+    /// starts with none pending. Main thread only.
+    static void reset_offers_for_test();
+
     /// Create the prompt for @p slot and show it, stack-owned.
     static void show_for(int slot, LoadBack load_back);
 
