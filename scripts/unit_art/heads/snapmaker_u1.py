@@ -17,20 +17,23 @@ from ..head import Drawing, HeadDef, circle, lofted_cover, rounded, wordmark
 WHITE, TRIM, BODY, DECK, HOLE, ORANGE = "#ececea", "#cfcfcc", "#2b2c30", "#1d1e21", "#0f1012", "#e0772c"
 FAN_CORE, FAN_BLADES, FAN_HUB = "#e7b622", "#a88213", "#d4a21c"  # the fan is yellow
 # Measured off the photos against the shroud's 0.6 width: the head is about 1.0 deep and 0.95
-# tall, the white front block a little over half the depth and the black deck the rest, level
-# with the white top.
+# tall. Seen from the side the white is an upside-down L: the top runs back 0.55 of the depth
+# and comes down the side as a band 0.35 of the height; the front wraps the corner as a column
+# 0.33 of the depth, full height. The rest of the side is the black core and body.
 HALF_WIDTH, DEPTH, BOTTOM, TOP = 0.3, 1.0, 0.05, 1.0
 SHROUD_DEPTH = 0.55
+COLUMN_DEPTH = 0.33
+BAND_Z = TOP - 0.35 * (TOP - BOTTOM)
 ROUND = 0.12  # the radius of the shroud's top front edge
 CORNER_BEVEL = 0.06  # the front turns into the side walls over a tight round
-# Measured on the front view (547c744d) against the shroud's width: the fan's opening is centred
-# a little under half way up, the logo over it about three quarters of the way up.
-FAN_Z, SEAM_Z = 0.47, 0.14
-OPENING_R, FAN_R, FAN_INSET = 0.19, 0.15, 0.1  # the round opening, and the fan set deep behind it
-LOGO_Z, LOGO_LETTER_W, LOGO_LETTER_H, LOGO_GAP = 0.72, 0.034, 0.05, 0.01
+# Measured down the front view (547c744d) from the white's top edge: the logo's centre 36% down,
+# the fan opening's centre 65% down and about 0.6 of the face wide, the seam 83% down.
+FAN_Z, SEAM_Z = 0.39, 0.21
+OPENING_R, FAN_R, FAN_INSET = 0.17, 0.135, 0.1  # the round opening, and the fan set deep behind it
+LOGO_Z, LOGO_LETTER_W, LOGO_LETTER_H, LOGO_GAP = 0.633, 0.034, 0.05, 0.01
 COLLAR = (0.04, 0.8)
 CLIP = (-0.1, 0.92)
-SLOT_Y0, SLOT_Y1 = 0.6, 0.74  # the lever's slot, at the deck's left edge just behind the white
+SLOT_Y0, SLOT_Y1 = 0.62, 0.76  # the lever's slot, at the deck's left edge, clear behind the white
 SCREWS = [(-0.2, 0.88), (-0.02, 0.62), (0.2, 0.7)]
 # The nozzle shows through a notch under the white block, centred, just behind its front edge.
 TIP = (0.0, 0.3, 0.02)
@@ -53,7 +56,7 @@ def _half_width(z):
 def _lever(d, x, y0, y1):
     """The orange release lever: a thin tab standing in its slot at the top's left edge, its long
     side running front to back and its grip face turned outward, rising over the top."""
-    outline = [(x + 0.01, TOP - 0.05), (x + 0.055, TOP - 0.05), (x + 0.055, TOP + 0.065), (x + 0.02, TOP + 0.06), (x, TOP + 0.03)]
+    outline = [(x + 0.01, TOP), (x + 0.055, TOP), (x + 0.055, TOP + 0.065), (x + 0.02, TOP + 0.06), (x, TOP + 0.03)]
     d.solid(rounded(outline, 0.02), y0, y1, ORANGE)
 
 
@@ -130,12 +133,17 @@ def _fan(d):
 def draw_head(d):
     """The head itself, for the toolhead art and the unit drawing alike."""
     w = HALF_WIDTH
-    d.scene.prism([(w, SHROUD_DEPTH), (w, DEPTH), (-w, DEPTH), (-w, SHROUD_DEPTH)], BOTTOM + 0.03, TOP, BODY)
-    # Fewer bands on the small tier, where their seams would stripe the white.
-    # The white wraps the sides back to the deck; lit by more ambient light than the kit's default
-    # so the shaded side wall still reads as white beside the black body behind it.
-    lofted_cover(d, _lean, _half_width, CORNER_BEVEL, BOTTOM, TOP, SHROUD_DEPTH, WHITE, stations=48 if d.detail else 4,
-                 amb=0.82, dif=0.4)
+    d.scene.prism([(w, COLUMN_DEPTH), (w, DEPTH), (-w, DEPTH), (-w, COLUMN_DEPTH)], BOTTOM + 0.03, TOP, BODY)
+    # The white is lit by more ambient light than the kit's default, so its shaded side still
+    # reads as white beside the black. Fewer bands on the small tier, where their seams would
+    # stripe the white.
+    white = {"amb": 0.82, "dif": 0.4}
+    lofted_cover(d, _lean, _half_width, CORNER_BEVEL, BOTTOM, TOP, COLUMN_DEPTH, WHITE, stations=48 if d.detail else 4,
+                 **white)
+    # The top band: the white top running back to the deck, down the side to BAND_Z. The camera
+    # sees the head's right side only.
+    d.facet([(w, COLUMN_DEPTH, BAND_Z), (w, SHROUD_DEPTH, BAND_Z), (w, SHROUD_DEPTH, TOP), (w, COLUMN_DEPTH, TOP)], WHITE, **white)
+    d.facet([(-w, COLUMN_DEPTH, TOP), (w, COLUMN_DEPTH, TOP), (w, SHROUD_DEPTH, TOP), (-w, SHROUD_DEPTH, TOP)], WHITE, **white)
     _deck(d)
     _fan(d)
     if d.detail:
