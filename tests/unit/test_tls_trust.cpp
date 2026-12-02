@@ -625,6 +625,22 @@ TEST_CASE("trusted_download names why it failed", "[tls][transfer_failure]") {
     SSL_CTX_free(static_cast<SSL_CTX*>(ctx));
 }
 
+TEST_CASE("trusted_request gives up on a server that never answers the TLS handshake",
+          "[tls][transfer_failure][slow]") {
+    // The connect timeout also bounds each read of the handshake, so a CDN a middlebox
+    // silences after the ClientHello fails the request and the update check moves on.
+    RawServer server("", AfterReply::Stall);
+    auto req = std::make_shared<HttpRequest>();
+    req->method = HTTP_GET;
+    req->url = server.url("https", "/beta/manifest.json");
+    req->timeout = 30;
+    req->connect_timeout = 1;
+    TransferFailure failure;
+    const auto start = std::chrono::steady_clock::now();
+    CHECK(detail::trusted_request(req, nullptr, &failure) == nullptr);
+    CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(5));
+}
+
 TEST_CASE("trusted_download restarts the file when libhv retries a dropped body",
           "[tls][transfer_failure]") {
     // libhv re-sends a request once when the connection drops mid-response, and the
