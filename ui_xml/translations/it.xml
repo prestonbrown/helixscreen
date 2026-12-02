@@ -303,7 +303,6 @@
   <translation tag="ASA" it="ASA"/>
   <translation tag="AUTO FANS" it="VENTOLE AUTO"/>
   <translation tag="AUTO STATE" it="STATO AUTO"/>
-  <translation tag="AUTOMATION" it="AUTOMAZIONE"/>
   <translation tag="Abort" it="Interrompi"/>
   <translation tag="Abort already in progress" it="Interruzione già in corso"/>
   <translation tag="Abort failed" it="Interruzione fallita"/>
@@ -743,6 +742,7 @@
   <translation tag="COLOR SENSORS" it="SENSORI DI COLORE"/>
   <translation tag="CONFIGURATION" it="CONFIGURAZIONE"/>
   <translation tag="CONNECTION TYPE" it="TIPO DI CONNESSIONE"/>
+  <translation tag="CONSOLE" it="CONSOLE"/>
   <translation tag="CONTROLLABLE FANS" it="VENTOLE CONTROLLABILI"/>
   <translation tag="CPU" it="CPU"/>
   <translation tag="CPU: " it="CPU: "/>
@@ -2178,6 +2178,7 @@
   <translation tag="HEPA" it="HEPA"/>
   <translation tag="HEPA filter" it="Filtro HEPA"/>
   <translation tag="HEPA filter interval" it="Intervallo filtro HEPA"/>
+  <translation tag="HISTORY" it="CRONOLOGIA"/>
   <translation tag="HOST" it="Host"/>
   <translation tag="HOST ACCESS" it="ACCESSO ALL&apos;HOST"/>
   <translation tag="HOT" it="CALDO"/>
@@ -2867,6 +2868,7 @@
   <translation tag="MACHINE" it="MACCHINA"/>
   <translation tag="MACRO DEVICES" it="DISPOSITIVI MACRO"/>
   <translation tag="MAIN POWER BUTTON" it="PULSANTE DI ACCENSIONE PRINCIPALE"/>
+  <translation tag="MAINTENANCE" it="MANUTENZIONE"/>
   <translation tag="MANUAL" it="MANUALE"/>
   <translation tag="MB RAM" it="MB RAM"/>
   <translation tag="MCU" it="MCU"/>
@@ -4588,7 +4590,7 @@
   <translation tag="Show Sections" it="Mostra sezioni"/>
   <translation tag="Show Touch Points" it="Mostra punti di tocco"/>
   <translation tag="Show a confirmation dialog when tapping a macro" it="Mostra una finestra di conferma quando si tocca una macro"/>
-  <translation tag="Show a shell on this machine under Tools. Anyone at the screen can then run commands on it." it="Mostra una shell di questa macchina in Strumenti. Chiunque davanti allo schermo potrà eseguirvi comandi."/>
+  <translation tag="Show a shell on this machine under Console. Anyone at the screen can then run commands on it." it="Mostra una shell di questa macchina in Console. Chiunque davanti allo schermo potrà eseguirvi comandi."/>
   <translation tag="Show and enter temperatures in Celsius or Fahrenheit" it="Mostra e inserisci le temperature in Celsius o Fahrenheit"/>
   <translation tag="Show instead of dimming" it="Mostra invece di attenuare"/>
   <translation tag="Show light controls for a light connected to this printer" it="Mostra i controlli di una luce collegata a questa stampante"/>
@@ -4917,7 +4919,6 @@
   <translation tag="THEME COLORS" it="COLORI TEMA"/>
   <translation tag="THERMAL &amp; AIR" it="TERMICA E ARIA"/>
   <translation tag="TOGGLE: {}" it="COMMUTA: {}"/>
-  <translation tag="TOOLS" it="STRUMENTI"/>
   <translation tag="TPU" it="TPU"/>
   <translation tag="Tab" it="Tab"/>
   <translation tag="Tag Parts" it="Contrassegna componenti"/>

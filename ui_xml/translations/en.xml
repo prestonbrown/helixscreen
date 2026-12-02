@@ -303,7 +303,6 @@
   <translation tag="ASA" en="ASA"/>
   <translation tag="AUTO FANS" en="AUTO FANS"/>
   <translation tag="AUTO STATE" en="AUTO STATE"/>
-  <translation tag="AUTOMATION" en="AUTOMATION"/>
   <translation tag="Abort" en="Abort"/>
   <translation tag="Abort already in progress" en="Abort already in progress"/>
   <translation tag="Abort failed" en="Abort failed"/>
@@ -743,6 +742,7 @@
   <translation tag="COLOR SENSORS" en="COLOR SENSORS"/>
   <translation tag="CONFIGURATION" en="CONFIGURATION"/>
   <translation tag="CONNECTION TYPE" en="CONNECTION TYPE"/>
+  <translation tag="CONSOLE" en="CONSOLE"/>
   <translation tag="CONTROLLABLE FANS" en="CONTROLLABLE FANS"/>
   <translation tag="CPU" en="CPU"/>
   <translation tag="CPU: " en="CPU: "/>
@@ -2178,6 +2178,7 @@
   <translation tag="HEPA" en="HEPA"/>
   <translation tag="HEPA filter" en="HEPA filter"/>
   <translation tag="HEPA filter interval" en="HEPA filter interval"/>
+  <translation tag="HISTORY" en="HISTORY"/>
   <translation tag="HOST" en="HOST"/>
   <translation tag="HOST ACCESS" en="HOST ACCESS"/>
   <translation tag="HOT" en="HOT"/>
@@ -2867,6 +2868,7 @@
   <translation tag="MACHINE" en="MACHINE"/>
   <translation tag="MACRO DEVICES" en="MACRO DEVICES"/>
   <translation tag="MAIN POWER BUTTON" en="MAIN POWER BUTTON"/>
+  <translation tag="MAINTENANCE" en="MAINTENANCE"/>
   <translation tag="MANUAL" en="MANUAL"/>
   <translation tag="MB RAM" en="MB RAM"/>
   <translation tag="MCU" en="MCU"/>
@@ -4588,7 +4590,7 @@
   <translation tag="Show Sections" en="Show Sections"/>
   <translation tag="Show Touch Points" en="Show Touch Points"/>
   <translation tag="Show a confirmation dialog when tapping a macro" en="Show a confirmation dialog when tapping a macro"/>
-  <translation tag="Show a shell on this machine under Tools. Anyone at the screen can then run commands on it." en="Show a shell on this machine under Tools. Anyone at the screen can then run commands on it."/>
+  <translation tag="Show a shell on this machine under Console. Anyone at the screen can then run commands on it." en="Show a shell on this machine under Console. Anyone at the screen can then run commands on it."/>
   <translation tag="Show and enter temperatures in Celsius or Fahrenheit" en="Show and enter temperatures in Celsius or Fahrenheit"/>
   <translation tag="Show instead of dimming" en="Show instead of dimming"/>
   <translation tag="Show light controls for a light connected to this printer" en="Show light controls for a light connected to this printer"/>
@@ -4917,7 +4919,6 @@
   <translation tag="THEME COLORS" en="THEME COLORS"/>
   <translation tag="THERMAL &amp; AIR" en="THERMAL &amp; AIR"/>
   <translation tag="TOGGLE: {}" en="TOGGLE: {}"/>
-  <translation tag="TOOLS" en="TOOLS"/>
   <translation tag="TPU" en="TPU"/>
   <translation tag="Tab" en="Tab"/>
   <translation tag="Tag Parts" en="Tag Parts"/>

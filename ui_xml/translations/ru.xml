@@ -339,7 +339,6 @@
   <translation tag="ASA" ru="ASA"/>
   <translation tag="AUTO FANS" ru="АВТО ВЕНТИЛЯТОРЫ"/>
   <translation tag="AUTO STATE" ru="АВТО СОСТОЯНИЕ"/>
-  <translation tag="AUTOMATION" ru="АВТОМАТИЗАЦИЯ"/>
   <translation tag="Abort" ru="Прервать"/>
   <translation tag="Abort already in progress" ru="Прерывание уже выполняется"/>
   <translation tag="Abort failed" ru="Ошибка прерывания"/>
@@ -785,6 +784,7 @@
   <translation tag="COLOR SENSORS" ru="ДАТЧИКИ ЦВЕТА"/>
   <translation tag="CONFIGURATION" ru="КОНФИГУРАЦИЯ"/>
   <translation tag="CONNECTION TYPE" ru="ТИП ПОДКЛЮЧЕНИЯ"/>
+  <translation tag="CONSOLE" ru="КОНСОЛЬ"/>
   <translation tag="CONTROLLABLE FANS" ru="УПРАВЛЯЕМЫЕ ВЕНТИЛЯТОРЫ"/>
   <translation tag="CPU" ru="CPU"/>
   <translation tag="CPU: " ru="CPU: "/>
@@ -2226,6 +2226,7 @@
   <translation tag="HEPA" ru="HEPA"/>
   <translation tag="HEPA filter" ru="HEPA-фильтр"/>
   <translation tag="HEPA filter interval" ru="Интервал HEPA-фильтра"/>
+  <translation tag="HISTORY" ru="ИСТОРИЯ"/>
   <translation tag="HOST" ru="Хост"/>
   <translation tag="HOST ACCESS" ru="ДОСТУП К ХОСТУ"/>
   <translation tag="HOT" ru="ГОРЯЧО"/>
@@ -2915,6 +2916,7 @@
   <translation tag="MACHINE" ru="МАШИНА"/>
   <translation tag="MACRO DEVICES" ru="МАКРО-УСТРОЙСТВА"/>
   <translation tag="MAIN POWER BUTTON" ru="ГЛАВНАЯ КНОПКА ПИТАНИЯ"/>
+  <translation tag="MAINTENANCE" ru="ОБСЛУЖИВАНИЕ"/>
   <translation tag="MANUAL" ru="ВРУЧНУЮ"/>
   <translation tag="MB RAM" ru="МБ ОЗУ"/>
   <translation tag="MCU" ru="MCU"/>
@@ -4648,7 +4650,7 @@
   <translation tag="Show Sections" ru="Показать разделы"/>
   <translation tag="Show Touch Points" ru="Показывать точки касания"/>
   <translation tag="Show a confirmation dialog when tapping a macro" ru="Показывать диалог подтверждения при нажатии на макрос"/>
-  <translation tag="Show a shell on this machine under Tools. Anyone at the screen can then run commands on it." ru="Показывает в разделе «Инструменты» командную оболочку этой машины. Любой у экрана сможет выполнять на ней команды."/>
+  <translation tag="Show a shell on this machine under Console. Anyone at the screen can then run commands on it." ru="Показывает в разделе «Консоль» командную оболочку этой машины. Любой у экрана сможет выполнять на ней команды."/>
   <translation tag="Show and enter temperatures in Celsius or Fahrenheit" ru="Показывать и вводить температуру в градусах Цельсия или Фаренгейта"/>
   <translation tag="Show instead of dimming" ru="Показывать вместо затемнения"/>
   <translation tag="Show light controls for a light connected to this printer" ru="Показывать управление подсветкой, подключённой к этому принтеру"/>
@@ -4983,7 +4985,6 @@
   <translation tag="THEME COLORS" ru="ЦВЕТА ТЕМЫ"/>
   <translation tag="THERMAL &amp; AIR" ru="ТЕПЛО И ВОЗДУХ"/>
   <translation tag="TOGGLE: {}" ru="ПЕРЕКЛЮЧИТЬ: {}"/>
-  <translation tag="TOOLS" ru="ИНСТРУМЕНТЫ"/>
   <translation tag="TPU" ru="TPU"/>
   <translation tag="Tab" ru="Tab"/>
   <translation tag="Tag Parts" ru="Отметить узлы"/>

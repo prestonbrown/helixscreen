@@ -331,7 +331,6 @@ translations:
   ASA: "ASA"
   AUTO FANS: VENTOINHAS AUTO
   AUTO STATE: ESTADO AUTO
-  AUTOMATION: AUTOMAÇÃO
   Abort: Abortar
   Abort already in progress: Cancelamento já em andamento
   Abort failed: Falha ao abortar
@@ -771,6 +770,7 @@ translations:
   CHANGED FROM LAST SESSION: ALTERADO DESDE A ÚLTIMA SESSÃO
   CLOG: OBSTRUÇÃO
   COLOR SENSORS: SENSORES DE COR
+  CONSOLE: CONSOLE
   Clipboard: "Área de transferência"
   'Completed: {}': 'Concluído: {}'
   CONFIGURATION: CONFIGURAÇÃO
@@ -2284,6 +2284,7 @@ translations:
   HEPA: 'HEPA'
   HEPA filter: 'Filtro HEPA'
   HEPA filter interval: 'Intervalo do filtro HEPA'
+  HISTORY: HISTÓRICO
   HOST: Host
   HOST ACCESS: 'ACESSO AO HOST'
   HOT: 'QUENTE'
@@ -2995,6 +2996,7 @@ translations:
   MACHINE: MÁQUINA
   MACRO DEVICES: DISPOSITIVOS DE MACRO
   MAIN POWER BUTTON: BOTÃO DE ENERGIA PRINCIPAL
+  MAINTENANCE: MANUTENÇÃO
   MANUAL: MANUAL
   MB RAM: MB RAM
   MCU: MCU
@@ -4741,7 +4743,7 @@ translations:
   Show Sections: Mostrar Seções
   Show Touch Points: Mostrar pontos de toque
   Show a confirmation dialog when tapping a macro: Mostrar diálogo de confirmação ao tocar em uma macro
-  Show a shell on this machine under Tools. Anyone at the screen can then run commands on it.: 'Mostra um shell desta máquina em Ferramentas. Qualquer pessoa diante da tela poderá executar comandos nela.'
+  Show a shell on this machine under Console. Anyone at the screen can then run commands on it.: 'Mostra um shell desta máquina em Console. Qualquer pessoa diante da tela poderá executar comandos nela.'
   Show and enter temperatures in Celsius or Fahrenheit: Exibir e inserir temperaturas em Celsius ou Fahrenheit
   Show instead of dimming: Exibir em vez de escurecer
   Show light controls for a light connected to this printer: 'Mostrar os controles de uma luz conectada a esta impressora'
@@ -5078,7 +5080,6 @@ translations:
   THEME COLORS: CORES DO TEMA
   THERMAL & AIR: 'TÉRMICO E AR'
   'TOGGLE: {}': 'ALTERNAR: {}'
-  TOOLS: FERRAMENTAS
   TPU: TPU
   Tab: 'Tab'
   Tag Parts: Marcar Componentes

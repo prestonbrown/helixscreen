@@ -331,7 +331,6 @@ translations:
   ASA: ASA
   AUTO FANS: AUTO FANS
   AUTO STATE: AUTO STATE
-  AUTOMATION: AUTOMATION
   Abort: Abort
   Abort already in progress: Abort already in progress
   Abort failed: Abort failed
@@ -774,6 +773,7 @@ translations:
   CHANGED FROM LAST SESSION: CHANGED FROM LAST SESSION
   CLOG: CLOG
   COLOR SENSORS: COLOR SENSORS
+  CONSOLE: CONSOLE
   Clipboard: Clipboard
   'Completed: {}': 'Completed: {}'
   CONFIGURATION: CONFIGURATION
@@ -2273,6 +2273,7 @@ translations:
   HEPA: HEPA
   HEPA filter: HEPA filter
   HEPA filter interval: HEPA filter interval
+  HISTORY: HISTORY
   HOST: HOST
   HOST ACCESS: HOST ACCESS
   HOT: HOT
@@ -2970,6 +2971,7 @@ translations:
   MACHINE: MACHINE
   MACRO DEVICES: MACRO DEVICES
   MAIN POWER BUTTON: MAIN POWER BUTTON
+  MAINTENANCE: MAINTENANCE
   MANUAL: MANUAL
   MB RAM: MB RAM
   MCU: MCU
@@ -4714,7 +4716,7 @@ translations:
   Show Sections: Show Sections
   Show Touch Points: Show Touch Points
   Show a confirmation dialog when tapping a macro: Show a confirmation dialog when tapping a macro
-  Show a shell on this machine under Tools. Anyone at the screen can then run commands on it.: Show a shell on this machine under Tools. Anyone at the screen can then run commands on it.
+  Show a shell on this machine under Console. Anyone at the screen can then run commands on it.: Show a shell on this machine under Console. Anyone at the screen can then run commands on it.
   Show and enter temperatures in Celsius or Fahrenheit: Show and enter temperatures in Celsius or Fahrenheit
   Show instead of dimming: Show instead of dimming
   Show light controls for a light connected to this printer: 'Show light controls for a light connected to this printer'
@@ -5046,7 +5048,6 @@ translations:
   THEME COLORS: THEME COLORS
   THERMAL & AIR: THERMAL & AIR
   'TOGGLE: {}': 'TOGGLE: {}'
-  TOOLS: TOOLS
   TPU: TPU
   Tab: Tab
   Tag Parts: Tag Parts

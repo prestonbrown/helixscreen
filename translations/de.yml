@@ -331,7 +331,6 @@ translations:
   ASA: "ASA"
   AUTO FANS: AUTO-LÜFTER
   AUTO STATE: AUTO-STATUS
-  AUTOMATION: AUTOMATISIERUNG
   Abort: Abbrechen
   Abort already in progress: Abbruch läuft bereits
   Abort failed: Abbruch fehlgeschlagen
@@ -771,6 +770,7 @@ translations:
   CHANGED FROM LAST SESSION: SEIT LETZTER SITZUNG GEÄNDERT
   CLOG: VERSTOPFUNG
   COLOR SENSORS: FARBSENSOREN
+  CONSOLE: KONSOLE
   Clipboard: "Zwischenablage"
   'Completed: {}': 'Abgeschlossen: {}'
   CONFIGURATION: KONFIGURATION
@@ -2284,6 +2284,7 @@ translations:
   HEPA: 'HEPA'
   HEPA filter: 'HEPA-Filter'
   HEPA filter interval: 'Intervall HEPA-Filter'
+  HISTORY: VERLAUF
   HOST: Host
   HOST ACCESS: 'HOST-ZUGRIFF'
   HOT: 'HEISS'
@@ -2995,6 +2996,7 @@ translations:
   MACHINE: MASCHINE
   MACRO DEVICES: MAKRO-GERÄTE
   MAIN POWER BUTTON: HAUPTSCHALTER
+  MAINTENANCE: WARTUNG
   MANUAL: MANUELL
   MB RAM: MB RAM
   MCU: MCU
@@ -4741,7 +4743,7 @@ translations:
   Show Sections: Abschnitte anzeigen
   Show Touch Points: Berührungspunkte anzeigen
   Show a confirmation dialog when tapping a macro: Bestätigungsdialog beim Antippen eines Makros anzeigen
-  Show a shell on this machine under Tools. Anyone at the screen can then run commands on it.: 'Zeigt unter Werkzeuge eine Shell auf diesem Rechner. Jeder am Bildschirm kann dann Befehle darauf ausführen.'
+  Show a shell on this machine under Console. Anyone at the screen can then run commands on it.: 'Zeigt unter Konsole eine Shell auf diesem Rechner. Jeder am Bildschirm kann dann Befehle darauf ausführen.'
   Show and enter temperatures in Celsius or Fahrenheit: Temperaturen in Celsius oder Fahrenheit anzeigen und eingeben
   Show instead of dimming: Anzeigen statt Abdunkeln
   Show light controls for a light connected to this printer: 'Lichtsteuerung für ein an diesen Drucker angeschlossenes Licht anzeigen'
@@ -5078,7 +5080,6 @@ translations:
   THEME COLORS: THEMENFARBEN
   THERMAL & AIR: 'THERMIK & LUFT'
   'TOGGLE: {}': 'UMSCHALTEN: {}'
-  TOOLS: WERKZEUGE
   TPU: TPU
   Tab: 'Tab'
   Tag Parts: Bauteile markieren

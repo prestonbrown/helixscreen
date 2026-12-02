@@ -2,7 +2,8 @@
 <!-- Copyright (C) 2025-2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Advanced Panel - Hub for advanced printer tools and emergency controls -->
-<!-- Sections ordered by usage frequency: Tools, Automation, Calibration, Power -->
+<!-- Sections: Console, Maintenance, Filament, History, Add-ons, Calibration, Host Access, Power.
+     A section whose rows are all hidden drops its header too (setting_group). -->
 <!-- Emergency buttons pinned in non-scrolling bottom bar -->
 <!-- Features are conditionally shown based on printer capabilities -->
 <component>
@@ -25,10 +26,10 @@
       <!-- Disable settings rows when printer not connected or klippy not ready -->
       <bind_state_if_not_eq subject="nav_buttons_enabled" state="disabled" ref_value="1"/>
       <!-- ================================================================== -->
-      <!-- TOOLS SECTION -->
+      <!-- CONSOLE SECTION -->
       <!-- ================================================================== -->
-      <setting_group name="group_tools">
-        <setting_group_header title="TOOLS" icon="toolbox_outline" hide_icon="false"/>
+      <setting_group name="group_console">
+        <setting_group_header title="CONSOLE" icon="console" hide_icon="false"/>
         <!-- Macro Browser -->
         <setting_action_row name="row_macros"
                             label="Macro Browser" icon="script_text" description="Execute printer macros">
@@ -48,11 +49,50 @@
           <bind_flag_if cond="platform_host_terminal_supported eq 0 or host_terminal_enabled eq 0" flag="hidden"/>
           <event_cb trigger="clicked" callback="on_host_terminal_row_clicked"/>
         </setting_action_row>
+      </setting_group>
+      <!-- ================================================================== -->
+      <!-- MAINTENANCE SECTION -->
+      <!-- ================================================================== -->
+      <setting_group name="group_maintenance">
+        <setting_group_header title="MAINTENANCE" icon="wrench" hide_icon="false"/>
         <!-- Guided cold pull (#2011) -->
         <setting_action_row name="row_cold_pull"
                             label="Cold Pull" icon="nozzle" description="Clean a clogged nozzle, step by step">
           <event_cb trigger="clicked" callback="on_cold_pull_row_clicked"/>
         </setting_action_row>
+        <!-- Dry filament on the heated bed (hidden on open printers) -->
+        <lv_obj name="container_bed_drying" width="100%" style_pad_all="0" scrollable="false">
+          <bind_flag_if_eq subject="printer_can_bed_dry" flag="hidden" ref_value="0"/>
+          <setting_action_row name="row_bed_drying"
+                              label="Dry Filament" icon="heat_wave" description="Dry spools on the heated bed">
+            <event_cb trigger="clicked" callback="on_bed_drying_start_clicked"/>
+          </setting_action_row>
+        </lv_obj>
+      </setting_group>
+      <!-- ================================================================== -->
+      <!-- FILAMENT SECTION -->
+      <!-- ================================================================== -->
+      <setting_group name="group_filament">
+        <setting_group_header title="FILAMENT" icon="filament" hide_icon="false"/>
+        <!-- Spoolman (hidden if not connected) -->
+        <lv_obj name="container_spoolman" width="100%" style_pad_all="0" scrollable="false">
+          <bind_flag_if_eq subject="printer_has_spoolman" flag="hidden" ref_value="0"/>
+          <setting_action_row name="row_spoolman"
+                              label="Spoolman" icon="spoolman" description="Filament tracking and inventory">
+            <event_cb trigger="clicked" callback="on_advanced_spoolman"/>
+          </setting_action_row>
+        </lv_obj>
+        <!-- Fallback message when Spoolman not available -->
+        <lv_obj name="container_no_spoolman" width="100%" style_pad_all="0" scrollable="false">
+          <bind_flag_if_eq subject="printer_has_spoolman" flag="hidden" ref_value="1"/>
+          <setting_info_row name="row_no_spoolman" label="Spoolman" icon="spoolman" value="Not configured"/>
+        </lv_obj>
+      </setting_group>
+      <!-- ================================================================== -->
+      <!-- HISTORY SECTION -->
+      <!-- ================================================================== -->
+      <setting_group name="group_history">
+        <setting_group_header title="HISTORY" icon="clock" hide_icon="false"/>
         <!-- Print History -->
         <setting_action_row name="row_print_history"
                             label="Print History" icon="clock" description="View print statistics and job history">
@@ -66,39 +106,18 @@
             <event_cb trigger="clicked" callback="status_notification_history_clicked"/>
           </setting_action_row>
         </lv_obj>
-        <!-- Spoolman (hidden if not connected) -->
-        <lv_obj name="container_spoolman" width="100%" style_pad_all="0" scrollable="false">
-          <bind_flag_if_eq subject="printer_has_spoolman" flag="hidden" ref_value="0"/>
-          <setting_action_row name="row_spoolman"
-                              label="Spoolman" icon="spoolman" description="Filament tracking and inventory">
-            <event_cb trigger="clicked" callback="on_advanced_spoolman"/>
-          </setting_action_row>
-        </lv_obj>
-        <!-- Dry filament on the heated bed (hidden on open printers) -->
-        <lv_obj name="container_bed_drying" width="100%" style_pad_all="0" scrollable="false">
-          <bind_flag_if_eq subject="printer_can_bed_dry" flag="hidden" ref_value="0"/>
-          <setting_action_row name="row_bed_drying"
-                              label="Dry Filament" icon="heat_wave" description="Dry spools on the heated bed">
-            <event_cb trigger="clicked" callback="on_bed_drying_start_clicked"/>
-          </setting_action_row>
-        </lv_obj>
-        <!-- Fallback message when Spoolman not available -->
-        <lv_obj name="container_no_spoolman" width="100%" style_pad_all="0" scrollable="false">
-          <bind_flag_if_eq subject="printer_has_spoolman" flag="hidden" ref_value="1"/>
-          <setting_info_row name="row_no_spoolman" label="Spoolman" icon="spoolman" value="Not configured"/>
-        </lv_obj>
-      </setting_group>
-      <!-- ================================================================== -->
-      <!-- AUTOMATION SECTION -->
-      <!-- ================================================================== -->
-      <setting_group name="group_automation">
-        <setting_group_header title="AUTOMATION" icon="code_tags" hide_icon="false"/>
         <!-- Timelapse Videos -->
         <setting_action_row name="row_timelapse_videos"
                             label="Timelapse Videos" icon="video" description="Browse and play recorded timelapses">
           <bind_flag_if_eq subject="printer_has_timelapse" flag="hidden" ref_value="0"/>
           <event_cb trigger="clicked" callback="on_timelapse_videos_clicked"/>
         </setting_action_row>
+      </setting_group>
+      <!-- ================================================================== -->
+      <!-- ADD-ONS SECTION -->
+      <!-- ================================================================== -->
+      <setting_group name="group_addons">
+        <setting_group_header title="ADD-ONS" icon="puzzle_outline" hide_icon="false"/>
         <!-- Timelapse Setup (shown when plugin not installed but webcam available).
            Two visibility conditions are nested — outer hides when the plugin is
            already installed or the firmware owns timelapse, inner hides when no webcam — instead of stacking
@@ -248,14 +267,14 @@
       <!-- ================================================================== -->
       <!-- HOST ACCESS SECTION -->
       <!-- ================================================================== -->
-      <!-- The opt-in for the Host Terminal row in TOOLS. Off by default: the shell runs
+      <!-- The opt-in for the Host Terminal row in CONSOLE. Off by default: the shell runs
            as the user HelixScreen runs as, which is root on most printer firmware. -->
       <setting_group name="group_host_access">
         <bind_flag_if_eq subject="platform_host_terminal_supported" flag="hidden" ref_value="0"/>
         <setting_group_header title="HOST ACCESS" icon="console" hide_icon="false"/>
         <setting_toggle_row name="row_host_terminal_enabled"
                             label="Host Terminal" icon="console"
-                            description="Show a shell on this machine under Tools. Anyone at the screen can then run commands on it."
+                            description="Show a shell on this machine under Console. Anyone at the screen can then run commands on it."
                             subject="host_terminal_enabled" callback="on_host_terminal_enabled_changed"/>
       </setting_group>
       <!-- ================================================================== -->

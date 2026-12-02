@@ -331,7 +331,6 @@ translations:
   ASA: "ASA"
   AUTO FANS: VENTILADORES AUTO
   AUTO STATE: ESTADO AUTO
-  AUTOMATION: AUTOMATIZACIÓN
   Abort: Abortar
   Abort already in progress: Cancelación ya en curso
   Abort failed: Error al cancelar
@@ -771,6 +770,7 @@ translations:
   CHANGED FROM LAST SESSION: CAMBIADO DESDE LA ÚLTIMA SESIÓN
   CLOG: OBSTRUCCIÓN
   COLOR SENSORS: SENSORES DE COLOR
+  CONSOLE: CONSOLA
   Clipboard: "Portapapeles"
   'Completed: {}': 'Completado: {}'
   CONFIGURATION: CONFIGURACIÓN
@@ -2284,6 +2284,7 @@ translations:
   HEPA: 'HEPA'
   HEPA filter: 'Filtro HEPA'
   HEPA filter interval: 'Intervalo del filtro HEPA'
+  HISTORY: HISTORIAL
   HOST: Host
   HOST ACCESS: 'ACCESO AL HOST'
   HOT: 'CALIENTE'
@@ -2995,6 +2996,7 @@ translations:
   MACHINE: MÁQUINA
   MACRO DEVICES: DISPOSITIVOS DE MACRO
   MAIN POWER BUTTON: BOTÓN DE ENCENDIDO PRINCIPAL
+  MAINTENANCE: MANTENIMIENTO
   MANUAL: MANUAL
   MB RAM: MB de RAM
   MCU: MCU
@@ -4741,7 +4743,7 @@ translations:
   Show Sections: Mostrar Secciones
   Show Touch Points: Mostrar puntos de toque
   Show a confirmation dialog when tapping a macro: Mostrar un diálogo de confirmación al tocar una macro
-  Show a shell on this machine under Tools. Anyone at the screen can then run commands on it.: 'Muestra una shell de esta máquina en Herramientas. Cualquiera frente a la pantalla podrá ejecutar comandos en ella.'
+  Show a shell on this machine under Console. Anyone at the screen can then run commands on it.: 'Muestra una shell de esta máquina en Consola. Cualquiera frente a la pantalla podrá ejecutar comandos en ella.'
   Show and enter temperatures in Celsius or Fahrenheit: Mostrar e introducir temperaturas en Celsius o Fahrenheit
   Show instead of dimming: Mostrar en lugar de atenuar
   Show light controls for a light connected to this printer: 'Mostrar los controles de luz de una luz conectada a esta impresora'
@@ -5078,7 +5080,6 @@ translations:
   THEME COLORS: COLORES DEL TEMA
   THERMAL & AIR: 'TÉRMICO Y AIRE'
   'TOGGLE: {}': 'CONMUTAR: {}'
-  TOOLS: HERRAMIENTAS
   TPU: TPU
   Tab: 'Tab'
   Tag Parts: Marcar Componentes

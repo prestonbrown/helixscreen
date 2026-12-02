@@ -331,7 +331,6 @@ translations:
   ASA: "ASA"
   AUTO FANS: 自動ファン
   AUTO STATE: 自動ステータス
-  AUTOMATION: 自動化
   Abort: 中止
   Abort already in progress: 中止がすでに進行中です
   Abort failed: 中止に失敗
@@ -771,6 +770,7 @@ translations:
   CHANGED FROM LAST SESSION: 前回のセッションから変更
   CLOG: 詰まり
   COLOR SENSORS: カラーセンサー
+  CONSOLE: コンソール
   Clipboard: "クリップボード"
   'Completed: {}': '完了: {}'
   CONFIGURATION: 設定
@@ -2284,6 +2284,7 @@ translations:
   HEPA: 'HEPA'
   HEPA filter: 'HEPAフィルター'
   HEPA filter interval: 'HEPAフィルターの間隔'
+  HISTORY: 履歴
   HOST: ホスト
   HOST ACCESS: 'ホストへのアクセス'
   HOT: '高温'
@@ -2995,6 +2996,7 @@ translations:
   MACHINE: マシン
   MACRO DEVICES: マクロデバイス
   MAIN POWER BUTTON: メイン電源ボタン
+  MAINTENANCE: メンテナンス
   MANUAL: 手動
   MB RAM: MB RAM
   MCU: MCU
@@ -4741,7 +4743,7 @@ translations:
   Show Sections: セクションを表示
   Show Touch Points: タッチポイントを表示
   Show a confirmation dialog when tapping a macro: マクロをタップした際に確認ダイアログを表示
-  Show a shell on this machine under Tools. Anyone at the screen can then run commands on it.: 'ツールにこのマシンのシェルを表示します。画面の前にいる人はだれでもコマンドを実行できるようになります。'
+  Show a shell on this machine under Console. Anyone at the screen can then run commands on it.: 'コンソールにこのマシンのシェルを表示します。画面の前にいる人はだれでもコマンドを実行できるようになります。'
   Show and enter temperatures in Celsius or Fahrenheit: 温度を°Cまたは°Fで表示・入力します
   Show instead of dimming: 暗くする代わりに表示
   Show light controls for a light connected to this printer: 'このプリンターに接続したライトの操作を表示'
@@ -5078,7 +5080,6 @@ translations:
   THEME COLORS: テーマカラー
   THERMAL & AIR: '温度とエア'
   'TOGGLE: {}': '切り替え: {}'
-  TOOLS: ツール
   TPU: TPU
   Tab: 'Tab'
   Tag Parts: 部位をタグ付け

@@ -331,7 +331,6 @@ translations:
   ASA: "ASA"
   AUTO FANS: 自动风扇
   AUTO STATE: 自动状态
-  AUTOMATION: 自动化
   Abort: 中止
   Abort already in progress: 中止操作正在进行中
   Abort failed: 中止失败
@@ -771,6 +770,7 @@ translations:
   CHANGED FROM LAST SESSION: 与上次会话相比有更改
   CLOG: 堵料
   COLOR SENSORS: 颜色传感器
+  CONSOLE: 控制台
   Clipboard: "剪贴板"
   'Completed: {}': '已完成：{}'
   CONFIGURATION: 配置
@@ -2284,6 +2284,7 @@ translations:
   HEPA: 'HEPA'
   HEPA filter: 'HEPA 过滤器'
   HEPA filter interval: 'HEPA 过滤器间隔'
+  HISTORY: 历史
   HOST: 主机
   HOST ACCESS: '主机访问'
   HOT: '高温'
@@ -2995,6 +2996,7 @@ translations:
   MACHINE: 机器
   MACRO DEVICES: 宏设备
   MAIN POWER BUTTON: 主电源按钮
+  MAINTENANCE: 维护
   MANUAL: 手动
   MB RAM: MB 内存
   MCU: MCU
@@ -4741,7 +4743,7 @@ translations:
   Show Sections: 显示区段
   Show Touch Points: 显示触摸点
   Show a confirmation dialog when tapping a macro: 点击宏时显示确认对话框
-  Show a shell on this machine under Tools. Anyone at the screen can then run commands on it.: '在“工具”中显示此机器的 Shell。任何在屏幕前的人都可以在其上运行命令。'
+  Show a shell on this machine under Console. Anyone at the screen can then run commands on it.: '在“控制台”中显示此机器的 Shell。任何在屏幕前的人都可以在其上运行命令。'
   Show and enter temperatures in Celsius or Fahrenheit: 以 °C 或 °F 显示和输入温度
   Show instead of dimming: 显示而非变暗
   Show light controls for a light connected to this printer: '显示连接到此打印机的灯的控制'
@@ -5078,7 +5080,6 @@ translations:
   THEME COLORS: 主题颜色
   THERMAL & AIR: '温控与空气'
   'TOGGLE: {}': '切换: {}'
-  TOOLS: 工具
   TPU: TPU
   Tab: 'Tab'
   Tag Parts: 标记部件
