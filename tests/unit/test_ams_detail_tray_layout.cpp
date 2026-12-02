@@ -19,6 +19,7 @@
 
 #include "../test_fixtures.h"
 #include "../test_helpers/ams_panel_test_access.h"
+#include "../test_helpers/ams_tray_panel_harness.h"
 #include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/lvgl_assert_count.h"
 #include "../test_helpers/scoped_geometry.h"
@@ -53,35 +54,7 @@ namespace tray = helix::ui::tray;
 
 namespace {
 
-void register_ams_xml_once() {
-    static bool done = false;
-    static int32_t registered_w = 0, registered_h = 0;
-    lv_display_t* disp = lv_display_get_default();
-    const int32_t w = lv_display_get_horizontal_resolution(disp);
-    const int32_t h = lv_display_get_vertical_resolution(disp);
-    // A component's constants resolve when it registers: one registered at another screen size
-    // lays a later test's panel out for that size.
-    if (done && w == registered_w && h == registered_h)
-        return;
-    registered_w = w;
-    registered_h = h;
-    if (!done) {
-        ui_spool_canvas_register();
-        ui_ams_slot_register();
-        ui_filament_path_canvas_register();
-        ui_endless_spool_arrows_register();
-        helix::ui::AmsOperationSidebar::register_callbacks_static();
-    }
-    lv_xml_register_component_from_file("A:ui_xml/components/ams_unit_detail.xml");
-    lv_xml_register_component_from_file("A:ui_xml/components/ams_loaded_card.xml");
-    lv_xml_register_component_from_file("A:ui_xml/components/ams_environment_indicator.xml");
-    lv_xml_register_component_from_file("A:ui_xml/components/ams_env_pill.xml");
-    lv_xml_register_component_from_file("A:ui_xml/components/ams_sidebar.xml");
-    lv_xml_register_component_from_file("A:ui_xml/ams_panel.xml");
-    done = true;
-}
-
-class AmsTrayPanelFixture : public XMLTestFixture {
+class AmsTrayPanelFixture : public helix::test::AmsTrayPanelHarness {
   public:
     // Each case lays its unit out from nothing: the label rows another case kept are not its.
     AmsTrayPanelFixture() {
@@ -100,9 +73,6 @@ class AmsTrayPanelFixture : public XMLTestFixture {
         } else {
             build_mock(env_mode, gates, ace, openams, buffer, empty_lane);
         }
-        AmsState::instance().init_subjects(true);
-        AmsState::instance().sync_from_backend();
-        register_ams_xml_once();
         build_panel(tool_changer);
     }
 
@@ -127,31 +97,6 @@ class AmsTrayPanelFixture : public XMLTestFixture {
                 mock->force_slot_cleared(i);
         }
         AmsState::instance().set_backend(std::move(mock));
-    }
-
-    void build_panel(bool tool_changer) {
-        panel_ = std::make_unique<AmsPanel>(state(), &api());
-        panel_->init_subjects();
-        lv_obj_t* parent = host_ ? host_ : test_screen();
-        panel_obj_ = static_cast<lv_obj_t*>(lv_xml_create(parent, "ams_panel", nullptr));
-        REQUIRE(panel_obj_ != nullptr);
-        panel_->setup(panel_obj_, test_screen());
-        panel_->on_activate();
-        lv_obj_update_layout(test_screen());
-        process_lvgl(50);
-        panel_->refresh_slots();
-        process_lvgl(20);
-        lv_obj_update_layout(test_screen());
-
-        container_ = lv_obj_find_by_name(panel_obj_, "slot_container");
-        slot_grid_ = lv_obj_find_by_name(panel_obj_, "slot_grid");
-        REQUIRE(container_ != nullptr);
-        REQUIRE(slot_grid_ != nullptr);
-        lv_area_t c;
-        lv_obj_get_coords(container_, &c);
-        origin_ = {c.x1, c.y1};
-        REQUIRE(helix::ui::ams_detail_tray_geometry(box_, lid_, lid_h_, half_) !=
-                (tool_changer || flat_));
     }
 
     /// Give every lane a brand, as a Spoolman vendor would (the mock's lanes
@@ -232,22 +177,6 @@ class AmsTrayPanelFixture : public XMLTestFixture {
                 CAPTURE(i, j, a.x1, a.y1, a.x2, a.y2, b.x1, b.y1, b.x2, b.y2);
                 CHECK_FALSE((a.x1 <= b.x2 && a.x2 >= b.x1 && a.y1 <= b.y2 && a.y2 >= b.y1));
             }
-    }
-
-    ~AmsTrayPanelFixture() override {
-        if (panel_) {
-            panel_->on_deactivate(DeactivateReason::NavigateAway);
-            panel_->clear_panel_reference();
-        }
-        if (panel_obj_)
-            lv_obj_delete(panel_obj_);
-        process_lvgl(10);
-        AmsState::instance().set_backend(nullptr);
-        helix::Config::get_instance()->set<std::string>("/ams/spool_style", "3d");
-    }
-
-    lv_obj_t* slot(int i) const {
-        return lv_obj_get_child(slot_grid_, i);
     }
 
     /// Each shown label over the drawn unit stands over its own spool, its dotted tick a
@@ -388,20 +317,7 @@ class AmsTrayPanelFixture : public XMLTestFixture {
             CHECK(lv_obj_get_parent(found[i]) == badges);
     }
 
-    bool flat_ = false;
     const char* unit_name_ = "Generic Unit";
-    std::unique_ptr<AmsPanel> panel_;
-    lv_obj_t* panel_obj_ = nullptr;
-    /// Where build() puts the panel; the screen when null.
-    lv_obj_t* host_ = nullptr;
-    std::unique_ptr<helix::test::ScopedGeometry> geometry_; ///< host_at()'s screen
-    lv_obj_t* container_ = nullptr;
-    lv_obj_t* slot_grid_ = nullptr;
-    lv_point_t origin_{};
-    tray::TrayBox box_{};
-    tray::LidMode lid_ = tray::LidMode::None;
-    float lid_h_ = 0;
-    float half_ = 0;
 };
 
 } // namespace

@@ -816,6 +816,9 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     std::vector<std::string> filament_heaters_; ///< per-gate heaters (plural), empty if shared
     std::vector<std::string>
         environment_sensors_; ///< per-gate env sensors (plural), empty if shared
+    /// Each gate's own sensor, indexed globally: "" for a gate whose unit has
+    /// none or one shared by the whole unit, whose reading is the unit's.
+    std::vector<std::string> lane_environment_sensors_;
     /// Firmware drying state per gate, indexed globally. Empty on the scalar form.
     std::vector<std::string> gate_drying_states_;
     std::map<std::string, float> heater_temp_; ///< live temp (°C) keyed by heater object name
