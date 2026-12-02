@@ -324,6 +324,30 @@ double monotonic_seconds() {
         .count();
 }
 
+void StallWatch::reset(double now_s) {
+    last_progress_s_ = now_s;
+    idle_since_s_.reset();
+}
+
+void StallWatch::enter(double now_s) {
+    if (idle_since_s_) {
+        last_progress_s_ += std::max(0.0, now_s - *idle_since_s_);
+        idle_since_s_.reset();
+    }
+}
+
+void StallWatch::leave(double now_s) {
+    idle_since_s_ = now_s;
+}
+
+void StallWatch::progress(double now_s) {
+    last_progress_s_ = now_s;
+}
+
+bool StallWatch::stalled(double now_s) const {
+    return now_s - last_progress_s_ > limit_s_;
+}
+
 // --- Assembler ---
 
 FrameAssembler::FrameAssembler(size_t frame_bytes) : frame_bytes_(frame_bytes), buf_(frame_bytes) {}

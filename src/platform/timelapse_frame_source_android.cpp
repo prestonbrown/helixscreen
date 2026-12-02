@@ -76,7 +76,7 @@ constexpr int64_t kOutputWaitUs = 5000;
 // A rendered frame the reader never receives is given up on after this.
 constexpr auto kImageLostAfter = std::chrono::milliseconds(500);
 // A decoder that takes input but returns nothing for this long is stuck.
-constexpr auto kStallAfter = std::chrono::seconds(5);
+constexpr double kStallAfterS = 5.0;
 // Input buffers queued per next_frame() pass, so one pass never starves output.
 constexpr int kInputsPerPass = 4;
 
@@ -289,7 +289,7 @@ class MediaCodecFrameSource : public FrameSource {
     bool output_eos_ = false;
     bool in_flight_ = false; ///< a frame was rendered and its image has not arrived
     Clock::time_point in_flight_since_;
-    Clock::time_point last_progress_;
+    StallWatch stall_{kStallAfterS};
     size_t frames_ = 0;
 };
 
@@ -338,7 +338,7 @@ bool MediaCodecFrameSource::open(double start_s, FrameSize out, RawPixelFormat f
     outputs_ = 0;
     empty_outputs_ = 0;
     frames_ = 0;
-    last_progress_ = Clock::now();
+    stall_.reset(monotonic_seconds());
     {
         std::lock_guard<std::mutex> lock(mutex_);
         images_ready_ = 0;
@@ -507,7 +507,7 @@ bool MediaCodecFrameSource::drain_output(int64_t wait_us, std::vector<uint8_t>& 
     if (idx < 0) {
         return false;
     }
-    last_progress_ = Clock::now();
+    stall_.progress(monotonic_seconds());
     if (info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM) {
         output_eos_ = true;
     }
@@ -584,7 +584,7 @@ bool MediaCodecFrameSource::take_image(std::vector<uint8_t>& dst, bool& converte
         images_ready_ = images_ready_ > 0 ? images_ready_ - 1 : 0;
     }
     in_flight_ = false;
-    last_progress_ = Clock::now();
+    stall_.progress(monotonic_seconds());
 
     YuvImage yuv;
     AImageCropRect crop{};
@@ -617,6 +617,15 @@ FrameRead MediaCodecFrameSource::next_frame(std::vector<uint8_t>& dst, int timeo
     if (!codec_) {
         return FrameRead::End;
     }
+    // Only time spent in here counts toward a stall: a paused player stops
+    // calling, and the decoder is not stuck for that.
+    stall_.enter(monotonic_seconds());
+    struct LeaveRead {
+        StallWatch& watch;
+        ~LeaveRead() {
+            watch.leave(monotonic_seconds());
+        }
+    } leave_read{stall_};
     const auto deadline = Clock::now() + std::chrono::milliseconds(timeout_ms);
     while (true) {
         bool converted = false;
@@ -641,7 +650,7 @@ FrameRead MediaCodecFrameSource::next_frame(std::vector<uint8_t>& dst, int timeo
             spdlog::debug("[TimelapsePlayer] A rendered frame never reached the reader");
             in_flight_ = false;
         }
-        if (now - last_progress_ > kStallAfter) {
+        if (stall_.stalled(monotonic_seconds())) {
             spdlog::warn("[TimelapsePlayer] Decoder stalled on {}", path_);
             return FrameRead::End;
         }

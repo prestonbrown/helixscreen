@@ -154,6 +154,35 @@ struct PaceDecision {
 /// Seconds on the monotonic clock both sides of the handoff share.
 [[nodiscard]] double monotonic_seconds();
 
+/**
+ * @brief Tells a stuck decoder from a paused player
+ *
+ * A frame source reads only while the player asks for frames; a paused player
+ * stops asking. The watch counts time spent inside reads, between enter() and
+ * leave(), so a pause of any length is never mistaken for a decoder that has
+ * stopped producing. All times are monotonic_seconds().
+ */
+class StallWatch {
+  public:
+    explicit StallWatch(double limit_s) : limit_s_(limit_s) {}
+
+    /// A new run starts at @p now_s with nothing outstanding.
+    void reset(double now_s);
+    /// A read starts: the time since the last one returned is not counted.
+    void enter(double now_s);
+    /// A read returns.
+    void leave(double now_s);
+    /// The decoder produced something.
+    void progress(double now_s);
+    /// More than the limit of reading time has passed with no progress.
+    [[nodiscard]] bool stalled(double now_s) const;
+
+  private:
+    double limit_s_;
+    double last_progress_s_ = 0.0;
+    std::optional<double> idle_since_s_;
+};
+
 // --- Raw stream to frames ---
 
 /**

@@ -588,3 +588,27 @@ TEST_CASE("Assembler: a frame swapped out by the reader is replaced, not shrunk"
     a.feed(bytes + 3, 3, [&](std::vector<uint8_t>& f) { second = f; });
     CHECK(second == std::vector<uint8_t>{4, 5, 6});
 }
+
+// --- StallWatch: times are seconds on a fake clock ---
+
+TEST_CASE("timelapse: a decoder making no progress while it is read from stalls",
+          "[timelapse][player]") {
+    StallWatch watch(5.0);
+    watch.reset(100.0);
+    watch.enter(100.0);
+    CHECK_FALSE(watch.stalled(104.0));
+    CHECK(watch.stalled(105.5));
+    watch.progress(105.5);
+    CHECK_FALSE(watch.stalled(110.0));
+}
+
+TEST_CASE("timelapse: a pause between reads is not a stall", "[timelapse][player]") {
+    StallWatch watch(5.0);
+    watch.reset(100.0);
+    watch.enter(100.0);
+    watch.leave(101.0); // paused here for 60 s
+    watch.enter(161.0);
+    CHECK_FALSE(watch.stalled(161.0));
+    // Reading time on both sides of the pause still adds up: 1 s + 4.5 s.
+    CHECK(watch.stalled(165.5));
+}
