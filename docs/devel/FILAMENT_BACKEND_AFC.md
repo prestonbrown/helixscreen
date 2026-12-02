@@ -681,6 +681,10 @@ begins. A needle is still only as useful as the template it feeds:
 | `LOAD_FRESH` | `heat`, `feed`, `poop` (opt), `brush` (opt), `kick` (opt), `load` |
 | `UNLOAD` | `heat`, `cut` (opt), `unload` |
 
+`poop`, `brush` and `kick` follow AFC.cfg's `[AFC]` `poop`, `wipe` and `kick` flags (AFC runs each macro only
+when its flag is on), the way the tip step follows `tool_cut`/`form_tip`: a flag that is off drops its
+step, a key AFC.cfg omits counts as off (AFC's default), and until AFC.cfg has loaded the steps show.
+
 There is no `park` and no `clean` distinct from `brush` — AFC has exactly one purge macro and one
 wipe macro, so adding either needle without first adding the phase would be dead code.
 
