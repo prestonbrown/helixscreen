@@ -557,25 +557,36 @@ class AquaSim::Scene : public HeightfieldScene {
         const float av = wv - wv_floor;
         const int32_t v0 = static_cast<int32_t>(static_cast<int64_t>(wv_floor) & (kWrinkleN - 1));
         const int32_t v1 = (v0 + 1) & (kWrinkleN - 1);
-        const float* hg = water.heights().data();
-        const float* gxg = s.grid_gx_.data();
-        const float* gzg = s.grid_gz_.data();
-        const float* thg = s.grid_thin_.data();
         const float* wr = s.wrinkle_.data();
         float* scratch = s.scratch_.data();
         const int32_t iw = s.iw_;
 
+        // The grids' row at this slice's depth and the wrinkle's row at its v, each once per
+        // slice, so a column interpolates only across.
+        float* grow = s.slice_grid_.data();
+        {
+            const float* grids[4] = {water.heights().data(), s.grid_gx_.data(), s.grid_gz_.data(),
+                                     s.grid_thin_.data()};
+            const size_t ra = static_cast<size_t>(k0) * gx;
+            const size_t rb = ra + static_cast<size_t>(gx);
+            for (int32_t ch = 0; ch < 4; ch++) {
+                const float* g = grids[ch];
+                for (int32_t i = 0; i < gx; i++) {
+                    grow[i * 4 + ch] = g[ra + i] + (g[rb + i] - g[ra + i]) * fz;
+                }
+            }
+        }
+        float* wrow = s.wrinkle_row_.data();
+        for (int32_t u = 0; u < kWrinkleN * 2; u++) {
+            const float p = wr[v0 * kWrinkleN * 2 + u];
+            wrow[u] = p + (wr[v1 * kWrinkleN * 2 + u] - p) * av;
+        }
+
         for (int32_t c = 0; c < iw; c++) {
-            const int32_t i0 = s.col_i_[c];
             const float fx = s.col_f_[c];
-            const size_t a = static_cast<size_t>(k0) * gx + i0;
-            const size_t b = a + static_cast<size_t>(gx);
-            const auto bil = [&](const float* g) {
-                const float top = g[a] + (g[a + 1] - g[a]) * fx;
-                const float bot = g[b] + (g[b + 1] - g[b]) * fx;
-                return top + (bot - top) * fz;
-            };
-            const float h = bil(hg);
+            const float* g0 = grow + static_cast<size_t>(s.col_i_[c]) * 4;
+            const float* g1 = g0 + 4;
+            const float h = g0[0] + (g1[0] - g0[0]) * fx;
             const float x = slice.x_left + static_cast<float>(c) * slice.x_step;
 
             const float wu = x * 4.0f + shift_u;
@@ -584,15 +595,10 @@ class AquaSim::Scene : public HeightfieldScene {
             const int32_t u0 =
                 static_cast<int32_t>(static_cast<int64_t>(wu_floor) & (kWrinkleN - 1));
             const int32_t u1 = (u0 + 1) & (kWrinkleN - 1);
-            const auto wbil = [&](int32_t ch) {
-                const float p = wr[(v0 * kWrinkleN + u0) * 2 + ch];
-                const float q = wr[(v0 * kWrinkleN + u1) * 2 + ch];
-                const float r = wr[(v1 * kWrinkleN + u0) * 2 + ch];
-                const float sv = wr[(v1 * kWrinkleN + u1) * 2 + ch];
-                return (p + (q - p) * au) * (1.0f - av) + (r + (sv - r) * au) * av;
-            };
-            const float hx = bil(gxg) + amp * wbil(0);
-            const float hz = bil(gzg) + amp * wbil(1);
+            const float* w0 = wrow + u0 * 2;
+            const float* w1 = wrow + u1 * 2;
+            const float hx = g0[1] + (g1[1] - g0[1]) * fx + amp * (w0[0] + (w1[0] - w0[0]) * au);
+            const float hz = g0[2] + (g1[2] - g0[2]) * fx + amp * (w0[1] + (w1[1] - w0[1]) * au);
 
             const float n_len = 1.0f / std::sqrt(hx * hx + 1.0f + hz * hz);
             const float nx = -hx * n_len;
@@ -623,7 +629,7 @@ class AquaSim::Scene : public HeightfieldScene {
             s.el_[c] = std::clamp(ry, -1.0f, 1.0f);
             scratch[c * 4 + 0] = fres;
             scratch[c * 4 + 1] = sp;
-            scratch[c * 4 + 2] = bil(thg);
+            scratch[c * 4 + 2] = g0[3] + (g1[3] - g0[3]) * fx;
         }
 
         // Reflection: the environment pre-blurred as much as the reflected elevation moves
@@ -635,7 +641,7 @@ class AquaSim::Scene : public HeightfieldScene {
             if (index > 0) {
                 foot = std::max(foot, std::fabs(el - s.prev_el_[c]));
             }
-            const float lvl = std::clamp(std::log2(std::max(foot, 1e-4f) / 0.02f) + 1.0f, 0.0f,
+            const float lvl = std::clamp(fast_log2(std::max(foot, 1e-4f) / 0.02f) + 1.0f, 0.0f,
                                          static_cast<float>(kEnvLevels - 1));
             const auto l0 = static_cast<size_t>(lvl);
             const size_t l1 = std::min(l0 + 1, kEnvLevels - 1);
@@ -828,6 +834,7 @@ void AquaSim::init(const FrameTarget& frame, std::minstd_rand& rng, size_t level
 void AquaSim::build_scene(std::minstd_rand& rng) {
     build_env(env_);
     build_wrinkle(wrinkle_);
+    wrinkle_row_.assign(static_cast<size_t>(kWrinkleN) * 2, 0.0f);
     build_tint(tint_);
     splashes_.init(kAquaMaxDroplets);
     landed_.clear();
@@ -855,8 +862,8 @@ void AquaSim::release_scene() {
     splashes_.clear();
     renderer_.clear();
     release_buffers(env_, wrinkle_, tint_, frame_, rim_, landed_, glints_, bubbles_, last_spray_,
-                    spray_, grid_gx_, grid_gz_, grid_thin_, grid_mean_, col_i_, col_f_, el_,
-                    prev_el_, front_shade_, scratch_, edge_rows_);
+                    spray_, grid_gx_, grid_gz_, grid_thin_, grid_mean_, slice_grid_, wrinkle_row_,
+                    col_i_, col_f_, el_, prev_el_, front_shade_, scratch_, edge_rows_);
     scene_released_ = true;
 }
 
@@ -902,6 +909,7 @@ void AquaSim::apply_view() {
     grid_gz_.resize(gcells);
     grid_thin_.resize(gcells);
     grid_mean_.resize(static_cast<size_t>(water_.grid_x()) * 2);
+    slice_grid_.resize(static_cast<size_t>(water_.grid_x()) * 4);
     frame_.resize(static_cast<size_t>(iw_) * ih_);
     col_i_.resize(static_cast<size_t>(iw_));
     col_f_.resize(static_cast<size_t>(iw_));
@@ -977,17 +985,29 @@ DirtyRect AquaSim::paint_water(FrameTarget& frame) {
     std::copy(front_shade_.begin(), front_shade_.end(), rim);
     box_blur(smear, iw_, 1, 7, false, false, tmp, 1);
     box_blur(rim, iw_, 1, 2, false, false, tmp, 1);
+    // The smear fades as e^(-d / 18) down from the edge: one exp per column, then a constant
+    // factor per row.
+    // Written row by row; per column, `start` is the first row at or below the edge and `fade`
+    // the smear there, going down.
+    const float fade_per_row = std::exp(-1.0f / 18.0f);
+    float* start = tmp;
+    float* fade = scratch_.data() + 3 * iw_;
     for (int32_t x = 0; x < iw_; x++) {
         const float edge = renderer_.front_top_at(x);
-        const float base = smear[x] * 0.25f;
-        for (int32_t y = from; y < ih_; y++) {
-            const float d = static_cast<float>(y) - edge;
-            Rgb c{};
-            if (d >= 0.0f) {
-                const float v = base * std::exp(-d / 18.0f) + 0.008f;
-                c = tint_[unit_to_u8(v)];
+        const float first = std::max(static_cast<float>(from), saver_ceil(edge));
+        start[x] = first;
+        fade[x] = smear[x] * 0.25f * std::exp(-(first - edge) / 18.0f);
+    }
+    for (int32_t y = from; y < ih_; y++) {
+        Rgb* out = &frame_[static_cast<size_t>(y) * iw_];
+        const auto yf = static_cast<float>(y);
+        for (int32_t x = 0; x < iw_; x++) {
+            if (yf < start[x]) {
+                out[x] = Rgb{};
+                continue;
             }
-            frame_[static_cast<size_t>(y) * iw_ + x] = c;
+            out[x] = tint_[unit_to_u8(fade[x] + 0.008f)];
+            fade[x] *= fade_per_row;
         }
     }
     renderer_.resolve(frame_.data(), kTintNone, from, ih_, frame_);
@@ -1373,8 +1393,9 @@ size_t AquaSim::heap_bytes() const {
     return water_.heap_bytes() + splashes_.heap_bytes() + renderer_.heap_bytes() +
            digits_.heap_bytes() +
            buffer_bytes(env_, wrinkle_, tint_, frame_, rim_, landed_, glints_, bubbles_,
-                        last_spray_, spray_, grid_gx_, grid_gz_, grid_thin_, grid_mean_, col_i_,
-                        col_f_, el_, prev_el_, front_shade_, scratch_, edge_rows_, clock_save_);
+                        last_spray_, spray_, grid_gx_, grid_gz_, grid_thin_, grid_mean_,
+                        slice_grid_, wrinkle_row_, col_i_, col_f_, el_, prev_el_, front_shade_,
+                        scratch_, edge_rows_, clock_save_);
 }
 
 void AquaSim::clear() {

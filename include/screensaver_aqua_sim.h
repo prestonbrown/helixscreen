@@ -392,6 +392,10 @@ class AquaSim {
     std::vector<float> grid_gz_;
     std::vector<float> grid_thin_;
     std::vector<float> grid_mean_; ///< one grid row's local mean, then the blur's scratch
+    /// Per slice: the grids' row at its depth, four floats per cell (height, the two slopes,
+    /// thinness), and the wrinkle table's row at its v.
+    std::vector<float> slice_grid_;
+    std::vector<float> wrinkle_row_;
     // Per internal column: grid column and its weight, and the last slice's reflection.
     std::vector<int32_t> col_i_;
     std::vector<float> col_f_;

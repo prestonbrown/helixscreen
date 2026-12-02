@@ -4,10 +4,12 @@
 
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 
 /**
  * @file screensaver_fast_math.h
- * @brief Table sine and e^-s for savers that evaluate them per pixel or per grid cell
+ * @brief Table sine and e^-s, and a polynomial log2, for savers that evaluate them per pixel
+ * or per grid cell
  *
  * The tables are built at compile time into .rodata, so a saver that is not running costs no
  * RAM for them. Linear interpolation between entries keeps the sine within 5e-6 of std::sin.
@@ -140,6 +142,26 @@ inline float fast_exp_neg(float s) {
 /// e^-(q^2): a Gaussian of `q` standard-ish widths.
 inline float fast_gauss(float q) {
     return fast_exp_neg(q * q);
+}
+
+/**
+ * @brief log2(v) for a positive, normal, finite `v`, within 2e-5 of std::log2, without a libm
+ * call
+ *
+ * The exponent comes from the float's bits and the mantissa's log from a quintic fitted over
+ * [1, 2) that is exact at both ends, so the result is continuous across powers of two.
+ */
+inline float fast_log2(float v) {
+    uint32_t bits = 0;
+    std::memcpy(&bits, &v, sizeof(bits));
+    const auto exponent = static_cast<float>(static_cast<int32_t>(bits >> 23 & 0xFFu) - 127);
+    bits = (bits & 0x007FFFFFu) | 0x3F800000u;
+    float m = 0.0f;
+    std::memcpy(&m, &bits, sizeof(m));
+    const float x = m - 1.0f;
+    return exponent +
+           x * (1.441835872f +
+                x * (-0.708372152f + x * (0.413555051f + x * (-0.191262512f + x * 0.044243741f))));
 }
 
 } // namespace helix::ui

@@ -201,6 +201,19 @@ TEST_CASE("saver_floor and saver_ceil round like std::floor and std::ceil",
     CHECK(helix::ui::saver_ceil(inf) == inf);
 }
 
+TEST_CASE("fast_log2 stays within 2e-5 of std::log2 and is exact at powers of two",
+          "[screensaver][pixel_writer]") {
+    float worst = 0.0f;
+    for (float v = 1.0e-4f; v < 64.0f; v *= 1.0137f) {
+        worst = std::max(worst, std::fabs(helix::ui::fast_log2(v) - std::log2(v)));
+    }
+    CHECK(worst < 2.0e-5f);
+    for (const float v : {0.0078125f, 0.5f, 1.0f, 2.0f, 1024.0f}) {
+        CAPTURE(v);
+        CHECK(helix::ui::fast_log2(v) == std::log2(v));
+    }
+}
+
 TEST_CASE("PixelWriter max blending brightens each channel and leaves a dimmer colour alone",
           "[screensaver][pixel_writer]") {
     SECTION("XRGB8888") {
