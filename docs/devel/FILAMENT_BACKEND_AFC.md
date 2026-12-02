@@ -951,6 +951,7 @@ absent from `src/` and `include/`, and is recorded here so the reasoning is not 
 | Auto-Heat on Load | Yes | AFC uses `default_material_temps` from config |
 | Dryer | ACE units only | `AFC_ACE_DRY` / `AFC_ACE_DRY_STOP` on AFC's DEV branch (AFC #879; see [ACE Pro units](#ace-pro-units-afc_ace-name-afc_ace2-name)) |
 | Device Actions | Yes | Setup, Speed, Toolhead, Maintenance, Hub & Cutter, Tip Forming, Purge & Wipe (see [Device Operations Overlay](FILAMENT_MANAGEMENT.md#device-operations-overlay)) |
+| Tip forming tuning | `ITipForming`, with `[AFC_form_tip]` and `form_tip_cmd: AFC` | `SET_TIP_FORMING` at runtime, `AFC_TOGGLE_MACRO FORM_TIP=` for unloads, AFC.cfg written on Save (`src/printer/ams_backend_afc_tip_forming.cpp`; the tuner is in [CALIBRATION.md](CALIBRATION.md#the-tip-forming-tuner)) |
 
 **Bypass: virtual switch or automatic hardware sensor.** AFC looks up
 `[filament_switch_sensor bypass]` at startup (AFC.py, where it sets `self.bypass`). With none

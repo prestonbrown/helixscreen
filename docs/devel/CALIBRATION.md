@@ -41,14 +41,22 @@ cover those. The end-user view is [docs/user/guide/calibration.md](../user/guide
 | `include/pid_calibrate_tolerance.h`, `src/api/pid_calibrate_tolerance.cpp` | Kalico's PID `TOLERANCE`: 0.15 for a bed, 0.02 for everything else |
 | `include/hardware_object_table.h`, `src/printer/hardware_object_table.cpp` | `hw::is_fallback_probe_section()`: a K2's `[prtouch]` is the Z probe only when no other probe is configured |
 | `assets/config/printer_database.json` | Per-printer tiers under `calibration.steps` |
+| `include/tip_forming.h`, `src/printer/tip_forming.cpp` | The tip forming tuner's model: `TipFormValues`, hotend profiles and zones, `suggest()`, `adjust()`, `set_command()`, `config_lines()`. No LVGL |
+| `include/tip_forming_flow.h`, `src/printer/tip_forming_flow.cpp` | `TipFormFlow`: the tuner's passes as events in, actions out. No LVGL |
+| `include/ams_tip_forming.h` | `ITipForming`: the capability a filament system offers for it (AFC: `src/printer/ams_backend_afc_tip_forming.cpp`) |
+| `include/tip_forming_runner.h`, `src/ui/calibration/tip_forming_runner.cpp` | `TipFormRunner`: applies the flow's actions, owns the tune's heat, publishes `tip_form_*` |
+| `include/ui_tip_forming_overlay.h`, `src/ui/calibration/ui_tip_forming_overlay.cpp`, `ui_xml/tip_forming_overlay.xml`, `src/ui/calibration/ui_tip_forming_sketch.cpp` | Calibration -> Tip Forming, with `<hotend_side_view>` and `<tip_shape_sketch>` |
 
 Tests: `tests/unit/test_calibration_catalog.cpp` (`[calibration_catalog]`),
 `tests/unit/test_calibration_run.cpp` and `tests/unit/test_calibration_run_finish.cpp`
 (`[calibration_run]`), `tests/unit/test_calibration_history.cpp` (`[calibration_history]`,
 `[calibration_hub]`), `tests/unit/test_save_config_watch.cpp` (`[save_config]`),
 `tests/unit/test_save_config_policy.cpp` (`[save_config_policy]`),
-`tests/unit/test_pid_calibrate_collector.cpp` (`[pid_calibrate]`) and
-`tests/unit/test_z_offset_calibration_send.cpp`.
+`tests/unit/test_pid_calibrate_collector.cpp` (`[pid_calibrate]`),
+`tests/unit/test_z_offset_calibration_send.cpp`, and the tip forming tuner's
+`tests/unit/test_tip_forming.cpp` (`[tip_forming]`), `test_tip_forming_flow.cpp`
+(`[tip_forming_flow]`), `test_tip_forming_runner.cpp` (`[tip_forming_runner]`) and
+`test_afc_tip_forming.cpp` (`[afc_tip_forming]`).
 
 ---
 
@@ -728,12 +736,64 @@ staged between the question and the save still gets the restart it needs.
    stop, save and discard without a printer; follow the existing ones in
    `tests/unit/test_calibration_run.cpp`.
 
+## The Tip Forming Tuner
+
+Calibration -> Tip Forming tunes the tip a filament system forms when it unloads
+(#2187). The tile shows when the connected backend implements `ITipForming`
+(`CatalogInputs::has_tip_forming_tuning`); today that is AFC with its own routine
+(`[AFC] form_tip_cmd: AFC`). The firmware build leaves the tuner out.
+
+**What the firmware does.** AFC's `tip_form()` pulls 15 mm at `unloading_speed_start`,
+pulls the rest of `cooling_tube_position + cooling_tube_length` at `unloading_speed`,
+**then** waits for `toolchange_temp`, then strokes `cooling_moves` times between depth
+`position` and `position + length`, then the optional skinny dip. So the cool-down only
+reaches the cooling strokes: the separation pull always runs at the print temperature.
+`SET_TIP_FORMING` changes the running values only, and AFC has no save of its own, so
+the tuner writes `[AFC_form_tip]` in `AFC/AFC.cfg` through the backend's `AfcConfigManager`.
+AFC heats to the lane's own temperature on load and unload, so the screen shows that
+temperature and does not set it.
+
+**Setup** picks the lane, and the hotend: the TZ V6 2.0 profile or three measurements
+(nozzle tip to block top, block top to heatsink top, heatsink height), kept per printer
+under `tip_forming/` in the settings. `suggest()` puts the cooling band at the heatsink's
+bottom, rounded up, with a stroke of 0.65 of the heatsink, and suggests a cool-down 30 °C
+under the print temperature (never under the material's floor), no ramming, 80/40 mm/s
+pulls and 8 strokes: for a TZ V6 2.0 with PLA at 220 °C that is the V0's tuned
+27 / 12, 190 °C.
+
+**A pass** is Confirm (every heat and move listed: the other lane's unload when one is in
+the toolhead, the heat, load, form and unload, eject), then the lane operations through
+`ITipForming::run_tip_forming_step()`. The trial values go to the firmware just before
+the load, with `form_tip` switched on for the tune when it was off. A step counts done
+once the firmware answers and the toolhead shows the lane in (or out), within
+`TipFormRunner::kSettleTimeoutMs`.
+
+**Judge** matches the strand's end to four pictures. `adjust()` decides the next pass:
+
+| Tip | Change |
+|---|---|
+| Clean taper | none: save |
+| Long hair | skinny dip on, back to 2 mm past the block top, 30 / 70 mm/s |
+| Fat and ribbed | ramming down 5 while above 0, else the band up 2 mm (never past the heatsink top) |
+| Blob | 2 more strokes (up to 12) and the cool-down 5 °C lower (first 10 under print), not under the floor |
+
+**Save** writes the values the pass ran, and asks first ("Tip forming is off. Turn it on
+too?") when `form_tip` is off. With no `[AFC_form_tip]` section in AFC.cfg the save
+fails with the lines to add by hand.
+
+**Safety.** Nothing starts while a print holds the printer, and the runner looks again
+right before each lane operation. A print starting or Klipper going away mid-pass stops
+it. Every ending but Saved puts the firmware's own values and `form_tip` back
+(`TipFormFlow::exit_actions()`); leaving mid-operation waits for that operation to end
+first. The nozzle is turned off at the end only when it was off at the start.
+
 ---
 
 ## Mock and Debugging
 
 - `./build/bin/helix-screen --test -vv`, then Advanced > Calibration, drives the screen and the
-  run against the mock printer.
+  run against the mock printer. `HELIX_MOCK_AMS=afc` adds the Tip forming tile: the mock rig
+  serves `AFC/AFC.cfg` and `[AFC_form_tip]` as AFC ships them.
 - `HELIX_MOCK_KALICO=1` makes the mock report Kalico: MPC heater control, and `SAVE_CONFIG
   RESTART=0` that writes without restarting
   ([MOCK_ENVIRONMENT_VARIABLES.md](MOCK_ENVIRONMENT_VARIABLES.md#helix_mock_kalico)).
