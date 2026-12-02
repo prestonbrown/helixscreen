@@ -6,6 +6,8 @@
     <!-- PinDisplay's subjects: the filled-dot count and the error line. -->
     <prop name="digits_subject" type="string" default=""/>
     <prop name="error_subject" type="string" default=""/>
+    <!-- 1 through a wait after too many wrong PINs: every key shows disabled. -->
+    <prop name="waiting_subject" type="string" default=""/>
   </api>
   <consts>
     <!-- Dot indicator size for PIN entry feedback -->
@@ -131,45 +133,57 @@
 
         <!-- Row 1: 1 2 3 -->
         <ui_button name="lock_digit_1" width="30%" height="#lock_btn_height" text="1" variant="secondary">
+          <bind_state_if_eq subject="$waiting_subject" state="disabled" ref_value="1"/>
           <event_cb trigger="clicked" callback="lock_digit_clicked"/>
         </ui_button>
         <ui_button name="lock_digit_2" width="30%" height="#lock_btn_height" text="2" variant="secondary">
+          <bind_state_if_eq subject="$waiting_subject" state="disabled" ref_value="1"/>
           <event_cb trigger="clicked" callback="lock_digit_clicked"/>
         </ui_button>
         <ui_button name="lock_digit_3" width="30%" height="#lock_btn_height" text="3" variant="secondary">
+          <bind_state_if_eq subject="$waiting_subject" state="disabled" ref_value="1"/>
           <event_cb trigger="clicked" callback="lock_digit_clicked"/>
         </ui_button>
 
         <!-- Row 2: 4 5 6 -->
         <ui_button name="lock_digit_4" width="30%" height="#lock_btn_height" text="4" variant="secondary">
+          <bind_state_if_eq subject="$waiting_subject" state="disabled" ref_value="1"/>
           <event_cb trigger="clicked" callback="lock_digit_clicked"/>
         </ui_button>
         <ui_button name="lock_digit_5" width="30%" height="#lock_btn_height" text="5" variant="secondary">
+          <bind_state_if_eq subject="$waiting_subject" state="disabled" ref_value="1"/>
           <event_cb trigger="clicked" callback="lock_digit_clicked"/>
         </ui_button>
         <ui_button name="lock_digit_6" width="30%" height="#lock_btn_height" text="6" variant="secondary">
+          <bind_state_if_eq subject="$waiting_subject" state="disabled" ref_value="1"/>
           <event_cb trigger="clicked" callback="lock_digit_clicked"/>
         </ui_button>
 
         <!-- Row 3: 7 8 9 -->
         <ui_button name="lock_digit_7" width="30%" height="#lock_btn_height" text="7" variant="secondary">
+          <bind_state_if_eq subject="$waiting_subject" state="disabled" ref_value="1"/>
           <event_cb trigger="clicked" callback="lock_digit_clicked"/>
         </ui_button>
         <ui_button name="lock_digit_8" width="30%" height="#lock_btn_height" text="8" variant="secondary">
+          <bind_state_if_eq subject="$waiting_subject" state="disabled" ref_value="1"/>
           <event_cb trigger="clicked" callback="lock_digit_clicked"/>
         </ui_button>
         <ui_button name="lock_digit_9" width="30%" height="#lock_btn_height" text="9" variant="secondary">
+          <bind_state_if_eq subject="$waiting_subject" state="disabled" ref_value="1"/>
           <event_cb trigger="clicked" callback="lock_digit_clicked"/>
         </ui_button>
 
         <!-- Row 4: backspace 0 confirm -->
         <ui_button name="lock_backspace" width="30%" height="#lock_btn_height" icon="backspace" text="" variant="ghost">
+          <bind_state_if_eq subject="$waiting_subject" state="disabled" ref_value="1"/>
           <event_cb trigger="clicked" callback="lock_backspace_clicked"/>
         </ui_button>
         <ui_button name="lock_digit_0" width="30%" height="#lock_btn_height" text="0" variant="secondary">
+          <bind_state_if_eq subject="$waiting_subject" state="disabled" ref_value="1"/>
           <event_cb trigger="clicked" callback="lock_digit_clicked"/>
         </ui_button>
         <ui_button name="lock_confirm" width="30%" height="#lock_btn_height" icon="check" text="" variant="primary">
+          <bind_state_if_eq subject="$waiting_subject" state="disabled" ref_value="1"/>
           <event_cb trigger="clicked" callback="lock_confirm_clicked"/>
         </ui_button>
 

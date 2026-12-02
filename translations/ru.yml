@@ -629,7 +629,9 @@ translations:
   BACK: ЗАД
   BEACON: BEACON
   BELT A: 'РЕМЕНЬ A'
+  BELT A · {}: 'РЕМЕНЬ A · {}'
   BELT B: 'РЕМЕНЬ B'
+  BELT B · {}: 'РЕМЕНЬ B · {}'
   BETA: БЕТА
   'BLE connect failed: {}': 'Не удалось подключиться по BLE: {}'
   'BLE write failed at packet {}: {}': 'Не удалось записать по BLE в пакете {}: {}'
@@ -710,7 +712,9 @@ translations:
   Before you start: Перед началом
   Below target: Ниже цели
   Belt A: 'Ремень A'
+  Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'Ремень A звучит заметно ниже. Дёрните оба ремня ещё раз в том же месте, чтобы убедиться, прежде чем что-то подтягивать'
   Belt B: 'Ремень B'
+  Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'Ремень B звучит заметно ниже. Дёрните оба ремня ещё раз в том же месте, чтобы убедиться, прежде чем что-то подтягивать'
   Belt Tension: Натяжение ремня
   Belt Tension Check: Проверка натяжения ремня
   Belt Tension needs a CoreXY printer. This one is {}.: 'Для натяжения ремня нужен принтер CoreXY. Этот принтер: {}.'
@@ -922,6 +926,7 @@ translations:
   Cancel macro not configured: Макрос отмены не настроен
   Cancel print: 'Отменить печать'
   Cancel sent. The printer finishes its start sequence, then stops before printing.: 'Отмена отправлена. Принтер завершит стартовую последовательность и остановится до начала печати.'
+  Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once.: '«Отмена» прекращает прослушивание; голова сначала закончит круг. Аварийная остановка остановит её сразу.'
   Canceled: Отменено
   Canceled From: 'Отменено из'
   Canceling turns the chamber target off so the wait ends, then stops the print.: 'Отмена выключит целевую температуру камеры, чтобы ожидание закончилось, затем остановит печать.'
@@ -1314,6 +1319,7 @@ translations:
   Connection Request: 'Запрос на подключение'
   Connection Stability: Стабильность подключения
   Connection failed: Ошибка подключения
+  Connection failed (R2 + GitHub): 'Не удалось подключиться (R2 + GitHub)'
   Connection failed to {}:{}: Не удалось подключиться к {}:{}
   Connection failed. Check IP/port and try again.: Ошибка подключения. Проверьте IP/порт и попробуйте снова.
   Connection failed. Check credentials.: Ошибка подключения. Проверьте учётные данные.
@@ -2316,6 +2322,7 @@ translations:
   No address from the network: Сеть не выдала адрес
   Getting ready...: 'Подготовка...'
   Getting worse as it climbs? Stop Tower and judge it.: Становится хуже по мере роста? Остановите башню и оцените.
+  GitHub response too large: 'Ответ GitHub слишком большой'
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Назначьте каждой функции свой пин и сверьте написание с примером конфигурации платы, затем перезапустите Klipper.
   Glass Effects: Эффекты стекла
   Global: Общий
@@ -3716,6 +3723,7 @@ translations:
   ? 'PID corrects the temperature after it drifts. MPC predicts the drift: it learns how the heater, the block and the fan move heat, so the nozzle holds steady when the fan or the flow changes.'
   : 'PID исправляет температуру после того, как она ушла. MPC предсказывает уход: он изучает, как нагреватель, блок и вентилятор переносят тепло, поэтому сопло держит температуру при смене вентилятора или потока.'
   PIN must be 4-6 digits: PIN должен содержать 4-6 цифр
+  PIN must be at least 4 digits: PIN должен содержать не менее 4 цифр
   PIN removed: PIN удалён
   PIN set: PIN установлен
   PINs don't match: PIN-коды не совпадают
@@ -4792,6 +4800,7 @@ translations:
   Settings Snapshot: Снимок настроек
   Settings reset to defaults. Restarting...: Настройки сброшены к значениям по умолчанию. Перезапуск...
   Settling belts: 'Приработка ремней'
+  Settling the belts: 'Обкатка ремней'
   Setup: 'Настройка'
   Setup Timelapse: Настроить таймлапс
   Several printers match - choose yours: Подходят несколько принтеров - выберите свой
@@ -4817,6 +4826,7 @@ translations:
   Show and enter temperatures in Celsius or Fahrenheit: Показывать и вводить температуру в градусах Цельсия или Фаренгейта
   Show instead of dimming: Показывать вместо затемнения
   Show light controls for a light connected to this printer: 'Показывать управление подсветкой, подключённой к этому принтеру'
+  Show me: 'Показать'
   Show print speed and flow as mm/s and mm³/s instead of percent: "Показывать скорость и поток в мм/с и мм³/с вместо процентов"
   Show printer icon in navigation bar: Показывать значок принтера в панели навигации
   Show sliced colors: Показать цвета из слайсера
@@ -5652,6 +5662,8 @@ translations:
   The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?: В печатающей головке есть филамент, но ни один слот AMS не сообщает о его загрузке. Извлеките его вручную перед печатью. Всё равно начать?
   ? The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?
   : 'В печатающей головке есть филамент, но ни один слот AMS не сообщает о его загрузке. Принтер может отказаться загружать слот, пока она не будет очищена. Всё равно начать?'
+  ? The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off.
+  : 'Голова при необходимости паркуется в ноль, прогоняет ремни один круг и встаёт туда, где ремни измеряются. Моторы остаются включёнными, поэтому каждый ремень звучит на своём участке. Не трогайте принтер.'
   The toolhead is already loaded: Печатающая головка уже загружена
   The toolhead is not homed, so this would home into the print: 'Печатающая головка не запаркована, парковка ударит её о модель'
   The toolhead is not loaded: Печатающая головка не загружена
@@ -5878,7 +5890,9 @@ translations:
   'Thumbnail: ': 'Миниатюра: '
   Thumbnails: 'Миниатюры'
   Tighten belt A a little, then pluck A again: 'Слегка подтяните ремень A, затем снова щипните A'
+  Tighten belt A, then pluck A again: 'Подтяните ремень A, затем дёрните A ещё раз'
   Tighten belt B a little, then pluck B again: 'Слегка подтяните ремень B, затем снова щипните B'
+  Tighten belt B, then pluck B again: 'Подтяните ремень B, затем дёрните B ещё раз'
   Tighten {0} noticeably: "Заметно натянуть {0}"
   Tighten {0} one full turn: "Натянуть {0} на полный оборот"
   Tighten {0} {1}: 'Натянуть {0} на {1}'
@@ -5907,6 +5921,7 @@ translations:
   Tip Forming Failed: 'Не удалось сформировать кончик'
   Tip shaping configuration: 'Настройка формирования кончика'
   'Tip:': 'Совет:'
+  'Tip: name the belts with Which belt is which? first.': 'Совет: сначала назовите ремни в «Где какой ремень?».'
   Tips: 'Советы'
   Tips database format error: Ошибка формата базы данных советов
   Tips database not found: База данных советов не найдена
@@ -5929,6 +5944,8 @@ translations:
   'Toggle:': 'Переключить:'
   Too humid: Слишком влажно
   Too little: "Слишком мало"
+  ? "Too many wrong PINs.\nTry again in {}"
+  : "Слишком много неверных PIN.\nПовторите через {}"
   Too much: "Слишком много"
   Too much filament for one move: Слишком много филамента для одного перемещения
   Tool: Инструмент

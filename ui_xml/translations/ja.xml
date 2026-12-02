@@ -545,7 +545,9 @@
   <translation tag="BACK" ja="背面"/>
   <translation tag="BEACON" ja="BEACON"/>
   <translation tag="BELT A" ja="ベルト A"/>
+  <translation tag="BELT A · {}" ja="ベルトA · {}"/>
   <translation tag="BELT B" ja="ベルト B"/>
+  <translation tag="BELT B · {}" ja="ベルトB · {}"/>
   <translation tag="BETA" ja="BETA"/>
   <translation tag="BLE connect failed: {}" ja="BLE 接続に失敗しました: {}"/>
   <translation tag="BLE write failed at packet {}: {}" ja="パケット {} で BLE 書き込みに失敗しました: {}"/>
@@ -622,7 +624,9 @@
   <translation tag="Before you start" ja="始める前に"/>
   <translation tag="Below target" ja="目標より低い"/>
   <translation tag="Belt A" ja="ベルト A"/>
+  <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" ja="ベルトAがかなり低く鳴っています。調整する前に、両方のベルトを同じ位置でもう一度はじいて確認してください"/>
   <translation tag="Belt B" ja="ベルト B"/>
+  <translation tag="Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything" ja="ベルトBがかなり低く鳴っています。調整する前に、両方のベルトを同じ位置でもう一度はじいて確認してください"/>
   <translation tag="Belt Tension" ja="ベルトテンション"/>
   <translation tag="Belt Tension Check" ja="ベルトテンション確認"/>
   <translation tag="Belt Tension needs a CoreXY printer. This one is {}." ja="ベルトテンションには CoreXY プリンターが必要です。このプリンターは{}です。"/>
@@ -832,6 +836,7 @@
   <translation tag="Cancel macro not configured" ja="キャンセルマクロが未設定です"/>
   <translation tag="Cancel print" ja="印刷をキャンセル"/>
   <translation tag="Cancel sent. The printer finishes its start sequence, then stops before printing." ja="キャンセルを送信しました。プリンターは開始シーケンスを終えてから、印刷前に停止します。"/>
+  <translation tag="Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once." ja="キャンセルすると聞き取りを止めますが、ヘッドは一周を終えるまで動きます。緊急停止ならすぐに止まります。"/>
   <translation tag="Canceled" ja="キャンセル済み"/>
   <translation tag="Canceled From" ja="キャンセル元"/>
   <translation tag="Canceling turns the chamber target off so the wait ends, then stops the print." ja="キャンセルするとチャンバーの目標温度をオフにして待機を終了し、その後印刷を停止します。"/>
@@ -1202,6 +1207,7 @@
   <translation tag="Connection Request" ja="接続リクエスト"/>
   <translation tag="Connection Stability" ja="接続の安定性"/>
   <translation tag="Connection failed" ja="接続に失敗しました"/>
+  <translation tag="Connection failed (R2 + GitHub)" ja="接続に失敗しました (R2 + GitHub)"/>
   <translation tag="Connection failed to {}:{}" ja="{}:{} への接続に失敗しました"/>
   <translation tag="Connection failed. Check IP/port and try again." ja="接続に失敗しました。IPアドレス/ポートを確認して再試行してください。"/>
   <translation tag="Connection failed. Check credentials." ja="接続に失敗しました。認証情報を確認してください。"/>
@@ -2146,6 +2152,7 @@
   <translation tag="Getting address…" ja="アドレス取得中…"/>
   <translation tag="Getting ready..." ja="準備中..."/>
   <translation tag="Getting worse as it climbs? Stop Tower and judge it." ja="上に行くほど悪化しますか？ タワーを停止して判断してください。"/>
+  <translation tag="GitHub response too large" ja="GitHubのレスポンスが大きすぎます"/>
   <translation tag="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper." ja="機能ごとに別のピンを割り当て、ボードのサンプル設定と綴りを照らし合わせてから、Klipper を再起動してください。"/>
   <translation tag="Glass Effects" ja="ガラス効果"/>
   <translation tag="Global" ja="グローバル"/>
@@ -3512,6 +3519,7 @@
   <translation tag="PID: heating the bed in cycles to tune its control" ja="PID: ベッドを繰り返し加熱して制御を調整中"/>
   <translation tag="PID: heating the nozzle in cycles to tune its control" ja="PID: ノズルを繰り返し加熱して制御を調整中"/>
   <translation tag="PIN must be 4-6 digits" ja="PIN は 4〜6 桁にしてください"/>
+  <translation tag="PIN must be at least 4 digits" ja="PIN は4桁以上にしてください"/>
   <translation tag="PIN removed" ja="PIN を削除しました"/>
   <translation tag="PIN set" ja="PIN を設定しました"/>
   <translation tag="PINs don&apos;t match" ja="PIN が一致しません"/>
@@ -4559,6 +4567,7 @@
   <translation tag="Settings Snapshot" ja="設定スナップショット"/>
   <translation tag="Settings reset to defaults. Restarting..." ja="設定をデフォルトにリセットしました。再起動中..."/>
   <translation tag="Settling belts" ja="ベルトをなじませ中"/>
+  <translation tag="Settling the belts" ja="ベルトをなじませています"/>
   <translation tag="Setup" ja="セットアップ"/>
   <translation tag="Setup Timelapse" ja="タイムラプスを設定"/>
   <translation tag="Setup, navigation and gestures" ja="セットアップ、操作、ジェスチャー"/>
@@ -4584,6 +4593,7 @@
   <translation tag="Show and enter temperatures in Celsius or Fahrenheit" ja="温度を°Cまたは°Fで表示・入力します"/>
   <translation tag="Show instead of dimming" ja="暗くする代わりに表示"/>
   <translation tag="Show light controls for a light connected to this printer" ja="このプリンターに接続したライトの操作を表示"/>
+  <translation tag="Show me" ja="どれか見る"/>
   <translation tag="Show print speed and flow as mm/s and mm³/s instead of percent" ja="印刷速度とフローをパーセントではなく mm/s と mm³/s で表示"/>
   <translation tag="Show printer icon in navigation bar" ja="ナビゲーションバーにプリンターアイコンを表示"/>
   <translation tag="Show sliced colors" ja="スライスした色を表示"/>
@@ -5370,6 +5380,7 @@
   <translation tag="The tool list is read when HelixScreen connects. Restart now to apply the change." ja="ツールの一覧は HelixScreen の接続時に読み込まれます。今すぐ再起動して変更を適用してください。"/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?" ja="ツールヘッドにフィラメントがありますが、装填済みと報告しているAMSスロットはありません。印刷前に手動で引き抜いてください。それでも印刷を開始しますか？"/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?" ja="ツールヘッドにフィラメントがありますが、装填済みと報告しているAMSスロットはありません。取り除くまで、プリンターがスロットの装填を拒否する場合があります。それでも印刷を開始しますか？"/>
+  <translation tag="The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off." ja="必要ならホーミングし、ベルトを一周させてから、ベルトを測る位置に停止します。モーターはオンのままなので、各ベルトは自分の区間で鳴ります。手を触れないでください。"/>
   <translation tag="The toolhead is already loaded" ja="ツールヘッドにはすでに装填されています"/>
   <translation tag="The toolhead is not homed, so this would home into the print" ja="ツールヘッドがホーミングされていないため、ホーミングするとノズルが造形物に当たります"/>
   <translation tag="The toolhead is not loaded" ja="ツールヘッドに装填されていません"/>
@@ -5551,7 +5562,9 @@
   <translation tag="Thumbnail: " ja="サムネイル: "/>
   <translation tag="Thumbnails" ja="サムネイル"/>
   <translation tag="Tighten belt A a little, then pluck A again" ja="ベルト A を少し締めてから、もう一度 A を弾く"/>
+  <translation tag="Tighten belt A, then pluck A again" ja="ベルトAを締めてから、Aをもう一度はじいてください"/>
   <translation tag="Tighten belt B a little, then pluck B again" ja="ベルト B を少し締めてから、もう一度 B を弾く"/>
+  <translation tag="Tighten belt B, then pluck B again" ja="ベルトBを締めてから、Bをもう一度はじいてください"/>
   <translation tag="Tighten {0} noticeably" ja="{0}をはっきり締める"/>
   <translation tag="Tighten {0} one full turn" ja="{0}を1回転締める"/>
   <translation tag="Tighten {0} {1}" ja="{0}を{1}締める"/>
@@ -5584,6 +5597,7 @@
   <translation tag="Tip Forming Failed" ja="先端形成に失敗しました"/>
   <translation tag="Tip shaping configuration" ja="チップ形状の設定"/>
   <translation tag="Tip:" ja="ヒント:"/>
+  <translation tag="Tip: name the belts with Which belt is which? first." ja="ヒント：先に「どのベルトがどれ?」でベルトに名前を付けてください。"/>
   <translation tag="Tips" ja="ヒント"/>
   <translation tag="Tips database format error" ja="ヒントデータベースの形式エラー"/>
   <translation tag="Tips database not found" ja="ヒントデータベースが見つかりません"/>
@@ -5604,6 +5618,7 @@
   <translation tag="Toggle:" ja="切り替え:"/>
   <translation tag="Too humid" ja="湿度が高すぎます"/>
   <translation tag="Too little" ja="少なすぎ"/>
+  <translation tag="Too many wrong PINs.&#10;Try again in {}" ja="PIN の誤りが多すぎます。&#10;{} 後に再試行してください"/>
   <translation tag="Too much" ja="多すぎ"/>
   <translation tag="Too much filament for one move" ja="1 回の移動のフィラメント量が多すぎます"/>
   <translation tag="Tool" ja="ツール"/>

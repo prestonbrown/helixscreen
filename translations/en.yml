@@ -580,7 +580,9 @@ translations:
   BACK: BACK
   BEACON: BEACON
   BELT A: BELT A
+  BELT A · {}: BELT A · {}
   BELT B: BELT B
+  BELT B · {}: BELT B · {}
   BETA: BETA
   'BLE connect failed: {}': 'BLE connect failed: {}'
   'BLE write failed at packet {}: {}': 'BLE write failed at packet {}: {}'
@@ -656,7 +658,9 @@ translations:
   Before you start: Before you start
   Below target: Below target
   Belt A: Belt A
+  Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything
   Belt B: Belt B
+  Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything
   Belt Tension: Belt Tension
   Belt Tension Check: Belt Tension Check
   Belt Tension needs a CoreXY printer. This one is {}.: Belt Tension needs a CoreXY printer. This one is {}.
@@ -869,6 +873,7 @@ translations:
   Cancel macro not configured: Cancel macro not configured
   Cancel print: Cancel print
   Cancel sent. The printer finishes its start sequence, then stops before printing.: Cancel sent. The printer finishes its start sequence, then stops before printing.
+  Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once.: Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once.
   Canceled: Canceled
   Canceled From: Canceled From
   Canceling turns the chamber target off so the wait ends, then stops the print.: Canceling turns the chamber target off so the wait ends, then stops the print.
@@ -1255,6 +1260,7 @@ translations:
   Connection Request: Connection Request
   Connection Stability: Connection Stability
   Connection failed: Connection failed
+  Connection failed (R2 + GitHub): Connection failed (R2 + GitHub)
   Connection failed to {}:{}: Connection failed to {}:{}
   Connection failed. Check IP/port and try again.: Connection failed. Check IP/port and try again.
   Connection failed. Check credentials.: Connection failed. Check credentials.
@@ -2241,6 +2247,7 @@ translations:
   No address from the network: No address from the network
   Getting ready...: Getting ready...
   Getting worse as it climbs? Stop Tower and judge it.: Getting worse as it climbs? Stop Tower and judge it.
+  GitHub response too large: GitHub response too large
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.
   Glass Effects: Glass Effects
   Global: Global
@@ -3626,6 +3633,7 @@ translations:
   ? 'PID corrects the temperature after it drifts. MPC predicts the drift: it learns how the heater, the block and the fan move heat, so the nozzle holds steady when the fan or the flow changes.'
   : 'PID corrects the temperature after it drifts. MPC predicts the drift: it learns how the heater, the block and the fan move heat, so the nozzle holds steady when the fan or the flow changes.'
   PIN must be 4-6 digits: PIN must be 4-6 digits
+  PIN must be at least 4 digits: PIN must be at least 4 digits
   PIN removed: PIN removed
   PIN set: PIN set
   PINs don't match: PINs don't match
@@ -4685,6 +4693,7 @@ translations:
   Settings Snapshot: Settings Snapshot
   Settings reset to defaults. Restarting...: Settings reset to defaults. Restarting...
   Settling belts: Settling belts
+  Settling the belts: Settling the belts
   Setup: Setup
   Setup Timelapse: Setup Timelapse
   Several printers match - choose yours: Several printers match - choose yours
@@ -4710,6 +4719,7 @@ translations:
   Show and enter temperatures in Celsius or Fahrenheit: Show and enter temperatures in Celsius or Fahrenheit
   Show instead of dimming: Show instead of dimming
   Show light controls for a light connected to this printer: 'Show light controls for a light connected to this printer'
+  Show me: Show me
   Show print speed and flow as mm/s and mm³/s instead of percent: Show print speed and flow as mm/s and mm³/s instead of percent
   Show printer icon in navigation bar: Show printer icon in navigation bar
   Show sliced colors: Show sliced colors
@@ -5527,6 +5537,8 @@ translations:
   The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?: The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?
   ? The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?
   : The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?
+  ? The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off.
+  : The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off.
   The toolhead is already loaded: The toolhead is already loaded
   The toolhead is not homed, so this would home into the print: The toolhead is not homed, so this would home into the print
   The toolhead is not loaded: The toolhead is not loaded
@@ -5750,7 +5762,9 @@ translations:
   'Thumbnail: ': 'Thumbnail: '
   Thumbnails: Thumbnails
   Tighten belt A a little, then pluck A again: Tighten belt A a little, then pluck A again
+  Tighten belt A, then pluck A again: Tighten belt A, then pluck A again
   Tighten belt B a little, then pluck B again: Tighten belt B a little, then pluck B again
+  Tighten belt B, then pluck B again: Tighten belt B, then pluck B again
   Tighten {0} noticeably: Tighten {0} noticeably
   Tighten {0} one full turn: Tighten {0} one full turn
   Tighten {0} {1}: Tighten {0} {1}
@@ -5779,6 +5793,7 @@ translations:
   Tip Forming Failed: Tip Forming Failed
   Tip shaping configuration: Tip shaping configuration
   'Tip:': 'Tip:'
+  'Tip: name the belts with Which belt is which? first.': 'Tip: name the belts with Which belt is which? first.'
   Tips: Tips
   Tips database format error: Tips database format error
   Tips database not found: Tips database not found
@@ -5801,6 +5816,8 @@ translations:
   'Toggle:': 'Toggle:'
   Too humid: Too humid
   Too little: Too little
+  ? "Too many wrong PINs.\nTry again in {}"
+  : "Too many wrong PINs.\nTry again in {}"
   Too much: Too much
   Too much filament for one move: Too much filament for one move
   Tool: Tool

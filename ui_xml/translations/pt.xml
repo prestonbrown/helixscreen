@@ -545,7 +545,9 @@
   <translation tag="BACK" pt="TRÁS"/>
   <translation tag="BEACON" pt="BEACON"/>
   <translation tag="BELT A" pt="CORREIA A"/>
+  <translation tag="BELT A · {}" pt="CORREIA A · {}"/>
   <translation tag="BELT B" pt="CORREIA B"/>
+  <translation tag="BELT B · {}" pt="CORREIA B · {}"/>
   <translation tag="BETA" pt="BETA"/>
   <translation tag="BLE connect failed: {}" pt="Falha ao conectar BLE: {}"/>
   <translation tag="BLE write failed at packet {}: {}" pt="Falha na escrita BLE no pacote {}: {}"/>
@@ -622,7 +624,9 @@
   <translation tag="Before you start" pt="Antes de começar"/>
   <translation tag="Below target" pt="Abaixo do alvo"/>
   <translation tag="Belt A" pt="Correia A"/>
+  <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" pt="A correia A soa bem mais grave. Toque as duas correias de novo no mesmo ponto para confirmar antes de ajustar qualquer coisa"/>
   <translation tag="Belt B" pt="Correia B"/>
+  <translation tag="Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything" pt="A correia B soa bem mais grave. Toque as duas correias de novo no mesmo ponto para confirmar antes de ajustar qualquer coisa"/>
   <translation tag="Belt Tension" pt="Tensão da correia"/>
   <translation tag="Belt Tension Check" pt="Verificação de tensão da correia"/>
   <translation tag="Belt Tension needs a CoreXY printer. This one is {}." pt="A tensão da correia precisa de uma impressora CoreXY. Esta é {}."/>
@@ -832,6 +836,7 @@
   <translation tag="Cancel macro not configured" pt="Macro de cancelar não configurado"/>
   <translation tag="Cancel print" pt="Cancelar impressão"/>
   <translation tag="Cancel sent. The printer finishes its start sequence, then stops before printing." pt="Cancelamento enviado. A impressora conclui a sequência de início e para antes de imprimir."/>
+  <translation tag="Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once." pt="Cancelar para de ouvir; o cabeçote termina a volta antes. A parada de emergência o detém na hora."/>
   <translation tag="Canceled" pt="Cancelado"/>
   <translation tag="Canceled From" pt="Cancelado a partir de"/>
   <translation tag="Canceling turns the chamber target off so the wait ends, then stops the print." pt="Cancelar desliga o alvo da câmara para que a espera termine e depois para a impressão."/>
@@ -1202,6 +1207,7 @@
   <translation tag="Connection Request" pt="Solicitação de conexão"/>
   <translation tag="Connection Stability" pt="Estabilidade da Conexão"/>
   <translation tag="Connection failed" pt="Conexão falhou"/>
+  <translation tag="Connection failed (R2 + GitHub)" pt="Falha na conexão (R2 + GitHub)"/>
   <translation tag="Connection failed to {}:{}" pt="Falha na conexão com {}:{}"/>
   <translation tag="Connection failed. Check IP/port and try again." pt="Conexão falhou. Verifique o IP/porta e tente novamente."/>
   <translation tag="Connection failed. Check credentials." pt="Conexão falhou. Verifique as credenciais."/>
@@ -2146,6 +2152,7 @@
   <translation tag="Getting address…" pt="Obtendo endereço…"/>
   <translation tag="Getting ready..." pt="Preparando..."/>
   <translation tag="Getting worse as it climbs? Stop Tower and judge it." pt="Piora conforme sobe? Pare a torre e avalie."/>
+  <translation tag="GitHub response too large" pt="Resposta do GitHub grande demais"/>
   <translation tag="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper." pt="Dê a cada recurso o seu próprio pino e confira a grafia com a configuração de exemplo da placa, e reinicie o Klipper."/>
   <translation tag="Glass Effects" pt="Efeitos de Vidro"/>
   <translation tag="Global" pt="Global"/>
@@ -3512,6 +3519,7 @@
   <translation tag="PID: heating the bed in cycles to tune its control" pt="PID: aquecendo a mesa em ciclos para ajustar o controle"/>
   <translation tag="PID: heating the nozzle in cycles to tune its control" pt="PID: aquecendo o bico em ciclos para ajustar o controle"/>
   <translation tag="PIN must be 4-6 digits" pt="O PIN deve ter 4-6 dígitos"/>
+  <translation tag="PIN must be at least 4 digits" pt="O PIN deve ter pelo menos 4 dígitos"/>
   <translation tag="PIN removed" pt="PIN removido"/>
   <translation tag="PIN set" pt="PIN definido"/>
   <translation tag="PINs don&apos;t match" pt="Os PINs não coincidem"/>
@@ -4559,6 +4567,7 @@
   <translation tag="Settings Snapshot" pt="Captura de Configurações"/>
   <translation tag="Settings reset to defaults. Restarting..." pt="Configurações restauradas para os padrões. Reiniciando..."/>
   <translation tag="Settling belts" pt="Assentando correias"/>
+  <translation tag="Settling the belts" pt="Assentando as correias"/>
   <translation tag="Setup" pt="Configuração"/>
   <translation tag="Setup Timelapse" pt="Configurar Timelapse"/>
   <translation tag="Setup, navigation and gestures" pt="Configuração, navegação e gestos"/>
@@ -4584,6 +4593,7 @@
   <translation tag="Show and enter temperatures in Celsius or Fahrenheit" pt="Exibir e inserir temperaturas em Celsius ou Fahrenheit"/>
   <translation tag="Show instead of dimming" pt="Exibir em vez de escurecer"/>
   <translation tag="Show light controls for a light connected to this printer" pt="Mostrar os controles de uma luz conectada a esta impressora"/>
+  <translation tag="Show me" pt="Mostrar"/>
   <translation tag="Show print speed and flow as mm/s and mm³/s instead of percent" pt="Mostrar velocidade e fluxo em mm/s e mm³/s em vez de porcentagem"/>
   <translation tag="Show printer icon in navigation bar" pt="Mostrar ícone da impressora na barra de navegação"/>
   <translation tag="Show sliced colors" pt="Mostrar cores fatiadas"/>
@@ -5370,6 +5380,7 @@
   <translation tag="The tool list is read when HelixScreen connects. Restart now to apply the change." pt="A lista de ferramentas é lida quando o HelixScreen se conecta. Reinicie agora para aplicar a alteração."/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?" pt="O cabeçote tem filamento, mas nenhum slot AMS o reporta como carregado. Retire-o manualmente antes de imprimir. Iniciar mesmo assim?"/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?" pt="O cabeçote tem filamento, mas nenhum slot AMS o reporta como carregado. A impressora pode não conseguir carregar um slot até que ele seja esvaziado. Iniciar mesmo assim?"/>
+  <translation tag="The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off." pt="O cabeçote faz home se precisar, gira as correias uma vez e estaciona onde as correias são medidas. Os motores continuam ligados, assim cada correia vibra no seu próprio trecho. Não toque na impressora."/>
   <translation tag="The toolhead is already loaded" pt="O cabeçote já está carregado"/>
   <translation tag="The toolhead is not homed, so this would home into the print" pt="O cabeçote não fez home, fazer home colidiria com a impressão"/>
   <translation tag="The toolhead is not loaded" pt="O cabeçote não está carregado"/>
@@ -5551,7 +5562,9 @@
   <translation tag="Thumbnail: " pt="Miniatura: "/>
   <translation tag="Thumbnails" pt="Miniaturas"/>
   <translation tag="Tighten belt A a little, then pluck A again" pt="Aperte um pouco a correia A e dedilhe A de novo"/>
+  <translation tag="Tighten belt A, then pluck A again" pt="Aperte a correia A e toque A de novo"/>
   <translation tag="Tighten belt B a little, then pluck B again" pt="Aperte um pouco a correia B e dedilhe B de novo"/>
+  <translation tag="Tighten belt B, then pluck B again" pt="Aperte a correia B e toque B de novo"/>
   <translation tag="Tighten {0} noticeably" pt="Apertar {0} visivelmente"/>
   <translation tag="Tighten {0} one full turn" pt="Apertar {0} uma volta completa"/>
   <translation tag="Tighten {0} {1}" pt="Apertar {0} {1}"/>
@@ -5584,6 +5597,7 @@
   <translation tag="Tip Forming Failed" pt="Falha ao formar a ponta"/>
   <translation tag="Tip shaping configuration" pt="Configuração da modelagem da ponta"/>
   <translation tag="Tip:" pt="Dica:"/>
+  <translation tag="Tip: name the belts with Which belt is which? first." pt="Dica: nomeie as correias primeiro em “Qual correia é qual?”."/>
   <translation tag="Tips" pt="Dicas"/>
   <translation tag="Tips database format error" pt="Erro de formato do banco de dados de dicas"/>
   <translation tag="Tips database not found" pt="Banco de dados de dicas não encontrado"/>
@@ -5604,6 +5618,7 @@
   <translation tag="Toggle:" pt="Alternar:"/>
   <translation tag="Too humid" pt="Muito úmido"/>
   <translation tag="Too little" pt="Pouco demais"/>
+  <translation tag="Too many wrong PINs.&#10;Try again in {}" pt="Demasiados PINs incorretos.&#10;Tente novamente em {}"/>
   <translation tag="Too much" pt="Demais"/>
   <translation tag="Too much filament for one move" pt="Filamento demais para um movimento"/>
   <translation tag="Tool" pt="Ferramenta"/>

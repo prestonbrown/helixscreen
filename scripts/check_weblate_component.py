@@ -7,7 +7,8 @@ Weblate's pull requests to pass our gates (docs/devel/TRANSLATION_SYSTEM.md, "Ho
 Weblate component is set up"). Offline, this confirms its file mask, base file, language
 filter and placeholder flag still describe the checked-in locale files and agree with that
 doc. With --live it also reads the public component from hosted.weblate.org (anonymous,
-read-only) and lists every setting where it differs.
+read-only) and lists every setting where it differs, plus the add-ons, language list and
+read-only unit counts.
 
 Exit status: 0 = consistent, 1 = a finding (with --live, a difference from the live
 component is a finding).
@@ -24,7 +25,13 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 COMPONENT = Path("translations/weblate/component.json")
 DOC = Path("docs/devel/TRANSLATION_SYSTEM.md")
-LIVE_URL = "https://hosted.weblate.org/api/components/helixscreen/helixscreen/"
+API = "https://hosted.weblate.org/api"
+LIVE_URL = f"{API}/components/helixscreen/helixscreen/"
+LANGUAGES_URL = f"{API}/projects/helixscreen/languages/"
+STATISTICS_URL = f"{LIVE_URL}statistics/"
+
+# Add-ons that delete content this repository keeps (TRANSLATION_SYSTEM.md, "Weblate").
+FORBIDDEN_ADDONS = {"weblate.cleanup.generic", "weblate.cleanup.blank"}
 
 # Strings the placeholder flag must see as fields.
 FIELD_SAMPLES = ["%d", "%s", "%.1f", "%1$s", "%%", "{}", "%ld", "%u"]
@@ -102,6 +109,47 @@ def drift(wanted: dict, live: dict) -> list:
     return messages
 
 
+def live_extras(root: Path, cfg: dict, live: dict, languages: list, statistics: list) -> list:
+    """Findings the component object alone cannot show: add-ons, the language list, and
+    the read-only flags (the statistics count read-only units per language)."""
+    messages = []
+    for addon in live.get("addons") or []:
+        name = addon.get("name") if isinstance(addon, dict) else addon
+        if name in FORBIDDEN_ADDONS:
+            messages.append(f"live add-on {name} is installed; it deletes content the repository keeps")
+
+    language_re = re.compile(cfg["language_regex"])
+    for language in languages:
+        code = language["code"].replace("_", "-")
+        if language_re.search(code) is None:
+            messages.append(f"live project lists {language['code']}, which language_regex hides; "
+                            f"remove it from the project's languages")
+
+    from check_translation_files import plural_keys
+
+    want = len(plural_keys(sorted((root / "translations").glob("*.yml")))) + 1  # + the locale unit
+    template = Path(cfg["template"]).stem
+    for row in statistics:
+        if row["code"] != template and row["readonly"] != want:
+            messages.append(f"live {row['code']} has {row['readonly']} read-only strings, "
+                            f"the repository needs {want} (`locale` and each plural key)")
+    return messages
+
+
+def fetch(url: str, opener=urllib.request.urlopen):
+    """The decoded JSON of an anonymous GET. A paged endpoint ({"results", "next"}) is
+    followed to its last page and returns every row."""
+    rows = []
+    while url:
+        with opener(url, timeout=30) as response:
+            data = json.load(response)
+        if not isinstance(data, dict) or "results" not in data:
+            return data
+        rows += data["results"]
+        url = data.get("next")
+    return rows
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--live", action="store_true",
@@ -110,8 +158,9 @@ def main() -> int:
     messages = check(REPO_ROOT)
     if args.live:
         wanted = json.loads((REPO_ROOT / COMPONENT).read_text(encoding="utf-8"))["component"]
-        with urllib.request.urlopen(LIVE_URL, timeout=30) as response:
-            messages += drift(wanted, json.load(response))
+        live = fetch(LIVE_URL)
+        messages += drift(wanted, live)
+        messages += live_extras(REPO_ROOT, wanted, live, fetch(LANGUAGES_URL), fetch(STATISTICS_URL))
     for message in messages:
         print(f"❌ {message}")
     if not messages:

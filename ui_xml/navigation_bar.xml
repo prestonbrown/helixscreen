@@ -12,11 +12,40 @@
     <px name="nav_width_xlarge" value="148"/>
     <px name="nav_width_xxlarge" value="176"/>
 
-    <!-- Nav bar inactive-icon size: one rung below #icon_size, so the selected
-         button reads larger as well as brighter. micro matches #icon_size
-         instead, because one rung down there is a 16px face and a 16px outline
-         glyph has strokes too thin to read in a 42px strip.
+    <!-- Nav bar icon sizes: the selected button's icon renders in a strictly larger
+         font face than its inactive icon, so it reads larger as well as brighter.
+         Elsewhere the active size is #icon_size and inactive is one rung below.
+         micro cannot step down: sm is a 16px face whose outline glyph is too thin
+         to read in the 42px strip. Nor does lg help there, since md and lg share
+         the 24px face. So micro keeps inactive at md (24px) and takes active up to
+         xl (32px), which fits the 42px strip with a 5px margin each side.
          test_nav_icon_size_ladder.cpp enforces the relationship. -->
+    <string name="icon_size_nav_active_micro" value="xl"/>
+    <string name="icon_size_nav_active_tiny" value="md"/>
+    <string name="icon_size_nav_active_small" value="md"/>
+    <string name="icon_size_nav_active_medium" value="lg"/>
+    <string name="icon_size_nav_active_large" value="lg"/>
+    <string name="icon_size_nav_active_xlarge" value="lg"/>
+    <string name="icon_size_nav_active_xxlarge" value="lg"/>
+    <!-- Settings update dot offset from the button center (x right, y up as a
+         negative). The 8px dot's nearest corner, (d-4, d-4), lies at least 1px
+         outside the active glyph's face radius, and its far edge stays inside the
+         nav strip. test_nav_icon_size_ladder.cpp enforces both. -->
+    <string name="nav_update_dot_x_micro" value="17"/>
+    <string name="nav_update_dot_y_micro" value="-17"/>
+    <string name="nav_update_dot_x_tiny" value="17"/>
+    <string name="nav_update_dot_y_tiny" value="-17"/>
+    <string name="nav_update_dot_x_small" value="17"/>
+    <string name="nav_update_dot_y_small" value="-17"/>
+    <string name="nav_update_dot_x_medium" value="22"/>
+    <string name="nav_update_dot_y_medium" value="-22"/>
+    <string name="nav_update_dot_x_large" value="22"/>
+    <string name="nav_update_dot_y_large" value="-22"/>
+    <string name="nav_update_dot_x_xlarge" value="28"/>
+    <string name="nav_update_dot_y_xlarge" value="-28"/>
+    <string name="nav_update_dot_x_xxlarge" value="33"/>
+    <string name="nav_update_dot_y_xxlarge" value="-33"/>
+
     <string name="icon_size_nav_inactive_micro" value="md"/>
     <string name="icon_size_nav_inactive_tiny" value="sm"/>
     <string name="icon_size_nav_inactive_small" value="sm"/>
@@ -133,7 +162,8 @@
       <bind_state_if_eq subject="home_edit_mode" state="disabled" ref_value="1"/>
       <bind_flag_if_eq subject="home_edit_mode" flag="hidden" ref_value="1"/>
       <!-- Active icon (accent color) - full opacity/scale when active_panel == 0 -->
-      <icon name="nav_icon_home_active" src="home" size="#icon_size" variant="primary" floating="true" align="center">
+      <icon name="nav_icon_home_active"
+            src="home" size="#icon_size_nav_active" variant="primary" floating="true" align="center">
         <style name="nav_icon_fade"/>
         <style name="nav_icon_fade_on" selector="checked"/>
         <bind_state_if_eq subject="active_panel" state="checked" ref_value="0"/>
@@ -161,7 +191,7 @@
         <bind_flag_if_eq subject="nav_buttons_enabled" flag="hidden" ref_value="0"/>
         <!-- Active icon (accent) - full opacity/scale when on controls panel -->
         <icon name="nav_icon_controls_active"
-              src="fine_tune" size="#icon_size" variant="primary" floating="true" align="center">
+              src="fine_tune" size="#icon_size_nav_active" variant="primary" floating="true" align="center">
           <style name="nav_icon_fade"/>
           <style name="nav_icon_fade_on" selector="checked"/>
           <bind_state_if_eq subject="active_panel" state="checked" ref_value="2"/>
@@ -194,7 +224,7 @@
         <bind_flag_if_eq subject="nav_buttons_enabled" flag="hidden" ref_value="0"/>
         <!-- Active icon (accent) - full opacity/scale when on filament panel -->
         <icon name="nav_icon_filament_active"
-              src="filament" size="#icon_size" variant="primary" floating="true" align="center">
+              src="filament" size="#icon_size_nav_active" variant="primary" floating="true" align="center">
           <style name="nav_icon_fade"/>
           <style name="nav_icon_fade_on" selector="checked"/>
           <bind_state_if_eq subject="active_panel" state="checked" ref_value="3"/>
@@ -220,7 +250,7 @@
       <bind_state_if_eq subject="home_edit_mode" state="disabled" ref_value="1"/>
       <bind_flag_if_eq subject="home_edit_mode" flag="hidden" ref_value="1"/>
       <icon name="nav_icon_settings_active"
-            src="settings" size="#icon_size" variant="primary" floating="true" align="center">
+            src="settings" size="#icon_size_nav_active" variant="primary" floating="true" align="center">
         <style name="nav_icon_fade"/>
         <style name="nav_icon_fade_on" selector="checked"/>
         <bind_state_if_eq subject="active_panel" state="checked" ref_value="4"/>
@@ -236,7 +266,8 @@
            job holds the machine (estop_visible), which the subject alone only learns on an update event. -->
       <lv_obj name="nav_settings_update_dot"
               width="8" height="8" style_radius="4" style_bg_opa="255" style_bg_color="#danger" style_border_width="0"
-              floating="true" align="center" x="12" y="-12" clickable="false" event_bubble="true" hidden="true">
+              floating="true" align="center" x="#nav_update_dot_x" y="#nav_update_dot_y" clickable="false"
+              event_bubble="true" hidden="true">
         <bind_flag_if cond="upgrade_settings_badge eq 0 or estop_visible eq 1" flag="hidden"/>
       </lv_obj>
     </ui_button>
@@ -248,7 +279,7 @@
       <bind_state_if_eq subject="home_edit_mode" state="disabled" ref_value="1"/>
       <bind_flag_if_eq subject="home_edit_mode" flag="hidden" ref_value="1"/>
       <icon name="nav_icon_advanced_active"
-            src="dots_vertical" size="#icon_size" variant="primary" floating="true" align="center">
+            src="dots_vertical" size="#icon_size_nav_active" variant="primary" floating="true" align="center">
         <style name="nav_icon_fade"/>
         <style name="nav_icon_fade_on" selector="checked"/>
         <bind_state_if_eq subject="active_panel" state="checked" ref_value="5"/>

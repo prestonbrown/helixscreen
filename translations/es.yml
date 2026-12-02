@@ -577,7 +577,9 @@ translations:
   BACK: ATRÁS
   BEACON: BEACON
   BELT A: 'CORREA A'
+  BELT A · {}: 'CORREA A · {}'
   BELT B: 'CORREA B'
+  BELT B · {}: 'CORREA B · {}'
   BETA: BETA
   'BLE connect failed: {}': 'Error al conectar BLE: {}'
   'BLE write failed at packet {}: {}': 'Error de escritura BLE en el paquete {}: {}'
@@ -654,7 +656,9 @@ translations:
   Before you start: Antes de empezar
   Below target: Por debajo del objetivo
   Belt A: 'Correa A'
+  Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'La correa A suena mucho más grave. Vuelve a pulsar ambas correas en el mismo punto para confirmarlo antes de ajustar nada'
   Belt B: 'Correa B'
+  Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'La correa B suena mucho más grave. Vuelve a pulsar ambas correas en el mismo punto para confirmarlo antes de ajustar nada'
   Belt Tension: Tensión de correa
   Belt Tension Check: Verificación de tensión de correa
   Belt Tension needs a CoreXY printer. This one is {}.: 'La tensión de correa necesita una impresora CoreXY. Esta es {}.'
@@ -866,6 +870,7 @@ translations:
   Cancel macro not configured: Macro de cancelar no configurado
   Cancel print: 'Cancelar impresión'
   Cancel sent. The printer finishes its start sequence, then stops before printing.: 'Cancelación enviada. La impresora termina su secuencia de inicio y se detiene antes de imprimir.'
+  Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once.: 'Cancelar deja de escuchar; el cabezal termina antes su vuelta. La parada de emergencia lo detiene al instante.'
   Canceled: Cancelado
   Canceled From: 'Cancelado desde'
   Canceling turns the chamber target off so the wait ends, then stops the print.: 'Cancelar apaga el objetivo de la cámara para que termine la espera y luego detiene la impresión.'
@@ -1254,6 +1259,7 @@ translations:
   Connection Request: 'Solicitud de conexión'
   Connection Stability: Estabilidad de la conexión
   Connection failed: Conexión fallida
+  Connection failed (R2 + GitHub): 'Conexión fallida (R2 + GitHub)'
   Connection failed to {}:{}: Conexión fallida a {}:{}
   Connection failed. Check IP/port and try again.: Conexión fallida. Verifique la IP/puerto e intente de nuevo.
   Connection failed. Check credentials.: Conexión fallida. Verifica las credenciales.
@@ -2252,6 +2258,7 @@ translations:
   No address from the network: La red no asignó dirección
   Getting ready...: 'Preparando...'
   Getting worse as it climbs? Stop Tower and judge it.: ¿Empeora al subir? Detén la torre y júzgala.
+  GitHub response too large: 'Respuesta de GitHub demasiado grande'
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Asigna a cada función su propio pin y comprueba su ortografía con la configuración de ejemplo de la placa, y reinicia Klipper.
   Glass Effects: Efectos de Cristal
   Global: Global
@@ -3652,6 +3659,7 @@ translations:
   ? 'PID corrects the temperature after it drifts. MPC predicts the drift: it learns how the heater, the block and the fan move heat, so the nozzle holds steady when the fan or the flow changes.'
   : 'PID corrige la temperatura después de que se desvía. MPC predice la desviación: aprende cómo el calentador, el bloque y el ventilador mueven el calor, para que la boquilla se mantenga estable cuando cambian el ventilador o el flujo.'
   PIN must be 4-6 digits: El PIN debe tener 4-6 dígitos
+  PIN must be at least 4 digits: El PIN debe tener al menos 4 dígitos
   PIN removed: PIN eliminado
   PIN set: PIN establecido
   PINs don't match: Los PIN no coinciden
@@ -4712,6 +4720,7 @@ translations:
   Settings Snapshot: Instantánea de ajustes
   Settings reset to defaults. Restarting...: Ajustes restablecidos a valores predeterminados. Reiniciando...
   Settling belts: 'Asentando correas'
+  Settling the belts: 'Asentando las correas'
   Setup: 'Configuración inicial'
   Setup Timelapse: Configurar Timelapse
   Several printers match - choose yours: Varias impresoras coinciden - elija la suya
@@ -4737,6 +4746,7 @@ translations:
   Show and enter temperatures in Celsius or Fahrenheit: Mostrar e introducir temperaturas en Celsius o Fahrenheit
   Show instead of dimming: Mostrar en lugar de atenuar
   Show light controls for a light connected to this printer: 'Mostrar los controles de luz de una luz conectada a esta impresora'
+  Show me: 'Muéstramela'
   Show print speed and flow as mm/s and mm³/s instead of percent: "Mostrar velocidad y flujo en mm/s y mm³/s en lugar de porcentaje"
   Show printer icon in navigation bar: Mostrar icono de impresora en la barra de navegación
   Show sliced colors: Mostrar colores laminados
@@ -5564,6 +5574,8 @@ translations:
   The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?: El cabezal tiene filamento, pero ninguna ranura del AMS informa que esté cargado. Retírelo manualmente antes de imprimir. ¿Iniciar de todos modos?
   ? The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?
   : El cabezal tiene filamento, pero ninguna ranura del AMS informa que esté cargado. La impresora puede negarse a cargar una ranura hasta que se vacíe. ¿Iniciar de todos modos?
+  ? The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off.
+  : 'El cabezal hace home si lo necesita, hace girar las correas una vez y se aparca donde se miden las correas. Los motores siguen encendidos, así cada correa vibra en su propio tramo. No toques la impresora.'
   The toolhead is already loaded: El cabezal ya está cargado
   The toolhead is not homed, so this would home into the print: 'El cabezal no está referenciado, referenciarlo chocaría contra la impresión'
   The toolhead is not loaded: El cabezal no está cargado
@@ -5790,7 +5802,9 @@ translations:
   'Thumbnail: ': 'Miniatura: '
   Thumbnails: 'Miniaturas'
   Tighten belt A a little, then pluck A again: 'Tense un poco la correa A y vuelva a pulsar A'
+  Tighten belt A, then pluck A again: 'Tensa la correa A y vuelve a pulsar A'
   Tighten belt B a little, then pluck B again: 'Tense un poco la correa B y vuelva a pulsar B'
+  Tighten belt B, then pluck B again: 'Tensa la correa B y vuelve a pulsar B'
   Tighten {0} noticeably: "Tensar {0} notablemente"
   Tighten {0} one full turn: "Tensar {0} una vuelta completa"
   Tighten {0} {1}: 'Tensar {0} {1}'
@@ -5819,6 +5833,7 @@ translations:
   Tip Forming Failed: 'Fallo al formar la punta'
   Tip shaping configuration: 'Configuración del modelado de punta'
   'Tip:': 'Consejo:'
+  'Tip: name the belts with Which belt is which? first.': 'Consejo: nombra primero las correas con «¿Qué correa es cuál?».'
   Tips: 'Consejos'
   Tips database format error: Error de formato de la base de datos de consejos
   Tips database not found: Base de datos de consejos no encontrada
@@ -5841,6 +5856,8 @@ translations:
   'Toggle:': 'Conmutar:'
   Too humid: Demasiado húmedo
   Too little: "Muy poco"
+  ? "Too many wrong PINs.\nTry again in {}"
+  : "Demasiados PIN incorrectos.\nInténtalo de nuevo en {}"
   Too much: "Demasiado"
   Too much filament for one move: Demasiado filamento para un solo movimiento
   Tool: Herramienta

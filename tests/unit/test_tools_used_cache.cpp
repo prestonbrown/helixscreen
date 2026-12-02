@@ -51,6 +51,39 @@ TEST_CASE("ToolsUsedCache persistence across instances", "[tools_used_cache]") {
     REQUIRE(b.lookup("persist.gcode", {10, 20}).value_or(std::set<int>{}) == tools);
 }
 
+TEST_CASE("ToolsUsedCache keeps what a file sends beside the tools it uses",
+          "[tools_used_cache][2236]") {
+    CacheDirGuard guard;
+    helix::ToolsUsedCache a;
+    helix::gcode::ToolsSent swap;
+    swap.manual_change_tools = {1, 2};
+    helix::gcode::ToolsSent macro;
+    macro.tools = {0};
+    macro.tool_select_macros = true;
+
+    SECTION("a read that saw no lines leaves it unknown") {
+        a.store("swap.gcode", {10, 20}, {0, 1});
+        CHECK(a.lookup_sent("swap.gcode", {10, 20}) == std::nullopt);
+    }
+    SECTION("it persists, and a later store of the tools used alone keeps it") {
+        a.store("swap.gcode", {10, 20}, {0, 1});
+        a.store_sent("swap.gcode", {10, 20}, swap);
+        a.store("swap.gcode", {10, 20}, {0, 1});
+        a.store("macro.gcode", {10, 20}, {0, 1}, macro);
+        helix::ToolsUsedCache b;
+        CHECK(b.lookup("swap.gcode", {10, 20}) == std::set<int>{0, 1});
+        CHECK(b.lookup_sent("swap.gcode", {10, 20}) == swap);
+        CHECK(b.lookup_sent("macro.gcode", {10, 20}) == macro);
+    }
+    SECTION("it belongs to the file version it was read from") {
+        a.store("swap.gcode", {10, 20}, {0, 1}, swap);
+        a.store("swap.gcode", {11, 20}, {0, 1});
+        CHECK(a.lookup_sent("swap.gcode", {11, 20}) == std::nullopt);
+        a.store_sent("other.gcode", {10, 20}, swap);
+        CHECK(a.lookup("other.gcode", {10, 20}) == std::nullopt);
+    }
+}
+
 TEST_CASE("ToolsUsedCache LRU bound", "[tools_used_cache]") {
     CacheDirGuard guard;
     helix::ToolsUsedCache a;

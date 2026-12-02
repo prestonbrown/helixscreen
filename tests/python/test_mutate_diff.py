@@ -2597,6 +2597,46 @@ def test_the_catch2_runner_turns_on_file_tags_for_a_file_tag_filter(tmp_path):
     assert "-#" in seen.read_text().split()
 
 
+ALL_SKIPPED = ("a case that skips on its data\n"
+               "tests/unit/test_a.cpp:9: SKIPPED:\nexplicitly with messages:\n  no art for this size\n"
+               "=" * 79 + "\n"
+               "test cases:  1 |  0 passed | 1 skipped\n"
+               "assertions:   0 |   0 passed\n")
+
+
+def test_a_catch2_run_whose_every_case_skipped_is_green():
+    # Catch2 exits 4 when every case a shard ran was skipped: it finished and
+    # reported, named no failure, and says what the same case says inside an
+    # unsharded run that passed.
+    assert md.suite_outcome('catch2', 4, ALL_SKIPPED, 'catch2 shard 29') == (md.GREEN, '')
+
+
+def test_exit_4_without_catch2s_summary_judged_nothing():
+    state, why = md.suite_outcome('catch2', 4, 'Killed\n', 'catch2 shard 29')
+    assert state == md.INCONCLUSIVE
+    assert 'exited 4' in why
+
+
+def test_a_catch2_run_that_ran_no_case_judged_nothing():
+    output = "No test cases matched '[#test_x]~[.]~[slow]'\n"
+    assert md.suite_outcome('catch2', 2, output, 'catch2 shard 3')[0] == md.INCONCLUSIVE
+
+
+def test_the_catch2_runner_reads_a_shard_of_skipped_cases_as_green(tmp_path):
+    exe = tmp_path / "helix-tests"
+    exe.write_text('#!/usr/bin/env bash\n'
+                   'case "$*" in\n'
+                   '  *"--shard-index 1")\n'
+                   '    echo "tests/unit/test_a.cpp:9: SKIPPED:"; echo "no art for this size"\n'
+                   '    echo "test cases:  1 |  0 passed | 1 skipped"; exit 4 ;;\n'
+                   'esac\n'
+                   'echo "All tests passed (3 assertions in 1 test case)"\n')
+    exe.chmod(0o755)
+    state, why, _ = md.run_catch2(tmp_path, exe, "[tag]", md.Catch2Plan(2, 1),
+                                  open(os.devnull, "w"))
+    assert state == md.GREEN, why
+
+
 @needs_bats
 def test_a_script_named_by_two_bats_files_runs_both(tmp_path):
     work = _fixture(tmp_path)

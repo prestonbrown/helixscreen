@@ -3,7 +3,9 @@
 #include "ui_pin_utils.h"
 
 #include "core/subject.h"
+#include "remote_screen_settings_manager.h"
 
+#include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
 
 #include <cstring>
@@ -26,11 +28,39 @@ int key_digit(lv_event_t* e) {
     return name[len - 1] - '0';
 }
 
-PinDisplay::PinDisplay(const char* prefix) : names_(prefix) {
+helix::PinSource pin_input_source() {
+    return helix::RemoteScreenSettingsManager::instance().input_is_remote()
+               ? helix::PinSource::Remote
+               : helix::PinSource::Local;
+}
+
+std::string pin_wait_message(int seconds) {
+    const std::string clock = fmt::format("{}:{:02}", seconds / 60, seconds % 60);
+    return fmt::format(fmt::runtime(lv_tr("Too many wrong PINs.\nTry again in {}")), clock);
+}
+
+std::string pin_attempt_message(const helix::PinAttempt& attempt) {
+    if (attempt.wait_seconds > 0) {
+        return pin_wait_message(attempt.wait_seconds);
+    }
+    return lv_tr("Wrong PIN");
+}
+
+PinDisplay::PinDisplay(const char* prefix, Keys keys) : names_(prefix) {
     digits_.init_int(0);
     names_.publish(&digits_, "digits_subject", "digits");
     error_.init_string(error_buf_, nullptr, sizeof(error_buf_), kBlankError);
     names_.publish(&error_, "error_subject", "error");
+    if (keys == Keys::CanWait) {
+        waiting_.init_int(0);
+        names_.publish(&waiting_, "waiting_subject", "waiting");
+    }
+}
+
+void PinDisplay::set_waiting(bool waiting) {
+    if (waiting_.is_live()) {
+        lv_subject_set_int(&waiting_, waiting ? 1 : 0);
+    }
 }
 
 void PinDisplay::set_digit_count(int count) {

@@ -148,6 +148,7 @@ src/application/rotation_probe.cpp  # not in the v1 Core+AMS cut
 src/application/process_guards.cpp  # not in the v1 Core+AMS cut
 src/application/probe_egl_cmd.cpp  # DRM/EGL probe, no meaning on the firmware
 src/application/bench_gcode_cmd.cpp  # desktop/Linux measurement CLI, no meaning on the firmware
+src/application/bench_pin_kdf_cmd.cpp  # desktop/Linux measurement CLI, no meaning on the firmware
 src/application/printer_session.cpp  # not in the v1 Core+AMS cut
 src/application/error_classify.cpp  # not in the v1 Core+AMS cut
 src/application/fault_surface_correlation.cpp  # not in the v1 Core+AMS cut
@@ -449,7 +450,6 @@ src/ui/plugin/plugin_presenter.cpp  # not in the v1 Core+AMS cut
 src/ui/plugin/plugin_surfaces.cpp  # not in the v1 Core+AMS cut
 src/ui/plugin/plugin_consts.cpp  # not in the v1 Core+AMS cut
 src/network/http_listen_socket.cpp  # only the screen server and the mock file server listen
-src/core/random_bytes.cpp  # its callers (telemetry, screen server pairing) are not in the firmware
 src/platform/android_lan_route.cpp  # Android only
 src/core/lan_host.cpp  # only the Android LAN routing uses it
 src/plugin/lua_bind_sound.cpp  # not in the v1 Core+AMS cut

@@ -3,6 +3,7 @@
 
 #include "core/subject.h"
 #include "instance_subjects.h"
+#include "lock_manager.h"
 
 #include <lvgl.h>
 #include <string>
@@ -17,6 +18,17 @@ namespace helix::ui {
  */
 int key_digit(lv_event_t* e);
 
+/// Where the key press being handled came from: Remote for a browser or `ctl`
+/// (RemoteScreenSettingsManager::input_is_remote()), else Local.
+helix::PinSource pin_input_source();
+
+/// "Too many wrong PINs." over "Try again in m:ss", translated, for a wait of @p seconds.
+std::string pin_wait_message(int seconds);
+
+/// What a PIN pad shows for a try that was not Accepted: the wait when one runs, else
+/// "Wrong PIN". Translated.
+std::string pin_attempt_message(const helix::PinAttempt& attempt);
+
 /**
  * The dot row and error line of a PIN pad, as subjects its component binds.
  *
@@ -27,9 +39,15 @@ int key_digit(lv_event_t* e);
  */
 class PinDisplay {
   public:
+    /// Whether the pad's keys are taken, or shown disabled through a wait after too many
+    /// wrong PINs.
+    enum class Keys { AlwaysTaken, CanWait };
+
     /// @param prefix Names the subjects "<prefix>_<n>_digits" and "<prefix>_<n>_error",
     ///               n unique per process.
-    explicit PinDisplay(const char* prefix);
+    /// @param keys CanWait also publishes "<prefix>_<n>_waiting" as prop waiting_subject:
+    ///             1 while set_waiting(true), for the component's keys to bind disabled.
+    explicit PinDisplay(const char* prefix, Keys keys = Keys::AlwaysTaken);
 
     PinDisplay(const PinDisplay&) = delete;
     PinDisplay& operator=(const PinDisplay&) = delete;
@@ -45,10 +63,13 @@ class PinDisplay {
     void show_error(const char* text);
     /// Blank the error line; it keeps its height.
     void hide_error();
+    /// Show the keys disabled, or taken again. Only for a Keys::CanWait pad.
+    void set_waiting(bool waiting);
 
   private:
     helix::Subject digits_{};
     helix::Subject error_{};
+    helix::Subject waiting_{};
     char error_buf_[128] = {};
     helix::InstanceSubjects names_; ///< After the subjects it publishes
 };

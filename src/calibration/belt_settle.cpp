@@ -67,7 +67,8 @@ BeltSettlePlan plan_belt_settle(const BeltSettleInputs& in) {
     lines.emplace_back("G90");
     lines.push_back(fmt::format("G1 Z{:.1f} F{:.0f}", probe[2] - in.origin_z, feed));
     lines.push_back(fmt::format("G1 X{:.1f} Y{:.1f} F{:.0f}", gx0, gy0, feed));
-    for (int lap = 0; lap < bs::kLaps; ++lap) {
+    const int laps = std::max(1, in.laps);
+    for (int lap = 0; lap < laps; ++lap) {
         lines.push_back(fmt::format("G1 X{:.1f} Y{:.1f}", gx1, gy0));
         lines.push_back(fmt::format("G1 X{:.1f} Y{:.1f}", gx1, gy1));
         lines.push_back(fmt::format("G1 X{:.1f} Y{:.1f}", gx0, gy1));
@@ -90,7 +91,7 @@ BeltSettlePlan plan_belt_settle(const BeltSettleInputs& in) {
     plan.speed_mm_s = speed;
     plan.inset_x_mm = inset_x;
     plan.inset_y_mm = inset_y;
-    plan.seconds = (static_cast<float>(bs::kLaps) * lap_mm + return_mm) / speed;
+    plan.seconds = (static_cast<float>(laps) * lap_mm + return_mm) / speed;
     const double timeout = std::ceil(static_cast<double>(bs::kTimeoutFactor) *
                                      static_cast<double>(plan.seconds) * 1000.0);
     plan.timeout_ms = std::max(bs::kMinTimeoutMs, static_cast<uint32_t>(timeout));

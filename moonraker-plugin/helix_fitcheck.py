@@ -18,6 +18,11 @@ the nozzles its extruders report at runtime, and gives findings
     nozzle_flow_mismatch    warn   the slicer's nozzle flow type differs from the extruder's
     printer_model_mismatch  note   the slicer's printer is not this printer
 
+Tools are counted from the T<n> numbers a file sends (`commanded_tools`) when
+they and the slicer's manual change markers account for the filaments it uses,
+else from those filaments: a manual filament change prints several filaments
+through one tool and sends no second T (tools_judged).
+
 Nozzles are compared only for the tools a file uses, when it names any, and
 file tool i with extruder i: a printer's own filament mapping is not followed.
 
@@ -43,7 +48,7 @@ import asyncio
 import logging
 import math
 import re
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
 import helix_capabilities
 import helix_file_queue as file_queue
@@ -240,18 +245,51 @@ def machine_with_live_nozzles(limits: Dict[str, Any], live: Any) -> Dict[str, An
 # ============================================================================
 
 
+def _tool_numbers(values: Iterable[Any]) -> List[int]:
+    return sorted({t for t in values if isinstance(t, int) and not isinstance(t, bool) and t >= 0})
+
+
+def tools_judged(facts: Dict[str, Any], used: List[int]) -> List[int]:
+    """The tools the tool-count check judges: the ones the file sends, when
+    every filament it uses is a tool it sends, one a manual change marker
+    names (`manual_change_tools`), or the tool it starts on; else the
+    filaments. The starting tool is the first T sent; a file that sends none
+    starts on the lowest filament no marker names (Orca marks every change but
+    the first). A pause vouches for nothing, and a tool macro can switch tools
+    without a T line, so either way the file is judged on its filaments.
+    src/printer/fit_check.cpp#tools_judged is the same rule."""
+    sent = facts.get("commanded_tools")
+    if not isinstance(sent, list) or facts.get("tool_select_macros") is True:
+        return used
+    sent = set(_tool_numbers(sent))
+    named = facts.get("manual_change_tools")
+    named = set(_tool_numbers(named)) if isinstance(named, list) else set()
+    covered = sent | named
+    if not sent:
+        start = [t for t in sorted(set(used)) if t not in named]
+        covered |= set(start[:1])
+    if not set(used) <= covered:
+        return used
+    return sorted(sent)
+
+
 def fit_file_from_record(record: Any) -> Dict[str, Any]:
     """The checker's file input from a helix_analysis record."""
     record = record if isinstance(record, dict) else {}
     bounds = record.get("bounds") if isinstance(record.get("bounds"), dict) else {}
     header = record.get("header") if isinstance(record.get("header"), dict) else {}
     tools = [t.get("tool") for t in record.get("tools") or [] if isinstance(t, dict)]
+    commanded = record.get("commanded_tools")
+    named = record.get("manual_change_tools")
     return {
         "print": bounds.get("print"),
         "travel": bounds.get("travel"),
         "max_hotend_temp": bounds.get("max_hotend_temp"),
         "max_bed_temp": bounds.get("max_bed_temp"),
-        "tools": sorted(t for t in tools if isinstance(t, int) and not isinstance(t, bool)),
+        "tools": _tool_numbers(tools),
+        "commanded_tools": _tool_numbers(commanded) if isinstance(commanded, list) else None,
+        "manual_change_tools": _tool_numbers(named) if isinstance(named, list) else [],
+        "tool_select_macros": record.get("tool_select_macros") is True,
         "nozzle_diameters": list(header.get("nozzle_diameters") or []),
         "nozzle_volume_types": _known_volume_types(header.get("nozzle_volume_types")),
         "printer_model": header.get("printer_model"),
@@ -345,14 +383,17 @@ def check_fit(machine: Dict[str, Any], facts: Dict[str, Any]) -> List[Dict[str, 
 
     tool_count = machine.get("tool_count")
     tools = [t for t in facts.get("tools") or [] if isinstance(t, int) and not isinstance(t, bool)]
+    switched = tools_judged(facts, tools)
     # A tool number names a filament slot as often as a nozzle: a one-filament
     # file sliced on filament 4 says T3 in its accounting, or selects T3 once,
     # and Klipper runs an unknown T3 as a no-op. So a one-tool printer prints
     # any one-tool file, and only a file needing more tools than the printer
-    # has blocks; a number past the last otherwise asks.
-    if isinstance(tool_count, int) and not isinstance(tool_count, bool) and tools:
-        highest = max(tools)
-        needed = len(set(tools))
+    # has blocks; a number past the last otherwise asks. The tools judged are
+    # the ones the file sends, where known: a manual filament change swaps
+    # through M600 on the one tool and never sends the next T.
+    if isinstance(tool_count, int) and not isinstance(tool_count, bool) and switched:
+        highest = max(switched)
+        needed = len(set(switched))
         one_on_one = tool_count == 1 and needed == 1
         if highest >= tool_count and not one_on_one:
             blocks = machine.get("tool_count_confirmed") is True and needed > tool_count

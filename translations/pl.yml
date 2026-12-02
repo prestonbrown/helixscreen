@@ -631,7 +631,9 @@ translations:
   BACK: WSTECZ
   BEACON: BEACON
   BELT A: 'PASEK A'
+  BELT A · {}: 'PASEK A · {}'
   BELT B: 'PASEK B'
+  BELT B · {}: 'PASEK B · {}'
   BETA: BETA
   'BLE connect failed: {}': 'Połączenie BLE nieudane: {}'
   'BLE write failed at packet {}: {}': 'Zapis BLE nieudany przy pakiecie {}: {}'
@@ -711,7 +713,9 @@ translations:
   Before you start: Zanim zaczniesz
   Below target: Poniżej celu
   Belt A: 'Pasek A'
+  Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'Pasek A brzmi dużo niżej. Szarpnij oba paski ponownie w tym samym miejscu, aby to potwierdzić, zanim cokolwiek zmienisz'
   Belt B: 'Pasek B'
+  Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'Pasek B brzmi dużo niżej. Szarpnij oba paski ponownie w tym samym miejscu, aby to potwierdzić, zanim cokolwiek zmienisz'
   Belt Tension: Napięcie pasków
   Belt Tension Check: Sprawdzenie napięcia pasków
   Belt Tension needs a CoreXY printer. This one is {}.: Napięcie pasków wymaga drukarki CoreXY. Ta jest {}.
@@ -924,6 +928,7 @@ translations:
   Cancel macro not configured: Makro anulowania nie jest skonfigurowane
   Cancel print: Anuluj druk
   Cancel sent. The printer finishes its start sequence, then stops before printing.: Wysłano anulowanie. Drukarka dokończy sekwencję startową, a potem zatrzyma się przed drukiem.
+  Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once.: 'Anuluj przestaje nasłuchiwać; głowica najpierw kończy swoje okrążenie. Zatrzymanie awaryjne zatrzymuje ją od razu.'
   Canceled: Anulowano
   Canceled From: Anulowano z
   Canceling turns the chamber target off so the wait ends, then stops the print.: Anulowanie wyłącza cel komory, aby zakończyć oczekiwanie, a potem zatrzymuje druk.
@@ -1314,6 +1319,7 @@ translations:
   Connection Request: Prośba o połączenie
   Connection Stability: Stabilność połączenia
   Connection failed: Połączenie nieudane
+  Connection failed (R2 + GitHub): 'Połączenie nie powiodło się (R2 + GitHub)'
   Connection failed to {}:{}: Nie udało się połączyć z {}:{}
   Connection failed. Check IP/port and try again.: Połączenie nieudane. Sprawdź IP/port i spróbuj ponownie.
   Connection failed. Check credentials.: Połączenie nieudane. Sprawdź dane logowania.
@@ -2332,6 +2338,7 @@ translations:
   No address from the network: Brak adresu z sieci
   Getting ready...: Przygotowywanie...
   Getting worse as it climbs? Stop Tower and judge it.: Pogarsza się w miarę wzrostu? Zatrzymaj wieżę i oceń ją.
+  GitHub response too large: 'Odpowiedź GitHub jest zbyt duża'
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Daj każdej funkcji własny pin i sprawdź pisownię z przykładową konfiguracją płyty, potem uruchom ponownie Klippera.
   Glass Effects: Efekty szkła
   Global: Globalny
@@ -3794,6 +3801,7 @@ translations:
   ? 'PID corrects the temperature after it drifts. MPC predicts the drift: it learns how the heater, the block and the fan move heat, so the nozzle holds steady when the fan or the flow changes.'
   : 'PID koryguje temperaturę po tym, jak się zmieni. MPC przewiduje zmianę: uczy się, jak grzałka, blok i wentylator przenoszą ciepło, więc dysza trzyma temperaturę przy zmianach wentylatora lub przepływu.'
   PIN must be 4-6 digits: PIN musi mieć 4-6 cyfr
+  PIN must be at least 4 digits: PIN musi mieć co najmniej 4 cyfry
   PIN removed: Usunięto PIN
   PIN set: Ustawiono PIN
   PINs don't match: PIN-y się nie zgadzają
@@ -4878,6 +4886,7 @@ translations:
   Settings Snapshot: Migawka ustawień
   Settings reset to defaults. Restarting...: Przywrócono ustawienia domyślne. Restart...
   Settling belts: Układanie się pasów
+  Settling the belts: 'Układanie pasków'
   Setup: Konfiguracja
   Setup Timelapse: Konfiguruj timelapse
   Several printers match - choose yours: Pasuje kilka drukarek — wybierz swoją
@@ -4903,6 +4912,7 @@ translations:
   Show and enter temperatures in Celsius or Fahrenheit: Pokazuj i wpisuj temperatury w stopniach Celsjusza lub Fahrenheita
   Show instead of dimming: Pokaż zamiast przyciemniać
   Show light controls for a light connected to this printer: Pokaż sterowanie oświetleniem podłączonym do tej drukarki
+  Show me: 'Pokaż'
   Show print speed and flow as mm/s and mm³/s instead of percent: Pokazuj prędkość druku i przepływ jako mm/s i mm³/s zamiast procentów
   Show printer icon in navigation bar: Pokaż ikonę drukarki na pasku nawigacji
   Show sliced colors: Pokaż kolory z slicera
@@ -5733,6 +5743,8 @@ translations:
   The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?: Głowica ma filament, ale żaden slot AMS nie zgłasza go jako załadowanego. Wyciągnij go ręcznie przed drukiem. Rozpocząć mimo to?
   ? The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?
   : Głowica ma filament, ale żaden slot AMS nie zgłasza go jako załadowanego. Drukarka może odmówić załadowania slotu, dopóki go nie usuniesz. Rozpocząć mimo to?
+  ? The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off.
+  : 'Głowica w razie potrzeby bazuje, przeprowadza paski raz dookoła i parkuje tam, gdzie paski są mierzone. Silniki pozostają włączone, więc każdy pasek drga na własnym odcinku. Nie dotykaj drukarki.'
   The toolhead is already loaded: Głowica jest już załadowana
   The toolhead is not homed, so this would home into the print: Głowica nie jest zbazowana, więc bazowanie uderzyłoby w wydruk
   The toolhead is not loaded: Głowica nie jest załadowana
@@ -5970,7 +5982,9 @@ translations:
   'Thumbnail: ': 'Miniatura: '
   Thumbnails: Miniatury
   Tighten belt A a little, then pluck A again: 'Naciągnij pasek A odrobinę, potem szarpnij A ponownie'
+  Tighten belt A, then pluck A again: 'Napnij pasek A, potem szarpnij A ponownie'
   Tighten belt B a little, then pluck B again: 'Naciągnij pasek B odrobinę, potem szarpnij B ponownie'
+  Tighten belt B, then pluck B again: 'Napnij pasek B, potem szarpnij B ponownie'
   Tighten {0} noticeably: Dokręć {0} wyraźnie
   Tighten {0} one full turn: Dokręć {0} o jeden pełny obrót
   Tighten {0} {1}: Dokręć {0} {1}
@@ -5999,6 +6013,7 @@ translations:
   Tip Forming Failed: Formowanie końcówki nieudane
   Tip shaping configuration: Konfiguracja kształtowania końcówki
   'Tip:': 'Wskazówka:'
+  'Tip: name the belts with Which belt is which? first.': 'Wskazówka: najpierw nazwij paski w „Który pasek jest który?”.'
   Tips: Wskazówki
   Tips database format error: Błąd formatu bazy wskazówek
   Tips database not found: Nie znaleziono bazy wskazówek
@@ -6027,6 +6042,8 @@ translations:
   'Toggle:': 'Przełącz:'
   Too humid: Za wilgotno
   Too little: Za mało
+  ? "Too many wrong PINs.\nTry again in {}"
+  : "Zbyt wiele błędnych PIN-ów.\nSpróbuj ponownie za {}"
   Too much: Za dużo
   Too much filament for one move: Za dużo filamentu na jeden ruch
   Tool: Narzędzie

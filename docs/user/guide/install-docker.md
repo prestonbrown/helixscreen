@@ -23,7 +23,7 @@ What it does not do: there is no physical touchscreen, no screen dimming or slee
 
 ## Start it
 
-> **Not published yet.** No image has been pushed to `ghcr.io` so far. Until the first one is, build the image yourself (see [Build the image yourself](#build-the-image-yourself)) and use your own image name in the commands below. Every change to the image's files is built and started once in CI (`.github/workflows/docker-image.yml`), but CI publishes nothing.
+> **Not published yet.** No image has been pushed to `ghcr.io` so far. Until the first one is, build the image yourself (see [Build the image yourself](#build-the-image-yourself)) and use your own image name in the commands below. Every change to the image's files is built and started once in CI (`.github/workflows/docker-image.yml`). The release workflow (`.github/workflows/release.yml`, job `homeserver-image`) pushes the image on each release tag that carries the desktop package.
 
 Every release that carries the Linux desktop package will also be published as a container image, so there will be nothing to build. The image is `ghcr.io/prestonbrown/helixscreen-homeserver`, and its tag says which release you get:
 

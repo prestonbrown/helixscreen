@@ -545,7 +545,9 @@
   <translation tag="BACK" en="BACK"/>
   <translation tag="BEACON" en="BEACON"/>
   <translation tag="BELT A" en="BELT A"/>
+  <translation tag="BELT A · {}" en="BELT A · {}"/>
   <translation tag="BELT B" en="BELT B"/>
+  <translation tag="BELT B · {}" en="BELT B · {}"/>
   <translation tag="BETA" en="BETA"/>
   <translation tag="BLE connect failed: {}" en="BLE connect failed: {}"/>
   <translation tag="BLE write failed at packet {}: {}" en="BLE write failed at packet {}: {}"/>
@@ -622,7 +624,9 @@
   <translation tag="Before you start" en="Before you start"/>
   <translation tag="Below target" en="Below target"/>
   <translation tag="Belt A" en="Belt A"/>
+  <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" en="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything"/>
   <translation tag="Belt B" en="Belt B"/>
+  <translation tag="Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything" en="Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything"/>
   <translation tag="Belt Tension" en="Belt Tension"/>
   <translation tag="Belt Tension Check" en="Belt Tension Check"/>
   <translation tag="Belt Tension needs a CoreXY printer. This one is {}." en="Belt Tension needs a CoreXY printer. This one is {}."/>
@@ -832,6 +836,7 @@
   <translation tag="Cancel macro not configured" en="Cancel macro not configured"/>
   <translation tag="Cancel print" en="Cancel print"/>
   <translation tag="Cancel sent. The printer finishes its start sequence, then stops before printing." en="Cancel sent. The printer finishes its start sequence, then stops before printing."/>
+  <translation tag="Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once." en="Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once."/>
   <translation tag="Canceled" en="Canceled"/>
   <translation tag="Canceled From" en="Canceled From"/>
   <translation tag="Canceling turns the chamber target off so the wait ends, then stops the print." en="Canceling turns the chamber target off so the wait ends, then stops the print."/>
@@ -1202,6 +1207,7 @@
   <translation tag="Connection Request" en="Connection Request"/>
   <translation tag="Connection Stability" en="Connection Stability"/>
   <translation tag="Connection failed" en="Connection failed"/>
+  <translation tag="Connection failed (R2 + GitHub)" en="Connection failed (R2 + GitHub)"/>
   <translation tag="Connection failed to {}:{}" en="Connection failed to {}:{}"/>
   <translation tag="Connection failed. Check IP/port and try again." en="Connection failed. Check IP/port and try again."/>
   <translation tag="Connection failed. Check credentials." en="Connection failed. Check credentials."/>
@@ -2146,6 +2152,7 @@
   <translation tag="Getting address…" en="Getting address…"/>
   <translation tag="Getting ready..." en="Getting ready..."/>
   <translation tag="Getting worse as it climbs? Stop Tower and judge it." en="Getting worse as it climbs? Stop Tower and judge it."/>
+  <translation tag="GitHub response too large" en="GitHub response too large"/>
   <translation tag="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper." en="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper."/>
   <translation tag="Glass Effects" en="Glass Effects"/>
   <translation tag="Global" en="Global"/>
@@ -3512,6 +3519,7 @@
   <translation tag="PID: heating the bed in cycles to tune its control" en="PID: heating the bed in cycles to tune its control"/>
   <translation tag="PID: heating the nozzle in cycles to tune its control" en="PID: heating the nozzle in cycles to tune its control"/>
   <translation tag="PIN must be 4-6 digits" en="PIN must be 4-6 digits"/>
+  <translation tag="PIN must be at least 4 digits" en="PIN must be at least 4 digits"/>
   <translation tag="PIN removed" en="PIN removed"/>
   <translation tag="PIN set" en="PIN set"/>
   <translation tag="PINs don&apos;t match" en="PINs don&apos;t match"/>
@@ -4559,6 +4567,7 @@
   <translation tag="Settings Snapshot" en="Settings Snapshot"/>
   <translation tag="Settings reset to defaults. Restarting..." en="Settings reset to defaults. Restarting..."/>
   <translation tag="Settling belts" en="Settling belts"/>
+  <translation tag="Settling the belts" en="Settling the belts"/>
   <translation tag="Setup" en="Setup"/>
   <translation tag="Setup Timelapse" en="Setup Timelapse"/>
   <translation tag="Setup, navigation and gestures" en="Setup, navigation and gestures"/>
@@ -4584,6 +4593,7 @@
   <translation tag="Show and enter temperatures in Celsius or Fahrenheit" en="Show and enter temperatures in Celsius or Fahrenheit"/>
   <translation tag="Show instead of dimming" en="Show instead of dimming"/>
   <translation tag="Show light controls for a light connected to this printer" en="Show light controls for a light connected to this printer"/>
+  <translation tag="Show me" en="Show me"/>
   <translation tag="Show print speed and flow as mm/s and mm³/s instead of percent" en="Show print speed and flow as mm/s and mm³/s instead of percent"/>
   <translation tag="Show printer icon in navigation bar" en="Show printer icon in navigation bar"/>
   <translation tag="Show sliced colors" en="Show sliced colors"/>
@@ -5370,6 +5380,7 @@
   <translation tag="The tool list is read when HelixScreen connects. Restart now to apply the change." en="The tool list is read when HelixScreen connects. Restart now to apply the change."/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?" en="The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?"/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?" en="The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?"/>
+  <translation tag="The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off." en="The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off."/>
   <translation tag="The toolhead is already loaded" en="The toolhead is already loaded"/>
   <translation tag="The toolhead is not homed, so this would home into the print" en="The toolhead is not homed, so this would home into the print"/>
   <translation tag="The toolhead is not loaded" en="The toolhead is not loaded"/>
@@ -5551,7 +5562,9 @@
   <translation tag="Thumbnail: " en="Thumbnail: "/>
   <translation tag="Thumbnails" en="Thumbnails"/>
   <translation tag="Tighten belt A a little, then pluck A again" en="Tighten belt A a little, then pluck A again"/>
+  <translation tag="Tighten belt A, then pluck A again" en="Tighten belt A, then pluck A again"/>
   <translation tag="Tighten belt B a little, then pluck B again" en="Tighten belt B a little, then pluck B again"/>
+  <translation tag="Tighten belt B, then pluck B again" en="Tighten belt B, then pluck B again"/>
   <translation tag="Tighten {0} noticeably" en="Tighten {0} noticeably"/>
   <translation tag="Tighten {0} one full turn" en="Tighten {0} one full turn"/>
   <translation tag="Tighten {0} {1}" en="Tighten {0} {1}"/>
@@ -5584,6 +5597,7 @@
   <translation tag="Tip Forming Failed" en="Tip Forming Failed"/>
   <translation tag="Tip shaping configuration" en="Tip shaping configuration"/>
   <translation tag="Tip:" en="Tip:"/>
+  <translation tag="Tip: name the belts with Which belt is which? first." en="Tip: name the belts with Which belt is which? first."/>
   <translation tag="Tips" en="Tips"/>
   <translation tag="Tips database format error" en="Tips database format error"/>
   <translation tag="Tips database not found" en="Tips database not found"/>
@@ -5604,6 +5618,7 @@
   <translation tag="Toggle:" en="Toggle:"/>
   <translation tag="Too humid" en="Too humid"/>
   <translation tag="Too little" en="Too little"/>
+  <translation tag="Too many wrong PINs.&#10;Try again in {}" en="Too many wrong PINs.&#10;Try again in {}"/>
   <translation tag="Too much" en="Too much"/>
   <translation tag="Too much filament for one move" en="Too much filament for one move"/>
   <translation tag="Tool" en="Tool"/>
