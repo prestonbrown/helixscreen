@@ -204,6 +204,44 @@ mirror_of() { echo "$HELIX_TEST_TREES_HOST/$1"; }
     [ -e "$m/build/keep.o" ]
 }
 
+@test "a mirror directory the runner cannot write to still loses what went stale" {
+    [ "$(id -u)" != 0 ] || skip "root writes into a read-only directory"
+    local t m
+    t=$(make_tree tree-a)
+    m=$(mirror_of tree-a)
+    mkdir -p "$t/gone/deep"
+    echo bye > "$t/gone/deep/a.txt"
+    git -C "$t" add gone
+    git -C "$t" commit -qm more --no-verify
+    cd "$t"
+    run "$TEST_HOST_RUN" test
+    [ "$status" -eq 0 ]
+    [ -e "$m/gone/deep/a.txt" ]
+
+    # On a real host the container owns the mirror, so only what runs through
+    # sudo writes there: the stand-in lends root's write for its command.
+    chmod a-w "$m"
+    export MOCK_ROOT_WRITABLE="$m"
+    mock_command_script sudo '
+shift
+[ -z "${MOCK_ROOT_WRITABLE:-}" ] || chmod u+w "$MOCK_ROOT_WRITABLE"
+"$@"
+rc=$?
+[ -z "${MOCK_ROOT_WRITABLE:-}" ] || chmod a-w "$MOCK_ROOT_WRITABLE"
+exit $rc'
+
+    git -C "$t" rm -rq gone
+    git -C "$t" commit -qm drop --no-verify
+    run "$TEST_HOST_RUN" test
+    chmod -R u+w "$m"
+    [ "$status" -eq 0 ]
+    [ ! -e "$m/gone/deep/a.txt" ]
+    [ ! -e "$m/gone" ]
+    [ -s "$m/.helix-mirror-files" ]
+    # The list of what went stale is written outside the mirror and leaves nothing behind.
+    [ -z "$(ls "$BATS_TEST_TMPDIR"/helix-mirror-stale.* 2>/dev/null)" ]
+}
+
 # A submodule at lib/<name> whose checkout lives elsewhere, reached through a
 # symlink the way setup-worktree.sh shares lib/ with the main tree.
 add_symlinked_submodule() { # <tree> <name> [private]

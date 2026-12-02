@@ -408,15 +408,20 @@ fi
 if [ -f $MANIFEST ]; then
     # What the last sync sent and this one will not goes. So does a directory
     # that held nothing else, and the one above it, up to the first that still
-    # holds something: no sync brings an empty directory back.
-    comm -z -23 <(sort -z $MANIFEST) <(sort -z $MANIFEST.new) > $MANIFEST.stale
-    sudo -n xargs -0 -r rm -f -- < $MANIFEST.stale || true
+    # holds something: no sync brings an empty directory back. The list sits
+    # outside the mirror: the container owns that, and this shell is the
+    # ssh user's, which writes there through sudo or not at all.
+    stale=\$(mktemp "${TMPDIR:-/tmp}/helix-mirror-stale.XXXXXX")
+    trap 'rm -f "\$stale"' EXIT
+    comm -z -23 <(sort -z $MANIFEST) <(sort -z $MANIFEST.new) > "\$stale"
+    sudo -n xargs -0 -r rm -f -- < "\$stale" || true
     while IFS= read -r -d '' p; do
         case \$p in */*) ;; *) continue ;; esac
         d=\${p%/*}
         while [ "\$d" != . ] && sudo -n rmdir -- "\$d" 2>/dev/null; do d=\${d%/*}; done
-    done < $MANIFEST.stale
-    rm -f $MANIFEST.stale
+    done < "\$stale"
+    rm -f "\$stale"
+    trap - EXIT
 fi
 sudo -n mv $MANIFEST.new $MANIFEST
 REMOTE
