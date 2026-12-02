@@ -84,8 +84,8 @@ void PrinterSwitchMenu::populate_printer_list() {
         std::string name = cfg->get_printer_display_name(id, id);
 
         const char* attrs[] = {
-            "check_text",
-            (is_active && check_codepoint) ? check_codepoint : "",
+            "check_text", check_codepoint ? check_codepoint : "",
+            "check_opa",  is_active ? "255" : "0",
             nullptr,
         };
         auto* row =
