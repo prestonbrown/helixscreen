@@ -1974,7 +1974,8 @@ void AmsState::set_active_step_operation(StepOperationType op) {
     }
 }
 
-void AmsState::apply_narration_phase_id(const std::string& id) {
+void AmsState::apply_narration_phase_id(const std::string& id,
+                                        std::optional<int> heat_target_deci) {
     assert_main_thread();
     auto* backend = get_backend();
     if (!backend) {
@@ -2003,6 +2004,8 @@ void AmsState::apply_narration_phase_id(const std::string& id) {
                 if (heat_wait) {
                     heat_hold_ = true;
                     heat_resume_phase_id_ = std::move(interrupted);
+                    if (heat_target_deci)
+                        heat_hold_target_deci_ = heat_target_deci;
                     check_heat_hold();
                 }
             }
@@ -2019,6 +2022,7 @@ void AmsState::apply_narration_phase_id(const std::string& id) {
 void AmsState::clear_heat_hold() {
     heat_hold_ = false;
     heat_resume_phase_id_.clear();
+    heat_hold_target_deci_.reset();
 }
 
 void AmsState::check_heat_hold() {
@@ -2026,7 +2030,11 @@ void AmsState::check_heat_hold() {
         return;
     }
     auto& temps = get_printer_state().temperature_state();
-    const int target_deci = lv_subject_get_int(temps.get_active_extruder_target_subject());
+    // The heater's target can still be an older one when the wait is narrated,
+    // so the temperature the narration named wins.
+    const int target_deci = heat_hold_target_deci_
+                                ? *heat_hold_target_deci_
+                                : lv_subject_get_int(temps.get_active_extruder_target_subject());
     const int temp_deci = lv_subject_get_int(temps.get_active_extruder_temp_subject());
     // The target can trail the narrated wait by a status frame, so an unset one
     // keeps the hold rather than reading as "nothing to heat".

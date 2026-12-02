@@ -45,6 +45,14 @@ class INarrationMatcher {
     /// every operation reports itself as drift.
     [[nodiscard]] virtual bool is_narration_drift_candidate(const std::string& line) const = 0;
 
+    /// The nozzle temperature, in decidegrees, a line that matched the heat phase
+    /// says the firmware is waiting for. nullopt when the line names none; the
+    /// heat hold then waits for the extruder's live target instead.
+    [[nodiscard]] virtual std::optional<int>
+    narrated_heat_target_deci(const std::string& /*line*/) const {
+        return std::nullopt;
+    }
+
   protected:
     ~INarrationMatcher() = default;
 };

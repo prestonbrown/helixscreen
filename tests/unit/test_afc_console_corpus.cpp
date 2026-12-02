@@ -161,6 +161,18 @@ TEST_CASE("AFC bare narration resolves to a phase", "[afc][narration][corpus]") 
     }
 }
 
+TEST_CASE("AFC heat wait names its temperature", "[afc][narration][corpus]") {
+    const AmsBackendAfc afc(nullptr, nullptr);
+    CHECK(afc.narrated_heat_target_deci(
+              "Setting extruder temperature to 220.0 and waiting for extruder to reach "
+              "temperature") == std::optional<int>(2200));
+    CHECK(afc.narrated_heat_target_deci(
+              "Setting extruder temperature to 245 and waiting for extruder to reach "
+              "temperature") == std::optional<int>(2450));
+    CHECK_FALSE(afc.narrated_heat_target_deci("Setting extruder temperature to 200.0 "));
+    CHECK_FALSE(afc.narrated_heat_target_deci("Loading lane0"));
+}
+
 TEST_CASE("AFC bare lines with no phase in the template stay unmatched",
           "[afc][narration][corpus]") {
     // Real AFC narration that the step template has no slot for. Mapping them
