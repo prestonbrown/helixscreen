@@ -30,6 +30,11 @@ void lvgl_glue_start(void (*ui_build)(void), void (*ui_tick)(void));
 /// is complete and nothing writes it.
 const uint8_t* lvgl_glue_frame(uint32_t* w, uint32_t* h, size_t* stride);
 
+/// An update screen (flash is about to be written) is up, or has ended. While
+/// up, the panel shows only a band across the middle of the screen, read from
+/// internal RAM, so it holds steady while the cache is off. UI thread only.
+void lvgl_glue_set_update_screen(bool up);
+
 /// True on the UI pthread, and before it has started (nothing else can touch
 /// LVGL then). The app core's main-thread check never records a thread here.
 bool helix_on_ui_task(void);

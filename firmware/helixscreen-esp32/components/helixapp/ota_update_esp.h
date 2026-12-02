@@ -22,6 +22,14 @@ void ota_update_request(int channel_index);
 /// it reads the print lifecycle.
 void ota_update_poll(void);
 
+/// Set by the display glue: told true when an update screen comes up (flash is about to be
+/// written) and false when it ends, so the panel can hold steady while the cache is off.
+void ota_update_set_screen_hook(void (*hook)(bool update_screen_up));
+
+/// Tells the display an update screen is up (true) or has ended (false); a no-op until the
+/// hook is set. UI thread only.
+void ota_update_screen(bool up);
+
 #ifdef __cplusplus
 }
 #endif

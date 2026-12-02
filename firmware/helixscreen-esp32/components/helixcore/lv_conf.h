@@ -167,7 +167,7 @@
 #define LV_DPI_DEF 160
 
 /** Align the stride of all layers and images to this many bytes. */
-/* esp_lcd draw_bitmap expects packed rows */
+/* Packed rows: flush_cb copies chunks row by row into the full-width shadow */
 #define LV_DRAW_BUF_STRIDE_ALIGN 1
 
 /** Align the start address of draw_buf addresses to this many bytes. */
