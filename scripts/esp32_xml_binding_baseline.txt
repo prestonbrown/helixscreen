@@ -183,6 +183,13 @@ callback:on_timelapse_render_now
 callback:on_tool_cal_save
 callback:on_tool_cal_start
 callback:on_tool_cal_stop
+callback:on_touch_cal_accept_clicked
+callback:on_touch_cal_back_clicked
+callback:on_touch_cal_cancel_clicked
+callback:on_touch_cal_hold_abort
+callback:on_touch_cal_overlay_released
+callback:on_touch_cal_overlay_touched
+callback:on_touch_cal_retry_clicked
 callback:on_touch_cal_screen_released
 callback:on_touch_cal_screen_touched
 callback:on_touch_cal_test_area_touched
@@ -542,6 +549,8 @@ subject:toolhead_x_text
 subject:toolhead_y_text
 subject:toolhead_z_only
 subject:toolhead_z_text
+subject:touch_cal_instruction
+subject:touch_cal_state
 subject:upgrade_banner_text
 subject:wifi_ip
 subject:wifi_mac

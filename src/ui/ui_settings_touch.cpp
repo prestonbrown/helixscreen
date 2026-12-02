@@ -5,7 +5,9 @@
 
 #include "ui_callback_helpers.h"
 #include "ui_panel_settings.h"
+#if !defined(HELIX_PLATFORM_ESP32)
 #include "ui_touch_calibration_overlay.h"
+#endif
 
 #include "config.h"
 #include "display_manager.h"
@@ -160,12 +162,18 @@ void TouchSettingsOverlay::handle_touch_calibration_clicked() {
 
     spdlog::debug("[{}] Touch Calibration clicked", get_name());
 
+#if defined(HELIX_PLATFORM_ESP32)
+    // The firmware's GT911 reports panel coordinates and has no calibration
+    // overlay; supports_touch_calibration() is false there, so the row is hidden.
+    return;
+#else
     helix::ui::get_touch_calibration_overlay().show(parent_screen_, [this](bool success) {
         if (success) {
             show_calibration_status(true);
             spdlog::info("[{}] Touch calibration completed - updated status", get_name());
         }
     });
+#endif
 }
 
 // Sliders capture their value at XML construction from the static `value`

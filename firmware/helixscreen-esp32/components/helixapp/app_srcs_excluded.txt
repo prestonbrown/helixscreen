@@ -354,6 +354,12 @@ src/ui/ui_settings_barcode_scanner.cpp  # not in the v1 Core+AMS cut
 src/ui/ui_settings_label_printer.cpp  # not in the v1 Core+AMS cut
 src/ui/ui_settings_screen_sharing.cpp  # no screen server on the K-Touch; the row is hidden there
 src/ui/ui_settings_telemetry_data.cpp  # the firmware has no telemetry queue to show; the row is hidden there
+src/ui/touch_calibration.cpp  # the GT911 needs no calibration: supports_touch_calibration() is false there and the row is hidden
+src/ui/touch_calibration_controller.cpp  # the GT911 needs no calibration: supports_touch_calibration() is false there and the row is hidden
+src/ui/touch_calibration_layout.cpp  # the GT911 needs no calibration: supports_touch_calibration() is false there and the row is hidden
+src/ui/touch_calibration_panel.cpp  # the GT911 needs no calibration: supports_touch_calibration() is false there and the row is hidden
+src/ui/touch_calibration_session.cpp  # the GT911 needs no calibration: supports_touch_calibration() is false there and the row is hidden
+src/ui/ui_touch_calibration_overlay.cpp  # the GT911 needs no calibration: supports_touch_calibration() is false there and the row is hidden
 src/ui/ui_shaper_sweep_chart.cpp  # not in the v1 Core+AMS cut
 src/ui/ui_side_band.cpp  # the ultrawide side band, compiled out (HELIX_HAS_SIDE_BAND=0); the K-Touch is never ultrawide
 src/ui/ui_spoolman_context_menu.cpp  # scope decision 2026-08-12: unreachable while ESP discovery omits server.info#2; re-adding requires restoring these TUs + verifying flash budget; until then the UI entry points fail with an error toast
