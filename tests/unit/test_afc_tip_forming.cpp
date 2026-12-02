@@ -327,3 +327,18 @@ TEST_CASE_METHOD(SaveFixture, "AFC writes a tested value the file holds differen
     CHECK(ok);
     CHECK(written().find("cooling_moves: 4") != std::string::npos);
 }
+
+TEST_CASE_METHOD(SaveFixture, "AFC writes a key the file holds no readable value for",
+                 "[afc_tip_forming]") {
+    std::string file = kAfcCfg;
+    file.replace(file.find("[AFC_form_tip]\n"), std::string("[AFC_form_tip]\n").size(),
+                 "[AFC_form_tip]\nramming_volume:\n");
+    api->transfers_mock().set_config_files({{"AFC/AFC.cfg", file}});
+    tip::TipFormValues v = tuned(); // ramming 0, which an empty value would read as
+    bool ok = false;
+    backend->as<ITipForming>()->save_tip_forming(v, false,
+                                                 [&ok](bool o, const std::string&) { ok = o; });
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(ok);
+    CHECK(written().find("ramming_volume: 0") != std::string::npos);
+}

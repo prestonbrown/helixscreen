@@ -25,6 +25,7 @@
 
 #include "../catch_amalgamated.hpp"
 
+using Catch::Approx;
 using helix::ITipForming;
 using helix::tip::TipFormRefusal;
 using helix::tip::TipFormStage;
@@ -67,7 +68,7 @@ class RecordingTipBackend : public helix::AmsBackendMock, public ITipForming {
         return enabled;
     }
     helix::tip::TipFormValues tip_forming_values() const override {
-        return helix::tip::TipFormValues{};
+        return values;
     }
     bool tip_forming_enabled_in_config() const override {
         return false;
@@ -101,6 +102,10 @@ class RecordingTipBackend : public helix::AmsBackendMock, public ITipForming {
     }
     void save_tip_forming(const helix::tip::TipFormValues&, bool turn_on, Done done) override {
         log.push_back(turn_on ? "save with form_tip" : "save");
+        if (hold_save) {
+            held_save = std::move(done);
+            return;
+        }
         done(true, {});
     }
 
@@ -126,6 +131,9 @@ class RecordingTipBackend : public helix::AmsBackendMock, public ITipForming {
     int loaded = -1;
     bool enabled = false;
     bool refuse_trial = false; ///< the firmware refuses SET_TIP_FORMING with trial values
+    bool hold_save = false;    ///< keep the save's answer for the test to give
+    Done held_save;
+    helix::tip::TipFormValues values; ///< what the firmware runs, as read
     helix::AmsAction action = helix::AmsAction::IDLE;
     std::vector<std::string> log;
     Done pending;
@@ -360,4 +368,64 @@ TEST_CASE_METHOD(TipRunnerFixture, "a dropped link owes the restore to the recon
     CHECK_FALSE(runner->owes_restore());
     process_lvgl(TipFormRunner::kOwedSettleMs + 100);
     CHECK(backend.log.size() == 6);
+}
+
+TEST_CASE_METHOD(TipRunnerFixture, "start reads the firmware's values again",
+                 "[tip_forming_runner]") {
+    backend.values.final_cooling_speed = 60; // AFC.cfg edited and Klipper restarted
+    REQUIRE(runner->start() == TipFormRefusal::Ok);
+    CHECK(runner->flow()->setup().loaded.final_cooling_speed == Approx(60.0f));
+}
+
+TEST_CASE_METHOD(TipRunnerFixture, "a restart while Setup is open shows the new config",
+                 "[tip_forming_runner]") {
+    backend.values.final_cooling_speed = 60;
+    state.set_klippy_state_sync(helix::KlippyState::SHUTDOWN);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    state.set_klippy_state_sync(helix::KlippyState::READY);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(backend.log == std::vector<std::string>{"refresh"});
+    CHECK(runner->suggested().final_cooling_speed == Approx(60.0f));
+}
+
+TEST_CASE_METHOD(TipRunnerFixture, "a pass run before an owed restore lands cancels it",
+                 "[tip_forming_runner]") {
+    run_to_first_step();
+    state.set_printer_connection_state(0, "Disconnected");
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    REQUIRE(runner->owes_restore());
+    state.set_printer_connection_state(2, "Connected");
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    runner->retry(); // inside the settle
+    runner->confirm();
+    REQUIRE(runner->flow()->stage() == TipFormStage::Loading);
+    const size_t sent = backend.log.size();
+    process_lvgl(TipFormRunner::kOwedSettleMs + 100);
+    CHECK_FALSE(runner->owes_restore());
+    CHECK(backend.log.size() == sent);
+    CHECK(backend.log.back() == "load 0");
+}
+
+TEST_CASE_METHOD(TipRunnerFixture, "a link dropped mid-save owes nothing that undoes the save",
+                 "[tip_forming_runner]") {
+    run_to_first_step();
+    backend.finish();
+    backend.finish();
+    backend.finish();
+    runner->judge(TipShape::CleanTaper);
+    backend.hold_save = true;
+    runner->save(false);
+    REQUIRE(runner->flow()->stage() == TipFormStage::Saving);
+    state.set_printer_connection_state(0, "Disconnected");
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK_FALSE(runner->owes_restore());
+    state.set_printer_connection_state(2, "Connected");
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    REQUIRE(backend.held_save);
+    backend.held_save(true, {});
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(runner->flow()->stage() == TipFormStage::Saved);
+    const size_t sent = backend.log.size();
+    process_lvgl(TipFormRunner::kOwedSettleMs + 100);
+    CHECK(backend.log.size() == sent);
 }

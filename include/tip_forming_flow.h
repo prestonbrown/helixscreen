@@ -13,6 +13,7 @@
 #include "print_lifecycle_state.h"
 #include "tip_forming.h"
 
+#include <optional>
 #include <string>
 
 namespace helix::tip {
@@ -83,8 +84,14 @@ class TipFormFlow {
     [[nodiscard]] const TipFormSetup& setup() const {
         return setup_;
     }
+    /// The values the last pass ran (the first pass's before any has run).
     [[nodiscard]] const TipFormValues& values() const {
         return values_;
+    }
+    /// The values the pass being confirmed will run: try_again()'s until a pass
+    /// takes them, values() otherwise.
+    [[nodiscard]] const TipFormValues& next_values() const {
+        return pending_ ? *pending_ : values_;
     }
     /// The pass under way or last run, 1-based; 0 before the first.
     [[nodiscard]] int pass() const {
@@ -114,7 +121,8 @@ class TipFormFlow {
     TipFormActions op_finished(bool ok, const std::string& error);
     /// Judge -> Result with last_adjustment().
     TipFormActions judged(TipShape shape);
-    /// Result -> Confirm with the adjusted values.
+    /// Result -> Confirm with the adjusted values, which become values() only once a
+    /// pass is confirmed with them.
     TipFormActions try_again();
     /// Result -> Saving.
     TipFormActions save(bool turn_form_tip_on);
@@ -151,6 +159,7 @@ class TipFormFlow {
     TipFormStage stage_ = TipFormStage::Setup;
     TipFormStage confirm_from_ = TipFormStage::Setup;
     TipFormValues values_;
+    std::optional<TipFormValues> pending_;
     TipAdjustment adjustment_;
     TipShape shape_ = TipShape::CleanTaper;
     std::string error_;

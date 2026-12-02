@@ -131,6 +131,9 @@ class TipFormRunner {
     void settle_owed();
     void send_owed();
     void cancel_owed_timer();
+    /// Setup follows a restart's config while no tune runs.
+    void watch_ready();
+    void on_klippy_state(int klippy);
     void own_heat();
     void refresh_setup();
     void publish();
@@ -176,6 +179,8 @@ class TipFormRunner {
     ObserverGuard owed_conn_observer_;
     ObserverGuard owed_klippy_observer_;
     lv_timer_t* owed_timer_ = nullptr;
+    ObserverGuard ready_observer_;
+    int last_klippy_state_ = -1;
     AsyncLifetimeGuard lifetime_;
 
     SubjectManager subjects_;

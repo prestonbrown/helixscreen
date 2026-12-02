@@ -69,6 +69,7 @@ TipFormActions TipFormFlow::start_pass() {
 TipFormActions TipFormFlow::back() {
     if (stage_ == TipFormStage::Confirm) {
         stage_ = confirm_from_;
+        pending_.reset();
     }
     return {};
 }
@@ -77,6 +78,7 @@ TipFormActions TipFormFlow::refused(const std::string& why) {
     if (stage_ == TipFormStage::Confirm) {
         stage_ = confirm_from_;
         error_ = why;
+        pending_.reset();
     }
     return {};
 }
@@ -98,6 +100,10 @@ TipFormActions TipFormFlow::confirmed(int loaded_slot) {
         return {};
     }
     ran_op_ = true;
+    if (pending_) {
+        values_ = *pending_;
+        pending_.reset();
+    }
     if (loaded_slot >= 0 && loaded_slot != setup_.slot) {
         spdlog::info("{} Pass {}: clearing lane {} first", kLogTag, pass_ + 1, loaded_slot);
         stage_ = TipFormStage::Clearing;
@@ -185,8 +191,9 @@ TipFormActions TipFormFlow::try_again() {
     if (stage_ != TipFormStage::Result) {
         return {};
     }
-    values_ = adjustment_.next;
-    return start_pass();
+    TipFormActions a = start_pass();
+    pending_ = adjustment_.next;
+    return a;
 }
 
 TipFormActions TipFormFlow::save(bool turn_form_tip_on) {

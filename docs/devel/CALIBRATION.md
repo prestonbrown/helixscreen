@@ -781,7 +781,8 @@ once the firmware answers and the toolhead shows the lane in (or out), within
 
 **Save** writes the values the pass ran, and asks first ("Tip forming is off. Turn it on
 too?") when `form_tip` is off. It sends them with `SET_TIP_FORMING` too, and reads AFC.cfg
-fresh before editing it, writing each value that differs from what the file holds now, so edits made in a web editor since connect stay and nothing else
+fresh before editing it, writing each value that differs from what the file holds now (or that the file holds
+no readable value for), so edits made in a web editor since connect stay and nothing else
 the screen holds unsaved goes with it; a failed save leaves nothing staged. With no
 `[AFC_form_tip]` section in AFC.cfg the save fails with the lines to add by hand. AFC is
 tunable only with `form_tip_cmd: AFC`: left out, the option reads None. `tool_cut` and
@@ -796,7 +797,10 @@ restarting stops it with nothing to send back. A dropped link stops it too and o
 restore to the reconnect: once the printer answers again, after
 `TipFormRunner::kOwedSettleMs`, the runner reads the firmware's values again and sends
 them, and the configured `form_tip`, once. `AmsBackendAfc::on_klippy_ready()` reads the
-config again on every READY and forgets any runtime `form_tip` switch. Every ending but Saved puts them back
+config again on every READY and forgets any runtime `form_tip` switch. A pass confirmed or a save made
+before the restore lands cancels it, since each sends its own values, and a link that drops
+mid-save owes nothing. Start, and a READY while no tune runs, read the firmware's values
+again, so Setup and the tune's exit use what Klipper runs now. Every ending but Saved puts them back
 too (`TipFormFlow::exit_actions()`); leaving mid-operation or mid-save waits for that to
 answer first, and only a save that lands is recorded. The nozzle is turned off at the end only when it was off at the start.
 

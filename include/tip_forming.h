@@ -130,6 +130,10 @@ inline constexpr int kMaxCoolingMoves = 12;
 [[nodiscard]] std::vector<std::pair<std::string, std::string>>
 config_lines(const TipFormValues& v, const TipFormValues& loaded);
 
+/// @p key's value in @p v as the config file spells it ("8", "True"); empty for a key
+/// the tip forming section does not have.
+[[nodiscard]] std::string config_text(const TipFormValues& v, std::string_view key);
+
 /// The values Klipper started with, from the section's object in configfile.settings;
 /// keys it leaves out keep the firmware defaults.
 [[nodiscard]] TipFormValues values_from_settings(const nlohmann::json& section);

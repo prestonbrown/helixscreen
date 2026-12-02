@@ -226,6 +226,21 @@ std::vector<std::pair<std::string, std::string>> config_lines(const TipFormValue
     return out;
 }
 
+std::string config_text(const TipFormValues& v, std::string_view key) {
+    for (const auto& f : kFloatFields) {
+        if (key == f.key) {
+            return number_text(v.*(f.member));
+        }
+    }
+    if (key == kCoolingMovesKey) {
+        return std::to_string(v.cooling_moves);
+    }
+    if (key == kSkinnydipKey) {
+        return v.use_skinnydip ? "True" : "False";
+    }
+    return {};
+}
+
 TipFormValues values_from_settings(const nlohmann::json& section) {
     TipFormValues v;
     if (!section.is_object()) {

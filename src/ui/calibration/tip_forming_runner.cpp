@@ -200,6 +200,7 @@ TipFormRunner::~TipFormRunner() {
     cancel_owed_timer();
     owed_conn_observer_.reset();
     owed_klippy_observer_.reset();
+    ready_observer_.reset();
     watch(false);
     holds_.release();
     lifetime_.invalidate();
@@ -221,6 +222,7 @@ void TipFormRunner::before_disconnect() {
         spdlog::warn("{} Leaving this printer with tip forming still owed back", kLogTag);
     }
     drop_owed();
+    ready_observer_.reset();
     heat_.before_disconnect();
 }
 
@@ -315,6 +317,7 @@ tip::TipFormRefusal TipFormRunner::can_start() const {
 }
 
 void TipFormRunner::prepare_setup() {
+    watch_ready();
     if (running()) {
         publish();
         return;
@@ -334,6 +337,38 @@ void TipFormRunner::prepare_setup() {
         }
     }
     refresh_setup();
+}
+
+void TipFormRunner::watch_ready() {
+    if (ready_observer_) {
+        return;
+    }
+    last_klippy_state_ = -1;
+    ready_observer_ = observe<int>(
+        state_.network_state().get_klippy_state_subject(), this,
+        [](TipFormRunner* self, int klippy) { self->on_klippy_state(klippy); },
+        state_.get_subjects_lifetime());
+}
+
+void TipFormRunner::on_klippy_state(int klippy) {
+    constexpr int kReady = static_cast<int>(KlippyState::READY);
+    const bool became_ready =
+        last_klippy_state_ != -1 && last_klippy_state_ != kReady && klippy == kReady;
+    last_klippy_state_ = klippy;
+    ITipForming* tf = control();
+    if (!became_ready || running() || !tf) {
+        return;
+    }
+    // A restart may have brought a changed config: Setup shows what it runs now.
+    auto tok = lifetime_.token();
+    tf->refresh_tip_forming([this, tok]() {
+        tok.defer("TipFormRunner::ready_refreshed", [this]() {
+            if (!running()) {
+                reset_flow();
+                refresh_setup();
+            }
+        });
+    });
 }
 
 void TipFormRunner::refresh_setup() {
@@ -498,6 +533,11 @@ void TipFormRunner::save_geometry() const {
 }
 
 tip::TipFormRefusal TipFormRunner::start() {
+    // What the firmware runs now, not what Setup read when it opened.
+    if (!running()) {
+        reset_flow();
+        refresh_setup();
+    }
     const tip::TipFormRefusal refusal = can_start();
     if (subjects_initialized_) {
         lv_subject_set_int(&refusal_, static_cast<int>(refusal));
@@ -549,6 +589,9 @@ void TipFormRunner::confirm() {
         publish();
         return;
     }
+    // The pass sends its own values, and the tune's exit puts the firmware's back: a
+    // restore owed from a dropped link would land on top of them.
+    drop_owed();
     own_heat();
     apply(flow_->confirmed(loaded_slot()));
     publish();
@@ -577,6 +620,7 @@ void TipFormRunner::try_again() {
 
 void TipFormRunner::save(bool turn_form_tip_on) {
     if (flow_) {
+        drop_owed(); // the save sends the values it keeps
         apply(flow_->save(turn_form_tip_on));
         publish();
     }
@@ -660,6 +704,9 @@ void TipFormRunner::apply(const tip::TipFormActions& a) {
                                  tok.defer("TipFormRunner::save_done", [this, gen, ok, error]() {
                                      if (gen != step_gen_ || !flow_) {
                                          return;
+                                     }
+                                     if (ok) {
+                                         drop_owed(); // a restore now would undo the save
                                      }
                                      apply(flow_->save_finished(ok, error));
                                      if (flow_->ended()) {
@@ -816,8 +863,11 @@ void TipFormRunner::on_printer_state() {
         apply(flow_->interrupted(lv_tr("A print started")));
         publish();
     } else if (!connected) {
-        // Klipper may still run the trial values: owe their undoing to the reconnect.
-        owe(flow_->owed_restore());
+        // Klipper may still run the trial values: owe their undoing to the reconnect. A
+        // save under way keeps its values, so it owes nothing.
+        if (flow_->stage() != tip::TipFormStage::Saving) {
+            owe(flow_->owed_restore());
+        }
         stop_waiting_on_step();
         apply(flow_->interrupted(lv_tr("The printer stopped answering"),
                                  /*firmware_restarted=*/true));
@@ -962,7 +1012,7 @@ void TipFormRunner::publish() {
     const bool result = stage == tip::TipFormStage::Result;
     const tip::TipFormValues& shown =
         !flow_ || flow_->ended() ? suggested_
-                                 : (result ? flow_->last_adjustment().next : flow_->values());
+                                 : (result ? flow_->last_adjustment().next : flow_->next_values());
     int hl = -1;
     std::array<bool, kValueRows> changed{};
     if (result) {

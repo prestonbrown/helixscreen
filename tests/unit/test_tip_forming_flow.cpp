@@ -143,10 +143,11 @@ TEST_CASE("try again runs the adjusted values as the next pass", "[tip_forming_f
 
     (void)f.try_again();
     CHECK(f.stage() == TipFormStage::Confirm);
-    CHECK(f.values().cooling_moves == 10);
-    CHECK(f.values().toolchange_temp == Approx(185.0f));
+    CHECK(f.next_values().cooling_moves == 10);
+    CHECK(f.next_values().toolchange_temp == Approx(185.0f));
     const TipFormActions a = f.confirmed(-1);
     CHECK(a.apply);
+    CHECK(f.values().cooling_moves == 10);
     CHECK(f.pass() == 2);
 }
 
@@ -331,4 +332,22 @@ TEST_CASE("abandoning mid-operation ends the tune at once", "[tip_forming_flow]"
     CHECK(out.form_tip == 0);
     CHECK(f.ended());
     CHECK(f.abandon().empty());
+}
+
+TEST_CASE("values tried again are not the pass's until a pass runs them", "[tip_forming_flow]") {
+    TipFormFlow f(setup());
+    (void)f.start_pass();
+    run_pass(f);
+    (void)f.judged(TipShape::Blob);
+    (void)f.try_again();
+    SECTION("refused") {
+        (void)f.refused("Put the strand back");
+    }
+    SECTION("backed out of") {
+        (void)f.back();
+    }
+    REQUIRE(f.stage() == TipFormStage::Result);
+    CHECK(f.values().cooling_moves == 8);
+    CHECK(f.save(false).save);
+    CHECK(f.values().cooling_moves == 8); // what the save writes: the pass that ran
 }

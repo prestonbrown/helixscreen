@@ -6,6 +6,7 @@
 // for these values: SET_TIP_FORMING changes only the running copy.
 
 #include "ams_backend_afc.h"
+#include "core/text_io.h"
 #include "i_moonraker_api.h"
 #include "lvgl.h"
 #include "moonraker_error.h"
@@ -13,6 +14,7 @@
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <memory>
 
 namespace {
@@ -20,15 +22,39 @@ namespace {
 constexpr const char* kTipSection = "AFC_form_tip";
 constexpr const char* kAfcConfigFile = "AFC/AFC.cfg";
 
-/// The tip forming section as @p parser holds it; a key it leaves out reads as the
-/// firmware's default, as AFC reads it.
-helix::tip::TipFormValues file_section_values(const KlipperConfigParser& parser) {
+/// The tip forming section as @p parser holds it, read as AFC reads it: a key it leaves
+/// out is the firmware's default. A key whose value AFC could not read (empty, not a
+/// number) is listed in @p unreadable, so a save writes it whatever it reads as here.
+helix::tip::TipFormValues file_section_values(const KlipperConfigParser& parser,
+                                              std::vector<std::string>& unreadable) {
     nlohmann::json section = nlohmann::json::object();
     for (const auto& key : parser.get_keys(kTipSection)) {
+        std::string raw = parser.get(kTipSection, key);
+        while (!raw.empty() && (raw.back() == ' ' || raw.back() == '\t')) {
+            raw.pop_back();
+        }
+        while (!raw.empty() && (raw.front() == ' ' || raw.front() == '\t')) {
+            raw.erase(raw.begin());
+        }
         if (key == "use_skinnydip") {
-            section[key] = parser.get_bool(kTipSection, key, false);
+            const std::string low = helix::text_io::to_lower(raw);
+            if (low == "true" || low == "yes" || low == "1") {
+                section[key] = true;
+            } else if (low == "false" || low == "no" || low == "0") {
+                section[key] = false;
+            } else {
+                unreadable.push_back(key);
+            }
+        } else if (key == "cooling_moves") {
+            if (const auto n = helix::text_io::parse_int<int>(raw)) {
+                section[key] = *n;
+            } else {
+                unreadable.push_back(key);
+            }
+        } else if (const auto d = helix::text_io::parse_double(raw)) {
+            section[key] = *d;
         } else {
-            section[key] = parser.get_float(kTipSection, key, 0.0f);
+            unreadable.push_back(key);
         }
     }
     return helix::tip::values_from_settings(section);
@@ -231,7 +257,17 @@ void AmsBackendAfc::save_tip_forming(const helix::tip::TipFormValues& v, bool tu
                 }
                 // Against the file as it is now: a value edited there since connect is
                 // written over when the tested value differs from it, however Klipper read it.
-                const auto lines = helix::tip::config_lines(v, file_section_values(parser));
+                std::vector<std::string> unreadable;
+                auto lines = helix::tip::config_lines(v, file_section_values(parser, unreadable));
+                for (const auto& key : unreadable) {
+                    const std::string text = helix::tip::config_text(v, key);
+                    const bool listed =
+                        std::any_of(lines.begin(), lines.end(),
+                                    [&key](const auto& l) { return l.first == key; });
+                    if (!listed && !text.empty()) {
+                        lines.emplace_back(key, text);
+                    }
+                }
                 for (const auto& [key, value] : lines) {
                     parser.set(kTipSection, key, value);
                 }
