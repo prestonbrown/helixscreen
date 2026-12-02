@@ -8,6 +8,7 @@
 #include "esp_attr.h"
 #include "esp_cache.h"
 #include "esp_heap_caps.h"
+#include "esp_ipc.h"
 #include "esp_lcd_panel_rgb.h"
 #include "esp_log.h"
 #include "esp_private/cache_utils.h"
@@ -64,12 +65,12 @@ static void (*s_ui_tick)(void);
 // octal-PSRAM read<->write turnaround on every cache miss, on top of contending
 // with the beam's own scan-out reads. So the presenter copies each band in two
 // SEQUENTIAL same-direction passes: shadow(PSRAM) -> s_band (INTERNAL) via
-// memcpy, then s_band -> FB(PSRAM) via draw_bitmap (a cache-buffered write, the
+// memcpy, then s_band -> FB(PSRAM) via fb_write_rows (a cache-buffered write, the
 // fast direction). Same-direction sequential access avoids the turnaround +
 // eviction thrash, recovering enough throughput to stay ahead of the beam for
 // the dirty band. Band-sized (UI_BAND_LINES) to keep the internal buffer small.
 //
-// num_fbs stays 1 (double-FB + bounce desyncs scan-out — see board_display.c
+// One scan-out FB (double-FB + bounce desyncs scan-out — see board_display.c
 // DO-NOT-RETRY). Shadow is 768KB PSRAM, and s_shadow_lock gives it one owner at
 // a time: flush_cb holds it from the first chunk of a refresh cycle to the last,
 // the presenter from before its vsync wait to the end of its blit. Without it a
@@ -136,7 +137,7 @@ static bool s_cur_valid;
 static int32_t s_cur_y1;
 static int32_t s_cur_y2;
 
-// Scan-out underrun tripwire. In bounce mode the driver streams the PSRAM FB
+// Scan-out underrun tripwire. In bounce mode on_bounce_empty streams the PSRAM FB
 // through the bounce ring via an EOF-ISR memcpy with a hard per-buffer
 // deadline; when PSRAM bus contention makes that copy miss, the DMA re-sends
 // stale lines (the one-frame downward-ghost glitch RESTART_IN_VSYNC then
@@ -184,7 +185,10 @@ static IRAM_ATTR bool on_frame_buf_complete(esp_lcd_panel_handle_t panel,
 // PSRAM unreachable; the ISR still runs (LCD_RGB_ISR_IRAM_SAFE) but cannot read
 // the FB, so it leaves the buffer as it was and the panel repeats those lines.
 // During an update that is every few milliseconds for a minute or more, so the
-// screen flickers throughout.
+// screen flickers throughout. A flash operation started on the other core holds
+// this one in its IPC task with the cache still on, then turns the cache off a
+// moment later: a refill that began in between would be reading PSRAM when it
+// goes. So a refill that interrupted this core's IPC task skips the copy too.
 //
 // While an update screen is up (lvgl_glue_set_update_screen), the refill reads
 // only internal RAM instead: a 2-bit grey band across the middle of the screen,
@@ -192,20 +196,33 @@ static IRAM_ATTR bool on_frame_buf_complete(esp_lcd_panel_handle_t panel,
 // needs no cache, so the panel holds steady through every flash write. The
 // presenter converts the band from the shadow after each frame into the buffer
 // the panel is not showing, and the refill switches to it at the next frame
-// top. The two band buffers (2 x 19.2KB internal) exist only while an update
-// screen is up; if they cannot be had, the update shows on the normal path.
-#define QUIET_BAND_LINES 96
+// top. The two band buffers (2 x 16KB internal) exist only while an update
+// screen is up, and only when internal RAM keeps a floor beside them for WiFi;
+// otherwise the update shows on the normal path, flickering.
+#define QUIET_BAND_LINES 80
 #define QUIET_BAND_Y0 ((BOARD_LCD_V_RES - QUIET_BAND_LINES) / 2)
 #define QUIET_ROW_BYTES (BOARD_LCD_H_RES / 4)
 #define QUIET_BAND_BYTES ((size_t)QUIET_BAND_LINES * QUIET_ROW_BYTES)
 #define FB_PX ((int)BOARD_LCD_H_RES * BOARD_LCD_V_RES)
+// Internal RAM left free beside the band: WiFi and the download need it.
+#define QUIET_INTERNAL_FLOOR (48 * 1024)
+
+// FreeRTOS's running task per core (tasks.c); internal RAM, so readable with the
+// cache off, where xTaskGetCurrentTaskHandleForCore (in flash) is not.
+extern void* volatile pxCurrentTCBs[];
+// Each core's IPC task, the one a flash operation on the other core holds.
+static void* s_ipc_task[portNUM_PROCESSORS];
+
+static void record_ipc_task(void* arg) {
+    *(void**)arg = xTaskGetCurrentTaskHandle();
+}
 
 static uint8_t* s_quiet_bufs[2];
 static volatile bool s_quiet;                 // an update screen is up
 static const uint8_t* volatile s_quiet_shown; // band the refill reads; NULL = the FB
 static const uint8_t* volatile s_quiet_next;  // converted band, taken at the next frame top
 // One band byte (four 2-bit pixels, lowest bits leftmost) as four RGB565 pixels.
-DRAM_ATTR static uint64_t s_quiet_lut[256];
+static uint64_t s_quiet_lut[256];
 
 static void quiet_lut_init(void) {
     uint16_t grey[4];
@@ -253,6 +270,9 @@ static IRAM_ATTR bool on_bounce_empty(esp_lcd_panel_handle_t panel, void* bounce
     }
     if (!s_fb || !spi_flash_cache_enabled())
         return false;
+    const int core = xPortGetCoreID();
+    if (s_ipc_task[core] && pxCurrentTCBs[core] == s_ipc_task[core])
+        return false;
     memcpy(bounce_buf, s_fb + (size_t)pos_px * FB_BPP, (size_t)len_bytes);
     // Start fetching the next refill's lines, as the driver does for its own FB.
     int next = pos_px + len_bytes / (int)FB_BPP;
@@ -266,9 +286,9 @@ static IRAM_ATTR bool on_bounce_empty(esp_lcd_panel_handle_t panel, void* bounce
 // the panel is not showing, published for the next frame top. Waits up to
 // three frames for the previous band to be taken.
 static void quiet_publish_band(void) {
-    for (int i = 0; i < 3 && s_quiet_next; i++)
+    for (int i = 0; i < 3 && s_quiet_next && !s_stopping; i++)
         xSemaphoreTake(s_vsync_sem, pdMS_TO_TICKS(50));
-    if (s_quiet_next)
+    if (s_quiet_next || s_stopping)
         return;
     uint8_t* back = (s_quiet_shown == s_quiet_bufs[0]) ? s_quiet_bufs[1] : s_quiet_bufs[0];
     for (int row = 0; row < QUIET_BAND_LINES; row++) {
@@ -282,7 +302,8 @@ static void quiet_publish_band(void) {
             out[x / 4] = b;
         }
     }
-    s_quiet_next = back;
+    if (s_quiet)
+        s_quiet_next = back;
 }
 
 // LVGL draw buffers — INTERNAL DRAM, PARTIAL mode (unchanged from the working
@@ -474,7 +495,8 @@ static bool dma_copy_band(int32_t by, int32_t bh) {
 }
 
 // CPU copy of @p rows full-width rows into the FB at row @p y, written back
-// from the cache so the refill (which preloads FB lines) reads them.
+// from the cache at once: a dirty line evicted later would overwrite what the
+// GDMA path (dma_copy_band) has since written there.
 static void fb_write_rows(int32_t y, int32_t rows, const uint8_t* src) {
     uint8_t* dst = s_fb + (size_t)y * FB_STRIDE;
     const size_t n = (size_t)rows * FB_STRIDE;
@@ -586,7 +608,9 @@ static void present_task(void* arg) {
             present_blit(y1, y2);
             s_presents++;
         }
-        if (s_quiet && s_quiet_bufs[0])
+        // Only under the shadow lock: ending an update screen frees the band
+        // while holding it.
+        if (locked && s_quiet && s_quiet_bufs[0] && !s_stopping)
             quiet_publish_band();
         if (locked)
             xSemaphoreGive(s_shadow_lock);
@@ -650,6 +674,10 @@ static void* ui_thread_main(void* arg) {
         abort();
     }
     quiet_lut_init();
+    for (int core = 0; core < portNUM_PROCESSORS; core++) {
+        if (esp_ipc_call_blocking(core, record_ipc_task, &s_ipc_task[core]) != ESP_OK)
+            ESP_LOGW(TAG, "no IPC task handle for core %d", core);
+    }
 
     // vsync semaphore (drives the presenter). Register before any flush can run.
     // The ISR is IRAM-safe (LCD_RGB_ISR_IRAM_SAFE) and runs with the cache off,
@@ -789,20 +817,22 @@ void lvgl_glue_set_update_screen(bool up) {
     if (up) {
         // A band kept from the last update screen is reused.
         for (int i = 0; i < 2; i++) {
-            if (!s_quiet_bufs[i])
+            if (!s_quiet_bufs[i] && heap_caps_get_free_size(MALLOC_CAP_INTERNAL) >=
+                                        QUIET_BAND_BYTES + QUIET_INTERNAL_FLOOR)
                 s_quiet_bufs[i] =
                     heap_caps_calloc(1, QUIET_BAND_BYTES, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
         }
         if (!s_quiet_bufs[0] || !s_quiet_bufs[1]) {
             ESP_LOGW(TAG,
-                     "update screen: no internal RAM for the band (largest=%u); it shows on "
-                     "the normal path and flickers while flash is written",
-                     (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+                     "update screen: no internal RAM for the band (free=%u); it shows on the "
+                     "normal path and flickers while flash is written",
+                     (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
             heap_caps_free(s_quiet_bufs[0]);
             heap_caps_free(s_quiet_bufs[1]);
             s_quiet_bufs[0] = s_quiet_bufs[1] = NULL;
             return;
         }
+        s_quiet_next = NULL;
         s_quiet = true;
         // The band shows once the presenter has converted a frame of it.
         lv_obj_invalidate(lv_screen_active());
@@ -810,18 +840,20 @@ void lvgl_glue_set_update_screen(bool up) {
         return;
     }
     s_quiet = false;
-    // The refill drops the band at the next frame top (about 31ms). The presenter
-    // converts under the shadow lock, so holding it keeps a conversion from
-    // writing a buffer being freed.
-    for (int i = 0; i < 10 && s_quiet_shown; i++)
+    // Two frame wraps after this, the refill has made a frame-top choice with the
+    // band off: on_frame_buf_complete runs just before each frame's first refill.
+    const uint32_t wraps = s_frame_complete_n;
+    for (int i = 0; i < 20 && (uint32_t)(s_frame_complete_n - wraps) < 2; i++)
         vTaskDelay(pdMS_TO_TICKS(10));
+    // The presenter publishes only under the shadow lock, so holding it keeps a
+    // conversion from writing a buffer being freed.
     const bool locked = xSemaphoreTake(s_shadow_lock, pdMS_TO_TICKS(SHADOW_LOCK_WAIT_MS)) == pdTRUE;
+    s_quiet_next = NULL;
     if (s_quiet_shown || !locked) {
-        // Keep the buffers rather than free memory the panel or presenter may read.
+        // Kept rather than free memory the panel or presenter may still read.
         ESP_LOGW(TAG, "update screen: band still in use; kept (%uB)",
                  (unsigned)(2 * QUIET_BAND_BYTES));
     } else {
-        s_quiet_next = NULL;
         heap_caps_free(s_quiet_bufs[0]);
         heap_caps_free(s_quiet_bufs[1]);
         s_quiet_bufs[0] = s_quiet_bufs[1] = NULL;

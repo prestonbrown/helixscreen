@@ -412,8 +412,6 @@ extern "C" void asset_recovery_set_continue(void (*continue_boot)(void)) {
 }
 
 extern "C" void asset_recovery_ui(void) {
-    // The recovery writes the asset partition: the panel holds the screen from internal RAM.
-    ota_update_screen(true);
     // Its own full-screen object rather than styles on the screen, so the app's shell finds the
     // screen as it would at power-on once this is deleted.
     s_root = lv_obj_create(lv_screen_active());
@@ -428,6 +426,8 @@ extern "C" void asset_recovery_ui(void) {
     lv_obj_set_style_text_align(s_label, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_center(s_label);
     asset_recovery_tick();
+    // The recovery writes the asset partition: the panel holds this screen from internal RAM.
+    ota_update_screen(true);
 
     const int rc = helix::esp::start_internal_stack_thread("asset_fix", kWorkerStackBytes,
                                                            recovery_main, nullptr);

@@ -141,9 +141,9 @@ CONFIG_FREERTOS_PLACE_FUNCTIONS_INTO_FLASH=y
 
 # The RGB ISR stays live while flash is written (cache off). The driver keeps no
 # framebuffer; lvgl_glue's on_bounce_empty refills the bounce buffers and never
-# touches PSRAM while the cache is off (the driver's own refill did, which is
-# why this used to panic). An update screen is then fed from internal RAM, so
-# the panel holds steady through an OTA or asset download.
+# touches PSRAM while the cache is off or a flash operation is holding this core.
+# An update screen is then fed from internal RAM, so the panel holds steady
+# through an OTA or asset download.
 CONFIG_LCD_RGB_ISR_IRAM_SAFE=y
 
 # Task WDT window: default 5s. Deferred panels are built on first navigation via
