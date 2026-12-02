@@ -1944,12 +1944,8 @@ void AmsEditOverlay::apply_size_chip(int chip, float remaining_g, float total_g)
 
 void AmsEditOverlay::stage_assign_form() {
     // Assign Spool's form describes the spool going in, the values it rests
-    // on included: an empty lane assigned with only a color picked is a spool
-    // of the material the dropdown shows.
-    if (lv_subject_get_int(&mode_subject_) == kModeAssign && working_info_.material.empty()) {
-        selection_moved_ = true;
-    }
-    stage_selection_into_working();
+    // on included.
+    stage_shown_selection();
     stage_pending_color_into_working();
     stage_size_into_working();
 }
@@ -3251,6 +3247,16 @@ void AmsEditOverlay::apply_material_defaults(const std::string& material) {
     }
 }
 
+void AmsEditOverlay::stage_shown_selection() {
+    // An unlinked lane with no material shows the form's default type, so a
+    // lane saved with only a color picked is a spool of the material the
+    // dropdown shows. A linked lane's material is its spool's.
+    if (working_info_.material.empty() && working_info_.spoolman_id <= 0) {
+        selection_moved_ = true;
+    }
+    stage_selection_into_working();
+}
+
 void AmsEditOverlay::stage_selection_into_working() {
     if (!selection_moved_ || !catalog_) {
         return;
@@ -3723,7 +3729,7 @@ void AmsEditOverlay::handle_save() {
     if (lv_subject_get_int(&mode_subject_) == kModeAssign) {
         stage_assign_form();
     } else {
-        stage_selection_into_working();
+        stage_shown_selection();
         stage_pending_color_into_working();
     }
 
