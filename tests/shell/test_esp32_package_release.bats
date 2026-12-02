@@ -68,6 +68,22 @@ EOF
         fail "storage image not published"
 }
 
+@test "this tree's own release tag packages only a release build" {
+    local tag
+    tag="v$(head -n1 VERSION.txt | tr -d '[:space:]')"
+    PYTHON="$FAKE_PY" FAKE_FACTORY_BYTES=4096 run bash "$SCRIPT" "$tag" "$BUILD" "$OUT"
+    [ "$status" -ne 0 ] || fail "packaged a build with no release marker: $output"
+    [[ "$output" == *"not built as a release"* ]] || fail "$output"
+
+    echo 0 > "$BUILD/helix_release_build"
+    PYTHON="$FAKE_PY" FAKE_FACTORY_BYTES=4096 run bash "$SCRIPT" "$tag" "$BUILD" "$OUT"
+    [ "$status" -ne 0 ] || fail "packaged a dev build as $tag: $output"
+
+    echo 1 > "$BUILD/helix_release_build"
+    PYTHON="$FAKE_PY" FAKE_FACTORY_BYTES=4096 run bash "$SCRIPT" "$tag" "$BUILD" "$OUT"
+    [ "$status" -eq 0 ] || fail "$output"
+}
+
 @test "a build without its token database is refused" {
     rm "$BUILD/helixscreen_esp32.logtok.json"
     PYTHON="$FAKE_PY" FAKE_FACTORY_BYTES=4096 run bash "$SCRIPT" v1.2.3 "$BUILD" "$OUT"

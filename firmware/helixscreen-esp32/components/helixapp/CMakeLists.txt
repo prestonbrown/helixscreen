@@ -124,11 +124,13 @@ idf_build_get_property(helix_version HELIX_VERSION)
 idf_build_get_property(helix_version_major HELIX_VERSION_MAJOR)
 idf_build_get_property(helix_version_minor HELIX_VERSION_MINOR)
 idf_build_get_property(helix_version_patch HELIX_VERSION_PATCH)
+idf_build_get_property(helix_is_release_build HELIX_IS_RELEASE_BUILD)
 target_compile_definitions(${COMPONENT_LIB} PRIVATE
     HELIX_VERSION="${helix_version}"
     HELIX_VERSION_MAJOR=${helix_version_major}
     HELIX_VERSION_MINOR=${helix_version_minor}
     HELIX_VERSION_PATCH=${helix_version_patch}
+    HELIX_IS_RELEASE_BUILD=${helix_is_release_build}
     HELIX_GIT_HASH="esp32"
     INSTALLER_FILENAME="install.sh"
     HELIX_MAX_FONT_TIER=6

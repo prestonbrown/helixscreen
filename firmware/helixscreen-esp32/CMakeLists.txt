@@ -39,7 +39,31 @@ idf_build_set_property(HELIX_VERSION_MAJOR "${CMAKE_MATCH_1}")
 idf_build_set_property(HELIX_VERSION_MINOR "${CMAKE_MATCH_2}")
 idf_build_set_property(HELIX_VERSION_PATCH "${CMAKE_MATCH_3}")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${HELIX_VERSION_FILE}")
+
+# A release build: the release workflow names the tag it packages in HELIX_RELEASE_TAG, the tag
+# is VERSION.txt's, and no tracked file is modified (submodule patches aside). Only a release
+# build fetches its asset image from the mirror (components/helixapp/asset_recovery_esp.h): a
+# dev build's assets are published nowhere. esp32_package_release.sh refuses to package a
+# release whose build did not come out as one.
+set(HELIX_IS_RELEASE_BUILD 0)
+execute_process(
+    COMMAND git -c safe.directory=* status --porcelain --untracked-files=no --ignore-submodules=dirty
+    WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}/../..
+    OUTPUT_VARIABLE HELIX_TREE_CHANGES
+    RESULT_VARIABLE HELIX_GIT_STATUS_RC
+    OUTPUT_STRIP_TRAILING_WHITESPACE)
+if(NOT HELIX_GIT_STATUS_RC EQUAL 0)
+    set(HELIX_TREE_CHANGES "git status failed (${HELIX_GIT_STATUS_RC})")
+endif()
+if("$ENV{HELIX_RELEASE_TAG}" STREQUAL "v${HELIX_VERSION}" AND HELIX_TREE_CHANGES STREQUAL "")
+    set(HELIX_IS_RELEASE_BUILD 1)
+endif()
+message(STATUS "HelixScreen release build: ${HELIX_IS_RELEASE_BUILD} (tag '$ENV{HELIX_RELEASE_TAG}', "
+               "version ${HELIX_VERSION}, tree changes: '${HELIX_TREE_CHANGES}')")
+idf_build_set_property(HELIX_IS_RELEASE_BUILD ${HELIX_IS_RELEASE_BUILD})
 project(helixscreen_esp32)
+# What the packaging step checks: 1 for a release build, 0 otherwise.
+file(WRITE ${CMAKE_BINARY_DIR}/helix_release_build "${HELIX_IS_RELEASE_BUILD}\n")
 
 # The ELF's SHA256 beside the image. A crash prints the first nine hex digits of the
 # flashed ELF's hash ("ELF file SHA256:"), and symbolizing is only exact against that

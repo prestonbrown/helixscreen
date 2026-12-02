@@ -5,9 +5,10 @@
 // image the app was built with (prestonbrown/helixscreen#2221). When it does not (after an
 // update, after a rollback, or after an asset write that never finished) the app boots into a
 // recovery screen instead of the shell: plain LVGL with the built-in font, since nothing on the
-// asset partition can be trusted. The screen joins the saved WiFi network, fetches this
-// version's asset image from the release mirror, checks it against the built-in hash while it
-// streams into the partition, and restarts.
+// asset partition can be trusted. On a release build the screen joins the saved WiFi network,
+// fetches this version's asset image from the release mirror, checks it against the built-in
+// hash while it streams into the partition, and restarts. A dev build's assets are published
+// nowhere, so it only asks for a USB reflash (helix::ota::next_recovery_step).
 
 #include <stdbool.h>
 #include <stdint.h>

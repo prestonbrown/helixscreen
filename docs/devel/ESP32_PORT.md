@@ -177,11 +177,14 @@ Changing `partitions.csv` needs this full USB flash; OTA cannot move partitions.
 one that would reach it.
 
 The app embeds the SHA-256 of the asset image it was built beside (`main/asset_image_id.cmake`) and checks the
-asset partition against it at boot. On a mismatch it does not mount the partition: it shows a recovery screen and
-fetches its own version's asset image from the release mirror. So after a `ui_xml/` or asset edit, re-run stage
-and pack, run `idf.py build` (which records the new hash) and write both with `flash_args`. An asset-only reflash
-(`idf.py -p /dev/ttyUSB0 storage-flash`) leaves the old app's hash in place and boots into recovery, unless
-`sdkconfig.local` sets `CONFIG_HELIX_ASSET_CHECK=n`.
+asset partition against it at boot. On a mismatch it does not mount the partition. A release build (built by the
+release workflow for VERSION.txt's tag from a clean tree; the configure step prints `HelixScreen release build:`)
+shows a recovery screen and fetches its own version's asset image from the release mirror. A dev build never
+fetches or erases anything: it shows "Assets don't match this build: reflash storage over USB". So after a
+`ui_xml/` or asset edit, re-run stage and pack, run `idf.py build` (which records the new hash) and write both with
+`flash_args`. An asset-only reflash (`idf.py -p /dev/ttyUSB0 storage-flash`) leaves the old app's hash in place
+and shows that message, unless `sdkconfig.local` sets `CONFIG_HELIX_ASSET_CHECK=n`. A bench test of the recovery
+fetch builds with `HELIX_RELEASE_TAG=v<VERSION.txt>` in the environment from a clean tree.
 
 Without a dev setup, the same images install from a browser through the helixscreen.org/flash web flasher, or from
 a release zip with esptool; [`../user/guide/install-esp32.md`](../user/guide/install-esp32.md) has both.
@@ -200,6 +203,8 @@ platform-free in `include/system/ota_update.h` with host tests (`[ota_update]`);
 - The asset partition has no twin. The first boot of the new app finds the old assets, shows the recovery screen
   and fetches the asset image its build recorded, writing the partition's header sector last so an interrupted
   write never mounts. The new app is confirmed only once its assets mount; after three failed fetches it rolls back.
+  A confirmed app keeps retrying network failures with backoff, and stops with "Reflash over USB" after three
+  complete downloads that hash wrong, since the published image itself is then wrong.
 - The serial console's `ota stable|beta|dev` starts an update. It is refused during a print.
 
 ## Serial console

@@ -42,6 +42,14 @@ PARTITIONS="$BUILD_DIR/../partitions.csv"
 python3 -c 'import json, sys; sys.exit(0 if json.load(open(sys.argv[1])).get("tokens") else 1)' \
     "$BUILD_DIR/helixscreen_esp32.logtok.json" ||
     { echo "error: $BUILD_DIR/helixscreen_esp32.logtok.json has no tokens (built with CONFIG_HELIX_LOG_TOKENIZE off?)" >&2; exit 1; }
+# A release's image must be a release build, or a board on it that loses its assets would never
+# fetch them. A tag other than VERSION.txt's (a dry run's) is no release of this tree.
+VERSION_FILE="$(cd "$(dirname "$0")/.." && pwd)/VERSION.txt"
+if [ -f "$VERSION_FILE" ] && [ "$TAG" = "v$(head -n1 "$VERSION_FILE" | tr -d '[:space:]')" ] &&
+    [ "$(cat "$BUILD_DIR/helix_release_build" 2>/dev/null)" != 1 ]; then
+    echo "error: $TAG is this tree's version but $BUILD_DIR was not built as a release (helix_release_build)" >&2
+    exit 1
+fi
 mkdir -p "$OUT_DIR"
 OUT_DIR="$(cd "$OUT_DIR" && pwd)"
 

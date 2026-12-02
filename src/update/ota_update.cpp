@@ -271,16 +271,34 @@ bool HeaderLastWriter::activate(std::string&) {
     return true;
 }
 
-RecoveryStep next_recovery_step(bool image_pending_verify, int failures) {
+void note_recovery_failure(RecoveryHistory& history, ApplyResult result) {
+    ++history.failures;
+    if (result == ApplyResult::HashMismatch)
+        ++history.hash_failures;
+}
+
+RecoveryStep next_recovery_step(bool release_build, bool image_pending_verify,
+                                const RecoveryHistory& history) {
     RecoveryStep step;
-    if (image_pending_verify && failures >= kPendingImageAssetAttempts) {
-        step.roll_back = true;
+    if (!release_build) {
+        step.action =
+            image_pending_verify ? RecoveryAction::RollBack : RecoveryAction::ReflashOverUsb;
         return step;
     }
+    if (image_pending_verify && history.failures >= kPendingImageAssetAttempts) {
+        step.action = RecoveryAction::RollBack;
+        return step;
+    }
+    if (!image_pending_verify && history.hash_failures >= kAssetHashFailureLimit) {
+        step.action = RecoveryAction::ReflashOverUsb;
+        return step;
+    }
+    if (history.failures == 0)
+        return step;
     constexpr std::uint32_t kFirstRetryMs = 10'000;
     constexpr std::uint32_t kLongestRetryMs = 300'000;
     std::uint32_t delay = kFirstRetryMs;
-    for (int i = 1; i < failures && delay < kLongestRetryMs; ++i)
+    for (int i = 1; i < history.failures && delay < kLongestRetryMs; ++i)
         delay *= 2;
     step.retry_after_ms = std::min(delay, kLongestRetryMs);
     return step;

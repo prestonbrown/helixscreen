@@ -178,15 +178,41 @@ class HeaderLastWriter final : public SlotWriter {
 /// gives up and rolls back to the previous slot.
 inline constexpr int kPendingImageAssetAttempts = 3;
 
+/// How many complete downloads that hash wrong a confirmed release build takes before it stops.
+/// A hash that fails every time means the published asset image is wrong, and erasing the
+/// partition again for it only wears the flash.
+inline constexpr int kAssetHashFailureLimit = 3;
+
+/// The failed asset fetches so far.
+struct RecoveryHistory {
+    int failures = 0;      ///< every failed attempt, the network's included
+    int hash_failures = 0; ///< complete downloads that did not hash to the built-in sha256
+};
+
+/// Counts the failed attempt that ended in @p result.
+void note_recovery_failure(RecoveryHistory& history, ApplyResult result);
+
+enum class RecoveryAction {
+    Fetch,          ///< fetch the asset image after retry_after_ms
+    RollBack,       ///< mark this pending image invalid and boot the previous slot
+    ReflashOverUsb, ///< stop; only a USB flash brings the right assets
+};
+
 struct RecoveryStep {
-    bool roll_back = false;
+    RecoveryAction action = RecoveryAction::Fetch;
     std::uint32_t retry_after_ms = 0;
 };
 
-/// What follows the @p failures th failed fetch of the assets an app was built with. An image
-/// still pending its first-boot confirmation rolls back after kPendingImageAssetAttempts; a
-/// confirmed one has no slot to go back to and keeps retrying, backing off from 10 s to 5 min.
-RecoveryStep next_recovery_step(bool image_pending_verify, int failures);
+/// What an app whose asset partition does not hold its built-in image does next, after
+/// @p history. Only a @p release_build fetches: its version names a published asset image,
+/// where a dev build's assets are published nowhere, so a dev build never fetches or erases:
+/// a pending one rolls back at once (its predecessor's assets are untouched), a confirmed one
+/// asks for a USB reflash. A release build fetches at once, then backs off from 10 s to 5 min.
+/// A pending one rolls back after kPendingImageAssetAttempts failures of any kind; a confirmed
+/// one, with no slot to go back to, asks for a USB reflash after kAssetHashFailureLimit
+/// downloads that hashed wrong and otherwise keeps retrying.
+RecoveryStep next_recovery_step(bool release_build, bool image_pending_verify,
+                                const RecoveryHistory& history);
 
 const char* describe(Verdict v);
 const char* describe(ApplyResult r);

@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <initializer_list>
 #include <string>
 #include <vector>
 
@@ -459,16 +460,58 @@ TEST_CASE("Asset write: an image larger than the partition erases nothing", "[ot
     CHECK(part.mem[0] == 0x5a);
 }
 
-TEST_CASE("Asset recovery: a pending image rolls back after its attempts, a confirmed one waits",
-          "[ota_update]") {
-    for (int failures = 1; failures < kPendingImageAssetAttempts; ++failures) {
-        INFO(failures);
-        CHECK_FALSE(next_recovery_step(true, failures).roll_back);
-    }
-    CHECK(next_recovery_step(true, kPendingImageAssetAttempts).roll_back);
+namespace {
 
-    CHECK_FALSE(next_recovery_step(false, 50).roll_back);
-    CHECK(next_recovery_step(false, 1).retry_after_ms == 10'000);
-    CHECK(next_recovery_step(false, 2).retry_after_ms == 20'000);
-    CHECK(next_recovery_step(false, 50).retry_after_ms == 300'000);
+RecoveryHistory history_of(std::initializer_list<ApplyResult> results) {
+    RecoveryHistory history;
+    for (const ApplyResult r : results)
+        note_recovery_failure(history, r);
+    return history;
+}
+
+} // namespace
+
+TEST_CASE("Asset recovery: a dev build never fetches", "[ota_update]") {
+    // A dev build's version names no published asset image.
+    CHECK(next_recovery_step(false, false, {}).action == RecoveryAction::ReflashOverUsb);
+    // A pending one returns to its predecessor, whose assets nothing has touched.
+    CHECK(next_recovery_step(false, true, {}).action == RecoveryAction::RollBack);
+    // A release build fetches at once.
+    const RecoveryStep first = next_recovery_step(true, false, {});
+    CHECK(first.action == RecoveryAction::Fetch);
+    CHECK(first.retry_after_ms == 0);
+}
+
+TEST_CASE("Asset recovery: a pending release image rolls back after its attempts", "[ota_update]") {
+    RecoveryHistory history;
+    for (int i = 1; i < kPendingImageAssetAttempts; ++i) {
+        note_recovery_failure(history, ApplyResult::OpenFailed);
+        CHECK(next_recovery_step(true, true, history).action == RecoveryAction::Fetch);
+    }
+    note_recovery_failure(history, ApplyResult::HashMismatch);
+    CHECK(next_recovery_step(true, true, history).action == RecoveryAction::RollBack);
+}
+
+TEST_CASE("Asset recovery: a confirmed release image stops on hashes that keep failing, not on "
+          "the network",
+          "[ota_update]") {
+    const RecoveryHistory network =
+        history_of({ApplyResult::OpenFailed, ApplyResult::ReadFailed, ApplyResult::Truncated,
+                    ApplyResult::OpenFailed, ApplyResult::OpenFailed, ApplyResult::OpenFailed});
+    const RecoveryStep waiting = next_recovery_step(true, false, network);
+    CHECK(waiting.action == RecoveryAction::Fetch);
+    CHECK(waiting.retry_after_ms == 300'000);
+    CHECK(next_recovery_step(true, false, history_of({ApplyResult::ReadFailed})).retry_after_ms ==
+          10'000);
+    CHECK(next_recovery_step(true, false,
+                             history_of({ApplyResult::ReadFailed, ApplyResult::ReadFailed}))
+              .retry_after_ms == 20'000);
+
+    const RecoveryHistory bad_image =
+        history_of({ApplyResult::HashMismatch, ApplyResult::OpenFailed, ApplyResult::HashMismatch});
+    CHECK(next_recovery_step(true, false, bad_image).action == RecoveryAction::Fetch);
+    const RecoveryHistory third =
+        history_of({ApplyResult::HashMismatch, ApplyResult::OpenFailed, ApplyResult::HashMismatch,
+                    ApplyResult::HashMismatch});
+    CHECK(next_recovery_step(true, false, third).action == RecoveryAction::ReflashOverUsb);
 }

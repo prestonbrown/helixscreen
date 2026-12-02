@@ -46,7 +46,19 @@ constexpr std::size_t kWorkerStackBytes = 12 * 1024;
 constexpr int kWifiJoinWaitMs = 30000;
 constexpr EventBits_t kGotIpBit = BIT0;
 
-enum class Phase : int { Joining, NoNetworkSaved, Downloading, Waiting, Restarting };
+enum class Phase : int {
+    Joining,
+    NoNetworkSaved,
+    Downloading,
+    Waiting,
+    Restarting,
+    DevBuild,      ///< a dev build's assets are published nowhere
+    BadAssetImage, ///< the published image keeps hashing wrong
+};
+
+// Only a release build's version names a published asset image (HELIX_IS_RELEASE_BUILD, set by
+// the top-level CMakeLists.txt from the release workflow's tag).
+constexpr bool kReleaseBuild = HELIX_IS_RELEASE_BUILD != 0;
 
 std::string s_sha256;
 uint32_t s_size = 0;
@@ -126,8 +138,8 @@ bool running_image_pending_verify() {
            state == ESP_OTA_IMG_PENDING_VERIFY;
 }
 
-// One fetch of the asset image into the partition. True when it is there and verified.
-bool fetch_assets(const esp_partition_t* partition, std::uint8_t* buf) {
+// One fetch of the asset image into the partition: Activated when it is there and verified.
+ApplyResult fetch_assets(const esp_partition_t* partition, std::uint8_t* buf) {
     const std::string version = HELIX_VERSION;
     Release release;
     release.tag = "v" + version;
@@ -146,42 +158,66 @@ bool fetch_assets(const esp_partition_t* partition, std::uint8_t* buf) {
     std::string error;
     const ApplyResult result =
         apply_image(image, url, source, writer, buf, kChunkBytes, progress, nullptr, error);
-    if (result != ApplyResult::Activated) {
+    if (result != ApplyResult::Activated)
         spdlog::error("[Assets] {}: {}: {}", url, describe(result), error);
-        return false;
-    }
-    return true;
+    return result;
+}
+
+[[noreturn]] void roll_back(const RecoveryHistory& history) {
+    spdlog::error("[Assets] no matching assets after {} tries; rolling back to the previous app",
+                  history.failures);
+    esp_ota_mark_app_invalid_rollback_and_reboot();
+    // Returns only when there is no previous slot to boot.
+    s_phase.store(static_cast<int>(Phase::BadAssetImage));
+    for (;;)
+        vTaskDelay(portMAX_DELAY);
 }
 
 void* recovery_main(void*) {
+    const bool pending = running_image_pending_verify();
+    RecoveryHistory history;
+    RecoveryStep step = next_recovery_step(kReleaseBuild, pending, history);
+    if (step.action == RecoveryAction::RollBack)
+        roll_back(history);
+    if (step.action == RecoveryAction::ReflashOverUsb) {
+        spdlog::error("[Assets] the asset partition does not hold this dev build's assets; "
+                      "nothing is fetched or erased");
+        s_phase.store(static_cast<int>(Phase::DevBuild));
+        return nullptr;
+    }
+
     const esp_partition_t* partition = storage_partition();
     auto* buf = static_cast<std::uint8_t*>(
         heap_caps_malloc(kChunkBytes, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
-    const bool pending = running_image_pending_verify();
-    if (!partition || !buf) {
+    if (!partition || !buf)
         spdlog::error("[Assets] no storage partition or no chunk buffer");
-    }
     const bool joined = partition && buf && join_saved_network();
     if (!joined && partition && buf)
         s_phase.store(static_cast<int>(Phase::NoNetworkSaved));
 
-    for (int failures = 1;; ++failures) {
-        if (joined && xEventGroupWaitBits(s_net_events, kGotIpBit, pdFALSE, pdTRUE,
-                                          pdMS_TO_TICKS(kWifiJoinWaitMs)) &
-                          kGotIpBit) {
-            if (fetch_assets(partition, buf)) {
+    for (;;) {
+        ApplyResult result = ApplyResult::OpenFailed;
+        if (joined && (xEventGroupWaitBits(s_net_events, kGotIpBit, pdFALSE, pdTRUE,
+                                           pdMS_TO_TICKS(kWifiJoinWaitMs)) &
+                       kGotIpBit)) {
+            result = fetch_assets(partition, buf);
+            if (result == ApplyResult::Activated) {
                 s_phase.store(static_cast<int>(Phase::Restarting));
                 spdlog::info("[Assets] asset image verified; restarting");
                 vTaskDelay(pdMS_TO_TICKS(500));
                 esp_restart();
             }
         }
-        const RecoveryStep step = next_recovery_step(pending, failures);
-        if (step.roll_back) {
-            spdlog::error("[Assets] no matching assets after {} tries; rolling back to the "
-                          "previous app",
-                          failures);
-            esp_ota_mark_app_invalid_rollback_and_reboot();
+        note_recovery_failure(history, result);
+        step = next_recovery_step(kReleaseBuild, pending, history);
+        if (step.action == RecoveryAction::RollBack)
+            roll_back(history);
+        if (step.action == RecoveryAction::ReflashOverUsb) {
+            spdlog::error("[Assets] the published asset image hashed wrong {} times; stopping",
+                          history.hash_failures);
+            s_phase.store(static_cast<int>(Phase::BadAssetImage));
+            heap_caps_free(buf);
+            return nullptr;
         }
         if (joined) {
             s_retry_s.store(static_cast<int>(step.retry_after_ms / 1000));
@@ -189,7 +225,6 @@ void* recovery_main(void*) {
         }
         vTaskDelay(pdMS_TO_TICKS(step.retry_after_ms));
     }
-    return nullptr;
 }
 
 lv_obj_t* s_label = nullptr;
@@ -288,6 +323,15 @@ extern "C" void asset_recovery_tick(void) {
         break;
     case Phase::Restarting:
         std::snprintf(text, sizeof(text), "Display files installed. Restarting...");
+        break;
+    case Phase::DevBuild:
+        std::snprintf(text, sizeof(text),
+                      "Assets don't match this build:\nreflash storage over USB.");
+        break;
+    case Phase::BadAssetImage:
+        std::snprintf(text, sizeof(text),
+                      "The display files for v%s could not be verified.\nReflash over USB.",
+                      HELIX_VERSION);
         break;
     }
     lv_label_set_text(s_label, text);

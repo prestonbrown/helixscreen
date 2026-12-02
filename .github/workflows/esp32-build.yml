@@ -115,8 +115,11 @@ jobs:
           # the missing-image guard, AFTER populating managed_components/), stage
           # + pack the frogfs image, then build for real. Runs inside the action's
           # container (cwd = path).
+          # HELIX_RELEASE_TAG makes a release's build a release build (the top-level
+          # CMakeLists.txt), the only kind that fetches its assets over the air.
           command: |
             set -e
+            export HELIX_RELEASE_TAG='${{ inputs.release_tag }}'
             export CCACHE_DIR=/app/${{ github.repository }}/.ccache-esp32
             ccache -z
             idf.py reconfigure || true
