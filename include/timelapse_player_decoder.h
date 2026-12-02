@@ -84,7 +84,7 @@ class PlayerDecoder {
     void run();
     /// Decode one run of @p source from @p start_s; false when it ended on its own.
     bool decode_from(FrameSource& source, double start_s, double fps, FrameSize out,
-                     uint64_t generation, bool& got_frame);
+                     uint64_t generation, bool& got_frame, bool& failed);
     /// Wait while paused; true when the run should stop reading (stop or seek).
     bool wait_while_paused(std::unique_lock<std::mutex>& lock);
 

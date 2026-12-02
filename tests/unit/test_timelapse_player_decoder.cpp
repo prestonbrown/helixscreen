@@ -39,6 +39,7 @@ struct SourceLog {
     bool open_now = false;
     int frames_per_run = -1; ///< -1: endless
     bool fail_open = false;
+    bool fail_at_end = false; ///< the run ends in Failed instead of End
 
     size_t closes() {
         std::lock_guard<std::mutex> lock(mutex);
@@ -53,9 +54,9 @@ struct SourceLog {
 class FakeSource : public FrameSource {
   public:
     explicit FakeSource(std::shared_ptr<SourceLog> log) : log_(std::move(log)) {}
-    ~FakeSource() override {
-        close(true);
-    }
+    // Destruction closes nothing in the log: only the decoder's own close()
+    // calls count, so the cases see whether it closed each run.
+    ~FakeSource() override = default;
     bool open(double start_s, FrameSize out, RawPixelFormat format) override {
         std::lock_guard<std::mutex> lock(log_->mutex);
         log_->opens.push_back(start_s);
@@ -64,12 +65,13 @@ class FakeSource : public FrameSource {
         }
         log_->open_now = true;
         left_ = log_->frames_per_run;
+        fail_at_end_ = log_->fail_at_end;
         bytes_ = frame_bytes(out, format);
         return true;
     }
     FrameRead next_frame(std::vector<uint8_t>& dst, int) override {
         if (left_ == 0) {
-            return FrameRead::End;
+            return fail_at_end_ ? FrameRead::Failed : FrameRead::End;
         }
         if (left_ > 0) {
             --left_;
@@ -88,6 +90,7 @@ class FakeSource : public FrameSource {
   private:
     std::shared_ptr<SourceLog> log_;
     int left_ = 0;
+    bool fail_at_end_ = false;
     size_t bytes_ = 0;
 };
 
@@ -187,6 +190,17 @@ TEST_CASE("Decoder: a stream that ends reports it, and a seek replays it",
     h.decoder.seek(0.0);
     REQUIRE(wait_for([&] { return h.ends.load() == 2; }));
     CHECK(h.published() == 6);
+}
+
+TEST_CASE("Decoder: a decoder error after frames reports a failure, not an end",
+          "[timelapse][player][decoder]") {
+    Harness h;
+    h.source->frames_per_run = 3;
+    h.source->fail_at_end = true;
+    REQUIRE(h.decoder.start(h.config(), h.events()));
+    REQUIRE(wait_for([&] { return h.ends.load() == 1; }));
+    CHECK(h.published() == 3);
+    CHECK(h.failed.load());
 }
 
 TEST_CASE("Decoder: a video it cannot probe fails without opening the source",

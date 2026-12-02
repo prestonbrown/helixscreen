@@ -85,7 +85,8 @@ bool player_backend_available() {
     return ffmpeg_on_path();
 }
 
-std::unique_ptr<FrameSource> make_frame_source(const std::string& path) {
+std::unique_ptr<FrameSource> make_frame_source(const std::string& path,
+                                               const std::atomic<bool>& /*cancel*/) {
     return std::make_unique<FfmpegFrameSource>(path);
 }
 

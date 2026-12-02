@@ -612,3 +612,23 @@ TEST_CASE("timelapse: a pause between reads is not a stall", "[timelapse][player
     // Reading time on both sides of the pause still adds up: 1 s + 4.5 s.
     CHECK(watch.stalled(165.5));
 }
+
+TEST_CASE("timelapse: a decoder check keeps a yes and asks a no again later",
+          "[timelapse][player]") {
+    SettledCheck check(30.0);
+    int asked = 0;
+    bool answer = false;
+    auto probe = [&] {
+        ++asked;
+        return answer;
+    };
+    CHECK_FALSE(check.get(100.0, probe));
+    CHECK_FALSE(check.get(110.0, probe));
+    CHECK(asked == 1);
+    answer = true;
+    CHECK(check.get(130.0, probe));
+    CHECK(asked == 2);
+    answer = false;
+    CHECK(check.get(500.0, probe));
+    CHECK(asked == 2);
+}

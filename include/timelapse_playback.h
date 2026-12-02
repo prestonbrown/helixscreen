@@ -155,6 +155,34 @@ struct PaceDecision {
 [[nodiscard]] double monotonic_seconds();
 
 /**
+ * @brief A yes that is kept and a no that is asked again later
+ *
+ * Whether the device has a decoder costs a codec creation to find out. A yes
+ * holds for the process; a no (the codec was busy, or memory was short) is
+ * asked again once @p retry_s has passed, and answered from the last result
+ * until then. Main thread only.
+ */
+class SettledCheck {
+  public:
+    explicit SettledCheck(double retry_s) : retry_s_(retry_s) {}
+
+    template <typename Probe> bool get(double now_s, Probe&& probe) {
+        if (!yes_ && (!asked_ || now_s - asked_at_s_ >= retry_s_)) {
+            asked_ = true;
+            asked_at_s_ = now_s;
+            yes_ = probe();
+        }
+        return yes_;
+    }
+
+  private:
+    double retry_s_;
+    bool yes_ = false;
+    bool asked_ = false;
+    double asked_at_s_ = 0.0;
+};
+
+/**
  * @brief Tells a stuck decoder from a paused player
  *
  * A frame source reads only while the player asks for frames; a paused player

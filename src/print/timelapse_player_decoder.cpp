@@ -115,7 +115,7 @@ void PlayerDecoder::run() {
     }
 
     std::unique_ptr<FrameSource> source =
-        config_.make_source ? config_.make_source() : make_frame_source(config_.path);
+        config_.make_source ? config_.make_source() : make_frame_source(config_.path, stop_);
     if (!source) {
         spdlog::warn("[TimelapsePlayer] No decoder on this host for {}", config_.path);
         if (events_.on_end) {
@@ -129,7 +129,9 @@ void PlayerDecoder::run() {
     uint64_t run_generation = generation_.load();
     while (!stop_.load()) {
         bool got_frame = false;
-        const bool interrupted = decode_from(*source, start_s, fps, out, run_generation, got_frame);
+        bool failed = false;
+        const bool interrupted =
+            decode_from(*source, start_s, fps, out, run_generation, got_frame, failed);
         ever_decoded = ever_decoded || got_frame;
         if (stop_.load()) {
             break;
@@ -139,7 +141,7 @@ void PlayerDecoder::run() {
         if (!interrupted && !seek_to_) {
             lock.unlock();
             if (events_.on_end) {
-                events_.on_end(!ever_decoded, run_generation);
+                events_.on_end(failed || !ever_decoded, run_generation);
             }
             lock.lock();
             // Ended: hold the last frame until a replay (a seek) or stop.
@@ -156,10 +158,11 @@ void PlayerDecoder::run() {
 }
 
 bool PlayerDecoder::decode_from(FrameSource& source, double start_s, double fps, FrameSize out,
-                                uint64_t generation, bool& got_frame) {
+                                uint64_t generation, bool& got_frame, bool& failed) {
     if (!source.open(start_s, out, config_.format)) {
         spdlog::warn("[TimelapsePlayer] Could not start decoding {} at {:.1f}s", config_.path,
                      start_s);
+        failed = true;
         return false;
     }
 
@@ -199,7 +202,8 @@ bool PlayerDecoder::decode_from(FrameSource& source, double start_s, double fps,
         if (read == FrameRead::Timeout) {
             continue;
         }
-        if (read == FrameRead::End) {
+        if (read == FrameRead::End || read == FrameRead::Failed) {
+            failed = read == FrameRead::Failed;
             break;
         }
 

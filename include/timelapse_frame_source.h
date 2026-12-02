@@ -29,7 +29,8 @@ namespace helix::timelapse {
 enum class FrameRead {
     Frame,   ///< a whole frame is in the caller's buffer
     Timeout, ///< no whole frame within the wait; ask again
-    End,     ///< the run is over: the video ended, or the decoder failed
+    End,     ///< the video ended
+    Failed,  ///< the decoder stopped on an error; the run is over
 };
 
 /**
@@ -64,7 +65,10 @@ class FrameSource {
 [[nodiscard]] bool player_backend_available();
 
 /// A source that decodes @p path, or null when this host has no backend.
-[[nodiscard]] std::unique_ptr<FrameSource> make_frame_source(const std::string& path);
+/// @p cancel, set while open() is still starting a decoder, makes it give up
+/// between attempts; it must outlive the source.
+[[nodiscard]] std::unique_ptr<FrameSource> make_frame_source(const std::string& path,
+                                                             const std::atomic<bool>& cancel);
 
 /// The video's size, rate and duration. BLOCKING; ends early once @p cancel
 /// turns true.

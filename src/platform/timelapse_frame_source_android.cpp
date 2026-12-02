@@ -61,6 +61,7 @@ constexpr const char* kKeyCropLeft = "crop-left";
 constexpr const char* kKeyCropTop = "crop-top";
 constexpr const char* kKeyCropRight = "crop-right";
 constexpr const char* kKeyCropBottom = "crop-bottom";
+constexpr const char* kKeyImageData = "image-data";
 
 // CodecCapabilities.COLOR_FormatYUV420Flexible: the decoder picks a 4:2:0
 // layout and names it in its output format.
@@ -236,7 +237,8 @@ bool decoder_exists(const char* mime) {
 
 class MediaCodecFrameSource : public FrameSource {
   public:
-    explicit MediaCodecFrameSource(std::string path) : path_(std::move(path)) {}
+    MediaCodecFrameSource(std::string path, const std::atomic<bool>& cancel)
+        : path_(std::move(path)), cancel_(cancel) {}
     ~MediaCodecFrameSource() override {
         close(true);
     }
@@ -264,6 +266,8 @@ class MediaCodecFrameSource : public FrameSource {
 
     /// Convert the reader's next image into @p dst; false when none is waiting.
     bool take_image(std::vector<uint8_t>& dst, bool& converted);
+    /// The reader this run started with gave an image: later opens start with it.
+    void remember_proven_reader();
     void update_matrix(AMediaFormat* format);
 
     std::string path_;
@@ -292,6 +296,9 @@ class MediaCodecFrameSource : public FrameSource {
     bool in_flight_ = false; ///< a frame was rendered and its image has not arrived
     Clock::time_point in_flight_since_;
     StallWatch stall_{kStallAfterS};
+    const std::atomic<bool>& cancel_;
+    /// A reader start not yet remembered: it counts once an image has come out.
+    std::optional<ReaderTry> unproven_reader_;
     size_t frames_ = 0;
 };
 
@@ -429,6 +436,7 @@ void MediaCodecFrameSource::release_decoder() {
 }
 
 bool MediaCodecFrameSource::start_decoder(int32_t width, int32_t height) {
+    unproven_reader_.reset();
     if (const auto known = start_cache().find(demux_.mime)) {
         const bool started = known->output == Output::Buffers
                                  ? start_with_buffers()
@@ -441,14 +449,18 @@ bool MediaCodecFrameSource::start_decoder(int32_t width, int32_t height) {
         release_decoder();
     }
     for (const ReaderTry& how : reader_tries()) {
+        // Each try creates a codec; a closing player stops waiting between them.
+        if (cancel_.load()) {
+            return false;
+        }
         if (start_with_reader(width, height, how)) {
-            start_cache().remember(demux_.mime, {Output::Surface, how});
-            spdlog::info("[TimelapsePlayer] {} decoding into an image reader ({} images, usage "
-                         "{:#x})",
-                         demux_.mime, how.images, how.usage);
+            unproven_reader_ = how;
             return true;
         }
         release_decoder();
+    }
+    if (cancel_.load()) {
+        return false;
     }
     if (start_with_buffers()) {
         start_cache().remember(demux_.mime, {Output::Buffers, {}});
@@ -471,6 +483,15 @@ void MediaCodecFrameSource::read_buffer_layout(AMediaFormat* format) {
     layout_.crop_top = format_int(format, kKeyCropTop, -1);
     layout_.crop_right = format_int(format, kKeyCropRight, -1);
     layout_.crop_bottom = format_int(format, kKeyCropBottom, -1);
+    void* image_data = nullptr;
+    size_t image_data_size = 0;
+    if (AMediaFormat_getBuffer(format, kKeyImageData, &image_data, &image_data_size) &&
+        image_data) {
+        const auto* bytes = static_cast<const uint8_t*>(image_data);
+        layout_.image_data.assign(bytes, bytes + image_data_size);
+    } else {
+        layout_.image_data.clear();
+    }
     spdlog::debug("[TimelapsePlayer] Output buffers: color format {:#x}, {}x{}, stride {}, "
                   "slice {}, crop {},{}-{},{}",
                   layout_.color_format, layout_.width, layout_.height, layout_.stride,
@@ -486,8 +507,13 @@ void MediaCodecFrameSource::feed_input() {
         }
         size_t capacity = 0;
         uint8_t* buf = AMediaCodec_getInputBuffer(codec_, static_cast<size_t>(idx), &capacity);
-        const ssize_t n =
-            buf ? AMediaExtractor_readSampleData(demux_.extractor, buf, capacity) : -1;
+        if (!buf) {
+            spdlog::warn("[TimelapsePlayer] {} decoder gave no input buffer for {}", demux_.mime,
+                         path_);
+            frame_failed_ = true;
+            return;
+        }
+        const ssize_t n = AMediaExtractor_readSampleData(demux_.extractor, buf, capacity);
         if (n < 0) {
             AMediaCodec_queueInputBuffer(codec_, static_cast<size_t>(idx), 0, 0, 0,
                                          AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM);
@@ -581,12 +607,29 @@ bool MediaCodecFrameSource::drain_output(int64_t wait_us, std::vector<uint8_t>& 
     return converted;
 }
 
+void MediaCodecFrameSource::remember_proven_reader() {
+    if (!unproven_reader_) {
+        return;
+    }
+    const ReaderTry how = *unproven_reader_;
+    unproven_reader_.reset();
+    start_cache().remember(demux_.mime, {Output::Surface, how});
+    spdlog::info("[TimelapsePlayer] {} decoding into an image reader ({} images, usage {:#x})",
+                 demux_.mime, how.images, how.usage);
+}
+
 bool MediaCodecFrameSource::take_image(std::vector<uint8_t>& dst, bool& converted) {
     if (!reader_) {
         return false;
     }
     AImage* image = nullptr;
     if (AImageReader_acquireNextImage(reader_, &image) != AMEDIA_OK || !image) {
+        // A ready image that cannot be had is spent, or the wait below would
+        // return at once on every pass.
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (images_ready_ > 0) {
+            --images_ready_;
+        }
         return false;
     }
     {
@@ -641,13 +684,17 @@ FrameRead MediaCodecFrameSource::next_frame(std::vector<uint8_t>& dst, int timeo
         bool converted = false;
         if (take_image(dst, converted)) {
             if (!converted) {
-                return FrameRead::End;
+                return FrameRead::Failed;
             }
+            remember_proven_reader();
             ++frames_;
             return FrameRead::Frame;
         }
-        if (frame_failed_ || (output_eos_ && !in_flight_)) {
-            if (!frame_failed_ && frames_ == 0) {
+        if (frame_failed_) {
+            return FrameRead::Failed;
+        }
+        if (output_eos_ && !in_flight_) {
+            if (frames_ == 0) {
                 spdlog::warn("[TimelapsePlayer] {} decoder ended after {} output buffers ({} "
                              "empty) without a frame to show from {}",
                              demux_.mime, outputs_, empty_outputs_, path_);
@@ -662,7 +709,7 @@ FrameRead MediaCodecFrameSource::next_frame(std::vector<uint8_t>& dst, int timeo
         }
         if (stall_.stalled(monotonic_seconds())) {
             spdlog::warn("[TimelapsePlayer] Decoder stalled on {}", path_);
-            return FrameRead::End;
+            return FrameRead::Failed;
         }
         if (now >= deadline) {
             return FrameRead::Timeout;
@@ -699,13 +746,15 @@ void MediaCodecFrameSource::close(bool interrupted) {
 // --- The backend ---
 
 bool player_backend_available() {
-    // The decoders a device has never change while the app runs.
-    static const bool available = decoder_exists("video/avc");
-    return available;
+    // A decoder found stays found; one that would not start is asked about
+    // again after a while, since a busy codec or low memory pass.
+    static SettledCheck available(30.0);
+    return available.get(monotonic_seconds(), [] { return decoder_exists("video/avc"); });
 }
 
-std::unique_ptr<FrameSource> make_frame_source(const std::string& path) {
-    return std::make_unique<MediaCodecFrameSource>(path);
+std::unique_ptr<FrameSource> make_frame_source(const std::string& path,
+                                               const std::atomic<bool>& cancel) {
+    return std::make_unique<MediaCodecFrameSource>(path, cancel);
 }
 
 std::optional<VideoInfo> probe_video(const std::string& path, const std::atomic<bool>& cancel) {
