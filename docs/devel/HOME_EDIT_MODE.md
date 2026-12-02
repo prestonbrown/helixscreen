@@ -149,30 +149,33 @@ a hot reload with the catalog open closes it.
 A press in a session becomes a selection, a grab or a swipe. The rules keep a packed grid
 swipeable: a swipe that starts on a widget must still flip the page.
 
-- **A press on a widget arms; its speed decides swipe or grab.** The gesture's first PRESSING
+- **A press on a widget arms; its lift decides swipe or grab.** The gesture's first PRESSING
   cycle, which LVGL dispatches in the same read as the PRESSED, picks the press's target
   (`press_target_at`): the selected widget when the press is inside it or its edge grab band,
   else the widget under the finger. A press on a target arms (`press_armed_`, `press_target_`),
   which holds the page swipe off (see below). A press on empty grid deselects on that cycle and
-  never arms. When the travel passes `kDragThresholdPx`, `classify_press_motion()`
-  (`include/grid_edit_press_motion.h`) decides from the pointer samples since the press: a
-  **swipe** when the average speed since the press, or the speed over the last
-  `kSwipeRecentWindowMs`, reaches `kSwipeMinSpeedMmPerS` (120 mm/s, at LVGL's display DPI: the
-  160 DPI reference scaled by the UI scale); otherwise a **grab**. A grab selects the target if it was
-  not selected and starts a drag, or a resize when the press landed in a resizable widget's edge
-  band (`press_starts_resize`); a fixed-size widget drags from its edge. The rule is the same for
-  a selected and an unselected target. A press that lifts before the threshold is a tap: its
-  CLICKED selects the widget under it.
-- **A swipe hands the gesture back in the same read.** The armed press keeps
-  `owns_gesture()` true, so `HomePanel::apply_edit_swipe_policy()` clears the carousel's
-  SCROLLABLE flag from the first PRESSING on. LVGL runs the scroll handler after the PRESSING
-  event returns (`indev_proc_press()` in `lib/lvgl/src/indev/lv_indev.c`), and while nothing is
-  scrollable it keeps adding the travel to the indev's `scroll_sum`. A swipe verdict disarms and
-  notifies inside that PRESSING, so the scroll handler in the same read finds the carousel
-  scrollable again with `scroll_sum` already past the scroll limit, adopts it and scrolls by that
-  read's travel. The page trails the finger by the sub-threshold travel of earlier reads, at most
-  `kDragThresholdPx`, much as LVGL's own scroll limit drops its first 10 px; no frame jumps. The
-  swiped gesture is inert from then on, so a later hold cannot select or grab.
+  never arms. A flick and a drag both rest on the tile and then cross `kDragThresholdPx` in a
+  single touch read, so the crossing decides nothing: past it the press stays armed and pending
+  (`press_pending_`), and `decide_press_motion()` (`include/grid_edit_press_motion.h`) answers on
+  every read, at the release, and from a one-shot timer for a finger that rests and sends no
+  read. The window opens at the last sample within `kPressStillRadiusMm` of the press. A
+  **swipe** is a lift within `kFlickLiftWindowMs` (150 ms) of it whose motion ran at least
+  `kFlickMinSpeedMmPerS` (30 mm/s, at LVGL's display DPI: the 160 DPI reference scaled by the UI
+  scale). A finger still down when the window closes, a hold while it is open, or a lift that
+  crept is a **grab**. A grab selects the target if it was not selected and starts a drag under
+  the finger (the drag keeps the press point under it, so the travel before the grab is caught
+  up), or a resize when the press landed in a resizable widget's edge band
+  (`press_starts_resize`); a fixed-size widget drags from its edge. The rule is the same for a
+  selected and an unselected target. A press that lifts before the threshold is a tap: its
+  CLICKED selects the widget under it. Each decision logs one INFO line, `Press motion SWIPE|GRAB`,
+  with the rule's inputs and the press's samples: the evidence the constants are tuned from.
+- **A swipe turns the page at the lift.** The armed press keeps `owns_gesture()` true, so
+  `HomePanel::apply_edit_swipe_policy()` clears the carousel's SCROLLABLE flag from the first
+  PRESSING to the lift, and the page does not follow the finger. LVGL throws only a scroll it
+  adopted while the finger was down (`indev_proc_release()` in `lib/lvgl/src/indev/lv_indev.c`),
+  so the swipe turns the page itself: one page against a mostly sideways flick, through the
+  owner's animated page change, which clamps at the first and last page. A mostly vertical flick
+  turns nothing. The swiped gesture is inert until its release clears it.
 - **A hold raises the tile callout and arms a grab.** LONG_PRESSED in a session
   (`src/ui/home/grid_edit_mode.cpp#handle_long_press`) selects the armed press's target, or with
   none armed, the widget under the finger. Inside the tile it arms the grab and opens the callout
@@ -939,9 +942,10 @@ built around:
   timers only, never the indev's periodic read timer. `hold(ms)` reads every `kReadPeriodMs` and
   advances the tick and the one-shot timers between reads, the device's cadence.
 - `grab(x, y)` selects the widget with a tap, presses it again and rests `kGrabSettleReads` reads
-  (`settle_press()`), so a move of up to a few dozen px in the next read is a grab rather than a
-  flick. A `move()` straight after a `press()` advances no time, which the classifier reads as a
-  flick. `long_press_hold_ms()` ends a hold on the read that dispatches LONG_PRESSED.
+  (`settle_press()`), as a finger does. A `move()` past the threshold leaves the press pending: a
+  `release()` within `kFlickLiftWindowMs` is a flick, and the page-swipe fixture's `pick_up()`
+  (the move, then a `hold()` past the window) is a grab. `long_press_hold_ms()` ends a hold on
+  the read that dispatches LONG_PRESSED.
 
 The test binary links a stub `ToastManager`, so toast teardown is exercised through
 `reset_input_within()` on a toast's shape (`tests/unit/test_reset_input_within.cpp`), not through

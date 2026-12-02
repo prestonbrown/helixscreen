@@ -33,11 +33,11 @@ A long press on a control you drag does not start Edit Mode: the arc on a Fan Sp
 - **Tap empty space** to deselect it.
 - Only one widget is selected at a time.
 - **Tap the selected widget again**, or **press and hold any widget**, to open its menu. A held menu appears while your finger is still down: lift without moving to keep it open, or keep moving to drag the widget instead. The menu sits beside the widget, which stays outlined, and lists what you can do to it: **Configure** for widgets that have settings, and **Remove**. Tap outside the menu to close it without doing anything.
-- A quick flick across the grid swipes pages, even when it starts on a widget. Pressing a widget and moving at a normal pace picks it up instead (see [Moving a Widget](#moving-a-widget)).
+- A quick flick across the grid swipes pages, even when it starts on a widget: the page turns when your finger lifts. Pressing a widget and keeping your finger down as you move picks it up instead (see [Moving a Widget](#moving-a-widget)).
 
 ## Moving a Widget
 
-1. **Press the widget and drag it.** It does not need to be selected first: the widget is selected and picked up as your finger starts moving. Move at a normal pace; a quick flick swipes pages instead of moving the widget. You can also **press and hold** the widget for the Long Press Time until its menu appears, then keep your finger down and drag: the menu closes and the widget moves, however quickly you go.
+1. **Press the widget and drag it.** It does not need to be selected first: the widget is selected and picked up as your finger keeps moving, and catches up to it. Keep your finger down; a quick flick that lifts right away swipes pages instead of moving the widget. You can also **press and hold** the widget for the Long Press Time until its menu appears, then keep your finger down and drag: the menu closes and the widget moves, however quickly you go.
 2. While you drag, a **snap preview** shows where the widget will land. A **blue (accent) preview** is a valid drop and a **red preview** is invalid, because it would overlap another widget. Carrying a widget past the edge of the grid does not make it invalid: the preview stays at the nearest position inside the grid.
 3. **Release** to drop it where the preview showed.
 4. If the position is invalid, the widget returns to its original spot and stays selected.
@@ -57,7 +57,7 @@ A long press on a control you drag does not start Edit Mode: the arc on a Fan Sp
 
 Almost every widget can be resized, within the smallest and largest sizes in the [Widget Catalog](home-widgets.md) tables.
 
-1. **Press just inside an edge** of the widget and drag at a normal pace, toward the direction you want it to grow or shrink. The widget does not need to be selected first, and a quick flick swipes pages instead, as it does anywhere on the grid. A selected widget shows **thin edge lines** along its sides where the resize handles are. A widget whose size cannot change has none, and dragging from its edge moves it.
+1. **Press just inside an edge** of the widget and drag with your finger down, toward the direction you want it to grow or shrink. The widget does not need to be selected first, and a quick flick that lifts right away swipes pages instead, as it does anywhere on the grid. A selected widget shows **thin edge lines** along its sides where the resize handles are. A widget whose size cannot change has none, and dragging from its edge moves it.
 2. While you drag, a thin border follows your finger exactly, and a grid-snapped preview shows the size you will get.
 3. Resizing stops at the grid boundary and stops where it would overlap another widget. A widget refuses a size it cannot draw legibly, and Edit Mode shows that size in red.
 4. **Release** to apply the new size. The widget rebuilds at its new dimensions.

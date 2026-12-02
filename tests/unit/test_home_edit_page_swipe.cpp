@@ -56,6 +56,7 @@
 #include "display_settings_manager.h"
 #include "grid_edit_cross_page.h"
 #include "grid_edit_mode.h"
+#include "grid_edit_press_motion.h"
 #include "grid_layout.h"
 #include "home_edit_mode_test_helpers.h"
 #include "indev/lv_indev_private.h" // LV_INDEV_VECT_HIST_SIZE: no public accessor
@@ -963,6 +964,13 @@ class EditHomeFixture : public LVGLTestFixture {
         return GridEditModeTestAccess::drag_threshold_px() + 1;
     }
 
+    /// Move the armed press to (@p x, @p y), past the drag threshold, and keep
+    /// the finger down there until the lift window closes: a grab.
+    void pick_up(int x, int y) {
+        indev.move(x, y);
+        indev.hold(helix::kFlickLiftWindowMs + kReadPeriodMs);
+    }
+
     /// The content area a page occupies with the carousel at rest: the carousel
     /// viewport inset by the page container's padding. Derived from the
     /// carousel, not read back from the edit session that measures against it.
@@ -1060,7 +1068,7 @@ class EditHomeFixture : public LVGLTestFixture {
         indev.grab(x, y);
         const helix::CellMetrics m = GridEditModeTestAccess::cell_metrics(grid());
         const int cell_px = static_cast<int>(std::lround(kCellTracks * (m.cell_h + m.gutter)));
-        indev.move(x, y + past_drag_threshold());
+        pick_up(x, y + past_drag_threshold());
         REQUIRE(GridEditModeTestAccess::resizing(grid()));
         indev.move(x, y + cell_px);
         indev.release(x, y + cell_px);
@@ -1090,7 +1098,7 @@ class EditHomeFixture : public LVGLTestFixture {
         const lv_point_t c = center_of(widget);
         indev.grab(c.x, c.y);
         const int start_x = c.x + past_drag_threshold();
-        indev.move(start_x, c.y);
+        pick_up(start_x, c.y);
         REQUIRE(grid().is_dragging());
         const lv_point_t carried{start_x + tracks_px(kCellTracks), c.y};
         indev.move(carried.x, carried.y);
@@ -1132,7 +1140,7 @@ class EditHomeFixture : public LVGLTestFixture {
         REQUIRE(slot_container() != nullptr);
         const lv_point_t c = center_of(widget);
         indev.grab(c.x, c.y);
-        indev.move(c.x + past_drag_threshold(), c.y);
+        pick_up(c.x + past_drag_threshold(), c.y);
         REQUIRE(grid().is_dragging());
 
         SlotDrag drag;
@@ -1165,7 +1173,7 @@ class EditHomeFixture : public LVGLTestFixture {
     SlotDrag drag_past_left_border(lv_obj_t* widget) {
         const lv_point_t c = center_of(widget);
         indev.grab(c.x, c.y);
-        indev.move(c.x - past_drag_threshold(), c.y);
+        pick_up(c.x - past_drag_threshold(), c.y);
         REQUIRE(grid().is_dragging());
 
         SlotDrag drag;
@@ -1488,7 +1496,7 @@ TEST_CASE_METHOD(EditHomeFixture, "a press lost to a wait for release ends the d
     // Input waits for the lift: reads while the finger stays down reach no
     // handler, and the drag stays live until the lift.
     lv_indev_wait_release(indev.indev());
-    indev.move(pointer.x + tracks_px(kCellTracks), pointer.y);
+    pick_up(pointer.x + tracks_px(kCellTracks), pointer.y);
     REQUIRE(grid().is_dragging());
     REQUIRE_FALSE(scroll_live());
 
@@ -1517,7 +1525,7 @@ TEST_CASE_METHOD(EditHomeFixture, "a modal closed mid-drag ends the drag uncommi
     // its target under the new backdrop.
     lv_obj_t* dialog = Modal::show(kModalComponent);
     REQUIRE(dialog != nullptr);
-    indev.move(pointer.x, pointer.y);
+    pick_up(pointer.x, pointer.y);
     REQUIRE(grid().is_dragging());
 
     // Closing it resets input.
@@ -1589,7 +1597,7 @@ TEST_CASE_METHOD(EditHomeFixture, "a drag and its drop leave no timer of the edi
         // with the pointer in the edge zone.
         const lv_point_t c = center_of(widget);
         indev.grab(c.x, c.y);
-        indev.move(c.x + past_drag_threshold(), c.y);
+        pick_up(c.x + past_drag_threshold(), c.y);
         REQUIRE(grid().is_dragging());
         const lv_point_t zone{frame.x2 - edge_zone_px() / 2, c.y};
         indev.move(zone.x, zone.y);
@@ -1603,7 +1611,7 @@ TEST_CASE_METHOD(EditHomeFixture, "a drag and its drop leave no timer of the edi
         const int grab_x = wa.x1 + lv_area_get_width(&wa) * 3 / 10;
         const int y = (wa.y1 + wa.y2) / 2;
         indev.grab(grab_x, y);
-        indev.move(grab_x - past_drag_threshold(), y);
+        pick_up(grab_x - past_drag_threshold(), y);
         REQUIRE(grid().is_dragging());
         indev.move(frame.x2, y);
         REQUIRE(armed_session_timer_count() == 1);
@@ -1880,7 +1888,7 @@ TEST_CASE_METHOD(EditHomeFixture, "a multi-frame resize commits and tears down i
     const int cell_px = static_cast<int>(std::lround(kCellTracks * (m.cell_h + m.gutter)));
     const int start_y = y + past_drag_threshold();
     REQUIRE(cell_px > start_y - y);
-    indev.move(x, start_y);
+    pick_up(x, start_y);
     REQUIRE(GridEditModeTestAccess::resizing(grid()));
     lv_obj_t* preview = GridEditModeTestAccess::resize_preview(grid());
     REQUIRE(preview != nullptr);
@@ -1930,7 +1938,7 @@ TEST_CASE_METHOD(EditHomeFixture, "a multi-frame drag commits its landing cell",
     indev.grab(c.x, c.y);
     REQUIRE(grid().selected_widget() == widget);
     const int start_x = c.x + past_drag_threshold();
-    indev.move(start_x, c.y);
+    pick_up(start_x, c.y);
     REQUIRE(grid().is_dragging());
     constexpr int kFrames = 6;
     for (int frame = 1; frame <= kFrames; ++frame) {
@@ -1964,7 +1972,7 @@ TEST_CASE_METHOD(EditHomeFixture,
     const lv_point_t c = center_of(widget);
     indev.grab(c.x, c.y);
     REQUIRE(grid().selected_widget() == widget);
-    indev.move(c.x + past_drag_threshold(), c.y);
+    pick_up(c.x + past_drag_threshold(), c.y);
     REQUIRE(grid().is_dragging());
 
     // Hold the widget in the right edge zone: the dwell flips one page while the
@@ -2008,7 +2016,7 @@ TEST_CASE_METHOD(EditHomeFixture, "a drag that flips forth and back drops on the
 
     const lv_point_t c = center_of(widget);
     indev.grab(c.x, c.y);
-    indev.move(c.x + past_drag_threshold(), c.y);
+    pick_up(c.x + past_drag_threshold(), c.y);
     REQUIRE(grid().is_dragging());
 
     const lv_area_t frame = settled_page_area();
@@ -2047,7 +2055,7 @@ TEST_CASE_METHOD(EditHomeFixture, "a move that empties a page removes it",
     const lv_point_t c = center_of(fan);
     indev.grab(c.x, c.y);
     REQUIRE(grid().selected_widget() == fan);
-    indev.move(c.x + past_drag_threshold(), c.y);
+    pick_up(c.x + past_drag_threshold(), c.y);
     REQUIRE(grid().is_dragging());
 
     // Hold in the left edge zone past the dwell: the session flips to page 0
@@ -2111,7 +2119,7 @@ TEST_CASE_METHOD(EditHomeFixture,
     const lv_point_t drop{c.x + past_drag_threshold() + tracks_px(kCellTracks), c.y};
 
     SECTION("carried in one read") {
-        indev.move(c.x + past_drag_threshold(), c.y);
+        pick_up(c.x + past_drag_threshold(), c.y);
         REQUIRE(grid().is_dragging());
         indev.move(drop.x, drop.y);
     }
@@ -2123,7 +2131,7 @@ TEST_CASE_METHOD(EditHomeFixture,
         for (int x = c.x + step; x < drop.x; x += step) {
             indev.move(x, c.y);
         }
-        indev.move(drop.x, drop.y);
+        pick_up(drop.x, drop.y);
         REQUIRE(grid().is_dragging());
         REQUIRE_FALSE(lv_indev_get_press_moved(indev.indev()));
     }
@@ -2163,7 +2171,7 @@ TEST_CASE_METHOD(EditHomeFixture,
     indev.grab(c.x, c.y);
     REQUIRE(grid().selected_widget() == temperature);
     const lv_point_t drop{c.x + past_drag_threshold() + tracks_px(kCellTracks), c.y};
-    indev.move(c.x + past_drag_threshold(), c.y);
+    pick_up(c.x + past_drag_threshold(), c.y);
     REQUIRE(grid().is_dragging());
     indev.move(drop.x, drop.y);
     REQUIRE(GridEditModeTestAccess::snap_col(grid()) == fan_before.col);
@@ -2234,7 +2242,7 @@ TEST_CASE_METHOD(EditHomeFixture, "a press on empty grid leaves the swipe to the
     settle();
 }
 
-TEST_CASE_METHOD(EditHomeFixture, "a flick that starts on a widget swipes the page",
+TEST_CASE_METHOD(EditHomeFixture, "a flick that starts on a widget turns the page on its lift",
                  "[1638][edit-swipe][home][grid_edit]") {
     build_home();
     lv_obj_t* widget = widget_on(0, "temperature");
@@ -2249,36 +2257,58 @@ TEST_CASE_METHOD(EditHomeFixture, "a flick that starts on a widget swipes the pa
     }
     lv_obj_t* const selected_before = grid().selected_widget();
 
-    // The press arms on the widget and holds the swipe off until the travel
-    // says what it is.
+    // A recorded flick's shape: the finger rests on the tile a read, crosses
+    // the threshold leftward in the next, and lifts in the one after.
     indev.press(c.x, c.y);
+    indev.hold(kReadPeriodMs);
     CHECK(GridEditModeTestAccess::press_armed(grid()));
-    CHECK_FALSE(scroll_live());
-
-    // Travel past the threshold within the press's own read time: a flick.
-    // The carousel takes it in that same read.
-    const int x = c.x - past_drag_threshold();
+    const int x = c.x - 2 * past_drag_threshold();
     indev.move(x, c.y);
-    CHECK_FALSE(GridEditModeTestAccess::press_armed(grid()));
+    // Down past the threshold, the press waits for its lift and holds the page.
+    CHECK(GridEditModeTestAccess::press_armed(grid()));
     CHECK_FALSE(grid().is_dragging());
     CHECK(grid().selected_widget() == selected_before);
-    CHECK(lv_indev_get_scroll_obj(indev.indev()) == scroller());
-    // Nor does a hold that follows act on the tile.
-    indev.hold(indev.long_press_hold_ms());
-    CHECK_FALSE(grid().is_callout_open());
-    CHECK(grid().selected_widget() == selected_before);
+    CHECK_FALSE(scroll_live());
+
+    lv_tick_inc(kReadPeriodMs);
     indev.release(x, c.y);
+    CHECK_FALSE(GridEditModeTestAccess::press_armed(grid()));
+    CHECK_FALSE(grid().is_dragging());
     settle();
+    CHECK(current_page() == 1);
+    CHECK(grid().page_index() == 1);
 }
 
-TEST_CASE_METHOD(EditHomeFixture, "a flick that starts on a widget flips to the next page",
+TEST_CASE_METHOD(EditHomeFixture, "a flick lifted off a widget turns toward its own direction",
                  "[1638][edit-swipe][home][grid_edit]") {
     build_home();
     lv_obj_t* widget = widget_on(0, "temperature");
     enter_edit_mode();
-    swipe_toward_next_tile(center_of(widget));
-    CHECK(current_page() == 1);
-    CHECK(grid().page_index() == 1);
+    const lv_point_t c = center_of(widget);
+
+    struct Flick {
+        int dx;
+        int dy;
+        int page;
+    };
+    Flick flick{};
+    SECTION("rightward from the first page: no page before it") {
+        flick = {2 * past_drag_threshold(), 0, 0};
+    }
+    SECTION("mostly upward: no sideways page turn") {
+        flick = {-past_drag_threshold() / 2, -2 * past_drag_threshold(), 0};
+    }
+    SECTION("mostly leftward, a little up") {
+        flick = {-2 * past_drag_threshold(), -past_drag_threshold() / 2, 1};
+    }
+    indev.press(c.x, c.y);
+    indev.hold(kReadPeriodMs);
+    indev.move(c.x + flick.dx, c.y + flick.dy);
+    lv_tick_inc(kReadPeriodMs);
+    indev.release(c.x + flick.dx, c.y + flick.dy);
+    settle();
+    CHECK(current_page() == flick.page);
+    CHECK(grid().page_index() == flick.page);
     CHECK_FALSE(grid().is_dragging());
 }
 
@@ -2299,6 +2329,11 @@ TEST_CASE_METHOD(EditHomeFixture, "a slow drag on an unselected widget selects a
         indev.settle_press();
         const int x = c.x + past_drag_threshold();
         indev.move(x, c.y);
+        // Down, moving: a flick lifts now, a drag stays.
+        CHECK(GridEditModeTestAccess::press_armed(grid()));
+        CHECK(grid().selected_widget() == nullptr);
+        CHECK_FALSE(grid().is_dragging());
+        indev.hold(helix::kFlickLiftWindowMs + kReadPeriodMs);
         CHECK(grid().selected_widget() == widget);
         CHECK(grid().is_dragging());
         CHECK_FALSE(GridEditModeTestAccess::resizing(grid()));
@@ -2311,6 +2346,55 @@ TEST_CASE_METHOD(EditHomeFixture, "a slow drag on an unselected widget selects a
         CHECK_FALSE(grid().is_dragging());
     }
     CHECK(scroll_live());
+    settle();
+}
+
+TEST_CASE_METHOD(EditHomeFixture,
+                 "a finger that rests past the threshold grabs when the lift window closes",
+                 "[1638][edit-swipe][home][grid_edit]") {
+    build_home();
+    lv_obj_t* widget = widget_on(0, "temperature");
+    enter_edit_mode();
+
+    const lv_point_t c = center_of(widget);
+    indev.press(c.x, c.y);
+    indev.settle_press();
+    const int x = c.x + past_drag_threshold();
+    indev.move(x, c.y);
+    REQUIRE(GridEditModeTestAccess::press_armed(grid()));
+    REQUIRE_FALSE(grid().is_dragging());
+
+    // A finger at rest sends no reads: the window closes on its own clock.
+    process_lvgl(static_cast<int>(helix::kFlickLiftWindowMs + kReadPeriodMs));
+    CHECK(grid().selected_widget() == widget);
+    CHECK(grid().is_dragging());
+    CHECK_FALSE(scroll_live());
+    indev.release(x, c.y);
+    settle();
+}
+
+TEST_CASE_METHOD(EditHomeFixture, "a hold while the lift window is open grabs, raising no callout",
+                 "[1638][edit-swipe][home][grid_edit]") {
+    build_home();
+    lv_obj_t* widget = widget_on(0, "temperature");
+    enter_edit_mode();
+
+    // The finger rests until a read short of the long press, then crosses the
+    // threshold: the long press lands while its lift is still awaited.
+    const lv_point_t c = center_of(widget);
+    indev.press(c.x, c.y);
+    indev.hold(indev.long_press_ms() - kReadPeriodMs);
+    REQUIRE_FALSE(grid().is_callout_open());
+    const int x = c.x + past_drag_threshold();
+    indev.move(x, c.y);
+    REQUIRE(GridEditModeTestAccess::press_armed(grid()));
+    REQUIRE_FALSE(grid().is_dragging());
+    lv_tick_inc(kReadPeriodMs);
+    indev.move(x + 1, c.y); // dispatches LONG_PRESSED
+    CHECK(grid().selected_widget() == widget);
+    CHECK(grid().is_dragging());
+    CHECK_FALSE(grid().is_callout_open());
+    indev.release(x + 1, c.y);
     settle();
 }
 
@@ -2347,7 +2431,7 @@ TEST_CASE_METHOD(EditHomeFixture,
     indev.press(edge_x, mid_y);
     indev.settle_press();
     const int x = edge_x - past_drag_threshold();
-    indev.move(x, mid_y);
+    pick_up(x, mid_y);
     CHECK(grid().selected_widget() == widget);
     CHECK(GridEditModeTestAccess::resizing(grid()) == resizable);
     CHECK(grid().is_dragging() == !resizable);
@@ -2372,7 +2456,8 @@ TEST_CASE_METHOD(EditHomeFixture, "a hold on an unselected widget raises its cal
     CHECK(GridEditModeTestAccess::press_armed(grid()));
     CHECK_FALSE(scroll_live());
 
-    // A flick's pace: unheld, this travel would swipe.
+    // Crossing the threshold grabs in that read: an unheld press would wait
+    // for its lift.
     const int x = c.x + 5 * past_drag_threshold();
     indev.move(x, c.y);
     CHECK(grid().is_dragging());
@@ -2396,15 +2481,15 @@ TEST_CASE_METHOD(EditHomeFixture,
     const int cy = (wa.y1 + wa.y2) / 2;
 
     // Grab the widget's left part, clear of its resize band, and cross the
-    // threshold leftward: the drag offset is measured at that point.
+    // threshold leftward: the drag keeps the press point under the finger.
     const int grab_x = wa.x1 + width * 3 / 10;
     REQUIRE(grid().detect_resize_edge(grab_x, cy, wa) == helix::GridEditMode::ResizeEdge::None);
     indev.grab(grab_x, cy);
     REQUIRE(GridEditModeTestAccess::press_armed(grid()));
     const int threshold_x = grab_x - past_drag_threshold();
-    indev.move(threshold_x, cy);
+    pick_up(threshold_x, cy);
     REQUIRE(grid().is_dragging());
-    const int grab_offset = threshold_x - wa.x1;
+    const int grab_offset = grab_x - wa.x1;
 
     // A pointer spot where the widget's majority is past the settled page's
     // right edge while the pointer is still outside the edge zone, so no dwell
@@ -2432,7 +2517,7 @@ TEST_CASE_METHOD(EditHomeFixture, "a crossing held in the edge zone flips exactl
 
     const lv_point_t c = center_of(widget);
     indev.grab(c.x, c.y);
-    indev.move(c.x + past_drag_threshold(), c.y);
+    pick_up(c.x + past_drag_threshold(), c.y);
     REQUIRE(grid().is_dragging());
 
     // Pinned inside the right edge zone: the push carries the widget's majority
@@ -2476,7 +2561,7 @@ TEST_CASE_METHOD(EditHomeFixture,
 
     const lv_point_t c = center_of(widget);
     indev.grab(c.x, c.y);
-    indev.move(c.x + past_drag_threshold(), c.y);
+    pick_up(c.x + past_drag_threshold(), c.y);
     REQUIRE(grid().is_dragging());
 
     // Grabbed at its center with the pointer in the edge zone, the dwell runs
@@ -2516,8 +2601,8 @@ TEST_CASE_METHOD(EditHomeFixture,
     enter_edit_mode();
     const lv_area_t frame = settled_page_area();
 
-    // Grab left of center and cross the drag threshold leftward. The drag offset
-    // is taken where the threshold is crossed, so the first move to the page's
+    // Grab left of center and cross the drag threshold leftward. The drag keeps
+    // the press point under the finger, so the first move to the page's
     // right edge already has the widget's majority past the border: no move
     // with the widget inside comes first to re-arm the crossing.
     auto grab_and_cross_right = [&]() {
@@ -2526,7 +2611,7 @@ TEST_CASE_METHOD(EditHomeFixture,
         const int y = (wa.y1 + wa.y2) / 2;
         indev.grab(grab_x, y);
         REQUIRE(GridEditModeTestAccess::press_armed(grid()));
-        indev.move(grab_x - past_drag_threshold(), y);
+        pick_up(grab_x - past_drag_threshold(), y);
         REQUIRE(grid().is_dragging());
         indev.move(frame.x2, y); // majority past the border
         return y;
@@ -2568,7 +2653,7 @@ TEST_CASE_METHOD(EditHomeFixture,
     const int grab_x = wa.x1 + lv_area_get_width(&wa) * 3 / 10;
     const int y = (wa.y1 + wa.y2) / 2;
     indev.grab(grab_x, y);
-    indev.move(grab_x - past_drag_threshold(), y);
+    pick_up(grab_x - past_drag_threshold(), y);
     REQUIRE(grid().is_dragging());
     indev.move(frame.x2, y);
     REQUIRE(armed_session_timer_count() == 1);
@@ -2617,7 +2702,7 @@ TEST_CASE_METHOD(EditHomeFixture,
     // the pointer in the edge zone, so only the dwell runs.
     const lv_point_t c = center_of(widget);
     indev.grab(c.x, c.y);
-    indev.move(c.x + past_drag_threshold(), c.y);
+    pick_up(c.x + past_drag_threshold(), c.y);
     REQUIRE(grid().is_dragging());
     const lv_point_t zone{frame.x2 - edge_zone_px() / 2, c.y};
     indev.move(zone.x, zone.y);
@@ -2671,16 +2756,16 @@ TEST_CASE_METHOD(EditHomeFixture,
     CHECK_FALSE(GridEditModeTestAccess::press_armed(grid()));
     CHECK(grid().selected_widget() == nullptr);
 
-    // The finger stays down and moves on: a press-move that selects mid-gesture
-    // must read as a swipe, not inherit the dead gesture's can-arm.
-    indev.prime(c.x, c.y); // PRESSING only: selects
+    // The finger stays down and moves on: its next PRESSING arms afresh, and
+    // the travel waits for its lift instead of inheriting the dead grab.
+    indev.prime(c.x, c.y); // PRESSING only
     int x = c.x;
     for (int i = 0; i < 4; ++i) {
         x += past_drag_threshold();
         indev.move(x, c.y);
     }
     CHECK_FALSE(grid().is_dragging());
-    CHECK(scroll_live());
+    CHECK(GridEditModeTestAccess::press_armed(grid()));
     indev.release(x, c.y);
     settle();
 
@@ -2711,9 +2796,9 @@ TEST_CASE_METHOD(EditHomeFixture,
     REQUIRE(grid().detect_resize_edge(grab_x, cy, wa) == helix::GridEditMode::ResizeEdge::None);
     indev.grab(grab_x, cy);
     const int threshold_x = grab_x + past_drag_threshold();
-    indev.move(threshold_x, cy);
+    pick_up(threshold_x, cy);
     REQUIRE(grid().is_dragging());
-    const int grab_offset = threshold_x - wa.x1;
+    const int grab_offset = grab_x - wa.x1;
 
     // Pinned at the page's edge, inside the edge zone, the pointer alone leaves
     // the widget's majority inside; the push has to carry it the rest of the
@@ -2754,9 +2839,9 @@ TEST_CASE_METHOD(EditHomeFixture, "a left crossing flips before the edge dwell c
     indev.grab(c.x, c.y);
     REQUIRE(grid().selected_widget() == fan);
     const int threshold_x = c.x - past_drag_threshold();
-    indev.move(threshold_x, c.y);
+    pick_up(threshold_x, c.y);
     REQUIRE(grid().is_dragging());
-    const int grab_offset = threshold_x - wa.x1;
+    const int grab_offset = c.x - wa.x1;
 
     // Pinned in the left edge zone with the widget's majority still inside the
     // page. Held for less than the dwell, so only the push's crossing can flip.
@@ -2818,7 +2903,7 @@ TEST_CASE_METHOD(EditHomeFixture,
     const int y = (wa.y1 + wa.y2) / 2;
     const int edge_x = right ? frame.x2 : frame.x1;
     indev.grab(grab_x, y);
-    indev.move(grab_x + (right ? -past_drag_threshold() : past_drag_threshold()), y);
+    pick_up(grab_x + (right ? -past_drag_threshold() : past_drag_threshold()), y);
     REQUIRE(grid().is_dragging());
     indev.move(edge_x, y);
     REQUIRE(armed_session_timer_count() == 1);
@@ -2989,7 +3074,7 @@ TEST_CASE_METHOD(EditHomeFixture, "a release right after a carried flip drops on
 
     const lv_point_t c = center_of(widget);
     indev.grab(c.x, c.y);
-    indev.move(c.x + past_drag_threshold(), c.y);
+    pick_up(c.x + past_drag_threshold(), c.y);
     REQUIRE(grid().is_dragging());
 
     // The dwell flips with no further read, and the release follows in the same
@@ -3059,7 +3144,7 @@ TEST_CASE_METHOD(EditHomeFixture,
     enter_edit_mode(last);
     const lv_point_t c = center_of(widget);
     indev.grab(c.x, c.y);
-    indev.move(c.x + past_drag_threshold(), c.y);
+    pick_up(c.x + past_drag_threshold(), c.y);
     REQUIRE(grid().is_dragging());
 
     // Held at the right edge long enough to cross the border and outlast a dwell.
@@ -3371,22 +3456,17 @@ TEST_CASE_METHOD(EditHomeFixture, "a press that follows a flick begun on a widge
     enter_edit_mode();
 
     // A flick that starts on the unselected widget: its first PRESSING arms
-    // the widget, the fast move hands the gesture to the carousel scroll, and
-    // the grid handlers ignore that scroll's PRESSING and RELEASED.
+    // the widget, and its lift is a swipe. Rightward from the first page, so
+    // no page turns and the session stays where the next press lands.
     lv_point_t c = center_of(widget);
     indev.press(c.x, c.y);
     REQUIRE(GridEditModeTestAccess::press_armed(grid()));
-    int x = c.x;
-    for (int i = 0; i < 3; ++i) {
-        x -= past_drag_threshold();
-        indev.move(x, c.y);
-    }
-    REQUIRE(lv_indev_get_scroll_obj(indev.indev()) == scroller()); // the carousel took it
-    // Held still for a whole pointer velocity history before the lift, so the
-    // release throws nothing and the carousel settles back on the page the
-    // session is scoped to.
-    indev.hold(LV_INDEV_VECT_HIST_SIZE * kReadPeriodMs);
+    indev.hold(kReadPeriodMs);
+    const int x = c.x + 2 * past_drag_threshold();
+    indev.move(x, c.y);
+    lv_tick_inc(kReadPeriodMs);
     indev.release(x, c.y);
+    REQUIRE_FALSE(GridEditModeTestAccess::press_armed(grid()));
     settle();
     REQUIRE(current_page() == 0);
     REQUIRE(grid().page_index() == 0);
@@ -3437,7 +3517,7 @@ TEST_CASE_METHOD(EditHomeFixture,
 
     const lv_point_t c = center_of(widget);
     indev.grab(c.x, c.y);
-    indev.move(c.x + past_drag_threshold(), c.y);
+    pick_up(c.x + past_drag_threshold(), c.y);
     REQUIRE(grid().is_dragging());
     lv_obj_t* overlay = GridEditModeTestAccess::selection_overlay(grid());
     REQUIRE(overlay != nullptr);
@@ -3493,13 +3573,13 @@ TEST_CASE_METHOD(EditHomeFixture,
     REQUIRE(lv_obj_get_style_space_left(page(0), LV_PART_MAIN) > 0);
     REQUIRE(lv_obj_get_style_space_top(page(0), LV_PART_MAIN) > 0);
 
-    // The drag starts where the pointer crosses the drag threshold, with the
-    // widget still laid out, and carries the widget by that point.
+    // The drag carries the widget by the point the press landed on, so the
+    // travel up to the grab is caught up when it starts.
     const lv_area_t at_rest = area_of(widget);
     const lv_point_t c = center_of(widget);
     indev.grab(c.x, c.y);
     const lv_point_t start{c.x + past_drag_threshold(), c.y};
-    indev.move(start.x, start.y);
+    pick_up(start.x, start.y);
     REQUIRE(grid().is_dragging());
 
     const auto check_drawn_where_measured = [&](const char* when) {
@@ -3516,8 +3596,8 @@ TEST_CASE_METHOD(EditHomeFixture,
     REQUIRE(carried.x < settled_page_area().x2 - edge_zone_px());
     indev.move(carried.x, carried.y);
     const lv_point_t measured = GridEditModeTestAccess::drag_widget_pos(grid());
-    REQUIRE(measured.x == at_rest.x1 + (carried.x - start.x));
-    REQUIRE(measured.y == at_rest.y1 + (carried.y - start.y));
+    REQUIRE(measured.x == at_rest.x1 + (carried.x - c.x));
+    REQUIRE(measured.y == at_rest.y1 + (carried.y - c.y));
     check_drawn_where_measured("after a drag move");
 
     // A page switch carries the drag onto another page, a page to the right
@@ -3550,7 +3630,7 @@ TEST_CASE_METHOD(EditHomeFixture,
 
     const lv_point_t c = center_of(widget);
     indev.grab(c.x, c.y);
-    indev.move(c.x + past_drag_threshold(), c.y);
+    pick_up(c.x + past_drag_threshold(), c.y);
     REQUIRE(grid().is_dragging());
 
     // One move into the right edge zone places the widget under the pointer;
@@ -3618,7 +3698,7 @@ TEST_CASE_METHOD(EditHomeFixture, "a drop's page-creating intent ends with its g
 
     lv_point_t c = center_of(widget);
     indev.grab(c.x, c.y);
-    indev.move(c.x + past_drag_threshold(), c.y);
+    pick_up(c.x + past_drag_threshold(), c.y);
     REQUIRE(grid().is_dragging());
 
     // Held at the page's right edge until the push carries the widget's majority
@@ -3642,7 +3722,7 @@ TEST_CASE_METHOD(EditHomeFixture, "a drop's page-creating intent ends with its g
     // A hold selects the widget and grabs it, released where it grabbed.
     indev.press(c.x, c.y);                  // selects
     indev.hold(indev.long_press_hold_ms()); // its last read dispatches LONG_PRESSED: arms
-    indev.move(c.x + past_drag_threshold(), c.y);
+    pick_up(c.x + past_drag_threshold(), c.y);
     REQUIRE(grid().is_dragging());
     indev.move(c.x, c.y);
     indev.release(c.x, c.y);
@@ -3690,8 +3770,8 @@ TEST_CASE_METHOD(EditHomeFixture, "an edge long-press resize owns the gesture, n
         CHECK(GridEditModeTestAccess::press_armed(grid()));
         CHECK_FALSE(scroll_live());
         indev.settle_press();
-        indev.move(edge_x + past_drag_threshold(), mid_y); // cross the threshold
-        CHECK(GridEditModeTestAccess::resizing(grid()));   // resize, not a move-drag
+        pick_up(edge_x + past_drag_threshold(), mid_y);  // cross the threshold, held
+        CHECK(GridEditModeTestAccess::resizing(grid())); // resize, not a move-drag
         CHECK(slot_in_reach()); // a resize drops nowhere, but the + tile stays shown
 
         indev.release(edge_x + past_drag_threshold(), mid_y);
@@ -3713,9 +3793,9 @@ TEST_CASE_METHOD(EditHomeFixture, "an edge long-press resize owns the gesture, n
         CHECK(GridEditModeTestAccess::press_armed(grid()));
         CHECK_FALSE(scroll_live());
         indev.settle_press();
-        indev.move(center_x + past_drag_threshold(), mid_y); // cross the threshold
-        CHECK(grid().is_dragging());                         // move-drag, not a resize
-        CHECK(slot_in_reach());                              // a drag can drop on the slot
+        pick_up(center_x + past_drag_threshold(), mid_y); // cross the threshold, held
+        CHECK(grid().is_dragging());                      // move-drag, not a resize
+        CHECK(slot_in_reach());                           // a drag can drop on the slot
 
         indev.release(center_x + past_drag_threshold(), mid_y);
         CHECK(scroll_live());
@@ -3834,13 +3914,15 @@ TEST_CASE_METHOD(EditHomeFixture,
     const lv_point_t c = center_of(temperature);
     indev.grab(c.x, c.y);
     const int threshold_x = c.x + past_drag_threshold();
-    indev.move(threshold_x, c.y);
-    const int grab_offset = threshold_x - wa.x1;
+    pick_up(threshold_x, c.y);
+    const int grab_offset = c.x - wa.x1;
     dwell_flip(1, c.y);
 
     // The widget carried over the cell 'fan' holds, with the pointer clear of
-    // both edge zones.
-    const lv_point_t drop{area_of(widget_on(1, "fan")).x1 + grab_offset, c.y};
+    // both edge zones and off the press's screen point, where a release is a
+    // tap.
+    const lv_point_t drop{area_of(widget_on(1, "fan")).x1 + grab_offset,
+                          c.y + past_drag_threshold()};
     const lv_area_t frame = settled_page_area();
     REQUIRE(drop.x > frame.x1 + edge_zone_px());
     REQUIRE(drop.x < frame.x2 - edge_zone_px());
@@ -3886,7 +3968,7 @@ TEST_CASE_METHOD(EditHomeFixture, "a commit saves the layout once when edits set
         enter_edit_mode(1);
         const lv_point_t c = center_of(fan);
         indev.grab(c.x, c.y);
-        indev.move(c.x + past_drag_threshold(), c.y);
+        pick_up(c.x + past_drag_threshold(), c.y);
         const lv_point_t zone = dwell_flip(-1, c.y);
         // Carried clear of 'temperature', a cell per read.
         const lv_area_t frame = settled_page_area();
@@ -4164,7 +4246,7 @@ TEST_CASE_METHOD(EditHomeFixture,
     // and the carousel is rebuilt around one page.
     const lv_point_t c = center_of(fan);
     indev.grab(c.x, c.y);
-    indev.move(c.x + past_drag_threshold(), c.y);
+    pick_up(c.x + past_drag_threshold(), c.y);
     dwell_flip(-1, c.y);
     const lv_area_t frame = settled_page_area();
     const int drop_x = (frame.x1 + frame.x2) / 2;
@@ -4394,9 +4476,9 @@ TEST_CASE_METHOD(EditHomeFixture,
     REQUIRE(grid().detect_resize_edge(grab_x, cy, wa) == helix::GridEditMode::ResizeEdge::None);
     indev.grab(grab_x, cy);
     const int threshold_x = grab_x + past_drag_threshold();
-    indev.move(threshold_x, cy);
+    pick_up(threshold_x, cy);
     REQUIRE(grid().is_dragging());
-    const int grab_offset = threshold_x - wa.x1;
+    const int grab_offset = grab_x - wa.x1;
 
     // At the zone's inner edge, where the push has furthest to carry the widget.
     const lv_area_t frame = settled_page_area();
@@ -4433,7 +4515,7 @@ TEST_CASE_METHOD(EditHomeFixture,
 
     const lv_point_t c = center_of(fan);
     indev.grab(c.x, c.y);
-    indev.move(c.x + past_drag_threshold(), c.y);
+    pick_up(c.x + past_drag_threshold(), c.y);
     const lv_point_t zone = dwell_flip(1, c.y);
     REQUIRE(grid().page_index() == 2);
 

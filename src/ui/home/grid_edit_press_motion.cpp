@@ -18,63 +18,62 @@ double speed_mm_per_s(int dx, int dy, uint32_t ms, double px_per_mm) {
 
 } // namespace
 
-PressMotion classify_press_motion(const PressMotionInput& in) {
+PressMotion decide_press_motion(const PressMotionInput& in) {
+    if (in.since_motion_ms >= kFlickLiftWindowMs) {
+        return PressMotion::Grab;
+    }
+    if (!in.released) {
+        return PressMotion::Pending;
+    }
+    if (in.moving_ms == 0) {
+        return (in.moving_dx != 0 || in.moving_dy != 0) ? PressMotion::Swipe : PressMotion::Grab;
+    }
     const double px_per_mm = (std::isfinite(in.px_per_mm) && in.px_per_mm > 0.0)
                                  ? in.px_per_mm
                                  : kPressMotionFallbackPxPerMm;
-    if (in.elapsed_ms == 0) {
-        return (in.travel_dx != 0 || in.travel_dy != 0) ? PressMotion::Swipe : PressMotion::Grab;
-    }
-    if (speed_mm_per_s(in.travel_dx, in.travel_dy, in.elapsed_ms, px_per_mm) >=
-        kSwipeMinSpeedMmPerS) {
-        return PressMotion::Swipe;
-    }
-    if (in.recent_ms > 0 && speed_mm_per_s(in.recent_dx, in.recent_dy, in.recent_ms, px_per_mm) >=
-                                kSwipeMinSpeedMmPerS) {
-        return PressMotion::Swipe;
-    }
-    return PressMotion::Grab;
+    return speed_mm_per_s(in.moving_dx, in.moving_dy, in.moving_ms, px_per_mm) >=
+                   kFlickMinSpeedMmPerS
+               ? PressMotion::Swipe
+               : PressMotion::Grab;
 }
 
-void PressMotionTracker::reset(int x, int y, uint32_t tick_ms) {
+void PressMotionTracker::reset(int x, int y, uint32_t tick_ms, double still_radius_px) {
     origin_ = {x, y, tick_ms};
+    still_ = origin_;
+    latest_ = origin_;
+    moving_ = false;
+    still_radius_sq_ = still_radius_px * still_radius_px;
     ring_[0] = origin_;
     head_ = 0;
     count_ = 1;
 }
 
 void PressMotionTracker::add(int x, int y, uint32_t tick_ms) {
+    latest_ = {x, y, tick_ms};
+    if (!moving_) {
+        const double dx = x - origin_.x;
+        const double dy = y - origin_.y;
+        if (dx * dx + dy * dy > still_radius_sq_) {
+            moving_ = true;
+        } else {
+            still_ = latest_;
+        }
+    }
     head_ = (head_ + 1) % kHistory;
-    ring_[static_cast<size_t>(head_)] = {x, y, tick_ms};
+    ring_[static_cast<size_t>(head_)] = latest_;
     if (count_ < kHistory) {
         ++count_;
     }
 }
 
-PressMotionInput PressMotionTracker::input(double px_per_mm) const {
+PressMotionInput PressMotionTracker::input(uint32_t now_ms, double px_per_mm, bool released) const {
     PressMotionInput in;
     in.px_per_mm = px_per_mm;
-    if (count_ == 0) {
-        return in;
-    }
-    const Sample& now = ring_[static_cast<size_t>(head_)];
-    in.travel_dx = now.x - origin_.x;
-    in.travel_dy = now.y - origin_.y;
-    in.elapsed_ms = now.tick_ms - origin_.tick_ms;
-
-    // Newest first: the first sample old enough bounds the window. A ring that
-    // wrapped past every old-enough sample falls back to the press-down.
-    Sample base = origin_;
-    for (int i = 1; i < count_; ++i) {
-        const Sample& s = ring_[static_cast<size_t>((head_ - i + kHistory) % kHistory)];
-        if (now.tick_ms - s.tick_ms >= kSwipeRecentWindowMs) {
-            base = s;
-            break;
-        }
-    }
-    in.recent_dx = now.x - base.x;
-    in.recent_dy = now.y - base.y;
-    in.recent_ms = now.tick_ms - base.tick_ms;
+    in.released = released;
+    in.moving_dx = latest_.x - still_.x;
+    in.moving_dy = latest_.y - still_.y;
+    in.moving_ms = latest_.tick_ms - still_.tick_ms;
+    in.since_motion_ms = now_ms - still_.tick_ms;
     return in;
 }
 

@@ -275,11 +275,13 @@ class GridEditMode {
     /// what the press is on: the selected widget (its grab band included) or
     /// any other widget arms the press, which holds the page swipe off; a
     /// press on empty grid selects nothing (deselects) on that cycle and
-    /// never arms. When an armed press's travel passes kDragThresholdPx,
-    /// classify_press_motion() decides it: a swipe hands the gesture back to
-    /// the page scroller in the same read and takes no further grid action; a
-    /// grab selects the widget, if it was not, and starts a drag, or a resize
-    /// when the press landed in a resizable widget's edge band.
+    /// never arms. When an armed press's travel passes kDragThresholdPx it
+    /// stays armed, pending, until decide_press_motion() answers: a lift soon
+    /// after the finger started moving is a swipe, which turns the page and
+    /// takes no further grid action; a finger still down when the lift window
+    /// closes (or at a hold) is a grab, which selects the widget, if it was
+    /// not, and starts a drag under the finger, or a resize when the press
+    /// landed in a resizable widget's edge band.
     void handle_pressing(lv_event_t* e);
     void handle_released(lv_event_t* e);
 
@@ -549,7 +551,11 @@ class GridEditMode {
                               int page = -1) const;
 
     // Drag helpers
-    void handle_drag_start(lv_event_t* e);
+    /// Start the drag or resize of the selected widget that its press at
+    /// press_origin_ began, with the pointer now at @p point. A drag keeps the
+    /// widget's press point under the finger, so travel before the start is
+    /// caught up at once.
+    void handle_drag_start(lv_point_t point);
     void handle_drag_move(lv_event_t* e);
     /// Put the dragged widget, and its selection outline, at screen point
     /// @p widget_pos on the top layer.
@@ -662,9 +668,23 @@ class GridEditMode {
     void on_callout_action(helix::ui::TileCalloutAction action);
     /// Whether @p pt is past the drag threshold from the press.
     [[nodiscard]] bool past_drag_threshold(lv_point_t pt) const;
-    /// Decide the armed press whose travel just passed the drag threshold:
-    /// hand a swipe to the page scroller, or grab its target.
-    void decide_armed_press(lv_event_t* e);
+    /// The armed press's travel just passed the drag threshold: a held press
+    /// grabs, any other waits for decide_press_motion() (press_pending_).
+    void decide_armed_press();
+    /// Ask decide_press_motion() about the pending press, @p released or not,
+    /// and carry out a verdict: a swipe turns the page toward the flick, a
+    /// grab picks up the target. Returns whether it decided.
+    bool resolve_pending_press(bool released);
+    /// Grab the armed press's target at the latest pointer sample.
+    void grab_armed_press();
+    /// Arm the one-shot that closes the lift window when no read arrives to.
+    void start_press_decision_timer(uint32_t delay_ms);
+    /// Cancel it. Cancel-safe from the destructor and inside lv_timer_handler.
+    void cancel_press_decision_timer();
+    static void press_decision_cb(lv_timer_t* timer);
+    /// Logical px per mm of the grid's display: the 160 DPI reference scaled
+    /// by the UI scale the resolved panel DPI chose.
+    [[nodiscard]] double press_px_per_mm() const;
     /// Whether this hold, latched on the selected tile, raises its callout
     /// instead of grabbing at once: a hold inside the tile that does not start
     /// a resize.
@@ -755,9 +775,15 @@ class GridEditMode {
     /// Where the grab's press armed: the arming cycle's point, or the point
     /// of the hold that grabbed. Drag start classifies against it.
     lv_point_t press_origin_ = {0, 0};
-    /// The armed press's pointer samples, which classify_press_motion() reads
-    /// when its travel passes the drag threshold.
+    /// The armed press's pointer samples, which decide_press_motion() reads
+    /// once its travel passes the drag threshold.
     PressMotionTracker press_motion_;
+    /// The armed press passed the drag threshold and waits for its lift or
+    /// for the lift window to close. It stays armed, holding the page.
+    bool press_pending_ = false;
+    /// Closes the lift window for a finger that rests after moving and sends
+    /// no read to decide on.
+    lv_timer_t* press_decision_timer_ = nullptr;
     /// A hold has raised the callout over the armed press: its travel grabs
     /// whatever its speed, since the hold already chose the tile.
     bool press_held_ = false;

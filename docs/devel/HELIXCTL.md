@@ -560,7 +560,7 @@ press armed on a widget, a drag or a resize) and the widget catalog is closed, t
 carousel swipes when there is more than one page, and a swipe stops at the last page: the
 next-page slot past it is a drop target, within reach only while a drag is live
 (`src/ui/home/ui_panel_home.cpp#apply_edit_swipe_policy`). A single-page home has nothing to swipe to.
-Swipe on empty grid, or flick from a widget (one jump of 80 px or more):
+Swipe on empty grid:
 
 ```bash
 helix-screen ctl press 620 160
@@ -570,12 +570,13 @@ helix-screen ctl release 180 160
 ```
 
 **A press on a widget moves it, unless it flicks.** A press on any widget, selected or not, holds
-the page swipe off until the pointer passes the drag threshold; then its speed decides
-(`src/ui/home/grid_edit_mode.cpp#decide_armed_press`). Through ctl, each command is a separate
-process, and LVGL keeps reading the last point between them, so the speed is set by how far one
-`move` jumps: a jump of 80 px or more after a rest is a flick and swipes the page, while steps of
-30 px or less are a drag. A drag selects the widget and moves it, or resizes it when the press
-landed in a resizable widget's edge band. The release commits. A release that lands away from its
+the page swipe off until it lifts or grabs. Past the drag threshold, a release within 150 ms of
+the finger starting to move is a flick and turns the page; a pointer still down after that grabs
+(`src/ui/home/grid_edit_mode.cpp#resolve_pending_press`). Each ctl command is a separate process,
+and the gap between a `move` and the next command is often longer than that, so through ctl a
+press on a widget that moves is a drag; swipe from empty grid. A drag selects the widget and
+moves it under the pointer, or resizes it when the press landed in a resizable widget's edge
+band. The release commits. A release that lands away from its
 press never changes the selection, so a drop the grid rejects leaves the dragged widget selected
 (`src/ui/home/ui_panel_home.cpp#on_home_grid_clicked`):
 

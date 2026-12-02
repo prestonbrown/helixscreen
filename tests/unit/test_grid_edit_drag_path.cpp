@@ -23,6 +23,7 @@
 #include "../test_helpers/scoped_whole_cell_def.h"
 #include "config.h"
 #include "grid_edit_mode.h"
+#include "grid_edit_press_motion.h"
 #include "grid_layout.h"
 #include "panel_widget_config.h"
 #include "panel_widget_manager.h"
@@ -38,9 +39,11 @@ using helix_test::ScopedPointerIndev;
 
 namespace {
 
-/// The finger rests this long after landing before its first move, so a move
-/// of a few dozen px in one read is a drag's pace, not a page flick's.
+/// The finger rests this long after landing before its first move, with no
+/// read between: the move that crosses the drag threshold comes after the lift
+/// window (kFlickLiftWindowMs) has closed, so it grabs in that read.
 constexpr uint32_t kRestBeforeDragMs = 300;
+static_assert(kRestBeforeDragMs >= kFlickLiftWindowMs, "the rest outlasts the lift window");
 
 /// Forwards LV_EVENT_PRESSING to the GridEditMode instance under test — the
 /// same wiring HomePanel::on_home_grid_pressing uses in production
