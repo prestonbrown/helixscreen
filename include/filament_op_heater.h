@@ -34,6 +34,7 @@
 #include "filament_op_execute.h"
 #include "filament_op_slot_resolver.h"
 #include "helix_shared_callback.h"
+#include "nozzle_material_memory.h"
 #include "temperature_rules.h"
 
 #include <chrono>
@@ -50,10 +51,6 @@ class PrinterState;
 } // namespace helix
 
 namespace helix::ui {
-
-/// What a filament op does with the melt zone. Picks the slot whose material sets
-/// the temperature, and the copy in log lines and toasts.
-enum class FilamentHeatOp { Load, Unload, Purge, Extrude, Retract };
 
 /// Short lowercase name for @p op, for log lines. Never null.
 [[nodiscard]] const char* filament_heat_op_name(FilamentHeatOp op);
@@ -195,8 +192,19 @@ class FilamentOpHeater {
     /// How long a backend op may run before its completion stops being watched.
     static constexpr std::chrono::minutes kBackendWatchTimeout{15};
 
+    /// Where the per-heater NozzleMaterialMemory lives between runs, as its JSON
+    /// text. Unset keeps it in this heater only.
+    struct MaterialStore {
+        std::function<std::string()> load;
+        std::function<void(const std::string&)> save;
+    };
+
+    /// The printer's own config section (Config::df()), so it follows a printer switch.
+    [[nodiscard]] static MaterialStore config_material_store();
+
     /// @param clock Steady time; unset reads std::chrono::steady_clock.
-    explicit FilamentOpHeater(PrinterState& state, Clock clock = {});
+    /// @param store Where the nozzle material memory persists.
+    explicit FilamentOpHeater(PrinterState& state, Clock clock = {}, MaterialStore store = {});
     ~FilamentOpHeater();
 
     FilamentOpHeater(const FilamentOpHeater&) = delete;
@@ -212,6 +220,22 @@ class FilamentOpHeater {
 
     /// Run @p req.run now, or heat first and run it once hot.
     Outcome run_after_preheat(PreheatRequest req);
+
+    /**
+     * @brief The material an op on @p slot heats for: op_preheat_material() over
+     *        the lane's material (else @p fallback), what is in the heater's
+     *        toolhead and its unpurged outgoing material.
+     *
+     * The toolhead's material is the firmware's actively loaded lane on that
+     * heater when it names one, else the last material this heater saw loaded
+     * there. Macro temperature prefills use it too, so a macro is offered the
+     * temperature the preheat reaches. Main thread.
+     */
+    [[nodiscard]] std::optional<PreheatTarget>
+    material_for_op(FilamentHeatOp op, int slot, const std::optional<PreheatTarget>& fallback);
+
+    /// The memory as it stands, for tests and logs.
+    [[nodiscard]] NozzleMaterialMemory nozzle_materials() const;
 
     /// Whether a preheat is waiting.
     [[nodiscard]] bool pending() const {
@@ -324,6 +348,25 @@ class FilamentOpHeater {
         TimePoint deadline{};
     };
 
+    /// An op this heater issued a ticket for, and what its success means for the
+    /// nozzle material memory.
+    struct MaterialOp {
+        FilamentOpTicket ticket = 0;
+        FilamentHeatOp op = FilamentHeatOp::Load;
+        std::string heater;
+        std::optional<PreheatTarget> loads; ///< A load's incoming material
+    };
+
+    /// The heater an op on @p slot heats, by name.
+    [[nodiscard]] std::string heater_for_slot(int slot) const;
+    /// The material of the lane the firmware reports loaded on @p heater, when it names one.
+    [[nodiscard]] std::optional<PreheatTarget> firmware_loaded_material(const std::string& heater);
+    /// Fold the firmware's loaded lanes into the memory; saves on a change.
+    void sync_firmware_materials();
+    void save_materials();
+    /// Apply @p ticket's success to the memory, and drop its record.
+    void settle_material_op(FilamentOpTicket ticket, bool succeeded);
+
     void start_heating(Pending p, int send_c, const std::string& material_name);
     void on_temperature();
     void on_target(int target_deci);
@@ -363,6 +406,10 @@ class FilamentOpHeater {
 
     PrinterState& state_;
     Clock clock_;
+    MaterialStore store_;
+    NozzleMaterialMemory materials_;
+    std::vector<MaterialOp> material_ops_;
+    ObserverGuard slots_observer_;
     std::optional<Pending> pending_;
     FilamentOpTicket next_ticket_ = 0;
     std::vector<Heated> heated_;
@@ -389,6 +436,15 @@ class FilamentOpHeater {
 /// external spool's (resolve_load_preheat_material()). nullopt when neither names
 /// one, so a surface's own tail (a material preset, a default) applies.
 [[nodiscard]] std::optional<PreheatTarget> preheat_material_for_slot(int slot);
+
+/// The heat op a filament macro runs.
+[[nodiscard]] FilamentHeatOp heat_op_for(FilamentMacroOp op);
+
+/// FilamentOpHeater::material_for_op() on the app's heater; with none yet, the
+/// lane's material, else @p fallback. For a surface's macro temperature prefill.
+[[nodiscard]] std::optional<PreheatTarget>
+preheat_material_for_op(FilamentHeatOp op, int slot,
+                        const std::optional<PreheatTarget>& fallback = std::nullopt);
 
 /// preheat_skip_reason() for an op with no tier plan (purge, extrude, retract):
 /// only the user's own claim applies, because no backend or macro has been chosen.

@@ -2888,6 +2888,35 @@ load_target = max(new_material_temp, last_nonzero_nozzle_target, current_actual_
 
 **User feedback.** When (and only when) the guard raises the target above the request, an info toast fires: *"Holding nozzle at N°C to purge previous filament."* (plus an `spdlog::info` line). No toast when the request already clears the floor.
 
+### The material in the toolhead
+
+The latch knows a temperature, and only for this session. The material an op heats for also counts
+what is in the toolhead, which a cold start or a lane edit hides from the latch: ASA in the
+nozzle, a swap to a PLA lane, has to melt the ASA out first. `FilamentOpHeater::material_for_op()`
+answers it for `run_after_preheat()` and for both surfaces' macro temperature prefills, by the
+pure `op_preheat_material()` (`include/nozzle_material_memory.h`):
+
+| Op | Heats for the hottest of |
+|----|------|
+| Load, Unload, Retract | the op's lane (else the external spool, else the surface's fallback), and the material in the toolhead |
+| Purge, Extrude | those, and the outgoing material a swap replaced that no purge has cleared yet |
+
+**What is in the toolhead**, per heater: the lane the firmware reports actively loaded on it
+(`AmsBackend::slot_is_actively_loaded()`, its mapped extruder by `resolve_op_nozzle()`) when that
+lane names a material, else the `NozzleMaterialMemory` record while it says loaded. The memory
+learns from the firmware's loaded lanes (on every `slots_version` bump once the heater has been
+asked, and at each request, so a swap run by another client or a print counts), from a Load this
+app ran succeeding (the only source on a printer with no filament system), from an Unload
+succeeding (the material stays as residue, and becomes the outgoing one at the next load), and
+from a Purge succeeding (clears the outgoing material). A failed or cancelled op changes nothing.
+
+Unlike the latch it **is persisted**, as JSON at `Config::df() + "filament/nozzle_materials"`
+(`FilamentOpHeater::config_material_store()`), so it follows a printer switch and survives a
+restart. The lane's material is always one of the candidates, so a memory that missed a change
+(a load from another client on a printer with no filament system) can only raise an op's
+temperature, never take it below the lane's.
+Tests: `[nozzle_material]`.
+
 ---
 
 ## Supported Backends

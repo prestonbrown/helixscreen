@@ -1922,10 +1922,11 @@ void AmsOperationSidebar::handle_bypass_toggle() {
 
 // Preheat Logic
 
-std::optional<int> AmsOperationSidebar::material_load_temp_for_slot(int slot_index) {
+std::optional<int> AmsOperationSidebar::material_temp_for_op(helix::ui::FilamentMacroOp op,
+                                                             int slot_index) {
     // The rule FilamentOpHeater heats by, so the macro is offered the
     // temperature the preheat reaches.
-    if (const auto material = preheat_material_for_slot(slot_index)) {
+    if (const auto material = preheat_material_for_op(helix::ui::heat_op_for(op), slot_index)) {
         return material->temp_c;
     }
     return std::nullopt;
@@ -1942,9 +1943,8 @@ AmsOperationSidebar::macro_temp_prefill(helix::ui::FilamentMacroOp op, int slot_
     }
     const helix::ui::OpNozzle nozzle = helix::ui::resolve_op_nozzle(
         AmsState::instance().get_backend(), slot_index, printer_state_, api->get_safety_limits());
-    return helix::ui::nozzle_temp_prefill(op, nozzle.target_c,
-                                          material_load_temp_for_slot(slot_index), nozzle.floor_c,
-                                          nozzle.ceiling_c);
+    return helix::ui::nozzle_temp_prefill(op, nozzle.target_c, material_temp_for_op(op, slot_index),
+                                          nozzle.floor_c, nozzle.ceiling_c);
 }
 
 void AmsOperationSidebar::handle_load_with_preheat(int slot_index) {

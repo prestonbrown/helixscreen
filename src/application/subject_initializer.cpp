@@ -443,7 +443,9 @@ void SubjectInitializer::init_temperature_control(helix::IMoonrakerAPI* api) {
 
     // The nozzle heat around every filament op. Here, not on a panel: the
     // surface that asks (a tile's dialog) is often gone before the nozzle is hot.
-    m_filament_op_heater = std::make_unique<helix::ui::FilamentOpHeater>(get_printer_state());
+    m_filament_op_heater = std::make_unique<helix::ui::FilamentOpHeater>(
+        get_printer_state(), helix::ui::FilamentOpHeater::Clock{},
+        helix::ui::FilamentOpHeater::config_material_store());
     helix::PanelWidgetManager::instance().register_shared_resource<helix::ui::FilamentOpHeater>(
         m_filament_op_heater.get());
 
