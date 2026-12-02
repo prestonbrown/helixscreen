@@ -881,7 +881,8 @@ std::vector<int> hub_groups_of_tool(const ams_draw::SystemToolLayout& layout, in
 }
 
 std::string upstream_lane_caption(const helix::AmsSystemInfo& info,
-                                  const helix::AmsBackend& backend, int slot) {
+                                  const helix::AmsBackend& backend, int slot,
+                                  UpstreamLaneForm form) {
     const auto upstream = backend.upstream_slot(slot);
     if (!upstream) {
         return {};
@@ -891,8 +892,11 @@ std::string upstream_lane_caption(const helix::AmsSystemInfo& info,
         if (*upstream >= unit.first_slot_global_index &&
             *upstream < unit.first_slot_global_index + unit.slot_count) {
             const int local = *upstream - unit.first_slot_global_index;
-            return unit_scoped_label(ams_draw::get_unit_display_name(unit, static_cast<int>(u)),
-                                     lane_number_text(local));
+            const std::string name = ams_draw::get_unit_display_name(unit, static_cast<int>(u));
+            if (form == UpstreamLaneForm::Label) {
+                return name + " " + lane_label(backend.lane_noun_for(*upstream), local);
+            }
+            return unit_scoped_label(name, lane_number_text(local));
         }
     }
     return {};

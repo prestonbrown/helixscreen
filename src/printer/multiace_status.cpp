@@ -133,6 +133,18 @@ Bay parse_bay(const json& slot, int position, const std::vector<int>& gate_statu
         }
     }
 
+    if (bay.status == SlotStatus::EMPTY) {
+        // An empty bay holds no spool. The tag fields an ACE Pro keeps from
+        // the last one say nothing about the next.
+        bay.material.clear();
+        bay.subtype.clear();
+        bay.brand.clear();
+        bay.sku.clear();
+        bay.uid.clear();
+        bay.rfid = 0;
+        return bay;
+    }
+
     if (const json* color = field(slot, "color")) {
         bay.color = ace::parse_slot_color(*color);
         // The raw device triple [0,0,0] is the tag's black only beside a
@@ -153,6 +165,7 @@ bool is_free_place(const json& u) {
 Unit parse_unit(const json& u, int position) {
     Unit unit;
     unit.idx = int_of(field(u, "idx")).value_or(position);
+    unit.place = int_of(field(u, "unit_place")).value_or(unit.idx);
     unit.connected = bool_of(field(u, "connected")).value_or(false);
     unit.protocol = str_or_empty(u, "protocol");
     unit.kind = str_or_empty(u, "kind");
@@ -193,7 +206,7 @@ std::string unit_display_name(const Unit& unit) {
     if (!unit.name.empty()) {
         return unit.name;
     }
-    return fmt::format("{} {}", unit.kind == "cfs" ? "CFS" : "ACE", unit.idx + 1);
+    return fmt::format("MMU {}", unit.place + 1);
 }
 
 bool present(const helix::PrinterDiscovery& hw) {

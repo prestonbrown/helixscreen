@@ -32,17 +32,22 @@ struct HubGroup {
     std::string hub_id;     ///< Empty for a unit that is its own hub
     std::vector<int> units; ///< Member unit indices, in backend order
 };
+/// How upstream_lane_caption() spells the lane it names.
+enum class UpstreamLaneForm {
+    Caption, ///< Unit and 1-based position, "ACE 2 · 3": a fed lane's column caption
+    Label,   ///< Unit and the position's own label, "MMU 2 Slot 3": a header naming the source
+};
+
 /**
- * @brief Caption naming the lane whose spool feeds @p slot: the upstream
- *        lane's unit and position, "ACE 2 · 3"
+ * @brief The lane whose spool feeds @p slot, named by its unit and position.
  *
  * Built from the backend's upstream_slot(): empty when the lane's spool is its
  * own, when it has no backend answer, or when the upstream lane is not one
- * this system shows. The position is 1-based inside its unit, spelled with the
- * shared unit separator.
+ * this system shows. The position counts from 1 inside its unit.
  */
 [[nodiscard]] std::string upstream_lane_caption(const helix::AmsSystemInfo& info,
-                                                const helix::AmsBackend& backend, int slot);
+                                                const helix::AmsBackend& backend, int slot,
+                                                UpstreamLaneForm form = UpstreamLaneForm::Caption);
 
 } // namespace helix::ui
 

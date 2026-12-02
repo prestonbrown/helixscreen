@@ -270,8 +270,8 @@ AmsBackendSnapmaker::AmsBackendSnapmaker(IMoonrakerAPI* api, helix::IMoonrakerCl
     // Initialize 1 unit with 4 slots
     AmsUnit unit;
     unit.unit_index = 0;
-    unit.name = "SnapSwap";
-    unit.display_name = "SnapSwap";
+    unit.name = kUnitName;
+    unit.display_name = kUnitName;
     unit.slot_count = kNumTools;
     unit.first_slot_global_index = 0;
     unit.connected = true;
@@ -602,13 +602,13 @@ AmsError AmsBackendSnapmaker::do_load_filament(int slot_index) {
     case FilamentOpEligibility::FeederUnavailable:
         if (auto_load_off(channel_snapshot(slot_index))) {
             return AmsErrorHelper::slot_ineligible(
-                lane_noun(), slot_index,
+                lane_noun_for(slot_index), slot_index,
                 TR_NOOP("Auto loading is off; turn it on under Print Behavior"));
         }
         [[fallthrough]];
     case FilamentOpEligibility::AlreadyLoaded:
     case FilamentOpEligibility::SensorDisabled:
-        return AmsErrorHelper::slot_ineligible(lane_noun(), slot_index,
+        return AmsErrorHelper::slot_ineligible(lane_noun_for(slot_index), slot_index,
                                                filament_op_eligibility_reason(eligibility));
     default:
         break;
@@ -1428,7 +1428,7 @@ AmsError AmsBackendSnapmaker::unconfirmed_load_error(int head, std::string techn
                     tool),
         retry_on_resume
             ? fmt::format(fmt::runtime(lv_tr("Tap Resume to try the load again from {}.")),
-                          AmsErrorHelper::position_label(lane_noun(), head))
+                          AmsErrorHelper::position_label(lane_noun_for(head), head))
             : std::string(lv_tr("Load it in the filament panel, then tap Resume.")));
 }
 
@@ -2247,8 +2247,8 @@ void AmsBackendSnapmaker::apply_channel_outcome_locked(int i, const std::string&
         } else {
             system_info_.action = AmsAction::ERROR;
             system_info_.operation_detail =
-                has_error_token ? friendly_channel_error(error, lane_noun(), i)
-                                : friendly_channel_state_fail(op_state, lane_noun(), i);
+                has_error_token ? friendly_channel_error(error, lane_noun_for(i), i)
+                                : friendly_channel_state_fail(op_state, lane_noun_for(i), i);
             fx.changed = true;
         }
     } else if (!op_state.empty() && !op_info.ignore) {
@@ -2906,6 +2906,7 @@ void AmsBackendSnapmaker::handle_status(const nlohmann::json& status) {
         apply_toolhead_sensors_locked(delta, fx);
 
         converge_locked(fx);
+        finish_extension_locked(fx.changed);
 
         fx.official_repairs = official_flag_repairs_locked();
         fx.record_restores = record_restores_locked();

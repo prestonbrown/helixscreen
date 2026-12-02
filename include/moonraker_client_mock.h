@@ -2866,15 +2866,22 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
     int multiace_units_{1};
     /// HELIX_MOCK_MULTIACE_MODE, read once at start ("head" | "multi").
     std::string multiace_mode_{"head"};
-    /// Whether @p head is fed from the side feeder: head mode wires one unit
-    /// per head, so heads past the unit count have no ACE. Caller holds
-    /// multiace_mutex_.
+    /// HELIX_MOCK_MULTIACE_KINDS, one engine `kind` per unit (v1, v2, ace2k,
+    /// cfs); a unit past the list is a v1 ACE Pro.
+    std::vector<std::string> multiace_kinds_;
+    /// HELIX_MOCK_MULTIACE_FEEDER_HEADS: the heads switched to their own side
+    /// feeder (head_feeder in head mode, head_manual in multi mode).
+    std::array<bool, 4> multiace_side_feeder_{};
+    /// Whether @p head is fed from the side feeder: switched to it, or in head
+    /// mode past the unit count, since head mode wires one unit per head.
+    /// Caller holds multiace_mutex_.
     [[nodiscard]] bool multiace_head_is_feeder(int head) const {
-        return multiace_mode_ != "multi" && head >= multiace_units_;
+        return multiace_side_feeder_[static_cast<size_t>(head)] ||
+               (multiace_mode_ != "multi" && head >= multiace_units_);
     }
     /// Guards the fields above across the simulation and gcode threads.
     mutable std::mutex multiace_mutex_;
-    /// Read the two HELIX_MOCK_MULTIACE_* knobs into the members (idempotent).
+    /// Read the HELIX_MOCK_MULTIACE_* knobs into the members (idempotent).
     void read_multiace_knobs();
 
     // --- CFS mock (K1 stock dialect) ----------------------------------------

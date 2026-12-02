@@ -64,6 +64,12 @@ class AmsStateTestAccess {
         return RunoutGrace::kWindow;
     }
 
+    /// Write the loaded card's position header for @p slot on @p backend.
+    static void set_current_slot_header(AmsState& ams, AmsBackend& backend,
+                                        const AmsSystemInfo& info, int slot) {
+        ams.set_current_slot_header(backend, info, slot);
+    }
+
     /// Drop the cached system_info() readings, as a backend event does, for a
     /// test backend whose answer changes without raising one.
     static void invalidate_system_info(AmsState& ams) {

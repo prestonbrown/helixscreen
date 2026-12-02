@@ -28,15 +28,20 @@ namespace {
 /// HELIX_MOCK_AMS=multiace (plus the MULTIACE_* knobs), restored on teardown.
 class MultiaceMockEnv : public HelixTestFixture {
   public:
-    MultiaceMockEnv(const char* mode = nullptr, const char* units = nullptr) {
+    MultiaceMockEnv(const char* mode = nullptr, const char* units = nullptr,
+                    const char* kinds = nullptr, const char* feeder_heads = nullptr) {
         set("HELIX_MOCK_AMS", "multiace", ams_);
         set("HELIX_MOCK_MULTIACE_MODE", mode, mode_);
         set("HELIX_MOCK_MULTIACE_UNITS", units, units_);
+        set("HELIX_MOCK_MULTIACE_KINDS", kinds, kinds_);
+        set("HELIX_MOCK_MULTIACE_FEEDER_HEADS", feeder_heads, feeder_heads_);
     }
     ~MultiaceMockEnv() override {
         restore("HELIX_MOCK_AMS", ams_);
         restore("HELIX_MOCK_MULTIACE_MODE", mode_);
         restore("HELIX_MOCK_MULTIACE_UNITS", units_);
+        restore("HELIX_MOCK_MULTIACE_KINDS", kinds_);
+        restore("HELIX_MOCK_MULTIACE_FEEDER_HEADS", feeder_heads_);
     }
 
   private:
@@ -61,7 +66,7 @@ class MultiaceMockEnv : public HelixTestFixture {
             unsetenv(name);
         }
     }
-    EnvValue ams_, mode_, units_;
+    EnvValue ams_, mode_, units_, kinds_, feeder_heads_;
 };
 
 } // namespace
@@ -204,4 +209,45 @@ TEST_CASE_METHOD(MultiaceBadModeEnv, "mock multiace rejects a mode word it does 
     CHECK(log.count_containing("HELIX_MOCK_MULTIACE_MODE") > 0);
     const multiace::StatusDelta d = multiace::parse_ace_status(client.multiace_status_json());
     CHECK(d.mode == std::optional<multiace::Mode>{multiace::Mode::HEAD});
+}
+
+namespace {
+struct MultiaceMixedKindsEnv : MultiaceMockEnv {
+    MultiaceMixedKindsEnv() : MultiaceMockEnv("multi", "4", "ace2k,v1,v2,cfs", "1,4") {}
+};
+} // namespace
+
+TEST_CASE_METHOD(MultiaceMixedKindsEnv, "mock multiace serves each unit kind and feeder head",
+                 "[multiace][mock]") {
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::SNAPMAKER_U1);
+    class MultiAceOnMock : public AmsBackendMultiAce {
+      public:
+        MultiAceOnMock() : AmsBackendMultiAce(nullptr, nullptr) {
+            running_.store(true);
+        }
+        void frame(const json& status) {
+            SnapmakerTestAccess::handle_status(*this, status);
+        }
+    };
+    MultiAceOnMock backend;
+    backend.frame(json{{"ace", client.multiace_status_json()}});
+    const AmsSystemInfo info = backend.get_system_info();
+
+    REQUIRE(info.units.size() == 5);
+    CHECK(info.units[4].name == "MMU 4");
+    const multiace::StatusDelta d = multiace::parse_ace_status(client.multiace_status_json());
+    REQUIRE(d.aces);
+    REQUIRE(d.aces->size() == 4);
+    CHECK((*d.aces)[0].model == "ACE 2 Pro (ace2k)");
+    CHECK((*d.aces)[1].model == "ACE Pro");
+    CHECK((*d.aces)[2].model == "ACE 2 Pro");
+    CHECK((*d.aces)[3].model == "Creality CFS Nano");
+
+    // Multi mode switches a head to its side feeder with head_manual; the
+    // resting route goes to the first head still fed by the units.
+    using helix::ui::LaneNoun;
+    CHECK(backend.lane_noun_for(0) == LaneNoun::Feeder);
+    CHECK(backend.lane_noun_for(1) == LaneNoun::Toolhead);
+    CHECK(backend.lane_noun_for(3) == LaneNoun::Feeder);
+    CHECK(backend.upstream_slot(1) == std::optional<int>{multiace::bay_global(0, 1)});
 }

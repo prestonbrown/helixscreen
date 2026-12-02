@@ -18,15 +18,6 @@
 
 namespace helix::ui {
 
-namespace {
-
-/**
- * @brief The translated plural for @p noun, as a range header spells it.
- *
- * One fixed nominative plural per noun per locale, never derived from how many
- * positions the range covers: Russian would need three forms for a count and
- * agrees with neither end of a range, and a header is not a count anyway.
- */
 std::string noun_text_plural(LaneNoun noun) {
     switch (noun) {
     case LaneNoun::Lane:
@@ -44,6 +35,8 @@ std::string noun_text_plural(LaneNoun noun) {
     }
     return lv_tr("Slots");
 }
+
+namespace {
 
 std::atomic<bool> g_lane_numbering_from_zero{false};
 } // namespace
@@ -286,7 +279,7 @@ LaneNoun active_lane_noun() {
 
 std::string backend_lane_label(const AmsBackend& backend, int slot) {
     std::string name = backend.lane_name(slot);
-    return name.empty() ? lane_label(backend.lane_noun(), slot) : name;
+    return name.empty() ? lane_label(backend.lane_noun_for(slot), slot) : name;
 }
 
 std::string active_lane_label(int slot) {

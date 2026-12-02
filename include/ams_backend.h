@@ -3576,6 +3576,21 @@ class AmsBackend {
     }
 
     /**
+     * @brief The word for the one position at @p global_slot.
+     *
+     * lane_noun() everywhere unless one system's positions are of different
+     * kinds, or a position's kind changes at run time: a head that is a
+     * toolhead while upstream units feed it and a feeder while it takes its
+     * own side feeder. Display code naming one particular lane asks this; a
+     * surface naming the system's positions in general keeps lane_noun().
+     * Safe to call with the backend's mutex held.
+     */
+    [[nodiscard]] virtual helix::ui::LaneNoun lane_noun_for(int global_slot) const {
+        (void)global_slot;
+        return lane_noun();
+    }
+
+    /**
      * @brief The name the hardware prints on a lane, when it is not a number.
      *
      * Most backends number their lanes and lane_label() spells them ("Slot 3").
