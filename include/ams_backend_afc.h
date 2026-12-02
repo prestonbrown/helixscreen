@@ -12,6 +12,7 @@
 #include "ams_narration_matcher.h"
 #include "ams_spool_retention.h"
 #include "ams_subscription_backend.h"
+#include "ams_tip_forming.h"
 #include "ams_tool_park.h"
 #include "async_lifetime_guard.h"
 #include "core/observer_guard.h"
@@ -184,7 +185,8 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
                       public helix::ISpoolRetention,
                       public helix::ILaneFaults,
                       public helix::IToolPark,
-                      public helix::ILoadSensorPlace {
+                      public helix::ILoadSensorPlace,
+                      public helix::ITipForming {
   public:
     // The namespace is PRIVATE, deliberately NOT the shared "lane_data": AFC's
     // own plugin owns that one, deletes the whole namespace on every Klipper
@@ -220,8 +222,21 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         if (tag == helix::type_tag<helix::IToolPark>()) {
             return static_cast<helix::IToolPark*>(this);
         }
+        if (tag == helix::type_tag<helix::ITipForming>()) {
+            return static_cast<helix::ITipForming*>(this);
+        }
         return AmsSubscriptionBackend::capability(tag);
     }
+
+    // ITipForming: [AFC_form_tip] (ams_backend_afc_tip_forming.cpp).
+    [[nodiscard]] std::string tip_forming_unavailable_reason() const override;
+    [[nodiscard]] bool tip_forming_cutter_on() const override;
+    [[nodiscard]] bool tip_forming_enabled() const override;
+    [[nodiscard]] helix::tip::TipFormValues tip_forming_values() const override;
+    void apply_tip_forming(const helix::tip::TipFormValues& v) override;
+    void set_tip_forming_enabled(bool on) override;
+    void run_tip_forming_step(Step step, int slot_index, Done done) override;
+    void save_tip_forming(const helix::tip::TipFormValues& v, bool turn_on, Done done) override;
 
     /// Only a machine with an AFC Toolchanger unit has AFC_UNSELECT_TOOL.
     [[nodiscard]] bool supports_tool_park() const override;
@@ -291,6 +306,10 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         /// those get a tool lane, so only those can be mounted by
         /// AFC_SELECT_TOOL.
         std::set<std::string> toolchanger_extruders;
+        /// [AFC_form_tip] as Klipper read it; unset when the config has no section.
+        std::optional<helix::tip::TipFormValues> tip_form;
+        /// [AFC] form_tip_cmd; empty when the config leaves it out.
+        std::string form_tip_cmd;
     };
 
     /// Whether a unit's toolhead has a sensor. @p unit_extruders are the
@@ -1884,6 +1903,10 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         bool form_tip = false;
     };
     std::optional<TipConfig> tip_config_;
+    /// [AFC_form_tip] as Klipper read it, then as the screen last sent it; unset until
+    /// configfile.settings answers, and with no such section.
+    std::optional<helix::tip::TipFormValues> tip_form_values_;
+    std::string form_tip_cmd_;
     /// The [AFC] flags that decide which toolhead service macros a load runs
     /// (do_poop_kick_wipe). Unset until AFC.cfg has loaded (all steps show); once loaded, a key it
     /// omits is off, as in AFC.

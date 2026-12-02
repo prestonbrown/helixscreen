@@ -4252,6 +4252,14 @@ AmsBackendAfc::parse_configfile_topology(const nlohmann::json& response) {
     static constexpr const char* kOpenamsPrefix = "afc_openams ";
     for (auto it = settings->begin(); it != settings->end(); ++it) {
         const std::string key = helix::text_io::to_lower(it.key());
+        if (key == "afc_form_tip" && it.value().is_object()) {
+            topo.tip_form = helix::tip::values_from_settings(it.value());
+            continue;
+        }
+        if (key == "afc" && it.value().is_object()) {
+            topo.form_tip_cmd = helix::json_util::safe_string(it.value(), "form_tip_cmd");
+            continue;
+        }
         if (key.rfind(kOpenamsPrefix, 0) == 0 && it.value().is_object()) {
             const auto oams = it.value().find("oams");
             if (oams != it.value().end() && oams->is_string()) {
@@ -4297,6 +4305,8 @@ void AmsBackendAfc::apply_configfile_topology(ConfigfileTopology topo) {
         refresh_heads_unlocked();
         unit_oams_names_ = std::move(topo.oams_names);
         toolchanger_extruder_sections_ = std::move(topo.toolchanger_extruders);
+        tip_form_values_ = topo.tip_form;
+        form_tip_cmd_ = std::move(topo.form_tip_cmd);
         if (!topo.extruder_sensor_fitted.empty()) {
             extruder_sensor_fitted_ = std::move(topo.extruder_sensor_fitted);
             sensor_changed = refresh_unit_toolhead_sensors_unlocked();

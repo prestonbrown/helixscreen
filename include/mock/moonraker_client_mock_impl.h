@@ -2781,6 +2781,8 @@ class MoonrakerClientMock::Impl {
     /// HELIX_MOCK_KALICO_CONTROL=pid): a printer.cfg whose [extruder] the
     /// PID/MPC migration edits. Empty otherwise.
     static std::map<std::string, std::string> kalico_heater_config_files();
+    /// AFC/AFC.cfg for an AFC rig (HELIX_MOCK_AMS), as AFC ships it; empty otherwise.
+    static std::map<std::string, std::string> afc_rig_config_files();
 
   private:
     void append_material_zoffset_objects(json& objects) const;
