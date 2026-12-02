@@ -1875,7 +1875,8 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     };
     std::optional<TipConfig> tip_config_;
     /// The [AFC] flags that decide which toolhead service macros a load runs
-    /// (do_poop_kick_wipe). Unset until AFC.cfg has loaded; a key it omits counts as on.
+    /// (do_poop_kick_wipe). Unset until AFC.cfg has loaded (all steps show); once loaded, a key it
+    /// omits is off, as in AFC.
     struct ServiceStepConfig {
         bool poop = true;
         bool wipe = true;
