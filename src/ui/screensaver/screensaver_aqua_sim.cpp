@@ -7,11 +7,13 @@
 #include "screensaver_blur.h"
 #include "screensaver_buffer.h"
 #include "screensaver_fast_math.h"
+#include "screensaver_phase_timing.h"
 #include "screensaver_pixel_writer.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <optional>
 
 namespace helix::ui {
 
@@ -1003,9 +1005,11 @@ void AquaSim::derive_grids() {
 }
 
 DirtyRect AquaSim::paint_water(FrameTarget& frame) {
+    std::optional<SaverPhaseScope> phase(std::in_place, SaverPhase::Scene);
     derive_grids();
     Scene scene(*this);
     renderer_.render(scene);
+    phase.emplace(SaverPhase::Resolve);
 
     // Rows from the highest silhouette (less the feathering) down are redrawn, along with
     // whatever the last frame's water covered and the clock, which sits in the water.
@@ -1051,6 +1055,7 @@ DirtyRect AquaSim::paint_water(FrameTarget& frame) {
         }
     }
     renderer_.resolve(frame_.data(), kTintNone, from, ih_, frame_);
+    phase.emplace(SaverPhase::Upscale);
     const DirtyRect band = upscale_frame(frame_, iw_, ih_, scale_, from, ih_, frame);
     band_top_ = water_top * scale_;
 
@@ -1350,6 +1355,7 @@ void AquaSim::step(uint32_t dt_ms, FrameTarget& frame, std::minstd_rand& rng,
     // reflections sliding across them.
     const float dt_sim = static_cast<float>(dt_ms) / 1000.0f * kAquaTimeScale * calm_;
     t_sim_ += dt_sim;
+    std::optional<SaverPhaseScope> phase(std::in_place, SaverPhase::Evaluate);
     water_.evaluate(t_sim_, rng);
     const uint32_t emits = emit_steps_.steps_due(dt_ms, kEmitStepMs, kEmitStepsMax);
     // Paused water lies calm: no crest throws a droplet.
@@ -1393,6 +1399,7 @@ void AquaSim::step(uint32_t dt_ms, FrameTarget& frame, std::minstd_rand& rng,
         }
     }
 
+    phase.reset();
     const bool full = !painted_;
     if (full) {
         PixelWriter(frame).fill({});
@@ -1409,11 +1416,13 @@ void AquaSim::step(uint32_t dt_ms, FrameTarget& frame, std::minstd_rand& rng,
         }
     }
     const DirtyRect band = paint_water(frame);
+    phase.emplace(SaverPhase::Overlay);
     draw_rim(frame);
     draw_bubbles(frame);
     spray_.clear();
     draw_spray(frame, spray_);
     draw_clock(frame, reading);
+    phase.reset();
     painted_ = true;
 
     if (full) {

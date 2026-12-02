@@ -5,6 +5,7 @@
 #include "screensaver_base.h"
 
 #include "refresh_period_hold.h"
+#include "screensaver_phase_timing.h"
 
 #include <spdlog/spdlog.h>
 
@@ -56,6 +57,7 @@ void SaverBase::start() {
     // The display refreshes as often as the saver draws.
     helix::active_refresh_period_hold().follow(period_ms);
     active_ = true;
+    saver_phase_timing_start(disp);
     spdlog::info("[Screensaver] Type {} running at level {} ({} ms frames, {}x{})",
                  static_cast<int>(type()), level_, period_ms, screen_w_, screen_h_);
 }
@@ -65,6 +67,7 @@ void SaverBase::stop() {
         return;
     }
     spdlog::info("[Screensaver] Stopping type {}", static_cast<int>(type()));
+    saver_phase_timing_stop();
     timer_.cancel();
     stop_print_card();
     canvas_.release();
@@ -109,11 +112,15 @@ void SaverBase::run_frame(uint32_t dt_ms) {
     }
     step_print_reading(dt_ms);
     dirty_.clear();
-    on_frame(dt_ms, dirty_);
+    {
+        const SaverPhaseScope frame(SaverPhase::Frame);
+        on_frame(dt_ms, dirty_);
+    }
     if (!dirty_.empty()) {
         canvas_.invalidate(dirty_);
     }
     step_print_card(dt_ms, print_input_);
+    saver_phase_frame_done();
 }
 
 void SaverBase::step_print_reading(uint32_t dt_ms) {

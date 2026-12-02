@@ -9,6 +9,7 @@
 #include "screensaver_cpu_clock.h"
 #include "screensaver_gate.h"
 #include "screensaver_level_store.h"
+#include "screensaver_phase_timing.h"
 
 #include <cstdint>
 #include <string>
@@ -312,6 +313,29 @@ TEST_CASE("a level entry saved to config loads back from its path",
 
     config->get_json("/display/screensaver_levels").erase(NAME);
     CHECK_FALSE(helix::ui::load_level_entry(*config, NAME).has_value());
+}
+
+TEST_CASE("saver phase totals average each phase over the frames of a line",
+          "[screensaver][gate]") {
+    using helix::ui::SaverPhase;
+    helix::ui::SaverPhaseTotals totals;
+    CHECK(totals.mean_ms(SaverPhase::Scene) == 0.0);
+    for (uint32_t f = 0; f + 1 < helix::ui::SaverPhaseTotals::kFramesPerLine; f++) {
+        totals.add(SaverPhase::Scene, 3'000'000);
+        totals.add(SaverPhase::Flush, f % 2 == 0 ? 1'000'000 : 3'000'000);
+        totals.end_frame();
+    }
+    CHECK_FALSE(totals.due());
+    totals.add(SaverPhase::Scene, 3'000'000);
+    totals.add(SaverPhase::Flush, 3'000'000);
+    totals.end_frame();
+    CHECK(totals.due());
+    CHECK(totals.mean_ms(SaverPhase::Scene) == Catch::Approx(3.0));
+    CHECK(totals.mean_ms(SaverPhase::Flush) == Catch::Approx(2.0));
+    CHECK(totals.mean_ms(SaverPhase::Upscale) == 0.0);
+    totals.reset();
+    CHECK_FALSE(totals.due());
+    CHECK(totals.mean_ms(SaverPhase::Scene) == 0.0);
 }
 
 #endif // HELIX_ENABLE_SCREENSAVER
