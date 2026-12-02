@@ -161,15 +161,14 @@ class Drawing:
                 self.scene.poly(pts, kit.shade(self.camera, "#ffffff", nrm, amb=0.62, dif=0.45, spec=0.3), lane=0)
 
 
-def lofted_cover(d, lean, half_width, corner, z0, z1, depth, color, stations=48, corner_steps=6, **shade):
-    """A cover whose face leans back by lean(z) and whose width is half_width(z), its corners rounded by corner
-    over corner_steps facets (1 is a chamfer). shade passes Drawing.facet's lighting (amb, dif, spec) to every facet."""
+def lofted_cover(d, lean, half_width, corner, z0, z1, depth, color, stations=48):
+    """A cover whose face leans back by lean(z) and whose width is half_width(z), its corners rounded by corner."""
 
     def section(z):
         y, w = lean(z), half_width(z)
         pts = [(0.0, y)]
-        for i in range(corner_steps + 1):
-            a = math.pi / 2 * i / corner_steps
+        for i in range(7):
+            a = math.pi / 2 * i / 6
             pts.append((w - corner + corner * math.sin(a), y + corner * (1 - math.cos(a))))
         return pts
 
@@ -178,16 +177,16 @@ def lofted_cover(d, lean, half_width, corner, z0, z1, depth, color, stations=48,
         a, b = section(za), section(zb)
         for side in (-1, 1):
             for j in range(len(a) - 1):
-                turn = math.pi / 2 * (j - 0.5) / corner_steps if j else 0.0
+                turn = math.pi / 2 * (j - 0.5) / 6 if j else 0.0
                 if side * math.sin(turn) * d.camera.view[0] - math.cos(turn) * d.camera.view[1] <= 0:
                     continue
-                d.facet([(side * a[j][0], a[j][1], za), (side * a[j + 1][0], a[j + 1][1], za), (side * b[j + 1][0], b[j + 1][1], zb), (side * b[j][0], b[j][1], zb)], color, **shade)
-        d.facet([(a[-1][0], a[-1][1], za), (a[-1][0], depth, za), (b[-1][0], depth, zb), (b[-1][0], b[-1][1], zb)], color, **shade)
+                d.facet([(side * a[j][0], a[j][1], za), (side * a[j + 1][0], a[j + 1][1], za), (side * b[j + 1][0], b[j + 1][1], zb), (side * b[j][0], b[j][1], zb)], color)
+        d.facet([(a[-1][0], a[-1][1], za), (a[-1][0], depth, za), (b[-1][0], depth, zb), (b[-1][0], b[-1][1], zb)], color)
     top = section(z1)
     w = top[-1][0]
     right = [(x, y, z1) for x, y in top]
     left = [(-x, y, z1) for x, y in reversed(top[1:])]
-    d.facet(right + [(w, depth, z1), (-w, depth, z1)] + left, color, **shade)
+    d.facet(right + [(w, depth, z1), (-w, depth, z1)] + left, color)
 
 
 LETTER_STROKES = {

@@ -47,9 +47,9 @@ TEST_CASE("unit shell: each identified unit finds its own drawing", "[ams][unit-
     };
     CHECK(id(AmsType::CFS, "CFS 1") == "cfs");
     CHECK(id(AmsType::QIDI_BOX, "Box 1") == "qidi_box");
-    // A U1's SnapSwap is its dock of heads; under multiACE the ACEs beside it are ACEs.
-    CHECK(id(AmsType::SNAPMAKER, "SnapSwap") == "snapmaker_u1");
+    // multiACE: the ACEs beside a SnapSwap; the SnapSwap's own feeders stay undrawn.
     CHECK(id(AmsType::SNAPMAKER, "ACE 1") == "ace_pro");
+    CHECK(unit_shell_for(one_unit(AmsType::SNAPMAKER, "SnapSwap"), 0) == nullptr);
     CHECK(id(AmsType::AFC, "ViViD_1") == "btt_vivid");
     CHECK(id(AmsType::AFC, "ViViD turtle_2") == "btt_vivid");
     CHECK(id(AmsType::AFC, "Night_Owl Owl_1") == "night_owl");
@@ -154,7 +154,6 @@ TEST_CASE("unit shell: every unit names where its lanes merge", "[ams][unit-art]
         {"bmcu", Combiner::External},          {"mmx", Combiner::External},
         {"3ms", Combiner::External},           {"kms", Combiner::External},
         {"quattro_box", Combiner::External},   {"ams_ht", Combiner::Absent},
-        {"snapmaker_u1", Combiner::PerTool},
     };
     for (const auto& [id, combiner] : table) {
         CAPTURE(id);

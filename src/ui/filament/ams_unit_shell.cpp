@@ -106,7 +106,6 @@ constexpr ShellRow kShellRows[] = {
     {"cfs", nullptr, "cfs", nullptr, 0},
     // multiACE reports each ACE beside the SnapSwap as "ACE <n>".
     {"snapmaker", "\nace ", "ace_pro", nullptr, 0},
-    {"snapmaker", "\nsnapswap", "snapmaker_u1", nullptr, 0},
     {"qidi_box", nullptr, "qidi_box", nullptr, 0},
     // openams publishes each unit's family as its model; a family with no drawing keeps the logo.
     {"openams", "\nams1", "ams", nullptr, 0},
@@ -153,7 +152,6 @@ constexpr ShellRow kShellRows[] = {
     {"night_owl", "Night Owl"},
     {"qidi_box", "QIDI Box"},
     {"quattro_box", "Quattro Box"},
-    {"snapmaker_u1", "Snapmaker U1"},
     {"tradrack_rail", "Tradrack"},
     {"yammu", "YAMMU"},
 };

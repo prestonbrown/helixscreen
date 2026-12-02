@@ -317,8 +317,7 @@ class TrayShellDef:
     corner: int = 0
     front: Optional[list] = None
     # Where the unit's lanes merge into one output, from Preston's table in docs/devel/UNIT_ART.md
-    # § "Combiner": "internal", "external", "none" (one lane) or "per_tool" (every lane runs
-    # to its own tool). A unit missing from that table: ask him.
+    # § "Combiner": "internal", "external" or "none". A unit missing from that table: ask him.
     combiner: Optional[str] = None
     port_block: bool = False  # its selector is a fixed block with one port per lane
     lid_color: int = 0  # a box per lane: each box's solid top around its glass; 0 for all glass
@@ -344,9 +343,6 @@ class UnitDef:
     # A rail's head-on drawing for the path screen: draw(scene, gates, tier) -> rail_face.FaceAnchors,
     # the carriage in its own layer at gate 0. Baked per lane variant under face/.
     face_art: Optional[Callable] = None
-    # Draws only the head on the carriage, which stands for every lane: no lane has a part of
-    # its own to tint, and it holds no spools.
-    mounted_head: bool = False
 
 
 @dataclass

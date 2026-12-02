@@ -73,7 +73,6 @@ enum class Combiner : uint8_t {
     Absent,   ///< One lane: nothing to merge.
     Internal, ///< Inside the unit: one path leaves it.
     External, ///< A separate hub below the unit: each lane leaves by its own outlet into it.
-    PerTool,  ///< Every lane runs to its own tool (a tool changer's dock): nothing merges.
 };
 
 struct UnitShell {
