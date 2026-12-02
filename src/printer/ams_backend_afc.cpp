@@ -1170,11 +1170,30 @@ AmsBackendAfc::toolchange_phase_template(StepOperationType op) const {
     //
     // The tip step follows AFC.cfg (update_tip_method_from_config()): a cut where a cutter is
     // on, tip forming where form_tip is, and no step while neither is, or is not yet known.
+    // The purge, brush and kick steps follow the [AFC] poop, wipe and kick flags the same way:
+    // AFC runs each macro only when its flag is on. Until AFC.cfg has loaded all three show.
     TipMethod tip = TipMethod::NONE;
+    ServiceStepConfig service;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         tip = system_info_.tip_method;
+        if (service_step_config_)
+            service = *service_step_config_;
     }
+    const auto with_service_steps = [service](std::vector<ToolchangePhase> phases) {
+        const auto drop = [&phases](const char* id) {
+            phases.erase(std::remove_if(phases.begin(), phases.end(),
+                                        [id](const ToolchangePhase& p) { return p.id == id; }),
+                         phases.end());
+        };
+        if (!service.poop)
+            drop("poop");
+        if (!service.wipe)
+            drop("brush");
+        if (!service.kick)
+            drop("kick");
+        return phases;
+    };
     const auto with_tip = [tip](std::vector<ToolchangePhase> phases) {
         if (tip == TipMethod::CUT)
             phases.insert(phases.begin() + 1, {"cut", "Cut tip", true});
@@ -1184,7 +1203,7 @@ AmsBackendAfc::toolchange_phase_template(StepOperationType op) const {
     };
     switch (op) {
     case StepOperationType::LOAD_SWAP:
-        return with_tip({
+        return with_tip(with_service_steps({
             {"heat", "Heat nozzle", false},
             {"unload", "Unload filament", false},
             {"feed", "Feed filament", false},
@@ -1192,13 +1211,16 @@ AmsBackendAfc::toolchange_phase_template(StepOperationType op) const {
             {"brush", "Brush nozzle", true},
             {"kick", "Kick away", true},
             {"load", "Load complete", false},
-        });
+        }));
     case StepOperationType::LOAD_FRESH:
-        return {
-            {"heat", "Heat nozzle", false},    {"feed", "Feed filament", false},
-            {"poop", "Purge to bucket", true}, {"brush", "Brush nozzle", true},
-            {"kick", "Kick away", true},       {"load", "Load complete", false},
-        };
+        return with_service_steps({
+            {"heat", "Heat nozzle", false},
+            {"feed", "Feed filament", false},
+            {"poop", "Purge to bucket", true},
+            {"brush", "Brush nozzle", true},
+            {"kick", "Kick away", true},
+            {"load", "Load complete", false},
+        });
     case StepOperationType::UNLOAD:
         return with_tip({
             {"heat", "Heat nozzle", false},
@@ -6804,8 +6826,14 @@ bool AmsBackendAfc::get_macro_var_bool(const std::string& key, bool default_val)
 void AmsBackendAfc::update_tip_method_from_config() {
     std::lock_guard<std::mutex> lock(mutex_);
     tip_config_ = std::nullopt;
+    service_step_config_ = std::nullopt;
     if (afc_config_ && afc_config_->is_loaded()) {
         const auto& parser = afc_config_->parser();
+        ServiceStepConfig service;
+        service.poop = parser.get_bool("AFC", "poop", true);
+        service.wipe = parser.get_bool("AFC", "wipe", true);
+        service.kick = parser.get_bool("AFC", "kick", true);
+        service_step_config_ = service;
         TipConfig cfg;
         // Toolhead cutting (pin-based cutter at the nozzle) from the [AFC] section.
         cfg.tool_cut = parser.get_bool("AFC", "tool_cut", false);

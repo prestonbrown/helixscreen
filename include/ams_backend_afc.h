@@ -1874,6 +1874,14 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         bool form_tip = false;
     };
     std::optional<TipConfig> tip_config_;
+    /// The [AFC] flags that decide which toolhead service macros a load runs
+    /// (do_poop_kick_wipe). Unset until AFC.cfg has loaded; a key it omits counts as on.
+    struct ServiceStepConfig {
+        bool poop = true;
+        bool wipe = true;
+        bool kick = true;
+    };
+    std::optional<ServiceStepConfig> service_step_config_;
     /// Each hub's `cut` from its AFC_hub status object.
     std::unordered_map<std::string, bool> hub_cut_;
 
