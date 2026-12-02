@@ -745,3 +745,82 @@ TEST_CASE_METHOD(XMLTestFixture, "AFC cold swap holds Heat before the unload, th
     AmsState::instance().set_narration_phase(-1, "");
     set_nozzle(0, 0);
 }
+
+namespace {
+
+void install_afc_backend_with_tip(TipMethod tip) {
+    auto afc = std::make_unique<AmsBackendAfc>(nullptr, nullptr);
+    AfcTestAccess::system_info(*afc).tip_method = tip;
+    AmsState::instance().set_backend(std::move(afc));
+}
+
+// AFC's TOOL_UNLOAD with form_tip on and a toolchange_temp below the print
+// temperature, as a Voron V0 with an ACE 2 Pro printed it. The lane is named
+// first; tip forming then cools, re-heats and reports Done; the retract back to
+// the ACE narrates nothing until the unload is done.
+constexpr const char* kTipFormUnload[] = {
+    "AFC-TIP-FORM: Step 1: Retraction & Nozzle Separation",
+    "AFC-TIP-FORM: Waiting for temperature to get to 200.0",
+    "AFC-TIP-FORM: Step 2: Cooling Moves",
+    "AFC-TIP-FORM: Setting temperature back to 220.0",
+};
+
+} // namespace
+
+TEST_CASE_METHOD(XMLTestFixture, "AFC unload steps follow the tip forming and then the retract",
+                 "[ams][afc][narration][stepbar][unload_steps]") {
+    reset_step_baseline();
+    auto& ams = AmsState::instance();
+    GcodeNarrationRouter router(nullptr, nullptr);
+
+    SECTION("UNLOAD, hot nozzle: tip forming, then retract once it is done") {
+        install_afc_backend_with_tip(TipMethod::TIP_FORM);
+        ams.set_active_step_operation(StepOperationType::UNLOAD);
+        // UNLOAD: heat=0, form_tip=1, unload=2.
+        set_nozzle(2200, 2200);
+        CHECK(narrate(router, "Unloading lane0") == 1);
+        CHECK(current_detail() == std::string("Form tip"));
+        for (const char* line : kTipFormUnload) {
+            CAPTURE(line);
+            CHECK(narrate(router, line) == 1);
+        }
+        CHECK(narrate(router, "AFC-TIP-FORM: Done") == 2);
+        CHECK(current_detail() == std::string("Retract filament"));
+        CHECK(narrate(router, "Lane lane0 unload done t:37.575") == 2);
+    }
+
+    SECTION("UNLOAD, cold nozzle: heat, then the tip forming it interrupted") {
+        install_afc_backend_with_tip(TipMethod::TIP_FORM);
+        ams.set_active_step_operation(StepOperationType::UNLOAD);
+        set_nozzle(450, 0);
+        narrate(router, "Unloading lane0");
+        CHECK(narrate(router, kHeatWait) == 0);
+        set_nozzle(2180, 2200);
+        CHECK(current_step() == 1);
+        CHECK(narrate(router, kTipFormUnload[0]) == 1);
+    }
+
+    SECTION("UNLOAD with no tip step goes straight to the retract") {
+        install_afc_backend_with_tip(TipMethod::NONE);
+        ams.set_active_step_operation(StepOperationType::UNLOAD);
+        set_nozzle(2200, 2200);
+        CHECK(narrate(router, "Unloading lane0") == 1);
+        CHECK(current_detail() == std::string("Retract filament"));
+    }
+
+    SECTION("LOAD_SWAP: tip forming, unload, then the new lane's feed") {
+        install_afc_backend_with_tip(TipMethod::TIP_FORM);
+        ams.set_active_step_operation(StepOperationType::LOAD_SWAP);
+        // LOAD_SWAP: heat=0, form_tip=1, unload=2, feed=3, ...
+        set_nozzle(2200, 2200);
+        CHECK(narrate(router, "Unloading lane0") == 1);
+        CHECK(narrate(router, "AFC-TIP-FORM: Done") == 2);
+        CHECK(narrate(router, "Lane lane0 unload done t:37.575") == 2);
+        CHECK(narrate(router, "Loading lane1") == 3);
+    }
+
+    ams.set_active_step_operation(StepOperationType::LOAD_SWAP);
+    ams.set_narration_phase(-1, "");
+    set_nozzle(0, 0);
+    install_afc_backend();
+}

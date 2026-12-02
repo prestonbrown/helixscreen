@@ -1229,11 +1229,17 @@ AmsBackendAfc::match_bare_narration_phase(const std::string& line) const {
     // tests/unit/test_afc_console_corpus.cpp, captured from a live BoxTurtle:
     //
     //   Loading lane3                          -> feed
-    //   Unloading lane1                        -> unload
+    //   Unloading lane1                        -> form_tip when AFC.cfg forms tips, else unload
+    //   AFC-TIP-FORM: <step>                   -> form_tip
+    //   AFC-TIP-FORM: Done                     -> unload
     //   lane3 is now loaded in toolhead t:0    -> load
     //   Lane lane1 unload done t:0             -> unload
     //   Setting extruder temperature to 220.0 and waiting for extruder to reach temperature
     //                                          -> heat
+    //
+    // TOOL_UNLOAD names the lane before it forms the tip, and tip forming
+    // reports its own Done, so with form_tip on the lane line lights the tip
+    // step and Done moves the bar to the retract.
     //
     // TOOL_LOAD and TOOL_UNLOAD name the lane BEFORE _check_extruder_temp()
     // heats for it, so on a cold nozzle "Loading lane0" is followed by the heat
@@ -1255,8 +1261,13 @@ AmsBackendAfc::match_bare_narration_phase(const std::string& line) const {
         if (t[0] == "loading")
             return "feed";
         if (t[0] == "unloading")
-            return "unload";
+            return unload_first_phase();
     }
+
+    // AFC_form_tip.tip_form() prefixes every step, its cooldown wait and its
+    // re-heat included; "Done" ends it and TOOL_UNLOAD retracts next.
+    if (t[0] == "afc-tip-form:")
+        return t.size() == 2 && t[1] == "done" ? "unload" : "form_tip";
 
     // Five fixed words in fixed positions after the lane name. The trailing
     // `t:<n>` is optional so pre-toolchanger AFC builds still match.
@@ -1275,6 +1286,15 @@ AmsBackendAfc::match_bare_narration_phase(const std::string& line) const {
         return std::string(kHeatPhaseId);
 
     return std::nullopt;
+}
+
+std::string AmsBackendAfc::unload_first_phase() const {
+    // Tip forming ends on its own "Done" line, which hands the bar to the retract.
+    // AFC_Cut has no such end line at the default verbosity, so lighting the cut
+    // here would hold it through the whole retract; the cut's own lines are the
+    // only thing that could light it, and they arrive after the lane is named.
+    std::lock_guard<std::mutex> lock(mutex_);
+    return system_info_.tip_method == TipMethod::TIP_FORM ? "form_tip" : "unload";
 }
 
 bool AmsBackendAfc::is_narration_drift_candidate(const std::string& line) const {
