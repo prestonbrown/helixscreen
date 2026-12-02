@@ -64,6 +64,8 @@ class TimelapsePlayerOverlay : public OverlayBase {
     [[nodiscard]] helix::timelapse::FrameExchange::Stats frame_stats();
 
   private:
+    friend class TimelapsePlayerOverlayTestAccess;
+
     enum State { kLoading = 0, kPlaying = 1, kPaused = 2, kEnded = 3, kFailed = 4 };
 
     void start_decoder();
@@ -76,6 +78,8 @@ class TimelapsePlayerOverlay : public OverlayBase {
     void present_frame();
     void ensure_draw_buf(helix::timelapse::FrameSize size);
     void free_draw_buf();
+    /// Detach the frame buffer from the image, then free it.
+    void release_frame_buffer();
     void on_info(const helix::timelapse::VideoInfo& info);
     void on_end(bool failed);
     void set_state(State state);
@@ -90,14 +94,14 @@ class TimelapsePlayerOverlay : public OverlayBase {
     void scrub_moved();
     void scrub_released();
 
-    void on_ui_destroyed() override {
-        video_frame_ = nullptr;
-    }
+    void on_ui_destroyed() override;
 
     std::string path_;
     std::string title_;
     helix::timelapse::RawPixelFormat format_ = helix::timelapse::RawPixelFormat::Xrgb8888;
     std::unique_ptr<helix::timelapse::PlayerDecoder> decoder_;
+    /// Probe and source every decoder starts with; empty means the backend's.
+    helix::timelapse::PlayerDecoder::Config decoder_overrides_;
     helix::AsyncLifetimeGuard decoder_lifetime_;
 
     WidgetRef video_frame_;
