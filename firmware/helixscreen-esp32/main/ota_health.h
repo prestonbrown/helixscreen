@@ -7,7 +7,8 @@
 // thread starts; ota_health_confirm() confirms a new image only when they are.
 void ota_health_set_assets_ready(bool ready);
 
-// Call once after the UI is up. On a normal boot: logs slot + version.
+// Call once after the UI is up. On a normal boot: logs slot + version, and with the assets mounted
+// drops the asset recovery history (asset_recovery_forget_history()).
 // On the first boot after an OTA (PENDING_VERIFY): marks the image valid so the bootloader
 // won't roll back, provided its assets are mounted. An image booted into the asset recovery
 // screen stays pending until the recovery has fetched its assets and booted the app in the same

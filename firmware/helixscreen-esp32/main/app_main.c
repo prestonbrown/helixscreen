@@ -14,6 +14,7 @@
 #include "asset_recovery_esp.h"
 #include "esp_log.h"
 #include "esp_ota_ops.h"
+#include "esp_system.h"
 #include "ktouch.h"
 #include "lvgl_glue.h"
 #include "ota_health.h"
@@ -62,13 +63,17 @@ static void mount_storage(void) {
 }
 
 // The recovery screen wrote and verified this app's assets: mount them and boot the app on the
-// UI thread, as a power-on with matching assets would, then confirm a pending image. Restarting
-// instead would hand the bootloader a still-pending image, which it marks aborted, booting the
-// previous slot.
+// UI thread, as a power-on with matching assets would, and confirm a pending image. Restarting
+// before the confirm would hand the bootloader a still-pending image, which it marks aborted,
+// booting the previous slot. Once confirmed, restart: this run brought WiFi up and down before
+// the shell, and the internal RAM it left fragmented can refuse the connect thread's stack,
+// which nothing in this run recovers from. The next boot finds the assets matching.
 static void continue_boot_after_assets(void) {
     mount_storage();
     app_boot_ui();
     ota_health_confirm();
+    ESP_LOGI(TAG, "assets installed and the app confirmed; restarting into a clean boot");
+    esp_restart();
 }
 
 void app_main(void) {

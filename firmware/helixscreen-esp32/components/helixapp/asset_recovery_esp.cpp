@@ -22,6 +22,7 @@
 #include "mbedtls/sha256.h"
 #include "nvs.h"
 #include "nvs_flash.h"
+#include "nvs_init.h"
 #include "sdkconfig.h"
 #include "system/ota_update.h"
 #include "wifi_backend_esp.h"
@@ -33,6 +34,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <functional>
 #include <string>
 
 namespace {
@@ -57,6 +59,7 @@ enum class Phase : int {
     Installed,     ///< verified and written; the UI thread continues the boot
     DevBuild,      ///< a dev build's assets are published nowhere
     BadAssetImage, ///< the published image keeps hashing wrong
+    EraseLimit,    ///< too many downloads failed after erasing the partition
 };
 
 // Only a release build's version names a published asset image (HELIX_IS_RELEASE_BUILD, set by
@@ -185,8 +188,9 @@ bool running_image_pending_verify() {
 }
 
 // One fetch of the asset image into the partition: Activated when it is there and verified.
-// @p began says whether the partition was erased.
-ApplyResult fetch_assets(const esp_partition_t* partition, std::uint8_t* buf, bool& began) {
+// @p before_erase runs just before the partition is first erased.
+ApplyResult fetch_assets(const esp_partition_t* partition, std::uint8_t* buf,
+                         const std::function<void()>& before_erase) {
     const std::string version = HELIX_VERSION;
     Release release;
     release.tag = "v" + version;
@@ -208,7 +212,7 @@ ApplyResult fetch_assets(const esp_partition_t* partition, std::uint8_t* buf, bo
     // app fetches its own again after a rollback.
     ApplyOptions options;
     options.require_declared_length = true;
-    options.began = &began;
+    options.before_begin = before_erase;
     const ApplyResult result =
         apply_image(image, url, source, writer, buf, kChunkBytes, progress, options, error);
     if (result != ApplyResult::Activated)
@@ -233,18 +237,33 @@ void log_stack() {
 
 void* recovery_main(void*) {
     const bool pending = running_image_pending_verify();
+    // Only a confirmed image's history outlives a restart (keeps_recovery_history).
+    const bool keep = keeps_recovery_history(pending);
     // NVS holds the saved network and the recovery history; the app has not started it.
-    const bool nvs_ok = nvs_flash_init() == ESP_OK;
-    RecoveryHistory history = nvs_ok ? load_history() : RecoveryHistory{};
+    const bool nvs_ok = helix::esp::start_nvs() == ESP_OK;
+    RecoveryHistory history = nvs_ok && keep ? load_history() : RecoveryHistory{};
+    const int erases_before = history.erases;
+    note_boot(history, esp_reset_reason() == ESP_RST_POWERON);
+    if (nvs_ok && keep && history.erases != erases_before)
+        store_history(encode_recovery_history(history, s_sha256));
+    const auto persist = [&] {
+        if (nvs_ok && keep)
+            store_history(encode_recovery_history(history, s_sha256));
+    };
+
     RecoveryStep step = next_recovery_step(kReleaseBuild, pending, history);
     if (step.action == RecoveryAction::RollBack)
         roll_back(history);
-    if (step.action == RecoveryAction::ReflashOverUsb) {
+    if (step.action == RecoveryAction::ReflashOverUsb ||
+        step.action == RecoveryAction::EraseLimit) {
         spdlog::error("[Assets] the asset partition does not hold this build's assets and they "
                       "cannot be fetched (failures {}, wrong hashes {}, erases {}); nothing is "
                       "fetched or erased",
                       history.failures, history.hash_failures, history.erases);
-        s_phase.store(static_cast<int>(kReleaseBuild ? Phase::BadAssetImage : Phase::DevBuild));
+        s_phase.store(static_cast<int>(!kReleaseBuild ? Phase::DevBuild
+                                       : step.action == RecoveryAction::EraseLimit
+                                           ? Phase::EraseLimit
+                                           : Phase::BadAssetImage));
         log_stack();
         return nullptr;
     }
@@ -259,16 +278,21 @@ void* recovery_main(void*) {
     if (!joined && partition && buf)
         s_phase.store(static_cast<int>(Phase::NoNetworkSaved));
 
+    // Counted and kept before the partition is touched, so a reset during the erase counts.
+    const std::function<void()> before_erase = [&] {
+        note_recovery_erase(history);
+        persist();
+    };
     for (;;) {
         ApplyResult result = ApplyResult::OpenFailed;
-        bool began = false;
         if (joined && (xEventGroupWaitBits(s_net_events, kGotIpBit, pdFALSE, pdTRUE,
                                            pdMS_TO_TICKS(kWifiJoinWaitMs)) &
                        kGotIpBit)) {
-            result = fetch_assets(partition, buf, began);
+            result = fetch_assets(partition, buf, before_erase);
             if (result == ApplyResult::Activated) {
                 spdlog::info("[Assets] asset image verified; continuing the boot");
-                store_history({});
+                if (nvs_ok)
+                    store_history({});
                 leave_network();
                 heap_caps_free(buf);
                 log_stack();
@@ -279,17 +303,20 @@ void* recovery_main(void*) {
                 return nullptr;
             }
         }
-        note_recovery_failure(history, result, began);
-        // Written when it changes a limit: an erase, or any failure of a pending image.
-        if (nvs_ok && (began || pending))
-            store_history(encode_recovery_history(history, s_sha256));
+        note_recovery_failure(history, result);
+        // A wrong hash is the one failure past the erase worth keeping.
+        if (result == ApplyResult::HashMismatch)
+            persist();
         step = next_recovery_step(kReleaseBuild, pending, history);
         if (step.action == RecoveryAction::RollBack)
             roll_back(history);
-        if (step.action == RecoveryAction::ReflashOverUsb) {
+        if (step.action == RecoveryAction::ReflashOverUsb ||
+            step.action == RecoveryAction::EraseLimit) {
             spdlog::error("[Assets] stopping after {} wrong hashes and {} erases",
                           history.hash_failures, history.erases);
-            s_phase.store(static_cast<int>(Phase::BadAssetImage));
+            s_phase.store(static_cast<int>(step.action == RecoveryAction::EraseLimit
+                                               ? Phase::EraseLimit
+                                               : Phase::BadAssetImage));
             if (joined)
                 leave_network();
             heap_caps_free(buf);
@@ -346,6 +373,18 @@ extern "C" bool asset_storage_matches(const char* sha256, uint32_t size) {
              match ? "matches" : "does NOT match", (unsigned)size,
              (long long)((esp_timer_get_time() - start_us) / 1000));
     return match;
+}
+
+extern "C" void asset_recovery_forget_history(void) {
+    if (helix::esp::start_nvs() != ESP_OK)
+        return;
+    nvs_handle_t h;
+    if (nvs_open(kNvsNamespace, NVS_READWRITE, &h) != ESP_OK)
+        return;
+    // Only a key that is there costs a write.
+    if (nvs_erase_key(h, kNvsHistoryKey) == ESP_OK)
+        nvs_commit(h);
+    nvs_close(h);
 }
 
 extern "C" void asset_recovery_set_image(const char* sha256, uint32_t size) {
@@ -422,6 +461,12 @@ extern "C" void asset_recovery_tick(void) {
         break;
     case Phase::Installed:
         std::snprintf(text, sizeof(text), "Display files installed. Starting...");
+        break;
+    case Phase::EraseLimit:
+        std::snprintf(text, sizeof(text),
+                      "Downloading the display files for v%s failed too many times.\n"
+                      "Unplug the board to try again, or reflash over USB.",
+                      HELIX_VERSION);
         break;
     case Phase::DevBuild:
         std::snprintf(text, sizeof(text),

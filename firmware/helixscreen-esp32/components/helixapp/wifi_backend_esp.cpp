@@ -46,6 +46,7 @@
 #include "esp_wifi.h"
 #include "nvs.h"
 #include "nvs_flash.h"
+#include "nvs_init.h"
 #include "sdkconfig.h"
 #include "wall_clock_esp.h"
 #include "wifi_ap_steering.h"
@@ -280,11 +281,7 @@ class WifiBackendEsp : public WifiBackend {
                              "WiFi not ready yet");
         }
 
-        esp_err_t nvs_rc = nvs_flash_init();
-        if (nvs_rc == ESP_ERR_NVS_NO_FREE_PAGES || nvs_rc == ESP_ERR_NVS_NEW_VERSION_FOUND) {
-            ESP_ERROR_CHECK(nvs_flash_erase());
-            nvs_rc = nvs_flash_init();
-        }
+        esp_err_t nvs_rc = helix::esp::start_nvs();
         if (nvs_rc != ESP_OK) {
             spdlog::warn("[WifiBackend] esp32: nvs_flash_init: {} (continuing)",
                          esp_err_to_name(nvs_rc));

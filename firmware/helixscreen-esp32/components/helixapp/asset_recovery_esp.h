@@ -21,6 +21,11 @@ extern "C" {
 /// Logs how long the check took.
 bool asset_storage_matches(const char* sha256, uint32_t size);
 
+/// Drops the recovery history kept for a confirmed image. ota_health_confirm() calls it whenever
+/// the assets are mounted, so a stop the history caused (wrong hashes, too many erases) ends with
+/// the next USB flash, and a later app never inherits a count. Writes only when there is a record.
+void asset_recovery_forget_history(void);
+
 /// The asset image the recovery screen fetches. Call before asset_recovery_ui().
 void asset_recovery_set_image(const char* sha256, uint32_t size);
 

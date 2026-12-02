@@ -205,9 +205,13 @@ platform-free in `include/system/ota_update.h` with host tests (`[ota_update]`);
   slot becomes the boot slot only when the whole image arrived at the manifest's size and hash.
 - The asset partition has no twin. The first boot of the new app finds the old assets, shows the recovery screen
   and fetches the asset image its build recorded, writing the partition's header sector last so an interrupted
-  write never mounts. The new app is confirmed only once its assets mount; after three failed fetches it rolls back.
-  A confirmed app keeps retrying network failures with backoff, and stops with "Reflash over USB" after three
-  complete downloads that hash wrong, since the published image itself is then wrong.
+  write never mounts. Once written, the recovery mounts them and boots the app in the same run (a restart would
+  hand the bootloader a still-pending image, which it aborts), confirms it, and then restarts into a clean boot.
+  A pending app that cannot get its assets rolls back after three failed fetches, and keeps no count across the
+  rollback. A confirmed app keeps retrying network failures with backoff; it stops with "Reflash over USB" after
+  three complete downloads that hash wrong, and separately after 200 downloads that failed after erasing the
+  partition (counted before each erase and kept in NVS; a power-on starts that count over). Matching assets at
+  boot clear the count.
 - The serial console's `ota stable|beta|dev` starts an update. It is refused during a print.
 
 ## Serial console

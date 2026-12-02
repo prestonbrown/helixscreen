@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ota_health.h"
 
+#include "asset_recovery_esp.h"
 #include "esp_app_desc.h"
 #include "esp_log.h"
 #include "esp_ota_ops.h"
@@ -24,6 +25,12 @@ void ota_health_confirm(void) {
     const esp_app_desc_t* desc = esp_app_get_description();
     ESP_LOGI(TAG, "running slot=%s version=%s", running->label, desc->version);
 
+    // Matching assets end whatever stop the recovery history caused, and a later app never
+    // inherits its count. Here rather than at the boot check: NVS starts after the boot's
+    // internal-RAM gates have passed.
+    if (s_assets_ready) {
+        asset_recovery_forget_history();
+    }
     if (!running_image_pending()) {
         return;
     }
