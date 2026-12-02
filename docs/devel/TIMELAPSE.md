@@ -196,14 +196,14 @@ The timelapse settings overlay manages videos:
 - **Companion thumbnails** - the preview moonraker-timelapse renders as `<name>.jpg` beside each video (`<name>.thumb.jpg` is also accepted), fetched from the `timelapse` root
 - **Thumbnail caching** - uses the shared `ThumbnailCache` (`get_thumbnail_cache()`, keyed by `thumbnail_cache_id()`)
 - **Render controls** - frame count with capture info (filename + date), progress bar with inline status text, Render Now button
-- **Video playback** - the in-app player (below) when ffmpeg is installed and the board can decode, else a QR code a phone scans to watch
+- **Video playback** - the in-app player (below) when this host has a decoder backend and the board can decode, else a QR code a phone scans to watch
 - **Delete with confirmation** - long-press card for delete option, confirmation dialog before removal
 - **Generation-based stale rejection** - `nav_generation_` and `thumb_generation_` counters prevent stale async callbacks from modifying UI after navigation changes
 
 **What a tap does** is one pure rule, `helix::timelapse::choose_video_open_action()`
 (`include/timelapse_playback.h`), which the card tap and History's open both follow:
 
-| ffmpeg on PATH, the board decodes, no print running | Moonraker | Action |
+| a decoder backend (`player_backend_available()`), the board decodes, no print running | Moonraker | Action |
 |---|---|---|
 | yes | same host | play the file in place |
 | yes | remote | download to the runtime dir, then play the copy |
@@ -217,8 +217,18 @@ extraction: a full-length decode is CPU Klipper needs. Each card's badge says wh
 
 `TimelapsePlayerOverlay` (`include/ui_overlay_timelapse_player.h`,
 `ui_xml/timelapse_player_overlay.xml`) plays a video on the app's own screen, on every
-display backend. It never links libav: `PlayerDecoder` (`include/timelapse_player_decoder.h`)
-runs `ffmpeg` as a child with its stdout on a pipe.
+display backend. It never links libav. `PlayerDecoder` (`include/timelapse_player_decoder.h`)
+paces, pauses and seeks; its frames come from a `FrameSource`
+(`include/timelapse_frame_source.h`), and each build compiles exactly one backend, which
+also answers `player_backend_available()` and `probe_video()`:
+
+| Backend | Builds | Decodes with |
+|---|---|---|
+| `FfmpegFrameSource` (`src/print/timelapse_frame_source_ffmpeg.cpp`) | every Makefile build | an `ffmpeg` child, stdout on a pipe; available when ffmpeg is on PATH |
+| MediaCodec (`src/platform/timelapse_frame_source_android.cpp`) | Android (`android/app/jni/CMakeLists.txt` filters the ffmpeg file out) | NDK `AMediaExtractor` + hardware `AMediaCodec` into an `AImageReader` (YUV_420_888), converted by `YuvConverter` (`include/timelapse_yuv.h`, lib/libyuv); available when the device has an H.264 decoder |
+
+The rest of this section describes the ffmpeg backend; the MediaCodec one is under
+"Android" below.
 
 - **Probe** - `ffprobe` for size, frame rate and duration; ffmpeg's own stderr header when
   ffprobe is missing.
@@ -266,6 +276,24 @@ before decoding anything; with the threads defaulted, the 1280x720 decode peaked
 on 32 cores and 86 MB on 4. The stats line at close puts every frame in one bucket: shown,
 skipped or pushed out because the UI was late, pushed out because the decoder ran ahead,
 or discarded unshown at a seek or close.
+
+#### Android
+
+Moonraker is always remote from a tablet, so a tap downloads the video first and the
+MediaCodec backend decodes the local copy (`AMediaExtractor_setDataSourceFd`):
+
+- **Probe** - width, height and duration from the video track's `MediaFormat`; the frame
+  rate from `frame-rate`, else the track's sample count over its duration, else 30.
+- **Decode** - a hardware decoder for the track's MIME type (H.264, H.265, MJPEG: whatever
+  the device has) renders into an `AImageReader` surface in `YUV_420_888`, never the
+  codec's vendor ByteBuffer layouts. One frame is rendered at a time; the next waits until
+  the image is taken. A file whose codec the device cannot decode fails at open, and the
+  player shows its failed state.
+- **Convert** - `YuvConverter` crops to the image's crop rect, splits interleaved chroma
+  (NV12/NV21), scales to the fitted size and packs the display's layout, choosing BT.601
+  or BT.709 from the decoder's `color-standard`/`color-range`, else from the height.
+- **Seek** - `AMediaExtractor_seekTo(PREVIOUS_SYNC)`, then the frames before the target are
+  decoded and released unrendered. Pause is the worker not asking for frames.
 
 The phone URL comes from `phone_video_url()` (`src/print/timelapse_thumbnailer.cpp#phone_video_url`): `<http base>/server/files/timelapse/<file>`, percent-encoded. A loopback base (Moonraker reached as `localhost`) has its host swapped for the screen's LAN IPv4; with no LAN address the URL is empty and the tap falls to the toast.
 
@@ -329,10 +357,16 @@ not by a hostname check in the thumbnailer.
 | `src/print/timelapse_thumbnailer.cpp` | Utility function implementations |
 | `tests/unit/test_timelapse_videos.cpp` | Phone URL tests |
 | `include/timelapse_playback.h` | Open-action rule, probe parsing, ffmpeg arguments, frame math, pacing, frame assembly and handoff |
-| `include/timelapse_player_decoder.h` | ffmpeg child + worker thread that feeds the player |
+| `include/timelapse_player_decoder.h` | Worker thread that paces a FrameSource's frames into the player |
+| `include/timelapse_frame_source.h` | The decoder seam and the build's backend functions |
+| `src/print/timelapse_frame_source_ffmpeg.cpp` | ffmpeg child backend (every build but Android) |
+| `src/platform/timelapse_frame_source_android.cpp` | MediaCodec backend (Android) |
+| `include/timelapse_yuv.h` | YUV 4:2:0 crop, matrix choice and conversion (libyuv) |
 | `include/ui_overlay_timelapse_player.h` | The in-app player overlay |
 | `ui_xml/timelapse_player_overlay.xml` | Player layout (frame, bars, scrub, E-stop) |
 | `tests/unit/test_timelapse_playback.cpp` | Tests for the pure player rules |
-| `tests/unit/test_timelapse_player_decoder.cpp` | Decoder lifetime: stop, seek, pause, end, reaping |
+| `tests/unit/test_timelapse_player_decoder.cpp` | Worker lifetime over a fake source: stop, seek, pause, end |
+| `tests/unit/test_timelapse_frame_source_ffmpeg.cpp` | The ffmpeg child: frames, end, timeout, reaping |
+| `tests/unit/test_timelapse_yuv.cpp` | YUV crop, matrix, layouts and byte order |
 | `include/display_format.h` | `format_short_date()` for smart date display |
 | `src/settings/locale_formats.cpp` | `format_localized_short_date()` with 4 locale patterns |

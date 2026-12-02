@@ -136,6 +136,16 @@ ExternalProject_Add(turbojpeg_ext
 )
 
 # ============================================================================
+# libyuv (static) — the timelapse player's YUV scale + convert
+# ============================================================================
+# Its own CMakeLists picks the per-ABI SIMD files and their -march flags (NEON on
+# armeabi-v7a, NEON/SVE/SME on arm64 with runtime dispatch). EXCLUDE_FROM_ALL
+# builds only the static `yuv` target main links, none of its tools.
+set(LIBYUV_DIR "${PROJECT_ROOT}/lib/libyuv")
+set(LIBYUV_DISABLE_JPEG ON CACHE BOOL "" FORCE)
+add_subdirectory(${LIBYUV_DIR} libyuv EXCLUDE_FROM_ALL)
+
+# ============================================================================
 # LVGL (static library from source globs)
 # ============================================================================
 file(GLOB_RECURSE LVGL_SOURCES "${PROJECT_ROOT}/lib/lvgl/src/*.c")
@@ -224,6 +234,9 @@ list(FILTER HELIX_SOURCES EXCLUDE REGEX ".*/remote/.*\\.cpp$")
 # PCM piped to a rootfs aplay exists for K1-family boards only (HELIX_HAS_PCM_PIPE,
 # which Android never defines), and its posix_spawn needs API 28.
 list(FILTER HELIX_SOURCES EXCLUDE REGEX ".*/sound/pcm_pipe_sound_backend\\.cpp$")
+# The timelapse player decodes with MediaCodec here
+# (src/platform/timelapse_frame_source_android.cpp), never an ffmpeg child.
+list(FILTER HELIX_SOURCES EXCLUDE REGEX ".*/print/timelapse_frame_source_ffmpeg\\.cpp$")
 # Mock backends build only where HELIX_ENABLE_MOCKS is defined (Debug, below): the
 # same files the Makefile drops when ENABLE_MOCKS is off.
 if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
@@ -303,6 +316,7 @@ target_include_directories(main PRIVATE
     "${PROJECT_ROOT}/lib/mdns"
     "${PROJECT_ROOT}/lib/quirc/lib"
     "${PROJECT_ROOT}/lib/monocypher"
+    "${LIBYUV_DIR}/include"
     "${PROJECT_ROOT}/lib/cpp-terminal/include"
     "${PROJECT_ROOT}/assets/fonts"
     "${PROJECT_ROOT}/src/generated"
@@ -414,10 +428,12 @@ target_link_libraries(main
     lv_markdown
     lua
     hv_static
+    yuv
     GLESv2
     ${log-lib}
     ${z-lib}
     android
+    mediandk   # AMediaExtractor, AMediaCodec, AImageReader (timelapse player)
 )
 
 # libturbojpeg is loaded with dlopen(), never linked, so nothing above pulls it
