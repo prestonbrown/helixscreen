@@ -75,17 +75,21 @@ def _slab_x(d, profile, x0, x1, color):
     d.facet([(x1, y, z) for y, z in profile], color)
 
 
+def _rounded_top(z0):
+    """The cowl's section from z0 up: its outer top corners rounded over, the same round from front to back."""
+    w, r = db.HALF_WIDTH / MM, 11.0
+    corner = [(w - r + r * math.cos(math.pi / 2 * i / 6), 68.5 - r + r * math.sin(math.pi / 2 * i / 6)) for i in range(7)]
+    return _outline([(-w, z0), (w, z0)] + corner + [(-x, z) for x, z in reversed(corner)])
+
+
 def _cowl_top(d):
-    """The cowl runs its full depth above the blowers, behind the cap."""
-    d.solid(_outline([(-db.HALF_WIDTH / MM, 45.1), (db.HALF_WIDTH / MM, 45.1), (db.HALF_WIDTH / MM, 68.5), (-db.HALF_WIDTH / MM, 68.5)]), *_ys(19.2, 43.4), COWL)
+    """The cowl runs its full depth above the blowers, behind the cap, rounded over as the cap is."""
+    d.solid(_rounded_top(45.1), *_ys(COWL_BACK + 14.0, 43.4), COWL)
 
 
 def _cap(d):
-    """The cap over the blowers, its outer top corners rounded over and flush with the tool plate's top."""
-    w, r = db.HALF_WIDTH / MM, 11.0
-    corner = [(w - r + r * math.cos(math.pi / 2 * i / 6), 68.5 - r + r * math.sin(math.pi / 2 * i / 6)) for i in range(7)]
-    outline = [(-w, 52.0), (w, 52.0)] + corner + [(-x, z) for x, z in reversed(corner)]
-    d.solid(_outline(outline), *_ys(COWL_BACK, COWL_BACK + 14.0), COWL, bevel=1.0 * MM)
+    """The cap over the blowers, flush with the tool plate's top."""
+    d.solid(_rounded_top(52.0), *_ys(COWL_BACK, COWL_BACK + 14.0), COWL, bevel=1.0 * MM)
 
 
 def _side_vent(d):
