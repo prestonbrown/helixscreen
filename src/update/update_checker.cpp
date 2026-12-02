@@ -745,15 +745,18 @@ bool is_beta_line_version(const std::string& version) {
     return first.empty() || first == "beta" || first == "rc";
 }
 
-bool parse_github_beta_release(const std::string& json_str, UpdateChecker::ReleaseInfo& info,
-                               std::string& error, const std::vector<std::string>& asset_keys) {
+namespace {
+
+/// The non-draft release in GitHub's list @p json_str with the highest version @p wanted
+/// accepts, wherever it sits: the list's order is not precedence.
+bool parse_newest_github_release(const std::string& json_str, bool (*wanted)(const std::string&),
+                                 UpdateChecker::ReleaseInfo& info, std::string& error,
+                                 const std::vector<std::string>& asset_keys) {
     const auto releases = json::parse(json_str, nullptr, false);
     if (releases.is_discarded() || !releases.is_array() || releases.empty()) {
         error = "Empty or invalid releases array";
         return false;
     }
-    // GitHub marks the devel line's alphas as prereleases too, and its list order is not
-    // precedence, so the newest beta-line version wins wherever it sits.
     std::optional<version::Version> best;
     for (const auto& rel : releases) {
         if (!rel.is_object() || json_util::safe_bool(rel, "draft"))
@@ -761,7 +764,7 @@ bool parse_github_beta_release(const std::string& json_str, UpdateChecker::Relea
         UpdateChecker::ReleaseInfo candidate;
         std::string candidate_error;
         if (!::parse_github_release(rel, candidate, candidate_error, asset_keys) ||
-            !is_beta_line_version(candidate.version))
+            !wanted(candidate.version))
             continue;
         const auto v = version::parse_version(candidate.version);
         if (!best || *v > *best) {
@@ -773,6 +776,24 @@ bool parse_github_beta_release(const std::string& json_str, UpdateChecker::Relea
         return true;
     error = "No valid releases found";
     return false;
+}
+
+bool is_prerelease_version(const std::string& version) {
+    const auto v = version::parse_version(version);
+    return v && !v->prerelease.empty();
+}
+
+} // namespace
+
+bool parse_github_beta_release(const std::string& json_str, UpdateChecker::ReleaseInfo& info,
+                               std::string& error, const std::vector<std::string>& asset_keys) {
+    // GitHub marks the devel line's alphas as prereleases too; Beta never offers one.
+    return parse_newest_github_release(json_str, &is_beta_line_version, info, error, asset_keys);
+}
+
+bool parse_github_dev_release(const std::string& json_str, UpdateChecker::ReleaseInfo& info,
+                              std::string& error, const std::vector<std::string>& asset_keys) {
+    return parse_newest_github_release(json_str, &is_prerelease_version, info, error, asset_keys);
 }
 
 bool release_has_build_for(const UpdateChecker::ReleaseInfo& info,
@@ -4849,13 +4870,20 @@ bool UpdateChecker::fetch_beta_line_release(ReleaseInfo& info, std::string& erro
     if (r2 == ManifestFetch::Ok) {
         return true;
     }
-    std::string r2_error = error;
-    spdlog::debug("[UpdateChecker] R2 beta fetch failed ({}), falling back to GitHub", r2_error);
-    error.clear();
+    spdlog::debug("[UpdateChecker] R2 beta fetch failed ({}), falling back to GitHub", error);
+    return fetch_github_list_release("beta", &helix::parse_github_beta_release, info, error);
+}
 
-    spdlog::debug("[UpdateChecker] Requesting (beta): {}", kGithubReleasesUrl);
-    const auto got = do_http_get(kGithubReleasesUrl, kMaxGithubReleaseListBytes,
-                                 "application/vnd.github.v3+json");
+bool UpdateChecker::fetch_github_list_release(std::string_view channel,
+                                              bool (*parse)(const std::string&, ReleaseInfo&,
+                                                            std::string&,
+                                                            const std::vector<std::string>&),
+                                              ReleaseInfo& info, std::string& error) {
+    error.clear();
+    const std::string url =
+        github_releases_url_.empty() ? kGithubReleasesUrl : github_releases_url_;
+    spdlog::debug("[UpdateChecker] Requesting ({}): {}", channel, url);
+    const auto got = do_http_get(url, kMaxGithubReleaseListBytes, "application/vnd.github.v3+json");
 
     if (cancelled_)
         return false;
@@ -4864,10 +4892,10 @@ bool UpdateChecker::fetch_beta_line_release(ReleaseInfo& info, std::string& erro
     if (!error.empty())
         return false;
 
-    if (!helix::parse_github_beta_release(got.body, info, error, this_build_release_asset_keys()))
+    if (!parse(got.body, info, error, this_build_release_asset_keys()))
         return false;
-    spdlog::debug("[UpdateChecker] Beta: GitHub offers {}", info.tag_name);
-    verify_github_release(info, "beta");
+    spdlog::debug("[UpdateChecker] {}: GitHub offers {}", channel, info.tag_name);
+    verify_github_release(info, channel);
     return true;
 }
 
@@ -4893,7 +4921,11 @@ bool UpdateChecker::fetch_dev_release(ReleaseInfo& info, std::string& error) {
                ManifestFetch::Ok;
     }
 
-    return fetch_r2_manifest("dev", info, error) == ManifestFetch::Ok;
+    const auto r2 = fetch_r2_manifest("dev", info, error);
+    if (r2 != ManifestFetch::Unreachable)
+        return r2 == ManifestFetch::Ok;
+    spdlog::debug("[UpdateChecker] R2 dev fetch failed ({}), falling back to GitHub", error);
+    return fetch_github_list_release("dev", &helix::parse_github_dev_release, info, error);
 }
 
 void UpdateChecker::report_fetched_release(ReleaseInfo info, const std::string& current_version) {

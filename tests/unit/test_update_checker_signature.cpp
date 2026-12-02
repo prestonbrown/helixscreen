@@ -417,6 +417,87 @@ TEST_CASE("GitHub fallback: a release without a good signed manifest stays refus
     CHECK(outcome.refusal == helix::CheckRefusal::Unverified);
 }
 
+TEST_CASE("GitHub fallback: a dev-key release manifest vouches on the dev channel only",
+          "[update_checker][signature]") {
+    static const std::string release_key = test_key("release.pub");
+    static const std::string dev_key = test_key("dev.pub");
+    const helix::release_signature::ChannelKeys keys{release_key, dev_key};
+    const auto check = [&keys](const char* sig, const char* channel) {
+        FakeGithub github;
+        github.serve(fixture("release_manifest.json"), fixture(sig));
+        return helix::verify_github_fallback_release(github_api_release(), "1.0.0", channel,
+                                                     github.get(), keys, kPi)
+            .signature_verified;
+    };
+    CHECK(check("release_manifest_devkey.minisig", "dev"));
+    CHECK(check("release_manifest_devkey_stable.minisig", "dev"));
+    for (const char* channel : {"stable", "beta"}) {
+        CAPTURE(channel);
+        CHECK_FALSE(check("release_manifest_devkey.minisig", channel));
+        // The dev key naming stable and beta in its comment buys it nothing there.
+        CHECK_FALSE(check("release_manifest_devkey_stable.minisig", channel));
+    }
+}
+
+TEST_CASE("the Dev channel's GitHub answer is the newest prerelease", "[update_checker]") {
+    const auto release = [](const std::string& tag, bool prerelease, bool draft = false) {
+        return R"({"tag_name":")" + tag + R"(","prerelease":)" + (prerelease ? "true" : "false") +
+               R"(,"draft":)" + (draft ? "true" : "false") +
+               R"(,"assets":[{"name":"helixscreen-pi.zip","browser_download_url":"https://github.com/x/)" +
+               tag + R"(/helixscreen-pi.zip"}]})";
+    };
+    UpdateChecker::ReleaseInfo info;
+    std::string error;
+    SECTION("alphas and betas of every line, a newer stable and a newer draft") {
+        const std::string list =
+            "[" + release("v99.0.0", false) + "," + release("v1.3.0-alpha.2", true) + "," +
+            release("v1.3.0-alpha.10", true) + "," + release("v1.2.0-beta.1", true) + "," +
+            release("v1.4.0-alpha.1", true, true) + "]";
+        REQUIRE(helix::parse_github_dev_release(list, info, error, kPi));
+        CHECK(info.tag_name == "v1.3.0-alpha.10");
+    }
+    SECTION("no prerelease at all") {
+        CHECK_FALSE(helix::parse_github_dev_release("[" + release("v1.1.1", false) + "]", info,
+                                                    error, kPi));
+    }
+}
+
+TEST_CASE("a Dev check reads GitHub when the dev manifest cannot be reached",
+          "[update_checker][signature][slow]") {
+    // An alpha older than this build, so no release manifest is looked up on github.com.
+    helix::test::LoopbackHttpServer github;
+    github.service().GET("/releases", [](HttpRequest*, HttpResponse* resp) {
+        return resp->String(
+            R"([{"tag_name":"v0.0.1-alpha.1","prerelease":true,"draft":false,"assets":[)"
+            R"({"name":"helixscreen-pi.zip","browser_download_url":"https://github.com/x/p.zip"}]}])");
+    });
+    REQUIRE(github.start());
+    helix::test::ScopedUpdateUrls urls("helix_dev_github", R"({"r2_url": "http://127.0.0.1:1"})");
+    auto* config = helix::Config::get_instance();
+    config->set<int>("/update/channel", 2);
+
+    auto& checker = UpdateChecker::instance();
+    checker.init();
+    checker.clear_cache();
+    UpdateCheckerTestAccess::reset_rate_limit(checker);
+    UpdateCheckerTestAccess::set_github_releases_url(checker, github.url("/releases"));
+    std::optional<UpdateChecker::ReleaseInfo> seen;
+    checker.check_for_updates(
+        [&seen](UpdateChecker::Status, std::optional<UpdateChecker::ReleaseInfo> info) {
+            seen = std::move(info);
+        });
+    for (int i = 0; i < 8000 && checker.get_status() == UpdateChecker::Status::Checking; ++i)
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    helix::ui::UpdateQueue::instance().drain();
+
+    INFO(checker.get_error_message());
+    REQUIRE(seen);
+    CHECK(seen->version == "0.0.1-alpha.1");
+    CHECK_FALSE(seen->signature_verified);
+    UpdateCheckerTestAccess::set_github_releases_url(checker, "");
+    checker.shutdown();
+}
+
 TEST_CASE("GitHub fallback: a release's manifest is never used for another tag",
           "[update_checker][signature][2237]") {
     // The API names v98.0.0, and the v98.0.0 download serves v99.0.0's signed manifest.

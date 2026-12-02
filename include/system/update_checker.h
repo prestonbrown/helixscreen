@@ -911,7 +911,15 @@ class UpdateChecker {
     bool fetch_beta_release(ReleaseInfo& info, std::string& error);
     /// The beta manifest, or GitHub's newest beta-line release when it cannot be reached.
     bool fetch_beta_line_release(ReleaseInfo& info, std::string& error);
+    /// The dev manifest (dev_url's, else R2's), or without a dev_url GitHub's newest
+    /// prerelease when R2 cannot be reached.
     bool fetch_dev_release(ReleaseInfo& info, std::string& error);
+    /// GitHub's release list read with @p parse, then verify_github_release() for
+    /// @p channel: the beta and dev fallbacks when their R2 manifest cannot be reached.
+    bool fetch_github_list_release(std::string_view channel,
+                                   bool (*parse)(const std::string&, ReleaseInfo&, std::string&,
+                                                 const std::vector<std::string>&),
+                                   ReleaseInfo& info, std::string& error);
     /// helix::verify_github_fallback_release() on @p info, a release the GitHub API picked
     /// for @p channel because its manifest on R2 could not be reached.
     void verify_github_release(ReleaseInfo& info, std::string_view channel);
@@ -1022,6 +1030,8 @@ class UpdateChecker {
     UpdateChannel cached_channel_{UpdateChannel::Stable};
     std::string cached_dev_url_;
     std::string cached_r2_base_url_;
+    /// Where the release-list fallbacks ask; empty means GitHub's API. Tests only.
+    std::string github_releases_url_;
     /// The key channel manifests must verify against: the compiled-in release key unless
     /// update_urls.json names another.
     std::string cached_release_pubkey_;
@@ -1368,6 +1378,12 @@ bool is_beta_line_version(const std::string& version);
 /// prerelease, is never it.
 bool parse_github_beta_release(const std::string& json_str, UpdateChecker::ReleaseInfo& info,
                                std::string& error, const std::vector<std::string>& asset_keys);
+
+/// The Dev channel's answer from GitHub's release list @p json_str: the non-draft release
+/// with the highest prerelease version (an alpha, beta or rc: the dev channel carries the
+/// devel line's alphas and every beta). A release without a prerelease suffix never is.
+bool parse_github_dev_release(const std::string& json_str, UpdateChecker::ReleaseInfo& info,
+                              std::string& error, const std::vector<std::string>& asset_keys);
 
 /**
  * @brief Parse a release manifest (R2 and dev channel schema) into ReleaseInfo
