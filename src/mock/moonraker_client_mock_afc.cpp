@@ -564,6 +564,45 @@ std::string tool_start_pin(bool one_unit, size_t index) {
 }
 } // namespace
 
+nlohmann::json MoonrakerClientMock::Impl::afc_rig_config_sections() const {
+    nlohmann::json sections = nlohmann::json::object();
+    if (!is_mock_afc_rig()) {
+        return sections;
+    }
+    std::lock_guard<std::mutex> lock(afc_mutex_);
+    std::vector<std::string> extruders;
+    std::vector<std::string> tools_unit;
+    for (const AfcLane& l : afc_lanes_) {
+        add_unique(extruders, l.extruder);
+        if (afc_units_[static_cast<size_t>(l.unit)].type == "Toolchanger") {
+            add_unique(tools_unit, l.extruder);
+        }
+    }
+    for (size_t e = 0; e < extruders.size(); ++e) {
+        // AFC_extruder.py's options as the templates set them (AFC_Hardware-AFC.cfg), keyed
+        // lowercased as Klipper keys configfile.settings. extruder_name defaults to the
+        // section name, and Klipper records a default it read; an unset pin_tool_end is
+        // read with a None default, which it does not.
+        nlohmann::json section = {{"pin_tool_start", tool_start_pin(afc_one_unit_, e)},
+                                  {"tool_stn", afc_one_unit_ ? 42.0 : 60.0},
+                                  {"tool_stn_unload", afc_one_unit_ ? 90.0 : 65.0},
+                                  {"tool_sensor_after_extruder", 0.0},
+                                  {"tool_unload_speed", 25.0},
+                                  {"tool_load_speed", 25.0},
+                                  {"extruder_name", klipper_extruder_for(extruders[e])}};
+        if (afc_one_unit_) {
+            section["pin_tool_end"] = "EBBCan:gpio24";
+        }
+        // A toolchanger's heads join its AFC_Toolchanger unit by name.
+        const std::string& extruder = extruders[e];
+        if (std::find(tools_unit.begin(), tools_unit.end(), extruder) != tools_unit.end()) {
+            section["toolchanger_unit"] = "Tools";
+        }
+        sections["afc_extruder " + text_io::to_lower(extruder)] = std::move(section);
+    }
+    return sections;
+}
+
 void MoonrakerClientMock::Impl::append_afc_rig_objects(nlohmann::json& objects) const {
     std::lock_guard<std::mutex> lock(afc_mutex_);
     std::vector<std::string> extruders;

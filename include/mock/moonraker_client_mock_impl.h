@@ -2682,6 +2682,9 @@ class MoonrakerClientMock::Impl {
     /// The extruders the rig's lanes feed, which Klipper lists as objects of their own;
     /// 1 when no rig runs.
     [[nodiscard]] int afc_rig_extruder_count() const;
+    /// The configfile.settings sections the rig's config gives Klipper: each
+    /// `[AFC_extruder <name>]` with its pins, distances and extruder_name; {} when no rig runs.
+    [[nodiscard]] nlohmann::json afc_rig_config_sections() const;
 
     // --- Bondtech INDX mock hardware (public for the mock tests) ---
     bool is_mock_indx() const;

@@ -569,6 +569,9 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                 const json reforge_sections = self->impl().reforge_afc_config_sections();
                 status_obj["configfile"]["settings"].merge_patch(reforge_sections);
                 status_obj["configfile"]["config"].merge_patch(reforge_sections);
+                const json afc_sections = self->impl().afc_rig_config_sections();
+                status_obj["configfile"]["settings"].merge_patch(afc_sections);
+                status_obj["configfile"]["config"].merge_patch(afc_sections);
                 status_obj["configfile"]["settings"].merge_patch(
                     self->impl().happy_hare_config_sections());
 
@@ -1365,6 +1368,9 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                 const json reforge_sections = self->impl().reforge_afc_config_sections();
                 status_obj["configfile"]["settings"].merge_patch(reforge_sections);
                 status_obj["configfile"]["config"].merge_patch(reforge_sections);
+                const json afc_sections = self->impl().afc_rig_config_sections();
+                status_obj["configfile"]["settings"].merge_patch(afc_sections);
+                status_obj["configfile"]["config"].merge_patch(afc_sections);
                 status_obj["configfile"]["settings"].merge_patch(
                     self->impl().happy_hare_config_sections());
 

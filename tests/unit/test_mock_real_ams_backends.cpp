@@ -722,6 +722,12 @@ TEST_CASE_METHOD(ProductionOverMock,
     CHECK(info.mounted_tool == mounted_tool);
     // AFC's virtual bypass switch, which it makes when no bypass sensor is fitted.
     CHECK_FALSE(info.has_hardware_bypass_sensor);
+    // Every head knows whether it holds filament: the rig's config names each toolhead
+    // sensor, as a real printer's configfile answer does.
+    for (int head = 0; head < backend->filament_head_count(); ++head) {
+        CAPTURE(head);
+        CHECK(backend->head_has_filament(head).has_value());
+    }
 }
 
 TEST_CASE_METHOD(ProductionOverMock,
