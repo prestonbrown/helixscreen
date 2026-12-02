@@ -900,8 +900,8 @@ class HighFlySim::Scene : public HeightfieldScene {
   public:
     explicit Scene(const HighFlySim& sim) : sim_(sim) {}
 
-    void sample_slice(size_t index, const HeightfieldSlice& slice, float* heights,
-                      Rgb* colors) override {
+    void sample_slice(size_t index, const HeightfieldSlice& slice, const HeightfieldColumns& cols,
+                      float* heights, Rgb* colors) override {
         const HighFlySim& s = sim_;
         const int16_t* hf = s.deck_height_.data();
         const uint8_t* sh = s.deck_shade_.data();
@@ -917,7 +917,7 @@ class HighFlySim::Scene : public HeightfieldScene {
         const uint8_t* row1s = sh + static_cast<size_t>(v1) * N;
         const float to_world = 1.0f / (kHighflyTexelsPerUnit * kDeckHeightSteps);
         const float x0 = kFieldX0 + s.sway();
-        for (int32_t c = 0; c < s.iw_; c++) {
+        for (int32_t c = cols.x0; c < cols.x1; c++) {
             const float wx =
                 (x0 + slice.x_left + static_cast<float>(c) * slice.x_step) * kHighflyTexelsPerUnit;
             const float wx_floor = std::floor(wx);

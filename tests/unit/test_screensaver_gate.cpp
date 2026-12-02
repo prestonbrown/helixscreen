@@ -13,6 +13,7 @@
 
 #include <cstdint>
 #include <string>
+#include <utility>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -55,6 +56,30 @@ TEST_CASE("the saver budget follows the core count and drops while printing",
     CHECK(saver_budget_share(2, false, true) == Catch::Approx(0.125));
     CHECK(saver_budget_share(1, false, true) == Catch::Approx(0.05));
     CHECK(saver_budget_share(0, false, true) == Catch::Approx(0.05));
+}
+
+TEST_CASE("a saver draws on two threads with two cores of budget only on an idle 4-core board",
+          "[screensaver][screensaver_gate]") {
+    using helix::ui::saver_cpu_plan;
+    using helix::ui::SaverCpuPlan;
+    const auto plan = [](int cores, bool efficiency_only, bool printing, size_t saver_threads) {
+        const SaverCpuPlan p = saver_cpu_plan(cores, efficiency_only, printing, saver_threads);
+        return std::make_pair(p.threads, p.budget_share);
+    };
+    using P = std::pair<size_t, double>;
+    // Two threads, one core of budget each, however many the saver or the board could use.
+    CHECK(plan(4, false, false, 4) == P{2, 2.00});
+    CHECK(plan(8, false, false, 4) == P{2, 2.00});
+    CHECK(plan(8, false, false, 2) == P{2, 2.00});
+    // A saver that draws on one thread keeps one core.
+    CHECK(plan(8, false, false, 1) == P{1, 1.00});
+    // Every other board, and any board while printing, is single-threaded at the old budget.
+    CHECK(plan(4, true, false, 4) == P{1, 0.50});
+    CHECK(plan(8, false, true, 4) == P{1, 0.25});
+    CHECK(plan(3, false, false, 4) == P{1, 0.75});
+    CHECK(plan(2, false, false, 4) == P{1, 0.50});
+    CHECK(plan(1, false, false, 4) == P{1, 0.10});
+    CHECK(plan(0, false, false, 4) == P{1, 0.10});
 }
 
 TEST_CASE("over budget steps down one level, at the bottom it is too heavy",

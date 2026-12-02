@@ -191,6 +191,10 @@ void ScreensaverManager::launch(ScreensaverType type) {
     hold_refresh_period();
     saver->set_start_level(plan.level);
     saver->set_waits_for_refresh(true);
+    saver->set_threads(helix::ui::saver_cpu_plan(cores_, efficiency_cores_only_,
+                                                 host_.is_printing && host_.is_printing(),
+                                                 saver->max_threads())
+                           .threads);
     saver->start();
     if (!saver->is_active()) {
         spdlog::warn("[ScreensaverManager] Screensaver type {} did not start",
@@ -433,8 +437,11 @@ void ScreensaverManager::on_idle_check_tick() {
     }
 
     const bool printing = host_.is_printing && host_.is_printing();
-    const double budget = budget_override_.value_or(
-        helix::ui::saver_budget_share(cores_, efficiency_cores_only_, printing));
+    const helix::ui::SaverCpuPlan cpu =
+        helix::ui::saver_cpu_plan(cores_, efficiency_cores_only_, printing, active_->max_threads());
+    // A print starting or ending changes the threads from the next frame on.
+    active_->set_threads(cpu.threads);
+    const double budget = budget_override_.value_or(cpu.budget_share);
     switch (helix::ui::decide_saver_level(*share, budget, gated_level_, active_->level_count())) {
     case GateDecision::KEEP:
         // Comfort at this rung accumulates toward raising the level again: a

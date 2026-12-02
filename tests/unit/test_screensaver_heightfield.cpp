@@ -6,8 +6,10 @@
 #include "../test_helpers/screensaver_sim_kit.h"
 #include "screensaver_heightfield.h"
 #include "screensaver_pixel_writer.h"
+#include "screensaver_workers.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdlib>
 #include <functional>
@@ -19,6 +21,7 @@ using helix::ui::bilinear_sample;
 using helix::ui::build_heightfield_slices;
 using helix::ui::DirtyRect;
 using helix::ui::FrameTarget;
+using helix::ui::HeightfieldColumns;
 using helix::ui::HeightfieldEdge;
 using helix::ui::HeightfieldFog;
 using helix::ui::HeightfieldRenderer;
@@ -64,10 +67,10 @@ class RowScene : public HeightfieldScene {
     RowScene(const HeightfieldView& view, RowFn row, ColorFn color)
         : view_(view), row_(std::move(row)), color_(std::move(color)) {}
 
-    void sample_slice(size_t index, const HeightfieldSlice& slice, float* heights,
-                      Rgb* colors) override {
+    void sample_slice(size_t index, const HeightfieldSlice& slice, const HeightfieldColumns& cols,
+                      float* heights, Rgb* colors) override {
         calls++;
-        for (int32_t x = 0; x < view_.w; x++) {
+        for (int32_t x = cols.x0; x < cols.x1; x++) {
             // row = horizon + (cam_h - h) * focal_y / z
             heights[x] =
                 view_.cam_h - (row_(index, x) - view_.horizon_row) * slice.z / view_.focal_y;
@@ -380,11 +383,23 @@ namespace {
 
 /// Colours each column with what that column was given in the previous slice, the way a scene
 /// that keeps per-column state between slices does. Split, it colours only the wanted columns
-/// and paints the rest magenta, which a render that read them would show.
+/// and paints the rest magenta, which a render that read them would show. Up to `lanes` lanes
+/// may call it at once; touched(lane) counts the columns each lane coloured.
 class CarryScene : public HeightfieldScene {
   public:
-    CarryScene(const HeightfieldView& view, bool split) : view_(view), split_(split) {
+    CarryScene(const HeightfieldView& view, bool split, size_t lanes = 1)
+        : view_(view), split_(split), lanes_(lanes) {
         carried_.assign(static_cast<size_t>(view.w), Rgb{});
+        for (auto& t : touched_) {
+            t.assign(static_cast<size_t>(view.w), 0);
+        }
+    }
+
+    size_t max_lanes() const override {
+        return lanes_;
+    }
+    const std::vector<int>& touched(size_t lane) const {
+        return touched_[lane];
     }
 
     static float row(size_t s, int32_t x) {
@@ -396,29 +411,49 @@ class CarryScene : public HeightfieldScene {
     bool splits_heights() const override {
         return split_;
     }
-    void sample_heights(size_t index, const HeightfieldSlice& slice, float* heights) override {
-        for (int32_t x = 0; x < view_.w; x++) {
+    void sample_heights(size_t index, const HeightfieldSlice& slice, const HeightfieldColumns& cols,
+                        float* heights) override {
+        for (int32_t x = cols.x0; x < cols.x1; x++) {
             heights[x] =
                 view_.cam_h - (row(index, x) - view_.horizon_row) * slice.z / view_.focal_y;
         }
     }
-    void shade_slice(size_t index, const HeightfieldSlice& /*slice*/, const float* /*heights*/,
+    void shade_slice(size_t index, const HeightfieldSlice& /*slice*/,
+                     const HeightfieldColumns& cols, const float* /*heights*/,
                      const uint8_t* wanted, Rgb* colors) override {
-        for (int32_t x = 0; x < view_.w; x++) {
+        for (int32_t x = cols.x0; x < cols.x1; x++) {
             if (wanted != nullptr && wanted[x] == 0) {
                 colors[x] = Rgb{255, 0, 255};
                 continue;
             }
             colors[x] = carried_[x];
             carried_[x] = Rgb{static_cast<uint8_t>(index * 9), static_cast<uint8_t>(x * 5), 100};
+            touched_[cols.lane][x]++;
         }
     }
 
   private:
     HeightfieldView view_;
     bool split_;
+    size_t lanes_;
     std::vector<Rgb> carried_;
+    std::array<std::vector<int>, helix::ui::kMaxRenderLanes> touched_;
 };
+
+/// Pixels, coverage, tops and front colours at which two renders disagree.
+size_t renders_differ(const HeightfieldRenderer& a, const HeightfieldRenderer& b,
+                      const HeightfieldView& v) {
+    size_t differing = 0;
+    for (int32_t x = 0; x < v.w; x++) {
+        differing += a.top_at(x) != b.top_at(x) ? 1 : 0;
+        differing += a.front_color_at(x) == b.front_color_at(x) ? 0 : 1;
+        for (int32_t y = 0; y < v.h; y++) {
+            differing += a.color_at(x, y) == b.color_at(x, y) ? 0 : 1;
+            differing += a.coverage_at(x, y) != b.coverage_at(x, y) ? 1 : 0;
+        }
+    }
+    return differing;
+}
 
 } // namespace
 
@@ -438,16 +473,49 @@ TEST_CASE("a split scene renders exactly as it would with every column coloured"
     CHECK(whole.shaded() == whole.samples());
     // Columns a slice can't draw over go uncoloured.
     CHECK(split.shaded() < split.samples() * 3 / 4);
-    size_t differing = 0;
-    for (int32_t x = 0; x < v.w; x++) {
-        differing += split.top_at(x) != whole.top_at(x) ? 1 : 0;
-        differing += split.front_color_at(x) == whole.front_color_at(x) ? 0 : 1;
-        for (int32_t y = 0; y < v.h; y++) {
-            differing += split.color_at(x, y) == whole.color_at(x, y) ? 0 : 1;
-            differing += split.coverage_at(x, y) != whole.coverage_at(x, y) ? 1 : 0;
+    CHECK(renders_differ(split, whole, v) == 0);
+}
+
+TEST_CASE("a render split into lanes draws what one lane draws, each lane in its own columns",
+          "[screensaver][heightfield]") {
+    const size_t lanes = GENERATE(size_t{2}, size_t{3});
+    CAPTURE(lanes);
+    // 47 columns split unevenly between the lanes.
+    const HeightfieldView v = test_view(47, 80, 40);
+    HeightfieldRenderer one;
+    HeightfieldRenderer many;
+    one.init(v);
+    many.init(v);
+    CarryScene alone(v, true);
+    CarryScene shared(v, true, lanes);
+    helix::ui::SaverWorkers workers(lanes);
+    REQUIRE(workers.lanes() == lanes);
+    // Twice, so the second render also clears what each lane wrote in the first.
+    for (int pass = 0; pass < 2; pass++) {
+        one.render(alone);
+        many.render(shared, &workers);
+    }
+
+    CHECK(many.samples() == one.samples());
+    CHECK(many.shaded() == one.shaded());
+    CHECK(many.span_pixels() == one.span_pixels());
+    CHECK(renders_differ(many, one, v) == 0);
+    // Every column was coloured by exactly one lane, each lane in one run of columns.
+    size_t shared_columns = 0;
+    std::vector<size_t> lane_of(static_cast<size_t>(v.w), lanes);
+    for (size_t lane = 0; lane < lanes; lane++) {
+        for (int32_t x = 0; x < v.w; x++) {
+            if (shared.touched(lane)[x] == 0) {
+                continue;
+            }
+            shared_columns += lane_of[x] != lanes ? 1 : 0;
+            lane_of[x] = lane;
         }
     }
-    CHECK(differing == 0);
+    CHECK(shared_columns == 0);
+    CHECK(std::is_sorted(lane_of.begin(), lane_of.end()));
+    CHECK(lane_of.front() == 0);
+    CHECK(lane_of.back() == lanes - 1);
 }
 
 TEST_CASE("a render leaves nothing of the last one where it draws less",

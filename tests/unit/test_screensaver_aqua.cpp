@@ -638,6 +638,32 @@ TEST_CASE("the clock fits in the water at every drift and screen size",
 // AquaSim
 // ============================================================================
 
+TEST_CASE("aqua draws the same frames on several lanes as on one", "[screensaver][aqua]") {
+    const size_t lanes = GENERATE(size_t{2}, size_t{3});
+    CAPTURE(lanes);
+    const ClockReading r = reading_at(9 * 3600);
+    // 333 internal columns at scale 2: lanes of unequal width.
+    TestFrame one_frame(666, 300, PixelFormat::XRGB8888);
+    TestFrame many_frame(666, 300, PixelFormat::XRGB8888);
+    std::minstd_rand one_rng(5);
+    std::minstd_rand many_rng(5);
+    AquaSim one;
+    AquaSim many;
+    one.init(one_frame.target, one_rng, 0, r);
+    many.set_lanes(lanes);
+    many.init(many_frame.target, many_rng, 0, r);
+    std::vector<DirtyRect> one_dirty;
+    std::vector<DirtyRect> many_dirty;
+    size_t differing_frames = 0;
+    for (int i = 0; i < 8; i++) {
+        one.step(33, one_frame.target, one_rng, r, one_dirty);
+        many.step(33, many_frame.target, many_rng, r, many_dirty);
+        differing_frames += one_frame.bytes == many_frame.bytes ? 0 : 1;
+    }
+    CHECK(differing_frames == 0);
+    CHECK(many.renderer().shaded() == one.renderer().shaded());
+}
+
 TEST_CASE("an aqua run replays exactly from a seed, and another seed differs",
           "[screensaver][aqua]") {
     const PixelFormat format = GENERATE(PixelFormat::XRGB8888, PixelFormat::RGB565);

@@ -554,27 +554,33 @@ class AquaSim::Scene : public HeightfieldScene {
     bool splits_heights() const override {
         return true;
     }
+    size_t max_lanes() const override {
+        return kMaxRenderLanes;
+    }
 
-    void sample_heights(size_t /*index*/, const HeightfieldSlice& slice, float* heights) override {
+    void sample_heights(size_t /*index*/, const HeightfieldSlice& slice,
+                        const HeightfieldColumns& cols, float* heights) override {
         AquaSim& s = sim_;
         const int32_t gx = s.water_.grid_x();
         const GridRow r = grid_row(slice.z);
         const float* hg = s.water_.heights().data();
-        float* row = s.slice_height_.data();
+        float* row = s.shade_[cols.lane].slice_height.data();
         const size_t ra = static_cast<size_t>(r.k0) * gx;
         const size_t rb = ra + static_cast<size_t>(gx);
-        for (int32_t i = 0; i < gx; i++) {
+        const GridSpan span = grid_span(cols.x0, cols.x1);
+        for (int32_t i = span.i0; i < span.i1; i++) {
             row[i] = hg[ra + i] + (hg[rb + i] - hg[ra + i]) * r.fz;
         }
-        for (int32_t c = 0; c < s.iw_; c++) {
+        for (int32_t c = cols.x0; c < cols.x1; c++) {
             const float* g = row + s.col_i_[c];
             heights[c] = g[0] + (g[1] - g[0]) * s.col_f_[c];
         }
     }
 
-    void shade_slice(size_t index, const HeightfieldSlice& slice, const float* heights,
-                     const uint8_t* wanted, Rgb* colors) override {
+    void shade_slice(size_t index, const HeightfieldSlice& slice, const HeightfieldColumns& cols,
+                     const float* heights, const uint8_t* wanted, Rgb* colors) override {
         AquaSim& s = sim_;
+        ShadeLane& lane = s.shade_[cols.lane];
         const AquaWater& water = s.water_;
         const int32_t gx = water.grid_x();
         // The wrinkle scrolls by whole table turns, reduced in double.
@@ -590,24 +596,32 @@ class AquaSim::Scene : public HeightfieldScene {
         const int32_t v0 = saver_low_bits(wv_floor, kWrinkleN - 1);
         const int32_t v1 = (v0 + 1) & (kWrinkleN - 1);
         const float* wr = s.wrinkle_.data();
-        float* scratch = s.scratch_.data();
+        float* scratch = lane.scratch.data();
+        float* el_now = lane.el.data();
+        const float* el_prev = lane.prev_el.data();
         const int32_t iw = s.iw_;
+        // A wanted column's footprint reads the column to its right, so the lane also shades
+        // the one past its end; each lane works that out in its own buffers.
+        const int32_t x0 = cols.x0;
+        const int32_t x1 = cols.x1;
+        const int32_t xe = std::min(x1 + 1, iw);
+        const GridSpan span = grid_span(x0, xe);
 
         // The slope and thinness grids' row at this slice's depth and the wrinkle's row at its
         // v, each once per slice, so a column interpolates only across.
-        float* grow = s.slice_grid_.data();
+        float* grow = lane.slice_grid.data();
         {
             const float* grids[3] = {s.grid_gx_.data(), s.grid_gz_.data(), s.grid_thin_.data()};
             const size_t ra = static_cast<size_t>(r.k0) * gx;
             const size_t rb = ra + static_cast<size_t>(gx);
             for (int32_t ch = 0; ch < 3; ch++) {
                 const float* g = grids[ch];
-                for (int32_t i = 0; i < gx; i++) {
+                for (int32_t i = span.i0; i < span.i1; i++) {
                     grow[i * 3 + ch] = g[ra + i] + (g[rb + i] - g[ra + i]) * r.fz;
                 }
             }
         }
-        float* wrow = s.wrinkle_row_.data();
+        float* wrow = lane.wrinkle_row.data();
         for (int32_t u = 0; u < kWrinkleN * 2; u++) {
             const float p = wr[v0 * kWrinkleN * 2 + u];
             wrow[u] = p + (wr[v1 * kWrinkleN * 2 + u] - p) * av;
@@ -620,7 +634,7 @@ class AquaSim::Scene : public HeightfieldScene {
         float* thin_at = scratch + 2 * iw;
         float* fres_at = scratch + 3 * iw;
         float* sun_at = scratch + 4 * iw;
-        for (int32_t c = 0; c < iw; c++) {
+        for (int32_t c = x0; c < xe; c++) {
             const float fx = s.col_f_[c];
             const float* g0 = grow + static_cast<size_t>(s.col_i_[c]) * 3;
             const float* g1 = g0 + 3;
@@ -641,10 +655,9 @@ class AquaSim::Scene : public HeightfieldScene {
         // reads the column to its right too. Where floats vectorize, every column is shaded:
         // four lanes at once cost less than the branch that skips the unwanted ones.
         const float cam_h = sim_.cam_h();
-        const auto shade_column = [&](int32_t c) {
+        const auto shade_column = [&](int32_t c, float h) {
             const float hx = slope_x[c];
             const float hz = slope_z[c];
-            const float h = heights[c];
             const float x = slice.x_left + static_cast<float>(c) * slice.x_step;
             const float n_len = 1.0f / std::sqrt(hx * hx + 1.0f + hz * hz);
             const float nx = -hx * n_len;
@@ -670,31 +683,41 @@ class AquaSim::Scene : public HeightfieldScene {
             const float s32 = s16 * s16;
             const float s64 = s32 * s32;
             sun_at[c] = s64 * s32 * s16 * s8;
-            s.el_[c] = std::clamp(ry, -1.0f, 1.0f);
+            el_now[c] = std::clamp(ry, -1.0f, 1.0f);
         };
         if (kShadeEveryColumn || wanted == nullptr) {
-            for (int32_t c = 0; c < iw; c++) {
-                shade_column(c);
+            for (int32_t c = x0; c < x1; c++) {
+                shade_column(c, heights[c]);
             }
         } else {
-            for (int32_t c = 0; c < iw; c++) {
-                if (wanted[c] != 0 || (c > 0 && wanted[c - 1] != 0)) {
-                    shade_column(c);
+            // A column is shaded when it or its left neighbour is wanted, and the lane's first
+            // column regardless, as its neighbour belongs to another lane. A column shaded
+            // without being read changes nothing: every elevation read is this slice's or, for
+            // a column wanted now and so wanted in the slice before, that slice's.
+            for (int32_t c = x0; c < x1; c++) {
+                const bool left = c > x0 ? wanted[c - 1] != 0 : x0 > 0;
+                if (wanted[c] != 0 || left) {
+                    shade_column(c, heights[c]);
                 }
             }
+        }
+        // The column past the lane's end belongs to another lane, which may be on another
+        // slice by now, so its height comes from the grid here.
+        if (xe > x1) {
+            shade_column(x1, height_at(slice, x1));
         }
 
         // Reflection: the environment pre-blurred as much as the reflected elevation moves
         // across this pixel, so a crisp band neither aliases nor shimmers.
         const float* env = s.env_.data();
-        for (int32_t c = 0; c < iw; c++) {
+        for (int32_t c = x0; c < x1; c++) {
             if (wanted != nullptr && wanted[c] == 0) {
                 continue;
             }
-            const float el = s.el_[c];
-            float foot = std::fabs(s.el_[std::min(c + 1, iw - 1)] - el);
+            const float el = el_now[c];
+            float foot = std::fabs(el_now[std::min(c + 1, iw - 1)] - el);
             if (index > 0) {
-                foot = std::max(foot, std::fabs(el - s.prev_el_[c]));
+                foot = std::max(foot, std::fabs(el - el_prev[c]));
             }
             const float lvl = std::clamp(fast_log2(std::max(foot, 1e-4f) / 0.02f) + 1.0f, 0.0f,
                                          static_cast<float>(kEnvLevels - 1));
@@ -714,10 +737,31 @@ class AquaSim::Scene : public HeightfieldScene {
             }
             colors[c] = s.tint_[unit_to_u8(shade)];
         }
-        s.prev_el_.swap(s.el_);
+        lane.prev_el.swap(lane.el);
     }
 
   private:
+    /// The grid cells [i0, i1) that columns [x0, x1) interpolate between.
+    struct GridSpan {
+        int32_t i0;
+        int32_t i1;
+    };
+    GridSpan grid_span(int32_t x0, int32_t x1) const {
+        return {sim_.col_i_[x0], sim_.col_i_[x1 - 1] + 2};
+    }
+    /// Column `c`'s height in `slice`, as sample_heights() gives it.
+    float height_at(const HeightfieldSlice& slice, int32_t c) const {
+        const int32_t gx = sim_.water_.grid_x();
+        const GridRow r = grid_row(slice.z);
+        const float* hg = sim_.water_.heights().data();
+        const size_t ra = static_cast<size_t>(r.k0) * gx;
+        const size_t rb = ra + static_cast<size_t>(gx);
+        const size_t i = static_cast<size_t>(sim_.col_i_[c]);
+        const float g0 = hg[ra + i] + (hg[rb + i] - hg[ra + i]) * r.fz;
+        const float g1 = hg[ra + i + 1] + (hg[rb + i + 1] - hg[ra + i + 1]) * r.fz;
+        return g0 + (g1 - g0) * sim_.col_f_[c];
+    }
+
     /// The two grid rows around depth `z` and the weight of the far one.
     struct GridRow {
         int32_t k0;
@@ -902,7 +946,6 @@ void AquaSim::init(const FrameTarget& frame, std::minstd_rand& rng, size_t level
 void AquaSim::build_scene(std::minstd_rand& rng) {
     build_env(env_);
     build_wrinkle(wrinkle_);
-    wrinkle_row_.assign(static_cast<size_t>(kWrinkleN) * 2, 0.0f);
     build_tint(tint_);
     splashes_.init(kAquaMaxDroplets);
     landed_.clear();
@@ -930,9 +973,12 @@ void AquaSim::release_scene() {
     splashes_.clear();
     renderer_.clear();
     release_buffers(env_, wrinkle_, tint_, frame_, rim_, landed_, glints_, bubbles_, last_spray_,
-                    spray_, grid_gx_, grid_gz_, grid_thin_, grid_mean_, slice_grid_, slice_height_,
-                    wrinkle_row_, col_i_, col_f_, el_, prev_el_, front_shade_, scratch_,
-                    edge_rows_);
+                    spray_, grid_gx_, grid_gz_, grid_thin_, grid_mean_, col_i_, col_f_,
+                    front_shade_, edge_rows_);
+    for (ShadeLane& lane : shade_) {
+        release_buffers(lane.slice_height, lane.slice_grid, lane.wrinkle_row, lane.el, lane.prev_el,
+                        lane.scratch);
+    }
     scene_released_ = true;
 }
 
@@ -979,15 +1025,11 @@ void AquaSim::apply_view() {
     grid_gz_.resize(gcells);
     grid_thin_.resize(gcells);
     grid_mean_.resize(static_cast<size_t>(water_.grid_x()) * 2);
-    slice_grid_.resize(static_cast<size_t>(water_.grid_x()) * 3);
-    slice_height_.resize(static_cast<size_t>(water_.grid_x()));
     frame_.resize(static_cast<size_t>(iw_) * ih_);
     col_i_.resize(static_cast<size_t>(iw_));
     col_f_.resize(static_cast<size_t>(iw_));
-    el_.resize(static_cast<size_t>(iw_));
-    prev_el_.resize(static_cast<size_t>(iw_));
     front_shade_.resize(static_cast<size_t>(iw_));
-    scratch_.resize(static_cast<size_t>(iw_) * 5);
+    size_shade_lanes(workers_ ? workers_->lanes() : 1);
     const int32_t gx = water_.grid_x();
     const float u_max = water_.u_max();
     for (int32_t c = 0; c < iw_; c++) {
@@ -1036,7 +1078,11 @@ DirtyRect AquaSim::paint_water(FrameTarget& frame) {
     std::optional<SaverPhaseScope> phase(std::in_place, SaverPhase::Scene);
     derive_grids();
     Scene scene(*this);
-    renderer_.render(scene);
+    if (lanes_ > 1 && !workers_) {
+        workers_ = std::make_unique<SaverWorkers>(lanes_);
+        size_shade_lanes(workers_->lanes());
+    }
+    renderer_.render(scene, lanes_ > 1 ? workers_.get() : nullptr);
     phase.emplace(SaverPhase::Resolve);
 
     // Rows from the highest silhouette (less the feathering) down are redrawn, along with
@@ -1051,9 +1097,10 @@ DirtyRect AquaSim::paint_water(FrameTarget& frame) {
     from = std::max(0, from);
 
     // Below the near edge: near-black water lit faintly by the edge above it.
-    float* smear = scratch_.data();
-    float* rim = scratch_.data() + iw_;
-    float* tmp = scratch_.data() + 2 * iw_;
+    float* scratch = shade_[0].scratch.data();
+    float* smear = scratch;
+    float* rim = scratch + iw_;
+    float* tmp = scratch + 2 * iw_;
     std::copy(front_shade_.begin(), front_shade_.end(), smear);
     std::copy(front_shade_.begin(), front_shade_.end(), rim);
     box_blur(smear, iw_, 1, 7, false, false, tmp, 1);
@@ -1063,7 +1110,7 @@ DirtyRect AquaSim::paint_water(FrameTarget& frame) {
     // edge and `fade` the smear there, going down.
     const float fade_per_row = std::exp(-1.0f / 18.0f);
     float* start = tmp;
-    float* fade = scratch_.data() + 3 * iw_;
+    float* fade = scratch + 3 * iw_;
     for (int32_t x = 0; x < iw_; x++) {
         const float edge = renderer_.front_top_at(x);
         const float first = std::max(static_cast<float>(from), saver_ceil(edge));
@@ -1478,12 +1525,38 @@ size_t AquaSim::heap_bytes() const {
     return water_.heap_bytes() + splashes_.heap_bytes() + renderer_.heap_bytes() +
            digits_.heap_bytes() +
            buffer_bytes(env_, wrinkle_, tint_, frame_, rim_, landed_, glints_, bubbles_,
-                        last_spray_, spray_, grid_gx_, grid_gz_, grid_thin_, grid_mean_,
-                        slice_grid_, wrinkle_row_, col_i_, col_f_, el_, prev_el_, front_shade_,
-                        scratch_, edge_rows_, clock_save_);
+                        last_spray_, spray_, grid_gx_, grid_gz_, grid_thin_, grid_mean_, col_i_,
+                        col_f_, front_shade_, edge_rows_, clock_save_) +
+           [this] {
+               size_t bytes = 0;
+               for (const ShadeLane& lane : shade_) {
+                   bytes += buffer_bytes(lane.slice_height, lane.slice_grid, lane.wrinkle_row,
+                                         lane.el, lane.prev_el, lane.scratch);
+               }
+               return bytes;
+           }();
+}
+
+void AquaSim::set_lanes(size_t lanes) {
+    lanes_ = std::clamp<size_t>(lanes, 1, kMaxRenderLanes);
+}
+
+void AquaSim::size_shade_lanes(size_t count) {
+    const auto gx = static_cast<size_t>(water_.grid_x());
+    const auto iw = static_cast<size_t>(iw_);
+    for (size_t l = 0; l < count && l < shade_.size(); l++) {
+        ShadeLane& lane = shade_[l];
+        lane.slice_height.resize(gx);
+        lane.slice_grid.resize(gx * 3);
+        lane.wrinkle_row.resize(static_cast<size_t>(kWrinkleN) * 2);
+        lane.el.resize(iw);
+        lane.prev_el.resize(iw);
+        lane.scratch.resize(iw * 5);
+    }
 }
 
 void AquaSim::clear() {
+    workers_.reset();
     release_scene();
     digits_.clear();
     release_buffer(clock_save_);

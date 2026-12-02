@@ -42,6 +42,13 @@ class AquaScreensaver : public ClockSaver<AquaSim> {
     size_t max_dirty_areas() const override {
         return 2;
     }
+    /// The water's render splits into column lanes, one per thread.
+    size_t max_threads() const override {
+        return kMaxRenderLanes;
+    }
+    void on_threads(size_t threads) override {
+        sim_.set_lanes(threads);
+    }
 
   private:
     friend class AquaScreensaverTestAccess;

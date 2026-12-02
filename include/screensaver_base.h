@@ -106,6 +106,17 @@ class SaverBase : public Screensaver, public ClockInputSink {
     }
     static constexpr uint32_t kMaxHeldFrames = 4;
 
+    /// Most threads this saver can draw a frame with; 1 draws on the LVGL thread alone.
+    virtual size_t max_threads() const {
+        return 1;
+    }
+    /// Draws with `threads` threads (clamped to [1, max_threads()]) from the next frame on.
+    /// The gate sets it from saver_cpu_plan; a saver's picture is the same for every count.
+    void set_threads(size_t threads);
+    size_t threads() const {
+        return threads_;
+    }
+
     /// Whether the print progress card is on screen now.
     bool print_card_shown() const {
         return card_.shown;
@@ -143,6 +154,8 @@ class SaverBase : public Screensaver, public ClockInputSink {
     /// A level request for the running saver. The default applies it at once, which suits
     /// motion that is a function of time; a saver with a natural break calls apply_level() there.
     virtual void on_level_request(size_t level);
+    /// set_threads() changed the count.
+    virtual void on_threads(size_t /*threads*/) {}
 
     /// Runs at `level` (clamped) from now on: sets level(), the frame timer's period and, while
     /// the display refresh is held, the refresh period.
@@ -212,6 +225,7 @@ class SaverBase : public Screensaver, public ClockInputSink {
     SaverFrameTimer timer_;
     std::vector<DirtyRect> dirty_;
     bool waits_for_refresh_ = false;
+    size_t threads_ = 1;
     // The display whose refresh a running saver waits for; null when it does not wait.
     lv_display_t* refresh_display_ = nullptr;
     // The last frame invalidated the canvas and the display has not refreshed since.

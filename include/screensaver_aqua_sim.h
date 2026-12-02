@@ -7,11 +7,13 @@
 #include "screensaver_heightfield.h"
 #include "screensaver_motion.h"
 #include "screensaver_stroke_digits.h"
+#include "screensaver_workers.h"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
+#include <memory>
 #include <random>
 #include <vector>
 
@@ -318,11 +320,28 @@ class AquaSim {
     /// Puts back the scene under `box` at the still rung, where the water is not redrawn each
     /// frame, and adds what it wrote to `dirty`. Elsewhere the next frame repaints it anyway.
     void restore(FrameTarget& frame, const DirtyRect& box, std::vector<DirtyRect>& dirty) const;
+    /// Lanes the water's render splits into from the next frame on; 1 draws it on the
+    /// caller's thread alone. The picture is the same for every count.
+    void set_lanes(size_t lanes);
     size_t heap_bytes() const;
     void clear();
 
   private:
     class Scene;
+    /// What one render lane of the scene reuses from slice to slice. Per slice: the height
+    /// grid's row at its depth, the other grids' row there, three floats per cell (the two
+    /// slopes, thinness), and the wrinkle table's row at its v. Per internal column: the
+    /// reflection's elevation in this slice and the last, and five working values.
+    struct ShadeLane {
+        std::vector<float> slice_height;
+        std::vector<float> slice_grid;
+        std::vector<float> wrinkle_row;
+        std::vector<float> el;
+        std::vector<float> prev_el;
+        std::vector<float> scratch;
+    };
+    /// Sizes lanes [0, count) of shade_ for the current view.
+    void size_shade_lanes(size_t count);
 
     /// Sizes the renderer, the grid and the internal frame for `level_`.
     void apply_view();
@@ -393,18 +412,11 @@ class AquaSim {
     std::vector<float> grid_gz_;
     std::vector<float> grid_thin_;
     std::vector<float> grid_mean_; ///< one grid row's local mean, then the blur's scratch
-    /// Per slice: the height grid's row at its depth, the other grids' row there, three floats
-    /// per cell (the two slopes, thinness), and the wrinkle table's row at its v.
-    std::vector<float> slice_height_;
-    std::vector<float> slice_grid_;
-    std::vector<float> wrinkle_row_;
-    // Per internal column: grid column and its weight, and the last slice's reflection.
+    std::array<ShadeLane, kMaxRenderLanes> shade_; ///< lane 0's scratch serves paint_water too
+    // Per internal column: grid column and its weight.
     std::vector<int32_t> col_i_;
     std::vector<float> col_f_;
-    std::vector<float> el_;
-    std::vector<float> prev_el_;
     std::vector<float> front_shade_;  ///< the first slice's shade, per internal column
-    std::vector<float> scratch_;      ///< per internal column, five values
     std::vector<float> edge_rows_;    ///< near edge per output column
     std::vector<uint8_t> clock_save_; ///< still rung: scene pixels under the clock bounds
     DirtyRect clock_saved_box_;
@@ -416,6 +428,10 @@ class AquaSim {
     int32_t band_top_ = 0;
     bool painted_ = false;
     bool scene_released_ = false;
+    size_t lanes_ = 1;
+    /// Started on the first frame that renders in more than one lane. Declared last, so its
+    /// threads are joined before any buffer they draw into is freed.
+    std::unique_ptr<SaverWorkers> workers_;
 };
 
 } // namespace helix::ui

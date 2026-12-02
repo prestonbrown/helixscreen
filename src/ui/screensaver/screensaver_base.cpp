@@ -104,6 +104,14 @@ void SaverBase::set_start_level(size_t level) {
     start_level_ = std::min(level, ladder_size() - 1);
 }
 
+void SaverBase::set_threads(size_t threads) {
+    const size_t clamped = std::clamp<size_t>(threads, 1, std::max<size_t>(1, max_threads()));
+    if (clamped != threads_) {
+        threads_ = clamped;
+        on_threads(threads_);
+    }
+}
+
 void SaverBase::request_level(size_t level) {
     if (!active_) {
         return;

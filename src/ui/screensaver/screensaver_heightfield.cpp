@@ -8,6 +8,7 @@
 #include "screensaver_fast_math.h"
 #include "screensaver_motion.h"
 #include "screensaver_pixel_writer.h"
+#include "screensaver_workers.h"
 
 #include <algorithm>
 #include <cmath>
@@ -135,17 +136,48 @@ void HeightfieldRenderer::set_view(const HeightfieldView& view) {
     resize_to(edge_cover_, w * 3);
 }
 
-void HeightfieldRenderer::render(HeightfieldScene& scene) {
+void HeightfieldRenderer::render(HeightfieldScene& scene, SaverWorkers* workers) {
     const int32_t W = view_.w;
     const int32_t H = view_.h;
     samples_ = 0;
+    shaded_ = 0;
     span_pixels_ = 0;
     if (W <= 0 || H <= 0) {
         return;
     }
+    const size_t lanes = workers == nullptr ? 1
+                                            : std::min({workers->lanes(), scene.max_lanes(),
+                                                        kMaxRenderLanes, static_cast<size_t>(W)});
+    std::array<LaneTally, kMaxRenderLanes> tally{};
+    if (lanes <= 1) {
+        tally[0] = render_columns(scene, {0, W, 0});
+    } else {
+        workers->run(lanes, [&](size_t lane) {
+            const auto n = static_cast<int64_t>(lanes);
+            const auto x0 = static_cast<int32_t>(W * static_cast<int64_t>(lane) / n);
+            const auto x1 = static_cast<int32_t>(W * static_cast<int64_t>(lane + 1) / n);
+            tally[lane] = render_columns(scene, {x0, x1, lane});
+        });
+    }
+    for (size_t lane = 0; lane < lanes; lane++) {
+        samples_ += tally[lane].samples;
+        shaded_ += tally[lane].shaded;
+        span_pixels_ += tally[lane].span_pixels;
+    }
+    if (view_.edge != HeightfieldEdge::SOFT_UNDER) {
+        feather_silhouette();
+    }
+}
+
+HeightfieldRenderer::LaneTally HeightfieldRenderer::render_columns(HeightfieldScene& scene,
+                                                                   const HeightfieldColumns& cols) {
+    const int32_t H = view_.h;
+    const int32_t X0 = cols.x0;
+    const int32_t X1 = cols.x1;
+    LaneTally tally;
     // Only what the last render wrote needs clearing.
     const bool track_depth = !depth_.empty();
-    for (int32_t x = 0; x < W; x++) {
+    for (int32_t x = X0; x < X1; x++) {
         const size_t base = static_cast<size_t>(x) * H;
         const int32_t lo = written_lo_[x];
         const int32_t hi = written_hi_[x];
@@ -160,10 +192,10 @@ void HeightfieldRenderer::render(HeightfieldScene& scene) {
         written_hi_[x] = 0;
     }
     const auto Hf = static_cast<float>(H);
-    std::fill(top_.begin(), top_.end(), Hf);
-    std::fill(silhouette_.begin(), silhouette_.end(), Hf);
-    std::fill(last_color_.begin(), last_color_.end(), view_.below_color);
-    std::fill(last_drew_.begin(), last_drew_.end(), view_.first_slice_fills ? 1 : 0);
+    std::fill(top_.begin() + X0, top_.begin() + X1, Hf);
+    std::fill(silhouette_.begin() + X0, silhouette_.begin() + X1, Hf);
+    std::fill(last_color_.begin() + X0, last_color_.begin() + X1, view_.below_color);
+    std::fill(last_drew_.begin() + X0, last_drew_.begin() + X1, view_.first_slice_fills ? 1 : 0);
 
     const bool soft = view_.edge == HeightfieldEdge::SOFT_UNDER;
     const float feather = std::max(1.0f, view_.feather_px);
@@ -183,40 +215,39 @@ void HeightfieldRenderer::render(HeightfieldScene& scene) {
     float* rows = rows_.data();
     float* next_rows = next_rows_.data();
     if (split) {
-        scene.sample_heights(0, slices_[0], heights);
-        for (int32_t x = 0; x < W; x++) {
+        scene.sample_heights(0, slices_[0], cols, heights);
+        for (int32_t x = X0; x < X1; x++) {
             rows[x] = row_of(0, heights[x]);
         }
     }
-    shaded_ = 0;
     for (size_t s = 0; s < slices_.size(); s++) {
         const HeightfieldSlice& slice = slices_[s];
         if (split) {
             const bool ahead = s + 1 < slices_.size();
             if (ahead) {
-                scene.sample_heights(s + 1, slices_[s + 1], next);
-                for (int32_t x = 0; x < W; x++) {
+                scene.sample_heights(s + 1, slices_[s + 1], cols, next);
+                for (int32_t x = X0; x < X1; x++) {
                     next_rows[x] = row_of(s + 1, next[x]);
                 }
             }
             // A column this slice leaves alone keeps its top through it, so whether the next
             // slice draws there is already known.
-            for (int32_t x = 0; x < W; x++) {
+            for (int32_t x = X0; x < X1; x++) {
                 const bool want = s == 0 || rows[x] < top_[x] || (ahead && next_rows[x] < top_[x]);
                 wanted_[x] = want ? 1 : 0;
-                shaded_ += want ? 1u : 0u;
+                tally.shaded += want ? 1u : 0u;
             }
-            scene.shade_slice(s, slice, heights, wanted_.data(), colors_.data());
+            scene.shade_slice(s, slice, cols, heights, wanted_.data(), colors_.data());
         } else {
-            scene.sample_slice(s, slice, heights, colors_.data());
-            for (int32_t x = 0; x < W; x++) {
+            scene.sample_slice(s, slice, cols, heights, colors_.data());
+            for (int32_t x = X0; x < X1; x++) {
                 rows[x] = row_of(s, heights[x]);
             }
-            shaded_ += static_cast<uint32_t>(W);
+            tally.shaded += static_cast<uint32_t>(X1 - X0);
         }
-        samples_ += static_cast<uint32_t>(W);
+        tally.samples += static_cast<uint32_t>(X1 - X0);
         const auto depth_mark = static_cast<uint16_t>(std::min<size_t>(s, kNoDepth - 1));
-        for (int32_t x = 0; x < W; x++) {
+        for (int32_t x = X0; x < X1; x++) {
             const float row = rows[x];
             const Rgb c = colors_[x];
             if (s == 0) {
@@ -308,7 +339,7 @@ void HeightfieldRenderer::render(HeightfieldScene& scene) {
                     dep[r] = depth_mark;
                 }
             }
-            span_pixels_ += static_cast<uint32_t>(std::max(0, r_to - r_from));
+            tally.span_pixels += static_cast<uint32_t>(std::max(0, r_to - r_from));
             top_[x] = soft ? std::min(yb, row + feather) : std::min(yb, saver_ceil(row));
             last_drew_[x] = 1;
             last_color_[x] = c;
@@ -316,10 +347,7 @@ void HeightfieldRenderer::render(HeightfieldScene& scene) {
         std::swap(heights, next);
         std::swap(rows, next_rows);
     }
-
-    if (!soft) {
-        feather_silhouette();
-    }
+    return tally;
 }
 
 void HeightfieldRenderer::feather_silhouette() {

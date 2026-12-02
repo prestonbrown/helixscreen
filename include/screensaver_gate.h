@@ -28,6 +28,27 @@ namespace helix::ui {
 /// "Timer too close".
 double saver_budget_share(int cores, bool efficiency_cores_only, bool printing);
 
+/// The most threads a saver draws a frame with.
+constexpr size_t kSaverMaxThreads = 2;
+
+/// How a running saver may use the board: the threads it draws a frame with and its budget
+/// as a share of one core.
+struct SaverCpuPlan {
+    size_t threads = 1;
+    double budget_share = 0.0;
+};
+
+/**
+ * @brief The threads and budget for a saver able to draw with `saver_threads` threads
+ *
+ * Idle on 4 or more cores, not all of them efficiency cores, the budget is kSaverMaxThreads
+ * cores and the saver draws with as many threads as both it and that budget allow, one core
+ * each. Every other board, a print in progress, or a saver that draws on one thread: one
+ * thread and saver_budget_share.
+ */
+SaverCpuPlan saver_cpu_plan(int cores, bool efficiency_cores_only, bool printing,
+                            size_t saver_threads);
+
 enum class GateDecision {
     KEEP,      ///< within budget: the level stays
     STEP_DOWN, ///< over budget: run one level lower

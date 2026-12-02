@@ -4,6 +4,7 @@
 
 #include "screensaver_frame.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -102,33 +103,56 @@ void build_heightfield_slices(const HeightfieldView& view, std::vector<Heightfie
  * neighbours among them and what it kept from the previous slice, and renders exactly as it
  * would with every column coloured.
  */
+/**
+ * @brief The columns [x0, x1) one lane of a render draws
+ *
+ * Lanes of one render run at once, each on its own thread. A lane reads and writes only its
+ * own columns of the arrays a scene is handed; anything else a scene keeps per call belongs
+ * to `lane`.
+ */
+struct HeightfieldColumns {
+    int32_t x0 = 0;
+    int32_t x1 = 0;
+    size_t lane = 0;
+};
+
+/// The most lanes one render splits into.
+constexpr size_t kMaxRenderLanes = 4;
+
+class SaverWorkers;
+
 class HeightfieldScene {
   public:
     virtual ~HeightfieldScene() = default;
-    /// Fills `heights` (before sink) and `colors` for the view's w columns of slice `index`.
+    /// How many lanes may call this scene at once; 1 keeps every call on the render's thread.
+    virtual size_t max_lanes() const {
+        return 1;
+    }
+    /// Fills `heights` (before sink) and `colors` for columns `cols` of slice `index`.
     /// By default, the split pair with every column wanted.
-    virtual void sample_slice(size_t index, const HeightfieldSlice& slice, float* heights,
-                              Rgb* colors) {
-        sample_heights(index, slice, heights);
-        shade_slice(index, slice, heights, nullptr, colors);
+    virtual void sample_slice(size_t index, const HeightfieldSlice& slice,
+                              const HeightfieldColumns& cols, float* heights, Rgb* colors) {
+        sample_heights(index, slice, cols, heights);
+        shade_slice(index, slice, cols, heights, nullptr, colors);
     }
     /// True when render() should call sample_heights() and shade_slice() instead of
     /// sample_slice().
     virtual bool splits_heights() const {
         return false;
     }
-    /// Fills `heights` (before sink) for the view's w columns of slice `index`.
+    /// Fills `heights` (before sink) for columns `cols` of slice `index`.
     virtual void sample_heights(size_t /*index*/, const HeightfieldSlice& /*slice*/,
-                                float* /*heights*/) {}
+                                const HeightfieldColumns& /*cols*/, float* /*heights*/) {}
     /**
-     * @brief Fills `colors` of slice `index`, whose heights sample_heights() gave, wherever
-     * `wanted` is non-zero (every column when it is null)
+     * @brief Fills `colors` of slice `index` in columns `cols`, whose heights
+     * sample_heights() gave, wherever `wanted` is non-zero (every column when it is null)
      *
-     * Slices come in order, each once. Colours of columns not wanted are never read.
+     * Each lane's slices come in order, each once. Colours of columns not wanted are never
+     * read, and neither is `wanted` outside `cols`.
      */
     virtual void shade_slice(size_t /*index*/, const HeightfieldSlice& /*slice*/,
-                             const float* /*heights*/, const uint8_t* /*wanted*/, Rgb* /*colors*/) {
-    }
+                             const HeightfieldColumns& /*cols*/, const float* /*heights*/,
+                             const uint8_t* /*wanted*/, Rgb* /*colors*/) {}
 };
 
 /// Bilinear sample of a `w` x `h` grid of floats at fractional (u, v) in grid cells,
@@ -160,8 +184,9 @@ class HeightfieldRenderer {
         return slices_;
     }
 
-    /// Draws `scene` front to back into the column buffers.
-    void render(HeightfieldScene& scene);
+    /// Draws `scene` front to back into the column buffers, split into column lanes across
+    /// `workers` when the scene allows more than one. Every lane has finished on return.
+    void render(HeightfieldScene& scene, SaverWorkers* workers = nullptr);
 
     /// Premultiplied colour and coverage at internal (x, y).
     Rgb color_at(int32_t x, int32_t y) const;
@@ -203,6 +228,13 @@ class HeightfieldRenderer {
     void clear();
 
   private:
+    struct LaneTally {
+        uint32_t samples = 0;
+        uint32_t shaded = 0;
+        uint32_t span_pixels = 0;
+    };
+    /// One lane of render(): every slice, in columns `cols` only.
+    LaneTally render_columns(HeightfieldScene& scene, const HeightfieldColumns& cols);
     /// FEATHERED_SILHOUETTE's pass over the final silhouette.
     void feather_silhouette();
 

@@ -40,6 +40,7 @@ This doc is the map: which file owns what, how the gate decides, and how to add 
 | `include/screensaver_clock.h` | The app side of the clock savers: `saver_clock_now`, `clock_print_phase`, the print, date and AM/PM text, `clock_font_fitting`, and `SaverLabel`, a text line kept over a scene that repaints beneath it |
 | `include/screensaver_stroke_digits.h` | Digits as strokes along lines and arcs, rasterised at any size and stroke weight: the flip clock's bold cards, Aqua's ring digits and High Fly's numerals |
 | `include/screensaver_heightfield.h` | The voxel-space column renderer for a surface seen at a grazing angle (`HeightfieldRenderer`), and `upscale_frame`. No LVGL |
+| `include/screensaver_workers.h` | `SaverWorkers`: a saver's own worker threads, parked between frames, that run one job across column lanes and join before the frame reaches LVGL. No LVGL |
 | `include/screensaver_fast_math.h` | Table sine and e^-s, built at compile time into .rodata |
 | `include/screensaver_aqua_sim.h`, `include/screensaver_aqua.h` | Aqua Surface: the water (`AquaWater`), droplets (`AquaSplashes`), the ring clock and the scene (`AquaSim`) |
 | `include/screensaver_highfly_sim.h`, `include/screensaver_highfly.h` | High Fly: the cloud field, textures, the clock and the scene (`HighFlySim`) |
@@ -221,10 +222,16 @@ samples `CLOCK_PROCESS_CPUTIME_ID` (every thread, LVGL's draw thread included) a
   up to 10 s, and 0 under 3 s of samples.
 - A run ignores its first second, then closes a 5 s window after another for as long as it runs:
   `(cpu delta - baseline * wall) / wall` as a share of one core.
-- The budget is `saver_budget_share`, as a share of one core: 4 or more cores 100% (50% when
-  every core is an in-order efficiency design, `PlatformCapabilities::efficiency_cores_only`),
-  3 cores 75%, 2 cores 50%, 1 core 10%. While `SaverHost::is_printing` says a print holds the
-  machine: 25%, 18.5%, 12.5% and 5%.
+- The budget and the threads a saver draws with come from `saver_cpu_plan`. Idle on 4 or more
+  cores, not all of them efficiency cores, a saver that can split its frame
+  (`SaverBase::max_threads` above 1, so far only Aqua Surface) draws with `kSaverMaxThreads` (2)
+  threads and a budget of one core per thread, 200%. Everything else draws on the LVGL thread
+  alone with `saver_budget_share`, as a share of one core: 4 or more cores 100% (50% when every
+  core is an in-order efficiency design, `PlatformCapabilities::efficiency_cores_only`), 3 cores
+  75%, 2 cores 50%, 1 core 10%. While `SaverHost::is_printing` says a print holds the machine:
+  25%, 18.5%, 12.5% and 5%, on one thread. The manager sets the threads (`SaverBase::set_threads`)
+  before a saver starts and again at each window, so a print starting mid-run takes the saver
+  back to one thread from its next frame.
 - `decide_saver_level`: over budget the saver steps down one level at its next natural break;
   over budget at the bottom level the saver is too heavy for the board, and its fallback takes
   over at once. Within budget the level stays, and a window at or under `kStepUpComfort` (60%)
@@ -780,6 +787,13 @@ frame; `upscale_frame()` writes rows and columns of it to the canvas at 2x (bili
 other scale (replicated), dithered at 16 bpp. It decides the output format once per call, sums
 the three channels in 16-bit lanes of one word, and at 32 bpp copies a replicated row from the
 row above. Both savers render at half the canvas and upscale.
+
+Every column of a render is independent, so `render(scene, workers)` splits the columns into
+lanes, one per `SaverWorkers` thread, when the scene's `max_lanes()` allows (Aqua's does; High
+Fly's is 1). Each lane runs every slice on its own columns (`HeightfieldColumns`) and keeps its
+own scratch, the scene takes the column past a lane's end from the grid rather than from the
+neighbouring lane, and `render()` returns once every lane has, before the silhouette pass that
+reads across columns. The output is the same, byte for byte, for any number of lanes.
 
 ## Aqua Surface
 
