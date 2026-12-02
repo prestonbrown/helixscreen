@@ -2418,6 +2418,84 @@ TEST_CASE_METHOD(EditHomeFixture,
     settle();
 }
 
+TEST_CASE_METHOD(EditHomeFixture, "a tap at the touch read cadence selects the widget it lands on",
+                 "[1638][edit-swipe][home][grid_edit]") {
+    build_home();
+    lv_obj_t* widget = widget_on(0, "temperature");
+    enter_edit_mode();
+    const lv_point_t c = center_of(widget);
+
+    SECTION("an unselected widget") {}
+    SECTION("the selected widget") {
+        indev.prime(c.x, c.y);
+        indev.release(c.x, c.y);
+        REQUIRE(grid().selected_widget() == widget);
+        lv_tick_inc(helix::ui::TapLockout::kDefaultMs);
+        settle();
+    }
+    // Down for three reads with a pixel of jitter, then up.
+    indev.press(c.x, c.y);
+    lv_tick_inc(kReadPeriodMs);
+    indev.move(c.x + 1, c.y);
+    lv_tick_inc(kReadPeriodMs);
+    indev.move(c.x + 1, c.y + 1);
+    lv_tick_inc(kReadPeriodMs);
+    indev.release(c.x + 1, c.y + 1);
+    CHECK(grid().selected_widget() == widget);
+    CHECK_FALSE(grid().is_dragging());
+    CHECK_FALSE(GridEditModeTestAccess::press_armed(grid()));
+    settle();
+}
+
+TEST_CASE_METHOD(EditHomeFixture, "after a recorded tablet flick, taps still select",
+                 "[1638][edit-swipe][home][grid_edit]") {
+    int pages = 2;
+    SECTION("a home of two pages") {}
+    SECTION("a home of one page, which the flick leaves for the next-page slot") {
+        pages = 1;
+    }
+    build_home(pages);
+    lv_obj_t* temperature = widget_on(0, "temperature");
+    enter_edit_mode();
+
+    // The flick a Fire HD 10 logged, read for read, the touch and its mouse
+    // echo arriving as pairs: [+0:0,0 +0:0,0 +5:0,0 +41:0,0 +54:-21,-2
+    // +54:-21,-2 +75:-21,-2 +80:-154,10 +80:-154,10], then the lift.
+    const lv_point_t c = center_of(temperature);
+    struct Read {
+        uint32_t ms;
+        int dx;
+        int dy;
+    };
+    const Read reads[] = {{0, 0, 0},     {5, 0, 0},     {41, 0, 0},     {54, -21, -2},
+                          {54, -21, -2}, {75, -21, -2}, {80, -154, 10}, {80, -154, 10}};
+    indev.press(c.x, c.y);
+    uint32_t at = 0;
+    for (const Read& r : reads) {
+        lv_tick_inc(r.ms - at);
+        at = r.ms;
+        indev.move(c.x + r.dx, c.y + r.dy);
+    }
+    indev.release(c.x - 154, c.y + 10);
+    settle();
+    INFO("carousel page " << current_page() << ", session page " << grid().page_index());
+    REQUIRE(current_page() == grid().page_index());
+    REQUIRE(current_page() == 1);
+    lv_tick_inc(helix::ui::TapLockout::kDefaultMs);
+
+    // Back on the first page, a tap selects as ever.
+    show_page(0);
+    settle();
+    REQUIRE(grid().page_index() == 0);
+    temperature = widget_on(0, "temperature");
+    const lv_point_t t = center_of(temperature);
+    indev.press(t.x, t.y);
+    lv_tick_inc(kReadPeriodMs);
+    indev.release(t.x, t.y);
+    CHECK(grid().selected_widget() == temperature);
+    settle();
+}
+
 TEST_CASE_METHOD(EditHomeFixture, "a flick lifted off a widget turns toward its own direction",
                  "[1638][edit-swipe][home][grid_edit]") {
     build_home();
