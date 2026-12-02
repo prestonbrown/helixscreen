@@ -733,6 +733,14 @@ class AmsBackend {
         return false;
     }
 
+    /// The nozzle temperature, in decidegrees, a line that matched the heat phase
+    /// says the firmware is waiting for. nullopt when the line names none; the
+    /// heat hold then waits for the extruder's live target instead.
+    [[nodiscard]] virtual std::optional<int>
+    narrated_heat_target_deci(const std::string& /*line*/) const {
+        return std::nullopt;
+    }
+
     // ========================================================================
     // Operation Step Model (backend-driven step bar)
     // ========================================================================

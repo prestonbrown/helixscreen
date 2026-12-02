@@ -2185,8 +2185,11 @@ class AmsState {
     ///
     /// AmsBackend::kHeatPhaseId is a heat WAIT: the bar stays on it until the
     /// active extruder reaches its target or another phase is narrated, then
-    /// returns to the phase the wait interrupted, if any.
-    void apply_narration_phase_id(const std::string& id);
+    /// returns to the phase the wait interrupted, if any. @p heat_target_deci is
+    /// the temperature the narration named for the wait; without it the hold
+    /// waits for the extruder's live target.
+    void apply_narration_phase_id(const std::string& id,
+                                  std::optional<int> heat_target_deci = std::nullopt);
 
     /// Set the current toolchange narration phase index (MAIN THREAD ONLY).
     /// Also mirrors the human label into ams_action_detail for the status line.
@@ -2669,6 +2672,8 @@ class AmsState {
     /// before heating for it), published again once the nozzle is hot. Empty
     /// when the heat came first.
     std::string heat_resume_phase_id_;
+    /// The temperature the narrated wait named; unset, the live target counts.
+    std::optional<int> heat_hold_target_deci_;
     ObserverGuard heat_hold_temp_observer_;
     ObserverGuard heat_hold_target_observer_;
     /// Wire (or rewire) the heat-hold observers. Idempotent.

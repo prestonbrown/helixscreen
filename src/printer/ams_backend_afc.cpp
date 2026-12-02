@@ -1288,6 +1288,17 @@ AmsBackendAfc::match_bare_narration_phase(const std::string& line) const {
     return std::nullopt;
 }
 
+std::optional<int> AmsBackendAfc::narrated_heat_target_deci(const std::string& line) const {
+    if (match_bare_narration_phase(line) != std::optional<std::string>(kHeatPhaseId))
+        return std::nullopt;
+    // "Setting extruder temperature to <T> and waiting ...": T is the fifth word.
+    const std::vector<std::string> t = split_lower_words(line);
+    const auto celsius = helix::text_io::parse_double(t[4]);
+    if (!celsius || *celsius <= 0)
+        return std::nullopt;
+    return static_cast<int>(*celsius * 10.0 + 0.5);
+}
+
 std::string AmsBackendAfc::unload_first_phase() const {
     // Tip forming ends on its own "Done" line, which hands the bar to the retract.
     // AFC_Cut has no such end line at the default verbosity, so lighting the cut

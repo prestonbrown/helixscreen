@@ -709,6 +709,20 @@ TEST_CASE_METHOD(XMLTestFixture, "AFC cold load holds the bar on Heat until the 
         CHECK(current_detail() == std::string("Feed filament"));
     }
 
+    SECTION("the wait is for the temperature the line names, not a stale target") {
+        // The heater still holds an older, lower target the nozzle already
+        // exceeds; the new one reaches the subject a status frame later.
+        set_nozzle(1600, 1500);
+        narrate(router, kLoadingLane);
+        CHECK(narrate(router, kHeatWait) == 0);
+        set_nozzle(1650, 1500);
+        CHECK(current_step() == 0);
+        set_nozzle(2000, 2200);
+        CHECK(current_step() == 0);
+        set_nozzle(2150, 2200);
+        CHECK(current_step() == 1);
+    }
+
     SECTION("a phase narrated during the wait ends it") {
         set_nozzle(508, 0);
         narrate(router, kLoadingLane);

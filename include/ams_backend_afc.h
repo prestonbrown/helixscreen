@@ -434,6 +434,9 @@ class AmsBackendAfc : public AmsSubscriptionBackend {
     /// The phase "Unloading laneN" lights: form_tip when AFC.cfg forms tips,
     /// otherwise the retract.
     [[nodiscard]] std::string unload_first_phase() const;
+    /// The temperature AFC's heat-wait line names, in decidegrees.
+    [[nodiscard]] std::optional<int>
+    narrated_heat_target_deci(const std::string& line) const override;
 
     /// A line naming AFC or a lane that matched no phase, minus AFC's known
     /// phase-less lines (tool-change banners, `already loaded`, buffer

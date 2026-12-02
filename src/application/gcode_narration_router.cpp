@@ -113,7 +113,10 @@ void GcodeNarrationRouter::process_line(const std::string& line) {
         return;
     }
 
-    AmsState::instance().apply_narration_phase_id(*id);
+    std::optional<int> heat_target_deci;
+    if (*id == AmsBackend::kHeatPhaseId)
+        heat_target_deci = backend->narrated_heat_target_deci(body);
+    AmsState::instance().apply_narration_phase_id(*id, heat_target_deci);
 }
 
 void GcodeNarrationRouter::on_notify_gcode_response(const nlohmann::json& msg) {
