@@ -306,6 +306,7 @@ class AmsOverviewPanel : public PanelBase {
     ObserverGuard always_show_bypass_observer_; ///< Node follows the always-show setting
     ObserverGuard dryer_version_observer_; ///< The stubs' drying glyph follows other units' dryers
     ObserverGuard page_count_observer_;    ///< The dots refit when pages come or go
+    ObserverGuard lane_motion_observer_;   ///< The unit view's path streams a lane the unit moves
     bool units_rebuild_pending_ = false;   ///< Coalesces rapid slots_version observer notifications
     bool pages_sync_pending_ = false;      ///< One deferred sync_pages for every subject that fired
     bool open_ = false;       ///< Pushed and not yet closed; a closed panel's card observers wait

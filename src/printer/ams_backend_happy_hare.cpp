@@ -521,6 +521,22 @@ void AmsBackendHappyHare::apply_mmu_status_locked(const happy_hare::MmuStatusDel
     apply_mmu_telemetry_locked(delta.telemetry);
     apply_mmu_sensors_locked(delta);
     converge_mmu_locked(frame);
+    refresh_lane_motion_locked();
+}
+
+void AmsBackendHappyHare::refresh_lane_motion_locked() {
+    // Happy Hare moves a gate's filament on its own while it preloads a spool just inserted
+    // (MMU_PRELOAD, the gate sensor's insert) or checks its gates: both drive the selected gate
+    // toward the gate sensor. A load or unload is the operation, not this.
+    const bool drives = action_word_ == "Preload" || action_word_ == "Checking";
+    for (int i = 0; i < slots_.slot_count(); ++i) {
+        auto* entry = slots_.get_mut(i);
+        if (!entry)
+            continue;
+        const LaneDrive drive =
+            drives && i == system_info_.current_slot ? LaneDrive::Feeding : LaneDrive::Idle;
+        entry->info.motion = lane_motion_for(drive, entry->info.status != SlotStatus::EMPTY);
+    }
 }
 
 ams::Observation& AmsBackendHappyHare::gate_reading_locked(int gate) {
@@ -572,6 +588,7 @@ void AmsBackendHappyHare::apply_mmu_selector_locked(const happy_hare::MmuCoreDel
     if (core.action) {
         bool recognized = true;
         system_info_.action = ams_action_from_string(*core.action, &recognized);
+        action_word_ = *core.action;
         system_info_.operation_detail = recognized ? std::string() : *core.action;
         spdlog::trace("[AMS HappyHare] Action: {} ({})", ams_action_to_string(system_info_.action),
                       *core.action);

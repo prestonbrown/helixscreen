@@ -2371,6 +2371,14 @@ class MoonrakerClientMock::Impl {
     /// "rollback", ...) on that lane's slot, or idle for an empty one. False when the lane
     /// is in no ACE unit.
     bool set_afc_ace_action(int lane, const std::string& action);
+    /// set_afc_ace_action() without publishing; afc_mutex_ held.
+    bool set_afc_ace_action_locked(int lane, const std::string& action);
+    /// Replays what a lane's drive does on its own, timed after a V0's ACE, a step a second:
+    /// `stage` a spool pushed into @p lane fed to the hub inlet, `eject` the lane's filament
+    /// wound back off it, or (ACE only) `rollback` the firmware's periodic rewind of the slot.
+    /// An ACE lane also publishes what its unit does; a lane motor's carries only its sensors
+    /// and status. Each step is published.
+    void afc_lane_replay(const std::string& kind, int lane);
     /// @p lanes is HELIX_AMS_GATES, clamped to the lanes the mock has spools for; a rig
     /// with a fixed layout ignores it.
     void init_afc_rig(int lanes);

@@ -483,11 +483,12 @@ TEST_CASE("Subscription: AFC field lists are exactly the parsers' inputs",
         subs["AFC_extruder extruder"] ==
         json::array({"extruder_name", "is_standalone", "lane_loaded", "next_pickup", "on_shuttle",
                      "status", "tool_end", "tool_end_status", "tool_start", "tool_start_status"}));
-    // A unit object also carries an ACE's dryer and climate and a CFS unit's lane tags.
+    // A unit object also carries an ACE's dryer, climate and what it is doing, and a CFS unit's
+    // lane tags.
     CHECK(subs["AFC_BoxTurtle turtle1"] ==
           json::array({"lanes", "extruders", "hubs", "buffers", "cfs", "ace_dryer",
                        "ace_dryer_target", "ace_dryer_remain", "ace_dryer_duration", "ace_temp",
-                       "ace_humidity", "ace_slots"}));
+                       "ace_humidity", "ace_slots", "ace_status", "ace_action"}));
 }
 
 TEST_CASE("Subscription: bed_mesh covers moonraker_advanced_api parser",

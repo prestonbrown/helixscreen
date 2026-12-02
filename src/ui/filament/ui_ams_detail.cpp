@@ -1346,6 +1346,19 @@ bool ams_detail_setup_path_canvas(lv_obj_t* canvas, lv_obj_t* slot_grid, int uni
         const bool own = local >= 0 && local < slot_count && local != active_slot;
         ui_filament_path_canvas_set_working_slot(canvas, own ? local : -1);
     }
+    // A lane the unit moves filament along on its own (staging, an eject) streams on its run.
+    {
+        int moving = -1;
+        helix::LaneMotion motion = helix::LaneMotion::None;
+        for (int i = 0; i < slot_count && moving < 0; ++i) {
+            const helix::LaneMotion m = backend->get_slot_info(slot_offset + i).motion;
+            if (m != helix::LaneMotion::None) {
+                moving = i;
+                motion = m;
+            }
+        }
+        ui_filament_path_canvas_set_lane_motion(canvas, moving, static_cast<int>(motion));
+    }
 
     int global_active = (unit_index >= 0) ? active_slot + slot_offset : active_slot;
     if (global_active >= 0) {

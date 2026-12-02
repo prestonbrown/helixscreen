@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -919,6 +920,41 @@ TEST_CASE_METHOD(
     // A stopped spool keeps no layers to redraw it: a refresh shows it at rest in the flat image.
     unit_art_set_unit(art, ace_system(), 0);
     CHECK(lv_obj_is_hidden(unit_art_lane_spin_obj(art, 3)));
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "unit art spin: a turning spool stays behind the unit's base as a still one does",
+                 "[ams][unit-art][spool_spin]") {
+    lv_obj_t* art = unit_art_create(test_screen(), UnitArtTier::Full);
+    lv_obj_set_size(art, 320, 271); // the bake's own size: one baked pixel per drawn pixel
+    unit_art_set_unit(art, ace_system(), 0);
+    lv_obj_update_layout(art);
+    lv_draw_buf_t* still = lv_snapshot_take(art, LV_COLOR_FORMAT_ARGB8888);
+    REQUIRE(still != nullptr);
+
+    unit_art_set_lane_spin(art, 0, feeding_spin(0, 400));
+    REQUIRE(unit_art_lane_spin_obj(art, 0) != nullptr);
+    process_lvgl(600);
+    REQUIRE(unit_art_lane_spin_angle(art, 0) != 0.0f);
+    lv_draw_buf_t* turning = lv_snapshot_take(art, LV_COLOR_FORMAT_ARGB8888);
+    REQUIRE(turning != nullptr);
+
+    // Lane 0's flanges reach down behind the ACE's opaque front panel (rows 168-185 of the
+    // bake under the lane, its front layer fully opaque there): nothing of them shows through.
+    int differing = 0;
+    for (int32_t y = 168; y <= 185; ++y)
+        for (int32_t x = 85; x <= 118; ++x) {
+            const auto* a = static_cast<const uint8_t*>(lv_draw_buf_goto_xy(still, x, y));
+            const auto* b = static_cast<const uint8_t*>(lv_draw_buf_goto_xy(turning, x, y));
+            for (int ch = 0; ch < 4; ++ch)
+                if (std::abs(int(a[ch]) - int(b[ch])) > 6) {
+                    ++differing;
+                    break;
+                }
+        }
+    lv_draw_buf_destroy(still);
+    lv_draw_buf_destroy(turning);
+    CHECK(differing == 0);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "unit art spin: a spin asked off screen turns once it is shown",

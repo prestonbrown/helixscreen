@@ -510,6 +510,7 @@ void AmsState::reset_backend_subjects() {
 
     lv_subject_set_int(&path_topology_, static_cast<int>(PathTopology::HUB));
     lv_subject_set_int(&path_filament_segment_, static_cast<int>(PathSegment::NONE));
+    lv_subject_set_int(&path_lane_motion_, -1);
 
     lv_subject_set_int(&all_units_disconnected_, 0);
     lv_subject_set_int(&viewed_unit_disconnected_, 0);
@@ -652,6 +653,7 @@ void AmsState::sync_from_backend() {
     lv_subject_set_int(&path_topology_, new_topology);
     int new_filament_seg = static_cast<int>(backend->get_filament_segment());
     lv_subject_set_int(&path_filament_segment_, new_filament_seg);
+    lv_subject_set_int(&path_lane_motion_, path_lane_motion_value(info));
 
     // Update per-slot subjects, only firing when values actually change
     bool any_slot_changed = false;
@@ -2217,6 +2219,14 @@ void AmsState::sync_current_loaded_from_backend(const AmsSystemInfo& primary_inf
     AmsBackend* const loaded_backend = backend;
     const int slot_index = primary_info.current_slot;
     const bool filament_loaded = primary_info.filament_loaded;
+    // While the unit winds a lane back off the path (an eject), the card shows that lane's
+    // spool: the carriage's own takes no part in it. The Spoolman active spool stays the
+    // carriage's.
+    const int ejecting_slot =
+        working_backend && working_slot != slot_index &&
+                working_backend->get_slot_info(working_slot).motion == LaneMotion::TowardUnit
+            ? working_slot
+            : -1;
 
     if (!loaded_backend) {
         set_current_loaded_defaults();
@@ -2298,18 +2308,20 @@ void AmsState::sync_current_loaded_from_backend(const AmsSystemInfo& primary_inf
             set_current_paint(0x888888);
             lv_subject_set_int(&current_fill_pct_, -1);
         }
-    } else if (slot_index >= 0 && filament_loaded) {
+    } else if ((slot_index >= 0 && filament_loaded) || ejecting_slot >= 0) {
         if (loaded_identity_changed) {
-            spdlog::debug("[AmsState] sync_current_loaded: slot={}, filament_loaded=true",
-                          slot_index);
+            spdlog::debug("[AmsState] sync_current_loaded: slot={}, filament_loaded={}", slot_index,
+                          filament_loaded);
         }
-        SlotInfo slot_info = loaded_backend->get_slot_info(slot_index);
+        const int card_slot = ejecting_slot >= 0 ? ejecting_slot : slot_index;
+        SlotInfo slot_info = loaded_backend->get_slot_info(card_slot);
 
         // Sync Spoolman active spool when slot with spoolman_id is loaded,
         // unless something else switches it (the backend, as AFC does on tool
         // load, the printer's firmware, or its T<n> macros). A linked spool
         // means Spoolman is in use.
-        const int spool = spool_to_activate(loaded_backend, slot_index);
+        const int spool =
+            slot_index >= 0 && filament_loaded ? spool_to_activate(loaded_backend, slot_index) : 0;
         if (api_ && spool > 0 && spool != last_synced_spoolman_id_) {
             last_synced_spoolman_id_ = spool;
             spdlog::info("[AMS State] Setting active Spoolman spool to {} (slot {})", spool,
@@ -2687,4 +2699,12 @@ void AmsState::finish_tag_spool_link(int slot_index, int spool_id,
     NOTIFY_INFO(lv_tr("{} linked to Spoolman spool #{} from its tag"), lane, spool_id);
 }
 
+int AmsState::path_lane_motion_value(const AmsSystemInfo& info) {
+    for (int i = 0; i < info.total_slots; ++i) {
+        const SlotInfo* slot = info.get_slot_global(i);
+        if (slot && slot->motion != LaneMotion::None)
+            return i * 3 + static_cast<int>(slot->motion);
+    }
+    return -1;
+}
 } // namespace helix
