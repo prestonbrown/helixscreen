@@ -760,6 +760,33 @@ TEST_CASE_METHOD(XMLTestFixture, "AFC cold load holds the bar on Heat until the 
     set_nozzle(0, 0);
 }
 
+TEST_CASE_METHOD(XMLTestFixture, "A heat hold survives the sidebar settling the operation kind",
+                 "[ams][afc][narration][stepbar][heat_hold]") {
+    // The narration arrives under the default LOAD_SWAP, then the sidebar
+    // builds its bar for LOAD_FRESH mid-wait.
+    reset_step_baseline();
+    auto& ams = AmsState::instance();
+    ams.set_active_step_operation(StepOperationType::LOAD_SWAP);
+    GcodeNarrationRouter router(nullptr, nullptr);
+
+    set_nozzle(508, 0);
+    narrate(router, kLoadingLane);
+    REQUIRE(narrate(router, kHeatWait) == 0);
+
+    ams.set_active_step_operation(StepOperationType::LOAD_FRESH);
+    CHECK(current_step() == 0);
+    CHECK(current_detail() == std::string("Heat nozzle"));
+
+    set_nozzle(2200, 2200);
+    // LOAD_FRESH: heat=0, feed=1.
+    CHECK(current_step() == 1);
+    CHECK(current_detail() == std::string("Feed filament"));
+
+    ams.set_active_step_operation(StepOperationType::LOAD_SWAP);
+    ams.set_narration_phase(-1, "");
+    set_nozzle(0, 0);
+}
+
 TEST_CASE_METHOD(XMLTestFixture, "AFC cold swap holds Heat before the unload, then resumes it",
                  "[ams][afc][narration][stepbar][heat_hold]") {
     reset_step_baseline();
