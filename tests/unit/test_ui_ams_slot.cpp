@@ -13,6 +13,7 @@
  * - Cleanup and lifecycle (observer cleanup on delete)
  */
 
+#include "ui_ams_lane_spool.h"
 #include "ui_ams_slot.h"
 #include "ui_spool_canvas.h"
 
@@ -24,6 +25,7 @@
 #include "ams_state.h"
 #include "config.h"
 #include "core/static_subject_registry.h"
+#include "core/update_queue.h"
 #include "display_settings_manager.h"
 #include "lvgl/src/core/lv_obj_draw_private.h"
 #include "printer_state.h"
@@ -603,6 +605,50 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: refresh updates from AmsState",
     REQUIRE(UITest::get_text(material_label) == "PLA");
 
     lv_obj_delete(slot);
+}
+
+namespace {
+helix::ui::SpoolSpin g_lane3_spin{};
+void record_lane3_spin(void* /*user*/, const helix::ui::SpoolSpin& spin) {
+    g_lane3_spin = spin;
+}
+} // namespace
+
+// The spool of the lane the unit moves on its own turns with the chevrons, whatever AFC's
+// action says: staging while idle pays out, an eject winds back, and only that lane turns.
+TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: the lane the unit moves spins, idle or not",
+                 "[ui][ams_slot][ace_motion]") {
+    ui_ams_slot_register();
+    auto& settings = DisplaySettingsManager::instance();
+    const bool restore = settings.get_animations_enabled();
+    settings.set_animations_enabled(true);
+    AmsState& ams = AmsState::instance();
+    ams.init_subjects(true);
+    lv_obj_t* slot = create_ams_slot(test_screen(), 3);
+    REQUIRE(slot != nullptr);
+    lv_obj_t* spool = UITest::find_by_name(slot, "lane_spool");
+    REQUIRE(spool != nullptr);
+    g_lane3_spin = {};
+    helix::ui::ams_lane_spool_set_spin_sink(spool, record_lane3_spin, nullptr);
+    REQUIRE(g_lane3_spin.direction == 0);
+    // The slot's observers run through the update queue.
+    const auto set_motion = [&](int value) {
+        lv_subject_set_int(ams.get_path_lane_motion_subject(), value);
+        helix::ui::UpdateQueue::instance().drain();
+    };
+
+    set_motion(3 * 3 + static_cast<int>(helix::LaneMotion::TowardHub));
+    CHECK(g_lane3_spin.direction == 1);
+    set_motion(3 * 3 + static_cast<int>(helix::LaneMotion::TowardUnit));
+    CHECK(g_lane3_spin.direction == -1);
+    set_motion(1 * 3 + static_cast<int>(helix::LaneMotion::TowardHub));
+    CHECK(g_lane3_spin.direction == 0);
+    set_motion(-1);
+    CHECK(g_lane3_spin.direction == 0);
+
+    helix::ui::ams_lane_spool_set_spin_sink(spool, nullptr, nullptr);
+    lv_obj_delete(slot);
+    settings.set_animations_enabled(restore);
 }
 
 // Edge cases

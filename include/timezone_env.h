@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <string>
+
 namespace helix::timezone_env {
 
 // Apply an IANA timezone (e.g. "America/New_York") to the process by setting
@@ -25,14 +27,28 @@ namespace helix::timezone_env {
 void apply(const char* iana_id, const char* posix_tz = nullptr);
 
 // Return the process to the zone it started with: the TZ it inherited, or the
-// host's /etc/localtime when it inherited none. The ESP32 has no host zone and
+// host's zone when it inherited none (/etc/localtime; on Android, the device
+// zone bionic reads from persist.sys.timezone). The ESP32 has no host zone and
 // applies UTC.
 void apply_system();
 
 // Whether the zone the process started with names a real zone: a TZ it
-// inherited, or the host's /etc/localtime. Without either the system zone is
-// UTC by accident rather than by choice. Always false on the ESP32.
+// inherited, the host's /etc/localtime, or on Android the device zone. Without
+// any of them the system zone is UTC by accident rather than by choice. Always
+// false on the ESP32.
 [[nodiscard]] bool system_zone_known();
+
+// The rule behind system_zone_known(), on the facts the platform supplies:
+// startup_tz is the inherited TZ (nullptr when none), android_zone the
+// persist.sys.timezone value (nullptr off Android).
+[[nodiscard]] bool host_zone_known(const char* startup_tz, bool has_localtime,
+                                   const char* android_zone);
+
+// The TZ value apply() sets for iana_id. A libc that opens TZ paths (glibc,
+// musl) gets the zone file's absolute path under an active bundled tree;
+// bionic opens only names from its own tzdata, so it always gets the bare id.
+[[nodiscard]] std::string tz_value(const char* iana_id, const std::string& bundled_tzdir,
+                                   bool libc_opens_tz_paths);
 
 // The UTC offsets, in minutes east, that a POSIX TZ rule gives on 1 January and
 // 1 July. Understands the M-form transition rules every offered zone uses;

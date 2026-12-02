@@ -366,6 +366,9 @@ class ZOffsetCalibrationPanel : public OverlayBase {
     float final_offset_ = 0.0f;
     std::optional<helix::ZOffsetCalibrationStrategy> latched_strategy_;
     float cumulative_z_delta_ = 0.0f; ///< Tracks total Z adjustment in gcode_offset mode
+    /// The live offset a manual calibration's reset cleared
+    /// (zoffset::calibration_reset_gcode()), put back if the run is aborted.
+    std::optional<double> restore_offset_on_abort_mm_;
 
     // Warm bed for calibration
     bool tool_confirm_pending_ = false;       ///< The mounted-tool question is on screen

@@ -384,6 +384,29 @@ UnitObjects collect_unit_objects(const std::vector<MachineUnit>& units, UnitObje
     };
 
     UnitObjects out;
+    // A unit's list laid over its own gates: one entry per gate once the unit
+    // publishes num_gates, so a short or long list cannot shift a later unit's gates.
+    auto slice = [&list](const MachineUnit& u) {
+        std::vector<std::string> gates = list(u);
+        if (u.num_gates > 0) {
+            gates.resize(static_cast<size_t>(u.num_gates));
+        }
+        return gates;
+    };
+    for (const auto& u : units) {
+        std::vector<std::string> gates =
+            list(u).empty()
+                ? std::vector<std::string>(static_cast<size_t>(std::max(u.num_gates, 0)))
+                : slice(u);
+        // An object named on several gates is one box around them, not each gate's own.
+        std::vector<std::string> own = gates;
+        for (std::string& name : own) {
+            if (!name.empty() && std::count(gates.begin(), gates.end(), name) > 1) {
+                name.clear();
+            }
+        }
+        out.own_per_gate.insert(out.own_per_gate.end(), own.begin(), own.end());
+    }
     if (units.size() == 1) {
         out.shared = scalar(units[0]);
         out.per_gate = list(units[0]);
@@ -400,7 +423,8 @@ UnitObjects collect_unit_objects(const std::vector<MachineUnit>& units, UnitObje
     bool any = false;
     for (const auto& u : units) {
         if (!list(u).empty()) {
-            out.per_gate.insert(out.per_gate.end(), list(u).begin(), list(u).end());
+            const std::vector<std::string> gates = slice(u);
+            out.per_gate.insert(out.per_gate.end(), gates.begin(), gates.end());
         } else {
             out.per_gate.insert(out.per_gate.end(), static_cast<size_t>(u.num_gates), scalar(u));
         }

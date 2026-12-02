@@ -8,6 +8,7 @@
 #include "ui_zone_presentation.h"
 
 #include "../test_fixtures.h"
+#include "../test_helpers/happy_hare_zone_rig.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "core/static_panel_registry.h"
@@ -41,8 +42,8 @@ struct AmsEnvironmentOverlayTestAccess {
 namespace {
 
 std::vector<EnvironmentZone> capped_rig_zones() {
-    AmsBackendMock backend;
-    backend.set_multi_unit_mode(true);
+    AmsBackendMock backend(6);
+    backend.set_unit_layout({4, 2});
     backend.set_environment_mode("capped");
     return backend.get_environment_zones();
 }
@@ -68,7 +69,7 @@ void reset_overlay_singleton() {
 /// no environment zones at all.
 class ScopedEnvMock : public AmsBackendMock {
   public:
-    ScopedEnvMock() : AmsBackendMock(4) {}
+    ScopedEnvMock() : AmsBackendMock(6) {}
 
     AmsSystemInfo get_system_info() const override {
         AmsSystemInfo info = AmsBackendMock::get_system_info();
@@ -260,8 +261,8 @@ TEST_CASE_METHOD(XMLTestFixture, "The dryer mirror follows the selected zone",
     // first (a previous test may have left the singleton half-initialized), install the
     // backend, THEN init_subjects, THEN the initial sync.
     AmsState::instance().deinit_subjects();
-    auto backend = std::make_unique<AmsBackendMock>();
-    backend->set_multi_unit_mode(true);
+    auto backend = std::make_unique<AmsBackendMock>(6);
+    backend->set_unit_layout({4, 2});
     backend->set_environment_mode("capped");
     REQUIRE(backend->start().success());
     auto* raw = backend.get();
@@ -298,8 +299,8 @@ TEST_CASE_METHOD(XMLTestFixture, "The dryer mirror follows the selected zone",
 TEST_CASE_METHOD(XMLTestFixture, "Switching tabs retargets the unit the controls act on",
                  "[ams][zones][overlay]") {
     reset_overlay_singleton();
-    auto backend = std::make_unique<AmsBackendMock>();
-    backend->set_multi_unit_mode(true);
+    auto backend = std::make_unique<AmsBackendMock>(6);
+    backend->set_unit_layout({4, 2});
     backend->set_environment_mode("capped");
     auto* raw = backend.get();
     AmsState::instance().set_backend(std::move(backend));
@@ -329,7 +330,7 @@ TEST_CASE_METHOD(XMLTestFixture, "A refresh keeps the zone set the overlay opene
     // reading change would.
     AmsState::instance().deinit_subjects();
     auto backend = std::make_unique<ScopedEnvMock>();
-    backend->set_multi_unit_mode(true);
+    backend->set_unit_layout({4, 2});
     backend->set_environment_mode("passive");
     auto* raw = backend.get();
     AmsState::instance().set_backend(std::move(backend));
@@ -380,8 +381,8 @@ TEST_CASE_METHOD(XMLTestFixture, "A refresh keeps the zone set the overlay opene
 TEST_CASE_METHOD(XMLTestFixture, "A refresh does not narrow a non-selector cross-unit set",
                  "[ams][zones][overlay]") {
     reset_overlay_singleton();
-    auto backend = std::make_unique<AmsBackendMock>();
-    backend->set_multi_unit_mode(true);
+    auto backend = std::make_unique<AmsBackendMock>(6);
+    backend->set_unit_layout({4, 2});
     backend->set_environment_mode("capped");
     AmsState::instance().set_backend(std::move(backend));
 
@@ -407,9 +408,7 @@ TEST_CASE_METHOD(XMLTestFixture, "A refresh does not narrow a non-selector cross
 TEST_CASE_METHOD(XMLTestFixture, "A one-zone unit opens detail with no selector",
                  "[ams][zones][overlay]") {
     reset_overlay_singleton();
-    auto backend = std::make_unique<AmsBackendMock>();
-    backend->set_multi_unit_mode(true);
-    backend->set_environment_mode("mixed");
+    auto backend = helix::test::heated_box_beside_emu();
     AmsState::instance().set_backend(std::move(backend));
 
     auto& overlay = get_ams_environment_overlay();
@@ -434,24 +433,27 @@ TEST_CASE_METHOD(XMLTestFixture, "A one-zone unit opens detail with no selector"
 TEST_CASE_METHOD(XMLTestFixture, "A unit whose lanes are separate zones opens the list",
                  "[ams][zones][overlay]") {
     reset_overlay_singleton();
-    auto backend = std::make_unique<AmsBackendMock>();
-    backend->set_multi_unit_mode(true);
-    backend->set_environment_mode("emu");
+    auto backend = helix::test::heated_box_beside_emu();
     AmsState::instance().set_backend(std::move(backend));
 
     auto& overlay = get_ams_environment_overlay();
 
-    // Night Owl (unit 1) has 2 passive lanes: uniform and few, so tabs rather than a
-    // list. Establishing a non-zero tab count first makes the List assertion below a
-    // transition rather than a value the overlay would report anyway.
+    // The EMU (unit 1) has a sensor in each of its 2 lanes: uniform and few, so tabs
+    // rather than a list. Establishing a non-zero tab count first makes the List
+    // assertion below a transition rather than a value the overlay would report anyway.
     open_environment_for_unit(1);
     REQUIRE(overlay.zone_count() == 2);
 
-    // The multi rig's other unit (Box Turtle 1) has 4 lanes, exactly kMaxZoneTabs, so
-    // it tabs too - neither of this rig's real units can demonstrate List on its own.
-    // Swap in a single unit with one more lane than a tab strip holds.
-    auto many_lanes = std::make_unique<AmsBackendMock>(static_cast<int>(kMaxZoneTabs) + 1);
-    many_lanes->set_environment_mode("emu");
+    // One unit with a sensor in one more lane than a tab strip holds.
+    constexpr int kLanes = static_cast<int>(kMaxZoneTabs) + 1;
+    auto many_lanes = std::make_unique<helix::test::HappyHareZoneRig>();
+    many_lanes->mutable_info().total_slots = kLanes;
+    many_lanes->mutable_info().units = {helix::test::zone_rig_unit(0, "EMU", kLanes, 0)};
+    std::vector<std::string> sensors;
+    for (int lane = 0; lane < kLanes; ++lane) {
+        sensors.push_back("temperature_sensor Lane_" + std::to_string(lane));
+    }
+    many_lanes->set_per_gate(std::vector<std::string>(kLanes), sensors);
     AmsState::instance().set_backend(std::move(many_lanes));
 
     open_environment_for_unit(0);
@@ -460,7 +462,7 @@ TEST_CASE_METHOD(XMLTestFixture, "A unit whose lanes are separate zones opens th
     // ran is the overview overlay receiving every lane.
     lv_subject_t* overview_count = lv_xml_get_subject(nullptr, "zone_ov_count");
     REQUIRE(overview_count != nullptr);
-    CHECK(lv_subject_get_int(overview_count) == static_cast<int>(kMaxZoneTabs) + 1);
+    CHECK(lv_subject_get_int(overview_count) == kLanes);
 
     helix::ui::UpdateQueue::instance().drain();
     reset_overlay_singleton();
@@ -470,9 +472,7 @@ TEST_CASE_METHOD(XMLTestFixture, "A unit whose lanes are separate zones opens th
 TEST_CASE_METHOD(XMLTestFixture, "The cross-unit affordance leaves the list drillable",
                  "[ams][zones][overlay]") {
     reset_overlay_singleton();
-    auto backend = std::make_unique<AmsBackendMock>();
-    backend->set_multi_unit_mode(true);
-    backend->set_environment_mode("mixed");
+    auto backend = helix::test::heated_box_beside_emu();
     AmsState::instance().set_backend(std::move(backend));
 
     // Unit 0's single zone offers the affordance: the printer has zones on unit 1 too.
@@ -536,8 +536,8 @@ TEST_CASE_METHOD(XMLTestFixture, "A queued zone says what it is waiting for",
 TEST_CASE_METHOD(XMLTestFixture, "A badge scoped to one unit still names the real blocker",
                  "[ams][zones][overlay]") {
     reset_overlay_singleton();
-    auto backend = std::make_unique<AmsBackendMock>();
-    backend->set_multi_unit_mode(true);
+    auto backend = std::make_unique<AmsBackendMock>(6);
+    backend->set_unit_layout({4, 2});
     backend->set_environment_mode("capped");
     auto* raw = backend.get();
     AmsState::instance().set_backend(std::move(backend));
@@ -567,10 +567,8 @@ TEST_CASE_METHOD(XMLTestFixture, "A badge scoped to one unit still names the rea
 
 TEST_CASE_METHOD(XMLTestFixture, "An idle zone shows no queued banner", "[ams][zones][overlay]") {
     reset_overlay_singleton();
-    AmsBackendMock backend;
-    backend.set_multi_unit_mode(true);
-    backend.set_environment_mode("mixed");
-    auto zones = backend.get_environment_zones();
+    const auto backend = helix::test::heated_box_beside_emu();
+    auto zones = backend->get_environment_zones();
 
     auto& overlay = get_ams_environment_overlay();
     overlay.show_zone(lv_screen_active(), zones, 1, false);
@@ -682,14 +680,11 @@ TEST_CASE_METHOD(XMLTestFixture, "The zone detail names positions in the backend
                  "[ams][zones][overlay][i18n]") {
     reset_overlay_singleton();
 
-    // A multi-unit AmsBackendMock reports AFC, whose noun is Lane. The detail header
-    // and the line under it are read alongside the panel the user tapped from, which
-    // already says lane everywhere.
-    auto backend = std::make_unique<AmsBackendMock>();
-    backend->set_multi_unit_mode(true);
-    backend->set_environment_mode("mixed");
+    // Happy Hare's noun is Gate. The detail header and the line under it are read
+    // alongside the panel the user tapped from, which already says gate everywhere.
+    auto backend = helix::test::heated_box_beside_emu();
     auto* raw = backend.get();
-    REQUIRE(raw->lane_noun() == LaneNoun::Lane);
+    REQUIRE(raw->lane_noun() == LaneNoun::Gate);
     AmsState::instance().set_backend(std::move(backend));
 
     auto zones = raw->get_environment_zones(-1);
@@ -710,7 +705,7 @@ TEST_CASE_METHOD(XMLTestFixture, "The zone detail names positions in the backend
     slots = lv_xml_get_subject(nullptr, "ams_env_overlay_slots_text");
     REQUIRE(slots != nullptr);
     const std::string range = lv_subject_get_string(slots);
-    CHECK(range.rfind("Lanes ", 0) == 0);
+    CHECK(range.rfind("Gates ", 0) == 0);
     CHECK(range.find("Slot") == std::string::npos);
 
     // A single-gate zone has no name of its own, so the header is the position.
@@ -719,13 +714,13 @@ TEST_CASE_METHOD(XMLTestFixture, "The zone detail names positions in the backend
     title = lv_xml_get_subject(nullptr, "ams_env_overlay_title_text");
     REQUIRE(title != nullptr);
     const std::string header = lv_subject_get_string(title);
-    CHECK(header.rfind("Lane ", 0) == 0);
+    CHECK(header.rfind("Gate ", 0) == 0);
     CHECK(header.find("Slot") == std::string::npos);
 
     slots = lv_xml_get_subject(nullptr, "ams_env_overlay_slots_text");
     REQUIRE(slots != nullptr);
     const std::string one = lv_subject_get_string(slots);
-    CHECK(one.rfind("Lane ", 0) == 0);
+    CHECK(one.rfind("Gate ", 0) == 0);
 
     reset_overlay_singleton();
     AmsState::instance().set_backend(nullptr);

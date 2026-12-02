@@ -1679,6 +1679,8 @@ def apply_reverse(root, patch_text):
 #   DETECTED      the suite named a failing test in its output
 #   GREEN         the suite ran to completion and named none
 #   INCONCLUSIVE  the suite exited non-zero and named none; it judged nothing
+#                 (not a Catch2 shard whose every case was skipped: Catch2
+#                 reports that and exits 4, and it is green)
 # ---------------------------------------------------------------------------
 DETECTED, GREEN, INCONCLUSIVE = 'detected', 'green', 'inconclusive'
 
@@ -1704,6 +1706,13 @@ SUITE_FAILURE_EVIDENCE = {
 # The failing cases a script suite names, so a case red at baseline can be told
 # from one a mutant turned red. A bats line is `not ok N <name>[ # directive]`;
 # pytest summarises each failure as `FAILED <node id>[ - reason]`.
+# Catch2's exit code when it ran cases and every one of them was skipped. The
+# summary line is its own report of that, and what tells it from a process
+# that happened to die with the same status.
+CATCH2_ALL_SKIPPED = 4
+_CATCH2_ALL_SKIPPED = re.compile(r'^test cases:\s*\d+\s*\|\s*0 passed\s*\|\s*\d+ skipped\s*$',
+                                 re.M)
+
 _BATS_NOT_OK = re.compile(r'^not ok \d+ (.*?)(?:[ \t]+#[ \t].*)?$', re.M)
 _PYTEST_FAILED = re.compile(r'^FAILED (\S+)', re.M)
 _BATS_FILE_HOOK_ORIGIN = re.compile(r"# \(from function `\w+' in test file (.+?), line \d+\)")
@@ -1740,11 +1749,19 @@ def suite_detected(name, output):
     return False
 
 
+def catch2_all_skipped(returncode, output):
+    """Catch2's own report that it ran cases and skipped every one: a case
+    generated over data it cannot judge says so and skips. A shard cut so
+    narrowly that it holds only such cases reports that and exits 4, and it
+    names no failure, as the same cases do inside a run that passes."""
+    return returncode == CATCH2_ALL_SKIPPED and _CATCH2_ALL_SKIPPED.search(output) is not None
+
+
 def suite_outcome(name, returncode, output, who=''):
     """(state, reason) for one runner process, read from what it printed."""
     if suite_detected(name, output):
         return DETECTED, ''
-    if returncode != 0:
+    if returncode != 0 and not catch2_all_skipped(returncode, output):
         return INCONCLUSIVE, (f'{who or name} exited {returncode} without '
                               f'naming a failing test')
     return GREEN, ''

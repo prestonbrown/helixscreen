@@ -74,6 +74,19 @@ void AmsErrorBridge::refresh_shown_lane_actions() {
     helix::ErrorEvent next = *shown;
     auto& actions = next.recovery_actions;
     const auto size_before = actions.size();
+    // A button the standing fault has stopped offering goes: its unit may no
+    // longer answer (IUnitLink), and a tap would send the stored G-code anyway.
+    if (const auto standing = AmsState::instance().standing_fault_for(*shown)) {
+        actions.erase(std::remove_if(actions.begin(), actions.end(),
+                                     [&standing](const helix::RecoveryAction& a) {
+                                         return std::none_of(standing->recovery_actions.begin(),
+                                                             standing->recovery_actions.end(),
+                                                             [&a](const helix::RecoveryAction& b) {
+                                                                 return b.gcode == a.gcode;
+                                                             });
+                                     }),
+                      actions.end());
+    }
     if (!get_printer_state().is_paused()) {
         actions.erase(
             std::remove_if(actions.begin(), actions.end(),

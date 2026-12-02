@@ -2,7 +2,8 @@ name: Docker Image
 
 # Builds the home-server image (docker/Dockerfile.homeserver) and starts it once, so a
 # broken Dockerfile, entrypoint or compose file shows up in the PR that breaks it.
-# Nothing is published from here.
+# Nothing is published from here: the release workflow's homeserver-image job pushes the
+# image to ghcr.io on a release tag (.github/workflows/release.yml).
 
 on:
   push:
@@ -82,16 +83,3 @@ jobs:
       - name: Container log
         if: always()
         run: docker logs helix || true
-
-  # Publishing waits for a Stable desktop package and the maintainer's go. Until then
-  # no job here has packages: write or logs in to a registry.
-  publish:
-    name: publish to ghcr.io
-    if: false
-    needs: homeserver-image
-    runs-on: ubuntu-22.04
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - run: echo "publishing is not enabled"

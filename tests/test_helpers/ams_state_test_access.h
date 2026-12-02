@@ -64,6 +64,12 @@ class AmsStateTestAccess {
         return RunoutGrace::kWindow;
     }
 
+    /// Write the loaded card's position header for @p slot on @p backend.
+    static void set_current_slot_header(AmsState& ams, AmsBackend& backend,
+                                        const AmsSystemInfo& info, int slot) {
+        ams.set_current_slot_header(backend, info, slot);
+    }
+
     /// End the primary backend's startup grace, as its timer does.
     static void end_unclaimed_toolhead_grace(AmsState& ams) {
         ams.unclaimed_toolhead_grace_over_ = true;

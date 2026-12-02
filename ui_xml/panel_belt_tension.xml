@@ -249,6 +249,12 @@
               </text_small>
               <text_small width="100%"
                           text="You pluck, quiet, about 2 min" style_text_color="#text_muted" long_mode="dots"/>
+              <!-- Until the belts are named, A and B mean nothing on this printer -->
+              <text_small name="bp_name_belts_hint"
+                          width="100%" long_mode="wrap" style_text_color="#text_muted"
+                          text="Tip: name the belts with Which belt is which? first.">
+                <bind_flag_if_not_eq subject="settings_belt_layout" flag="hidden" ref_value="0"/>
+              </text_small>
               <!-- Why this board cannot listen live, shown only when it cannot -->
               <text_small name="bp_slow_message_label"
                           width="100%" bind_text="bp_slow_message" long_mode="wrap" style_text_color="#warning">
@@ -259,7 +265,8 @@
                 <bind_flag_if_eq subject="bp_too_slow" flag="hidden" ref_value="0"/>
                 <event_cb trigger="clicked" callback="belt_tension_pluck_remeasure_cb"/>
               </ui_button>
-              <ui_button name="btn_pluck" width="100%" height="#button_height" text="Pluck belts" variant="primary">
+              <ui_button name="btn_pluck"
+                         width="100%" height="#button_height" text="Pluck belts" variant="primary" moves_machine="true">
                 <bind_state_if cond="bt_can_start eq 0 or bp_too_slow eq 1" state="disabled"/>
                 <event_cb trigger="clicked" callback="belt_tension_pluck_cb"/>
               </ui_button>

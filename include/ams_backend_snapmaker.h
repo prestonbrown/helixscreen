@@ -700,6 +700,9 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
     get_endless_spool_capabilities() const override;
 
   protected:
+    /// Unit 0's name: the U1's own name for its four heads and their feeders.
+    static constexpr const char* kUnitName = "SnapSwap";
+
     /// SET_PRINT_PREFERENCES AUTO_REPLENISH_FILAMENT=0|1.
     AmsError apply_endless_spool_enabled(bool enabled) override;
 
@@ -730,6 +733,19 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
     virtual void apply_extension_locked(const nlohmann::json& status, bool& changed) {
         (void)status;
         (void)changed;
+    }
+
+    /// Runs after the U1's own sections of every frame, so the extension sees
+    /// this frame's head state (head_loaded_locked()). Sets @p changed when it
+    /// moved anything published.
+    virtual void finish_extension_locked(bool& changed) {
+        (void)changed;
+    }
+
+    /// @p head holds filament loaded to its nozzle: the channel_state load
+    /// latch, set at load_finish. Caller holds mutex_.
+    [[nodiscard]] bool head_loaded_locked(int head) const {
+        return head >= 0 && head < kNumTools && loaded_at_toolhead_[static_cast<size_t>(head)];
     }
 
     void on_started() override;

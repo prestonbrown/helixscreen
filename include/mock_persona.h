@@ -490,11 +490,11 @@ enum class MedusaVariant {
 
 /// HELIX_MOCK_* variables only AmsBackendMock reads: its scenarios, dryer, environment,
 /// remap and buffer demos, which no production backend's frames express.
-inline constexpr std::array<const char*, 11> kMockBackendKnobs = {
-    "HELIX_MOCK_AMS_STATE",   "HELIX_MOCK_DRYER",       "HELIX_MOCK_DRYING",
-    "HELIX_MOCK_DRYER_SPEED", "HELIX_MOCK_AMS_ENV",     "HELIX_MOCK_DRYER_HUMIDITY_TARGET",
-    "HELIX_MOCK_REMAP",       "HELIX_MOCK_REMAP_READY", "HELIX_MOCK_DRYER_DEFAULT_HUMIDITY",
-    "HELIX_MOCK_NO_HUMIDITY", "HELIX_MOCK_BUFFER_STATE"};
+inline constexpr std::array<const char*, 12> kMockBackendKnobs = {
+    "HELIX_MOCK_AMS_STATE",   "HELIX_MOCK_DRYER",        "HELIX_MOCK_DRYING",
+    "HELIX_MOCK_DRYER_SPEED", "HELIX_MOCK_AMS_ENV",      "HELIX_MOCK_DRYER_HUMIDITY_TARGET",
+    "HELIX_MOCK_REMAP",       "HELIX_MOCK_REMAP_READY",  "HELIX_MOCK_DRYER_DEFAULT_HUMIDITY",
+    "HELIX_MOCK_NO_HUMIDITY", "HELIX_MOCK_BUFFER_STATE", "HELIX_MOCK_AMS_UNITS"};
 
 /// True when any kMockBackendKnobs variable is set and not empty
 /// (HELIX_MOCK_AMS_STATE=idle is the default scenario and does not count).
@@ -554,6 +554,15 @@ inline constexpr std::array<const char*, 11> kMockBackendKnobs = {
         {"quattrobox", "AFC"},
         {"afc_bmcu", "AFC"},
         {"afc-bmcu", "AFC"},
+        {"multi", "AFC"},
+        {"mixed", "AFC"},
+        {"vivid", "AFC"},
+        {"htlf", "AFC"},
+        {"htlf_tc", "AFC"},
+        {"htlf_toolchanger", "AFC"},
+        {"torture", "AFC"},
+        {"stealth", "AFC"},
+        {"afc_direct", "AFC"},
         {"snapmaker", "Snapmaker"},
         {"snapswap", "Snapmaker"},
         {"u1", "Snapmaker"},

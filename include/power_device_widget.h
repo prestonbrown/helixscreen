@@ -137,6 +137,7 @@ class PowerDeviceWidget : public TiledPanelWidget {
     std::array<EnergyReading, kEnergyReadingCount> readings_;
     /// Re-renders the placeholders a language switch would otherwise leave stale.
     ObserverGuard language_observer_;
+    ObserverGuard theme_observer_;
     void show_reading_placeholders();
 
     bool is_all_devices() const {

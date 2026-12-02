@@ -56,13 +56,17 @@
 #include "spoolman_slot_saver.h"
 #include "src/ui/panel_widgets/active_spool_widget.h"
 #include "tool_state.h"
+#include "z_offset_utils.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <memory>
 #include <optional>
 #include <set>
+#include <sstream>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -6313,4 +6317,76 @@ TEST_CASE_METHOD(EditorFixture, "a translucent spool draws translucent in the ed
         CHECK(helix::ui::spool_canvas_data(canvas)->translucent == (ids[i] == spools[0].id));
     }
     close_editor_overlay();
+}
+
+// The header bar carries a global green-check Save for an unsaved Z offset.
+// On the lane editor it sits where the edit's own confirm would, and a tap on
+// it saves the Z offset and restarts Klipper (prestonbrown/helixscreen#2234).
+TEST_CASE_METHOD(EditorFixture, "the lane editor's header never offers the Z-offset Save",
+                 "[ams_edit_overlay][zoffset][filament][2234]") {
+    helix::zoffset::deinit_save_available_subject();
+    helix::zoffset::init_save_available_subject(true);
+    lv_subject_t* available = helix::zoffset::get_save_available_subject();
+    REQUIRE(available != nullptr);
+    lv_subject_set_int(available, 1);
+
+    // Any other overlay shows it: the binding is live.
+    auto* plain = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "overlay_panel", nullptr));
+    REQUIRE(plain != nullptr);
+    lv_obj_t* plain_save = lv_obj_find_by_name(plain, "header_save_z_offset");
+    REQUIRE(plain_save != nullptr);
+    CHECK_FALSE(lv_obj_is_hidden(plain_save));
+    lv_obj_delete(plain);
+
+    show_overlay_for_mock_untracked_slot(*this);
+    lv_obj_t* root = get_ams_edit_overlay().get_root();
+    REQUIRE(root != nullptr);
+    lv_obj_t* save = lv_obj_find_by_name(root, "header_save_z_offset");
+    REQUIRE(save != nullptr);
+    CHECK(lv_obj_is_hidden(save));
+    // A later change to the offset does not bring it back.
+    lv_subject_set_int(available, 0);
+    lv_subject_set_int(available, 1);
+    CHECK(lv_obj_is_hidden(save));
+
+    close_editor_overlay();
+    helix::zoffset::deinit_save_available_subject();
+}
+
+// Every filament workflow screen that hosts a header bar opts out of the
+// Z-offset Save, so the next one added cannot quietly bring it back. The
+// filament screens by name, plus the shared screens a filament flow opens
+// through their own classes: the color picker (the lane editor's color) and
+// the temperature graph (the Filament panel's temperatures).
+TEST_CASE("filament workflow headers leave the Z-offset Save out",
+          "[ams_edit_overlay][zoffset][filament][2234]") {
+    namespace fs = std::filesystem;
+    const char* prefixes[] = {"ams_", "spool", "cold_pull", "cfs_"};
+    const std::set<std::string> reached = {"color_picker_page.xml", "temp_graph_overlay.xml"};
+    int checked = 0;
+    int reached_checked = 0;
+    for (const auto& entry : fs::directory_iterator("ui_xml")) {
+        const std::string name = entry.path().filename().string();
+        const bool by_name = std::any_of(std::begin(prefixes), std::end(prefixes),
+                                         [&](const char* p) { return name.rfind(p, 0) == 0; });
+        if (entry.path().extension() != ".xml" || (!by_name && reached.count(name) == 0)) {
+            continue;
+        }
+        reached_checked += reached.count(name) != 0 ? 1 : 0;
+        std::ifstream in(entry.path());
+        std::stringstream buf;
+        buf << in.rdbuf();
+        const std::string xml = buf.str();
+        const bool hosts_header = xml.find("extends=\"overlay_panel\"") != std::string::npos ||
+                                  xml.find("<header_bar ") != std::string::npos;
+        if (!hosts_header) {
+            continue;
+        }
+        INFO(name);
+        CHECK(xml.find("z_offset_save_subject=\"\"") != std::string::npos);
+        ++checked;
+    }
+    // The lane editor, device operations, humidity, spool wizard, Spoolman...
+    CHECK(checked >= 11);
+    CHECK(reached_checked == static_cast<int>(reached.size()));
 }

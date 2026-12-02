@@ -965,6 +965,22 @@ EOF
     [[ "$output" == *"offender.xml"* ]]
 }
 
+@test "the Z-offset save-surface gate accepts a binding through a prop defaulting to the rule" {
+    local d="${BATS_TEST_TMPDIR}/zoffset_prop"
+    mkdir -p "$d"
+    printf '%s\n' '<prop name="save_subject" type="string" default="z_offset_save_available"/>' \
+        '<ui_button name="header_save_z_offset"><bind_flag_if_eq subject="$save_subject" flag="hidden" ref_value="0"/></ui_button>' \
+        > "$d/bound.xml"
+    printf '%s\n' '<prop name="save_subject" type="string" default="something_else"/>' \
+        '<ui_button name="header_save_z_offset"><bind_flag_if_eq subject="$save_subject" flag="hidden" ref_value="0"/></ui_button>' \
+        > "$d/offender.xml"
+
+    run zoffset_save_buttons_unbound "$d/bound.xml" "$d/offender.xml"
+    [ "$status" -eq 0 ] || fail "status $status"
+    lacks "bound.xml" "$output" || fail "a prop-bound surface was flagged"
+    contains "offender.xml" "$output"
+}
+
 @test "the weight-poll gate fires when the poll writes a whole SlotInfo" {
     # Meta-test: a gate that cannot fail is not a gate.
     local mutated="${BATS_TEST_TMPDIR}/spoolman_manager_whole_struct.cpp"

@@ -4,6 +4,7 @@
 #include "ui_belt_pluck.h"
 
 #include "ui_belt_gap_gauge.h"
+#include "ui_belt_path_names.h"
 #include "ui_frequency_response_chart.h"
 
 #include "belt_dsp_probe.h"
@@ -12,6 +13,7 @@
 #include "lvgl/lvgl.h"
 #include "platform_capabilities.h"
 #include "screensaver_cpu_clock.h"
+#include "settings_manager.h"
 #include "theme_manager.h"
 #include "ui/ui_widget_helpers.h"
 
@@ -22,6 +24,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 
 namespace helix::ui {
 
@@ -46,11 +49,50 @@ constexpr std::array<const char*, helix::calibration::kPluckChipsShown> kChipKin
 constexpr float kGaugeRangeHz = 8.0f;
 
 void set_text(helix::Subject& subject, char* buf, size_t size, const std::string& text) {
-    std::snprintf(buf, size, "%s", text.c_str());
+    size_t len = text.size();
+    if (len >= size) {
+        spdlog::warn("[BeltPluck] text cut to {} bytes: {}", size - 1, text);
+        // Cut before a whole character, never inside a UTF-8 sequence.
+        len = size - 1;
+        while (len > 0 && (static_cast<unsigned char>(text[len]) & 0xC0) == 0x80) {
+            --len;
+        }
+    }
+    std::memcpy(buf, text.data(), len);
+    buf[len] = '\0';
     lv_subject_set_string(&subject, buf);
 }
 
 } // namespace
+
+std::string pluck_belt_title(PluckBelt belt, helix::calibration::BeltLayout layout) {
+    const bool a = belt == PluckBelt::A;
+    if (layout == helix::calibration::BeltLayout::UNSET) {
+        return a ? lv_tr("BELT A") : lv_tr("BELT B");
+    }
+    const auto name = helix::ui::belt_path_name(
+        a ? helix::calibration::BeltPath::PATH_A : helix::calibration::BeltPath::PATH_B, layout);
+    return fmt::format(fmt::runtime(a ? lv_tr("BELT A · {}") : lv_tr("BELT B · {}")), name.title);
+}
+
+std::string pluck_advice(const helix::calibration::PluckComparison& c) {
+    if (!c.tighten) {
+        return lv_tr("Matched");
+    }
+    const bool a = *c.tighten == PluckBelt::A;
+    if (c.confirm_first) {
+        return a ? lv_tr("Belt A reads far lower. Pluck both belts again at the same spot to "
+                         "confirm before turning anything")
+                 : lv_tr("Belt B reads far lower. Pluck both belts again at the same spot to "
+                         "confirm before turning anything");
+    }
+    if (c.verdict == helix::calibration::BeltVerdict::CLOSE) {
+        return a ? lv_tr("Tighten belt A a little, then pluck A again")
+                 : lv_tr("Tighten belt B a little, then pluck B again");
+    }
+    return a ? lv_tr("Tighten belt A, then pluck A again")
+             : lv_tr("Tighten belt B, then pluck B again");
+}
 
 PluckChipView pluck_chip_view(const PluckChip& chip) {
     switch (chip.kind) {
@@ -78,11 +120,19 @@ BeltPluckController::~BeltPluckController() {
     stop();
 }
 
+void BeltPluckController::set_preparing(bool on) {
+    if (subjects_initialized_) {
+        lv_subject_set_int(&preparing_subject_, on ? 1 : 0);
+    }
+}
+
 void BeltPluckController::init_subjects() {
     if (subjects_initialized_) {
         return;
     }
     UI_MANAGED_SUBJECT_INT(phase_subject_, 0, "bp_phase", subjects_);
+    UI_MANAGED_SUBJECT_INT(preparing_subject_, 0, "bp_preparing", subjects_);
+    UI_MANAGED_SUBJECT_INT(heard_subject_, 0, "bp_heard", subjects_);
     UI_MANAGED_SUBJECT_INT(quiet_pct_subject_, 0, "bp_quiet_pct", subjects_);
     UI_MANAGED_SUBJECT_INT(taps_subject_, 0, "bp_taps", subjects_);
     UI_MANAGED_SUBJECT_INT(has_hum_subject_, 0, "bp_has_hum", subjects_);
@@ -300,7 +350,10 @@ void BeltPluckController::publish(const PluckRunSnapshot& snap, uint64_t seq) {
 
     const bool a = snap.phase == PluckPhase::BELT_A;
     set_text(belt_title_subject_, belt_title_buf_, sizeof(belt_title_buf_),
-             a ? lv_tr("BELT A") : lv_tr("BELT B"));
+             pluck_belt_title(a ? PluckBelt::A : PluckBelt::B,
+                              helix::calibration::belt_layout_from_int(
+                                  SettingsManager::instance().get_belt_layout())));
+    lv_subject_set_int(&heard_subject_, static_cast<int>(snap.heard));
     const bool reads = snap.reading.verdict == SeriesVerdict::GOOD;
     set_text(reading_subject_, reading_buf_, sizeof(reading_buf_),
              reads ? fmt::format("{:.1f} Hz", snap.reading.frequency_hz) : std::string("--"));
@@ -352,13 +405,7 @@ void BeltPluckController::publish(const PluckRunSnapshot& snap, uint64_t seq) {
         lv_subject_set_int(&verdict_subject_, static_cast<int>(c.verdict));
         set_text(gap_subject_, gap_buf_, sizeof(gap_buf_),
                  fmt::format(fmt::runtime(lv_tr("{:.1f} Hz apart")), std::fabs(c.gap_hz)));
-        std::string advice = lv_tr("Matched");
-        if (c.tighten) {
-            advice = *c.tighten == PluckBelt::A
-                         ? lv_tr("Tighten belt A a little, then pluck A again")
-                         : lv_tr("Tighten belt B a little, then pluck B again");
-        }
-        set_text(advice_subject_, advice_buf_, sizeof(advice_buf_), advice);
+        set_text(advice_subject_, advice_buf_, sizeof(advice_buf_), pluck_advice(c));
         if (gauge_) {
             ui_belt_gap_gauge_set(gauge_, c.gap_hz, std::nullopt,
                                   helix::calibration::kPluckMatchedHz, kGaugeRangeHz);

@@ -5,10 +5,12 @@
 
 #include "ams_backend_snapmaker.h"
 #include "ams_dryer.h"
+#include "ams_lane_nouns.h"
 #include "ams_shared_spool_lanes.h"
 #include "multiace_status.h"
 
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <optional>
@@ -34,11 +36,15 @@ namespace helix {
  */
 class AmsBackendMultiAce : public AmsBackendSnapmaker,
                            public helix::IDryer,
+                           public helix::ILaneNouns,
                            public helix::ISharedSpoolLanes {
   public:
     [[nodiscard]] void* capability(helix::TypeTag tag) override {
         if (tag == helix::type_tag<helix::IDryer>()) {
             return static_cast<helix::IDryer*>(this);
+        }
+        if (tag == helix::type_tag<helix::ILaneNouns>()) {
+            return static_cast<helix::ILaneNouns*>(this);
         }
         if (tag == helix::type_tag<helix::ISharedSpoolLanes>()) {
             return static_cast<helix::ISharedSpoolLanes*>(this);
@@ -47,6 +53,11 @@ class AmsBackendMultiAce : public AmsBackendSnapmaker,
     }
 
     AmsBackendMultiAce(IMoonrakerAPI* api, helix::IMoonrakerClient* client);
+
+    /// While the engine is active a head is a Toolhead, or a Feeder when it
+    /// takes its own side feeder (head_feeder in head mode, head_manual), and
+    /// a bay is a Slot. Otherwise every head is the U1's Feeder.
+    [[nodiscard]] helix::ui::LaneNoun lane_noun_for(int global_slot) const override;
 
     /// Unit 0 is the heads (PARALLEL). An ACE unit is a HUB in head mode, its
     /// four bays merging into the one head wired to it, and PARALLEL in multi
@@ -134,6 +145,9 @@ class AmsBackendMultiAce : public AmsBackendSnapmaker,
     /// While the engine is active, Resume never sends the stock AUTO_FEEDING load.
     [[nodiscard]] bool resume_may_refeed_locked(int head) const override;
     void apply_extension_locked(const nlohmann::json& status, bool& changed) override;
+    /// Rebuilds the units when a head's load latch moved since they were
+    /// built: a routed bay reads LOADED only once its head's load finished.
+    void finish_extension_locked(bool& changed) override;
 
     /// The base frame parse, then the deferred bay load it may release.
     void handle_status(const nlohmann::json& status) override;
@@ -167,8 +181,8 @@ class AmsBackendMultiAce : public AmsBackendSnapmaker,
     /// beyond the units shown. Caller holds mutex_.
     [[nodiscard]] const multiace::Unit* unit_for_index_locked(int unit_index) const;
 
-    /// Replaces every unit after unit 0 from the held engine state, and
-    /// total_slots with them. Caller holds mutex_.
+    /// Names unit 0 and its heads, then replaces every unit after it from the
+    /// held engine state, and total_slots with them. Caller holds mutex_.
     void rebuild_units_locked();
 
     /// A bay load waiting on its head's unload. ACE_LOAD_HEAD feeds nothing
@@ -179,6 +193,9 @@ class AmsBackendMultiAce : public AmsBackendSnapmaker,
     struct PendingBayLoad {
         int head = -1;
         std::pair<int, int> bay{-1, -1};
+        /// The bay's unit as the screen named it when the load was asked for,
+        /// so a message about a unit that has since left still names it.
+        std::string unit_name;
         uint64_t id = 0;
         bool unload_answered = false;
         std::chrono::steady_clock::time_point unload_answered_at{};
@@ -217,6 +234,22 @@ class AmsBackendMultiAce : public AmsBackendSnapmaker,
     int64_t event_seq_ = -1;
     /// api_version mismatch already logged, so a stream of frames logs once.
     bool api_mismatch_logged_ = false;
+    /// Each head's load latch as the units were last built from it.
+    std::array<bool, kHeads> built_head_loaded_{};
+    /// The bay each head's load latch belongs to: the routed bay first seen
+    /// while the latch is set, cleared when the latch clears. A bay routed to
+    /// a head whose latch another bay set is not loaded yet.
+    std::array<std::optional<std::pair<int, int>>, kHeads> latched_bay_{};
+
+    /// Brings latched_bay_ up to this frame's latches and routes. Caller
+    /// holds mutex_.
+    void note_head_latches_locked();
+
+    /// Each head's lane_noun_for(), written by rebuild_units_locked() and read
+    /// without mutex_, since error text composed under it names heads too.
+    std::array<std::atomic<helix::ui::LaneNoun>, kHeads> head_nouns_{
+        helix::ui::LaneNoun::Feeder, helix::ui::LaneNoun::Feeder, helix::ui::LaneNoun::Feeder,
+        helix::ui::LaneNoun::Feeder};
 
     /// Under mutex_.
     std::optional<PendingBayLoad> pending_load_;

@@ -55,6 +55,9 @@ class BeltPluckController {
                std::unique_ptr<helix::calibration::IAccelBatchSource> source = nullptr);
     /// Stop the stream (joins its thread) and forget the run.
     void stop();
+    /// bp_preparing: the head is homing and settling before listening, LVGL thread.
+    void set_preparing(bool on);
+
     [[nodiscard]] bool listening() const {
         return source_ != nullptr;
     }
@@ -117,39 +120,49 @@ class BeltPluckController {
     ui_frequency_response_chart_t* chart_ = nullptr;
     int chart_series_ = -1;
 
+  public:
+    /// Text buffers hold the longest translation (UTF-8 bytes): Russian runs about twice
+    /// the English, Japanese three bytes a character.
+    static constexpr size_t kLongTextBytes = 320; ///< the advice and the hum warning
+    static constexpr size_t kNoteTextBytes = 192; ///< a reading's note, the hint, the status
+    static constexpr size_t kShortTextBytes = 64; ///< the belt title, the button, the gap
+
+  private:
     SubjectManager subjects_;
     bool subjects_initialized_ = false;
     helix::Subject phase_subject_{};
+    helix::Subject preparing_subject_{};
+    helix::Subject heard_subject_{};
     helix::Subject quiet_pct_subject_{};
     helix::Subject taps_subject_{};
     helix::Subject has_hum_subject_{};
     helix::Subject hum_subject_{};
-    char hum_buf_[160] = {};
+    char hum_buf_[kLongTextBytes] = {};
     helix::Subject belt_title_subject_{};
-    char belt_title_buf_[32] = {};
+    char belt_title_buf_[kShortTextBytes] = {};
     helix::Subject reading_subject_{};
     char reading_buf_[32] = {};
     helix::Subject reading_note_subject_{};
-    char reading_note_buf_[96] = {};
+    char reading_note_buf_[kNoteTextBytes] = {};
     std::array<helix::Subject, helix::calibration::kPluckChipsShown> chip_text_subjects_{};
     std::array<std::array<char, 16>, helix::calibration::kPluckChipsShown> chip_text_bufs_{};
     std::array<helix::Subject, helix::calibration::kPluckChipsShown> chip_kind_subjects_{};
     helix::Subject listen_hint_subject_{};
-    char listen_hint_buf_[128] = {};
+    char listen_hint_buf_[kNoteTextBytes] = {};
     helix::Subject listen_status_subject_{};
-    char listen_status_buf_[96] = {};
+    char listen_status_buf_[kNoteTextBytes] = {};
     helix::Subject next_text_subject_{};
-    char next_text_buf_[32] = {};
+    char next_text_buf_[kShortTextBytes] = {};
     helix::Subject can_next_subject_{};
     helix::Subject a_hz_subject_{};
     char a_hz_buf_[24] = {};
     helix::Subject b_hz_subject_{};
     char b_hz_buf_[24] = {};
     helix::Subject gap_subject_{};
-    char gap_buf_[32] = {};
+    char gap_buf_[kShortTextBytes] = {};
     helix::Subject verdict_subject_{};
     helix::Subject advice_subject_{};
-    char advice_buf_[96] = {};
+    char advice_buf_[kLongTextBytes] = {};
 };
 
 /// What a chip's text and kind subject show for one pluck (pure; kind 0 hides it).
@@ -158,5 +171,13 @@ struct PluckChipView {
     int kind = 0;
 };
 PluckChipView pluck_chip_view(const helix::calibration::PluckChip& chip);
+
+/// A belt's title while it is plucked: "BELT A", and the name "Which belt is which?" gave
+/// it once the belts are named. Pluck belt A is Sweep's Path A: both turn stepper_y.
+std::string pluck_belt_title(helix::calibration::PluckBelt belt,
+                             helix::calibration::BeltLayout layout);
+
+/// Compare's advice line, in the current language.
+std::string pluck_advice(const helix::calibration::PluckComparison& comparison);
 
 } // namespace helix::ui

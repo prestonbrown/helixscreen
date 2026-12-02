@@ -63,6 +63,10 @@ struct DiscoverySubsystemsFixture : public LVGLTestFixture {
         helix::led::LedAutoState::instance().deinit();
         helix::led::LedController::instance().deinit();
         StandardMacros::instance().reset();
+        // The XML-registered subjects the app brings up, as the next case expects them.
+        auto& ts = helix::ToolState::instance();
+        ts.deinit_subjects();
+        ts.init_subjects(true);
     }
 
     bool queried(const std::string& object) const {

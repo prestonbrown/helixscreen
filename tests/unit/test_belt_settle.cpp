@@ -65,6 +65,19 @@ TEST_CASE("a Voron 2.4 300 laps 21 mm inside its 300x305 travel at 300 mm/s", "[
     CHECK(lines[5] == "G1 X279.0 Y283.6");
 }
 
+TEST_CASE("one lap runs one rectangle and still ends at the probe point", "[belt][settle]") {
+    BeltSettleInputs in = square_bed(300.0f, {150.0f, 152.5f, 20.0f}, 500.0f);
+    in.y_max = 305.0f;
+    const auto three = plan_belt_settle(in);
+    in.laps = 1;
+    const auto one = plan_belt_settle(in);
+    REQUIRE(one.refusal == BeltSettleRefusal::NONE);
+    const auto lines = helix::test::script_lines(one.gcode);
+    REQUIRE(lines.size() == 4 + 4 + 3);
+    CHECK(lines[8] == "G1 X150.0 Y152.5");
+    CHECK(one.seconds < three.seconds / 2.0f);
+}
+
 TEST_CASE("a K1C's 229x227 travel takes the 20 mm minimum inset", "[belt][settle]") {
     BeltSettleInputs in = square_bed(229.0f, {114.5f, 113.5f, 20.0f}, 500.0f);
     in.y_max = 227.0f;

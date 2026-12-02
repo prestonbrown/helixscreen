@@ -59,23 +59,6 @@ const char* action_label(inv::RowAction action) {
 }
 
 /// What an All hardware row says about its state, as a translation key.
-const char* state_message(inv::State state) {
-    switch (state) {
-    case inv::State::InUse:
-        return TR_NOOP("In use");
-    case inv::State::Ignored:
-        return TR_NOOP("Ignored: never warns");
-    case inv::State::NotATool:
-        return TR_NOOP("Not a tool: tool changes and per-tool filament won't include this "
-                       "extruder");
-    case inv::State::New:
-        return TR_NOOP("New");
-    case inv::State::Acknowledged:
-    default:
-        return TR_NOOP("Accepted");
-    }
-}
-
 const char* severity_for(HardwareIssueSeverity sev) {
     switch (sev) {
     case HardwareIssueSeverity::CRITICAL:
@@ -182,11 +165,11 @@ void HardwareHealthOverlay::populate_hardware_issues() {
 
     if (lv_obj_t* list = list_named("inventory_list")) {
         for (const auto& item : result.items) {
-            if (item.missing() || (item.present && item.state == inv::State::New)) {
+            if (inv::listed_as_issue(item)) {
                 continue; // listed above
             }
             add_row(list, item, item.state == inv::State::InUse ? "success" : "info",
-                    state_message(item.state));
+                    inv::state_label(item.state));
         }
     }
 

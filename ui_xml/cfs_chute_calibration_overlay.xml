@@ -5,7 +5,7 @@
 <!-- Guided flow: home, prepare, XY jog, save. Choreography per issue 1282. -->
 <component>
   <view name="cfs_chute_calibration_overlay"
-        extends="overlay_panel" title="Purge Chute Calibration" bg_color="#screen_bg">
+        extends="overlay_panel" z_offset_save_subject="" title="Purge Chute Calibration" bg_color="#screen_bg">
     <!-- Content Area -->
     <overlay_panel-overlay_content style_pad_all="#space_md"
                                    scrollable="false" flex_flow="column" style_pad_gap="#space_md">

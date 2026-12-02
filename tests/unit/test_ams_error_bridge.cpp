@@ -853,3 +853,46 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     process_lvgl(20);
     ams.set_backend(nullptr);
 }
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "AmsErrorBridge withdraws the buttons a standing fault stops offering",
+                 "[error-center][ams-bridge][2240]") {
+    auto& ams = AmsState::instance();
+    ams.init_subjects(true);
+    auto backend = std::make_unique<ErrorReportingBackend>(4);
+    auto* raw = backend.get();
+    ams.set_backend(std::move(backend));
+
+    helix::ErrorEvent e;
+    e.source = helix::ErrorSource::IFS;
+    e.severity = helix::ErrorSeverity::CRITICAL;
+    e.title = "Filament runout";
+    e.detail = "Load filament to the toolhead, then tap Resume.";
+    e.recovery_actions = {{"Load", "INSERT_PRUTOK_IFS PRUTOK=2", "ifs::load", "primary"},
+                          {"Resume", "RESUME", "ifs::resume", ""},
+                          {"Recover", "IFS_UNLOCK", "ifs::unlock", ""}};
+    raw->set_error(e);
+
+    helix::ui::RecoveryModalPresenter presenter(nullptr);
+    helix::AmsErrorBridge bridge(presenter);
+    bridge.start();
+    ams.set_action(AmsAction::ERROR);
+    helix::ui::UpdateQueue::instance().drain();
+    process_lvgl(20);
+    REQUIRE(presenter.shown_fault() != nullptr);
+    REQUIRE(presenter.shown_fault()->recovery_actions.size() == 3);
+
+    // The unit stops answering: the same fault, its detail unchanged, now
+    // offers only what does not need the unit.
+    e.recovery_actions = {{"Resume", "RESUME", "ifs::resume", ""}};
+    raw->set_error(e);
+    ams.bump_data_revision();
+    helix::ui::UpdateQueue::instance().drain();
+
+    REQUIRE(presenter.shown_fault() != nullptr);
+    const auto& shown = presenter.shown_fault()->recovery_actions;
+    REQUIRE(shown.size() == 1);
+    CHECK(shown[0].gcode == "RESUME");
+
+    ams.set_backend(nullptr);
+}

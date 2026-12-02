@@ -145,6 +145,11 @@ lv_area_t toolhead_badge_rect(const GlyphBounds& glyph, int32_t width, int32_t h
     // third of its width and half its height over the glyph, never reaching
     // the nozzle's center column.
     const int32_t mid = (glyph.left + glyph.right) / 2;
+    if (corner == BadgeCorner::BelowCenter) {
+        const int32_t x1 = mid - width / 2;
+        const int32_t y1 = glyph.bottom + inset + 1;
+        return {x1, y1, x1 + width - 1, y1 + height - 1};
+    }
     if (corner == BadgeCorner::UpperLeft) {
         const int32_t x2 = LV_MIN(glyph.left + width / 3, mid - inset - 1);
         const int32_t y2 = glyph.top + height / 2;
@@ -166,11 +171,11 @@ int32_t tool_badge_width(const ToolBadgeLook& look, const char* label) {
 }
 
 void draw_toolhead_badge(lv_layer_t* layer, const ToolBadgeLook& look, const GlyphBounds& glyph,
-                         const char* label) {
+                         const char* label, BadgeCorner corner) {
     if (!label || !label[0] || !look.font)
         return;
     const lv_area_t area =
-        toolhead_badge_rect(glyph, tool_badge_width(look, label), look.height, look.inset);
+        toolhead_badge_rect(glyph, tool_badge_width(look, label), look.height, look.inset, corner);
 
     lv_draw_fill_dsc_t fill;
     lv_draw_fill_dsc_init(&fill);

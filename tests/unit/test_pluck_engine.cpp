@@ -481,6 +481,20 @@ TEST_CASE("learn_toolhead keeps the line most taps rang and counts the tap that 
     CHECK(print.lines.size() == 2);
 }
 
+TEST_CASE("learn_toolhead takes a sharp second line as a belt, a flat one as another mode",
+          "[belt_tension][pluck_engine]") {
+    auto has_line_near = [](const ToolheadPrint& p, float hz) {
+        return std::any_of(p.lines.begin(), p.lines.end(),
+                           [&](const ToolheadLine& l) { return std::fabs(l.freq_hz - hz) < 1.0f; });
+    };
+    // A short span rings its second line sharp of exactly twice: a belt, not learned.
+    const auto belt = ringing({{90.0f, 60.0f, 0.2f}, {181.0f, 40.0f, 0.15f}});
+    CHECK_FALSE(has_line_near(learn_toolhead({belt, belt, belt}, kRate, 100.0f), 90.0f));
+    // A second line 1.5 Hz flat of twice is another mode: the toolhead's line stays.
+    const auto toolhead = ringing({{90.0f, 60.0f, 0.2f}, {178.5f, 40.0f, 0.15f}});
+    CHECK(has_line_near(learn_toolhead({toolhead, toolhead, toolhead}, kRate, 100.0f), 90.0f));
+}
+
 TEST_CASE("read_pluck reads past a toolhead line the taps learned",
           "[belt_tension][pluck_engine]") {
     // The toolhead rings far louder than a gentle pluck. Its line has nothing at twice

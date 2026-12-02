@@ -270,8 +270,8 @@ void MoonrakerClientMock::Impl::init(PrinterType type, double speedup_factor) {
         seed_lane_status_records();
     }
     seed_tool_lane_records();
-    if (is_mock_afc_boxturtle()) {
-        init_afc_boxturtle(get_runtime_config()->mock_ams_gate_count);
+    if (is_mock_afc_rig()) {
+        init_afc_rig(get_runtime_config()->mock_ams_gate_count);
     }
     init_happy_hare(get_runtime_config()->mock_ams_gate_count);
 

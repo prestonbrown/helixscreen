@@ -134,7 +134,7 @@ void fill_file_context(PrintStartContext& ctx, const FileStartFacts& facts) {
     ctx.outer_wall_speed_mm_s = facts.outer_wall_speed_mm_s;
     ctx.ripple_bands = calibration::ripple::RippleResultCache::instance().bands();
     ctx.fit_file = fit_file_from_sources(facts.fit_record, nullptr, facts.metadata, std::nullopt,
-                                         ctx.tools_used);
+                                         ctx.tools_used, facts.tools_sent);
 }
 
 namespace {
@@ -189,6 +189,14 @@ std::vector<FitLiveNozzle> nozzles_with_flow(std::vector<FitLiveNozzle> live, Pr
 }
 
 } // namespace
+
+bool file_wants_tools_sent(const FileStartFacts& facts) {
+    const auto machine = current_fit_machine();
+    return machine && fit_wants_tools_sent(
+                          *machine, fit_file_from_sources(facts.fit_record, nullptr, facts.metadata,
+                                                          std::nullopt, file_tools_used(facts),
+                                                          facts.tools_sent));
+}
 
 std::optional<FitMachine> current_fit_machine() {
     PrinterState& state = get_printer_state();
@@ -275,6 +283,7 @@ void FileStartFactsLoader::load(const std::string& filename, ReadyFn on_ready, D
         auto cached = tools_used_cache().lookup(filename, version);
         if (cached) {
             facts->tools_used = *cached;
+            facts->tools_sent = tools_used_cache().lookup_sent(filename, version);
         }
         if (read == FileRead::MetadataOnly) {
             on_ready(std::move(*facts));
@@ -295,7 +304,24 @@ void FileStartFactsLoader::load(const std::string& filename, ReadyFn on_ready, D
             req.download = download;
             req.allow_full_scan = read == FileRead::Whole;
 
-            auto answer = [facts, on_ready]() { on_ready(std::move(*facts)); };
+            // Last, what the file sends, when the fit verdict waits on it: the
+            // footer and the record name only the filaments used.
+            auto answer = [this, facts, on_ready, req, read]() {
+                if (read != FileRead::Whole || !file_wants_tools_sent(*facts)) {
+                    on_ready(std::move(*facts));
+                    return;
+                }
+                ScanRequest sent_req = req;
+                sent_req.tools_sent_only = true;
+                ScanHooks hooks;
+                hooks.on_tools_sent = [facts, on_ready](std::optional<gcode::ToolsSent> sent) {
+                    facts->tools_sent = std::move(sent);
+                    on_ready(std::move(*facts));
+                };
+                // Runs from the hook of the read scan() started, which is
+                // current, or answers nothing.
+                start_full_scan(generation_, std::move(sent_req), std::move(hooks));
+            };
 
             ScanHooks hooks;
             hooks.on_footer = [facts, answer](const gcode::GcodeFooterSummary& s,
@@ -397,6 +423,17 @@ FileStartFactsLoader::ScanStart FileStartFactsLoader::scan(ScanRequest req, Scan
     // `need`'s call: recovering a tool set earns that cost, recovering a
     // palette does not.
     start_tail_read(generation, std::move(req), std::move(hooks));
+    return ScanStart::Started;
+}
+
+FileStartFactsLoader::ScanStart FileStartFactsLoader::scan_tools_sent(ScanRequest req,
+                                                                      ScanHooks hooks) {
+    const uint32_t generation = ++generation_;
+    if (!api_ || req.file_key.empty() || gcode::is_3mf(req.file_key)) {
+        return ScanStart::Unreadable;
+    }
+    req.tools_sent_only = true;
+    start_full_scan(generation, std::move(req), std::move(hooks));
     return ScanStart::Started;
 }
 
@@ -518,7 +555,8 @@ void FileStartFactsLoader::start_tail_read(uint32_t generation, ScanRequest req,
 void FileStartFactsLoader::start_full_scan(uint32_t generation, ScanRequest req, ScanHooks hooks) {
     // Early-exit stop set (full slicer palette): once every palette tool has
     // been seen the result can't grow — stop reading. Tools beyond the
-    // palette are dropped by every downstream consumer anyway.
+    // palette are dropped by every downstream consumer anyway. A tools-sent
+    // read counts swaps and macros too, so it reads to the end.
     std::set<int> stop_set;
     for (size_t i = 0; i < req.palette_size; ++i) {
         stop_set.insert(static_cast<int>(i));
@@ -526,11 +564,9 @@ void FileStartFactsLoader::start_full_scan(uint32_t generation, ScanRequest req,
 
     auto tok = lifetime_.token();
     auto shared_hooks = std::make_shared<const ScanHooks>(std::move(hooks));
-    // Our own temp copy goes once the scan has read it; a caller's download is
-    // the caller's to keep (the file view's preview reads the same copy).
-    const bool own_copy = !req.download;
     const std::string file_key = req.file_key;
     const FileVersion version = req.version;
+    const bool sent_only = req.tools_sent_only;
 
     // Callable from any thread: `this` is only dereferenced inside the defer.
     auto finish = [this, tok, generation, shared_hooks, file_key, version](std::set<int> tools,
@@ -552,40 +588,79 @@ void FileStartFactsLoader::start_full_scan(uint32_t generation, ScanRequest req,
                       }
                   });
     };
+    auto finish_sent = [this, tok, generation, shared_hooks, file_key,
+                        version](std::optional<gcode::ToolsSent> sent) {
+        tok.defer("FileStartFacts::tools_sent", [this, generation, shared_hooks, file_key, version,
+                                                 sent = std::move(sent)]() mutable {
+            if (generation != generation_) {
+                return;
+            }
+            if (sent) {
+                tools_used_cache().store_sent(file_key, version, *sent);
+            }
+            if (shared_hooks->on_tools_sent) {
+                shared_hooks->on_tools_sent(std::move(sent));
+            }
+        });
+    };
 
-    auto on_downloaded = [finish, stop_set, own_copy](bool ok, const std::string& path) {
+    // own_copy: this read's temp copy, deleted once read; a caller's download
+    // or a local file is not ours to delete.
+    auto on_file = [finish, finish_sent, stop_set, sent_only](bool ok, const std::string& path,
+                                                              bool own_copy) {
         if (!ok) {
             // No file to read: an empty set that says nothing about the file,
             // so it must never be cached as its answer.
             spdlog::debug("[FileStartFacts] Tools scan: no G-code file - degrading");
-            finish({}, false);
+            if (sent_only) {
+                finish_sent(std::nullopt);
+            } else {
+                finish({}, false);
+            }
             return;
         }
         // Line by line on the slow HTTP lane: off the main thread, and the
         // scanner never holds the whole file.
-        helix::http::HttpExecutor::slow().submit([finish, stop_set, own_copy, path]() {
-            bool opened = false;
-            std::set<int> tools = gcode::scan_tools_used_from_file(path, stop_set, &opened);
-            if (!opened) {
-                // A copy gone before the scan read it is no file at all, not
-                // an empty one.
-                spdlog::debug("[FileStartFacts] Tools scan: {} is gone - degrading", path);
-                finish({}, false);
-                return;
-            }
-            if (own_copy) {
-                std::remove(path.c_str());
-            }
-            // The scan read the real file, so even an empty set is an answer:
-            // a single-extruder file.
-            finish(std::move(tools), true);
-        });
+        helix::http::HttpExecutor::slow().submit(
+            [finish, finish_sent, stop_set, sent_only, own_copy, path]() {
+                bool opened = false;
+                std::set<int> tools;
+                std::optional<gcode::ToolsSent> sent;
+                if (sent_only) {
+                    sent = gcode::scan_tools_sent_from_file(path, &opened);
+                } else {
+                    tools = gcode::scan_tools_used_from_file(path, stop_set, &opened);
+                }
+                if (own_copy) {
+                    std::remove(path.c_str());
+                }
+                if (!opened) {
+                    // A copy gone before the scan read it is no file at all, not
+                    // an empty one.
+                    spdlog::debug("[FileStartFacts] Tools scan: {} is gone - degrading", path);
+                    sent.reset();
+                }
+                if (sent_only) {
+                    finish_sent(std::move(sent));
+                } else {
+                    // The scan read the real file, so even an empty set is an
+                    // answer: a single-extruder file.
+                    finish(std::move(tools), opened);
+                }
+            });
     };
 
+    if (sent_only && req.local_source) {
+        if (const std::string local = req.local_source(); !local.empty()) {
+            on_file(true, local, false);
+            return;
+        }
+    }
     if (req.download) {
-        req.download(on_downloaded);
+        req.download([on_file](bool ok, const std::string& path) { on_file(ok, path, false); });
     } else {
-        download_to_temp(req.file_key, generation, on_downloaded);
+        download_to_temp(req.file_key, generation,
+                         [on_file](bool ok, const std::string& path) { on_file(ok, path, true); });
     }
 }
 

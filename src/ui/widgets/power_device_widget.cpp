@@ -228,6 +228,11 @@ void PowerDeviceWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
     // The panel widget manager creates this tree from the widget's own component.
     // required-names: panel_widget_power_device
     carousel_ = helix::ui::find_required(widget_obj_, "power_carousel", "PowerDeviceWidget");
+    // The state colours are theme tokens; a theme or mode change repaints them.
+    theme_observer_ = helix::ui::observe<int>(
+        theme_manager_get_changed_subject(), this,
+        [](PowerDeviceWidget* self, int) { self->apply_state_colors(self->last_status_); },
+        subject_never_freed());
     language_observer_ = helix::ui::observe_language_change(this, [](PowerDeviceWidget* self) {
         for (size_t i = 0; i < kEnergyReadingCount; ++i) {
             if (self->readings_[i].placeholder) {
@@ -242,6 +247,7 @@ void PowerDeviceWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
 }
 
 void PowerDeviceWidget::detach() {
+    theme_observer_.reset();
     language_observer_.reset();
     detach_sensor_observers();
     carousel_ = nullptr;

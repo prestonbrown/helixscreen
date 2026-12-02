@@ -21,7 +21,11 @@
     "new_lang": "none",
     "language_code_style": "",
     "language_regex": "^(?!en-GB$)[^.]+$",
-    "check_flags": "placeholders:r\"%(\\d+\\$)?[-+#0]*\\d*(\\.\\d+)?(hh|h|ll|l|z|j|t)?[diouxXeEfFgGcsp]|%%|\\{\\}\""
+    "check_flags": "placeholders:r\"%(\\d+\\$)?[-+#0]*\\d*(\\.\\d+)?(hh|h|ll|l|z|j|t)?[diouxXeEfFgGcsp]|%%|\\{\\}\"",
+    "merge_style": "rebase",
+    "vcs_params": {
+      "create_merge_request": true
+    }
   },
   "addons": [
     {
@@ -37,7 +41,7 @@
     "plural_keys_command": ".venv/bin/python scripts/check_translation_files.py --list-plural-keys"
   },
   "live_snapshot": {
-    "_read": "2026-11-28, anonymous GET https://hosted.weblate.org/api/projects/helixscreen/components/",
+    "_read": "2026-12-01, anonymous GET https://hosted.weblate.org/api/projects/helixscreen/components/, .../languages/ and .../statistics/",
     "vcs": "github-app",
     "branch": "main",
     "push_branch": "",
@@ -58,17 +62,17 @@
     "file_format_params": {
       "dos_eol": false,
       "yaml_indent": 2,
-      "yaml_line_wrap": "80",
+      "yaml_line_wrap": "65535",
       "yaml_line_break": "unix"
     },
     "filemask": "translations/*.yml",
     "template": "translations/en.yml",
-    "edit_template": true,
+    "edit_template": false,
     "new_base": "",
-    "new_lang": "add",
+    "new_lang": "none",
     "language_code_style": "",
-    "language_regex": "^[^.]+$",
-    "check_flags": "",
+    "language_regex": "^(?!en-GB$)[^.]+$",
+    "check_flags": "placeholders:r\"%(\\d+\\$)?[-+#0]*\\d*(\\.\\d+)?(hh|h|ll|l|z|j|t)?[diouxXeEfFgGcsp]|%%|\\{\\}\"",
     "license": "GPL-3.0-only",
     "addons": [],
     "glossary_component": {
@@ -81,7 +85,6 @@
     "languages": [
       "en",
       "de",
-      "en-GB",
       "es",
       "fr",
       "it",
@@ -89,12 +92,12 @@
       "pl",
       "pt",
       "ru",
-      "zh"
+      "zh_Hans"
     ],
     "not_readable": [
       "repository status (403)",
-      "add-on list beyond the empty addons field of the component object",
-      "unit flags (read-only on locale and plural keys)"
+      "add-on settings (only the add-on list is public)",
+      "which units carry the read-only flag (the per-language read-only count is public and matches)"
     ]
   }
 }

@@ -6,6 +6,7 @@
 #include "ui_settings_appearance.h"
 #include "ui_settings_display.h"
 #include "ui_settings_hardware.h"
+#include "ui_settings_macro_buttons.h"
 #include "ui_settings_printing.h"
 #include "ui_settings_sound.h"
 #include "ui_settings_touch.h"
@@ -208,6 +209,55 @@ const std::vector<SettingAction> kActions = {
      [](int v) { printer().set_material_presets_heat_bed_and_chamber(v != 0); }, nullptr},
     {"row_number_lanes_from_zero", "ams/number_lanes_from_zero",
      [](int v) { printer().set_number_lanes_from_zero(v != 0); }, nullptr},
+    {"row_nozzle_offset_cal", "/standard_macros/nozzle_offset_cal",
+     [](int i) { settings::apply_standard_macro_pick(StandardMacroSlot::NozzleOffsetCal, i); },
+     nullptr, [] { return settings::save_standard_macro(StandardMacroSlot::NozzleOffsetCal); }},
+    // Printing > Macro Buttons
+    {"row_quick_button_1", "/standard_macros/quick_button_1",
+     [](int i) { settings::apply_quick_button_pick(0, i); }, nullptr,
+     [] { return settings::save_quick_button(0); }},
+    {"row_quick_button_2", "/standard_macros/quick_button_2",
+     [](int i) { settings::apply_quick_button_pick(1, i); }, nullptr,
+     [] { return settings::save_quick_button(1); }},
+    {"row_quick_button_3", "/standard_macros/quick_button_3",
+     [](int i) { settings::apply_quick_button_pick(2, i); }, nullptr,
+     [] { return settings::save_quick_button(2); }},
+    {"row_quick_button_4", "/standard_macros/quick_button_4",
+     [](int i) { settings::apply_quick_button_pick(3, i); }, nullptr,
+     [] { return settings::save_quick_button(3); }},
+    {"row_load_filament", "/standard_macros/load_filament",
+     [](int i) { settings::apply_standard_macro_pick(StandardMacroSlot::LoadFilament, i); },
+     nullptr, [] { return settings::save_standard_macro(StandardMacroSlot::LoadFilament); }},
+    {"row_unload_filament", "/standard_macros/unload_filament",
+     [](int i) { settings::apply_standard_macro_pick(StandardMacroSlot::UnloadFilament, i); },
+     nullptr, [] { return settings::save_standard_macro(StandardMacroSlot::UnloadFilament); }},
+    {"row_purge", "/standard_macros/purge",
+     [](int i) { settings::apply_standard_macro_pick(StandardMacroSlot::Purge, i); }, nullptr,
+     [] { return settings::save_standard_macro(StandardMacroSlot::Purge); }},
+    {"row_pause", "/standard_macros/pause",
+     [](int i) { settings::apply_standard_macro_pick(StandardMacroSlot::Pause, i); }, nullptr,
+     [] { return settings::save_standard_macro(StandardMacroSlot::Pause); }},
+    {"row_resume", "/standard_macros/resume",
+     [](int i) { settings::apply_standard_macro_pick(StandardMacroSlot::Resume, i); }, nullptr,
+     [] { return settings::save_standard_macro(StandardMacroSlot::Resume); }},
+    {"row_cancel", "/standard_macros/cancel",
+     [](int i) { settings::apply_standard_macro_pick(StandardMacroSlot::Cancel, i); }, nullptr,
+     [] { return settings::save_standard_macro(StandardMacroSlot::Cancel); }},
+    {"row_bed_mesh", "/standard_macros/bed_mesh",
+     [](int i) { settings::apply_standard_macro_pick(StandardMacroSlot::BedMesh, i); }, nullptr,
+     [] { return settings::save_standard_macro(StandardMacroSlot::BedMesh); }},
+    {"row_bed_level", "/standard_macros/bed_level",
+     [](int i) { settings::apply_standard_macro_pick(StandardMacroSlot::BedLevel, i); }, nullptr,
+     [] { return settings::save_standard_macro(StandardMacroSlot::BedLevel); }},
+    {"row_clean_nozzle", "/standard_macros/clean_nozzle",
+     [](int i) { settings::apply_standard_macro_pick(StandardMacroSlot::CleanNozzle, i); }, nullptr,
+     [] { return settings::save_standard_macro(StandardMacroSlot::CleanNozzle); }},
+    {"row_heat_soak", "/standard_macros/heat_soak",
+     [](int i) { settings::apply_standard_macro_pick(StandardMacroSlot::HeatSoak, i); }, nullptr,
+     [] { return settings::save_standard_macro(StandardMacroSlot::HeatSoak); }},
+    {"row_park_toolhead", "/standard_macros/park_toolhead",
+     [](int i) { settings::apply_standard_macro_pick(StandardMacroSlot::ParkToolhead, i); },
+     nullptr, [] { return settings::save_standard_macro(StandardMacroSlot::ParkToolhead); }},
     // Devices
     {"row_chamber_light_fitted", "capabilities/chamber_light",
      [](int v) { settings::set_chamber_light_fitted(v != 0); }, nullptr},
@@ -245,7 +295,6 @@ const std::vector<ExcludedRow> kExcluded = {
     {"row_scroll_guard", kRestart},
     {"row_allow_cold_extrude", kSafety},
     {"row_tool_change_confirm", kSafety},
-    {"row_nozzle_offset_cal", "a macro choice, from the printer's macro list (phase 3)"},
     {"plugin_feature_row_plr", kPluginFeature},
     {"plugin_feature_row_print_hooks", kPluginFeature},
     {"plugin_feature_row_photos", kPluginFeature},
@@ -271,6 +320,11 @@ const std::vector<HubPage> kHubPages = {
     {"row_updates", "settings_updates_overlay"},
     {"row_plugins", ""}, // the plugins list
     {"row_help", "settings_help_overlay"},
+};
+
+/// Pages a row on a hub page opens whose rows are settings too, scanned after their parent.
+const std::vector<SubPage> kSubPages = {
+    {"settings_printing_overlay", "row_macro_buttons", "macro_buttons_overlay"},
 };
 
 constexpr const char* kHub = "settings_panel";
@@ -484,6 +538,10 @@ const std::vector<HubPage>& hub_pages() {
     return kHubPages;
 }
 
+const std::vector<SubPage>& sub_pages() {
+    return kSubPages;
+}
+
 const std::vector<SettingAction>& setting_actions() {
     return kActions;
 }
@@ -682,8 +740,46 @@ scan_settings_rows(const std::function<std::optional<std::string>(const std::str
                 hub_hidden.push_back(std::move(cond));
             }
         }
-        if (page_view >= 0) {
-            scan(*page, page_view, hub_hidden, {}, 0, place);
+        if (page_view < 0) {
+            continue;
+        }
+        scan(*page, page_view, hub_hidden, {}, 0, place);
+
+        // The pages a row here opens, hidden wherever that row is.
+        for (const Node& n : page->nodes) {
+            if (n.tag != "setting_action_row") {
+                continue;
+            }
+            const std::string opener = xml_attr(n, "name");
+            const auto sub =
+                std::find_if(kSubPages.begin(), kSubPages.end(), [&](const SubPage& p) {
+                    return place.page == p.parent_page && opener == p.action_row;
+                });
+            if (sub == kSubPages.end()) {
+                continue;
+            }
+            const auto sub_xml = read(sub->page);
+            const auto sub_tree = sub_xml ? parse_tree(*sub_xml) : std::nullopt;
+            if (!sub_tree) {
+                spdlog::warn("[WebSetup] Settings page {} unreadable", sub->page);
+                continue;
+            }
+            std::vector<std::string> sub_hidden = hub_hidden;
+            for (int p = static_cast<int>(&n - page->nodes.data()); p >= 0;
+                 p = page->nodes[static_cast<size_t>(p)].parent) {
+                for (auto& cond : hide_conditions(*page, page->nodes[static_cast<size_t>(p)], {})) {
+                    sub_hidden.push_back(std::move(cond));
+                }
+            }
+            XmlSettingRow sub_place = place;
+            sub_place.page = sub->page;
+            for (size_t i = 0; i < sub_tree->nodes.size(); ++i) {
+                if (sub_tree->nodes[i].tag == "view") {
+                    sub_place.section = xml_attr(sub_tree->nodes[i], "title");
+                    scan(*sub_tree, static_cast<int>(i), sub_hidden, {}, 0, sub_place);
+                    break;
+                }
+            }
         }
     }
     return rows;
@@ -1041,6 +1137,7 @@ SettingsEndpoint::Env app_settings_env() {
     env.translate = [](const std::string& s) { return std::string(lv_tr(s.c_str())); };
     env.refresh = [] {
         settings::publish_screensaver_choices();
+        settings::publish_macro_choices();
         // The output devices come from an ALSA enumeration: at most one per interval.
         static std::optional<std::chrono::steady_clock::time_point> sound_lists_at;
         const auto now = std::chrono::steady_clock::now();

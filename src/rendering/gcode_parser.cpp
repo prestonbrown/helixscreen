@@ -8,6 +8,8 @@
 #include "core/text_io.h"
 #include "filament_database.h"
 #include "gcode_color_metadata.h"
+#include "gcode_pause_scan.h"
+#include "gcode_tools_sent.h"
 #include "sort_small.h"
 #include "thumbnail_rules.h"
 #include "utils/decimal_parse.h"
@@ -297,7 +299,7 @@ void GCodeParser::parse_line(std::string_view line) {
         }
     }
 
-    if (trimmed[0] == 'T') {
+    if (trimmed[0] == 'T' || trimmed[0] == 't' || trimmed[0] == 'N' || trimmed[0] == 'n') {
         parse_tool_change_command(std::string(trimmed));
     }
 
@@ -1914,26 +1916,6 @@ GCodeHeaderMetadata extract_header_metadata_from_content(const std::string& cont
 
 // Lightweight tool-change scan (memory-safe; no geometry model)
 
-namespace {
-
-// One Klipper macro parameter: KEY=VALUE, KEY of letters, digits and '_', VALUE
-// non-empty. The caller has already split on whitespace.
-bool is_macro_param(std::string_view word) {
-    const size_t eq = word.find('=');
-    if (eq == 0 || eq == std::string_view::npos || eq + 1 == word.length()) {
-        return false;
-    }
-    for (size_t i = 0; i < eq; ++i) {
-        const auto c = static_cast<unsigned char>(word[i]);
-        if (!std::isalnum(c) && c != '_') {
-            return false;
-        }
-    }
-    return true;
-}
-
-} // namespace
-
 int arc_segment_count(float radius_mm, float sweep_rad) {
     const float sweep = std::abs(sweep_rad);
     if (!(radius_mm > kArcChordToleranceMm) || !(sweep > 0.0f)) {
@@ -1968,14 +1950,30 @@ int tool_index_for_line(const std::string& raw, std::pair<size_t, size_t>* digit
     }
     sv = sv.substr(start, end - start);
 
-    // Must start with 'T' followed by at least one digit.
-    if (sv.length() < 2 || sv[0] != 'T') {
+    // Klipper skips a leading line number ("N10 T1", "N10T1").
+    size_t t_pos = 0;
+    if (!sv.empty() && (sv[0] == 'N' || sv[0] == 'n')) {
+        size_t i = 1;
+        while (i < sv.length() && std::isdigit(static_cast<unsigned char>(sv[i]))) {
+            ++i;
+        }
+        if (i == 1) {
+            return -1;
+        }
+        while (i < sv.length() && std::isspace(static_cast<unsigned char>(sv[i]))) {
+            ++i;
+        }
+        t_pos = i;
+    }
+
+    // 'T' (Klipper upper-cases a command) and at least one digit.
+    if (sv.length() < t_pos + 2 || (sv[t_pos] != 'T' && sv[t_pos] != 't')) {
         return -1;
     }
 
     // Parse the tool number. Guard against overflow on absurd input.
     long value = 0;
-    size_t number_end = 1;
+    size_t number_end = t_pos + 1;
     while (number_end < sv.length() && std::isdigit(static_cast<unsigned char>(sv[number_end]))) {
         value = value * 10 + (sv[number_end] - '0');
         if (value > 100000) {
@@ -1983,33 +1981,23 @@ int tool_index_for_line(const std::string& raw, std::pair<size_t, size_t>* digit
         }
         ++number_end;
     }
-    if (number_end == 1) {
+    if (number_end == t_pos + 1) {
         return -1;
     }
 
-    // Anything after the number must be whitespace-separated macro parameters
-    // ("T0 PURGE_LENGTH=121.4"). A G-code word ("T0 X1") or a glued suffix
-    // ("T0X1", "TURN") is not a tool change.
-    size_t pos = number_end;
-    if (pos < sv.length() && !std::isspace(static_cast<unsigned char>(sv[pos]))) {
-        return -1;
-    }
-    while (pos < sv.length()) {
-        while (pos < sv.length() && std::isspace(static_cast<unsigned char>(sv[pos]))) {
-            ++pos;
-        }
-        const size_t word_begin = pos;
-        while (pos < sv.length() && !std::isspace(static_cast<unsigned char>(sv[pos]))) {
-            ++pos;
-        }
-        if (!is_macro_param(sv.substr(word_begin, pos - word_begin))) {
+    // Klipper splits the upper-cased line at letters (klippy/gcode.py args_r),
+    // so the command ends at whitespace or a letter: "T0 X1", "T0X1" and
+    // "T0 PURGE_LENGTH=121.4" all run as T0. "T0.5" is a command of its own.
+    if (number_end < sv.length()) {
+        const auto next = static_cast<unsigned char>(sv[number_end]);
+        if (!std::isspace(next) && !std::isalpha(next)) {
             return -1;
         }
     }
 
     if (digits) {
-        const size_t begin = static_cast<size_t>(sv.data() - raw.data()) + 1;
-        *digits = {begin, begin + number_end - 1};
+        const size_t begin = static_cast<size_t>(sv.data() - raw.data()) + t_pos + 1;
+        *digits = {begin, static_cast<size_t>(sv.data() - raw.data()) + number_end};
     }
     return static_cast<int>(value);
 }
@@ -2079,6 +2067,121 @@ std::set<int> scan_tools_used_from_file(const std::string& filepath,
         }
     }
     return tools;
+}
+
+namespace {
+
+/// A tool selected by a macro: SELECT_TOOL, ACTIVATE_EXTRUDER, MMU_CHANGE_TOOL,
+/// or KTC_T<n>.
+bool is_tool_select_macro(std::string_view line) {
+    using pause_scan_detail::first_word_is;
+    if (first_word_is(line, "select_tool") || first_word_is(line, "activate_extruder") ||
+        first_word_is(line, "mmu_change_tool")) {
+        return true;
+    }
+    size_t pos = 0;
+    const std::string_view word = pause_scan_detail::next_word(line, pos);
+    constexpr std::string_view kKtc = "ktc_t";
+    if (word.size() <= kKtc.size()) {
+        return false;
+    }
+    for (size_t k = 0; k < kKtc.size(); ++k) {
+        if (pause_scan_detail::ascii_lower(word[k]) != kKtc[k]) {
+            return false;
+        }
+    }
+    return std::all_of(word.begin() + static_cast<std::ptrdiff_t>(kKtc.size()), word.end(),
+                       [](char c) { return c >= '0' && c <= '9'; });
+}
+
+/// The tool OrcaSlicer's manual filament change marker names, or -1. Orca
+/// writes ";" + " MANUAL_TOOL_CHANGE " + "T<n>" (GCodeWriter::toolchange_prefix()),
+/// sometimes followed by " ; change extruder"; leading whitespace and case are
+/// tolerated.
+int manual_change_tool(std::string_view line) {
+    size_t i = 0;
+    const auto skip_blanks = [&line, &i]() {
+        while (i < line.size() && (line[i] == ' ' || line[i] == '\t')) {
+            ++i;
+        }
+    };
+    skip_blanks();
+    if (i >= line.size() || line[i] != ';') {
+        return -1;
+    }
+    ++i;
+    skip_blanks();
+    constexpr std::string_view kTag = "manual_tool_change";
+    if (line.size() - i < kTag.size()) {
+        return -1;
+    }
+    for (size_t k = 0; k < kTag.size(); ++k) {
+        if (pause_scan_detail::ascii_lower(line[i + k]) != kTag[k]) {
+            return -1;
+        }
+    }
+    i += kTag.size();
+    const size_t before = i;
+    skip_blanks();
+    if (i == before || i >= line.size() || (line[i] != 'T' && line[i] != 't')) {
+        return -1;
+    }
+    ++i;
+    int tool = 0;
+    const size_t digits = i;
+    while (i < line.size() && line[i] >= '0' && line[i] <= '9' && tool < 100000) {
+        tool = tool * 10 + (line[i] - '0');
+        ++i;
+    }
+    if (i == digits || (i < line.size() && line[i] != ' ' && line[i] != '\t' && line[i] != '\r' &&
+                        line[i] != ';')) {
+        return -1;
+    }
+    return tool;
+}
+
+} // namespace
+
+void ToolsSentScanner::line(const std::string& raw) {
+    const int tool = tool_index_for_line(raw);
+    if (tool >= 0) {
+        sent_.tools.insert(tool);
+    } else if (const int named = manual_change_tool(raw); named >= 0) {
+        sent_.manual_change_tools.insert(named);
+    } else if (is_tool_select_macro(raw)) {
+        sent_.tool_select_macros = true;
+    }
+}
+
+ToolsSent ToolsSentScanner::result() const {
+    return sent_;
+}
+
+ToolsSent scan_tools_sent_from_content(const std::string& content) {
+    ToolsSentScanner scanner;
+    size_t start = 0;
+    while (start < content.size()) {
+        size_t nl = content.find('\n', start);
+        if (nl == std::string::npos) {
+            nl = content.size();
+        }
+        scanner.line(content.substr(start, nl - start));
+        start = nl + 1;
+    }
+    return scanner.result();
+}
+
+ToolsSent scan_tools_sent_from_file(const std::string& filepath, bool* opened) {
+    ToolsSentScanner scanner;
+    helix::text_io::LineReader in(filepath);
+    if (opened) {
+        *opened = static_cast<bool>(in);
+    }
+    std::string line;
+    while (in && in.next(line)) {
+        scanner.line(line);
+    }
+    return scanner.result();
 }
 
 } // namespace gcode

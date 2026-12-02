@@ -379,7 +379,6 @@ translations:
   ASA: ASA
   AUTO FANS: AUTO WENTYLATORY
   AUTO STATE: AUTO STAN
-  AUTOMATION: AUTOMATYZACJA
   Abort: Przerwij
   Abort already in progress: Przerywanie już trwa
   Abort failed: Przerwanie nieudane
@@ -631,7 +630,9 @@ translations:
   BACK: WSTECZ
   BEACON: BEACON
   BELT A: 'PASEK A'
+  BELT A · {}: 'PASEK A · {}'
   BELT B: 'PASEK B'
+  BELT B · {}: 'PASEK B · {}'
   BETA: BETA
   'BLE connect failed: {}': 'Połączenie BLE nieudane: {}'
   'BLE write failed at packet {}: {}': 'Zapis BLE nieudany przy pakiecie {}: {}'
@@ -711,7 +712,9 @@ translations:
   Before you start: Zanim zaczniesz
   Below target: Poniżej celu
   Belt A: 'Pasek A'
+  Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'Pasek A brzmi dużo niżej. Szarpnij oba paski ponownie w tym samym miejscu, aby to potwierdzić, zanim cokolwiek zmienisz'
   Belt B: 'Pasek B'
+  Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'Pasek B brzmi dużo niżej. Szarpnij oba paski ponownie w tym samym miejscu, aby to potwierdzić, zanim cokolwiek zmienisz'
   Belt Tension: Napięcie pasków
   Belt Tension Check: Sprawdzenie napięcia pasków
   Belt Tension needs a CoreXY printer. This one is {}.: Napięcie pasków wymaga drukarki CoreXY. Ta jest {}.
@@ -825,6 +828,7 @@ translations:
   CHANGED FROM LAST SESSION: ZMIENIONE OD OSTATNIEJ SESJI
   CLOG: ZATOR
   COLOR SENSORS: CZUJNIKI KOLORU
+  CONSOLE: KONSOLA
   Clipboard: Schowek
   'Completed: {}': 'Zakończono: {}'
   CONFIGURATION: KONFIGURACJA
@@ -924,6 +928,7 @@ translations:
   Cancel macro not configured: Makro anulowania nie jest skonfigurowane
   Cancel print: Anuluj druk
   Cancel sent. The printer finishes its start sequence, then stops before printing.: Wysłano anulowanie. Drukarka dokończy sekwencję startową, a potem zatrzyma się przed drukiem.
+  Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once.: 'Anuluj przestaje nasłuchiwać; głowica najpierw kończy swoje okrążenie. Zatrzymanie awaryjne zatrzymuje ją od razu.'
   Canceled: Anulowano
   Canceled From: Anulowano z
   Canceling turns the chamber target off so the wait ends, then stops the print.: Anulowanie wyłącza cel komory, aby zakończyć oczekiwanie, a potem zatrzymuje druk.
@@ -1015,6 +1020,7 @@ translations:
   Check filament: Sprawdź filament
   Check for Updates: Sprawdź aktualizacje
   Check Slot: Sprawdź slot
+  Check its cable and power. Lane actions return once it answers.: "Sprawdź kabel i zasilanie. Akcje torów wrócą, gdy odpowie."
   Check slot failed: Sprawdzenie slotu nieudane
   Check Slots: Sprawdź sloty
   Check slots failed: Sprawdzenie slotów nieudane
@@ -1104,6 +1110,7 @@ translations:
   Checking...: Sprawdzanie...
   Checking…: Sprawdzanie…
   Choose a Different Spool: Wybierz inną szpulę
+  Choose a lane: 'Wybierz tor'
   Choose a discovered printer: Wybierz wykrytą drukarkę
   Choose 12-hour or 24-hour time display: Wybierz zegar 12- lub 24-godzinny
   Choose Filament: Wybierz filament
@@ -1314,6 +1321,7 @@ translations:
   Connection Request: Prośba o połączenie
   Connection Stability: Stabilność połączenia
   Connection failed: Połączenie nieudane
+  Connection failed (R2 + GitHub): 'Połączenie nie powiodło się (R2 + GitHub)'
   Connection failed to {}:{}: Nie udało się połączyć z {}:{}
   Connection failed. Check IP/port and try again.: Połączenie nieudane. Sprawdź IP/port i spróbuj ponownie.
   Connection failed. Check credentials.: Połączenie nieudane. Sprawdź dane logowania.
@@ -1397,6 +1405,7 @@ translations:
   Load, unload, and swap spools, set temperatures, and monitor runout sensors.: Ładuj, rozładowuj i wymieniaj szpule, ustawiaj temperatury i monitoruj czujniki końca filamentu.
   ? Long-press any tile to enter edit mode. The rebuilt grid lets you rearrange, resize, remove, or add widgets, and drag them between pages.
   : Przytrzymaj dowolny kafelek, aby wejść w tryb edycji. Nowa siatka pozwala przestawiać, zmieniać rozmiar, usuwać lub dodawać widżety i przeciągać je między stronami.
+  MAINTENANCE: KONSERWACJA
   Moonraker answered at {}.: Moonraker odpowiedział pod {}.
   New hardware found: 'Znaleziono nowy sprzęt'
   New in 1.1: Nowości w 1.1
@@ -1651,6 +1660,7 @@ translations:
   Do not turn the printer off until the update finishes.: Nie wyłączaj drukarki do końca aktualizacji.
   Do what the message asks, then try again.: Zrób to, o co prosi komunikat, i spróbuj ponownie.
   Dock: Dok
+  Dock checks and diagnostics: Sprawdzanie doków i diagnostyka
   Dock every toolhead first: Najpierw zadokuj każdą głowicę
   Dock position change too large: Zbyt duża zmiana pozycji doku
   Dock position check failed for {}: Sprawdzenie pozycji doku nieudane dla {}
@@ -1658,6 +1668,7 @@ translations:
   Dock sensors disagree: Czujniki doku są sprzeczne
   Dock tool: Zadokuj narzędzie
   Docking tool: Dokowanie narzędzia
+  Docks, offsets and heater, step by step in INDX's dialogs: Doki, przesunięcia i grzałka, krok po kroku w oknach INDX
   Does clean filament come out of the nozzle?: Czy z dyszy wychodzi czysty filament?
   Don't Save: Nie zapisuj
   Don't ask again: Nie pytaj ponownie
@@ -2188,6 +2199,7 @@ translations:
   Filament stuck inside the CFS hub: Filament utknął w hubie CFS
   Filament stuck on the nozzle: Filament przykleił się do dyszy
   Filament system found: 'Znaleziono system filamentu'
+  Filament system not responding: "System filamentu nie odpowiada"
   Filament tracking & label printing: Śledzenie filamentu i drukowanie etykiet
   Filament tracking and inventory: Śledzenie i magazyn filamentu
   FilamentSensor: FilamentSensor
@@ -2332,6 +2344,7 @@ translations:
   No address from the network: Brak adresu z sieci
   Getting ready...: Przygotowywanie...
   Getting worse as it climbs? Stop Tower and judge it.: Pogarsza się w miarę wzrostu? Zatrzymaj wieżę i oceń ją.
+  GitHub response too large: 'Odpowiedź GitHub jest zbyt duża'
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Daj każdej funkcji własny pin i sprawdź pisownię z przykładową konfiguracją płyty, potem uruchom ponownie Klippera.
   Glass Effects: Efekty szkła
   Global: Globalny
@@ -2357,6 +2370,7 @@ translations:
   HEPA: HEPA
   HEPA filter: Filtr HEPA
   HEPA filter interval: Interwał filtra HEPA
+  HISTORY: HISTORIA
   HOST: HOST
   HOST ACCESS: DOSTĘP DO HOSTA
   HOT: GORĄCY
@@ -2597,7 +2611,10 @@ translations:
   IMPORT FROM USB: IMPORT Z USB
   INCOMPLETE: NIEKOMPLETNE
   INDX dock positions are not calibrated: Pozycje doków INDX nie są skalibrowane
+  INDX gathers its logs and settings for Bondtech support: INDX zbiera swoje logi i ustawienia dla wsparcia Bondtech
   INDX macros not recognized: Nie rozpoznano makr INDX
+  INDX writes its state to the console: INDX zapisuje swój stan w konsoli
+  INDX's own guided setup: Konfiguracja krok po kroku INDX
   INPUTS: WEJŚCIA
   IP Address / Hostname: Adres IP / nazwa hosta
   IP address: Adres IP
@@ -4428,6 +4445,7 @@ translations:
   Replay Welcome Tour: Powtórz wycieczkę powitalną
   Replenish ignores color: Uzupełnianie ignoruje kolor
   Replenishing filament...: Uzupełnianie filamentu...
+  Report INDX status: Zgłoś stan INDX
   Report saved to crash_report.txt: Zapisano raport w crash_report.txt
   Reprint: Drukuj ponownie
   Reprint Last: Drukuj ostatni ponownie
@@ -4585,6 +4603,7 @@ translations:
   : Uruchom BLTOUCH_DEBUG COMMAND=reset i sprawdź, czy pin porusza się swobodnie, a okablowanie jest sprawne. Klony mogą wymagać ustawienia pin_up_touch_mode_reports_triggered na False.
   Run Calibration Wizard: Uruchom kreator kalibracji
   Run Dangerous Macro?: Uruchomić niebezpieczne makro?
+  Run INDX setup: Uruchom konfigurację INDX
   Run Macro: Uruchom makro
   Run Macro?: Uruchomić makro?
   Run a Klipper macro when preheating this material: Uruchom makro Klippera przy podgrzewaniu tego materiału
@@ -4657,6 +4676,7 @@ translations:
   Save Z-Offset: Zapisz offset Z
   Save Z-Offset Buttons: Przyciski zapisu offsetu Z
   Save Z-Offset?: Zapisać offset Z?
+  Save a support bundle: Zapisz pakiet dla wsparcia
   Save all: Zapisz wszystko
   Save and restart Klipper: Zapisz i uruchom ponownie Klippera
   Save as {} mesh?: Zapisać jako siatkę {}?
@@ -4878,6 +4898,7 @@ translations:
   Settings Snapshot: Migawka ustawień
   Settings reset to defaults. Restarting...: Przywrócono ustawienia domyślne. Restart...
   Settling belts: Układanie się pasów
+  Settling the belts: 'Układanie pasków'
   Setup: Konfiguracja
   Setup Timelapse: Konfiguruj timelapse
   Several printers match - choose yours: Pasuje kilka drukarek — wybierz swoją
@@ -4899,10 +4920,11 @@ translations:
   Show Sections: Pokaż sekcje
   Show Touch Points: Pokaż punkty dotyku
   Show a confirmation dialog when tapping a macro: Pokazuj okno potwierdzenia po dotknięciu makra
-  Show a shell on this machine under Tools. Anyone at the screen can then run commands on it.: Pokaż powłokę tej maszyny w Narzędziach. Każdy przy ekranie może wtedy wykonywać na niej polecenia.
+  Show a shell on this machine under Console. Anyone at the screen can then run commands on it.: Pokaż powłokę tej maszyny w Konsoli. Każdy przy ekranie może wtedy wykonywać na niej polecenia.
   Show and enter temperatures in Celsius or Fahrenheit: Pokazuj i wpisuj temperatury w stopniach Celsjusza lub Fahrenheita
   Show instead of dimming: Pokaż zamiast przyciemniać
   Show light controls for a light connected to this printer: Pokaż sterowanie oświetleniem podłączonym do tej drukarki
+  Show me: 'Pokaż'
   Show print speed and flow as mm/s and mm³/s instead of percent: Pokazuj prędkość druku i przepływ jako mm/s i mm³/s zamiast procentów
   Show printer icon in navigation bar: Pokaż ikonę drukarki na pasku nawigacji
   Show sliced colors: Pokaż kolory z slicera
@@ -5244,7 +5266,6 @@ translations:
   THEME COLORS: KOLORY MOTYWU
   THERMAL & AIR: TEMPERATURA I POWIETRZE
   'TOGGLE: {}': 'PRZEŁĄCZ: {}'
-  TOOLS: NARZĘDZIA
   TPU: TPU
   Tab: Karta
   Tag Parts: Oznacz części
@@ -5733,6 +5754,8 @@ translations:
   The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?: Głowica ma filament, ale żaden slot AMS nie zgłasza go jako załadowanego. Wyciągnij go ręcznie przed drukiem. Rozpocząć mimo to?
   ? The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?
   : Głowica ma filament, ale żaden slot AMS nie zgłasza go jako załadowanego. Drukarka może odmówić załadowania slotu, dopóki go nie usuniesz. Rozpocząć mimo to?
+  ? The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off.
+  : 'Głowica w razie potrzeby bazuje, przeprowadza paski raz dookoła i parkuje tam, gdzie paski są mierzone. Silniki pozostają włączone, więc każdy pasek drga na własnym odcinku. Nie dotykaj drukarki.'
   The toolhead is already loaded: Głowica jest już załadowana
   The toolhead is not homed, so this would home into the print: Głowica nie jest zbazowana, więc bazowanie uderzyłoby w wydruk
   The toolhead is not loaded: Głowica nie jest załadowana
@@ -5970,7 +5993,9 @@ translations:
   'Thumbnail: ': 'Miniatura: '
   Thumbnails: Miniatury
   Tighten belt A a little, then pluck A again: 'Naciągnij pasek A odrobinę, potem szarpnij A ponownie'
+  Tighten belt A, then pluck A again: 'Napnij pasek A, potem szarpnij A ponownie'
   Tighten belt B a little, then pluck B again: 'Naciągnij pasek B odrobinę, potem szarpnij B ponownie'
+  Tighten belt B, then pluck B again: 'Napnij pasek B, potem szarpnij B ponownie'
   Tighten {0} noticeably: Dokręć {0} wyraźnie
   Tighten {0} one full turn: Dokręć {0} o jeden pełny obrót
   Tighten {0} {1}: Dokręć {0} {1}
@@ -5999,6 +6024,7 @@ translations:
   Tip Forming Failed: Formowanie końcówki nieudane
   Tip shaping configuration: Konfiguracja kształtowania końcówki
   'Tip:': 'Wskazówka:'
+  'Tip: name the belts with Which belt is which? first.': 'Wskazówka: najpierw nazwij paski w „Który pasek jest który?”.'
   Tips: Wskazówki
   Tips database format error: Błąd formatu bazy wskazówek
   Tips database not found: Nie znaleziono bazy wskazówek

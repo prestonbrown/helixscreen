@@ -565,6 +565,29 @@ BeltSettleInputs voron_settle_inputs() {
 
 } // namespace
 
+TEST_CASE_METHOD(BeltCalibratorFixture,
+                 "a cancelled settle counts as motion until the printer answers it",
+                 "[belt_tension][calibrator][settle]") {
+    std::atomic<int> settled{0};
+    std::atomic<bool> answered{false};
+    calibrator_->set_on_motion_settled([&]() {
+        ++settled;
+        answered = true;
+    });
+    std::atomic<bool> done{false};
+    calibrator_->settle(
+        voron_settle_inputs(), [&]() { done = true; },
+        [&](BeltSettleRefusal r) { FAIL("refused: " << static_cast<int>(r)); },
+        [&](const std::string& msg) { FAIL(msg); });
+    calibrator_->cancel();
+    // Cancel stops listening; the printer still runs what was sent.
+    CHECK(calibrator_->motion_in_flight());
+    REQUIRE(pump_until(answered));
+    CHECK_FALSE(calibrator_->motion_in_flight());
+    CHECK(settled == 1);
+    CHECK_FALSE(done);
+}
+
 TEST_CASE_METHOD(BeltCalibratorFixture, "settle sends the planned laps and reports on the ack",
                  "[belt_tension][calibrator][settle]") {
     const auto inputs = voron_settle_inputs();

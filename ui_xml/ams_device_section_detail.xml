@@ -5,7 +5,7 @@
 <!-- Shows detailed controls for a specific device section (e.g., Speed Settings, Calibration) -->
 <component>
   <view name="ams_device_section_detail"
-        extends="overlay_panel" title="Section Detail" title_tag="Device Section"
+        extends="overlay_panel" z_offset_save_subject="" title="Section Detail" title_tag="Device Section"
         title_subject="ams_device_section_title" bg_color="#screen_bg">
     <!-- Content Area (scrollable) -->
     <overlay_panel-overlay_content style_pad_all="#space_md"

@@ -241,10 +241,10 @@ value}, and `excluded_rows()`, a row or a whole page with its reason. Coverage i
 test scans the real pages and requires every setting row to be acted on or excluded (never
 both), every action and exclusion to name a row or page that exists, every hub row to map to a
 known page, and no other control (a `setting_state_row`, a bare switch, slider, dropdown,
-checkbox, roller or text area) on those pages. The boundary: the scan reads the hub's pages
-and the components on them, not the pages a `setting_action_row` on them opens (Printing's
-machine limits, retraction and the like); a setting on such a page is not offered and not
-checked. A page that must never be offered is excluded by name ahead of any path to it
+checkbox, roller or text area) on those pages. The boundary: the scan reads the hub's pages,
+the components on them and the pages `sub_pages()` lists (Macro Buttons, phase 3), not any
+other page a `setting_action_row` on them opens (Printing's machine limits, retraction and the
+like); a setting on such a page is not offered and not checked. A page that must never be offered is excluded by name ahead of any path to it
 (`settings_screen_sharing_overlay`).
 
 **Excluded from the browser** (the list the coverage test reads): everything in

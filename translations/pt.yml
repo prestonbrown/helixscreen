@@ -331,7 +331,6 @@ translations:
   ASA: "ASA"
   AUTO FANS: VENTOINHAS AUTO
   AUTO STATE: ESTADO AUTO
-  AUTOMATION: AUTOMAÇÃO
   Abort: Abortar
   Abort already in progress: Cancelamento já em andamento
   Abort failed: Falha ao abortar
@@ -577,7 +576,9 @@ translations:
   BACK: TRÁS
   BEACON: BEACON
   BELT A: 'CORREIA A'
+  BELT A · {}: 'CORREIA A · {}'
   BELT B: 'CORREIA B'
+  BELT B · {}: 'CORREIA B · {}'
   BETA: BETA
   'BLE connect failed: {}': 'Falha ao conectar BLE: {}'
   'BLE write failed at packet {}: {}': 'Falha na escrita BLE no pacote {}: {}'
@@ -654,7 +655,9 @@ translations:
   Before you start: Antes de começar
   Below target: Abaixo do alvo
   Belt A: 'Correia A'
+  Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'A correia A soa bem mais grave. Toque as duas correias de novo no mesmo ponto para confirmar antes de ajustar qualquer coisa'
   Belt B: 'Correia B'
+  Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'A correia B soa bem mais grave. Toque as duas correias de novo no mesmo ponto para confirmar antes de ajustar qualquer coisa'
   Belt Tension: Tensão da correia
   Belt Tension Check: Verificação de tensão da correia
   Belt Tension needs a CoreXY printer. This one is {}.: 'A tensão da correia precisa de uma impressora CoreXY. Esta é {}.'
@@ -767,6 +770,7 @@ translations:
   CHANGED FROM LAST SESSION: ALTERADO DESDE A ÚLTIMA SESSÃO
   CLOG: OBSTRUÇÃO
   COLOR SENSORS: SENSORES DE COR
+  CONSOLE: CONSOLE
   Clipboard: "Área de transferência"
   'Completed: {}': 'Concluído: {}'
   CONFIGURATION: CONFIGURAÇÃO
@@ -866,6 +870,7 @@ translations:
   Cancel macro not configured: Macro de cancelar não configurado
   Cancel print: 'Cancelar impressão'
   Cancel sent. The printer finishes its start sequence, then stops before printing.: 'Cancelamento enviado. A impressora conclui a sequência de início e para antes de imprimir.'
+  Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once.: 'Cancelar para de ouvir; o cabeçote termina a volta antes. A parada de emergência o detém na hora.'
   Canceled: Cancelado
   Canceled From: 'Cancelado a partir de'
   Canceling turns the chamber target off so the wait ends, then stops the print.: 'Cancelar desliga o alvo da câmara para que a espera termine e depois para a impressão.'
@@ -957,6 +962,7 @@ translations:
   Check filament: Verificar filamento
   Check for Updates: Verificar Atualizações
   Check Slot: Verificar slot
+  Check its cable and power. Lane actions return once it answers.: "Verifique o cabo e a alimentação. As ações de lane voltam quando ele responder."
   Check slot failed: Falha ao verificar slot
   Check Slots: Verificar
   Check slots failed: Falha ao verificar slots
@@ -1045,6 +1051,7 @@ translations:
   Checking...: Verificando...
   Checking…: Verificando…
   Choose a Different Spool: 'Escolher outro carretel'
+  Choose a lane: 'Escolha uma lane'
   Choose a discovered printer: "Escolha uma impressora encontrada"
   Choose 12-hour or 24-hour time display: Escolha exibição de hora em 12 ou 24 horas
   Choose Filament: Escolher Filamento
@@ -1254,6 +1261,7 @@ translations:
   Connection Request: 'Solicitação de conexão'
   Connection Stability: Estabilidade da Conexão
   Connection failed: Conexão falhou
+  Connection failed (R2 + GitHub): 'Falha na conexão (R2 + GitHub)'
   Connection failed to {}:{}: Falha na conexão com {}:{}
   Connection failed. Check IP/port and try again.: Conexão falhou. Verifique o IP/porta e tente novamente.
   Connection failed. Check credentials.: Conexão falhou. Verifique as credenciais.
@@ -1590,6 +1598,7 @@ translations:
   Do not turn the printer off until the update finishes.: 'Não desligue a impressora até a atualização terminar.'
   Do what the message asks, then try again.: 'Faça o que a mensagem pede e tente novamente.'
   Dock: Encaixar
+  Dock checks and diagnostics: Verificação das docas e diagnóstico
   Dock every toolhead first: 'Coloque todos os cabeçotes na doca primeiro'
   Dock position change too large: 'Mudança da posição da doca grande demais'
   Dock position check failed for {}: 'Falha na verificação da posição da doca de {}'
@@ -1597,6 +1606,7 @@ translations:
   Dock sensors disagree: Sensores de encaixe divergentes
   Dock tool: Encaixar ferramenta
   Docking tool: Encaixando ferramenta
+  Docks, offsets and heater, step by step in INDX's dialogs: Docas, deslocamentos e aquecedor, passo a passo nos diálogos do INDX
   Does clean filament come out of the nozzle?: "Sai filamento limpo do bico?"
   Don't Save: Não Salvar
   Don't ask again: Não perguntar novamente
@@ -2119,6 +2129,7 @@ translations:
   Filament stuck inside the CFS hub: Filamento preso dentro do hub do CFS
   Filament stuck on the nozzle: 'Filamento grudado no bico'
   Filament system found: 'Sistema de filamento encontrado'
+  Filament system not responding: "O sistema de filamento não responde"
   Filament tracking & label printing: Rastreamento de filamento e impressão de etiquetas
   Filament tracking and inventory: Rastreamento e inventário de filamento
   FilamentSensor: Sensor de Filamento
@@ -2252,6 +2263,7 @@ translations:
   No address from the network: Nenhum endereço da rede
   Getting ready...: 'Preparando...'
   Getting worse as it climbs? Stop Tower and judge it.: Piora conforme sobe? Pare a torre e avalie.
+  GitHub response too large: 'Resposta do GitHub grande demais'
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Dê a cada recurso o seu próprio pino e confira a grafia com a configuração de exemplo da placa, e reinicie o Klipper.
   Glass Effects: Efeitos de Vidro
   Global: Global
@@ -2277,6 +2289,7 @@ translations:
   HEPA: 'HEPA'
   HEPA filter: 'Filtro HEPA'
   HEPA filter interval: 'Intervalo do filtro HEPA'
+  HISTORY: HISTÓRICO
   HOST: Host
   HOST ACCESS: 'ACESSO AO HOST'
   HOT: 'QUENTE'
@@ -2519,7 +2532,10 @@ translations:
   IMPORT FROM USB: IMPORTAR DO USB
   INCOMPLETE: "INCOMPLETA"
   INDX dock positions are not calibrated: "As posições das docas do INDX não estão calibradas"
+  INDX gathers its logs and settings for Bondtech support: O INDX reúne os seus registos e definições para o suporte da Bondtech
   INDX macros not recognized: "Macros do INDX não reconhecidas"
+  INDX writes its state to the console: O INDX escreve o seu estado na consola
+  INDX's own guided setup: A configuração guiada do INDX
   INPUTS: ENTRADAS
   IP Address / Hostname: Endereço IP / Hostname
   IP address: 'Endereço IP'
@@ -2988,6 +3004,7 @@ translations:
   MACHINE: MÁQUINA
   MACRO DEVICES: DISPOSITIVOS DE MACRO
   MAIN POWER BUTTON: BOTÃO DE ENERGIA PRINCIPAL
+  MAINTENANCE: MANUTENÇÃO
   MANUAL: MANUAL
   MB RAM: MB RAM
   MCU: MCU
@@ -4263,6 +4280,7 @@ translations:
   Replay Welcome Tour: Repetir Tour de Boas-Vindas
   Replenish ignores color: 'O reabastecimento ignora a cor'
   Replenishing filament...: Reabastecendo filamento...
+  Report INDX status: Comunicar o estado do INDX
   Report saved to crash_report.txt: Relatório salvo em crash_report.txt
   Reprint: Reimprimir
   Reprint Last: Reimprimir última
@@ -4419,6 +4437,7 @@ translations:
   : Execute BLTOUCH_DEBUG COMMAND=reset e verifique se o pino se move livremente e se a fiação está boa. Clones podem precisar de pin_up_touch_mode_reports_triggered definido como False.
   Run Calibration Wizard: 'Executar o assistente de calibração'
   Run Dangerous Macro?: Executar Macro Perigosa?
+  Run INDX setup: Executar a configuração do INDX
   Run Macro: Executar macro
   Run Macro?: Executar Macro?
   Run a Klipper macro when preheating this material: Executar uma macro Klipper ao pré-aquecer este material
@@ -4492,6 +4511,7 @@ translations:
   Save Z-Offset: Salvar Z-Offset
   Save Z-Offset Buttons: 'Botões de salvar Z-Offset'
   Save Z-Offset?: Salvar Z-Offset?
+  Save a support bundle: Guardar um pacote de suporte
   Save all: 'Salvar tudo'
   Save and restart Klipper: Salvar e reiniciar o Klipper
   Save as {} mesh?: "Salvar como malha de {}?"
@@ -4712,6 +4732,7 @@ translations:
   Settings Snapshot: Captura de Configurações
   Settings reset to defaults. Restarting...: Configurações restauradas para os padrões. Reiniciando...
   Settling belts: 'Assentando correias'
+  Settling the belts: 'Assentando as correias'
   Setup: 'Configuração'
   Setup Timelapse: Configurar Timelapse
   Several printers match - choose yours: Várias impressoras correspondem - escolha a sua
@@ -4733,10 +4754,11 @@ translations:
   Show Sections: Mostrar Seções
   Show Touch Points: Mostrar pontos de toque
   Show a confirmation dialog when tapping a macro: Mostrar diálogo de confirmação ao tocar em uma macro
-  Show a shell on this machine under Tools. Anyone at the screen can then run commands on it.: 'Mostra um shell desta máquina em Ferramentas. Qualquer pessoa diante da tela poderá executar comandos nela.'
+  Show a shell on this machine under Console. Anyone at the screen can then run commands on it.: 'Mostra um shell desta máquina em Console. Qualquer pessoa diante da tela poderá executar comandos nela.'
   Show and enter temperatures in Celsius or Fahrenheit: Exibir e inserir temperaturas em Celsius ou Fahrenheit
   Show instead of dimming: Exibir em vez de escurecer
   Show light controls for a light connected to this printer: 'Mostrar os controles de uma luz conectada a esta impressora'
+  Show me: 'Mostrar'
   Show print speed and flow as mm/s and mm³/s instead of percent: "Mostrar velocidade e fluxo em mm/s e mm³/s em vez de porcentagem"
   Show printer icon in navigation bar: Mostrar ícone da impressora na barra de navegação
   Show sliced colors: Mostrar cores fatiadas
@@ -5069,7 +5091,6 @@ translations:
   THEME COLORS: CORES DO TEMA
   THERMAL & AIR: 'TÉRMICO E AR'
   'TOGGLE: {}': 'ALTERNAR: {}'
-  TOOLS: FERRAMENTAS
   TPU: TPU
   Tab: 'Tab'
   Tag Parts: Marcar Componentes
@@ -5564,6 +5585,8 @@ translations:
   The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?: O cabeçote tem filamento, mas nenhum slot AMS o reporta como carregado. Retire-o manualmente antes de imprimir. Iniciar mesmo assim?
   ? The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?
   : O cabeçote tem filamento, mas nenhum slot AMS o reporta como carregado. A impressora pode não conseguir carregar um slot até que ele seja esvaziado. Iniciar mesmo assim?
+  ? The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off.
+  : 'O cabeçote faz home se precisar, gira as correias uma vez e estaciona onde as correias são medidas. Os motores continuam ligados, assim cada correia vibra no seu próprio trecho. Não toque na impressora.'
   The toolhead is already loaded: O cabeçote já está carregado
   The toolhead is not homed, so this would home into the print: 'O cabeçote não fez home, fazer home colidiria com a impressão'
   The toolhead is not loaded: O cabeçote não está carregado
@@ -5790,7 +5813,9 @@ translations:
   'Thumbnail: ': 'Miniatura: '
   Thumbnails: 'Miniaturas'
   Tighten belt A a little, then pluck A again: 'Aperte um pouco a correia A e dedilhe A de novo'
+  Tighten belt A, then pluck A again: 'Aperte a correia A e toque A de novo'
   Tighten belt B a little, then pluck B again: 'Aperte um pouco a correia B e dedilhe B de novo'
+  Tighten belt B, then pluck B again: 'Aperte a correia B e toque B de novo'
   Tighten {0} noticeably: "Apertar {0} visivelmente"
   Tighten {0} one full turn: "Apertar {0} uma volta completa"
   Tighten {0} {1}: 'Apertar {0} {1}'
@@ -5819,6 +5844,7 @@ translations:
   Tip Forming Failed: 'Falha ao formar a ponta'
   Tip shaping configuration: 'Configuração da modelagem da ponta'
   'Tip:': 'Dica:'
+  'Tip: name the belts with Which belt is which? first.': 'Dica: nomeie as correias primeiro em “Qual correia é qual?”.'
   Tips: 'Dicas'
   Tips database format error: Erro de formato do banco de dados de dicas
   Tips database not found: Banco de dados de dicas não encontrado

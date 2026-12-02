@@ -315,7 +315,7 @@ the app binary. A second and third open and close move the heap by under 5 kB.
 | Baked unit art | 70 K | `src/rendering/baked_art.cpp` |
 | Total | 1.37 MB | |
 
-The multi-unit overview (`HELIX_MOCK_AMS=multi`) keeps 0.85 MB the same way: two flattened
+The multi-unit overview (`HELIX_MOCK_AMS=multi`, AFC's Box Turtle and Night Owl) keeps 0.85 MB the same way: two flattened
 unit drawings of 122 K each, four lane fill masks of 30 K, about 56 K of spool canvases, 48
 K of spool renders, and its tree. The unit view frees its largest buffer, the 480 K path
 canvas, on close already, and the overlay backdrop behind both views holds no frame.

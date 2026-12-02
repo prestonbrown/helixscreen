@@ -2,6 +2,7 @@
 
 #include "../test_helpers/scoped_env.h"
 #include "../test_helpers/test_cert.h"
+#include "hv/HttpParser.h"
 #include "hv/hconfig.h"
 #include "system/tls_trust.h"
 
@@ -13,9 +14,11 @@
 #include <arpa/inet.h>
 #include <atomic>
 #include <cerrno>
+#include <chrono>
 #include <fcntl.h>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include <mutex>
 #include <netinet/in.h>
 #include <openssl/pem.h>
@@ -26,6 +29,7 @@
 #include <sys/socket.h>
 #include <thread>
 #include <unistd.h>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -433,11 +437,19 @@ namespace {
 using helix::tls::FailureKind;
 using helix::tls::TransferFailure;
 
+/// What a RawServer does to a connection once its reply is written.
+enum class AfterReply {
+    Close,  ///< close it at once
+    Stall,  ///< keep it open and silent until the server is destroyed
+    EndBody ///< end the stream (FIN, no reset over the unread request) and keep it
+};
+
 /// A loopback TCP server that writes `reply` to each connection as soon as it is
-/// accepted and closes it, without reading or speaking TLS.
+/// accepted, without reading or speaking TLS, then does `after` to it.
 class RawServer {
   public:
-    explicit RawServer(std::string reply) : reply_(std::move(reply)) {
+    explicit RawServer(std::string reply, AfterReply after = AfterReply::Close)
+        : reply_(std::move(reply)), after_(after) {
         fd_ = socket(AF_INET, SOCK_STREAM, 0);
         sockaddr_in addr{};
         addr.sin_family = AF_INET;
@@ -454,13 +466,21 @@ class RawServer {
                     continue;
                 const int c = accept(fd_, nullptr, nullptr);
                 (void)!write(c, reply_.data(), reply_.size());
-                close(c);
+                if (after_ == AfterReply::Close) {
+                    close(c);
+                    continue;
+                }
+                if (after_ == AfterReply::EndBody)
+                    shutdown(c, SHUT_WR);
+                held_.push_back(c);
             }
         });
     }
     ~RawServer() {
         stop_ = true;
         thread_.join();
+        for (const int c : held_)
+            close(c);
         close(fd_);
     }
     std::string url(const std::string& scheme, const std::string& path) const {
@@ -469,6 +489,8 @@ class RawServer {
 
   private:
     std::string reply_;
+    AfterReply after_;
+    std::vector<int> held_; ///< touched only by thread_ until it is joined
     int fd_ = -1;
     int port_ = 0;
     std::atomic<bool> stop_{false};
@@ -642,6 +664,140 @@ TEST_CASE("trusted_download leaves the failure empty on success", "[tls][transfe
     SSL_CTX_free(static_cast<SSL_CTX*>(ctx));
 }
 
+// ============================================================================
+// Body limit: a response body is never held past the request's limit (#2239)
+// ============================================================================
+
+namespace {
+
+constexpr size_t kBodyLimit = 10;
+
+/// A refusal ends the request well inside its 5 s timeout.
+constexpr auto kRefusalBound = std::chrono::seconds(2);
+
+/// trusted_request() of `url` with kBodyLimit, and how long it took.
+HttpResponsePtr limited_get(const std::string& url, TransferFailure& failure,
+                            std::chrono::steady_clock::duration* took = nullptr) {
+    auto req = std::make_shared<HttpRequest>();
+    req->method = HTTP_GET;
+    req->url = url;
+    req->timeout = 5;
+    const auto start = std::chrono::steady_clock::now();
+    auto resp = detail::trusted_request(req, nullptr, &failure, kBodyLimit);
+    if (took)
+        *took = std::chrono::steady_clock::now() - start;
+    return resp;
+}
+
+} // namespace
+
+TEST_CASE("trusted_request refuses a body over its limit", "[tls][transfer_failure][2239]") {
+    // Each server sends the part of a response that passes the limit and then stalls with
+    // the connection open, so only a refusal made at that part ends the request.
+    std::string reply;
+    SECTION("a Content-Length over the limit, before any of its body") {
+        reply = "HTTP/1.1 200 OK\r\nContent-Length: 11\r\n\r\n";
+    }
+    SECTION("a chunk that takes a chunked body past the limit, before its bytes") {
+        reply = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n6\r\n012345\r\n5\r\n";
+    }
+    SECTION("a body with no declared length that grows past the limit") {
+        reply = "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n0123456789A";
+    }
+    RawServer server(reply, AfterReply::Stall);
+    TransferFailure failure;
+    std::chrono::steady_clock::duration took{};
+    CHECK_FALSE(limited_get(server.url("http", "/big"), failure, &took));
+    CHECK(failure.kind == FailureKind::TooLarge);
+    CHECK(failure.http_status == 200);
+    // The refusal stops the transfer rather than waiting out the stall.
+    CHECK(took < kRefusalBound);
+}
+
+TEST_CASE("trusted_request holds a redirect's target to the limit",
+          "[tls][transfer_failure][2239]") {
+    RawServer target("HTTP/1.1 200 OK\r\nContent-Length: 11\r\n\r\n", AfterReply::Stall);
+    RawServer origin("HTTP/1.1 302 Found\r\nLocation: " + target.url("http", "/big") +
+                         "\r\nContent-Length: 0\r\n\r\n",
+                     AfterReply::EndBody);
+    TransferFailure failure;
+    std::chrono::steady_clock::duration took{};
+    CHECK_FALSE(limited_get(origin.url("http", "/moved"), failure, &took));
+    CHECK(failure.kind == FailureKind::TooLarge);
+    CHECK(took < kRefusalBound);
+}
+
+TEST_CASE("trusted_request keeps a body of exactly its limit", "[tls][transfer_failure][2239]") {
+    std::string reply;
+    SECTION("declared by Content-Length") {
+        reply = "HTTP/1.1 200 OK\r\nContent-Length: 10\r\nConnection: close\r\n\r\n0123456789";
+    }
+    SECTION("in chunks") {
+        reply = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n"
+                "6\r\n012345\r\n4\r\n6789\r\n0\r\n\r\n";
+    }
+    SECTION("ended by the connection closing") {
+        reply = "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n0123456789";
+    }
+    RawServer server(reply, AfterReply::EndBody);
+    TransferFailure failure;
+    const auto resp = limited_get(server.url("http", "/exact"), failure);
+    REQUIRE(resp);
+    CHECK(resp->body == "0123456789");
+    CHECK(failure.kind == FailureKind::None);
+    // The limit's callback pointed into the finished call's frame.
+    CHECK_FALSE(resp->http_cb);
+}
+
+// ============================================================================
+// libhv's HTTP parser and hostile sizes (patches/libhv-chunk-size.patch)
+// ============================================================================
+
+TEST_CASE("a chunk size past 31 bits ends the request without a crash", "[tls][libhv]") {
+    // Sizes an int cannot hold with the 1 the parser adds for its reserve: INT_MAX, 2^31,
+    // and a 64-bit size whose low half is 2^31.
+    const std::string size = GENERATE("7fffffff", "80000000", "ffffffff80000000");
+    CAPTURE(size);
+    RawServer server("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n" + size + "\r\n0123");
+    auto req = std::make_shared<HttpRequest>();
+    req->method = HTTP_GET;
+    req->url = server.url("http", "/chunked");
+    req->timeout = 2;
+    TransferFailure failure;
+    const auto resp = detail::trusted_request(req, nullptr, &failure);
+    // The server closes four bytes into the chunk, so at most those four arrive.
+    if (resp) {
+        CHECK(resp->body.size() <= 4);
+    } else {
+        CHECK(failure.kind != FailureKind::None);
+    }
+}
+
+TEST_CASE("libhv reserves no body for a response that streams through http_cb", "[tls][libhv]") {
+    std::string head;
+    SECTION("a chunk size") {
+        head = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n1000000\r\n";
+    }
+    SECTION("a Content-Length") {
+        head = "HTTP/1.1 200 OK\r\nContent-Length: 16777216\r\n\r\n";
+    }
+    std::unique_ptr<HttpParser> parser(HttpParser::New(HTTP_CLIENT, HTTP_V1));
+    REQUIRE(parser);
+    HttpResponse resp;
+    size_t streamed = 0;
+    resp.http_cb = [&streamed](HttpMessage*, http_parser_state state, const char* data,
+                               size_t size) {
+        if (state == HP_BODY && data)
+            streamed += size;
+    };
+    parser->InitResponse(&resp);
+    const std::string wire = head + "0123";
+    CHECK(parser->FeedRecvData(wire.data(), wire.size()) == static_cast<int>(wire.size()));
+    CHECK(streamed == 4);
+    // The body goes to http_cb, so room for the declared 16 MiB is never taken.
+    CHECK(resp.body.capacity() < 4096);
+}
+
 TEST_CASE("classify_send_failure separates the connection stages", "[tls][transfer_failure]") {
     using detail::classify_send_failure;
     using detail::SendTrace;
@@ -683,6 +839,7 @@ TEST_CASE("failure_kind_name gives every kind a fixed token", "[tls][transfer_fa
     CHECK(std::string(failure_kind_name(FailureKind::NoResponse)) == "no_response");
     CHECK(std::string(failure_kind_name(FailureKind::ShortBody)) == "short_body");
     CHECK(std::string(failure_kind_name(FailureKind::EmptyBody)) == "empty_body");
+    CHECK(std::string(failure_kind_name(FailureKind::TooLarge)) == "too_large");
     CHECK(std::string(failure_kind_name(FailureKind::Redirect)) == "redirect");
     CHECK(std::string(failure_kind_name(FailureKind::FileOpen)) == "file_open");
     CHECK(std::string(failure_kind_name(FailureKind::FileWrite)) == "file_write");

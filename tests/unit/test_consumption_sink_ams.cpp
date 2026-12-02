@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/afc_wire.h"
 #include "../test_helpers/ams_state_test_access.h"
 #include "../test_helpers/backend_user_edit.h"
 #include "ams_backend_mock.h"
@@ -283,14 +284,15 @@ TEST_CASE_METHOD(LVGLTestFixture, "AmsState: slots a backend reports after add g
     ams.deinit_subjects();
     ams.init_subjects(false);
 
-    auto m = std::make_unique<helix::AmsBackendMock>(4);
-    helix::AmsBackendMock* mock = m.get();
-    REQUIRE(ams.add_backend(std::move(m)) == 0);
-    REQUIRE(FilamentConsumptionTrackerTestAccess::ams_sink_count() == 4);
+    // AFC reports its lanes in the first status frame, after the backend is added.
+    auto owned = std::make_unique<helix::test::WiredBackend<helix::AmsBackendAfc>>();
+    auto* afc = owned.get();
+    REQUIRE(ams.add_backend(std::move(owned)) == 0);
+    REQUIRE(FilamentConsumptionTrackerTestAccess::ams_sink_count() == 0);
 
-    mock->set_multi_unit_mode(true);
-    const int grown = mock->get_system_info().total_slots;
-    REQUIRE(grown > 4);
+    helix::test::bring_up_afc(*afc, helix::test::afc_rig("multi"));
+    const int grown = afc->get_system_info().total_slots;
+    REQUIRE(grown == 6);
     ams.sync_from_backend();
     CHECK(FilamentConsumptionTrackerTestAccess::ams_sink_count() ==
           static_cast<std::size_t>(grown));

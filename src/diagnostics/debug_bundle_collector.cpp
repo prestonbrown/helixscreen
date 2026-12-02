@@ -767,9 +767,18 @@ bool DebugBundleCollector::is_sensitive_key(const std::string& key) {
     // the bundle's device_id. Matched as the full compound word rather than a
     // bare "serial" so Klipper's `serial: /dev/serial/by-id/...` MCU path,
     // which names the chip and is genuinely diagnostic, survives.
+    //
+    // The lock PIN's record and miss counts are named in full: a bare "pin"
+    // would take every Klipper MCU pin (`step_pin`, `pin: PB3`, BLTouch's
+    // `pin_up_*`), and a bare "hash" the update manager's git hashes.
+    //
+    // A denylist fails open on a secret under a name nobody listed; settings
+    // would be safer as an allowlist of the keys triage reads, with everything
+    // else redacted.
     static const std::vector<std::string> sensitive_patterns = {
-        "token",      "password", "secret",        "key",          "webhook",
-        "credential", "auth",     "serial_number", "serialnumber", "bearer"};
+        "token", "password",      "secret",       "key",    "webhook",  "credential",
+        "auth",  "serial_number", "serialnumber", "bearer", "pin_hash", "pin_misses",
+        "salt",  "psk",           "passphrase",   "ssid"};
 
     // Klipper's `webhooks` object is klippy state and state_message, not a
     // notification URL; webhook URLs are caught by value in sanitize_value().
@@ -825,6 +834,17 @@ std::string DebugBundleCollector::sanitize_value(const std::string& value) {
             gave_up = gave_up || aborted;
         };
 
+        // A password-hash record is its salt and derived key, enough for an
+        // offline guess at what it hashes: `<kdf>$<iterations>$<salt>$<key>`
+        // (the lock PIN's pbkdf2-sha512 record) and the crypt(3) family
+        // (`$6$...`, `$2b$12$...`, `$argon2id$v=19$...`).
+        static const helix::Regex kdf_record_re(
+            R"(\b[a-z0-9][a-z0-9-]*\$\d+\$[0-9a-f]+\$[0-9a-f]+\b)", helix::Regex::ICase);
+        redact(kdf_record_re, "[REDACTED_HASH]");
+        static const helix::Regex crypt_record_re(R"(\$[a-z0-9-]{1,32}\$[^\s"'<>]{4,})",
+                                                  helix::Regex::ICase);
+        redact(crypt_record_re, "[REDACTED_HASH]");
+
         // Redact URL credentials: ://user:pass@ -> ://[REDACTED_CREDENTIALS]@
         static const helix::Regex cred_url_re(R"(://[^@/\s]+:[^@/\s]+@)");
         redact(cred_url_re, "://[REDACTED_CREDENTIALS]@");
@@ -864,10 +884,12 @@ std::string DebugBundleCollector::sanitize_value(const std::string& value) {
         // writes `psk="..."`. A quoted value ends at its unescaped closing
         // quote; a bare one runs to the end of the line or the next `key:` /
         // `key=`. A lone boolean is a setting about a credential
-        // (`enable_api_key = True`), not one.
+        // (`enable_api_key = True`), not one. The lock PIN's record (`pin_hash`) and
+        // a token list (`paired_tokens`) are named as the settings that hold them.
         static const helix::Regex key_value_re(
             R"(((?:\b|[_.-]))"
-            R"((?:password|passwd|passphrase|psk|secret|token|api[_-]?key|apikey|auth|authorization))"
+            R"((?:password|passwd|passphrase|psk|secret|tokens?|api[_-]?key|apikey|auth|)"
+            R"(authorization|pin_hash))"
             R"(["']?\s*[:=]\s*))"
             R"((?!\[REDACTED|[A-Za-z][\w-]*\s+\[REDACTED\]))"
             R"((?!(?:true|false|yes|no|none|null|on|off)\s*(?:$|[,;&])))"
@@ -2936,6 +2958,27 @@ void DebugBundleCollector::set_ui_perf_provider(UiPerfProvider provider) {
     ui_perf_provider() = std::move(provider);
 }
 
+DebugBundleCollector::PreparedBundle DebugBundleCollector::prepare(const BundleOptions& options) {
+    // Read PrinterState and its subjects HERE, on the main thread, and carry the
+    // result into the worker as plain data. Everything after runs on the slow
+    // lane, where touching either is a data race (see PrinterSnapshot). The
+    // collect override is main-thread state too, so it is captured here.
+    PreparedBundle prepared{options, collect_override()};
+    prepared.options.printer = snapshot_printer_state();
+    if (const auto& provider = ui_perf_provider()) {
+        prepared.options.ui_perf_json = provider();
+    }
+    return prepared;
+}
+
+std::vector<uint8_t> DebugBundleCollector::build_compressed(const PreparedBundle& prepared) {
+    spdlog::info("[DebugBundle] Collecting debug bundle...");
+    json bundle = prepared.collect ? prepared.collect(prepared.options) : collect(prepared.options);
+    std::string json_str = helix::json_util::safe_dump(bundle);
+    spdlog::info("[DebugBundle] Compressing {} bytes...", json_str.size());
+    return gzip_compress(json_str);
+}
+
 void DebugBundleCollector::upload_async(const BundleOptions& options, ResultCallback callback) {
     // The upload gate, before any collection or worker submission: a build that
     // may not ship diagnostics must not even assemble a bundle off-device
@@ -2952,36 +2995,23 @@ void DebugBundleCollector::upload_async(const BundleOptions& options, ResultCall
         return;
     }
 
-    // Read PrinterState and its subjects HERE, on the main thread, and carry the
-    // result into the worker as plain data. Everything past submit() runs on the
-    // slow lane, where touching either is a data race (see PrinterSnapshot).
-    BundleOptions opts = options;
-    opts.printer = snapshot_printer_state();
-    if (const auto& provider = ui_perf_provider()) {
-        opts.ui_perf_json = provider();
-    }
+    PreparedBundle prepared = prepare(options);
 
     // Resolve the worker URL on the submitting thread, with the rest of the
     // caller-thread state: the slow lane can execute after the caller's
     // environment has changed, and an env read at execution time would
     // retarget an upload that was already accepted.
     const std::string url = worker_url();
-    const CollectFn collect_fn = collect_override();
 
     // Large compressed upload — route through HttpExecutor::slow() (1-worker lane)
     // to avoid head-of-line blocking REST calls AND to avoid raw std::thread spawn,
     // which crashes with std::terminate on AD5M under thread exhaustion (#837, #724).
-    helix::http::HttpExecutor::slow().submit([opts, callback = std::move(callback), url,
-                                              collect_fn]() {
+    helix::http::HttpExecutor::slow().submit([prepared = std::move(prepared),
+                                              callback = std::move(callback), url]() {
         BundleResult result;
 
         try {
-            spdlog::info("[DebugBundle] Collecting debug bundle...");
-            json bundle = collect_fn ? collect_fn(opts) : collect(opts);
-            std::string json_str = helix::json_util::safe_dump(bundle);
-
-            spdlog::info("[DebugBundle] Compressing {} bytes...", json_str.size());
-            auto compressed = gzip_compress(json_str);
+            const std::vector<uint8_t> compressed = build_compressed(prepared);
 
             if (compressed.empty()) {
                 result.error_message = "Compression failed";
@@ -2990,8 +3020,7 @@ void DebugBundleCollector::upload_async(const BundleOptions& options, ResultCall
                 return;
             }
 
-            spdlog::info("[DebugBundle] Uploading {} bytes (compressed from {})...",
-                         compressed.size(), json_str.size());
+            spdlog::info("[DebugBundle] Uploading {} bytes...", compressed.size());
 
             auto [status, response_body] = helix::ingest::post(
                 url,
