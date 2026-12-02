@@ -594,6 +594,7 @@ translations:
   BLUETOOTH PRINTERS: IMPRESSORAS BLUETOOTH
   BLUETOOTH SCANNERS: LEITORES BLUETOOTH
   Back: Voltar
+  Back to staging. The unit keeps its grip.: 'De volta à preparação. A unidade continua segurando.'
   'Backtrace: {} frames': 'Backtrace: {} quadros'
   Backup Feeder: Alimentador de reserva
   Backup Gate: Gate de reserva
@@ -1699,6 +1700,7 @@ translations:
   Eject Velocity: Velocidade de Ejeção
   Eject failed: Falha ao ejetar
   Eject needs [force_move] enabled in printer config: A ejeção precisa de [force_move] habilitado na configuração da impressora
+  Eject {}: 'Ejetar {}'
   Ejecting: Ejetando
   Electricity: "Eletricidade"
   Electricity is added only when both are set: "A eletricidade só é somada quando ambos estão definidos"
@@ -2803,6 +2805,8 @@ translations:
   : 'O motor da lane {1} gira, mas o sensor de movimento não detecta movimento: um embaraço no carretel, um tubo PTFE dobrado ou um rolete de tração patinando.'
   ? "Lane {1}'s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor."
   : 'O sensor da lane {1} perdeu o filamento durante a alimentação: o carretel está vazio, o filamento quebrou ou nunca passou do sensor.'
+  'Lane: empty': 'Lane: vazia'
+  'Lane: filament': 'Lane: filamento'
   Lanes: Lanes
   Language: Idioma
   Language & Time: Idioma e hora
@@ -2941,6 +2945,7 @@ translations:
   Push filament into the toolhead by hand, then tap Resume.: "Empurre o filamento manualmente para o cabeçote e toque em Retomar."
   Load it in the filament panel, then tap Resume.: 'Carregue-o no painel de filamento e toque em Retomar.'
   Load or unload filament.: Carregue ou descarregue o filamento.
+  Load It Back: 'Carregar de volta'
   Load Profile: 'Carregar perfil'
   Load the head again. If it fails again, unload it, cut the filament end square and load it once more.: 'Carregue o cabeçote novamente. Se falhar de novo, descarregue-o, corte a ponta do filamento reta e carregue mais uma vez.'
   Load the required filaments or start anyway?: Carregar os filamentos necessários ou iniciar mesmo assim?
@@ -3655,6 +3660,7 @@ translations:
   Oscillating... cycle %d/%d: Oscilando... ciclo %d/%d
   Other: Outro
   Other…: 'Outro…'
+  Out past the gears. You pull it out.: 'Além das engrenagens. Você o puxa para fora.'
   Outcome: Resultado
   Output Device: Dispositivo de Saída
   Output Mode: Modo de Saída
@@ -4083,6 +4089,8 @@ translations:
   Pull: "Puxar"
   Pull now: "Puxe agora"
   Pull the filament out of the toolhead by hand, then load again.: Puxe o filamento para fora do cabeçote à mão e carregue novamente.
+  Pull {}'s filament out of the unit now.: 'Puxe agora o filamento de {} para fora da unidade.'
+  Pull {}'s filament out of {} now.: 'Puxe agora o filamento de {} para fora de {}.'
   Pulled: "Puxado"
   ? "Pulling the filament back from the toolhead never cleared the Box's buffer sensor: the filament was not cut through, its tip swelled, or it tangled."
   : 'Puxar o filamento de volta do cabeçote nunca liberou o sensor do buffer da Caixa: o filamento não foi cortado por completo, a ponta inchou ou ele embaraçou.'
@@ -5389,6 +5397,7 @@ translations:
   : 'O host não recebeu nada desta placa por vários segundos: um cabo USB ou CAN solto ou com defeito, a placa perdendo alimentação ou um barramento CAN sem terminação.'
   "The label didn't print: {}": "A etiqueta não foi impressa: {}"
   The lane forgets this spool. The filament itself stays where it is.: 'A lane esquece este carretel. O filamento continua onde está.'
+  The lane is empty and ready for a new spool.: 'A lane está vazia e pronta para um novo carretel.'
   The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.: 'As configurações da lane não foram alteradas e o carretel não foi salvo. Toque em Salvar para salvar o carretel.'
   The lane settings weren't changed.: 'As configurações da lane não foram alteradas.'
   The lane that takes over when this one runs out: 'A lane que assume quando esta acaba'
@@ -5615,6 +5624,7 @@ translations:
   The toolheads' docked and picked-up states do not add up.: 'Os estados na doca e pego dos cabeçotes não batem.'
   The top cover has been disconnected. To ensure print quality, reconnect the top cover before continuing.: 'A cobertura superior foi desligada. Para garantir a qualidade de impressão, volte a ligá-la antes de continuar.'
   The tower stopped with an error. Nothing was changed.: "A torre parou com um erro. Nada foi alterado."
+  The unit has backed it past its gears. Pull the strand straight out of the lane's inlet.: 'A unidade o recuou além das engrenagens. Puxe o filamento em linha reta para fora da entrada da lane.'
   The unit is already running another operation. Wait for it to finish, or reset the CFS if it stays stuck: A unidade já está executando outra operação. Aguarde a conclusão, ou reinicie o CFS se ele continuar travado
   The unit reported a fault with no further detail. Restart the printer if it repeats: A unidade relatou uma falha sem mais detalhes. Reinicie a impressora se repetir
   The unit whose drawing to set: 'A unidade cujo desenho definir'
@@ -6755,6 +6765,8 @@ translations:
   '{} is feeding the current print. Clear it after the print ends.': '{}: alimenta a impressão atual. Remova a bobina após o fim da impressão.'
   '{} is installed but its Endless Spool setting is turned off, so nothing will switch on runout.': '{} está instalado mas sua configuração de carretel infinito está desligada, então nada trocará ao acabar o filamento.'
   '{} is installed, but its Endless Spool setting could not be read - do not count on Endless Spool.': '{} está instalado, mas não foi possível ler sua configuração de carretel infinito - não conte com o carretel infinito.'
+  '{} is out of the unit.': '{} está fora da unidade.'
+  '{} is out of {}.': '{} está fora de {}.'
   '{} is still printing. The print keeps running after you switch.': '{} ainda está imprimindo. A impressão continua depois da troca.'
   '{} is looser': "{} está mais frouxa"
   '{} is not available on this device. Printing original file.': '{} não está disponível neste dispositivo. O arquivo original será impresso.'

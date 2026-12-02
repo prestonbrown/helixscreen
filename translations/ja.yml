@@ -594,6 +594,7 @@ translations:
   BLUETOOTH PRINTERS: Bluetooth プリンター
   BLUETOOTH SCANNERS: Bluetooth スキャナー
   Back: 戻る
+  Back to staging. The unit keeps its grip.: '待機位置に戻します。ユニットが保持したままです。'
   'Backtrace: {} frames': 'バックトレース: {} フレーム'
   Backup Feeder: 予備フィーダー
   Backup Gate: 予備ゲート
@@ -1699,6 +1700,7 @@ translations:
   Eject Velocity: 取り出し速度
   Eject failed: イジェクトに失敗しました
   Eject needs [force_move] enabled in printer config: 取り出しにはプリンター設定で [force_move] を有効にする必要があります
+  Eject {}: '{}を取り出し'
   Ejecting: 排出中
   Electricity: "電気代"
   Electricity is added only when both are set: "両方を設定した場合のみ電気代を加算します"
@@ -2803,6 +2805,8 @@ translations:
   : 'レーン {1} のモーターは回っていますが、モーションセンサーが動きを検出しません: スプールの絡まり、PTFE チューブの折れ、または駆動ローラーの滑りです。'
   ? "Lane {1}'s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor."
   : '送り中にレーン {1} のセンサーがフィラメントを見失いました: スプールが空、フィラメントが切れた、またはセンサーの先まで入っていません。'
+  'Lane: empty': 'レーン: 空'
+  'Lane: filament': 'レーン: フィラメントあり'
   Lanes: レーン
   Language: 言語
   Language & Time: 言語と時刻
@@ -2941,6 +2945,7 @@ translations:
   Push filament into the toolhead by hand, then tap Resume.: "フィラメントを手でツールヘッドに押し込んでから、再開をタップしてください。"
   Load it in the filament panel, then tap Resume.: 'フィラメントパネルでロードしてから、再開をタップしてください。'
   Load or unload filament.: フィラメントを装填または排出します。
+  Load It Back: '再装填'
   Load Profile: 'プロファイルを読み込む'
   Load the head again. If it fails again, unload it, cut the filament end square and load it once more.: 'ヘッドに再度装填してください。再び失敗した場合は、排出してフィラメントの先端をまっすぐに切り、もう一度装填してください。'
   Load the required filaments or start anyway?: 必要なフィラメントを装填しますか？それともこのまま開始しますか？
@@ -3655,6 +3660,7 @@ translations:
   Oscillating... cycle %d/%d: 振動中... サイクル %d/%d
   Other: その他
   Other…: 'その他…'
+  Out past the gears. You pull it out.: 'ギアの先まで戻します。手で引き抜きます。'
   Outcome: 結果
   Output Device: 出力デバイス
   Output Mode: 出力モード
@@ -4083,6 +4089,8 @@ translations:
   Pull: "引く"
   Pull now: "今すぐ引く"
   Pull the filament out of the toolhead by hand, then load again.: ツールヘッドからフィラメントを手で引き抜いてから、もう一度装填してください。
+  Pull {}'s filament out of the unit now.: '{}のフィラメントを今ユニットから引き抜いてください。'
+  Pull {}'s filament out of {} now.: '{}のフィラメントを今{}から引き抜いてください。'
   Pulled: "引き抜き完了"
   ? "Pulling the filament back from the toolhead never cleared the Box's buffer sensor: the filament was not cut through, its tip swelled, or it tangled."
   : 'ツールヘッドからフィラメントを引き戻しても、ボックスのバッファーセンサーが解除されませんでした: フィラメントが切れていない、先端が膨らんだ、または絡まりました。'
@@ -5389,6 +5397,7 @@ translations:
   : 'ホストがこのボードから数秒間応答を受け取りませんでした: USB または CAN ケーブルの緩みや故障、ボードの電源喪失、または終端のない CAN バスです。'
   "The label didn't print: {}": "ラベルを印刷できませんでした: {}"
   The lane forgets this spool. The filament itself stays where it is.: 'レーンはこのスプールの情報を消去します。フィラメント自体はそのままです。'
+  The lane is empty and ready for a new spool.: 'レーンは空で、新しいスプールを入れられます。'
   The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.: 'レーン設定は変更されず、スプールも保存されていません。保存をタップしてスプールを保存してください。'
   The lane settings weren't changed.: 'レーン設定は変更されていません。'
   The lane that takes over when this one runs out: 'このレーンが切れたときに引き継ぐレーン'
@@ -5615,6 +5624,7 @@ translations:
   The toolheads' docked and picked-up states do not add up.: 'ツールヘッドのドック中と装着中の状態が一致しません。'
   The top cover has been disconnected. To ensure print quality, reconnect the top cover before continuing.: 'トップカバーが外れました。印刷品質のため、続行する前にトップカバーを接続してください。'
   The tower stopped with an error. Nothing was changed.: "タワーはエラーで停止しました。何も変更されていません。"
+  The unit has backed it past its gears. Pull the strand straight out of the lane's inlet.: 'ユニットがギアの先まで戻しました。フィラメントをレーンの入口からまっすぐ引き抜いてください。'
   The unit is already running another operation. Wait for it to finish, or reset the CFS if it stays stuck: ユニットは既に別の処理を実行中です。完了を待つか、固まったままの場合は CFS をリセットしてください
   The unit reported a fault with no further detail. Restart the printer if it repeats: ユニットが詳細不明の障害を報告しました。繰り返す場合はプリンターを再起動してください
   The unit whose drawing to set: '図を設定するユニット'
@@ -6755,6 +6765,8 @@ translations:
   '{} is feeding the current print. Clear it after the print ends.': '{} は現在の印刷に給紙中です。印刷終了後にクリアしてください。'
   '{} is installed but its Endless Spool setting is turned off, so nothing will switch on runout.': '{} はインストールされていますが、エンドレススプールの設定がオフになっているため、フィラメント切れになっても何も切り替わりません。'
   '{} is installed, but its Endless Spool setting could not be read - do not count on Endless Spool.': '{} はインストールされていますが、エンドレススプールの設定を読み取れませんでした - エンドレススプールを当てにしないでください。'
+  '{} is out of the unit.': '{}はユニットから取り出されました。'
+  '{} is out of {}.': '{}は{}から取り出されました。'
   '{} is still printing. The print keeps running after you switch.': '{}は印刷中です。切り替えても印刷は続行されます。'
   '{} is looser': "{}の方が緩い"
   '{} is not available on this device. Printing original file.': 'このデバイスでは {} を利用できません。元のファイルを印刷します。'

@@ -646,6 +646,7 @@ translations:
   BLUETOOTH PRINTERS: BLUETOOTH-ПРИНТЕРЫ
   BLUETOOTH SCANNERS: BLUETOOTH-СКАНЕРЫ
   Back: Назад
+  Back to staging. The unit keeps its grip.: 'Назад в позицию ожидания. Узел продолжает его держать.'
   'Backtrace: {} frames':
     one: 'Трассировка: {} кадр'
     few: 'Трассировка: {} кадра'
@@ -1759,6 +1760,7 @@ translations:
   Eject Velocity: Скорость извлечения
   Eject failed: Ошибка извлечения
   Eject needs [force_move] enabled in printer config: Для извлечения нужно включить [force_move] в конфигурации принтера
+  Eject {}: 'Извлечь {}'
   Ejecting: Извлечение
   Electricity: "Электричество"
   Electricity is added only when both are set: "Электричество учитывается, только если заданы оба значения"
@@ -2867,6 +2869,8 @@ translations:
   : 'Мотор канала {1} вращается, но его датчик движения не видит движения: филамент запутался на катушке, трубка PTFE пережата или проскальзывает приводной ролик.'
   ? "Lane {1}'s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor."
   : 'Датчик канала {1} потерял филамент при подаче: катушка пуста, филамент оборвался или не прошёл дальше датчика.'
+  'Lane: empty': 'Канал: пусто'
+  'Lane: filament': 'Канал: филамент'
   Lanes: Каналы
   Language: Язык
   Language & Time: Язык и время
@@ -3005,6 +3009,7 @@ translations:
   Push filament into the toolhead by hand, then tap Resume.: "Вставьте филамент в печатающую головку вручную, затем нажмите «Продолжить»."
   Load it in the filament panel, then tap Resume.: 'Загрузите его на панели филамента, затем нажмите «Продолжить».'
   Load or unload filament.: Загружайте или выгружайте филамент.
+  Load It Back: 'Загрузить обратно'
   Load Profile: 'Загрузить профиль'
   Load the head again. If it fails again, unload it, cut the filament end square and load it once more.: 'Снова загрузите головку. Если снова не удастся, выгрузите её, ровно обрежьте конец филамента и загрузите ещё раз.'
   Load the required filaments or start anyway?: Загрузить нужные филаменты или начать без них?
@@ -3719,6 +3724,7 @@ translations:
   Oscillating... cycle %d/%d: Осцилляция... цикл %d/%d
   Other: Другое
   Other…: 'Другое…'
+  Out past the gears. You pull it out.: 'За шестерни. Вы вытягиваете его руками.'
   Outcome: Результат
   Output Device: Устройство вывода
   Output Mode: Режим вывода
@@ -4163,6 +4169,8 @@ translations:
   Pull: "Вытянуть"
   Pull now: "Тяните сейчас"
   Pull the filament out of the toolhead by hand, then load again.: Вручную вытяните филамент из печатающей головки, затем загрузите снова.
+  Pull {}'s filament out of the unit now.: 'Вытяните филамент канала {} из узла сейчас.'
+  Pull {}'s filament out of {} now.: 'Вытяните филамент канала {} из {} сейчас.'
   Pulled: "Вытянуто"
   ? "Pulling the filament back from the toolhead never cleared the Box's buffer sensor: the filament was not cut through, its tip swelled, or it tangled."
   : 'Обратная протяжка филамента из печатающей головки так и не освободила датчик буфера Бокса: филамент не обрезан до конца, его кончик разбух или он запутался.'
@@ -5477,6 +5485,7 @@ translations:
   : 'Хост несколько секунд не получал ответа от этой платы: ослаблен или неисправен кабель USB или CAN, плата потеряла питание или у шины CAN нет терминатора.'
   "The label didn't print: {}": "Этикетка не напечатана: {}"
   The lane forgets this spool. The filament itself stays where it is.: 'Канал забудет эту катушку. Сам филамент останется на месте.'
+  The lane is empty and ready for a new spool.: 'Канал пуст и готов к новой катушке.'
   The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.: 'Настройки канала не изменены, и катушка не сохранена. Нажмите «Сохранить», чтобы сохранить катушку.'
   The lane settings weren't changed.: 'Настройки канала не изменены.'
   The lane that takes over when this one runs out: 'Канал, который продолжит, когда этот закончится'
@@ -5703,6 +5712,7 @@ translations:
   The toolheads' docked and picked-up states do not add up.: 'Состояния «в доке» и «на каретке» печатающих головок не сходятся.'
   The top cover has been disconnected. To ensure print quality, reconnect the top cover before continuing.: 'Верхняя крышка отключена. Для качества печати подключите её, прежде чем продолжить.'
   The tower stopped with an error. Nothing was changed.: "Башня остановилась с ошибкой. Ничего не изменено."
+  The unit has backed it past its gears. Pull the strand straight out of the lane's inlet.: 'Узел отвёл его за свои шестерни. Вытяните филамент прямо из входа канала.'
   The unit is already running another operation. Wait for it to finish, or reset the CFS if it stays stuck: Блок уже выполняет другую операцию. Дождитесь её завершения или сбросьте CFS, если он завис
   The unit reported a fault with no further detail. Restart the printer if it repeats: Блок сообщил о неисправности без подробностей. Если повторится, перезапустите принтер
   The unit whose drawing to set: 'Узел, для которого выбирается рисунок'
@@ -6855,6 +6865,8 @@ translations:
   '{} is feeding the current print. Clear it after the print ends.': '{}: подаёт филамент для текущей печати. Удалите катушку после завершения печати.'
   '{} is installed but its Endless Spool setting is turned off, so nothing will switch on runout.': '{} установлен, но его настройка бесконечной катушки выключена, поэтому при обрыве ничего не переключится.'
   '{} is installed, but its Endless Spool setting could not be read - do not count on Endless Spool.': '{} установлен, но прочитать его настройку бесконечной катушки не удалось - не рассчитывайте на бесконечную катушку.'
+  '{} is out of the unit.': '{} извлечён из узла.'
+  '{} is out of {}.': '{} извлечён из {}.'
   '{} is still printing. The print keeps running after you switch.': '{} ещё печатает. Печать продолжится после переключения.'
   '{} is looser': "{} слабее"
   '{} is not available on this device. Printing original file.': '{} недоступно на этом устройстве. Будет напечатан исходный файл.'

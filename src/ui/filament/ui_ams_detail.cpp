@@ -1692,6 +1692,24 @@ bool clear_slot_spool(int slot) {
     return error.success() || error.partially_applied;
 }
 
+bool ams_eject_lane(AmsBackend& backend, int slot, lv_obj_t* path_canvas, bool full) {
+    // Flip the canvas before the call: a backend that dispatches asynchronously
+    // animates while in flight, and the error arm below undoes it for the
+    // refusals that return synchronously.
+    if (path_canvas) {
+        ui_filament_path_canvas_set_eject_mode(path_canvas, true);
+    }
+    AmsError error = full ? backend.eject_lane_full(slot) : backend.eject_lane(slot);
+    if (error.result != AmsResult::SUCCESS) {
+        notify_ams_error(error, lv_tr("Eject failed"));
+        if (path_canvas) {
+            ui_filament_path_canvas_set_eject_mode(path_canvas, false);
+        }
+        return false;
+    }
+    return true;
+}
+
 bool ams_dispatch_backend_action(AmsContextMenu::MenuAction action, int slot,
                                  lv_obj_t* path_canvas) {
     using MenuAction = AmsContextMenu::MenuAction;
@@ -1727,22 +1745,9 @@ bool ams_dispatch_backend_action(AmsContextMenu::MenuAction action, int slot,
     }
 
     switch (action) {
-    case MenuAction::EJECT: {
-        // Flip the canvas before the call: a backend that dispatches
-        // asynchronously animates while in flight, and the error arm below
-        // undoes it for the refusals that return synchronously.
-        if (path_canvas) {
-            ui_filament_path_canvas_set_eject_mode(path_canvas, true);
-        }
-        AmsError error = backend->eject_lane(slot);
-        if (error.result != AmsResult::SUCCESS) {
-            notify_ams_error(error, lv_tr("Eject failed"));
-            if (path_canvas) {
-                ui_filament_path_canvas_set_eject_mode(path_canvas, false);
-            }
-        }
+    case MenuAction::EJECT:
+        (void)ams_eject_lane(*backend, slot, path_canvas, /*full=*/false);
         break;
-    }
 
     case MenuAction::RECOVER_POSITION: {
         ILaneRecovery* const recovery = backend->as<ILaneRecovery>();

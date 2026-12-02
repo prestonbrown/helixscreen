@@ -594,6 +594,7 @@ translations:
   BLUETOOTH PRINTERS: 蓝牙打印机
   BLUETOOTH SCANNERS: 蓝牙扫描器
   Back: 返回
+  Back to staging. The unit keeps its grip.: '退回待料位置。单元仍夹持耗材。'
   'Backtrace: {} frames': '回溯: {} 帧'
   Backup Feeder: 备用送料器
   Backup Gate: 备用通道
@@ -1699,6 +1700,7 @@ translations:
   Eject Velocity: 弹出速度
   Eject failed: 弹出失败
   Eject needs [force_move] enabled in printer config: 弹出需要在打印机配置中启用 [force_move]
+  Eject {}: '弹出{}'
   Ejecting: 弹出中
   Electricity: "电费"
   Electricity is added only when both are set: "仅在两项都设置时才计入电费"
@@ -2803,6 +2805,8 @@ translations:
   : 耗材通道 {1} 的电机在转动，但运动传感器检测不到移动：料盘缠绕、PTFE 管弯折，或驱动轮打滑。
   ? "Lane {1}'s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor."
   : 耗材通道 {1} 的传感器在送料时失去了耗材：料盘已空、耗材断裂，或耗材从未越过传感器。
+  'Lane: empty': '耗材通道：空'
+  'Lane: filament': '耗材通道：有耗材'
   Lanes: 耗材通道
   Language: 语言
   Language & Time: 语言与时间
@@ -2941,6 +2945,7 @@ translations:
   Push filament into the toolhead by hand, then tap Resume.: "请用手将耗材推入工具头，然后点按恢复。"
   Load it in the filament panel, then tap Resume.: '请在耗材面板中装载，然后点按恢复。'
   Load or unload filament.: 装载或卸载耗材。
+  Load It Back: '重新加载'
   Load Profile: '加载配置'
   Load the head again. If it fails again, unload it, cut the filament end square and load it once more.: '请重新装载该工具头。如再次失败，请卸载，将耗材端部剪平后再装载一次。'
   Load the required filaments or start anyway?: 加载所需耗材还是直接开始？
@@ -3655,6 +3660,7 @@ translations:
   Oscillating... cycle %d/%d: 振荡中... 循环 %d/%d
   Other: 其他
   Other…: '其他…'
+  Out past the gears. You pull it out.: '退过齿轮后，由你手动拉出。'
   Outcome: 结果
   Output Device: 输出设备
   Output Mode: 输出模式
@@ -4083,6 +4089,8 @@ translations:
   Pull: "拉出"
   Pull now: "立即拉出"
   Pull the filament out of the toolhead by hand, then load again.: 请手动将耗材从工具头中拉出，然后重新加载。
+  Pull {}'s filament out of the unit now.: '请立即将{}的耗材从单元中拉出。'
+  Pull {}'s filament out of {} now.: '请立即将{}的耗材从{}中拉出。'
   Pulled: "已拉出"
   ? "Pulling the filament back from the toolhead never cleared the Box's buffer sensor: the filament was not cut through, its tip swelled, or it tangled."
   : 从工具头回抽耗材时始终未让料盒的缓冲器传感器复位：耗材未被切断、料头膨胀，或耗材缠绕。
@@ -5389,6 +5397,7 @@ translations:
   : 主机已有数秒未收到此主板的任何消息：USB 或 CAN 线缆松动或损坏、主板断电，或 CAN 总线缺少终端电阻。
   "The label didn't print: {}": "标签未打印：{}"
   The lane forgets this spool. The filament itself stays where it is.: '耗材通道将忘记此料盘。耗材本身保持原位。'
+  The lane is empty and ready for a new spool.: '耗材通道已空，可放入新料盘。'
   The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.: '耗材通道设置未更改，料盘也未保存。请点击保存以保存料盘。'
   The lane settings weren't changed.: '耗材通道设置未更改。'
   The lane that takes over when this one runs out: '此耗材通道用尽时接替的耗材通道'
@@ -5615,6 +5624,7 @@ translations:
   The toolheads' docked and picked-up states do not add up.: '工具头的停靠与装上状态不一致。'
   The top cover has been disconnected. To ensure print quality, reconnect the top cover before continuing.: '检测到顶盖已断开连接。为确保打印质量，请连接顶盖后再继续使用。'
   The tower stopped with an error. Nothing was changed.: "测试塔因错误而停止。未做任何更改。"
+  The unit has backed it past its gears. Pull the strand straight out of the lane's inlet.: '单元已将耗材退过其齿轮。请将耗材从耗材通道入口笔直拉出。'
   The unit is already running another operation. Wait for it to finish, or reset the CFS if it stays stuck: 该单元正在执行其他操作。请等待其完成；若持续卡住，请重置 CFS
   The unit reported a fault with no further detail. Restart the printer if it repeats: 该单元报告了故障但无更多信息。若反复出现，请重启打印机
   The unit whose drawing to set: '要设置图示的单元'
@@ -6755,6 +6765,8 @@ translations:
   '{} is feeding the current print. Clear it after the print ends.': '{} 正在为当前打印供料。请在打印结束后清除。'
   '{} is installed but its Endless Spool setting is turned off, so nothing will switch on runout.': '{} 已安装，但其无限料盘设置已关闭，因此耗材用尽时不会切换。'
   '{} is installed, but its Endless Spool setting could not be read - do not count on Endless Spool.': '{} 已安装，但无法读取其无限料盘设置 - 请勿指望无限料盘。'
+  '{} is out of the unit.': '{}已退出单元。'
+  '{} is out of {}.': '{}已退出{}。'
   '{} is still printing. The print keeps running after you switch.': '{} 仍在打印。切换后打印会继续进行。'
   '{} is looser': "{} 更松"
   '{} is not available on this device. Printing original file.': '此设备不支持{}。将打印原始文件。'

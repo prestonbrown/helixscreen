@@ -606,6 +606,7 @@ translations:
   BLUETOOTH PRINTERS: IMPRIMANTES BLUETOOTH
   BLUETOOTH SCANNERS: SCANNERS BLUETOOTH
   Back: Retour
+  Back to staging. The unit keeps its grip.: 'Retour en attente. L''unité le garde en prise.'
   'Backtrace: {} frames': 'Trace : {} frames'
   Backup Feeder: Alimentateur de secours
   Backup Gate: Gate de secours
@@ -1711,6 +1712,7 @@ translations:
   Eject Velocity: Vitesse d'éjection
   Eject failed: Échec de l'éjection
   Eject needs [force_move] enabled in printer config: L'éjection nécessite l'activation de [force_move] dans la configuration de l'imprimante
+  Eject {}: 'Éjecter {}'
   Ejecting: Éjection
   Electricity: "Électricité"
   Electricity is added only when both are set: "L'électricité n'est ajoutée que lorsque les deux sont définis"
@@ -2815,6 +2817,8 @@ translations:
   : "Le moteur de la voie {1} tourne mais son capteur de mouvement ne détecte aucun mouvement : un nœud sur la bobine, un tube PTFE plié, ou un galet d'entraînement qui patine."
   ? "Lane {1}'s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor."
   : "Le capteur de la voie {1} a perdu le filament pendant l'alimentation : la bobine est vide, le filament s'est cassé, ou il n'a jamais dépassé le capteur."
+  'Lane: empty': 'Voie : vide'
+  'Lane: filament': 'Voie : filament'
   Lanes: Voies
   Language: Langue
   Language & Time: Langue et heure
@@ -2953,6 +2957,7 @@ translations:
   Push filament into the toolhead by hand, then tap Resume.: "Poussez le filament à la main dans la tête d'outil, puis touchez Reprendre."
   Load it in the filament panel, then tap Resume.: 'Chargez-le dans le panneau filament, puis touchez Reprendre.'
   Load or unload filament.: Chargez ou déchargez du filament.
+  Load It Back: 'Recharger'
   Load Profile: 'Charger un profil'
   Load the head again. If it fails again, unload it, cut the filament end square and load it once more.: 'Rechargez la tête. En cas de nouvel échec, déchargez-la, coupez l''extrémité du filament bien droite et rechargez-la encore.'
   Load the required filaments or start anyway?: Charger les filaments requis ou démarrer quand même ?
@@ -3667,6 +3672,7 @@ translations:
   Oscillating... cycle %d/%d: Oscillation... cycle %d/%d
   Other: Autre
   Other…: 'Autre…'
+  Out past the gears. You pull it out.: 'Au-delà des engrenages. Vous le retirez.'
   Outcome: Résultat
   Output Device: Périphérique de sortie
   Output Mode: Mode de sortie
@@ -4095,6 +4101,8 @@ translations:
   Pull: "Tirer"
   Pull now: "Tirez maintenant"
   Pull the filament out of the toolhead by hand, then load again.: Retirez le filament de la tête d'outil à la main, puis relancez le chargement.
+  Pull {}'s filament out of the unit now.: 'Retirez maintenant le filament de {} de l''unité.'
+  Pull {}'s filament out of {} now.: 'Retirez maintenant le filament de {} de {}.'
   Pulled: "Tiré"
   ? "Pulling the filament back from the toolhead never cleared the Box's buffer sensor: the filament was not cut through, its tip swelled, or it tangled."
   : "Le retrait du filament depuis la tête d'outil n'a jamais libéré le capteur du tampon de la Box : le filament n'a pas été coupé net, sa pointe a gonflé, ou il s'est emmêlé."
@@ -5401,6 +5409,7 @@ translations:
   : "L'hôte n'a rien reçu de cette carte pendant plusieurs secondes : un câble USB ou CAN desserré ou défaillant, une perte d'alimentation de la carte, ou un bus CAN sans terminaison."
   "The label didn't print: {}": "L'étiquette ne s'est pas imprimée : {}"
   The lane forgets this spool. The filament itself stays where it is.: 'La voie oublie cette bobine. Le filament lui-même reste en place.'
+  The lane is empty and ready for a new spool.: 'La voie est vide et prête pour une nouvelle bobine.'
   The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.: 'Les paramètres de la voie n''ont pas été modifiés et la bobine n''a pas été enregistrée. Appuyez sur Enregistrer pour enregistrer la bobine.'
   The lane settings weren't changed.: 'Les paramètres de la voie n''ont pas été modifiés.'
   The lane that takes over when this one runs out: 'La voie qui prend le relais quand celle-ci est vide'
@@ -5627,6 +5636,7 @@ translations:
   The toolheads' docked and picked-up states do not add up.: 'Les états rangé et pris des têtes d''outil sont incohérents.'
   The top cover has been disconnected. To ensure print quality, reconnect the top cover before continuing.: 'Le capot supérieur a été débranché. Pour garantir la qualité d''impression, rebranchez-le avant de continuer.'
   The tower stopped with an error. Nothing was changed.: "La tour s'est arrêtée sur une erreur. Rien n'a été modifié."
+  The unit has backed it past its gears. Pull the strand straight out of the lane's inlet.: 'L''unité l''a reculé au-delà de ses engrenages. Tirez le brin tout droit hors de l''entrée de la voie.'
   The unit is already running another operation. Wait for it to finish, or reset the CFS if it stays stuck: L'unité exécute déjà une autre opération. Attendez la fin, ou réinitialisez le CFS s'il reste bloqué
   The unit reported a fault with no further detail. Restart the printer if it repeats: L'unité a signalé une panne sans plus de détails. Redémarrez l'imprimante si cela se reproduit
   The unit whose drawing to set: 'L''unité dont choisir le dessin'
@@ -6767,6 +6777,8 @@ translations:
   '{} is feeding the current print. Clear it after the print ends.': '{} : alimente l''impression en cours. Effacez la bobine une fois l''impression terminée.'
   '{} is installed but its Endless Spool setting is turned off, so nothing will switch on runout.': '{} est installé mais son réglage de bobine infinie est désactivé, rien ne changera donc en fin de filament.'
   '{} is installed, but its Endless Spool setting could not be read - do not count on Endless Spool.': "{} est installé, mais son réglage de bobine infinie n'a pas pu être lu - ne comptez pas sur la bobine infinie."
+  '{} is out of the unit.': '{} est sorti de l''unité.'
+  '{} is out of {}.': '{} est sorti de {}.'
   '{} is still printing. The print keeps running after you switch.': '{} imprime encore. L''impression continue après le changement.'
   '{} is looser': "{} est plus lâche"
   '{} is not available on this device. Printing original file.': '{} n''est pas disponible sur cet appareil. Impression du fichier original.'

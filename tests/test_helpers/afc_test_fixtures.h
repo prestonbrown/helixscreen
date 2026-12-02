@@ -419,8 +419,8 @@ class AmsBackendAfcTestHelper : public AmsBackendAfc {
     bool defer_lane_unload_complete = false;
     int pending_unload_completions = 0;
 
-    void dispatch_lane_unload(const std::string& lane_name) override {
-        captured_gcodes.push_back("LANE_UNLOAD LANE=" + lane_name);
+    void dispatch_lane_unload(const std::string& lane_name, bool full) override {
+        captured_gcodes.push_back(lane_unload_gcode(lane_name, full));
         if (defer_lane_unload_complete) {
             ++pending_unload_completions;
         } else {
@@ -439,7 +439,7 @@ class AmsBackendAfcTestHelper : public AmsBackendAfc {
     // eject_queue_mutex_ the same way production code does.
     void test_queue_pending_eject(const std::string& lane_name) {
         std::lock_guard<std::mutex> lock(AfcTestAccess::eject_queue_mutex(*this));
-        AfcTestAccess::pending_eject_lanes(*this).push_back(lane_name);
+        AfcTestAccess::pending_eject_lanes(*this).push_back({lane_name, false});
     }
 
     int test_pending_eject_count() {

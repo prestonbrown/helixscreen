@@ -594,6 +594,7 @@ translations:
   BLUETOOTH PRINTERS: BLUETOOTH-DRUCKER
   BLUETOOTH SCANNERS: BLUETOOTH-SCANNER
   Back: Zurück
+  Back to staging. The unit keeps its grip.: 'Zurück in die Bereitstellung. Die Einheit hält es weiter.'
   'Backtrace: {} frames': 'Backtrace: {} Frames'
   Backup Feeder: Ersatz-Zuführung
   Backup Gate: Ersatz-Gate
@@ -1699,6 +1700,7 @@ translations:
   Eject Velocity: Auswurfgeschwindigkeit
   Eject failed: Auswerfen fehlgeschlagen
   Eject needs [force_move] enabled in printer config: Auswerfen erfordert [force_move] aktiviert in der Druckerkonfiguration
+  Eject {}: '{} auswerfen'
   Ejecting: Auswerfen
   Electricity: "Strom"
   Electricity is added only when both are set: "Strom wird nur berechnet, wenn beides eingestellt ist"
@@ -2803,6 +2805,8 @@ translations:
   : 'Der Motor von Spur {1} dreht sich, aber ihr Bewegungssensor erkennt keine Bewegung: Verheddern auf der Spule, ein geknickter PTFE-Schlauch oder eine durchrutschende Antriebsrolle.'
   ? "Lane {1}'s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor."
   : 'Der Sensor von Spur {1} hat beim Zuführen das Filament verloren: Die Spule ist leer, das Filament ist gerissen oder es wurde nie am Sensor vorbei eingeführt.'
+  'Lane: empty': 'Spur: leer'
+  'Lane: filament': 'Spur: Filament'
   Lanes: Spuren
   Language: Sprache
   Language & Time: Sprache & Zeit
@@ -2941,6 +2945,7 @@ translations:
   Push filament into the toolhead by hand, then tap Resume.: "Schieben Sie das Filament von Hand in den Werkzeugkopf und tippen Sie dann auf Fortsetzen."
   Load it in the filament panel, then tap Resume.: 'Laden Sie es im Filament-Panel und tippen Sie dann auf Fortsetzen.'
   Load or unload filament.: Filament laden oder entladen.
+  Load It Back: 'Wieder laden'
   Load Profile: 'Profil laden'
   Load the head again. If it fails again, unload it, cut the filament end square and load it once more.: 'Kopf erneut laden. Schlägt es wieder fehl, entladen, das Filamentende gerade abschneiden und noch einmal laden.'
   Load the required filaments or start anyway?: Benötigte Filamente laden oder trotzdem starten?
@@ -3655,6 +3660,7 @@ translations:
   Oscillating... cycle %d/%d: Oszilliert... Zyklus %d/%d
   Other: Andere
   Other…: 'Andere…'
+  Out past the gears. You pull it out.: 'Hinter die Zahnräder zurück. Du ziehst es heraus.'
   Outcome: Ergebnis
   Output Device: Ausgabegerät
   Output Mode: Ausgabemodus
@@ -4083,6 +4089,8 @@ translations:
   Pull: "Ziehen"
   Pull now: "Jetzt ziehen"
   Pull the filament out of the toolhead by hand, then load again.: Filament von Hand aus dem Werkzeugkopf ziehen, dann erneut laden.
+  Pull {}'s filament out of the unit now.: 'Ziehe das Filament von {} jetzt aus der Einheit.'
+  Pull {}'s filament out of {} now.: 'Ziehe das Filament von {} jetzt aus {}.'
   Pulled: "Gezogen"
   ? "Pulling the filament back from the toolhead never cleared the Box's buffer sensor: the filament was not cut through, its tip swelled, or it tangled."
   : 'Beim Zurückziehen des Filaments aus dem Werkzeugkopf wurde der Puffersensor der Box nie frei: Das Filament wurde nicht ganz durchgeschnitten, seine Spitze ist aufgequollen oder es hat sich verheddert.'
@@ -5389,6 +5397,7 @@ translations:
   : 'Der Host hat mehrere Sekunden lang nichts von dieser Platine gehört: ein lockeres oder defektes USB- oder CAN-Kabel, eine Platine ohne Strom oder ein CAN-Bus ohne Terminierung.'
   "The label didn't print: {}": "Das Etikett wurde nicht gedruckt: {}"
   The lane forgets this spool. The filament itself stays where it is.: 'Die Spur vergisst diese Spule. Das Filament selbst bleibt, wo es ist.'
+  The lane is empty and ready for a new spool.: 'Die Spur ist leer und bereit für eine neue Spule.'
   The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.: 'Die Spur-Einstellungen wurden nicht geändert, und die Spule wurde nicht gespeichert. Tippe auf Speichern, um die Spule zu speichern.'
   The lane settings weren't changed.: 'Die Spur-Einstellungen wurden nicht geändert.'
   The lane that takes over when this one runs out: 'Die Spur, die übernimmt, wenn diese ausläuft'
@@ -5615,6 +5624,7 @@ translations:
   The toolheads' docked and picked-up states do not add up.: 'Die Angedockt- und Aufgenommen-Zustände der Werkzeugköpfe passen nicht zusammen.'
   The top cover has been disconnected. To ensure print quality, reconnect the top cover before continuing.: 'Die obere Abdeckung wurde getrennt. Schließe sie für eine gute Druckqualität wieder an, bevor du fortfährst.'
   The tower stopped with an error. Nothing was changed.: "Der Turm wurde mit einem Fehler beendet. Es wurde nichts geändert."
+  The unit has backed it past its gears. Pull the strand straight out of the lane's inlet.: 'Die Einheit hat es hinter ihre Zahnräder zurückgefahren. Ziehe den Strang gerade aus dem Einlass der Spur.'
   The unit is already running another operation. Wait for it to finish, or reset the CFS if it stays stuck: Die Einheit führt bereits einen anderen Vorgang aus. Abwarten, bis er beendet ist, oder das CFS zurücksetzen, falls es hängen bleibt
   The unit reported a fault with no further detail. Restart the printer if it repeats: Die Einheit hat einen Fehler ohne nähere Angaben gemeldet. Bei Wiederholung den Drucker neu starten
   The unit whose drawing to set: 'Die Einheit, deren Zeichnung festgelegt wird'
@@ -6755,6 +6765,8 @@ translations:
   '{} is feeding the current print. Clear it after the print ends.': '{}: versorgt den laufenden Druck. Erst nach Druckende löschen.'
   '{} is installed but its Endless Spool setting is turned off, so nothing will switch on runout.': '{} ist installiert, aber die Endlosspulen-Einstellung ist ausgeschaltet, daher wird bei Filamentende nichts gewechselt.'
   '{} is installed, but its Endless Spool setting could not be read - do not count on Endless Spool.': '{} ist installiert, aber die Endlosspulen-Einstellung konnte nicht gelesen werden - verlasse dich nicht auf die Endlosspule.'
+  '{} is out of the unit.': '{} ist aus der Einheit heraus.'
+  '{} is out of {}.': '{} ist aus {} heraus.'
   '{} is still printing. The print keeps running after you switch.': '{} druckt noch. Der Druck läuft nach dem Wechsel weiter.'
   '{} is looser': "{} ist lockerer"
   '{} is not available on this device. Printing original file.': '{} ist auf diesem Gerät nicht verfügbar. Die Originaldatei wird gedruckt.'

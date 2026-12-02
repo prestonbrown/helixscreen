@@ -597,6 +597,7 @@ translations:
   BLUETOOTH PRINTERS: BLUETOOTH PRINTERS
   BLUETOOTH SCANNERS: BLUETOOTH SCANNERS
   Back: Back
+  Back to staging. The unit keeps its grip.: Back to staging. The unit keeps its grip.
   'Backtrace: {} frames': 'Backtrace: {} frames'
   Backup Feeder: Backup Feeder
   Backup Gate: Backup Gate
@@ -1692,6 +1693,7 @@ translations:
   Eject Velocity: Eject Velocity
   Eject failed: Eject failed
   Eject needs [force_move] enabled in printer config: Eject needs [force_move] enabled in printer config
+  Eject {}: Eject {}
   Ejecting: Ejecting
   Electricity: Electricity
   Electricity is added only when both are set: Electricity is added only when both are set
@@ -2788,6 +2790,8 @@ translations:
   : "Lane {1}'s motor turns but its motion sensor sees no movement: a tangle on the spool, a kinked PTFE tube, or a slipping drive roller."
   ? "Lane {1}'s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor."
   : "Lane {1}'s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor."
+  'Lane: empty': 'Lane: empty'
+  'Lane: filament': 'Lane: filament'
   Lanes: Lanes
   Language: Language
   Language & Time: Language & Time
@@ -2916,6 +2920,7 @@ translations:
   Push filament into the toolhead by hand, then tap Resume.: Push filament into the toolhead by hand, then tap Resume.
   Load it in the filament panel, then tap Resume.: Load it in the filament panel, then tap Resume.
   Load or unload filament.: Load or unload filament.
+  Load It Back: Load It Back
   Load Profile: Load Profile
   Load the head again. If it fails again, unload it, cut the filament end square and load it once more.: Load the head again. If it fails again, unload it, cut the filament end square and load it once more.
   Load the required filaments or start anyway?: Load the required filaments or start anyway?
@@ -3629,6 +3634,7 @@ translations:
   Oscillating... cycle %d/%d: Oscillating... cycle %d/%d
   Other: Other
   Other…: Other…
+  Out past the gears. You pull it out.: Out past the gears. You pull it out.
   Outcome: Outcome
   Output Device: Output Device
   Output Mode: Output Mode
@@ -4058,6 +4064,8 @@ translations:
   Pull: Pull
   Pull now: Pull now
   Pull the filament out of the toolhead by hand, then load again.: Pull the filament out of the toolhead by hand, then load again.
+  Pull {}'s filament out of the unit now.: Pull {}'s filament out of the unit now.
+  Pull {}'s filament out of {} now.: Pull {}'s filament out of {} now.
   Pulled: Pulled
   ? "Pulling the filament back from the toolhead never cleared the Box's buffer sensor: the filament was not cut through, its tip swelled, or it tangled."
   : "Pulling the filament back from the toolhead never cleared the Box's buffer sensor: the filament was not cut through, its tip swelled, or it tangled."
@@ -5355,6 +5363,7 @@ translations:
   : 'The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination.'
   "The label didn't print: {}": "The label didn't print: {}"
   The lane forgets this spool. The filament itself stays where it is.: The lane forgets this spool. The filament itself stays where it is.
+  The lane is empty and ready for a new spool.: The lane is empty and ready for a new spool.
   The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.: The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.
   The lane settings weren't changed.: The lane settings weren't changed.
   The lane that takes over when this one runs out: The lane that takes over when this one runs out
@@ -5578,6 +5587,7 @@ translations:
   The toolheads' docked and picked-up states do not add up.: The toolheads' docked and picked-up states do not add up.
   The top cover has been disconnected. To ensure print quality, reconnect the top cover before continuing.: The top cover has been disconnected. To ensure print quality, reconnect the top cover before continuing.
   The tower stopped with an error. Nothing was changed.: The tower stopped with an error. Nothing was changed.
+  The unit has backed it past its gears. Pull the strand straight out of the lane's inlet.: The unit has backed it past its gears. Pull the strand straight out of the lane's inlet.
   The unit is already running another operation. Wait for it to finish, or reset the CFS if it stays stuck: The unit is already running another operation. Wait for it to finish, or reset the CFS if it stays stuck
   The unit reported a fault with no further detail. Restart the printer if it repeats: The unit reported a fault with no further detail. Restart the printer if it repeats
   The unit whose drawing to set: The unit whose drawing to set
@@ -6716,6 +6726,8 @@ translations:
   '{} is feeding the current print. Clear it after the print ends.': '{} is feeding the current print. Clear it after the print ends.'
   '{} is installed but its Endless Spool setting is turned off, so nothing will switch on runout.': '{} is installed but its Endless Spool setting is turned off, so nothing will switch on runout.'
   '{} is installed, but its Endless Spool setting could not be read - do not count on Endless Spool.': '{} is installed, but its Endless Spool setting could not be read - do not count on Endless Spool.'
+  '{} is out of the unit.': '{} is out of the unit.'
+  '{} is out of {}.': '{} is out of {}.'
   '{} is still printing. The print keeps running after you switch.': '{} is still printing. The print keeps running after you switch.'
   '{} is looser': '{} is looser'
   '{} is not available on this device. Printing original file.': '{} is not available on this device. Printing original file.'

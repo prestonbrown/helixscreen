@@ -58,6 +58,26 @@
             <bind_state_if_eq subject="ams_slot_is_loaded" state="disabled" ref_value="0"/>
             <event_cb trigger="clicked" callback="ams_context_unload_cb"/>
           </ui_button>
+          <!-- Where each of Unload and Eject leaves the strand, shown with Eject
+               (ams_slot_full_eject: 0 hidden, 1 disabled, 2 enabled), on a lane
+               whose unit can eject it out of itself as well as unload it. -->
+          <text_small name="unload_explain"
+                      width="#ams_context_plugin_col_w" long_mode="wrap" style_text_color="#text_muted"
+                      style_pad_left="#space_md" text="Back to staging. The unit keeps its grip.">
+            <bind_flag_if_eq subject="ams_slot_full_eject" flag="hidden" ref_value="0"/>
+          </text_small>
+          <ui_button name="btn_eject_full"
+                     height="#button_height_sm" icon="eject" text="Eject" variant="ghost" clickable="true"
+                     style_flex_main_place="start">
+            <bind_flag_if_eq subject="ams_slot_full_eject" flag="hidden" ref_value="0"/>
+            <bind_state_if_eq subject="ams_slot_full_eject" state="disabled" ref_value="1"/>
+            <event_cb trigger="clicked" callback="ams_context_eject_full_cb"/>
+          </ui_button>
+          <text_small name="eject_full_explain"
+                      width="#ams_context_plugin_col_w" long_mode="wrap" style_text_color="#text_muted"
+                      style_pad_left="#space_md" text="Out past the gears. You pull it out.">
+            <bind_flag_if_eq subject="ams_slot_full_eject" flag="hidden" ref_value="0"/>
+          </text_small>
           <!-- Why this head's Load (and Unload, when the reason is the same) is
                unavailable. Text and visibility come from decide_slot_actions(). -->
           <text_small name="load_blocked_hint"

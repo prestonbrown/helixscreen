@@ -1607,6 +1607,36 @@ class AmsBackend : public AmsCapabilityHost {
         return false;
     }
 
+    /**
+     * @brief Whether this lane can be ejected out of its unit, not just unloaded
+     *
+     * eject_lane() on some units is an unstage: the strand goes back to where the
+     * unit keeps it ready to load, still gripped by the unit's drive gears.
+     * eject_lane_full() instead backs the strand past those gears so the user can
+     * pull it out by hand, to swap or dry the spool. A per-lane, live answer: it
+     * follows what the firmware says each unit supports.
+     *
+     * @param slot_index Lane to ask about (0-based)
+     * @return true if eject_lane_full() will be accepted for this lane
+     */
+    [[nodiscard]] virtual bool supports_full_eject(int /*slot_index*/) const {
+        return false;
+    }
+
+    /**
+     * @brief Eject a lane's strand out of its unit, past the drive gears (async)
+     *
+     * Only for a lane supports_full_eject() answers true for; the user then pulls
+     * the strand out by hand. Default implementation returns NOT_SUPPORTED.
+     *
+     * @param slot_index Lane to eject (0-based)
+     * @return AmsError indicating if operation was started
+     */
+    virtual AmsError eject_lane_full(int slot_index) {
+        (void)slot_index;
+        return AmsErrorHelper::not_supported("Full lane eject not supported");
+    }
+
     /// @return true if preload_lane() is implemented
     [[nodiscard]] bool supports_lane_preload() const {
         return traits().supports_lane_preload;

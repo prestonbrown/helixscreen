@@ -384,6 +384,7 @@
       "hubs",
       "buffers",
       "cfs",
+      "supports_full_eject",
       "ace_dryer",
       "ace_dryer_target",
       "ace_dryer_remain",

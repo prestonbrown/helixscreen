@@ -62,6 +62,11 @@ class AmsContextMenu : public ContextMenu {
     /// dropped.
     static void init_subjects();
 
+    /// What the lane menus call the lane at @p slot_index: @p backend's own lane name
+    /// when it has one ("2B" on a CFS), else the numbered label ("Gate 3"). With no
+    /// backend, the active printer's word.
+    [[nodiscard]] static std::string lane_label_for(const AmsBackend* backend, int slot_index);
+
     friend class ::AmsContextMenuTestAccess;
 
   public:
@@ -70,6 +75,7 @@ class AmsContextMenu : public ContextMenu {
         LOAD,             ///< Load filament from this slot
         UNLOAD,           ///< Unload filament from toolhead
         EJECT,            ///< Eject filament from lane (release spool)
+        EJECT_FULL,       ///< Eject the lane's strand out of its unit (AmsBackend::eject_lane_full)
         RECOVER_POSITION, ///< Retract filament stranded past the hub back into the lane
         CHECK_GATE,       ///< Check filament state of this gate (Happy Hare)
         PRELOAD,          ///< Park this lane's filament ready for a later load
@@ -252,6 +258,9 @@ class AmsContextMenu : public ContextMenu {
     static helix::Subject slot_bypass_shown_subject_;
     static helix::Subject slot_bypass_text_subject_;
     static char slot_bypass_text_buf_[64];
+    // Eject out of the unit (decide_full_eject()): 0 hidden, 1 disabled, 2 enabled. Its
+    // explanation lines and Unload's show with it.
+    static helix::Subject slot_full_eject_subject_;
     // Check Slot (AmsBackend::supports_gate_check()): 0 hidden, 1 disabled, 2 enabled.
     static helix::Subject slot_gate_check_subject_;
     // 1 = the slot carries an assignment, so Clear Spool is offered.
@@ -290,6 +299,7 @@ class AmsContextMenu : public ContextMenu {
     // === Event Handlers ===
     void handle_load();
     void handle_unload();
+    void handle_eject_full();
     void handle_gate_check();
     void handle_preload();
     void handle_mount();
@@ -426,6 +436,16 @@ class AmsContextMenu : public ContextMenu {
     static bool decide_unload_enabled(bool system_busy, UnloadMode mode, bool print_blocks_op,
                                       bool cold_ops_print_gated);
 
+    // Pure: the Eject-out-of-the-unit row for the open slot, as ams_slot_full_eject
+    // carries it: 0 hidden, 1 disabled, 2 enabled.
+    //
+    // Offered only where the Unload button is the cold lane eject (mode Eject) and the
+    // backend can also take the strand out of the unit (AmsBackend::supports_full_eject()):
+    // the lane menu then has both, Unload back to staging and Eject out of the unit. It
+    // answers to the same gates as that Unload (@p unload_enabled), since the firmware runs
+    // both through one command.
+    static int decide_full_eject(UnloadMode mode, bool supports_full_eject, bool unload_enabled);
+
     static bool callbacks_registered_;
 
     // === Static Callbacks ===
@@ -434,6 +454,7 @@ class AmsContextMenu : public ContextMenu {
     static AmsContextMenu* get_active_instance();
     static void on_load_cb(lv_event_t* e);
     static void on_unload_cb(lv_event_t* e);
+    static void on_eject_full_cb(lv_event_t* e);
     static void on_gate_check_cb(lv_event_t* e);
     static void on_preload_cb(lv_event_t* e);
     static void on_mount_cb(lv_event_t* e);

@@ -648,6 +648,7 @@ translations:
   BLUETOOTH PRINTERS: DRUKARKI BLUETOOTH
   BLUETOOTH SCANNERS: SKANERY BLUETOOTH
   Back: Wstecz
+  Back to staging. The unit keeps its grip.: 'Z powrotem do pozycji gotowości. Jednostka nadal go trzyma.'
   'Backtrace: {} frames':
     one: 'Ślad stosu: {} ramka'
     few: 'Ślad stosu: {} ramki'
@@ -1756,6 +1757,7 @@ translations:
   Eject Velocity: Szybkość wysuwania
   Eject failed: Wysuwanie nieudane
   Eject needs [force_move] enabled in printer config: Wysuwanie wymaga włączonego [force_move] w konfiguracji drukarki
+  Eject {}: 'Wysuń {}'
   Ejecting: Wysuwanie
   Electricity: Energia elektryczna
   Electricity is added only when both are set: Energia jest doliczana tylko wtedy, gdy oba są ustawione
@@ -2884,6 +2886,8 @@ translations:
   : 'Silnik toru {1} się obraca, ale jego czujnik ruchu nie widzi ruchu: splątanie na szpuli, zagięta rurka PTFE albo ślizgająca się rolka napędowa.'
   ? 'Lane {1}''s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor.'
   : 'Czujnik toru {1} zgubił filament podczas podawania: szpula jest pusta, filament pękł albo nie przeszedł za czujnik.'
+  'Lane: empty': 'Tor: pusty'
+  'Lane: filament': 'Tor: filament'
   Lanes: Tory
   Language: Język
   Language & Time: Język i czas
@@ -3041,6 +3045,7 @@ translations:
   Push filament into the toolhead by hand, then tap Resume.: Wepchnij filament ręcznie do głowicy, potem dotknij Wznów.
   Load it in the filament panel, then tap Resume.: Załaduj go w panelu filamentu, potem dotknij Wznów.
   Load or unload filament.: Załaduj lub rozładuj filament.
+  Load It Back: 'Załaduj ponownie'
   Load Profile: Wczytaj profil
   Load the head again. If it fails again, unload it, cut the filament end square and load it once more.: Załaduj głowicę ponownie. Jeśli znów się nie uda, rozładuj ją, utnij koniec filamentu prosto i załaduj jeszcze raz.
   Load the required filaments or start anyway?: Załadować wymagane filamenty czy uruchomić mimo to?
@@ -3797,6 +3802,7 @@ translations:
   Oscillating... cycle %d/%d: Oscylacja... cykl %d/%d
   Other: Inny
   Other…: Inne…
+  Out past the gears. You pull it out.: 'Za koła zębate. Wyciągasz go ręcznie.'
   Outcome: Wynik
   Output Device: Urządzenie wyjściowe
   Output Mode: Tryb wyjścia
@@ -4245,6 +4251,8 @@ translations:
   Pull: Wyciągnij
   Pull now: Wyciągnij teraz
   Pull the filament out of the toolhead by hand, then load again.: Wyciągnij filament z głowicy ręcznie, potem załaduj ponownie.
+  Pull {}'s filament out of the unit now.: 'Wyciągnij teraz filament z {} z jednostki.'
+  Pull {}'s filament out of {} now.: 'Wyciągnij teraz filament z {} z {}.'
   Pulled: Wyciągnięto
   ? 'Pulling the filament back from the toolhead never cleared the Box''s buffer sensor: the filament was not cut through, its tip swelled, or it tangled.'
   : 'Cofanie filamentu z głowicy nie zwolniło czujnika bufora Boxa: filament nie został przecięty, jego końcówka spuchła albo się splątał.'
@@ -5561,6 +5569,7 @@ translations:
   : 'Host nie otrzymał nic od tej płyty przez kilka sekund: luźny lub uszkodzony kabel USB lub CAN, utrata zasilania płyty albo magistrala CAN bez terminacji.'
   'The label didn''t print: {}': 'Etykieta się nie wydrukowała: {}'
   The lane forgets this spool. The filament itself stays where it is.: Tor zapomina tę szpulę. Sam filament zostaje na miejscu.
+  The lane is empty and ready for a new spool.: 'Tor jest pusty i gotowy na nową szpulę.'
   The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.: Ustawień toru nie zmieniono, a szpuli nie zapisano. Naciśnij Zapisz, aby zapisać szpulę.
   The lane settings weren't changed.: Ustawień toru nie zmieniono.
   The lane that takes over when this one runs out: Tor, który przejmuje druk, gdy ten się skończy
@@ -5784,6 +5793,7 @@ translations:
   The toolheads' docked and picked-up states do not add up.: Stany zadokowania i pobrania głowic się nie zgadzają.
   The top cover has been disconnected. To ensure print quality, reconnect the top cover before continuing.: Górna pokrywa została odłączona. Aby zapewnić jakość druku, podłącz ją ponownie przed kontynuacją.
   The tower stopped with an error. Nothing was changed.: Wieża zatrzymała się z błędem. Nic nie zmieniono.
+  The unit has backed it past its gears. Pull the strand straight out of the lane's inlet.: 'Jednostka cofnęła go za swoje koła zębate. Wyciągnij filament prosto z wlotu toru.'
   The unit is already running another operation. Wait for it to finish, or reset the CFS if it stays stuck: Jednostka wykonuje już inną operację. Poczekaj, aż skończy, albo zresetuj CFS, jeśli się zawiesi
   The unit reported a fault with no further detail. Restart the printer if it repeats: Jednostka zgłosiła usterkę bez szczegółów. Jeśli się powtórzy, uruchom ponownie drukarkę
   The unit whose drawing to set: Jednostka, której rysunek ustawić
@@ -6962,6 +6972,8 @@ translations:
   '{} is feeding the current print. Clear it after the print ends.': '{} zasila bieżący wydruk. Wyczyść go po zakończeniu wydruku.'
   '{} is installed but its Endless Spool setting is turned off, so nothing will switch on runout.': '{} jest zainstalowany, ale jego ustawienie Nieskończonej szpuli jest wyłączone, więc nic się nie przełączy po skończeniu filamentu.'
   '{} is installed, but its Endless Spool setting could not be read - do not count on Endless Spool.': '{} jest zainstalowany, ale nie udało się odczytać ustawienia Nieskończonej szpuli - nie licz na Nieskończoną szpulę.'
+  '{} is out of the unit.': '{} jest poza jednostką.'
+  '{} is out of {}.': '{} jest poza {}.'
   '{} is still printing. The print keeps running after you switch.': '{} nadal drukuje. Wydruk trwa dalej po przełączeniu.'
   '{} is looser': '{} jest luźniejszy'
   '{} is not available on this device. Printing original file.': '{} jest niedostępne na tym urządzeniu. Drukowanie oryginalnego pliku.'

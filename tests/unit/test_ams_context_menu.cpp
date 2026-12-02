@@ -18,6 +18,7 @@
 #include "../test_helpers/snapmaker_test_access.h"
 #include "../test_helpers/toolchanger_test_helper.h"
 #include "../ui_test_utils.h"
+#include "ams_backend_afc.h"
 #include "ams_backend_cfs.h"
 #include "ams_backend_mock.h"
 #include "ams_backend_snapmaker.h"
@@ -79,6 +80,10 @@ class AmsContextMenuTestAccess {
                                       bool cold_ops_print_gated = false) {
         return AmsContextMenu::decide_unload_enabled(system_busy, mode, print_active,
                                                      cold_ops_print_gated);
+    }
+
+    static int decide_full_eject(UnloadMode mode, bool supports_full_eject, bool unload_enabled) {
+        return AmsContextMenu::decide_full_eject(mode, supports_full_eject, unload_enabled);
     }
 
     using SlotOpDecision = AmsContextMenu::SlotOpDecision;
@@ -1138,6 +1143,31 @@ namespace {
 /// A Happy Hare lane whose menu offers everything it can: Check Slot, Preload,
 /// an editable Endless Spool and a writable tool map. With Spoolman on and the
 /// mock's seeded material, Select Spool, Scan QR and Clear Spool show too.
+/// A lane whose unit can eject a strand out of itself as well as unload it.
+class FullEjectMock : public AmsBackendMock {
+  public:
+    using AmsBackendMock::AmsBackendMock;
+    bool full_eject = true;
+    bool busy = false;
+    /// AFC's: no Check Slot or Preload, so the lane rows are Load, Unload and Eject.
+    [[nodiscard]] BackendTraits traits() const override {
+        return AmsBackendAfc::kTraits;
+    }
+    [[nodiscard]] AmsSystemInfo get_system_info() const override {
+        AmsSystemInfo info = AmsBackendMock::get_system_info();
+        if (busy) {
+            info.action = AmsAction::LOADING;
+        }
+        return info;
+    }
+    [[nodiscard]] bool supports_lane_eject() const override {
+        return true;
+    }
+    [[nodiscard]] bool supports_full_eject(int /*slot_index*/) const override {
+        return full_eject;
+    }
+};
+
 std::unique_ptr<AmsBackendMock> fullest_lane_backend() {
     auto backend = std::make_unique<AmsBackendMock>(4);
     backend->set_operation_delay(0);
@@ -1175,12 +1205,14 @@ struct MenuFit {
 };
 
 /// Open the fullest lane menu on slot 2 at @p w x @p h and measure its card.
-MenuFit measure_lane_menu(LVGLUITestFixture& fx, int32_t w, int32_t h, bool with_plugins) {
+MenuFit measure_lane_menu(LVGLUITestFixture& fx, int32_t w, int32_t h, bool with_plugins,
+                          bool full_eject = false) {
     lv_display_t* disp = lv_display_get_default();
     ScopedResolution res(disp, w, h);
     theme_manager_refresh_layout_constants(disp);
 
-    auto backend = fullest_lane_backend();
+    std::unique_ptr<AmsBackendMock> backend =
+        full_eject ? std::make_unique<FullEjectMock>(4) : fullest_lane_backend();
     AmsContextMenu menu;
     REQUIRE(menu.show_near_widget(fx.test_screen(), /*slot_index=*/2, fx.test_screen(),
                                   /*is_loaded=*/false, backend.get()));
@@ -1188,7 +1220,13 @@ MenuFit measure_lane_menu(LVGLUITestFixture& fx, int32_t w, int32_t h, bool with
     REQUIRE(card != nullptr);
     lv_obj_update_layout(lv_obj_get_screen(card));
     // Every action this backend offers is on the card being measured.
-    for (const char* name : {"btn_gate_check", "btn_preload", "btn_spoolman", "btn_clear_spool"}) {
+    const std::vector<const char*> rows =
+        full_eject
+            ? std::vector<const char*>{"btn_eject_full", "unload_explain", "eject_full_explain",
+                                       "btn_spoolman", "btn_clear_spool"}
+            : std::vector<const char*>{"btn_gate_check", "btn_preload", "btn_spoolman",
+                                       "btn_clear_spool"};
+    for (const char* name : rows) {
         INFO(name);
         lv_obj_t* btn = lv_obj_find_by_name(card, name);
         REQUIRE(btn != nullptr);
@@ -1276,6 +1314,9 @@ TEST_CASE_METHOD(LVGLUITestFixture, "AmsContextMenu: a lane menu fits without sc
     ScopedSpoolman spoolman;
     for (const auto& [w, h] : kMenuSizes) {
         check_fits(measure_lane_menu(*this, w, h, /*with_plugins=*/false), w, h);
+        // A unit that can eject out of itself: Unload and Eject, each with its line.
+        check_fits(measure_lane_menu(*this, w, h, /*with_plugins=*/false, /*full_eject=*/true), w,
+                   h);
     }
     theme_manager_refresh_layout_constants(lv_display_get_default());
 }
@@ -1446,3 +1487,101 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     theme_manager_refresh_layout_constants(disp);
 }
 #endif // HELIX_HAS_PLUGINS
+
+// Unload and Eject side by side, on a unit that can eject a strand out of itself
+
+TEST_CASE("AmsContextMenu::decide_full_eject offers Eject only beside the lane eject",
+          "[ams][context_menu][full_eject]") {
+    using UnloadMode = AmsContextMenuTestAccess::UnloadMode;
+    // Hidden unless the Unload button is the cold lane eject AND the unit supports it.
+    for (const auto mode : {UnloadMode::Unload, UnloadMode::RecoverPosition, UnloadMode::ForceEject,
+                            UnloadMode::Unavailable}) {
+        CAPTURE(static_cast<int>(mode));
+        CHECK(AmsContextMenuTestAccess::decide_full_eject(mode, true, true) == 0);
+    }
+    CHECK(AmsContextMenuTestAccess::decide_full_eject(UnloadMode::Eject, false, true) == 0);
+    // Shown, and enabled or disabled with the Unload beside it.
+    CHECK(AmsContextMenuTestAccess::decide_full_eject(UnloadMode::Eject, true, true) == 2);
+    CHECK(AmsContextMenuTestAccess::decide_full_eject(UnloadMode::Eject, true, false) == 1);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "AmsContextMenu: the lane menu's Unload and Eject per capability",
+                 "[ui][ams][context_menu][full_eject]") {
+    REQUIRE(lv_xml_register_component_from_file("A:ui_xml/ams_context_menu.xml") == LV_RESULT_OK);
+    FullEjectMock backend(4);
+    REQUIRE(backend.start());
+
+    const auto open = [&](AmsContextMenu& menu, std::optional<AmsContextMenu::MenuAction>& fired) {
+        menu.set_action_callback(
+            [&fired](AmsContextMenu::MenuAction action, int /*slot*/) { fired = action; });
+        REQUIRE(menu.show_near_widget(test_screen(), /*slot_index=*/1, test_screen(),
+                                      /*is_loaded=*/false, &backend));
+    };
+    const auto shown = [&](const char* name) {
+        lv_obj_t* obj = lv_obj_find_by_name(test_screen(), name);
+        REQUIRE(obj != nullptr);
+        return !lv_obj_is_hidden(obj);
+    };
+    const auto click = [&](const char* name) {
+        lv_obj_t* btn = lv_obj_find_by_name(test_screen(), name);
+        REQUIRE(btn != nullptr);
+        CHECK_FALSE(lv_obj_has_state(btn, LV_STATE_DISABLED));
+        lv_obj_send_event(btn, LV_EVENT_CLICKED, nullptr);
+        UpdateQueue::instance().drain();
+    };
+
+    SECTION("supported: Unload keeps the plain eject and Eject sends the full one") {
+        for (const auto& [button, action] :
+             {std::pair{"btn_unload", AmsContextMenu::MenuAction::EJECT},
+              std::pair{"btn_eject_full", AmsContextMenu::MenuAction::EJECT_FULL}}) {
+            CAPTURE(button);
+            AmsContextMenu menu;
+            std::optional<AmsContextMenu::MenuAction> fired;
+            open(menu, fired);
+            CHECK(shown("btn_eject_full"));
+            CHECK(shown("unload_explain"));
+            CHECK(shown("eject_full_explain"));
+            click(button);
+            REQUIRE(fired.has_value());
+            CHECK(*fired == action);
+        }
+    }
+
+    SECTION("unsupported: one Eject button, as before") {
+        backend.full_eject = false;
+        AmsContextMenu menu;
+        std::optional<AmsContextMenu::MenuAction> fired;
+        open(menu, fired);
+        CHECK_FALSE(shown("btn_eject_full"));
+        CHECK_FALSE(shown("unload_explain"));
+        CHECK_FALSE(shown("eject_full_explain"));
+        click("btn_unload");
+        REQUIRE(fired.has_value());
+        CHECK(*fired == AmsContextMenu::MenuAction::EJECT);
+    }
+
+    SECTION("busy: Eject stays in view, disabled with the Unload beside it") {
+        backend.busy = true;
+        AmsContextMenu menu;
+        std::optional<AmsContextMenu::MenuAction> fired;
+        open(menu, fired);
+        CHECK(shown("btn_eject_full"));
+        CHECK(lv_obj_has_state(lv_obj_find_by_name(test_screen(), "btn_eject_full"),
+                               LV_STATE_DISABLED));
+        lv_subject_t* row = lv_xml_get_subject(nullptr, "ams_slot_full_eject");
+        REQUIRE(row != nullptr);
+        CHECK(lv_subject_get_int(row) == 1);
+    }
+
+    SECTION("a loaded lane's heated Unload has no Eject beside it") {
+        AmsContextMenu menu;
+        std::optional<AmsContextMenu::MenuAction> fired;
+        menu.set_action_callback(
+            [&fired](AmsContextMenu::MenuAction action, int /*slot*/) { fired = action; });
+        REQUIRE(menu.show_near_widget(test_screen(), /*slot_index=*/1, test_screen(),
+                                      /*is_loaded=*/true, &backend));
+        CHECK_FALSE(shown("btn_eject_full"));
+    }
+    backend.stop();
+}

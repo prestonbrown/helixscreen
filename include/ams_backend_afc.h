@@ -175,6 +175,9 @@ struct AfcUnitInfo {
     /// Per-lane hub routing. Parallel to `lanes` vector.
     /// true = lane routes through hub, false = direct to extruder.
     std::vector<bool> lane_is_hub_routed;
+
+    /// The unit's `supports_full_eject`: it accepts `LANE_UNLOAD ... FULL=1`.
+    bool supports_full_eject = false;
 };
 
 class AmsBackendAfc : public AmsSubscriptionBackend,
@@ -554,6 +557,12 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     [[nodiscard]] bool supports_lane_eject() const override {
         return true;
     }
+    /// The lane's unit object publishes `supports_full_eject: true` (AFC_unit.py; ACE units).
+    [[nodiscard]] bool supports_full_eject(int slot_index) const override;
+    /// `LANE_UNLOAD LANE=<lane> FULL=1`, through the same queue as eject_lane().
+    AmsError eject_lane_full(int slot_index) override;
+    /// The LANE_UNLOAD line for @p lane: `LANE_UNLOAD LANE=<lane>`, plus ` FULL=1` when @p full.
+    [[nodiscard]] static std::string lane_unload_gcode(const std::string& lane, bool full);
 
   protected:
     AmsError do_cancel() override;
@@ -1913,13 +1922,28 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     // queue and dispatch it.
     // ------------------------------------------------------------------
     std::mutex eject_queue_mutex_;
-    std::deque<std::string> pending_eject_lanes_;
+    /// One queued LANE_UNLOAD: the lane, and whether it is a full eject (FULL=1).
+    struct PendingEject {
+        std::string lane;
+        bool full = false;
+        bool operator==(const PendingEject& o) const {
+            return lane == o.lane && full == o.full;
+        }
+    };
+    std::deque<PendingEject> pending_eject_lanes_;
     bool eject_in_flight_{false};
 
-    /// Queue or immediately fire a LANE_UNLOAD for the given lane. Returns
-    /// success on enqueue — the caller does not need to re-issue if a previous
-    /// eject is still running.
-    AmsError enqueue_lane_unload(const std::string& lane_name);
+    /// Queue or immediately fire a LANE_UNLOAD for the given lane, FULL=1 when
+    /// @p full. Returns success on enqueue — the caller does not need to
+    /// re-issue if a previous eject is still running.
+    AmsError enqueue_lane_unload(const std::string& lane_name, bool full = false);
+
+    /// eject_lane()'s and eject_lane_full()'s shared body: the preconditions,
+    /// then the queue.
+    AmsError eject_lane_checked(int slot_index, bool full);
+    /// Whether the unit holding @p lane_name advertised `supports_full_eject`. Caller holds
+    /// mutex_.
+    [[nodiscard]] bool unit_supports_full_eject_locked(const std::string& lane_name) const;
 
     /// Publish the eject queue as AmsSystemInfo::hidden_operation, and emit
     /// a state change when it flips. Takes mutex_; call without it held.
@@ -1932,7 +1956,7 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// Dispatch a LANE_UNLOAD via api_->execute_gcode with completion callbacks
     /// that drain the queue. Caller must have set eject_in_flight_ = true.
     /// Virtual + protected so tests can override (api_ is null in unit tests).
-    virtual void dispatch_lane_unload(const std::string& lane_name);
+    virtual void dispatch_lane_unload(const std::string& lane_name, bool full);
 
     /// Called from the gcode-completion callback (success or error). Pops the
     /// next queued eject (if any) and dispatches it; otherwise clears the

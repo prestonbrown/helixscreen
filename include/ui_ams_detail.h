@@ -283,6 +283,17 @@ bool ams_dispatch_backend_action(AmsContextMenu::MenuAction action, int slot,
                                  lv_obj_t* path_canvas);
 
 /**
+ * @brief Eject @p slot's lane, as the lane menus' Eject does.
+ *
+ * Flips @p path_canvas into eject mode while the backend works, and undoes it with a
+ * toast when the backend refuses. With @p full the strand goes out of the unit
+ * (AmsBackend::eject_lane_full()); otherwise AmsBackend::eject_lane().
+ *
+ * @return true if the backend started the eject
+ */
+bool ams_eject_lane(AmsBackend& backend, int slot, lv_obj_t* path_canvas, bool full);
+
+/**
  * @brief Clear @p slot's spool the way the lane menus' Clear does.
  *
  * Refused while the print draws from the lane (with a warning toast) or when
