@@ -527,17 +527,14 @@ jobs:
     # cost is that a green run's long pole starts after the shell suite, and the
     # benefit is that a red one reports in minutes instead of two hours.
     needs: [test-shell, test-telemetry-worker]
-    # The job itself runs 26-29 minutes with a warm Gradle cache, so a 30-minute
-    # cap is a coin flip: it timed out at exactly 30:02 on one commit and passed
-    # in 26 on the next. The ceiling is for a hung Gradle or NDK fetch, not for
-    # the build, so it sits well clear of the build's own spread.
+    # The job runs 26-29 minutes with a warm cache and about an hour cold. The
+    # ceiling is for a hung Gradle or NDK fetch, so it sits well clear of a cold
+    # build: the cache is saved only after the build finishes, so a timeout
+    # would leave it empty and the next run cold again.
     # Two of the three release ABIs, one per pointer width: arm64-v8a, and
     # armeabi-v7a for the 32-bit userland of Fire tablets and LineageOS Echo
     # Shows. x86_64 is a third full native build, roughly half again on the job,
     # and is 64-bit like arm64, so only the release workflow builds it.
-    # A cold ccache builds for about an hour, and the cache is saved only after
-    # the build finishes, so the ceiling has to clear a cold build: a timeout
-    # leaves the cache empty and the next run cold again.
     timeout-minutes: 90
 
     steps:
