@@ -297,6 +297,7 @@ TEST_CASE("AFC head fed by several lanes with none seated names no lane",
     const auto view = helix::ui::read_filament_head_view(&helper, get_printer_state());
     REQUIRE(view.heads.size() == 2);
     CHECK_FALSE(view.heads[0].source_slot.has_value());
+    CHECK(view.heads[0].source_gap == helix::ui::SourceGap::SeveralLanes);
     CHECK_FALSE(view.heads[0].unload_slot.has_value());
     CHECK(view.heads[1].source_slot == 2);
 }

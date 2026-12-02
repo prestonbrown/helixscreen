@@ -71,6 +71,12 @@ void set_mount_and_park(const FilamentHeadView& view, FilamentActionSet& out) {
     out.park.enabled = out.park.visible && !gated(view);
 }
 
+/// Why a head with no source cannot load: several lanes want a choice, an
+/// unmapped head wants an assignment.
+std::string no_source_reason(SourceGap gap) {
+    return gap == SourceGap::SeveralLanes ? lv_tr("Choose a lane") : lv_tr("Assign a slot first");
+}
+
 } // namespace
 
 bool head_can_load(const HeadState& head) {
@@ -117,7 +123,12 @@ FilamentActionSet decide_filament_actions(const FilamentHeadView& view) {
                 return automatic(head.ops.load) && head.source_slot.has_value();
             });
         if (out.load.reason.empty() && !any_source) {
-            out.load.reason = lv_tr("Assign a slot first");
+            const bool any_several =
+                std::any_of(view.heads.begin(), view.heads.end(), [](const HeadState& head) {
+                    return head.source_gap == SourceGap::SeveralLanes;
+                });
+            out.load.reason =
+                no_source_reason(any_several ? SourceGap::SeveralLanes : SourceGap::Unassigned);
         }
     }
 
@@ -182,7 +193,7 @@ std::vector<HeadPickRow> decide_head_picker_rows(const FilamentHeadView& view, H
             if (!automatic(state.ops.load) && !loads_by_hand(state.ops)) {
                 row.reason = state.ops.load_reason;
             } else if (!state.source_slot) {
-                row.reason = lv_tr("Assign a slot first");
+                row.reason = no_source_reason(state.source_gap);
             } else {
                 row.enabled = true;
             }

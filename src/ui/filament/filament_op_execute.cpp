@@ -125,7 +125,17 @@ FilamentHeadView read_filament_head_view(AmsBackend* backend, PrinterState& stat
 
     const int count = backend->filament_head_count();
     view.heads.reserve(static_cast<size_t>(std::max(count, 0)));
+    // The slots feeding each head, read once: they decide both why a head has
+    // no source and which slot a sourceless head unloads through.
+    std::vector<std::vector<int>> feeding(static_cast<size_t>(std::max(count, 0)));
+    for (int slot = 0; slot < sys.total_slots; ++slot) {
+        const auto head = backend->head_for_slot(slot);
+        if (head && *head >= 0 && *head < count) {
+            feeding[static_cast<size_t>(*head)].push_back(slot);
+        }
+    }
     for (int head = 0; head < count; ++head) {
+        const std::vector<int>& lanes = feeding[static_cast<size_t>(head)];
         HeadState hs;
         hs.ops = backend->head_filament_ops(head);
         hs.source_slot = backend->head_source_slot(head, sys);
@@ -139,16 +149,10 @@ FilamentHeadView read_filament_head_view(AmsBackend* backend, PrinterState& stat
         // A head with no assigned source still unloads through the one slot
         // that feeds it, where only one does.
         hs.unload_slot = hs.source_slot;
-        if (!hs.unload_slot) {
-            for (int slot = 0; slot < sys.total_slots; ++slot) {
-                if (backend->head_for_slot(slot) != head) {
-                    continue;
-                }
-                if (hs.unload_slot) {
-                    hs.unload_slot.reset();
-                    break;
-                }
-                hs.unload_slot = slot;
+        if (!hs.source_slot) {
+            hs.source_gap = lanes.size() > 1 ? SourceGap::SeveralLanes : SourceGap::Unassigned;
+            if (lanes.size() == 1) {
+                hs.unload_slot = lanes.front();
             }
         }
         view.heads.push_back(std::move(hs));

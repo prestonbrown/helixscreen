@@ -443,3 +443,25 @@ TEST_CASE("head picker: seat by hand offers every tool, none chosen", "[filament
     CHECK(single_select(HeadPickOp::Mount));
     CHECK_FALSE(single_select(HeadPickOp::Load));
 }
+
+TEST_CASE("head picker: a head several lanes feed asks for a lane, not an assignment",
+          "[filament][actions][picker]") {
+    HeadState several = ready_head(0);
+    several.source_slot.reset();
+    several.source_gap = SourceGap::SeveralLanes;
+    HeadState unassigned = ready_head(1);
+    unassigned.source_slot.reset();
+    unassigned.source_gap = SourceGap::Unassigned;
+
+    const auto rows = decide_head_picker_rows(view_of({several, unassigned}), HeadPickOp::Load);
+    REQUIRE(rows.size() == 2);
+    CHECK_FALSE(rows[0].enabled);
+    CHECK_FALSE(rows[1].enabled);
+    CHECK_FALSE(rows[0].reason.empty());
+    CHECK_FALSE(rows[1].reason.empty());
+    CHECK(rows[0].reason != rows[1].reason);
+
+    // The Load button says the same for a machine whose heads all want a lane.
+    CHECK(decide_filament_actions(view_of({several})).load.reason == rows[0].reason);
+    CHECK(decide_filament_actions(view_of({unassigned})).load.reason == rows[1].reason);
+}

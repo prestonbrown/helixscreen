@@ -19,11 +19,16 @@
 
 #include "ams_backend.h"
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
 
 namespace helix::ui {
+
+/// Why a head has no source slot: nothing is mapped to it, or several lanes
+/// feed it and none is the one a Load would feed. Each reads its own way.
+enum class SourceGap : uint8_t { None, Unassigned, SeveralLanes };
 
 /// One head, as the decision needs it.
 struct HeadState {
@@ -33,6 +38,7 @@ struct HeadState {
     std::optional<bool> source_present; ///< slot_presence() of the source; nullopt = cannot tell
     std::optional<bool> at_nozzle;      ///< The source is fed to the nozzle already
     std::optional<bool> has_filament;   ///< AmsBackend::head_has_filament(); nullopt = cannot tell
+    SourceGap source_gap = SourceGap::None; ///< Why source_slot is empty; None when it is set
 };
 
 struct FilamentHeadView {
