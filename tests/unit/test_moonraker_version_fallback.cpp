@@ -117,6 +117,11 @@ class TaglessMoonrakerClient : public MoonrakerClientMock {
             success_cb(json{{"result", tagless_moonraker_update_status()}});
             return 0;
         }
+        if (method == "printer.info" && success_cb && hold_printer_info) {
+            hold_printer_info = false;
+            held_printer_info = success_cb;
+            return 0;
+        }
         if (method == "printer.info" && success_cb && klipper_placeholder) {
             return MoonrakerClientMock::send_jsonrpc(
                 method, params,
@@ -147,6 +152,11 @@ class TaglessMoonrakerClient : public MoonrakerClientMock {
 
     /// server.info reports "?" for moonraker_version.
     bool moonraker_placeholder = true;
+
+    /// The next printer.info goes unanswered; its reply callback is kept in
+    /// held_printer_info for the test to deliver later.
+    bool hold_printer_info = false;
+    helix::SharedCallback<void(const json&)> held_printer_info;
 };
 
 } // namespace
@@ -220,4 +230,30 @@ TEST_CASE("Versions publish while Klippy is not ready",
         CHECK(shown(state.versions_state().get_moonraker_version_subject()) == "9e676eb");
         CHECK(shown(state.versions_state().get_klipper_version_subject()) == "25d8714");
     }
+}
+
+TEST_CASE("A printer.info reply from a superseded pass publishes no version",
+          "[versions][moonraker_version][discovery]") {
+    LVGLTestFixture fixture;
+    PrinterState& state = get_printer_state();
+    PrinterStateTestAccess::reset(state);
+    state.init_subjects(false);
+    TaglessMoonrakerClient client;
+    client.moonraker_placeholder = false;
+    client.set_klippy_state(MoonrakerClientMock::KlippyState::ERROR);
+    const auto discover = [&] {
+        client.discover_printer_real([]() {}, [](const std::string&) {});
+        UpdateQueue::instance().drain();
+    };
+
+    client.hold_printer_info = true;
+    discover();
+    REQUIRE(client.held_printer_info);
+    discover();
+
+    client.held_printer_info(json{{"result", {{"software_version", "v0.0.0-superseded"}}}});
+    UpdateQueue::instance().drain();
+    CHECK(std::string(lv_subject_get_string(
+              state.versions_state().get_klipper_version_subject())) == "v0.12.0-mock");
+    CHECK(client.hardware().software_version() == "v0.12.0-mock");
 }
