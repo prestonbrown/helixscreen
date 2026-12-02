@@ -19,7 +19,7 @@ MM = db.MM
 # step so their edges show. Metal parts as on the machine.
 TOOL, FEEDER, LEVER, COWL, MOTOR, BLOWER = "#55575d", "#4a4c52", "#5c5e64", "#45474c", "#3d3f44", "#3a3c41"
 HOLE, SCREW_HEAD, SCREW_RING = "#121315", "#1c1d20", "#8d9096"
-MAGNET, SPRING, KNOB = "#c9a54e", "#b9bbc0", "#c4213a"
+MAGNET, SPRING, KNOB = "#c8cad0", "#b9bbc0", "#c4213a"
 FAN_BLADE, FAN_HUB, FAN_HUB_RING = "#4a4d53", "#bdb6a6", "#9c7d4c"
 PTFE = "#b9bcc2"
 # The STEP's z of the duct feet's underside; every height below is quoted from the STEP and moved by it.
@@ -137,9 +137,10 @@ def _lever(d):
     y0 = 16.8
     arm = [(10.0, 104.0), (42.0, 104.0), (42.0, 111.0), (10.0, 111.0)]
     d.solid(rounded(_outline(arm), 1.0 * MM), *_ys(18.5, 24.0), FEEDER, bevel=0.5 * MM)
-    # The spring along x under the lever's right; the red knurled knob at its outer end faces the front.
+    # The spring along x under the lever's right, the red knurled knob on its outer end: the knob turns on the same
+    # axis, so it lies flat against the head's side, its face seen from the side and its edge from the front.
     db._cylinder_x(d, 22.0 * MM, (87.0 - FEET) * MM, 2.3 * MM, 23.0 * MM, 30.5 * MM, SPRING, SPRING, n=10)
-    db._cylinder_y(d, 33.5 * MM, (88.0 - FEET) * MM, 4.0 * MM, 17.5 * MM, 21.0 * MM, KNOB, kit.shift(KNOB, 20), n=18)
+    db._cylinder_x(d, 22.0 * MM, (87.0 - FEET) * MM, 4.0 * MM, 30.5 * MM, 33.5 * MM, KNOB, kit.shift(KNOB, 20), n=18)
     lever = [(10.0, 112.0), (14.0, 116.0), (27.0, 116.0), (30.5, 112.0), (30.5, 92.0), (24.0, 76.0), (15.0, 76.0), (10.0, 84.0)]
     d.solid(rounded(_outline(lever), 2.0 * MM), *_ys(y0, y0 + 3.5), LEVER, bevel=0.5 * MM)
     # The spiral cut through it: an open ring round a boss.
@@ -150,7 +151,7 @@ def _lever(d):
         d.face(_outline([(20.5 + 2.0, 96.0 + 2.0), (27.0, 103.0), (25.5, 104.5), (19.0, 98.0)]), face - 0.0004, LEVER)
         d.disc(20.5 * MM, (96.0 - FEET) * MM, 1.3 * MM, face - 0.0005, HOLE, sides=12)
         _screw(d, 38.5, 107.5, 18.5 * MM - 0.0006)
-    # The foot bar under the lever: two button screws and a gold pin.
+    # The foot bar under the lever: two button screws and a steel pin.
     foot = [(7.0, 66.0), (30.5, 66.0), (30.5, 73.0), (7.0, 73.0)]
     d.solid(rounded(_outline(foot), 2.5 * MM), *_ys(18.8, 25.3), FEEDER, bevel=0.5 * MM)
     if d.detail:
