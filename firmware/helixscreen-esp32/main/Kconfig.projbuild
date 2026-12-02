@@ -179,7 +179,9 @@ config HELIX_OTA_TEST_PUBKEY
     help
         Test-only. A minisign public key line that replaces both compiled-in
         release keys on every channel, so a device test can install a
-        manifest signed with a throwaway key from a local mirror. Supply it
+        manifest signed with a throwaway key from a local mirror. A build
+        with it set also fetches its asset image from the mirror, as a
+        release build does. Supply it
         via a git-ignored sdkconfig.local; empty in every committed config, so
         it never ships.
 

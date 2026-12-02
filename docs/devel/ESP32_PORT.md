@@ -183,8 +183,10 @@ shows a recovery screen and fetches its own version's asset image from the relea
 fetches or erases anything: it shows "Assets don't match this build: reflash storage over USB". So after a
 `ui_xml/` or asset edit, re-run stage and pack, run `idf.py build` (which records the new hash) and write both with
 `flash_args`. An asset-only reflash (`idf.py -p /dev/ttyUSB0 storage-flash`) leaves the old app's hash in place
-and shows that message, unless `sdkconfig.local` sets `CONFIG_HELIX_ASSET_CHECK=n`. A bench test of the recovery
-fetch builds with `HELIX_RELEASE_TAG=v<VERSION.txt>` in the environment from a clean tree. A release build's
+and shows that message, unless `sdkconfig.local` sets `CONFIG_HELIX_ASSET_CHECK=n`. A bench build that sets
+`CONFIG_HELIX_OTA_TEST_PUBKEY` fetches its assets like a release build, from `CONFIG_HELIX_OTA_MIRROR_URL`
+(`<mirror>/releases/v<VERSION.txt>/helixscreen-esp32-ktouch-storage-v<VERSION.txt>.bin`), so the whole update and
+recovery path runs against a local mirror. A release build's
 configure fails when `CONFIG_HELIX_ASSET_CHECK` is off, `CONFIG_HELIX_OTA_TEST_PUBKEY` is set or
 `CONFIG_HELIX_OTA_MIRROR_URL` is not the default, and packaging refuses a storage image whose hash is not the one the
 app was built with.

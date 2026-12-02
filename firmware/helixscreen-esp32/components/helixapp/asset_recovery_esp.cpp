@@ -63,8 +63,11 @@ enum class Phase : int {
 };
 
 // Only a release build's version names a published asset image (HELIX_IS_RELEASE_BUILD, set by
-// the top-level CMakeLists.txt from the release workflow's tag).
-constexpr bool kReleaseBuild = HELIX_IS_RELEASE_BUILD != 0;
+// the top-level CMakeLists.txt from the release workflow's tag). A bench build that trusts a test
+// key fetches from its test mirror the same way; a release configure refuses that key, so the
+// bench path never ships.
+constexpr bool kFetchesAssets =
+    HELIX_IS_RELEASE_BUILD != 0 || sizeof(CONFIG_HELIX_OTA_TEST_PUBKEY) > 1;
 
 std::string s_sha256;
 uint32_t s_size = 0;
@@ -251,7 +254,7 @@ void* recovery_main(void*) {
             store_history(encode_recovery_history(history, s_sha256));
     };
 
-    RecoveryStep step = next_recovery_step(kReleaseBuild, pending, history);
+    RecoveryStep step = next_recovery_step(kFetchesAssets, pending, history);
     if (step.action == RecoveryAction::RollBack)
         roll_back(history);
     if (step.action == RecoveryAction::ReflashOverUsb ||
@@ -260,7 +263,7 @@ void* recovery_main(void*) {
                       "cannot be fetched (failures {}, wrong hashes {}, erases {}); nothing is "
                       "fetched or erased",
                       history.failures, history.hash_failures, history.erases);
-        s_phase.store(static_cast<int>(!kReleaseBuild ? Phase::DevBuild
+        s_phase.store(static_cast<int>(!kFetchesAssets ? Phase::DevBuild
                                        : step.action == RecoveryAction::EraseLimit
                                            ? Phase::EraseLimit
                                            : Phase::BadAssetImage));
@@ -318,7 +321,7 @@ void* recovery_main(void*) {
         // A wrong hash is the one failure past the erase worth keeping.
         if (result == ApplyResult::HashMismatch)
             persist();
-        step = next_recovery_step(kReleaseBuild, pending, history);
+        step = next_recovery_step(kFetchesAssets, pending, history);
         if (step.action == RecoveryAction::RollBack)
             roll_back(history);
         if (step.action == RecoveryAction::ReflashOverUsb ||
