@@ -125,8 +125,15 @@ class AmsBackendMultiAce : public AmsBackendSnapmaker {
     [[nodiscard]] bool preload_finish_ends_unload_locked(int head) const override;
     /// While the engine is active, Resume never sends the stock AUTO_FEEDING load.
     [[nodiscard]] bool resume_may_refeed_locked(int head) const override;
+    /// The engine's own account of a head while its contract is in force: a
+    /// head whose load is running (head_loading) is not loaded yet, and an
+    /// ACE-fed head routed by head_source is loaded once the engine reports no
+    /// load running on it, unless this screen saw the route outlived
+    /// (route_outlived_). Anything else, and every head on an engine that
+    /// predates head_loading, keeps the U1's channel_state latch.
+    [[nodiscard]] std::optional<bool> head_loaded_override_locked(int head) const override;
     void apply_extension_locked(const nlohmann::json& status, bool& changed) override;
-    /// Rebuilds the units when a head's load latch moved since they were
+    /// Rebuilds the units when a head's loaded state moved since they were
     /// built: a routed bay reads LOADED only once its head's load finished.
     void finish_extension_locked(bool& changed) override;
 
@@ -206,6 +213,18 @@ class AmsBackendMultiAce : public AmsBackendSnapmaker {
     std::array<int, kHeads> head_ace_{0, 1, 2, 3};
     std::array<bool, kHeads> head_feeder_{};
     std::array<bool, kHeads> head_manual_{};
+    /// head_loading per head (multiACE 1.99 and later); nullopt: unreported.
+    std::array<std::optional<bool>, kHeads> head_loading_{};
+    /// The head's standing route no longer says the head is loaded: since the
+    /// engine wrote it, this screen saw a load run on it that has not reached
+    /// load_finish, or an unload end on the head's channel (a stock unload
+    /// the engine did not run leaves the route behind). A new route clears it.
+    std::array<bool, kHeads> route_outlived_{};
+    /// Each head's channel_state and load latch as the last frame left them.
+    std::array<std::string, kHeads> seen_channel_state_{};
+    std::array<bool, kHeads> seen_load_latch_{};
+    /// Keeps route_outlived_ up to this frame. Caller holds mutex_.
+    void note_route_evidence_locked();
     std::array<std::optional<multiace::HeadSource>, kHeads> head_source_{};
     std::vector<multiace::Unit> units_;
     bool swap_in_progress_ = false;

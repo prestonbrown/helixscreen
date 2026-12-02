@@ -70,7 +70,8 @@ TEST_CASE("multiace present needs ace and filament_detect", "[multiace]") {
 TEST_CASE("parse reads string head keys and drops anything else", "[multiace]") {
     const json ace = {{"head_ace", {{"0", 2}, {"1", 3}, {"2", "x"}, {"7", 1}, {"03", 1}}},
                       {"head_feeder", {{"0", true}, {"3", 1}, {"head", true}}},
-                      {"head_manual", {{"1", true}}}};
+                      {"head_manual", {{"1", true}}},
+                      {"head_loading", {{"2", true}, {"3", "yes"}}}};
     const StatusDelta d = parse_ace_status(ace);
 
     REQUIRE(d.head_ace);
@@ -80,6 +81,10 @@ TEST_CASE("parse reads string head keys and drops anything else", "[multiace]") 
     CHECK(*d.head_feeder == std::array<bool, 4>{true, false, false, false});
     REQUIRE(d.head_manual);
     CHECK(*d.head_manual == std::array<bool, 4>{false, true, false, false});
+    REQUIRE(d.head_loading);
+    // A head the dict leaves out, or names with a wrong-typed value, is unknown.
+    CHECK(*d.head_loading ==
+          std::array<std::optional<bool>, 4>{std::nullopt, std::nullopt, true, std::nullopt});
 }
 
 TEST_CASE("parse leaves absent fields unset", "[multiace]") {
@@ -89,6 +94,7 @@ TEST_CASE("parse leaves absent fields unset", "[multiace]") {
     CHECK_FALSE(d.mode);
     CHECK_FALSE(d.head_ace);
     CHECK_FALSE(d.head_source);
+    CHECK_FALSE(d.head_loading);
     CHECK_FALSE(d.aces);
     CHECK_FALSE(d.swap_in_progress);
     CHECK_FALSE(d.last_swap_result);

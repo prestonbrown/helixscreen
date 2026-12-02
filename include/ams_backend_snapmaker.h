@@ -716,11 +716,34 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend {
         (void)changed;
     }
 
-    /// @p head holds filament loaded to its nozzle: the channel_state load
-    /// latch, set at load_finish. Caller holds mutex_.
+    /// Whether @p head holds filament loaded to its nozzle, when the extension
+    /// knows better than the channel_state latch: nullopt leaves the latch the
+    /// answer. Read on every query, so it never writes the latch itself.
+    [[nodiscard]] virtual std::optional<bool> head_loaded_override_locked(int head) const {
+        (void)head;
+        return std::nullopt;
+    }
+
+    /// @p head holds filament loaded to its nozzle: the extension's answer when
+    /// it has one, else the channel_state load latch, set at load_finish.
+    /// Caller holds mutex_.
     [[nodiscard]] bool head_loaded_locked(int head) const {
+        if (head < 0 || head >= kNumTools) {
+            return false;
+        }
+        return head_loaded_override_locked(head).value_or(
+            loaded_at_toolhead_[static_cast<size_t>(head)]);
+    }
+
+    /// The channel_state load latch alone, whatever the extension answers.
+    /// Caller holds mutex_.
+    [[nodiscard]] bool load_latch_locked(int head) const {
         return head >= 0 && head < kNumTools && loaded_at_toolhead_[static_cast<size_t>(head)];
     }
+
+    /// @p head's feed channel_state as last reported ("" before any).
+    /// Caller holds mutex_.
+    [[nodiscard]] const std::string& channel_state_locked(int head) const;
 
     void on_started() override;
     void on_lane_records_read_locked() override;
@@ -846,7 +869,7 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend {
     void converge_hand_fed_slots_locked(FrameEffects& fx) {
         for (int i = 0; i < kNumTools; ++i) {
             const bool raised = toolhead_switch_reported_[i] && sensor_filament_present_[i];
-            if (port_sensor_filament_present_[i] || loaded_at_toolhead_[i] ||
+            if (port_sensor_filament_present_[i] || head_loaded_locked(i) ||
                 head_is_upstream_fed_locked(i)) {
                 hand_fed_head_[i] = false;
             } else if (raised && !switch_was_raised_[i] && feed_presence_seen_[i]) {
@@ -974,7 +997,7 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend {
 
     /// Filament in tool i's toolhead short of the nozzle. Caller holds mutex_.
     [[nodiscard]] bool parked_in_toolhead_locked(int i) const {
-        return !loaded_at_toolhead_[i] && toolhead_switch_reported_[i] &&
+        return !head_loaded_locked(i) && toolhead_switch_reported_[i] &&
                sensor_filament_present_[i];
     }
 

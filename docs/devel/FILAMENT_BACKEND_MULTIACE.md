@@ -5,13 +5,16 @@ Snapmaker U1's four heads. `AmsBackendMultiAce` (`include/ams_backend_multiace.h
 Snapmaker U1 backend with those units added upstream of the heads: the U1 stays the printer,
 the ACE units are inventory feeding it. Tracking issue: prestonbrown/helixscreen#1660.
 
-> **Status: checked against three real rigs in multi mode, head mode not yet seen.** Written
-> against multiACE 1.27b and its engine API document (ENGINE_API.md in its docs), then read
-> against captures from a U1 in multi mode with ACE 2 Pro units on community (`ace2k`) and
-> stock (`v2`) firmware, an ACE Pro (`v1`) and a CFS Nano (`cfs`). The `capture_*` fixtures in
-> `tests/fixtures/multiace/` are those captures, anonymized: three idle objects and one load and
-> one unload per kind as delta frames, the first frame whole. The other fixtures are
-> synthesised from `get_status()` and stand in for head mode. Load/unload/select, the dryer,
+> **Status: checked against real rigs in both modes.** Written against multiACE 1.27b and its
+> engine API document (ENGINE_API.md in its docs), then read against captures from a U1 in multi
+> mode with ACE 2 Pro units on community (`ace2k`) and stock (`v2`) firmware, an ACE Pro (`v1`)
+> and a CFS Nano (`cfs`), and from a U1 in head mode with one ACE-fed head and one head on its
+> side feeder, on multiACE 1.99 (`run5`) and an engine before it (`run4`). The `capture_*`
+> fixtures in `tests/fixtures/multiace/` are those captures, anonymized: idle objects and loads
+> and unloads as delta frames, the first frame whole. The multi-mode ones carry the `ace` object
+> alone; the `capture_run4_head_*` and `capture_run5_head_*` ones carry the whole status (`ace`
+> and both `filament_feed` objects), frames that changed only temperatures, humidity or spool
+> usage dropped. The other fixtures are synthesised from `get_status()`. Load/unload/select, the dryer,
 > coded errors, the path view, spool numbering and bay editing are wired; device actions and
 > batch preload are not yet (see [Not yet](#not-yet); plan: `docs/devel/plans/2026-10-17-multiace-1660.md`).
 
@@ -73,11 +76,25 @@ always. Which bay can feed which head (`multiace::candidate_bays`, `head_for_bay
 
 A bay's `mapped_tool` and `extruder_name` are the head it feeds. The head's routed bay is
 `head_source[h]` (null: unloaded). The engine writes it within seconds of `ACE_LOAD_HEAD`,
-a minute or more before the filament reaches the nozzle, and the `ace` object carries no
-completion signal common to every kind (an `ace2k` or `v2` load fills in the head_source
-identity at the end, a CFS load at the start). So the routed bay reads LOADED only once its
-head's own load has finished: the channel_state latch the U1 sets at `load_finish`, which an
-engine load reaches as a stock one does. The units are rebuilt when that latch moves
+a minute or more before the filament reaches the nozzle, and keeps it across a Klipper
+restart, which resets the head's channel to `wait_insert`. A side-feeder head never appears in
+`head_source`; only `head_feeder` and its `filament_feed` channel describe it. So the routed
+bay reads LOADED only once its head is loaded, and the head's loaded state is the engine's
+account where it gives one (`AmsBackendMultiAce::head_loaded_override_locked`, through the
+U1 base's `head_loaded_override_locked` hook):
+
+| Engine reports | Head is loaded |
+|---|---|
+| `head_loading[h]` true (multiACE 1.99+, feeder heads included) | no: a load is running; a side-feeder load reaches `load_finish` a frame before it clears |
+| `head_loading[h]` false, ACE-fed head routed by `head_source` | yes, unless since the route was written this screen saw a load run on it that never reached `load_finish`, or the head's channel end an unload (a stock unload from another client leaves the route standing) |
+| anything else: feeder heads, unrouted heads, a head `head_loading` leaves out, an engine without `head_loading` | the channel_state latch the U1 sets at `load_finish` |
+
+`head_loading` is forgotten on a Klipper restart and when a whole `ace` object arrives without
+it. The toolhead switch is no load signal here: it still reads filament after an unload and
+dips with motion mid-print. On a head the engine answers for, a route that moves to another
+bay with no load running moves the loaded bay with it.
+
+The units are rebuilt when that answer moves
 (`AmsBackendMultiAce::finish_extension_locked`, run after the U1's own sections of a frame).
 The head lane's own colour and material stay the U1's, from `print_task_config`, which
 multiACE stamps on every load.
@@ -252,8 +269,6 @@ parser and backend. Full knob table: `docs/devel/MOCK_ENVIRONMENT_VARIABLES.md` 
 
 ## Not yet
 
-- Head mode against real data: the captures are all multi mode, so a head-mode rig with a
-  head on its side feeder is still read from the source and the synthesised fixtures.
 - A print started from another client (Mainsail, Fluidd, the slicer) while a bay swap's
   unload runs: if its start has not reached a status frame by the frame that shows the head
   empty, the deferred load is still sent, and Klipper queues it behind the start. This screen

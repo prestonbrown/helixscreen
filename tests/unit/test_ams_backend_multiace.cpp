@@ -55,13 +55,18 @@ std::string fixture_path(const std::string& name) {
     return root + "tests/fixtures/multiace/" + name;
 }
 
-json ace_frame(const std::string& fixture) {
+/// A fixture file as JSON: an ace object, a whole status, or a frame list.
+json status_file(const std::string& fixture) {
     std::ifstream f(fixture_path(fixture));
     INFO("fixture missing or unreadable: " << fixture_path(fixture));
     REQUIRE(f.is_open());
     json j;
     f >> j;
-    return json{{"ace", j}};
+    return j;
+}
+
+json ace_frame(const std::string& fixture) {
+    return json{{"ace", status_file(fixture)}};
 }
 
 json feed_frame(int head, const std::string& state, bool detected = true) {
@@ -1507,26 +1512,28 @@ TEST_CASE_METHOD(MultiAceFixture, "clearing a bay spool drops the edit and yield
 
 namespace {
 
-/// Feeds every frame of a captured delta sequence to @p b, in order.
-void replay(CapturingMultiAce& b, const std::string& fixture) {
-    std::ifstream f(fixture_path(fixture));
-    INFO("fixture missing or unreadable: " << fixture_path(fixture));
-    REQUIRE(f.is_open());
-    json frames;
-    f >> frames;
+/// Feeds every frame of a captured delta sequence to @p b, in order, calling
+/// @p after with each. A multi-mode capture's frames carry the ace object
+/// alone; a head-mode capture's carry the whole status.
+template <typename F> void replay(CapturingMultiAce& b, const std::string& fixture, F after) {
+    const json frames = status_file(fixture);
     REQUIRE(frames.is_array());
     for (const json& frame : frames) {
-        b.frame(json{{"ace", frame["ace"]}});
+        const json status =
+            frame.contains("status") ? frame["status"] : json{{"ace", frame["ace"]}};
+        b.frame(status);
+        after(status);
     }
+}
+
+void replay(CapturingMultiAce& b, const std::string& fixture) {
+    replay(b, fixture, [](const json&) {});
 }
 
 /// The engine's state after the last frame of @p fixture that carried it
 /// whole: every top-level field merged across the delta frames.
 json last_whole_ace(CapturingMultiAce&, const std::string& fixture) {
-    std::ifstream f(fixture_path(fixture));
-    REQUIRE(f.is_open());
-    json frames;
-    f >> frames;
+    const json frames = status_file(fixture);
     json merged = json::object();
     for (const json& frame : frames) {
         for (auto it = frame["ace"].begin(); it != frame["ace"].end(); ++it) {
@@ -1818,4 +1825,282 @@ TEST_CASE_METHOD(MultiAceFixture, "a dropped bay load names the unit by its plac
     b.frame(feed_frame(0, "preload_finish"));
     REQUIRE(b.errors.size() == 1);
     CHECK(b.errors[0].find("MMU 3 bay 2 was not loaded") == 0);
+}
+
+// Head-mode captures (#1660): a U1 in head mode with two ACE 2 Pro units, head
+// 2 (index 1) wired to the second unit and loaded from its bay 2, head 3
+// (index 2) on its own side feeder. These fixtures carry the whole status
+// (the ace object and both filament_feed objects); run5 is multiACE 1.99, which
+// reports head_loading, run4 an engine before it.
+
+namespace {
+
+json toolhead_switch(int head, bool detected) {
+    return json{{"filament_motion_sensor e" + std::to_string(head) + "_filament",
+                 {{"filament_detected", detected}}}};
+}
+
+constexpr int kAceHead = 1;    // head 2, fed by the second unit
+constexpr int kFeederHead = 2; // head 3, on its side feeder
+
+} // namespace
+
+TEST_CASE_METHOD(MultiAceFixture, "head-mode capture: both heads loaded",
+                 "[multiace][capture][head_mode]") {
+    using helix::ui::LaneNoun;
+    CapturingMultiAce b;
+    b.frame(status_file("capture_run5_head_idle_reloaded.json"));
+    const int bay = multiace::bay_global(1, 1);
+
+    // The ACE-fed head: a toolhead, routed from the second unit's bay 2.
+    CHECK(b.lane_noun_for(kAceHead) == LaneNoun::Toolhead);
+    CHECK(b.upstream_slot(kAceHead) == std::optional<int>{bay});
+    CHECK(b.head_for_slot(bay) == std::optional<int>{kAceHead});
+    CHECK(b.slot_has_filament_at_toolhead(kAceHead));
+    CHECK(b.get_slot_info(bay).status == SlotStatus::LOADED);
+    CHECK(b.get_slot_info(bay).material == "PETG");
+
+    // The side-feeder head never shows in head_source: a feeder lane, loaded
+    // from its own channel.
+    CHECK(b.lane_noun_for(kFeederHead) == LaneNoun::Feeder);
+    CHECK_FALSE(b.upstream_slot(kFeederHead).has_value());
+    CHECK(b.slot_has_filament_at_toolhead(kFeederHead));
+    CHECK(b.get_slot_info(kFeederHead).is_present());
+
+    const AmsSystemInfo info = b.get_system_info();
+    REQUIRE(info.units.size() == 3);
+    CHECK(info.units[1].name == "Oben");
+    CHECK(info.units[2].name == "Unten");
+    CHECK(info.units[2].topology == PathTopology::HUB);
+    CHECK(info.units[2].hub_tool_label == kAceHead);
+}
+
+TEST_CASE_METHOD(MultiAceFixture, "head-mode capture: nothing loaded",
+                 "[multiace][capture][head_mode]") {
+    CapturingMultiAce b;
+    b.frame(status_file("capture_run5_head_idle_empty.json"));
+    for (int h = 0; h < 4; ++h) {
+        INFO("head " << h);
+        CHECK_FALSE(b.upstream_slot(h).has_value());
+        CHECK_FALSE(b.slot_has_filament_at_toolhead(h));
+        CHECK_FALSE(b.slot_is_actively_loaded(h));
+    }
+    for (int s = 0; s < multiace::kBaysPerUnit; ++s) {
+        CHECK(b.get_slot_info(multiace::bay_global(1, s)).status == SlotStatus::AVAILABLE);
+    }
+    // The side feeder's filament is staged at its port, short of the head.
+    CHECK(b.get_slot_info(kFeederHead).status == SlotStatus::AVAILABLE);
+}
+
+TEST_CASE_METHOD(MultiAceFixture,
+                 "an ACE-fed head the engine calls loaded is loaded after a restart",
+                 "[multiace][capture][head_mode]") {
+    // After a Klipper restart the head's channel reads wait_insert while the
+    // engine still routes it and reports no load running.
+    CapturingMultiAce b;
+    b.frame(status_file("capture_run5_head_idle_loaded.json"));
+    const int bay = multiace::bay_global(1, 1);
+    REQUIRE(b.upstream_slot(kAceHead) == std::optional<int>{bay});
+    CHECK(b.slot_has_filament_at_toolhead(kAceHead));
+    CHECK(b.get_slot_info(bay).status == SlotStatus::LOADED);
+    CHECK(b.can_unload_from_toolhead(kAceHead));
+}
+
+TEST_CASE_METHOD(MultiAceFixture, "a head is not loaded while the engine reports its load running",
+                 "[multiace][capture][head_mode]") {
+    SECTION("an ACE load: head_source names the bay from the first frame") {
+        CapturingMultiAce b;
+        b.frame(status_file("capture_run5_head_idle_empty.json"));
+        const int bay = multiace::bay_global(1, 1);
+        bool saw_loading = false;
+        replay(b, "capture_run5_head_load_ace.json", [&](const json&) {
+            const bool loading = b.get_system_info().action != AmsAction::IDLE;
+            if (b.upstream_slot(kAceHead) && loading) {
+                saw_loading = true;
+                CHECK_FALSE(b.slot_has_filament_at_toolhead(kAceHead));
+                CHECK(b.get_slot_info(bay).status != SlotStatus::LOADED);
+            }
+        });
+        CHECK(saw_loading);
+        CHECK(b.slot_has_filament_at_toolhead(kAceHead));
+        CHECK(b.get_slot_info(bay).status == SlotStatus::LOADED);
+        CHECK(b.get_system_info().action == AmsAction::IDLE);
+    }
+    SECTION("a side-feeder load: load_finish lands a frame before head_loading clears") {
+        CapturingMultiAce b;
+        b.frame(status_file("capture_run5_head_idle_loaded.json"));
+        bool finish_while_loading = false;
+        bool feeder_loading = false;
+        std::set<AmsAction> steps;
+        replay(b, "capture_run5_head_load_feeder.json", [&](const json& st) {
+            const AmsSystemInfo info = b.get_system_info();
+            steps.insert(info.action);
+            if (info.action != AmsAction::IDLE) {
+                CHECK(info.operation_working_slot == kFeederHead);
+            }
+            if (st.contains("ace") && st["ace"].contains("head_loading")) {
+                feeder_loading = st["ace"]["head_loading"]["2"] == true;
+            }
+            if (feeder_loading) {
+                if (b.channel_snapshot(kFeederHead).state == "load_finish") {
+                    finish_while_loading = true;
+                }
+                CHECK_FALSE(b.slot_has_filament_at_toolhead(kFeederHead));
+            }
+            // The ACE-fed head beside it stays loaded throughout.
+            CHECK(b.slot_has_filament_at_toolhead(kAceHead));
+        });
+        CHECK(finish_while_loading);
+        CHECK(steps.count(AmsAction::HEATING) == 1);
+        CHECK(b.slot_has_filament_at_toolhead(kFeederHead));
+        CHECK_FALSE(b.upstream_slot(kFeederHead).has_value());
+        CHECK(b.lane_noun_for(kFeederHead) == helix::ui::LaneNoun::Feeder);
+    }
+}
+
+TEST_CASE_METHOD(MultiAceFixture, "captured head-mode unloads empty their heads",
+                 "[multiace][capture][head_mode]") {
+    SECTION("the side feeder") {
+        CapturingMultiAce b;
+        b.frame(status_file("capture_run5_head_idle_reloaded.json"));
+        REQUIRE(b.slot_has_filament_at_toolhead(kFeederHead));
+        bool saw_unloading = false;
+        replay(b, "capture_run5_head_unload_feeder.json", [&](const json&) {
+            if (b.get_system_info().action != AmsAction::IDLE) {
+                saw_unloading = true;
+                CHECK(b.get_system_info().operation_working_slot == kFeederHead);
+            }
+        });
+        CHECK(saw_unloading);
+        CHECK_FALSE(b.slot_has_filament_at_toolhead(kFeederHead));
+        CHECK(b.slot_has_filament_at_toolhead(kAceHead));
+    }
+    SECTION("the ACE-fed head, unloaded after a restart") {
+        CapturingMultiAce b;
+        b.frame(status_file("capture_run5_head_idle_loaded.json"));
+        const int bay = multiace::bay_global(1, 1);
+        REQUIRE(b.get_slot_info(bay).status == SlotStatus::LOADED);
+        replay(b, "capture_run5_head_unload_ace.json");
+        CHECK_FALSE(b.upstream_slot(kAceHead).has_value());
+        CHECK_FALSE(b.slot_has_filament_at_toolhead(kAceHead));
+        CHECK(b.get_slot_info(bay).status == SlotStatus::AVAILABLE);
+        CHECK(b.sent.empty());
+    }
+}
+
+TEST_CASE_METHOD(MultiAceFixture, "an engine without head_loading keeps the U1's load latch",
+                 "[multiace][capture][head_mode]") {
+    CapturingMultiAce b;
+    b.frame(status_file("capture_run4_head_idle_loaded.json"));
+    const int bay = multiace::bay_global(1, 1);
+    REQUIRE(b.upstream_slot(kAceHead) == std::optional<int>{bay});
+    // The channel rests at preload_finish with the route standing. The
+    // toolhead switch is no load signal: it still reads filament after an
+    // unload, and dips with motion mid-print.
+    b.frame(toolhead_switch(kAceHead, true));
+    CHECK_FALSE(b.slot_has_filament_at_toolhead(kAceHead));
+    CHECK(b.get_slot_info(bay).status == SlotStatus::AVAILABLE);
+
+    SECTION("a feeder load on that engine finishes at load_finish") {
+        replay(b, "capture_run4_head_load_feeder.json");
+        CHECK(b.slot_has_filament_at_toolhead(kFeederHead));
+        CHECK(b.lane_noun_for(kFeederHead) == helix::ui::LaneNoun::Feeder);
+    }
+}
+
+TEST_CASE_METHOD(MultiAceFixture,
+                 "an engine without head_loading reads a routed head loaded at load_finish",
+                 "[multiace][capture][head_mode]") {
+    // The head rests at preload_finish with the route standing, then loads
+    // again from the same bay.
+    CapturingMultiAce b;
+    b.frame(status_file("capture_run4_head_idle_loaded.json"));
+    const int bay = multiace::bay_global(1, 1);
+    bool saw_load_step = false;
+    replay(b, "capture_run4_head_load_ace.json", [&](const json&) {
+        if (b.get_system_info().action != AmsAction::IDLE) {
+            saw_load_step = true;
+            CHECK_FALSE(b.slot_has_filament_at_toolhead(kAceHead));
+            CHECK(b.get_slot_info(bay).status != SlotStatus::LOADED);
+        }
+    });
+    CHECK(saw_load_step);
+    CHECK(b.slot_has_filament_at_toolhead(kAceHead));
+    CHECK(b.get_slot_info(bay).status == SlotStatus::LOADED);
+}
+
+TEST_CASE_METHOD(MultiAceFixture, "a standing route does not outrank an unload seen live",
+                 "[multiace][capture][head_mode]") {
+    const int bay = multiace::bay_global(1, 1);
+    SECTION("a stock unload the engine did not run leaves the route standing") {
+        CapturingMultiAce b;
+        const json whole = status_file("capture_run5_head_idle_reloaded.json");
+        b.frame(whole);
+        REQUIRE(b.get_slot_info(bay).status == SlotStatus::LOADED);
+        b.frame(feed_frame(kAceHead, "unload_heating"));
+        b.frame(feed_frame(kAceHead, "unload_doing"));
+        b.frame(feed_frame(kAceHead, "unload_finish"));
+        REQUIRE(b.upstream_slot(kAceHead) == std::optional<int>{bay});
+        CHECK_FALSE(b.slot_has_filament_at_toolhead(kAceHead));
+        CHECK(b.get_slot_info(bay).status != SlotStatus::LOADED);
+
+        // The engine's next load writes the route again.
+        b.frame(json{{"ace", {{"head_source", {{"1", nullptr}}}}}});
+        b.frame(json{{"ace", {{"head_source", whole["ace"]["head_source"]}}}});
+        CHECK(b.slot_has_filament_at_toolhead(kAceHead));
+    }
+    SECTION("a restart during a load the screen watched") {
+        CapturingMultiAce b;
+        b.frame(status_file("capture_run5_head_idle_empty.json"));
+        b.frame(status_file("capture_run5_head_load_ace.json")[0]["status"]);
+        REQUIRE(b.upstream_slot(kAceHead) == std::optional<int>{bay});
+        b.on_klipper_restarted();
+        b.frame(json{{"ace", {{"head_loading", {{"1", false}}}}}});
+        b.frame(feed_frame(kAceHead, "wait_insert"));
+        CHECK_FALSE(b.slot_has_filament_at_toolhead(kAceHead));
+        CHECK(b.get_slot_info(bay).status != SlotStatus::LOADED);
+    }
+}
+
+TEST_CASE_METHOD(MultiAceFixture, "head_loading is forgotten when the engine stops reporting it",
+                 "[multiace][capture][head_mode]") {
+    CapturingMultiAce b;
+    b.frame(status_file("capture_run5_head_idle_reloaded.json"));
+    REQUIRE(b.slot_has_filament_at_toolhead(kFeederHead));
+    b.frame(json{{"ace", {{"head_loading", {{"2", true}}}}}});
+    REQUIRE_FALSE(b.slot_has_filament_at_toolhead(kFeederHead));
+
+    SECTION("Klipper restarts") {
+        b.on_klipper_restarted();
+        CHECK(b.slot_has_filament_at_toolhead(kFeederHead));
+    }
+    SECTION("a whole ace object arrives without it") {
+        b.frame(json{{"ace", status_file("capture_run4_head_idle_reloaded.json")["ace"]}});
+        CHECK(b.slot_has_filament_at_toolhead(kFeederHead));
+    }
+}
+
+TEST_CASE_METHOD(MultiAceFixture, "a route moving to another bay of a loaded head loads that bay",
+                 "[multiace][capture][head_mode]") {
+    CapturingMultiAce b;
+    const json whole = status_file("capture_run5_head_idle_reloaded.json");
+    b.frame(whole);
+    const int first = multiace::bay_global(1, 1);
+    const int second = multiace::bay_global(1, 2);
+    REQUIRE(b.get_slot_info(first).status == SlotStatus::LOADED);
+
+    json source = whole["ace"]["head_source"];
+    source["1"]["slot"] = 2;
+    b.frame(json{{"ace", {{"head_source", source}}}});
+    CHECK(b.get_slot_info(second).status == SlotStatus::LOADED);
+    CHECK(b.get_slot_info(first).status != SlotStatus::LOADED);
+}
+
+TEST_CASE_METHOD(MultiAceFixture, "the engine's account of a head holds only while it is active",
+                 "[multiace][capture][head_mode]") {
+    CapturingMultiAce b;
+    b.frame(status_file("capture_run5_head_idle_loaded.json"));
+    REQUIRE(b.slot_has_filament_at_toolhead(kAceHead));
+    b.frame(json{{"ace", {{"mode", "normal"}}}});
+    CHECK_FALSE(b.slot_has_filament_at_toolhead(kAceHead));
 }
