@@ -10126,9 +10126,9 @@ TEST_CASE("AFC load steps follow the poop, wipe and kick settings",
         load_cfg("[AFC]\npoop: True\nwipe: True\nkick: True\n");
         CHECK(swap_ids() == Ids{"heat", "unload", "feed", "poop", "brush", "kick", "load"});
     }
-    SECTION("loaded but the keys are absent: today's list") {
+    SECTION("loaded but the keys are absent: AFC defaults them off, so the steps hide") {
         load_cfg("[AFC]\ntool_cut: False\n");
-        CHECK(swap_ids() == Ids{"heat", "unload", "feed", "poop", "brush", "kick", "load"});
+        CHECK(swap_ids() == Ids{"heat", "unload", "feed", "load"});
     }
     SECTION("the tip step and the service steps filter independently") {
         load_cfg("[AFC]\nform_tip: True\npoop: False\nwipe: True\nkick: False\n");

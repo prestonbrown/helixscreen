@@ -6949,9 +6949,9 @@ void AmsBackendAfc::update_tip_method_from_config() {
     if (afc_config_ && afc_config_->is_loaded()) {
         const auto& parser = afc_config_->parser();
         ServiceStepConfig service;
-        service.poop = parser.get_bool("AFC", "poop", true);
-        service.wipe = parser.get_bool("AFC", "wipe", true);
-        service.kick = parser.get_bool("AFC", "kick", true);
+        service.poop = parser.get_bool("AFC", "poop", false);
+        service.wipe = parser.get_bool("AFC", "wipe", false);
+        service.kick = parser.get_bool("AFC", "kick", false);
         service_step_config_ = service;
         TipConfig cfg;
         // Toolhead cutting (pin-based cutter at the nozzle) from the [AFC] section.
