@@ -413,6 +413,8 @@ class ToolsUnitBackend : public AmsBackendMock {
   public:
     explicit ToolsUnitBackend(PathTopology topology = PathTopology::PARALLEL, int lanes = 0)
         : AmsBackendMock(6), topology_(topology), lanes_(lanes) {
+        // A drawn unit 0 makes every unit a tile, the overview shape these cases measure.
+        set_unit_model("BoxTurtle", PathTopology::HUB);
         set_unit_layout({4, 2});
     }
     [[nodiscard]] AmsSystemInfo get_system_info() const override {
