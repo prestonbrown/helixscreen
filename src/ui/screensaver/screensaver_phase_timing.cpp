@@ -16,12 +16,26 @@
 #include <sys/system_properties.h>
 #endif
 
+// The SDL software display driver times its own SDL calls.
+#if LV_USE_SDL && !LV_SDL_USE_EGL && !LV_USE_DRAW_SDL
+#define HELIX_DISPLAY_SDL_SW_TIMES 1
+#else
+#define HELIX_DISPLAY_SDL_SW_TIMES 0
+#endif
+
+#if HELIX_DISPLAY_SDL_SW_TIMES
+// Defined by the SDL software display driver (patches/lvgl_sdl_sw_android_debug.patch).
+extern "C" uint32_t lv_sdl_sw_update_times(lv_display_t* display, uint64_t* upload_ns,
+                                           uint64_t* copy_ns, uint64_t* present_ns);
+#endif
+
 namespace helix::ui {
 
 namespace {
 
-constexpr const char* kPhaseNames[] = {"evaluate", "scene",   "resolve", "upscale", "overlay",
-                                       "frame",    "refresh", "render",  "flush"};
+constexpr const char* kPhaseNames[] = {"evaluate", "scene",  "resolve", "upscale",
+                                       "overlay",  "frame",  "refresh", "render",
+                                       "flush",    "upload", "copy",    "present"};
 static_assert(sizeof(kPhaseNames) / sizeof(kPhaseNames[0]) ==
               static_cast<size_t>(SaverPhase::kCount));
 
@@ -47,7 +61,24 @@ struct Run {
     uint64_t refresh_start_ns = 0;
     uint64_t render_start_ns = 0;
     uint64_t flush_start_ns = 0;
+    uint32_t sdl_serial = 0;
 };
+
+/// Adds the SDL calls of the update the last flush made, once per update.
+void add_sdl_update_times([[maybe_unused]] Run& r, [[maybe_unused]] lv_display_t* display) {
+#if HELIX_DISPLAY_SDL_SW_TIMES
+    uint64_t upload = 0;
+    uint64_t copy = 0;
+    uint64_t present = 0;
+    const uint32_t serial = lv_sdl_sw_update_times(display, &upload, &copy, &present);
+    if (serial != 0 && serial != r.sdl_serial) {
+        r.sdl_serial = serial;
+        r.totals.add(SaverPhase::Upload, upload);
+        r.totals.add(SaverPhase::Copy, copy);
+        r.totals.add(SaverPhase::Present, present);
+    }
+#endif
+}
 
 Run& run() {
     static Run r;
@@ -90,6 +121,7 @@ void on_display_event(lv_event_t* e) {
             r.totals.add(SaverPhase::Flush, now - r.flush_start_ns);
             r.flush_start_ns = 0;
         }
+        add_sdl_update_times(r, static_cast<lv_display_t*>(lv_event_get_current_target(e)));
         break;
     default:
         break;

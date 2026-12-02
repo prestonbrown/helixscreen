@@ -22,6 +22,9 @@ enum class SaverPhase : uint8_t {
     Refresh,  ///< LVGL's refresh of the display, from REFR_START to REFR_READY
     Render,   ///< LVGL drawing the invalidated areas, flushes included
     Flush,    ///< the display driver's flushes: SDL's texture upload and present
+    Upload,   ///< within the flush, SDL_UpdateTexture (SDL software driver only)
+    Copy,     ///< SDL_RenderClear and SDL_RenderCopy
+    Present,  ///< SDL_RenderPresent, which may wait for the GPU or vsync
     kCount,
 };
 

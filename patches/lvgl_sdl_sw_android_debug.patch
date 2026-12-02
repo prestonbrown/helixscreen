@@ -1,5 +1,5 @@
 diff --git a/src/drivers/sdl/lv_sdl_sw.c b/src/drivers/sdl/lv_sdl_sw.c
-index b936724a9..595668cf5 100644
+index b936724a9..2646737bb 100644
 --- a/src/drivers/sdl/lv_sdl_sw.c
 +++ b/src/drivers/sdl/lv_sdl_sw.c
 @@ -43,6 +43,10 @@ typedef struct {
@@ -13,15 +13,17 @@ index b936724a9..595668cf5 100644
  } lv_sdl_sw_display_data_t;
  
  /**********************
-@@ -53,6 +57,7 @@ static void * sdl_draw_buf_realloc_aligned(void * ptr, size_t new_size);
+@@ -53,6 +57,9 @@ static void * sdl_draw_buf_realloc_aligned(void * ptr, size_t new_size);
  static void sdl_draw_buf_free(void * ptr);
  static void flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map);
  static lv_result_t window_update(lv_display_t * disp);
++uint32_t lv_sdl_sw_update_times(lv_display_t * display, uint64_t * upload_ns, uint64_t * copy_ns,
++                                uint64_t * present_ns);
 +static lv_result_t redraw(lv_display_t * disp);
  
  static inline int sdl_render_mode(void)
  {
-@@ -68,7 +73,7 @@ const lv_sdl_backend_ops_t lv_sdl_backend_ops = {
+@@ -68,10 +75,20 @@ const lv_sdl_backend_ops_t lv_sdl_backend_ops = {
      .init_display = init_display,
      .resize_display = resize_display,
      .deinit_display = deinit_display,
@@ -30,7 +32,20 @@ index b936724a9..595668cf5 100644
      .get_renderer = get_renderer,
  };
  
-@@ -115,21 +120,21 @@ static lv_result_t init_display(lv_display_t * display)
++/*How long the last window_update() spent in each SDL call, for profiling. No header declares
++ *lv_sdl_sw_update_times(): a caller that wants it declares it itself.*/
++static struct {
++    lv_display_t * display;
++    uint32_t serial;
++    uint64_t upload_ns;
++    uint64_t copy_ns;
++    uint64_t present_ns;
++} update_times;
++
+ /**********************
+  *  STATIC VARIABLES
+  **********************/
+@@ -115,21 +132,21 @@ static lv_result_t init_display(lv_display_t * display)
  
      lv_display_set_flush_cb(display, flush_cb);
  
@@ -55,7 +70,7 @@ index b936724a9..595668cf5 100644
      }
      return LV_RESULT_OK;
  }
-@@ -180,14 +185,20 @@ static lv_result_t resize_display(lv_display_t * display)
+@@ -180,14 +197,20 @@ static lv_result_t resize_display(lv_display_t * display)
              ddata->fb2 = sdl_draw_buf_realloc_aligned(ddata->fb2, stride * display->ver_res);
              lv_memset(ddata->fb2, 0x00, stride * display->ver_res);
          }
@@ -78,7 +93,7 @@ index b936724a9..595668cf5 100644
      return LV_RESULT_OK;
  }
  
-@@ -195,7 +206,10 @@ static void deinit_display(lv_display_t * display)
+@@ -195,7 +218,10 @@ static void deinit_display(lv_display_t * display)
  {
  
      lv_sdl_sw_display_data_t * ddata = lv_sdl_backend_get_display_data(display);
@@ -90,7 +105,7 @@ index b936724a9..595668cf5 100644
      if(ddata->texture) {
          SDL_DestroyTexture(ddata->texture);
          ddata->texture = NULL;
-@@ -245,7 +259,15 @@ static void * sdl_draw_buf_realloc_aligned(void * ptr, size_t new_size)
+@@ -245,7 +271,15 @@ static void * sdl_draw_buf_realloc_aligned(void * ptr, size_t new_size)
  #ifndef _WIN32
      /* Size must be multiple of align, See: https://en.cppreference.com/w/c/memory/aligned_alloc */
  #define BUF_ALIGN (LV_DRAW_BUF_ALIGN < sizeof(void *) ? sizeof(void *) : LV_DRAW_BUF_ALIGN)
@@ -106,7 +121,7 @@ index b936724a9..595668cf5 100644
  #else
      return _aligned_malloc(LV_ALIGN_UP(new_size, LV_DRAW_BUF_ALIGN), LV_DRAW_BUF_ALIGN);
  #endif /* _WIN32 */
-@@ -266,7 +288,7 @@ static void flush_cb(lv_display_t * display, const lv_area_t * area, uint8_t * p
+@@ -266,7 +300,7 @@ static void flush_cb(lv_display_t * display, const lv_area_t * area, uint8_t * p
      lv_sdl_sw_display_data_t * ddata = lv_sdl_backend_get_display_data(display);
      uint32_t * argb_px_map = NULL;
  
@@ -115,7 +130,7 @@ index b936724a9..595668cf5 100644
          if(cf == LV_COLOR_FORMAT_RGB565_SWAPPED) {
              uint32_t width = lv_area_get_width(area);
              uint32_t height = lv_area_get_height(area);
-@@ -322,6 +344,18 @@ static void flush_cb(lv_display_t * display, const lv_area_t * area, uint8_t * p
+@@ -322,6 +356,18 @@ static void flush_cb(lv_display_t * display, const lv_area_t * area, uint8_t * p
          }
      }
  
@@ -134,13 +149,15 @@ index b936724a9..595668cf5 100644
      if(lv_display_flush_is_last(display)) {
          if(sdl_render_mode() != LV_DISPLAY_RENDER_MODE_PARTIAL) {
              ddata->fb_act = px_map;
-@@ -340,7 +374,16 @@ static lv_result_t window_update(lv_display_t * display)
+@@ -340,14 +386,56 @@ static lv_result_t window_update(lv_display_t * display)
          cf = LV_COLOR_FORMAT_ARGB8888;
      }
      uint32_t stride = lv_draw_buf_width_to_stride(display->hor_res, cf);
 -    SDL_UpdateTexture(ddata->texture, NULL, ddata->fb_act, stride);
 +    /*Whole rows only: a rect as wide as the texture keeps the source rows contiguous, so
 +     *GLES2, which has no GL_UNPACK_ROW_LENGTH, uploads them without a repacking copy.*/
++    const double ns_per_tick = 1e9 / (double)SDL_GetPerformanceFrequency();
++    const uint64_t t0 = SDL_GetPerformanceCounter();
 +    int32_t y1 = LV_MAX(ddata->upload_y1, 0);
 +    int32_t y2 = LV_MIN(ddata->upload_y2, display->ver_res - 1);
 +    if(y1 <= y2) {
@@ -149,13 +166,37 @@ index b936724a9..595668cf5 100644
 +    }
 +    ddata->upload_y1 = INT32_MAX;
 +    ddata->upload_y2 = INT32_MIN;
++    const uint64_t t1 = SDL_GetPerformanceCounter();
  
      SDL_RenderClear(ddata->renderer);
  
-@@ -350,4 +393,13 @@ static lv_result_t window_update(lv_display_t * display)
+     /*Update the renderer with the texture containing the rendered image*/
+     SDL_RenderCopy(ddata->renderer, ddata->texture, NULL, NULL);
++    const uint64_t t2 = SDL_GetPerformanceCounter();
+     SDL_RenderPresent(ddata->renderer);
++    const uint64_t t3 = SDL_GetPerformanceCounter();
++
++    update_times.display = display;
++    update_times.serial++;
++    update_times.upload_ns = (uint64_t)((double)(t1 - t0) * ns_per_tick);
++    update_times.copy_ns = (uint64_t)((double)(t2 - t1) * ns_per_tick);
++    update_times.present_ns = (uint64_t)((double)(t3 - t2) * ns_per_tick);
      return LV_RESULT_OK;
  }
  
++/*Copies out the last window_update()'s times for `display`: the texture upload, the clear
++ *and copy, and the present. Returns the update's serial, which changes with every update,
++ *or 0 when no update of `display` was timed.*/
++uint32_t lv_sdl_sw_update_times(lv_display_t * display, uint64_t * upload_ns, uint64_t * copy_ns,
++                                uint64_t * present_ns)
++{
++    if(display == NULL || update_times.display != display) return 0;
++    *upload_ns = update_times.upload_ns;
++    *copy_ns = update_times.copy_ns;
++    *present_ns = update_times.present_ns;
++    return update_times.serial;
++}
++
 +/*An expose can follow a lost GL context, so it uploads the whole framebuffer.*/
 +static lv_result_t redraw(lv_display_t * display)
 +{
