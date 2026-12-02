@@ -127,7 +127,7 @@ class TaglessMoonrakerClient : public MoonrakerClientMock {
                 },
                 error_cb, timeout_ms, silent, intent);
         }
-        if (method == "server.info" && success_cb) {
+        if (method == "server.info" && success_cb && moonraker_placeholder) {
             return MoonrakerClientMock::send_jsonrpc(
                 method, params,
                 [success_cb](const json& response) {
@@ -144,6 +144,9 @@ class TaglessMoonrakerClient : public MoonrakerClientMock {
     /// printer.info reports "?" for software_version, as a Klipper run from
     /// outside a git checkout does.
     bool klipper_placeholder = false;
+
+    /// server.info reports "?" for moonraker_version.
+    bool moonraker_placeholder = true;
 };
 
 } // namespace
@@ -178,5 +181,43 @@ TEST_CASE("Discovery reads a placeholder version from update_manager",
         CHECK(client.hardware().software_version() == "25d8714");
         CHECK(std::string(lv_subject_get_string(
                   state.versions_state().get_klipper_version_subject())) == "25d8714");
+    }
+}
+
+TEST_CASE("Versions publish while Klippy is not ready",
+          "[versions][moonraker_version][discovery]") {
+    using KS = MoonrakerClientMock::KlippyState;
+    const KS klippy = GENERATE(KS::ERROR, KS::STARTUP);
+    LVGLTestFixture fixture;
+    PrinterState& state = get_printer_state();
+    PrinterStateTestAccess::reset(state);
+    state.init_subjects(false);
+    TaglessMoonrakerClient client;
+    client.set_klippy_state(klippy);
+    const auto discover = [&] {
+        bool completed = false;
+        bool deferred = false;
+        client.discover_printer_real([&completed]() { completed = true; },
+                                     [&deferred](const std::string&) { deferred = true; });
+        REQUIRE_FALSE(completed);
+        REQUIRE(deferred);
+        UpdateQueue::instance().drain();
+    };
+    const auto shown = [](lv_subject_t* subject) {
+        return std::string(lv_subject_get_string(subject));
+    };
+
+    SECTION("from server.info and printer.info") {
+        client.moonraker_placeholder = false;
+        discover();
+        CHECK(shown(state.versions_state().get_moonraker_version_subject()) == "v0.9.3-mock");
+        CHECK(shown(state.versions_state().get_klipper_version_subject()) == "v0.12.0-mock");
+    }
+
+    SECTION("from update_manager when both report a placeholder") {
+        client.klipper_placeholder = true;
+        discover();
+        CHECK(shown(state.versions_state().get_moonraker_version_subject()) == "9e676eb");
+        CHECK(shown(state.versions_state().get_klipper_version_subject()) == "25d8714");
     }
 }

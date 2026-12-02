@@ -280,6 +280,21 @@ class MoonrakerDiscoverySequence {
      */
     void fetch_update_manager_version(uint64_t seq, const std::string& app);
 
+    /// fetch_update_manager_version() for @p app when @p version is a
+    /// placeholder and the server lists update_manager.
+    void fetch_version_if_placeholder(uint64_t seq, const std::string& app,
+                                      const std::string& version);
+
+    /**
+     * @brief Publish both software versions while Klippy is not ready
+     *
+     * Versions need only Moonraker: @p server_info (the gate's server.info
+     * result) names Moonraker's, and printer.info answers with Klipper's even
+     * while Klippy is in error or starting up. The rest of discovery waits for
+     * Klippy; this keeps the Printer Manager from showing no versions meanwhile.
+     */
+    void publish_versions_without_klippy(uint64_t seq, const json& server_info);
+
     /**
      * @brief Record the hardware fields carried by a machine.system_info reply
      *

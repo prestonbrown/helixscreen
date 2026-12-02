@@ -294,6 +294,56 @@ void MoonrakerDiscoverySequence::publish_identity_locked() {
                                                           : reported_machine_name_);
 }
 
+void MoonrakerDiscoverySequence::fetch_version_if_placeholder(uint64_t seq, const std::string& app,
+                                                              const std::string& version) {
+    if (helix::is_placeholder_version(version) && update_manager_listed_) {
+        fetch_update_manager_version(seq, app);
+    }
+}
+
+void MoonrakerDiscoverySequence::publish_versions_without_klippy(uint64_t seq,
+                                                                 const json& server_info) {
+    const auto moonraker_version =
+        helix::json_util::safe_string(server_info, "moonraker_version", "unknown");
+    bool listed = false;
+    if (const json* components = helix::json_util::find_array(server_info, "components")) {
+        listed = std::find(components->begin(), components->end(), "update_manager") !=
+                 components->end();
+    }
+    update_manager_listed_ = listed;
+    {
+        std::lock_guard<std::mutex> lock(hardware_mutex_);
+        hardware_.set_moonraker_version(moonraker_version);
+    }
+    get_printer_state().set_moonraker_version(moonraker_version);
+    fetch_version_if_placeholder(seq, "moonraker", moonraker_version);
+
+    client_.send_jsonrpc(
+        "printer.info", json::object(),
+        [this, seq](const json& printer_response) {
+            if (is_stale() || !is_current_sequence(seq))
+                return;
+            const json* result = helix::json_util::find_member(printer_response, "result");
+            if (result == nullptr)
+                return;
+            // Only the version: the rest of printer.info is discovery's to apply.
+            const auto version =
+                helix::json_util::safe_string(*result, "software_version", "unknown");
+            {
+                std::lock_guard<std::mutex> lock(hardware_mutex_);
+                hardware_.set_software_version(version);
+            }
+            get_printer_state().set_klipper_version(version);
+            fetch_version_if_placeholder(seq, "klipper", version);
+        },
+        [](const MoonrakerError& err) {
+            spdlog::debug("[Moonraker Client] printer.info while Klippy is not ready failed: {}",
+                          err.message);
+        },
+        0,     // default timeout
+        true); // silent: the Klipper version stays unknown
+}
+
 void MoonrakerDiscoverySequence::fetch_update_manager_version(uint64_t seq,
                                                               const std::string& app) {
     client_.send_jsonrpc(
@@ -556,6 +606,9 @@ void MoonrakerDiscoverySequence::on_klippy_gate(uint64_t seq, const json& server
         // Query them even when Klippy isn't ready so users can power on their printer.
         discover_power_devices();
         discover_sensors();
+        if (const json* result = helix::json_util::find_member(server_info_response, "result")) {
+            publish_versions_without_klippy(seq, *result);
+        }
 
         // The gate also stops the subscription that would have carried
         // Klippy's state and reason, so fetch them: a config error at
@@ -837,9 +890,7 @@ void MoonrakerDiscoverySequence::apply_server_components(uint64_t seq, const jso
     update_manager_listed_ =
         std::find(components.begin(), components.end(), "update_manager") != components.end();
     get_printer_state().capabilities_state().set_update_manager_available(update_manager_listed_);
-    if (helix::is_placeholder_version(moonraker_version) && update_manager_listed_) {
-        fetch_update_manager_version(seq, "moonraker");
-    }
+    fetch_version_if_placeholder(seq, "moonraker", moonraker_version);
 }
 
 void MoonrakerDiscoverySequence::query_spoolman_status(uint64_t seq) {
@@ -924,9 +975,7 @@ void MoonrakerDiscoverySequence::on_printer_info(uint64_t seq, const json& print
             software_version = hardware_.software_version();
         }
         // Klipper run from outside a git checkout reports "?".
-        if (helix::is_placeholder_version(software_version) && update_manager_listed_) {
-            fetch_update_manager_version(seq, "klipper");
-        }
+        fetch_version_if_placeholder(seq, "klipper", software_version);
     }
 
     // Step 4: Query configfile for accelerometer detection and macro fan analysis.
