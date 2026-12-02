@@ -494,6 +494,16 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// and docs/devel/FILAMENT_MANAGEMENT.md § "AFC console response contract".
     [[nodiscard]] std::optional<std::string>
     match_bare_narration_phase(const std::string& line) const override;
+    /// The phase "Unloading laneN" lights: form_tip when AFC.cfg forms tips,
+    /// otherwise the retract.
+    [[nodiscard]] std::string unload_first_phase() const;
+
+    /// CHANGE_TOOL names the incoming lane (next_lane) before it unloads, so an
+    /// unload without one is a TOOL_UNLOAD of its own, not half a swap.
+    [[nodiscard]] std::optional<StepOperationType> firmware_step_operation() const override;
+    /// The temperature AFC's heat-wait line names, in decidegrees.
+    [[nodiscard]] std::optional<int>
+    narrated_heat_target_deci(const std::string& line) const override;
 
     /// A line naming AFC or a lane that matched no phase, minus AFC's known
     /// phase-less lines (tool-change banners, `already loaded`, buffer
@@ -1874,6 +1884,15 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         bool form_tip = false;
     };
     std::optional<TipConfig> tip_config_;
+    /// The [AFC] flags that decide which toolhead service macros a load runs
+    /// (do_poop_kick_wipe). Unset until AFC.cfg has loaded (all steps show); once loaded, a key it
+    /// omits is off, as in AFC.
+    struct ServiceStepConfig {
+        bool poop = true;
+        bool wipe = true;
+        bool kick = true;
+    };
+    std::optional<ServiceStepConfig> service_step_config_;
     /// Each hub's `cut` from its AFC_hub status object.
     std::unordered_map<std::string, bool> hub_cut_;
 

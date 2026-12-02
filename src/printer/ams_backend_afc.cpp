@@ -1170,11 +1170,30 @@ AmsBackendAfc::toolchange_phase_template(StepOperationType op) const {
     //
     // The tip step follows AFC.cfg (update_tip_method_from_config()): a cut where a cutter is
     // on, tip forming where form_tip is, and no step while neither is, or is not yet known.
+    // The purge, brush and kick steps follow the [AFC] poop, wipe and kick flags the same way:
+    // AFC runs each macro only when its flag is on. Until AFC.cfg has loaded all three show.
     TipMethod tip = TipMethod::NONE;
+    ServiceStepConfig service;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         tip = system_info_.tip_method;
+        if (service_step_config_)
+            service = *service_step_config_;
     }
+    const auto with_service_steps = [service](std::vector<ToolchangePhase> phases) {
+        const auto drop = [&phases](const char* id) {
+            phases.erase(std::remove_if(phases.begin(), phases.end(),
+                                        [id](const ToolchangePhase& p) { return p.id == id; }),
+                         phases.end());
+        };
+        if (!service.poop)
+            drop("poop");
+        if (!service.wipe)
+            drop("brush");
+        if (!service.kick)
+            drop("kick");
+        return phases;
+    };
     const auto with_tip = [tip](std::vector<ToolchangePhase> phases) {
         if (tip == TipMethod::CUT)
             phases.insert(phases.begin() + 1, {"cut", "Cut tip", true});
@@ -1184,7 +1203,7 @@ AmsBackendAfc::toolchange_phase_template(StepOperationType op) const {
     };
     switch (op) {
     case StepOperationType::LOAD_SWAP:
-        return with_tip({
+        return with_tip(with_service_steps({
             {"heat", "Heat nozzle", false},
             {"unload", "Unload filament", false},
             {"feed", "Feed filament", false},
@@ -1192,13 +1211,16 @@ AmsBackendAfc::toolchange_phase_template(StepOperationType op) const {
             {"brush", "Brush nozzle", true},
             {"kick", "Kick away", true},
             {"load", "Load complete", false},
-        });
+        }));
     case StepOperationType::LOAD_FRESH:
-        return {
-            {"heat", "Heat nozzle", false},    {"feed", "Feed filament", false},
-            {"poop", "Purge to bucket", true}, {"brush", "Brush nozzle", true},
-            {"kick", "Kick away", true},       {"load", "Load complete", false},
-        };
+        return with_service_steps({
+            {"heat", "Heat nozzle", false},
+            {"feed", "Feed filament", false},
+            {"poop", "Purge to bucket", true},
+            {"brush", "Brush nozzle", true},
+            {"kick", "Kick away", true},
+            {"load", "Load complete", false},
+        });
     case StepOperationType::UNLOAD:
         return with_tip({
             {"heat", "Heat nozzle", false},
@@ -1308,9 +1330,23 @@ AmsBackendAfc::match_bare_narration_phase(const std::string& line) const {
     // tests/unit/test_afc_console_corpus.cpp, captured from a live BoxTurtle:
     //
     //   Loading lane3                          -> feed
-    //   Unloading lane1                        -> unload
+    //   Unloading lane1                        -> form_tip when AFC.cfg forms tips, else unload
+    //   AFC-TIP-FORM: <step>                   -> form_tip
+    //   AFC-TIP-FORM: Done                     -> unload
     //   lane3 is now loaded in toolhead t:0    -> load
     //   Lane lane1 unload done t:0             -> unload
+    //   Setting extruder temperature to 220.0 and waiting for extruder to reach temperature
+    //                                          -> heat
+    //
+    // TOOL_UNLOAD names the lane before it forms the tip, and tip forming
+    // reports its own Done, so with form_tip on the lane line lights the tip
+    // step and Done moves the bar to the retract.
+    //
+    // TOOL_LOAD and TOOL_UNLOAD name the lane BEFORE _check_extruder_temp()
+    // heats for it, so on a cold nozzle "Loading lane0" is followed by the heat
+    // wait. AmsState holds the bar on heat through that wait and returns it to
+    // the lane's phase once the nozzle is hot. Only the waiting form is a heat:
+    // a lowered target is set without one.
     //
     // Deliberately NOT mapped, because the step template has no phase for them:
     // `Tool Change - lane1 -> lane3`, `Total change time: t:0`, and the #1183
@@ -1326,8 +1362,13 @@ AmsBackendAfc::match_bare_narration_phase(const std::string& line) const {
         if (t[0] == "loading")
             return "feed";
         if (t[0] == "unloading")
-            return "unload";
+            return unload_first_phase();
     }
+
+    // AFC_form_tip.tip_form() prefixes every step, its cooldown wait and its
+    // re-heat included; "Done" ends it and TOOL_UNLOAD retracts next.
+    if (t[0] == "afc-tip-form:")
+        return t.size() == 2 && t[1] == "done" ? "unload" : "form_tip";
 
     // Five fixed words in fixed positions after the lane name. The trailing
     // `t:<n>` is optional so pre-toolchanger AFC builds still match.
@@ -1338,7 +1379,52 @@ AmsBackendAfc::match_bare_narration_phase(const std::string& line) const {
     if (t.size() >= 4 && t[0] == "lane" && t[2] == "unload" && t[3] == "done")
         return "unload";
 
+    static const std::vector<std::string> kHeatWaitTail = {
+        "and", "waiting", "for", "extruder", "to", "reach", "temperature"};
+    if (t.size() == 5 + kHeatWaitTail.size() && t[0] == "setting" && t[1] == "extruder" &&
+        t[2] == "temperature" && t[3] == "to" &&
+        std::equal(kHeatWaitTail.begin(), kHeatWaitTail.end(), t.begin() + 5))
+        return std::string(kHeatPhaseId);
+
     return std::nullopt;
+}
+
+std::optional<int> AmsBackendAfc::narrated_heat_target_deci(const std::string& line) const {
+    if (match_bare_narration_phase(line) != std::optional<std::string>(kHeatPhaseId))
+        return std::nullopt;
+    // "Setting extruder temperature to <T> and waiting ...": T is the fifth word.
+    const std::vector<std::string> t = split_lower_words(line);
+    const auto celsius = helix::text_io::parse_double(t[4]);
+    if (!celsius || *celsius <= 0)
+        return std::nullopt;
+    return static_cast<int>(*celsius * 10.0 + 0.5);
+}
+
+std::optional<StepOperationType> AmsBackendAfc::firmware_step_operation() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    // Before v1.2.0 AFC leaves next_lane naming the lane CHANGE_TOOL loaded, so
+    // unloading that very lane is a TOOL_UNLOAD of its own.
+    const bool stale_next_lane =
+        system_info_.action == AmsAction::UNLOADING && next_lane_ == toolhead_lane_;
+    if (toolchange_in_progress_ && !stale_next_lane)
+        return StepOperationType::LOAD_SWAP;
+    switch (system_info_.action) {
+    case AmsAction::UNLOADING:
+        return StepOperationType::UNLOAD;
+    case AmsAction::LOADING:
+        return StepOperationType::LOAD_FRESH;
+    default:
+        return std::nullopt;
+    }
+}
+
+std::string AmsBackendAfc::unload_first_phase() const {
+    // Tip forming ends on its own "Done" line, which hands the bar to the retract.
+    // AFC_Cut has no such end line at the default verbosity, so lighting the cut
+    // here would hold it through the whole retract; the cut's own lines are the
+    // only thing that could light it, and they arrive after the lane is named.
+    std::lock_guard<std::mutex> lock(mutex_);
+    return system_info_.tip_method == TipMethod::TIP_FORM ? "form_tip" : "unload";
 }
 
 bool AmsBackendAfc::is_narration_drift_candidate(const std::string& line) const {
@@ -6804,8 +6890,14 @@ bool AmsBackendAfc::get_macro_var_bool(const std::string& key, bool default_val)
 void AmsBackendAfc::update_tip_method_from_config() {
     std::lock_guard<std::mutex> lock(mutex_);
     tip_config_ = std::nullopt;
+    service_step_config_ = std::nullopt;
     if (afc_config_ && afc_config_->is_loaded()) {
         const auto& parser = afc_config_->parser();
+        ServiceStepConfig service;
+        service.poop = parser.get_bool("AFC", "poop", false);
+        service.wipe = parser.get_bool("AFC", "wipe", false);
+        service.kick = parser.get_bool("AFC", "kick", false);
+        service_step_config_ = service;
         TipConfig cfg;
         // Toolhead cutting (pin-based cutter at the nozzle) from the [AFC] section.
         cfg.tool_cut = parser.get_bool("AFC", "tool_cut", false);

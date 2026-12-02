@@ -21,6 +21,9 @@
 
 namespace helix::temperature_rules {
 
+/// A preheat is reached, and a hot nozzle counts as hot, within this many degrees.
+inline constexpr int kPreheatMarginC = 5;
+
 /**
  * @brief Converts decidegrees to degrees (integer)
  *

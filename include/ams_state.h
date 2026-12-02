@@ -2205,7 +2205,14 @@ class AmsState {
     /// template (MAIN THREAD ONLY). An id the template does not contain is held
     /// and resolved again when the operation changes, so a phase narrated
     /// before the step bar knows its operation still reaches it.
-    void apply_narration_phase_id(const std::string& id);
+    ///
+    /// AmsBackend::kHeatPhaseId with @p heat_target_deci (the temperature the
+    /// narration named) is a heat WAIT: the bar stays on it until the active
+    /// extruder reaches that temperature or another phase is narrated, then
+    /// returns to the phase the wait interrupted, if any. Without a temperature
+    /// it is published like any other phase.
+    void apply_narration_phase_id(const std::string& id,
+                                  std::optional<int> heat_target_deci = std::nullopt);
 
     /// Set the current toolchange narration phase index (MAIN THREAD ONLY).
     /// Also mirrors the human label into ams_action_detail for the status line.
@@ -2729,6 +2736,25 @@ class AmsState {
     bool connection_lost_ = false;
     /// Wire (or rewire) connection_state_observer_. Idempotent.
     void install_connection_state_observer();
+
+    /// A narrated heat wait holds the bar on the heat step until the nozzle
+    /// reaches the narrated temperature (see apply_narration_phase_id()). The
+    /// observer watches the active extruder's temperature and ends the hold.
+    bool heat_hold_ = false;
+    /// The phase the heat wait interrupted (a firmware that names the lane
+    /// before heating for it), published again once the nozzle is hot. Empty
+    /// when the heat came first.
+    std::string heat_resume_phase_id_;
+    /// The temperature the narrated wait named.
+    std::optional<int> heat_hold_target_deci_;
+    ObserverGuard heat_hold_temp_observer_;
+    /// Wire (or rewire) the heat-hold observer. Idempotent.
+    void install_heat_hold_observer();
+    /// Drop the hold without publishing anything.
+    void clear_heat_hold();
+    /// End the hold if the active extruder is within its preheat margin of the
+    /// narrated temperature, and publish the phase it interrupted.
+    void check_heat_hold();
 
     /// Re-formats the unit temperature readouts on a °C/°F switch.
     ObserverGuard temp_unit_observer_;
