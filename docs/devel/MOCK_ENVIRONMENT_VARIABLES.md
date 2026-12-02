@@ -919,7 +919,7 @@ Select the mock AMS topology/type.
 
 `HELIX_MOCK_AMS=toolchanger` models klipper-toolchanger's per-tool fans: no `[fan]`, and each tool T0-T3 has its own `fan_generic T<n>_part_fan` (the one its `tool T<n>` object names, and the one M106 drives while that tool is mounted) and a `heater_fan T<n>_hotend_fan` on its own extruder. Each hotend fan's `fan_speed` is a step lower per tool (100%, 90%, 80%, 70%) so the fan readouts of different tools read apart. A persona whose machine names its own fans omits these (`kToolchangerToolFans` in `include/mock_persona.h`): the Creator 5 personas keep their FlashForge fans. `HELIX_MOCK_TOOLCHANGER_TOOLS=<n>` (1-8; default 4, 8 under `vrtx`) sets how many tools the mock publishes, and `HELIX_MOCK_TOOLCHANGER_TOOL=<n>` (0 to the tool count minus one, default 0) starts with tool `n` mounted, in both the printer mock and the mock tool changer backend.
 
-`HELIX_MOCK_AMS=multiace` takes four knobs (read once at start by `MoonrakerClientMock`):
+`HELIX_MOCK_AMS=multiace` takes five knobs (read once at start by `MoonrakerClientMock`):
 
 | Variable | Default | Effect |
 |----------|---------|--------|
@@ -927,6 +927,7 @@ Select the mock AMS topology/type.
 | `HELIX_MOCK_MULTIACE_UNITS` | `1` | Connected units, 1-4 |
 | `HELIX_MOCK_MULTIACE_KINDS` | unset (every unit `v1`) | Comma list, one engine `kind` per unit: `v1` (ACE Pro), `v2` (ACE 2 Pro, stock firmware), `ace2k` (ACE 2 Pro, community firmware), `cfs` (CFS Nano). Each unit reports the `model` a real rig of that kind reports, so the unit drawing follows it; no unit has a `unit_name`, so each reads "MMU n" |
 | `HELIX_MOCK_MULTIACE_FEEDER_HEADS` | unset | Comma list of heads (1-4) switched to their own side feeder: `head_manual` in multi mode, `head_feeder` in head mode. Those heads read as feeders, the rest as toolheads |
+| `HELIX_MOCK_MULTIACE_ENGINE` | `current` | `current` is a 1.99+ engine: every frame carries a per-head `head_loading`, true while that head's load runs. `legacy` is an older engine that never sends `head_loading`, so the backend keeps its toolhead-latch behavior |
 
 The first head not on its side feeder starts routed and loaded (head mode: from its own unit's bay 1; multi mode: from unit 1's bay of the same number, bay 1 a red PLA), and `ACE_LOAD_HEAD HEAD=h [ACE=k SLOT=s]` / `ACE_UNLOAD_HEAD HEAD=h` answer by routing (or clearing) and walking the head's `channel_state` the way multiACE's shadow `filament_feed` does - an unload parks at `preload_finish`. `ACE_DRY` / `ACE_STOP_DRYING` are acknowledged; the dryer state itself is static in the mock. The frame is pinned to the real parser and backend by `tests/unit/test_ams_mock_multiace_parity.cpp` (`[multiace][mock]`).
 
