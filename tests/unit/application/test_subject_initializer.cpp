@@ -18,8 +18,10 @@
 #include "ams_state.h"
 #include "core/observer_factory.h"
 #include "core/observer_guard.h"
+#include "core/static_subject_registry.h"
 #include "core/subject.h"
 #include "filament_sensor_manager.h"
+#include "helix-xml/src/xml/lv_xml.h"
 #include "runtime_config.h"
 #include "settings_manager.h"
 #include "subject_initializer.h"
@@ -270,4 +272,18 @@ TEST_CASE_METHOD(LVGLTestFixture, "Core and state init wires the clog meter to t
     subjects.init_core_and_state();
 
     CHECK(lv_ll_get_len(&signature->subs_ll) == before + 1);
+}
+
+// Settings > Display and the setup wizard create the screensaver row from XML that binds
+// these subjects by name, before anything has published this board's saver list.
+TEST_CASE_METHOD(LVGLTestFixture, "Core and state init registers the screensaver row's subjects",
+                 "[application][subjects][screensaver]") {
+    StaticSubjectRegistry::instance().deinit_one("ScreensaverRow");
+    REQUIRE(lv_xml_get_subject(nullptr, "settings_screensaver_options") == nullptr);
+
+    SubjectInitializer subjects;
+    subjects.init_core_and_state();
+
+    CHECK(lv_xml_get_subject(nullptr, "settings_screensaver_options") != nullptr);
+    CHECK(lv_xml_get_subject(nullptr, "settings_screensaver_index") != nullptr);
 }

@@ -15,6 +15,7 @@
 
 #include "ams_backend.h"
 #include "ams_types.h"
+#include "hardware_inventory.h"
 #include "printer_discovery.h"
 #include "printer_hardware.h"
 
@@ -163,6 +164,47 @@ TEST_CASE("backend-managed sensor: AFC named + per-lane + per-buffer sensors",
     CHECK_FALSE(is_ams("filament_tension", afc));
 }
 
+// A Box Turtle's object list as Klipper publishes it. AFC_hub registers its
+// switch as <hub>_Hub, and AFC itself registers quiet_mode; neither is a runout
+// sensor the user may toggle.
+TEST_CASE("backend-managed sensor: AFC hub and quiet_mode switches on a Box Turtle",
+          "[ams][sensor-ownership]") {
+    helix::PrinterDiscovery afc;
+    afc.parse_objects(nlohmann::json::array({"AFC",
+                                             "filament_switch_sensor extruder_tool_start",
+                                             "filament_switch_sensor extruder_tool_end",
+                                             "AFC_extruder extruder",
+                                             "filament_switch_sensor Turtle_1_expanded",
+                                             "filament_switch_sensor Turtle_1_compressed",
+                                             "AFC_buffer Turtle_1",
+                                             "AFC_BoxTurtle Turtle_1",
+                                             "filament_switch_sensor lane1_prep",
+                                             "filament_switch_sensor lane1_load",
+                                             "AFC_stepper lane1",
+                                             "filament_switch_sensor Turtle_1_Hub",
+                                             "AFC_hub Turtle_1",
+                                             "AFC_hub Ace2_1_hub",
+                                             "filament_switch_sensor Ace2_1_hub_Hub",
+                                             "filament_switch_sensor virtual_bypass",
+                                             "filament_switch_sensor quiet_mode",
+                                             "extruder",
+                                             "heater_bed",
+                                             "gcode_move"}));
+    REQUIRE(afc.mmu_type() == AmsType::AFC);
+
+    // AFC claims its hubs' switches by the hub names it publishes.
+    CHECK(helix::AmsBackend::sensor_belongs_to_backend(AmsType::AFC, "Turtle_1_Hub", afc));
+    CHECK(helix::AmsBackend::sensor_belongs_to_backend(AmsType::AFC, "Ace2_1_hub_Hub", afc));
+    CHECK_FALSE(helix::AmsBackend::sensor_belongs_to_backend(AmsType::AFC, "Other_Hub", afc));
+
+    // Settings and the hardware inventory both leave quiet_mode out.
+    CHECK(is_ams("quiet_mode", afc));
+    CHECK(helix::inventory::is_ams_owned("filament_switch_sensor quiet_mode",
+                                         helix::inventory::Kind::FilamentSensor, afc));
+    // A plain printer's switch of that name is its own.
+    CHECK_FALSE(is_ams("quiet_mode", make_no_mmu_discovery()));
+}
+
 // AFC registers each [AFC_extruder <name>]'s toolhead sensors as
 // <name>_tool_start / <name>_tool_end. With `pin_tool_start: virtual` the
 // tool_start entry is a software switch whose ENABLE means "filament is loaded",
@@ -279,8 +321,8 @@ TEST_CASE("backend-managed sensor: each system's own keywords, with nothing dete
     auto none = make_no_mmu_discovery();
     REQUIRE_FALSE(none.has_mmu());
 
-    for (const char* bare : {"ercf_gear", "tradrack_sel", "boxturtle_1", "happy_sensor",
-                             "hare_sensor", "quiet_switch", "AFC_prep"}) {
+    for (const char* bare :
+         {"ercf_gear", "tradrack_sel", "boxturtle_1", "happy_sensor", "hare_sensor", "AFC_prep"}) {
         CAPTURE(bare);
         CHECK(PrinterHardware::is_ams_sensor(std::string("filament_switch_sensor ") + bare, none,
                                              false));

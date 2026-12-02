@@ -24,6 +24,7 @@
 
 #include <algorithm>
 #include <any>
+#include <cmath>
 #include <memory>
 #include <utility>
 
@@ -102,37 +103,36 @@ AmsError AmsBackendIndx::additional_start_checks() {
 
 void AmsBackendIndx::handle_status(const nlohmann::json& status) {
     auto update = indx::read_status(status);
-    bool offsets_changed = false;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        offsets_changed = merge_offsets_locked(status);
-    }
-    if (!update) {
-        if (offsets_changed) {
-            emit_event(EVENT_STATE_CHANGED);
-        }
-        return;
-    }
-
     std::optional<int> resize;
     bool changed = false;
-    {
+    if (update) {
         std::lock_guard<std::mutex> lock(mutex_);
         const indx::Reading before = state_;
         indx::merge(state_, *update);
-        changed = !(state_ == before) || offsets_changed;
+        changed = !(state_ == before);
         changed |= apply_seat_fault_locked();
         if (contract_.recognized && update->tool_count &&
             *update->tool_count != sized_tool_count_) {
             resize = *update->tool_count;
         }
     }
+    if (resize) {
+        size_tools(*resize);
+    }
+    // After any resize, so a frame that sizes the tools also files their offsets.
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        changed |= merge_offsets_locked(status);
+    }
+    if (!update) {
+        if (changed) {
+            emit_event(EVENT_STATE_CHANGED);
+        }
+        return;
+    }
     if (!changed && !resize) {
         // Moonraker resends unchanged macro state; nothing on screen moves.
         return;
-    }
-    if (resize) {
-        size_tools(*resize);
     }
 
     {
@@ -251,13 +251,18 @@ bool AmsBackendIndx::merge_offsets_locked(const nlohmann::json& status) {
     if (!offsets_readable_) {
         return false;
     }
-    // Absent is no news: a frame without a key keeps the value held.
+    // Absent is no news: a frame without a key keeps the value held. The
+    // Suite's null is news: INDX holds no saved offset, so neither does the screen.
     bool changed = false;
-    for (int tool = 0; tool < indx::kMaxTools; ++tool) {
+    for (int tool = 0; tool < std::max(sized_tool_count_, 0); ++tool) {
         for (Axis axis : kAllAxes) {
             const auto fresh =
                 tool_offsets::read_tool_offset_microns(offset_reader_, status, axis, tool, "");
             if (!fresh) {
+                if (indx::screen_tool_offset_cleared(status, tool, axis_letter(axis)) &&
+                    tool_offsets_um_.erase(std::make_pair(tool, axis)) > 0) {
+                    changed = true;
+                }
                 continue;
             }
             auto [it, inserted] = tool_offsets_um_.try_emplace(std::make_pair(tool, axis), *fresh);
@@ -271,17 +276,24 @@ bool AmsBackendIndx::merge_offsets_locked(const nlohmann::json& status) {
     if (global && global != global_z_offset_um_) {
         global_z_offset_um_ = global;
         changed = true;
+    } else if (!global && global_z_offset_um_ && indx::screen_global_z_offset_cleared(status)) {
+        global_z_offset_um_.reset();
+        changed = true;
     }
     return changed;
 }
 
 std::string AmsBackendIndx::nozzle_heat_blocked_reason() const {
     std::lock_guard<std::mutex> lock(mutex_);
-    // INDX's hint first, then the rule INDX's own M104 applies: HelixScreen
-    // heats with SET_HEATER_TEMPERATURE, which INDX's heat rules never see, and
-    // the hint is silent while INDX does not know what is on the head.
+    const bool tool_known =
+        state_.active_tool && *state_.active_tool >= 0 && *state_.active_tool < sized_tool_count_;
+    // INDX's hint first, for the mounted tool where INDX names it, then the
+    // rule INDX's own M104 applies: the hint is silent while INDX does not
+    // know what is on the head, and INDX Macros has no hint at all.
     if (const auto* heat = indx::screen_action(state_, indx::Op::Heat)) {
-        if (auto reason = indx::hint_reason(heat->hint); !reason.empty()) {
+        const indx::ActionHint hint =
+            tool_known ? indx::hint_for_tool(*heat, *state_.active_tool) : heat->hint;
+        if (auto reason = indx::hint_reason(hint); !reason.empty()) {
             return reason;
         }
     }
@@ -292,6 +304,41 @@ std::string AmsBackendIndx::nozzle_heat_blocked_reason() const {
     }
     return indx::heat_blocked_reason(*state_.active_tool,
                                      state_.no_heat_tools.value_or(std::set<int>{}));
+}
+
+std::optional<std::string> AmsBackendIndx::nozzle_target_gcode(const std::string& heater,
+                                                               double celsius) const {
+    // Turning the heater off, or a target that rounds to off, goes through no
+    // rule that could refuse it.
+    if (!std::isfinite(celsius) || std::lround(celsius) <= 0 ||
+        heater != helix::extruder_name_for_tool(0)) {
+        return std::nullopt;
+    }
+    std::lock_guard<std::mutex> lock(mutex_);
+    const indx::ScreenAction* heat = indx::screen_action(state_, indx::Op::Heat);
+    if (!contract_.recognized || heat == nullptr) {
+        return std::nullopt;
+    }
+    // The user already chose this target, so INDX's confirmed line when it
+    // publishes one. Whether INDX's plain heat line asks a question of its own
+    // is pending Bondtech's confirmation.
+    const std::string& tmpl = heat->confirmed ? *heat->confirmed : heat->cmd;
+    if (tmpl.find("{temp}") == std::string::npos) {
+        // A line that does not carry the target cannot set it.
+        spdlog::warn("{} INDX heat action '{}' names no {{temp}}; heating with the heater command",
+                     backend_log_tag(), tmpl);
+        return std::nullopt;
+    }
+    indx::ActionParams params;
+    params.temp = static_cast<int>(std::lround(celsius));
+    if (state_.active_tool && *state_.active_tool >= 0 && *state_.active_tool < sized_tool_count_) {
+        params.tool = *state_.active_tool;
+    }
+    auto line = screen_line_locked(indx::Op::Heat, params, /*user_asked=*/true);
+    if (line && !line->empty()) {
+        spdlog::info("{} Nozzle target {}: {}", backend_log_tag(), *params.temp, *line);
+    }
+    return line;
 }
 
 bool AmsBackendIndx::print_paused() const {
@@ -654,6 +701,27 @@ constexpr const char* kCalibrateHeaterAction = "calibrate_heater";
 constexpr const char* kCalibrateFanAction = "calibrate_fan";
 constexpr const char* kCycleAllAction = "cycle_all";
 
+/// The INDX Suite's actions that are plain buttons: the device action id and
+/// the screen action it sends.
+struct PlainAction {
+    const char* id;
+    indx::Op op;
+};
+constexpr PlainAction kPlainActions[] = {
+    {"indx_setup", indx::Op::Setup},
+    {"support_bundle", indx::Op::SupportBundle},
+    {"indx_status", indx::Op::Status},
+};
+
+std::optional<indx::Op> plain_action_op(const std::string& action_id) {
+    for (const auto& a : kPlainActions) {
+        if (action_id == a.id) {
+            return a.op;
+        }
+    }
+    return std::nullopt;
+}
+
 /// "X 0.120  Y -0.045  Z 0.030 mm", each unknown axis "-"; "-" when none is known.
 std::string offsets_text(const std::map<std::pair<int, Axis>, int>& offsets, int tool) {
     std::string text;
@@ -718,16 +786,20 @@ std::vector<helix::printer::DeviceSection> AmsBackendIndx::get_device_sections()
         sections.push_back(
             device_section("speed", 0, TR_NOOP("How fast the head moves while changing tools")));
     }
+    if (has("setup")) {
+        sections.push_back(device_section("setup", 1, TR_NOOP("INDX's own guided setup")));
+    }
     if (has("calibration")) {
         sections.push_back(
-            device_section("calibration", 1, TR_NOOP("Fit the induction heater's safety model")));
+            device_section("calibration", 2, TR_NOOP("Fit the induction heater's safety model")));
     }
     if (has("maintenance")) {
-        sections.push_back(device_section("maintenance", 2, TR_NOOP("Check every dock")));
+        sections.push_back(
+            device_section("maintenance", 3, TR_NOOP("Dock checks and diagnostics")));
     }
     if (has("tool_offsets")) {
         sections.push_back(
-            device_section("tool_offsets", 3, TR_NOOP("Measured offsets, read-only")));
+            device_section("tool_offsets", 4, TR_NOOP("Measured offsets, read-only")));
     }
     return sections;
 }
@@ -739,6 +811,7 @@ std::vector<helix::printer::DeviceAction> AmsBackendIndx::get_device_actions() c
         return actions;
     }
     const double target_c = nozzle_target_c();
+    const bool printing = print_holds_printer();
 
     std::lock_guard<std::mutex> lock(mutex_);
     const indx::ScreenAction* speed = indx::screen_action(state_, indx::Op::Speed);
@@ -825,6 +898,30 @@ std::vector<helix::printer::DeviceAction> AmsBackendIndx::get_device_actions() c
         actions.push_back(std::move(cycle));
     }
 
+    // INDX's guided setup, support bundle and status report send INDX's line
+    // and nothing more: INDX's own dialogs ask and run the rest.
+    if (const auto* setup = indx::screen_action(state_, indx::Op::Setup)) {
+        DA action = DA::button("indx_setup", "Run INDX setup", "setup", "cog",
+                               "Docks, offsets and heater, step by step in INDX's dialogs")
+                        .with_machine_motion();
+        gate(action, indx::hint_reason(setup->hint));
+        actions.push_back(std::move(action));
+    }
+    if (const auto* bundle = indx::screen_action(state_, indx::Op::SupportBundle)) {
+        DA action = DA::button("support_bundle", "Save a support bundle", "maintenance", "bug",
+                               "INDX gathers its logs and settings for Bondtech support");
+        // Gathering logs and settings is no work for a printer mid-job.
+        gate(action, printing ? AmsErrorHelper::busy_with_print().user_msg
+                              : indx::hint_reason(bundle->hint));
+        actions.push_back(std::move(action));
+    }
+    if (const auto* status = indx::screen_action(state_, indx::Op::Status)) {
+        DA action = DA::button("indx_status", "Report INDX status", "maintenance", "info_outline",
+                               "INDX writes its state to the console");
+        gate(action, indx::hint_reason(status->hint));
+        actions.push_back(std::move(action));
+    }
+
     if (offsets_readable_) {
         for (int tool = 0; tool < std::max(sized_tool_count_, 0); ++tool) {
             DA row = DA::info("tool_offset", "Offset", "tool_offsets",
@@ -900,6 +997,22 @@ AmsError AmsBackendIndx::do_execute_device_action(const std::string& action_id,
         }
         spdlog::info("{} Speed mode {}", backend_log_tag(), indx::speed_mode_option(*mode));
         return execute_gcode(indx::speed_mode_gcode(*mode));
+    }
+    if (const auto op = plain_action_op(action_id)) {
+        if (*op == indx::Op::SupportBundle && print_holds_printer()) {
+            return AmsErrorHelper::busy_with_print();
+        }
+        // Nothing here asked, so INDX's own dialogs run.
+        std::optional<std::string> cmd;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            cmd = screen_line_locked(*op, {}, /*user_asked=*/false);
+        }
+        if (!cmd || cmd->empty()) {
+            return AmsErrorHelper::not_supported("INDX " + action_id);
+        }
+        spdlog::info("{} {}: {}", backend_log_tag(), action_id, *cmd);
+        return execute_gcode(*cmd);
     }
     if (action_id == kCycleAllAction || calibration_for(action_id)) {
         // Untracked: nothing here asked, so INDX's own question runs.

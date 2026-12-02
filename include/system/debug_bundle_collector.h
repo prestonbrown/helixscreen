@@ -122,6 +122,18 @@ class DebugBundleCollector {
     using ResultCallback = std::function<void(const BundleResult&)>;
     static void upload_async(const BundleOptions& options, ResultCallback callback);
 
+    /// What a bundle is built from once the main thread has read its share.
+    struct PreparedBundle;
+
+    /// @p options with what only the main thread may read filled in (the printer
+    /// snapshot, the `ui_perf` section) and the collector to run. MAIN THREAD ONLY.
+    /// Every bundle, uploaded or saved, starts here.
+    static PreparedBundle prepare(const BundleOptions& options);
+
+    /// The bundle as gzip-compressed JSON; empty when compression failed. Blocking
+    /// and slow (it asks Moonraker and walks the host): HttpExecutor::slow() only.
+    static std::vector<uint8_t> build_compressed(const PreparedBundle& prepared);
+
     /// Replaces collect() inside upload_async's worker, so a test can exercise the
     /// gate/compress/upload path without walking the host's /proc or asking
     /// systemd. An empty function restores the real collector. Main thread only;
@@ -695,6 +707,12 @@ class DebugBundleCollector {
 
     /// Check if a key name matches a sensitive pattern
     static bool is_sensitive_key(const std::string& key);
+};
+
+struct DebugBundleCollector::PreparedBundle {
+    BundleOptions options;
+    /// The collect override when a test set one, else empty (the real collect()).
+    CollectFn collect;
 };
 
 } // namespace helix

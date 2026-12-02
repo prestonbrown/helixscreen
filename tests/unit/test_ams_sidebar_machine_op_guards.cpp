@@ -23,6 +23,7 @@
 
 #include "../test_fixtures.h"
 #include "../test_helpers/widget_in_tree.h"
+#include "ams_backend_ad5x_ifs.h"
 #include "ams_backend_mock.h"
 #include "ams_backend_snapmaker.h"
 #include "ams_state.h"
@@ -30,10 +31,12 @@
 #include "helix-xml/src/xml/lv_xml.h"
 #include "printer_discovery.h"
 #include "test_helpers/ams_sidebar_xml.h"
+#include "test_helpers/toolchanger_test_helper.h"
 #include "tool_state.h"
 
 #include <lvgl.h>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -429,4 +432,39 @@ TEST_CASE_METHOD(SidebarDirectionGateFixture,
 TEST_CASE_METHOD(SidebarGuardFixture, "AMS sidebar grid holds actions only, no Settings",
                  "[ams][sidebar][mounted]") {
     CHECK(lv_obj_find_by_name(root_, "btn_settings") == nullptr);
+}
+
+TEST_CASE_METHOD(SidebarDirectionGateFixture,
+                 "AMS sidebar greys every action and says why while the unit is offline",
+                 "[ams][sidebar][ad5x_ifs][2240]") {
+    auto owned = std::make_unique<helix::test::GcodeCaptureBackend<helix::AmsBackendAd5xIfs>>();
+    auto* backend = owned.get();
+    const auto frame = [](bool available) {
+        return nlohmann::json{
+            {"zmod_ifs",
+             {{"available", available}, {"Chan", 1}, {"Ports", {true, true, false, false}}}}};
+    };
+    backend->feed(frame(true));
+    build(std::move(owned));
+    // The live panel's wiring (attach()): the link drops with no action or slot edge.
+    sidebar_->init_observers();
+    REQUIRE(gate_value("ams_sidebar_reset_disabled") == 0);
+
+    backend->feed(frame(false));
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    const std::string refusal = backend->link_refusal().user_msg;
+    REQUIRE_FALSE(refusal.empty());
+    CHECK(gate_value("ams_sidebar_load_disabled") == 1);
+    CHECK(gate_value("ams_sidebar_unload_disabled") == 1);
+    CHECK(gate_value("ams_sidebar_reset_disabled") == 1);
+    CHECK(gate_value("ams_sidebar_action_reason_shown") == 1);
+    CHECK(lv_subject_get_string(lv_xml_get_subject(nullptr, "ams_sidebar_action_reason")) ==
+          refusal);
+    CHECK(lv_obj_has_state(button("btn_unload"), LV_STATE_DISABLED));
+
+    backend->feed(frame(true));
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(gate_value("ams_sidebar_reset_disabled") == 0);
+    CHECK(lv_subject_get_string(lv_xml_get_subject(nullptr, "ams_sidebar_action_reason")) !=
+          refusal);
 }

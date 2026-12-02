@@ -11,6 +11,7 @@
 #include "ui_panel_settings.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "display_settings_manager.h"
 #include "web_setup_settings.h"
 
 #include <algorithm>
@@ -638,4 +639,32 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         }
     }
     CHECK(checked > 20);
+}
+
+// The dim row saves raw seconds before a change, so a revert puts back a hand-set value
+// its presets cannot show, and only what the change moved.
+TEST_CASE_METHOD(LVGLUITestFixture, "web settings: a dim revert puts back the seconds it saved",
+                 "[web_setup][web_settings]") {
+    auto& display = DisplaySettingsManager::instance();
+    const int saved_dim = display.get_display_dim_sec();
+    const int saved_sleep = display.get_display_sleep_sec();
+    display.set_display_sleep_sec(3600);
+    display.set_display_dim_sec(290);
+    const auto& actions = setting_actions();
+    const auto dim_row = std::find_if(actions.begin(), actions.end(), [](const SettingAction& a) {
+        return std::string(a.row) == "row_display_dim";
+    });
+    REQUIRE(dim_row != actions.end());
+    REQUIRE(dim_row->save != nullptr);
+
+    const Restore restore = dim_row->save();
+    display.set_display_dim_sec(600);
+    restore();
+    const int dim = display.get_display_dim_sec();
+    const int sleep = display.get_display_sleep_sec();
+    display.set_display_dim_sec(saved_dim);
+    display.set_display_sleep_sec(saved_sleep);
+
+    CHECK(dim == 290);
+    CHECK(sleep == 3600);
 }

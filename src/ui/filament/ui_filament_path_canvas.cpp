@@ -697,6 +697,16 @@ void ui_filament_path_canvas_set_working_slot(lv_obj_t* obj, int slot) {
     layered_mark_dirty(obj);
 }
 
+// NAMESPACE_OK: the widget's C setter API, beside its siblings
+void ui_filament_path_canvas_set_lane_motion(lv_obj_t* obj, int slot, int motion) {
+    auto* data = get_data(obj);
+    if (!data)
+        return;
+    const auto m = static_cast<helix::LaneMotion>(motion);
+    const bool moves = slot >= 0 && m != helix::LaneMotion::None;
+    set_lane_motion(obj, data, moves ? slot : -1, m == helix::LaneMotion::TowardUnit);
+}
+
 void ui_filament_path_canvas_set_filament_segment(lv_obj_t* obj, int segment) {
     auto* data = get_data(obj);
     if (!data)

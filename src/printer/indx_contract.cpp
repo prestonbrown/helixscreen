@@ -276,6 +276,12 @@ const char* op_name(Op op) {
         return "speed";
     case Op::Heat:
         return "heat";
+    case Op::Setup:
+        return "setup";
+    case Op::SupportBundle:
+        return "support_bundle";
+    case Op::Status:
+        return "status";
     }
     return "";
 }
@@ -412,6 +418,89 @@ std::optional<Reading> read_status(const nlohmann::json& status) {
         return std::nullopt;
     }
     return r;
+}
+
+namespace {
+
+/// status.indx_api.screen for an API this module reads, or nullptr. Klipper
+/// sends only the keys that changed, so a frame without `api` or `api_minor`
+/// is read; one that states another `api`, or an `api_minor` below 2, is not.
+const json* screen_of(const json& status) {
+    if (!status.is_object()) {
+        return nullptr;
+    }
+    const json* api = helix::json_util::find_object(status, kSuiteApi);
+    if (api == nullptr) {
+        return nullptr;
+    }
+    if (const auto major = strict_int(*api, "api"); major && *major != 1) {
+        return nullptr;
+    }
+    if (const auto minor = strict_int(*api, "api_minor"); minor && *minor < 2) {
+        return nullptr;
+    }
+    return helix::json_util::find_object(*api, "screen");
+}
+
+/// The value at @p key of @p obj as the frame carries it, JSON null included;
+/// nullptr when absent.
+const json* member(const json& obj, const std::string& key) {
+    const auto it = obj.find(key);
+    return it == obj.end() ? nullptr : &*it;
+}
+
+/// screen.offsets[@p tool].<@p axis> as carried: nullptr when absent, a JSON
+/// null when INDX has never saved it (the axis or the tool's whole entry null).
+const json* offset_slot(const json& status, int tool, char axis) {
+    const json* screen = screen_of(status);
+    if (screen == nullptr || tool < 0) {
+        return nullptr;
+    }
+    const json* offsets = member(*screen, "offsets");
+    if (offsets == nullptr) {
+        return nullptr;
+    }
+    // One entry per tool: a list indexed by tool, or an object keyed by its number.
+    const json* entry = nullptr;
+    if (offsets->is_array() && static_cast<size_t>(tool) < offsets->size()) {
+        entry = &(*offsets)[static_cast<size_t>(tool)];
+    } else if (offsets->is_object()) {
+        entry = member(*offsets, std::to_string(tool));
+    }
+    if (entry == nullptr || entry->is_null()) {
+        return entry;
+    }
+    return entry->is_object() ? member(*entry, std::string(1, axis)) : nullptr;
+}
+
+const json* global_z_slot(const json& status) {
+    const json* screen = screen_of(status);
+    return screen != nullptr ? member(*screen, "global_z_offset") : nullptr;
+}
+
+/// @p value when it is a number; null and anything else are no reading.
+const json* number_or_null(const json* value) {
+    return value != nullptr && value->is_number() ? value : nullptr;
+}
+
+} // namespace
+
+const json* screen_tool_offset(const json& status, int tool, char axis) {
+    return number_or_null(offset_slot(status, tool, axis));
+}
+
+bool screen_tool_offset_cleared(const json& status, int tool, char axis) {
+    const json* slot = offset_slot(status, tool, axis);
+    return slot != nullptr && slot->is_null();
+}
+
+const json* screen_global_z_offset(const json& status) {
+    return number_or_null(global_z_slot(status));
+}
+
+bool screen_global_z_offset_cleared(const json& status) {
+    const json* slot = global_z_slot(status);
+    return slot != nullptr && slot->is_null();
 }
 
 void merge(Reading& into, const Reading& update) {

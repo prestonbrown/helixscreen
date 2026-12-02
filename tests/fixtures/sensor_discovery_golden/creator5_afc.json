@@ -390,7 +390,9 @@
       "ace_dryer_duration",
       "ace_temp",
       "ace_humidity",
-      "ace_slots"
+      "ace_slots",
+      "ace_status",
+      "ace_action"
     ],
     "AFC_extruder e0": [
       "extruder_name",
@@ -399,7 +401,9 @@
       "next_pickup",
       "on_shuttle",
       "status",
+      "tool_end",
       "tool_end_status",
+      "tool_start",
       "tool_start_status"
     ],
     "AFC_extruder e1": [
@@ -409,7 +413,9 @@
       "next_pickup",
       "on_shuttle",
       "status",
+      "tool_end",
       "tool_end_status",
+      "tool_start",
       "tool_start_status"
     ],
     "AFC_extruder e2": [
@@ -419,7 +425,9 @@
       "next_pickup",
       "on_shuttle",
       "status",
+      "tool_end",
       "tool_end_status",
+      "tool_start",
       "tool_start_status"
     ],
     "AFC_extruder e3": [
@@ -429,7 +437,9 @@
       "next_pickup",
       "on_shuttle",
       "status",
+      "tool_end",
       "tool_end_status",
+      "tool_start",
       "tool_start_status"
     ],
     "AFC_lane e0": [

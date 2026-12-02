@@ -23,6 +23,7 @@
 #include <functional>
 #include <lvgl.h>
 #include <thread>
+#include <tuple>
 
 // LVGL XML subject lookup
 #include "helix-xml/src/xml/lv_xml.h"
@@ -391,6 +392,27 @@ static std::vector<MockScenario> build_scenarios() {
              mock->gcode_script("M117 Paused by Print Handy: possible spaghetti");
              mock->gcode_script("PAUSE");
          }});
+
+    // What an AFC unit's lane drive does on its own, as a V0's ACE recorded it (HELIX_MOCK_AMS=
+    // afc_ace or afc): a spool pushed into lane 4 fed to the hub inlet, lane 4 ejected, and an
+    // ACE firmware's rewind of lane 4's slot (empty it first: HELIX_MOCK_AMS_FILL=,,,empty).
+    for (const auto& [name, label, gcode] :
+         {std::tuple{"lane_stage", "The unit feeds a spool pushed into lane 4 to the hub",
+                     "_MOCK_LANE_STAGE LANE=lane4"},
+          std::tuple{"lane_eject", "AFC ejects lane 4; the unit winds it back",
+                     "LANE_UNLOAD LANE=lane4"},
+          std::tuple{"ace_rollback", "The ACE firmware rewinds lane 4's slot",
+                     "_MOCK_ACE_ROLLBACK LANE=lane4"}}) {
+        const std::string command = gcode;
+        scenarios.push_back({name, label, [command]() {
+                                 auto* mock = get_moonraker_client_mock();
+                                 if (!mock) {
+                                     spdlog::warn("[Scenario] No mock Moonraker client");
+                                     return;
+                                 }
+                                 mock->gcode_script(command);
+                             }});
+    }
 
     // --- error ---
     scenarios.push_back({"error", "Klippy error state", []() {

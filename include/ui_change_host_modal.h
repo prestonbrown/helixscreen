@@ -9,6 +9,7 @@
 #include "core/subject.h"
 #include "lan_sweep.h"
 #include "mdns_discovery.h"
+#include "printer_discovery_list.h"
 #include "utils/network_validation.h"
 
 #include <cstdint>
@@ -177,7 +178,7 @@ class ChangeHostModal : public Modal {
 
     // === Printer discovery (mDNS + LAN sweep) while the modal is open ===
     std::unique_ptr<helix::IMdnsDiscovery> discovery_;
-    std::vector<helix::DiscoveredPrinter> discovered_;
+    helix::DiscoveredPrinterDropdown discovered_;
     /// Separate from lifetime_, which every Test Connection invalidates.
     helix::AsyncLifetimeGuard discovery_lifetime_;
 
@@ -211,7 +212,9 @@ class ChangeHostModal : public Modal {
     void start_discovery();
     void stop_discovery();
     void show_discovered(const std::vector<helix::DiscoveredPrinter>& printers);
-    void handle_printer_picked(uint32_t selected);
+    void handle_printer_picked(lv_obj_t* dropdown);
+    /// The discovered-printers dropdown, or nullptr when the dialog is not up.
+    lv_obj_t* printer_dropdown();
     static void on_input_changed_cb(lv_observer_t* observer, lv_subject_t* subject);
 
     // === Static callback registration ===
@@ -223,4 +226,5 @@ class ChangeHostModal : public Modal {
     static void on_save_cb(lv_event_t* e);
     static void on_cancel_cb(lv_event_t* e);
     static void on_printer_picked_cb(lv_event_t* e);
+    static void on_dropdown_closed_cb(lv_event_t* e);
 };

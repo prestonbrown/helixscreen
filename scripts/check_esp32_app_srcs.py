@@ -595,8 +595,13 @@ def older_than_inputs(objects: dict[str, Path], base: Path) -> list[str]:
     return stale
 
 
-def nm_symbols(objects: dict[str, Path], flag: str) -> dict[str, set[str]]:
+def nm_symbols(objects: dict[str, Path], flag: str,
+               weak: bool | None = None) -> dict[str, set[str]]:
     """rel -> symbols `nm <flag>` lists for that object.
+
+    `weak` True keeps only the weak undefined references (nm type `w` or `v`), False
+    leaves them out, None keeps every symbol. A weak undefined reference links whether
+    or not anything defines the symbol, and resolves to null when nothing does.
 
     The objects go to nm in batches of 200, four at a time: one nm over thousands of
     objects is the slowest step of the link check.
@@ -614,8 +619,9 @@ def nm_symbols(objects: dict[str, Path], flag: str) -> dict[str, set[str]]:
     for listing in listings:
         for line in listing.splitlines():
             obj, _, rest = line.partition(": ")
-            if rest:
-                out[by_path[obj]].add(rest.split()[0])
+            fields = rest.split()
+            if fields and (weak is None or (fields[1:2] in (["w"], ["v"])) == weak):
+                out[by_path[obj]].add(fields[0])
     return out
 
 
@@ -708,9 +714,30 @@ def firmware_defines_symbol(parts: list[str], defined: set[str], namespaces: set
     return name in defined and (len(parts) == 1 or parts[-2] in namespaces)
 
 
+# Weak hooks the firmware leaves undefined on purpose, each with the macro that
+# compiles its callers in. A weak reference to one passes only while the firmware
+# leaves that macro off; with it on, the hook would resolve to null like any other.
+OPTIONAL_WEAK_HOOKS = {
+    # lvgl_thread_check_hook.patch; the firmware's lv_conf.h leaves it at 0.
+    "helix_lvgl_thread_check": "LV_HELIX_THREAD_CHECK",
+}
+
+
+def firmware_enables(macro: str, firmware_root: Path, defines: dict[str, str | None]) -> bool:
+    """Whether the firmware turns `macro` on: a compile definition, or a `#define` to
+    anything but 0 in a firmware-tree source or header."""
+    if macro in defines:
+        return defines[macro] is not None and defines[macro] != "0"
+    on = re.compile(rf"^\s*#\s*define\s+{macro}\b(?!\s+0\b)", re.M)
+    return any(on.search(p.read_text(errors="replace"))
+               for p in sorted(firmware_root.rglob("*"))
+               if p.suffix in (*SRC_SUFFIXES, ".h") and p.is_file())
+
+
 @dataclass
 class LinkFindings:
     new: list[tuple[str, str, str]] = field(default_factory=list)  # (listed, excluded, symbol)
+    null_weak: list[tuple[str, str]] = field(default_factory=list)  # (listed, symbol)
     stale_baseline: list[tuple[str, str, str]] = field(default_factory=list)
     over_ceiling: tuple[int, int | None] | None = None  # (entries, ceiling)
     missing_objects: list[str] = field(default_factory=list)
@@ -753,7 +780,8 @@ def compute_link(manifest: Path, exclusions: Path, src_root: Path, obj_root: Pat
     if found.missing_objects or found.stale_objects:
         return found
 
-    undefined = nm_symbols(listed_objs, "--undefined-only")
+    undefined = nm_symbols(listed_objs, "--undefined-only", weak=False)
+    weak_refs = nm_symbols(listed_objs, "--undefined-only", weak=True)
     supplied = {sym for syms in nm_symbols(listed_objs, "--defined-only").values()
                 for sym in syms}
     owner: dict[str, str] = {}
@@ -762,11 +790,14 @@ def compute_link(manifest: Path, exclusions: Path, src_root: Path, obj_root: Pat
             owner.setdefault(sym, f)
     wanted = sorted({sym for syms in undefined.values() for sym in syms
                      if sym in owner and sym not in supplied})
-    if not wanted:
+    unsupplied_weak = sorted((f, sym) for f, syms in weak_refs.items() for sym in syms
+                             if sym not in supplied)
+    if not wanted and not unsupplied_weak:
         found.stale_baseline = sorted(baseline)
         return found
-    demangled = dict(zip(wanted, subprocess.run(
-        ["c++filt"], input="\n".join(wanted), capture_output=True, text=True,
+    to_demangle = sorted(set(wanted) | {sym for _, sym in unsupplied_weak})
+    demangled = dict(zip(to_demangle, subprocess.run(
+        ["c++filt"], input="\n".join(to_demangle), capture_output=True, text=True,
         check=True).stdout.splitlines()))
 
     cmake = manifest.parent / "CMakeLists.txt"
@@ -780,6 +811,16 @@ def compute_link(manifest: Path, exclusions: Path, src_root: Path, obj_root: Pat
                            for ns in re.findall(r"\bnamespace\s+([\w:]+)", code)
                            for part in ns.split("::")}
     firmware_classes = {d.split("::")[-2] for d in firmware_defined if "::" in d}
+
+    for f, sym in unsupplied_weak:
+        parts = symbol_name(demangled[sym])
+        if firmware_defines_symbol(parts, firmware_defined, firmware_namespaces):
+            continue
+        gate = OPTIONAL_WEAK_HOOKS.get(sym)
+        if gate and not firmware_enables(gate, firmware_root, defines):
+            continue
+        found.null_weak.append((f, demangled[sym]))
+
     header_dirs = [base / "include", *include_dirs]
     forced = [base / h for h in re.findall(r"-include\b[^$]*?\$\{REPO_ROOT\}/([\w./-]+)",
                                            cmake_text, re.S) if (base / h).is_file()]
@@ -925,6 +966,15 @@ def report_link(f: LinkFindings) -> None:
         print("\n      Guard the call with the subsystem's HELIX_HAS_* macro, compile the "
               "defining file\n      on the firmware (move it to app_srcs.txt), or stub it in "
               "firmware/helixscreen-esp32/.", file=sys.stderr)
+    if f.null_weak:
+        print(f"FAIL: {len(f.null_weak)} weak reference(s) from firmware-listed files that "
+              "nothing in the firmware link defines:", file=sys.stderr)
+        for user, symbol in sorted(f.null_weak):
+            print(f"        {user}  weak ref to undefined {symbol}: resolves to null",
+                  file=sys.stderr)
+        print("\n      Define it on the firmware, or, for a hook the firmware leaves out on "
+              "purpose,\n      add it to OPTIONAL_WEAK_HOOKS with the macro that compiles "
+              "its callers in.", file=sys.stderr)
     if f.stale_baseline:
         print(f"FAIL: {len(f.stale_baseline)} link baseline entr(ies) no longer occur; "
               "delete them and lower max-edges:", file=sys.stderr)
@@ -1121,7 +1171,7 @@ def main() -> int:
             return 2
         if ceiling is None or len(baseline) > ceiling:
             lf.over_ceiling = (len(baseline), ceiling)
-        if lf.new or lf.stale_baseline or lf.over_ceiling:
+        if lf.new or lf.null_weak or lf.stale_baseline or lf.over_ceiling:
             report_link(lf)
             return 1
         print(f"OK: no firmware-listed object references a symbol only an excluded file "

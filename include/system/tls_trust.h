@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -92,11 +93,32 @@ constexpr size_t kNoBodyLimit = SIZE_MAX;
 HttpResponsePtr trusted_request(const HttpRequestPtr& req, TransferFailure* failure = nullptr,
                                 size_t max_body_bytes = kNoBodyLimit);
 
+/// How long a trusted_download() response may go without a byte before it fails.
+constexpr int kDownloadIdleTimeoutMs = 60 * 1000;
+
+/// Stops a trusted_download() from another thread: the transfer ends within about a
+/// second of cancel(), even while the server sends nothing.
+class TransferCancel {
+  public:
+    void cancel();
+    bool cancelled() const;
+
+    /// trusted_download()'s own: binds the request it sends, false when already cancelled.
+    bool attach(HttpRequest* req);
+    void detach();
+
+  private:
+    mutable std::mutex mutex_;
+    HttpRequest* req_ = nullptr;
+    bool cancelled_ = false;
+};
+
 /// requests::downloadFile() over trusted_request(). 0 on failure, with the reason in
-/// `failure` when given.
+/// `failure` when given. A response that sends nothing for kDownloadIdleTimeoutMs fails
+/// as FailureKind::Timeout, and @p cancel, when given, stops it from another thread.
 size_t trusted_download(const std::string& url, const std::string& path,
                         const std::function<void(size_t received, size_t total)>& progress,
-                        TransferFailure* failure = nullptr);
+                        TransferFailure* failure = nullptr, TransferCancel* cancel = nullptr);
 
 namespace detail {
 /// `location` from a redirect response, resolved against the URL that returned it.
@@ -114,17 +136,20 @@ struct SendTrace {
 /// handshake trace saw, and whether the host resolves now.
 TransferFailure classify_send_failure(int rc, const SendTrace& trace, bool host_resolves);
 
-/// trusted_request() with an explicit context, for tests.
+/// trusted_request() with an explicit context, for tests. @p recv_idle_timeout_ms fails a
+/// response that goes that long without a byte (0: only the request's own timeout).
 HttpResponsePtr trusted_request(const HttpRequestPtr& req, void* ssl_ctx,
                                 TransferFailure* failure = nullptr,
-                                size_t max_body_bytes = kNoBodyLimit);
+                                size_t max_body_bytes = kNoBodyLimit, int recv_idle_timeout_ms = 0);
 
 /// trusted_download() with an explicit context, for tests. @p retry_delay_ms is
 /// how long libhv waits before re-sending a request whose connection dropped.
 size_t trusted_download(const std::string& url, const std::string& path,
                         const std::function<void(size_t received, size_t total)>& progress,
                         void* ssl_ctx, TransferFailure* failure,
-                        uint32_t retry_delay_ms = DEFAULT_HTTP_FAIL_RETRY_DELAY);
+                        uint32_t retry_delay_ms = DEFAULT_HTTP_FAIL_RETRY_DELAY,
+                        TransferCancel* cancel = nullptr,
+                        int idle_timeout_ms = kDownloadIdleTimeoutMs);
 } // namespace detail
 
 } // namespace helix::tls

@@ -303,7 +303,7 @@ TEST_CASE("head picker: rows follow the source slot, preselect the selected or m
     // A preselection is never forced onto a head with nothing to do.
     view.selected_head = 2;
     rows = decide_head_picker_rows(view, HeadPickOp::Load);
-    CHECK(rows[2].enabled);
+    CHECK_FALSE(rows[2].enabled);
     CHECK_FALSE(rows[2].preselected);
     rows = decide_head_picker_rows(view, HeadPickOp::Unload);
     CHECK(rows[2].preselected);
@@ -442,4 +442,101 @@ TEST_CASE("head picker: seat by hand offers every tool, none chosen", "[filament
     CHECK(single_select(HeadPickOp::SeatByHand));
     CHECK(single_select(HeadPickOp::Mount));
     CHECK_FALSE(single_select(HeadPickOp::Load));
+}
+
+TEST_CASE("head picker: a head several lanes feed asks for a lane, not an assignment",
+          "[filament][actions][picker]") {
+    HeadState several = ready_head(0);
+    several.source_slot.reset();
+    several.source_gap = SourceGap::SeveralLanes;
+    HeadState unassigned = ready_head(1);
+    unassigned.source_slot.reset();
+    unassigned.source_gap = SourceGap::Unassigned;
+
+    const auto rows = decide_head_picker_rows(view_of({several, unassigned}), HeadPickOp::Load);
+    REQUIRE(rows.size() == 2);
+    CHECK_FALSE(rows[0].enabled);
+    CHECK_FALSE(rows[1].enabled);
+    CHECK_FALSE(rows[0].reason.empty());
+    CHECK_FALSE(rows[1].reason.empty());
+    CHECK(rows[0].reason != rows[1].reason);
+
+    // The Load button says the same for a machine whose heads all want a lane.
+    CHECK(decide_filament_actions(view_of({several})).load.reason == rows[0].reason);
+    CHECK(decide_filament_actions(view_of({unassigned})).load.reason == rows[1].reason);
+}
+
+TEST_CASE("head picker: a loaded head is no Load target, whatever the machine can sense",
+          "[filament][actions][picker]") {
+    // Fed-ness unknown (a machine that cannot tell a fed strand), but the head
+    // reports filament: nothing to load into it.
+    HeadState loaded = ready_head(0);
+    loaded.at_nozzle.reset();
+    loaded.has_filament = true;
+    HeadState empty = ready_head(1);
+
+    const auto rows = decide_head_picker_rows(view_of({loaded, empty}), HeadPickOp::Load);
+    REQUIRE(rows.size() == 2);
+    CHECK_FALSE(rows[0].enabled);
+    CHECK_FALSE(rows[0].preselected);
+    CHECK_FALSE(rows[0].reason.empty());
+    CHECK(rows[1].enabled);
+    CHECK_FALSE(head_can_load(loaded));
+
+    // Filament the machine knows stops short of the nozzle still loads the rest.
+    HeadState parked = loaded;
+    parked.at_nozzle = false;
+    CHECK(head_can_load(parked));
+    CHECK(decide_head_picker_rows(view_of({parked}), HeadPickOp::Load)[0].enabled);
+}
+
+TEST_CASE("head picker: a head several lanes feed lists each lane to load",
+          "[filament][actions][picker]") {
+    HeadState hub = ready_head(0);
+    hub.source_slot.reset();
+    hub.source_gap = SourceGap::SeveralLanes;
+    hub.lane_options = {{3, true}, {4, std::nullopt}, {5, false}};
+    HeadState direct = ready_head(6);
+
+    const FilamentHeadView view = view_of({hub, direct});
+    CHECK(decide_filament_actions(view).load.enabled);
+    const auto rows = decide_head_picker_rows(view, HeadPickOp::Load);
+    REQUIRE(rows.size() == 4);
+    for (int i = 0; i < 3; ++i) {
+        CAPTURE(i);
+        CHECK(rows[static_cast<size_t>(i)].head == 0);
+        CHECK(rows[static_cast<size_t>(i)].slot == 3 + i);
+        CHECK(rows[static_cast<size_t>(i)].lane_choice);
+        CHECK_FALSE(rows[static_cast<size_t>(i)].preselected);
+    }
+    CHECK(rows[0].enabled);
+    CHECK(rows[1].enabled);
+    CHECK_FALSE(rows[2].enabled); // that lane holds nothing to load
+    CHECK(rows[3].head == 1);
+    CHECK(rows[3].slot == 6);
+    CHECK_FALSE(rows[3].lane_choice);
+}
+
+TEST_CASE("head picker: a head whose source is empty is no Load target",
+          "[filament][actions][picker]") {
+    HeadState empty_source = ready_head(4);
+    empty_source.source_present = false;
+    const auto rows =
+        decide_head_picker_rows(view_of({empty_source, ready_head(5)}), HeadPickOp::Load);
+    REQUIRE(rows.size() == 2);
+    CHECK_FALSE(rows[0].enabled);
+    CHECK_FALSE(rows[0].reason.empty());
+    CHECK(rows[1].enabled);
+}
+
+TEST_CASE("head picker: an empty head's Unload row names no lane", "[filament][actions][picker]") {
+    // The lane beside it may hold filament ready to load; the row is about the head.
+    HeadState empty = ready_head(4);
+    empty.unload_slot = 4;
+    empty.has_filament = false;
+    const auto rows = decide_head_picker_rows(view_of({empty}), HeadPickOp::Unload);
+    REQUIRE(rows.size() == 1);
+    CHECK_FALSE(rows[0].enabled);
+    CHECK_FALSE(rows[0].reason.empty());
+    CHECK(rows[0].slot == -1);
 }

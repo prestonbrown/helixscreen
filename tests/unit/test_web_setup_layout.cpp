@@ -553,7 +553,7 @@ struct SetupServerFixture {
         hooks.is_printing = [] { return false; };
         hooks.pairing = pairing;
         hooks.web_setup = [this](SetupRoute route, const std::string& body,
-                                 const std::string& token) {
+                                 const std::string& token, const std::string&) {
             std::lock_guard<std::mutex> lock(mutex);
             calls.emplace_back(route, body);
             tokens.push_back(token);

@@ -674,6 +674,60 @@ TEST_CASE("stream: an open stream keeps wants_frames true past kViewerIdleMs",
     client.join();
 }
 
+// [slow]: it waits real time, several encode intervals, for the encoder to stop.
+TEST_CASE("stream: the encoder stops once its only stream closes", "[remote_screen][http][slow]") {
+    auto store = std::make_shared<ScreenFrameStore>();
+    std::atomic<int> encoder_passes{0};
+    ScreenServerHooks hooks;
+    hooks.request_full_redraw = [] {};
+    // The encoding thread asks this once per pass, and nothing else does.
+    hooks.is_printing = [&encoder_passes] {
+        encoder_passes.fetch_add(1);
+        return false;
+    };
+    ScreenHttpServer server(store, hooks);
+    ScreenServerConfig cfg;
+    cfg.bind_host = "127.0.0.1";
+    cfg.port = 0;
+    REQUIRE(server.start(cfg));
+    std::atomic<bool> stop_feeding{false};
+    std::thread feeder([&] {
+        int shade = 0;
+        while (!stop_feeding.load()) {
+            Frame frame(16, 16);
+            std::fill(frame.px.begin(), frame.px.end(), static_cast<uint8_t>(shade++ * 40));
+            store->on_frame(frame.f);
+            std::this_thread::sleep_for(20ms);
+        }
+    });
+
+    const std::string raw = read_stream(server.port(), 2, 3s);
+    // The closed client is found on the next frame the loop delivers. Once no pass
+    // runs for two encode intervals the encoder is waiting; one more interval says
+    // it stays that way.
+    const auto interval =
+        min_encode_interval(snapshot_rate_cap(remote_screen_host_is_constrained()), false);
+    const auto deadline = std::chrono::steady_clock::now() + 3s;
+    int settled = encoder_passes.load();
+    bool stable = false;
+    while (!stable && std::chrono::steady_clock::now() < deadline) {
+        std::this_thread::sleep_for(2 * interval);
+        const int now = encoder_passes.load();
+        stable = now == settled;
+        settled = now;
+    }
+    std::this_thread::sleep_for(interval);
+    const int after = encoder_passes.load();
+    stop_feeding = true;
+    feeder.join();
+    server.stop();
+
+    REQUIRE_FALSE(raw.empty());
+    CHECK(settled > 0);
+    CHECK(stable);
+    CHECK(after == settled);
+}
+
 // ---------------------------------------------------------------------------
 // Who counts as a viewer
 // ---------------------------------------------------------------------------
@@ -724,4 +778,35 @@ TEST_CASE("viewer: the served page marks its snapshot polls",
     REQUIRE(r.status == 200);
     CHECK(r.body.find(std::string("\"snapshot.jpg?") + kViewerPageParam + "=1") !=
           std::string::npos);
+}
+
+TEST_CASE("http: a silent connection is closed at the idle timeout, a still stream is not",
+          "[remote_screen][http]") {
+    ScreenServerConfig cfg;
+    cfg.idle_timeout_ms = 100;
+    ServerFixture fx(cfg);
+
+    // Connected and silent (or stalled mid-headers): the slot comes back.
+    const int fd = ::socket(AF_INET, SOCK_STREAM, 0);
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    addr.sin_port = htons(static_cast<uint16_t>(fx.server->port()));
+    REQUIRE(::connect(fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == 0);
+    const std::string partial = "GET /info HTTP/1.1\r\nHost: 127";
+    ::send(fd, partial.data(), partial.size(), 0);
+    timeval tv{2, 0};
+    ::setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+    char buf[64];
+    const auto start = std::chrono::steady_clock::now();
+    const ssize_t n = ::recv(fd, buf, sizeof(buf), 0);
+    const auto took = std::chrono::steady_clock::now() - start;
+    ::close(fd);
+    CHECK(n == 0);
+    CHECK(took < 1s);
+
+    // A stream of a screen that does not change writes nothing, and stays open.
+    std::atomic<bool> closed{false};
+    read_stream(fx.server->port(), 1000, 400ms, &closed);
+    CHECK_FALSE(closed.load());
 }

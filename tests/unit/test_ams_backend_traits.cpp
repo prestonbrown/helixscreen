@@ -223,7 +223,7 @@ TEST_CASE("Each optional interface answers only on the backends that implement i
          .dryer = &happy_hare,
          .clog = &happy_hare,
          .prompt_dedup = &happy_hare},
-        {.backend = &mock, .gates = &mock, .dryer = &mock, .routing = &mock, .park = &mock},
+        {.backend = &mock, .gates = &mock, .dryer = &mock, .routing = &mock},
     };
     struct NothingImplementsThis {};
     for (const Row& row : rows) {

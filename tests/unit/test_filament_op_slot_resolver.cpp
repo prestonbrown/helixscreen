@@ -351,7 +351,7 @@ TEST_CASE("compute_machine_op_gating: Reset greys per backend, Check slots alway
     // answer about its own reset G-code.
     auto sidebar = [](PrintState lifecycle, bool self_homes, bool reset_moves_filament) {
         return compute_machine_op_gating(print_blocks_filament_op(lifecycle, self_homes),
-                                         reset_moves_filament);
+                                         reset_moves_filament, /*unit_offline=*/false);
     };
 
     SECTION("an idle machine gates nothing, whatever the backend claims") {

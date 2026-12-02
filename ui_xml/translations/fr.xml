@@ -309,7 +309,6 @@
   <translation tag="ASA" fr="ASA"/>
   <translation tag="AUTO FANS" fr="VENTILATEURS AUTO"/>
   <translation tag="AUTO STATE" fr="ÉTAT AUTO"/>
-  <translation tag="AUTOMATION" fr="AUTOMATISATION"/>
   <translation tag="Abort" fr="Abandonner"/>
   <translation tag="Abort already in progress" fr="Annulation déjà en cours"/>
   <translation tag="Abort failed" fr="Échec de l&apos;annulation"/>
@@ -749,6 +748,7 @@
   <translation tag="COLOR SENSORS" fr="CAPTEURS DE COULEUR"/>
   <translation tag="CONFIGURATION" fr="CONFIGURATION"/>
   <translation tag="CONNECTION TYPE" fr="TYPE DE CONNEXION"/>
+  <translation tag="CONSOLE" fr="CONSOLE"/>
   <translation tag="CONTROLLABLE FANS" fr="VENTILATEURS CONTRÔLABLES"/>
   <translation tag="CPU" fr="CPU"/>
   <translation tag="CPU: " fr="CPU : "/>
@@ -934,6 +934,7 @@
   <translation tag="Check failed" fr="Échec de la vérification"/>
   <translation tag="Check filament" fr="Vérifier le filament"/>
   <translation tag="Check for Updates" fr="Vérifier les mises à jour"/>
+  <translation tag="Check its cable and power. Lane actions return once it answers." fr="Vérifiez son câble et son alimentation. Les actions de voie reviennent dès qu&apos;il répond."/>
   <translation tag="Check slot failed" fr="Échec de la vérification du slot"/>
   <translation tag="Check slots failed" fr="Échec de la vérification des slots"/>
   <translation tag="Check that every head is seated in its dock and that the dock and grab switches work." fr="Vérifiez que chaque tête est bien en place dans son dock et que les contacteurs de dock et de préhension fonctionnent."/>
@@ -1016,6 +1017,7 @@
   <translation tag="Choose Model" fr="Choisir le modèle"/>
   <translation tag="Choose a Different Spool" fr="Choisir une autre bobine"/>
   <translation tag="Choose a discovered printer" fr="Choisir une imprimante trouvée"/>
+  <translation tag="Choose a lane" fr="Choisir une voie"/>
   <translation tag="Choose an existing filament, or tap + New to create one." fr="Choisissez un filament existant, ou appuyez sur + Nouveau pour en créer un."/>
   <translation tag="Choose display language" fr="Choisir la langue d&apos;affichage"/>
   <translation tag="Choose head" fr="Choisir une tête"/>
@@ -1508,6 +1510,7 @@
   <translation tag="Do not turn the printer off until the update finishes." fr="N&apos;éteignez pas l&apos;imprimante avant la fin de la mise à jour."/>
   <translation tag="Do what the message asks, then try again." fr="Faites ce que demande le message, puis réessayez."/>
   <translation tag="Dock" fr="Ranger"/>
+  <translation tag="Dock checks and diagnostics" fr="Vérification des docks et diagnostic"/>
   <translation tag="Dock every toolhead first" fr="Rangez d&apos;abord toutes les têtes d&apos;outil"/>
   <translation tag="Dock position change too large" fr="Changement de position du dock trop important"/>
   <translation tag="Dock position check failed for {}" fr="Échec de la vérification de position du dock pour {}"/>
@@ -1515,6 +1518,7 @@
   <translation tag="Dock sensors disagree" fr="Capteurs du dock incohérents"/>
   <translation tag="Dock tool" fr="Ranger l&apos;outil"/>
   <translation tag="Docking tool" fr="Rangement de l&apos;outil"/>
+  <translation tag="Docks, offsets and heater, step by step in INDX&apos;s dialogs" fr="Docks, décalages et chauffage, étape par étape dans les dialogues d&apos;INDX"/>
   <translation tag="Does clean filament come out of the nozzle?" fr="Du filament propre sort-il de la buse ?"/>
   <translation tag="Don&apos;t Save" fr="Ne pas enregistrer"/>
   <translation tag="Don&apos;t ask again" fr="Ne plus demander"/>
@@ -2026,6 +2030,7 @@
   <translation tag="Filament stuck inside the CFS hub" fr="Filament coincé dans le hub CFS"/>
   <translation tag="Filament stuck on the nozzle" fr="Filament collé à la buse"/>
   <translation tag="Filament system found" fr="Système de filament trouvé"/>
+  <translation tag="Filament system not responding" fr="Le système de filament ne répond pas"/>
   <translation tag="Filament tracking &amp; label printing" fr="Suivi du filament &amp; impression d&apos;étiquettes"/>
   <translation tag="Filament tracking and inventory" fr="Suivi et inventaire du filament"/>
   <translation tag="FilamentSensor" fr="Capteur de filament"/>
@@ -2184,6 +2189,7 @@
   <translation tag="HEPA" fr="HEPA"/>
   <translation tag="HEPA filter" fr="Filtre HEPA"/>
   <translation tag="HEPA filter interval" fr="Intervalle du filtre HEPA"/>
+  <translation tag="HISTORY" fr="HISTORIQUE"/>
   <translation tag="HOST" fr="Hôte"/>
   <translation tag="HOST ACCESS" fr="ACCÈS À L&apos;HÔTE"/>
   <translation tag="HOT" fr="CHAUD"/>
@@ -2419,7 +2425,10 @@
   <translation tag="IMPORT FROM USB" fr="IMPORTER DEPUIS USB"/>
   <translation tag="INCOMPLETE" fr="INCOMPLÈTE"/>
   <translation tag="INDX dock positions are not calibrated" fr="Les positions des docks INDX ne sont pas calibrées"/>
+  <translation tag="INDX gathers its logs and settings for Bondtech support" fr="INDX rassemble ses journaux et réglages pour le support Bondtech"/>
   <translation tag="INDX macros not recognized" fr="Macros INDX non reconnues"/>
+  <translation tag="INDX writes its state to the console" fr="INDX écrit son état dans la console"/>
+  <translation tag="INDX&apos;s own guided setup" fr="La configuration guidée d&apos;INDX"/>
   <translation tag="INPUTS" fr="ENTRÉES"/>
   <translation tag="IP Address / Hostname" fr="Adresse IP / Nom d&apos;hôte"/>
   <translation tag="IP address" fr="Adresse IP"/>
@@ -2873,6 +2882,7 @@
   <translation tag="MACHINE" fr="MACHINE"/>
   <translation tag="MACRO DEVICES" fr="APPAREILS MACRO"/>
   <translation tag="MAIN POWER BUTTON" fr="BOUTON D&apos;ALIMENTATION PRINCIPAL"/>
+  <translation tag="MAINTENANCE" fr="MAINTENANCE"/>
   <translation tag="MANUAL" fr="MANUEL"/>
   <translation tag="MB RAM" fr="Mo de RAM"/>
   <translation tag="MCU" fr="MCU"/>
@@ -4130,6 +4140,7 @@
   <translation tag="Replay Welcome Tour" fr="Rejouer la visite de bienvenue"/>
   <translation tag="Replenish ignores color" fr="Le réapprovisionnement ignore la couleur"/>
   <translation tag="Replenishing filament..." fr="Réapprovisionnement en filament..."/>
+  <translation tag="Report INDX status" fr="Signaler l&apos;état d&apos;INDX"/>
   <translation tag="Report saved to crash_report.txt" fr="Rapport enregistré dans crash_report.txt"/>
   <translation tag="Reprint" fr="Réimprimer"/>
   <translation tag="Reprint Last" fr="Réimprimer la dernière"/>
@@ -4286,6 +4297,7 @@
   <translation tag="Run BLTOUCH_DEBUG COMMAND=reset and check that the pin moves freely and the wiring is sound. Clones may need pin_up_touch_mode_reports_triggered set to False." fr="Lancez BLTOUCH_DEBUG COMMAND=reset et vérifiez que la tige bouge librement et que le câblage est en bon état. Les clones peuvent nécessiter pin_up_touch_mode_reports_triggered réglé sur False."/>
   <translation tag="Run Calibration Wizard" fr="Lancer l&apos;assistant de calibration"/>
   <translation tag="Run Dangerous Macro?" fr="Exécuter le macro dangereux ?"/>
+  <translation tag="Run INDX setup" fr="Lancer la configuration d&apos;INDX"/>
   <translation tag="Run Macro" fr="Exécuter la macro"/>
   <translation tag="Run Macro?" fr="Exécuter la macro ?"/>
   <translation tag="Run a Klipper macro when preheating this material" fr="Exécuter une macro Klipper lors du préchauffage de ce matériau"/>
@@ -4356,6 +4368,7 @@
   <translation tag="Save Z-Offset" fr="Enregistrer le Z-Offset"/>
   <translation tag="Save Z-Offset Buttons" fr="Boutons d&apos;enregistrement du Z-Offset"/>
   <translation tag="Save Z-Offset?" fr="Enregistrer le Z-Offset ?"/>
+  <translation tag="Save a support bundle" fr="Enregistrer un paquet de support"/>
   <translation tag="Save all" fr="Tout enregistrer"/>
   <translation tag="Save and restart Klipper" fr="Enregistrer et redémarrer Klipper"/>
   <translation tag="Save as {} mesh?" fr="Enregistrer comme maillage {} ?"/>
@@ -4594,7 +4607,7 @@
   <translation tag="Show Sections" fr="Afficher les sections"/>
   <translation tag="Show Touch Points" fr="Afficher les points de contact"/>
   <translation tag="Show a confirmation dialog when tapping a macro" fr="Afficher une boîte de dialogue de confirmation lors de l&apos;appui sur une macro"/>
-  <translation tag="Show a shell on this machine under Tools. Anyone at the screen can then run commands on it." fr="Affiche un shell de cette machine dans Outils. Toute personne devant l&apos;écran pourra alors y exécuter des commandes."/>
+  <translation tag="Show a shell on this machine under Console. Anyone at the screen can then run commands on it." fr="Affiche un shell de cette machine dans Console. Toute personne devant l&apos;écran pourra alors y exécuter des commandes."/>
   <translation tag="Show and enter temperatures in Celsius or Fahrenheit" fr="Afficher et saisir les températures en Celsius ou en Fahrenheit"/>
   <translation tag="Show instead of dimming" fr="Afficher au lieu d&apos;atténuer"/>
   <translation tag="Show light controls for a light connected to this printer" fr="Afficher les commandes d&apos;éclairage d&apos;une lumière connectée à cette imprimante"/>
@@ -4923,7 +4936,6 @@
   <translation tag="THEME COLORS" fr="COULEURS DU THÈME"/>
   <translation tag="THERMAL &amp; AIR" fr="THERMIQUE &amp; AIR"/>
   <translation tag="TOGGLE: {}" fr="BASCULER : {}"/>
-  <translation tag="TOOLS" fr="OUTILS"/>
   <translation tag="TPU" fr="TPU"/>
   <translation tag="Tab" fr="Tab"/>
   <translation tag="Tag Parts" fr="Repérer les éléments"/>

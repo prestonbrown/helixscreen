@@ -17,6 +17,7 @@
 
 #include "ams_backend.h"
 #include "ams_dryer.h"
+#include "ams_lane_nouns.h"
 #include "ams_shared_spool_lanes.h"
 #include "ams_state.h"
 #include "ams_types.h"
@@ -54,8 +55,14 @@ static constexpr int32_t kTileArtHeightPct = 75;
 /// height allows.
 static constexpr int32_t kTileMinSharePct = 45;
 
-/// Height of each mini slot bar (decorative, no need for responsive scaling)
+/// Height of each mini slot bar on a card (decorative, no need for responsive scaling)
 static constexpr int32_t kMiniBarHeightPx = 40;
+
+/// A tall bar is never shorter than this, however little art area the tile has.
+static constexpr int32_t kTallBarMinHeightPx = 6;
+
+/// A tile's lane bars are at most this many times taller than wide.
+static constexpr int32_t kTileBarAspect = 4;
 
 int32_t helix::ui::overview_peek_card_width(int32_t row_width, int32_t gap,
                                             const std::vector<int32_t>& min_widths) {
@@ -112,18 +119,47 @@ static void set_slot_count_label(lv_obj_t* label, helix::ui::LaneNoun noun, int 
     lv_label_set_text(label, helix::ui::lane_count_label(noun, slot_count).c_str());
 }
 
+/// The gap between @p bars_container's bars: its own column padding, so the width the bars are
+/// sized to is the width the container lays them out in.
+static int32_t bars_gap(lv_obj_t* bars_container) {
+    return lv_obj_get_style_pad_column(bars_container, LV_PART_MAIN);
+}
+
+/// Whether @p unit's bars stand in for a toolchanger's heads: a PARALLEL unit's tile with no
+/// drawing. They fill the art's area. Any other unit's bars are a small strip.
+static bool tall_bars(bool tile, bool has_art, const AmsUnit& unit) {
+    return tile && !has_art && unit.topology == PathTopology::PARALLEL;
+}
+
+/// The bar height of a unit's lane bars: the art area's height when @p tall, less the status
+/// line under each bar, else the card's fixed height.
+static int32_t measured_bar_height(lv_obj_t* bars_container, bool tall) {
+    if (!tall)
+        return kMiniBarHeightPx;
+    lv_obj_update_layout(bars_container);
+    // The widget is the bar plus its status line underneath.
+    return LV_MAX(kTallBarMinHeightPx, lv_obj_get_content_height(bars_container) -
+                                           ams_draw::kStatusLineHeightPx -
+                                           ams_draw::kStatusLineGapPx);
+}
+
 /// The measured width one mini bar gets for this container and lane count.
 /// Both create_mini_bars() and the update-path rebuild check recompute it, so
 /// the two can never disagree about when a rebuild is due.
-static int32_t measured_bar_width(lv_obj_t* bars_container, int slot_count) {
+static int32_t measured_bar_width(lv_obj_t* bars_container, int slot_count, bool tall) {
     lv_obj_update_layout(bars_container);
     int32_t container_width = lv_obj_get_content_width(bars_container);
     if (container_width <= 0) {
         container_width = 80; // Fallback if layout not yet calculated
     }
-    int32_t gap = theme_manager_get_spacing("space_xxs");
+    int32_t gap = bars_gap(bars_container);
+    // A tile's bars stand as tall as the art would, so they are as wide as a tall bar looks right.
+    const int32_t max_width =
+        tall
+            ? LV_MAX(kMiniBarMaxWidthPx, measured_bar_height(bars_container, true) / kTileBarAspect)
+            : kMiniBarMaxWidthPx;
     return ams_draw::calc_bar_width(container_width, slot_count, gap, kMiniBarMinWidthPx,
-                                    kMiniBarMaxWidthPx);
+                                    max_width);
 }
 
 /// One bit per lane of @p unit, set when that lane's spool lives upstream of
@@ -162,7 +198,7 @@ static helix::ui::UnitCardFit card_fit(lv_obj_t* bars_container, const AmsUnit& 
                                        int32_t env_line_w) {
     return helix::ui::decide_unit_card_fit(
         lv_obj_get_content_width(bars_container), drawn_lane_count(unit, upstream_lane_mask(unit)),
-        kMiniBarMinWidthPx, theme_manager_get_spacing("space_xxs"), env_line_w);
+        kMiniBarMinWidthPx, bars_gap(bars_container), env_line_w);
 }
 
 /// @p unit's skip mask with every drawn lane past the first @p bars_shown added,
@@ -230,13 +266,13 @@ void AmsOverviewPanel::refresh_units() {
         // Unit count changed - rebuild all cards
         spdlog::debug("[{}] Unit count changed {} -> {}, rebuilding cards", get_name(),
                       old_unit_count, new_unit_count);
-        create_unit_cards(info, backend->lane_noun());
+        create_unit_cards(info, *backend);
     } else {
         // Same number of units - update existing cards in place. unit_cards_ is in
         // DISPLAY order (see create_unit_cards), so each card names its own unit.
         for (auto& uc : unit_cards_) {
             if (uc.unit_index >= 0 && uc.unit_index < new_unit_count)
-                update_unit_card(uc, info.units[uc.unit_index], backend->lane_noun());
+                update_unit_card(uc, info.units[uc.unit_index], *backend);
         }
     }
 
@@ -440,7 +476,7 @@ void AmsOverviewPanel::on_cards_row_resized(lv_event_t* e) {
         self->on_state_changed("[AmsOverviewPanel] cards row resized");
 }
 
-void AmsOverviewPanel::create_unit_cards(const AmsSystemInfo& info, helix::ui::LaneNoun noun) {
+void AmsOverviewPanel::create_unit_cards(const AmsSystemInfo& info, const AmsBackend& backend) {
     if (!cards_row_) {
         return;
     }
@@ -552,15 +588,6 @@ void AmsOverviewPanel::create_unit_cards(const AmsSystemInfo& info, helix::ui::L
             } else {
                 // required-names: ams_unit_tile
                 uc.bars_container = helix::ui::find_required(uc.card, "bars_container", get_name());
-                // A unit of toolheads draws the configured head over a strip of its bars.
-                if (unit.topology == PathTopology::PARALLEL && uc.bars_container) {
-                    // required-names: ams_unit_tile
-                    if (lv_obj_t* head = helix::ui::find_required(uc.card, "tile_head", get_name()))
-                        lv_obj_set_hidden(head, false); // DECLARATIVE_OK: per-unit topology
-                    // DECLARATIVE_OK: per-unit topology; the bars take the strip under the head
-                    lv_obj_set_height(uc.bars_container, lv_pct(35));
-                    lv_obj_set_align(uc.bars_container, LV_ALIGN_BOTTOM_MID);
-                }
             }
         } else {
             // required-names: ams_unit_card
@@ -590,7 +617,9 @@ void AmsOverviewPanel::create_unit_cards(const AmsSystemInfo& info, helix::ui::L
         uc.display_name = helix::ui::unit_display_name(unit, i);
         helix::ui::set_row_label_text(uc.card, "unit_name", uc.display_name.c_str());
 
-        set_slot_count_label(uc.slot_count_label, noun, unit.slot_count);
+        set_slot_count_label(uc.slot_count_label,
+                             helix::lane_noun_for(backend, unit.first_slot_global_index),
+                             unit.slot_count);
 
         // Create the mini bars for this unit (dynamic — slot count varies)
         create_mini_bars(uc, unit);
@@ -615,7 +644,7 @@ void AmsOverviewPanel::create_unit_cards(const AmsSystemInfo& info, helix::ui::L
 }
 
 void AmsOverviewPanel::update_unit_card(UnitCard& card, const AmsUnit& unit,
-                                        helix::ui::LaneNoun noun) {
+                                        const AmsBackend& backend) {
     if (!card.card) {
         return;
     }
@@ -638,16 +667,21 @@ void AmsOverviewPanel::update_unit_card(UnitCard& card, const AmsUnit& unit,
         lv_obj_update_layout(card.bars_container);
         int slot_count = static_cast<int>(unit.slots.size());
         const int bars_shown = card_fit(card.bars_container, unit, 0).bars_shown;
-        if (helix::ui::lane_bars_stale(card.bars_built,
-                                       {unit.first_slot_global_index, slot_count,
-                                        measured_bar_width(card.bars_container, slot_count),
-                                        bars_mask(unit, bars_shown)})) {
+        if (helix::ui::lane_bars_stale(
+                card.bars_built, {unit.first_slot_global_index, slot_count,
+                                  measured_bar_width(card.bars_container, slot_count,
+                                                     tall_bars(card.tile, card.has_art, unit)),
+                                  bars_mask(unit, bars_shown),
+                                  measured_bar_height(card.bars_container,
+                                                      tall_bars(card.tile, card.has_art, unit))})) {
             helix::ui::safe_clean_children(card.bars_container);
             create_mini_bars(card, unit);
         }
     }
 
-    set_slot_count_label(card.slot_count_label, noun, unit.slot_count);
+    set_slot_count_label(card.slot_count_label,
+                         helix::lane_noun_for(backend, unit.first_slot_global_index),
+                         unit.slot_count);
 
     if (card.error_badge) {
         bool animate = DisplaySettingsManager::instance().get_animations_enabled();
@@ -674,12 +708,14 @@ void AmsOverviewPanel::create_mini_bars(UnitCard& card, const AmsUnit& unit) {
     // rebuilt on every refresh.
     // The bars take the card's full width; a unit with more lanes than fit at
     // the floor width draws the ones that do, and its lane count says how many.
-    int32_t bar_width = measured_bar_width(card.bars_container, slot_count);
+    const bool tall = tall_bars(card.tile, card.has_art, unit);
+    int32_t bar_width = measured_bar_width(card.bars_container, slot_count, tall);
+    const int32_t bar_height = measured_bar_height(card.bars_container, tall);
     const uint32_t mask = bars_mask(unit, card_fit(card.bars_container, unit, 0).bars_shown);
-    card.bars_built = {unit.first_slot_global_index, slot_count, bar_width, mask};
+    card.bars_built = {unit.first_slot_global_index, slot_count, bar_width, mask, bar_height};
 
     helix::ui::ams_lane_bar_create_range(card.bars_container, unit.first_slot_global_index,
-                                         bars_end(unit, mask), bar_width, kMiniBarHeightPx, mask);
+                                         bars_end(unit, mask), bar_width, bar_height, mask);
 }
 
 // System Path

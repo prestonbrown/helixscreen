@@ -13,9 +13,9 @@
 #include "ui_toolhead_badge.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/afc_wire.h"
 #include "../test_helpers/sample_checks.h"
 #include "../ui_test_utils.h"
-#include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "core/update_queue.h"
 #include "display_numbering.h"
@@ -388,18 +388,15 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
 namespace {
 
-/// The afc_direct mock's six units (Turtle 1, Tools, Vivid 1, EMU 1, AMS 1,
-/// Ace2 1), synced into AmsState.
-helix::AmsBackendMock* install_afc_direct() {
+/// The afc_direct rig's six units (Turtle 1, Tools, Vivid 1, EMU 1, AMS 1, Ace2 1) on the
+/// production AFC backend, synced into AmsState.
+std::unique_ptr<helix::test::RegisteredAfc<>> install_afc_direct() {
     auto& ams = helix::AmsState::instance();
     ams.init_subjects(false);
-    auto mock = std::make_unique<helix::AmsBackendMock>(4);
-    auto* raw = mock.get();
-    raw->set_afc_direct_mode(true);
-    ams.set_backend(std::move(mock));
+    auto afc = std::make_unique<helix::test::RegisteredAfc<>>(helix::test::afc_rig("afc_direct"));
     ams.sync_from_backend();
     helix::ui::UpdateQueue::instance().drain();
-    return raw;
+    return afc;
 }
 
 void teardown_ams() {
@@ -448,7 +445,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_mini grid: the home tile titles each un
     ScopedResolution medium(disp, 800, 480);
     theme_manager_refresh_layout_constants(disp);
     ui_ams_mini_status_init();
-    install_afc_direct();
+    const auto afc = install_afc_direct();
 
     // The 2x2 home tile at 800x480: the units scroll in titled boxes.
     lv_obj_t* tray = bound_tray(test_screen(), 228, 216, AmsMiniFill::Auto);
@@ -486,7 +483,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_mini grid: a fill tray draws one untitl
     ScopedResolution medium(disp, 800, 480);
     theme_manager_refresh_layout_constants(disp);
     ui_ams_mini_status_init();
-    install_afc_direct();
+    const auto afc = install_afc_direct();
 
     // The box where the home tile titles its groups: a fill tray does not.
     lv_obj_t* tray = bound_tray(test_screen(), 228, 216, AmsMiniFill::On);

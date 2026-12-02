@@ -303,7 +303,6 @@
   <translation tag="ASA" ja="ASA"/>
   <translation tag="AUTO FANS" ja="自動ファン"/>
   <translation tag="AUTO STATE" ja="自動ステータス"/>
-  <translation tag="AUTOMATION" ja="自動化"/>
   <translation tag="Abort" ja="中止"/>
   <translation tag="Abort already in progress" ja="中止がすでに進行中です"/>
   <translation tag="Abort failed" ja="中止に失敗"/>
@@ -743,6 +742,7 @@
   <translation tag="COLOR SENSORS" ja="カラーセンサー"/>
   <translation tag="CONFIGURATION" ja="設定"/>
   <translation tag="CONNECTION TYPE" ja="接続タイプ"/>
+  <translation tag="CONSOLE" ja="コンソール"/>
   <translation tag="CONTROLLABLE FANS" ja="制御可能なファン"/>
   <translation tag="CPU" ja="CPU"/>
   <translation tag="CPU: " ja="CPU: "/>
@@ -928,6 +928,7 @@
   <translation tag="Check failed" ja="確認に失敗しました"/>
   <translation tag="Check filament" ja="フィラメントを確認"/>
   <translation tag="Check for Updates" ja="更新を確認"/>
+  <translation tag="Check its cable and power. Lane actions return once it answers." ja="ケーブルと電源を確認してください。応答が戻るとレーン操作が使えるようになります。"/>
   <translation tag="Check slot failed" ja="スロットの確認に失敗しました"/>
   <translation tag="Check slots failed" ja="スロットの確認に失敗しました"/>
   <translation tag="Check that every head is seated in its dock and that the dock and grab switches work." ja="すべてのヘッドがドックに収まっていること、ドックとグラブのスイッチが動作することを確認してください。"/>
@@ -1010,6 +1011,7 @@
   <translation tag="Choose Model" ja="モデルを選択"/>
   <translation tag="Choose a Different Spool" ja="別のスプールを選択"/>
   <translation tag="Choose a discovered printer" ja="見つかったプリンターを選択"/>
+  <translation tag="Choose a lane" ja="レーンを選択"/>
   <translation tag="Choose an existing filament, or tap + New to create one." ja="既存のフィラメントを選択するか、+ 新規をタップして作成してください。"/>
   <translation tag="Choose display language" ja="表示言語を選択"/>
   <translation tag="Choose head" ja="ヘッドを選択"/>
@@ -1502,6 +1504,7 @@
   <translation tag="Do not turn the printer off until the update finishes." ja="更新が完了するまでプリンターの電源を切らないでください。"/>
   <translation tag="Do what the message asks, then try again." ja="メッセージの指示に従ってから、もう一度お試しください。"/>
   <translation tag="Dock" ja="ドック"/>
+  <translation tag="Dock checks and diagnostics" ja="ドックの確認と診断"/>
   <translation tag="Dock every toolhead first" ja="先にすべてのツールヘッドをドックに戻してください"/>
   <translation tag="Dock position change too large" ja="ドック位置の変更が大きすぎます"/>
   <translation tag="Dock position check failed for {}" ja="{} のドック位置確認に失敗しました"/>
@@ -1509,6 +1512,7 @@
   <translation tag="Dock sensors disagree" ja="ドックセンサーが不一致"/>
   <translation tag="Dock tool" ja="ツールを格納"/>
   <translation tag="Docking tool" ja="ツールを格納中"/>
+  <translation tag="Docks, offsets and heater, step by step in INDX&apos;s dialogs" ja="ドック、オフセット、ヒーターをINDXのダイアログで順に設定"/>
   <translation tag="Does clean filament come out of the nozzle?" ja="ノズルからきれいなフィラメントが出ていますか?"/>
   <translation tag="Don&apos;t Save" ja="保存しない"/>
   <translation tag="Don&apos;t ask again" ja="今後表示しない"/>
@@ -2020,6 +2024,7 @@
   <translation tag="Filament stuck inside the CFS hub" ja="CFS ハブ内でフィラメントが詰まっています"/>
   <translation tag="Filament stuck on the nozzle" ja="ノズルにフィラメントが付着しています"/>
   <translation tag="Filament system found" ja="フィラメントシステムが見つかりました"/>
+  <translation tag="Filament system not responding" ja="フィラメントシステムが応答しません"/>
   <translation tag="Filament tracking &amp; label printing" ja="フィラメント追跡とラベル印刷"/>
   <translation tag="Filament tracking and inventory" ja="フィラメント追跡と在庫管理"/>
   <translation tag="FilamentSensor" ja="フィラメントセンサー"/>
@@ -2178,6 +2183,7 @@
   <translation tag="HEPA" ja="HEPA"/>
   <translation tag="HEPA filter" ja="HEPAフィルター"/>
   <translation tag="HEPA filter interval" ja="HEPAフィルターの間隔"/>
+  <translation tag="HISTORY" ja="履歴"/>
   <translation tag="HOST" ja="ホスト"/>
   <translation tag="HOST ACCESS" ja="ホストへのアクセス"/>
   <translation tag="HOT" ja="高温"/>
@@ -2413,7 +2419,10 @@
   <translation tag="IMPORT FROM USB" ja="USBからインポート"/>
   <translation tag="INCOMPLETE" ja="未完了"/>
   <translation tag="INDX dock positions are not calibrated" ja="INDXのドック位置がキャリブレーションされていません"/>
+  <translation tag="INDX gathers its logs and settings for Bondtech support" ja="INDXがBondtechサポート用にログと設定を収集"/>
   <translation tag="INDX macros not recognized" ja="INDXマクロを認識できません"/>
+  <translation tag="INDX writes its state to the console" ja="INDXが状態をコンソールに出力"/>
+  <translation tag="INDX&apos;s own guided setup" ja="INDX独自のガイド付きセットアップ"/>
   <translation tag="INPUTS" ja="入力"/>
   <translation tag="IP Address / Hostname" ja="IPアドレス / ホスト名"/>
   <translation tag="IP address" ja="IPアドレス"/>
@@ -2867,6 +2876,7 @@
   <translation tag="MACHINE" ja="マシン"/>
   <translation tag="MACRO DEVICES" ja="マクロデバイス"/>
   <translation tag="MAIN POWER BUTTON" ja="メイン電源ボタン"/>
+  <translation tag="MAINTENANCE" ja="メンテナンス"/>
   <translation tag="MANUAL" ja="手動"/>
   <translation tag="MB RAM" ja="MB RAM"/>
   <translation tag="MCU" ja="MCU"/>
@@ -4124,6 +4134,7 @@
   <translation tag="Replay Welcome Tour" ja="ウェルカムツアーを再生"/>
   <translation tag="Replenish ignores color" ja="補充時に色を無視"/>
   <translation tag="Replenishing filament..." ja="フィラメントを補充中..."/>
+  <translation tag="Report INDX status" ja="INDXの状態を報告"/>
   <translation tag="Report saved to crash_report.txt" ja="crash_report.txt にレポートを保存しました"/>
   <translation tag="Reprint" ja="再印刷"/>
   <translation tag="Reprint Last" ja="前回を再印刷"/>
@@ -4280,6 +4291,7 @@
   <translation tag="Run BLTOUCH_DEBUG COMMAND=reset and check that the pin moves freely and the wiring is sound. Clones may need pin_up_touch_mode_reports_triggered set to False." ja="BLTOUCH_DEBUG COMMAND=reset を実行し、ピンがスムーズに動くこと、配線に問題がないことを確認してください。互換品では pin_up_touch_mode_reports_triggered を False に設定する必要がある場合があります。"/>
   <translation tag="Run Calibration Wizard" ja="キャリブレーションウィザードを実行"/>
   <translation tag="Run Dangerous Macro?" ja="危険なマクロを実行しますか？"/>
+  <translation tag="Run INDX setup" ja="INDXセットアップを実行"/>
   <translation tag="Run Macro" ja="マクロを実行"/>
   <translation tag="Run Macro?" ja="マクロを実行しますか？"/>
   <translation tag="Run a Klipper macro when preheating this material" ja="この素材の予熱時に Klipper マクロを実行"/>
@@ -4350,6 +4362,7 @@
   <translation tag="Save Z-Offset" ja="Z-Offset を保存"/>
   <translation tag="Save Z-Offset Buttons" ja="Z-Offset 保存ボタン"/>
   <translation tag="Save Z-Offset?" ja="Z-Offset を保存しますか？"/>
+  <translation tag="Save a support bundle" ja="サポートバンドルを保存"/>
   <translation tag="Save all" ja="すべて保存"/>
   <translation tag="Save and restart Klipper" ja="保存してKlipperを再起動"/>
   <translation tag="Save as {} mesh?" ja="{} のメッシュとして保存しますか？"/>
@@ -4588,7 +4601,7 @@
   <translation tag="Show Sections" ja="セクションを表示"/>
   <translation tag="Show Touch Points" ja="タッチポイントを表示"/>
   <translation tag="Show a confirmation dialog when tapping a macro" ja="マクロをタップした際に確認ダイアログを表示"/>
-  <translation tag="Show a shell on this machine under Tools. Anyone at the screen can then run commands on it." ja="ツールにこのマシンのシェルを表示します。画面の前にいる人はだれでもコマンドを実行できるようになります。"/>
+  <translation tag="Show a shell on this machine under Console. Anyone at the screen can then run commands on it." ja="コンソールにこのマシンのシェルを表示します。画面の前にいる人はだれでもコマンドを実行できるようになります。"/>
   <translation tag="Show and enter temperatures in Celsius or Fahrenheit" ja="温度を°Cまたは°Fで表示・入力します"/>
   <translation tag="Show instead of dimming" ja="暗くする代わりに表示"/>
   <translation tag="Show light controls for a light connected to this printer" ja="このプリンターに接続したライトの操作を表示"/>
@@ -4917,7 +4930,6 @@
   <translation tag="THEME COLORS" ja="テーマカラー"/>
   <translation tag="THERMAL &amp; AIR" ja="温度とエア"/>
   <translation tag="TOGGLE: {}" ja="切り替え: {}"/>
-  <translation tag="TOOLS" ja="ツール"/>
   <translation tag="TPU" ja="TPU"/>
   <translation tag="Tab" ja="Tab"/>
   <translation tag="Tag Parts" ja="部位をタグ付け"/>
