@@ -1202,8 +1202,9 @@
 /*Interface for TFT_eSPI*/
 #define LV_USE_TFT_ESPI         0
 
-/*Driver for evdev input devices (touch/mouse for embedded Linux)*/
-#if defined(HELIX_DISPLAY_FBDEV) || defined(HELIX_DISPLAY_DRM)
+/*Driver for evdev input devices (touch/mouse for embedded Linux).
+ *HELIX_TEST_EVDEV is defined only by the unit tests' own compile of lv_evdev.c*/
+#if defined(HELIX_DISPLAY_FBDEV) || defined(HELIX_DISPLAY_DRM) || defined(HELIX_TEST_EVDEV)
     #define LV_USE_EVDEV    1
 #else
     #define LV_USE_EVDEV    0

@@ -286,6 +286,15 @@ TEST_TOOL_OBJS := $(OBJ_DIR)/tools/xml_attribute_validator.o
 # libhv dns_resolv C source needed by test_dns_resolver (not in libhv.a)
 DNS_RESOLV_OBJ := $(OBJ_DIR)/tests/dns_resolv.o
 
+# lv_evdev.c compiled with the driver enabled, for the evdev read tests. The LVGL
+# library itself builds it empty on desktop; only this object defines its symbols.
+# Linux only: the driver needs linux/input.h.
+ifeq ($(UNAME_S),Linux)
+TEST_EVDEV_OBJ := $(OBJ_DIR)/tests/lv_evdev_under_test.o
+else
+TEST_EVDEV_OBJ :=
+endif
+
 # ============================================================================
 # AUTOMATIC APP OBJECT DISCOVERY
 # ============================================================================
@@ -933,7 +942,7 @@ else
 # filtered out of the command line — the archive is already in LDFLAGS, and
 # repeating it changes link order.
 TEST_LINK_INPUTS = $(TEST_CORE_DEPS) $(TEST_LVGL_DEPS) $(TEST_APP_OBJS) $(TEST_TOOL_OBJS) \
-                   $(DNS_RESOLV_OBJ) $(MOCK_OBJS) $(LV_MARKDOWN_OBJS) $(QUIRC_OBJS) $(MONOCYPHER_OBJS) \
+                   $(DNS_RESOLV_OBJ) $(TEST_EVDEV_OBJ) $(MOCK_OBJS) $(LV_MARKDOWN_OBJS) $(QUIRC_OBJS) $(MONOCYPHER_OBJS) \
                    $(LUA_OBJS) $(FONT_OBJS) $(OBJCPP_OBJS) \
                    $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(TEST_PLATFORM_DEPS)
 
@@ -1096,6 +1105,11 @@ $(DNS_RESOLV_OBJ): $(LIBHV_DIR)/base/dns_resolv.c $(LIBHV_LIB)
 	$(Q)mkdir -p $(dir $@)
 	$(ECHO) "$(BLUE)[TEST-C]$(RESET) $<"
 	$(Q)$(CC) $(CFLAGS) -I$(LIBHV_DIR)/base $(LIBHV_INC) -c $< -o $@
+
+$(OBJ_DIR)/tests/lv_evdev_under_test.o: $(LVGL_DIR)/src/drivers/evdev/lv_evdev.c lv_conf.h $(PATCHES_STAMP) $(ABI_STAMP) $(FLAGS_STAMP) | $(PATCH_MARKER_STAMP)
+	$(Q)mkdir -p $(dir $@)
+	$(ECHO) "$(BLUE)[TEST-C]$(RESET) $<"
+	$(Q)$(call LVGL_C_COMPILE) -DHELIX_TEST_EVDEV -c $< -o $@
 
 # Compile mock sources
 # Uses DEPFLAGS to track header dependencies
