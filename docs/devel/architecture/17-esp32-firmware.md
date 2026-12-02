@@ -124,7 +124,7 @@ What must be internal, and why:
 - **The UI thread's 40KB stack** (`firmware/helixscreen-esp32/main/lvgl_glue.c#UI_THREAD_STACK_BYTES`): it writes
   settings to flash, which cannot run from a PSRAM stack.
 - **The two 32KB RGB bounce buffers** and the presenter's 16KB staging band: DMA and the refill ISR read them.
-- **The update screen's two 19.2KB bands**, only while an OTA install or asset recovery is on screen: the refill ISR
+- **The update screen's two 16KB bands**, only while an OTA install or asset recovery is on screen: the refill ISR
   reads them with the cache off.
 - **LVGL's 38.4KB draw buffer** (`firmware/helixscreen-esp32/main/lvgl_glue.c#"static uint8_t s_draw_buf1"`),
   static so it is reserved at link time.
