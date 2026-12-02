@@ -35,6 +35,7 @@ enum class FilamentHeatOp { Load, Unload, Purge, Extrude, Retract };
 struct NozzleMaterial {
     std::optional<PreheatTarget> last;     ///< The material most recently loaded
     bool loaded = false;                   ///< @c last is still in the toolhead
+    int slot = -1;                         ///< The lane @c last came from; -1 when none
     std::optional<PreheatTarget> outgoing; ///< Replaced by @c last, not purged out yet
 };
 
@@ -44,10 +45,14 @@ class NozzleMaterialMemory {
     /// The record for @p heater, or nullptr when nothing is known.
     [[nodiscard]] const NozzleMaterial* find(const std::string& heater) const;
 
-    /// @p material is loaded into @p heater. A different material than the last
-    /// one becomes @c last, and the hotter of the old @c last and the old
-    /// @c outgoing becomes @c outgoing. Returns whether anything changed.
-    bool note_loaded(const std::string& heater, const PreheatTarget& material);
+    /// @p material, from lane @p slot (negative for none), is loaded into @p heater.
+    ///
+    /// The lane still loaded reporting another material is that lane's record
+    /// being corrected, not a swap: @c last takes it and @c outgoing stays. Any
+    /// other different material becomes @c last, and the hotter of the old
+    /// @c last and the old @c outgoing becomes @c outgoing. Returns whether
+    /// anything changed.
+    bool note_loaded(const std::string& heater, const PreheatTarget& material, int slot);
 
     /// @p heater was unloaded. Its @c last stays, as the residue in the melt zone.
     bool note_unloaded(const std::string& heater);
@@ -79,10 +84,10 @@ class NozzleMaterialMemory {
 /**
  * @brief The material @p op heats for: the hottest one it melts.
  *
- *   - Load, Unload, Retract: the hotter of @p lane and @p in_nozzle. A load onto
- *     a different material is a swap, and the old one melts out first.
- *   - Purge, Extrude: also @p outgoing, the residue of the material a swap
- *     replaced, which the new filament pushes out.
+ *   - Load, Unload, Extrude, Retract: the hotter of @p lane and @p in_nozzle. A
+ *     load onto a different material is a swap, and the old one melts out first.
+ *   - Purge: also @p outgoing, the residue of the material a swap replaced,
+ *     which the purge pushes out. Extrude is a short manual push and leaves it.
  *
  * @param lane      The op's lane, else the external spool, else the surface's fallback
  * @param in_nozzle NozzleMaterialMemory::in_nozzle() for the op's heater

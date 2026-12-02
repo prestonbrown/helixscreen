@@ -12,6 +12,7 @@ namespace {
 constexpr const char* kLastField = "last";
 constexpr const char* kLoadedField = "loaded";
 constexpr const char* kOutgoingField = "outgoing";
+constexpr const char* kSlotField = "slot";
 constexpr const char* kTempField = "temp_c";
 constexpr const char* kNameField = "material";
 
@@ -63,10 +64,10 @@ std::optional<PreheatTarget> op_preheat_material(FilamentHeatOp op,
     switch (op) {
     case FilamentHeatOp::Load:
     case FilamentHeatOp::Unload:
+    case FilamentHeatOp::Extrude:
     case FilamentHeatOp::Retract:
         return melted;
     case FilamentHeatOp::Purge:
-    case FilamentHeatOp::Extrude:
         return hotter_material(melted, outgoing);
     }
     return melted;
@@ -77,16 +78,22 @@ const NozzleMaterial* NozzleMaterialMemory::find(const std::string& heater) cons
     return it == heads_.end() ? nullptr : &it->second;
 }
 
-bool NozzleMaterialMemory::note_loaded(const std::string& heater, const PreheatTarget& material) {
+bool NozzleMaterialMemory::note_loaded(const std::string& heater, const PreheatTarget& material,
+                                       int slot) {
     NozzleMaterial& head = heads_[heater];
     if (head.last && same_material(*head.last, material)) {
-        const bool changed = !head.loaded;
+        const bool changed = !head.loaded || head.slot != slot;
         head.loaded = true;
+        head.slot = slot;
         return changed;
     }
-    head.outgoing = hotter_material(head.outgoing, head.last);
+    const bool relabeled = head.last && head.loaded && slot >= 0 && head.slot == slot;
+    if (!relabeled) {
+        head.outgoing = hotter_material(head.outgoing, head.last);
+    }
     head.last = material;
     head.loaded = true;
+    head.slot = slot;
     return true;
 }
 
@@ -121,7 +128,7 @@ NozzleMaterialMemory::in_nozzle(const std::string& heater,
 std::string NozzleMaterialMemory::to_json() const {
     nlohmann::json root = nlohmann::json::object();
     for (const auto& [heater, head] : heads_) {
-        nlohmann::json entry = {{kLoadedField, head.loaded}};
+        nlohmann::json entry = {{kLoadedField, head.loaded}, {kSlotField, head.slot}};
         if (head.last) {
             entry[kLastField] = material_json(*head.last);
         }
@@ -150,6 +157,7 @@ NozzleMaterialMemory NozzleMaterialMemory::from_json(const std::string& text) {
         head.last = material_from(entry, kLastField);
         head.outgoing = material_from(entry, kOutgoingField);
         head.loaded = head.last && json_util::safe_bool(entry, kLoadedField, false);
+        head.slot = json_util::safe_int(entry, kSlotField, -1);
         if (head.last || head.outgoing) {
             memory.heads_[heater] = std::move(head);
         }
@@ -163,7 +171,8 @@ bool NozzleMaterialMemory::operator==(const NozzleMaterialMemory& other) const {
     }
     for (const auto& [heater, head] : heads_) {
         const NozzleMaterial* theirs = other.find(heater);
-        if (!theirs || theirs->loaded != head.loaded || !same_optional(theirs->last, head.last) ||
+        if (!theirs || theirs->loaded != head.loaded || theirs->slot != head.slot ||
+            !same_optional(theirs->last, head.last) ||
             !same_optional(theirs->outgoing, head.outgoing)) {
             return false;
         }

@@ -354,6 +354,7 @@ class FilamentOpHeater {
         FilamentOpTicket ticket = 0;
         FilamentHeatOp op = FilamentHeatOp::Load;
         std::string heater;
+        int slot = -1;                      ///< The lane the op acts on
         std::optional<PreheatTarget> loads; ///< A load's incoming material
     };
 

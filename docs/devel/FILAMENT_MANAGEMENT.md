@@ -2898,8 +2898,8 @@ pure `op_preheat_material()` (`include/nozzle_material_memory.h`):
 
 | Op | Heats for the hottest of |
 |----|------|
-| Load, Unload, Retract | the op's lane (else the external spool, else the surface's fallback), and the material in the toolhead |
-| Purge, Extrude | those, and the outgoing material a swap replaced that no purge has cleared yet |
+| Load, Unload, Extrude, Retract | the op's lane (else the external spool, else the surface's fallback), and the material in the toolhead |
+| Purge | those, and the outgoing material a swap replaced that no purge has cleared yet |
 
 **What is in the toolhead**, per heater: the lane the firmware reports actively loaded on it
 (`AmsBackend::slot_is_actively_loaded()`, its mapped extruder by `resolve_op_nozzle()`) when that
@@ -2909,6 +2909,8 @@ asked, and at each request, so a swap run by another client or a print counts), 
 app ran succeeding (the only source on a printer with no filament system), from an Unload
 succeeding (the material stays as residue, and becomes the outgoing one at the next load), and
 from a Purge succeeding (clears the outgoing material). A failed or cancelled op changes nothing.
+A swap is a change of the loaded lane: the lane still loaded reporting another material is its
+record being corrected, so the new material replaces the old one and nothing becomes outgoing.
 
 Unlike the latch it **is persisted**, as JSON at `Config::df() + "filament/nozzle_materials"`
 (`FilamentOpHeater::config_material_store()`), so it follows a printer switch and survives a

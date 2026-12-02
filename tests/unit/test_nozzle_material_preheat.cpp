@@ -40,13 +40,15 @@ class LoadedLaneBackend : public helix::AmsBackendMock {
         info.slot_index = slot_index;
         info.global_index = slot_index;
         info.mapped_tool = helix::AmsBackendMock::get_slot_info(slot_index).mapped_tool;
-        info.material = slot_index == 0 ? "ASA" : "PLA";
+        info.material =
+            slot_index < static_cast<int>(materials.size()) ? materials[slot_index] : "";
         return info;
     }
     bool slot_is_actively_loaded(int slot_index) const override {
         return slot_index == loaded;
     }
     int loaded = -1;
+    std::vector<std::string> materials{"ASA", "PLA", "PLA", "PLA"};
 };
 
 class NozzleMaterialFixture : public LVGLTestFixture {
@@ -218,4 +220,30 @@ TEST_CASE_METHOD(NozzleMaterialFixture,
         heater->op_succeeded(run_hot(*heater, FilamentHeatOp::Load, -1));
         CHECK(material_c(*heater, FilamentHeatOp::Purge, -1) == temp_of("ASA"));
     }
+}
+
+TEST_CASE_METHOD(NozzleMaterialFixture,
+                 "Relabeling the loaded lane from PC to PLA: the purge heats for PLA",
+                 "[filament][preheat][nozzle_material]") {
+    REQUIRE(temp_of("PC") > temp_of("PLA"));
+    LoadedLaneBackend* backend = install_backend();
+    backend->materials[0] = "PC";
+    backend->loaded = 0;
+    auto heater = make_heater();
+    CHECK(material_c(*heater, FilamentHeatOp::Purge, 0) == temp_of("PC"));
+
+    backend->materials[0] = "PLA";
+    CHECK(material_c(*heater, FilamentHeatOp::Purge, 0) == temp_of("PLA"));
+    CHECK(material_c(*heater, FilamentHeatOp::Extrude, 0) == temp_of("PLA"));
+}
+
+TEST_CASE_METHOD(NozzleMaterialFixture, "An extrude after a swap heats for the loaded lane only",
+                 "[filament][preheat][nozzle_material]") {
+    LoadedLaneBackend* backend = install_backend();
+    auto heater = make_heater();
+    backend->loaded = 0;
+    CHECK(material_c(*heater, FilamentHeatOp::Extrude, 0) == temp_of("ASA"));
+    backend->loaded = 1;
+    CHECK(material_c(*heater, FilamentHeatOp::Purge, 1) == temp_of("ASA"));
+    CHECK(material_c(*heater, FilamentHeatOp::Extrude, 1) == temp_of("PLA"));
 }

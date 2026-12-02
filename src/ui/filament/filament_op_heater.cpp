@@ -326,7 +326,7 @@ void FilamentOpHeater::sync_firmware_materials() {
         }
         const SlotInfo lane = backend->get_slot_info(slot);
         if (const auto material = resolve_load_preheat_material(slot, &lane, nullptr)) {
-            changed |= materials_.note_loaded(heater_for_slot(slot), *material);
+            changed |= materials_.note_loaded(heater_for_slot(slot), *material, slot);
         }
     }
     if (changed) {
@@ -391,7 +391,7 @@ void FilamentOpHeater::settle_material_op(FilamentOpTicket ticket, bool succeede
     bool changed = false;
     switch (done.op) {
     case FilamentHeatOp::Load:
-        changed = done.loads && materials_.note_loaded(done.heater, *done.loads);
+        changed = done.loads && materials_.note_loaded(done.heater, *done.loads, done.slot);
         break;
     case FilamentHeatOp::Unload:
         changed = materials_.note_unloaded(done.heater);
@@ -452,7 +452,7 @@ FilamentOpHeater::Outcome FilamentOpHeater::run_after_preheat(PreheatRequest req
     const std::string extruder = heater == temps.active_extruder_name() ? std::string() : heater;
     const std::optional<int> inherited = take_over(heater);
 
-    MaterialOp material_op{ticket, req.op, heater, std::nullopt};
+    MaterialOp material_op{ticket, req.op, heater, req.slot, std::nullopt};
     if (req.op == FilamentHeatOp::Load) {
         material_op.loads = preheat_material_for_slot(req.slot);
         if (!material_op.loads) {
