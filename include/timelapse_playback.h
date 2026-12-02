@@ -31,11 +31,11 @@ enum class VideoOpenAction {
 };
 
 struct VideoOpenInputs {
-    bool ffmpeg_available = false; ///< ffmpeg is on this host's PATH
-    bool board_can_decode = false; ///< inapp_player_supported() for this board
-    bool moonraker_local = false;  ///< the video is on this host's disk
-    bool print_active = false;     ///< a print holds the machine; its CPU is not ours to spend
-    std::string phone_url;         ///< phone_video_url()'s answer; empty when none
+    bool decoder_available = false; ///< player_backend_available(): this host can decode video
+    bool board_can_decode = false;  ///< inapp_player_supported() for this board
+    bool moonraker_local = false;   ///< the video is on this host's disk
+    bool print_active = false;      ///< a print holds the machine; its CPU is not ours to spend
+    std::string phone_url;          ///< phone_video_url()'s answer; empty when none
 };
 
 /// The one rule both entry points (the library's card tap and History) follow.

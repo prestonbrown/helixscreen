@@ -128,7 +128,8 @@ class TimelapseVideosOverlay : public OverlayBase {
 
     helix::IMoonrakerAPI* api_;
     std::vector<VideoEntry> videos_;
-    bool has_ffmpeg_ = false;
+    bool has_ffmpeg_ = false;        ///< thumbnails can be extracted from videos
+    bool decoder_available_ = false; ///< the in-app player can decode here
     bool board_can_decode_ = false;
     bool is_local_moonraker_ = false;
     std::string timelapse_root_; ///< Moonraker's "timelapse" root on disk, when reported

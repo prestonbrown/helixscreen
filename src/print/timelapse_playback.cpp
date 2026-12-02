@@ -16,7 +16,7 @@ namespace helix::timelapse {
 // --- Routing ---
 
 VideoOpenAction choose_video_open_action(const VideoOpenInputs& in) {
-    if (in.ffmpeg_available && in.board_can_decode && !in.print_active) {
+    if (in.decoder_available && in.board_can_decode && !in.print_active) {
         return in.moonraker_local ? VideoOpenAction::PlayInApp : VideoOpenAction::DownloadThenPlay;
     }
     return in.phone_url.empty() ? VideoOpenAction::NoPlayerToast : VideoOpenAction::PhoneQr;

@@ -18,7 +18,6 @@
 
 #include "app_globals.h"
 #include "core/http_executor.h"
-#include "core/run_capture.h"
 #include "core/static_panel_registry.h"
 #include "display_format.h"
 #include "display_manager.h"
@@ -33,6 +32,7 @@
 #include "thumbnail_cache.h"
 #include "thumbnail_processor.h"
 #include "thumbnail_rules.h"
+#include "timelapse_frame_source.h"
 #include "timelapse_state.h"
 #include "timelapse_thumbnailer.h"
 #include "ui/ui_widget_helpers.h"
@@ -672,15 +672,12 @@ void TimelapseVideosOverlay::finish_extraction(const ExtractJob& job,
 // PLAYBACK CAPABILITY
 
 void TimelapseVideosOverlay::detect_playback_capability() {
-    // Neither ffmpeg on PATH nor the board's size changes while the app runs.
-    static const bool cached_has_ffmpeg = [] {
-        int exit_code = -1;
-        return !helix::run_capture("which ffmpeg 2>/dev/null", exit_code).empty();
-    }();
+    // Neither the installed decoders nor the board's size change while the app runs.
     static const bool cached_board_can_decode =
         helix::timelapse::inapp_player_supported(helix::PlatformCapabilities::detect().tier);
 
-    has_ffmpeg_ = cached_has_ffmpeg;
+    has_ffmpeg_ = helix::timelapse::ffmpeg_on_path();
+    decoder_available_ = helix::timelapse::player_backend_available();
     board_can_decode_ = cached_board_can_decode;
 
     // Remote vs same-host playback path follows the live connection verdict
@@ -694,14 +691,16 @@ void TimelapseVideosOverlay::detect_playback_capability() {
                        helix::timelapse::tap_badge_for(
                            helix::timelapse::choose_video_open_action(open_inputs(""))));
 
-    spdlog::info("[{}] Playback capability: ffmpeg={} board_can_decode={} local={} lan_ip='{}'",
-                 get_name(), has_ffmpeg_, board_can_decode_, is_local_moonraker_, lan_ipv4_);
+    spdlog::info("[{}] Playback capability: decoder={} ffmpeg={} board_can_decode={} local={} "
+                 "lan_ip='{}'",
+                 get_name(), decoder_available_, has_ffmpeg_, board_can_decode_,
+                 is_local_moonraker_, lan_ipv4_);
 }
 
 helix::timelapse::VideoOpenInputs
 TimelapseVideosOverlay::open_inputs(const std::string& filename) const {
     helix::timelapse::VideoOpenInputs in;
-    in.ffmpeg_available = has_ffmpeg_;
+    in.decoder_available = decoder_available_;
     in.board_can_decode = board_can_decode_;
     in.moonraker_local = is_local_moonraker_;
     in.print_active =

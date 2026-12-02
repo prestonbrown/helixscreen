@@ -12,16 +12,16 @@ using namespace helix::timelapse;
 
 // --- Routing ---
 
-static VideoOpenInputs inputs(bool ffmpeg, bool board, bool local, std::string url) {
+static VideoOpenInputs inputs(bool decoder, bool board, bool local, std::string url) {
     VideoOpenInputs in;
-    in.ffmpeg_available = ffmpeg;
+    in.decoder_available = decoder;
     in.board_can_decode = board;
     in.moonraker_local = local;
     in.phone_url = std::move(url);
     return in;
 }
 
-TEST_CASE("Video open: ffmpeg on a capable board plays in the app",
+TEST_CASE("Video open: a decoder on a capable board plays in the app",
           "[timelapse][player][routing]") {
     CHECK(choose_video_open_action(inputs(true, true, true, "")) == VideoOpenAction::PlayInApp);
     CHECK(choose_video_open_action(inputs(true, true, true, "http://x/v.mp4")) ==
@@ -34,7 +34,7 @@ TEST_CASE("Video open: a remote Moonraker's video is downloaded, then played in 
           VideoOpenAction::DownloadThenPlay);
 }
 
-TEST_CASE("Video open: without ffmpeg or on a weak board, the phone QR, else a toast",
+TEST_CASE("Video open: without a decoder or on a weak board, the phone QR, else a toast",
           "[timelapse][player][routing]") {
     CHECK(choose_video_open_action(inputs(false, true, true, "http://x/v.mp4")) ==
           VideoOpenAction::PhoneQr);
