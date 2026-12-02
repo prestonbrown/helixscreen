@@ -380,34 +380,55 @@ is_main_tree_resource() {
 # Workflows whose failure on main means main is red; others (nightly, release,
 # cache jobs) fail for reasons that do not block landing.
 RED_MAIN_WORKFLOWS=${HELIX_CLAIM_CI_WORKFLOWS:-Build|Code Quality}
+# For each workflow with jobs its verdict does not depend on, "<workflow>=<job>":
+# the job that is the verdict. Build's run fails when its macOS job does, while
+# its Build Status job, the one the branch requires, stands on the Linux jobs
+# alone, so that job's conclusion is the one read.
+RED_MAIN_VERDICT_JOBS=${HELIX_CLAIM_CI_VERDICT_JOBS:-"Build=Build Status"}
 
 # Prints "<workflow> <sha>" for each main-CI workflow whose latest completed,
 # non-cancelled push run on origin/main failed (failure, timed_out or
 # startup_failure). Runs still in progress are ignored. A run whose commit is
 # known locally but is not on origin/main (a fork PR from its main branch) is
-# ignored. Prints nothing when green or when the state cannot be read: an
-# advisory lock must not wedge on a flaky network, so a gh that is missing,
-# unauthenticated or slow warns once and lets the take go on.
+# ignored. A failing run of a workflow with a verdict job is red only as that
+# job is: its jobs are read for it, and a job that did not conclude leaves the
+# run's own conclusion standing, as does a gh that cannot answer. Prints
+# nothing when green or when the state cannot be read: an advisory lock must
+# not wedge on a flaky network, so a gh that is missing, unauthenticated or
+# slow warns once and lets the take go on.
 red_main_workflows() {
     git remote get-url origin >/dev/null 2>&1 || return 0
-    local out limit="" wf concl sha
+    local out limit="" wf concl sha id job
     if ! command -v gh >/dev/null 2>&1; then
         printf 'helix-claim: gh not installed; skipping the red-main check\n' >&2; return 0
     fi
     if command -v timeout >/dev/null 2>&1; then limit="timeout 10"
     elif command -v gtimeout >/dev/null 2>&1; then limit="gtimeout 10"; fi
     out=$(${HELIX_CLAIM_TIMEOUT-$limit} gh run list --branch main --event push --limit 40 \
-            --json conclusion,status,workflowName,headSha \
-            --jq '.[] | select(.status=="completed" and .conclusion!="cancelled" and .conclusion!="skipped") | [.workflowName,.conclusion,.headSha] | @tsv' 2>/dev/null) || {
+            --json conclusion,status,workflowName,headSha,databaseId \
+            --jq '.[] | select(.status=="completed" and .conclusion!="cancelled" and .conclusion!="skipped") | [.workflowName,.conclusion,.headSha,(.databaseId|tostring)] | @tsv' 2>/dev/null) || {
         printf 'helix-claim: could not read CI state from gh; skipping the red-main check\n' >&2; return 0
     }
     local have_ref=0
     git rev-parse --verify --quiet refs/remotes/origin/main >/dev/null && have_ref=1
-    while IFS=$'\t' read -r wf concl sha; do
+    while IFS=$'\t' read -r wf concl sha id; do
         [ -n "$wf" ] || continue
         if (( have_ref )) && git cat-file -e "$sha^{commit}" 2>/dev/null &&
            ! git merge-base --is-ancestor "$sha" refs/remotes/origin/main 2>/dev/null; then
             continue
+        fi
+        # The verdict job is asked about a failing run only: a green one needs no second look.
+        if [ -n "$id" ] && [[ $concl == failure || $concl == timed_out || $concl == startup_failure ]]; then
+            job=$(printf '%s\n' "$RED_MAIN_VERDICT_JOBS" | awk -F= -v w="$wf" '$1 == w { print $2; exit }')
+            if [ -n "$job" ]; then
+                local verdict
+                verdict=$(${HELIX_CLAIM_TIMEOUT-$limit} gh run view "$id" --json jobs \
+                    --jq ".jobs[] | select(.name==\"$job\") | .conclusion" 2>/dev/null | head -n 1)
+                case $verdict in
+                    success) continue ;;
+                    failure | timed_out | startup_failure) concl=$verdict ;;
+                esac
+            fi
         fi
         printf '%s\t%s\t%s\n' "$wf" "$concl" "${sha:0:9}"
     done <<<"$out" | awk -F'\t' -v want="$RED_MAIN_WORKFLOWS" '
@@ -807,7 +828,8 @@ helix-claim - advisory claims on resources shared between agent sessions
                                               Build / Code Quality push run on origin/main
                                               failed (failure, timed_out, startup_failure),
                                               unless --ack-red-main; runs still in
-                                              progress are ignored
+                                              progress are ignored, and Build is judged
+                                              by its Build Status job
   check <resource>                            FREE | LIVE | STALE (exit 1 if LIVE)
   list                                        all claims with derived liveness
   release <resource> [--force]                drop your claim; refuses one another
