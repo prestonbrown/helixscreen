@@ -9,6 +9,7 @@
 #include "lan_sweep.h"
 #include "lvgl/lvgl.h"
 #include "mdns_discovery.h"
+#include "printer_discovery_list.h"
 #include "utils/network_validation.h"
 #include "wizard_step.h"
 
@@ -360,7 +361,7 @@ class WizardConnectionStep : public helix::wizard::Step {
 
     // mDNS discovery (injectable for testing)
     std::unique_ptr<helix::IMdnsDiscovery> mdns_discovery_;
-    std::vector<helix::DiscoveredPrinter> discovered_printers_;
+    helix::DiscoveredPrinterDropdown discovered_printers_;
 
     // Subjects for mDNS UI
     lv_subject_t mdns_status_{};      ///< "Scanning..." / "Found N printer(s)"
@@ -370,6 +371,9 @@ class WizardConnectionStep : public helix::wizard::Step {
     // mDNS callbacks
     void on_printers_discovered(const std::vector<helix::DiscoveredPrinter>& printers);
     static void on_printer_selected_cb(lv_event_t* e);
+    static void on_printer_dropdown_closed_cb(lv_event_t* e);
+    /// The discovered-printers dropdown, or nullptr when the step is not on screen.
+    lv_obj_t* printer_dropdown() const;
 };
 
 // ============================================================================
