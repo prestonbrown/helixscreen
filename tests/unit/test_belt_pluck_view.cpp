@@ -223,14 +223,17 @@ TEST_CASE_METHOD(PluckViewFixture, "The belt being plucked is titled by its save
     } guard;
     helix::SettingsManager::instance().set_belt_layout(
         static_cast<int>(BeltLayout::A_RIGHT_B_LEFT));
+    play({"quiet.csv", "quiet.csv"});
+    controller.skip_taps();
     play({"quiet.csv"});
+    REQUIRE(num("bp_phase") == 2);
     const std::string title = text("bp_belt_title");
     INFO(title);
-    CHECK((
-        title.find(helix::ui::belt_path_name(BeltPath::PATH_A, BeltLayout::A_RIGHT_B_LEFT).title) !=
-            std::string::npos ||
-        title.find(helix::ui::belt_path_name(BeltPath::PATH_B, BeltLayout::A_RIGHT_B_LEFT).title) !=
-            std::string::npos));
+    const auto layout = BeltLayout::A_RIGHT_B_LEFT;
+    CHECK(title.find(helix::ui::belt_path_name(BeltPath::PATH_A, layout).title) !=
+          std::string::npos);
+    CHECK(title.find(helix::ui::belt_path_name(BeltPath::PATH_B, layout).title) ==
+          std::string::npos);
 }
 
 TEST_CASE_METHOD(PluckViewFixture, "While the head settles, only the settling card shows",
