@@ -2727,6 +2727,68 @@ TEST_CASE_METHOD(LVGLTestFixture,
     }
 }
 
+TEST_CASE_METHOD(
+    LVGLTestFixture,
+    "FilamentPath offpage: a tap in a lane's zone past a chip's drawn edge is the lane's",
+    "[filament-path][plan][offpage][hits]") {
+    // A short canvas, where the chip's finger-sized target reaches up into the lanes' zone.
+    constexpr int32_t kShortH = 110;
+    lv_obj_t* w = make_canvas(test_screen(), static_cast<int>(helix::PathTopology::HUB));
+    lv_obj_set_size(w, W, kShortH);
+    ui_filament_path_canvas_set_view_scale(
+        w, helix::ui::path_view_scale(kShortH, helix::ui::kPathTubeLimits));
+    ui_filament_path_canvas_set_offpage_units(w, 2, false, 3, false);
+    static std::vector<int> lanes_tapped;
+    static std::vector<int> chips_tapped;
+    lanes_tapped.clear();
+    chips_tapped.clear();
+    ui_filament_path_canvas_set_slot_callback(
+        w, [](int slot, void*) { lanes_tapped.push_back(slot); }, nullptr);
+    ui_filament_path_canvas_set_offpage_callback(
+        w, [](int side, void*) { chips_tapped.push_back(side); }, nullptr);
+    render(*this, w);
+
+    const FilamentPathData* d = get_data(w);
+    lv_area_t c;
+    lv_obj_get_coords(w, &c);
+    const int32_t entry_y = c.y1 + (int32_t)(kShortH * kEntryYRatio);
+    const int32_t prep_y = c.y1 + (int32_t)(kShortH * kPrepYRatio);
+    const lv_point_t here{c.x1, c.y1};
+
+    // Where the chip's finger target, and not the chip, meets a lane's tap zone.
+    std::optional<lv_point_t> spot;
+    int lane = -1;
+    for (int side = 0; side < 2 && !spot; ++side) {
+        if (!d->hits.offpage_valid[side])
+            continue;
+        const lv_area_t& chip = d->hits.offpage[side];
+        for (int32_t y = entry_y - kEntryHitMarginTop; y <= prep_y + kEntryHitMarginBottom && !spot;
+             ++y) {
+            for (int32_t x = c.x1; x <= c.x2 && !spot; ++x) {
+                const lv_point_t p{x, y};
+                for (int i = 0; i < d->slot_count; ++i) {
+                    if (abs(x - get_slot_x(d, i, c.x1)) < 20 &&
+                        helix::ui::recorded_box_hit(p, chip, d->hits.origin, here, 4,
+                                                    helix::ui::kPathFingerPx) &&
+                        !helix::ui::recorded_box_hit(p, chip, d->hits.origin, here, 0)) {
+                        spot = p;
+                        lane = i;
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    REQUIRE(spot.has_value());
+
+    UITest::init(test_screen());
+    REQUIRE(UITest::click_at(spot->x, spot->y));
+    process_lvgl(20);
+    CHECK(lanes_tapped == std::vector<int>{lane});
+    CHECK(chips_tapped.empty());
+    UITest::cleanup();
+}
+
 TEST_CASE_METHOD(LVGLTestFixture,
                  "FilamentPath offpage: a chip squeezed by the paging arrows never covers the hub",
                  "[filament-path][plan][offpage]") {

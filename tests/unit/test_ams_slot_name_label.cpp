@@ -159,6 +159,7 @@ TEST_CASE("slot_card_lines: the name sits over the material", "[ams][slot_name][
     const SlotCardLines lines = helix::slot_card_lines("Bone White", "PLA+", "PLA+", 4, false);
     CHECK(lines.name == "Bone White");
     CHECK(lines.lower == "PLA+");
+    CHECK(lines.lower_is_material);
 }
 
 TEST_CASE("slot_card_lines: no name reads exactly as the material-only label",
@@ -197,6 +198,7 @@ TEST_CASE("slot_card_lines: a named lane with no material shows the name alone",
     const SlotCardLines lines = helix::slot_card_lines("Bone White", "", "--", 4, false);
     CHECK(lines.name.empty());
     CHECK(lines.lower == "Bone White");
+    CHECK_FALSE(lines.lower_is_material);
 }
 
 TEST_CASE("slot_card_lines: five or more slots keep the truncated material line",
