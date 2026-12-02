@@ -41,9 +41,9 @@ idf_build_set_property(HELIX_VERSION_PATCH "${CMAKE_MATCH_3}")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${HELIX_VERSION_FILE}")
 
 # A release build: the release workflow names the tag it packages in HELIX_RELEASE_TAG, the tag
-# is VERSION.txt's, and no tracked file is modified (submodule patches aside). Only a release
-# build fetches its asset image from the mirror (components/helixapp/asset_recovery_esp.h): a
-# dev build's assets are published nowhere. esp32_package_release.sh refuses to package a
+# is VERSION.txt's, and no tracked file is modified (submodule patches aside). A release build
+# fetches its asset image from the mirror (components/helixapp/asset_recovery_esp.h), as does a
+# bench build that trusts a test key; any other dev build's assets are published nowhere. esp32_package_release.sh refuses to package a
 # release whose build did not come out as one.
 set(HELIX_IS_RELEASE_BUILD 0)
 execute_process(
@@ -64,11 +64,12 @@ idf_build_set_property(HELIX_IS_RELEASE_BUILD ${HELIX_IS_RELEASE_BUILD})
 project(helixscreen_esp32)
 # What the packaging step checks: 1 for a release build, 0 otherwise.
 file(WRITE ${CMAKE_BINARY_DIR}/helix_release_build "${HELIX_IS_RELEASE_BUILD}\n")
-# A release build carries none of the bench switches. sdkconfig.local is git-ignored, so a clean
-# tree can still hold a test key a release would then trust, an asset check turned off, a bench
-# mirror, the HIL WiFi credentials (which the image would publish), a mock printer, a test probe
-# or fault injection; and an overlay named in the environment layers on top of all of it.
-if(HELIX_IS_RELEASE_BUILD)
+# A build the release workflow packages carries none of the bench switches, whether or not its tag
+# matches VERSION.txt. sdkconfig.local is git-ignored, so a clean tree can still hold a test key a
+# release would then trust, an asset check turned off, a bench mirror, the HIL WiFi credentials
+# (which the image would publish), a mock printer, a test probe or fault injection; and an overlay
+# named in the environment layers on top of all of it.
+if(HELIX_IS_RELEASE_BUILD OR NOT "$ENV{HELIX_RELEASE_TAG}" STREQUAL "")
     set(helix_bench_settings "")
     if(NOT CONFIG_HELIX_ASSET_CHECK)
         list(APPEND helix_bench_settings CONFIG_HELIX_ASSET_CHECK=n)

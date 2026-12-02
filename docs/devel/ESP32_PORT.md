@@ -186,10 +186,11 @@ fetches or erases anything: it shows "Assets don't match this build: reflash sto
 and shows that message, unless `sdkconfig.local` sets `CONFIG_HELIX_ASSET_CHECK=n`. A bench build that sets
 `CONFIG_HELIX_OTA_TEST_PUBKEY` fetches its assets like a release build, from `CONFIG_HELIX_OTA_MIRROR_URL`
 (`<mirror>/releases/v<VERSION.txt>/helixscreen-esp32-ktouch-storage-v<VERSION.txt>.bin`), so the whole update and
-recovery path runs against a local mirror. A release build's
-configure fails when `CONFIG_HELIX_ASSET_CHECK` is off, `CONFIG_HELIX_OTA_TEST_PUBKEY` is set or
-`CONFIG_HELIX_OTA_MIRROR_URL` is not the default, and packaging refuses a storage image whose hash is not the one the
-app was built with.
+recovery path runs against a local mirror. Such a build also sets `CONFIG_HELIX_OTA_MIRROR_URL`: against the
+production mirror it fetches the published storage image, which hashes wrong, and stops at "Reflash over USB". A
+configure with `HELIX_RELEASE_TAG` set (every build the release workflow packages, dry runs included) fails when
+`CONFIG_HELIX_ASSET_CHECK` is off, `CONFIG_HELIX_OTA_TEST_PUBKEY` is set or `CONFIG_HELIX_OTA_MIRROR_URL` is not the
+default, and packaging refuses a storage image whose hash is not the one the app was built with.
 
 Without a dev setup, the same images install from a browser through the helixscreen.org/flash web flasher, or from
 a release zip with esptool; [`../user/guide/install-esp32.md`](../user/guide/install-esp32.md) has both.
