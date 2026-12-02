@@ -323,34 +323,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "unit art widget: a new lane count builds that
     CHECK(lv_obj_is_hidden(art));
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "unit art widget: a mounted head is one image at any tool count",
-                 "[ams][unit-art]") {
-    const auto medusa = [](int tools) {
-        AmsSystemInfo info;
-        info.type = AmsType::TOOL_CHANGER;
-        AmsUnit unit;
-        unit.name = "Tool Changer";
-        unit.model = "MedusaHC";
-        unit.slot_count = tools;
-        for (int i = 0; i < tools; ++i)
-            unit.slots.push_back(slot(SlotStatus::AVAILABLE, 0x00ff00));
-        info.units.push_back(unit);
-        return info;
-    };
-    lv_obj_t* art = unit_art_create(test_screen(), UnitArtTier::Thumb);
-    for (int tools : {2, 4, 6}) {
-        CAPTURE(tools);
-        unit_art_set_unit(art, medusa(tools), 0);
-        CHECK_FALSE(lv_obj_is_hidden(art));
-        // The head stands for every tool: no lane has a layer of its own.
-        CHECK(unit_art_lane_color_obj(art, 0) == nullptr);
-        lv_obj_t* back = lv_obj_find_by_name(art, "back");
-        REQUIRE(back != nullptr);
-        CHECK(std::string(static_cast<const char*>(lv_image_get_src(back)))
-                  .find("units/medusahc/thumb_back.png") != std::string::npos);
-    }
-}
-
 TEST_CASE("unit art: a feeder look comes from its dev switch", "[ams][unit-art]") {
     CHECK(parse_feeder_look("stubs") == FeederLook::Stubs);
     CHECK(parse_feeder_look("spools") == FeederLook::Spools);

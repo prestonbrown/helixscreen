@@ -78,7 +78,7 @@ def test_an_empty_lane_draws_no_filament():
     assert not [i for i in scene.items if i.lane == 3]
 
 
-@pytest.mark.parametrize("unit", [u for u in build.UNITS if not u.mounted_head], ids=lambda u: u.id)
+@pytest.mark.parametrize("unit", build.UNITS, ids=lambda u: u.id)
 def test_every_unit_keeps_its_filament_tintable(unit):
     scene = kit.Scene(kit.ART_CAMERA)
     unit.draw_art(scene, ["#ffffff"] * unit.lanes, "full")
@@ -240,25 +240,8 @@ def test_manifest_lists_every_lane_mask(tmp_path):
             assert (tmp_path / ace_pro.UNIT.id / name).is_file()
 
 
-def test_a_mounted_head_bakes_one_set_with_no_lane_layers(tmp_path):
-    head = next(u for u in build.UNITS if u.mounted_head)
-    build.bake_unit(head, tmp_path, render=lambda svg, w, path: path.write_bytes(b"png"))
-    manifest = json.loads((tmp_path / head.id / "manifest.json").read_text())
-    assert manifest["lanes"] == 0
-    assert all(not manifest["tiers"][tier]["lanes"] for tier in ("full", "thumb"))
-    assert not [p for p in (tmp_path / head.id).iterdir() if p.is_dir()]
-    assert f'{{"{head.id}", ' in _all_units_table() and ", true}," in next(r for r in _all_units_table().splitlines() if f'"{head.id}"' in r)
-
-
-def test_a_mounted_head_refuses_lane_variants():
-    head = next(u for u in build.UNITS if u.mounted_head)
-    with pytest.raises(ValueError, match="mounted head"):
-        build.art_dirs(dataclasses.replace(head, lane_variants=(2, 4)), ".")
-
-
-# Selectors that stand in front of the spools draw none: the rails and the HTLF. Nor does a
-# unit drawn as its mounted head.
-SPOOL_UNITS = [u for u in build.UNITS if u.carriage_step is None and u.id != htlf.UNIT.id and not u.mounted_head]
+# Selectors that stand in front of the spools draw none: the rails and the HTLF.
+SPOOL_UNITS = [u for u in build.UNITS if u.carriage_step is None and u.id != htlf.UNIT.id]
 # Cabinets taller than the shared frame grow it, so their spools draw smaller.
 TALL_UNITS = [yammu.UNIT]
 

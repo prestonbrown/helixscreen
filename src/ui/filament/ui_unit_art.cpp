@@ -180,14 +180,12 @@ void unit_art_detail::build_layers(lv_obj_t* art, ArtData* data, const tray::Uni
     add_region_layers(data->layers, base, regions, UnitArtDepth::Back);
     const bool stacks = data->geom != nullptr; // a drawing with spools bakes a stack per lane
     const bool marked = stacks && data->tier == UnitArtTier::Full;
-    // A mounted head bakes no lane layers: its one image stands for every lane.
-    const int layered = shell->mounted_head ? 0 : lane_count;
-    data->lanes.resize(static_cast<size_t>(layered));
-    data->spins.resize(static_cast<size_t>(layered));
+    data->lanes.resize(static_cast<size_t>(lane_count));
+    data->spins.resize(static_cast<size_t>(lane_count));
     data->base = base;
-    for (int pos = 0; pos < layered; ++pos) {
+    for (int pos = 0; pos < lane_count; ++pos) {
         const int drawn = data->geom ? data->geom->lane_at(pos) : pos;
-        const int lane = drawn >= 0 && drawn < layered ? drawn : pos;
+        const int lane = drawn >= 0 && drawn < lane_count ? drawn : pos;
         const std::string stem = base + "_lane" + std::to_string(lane);
         const std::string name = "lane" + std::to_string(lane);
         LaneImages images{};

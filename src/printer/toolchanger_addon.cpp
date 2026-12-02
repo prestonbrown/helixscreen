@@ -132,8 +132,8 @@ struct Provider {
     const char* resume_command;
     /// [toolchanger] is the firmware's own view over its changer, not
     /// klipper-toolchanger, so INITIALIZE_TOOLCHANGER does not exist.
-    bool toolchanger_is_a_view; /// The head the machine carries, for a printer that names no
-                                /// toolhead style of its own;
+    bool toolchanger_is_a_view;
+    /// The head the machine carries, for a printer that names no toolhead style of its own;
     /// AUTO when the add-on says nothing about the head.
     ToolheadStyle head_style;
 };

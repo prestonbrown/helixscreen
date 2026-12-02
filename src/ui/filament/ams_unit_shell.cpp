@@ -134,8 +134,6 @@ constexpr ShellRow kShellRows[] = {
     {"openams", "\n3ms", "3ms", nullptr, 0},
     {"openams", "\nercf", "ercf_rail", nullptr, 0, true},
     {"openams", "\ntradrack", "tradrack_rail", nullptr, 0, true},
-    // The tool changer backend reports the add-on that drives a MedusaHC as the unit's model.
-    {"tool_changer", "\nmedusahc", "medusahc", nullptr, 0},
     // klipper_openams publishes no family.
     unreported_openams("openams", nullptr, true),
     unreported_openams("openams", nullptr, false),
@@ -161,7 +159,6 @@ constexpr ShellRow kShellRows[] = {
     {"ercf_rail", "ERCF"},
     {"htlf", "HTLF"},
     {"kms", "KMS"},
-    {"medusahc", "MedusaHC"},
     {"mmx", "MMX"},
     {"night_owl", "Night Owl"},
     {"qidi_box", "QIDI Box"},

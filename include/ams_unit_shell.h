@@ -73,7 +73,6 @@ enum class Combiner : uint8_t {
     Absent,   ///< One lane: nothing to merge.
     Internal, ///< Inside the unit: one path leaves it.
     External, ///< A separate hub below the unit: each lane leaves by its own outlet into it.
-    PerTool,  ///< Every lane runs to its own tool (a tool changer's dock): nothing merges.
 };
 
 struct UnitShell {
@@ -117,9 +116,6 @@ struct UnitShell {
     /// user's colors leave alone.
     int8_t body_region = -1;
     int8_t corner_region = -1;
-    /// The drawing is the head on the carriage alone: one image with no lane layers, which
-    /// serves every lane count.
-    bool mounted_head = false;
 };
 
 /// The head-on art for a unit built with @p lanes gates, or nullptr.
@@ -157,8 +153,6 @@ inline CarriageOffset carriage_offset(const CarriageTrack& track, int gate, int3
 
 /// Whether baked art exists for a unit built with @p lanes bays.
 inline bool unit_shell_has_art_for(const UnitShell& shell, int lanes) {
-    if (shell.mounted_head)
-        return lanes > 0;
     if (shell.art_lane_variants == 0)
         return lanes == shell.art_lanes;
     return lanes >= 0 && lanes < 32 && ((shell.art_lane_variants >> lanes) & 1u) != 0;
