@@ -2626,6 +2626,41 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
         CHECK(card > helix::ui::bypass_spool_box_size());
 }
 
+TEST_CASE_METHOD(
+    AmsTrayPanelFixture,
+    "AMS unit art: a hidden bypass spool is placed all the same, for the pill to clear",
+    "[ams][tray][ui_integration][unit-art][bypass]") {
+    host_at(1);
+    unit_name_ = "ACE 1";
+    build("passive", 4, /*tool_changer=*/false, /*ace=*/true);
+    REQUIRE(AmsState::instance().get_backend()->enable_bypass().success());
+    AmsState::instance().sync_from_backend();
+    process_lvgl(50);
+    panel_->refresh_slots();
+    process_lvgl(20);
+    lv_obj_update_layout(test_screen());
+    lv_obj_t* box = lv_obj_find_by_name(panel_obj_, "bypass_spool_box");
+    REQUIRE(box != nullptr);
+    REQUIRE_FALSE(lv_obj_is_hidden(box));
+    lv_area_t shown;
+    lv_obj_get_coords(box, &shown);
+
+    // Hidden and moved away, it comes back to the spot it holds when shown.
+    lv_obj_add_flag(box, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_pos(box, 0, 0);
+    lv_obj_update_layout(test_screen());
+    lv_area_t away;
+    lv_obj_get_coords(box, &away);
+    REQUIRE((away.x1 != shown.x1 || away.y1 != shown.y1));
+    helix::AmsPanelTestAccess::place_bypass(*panel_);
+    process_lvgl(20);
+    lv_obj_update_layout(test_screen());
+    lv_area_t placed;
+    lv_obj_get_coords(box, &placed);
+    CHECK(lv_obj_is_hidden(box));
+    CHECK((placed.x1 == shown.x1 && placed.y1 == shown.y1));
+}
+
 TEST_CASE_METHOD(AmsTrayPanelFixture,
                  "AMS unit art: placing the bypass spool again with nothing changed keeps its spot",
                  "[ams][tray][ui_integration][unit-art][bypass]") {
