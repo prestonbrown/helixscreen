@@ -187,6 +187,14 @@ bool AmsLanePullOutModal::offer_after_unload(const AmsBackend& backend, int slot
     return true;
 }
 
+void AmsLanePullOutModal::withdraw_offer() {
+    UnloadWatch& watch = unload_watch();
+    if (watch.active) {
+        spdlog::debug("[AmsLanePullOutModal] Abort withdraws the offer for slot {}", watch.slot);
+    }
+    watch.active = false;
+}
+
 void AmsLanePullOutModal::populate(const AmsBackend* backend, int slot) {
     const std::string lane = AmsContextMenu::lane_label_for(backend, slot);
     SlotInfo info;

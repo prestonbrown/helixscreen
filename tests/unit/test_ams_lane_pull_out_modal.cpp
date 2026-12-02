@@ -9,6 +9,7 @@
  */
 
 #include "ui_ams_detail.h"
+#include "ui_ams_device_operations_overlay.h"
 #include "ui_ams_lane_pull_out_modal.h"
 
 #include "../lvgl_ui_test_fixture.h"
@@ -19,6 +20,7 @@
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml.h"
 
+#include <algorithm>
 #include <optional>
 #include <string>
 #include <vector>
@@ -167,6 +169,17 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Lane pull-out: the offer waits for the unlo
         mock->working_slot = -1;
         land_backend_update();
         CHECK(toasts.size() == 1);
+    }
+
+    SECTION("an unload the user aborts offers nothing") {
+        mock->working_slot = 1;
+        eject();
+        ui::abort_ams_operation();
+        mock->working_slot = -1;
+        land_backend_update();
+        CHECK(std::none_of(toasts.begin(), toasts.end(), [](const std::string& t) {
+            return t.find("until you remove it") != std::string::npos;
+        }));
     }
 
     SECTION("a failed unload offers nothing") {

@@ -75,6 +75,10 @@ class AmsLanePullOutModal : public Modal {
     /// whether it is watching.
     static bool offer_after_unload(const AmsBackend& backend, int slot, LoadBack load_back);
 
+    /// The user aborted the running operation (abort_ams_operation()): an unload they
+    /// stopped leaves nothing to offer, so an unfinished watch ends without a toast.
+    static void withdraw_offer();
+
     /// Create the prompt for @p slot and show it, stack-owned.
     static void show_for(int slot, LoadBack load_back);
 
