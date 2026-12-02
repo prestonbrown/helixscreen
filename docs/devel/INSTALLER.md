@@ -105,8 +105,8 @@ The installer auto-detects when HTTPS is unavailable and prints manual download 
 A handed-over archive is the version installed: `parse_tarball_version` reads it from the
 filename for the plan (an unversioned zip shows `local`), and nothing consults the channel or
 the network for it. A prerelease archive (or package, below) moves the install to the beta
-channel exactly as a prerelease `--version` does, through `match_channel_to_version`: the plan
-reads `(beta)` and `seed_update_channel` records it for the app (the desktop flavour included,
+channel exactly as a prerelease `--version` does, through `match_channel_to_version`, and an
+alpha (`-alpha.N`, published only on dev) to the dev channel: the plan reads `(beta)` or `(dev)` and `seed_update_channel` records it for the app (the desktop flavour included,
 into its user's `~/.helixscreen` backup as well), unless an existing install's settings.json
 names a channel, which wins. A `beta` or `dev` `R2_CHANNEL` from the environment wins over the
 version and is recorded the same way. A stable archive and an

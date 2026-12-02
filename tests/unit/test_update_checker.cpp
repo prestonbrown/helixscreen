@@ -4009,6 +4009,35 @@ TEST_CASE("Without a cached release the install plan and the download worker car
     UpdateCheckerTestAccess::put_cached_release(checker, saved);
 }
 
+TEST_CASE("The download worker carries the GitHub copy of a release the CDN serves",
+          "[update_checker][download]") {
+    auto& checker = UpdateChecker::instance();
+    checker.init();
+    const auto saved = UpdateCheckerTestAccess::take_cached_release(checker);
+    helix::test::ScopedUpdateUrls urls("helix_mirror_wiring");
+
+    UpdateChecker::ReleaseInfo info;
+    info.version = "9.9.9";
+    info.tag_name = "v9.9.9";
+    info.sha256 = std::string(64, 'a');
+    SECTION("a release file on the CDN") {
+        info.download_url = "https://releases.helixscreen.org/releases/v9.9.9/helixscreen-pi.zip";
+        UpdateCheckerTestAccess::put_cached_release(checker, info);
+        const auto worker = UpdateCheckerTestAccess::make_download_worker(checker);
+        CHECK(worker->mirror_url ==
+              "https://github.com/prestonbrown/helixscreen/releases/download/v9.9.9/"
+              "helixscreen-pi.zip");
+        CHECK(worker->transfer_cancel != nullptr);
+    }
+    SECTION("a file from anywhere else") {
+        info.download_url = "https://dev.example.com/releases/v9.9.9/helixscreen-pi.zip";
+        UpdateCheckerTestAccess::put_cached_release(checker, info);
+        CHECK(UpdateCheckerTestAccess::make_download_worker(checker)->mirror_url.empty());
+    }
+
+    UpdateCheckerTestAccess::put_cached_release(checker, saved);
+}
+
 TEST_CASE("An automatic install a busy machine skips reports Idle",
           "[update_checker][installer][do_install][auto_update]") {
     auto tmp = make_temp_dir("helix_install_busy");

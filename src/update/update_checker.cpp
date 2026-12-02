@@ -745,15 +745,18 @@ bool is_beta_line_version(const std::string& version) {
     return first.empty() || first == "beta" || first == "rc";
 }
 
-bool parse_github_beta_release(const std::string& json_str, UpdateChecker::ReleaseInfo& info,
-                               std::string& error, const std::vector<std::string>& asset_keys) {
+namespace {
+
+/// The non-draft release in GitHub's list @p json_str with the highest version @p wanted
+/// accepts, wherever it sits: the list's order is not precedence.
+bool parse_newest_github_release(const std::string& json_str, bool (*wanted)(const std::string&),
+                                 UpdateChecker::ReleaseInfo& info, std::string& error,
+                                 const std::vector<std::string>& asset_keys) {
     const auto releases = json::parse(json_str, nullptr, false);
     if (releases.is_discarded() || !releases.is_array() || releases.empty()) {
         error = "Empty or invalid releases array";
         return false;
     }
-    // GitHub marks the devel line's alphas as prereleases too, and its list order is not
-    // precedence, so the newest beta-line version wins wherever it sits.
     std::optional<version::Version> best;
     for (const auto& rel : releases) {
         if (!rel.is_object() || json_util::safe_bool(rel, "draft"))
@@ -761,7 +764,7 @@ bool parse_github_beta_release(const std::string& json_str, UpdateChecker::Relea
         UpdateChecker::ReleaseInfo candidate;
         std::string candidate_error;
         if (!::parse_github_release(rel, candidate, candidate_error, asset_keys) ||
-            !is_beta_line_version(candidate.version))
+            !wanted(candidate.version))
             continue;
         const auto v = version::parse_version(candidate.version);
         if (!best || *v > *best) {
@@ -773,6 +776,24 @@ bool parse_github_beta_release(const std::string& json_str, UpdateChecker::Relea
         return true;
     error = "No valid releases found";
     return false;
+}
+
+bool is_prerelease_version(const std::string& version) {
+    const auto v = version::parse_version(version);
+    return v && !v->prerelease.empty();
+}
+
+} // namespace
+
+bool parse_github_beta_release(const std::string& json_str, UpdateChecker::ReleaseInfo& info,
+                               std::string& error, const std::vector<std::string>& asset_keys) {
+    // GitHub marks the devel line's alphas as prereleases too; Beta never offers one.
+    return parse_newest_github_release(json_str, &is_beta_line_version, info, error, asset_keys);
+}
+
+bool parse_github_dev_release(const std::string& json_str, UpdateChecker::ReleaseInfo& info,
+                              std::string& error, const std::vector<std::string>& asset_keys) {
+    return parse_newest_github_release(json_str, &is_prerelease_version, info, error, asset_keys);
 }
 
 bool release_has_build_for(const UpdateChecker::ReleaseInfo& info,
@@ -961,6 +982,41 @@ std::string github_release_asset_url(const std::string& tag, std::string_view fi
             return "";
     }
     return std::string(kGithubDownloadPrefix) + tag + "/" + std::string(file);
+}
+
+std::string release_mirror_url(const std::string& download_url, const std::string& r2_base,
+                               const std::string& tag) {
+    if (r2_base.empty() || tag.empty())
+        return "";
+    const std::string dir = r2_base + "/releases/" + tag + "/";
+    if (download_url.size() <= dir.size() || download_url.compare(0, dir.size(), dir) != 0)
+        return "";
+    const std::string file = download_url.substr(dir.size());
+    if (file[0] == '.')
+        return "";
+    for (const char c : file) {
+        if (!std::isalnum(static_cast<unsigned char>(c)) && c != '.' && c != '-' && c != '_')
+            return "";
+    }
+    return github_release_asset_url(tag, file);
+}
+
+size_t download_first_available(const std::vector<std::string>& urls,
+                                const std::function<size_t(const std::string&)>& download,
+                                const std::function<bool()>& stop, std::string* used) {
+    for (const auto& url : urls) {
+        if (url.empty())
+            continue;
+        if (stop())
+            return 0;
+        const size_t got = download(url);
+        if (got != 0) {
+            if (used)
+                *used = url;
+            return got;
+        }
+    }
+    return 0;
 }
 
 bool parse_signed_github_release_manifest(const std::string& json_str, int sig_status,
@@ -1911,9 +1967,8 @@ void UpdateChecker::start_download(InstallOrigin origin) {
     // NEVER join the previous worker here. This runs on the LVGL thread from a
     // button's event callback, and the worker can be parked inside the
     // SYNCHRONOUS helix::tls::trusted_download(), whose req->timeout is 3600 seconds
-    // and which offers no abort hook at all: its progress callback returns
-    // void. A join therefore freezes the touchscreen for up to an hour with no
-    // repaint.
+    // and which only a TransferCancel ends early. A join therefore freezes the
+    // touchscreen for up to an hour with no repaint.
     //
     // The status enum checked above cannot answer "is a worker alive":
     // cancel_download() only sets a flag, and the worker cannot act on it
@@ -1970,13 +2025,13 @@ void UpdateChecker::start_download(InstallOrigin origin) {
 void UpdateChecker::cancel_download() {
     if (download_worker_) {
         download_worker_->cancelled.store(true);
+        if (download_worker_->transfer_cancel)
+            download_worker_->transfer_cancel->cancel();
     }
-    // Deferred, not immediate. helix::tls::trusted_download() runs to
-    // completion or timeout with no way to abort it, so the worker only
-    // observes this flag once the transfer ends or the socket drops.
-    // download_in_flight() stays true until then and start_download() refuses
-    // re-entry on it — the caller resets download_status_ to Idle long before
-    // the worker is actually gone.
+    // Deferred, not immediate. The transfer ends within about a second of the
+    // cancel, and the worker observes the flag only then. download_in_flight()
+    // stays true until then and start_download() refuses re-entry on it: the
+    // caller resets download_status_ to Idle before the worker is gone.
     if (download_in_flight()) {
         spdlog::info("[UpdateChecker] Download cancel requested — the worker stops when the "
                      "current transfer ends");
@@ -1992,7 +2047,7 @@ void UpdateChecker::reap_download_thread(std::chrono::milliseconds wait) {
     while (worker.active.load()) {
         if (std::chrono::steady_clock::now() >= deadline) {
             // Give up and detach. The worker is inside the synchronous
-            // trusted_download() (req->timeout = 3600s, no abort hook),
+            // trusted_download() (req->timeout = 3600s),
             // so joining would hang shutdown, and on the destructor path
             // process exit, for up to an hour. This is the same escape hatch
             // HttpExecutor::stop() takes, for the same reason.
@@ -2121,7 +2176,7 @@ void UpdateChecker::do_download(UpdateChecker& checker, InstallOrigin origin,
     }
 
     // Never start the transfer on a worker the checker has stopped waiting
-    // for: the transfer has no abort hook and can run for an hour.
+    // for: the transfer can run for an hour.
     if (worker.abandoned.load()) {
         return;
     }
@@ -2152,7 +2207,19 @@ void UpdateChecker::do_download(UpdateChecker& checker, InstallOrigin origin,
     };
 
     helix::tls::TransferFailure transfer;
-    const size_t result = helix::tls::trusted_download(url, download_path, progress_cb, &transfer);
+    const size_t result = helix::download_first_available(
+        {url, worker.mirror_url},
+        [&](const std::string& source) {
+            if (source != url) {
+                spdlog::warn("[UpdateChecker] Download from {} failed ({}); trying {}", url,
+                             helix::tls::failure_kind_name(transfer.kind), source);
+                worker.progress_shown = 0;
+            }
+            transfer = {};
+            return helix::tls::trusted_download(source, download_path, progress_cb, &transfer,
+                                                worker.transfer_cancel.get());
+        },
+        [&worker] { return worker.abandoned.load() || worker.cancelled.load(); });
 
     if (worker.abandoned.load()) {
         // reap_download_thread() may have detached this thread and the
@@ -2505,8 +2572,11 @@ std::shared_ptr<UpdateChecker::DownloadWorker> UpdateChecker::make_download_work
     std::lock_guard<std::mutex> lock(mutex_);
     InstallPlan plan = make_install_plan(cached_version_locked());
     auto worker = std::make_shared<DownloadWorker>(async_lifetime_.token(), std::move(plan));
+    worker->transfer_cancel = std::make_shared<helix::tls::TransferCancel>();
     if (cached_info_) {
         worker->url = cached_info_->download_url;
+        worker->mirror_url = helix::release_mirror_url(
+            cached_info_->download_url, effective_r2_base_url(), cached_info_->tag_name);
         worker->version = cached_info_->version;
         worker->sha256 = cached_info_->sha256;
         worker->download_bytes = cached_info_->download_bytes;
@@ -4800,13 +4870,20 @@ bool UpdateChecker::fetch_beta_line_release(ReleaseInfo& info, std::string& erro
     if (r2 == ManifestFetch::Ok) {
         return true;
     }
-    std::string r2_error = error;
-    spdlog::debug("[UpdateChecker] R2 beta fetch failed ({}), falling back to GitHub", r2_error);
-    error.clear();
+    spdlog::debug("[UpdateChecker] R2 beta fetch failed ({}), falling back to GitHub", error);
+    return fetch_github_list_release("beta", &helix::parse_github_beta_release, info, error);
+}
 
-    spdlog::debug("[UpdateChecker] Requesting (beta): {}", kGithubReleasesUrl);
-    const auto got = do_http_get(kGithubReleasesUrl, kMaxGithubReleaseListBytes,
-                                 "application/vnd.github.v3+json");
+bool UpdateChecker::fetch_github_list_release(std::string_view channel,
+                                              bool (*parse)(const std::string&, ReleaseInfo&,
+                                                            std::string&,
+                                                            const std::vector<std::string>&),
+                                              ReleaseInfo& info, std::string& error) {
+    error.clear();
+    const std::string url =
+        github_releases_url_.empty() ? kGithubReleasesUrl : github_releases_url_;
+    spdlog::debug("[UpdateChecker] Requesting ({}): {}", channel, url);
+    const auto got = do_http_get(url, kMaxGithubReleaseListBytes, "application/vnd.github.v3+json");
 
     if (cancelled_)
         return false;
@@ -4815,10 +4892,10 @@ bool UpdateChecker::fetch_beta_line_release(ReleaseInfo& info, std::string& erro
     if (!error.empty())
         return false;
 
-    if (!helix::parse_github_beta_release(got.body, info, error, this_build_release_asset_keys()))
+    if (!parse(got.body, info, error, this_build_release_asset_keys()))
         return false;
-    spdlog::debug("[UpdateChecker] Beta: GitHub offers {}", info.tag_name);
-    verify_github_release(info, "beta");
+    spdlog::debug("[UpdateChecker] {}: GitHub offers {}", channel, info.tag_name);
+    verify_github_release(info, channel);
     return true;
 }
 
@@ -4844,7 +4921,11 @@ bool UpdateChecker::fetch_dev_release(ReleaseInfo& info, std::string& error) {
                ManifestFetch::Ok;
     }
 
-    return fetch_r2_manifest("dev", info, error) == ManifestFetch::Ok;
+    const auto r2 = fetch_r2_manifest("dev", info, error);
+    if (r2 != ManifestFetch::Unreachable)
+        return r2 == ManifestFetch::Ok;
+    spdlog::debug("[UpdateChecker] R2 dev fetch failed ({}), falling back to GitHub", error);
+    return fetch_github_list_release("dev", &helix::parse_github_dev_release, info, error);
 }
 
 void UpdateChecker::report_fetched_release(ReleaseInfo info, const std::string& current_version) {
