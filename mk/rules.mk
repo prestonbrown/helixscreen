@@ -489,6 +489,16 @@ $(OBJ_DIR)/monocypher/%.o: $(MONOCYPHER_DIR)/%.c $(ABI_STAMP) $(FLAGS_STAMP)
 	}
 	$(call emit-compile-command,$(call MONOCYPHER_COMPILE),$<,$@)
 
+# Compile libyuv sources (vendored C++ library; tests only, see Makefile)
+$(OBJ_DIR)/libyuv/%.o: $(LIBYUV_DIR)/%.cc $(ABI_STAMP) $(FLAGS_STAMP)
+	$(Q)mkdir -p $(dir $@)
+	$(ECHO) "$(CYAN)[CXX]$(RESET) $<"
+	$(Q)$(call LIBYUV_COMPILE) -c $< -o $@ || { \
+		echo "$(RED)$(BOLD)✗ Compilation failed:$(RESET) $<"; \
+		exit 1; \
+	}
+	$(call emit-compile-command,$(call LIBYUV_COMPILE),$<,$@)
+
 # Compile libvterm sources (vendored C library - use SUBMODULE_CFLAGS)
 $(OBJ_DIR)/libvterm/%.o: $(VTERM_DIR)/%.c $(ABI_STAMP) $(FLAGS_STAMP)
 	$(Q)mkdir -p $(dir $@)

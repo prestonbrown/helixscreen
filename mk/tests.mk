@@ -413,6 +413,9 @@ TEST_APP_OBJS := $(sort $(TEST_APP_OBJS) $(OBJ_DIR)/sound/jz_pwm_sound_backend.o
 # tests/unit/test_pcm_pipe_sound_backend.cpp drives it against a fake player
 # on the host - same treatment again.
 TEST_APP_OBJS := $(sort $(TEST_APP_OBJS) $(OBJ_DIR)/sound/pcm_pipe_sound_backend.o)
+# The timelapse player's YUV converter ships in the Android app only (it needs
+# libyuv); tests/unit/test_timelapse_yuv.cpp converts real images with it.
+TEST_APP_OBJS := $(sort $(TEST_APP_OBJS) $(OBJ_DIR)/print/timelapse_yuv.o)
 
 # Test Targets
 
@@ -1094,7 +1097,7 @@ else
 # repeating it changes link order.
 TEST_LINK_INPUTS = $(TEST_CORE_DEPS) $(TEST_LVGL_DEPS) $(TEST_APP_OBJS) $(TEST_TOOL_OBJS) \
                    $(DNS_RESOLV_OBJ) $(MOCK_OBJS) $(LV_MARKDOWN_OBJS) $(QUIRC_OBJS) $(MONOCYPHER_OBJS) $(VTERM_OBJS) \
-                   $(LUA_OBJS) $(FONT_OBJS) $(OBJCPP_OBJS) \
+                   $(LIBYUV_OBJS) $(LUA_OBJS) $(FONT_OBJS) $(OBJCPP_OBJS) \
                    $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(TEST_PLATFORM_DEPS)
 
 # The source tree this build compiles, measured once as this make starts and
