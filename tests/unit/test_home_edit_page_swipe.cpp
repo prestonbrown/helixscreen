@@ -2279,6 +2279,145 @@ TEST_CASE_METHOD(EditHomeFixture, "a flick that starts on a widget turns the pag
     CHECK(grid().page_index() == 1);
 }
 
+TEST_CASE_METHOD(EditHomeFixture, "a drag on the page a flick turned to picks up its widget",
+                 "[1638][edit-swipe][home][grid_edit]") {
+    build_home(); // 'temperature' on page 0, 'fan' on page 1
+    lv_obj_t* temperature = widget_on(0, "temperature");
+    enter_edit_mode();
+
+    const lv_point_t c = center_of(temperature);
+    indev.press(c.x, c.y);
+    indev.hold(kReadPeriodMs);
+    const int x = c.x - 2 * past_drag_threshold();
+    indev.move(x, c.y);
+    lv_tick_inc(kReadPeriodMs);
+    indev.release(x, c.y);
+    settle();
+    REQUIRE(current_page() == 1);
+    REQUIRE(grid().page_index() == 1);
+
+    lv_obj_t* fan = widget_on(1, "fan");
+    const lv_point_t f = center_of(fan);
+    indev.press(f.x, f.y);
+    indev.settle_press();
+    CHECK(GridEditModeTestAccess::press_armed(grid()));
+    pick_up(f.x + past_drag_threshold(), f.y);
+    CHECK(grid().selected_widget() == fan);
+    CHECK(grid().is_dragging());
+    indev.release(f.x + past_drag_threshold(), f.y);
+    settle();
+}
+
+TEST_CASE_METHOD(EditHomeFixture, "a drag that creeps a few px per touch read picks up its widget",
+                 "[1638][edit-swipe][home][grid_edit]") {
+    build_home();
+    lv_obj_t* widget = widget_on(0, "temperature");
+    enter_edit_mode();
+
+    // A touch panel reports a moving finger every read in small steps, so the
+    // travel passes LVGL's scroll limit in an earlier read than the drag
+    // threshold.
+    const lv_point_t c = center_of(widget);
+    indev.press(c.x, c.y);
+    indev.settle_press();
+    int x = c.x;
+    for (int i = 0; i < 12; ++i) {
+        x += 3;
+        indev.move(x, c.y);
+        lv_tick_inc(kReadPeriodMs);
+        lv_timer_handler_safe();
+    }
+    CHECK(lv_indev_get_scroll_obj(indev.indev()) == nullptr);
+    CHECK(grid().selected_widget() == widget);
+    CHECK(grid().is_dragging());
+    indev.release(x, c.y);
+    settle();
+}
+
+TEST_CASE_METHOD(EditHomeFixture, "a flick onto the next-page slot and back leaves drags working",
+                 "[1638][edit-swipe][home][grid_edit]") {
+    build_home(1);
+    lv_obj_t* temperature = widget_on(0, "temperature");
+    enter_edit_mode();
+
+    lv_point_t c = center_of(temperature);
+    indev.press(c.x, c.y);
+    indev.hold(kReadPeriodMs);
+    const int x = c.x - 8 * past_drag_threshold();
+    indev.move(x, c.y);
+    lv_tick_inc(kReadPeriodMs);
+    indev.release(x, c.y);
+    settle();
+    INFO("page after the flick: " << current_page() << ", session " << grid().page_index());
+
+    // Back to the first page by a real swipe on the slot's empty grid.
+    const lv_area_t frame = settled_page_area();
+    const int y = (frame.y1 + frame.y2) / 2;
+    int sx = frame.x1 + lv_area_get_width(&frame) / 4;
+    indev.press(sx, y);
+    for (int i = 0; i < 8; ++i) {
+        sx += lv_area_get_width(&frame) / 12;
+        indev.move(sx, y);
+    }
+    indev.hold(LV_INDEV_VECT_HIST_SIZE * kReadPeriodMs);
+    indev.release(sx, y);
+    settle();
+    REQUIRE(current_page() == 0);
+    REQUIRE(grid().page_index() == 0);
+
+    temperature = widget_on(0, "temperature");
+    c = center_of(temperature);
+    indev.press(c.x, c.y);
+    indev.settle_press();
+    CHECK(GridEditModeTestAccess::press_armed(grid()));
+    pick_up(c.x + past_drag_threshold(), c.y);
+    CHECK(grid().selected_widget() == temperature);
+    CHECK(grid().is_dragging());
+    indev.release(c.x + past_drag_threshold(), c.y);
+    settle();
+}
+
+TEST_CASE_METHOD(EditHomeFixture,
+                 "a press on a widget stays the grid's when an ancestor can scroll",
+                 "[1638][edit-swipe][home][grid_edit]") {
+    build_home();
+    lv_obj_t* widget = widget_on(0, "temperature");
+    enter_edit_mode();
+
+    // Content past the bottom of an ancestor of the grid: LVGL adopts the
+    // travel of a press as that ancestor's scroll once it passes the scroll
+    // limit, unless the chain from the pressed object ends first.
+    lv_obj_t* host = lv_obj_get_parent(carousel());
+    REQUIRE(host != nullptr);
+    lv_obj_add_flag(host, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_t* overflow = lv_obj_create(host);
+    helix::ScopeExit drop_overflow([&] { lv_obj_delete(overflow); });
+    lv_obj_add_flag(overflow, LV_OBJ_FLAG_IGNORE_LAYOUT);
+    lv_obj_set_size(overflow, 10, 10);
+    lv_obj_set_pos(overflow, 0, 3 * lv_obj_get_height(host));
+    lv_obj_update_layout(host);
+    REQUIRE(lv_obj_is_scrollable(host));
+    REQUIRE(lv_obj_get_scroll_bottom(host) > 0);
+
+    // A finger creeping a few px per touch read: it passes LVGL's scroll limit
+    // a read before the drag threshold.
+    const lv_point_t c = center_of(widget);
+    indev.press(c.x, c.y);
+    indev.settle_press();
+    int y = c.y;
+    for (int i = 0; i < 12; ++i) {
+        y -= 3;
+        indev.move(c.x, y);
+        lv_tick_inc(kReadPeriodMs);
+        lv_timer_handler_safe();
+    }
+    CHECK(lv_indev_get_scroll_obj(indev.indev()) == nullptr);
+    CHECK(grid().selected_widget() == widget);
+    CHECK(grid().is_dragging());
+    indev.release(c.x, y);
+    settle();
+}
+
 TEST_CASE_METHOD(EditHomeFixture, "a flick lifted off a widget turns toward its own direction",
                  "[1638][edit-swipe][home][grid_edit]") {
     build_home();

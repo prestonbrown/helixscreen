@@ -1166,6 +1166,7 @@ void HomePanel::on_home_grid_pressed(lv_event_t* e) {
     } else {
         panel.press_point_valid_ = false;
     }
+    panel.grid_drop_logged_ = false;
     if (panel.grid_edit_mode_.is_active()) {
         panel.grid_edit_mode_.begin_press();
     }
@@ -1269,8 +1270,29 @@ void HomePanel::on_home_grid_pressing(lv_event_t* e) {
         if (panel.grid_edit_mode_.is_active()) {
             panel.grid_edit_mode_.handle_pressing(e);
         }
+    } else if (panel.grid_edit_mode_.is_active()) {
+        panel.log_grid_input_dropped("press", /*once_per_press=*/true);
     }
     LVGL_SAFE_EVENT_CB_END();
+}
+
+void HomePanel::log_grid_input_dropped(const char* what, bool once_per_press) {
+    if (once_per_press) {
+        if (grid_drop_logged_) {
+            return;
+        }
+        grid_drop_logged_ = true;
+    }
+    lv_indev_t* indev = lv_indev_active();
+    lv_obj_t* scroll = indev ? lv_indev_get_scroll_obj(indev) : nullptr;
+    const char* scroll_name = scroll ? lv_obj_get_name(scroll) : nullptr;
+    spdlog::info("[{}] Edit-mode {} kept from the grid: scroll on {}, locked {}, carousel page {} "
+                 "with the session on page {}, grid owns the gesture {}",
+                 get_name(), what,
+                 scroll ? (scroll_name ? scroll_name : "an unnamed object") : "none",
+                 helix::LockManager::instance().is_locked(),
+                 carousel_ ? ui_carousel_get_current_page(carousel_) : -1,
+                 grid_edit_mode_.page_index(), grid_edit_mode_.owns_gesture());
 }
 
 void HomePanel::on_home_grid_released(lv_event_t* e) {
@@ -1280,6 +1302,8 @@ void HomePanel::on_home_grid_released(lv_event_t* e) {
         if (panel.grid_edit_mode_.is_active()) {
             panel.grid_edit_mode_.handle_released(e);
         }
+    } else if (panel.grid_edit_mode_.is_active()) {
+        panel.log_grid_input_dropped("release", /*once_per_press=*/false);
     }
     LVGL_SAFE_EVENT_CB_END();
 }

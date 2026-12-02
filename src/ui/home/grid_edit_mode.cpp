@@ -272,6 +272,17 @@ bool GridEditMode::prune_empty_page(int page) {
 }
 
 void GridEditMode::notify_gesture_ownership() {
+    // A press the grid owns stays the grid's to its release: an ancestor with
+    // scroll room that adopted its travel would keep every later PRESSING and
+    // the release from the grid handlers. The shield takes every touch, so
+    // ending the scroll chain there holds them all off.
+    if (shield_) {
+        if (owns_gesture()) {
+            lv_obj_remove_flag(shield_, LV_OBJ_FLAG_SCROLL_CHAIN);
+        } else {
+            lv_obj_add_flag(shield_, LV_OBJ_FLAG_SCROLL_CHAIN);
+        }
+    }
     if (gesture_ownership_cb_) {
         gesture_ownership_cb_();
     }
@@ -1533,6 +1544,9 @@ void GridEditMode::handle_pressing(lv_event_t* e) {
         press_origin_ = pt;
         press_motion_.reset(pt.x, pt.y, lv_tick_get(),
                             helix::kPressStillRadiusMm * press_px_per_mm());
+        const char* target_name = lv_obj_get_name(target);
+        spdlog::info("[GridEditMode] Press armed on '{}' at ({},{}) on page {}",
+                     target_name ? target_name : "?", pt.x, pt.y, page_index_);
         if (target == selected_) {
             // The grab band reaches outside the tile; only a press inside it
             // is a tap on the tile.
@@ -1559,6 +1573,8 @@ void GridEditMode::decide_armed_press() {
         return;
     }
     press_pending_ = true;
+    spdlog::info("[GridEditMode] Press past the drag threshold, waiting for its lift: samples [{}]",
+                 press_motion_.samples_text());
     if (!resolve_pending_press(/*released=*/false)) {
         const uint32_t since = lv_tick_diff(lv_tick_get(), press_motion_.motion_start_tick());
         start_press_decision_timer(helix::kFlickLiftWindowMs - since);

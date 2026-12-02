@@ -144,6 +144,11 @@ class HomePanel : public PanelBase {
     // requires to be stationary, and in edit mode it is not a click either.
     lv_point_t press_start_point_{};
     bool press_point_valid_ = false;
+    /// This press has logged that an edit-mode PRESSING was kept from the grid.
+    bool grid_drop_logged_ = false;
+    /// Log, once per press for PRESSING and once for the release, what kept an
+    /// edit-mode @p what ("press" or "release") from the grid.
+    void log_grid_input_dropped(const char* what, bool once_per_press);
     /// True if the active pointer lies beyond the edit-mode cancel threshold
     /// from where the latest press landed. False when no press point is
     /// recorded.
