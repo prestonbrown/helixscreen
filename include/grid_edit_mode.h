@@ -73,6 +73,8 @@ class GridEditMode {
     /// may have paged while the catalog held the session. The owner ignores a
     /// page it has no container for.
     using ShowPageCallback = std::function<void(int page)>;
+    /// Turns the shown page one along, -1 back or +1 forward, as a swipe would.
+    using TurnPageCallback = std::function<void(int direction)>;
 
     /// Asked whether the owner shows a page past the last one, for a drag to
     /// flip onto and a drop there to create.
@@ -194,6 +196,9 @@ class GridEditMode {
         gesture_ownership_cb_ = std::move(cb);
     }
 
+    void set_turn_page_callback(TurnPageCallback cb) {
+        turn_page_cb_ = std::move(cb);
+    }
     void set_show_page_callback(ShowPageCallback cb) {
         show_page_cb_ = std::move(cb);
     }
@@ -701,6 +706,7 @@ class GridEditMode {
     DeletePageCallback delete_page_cb_;
     GestureOwnershipCallback gesture_ownership_cb_;
     ShowPageCallback show_page_cb_;
+    TurnPageCallback turn_page_cb_;
     NextPageSlotCallback next_page_slot_cb_;
     PagesChangedCallback pages_changed_cb_;
     PageFrameCallback page_frame_cb_;

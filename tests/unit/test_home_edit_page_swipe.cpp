@@ -2454,7 +2454,7 @@ TEST_CASE_METHOD(EditHomeFixture, "after a recorded tablet flick, taps still sel
     SECTION("a home of one page, which the flick leaves for the next-page slot") {
         pages = 1;
     }
-    build_home(pages);
+    build_home(pages, pages);
     lv_obj_t* temperature = widget_on(0, "temperature");
     enter_edit_mode();
 
@@ -2479,14 +2479,57 @@ TEST_CASE_METHOD(EditHomeFixture, "after a recorded tablet flick, taps still sel
     indev.release(c.x - 154, c.y + 10);
     settle();
     INFO("carousel page " << current_page() << ", session page " << grid().page_index());
-    REQUIRE(current_page() == grid().page_index());
     REQUIRE(current_page() == 1);
+    // On the slot, as after a swipe there, the session keeps the last page.
+    REQUIRE(grid().page_index() == (pages == 1 ? 0 : 1));
     lv_tick_inc(helix::ui::TapLockout::kDefaultMs);
 
     // Back on the first page, a tap selects as ever.
     show_page(0);
     settle();
     REQUIRE(grid().page_index() == 0);
+    temperature = widget_on(0, "temperature");
+    const lv_point_t t = center_of(temperature);
+    indev.press(t.x, t.y);
+    lv_tick_inc(kReadPeriodMs);
+    indev.release(t.x, t.y);
+    CHECK(grid().selected_widget() == temperature);
+    settle();
+}
+
+TEST_CASE_METHOD(EditHomeFixture, "the edit session follows the page the carousel comes to rest on",
+                 "[1638][edit-swipe][home][grid_edit]") {
+    build_home(1, 1);
+    lv_obj_t* temperature = widget_on(0, "temperature");
+    enter_edit_mode();
+
+    // A flick turns the carousel onto the next-page slot, as a swipe would, and
+    // the session stays on the page.
+    const lv_point_t c = center_of(temperature);
+    indev.press(c.x, c.y);
+    lv_tick_inc(kReadPeriodMs);
+    indev.move(c.x - 40, c.y);
+    lv_tick_inc(kReadPeriodMs);
+    indev.move(c.x - 200, c.y);
+    indev.release(c.x - 200, c.y);
+    settle();
+    REQUIRE(current_page() == 1);
+    CHECK(grid().page_index() == 0);
+
+    SECTION("the strip comes to rest back on the page") {
+        settle_swipe_on(0);
+    }
+    SECTION("the session is scoped to the slot when the strip leaves it") {
+        HomePanelTestAccess::show_edit_page(panel(), 1);
+        REQUIRE(grid().page_index() == 1);
+        settle_swipe_on(0);
+    }
+    settle();
+    INFO("carousel page " << current_page() << ", session page " << grid().page_index());
+    CHECK(current_page() == 0);
+    CHECK(grid().page_index() == 0);
+    lv_tick_inc(helix::ui::TapLockout::kDefaultMs);
+
     temperature = widget_on(0, "temperature");
     const lv_point_t t = center_of(temperature);
     indev.press(t.x, t.y);

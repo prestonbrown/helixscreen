@@ -289,11 +289,13 @@ class HomePanel : public PanelBase {
     /// nullptr for any other page.
     lv_obj_t* edit_container(int page) const;
 
-    /// Show @p page, animated, and re-scope a live edit session to it: the one
-    /// way edit mode shows a page, for drag flips, a drag returned to its
-    /// origin, the widget catalog closing and the focus of a rebuilt page set.
-    /// No-op for a page with no container.
+    /// Show @p page, animated, and re-scope a live edit session to it: for drag
+    /// flips, a drag returned to its origin, the widget catalog closing and the
+    /// focus of a rebuilt page set. No-op for a page with no container.
     void show_edit_page(int page);
+    /// Turn the carousel one tile along from the one shown, as a swipe does, for
+    /// a flick begun on a widget. The session follows the page it lands on.
+    void turn_edit_page(int direction);
 
     /// Re-scope a live edit session to edit_container(@p page), letting
     /// switch_page() decide what travels. No-op when edit mode is off or the

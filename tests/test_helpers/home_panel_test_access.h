@@ -47,6 +47,9 @@ struct HomePanelTestAccess {
     }
 
     /// Populate every page, as a config rebuild does.
+    static void show_edit_page(HomePanel& panel, int page) {
+        panel.show_edit_page(page);
+    }
     static void populate(HomePanel& panel) {
         panel.populate_widgets(/*force=*/true);
     }

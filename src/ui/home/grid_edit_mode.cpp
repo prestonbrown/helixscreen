@@ -1615,11 +1615,10 @@ bool GridEditMode::resolve_pending_press(bool released) {
     // lift: the page turns here, one page against a mostly sideways flick.
     const int dx = press_motion_.latest_x() - press_origin_.x;
     const int dy = press_motion_.latest_y() - press_origin_.y;
-    if (dx != 0 && std::abs(dx) >= std::abs(dy) && show_page_cb_) {
+    if (dx != 0 && std::abs(dx) >= std::abs(dy) && turn_page_cb_) {
         const int dir = dx < 0 ? 1 : -1;
-        spdlog::debug("[GridEditMode] Flick turns from page {} toward {}", page_index_, dir);
-        // The owner clamps: a page it has no container for is not shown.
-        show_page_cb_(page_index_ + dir);
+        spdlog::debug("[GridEditMode] Flick turns from session page {} by {}", page_index_, dir);
+        turn_page_cb_(dir);
     }
     return true;
 }

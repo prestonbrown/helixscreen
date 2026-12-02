@@ -173,9 +173,11 @@ swipeable: a swipe that starts on a widget must still flip the page.
   `HomePanel::apply_edit_swipe_policy()` clears the carousel's SCROLLABLE flag from the first
   PRESSING to the lift, and the page does not follow the finger. LVGL throws only a scroll it
   adopted while the finger was down (`indev_proc_release()` in `lib/lvgl/src/indev/lv_indev.c`),
-  so the swipe turns the page itself: one page against a mostly sideways flick, through the
-  owner's animated page change, which clamps at the first and last page. A mostly vertical flick
-  turns nothing. The swiped gesture is inert until its release clears it.
+  so the swipe turns the page itself: one tile along from the one on screen against a mostly
+  sideways flick (`src/ui/home/ui_panel_home.cpp#turn_edit_page`), reaching what a swipe reaches,
+  the next-page slot included. The session follows the config page the carousel settles on
+  (`src/ui/home/ui_panel_home.cpp#on_page_changed`) and keeps its page while the slot is shown,
+  so the session page and the page on screen never part. A mostly vertical flick turns nothing. The swiped gesture is inert until its release clears it.
 - **A hold raises the tile callout and arms a grab.** LONG_PRESSED in a session
   (`src/ui/home/grid_edit_mode.cpp#handle_long_press`) selects the armed press's target, or with
   none armed, the widget under the finger. Inside the tile it arms the grab and opens the callout

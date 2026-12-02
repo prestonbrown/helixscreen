@@ -74,6 +74,7 @@ HomePanel::HomePanel(PrinterState& printer_state, IMoonrakerAPI* api)
     // finalize_setup() runs, and every one of them must reach the swipe policy.
     grid_edit_mode_.set_gesture_ownership_callback([this]() { apply_edit_swipe_policy(); });
     grid_edit_mode_.set_show_page_callback([this](int page) { show_edit_page(page); });
+    grid_edit_mode_.set_turn_page_callback([this](int direction) { turn_edit_page(direction); });
     // Read at call time: a carousel rebuilt at the page cap has no slot.
     grid_edit_mode_.set_next_page_slot_callback(
         [this]() { return next_page_container_ != nullptr; });
@@ -259,6 +260,17 @@ void HomePanel::show_edit_page(int page) {
     // the active page, are re-scoped here.
     rescope_edit_page(page);
     spdlog::trace("[{}] Show edit page {} (slot={})", get_name(), page, slot);
+}
+
+void HomePanel::turn_edit_page(int direction) {
+    if (!carousel_) {
+        return;
+    }
+    // One tile along from the one on screen, as a swipe turns it: the slot's
+    // tile is within reach whenever a swipe reaches it, and the page observer
+    // scopes the session to wherever the carousel lands.
+    helix::ui::carousel_goto_tile(carousel_, ui_carousel_get_current_page(carousel_) + direction,
+                                  /*animate=*/true);
 }
 
 void HomePanel::on_edit_pages_changed(const helix::PageSetChange& change) {
@@ -744,16 +756,21 @@ bool HomePanel::relayout_edit_page(const std::vector<std::string>& changed_ids,
 }
 
 void HomePanel::on_page_changed(int new_page) {
-    if (new_page == active_page_index_) {
-        return;
-    }
-
     auto& config = helix::PanelWidgetManager::instance().get_widget_config("home");
     int num_pages = static_cast<int>(config.page_count());
 
-    // The next-page slot is not a page: a drag's flip onto it re-scopes through
-    // show_edit_page()
+    // The next-page slot is not a page: resting there keeps the edit session on
+    // the page it had, and a drag's flip onto it re-scopes through
+    // show_edit_page(). A config page the carousel settles on, by any swipe,
+    // goto or snap, is the one the session edits.
     if (new_page >= num_pages) {
+        return;
+    }
+    if (grid_edit_mode_.is_active() && grid_edit_mode_.page_index() != new_page) {
+        rescope_edit_page(new_page);
+    }
+
+    if (new_page == active_page_index_) {
         return;
     }
 
