@@ -85,6 +85,7 @@ struct Demuxer {
     int fd = -1;
     AMediaExtractor* extractor = nullptr;
     AMediaFormat* format = nullptr; ///< the video track's format
+    size_t track = 0;
     std::string mime;
 
     Demuxer() = default;
@@ -132,6 +133,7 @@ struct Demuxer {
                 std::strncmp(m, "video/", 6) == 0) {
                 AMediaExtractor_selectTrack(extractor, i);
                 format = f;
+                track = i;
                 mime = m;
                 return true;
             }
@@ -387,9 +389,17 @@ bool MediaCodecFrameSource::start_with_buffers() {
     if (!codec_) {
         return false;
     }
-    AMediaFormat_setInt32(demux_.format, kKeyColorFormat, kColorFormatYuv420Flexible);
-    if (AMediaCodec_configure(codec_, demux_.format, nullptr, nullptr, 0) != AMEDIA_OK ||
-        AMediaCodec_start(codec_) != AMEDIA_OK) {
+    // The color format goes on a fresh copy of the track's format: an image
+    // reader tried after this one configures from demux_.format, and API 24
+    // has no way to take a key back off it.
+    AMediaFormat* format = AMediaExtractor_getTrackFormat(demux_.extractor, demux_.track);
+    if (!format) {
+        return false;
+    }
+    AMediaFormat_setInt32(format, kKeyColorFormat, kColorFormatYuv420Flexible);
+    const bool configured = AMediaCodec_configure(codec_, format, nullptr, nullptr, 0) == AMEDIA_OK;
+    AMediaFormat_delete(format);
+    if (!configured || AMediaCodec_start(codec_) != AMEDIA_OK) {
         return false;
     }
     output_ = Output::Buffers;
