@@ -89,7 +89,21 @@ bool head_can_unload(const HeadState& head) {
            head.has_filament.value_or(true);
 }
 
-FilamentActionSet decide_filament_actions(const FilamentHeadView& view) {
+namespace {
+
+/// A unit that does not answer refuses every action, so each visible one greys
+/// and says why.
+void apply_link_refusal(const FilamentHeadView& view, FilamentActionSet& out) {
+    if (view.link_refusal.empty()) {
+        return;
+    }
+    for (ActionState* action : {&out.load, &out.unload, &out.mount, &out.park}) {
+        action->enabled = false;
+        action->reason = action->visible ? view.link_refusal : std::string{};
+    }
+}
+
+FilamentActionSet decide_filament_actions_ignoring_link(const FilamentHeadView& view) {
     FilamentActionSet out;
     if (!view.backend_present || view.heads.empty()) {
         return out;
@@ -134,7 +148,7 @@ FilamentActionSet decide_filament_actions(const FilamentHeadView& view) {
     return out;
 }
 
-FilamentActionSet decide_slot_actions(const FilamentHeadView& view, int head) {
+FilamentActionSet decide_slot_actions_ignoring_link(const FilamentHeadView& view, int head) {
     FilamentActionSet out;
     if (!view.backend_present) {
         return out;
@@ -165,6 +179,20 @@ FilamentActionSet decide_slot_actions(const FilamentHeadView& view, int head) {
         out.park.visible = out.park.visible && head == view.mounted_head;
         out.park.enabled = out.park.enabled && out.park.visible;
     }
+    return out;
+}
+
+} // namespace
+
+FilamentActionSet decide_filament_actions(const FilamentHeadView& view) {
+    FilamentActionSet out = decide_filament_actions_ignoring_link(view);
+    apply_link_refusal(view, out);
+    return out;
+}
+
+FilamentActionSet decide_slot_actions(const FilamentHeadView& view, int head) {
+    FilamentActionSet out = decide_slot_actions_ignoring_link(view, head);
+    apply_link_refusal(view, out);
     return out;
 }
 
@@ -215,6 +243,11 @@ std::vector<HeadPickRow> decide_head_picker_rows(const FilamentHeadView& view, H
             // it suggests none.
             row.enabled = true;
             break;
+        }
+        if (!view.link_refusal.empty() && op != HeadPickOp::SeatByHand) {
+            row.enabled = false;
+            row.preselected = false;
+            row.reason = view.link_refusal;
         }
         rows.push_back(std::move(row));
     }

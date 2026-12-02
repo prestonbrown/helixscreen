@@ -813,6 +813,9 @@ AmsError AmsSubscriptionBackend::claim_filament_op(FilamentOp op, bool check_sta
         if (auto e = state_preconditions_unlocked(); !e.success()) {
             return e;
         }
+    } else if (auto e = link_refusal(); !e.success()) {
+        // A unit that does not answer refuses whichever gate its backend runs.
+        return e;
     }
     if (filament_op_in_flight_) {
         return AmsErrorHelper::busy(ams_action_to_string(filament_op_claimed_action_));
@@ -945,7 +948,7 @@ AmsError AmsSubscriptionBackend::state_preconditions_unlocked() const {
     if (tracked_run_active_.load()) {
         return AmsErrorHelper::busy("a device action");
     }
-    return AmsErrorHelper::success();
+    return link_refusal();
 }
 
 AmsError AmsSubscriptionBackend::validate_slot_index_locked(int slot_index) const {

@@ -32,6 +32,7 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <optional>
 
 namespace {
 
@@ -73,6 +74,32 @@ bool RecoveryModalPresenter::is_visible() const {
 }
 
 namespace {
+/// The link refusal when @p gcode is a button of the filament system's fault that
+/// the fault no longer offers because its unit stopped answering: the button was
+/// built before the link dropped. nullopt for every other tap.
+std::optional<std::string> refused_by_unit_link(const helix::ErrorEvent& shown,
+                                                const std::string& gcode) {
+    const helix::AmsBackend* backend = helix::AmsState::instance().get_backend();
+    if (backend == nullptr) {
+        return std::nullopt;
+    }
+    const helix::AmsError link = backend->link_refusal();
+    if (link.success()) {
+        return std::nullopt;
+    }
+    const auto standing = helix::AmsState::instance().standing_fault_for(shown);
+    if (!standing) {
+        return std::nullopt;
+    }
+    const bool still_offered =
+        std::any_of(standing->recovery_actions.begin(), standing->recovery_actions.end(),
+                    [&gcode](const helix::RecoveryAction& a) { return a.gcode == gcode; });
+    if (still_offered) {
+        return std::nullopt;
+    }
+    return link.user_msg;
+}
+
 /// Whether two recovery sets offer the user the same choices. Compares what the
 /// modal actually renders and dispatches — label and gcode — so a set that
 /// merely restyles a button is still "the same", while one that adds or changes
@@ -170,6 +197,7 @@ void RecoveryModalPresenter::present(const helix::ErrorEvent& e) {
 
     active_actions_ = e.recovery_actions;
     shown_detail_ = e.detail;
+    shown_fault_ = e;
 
     // modal_title_for falls back to "Printer Error" for an untitled event. Replacing
     // visible content hides the old dialog first, as a programmatic close, which
@@ -226,6 +254,12 @@ void RecoveryModalPresenter::on_recovery_tapped(const std::string& gcode) {
         ToastManager::instance().show(
             ToastSeverity::WARNING,
             lv_tr("The toolhead is not homed, so this would home into the print"), 6000);
+        return;
+    }
+
+    if (const auto refusal = refused_by_unit_link(shown_fault_, gcode)) {
+        spdlog::warn("[RecoveryModal] Refusing {}: {}", tag, *refusal);
+        ToastManager::instance().show(ToastSeverity::WARNING, refusal->c_str(), 6000);
         return;
     }
 

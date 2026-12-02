@@ -6,6 +6,7 @@
 #include "../test_helpers/recovery_modal_presenter_test_access.h"
 #include "../ui_test_utils.h"
 #include "action_prompt_manager.h"
+#include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "app_constants.h"
 #include "app_globals.h"
@@ -670,4 +671,45 @@ TEST_CASE_METHOD(RecoveryPreheatFixture, "A fault with no actions offers OK to c
     CHECK(mock_client_.gcode_script_history().empty());
     CHECK_FALSE(presenter().is_visible());
     CHECK(TA::handled_detail(presenter()) == fault.detail);
+}
+
+namespace {
+
+/// A filament system whose unit has stopped answering, with a fault that now
+/// offers only Resume.
+class UnlinkedBackend : public helix::AmsBackendMock {
+  public:
+    UnlinkedBackend() : helix::AmsBackendMock(4) {}
+    [[nodiscard]] helix::AmsError link_refusal() const override {
+        return helix::AmsErrorHelper::unit_offline("test unit offline");
+    }
+    std::optional<helix::ErrorEvent> current_error() const override {
+        helix::ErrorEvent e;
+        e.source = helix::ErrorSource::IFS;
+        e.recovery_actions = {{"Resume", "RESUME", "ifs::resume", ""}};
+        return e;
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(RecoveryPreheatFixture,
+                 "RecoveryModalPresenter sends nothing a dropped unit link has withdrawn",
+                 "[error-center][recovery-presenter][2240]") {
+    helix::ErrorEvent e;
+    e.source = helix::ErrorSource::IFS;
+    e.severity = helix::ErrorSeverity::CRITICAL;
+    e.detail = "Load filament to the toolhead, then tap Resume.";
+    e.recovery_actions = {{"Resume", "RESUME", "ifs::resume", ""},
+                          {"Recover", "IFS_UNLOCK", "ifs::unlock", ""}};
+    presenter().present(e);
+    REQUIRE(presenter().is_visible());
+
+    // The dialog was built while the unit answered; then its link dropped.
+    helix::AmsState::instance().set_backend(std::make_unique<UnlinkedBackend>());
+    TA::tap(presenter(), "IFS_UNLOCK");
+    helix::ui::UpdateQueue::instance().drain();
+
+    CHECK(gcode_count(mock_client_, "IFS_UNLOCK") == 0);
+    helix::AmsState::instance().set_backend(nullptr);
 }

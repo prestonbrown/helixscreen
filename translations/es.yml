@@ -763,6 +763,7 @@ translations:
   Check filament: Comprobar filamento
   Check for Updates: Buscar actualizaciones
   Check Slot: Comprobar ranura
+  Check its cable and power. Lane actions return once it answers.: "Comprueba su cable y su alimentación. Las acciones de carril vuelven cuando responda."
   Check slot failed: Error al comprobar ranura
   Check Slots: Comprobar
   Check slots failed: Error al comprobar ranuras
@@ -1701,6 +1702,7 @@ translations:
   Filament stalled between CFS hub and extruder sensor: El filamento se detuvo entre el concentrador del CFS y el sensor del extrusor
   Filament stuck in connector during unload: Filamento atascado en el conector durante la descarga
   Filament stuck inside the CFS hub: Filamento atascado dentro del concentrador del CFS
+  Filament system not responding: "El sistema de filamento no responde"
   Filament tracking & label printing: Seguimiento de filamento e impresión de etiquetas
   Filament tracking and inventory: Seguimiento e inventario de filamento
   FilamentSensor: Sensor de filamento

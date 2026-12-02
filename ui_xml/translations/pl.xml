@@ -733,6 +733,7 @@
   <translation tag="Check failed" pl="Sprawdzenie nieudane"/>
   <translation tag="Check filament" pl="Sprawdź filament"/>
   <translation tag="Check for Updates" pl="Sprawdź aktualizacje"/>
+  <translation tag="Check its cable and power. Lane actions return once it answers." pl="Sprawdź kabel i zasilanie. Akcje torów wrócą, gdy odpowie."/>
   <translation tag="Check slot failed" pl="Sprawdzenie slotu nieudane"/>
   <translation tag="Check slots failed" pl="Sprawdzenie slotów nieudane"/>
   <translation tag="Check that only one filament path is active" pl="Sprawdź, czy aktywna jest tylko jedna ścieżka filamentu"/>
@@ -1580,6 +1581,7 @@
   <translation tag="Filament stalled between CFS hub and extruder sensor" pl="Filament utknął między hubem CFS a czujnikiem ekstrudera"/>
   <translation tag="Filament stuck in connector during unload" pl="Filament utknął w złączu podczas rozładowania"/>
   <translation tag="Filament stuck inside the CFS hub" pl="Filament utknął w hubie CFS"/>
+  <translation tag="Filament system not responding" pl="System filamentu nie odpowiada"/>
   <translation tag="Filament tracking &amp; label printing" pl="Śledzenie filamentu i drukowanie etykiet"/>
   <translation tag="Filament tracking and inventory" pl="Śledzenie i magazyn filamentu"/>
   <translation tag="FilamentSensor" pl="FilamentSensor"/>

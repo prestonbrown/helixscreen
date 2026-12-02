@@ -85,6 +85,11 @@ struct AvailableSlot {
     /// until its material is set. Defaulted for the aggregate initializers.
     bool material_required = false;
 
+    /// Why this slot's presence cannot be judged: the unit's link refusal
+    /// (AmsBackend::link_refusal()'s user_msg) while it does not answer, else
+    /// empty. Defaulted for the aggregate initializers.
+    std::string unavailable_reason = {};
+
     /// Unique key for this slot across all backends
     SlotKey key() const {
         return {slot_index, backend_index};

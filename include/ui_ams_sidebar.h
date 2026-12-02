@@ -228,6 +228,8 @@ class AmsOperationSidebar {
     // heater observers re-attach to the new ones.
     ObserverGuard step_heater_version_observer_;
     ObserverGuard can_cancel_observer_;
+    /// Every backend sync: a unit's link can drop with no action or slot edge.
+    ObserverGuard data_revision_observer_;
     ObserverGuard color_observer_;
     ObserverGuard colors_observer_;
     ObserverGuard finish_observer_;

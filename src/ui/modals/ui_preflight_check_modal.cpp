@@ -180,6 +180,10 @@ void PreflightCheckModal::on_show() {
                 text = buf;
                 break;
             }
+            if (check.severity == helix::ToolCheck::Severity::EmptySlot && !check.reason.empty()) {
+                text = check.reason;
+                break;
+            }
             if (check.severity == helix::ToolCheck::Severity::EmptySlot) {
                 char buf[160];
                 if (check.mapped_slot < 0) {

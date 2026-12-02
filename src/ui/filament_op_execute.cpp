@@ -114,6 +114,9 @@ FilamentHeadView read_filament_head_view(AmsBackend* backend, PrinterState& stat
     view.print_blocks_op = print_blocks_filament_op(state.print_state().get_print_lifecycle(),
                                                     backend->filament_ops_self_home());
     view.print_blocks_load = print_blocks_load_now(backend, state);
+    if (const AmsError link = backend->link_refusal(); !link.success()) {
+        view.link_refusal = link.user_msg;
+    }
     // Which head is on the carriage means something only where heads dock.
     if (view.heads_dock && sys.current_slot >= 0) {
         view.mounted_head = backend->head_for_slot(sys.current_slot).value_or(-1);

@@ -807,6 +807,7 @@ translations:
   Check filament: Проверьте филамент
   Check for Updates: Проверить обновления
   Check Slot: Проверить слот
+  Check its cable and power. Lane actions return once it answers.: "Проверьте кабель и питание. Действия с каналами вернутся, когда она ответит."
   Check slot failed: Ошибка проверки слота
   Check Slots: Проверить
   Check slots failed: Ошибка проверки слотов
@@ -1740,6 +1741,7 @@ translations:
   Filament stalled between CFS hub and extruder sensor: Филамент остановился между хабом CFS и датчиком экструдера
   Filament stuck in connector during unload: Филамент застрял в разъёме при выгрузке
   Filament stuck inside the CFS hub: Филамент застрял внутри хаба CFS
+  Filament system not responding: "Система филамента не отвечает"
   Filament tracking & label printing: Учёт филамента и печать этикеток
   Filament tracking and inventory: Отслеживание и учёт филамента
   FilamentSensor: Датчик филамента
