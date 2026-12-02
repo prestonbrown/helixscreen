@@ -42,6 +42,11 @@ class StatusFrames {
         };
     }
 
+    std::vector<json> all() {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return frames_;
+    }
+
     std::vector<json> values(const std::string& object, const std::string& field) {
         std::lock_guard<std::mutex> lock(mutex_);
         std::vector<json> out;
@@ -414,9 +419,72 @@ TEST_CASE_METHOD(AfcMock, "AFC mock: lane edits and eject republish the lane", "
     REQUIRE(mock->gcode_script("LANE_UNLOAD LANE=lane4") == 0);
     CHECK(lane(4)["status"] == "Ejecting");
     CHECK(lane(4)["prep"] == true);
-    process_lvgl(8000);
+    process_lvgl(10000);
     CHECK(lane(4)["status"] == "None");
     CHECK(lane(4)["prep"] == false);
+}
+
+// The order a V0's ACE 2 published a spool pushed in, and an eject, in: AFC's state, lane 4's
+// status, prep and load, and the ACE's action, one entry per change.
+namespace {
+struct AceRigMock : MockHardware {
+    AceRigMock() : MockHardware("afc_ace") {}
+};
+} // namespace
+
+TEST_CASE_METHOD(AceRigMock,
+                 "AFC mock: an ACE lane stages and ejects in the order a real ACE publishes",
+                 "[ams][mock][afc][ace_motion]") {
+    const json rig = mock->impl().afc_rig_status_json();
+    std::string ace_key;
+    for (const auto& [key, value] : rig.items())
+        if (value.is_object() && value.contains("ace_action"))
+            ace_key = key;
+    REQUIRE_FALSE(ace_key.empty());
+    std::string lane_key;
+    for (const auto& [key, value] : rig.items())
+        if (key.size() > 6 && key.compare(key.size() - 6, 6, " lane4") == 0)
+            lane_key = key;
+    REQUIRE_FALSE(lane_key.empty());
+    // One line per frame that changed something.
+    const auto replay = [&](const char* gcode) {
+        const size_t before = frames.all().size();
+        REQUIRE(mock->gcode_script(gcode) == 0);
+        process_lvgl(12000);
+        std::vector<std::string> seen;
+        std::string state = mock->impl().afc_rig_status_json()["AFC"]["current_state"];
+        const auto published = frames.all();
+        for (size_t i = before; i < published.size(); ++i) {
+            const json& p = published[i]["params"][0];
+            if (p.contains("AFC") && p["AFC"].contains("current_state"))
+                state = p["AFC"]["current_state"];
+            if (!p.contains(lane_key) || !p.contains(ace_key))
+                continue;
+            const json& l = p[lane_key];
+            std::string line = state + " " + l["status"].get<std::string>() +
+                               (l["prep"].get<bool>() ? " prep" : "") +
+                               (l["load"].get<bool>() ? " load" : "") + " [" +
+                               p[ace_key]["ace_action"].get<std::string>() + "]";
+            if (seen.empty() || seen.back() != line)
+                seen.push_back(line);
+        }
+        return seen;
+    };
+
+    CHECK(replay("LANE_UNLOAD LANE=lane4") == std::vector<std::string>{
+                                                  "Ejecting Ejecting prep load []",
+                                                  "Ejecting Ejecting prep load [rollback(slot 3)]",
+                                                  "Ejecting Ejecting prep load []",
+                                                  "Idle None prep []",
+                                                  "Idle None []",
+                                              });
+    CHECK(replay("_MOCK_LANE_STAGE LANE=lane4") == std::vector<std::string>{
+                                                       "Idle None []",
+                                                       "Idle Loaded prep []",
+                                                       "Idle Loaded prep [feeding(slot 3)]",
+                                                       "Idle Loaded prep []",
+                                                       "Idle Loaded prep load []",
+                                                   });
 }
 
 TEST_CASE("IFS mock: the stock AD5X is native Z-Mod's four-port IFS, port 1 in the head",

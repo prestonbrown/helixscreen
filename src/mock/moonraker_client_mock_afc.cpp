@@ -718,8 +718,9 @@ void MoonrakerClientMock::Impl::afc_lane_replay(const std::string& kind, int lan
     std::vector<helix::SharedCallback<void()>> steps;
     helix::SharedCallback<void()> done;
     if (kind == "stage") {
-        // The lane reads empty first, so the prep sensor rises as a real insertion's does;
-        // the ACE or the lane motor then feeds it to the hub inlet, where the load sensor trips.
+        // As a V0's ACE 2 published it: the lane empty; the spool pushed in trips the prep
+        // sensor (an ACE lane already reads Loaded, a lane motor's None) with the ACE at rest;
+        // the ACE feeds it; the ACE stops a beat before the load sensor at the hub inlet reads.
         publish([this, lane, lane_at] {
             AfcLane& l = lane_at();
             l.present = false;
@@ -728,23 +729,20 @@ void MoonrakerClientMock::Impl::afc_lane_replay(const std::string& kind, int lan
             if (afc_loaded_ == lane)
                 afc_loaded_ = -1;
         });
-        steps.push_back([publish, this, lane, lane_at] {
-            publish([this, lane, lane_at] {
-                lane_at().present = true;
-                set_afc_ace_action_locked(lane, "feeding");
-            });
+        steps.push_back([publish, lane_at] { publish([lane_at] { lane_at().present = true; }); });
+        steps.push_back([publish, this, lane] {
+            publish([this, lane] { set_afc_ace_action_locked(lane, "feeding"); });
         });
         for (int i = 1; i < kBusySteps; ++i)
             steps.push_back([] {});
-        done = [publish, this, lane, lane_at] {
-            publish([this, lane, lane_at] {
-                set_afc_ace_action_locked(lane, "");
-                lane_at().staged = true;
-            });
-        };
+        steps.push_back([publish, this, lane] {
+            publish([this, lane] { set_afc_ace_action_locked(lane, ""); });
+        });
+        done = [publish, lane_at] { publish([lane_at] { lane_at().staged = true; }); };
     } else if (kind == "eject") {
-        // AFC marks the lane Ejecting, the ACE or the lane motor winds it back, and the lane
-        // clears its sensors.
+        // As a V0's ACE 2 published it: AFC Ejecting with the lane's sensors as they were; the
+        // ACE rewinds; it stops; AFC goes Idle with the lane None and its prep sensor still
+        // up; then the prep sensor clears.
         publish([this, lane_at] {
             afc_state_ = "Ejecting";
             lane_at().status_word = "Ejecting";
@@ -754,9 +752,11 @@ void MoonrakerClientMock::Impl::afc_lane_replay(const std::string& kind, int lan
         });
         for (int i = 1; i < kBusySteps; ++i)
             steps.push_back([] {});
-        steps.push_back([publish, this, lane, lane_at] {
-            publish([this, lane, lane_at] {
-                set_afc_ace_action_locked(lane, "");
+        steps.push_back([publish, this, lane] {
+            publish([this, lane] { set_afc_ace_action_locked(lane, ""); });
+        });
+        steps.push_back([publish, this, lane_at] {
+            publish([this, lane_at] {
                 afc_state_ = "Idle";
                 lane_at().status_word = "None";
                 lane_at().staged = false;
