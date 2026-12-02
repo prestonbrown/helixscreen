@@ -6136,6 +6136,13 @@ bool spool_record_moved(const SlotInfo& before, const SlotInfo& after) {
            after.brand != before.brand || after.spool_name != before.spool_name;
 }
 
+/// The filament name SET_FILAMENT_INFO gives AFC for @p info: the catalog
+/// product the edit picked, else the lane's own filament name. AFC reports it
+/// back as the lane's filament_name.
+const std::string& afc_filament_name(const SlotInfo& info) {
+    return info.product_name.empty() ? info.spool_name : info.product_name;
+}
+
 /// The weight SET_WEIGHT stores for @p grams: whole grams, a half to even.
 float set_weight_grams(float grams) {
     return std::nearbyint(grams);
@@ -6220,7 +6227,8 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
         const bool info_sendable =
             unlinked && has_filament_info_command_ &&
             (info.brand.empty() || IMoonrakerAPI::is_safe_text_param(info.brand)) &&
-            (info.spool_name.empty() || IMoonrakerAPI::is_safe_text_param(info.spool_name));
+            (afc_filament_name(info).empty() ||
+             IMoonrakerAPI::is_safe_text_param(afc_filament_name(info)));
         // A vendor or name still in HelixScreen's record has never reached AFC, so
         // it goes out once, edited or not, before the record lets go of it.
         const auto prior_record = overrides_.find(slot_index);
@@ -6228,8 +6236,8 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
             prior_record != overrides_.end() &&
             (!prior_record->second.brand.empty() || !prior_record->second.spool_name.empty());
         const bool info_changed = info.brand != before.brand ||
-                                  info.spool_name != before.spool_name || record_holds_info ||
-                                  unlinking;
+                                  afc_filament_name(info) != afc_filament_name(before) ||
+                                  record_holds_info || unlinking;
 
         // Record the user's identity in the override store as well. AFC cannot
         // hold total_weight / color name / filament+vendor ids at all, nor a
@@ -6353,7 +6361,7 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
                     return v.empty() ? std::string() : IMoonrakerAPI::quoted_gcode_param_value(v);
                 };
                 execute_gcode(fmt::format("SET_FILAMENT_INFO LANE={} VENDOR={} NAME={}", lane_name,
-                                          quoted(info.brand), quoted(info.spool_name)));
+                                          quoted(info.brand), quoted(afc_filament_name(info))));
             }
 
             // Tool mapping (lane → tool number) via SET_MAP.
