@@ -80,7 +80,7 @@ void add_sdl_update_times([[maybe_unused]] Run& r, [[maybe_unused]] lv_display_t
 #endif
 }
 
-Run& run() {
+Run& current_run() {
     static Run r;
     return r;
 }
@@ -92,7 +92,7 @@ void begin_window(Run& r) {
 }
 
 void on_display_event(lv_event_t* e) {
-    Run& r = run();
+    Run& r = current_run();
     const uint64_t now = read_steady_clock_ns();
     switch (lv_event_get_code(e)) {
     case LV_EVENT_REFR_START:
@@ -159,7 +159,7 @@ bool saver_phase_timing_enabled() {
 }
 
 void saver_phase_add(SaverPhase phase, uint64_t ns) {
-    run().totals.add(phase, ns);
+    current_run().totals.add(phase, ns);
 }
 
 void saver_phase_timing_start(lv_display_t* display) {
@@ -167,7 +167,7 @@ void saver_phase_timing_start(lv_display_t* display) {
         return;
     }
     saver_phase_timing_stop();
-    Run& r = run();
+    Run& r = current_run();
     r.display = display;
     for (const lv_event_code_t code :
          {LV_EVENT_REFR_START, LV_EVENT_REFR_READY, LV_EVENT_RENDER_START, LV_EVENT_RENDER_READY,
@@ -181,7 +181,7 @@ void saver_phase_frame_done() {
     if (!saver_phase_timing_enabled()) {
         return;
     }
-    Run& r = run();
+    Run& r = current_run();
     r.totals.end_frame();
     if (!r.totals.due()) {
         return;
@@ -193,7 +193,7 @@ void saver_phase_frame_done() {
 }
 
 void saver_phase_timing_stop() {
-    Run& r = run();
+    Run& r = current_run();
     if (r.display != nullptr) {
         lv_display_remove_event_cb_with_user_data(r.display, on_display_event, &r);
         r.display = nullptr;
