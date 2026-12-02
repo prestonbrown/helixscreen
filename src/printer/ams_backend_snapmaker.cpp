@@ -574,7 +574,7 @@ PathSegment AmsBackendSnapmaker::slot_segment_locked(int i) const {
     // filament_loaded for the picked tool, so the aggregate and per-slot paths
     // agree. The switch alone cannot say "loaded" (it still reads filament
     // after an unload), which is why parked stays distinct from the latch.
-    if (loaded_at_toolhead_[i] || parked_in_toolhead_locked(i))
+    if (head_loaded_locked(i) || parked_in_toolhead_locked(i))
         return PathSegment::NOZZLE;
 
     // The feeder's port sensor is the lane's entry sensor: filament it alone
@@ -892,7 +892,15 @@ bool AmsBackendSnapmaker::can_unload_from_toolhead(int slot_index) const {
         return false;
     }
     // Loaded to the nozzle: the channel_state latch. See the header note.
-    return loaded_at_toolhead_[slot_index];
+    return head_loaded_locked(slot_index);
+}
+
+bool AmsBackendSnapmaker::channel_loading_locked(int head) const {
+    if (head < 0 || head >= kNumTools) {
+        return false;
+    }
+    const std::string& state = channel_snapshots_[static_cast<size_t>(head)].state;
+    return helix::snapmaker::channel_state_in_progress(state) && state.rfind("load_", 0) == 0;
 }
 
 bool AmsBackendSnapmaker::slot_has_filament_at_toolhead(int slot_index) const {
@@ -901,7 +909,7 @@ bool AmsBackendSnapmaker::slot_has_filament_at_toolhead(int slot_index) const {
         return false;
     }
     // channel_state latch, NOT the toolhead switch; see the header note.
-    return loaded_at_toolhead_[slot_index];
+    return head_loaded_locked(slot_index);
 }
 
 std::optional<bool> AmsBackendSnapmaker::head_has_filament(int head) const {
@@ -2597,14 +2605,13 @@ void AmsBackendSnapmaker::derive_active_tool_loaded_locked(FrameEffects& fx) {
     if (system_info_.current_tool >= 0 && system_info_.current_tool < kNumTools) {
         const int t = system_info_.current_tool;
         const bool switch_known = toolhead_switch_reported_[t];
-        const bool in_toolhead =
-            switch_known ? sensor_filament_present_[t] : loaded_at_toolhead_[t];
+        const bool in_toolhead = switch_known ? sensor_filament_present_[t] : head_loaded_locked(t);
         if (system_info_.filament_loaded != in_toolhead) {
             system_info_.filament_loaded = in_toolhead;
             fx.changed = true;
         }
         const bool at_nozzle =
-            loaded_at_toolhead_[t] && (!switch_known || sensor_filament_present_[t]);
+            head_loaded_locked(t) && (!switch_known || sensor_filament_present_[t]);
         auto* slot = system_info_.units[0].get_slot(t);
         if (slot && at_nozzle && slot->status == SlotStatus::AVAILABLE) {
             slot->status = SlotStatus::LOADED;
@@ -2711,7 +2718,7 @@ void AmsBackendSnapmaker::converge_lanes_locked(FrameEffects& fx) {
         // yet", not "no filament".
         if (feed_presence_seen_[i]) {
             helix::ams::Observation sensed(helix::ams::ObservationSource::Sensed);
-            sensed.present = port_sensor_filament_present_[i] || loaded_at_toolhead_[i];
+            sensed.present = port_sensor_filament_present_[i] || head_loaded_locked(i);
             helix::ams::ingest(lane_id(i), sensed);
         }
 
@@ -3567,7 +3574,7 @@ std::vector<std::pair<int, std::string>> AmsBackendSnapmaker::record_restores_lo
         // in since is one nobody has named.
         const bool spool_in_lane =
             (feed_presence_seen_[idx] && port_sensor_filament_present_[idx]) ||
-            loaded_at_toolhead_[idx];
+            head_loaded_locked(head);
         if (!spool_in_lane ||
             helix::snapmaker::channel_state_in_progress(channel_snapshots_[idx].state)) {
             continue;

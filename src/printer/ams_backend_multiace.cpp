@@ -148,6 +148,10 @@ void AmsBackendMultiAce::apply_extension_locked(const nlohmann::json& status, bo
     if (d.head_manual) {
         head_manual_ = *d.head_manual;
     }
+    if (d.head_loading) {
+        head_loading_ = *d.head_loading;
+        head_loading_reported_ = true;
+    }
     std::vector<int> load_failed_heads;
     if (d.head_source) {
         for (int h = 0; h < kHeads; ++h) {
@@ -193,8 +197,8 @@ void AmsBackendMultiAce::apply_extension_locked(const nlohmann::json& status, bo
         }
     }
 
-    if (d.api_version || d.mode || d.head_ace || d.head_feeder || d.head_manual || d.head_source ||
-        d.aces) {
+    if (d.api_version || d.mode || d.head_ace || d.head_feeder || d.head_manual || d.head_loading ||
+        d.head_source || d.aces) {
         rebuild_units_locked();
         changed = true;
     }
@@ -301,8 +305,8 @@ void AmsBackendMultiAce::rebuild_units_locked() {
                     slot.mapped_tool = *head;
                     slot.extruder_name = helix::extruder_name_for_tool(*head);
                     // head_source names the bay as soon as a load starts; the
-                    // bay is loaded once its own load finished: the head's
-                    // latch is set and this bay set it.
+                    // bay is loaded once its own load finished: the head is
+                    // loaded and this bay loaded it.
                     if (routed && slot.status != SlotStatus::EMPTY && head_loaded_locked(*head) &&
                         latched_bay_[static_cast<size_t>(*head)] == here) {
                         slot.status = SlotStatus::LOADED;
@@ -408,6 +412,33 @@ void AmsBackendMultiAce::finish_extension_locked(bool& changed) {
 
 bool AmsBackendMultiAce::head_is_upstream_fed_locked(int head) const {
     return ace_fed_locked(head);
+}
+
+std::optional<bool> AmsBackendMultiAce::head_loaded_override_locked(int head) const {
+    if (head < 0 || head >= kHeads || !active_locked()) {
+        return std::nullopt;
+    }
+    const auto h = static_cast<size_t>(head);
+    // head_loading covers feeder heads too, and a side-feeder load reaches
+    // load_finish a frame before the engine finishes it.
+    if (head_loading_reported_ && head_loading_[h]) {
+        return false;
+    }
+    // head_source is written at a load's start and survives a Klipper
+    // restart, which resets the channel to wait_insert: once no load runs,
+    // the route is the engine's word that the head holds that bay's filament.
+    // An engine without head_loading says nothing about the load, so the
+    // route counts only with the toolhead switch reading filament and no load
+    // step on the channel (the switch trips while a load is still feeding).
+    if (ace_fed_locked(head) && routed_bay_locked(head)) {
+        if (head_loading_reported_) {
+            return true;
+        }
+        if (toolhead_switch_reads_filament_locked(head) && !channel_loading_locked(head)) {
+            return true;
+        }
+    }
+    return std::nullopt;
 }
 
 bool AmsBackendMultiAce::resume_may_refeed_locked(int head) const {

@@ -109,6 +109,9 @@ struct StatusDelta {
     std::optional<Mode> mode;
     std::optional<std::array<int, kHeadCount>> head_ace;
     std::optional<std::array<bool, kHeadCount>> head_feeder, head_manual;
+    /// From multiACE 1.99: true while a load into that head runs, feeder heads
+    /// included. Absent on older engines.
+    std::optional<std::array<bool, kHeadCount>> head_loading;
     /// nullopt entry: that head is unloaded.
     std::optional<std::array<std::optional<HeadSource>, kHeadCount>> head_source;
     std::optional<std::vector<int>> ace_heads;

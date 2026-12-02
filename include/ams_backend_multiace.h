@@ -144,8 +144,14 @@ class AmsBackendMultiAce : public AmsBackendSnapmaker,
     [[nodiscard]] bool preload_finish_ends_unload_locked(int head) const override;
     /// While the engine is active, Resume never sends the stock AUTO_FEEDING load.
     [[nodiscard]] bool resume_may_refeed_locked(int head) const override;
+    /// The engine's own account of a head while its contract is in force: a
+    /// head whose load is running (head_loading) is not loaded yet, and an
+    /// ACE-fed head routed by head_source is loaded once no load runs on it,
+    /// or, on an engine that predates head_loading, while its toolhead switch
+    /// reads filament. Anything else keeps the U1's channel_state latch.
+    [[nodiscard]] std::optional<bool> head_loaded_override_locked(int head) const override;
     void apply_extension_locked(const nlohmann::json& status, bool& changed) override;
-    /// Rebuilds the units when a head's load latch moved since they were
+    /// Rebuilds the units when a head's loaded state moved since they were
     /// built: a routed bay reads LOADED only once its head's load finished.
     void finish_extension_locked(bool& changed) override;
 
@@ -225,6 +231,9 @@ class AmsBackendMultiAce : public AmsBackendSnapmaker,
     std::array<int, kHeads> head_ace_{0, 1, 2, 3};
     std::array<bool, kHeads> head_feeder_{};
     std::array<bool, kHeads> head_manual_{};
+    std::array<bool, kHeads> head_loading_{};
+    /// The engine has reported head_loading (multiACE 1.99 and later).
+    bool head_loading_reported_ = false;
     std::array<std::optional<multiace::HeadSource>, kHeads> head_source_{};
     std::vector<multiace::Unit> units_;
     bool swap_in_progress_ = false;
