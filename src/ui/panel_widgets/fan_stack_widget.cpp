@@ -99,6 +99,10 @@ FanStackWidget::FanStackWidget(const std::string& instance_id, PrinterState& pri
     subjects_.publish(has_aux.c_str(), &has_aux_subject_);
     attr_storage_.insert(attr_storage_.end(), {"has_aux_subject", has_aux});
     shape_.publish(subjects_, instance_id_ + "_shape", attr_storage_, false);
+    value_flow_subject_.init_int(0);
+    const std::string value_flow = instance_id_ + "_value_flow";
+    subjects_.publish(value_flow.c_str(), &value_flow_subject_);
+    attr_storage_.insert(attr_storage_.end(), {"value_flow_subject", value_flow});
     for (const auto& a : attr_storage_) {
         attrs_.push_back(a.c_str());
     }
@@ -310,6 +314,12 @@ void FanStackWidget::on_size_changed(int colspan, int rowspan, int width_px, int
     StackLayout layout = classify_stack_layout(colspan, rowspan, box_px, height_px, visible_rows,
                                                stacked_row, row_gap_px, ColumnWidths{});
 
+    // A glyph more than twice the percentage's height reads as a pictogram,
+    // not a fan with a speed. 24px is the floor and always suits.
+    auto glyph_suits = [](const lv_font_t* icon, const lv_font_t* speed_font) {
+        return icon == &mdi_icons_24 || icon->line_height <= 2 * speed_font->line_height;
+    };
+
     const lv_font_t* name_font = theme_manager_get_font(kFontColumnName);
     const lv_font_t* column_speed_font = nullptr;
     const lv_font_t* column_icon = &mdi_icons_24;
@@ -319,9 +329,7 @@ void FanStackWidget::on_size_changed(int colspan, int rowspan, int width_px, int
             if (!speed_font)
                 continue;
             for (lv_font_t* icon : {&mdi_icons_32, &mdi_icons_24}) {
-                // A glyph more than twice the percentage's height reads as a
-                // pictogram, not a fan with a speed.
-                if (icon->line_height > 2 * speed_font->line_height && icon != &mdi_icons_24)
+                if (!glyph_suits(icon, speed_font))
                     continue;
                 const StackedRowMetrics row{static_cast<int>(icon->line_height),
                                             static_cast<int>(speed_font->line_height), icon_gap_px,
@@ -352,11 +360,59 @@ void FanStackWidget::on_size_changed(int colspan, int rowspan, int width_px, int
                 break;
         }
     }
+
+    // Taller than a cell but not wide enough for columns: one fan per line
+    // down the box, its glyph beside the large percentage and the one-word
+    // name under the percentage. The same speed fonts and glyphs as the
+    // columns, largest first; the name has to fit at its word length.
+    const lv_font_t* rows_speed_font = nullptr;
+    const lv_font_t* rows_icon = &mdi_icons_24;
+    if (layout.shape != StackShape::Columns && name_font) {
+        int widest_word = 0;
+        for (int i = 0; i < visible_rows; i++)
+            widest_word = std::max(widest_word, measure_text_px(visible_words[i], name_font));
+        for (const char* token : kFontColumnSpeed) {
+            const lv_font_t* speed_font = theme_manager_get_font(token);
+            if (!speed_font)
+                continue;
+            for (lv_font_t* icon : {&mdi_icons_32, &mdi_icons_24}) {
+                if (!glyph_suits(icon, speed_font))
+                    continue;
+                const int icon_px = static_cast<int>(icon->line_height);
+                // Beside the glyph: the percentage over the name.
+                const StackedRowMetrics row{icon_px,
+                                            static_cast<int>(speed_font->line_height) +
+                                                icon_gap_px +
+                                                static_cast<int>(name_font->line_height),
+                                            icon_gap_px};
+                ColumnWidths cols;
+                cols.beside_plain_px =
+                    icon_px + row_gap_px +
+                    std::max(measure_text_px(kWidestSpeedText, speed_font), widest_word);
+                cols.margin_px = static_cast<int>(theme_manager_get_spacing("space_xs"));
+                if (const auto rows = classify_rows(rowspan, box_px, height_px, visible_rows, row,
+                                                    row_gap_px, cols)) {
+                    layout = *rows;
+                    rows_speed_font = speed_font;
+                    rows_icon = icon;
+                    break;
+                }
+            }
+            if (rows_speed_font)
+                break;
+        }
+    }
+
     const bool columns = layout.shape == StackShape::Columns;
-    const bool icon_above = layout.shape != StackShape::Beside;
+    const bool rows_big = layout.shape == StackShape::Rows;
+    // The name and speed on a line of their own under the glyph.
+    const bool icon_above =
+        layout.shape == StackShape::IconAbove || layout.shape == StackShape::Columns;
 
     const char* font_token = icon_above ? kFontStacked : (bigger ? "font_small" : "font_xs");
-    const lv_font_t* text_font = columns ? column_speed_font : theme_manager_get_font(font_token);
+    const lv_font_t* text_font = columns    ? column_speed_font
+                                 : rows_big ? rows_speed_font
+                                            : theme_manager_get_font(font_token);
     if (!text_font)
         return;
 
@@ -364,8 +420,10 @@ void FanStackWidget::on_size_changed(int colspan, int rowspan, int width_px, int
     // rows, and in columns the largest glyph (32px or 24px) that suits the
     // speed font. The spin pivot is LV_PCT(50) (set_icon_pivot), so it stays
     // centered at any glyph size.
-    const lv_font_t* icon_font =
-        columns ? column_icon : ((bigger || icon_above) ? &mdi_icons_24 : &mdi_icons_16);
+    const lv_font_t* icon_font = columns ? column_icon
+                                 : rows_big
+                                     ? rows_icon
+                                     : ((bigger || icon_above) ? &mdi_icons_24 : &mdi_icons_16);
 
     for (lv_obj_t* label : {part_label_.get(), hotend_label_.get(), aux_label_.get()}) {
         if (label)
@@ -421,11 +479,12 @@ void FanStackWidget::on_size_changed(int colspan, int rowspan, int width_px, int
     // own: a column reading "Part / Hotend / C" looks like a rendering fault
     // rather than a deliberate abbreviation. The longest form every VISIBLE
     // row can carry wins - a hidden aux fan must not hold the other two down.
+    //
+    // Every width below is the granted box (box_px): the laid-out content width
+    // still holds the previous size while a resize is being decided.
     NameForm stacked_form = NameForm::Letter;
     if (icon_above) {
-        int content_w = lv_obj_get_content_width(widget_obj_);
-        if (content_w <= 0)
-            content_w = width_px;
+        const int content_w = box_px;
         // Side by side, each fan has its share of the width to itself, and its
         // name its own line under the speed.
         const int column_w =
@@ -458,10 +517,8 @@ void FanStackWidget::on_size_changed(int colspan, int rowspan, int width_px, int
     // the font it is drawn in and in whatever language is showing. The longest
     // form every visible row can carry wins, as in the stacked rows.
     NameForm beside_form = NameForm::Letter;
-    if (!icon_above && bigger) {
-        int content_w = lv_obj_get_content_width(widget_obj_);
-        if (content_w <= 0)
-            content_w = width_px;
+    if (!icon_above && !rows_big && bigger) {
+        const int content_w = box_px;
         // Two gaps on the row: glyph to the name+speed pair, and name to speed.
         const int avail_px = content_w - static_cast<int>(icon_font->line_height) -
                              measure_text_px(kWidestSpeedText, text_font) - 2 * row_gap_px;
@@ -482,18 +539,38 @@ void FanStackWidget::on_size_changed(int colspan, int rowspan, int width_px, int
         }
     }
 
+    // Rows: the name has the width beside the glyph to itself, on its own line
+    // under the percentage. The decision already measured the word form there.
+    NameForm rows_form = NameForm::Short;
+    if (rows_big) {
+        const int avail_px = box_px - static_cast<int>(icon_font->line_height) - row_gap_px;
+        bool fits = true;
+        for (const auto& m : name_map) {
+            lv_obj_t* row = lv_obj_find_by_name(widget_obj_, m.row_name);
+            if (row && !lv_obj_is_hidden(row) &&
+                measure_text_px(name_text(m, NameForm::Resolved), name_font) > avail_px) {
+                fits = false;
+                break;
+            }
+        }
+        if (fits)
+            rows_form = NameForm::Resolved;
+    }
+
+    const NameForm name_form = rows_big ? rows_form : (icon_above ? stacked_form : beside_form);
     for (const auto& m : name_map) {
         lv_obj_t* lbl = lv_obj_find_by_name(widget_obj_, m.obj_name);
         if (!lbl)
             continue;
-        lv_obj_set_style_text_font(lbl, columns ? name_font : text_font, 0);
+        lv_obj_set_style_text_font(lbl, (columns || rows_big) ? name_font : text_font, 0);
 
-        lv_subject_set_string(m.text, name_text(m, icon_above ? stacked_form : beside_form));
+        lv_subject_set_string(m.text, name_text(m, name_form));
     }
 
     // The component binds the widget's and each row's flow, and the equal
     // column share, to these.
     shape_.apply(layout);
+    lv_subject_set_int(&value_flow_subject_, columns ? 1 : (rows_big ? 2 : 0));
 
     if (icon_above) {
         // Stacked: the glyph and the name+speed pair are both centred under
@@ -517,7 +594,7 @@ void FanStackWidget::on_size_changed(int colspan, int rowspan, int width_px, int
             }
         }
     } else {
-        // Beside, both tiers: line the rows up on one shared left edge.
+        // Beside and Rows: line the rows up on one shared left edge.
         // Per-row centering puts no two icons at the same x once rows hold
         // different-width text ("0%" vs "100%", "P" vs "Hotend"), so level
         // all three rows to the widest line and let the flex-column parent's
@@ -529,6 +606,9 @@ void FanStackWidget::on_size_changed(int colspan, int rowspan, int width_px, int
         // its row and clip - and right-align the number inside that box, so
         // every row ends at the same right edge and the leveled block reads
         // as justified across the widest line's width rather than left-packed.
+        //
+        // In Rows the percentage and the name under it both start at the
+        // glyph's right, so the speed box reads from the left.
         for (lv_obj_t* label : {part_label_.get(), hotend_label_.get(), aux_label_.get()}) {
             if (!label)
                 continue;
@@ -537,7 +617,8 @@ void FanStackWidget::on_size_changed(int colspan, int rowspan, int width_px, int
                              lv_obj_get_style_text_letter_space(label, LV_PART_MAIN), 0,
                              LV_COORD_MAX, LV_TEXT_FLAG_NONE);
             lv_obj_set_style_min_width(label, worst.x, 0);
-            lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_RIGHT, 0);
+            lv_obj_set_style_text_align(label, rows_big ? LV_TEXT_ALIGN_LEFT : LV_TEXT_ALIGN_RIGHT,
+                                        0);
         }
 
         // Level the name column the same way: per-row names differ in
@@ -552,9 +633,10 @@ void FanStackWidget::on_size_changed(int colspan, int rowspan, int width_px, int
         // on the xtensa ESP32 toolchain int32_t (int32_t) is long - a
         // plain int makes the max() template deduction fail there while
         // compiling clean on desktop builds.
+        // Rows draw the name on its own line, so it needs no shared box.
         int32_t name_w = 0;
         for (lv_obj_t* lbl : name_labels) {
-            const char* text = lbl ? lv_label_get_text(lbl) : nullptr;
+            const char* text = (lbl && !rows_big) ? lv_label_get_text(lbl) : nullptr;
             if (!text)
                 continue;
             lv_point_t sz = {0, 0};
@@ -601,7 +683,8 @@ void FanStackWidget::on_size_changed(int colspan, int rowspan, int width_px, int
     spdlog::debug("[FanStackWidget] on_size_changed {}x{} {}x{}px visible_rows={} -> font {} "
                   "layout {}",
                   colspan, rowspan, width_px, height_px, visible_rows, font_token,
-                  columns ? "columns" : (icon_above ? "icon-above" : "icon-beside"));
+                  columns ? "columns"
+                          : (rows_big ? "rows" : (icon_above ? "icon-above" : "icon-beside")));
 }
 
 void FanStackWidget::bind_fans() {
