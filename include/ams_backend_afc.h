@@ -346,7 +346,7 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         // AFC heats the extruder itself from default_material_temps.
         t.supports_auto_heat_on_load = true;
         // TOOL_UNLOAD heats the extruder itself: AFC narrates the unload as
-        // heat, cut, tip, retract, hub cut (toolchange_phase_template() in ams_backend_afc.cpp).
+        // heat, cut, tip, retract (toolchange_phase_template() in ams_backend_afc.cpp).
         t.supports_auto_heat_on_unload = true;
         // AFC uses SET_SPOOL_ID gcode for persistence
         // AFC publishes a lane spool_id in its status
@@ -1884,8 +1884,8 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         bool form_tip = false;
     };
     std::optional<TipConfig> tip_config_;
-    /// The cut and tip steps TOOL_UNLOAD runs: tool_cut and form_tip from AFC.cfg, and a hub cut
-    /// from either AFC.cfg or a hub's own status. Must be called with mutex_ held.
+    /// The toolhead cut and tip forming TOOL_UNLOAD runs, from AFC.cfg; both off until it loads.
+    /// Must be called with mutex_ held.
     [[nodiscard]] TipConfig unload_tip_steps_locked() const;
     /// The [AFC] flags that decide which toolhead service macros a load runs
     /// (do_poop_kick_wipe). Unset until AFC.cfg has loaded (all steps show); once loaded, a key it

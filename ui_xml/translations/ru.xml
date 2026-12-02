@@ -1415,7 +1415,6 @@
   <translation tag="Cut" ru="Вырезать"/>
   <translation tag="Cut &amp; retract" ru="Обрезка и ретракция"/>
   <translation tag="Cut Distance" ru="Расстояние реза"/>
-  <translation tag="Cut at hub" ru="Обрезка у хаба"/>
   <translation tag="Cut filament" ru="Обрезать филамент"/>
   <translation tag="Cut off the pulled tip and push the filament back into the extruder until it stops, then tap Extrude." ru="Отрежьте вытянутый кончик и вставьте филамент обратно в экструдер до упора, затем нажмите «Экструзия»."/>
   <translation tag="Cut position saved: {}" ru="Позиция реза сохранена: {}"/>

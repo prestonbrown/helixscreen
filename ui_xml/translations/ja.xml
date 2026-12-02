@@ -1370,7 +1370,6 @@
   <translation tag="Cut" ja="切り取り"/>
   <translation tag="Cut &amp; retract" ja="切断して引き戻し"/>
   <translation tag="Cut Distance" ja="カット距離"/>
-  <translation tag="Cut at hub" ja="ハブでカット"/>
   <translation tag="Cut filament" ja="フィラメントを切断"/>
   <translation tag="Cut off the pulled tip and push the filament back into the extruder until it stops, then tap Extrude." ja="引き抜いた先端を切り落とし、フィラメントを止まるまでエクストルーダーに戻してから「押し出し」をタップしてください。"/>
   <translation tag="Cut position saved: {}" ja="切断位置を保存しました: {}"/>

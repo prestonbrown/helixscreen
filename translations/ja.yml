@@ -1469,7 +1469,6 @@ translations:
   Customize your home screen: ホーム画面をカスタマイズ
   Cut & retract: '切断して引き戻し'
   Cut Distance: 'カット距離'
-  Cut at hub: 'ハブでカット'
   Cut filament: フィラメントを切断
   Cut off the pulled tip and push the filament back into the extruder until it stops, then tap Extrude.: "引き抜いた先端を切り落とし、フィラメントを止まるまでエクストルーダーに戻してから「押し出し」をタップしてください。"
   'Cut position saved: {}': '切断位置を保存しました: {}'

@@ -513,15 +513,15 @@ only as exactly two whitespace-separated tokens, and the load-complete line need
 (`tool_cut_cmd`, then the park) and then tip forming (the park, then `AFC_form_tip`), each when its
 flag is on, both together when both are. It then retracts out of the toolhead and back to the hub,
 clears the hub, and only then cuts at the hub (`AFC_hub.hub_cut()`, or the hub's `cut_cmd`) when
-the hub's `cut` is on. The lane line lights the first of those steps that runs. Tip forming ends on
+the hub's `cut` is on. The lane line lights the first toolhead step that runs. Tip forming ends on
 its own `Done`, which moves the bar to the retract.
 
 **Two cut ends AFC does not narrate.** `AFC_CUT` prints nothing when the cut finishes, and the
 retract after it narrates nothing, so with `tool_cut` on and `form_tip` off the bar holds Cut tip
-until `Lane laneN unload done`. `hub_cut()` prints nothing at all, so Cut at hub is never lit: the
-unload's end line comes after it and lands on the retract, and a swap's `Loading laneN` passes it.
-Both would need a console line upstream: a `logger.info` in AFC.py `unload_sequence()` before the
-toolhead retract (after `do_tool_cut_tip_form()`), and one before the hub cut.
+until `Lane laneN unload done`. `hub_cut()` prints nothing at all, so the hub cut has no step: one
+could never light. Both would need a console line upstream: a `logger.info` in AFC.py
+`unload_sequence()` before the toolhead retract (after `do_tool_cut_tip_form()`), and one inside
+`if cur_hub.cut:` before the cut command, which would let a hub cut step follow the retract.
 
 **The lane is named before the heat wait.** `TOOL_LOAD` and `TOOL_UNLOAD` print `Loading laneN` /
 `Unloading laneN` first and only then heat, so on a cold nozzle the bar would sit on Feed (or Unload)
@@ -697,13 +697,12 @@ begins. A needle is still only as useful as the template it feeds:
 
 | Operation | Phase ids, in order (opt = optional: stays Pending when never narrated) |
 |---|---|
-| `LOAD_SWAP` (toolchange) | `heat`, `cut` (opt), `form_tip` (opt), `unload`, `hub_cut` (opt), `feed`, `poop` (opt), `brush` (opt), `kick` (opt), `load` |
+| `LOAD_SWAP` (toolchange) | `heat`, `cut` (opt), `form_tip` (opt), `unload`, `feed`, `poop` (opt), `brush` (opt), `kick` (opt), `load` |
 | `LOAD_FRESH` | `heat`, `feed`, `poop` (opt), `brush` (opt), `kick` (opt), `load` |
-| `UNLOAD` | `heat`, `cut` (opt), `form_tip` (opt), `unload`, `hub_cut` (opt) |
+| `UNLOAD` | `heat`, `cut` (opt), `form_tip` (opt), `unload` |
 
 `poop`, `brush` and `kick` follow AFC.cfg's `[AFC]` `poop`, `wipe` and `kick` flags (AFC runs each macro only
-when its flag is on), the way `cut` follows `tool_cut`, `form_tip` follows `form_tip`, and `hub_cut` follows a
-hub's `cut` (from AFC.cfg or the hub's own status): a flag that is off drops its
+when its flag is on), the way `cut` follows `tool_cut` and `form_tip` follows `form_tip`: a flag that is off drops its
 step, a key AFC.cfg omits counts as off (AFC's default), and until AFC.cfg has loaded the steps show.
 
 There is no `park` and no `clean` distinct from `brush` — AFC has exactly one purge macro and one

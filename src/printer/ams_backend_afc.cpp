@@ -1170,8 +1170,9 @@ AmsBackendAfc::toolchange_phase_template(StepOperationType op) const {
     //
     // The unload's cut and tip steps follow AFC's unload_sequence(): do_tool_cut_tip_form() runs
     // the toolhead cut (tool_cut) and then tip forming (form_tip), each when its flag is on, both
-    // before the retract out of the toolhead. A hub cut runs after the retract, once the hub has
-    // cleared. No step shows for a flag that is off or not yet known.
+    // before the retract out of the toolhead. No step shows for a flag that is off or not yet
+    // known. A hub cut, after the retract, has no step: AFC narrates nothing for it, so it could
+    // never light.
     // The purge, brush and kick steps follow the [AFC] poop, wipe and kick flags the same way:
     // AFC runs each macro only when its flag is on. Until AFC.cfg has loaded all three show.
     TipConfig tip;
@@ -1206,10 +1207,7 @@ AmsBackendAfc::toolchange_phase_template(StepOperationType op) const {
             before.push_back({"cut", "Cut tip", true});
         if (tip.form_tip)
             before.push_back({"form_tip", "Form tip", true});
-        auto at = phases.insert(unload, before.begin(), before.end()) +
-                  static_cast<std::ptrdiff_t>(before.size());
-        if (tip.hub_cut)
-            phases.insert(at + 1, {"hub_cut", "Cut at hub", true});
+        phases.insert(unload, before.begin(), before.end());
         return phases;
     };
     switch (op) {
@@ -6936,10 +6934,7 @@ void AmsBackendAfc::update_tip_method_from_config() {
 }
 
 AmsBackendAfc::TipConfig AmsBackendAfc::unload_tip_steps_locked() const {
-    TipConfig steps = tip_config_.value_or(TipConfig{});
-    steps.hub_cut = steps.hub_cut || std::any_of(hub_cut_.begin(), hub_cut_.end(),
-                                                 [](const auto& kv) { return kv.second; });
-    return steps;
+    return tip_config_.value_or(TipConfig{});
 }
 
 void AmsBackendAfc::refresh_tip_method_locked() {

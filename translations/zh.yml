@@ -1469,7 +1469,6 @@ translations:
   Customize your home screen: 自定义主屏幕
   Cut & retract: '切断并回抽'
   Cut Distance: '切割距离'
-  Cut at hub: '在集线器处切断'
   Cut filament: 切断耗材
   Cut off the pulled tip and push the filament back into the extruder until it stops, then tap Extrude.: "剪掉拉出的尖端，将耗材重新推入挤出机直到推不动为止，然后点击“挤出”。"
   'Cut position saved: {}': '切割位置已保存: {}'

@@ -1437,23 +1437,22 @@ TEST_CASE("AFC unload steps follow the cuts and tip forming AFC runs",
         CHECK(helper.match_bare_narration_phase("Unloading lane1") ==
               std::optional<std::string>("cut"));
     }
-    SECTION("a hub cut from AFC.cfg: after the retract") {
+    // AFC narrates nothing for a hub cut, so it has no step.
+    SECTION("a hub cut from AFC.cfg: the plain unload") {
         AfcTestAccess::load_afc_cfg(helper, "[AFC]\n[AFC_hub Turtle_1]\ncut: True\n");
-        CHECK(ids(StepOperationType::UNLOAD) == Ids{"heat", "unload", "hub_cut"});
-        CHECK(ids(StepOperationType::LOAD_SWAP) ==
-              Ids{"heat", "unload", "hub_cut", "feed", "load"});
+        CHECK(ids(StepOperationType::UNLOAD) == Ids{"heat", "unload"});
+        CHECK(ids(StepOperationType::LOAD_SWAP) == Ids{"heat", "unload", "feed", "load"});
         CHECK(helper.match_bare_narration_phase("Unloading lane1") ==
               std::optional<std::string>("unload"));
     }
-    SECTION("a hub cut from the hub's own status, AFC.cfg not loaded: after the retract") {
+    SECTION("a hub cut from the hub's own status, AFC.cfg not loaded: the plain unload") {
         helper.feed_afc_hub("Turtle_1", {{"state", false}, {"cut", true}});
-        CHECK(ids(StepOperationType::UNLOAD) == Ids{"heat", "unload", "hub_cut"});
+        CHECK(ids(StepOperationType::UNLOAD) == Ids{"heat", "unload"});
     }
-    SECTION("every cutter and tip forming: cut, tip, retract, hub cut") {
+    SECTION("every cutter and tip forming: cut, tip, retract") {
         AfcTestAccess::load_afc_cfg(
             helper, "[AFC]\ntool_cut: True\nform_tip: True\n[AFC_hub Turtle_1]\ncut: True\n");
-        CHECK(ids(StepOperationType::UNLOAD) ==
-              Ids{"heat", "cut", "form_tip", "unload", "hub_cut"});
+        CHECK(ids(StepOperationType::UNLOAD) == Ids{"heat", "cut", "form_tip", "unload"});
     }
 }
 

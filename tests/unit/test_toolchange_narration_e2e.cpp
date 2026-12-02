@@ -878,7 +878,7 @@ constexpr const char* kCutLines[] = {
 
 } // namespace
 
-TEST_CASE_METHOD(XMLTestFixture, "AFC cutter unload steps follow AFC's cut, tip and hub cut order",
+TEST_CASE_METHOD(XMLTestFixture, "AFC cutter unload steps follow AFC's cut and tip order",
                  "[ams][afc][narration][stepbar][unload_steps][cutter]") {
     reset_step_baseline();
     auto& ams = AmsState::instance();
@@ -911,22 +911,22 @@ TEST_CASE_METHOD(XMLTestFixture, "AFC cutter unload steps follow AFC's cut, tip 
         CHECK(narrate(router, "Lane lane0 unload done t:52.9") == 3);
     }
 
-    SECTION("hub cut only: the lane lights the retract, and the cut at the hub comes after it") {
+    SECTION("hub cut only: the plain unload, since AFC narrates no hub cut") {
         install_afc_backend_with_cfg("[AFC]\n[AFC_hub Turtle_1]\ncut: True\n");
         ams.set_active_step_operation(StepOperationType::UNLOAD);
-        // UNLOAD: heat=0, unload=1, hub_cut=2.
+        // UNLOAD: heat=0, unload=1.
         CHECK(narrate(router, "Unloading lane0") == 1);
         CHECK(narrate(router, "Lane lane0 unload done t:30.4") == 1);
     }
 
-    SECTION("LOAD_SWAP with both cutters: the hub cut sits between the unload and the feed") {
+    SECTION("LOAD_SWAP with both cutters: the cut, the unload, then the feed") {
         install_afc_backend_with_cfg("[AFC]\ntool_cut: True\n[AFC_hub Turtle_1]\ncut: True\n");
         ams.set_active_step_operation(StepOperationType::LOAD_SWAP);
-        // LOAD_SWAP: heat=0, cut=1, unload=2, hub_cut=3, feed=4.
+        // LOAD_SWAP: heat=0, cut=1, unload=2, feed=3.
         CHECK(narrate(router, "Unloading lane0") == 1);
         CHECK(narrate(router, "// AFC_Cut: Cut Filament") == 1);
         CHECK(narrate(router, "Lane lane0 unload done t:44.0") == 2);
-        CHECK(narrate(router, "Loading lane1") == 4);
+        CHECK(narrate(router, "Loading lane1") == 3);
     }
 
     ams.set_active_step_operation(StepOperationType::LOAD_SWAP);

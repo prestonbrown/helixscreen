@@ -1376,7 +1376,6 @@
   <translation tag="Cut" fr="Couper"/>
   <translation tag="Cut &amp; retract" fr="Couper et rétracter"/>
   <translation tag="Cut Distance" fr="Distance de coupe"/>
-  <translation tag="Cut at hub" fr="Couper au hub"/>
   <translation tag="Cut filament" fr="Couper le filament"/>
   <translation tag="Cut off the pulled tip and push the filament back into the extruder until it stops, then tap Extrude." fr="Coupez la pointe extraite et repoussez le filament dans l&apos;extrudeur jusqu&apos;en butée, puis appuyez sur Extruder."/>
   <translation tag="Cut position saved: {}" fr="Position de coupe enregistrée : {}"/>
