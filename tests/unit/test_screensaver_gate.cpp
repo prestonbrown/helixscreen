@@ -75,7 +75,7 @@ TEST_CASE("a saver draws on two threads with two cores of budget only on an idle
     CHECK(plan(8, false, false, 2) == P{2, 2.00});
     // A saver that draws on one thread keeps one core.
     CHECK(plan(8, false, false, 1) == P{1, 1.00});
-    // Every other board, and any board while printing, is single-threaded at the old budget.
+    // Every other board, and any board while printing, is single-threaded at saver_budget_share.
     CHECK(plan(4, true, false, 4) == P{1, 0.50});
     CHECK(plan(8, false, true, 4) == P{1, 0.25});
     CHECK(plan(3, false, false, 4) == P{1, 0.75});
@@ -292,35 +292,57 @@ TEST_CASE("a stored level is used only for the same version and board, clamped t
           "[screensaver][screensaver_gate]") {
     const SaverLevelEntry stored{2, false, "1.2.3 (abc)", "egl/4c/0bm/800x480/32bpp"};
 
-    SaverLevelEntry start = helix::ui::start_entry(stored, stored.version, stored.board, 4);
+    SaverLevelEntry start = helix::ui::start_entry(stored, stored.version, stored.board, 4, 1);
     CHECK(start.level == 2);
     CHECK_FALSE(start.too_heavy);
 
-    start = helix::ui::start_entry(stored, stored.version, stored.board, 2);
+    start = helix::ui::start_entry(stored, stored.version, stored.board, 2, 1);
     CHECK(start.level == 1);
 
     const SaverLevelEntry heavy{1, true, stored.version, stored.board};
-    CHECK(helix::ui::start_entry(heavy, stored.version, stored.board, 2).too_heavy);
+    CHECK(helix::ui::start_entry(heavy, stored.version, stored.board, 2, 1).too_heavy);
 
     for (const auto& [version, board] :
          {std::pair<std::string, std::string>{"1.2.4 (abd)", stored.board},
           std::pair<std::string, std::string>{stored.version, "drm/4c/0bm/800x480/32bpp"}}) {
         INFO("version " << version << ", board " << board);
-        const SaverLevelEntry fresh = helix::ui::start_entry(heavy, version, board, 2);
+        const SaverLevelEntry fresh = helix::ui::start_entry(heavy, version, board, 2, 1);
         CHECK(fresh.level == 0);
         CHECK_FALSE(fresh.too_heavy);
         CHECK(fresh.version == version);
         CHECK(fresh.board == board);
     }
-    CHECK(helix::ui::start_entry(std::nullopt, stored.version, stored.board, 2).level == 0);
+    CHECK(helix::ui::start_entry(std::nullopt, stored.version, stored.board, 2, 1).level == 0);
+}
+
+TEST_CASE("a level earned with more threads than a run has starts that run a rung lower",
+          "[screensaver][screensaver_gate]") {
+    SaverLevelEntry stored{1, false, "1.2.3 (abc)", "sdl/8c/0bm/800x480/32bpp"};
+    stored.threads = 2;
+
+    SaverLevelEntry start = helix::ui::start_entry(stored, stored.version, stored.board, 4, 2);
+    CHECK(start.level == 1);
+    CHECK(start.threads == 2);
+
+    start = helix::ui::start_entry(stored, stored.version, stored.board, 4, 1);
+    CHECK(start.level == 2);
+    CHECK(start.threads == 1);
+    CHECK(helix::ui::start_entry(stored, stored.version, stored.board, 2, 1).level == 1);
+
+    // A level earned with fewer threads holds; the gate raises it if the budget allows.
+    stored.threads = 1;
+    CHECK(helix::ui::start_entry(stored, stored.version, stored.board, 4, 2).level == 1);
+    CHECK(helix::ui::start_entry(std::nullopt, stored.version, stored.board, 4, 2).threads == 2);
 }
 
 TEST_CASE("malformed level entries are ignored and a written entry parses back",
           "[screensaver][screensaver_gate]") {
     using nlohmann::json;
-    const SaverLevelEntry entry{1, true, "1.2.3 (abc)", "sdl/8c/0bm/800x480/32bpp"};
+    SaverLevelEntry entry{1, true, "1.2.3 (abc)", "sdl/8c/0bm/800x480/32bpp"};
+    entry.threads = 2;
     const json written = helix::ui::level_entry_json(entry);
     CHECK(helix::ui::parse_level_entry(&written) == entry);
+    entry.threads = 1;
 
     // The version string contains ")" before a quote, so the raw string needs its own
     // delimiter or it would end at "(abc)".
@@ -338,6 +360,8 @@ TEST_CASE("malformed level entries are ignored and a written entry parses back",
              R"({"level": 1, "too_heavy": "no", "version": "v", "board": "b"})",
              R"({"level": 1, "too_heavy": false, "board": "b"})",
              R"({"level": 1, "too_heavy": false, "version": "v", "board": 7})",
+             R"({"level": 1, "too_heavy": false, "version": "v", "board": "b", "threads": 0})",
+             R"({"level": 1, "too_heavy": false, "version": "v", "board": "b", "threads": "2"})",
          }) {
         CAPTURE(bad);
         const json node = json::parse(bad);

@@ -228,7 +228,8 @@ samples `CLOCK_PROCESS_CPUTIME_ID` (every thread, LVGL's draw thread included) a
   threads and a budget of one core per thread, 200%. Fast cores (`saver_fast_cores`) are every
   core on a board of one design and the big cores of a big.LITTLE board
   (`PlatformCapabilities::fast_cpus`, the cores whose Arm part is not an in-order efficiency
-  design); a board that mixes designs it cannot rank has none. On a big.LITTLE board the
+  design); a board that mixes designs it cannot rank has none, and the manager and the saver
+  read them from one place, `PlatformCapabilities::cached`. On a big.LITTLE board the
   saver's threads, the LVGL thread included, keep to the big cores while the saver's workers
   exist (`SaverWorkers`), since the scheduler otherwise settles two half-loaded threads on the
   little cores. A drop to one thread, as when a print starts mid-run, ends the workers at once
@@ -237,8 +238,10 @@ samples `CLOCK_PROCESS_CPUTIME_ID` (every thread, LVGL's draw thread included) a
   core is an in-order efficiency design, `PlatformCapabilities::efficiency_cores_only`), 3 cores
   75%, 2 cores 50%, 1 core 10%. While `SaverHost::is_printing` says a print holds the machine:
   25%, 18.5%, 12.5% and 5%, on one thread. The manager sets the threads (`SaverBase::set_threads`)
-  before a saver starts and again at each window, so a print starting mid-run takes the saver
-  back to one thread from its next frame.
+  before a saver starts and again at every sample, gated or not, so a print starting mid-run
+  takes the saver back to one thread from its next frame. A change of threads restarts the
+  window, so a window measured on two threads is never judged against one thread's budget.
+  A stored level keeps the threads it was earned with; a run with fewer starts a rung lower.
 - `decide_saver_level`: over budget the saver steps down one level at its next natural break;
   over budget at the bottom level the saver is too heavy for the board, and its fallback takes
   over at once. Within budget the level stays, and a window at or under `kStepUpComfort` (60%)

@@ -104,6 +104,9 @@ class SaverBase : public Screensaver, public ClockInputSink {
     void set_waits_for_refresh(bool waits) {
         waits_for_refresh_ = waits;
     }
+    bool waits_for_refresh() const {
+        return waits_for_refresh_;
+    }
     static constexpr uint32_t kMaxHeldFrames = 4;
 
     /// Most threads this saver can draw a frame with; 1 draws on the LVGL thread alone.
