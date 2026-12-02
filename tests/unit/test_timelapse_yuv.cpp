@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -28,8 +29,8 @@ struct TestImage {
 
     TestImage(int w, int h, const uint8_t yuv[3], Chroma chroma = Chroma::Planar, int pad = 0) {
         const int y_stride = w + pad;
-        const int cw = w / 2;
-        const int ch = h / 2;
+        const int cw = (w + 1) / 2;
+        const int ch = (h + 1) / 2;
         y.assign(static_cast<size_t>(y_stride) * h, 255);
         for (int r = 0; r < h; ++r) {
             std::fill_n(y.begin() + r * y_stride, w, yuv[0]);
@@ -101,6 +102,25 @@ TEST_CASE("YUV crop: an odd corner rounds down to a chroma sample, a crop past t
     CHECK(c.width == 14);
     CHECK(c.height == 8);
     CHECK(crop_yuv(t.image, {8, 4, 8, 6}).width == 0);
+    // The whole window moves back with an odd corner: its size stays.
+    const YuvImage moved = crop_yuv(t.image, {1, 1, 9, 7});
+    CHECK(moved.y.data == t.image.y.data);
+    CHECK(moved.width == 8);
+    CHECK(moved.height == 6);
+}
+
+TEST_CASE("YUV convert: an odd width and height convert, scaled or not",
+          "[timelapse][player][yuv]") {
+    YuvConverter conv;
+    std::vector<uint8_t> out;
+    for (Chroma chroma : {Chroma::Planar, Chroma::Nv12}) {
+        TestImage t(7, 5, kRed601, chroma, 3);
+        REQUIRE(conv.convert(t.image, {7, 5}, RawPixelFormat::Xrgb8888, YuvMatrix::Bt601, out));
+        CHECK(all_red_xrgb(out));
+        REQUIRE(conv.convert(t.image, {5, 3}, RawPixelFormat::Xrgb8888, YuvMatrix::Bt601, out));
+        CHECK(out.size() == frame_bytes({5, 3}, RawPixelFormat::Xrgb8888));
+        CHECK(all_red_xrgb(out));
+    }
 }
 
 TEST_CASE("YUV matrix: the decoder's color standard and range, else the height",
@@ -219,6 +239,61 @@ TEST_CASE("YUV buffer: a padded NV12 buffer with an inclusive crop converts to t
     std::vector<uint8_t> out;
     REQUIRE(conv.convert(*image, {10, 6}, RawPixelFormat::Xrgb8888, YuvMatrix::Bt601, out));
     CHECK(all_red_xrgb(out));
+}
+
+namespace {
+
+/// A MediaImage2 blob: 8-bit YUV @p w x @p h, each plane's {offset, column
+/// step, row step}, chroma halved both ways.
+std::vector<uint8_t> media_image2(int w, int h, const int planes[3][3], uint32_t bit_depth = 8) {
+    std::vector<uint32_t> words = {
+        1, 3, static_cast<uint32_t>(w), static_cast<uint32_t>(h), bit_depth, bit_depth};
+    for (int p = 0; p < 3; ++p) {
+        const uint32_t sub = p == 0 ? 1 : 2;
+        words.insert(words.end(),
+                     {static_cast<uint32_t>(planes[p][0]), static_cast<uint32_t>(planes[p][1]),
+                      static_cast<uint32_t>(planes[p][2]), sub, sub});
+    }
+    words.resize(6 + 4 * 5, 0); // the fourth plane (alpha) is unused
+    std::vector<uint8_t> blob(words.size() * 4);
+    std::memcpy(blob.data(), words.data(), blob.size());
+    return blob;
+}
+
+} // namespace
+
+TEST_CASE("YUV buffer: a MediaImage2 places the planes of a flexible or vendor NV12 buffer",
+          "[timelapse][player][yuv]") {
+    constexpr int w = 8, h = 6, stride = 12, uv_at = stride * 8;
+    std::vector<uint8_t> buf(uv_at + stride * 3, 255);
+    for (int r = 0; r < h; ++r) {
+        std::fill_n(buf.begin() + r * stride, w, kRed601[0]);
+    }
+    for (int r = 0; r < h / 2; ++r) {
+        for (int c = 0; c < w / 2; ++c) {
+            buf[uv_at + r * stride + 2 * c] = kRed601[1];
+            buf[uv_at + r * stride + 2 * c + 1] = kRed601[2];
+        }
+    }
+    const int planes[3][3] = {{0, 1, stride}, {uv_at, 2, stride}, {uv_at + 1, 2, stride}};
+    ByteBufferLayout layout;
+    layout.color_format = 0x7F420888; // COLOR_FormatYUV420Flexible
+    layout.image_data = media_image2(w, h, planes);
+    const auto image = yuv_image_in_buffer(buf.data(), buf.size(), layout);
+    REQUIRE(image.has_value());
+    CHECK(image->width == w);
+    CHECK(image->height == h);
+    YuvConverter conv;
+    std::vector<uint8_t> out;
+    REQUIRE(conv.convert(*image, {w, h}, RawPixelFormat::Xrgb8888, YuvMatrix::Bt601, out));
+    CHECK(all_red_xrgb(out));
+
+    // 10-bit samples, or a plane past the buffer's end, are not read.
+    layout.image_data = media_image2(w, h, planes, 10);
+    CHECK_FALSE(yuv_image_in_buffer(buf.data(), buf.size(), layout).has_value());
+    const int past_end[3][3] = {{0, 1, stride}, {uv_at, 2, stride}, {uv_at + 40, 2, stride}};
+    layout.image_data = media_image2(w, h, past_end);
+    CHECK_FALSE(yuv_image_in_buffer(buf.data(), buf.size(), layout).has_value());
 }
 
 TEST_CASE("YUV buffer: vendor formats and short buffers are refused", "[timelapse][player][yuv]") {

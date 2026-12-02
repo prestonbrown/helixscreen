@@ -43,7 +43,8 @@ struct CropRect {
 };
 
 /// @p image narrowed to @p crop, clamped inside it. Chroma is shared by 2x2
-/// pixels, so left and top round down to even. Width 0 for an empty crop.
+/// pixels, so an odd left or top moves back one pixel and its right or bottom
+/// edge moves with it. Width 0 for an empty crop.
 [[nodiscard]] YuvImage crop_yuv(const YuvImage& image, CropRect crop);
 
 /// How a decoder's output ByteBuffer is laid out, from its output MediaFormat.
@@ -64,11 +65,16 @@ struct ByteBufferLayout {
     /// their block size. 0 when unknown.
     int picture_width = 0;
     int picture_height = 0;
+    /// The output format's "image-data" (a MediaImage2), empty when it has
+    /// none. Where it describes 8-bit 4:2:0 YUV it says where each plane is,
+    /// whatever the color format: Codec2's flexible output and vendor NV12.
+    std::vector<uint8_t> image_data;
 };
 
 /// The cropped YUV image in a decoder's output buffer @p data of @p size bytes.
-/// Reads the planar (COLOR_FormatYUV420Planar, PackedPlanar) and NV12
-/// (SemiPlanar, PackedSemiPlanar) layouts; nullopt for any other format,
+/// Reads the planes a MediaImage2 in image_data places, else the planar
+/// (COLOR_FormatYUV420Planar, PackedPlanar) and NV12 (SemiPlanar,
+/// PackedSemiPlanar) layouts; nullopt for any other format,
 /// vendor ones included, or a buffer too small for the layout it claims, with
 /// the reason in @p why when given. A crop that does not lie inside the
 /// buffer is ignored in favor of the picture size.

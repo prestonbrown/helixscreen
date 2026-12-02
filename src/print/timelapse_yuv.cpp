@@ -7,6 +7,7 @@
 #include "timelapse_yuv.h"
 
 #include <algorithm>
+#include <cstring>
 #include <libyuv/convert.h>
 #include <libyuv/convert_argb.h>
 #include <libyuv/scale.h>
@@ -16,10 +17,14 @@
 namespace helix::timelapse {
 
 YuvImage crop_yuv(const YuvImage& image, CropRect crop) {
-    const int left = std::clamp(crop.left, 0, image.width) & ~1;
-    const int top = std::clamp(crop.top, 0, image.height) & ~1;
-    const int right = std::clamp(crop.right, left, image.width);
-    const int bottom = std::clamp(crop.bottom, top, image.height);
+    // An odd corner moves back to a chroma sample, and the far edges move with
+    // it, so the crop keeps its size.
+    const int want_left = std::clamp(crop.left, 0, image.width);
+    const int want_top = std::clamp(crop.top, 0, image.height);
+    const int left = want_left & ~1;
+    const int top = want_top & ~1;
+    const int right = std::clamp(crop.right - (want_left - left), left, image.width);
+    const int bottom = std::clamp(crop.bottom - (want_top - top), top, image.height);
 
     YuvImage out = image;
     out.width = right - left;
@@ -57,6 +62,49 @@ std::optional<YuvImage> refuse(std::string* why, std::string reason) {
     return std::nullopt;
 }
 
+/// The planes a MediaImage2 (media/hardware/VideoAPI.h) places in a buffer of
+/// @p size bytes: 8-bit YUV, Y then U then V, chroma halved both ways.
+std::optional<YuvImage> planes_from_media_image(const uint8_t* data, size_t size,
+                                                const std::vector<uint8_t>& blob) {
+    constexpr size_t kHeader = 6;    // mType .. mBitDepthAllocated, uint32 each
+    constexpr size_t kPlaneInfo = 5; // mOffset, mColInc, mRowInc, mHorizSub, mVertSub
+    constexpr uint32_t kTypeYuv = 1;
+    if (blob.size() < (kHeader + 3 * kPlaneInfo) * 4) {
+        return std::nullopt;
+    }
+    auto word = [&](size_t i) {
+        uint32_t w = 0;
+        std::memcpy(&w, blob.data() + i * 4, 4);
+        return w;
+    };
+    const auto width = static_cast<int>(word(2));
+    const auto height = static_cast<int>(word(3));
+    if (word(0) != kTypeYuv || word(1) < 3 || word(4) != 8 || width <= 0 || height <= 0) {
+        return std::nullopt;
+    }
+    YuvImage image;
+    image.width = width;
+    image.height = height;
+    YuvPlane* planes[3] = {&image.y, &image.u, &image.v};
+    for (size_t p = 0; p < 3; ++p) {
+        const size_t at = kHeader + p * kPlaneInfo;
+        const uint32_t offset = word(at);
+        const auto col = static_cast<int32_t>(word(at + 1));
+        const auto row = static_cast<int32_t>(word(at + 2));
+        const uint32_t sub = p == 0 ? 1 : 2;
+        const int w = (width + static_cast<int>(sub) - 1) / static_cast<int>(sub);
+        const int h = (height + static_cast<int>(sub) - 1) / static_cast<int>(sub);
+        if (word(at + 3) != sub || word(at + 4) != sub || col < 1 || row < col * w ||
+            static_cast<uint64_t>(offset) + static_cast<uint64_t>(row) * (h - 1) +
+                    static_cast<uint64_t>(col) * (w - 1) >=
+                size) {
+            return std::nullopt;
+        }
+        *planes[p] = {data + offset, row, col};
+    }
+    return image;
+}
+
 } // namespace
 
 std::optional<YuvImage> yuv_image_in_buffer(const uint8_t* data, size_t size,
@@ -68,53 +116,61 @@ std::optional<YuvImage> yuv_image_in_buffer(const uint8_t* data, size_t size,
     if (!data) {
         return refuse(why, "no buffer");
     }
-    if (!planar && !semi) {
+    std::optional<YuvImage> described = planes_from_media_image(data, size, layout.image_data);
+    if (!described && !planar && !semi) {
         return refuse(why, "unreadable color format " + std::to_string(layout.color_format));
     }
-    if (layout.width <= 0 || layout.height <= 0) {
+    if (!described && (layout.width <= 0 || layout.height <= 0)) {
         return refuse(why, "no buffer size in the output format");
     }
-    const int stride = layout.stride > 0 ? layout.stride : layout.width;
-    const int slice = layout.slice_height > 0 ? layout.slice_height : layout.height;
-    if (stride < layout.width || slice < layout.height) {
-        return refuse(why, "stride " + std::to_string(stride) + " or slice height " +
-                               std::to_string(slice) + " smaller than the buffer");
-    }
-    const size_t luma = static_cast<size_t>(stride) * static_cast<size_t>(slice);
-    const int chroma_rows = (layout.height + 1) / 2;
-    const int chroma_cols = (layout.width + 1) / 2;
-
-    YuvImage image;
-    image.width = layout.width;
-    image.height = layout.height;
-    image.y = {data, stride, 1};
-    size_t needed = 0;
-    if (planar) {
-        const int c_stride = (stride + 1) / 2;
-        const size_t c_plane = static_cast<size_t>(c_stride) * static_cast<size_t>((slice + 1) / 2);
-        image.u = {data + luma, c_stride, 1};
-        image.v = {data + luma + c_plane, c_stride, 1};
-        needed = luma + c_plane + static_cast<size_t>(c_stride) * (chroma_rows - 1) + chroma_cols;
+    YuvImage laid_out;
+    if (described) {
+        laid_out = *described;
     } else {
-        image.u = {data + luma, stride, 2};
-        image.v = {data + luma + 1, stride, 2};
-        needed = luma + static_cast<size_t>(stride) * (chroma_rows - 1) + 2 * chroma_cols;
-    }
-    if (needed > size) {
-        return refuse(why, "buffer holds " + std::to_string(size) + " bytes, the layout needs " +
-                               std::to_string(needed));
-    }
+        const int stride = layout.stride > 0 ? layout.stride : layout.width;
+        const int slice = layout.slice_height > 0 ? layout.slice_height : layout.height;
+        if (stride < layout.width || slice < layout.height) {
+            return refuse(why, "stride " + std::to_string(stride) + " or slice height " +
+                                   std::to_string(slice) + " smaller than the buffer");
+        }
+        const size_t luma = static_cast<size_t>(stride) * static_cast<size_t>(slice);
+        const int chroma_rows = (layout.height + 1) / 2;
+        const int chroma_cols = (layout.width + 1) / 2;
 
+        YuvImage& image = laid_out;
+        image.width = layout.width;
+        image.height = layout.height;
+        image.y = {data, stride, 1};
+        size_t needed = 0;
+        if (planar) {
+            const int c_stride = (stride + 1) / 2;
+            const size_t c_plane =
+                static_cast<size_t>(c_stride) * static_cast<size_t>((slice + 1) / 2);
+            image.u = {data + luma, c_stride, 1};
+            image.v = {data + luma + c_plane, c_stride, 1};
+            needed =
+                luma + c_plane + static_cast<size_t>(c_stride) * (chroma_rows - 1) + chroma_cols;
+        } else {
+            image.u = {data + luma, stride, 2};
+            image.v = {data + luma + 1, stride, 2};
+            needed = luma + static_cast<size_t>(stride) * (chroma_rows - 1) + 2 * chroma_cols;
+        }
+        if (needed > size) {
+            return refuse(why, "buffer holds " + std::to_string(size) +
+                                   " bytes, the layout needs " + std::to_string(needed));
+        }
+    }
+    YuvImage image = laid_out;
     const bool crop_fits = layout.crop_left >= 0 && layout.crop_top >= 0 &&
                            layout.crop_right > layout.crop_left &&
                            layout.crop_bottom > layout.crop_top &&
-                           layout.crop_right < layout.width && layout.crop_bottom < layout.height;
-    CropRect crop{0, 0, layout.width, layout.height};
+                           layout.crop_right < image.width && layout.crop_bottom < image.height;
+    CropRect crop{0, 0, image.width, image.height};
     if (crop_fits) {
         crop = {layout.crop_left, layout.crop_top, layout.crop_right + 1, layout.crop_bottom + 1};
     } else if (layout.picture_width > 0 && layout.picture_height > 0) {
-        crop.right = std::min(layout.width, layout.picture_width);
-        crop.bottom = std::min(layout.height, layout.picture_height);
+        crop.right = std::min(image.width, layout.picture_width);
+        crop.bottom = std::min(image.height, layout.picture_height);
     }
     image = crop_yuv(image, crop);
     if (image.width <= 0) {
