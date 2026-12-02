@@ -1479,7 +1479,7 @@ int MoonrakerClientMock::Impl::gcode_script_body(const std::string& raw_gcode) {
     if (is_mock_reforge_afc() && (r = gcode_reforge_afc(g))) {
         return *r;
     }
-    if (is_mock_afc_boxturtle() && (r = gcode_afc_boxturtle(g))) {
+    if (is_mock_afc_rig() && (r = gcode_afc_rig(g))) {
         return *r;
     }
     if (is_mock_u1_snapswap() && (r = gcode_u1_snapswap(g))) {

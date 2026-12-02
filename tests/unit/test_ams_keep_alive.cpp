@@ -87,11 +87,12 @@ class AmsKeepAliveFixture : public LVGLUITestFixture {
         DisplaySettingsManager::instance().set_animations_enabled(animations_were_enabled_);
     }
 
+    /// @p multi_unit splits the lanes into two Happy Hare units, the second of two lanes.
     AmsBackendMock* use_backend(int slots, bool multi_unit = false) {
-        auto mock = std::make_unique<AmsBackendMock>(slots);
+        auto mock = std::make_unique<AmsBackendMock>(multi_unit ? slots + 2 : slots);
         mock->set_operation_delay(0);
         if (multi_unit) {
-            mock->set_multi_unit_mode(true);
+            mock->set_unit_layout({slots, 2});
         } else {
             mock->set_unit_model("Other", PathTopology::HUB);
         }

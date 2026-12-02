@@ -398,49 +398,6 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     }
 }
 
-TEST_CASE_METHOD(AmsTrayPanelFixture, "AMS per-lane sensors: each lane's humidity behind a droplet",
-                 "[ams][tray][ui_integration]") {
-    build("slot");
-    REQUIRE(lid_ == tray::LidMode::PerLane);
-    for (int i = 0; i < 4; ++i) {
-        CAPTURE(i);
-        lv_obj_t* row = ui_ams_slot_get_lane_humidity(slot(i));
-        REQUIRE(row != nullptr);
-        CHECK_FALSE(lv_obj_is_hidden(row));
-        // Temperature above, then the droplet and humidity.
-        lv_obj_t* temp_row = lv_obj_find_by_name(row, "lane_temp_row");
-        lv_obj_t* hum_row = lv_obj_find_by_name(row, "lane_humidity_row");
-        REQUIRE(temp_row != nullptr);
-        REQUIRE(hum_row != nullptr);
-        CHECK_FALSE(lv_obj_is_hidden(temp_row));
-        CHECK(lv_obj_get_index(temp_row) < lv_obj_get_index(hum_row));
-        CHECK(std::strcmp(lv_obj_get_name(lv_obj_get_child(temp_row, 0)), "lane_temp_icon") == 0);
-        const char* temp = lv_label_get_text(lv_obj_get_child(temp_row, 1));
-        REQUIRE(temp != nullptr);
-        CHECK(std::strstr(temp, "\xC2\xB0"
-                                "C") != nullptr);
-        REQUIRE(lv_obj_get_child_count(hum_row) == 2);
-        // The droplet comes first, then the value.
-        CHECK(std::strcmp(lv_obj_get_name(lv_obj_get_child(hum_row, 0)), "lane_humidity_icon") ==
-              0);
-        const char* value = lv_label_get_text(lv_obj_get_child(hum_row, 1));
-        REQUIRE(value != nullptr);
-        CHECK(std::strchr(value, '%') != nullptr);
-        // The drop fills to the reading the text states.
-        const int drop_x10 = helix::ui::humidity_drop_value(lv_obj_get_child(hum_row, 0));
-        CHECK(drop_x10 >= 0);
-        CHECK(std::abs((drop_x10 + 5) / 10 - std::atoi(value)) <= 1);
-
-        // Above its material label.
-        lv_obj_t* label = ui_ams_slot_get_material_label(slot(i));
-        REQUIRE(label != nullptr);
-        lv_area_t ra, la;
-        lv_obj_get_coords(row, &ra);
-        lv_obj_get_coords(label, &la);
-        CHECK(ra.y2 <= la.y1);
-    }
-}
-
 TEST_CASE_METHOD(AmsTrayPanelFixture,
                  "AMS tray: a dark-mode switch repaints the box in the new colors",
                  "[ams][tray][theme][ui_integration]") {
@@ -614,25 +571,6 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     CAPTURE(g.y1, a.y1, a.y2, flange_bottom, data->lane_entry_offset);
     REQUIRE(data->lane_entry_offset != INT32_MIN);
     CHECK(std::fabs((float)(g.y1 + data->lane_entry_offset) - flange_bottom) <= 1);
-}
-
-TEST_CASE_METHOD(AmsTrayPanelFixture,
-                 "AMS flat spool style: per-lane humidity still shows above each label",
-                 "[ams][tray][ui_integration]") {
-    flat_ = true;
-    build("slot");
-    for (int i = 0; i < 4; ++i) {
-        CAPTURE(i);
-        lv_obj_t* row = ui_ams_slot_get_lane_humidity(slot(i));
-        REQUIRE(row != nullptr);
-        CHECK_FALSE(lv_obj_is_hidden(row));
-        lv_obj_t* label = lv_obj_find_by_name(slot(i), "material_label");
-        REQUIRE(label != nullptr);
-        lv_area_t ra, la;
-        lv_obj_get_coords(row, &ra);
-        lv_obj_get_coords(label, &la);
-        CHECK(ra.y2 <= la.y1);
-    }
 }
 
 TEST_CASE_METHOD(

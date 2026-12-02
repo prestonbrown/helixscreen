@@ -7,7 +7,6 @@
 #include "ams_dryer.h"
 #include "ams_gate_selector.h"
 #include "ams_print_routing.h"
-#include "ams_tool_park.h"
 #include "slot_registry.h"
 
 #include <atomic>
@@ -17,9 +16,6 @@
 #include <thread>
 
 namespace helix {
-
-struct AfcMockLane;
-struct AfcMockUnit;
 
 /**
  * @file ams_backend_mock.h
@@ -37,8 +33,7 @@ struct AfcMockUnit;
 class AmsBackendMock : public AmsBackend,
                        public IGateSelector,
                        public IDryer,
-                       public IPrintRouting,
-                       public IToolPark {
+                       public IPrintRouting {
   public:
     /// The mock keeps whatever an edit gives a slot, colors included.
     [[nodiscard]] bool stores_multi_color() const override {
@@ -56,9 +51,6 @@ class AmsBackendMock : public AmsBackend,
         }
         if (tag == helix::type_tag<IPrintRouting>()) {
             return static_cast<IPrintRouting*>(this);
-        }
-        if (tag == helix::type_tag<IToolPark>()) {
-            return static_cast<IToolPark*>(this);
         }
         return AmsBackend::capability(tag);
     }
@@ -158,24 +150,16 @@ class AmsBackendMock : public AmsBackend,
 
     // Path visualization
     [[nodiscard]] PathTopology get_topology() const override;
-    [[nodiscard]] PathTopology get_unit_topology(int unit_index) const override;
     [[nodiscard]] PathSegment get_filament_segment() const override;
     [[nodiscard]] PathSegment get_slot_filament_segment(int slot_index) const override;
     [[nodiscard]] PathSegment infer_error_segment() const override;
     [[nodiscard]] bool slot_has_prep_sensor(int slot_index) const override;
-    [[nodiscard]] bool slot_has_load_sensor(int slot_index) const override;
 
     // Operations
     AmsError load_filament(int slot_index) override;
     AmsError unload_filament(int slot_index) override;
     AmsError select_slot(int slot_index) override;
     AmsError change_tool(int tool_number) override;
-    /// Docks the mounted tool on the personas whose hardware can (AFC with a
-    /// Toolchanger unit): the unload simulation, ending with no
-    /// tool. Every persona publishes IToolPark; supports_tool_park() answers per persona.
-    AmsError park_active_tool() override;
-    [[nodiscard]] bool supports_tool_park() const override;
-
     /// Slot index the last accepted unload_filament() ran with, or nullopt when
     /// none has run. The unload itself ignores the slot, so tests asserting
     /// which target a dispatch surface chose read it here.
@@ -464,14 +448,17 @@ class AmsBackendMock : public AmsBackend,
 
     /**
      * @brief Set environment sensor simulation mode
-     * @param mode One of: "passive", "dryer", "slot", "" (auto-detect)
+     * @param mode One of: "passive", "dryer", "emu_dryer", "mixed", "capped",
+     *             "configured", "" (auto-detect)
      *
-     * Controls mock environment data on units/slots:
+     * Controls mock environment data on units. Every reading is the unit's own, as every
+     * real backend reports it; no lane carries one.
      * - "passive": Per-unit temp/humidity, no dryer capability
      * - "dryer": Per-unit temp/humidity + dryer supported (default when dryer enabled)
-     * - "slot": Per-slot temp/humidity (different values per slot)
-     * - "emu_dryer": A sealed box, a sensor and a heater per lane; the dryer takes a gate
-     *   selection and rotation, and a cycle is already running on lanes 1-3
+     * - "emu_dryer": A heater per lane; the dryer takes a gate selection and rotation,
+     *   and a cycle is already running on lanes 1-3
+     * - "mixed": The first unit heated, the rest passive
+     * - "capped": Every unit heated, one heater's power between them
      * - "configured": A unit configured with a sensor whose first reading has not come yet
      * - "" or unset: auto-detect from dryer state (dryer enabled → "dryer", else "passive")
      *
@@ -547,98 +534,18 @@ class AmsBackendMock : public AmsBackend,
     /// the path that unit's lanes take.
     void set_unit_model(const std::string& model, PathTopology topology = PathTopology::LINEAR);
 
+    /// Split the lanes into Happy Hare units of @p lanes_per_unit lanes each, in order,
+    /// as a Happy Hare machine with several MMU units reports them. The counts must add
+    /// up to the slot count; call it before set_environment_mode(), which sizes the
+    /// per-unit dryers from the units there are.
+    void set_unit_layout(const std::vector<int>& lanes_per_unit);
+
     /// lane_noun() for a caller that already holds mutex_. Every operation here
     /// resolves the noun while reporting a bad index, and mutex_ is not recursive,
     /// so the locking traits() would deadlock there.
     [[nodiscard]] helix::ui::LaneNoun lane_noun_locked() const {
         return traits_locked().lane_noun;
     }
-
-    /**
-     * @brief Enable multi-unit mode for testing overview panel
-     *
-     * Creates a Box Turtle (4 slots) + Night Owl (2 slots) = 6 total slots, named as AFC
-     * names them: "Box_Turtle Turtle_1" and "Night_Owl Night_Owl_1".
-     * All units feed a single toolhead via combiner (virtual tools).
-     *
-     * @param enabled true to enable multi-unit, false to revert to single unit
-     */
-    void set_multi_unit_mode(bool enabled);
-
-    /**
-     * @brief Enable the multi-unit torture profile (HELIX_MOCK_AMS=torture).
-     *
-     * Five units / 16 lanes / 4 Klipper extruders, modelled on a user rig
-     * captured 2026-08-16: Box Turtle + Claymore both feed e0, ViViD + EMU both
-     * feed e3, and a 2-tool Toolchanger sits between them. Two lanes are
-     * deliberately unmapped and the AFC tool aliases are neither dense nor
-     * unit-ordered.
-     *
-     * This is the only profile whose unit-card row overflows its container, so
-     * it is the only way to exercise the overview's card-row scrolling, its
-     * off-canvas connector clamping, and shared-nozzle hub placement. Every
-     * other profile tops out at 3 units, which always fit.
-     */
-    void set_torture_mode(bool enabled);
-
-    /**
-     * @brief Enable the StealthChanger-style AFC toolchanger profile
-     * (HELIX_MOCK_AMS=stealth).
-     *
-     * Five units / 18 lanes / 7 toolheads: an ACE unit straight to T0-T3 and
-     * four hub units on T4-T6, two of them sharing T6. The toolheads sit close
-     * together, so the overview's mini hubs have to share the row.
-     */
-    void set_stealth_mode(bool enabled);
-
-    /**
-     * @brief Enable the direct-tool AFC toolchanger profile
-     * (HELIX_MOCK_AMS=afc_direct).
-     *
-     * Six units / 19 lanes / 4 extruders: five hub units plus a one-lane
-     * "Tools" unit wired straight to its own extruder. Unit topologies come
-     * from helix::printer::afc_unit_topology(), the rule the AFC backend
-     * applies, so the overview draws what a real rig of this shape gets.
-     */
-    void set_afc_direct_mode(bool enabled);
-
-    [[nodiscard]] bool is_multi_unit_mode() const;
-
-    /**
-     * @brief Enable mixed topology mode for testing multi-unit mixed hardware
-     *
-     * Simulates J0eB0l's real hardware: 6-tool toolchanger with mixed AFC:
-     * - Unit 0: "Box_Turtle Turtle_1" - 4 lanes, PARALLEL, 1:1 lane->tool
-     * - Unit 1: "OpenAMS AMS_1" - 4 lanes, HUB, 4:1 lane->T4
-     * - Unit 2: "OpenAMS AMS_2" - 4 lanes, HUB, 4:1 lane->T5
-     *
-     * @param enabled true to enable mixed topology mode
-     */
-    void set_mixed_topology_mode(bool enabled);
-
-    [[nodiscard]] bool is_mixed_topology_mode() const;
-
-    /**
-     * @brief Enable ViViD mixed mode for testing 2x BoxTurtle + 1x ViViD
-     *
-     * Simulates the user's real hardware:
-     * - Unit 0: "Box_Turtle Turtle_1" - lanes 1-4, HUB topology
-     * - Unit 1: "Box_Turtle Turtle_2" - lanes 5-8, HUB topology (shared hub)
-     * - Unit 2: "ViViD Vivid_1" - lanes 13-16, HUB topology
-     *
-     * @param enabled true to enable ViViD mixed mode
-     */
-    void set_vivid_mixed_mode(bool enabled);
-
-    /**
-     * @brief Set HTLF + Toolchanger mixed topology mode
-     *
-     * Simulates the user's real HTLF+TC setup: HTLF_1 (4 lanes, MIXED — 2 direct + 2 hub-routed)
-     * and Toolchanger Tools (3 standalone toolheads, PARALLEL).
-     *
-     * @param enabled true to enable HTLF+Toolchanger mode
-     */
-    void set_htlf_toolchanger_mode(bool enabled);
 
     /// Hold @p slot_index's filament at its feeder: its entry sensor reads it,
     /// its toolhead has not taken it (HELIX_MOCK_AMS_STATE=feeder).
@@ -653,13 +560,6 @@ class AmsBackendMock : public AmsBackend,
      * (gated by HELIX_MOCK_REMAP).
      */
     void apply_remap_overrides(const std::string& csv);
-
-    /**
-     * @brief Check if ViViD mixed mode is active
-     */
-    [[nodiscard]] bool is_vivid_mixed_mode() const;
-
-    [[nodiscard]] bool is_htlf_toolchanger_mode() const;
 
     /**
      * @brief Set whether endless spool is supported
@@ -740,11 +640,6 @@ class AmsBackendMock : public AmsBackend,
     AmsError apply_endless_spool_backup(int slot_index, int backup_slot) override;
 
   private:
-    void disable_afc_profile_locked();
-    /// Installs a table-driven AFC rig: units, lanes, tool map and loaded tool.
-    void apply_afc_profile_locked(const AfcMockLane* lanes, int lane_count,
-                                  const AfcMockUnit* units, int unit_count, const char* type_name,
-                                  int current_tool);
     /**
      * @brief Initialize mock state with sample data
      */
@@ -911,7 +806,7 @@ class AmsBackendMock : public AmsBackend,
     void schedule_recovery_sequence();
 
     /**
-     * @brief Populate environment data on units/slots based on environment_mode_
+     * @brief Populate environment data on units based on environment_mode_
      *
      * Called from get_system_info() to overlay environment sensor readings.
      * Must be called with mutex_ held.
@@ -920,7 +815,7 @@ class AmsBackendMock : public AmsBackend,
 
     /**
      * @brief Resolve the effective environment mode
-     * @return Resolved mode: "passive", "dryer", "slot", or "none"
+     * @return Resolved mode: "passive", "dryer", or the mode set_environment_mode() named
      *
      * When environment_mode_ is empty, auto-detects from dryer state.
      */
@@ -950,7 +845,7 @@ class AmsBackendMock : public AmsBackend,
     mutable std::mutex shutdown_mutex_;                 ///< Protects shutdown_cv_ wait
 
     // Environment sensor simulation
-    std::string environment_mode_; ///< "passive", "dryer", "slot", or "" (auto)
+    std::string environment_mode_; ///< set_environment_mode()'s mode, or "" (auto)
 
     // Dryer simulation state
     bool dryer_enabled_ = false;                  ///< Whether dryer is simulated
@@ -982,19 +877,11 @@ class AmsBackendMock : public AmsBackend,
 
     int slot_at_feeder_ = -1; ///< Lane whose filament only its entry sensor sees
 
-    // Fictional and multi-unit rigs (alternatives to Happy Hare simulation)
-    bool afc_mode_ = false;              ///< A table-driven AFC rig profile is applied
-    bool multi_unit_mode_ = false;       ///< Simulate multi-unit AFC (2x Box Turtle)
-    bool mixed_topology_mode_ = false;   ///< Simulate mixed topology (BT + 2x OpenAMS)
-    bool vivid_mixed_mode_ = false;      ///< Simulate 2x BoxTurtle + 1x ViViD
-    bool htlf_toolchanger_mode_ = false; ///< Simulate HTLF + Toolchanger mixed topology
-    bool torture_mode_ = false;          ///< A table-driven AFC rig profile (torture, stealth)
     /// Declared remap route. Native by default: every mode stands in for a
     /// table-owning backend.
     RemapStrategy remap_strategy_ = RemapStrategy::Native;
     bool firmware_picks_lanes_at_print_ = false;
-    bool remap_ready_ = true;                   ///< Cleared to emulate AD5X IFS before `_IFS_VARS`
-    std::vector<PathTopology> unit_topologies_; ///< Per-unit topology storage
+    bool remap_ready_ = true; ///< Cleared to emulate AD5X IFS before `_IFS_VARS`
 
     // Endless spool simulation state
     bool endless_spool_supported_ = true; ///< Whether endless spool is supported
@@ -1015,8 +902,6 @@ class AmsBackendMock : public AmsBackend,
     std::atomic<bool> scenario_thread_running_{false}; ///< Guards against double-join
     bool mock_toolhead_unaccounted_ = false; ///< "unaccounted" scenario staged (gate input)
     std::optional<int> last_unload_slot_;    ///< slot unload_filament() last accepted
-    bool park_pending_ =
-        false; ///< the running unload is a park: it ends with no tool. Under mutex_
 
     // Test override for native-tracking capability. False in production; tests
     // flip this to exercise the FilamentConsumptionTracker gating path.

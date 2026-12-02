@@ -6,7 +6,7 @@
 #include "ams_backend_mock.h"
 #include "ams_environment_zone.h"
 #include "ams_types.h"
-#include "test_helpers/happy_hare_test_access.h"
+#include "test_helpers/happy_hare_zone_rig.h"
 
 #include <map>
 #include <vector>
@@ -171,51 +171,13 @@ TEST_CASE("A mixed unit skips slots with no sensor of their own", "[ams][zones][
     CHECK(zones[1].gates == std::vector<int>{2});
 }
 
-namespace helix {
-
-/// Exposes the per-gate config lists the override consumes.
-class HHZoneHelper : public AmsBackendHappyHare {
-  public:
-    HHZoneHelper() : AmsBackendHappyHare(nullptr, nullptr) {}
-
-    AmsSystemInfo& mutable_info() {
-        return system_info_;
-    }
-    void set_per_gate(std::vector<std::string> heaters, std::vector<std::string> sensors) {
-        HappyHareTestAccess::filament_heaters(*this) = std::move(heaters);
-        HappyHareTestAccess::environment_sensors(*this) = std::move(sensors);
-    }
-    void set_gate_states(std::vector<std::string> states) {
-        HappyHareTestAccess::gate_drying_states(*this) = std::move(states);
-    }
-    void set_dryer(DryerInfo d) {
-        HappyHareTestAccess::dryer_info(*this) = d;
-    }
-    void set_heater_temp(const std::string& heater, float temp_c) {
-        HappyHareTestAccess::heater_temp(*this)[heater] = temp_c;
-    }
-
-    AmsError execute_gcode(const std::string& /*gcode*/) override {
-        return AmsErrorHelper::success();
-    }
-};
-
-} // namespace helix
+using HHZoneHelper = helix::test::HappyHareZoneRig;
 
 TEST_CASE("The mixed rig collapses to three zones over two units", "[ams][zones][source]") {
-    HHZoneHelper backend;
-    auto& info = backend.mutable_info();
-    info.type_name = "Happy Hare";
-    info.units = {make_unit(0, "QuattroBox", 4, 0), make_unit(1, "EMU", 2, 4)};
-
     // One QuattroBox heater repeated across its four gates, then two bare EMU lanes.
-    backend.set_per_gate({"heater_generic MMU_heater", "heater_generic MMU_heater",
-                          "heater_generic MMU_heater", "heater_generic MMU_heater", "", ""},
-                         {"temperature_sensor MMU_Chamber", "temperature_sensor MMU_Chamber",
-                          "temperature_sensor MMU_Chamber", "temperature_sensor MMU_Chamber",
-                          "temperature_sensor Lane_0", "temperature_sensor Lane_1"});
+    const auto backend = helix::test::heated_box_beside_emu();
 
-    const auto zones = backend.get_environment_zones();
+    const auto zones = backend->get_environment_zones();
 
     REQUIRE(zones.size() == 3);
     CHECK(zones[0].gates == std::vector<int>{0, 1, 2, 3});
@@ -273,8 +235,8 @@ TEST_CASE("A scalar Happy Hare config still falls through to the generic default
 }
 
 TEST_CASE("The capped mock rig queues its second heated zone", "[ams][zones][source]") {
-    AmsBackendMock backend;
-    backend.set_multi_unit_mode(true);
+    AmsBackendMock backend(6);
+    backend.set_unit_layout({4, 2});
     backend.set_environment_mode("capped");
 
     const auto zones = backend.get_environment_zones();
@@ -291,35 +253,4 @@ TEST_CASE("The capped mock rig queues its second heated zone", "[ams][zones][sou
     CHECK(zones[0].dryer.remaining_min == 184);
     // Two interchangeable heated zones are tab-able.
     CHECK(select_zone_presentation(zones) == ZonePresentation::Tabs);
-}
-
-TEST_CASE("The mixed mock rig splits on capability", "[ams][zones][source]") {
-    AmsBackendMock backend;
-    backend.set_multi_unit_mode(true);
-    backend.set_environment_mode("mixed");
-
-    const auto zones = backend.get_environment_zones();
-
-    REQUIRE(zones.size() == 3);
-    CHECK(zones[0].dryer.supported);
-    CHECK_FALSE(zones[1].dryer.supported);
-    CHECK_FALSE(zones[2].dryer.supported);
-    CHECK(zones[0].unit_index == 0);
-    CHECK(zones[1].unit_index == 1);
-    CHECK(select_zone_presentation(zones) == ZonePresentation::List);
-}
-
-TEST_CASE("The emu mock rig is passive per lane", "[ams][zones][source]") {
-    AmsBackendMock backend;
-    backend.set_multi_unit_mode(true);
-    backend.set_environment_mode("emu");
-
-    const auto zones = backend.get_environment_zones();
-
-    REQUIRE(zones.size() == 6);
-    for (const auto& z : zones) {
-        CHECK_FALSE(z.dryer.supported);
-        CHECK(z.gates.size() == 1);
-    }
-    CHECK(select_zone_presentation(zones) == ZonePresentation::List);
 }

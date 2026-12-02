@@ -676,7 +676,32 @@ create_mock_with_features(int gate_count, IMoonrakerClient* mock_client = nullpt
                      real, gate_count);
         gate_count = real;
     }
+    // HELIX_MOCK_AMS_UNITS=<lanes>,<lanes>,...: Happy Hare with one MMU unit per entry,
+    // which sets the lane count.
+    std::vector<int> unit_layout;
+    if (const char* units_env = std::getenv("HELIX_MOCK_AMS_UNITS")) {
+        std::string_view rest(units_env);
+        while (!rest.empty()) {
+            const size_t comma = rest.find(',');
+            const auto lanes =
+                helix::text_io::parse_leading<int>(std::string(rest.substr(0, comma)));
+            rest = comma == std::string_view::npos ? std::string_view{} : rest.substr(comma + 1);
+            if (lanes && *lanes > 0) {
+                unit_layout.push_back(*lanes);
+            }
+        }
+        if (!unit_layout.empty()) {
+            gate_count = 0;
+            for (const int lanes : unit_layout) {
+                gate_count += lanes;
+            }
+        }
+    }
     auto mock = std::make_unique<AmsBackendMock>(gate_count);
+    if (unit_layout.size() > 1) {
+        mock->set_unit_layout(unit_layout);
+        spdlog::info("[AMS Backend] Mock Happy Hare with {} units", unit_layout.size());
+    }
 
     // Find the moonraker mock to subscribe to. get_moonraker_client_mock() is
     // the registered client narrowed to the concrete mock type — non-null only
@@ -714,27 +739,6 @@ create_mock_with_features(int gate_count, IMoonrakerClient* mock_client = nullpt
                                                                 ? PathTopology::HUB
                                                                 : PathTopology::LINEAR);
             spdlog::info("[AMS Backend] Mock Happy Hare {} unit", unit->vendor);
-        } else if (ams_type == "mixed") {
-            mock->set_mixed_topology_mode(true);
-            spdlog::info("[AMS Backend] Mock mixed topology mode enabled");
-        } else if (ams_type == "multi") {
-            mock->set_multi_unit_mode(true);
-            spdlog::info("[AMS Backend] Mock multi-unit mode enabled");
-        } else if (ams_type == "torture") {
-            mock->set_torture_mode(true);
-            spdlog::info("[AMS Backend] Mock torture profile enabled (5 units / 16 lanes)");
-        } else if (ams_type == "stealth") {
-            mock->set_stealth_mode(true);
-            spdlog::info("[AMS Backend] Mock stealth profile enabled (5 units / 7 toolheads)");
-        } else if (ams_type == "afc_direct") {
-            mock->set_afc_direct_mode(true);
-            spdlog::info("[AMS Backend] Mock direct-tool profile enabled (6 units / 4 extruders)");
-        } else if (ams_type == "vivid") {
-            mock->set_vivid_mixed_mode(true);
-            spdlog::info("[AMS Backend] Mock ViViD mixed mode enabled");
-        } else if (ams_type == "htlf_toolchanger" || ams_type == "htlf_tc" || ams_type == "htlf") {
-            mock->set_htlf_toolchanger_mode(true);
-            spdlog::info("[AMS Backend] Mock HTLF+Toolchanger mode enabled");
         }
     }
 
