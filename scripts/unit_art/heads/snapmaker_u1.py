@@ -48,7 +48,12 @@ BODY_ROUND = 0.06
 # centre 0.77 W and its radius 0.31 W, the logo's x-height centre 1.36 W and the logo 0.59 W wide.
 SEAM_Z = 0.26
 FAN_Z, OPENING_R = 0.48, 0.176
-BORE_DEPTH, FAN_R, HUB_R = 0.05, 0.168, 0.128
+# The fan sits 0.03 down a white bore as wide as the opening, so the bore's wall shows all round
+# it and widest at the bottom; its blade ring is 0.88 of the opening's width and its hub 0.73 of
+# the ring's (547c744d: the ring's top gap 25 px and bottom gap 40, ring 290 px across a 325 px
+# rim, hub 225 px across a 295 px ring). The hub sits back in the impeller, so the blades show
+# most below it.
+BORE_DEPTH, FAN_R, HUB_R, HUB_SINK, RIM_SHADOW = 0.03, 0.155, 0.118, 0.02, 0.035
 LOGO_Z, LOGO_X_HEIGHT, LOGO_GAP = 0.81, 0.0375, 0.0035
 MARK = (0.0, 0.155, 0.065, 0.026)  # the top's small mark: centre x, centre y, width, depth
 # On the deck.
@@ -348,8 +353,26 @@ def _clip(poly, window):
     return out
 
 
+def _bore(d):
+    """The opening's white bore: its floor round the fan, half in the rim's shadow, and its inner
+    wall from the rim back to the floor, each strip shaded by where it faces."""
+    back = BORE_DEPTH + 0.004
+    d.disc(0.0, FAN_Z, OPENING_R, back, BORE, sides=48, amb=0.55, dif=0.2, spec=0.0)
+    n = 48
+    for i in range(n):
+        a0, a1 = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n
+        mid = (a0 + a1) / 2
+        inward = (-math.cos(mid), 0.0, -math.sin(mid))
+        if kit.dot(inward, d.camera.view) <= 0:
+            continue
+        rim = [(OPENING_R * math.cos(a), FAN_Z + OPENING_R * math.sin(a)) for a in (a0, a1)]
+        quad = [(rim[0][0], 0.0, rim[0][1]), (rim[1][0], 0.0, rim[1][1]), (rim[1][0], back, rim[1][1]), (rim[0][0], back, rim[0][1])]
+        d.scene.poly(quad, kit.shade(d.camera, BORE, inward, amb=0.62, dif=0.5, spec=0.05))
+
+
 def _fan_parts(d):
-    """The fan at the bottom of the opening's short bore: the dark blade ring, the yellow hub."""
+    """The bore, then the fan down it: the dark blade ring and the yellow hub."""
+    _bore(d)
     y = BORE_DEPTH
     d.disc(0.0, FAN_Z, FAN_R, y, FAN_RING, amb=0.9, dif=0.2, spec=0.0)
     if d.detail:
@@ -358,16 +381,21 @@ def _fan_parts(d):
             edge = [(r, t + 0.25 * (r - HUB_R) / (FAN_R - HUB_R)) for r in (HUB_R * 0.95, (HUB_R + FAN_R) / 2, FAN_R * 0.98)]
             side = edge + [(r, a + 0.045) for r, a in reversed(edge)]
             d.scene.poly([(r * math.cos(a), y - 0.001, FAN_Z + r * math.sin(a)) for r, a in side], FAN_BLADE)
-    d.disc(0.0, FAN_Z, HUB_R, y - 0.002, FAN_HUB, amb=0.75, dif=0.35, spec=0.05)
+    hub = y + HUB_SINK
+    d.disc(0.0, FAN_Z, HUB_R, hub, FAN_HUB, amb=0.75, dif=0.35, spec=0.05)
     if d.detail:
-        d.disc(0.0, FAN_Z, 0.008, y - 0.003, FAN_MARK, sides=10, amb=0.8, dif=0.3)
-        d.face([(-0.006, FAN_Z + 0.085), (0.006, FAN_Z + 0.085), (0.006, FAN_Z + 0.11), (-0.006, FAN_Z + 0.11)], y - 0.003, FAN_MARK, amb=0.8, dif=0.3)
+        d.disc(0.0, FAN_Z, 0.008, hub - 0.001, FAN_MARK, sides=10, amb=0.8, dif=0.3)
+        d.face([(-0.006, FAN_Z + 0.075), (0.006, FAN_Z + 0.075), (0.006, FAN_Z + 0.1), (-0.006, FAN_Z + 0.1)], hub - 0.001, FAN_MARK, amb=0.8, dif=0.3)
+    # The rim's shadow across the top of the bore, deepest under its top edge.
+    arc = [math.pi * (0.04 + 0.92 * i / 24) for i in range(25)]
+    shadow = [(OPENING_R * math.cos(a), FAN_Z + OPENING_R * math.sin(a)) for a in arc]
+    shadow += [(OPENING_R * math.cos(a), FAN_Z + (OPENING_R - RIM_SHADOW) * math.sin(a)) for a in reversed(arc)]
+    d.scene.poly([(x, y - 0.004, z) for x, z in shadow], HOLE, opacity=0.55)
 
 
 def _fan(d):
-    """The round opening: its white bore wall, and the fan a little way in, cut off by the rim
-    wherever the bore's depth shifts it past the edge."""
-    d.disc(0.0, FAN_Z, OPENING_R, -0.002, BORE, sides=48, amb=0.7, dif=0.25, spec=0.0)
+    """The round opening: the bore and the fan down it, cut off by the rim wherever the bore's
+    depth shifts them past the edge."""
     window = [d.camera.project((x, -0.002, z)) for x, z in circle(0.0, FAN_Z, OPENING_R, 48)]
     if not _inside(window[2], window[0], window[1]):
         window.reverse()
