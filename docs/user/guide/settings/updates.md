@@ -16,7 +16,7 @@ Which releases you get:
 |---------|--------------|
 | **Stable** | Tested releases only. Recommended |
 | **Beta** | Preview builds with new features. May have rough edges |
-| **Dev** | Development builds. Only listed once [beta features](help-about.md#enabling-beta-features) are on, and needs a `dev_url` in `/var/lib/helixscreen/update_urls.json` (a file only root can edit; see [CONFIGURATION](../../CONFIGURATION.md)) |
+| **Dev** | Development builds. Only listed once [beta features](help-about.md#enabling-beta-features) are on. It follows the published dev channel, which carries the next version's alphas, unless a `dev_url` in `/var/lib/helixscreen/update_urls.json` names another server (see [CONFIGURATION](../../CONFIGURATION.md)) |
 
 Changing the channel checks the new channel straight away.
 
@@ -28,7 +28,7 @@ Changing the channel checks the new channel straight away.
 - A commented-out copy you edited by hand is left alone; delete it or restore it and re-run the installer if HelixScreen goes missing from Mainsail and Fluidd.
 - HelixScreen never adds the section itself. If the installer did not add one, because your printer's Moonraker could not update HelixScreen safely, none appears on Stable either.
 
-> **Note:** Choosing **Dev** without a `dev_url` in `update_urls.json` shows "Dev channel requires dev_url in update_urls.json" and doesn't check. Dev builds are meant for people working on HelixScreen. Most people should stay on **Stable** or **Beta**.
+> **Note:** Dev builds are alphas of the next version, meant for people testing HelixScreen. Most people should stay on **Stable** or **Beta**.
 
 ---
 

@@ -27,11 +27,16 @@
 #include "ui_update_queue.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/scoped_update_urls.h"
+#include "config.h"
 #include "helix-xml/src/xml/lv_xml.h"
+#include "system/update_checker.h"
+#include "system_settings_manager.h"
 
+#include <chrono>
 #include <lvgl.h>
-
 #include <string>
+#include <thread>
 
 #include "../catch_amalgamated.hpp"
 
@@ -227,4 +232,35 @@ TEST_CASE_METHOD(UpdatesChannelGateFixture, "Update channel picker shows the cha
         CHECK(lv_dropdown_get_selected(dropdown("row_update_channel")) == 1);
         CHECK(lv_dropdown_get_selected(dropdown("row_update_channel_dev")) == 1);
     }
+}
+
+TEST_CASE_METHOD(UpdatesChannelGateFixture, "Choosing Dev needs no dev_url",
+                 "[settings][updates][update][channel][update_checker]") {
+    // Without a dev_url the check reads the published dev manifest, here a refused
+    // loopback port so the check it starts ends at once.
+    helix::test::ScopedUpdateUrls urls("helix_no_dev_url", R"({"r2_url": "http://127.0.0.1:1"})");
+    Config::get_instance()->set<bool>("/beta_features", true);
+    SystemSettingsManager::instance().set_update_channel(1);
+    auto& checker = UpdateChecker::instance();
+    checker.init();
+
+    // The picker's callback binds when the XML is created, so the overlay registers it first.
+    helix::settings::get_updates_settings_overlay().register_callbacks();
+    lv_obj_delete(root_);
+    root_ =
+        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "settings_updates_overlay", nullptr));
+    set_gates(/*beta=*/1, /*update_settings=*/1);
+    lv_obj_t* picker = dropdown("row_update_channel_dev");
+    REQUIRE(lv_dropdown_get_option_count(picker) == 3);
+
+    lv_dropdown_set_selected(picker, 2);
+    lv_obj_send_event(picker, LV_EVENT_VALUE_CHANGED, nullptr);
+
+    CHECK(SystemSettingsManager::instance().get_update_channel() == 2);
+    CHECK(lv_dropdown_get_selected(picker) == 2);
+
+    for (int i = 0; i < 2000 && checker.get_status() == UpdateChecker::Status::Checking; ++i)
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    REQUIRE(checker.get_status() != UpdateChecker::Status::Checking);
+    UpdateQueue::instance().drain();
 }

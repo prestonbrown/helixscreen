@@ -11,7 +11,6 @@
 #include "helix_version.h"
 #include "lvgl/src/others/translation/lv_translation.h"
 #include "platform_info.h"
-#include "system/config_trust.h"
 #include "system/update_checker.h"
 #include "system_settings_manager.h"
 #include "ui/ui_widget_helpers.h"
@@ -52,19 +51,9 @@ void UpdatesSettingsOverlay::register_callbacks() {
     register_xml_callbacks({
         {"on_about_update_channel_changed",
          [](lv_event_t* e) {
-             lv_obj_t* dropdown = lv_event_get_current_target_obj(e);
+             // Dev needs no dev_url: without one the check reads the published dev
+             // manifest (UpdateChecker::fetch_dev_release).
              const int index = helix::ui::event_selected(e);
-
-             if (index == 2 && helix::config_trust::read_update_urls().dev_url.empty()) {
-                 spdlog::warn("[UpdatesSettings] Dev channel selected but no dev_url configured");
-                 int current = SystemSettingsManager::instance().get_update_channel();
-                 lv_dropdown_set_selected(dropdown, static_cast<uint32_t>(current));
-                 ToastManager::instance().show(
-                     ToastSeverity::WARNING,
-                     lv_tr("Dev channel requires dev_url in update_urls.json"), 3000);
-                 return;
-             }
-
              spdlog::info("[UpdatesSettings] Update channel changed: {} ({})", index,
                           index == 0 ? "Stable" : (index == 1 ? "Beta" : "Dev"));
              SystemSettingsManager::instance().set_update_channel(index);

@@ -41,7 +41,7 @@ The server addresses are **not** in `settings.json`. The updater installs whatev
 | Key | Default | What it does |
 |-----|---------|--------------|
 | `r2_url` | `""` (HelixScreen's own server, `https://releases.helixscreen.org`) | The base address for update manifests. Every channel reads `<r2_url>/<channel>/manifest.json`. Self-hosters can point this at their own server. A trailing slash is removed. |
-| `dev_url` | `""` | The address of the Dev channel. When set and the channel is Dev, HelixScreen reads `<dev_url>/manifest.json` directly. It must start with `http://` or `https://`. Choosing Dev in the menu while this is empty is refused with the message "Dev channel requires dev_url in update_urls.json". |
+| `dev_url` | `""` | The address of the Dev channel. When set and the channel is Dev, HelixScreen reads `<dev_url>/manifest.json` directly. It must start with `http://` or `https://`. Left empty, Dev reads the published dev channel at `<r2_url>/dev/manifest.json`. |
 
 The file is used only when it is owned by root or the user HelixScreen runs as, and neither the group nor others can write to it. The folder `/var/lib/helixscreen` is created by the service unit or init script on every platform. Where it is missing:
 
