@@ -4,8 +4,9 @@
 The carriage carries a Dragon Burner cowl with two 4010 blowers, its duct tops rounded over. The hot end tool slots
 into its middle from the front: a plate round its 3010 fan, with four magnets, a window over the fan and a thin
 perforated fin that carries the filament in at its top. The shared feeder sits on the cowl: a plate with a window
-on the left, the spiral-cut lever on the right with its tension spring and red knob, an idler arm across the top,
-the drive gear behind the lever and a round NEMA14 behind them all. Every printed part is black. Sizes are in
+on the left, the spiral-cut lever on the right with its tension spring and knob, an idler arm across the top, the
+drive gear behind the lever and a round NEMA14 behind them all. Shapes follow a running machine's photos; colors
+follow the project's render. Sizes are in
 millimetres; z counts up from the duct feet's underside, y back from the tool's front.
 """
 import math
@@ -15,13 +16,15 @@ from ..head import Drawing, HeadDef, rounded
 from . import dragonburner as db
 
 MM = db.MM
-# Printed parts are black, drawn as lit charcoal so the head reads on a dark screen; neighbouring parts differ a
-# step so their edges show. Metal parts as on the machine.
-TOOL, FEEDER, LEVER, COWL, MOTOR, BLOWER = "#55575d", "#4a4c52", "#5c5e64", "#45474c", "#3d3f44", "#3a3c41"
-HOLE, SCREW_HEAD, SCREW_RING = "#121315", "#1c1d20", "#8d9096"
-MAGNET, SPRING, KNOB = "#c8cad0", "#b9bbc0", "#c4213a"
-FAN_BLADE, FAN_HUB, FAN_HUB_RING = "#4a4d53", "#bdb6a6", "#9c7d4c"
-PTFE = "#b9bcc2"
+# Colors sampled from the project's render (Irbis3D/MedusaHC Images/V-Front.png, front-lit faces): the tool, fin,
+# idler arm and foot bar light grey, the feeder plates and lever a darker grey, the cowl and ducts navy, the blowers
+# black, the motor a grey can with a black end, white screw heads and a light grey knob on a steel spring.
+TOOL, ARM, FEEDER, LEVER, COWL, MOTOR, MOTOR_END, BLOWER = (
+    "#969696", "#8d8d8d", "#5b5a59", "#646362", "#242a63", "#8c8c8c", "#2f2f2f", "#222322")
+HOLE, SCREW_HEAD, SCREW_RING = "#121315", "#d6d6d7", "#a9a9aa"
+MAGNET, SPRING, KNOB = "#c8cad0", "#a8a39f", "#b3aba7"
+FAN_WELL, FAN_BLADE, FAN_HUB, FAN_HUB_RING = "#5e5e5e", "#9a9a9a", "#a3a3a3", "#7c7c7c"
+PTFE, COLLET = "#b9bcc2", "#4a4a4a"
 # The STEP's z of the duct feet's underside; every height below is quoted from the STEP and moved by it.
 FEET = 1.1
 # The cowl sits this far behind the tool's front plate.
@@ -101,7 +104,7 @@ def _side_vent(d):
 
 
 def _screw(d, x, z, y, r=1.8):
-    """A black cap screw with its rim catching the light."""
+    """A cap screw: its head inside a rim that catches the light."""
     d.disc(x * MM, (z - FEET) * MM, r * MM, y, SCREW_RING, sides=12)
     d.disc(x * MM, (z - FEET) * MM, r * 0.7 * MM, y - 0.0004, SCREW_HEAD, sides=12)
 
@@ -109,7 +112,7 @@ def _screw(d, x, z, y, r=1.8):
 def _motor(d):
     ax, az = MOTOR_AXIS
     db._axial_cylinder(d, ax * MM, (az - FEET) * MM, MOTOR_R * MM, *_ys(*MOTOR_Y), MOTOR)
-    d.face(_outline([(ax + MOTOR_R * math.cos(2 * math.pi * i / 28), az + MOTOR_R * math.sin(2 * math.pi * i / 28)) for i in range(28)]), MOTOR_Y[0] * MM, "#323338")
+    d.face(_outline([(ax + MOTOR_R * math.cos(2 * math.pi * i / 28), az + MOTOR_R * math.sin(2 * math.pi * i / 28)) for i in range(28)]), MOTOR_Y[0] * MM, MOTOR_END)
     back = [(-25.1, 68.5), (28.9, 68.5), (28.9, 93.0), (36.1, 97.0), (36.1, 101.0), (33.5, 103.5), (-2.0, 103.5), (-20.4, 106.0), (-25.1, 101.0)]
     d.solid(rounded(_outline(back), 1.2 * MM), *_ys(40.5, 50.5), FEEDER)
 
@@ -137,10 +140,10 @@ def _feeder_left(d):
 
 
 def _lever(d):
-    """The spiral-cut lever over the right of the feeder, the idler arm across the top, spring and red knob."""
+    """The spiral-cut lever over the right of the feeder, the idler arm across the top, spring and knob."""
     y0 = 16.8
     arm = [(10.0, 104.0), (42.0, 104.0), (42.0, 111.0), (10.0, 111.0)]
-    d.solid(rounded(_outline(arm), 1.0 * MM), *_ys(18.5, 24.0), FEEDER, bevel=0.5 * MM)
+    d.solid(rounded(_outline(arm), 1.0 * MM), *_ys(18.5, 24.0), ARM, bevel=0.5 * MM)
     # The spring along x under the lever's right, the red knurled knob on its outer end: the knob turns on the same
     # axis, so it lies flat against the head's side, its face seen from the side and its edge from the front.
     db._cylinder_x(d, 22.0 * MM, (87.0 - FEET) * MM, 2.3 * MM, 23.0 * MM, 30.5 * MM, SPRING, SPRING, n=10)
@@ -157,7 +160,7 @@ def _lever(d):
         _screw(d, 38.5, 107.5, 18.5 * MM - 0.0006)
     # The foot bar under the lever: two button screws and a steel pin.
     foot = [(7.0, 66.0), (30.5, 66.0), (30.5, 73.0), (7.0, 73.0)]
-    d.solid(rounded(_outline(foot), 2.5 * MM), *_ys(18.8, 25.3), FEEDER, bevel=0.5 * MM)
+    d.solid(rounded(_outline(foot), 2.5 * MM), *_ys(18.8, 25.3), ARM, bevel=0.5 * MM)
     if d.detail:
         for x in (20.0, 26.0):
             _screw(d, x, 69.5, 18.8 * MM - 0.0006)
@@ -181,7 +184,7 @@ def _tool(d):
     plate = [(-14.5, 9.0), (14.5, 9.0), (16.5, 11.0), (16.5, 65.5), (15.0, 67.0), (3.5, 67.0), (3.5, 70.0), (-3.5, 70.0), (-3.5, 67.0), (-15.0, 67.0), (-16.5, 65.5), (-16.5, 11.0)]
     d.solid(_outline(plate), *_ys(0.0, COWL_BACK), TOOL, bevel=0.5 * MM)
     front = -0.0005
-    d.fan(0.0, (32.0 - FEET) * MM, 13.6 * MM, front, ring=HOLE, blade=FAN_BLADE, hub=FAN_HUB_RING)
+    d.fan(0.0, (32.0 - FEET) * MM, 13.6 * MM, front, ring=FAN_WELL, blade=FAN_BLADE, hub=FAN_HUB_RING)
     d.disc(0.0, (32.0 - FEET) * MM, 3.4 * MM, front - 0.003, FAN_HUB, sides=20, amb=0.9, dif=0.4)
     for x in (-12.0, 12.0):
         for z in (19.0, 43.0):
@@ -204,7 +207,7 @@ def _tool(d):
     d.tube(4.2 * MM, 1.6 * MM, (67.0 - FEET) * MM, (125.3 - FEET) * MM, 1.6 * MM, PTFE)
     (x0, x1), (y0, y1), (z0, z1) = FILAMENT_BLOCK
     d.solid(rounded(_outline([(x0, z0), (x1, z0), (x1, z1), (x0, z1)]), 1.0 * MM), *_ys(y0, y1), TOOL, bevel=0.5 * MM)
-    d.collet(0.0, COLLET_Y * MM, (z1 - FEET) * MM, color="#b48a3c")
+    d.collet(0.0, COLLET_Y * MM, (z1 - FEET) * MM, color=COLLET)
 
 
 def draw_art(scene, tier):
