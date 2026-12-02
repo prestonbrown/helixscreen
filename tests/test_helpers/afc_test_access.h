@@ -50,6 +50,12 @@ class AfcTestAccess {
     template <class B> static auto& lane_sensors(B& b) {
         return b.lane_sensors_;
     }
+    template <class B> static lv_timer_t* prep_staging_timer(B& b) {
+        return b.prep_staging_timer_.get();
+    }
+    template <class B> static constexpr auto prep_staging_window(const B&) {
+        return B::kPrepStagingWindow;
+    }
     template <class B> static auto& hub_names(B& b) {
         return b.hub_names_;
     }
@@ -128,11 +134,12 @@ class AfcTestAccess {
     template <class B> static auto& toolhead_lane(B& b) {
         return b.toolhead_lane_;
     }
+    /// The toolhead sensors of a single-extruder machine's one head.
     template <class B> static auto& tool_start_sensor(B& b) {
-        return b.tool_start_sensor_;
+        return b.extruder_sensors_["extruder"].tool_start;
     }
     template <class B> static auto& tool_end_sensor(B& b) {
-        return b.tool_end_sensor_;
+        return b.extruder_sensors_["extruder"].tool_end;
     }
     template <class B> static auto& unit_oams_names(B& b) {
         return b.unit_oams_names_;

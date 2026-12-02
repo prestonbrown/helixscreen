@@ -46,7 +46,103 @@ constexpr std::array<const char*, 16> kRoleNames = {
     "Screen",     "Overlay",     "Card",    "Elevated",  "Border",   "Text",
     "Text muted", "Text subtle", "Primary", "Secondary", "Tertiary", "Info",
     "Success",    "Warning",     "Danger",  "Focus"};
+std::string sanitize_filename(const std::string& name) {
+    std::string result;
+    result.reserve(name.size());
+
+    for (char c : name) {
+        if (std::isalnum(static_cast<unsigned char>(c))) {
+            // Keep alphanumeric characters, convert to lowercase
+            result += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        } else if (c == ' ' || c == '-' || c == '_') {
+            // Replace spaces and dashes with underscores
+            if (!result.empty() && result.back() != '_') {
+                result += '_';
+            }
+        }
+        // Skip all other characters (punctuation, special chars, etc.)
+    }
+
+    while (!result.empty() && result.back() == '_') {
+        result.pop_back();
+    }
+
+    // Limit length
+    constexpr size_t kMaxFilenameLen = 32;
+    if (result.size() > kMaxFilenameLen) {
+        result.resize(kMaxFilenameLen);
+        while (!result.empty() && result.back() == '_') {
+            result.pop_back();
+        }
+    }
+
+    return result;
+}
+
+std::string generate_unique_filename(const std::string& base_name, const std::string& themes_dir) {
+    struct stat st {};
+
+    // Free: no user file by that name, and no shipped theme it would hide.
+    auto free = [&st, &themes_dir](const std::string& candidate) {
+        const std::string filepath = themes_dir + "/" + candidate + ".json";
+        return stat(filepath.c_str(), &st) != 0 && !helix::has_default_theme(candidate);
+    };
+    if (free(base_name)) {
+        return base_name;
+    }
+
+    // Append numbers until we find an available name
+    for (int i = 2; i < 100; ++i) {
+        const std::string candidate = base_name + "_" + std::to_string(i);
+        if (free(candidate)) {
+            return candidate;
+        }
+    }
+
+    // Fallback: use timestamp
+    auto now = std::chrono::system_clock::now();
+    auto epoch = now.time_since_epoch();
+    auto seconds = std::chrono::duration_cast<std::chrono::seconds>(epoch).count();
+
+    return base_name + "_" + std::to_string(seconds);
+}
+
 } // namespace
+
+namespace helix::settings {
+
+void apply_as_active_theme(const helix::ThemeData& theme) {
+    // Persist as active theme and apply live (no restart needed)
+    DisplaySettingsManager::instance().set_theme_name(theme.filename);
+    theme_manager_apply_theme(theme, theme_manager_is_dark_mode());
+    get_appearance_settings_overlay().sync_explorer_to_active_theme();
+}
+
+bool save_and_apply_theme(const helix::ThemeData& theme) {
+    const std::string filepath = helix::get_themes_directory() + "/" + theme.filename + ".json";
+    if (!helix::save_theme_to_file(theme, filepath)) {
+        spdlog::error("[Theme Editor] Failed to save theme to '{}'", filepath);
+        return false;
+    }
+    apply_as_active_theme(theme);
+    spdlog::info("[Theme Editor] Theme '{}' saved as {}.json and applied live", theme.name,
+                 theme.filename);
+    return true;
+}
+
+std::string new_theme_filename(const std::string& name, const std::string& themes_dir) {
+    std::string base = sanitize_filename(name);
+    if (base.empty()) {
+        base = "custom_theme";
+    }
+    return generate_unique_filename(base, themes_dir);
+}
+
+const char* theme_role_label(size_t index) {
+    return index < kRoleNames.size() ? kRoleNames[index] : "";
+}
+
+} // namespace helix::settings
 
 helix::ModePalette& ThemeEditorOverlay::get_active_palette() {
     // Edit dark or light palette based on editing mode (set by caller)
@@ -447,25 +543,11 @@ void ThemeEditorOverlay::handle_save_clicked() {
         return;
     }
 
-    // Build filepath from theme filename
-    std::string themes_dir = helix::get_themes_directory();
-    std::string filepath = themes_dir + "/" + editing_theme_.filename + ".json";
-
-    if (helix::save_theme_to_file(editing_theme_, filepath)) {
+    if (helix::settings::save_and_apply_theme(editing_theme_)) {
         clear_dirty();
         original_theme_ = editing_theme_;
-
-        // Persist as active theme and apply live (no restart needed)
-        DisplaySettingsManager::instance().set_theme_name(editing_theme_.filename);
-        theme_manager_apply_theme(editing_theme_, theme_manager_is_dark_mode());
-
-        spdlog::info("[{}] Theme '{}' saved and applied live", get_name(), editing_theme_.name);
-        helix::settings::get_appearance_settings_overlay().sync_explorer_to_active_theme();
-
         // Close the editor overlay
         helix::nav::go_back();
-    } else {
-        spdlog::error("[{}] Failed to save theme to '{}'", get_name(), filepath);
     }
 }
 
@@ -739,108 +821,22 @@ void ThemeEditorOverlay::handle_save_as_confirm() {
         return;
     }
 
-    std::string theme_name(raw_name);
-    std::string themes_dir = helix::get_themes_directory();
-
-    // Sanitize and generate unique filename
-    std::string base_filename = sanitize_filename(theme_name);
-    if (base_filename.empty()) {
-        base_filename = "custom_theme";
-    }
-    std::string unique_filename = generate_unique_filename(base_filename, themes_dir);
-
-    editing_theme_.name = theme_name;
-    editing_theme_.filename = unique_filename;
-
-    std::string filepath = themes_dir + "/" + unique_filename + ".json";
-    if (!helix::save_theme_to_file(editing_theme_, filepath)) {
-        spdlog::error("[{}] Failed to save theme to '{}'", get_name(), filepath);
+    helix::ThemeData saved = editing_theme_;
+    saved.name = raw_name;
+    saved.filename = helix::settings::new_theme_filename(saved.name, helix::get_themes_directory());
+    if (!helix::settings::save_and_apply_theme(saved)) {
         show_save_as_status(lv_tr("Failed to save theme file"));
         return;
     }
-
-    DisplaySettingsManager::instance().set_theme_name(unique_filename);
+    editing_theme_ = saved;
 
     // Clear dirty state
     clear_dirty();
     original_theme_ = editing_theme_;
 
-    spdlog::info("[{}] Theme saved as '{}' (file: {}.json)", get_name(), theme_name,
-                 unique_filename);
-
     Modal::hide(save_as_dialog_);
     save_as_dialog_ = nullptr;
 
-    theme_manager_apply_theme(editing_theme_, theme_manager_is_dark_mode());
-
-    spdlog::info("[{}] Theme saved as '{}' and applied live", get_name(), editing_theme_.name);
-    helix::settings::get_appearance_settings_overlay().sync_explorer_to_active_theme();
-
     // Close the editor overlay
     helix::nav::go_back();
-}
-
-// FILENAME HELPERS
-
-std::string ThemeEditorOverlay::sanitize_filename(const std::string& name) {
-    std::string result;
-    result.reserve(name.size());
-
-    for (char c : name) {
-        if (std::isalnum(static_cast<unsigned char>(c))) {
-            // Keep alphanumeric characters, convert to lowercase
-            result += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-        } else if (c == ' ' || c == '-' || c == '_') {
-            // Replace spaces and dashes with underscores
-            if (!result.empty() && result.back() != '_') {
-                result += '_';
-            }
-        }
-        // Skip all other characters (punctuation, special chars, etc.)
-    }
-
-    while (!result.empty() && result.back() == '_') {
-        result.pop_back();
-    }
-
-    // Limit length
-    constexpr size_t kMaxFilenameLen = 32;
-    if (result.size() > kMaxFilenameLen) {
-        result.resize(kMaxFilenameLen);
-        while (!result.empty() && result.back() == '_') {
-            result.pop_back();
-        }
-    }
-
-    return result;
-}
-
-std::string ThemeEditorOverlay::generate_unique_filename(const std::string& base_name,
-                                                         const std::string& themes_dir) {
-    struct stat st {};
-
-    // Check if base name is available
-    std::string candidate = base_name;
-    std::string filepath = themes_dir + "/" + candidate + ".json";
-
-    if (stat(filepath.c_str(), &st) != 0) {
-        return candidate;
-    }
-
-    // Append numbers until we find an available name
-    for (int i = 2; i < 100; ++i) {
-        candidate = base_name + "_" + std::to_string(i);
-        filepath = themes_dir + "/" + candidate + ".json";
-
-        if (stat(filepath.c_str(), &st) != 0) {
-            return candidate;
-        }
-    }
-
-    // Fallback: use timestamp
-    auto now = std::chrono::system_clock::now();
-    auto epoch = now.time_since_epoch();
-    auto seconds = std::chrono::duration_cast<std::chrono::seconds>(epoch).count();
-
-    return base_name + "_" + std::to_string(seconds);
 }

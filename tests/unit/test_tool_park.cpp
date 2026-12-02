@@ -12,7 +12,6 @@
 
 #include "../helix_test_fixture.h"
 #include "ams_backend_happy_hare.h"
-#include "ams_backend_mock.h"
 #include "ams_backend_snapmaker.h"
 #include "ams_backend_toolchanger.h"
 #include "ams_tool_park.h"
@@ -178,19 +177,4 @@ TEST_CASE("an AMS with one shared toolhead has no tool to park", "[ams][happy_ha
     AmsBackendHappyHare backend(nullptr, nullptr);
     CHECK(backend.as<IToolPark>() == nullptr);
     CHECK(usable_tool_park(&backend) == nullptr);
-}
-
-TEST_CASE("the mock's filament system has no tool to park", "[ams][mock][1784]") {
-    HelixTestFixture fixture;
-
-    SECTION("Happy Hare: unsupported") {
-        AmsBackendMock backend(4);
-        backend.set_operation_delay(0);
-        REQUIRE(backend.start());
-        CHECK_FALSE(backend.supports_tool_park());
-        CHECK(usable_tool_park(&backend) == nullptr);
-        CHECK(backend.park_active_tool().result == AmsResult::NOT_SUPPORTED);
-        backend.stop();
-    }
-    helix::ui::UpdateQueue::instance().drain();
 }

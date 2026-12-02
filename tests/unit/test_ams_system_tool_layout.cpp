@@ -1,6 +1,8 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "../lvgl_test_fixture.h"
+#include "../test_helpers/afc_wire.h"
 #include "ams_backend_mock.h"
 #include "ams_types.h"
 #include "display_numbering.h"
@@ -65,10 +67,10 @@ TEST_CASE("SystemToolLayout: 3 HUB units with unique mapped_tools", "[ams][tool_
 
 // User's exact mixed setup (Box Turtle + 2x OpenAMS)
 
-TEST_CASE("SystemToolLayout: user's exact mixed setup", "[ams][tool_layout]") {
-    // HUB(mapped 0-3) + HUB(mapped 4-7) + PARALLEL(mapped 8-11)
-    helix::AmsBackendMock backend(4);
-    backend.set_mixed_topology_mode(true);
+TEST_CASE_METHOD(LVGLTestFixture, "SystemToolLayout: user's exact mixed setup",
+                 "[ams][tool_layout]") {
+    // PARALLEL(mapped 0-3) + HUB(mapped 4-7) + HUB(mapped 8-11)
+    helix::test::StartedAfc<> backend(helix::test::afc_rig("mixed"));
 
     auto info = backend.get_system_info();
 
@@ -97,15 +99,16 @@ TEST_CASE("SystemToolLayout: user's exact mixed setup", "[ams][tool_layout]") {
     CHECK(layout.units[2].tool_count == 1);
 }
 
-// Mock mixed topology (HUB + HUB + PARALLEL)
+// The mixed AFC rig (PARALLEL + HUB + HUB)
 
-TEST_CASE("SystemToolLayout: mock mixed topology", "[ams][tool_layout]") {
-    helix::AmsBackendMock backend(4);
-    backend.set_mixed_topology_mode(true);
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "SystemToolLayout: the mixed AFC rig gives a PARALLEL unit 4 tools",
+                 "[ams][tool_layout]") {
+    helix::test::StartedAfc<> backend(helix::test::afc_rig("mixed"));
 
     auto info = backend.get_system_info();
 
-    // After mock update, HUB units should have unique per-lane mapped_tool values
+    // AFC maps every lane to a tool of its own, the HUB units' lanes included
     auto layout = compute_system_tool_layout(info, &backend);
 
     CHECK(layout.total_physical_tools == 6);
@@ -360,9 +363,9 @@ TEST_CASE("SystemToolLayout: HUB with no mapped_tool data", "[ams][tool_layout]"
 
 // Full user scenario: virtual→physical for active tool in mixed setup
 
-TEST_CASE("SystemToolLayout: mixed setup active tool mapping", "[ams][tool_layout]") {
-    helix::AmsBackendMock backend(4);
-    backend.set_mixed_topology_mode(true);
+TEST_CASE_METHOD(LVGLTestFixture, "SystemToolLayout: mixed setup active tool mapping",
+                 "[ams][tool_layout]") {
+    helix::test::StartedAfc<> backend(helix::test::afc_rig("mixed"));
 
     auto info = backend.get_system_info();
 
@@ -813,8 +816,9 @@ TEST_CASE("SystemToolLayout: 2 HUB units with different hub_tool_labels stay sep
 
 // MIXED topology tests (lane_is_hub_routed)
 
-TEST_CASE("SystemToolLayout: MIXED topology hub lanes share single nozzle position",
-          "[ams][tool_layout][mixed]") {
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "SystemToolLayout: MIXED topology hub lanes share single nozzle position",
+                 "[ams][tool_layout][mixed]") {
     // 1 MIXED unit: 4 slots, lanes 0,1 direct, lanes 2,3 hub-routed
     // Should produce 3 physical tools (2 direct + 1 hub group), NOT 4
     AmsSystemInfo info;
@@ -839,8 +843,7 @@ TEST_CASE("SystemToolLayout: MIXED topology hub lanes share single nozzle positi
     info.total_slots = 4;
 
     // Need a backend that returns correct slot info for mapped_tool lookup
-    helix::AmsBackendMock backend(4);
-    backend.set_htlf_toolchanger_mode(true);
+    helix::test::StartedAfc<> backend(helix::test::afc_rig("htlf"));
 
     auto layout = compute_system_tool_layout(info, &backend);
 
@@ -850,10 +853,9 @@ TEST_CASE("SystemToolLayout: MIXED topology hub lanes share single nozzle positi
     CHECK(layout.units[0].tool_count == 3);
 }
 
-TEST_CASE("SystemToolLayout: HTLF MIXED + Toolchanger PARALLEL total tools",
-          "[ams][tool_layout][mixed][htlf]") {
-    helix::AmsBackendMock backend(4);
-    backend.set_htlf_toolchanger_mode(true);
+TEST_CASE_METHOD(LVGLTestFixture, "SystemToolLayout: HTLF MIXED + Toolchanger PARALLEL total tools",
+                 "[ams][tool_layout][mixed][htlf]") {
+    helix::test::StartedAfc<> backend(helix::test::afc_rig("htlf"));
 
     auto info = backend.get_system_info();
 
@@ -939,14 +941,13 @@ TEST_CASE("SystemToolLayout: MIXED with all hub lanes gives tool_count 1",
     CHECK(layout.units[0].tool_count == 1);
 }
 
-// Multi-unit mock regression: single toolhead must produce 1 nozzle
+// The multi AFC rig: a single toolhead must produce 1 nozzle
 
-TEST_CASE("SystemToolLayout: multi-unit mock produces 1 physical tool", "[ams][tool_layout]") {
-    // Regression test: multi-unit mock (Box Turtle + Night Owl) both feed
-    // a single T0 toolhead via hub. hub_tool_label must be set so both
-    // units share one physical nozzle position.
-    helix::AmsBackendMock backend(4);
-    backend.set_multi_unit_mode(true);
+TEST_CASE_METHOD(LVGLTestFixture, "SystemToolLayout: the multi AFC rig produces 1 physical tool",
+                 "[ams][tool_layout]") {
+    // A Box Turtle and a Night Owl both feed the one extruder through their
+    // hubs, so both units share one physical nozzle position.
+    helix::test::StartedAfc<> backend(helix::test::afc_rig("multi"));
 
     auto info = backend.get_system_info();
 

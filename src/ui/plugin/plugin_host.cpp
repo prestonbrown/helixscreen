@@ -924,6 +924,42 @@ bool PluginHost::open_settings(const std::string& id) {
     return true;
 }
 
+EnablePlan PluginHost::enable_plan(const std::string& id) const {
+    EnablePlan plan;
+    for (const PluginInfo& p : plugins_) {
+        if (p.dir_name != id || !p.manifest)
+            continue;
+        switch (p.status) {
+        case PluginStatus::Disabled:
+            plan.kind = EnablePlan::Kind::Consent;
+            break;
+        case PluginStatus::NeedsApproval:
+            plan.kind = EnablePlan::Kind::Consent;
+            plan.grown = permission_growth(granted(id), p.manifest->permissions);
+            break;
+        case PluginStatus::Faulted:
+        case PluginStatus::OverBudget:
+            // Re-enable re-runs the load under the current memory budget; consent
+            // already covers the granted permission set.
+            plan.kind = EnablePlan::Kind::Direct;
+            break;
+        case PluginStatus::Loaded:
+            plan.kind = EnablePlan::Kind::AlreadyOn;
+            break;
+        case PluginStatus::Invalid:
+        case PluginStatus::Incompatible:
+            break;
+        }
+        break;
+    }
+    return plan;
+}
+
+const json* PluginHost::loaded_settings(const std::string& id) const {
+    auto it = loaded_.find(id);
+    return it == loaded_.end() ? nullptr : &it->second.settings;
+}
+
 bool PluginHost::set_setting(const std::string& id, const std::string& key, const json& value) {
     auto it = loaded_.find(id);
     if (it == loaded_.end())

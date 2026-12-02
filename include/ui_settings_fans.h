@@ -35,6 +35,11 @@
 
 namespace helix::settings {
 
+/// What a fan rename runs, on the screen and from a browser: stores @p name for
+/// @p object_name ("" returns it to its role or generated name) and shows it on the Fans
+/// page if it is open.
+void apply_fan_name(const std::string& object_name, const std::string& name);
+
 /**
  * @class FanSettingsOverlay
  * @brief Overlay for viewing and renaming discovered fans
@@ -79,6 +84,13 @@ class FanSettingsOverlay : public OverlayBase {
 
     /// Cancel/hide the rename modal
     void cancel_rename();
+
+    /// Shows the fans' names again, when the page is built.
+    void refresh() {
+        if (overlay_root_) {
+            populate_fans();
+        }
+    }
 
   private:
     /// Populate all fan sections from PrinterFanState

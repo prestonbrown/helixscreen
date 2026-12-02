@@ -95,6 +95,7 @@ Welcome to the HelixScreen documentation. Choose your path:
 | [**Maintenance Reminders**](devel/MAINTENANCE.md) | Print-hour meters, per-printer defaults, due notices |
 | [**Sound System**](devel/SOUND_SYSTEM.md) | Audio architecture, JSON themes, backends |
 | [**Built-in Screen Server**](devel/REMOTE_SCREEN.md) | The screen as a Mainsail/Fluidd webcam, remote touch, pairing and the nginx route |
+| [**Web Setup**](devel/WEB_SETUP.md) | The browser setup page: layout, settings and files from a computer, its request rules and threat model |
 | [**UI cost on real boards**](devel/PERFORMANCE.md) | Measured CPU and memory per board, how to measure, open costs |
 | [**Screensavers**](devel/SCREENSAVERS.md) | Registry, shared parts, CPU gate and stored levels, adding a saver |
 | [**LED Control**](devel/LED_CONTROL.md) | LED system: 5 backends, auto-state lighting, overlays |

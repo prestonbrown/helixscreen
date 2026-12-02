@@ -425,6 +425,15 @@ MONOCYPHER_INC := -isystem $(MONOCYPHER_DIR)
 MONOCYPHER_SRCS := $(wildcard $(MONOCYPHER_DIR)/*.c)
 MONOCYPHER_OBJS := $(patsubst $(MONOCYPHER_DIR)/%.c,$(OBJ_DIR)/monocypher/%.o,$(MONOCYPHER_SRCS))
 
+# libyuv (YUV scale + convert): only the timelapse player's YUV converter uses it,
+# and only the Android app and the unit tests build that (mk/tests.mk). The C
+# row functions are enough for tests, so no SIMD files and no inline assembly.
+LIBYUV_DIR := lib/libyuv
+LIBYUV_INC := -isystem $(LIBYUV_DIR)/include
+LIBYUV_SRCS := $(filter-out $(addprefix $(LIBYUV_DIR)/source/,%_neon.cc %_neon64.cc %_sve.cc %_sme.cc),$(wildcard $(LIBYUV_DIR)/source/*.cc))
+LIBYUV_OBJS := $(patsubst $(LIBYUV_DIR)/%.cc,$(OBJ_DIR)/libyuv/%.o,$(LIBYUV_SRCS))
+LIBYUV_COMPILE = $(CXX) $(SUBMODULE_CXXFLAGS) -DLIBYUV_DISABLE_ASM $(1) $(LIBYUV_INC)
+
 # ThorVG sources (.cpp files for SVG support)
 THORVG_SRCS := $(shell find $(LVGL_DIR)/src/libs/thorvg -name "*.cpp" 2>/dev/null)
 THORVG_OBJS := $(patsubst $(LVGL_DIR)/%.cpp,$(OBJ_DIR)/lvgl/%.o,$(THORVG_SRCS))
@@ -463,6 +472,8 @@ APP_C_OBJS := $(patsubst $(SRC_DIR)/%.c,$(OBJ_DIR)/%.o,$(APP_C_SRCS))
 APP_SRCS := $(filter-out $(SRC_DIR)/test_dynamic_cards.cpp $(SRC_DIR)/test_responsive_theme.cpp $(SRC_DIR)/test_gcode_geometry.cpp $(SRC_DIR)/test_gcode_analysis.cpp $(SRC_DIR)/test_sdf_reconstruction.cpp $(SRC_DIR)/test_sparse_grid.cpp $(SRC_DIR)/test_partial_extraction.cpp $(SRC_DIR)/test_render_comparison.cpp $(SRC_DIR)/test_network_tester.cpp $(SRC_DIR)/helix_splash.cpp $(SRC_DIR)/helix_watchdog.cpp $(SRC_DIR)/helix_verify_main.cpp,$(wildcard $(SRC_DIR)/*.cpp) $(wildcard $(SRC_DIR)/*/*.cpp) $(wildcard $(SRC_DIR)/*/*/*.cpp))
 # Exclude src/tools/ — standalone build tools have their own rules in tools.mk
 APP_SRCS := $(filter-out $(wildcard $(SRC_DIR)/tools/*.cpp),$(APP_SRCS))
+# The YUV converter needs libyuv, which only Android's build and the tests link.
+APP_SRCS := $(filter-out $(SRC_DIR)/print/timelapse_yuv.cpp,$(APP_SRCS))
 # Exclude src/bluetooth/ — built as separate shared library (mk/bluetooth.mk)
 APP_SRCS := $(filter-out $(wildcard $(SRC_DIR)/bluetooth/*.cpp),$(APP_SRCS))
 # Exclude GLES renderer when not enabled
@@ -888,7 +899,7 @@ FORCED_INCLUDE := -include $(INC_DIR)/lvgl_pch.h
 # This allows `make strict` to catch issues in project code while ignoring third-party header warnings
 # stb_image headers (used for thumbnail processing)
 STB_INC := -isystem lib/stb
-INCLUDES := -I. -I$(INC_DIR) -Isrc/generated -I$(BUILD_DIR)/generated -isystem lib -isystem lib/glm $(LVGL_INC) $(LIBHV_INC) $(SPDLOG_INC) $(STB_INC) $(LV_MARKDOWN_INC) $(QUIRC_INC) $(MONOCYPHER_INC) -isystem lib/libvterm/include $(WPA_INC) $(SDL2_INC)
+INCLUDES := -I. -I$(INC_DIR) -Isrc/generated -I$(BUILD_DIR)/generated -isystem lib -isystem lib/glm $(LVGL_INC) $(LIBHV_INC) $(SPDLOG_INC) $(STB_INC) $(LV_MARKDOWN_INC) $(QUIRC_INC) $(MONOCYPHER_INC) $(LIBYUV_INC) -isystem lib/libvterm/include $(WPA_INC) $(SDL2_INC)
 
 # The folded helixctl client (src/remote/remote_client.cpp) includes linenoise.h.
 ifeq ($(ENABLE_REMOTE_CONTROL),yes)
@@ -1586,6 +1597,7 @@ PRINT_COMPILE_RULES := \
 	$(LV_MARKDOWN_DIR)/%.c=LV_MARKDOWN_COMPILE \
 	$(QUIRC_DIR)/%.c=QUIRC_COMPILE \
 	$(MONOCYPHER_DIR)/%.c=MONOCYPHER_COMPILE \
+	$(LIBYUV_DIR)/%.cc=LIBYUV_COMPILE \
 	$(VTERM_DIR)/%.c=VTERM_COMPILE \
 	$(LUA_DIR)/%.c=LUA_COMPILE \
 	assets/fonts/%.c=FONT_COMPILE

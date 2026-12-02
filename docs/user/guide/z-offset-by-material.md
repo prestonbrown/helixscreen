@@ -110,6 +110,10 @@ The name the slicer sends is the material type of your filament profile (`PLA`, 
 
 Tap an offset to type a new value in millimeters, with up to three decimals (for example 0.035). Negative values move the nozzle closer to the bed. The new value is saved straight away and used from the next print of that material.
 
+An offset can be set between -1 and 1 mm. A material's offset is a small correction on top of your probe's Z offset, so a value past that is almost always a typo (-15 typed for -0.15).
+
+**Offsets saved before this limit.** Earlier versions allowed up to 5 mm either way. An offset already stored outside -1 to 1 mm is left exactly as it is, and the printer keeps applying it, but Settings marks it "(out of range)" (and the browser setup page shows it in red) so you can check it and enter a value inside the range. HelixScreen never changes a stored offset on its own.
+
 ---
 
 ## Saving During a Print

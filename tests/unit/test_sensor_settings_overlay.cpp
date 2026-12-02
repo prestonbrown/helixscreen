@@ -21,6 +21,7 @@
 #include "ui_settings_sensors.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/scoped_sensor_managers.h"
 #include "../test_helpers/sensor_manager_test_access.h"
 #include "app_globals.h"
 #include "chamber_assignment_options.h"
@@ -233,67 +234,6 @@ std::string read_text(const std::string& path) {
     ss << in.rdbuf();
     return ss.str();
 }
-
-/// One of each sensor kind a section lists.
-helix::PrinterDiscovery every_kind_discovery() {
-    helix::PrinterDiscovery hw;
-    hw.parse_objects(nlohmann::json::array(
-        {"extruder", "heater_bed", "filament_switch_sensor runout", "gcode_button frontDoor",
-         "gcode_button extruder_pos1", "probe", "hall_filament_width_sensor", "bme280 chamber",
-         "load_cell", "temperature_sensor mcu_temp"}));
-    hw.parse_config_keys(nlohmann::json{{"adxl345", nlohmann::json::object()}});
-    return hw;
-}
-
-/// Brings every section's manager up in sync mode on @p hw, and puts the
-/// managers, the discovery and the overlay back afterwards.
-class ScopedSensorManagers {
-  public:
-    explicit ScopedSensorManagers(const helix::PrinterDiscovery& hw) {
-        drop_overlay();
-        for (auto* m : helix::sensors::sensor_managers()) {
-            if (!m->settings_section()) {
-                continue;
-            }
-            was_initialized_[m] = m->subjects_initialized();
-            was_sync_[m] = SensorManagerTestAccess::sync_mode(*m);
-            m->init_subjects();
-            m->set_sync_mode(true);
-            m->discover(hw);
-        }
-        get_printer_state().set_hardware(hw);
-        drain();
-    }
-    ~ScopedSensorManagers() {
-        drop_overlay();
-        const helix::PrinterDiscovery none;
-        for (auto& [m, initialized] : was_initialized_) {
-            m->discover(none);
-            m->set_sync_mode(was_sync_[m]);
-            if (!initialized) {
-                m->deinit_subjects();
-            }
-        }
-        get_printer_state().set_hardware(helix::PrinterDiscovery{});
-        drain();
-    }
-    ScopedSensorManagers(const ScopedSensorManagers&) = delete;
-    ScopedSensorManagers& operator=(const ScopedSensorManagers&) = delete;
-
-    static void drain() {
-        helix::ui::UpdateQueue::instance().drain_until_empty();
-    }
-
-  private:
-    static void drop_overlay() {
-        drain();
-        StaticPanelRegistry::instance().destroy_all();
-        drain();
-    }
-
-    std::map<SensorManager*, bool> was_initialized_;
-    std::map<SensorManager*, bool> was_sync_;
-};
 
 /// Every label text in @p root's tree named @p name.
 void collect_labels(lv_obj_t* root, const char* name, std::vector<std::string>& out) {

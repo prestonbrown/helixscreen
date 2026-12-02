@@ -122,6 +122,16 @@ void AmsOverviewPanel::init_subjects() {
             },
             AmsState::instance().get_subjects_lifetime());
 
+        // A lane the unit moves on its own streams on the unit view's path, with no
+        // operation running and nothing else in the slots changing.
+        lane_motion_observer_ = observe<int>(
+            AmsState::instance().get_path_lane_motion_subject(), this,
+            [](AmsOverviewPanel* self, int) {
+                if (self->open_ && self->panel_ && self->unit_view_active_)
+                    self->request_pages_sync();
+            },
+            AmsState::instance().get_subjects_lifetime());
+
         // The dots are built from this count; their pitch follows it.
         page_count_observer_ = observe<int>(
             AmsState::instance().get_ams_page_count_subject(), this,
@@ -904,6 +914,7 @@ void AmsOverviewPanel::clear_panel_reference() {
     always_show_bypass_observer_.reset();
     dryer_version_observer_.reset();
     page_count_observer_.reset();
+    lane_motion_observer_.reset();
 
     // Clean up sidebar before clearing panel references
     sidebar_.reset();

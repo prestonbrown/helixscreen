@@ -63,8 +63,7 @@ std::optional<filament::MaterialOverride> parse_override(const nlohmann::json& e
         ovr.macro_handles_heating = *heats;
     // The range the field accepts: a hand-edited value outside it is no limit.
     if (const auto flow = helix::json_util::read_field<double>(e, kKeyMaxFlow);
-        flow && *flow >= helix::max_flow::kMinSettableMm3S &&
-        *flow <= helix::max_flow::kMaxSettableMm3S)
+        flow && helix::max_flow::is_settable(*flow))
         ovr.max_flow_mm3_s = static_cast<float>(*flow);
     if (!ovr.nozzle_min && !ovr.nozzle_max && !ovr.bed_temp && !ovr.chamber_temp &&
         !ovr.preheat_macro && !ovr.macro_handles_heating && !ovr.max_flow_mm3_s)

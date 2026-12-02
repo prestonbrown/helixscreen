@@ -40,6 +40,7 @@ This doc is the map: which file owns what, how the gate decides, and how to add 
 | `include/screensaver_clock.h` | The app side of the clock savers: `saver_clock_now`, `clock_print_phase`, the print, date and AM/PM text, `clock_font_fitting`, and `SaverLabel`, a text line kept over a scene that repaints beneath it |
 | `include/screensaver_stroke_digits.h` | Digits as strokes along lines and arcs, rasterised at any size and stroke weight: the flip clock's bold cards, Aqua's ring digits and High Fly's numerals |
 | `include/screensaver_heightfield.h` | The voxel-space column renderer for a surface seen at a grazing angle (`HeightfieldRenderer`), and `upscale_frame`. No LVGL |
+| `include/screensaver_workers.h` | `SaverWorkers`: a saver's own worker threads, parked between frames, that run one job across column lanes and join before the frame reaches LVGL. No LVGL |
 | `include/screensaver_fast_math.h` | Table sine and e^-s, built at compile time into .rodata |
 | `include/screensaver_aqua_sim.h`, `include/screensaver_aqua.h` | Aqua Surface: the water (`AquaWater`), droplets (`AquaSplashes`), the ring clock and the scene (`AquaSim`) |
 | `include/screensaver_highfly_sim.h`, `include/screensaver_highfly.h` | High Fly: the cloud field, textures, the clock and the scene (`HighFlySim`) |
@@ -85,7 +86,7 @@ water at half resolution at 33 ms, then quarter resolution with fewer slices at 
 250 ms; High Fly per `kHighflyLevels`: half resolution at 33 ms, the same without the
 translucent layers, quarter resolution with fewer slices and no towers at 50 ms and at 125 ms,
 and last a still frame that redraws only the clock. While a saver runs, `helix::RefreshPeriodHold` refreshes the display at
-the saver's current period (`follow`), so the display and the saver stay equal at every level. Device measurements assume the pacing that keeps 16 ms even: EGL vsync and a 1 ms
+the saver's current period (`follow`), so the display and the saver stay equal at every level. The refresh gate (`SaverBase::set_waits_for_refresh`) is on for every saver on every board: a frame due before the display showed the last one waits, so on a slow board frames merge and the measured CPU drops with them. Device measurements assume the pacing that keeps 16 ms even: EGL vsync and a 1 ms
 main-loop floor, which every device run sets explicitly (`scripts/screensaver-perf/arm_measure.sh`).
 
 ## Waking
@@ -221,10 +222,27 @@ samples `CLOCK_PROCESS_CPUTIME_ID` (every thread, LVGL's draw thread included) a
   up to 10 s, and 0 under 3 s of samples.
 - A run ignores its first second, then closes a 5 s window after another for as long as it runs:
   `(cpu delta - baseline * wall) / wall` as a share of one core.
-- The budget is `saver_budget_share`, as a share of one core: 4 or more cores 100% (50% when
-  every core is an in-order efficiency design, `PlatformCapabilities::efficiency_cores_only`),
-  3 cores 75%, 2 cores 50%, 1 core 10%. While `SaverHost::is_printing` says a print holds the
-  machine: 25%, 18.5%, 12.5% and 5%.
+- The budget and the threads a saver draws with come from `saver_cpu_plan`. Idle on 4 or more
+  fast cores, not all of them efficiency cores, a saver that can split its frame
+  (`SaverBase::max_threads` above 1, so far only Aqua Surface) draws with `kSaverMaxThreads` (2)
+  threads and a budget of one core per thread, 200%. Fast cores (`saver_fast_cores`) are every
+  core on a board of one design and the big cores of a big.LITTLE board
+  (`PlatformCapabilities::fast_cpus`, the cores whose Arm part is not an in-order efficiency
+  design); a board that mixes designs it cannot rank has none, and the manager and the saver
+  read them from one place, `PlatformCapabilities::cached`. On a big.LITTLE board the saver's
+  worker threads (`SaverWorkers`) keep to the big cores, since the scheduler otherwise settles
+  two half-loaded threads on the little cores. The LVGL thread keeps its own cores, so a thread
+  it starts while the saver runs does not inherit a narrowed mask. A drop to one thread, as
+  when a print starts mid-run, ends the workers at once; a worker the system refuses to start
+  lowers `max_threads`, and the threads and budget with it. Everything else draws on the LVGL
+  thread alone with `saver_budget_share`, as a share of one core: 4 or more cores 100% (50% when every
+  core is an in-order efficiency design, `PlatformCapabilities::efficiency_cores_only`), 3 cores
+  75%, 2 cores 50%, 1 core 10%. While `SaverHost::is_printing` says a print holds the machine:
+  25%, 18.5%, 12.5% and 5%, on one thread. The manager sets the threads (`SaverBase::set_threads`)
+  before a saver starts and again at every sample, gated or not, so a print starting mid-run
+  takes the saver back to one thread from its next frame. A change of threads restarts the
+  window, so a window measured on two threads is never judged against one thread's budget.
+  A stored level keeps the threads it was earned with; a run with fewer starts a rung lower.
 - `decide_saver_level`: over budget the saver steps down one level at its next natural break;
   over budget at the bottom level the saver is too heavy for the board, and its fallback takes
   over at once. Within budget the level stays, and a window at or under `kStepUpComfort` (60%)
@@ -780,6 +798,14 @@ frame; `upscale_frame()` writes rows and columns of it to the canvas at 2x (bili
 other scale (replicated), dithered at 16 bpp. It decides the output format once per call, sums
 the three channels in 16-bit lanes of one word, and at 32 bpp copies a replicated row from the
 row above. Both savers render at half the canvas and upscale.
+
+Every column of a render is independent, so `render(scene, workers)` runs it in lanes, one
+per `SaverWorkers` thread, when the scene's `max_lanes()` allows (Aqua's does; High Fly's is 1).
+Lanes pull chunks of `kRenderChunkColumns` columns until none are left, so a lane on a slower
+core draws fewer. A lane runs every slice over one chunk at a time (`HeightfieldColumns`) and
+keeps its own scratch, the scene takes the column past a lane's end from the grid rather than from the
+neighboring lane, and `render()` returns once every lane has, before the silhouette pass that
+reads across columns. The output is the same, byte for byte, for any number of lanes.
 
 ## Aqua Surface
 

@@ -160,6 +160,13 @@ class BeltPanelFixture : public XMLTestFixture {
     BeltTensionPanel& panel() {
         return *panel_;
     }
+    /// Back, then open the panel again, as open_belt_tension_panel() does.
+    void reopen() {
+        panel_->on_deactivating(DeactivateReason::NavigateAway);
+        panel_->set_api(&client_, &api_);
+        panel_->on_activate();
+    }
+
     MoonrakerClientMock& mock() {
         return client_;
     }
@@ -3056,13 +3063,171 @@ TEST_CASE("portrait START stacks the Sweep card over the Pluck card", "[belt][pa
     }
 }
 
+namespace {
+
+/// The settle scripts the mock received: each one's lap count.
+std::vector<int> settle_laps_sent(BeltPanelFixture& fx) {
+    std::vector<int> out;
+    bool in_script = false;
+    int corners = 0;
+    for (const auto& g : fx.mock().gcode_script_history()) {
+        if (g == "SAVE_GCODE_STATE NAME=helix_belt_settle") {
+            in_script = true;
+            corners = 0;
+        } else if (in_script && g.rfind("RESTORE_GCODE_STATE", 0) == 0) {
+            in_script = false;
+            // The approach and the return to the probe point are not corners.
+            out.push_back((corners - 2) / 4);
+        } else if (in_script && g.rfind("G1 X", 0) == 0) {
+            ++corners;
+        }
+    }
+    return out;
+}
+
+} // namespace
+
+TEST_CASE("Pluck belts settles the belts once and parks, then listens",
+          "[belt][panel][pluck_view]") {
+    BeltPanelFixture fx;
+    REQUIRE(fx.wait_gate_open());
+    fx.mock().clear_gcode_script_history();
+    lv_obj_send_event(named(fx, "btn_pluck"), LV_EVENT_CLICKED, nullptr);
+    REQUIRE(fx.state_int("belt_tension_state") ==
+            static_cast<int>(BeltTensionPanel::ViewState::PLUCK));
+    REQUIRE(fx.pump_until([&] { return fx.panel().pluck().listening(); }, 10000));
+    CHECK(settle_laps_sent(fx) == std::vector<int>{helix::calibration::kPluckSettleLaps});
+    CHECK(fx.state_int("bp_preparing") == 0);
+}
+
+namespace {
+std::vector<std::string> buzz_lines(BeltPanelFixture& fx); // defined with the identify cases
+} // namespace
+
+/// Anything that moves the head: a home, or a settle's laps.
+static bool sent_motion(BeltPanelFixture& fx) {
+    for (const auto& g : fx.mock().gcode_script_history()) {
+        if (g.rfind("G28", 0) == 0 || g == "SAVE_GCODE_STATE NAME=helix_belt_settle") {
+            return true;
+        }
+    }
+    return false;
+}
+
+TEST_CASE("Cancel while the belts settle never starts listening", "[belt][panel][pluck_view]") {
+    BeltPanelFixture fx;
+    REQUIRE(fx.wait_gate_open());
+    fx.mock().clear_gcode_script_history();
+    lv_obj_send_event(named(fx, "btn_pluck"), LV_EVENT_CLICKED, nullptr);
+    REQUIRE(fx.state_int("bp_preparing") == 1);
+    CHECK_FALSE(fx.panel().pluck().listening());
+    lv_obj_send_event(named(fx, "bp_btn_cancel_preparing"), LV_EVENT_CLICKED, nullptr);
+    fx.pump_ms(2000);
+    CHECK(fx.state_int("belt_tension_state") ==
+          static_cast<int>(BeltTensionPanel::ViewState::START));
+    CHECK(fx.state_int("bp_preparing") == 0);
+    CHECK_FALSE(fx.panel().pluck().listening());
+    // The probe point's query answered after Cancel: it homes and laps nothing.
+    CHECK_FALSE(sent_motion(fx));
+}
+
+TEST_CASE("Leaving the panel while a settle's query is out sends no motion",
+          "[belt][panel][pluck_view]") {
+    for (const bool pluck : {true, false}) {
+        INFO((pluck ? "pluck" : "sweep"));
+        BeltPanelFixture fx;
+        REQUIRE(fx.wait_gate_open());
+        fx.mock().clear_gcode_script_history();
+        if (pluck) {
+            lv_obj_send_event(named(fx, "btn_pluck"), LV_EVENT_CLICKED, nullptr);
+            REQUIRE(fx.state_int("bp_preparing") == 1);
+        } else {
+            fx.panel().handle_start_clicked();
+            REQUIRE(fx.state_int("belt_tension_state") ==
+                    static_cast<int>(BeltTensionPanel::ViewState::RUNNING));
+        }
+        fx.panel().on_deactivating(DeactivateReason::NavigateAway);
+        fx.pump_ms(2000);
+        CHECK_FALSE(sent_motion(fx));
+        CHECK(fx.state_int("bp_preparing") == 0);
+        CHECK_FALSE(fx.panel().pluck().listening());
+    }
+}
+
+TEST_CASE("After Cancel the gate stays shut until the motion already sent answers",
+          "[belt][panel][pluck_view]") {
+    BeltPanelFixture fx;
+    REQUIRE(fx.wait_gate_open());
+    lv_obj_send_event(named(fx, "btn_pluck"), LV_EVENT_CLICKED, nullptr);
+    REQUIRE(fx.pump_until([&] { return fx.panel().pluck().listening(); }, 10000));
+    // Show me sends its buzz at once; Cancel then stops listening for its answer.
+    fx.panel().handle_pluck_show_belt();
+    REQUIRE_FALSE(buzz_lines(fx).empty());
+    REQUIRE(fx.state_int("bt_can_start") == 0);
+    lv_obj_send_event(named(fx, "bp_btn_cancel"), LV_EVENT_CLICKED, nullptr);
+    CHECK(fx.state_int("belt_tension_state") ==
+          static_cast<int>(BeltTensionPanel::ViewState::START));
+    CHECK(fx.state_int("bt_can_start") == 0);
+    REQUIRE(fx.pump_until([&] { return fx.state_int("bt_can_start") == 1; }, 10000));
+}
+
+TEST_CASE("Reopening the panel mid-motion keeps the gate shut until the motion answers",
+          "[belt][panel][pluck_view]") {
+    BeltPanelFixture fx;
+    REQUIRE(fx.wait_gate_open());
+    lv_obj_send_event(named(fx, "btn_pluck"), LV_EVENT_CLICKED, nullptr);
+    REQUIRE(fx.pump_until([&] { return fx.panel().pluck().listening(); }, 10000));
+    fx.panel().handle_pluck_show_belt();
+    REQUIRE_FALSE(buzz_lines(fx).empty());
+    fx.reopen();
+    CHECK(fx.state_int("bt_can_start") == 0);
+    REQUIRE(fx.pump_until([&] { return fx.state_int("bt_can_start") == 1; }, 10000));
+}
+
+TEST_CASE("Pluck belts after a settle cancelled during its probe-point query settles once",
+          "[belt][panel][pluck_view]") {
+    BeltPanelFixture fx;
+    REQUIRE(fx.wait_gate_open());
+    fx.mock().clear_gcode_script_history();
+    lv_obj_send_event(named(fx, "btn_pluck"), LV_EVENT_CLICKED, nullptr);
+    REQUIRE(fx.state_int("bp_preparing") == 1);
+    lv_obj_send_event(named(fx, "bp_btn_cancel_preparing"), LV_EVENT_CLICKED, nullptr);
+    REQUIRE(fx.pump_until([&] { return fx.state_int("bt_can_start") == 1; }, 10000));
+    fx.mock().clear_gcode_script_history();
+    lv_obj_send_event(named(fx, "btn_pluck"), LV_EVENT_CLICKED, nullptr);
+    REQUIRE(fx.pump_until([&] { return fx.panel().pluck().listening(); }, 10000));
+    CHECK(settle_laps_sent(fx) == std::vector<int>{helix::calibration::kPluckSettleLaps});
+}
+
+TEST_CASE("The settle before a pluck shows the E-stop", "[belt][panel][pluck_view]") {
+    using V = BeltTensionPanel::ViewState;
+    CHECK(
+        BeltTensionPanel::stage_needs(V::PLUCK, BeltTensionPanel::TunePhase{}, true).machine_busy);
+    CHECK_FALSE(
+        BeltTensionPanel::stage_needs(V::PLUCK, BeltTensionPanel::TunePhase{}, false).machine_busy);
+}
+
+TEST_CASE("Pluck A after an adjustment settles the belts again first",
+          "[belt][panel][pluck_view]") {
+    BeltPanelFixture fx;
+    REQUIRE(fx.wait_gate_open());
+    lv_obj_send_event(named(fx, "btn_pluck"), LV_EVENT_CLICKED, nullptr);
+    REQUIRE(fx.pump_until([&] { return fx.panel().pluck().listening(); }, 10000));
+    fx.mock().clear_gcode_script_history();
+    fx.panel().handle_pluck_repluck(helix::calibration::PluckBelt::A);
+    CHECK(fx.state_int("bp_preparing") == 1);
+    REQUIRE(fx.pump_until_int("bp_preparing", 0, 10000));
+    CHECK(settle_laps_sent(fx) == std::vector<int>{helix::calibration::kPluckSettleLaps});
+    CHECK(fx.panel().pluck().listening());
+}
+
 TEST_CASE("Pluck belts opens the pluck mode, and Cancel ends it", "[belt][panel][pluck_view]") {
     BeltPanelFixture fx;
     REQUIRE(fx.wait_gate_open());
     lv_obj_send_event(named(fx, "btn_pluck"), LV_EVENT_CLICKED, nullptr);
     REQUIRE(fx.state_int("belt_tension_state") ==
             static_cast<int>(BeltTensionPanel::ViewState::PLUCK));
-    CHECK(fx.panel().pluck().listening());
+    REQUIRE(fx.pump_until([&] { return fx.panel().pluck().listening(); }, 10000));
     CHECK(fx.state_int("bp_phase") == 0);
     lv_obj_send_event(named(fx, "bp_btn_cancel"), LV_EVENT_CLICKED, nullptr);
     CHECK(fx.state_int("belt_tension_state") ==
@@ -4280,4 +4445,38 @@ TEST_CASE("a panel that has been left stops following the layout", "[belt][panel
     fx.panel().on_activate();
     UpdateQueue::instance().drain();
     CHECK(fx.text("bt_slot_0_name") == "Left belt");
+}
+
+TEST_CASE("Show me buzzes the motor of the belt being plucked", "[belt][panel][pluck_view]") {
+    BeltPanelFixture fx;
+    REQUIRE(fx.wait_gate_open());
+    lv_obj_send_event(named(fx, "btn_pluck"), LV_EVENT_CLICKED, nullptr);
+    REQUIRE(fx.pump_until([&] { return fx.panel().pluck().listening(); }, 10000));
+    for (const auto& [phase, stepper] :
+         {std::pair{helix::calibration::PluckPhase::BELT_A, "STEPPER_BUZZ STEPPER=stepper_y"},
+          std::pair{helix::calibration::PluckPhase::BELT_B, "STEPPER_BUZZ STEPPER=stepper_x"}}) {
+        fx.mock().clear_gcode_script_history();
+        lv_subject_set_int(lv_xml_get_subject(nullptr, "bp_phase"), static_cast<int>(phase));
+        fx.panel().handle_pluck_show_belt();
+        REQUIRE(fx.pump_until([&] { return !buzz_lines(fx).empty(); }, 5000));
+        CHECK(buzz_lines(fx).front() == stepper);
+        REQUIRE(fx.pump_until([&] { return fx.state_int("bt_can_start") == 1; }, 5000));
+    }
+}
+
+TEST_CASE("Show me hides once the belt is heard, the naming tip once it is named",
+          "[belt][panel][pluck_view]") {
+    BeltPanelFixture fx;
+    REQUIRE(fx.wait_gate_open());
+    set_layout(helix::calibration::BeltLayout::UNSET);
+    UpdateQueue::instance().drain();
+    CHECK_FALSE(lv_obj_has_flag(named(fx, "bp_name_belts_hint"), LV_OBJ_FLAG_HIDDEN));
+    set_layout(helix::calibration::BeltLayout::A_RIGHT_B_LEFT);
+    UpdateQueue::instance().drain();
+    CHECK(lv_obj_has_flag(named(fx, "bp_name_belts_hint"), LV_OBJ_FLAG_HIDDEN));
+    lv_subject_set_int(lv_xml_get_subject(nullptr, "bp_heard"), 0);
+    CHECK_FALSE(lv_obj_has_flag(named(fx, "bp_btn_show_belt"), LV_OBJ_FLAG_HIDDEN));
+    lv_subject_set_int(lv_xml_get_subject(nullptr, "bp_heard"), 1);
+    CHECK(lv_obj_has_flag(named(fx, "bp_btn_show_belt"), LV_OBJ_FLAG_HIDDEN));
+    set_layout(helix::calibration::BeltLayout::UNSET);
 }

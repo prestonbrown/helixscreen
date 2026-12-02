@@ -71,6 +71,9 @@ ChannelVersionRelation compare_channel_version(const std::string& installed,
 namespace helix {
 class IMoonrakerClient;
 class IMoonrakerAPI;
+namespace tls {
+class TransferCancel;
+}
 
 /// Why a check refuses a release it found, so the row can say so.
 enum class CheckRefusal {
@@ -908,7 +911,15 @@ class UpdateChecker {
     bool fetch_beta_release(ReleaseInfo& info, std::string& error);
     /// The beta manifest, or GitHub's newest beta-line release when it cannot be reached.
     bool fetch_beta_line_release(ReleaseInfo& info, std::string& error);
+    /// The dev manifest (dev_url's, else R2's), or without a dev_url GitHub's newest
+    /// prerelease when R2 cannot be reached.
     bool fetch_dev_release(ReleaseInfo& info, std::string& error);
+    /// GitHub's release list read with @p parse, then verify_github_release() for
+    /// @p channel: the beta and dev fallbacks when their R2 manifest cannot be reached.
+    bool fetch_github_list_release(std::string_view channel,
+                                   bool (*parse)(const std::string&, ReleaseInfo&, std::string&,
+                                                 const std::vector<std::string>&),
+                                   ReleaseInfo& info, std::string& error);
     /// helix::verify_github_fallback_release() on @p info, a release the GitHub API picked
     /// for @p channel because its manifest on R2 could not be reached.
     void verify_github_release(ReleaseInfo& info, std::string_view channel);
@@ -1019,6 +1030,8 @@ class UpdateChecker {
     UpdateChannel cached_channel_{UpdateChannel::Stable};
     std::string cached_dev_url_;
     std::string cached_r2_base_url_;
+    /// Where the release-list fallbacks ask; empty means GitHub's API. Tests only.
+    std::string github_releases_url_;
     /// The key channel manifests must verify against: the compiled-in release key unless
     /// update_urls.json names another.
     std::string cached_release_pubkey_;
@@ -1141,6 +1154,10 @@ class UpdateChecker {
         /// The release as the main thread saw it when the worker started. The
         /// worker never reads cached_info_.
         std::string url;
+        /// The same file on GitHub, tried when @c url fails; empty when there is none.
+        std::string mirror_url;
+        /// Ends the transfer in flight when the user cancels.
+        std::shared_ptr<helix::tls::TransferCancel> transfer_cancel;
         std::string version;
         std::string sha256;
         size_t download_bytes = 0;
@@ -1362,6 +1379,12 @@ bool is_beta_line_version(const std::string& version);
 bool parse_github_beta_release(const std::string& json_str, UpdateChecker::ReleaseInfo& info,
                                std::string& error, const std::vector<std::string>& asset_keys);
 
+/// The Dev channel's answer from GitHub's release list @p json_str: the non-draft release
+/// with the highest prerelease version (an alpha, beta or rc: the dev channel carries the
+/// devel line's alphas and every beta). A release without a prerelease suffix never is.
+bool parse_github_dev_release(const std::string& json_str, UpdateChecker::ReleaseInfo& info,
+                              std::string& error, const std::vector<std::string>& asset_keys);
+
 /**
  * @brief Parse a release manifest (R2 and dev channel schema) into ReleaseInfo
  *
@@ -1406,6 +1429,20 @@ bool release_is_verified(const UpdateChecker::ReleaseInfo& info);
 /// repository are fixed: nothing a GitHub API answer says can move where the file comes from.
 std::string github_release_asset_url(const std::string& tag, std::string_view file);
 
+/// The GitHub copy of a file the release CDN serves for release @p tag, or empty. Only a file
+/// directly under `<r2_base>/releases/<tag>/` has one: the release workflow attaches the same
+/// file to the GitHub release, so a device that cannot reach the CDN still has a source. The
+/// copy is checked against the same SHA-256 as the original.
+std::string release_mirror_url(const std::string& download_url, const std::string& r2_base,
+                               const std::string& tag);
+
+/// Downloads from each of @p urls in turn until @p download returns a non-zero size or
+/// @p stop returns true. Returns that size, or 0 when every source failed; @p used names the
+/// source that answered.
+size_t download_first_available(const std::vector<std::string>& urls,
+                                const std::function<size_t(const std::string&)>& download,
+                                const std::function<bool()>& stop, std::string* used = nullptr);
+
 /**
  * @brief parse_release_manifest() of a GitHub release's own signed manifest
  *
@@ -1422,15 +1459,24 @@ bool parse_signed_github_release_manifest(const std::string& json_str, int sig_s
                                           UpdateChecker::ReleaseInfo& info, std::string& error,
                                           const std::vector<std::string>& asset_keys);
 
-/// A GET returning {status, body}; status 0 when the request failed.
-using HttpGet = std::function<std::pair<int, std::string>(const std::string& url)>;
+/// What a GET answered. status is 0 when the request failed, too_large set as well when
+/// the failure was a body over the request's size limit.
+struct HttpGetResult {
+    int status = 0;
+    std::string body;
+    bool too_large = false;
+};
+
+/// A GET of @p url that reads at most @p max_bytes of body.
+using HttpGet = std::function<HttpGetResult(const std::string& url, size_t max_bytes)>;
 
 /// What a stable or beta check falls back to when the channel manifest is unreachable:
 /// @p api_release, the release the GitHub API picked, replaced by the release its signed
 /// `release-manifest.json` describes (verified, with that manifest's GitHub URLs and SHA-256)
 /// when parse_signed_github_release_manifest() accepts it for @p channel. Only a release newer
 /// than @p installed is looked up. A missing or refused manifest returns @p api_release,
-/// which check_refusal() refuses as Unverified.
+/// which check_refusal() refuses as Unverified. The manifest is read within 4 MiB and its
+/// signature within 1 KiB, and the signature is asked for only after a 200 manifest.
 UpdateChecker::ReleaseInfo verify_github_fallback_release(
     const UpdateChecker::ReleaseInfo& api_release, const std::string& installed,
     std::string_view channel, const HttpGet& get, const helix::release_signature::ChannelKeys& keys,

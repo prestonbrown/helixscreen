@@ -7,35 +7,31 @@
 
 #if HELIX_HAS_TIMELAPSE_VIEWER
 
+#include "timelapse_frame_source.h"
 #include "timelapse_playback.h"
 
 #include <atomic>
 #include <condition_variable>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <string>
-#include <sys/types.h>
 #include <thread>
 #include <vector>
 
 namespace helix::timelapse {
 
-/// The video's size, rate and duration: ffprobe when installed, else ffmpeg's
-/// own header. BLOCKING; ends early once @p cancel turns true.
-std::optional<VideoInfo> probe_video(const std::string& path, const std::atomic<bool>& cancel);
-
 /**
- * @brief Decodes one video through an ffmpeg child into paced raw frames
+ * @brief Decodes one video through the build's FrameSource into paced raw frames
  *
  * A worker thread (joined by stop() and the destructor) probes the video,
- * runs ffmpeg with its stdout on a pipe, cuts the stream into frames and
- * publishes each into exchange() one frame period before it is due, stamped
- * with its due time; the UI's own timer shows it then. The worker paces
- * against the monotonic clock and never waits on the UI. Pause stops reading, so
- * ffmpeg blocks on the full pipe and costs nothing; a seek replaces the child
- * with one started at the new time. When the stream ends the worker waits for
- * a seek (replay) or stop. Every child is reaped before the next starts and
+ * reads frames from a FrameSource and publishes each into exchange() one
+ * frame period before it is due, stamped with its due time; the UI's own
+ * timer shows it then. The worker paces against the monotonic clock and never
+ * waits on the UI. Pause stops reading, so the source idles; a seek closes the
+ * run and opens one at the new time. When the stream ends the worker waits for
+ * a seek (replay) or stop. Every run is closed before the next opens and
  * before stop() returns.
  *
  * Every Events callback runs on the worker thread: marshal to the UI with
@@ -56,10 +52,10 @@ class PlayerDecoder {
         std::string path;
         FrameSize box; ///< the area frames are fitted into
         RawPixelFormat format = RawPixelFormat::Xrgb8888;
-        /// Overrides probe_video(); tests use it to avoid ffprobe.
+        /// Overrides probe_video(); tests use it to avoid the backend.
         std::function<std::optional<VideoInfo>(const std::atomic<bool>& cancel)> probe;
-        /// Overrides ffmpeg_decode_args(); tests use it to stand in a fake stream.
-        std::function<std::vector<std::string>(double start_s, FrameSize out)> decode_argv;
+        /// Overrides make_frame_source(); tests stand in a fake source.
+        std::function<std::unique_ptr<FrameSource>()> make_source;
     };
 
     PlayerDecoder() = default;
@@ -73,7 +69,7 @@ class PlayerDecoder {
     void resume();
     /// Restart decoding at @p seconds; from an ended stream this replays.
     void seek(double seconds);
-    /// Stop the worker, kill and reap the child, and join. Idempotent.
+    /// Stop the worker, close the source's run, and join. Idempotent.
     void stop();
 
     [[nodiscard]] FrameExchange& exchange() {
@@ -83,16 +79,12 @@ class PlayerDecoder {
     [[nodiscard]] uint64_t generation() const {
         return generation_.load();
     }
-    /// The running ffmpeg child, or -1 between children.
-    [[nodiscard]] pid_t child_pid() const {
-        return child_pid_.load();
-    }
 
   private:
     void run();
-    /// Decode one child's stream from @p start_s; false when it ended on its own.
-    bool decode_from(double start_s, double fps, FrameSize out, uint64_t generation,
-                     bool& got_frame);
+    /// Decode one run of @p source from @p start_s; false when it ended on its own.
+    bool decode_from(FrameSource& source, double start_s, double fps, FrameSize out,
+                     uint64_t generation, bool& got_frame, bool& failed);
     /// Wait while paused; true when the run should stop reading (stop or seek).
     bool wait_while_paused(std::unique_lock<std::mutex>& lock);
 
@@ -109,7 +101,6 @@ class PlayerDecoder {
     std::optional<double> seek_to_;
 
     std::atomic<uint64_t> generation_{0};
-    std::atomic<pid_t> child_pid_{-1};
     std::thread worker_;
 };
 

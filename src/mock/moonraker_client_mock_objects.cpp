@@ -353,7 +353,7 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
         if (self->impl().get_printer_type() == MoonrakerClientMock::PrinterType::CREALITY_K2_PLUS) {
             commands["SET_NOZZLE_DIAMETER"] = "Set the nozzle diameter";
         }
-        if (self->impl().is_mock_afc_boxturtle()) {
+        if (self->impl().is_mock_afc_rig()) {
             // The AFC DEV lane commands the AFC mock answers.
             commands["AFC_SET_SPOOL_TEMP"] = "Set spool temperatures for a lane";
             commands["SET_FILAMENT_INFO"] = "Sets filament vendor and name for a lane";
@@ -569,6 +569,9 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                 const json reforge_sections = self->impl().reforge_afc_config_sections();
                 status_obj["configfile"]["settings"].merge_patch(reforge_sections);
                 status_obj["configfile"]["config"].merge_patch(reforge_sections);
+                const json afc_sections = self->impl().afc_rig_config_sections();
+                status_obj["configfile"]["settings"].merge_patch(afc_sections);
+                status_obj["configfile"]["config"].merge_patch(afc_sections);
                 status_obj["configfile"]["settings"].merge_patch(
                     self->impl().happy_hare_config_sections());
 
@@ -682,6 +685,10 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
             if (self->impl().is_mock_multiace()) {
                 if (objects.contains("ace")) {
                     status_obj["ace"] = self->impl().multiace_status_json();
+                }
+                if (objects.contains("print_task_config")) {
+                    status_obj["print_task_config"] =
+                        self->impl().multiace_print_task_config_json();
                 }
                 if (objects.contains("filament_feed left")) {
                     status_obj["filament_feed left"] = self->impl().u1_feed_side_json(0);
@@ -1038,6 +1045,10 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                 if (objects.contains("ace")) {
                     status_obj["ace"] = self->impl().multiace_status_json();
                 }
+                if (objects.contains("print_task_config")) {
+                    status_obj["print_task_config"] =
+                        self->impl().multiace_print_task_config_json();
+                }
                 if (objects.contains("filament_feed left")) {
                     status_obj["filament_feed left"] = self->impl().u1_feed_side_json(0);
                 }
@@ -1365,6 +1376,9 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                 const json reforge_sections = self->impl().reforge_afc_config_sections();
                 status_obj["configfile"]["settings"].merge_patch(reforge_sections);
                 status_obj["configfile"]["config"].merge_patch(reforge_sections);
+                const json afc_sections = self->impl().afc_rig_config_sections();
+                status_obj["configfile"]["settings"].merge_patch(afc_sections);
+                status_obj["configfile"]["config"].merge_patch(afc_sections);
                 status_obj["configfile"]["settings"].merge_patch(
                     self->impl().happy_hare_config_sections());
 

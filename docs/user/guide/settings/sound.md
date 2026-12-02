@@ -26,7 +26,7 @@ Sets the volume for every sound, from 0% to 100%. Starts at 80%. A test beep pla
 
 ## UI Sounds
 
-Button taps, switch clicks, menu opening and the sounds for opening and closing screens. **On** by default. Turn it off to keep only the sounds that matter: print finished, errors and alarms.
+Button taps, switch clicks, menu opening and the sounds for opening and closing screens. **On** by default. On a speaker a button tap is a short noise-and-thump that varies slightly each time; a piezo buzzer keeps its plain 4 kHz click. Turn it off to keep only the sounds that matter: print finished, errors and alarms.
 
 ---
 

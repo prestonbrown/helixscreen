@@ -428,7 +428,9 @@
       "ace_dryer_duration",
       "ace_temp",
       "ace_humidity",
-      "ace_slots"
+      "ace_slots",
+      "ace_status",
+      "ace_action"
     ],
     "bed_mesh": [
       "profile_name",

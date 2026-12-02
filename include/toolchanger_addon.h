@@ -27,6 +27,7 @@
 #include "core/tool_number_style.h"
 #include "json_fwd.h"
 #include "macro_choice.h"
+#include "toolhead_style.h"
 
 #include <cstdint>
 #include <optional>
@@ -195,6 +196,9 @@ ToolFeed resolve_tool_feed(const PrinterDiscovery& hw);
 /// Whether this printer moves filament only through the mounted tool, so a load
 /// or unload has to mount the tool first (mount_feed_sequence.h).
 bool feeds_through_mount(const PrinterDiscovery& hw);
+
+/// The head this printer's add-on carries (MedusaHC's own), or AUTO when it says nothing.
+ToolheadStyle head_style(const PrinterDiscovery& hw);
 
 /// The firmware material source this printer has, or an absent capability.
 MaterialSource resolve_material_source(const PrinterDiscovery& hw);

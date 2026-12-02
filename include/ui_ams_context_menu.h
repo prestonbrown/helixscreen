@@ -305,7 +305,7 @@ class AmsContextMenu : public ContextMenu {
 
     /// The word this menu spells a position with. The backend the menu was
     /// shown for owns the answer; with none, the active printer's does.
-    LaneNoun menu_lane_noun() const;
+    LaneNoun menu_lane_noun(int slot_index) const;
     /// What this menu calls the lane at @p slot_index: the backend's own lane
     /// name when it has one ("2B" on a CFS), else the numbered label ("Gate 3").
     std::string menu_lane_label(int slot_index) const;

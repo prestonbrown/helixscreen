@@ -436,6 +436,16 @@ class AmsState {
     [[nodiscard]] std::optional<ErrorEvent> standing_fault() const;
 
     /**
+     * @brief standing_fault() when it is the fault @p shown describes
+     *
+     * The same fault: raised by the filament system (a source of its own, not
+     * GENERIC, which other surfaces raise under) with the same source and code.
+     * Its text can differ, since the standing copy may carry its cause or a
+     * note the dialog was built without. Main thread only.
+     */
+    [[nodiscard]] std::optional<ErrorEvent> standing_fault_for(const ErrorEvent& shown) const;
+
+    /**
      * @brief Bring fault_cause() up to the fault standing now
      *
      * AmsState's own observers do this; a reader whose observer on the same
@@ -869,6 +879,11 @@ class AmsState {
     /// Why the primary backend refuses a nozzle target now, or empty. Main thread.
     [[nodiscard]] std::string nozzle_heat_blocked_reason() const;
 
+    /// The primary backend's own line for a nozzle target
+    /// (INozzleHeatCommand), or nullopt. Main thread.
+    [[nodiscard]] std::optional<std::string> nozzle_target_gcode(const std::string& heater,
+                                                                 double celsius) const;
+
     /**
      * @brief Get current action subject
      * @return Subject holding AmsAction enum as int
@@ -1266,6 +1281,18 @@ class AmsState {
     lv_subject_t* get_path_filament_segment_subject() {
         return &path_filament_segment_;
     }
+
+    /**
+     * @brief The lane a unit moves filament along on its own (SlotInfo::motion), and which way
+     * @return Subject holding path_lane_motion_value(): -1 when no lane moves
+     */
+    lv_subject_t* get_path_lane_motion_subject() {
+        return &path_lane_motion_;
+    }
+
+    /// The first lane of @p info that moves on its own, as `global_index * 3 + LaneMotion`; -1
+    /// when none moves.
+    static int path_lane_motion_value(const AmsSystemInfo& info);
 
     // ========================================================================
     // Dryer Subject Accessors (for AMS systems with integrated drying)
@@ -2178,7 +2205,14 @@ class AmsState {
     /// template (MAIN THREAD ONLY). An id the template does not contain is held
     /// and resolved again when the operation changes, so a phase narrated
     /// before the step bar knows its operation still reaches it.
-    void apply_narration_phase_id(const std::string& id);
+    ///
+    /// AmsBackend::kHeatPhaseId with @p heat_target_deci (the temperature the
+    /// narration named) is a heat WAIT: the bar stays on it until the active
+    /// extruder reaches that temperature or another phase is narrated, then
+    /// returns to the phase the wait interrupted, if any. Without a temperature
+    /// it is published like any other phase.
+    void apply_narration_phase_id(const std::string& id,
+                                  std::optional<int> heat_target_deci = std::nullopt);
 
     /// Set the current toolchange narration phase index (MAIN THREAD ONLY).
     /// Also mirrors the human label into ams_action_detail for the status line.
@@ -2703,6 +2737,25 @@ class AmsState {
     /// Wire (or rewire) connection_state_observer_. Idempotent.
     void install_connection_state_observer();
 
+    /// A narrated heat wait holds the bar on the heat step until the nozzle
+    /// reaches the narrated temperature (see apply_narration_phase_id()). The
+    /// observer watches the active extruder's temperature and ends the hold.
+    bool heat_hold_ = false;
+    /// The phase the heat wait interrupted (a firmware that names the lane
+    /// before heating for it), published again once the nozzle is hot. Empty
+    /// when the heat came first.
+    std::string heat_resume_phase_id_;
+    /// The temperature the narrated wait named.
+    std::optional<int> heat_hold_target_deci_;
+    ObserverGuard heat_hold_temp_observer_;
+    /// Wire (or rewire) the heat-hold observer. Idempotent.
+    void install_heat_hold_observer();
+    /// Drop the hold without publishing anything.
+    void clear_heat_hold();
+    /// End the hold if the active extruder is within its preheat margin of the
+    /// narrated temperature, and publish the phase it interrupted.
+    void check_heat_hold();
+
     /// Re-formats the unit temperature readouts on a °C/°F switch.
     ObserverGuard temp_unit_observer_;
 
@@ -2844,6 +2897,7 @@ class AmsState {
     // Filament path visualization subjects
     helix::Subject path_topology_{};
     helix::Subject path_filament_segment_{};
+    helix::Subject path_lane_motion_{};
 
     // Dryer subjects (for AMS systems with integrated drying)
     helix::Subject dryer_supported_{};

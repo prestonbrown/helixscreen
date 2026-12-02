@@ -19,10 +19,48 @@
 #include "subject_managed_panel.h"
 
 #include <array>
+#include <functional>
 #include <optional>
 #include <string>
 
 namespace helix::settings {
+
+/// The offset a per-material Z offset may be set to, in mm either side of zero, on the
+/// screen's keypad and from a browser, and its decimals. A stored value outside it (saved
+/// before the bound was this narrow, or by hand) is kept and applied as stored; the page
+/// shows it as out of range so it is entered again. The machine-wide Z offset has bounds
+/// of its own.
+inline constexpr double kMaterialZOffsetMaxMm = 1.0;
+inline constexpr int kZOffsetDecimals = 3;
+
+/// @p mm in the microns a save stores, rounded half away from zero. Pure.
+[[nodiscard]] int zoffset_microns(double mm);
+
+/// Whether a stored offset lies inside kMaterialZOffsetMaxMm. Pure.
+[[nodiscard]] bool zoffset_in_range(int microns);
+
+/// A row's value as the screen shows it, translated: "+0.050 mm", "Not set", or a stored
+/// value outside the bound marked "(out of range)".
+[[nodiscard]] std::string zoffset_value_text(std::optional<int> microns);
+
+/// The setup's two lines of code, shown as written in every language.
+inline constexpr const char* kZOffsetMacroLine =
+    "HELIX_MATERIAL_OFFSET MATERIAL={params.MATERIAL|default(\"\")}";
+inline constexpr const char* kZOffsetSlicerLine = "MATERIAL={filament_type[initial_extruder]}";
+
+/// The offset stored for a row's material (@p row_material "DEFAULT" is the fallback
+/// entry), in microns; nullopt when the printer keeps none for it.
+std::optional<int> zoffset_stored_microns(const std::string& row_material);
+
+/// The note under a row, translated: the material's usual bed temperature, or what the
+/// DEFAULT entry is for.
+std::string zoffset_row_note(const std::string& row_material);
+
+/// What a row's keypad confirm runs, on the screen and from a browser: @p mm rounded to
+/// microns, saved for the row's material through the state's one-at-a-time queue.
+/// @p done gets the state's user-facing message on the main thread.
+void save_zoffset_mm(const std::string& row_material, double mm,
+                     std::function<void(bool ok, const std::string& message)> done);
 
 class MaterialZOffsetOverlay : public OverlayBase {
   public:
@@ -45,6 +83,12 @@ class MaterialZOffsetOverlay : public OverlayBase {
     /// Open the keypad for @p material's offset ("DEFAULT" for the fallback).
     void edit_offset(const std::string& material);
 
+    /// Whether the print start macro calls the helper, as the page last read it;
+    /// nullopt until it has (setup_steps counts that as not done).
+    [[nodiscard]] std::optional<bool> print_start_calls() const {
+        return print_start_calls_;
+    }
+
   protected:
     void before_show() override;
     void on_ui_destroyed() override;
@@ -60,7 +104,7 @@ class MaterialZOffsetOverlay : public OverlayBase {
     std::array<helix::Subject, kMaterials.size()> value_subjects_{};
     std::array<helix::Subject, kMaterials.size()> temp_subjects_{};
     std::array<helix::Subject, kMaterials.size()> mesh_subjects_{};
-    char value_bufs_[kMaterials.size()][32]{};
+    char value_bufs_[kMaterials.size()][64]{};
     char temp_bufs_[kMaterials.size()][96]{};
     /// The setup's two lines of code, shown as written in every language.
     helix::Subject macro_line_subject_{};

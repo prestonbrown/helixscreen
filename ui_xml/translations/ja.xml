@@ -179,6 +179,7 @@
   <translation tag="A 0.2 mm nozzle can&apos;t print every filament, including PA, PC, TPU and carbon- or glass-filled types. If this head has one of them loaded, the printer clears its filament info and you&apos;ll need to set it again." ja="0.2 mmノズルでは、PA、PC、TPU、カーボンファイバー・グラスファイバー入りなど、印刷できないフィラメントがあります。このツールヘッドにそのいずれかが装填されている場合、プリンターはフィラメント情報を消去するため、再設定が必要です。"/>
   <translation tag="A board could not keep up with its timing and shut down." ja="ボードがタイミングに追いつけず停止しました。"/>
   <translation tag="A board stopped answering while the printer was running." ja="プリンターの動作中にボードが応答しなくなりました。"/>
+  <translation tag="A browser wants to save these G-code lines as LED macros. The printer runs them when its lights are switched or its state changes:" ja="ブラウザーがこれらのG-code行をLEDマクロとして保存しようとしています。プリンターは、ライトの切り替え時や状態の変化時にこれらを実行します:"/>
   <translation tag="A buzzer or speaker for alerts and sounds. Set what plays in the sound settings." ja="アラートやサウンド用のブザーまたはスピーカー。再生内容はサウンド設定で選べます。"/>
   <translation tag="A camera Moonraker streams. Add the camera widget to the home screen to watch it, and see it during a print." ja="Moonrakerが配信するカメラ。ホーム画面にカメラウィジェットを追加すると、印刷中も映像を確認できます。"/>
   <translation tag="A cold pull is already running." ja="コールドプルはすでに実行中です。"/>
@@ -303,7 +304,6 @@
   <translation tag="ASA" ja="ASA"/>
   <translation tag="AUTO FANS" ja="自動ファン"/>
   <translation tag="AUTO STATE" ja="自動ステータス"/>
-  <translation tag="AUTOMATION" ja="自動化"/>
   <translation tag="Abort" ja="中止"/>
   <translation tag="Abort already in progress" ja="中止がすでに進行中です"/>
   <translation tag="Abort failed" ja="中止に失敗"/>
@@ -545,7 +545,9 @@
   <translation tag="BACK" ja="背面"/>
   <translation tag="BEACON" ja="BEACON"/>
   <translation tag="BELT A" ja="ベルト A"/>
+  <translation tag="BELT A · {}" ja="ベルトA · {}"/>
   <translation tag="BELT B" ja="ベルト B"/>
+  <translation tag="BELT B · {}" ja="ベルトB · {}"/>
   <translation tag="BETA" ja="BETA"/>
   <translation tag="BLE connect failed: {}" ja="BLE 接続に失敗しました: {}"/>
   <translation tag="BLE write failed at packet {}: {}" ja="パケット {} で BLE 書き込みに失敗しました: {}"/>
@@ -622,7 +624,9 @@
   <translation tag="Before you start" ja="始める前に"/>
   <translation tag="Below target" ja="目標より低い"/>
   <translation tag="Belt A" ja="ベルト A"/>
+  <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" ja="ベルトAがかなり低く鳴っています。調整する前に、両方のベルトを同じ位置でもう一度はじいて確認してください"/>
   <translation tag="Belt B" ja="ベルト B"/>
+  <translation tag="Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything" ja="ベルトBがかなり低く鳴っています。調整する前に、両方のベルトを同じ位置でもう一度はじいて確認してください"/>
   <translation tag="Belt Tension" ja="ベルトテンション"/>
   <translation tag="Belt Tension Check" ja="ベルトテンション確認"/>
   <translation tag="Belt Tension needs a CoreXY printer. This one is {}." ja="ベルトテンションには CoreXY プリンターが必要です。このプリンターは{}です。"/>
@@ -739,6 +743,7 @@
   <translation tag="COLOR SENSORS" ja="カラーセンサー"/>
   <translation tag="CONFIGURATION" ja="設定"/>
   <translation tag="CONNECTION TYPE" ja="接続タイプ"/>
+  <translation tag="CONSOLE" ja="コンソール"/>
   <translation tag="CONTROLLABLE FANS" ja="制御可能なファン"/>
   <translation tag="CPU" ja="CPU"/>
   <translation tag="CPU: " ja="CPU: "/>
@@ -832,6 +837,7 @@
   <translation tag="Cancel macro not configured" ja="キャンセルマクロが未設定です"/>
   <translation tag="Cancel print" ja="印刷をキャンセル"/>
   <translation tag="Cancel sent. The printer finishes its start sequence, then stops before printing." ja="キャンセルを送信しました。プリンターは開始シーケンスを終えてから、印刷前に停止します。"/>
+  <translation tag="Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once." ja="キャンセルすると聞き取りを止めますが、ヘッドは一周を終えるまで動きます。緊急停止ならすぐに止まります。"/>
   <translation tag="Canceled" ja="キャンセル済み"/>
   <translation tag="Canceled From" ja="キャンセル元"/>
   <translation tag="Canceling turns the chamber target off so the wait ends, then stops the print." ja="キャンセルするとチャンバーの目標温度をオフにして待機を終了し、その後印刷を停止します。"/>
@@ -923,6 +929,7 @@
   <translation tag="Check failed" ja="確認に失敗しました"/>
   <translation tag="Check filament" ja="フィラメントを確認"/>
   <translation tag="Check for Updates" ja="更新を確認"/>
+  <translation tag="Check its cable and power. Lane actions return once it answers." ja="ケーブルと電源を確認してください。応答が戻るとレーン操作が使えるようになります。"/>
   <translation tag="Check slot failed" ja="スロットの確認に失敗しました"/>
   <translation tag="Check slots failed" ja="スロットの確認に失敗しました"/>
   <translation tag="Check that every head is seated in its dock and that the dock and grab switches work." ja="すべてのヘッドがドックに収まっていること、ドックとグラブのスイッチが動作することを確認してください。"/>
@@ -1005,6 +1012,7 @@
   <translation tag="Choose Model" ja="モデルを選択"/>
   <translation tag="Choose a Different Spool" ja="別のスプールを選択"/>
   <translation tag="Choose a discovered printer" ja="見つかったプリンターを選択"/>
+  <translation tag="Choose a lane" ja="レーンを選択"/>
   <translation tag="Choose an existing filament, or tap + New to create one." ja="既存のフィラメントを選択するか、+ 新規をタップして作成してください。"/>
   <translation tag="Choose display language" ja="表示言語を選択"/>
   <translation tag="Choose head" ja="ヘッドを選択"/>
@@ -1202,6 +1210,7 @@
   <translation tag="Connection Request" ja="接続リクエスト"/>
   <translation tag="Connection Stability" ja="接続の安定性"/>
   <translation tag="Connection failed" ja="接続に失敗しました"/>
+  <translation tag="Connection failed (R2 + GitHub)" ja="接続に失敗しました (R2 + GitHub)"/>
   <translation tag="Connection failed to {}:{}" ja="{}:{} への接続に失敗しました"/>
   <translation tag="Connection failed. Check IP/port and try again." ja="接続に失敗しました。IPアドレス/ポートを確認して再試行してください。"/>
   <translation tag="Connection failed. Check credentials." ja="接続に失敗しました。認証情報を確認してください。"/>
@@ -1496,6 +1505,7 @@
   <translation tag="Do not turn the printer off until the update finishes." ja="更新が完了するまでプリンターの電源を切らないでください。"/>
   <translation tag="Do what the message asks, then try again." ja="メッセージの指示に従ってから、もう一度お試しください。"/>
   <translation tag="Dock" ja="ドック"/>
+  <translation tag="Dock checks and diagnostics" ja="ドックの確認と診断"/>
   <translation tag="Dock every toolhead first" ja="先にすべてのツールヘッドをドックに戻してください"/>
   <translation tag="Dock position change too large" ja="ドック位置の変更が大きすぎます"/>
   <translation tag="Dock position check failed for {}" ja="{} のドック位置確認に失敗しました"/>
@@ -1503,6 +1513,7 @@
   <translation tag="Dock sensors disagree" ja="ドックセンサーが不一致"/>
   <translation tag="Dock tool" ja="ツールを格納"/>
   <translation tag="Docking tool" ja="ツールを格納中"/>
+  <translation tag="Docks, offsets and heater, step by step in INDX&apos;s dialogs" ja="ドック、オフセット、ヒーターをINDXのダイアログで順に設定"/>
   <translation tag="Does clean filament come out of the nozzle?" ja="ノズルからきれいなフィラメントが出ていますか?"/>
   <translation tag="Don&apos;t Save" ja="保存しない"/>
   <translation tag="Don&apos;t ask again" ja="今後表示しない"/>
@@ -2014,6 +2025,7 @@
   <translation tag="Filament stuck inside the CFS hub" ja="CFS ハブ内でフィラメントが詰まっています"/>
   <translation tag="Filament stuck on the nozzle" ja="ノズルにフィラメントが付着しています"/>
   <translation tag="Filament system found" ja="フィラメントシステムが見つかりました"/>
+  <translation tag="Filament system not responding" ja="フィラメントシステムが応答しません"/>
   <translation tag="Filament tracking &amp; label printing" ja="フィラメント追跡とラベル印刷"/>
   <translation tag="Filament tracking and inventory" ja="フィラメント追跡と在庫管理"/>
   <translation tag="FilamentSensor" ja="フィラメントセンサー"/>
@@ -2146,6 +2158,7 @@
   <translation tag="Getting address…" ja="アドレス取得中…"/>
   <translation tag="Getting ready..." ja="準備中..."/>
   <translation tag="Getting worse as it climbs? Stop Tower and judge it." ja="上に行くほど悪化しますか？ タワーを停止して判断してください。"/>
+  <translation tag="GitHub response too large" ja="GitHubのレスポンスが大きすぎます"/>
   <translation tag="Give each feature its own pin and check its spelling against the board&apos;s sample configuration, then restart Klipper." ja="機能ごとに別のピンを割り当て、ボードのサンプル設定と綴りを照らし合わせてから、Klipper を再起動してください。"/>
   <translation tag="Glass Effects" ja="ガラス効果"/>
   <translation tag="Global" ja="グローバル"/>
@@ -2171,6 +2184,7 @@
   <translation tag="HEPA" ja="HEPA"/>
   <translation tag="HEPA filter" ja="HEPAフィルター"/>
   <translation tag="HEPA filter interval" ja="HEPAフィルターの間隔"/>
+  <translation tag="HISTORY" ja="履歴"/>
   <translation tag="HOST" ja="ホスト"/>
   <translation tag="HOST ACCESS" ja="ホストへのアクセス"/>
   <translation tag="HOT" ja="高温"/>
@@ -2406,7 +2420,10 @@
   <translation tag="IMPORT FROM USB" ja="USBからインポート"/>
   <translation tag="INCOMPLETE" ja="未完了"/>
   <translation tag="INDX dock positions are not calibrated" ja="INDXのドック位置がキャリブレーションされていません"/>
+  <translation tag="INDX gathers its logs and settings for Bondtech support" ja="INDXがBondtechサポート用にログと設定を収集"/>
   <translation tag="INDX macros not recognized" ja="INDXマクロを認識できません"/>
+  <translation tag="INDX writes its state to the console" ja="INDXが状態をコンソールに出力"/>
+  <translation tag="INDX&apos;s own guided setup" ja="INDX独自のガイド付きセットアップ"/>
   <translation tag="INPUTS" ja="入力"/>
   <translation tag="IP Address / Hostname" ja="IPアドレス / ホスト名"/>
   <translation tag="IP address" ja="IPアドレス"/>
@@ -2511,6 +2528,7 @@
   <translation tag="Invalid number" ja="無効な番号"/>
   <translation tag="Invalid parameter" ja="無効なパラメータ"/>
   <translation tag="Invalid port number" ja="無効なポート番号"/>
+  <translation tag="Invalid printer address" ja="無効なプリンターアドレス"/>
   <translation tag="Invalid sheet template index: {} (have {})" ja="無効なシートテンプレートインデックス: {} (現在 {})"/>
   <translation tag="Invalid status response from printer" ja="プリンターからの無効なステータス応答"/>
   <translation tag="Invalid temperature" ja="温度の値が無効です"/>
@@ -2860,6 +2878,7 @@
   <translation tag="MACHINE" ja="マシン"/>
   <translation tag="MACRO DEVICES" ja="マクロデバイス"/>
   <translation tag="MAIN POWER BUTTON" ja="メイン電源ボタン"/>
+  <translation tag="MAINTENANCE" ja="メンテナンス"/>
   <translation tag="MANUAL" ja="手動"/>
   <translation tag="MB RAM" ja="MB RAM"/>
   <translation tag="MCU" ja="MCU"/>
@@ -3320,6 +3339,7 @@
   <translation tag="Not enough free memory to listen to belts: {} MB free, {} MB needed." ja="ベルトを聴き取るための空きメモリが足りません: 空き {} MB、必要 {} MB。"/>
   <translation tag="Not enough free space on the printer for this file. Free some in Settings &gt; System &gt; Storage." ja="このファイルを置く空き容量がプリンターにありません。設定 &gt; システム &gt; ストレージで空き容量を確保してください。"/>
   <translation tag="Not enough free space on the printer to unpack the firmware" ja="ファームウェアを展開するための空き容量がプリンターにありません"/>
+  <translation tag="Not enough free space to download this video ({} needed)" ja="この動画をダウンロードする空き容量が不足しています ({} 必要)"/>
   <translation tag="Not enough frequency data from the sweeps. Try again." ja="測定から十分な周波数データが得られませんでした。再試行してください。"/>
   <translation tag="Not enough room for this widget. Rearrange or remove widgets to make space." ja="このウィジェットを配置するスペースが足りません。スペースを確保するためにウィジェットを整理または削除してください。"/>
   <translation tag="Not enough room to put the widget back. It stays removed." ja="ウィジェットを元に戻すスペースが足りません。削除されたままです。"/>
@@ -3519,6 +3539,7 @@
   <translation tag="PLA" ja="PLA"/>
   <translation tag="PLA - Black" ja="PLA - ブラック"/>
   <translation tag="POWER" ja="電源"/>
+  <translation tag="PRESETS: {}" ja="プリセット: {}"/>
   <translation tag="PRINT" ja="印刷"/>
   <translation tag="PRINT OPTIONS" ja="印刷オプション"/>
   <translation tag="PRINTER" ja="プリンター"/>
@@ -3851,6 +3872,7 @@
   <translation tag="Printer not ready" ja="プリンターの準備ができていません"/>
   <translation tag="Printer power" ja="プリンターの消費電力"/>
   <translation tag="Printer ready" ja="プリンター準備完了"/>
+  <translation tag="Printer reconnected before the save finished" ja="保存が終わる前にプリンターが再接続しました"/>
   <translation tag="Printer status unknown" ja="プリンターの状態が不明です"/>
   <translation tag="Printer type mismatch" ja="プリンタータイプの不一致"/>
   <translation tag="Printer:" ja="プリンター:"/>
@@ -3858,6 +3880,7 @@
   <translation tag="PrinterIdentify" ja="プリンターを識別"/>
   <translation tag="Printers" ja="プリンター"/>
   <translation tag="Printing" ja="印刷"/>
+  <translation tag="Printing label on {}..." ja="{} でラベルを印刷中..."/>
   <translation tag="Printing label..." ja="ラベル印刷中..."/>
   <translation tag="Printing now" ja="印刷中"/>
   <translation tag="Printing test label..." ja="テストラベル印刷中..."/>
@@ -4117,6 +4140,7 @@
   <translation tag="Replay Welcome Tour" ja="ウェルカムツアーを再生"/>
   <translation tag="Replenish ignores color" ja="補充時に色を無視"/>
   <translation tag="Replenishing filament..." ja="フィラメントを補充中..."/>
+  <translation tag="Report INDX status" ja="INDXの状態を報告"/>
   <translation tag="Report saved to crash_report.txt" ja="crash_report.txt にレポートを保存しました"/>
   <translation tag="Reprint" ja="再印刷"/>
   <translation tag="Reprint Last" ja="前回を再印刷"/>
@@ -4273,6 +4297,7 @@
   <translation tag="Run BLTOUCH_DEBUG COMMAND=reset and check that the pin moves freely and the wiring is sound. Clones may need pin_up_touch_mode_reports_triggered set to False." ja="BLTOUCH_DEBUG COMMAND=reset を実行し、ピンがスムーズに動くこと、配線に問題がないことを確認してください。互換品では pin_up_touch_mode_reports_triggered を False に設定する必要がある場合があります。"/>
   <translation tag="Run Calibration Wizard" ja="キャリブレーションウィザードを実行"/>
   <translation tag="Run Dangerous Macro?" ja="危険なマクロを実行しますか？"/>
+  <translation tag="Run INDX setup" ja="INDXセットアップを実行"/>
   <translation tag="Run Macro" ja="マクロを実行"/>
   <translation tag="Run Macro?" ja="マクロを実行しますか？"/>
   <translation tag="Run a Klipper macro when preheating this material" ja="この素材の予熱時に Klipper マクロを実行"/>
@@ -4337,12 +4362,14 @@
   <translation tag="Save As New" ja="新規として保存"/>
   <translation tag="Save Autotuned Rotation" ja="自動調整した回転を保存"/>
   <translation tag="Save Hardware" ja="ハードウェアを保存"/>
+  <translation tag="Save LED macros from a browser?" ja="ブラウザーからのLEDマクロを保存しますか？"/>
   <translation tag="Save Offsets" ja="オフセットを保存"/>
   <translation tag="Save Printer Configuration" ja="プリンター設定を保存"/>
   <translation tag="Save Theme As" ja="テーマを名前を付けて保存"/>
   <translation tag="Save Z-Offset" ja="Z-Offset を保存"/>
   <translation tag="Save Z-Offset Buttons" ja="Z-Offset 保存ボタン"/>
   <translation tag="Save Z-Offset?" ja="Z-Offset を保存しますか？"/>
+  <translation tag="Save a support bundle" ja="サポートバンドルを保存"/>
   <translation tag="Save all" ja="すべて保存"/>
   <translation tag="Save and restart Klipper" ja="保存してKlipperを再起動"/>
   <translation tag="Save as {} mesh?" ja="{} のメッシュとして保存しますか？"/>
@@ -4559,6 +4586,7 @@
   <translation tag="Settings Snapshot" ja="設定スナップショット"/>
   <translation tag="Settings reset to defaults. Restarting..." ja="設定をデフォルトにリセットしました。再起動中..."/>
   <translation tag="Settling belts" ja="ベルトをなじませ中"/>
+  <translation tag="Settling the belts" ja="ベルトをなじませています"/>
   <translation tag="Setup" ja="セットアップ"/>
   <translation tag="Setup Timelapse" ja="タイムラプスを設定"/>
   <translation tag="Setup, navigation and gestures" ja="セットアップ、操作、ジェスチャー"/>
@@ -4580,10 +4608,11 @@
   <translation tag="Show Sections" ja="セクションを表示"/>
   <translation tag="Show Touch Points" ja="タッチポイントを表示"/>
   <translation tag="Show a confirmation dialog when tapping a macro" ja="マクロをタップした際に確認ダイアログを表示"/>
-  <translation tag="Show a shell on this machine under Tools. Anyone at the screen can then run commands on it." ja="ツールにこのマシンのシェルを表示します。画面の前にいる人はだれでもコマンドを実行できるようになります。"/>
+  <translation tag="Show a shell on this machine under Console. Anyone at the screen can then run commands on it." ja="コンソールにこのマシンのシェルを表示します。画面の前にいる人はだれでもコマンドを実行できるようになります。"/>
   <translation tag="Show and enter temperatures in Celsius or Fahrenheit" ja="温度を°Cまたは°Fで表示・入力します"/>
   <translation tag="Show instead of dimming" ja="暗くする代わりに表示"/>
   <translation tag="Show light controls for a light connected to this printer" ja="このプリンターに接続したライトの操作を表示"/>
+  <translation tag="Show me" ja="どれか見る"/>
   <translation tag="Show print speed and flow as mm/s and mm³/s instead of percent" ja="印刷速度とフローをパーセントではなく mm/s と mm³/s で表示"/>
   <translation tag="Show printer icon in navigation bar" ja="ナビゲーションバーにプリンターアイコンを表示"/>
   <translation tag="Show sliced colors" ja="スライスした色を表示"/>
@@ -4908,7 +4937,6 @@
   <translation tag="THEME COLORS" ja="テーマカラー"/>
   <translation tag="THERMAL &amp; AIR" ja="温度とエア"/>
   <translation tag="TOGGLE: {}" ja="切り替え: {}"/>
-  <translation tag="TOOLS" ja="ツール"/>
   <translation tag="TPU" ja="TPU"/>
   <translation tag="Tab" ja="Tab"/>
   <translation tag="Tag Parts" ja="部位をタグ付け"/>
@@ -5370,6 +5398,7 @@
   <translation tag="The tool list is read when HelixScreen connects. Restart now to apply the change." ja="ツールの一覧は HelixScreen の接続時に読み込まれます。今すぐ再起動して変更を適用してください。"/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?" ja="ツールヘッドにフィラメントがありますが、装填済みと報告しているAMSスロットはありません。印刷前に手動で引き抜いてください。それでも印刷を開始しますか？"/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?" ja="ツールヘッドにフィラメントがありますが、装填済みと報告しているAMSスロットはありません。取り除くまで、プリンターがスロットの装填を拒否する場合があります。それでも印刷を開始しますか？"/>
+  <translation tag="The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off." ja="必要ならホーミングし、ベルトを一周させてから、ベルトを測る位置に停止します。モーターはオンのままなので、各ベルトは自分の区間で鳴ります。手を触れないでください。"/>
   <translation tag="The toolhead is already loaded" ja="ツールヘッドにはすでに装填されています"/>
   <translation tag="The toolhead is not homed, so this would home into the print" ja="ツールヘッドがホーミングされていないため、ホーミングするとノズルが造形物に当たります"/>
   <translation tag="The toolhead is not loaded" ja="ツールヘッドに装填されていません"/>
@@ -5427,6 +5456,7 @@
   <translation tag="This AFC system does not support bypass mode" ja="この AFC システムはバイパスモードに対応していません"/>
   <translation tag="This CFS firmware exposes no external spool slot" ja="この CFS ファームウェアには外部スプール用スロットがありません"/>
   <translation tag="This Happy Hare system does not support bypass mode" ja="この Happy Hare システムはバイパスモードに対応していません"/>
+  <translation tag="This address is not one the printer can use. Enter an IP address or a host name." ja="このアドレスはプリンターで使用できません。IPアドレスまたはホスト名を入力してください。"/>
   <translation tag="This applies now. Klipper&apos;s extrusion limit follows at its next restart." ja="すぐに適用されます。Klipper の押出し上限は次回の再起動で反映されます。"/>
   <translation tag="This button controls" ja="このボタンの制御対象"/>
   <translation tag="This calibration uses the paper friction method to set your Z-offset." ja="このキャリブレーションは紙の摩擦方式を使用して Z-offset を設定します。"/>
@@ -5511,6 +5541,8 @@
   <translation tag="This replaces this screen&apos;s home layout for this printer with the one on the printer&apos;s own screen." ja="この画面のこのプリンター用ホームレイアウトを、プリンター本体の画面のレイアウトに置き換えます。"/>
   <translation tag="This resume needs a newer version of HelixScreen." ja="この再開には新しいバージョンのHelixScreenが必要です。"/>
   <translation tag="This screen" ja="この画面"/>
+  <translation tag="This screen can&apos;t download videos over HTTPS" ja="この画面ではHTTPSで動画をダウンロードできません"/>
+  <translation tag="This screen can&apos;t download videos over HTTPS. Scan the code with your phone to watch the timelapse." ja="この画面ではHTTPSで動画をダウンロードできません。スマートフォンでコードを読み取ってタイムラプスをご覧ください。"/>
   <translation tag="This screen can&apos;t play videos" ja="この画面では動画を再生できません"/>
   <translation tag="This screen can&apos;t play videos. Scan the code with your phone to watch the timelapse." ja="この画面では動画を再生できません。スマートフォンでコードを読み取ってタイムラプスをご覧ください。"/>
   <translation tag="This sets the nozzle size in the printer config." ja="プリンターの設定でノズルサイズを設定します。"/>
@@ -5551,7 +5583,9 @@
   <translation tag="Thumbnail: " ja="サムネイル: "/>
   <translation tag="Thumbnails" ja="サムネイル"/>
   <translation tag="Tighten belt A a little, then pluck A again" ja="ベルト A を少し締めてから、もう一度 A を弾く"/>
+  <translation tag="Tighten belt A, then pluck A again" ja="ベルトAを締めてから、Aをもう一度はじいてください"/>
   <translation tag="Tighten belt B a little, then pluck B again" ja="ベルト B を少し締めてから、もう一度 B を弾く"/>
+  <translation tag="Tighten belt B, then pluck B again" ja="ベルトBを締めてから、Bをもう一度はじいてください"/>
   <translation tag="Tighten {0} noticeably" ja="{0}をはっきり締める"/>
   <translation tag="Tighten {0} one full turn" ja="{0}を1回転締める"/>
   <translation tag="Tighten {0} {1}" ja="{0}を{1}締める"/>
@@ -5584,6 +5618,7 @@
   <translation tag="Tip Forming Failed" ja="先端形成に失敗しました"/>
   <translation tag="Tip shaping configuration" ja="チップ形状の設定"/>
   <translation tag="Tip:" ja="ヒント:"/>
+  <translation tag="Tip: name the belts with Which belt is which? first." ja="ヒント：先に「どのベルトがどれ?」でベルトに名前を付けてください。"/>
   <translation tag="Tips" ja="ヒント"/>
   <translation tag="Tips database format error" ja="ヒントデータベースの形式エラー"/>
   <translation tag="Tips database not found" ja="ヒントデータベースが見つかりません"/>
@@ -6404,6 +6439,7 @@
   <translation tag="{:.1f} Hz left out: far from the other plucks" ja="{:.1f} Hz を除外: 他の測定から離れています"/>
   <translation tag="{:.1f} to {:.1f} mm" ja="{:.1f} ～ {:.1f} mm"/>
   <translation tag="{:.2f} mm range" ja="範囲 {:.2f} mm"/>
+  <translation tag="{} (out of range)" ja="{}（範囲外）"/>
   <translation tag="{} ({})" ja="{}（{}）"/>
   <translation tag="{} Extruders" ja="{} エクストルーダー"/>
   <translation tag="{} Hardware Issues" ja="ハードウェアの問題 {} 件"/>

@@ -382,7 +382,8 @@ SNIPPET
 
 # Everything that changes the mirror before the sync, under the tree lock: the
 # orphan wait, then the delete of what the last sync sent and this one will not,
-# then the new list replaces the old. Stale paths go before rsync runs so a path
+# and of any directory that leaves empty, then the new list replaces the old.
+# Stale paths go before rsync runs so a path
 # that changed kind (file to directory) is free for it. One that is already a
 # directory (a sync interrupted mid-way) fails its rm and is left for rsync's
 # --force. Interrupted anywhere, the list on the test host still names every file a sync
@@ -405,7 +406,22 @@ if [ -d build ] && [ ! -e $HEAD_FILE ] && [ -f $MANIFEST ]; then
     sudo -n xargs -0 -r touch -c -h -- < $MANIFEST || true
 fi
 if [ -f $MANIFEST ]; then
-    comm -z -23 <(sort -z $MANIFEST) <(sort -z $MANIFEST.new) | sudo -n xargs -0 -r rm -f -- || true
+    # What the last sync sent and this one will not goes. So does a directory
+    # that held nothing else, and the one above it, up to the first that still
+    # holds something: no sync brings an empty directory back. The list sits
+    # outside the mirror: the container owns that, and this shell is the
+    # ssh user's, which writes there through sudo or not at all.
+    stale=\$(mktemp "${TMPDIR:-/tmp}/helix-mirror-stale.XXXXXX")
+    trap 'rm -f "\$stale"' EXIT
+    comm -z -23 <(sort -z $MANIFEST) <(sort -z $MANIFEST.new) > "\$stale"
+    sudo -n xargs -0 -r rm -f -- < "\$stale" || true
+    while IFS= read -r -d '' p; do
+        case \$p in */*) ;; *) continue ;; esac
+        d=\${p%/*}
+        while [ "\$d" != . ] && sudo -n rmdir -- "\$d" 2>/dev/null; do d=\${d%/*}; done
+    done < "\$stale"
+    rm -f "\$stale"
+    trap - EXIT
 fi
 sudo -n mv $MANIFEST.new $MANIFEST
 REMOTE
@@ -802,6 +818,9 @@ SNIPPET
 # the holder is a remote shell that waits for its stdin to close, which happens
 # when this process ends, however it ends. The lock has to cover the sync and
 # the job both, and they are two connections, so neither can hold it alone.
+# The holder's connection stays bash's own coproc: its pipes are not handed to
+# any command this script starts, so the holder sees this script's end and
+# nothing that outlives it.
 # The holder is also what starts the job (run_detached), and the job inherits
 # its lock descriptor: a link that drops kills the holder, but the tree stays
 # locked until the job itself has finished.
@@ -814,15 +833,21 @@ SNIPPET
 # link for hours, and the old attempt must not keep this run's tree locked
 # from the new one, nor take it a second time.
 # A host that never answered at all is not retried.
+# lock_in and lock_out are the holder connection's descriptors in this shell, from
+# the lock being taken to the script's end: run_detached's job line and the read
+# of its STARTED go through them.
+lock_in=""
+lock_out=""
+
 take_lock() { # <lock file name> <what it guards> <holder note>
-    local attempt=0 connected=0 down_since="" line rc pid
+    local attempt=0 connected=0 down_since="" line rc pid lock_script
     while :; do
         attempt=$((attempt + 1))
-        coproc LOCKER { ssh "${SSH_OPTS[@]}" "$HOST" bash -s 2>&1; }
-        pid=$LOCKER_PID
+        # Built before the connection exists: its snippets run commands, and bash
+        # reaps a coproc only while waiting for a command.
         # hold is defined before it is called on the script's last line, so bash
         # has read the whole script by then and its read gets the JOB line.
-        cat >&"${LOCKER[1]}" <<LOCK
+        lock_script=$(cat <<LOCK
 set -eu
 mkdir -p "$JOB_DIR"
 ATTEMPT="$JOB_DIR/attempt"
@@ -878,7 +903,26 @@ hold() {
 }
 hold
 LOCK
-        while IFS= read -r line <&"${LOCKER[0]}"; do
+        )
+        coproc LOCKER { ssh "${SSH_OPTS[@]}" "$HOST" bash -s 2>&1; }
+        pid=${LOCKER_PID-}
+        lock_in=${LOCKER[0]:-} lock_out=${LOCKER[1]:-}
+        if [ -z "$pid" ] || [ -z "$lock_in" ] || [ -z "$lock_out" ]; then
+            echo "✗ could not take the $2 lock on $HOST: the connection was lost as it opened" >&2
+            return 1
+        fi
+        # Bash reaps a coproc, closing its pipes and dropping its array, while a
+        # command makes it wait. One that dies as soon as it locks must still be
+        # unreaped when its LOCKED is read, so from here to that read nothing but
+        # builtins run. A builtin that blocks comes back with it reaped, so the
+        # read goes through the numbers taken now: closed, they end the loop like
+        # EOF, and nothing reads the array again.
+        # SIGPIPE is held off for the write: a connection already gone must not
+        # end the runner, and the read reports the lock that could not be taken.
+        trap '' PIPE
+        printf '%s\n' "$lock_script" >&"$lock_out" || true
+        trap - PIPE
+        while IFS= read -r line 2>/dev/null <&"$lock_in"; do
             [ "$line" = LOCKED ] && return 0
             printf '%s\n' "$line"
             connected=1
@@ -922,17 +966,18 @@ client_pings() {
 }
 
 run_detached() {
-    local copy="${TMPDIR:-/tmp}/test-host-follow.$$" got rc status down_since="" phase=follow line
-    # bash unsets a coproc's array once it exits, and the connection holding the
-    # lock can drop at any moment after LOCKED.
-    if [ -z "${LOCKER[1]-}" ]; then
-        echo "✗ could not start the job on $HOST: the connection holding the lock is gone" >&2
-        return 255
-    fi
-    local lock_in=${LOCKER[0]} lock_out=${LOCKER[1]}
-    printf 'JOB %s\n' "$(base64 | tr -d '\n')" >&"$lock_out"
+    local copy="${TMPDIR:-/tmp}/test-host-follow.$$" got rc status down_since="" phase=follow line job
+    # Built before the connection is written to: it runs commands.
+    job=$(base64 | tr -d '\n')
+    # The connection can drop at any moment after LOCKED. Unreaped, a write into
+    # its pipe would end this script by SIGPIPE; reaped, its descriptors are
+    # closed. SIGPIPE is held off and the write's error left unsaid: the read
+    # below says whether the job started.
+    trap '' PIPE
+    { printf 'JOB %s\n' "$job" >&"$lock_out"; } 2>/dev/null || true
+    trap - PIPE
     while :; do
-        if ! IFS= read -r line <&"$lock_in"; then
+        if ! IFS= read -r line 2>/dev/null <&"$lock_in"; then
             echo "✗ could not start the job on $HOST" >&2
             return 255
         fi

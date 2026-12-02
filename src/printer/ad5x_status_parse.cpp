@@ -155,6 +155,10 @@ void read_ifs_status_object(const json& obj, ZColorSilentResult& result) {
         result.port_count = clamp_port_count(*limit);
     }
 
+    if (const auto available = helix::json_util::read_field<bool>(obj, "available")) {
+        result.ifs_available = *available;
+    }
+
     // Per-port presence: the RS-485 silk switch for port i+1, and the presence
     // authority in apply_zcolor_result — which is what makes empty-channel
     // resurrection from a stale ffmColor impossible (#981). All or nothing: one

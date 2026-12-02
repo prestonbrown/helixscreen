@@ -12,6 +12,7 @@
 #include "json_utils.h"
 #include "klipper_extruder_naming.h"
 #include "lvgl.h"
+#include "moonraker_validation.h"
 #include "printer_state.h"
 #include "spdlog/spdlog.h"
 #include "spool_latch_gate.h"
@@ -257,6 +258,22 @@ void TemperatureController::set_target(const std::string& klipper_name, double c
             opts.on_success = nullptr;
         }
     }
+    // The heater's limits, ahead of every route a target can take: the plain
+    // heater command, a filament system's own heat line, the chamber's direct
+    // route.
+    const helix::SharedCallback<void(const MoonrakerError&)> refused =
+        [opts](const MoonrakerError& err) {
+            if (opts.on_error) {
+                opts.on_error(err);
+            }
+            if (opts.toast) {
+                helix::notify_error_tr(TR_NOOP("Failed to set temperature: {}"), err);
+            }
+        };
+    if (helix::reject_unsafe_temperature(celsius, api_->get_safety_limits(), klipper_name,
+                                         "set_target", refused)) {
+        return;
+    }
     if (celsius > 0 && helix::is_extruder_name(klipper_name)) {
         // A direct heater target bypasses any M104 guard the printer's own
         // macros keep, so the backend's refusal is enforced here.
@@ -276,6 +293,30 @@ void TemperatureController::set_target(const std::string& klipper_name, double c
             return;
         }
     }
+    if (celsius > 0 && helix::is_extruder_name(klipper_name)) {
+        // A filament system whose own heat command keeps its heater rules
+        // takes the target in place of SET_HEATER_TEMPERATURE. Turning the
+        // heater off stays the plain command, which nothing refuses.
+        if (auto line = helix::AmsState::instance().nozzle_target_gcode(klipper_name, celsius)) {
+            if (line->empty()) {
+                spdlog::warn("[TemperatureController] No usable heat command for {} target "
+                             "{:.0f}C; nothing sent",
+                             klipper_name, celsius);
+                MoonrakerError err;
+                err.type = MoonrakerErrorType::VALIDATION_ERROR;
+                err.message = lv_tr("Not available now");
+                if (opts.on_error) {
+                    opts.on_error(err);
+                }
+                if (opts.toast) {
+                    NOTIFY_WARNING("{}", err.message);
+                }
+                return;
+            }
+            send_gcode_target(klipper_name, celsius, std::move(opts), *line);
+            return;
+        }
+    }
     const bool chamber = klipper_name == resolved_name(HeaterType::Chamber);
     if (chamber && celsius > 0) {
         last_chamber_target_c_ = celsius;
@@ -289,7 +330,7 @@ void TemperatureController::set_target(const std::string& klipper_name, double c
 }
 
 void TemperatureController::send_gcode_target(const std::string& klipper_name, double celsius,
-                                              SendOptions opts) {
+                                              SendOptions opts, const std::string& line) {
     // Callers' callbacks toast, which is main-thread only; the printer's answer
     // arrives on the WebSocket thread.
     auto on_ok = [opts]() {
@@ -308,6 +349,12 @@ void TemperatureController::send_gcode_target(const std::string& klipper_name, d
     // set, so a toast=false send has an error callback that reaches no human.
     // Claiming otherwise would record the rejection for dedup and silence
     // GcodeErrorRouter's `!!` report — see include/rpc_error_policy.h.
+    if (!line.empty()) {
+        api_->execute_gcode(line, std::move(on_ok), std::move(on_err), /*timeout_ms=*/0,
+                            /*silent=*/false, /*on_queued=*/nullptr,
+                            /*caller_surfaces_errors=*/opts.toast);
+        return;
+    }
     api_->set_temperature(klipper_name, celsius, std::move(on_ok), std::move(on_err),
                           /*caller_surfaces_errors=*/opts.toast);
 }

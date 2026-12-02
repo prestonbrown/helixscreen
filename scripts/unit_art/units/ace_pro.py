@@ -58,10 +58,12 @@ def draw_art(sc, colors, tier):
     sc.poly([(0.04, y, RAIL0), (0.96, y, RAIL0), (0.96, y, ZR), (0.04, y, ZR)], kit.shade(cam, RAIL, (0, -1, 0), amb=0.72, dif=0.42, spec=0))
     sc.line([(0.04, y, ZR), (0.96, y, ZR)], "#e7e9ec", 0.003 * thick)
     if detail:
-        for xc in CENTERS:
+        for lane, xc in enumerate(CENTERS):
             sc.poly([(xc - 0.004, y, 0.318), (xc + 0.004, y, 0.318), (xc + 0.004, y, 0.342), (xc - 0.004, y, 0.342)], "#f5f5f0")
             tab = [(xc - 0.02, 0.012), (xc - 0.02, 0.05), (xc + 0.02, 0.05), (xc + 0.02, 0.012)]
             sc.prism(tab[::-1], ZR, ZR + 0.022, ORANGE, amb=0.75, dif=0.5, spec=0)
+            # The orange sensor block over the lane's port: its number stands beside it.
+            kit.lane_mark(sc, lane, [(a, b, z) for a, b in tab for z in (ZR, ZR + 0.022)])
             sc.poly([(a, b, ZR + 0.022) for a, b in tab], "#ff8a44")
         for i in range(5):
             x = 0.03 + i * 0.235

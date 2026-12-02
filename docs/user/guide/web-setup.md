@@ -1,6 +1,6 @@
-# Web Setup: Arranging the Home Screen from a Browser
+# Web Setup
 
-Web Setup lets you arrange HelixScreen's home screen from a computer, with a mouse and a big window, instead of on the printer's touchscreen. You drag widgets around, resize them, add and remove pages, and press **Apply**. The printer's screen changes a moment later, with no restart.
+Web Setup is HelixScreen's own setup page, opened in a browser on your computer. It lets you arrange the home screen with a mouse, change settings with a keyboard, and get logs, debug bundles, plugins and sound themes on and off the printer, without standing at the touchscreen. The printer stays in charge: every change goes through the same steps a tap on its screen would, and the screen shows it a moment later, with no restart.
 
 ![Web Setup in a desktop browser](../../images/user/web-setup-editor.png)
 
@@ -21,60 +21,70 @@ Use the Screen Sharing address with `setup/` added to the end:
 
 `<printer address>` is the IP address or name you already use for Mainsail or Fluidd. [Screen Sharing § Two ways it works](screen-sharing.md#two-ways-it-works) explains which kind your printer is.
 
-Web Setup asks for the pairing code the first time a browser opens it, on every printer, even if **Allow Remote Control** is off. Open **Settings > Connection > Screen Sharing** on the printer, read the **Pairing Code**, and type it in while that page is still showing: the printer only accepts the code while it is on its own screen. A browser you already paired for Screen Sharing is paired for Web Setup too.
+### Pairing
 
-If the printer's screen is locked with a PIN (**Settings > System > Security**), Web Setup also asks for that PIN before it shows anything. Once entered, it stays unlocked in that browser while you work: after 15 minutes without using it, or 2 hours in all, it asks again. Changing or removing the PIN on the printer, or **Forget Paired Browsers**, asks again at once. After five wrong PINs in a minute the browser has to wait before trying again, and after ten wrong PINs in a row it is signed out and has to be paired again with the code on the printer's screen. None of this affects the lock screen on the printer itself.
+The first time a browser opens Web Setup, it shows **Pair this browser** and asks for a six-digit code. It asks on every printer, even if **Allow Remote Control** is off.
 
----
+1. On the printer, open **Settings > Connection > Screen Sharing**.
+2. Read the **Pairing Code** shown there.
+3. Type it into the browser and press **Pair**, while that page is still on the printer's screen. The printer only accepts the code while it is showing.
 
-## Editing the layout
+A browser you already paired for Screen Sharing is paired for Web Setup too. **Forget Paired Browsers** on the same page signs every browser out.
 
-The middle of the page shows the home screen at its real shape, with the navigation bar where your printer has it.
+### The screen lock PIN
 
-- **Add a widget:** click it in the **Widgets** list on the left. Widgets your printer can't use right now (for example a chamber temperature without a chamber sensor) are greyed out; hover over one to see why.
-- **Move a widget:** drag it.
-- **Resize a widget:** drag its bottom-right corner. Each widget only grows and shrinks to sizes it can draw.
-- **Remove a widget:** select it and press **Delete**, or use the button in the **Selected Widget** panel.
-- **Pages:** the tabs above the grid add, remove and reorder pages. The page marked with a star is the one the printer shows first.
-- **Undo and Redo** work for every change, also from the keyboard (Ctrl+Z, Ctrl+Shift+Z; Cmd on a Mac).
+If the printer's screen is locked with a PIN (**Settings > System > Security**), Web Setup shows **Enter the screen lock PIN** before anything else. Enter the PIN and press **Unlock**.
 
-A widget turns red when the printer would have to move or shrink it to make it fit.
-
-The **On the Screen Now** picture on the right is the printer's real screen. Click it to see it full size.
+- It stays unlocked in that browser while you work. After 15 minutes without using it, or 2 hours in all, it asks again.
+- Changing or removing the PIN on the printer, or **Forget Paired Browsers**, asks again at once.
+- After five wrong PINs the browser has to wait before trying again, and the wait grows with each wrong PIN after that. After ten wrong PINs in a row the browser is signed out and has to be paired again with the code on the printer's screen.
+- None of this affects the lock screen on the printer itself, and wrong PINs in a browser never make you wait at the printer.
 
 ---
 
-## Applying
+## The three tabs
 
-Press **Apply**. The printer rebuilds its home screen with your layout, and the page tells you if it had to move, shrink or leave out any widget.
+| Tab | What it does |
+|-----|--------------|
+| [**Layout**](web-setup/layout.md) | Arrange the home screen: add, move, resize and remove widgets, add pages, export and import layouts |
+| [**Settings**](web-setup/settings-tab.md) | Change HelixScreen's settings, material temperatures, Z offset by material, fan names and sensor roles, [LED settings and the label printer](web-setup/leds-and-labels.md), and themes |
+| [**Files**](web-setup/files.md) | Read and download HelixScreen's log, turn plugins on and off, add sound themes, see [calibration results and hardware health](web-setup/history.md), and make a debug bundle |
 
-- **During a print** you can apply freely. Only the home screen is rebuilt; the print is not touched.
-- **If someone is using the printer's screen** (a dialog, a menu or a widget's own screen is open on the home screen), the change waits and the page shows **Waiting for the screen**. It goes through as soon as they close it.
-- **If the home screen editor is open on the printer**, Apply is refused until it is closed there, so two people never edit the same layout at once.
-
-**Revert** puts back the layout your last Apply replaced.
+The **Layout** tab also shows **On the screen now**: the printer's real screen, refreshed after every change you apply. Click it to see it full size.
 
 ---
 
-## Sharing layouts
+## What stays on the printer
 
-**Export** saves the current layout to a file. **Import** loads one into the editor; press **Apply** to use it. A layout made on a printer with a different screen size is fitted to this one when you apply it, the same way HelixScreen fits a layout copied from another screen.
+Some things are only ever done at the printer, because a mistake in them could lock you out of this page, or because they need someone standing at the machine:
+
+- Touch calibration, Wi-Fi and the network settings, and the Moonraker address
+- The screen lock PIN, Screen Sharing itself, and pairing
+- **Safety & Alerts**
+- The Printer Manager (printer names, addresses and API keys)
+- Anything that needs a restart to take effect, such as **Screen Rotation** and **UI Scale**
+- Pairing a Bluetooth device, finding a label printer on the network, and **Test Print**
+
+[Settings tab § What isn't offered](web-setup/settings-tab.md#what-isnt-offered) has the full list.
 
 ---
 
 ## Troubleshooting
 
 **The page asks for a pairing code and the printer shows none.**
-The **Pairing Code** row appears under **Settings > Connection > Screen Sharing** on printers that use one. If your printer doesn't show it, your browser is not on Moonraker's trusted list; see [Screen Sharing § Troubleshooting](screen-sharing.md#troubleshooting).
+The **Pairing Code** row appears under **Settings > Connection > Screen Sharing** while **Share Screen** is on. If it isn't there, check that **Share Screen** is on. If your browser still can't reach the page, see [Screen Sharing § Troubleshooting](screen-sharing.md#troubleshooting).
 
-**"Close the editor on the printer's screen first."**
-Someone has the home screen editor open on the printer. Finish or cancel it there, then press **Apply** again.
+**"The printer refused this request. Reload the page and pair again."**
+This browser is no longer paired: someone pressed **Forget Paired Browsers**, or a run of wrong PINs signed it out. Reload the page and pair it again.
 
-**Apply says it moved or shrank widgets.**
-The layout didn't fit this screen as drawn, usually after importing a layout from a different printer. Adjust the red widgets and apply again.
+**"The screen did not answer in time, so nothing was changed. Try again."**
+The printer's screen was busy, for example drawing a heavy page. Nothing was changed; press the button again.
+
+**"The printer is busy. Try again in a moment."**
+Another download or upload is already running. Wait for it to finish.
 
 ---
 
 Layout editor design based on DIEHARDave's [helixscreen-layout-editor](https://github.com/DIEHARDave/helixscreen-layout-editor).
 
-[Back to User Guide](../USER_GUIDE.md) | [Screen Sharing](screen-sharing.md) | [Home Edit Mode](home-edit-mode.md)
+[Back to User Guide](../USER_GUIDE.md) | [Screen Sharing](screen-sharing.md) | [Next: Layout](web-setup/layout.md)

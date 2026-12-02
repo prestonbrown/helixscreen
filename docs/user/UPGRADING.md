@@ -1,6 +1,6 @@
 # Upgrading HelixScreen
 
-How to update HelixScreen to a newer version, what an update keeps, and what to expect when you move to 1.1.
+How to update HelixScreen to a newer version, what an update keeps, and what to expect when you move to 1.1 or 1.2.
 
 > **Sent here by a QR code on your screen?** Your screen said **Update from a Terminal** because HelixScreen can see the new version but cannot install it by itself. Use the command for your printer under [Update from a Terminal](#update-from-a-terminal).
 
@@ -63,6 +63,24 @@ For example, on a K2: `sh /mnt/UDISK/helixscreen/install.sh --update`. When the 
 | BigTreeTech K-Touch | [Updating in the K-Touch guide](guide/install-esp32.md#updating) |
 
 `--update` installs the latest version on your update channel and never asks for confirmation. Add `--version v1.1.0` to install a particular version instead.
+
+---
+
+## Coming from 1.1
+
+> **Note:** 1.2 is in its alpha stage and reaches only the **Dev** update channel until it is released. To try it, switch to **Settings > Updates > Update Channel > Dev**, then **Check for Updates**. Dev builds have rough edges: stay on **Stable** or **Beta** for a printer you depend on.
+
+1.2 installs over 1.1 as a normal update. What to expect:
+
+- **Hardware Health lists everything your printer reports,** each piece with its state, and the old **Save to expected list** button is gone. Hardware you already had is carried over as accepted, so the first start does not greet you with a list of "new" items.
+- **A filament sensor you set to None may get its role back once.** On the first connect after updating, a sensor your printer's preset assigns can return to its role. Set it to None again and it stays that way.
+- **Calibration results no longer save on their own.** Heater and Z offset runs end on a page where you pick **Save to Config**, **Keep for Now** or **Discard**.
+- **Pressure advance per material needs the helper macros at version 2.4.0.** It is off until your first **Save** for a material turns it on. Update the macros once with **Update Helper Macros** in **Advanced**, or on the Z Offset by Material screen.
+- **The HelixPrint plugin moves to 1.5.2.** A running 1.5.1 plugin updates the next time Klipper restarts. Until then HelixScreen edits your config the way it did before.
+- **Automatic Updates defaults to Download and ask,** so nothing installs by itself until you pick **Install overnight** (see [Updates](guide/settings/updates.md#automatic-updates)).
+- **The Dev channel no longer needs beta features.** **Settings > Updates** offers Stable, Beta and Dev on every install.
+- **`--update` never installs an older version than the one you have.** To go back on purpose, name the version with `--version` (see [Upgrade to a Specific Version](#upgrade-to-a-specific-version)).
+- **Helper macros change their names when you update them.** After **Update Helper Macros**, the print signal macros are listed as `_HELIX_READY`, `_HELIX_ENDED`, `_HELIX_RESET` and `_HELIX_PHASE_*`, and Mainsail and Fluidd stop listing them. If your printer had the old names, small forwarding macros keep them working, so your own macros and sliced files go on working.
 
 ---
 

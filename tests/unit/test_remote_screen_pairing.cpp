@@ -185,6 +185,8 @@ TEST_CASE("host_addresses_device: the printer's own addresses only",
         CHECK(host_addresses_device("localhost", ""));
         CHECK_FALSE(host_addresses_device(".local", ""));
         CHECK_FALSE(host_addresses_device("voron", ""));
+        // A trailing dot is stripped first, so a name of only a dot is no name.
+        CHECK_FALSE(host_addresses_device(".local", "."));
     }
 }
 
@@ -358,4 +360,24 @@ TEST_CASE("a move with nothing pressed is not accepted", "[remote_screen][contro
     REQUIRE(s.take_stale_release(t0 + std::chrono::milliseconds(kTouchStaleMs + 1)));
     CHECK_FALSE(s.on_event({TouchEvent::Type::Move, 7, 7}, t0 + 5s));
     CHECK(s.on_event({TouchEvent::Type::Up, 7, 7}, t0 + 5s));
+}
+
+TEST_CASE("pairing: revoke forgets the one browser it names and nothing else",
+          "[remote_screen][control]") {
+    FakeClock clock;
+    Saved saved;
+    PairingStore store("123456", {}, saved.persist(), clock.fn());
+    std::string first;
+    std::string second;
+    REQUIRE(store.try_pair("123456", first) == PairingStore::PairResult::Paired);
+    REQUIRE(store.try_pair("123456", second) == PairingStore::PairResult::Paired);
+
+    CHECK_FALSE(store.revoke("0123456789abcdef0123456789abcdef"));
+    CHECK_FALSE(store.revoke(""));
+    CHECK(saved.tokens.size() == 2);
+
+    CHECK(store.revoke(first));
+    CHECK_FALSE(store.is_paired(first));
+    CHECK(store.is_paired(second));
+    CHECK(saved.tokens == std::vector<std::string>{second});
 }

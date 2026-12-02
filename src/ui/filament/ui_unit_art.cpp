@@ -966,6 +966,21 @@ bool unit_art_lane_place(lv_obj_t* art, int lane, lv_area_t& spool, lv_point_t& 
     return true;
 }
 
+bool unit_art_lane_mark(lv_obj_t* art, int lane, lv_area_t& mark) {
+    ArtData* data = art ? data_of(art) : nullptr;
+    if (!data || !data->geom || lane < 0 || lane >= data->geom->lanes)
+        return false;
+    const tray::ArtLaneGeom& g = data->geom->lane[lane];
+    if (g.mark[2] <= g.mark[0] || g.mark[3] <= g.mark[1])
+        return false;
+    lv_obj_update_layout(art);
+    const Content c = content_of(data, lv_obj_get_width(art), lv_obj_get_height(art));
+    auto px = [&](float sx) { return (int32_t)std::lround(c.x + sx * c.w); };
+    auto py = [&](float sy) { return (int32_t)std::lround(c.y + sy * c.w); };
+    mark = {px(g.mark[0]), py(g.mark[1]), px(g.mark[2]), py(g.mark[3])};
+    return true;
+}
+
 bool unit_art_draws_prep(lv_obj_t* art) {
     ArtData* data = art ? data_of(art) : nullptr;
     if (!data || !data->geom)

@@ -1372,14 +1372,12 @@ jobs:
     # The release's signed manifest goes on before the release is public, so no client sees
     # the release without it (docs/devel/RELEASE_SIGNING.md).
     - name: Download the GitHub release manifest
-      if: needs.release.outputs.signing == 'main'
       uses: actions/download-artifact@v8
       with:
         name: github-release-manifest
         path: github-release-manifest
 
     - name: Attach the signed release manifest
-      if: needs.release.outputs.signing == 'main'
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
@@ -1845,28 +1843,25 @@ jobs:
         scripts/sign-release-manifest.sh --mode "$RELEASE_MODE" --key "$SIGNING_KEY" "${manifests[@]}"
 
         # The release's own manifest, for the GitHub release: the same zips and hashes, at
-        # that release's download URLs, signed for this tag and the channels it was declared
-        # for. An app that cannot reach R2 installs from GitHub through it. A dev-key release
-        # gets none: the dev key signs the dev channel's manifest only, and no dev client
-        # falls back to GitHub.
-        if [ "$SIGNING_KEY" = main ]; then
-          scripts/generate-manifest.sh \
-            --version "$RELEASE_VERSION" \
-            --tag "$RELEASE_TAG" \
-            --notes "$RELEASE_NOTES" \
-            --dir release-files \
-            --base-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}" \
-            --output release-files/release-manifest.json \
-            --installer installer/install.sh
-          scripts/check-esp32-manifest.sh release-files/release-manifest.json release-files
-          scripts/sign-release-manifest.sh --mode "$RELEASE_MODE" --key main \
-            --release-tag "$RELEASE_TAG" --release-channels "$DECLARED_CHANNELS" \
-            release-files/release-manifest.json
-        fi
+        # that release's download URLs, signed with the release's own key for this tag and the
+        # channels it was declared for. An app that cannot reach R2 installs from GitHub through
+        # it. A dev-key release declares the dev channel only, and clients trust the dev key
+        # there alone.
+        scripts/generate-manifest.sh \
+          --version "$RELEASE_VERSION" \
+          --tag "$RELEASE_TAG" \
+          --notes "$RELEASE_NOTES" \
+          --dir release-files \
+          --base-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}" \
+          --output release-files/release-manifest.json \
+          --installer installer/install.sh
+        scripts/check-esp32-manifest.sh release-files/release-manifest.json release-files
+        scripts/sign-release-manifest.sh --mode "$RELEASE_MODE" --key "$SIGNING_KEY" \
+          --release-tag "$RELEASE_TAG" --release-channels "$DECLARED_CHANNELS" \
+          release-files/release-manifest.json
 
     # publish-release attaches these to the draft before making it public.
     - name: Keep the GitHub release manifest for publish-release
-      if: needs.release.outputs.signing == 'main'
       uses: actions/upload-artifact@v7
       with:
         name: github-release-manifest

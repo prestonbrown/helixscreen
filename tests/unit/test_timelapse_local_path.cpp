@@ -50,7 +50,7 @@ struct TimelapseVideosOverlayTestAccess {
     }
     /// The in-app player can run, against a remote Moonraker: a tap downloads first.
     static void set_remote_player(TimelapseVideosOverlay& o) {
-        o.has_ffmpeg_ = true;
+        o.decoder_available_ = true;
         o.board_can_decode_ = true;
         o.is_local_moonraker_ = false;
     }

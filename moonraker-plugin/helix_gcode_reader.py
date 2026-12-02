@@ -271,6 +271,55 @@ class ScanObserver:
         """A whole-line comment, leading whitespace stripped."""
 
 
+# A tool number above this is not a tool change.
+MAX_TOOL_INDEX = 100000
+_T_SPACE = frozenset(b" \t\n\r\x0b\x0c")
+_T_DIGITS = frozenset(b"0123456789")
+
+
+def tool_index_for_line(raw: bytes) -> Optional[Tuple[int, int, int]]:
+    """(tool, digits_begin, digits_end) when Klipper runs `raw` as T<n>, else
+    None: an optional `N<digits>` line number, `T` or `t`, digits, then the
+    end, whitespace or a letter (klippy/gcode.py splits the upper-cased line
+    at letters, so `T0X1` runs as T0; `T0.5` is a command of its own). The
+    screen's twin is helix::gcode::tool_index_for_line."""
+    end = raw.find(b";")
+    if end < 0:
+        end = len(raw)
+    start = 0
+    while start < end and raw[start] in _T_SPACE:
+        start += 1
+    while end > start and raw[end - 1] in _T_SPACE:
+        end -= 1
+    pos = start
+    if pos < end and raw[pos] in b"Nn":
+        pos += 1
+        digits_from = pos
+        while pos < end and raw[pos] in _T_DIGITS:
+            pos += 1
+        if pos == digits_from:
+            return None
+        while pos < end and raw[pos] in _T_SPACE:
+            pos += 1
+    if end - pos < 2 or raw[pos] not in b"Tt":
+        return None
+    begin = pos + 1
+    number_end = begin
+    value = 0
+    while number_end < end and raw[number_end] in _T_DIGITS:
+        value = value * 10 + (raw[number_end] - 48)
+        if value > MAX_TOOL_INDEX:
+            return None
+        number_end += 1
+    if number_end == begin:
+        return None
+    if number_end < end:
+        nxt = raw[number_end:number_end + 1]
+        if nxt not in (b" ", b"\t", b"\x0b", b"\x0c") and not nxt.isalpha():
+            return None
+    return value, begin, number_end
+
+
 def scan_to_offset(
     stream: BinaryIO,
     end_offset: int,
@@ -339,6 +388,14 @@ def scan_to_offset(
         words = body.split()
         if not words:
             continue
+        if c in b"TtNn":
+            found = tool_index_for_line(body)
+            if found is not None:
+                cmd = b"T%d" % found[0]
+                state.active_tool = found[0]
+                if observer is not None:
+                    observer.command(state, cmd, words, body, line_start)
+                continue
         cmd = words[0]
         if not cmd.isupper():
             # Klipper upper-cases a traditional command's whole line, and only

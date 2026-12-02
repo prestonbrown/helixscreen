@@ -1019,6 +1019,20 @@ TEST_CASE("Discovery makes a MedusaHC changer load and unload through the carria
     CHECK(plain.head_filament_ops(0).load == FilamentOpSupport::Manual);
 }
 
+TEST_CASE("A MedusaHC hints its own head for the AUTO toolhead style", "[ams][toolchanger]") {
+    ToolChangerHelper tc(4);
+    tc.set_discovery(medusahc_discovery());
+    CHECK(tc.toolhead_style_hint() == helix::ToolheadStyle::MEDUSAHC);
+
+    ToolChangerHelper plain(4);
+    CHECK(plain.toolhead_style_hint() == helix::ToolheadStyle::AUTO);
+
+    // Another add-on's machine carries its own head: a Creator 5 under Z-Mod hints nothing.
+    PrinterDiscovery c5;
+    c5.parse_objects(json::array({"zmod_color", "gcode_button extruder_grab1", "extruder"}));
+    CHECK(toolchanger_addon::head_style(c5) == helix::ToolheadStyle::AUTO);
+}
+
 TEST_CASE("A blocked unmount explains itself only when it can", "[ams][toolchanger][labels]") {
     ToolChangerHelper tc(4);
     tc.set_tool_sensor(toolchanger_addon::resolve_tool_sensor(medusahc_discovery()));

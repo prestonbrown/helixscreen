@@ -94,11 +94,13 @@ std::string consent_message(const Manifest& m, const std::vector<Permission>& gr
     return msg;
 }
 
+PermissionSet approving_permissions(const Manifest& m, const std::vector<Permission>& grown) {
+    return grown.empty() ? m.permissions : PermissionSet(grown.begin(), grown.end());
+}
+
 void show_consent(const Manifest& m, const std::vector<Permission>& grown,
                   std::function<void()> on_yes) {
-    // What the user is approving: the growth on an update, else the whole set.
-    const PermissionSet approving =
-        grown.empty() ? m.permissions : PermissionSet(grown.begin(), grown.end());
+    const PermissionSet approving = approving_permissions(m, grown);
     const bool printer_control =
         approving.count(Permission::Gcode) || approving.count(Permission::MoonrakerWrite);
     const std::string msg = consent_message(m, grown);

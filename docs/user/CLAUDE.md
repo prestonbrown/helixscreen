@@ -17,7 +17,7 @@ These docs are **end-user facing**. They must be written for people who are NOT 
 |-----|----------|
 | `USER_GUIDE.md` | Landing page with links to all guide sub-pages |
 | `guide/getting-started.md` | Navigation, touch gestures, setup wizard, keyboard |
-| `guide/supported-printers.md` | Per-printer feature detail for deeply-integrated models (AD5X IFS, K1/K2 CFS, QIDI Box, Snapmaker U1, ACE), generic auto-detection baseline |
+| `guide/supported-printers.md` | Per-printer feature detail for deeply-integrated models (AD5X IFS, K1/K2 CFS, QIDI Box, Snapmaker U1 with multiACE, Bondtech INDX, ACE), generic auto-detection baseline |
 | `guide/install-k1.md` | End-to-end K1/K1C/K1 Max setup: root access, Simple AF / Guilouz firmware, HelixScreen install, updating, firmware upgrade path (`guide/creality-k1c-setup.md` is a redirect stub to it) |
 | `guide/install-ad5m.md` | End-to-end Adventurer 5M / 5M Pro setup: Forge-X / ZMOD / Klipper Mod install, service control, updating, uninstall |
 | `guide/install-ad5x.md` | Adventurer 5X (ZMOD) setup: ZMOD prerequisite, chroot install, updating, uninstall |
@@ -44,9 +44,9 @@ These docs are **end-user facing**. They must be written for people who are NOT 
 | `guide/filament.md` | Extrusion, the QIDI M604 load wizard, AMS, CFS (and a K2 with none), Spoolman, filament drying and humidity by box |
 | `guide/filament-ams-panel.md` | The multi-filament panel: slots, path, sidebar (Mounted line), slot editor, load/unload, tool picker |
 | `guide/filament-mapping.md` | Slot-to-tool mapping per print and as a standing table, OrcaSlicer sync |
-| `guide/filament-tool-changers.md` | Tool changers: MedusaHC, Snapmaker U1 (runout and resume, continuing on another toolhead, a failed load), Creator 5, pick up/park and the target tool |
+| `guide/filament-tool-changers.md` | Tool Changers: MedusaHC, Snapmaker U1 (runout and resume, continuing on another toolhead, a failed load, ACE units through multiACE), Creator 5, Bondtech INDX (Suite and Macros), pick up/park and the target tool |
 | `guide/filament-cfs.md` | Creality CFS (K1/K2), RFID tags, a K2 with no CFS |
-| `guide/filament-drying.md` | Filament drying by box, presets, humidity |
+| `guide/filament-drying.md` | Filament drying by box, the dryer page, presets, humidity |
 | `guide/filament-tracking.md` | Filament tracking with/without Spoolman, usage estimation, connecting Spoolman, spool inventory |
 | `guide/bluetooth-setup.md` | Enabling Bluetooth on Raspberry Pi and BTT Pi, UART conflicts, USB dongle setup |
 | `guide/barcode-scanner.md` | USB + Bluetooth barcode scanner setup, keymaps, BT-HID bonded-only workaround |
@@ -65,14 +65,19 @@ These docs are **end-user facing**. They must be written for people who are NOT 
 | `guide/settings/connection.md` | Network settings, printers, Moonraker host, screen sharing rows (details in guide/screen-sharing.md) |
 | `guide/settings/language-time.md` | Language, timezone, time format |
 | `guide/settings/system.md` | Security, storage (usage by kind, cleanup, automatic cleanup), firmware update, performance, telemetry, log level, restart, factory reset |
-| `guide/settings/updates.md` | Update channel (and its sync with moonraker.conf), check and install, firmware-managed and can't-update notices |
+| `guide/settings/updates.md` | Update channel (and its sync with moonraker.conf), the red dot on the Settings icon, check and install (cancel, the GitHub fallback), firmware-managed and can't-update notices |
 | `guide/settings/help-about.md` | Welcome tour, debug bundles, Discord, docs, About (version, system info, print hours, beta features) |
 | `guide/fans.md` | Discovered fans grouped by controllable vs. automatic, live speed dials, RPM readouts, chamber air modes, per-fan renaming |
 | `guide/sensors.md` | Filament and motion sensors with per-sensor role assignment, door/button inputs and the door-open warning, read-only sensor types, chamber heater/sensor mapping |
 | `guide/security.md` | PIN screen lock, auto-lock tied to display sleep, lock-screen keypad, what a factory reset clears |
 | `guide/install-docker.md` | Running the x86_64 desktop package in a Docker container on a home server: the published image (`ghcr.io/prestonbrown/helixscreen-homeserver`), building it yourself (`docker/Dockerfile.homeserver`), PRINTER_URL, pairing, updating |
 | `guide/screen-sharing.md` | Screen sharing and remote control: enabling, pairing, opening it from a browser or Mainsail/Fluidd |
-| `guide/web-setup.md` | Web Setup: the browser home-layout editor that comes with screen sharing, opening it, pairing, editing, applying (mid-print, waiting, refused while the screen editor is open), revert, export/import |
+| `guide/web-setup.md` | Web Setup hub: what it is, opening it, pairing, the screen lock PIN, the three tabs, what stays on the printer, troubleshooting |
+| `guide/web-setup/layout.md` | Layout tab: the home layout editor, applying (mid-print, waiting, refused while the screen editor is open), revert, export/import |
+| `guide/web-setup/settings-tab.md` | Settings tab: what it shows, the cards (materials, Z offset by material, fans and sensors, LEDs, label printer, theme), Apply/Discard/Revert and its messages, during a print, what isn't offered |
+| `guide/web-setup/leds-and-labels.md` | LED Settings card (with the printer-screen confirmation for browser-written G-code, the macro editor lock) and Label Printer card (what stays on the printer, invalid addresses, labels that print on their own) |
+| `guide/web-setup/files.md` | Files tab: HelixScreen log, plugins (enable with consent, output, settings), sound themes (upload, download, delete), debug bundle, troubleshooting |
+| `guide/web-setup/history.md` | Calibration results and hardware health, read only |
 | `guide/camera.md` | Webcam viewing via the home widget and fullscreen viewer, rotation/flip, stream status, performance throttling |
 | `guide/print-history.md` | History dashboard with time-range statistics and trend charts, searchable job list, per-job details (spools used, camera photos), reprinting |
 | `guide/advanced.md` | Console, Host Terminal, macros, power, history, timelapse |
@@ -86,7 +91,7 @@ These docs are **end-user facing**. They must be written for people who are NOT 
 | `TROUBLESHOOTING.md` | Common problems and solutions |
 | `troubleshooting/*.md` | Symptom-first pages: connection, display and touch, printing, filament systems, updates and install, performance, settings and config, diagnostics; `TROUBLESHOOTING.md` is their index |
 | `FAQ.md` | Quick answers to common questions |
-| `UPGRADING.md` | Version upgrade instructions |
+| `UPGRADING.md` | Version upgrade instructions, including what to expect coming from 1.0 and from 1.1 |
 | `TESTING_INSTALLATION.md` | Post-install verification steps |
 | `TELEMETRY.md` | What telemetry collects, privacy controls, opt-in/out |
 | `PRIVACY_POLICY.md` | Privacy policy for telemetry data |

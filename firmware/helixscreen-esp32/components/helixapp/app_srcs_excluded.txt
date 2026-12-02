@@ -168,9 +168,19 @@ src/application/remote_screen_service.cpp  # no screen server on the K-Touch
 src/application/remote_screen_webcam.cpp  # no screen server on the K-Touch
 src/application/remote_pointer.cpp  # not in the v1 Core+AMS cut
 src/application/remote_screen_control.cpp  # no screen server on the K-Touch
+src/application/web_setup_devices.cpp  # Web Setup rides the screen server, which the K-Touch has none of
+src/application/web_setup_labels.cpp  # Web Setup rides the screen server, which the K-Touch has none of
 src/application/web_setup_layout.cpp  # Web Setup rides the screen server, which the K-Touch has none of
+src/application/web_setup_leds.cpp  # Web Setup rides the screen server, which the K-Touch has none of
+src/application/web_setup_materials.cpp  # Web Setup rides the screen server, which the K-Touch has none of
 src/application/web_setup_pin.cpp  # Web Setup rides the screen server, which the K-Touch has none of
+src/application/web_setup_files.cpp  # Web Setup rides the screen server, which the K-Touch has none of
+src/application/web_setup_history.cpp  # Web Setup rides the screen server, which the K-Touch has none of
+src/application/web_setup_plugins.cpp  # Web Setup rides the screen server, which the K-Touch has none of
 src/application/web_setup_settings.cpp  # Web Setup rides the screen server, which the K-Touch has none of
+src/application/web_setup_sounds.cpp  # Web Setup rides the screen server, which the K-Touch has none of
+src/application/web_setup_themes.cpp  # Web Setup rides the screen server, which the K-Touch has none of
+src/application/web_setup_zoffset.cpp  # Web Setup rides the screen server, which the K-Touch has none of
 src/application/splash_screen_manager.cpp  # not in the v1 Core+AMS cut
 src/application/xml_hot_reloader.cpp  # not in the v1 Core+AMS cut
 src/calibration/belt_capture.cpp  # not in the v1 Core+AMS cut
@@ -199,9 +209,12 @@ src/helix_watchdog.cpp  # not in the v1 Core+AMS cut
 src/helix_verify_main.cpp  # entry point of helix-verify, an installer tool for Linux printers
 src/main.cpp  # not in the v1 Core+AMS cut
 src/print/thumbnail_processor.cpp  # not in the v1 Core+AMS cut
+src/print/timelapse_download.cpp  # not in the v1 Core+AMS cut
 src/print/timelapse_player_decoder.cpp  # not in the v1 Core+AMS cut
 src/print/timelapse_playback.cpp  # not in the v1 Core+AMS cut
 src/print/timelapse_thumbnailer.cpp  # not in the v1 Core+AMS cut
+src/print/timelapse_frame_source_ffmpeg.cpp  # not in the v1 Core+AMS cut
+src/print/timelapse_yuv.cpp  # not in the v1 Core+AMS cut
 src/printer/ams_backend_mock.cpp  # NOT the blanket rule: this one IS compiled, but only on the CONFIG_HELIX_MOCK_PRINTER arm (MOCK_SRCS in CMakeLists.txt), never in the default build
 src/printer/ams_backend_mock_identity.cpp  # NOT the blanket rule: this one IS compiled, but only on the CONFIG_HELIX_MOCK_PRINTER arm (MOCK_SRCS in CMakeLists.txt), never in the default build
 src/printer/detection_manager.cpp  # not in the v1 Core+AMS cut
@@ -447,6 +460,7 @@ src/ui/plugin/plugin_surfaces.cpp  # not in the v1 Core+AMS cut
 src/ui/plugin/plugin_consts.cpp  # not in the v1 Core+AMS cut
 src/network/http_listen_socket.cpp  # only the screen server and the mock file server listen
 src/platform/android_lan_route.cpp  # Android only
+src/print/timelapse_frame_source_android.cpp  # Android only
 src/core/lan_host.cpp  # only the Android LAN routing uses it
 src/plugin/lua_bind_sound.cpp  # not in the v1 Core+AMS cut
 src/ui/components/ui_icon_image.cpp  # not in the v1 Core+AMS cut
@@ -462,3 +476,4 @@ src/update/firmware_update_check.cpp  # firmware updates run on the printer's ho
 src/ui/panel_widgets/clock_face_view.cpp  # hosts the screensaver painters, which the firmware builds none of
 src/ui/panel_widgets/clock_face_picker.cpp  # picks among the screensaver painters, which the firmware builds none of
 src/ui/display_sleep_listener.cpp  # not in the v1 Core+AMS cut
+src/platform/android_render_scale.cpp  # Android-only render scale rule

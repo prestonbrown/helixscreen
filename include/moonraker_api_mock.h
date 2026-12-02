@@ -367,8 +367,8 @@ class MoonrakerFileTransferAPIMock : public MoonrakerFileTransferAPI {
 
     void download_file_to_path(const std::string& root, const std::string& path,
                                const std::string& dest_path, StringCallback on_success,
-                               ErrorCallback on_error,
-                               ProgressCallback on_progress = nullptr) override;
+                               ErrorCallback on_error, ProgressCallback on_progress = nullptr,
+                               CancelFlag cancelled = nullptr) override;
 
     void upload_file(const std::string& root, const std::string& path, const std::string& content,
                      SuccessCallback on_success, ErrorCallback on_error) override;

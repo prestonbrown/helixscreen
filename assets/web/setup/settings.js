@@ -8,7 +8,6 @@
   "use strict";
 
   var kTokenKey = "helix_screen_token"; // shared with the layout tab and the screen-sharing page
-  var kTabKey = "helix_setup_tab";
 
   function $(id) { return document.getElementById(id); }
 
@@ -28,6 +27,9 @@
       body: JSON.stringify(body)
     });
   }
+
+  // The material table (materials.js) sends through the same request.
+  window.helixSetupRequest = request;
 
   // --- state ---------------------------------------------------------------------------
   var data = null;        // last GET response
@@ -153,7 +155,35 @@
     };
   }
 
-  var kBuilders = { toggle: buildToggle, range: buildRange, choice: buildChoice };
+  // A value the screen edits with a keypad: any number in [min, max], kept to the step's
+  // decimals as the keypad keeps it.
+  function buildNumber(def, ctl, labelFor) {
+    var step = def.step > 0 ? def.step : 1;
+    var decimals = Math.max(0, Math.round(-Math.log10(step)));
+    var nb = document.createElement("input");
+    nb.type = "number";
+    nb.min = def.min; nb.max = def.max; nb.step = step;
+    nb.setAttribute("aria-labelledby", labelFor);
+    var unit = el("span", "unit", def.unit || "");
+    nb.onchange = function () {
+      var n = +nb.value;
+      if (nb.value === "" || !isFinite(n)) { nb.value = current(def.key); return; }
+      // Refused, never clamped: a value past the keypad's bounds is a typo, not its bound.
+      if (n < def.min || n > def.max) {
+        if (rows[def.key]) rows[def.key].el.classList.add("bad");
+        msg((def.label || def.key) + ": " + nb.value + " is outside " + def.min + " to " + def.max + ". Not changed.", "err");
+        nb.value = current(def.key);
+        return;
+      }
+      setEdit(def.key, +n.toFixed(decimals));
+    };
+    ctl.appendChild(nb); ctl.appendChild(unit);
+    return function (v) {
+      if (document.activeElement !== nb || +nb.value !== v) nb.value = v;
+    };
+  }
+
+  var kBuilders = { toggle: buildToggle, range: buildRange, choice: buildChoice, number: buildNumber };
 
   function buildRow(def, idx) {
     var row = el("div", "srow");
@@ -209,11 +239,24 @@
     renderTools();
   }
 
+  // Other editors on this tab (the material table, the theme) share the header's Apply,
+  // Discard and Revert, so one set of buttons acts on everything the tab has pending. Each
+  // registers { name, dirty(), canRevert(), apply(), discard(), revert(), blocked() }: apply
+  // and revert return a promise of true when that part succeeded, and blocked() a reason it
+  // cannot apply now (or "").
+  var parts = [];
+  window.helixSettingsRegister = function (part) { parts.push(part); renderTools(); };
+  window.helixSettingsChanged = function () { renderTools(); };
+  function anyDirty() { return dirty() || parts.some(function (p) { return p.dirty(); }); }
+  function anyRevert() {
+    return (data && data.can_revert) || parts.some(function (p) { return p.canRevert(); });
+  }
+
   function renderTools() {
-    var d = dirty();
+    var d = anyDirty();
     $("btnSApply").disabled = busy || !d;
     $("btnSDiscard").disabled = busy || !d;
-    $("btnSRevert").disabled = busy || !data || !data.can_revert;
+    $("btnSRevert").disabled = busy || !anyRevert();
     $("tabDot").hidden = !d;
   }
 
@@ -272,23 +315,31 @@
     return false;
   }
 
-  function apply() {
-    if (!dirty() || busy) return;
+  // Sends the settings rows' edits; a promise of true when they were applied.
+  function applyRows() {
     var sent = {};
     Object.keys(edits).forEach(function (k) { sent[k] = edits[k]; });
-    setBusy(true);
-    clearMsgs();
-    request("api/settings", { values: sent }).then(function (r) {
-      if (commonStatus(r)) return;
+    return request("api/settings", { values: sent }).then(function (r) {
+      if (commonStatus(r)) return false;
       if (r.status === 400) {
         return r.json().catch(function () { return {}; }).then(function (j) {
           var t = errorText(j);
           msg("The printer did not accept these changes" + (t ? ": " + t.replace(/[.\s]+$/, "") : "") + ". Nothing was applied.", "err");
           var bad = j && typeof j.key === "string" ? [j.key] : Object.keys(sent).filter(function (k) { return t.indexOf(k) >= 0; });
           bad.forEach(function (k) { if (rows[k]) rows[k].el.classList.add("bad"); });
+          return false;
         });
       }
-      if (!r.ok) { msg("The printer answered " + r.status + ".", "err"); return; }
+      if (r.status === 409) {
+        // A bound list (macros, sound themes, savers) changed since this page read it:
+        // an index would name another entry now.
+        return r.json().catch(function () { return {}; }).then(function (j) {
+          msg("A list on the printer changed since this page loaded, so nothing was applied. Reload the page and pick again.", "err");
+          if (j && typeof j.key === "string" && rows[j.key]) rows[j.key].el.classList.add("bad");
+          return false;
+        });
+      }
+      if (!r.ok) { msg("The printer answered " + r.status + ".", "err"); return false; }
       return r.json().then(function (j) {
         var back = (j && j.values) || {};
         var adjusted = [];
@@ -308,60 +359,90 @@
           msg("Saved", "ok");
         }
         refreshRevertFlag();
+        return true;
       });
     }).catch(function () {
       msg("Could not reach the printer.", "err");
-    }).then(function () { setBusy(false); });
+      return false;
+    });
+  }
+
+  // Runs @p steps ({ name, run }) in order, each run returning a promise of true on
+  // success. With @p stopOnFailure, a failed step leaves the rest unsent, and says which.
+  function runSteps(steps, stopOnFailure) {
+    var unsent = [];
+    return steps.reduce(function (prev, step) {
+      return prev.then(function (ok) {
+        if (!ok && stopOnFailure) { unsent.push(step.name); return false; }
+        return step.run().then(function (r) { return ok && r !== false; });
+      });
+    }, Promise.resolve(true)).then(function (ok) {
+      if (unsent.length) msg("Not sent: " + unsent.join(", ") + ".", "warn");
+      return ok;
+    });
+  }
+
+  function apply() {
+    if (!anyDirty() || busy) return;
+    clearMsgs();
+    // A part that cannot apply now holds back the whole Apply, before anything is sent.
+    var held = parts.filter(function (p) { return p.dirty() && p.blocked && p.blocked(); });
+    if (held.length) {
+      held.forEach(function (p) { msg(p.blocked() + " Nothing was sent.", "err"); });
+      return;
+    }
+    setBusy(true);
+    var steps = [];
+    if (dirty()) steps.push({ name: "Settings", run: applyRows });
+    parts.forEach(function (p) { if (p.dirty()) steps.push({ name: p.name, run: p.apply }); });
+    runSteps(steps, true).then(function () { setBusy(false); });
   }
 
   function discard() {
     edits = {};
+    parts.forEach(function (p) { p.discard(); });
     clearMsgs();
     if (data) render();
+    renderTools();
   }
 
-  function revert() {
-    if (busy) return;
-    if (dirty() && !window.confirm("Reverting also drops the changes you have not sent. Continue?")) return;
-    setBusy(true);
-    clearMsgs();
-    request("api/settings/revert", {}).then(function (r) {
-      if (r.status === 404) { msg("There is nothing to revert.", "warn"); return refreshRevertFlag(); }
-      if (commonStatus(r)) return;
-      if (!r.ok) { msg("The printer answered " + r.status + ".", "err"); return; }
+  function revertRows() {
+    return request("api/settings/revert", {}).then(function (r) {
+      if (r.status === 404) { msg("There is nothing to revert.", "warn"); return refreshRevertFlag().then(function () { return false; }); }
+      if (commonStatus(r)) return false;
+      if (!r.ok) { msg("The printer answered " + r.status + ".", "err"); return false; }
       edits = {};
-      return load().then(function () { msg("Reverted.", "ok"); });
+      return load().then(function () { msg("Reverted.", "ok"); return true; });
     }).catch(function () {
       msg("Could not reach the printer.", "err");
-    }).then(function () { setBusy(false); });
+      return false;
+    });
   }
 
-  // --- tabs ----------------------------------------------------------------------------
-  function showTab(name) {
-    var s = name === "settings";
-    $("tabLayout").hidden = s;
-    $("tabSettings").hidden = !s;
-    $("layoutTools").hidden = s;
-    $("settingsTools").hidden = !s;
-    $("tabBtnLayout").classList.toggle("active", !s);
-    $("tabBtnSettings").classList.toggle("active", s);
-    $("tabBtnLayout").setAttribute("aria-selected", String(!s));
-    $("tabBtnSettings").setAttribute("aria-selected", String(s));
-    try { localStorage.setItem(kTabKey, s ? "settings" : "layout"); } catch (e) {}
-    // The layout tab sizes its preview from the stage, which has no size while hidden.
-    if (!s) window.dispatchEvent(new Event("resize"));
-    // Unsent edits stay in the page across tab switches; a clean view is refreshed on entry.
-    if (s && !dirty()) load();
+  // Each part puts back its own last apply; one failing does not hold back the others.
+  function revert() {
+    if (busy) return;
+    if (anyDirty() && !window.confirm("Reverting also drops the changes you have not sent. Continue?")) return;
+    setBusy(true);
+    clearMsgs();
+    var steps = [];
+    if (data && data.can_revert) steps.push({ name: "Settings", run: revertRows });
+    parts.forEach(function (p) { if (p.canRevert()) steps.push({ name: p.name, run: p.revert }); });
+    runSteps(steps, false).then(function () { setBusy(false); });
   }
 
-  $("tabBtnLayout").onclick = function () { showTab("layout"); };
-  $("tabBtnSettings").onclick = function () { showTab("settings"); };
+  // --- tab -----------------------------------------------------------------------------
+  // Unsent edits stay in the page across tab switches; a clean view is refreshed on entry.
+  window.addEventListener("helix-setup-tab", function (e) {
+    if (e.detail === "settings" && !dirty()) load();
+  });
+
   $("btnSApply").onclick = apply;
   $("btnSDiscard").onclick = discard;
   $("btnSRevert").onclick = revert;
 
   window.addEventListener("beforeunload", function (e) {
-    if (dirty()) { e.preventDefault(); e.returnValue = ""; }
+    if (anyDirty()) { e.preventDefault(); e.returnValue = ""; }
   });
 
   // The pairing and PIN overlays belong to the layout tab's code; when they close on this
@@ -373,7 +454,4 @@
   authObserver.observe($("pair"), { attributes: true, attributeFilter: ["hidden"] });
   authObserver.observe($("pin"), { attributes: true, attributeFilter: ["hidden"] });
 
-  var saved = "layout";
-  try { saved = localStorage.getItem(kTabKey) || "layout"; } catch (e) {}
-  if (saved === "settings") showTab("settings");
 })();

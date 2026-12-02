@@ -125,7 +125,8 @@ void IppPrintModal::on_ok() {
     ipp_printer.print(bitmap, label_size, cb);
 
     hide();
-    ToastManager::instance().show(ToastSeverity::INFO, lv_tr("Printing label..."), 2000);
+    ToastManager::instance().show(ToastSeverity::INFO, helix::printing_label_message().c_str(),
+                                  2000);
 }
 
 void IppPrintModal::on_cancel() {

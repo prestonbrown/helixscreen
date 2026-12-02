@@ -21,7 +21,8 @@
       <setting_group name="group_connection_type">
         <setting_group_header title="CONNECTION TYPE"/>
         <setting_dropdown_row name="row_printer_type"
-                              label="Type" icon="swap_vertical" hide_description="true" callback="on_lp_type_changed"/>
+                              label="Type" icon="swap_vertical" hide_description="true" bind_options="lp_type_options"
+                              bind_selected="lp_type_selected" callback="on_lp_type_changed"/>
       </setting_group>
 
       <!-- Network config section — visible when type=0 (network) -->
@@ -54,6 +55,14 @@
               <event_cb trigger="defocused" callback="on_lp_port_done"/>
             </text_input>
           </lv_obj>
+          <!-- A stored address the check refuses: shown, never rewritten. -->
+          <text_small name="address_invalid_note"
+                      width="100%"
+                      text="This address is not one the printer can use. Enter an IP address or a host name."
+                      long_mode="wrap" style_text_color="#warning" style_pad_left="#space_lg"
+                      style_pad_right="#space_lg" style_pad_bottom="#space_sm">
+            <bind_flag_if_eq subject="lp_address_invalid" flag="hidden" ref_value="0"/>
+          </text_small>
         </setting_group>
       </lv_obj>
 
@@ -108,6 +117,7 @@
         <!-- Label count for IPP sheet printing — visible when IPP protocol detected -->
         <setting_dropdown_row name="row_label_count"
                               label="Labels Per Sheet" icon="view_grid" description="How many labels to print"
+                              bind_options="lp_count_options" bind_selected="lp_count_selected"
                               callback="on_lp_label_count_changed">
           <bind_flag_if_eq subject="ipp_selected" flag="hidden" ref_value="0"/>
         </setting_dropdown_row>
@@ -120,12 +130,14 @@
           <bind_style_if name="size_preset_stacked" cond="ui_breakpoint lt 2 or ui_is_portrait eq 1"/>
           <setting_dropdown_row name="row_label_size"
                                 width="50%" label="Label Size" icon="ruler" hide_description="true" dropdown_width="55%"
-                                callback="on_lp_label_size_changed">
+                                bind_options="lp_size_options" bind_selected="lp_size_selected"
+                                disabled="lp_size_disabled" callback="on_lp_label_size_changed">
             <bind_style_if name="fill_row" cond="ui_breakpoint lt 2 or ui_is_portrait eq 1"/>
           </setting_dropdown_row>
           <setting_dropdown_row name="row_preset"
                                 width="50%" label="Preset" icon="tune" hide_description="true" dropdown_width="55%"
-                                callback="on_lp_preset_changed">
+                                bind_options="lp_preset_options" bind_selected="lp_preset_selected"
+                                disabled="lp_preset_disabled" callback="on_lp_preset_changed">
             <bind_style_if name="fill_row" cond="ui_breakpoint lt 2 or ui_is_portrait eq 1"/>
           </setting_dropdown_row>
         </lv_obj>

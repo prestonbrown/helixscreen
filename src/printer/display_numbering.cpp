@@ -4,6 +4,8 @@
 #include "display_numbering.h"
 
 #include "ams_backend.h"
+#include "ams_lane_nouns.h"
+#include "ams_shared_spool_lanes.h"
 #include "ams_state.h"
 #include "klipper_extruder_naming.h"
 #include "lvgl.h"
@@ -17,15 +19,6 @@
 
 namespace helix::ui {
 
-namespace {
-
-/**
- * @brief The translated plural for @p noun, as a range header spells it.
- *
- * One fixed nominative plural per noun per locale, never derived from how many
- * positions the range covers: Russian would need three forms for a count and
- * agrees with neither end of a range, and a header is not a count anyway.
- */
 std::string noun_text_plural(LaneNoun noun) {
     switch (noun) {
     case LaneNoun::Lane:
@@ -43,6 +36,8 @@ std::string noun_text_plural(LaneNoun noun) {
     }
     return lv_tr("Slots");
 }
+
+namespace {
 
 std::atomic<bool> g_lane_numbering_from_zero{false};
 } // namespace
@@ -279,7 +274,28 @@ LaneNoun active_lane_noun() {
 
 std::string backend_lane_label(const AmsBackend& backend, int slot) {
     std::string name = backend.lane_name(slot);
-    return name.empty() ? lane_label(backend.lane_noun(), slot) : name;
+    return name.empty() ? lane_label(helix::lane_noun_for(backend, slot), slot) : name;
+}
+
+std::string upstream_lane_caption(const helix::AmsSystemInfo& info, const AmsBackend& backend,
+                                  int slot, UpstreamLaneForm form) {
+    const auto upstream = helix::upstream_slot(backend, slot);
+    if (!upstream) {
+        return {};
+    }
+    for (size_t u = 0; u < info.units.size(); ++u) {
+        const helix::AmsUnit& unit = info.units[u];
+        if (*upstream >= unit.first_slot_global_index &&
+            *upstream < unit.first_slot_global_index + unit.slot_count) {
+            const int local = *upstream - unit.first_slot_global_index;
+            const std::string name = unit_display_name(unit, static_cast<int>(u));
+            if (form == UpstreamLaneForm::Label) {
+                return name + " " + lane_label(helix::lane_noun_for(backend, *upstream), local);
+            }
+            return unit_scoped_label(name, lane_number_text(local));
+        }
+    }
+    return {};
 }
 
 std::string active_lane_label(int slot) {
@@ -435,15 +451,32 @@ std::string active_toolhead_badge_label_for_tool(int tool) {
                           : head_toolhead_badge_label(active_tool_number_style(), head);
 }
 
+namespace {
+/// The badge on @p backend's head @p head where its extruder tells it apart,
+/// else empty.
+std::string backend_head_badge(const AmsBackend& backend, const AmsSystemInfo& info, int head) {
+    const HeadIdentity identity = head_for_extruder(backend_head_extruder(backend, info, head));
+    return identity.index >= 0 ? head_toolhead_badge_label(active_tool_number_style(), identity)
+                               : std::string();
+}
+} // namespace
+
+std::string active_backend_head_badge_label(const AmsBackend& backend, const AmsSystemInfo& info,
+                                            int head) {
+    if (head < 0)
+        return {};
+    std::string badge = backend_head_badge(backend, info, head);
+    return badge.empty() ? active_toolhead_badge_label_for_tool(head) : badge;
+}
+
 std::string active_slot_head_badge_label(const AmsBackend& backend, const AmsSystemInfo& info,
                                          int slot) {
     if (slot < 0)
         return {};
     if (const auto head = backend.head_for_slot(slot)) {
-        const HeadIdentity identity =
-            head_for_extruder(backend_head_extruder(backend, info, *head));
-        if (identity.index >= 0)
-            return head_toolhead_badge_label(active_tool_number_style(), identity);
+        std::string badge = backend_head_badge(backend, info, *head);
+        if (!badge.empty())
+            return badge;
     }
     const SlotInfo* s = info.get_slot_global(slot);
     const int mapped = s ? s->mapped_tool : -1;

@@ -3,6 +3,8 @@
 
 #include "remote_screen_http_server.h"
 
+#include "core/http_executor.h"
+#include "core/text_io.h"
 #include "helix_thread.h"
 #include "http_listen_socket.h"
 #include "hv/EventLoop.h"
@@ -18,6 +20,7 @@
 #include <condition_variable>
 #include <fstream>
 #include <iterator>
+#include <map>
 #include <mutex>
 #include <thread>
 #include <unistd.h>
@@ -31,7 +34,197 @@ namespace helix {
 namespace {
 /// Open MJPEG streams served at once; each costs a socket and a write per frame.
 constexpr size_t kMaxStreams = 4;
+/// Web Setup downloads served at once; each holds one piece in memory.
+constexpr size_t kMaxDownloads = 2;
+/// Connections the server holds open at once. Each may have a body of up to its
+/// header-stage cap in flight, so this bounds what a flood of them can pin in memory.
+constexpr uint32_t kMaxConnections = 24;
 constexpr const char* kStreamBoundary = "helixframe";
+
+/// Shared with every download's worker task, which can outlive the server: once
+/// `stopping` is set (under the mutex) no task posts to a loop again, so nothing
+/// reaches a loop server.stop() is about to free.
+struct DownloadGate {
+    std::mutex mutex;
+    bool stopping = false;
+    /// The loop that took the first download: stop() closes the open downloads
+    /// there. Valid until server.stop(), like the stream loop.
+    hv::EventLoop* loop = nullptr;
+};
+
+/// One download in flight. Only its source and the flags are touched off the loop.
+struct Download {
+    std::shared_ptr<SetupDownload> source;
+    std::shared_ptr<DownloadGate> gate;
+    hv::EventLoop* loop = nullptr;
+    HttpResponseWriterPtr writer; ///< event loop thread only
+    /// Whether the browser that asked is still paired: checked before each piece, so
+    /// Forget Paired Browsers or an unpair ends a download in flight.
+    std::function<bool()> still_allowed;
+    /// The client went away or the server is stopping: the worker stops asking the source.
+    std::atomic<bool> cancelled{false};
+    bool awaiting_drain = false; ///< event loop thread only
+    bool finished = false;       ///< event loop thread only
+};
+
+void write_download(const std::shared_ptr<Download>& dl, std::string piece,
+                    SetupDownload::Piece kind);
+
+/// Any thread: asks a worker for the download's next piece.
+void pull_download(const std::shared_ptr<Download>& dl) {
+    http::HttpExecutor::fast().submit([dl] {
+        if (dl->cancelled.load()) {
+            return;
+        }
+        std::string piece;
+        if (dl->still_allowed && !dl->still_allowed()) {
+            std::lock_guard<std::mutex> lock(dl->gate->mutex);
+            if (!dl->gate->stopping) {
+                dl->loop->queueInLoop(
+                    [dl] { write_download(dl, std::string(), SetupDownload::Piece::Failed); });
+            }
+            return;
+        }
+        const SetupDownload::Piece kind = dl->source->next(piece);
+        std::lock_guard<std::mutex> lock(dl->gate->mutex);
+        if (dl->gate->stopping) {
+            return;
+        }
+        dl->loop->queueInLoop([dl, piece = std::move(piece), kind]() mutable {
+            write_download(dl, std::move(piece), kind);
+        });
+    });
+}
+
+/// Event loop thread only: writes one piece and, once the socket takes it, asks for the next.
+void write_download(const std::shared_ptr<Download>& dl, std::string piece,
+                    SetupDownload::Piece kind) {
+    auto& writer = *dl->writer;
+    if (dl->finished || !writer.isConnected()) {
+        dl->cancelled.store(true);
+        dl->finished = true;
+        return;
+    }
+    if (kind == SetupDownload::Piece::Failed) {
+        spdlog::warn("[RemoteScreen] Web Setup download failed part-way; connection closed");
+        dl->finished = true;
+        writer.close();
+        return;
+    }
+    if (kind == SetupDownload::Piece::Done) {
+        if (!piece.empty()) {
+            writer.WriteChunked(piece.data(), static_cast<int>(piece.size()));
+        }
+        dl->finished = true;
+        writer.End();
+        // The response said Connection: close, and the connection reads no more
+        // requests (stopRead): close it whatever keep-alive the request asked for.
+        writer.close(true);
+        return;
+    }
+    if (piece.empty()) {
+        pull_download(dl);
+        return;
+    }
+    // Set before the write: the socket may take it at once and call onwrite inside it.
+    dl->awaiting_drain = true;
+    writer.WriteChunked(piece.data(), static_cast<int>(piece.size()));
+    if (dl->awaiting_drain && writer.isWriteComplete()) {
+        dl->awaiting_drain = false;
+        pull_download(dl);
+    }
+}
+
+/// Event loop thread only: answers an upload at once with @p status (and @p body) and
+/// closes the connection, so whatever of the body is still coming is never read.
+void answer_and_close(const HttpContextPtr& ctx, int status, const std::string& body) {
+    auto& w = *ctx->writer;
+    w.Begin();
+    w.WriteStatus(static_cast<http_status>(status));
+    w.WriteHeader("Cache-Control", "no-store");
+    w.WriteHeader("Connection", "close");
+    if (!body.empty()) {
+        w.WriteHeader("Content-Type", "application/json");
+    }
+    w.WriteHeader("Content-Length", std::to_string(body.size()));
+    w.EndHeaders();
+    if (!body.empty()) {
+        w.WriteBody(body);
+    }
+    w.close(true);
+}
+
+/// Event loop thread only: answers with @p reply's download on @p ctx and starts pulling
+/// it, or 503 when too many are open or the server is stopping.
+int start_download(std::vector<std::shared_ptr<Download>>& downloads,
+                   const std::shared_ptr<DownloadGate>& gate, const HttpContextPtr& ctx,
+                   SetupReply reply, std::function<bool()> still_allowed) {
+    downloads.erase(std::remove_if(downloads.begin(), downloads.end(),
+                                   [](const std::shared_ptr<Download>& d) {
+                                       return d->finished || !d->writer->isConnected();
+                                   }),
+                    downloads.end());
+    hv::EventLoop* const here = currentThreadEventLoop;
+    bool refuse = here == nullptr || downloads.size() >= kMaxDownloads;
+    {
+        std::lock_guard<std::mutex> lock(gate->mutex);
+        refuse = refuse || gate->stopping;
+        if (!refuse && !gate->loop) {
+            gate->loop = here;
+        }
+        refuse = refuse || here != gate->loop;
+    }
+    if (refuse) {
+        ctx->response->headers["Retry-After"] = "1";
+        return static_cast<int>(HTTP_STATUS_SERVICE_UNAVAILABLE);
+    }
+
+    auto dl = std::make_shared<Download>();
+    dl->source = std::move(reply.download);
+    dl->gate = gate;
+    dl->loop = here;
+    dl->writer = ctx->writer;
+    dl->still_allowed = std::move(still_allowed);
+    downloads.push_back(dl);
+    // The connection serves this one response: a request pipelined behind it would
+    // reset the writer mid-stream, so nothing more is read from it.
+    dl->writer->stopRead();
+
+    const std::weak_ptr<Download> weak = dl;
+    dl->writer->onclose = [weak] {
+        if (auto d = weak.lock()) {
+            d->cancelled.store(true);
+            d->finished = true;
+        }
+    };
+    // Called after each write the socket takes; the next piece is asked for once
+    // nothing of the last one is left in the write buffer.
+    dl->writer->onwrite = [weak](hv::Buffer*) {
+        auto d = weak.lock();
+        if (d && d->awaiting_drain && d->writer->isWriteComplete()) {
+            d->awaiting_drain = false;
+            pull_download(d);
+        }
+    };
+
+    auto& writer = *dl->writer;
+    writer.Begin();
+    writer.WriteStatus(HTTP_STATUS_OK);
+    writer.WriteHeader("Content-Type", reply.content_type.empty() ? "application/octet-stream"
+                                                                  : reply.content_type);
+    writer.WriteHeader("Cache-Control", "no-store");
+    writer.WriteHeader("X-Content-Type-Options", "nosniff");
+    if (!reply.filename.empty()) {
+        writer.WriteHeader("Content-Disposition",
+                           "attachment; filename=\"" + reply.filename + "\"");
+    }
+    // One response per connection: the writer outlives this handler, and a second
+    // request on the same connection would reuse it.
+    writer.WriteHeader("Connection", "close");
+    writer.EndHeaders("Transfer-Encoding", "chunked");
+    pull_download(dl);
+    return static_cast<int>(HTTP_STATUS_UNFINISHED);
+}
 
 /// The host a proxy in front of the nginx route forwarded, for the Origin check.
 std::string forwarded_host(bool lan_mode, HttpRequest* req) {
@@ -82,7 +275,74 @@ struct ScreenHttpServer::Impl {
     /// A frame posted to the loop and not yet written: the next one waits rather than queue.
     std::atomic<bool> delivery_pending{false};
     std::thread stream_thread;
+
+    std::shared_ptr<DownloadGate> download_gate = std::make_shared<DownloadGate>();
+    std::vector<std::shared_ptr<Download>> downloads; ///< event loop thread only
+
+    /// The upload in progress, keyed by its request's context. Event loop thread only;
+    /// destroying an unfinished one removes what it wrote.
+    struct Upload {
+        std::shared_ptr<SetupUpload> sink;
+        size_t declared = 0;
+        size_t received = 0;
+        bool failed = false;
+        /// The browser's pair token: a body piece that arrives after it was unpaired
+        /// (Forget Paired Browsers, too many wrong PINs) ends the upload.
+        std::string token;
+        uint64_t id = 0; ///< Tells this upload's deadline from a later one's
+    };
+    std::map<const hv::HttpContext*, Upload> uploads;
+    uint64_t next_upload_id = 1;
 };
+
+bool setup_route_changes_state(SetupRoute route) {
+    switch (route) {
+    case SetupRoute::GetLayout:
+    case SetupRoute::GetSettings:
+    case SetupRoute::GetLog:
+    case SetupRoute::DownloadLog:
+    case SetupRoute::GetBundle:
+    case SetupRoute::DownloadBundle:
+    case SetupRoute::GetPlugins:
+    case SetupRoute::GetPluginLog:
+    case SetupRoute::GetSounds:
+    case SetupRoute::DownloadSound:
+    case SetupRoute::GetHistory:
+    case SetupRoute::GetMaterials:
+    case SetupRoute::GetThemes:
+    case SetupRoute::GetZOffset:
+    case SetupRoute::GetDevices:
+    case SetupRoute::GetLeds:
+    case SetupRoute::GetLabels:
+        return false;
+    case SetupRoute::ApplyLayout:
+    case SetupRoute::RevertLayout:
+    case SetupRoute::ApplySettings:
+    case SetupRoute::RevertSettings:
+    case SetupRoute::Unlock:
+    case SetupRoute::StartBundle:
+    case SetupRoute::EnablePlugin:
+    case SetupRoute::DisablePlugin:
+    case SetupRoute::SetPluginSetting:
+    case SetupRoute::UploadSound:
+    case SetupRoute::DeleteSound:
+    case SetupRoute::ApplyMaterials:
+    case SetupRoute::RevertMaterials:
+    case SetupRoute::SaveTheme:
+    case SetupRoute::RevertTheme:
+    case SetupRoute::ApplyZOffset:
+    case SetupRoute::RevertZOffset:
+    case SetupRoute::ApplyDevices:
+    case SetupRoute::RevertDevices:
+    case SetupRoute::ApplyLeds:
+    case SetupRoute::RevertLeds:
+    case SetupRoute::ApplyLabels:
+    case SetupRoute::RevertLabels:
+    case SetupRoute::Count:
+        break;
+    }
+    return true;
+}
 
 ScreenHttpServer::ScreenHttpServer(std::shared_ptr<ScreenFrameStore> store, ScreenServerHooks hooks)
     : store_(std::move(store)), hooks_(std::move(hooks)) {}
@@ -114,8 +374,18 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
     // parser skip every HP_BODY callback (HttpHandler::Init's http_cb), so an oversized
     // body is never stored, on any route.
     impl->router.headerHandler = [](HttpRequest* req, HttpResponse*) {
+        // Upload routes stream their body to a file, so they get a larger ceiling here;
+        // each checks its own limit before it accepts a byte.
+        // The raw path cut at '?', the exact string the router matches: Path() is
+        // percent-decoded and cut at '#', so "%73ound" or "sound#x" would pass as
+        // the upload route here and then match no handler, and libhv would buffer
+        // the body before any auth.
+        const size_t cap = is_setup_upload_route(req->method == HTTP_POST,
+                                                 req->path.substr(0, req->path.find('?')))
+                               ? kMaxUploadBytes
+                               : kMaxRequestBodyBytes;
         if (request_body_allowed(req->method == HTTP_POST, req->GetHeader("Content-Length"),
-                                 req->GetHeader("Transfer-Encoding"))) {
+                                 req->GetHeader("Transfer-Encoding"), cap)) {
             return static_cast<int>(HTTP_STATUS_NEXT);
         }
         spdlog::debug("[RemoteScreen] request body refused at the headers");
@@ -176,6 +446,8 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
             "Content-Type", std::string("multipart/x-mixed-replace; boundary=") + kStreamBoundary);
         ctx->writer->WriteHeader("Cache-Control", "no-store");
         ctx->writer->EndHeaders();
+        // A still screen writes nothing to the stream; the idle timeout must not end it.
+        ctx->writer->setKeepaliveTimeout(0);
         raw->streams.push_back({ctx->writer});
         publish_stream_count(raw);
         return static_cast<int>(HTTP_STATUS_UNFINISHED);
@@ -314,32 +586,162 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
         return serve_file(resp, cfg_.setup_dir + "/icons.ttf", "font/ttf", "no-cache");
     });
 
-    impl->router.GET("/setup/api/layout", [this](HttpRequest* req, HttpResponse* resp) {
-        return setup_api(req, resp, SetupRoute::GetLayout);
-    });
-    impl->router.POST("/setup/api/layout", [this](HttpRequest* req, HttpResponse* resp) {
-        return setup_api(req, resp, SetupRoute::ApplyLayout);
-    });
-    impl->router.POST("/setup/api/layout/revert", [this](HttpRequest* req, HttpResponse* resp) {
-        return setup_api(req, resp, SetupRoute::RevertLayout);
-    });
-    impl->router.GET("/setup/api/settings", [this](HttpRequest* req, HttpResponse* resp) {
-        return setup_api(req, resp, SetupRoute::GetSettings);
-    });
-    impl->router.POST("/setup/api/settings", [this](HttpRequest* req, HttpResponse* resp) {
-        return setup_api(req, resp, SetupRoute::ApplySettings);
-    });
-    impl->router.POST("/setup/api/settings/revert", [this](HttpRequest* req, HttpResponse* resp) {
-        return setup_api(req, resp, SetupRoute::RevertSettings);
-    });
-    impl->router.POST("/setup/api/unlock", [this](HttpRequest* req, HttpResponse* resp) {
-        return setup_api(req, resp, SetupRoute::Unlock);
-    });
+    struct ApiRoute {
+        http_method method;
+        const char* path;
+        SetupRoute route;
+    };
+    static constexpr ApiRoute kApiRoutes[] = {
+        {HTTP_GET, "/setup/api/layout", SetupRoute::GetLayout},
+        {HTTP_POST, "/setup/api/layout", SetupRoute::ApplyLayout},
+        {HTTP_POST, "/setup/api/layout/revert", SetupRoute::RevertLayout},
+        {HTTP_GET, "/setup/api/settings", SetupRoute::GetSettings},
+        {HTTP_POST, "/setup/api/settings", SetupRoute::ApplySettings},
+        {HTTP_POST, "/setup/api/settings/revert", SetupRoute::RevertSettings},
+        {HTTP_GET, "/setup/api/materials", SetupRoute::GetMaterials},
+        {HTTP_POST, "/setup/api/materials", SetupRoute::ApplyMaterials},
+        {HTTP_POST, "/setup/api/materials/revert", SetupRoute::RevertMaterials},
+        {HTTP_GET, "/setup/api/themes", SetupRoute::GetThemes},
+        {HTTP_POST, "/setup/api/themes", SetupRoute::SaveTheme},
+        {HTTP_POST, "/setup/api/themes/revert", SetupRoute::RevertTheme},
+        {HTTP_GET, "/setup/api/zoffset", SetupRoute::GetZOffset},
+        {HTTP_POST, "/setup/api/zoffset", SetupRoute::ApplyZOffset},
+        {HTTP_POST, "/setup/api/zoffset/revert", SetupRoute::RevertZOffset},
+        {HTTP_GET, "/setup/api/devices", SetupRoute::GetDevices},
+        {HTTP_POST, "/setup/api/devices", SetupRoute::ApplyDevices},
+        {HTTP_POST, "/setup/api/devices/revert", SetupRoute::RevertDevices},
+        {HTTP_GET, "/setup/api/leds", SetupRoute::GetLeds},
+        {HTTP_POST, "/setup/api/leds", SetupRoute::ApplyLeds},
+        {HTTP_POST, "/setup/api/leds/revert", SetupRoute::RevertLeds},
+        {HTTP_GET, "/setup/api/labels", SetupRoute::GetLabels},
+        {HTTP_POST, "/setup/api/labels", SetupRoute::ApplyLabels},
+        {HTTP_POST, "/setup/api/labels/revert", SetupRoute::RevertLabels},
+        {HTTP_POST, "/setup/api/unlock", SetupRoute::Unlock},
+        {HTTP_GET, "/setup/api/log", SetupRoute::GetLog},
+        {HTTP_GET, "/setup/api/log/download", SetupRoute::DownloadLog},
+        {HTTP_POST, "/setup/api/bundle", SetupRoute::StartBundle},
+        {HTTP_GET, "/setup/api/bundle", SetupRoute::GetBundle},
+        {HTTP_GET, "/setup/api/bundle/download", SetupRoute::DownloadBundle},
+        {HTTP_GET, "/setup/api/plugins", SetupRoute::GetPlugins},
+        {HTTP_POST, "/setup/api/plugins/enable", SetupRoute::EnablePlugin},
+        {HTTP_POST, "/setup/api/plugins/disable", SetupRoute::DisablePlugin},
+        {HTTP_POST, "/setup/api/plugins/setting", SetupRoute::SetPluginSetting},
+        {HTTP_GET, "/setup/api/plugins/log", SetupRoute::GetPluginLog},
+        {HTTP_GET, "/setup/api/sounds", SetupRoute::GetSounds},
+        {HTTP_GET, "/setup/api/sounds/file", SetupRoute::DownloadSound},
+        {HTTP_POST, "/setup/api/sounds/delete", SetupRoute::DeleteSound},
+        {HTTP_GET, "/setup/api/history", SetupRoute::GetHistory},
+    };
+    for (const ApiRoute& r : kApiRoutes) {
+        impl->router.Handle(
+            http_method_str(r.method), r.path,
+            http_ctx_handler([this, raw = impl.get(), route = r.route](const HttpContextPtr& ctx) {
+                SetupReply download;
+                const int status =
+                    setup_api(ctx->request.get(), ctx->response.get(), route, download);
+                if (!download.download) {
+                    return status;
+                }
+                return start_download(
+                    raw->downloads, raw->download_gate, ctx, std::move(download),
+                    [pairing = hooks_.pairing, token = ctx->request->GetHeader(kPairHeaderName)] {
+                        return pairing && pairing->holds(token);
+                    });
+            }));
+    }
+
+    // The body goes straight to the app's SetupUpload as it arrives; libhv keeps none of
+    // it (a state handler takes every HP_BODY piece instead of req->body).
+    impl->router.Handle(
+        "POST", kSoundUploadPath,
+        http_state_handler([this, raw = impl.get()](const HttpContextPtr& ctx,
+                                                    http_parser_state state, const char* data,
+                                                    size_t size) {
+            auto& uploads = raw->uploads;
+            const auto it = uploads.find(ctx.get());
+            switch (state) {
+            case HP_HEADERS_COMPLETE: {
+                SetupReply reply =
+                    begin_upload(ctx->request.get(), SetupRoute::UploadSound, !uploads.empty());
+                if (!reply.upload) {
+                    answer_and_close(ctx, reply.status == 200 ? 500 : reply.status, reply.body);
+                    return 0;
+                }
+                const auto declared = text_io::parse_int<unsigned long long>(
+                    ctx->request->GetHeader("Content-Length"));
+                const uint64_t id = raw->next_upload_id++;
+                uploads[ctx.get()] = {std::move(reply.upload),
+                                      static_cast<size_t>(declared.value_or(0)),
+                                      0,
+                                      false,
+                                      ctx->request->GetHeader(kPairHeaderName),
+                                      id};
+                if (hv::EventLoop* loop = currentThreadEventLoop) {
+                    const hv::HttpContext* key = ctx.get();
+                    std::weak_ptr<hv::HttpResponseWriter> writer = ctx->writer;
+                    loop->setTimeout(cfg_.upload_deadline_ms, [raw, key, id, writer](hv::TimerID) {
+                        auto found = raw->uploads.find(key);
+                        if (found == raw->uploads.end() || found->second.id != id) {
+                            return;
+                        }
+                        spdlog::info("[RemoteScreen] Web Setup upload timed out");
+                        raw->uploads.erase(found); // removes the partial file
+                        if (auto w = writer.lock()) {
+                            w->close(true);
+                        }
+                    });
+                }
+                return 0;
+            }
+            case HP_BODY:
+                if (it == uploads.end() || it->second.failed) {
+                    return 0;
+                }
+                it->second.received += size;
+                if (it->second.received > it->second.declared ||
+                    !hooks_.pairing->holds(it->second.token) ||
+                    !it->second.sink->write(data, size)) {
+                    it->second.failed = true;
+                    uploads.erase(it); // removes what was written
+                    answer_and_close(ctx, HTTP_STATUS_INTERNAL_SERVER_ERROR, {});
+                }
+                return 0;
+            case HP_MESSAGE_COMPLETE: {
+                if (it == uploads.end()) {
+                    return static_cast<int>(HTTP_STATUS_UNFINISHED);
+                }
+                std::shared_ptr<SetupUpload> sink = std::move(it->second.sink);
+                const bool whole = it->second.received == it->second.declared;
+                uploads.erase(it);
+                SetupReply reply = whole ? sink->finish() : SetupReply{400, {}};
+                sink.reset();
+                auto* resp = ctx->response.get();
+                resp->headers["Cache-Control"] = "no-store";
+                if (!reply.body.empty()) {
+                    resp->content_type = APPLICATION_JSON;
+                    resp->body = reply.body;
+                }
+                return reply.status;
+            }
+            case HP_ERROR:
+                // The client went away mid-body: the sink's destructor removes the
+                // partial file.
+                if (it != uploads.end()) {
+                    spdlog::info("[RemoteScreen] Web Setup upload ended before its body did");
+                    uploads.erase(it);
+                }
+                return 0;
+            default:
+                return 0;
+            }
+        }));
 
     impl->server.registerHttpService(&impl->router);
     impl->server.setListenFD(fd);
     impl->server.setPort(0); // leave libhv's own Listen() path disabled
     impl->server.setThreadNum(1);
+    impl->server.setMaxWorkerConnectionNum(kMaxConnections);
+    impl->router.keepalive_timeout = cfg.idle_timeout_ms;
     if (impl->server.start() != 0) {
         spdlog::warn("[RemoteScreen] Screen server failed to start on port {}", port);
         ::close(fd);
@@ -379,6 +781,23 @@ void ScreenHttpServer::stop() {
     {
         std::lock_guard<std::mutex> lock(impl_->streams_mutex);
         loop = impl_->stream_loop;
+    }
+    // No download task posts to a loop after this; the open ones close on theirs.
+    hv::EventLoop* download_loop = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(impl_->download_gate->mutex);
+        impl_->download_gate->stopping = true;
+        download_loop = impl_->download_gate->loop;
+    }
+    if (download_loop) {
+        download_loop->queueInLoop([raw = impl_.get()] {
+            for (auto& d : raw->downloads) {
+                d->cancelled.store(true);
+                d->finished = true;
+                d->writer->close();
+            }
+            raw->downloads.clear();
+        });
     }
     if (loop) {
         loop->queueInLoop([raw = impl_.get()] {
@@ -478,7 +897,8 @@ void ScreenHttpServer::run_streams(Impl* impl, SnapshotRateCap cap) {
     }
 }
 
-int ScreenHttpServer::setup_api(HttpRequest* req, HttpResponse* resp, SetupRoute route) {
+int ScreenHttpServer::setup_api(HttpRequest* req, HttpResponse* resp, SetupRoute route,
+                                SetupReply& download) {
     resp->headers["Cache-Control"] = "no-store";
     // A settings read can return what the browser must not see unpaired, so every
     // API route needs a paired browser, reads included, and in both modes: behind
@@ -488,7 +908,7 @@ int ScreenHttpServer::setup_api(HttpRequest* req, HttpResponse* resp, SetupRoute
     if (!hooks_.pairing || !hooks_.pairing->is_paired(req->GetHeader(kPairHeaderName))) {
         return static_cast<int>(HTTP_STATUS_UNAUTHORIZED);
     }
-    if (route != SetupRoute::GetLayout && route != SetupRoute::GetSettings) {
+    if (setup_route_changes_state(route)) {
         // touch's cross-site rules; Web Setup is not remote control, so control is
         // not asked for (true), and pairing was checked above.
         const TouchGate gate = check_touch_request(
@@ -504,7 +924,13 @@ int ScreenHttpServer::setup_api(HttpRequest* req, HttpResponse* resp, SetupRoute
         resp->headers["Retry-After"] = "1";
         return static_cast<int>(HTTP_STATUS_SERVICE_UNAVAILABLE);
     }
-    const SetupReply reply = hooks_.web_setup(route, req->body, req->GetHeader(kPairHeaderName));
+    const size_t q = req->url.find('?');
+    const std::string query = q == std::string::npos ? std::string() : req->url.substr(q + 1);
+    SetupReply reply = hooks_.web_setup(route, req->body, req->GetHeader(kPairHeaderName), query);
+    if (reply.download && reply.status == static_cast<int>(HTTP_STATUS_OK)) {
+        download = std::move(reply);
+        return static_cast<int>(HTTP_STATUS_OK);
+    }
     if (!reply.body.empty()) {
         resp->content_type = APPLICATION_JSON;
         resp->body = reply.body;
@@ -513,6 +939,27 @@ int ScreenHttpServer::setup_api(HttpRequest* req, HttpResponse* resp, SetupRoute
         resp->headers["Retry-After"] = "1";
     }
     return reply.status;
+}
+
+SetupReply ScreenHttpServer::begin_upload(HttpRequest* req, SetupRoute route, bool busy) {
+    if (!hooks_.pairing || !hooks_.pairing->is_paired(req->GetHeader(kPairHeaderName))) {
+        return {static_cast<int>(HTTP_STATUS_UNAUTHORIZED)};
+    }
+    const TouchGate gate = check_touch_request(
+        true, true, req->GetHeader("Content-Type"), req->GetHeader("X-Helix-Touch"),
+        req->GetHeader("Origin"), req->GetHeader("Host"), forwarded_host(cfg_.lan_mode, req),
+        TouchPairing::Paired);
+    if (gate != TouchGate::Allowed) {
+        spdlog::debug("[RemoteScreen] upload refused ({})", static_cast<int>(gate));
+        return {static_cast<int>(HTTP_STATUS_FORBIDDEN)};
+    }
+    if (busy || !hooks_.web_setup) {
+        return {static_cast<int>(HTTP_STATUS_SERVICE_UNAVAILABLE)};
+    }
+    const size_t q = req->url.find('?');
+    const std::string query = q == std::string::npos ? std::string() : req->url.substr(q + 1);
+    return hooks_.web_setup(route, req->GetHeader("Content-Length"),
+                            req->GetHeader(kPairHeaderName), query);
 }
 
 TouchPairing ScreenHttpServer::request_pairing(HttpRequest* req) const {

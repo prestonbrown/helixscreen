@@ -221,6 +221,19 @@ PointF lane_badge_origin(const TrayBox& b, float lane_x, float lane_half, float 
     return {x, y};
 }
 
+BadgeBesideMark badge_beside_mark(float mark_right, float mark_mid_y, float badge_w, float badge_h,
+                                  float gap, float right_limit, float max_scale, float min_w) {
+    BadgeBesideMark out;
+    const float left = mark_right + gap;
+    const float room = right_limit - gap - left;
+    out.scale = badge_w > 0 ? std::clamp(room / badge_w, 0.0f, max_scale) : max_scale;
+    const float drawn_w = out.scale * badge_w;
+    out.fits = drawn_w > 0 && drawn_w + 0.01f >= min_w;
+    // The transform scales about the badge's middle: its drawn left edge stays at left.
+    out.origin = {left - badge_w * (1.0f - out.scale) / 2.0f, mark_mid_y - badge_h / 2.0f};
+    return out;
+}
+
 float pill_left_x(const TrayBox& b) {
     return proj(b, b.fr, b.ft, b.depth).x;
 }

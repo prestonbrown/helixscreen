@@ -18,6 +18,8 @@
 #include "src/ui/filament/ui_filament_path_internal.h"
 #include "src/ui/filament/ui_filament_path_plan.h"
 
+#include <cmath>
+
 #include "../catch_amalgamated.hpp"
 
 using helix::ui::path_view_scale;
@@ -94,6 +96,54 @@ TEST_CASE("View scale always carries the buffer in the hub", "[filament-path][bu
         CAPTURE(h);
         CHECK(path_view_scale(h, {4, 8}).buffer_in_hub);
     }
+}
+
+TEST_CASE("View scale sizes the lane badges and the labels with the art",
+          "[filament-path][badge][over-lane]") {
+    // The columns an 800x480 screen and a 480x272 one give the unit view.
+    const PathViewScale medium = path_view_scale(417, {4, 8});
+    const PathViewScale tiny = path_view_scale(240, {4, 8});
+    // An 800x480 screen keeps the sizes its theme gave the badge and the labels.
+    CHECK(medium.badge_d == 20);
+    CHECK(medium.label_font_px == 16);
+    // The smallest screen holds them to the sizes that still read.
+    CHECK(tiny.badge_d == helix::ui::kPathBadgeMinPx);
+    CHECK(tiny.label_font_px == helix::ui::kPathLabelMinPx);
+    helix::test::SampleChecks samples;
+    std::size_t probed = 0;
+    for (int32_t h = kShortestColumn; h <= 1200; ++h) {
+        ++probed;
+        const PathViewScale s = path_view_scale(h, {4, 8});
+        // In step with the drawing: the same share of the largest spool at every size the
+        // floors leave free, to the rounding of each.
+        const float share = (float)s.badge_d / (float)s.spool_max;
+        const float label_share = (float)s.label_font_px / (float)s.spool_max;
+        const float slack = 1.0f / (float)s.spool_max;
+        const bool badge_follows =
+            s.badge_d == helix::ui::kPathBadgeMinPx ||
+            std::abs(share - (float)medium.badge_d / (float)medium.spool_max) <= 3 * slack;
+        const bool label_follows = s.label_font_px == helix::ui::kPathLabelMinPx ||
+                                   std::abs(label_share - (float)medium.label_font_px /
+                                                              (float)medium.spool_max) <= 3 * slack;
+        SAMPLE_CHECK(samples, badge_follows, h);
+        SAMPLE_CHECK(samples, label_follows, h);
+        // The number stands inside its ring.
+        SAMPLE_CHECK(samples, s.badge_font_px < s.badge_d, h);
+    }
+    samples.done(probed * 3);
+    // A tall column's badge grows past the theme's.
+    CHECK(path_view_scale(722, {4, 8}).badge_d > medium.badge_d);
+    CHECK(path_view_scale(722, {4, 8}).label_font_px > medium.label_font_px);
+}
+
+TEST_CASE("nearest_face_px picks the nearest face, the smaller on a tie", "[filament-path]") {
+    const int32_t faces[] = {10, 12, 16, 26, 32};
+    CHECK(helix::ui::nearest_face_px(27, faces, 5) == 26);
+    CHECK(helix::ui::nearest_face_px(29, faces, 5) == 26);
+    CHECK(helix::ui::nearest_face_px(30, faces, 5) == 32);
+    CHECK(helix::ui::nearest_face_px(4, faces, 5) == 10);
+    CHECK(helix::ui::nearest_face_px(90, faces, 5) == 32);
+    CHECK(helix::ui::nearest_face_px(14, faces, 0) == 0);
 }
 
 namespace {

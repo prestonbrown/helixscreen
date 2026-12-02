@@ -41,4 +41,43 @@
   .srow { flex-wrap: wrap; }
   .srow input[type=range] { width: 130px; }
 }
+#materials { max-width: 1500px; margin: 0 auto 14px; }
+#mmsgs .msg { margin: 8px 14px 0; }
+.mscroll { overflow-x: auto; }
+.mtable { border-collapse: collapse; width: 100%; font-size: 13px; }
+.mtable th { text-align: left; font-weight: normal; color: var(--dim); padding: 8px 6px; white-space: nowrap; }
+.mtable td { padding: 4px 6px; border-top: 1px solid var(--line); }
+.mtable tr.changed td { background: #16222f; }
+.mtable tr.changed td:first-child { box-shadow: inset 3px 0 var(--accent); }
+.mtable tr.bad td { background: #2a1719; }
+.mtable .mname { white-space: nowrap; padding-left: 14px; }
+.mtable input[type=number] { width: 72px; padding: 3px 6px; }
+.mtable select { max-width: 200px; }
+#themes, #zoffset, #devices, #leds { max-width: 1500px; margin: 0 auto 14px; }
+#lmsgs .msg { margin: 8px 14px 0; }
+.lchips { flex-wrap: wrap; gap: 10px; }
+.lmacro { flex-direction: column; align-items: stretch; gap: 6px; }
+.lline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.lfield { display: inline-flex; align-items: center; gap: 6px; }
+.lfield > span { color: var(--dim); font-size: 0.9em; }
+#lbody input[type=text] { width: 200px; padding: 3px 6px; }
+#lbody input[type=color] { width: 34px; height: 24px; padding: 0; }
+#dmsgs .msg { margin: 8px 14px 0; }
+.dsub { margin: 12px 14px 4px; font-size: 13px; color: var(--dim); text-transform: uppercase; letter-spacing: .05em; }
+.dsec { margin: 10px 14px 2px; font-size: 12px; color: var(--dim); }
+#dbody input[type=text] { width: 200px; padding: 3px 6px; }
+#zmsgs .msg { margin: 8px 14px 0; }
+.zstep { flex-direction: column; align-items: flex-start; gap: 6px; }
+.zstep code { background: var(--panel2); padding: 4px 8px; border-radius: 4px; font-size: 12px; }
+#tmsgs .msg { margin: 8px 14px 0; }
+.trow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.trow input[type=text] { width: 220px; padding: 3px 6px; }
+.trow .spacer { flex: 1; }
+.trow .chk { color: var(--dim); }
+.ttable { border-collapse: collapse; font-size: 13px; margin: 6px 8px; }
+.ttable th { text-align: left; font-weight: normal; color: var(--dim); padding: 4px 8px; }
+.ttable td { padding: 3px 8px; }
+.ttable td.role { padding-left: 6px; white-space: nowrap; }
+.ttable input[type=color] { width: 34px; height: 24px; padding: 0; border: 1px solid var(--line); background: none; vertical-align: middle; }
+.ttable input.hex { width: 76px; padding: 3px 6px; margin-left: 6px; font-family: monospace; }
 #tabSettings:not([hidden]) ~ #fatal { display: none; }

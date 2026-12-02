@@ -70,7 +70,8 @@ TEST_CASE("multiace present needs ace and filament_detect", "[multiace]") {
 TEST_CASE("parse reads string head keys and drops anything else", "[multiace]") {
     const json ace = {{"head_ace", {{"0", 2}, {"1", 3}, {"2", "x"}, {"7", 1}, {"03", 1}}},
                       {"head_feeder", {{"0", true}, {"3", 1}, {"head", true}}},
-                      {"head_manual", {{"1", true}}}};
+                      {"head_manual", {{"1", true}}},
+                      {"head_loading", {{"2", true}, {"3", "yes"}}}};
     const StatusDelta d = parse_ace_status(ace);
 
     REQUIRE(d.head_ace);
@@ -80,6 +81,10 @@ TEST_CASE("parse reads string head keys and drops anything else", "[multiace]") 
     CHECK(*d.head_feeder == std::array<bool, 4>{true, false, false, false});
     REQUIRE(d.head_manual);
     CHECK(*d.head_manual == std::array<bool, 4>{false, true, false, false});
+    REQUIRE(d.head_loading);
+    // A head the dict leaves out, or names with a wrong-typed value, is unknown.
+    CHECK(*d.head_loading ==
+          std::array<std::optional<bool>, 4>{std::nullopt, std::nullopt, true, std::nullopt});
 }
 
 TEST_CASE("parse leaves absent fields unset", "[multiace]") {
@@ -89,6 +94,7 @@ TEST_CASE("parse leaves absent fields unset", "[multiace]") {
     CHECK_FALSE(d.mode);
     CHECK_FALSE(d.head_ace);
     CHECK_FALSE(d.head_source);
+    CHECK_FALSE(d.head_loading);
     CHECK_FALSE(d.aces);
     CHECK_FALSE(d.swap_in_progress);
     CHECK_FALSE(d.last_swap_result);
@@ -388,8 +394,8 @@ TEST_CASE("the unit table drops an emptied place and keeps an unplugged unit", "
     CHECK(units[2].idx == 3);
 
     CHECK(unit_display_name(units[0]) == "Silk");
-    CHECK(unit_display_name(units[1]) == "ACE 3");
-    CHECK(unit_display_name(units[2]) == "CFS 4");
+    CHECK(unit_display_name(units[1]) == "MMU 3");
+    CHECK(unit_display_name(units[2]) == "MMU 4");
 }
 
 TEST_CASE("a unit's kind falls back to its protocol", "[multiace]") {
@@ -397,5 +403,94 @@ TEST_CASE("a unit's kind falls back to its protocol", "[multiace]") {
         json{{"aces", json::array({json{{"idx", 0}, {"protocol", "cfs"}, {"connected", true}}})}});
     REQUIRE(d.aces);
     REQUIRE(d.aces->size() == 1);
-    CHECK(unit_display_name((*d.aces)[0]) == "CFS 1");
+    CHECK((*d.aces)[0].kind == "cfs");
+}
+
+// Real-rig captures (#1660): three U1 rigs in multi mode, anonymized. The idle
+// fixtures are whole `ace` objects; the load and unload fixtures are delta
+// frames, the first one whole.
+
+TEST_CASE("each idle capture parses whole", "[multiace][capture]") {
+    struct Rig {
+        const char* fixture;
+        std::vector<int> places;
+        std::vector<std::string> kinds;
+    };
+    const std::vector<Rig> rigs{
+        {"capture_run1_idle.json", {0, 1}, {"ace2k", "ace2k"}},
+        // Place 2 is assigned but unplugged: listed, disconnected, with no kind.
+        {"capture_run2_idle.json", {0, 1, 2, 3}, {"ace2k", "", "v1", "cfs"}},
+        {"capture_run3_idle.json", {0, 1}, {"ace2k", "v2"}},
+    };
+    for (const Rig& rig : rigs) {
+        INFO(rig.fixture);
+        const StatusDelta d = parse_ace_status(load_fixture(rig.fixture));
+        CHECK(d.api_version == std::optional<int>{kApiVersion});
+        CHECK(d.mode == std::optional<Mode>{Mode::MULTI});
+        CHECK(*d.head_feeder == std::array<bool, 4>{});
+        CHECK(*d.head_manual == std::array<bool, 4>{});
+        REQUIRE(d.aces);
+        REQUIRE(d.aces->size() == rig.places.size());
+        for (size_t i = 0; i < rig.places.size(); ++i) {
+            const Unit& u = (*d.aces)[i];
+            CHECK(u.idx == rig.places[i]);
+            CHECK(u.kind == rig.kinds[i]);
+            CHECK(u.connected == !rig.kinds[i].empty());
+            CHECK(u.bays.size() == (rig.kinds[i].empty() ? 0u : 4u));
+        }
+    }
+}
+
+TEST_CASE("every captured delta frame parses", "[multiace][capture]") {
+    for (const char* fixture : {"capture_run1_load_ace2k.json", "capture_run1_unload_ace2k.json",
+                                "capture_run2_load_v1.json", "capture_run2_unload_v1.json",
+                                "capture_run2_load_cfs.json", "capture_run2_unload_cfs.json",
+                                "capture_run3_load_v2.json", "capture_run3_unload_v2.json"}) {
+        INFO(fixture);
+        const json frames = load_fixture(fixture);
+        REQUIRE(frames.is_array());
+        REQUIRE(frames.size() > 1);
+        // The first frame is the whole object; the rest name only what moved.
+        const StatusDelta first = parse_ace_status(frames[0]["ace"]);
+        CHECK(first.mode == std::optional<Mode>{Mode::MULTI});
+        CHECK(first.aces.has_value());
+        CHECK(first.head_source.has_value());
+        for (size_t i = 1; i < frames.size(); ++i) {
+            const StatusDelta d = parse_ace_status(frames[i]["ace"]);
+            CHECK_FALSE(d.mode.has_value());
+            CHECK_FALSE(d.api_version.has_value());
+        }
+    }
+}
+
+TEST_CASE("an unnamed unit is named by its place, whatever kind it is", "[multiace][capture]") {
+    const StatusDelta d = parse_ace_status(load_fixture("capture_run2_idle.json"));
+    REQUIRE(d.aces);
+    REQUIRE(d.aces->size() == 4);
+    const auto& units = *d.aces;
+    CHECK(unit_display_name(units[0]) == "Upper"); // the user's own name
+    CHECK(unit_display_name(units[2]) == "MMU 3"); // an ACE Pro
+    CHECK(unit_display_name(units[3]) == "MMU 4"); // a CFS Nano
+    CHECK(units[2].model == "Anycubic Color Engine Pro");
+    CHECK(units[3].model == "Creality CFS Nano");
+
+    // The place, not the table position, numbers the unit.
+    const StatusDelta moved = parse_ace_status(
+        json{{"aces", json::array({json{{"idx", 0}, {"unit_place", 2}, {"connected", true}}})}});
+    REQUIRE(moved.aces);
+    CHECK(unit_display_name((*moved.aces)[0]) == "MMU 3");
+}
+
+TEST_CASE("a stock ACE 2 Pro's unknown bay status reads its gate", "[multiace][capture]") {
+    const StatusDelta d = parse_ace_status(load_fixture("capture_run3_idle.json"));
+    REQUIRE(d.aces);
+    REQUIRE(d.aces->size() == 2);
+    const Unit& v2 = (*d.aces)[1];
+    REQUIRE(v2.kind == "v2");
+    REQUIRE(v2.bays.size() == 4);
+    // Firmware V1.1.31 answers "unknown" for three loaded bays; each gate holds filament.
+    for (const Bay& bay : v2.bays) {
+        INFO("bay " << bay.index);
+        CHECK(bay.status == SlotStatus::AVAILABLE);
+    }
 }

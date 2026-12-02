@@ -326,7 +326,7 @@ images:
       - {n: 1, widget: chip_row, at: top_left}
       - {n: 2, widget: graph_container, at: center}
       - {n: 3, widget: nozzle_display_card, at: top_right}
-      - {n: 4, widget: nozzle_preset_grid, at: top_right}
+      - {n: 4, widget: nozzle_presets, at: top_right}
       - {n: 5, widget: nozzle_btn_custom, at: top_right}
   - path: docs/images/user/controls-tool-offsets.png
     kind: manual
@@ -427,9 +427,52 @@ images:
       - wait_idle
       - tap 670 300
   - path: docs/images/user/home-widget-z-offset.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    steps:
+      - navigate home
+      - home remove temp_graph
+      - home place z_offset 4 1 2 2
+      - wait_idle
+      - click z_offset_closer
+      - wait_idle
+      - click z_offset_closer
+      - wait_idle
+    crop: z_offset
+    margin: 8
+  - path: docs/images/user/dryer-page.png
+    kind: app
+    env:
+      HELIX_MOCK_AMS: "ace"
+      HELIX_MOCK_DRYER: "1"
+    steps:
+      - demo ams
+      - wait_idle
+      - click env_indicator
+      - wait_idle
+  - path: docs/images/user/indx-device-operations.png
+    kind: app
+    env:
+      HELIX_MOCK_AMS: "indx"
+      HELIX_MOCK_INDX_API: "1"
+    steps:
+      - demo ams
+      - wait_idle
+      - click btn_ams_settings
+      - wait_idle
+      - scroll section_row_tool_offsets
+      - wait_idle
+  - path: docs/images/user/u1-multiace-overview.png
+    kind: app
+    env:
+      HELIX_MOCK_PRINTER: "snapmaker_u1"
+      HELIX_MOCK_AMS: "multiace"
+      HELIX_MOCK_MULTIACE_UNITS: "2"
+      HELIX_MOCK_MULTIACE_KINDS: "v1,v2"
+      HELIX_MOCK_MULTIACE_MODE: "head"
+      HELIX_MOCK_MULTIACE_FEEDER_HEADS: "3,4"
+    steps:
+      - demo ams
+      - wait_idle
   - path: docs/images/user/home.png
     kind: app
     recipe: home
@@ -502,6 +545,22 @@ images:
     kind: manual
     source: headless Chrome at 1400x900 on the setup/ page of a --test app with Share Screen on, paired, after a corner resize and Apply
     recapture: start the app with --test, turn on Settings > Connection > Screen Sharing > Share Screen, open http://127.0.0.1:7130/setup/ at 1400x900, pair, edit, Apply
+  - path: docs/images/user/web-setup-files.png
+    kind: manual
+    source: headless Chrome at 1400x900 on the setup/ page's Files tab of a --test app with Share Screen on, paired
+    recapture: start the app with --test, turn on Settings > Connection > Screen Sharing > Share Screen, open http://127.0.0.1:7130/setup/ at 1400x900, pair, open the Files tab
+  - path: docs/images/user/web-setup-led-confirm.png
+    kind: manual
+    source: the printer's screen (ctl screenshot, 800x480 --test app) after a browser applied a macro device with new On and Off G-code on the Settings tab's LED Settings card
+    recapture: with Web Setup paired, change a macro device's On and Off fields on the LED Settings card and press Apply, then capture the printer's screen; tap Cancel afterwards
+  - path: docs/images/user/web-setup-leds.png
+    kind: manual
+    source: headless Chrome at 1400x900 on the setup/ page's Settings tab, scrolled to the LED Settings card, --test app paired
+    recapture: open the Settings tab at 1400x900 and scroll the LED Settings card to the top
+  - path: docs/images/user/web-setup-settings.png
+    kind: manual
+    source: headless Chrome at 1400x900 on the setup/ page's Settings tab, top of the page, --test app paired
+    recapture: open http://127.0.0.1:7130/setup/ at 1400x900, pair, open the Settings tab
   - path: docs/images/user/screen-sharing-pair.png
     kind: manual
     source: the screen page (assets/remote_screen/index.html) in headless Chrome at 1100x700, after a tap on the picture raised the pairing prompt
@@ -665,6 +724,11 @@ images:
   - path: docs/images/user/wizard-connection.png
     kind: app
     wizard: connection
+    env:
+      HELIX_MOCK_DISCOVERED_PRINTERS: "1"
+    steps:
+      - set_value printer_dropdown 1
+      - wait_idle
     markers:
       - {n: 1, widget: ip_input, at: top_right}
       - {n: 2, widget: port_input, at: top_right}

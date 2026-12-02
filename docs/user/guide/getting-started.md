@@ -13,7 +13,7 @@ This page covers the first start: the setup wizard, finding your way around, and
 1. **Home**: the printer at a glance.
 2. **Controls**: motion, temperatures and fans.
 3. **Filament**: loading, unloading and filament system slots.
-4. **Settings**: the screen, the printer and HelixScreen.
+4. **Settings**: the screen, the printer and HelixScreen. A red dot on this icon means an update is ready (see [Updates](settings/updates.md)).
 5. **Advanced**: calibration and other tools.
 
 | Navigation bar icon | Panel | What you do there |
@@ -156,7 +156,7 @@ This step tells HelixScreen where your printer's Moonraker is.
 
 The fields:
 
-- **Discovered Printers**: while this step is open, HelixScreen looks for Moonraker on your home network (up to 254 neighboring addresses, on ports `7125` and `80`, plus any printer that announces itself) and lists what it finds. Tapping one fills in the address and port. A printer on a different network segment does not appear; type its address instead.
+- **Discovered Printers**: while this step is open, HelixScreen looks for Moonraker on your home network (up to 254 neighboring addresses, on ports `7125` and `80`, plus any printer that announces itself) and lists what it finds. Each row leads with the printer's host name (for example `voron`), then its address. Tapping one fills in the address and port, and refreshing the list keeps the printer you picked. A printer on a different network segment does not appear; type its address instead.
 - **Network Address**: your printer's hostname or IP address, for example `voron.local` or `192.168.1.100`.
 - **Port**: leave it as HelixScreen filled it in (`7125`), or empty. HelixScreen then tries `7125` first and `80` second, for printers whose Moonraker sits behind a web server, and switches the field to `80` when that is the one that answers. A different port you type is the only one tried.
 - **API key**: appears only when your printer's Moonraker asks for a login, or when a key is already saved.

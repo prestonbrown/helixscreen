@@ -395,7 +395,7 @@ inline constexpr std::array<PersonaEntry, 16> kPersonas = {{
         {"afc-ace", 4, 4},     {"afc_cfs", 4, 4},       {"afc-cfs", 4, 4},  {"hh_qidi", 4, 4},
         {"hh_vivid", 4, 4},    {"hh_night_owl", 2, 2},  {"afc", 2, 8},      {"box_turtle", 2, 8},
         {"boxturtle", 2, 8},   {"hh_box_turtle", 2, 8}, {"hh_yammu", 4, 4}, {"afc_bmcu", 4, 4},
-        {"afc-bmcu", 4, 4},
+        {"afc-bmcu", 4, 4},    {"afc_ace2", 4, 4},      {"afc-ace2", 4, 4},
     };
     for (const Row& row : kRows) {
         if (mode == row.mode) {
@@ -490,11 +490,11 @@ enum class MedusaVariant {
 
 /// HELIX_MOCK_* variables only AmsBackendMock reads: its scenarios, dryer, environment,
 /// remap and buffer demos, which no production backend's frames express.
-inline constexpr std::array<const char*, 11> kMockBackendKnobs = {
-    "HELIX_MOCK_AMS_STATE",   "HELIX_MOCK_DRYER",       "HELIX_MOCK_DRYING",
-    "HELIX_MOCK_DRYER_SPEED", "HELIX_MOCK_AMS_ENV",     "HELIX_MOCK_DRYER_HUMIDITY_TARGET",
-    "HELIX_MOCK_REMAP",       "HELIX_MOCK_REMAP_READY", "HELIX_MOCK_DRYER_DEFAULT_HUMIDITY",
-    "HELIX_MOCK_NO_HUMIDITY", "HELIX_MOCK_BUFFER_STATE"};
+inline constexpr std::array<const char*, 12> kMockBackendKnobs = {
+    "HELIX_MOCK_AMS_STATE",   "HELIX_MOCK_DRYER",        "HELIX_MOCK_DRYING",
+    "HELIX_MOCK_DRYER_SPEED", "HELIX_MOCK_AMS_ENV",      "HELIX_MOCK_DRYER_HUMIDITY_TARGET",
+    "HELIX_MOCK_REMAP",       "HELIX_MOCK_REMAP_READY",  "HELIX_MOCK_DRYER_DEFAULT_HUMIDITY",
+    "HELIX_MOCK_NO_HUMIDITY", "HELIX_MOCK_BUFFER_STATE", "HELIX_MOCK_AMS_UNITS"};
 
 /// True when any kMockBackendKnobs variable is set and not empty
 /// (HELIX_MOCK_AMS_STATE=idle is the default scenario and does not count).
@@ -548,12 +548,23 @@ inline constexpr std::array<const char*, 11> kMockBackendKnobs = {
         {"boxturtle", "AFC"},
         {"afc_ace", "AFC"},
         {"afc-ace", "AFC"},
+        {"afc_ace2", "AFC"},
+        {"afc-ace2", "AFC"},
         {"afc_cfs", "AFC"},
         {"afc-cfs", "AFC"},
         {"quattro_box", "AFC"},
         {"quattrobox", "AFC"},
         {"afc_bmcu", "AFC"},
         {"afc-bmcu", "AFC"},
+        {"multi", "AFC"},
+        {"mixed", "AFC"},
+        {"vivid", "AFC"},
+        {"htlf", "AFC"},
+        {"htlf_tc", "AFC"},
+        {"htlf_toolchanger", "AFC"},
+        {"torture", "AFC"},
+        {"stealth", "AFC"},
+        {"afc_direct", "AFC"},
         {"snapmaker", "Snapmaker"},
         {"snapswap", "Snapmaker"},
         {"u1", "Snapmaker"},

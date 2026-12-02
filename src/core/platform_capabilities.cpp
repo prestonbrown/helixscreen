@@ -149,6 +149,13 @@ CpuInfo parse_cpuinfo(const std::string& content) {
     int named_cores = 0;
     bool all_efficiency = true;
     int implementer = -1;
+    int processor = -1;
+    struct Core {
+        int processor;
+        int implementer;
+        int part;
+    };
+    std::vector<Core> cores;
     auto field = [](std::string_view l, std::string_view key) -> std::optional<int> {
         if (l.substr(0, key.size()) != key) {
             return std::nullopt;
@@ -160,18 +167,41 @@ CpuInfo parse_cpuinfo(const std::string& content) {
         const std::string value(l.substr(colon + 1));
         return static_cast<int>(std::strtol(value.c_str(), nullptr, 0));
     };
+    const auto is_efficiency = [](int impl, int part) {
+        return impl == 0x41 && std::find(std::begin(kEfficiencyParts), std::end(kEfficiencyParts),
+                                         part) != std::end(kEfficiencyParts);
+    };
     for (std::string_view line : helix::text_io::lines(content)) {
-        if (auto v = field(line, "CPU implementer")) {
+        if (auto n = field(line, "processor")) {
+            processor = *n;
+        } else if (auto v = field(line, "CPU implementer")) {
             implementer = *v;
         } else if (auto part = field(line, "CPU part")) {
             named_cores++;
-            all_efficiency = all_efficiency && implementer == 0x41 &&
-                             std::find(std::begin(kEfficiencyParts), std::end(kEfficiencyParts),
-                                       *part) != std::end(kEfficiencyParts);
+            all_efficiency = all_efficiency && is_efficiency(implementer, *part);
+            cores.push_back({processor, implementer, *part});
             implementer = -1;
         }
     }
     info.efficiency_cores_only = named_cores > 0 && all_efficiency;
+    for (const Core& c : cores) {
+        info.mixed_cores = info.mixed_cores || c.implementer != cores.front().implementer ||
+                           c.part != cores.front().part;
+    }
+    if (info.mixed_cores) {
+        const bool all_arm = std::all_of(cores.begin(), cores.end(),
+                                         [](const Core& c) { return c.implementer == 0x41; });
+        const bool any_efficiency = std::any_of(cores.begin(), cores.end(), [&](const Core& c) {
+            return is_efficiency(c.implementer, c.part);
+        });
+        if (all_arm && any_efficiency) {
+            for (const Core& c : cores) {
+                if (!is_efficiency(c.implementer, c.part) && c.processor >= 0) {
+                    info.fast_cpus.push_back(c.processor);
+                }
+            }
+        }
+    }
 
     // CPU name. No architecture publishes it under the same key: x86 has
     // "model name", ARM has "Hardware", MIPS has "cpu model", and some boards
@@ -223,6 +253,8 @@ PlatformCapabilities PlatformCapabilities::detect_from(const std::string& meminf
     auto caps =
         from_metrics(parse_meminfo_total_mb(meminfo), cpu_info.core_count, cpu_info.bogomips);
     caps.efficiency_cores_only = cpu_info.efficiency_cores_only;
+    caps.mixed_cores = cpu_info.mixed_cores;
+    caps.fast_cpus = cpu_info.fast_cpus;
 
     spdlog::debug("Platform detected: RAM={}MB, cores={}, tier={}", caps.total_ram_mb,
                   caps.cpu_cores, platform_tier_to_string(caps.tier));

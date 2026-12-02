@@ -294,6 +294,16 @@ class AmsErrorHelper {
     }
 
     /**
+     * @brief Create an error for a filament unit the printer reports is not answering
+     * @param detail Technical detail for the log
+     * @return AmsError configured for UI display
+     */
+    static AmsError unit_offline(const std::string& detail) {
+        return AmsError(AmsResult::NOT_CONNECTED, detail, lv_tr("Filament system not responding"),
+                        lv_tr("Check its cable and power. Lane actions return once it answers."));
+    }
+
+    /**
      * @brief Create a "nothing discovered yet" error for a backend with no slots
      * @param noun The backend's word for one position
      * @return AmsError configured for UI display

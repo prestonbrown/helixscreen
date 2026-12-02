@@ -4,6 +4,7 @@
 #include "ui_preflight_check_modal.h"
 #include "ui_swatch.h"
 
+#include "../test_helpers/afc_wire.h"
 #include "../test_helpers/backend_user_edit.h"
 #include "ams_backend_mock.h"
 #include "ams_remap.h"
@@ -165,17 +166,14 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "PreflightCheckModal explanation names a multi-unit lane within its own unit",
                  "[preflight][modal][ui]") {
     // Turtle 1 (global 0-3) + Night Owl 1 (global 4-5): global slot 5 is
-    // Night Owl 1's second lane, local index 1 - "Night Owl 1 · Lane 2" on every
-    // other surface (unit card, mapping chip, remap modal). The explanation must
-    // agree, not spell it "Lane 6" from the global index, nor show AFC's raw
-    // instance name "Night_Owl_1".
+    // Night Owl 1's second lane, local index 1 - "Night Owl 1 · Lane 1" (AFC counts
+    // lanes from 0) on every other surface (unit card, mapping chip, remap modal).
+    // The explanation must agree, not spell it "Lane 5" from the global index, nor
+    // show AFC's raw instance name "Night_Owl_1".
     auto& ams = helix::AmsState::instance();
     ams.init_subjects(false);
-    auto owned_backend = std::make_unique<helix::AmsBackendMock>();
-    auto* backend = owned_backend.get();
-    backend->set_operation_delay(0);
-    ams.set_backend(std::move(owned_backend));
-    backend->set_multi_unit_mode(true);
+    const helix::test::RegisteredAfc<> afc(helix::test::afc_rig("multi"));
+    ams.sync_from_backend();
 
     helix::PreflightResult pf;
     pf.checks = {
@@ -193,8 +191,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     std::string text = lv_label_get_text(explain);
     CHECK(text.find("Night Owl 1") != std::string::npos);
     CHECK(text.find("Night_Owl") == std::string::npos);
-    CHECK(text.find("Lane 2") != std::string::npos);
-    CHECK(text.find("Lane 6") == std::string::npos);
+    CHECK(text.find("Lane 1") != std::string::npos);
+    CHECK(text.find("Lane 5") == std::string::npos);
     // A loaded lane's row shows its swatch instead of EMPTY.
     lv_obj_t* loaded =
         lv_obj_get_child(lv_obj_find_by_name(test_screen(), "preflight_tool_list"), 1);

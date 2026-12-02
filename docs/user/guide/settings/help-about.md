@@ -71,7 +71,7 @@ Sends the HelixScreen team what they need to look into a problem you're having.
 - **Printer events**: the same list as **Printer Events** in the notification history (shutdowns and their reasons, printer errors, pauses, how prints ended), so support sees what led up to the problem.
 - **Device ID**: a doubly scrambled ID used only to match up telemetry. It doesn't identify you.
 
-Before anything is uploaded, HelixScreen removes passwords, API keys and tokens, webhook URLs (Discord, Slack, Telegram, Pushover, ntfy, IFTTT), usernames and passwords inside URLs, email addresses and MAC addresses.
+Before anything is uploaded, HelixScreen removes passwords, API keys and tokens, Wi-Fi network names and passwords, the screen-lock PIN record, webhook URLs (Discord, Slack, Telegram, Pushover, ntfy, IFTTT), usernames and passwords inside URLs, email addresses and MAC addresses.
 
 Your `printer.cfg` is your own file, and HelixScreen can only remove things it recognizes. File paths stay as they are, so an include from `/home/yourname/…` shows that name. If your printer config holds something unusual you'd rather not share, check it before you send the code. And a share code is only as private as the people you give it to.
 

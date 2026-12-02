@@ -11,6 +11,8 @@
 
 #pragma once
 
+#include "json_fwd.h"
+
 #include <array>
 #include <optional>
 #include <string>
@@ -126,6 +128,10 @@ ThemeData load_theme_from_file(const std::string& filepath);
  * @return ThemeData with parsed values
  */
 ThemeData parse_theme_json(const std::string& json_str, const std::string& filename);
+
+/// A theme in the theme file format: what save_theme_to_file writes and parse_theme_json
+/// reads back.
+nlohmann::json theme_to_json(const ThemeData& theme);
 
 /**
  * @brief Save theme to JSON file

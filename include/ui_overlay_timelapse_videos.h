@@ -17,7 +17,10 @@
 #include "timelapse_playback.h"
 #include "timelapse_thumbnailer.h"
 
+#include <atomic>
+#include <cstdint>
 #include <deque>
+#include <memory>
 #include <set>
 #include <string>
 #include <vector>
@@ -114,6 +117,17 @@ class TimelapseVideosOverlay : public OverlayBase {
 
     void confirm_delete(const std::string& filename);
 
+    /// Where remote videos are copied before they play.
+    [[nodiscard]] static std::string download_dir();
+    /// Copy @p filename from the remote Moonraker to @p dest_path, showing
+    /// progress and a Cancel, then play the copy.
+    void start_download(const std::string& filename, const std::string& dest_path,
+                        uint64_t listed_size);
+    /// Stops the running download, if any, and hides its progress row.
+    void cancel_download();
+    /// Clears the progress row; the download it showed is over.
+    void end_download();
+
     /// The URL a phone on the LAN fetches @p filename from; "" when there is none.
     [[nodiscard]] std::string phone_url_for(const std::string& filename) const;
     /// The QR modal for @p filename saying @p message, or @p no_url_toast when
@@ -128,7 +142,8 @@ class TimelapseVideosOverlay : public OverlayBase {
 
     helix::IMoonrakerAPI* api_;
     std::vector<VideoEntry> videos_;
-    bool has_ffmpeg_ = false;
+    bool has_ffmpeg_ = false;        ///< thumbnails can be extracted from videos
+    bool decoder_available_ = false; ///< the in-app player can decode here
     bool board_can_decode_ = false;
     bool is_local_moonraker_ = false;
     std::string timelapse_root_; ///< Moonraker's "timelapse" root on disk, when reported
@@ -151,6 +166,16 @@ class TimelapseVideosOverlay : public OverlayBase {
     helix::Subject videos_empty_subject_{};
     /// What each card's badge shows: 0 none, 1 play here, 2 watch on a phone
     helix::Subject tap_badge_subject_{};
+    /// 1 while a remote video downloads: shows the progress row
+    helix::Subject download_active_subject_{};
+    /// 0-100 of the running download
+    helix::Subject download_progress_subject_{};
+    helix::Subject download_status_subject_{};
+    char download_status_buf_[96] = {};
+
+    /// The running download's cancel flag; null when none runs. A completion
+    /// whose flag is no longer this one belongs to a download already ended.
+    std::shared_ptr<std::atomic<bool>> download_cancel_;
 
     void on_ui_destroyed() override {
         thumb_lifetime_.invalidate();

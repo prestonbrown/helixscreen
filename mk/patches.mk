@@ -114,7 +114,8 @@ LIBHV_PATCHED_FILES := \
 	http/client/WebSocketClient.cpp \
 	http/client/AsyncHttpClient.cpp \
 	http/client/HttpClient.h \
-	http/client/HttpClient.cpp
+	http/client/HttpClient.cpp \
+	http/Http1Parser.cpp
 
 # The patched sources themselves, for use as build prerequisites, so an applied
 # patch invalidates the objects built from it and not only the stamp.
@@ -574,7 +575,7 @@ $(PATCHES_STAMP): $(PATCH_FILES) $(LVGL_HEAD) $(LIBHV_HEAD) $(LUA_HEAD) $(APPLIE
 	fi
 	$(ECHO) "$(CYAN)Checking LVGL patches...$(RESET)"
 	$(Q)$(APPLY_PATCH) $(LVGL_DIR) $(PATCH_DIR)/lvgl_sdl_window.patch "LVGL SDL window patch"
-	$(Q)$(APPLY_PATCH) $(LVGL_DIR) $(PATCH_DIR)/lvgl_sdl_sw_android_debug.patch "LVGL SDL SW android debug + blendmode fix patch"
+	$(Q)$(APPLY_PATCH) $(LVGL_DIR) $(PATCH_DIR)/lvgl_sdl_sw.patch "LVGL SDL SW partial upload + blendmode fix patch"
 	$(Q)$(APPLY_PATCH) $(LVGL_DIR) $(PATCH_DIR)/lvgl_theme_breakpoints.patch "LVGL theme breakpoints patch"
 	$(Q)$(APPLY_PATCH) $(LVGL_DIR) $(PATCH_DIR)/lvgl_observer_debug.patch "LVGL observer debug info patch"
 	$(Q)$(APPLY_PATCH) $(LVGL_DIR) $(PATCH_DIR)/lvgl_observer_remove_null_guard.patch "LVGL observer remove NULL guard patch"
@@ -668,6 +669,8 @@ $(PATCHES_STAMP): $(PATCH_FILES) $(LVGL_HEAD) $(LIBHV_HEAD) $(LUA_HEAD) $(APPLIE
 	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-eventloop-stop-race.patch "libhv EventLoop stop race patch" "Without it EventLoop::stop() clears the loop while the loop thread still reads it: a callback's post hands the NULL to hloop_post_event(), which does not check for one, and the loop thread takes a SIGSEGV (nightly TSAN data race in test_live_sweep_preview; tests/unit/test_event_loop_stop_race.cpp forces the crash on an unpatched tree)."
 	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-eventloopthread-join.patch "libhv EventLoopThread join patch" "Without it EventLoopThread::stop(true) returns without joining once EventLoop::run() has cleared the loop, or when a stop was already asked: the owner then destroys what the loop thread's close callbacks still use (tests/unit/test_event_loop_stop_race.cpp forces both)."
 	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-websocket-dial-on-loop-thread.patch "libhv WebSocketClient dial-on-loop patch" "Without it open() creates the socket on the caller's thread while the loop runs: the loop's epoll_ctl on that descriptor races its socket() (nightly TSAN, force_reconnect), and the deferred close kills the retry chain connect() just armed."
+	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-chunk-size.patch "libhv HTTP chunk size patch" "Without it a chunk size of 2^31 or more turns negative in an int, the body reserve throws std::length_error out of http_parser's C callback, and the request's thread aborts (tests/unit/test_tls_trust.cpp sends one)."
+	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-recv-idle-timeout.patch "libhv sync receive idle timeout patch" "Without it a sync response that stalls after its headers waits out the whole request timeout (an hour for a release download) before failing, and a cancel cannot land while the receive blocks (tests/unit/test_tls_trust.cpp stalls one)."
 	$(Q)if [ -d "$(LIBHV_DIR)/include/hv" ]; then \
 		for h in evpp/EventLoop.h evpp/EventLoopThread.h evpp/TcpClient.h http/client/WebSocketClient.h cpputil/hthreadpool.h http/HttpMessage.h base/hsocket.h http/client/HttpClient.h; do \
 			base=$$(basename $$h); \

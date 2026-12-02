@@ -120,17 +120,12 @@ void PluginsOverlay::activate(const std::string& id) {
         return;
     const Manifest& m = *info->manifest;
 
-    switch (info->status) {
-    case PluginStatus::Disabled:
-    case PluginStatus::NeedsApproval: {
-        // An update that grew its permission set re-prompts for the growth
-        // only; a first enable asks for the whole set.
-        std::vector<Permission> grown;
-        if (info->status == PluginStatus::NeedsApproval)
-            grown = permission_growth(host->granted(id), m.permissions);
+    const EnablePlan plan = host->enable_plan(id);
+    switch (plan.kind) {
+    case EnablePlan::Kind::Consent: {
         const auto tok = object_lifetime_.token();
         PluginHost* h = host;
-        show_consent_for(m, grown, [this, tok, h, id] {
+        show_consent_for(m, plan.grown, [this, tok, h, id] {
             if (tok.expired() || PluginHost::live() != h)
                 return; // the overlay closed or the host was destroyed meanwhile
             h->enable(id);
@@ -138,7 +133,7 @@ void PluginsOverlay::activate(const std::string& id) {
         });
         break;
     }
-    case PluginStatus::Loaded: {
+    case EnablePlan::Kind::AlreadyOn: {
         const auto tok = object_lifetime_.token();
         PluginHost* h = host;
         const std::string name = m.name.empty() ? id : lv_tr(m.name.c_str());
@@ -163,15 +158,11 @@ void PluginsOverlay::activate(const std::string& id) {
             opts);
         break;
     }
-    case PluginStatus::Faulted:
-    case PluginStatus::OverBudget:
-        // Re-enable re-runs the load under the current memory budget; consent
-        // already covers the granted permission set.
+    case EnablePlan::Kind::Direct:
         host->enable(id);
         populate_rows();
         break;
-    case PluginStatus::Invalid:
-    case PluginStatus::Incompatible:
+    case EnablePlan::Kind::Refused:
         break; // the manifest itself is the problem; a dialog cannot fix it
     }
 }

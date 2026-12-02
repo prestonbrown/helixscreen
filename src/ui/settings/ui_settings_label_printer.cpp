@@ -6,6 +6,7 @@
 #include "ui_settings_label_printer.h"
 
 #include "ui_callback_helpers.h"
+#include "ui_dropdown_subjects.h"
 #include "ui_modal.h"
 #include "ui_toast_manager.h"
 
@@ -15,6 +16,7 @@
 #include "bt_discovery_run.h"
 #include "bt_discovery_utils.h"
 #include "core/log_redact.h"
+#include "core/text_io.h"
 #include "core/update_queue.h"
 #include "helix_thread.h"
 #include "ipp_printer.h"
@@ -28,6 +30,7 @@
 #include "spoolman_types.h"
 #include "ui/ui_widget_helpers.h"
 #include "usb_printer_detector.h"
+#include "widget_subjects.h"
 
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
@@ -78,47 +81,6 @@ static bool check_bt_connected(helix_bt_context* ctx, const std::string& mac) {
     return loader.is_connected(ctx, mac.c_str()) == 1;
 }
 
-/// Return the correct label sizes for the current printer configuration.
-/// Returns true if the current printer auto-detects label/tape size (no manual selection).
-static bool current_printer_auto_detects_size() {
-    auto& settings = LabelPrinterSettingsManager::instance();
-    if (settings.get_printer_type() == "bluetooth") {
-        const auto bt_name = settings.get_bt_name();
-        return helix::bluetooth::is_brother_pt_printer(bt_name.c_str());
-    }
-    return false;
-}
-
-/// Mirrors the logic in label_printer_utils.cpp print_spool_label().
-static std::vector<helix::LabelSize> get_sizes_for_current_printer() {
-    auto& settings = LabelPrinterSettingsManager::instance();
-    const auto type = settings.get_printer_type();
-
-    if (type == "network" && settings.get_printer_protocol() == "ipp") {
-        return helix::IppPrinter::supported_sizes_static();
-    }
-    if (type == "usb") {
-        return helix::PhomemoPrinter::supported_sizes_static();
-    }
-    if (type == "bluetooth") {
-        const auto bt_name = settings.get_bt_name();
-        if (helix::bluetooth::is_brother_pt_printer(bt_name.c_str())) {
-            return helix::label::BrotherPTBluetoothPrinter::supported_sizes_static();
-        }
-        if (helix::bluetooth::is_brother_printer(bt_name.c_str())) {
-            return BrotherQLPrinter::supported_sizes_static();
-        }
-        if (helix::bluetooth::is_niimbot_printer(bt_name.c_str())) {
-            return helix::label::niimbot_sizes_for_model(bt_name);
-        }
-        if (helix::bluetooth::is_makeid_printer(bt_name.c_str())) {
-            return helix::label::makeid_default_sizes();
-        }
-        return helix::PhomemoPrinter::supported_sizes_static();
-    }
-    return BrotherQLPrinter::supported_sizes_static();
-}
-
 // CONSTRUCTOR / DESTRUCTOR
 
 LabelPrinterSettingsOverlay::~LabelPrinterSettingsOverlay() {
@@ -151,6 +113,8 @@ void LabelPrinterSettingsOverlay::init_subjects() {
                           ? 1
                           : 0;
     UI_MANAGED_SUBJECT_INT(ipp_selected_subject_, ipp_initial, "ipp_selected", subjects_);
+
+    publish_label_printer_choices();
 }
 
 void LabelPrinterSettingsOverlay::register_callbacks() {
@@ -208,17 +172,12 @@ void LabelPrinterSettingsOverlay::on_activate() {
     OverlayBase::on_activate();
     auto_picked_ = false;
 
-    init_printer_type_dropdown();
+    publish_choices();
     init_address_input();
     init_port_input();
-    init_label_size_dropdown();
-    init_preset_dropdown();
     init_discovery_dropdown();
     init_usb_printer_dropdown();
     init_bt_printer_dropdown();
-    init_label_count_dropdown();
-
-    update_ipp_selected_subject();
 
     // Start detection based on current printer type
     auto& settings = LabelPrinterSettingsManager::instance();
@@ -274,84 +233,6 @@ void LabelPrinterSettingsOverlay::init_port_input() {
         auto port_str = fmt::format("{}", settings.get_printer_port());
         lv_textarea_set_text(input, port_str.c_str());
         spdlog::trace("[{}] Port input initialized", get_name());
-    }
-}
-
-void LabelPrinterSettingsOverlay::init_label_size_dropdown() {
-    if (!overlay_root_)
-        return;
-
-    lv_obj_t* size_row = find_required(overlay_root_, "row_label_size", get_name());
-    if (!size_row)
-        return;
-
-    lv_obj_t* dropdown = helix::ui::find_required(size_row, "dropdown", get_name());
-    if (dropdown) {
-        // PT printers auto-detect tape — disable size selection
-        if (current_printer_auto_detects_size()) {
-            lv_dropdown_set_options(dropdown, lv_tr("Auto-detect"));
-            lv_dropdown_set_selected(dropdown, 0);
-            lv_obj_add_state(dropdown, LV_STATE_DISABLED);
-            spdlog::trace("[{}] Label size dropdown disabled (auto-detect)", get_name());
-            return;
-        }
-
-        lv_obj_remove_state(dropdown, LV_STATE_DISABLED);
-        auto& settings = LabelPrinterSettingsManager::instance();
-        auto sizes = get_sizes_for_current_printer();
-
-        std::string options;
-        for (size_t i = 0; i < sizes.size(); i++) {
-            if (i > 0)
-                options += "\n";
-            options += sizes[i].name;
-        }
-
-        if (!options.empty()) {
-            lv_dropdown_set_options(dropdown, options.c_str());
-            int current_idx = settings.get_label_size_index();
-            int max_idx = static_cast<int>(sizes.size()) - 1;
-            if (current_idx > max_idx) {
-                current_idx = 0;
-                settings.set_label_size_index(0);
-            }
-            lv_dropdown_set_selected(dropdown, static_cast<uint32_t>(current_idx));
-        }
-        spdlog::trace("[{}] Label size dropdown initialized ({} sizes)", get_name(), sizes.size());
-    }
-}
-
-void LabelPrinterSettingsOverlay::init_preset_dropdown() {
-    if (!overlay_root_)
-        return;
-
-    lv_obj_t* preset_row = find_required(overlay_root_, "row_preset", get_name());
-    if (!preset_row)
-        return;
-
-    lv_obj_t* dropdown = helix::ui::find_required(preset_row, "dropdown", get_name());
-    if (dropdown) {
-        auto& settings = LabelPrinterSettingsManager::instance();
-        // Build translated preset options
-        auto options =
-            fmt::format("{}\n{}\n{}", lv_tr("Standard"), lv_tr("Compact"), lv_tr("QR Only"));
-        lv_dropdown_set_options(dropdown, options.c_str());
-        lv_dropdown_set_selected(dropdown, static_cast<uint32_t>(settings.get_label_preset()));
-
-        // For small square labels, only QR-only is available
-        auto sizes = get_sizes_for_current_printer();
-        int size_idx =
-            std::clamp(settings.get_label_size_index(), 0, static_cast<int>(sizes.size()) - 1);
-        const auto& sz = sizes[size_idx];
-        if (sz.width_px <= 250 && sz.height_px > 0 && sz.height_px <= 250) {
-            lv_dropdown_set_options(dropdown, lv_tr("QR Only"));
-            lv_dropdown_set_selected(dropdown, 0);
-            lv_obj_add_state(dropdown, LV_STATE_DISABLED);
-        } else {
-            lv_obj_remove_state(dropdown, LV_STATE_DISABLED);
-        }
-
-        spdlog::trace("[{}] Preset dropdown initialized", get_name());
     }
 }
 
@@ -535,9 +416,7 @@ void LabelPrinterSettingsOverlay::handle_printer_selected(int index) {
     spdlog::info("[{}] Selected printer: {} ({}:{}, protocol={}, rp='{}')", get_name(),
                  printer.name, printer.ip_address, port, np.protocol, printer.resource_path);
 
-    update_ipp_selected_subject();
-    init_label_size_dropdown();
-    init_label_count_dropdown();
+    publish_choices();
 
     if (overlay_root_) {
         lv_obj_t* addr_row = find_required(overlay_root_, "row_address_port", get_name());
@@ -566,83 +445,306 @@ void LabelPrinterSettingsOverlay::update_ipp_selected_subject() {
     lv_subject_set_int(&ipp_selected_subject_, ipp_val);
 }
 
-// PRINTER TYPE
+// THE PAGE'S CHOICES
 
-void LabelPrinterSettingsOverlay::init_printer_type_dropdown() {
-    if (!overlay_root_)
-        return;
+std::vector<std::string> label_printer_types() {
+    if (helix::bluetooth::BluetoothLoader::instance().is_available()) {
+        return {"network", "usb", "bluetooth"};
+    }
+    return {"network", "usb"};
+}
 
-    lv_obj_t* row = find_required(overlay_root_, "row_printer_type", get_name());
-    if (!row)
-        return;
+const char* label_printer_type_name(const std::string& key) {
+    if (key == "usb") {
+        return "USB";
+    }
+    if (key == "bluetooth") {
+        return "Bluetooth";
+    }
+    return "Network";
+}
 
-    lv_obj_t* dropdown = helix::ui::find_required(row, "dropdown", get_name());
-    if (dropdown) {
-        const bool bt_available = helix::bluetooth::BluetoothLoader::instance().is_available();
-        std::string options;
-        if (bt_available) {
-            options = fmt::format("{}\n{}\n{}", lv_tr("Network"), lv_tr("USB"), lv_tr("Bluetooth"));
-        } else {
-            options = fmt::format("{}\n{}", lv_tr("Network"), lv_tr("USB"));
+LabelPrinterChoices label_printer_choices(const std::string& type, const std::string& protocol,
+                                          const std::string& bt_name, int size, int preset,
+                                          int label_count) {
+    LabelPrinterChoices c;
+    c.types = label_printer_types();
+    const auto at = std::find(c.types.begin(), c.types.end(), type);
+    c.type = at == c.types.end() ? 0 : static_cast<int>(at - c.types.begin());
+
+    const auto sizes = label_sizes_for(type, protocol, bt_name);
+    if (!label_size_detected(type, bt_name)) {
+        for (const auto& sz : sizes) {
+            c.sizes.push_back(sz.name);
         }
-        lv_dropdown_set_options(dropdown, options.c_str());
+    }
+    const int last = static_cast<int>(sizes.size()) - 1;
+    c.size = std::clamp(size, 0, std::max(last, 0));
+    c.qr_only = !c.sizes.empty() && label_size_forces_qr(sizes[static_cast<size_t>(c.size)]);
+    c.preset = std::clamp(preset, 0, static_cast<int>(LabelPreset::MINIMAL));
 
-        auto& settings = LabelPrinterSettingsManager::instance();
-        const auto type = settings.get_printer_type();
-        int type_idx = 0;
-        if (type == "usb")
-            type_idx = 1;
-        else if (type == "bluetooth" && bt_available)
-            type_idx = 2;
-        else if (type == "bluetooth" && !bt_available) {
-            spdlog::warn("[{}] Saved type is bluetooth but BT unavailable, falling back to network",
-                         get_name());
-            settings.set_printer_type("network");
+    if (type == "network" && protocol == "ipp") {
+        const auto& templates = helix::label::get_sheet_templates();
+        if (!templates.empty()) {
+            const int t = std::clamp(size, 0, static_cast<int>(templates.size()) - 1);
+            c.label_count_max = templates[static_cast<size_t>(t)].labels_per_sheet();
         }
-        lv_dropdown_set_selected(dropdown, static_cast<uint32_t>(type_idx));
+    }
+    c.label_count = std::clamp(label_count, 1, std::max(c.label_count_max, 1));
+    return c;
+}
+
+void normalize_label_printer_type() {
+    auto& settings = LabelPrinterSettingsManager::instance();
+    const auto types = label_printer_types();
+    const auto type = settings.get_printer_type();
+    if (std::find(types.begin(), types.end(), type) == types.end()) {
+        spdlog::warn("[Label Printer] Saved type '{}' is not available here, using network", type);
+        settings.set_printer_type("network");
     }
 }
 
-void LabelPrinterSettingsOverlay::handle_type_changed(int index) {
-    const bool bt_available = helix::bluetooth::BluetoothLoader::instance().is_available();
-    std::string type;
-    if (bt_available) {
-        // 0=network, 1=usb, 2=bluetooth
-        if (index == 0)
-            type = "network";
-        else if (index == 1)
-            type = "usb";
-        else if (index == 2)
-            type = "bluetooth";
-        else
-            type = "network";
-    } else {
-        // 0=network, 1=usb (no bluetooth)
-        if (index == 0)
-            type = "network";
-        else if (index == 1)
-            type = "usb";
-        else
-            type = "network";
+LabelPrinterChoices label_printer_choices() {
+    auto& s = LabelPrinterSettingsManager::instance();
+    return label_printer_choices(s.get_printer_type(), s.get_printer_protocol(), s.get_bt_name(),
+                                 s.get_label_size_index(), s.get_label_preset(),
+                                 s.get_label_count());
+}
+
+bool apply_label_printer_type(const std::string& type) {
+    const auto types = label_printer_types();
+    if (std::find(types.begin(), types.end(), type) == types.end()) {
+        return false;
     }
-
-    spdlog::info("[{}] Printer type changed: {} (index={})", get_name(), type, index);
-
     auto& settings = LabelPrinterSettingsManager::instance();
     settings.set_printer_type(type);
-
-    // Reset protocol to raw when switching away from network
+    // A protocol belongs to a network printer; the new backend's sizes start at the first.
     if (type != "network") {
         settings.set_printer_protocol("raw");
     }
-
-    update_ipp_selected_subject();
-
-    // Refresh label size dropdown for new backend
-    init_label_size_dropdown();
-
-    // Reset label size to first option for new backend
     settings.set_label_size_index(0);
+    publish_label_printer_choices();
+    return true;
+}
+
+bool apply_label_printer_address(const std::string& address) {
+    if (!address.empty() && !label_printer_address_ok(address)) {
+        return false;
+    }
+    LabelPrinterSettingsManager::instance().set_printer_address(address);
+    publish_label_printer_choices();
+    return true;
+}
+
+bool apply_label_printer_port(int port) {
+    if (!label_printer_port_ok(port)) {
+        return false;
+    }
+    LabelPrinterSettingsManager::instance().set_printer_port(port);
+    publish_label_printer_choices();
+    return true;
+}
+
+bool apply_label_size(int index) {
+    const auto c = label_printer_choices();
+    if (index < 0 || index >= static_cast<int>(c.sizes.size())) {
+        return false;
+    }
+    auto& settings = LabelPrinterSettingsManager::instance();
+    settings.set_label_size_index(index);
+    // Text does not fit a small square label.
+    if (label_size_forces_qr(configured_label_sizes()[static_cast<size_t>(index)])) {
+        settings.set_label_preset(static_cast<int>(LabelPreset::MINIMAL));
+    }
+    publish_label_printer_choices();
+    return true;
+}
+
+bool apply_label_preset(int preset) {
+    const auto c = label_printer_choices();
+    if (preset < 0 || preset > static_cast<int>(LabelPreset::MINIMAL) ||
+        (c.qr_only && preset != static_cast<int>(LabelPreset::MINIMAL))) {
+        return false;
+    }
+    LabelPrinterSettingsManager::instance().set_label_preset(preset);
+    publish_label_printer_choices();
+    return true;
+}
+
+bool apply_label_count(int count) {
+    const auto c = label_printer_choices();
+    if (c.label_count_max == 0 || count < 1 || count > c.label_count_max) {
+        return false;
+    }
+    LabelPrinterSettingsManager::instance().set_label_count(count);
+    publish_label_printer_choices();
+    return true;
+}
+
+namespace {
+
+constexpr size_t kTypeOptionsSize = 128;
+constexpr size_t kSizeOptionsSize = 1024;
+constexpr size_t kPresetOptionsSize = 128;
+constexpr size_t kCountOptionsSize = 256;
+
+struct LabelPrinterChoiceSubjects {
+    Subject type_options{};
+    char type_options_buf[kTypeOptionsSize] = {};
+    Subject type_selected{};
+    Subject size_options{};
+    char size_options_buf[kSizeOptionsSize] = {};
+    Subject size_selected{};
+    Subject size_disabled{};
+    Subject preset_options{};
+    char preset_options_buf[kPresetOptionsSize] = {};
+    Subject preset_selected{};
+    Subject preset_disabled{};
+    Subject count_options{};
+    char count_options_buf[kCountOptionsSize] = {};
+    Subject count_selected{};
+    Subject address_invalid{};
+};
+
+WidgetSubjects s_choice_subjects{"LabelPrinterChoices", StaticSubjectRegistry::Lifetime::Process};
+
+LabelPrinterChoiceSubjects& choice_subjects() {
+    static LabelPrinterChoiceSubjects s;
+    // Allocated on first use: most sessions never open the label printer page.
+    s_choice_subjects.ensure_init(
+        [] {
+            UI_MANAGED_SUBJECT_STRING_N(s.type_options, s.type_options_buf, kTypeOptionsSize, "",
+                                        "lp_type_options", s_choice_subjects);
+            UI_MANAGED_SUBJECT_INT(s.type_selected, 0, "lp_type_selected", s_choice_subjects);
+            UI_MANAGED_SUBJECT_STRING_N(s.size_options, s.size_options_buf, kSizeOptionsSize, "",
+                                        "lp_size_options", s_choice_subjects);
+            UI_MANAGED_SUBJECT_INT(s.size_selected, 0, "lp_size_selected", s_choice_subjects);
+            UI_MANAGED_SUBJECT_INT(s.size_disabled, 0, "lp_size_disabled", s_choice_subjects);
+            UI_MANAGED_SUBJECT_STRING_N(s.preset_options, s.preset_options_buf, kPresetOptionsSize,
+                                        "", "lp_preset_options", s_choice_subjects);
+            UI_MANAGED_SUBJECT_INT(s.preset_selected, 0, "lp_preset_selected", s_choice_subjects);
+            UI_MANAGED_SUBJECT_INT(s.preset_disabled, 0, "lp_preset_disabled", s_choice_subjects);
+            UI_MANAGED_SUBJECT_STRING_N(s.count_options, s.count_options_buf, kCountOptionsSize, "",
+                                        "lp_count_options", s_choice_subjects);
+            UI_MANAGED_SUBJECT_INT(s.count_selected, 0, "lp_count_selected", s_choice_subjects);
+            UI_MANAGED_SUBJECT_INT(s.address_invalid, 0, "lp_address_invalid", s_choice_subjects);
+        },
+        [] {});
+    return s;
+}
+
+std::string join_options(const std::vector<std::string>& items, size_t cap) {
+    std::string out;
+    for (const auto& item : items) {
+        if (out.size() + 1 + item.size() >= cap) {
+            break;
+        }
+        out += (out.empty() ? "" : "\n") + item;
+    }
+    return out;
+}
+
+void set_flag(Subject& subject, bool on) {
+    if (lv_subject_get_int(&subject) != (on ? 1 : 0)) {
+        lv_subject_set_int(&subject, on ? 1 : 0);
+    }
+}
+
+} // namespace
+
+void publish_label_printer_choices() {
+    normalize_label_printer_type();
+    LabelPrinterChoiceSubjects& s = choice_subjects();
+    const auto c = label_printer_choices();
+
+    std::vector<std::string> types;
+    for (const auto& t : c.types) {
+        types.emplace_back(lv_tr(label_printer_type_name(t)));
+    }
+    helix::ui::publish_options(s.type_options, join_options(types, kTypeOptionsSize));
+    helix::ui::publish_selected(s.type_selected, c.type);
+
+    // A printer that detects its size shows that, and nothing to pick.
+    helix::ui::publish_options(s.size_options, c.sizes.empty()
+                                                   ? std::string(lv_tr("Auto-detect"))
+                                                   : join_options(c.sizes, kSizeOptionsSize));
+    helix::ui::publish_selected(s.size_selected, c.sizes.empty() ? 0 : c.size);
+    set_flag(s.size_disabled, c.sizes.empty());
+
+    // A size too small for text offers QR Only alone.
+    std::vector<std::string> presets;
+    for (int p = 0; p <= static_cast<int>(LabelPreset::MINIMAL); ++p) {
+        if (!c.qr_only || p == static_cast<int>(LabelPreset::MINIMAL)) {
+            presets.emplace_back(lv_tr(label_preset_name(static_cast<LabelPreset>(p))));
+        }
+    }
+    helix::ui::publish_options(s.preset_options, join_options(presets, kPresetOptionsSize));
+    helix::ui::publish_selected(s.preset_selected, c.qr_only ? 0 : c.preset);
+    set_flag(s.preset_disabled, c.qr_only);
+
+    std::vector<std::string> counts;
+    for (int i = 1; i <= c.label_count_max; ++i) {
+        counts.push_back(std::to_string(i));
+    }
+    helix::ui::publish_options(s.count_options, join_options(counts, kCountOptionsSize));
+    helix::ui::publish_selected(s.count_selected, c.label_count - 1);
+
+    // A stored address the check refuses is shown as such, never rewritten.
+    const std::string address = LabelPrinterSettingsManager::instance().get_printer_address();
+    set_flag(s.address_invalid, !address.empty() && !label_printer_address_ok(address));
+}
+
+void LabelPrinterSettingsOverlay::publish_choices() {
+    publish_label_printer_choices();
+    update_ipp_selected_subject();
+}
+
+void LabelPrinterSettingsOverlay::refresh() {
+    if (!overlay_root_) {
+        return;
+    }
+    // A change made elsewhere is the user's choice: discovery no longer replaces it.
+    auto_picked_ = false;
+    publish_choices();
+    init_address_input();
+    init_port_input();
+}
+
+void LabelPrinterSettingsOverlay::handle_label_size_changed(int index) {
+    if (!apply_label_size(index)) {
+        spdlog::warn("[{}] Label size index {} not offered", get_name(), index);
+    }
+    publish_choices();
+}
+
+void LabelPrinterSettingsOverlay::handle_preset_changed(int index) {
+    // The QR Only list holds that one preset.
+    const int preset =
+        label_printer_choices().qr_only ? static_cast<int>(LabelPreset::MINIMAL) : index;
+    if (!apply_label_preset(preset)) {
+        spdlog::warn("[{}] Preset index {} not offered", get_name(), index);
+    }
+    publish_choices();
+}
+
+void LabelPrinterSettingsOverlay::handle_label_count_changed(int index) {
+    if (!apply_label_count(index + 1)) {
+        spdlog::warn("[{}] Label count index {} not offered", get_name(), index);
+    }
+    publish_choices();
+}
+
+// PRINTER TYPE
+
+void LabelPrinterSettingsOverlay::handle_type_changed(int index) {
+    const auto types = label_printer_types();
+    if (index < 0 || index >= static_cast<int>(types.size())) {
+        return;
+    }
+    const std::string type = types[static_cast<size_t>(index)];
+    spdlog::info("[{}] Printer type changed: {} (index={})", get_name(), type, index);
+    apply_label_printer_type(type);
+    publish_choices();
 
     // Stop all discoveries, then start the appropriate one
     stop_label_printer_discovery();
@@ -664,47 +766,6 @@ void LabelPrinterSettingsOverlay::handle_type_changed(int index) {
         init_discovery_dropdown();
         start_label_printer_discovery();
     }
-}
-
-// LABEL COUNT
-
-void LabelPrinterSettingsOverlay::init_label_count_dropdown() {
-    if (!overlay_root_)
-        return;
-
-    lv_obj_t* row = find_required(overlay_root_, "row_label_count", get_name());
-    if (!row)
-        return;
-
-    lv_obj_t* dropdown = helix::ui::find_required(row, "dropdown", get_name());
-    if (!dropdown)
-        return;
-
-    // Determine max labels from current sheet template
-    auto& settings = LabelPrinterSettingsManager::instance();
-    const auto& templates = helix::label::get_sheet_templates();
-    int tmpl_idx =
-        std::clamp(settings.get_label_size_index(), 0, static_cast<int>(templates.size()) - 1);
-    int max_labels = templates[tmpl_idx].labels_per_sheet();
-
-    std::string options;
-    for (int i = 1; i <= max_labels; i++) {
-        if (i > 1)
-            options += "\n";
-        options += fmt::format("{}", i);
-    }
-    lv_dropdown_set_options(dropdown, options.c_str());
-
-    int saved_count = std::clamp(settings.get_label_count(), 1, max_labels);
-    lv_dropdown_set_selected(dropdown, static_cast<uint32_t>(saved_count - 1));
-
-    spdlog::trace("[{}] Label count dropdown initialized (max={})", get_name(), max_labels);
-}
-
-void LabelPrinterSettingsOverlay::handle_label_count_changed(int index) {
-    int count = index + 1; // dropdown index 0 = "1 label"
-    spdlog::info("[{}] Label count changed: {} (index {})", get_name(), count, index);
-    LabelPrinterSettingsManager::instance().set_label_count(count);
 }
 
 // USB DETECTION
@@ -815,11 +876,17 @@ void LabelPrinterSettingsOverlay::handle_address_changed() {
         const char* text = lv_textarea_get_text(input);
         std::string addr = text ? text : "";
         auto& settings = LabelPrinterSettingsManager::instance();
-        if (addr != settings.get_printer_address()) {
-            auto_picked_ = false;
+        if (addr == settings.get_printer_address()) {
+            return;
         }
+        if (!apply_label_printer_address(addr)) {
+            spdlog::warn("[{}] Not an address: {}", get_name(), addr);
+            ToastManager::instance().show(ToastSeverity::WARNING, lv_tr("Invalid printer address"));
+            init_address_input();
+            return;
+        }
+        auto_picked_ = false;
         spdlog::info("[{}] Address changed: {}", get_name(), addr);
-        settings.set_printer_address(addr);
     }
 }
 
@@ -832,65 +899,18 @@ void LabelPrinterSettingsOverlay::handle_port_changed() {
     if (input) {
         const char* text = lv_textarea_get_text(input);
         if (text && text[0] != '\0') {
-            int port = std::atoi(text);
-            if (port > 0 && port <= 65535) {
-                auto& settings = LabelPrinterSettingsManager::instance();
-                if (port != settings.get_printer_port()) {
+            const int port = helix::text_io::parse_int<int>(text).value_or(0);
+            const int before = LabelPrinterSettingsManager::instance().get_printer_port();
+            if (apply_label_printer_port(port)) {
+                if (port != before) {
                     auto_picked_ = false;
                 }
                 spdlog::info("[{}] Port changed: {}", get_name(), port);
-                settings.set_printer_port(port);
             } else {
                 spdlog::warn("[{}] Invalid port: {}", get_name(), text);
                 ToastManager::instance().show(ToastSeverity::WARNING, lv_tr("Invalid port number"));
             }
         }
-    }
-}
-
-void LabelPrinterSettingsOverlay::handle_label_size_changed(int index) {
-    auto& settings = LabelPrinterSettingsManager::instance();
-    auto sizes = get_sizes_for_current_printer();
-    if (index >= 0 && index < static_cast<int>(sizes.size())) {
-        spdlog::info("[{}] Label size changed: {} (index {})", get_name(), sizes[index].name,
-                     index);
-        settings.set_label_size_index(index);
-
-        // Force QR-only for small square labels where text won't fit
-        const auto& sz = sizes[index];
-        bool force_qr = (sz.width_px <= 250 && sz.height_px > 0 && sz.height_px <= 250);
-        lv_obj_t* preset_row = find_required(overlay_root_, "row_preset", get_name());
-        if (preset_row) {
-            lv_obj_t* dd = helix::ui::find_required(preset_row, "dropdown", get_name());
-            if (dd) {
-                if (force_qr) {
-                    lv_dropdown_set_options(dd, lv_tr("QR Only"));
-                    lv_dropdown_set_selected(dd, 0);
-                    lv_obj_add_state(dd, LV_STATE_DISABLED);
-                    settings.set_label_preset(static_cast<int>(LabelPreset::MINIMAL));
-                } else {
-                    // Restore full options
-                    auto opts = fmt::format("{}\n{}\n{}", lv_tr("Standard"), lv_tr("Compact"),
-                                            lv_tr("QR Only"));
-                    lv_dropdown_set_options(dd, opts.c_str());
-                    lv_dropdown_set_selected(dd,
-                                             static_cast<uint32_t>(settings.get_label_preset()));
-                    lv_obj_remove_state(dd, LV_STATE_DISABLED);
-                }
-            }
-        }
-    } else {
-        spdlog::warn("[{}] Label size index {} out of range ({})", get_name(), index, sizes.size());
-    }
-}
-
-void LabelPrinterSettingsOverlay::handle_preset_changed(int index) {
-    if (index >= 0 && index <= 2) {
-        spdlog::info("[{}] Preset changed: {} (index {})", get_name(),
-                     label_preset_name(static_cast<LabelPreset>(index)), index);
-        LabelPrinterSettingsManager::instance().set_label_preset(index);
-    } else {
-        spdlog::warn("[{}] Preset index {} out of range", get_name(), index);
     }
 }
 
@@ -1362,7 +1382,7 @@ void LabelPrinterSettingsOverlay::handle_bt_printer_selected(int index) {
                                             settings.set_bt_address(mac);
                                             settings.set_bt_name(dev.name);
                                             settings.set_bt_transport(dev.is_ble ? "ble" : "spp");
-                                            ov.init_label_size_dropdown();
+                                            ov.publish_choices();
                                             break;
                                         }
                                     }
@@ -1431,8 +1451,8 @@ void LabelPrinterSettingsOverlay::handle_bt_printer_selected(int index) {
         }
     }
 
-    // Refresh label size dropdown for the selected printer's transport
-    init_label_size_dropdown();
+    // The sizes follow the selected printer's model.
+    publish_choices();
 }
 
 void LabelPrinterSettingsOverlay::handle_bt_scan() {
@@ -1649,8 +1669,8 @@ void LabelPrinterSettingsOverlay::handle_bt_forget() {
 
                 // Rebuild the BT printer dropdown to match the "no saved printer" state.
                 init_bt_printer_dropdown();
-                // Refresh label size dropdown (selected printer/transport just cleared).
-                init_label_size_dropdown();
+                // The sizes follow the printer, which was just cleared.
+                publish_choices();
 
                 if (bluez_ok) {
                     ToastManager::instance().show(ToastSeverity::SUCCESS,

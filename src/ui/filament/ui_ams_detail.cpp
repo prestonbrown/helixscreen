@@ -20,6 +20,7 @@
 
 #include "ams_dryer.h"
 #include "ams_gate_selector.h"
+#include "ams_lane_nouns.h"
 #include "ams_lane_recovery.h"
 #include "ams_load_sensor_place.h"
 #include "ams_state.h"
@@ -531,6 +532,8 @@ struct UnitViewArt {
     lv_area_t drawn{};                          // what the drawing covers
     lv_area_t lane[kAmsDetailMaxSlots] = {};    // each lane's spool, its flanges' bounds
     lv_point_t outlet[kAmsDetailMaxSlots] = {}; // each lane's outlet: its column is the lane's
+    lv_area_t mark[kAmsDetailMaxSlots] = {};    // the part at each outlet its badge stands clear of
+    bool marked[kAmsDetailMaxSlots] = {};       // whether the drawing marks one
 };
 
 /// A lane's spin, sent to the drawing that stands in for its spool.
@@ -636,6 +639,9 @@ bool place_unit_view_art(lv_obj_t* container, const helix::ui::WidgetRef slot_wi
         lv_area_move(&out.lane[i], x, dy);
         out.outlet[i].x += x;
         out.outlet[i].y += dy;
+        out.marked[i] = helix::ui::unit_art_lane_mark(art, i, out.mark[i]);
+        if (out.marked[i])
+            lv_area_move(&out.mark[i], x, dy);
     }
     s_tray.art_obj = art;
     // The drawing turns each lane's spool in place of the transparent one over it.
@@ -955,7 +961,9 @@ int32_t place_layer_labels(lv_obj_t* labels_layer, int n, lv_point_t origin, int
     return highest != INT32_MAX && highest < origin.y ? origin.y - highest : 0;
 }
 
-/// Each lane's number badge: on art alone on the unit's front face, centered over its outlet
+/// Each lane's number badge: on art that marks the part at each outlet (a sensor block), just
+/// right of that mark and level with it, shrinking to stay clear of the next lane's mark and
+/// the drawing's end; on other art alone on the unit's front face, centered over its outlet
 /// just above the foot, in one row, a number wider than the outlets' pitch shrinking to fit it;
 /// otherwise just right of its tube, inside its bay. Returns the rightmost badge's end, which
 /// the environment pill clears.
@@ -978,20 +986,49 @@ float place_lane_badges(lv_obj_t* badge_layer, const helix::ui::WidgetRef slot_w
     float pitch = INFINITY;
     for (int i = 1; art && i < n; ++i)
         pitch = std::min(pitch, (float)std::abs(art->outlet[i].x - art->outlet[i - 1].x));
+    // On art the badge grows with the drawing, by the view scale that sizes it; elsewhere it
+    // keeps the theme's size.
+    const LaneBadgeLook look = art ? lane_badge_look(badge_layer) : LaneBadgeLook{};
     float badge_end = 0;
     for (int i = 0; i < n; ++i) {
         lv_obj_t* badge = ui_ams_slot_get_status_badge(slot_widgets[i]);
-        if (!badge || lv_obj_get_parent(badge) != badge_layer)
+        if (!badge)
             continue;
+        // A badge left in its slot is laid out by the slot, at the theme's size.
+        if (lv_obj_get_parent(badge) != badge_layer) {
+            ui_ams_slot_set_badge_size(slot_widgets[i], 0, nullptr);
+            continue;
+        }
+        ui_ams_slot_set_badge_size(slot_widgets[i], look.d, look.font);
         lv_obj_update_layout(badge);
         const float bw = (float)lv_obj_get_width(badge);
         const float bh = (float)lv_obj_get_height(badge);
-        const bool dot = art && bw > 0 && (pitch - inset) / bw < kArtBadgeMinFit;
+        // Where the drawing marks the part at the outlet (a sensor block), the badge stands just
+        // right of it, clear of it and of the next lane's mark or the drawing's end. Lanes too
+        // tight beside the mark for even the dot keep the badge over the outlet instead, sized by
+        // the outlets' pitch, so every lane still shows one.
+        bool beside = art && art->marked[i] && bw > 0;
+        tray::BadgeBesideMark next_to{};
+        if (beside) {
+            const lv_area_t& m = art->mark[i];
+            const float right = i + 1 < n && art->marked[i + 1] ? (float)art->mark[i + 1].x1
+                                                                : (float)art->drawn.x2 + 1;
+            const float mid = (float)(m.y1 + m.y2 + 1) / 2.0f;
+            next_to = tray::badge_beside_mark((float)m.x2 + 1, mid, bw, bh, inset, right);
+            if (next_to.scale < kArtBadgeMinFit)
+                next_to = tray::badge_beside_mark((float)m.x2 + 1, mid, bw, bh, inset, right,
+                                                  kArtBadgeDot / std::max(bw, bh),
+                                                  kArtBadgeDot * bw / std::max(bw, bh));
+            beside = next_to.fits;
+        }
+        const bool dot = beside ? next_to.scale < kArtBadgeMinFit
+                                : art && bw > 0 && (pitch - inset) / bw < kArtBadgeMinFit;
         const float fit =
-            !art || bw <= 0 ? 1.0f
-            : dot           ? std::min(kArtBadgeDot, pitch - inset) / std::max(bw, bh)
-                            : std::min({1.0f, (pitch - inset) / bw,
-                                        std::max(kArtBadgeMinFit, kArtBadgePitchShare * pitch / bw)});
+            beside            ? next_to.scale
+            : !art || bw <= 0 ? 1.0f
+            : dot             ? std::min(kArtBadgeDot, pitch - inset) / std::max(bw, bh)
+                              : std::min({1.0f, (pitch - inset) / bw,
+                                          std::max(kArtBadgeMinFit, kArtBadgePitchShare * pitch / bw)});
         if (lv_obj_t* number = lv_obj_find_by_name(badge, "slot_badge_label")) {
             // DECLARATIVE_OK: measured layout; a dot carries no number
             lv_obj_set_style_opa(number, dot ? LV_OPA_TRANSP : LV_OPA_COVER, LV_PART_MAIN);
@@ -1002,10 +1039,11 @@ float place_lane_badges(lv_obj_t* badge_layer, const helix::ui::WidgetRef slot_w
         lv_obj_set_style_transform_scale(badge, (int32_t)std::lround(fit * LV_SCALE_NONE),
                                          LV_PART_MAIN);
         const tray::PointF p =
-            art ? tray::PointF{(float)art->outlet[i].x - bw / 2,
-                               (float)art->outlet[i].y - (0.5f + kArtBadgeLift * fit) * bh}
-                : tray::lane_badge_origin(box, cx[i], std::min(spacing / 2.0f, bw + 2 * inset), bw,
-                                          bh, inset);
+            beside ? next_to.origin
+            : art  ? tray::PointF{(float)art->outlet[i].x - bw / 2,
+                                 (float)art->outlet[i].y - (0.5f + kArtBadgeLift * fit) * bh}
+                   : tray::lane_badge_origin(box, cx[i], std::min(spacing / 2.0f, bw + 2 * inset),
+                                             bw, bh, inset);
         badge_end = std::max(badge_end, p.x + bw + inset);
         // The badge's own translate offsets it from its position.
         lv_obj_set_pos(badge,
@@ -1345,6 +1383,19 @@ bool ams_detail_setup_path_canvas(lv_obj_t* canvas, lv_obj_t* slot_grid, int uni
         const bool own = local >= 0 && local < slot_count && local != active_slot;
         ui_filament_path_canvas_set_working_slot(canvas, own ? local : -1);
     }
+    // A lane the unit moves filament along on its own (staging, an eject) streams on its run.
+    {
+        int moving = -1;
+        helix::LaneMotion motion = helix::LaneMotion::None;
+        for (int i = 0; i < slot_count && moving < 0; ++i) {
+            const helix::LaneMotion m = backend->get_slot_info(slot_offset + i).motion;
+            if (m != helix::LaneMotion::None) {
+                moving = i;
+                motion = m;
+            }
+        }
+        ui_filament_path_canvas_set_lane_motion(canvas, moving, static_cast<int>(motion));
+    }
 
     int global_active = (unit_index >= 0) ? active_slot + slot_offset : active_slot;
     if (global_active >= 0) {
@@ -1582,7 +1633,8 @@ bool clear_slot_spool(int slot) {
     if (helix::ui::clear_spool_blocked_by_print(
             get_printer_state().print_state().get_print_lifecycle(),
             backend->slot_is_actively_loaded(slot))) {
-        NOTIFY_WARNING("{}", helix::ui::clear_spool_blocked_hint(backend->lane_noun(), slot));
+        NOTIFY_WARNING(
+            "{}", helix::ui::clear_spool_blocked_hint(helix::lane_noun_for(*backend, slot), slot));
         return false;
     }
     // The menu greys Clear with this reason; a caller holding an older
@@ -1633,7 +1685,7 @@ bool clear_slot_spool(int slot) {
     }
     if (error.success()) {
         NOTIFY_INFO(lv_tr("{} spool cleared"),
-                    helix::ui::active_tool_lane_label(backend->lane_noun(), slot));
+                    helix::ui::active_tool_lane_label(helix::lane_noun_for(*backend, slot), slot));
     } else {
         notify_ams_error(error, lv_tr("Clear failed"));
     }
@@ -1871,7 +1923,7 @@ void offer_clear_after_unverified_insert(int slot) {
     offers[slot] = {snapshot, now};
     const std::string message =
         fmt::format(lv_tr("Same spool in {}? Tap Clear if it is a new one."),
-                    active_tool_lane_label(backend->lane_noun(), slot));
+                    active_tool_lane_label(helix::lane_noun_for(*backend, slot), slot));
     // The slot rides in user_data by value: the toast can outlive any object
     // that could own it, and the dispatch re-checks every guard at tap time.
     ToastManager::instance().show_with_action(

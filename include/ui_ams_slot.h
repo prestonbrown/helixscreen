@@ -169,6 +169,12 @@ void ui_ams_slot_move_tool_badge_to_layer(lv_obj_t* obj, lv_obj_t* labels_layer)
 // NAMESPACE_OK: the widget's C API, beside its siblings
 void ui_ams_slot_set_spool_size(lv_obj_t* obj, int32_t spool_size);
 
+/// Size the slot's number badge: @p d px tall and at least as wide, a ring round its number
+/// in @p font. A @p d of 0 or a null @p font keeps the theme's for that part. The number's drawn
+/// glyphs stand in the middle of the ring at every size.
+// NAMESPACE_OK: the widget's C API, beside its siblings
+void ui_ams_slot_set_badge_size(lv_obj_t* obj, int32_t d, const lv_font_t* font);
+
 /// Show the "+" of an empty lane and its error dot on the slot's number badge, for a view
 /// that draws the lane's spool itself. A @p hollow badge is outlined, a ring round its number:
 /// the mark of a bay with no spool where the view draws none.

@@ -14,6 +14,7 @@
 #include "ams_state.h"
 #include "ams_state_internal.h"
 #include "ams_tool_topology.h"
+#include "ams_unit_link.h"
 #include "display_numbering.h"
 #include "filament_mapper.h"
 #include "settings_manager.h"
@@ -107,6 +108,9 @@ std::vector<helix::AvailableSlot> AmsState::collect_available_slots() const {
     }
     const AmsSystemInfo& info = *snapshot;
     bool multi_unit = info.units.size() > 1;
+    // A unit that does not answer has lanes whose presence nobody can judge;
+    // the check says so instead of calling them empty.
+    const AmsError link = unit_link_refusal(*backend);
 
     for (size_t pos = 0; pos < info.units.size(); ++pos) {
         const AmsUnit& unit = info.units[pos];
@@ -127,6 +131,9 @@ std::vector<helix::AvailableSlot> AmsState::collect_available_slots() const {
             as.is_empty =
                 (slot_info.status == SlotStatus::EMPTY || slot_info.status == SlotStatus::UNKNOWN);
             as.ghost = helix::ui::classify_lane(slot_info) == helix::ui::LaneState::Ghosted;
+            if (!link.success()) {
+                as.unavailable_reason = link.user_msg;
+            }
             as.remaining_weight_g = slot_info.remaining_weight_g;
             as.current_tool_mapping = slot_info.mapped_tool;
             as.unit_index = unit.unit_index;

@@ -102,6 +102,10 @@ class FanStackWidget : public PanelWidget {
     helix::Subject has_aux_subject_{};
     /// The arrangement the size decided, bound by the stack component.
     helix::StackShapeSubjects shape_;
+    /// How each fan's speed and name sit together: 0 the name beside the speed,
+    /// 1 the speed over the name centered (columns), 2 the speed over the name
+    /// from the left (rows).
+    helix::Subject value_flow_subject_{};
     SubjectManager subjects_;
     std::vector<std::string> attr_storage_;
     std::vector<const char*> attrs_;

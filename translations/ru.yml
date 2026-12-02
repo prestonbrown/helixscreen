@@ -102,6 +102,8 @@ translations:
     many: '%zu событий в очереди'
     other: '%zu события в очереди'
   '%zu plugins failed to load': Не удалось загрузить %zu плагинов
+  ? 'A browser wants to save these G-code lines as LED macros. The printer runs them when its lights are switched or its state changes:'
+  : 'Браузер хочет сохранить эти строки G-code как макросы LED. Принтер выполняет их при переключении подсветки или изменении своего состояния:'
   "Auto Belt Tension": "Автонатяжение ремней"
   Both axes: Обе оси
   "Both belts": "Оба ремня"
@@ -115,7 +117,11 @@ translations:
   : "Принтер при необходимости паркует X и Y, затем подводит головку к резаку, чтобы определить его положение. Сначала выгрузите филамент."
   ? "The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer."
   : "Принтер паркует X и Y, переводит головку в центр стола и настраивает каждый ремень его натяжителем. По окончании моторы отключаются, поэтому выполните парковку перед перемещением принтера."
+  'PRESETS: {}': 'ПРЕСЕТЫ: {}'
+  'Printing label on {}...': 'Печать этикетки на {}...'
+  'Save LED macros from a browser?': 'Сохранить макросы LED из браузера?'
   The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting.: Принтер ещё не сообщил, как взять эту печатающую головку. Повторите попытку, когда его система подачи филамента завершит подключение.
+  'This address is not one the printer can use. Enter an IP address or a host name.': 'Принтер не может использовать этот адрес. Введите IP-адрес или имя хоста.'
   "X belt": "Ремень X"
   "Y belt": "Ремень Y"
   "'{}' already exists. Replace the stored mesh?": "'{}' уже существует. Заменить сохранённую сетку?"
@@ -379,7 +385,6 @@ translations:
   ASA: "ASA"
   AUTO FANS: АВТО ВЕНТИЛЯТОРЫ
   AUTO STATE: АВТО СОСТОЯНИЕ
-  AUTOMATION: АВТОМАТИЗАЦИЯ
   Abort: Прервать
   Abort already in progress: Прерывание уже выполняется
   Abort failed: Ошибка прерывания
@@ -629,7 +634,9 @@ translations:
   BACK: ЗАД
   BEACON: BEACON
   BELT A: 'РЕМЕНЬ A'
+  BELT A · {}: 'РЕМЕНЬ A · {}'
   BELT B: 'РЕМЕНЬ B'
+  BELT B · {}: 'РЕМЕНЬ B · {}'
   BETA: БЕТА
   'BLE connect failed: {}': 'Не удалось подключиться по BLE: {}'
   'BLE write failed at packet {}: {}': 'Не удалось записать по BLE в пакете {}: {}'
@@ -710,7 +717,9 @@ translations:
   Before you start: Перед началом
   Below target: Ниже цели
   Belt A: 'Ремень A'
+  Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'Ремень A звучит заметно ниже. Дёрните оба ремня ещё раз в том же месте, чтобы убедиться, прежде чем что-то подтягивать'
   Belt B: 'Ремень B'
+  Belt B reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'Ремень B звучит заметно ниже. Дёрните оба ремня ещё раз в том же месте, чтобы убедиться, прежде чем что-то подтягивать'
   Belt Tension: Натяжение ремня
   Belt Tension Check: Проверка натяжения ремня
   Belt Tension needs a CoreXY printer. This one is {}.: 'Для натяжения ремня нужен принтер CoreXY. Этот принтер: {}.'
@@ -823,6 +832,7 @@ translations:
   CHANGED FROM LAST SESSION: ИЗМЕНЕНО С ПРОШЛОЙ СЕССИИ
   CLOG: ЗАСОР
   COLOR SENSORS: ДАТЧИКИ ЦВЕТА
+  CONSOLE: КОНСОЛЬ
   Clipboard: "Буфер обмена"
   'Completed: {}': 'Завершено: {}'
   CONFIGURATION: КОНФИГУРАЦИЯ
@@ -922,6 +932,7 @@ translations:
   Cancel macro not configured: Макрос отмены не настроен
   Cancel print: 'Отменить печать'
   Cancel sent. The printer finishes its start sequence, then stops before printing.: 'Отмена отправлена. Принтер завершит стартовую последовательность и остановится до начала печати.'
+  Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once.: '«Отмена» прекращает прослушивание; голова сначала закончит круг. Аварийная остановка остановит её сразу.'
   Canceled: Отменено
   Canceled From: 'Отменено из'
   Canceling turns the chamber target off so the wait ends, then stops the print.: 'Отмена выключит целевую температуру камеры, чтобы ожидание закончилось, затем остановит печать.'
@@ -1013,6 +1024,7 @@ translations:
   Check filament: Проверьте филамент
   Check for Updates: Проверить обновления
   Check Slot: Проверить слот
+  Check its cable and power. Lane actions return once it answers.: "Проверьте кабель и питание. Действия с каналами вернутся, когда она ответит."
   Check slot failed: Ошибка проверки слота
   Check Slots: Проверить
   Check slots failed: Ошибка проверки слотов
@@ -1101,6 +1113,7 @@ translations:
   Checking...: Проверка...
   Checking…: Проверка…
   Choose a Different Spool: 'Выбрать другую катушку'
+  Choose a lane: 'Выберите канал'
   Choose a discovered printer: "Выберите найденный принтер"
   Choose 12-hour or 24-hour time display: Выберите 12-часовой или 24-часовой формат времени
   Choose Filament: Выбрать филамент
@@ -1314,6 +1327,7 @@ translations:
   Connection Request: 'Запрос на подключение'
   Connection Stability: Стабильность подключения
   Connection failed: Ошибка подключения
+  Connection failed (R2 + GitHub): 'Не удалось подключиться (R2 + GitHub)'
   Connection failed to {}:{}: Не удалось подключиться к {}:{}
   Connection failed. Check IP/port and try again.: Ошибка подключения. Проверьте IP/порт и попробуйте снова.
   Connection failed. Check credentials.: Ошибка подключения. Проверьте учётные данные.
@@ -1650,6 +1664,7 @@ translations:
   Do not turn the printer off until the update finishes.: 'Не выключайте принтер до завершения обновления.'
   Do what the message asks, then try again.: 'Выполните то, что требует сообщение, затем попробуйте снова.'
   Dock: Парковать
+  Dock checks and diagnostics: Проверка доков и диагностика
   Dock every toolhead first: 'Сначала поставьте все головки в доки'
   Dock position change too large: 'Слишком большое изменение положения дока'
   Dock position check failed for {}: 'Проверка положения дока не удалась: {}'
@@ -1657,6 +1672,7 @@ translations:
   Dock sensors disagree: Противоречие датчиков стыковки
   Dock tool: Состыковать инструмент
   Docking tool: Парковка инструмента
+  Docks, offsets and heater, step by step in INDX's dialogs: Доки, смещения и нагреватель, шаг за шагом в диалогах INDX
   Does clean filament come out of the nozzle?: "Из сопла выходит чистый филамент?"
   Don't Save: Не сохранять
   Don't ask again: Больше не спрашивать
@@ -2179,6 +2195,7 @@ translations:
   Filament stuck inside the CFS hub: Филамент застрял внутри хаба CFS
   Filament stuck on the nozzle: 'Филамент налип на сопло'
   Filament system found: 'Найдена система филамента'
+  Filament system not responding: "Система филамента не отвечает"
   Filament tracking & label printing: Учёт филамента и печать этикеток
   Filament tracking and inventory: Отслеживание и учёт филамента
   FilamentSensor: Датчик филамента
@@ -2316,6 +2333,7 @@ translations:
   No address from the network: Сеть не выдала адрес
   Getting ready...: 'Подготовка...'
   Getting worse as it climbs? Stop Tower and judge it.: Становится хуже по мере роста? Остановите башню и оцените.
+  GitHub response too large: 'Ответ GitHub слишком большой'
   Give each feature its own pin and check its spelling against the board's sample configuration, then restart Klipper.: Назначьте каждой функции свой пин и сверьте написание с примером конфигурации платы, затем перезапустите Klipper.
   Glass Effects: Эффекты стекла
   Global: Общий
@@ -2341,6 +2359,7 @@ translations:
   HEPA: 'HEPA'
   HEPA filter: 'HEPA-фильтр'
   HEPA filter interval: 'Интервал HEPA-фильтра'
+  HISTORY: ИСТОРИЯ
   HOST: Хост
   HOST ACCESS: 'ДОСТУП К ХОСТУ'
   HOT: 'ГОРЯЧО'
@@ -2583,7 +2602,10 @@ translations:
   IMPORT FROM USB: ИМПОРТ С USB
   INCOMPLETE: "НЕ ПОЛНОСТЬЮ"
   INDX dock positions are not calibrated: "Позиции доков INDX не откалиброваны"
+  INDX gathers its logs and settings for Bondtech support: INDX собирает свои журналы и настройки для поддержки Bondtech
   INDX macros not recognized: "Макросы INDX не распознаны"
+  INDX writes its state to the console: INDX выводит своё состояние в консоль
+  INDX's own guided setup: Пошаговая настройка INDX
   INPUTS: ВХОДЫ
   IP Address / Hostname: IP-адрес / Имя хоста
   IP address: 'IP-адрес'
@@ -2689,6 +2711,7 @@ translations:
   Invalid number: Неверный номер
   Invalid parameter: Неверный параметр
   Invalid port number: Неверный номер порта
+  Invalid printer address: Неверный адрес принтера
   'Invalid sheet template index: {} (have {})': 'Недопустимый индекс шаблона листа: {} (имеется {})'
   Invalid status response from printer: Недопустимый ответ статуса от принтера
   Invalid temperature: 'Неверная температура'
@@ -3052,6 +3075,7 @@ translations:
   MACHINE: МАШИНА
   MACRO DEVICES: МАКРО-УСТРОЙСТВА
   MAIN POWER BUTTON: ГЛАВНАЯ КНОПКА ПИТАНИЯ
+  MAINTENANCE: ОБСЛУЖИВАНИЕ
   MANUAL: ВРУЧНУЮ
   MB RAM: МБ ОЗУ
   MCU: MCU
@@ -3513,6 +3537,7 @@ translations:
   'Not enough free memory to listen to belts: {} MB free, {} MB needed.': 'Недостаточно свободной памяти, чтобы слушать ремни: свободно {} МБ, нужно {} МБ.'
   Not enough free space on the printer for this file. Free some in Settings > System > Storage.: 'На принтере недостаточно свободного места для этого файла. Освободите место в разделе Настройки > Система > Хранилище.'
   Not enough free space on the printer to unpack the firmware: 'Недостаточно свободного места на принтере для распаковки прошивки'
+  Not enough free space to download this video ({} needed): 'Недостаточно свободного места для загрузки этого видео (нужно {})'
   Not enough frequency data from the sweeps. Try again.: 'Недостаточно данных о частоте по результатам измерений. Попробуйте снова.'
   Not enough room for this widget. Rearrange or remove widgets to make space.: Недостаточно места для этого виджета. Измените раскладку или удалите виджеты, чтобы освободить место.
   Not enough room to put the widget back. It stays removed.: 'Недостаточно места, чтобы вернуть виджет. Он остаётся удалённым.'
@@ -4067,6 +4092,7 @@ translations:
   Printer not ready: Принтер не готов
   Printer power: "Мощность принтера"
   Printer ready: Принтер готов
+  Printer reconnected before the save finished: 'Принтер переподключился до завершения сохранения'
   Printer status unknown: 'Состояние принтера неизвестно'
   Printer type mismatch: Несоответствие типа принтера
   'Printer:': 'Принтер:'
@@ -4343,6 +4369,7 @@ translations:
   Replay Welcome Tour: Повторить приветственный тур
   Replenish ignores color: 'Пополнение игнорирует цвет'
   Replenishing filament...: Пополнение филамента...
+  Report INDX status: Сообщить состояние INDX
   Report saved to crash_report.txt: Отчёт сохранён в crash_report.txt
   Reprint: Повторить печать
   Reprint Last: Перепечатать последнюю
@@ -4499,6 +4526,7 @@ translations:
   : Выполните BLTOUCH_DEBUG COMMAND=reset и убедитесь, что щуп двигается свободно, а проводка исправна. Клонам может потребоваться pin_up_touch_mode_reports_triggered со значением False.
   Run Calibration Wizard: 'Запустить мастер калибровки'
   Run Dangerous Macro?: Запустить опасный макрос?
+  Run INDX setup: Запустить настройку INDX
   Run Macro: Запустить макрос
   Run Macro?: Запустить макрос?
   Run a Klipper macro when preheating this material: Запускать макрос Klipper при преднагреве этого материала
@@ -4572,6 +4600,7 @@ translations:
   Save Z-Offset: Сохранить Z-Offset
   Save Z-Offset Buttons: 'Кнопки сохранения Z-Offset'
   Save Z-Offset?: Сохранить Z-Offset?
+  Save a support bundle: Сохранить пакет для поддержки
   Save all: 'Сохранить все'
   Save and restart Klipper: Сохранить и перезапустить Klipper
   Save as {} mesh?: "Сохранить как сетку {}?"
@@ -4792,6 +4821,7 @@ translations:
   Settings Snapshot: Снимок настроек
   Settings reset to defaults. Restarting...: Настройки сброшены к значениям по умолчанию. Перезапуск...
   Settling belts: 'Приработка ремней'
+  Settling the belts: 'Обкатка ремней'
   Setup: 'Настройка'
   Setup Timelapse: Настроить таймлапс
   Several printers match - choose yours: Подходят несколько принтеров - выберите свой
@@ -4813,10 +4843,11 @@ translations:
   Show Sections: Показать разделы
   Show Touch Points: Показывать точки касания
   Show a confirmation dialog when tapping a macro: Показывать диалог подтверждения при нажатии на макрос
-  Show a shell on this machine under Tools. Anyone at the screen can then run commands on it.: 'Показывает в разделе «Инструменты» командную оболочку этой машины. Любой у экрана сможет выполнять на ней команды.'
+  Show a shell on this machine under Console. Anyone at the screen can then run commands on it.: 'Показывает в разделе «Консоль» командную оболочку этой машины. Любой у экрана сможет выполнять на ней команды.'
   Show and enter temperatures in Celsius or Fahrenheit: Показывать и вводить температуру в градусах Цельсия или Фаренгейта
   Show instead of dimming: Показывать вместо затемнения
   Show light controls for a light connected to this printer: 'Показывать управление подсветкой, подключённой к этому принтеру'
+  Show me: 'Показать'
   Show print speed and flow as mm/s and mm³/s instead of percent: "Показывать скорость и поток в мм/с и мм³/с вместо процентов"
   Show printer icon in navigation bar: Показывать значок принтера в панели навигации
   Show sliced colors: Показать цвета из слайсера
@@ -5157,7 +5188,6 @@ translations:
   THEME COLORS: ЦВЕТА ТЕМЫ
   THERMAL & AIR: 'ТЕПЛО И ВОЗДУХ'
   'TOGGLE: {}': 'ПЕРЕКЛЮЧИТЬ: {}'
-  TOOLS: ИНСТРУМЕНТЫ
   TPU: TPU
   Tab: 'Tab'
   Tag Parts: Отметить узлы
@@ -5652,6 +5682,8 @@ translations:
   The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?: В печатающей головке есть филамент, но ни один слот AMS не сообщает о его загрузке. Извлеките его вручную перед печатью. Всё равно начать?
   ? The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?
   : 'В печатающей головке есть филамент, но ни один слот AMS не сообщает о его загрузке. Принтер может отказаться загружать слот, пока она не будет очищена. Всё равно начать?'
+  ? The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off.
+  : 'Голова при необходимости паркуется в ноль, прогоняет ремни один круг и встаёт туда, где ремни измеряются. Моторы остаются включёнными, поэтому каждый ремень звучит на своём участке. Не трогайте принтер.'
   The toolhead is already loaded: Печатающая головка уже загружена
   The toolhead is not homed, so this would home into the print: 'Печатающая головка не запаркована, парковка ударит её о модель'
   The toolhead is not loaded: Печатающая головка не загружена
@@ -5832,6 +5864,8 @@ translations:
   This replaces this screen's home layout for this printer with the one on the printer's own screen.: "Раскладка главного экрана этого экрана для данного принтера будет заменена раскладкой с экрана самого принтера."
   This resume needs a newer version of HelixScreen.: Для этого продолжения нужна более новая версия HelixScreen.
   This screen: 'Этот экран'
+  This screen can't download videos over HTTPS: 'Этот экран не может загружать видео по HTTPS'
+  This screen can't download videos over HTTPS. Scan the code with your phone to watch the timelapse.: 'Этот экран не может загружать видео по HTTPS. Отсканируйте код телефоном, чтобы посмотреть таймлапс.'
   This screen can't play videos: 'Этот экран не может воспроизводить видео'
   This screen can't play videos. Scan the code with your phone to watch the timelapse.: 'Этот экран не может воспроизводить видео. Отсканируйте код телефоном, чтобы посмотреть таймлапс.'
   This sets the nozzle size in the printer config.: "Задаёт размер сопла в конфигурации принтера."
@@ -5878,7 +5912,9 @@ translations:
   'Thumbnail: ': 'Миниатюра: '
   Thumbnails: 'Миниатюры'
   Tighten belt A a little, then pluck A again: 'Слегка подтяните ремень A, затем снова щипните A'
+  Tighten belt A, then pluck A again: 'Подтяните ремень A, затем дёрните A ещё раз'
   Tighten belt B a little, then pluck B again: 'Слегка подтяните ремень B, затем снова щипните B'
+  Tighten belt B, then pluck B again: 'Подтяните ремень B, затем дёрните B ещё раз'
   Tighten {0} noticeably: "Заметно натянуть {0}"
   Tighten {0} one full turn: "Натянуть {0} на полный оборот"
   Tighten {0} {1}: 'Натянуть {0} на {1}'
@@ -5907,6 +5943,7 @@ translations:
   Tip Forming Failed: 'Не удалось сформировать кончик'
   Tip shaping configuration: 'Настройка формирования кончика'
   'Tip:': 'Совет:'
+  'Tip: name the belts with Which belt is which? first.': 'Совет: сначала назовите ремни в «Где какой ремень?».'
   Tips: 'Советы'
   Tips database format error: Ошибка формата базы данных советов
   Tips database not found: База данных советов не найдена
@@ -6730,6 +6767,7 @@ translations:
   '{:.1f} Hz left out: far from the other plucks': '{:.1f} Гц отброшено: далеко от остальных щипков'
   '{:.1f} to {:.1f} mm': "от {:.1f} до {:.1f} mm"
   '{:.2f} mm range': 'разброс {:.2f} мм'
+  '{} (out of range)': '{} (вне диапазона)'
   '{} ({})': '{} ({})'
   '{} Extruders': 'Экструдеров: {}'
   '{} Hardware Issues': 'Проблем с оборудованием: {}'

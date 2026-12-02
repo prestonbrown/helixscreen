@@ -854,24 +854,6 @@ std::vector<int> hub_groups_of_tool(const ams_draw::SystemToolLayout& layout, in
     return groups;
 }
 
-std::string upstream_lane_caption(const helix::AmsSystemInfo& info,
-                                  const helix::AmsBackend& backend, int slot) {
-    const auto upstream = helix::upstream_slot(backend, slot);
-    if (!upstream) {
-        return {};
-    }
-    for (size_t u = 0; u < info.units.size(); ++u) {
-        const helix::AmsUnit& unit = info.units[u];
-        if (*upstream >= unit.first_slot_global_index &&
-            *upstream < unit.first_slot_global_index + unit.slot_count) {
-            const int local = *upstream - unit.first_slot_global_index;
-            return unit_scoped_label(unit_display_name(unit, static_cast<int>(u)),
-                                     lane_number_text(local));
-        }
-    }
-    return {};
-}
-
 } // namespace helix::ui
 
 void helix::ui::draw_leader(lv_layer_t* layer, lv_point_t origin, const tray::PointF* pts, int n,

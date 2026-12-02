@@ -468,6 +468,23 @@ TEST_CASE("labels over a drawn unit: the fewest rows that give every label its r
     CHECK(ams_over_lane_label_rows(x, huge, fit, 4, 4, -40, 160) == 1);
 }
 
+TEST_CASE("labels over a drawn unit: neighbors that collide centered take separate rows",
+          "[ams][tray][stagger][over-lane]") {
+    using helix::ui::ams_over_lane_label_rows;
+    // Two multi-word labels over neighboring lanes 96 px apart, with room past both ends:
+    // at the label size a large column draws them, each is wider than its half of the way.
+    const float x[2] = {0, 96};
+    const int32_t scaled[2] = {150, 150};
+    CHECK(ams_over_lane_label_rows(x, scaled, scaled, 2, 6, -400, 500) == 2);
+    // Narrow enough to stand centered within its half: one row.
+    const int32_t narrow[2] = {88, 88};
+    CHECK(ams_over_lane_label_rows(x, narrow, narrow, 2, 6, -400, 500) == 1);
+    // A label that collides only with the row's end still slides along it.
+    const float lone[1] = {10};
+    const int32_t wide[1] = {60};
+    CHECK(ams_over_lane_label_rows(lone, wide, wide, 1, 6, 0, 200) == 1);
+}
+
 TEST_CASE("labels over a drawn unit: spans clear neighbours and the ticks rising past them",
           "[ams][tray][stagger][over-lane]") {
     using helix::ui::AmsLabelSpan;
@@ -586,6 +603,57 @@ TEST_CASE("lane badge: on the front face, inside the lane's bay", "[ams][tray][b
         const PointF p = lane_badge_origin(low, 100, 40, 16, 16, 2);
         CHECK(p.y == Approx(low.ft));
     }
+}
+
+TEST_CASE("lane badge: beside the drawn sensor block, clear of it and of the next lane's",
+          "[ams][tray][badge]") {
+    // A lane's sensor block and the next lane's (or the drawing's end) at a small screen's
+    // drawing, a mid one's and a large one's, with the badge each draws there.
+    struct Case {
+        float x1, y1, x2, y2; // the block
+        float right_limit;
+        float badge;
+        float gap;
+    };
+    const Case cases[] = {
+        {30, 60, 36, 64, 54, 16, 2},      // 480x272: pitch about 24
+        {70, 120, 81, 128, 117, 20, 2},   // 800x480
+        {120, 200, 141, 212, 218, 34, 4}, // 1280x800
+        {120, 200, 141, 212, 170, 34, 4}, // the last lane, near the drawing's end
+    };
+    for (const Case& c : cases) {
+        CAPTURE(c.x1, c.right_limit, c.badge);
+        const BadgeBesideMark b =
+            badge_beside_mark(c.x2, (c.y1 + c.y2) / 2, c.badge, c.badge, c.gap, c.right_limit);
+        // The drawn badge: scaled about its middle.
+        const float half = c.badge * b.scale / 2;
+        const float mid_x = b.origin.x + c.badge / 2, mid_y = b.origin.y + c.badge / 2;
+        const float left = mid_x - half, right = mid_x + half;
+        const float top = mid_y - half, bottom = mid_y + half;
+        // Never over the block, nor past the next lane's block or the drawing's end.
+        const bool overlaps = left < c.x2 && right > c.x1 && top < c.y2 && bottom > c.y1;
+        CHECK_FALSE(overlaps);
+        CHECK(right <= c.right_limit - c.gap + 0.01f);
+        // Close beside it, so it reads as that lane's, and level with it.
+        CHECK(left == Approx(c.x2 + c.gap));
+        CHECK(mid_y == Approx((c.y1 + c.y2) / 2));
+        CHECK(b.scale <= 1.0f);
+    }
+    // Room for the whole badge: it keeps its size.
+    CHECK(badge_beside_mark(141, 206, 34, 34, 4, 218).scale == Approx(1.0f));
+}
+
+TEST_CASE("lane badge: lanes too tight beside the block for the dot do not fit there",
+          "[ams][tray][badge]") {
+    // A 16 px badge whose dot is 8 px, with 6 px between the block and the next lane's.
+    const float dot = 8.0f / 16.0f;
+    CHECK_FALSE(badge_beside_mark(36, 62, 16, 16, 2, 46, dot, 8.0f).fits);
+    // No room at all: never a badge drawn at nothing.
+    CHECK_FALSE(badge_beside_mark(36, 62, 16, 16, 2, 38).fits);
+    // Room for the dot: it fits, at the dot's size.
+    const BadgeBesideMark roomy = badge_beside_mark(36, 62, 16, 16, 2, 50, dot, 8.0f);
+    CHECK(roomy.fits);
+    CHECK(roomy.scale * 16 == Approx(8.0f));
 }
 
 TEST_CASE("env pill: stands at the box's back-right corner", "[ams][tray][env_chip]") {

@@ -68,12 +68,13 @@ bool find_bridge_method(const char* name, const char* signature, BridgeMethod& o
 } // namespace
 
 std::pair<int, std::string> https_get(const std::string& url, const std::string& user_agent,
-                                      const std::string& accept, int timeout_sec) {
+                                      const std::string& accept, int timeout_sec,
+                                      size_t max_bytes) {
     BridgeMethod bridge;
     std::string error;
     if (!find_bridge_method(
             "httpsGet",
-            "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;I)Ljava/lang/String;", bridge,
+            "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;II)Ljava/lang/String;", bridge,
             error)) {
         return {0, error};
     }
@@ -97,7 +98,8 @@ std::pair<int, std::string> https_get(const std::string& url, const std::string&
     }
 
     auto j_result = static_cast<jstring>(env->CallStaticObjectMethod(
-        cls, method, j_url, j_ua, j_accept, static_cast<jint>(timeout_sec)));
+        cls, method, j_url, j_ua, j_accept, static_cast<jint>(timeout_sec),
+        static_cast<jint>(std::min<size_t>(max_bytes, INT32_MAX))));
 
     env->DeleteLocalRef(j_url);
     env->DeleteLocalRef(j_ua);

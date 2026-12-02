@@ -4,6 +4,8 @@
 
 #include "env_whole_number.h"
 
+#include <algorithm>
+
 namespace helix::ui {
 
 double saver_budget_share(int cores, bool efficiency_cores_only, bool printing) {
@@ -17,6 +19,19 @@ double saver_budget_share(int cores, bool efficiency_cores_only, bool printing) 
         return printing ? 0.125 : 0.50;
     }
     return printing ? 0.05 : 0.10;
+}
+
+int saver_fast_cores(int cores, bool mixed_cores, size_t fast_cpu_count) {
+    return mixed_cores ? static_cast<int>(fast_cpu_count) : cores;
+}
+
+SaverCpuPlan saver_cpu_plan(int cores, int fast_cores, bool efficiency_cores_only, bool printing,
+                            size_t saver_threads) {
+    if (fast_cores >= 4 && !efficiency_cores_only && !printing && saver_threads > 1) {
+        const size_t threads = std::min(saver_threads, kSaverMaxThreads);
+        return {threads, static_cast<double>(threads)};
+    }
+    return {1, saver_budget_share(cores, efficiency_cores_only, printing)};
 }
 
 GateDecision decide_saver_level(double share, double budget, size_t level, size_t level_count) {

@@ -23,9 +23,19 @@
 #include "remote_screen_settings_manager.h"
 #include "remote_screen_webcam.h"
 #include "screen_secrets.h"
+#include "web_setup_devices.h"
+#include "web_setup_files.h"
+#include "web_setup_history.h"
+#include "web_setup_labels.h"
 #include "web_setup_layout.h"
+#include "web_setup_leds.h"
+#include "web_setup_materials.h"
 #include "web_setup_pin.h"
+#include "web_setup_plugins.h"
 #include "web_setup_settings.h"
+#include "web_setup_sounds.h"
+#include "web_setup_themes.h"
+#include "web_setup_zoffset.h"
 
 #include <spdlog/spdlog.h>
 
@@ -157,6 +167,19 @@ void RemoteScreenService::init(RemoteScreenManager* screens) {
         if (web_settings_) {
             web_settings_->forget_revert();
         }
+        // Z offsets are the printer's own: neither a revert nor a save in flight carries over.
+        if (web_zoffset_) {
+            web_zoffset_->forget();
+        }
+        if (web_devices_) {
+            web_devices_->forget_revert();
+        }
+        if (web_leds_) {
+            web_leds_->forget_revert();
+        }
+        if (web_labels_) {
+            web_labels_->forget_revert();
+        }
         apply_server();
     });
     settings.set_forget_handler([this] {
@@ -167,8 +190,29 @@ void RemoteScreenService::init(RemoteScreenManager* screens) {
         if (web_settings_) {
             web_settings_->forget_revert();
         }
+        if (web_materials_) {
+            web_materials_->forget_revert();
+        }
+        if (web_themes_) {
+            web_themes_->forget_revert();
+        }
+        if (web_zoffset_) {
+            web_zoffset_->forget();
+        }
+        if (web_devices_) {
+            web_devices_->forget_revert();
+        }
+        if (web_leds_) {
+            web_leds_->forget_revert();
+        }
+        if (web_labels_) {
+            web_labels_->forget_revert();
+        }
         if (pin_gate_) {
             pin_gate_->forget();
+        }
+        if (web_files_) {
+            web_files_->forget();
         }
     });
     settings.set_remote_input_check(
@@ -253,14 +297,42 @@ void RemoteScreenService::apply_server() {
     hooks.apply_touch = [this](const TouchEvent& e) { return apply_touch(e); };
     hooks.pairing = pairing_;
     hooks.pair_code_shown = [this] { return pair_code_shown_.load(); };
-    hooks.web_setup = [this](SetupRoute route, const std::string& body, const std::string& token) {
-        return run_web_setup(route, body, token);
+    hooks.web_setup = [this](SetupRoute route, const std::string& body, const std::string& token,
+                             const std::string& query) {
+        return run_web_setup(route, body, token, query);
     };
     if (!web_setup_) {
         web_setup_ = make_web_setup();
     }
     if (!web_settings_) {
         web_settings_ = make_web_settings();
+    }
+    if (!web_materials_) {
+        web_materials_ = std::make_unique<web_setup::MaterialsEndpoint>();
+    }
+    if (!web_themes_) {
+        web_themes_ = std::make_unique<web_setup::ThemesEndpoint>(web_setup::app_themes_env());
+    }
+    if (!web_zoffset_) {
+        web_zoffset_ = std::make_unique<web_setup::ZOffsetEndpoint>(web_setup::app_zoffset_env());
+    }
+    if (!web_devices_) {
+        web_devices_ = std::make_unique<web_setup::DevicesEndpoint>(web_setup::app_devices_env());
+    }
+    if (!web_leds_) {
+        web_leds_ = std::make_unique<web_setup::LedsEndpoint>();
+    }
+    if (!web_labels_) {
+        web_labels_ = std::make_unique<web_setup::LabelsEndpoint>();
+    }
+    if (!web_files_) {
+        web_files_ = std::make_unique<web_setup::FilesEndpoint>(web_setup::app_files_env());
+    }
+    if (!web_sounds_) {
+        web_sounds_ = std::make_unique<web_setup::SoundsEndpoint>(web_setup::app_sounds_env());
+    }
+    if (!web_plugins_) {
+        web_plugins_ = std::make_unique<web_setup::PluginsEndpoint>(web_setup::app_plugins_env());
     }
     if (!pin_gate_) {
         pin_gate_ = std::make_unique<web_setup::PinGate>(web_setup::app_pin_env(pairing_));
@@ -327,8 +399,29 @@ void RemoteScreenService::stop_server() {
     if (web_settings_) {
         web_settings_->forget_revert();
     }
+    if (web_materials_) {
+        web_materials_->forget_revert();
+    }
+    if (web_themes_) {
+        web_themes_->forget_revert();
+    }
+    if (web_zoffset_) {
+        web_zoffset_->forget();
+    }
+    if (web_devices_) {
+        web_devices_->forget_revert();
+    }
+    if (web_leds_) {
+        web_leds_->forget_revert();
+    }
+    if (web_labels_) {
+        web_labels_->forget_revert();
+    }
     if (pin_gate_) {
         pin_gate_->forget();
+    }
+    if (web_files_) {
+        web_files_->forget();
     }
     RemoteScreenSettingsManager::instance().set_control_active(false);
     if (remote::RemotePointer::instance().pressed()) {
@@ -385,7 +478,8 @@ bool RemoteScreenService::apply_touch(const TouchEvent& e) {
 }
 
 SetupReply RemoteScreenService::answer_web_setup(SetupRoute route, const std::string& body,
-                                                 const std::string& pair_token) {
+                                                 const std::string& pair_token,
+                                                 const std::string& query) {
     if (!serving_.load() || !pin_gate_) {
         return {503, {}};
     }
@@ -399,8 +493,63 @@ SetupReply RemoteScreenService::answer_web_setup(SetupRoute route, const std::st
     const bool settings_route = route == SetupRoute::GetSettings ||
                                 route == SetupRoute::ApplySettings ||
                                 route == SetupRoute::RevertSettings;
+    if (route == SetupRoute::GetHistory) {
+        return web_setup::history_reply(web_setup::app_history_sources());
+    }
+    const bool files_route = route == SetupRoute::GetLog || route == SetupRoute::DownloadLog ||
+                             route == SetupRoute::StartBundle || route == SetupRoute::GetBundle ||
+                             route == SetupRoute::DownloadBundle;
+    if (files_route) {
+        return web_files_ ? web_files_->handle(route, body, query) : SetupReply{503, {}};
+    }
+    const bool plugins_route =
+        route == SetupRoute::GetPlugins || route == SetupRoute::EnablePlugin ||
+        route == SetupRoute::DisablePlugin || route == SetupRoute::SetPluginSetting ||
+        route == SetupRoute::GetPluginLog;
+    if (plugins_route) {
+        return web_plugins_ ? web_plugins_->handle(route, body, query) : SetupReply{503, {}};
+    }
+    const bool sounds_route = route == SetupRoute::GetSounds || route == SetupRoute::UploadSound ||
+                              route == SetupRoute::DownloadSound ||
+                              route == SetupRoute::DeleteSound;
+    if (sounds_route) {
+        return web_sounds_ ? web_sounds_->handle(route, body, query) : SetupReply{503, {}};
+    }
     if (settings_route && web_settings_) {
         return web_settings_->handle(route, body);
+    }
+    const bool materials_route = route == SetupRoute::GetMaterials ||
+                                 route == SetupRoute::ApplyMaterials ||
+                                 route == SetupRoute::RevertMaterials;
+    if (materials_route) {
+        return web_materials_ ? web_materials_->handle(route, body) : SetupReply{503, {}};
+    }
+    const bool themes_route = route == SetupRoute::GetThemes || route == SetupRoute::SaveTheme ||
+                              route == SetupRoute::RevertTheme;
+    if (themes_route) {
+        return web_themes_ ? web_themes_->handle(route, body) : SetupReply{503, {}};
+    }
+    const bool zoffset_route = route == SetupRoute::GetZOffset ||
+                               route == SetupRoute::ApplyZOffset ||
+                               route == SetupRoute::RevertZOffset;
+    if (zoffset_route) {
+        return web_zoffset_ ? web_zoffset_->handle(route, body) : SetupReply{503, {}};
+    }
+    const bool devices_route = route == SetupRoute::GetDevices ||
+                               route == SetupRoute::ApplyDevices ||
+                               route == SetupRoute::RevertDevices;
+    if (devices_route) {
+        return web_devices_ ? web_devices_->handle(route, body) : SetupReply{503, {}};
+    }
+    const bool leds_route = route == SetupRoute::GetLeds || route == SetupRoute::ApplyLeds ||
+                            route == SetupRoute::RevertLeds;
+    if (leds_route) {
+        return web_leds_ ? web_leds_->handle(route, body) : SetupReply{503, {}};
+    }
+    const bool labels_route = route == SetupRoute::GetLabels || route == SetupRoute::ApplyLabels ||
+                              route == SetupRoute::RevertLabels;
+    if (labels_route) {
+        return web_labels_ ? web_labels_->handle(route, body) : SetupReply{503, {}};
     }
     if (!settings_route && web_setup_) {
         return web_setup_->handle(route, body);
@@ -409,15 +558,17 @@ SetupReply RemoteScreenService::answer_web_setup(SetupRoute route, const std::st
 }
 
 SetupReply RemoteScreenService::run_web_setup(SetupRoute route, const std::string& body,
-                                              const std::string& pair_token) {
+                                              const std::string& pair_token,
+                                              const std::string& query) {
     // Shared with the queued work: a request this thread gives up on before the UI
     // thread reaches it is abandoned and never runs, so a 503 means nothing changed.
     auto handoff = std::make_shared<web_setup::RequestHandoff>();
-    ui::queue_update("remote_screen::web_setup", [handoff, route, body, pair_token] {
+    ui::queue_update("remote_screen::web_setup", [handoff, route, body, pair_token, query] {
         if (!handoff->begin()) {
             return;
         }
-        handoff->finish(RemoteScreenService::instance().answer_web_setup(route, body, pair_token));
+        handoff->finish(
+            RemoteScreenService::instance().answer_web_setup(route, body, pair_token, query));
     });
     // Waited in slices so stop_server(), which joins this thread from the UI thread,
     // is never held for the whole wait by a queue only the UI thread can drain. Work

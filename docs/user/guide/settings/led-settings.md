@@ -4,6 +4,8 @@ Go to **Settings > Devices** and tap **LED Settings** to open the LED configurat
 
 > **Tip:** Each **Light** button on the Home Panel controls one light of your choosing, or every light at once. Tap the gear icon on a Light button in Edit Mode to pick which one; see [Home Panel > LED Controls](../home-widgets-controls.md#led-controls). A Light button sized 2x1 or larger also has an arrow that opens full color, brightness, and effects for its light in the LEDs overlay; the separate **LED Controls** widget always opens straight to that overlay.
 
+
+> **From a computer:** with Screen Sharing on, the **LED Settings** card in [Web Setup](../web-setup/leds-and-labels.md) changes the same settings from a browser. New macro G-code typed there waits until someone taps **Save** on the printer's screen.
 ---
 
 ## Supported LED Types

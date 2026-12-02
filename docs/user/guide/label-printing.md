@@ -9,6 +9,8 @@ There are two ways to print labels:
 
 > Label printing is not available on the Adventurer 5M and 5M Pro builds or on the BigTreeTech K-Touch (ESP32) screen. The K-Touch hides the **Label Printer** row. On the Adventurer 5M builds the row and the spool menu's **Print Label** can still appear, but they do nothing.
 
+> **From a computer:** with Screen Sharing on, the **Label Printer** card in [Web Setup](web-setup/leds-and-labels.md#label-printer) changes the connection type, address, label size and preset from a browser. Choosing a USB or Bluetooth printer stays on the printer's screen.
+
 ---
 
 ## Supported Printers

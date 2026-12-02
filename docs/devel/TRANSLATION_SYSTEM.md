@@ -166,6 +166,14 @@ instead of in git. Weblate never touches the build: it commits translation chang
 a pull request, and that pull request runs the same Code Quality checks as any other, so the
 format-specifier, coverage, CJK font and locale-file gates still decide what lands.
 
+**Never press "Reset and reapply translations" or "Force synchronization" on this component.**
+Weblate's YAML format has no plural support, so it stores `''` for every plural key, a nested
+`one`/`few`/`many`/`other` mapping in a locale file, and keeps it read-only. A normal Weblate
+commit writes only the units translators edited, so the stored `''` never reaches git. Both of
+those buttons write every unit, read-only ones included, and replace each plural mapping with
+`''`. Pull request #2241 was exactly that. To clear a stuck repository, use plain **Reset**,
+which resets Weblate's copy to main and re-reads main's files.
+
 ### How our Weblate component is set up
 
 The project has two components: `helixscreen` (the 11 locale files) and `glossary` (a local
@@ -180,28 +188,28 @@ the `helixscreen` component, in the field names of Weblate's component REST API:
 `scripts/check_weblate_component.py --live` reads that public endpoint again and prints
 every setting that differs from `component`. Run it after changing anything in Weblate.
 
-The repository needs these settings. A "Live" cell that differs from "Needed" is a setting to
-change in Weblate's component settings (Manage, Settings); the snapshot was read before
-the first Weblate pull request.
+The repository needs these settings. The hosted component held every one of them on
+2026-12-01 (`--live` reports a difference as a setting to change in Weblate's component
+settings, Manage, Settings). The snapshot was read before the first Weblate pull request.
 
-| Setting (REST field) | Needed | Live 2026-11-28 | Why |
+| Setting (REST field) | Needed | Live 2026-12-01 | Why |
 |---|---|---|---|
 | Version control system (`vcs`) | `github-app` | same | Hosted Weblate's GitHub app pushes translation branches and opens pull requests through the app's installation token |
 | Branch (`branch`), Push branch (`push_branch`) | `main`, empty | same | Pull requests target `main` |
 | File format (`file_format`) | `yaml` ("YAML file"), not `ruby-yaml` | same | Ruby YAML expects the language code as the single root key; ours has `locale:` and `translations:` |
 | File mask (`filemask`) | `translations/*.yml` | same | |
 | Monolingual base file (`template`) | `translations/en.yml` | same | English keys are the source strings |
-| Edit base file (`edit_template`) | `false` | **`true`** | `en.yml` is written by `make translation-sync` from the code; an edit in Weblate would be overwritten |
+| Edit base file (`edit_template`) | `false` | same | `en.yml` is written by `make translation-sync` from the code; an edit in Weblate would be overwritten |
 | New base (`new_base`) | empty | same | |
-| Adding new translation (`new_lang`) | `none` (Disable adding new translations) | **`add`** | A language needs a plural rule, a Settings entry and font work in git first, see below; a language file Weblate adds on its own has none of that |
-| Language filter (`language_regex`) | `^(?!en-GB$)[^.]+$` | **`^[^.]+$`** | Regional variants stay in git, see below. The live filter lists `en-GB` as a translatable language |
-| File format parameters (`file_format_params`) | `yaml_indent` 2, `yaml_line_wrap` `65535` (no wrapping), `yaml_line_break` `unix` | **`yaml_line_wrap` `80`** | 65535 is the shape the committed files are in; at 80 the first Weblate commit folds every long value and `qc_translation_files` fails the pull request |
+| Adding new translation (`new_lang`) | `none` (Disable adding new translations) | same | A language needs a plural rule, a Settings entry and font work in git first, see below; a language file Weblate adds on its own has none of that |
+| Language filter (`language_regex`) | `^(?!en-GB$)[^.]+$` | same | Regional variants stay in git, see below. A variant the filter does not hide is offered to translators with every string untranslated |
+| File format parameters (`file_format_params`) | `yaml_indent` 2, `yaml_line_wrap` `65535` (no wrapping), `yaml_line_break` `unix` | same | 65535 is the shape the committed files are in; at 80 the first Weblate commit folds every long value and `qc_translation_files` fails the pull request |
 | Language code style (`language_code_style`) | empty (Weblate default) | same | The names `en-GB` and `zh` need no style; `zh.yml` maps to Chinese (Simplified) through Weblate's own alias |
-| Translation flags (`check_flags`) | the `placeholders:` flag below | **empty** | Weblate highlights printf and `{}` fields and warns when a translation drops one |
-| Add-ons (`addons`) | None of "Cleanup translation files" or "Remove blank strings"; optionally "Squash Git commits" by language (`weblate.git.squash`, `squash` = `language`) | none | Cleanup deletes every plural form (below); blank values are meaningful here |
+| Translation flags (`check_flags`) | the `placeholders:` flag below | same | Weblate highlights printf and `{}` fields and warns when a translation drops one |
+| Add-ons (`addons`) | None of "Cleanup translation files" or "Remove blank strings"; optionally "Squash Git commits" by language (`weblate.git.squash`, `squash` = `language`) | none (list is public and empty) | Cleanup deletes every plural form (below); blank values are meaningful here |
 
-Settings read live and left as they are: merge style `rebase`, pull requests created
-(`create_merge_request`), `push_on_commit` and `push_on_update` on, `commit_pending_age` 24,
+Also checked live: merge style `rebase` and pull requests created (`create_merge_request`).
+Read live and left as they are: `push_on_commit` and `push_on_update` on, `commit_pending_age` 24,
 commit messages in the `chore(l10n): ...` form, license `GPL-3.0-only`.
 
 The component's translation flag, so Weblate marks the format fields a translation must keep:
@@ -336,26 +344,24 @@ in the Code Quality workflow on every pull request to `main`. Whether Weblate's 
 serialization stays inside the shape gate was measured, not assumed: a one-value edit
 re-serialized through `canonical_text()` passes it and changes one line
 (`tests/python/test_check_weblate_component.py`). That holds at `yaml_line_wrap` 65535; see
-the table above for the live 80.
+the table above.
 
 ### Changing the component or the project
 
-Steps that remain with the maintainer, in the order the live read shows them open:
+Steps that remain with the maintainer, in order. `scripts/check_weblate_component.py --live`
+also fails on a cleanup add-on, a language the filter hides (`en-GB`) and a read-only string
+count that differs from `locale` plus the plural keys; run it after each step and expect
+only the checkmark.
 
-1. Bring the five settings marked in bold above in line (`edit_template`, `new_lang`,
-   `language_regex`, `yaml_line_wrap`, `check_flags`), then run
-   `scripts/check_weblate_component.py --live` and expect no output but the checkmarks.
-2. Remove `en-GB` from the project's languages if Weblate still lists it after the filter
-   changes (it is listed today, with every string untranslated).
-3. Set the `read-only` flag on the English units listed in "Unit IDs and read-only strings":
-   `locale` and each key from `scripts/check_translation_files.py --list-plural-keys`.
-   The unit flags are not readable without a login, so their state is not recorded here.
-   Redo this when a plural key is added.
-4. Upload the glossary TBX to the `glossary` component (see [Glossary](#glossary)); the
-   component's description links to `translations/GLOSSARY.md`.
-5. Put the project URL in the "On Weblate" paragraph of
-   [TRANSLATION_CONTRIBUTOR_GUIDE.md](TRANSLATION_CONTRIBUTOR_GUIDE.md#on-weblate) and the README.
-6. Merge the first Weblate pull request only after the packs commit above and a green Code
+1. Upload the glossary TBX to the `glossary` component (see [Glossary](#glossary)); it
+   holds no strings today. Its description links to `translations/GLOSSARY.md`.
+2. After a plural key is added, set the `read-only` flag on its English unit (`locale` and
+   each key from `scripts/check_translation_files.py --list-plural-keys` carry it today;
+   `--live` compares the counts, not which units).
+3. Put the project URL in the "On Weblate" paragraph of
+   [TRANSLATION_CONTRIBUTOR_GUIDE.md](TRANSLATION_CONTRIBUTOR_GUIDE.md#on-weblate) and the README
+   when the project is ready to announce.
+4. Merge the first Weblate pull request only after the packs commit above and a green Code
    Quality run.
 
 ## Build Pipeline

@@ -5083,6 +5083,7 @@
     },
     {
       "id": "qidi_plus_5",
+      "toolhead_style": "qidi",
       "name": "Qidi Plus 5",
       "manufacturer": "Qidi",
       "image": "qidi-plus-5.png",

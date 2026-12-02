@@ -354,7 +354,7 @@ static nlohmann::json serialize_mode_palette(const ModePalette& palette) {
     return result;
 }
 
-bool save_theme_to_file(const ThemeData& theme, const std::string& filepath) {
+nlohmann::json theme_to_json(const ThemeData& theme) {
     nlohmann::json json;
 
     json["name"] = theme.name;
@@ -374,6 +374,11 @@ bool save_theme_to_file(const ThemeData& theme, const std::string& filepath) {
     json["shadow_offset_y"] = theme.properties.shadow_offset_y;
     json["handle_style"] = theme.properties.handle_style;
     json["handle_color"] = theme.properties.handle_color;
+    return json;
+}
+
+bool save_theme_to_file(const ThemeData& theme, const std::string& filepath) {
+    const nlohmann::json json = theme_to_json(theme);
 
     // Ensure parent directory exists — writable config dir may not yet have
     // a themes/ subdir on a fresh HELIX_CONFIG_DIR baseline.
@@ -385,7 +390,8 @@ bool save_theme_to_file(const ThemeData& theme, const std::string& filepath) {
     }
 
     // Write with pretty formatting
-    if (!tio::write_file(filepath, helix::json_util::safe_dump(json, 2))) {
+    // Whole or not at all: a theme file cut short by a crash or a full disk is not a theme.
+    if (!tio::write_file_atomic(filepath, helix::json_util::safe_dump(json, 2))) {
         spdlog::error("[ThemeLoader] Failed to write {}", filepath);
         return false;
     }

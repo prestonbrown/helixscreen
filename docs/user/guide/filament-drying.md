@@ -45,13 +45,19 @@ When the screen is showing fewer boxes than the printer has, a **View all boxes*
 
 ## Reading a Box
 
-The title names the box, and the line under it gives its slot range.
+![The dryer page showing a unit's drawing and readouts on the left and the drying controls on the right](../../images/user/dryer-page.png)
+
+*The dryer page: the unit and its readouts on the left, the drying controls on the right.*
+
+The unit's drawing stands on the left, or its logo where HelixScreen has no drawing for it, with the readings under it. The controls are on the right. The title reads "*Unit* Dryer", or "*Unit* Humidity" for a unit that can only measure and has no heater. The line under the title gives the box's slot range.
 
 - **Temperature** is always shown.
 - **Humidity** is shown only where that box has its own humidity sensor. A box without one reads `--`, and the **Material Comfort** strip is hidden rather than guessed at. That is deliberate: with no humidity reading, a comfort verdict would be a made-up all-clear.
 - **While a cycle runs**, the temperature reads current then target, a countdown gives the time left, and a progress bar fills. On a box whose firmware says what the cycle is doing (OpenAMS does), the status line reads "Heating to 55°C: 3:25 left" while the box climbs to its target and "Drying: 3:25 left" once it is holding.
 
 The same rule reaches the status column in the box list: a box with a heater but no humidity sensor reads `--` there instead of a status word, and a box with no heater at all reads **passive**.
+
+While a cycle runs, a soft halo behind the unit's drawing breathes. It is warm and brighter while the box climbs to its target, and muted and dimmer once the box is holding. With **Animations** turned off in Settings, the halo is drawn once and holds still. A unit shown by its logo has no halo.
 
 A box with no heater says so on its own screen, and points you at a sealed dry box with desiccant instead.
 
@@ -61,17 +67,26 @@ The reverse case also shows up: a heated box with no sensor of its own still get
 
 The controls are on the right of the box's screen:
 
-1. **Pick a preset** from the dropdown. Each entry names a material with its temperature and time, like "PLA 55°C/4h", and fills in both fields below.
+1. **Pick a preset** from the dropdown. Each entry names a material with its temperature and time, like "PLA · 55°C · 4h", and fills in both fields below.
 2. **Or set the values yourself.** Tap the temperature field or the hours field to bring up a keypad.
 3. Tap **Start Drying**.
 
-While a cycle runs, that same button reads **Stop Drying**, and it is also the cancel - there is no separate cancel button. Stopping is safe at any point: the heater goes off and the remaining time is discarded. There is no fan control.
+While a cycle runs, the Start button reads **Stop Drying**, and it is also the cancel - there is no separate cancel button. Stopping is safe at any point: the heater goes off and the remaining time is discarded. There is no fan control.
+
+### Changing a Running Cycle
+
+The temperature and time fields stay editable while a cycle runs, and the time field is labeled with the hours left. Change a value, or pick another preset, and an **Apply** button appears beside **Stop Drying**. Tap it to send the change:
+
+- Where your dryer can change a running cycle, the cycle is adjusted in place and a notice reads "Drying updated".
+- Where it can't, HelixScreen asks "Restart drying?" and names the temperature and time it would use. Tap **Restart** to stop the cycle and start a new one with those values, or cancel to leave the cycle running. If you changed only the temperature, the new cycle runs for the time that was left, not the whole session again.
 
 Three things about the fields are worth knowing:
 
-- **The duration field is in hours.** A preset called "4h" puts `4` in the field. The field takes halves and quarters, so `4.5` is four and a half hours and `0.25` is fifteen minutes. The keypad shows two decimal places at most. Your printer still receives the time in minutes.
+- **The duration field is in hours.** A preset ending in "4h" puts `4` in the field. The field takes halves and quarters, so `4.5` is four and a half hours and `0.25` is fifteen minutes. The keypad shows two decimal places at most. Your printer still receives the time in minutes.
 - **The temperature range is that box's range**, and it is printed in the field's own label - "Temp °C (35-65)". The keypad won't accept anything outside it. A preset whose usual temperature sits above the ceiling is shown and sent clamped, so a 70 °C preset on a 65 °C box reads 65 °C, and 65 °C is what runs.
 - **Your last values come back.** HelixScreen remembers the temperature and duration you last started a dry with, per printer, and fills them in the next time you open a box.
+
+**Target RH (Happy Hare 4).** A Happy Hare 4 unit with a heater adds a **Target RH** field beside the temperature and time: the relative humidity Happy Hare aims to dry the box down to, sent with the cycle when you tap **Start Drying**. Tap it to type a percentage on the keypad, up to 99%. Left empty, it sends no target of its own, and the field shows in gray the default your Happy Hare configuration sets (`heater_default_dry_humidity`), so you can see what the unit will use. Entering 0 empties it again. Other dryers have no humidity target, and the field is not shown.
 
 Left alone, HelixScreen picks the preset that suits the filament in that box - the most conservative one, meaning the lowest drying temperature among the materials loaded there, so a mixed box isn't dried at the temperature its most tolerant spool would take. Type a value yourself and that stops for the rest of the visit; pick a preset by hand and it starts again.
 
@@ -83,9 +98,9 @@ On a Happy Hare 4 unit that has its own heater on every lane (an EMU-style build
 - **Rotate** appears when the unit has an eSpooler. Turn it on and the selected spools are turned while they dry. Happy Hare only rotates a spool whose filament end has been pulled back out of the gate and fixed to the spool, and it warns in the console about any lane that isn't.
 - **Stop Drying with some chips cleared** stops only the selected lanes, and the notice names them ("Stopped drying Gate 2, Gate 3"); the others keep drying. With every chip selected it stops the whole cycle.
 
-To make room for the chips, the Material Comfort list wraps into two columns while they show, and on the smallest screens (480x272) it is hidden; the humidity reading above it stays.
+To make room for the chips, the Material Comfort strip is hidden on the smallest screens (480x272); the humidity reading stays.
 
-Happy Hare runs one drying cycle per unit, so pick your lanes before you tap **Start Drying**. A lane can't be added to a cycle that is already running: stop it and start again with the new selection. On these units the button and the time left follow the unit's cycle, so a lane that isn't drying still shows **Stop Drying** while its neighbors are.
+Happy Hare runs one drying cycle per unit, so pick your lanes before you tap **Start Drying**. A lane can't be added to a cycle that is already running: stop it and start again with the new selection. Apply changes the temperature and time of the running cycle, not which lanes are in it. On these units the button and the time left follow the unit's cycle, so a lane that isn't drying still shows **Stop Drying** while its neighbors are.
 
 Each lane's part in the cycle shows on its spool on the **Filament** panel, as a small badge on the spool face:
 
@@ -100,7 +115,7 @@ A lane that isn't part of a cycle has no badge. Shared-heater units, Happy Hare 
 
 ## Material Comfort
 
-Where a box has a humidity sensor, a **Material Comfort** strip sits below the readouts. It lists the materials loaded in that box, each with a verdict - **OK**, **Marginal** or **Too humid** - and the humidity ceiling that material is judged against, written as "PLA: OK (< 50%)". Materials differ enormously in what they tolerate: nylon and the high-temperature engineering plastics want a far drier box than PLA does, so the same reading can be comfortable for one spool and too wet for the one beside it. If none of the box's slots report a material, the strip falls back to the materials on your [temperature presets](temperature.md#reassigning-a-presets-filament-type).
+Where a box has a humidity sensor, a **Material Comfort** strip sits under the controls, a heading over two columns. It lists the materials loaded in that box, each with a verdict - **OK**, **Marginal** or **Too humid** - and the humidity ceiling that material is judged against, written as "PLA: OK (< 50%)". Materials differ enormously in what they tolerate: nylon and the high-temperature engineering plastics want a far drier box than PLA does, so the same reading can be comfortable for one spool and too wet for the one beside it. If none of the box's slots report a material, the strip falls back to the materials on your [temperature presets](temperature.md#reassigning-a-presets-filament-type).
 
 The one-word status in the box list is a second, more general scale, applied to the box rather than to any material in it. So a box can read **OK** in the list while a demanding material reads **Marginal** in the strip. For what you actually have loaded, the strip is the one to go by.
 

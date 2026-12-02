@@ -48,8 +48,9 @@ Runs on the printer's built-in 4.3" screen, with the four-color **IFS (Intellige
 **What works:**
 - **4-slot IFS**: load, unload and select filament per slot, with color and material for each slot and a filament-presence sensor on each port
 - **Filament Mapping** for multi-color prints (tools T0 to T15 onto the four ports), correct even with slot renumbering turned on. Mapping writes the printer's own tool map, so what HelixScreen shows is what the printer does
-- **External-spool bypass** for feeding a spool directly: it turns on runout protection at the toolhead sensor and offers the spool to OrcaSlicer as an extra lane
+- **External-spool bypass** for feeding a spool directly: it turns on runout protection at the toolhead sensor and offers the spool to OrcaSlicer as an extra lane. Bypass is refused while filament is at the toolhead, and turning it on from the screen unloads the toolhead first. A lane whose spool tail has left the port sensor but still sits in the toolhead stays loaded
 - **[Spoolman](filament-tracking.md)** spools assigned to slots
+- **IFS offline handling**: while Z-Mod reports the IFS unavailable, the unit shows as disconnected, the lanes read unknown, and load, unload and the other lane actions are refused until the IFS answers again
 - **Infinite Spool** reporting: when a slot runs out, the IFS switches to another slot loaded with the same filament type and color, if there is one. HelixScreen says so on the runout screen and in the filament system panel
 - **Firmware-managed Z-offset**: ZMOD stores the offset, so there is no Save step. HelixScreen shows the stored value while idle and adjusts from it. See [Printing: Z-Offset](printing.md#z-offset--baby-steps)
 
@@ -172,7 +173,7 @@ A true four-toolhead changer, running on the U1's built-in 3.5" screen. Each hea
 
 > **Good to know:** the U1's 480x320 screen is one of the smallest resolutions HelixScreen supports, and a few screens are known to be tight there. Cameras work normally. Writing filament data back to RFID tags works only on PAXX firmware.
 
-> **ACE Pro units on a U1 (multiACE):** a modded U1 can feed its four toolheads from ACE Pro units. HelixScreen still drives it as a U1, with four toolheads and everything above, rather than as an ACE, because the ACE units' slot data cannot be read in that setup.
+> **ACE Pro units on a U1 (multiACE):** a modded U1 can feed its four toolheads from ACE units. HelixScreen reads the units' bays. The U1's heads show as toolheads, each loaded head names the bay feeding it, and a unit with no name of its own reads **MMU 1**, **MMU 2** and so on. See [ACE units through multiACE](filament-tool-changers.md#ace-units-through-multiace).
 
 **Remote screen in Mainsail and Fluidd (PAXX only):** on PAXX Extended Firmware, the U1's built-in "gui" webcam shows the live HelixScreen screen, and you can tap it to control the printer remotely, the same as touching the panel.
 
@@ -223,7 +224,7 @@ These filament systems are not tied to one printer model. HelixScreen detects th
 - **OpenAMS** on its own (klipper_openams without AFC, with its UI API installed)
 - **klipper-toolchanger** (multi-toolhead machines)
 - **MedusaHC** (hotend changer, often on a Duender), detected from its controller and dock sensors, with or without klipper-toolchanger
-- **Bondtech INDX** (one Smart Head with up to ten passive tools in a dock)
+- **Bondtech INDX** (one Smart Head with passive tools in a dock; HelixScreen shows up to 12), with either the INDX Suite or INDX Macros: see [Bondtech INDX](filament-tool-changers.md#bondtech-indx)
 - **Anycubic ACE Pro** through the ValgACE, BunnyACE, DuckACE or ACEPRO driver
 
 Details on each are in [Filament Management](filament.md#ams--multi-material-systems).

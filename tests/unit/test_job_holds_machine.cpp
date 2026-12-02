@@ -368,7 +368,10 @@ constexpr GuardedFile kGuardedFiles[] = {
     {"ui_xml/components/panel_widget_z_offset.xml", 2},
     {"ui_xml/calibration_pa_panel.xml", 3},
     {"ui_xml/input_shaper_panel.xml", 1},
-    {"ui_xml/panel_belt_tension.xml", 1},
+    {"ui_xml/panel_belt_tension.xml", 2},
+    // Pluck A / Pluck B settle the belts (home, a lap, park) before plucking again;
+    // Show me buzzes a belt's motor.
+    {"ui_xml/components/belt_pluck_view.xml", 3},
     {"ui_xml/components/bed_mesh_intro_footer.xml", 1},
     {"ui_xml/controls_panel.xml", 18},
     {"ui_xml/components/quick_action_slot.xml", 1},
@@ -411,8 +414,6 @@ constexpr GuardedFile kGuardedFiles[] = {
 /// in one of these is a stale classification, not a bonus.
 constexpr const char* kNoMachineControlFiles[] = {
     "ui_xml/abort_progress_modal.xml",
-    // The pluck mode listens; the user plucks. Nothing in it commands the printer.
-    "ui_xml/components/belt_pluck_view.xml",
     "ui_xml/about_settings_overlay.xml",
     "ui_xml/advanced_panel.xml",
     "ui_xml/ams_clear_lane_modal.xml",

@@ -459,10 +459,11 @@ resolve_update_channel() {
     log_info "Update channel: ${R2_CHANNEL} (read from ${settings})"
 }
 
-# The channel this run installs onto, when nothing else has decided it: a
-# prerelease version (any '-' suffix, the same test scripts/release-channel.sh
-# applies to tags) on a fresh install or one with no settings.json is a beta
-# install, and the channel written into moonraker.conf must follow it. A beta
+# The channel this run installs onto, when nothing else has decided it: on a
+# fresh install or one with no settings.json, an alpha (vX.Y.Z-alpha.N, which
+# only the dev channel publishes) is a dev install and any other prerelease
+# version (a '-' suffix) a beta install, and the channel written into
+# moonraker.conf must follow it. A beta
 # or dev R2_CHANNEL from the environment is the operator naming it outright.
 # _R2_CHANNEL_TO_SEED tells seed_update_channel to persist it for the app,
 # which never replaces a channel settings.json already names.
@@ -476,6 +477,11 @@ match_channel_to_version() {
     fi
     [ "${_R2_CHANNEL_FROM_SETTINGS:-}" = "yes" ] && return 0
     case "$1" in
+        *-alpha*)
+            R2_CHANNEL=dev
+            _R2_CHANNEL_TO_SEED=yes
+            log_info "Update channel: dev (${1} is an alpha)"
+            ;;
         *-*)
             R2_CHANNEL=beta
             _R2_CHANNEL_TO_SEED=yes
@@ -2534,14 +2540,27 @@ extract_release() {
     # restore the *old* shipped versions on top of the new ones — users would
     # be stuck on stale printer_database.json / themes / presets forever.
     # User-state files (settings.json, telemetry_*.json, custom_images/,
-    # printer_database.d/, themes/<user-themes>.json) are untouched.
+    # printer_database.d/, themes/<user-themes>.json, sounds/<user-themes>.json)
+    # are untouched.
     if [ -n "${INSTALL_BACKUP:-}" ] && [ -d "${INSTALL_BACKUP}/config" ]; then
         for _legacy_seed in printer_database.json printing_tips.json default_layout.json helix_macros.cfg; do
             $(file_sudo "${INSTALL_BACKUP}/config") rm -f "${INSTALL_BACKUP}/config/${_legacy_seed}" 2>/dev/null || true
         done
-        for _legacy_seed_dir in presets print_start_profiles sounds platform; do
+        for _legacy_seed_dir in presets print_start_profiles platform; do
             $(file_sudo "${INSTALL_BACKUP}/config") rm -rf "${INSTALL_BACKUP}/config/${_legacy_seed_dir}" 2>/dev/null || true
         done
+        # config/sounds/ holds the user's own sound themes (uploaded from Web Setup or
+        # dropped in by hand). Releases before the assets/config split shipped their
+        # themes there too, exactly these five; only an install of that layout (no
+        # assets/config/sounds) can hold such copies, and only those names go. A
+        # newer install's config/sounds is the user's alone, whatever a release
+        # later ships under the same name.
+        if [ -d "${INSTALL_BACKUP}/config/sounds" ] && [ ! -d "${INSTALL_BACKUP}/assets/config/sounds" ]; then
+            for _legacy_sound in crocketts_theme default miami_vice minimal retro; do
+                $(file_sudo "${INSTALL_BACKUP}/config/sounds") rm -f \
+                    "${INSTALL_BACKUP}/config/sounds/${_legacy_sound}.json" 2>/dev/null || true
+            done
+        fi
         # themes/defaults moved out of themes/; keep user themes (sibling files).
         $(file_sudo "${INSTALL_BACKUP}/config/themes") rm -rf "${INSTALL_BACKUP}/config/themes/defaults" 2>/dev/null || true
         # Transient crash/watchdog state must never be restored. A fresh install

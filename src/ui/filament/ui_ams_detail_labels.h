@@ -58,6 +58,17 @@ void note_drawn_spool_size(int32_t size);
 /// in @p layout across @p slot_area, to reserve their height.
 int over_lane_label_rows(const helix::ui::WidgetRef slot_widgets[], int count,
                          const AmsSlotLayout& layout, lv_obj_t* slot_area);
+/// The face the labels over a unit in @p view's column take, at the view scale's label size;
+/// the theme's small text where @p view stands in no unit view's column.
+const lv_font_t* leader_label_font(lv_obj_t* view);
+/// A lane number badge over a unit's drawing, sized by the view scale: its height (and least
+/// width) and the face of its number. A zero height where @p view stands in no unit view's
+/// column: the theme's badge applies.
+struct LaneBadgeLook {
+    int32_t d = 0;
+    const lv_font_t* font = nullptr;
+};
+LaneBadgeLook lane_badge_look(lv_obj_t* view);
 /// How far below where a lane's tube leaves a drawn unit's bottom edge its sensor band stands.
 int32_t art_lane_band_drop();
 /// Marks each lane of the unit view's art as its slot shows it.

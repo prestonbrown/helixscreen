@@ -216,6 +216,10 @@ struct AnimState {
     uint32_t run_start_tick = 0;
     float run_fill_end = -1.0f;
     helix::FilamentMotion manual_motion = helix::FilamentMotion::Idle;
+    // A lane the unit moves filament along on its own (set_lane_motion), and which way: its
+    // own run to the hub streams while no operation does. -1: none.
+    int lane_motion_slot = -1;
+    bool lane_motion_back = false;
     int32_t flow_offset = 0; // 0 → flow_span, cycles continuously
     int32_t flow_span = 1;   // chevron spacing the running cycle covers
 
@@ -300,6 +304,10 @@ struct PathCache {
     pg::FilamentPath work_path = {};
     bool work_shown[pg::FilamentPath::kMaxSegs] = {};
     lv_color_t work_color = {};
+    // The moving lane's run to the hub inlet (set_lane_motion), and its shown segments.
+    pg::FilamentPath motion_path = {};
+    bool motion_shown[pg::FilamentPath::kMaxSegs] = {};
+    lv_color_t motion_color = {};
     // The run the operation's tip moves along (fpath::tip_run()), on the route that flows.
     pg::FilamentPath tip_path = {};
     float tip_fill_end = 0.0f;
@@ -731,18 +739,21 @@ void draw_heat_glow(lv_layer_t* layer, int32_t cx, int32_t cy, int32_t radius, l
 /// Chevron size for this widget's tube gauge.
 pg::ChevronSize flow_chevron_size(const FilamentPathData& data);
 
-/// Whether the flow chevrons show: a load/unload or a manual move is running.
+/// Whether the operation's stream runs: a load/unload or a manual move.
+bool stream_flows(const FilamentPathData& data);
+
+/// Whether any flow chevrons show: the operation's stream, or a lane the unit moves on its own.
 bool flow_visible(const FilamentPathData& data);
 
 /// Whether the chevrons travel back toward the spool: a manual retract while
 /// one runs, otherwise an unload.
 bool flow_reversed(const FilamentPathData& data);
 
-/// Flow chevrons along a path in the color of the filament they ride on,
-/// none over a segment @p seg_shown marks hidden (null: all shown) or
-/// touching one of the @p n_avoid boxes.
+/// Flow chevrons along a path in the color of the filament they ride on, travelling back toward
+/// the spool where @p reversed, none over a segment @p seg_shown marks hidden (null: all shown)
+/// or touching one of the @p n_avoid boxes.
 void draw_flow(lv_layer_t* layer, const FilamentPathData& data, const pg::FilamentPath& path,
-               lv_color_t filament, const bool* seg_shown = nullptr,
+               lv_color_t filament, bool reversed, const bool* seg_shown = nullptr,
                const pg::PathBox* avoid = nullptr, int n_avoid = 0);
 
 /// Y of the nozzle tip for the configured toolhead style (heat glow anchor).
@@ -784,6 +795,9 @@ void stop_flow_animation(lv_obj_t* obj, FilamentPathData* data);
 /// Show (or end) the flow for a manual Extrude / Retract. With animations off
 /// the chevrons stand still in the travel direction.
 void set_manual_motion(lv_obj_t* obj, FilamentPathData* data, helix::FilamentMotion motion);
+/// Show (or end) the stream along lane @p slot the unit moves filament along on its own,
+/// back toward the unit where @p back. -1: none.
+void set_lane_motion(lv_obj_t* obj, FilamentPathData* data, int slot, bool back);
 /// Record the system's filament operation. Ending it stops a stream that is no
 /// longer riding a segment slide.
 void set_operation(lv_obj_t* obj, FilamentPathData* data, helix::AmsAction action);

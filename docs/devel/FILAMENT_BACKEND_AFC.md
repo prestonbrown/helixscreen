@@ -140,6 +140,23 @@ Status values observed in production and their mapping to `SlotStatus`:
 
 **Critical**: AFC's `"Loaded"` status means hub-loaded, NOT toolhead-loaded. The `tool_loaded` boolean is the authoritative indicator of toolhead presence. Only `tool_loaded: true` or `status: "Tooled"` maps to `SlotStatus::LOADED`. The `"Loaded"` status string alone (with `tool_loaded: false`) maps to `AVAILABLE`.
 
+### Lane motion outside a load
+
+`SlotInfo::motion` is a lane whose filament the unit moves on its own, outside a full load or
+unload. `afc::lane_drive()` reads it from the lane and `lane_motion_for()` (ams_types.h) drops
+it on a lane that holds no filament:
+
+| Signal | Units | Drive |
+|--------|-------|-------|
+| status `HUB Loading` | lane-motor units (`AFC_stepper` lanes: Box Turtle and the like) | toward the hub |
+| status `Ejecting` (`LANE_UNLOAD`) | all | back toward the unit |
+| `prep` rising while `load` stays false, under 20 s (`kPrepStagingWindow`), status not `Error` | lane-motor units | toward the hub: AFC's prep callback stages the spool to the hub inlet (`prep_load`) and publishes no status while it does |
+| `ace_action` on the lane's slot (below) | ACE | either way |
+
+The `prep` inference is the only signal a Box Turtle gives for auto-prep; a one-shot timer
+re-reads the lanes when the window closes, so a spool that never reaches the load sensor stops
+moving there.
+
 ### Other AFC Lane Fields
 
 Fields present in production `AFC_lane` data but not in `AFC_stepper`:
@@ -472,9 +489,12 @@ the decorative cut/brush lines.
 | Shape | Phase | Source |
 |-------|-------|--------|
 | `Loading laneN` | `feed` | AFC.py `TOOL_LOAD` |
-| `Unloading laneN` | `unload` | AFC.py `TOOL_UNLOAD` |
+| `Unloading laneN` | `form_tip` when AFC.cfg forms tips, else `unload` | AFC.py `TOOL_UNLOAD` |
+| `AFC-TIP-FORM: <step>` | `form_tip` | AFC_form_tip.py, every step including the cooldown wait |
+| `AFC-TIP-FORM: Done` | `unload` | tip forming over; TOOL_UNLOAD retracts next |
 | `laneN is now loaded in toolhead t:N` | `load` | load complete (`t:N` absent on pre-toolchanger builds) |
 | `Lane laneN unload done t:N` | `unload` | unload complete |
+| `Setting extruder temperature to N and waiting for extruder to reach temperature` | `heat` | AFC.py `_check_extruder_temp()`, a cold nozzle. The form without the wait (a lowered target) has no phase |
 | `Tool Change - laneN -> laneN`, `Tool Change - None -> laneN` | *(none)* | toolchange banner — no phase in the template |
 | `Total change time: t:N` | *(none)* | toolchange end — no phase in the template |
 | `laneN already loaded` | *(none)* | CHANGE_TOOL no-op (#1183). Must **not** read as a completed load |
@@ -487,6 +507,22 @@ deprecation notice — and `File opened: <name>.gcode Size: N`, where the filena
 So each shape is pinned on fixed words in fixed positions plus a token count: `Loading laneN` matches
 only as exactly two whitespace-separated tokens, and the load-complete line needs all five of
 `is now loaded in toolhead` in sequence.
+
+**The unload names the lane before the tip.** `TOOL_UNLOAD` prints `Unloading laneN`, heats if
+needed, forms the tip or cuts, then retracts to the unit, and the retract narrates nothing until
+`Lane laneN unload done`. With `form_tip` on, the lane line lights Form tip and the tip former's
+`Done` moves the bar to the retract. A cut has no end line at the default verbosity, so with a
+cutter the lane line still lights the retract.
+
+**The lane is named before the heat wait.** `TOOL_LOAD` and `TOOL_UNLOAD` print `Loading laneN` /
+`Unloading laneN` first and only then heat, so on a cold nozzle the bar would sit on Feed (or Unload)
+for the whole wait. The heat line puts it back on Heat, and `AmsState::apply_narration_phase_id()`
+holds it there until the active extruder is within `kPreheatMarginC` of the named temperature, then returns it
+to the phase the wait interrupted. Any phase narrated during the wait ends the hold. A hot nozzle
+prints no heat line, so the lane's phase stands. The hold waits for the temperature the line names,
+read from the **active** extruder: a tool changer heating the tool it is about to pick up heats an
+extruder that is not active yet, and the hold does not track it. A dropped connection, a Klipper that
+is not ready and a backend change all end the hold without resuming anything.
 
 > **Residual exposure.** `Loading <one-word>` is the weakest shape — a user macro doing
 > `M118 Loading mesh` during an active toolchange would advance the bar one step. Tightening it
@@ -655,6 +691,10 @@ begins. A needle is still only as useful as the template it feeds:
 | `LOAD_SWAP` (toolchange) | `heat`, `cut` (opt), `unload`, `feed`, `poop` (opt), `brush` (opt), `kick` (opt), `load` |
 | `LOAD_FRESH` | `heat`, `feed`, `poop` (opt), `brush` (opt), `kick` (opt), `load` |
 | `UNLOAD` | `heat`, `cut` (opt), `unload` |
+
+`poop`, `brush` and `kick` follow AFC.cfg's `[AFC]` `poop`, `wipe` and `kick` flags (AFC runs each macro only
+when its flag is on), the way the tip step follows `tool_cut`/`form_tip`: a flag that is off drops its
+step, a key AFC.cfg omits counts as off (AFC's default), and until AFC.cfg has loaded the steps show.
 
 There is no `park` and no `clean` distinct from `brush` — AFC has exactly one purge macro and one
 wipe macro, so adding either needle without first adding the phase would be dead code.
@@ -986,6 +1026,7 @@ the usual `lanes` / `extruders` / `hubs` / `buffers`:
 | `ace_dryer_duration` / `ace_dryer_remain` | Cycle length and time left as the firmware states them: time left in seconds, length in minutes on the ACE Pro and seconds on the ACE 2 Pro (`src/printer/ace_slot_parse.cpp#dryer_duration_minutes`) | `DryerInfo::duration_min` / `remaining_min` |
 | `ace_temp` | The box's temperature | `AmsUnit::environment` and `DryerInfo::current_temp_c` |
 | `ace_humidity` | Relative humidity (the ACE 2 always; the ACE Pro when its status carries it) | `AmsUnit::environment` |
+| `ace_status` / `ace_action` | `busy` while the ACE moves filament, and what it does: `feeding(slot N)`, `preloading`, `rollback(slot N)`, `unwinding` (AFC_ACE.py `_derive_action`) | `SlotInfo::motion` of the lane drawing from slot N, through `afc::lane_drive` and `lane_motion_for`: feeding or preloading a lane that holds filament moves it toward the hub, rollback or unwinding moves it back; a lane whose status is `Ejecting` moves back whatever the ACE does. The firmware's periodic rewind of an empty slot moves no lane. A lane `Ejecting` while AFC is busy is also the operation's working lane |
 
 `afc::parse_unit_object` reads them into `afc::AceUnitDelta`, and
 `AmsBackendAfc::apply_ace_unit` keeps them per unit across deltas and reorganizes. The

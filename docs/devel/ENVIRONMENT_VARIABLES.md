@@ -684,6 +684,22 @@ HELIX_SCREENSAVER_LEVEL=1 HELIX_SCREENSAVER_NOW=pipes ./build/bin/helix-screen -
 
 Requires a build with screensavers (`HELIX_ENABLE_SCREENSAVER` non-zero).
 
+### `HELIX_SAVER_PHASES`
+
+Logs where a running screensaver's frames spend their time: one WARN line every 120 frames with the frame rate, the main thread's share of one core, the mean milliseconds per frame in each phase, and how many times per second LVGL refreshed, rendered and flushed. The phases are the saver's whole frame and, for savers that time them (Aqua), its simulation, scene, resolve, upscale and overlay steps, then LVGL's refresh, its render and the display driver's flushes, and on the SDL software driver the flush's texture upload (`upload`), clear and copy (`copy`) and present (`present`). Off, it hooks no display event and each timed step costs one check of a flag read once; the SDL software driver reads the clock four times per presented frame either way. On Android, where the environment is hard to reach, the system property `debug.helix.saver_phases` does the same: `adb shell setprop debug.helix.saver_phases 1`, then restart the app. Read once, when the first saver starts.
+
+| Property | Value |
+|----------|-------|
+| **Values** | `1` to log; anything else is off |
+| **Default** | Unset: off, unless the Android property is `1` |
+| **File** | `include/screensaver_phase_timing.h#saver_phase_timing_enabled`, `src/ui/screensaver/screensaver_phase_timing.cpp` |
+
+```bash
+HELIX_SAVER_PHASES=1 HELIX_SCREENSAVER_NOW=aqua HELIX_SCREENSAVER_LEVEL=0 ./build/bin/helix-screen --test -vv
+```
+
+Requires a build with screensavers (`HELIX_ENABLE_SCREENSAVER` non-zero).
+
 ### `HELIX_GLASS`
 
 Forces the glass gate's verdict for this run. `1` makes the Glass Effects row show in Settings > Appearance and glass draw when it is switched on, even on a board that would fail (16 bpp, a limited tier, a software-rotated display) or whose probe failed; `0` hides the row and keeps the UI flat even where a probe passed. The stored probe record is neither read for the decision nor written. Read once, when the gate starts after boot.
@@ -1545,7 +1561,7 @@ override and not a setting. Logged once at info: `[LiveSweepPreview] HELIX_SWEEP
 
 Write every resolved pluck event from the pluck belt tuner's `BeltListenSession` to disk, in the
 same format `tests/fixtures/belt_plucks/` already uses. Diagnostic only, for hardware sessions: the
-pluck engine's thresholds were set on one machine's captures, and this is the instrument that
+pluck engine's thresholds were set on two machines' captures, and this is the instrument that
 collects the next round. A capture drops straight in as a new fixture with no conversion step.
 
 Off unless set: unset costs nothing and a normal user run never writes these files. When set, each
@@ -1562,9 +1578,22 @@ an incrementing sequence number so same-second events cannot collide:
 | **Default** | Unset |
 | **File** | `include/belt_capture.h`, `src/calibration/belt_capture.cpp`, `src/calibration/belt_listen_session.cpp` |
 
-No screen runs a `BeltListenSession` (`BELT_TUNER.md`: the pluck libraries back no UI), so the
-app writes nothing here whatever the variable says; the writer serves a harness or test that
-drives a session itself. The Belt Tension screen's sweeps never pass through it.
+Belt Tension's pluck mode runs a `BeltListenSession`, so a pluck session on the screen writes
+here. The sweeps never pass through it.
+
+**Setting it on a device:** the launcher refuses directory keys from `helixscreen.env` (it
+names the refusal in `HELIX_ENV_LINES_SKIPPED`), so this variable comes from the service
+instead. With sudo: a drop-in, removed when done,
+
+```bash
+sudo mkdir -p /etc/systemd/system/helixscreen.service.d
+printf '[Service]\nEnvironment=HELIX_BELT_CAPTURE_DIR=%s/belt-captures\n' "$HOME" |
+  sudo tee /etc/systemd/system/helixscreen.service.d/belt-capture.conf
+sudo systemctl daemon-reload && sudo systemctl restart helixscreen
+```
+
+or, until the next reboot, `sudo systemctl set-environment HELIX_BELT_CAPTURE_DIR=$HOME/belt-captures`
+and a restart (`unset-environment` undoes it).
 
 Each rendered file's header extends the existing `sample_rate_hz=` / `rms_over_noise_floor=` line
 with the verdict fields (`verdict=`, `onset_rise=`, `decay_end_ratio=`, `harmonic_concentration=`,

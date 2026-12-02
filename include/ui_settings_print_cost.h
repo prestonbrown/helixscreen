@@ -21,6 +21,29 @@
 
 namespace helix::settings {
 
+/// The bounds the Print Cost keypads accept.
+inline constexpr double kMaxPricePerKg = 100000.0;
+inline constexpr double kMaxWatts = 10000.0;
+inline constexpr double kMaxPricePerKwh = 1000.0;
+/// The decimals each field keeps: a keypad hands back a float, and 24.99 is stored as
+/// 24.99, not 24.989999771118164.
+inline constexpr int kPriceDecimals = 2;
+inline constexpr int kWattsDecimals = 0;
+inline constexpr int kKwhDecimals = 4;
+
+/// What a Print Cost field's keypad confirm runs, on the screen and from a browser: the
+/// value rounded to the field's decimals, stored, and shown on the page if it is open.
+/// @p material "" is the "Any other material" row.
+void apply_cost_price(const std::string& material, double price);
+void apply_cost_watts(double watts);
+void apply_cost_kwh(double price);
+
+/// The page shows the stored values again; nothing to do while it never opened.
+void publish_print_cost_values();
+
+/// What a Currency pick runs: stores @p code and shows it on the page if it is open.
+void apply_cost_currency(const std::string& code);
+
 class PrintCostOverlay : public OverlayBase {
   public:
     void init_subjects() override;
@@ -47,6 +70,7 @@ class PrintCostOverlay : public OverlayBase {
     static constexpr size_t kPriceRows = std::size(SettingsManager::kCostMaterials) + 1;
 
     void refresh_values();
+    friend void publish_print_cost_values();
 
     SubjectManager subjects_;
     helix::Subject currency_subject_{};

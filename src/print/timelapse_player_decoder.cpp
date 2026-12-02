@@ -5,96 +5,22 @@
 
 #if HELIX_HAS_TIMELAPSE_VIEWER
 
-#include "cloexec_pipe.h"
 #include "helix_thread.h"
-#include "system/child_process.h"
-#include "system/process_runner.h"
 
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
-#include <cerrno>
 #include <chrono>
 #include <cmath>
-#include <cstring>
-#include <poll.h>
-#include <unistd.h>
 
 namespace helix::timelapse {
 
 namespace {
 
-using Clock = std::chrono::steady_clock;
-
-// A local file probes in well under a second; this bounds a stuck one.
-constexpr int kProbeTimeoutSec = 10;
 // How long a read waits before the worker looks at stop, pause and seek again.
 constexpr int kReadPollMs = 50;
-// ffmpeg exits on SIGTERM at once; the grace covers a loaded board.
-constexpr auto kReapGrace = std::chrono::milliseconds(500);
-constexpr auto kReapPoll = std::chrono::milliseconds(5);
-// The decoder yields to Klipper and the UI.
-constexpr int kDecoderNice = 10;
-
-struct Child {
-    pid_t pid = -1;
-    int fd = -1;
-};
-
-/// Start @p args with stdout on a pipe, stdin and stderr on /dev/null.
-Child spawn_reader(const std::vector<std::string>& args) {
-    if (args.empty()) {
-        return {};
-    }
-    // Built before fork: the child may only make async-signal-safe calls.
-    std::vector<const char*> argv;
-    argv.reserve(args.size() + 1);
-    for (const auto& a : args) {
-        argv.push_back(a.c_str());
-    }
-    argv.push_back(nullptr);
-
-    int fds[2];
-    if (!helix::open_cloexec_pipe(fds)) {
-        return {};
-    }
-    ChildIo io;
-    io.stdout_fd = fds[1];
-    ChildOptions options;
-    options.search_path = true;
-    options.nice = kDecoderNice;
-    // A crashed UI must not leave ffmpeg decoding into a dead pipe.
-    options.die_with_parent = true;
-    const pid_t pid = spawn_child(argv[0], argv.data(), nullptr, io, options);
-    if (pid < 0) {
-        const int spawn_errno = errno;
-        close(fds[0]);
-        close(fds[1]);
-        errno = spawn_errno;
-        return {};
-    }
-    close(fds[1]);
-    return {pid, fds[0]};
-}
 
 } // namespace
-
-std::optional<VideoInfo> probe_video(const std::string& path, const std::atomic<bool>& cancel) {
-    const ProcessRunner run = cancellable_process_runner(cancel);
-    const CommandResult probe = run(ffprobe_info_args(path), kProbeTimeoutSec);
-    if (probe.succeeded()) {
-        if (auto info = parse_ffprobe_info(probe.output)) {
-            return info;
-        }
-    }
-    if (cancel.load()) {
-        return std::nullopt;
-    }
-    // No ffprobe (or it could not read the file): ffmpeg describes its input
-    // before it complains that no output was named.
-    const CommandResult header = run(ffmpeg_header_args(path), kProbeTimeoutSec);
-    return parse_ffmpeg_header(header.output);
-}
 
 PlayerDecoder::~PlayerDecoder() {
     stop();
@@ -188,12 +114,24 @@ void PlayerDecoder::run() {
         events_.on_info(*info, out);
     }
 
+    std::unique_ptr<FrameSource> source =
+        config_.make_source ? config_.make_source() : make_frame_source(config_.path, stop_);
+    if (!source) {
+        spdlog::warn("[TimelapsePlayer] No decoder on this host for {}", config_.path);
+        if (events_.on_end) {
+            events_.on_end(true, generation_.load());
+        }
+        return;
+    }
+
     double start_s = 0.0;
     bool ever_decoded = false;
     uint64_t run_generation = generation_.load();
     while (!stop_.load()) {
         bool got_frame = false;
-        const bool interrupted = decode_from(start_s, fps, out, run_generation, got_frame);
+        bool failed = false;
+        const bool interrupted =
+            decode_from(*source, start_s, fps, out, run_generation, got_frame, failed);
         ever_decoded = ever_decoded || got_frame;
         if (stop_.load()) {
             break;
@@ -203,7 +141,7 @@ void PlayerDecoder::run() {
         if (!interrupted && !seek_to_) {
             lock.unlock();
             if (events_.on_end) {
-                events_.on_end(!ever_decoded, run_generation);
+                events_.on_end(failed || !ever_decoded, run_generation);
             }
             lock.lock();
             // Ended: hold the last frame until a replay (a seek) or stop.
@@ -219,20 +157,16 @@ void PlayerDecoder::run() {
     }
 }
 
-bool PlayerDecoder::decode_from(double start_s, double fps, FrameSize out, uint64_t generation,
-                                bool& got_frame) {
-    const auto args = config_.decode_argv
-                          ? config_.decode_argv(start_s, out)
-                          : ffmpeg_decode_args(config_.path, start_s, out, config_.format);
-    Child child = spawn_reader(args);
-    if (child.pid < 0) {
-        spdlog::error("[TimelapsePlayer] Could not start {}: {}", args.empty() ? "" : args[0],
-                      strerror(errno));
+bool PlayerDecoder::decode_from(FrameSource& source, double start_s, double fps, FrameSize out,
+                                uint64_t generation, bool& got_frame, bool& failed) {
+    if (!source.open(start_s, out, config_.format)) {
+        spdlog::warn("[TimelapsePlayer] Could not start decoding {} at {:.1f}s", config_.path,
+                     start_s);
+        failed = true;
         return false;
     }
-    child_pid_.store(child.pid);
 
-    FrameAssembler assembler(frame_bytes(out, config_.format));
+    std::vector<uint8_t> frame;
     const auto base_index = static_cast<int64_t>(std::llround(start_s * fps));
     // Each frame goes to the UI one period before it is due, so the
     // presentation timer finds it waiting when its moment comes.
@@ -264,20 +198,13 @@ bool PlayerDecoder::decode_from(double start_s, double fps, FrameSize out, uint6
             }
         }
 
-        pollfd pfd{child.fd, POLLIN, 0};
-        const int ready = ::poll(&pfd, 1, kReadPollMs);
-        if (ready == 0 || (ready < 0 && errno == EINTR)) {
+        const FrameRead read = source.next_frame(frame, kReadPollMs);
+        if (read == FrameRead::Timeout) {
             continue;
         }
-        const ssize_t got = ready > 0 ? read(child.fd, assembler.tail(), assembler.want()) : -1;
-        if (got < 0 && errno == EINTR) {
-            continue;
-        }
-        if (got <= 0) {
-            break; // end of stream, or the child is gone
-        }
-        if (!assembler.commit(static_cast<size_t>(got))) {
-            continue;
+        if (read == FrameRead::End || read == FrameRead::Failed) {
+            failed = read == FrameRead::Failed;
+            break;
         }
 
         // Hold the frame until its hand-over time, waking for stop, seek and pause.
@@ -301,25 +228,13 @@ bool PlayerDecoder::decode_from(double start_s, double fps, FrameSize out, uint6
         if (interrupted) {
             break;
         }
-        exchange_.publish(assembler.frame(), out, base_index + n,
-                          anchor_s + static_cast<double>(n) / fps, monotonic_seconds(), generation);
+        exchange_.publish(frame, out, base_index + n, anchor_s + static_cast<double>(n) / fps,
+                          monotonic_seconds(), generation);
         got_frame = true;
         ++n;
     }
 
-    close(child.fd);
-    // The pipe is closed, so a child still writing dies of SIGPIPE. One that
-    // was cut off gets SIGTERM now, one at its own end of stream a grace to
-    // exit first, and either gets SIGKILL after that.
-    const auto deadline = interrupted ? Clock::now() : Clock::now() + kReapGrace;
-    const ChildWaitResult reaped = terminate_and_reap(child.pid, deadline, kReapGrace, kReapPoll);
-    child_pid_.store(-1);
-    if (reaped.outcome == ChildWaitOutcome::WaitFailed) {
-        spdlog::warn("[TimelapsePlayer] Could not reap decoder {}: {}", child.pid,
-                     strerror(reaped.wait_errno));
-    }
-    spdlog::debug("[TimelapsePlayer] Decoder {} done after {} frames{}", child.pid, n,
-                  interrupted ? " (interrupted)" : "");
+    source.close(interrupted);
     return interrupted;
 }
 

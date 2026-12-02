@@ -17,22 +17,27 @@
 #include "ui_utils.h"
 
 #include "app_globals.h"
+#include "core/file_io.h"
 #include "core/http_executor.h"
-#include "core/run_capture.h"
 #include "core/static_panel_registry.h"
 #include "display_format.h"
 #include "display_manager.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "helix-xml/src/xml/parsers/lv_xml_responsive_grid_parser.h"
+#include "helix_fs.h"
+#include "hv/hssl.h"
 #include "lv_draw_buf_guard.h"
 #include "lvgl.h"
 #include "platform_capabilities.h"
 #include "printer_state.h"
+#include "system/platform_tls.h"
 #include "system/process_runner.h"
 #include "theme_manager.h"
 #include "thumbnail_cache.h"
 #include "thumbnail_processor.h"
 #include "thumbnail_rules.h"
+#include "timelapse_download.h"
+#include "timelapse_frame_source.h"
 #include "timelapse_state.h"
 #include "timelapse_thumbnailer.h"
 #include "ui/ui_widget_helpers.h"
@@ -113,6 +118,11 @@ void TimelapseVideosOverlay::init_subjects() {
     init_subjects_guarded([this]() {
         UI_MANAGED_SUBJECT_INT(videos_empty_subject_, 0, "timelapse_videos_empty", subjects_);
         UI_MANAGED_SUBJECT_INT(tap_badge_subject_, 0, "timelapse_videos_tap_badge", subjects_);
+        UI_MANAGED_SUBJECT_INT(download_active_subject_, 0, "timelapse_download_active", subjects_);
+        UI_MANAGED_SUBJECT_INT(download_progress_subject_, 0, "timelapse_download_progress",
+                               subjects_);
+        UI_MANAGED_SUBJECT_STRING(download_status_subject_, download_status_buf_, "",
+                                  "timelapse_download_status", subjects_);
     });
 }
 
@@ -134,6 +144,11 @@ void TimelapseVideosOverlay::register_callbacks() {
                      spdlog::error("[Timelapse Videos] Render failed: {}", error.message);
                  });
          }},
+        {"on_timelapse_download_cancel",
+         [](lv_event_t*) {
+             spdlog::info("[Timelapse Videos] Download cancelled by the user");
+             get_global_timelapse_videos().cancel_download();
+         }},
     });
 }
 
@@ -154,6 +169,10 @@ void TimelapseVideosOverlay::on_activate() {
     OverlayBase::on_activate();
     spdlog::debug("[{}] on_activate() - fetching video list", get_name());
     detect_playback_capability();
+    if (!download_cancel_) {
+        // Partial copies a crash left behind, and copies past the kept few.
+        helix::timelapse::prune_downloads(download_dir());
+    }
     fetch_timelapse_root();
     fetch_frame_info();
     fetch_video_list();
@@ -167,6 +186,8 @@ void TimelapseVideosOverlay::on_activate() {
 }
 
 void TimelapseVideosOverlay::on_deactivating(DeactivateReason) {
+    // Leaving the browser abandons the video it was fetching.
+    cancel_download();
     clear_video_grid();
 
     // Unregister render-complete callback to avoid dangling references
@@ -452,7 +473,9 @@ void TimelapseVideosOverlay::load_thumbnail_for_card(lv_obj_t* card, VideoEntry&
     // companions we need a direct download approach.
 
     // Download companion to a temp location, then save to cache and pre-scale
-    std::string dest_path = app_get_runtime_dir() + "/helix_timelapse_thumb_" + companion;
+    std::string dest_path =
+        app_get_runtime_dir() + "/helix_timelapse_thumb_" +
+        helix::timelapse::local_download_name(api_->get_http_base_url(), companion);
     auto tok = lifetime_.token();
     auto thumb_tok = thumb_lifetime_.token();
     const std::string cache_key = helix::thumbnail_cache_id(req.source, req.key);
@@ -672,15 +695,12 @@ void TimelapseVideosOverlay::finish_extraction(const ExtractJob& job,
 // PLAYBACK CAPABILITY
 
 void TimelapseVideosOverlay::detect_playback_capability() {
-    // Neither ffmpeg on PATH nor the board's size changes while the app runs.
-    static const bool cached_has_ffmpeg = [] {
-        int exit_code = -1;
-        return !helix::run_capture("which ffmpeg 2>/dev/null", exit_code).empty();
-    }();
+    // Neither the installed decoders nor the board's size change while the app runs.
     static const bool cached_board_can_decode =
         helix::timelapse::inapp_player_supported(helix::PlatformCapabilities::detect().tier);
 
-    has_ffmpeg_ = cached_has_ffmpeg;
+    has_ffmpeg_ = helix::timelapse::ffmpeg_on_path();
+    decoder_available_ = helix::timelapse::player_backend_available();
     board_can_decode_ = cached_board_can_decode;
 
     // Remote vs same-host playback path follows the live connection verdict
@@ -694,14 +714,16 @@ void TimelapseVideosOverlay::detect_playback_capability() {
                        helix::timelapse::tap_badge_for(
                            helix::timelapse::choose_video_open_action(open_inputs(""))));
 
-    spdlog::info("[{}] Playback capability: ffmpeg={} board_can_decode={} local={} lan_ip='{}'",
-                 get_name(), has_ffmpeg_, board_can_decode_, is_local_moonraker_, lan_ipv4_);
+    spdlog::info("[{}] Playback capability: decoder={} ffmpeg={} board_can_decode={} local={} "
+                 "lan_ip='{}'",
+                 get_name(), decoder_available_, has_ffmpeg_, board_can_decode_,
+                 is_local_moonraker_, lan_ipv4_);
 }
 
 helix::timelapse::VideoOpenInputs
 TimelapseVideosOverlay::open_inputs(const std::string& filename) const {
     helix::timelapse::VideoOpenInputs in;
-    in.ffmpeg_available = has_ffmpeg_;
+    in.decoder_available = decoder_available_;
     in.board_can_decode = board_can_decode_;
     in.moonraker_local = is_local_moonraker_;
     in.print_active =
@@ -824,26 +846,139 @@ void TimelapseVideosOverlay::play_video(const std::string& filename) {
     if (!api_) {
         return;
     }
-    std::string timelapse_dir = app_get_runtime_dir() + "/helix_timelapse";
-    mkdir(timelapse_dir.c_str(), 0755);
-    const std::string dest_path = timelapse_dir + "/" + filename;
+    if (download_cancel_) {
+        spdlog::info("[{}] A download is already running; ignoring the tap on {}", get_name(),
+                     filename);
+        return;
+    }
+    const std::string dir = download_dir();
+    helix::fs::create_directories(dir);
+    const std::string base_url = api_->get_http_base_url();
+    const std::string dest_path =
+        dir + "/" + helix::timelapse::local_download_name(base_url, filename);
+
+    uint64_t listed_size = 0;
+    for (const auto& video : videos_) {
+        if (video.filename == filename) {
+            listed_size = video.size;
+            break;
+        }
+    }
+
+    if (helix::timelapse::reuse_local_copy(helix::text_io::file_size(dest_path), listed_size)) {
+        spdlog::info("[{}] Playing the local copy of '{}'", get_name(), filename);
+        helix::timelapse::mark_used(dest_path);
+        helix::ui::open_timelapse_player(dest_path, filename);
+        return;
+    }
+
+    helix::timelapse::DownloadCheck check;
+    check.listed_size = listed_size;
+    check.free_bytes = helix::fs::space_available(dir);
+    check.needs_platform_tls = helix::needs_platform_tls(base_url, HV_WITH_SSL);
+    switch (helix::timelapse::check_download(check)) {
+    case helix::timelapse::DownloadRefusal::NeedsTls:
+        spdlog::warn("[{}] {} is served over https, which this build cannot stream to a file",
+                     get_name(), filename);
+        show_phone_fallback(filename,
+                            lv_tr("This screen can't download videos over HTTPS. Scan the code "
+                                  "with your phone to watch the timelapse."),
+                            lv_tr("This screen can't download videos over HTTPS"));
+        return;
+    case helix::timelapse::DownloadRefusal::NoSpace:
+        spdlog::warn("[{}] Not enough space for {} ({} bytes, {} free)", get_name(), filename,
+                     listed_size, check.free_bytes.value_or(0));
+        ui_notification_warning(
+            fmt::format(lv_tr("Not enough free space to download this video ({} needed)"),
+                        helix::display_format::format_file_size(static_cast<size_t>(listed_size)))
+                .c_str());
+        return;
+    case helix::timelapse::DownloadRefusal::None:
+        break;
+    }
+    start_download(filename, dest_path, listed_size);
+}
+
+std::string TimelapseVideosOverlay::download_dir() {
+    return app_get_runtime_dir() + "/helix_timelapse";
+}
+
+void TimelapseVideosOverlay::start_download(const std::string& filename,
+                                            const std::string& dest_path, uint64_t listed_size) {
     spdlog::info("[{}] Downloading remote video '{}' for playback", get_name(), filename);
-    ui_notification_info(lv_tr("Downloading the timelapse..."));
+    auto cancel = std::make_shared<std::atomic<bool>>(false);
+    download_cancel_ = cancel;
+    lv_subject_set_int(&download_progress_subject_, 0);
+    lv_subject_set_string(&download_status_subject_, lv_tr("Downloading..."));
+    lv_subject_set_int(&download_active_subject_, 1);
 
     auto tok = lifetime_.token();
+    // Called per received chunk on the HTTP thread: only a changed percentage,
+    // or each new MiB when the size is unknown, reaches the UI.
+    auto last_step = std::make_shared<std::atomic<int64_t>>(-1);
+    auto on_progress = [this, tok, cancel, last_step, listed_size](size_t received, size_t total) {
+        constexpr double kMiB = 1024.0 * 1024.0;
+        const uint64_t size = total > 0 ? total : listed_size;
+        const int64_t step = helix::timelapse::download_progress_step(received, size);
+        if (last_step->exchange(step) == step) {
+            return;
+        }
+        const int percent = size > 0 ? static_cast<int>(step) : 0;
+        const double mb_received = static_cast<double>(received) / kMiB;
+        const double mb_total = static_cast<double>(size) / kMiB;
+        tok.defer("TimelapseVideosOverlay::download_progress", [this, cancel, percent, mb_received,
+                                                                mb_total]() {
+            if (download_cancel_ != cancel) {
+                return;
+            }
+            lv_subject_set_int(&download_progress_subject_, percent);
+            const std::string text =
+                mb_total > 0
+                    ? fmt::format(lv_tr("Downloading... {:.1f}/{:.1f} MB"), mb_received, mb_total)
+                    : std::string(lv_tr("Downloading..."));
+            lv_subject_set_string(&download_status_subject_, text.c_str());
+        });
+    };
+
     api_->transfers().download_file_to_path(
         "timelapse", filename, dest_path,
-        [tok, dest_path, filename](const std::string& /*path*/) {
-            tok.defer("TimelapseVideosOverlay::play_downloaded", [dest_path, filename]() {
-                helix::ui::open_timelapse_player(dest_path, filename);
-            });
+        [this, tok, cancel, dest_path, filename](const std::string& /*path*/) {
+            tok.defer("TimelapseVideosOverlay::play_downloaded",
+                      [this, cancel, dest_path, filename]() {
+                          if (download_cancel_ != cancel) {
+                              return;
+                          }
+                          end_download();
+                          helix::timelapse::prune_downloads(download_dir());
+                          helix::ui::open_timelapse_player(dest_path, filename);
+                      });
         },
-        [tok](const MoonrakerError& error) {
-            spdlog::error("[Timelapse Videos] Failed to download video: {}", error.message);
-            tok.defer("TimelapseVideosOverlay::download_failed", []() {
+        [this, tok, cancel](const MoonrakerError& error) {
+            tok.defer("TimelapseVideosOverlay::download_failed", [this, cancel, error]() {
+                if (download_cancel_ != cancel) {
+                    spdlog::debug("[Timelapse Videos] Cancelled download ended: {}", error.message);
+                    return;
+                }
+                spdlog::error("[Timelapse Videos] Failed to download video: {}", error.message);
+                end_download();
                 ui_notification_warning(lv_tr("The timelapse could not be downloaded"));
             });
-        });
+        },
+        std::move(on_progress), cancel);
+}
+
+void TimelapseVideosOverlay::cancel_download() {
+    if (download_cancel_) {
+        download_cancel_->store(true);
+    }
+    end_download();
+}
+
+void TimelapseVideosOverlay::end_download() {
+    download_cancel_.reset();
+    if (download_active_subject_.is_live()) {
+        lv_subject_set_int(&download_active_subject_, 0);
+    }
 }
 
 // DELETE CONFIRMATION

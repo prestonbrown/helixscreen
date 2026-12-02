@@ -135,12 +135,29 @@ void MaterialZOffsetState::reset_printer_scope() {
     // answers then run nothing, neither a save's next step nor the search
     // setting config_file_.
     lifetime_.invalidate();
+    // Every save asked for gets its answer, so no caller waits on one that will never run.
+    std::vector<std::shared_ptr<Done>> dropped;
+    if (running_done_) {
+        dropped.push_back(std::move(running_done_));
+    }
+    for (auto& q : pending_saves_) {
+        dropped.push_back(std::move(q.done));
+    }
     pending_saves_.clear();
+    running_done_.reset();
     save_running_ = false;
     config_file_.clear();
     table_ = {};
+    table_loaded_ = false;
     print_first_.clear();
     print_seen_ = false;
+    for (auto& done : dropped) {
+        if (done && *done) {
+            const Done answer = std::move(*done);
+            *done = nullptr;
+            answer(false, lv_tr("Printer reconnected before the save finished"));
+        }
+    }
 }
 
 void MaterialZOffsetState::on_discovery(const PrinterDiscovery& discovered) {
@@ -153,6 +170,16 @@ void MaterialZOffsetState::on_discovery(const PrinterDiscovery& discovered) {
 }
 
 void MaterialZOffsetState::update_from_status(const nlohmann::json& status) {
+    // Loaded once a frame carries the objects the row stores in; another object's frame
+    // says nothing about the table.
+    if (!table_loaded_ && status.is_object()) {
+        for (const auto& object : required_status_objects(hw())) {
+            if (status.contains(object)) {
+                table_loaded_ = true;
+                break;
+            }
+        }
+    }
     if (merge_status(hw(), status, table_)) {
         spdlog::debug("[MaterialZOffset] Table: {} offsets, {} meshes, applied '{}' (#{})",
                       table_.offsets.size(), table_.meshes.size(), table_.applied,
@@ -406,15 +433,7 @@ MaterialZOffsetState::mesh_offer(const std::vector<std::string>& materials, int 
 void MaterialZOffsetState::save_offset(const std::string& material, int microns, Done done) {
     // One save at a time, whichever surface asked: two edits of the same file
     // interleaved would each upload the other's line away.
-    pending_saves_.push_back([this, material, microns, done]() {
-        run_save(material, microns, [this, done](bool ok, const std::string& message) {
-            if (done) {
-                done(ok, message);
-            }
-            save_running_ = false;
-            run_next_save();
-        });
-    });
+    pending_saves_.push_back({material, microns, std::make_shared<Done>(std::move(done))});
     run_next_save();
 }
 
@@ -423,9 +442,23 @@ void MaterialZOffsetState::run_next_save() {
         return;
     }
     save_running_ = true;
-    auto next = std::move(pending_saves_.front());
+    QueuedSave next = std::move(pending_saves_.front());
     pending_saves_.pop_front();
-    next();
+    running_done_ = next.done;
+    run_save(next.material, next.microns,
+             [this, answer = next.done](bool ok, const std::string& message) {
+                 // Answered once: a reset may have answered it already.
+                 if (answer && *answer) {
+                     const Done done = std::move(*answer);
+                     *answer = nullptr;
+                     done(ok, message);
+                 }
+                 if (running_done_ == answer) {
+                     running_done_.reset();
+                     save_running_ = false;
+                     run_next_save();
+                 }
+             });
 }
 
 void MaterialZOffsetState::run_save(const std::string& material, int microns, Done done) {

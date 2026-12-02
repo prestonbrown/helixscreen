@@ -24,8 +24,7 @@
       <bind_style_if_eq name="styles.flow_row" subject="$stacked_subject" ref_value="0"/>
       <bind_style_if_eq name="styles.flow_column" subject="$stacked_subject" ref_value="1"/>
       <bind_style_if_eq name="styles.flow_row_start" subject="$stacked_subject" ref_value="2"/>
-      <bind_style_if_eq name="styles.stack_gap_beside" subject="$stacked_subject" ref_value="0"/>
-      <bind_style_if_eq name="styles.stack_gap_beside" subject="$stacked_subject" ref_value="2"/>
+      <bind_style_if_not_eq name="styles.stack_gap_beside" subject="$stacked_subject" ref_value="1"/>
       <bind_style_if_eq name="styles.stack_gap_stacked" subject="$stacked_subject" ref_value="1"/>
       <bind_style_if_eq name="styles.grow_1" subject="$columns_subject" ref_value="1"/>
       <style name="styles.press_dim" selector="pressed"/>
@@ -46,8 +45,7 @@
       <bind_style_if_eq name="styles.flow_row" subject="$stacked_subject" ref_value="0"/>
       <bind_style_if_eq name="styles.flow_column" subject="$stacked_subject" ref_value="1"/>
       <bind_style_if_eq name="styles.flow_row_start" subject="$stacked_subject" ref_value="2"/>
-      <bind_style_if_eq name="styles.stack_gap_beside" subject="$stacked_subject" ref_value="0"/>
-      <bind_style_if_eq name="styles.stack_gap_beside" subject="$stacked_subject" ref_value="2"/>
+      <bind_style_if_not_eq name="styles.stack_gap_beside" subject="$stacked_subject" ref_value="1"/>
       <bind_style_if_eq name="styles.stack_gap_stacked" subject="$stacked_subject" ref_value="1"/>
       <bind_style_if_eq name="styles.grow_1" subject="$columns_subject" ref_value="1"/>
       <style name="styles.press_dim" selector="pressed"/>
@@ -68,8 +66,7 @@
       <bind_style_if_eq name="styles.flow_row" subject="$stacked_subject" ref_value="0"/>
       <bind_style_if_eq name="styles.flow_column" subject="$stacked_subject" ref_value="1"/>
       <bind_style_if_eq name="styles.flow_row_start" subject="$stacked_subject" ref_value="2"/>
-      <bind_style_if_eq name="styles.stack_gap_beside" subject="$stacked_subject" ref_value="0"/>
-      <bind_style_if_eq name="styles.stack_gap_beside" subject="$stacked_subject" ref_value="2"/>
+      <bind_style_if_not_eq name="styles.stack_gap_beside" subject="$stacked_subject" ref_value="1"/>
       <bind_style_if_eq name="styles.stack_gap_stacked" subject="$stacked_subject" ref_value="1"/>
       <bind_style_if_eq name="styles.grow_1" subject="$columns_subject" ref_value="1"/>
       <style name="styles.press_dim" selector="pressed"/>

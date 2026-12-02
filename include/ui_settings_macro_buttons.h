@@ -28,6 +28,7 @@
 #include "overlay_base.h"
 #include "standard_macros.h"
 
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -37,17 +38,43 @@ namespace helix::settings {
 std::vector<std::string> sorted_printer_macros();
 
 /**
- * @brief Fill a macro-picker dropdown for @p info.
+ * @brief The macro pickers' lists and selections, as subjects the rows bind.
  *
- * Entry 0 names what an unconfigured slot resolves to; the printer's macros
- * follow, with the slot's configured macro selected. Shared by every settings
- * row that assigns a StandardMacroSlot.
+ * `macro_quick_options` is the four Quick Button pickers' list ("(Empty)", the standard
+ * slots, the light) and `macro_quick_<n>_selected` each one's index. Per standard slot,
+ * `macro_slot_<slot_name>_options` is its list (the automatic entry, then the printer's
+ * macros) and `macro_slot_<slot_name>_selected` the index of its configured macro.
+ * Created on first use: the overlays that bind them and Web Setup call this first.
  */
-void populate_macro_dropdown(lv_obj_t* dropdown, const StandardMacroInfo& info,
-                             const std::vector<std::string>& printer_macros);
+void init_macro_choice_subjects();
 
-/// The macro a picker dropdown selects, or empty for its auto/empty entry.
-std::string selected_macro_from_dropdown(lv_obj_t* dropdown);
+/// Fills every macro picker's list and selection from StandardMacros, the stored quick
+/// buttons and the printer's macros, in the current language. A list that did not change
+/// is not set again; a selection is always re-sent, so a dropdown that moved without a
+/// change follows it back.
+void publish_macro_choices();
+
+/// What a Quick Button picker's change runs, on the screen and from a browser: stores the
+/// slot @p index names (0 empty, then the standard slots, then the light) for @p button
+/// (0-3), then publishes.
+void apply_quick_button_pick(size_t button, int index);
+
+/// What a standard macro picker's change runs, on the screen and from a browser: index 0
+/// clears the slot's configured macro (the automatic entry), index i sets the (i-1)th macro
+/// of the list last published for @p slot. Then publishes. An index past that list changes
+/// nothing.
+void apply_standard_macro_pick(StandardMacroSlot slot, int index);
+
+/// Puts a setting back as it was saved; false when that is no longer possible.
+using MacroRestore = std::function<bool()>;
+
+/// The stored value of Quick Button @p button, or its absence: the restore writes the value
+/// back, or removes the key so the default (and the light's fill) applies again.
+MacroRestore save_quick_button(size_t button);
+
+/// The macro configured for @p slot, by name: the restore sets it again, or reports false
+/// when the printer no longer lists it.
+MacroRestore save_standard_macro(StandardMacroSlot slot);
 
 /**
  * @class MacroButtonsOverlay
@@ -67,7 +94,7 @@ std::string selected_macro_from_dropdown(lv_obj_t* dropdown);
  *
  * @code
  * auto& overlay = helix::settings::get_macro_buttons_overlay();
- * overlay.show(parent_screen);  // Creates overlay if needed, populates dropdowns, shows
+ * overlay.show(parent_screen);  // Creates overlay if needed, publishes the lists, shows
  * @endcode
  */
 class MacroButtonsOverlay : public OverlayBase {
@@ -92,11 +119,10 @@ class MacroButtonsOverlay : public OverlayBase {
      */
     void register_callbacks() override;
 
-    /**
-     * @brief Called when overlay becomes visible
-     *
-     * Populates dropdowns with current macro data.
-     */
+    /// The pickers bind the macro choice subjects.
+    void init_subjects() override;
+
+    /// Publishes the pickers' lists: the printer's macros may have changed since.
     void on_activate() override;
 
     //
@@ -109,21 +135,6 @@ class MacroButtonsOverlay : public OverlayBase {
      * @return Slot name or empty string
      */
     static std::string quick_button_index_to_slot_name(int index);
-
-    /**
-     * @brief Handle standard macro slot dropdown change
-     * @param slot The slot being changed
-     * @param dropdown The dropdown widget (to read selected value)
-     */
-    void handle_standard_macro_changed(StandardMacroSlot slot, lv_obj_t* dropdown);
-
-  private:
-    /**
-     * @brief Populate all dropdown options from current printer state
-     */
-    void populate_dropdowns();
-
-    std::vector<std::string> printer_macros_; ///< Cached sorted list of printer macros
 };
 
 /**

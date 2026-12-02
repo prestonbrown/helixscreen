@@ -30,7 +30,8 @@ This guide covers everything you can do from HelixScreen's touchscreen. New to i
 | See past prints | **Advanced > Print History** | [Print History](guide/print-history.md) |
 | Record a timelapse | **Settings > Printing > Timelapse** | [Timelapse](guide/timelapse.md) |
 | Rearrange the home screen | Long-press the widget grid | [Edit Mode](guide/home-edit-mode.md) |
-| Rearrange the home screen from a computer | Turn on Screen Sharing, open `setup/` in a browser | [Web Setup](guide/web-setup.md) |
+| Rearrange the home screen from a computer | Turn on Screen Sharing, open `setup/` in a browser | [Web Setup: Layout](guide/web-setup/layout.md) |
+| Change settings, get logs or add a sound theme from a computer | Turn on Screen Sharing, open `setup/` in a browser | [Web Setup](guide/web-setup.md) |
 | Change the theme | **Settings > Appearance > Theme Colors** | [Appearance](guide/settings/appearance.md) |
 | Join a Wi-Fi network | **Settings > Connection** | [Connection](guide/settings/connection.md) |
 | Lock the screen with a PIN | **Settings > System > Security** | [Security & Screen Lock](guide/security.md) |
@@ -77,14 +78,14 @@ The home screen is yours to build: pick the widgets, size them, and spread them 
 - **[Print Monitoring & Failure Detection](guide/print-monitoring.md)**: the pre-print filament check and the response to camera-based failure detection.
 - **[Camera](guide/camera.md)**: the camera widget and the fullscreen viewer.
 - **[Screen Sharing and Remote Control](guide/screen-sharing.md)**: seeing and using the printer's screen from any browser, or as a webcam in Mainsail and Fluidd.
-- **[Web Setup](guide/web-setup.md)**: arranging the home screen from a computer's browser, with a mouse.
+- **[Web Setup](guide/web-setup.md)**: HelixScreen's setup page in a computer's browser: [the home screen layout](guide/web-setup/layout.md), [settings](guide/web-setup/settings-tab.md) (with [LED settings and the label printer](guide/web-setup/leds-and-labels.md)), [logs, plugins, sound themes and debug bundles](guide/web-setup/files.md), and [calibration results and hardware health](guide/web-setup/history.md).
 
 ### Filament
 
 - **[Filament Management](guide/filament.md)**: load, unload and purge, extrusion controls, the external spool, and running more than one filament system.
 - **[The Filament System Panel](guide/filament-ams-panel.md)**: slots, lanes, and per-unit controls for AMS-style systems (AFC, Happy Hare, ACE, IFS, QIDI Box, OpenAMS, and more).
-- **[Creality Filament System (CFS)](guide/filament-cfs.md)** and **[Snapmaker U1 and MedusaHC](guide/filament-tool-changers.md)**: what is specific to those systems.
-- **[Filament Drying and Humidity](guide/filament-drying.md)**: per-unit drying controls and humidity monitoring.
+- **[Creality Filament System (CFS)](guide/filament-cfs.md)** and **[Tool Changers](guide/filament-tool-changers.md)**: what is specific to those systems, the Snapmaker U1 (with multiACE), MedusaHC, Creator 5 and Bondtech INDX.
+- **[Filament Drying and Humidity](guide/filament-drying.md)**: per-unit drying controls, the dryer page and humidity monitoring.
 - **[Filament Tracking & Spoolman](guide/filament-tracking.md)**: how material, color and remaining weight are tracked, with the built-in tracker or a Spoolman server.
 
 ![AMS Panel](../images/user/ams.png)

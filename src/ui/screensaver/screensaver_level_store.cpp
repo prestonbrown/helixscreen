@@ -28,26 +28,39 @@ std::optional<SaverLevelEntry> parse_level_entry(const nlohmann::json* node) {
     entry.too_heavy = too_heavy->get<bool>();
     entry.version = key->version;
     entry.board = key->board;
+    const auto threads = node->find("threads");
+    if (threads != node->end()) {
+        if (!threads->is_number_unsigned() || threads->get<size_t>() == 0) {
+            return std::nullopt;
+        }
+        entry.threads = threads->get<size_t>();
+    }
     return entry;
 }
 
 nlohmann::json level_entry_json(const SaverLevelEntry& entry) {
-    nlohmann::json node{{"level", entry.level}, {"too_heavy", entry.too_heavy}};
+    nlohmann::json node{
+        {"level", entry.level}, {"too_heavy", entry.too_heavy}, {"threads", entry.threads}};
     write_measurement_key(node, {entry.board, entry.version});
     return node;
 }
 
 SaverLevelEntry start_entry(const std::optional<SaverLevelEntry>& stored,
                             const std::string& version, const std::string& board,
-                            size_t level_count) {
+                            size_t level_count, size_t threads) {
     if (stored && stored->version == version && stored->board == board) {
         SaverLevelEntry entry = *stored;
+        if (entry.threads > threads) {
+            entry.level++;
+            entry.threads = threads;
+        }
         entry.level = std::min(entry.level, level_count > 0 ? level_count - 1 : 0);
         return entry;
     }
     SaverLevelEntry fresh;
     fresh.version = version;
     fresh.board = board;
+    fresh.threads = threads;
     return fresh;
 }
 

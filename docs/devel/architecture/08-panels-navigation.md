@@ -248,6 +248,19 @@ Advanced > Calibration opens `CalibrationHubOverlay` ([`src/ui/calibration/ui_ca
 
 The guided run is the chapter's one overlay that owns long-running work. `CalibrationRunOverlay` holds the LVGL-free `CalibrationRun` engine ([`src/calibration/calibration_run.cpp#start`](../../../src/calibration/calibration_run.cpp)) as a member, not the view, so closing the overlay mid-run leaves the run going and `open()` reopens at the page the run is on. Its Z offset step pushes another overlay on top: the Z offset panel in run mode (`ZOffsetCalibrationPanel::open_for_run()`), whose `on_dismissed()` reports an unaccepted close back to the run. Results are staged in Klipper by each step and saved once at the end through `SaveConfigWatch`. The whole subsystem, including the save rules and the step contract, is in [CALIBRATION.md](../CALIBRATION.md).
 
+### How display sleep cuts the panel
+
+`DisplaySleepController::enter_sleep()` asks `select_sleep_mechanism()` in [`include/display_idle_decision.h`](../../../include/display_idle_decision.h) for a `SleepMechanism`, a pure function that takes the most direct control first:
+
+| Inputs | Mechanism | What happens |
+|---|---|---|
+| hardware blank in use | `HardwareBlank` | `FBIOBLANK` at the display controller |
+| panel power-off available | `PanelPowerOff` | fbdev or DRM power-down, flush suppressed |
+| Android, timeout set, `host_never_sleeps` false | `HostSleep` | `FLAG_KEEP_SCREEN_ON` is cleared and Android's own screen timeout powers the panel off |
+| Android kiosk (`host_never_sleeps` true), or anything else | `SoftwareOverlay` | black LVGL overlay over a lit panel |
+
+`host_never_sleeps` is true when `HelixActivity.isKioskMode()` reports the `KioskHome` alias enabled: a kiosk tablet keeps Android awake on purpose, so host sleep would leave the last frame lit. On that path the overlay is joined by `HelixActivity.setWindowDim(true)`, which sets the window brightness override to its minimum (0.01, because 0.0 can switch the backlight off on some devices). Wake sets it back to `BRIGHTNESS_OVERRIDE_NONE`. `FLAG_KEEP_SCREEN_ON` stays asserted for the whole sleep, so touch still reaches the app and wakes it. Both pieces of window state live in statics in `HelixActivity` and are re-applied from `onResume`.
+
 ## Patterns & gotchas
 
 - **Register before push, every push.** `helix::nav::register_overlay(root, this)` then `helix::nav::push_overlay(root)`. Cached overlays must re-register on re-open (navbar switches clear the map); `OverlayBase::show()` does this for you - hand-rolled opens forget.

@@ -56,6 +56,8 @@ void MoonrakerClientMock::Impl::publish_u1_channel_frame(int ext) {
     nlohmann::json frame = {{"filament_feed " + side, u1_feed_side_json(ext)}};
     if (is_mock_u1_snapswap()) {
         frame["print_task_config"] = u1_snapswap_status_json()["print_task_config"];
+    } else if (is_mock_multiace()) {
+        frame["print_task_config"] = multiace_print_task_config_json();
     }
     dispatch_status_update(frame);
 }

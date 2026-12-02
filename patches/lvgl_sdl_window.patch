@@ -1,5 +1,5 @@
 diff --git a/src/drivers/sdl/lv_sdl_window.c b/src/drivers/sdl/lv_sdl_window.c
-index 21d1de0a9..87fd768d1 100644
+index 21d1de0a9..ea8ad1e6c 100644
 --- a/src/drivers/sdl/lv_sdl_window.c
 +++ b/src/drivers/sdl/lv_sdl_window.c
 @@ -20,6 +20,10 @@
@@ -100,7 +100,7 @@ index 21d1de0a9..87fd768d1 100644
 -                    dsc->ignore_size_chg = 0;
 +#ifdef __ANDROID__
 +                    /* The native surface changed (fold/unfold, orientation, IME).
-+                     * Recompute integer scale + logical resolution so the LVGL
++                     * Recompute scale + logical resolution so the LVGL
 +                     * canvas matches the new surface, then redraw.  Firing
 +                     * lv_display_set_resolution() also triggers
 +                     * res_chg_event_cb -> resize_display (SW buffers) and
@@ -174,7 +174,7 @@ index 21d1de0a9..87fd768d1 100644
                      break;
                  case SDL_WINDOWEVENT_CLOSE:
                      lv_display_delete(disp);
-@@ -278,16 +375,123 @@ static void sdl_event_handler(lv_timer_t * t)
+@@ -278,15 +375,111 @@ static void sdl_event_handler(lv_timer_t * t)
              }
          }
          if(event.type == SDL_QUIT) {
@@ -197,33 +197,27 @@ index 21d1de0a9..87fd768d1 100644
 +            extern void helix_notify_app_foregrounded(void);
 +            helix_notify_app_foregrounded();
 +        }
-     }
- }
- 
++    }
++}
++
 +#ifdef __ANDROID__
-+/* Maximum logical width before we bump to the next integer scale.  Anything
-+ * at or above this is considered "too dense" for the LVGL canvas — most
-+ * phones land at 2x; the Fold/Flip inner display lands at 2x or 3x depending
-+ * on aspect. */
-+#define HELIX_ANDROID_LOGICAL_W_MAX 1920
-+#define HELIX_ANDROID_MIN_SCALE     2
-+#define HELIX_ANDROID_MAX_SCALE     4
-+/* A panel at or below this density (Android's densityDpi) renders 1:1 instead
-+ * of starting at HELIX_ANDROID_MIN_SCALE. HelixScreen's layouts are sized for
-+ * printer-class panels, which all sit at or below 225 DPI (kScaleDeadbandDpi in
-+ * include/display_metrics.h), so halving one throws away resolution it needs:
-+ * the Echo Show 5 (2nd gen) is 960x480 at 195, and 2x gave it a 480x240 canvas,
-+ * below the smallest layout. Phones report 280 and up and keep the 2x floor. */
-+#define HELIX_ANDROID_NATIVE_SCALE_MAX_DPI 225.0f
-+#define HELIX_ANDROID_LOG_TAG       "HelixSDL"
++/* The scale rule lives in src/platform/android_render_scale.cpp so the desktop
++ * unit tests can run it. It divides the native surface by 1, 1.5, 2, 3 or 4:
++ * the smallest candidate that keeps the logical width under 1920 and is at least
++ * the panel density's minimum. Printer-class panels (<= 225 DPI, e.g. the Echo
++ * Show 5 at 195) start at 1; Android's hdpi bucket (<= 260, the 10" 1920x1200
++ * tablets) at 1.5; phones report 280 and up and start at 2. */
++extern float helix_android_render_scale(int native_w, float ddpi);
++extern int helix_android_logical_size(int native, float scale);
++#define HELIX_ANDROID_LOG_TAG "HelixSDL"
 +
 +#define HELIX_ANDROID_LOG(prio, fmt, ...) \
 +    __android_log_print((prio), HELIX_ANDROID_LOG_TAG, fmt, ##__VA_ARGS__)
 +
-+/* Compute an integer-scale logical resolution that divides evenly into the
-+ * native surface size and push it into LVGL + SDL.  Called at startup from
-+ * window_create() (after init_display) AND from SDL_WINDOWEVENT_RESIZED so the
-+ * LVGL canvas tracks fold/unfold transitions on foldable devices (#941). */
++/* Pick the render scale for the native surface, derive the logical resolution
++ * and push it into LVGL + SDL.  Called at startup from window_create() (after
++ * init_display) AND from SDL_WINDOWEVENT_RESIZED so the LVGL canvas tracks
++ * fold/unfold transitions on foldable devices (#941). */
 +static void apply_android_logical_resolution(lv_display_t * disp)
 +{
 +    SDL_Renderer * renderer = lv_sdl_backend_ops.get_renderer(disp);
@@ -250,36 +244,31 @@ index 21d1de0a9..87fd768d1 100644
 +            "apply_android_logical_resolution: native size unavailable (%dx%d)",
 +            native_w, native_h);
 +        return;
-+    }
+     }
 +
-+    int min_scale = HELIX_ANDROID_MIN_SCALE;
 +    float ddpi = 0.0f;
-+    if(SDL_GetDisplayDPI(0, &ddpi, NULL, NULL) == 0 && ddpi > 0.0f &&
-+       ddpi <= HELIX_ANDROID_NATIVE_SCALE_MAX_DPI) {
-+        min_scale = 1;
-+    }
++    if(SDL_GetDisplayDPI(0, &ddpi, NULL, NULL) != 0) ddpi = 0.0f;
 +
-+    /* Smallest integer scale whose logical width is < HELIX_ANDROID_LOGICAL_W_MAX.
-+     * Gives the highest usable resolution with pixel-perfect upscaling. */
-+    int scale = 1;
-+    for(int s = min_scale; s <= HELIX_ANDROID_MAX_SCALE; s++) {
-+        if(native_w / s < HELIX_ANDROID_LOGICAL_W_MAX) {
-+            scale = s;
-+            break;
-+        }
-+    }
-+
-+    int32_t logical_w = native_w / scale;
-+    int32_t logical_h = native_h / scale;
++    const float scale = helix_android_render_scale(native_w, ddpi);
++    int32_t logical_w = helix_android_logical_size(native_w, scale);
++    int32_t logical_h = helix_android_logical_size(native_h, scale);
 +    int32_t prev_w = lv_display_get_horizontal_resolution(disp);
 +    int32_t prev_h = lv_display_get_vertical_resolution(disp);
++
++    /* A fractional scale is upscaled with linear filtering; an integer scale
++     * stays pixel-perfect with nearest.  SDL reads this hint only when a texture
++     * is created, so it is set before lv_display_set_resolution() below, whose
++     * resolution-changed handler recreates the framebuffer texture.  An
++     * unchanged resolution keeps the texture, and with it the filter, that the
++     * same scale gave it before. */
++    SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, scale == (float)(int)scale ? "0" : "1");
 +
 +    SDL_RenderSetLogicalSize(renderer, logical_w, logical_h);
 +
 +    if(logical_w == prev_w && logical_h == prev_h) {
 +        HELIX_ANDROID_LOG(ANDROID_LOG_DEBUG,
-+            "logical resolution unchanged: %dx%d (native %dx%d, %dx)",
-+            logical_w, logical_h, native_w, native_h, scale);
++            "logical resolution unchanged: %dx%d (native %dx%d, %.1fx)",
++            logical_w, logical_h, native_w, native_h, (double)scale);
 +        return;
 +    }
 +
@@ -293,15 +282,14 @@ index 21d1de0a9..87fd768d1 100644
 +    dsc->ignore_size_chg = 0;
 +
 +    HELIX_ANDROID_LOG(ANDROID_LOG_INFO,
-+        "logical %dx%d -> %dx%d (native %dx%d, %.0f dpi, %dx integer)",
-+        prev_w, prev_h, logical_w, logical_h, native_w, native_h, (double)ddpi, scale);
-+}
++        "logical %dx%d -> %dx%d (native %dx%d, %.0f dpi, %.1fx)",
++        prev_w, prev_h, logical_w, logical_h, native_w, native_h, (double)ddpi, (double)scale);
+ }
 +#endif
-+
+ 
  static lv_result_t window_create(lv_display_t * disp)
  {
-     LV_ASSERT(disp != NULL);
-@@ -303,24 +507,121 @@ static lv_result_t window_create(lv_display_t * disp)
+@@ -303,24 +496,120 @@ static lv_result_t window_create(lv_display_t * disp)
  #if LV_SDL_FULLSCREEN
      flag |= SDL_WINDOW_FULLSCREEN;
  #endif
@@ -410,10 +398,9 @@ index 21d1de0a9..87fd768d1 100644
  
 +#ifdef __ANDROID__
 +    /* On Android with FULLSCREEN_DESKTOP, the window is at the native surface
-+     * size (e.g. 2272x954). Pick an integer-scale logical resolution so the
-+     * canvas divides evenly into the native surface (no fractional aliasing)
-+     * and let SDL_RenderSetLogicalSize handle upscaling + touch coordinate
-+     * mapping.  The same helper runs on SDL_WINDOWEVENT_RESIZED so fold/
++     * size (e.g. 2272x954). Pick the render scale and logical resolution
++     * (helix_android_render_scale) and let SDL_RenderSetLogicalSize handle
++     * upscaling + touch coordinate mapping.  The same helper runs on SDL_WINDOWEVENT_RESIZED so fold/
 +     * unfold transitions on foldable devices keep the canvas in sync (#941). */
 +    apply_android_logical_resolution(disp);
 +#endif
@@ -425,7 +412,7 @@ index 21d1de0a9..87fd768d1 100644
      return LV_RESULT_OK;
  }
  
-@@ -345,19 +646,24 @@ static void res_chg_event_cb(lv_event_t * e)
+@@ -345,19 +634,24 @@ static void res_chg_event_cb(lv_event_t * e)
  
  static void release_disp_cb(lv_event_t * e)
  {

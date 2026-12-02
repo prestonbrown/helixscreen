@@ -294,3 +294,25 @@ TEST_CASE("timezone_env: apply_system restores the zone the process started with
         CHECK(std::string(::getenv("TZ")) == "JST-9");
     }
 }
+
+TEST_CASE("timezone_env: bionic gets the bare zone name even with a bundled tree",
+          "[timezone_env]") {
+    using helix::timezone_env::tz_value;
+    CHECK(tz_value("America/New_York", "/data/app/files/assets/zoneinfo", false) ==
+          "America/New_York");
+    CHECK(tz_value("America/New_York", "/opt/helix/assets/zoneinfo", true) ==
+          "/opt/helix/assets/zoneinfo/America/New_York");
+    CHECK(tz_value("America/New_York", "", true) == "America/New_York");
+}
+
+TEST_CASE("timezone_env: the Android device zone counts as a known system zone", "[timezone_env]") {
+    using helix::timezone_env::host_zone_known;
+    CHECK(host_zone_known(nullptr, false, "America/New_York"));
+    // bionic treats three characters or fewer as no zone and falls back to GMT.
+    CHECK_FALSE(host_zone_known(nullptr, false, "GMT"));
+    CHECK_FALSE(host_zone_known(nullptr, false, ""));
+    CHECK_FALSE(host_zone_known(nullptr, false, nullptr));
+    CHECK_FALSE(host_zone_known("", false, nullptr));
+    CHECK(host_zone_known("EST5EDT", false, nullptr));
+    CHECK(host_zone_known(nullptr, true, nullptr));
+}

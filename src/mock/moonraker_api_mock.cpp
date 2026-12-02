@@ -794,9 +794,16 @@ void MoonrakerFileTransferAPIMock::download_file_tail(const std::string& root,
 
 void MoonrakerFileTransferAPIMock::download_file_to_path(
     const std::string& root, const std::string& path, const std::string& dest_path,
-    StringCallback on_success, ErrorCallback on_error, ProgressCallback on_progress) {
+    StringCallback on_success, ErrorCallback on_error, ProgressCallback on_progress,
+    CancelFlag cancelled) {
     (void)on_progress; // Progress callback ignored in mock
     download_destinations_.push_back(dest_path);
+    if (cancelled && cancelled->load()) {
+        if (on_error) {
+            on_error(MoonrakerError::unknown("Download cancelled", "download_file_to_path"));
+        }
+        return;
+    }
 
     // Config root: serve HELIX_MOCK_PLUGINS_DIR and the injected config root by full path,
     // so a config download lands on disk exactly what the in-memory root holds.

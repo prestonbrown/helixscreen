@@ -18,12 +18,14 @@
 #include "led/led_auto_state.h"
 #include "led/led_controller.h"
 #include "theme_manager.h"
+#include "web_setup_leds.h"
 
 #include <array>
 #include <string>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 TEST_CASE_METHOD(LVGLUITestFixture, "LED settings: no selection row, an Applies to row",
                  "[led][settings]") {
@@ -669,4 +671,42 @@ TEST_CASE_METHOD(LedSettingsSwatchFixture,
     REQUIRE(mapping != nullptr);
     CHECK(mapping->wled_preset == 9);
     CHECK(std::string(lv_subject_get_string(readout)) == "Preset ID: 9");
+}
+
+TEST_CASE_METHOD(LedSettingsSwatchFixture,
+                 "LED settings: a browser cannot change the macro devices while one is edited",
+                 "[led][settings][macro_devices][web_leds]") {
+    auto& ctrl = helix::led::LedController::instance();
+    helix::led::LedMacroInfo m;
+    m.display_name = "Lamp";
+    m.type = helix::led::MacroLedType::TOGGLE;
+    m.toggle_macro = "LAMP_TOGGLE";
+    ctrl.set_configured_macros({m});
+    auto& overlay = helix::settings::get_led_settings_overlay();
+    REQUIRE(overlay.show(lv_screen_active()));
+    settle();
+    // A rename from the browser before the editor opens, so there is a revert to refuse.
+    helix::web_setup::LedsEndpoint endpoint;
+    const nlohmann::json desk = {
+        {"macro_devices",
+         nlohmann::json::array(
+             {{{"name", "Desk"}, {"type", "toggle"}, {"toggle", "LAMP_TOGGLE"}}})}};
+    REQUIRE(endpoint.handle(helix::SetupRoute::ApplyLeds, desk.dump()).status == 200);
+    helix::settings::LedSettingsOverlayTestAccess::add_macro();
+    settle();
+    REQUIRE(ctrl.configured_macros().size() == 2); // the editor's unsaved draft
+    CHECK(endpoint.handle(helix::SetupRoute::RevertLeds, "").status == 409);
+
+    const auto got =
+        nlohmann::json::parse(endpoint.handle(helix::SetupRoute::GetLeds, "").body, nullptr, false);
+    CHECK(got["macro_devices"]["devices"].size() == 1); // the draft is not a device
+
+    const nlohmann::json body = {
+        {"macro_devices",
+         nlohmann::json::array(
+             {{{"name", "Lamp"}, {"type", "toggle"}, {"toggle", "LAMP_TOGGLE"}}})}};
+    const auto r = endpoint.handle(helix::SetupRoute::ApplyLeds, body.dump());
+    CHECK(r.status == 409);
+    CHECK(r.body.find("editing_on_device") != std::string::npos);
+    CHECK(ctrl.configured_macros().size() == 2);
 }

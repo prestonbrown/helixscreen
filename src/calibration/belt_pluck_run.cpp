@@ -21,6 +21,7 @@ PluckComparison compare_pluck_belts(float a_hz, float b_hz) {
     }
     out.verdict = gap <= kPluckCloseHz ? BeltVerdict::CLOSE : BeltVerdict::ADJUST;
     out.tighten = out.gap_hz > 0.0f ? PluckBelt::A : PluckBelt::B;
+    out.confirm_first = gap > kPluckConfirmHz;
     return out;
 }
 

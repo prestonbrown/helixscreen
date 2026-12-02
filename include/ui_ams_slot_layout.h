@@ -342,7 +342,10 @@ inline void ams_over_lane_label_spans(const float x[], const int row[], const in
 
 /// Whether labels over lanes at @p x, each asking @p need wide, all get their room in
 /// @p rows rows cycling label by label (k % rows), packed with @p pack
-/// (ams_over_lane_label_spans()). No label reaches past @p lo or @p hi.
+/// (ams_over_lane_label_spans()). No label reaches past @p lo or @p hi. Unpacked, a label
+/// fits its row only centered within its half of the way to each neighbor in it: two
+/// neighbors each slid off its lane, away from the other, stand a word space apart and read
+/// as one name, so they take separate rows instead.
 inline bool ams_over_lane_labels_fit(const float x[], const int32_t need[], int n, int32_t gap,
                                      float lo, float hi, int rows, bool pack = false) {
     int row[64];
@@ -350,6 +353,13 @@ inline bool ams_over_lane_labels_fit(const float x[], const int32_t need[], int 
     n = std::min(n, 64);
     for (int k = 0; k < n; ++k)
         row[k] = k % rows;
+    for (int k = 0; k < n && !pack; ++k) {
+        const float half = (float)(need[k] - need[k] / 2);
+        for (int j = 0; j < n; ++j) {
+            if (j != k && row[j] == row[k] && half > std::abs(x[j] - x[k]) / 2 - (float)gap / 2)
+                return false;
+        }
+    }
     ams_over_lane_label_spans(x, row, need, n, gap, lo, hi, span, pack);
     for (int k = 0; k < n; ++k) {
         if (span[k].left + span[k].right < need[k])

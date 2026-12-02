@@ -16,10 +16,12 @@
 #include "ui_print_start_controller.h"
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/log_capture.h"
 #include "../test_helpers/moonraker_client_mock_test_access.h"
 #include "../test_helpers/print_select_panel_fixture.h"
 #include "../test_helpers/print_select_panel_test_access.h"
 #include "../test_helpers/print_start_controller_test_access.h"
+#include "../test_helpers/scoped_cache_dir.h"
 #include "app_globals.h"
 #include "file_analysis.h"
 #include "fit_check.h"
@@ -27,6 +29,7 @@
 #include "gcode_parser.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "helix_plugin_features.h"
+#include "moonraker_api_mock.h"
 #include "print_start_checks.h"
 #include "print_start_inputs.h"
 #include "printer_discovery.h"
@@ -34,6 +37,7 @@
 #include "printer_state.h"
 #include "settings_manager.h"
 #include "tool_state.h"
+#include "tools_used_cache.h"
 
 #include <algorithm>
 #include <fstream>
@@ -106,6 +110,16 @@ std::vector<FitLiveNozzle> live_of(const json& j) {
     return live;
 }
 
+gcode::ToolsSent table_sent(const json& j) {
+    gcode::ToolsSent sent;
+    sent.tools = j["commanded_tools"].get<std::set<int>>();
+    if (j.contains("manual_change_tools")) {
+        sent.manual_change_tools = j["manual_change_tools"].get<std::set<int>>();
+    }
+    sent.tool_select_macros = j.value("tool_select_macros", false);
+    return sent;
+}
+
 FitFile file_of(const json& j) {
     FitFile f;
     if (j["print"].is_object()) {
@@ -118,6 +132,9 @@ FitFile file_of(const json& j) {
     f.max_bed_temp = opt_of(j["max_bed_temp"]);
     for (const auto& t : j["tools"]) {
         f.tools.insert(t.get<int>());
+    }
+    if (j.contains("commanded_tools")) {
+        f.sent = table_sent(j);
     }
     f.nozzle_diameters = j["nozzle_diameters"].get<std::vector<double>>();
     if (j.contains("nozzle_volume_types")) {
@@ -183,6 +200,25 @@ TEST_CASE("findings match the table the plugin reads too", "[plugin_fitcheck]") 
             got.push_back(fit_finding_json(f));
         }
         CHECK(got == c["findings"]);
+    }
+}
+
+TEST_CASE("what a file sends matches the table the plugin reads too", "[plugin_fitcheck][2236]") {
+    const json cases = shared_cases();
+    REQUIRE(cases["scans"].size() >= 23);
+    const FitMachine one_tool = fit_machine_from_settings(kSettings);
+    for (const auto& c : cases["scans"]) {
+        INFO(c["name"].get<std::string>());
+        const gcode::ToolsSent sent = gcode::scan_tools_sent_from_content(c["gcode"]);
+        CHECK(sent == table_sent(c["sent"]));
+        FitFile file;
+        file.tools = c["filaments"].get<std::set<int>>();
+        file.sent = sent;
+        const auto findings = check_fit(one_tool, file);
+        const bool blocks = std::any_of(findings.begin(), findings.end(), [](const FitFinding& f) {
+            return f.kind == FitKind::TooManyTools && f.severity == FitSeverity::Block;
+        });
+        CHECK(blocks == c["blocks"].get<bool>());
     }
 }
 
@@ -669,6 +705,59 @@ TEST_CASE("a record's bounds and header reach the fit check", "[plugin_fitcheck]
     CHECK(findings[2].kind == FitKind::TooManyTools); // tools 0 and 1 on one extruder
 }
 
+TEST_CASE("a one-extruder printer judges the tools a record says the file sends",
+          "[plugin_fitcheck][2236]") {
+    // Two filaments used, as a manual filament change writes them; what the
+    // file sends varies by section.
+    const auto findings_for = [](const json* commanded, bool macros = false) {
+        json analysis = {{"schema", 1},
+                         {"filename", "swap.gcode"},
+                         {"tools", json::array({json{{"tool", 0}}, json{{"tool", 1}}})}};
+        if (commanded != nullptr) {
+            analysis["commanded_tools"] = *commanded;
+            analysis["manual_change_tools"] = json::array({1});
+            analysis["tool_select_macros"] = macros;
+        }
+        const FileAnalysisReply reply =
+            parse_file_analysis_reply(json{{"status", "ready"}, {"analysis", analysis}});
+        REQUIRE(reply.record.has_value());
+        FileStartFacts facts;
+        apply_file_analysis(facts, *reply.record);
+        PrintStartContext ctx;
+        fill_file_context(ctx, facts);
+        return check_fit(fit_machine_from_settings(kSettings), ctx.fit_file);
+    };
+
+    SECTION("a file that sends no T prints") {
+        const json none = json::array();
+        CHECK(findings_for(&none).empty());
+    }
+    SECTION("a file that sends only T0 prints") {
+        const json t0 = json::array({0});
+        CHECK(findings_for(&t0).empty());
+    }
+    SECTION("a file that sends T0 and T1 is stopped") {
+        const json both = json::array({0, 1});
+        const auto findings = findings_for(&both);
+        REQUIRE(findings.size() == 1);
+        CHECK(findings[0].kind == FitKind::TooManyTools);
+        CHECK(findings[0].severity == FitSeverity::Block);
+        CHECK(findings[0].tool == 1);
+    }
+    SECTION("a file that selects tools by macro is judged on the filaments it uses") {
+        const json none = json::array();
+        const auto findings = findings_for(&none, /*macros=*/true);
+        REQUIRE(findings.size() == 1);
+        CHECK(findings[0].severity == FitSeverity::Block);
+    }
+    SECTION("a record that does not say is judged on the filaments it uses") {
+        const auto findings = findings_for(nullptr);
+        REQUIRE(findings.size() == 1);
+        CHECK(findings[0].kind == FitKind::TooManyTools);
+        CHECK(findings[0].severity == FitSeverity::Block);
+    }
+}
+
 // ============================================================================
 // The gate
 // ============================================================================
@@ -997,4 +1086,166 @@ TEST_CASE_METHOD(FitRecordFixture,
     REQUIRE(panel_->select_file_by_name(cool_.name()));
     drain();
     CHECK(severity() == 0);
+}
+
+namespace {
+
+/// Two filaments by the footer's usage; the body sends @p tools between them.
+std::string two_filament_file(const std::string& tools_sent) {
+    return "G28\n"
+           "G1 X10 Y10 Z0.2 F3000\n"
+           "G1 X20 Y10 E1.0\n" +
+           tools_sent +
+           "G1 X20 Y20 E1.0\n"
+           "; filament used [mm] = 400.00, 900.00\n"
+           "; filament used [g] = 1.20, 2.70\n"
+           "; filament_colour = #FF0000;#0000FF\n"
+           "; filament_type = PLA;PLA\n";
+}
+
+const std::string kManualSwap = two_filament_file("; MANUAL_TOOL_CHANGE T1\nM600\n");
+const std::string kToolChange = two_filament_file("T0\nG1 X15 Y15\nT1\n");
+
+/// A one-extruder printer over the mock API with no HelixPrint plugin: the
+/// screen reads each file itself.
+class FitNoPluginFixture : private test::ScopedCacheDir,
+                           private PrintSelectGlobalStateReset,
+                           public PrintSelectPanelFixture {
+  public:
+    FitNoPluginFixture()
+        : PrintSelectPanelFixture(PrintSelectFilelistHandler::Unregistered,
+                                  PrintSelectVisit::Immediate, PrintSelectApi::Mock) {
+        set_moonraker_api(api_.get());
+        PrinterDiscovery hw;
+        hw.parse_objects(json{"extruder"});
+        hw.parse_fit_limits(kSettings);
+        get_printer_state().set_hardware(hw);
+    }
+
+    ~FitNoPluginFixture() override {
+        get_printer_state().set_hardware(PrinterDiscovery{});
+        set_moonraker_api(nullptr);
+        drain();
+    }
+
+    /// Open @p file in the detail view; the card's severity (3 = blocks).
+    int open(const PlantedGcode& file) {
+        panel_->refresh_files(/*force=*/true);
+        drain();
+        REQUIRE(panel_->select_file_by_name(file.name()));
+        drain();
+        auto* detail = PrintSelectPanelTestAccess::detail_view(*panel_);
+        REQUIRE(detail != nullptr);
+        // Its reads of the file run on worker threads.
+        REQUIRE(wait_until([this, detail]() {
+            drain();
+            return detail->is_print_start_ready();
+        }));
+        return lv_subject_get_int(lv_xml_get_subject(nullptr, "detail_fit_check_severity"));
+    }
+
+    /// The fit gate at Print from the open detail view.
+    CheckResult::Verdict start_from_view(const PlantedGcode& file) {
+        auto* controller = PrintSelectPanelTestAccess::print_controller(*panel_);
+        REQUIRE(controller != nullptr);
+        controller->set_file(file.name(), "", {}, "");
+        const PrintStartContext ctx = PrintStartControllerTestAccess::gather(*controller);
+        REQUIRE(ctx.fit_machine.has_value());
+        return gate_fit_check(ctx).verdict;
+    }
+
+    /// The fit gate of a start with no detail view (the print queue's facts).
+    CheckResult::Verdict start_queued(const PlantedGcode& file) {
+        FileStartFactsLoader loader(api_.get());
+        std::optional<FileStartFacts> facts;
+        loader.load(file.name(), [&facts](FileStartFacts f) { facts = std::move(f); });
+        REQUIRE(wait_until([this, &facts]() {
+            drain();
+            return facts.has_value();
+        }));
+        PrintStartContext ctx;
+        fill_file_context(ctx, *facts);
+        ctx.fit_machine = current_fit_machine();
+        REQUIRE(ctx.fit_machine.has_value());
+        return gate_fit_check(ctx).verdict;
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(FitNoPluginFixture,
+                 "without the plugin a one-extruder printer judges the tools a file sends",
+                 "[plugin_fitcheck][2236]") {
+    SECTION("a manual filament change prints from the view and from the queue") {
+        PlantedGcode file("swap_manual.gcode", "", kManualSwap);
+        CHECK(open(file) == 0);
+        CHECK(start_from_view(file) != CheckResult::Verdict::Block);
+        CHECK(start_queued(file) != CheckResult::Verdict::Block);
+    }
+    SECTION("a file that sends T0 and T1 is stopped from the view and from the queue") {
+        PlantedGcode file("swap_tools.gcode", "", kToolChange);
+        CHECK(open(file) == 3);
+        CHECK(start_from_view(file) == CheckResult::Verdict::Block);
+        CHECK(start_queued(file) == CheckResult::Verdict::Block);
+    }
+}
+
+TEST_CASE_METHOD(FitNoPluginFixture,
+                 "a queued start's read of the tools a file sends reaches the detail view",
+                 "[plugin_fitcheck][2236]") {
+    PlantedGcode file("swap_queued_first.gcode", "", kManualSwap);
+    CHECK(start_queued(file) != CheckResult::Verdict::Block);
+    CHECK(open(file) == 0);
+    CHECK(start_from_view(file) != CheckResult::Verdict::Block);
+}
+
+TEST_CASE_METHOD(FitNoPluginFixture,
+                 "a read of what a file sends that fails is tried once per open",
+                 "[plugin_fitcheck][2236]") {
+    PlantedGcode file("swap_unreadable.gcode", "", kManualSwap);
+    FileStartFactsLoader loader(api_.get());
+    std::optional<FileStartFacts> facts;
+    loader.load(
+        file.name(), [&facts](FileStartFacts f) { facts = std::move(f); }, nullptr, nullptr,
+        FileRead::MetadataOnly);
+    drain();
+    REQUIRE(facts.has_value());
+    tools_used_cache().store(file.name(), file_version_of(facts->metadata), {0, 1});
+    // Nowhere to keep a copy: every read of the file fails.
+    static_cast<MoonrakerAPIMock&>(*api_).transfers_mock().mock_no_local_copies(true);
+
+    TextLogCapture log;
+    CHECK(open(file) == 3); // judged on the filaments it uses
+    auto* detail = PrintSelectPanelTestAccess::detail_view(*panel_);
+    for (int i = 0; i < 3; ++i) {
+        detail->refresh_fit_check();
+        drain();
+    }
+    const std::string text = log.get_captured();
+    const std::string attempt = "Reading what " + file.name() + " sends";
+    size_t attempts = 0;
+    for (size_t at = text.find(attempt); at != std::string::npos; at = text.find(attempt, at + 1)) {
+        ++attempts;
+    }
+    CHECK(attempts == 1);
+    CHECK(start_from_view(file) == CheckResult::Verdict::Block);
+}
+
+TEST_CASE_METHOD(
+    FitNoPluginFixture,
+    "a cached read that names only the filaments used is read again for the tools sent",
+    "[plugin_fitcheck][2236]") {
+    PlantedGcode file("swap_cached.gcode", "", kManualSwap);
+    FileStartFactsLoader loader(api_.get());
+    std::optional<FileStartFacts> facts;
+    loader.load(
+        file.name(), [&facts](FileStartFacts f) { facts = std::move(f); }, nullptr, nullptr,
+        FileRead::MetadataOnly);
+    drain();
+    REQUIRE(facts.has_value());
+    REQUIRE(facts->metadata.has_value());
+    tools_used_cache().store(file.name(), file_version_of(facts->metadata), {0, 1});
+
+    CHECK(open(file) == 0);
+    CHECK(start_from_view(file) != CheckResult::Verdict::Block);
 }

@@ -82,6 +82,9 @@ struct Unit {
     std::string kind;
     /// `unit_name`: the user's own name for the unit, empty when unset.
     std::string name;
+    /// `unit_place`: the place the unit sits in (0-based), the engine's
+    /// "MMU n"; idx on engines that predate it.
+    int place = 0;
     std::optional<float> temp, humidity;
     /// ACE Pro capabilities with this unit's reported dryer state laid over.
     DryerInfo dryer;
@@ -90,8 +93,8 @@ struct Unit {
     std::vector<Bay> bays;
 };
 
-/// The unit's label on screen: the user's name when set, else its family and
-/// place ("ACE 1", "CFS 2").
+/// The unit's label on screen: the user's name when set, else its place as the
+/// engine names places ("MMU 1"), whatever kind of unit sits there.
 std::string unit_display_name(const Unit& unit);
 
 /// `last_swap_result`: the most recent swap's outcome.
@@ -106,6 +109,9 @@ struct StatusDelta {
     std::optional<Mode> mode;
     std::optional<std::array<int, kHeadCount>> head_ace;
     std::optional<std::array<bool, kHeadCount>> head_feeder, head_manual;
+    /// From multiACE 1.99: true while a load into that head runs, feeder heads
+    /// included. Absent on older engines; nullopt entry: the head unreported.
+    std::optional<std::array<std::optional<bool>, kHeadCount>> head_loading;
     /// nullopt entry: that head is unloaded.
     std::optional<std::array<std::optional<HeadSource>, kHeadCount>> head_source;
     std::optional<std::vector<int>> ace_heads;

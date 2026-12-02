@@ -31,7 +31,7 @@ The external spool is not a setting. It is stored on the printer, in Moonraker's
 
 ### Material temperatures
 
-The temperatures behind each material preset are edited at **Settings > Printing > Material Temperatures** and saved with your filament overrides. The four preset buttons on the temperature panel are stored in `preset_materials` (whole screen). Edit them from the screen.
+The temperatures behind each material preset are edited at **Settings > Printing > Material Temperatures** and saved with your filament overrides. The same screen's **Flow (mm³/s)** field is saved there as `max_volumetric_speed`, a limit from 0.5 to 100 mm³/s (see [Max flow](../guide/settings/printing.md#max-flow) and [Editing materials and brands by hand](../guide/settings/printing.md#editing-materials-and-brands-by-hand)). The four preset buttons on the temperature panel are stored in `preset_materials` (whole screen). Edit them from the screen.
 
 ---
 

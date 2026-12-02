@@ -451,3 +451,143 @@ TEST_CASE("A local moonraker.log reaches the bundle with its credentials redacte
     CHECK(log.find("\n[authorization]\n") != std::string::npos);
     CHECK(log.find("Klippy Connection Established") != std::string::npos);
 }
+
+/**
+ * settings.json holds the lock PIN's hash record, the remote screen's pairing
+ * secret and browser tokens, the Wi-Fi network and password, and the API keys.
+ * A bundle carries settings for triage, so each of these must leave redacted,
+ * by its key or by the shape of its value, while plain settings still read.
+ */
+TEST_CASE("Settings secrets never reach a debug bundle", "[debug-bundle][security]") {
+    ConfigDirGuard guard("debug_bundle_settings_secrets");
+
+    const std::string legacy_pin_hash =
+        "8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92";
+    const std::string kdf_salt = "3f9a1c0e7b2d4f6a8c1e3b5d7f9a0c2e";
+    const std::string kdf_key = "b7e4c1a9d3f60258e1c7a4b9d2f05836e9c1a7b4d0f2e5836c9a1b7d4e0f2a58";
+    const std::string kdf_record = "pbkdf2-sha512$210000$" + kdf_salt + "$" + kdf_key;
+    const std::string pair_secret = "PairCode-517283";
+    const std::string paired_token = "browser-token-7Qx2Lm9Vz4";
+    const std::string wifi_ssid = "HomeNetwork-Ssid-61c2";
+    const std::string wifi_password = "WifiPass-61c2-hunter";
+    const std::string wifi_psk = "PskValue-61c2-lima";
+    const std::string wifi_passphrase = "Passphrase-61c2-oscar";
+    const std::string moonraker_key = "MoonKey61c2abc";
+    const std::string spoolman_key = "SpoolKey61c2xyz";
+
+    json settings = {
+        {"config_version", 1},
+        {"display_name", "Bench Voron"},
+        {"security",
+         {{"pin_hash", kdf_record},
+          {"pin_hash_legacy", legacy_pin_hash},
+          {"pin_misses", 4},
+          {"pin_misses_remote", 2},
+          {"auto_lock", true}}},
+        {"remote_screen",
+         {{"enabled", true},
+          {"port", 8086},
+          {"pair_secret", pair_secret},
+          {"paired_tokens", json::array({paired_token})}}},
+        {"wifi",
+         {{"ssid", wifi_ssid},
+          {"password", wifi_password},
+          {"psk", wifi_psk},
+          {"passphrase", wifi_passphrase}}},
+        {"wifi_country", "US"},
+        {"printers", {{"default", {{"moonraker_api_key", moonraker_key}}}}},
+        {"spoolman", {{"api_key", spoolman_key}}},
+    };
+    {
+        std::ofstream out(guard.dir / "settings.json");
+        out << settings.dump();
+    }
+
+    const json collected = helix::DebugBundleCollector::collect_sanitized_settings();
+    // The guard's settings.json is the one read, or nothing below proves anything.
+    REQUIRE(collected.value("display_name", "") == "Bench Voron");
+
+    const std::string serialized = helix::json_util::safe_dump(collected);
+    for (const std::string& secret :
+         {legacy_pin_hash, kdf_record, kdf_salt, kdf_key, pair_secret, paired_token, wifi_ssid,
+          wifi_password, wifi_psk, wifi_passphrase, moonraker_key, spoolman_key}) {
+        INFO("secret: " << secret);
+        CHECK(serialized.find(secret) == std::string::npos);
+    }
+    // A miss count tells an attacker how many guesses remain before a wait.
+    CHECK(collected["security"]["pin_misses"] == json("[REDACTED]"));
+    CHECK(collected["security"]["pin_misses_remote"] == json("[REDACTED]"));
+
+    // Plain settings stay readable for triage.
+    CHECK(collected["security"]["auto_lock"] == json(true));
+    CHECK(collected["remote_screen"]["port"] == json(8086));
+    CHECK(collected["wifi_country"] == json("US"));
+}
+
+TEST_CASE("A KDF or crypt record is redacted wherever it appears", "[debug-bundle][security]") {
+    using helix::DebugBundleCollector;
+    const std::string salt = "0011223344556677889900aabbccddee";
+    const std::string record = "pbkdf2-sha512$210000$" + salt + "$ffeeddccbbaa99887766554433221100";
+
+    // Under a key no pattern names.
+    json node = {{"notes", record},
+                 {"history", json::array({"$6$rounds=5000$saltsalt$abcdefXYZ"})}};
+    const std::string out = DebugBundleCollector::sanitize_json(node).dump();
+    CHECK(out.find(salt) == std::string::npos);
+    CHECK(out.find("saltsalt") == std::string::npos);
+
+    // Inside a line of text, with the words around it kept.
+    const std::string line =
+        DebugBundleCollector::sanitize_value("stored record " + record + " for user");
+    CHECK(line.find(salt) == std::string::npos);
+    CHECK(line.find("stored record") != std::string::npos);
+    CHECK(DebugBundleCollector::sanitize_value(
+              "$argon2id$v=19$m=65536,t=3,p=4$c29tZXNhbHQ$RdescudvJCsgt3ub")
+              .find("c29tZXNhbHQ") == std::string::npos);
+    CHECK(DebugBundleCollector::sanitize_value("$2b$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi") ==
+          "[REDACTED_HASH]");
+}
+
+TEST_CASE("A log line carrying a PIN hash or a token list is redacted",
+          "[debug-bundle][security]") {
+    using helix::DebugBundleCollector;
+    const std::string hash(64, 'a');
+    const std::string pin_line =
+        DebugBundleCollector::sanitize_value("lock: loaded pin_hash=" + hash + " from settings");
+    CHECK(pin_line.find(hash) == std::string::npos);
+    CHECK(pin_line.find("pin_hash") != std::string::npos);
+
+    const std::string tokens_line = DebugBundleCollector::sanitize_value(
+        "web: paired_tokens=[tokA1b2c3d4e5f6, tokG7h8i9j0k1l2] loaded");
+    CHECK(tokens_line.find("tokA1b2c3d4e5f6") == std::string::npos);
+    CHECK(tokens_line.find("tokG7h8i9j0k1l2") == std::string::npos);
+    CHECK(tokens_line.find("paired_tokens") != std::string::npos);
+}
+
+TEST_CASE("Printer pins, hashes and network fields stay diagnostic", "[debug-bundle][privacy]") {
+    // Klipper names its MCU pins `*_pin` and `pin`, BLTouch options start with
+    // `pin_`, and Moonraker's update manager reports git hashes: none is a
+    // secret, and a triage reader needs each of them.
+    json cfg = R"({
+        "stepper_x": {"step_pin": "PF13", "endstop_pin": "^PG6"},
+        "output_pin caselight": {"pin": "PB3"},
+        "bltouch": {"sensor_pin": "^PB7", "pin_up_touch_mode_reports_triggered": false,
+                    "pin_move_time": 0.68},
+        "update_manager": {"current_hash": "0123456789abcdef0123456789abcdef01234567",
+                           "remote_hash": "fedcba9876543210fedcba9876543210fedcba98"},
+        "gcode_macro PRINT_START": {"gcode": "SET_PIN PIN=caselight VALUE=1"},
+        "network": {"rssi": -52, "wifi_country": "US"}
+    })"_json;
+
+    const json out = helix::DebugBundleCollector::sanitize_json(cfg);
+    CHECK(out["stepper_x"]["step_pin"] == json("PF13"));
+    CHECK(out["stepper_x"]["endstop_pin"] == json("^PG6"));
+    CHECK(out["output_pin caselight"]["pin"] == json("PB3"));
+    CHECK(out["bltouch"]["sensor_pin"] == json("^PB7"));
+    CHECK(out["bltouch"]["pin_up_touch_mode_reports_triggered"] == json(false));
+    CHECK(out["bltouch"]["pin_move_time"] == json(0.68));
+    CHECK(out["update_manager"]["current_hash"] == cfg["update_manager"]["current_hash"]);
+    CHECK(out["update_manager"]["remote_hash"] == cfg["update_manager"]["remote_hash"]);
+    CHECK(out["gcode_macro PRINT_START"]["gcode"] == json("SET_PIN PIN=caselight VALUE=1"));
+    CHECK(out["network"] == cfg["network"]);
+}

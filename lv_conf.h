@@ -119,9 +119,10 @@
  * The desktop dev build keeps the thread deliberately: a draw task reading a buffer the main
  * thread has already freed can only happen while a real render thread exists, so only then
  * can tests/unit/test_info_qr_modal_stress (under ASAN) and test_draw_buf_guard's drain
- * assertion fail. Its CPU cost is irrelevant on a dev machine. HELIX_DISPLAY_SDL is set only
- * for the sdl backend, which only the native target uses. */
-#ifdef HELIX_DISPLAY_SDL
+ * assertion fail. Its CPU cost is irrelevant on a dev machine. HELIX_DISPLAY_SDL is set for
+ * the sdl backend, which the native target and the Android app use; the Android app ships, so
+ * it renders inline like every board. */
+#if defined(HELIX_DISPLAY_SDL) && !defined(__ANDROID__)
     #define LV_USE_OS LV_OS_PTHREAD
 #else
     #define LV_USE_OS LV_OS_NONE
@@ -1780,8 +1781,9 @@
 /** Display driver built on the TFT_eSPI Arduino library, which must be available in the build. */
 #define LV_USE_TFT_ESPI 0
 
-/** Read touchscreen, mouse and keyboard input from Linux /dev/input event devices. */
-#if defined(HELIX_DISPLAY_FBDEV) || defined(HELIX_DISPLAY_DRM)
+/** Read touchscreen, mouse and keyboard input from Linux /dev/input event devices.
+ *  HELIX_TEST_EVDEV is defined only by the unit tests' own compile of lv_evdev.c. */
+#if defined(HELIX_DISPLAY_FBDEV) || defined(HELIX_DISPLAY_DRM) || defined(HELIX_TEST_EVDEV)
     #define LV_USE_EVDEV 1
 #else
     #define LV_USE_EVDEV 0

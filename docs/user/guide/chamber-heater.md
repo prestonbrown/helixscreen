@@ -157,7 +157,7 @@ Restart Klipper (`FIRMWARE_RESTART` from any console, or the restart menu in Flu
 In HelixScreen you should now see:
 
 - A **chamber row** in the Temperatures widget on the home panel.
-- A chamber target you can set from the chamber temperature screen (preset buttons or **Custom...**), and from material presets that call for one, such as ABS.
+- A chamber target you can set from the chamber temperature screen (preset buttons or **Custom**), and from material presets that call for one, such as ABS.
 - A **chamber card** on that screen showing the heater's health. See [Temperature](temperature.md#chamber-heater-diagnostics) for what each part means.
 - On stock firmware, a **Start Drying** button on that card. See [Drying Filament in the Chamber](temperature.md#drying-filament-in-the-chamber).
 

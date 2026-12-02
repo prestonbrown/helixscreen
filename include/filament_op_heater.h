@@ -34,6 +34,7 @@
 #include "filament_op_execute.h"
 #include "filament_op_slot_resolver.h"
 #include "helix_shared_callback.h"
+#include "temperature_rules.h"
 
 #include <chrono>
 #include <cstdint>
@@ -57,8 +58,7 @@ enum class FilamentHeatOp { Load, Unload, Purge, Extrude, Retract };
 /// Short lowercase name for @p op, for log lines. Never null.
 [[nodiscard]] const char* filament_heat_op_name(FilamentHeatOp op);
 
-/// A preheat is reached, and a hot nozzle counts as hot, within this many degrees.
-inline constexpr int kPreheatMarginC = 5;
+using helix::temperature_rules::kPreheatMarginC;
 
 /// What the nozzle reads now and what the op needs, in whole degrees.
 struct PreheatInputs {

@@ -22,6 +22,7 @@
 // those predicates are now unconditional. Prefer fixing the data over adding an
 // allowlist back; an allowlist that outlives its fix is just a slower drift.
 
+#include "../test_helpers/afc_wire.h"
 #include "../test_helpers/sample_checks.h"
 #include "ams_backend_ad5x_ifs.h"
 #include "ams_backend_mock.h"
@@ -582,10 +583,6 @@ TEST_CASE_METHOD(HelixTestFixture, "every mock-backend fixture material resolves
     using ModeSetter = std::function<void(helix::AmsBackendMock&)>;
     const std::vector<std::pair<const char*, ModeSetter>> kModes = {
         {"default", [](helix::AmsBackendMock&) {}},
-        {"multi_unit", [](helix::AmsBackendMock& b) { b.set_multi_unit_mode(true); }},
-        {"mixed_topology", [](helix::AmsBackendMock& b) { b.set_mixed_topology_mode(true); }},
-        {"vivid_mixed", [](helix::AmsBackendMock& b) { b.set_vivid_mixed_mode(true); }},
-        {"htlf_toolchanger", [](helix::AmsBackendMock& b) { b.set_htlf_toolchanger_mode(true); }},
     };
 
     size_t checked = 0;
@@ -614,9 +611,40 @@ TEST_CASE_METHOD(HelixTestFixture, "every mock-backend fixture material resolves
         }
     }
 
+    // The AFC rigs the --test printer publishes carry their lanes' materials in AFC's own
+    // status objects.
+    constexpr const char* kAfcRigs[] = {"afc",     "multi",   "mixed",    "vivid",
+                                        "htlf",    "torture", "stealth",  "afc_direct",
+                                        "afc_ace", "afc_cfs", "afc_bmcu", "quattro_box"};
+    for (const char* rig : kAfcRigs) {
+        const size_t before = checked;
+        const auto status = helix::test::afc_rig(rig).status;
+        for (auto it = status.begin(); it != status.end(); ++it) {
+            const std::string& key = it.key();
+            if (key.rfind("AFC_lane ", 0) != 0 && key.rfind("AFC_stepper ", 0) != 0) {
+                continue;
+            }
+            const auto field = it.value().find("material");
+            if (field == it.value().end() || !field->is_string()) {
+                continue;
+            }
+            const std::string material = field->get<std::string>();
+            if (material.empty() || kNonResolvingFixtureMaterials.count(material) > 0) {
+                continue;
+            }
+            INFO("AFC rig: " << rig << " " << key << " material: " << material);
+            CHECK(find_material(material).has_value());
+            ++checked;
+        }
+        if (checked == before) {
+            silent_modes += std::string(silent_modes.empty() ? "" : ", ") + rig;
+        }
+    }
+
     // Guard the guard: if the mock stops producing slots (API drift, start() failing
     // silently), the loop above would vacuously pass while checking nothing.
-    INFO("materials checked across " << kModes.size() << " mock configurations");
+    INFO("materials checked across " << kModes.size() + std::size(kAfcRigs)
+                                     << " mock configurations");
     CHECK(checked >= 20);
     // And every configuration in the table took part, or its fixture goes unchecked.
     INFO("modes with no material checked: " << silent_modes);

@@ -303,8 +303,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "ams_mini bypass: stacked units share one bypass beside every row",
                  "[ams][mini_status][mini-bypass]") {
     AlwaysShowSetting setting(true);
-    auto mock = std::make_unique<AmsBackendMock>(4);
-    mock->set_multi_unit_mode(true);
+    auto mock = std::make_unique<AmsBackendMock>(6);
+    mock->set_unit_layout({4, 2});
     install_mock(std::move(mock));
     BypassSpool bypass_spool;
     REQUIRE(AmsState::instance().system_info()->units.size() >= 2);
@@ -426,8 +426,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "ams_mini bypass: lanes that overflow scroll while the bypass cell stays in view",
                  "[ams][mini_status][mini-bypass]") {
     AlwaysShowSetting setting(true);
-    auto mock = std::make_unique<AmsBackendMock>(4);
-    mock->set_multi_unit_mode(true);
+    auto mock = std::make_unique<AmsBackendMock>(6);
+    mock->set_unit_layout({4, 2});
     install_mock(std::move(mock));
     BypassSpool bypass_spool;
 

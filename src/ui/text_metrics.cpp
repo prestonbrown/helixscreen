@@ -5,6 +5,9 @@
 
 #include "lvgl/src/misc/lv_text_private.h" // lv_text_get_width
 
+#include <algorithm>
+#include <climits>
+#include <cmath>
 #include <cstring>
 
 namespace helix::ui {
@@ -25,6 +28,37 @@ int32_t text_width(const char* txt, const lv_font_t* font, int32_t letter_space)
         return 0;
     }
     return text_width_n(txt, static_cast<uint32_t>(std::strlen(txt)), font, letter_space);
+}
+
+lv_point_t text_ink_center_shift(const char* txt, const lv_font_t* font, int32_t letter_space) {
+    if (!txt || !*txt || !font)
+        return {0, 0};
+    // The glyphs' box, from the top-left of the label's line, placed as lv_draw_label places
+    // them: each at the pen, raised from the baseline by its own offset.
+    int32_t x1 = INT32_MAX, y1 = INT32_MAX, x2 = INT32_MIN, y2 = INT32_MIN;
+    int32_t pen = 0;
+    uint32_t i = 0;
+    uint32_t letter = lv_text_encoded_next(txt, &i);
+    while (letter) {
+        const uint32_t next = lv_text_encoded_next(txt, &i);
+        lv_font_glyph_dsc_t g = {};
+        if (lv_font_get_glyph_dsc(font, &g, letter, next) && g.box_w > 0 && g.box_h > 0) {
+            const int32_t top = (font->line_height - font->base_line) - g.box_h - g.ofs_y;
+            x1 = std::min(x1, pen + g.ofs_x);
+            x2 = std::max(x2, pen + g.ofs_x + g.box_w);
+            y1 = std::min(y1, top);
+            y2 = std::max(y2, top + g.box_h);
+        }
+        pen += g.adv_w + letter_space;
+        letter = next;
+    }
+    if (x1 > x2)
+        return {0, 0};
+    // The label's box: its text's width, one line tall.
+    const int32_t w = text_width(txt, font, letter_space);
+    const int32_t h = lv_font_get_line_height(font);
+    return {(int32_t)std::lround((float)(w - x1 - x2) / 2.0f),
+            (int32_t)std::lround((float)(h - y1 - y2) / 2.0f)};
 }
 
 void fit_dropdown_to_text(lv_obj_t* dropdown) {

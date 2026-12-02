@@ -28,7 +28,7 @@ index ef604c262..f5e0f664b 100644
   * Returns the status indicating whether an LV_KEY could not be processed.
   * @param e         pointer to an event
 diff --git a/src/drivers/evdev/lv_evdev.c b/src/drivers/evdev/lv_evdev.c
-index 518d400c1..ab3627847 100644
+index 518d400c1..d6c9a0ddc 100644
 --- a/src/drivers/evdev/lv_evdev.c
 +++ b/src/drivers/evdev/lv_evdev.c
 @@ -12,6 +12,7 @@
@@ -55,10 +55,14 @@ index 518d400c1..ab3627847 100644
  /**********************
   *      TYPEDEFS
   **********************/
-@@ -60,12 +70,53 @@ typedef struct {
+@@ -60,12 +70,57 @@ typedef struct {
      int key;
      lv_indev_state_t state;
      bool deleting;
++    /* Whether the pointer state this driver last handed LVGL was pressed. A read
++     * stops at the end of a frame that presses a pointer reported released (see
++     * _evdev_read). */
++    bool reported_pressed;
 +    /* Last coordinate pair handed to _evdev_process_pointer, recorded BEFORE the
 +     * axis swap and before the linear ABS-range scale. This is the only place the
 +     * untouched digitizer reading is still available: the scale clamps to the
@@ -109,7 +113,7 @@ index 518d400c1..ab3627847 100644
  #endif
  } lv_evdev_t;
  
-@@ -129,6 +180,14 @@ static lv_point_t _evdev_process_pointer(lv_indev_t * indev, int x, int y)
+@@ -129,6 +184,14 @@ static lv_point_t _evdev_process_pointer(lv_indev_t * indev, int x, int y)
      lv_evdev_t * dsc = lv_indev_get_driver_data(indev);
      LV_ASSERT(dsc != NULL);
  
@@ -124,7 +128,7 @@ index 518d400c1..ab3627847 100644
      int swapped_x = dsc->swap_axes ? y : x;
      int swapped_y = dsc->swap_axes ? x : y;
  
-@@ -140,9 +199,60 @@ static lv_point_t _evdev_process_pointer(lv_indev_t * indev, int x, int y)
+@@ -140,9 +203,72 @@ static lv_point_t _evdev_process_pointer(lv_indev_t * indev, int x, int y)
      lv_point_t p;
      p.x = _evdev_calibrate(swapped_x, dsc->min_x, dsc->max_x, offset_x, offset_x + width - 1);
      p.y = _evdev_calibrate(swapped_y, dsc->min_y, dsc->max_y, offset_y, offset_y + height - 1);
@@ -182,10 +186,22 @@ index 518d400c1..ab3627847 100644
 +}
 +#endif
 +
++/* Whether the buffered state read so far reports the pointer pressed: slot 0 once it
++ * holds a coordinate, otherwise the BTN_TOUCH / TRACKING_ID state. */
++static bool _evdev_pointer_pressed(const lv_evdev_t * dsc)
++{
++#if LV_USE_GESTURE_RECOGNITION
++    if(dsc->touch_count > 0) {
++        return dsc->touch_data[0].state == LV_INDEV_STATE_PRESSED && _evdev_slot_has_coords(dsc, 0);
++    }
++#endif
++    return dsc->state == LV_INDEV_STATE_PRESSED;
++}
++
  static void _evdev_async_delete_cb(void * user_data)
  {
      lv_indev_t * indev = user_data;
-@@ -185,6 +295,7 @@ static void _evdev_read(lv_indev_t * indev, lv_indev_data_t * data)
+@@ -185,6 +311,7 @@ static void _evdev_read(lv_indev_t * indev, lv_indev_data_t * data)
  #if LV_USE_GESTURE_RECOGNITION
                      if(in.code == ABS_MT_POSITION_X && dsc->current_slot < MAX_TOUCH_POINTS) {
                          dsc->touch_data[dsc->current_slot].point.x = in.value;
@@ -193,7 +209,7 @@ index 518d400c1..ab3627847 100644
                          dsc->touch_data_changed = true;
                          LV_LOG_TRACE("MT_X update: slot=%d, x=%d", dsc->current_slot, in.value);
                      }
-@@ -195,6 +306,7 @@ static void _evdev_read(lv_indev_t * indev, lv_indev_data_t * data)
+@@ -195,6 +322,7 @@ static void _evdev_read(lv_indev_t * indev, lv_indev_data_t * data)
  #if LV_USE_GESTURE_RECOGNITION
                      if(in.code == ABS_MT_POSITION_Y && dsc->current_slot < MAX_TOUCH_POINTS) {
                          dsc->touch_data[dsc->current_slot].point.y = in.value;
@@ -201,7 +217,7 @@ index 518d400c1..ab3627847 100644
                          dsc->touch_data_changed = true;
                          LV_LOG_TRACE("MT_Y update: slot=%d, y=%d", dsc->current_slot, in.value);
                      }
-@@ -283,7 +395,14 @@ static void _evdev_read(lv_indev_t * indev, lv_indev_data_t * data)
+@@ -283,7 +411,14 @@ static void _evdev_read(lv_indev_t * indev, lv_indev_data_t * data)
                  int active_touches = 0;
  
                  for(int i = 0; i < dsc->touch_count; i++) {
@@ -217,7 +233,29 @@ index 518d400c1..ab3627847 100644
                          calibrated_touch_data[active_touches] = dsc->touch_data[i];
  
                          lv_point_t calib_point = _evdev_process_pointer(indev, dsc->touch_data[i].point.x, dsc->touch_data[i].point.y);
-@@ -330,14 +449,46 @@ static void _evdev_read(lv_indev_t * indev, lv_indev_data_t * data)
+@@ -311,6 +446,21 @@ static void _evdev_read(lv_indev_t * indev, lv_indev_data_t * data)
+             }
+         }
+ #endif
++
++        /* A frame that presses the pointer ends this read, and LVGL reads again at
++         * once for the rest of the buffer. Reporting only the buffer's final state
++         * would hide a press whose release is already queued behind it: a tap written
++         * in one burst (an injected one, or any tap shorter than the read period)
++         * would never reach LVGL. Only a new press splits: a release still merges
++         * with what follows it, so a finger that bounces release-press-release as it
++         * lifts off a scroll reads as one release rather than a click at the lift
++         * point, and frames that only move the pointer collapse into one read. */
++        if(in.type == EV_SYN && in.code == SYN_REPORT &&
++           lv_indev_get_type(indev) == LV_INDEV_TYPE_POINTER &&
++           !dsc->reported_pressed && _evdev_pointer_pressed(dsc)) {
++            data->continue_reading = true;
++            break;
++        }
+     }
+ 
+     if(!dsc->deleting && br == -1 && errno != EAGAIN) {
+@@ -330,42 +480,86 @@ static void _evdev_read(lv_indev_t * indev, lv_indev_data_t * data)
              data->state = dsc->state;
              data->key = dsc->key;
              break;
@@ -267,9 +305,10 @@ index 518d400c1..ab3627847 100644
                  data->point = _evdev_process_pointer(indev, dsc->root_x, dsc->root_y);
              }
  #else
-@@ -345,27 +496,38 @@ static void _evdev_read(lv_indev_t * indev, lv_indev_data_t * data)
+             data->state = dsc->state;
              data->point = _evdev_process_pointer(indev, dsc->root_x, dsc->root_y);
  #endif
++            dsc->reported_pressed = _evdev_pointer_pressed(dsc);
              break;
 +        }
          default:
@@ -315,7 +354,7 @@ index 518d400c1..ab3627847 100644
      {
          int new_count = 0;
          for(int i = 0; i < dsc->touch_count; i++) {
-@@ -597,6 +759,36 @@ lv_indev_t * lv_evdev_create_fd(lv_indev_type_t indev_type, int fd)
+@@ -597,6 +791,36 @@ lv_indev_t * lv_evdev_create_fd(lv_indev_type_t indev_type, int fd)
          else {
              LV_LOG_INFO("ioctl EVIOCGABS(ABS_Y) failed: %s", strerror(errno));
          }
@@ -352,7 +391,7 @@ index 518d400c1..ab3627847 100644
      }
  
      lv_indev_t * indev = lv_indev_create();
-@@ -732,6 +924,16 @@ uint16_t lv_evdev_get_raw_key(lv_event_t * e)
+@@ -732,6 +956,16 @@ uint16_t lv_evdev_get_raw_key(lv_event_t * e)
      return 0;
  }
  

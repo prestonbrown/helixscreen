@@ -177,7 +177,8 @@ bool BatchFilamentModal::row_at_toolhead(const AmsBackend& backend, int head, in
 }
 
 std::string BatchFilamentModal::head_row_label(const AmsBackend& backend, const HeadRowText& text) {
-    std::string label = active_backend_head_name_label(backend, text.head);
+    std::string label =
+        active_backend_head_badge_label(backend, backend.get_system_info(), text.head);
     if (text.show_slot && text.slot >= 0) {
         label += " \u00b7 " + active_tool_lane_label(text.slot_noun, text.slot);
     }
@@ -239,13 +240,14 @@ void BatchFilamentModal::on_show() {
         text.slot = row.slot;
         // A slot is worth naming where several can feed the head, or where
         // the machine has one head and the slot is the whole answer.
-        text.show_slot = !single_select(op_) && (view.heads.size() == 1 || row.slot != row.head);
+        text.show_slot = !single_select(op_) &&
+                         (row.lane_choice || view.heads.size() == 1 || row.slot != row.head);
         text.reason = row.enabled ? std::string() : row.reason;
         text.info = row.slot >= 0 ? backend->get_slot_info(row.slot) : SlotInfo{};
         text.present = row.slot >= 0 ? slot_presence(text.info) : std::nullopt;
         text.at_toolhead = row_at_toolhead(*backend, row.head, row.slot);
-        items.push_back({std::to_string(row.head), head_row_label(*backend, text), row.preselected,
-                         row.enabled});
+        items.push_back({std::to_string(items.size()), head_row_label(*backend, text),
+                         row.preselected, row.enabled});
     }
     const auto enabled_rows = static_cast<size_t>(std::count_if(
         rows_.begin(), rows_.end(), [](const HeadPickRow& row) { return row.enabled; }));
@@ -263,16 +265,26 @@ void BatchFilamentModal::on_show() {
     spdlog::debug("[HeadPicker] {} row(s) populated", items.size());
 }
 
-void BatchFilamentModal::on_ok() {
-    const std::vector<int> heads = selected_slots(multiselect_.get_selected_keys());
+std::vector<HeadPickRow> BatchFilamentModal::chosen_rows(const std::vector<HeadPickRow>& rows,
+                                                         const std::vector<std::string>& keys) {
+    // A key is a row's index: a head offering several lanes has a row per lane.
     std::vector<HeadPickRow> chosen;
-    for (int head : heads) {
-        for (const HeadPickRow& row : rows_) {
-            if (row.head == head && row.enabled) {
-                chosen.push_back(row);
-            }
+    for (int index : selected_slots(keys)) {
+        if (index < 0 || index >= static_cast<int>(rows.size())) {
+            continue;
+        }
+        const HeadPickRow& row = rows[static_cast<size_t>(index)];
+        const bool head_taken = std::any_of(
+            chosen.begin(), chosen.end(), [&](const HeadPickRow& c) { return c.head == row.head; });
+        if (row.enabled && !head_taken) {
+            chosen.push_back(row);
         }
     }
+    return chosen;
+}
+
+void BatchFilamentModal::on_ok() {
+    const std::vector<HeadPickRow> chosen = chosen_rows(rows_, multiselect_.get_selected_keys());
     if (chosen.empty()) {
         NOTIFY_WARNING("{}", lv_tr("Select at least one"));
         return; // keep the picker open: nothing was chosen

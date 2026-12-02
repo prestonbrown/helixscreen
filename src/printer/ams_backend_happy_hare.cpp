@@ -305,6 +305,33 @@ AmsSystemInfo AmsBackendHappyHare::get_system_info() const {
         unit.environment = env;
     }
 
+    // A gate sealed in its own box (EMU) carries its own sensor's reading.
+    for (auto& unit : info.units) {
+        for (auto& slot : unit.slots) {
+            const size_t gate =
+                static_cast<size_t>(std::max(unit.first_slot_global_index + slot.slot_index, 0));
+            if (gate >= lane_environment_sensors_.size() ||
+                lane_environment_sensors_[gate].empty()) {
+                continue;
+            }
+            const std::string& sensor = lane_environment_sensors_[gate];
+            const auto t = sensor_temp_.find(sensor);
+            const auto h = sensor_humidity_.find(sensor);
+            if (t == sensor_temp_.end() && h == sensor_humidity_.end()) {
+                continue;
+            }
+            EnvironmentData env;
+            if (t != sensor_temp_.end()) {
+                env.temperature_c = t->second;
+            }
+            if (h != sensor_humidity_.end()) {
+                env.humidity_pct = h->second;
+                env.has_humidity = true;
+            }
+            slot.environment = env;
+        }
+    }
+
     return info;
 }
 
@@ -494,6 +521,22 @@ void AmsBackendHappyHare::apply_mmu_status_locked(const happy_hare::MmuStatusDel
     apply_mmu_telemetry_locked(delta.telemetry);
     apply_mmu_sensors_locked(delta);
     converge_mmu_locked(frame);
+    refresh_lane_motion_locked();
+}
+
+void AmsBackendHappyHare::refresh_lane_motion_locked() {
+    // Happy Hare moves a gate's filament on its own while it preloads a spool just inserted
+    // (MMU_PRELOAD, the gate sensor's insert) or checks its gates: both drive the selected gate
+    // toward the gate sensor. A load or unload is the operation, not this.
+    const bool drives = action_word_ == "Preload" || action_word_ == "Checking";
+    for (int i = 0; i < slots_.slot_count(); ++i) {
+        auto* entry = slots_.get_mut(i);
+        if (!entry)
+            continue;
+        const LaneDrive drive =
+            drives && i == system_info_.current_slot ? LaneDrive::Feeding : LaneDrive::Idle;
+        entry->info.motion = lane_motion_for(drive, entry->info.status != SlotStatus::EMPTY);
+    }
 }
 
 ams::Observation& AmsBackendHappyHare::gate_reading_locked(int gate) {
@@ -545,6 +588,7 @@ void AmsBackendHappyHare::apply_mmu_selector_locked(const happy_hare::MmuCoreDel
     if (core.action) {
         bool recognized = true;
         system_info_.action = ams_action_from_string(*core.action, &recognized);
+        action_word_ = *core.action;
         system_info_.operation_detail = recognized ? std::string() : *core.action;
         spdlog::trace("[AMS HappyHare] Action: {} ({})", ams_action_to_string(system_info_.action),
                       *core.action);
@@ -2005,6 +2049,7 @@ void AmsBackendHappyHare::apply_heater_config(const nlohmann::json& settings,
             environment_sensor_name_ = sensors.shared;
             spdlog::info("[AMS HappyHare] Environment sensor: {}", environment_sensor_name_);
         }
+        lane_environment_sensors_ = sensors.own_per_gate;
         if (std::any_of(sensors.per_gate.begin(), sensors.per_gate.end(),
                         [](const std::string& n) { return !n.empty(); })) {
             environment_sensors_ = sensors.per_gate;

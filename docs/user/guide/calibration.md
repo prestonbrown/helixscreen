@@ -367,6 +367,10 @@ A tool that has never been calibrated shows `--` on each axis instead of a numbe
 
 Tapping **Stop** during a run performs an emergency stop, since the calibration macro can't be paused partway through, only canceled outright.
 
+### Nozzle Offset button
+
+On a printer with more than one tool, the **Calibration & Tools** card on the Controls panel can also carry a **Nozzle Offset** button. It runs a Klipper macro of your choice, for example one that measures how far one nozzle sits from another. The button stays hidden until you pick the macro under **Settings > Printing > Nozzle offset calibration** (see [Nozzle offset calibration](settings/printing.md#nozzle-offset-calibration)). Tapping it starts the macro, the toolhead moves, and the button is unavailable while another operation runs.
+
 ### FlashForge Creator 5 and 5 Pro (Reforge)
 
 On Reforge, the Tool Offsets screen above runs Reforge's own `CALIBRATE_TOOL_OFFSETS`. The confirmation shows Reforge's instruction to remove the build plate first. It measures the station, then every head in turn at 200 °C. When it finishes, **Save offsets** writes the measured results to your Klipper config with `SAVE_CONFIG`, which briefly restarts Klipper.
@@ -471,7 +475,7 @@ On FlashForge printers whose motors have **Vertical Artifact Compensation**, the
 For CoreXY printers: compares the tension of the two belt paths. The screen offers two ways to do it:
 
 - **Sweep** drives each belt path with the motors and measures how it responds, so both paths get the same excitation every run. It runs on its own and takes about 5 minutes. See [Running a Sweep](#running-a-sweep).
-- **Pluck** listens while you pluck each front belt by hand and compares the two tones. It is quiet, keeps the motors still, and takes about 2 minutes. See [Plucking the Belts](#plucking-the-belts).
+- **Pluck** listens while you pluck each front belt by hand and compares the two tones. It homes the printer and runs the belts once around first, then stays quiet while you pluck, and takes about 2 minutes. See [Plucking the Belts](#plucking-the-belts).
 
 ### Requirements
 
@@ -587,16 +591,17 @@ The matched band and the other limits are provisional while they are being check
 
 ### Plucking the Belts
 
-Each belt rings at its own pitch when plucked, like a guitar string: a tighter belt rings higher. Matched belts ring at the same pitch. The accelerometer on the toolhead hears that tone, so HelixScreen can compare the two front belts without moving the motors.
+Each belt rings at its own pitch when plucked, like a guitar string: a tighter belt rings higher. Matched belts ring at the same pitch. The accelerometer on the toolhead hears that tone, so HelixScreen can compare the two front belts without a sweep.
 
-1. Navigate to **Advanced > Calibration > Belt compare** and tap **Pluck belts**
-2. **Listening to the room.** Keep your hands off the printer for 3 seconds. HelixScreen records the quiet first, so that a fan's steady hum is never read as a belt. If a fan hums close to the belts' note, a warning suggests turning fans off
-3. **Tap the toolhead three times** with a knuckle, lightly. This teaches HelixScreen the toolhead's own ringing, so it is never mistaken for a belt. A dot fills for each tap it hears. You can tap **Skip taps**: on many printers the toolhead rings nothing anyway
-4. **Belt A.** Pluck belt A (**Which belt is which?** at the top of the start screen shows which one that is on your printer): hook the top edge of the outer run with a finger, pull it toward you and let go. Pluck it again every few seconds. Each pluck appears as a chip with its reading, and the chart shows the last pluck's tone and twice its tone. Once three plucks agree, the reading appears in large type. A pluck far from the others (a double knock, or a pluck on another stretch of belt) is struck through and left out. A knock on the toolhead or frame shows as **knock** and does not count
-5. Tap **Next: belt B** and pluck the other front belt the same way, at the same spot along the belt
-6. Tap **Compare**. The screen shows both readings, how far apart they are, and which belt to tighten: the lower one. Matched belts are within 1 Hz of each other
+1. Navigate to **Advanced > Calibration > Belt compare** and tap **Pluck belts**. Confirm the bed is clear if asked
+2. **Settling the belts.** The printer homes if it needs to, runs the belts once around, and parks the toolhead at the spot it measures resonances from (`[resonance_tester]`'s probe point). The motors stay on: a motor left free lets the whole belt loop ring at a lower pitch than the stretch you pluck, so readings with the motors off are wrong
+3. **Listening to the room.** Keep your hands off the printer for 3 seconds. HelixScreen records the quiet first, so that a fan's steady hum is never read as a belt. If a fan hums close to the belts' note, a warning suggests turning fans off
+4. **Tap the toolhead three times** with a knuckle, lightly. This teaches HelixScreen the toolhead's own ringing, so it is never mistaken for a belt. A dot fills for each tap it hears. You can tap **Skip taps**: on many printers the toolhead rings nothing anyway
+5. **Belt A.** Pluck belt A (**Which belt is which?** at the top of the start screen shows which one that is on your printer): hook the top edge of the outer run with a finger, pull it toward you and let go. Pluck it again every few seconds. The belt's title carries the name you gave it under **Which belt is which?**, so name the belts first. If you cannot tell which belt is meant, tap **Show me** (offered until the belt's first pluck is heard): the belt's motor buzzes back and forth for a moment, then the belt starts over so the buzz is never read as a pluck. Cancel, an error or Back silences it. Each pluck appears as a chip with its reading, and the chart shows the last pluck's tone and twice its tone. Once three plucks agree, the reading appears in large type. A pluck far from the others (a double knock, or a pluck on another stretch of belt) is struck through and left out. A knock on the toolhead or frame shows as **knock** and does not count
+6. Tap **Next: belt B** and pluck the other front belt the same way, at the same spot along the belt
+7. Tap **Compare**. The screen shows both readings, how far apart they are, and which belt to tighten: the lower one. Matched belts are within 1 Hz of each other. When the belts read more than 8 Hz apart, it asks you to pluck both again before turning anything: a gap that wide is more often a pluck in the wrong place than a belt that far off
 
-Use **Pluck A** or **Pluck B** to measure one belt again after turning its tensioner; the other belt's reading stays. **Start over** forgets the belt you are plucking. **Done** returns to the start.
+Use **Pluck A** or **Pluck B** to measure one belt again after turning its tensioner; the other belt's reading stays. The belts run once around first, so the change spreads along the whole belt, and the toolhead parks at the same spot. **Start over** forgets the belt you are plucking. **Done** returns to the start.
 
 **On a slow display.** The first time you tap **Pluck belts**, HelixScreen times one reading on your printer's computer. If it is too slow to keep up with your plucks, it says so and stops; from then on **Pluck belts** stays disabled with the reason on its card, and **Sweep belts** still works. If the printer was busy with something else that time, tap **Measure again** on the card and then **Pluck belts** to measure afresh. A display with one processor core gets less time than one with several, so the screen stays responsive. The measurement is kept in `calibration.belt_pluck_read` and is redone after an update or on different hardware. Pluck mode also needs 16 MB of free memory to start.
 
@@ -643,8 +648,8 @@ A picture of the tower stays on the left of every stage, so you always see where
 
    ![Pressure Advance Tuning: material presets, Direct drive or Bowden, the Start K and End K range, and Print Tower](../../images/user/calibration-pa-tuning.png)
    <!-- TODO: new screenshot of the setup stage with the planned tower on the left -->
-2. On a printer with more than one extruder (a tool changer or IDEX), pick which one to tune; filament lanes feeding one nozzle count as one. Tap the material preset that matches what's loaded; it sets the nozzle and bed temperature, shown beside the **Material** heading.
-3. Choose **Direct drive** or **Bowden**. That sets a sensible range (0 to 0.1 for direct drive, 0 to 1.0 for Bowden); adjust **Start K** and **End K** with **-** and **+** if you want a different range. A line under the choices says how many bands the tower has, how far apart their values are, and the size of the tower, a 40 mm square about 31 mm tall. It also says whether the tower starts with your printer's own start macro (PRINT_START or similar, with the bed and nozzle temperatures, so homing, leveling and purging happen the way they do for a sliced file) or homes and heats on its own because no start macro was found. The footer says how long the print runs without you.
+2. On a printer with more than one extruder (a tool changer or IDEX), pick which one to tune; filament lanes feeding one nozzle count as one. Tap the material preset that matches what's loaded; it sets the nozzle and bed temperature, shown beside the **Material** heading. The preset also sets the tower's speed limit: the material's **Flow** limit from [Material Temperatures](settings/printing.md#max-flow), lowered by the head's cap from [Toolhead](settings/printing.md#toolhead).
+3. Choose **Direct drive** or **Bowden**. That sets a sensible range (0 to 0.1 for direct drive, 0 to 1.0 for Bowden); adjust **Start K** and **End K** with **-** and **+** if you want a different range. A line under the choices says how many bands the tower has, how far apart their values are, and the size of the tower, a 40 mm square about 31 mm tall. It also says whether the tower starts with your printer's own start macro (PRINT_START or similar, with the bed and nozzle temperatures, so homing, leveling and purging happen the way they do for a sliced file) or homes and heats on its own because no start macro was found. The footer says how long the print runs without you. Where the limit is known, the tower fits it: the fast sections run at the speed that flow allows, and the classic tower's walls slow down to fit. A line under the choices warns when your printer's own speeds are over the limit, for example that the tower needs more flow than the material allows, and says what speed it prints at instead.
 4. Clear the plate, tap **Print Tower** and confirm **Print the test tower?**. If the toolhead has no filament, HelixScreen refuses first and offers the Filament panel. HelixScreen uploads the tower and starts it. It ends with your end macro.
 5. While the printer homes and heats, the tower shows its outline, the status reads **Heating and homing**, and the temperatures and progress of the start sit beside it. No pressure advance is sent until the first layer starts.
 6. When layers print, the tower fills in. The status line reads **Layer 12 of 155 · 2.40 mm**, and a pill reads **Ramp: band 3 of 10**. The pressure advance in effect is large, with a line under it such as **Next 0.0400 in 1.5 mm**. The value steps up every 3 mm. Print progress and time left sit under it.
@@ -751,7 +756,7 @@ If you are running Kalico firmware, a **Method** selector appears with MPC and P
 3. Select **Nozzle** or **Bed**
 4. Choose a target temperature preset
 5. For nozzle calibration, select a **fan calibration level**: Quick (3 points), Detailed (5 points), or Thorough (7 points) — more points improve accuracy but take longer
-6. If switching from PID to MPC for the first time, enter your **heater wattage** (check your heater's rating — typically 40–60W for hotends)
+6. If switching from PID to MPC for the first time, enter your **heater wattage**. HelixScreen fills it in when it knows your printer's hotend, so check it against your heater's rating, which is typically 40 to 60 W for hotends
 7. Tap **Start**
 
 **First-time MPC switch:** If your heater is currently configured for PID, HelixScreen will automatically update your Klipper configuration to MPC mode and restart Klipper before beginning calibration. A progress screen shows "Updating Configuration..." during this step.

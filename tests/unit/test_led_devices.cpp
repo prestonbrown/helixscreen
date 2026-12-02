@@ -218,8 +218,9 @@ TEST_CASE_METHOD(HelixTestFixture, "macro_device_note: what each macro type runs
 
     m.type = MacroLedType::PRESET;
     CHECK(macro_device_note(m) == "No presets configured");
+    // The G-code each preset runs, as ON/OFF and TOGGLE show theirs.
     m.presets = {"LED_PARTY"};
-    CHECK(macro_device_note(m) == "1 preset");
-    m.presets = {"LED_PARTY", "LED_RAINBOW"};
-    CHECK(macro_device_note(m) == "2 presets");
+    CHECK(macro_device_note(m) == "PRESETS: LED_PARTY");
+    m.presets = {"LED_PARTY", "", "LED_RAINBOW"};
+    CHECK(macro_device_note(m) == "PRESETS: LED_PARTY, —, LED_RAINBOW");
 }
