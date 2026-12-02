@@ -97,6 +97,9 @@
     <!-- Expression hiding it (e.g. "ui_breakpoint lt 2"); empty leaves the flag
          alone, as action_button_2_hidden_cond does. -->
     <prop name="action_icon_hidden_cond" type="string" default=""/>
+    <!-- Empty keeps the z-offset Save out of this header (filament
+         workflows); see the base header_bar.xml. -->
+    <prop name="z_offset_save_subject" type="string" default="z_offset_save_available"/>
   </api>
   <view extends="lv_obj"
         width="100%" height="40" style_pad_left="0" style_pad_right="#space_xl" style_pad_top="0" style_pad_bottom="0"
@@ -186,7 +189,7 @@
     <ui_button name="header_save_z_offset"
                width="content" height="$action_button_height" style_bg_color="#success" icon="check" icon_size="sm"
                hidden="true" moves_machine="true">
-      <bind_flag_if_eq subject="z_offset_save_available" flag="hidden" ref_value="0"/>
+      <bind_flag_if_eq subject="$z_offset_save_subject" flag="hidden" ref_value="0"/>
       <event_cb trigger="clicked" callback="on_header_save_z_offset"/>
     </ui_button>
   </view>

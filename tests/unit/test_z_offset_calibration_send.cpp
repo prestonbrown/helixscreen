@@ -113,6 +113,20 @@ TEST_CASE_METHOD(CalibrationSendFixture,
 }
 
 TEST_CASE_METHOD(CalibrationSendFixture,
+                 "Calibration accept: a QIDI result is stored by QIDI's own save while idle",
+                 "[ui_integration][zoffset][qidi][2234]") {
+    // QIDI's PRINT_START replaces the live offset with the stored one, so an
+    // offset set while idle is kept only once the firmware's save stores it.
+    helix::PrinterDiscovery hw;
+    hw.parse_objects(
+        json::array({"save_variables", "gcode_macro save_zoffset", "gcode_macro set_zoffset"}));
+    state().set_hardware(std::move(hw));
+    set_printing(false);
+
+    CHECK(accept_sends() == "SET_GCODE_OFFSET Z=-0.150\nSAVE_ZOFFSET");
+}
+
+TEST_CASE_METHOD(CalibrationSendFixture,
                  "Calibration accept: no clear line without the firmware mechanism",
                  "[ui_integration][zoffset][regression]") {
     // Same FIRMWARE_MANAGED accept, but the printer is not ZMOD (Forge-X, or a

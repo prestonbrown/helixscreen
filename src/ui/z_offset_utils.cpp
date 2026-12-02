@@ -7,6 +7,7 @@
 #include "ui_modal.h"
 #include "ui_observer_guard.h"
 
+#include "ams_state.h"
 #include "app_globals.h"
 #include "config.h"
 #include "gcode_help.h"
@@ -404,6 +405,16 @@ AdjustResult adjust(IMoonrakerAPI* api, PrinterState* ps, double session_base_mm
         if (!clear.empty()) {
             gcode = clear + "\n" + gcode;
         }
+        // Firmware that stores the offset only when a print ends would drop
+        // this adjustment at the next print start. The store writes the whole
+        // live offset, so it goes out only when the adjustment started from the
+        // stored value; from an unknown base it would store the bare delta.
+        if (!per_head && ps->get_persisted_z_offset_microns().has_value()) {
+            const std::string store = idle_store_gcode(ps->get_discovery());
+            if (!store.empty()) {
+                gcode += "\n" + store;
+            }
+        }
     }
 
     const double sent_delta = delta_mm;
@@ -420,6 +431,22 @@ AdjustResult adjust(IMoonrakerAPI* api, PrinterState* ps, double session_base_mm
 // ============================================================================
 // Save availability
 // ============================================================================
+
+namespace {
+
+/// A filament system is loading, unloading or otherwise mid-operation. No Save
+/// is offered then: a confirmation raised mid-spool-change reads as the spool
+/// change's own, and the machine-wide save restarts Klipper under the load.
+bool filament_operation_active() {
+    auto& ams = helix::AmsState::instance();
+    if (!ams.are_subjects_initialized()) {
+        return false;
+    }
+    return helix::ams_action_holds_system(
+        static_cast<helix::AmsAction>(lv_subject_get_int(ams.get_ams_action_subject())));
+}
+
+} // namespace
 
 SaveAvailability current_save_availability() {
     PrinterState& ps = get_printer_state();
@@ -441,7 +468,7 @@ SaveAvailability current_save_availability() {
 }
 
 bool save_available() {
-    return save_available(current_save_availability());
+    return save_available(current_save_availability()) && !filament_operation_active();
 }
 
 bool save_enabled() {
@@ -537,6 +564,7 @@ struct SaveAvailabilityPublisher {
     ObserverGuard can_save_obs;
     ObserverGuard per_tool_z_obs;
     ObserverGuard save_mode_obs;
+    ObserverGuard filament_action_obs;
 
     void init(bool register_xml) {
         INIT_SUBJECT_INT(z_offset_save_available, 0, subjects, register_xml);
@@ -567,6 +595,10 @@ struct SaveAvailabilityPublisher {
         if (settings.are_subjects_initialized()) {
             observe(save_mode_obs, settings.subject_z_offset_save_mode(),
                     settings.get_subjects_lifetime());
+        }
+        auto& ams = helix::AmsState::instance();
+        if (ams.are_subjects_initialized()) {
+            observe(filament_action_obs, ams.get_ams_action_subject(), ams.get_subjects_lifetime());
         }
     }
 
@@ -622,7 +654,7 @@ void republish_save_available(lv_observer_t*, lv_subject_t*) {
     const SaveAvailability facts = current_save_availability();
     // Print Tune's hint is one decision in PrinterProfileState; hand it the setting.
     get_printer_state().profile_state().set_z_offset_save_enabled(facts.save_enabled);
-    storage->publish(facts.save_enabled, save_available(facts));
+    storage->publish(facts.save_enabled, save_available(facts) && !filament_operation_active());
 }
 
 } // namespace
@@ -657,6 +689,7 @@ void deinit_save_available_subject() {
     storage->tools_dirty_obs.reset();
     storage->per_tool_z_obs.reset();
     storage->save_mode_obs.reset();
+    storage->filament_action_obs.reset();
     storage->subjects.deinit_all();
     storage.reset();
 }
@@ -764,6 +797,11 @@ void save_dirty_offsets_shared() {
     // cannot mean something different from what the button offered.
     if (!save_available(facts)) {
         spdlog::debug("[ZOffsetUtils] No Z-offset adjustment to save");
+        return;
+    }
+    if (filament_operation_active()) {
+        // The buttons are hidden here; this holds for any other caller.
+        spdlog::warn("[ZOffsetUtils] Z-offset save refused while a filament operation runs");
         return;
     }
     if (shared_save_in_flight()) {

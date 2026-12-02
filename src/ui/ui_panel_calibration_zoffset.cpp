@@ -860,6 +860,13 @@ void ZOffsetCalibrationPanel::send_accept() {
             if (!clear.empty()) {
                 cmd = clear + "\n" + cmd;
             }
+            // Firmware that stores the offset only when a print ends needs its
+            // own save, or the next print start replaces this value.
+            const std::string store =
+                helix::zoffset::idle_store_gcode(get_printer_state().get_discovery());
+            if (!store.empty()) {
+                cmd += "\n" + store;
+            }
         }
         spdlog::info("[ZOffsetCal] Applying gcode_offset: {}", cmd);
 

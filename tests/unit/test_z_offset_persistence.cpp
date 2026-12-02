@@ -886,3 +886,88 @@ TEST_CASE("z-offset persistence: each printer gets its own claim", "[zoffset][pe
     CHECK(claim_persistence_enable(cfg, hw, &status, /*print_active=*/false));
     CHECK_FALSE(claim_persistence_enable(cfg, hw, &status, /*print_active=*/false));
 }
+
+// ============================================================================
+// QIDI stock firmware (prestonbrown/helixscreen#2234)
+// ============================================================================
+//
+// QIDI keeps the offset as a flat `z_offset` save-variable: PRINT_START applies
+// it absolutely, PRINT_END stores the live offset back and leaves it standing.
+// A probe fold there doubles the offset on the next print.
+
+namespace {
+
+/// A QIDI Q2's z-offset relevant objects: save_variables and the two macros
+/// its PRINT_START / PRINT_END call.
+PrinterDiscovery qidi_printer() {
+    PrinterDiscovery hw;
+    hw.parse_objects(json::array({"gcode_move", "toolhead", "save_variables", "bed_mesh",
+                                  "gcode_macro PRINT_START", "gcode_macro PRINT_END",
+                                  "gcode_macro save_zoffset", "gcode_macro set_zoffset"}));
+    return hw;
+}
+
+/// A save_variables frame shaped like QIDI's saved_variables.cfg.
+json qidi_frame(const json& z_offset) {
+    return json{{"save_variables", json{{"variables", json{{"z_offset", z_offset},
+                                                           {"power_resume_z", 0.0},
+                                                           {"was_interrupted", false}}}}}};
+}
+
+} // namespace
+
+TEST_CASE("z-offset persistence: QIDI is detected by its save and set macros",
+          "[zoffset][persistence][qidi][2234]") {
+    const PrinterDiscovery hw = qidi_printer();
+    CHECK(helix::zoffset::firmware_persists_z_offset(hw));
+    CHECK(helix::zoffset::persistence_provider_name(hw) == "QIDI");
+    CHECK(contains(helix::zoffset::required_status_objects(hw), "save_variables"));
+    // Nothing to switch on: PRINT_START always applies the stored value.
+    CHECK(helix::zoffset::persistence_enable_gcode(hw).empty());
+    CHECK(helix::zoffset::stale_probe_delta_clear_gcode(hw).empty());
+    CHECK_FALSE(helix::zoffset::firmware_applies_z_offset_per_head(hw));
+    // Its stores happen at print end, so an idle adjustment needs the save.
+    CHECK(helix::zoffset::idle_store_gcode(hw) == "SAVE_ZOFFSET");
+}
+
+TEST_CASE("z-offset persistence: one QIDI macro alone detects nothing",
+          "[zoffset][persistence][qidi][2234]") {
+    CHECK_FALSE(helix::zoffset::firmware_persists_z_offset(printer_with_macros({"SAVE_ZOFFSET"})));
+    CHECK_FALSE(helix::zoffset::firmware_persists_z_offset(printer_with_macros({"SET_ZOFFSET"})));
+}
+
+TEST_CASE("z-offset persistence: QIDI's stored z_offset reads as microns",
+          "[zoffset][persistence][qidi][2234]") {
+    CHECK(helix::zoffset::read_persisted_offset_microns(qidi_frame(-0.09)) == -90);
+    CHECK(helix::zoffset::read_persisted_offset_microns(qidi_frame(0)) == 0);
+    CHECK(helix::zoffset::read_persisted_offset_microns(qidi_frame(0.0899999)) == 90);
+    CHECK_FALSE(helix::zoffset::read_persisted_offset_microns(qidi_frame(nullptr)).has_value());
+}
+
+TEST_CASE("z-offset persistence: a z_offset save-variable without QIDI's store is not read",
+          "[zoffset][persistence][qidi][2234]") {
+    // Any printer that subscribes save_variables reaches the schema read, and
+    // `z_offset` is a name a user macro might store anything under.
+    const json frame{{"save_variables", json{{"variables", json{{"z_offset", -0.2}}}}}};
+    CHECK_FALSE(helix::zoffset::read_persisted_offset_microns(frame).has_value());
+}
+
+TEST_CASE("z-offset persistence: QIDI macros with no z_offset store are refuted",
+          "[zoffset][persistence][qidi][2234]") {
+    const PrinterDiscovery hw = qidi_printer();
+    const json without{{"save_variables", json{{"variables", json{{"power_resume_z", 0.0}}}}}};
+    CHECK(helix::zoffset::status_refutes_persistence(hw, without));
+    CHECK_FALSE(helix::zoffset::status_refutes_persistence(hw, qidi_frame(0)));
+    // No news is not evidence of absence.
+    CHECK_FALSE(
+        helix::zoffset::status_refutes_persistence(hw, json{{"save_variables", json::object()}}));
+    CHECK_FALSE(helix::zoffset::status_refutes_persistence(hw, json{{"gcode_move", {}}}));
+}
+
+TEST_CASE("z-offset persistence: no other printer gets an idle store",
+          "[zoffset][persistence][qidi][2234]") {
+    CHECK(helix::zoffset::idle_store_gcode(printer_with_macros({})).empty());
+    CHECK(helix::zoffset::idle_store_gcode(printer_with_macros({"SAVE_ZMOD_DATA"})).empty());
+    CHECK(helix::zoffset::idle_store_gcode(printer_with_macros({"SET_GCODE_OFFSET"})).empty());
+    CHECK(helix::zoffset::idle_store_gcode(forge_x_printer()).empty());
+}

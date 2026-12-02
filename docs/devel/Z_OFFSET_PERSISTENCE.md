@@ -29,6 +29,11 @@ Two things break if you believe the live value there:
 
 Reported against ZMOD on the FlashForge AD5M / AD5X.
 
+QIDI's stock firmware is the opposite case with the same danger: its PRINT_END
+stores the live offset and leaves it standing, so after a print the live offset
+is non-zero and looks unsaved. Folding it into the probe makes the next
+PRINT_START apply it twice (prestonbrown/helixscreen#2234).
+
 ---
 
 ## The abstraction
@@ -151,11 +156,16 @@ call site changes:
  "SET_GCODE_VARIABLE MACRO=_TEST_POINT VARIABLE=temp_z_offset VALUE=0", &read_zmod, nullptr},
 {"Forge-X",  &detect_forge_x,  {"mod_params"},     "SET_MOD PARAM=\"load_zoffset\" VALUE=1",
  nullptr, &read_forge_x, nullptr},
+{"QIDI", &detect_qidi, {"save_variables"}, nullptr, nullptr, &read_qidi, nullptr,
+ &refuted_qidi, nullptr, "SAVE_ZOFFSET"},
 {"Helper-Script", &detect_helper_script, {"save_variables"}, nullptr, nullptr,
- &read_helper_script, &refuted_helper_script},
-//  name       detection         status objects     enable gcode   stale-delta clear
-//                                                                 reader   refutation
+ &read_helper_script, nullptr, &refuted_helper_script, nullptr, nullptr},
+//  name  detection  status objects  enable gcode  stale-delta clear  reader
+//  enabled-flag reader  refutation  per-head  idle store
 ```
+
+(The ZMOD and Forge-X rows above are abbreviated; the table in the source carries
+every field.)
 
 - **detection** — a predicate over the discovered objects: `PrinterDiscovery::has_macro()`
   (case-insensitive, exact) for ZMOD and Helper-Script, `has_mod_params()` for Forge-X. The
@@ -170,6 +180,12 @@ call site changes:
   frame that does not carry the value, and must tolerate the firmware's
   not-yet-set placeholder. Round rather than truncate: stored values accumulate
   relative deltas, so a nominal `-0.150` arrives as `-0.1499999`.
+- **idle store** — `nullptr` unless the firmware stores the offset only at
+  print end. Then `idle_store_gcode()` returns the firmware's own save command,
+  which `adjust()` and the calibration panel's firmware-managed accept append
+  after an idle `SET_GCODE_OFFSET`, never mid-print. `adjust()` sends it only when
+  the stored value is known: the command stores the whole live offset, so from an
+  unknown base it would store the bare delta.
 - **refutation** — `nullptr` unless the detection is ambiguous. When present,
   it must answer `true` only on positive evidence that the row's storage is
   absent, and `false` for every "no news" frame and for the firmware's own
@@ -226,6 +242,32 @@ own INI store (`/opt/config/mod_data/variables.cfg`), **not** klipper's
 
 ---
 
+## QIDI specifics
+
+QIDI's stock firmware (Q2, Plus4, Q1 Pro; configs in the QIDITECH repositories)
+keeps the offset as a flat `z_offset` in klipper's `save_variables`:
+
+- **PRINT_START** zeroes the live offset, homes, probes, and finally runs
+  `set_zoffset`: `SET_GCODE_OFFSET Z={stored} MOVE=0`, absolute.
+- **PRINT_END** and **CANCEL_PRINT** run `save_zoffset`, which stores
+  `homing_origin.z` when it is below 0.5. PRINT_END leaves the live offset
+  standing; CANCEL_PRINT zeroes it afterwards.
+- Nothing wraps `SET_GCODE_OFFSET`, so an idle adjustment reaches only the live
+  offset, and the next PRINT_START replaces it with the stored value. The row's
+  idle store (`SAVE_ZOFFSET`) stores it the way PRINT_END would.
+
+- **Detection:** `gcode_macro save_zoffset` and `gcode_macro set_zoffset`, both.
+  The names are generic, so the row carries a refutation: a complete
+  `save_variables.variables` without a `z_offset` key. QIDI ships the key in its
+  default `saved_variables.cfg`.
+- **Read:** `save_variables.variables.z_offset`, only beside `power_resume_z`
+  (QIDI's power-loss-recovery variable). The read runs by schema on every printer
+  that subscribes `save_variables`, and `z_offset` alone is a name any user macro
+  might store.
+- **Enable:** none; PRINT_START always applies the stored value.
+
+---
+
 ## Whether a save is offered at all
 
 Separate from where the offset lives, the user can withhold Z-offset saves per printer
@@ -252,6 +294,23 @@ and hands the answer to `PrinterProfileState::set_z_offset_save_enabled()` for t
 `FIRMWARE_MANAGED` printers ignore the setting: the firmware persists the offset, so there is
 no save to withhold, and the Motion row is hidden while `z_offset_can_save` is 0.
 
+
+### Filament workflows
+
+No Save is offered from a filament workflow (prestonbrown/helixscreen#2234):
+
+- **The header's Save is left out of filament screens.** `header_bar` shows its
+  icon-only green check from `z_offset_save_subject` (default
+  `z_offset_save_available`, forwarded by `overlay_panel`). Every filament screen
+  with a header (the lane editor, device operations, humidity, the spool wizard,
+  Spoolman, CFS chute calibration) passes it empty, which keeps the button
+  hidden: there it sits where the screen's own confirm would, and a tap raises
+  the restart confirmation. A test in `tests/unit/test_ams_edit_overlay_views.cpp`
+  scans the `ams_`, `spool`, `cold_pull` and `cfs_` screens for the opt-out.
+- **A running filament operation hides every Save.** While `AmsState`'s action
+  holds the system (`ams_action_holds_system()`), `z_offset_save_available` is 0
+  and `save_available()` is false, and `save_dirty_offsets_shared()` refuses the
+  save. A machine-wide save would restart Klipper under the load.
 ---
 
 ## The saved offset beside the adjustment

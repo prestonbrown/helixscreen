@@ -452,12 +452,16 @@ The Save Z-Offset buttons can be turned off for a printer with **Save Z-Offset B
 **The hint under the Z-Offset controls** tells you what happens to your adjustment:
 
 - **"Temporary adjustment for this print, unless saved on Controls panel"**: the normal case. Save it from Controls to keep it.
-- **"Z-offset is auto-saved by firmware"**: your printer's firmware stores the offset itself, so there is nothing to save. What you dial in is already kept and is re-applied at the start of the next print. This is the case on the FlashForge AD5M and AD5X running ZMOD.
+- **"Z-offset is auto-saved by firmware"**: your printer's firmware stores the offset itself, so there is nothing to save. What you dial in is already kept and is re-applied at the start of the next print. This is the case on the FlashForge AD5M and AD5X running ZMOD, and on QIDI printers with stock firmware.
 - **"Saved for the mounted head; other heads keep their own"**: the firmware keeps a separate offset for each toolhead and saves the one you adjust.
 - **"Temporary adjustment for this print"**: nothing saves the adjustment, usually because **Save Z-Offset Buttons** is off for this printer. Turn it back on in Settings > Printing > Motion to save from Controls.
 - **"Temporary for this print; a tool change resets it"**: nothing saves the adjustment. On the Snapmaker U1 each head keeps its own stored offset, which the firmware re-applies whenever that head is picked up, so a baby step lasts only until the next tool change or the end of the print.
 
 > **AD5M / AD5X (ZMOD):** the firmware clears the *live* offset when a print ends, so other interfaces can show 0.000 while idle even though your real offset is stored and will be used. HelixScreen shows the stored value instead, so the number on the Z-Offset row is what your next print will actually use.
+
+> **QIDI (stock firmware):** QIDI keeps the offset in its own saved variables and applies it at the start of every print, and the end of a print stores the current offset there. A print leaves its offset applied in Klipper, which looks like an unsaved change, so HelixScreen offers no Save there: saving it into the probe would apply it twice on the next print. An adjustment you make while idle is stored with QIDI's own `save_zoffset`, the same step its print-end macro takes, which like that macro does not store an offset of 0.5 mm or more. If a save into the probe has already happened, set the `#*# z_offset` line in `printer.cfg` back to its earlier value and restart Klipper.
+
+The Save Z-Offset buttons are hidden while a filament system is loading, unloading or otherwise busy, and the header's Save (a green check mark) never appears on the filament screens, such as the lane editor or the spool wizard, where it could be mistaken for that screen's own confirm.
 
 > **Tip:** Make small adjustments (0.01 mm) and wait for the printer to complete a few moves before judging the result.
 

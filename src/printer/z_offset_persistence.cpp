@@ -40,6 +40,10 @@ struct Provider {
     /// absolutely at every tool pickup and saves a Z_ADJUST against that head
     /// alone. nullptr where the firmware keeps one machine-wide offset.
     bool (*offset_per_head)(const PrinterDiscovery& hw);
+    /// Command that stores the live offset where the firmware keeps it, sent
+    /// after an adjustment made while idle, or nullptr where the firmware's own
+    /// SET_GCODE_OFFSET handling already stores every adjustment.
+    const char* idle_store_gcode;
 };
 
 /// Fetch status.<object>.<member> as an object, or nullptr.
@@ -224,6 +228,54 @@ bool refuted_helper_script(const nlohmann::json& status) {
     return variables->find("zoffset") == variables->end();
 }
 
+// --- QIDI stock firmware (Q2, Plus4, Q1 Pro) ---------------------------------
+//
+// QIDI keeps the offset in klipper's save_variables as a flat `z_offset`
+// float. Its PRINT_START zeroes the live offset, probes, and then runs
+// `set_zoffset`, an absolute `SET_GCODE_OFFSET Z=` of the stored value.
+// PRINT_END and CANCEL_PRINT run `save_zoffset`, which stores the live
+// homing_origin.z back (only below 0.5 mm). PRINT_END leaves the live offset
+// standing, so after a print Klipper's live offset is non-zero and equals the
+// stored one.
+//
+// That is what makes a probe fold dangerous here: Z_OFFSET_APPLY_PROBE folds
+// the live offset into the probe's z_offset, and the next PRINT_START applies
+// the stored offset on top, so the nozzle sits the offset too high or low
+// (prestonbrown/helixscreen#2234).
+//
+// The stock firmware wraps nothing, so an adjustment made while idle reaches
+// only the live offset and the next PRINT_START replaces it with the stored
+// one. Running the firmware's own `save_zoffset` after an idle adjustment
+// stores it the way PRINT_END would. Mid-print the firmware's PRINT_END and
+// CANCEL_PRINT do that.
+//
+// The reader requires `power_resume_z`, QIDI's power-loss-recovery variable,
+// beside `z_offset`: the read runs by schema on every printer that subscribes
+// save_variables, and `z_offset` alone is a name any user macro might store.
+std::optional<int> read_qidi(const nlohmann::json& status) {
+    const nlohmann::json* variables = nested_object(status, "save_variables", "variables");
+    if (!variables || !variables->contains("power_resume_z")) {
+        return std::nullopt;
+    }
+    auto z = variables->find("z_offset");
+    if (z == variables->end() || !z->is_number()) {
+        return std::nullopt;
+    }
+    return static_cast<int>(std::lround(z->get<double>() * 1000.0));
+}
+
+// `save_zoffset` and `set_zoffset` are ordinary macro names that another
+// config could use for something that stores nothing. QIDI ships `z_offset` in
+// its default saved_variables.cfg and every PRINT_END writes it, so a complete
+// variables dict without the key proves the store is absent.
+bool refuted_qidi(const nlohmann::json& status) {
+    const nlohmann::json* variables = nested_object(status, "save_variables", "variables");
+    if (!variables) {
+        return false;
+    }
+    return variables->find("z_offset") == variables->end();
+}
+
 bool detect_zmod(const PrinterDiscovery& hw) {
     return hw.has_macro("SAVE_ZMOD_DATA");
 }
@@ -238,6 +290,10 @@ bool detect_forge_x(const PrinterDiscovery& hw) {
 
 bool detect_helper_script(const PrinterDiscovery& hw) {
     return hw.has_macro("SET_GCODE_OFFSET");
+}
+
+bool detect_qidi(const PrinterDiscovery& hw) {
+    return hw.has_macro("SAVE_ZOFFSET") && hw.has_macro("SET_ZOFFSET");
 }
 
 const std::vector<Provider>& providers() {
@@ -259,7 +315,9 @@ const std::vector<Provider>& providers() {
          // SET_GCODE_OFFSET override saves a Z_ADJUST for the mounted head.
          // An absolute Z= is applied and never saved, and the gcode_offsets
          // save-variable is not read back on this machine at all.
-         &toolchanger_addon::zmod_c5_present},
+         &toolchanger_addon::zmod_c5_present,
+         // The override stores every SET_GCODE_OFFSET.
+         nullptr},
         {"Forge-X",
          &detect_forge_x,
          {"mod_params"},
@@ -269,7 +327,20 @@ const std::vector<Provider>& providers() {
          &read_enabled_forge_x,
          // Likewise mod_params: the mod's own plugin registers it, nothing else.
          nullptr,
+         nullptr,
          nullptr},
+        // Above Helper-Script: a QIDI box that also wraps SET_GCODE_OFFSET
+        // still stores the offset QIDI's PRINT_START applies.
+        {"QIDI",
+         &detect_qidi,
+         {"save_variables"},
+         nullptr,
+         nullptr,
+         &read_qidi,
+         nullptr,
+         &refuted_qidi,
+         nullptr,
+         "SAVE_ZOFFSET"},
         // Keyed on the WRAPPER object. Klipper exposes a builtin command as a
         // printer object ONLY when a [gcode_macro] shadows it (and shadowing a
         // builtin requires rename_existing), so `gcode_macro
@@ -293,6 +364,7 @@ const std::vector<Provider>& providers() {
          // unconditionally; there is no setting to enable and none to read.
          nullptr,
          &refuted_helper_script,
+         nullptr,
          nullptr},
     };
     return table;
@@ -378,6 +450,14 @@ std::string stale_probe_delta_clear_gcode(const PrinterDiscovery& hw) {
     }
     if (p && p->stale_delta_clear_gcode) {
         return p->stale_delta_clear_gcode;
+    }
+    return {};
+}
+
+std::string idle_store_gcode(const PrinterDiscovery& hw) {
+    const Provider* p = match(hw);
+    if (p && p->idle_store_gcode) {
+        return p->idle_store_gcode;
     }
     return {};
 }

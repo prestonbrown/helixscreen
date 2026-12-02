@@ -1893,10 +1893,19 @@ zoffset_save_button_files() {
     grep -rlE 'name="(btn_save_z_offset|header_save_z_offset)"' "$@" 2>/dev/null || true
 }
 
+# A surface binds the rule directly, or through a prop whose default is the
+# rule's subject (header_bar, which a screen can point at an empty subject to
+# leave the save out of its header).
 zoffset_save_buttons_unbound() {
-    local f
+    local f prop
     for f in "$@"; do
-        grep -qF 'subject="z_offset_save_available"' "$f" || echo "$f"
+        grep -qF 'subject="z_offset_save_available"' "$f" && continue
+        prop=$(grep -oE '<prop name="[A-Za-z0-9_]+" type="string" default="z_offset_save_available"' \
+            "$f" | head -1 | sed -E 's/<prop name="([^"]+)".*/\1/')
+        if [ -n "$prop" ] && grep -qF "subject=\"\$$prop\"" "$f"; then
+            continue
+        fi
+        echo "$f"
     done
 }
 
@@ -1993,6 +2002,22 @@ EOF
     run zoffset_save_buttons_unbound "$d/offender.xml"
     [ "$status" -eq 0 ]
     [[ "$output" == *"offender.xml"* ]]
+}
+
+@test "the Z-offset save-surface gate accepts a binding through a prop defaulting to the rule" {
+    local d="${BATS_TEST_TMPDIR}/zoffset_prop"
+    mkdir -p "$d"
+    printf '%s\n' '<prop name="save_subject" type="string" default="z_offset_save_available"/>' \
+        '<ui_button name="header_save_z_offset"><bind_flag_if_eq subject="$save_subject" flag="hidden" ref_value="0"/></ui_button>' \
+        > "$d/bound.xml"
+    printf '%s\n' '<prop name="save_subject" type="string" default="something_else"/>' \
+        '<ui_button name="header_save_z_offset"><bind_flag_if_eq subject="$save_subject" flag="hidden" ref_value="0"/></ui_button>' \
+        > "$d/offender.xml"
+
+    run zoffset_save_buttons_unbound "$d/bound.xml" "$d/offender.xml"
+    [ "$status" -eq 0 ] || fail "status $status"
+    lacks "bound.xml" "$output" || fail "a prop-bound surface was flagged"
+    contains "offender.xml" "$output"
 }
 
 # --- The Spoolman weight poll files a lane observation, never a whole SlotInfo ---
