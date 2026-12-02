@@ -4,7 +4,6 @@
 
 #include "core/text_io.h"
 #include "device_display_name.h"
-#include "i18n_plural.h"
 #include "lvgl.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -146,6 +145,18 @@ std::string device_display_name(const LedStripInfo& device) {
     return helix::prettify_name(object_name(device.id));
 }
 
+namespace {
+
+std::string join_presets(const std::vector<std::string>& presets) {
+    std::string names;
+    for (const auto& p : presets) {
+        names += (names.empty() ? "" : ", ") + (p.empty() ? std::string("—") : p);
+    }
+    return names;
+}
+
+} // namespace
+
 std::string macro_device_note(const LedMacroInfo& macro) {
     auto or_dash = [](const std::string& s) { return s.empty() ? std::string("—") : s; };
     switch (macro.type) {
@@ -158,9 +169,8 @@ std::string macro_device_note(const LedMacroInfo& macro) {
         if (macro.presets.empty()) {
             return lv_tr("No presets configured");
         }
-        return fmt::format(
-            fmt::runtime(ui::tr_plural("{} preset", "{} presets", macro.presets.size())),
-            macro.presets.size());
+        // The G-code each preset runs, as ON/OFF and TOGGLE show theirs.
+        return fmt::format(fmt::runtime(lv_tr("PRESETS: {}")), join_presets(macro.presets));
     }
     return {};
 }

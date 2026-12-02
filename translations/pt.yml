@@ -58,6 +58,8 @@ translations:
   '%u layers': '%u camadas'
   '%zu events queued': '%zu eventos na fila'
   '%zu plugins failed to load': '%zu plugins falharam ao carregar'
+  ? 'A browser wants to save these G-code lines as LED macros. The printer runs them when its lights are switched or its state changes:'
+  : 'Um navegador quer salvar estas linhas de G-code como macros de LED. A impressora as executa quando suas luzes são alternadas ou seu estado muda:'
   "Auto Belt Tension": "Tensionamento automático das correias"
   Both axes: Ambos os eixos
   "Both belts": "Ambas as correias"
@@ -71,6 +73,8 @@ translations:
   : "A impressora faz home de X e Y se necessário e depois leva o cabeçote contra o cortador para localizar sua posição. Descarregue o filamento antes."
   ? "The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer."
   : "A impressora faz home de X e Y, leva o cabeçote ao centro da mesa e ajusta cada correia com seu tensor. Ao terminar, os motores ficam liberados, então faça home antes de mover a impressora."
+  'PRESETS: {}': 'PREDEFINIÇÕES: {}'
+  'Save LED macros from a browser?': 'Salvar macros de LED de um navegador?'
   The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting.: A impressora ainda não informou como pegar este cabeçote. Tente novamente quando o sistema de filamento terminar de se conectar.
   "X belt": "Correia X"
   "Y belt": "Correia Y"

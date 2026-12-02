@@ -58,6 +58,8 @@ translations:
   '%u layers': '%u Schichten'
   '%zu events queued': '%zu Ereignisse in Warteschlange'
   '%zu plugins failed to load': '%zu Plugins konnten nicht geladen werden'
+  ? 'A browser wants to save these G-code lines as LED macros. The printer runs them when its lights are switched or its state changes:'
+  : 'Ein Browser möchte diese G-Code-Zeilen als LED-Makros speichern. Der Drucker führt sie aus, wenn seine Beleuchtung geschaltet wird oder sich sein Zustand ändert:'
   "Auto Belt Tension": "Automatische Riemenspannung"
   Both axes: Beide Achsen
   "Both belts": "Beide Riemen"
@@ -71,6 +73,8 @@ translations:
   : "Der Drucker referenziert X und Y bei Bedarf und fährt den Druckkopf dann gegen den Schneider, um dessen Position zu ermitteln. Entladen Sie zuerst das Filament."
   ? "The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer."
   : "Der Drucker referenziert X und Y, fährt den Druckkopf in die Mitte des Betts und stellt jeden Riemen mit seinem Spanner ein. Danach sind die Motoren stromlos, referenzieren Sie also, bevor Sie den Drucker bewegen."
+  'PRESETS: {}': 'VOREINSTELLUNGEN: {}'
+  'Save LED macros from a browser?': 'LED-Makros aus einem Browser speichern?'
   The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting.: Der Drucker hat noch nicht mitgeteilt, wie dieser Druckkopf aufgenommen wird. Versuche es erneut, sobald sein Filamentsystem fertig verbunden ist.
   "X belt": "X-Riemen"
   "Y belt": "Y-Riemen"

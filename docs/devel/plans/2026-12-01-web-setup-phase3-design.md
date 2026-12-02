@@ -289,6 +289,9 @@ Toggle with one, Presets with a list), whose macro fields the user types.
 | Who may call it, and how is that authenticated? | `setup_api`: paired browser, PIN gate, cross-site rules on the POSTs. A macro device stores G-code the printer runs when its light is switched, and a state's macro runs on a print state change, so this is never reachable unpaired. |
 | Origin and DNS rebinding? | Unchanged. |
 | Size and depth limits? | 32 KB body; at most 32 macro devices, 32 presets a device, 64 devices in "Applies to"; each macro field and name one line of at most 63 characters, the page's own field size (`is_display_name`: no control characters, so no second line of G-code). |
+| G-code from a browser? | A browser may write any G-code line as a macro device's On, Off, Toggle or preset macro (Preston, 2026-12-01), but it takes effect only after someone taps OK on the printer's screen. A POST whose device list holds a G-code line the stored list does not is held whole: the printer shows a confirmation listing exactly those lines, and only OK stores the POST (checked again then). Decline or dismissal stores nothing. Until OK nothing of it runs: no light button, no Automatic LED Control state, no startup preference. The POST answers 202 `confirm_pending`; GET reports the outcome (`waiting`, `confirmed`, `declined`, `refused`). One held POST at a time (409 `confirm_pending`). A state change that only names a device already stored needs no confirmation. A state macro runs each time the printer enters that state, so a macro that heats from `idle` moves the printer to `heating` and runs that state's action: the confirmation is where the person at the printer sees those lines. |
+| Editing on the printer? | While the screen's macro editor is open, a POST or revert that touches macro devices answers 409 `editing_on_device`: the editor saves by list index, and its unsaved draft is not a device. GET and every revert snapshot read the stored list, never the editor's draft. |
+| One evaluation? | A POST or revert stores every part first and evaluates Automatic LED Control once, so a toggle macro for the current state runs once. |
 | Validation before anything is stored? | All or nothing. A state's action must be a type the page offers now; color `#RRGGBB`; brightness and WLED preset inside the sliders' bounds; an effect the printer has; a state's macro one of the configured devices the page lists (not free text). "Applies to" names devices the page lists, each once. A macro device passes the editor's `check_macro_device`; its macro text is what the editor accepts (typed text is stored as typed). |
 | Exact revert? | One deep, per printer (409 `printer_changed`): the startup values, enabled, the device list, each changed state's action and the whole macro device list as they were, through the same functions. A part the screen changed after the POST stays as the screen set it and is listed in `changed_on_device`. A device the list drops leaves Automatic LED Control's targets, as the screen's Delete does, and a revert puts the targets back too. |
 
@@ -326,6 +329,12 @@ Toggle with one, Presets with a list), whose macro fields the user types.
   options, selection and disabled subjects (`bind_options`, `bind_selected`); the page and
   a browser change republish them. Discovery lists stay imperative: the browser does not
   touch them.
+- **Imperative debt left for #1140:** the label printer page's three discovery dropdowns
+  (`row_discovered_printers`, `row_usb_printers`, `row_bt_printers`) are still filled from
+  C++. The browser does not share them.
+- **A stored address that fails the check** is never rewritten: both sides show it marked
+  invalid, and only a new save must pass. Bracketed IPv6 (`[fe80::1]`) is refused: the
+  address field holds an address, and the brackets belong to a URL.
 - **Routes:** `GET/POST setup/api/labels`, `POST setup/api/labels/revert`. A POST carries any
   of `type`, `address`, `port`, `size`, `preset`, `label_count`, `keymap`.
 

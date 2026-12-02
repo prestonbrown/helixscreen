@@ -215,6 +215,7 @@
   <translation tag="A 0.2 mm nozzle can&apos;t print every filament, including PA, PC, TPU and carbon- or glass-filled types. If this head has one of them loaded, the printer clears its filament info and you&apos;ll need to set it again." pl="Dysza 0,2 mm nie wydrukuje każdego filamentu, m.in. PA, PC, TPU oraz z wypełnieniem węglowym lub szklanym. Jeśli ta głowica ma załadowany któryś z nich, drukarka wyczyści informacje o filamencie i trzeba będzie ustawić je ponownie."/>
   <translation tag="A board could not keep up with its timing and shut down." pl="Płyta sterująca nie nadążyła z taktowaniem i wyłączyła się."/>
   <translation tag="A board stopped answering while the printer was running." pl="Płyta sterująca przestała odpowiadać podczas pracy drukarki."/>
+  <translation tag="A browser wants to save these G-code lines as LED macros. The printer runs them when its lights are switched or its state changes:" pl="Przeglądarka chce zapisać te linie G-code jako makra LED. Drukarka uruchamia je, gdy jej oświetlenie jest przełączane lub zmienia się jej stan:"/>
   <translation tag="A buzzer or speaker for alerts and sounds. Set what plays in the sound settings." pl="Brzęczyk lub głośnik do alertów i dźwięków. Co ma grać, ustawisz w ustawieniach dźwięku."/>
   <translation tag="A camera Moonraker streams. Add the camera widget to the home screen to watch it, and see it during a print." pl="Kamera, którą streamuje Moonraker. Dodaj widżet kamery na ekran główny, aby ją oglądać, także w trakcie druku."/>
   <translation tag="A cold pull is already running." pl="Zimne wyciąganie (cold pull) już trwa."/>
@@ -3585,6 +3586,7 @@
   <translation tag="PLA" pl="PLA"/>
   <translation tag="PLA - Black" pl="PLA - czarny"/>
   <translation tag="POWER" pl="ZASILANIE"/>
+  <translation tag="PRESETS: {}" pl="USTAWIENIA: {}"/>
   <translation tag="PRINT" pl="DRUK"/>
   <translation tag="PRINT OPTIONS" pl="OPCJE DRUKU"/>
   <translation tag="PRINTER" pl="DRUKARKA"/>
@@ -4418,6 +4420,7 @@
   <translation tag="Save As New" pl="Zapisz jako nowy"/>
   <translation tag="Save Autotuned Rotation" pl="Zapisz automatycznie dobrany obrót"/>
   <translation tag="Save Hardware" pl="Zapisz sprzęt"/>
+  <translation tag="Save LED macros from a browser?" pl="Zapisać makra LED z przeglądarki?"/>
   <translation tag="Save Offsets" pl="Zapisz offsety"/>
   <translation tag="Save Printer Configuration" pl="Zapisz konfigurację drukarki"/>
   <translation tag="Save Theme As" pl="Zapisz motyw jako"/>

@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "async_lifetime_guard.h"
 #include "led/led_auto_state.h"
 #include "led/led_backend.h"
 #include "remote_screen_http_server.h"
@@ -29,7 +30,9 @@ inline constexpr size_t kMaxMacroFieldChars = 63;
  *
  * All or nothing: every part of a POST is checked against what the page offers (its
  * bounds, its lists, the editor's own check of a macro device) before anything is stored.
- * One-deep revert, for the printer it was made on.
+ * A POST carrying a G-code line the stored macro devices do not hold is held whole until
+ * someone taps Save on the printer's confirmation, which lists those lines. One-deep
+ * revert, for the printer it was made on.
  */
 class LedsEndpoint {
   public:
@@ -43,10 +46,19 @@ class LedsEndpoint {
         revert_.reset();
     }
 
+    /// The held POST's outcome: "" (none yet), "waiting", "confirmed", "declined" or
+    /// "refused" (the printer's settings no longer took it when Save was tapped).
+    const std::string& confirmation() const {
+        return confirm_;
+    }
+
   private:
     SetupReply get() const;
-    SetupReply apply(const std::string& body);
+    /// @p confirmed: Save was tapped on the printer for this body's G-code lines.
+    SetupReply apply(const std::string& body, bool confirmed = false);
     SetupReply revert();
+    /// Holds @p body and asks the printer's screen about @p lines.
+    SetupReply hold(const std::string& body, const std::vector<std::string>& lines);
 
     struct Revert {
         std::string printer;
@@ -61,6 +73,8 @@ class LedsEndpoint {
         std::map<std::string, std::string> after;
     };
     std::optional<Revert> revert_;
+    std::string confirm_;
+    AsyncLifetimeGuard lifetime_;
 };
 
 } // namespace helix::web_setup

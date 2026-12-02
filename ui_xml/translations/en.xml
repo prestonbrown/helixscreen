@@ -179,6 +179,7 @@
   <translation tag="A 0.2 mm nozzle can&apos;t print every filament, including PA, PC, TPU and carbon- or glass-filled types. If this head has one of them loaded, the printer clears its filament info and you&apos;ll need to set it again." en="A 0.2 mm nozzle can&apos;t print every filament, including PA, PC, TPU and carbon- or glass-filled types. If this head has one of them loaded, the printer clears its filament info and you&apos;ll need to set it again."/>
   <translation tag="A board could not keep up with its timing and shut down." en="A board could not keep up with its timing and shut down."/>
   <translation tag="A board stopped answering while the printer was running." en="A board stopped answering while the printer was running."/>
+  <translation tag="A browser wants to save these G-code lines as LED macros. The printer runs them when its lights are switched or its state changes:" en="A browser wants to save these G-code lines as LED macros. The printer runs them when its lights are switched or its state changes:"/>
   <translation tag="A buzzer or speaker for alerts and sounds. Set what plays in the sound settings." en="A buzzer or speaker for alerts and sounds. Set what plays in the sound settings."/>
   <translation tag="A camera Moonraker streams. Add the camera widget to the home screen to watch it, and see it during a print." en="A camera Moonraker streams. Add the camera widget to the home screen to watch it, and see it during a print."/>
   <translation tag="A cold pull is already running." en="A cold pull is already running."/>
@@ -3537,6 +3538,7 @@
   <translation tag="PLA" en="PLA"/>
   <translation tag="PLA - Black" en="PLA - Black"/>
   <translation tag="POWER" en="POWER"/>
+  <translation tag="PRESETS: {}" en="PRESETS: {}"/>
   <translation tag="PRINT" en="PRINT"/>
   <translation tag="PRINT OPTIONS" en="PRINT OPTIONS"/>
   <translation tag="PRINTER" en="PRINTER"/>
@@ -4358,6 +4360,7 @@
   <translation tag="Save As New" en="Save As New"/>
   <translation tag="Save Autotuned Rotation" en="Save Autotuned Rotation"/>
   <translation tag="Save Hardware" en="Save Hardware"/>
+  <translation tag="Save LED macros from a browser?" en="Save LED macros from a browser?"/>
   <translation tag="Save Offsets" en="Save Offsets"/>
   <translation tag="Save Printer Configuration" en="Save Printer Configuration"/>
   <translation tag="Save Theme As" en="Save Theme As"/>

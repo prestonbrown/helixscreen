@@ -256,6 +256,9 @@
       if (r.status === 401) { window.helixAuthRefused(r); return false; }
       return r.json().catch(function () { return {}; }).then(function (j) {
         if (r.status === 400) { msg("The printer did not accept the LED settings" + (j.error ? ": " + j.error : "") + ". Nothing was changed.", "err"); return false; }
+        if (r.status === 202) { msg("Waiting for someone to tap Save on the printer's screen. It lists the G-code lines this saves; nothing changes until then.", "warn"); watchConfirm(); return true; }
+        if (r.status === 409 && j.reason === "editing_on_device") { msg("A macro device is open for editing on the printer's screen. Save or close it there, then try again.", "err"); return false; }
+        if (r.status === 409 && j.reason === "confirm_pending") { msg("The printer's screen is still asking about earlier G-code lines. Answer it there first.", "err"); return false; }
         if (r.status === 409) { msg("Another printer is active now, so nothing was reverted.", "err"); return load().then(function () { return false; }); }
         if (r.status === 404) return load().then(function () { return false; });
         if (!r.ok) { msg("The printer answered " + r.status + ".", "err"); return false; }
@@ -267,6 +270,25 @@
       msg("Could not reach the printer.", "err");
       return false;
     });
+  }
+
+  // A held change: read the printer's answer until there is one.
+  var confirmTimer = null;
+  function watchConfirm() {
+    if (confirmTimer) return;
+    confirmTimer = setInterval(function () {
+      request("api/leds").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+        if (!j || j.confirm === "waiting") return;
+        clearInterval(confirmTimer); confirmTimer = null;
+        var outcome = {
+          confirmed: ["Saved: Save was tapped on the printer.", "ok"],
+          declined: ["Not saved: the printer's screen declined it.", "err"],
+          refused: ["Not saved: the printer's settings changed before Save was tapped.", "err"]
+        }[j.confirm] || ["", ""];
+        data = j; draft = snapshot(j); render();
+        msg(outcome[0], outcome[1]);
+      }).catch(function () {});
+    }, 2000);
   }
 
   // Only what changed is sent; the device list goes whole, as the editor saves it.

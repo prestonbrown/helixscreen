@@ -3,6 +3,7 @@
 
 #include "web_setup_leds.h"
 
+#include "ui_modal.h"
 #include "ui_settings_led.h"
 
 #include "config.h"
@@ -134,6 +135,42 @@ nlohmann::json device_json(const led::LedMacroInfo& d) {
 }
 
 constexpr const char* kStatesPart = "auto.states.";
+
+/// The G-code a device's macro fields hold, in field order.
+std::vector<std::string> gcode_lines(const led::LedMacroInfo& d) {
+    std::vector<std::string> out;
+    for (const std::string* f : {&d.on_macro, &d.off_macro, &d.toggle_macro}) {
+        if (!f->empty()) {
+            out.push_back(*f);
+        }
+    }
+    for (const auto& p : d.presets) {
+        if (!p.empty()) {
+            out.push_back(p);
+        }
+    }
+    return out;
+}
+
+/// The lines @p next holds that no device of @p stored does, each once.
+std::vector<std::string> new_gcode_lines(const std::vector<led::LedMacroInfo>& next,
+                                         const std::vector<led::LedMacroInfo>& stored) {
+    std::set<std::string> known;
+    for (const auto& d : stored) {
+        for (auto& line : gcode_lines(d)) {
+            known.insert(std::move(line));
+        }
+    }
+    std::vector<std::string> out;
+    for (const auto& d : next) {
+        for (auto& line : gcode_lines(d)) {
+            if (known.insert(line).second) {
+                out.push_back(std::move(line));
+            }
+        }
+    }
+    return out;
+}
 constexpr const char* kMacroForm = "led_macro_edit_form";
 
 /// The macro editor's words, from its form: each field's label by the input it labels, the
@@ -188,7 +225,7 @@ std::string part_now(const std::string& part) {
         v = as.strips();
     } else if (part == "macro_devices") {
         v = nlohmann::json::array();
-        for (const auto& d : ctrl.configured_macros()) {
+        for (const auto& d : settings::saved_macro_devices()) {
             v.push_back(device_json(d));
         }
     } else if (part.rfind(kStatesPart, 0) == 0) {
@@ -200,13 +237,65 @@ std::string part_now(const std::string& part) {
 
 } // namespace
 
+namespace {
+
+/// Turns Automatic LED Control on or off when @p enabled says, and evaluates it once when
+/// anything it reads was stored: turning it on evaluates already.
+void evaluate_once(std::optional<bool> enabled, bool stored) {
+    auto& as = led::LedAutoState::instance();
+    const bool was_on = as.is_enabled();
+    if (enabled) {
+        settings::apply_led_auto_enabled(*enabled);
+    }
+    const bool turned_on = enabled && *enabled && !was_on;
+    if (stored && !turned_on) {
+        as.evaluate();
+    }
+}
+
+} // namespace
+
+SetupReply LedsEndpoint::hold(const std::string& body, const std::vector<std::string>& lines) {
+    std::string message =
+        lv_tr("A browser wants to save these G-code lines as LED macros. The printer runs them "
+              "when its lights are switched or its state changes:");
+    message += "\n";
+    for (const auto& line : lines) {
+        message += "\n" + line;
+    }
+    ui::ConfirmOptions options;
+    options.owner_token = lifetime_.token();
+    // Declined, or closed without an answer: nothing of the POST is stored.
+    options.on_cancel = [this] { confirm_ = "declined"; };
+    options.on_dismiss = [this] { confirm_ = "declined"; };
+    const auto on_save = [this, body] {
+        confirm_ = apply(body, true).status == 200 ? "confirmed" : "refused";
+        spdlog::info("[WebSetup] LED macros from the browser: {} on the printer", confirm_);
+    };
+    if (!ui::modal_confirm(lv_tr("Save LED macros from a browser?"), message.c_str(),
+                           ModalSeverity::Warning, lv_tr("Save"), on_save, options)) {
+        return json_reply(503, {{"reason", "confirm_unavailable"}});
+    }
+    confirm_ = "waiting";
+    spdlog::info("[WebSetup] LED macros from the browser wait for Save on the printer ({} lines)",
+                 lines.size());
+    return json_reply(202, {{"confirm_pending", true}, {"lines", lines}});
+}
+
 SetupReply LedsEndpoint::handle(SetupRoute route, const std::string& body) {
     switch (route) {
     case SetupRoute::GetLeds:
         return get();
     case SetupRoute::ApplyLeds:
+        // One held POST at a time: the printer's screen answers it first.
+        if (confirm_ == "waiting") {
+            return json_reply(409, {{"reason", "confirm_pending"}});
+        }
         return apply(body);
     case SetupRoute::RevertLeds:
+        if (confirm_ == "waiting") {
+            return json_reply(409, {{"reason", "confirm_pending"}});
+        }
         return revert();
     default:
         return {404, {}};
@@ -250,7 +339,7 @@ SetupReply LedsEndpoint::get() const {
                           {"action", action_json(m ? *m : led::LedStateAction{})}});
     }
     nlohmann::json macro_devices = nlohmann::json::array();
-    for (const auto& d : ctrl.configured_macros()) {
+    for (const auto& d : settings::saved_macro_devices()) {
         macro_devices.push_back(device_json(d));
     }
     return json_reply(200, {{"title", translate("LED Settings")},
@@ -276,10 +365,11 @@ SetupReply LedsEndpoint::get() const {
                               {"max_chars", kMaxMacroFieldChars},
                               {"words", macro_form_words()},
                               {"max_presets", kMaxMacroPresets}}},
+                            {"confirm", confirm_},
                             {"can_revert", can_revert()}});
 }
 
-SetupReply LedsEndpoint::apply(const std::string& body) {
+SetupReply LedsEndpoint::apply(const std::string& body, bool confirmed) {
     const nlohmann::json j = nlohmann::json::parse(body, nullptr, false);
     if (!j.is_object()) {
         return json_reply(400, {{"error", "body needs to be an object"}});
@@ -485,6 +575,16 @@ SetupReply LedsEndpoint::apply(const std::string& body) {
         !devices) {
         return json_reply(200, {{"changed", 0}});
     }
+    // The editor's Save writes the list by index, and its draft is not a device.
+    if (devices && settings::get_led_settings_overlay().editing_macro_device()) {
+        return json_reply(409, {{"reason", "editing_on_device"}});
+    }
+    if (devices && !confirmed) {
+        const auto lines = new_gcode_lines(*devices, settings::saved_macro_devices());
+        if (!lines.empty()) {
+            return hold(body, lines);
+        }
+    }
 
     Revert before;
     before.printer = Config::get_instance()->get_active_printer_id();
@@ -505,7 +605,7 @@ SetupReply LedsEndpoint::apply(const std::string& body) {
         before.mappings[key] = m ? *m : led::LedStateAction{};
     }
     if (devices) {
-        before.macro_devices = ctrl.configured_macros();
+        before.macro_devices = settings::saved_macro_devices();
     }
 
     if (devices) {
@@ -519,19 +619,19 @@ SetupReply LedsEndpoint::apply(const std::string& body) {
     if (startup_brightness) {
         settings::apply_startup_brightness(*startup_brightness);
     }
+    // Every part stored first, then Automatic LED Control evaluated once: a state's toggle
+    // macro runs once, not once per part.
     if (strips) {
-        settings::apply_led_auto_strips(*strips);
+        settings::store_led_auto_strips(*strips);
     }
     // After the targets: a device this list drops leaves them as the screen's Delete does.
     if (devices) {
         settings::apply_macro_devices(*devices);
     }
     for (const auto& [key, action] : mappings) {
-        settings::apply_led_auto_mapping(key, action);
+        settings::store_led_auto_mapping(key, action);
     }
-    if (auto_enabled) {
-        settings::apply_led_auto_enabled(*auto_enabled);
-    }
+    evaluate_once(auto_enabled, strips.has_value() || !mappings.empty());
     for (const char* part :
          {"startup.on", "startup.brightness", "auto.enabled", "auto.strips", "macro_devices"}) {
         before.after[part] = part_now(part);
@@ -554,6 +654,9 @@ SetupReply LedsEndpoint::revert() {
         revert_.reset();
         return json_reply(409, {{"reason", "printer_changed"}});
     }
+    if (revert_->macro_devices && settings::get_led_settings_overlay().editing_macro_device()) {
+        return json_reply(409, {{"reason", "editing_on_device"}});
+    }
     const Revert r = std::move(*revert_);
     revert_.reset();
     // A part is put back only while it still holds what the POST left: one the screen
@@ -573,21 +676,25 @@ SetupReply LedsEndpoint::revert() {
     if (r.startup_brightness && unchanged("startup.brightness")) {
         settings::apply_startup_brightness(*r.startup_brightness);
     }
-    const bool strips_unchanged = !r.auto_strips || unchanged("auto.strips");
+    const bool strips_back = r.auto_strips && unchanged("auto.strips");
     if (r.macro_devices && unchanged("macro_devices")) {
         settings::apply_macro_devices(*r.macro_devices);
     }
-    if (r.auto_strips && strips_unchanged) {
-        settings::apply_led_auto_strips(*r.auto_strips);
+    if (strips_back) {
+        settings::store_led_auto_strips(*r.auto_strips);
     }
+    bool mapped = false;
     for (const auto& [key, action] : r.mappings) {
         if (unchanged(kStatesPart + key)) {
-            settings::apply_led_auto_mapping(key, action);
+            settings::store_led_auto_mapping(key, action);
+            mapped = true;
         }
     }
+    std::optional<bool> enabled;
     if (r.auto_enabled && unchanged("auto.enabled")) {
-        settings::apply_led_auto_enabled(*r.auto_enabled);
+        enabled = r.auto_enabled;
     }
+    evaluate_once(enabled, strips_back || mapped);
     settings::get_led_settings_overlay().refresh();
     spdlog::info("[WebSetup] LED settings reverted from the browser");
     return json_reply(200, {{"reverted", true}, {"changed_on_device", std::move(changed)}});

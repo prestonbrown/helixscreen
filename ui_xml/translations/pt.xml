@@ -179,6 +179,7 @@
   <translation tag="A 0.2 mm nozzle can&apos;t print every filament, including PA, PC, TPU and carbon- or glass-filled types. If this head has one of them loaded, the printer clears its filament info and you&apos;ll need to set it again." pt="Um bico de 0,2 mm não imprime todos os filamentos, entre eles PA, PC, TPU e os tipos com fibra de carbono ou de vidro. Se este cabeçote tiver um deles carregado, a impressora apaga as informações do filamento e você precisará defini-las novamente."/>
   <translation tag="A board could not keep up with its timing and shut down." pt="Uma placa não acompanhou sua temporização e desligou."/>
   <translation tag="A board stopped answering while the printer was running." pt="Uma placa parou de responder com a impressora em funcionamento."/>
+  <translation tag="A browser wants to save these G-code lines as LED macros. The printer runs them when its lights are switched or its state changes:" pt="Um navegador quer salvar estas linhas de G-code como macros de LED. A impressora as executa quando suas luzes são alternadas ou seu estado muda:"/>
   <translation tag="A buzzer or speaker for alerts and sounds. Set what plays in the sound settings." pt="Um buzzer ou alto-falante para alertas e sons. Defina o que toca nas configurações de som."/>
   <translation tag="A camera Moonraker streams. Add the camera widget to the home screen to watch it, and see it during a print." pt="Uma câmera transmitida pelo Moonraker. Adicione o widget de câmera à tela inicial para assisti-la, inclusive durante uma impressão."/>
   <translation tag="A cold pull is already running." pt="Já há uma extração a frio em andamento."/>
@@ -3537,6 +3538,7 @@
   <translation tag="PLA" pt="PLA"/>
   <translation tag="PLA - Black" pt="PLA - Preto"/>
   <translation tag="POWER" pt="ENERGIA"/>
+  <translation tag="PRESETS: {}" pt="PREDEFINIÇÕES: {}"/>
   <translation tag="PRINT" pt="IMPRESSÃO"/>
   <translation tag="PRINT OPTIONS" pt="OPÇÕES DE IMPRESSÃO"/>
   <translation tag="PRINTER" pt="IMPRESSORA"/>
@@ -4358,6 +4360,7 @@
   <translation tag="Save As New" pt="Salvar Como Novo"/>
   <translation tag="Save Autotuned Rotation" pt="Salvar rotação autoajustada"/>
   <translation tag="Save Hardware" pt="Salvar Hardware"/>
+  <translation tag="Save LED macros from a browser?" pt="Salvar macros de LED de um navegador?"/>
   <translation tag="Save Offsets" pt="Salvar offsets"/>
   <translation tag="Save Printer Configuration" pt="Salvar Configuração da Impressora"/>
   <translation tag="Save Theme As" pt="Salvar Tema Como"/>

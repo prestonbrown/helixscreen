@@ -102,6 +102,8 @@ translations:
     many: '%zu zdarzeń w kolejce'
     other: '%zu zdarzenia w kolejce'
   '%zu plugins failed to load': Nie udało się wczytać %zu wtyczek
+  ? 'A browser wants to save these G-code lines as LED macros. The printer runs them when its lights are switched or its state changes:'
+  : 'Przeglądarka chce zapisać te linie G-code jako makra LED. Drukarka uruchamia je, gdy jej oświetlenie jest przełączane lub zmienia się jej stan:'
   Auto Belt Tension: Automatyczne napięcie pasków
   Both axes: Obie osie
   Both belts: Oba paski
@@ -115,6 +117,8 @@ translations:
   : Drukarka w razie potrzeby bazuje X i Y, a potem wjeżdża głowicą w obcinak, aby znaleźć jego pozycję. Najpierw rozładuj filament.
   ? The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer.
   : Drukarka bazuje X i Y, przesuwa głowicę na środek stołu i ustawia każdy pasek jego napinaczem. Na koniec silniki są zwalniane, więc przed ruchem drukarki wykonaj bazowanie.
+  'PRESETS: {}': 'USTAWIENIA: {}'
+  'Save LED macros from a browser?': 'Zapisać makra LED z przeglądarki?'
   The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting.: Drukarka nie podała jeszcze, jak pobrać tę głowicę. Spróbuj ponownie, gdy jej system filamentu zakończy łączenie.
   X belt: Pasek X
   Y belt: Pasek Y

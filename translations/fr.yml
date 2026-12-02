@@ -70,6 +70,8 @@ translations:
   '%u layers': '%u couches'
   '%zu events queued': '%zu événements en file'
   '%zu plugins failed to load': '%zu plugins n''ont pas pu se charger'
+  ? 'A browser wants to save these G-code lines as LED macros. The printer runs them when its lights are switched or its state changes:'
+  : 'Un navigateur veut enregistrer ces lignes de G-code comme macros LED. L''imprimante les exécute quand ses lumières sont commutées ou que son état change :'
   "Auto Belt Tension": "Tension automatique des courroies"
   Both axes: Les deux axes
   "Both belts": "Les deux courroies"
@@ -83,6 +85,8 @@ translations:
   : "L'imprimante prend l'origine de X et Y si nécessaire, puis pousse la tête contre le coupeur pour trouver sa position. Déchargez d'abord le filament."
   ? "The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer."
   : "L'imprimante prend l'origine de X et Y, place la tête au centre du plateau et règle chaque courroie avec son tendeur. Les moteurs sont relâchés à la fin : prenez l'origine avant de déplacer l'imprimante."
+  'PRESETS: {}': 'PRÉRÉGLAGES : {}'
+  'Save LED macros from a browser?': 'Enregistrer des macros LED depuis un navigateur ?'
   The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting.: L'imprimante n'a pas encore indiqué comment prendre cette tête. Réessayez lorsque son système de filament aura fini de se connecter.
   "X belt": "Courroie X"
   "Y belt": "Courroie Y"

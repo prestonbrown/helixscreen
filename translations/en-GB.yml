@@ -61,6 +61,8 @@ translations:
   '%u layers': ''
   '%zu events queued': ''
   '%zu plugins failed to load': ''
+  ? 'A browser wants to save these G-code lines as LED macros. The printer runs them when its lights are switched or its state changes:'
+  : ''
   Auto Belt Tension: ''
   Both axes: ''
   Both belts: ''
@@ -74,6 +76,8 @@ translations:
   : ''
   ? The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer.
   : ''
+  'PRESETS: {}': ''
+  'Save LED macros from a browser?': ''
   The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting.: The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting.
   X belt: ''
   Y belt: ''

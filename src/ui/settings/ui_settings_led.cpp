@@ -144,19 +144,38 @@ void apply_led_auto_enabled(bool on) {
     helix::led::LedAutoState::instance().save_config();
 }
 
-void apply_led_auto_strips(const std::vector<std::string>& ids) {
+void store_led_auto_strips(const std::vector<std::string>& ids) {
     auto& as = helix::led::LedAutoState::instance();
     as.set_strips(ids);
     as.save_config();
-    as.evaluate();
 }
 
-void apply_led_auto_mapping(const std::string& state_key,
+void store_led_auto_mapping(const std::string& state_key,
                             const helix::led::LedStateAction& action) {
     auto& as = helix::led::LedAutoState::instance();
     as.set_mapping(state_key, action);
     as.save_config();
-    as.evaluate();
+}
+
+void apply_led_auto_strips(const std::vector<std::string>& ids) {
+    store_led_auto_strips(ids);
+    helix::led::LedAutoState::instance().evaluate();
+}
+
+void apply_led_auto_mapping(const std::string& state_key,
+                            const helix::led::LedStateAction& action) {
+    store_led_auto_mapping(state_key, action);
+    helix::led::LedAutoState::instance().evaluate();
+}
+
+std::vector<helix::led::LedMacroInfo> saved_macro_devices() {
+    std::vector<helix::led::LedMacroInfo> out;
+    for (const auto& d : helix::led::LedController::instance().configured_macros()) {
+        if (!d.display_name.empty()) {
+            out.push_back(d);
+        }
+    }
+    return out;
 }
 
 void apply_macro_devices(const std::vector<helix::led::LedMacroInfo>& devices) {

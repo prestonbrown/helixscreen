@@ -63,9 +63,15 @@ void apply_startup_brightness(int percent);
 void apply_led_auto_enabled(bool on);
 void apply_led_auto_strips(const std::vector<std::string>& ids);
 void apply_led_auto_mapping(const std::string& state_key, const helix::led::LedStateAction& action);
+/// The two above without evaluating Automatic LED Control: a caller storing several parts
+/// evaluates once after the last.
+void store_led_auto_strips(const std::vector<std::string>& ids);
+void store_led_auto_mapping(const std::string& state_key, const helix::led::LedStateAction& action);
 /// The whole list of macro devices, as the editor's Save and Delete store it. A device no
 /// longer listed leaves Automatic LED Control's targets.
 void apply_macro_devices(const std::vector<helix::led::LedMacroInfo>& devices);
+/// The stored macro devices: the editor's unsaved new device is not one.
+std::vector<helix::led::LedMacroInfo> saved_macro_devices();
 
 /**
  * @class LedSettingsOverlay
@@ -113,6 +119,11 @@ class LedSettingsOverlay : public OverlayBase {
 
     /// Shows the stored settings again, when the page is built: a change made elsewhere.
     void refresh();
+
+    /// True while a macro device's edit form is open: its Save writes by list index.
+    bool editing_macro_device() const {
+        return overlay_root_ != nullptr && editing_macro_index_ >= 0;
+    }
 
     //
     // === Event Handlers (called by the XML callback lambdas) ===

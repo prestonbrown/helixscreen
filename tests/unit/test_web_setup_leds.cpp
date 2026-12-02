@@ -12,12 +12,19 @@
 #include "ui_settings_led.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/modal_answer.h"
 #include "core/text_io.h"
+#include "core/update_queue.h"
 #include "led/led_auto_state.h"
 #include "led/led_controller.h"
+#include "moonraker_api_mock.h"
+#include "moonraker_client_mock.h"
+#include "printer_state.h"
 #include "web_setup_leds.h"
 #include "web_setup_settings.h"
 
+#include <algorithm>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -112,7 +119,9 @@ TEST_CASE_METHOD(LedsFixture,
          {{"states", {{"idle", {{"type", "color"}, {"color", "#00FF00"}, {"brightness", 30}}}}}}}};
     int status = 0;
     call(SetupRoute::ApplyLeds, body.dump(), status);
-    REQUIRE(status == 200);
+    REQUIRE(status == 202);
+    helix::test::answer_top_modal("btn_primary");
+    REQUIRE(endpoint.confirmation() == "confirmed");
     CHECK(ctrl.get_led_on_at_start() == !on_before);
     CHECK(ctrl.get_startup_brightness() == brightness);
     REQUIRE(ctrl.configured_macros().size() == 1);
@@ -207,4 +216,139 @@ TEST_CASE_METHOD(LedsFixture, "web leds: anything outside the page's rules store
     }
     CHECK(ctrl.configured_macros().empty());
     CHECK_FALSE(endpoint.can_revert());
+}
+
+TEST_CASE_METHOD(LedsFixture,
+                 "web leds: a new G-code line waits for Save on the printer, and only Save "
+                 "stores it",
+                 "[web_setup][web_leds]") {
+    auto& ctrl = led::LedController::instance();
+    const json body = {{"macro_devices", json::array({lamp()})}};
+    int status = 0;
+    const json held = call(SetupRoute::ApplyLeds, body.dump(), status);
+    REQUIRE(status == 202);
+    CHECK(held["lines"] == json::array({"LIGHTS_ON", "LIGHTS_OFF"}));
+    CHECK(ctrl.configured_macros().empty());
+    // The printer shows the exact lines it is asked to store.
+    const std::string asked = helix::test::top_modal_text();
+    CHECK(asked.find("LIGHTS_ON") != std::string::npos);
+    CHECK(asked.find("LIGHTS_OFF") != std::string::npos);
+    CHECK(call(SetupRoute::GetLeds, "", status)["confirm"] == "waiting");
+    call(SetupRoute::ApplyLeds, body.dump(), status);
+    CHECK(status == 409);
+    CHECK_FALSE(endpoint.can_revert());
+
+    helix::test::answer_top_modal("btn_primary");
+    CHECK(endpoint.confirmation() == "confirmed");
+    REQUIRE(ctrl.configured_macros().size() == 1);
+    CHECK(ctrl.configured_macros()[0].on_macro == "LIGHTS_ON");
+}
+
+TEST_CASE_METHOD(LedsFixture, "web leds: a declined or dismissed question stores nothing",
+                 "[web_setup][web_leds]") {
+    auto& ctrl = led::LedController::instance();
+    const bool decline = GENERATE(true, false);
+    CAPTURE(decline);
+    const json body = {{"startup", {{"on", !on_before}}}, {"macro_devices", json::array({lamp()})}};
+    int status = 0;
+    call(SetupRoute::ApplyLeds, body.dump(), status);
+    REQUIRE(status == 202);
+    if (decline) {
+        helix::test::answer_top_modal("btn_secondary");
+    } else {
+        helix::test::dismiss_top_modal();
+    }
+    CHECK(endpoint.confirmation() == "declined");
+    CHECK(ctrl.configured_macros().empty());
+    CHECK(ctrl.get_led_on_at_start() == on_before);
+    CHECK_FALSE(endpoint.can_revert());
+}
+
+TEST_CASE_METHOD(LedsFixture, "web leds: lines the stored devices already hold need no question",
+                 "[web_setup][web_leds]") {
+    settings::apply_macro_devices(
+        {led::LedMacroInfo{"Lamp", led::MacroLedType::ON_OFF, "LIGHTS_ON", "LIGHTS_OFF", "", {}}});
+    int status = 0;
+    call(SetupRoute::ApplyLeds, json{{"macro_devices", json::array({lamp("Desk")})}}.dump(),
+         status);
+    CHECK(status == 200);
+    CHECK(ModalStack::instance().top_dialog() == nullptr);
+    CHECK(led::LedController::instance().configured_macros()[0].display_name == "Desk");
+}
+
+namespace {
+
+/// A printer that records the G-code it is sent, with Automatic LED Control watching it.
+struct LedsLiveFixture : LVGLUITestFixture {
+    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
+    helix::PrinterState state;
+    std::unique_ptr<MoonrakerAPIMock> api;
+    LedsEndpoint endpoint;
+
+    LedsLiveFixture() {
+        led::LedAutoState::instance().deinit();
+        state.init_subjects(false);
+        state.set_klippy_state_sync(helix::KlippyState::READY);
+        lv_subject_set_int(state.print_state().get_print_state_enum_subject(),
+                           static_cast<int>(helix::PrintJobState::STANDBY));
+        client.connect("ws://mock/websocket", []() {}, []() {});
+        api = std::make_unique<MoonrakerAPIMock>(client, state);
+        auto& ctrl = led::LedController::instance();
+        ctrl.deinit();
+        ctrl.init(api.get(), &client);
+        led::LedStripInfo s;
+        s.id = "neopixel chamber_light";
+        s.name = "chamber_light";
+        s.backend = led::LedBackendType::NATIVE;
+        s.supports_color = true;
+        ctrl.native().add_strip(s);
+        settings::apply_macro_devices(
+            {led::LedMacroInfo{"Lamp", led::MacroLedType::TOGGLE, "", "", "LAMP_TOGGLE", {}}});
+        auto& as = led::LedAutoState::instance();
+        as.init(state);
+        as.set_strips({"neopixel chamber_light"});
+        as.set_enabled(true);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        client.clear_gcode_script_history();
+    }
+    ~LedsLiveFixture() override {
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        auto& as = led::LedAutoState::instance();
+        as.set_enabled(false);
+        as.set_strips({});
+        as.set_mapping("idle", {});
+        as.set_mapping("heating", {});
+        as.save_config();
+        as.deinit();
+        settings::apply_macro_devices({});
+        led::LedController::instance().deinit();
+    }
+
+    long toggles() const {
+        const auto& history = client.gcode_script_history();
+        return std::count_if(history.begin(), history.end(), [](const std::string& g) {
+            return g.find("LAMP_TOGGLE") != std::string::npos;
+        });
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(LedsLiveFixture,
+                 "web leds: a POST and its revert each run the current state's action once",
+                 "[web_setup][web_leds]") {
+    const json toggle = {{"type", "macro"}, {"macro", "LAMP_TOGGLE"}};
+    const json body = {{"auto",
+                        {{"strips", json::array({"neopixel chamber_light"})},
+                         {"states", {{"idle", toggle}, {"heating", toggle}}}}}};
+    const SetupReply r = endpoint.handle(SetupRoute::ApplyLeds, body.dump());
+    REQUIRE(r.status == 200);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(toggles() == 1);
+
+    // The revert puts idle back to what it was: its action runs once, the toggle not at all.
+    client.clear_gcode_script_history();
+    REQUIRE(endpoint.handle(SetupRoute::RevertLeds, "").status == 200);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(toggles() == 0);
 }

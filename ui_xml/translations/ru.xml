@@ -215,6 +215,7 @@
   <translation tag="A 0.2 mm nozzle can&apos;t print every filament, including PA, PC, TPU and carbon- or glass-filled types. If this head has one of them loaded, the printer clears its filament info and you&apos;ll need to set it again." ru="Сопло 0,2 мм может печатать не все филаменты: в их числе PA, PC, TPU и материалы с углеволокном или стекловолокном. Если в эту печатающую головку загружен один из них, принтер сотрёт данные о филаменте, и их нужно будет задать заново."/>
   <translation tag="A board could not keep up with its timing and shut down." ru="Плата не успевала по времени и отключилась."/>
   <translation tag="A board stopped answering while the printer was running." ru="Плата перестала отвечать во время работы принтера."/>
+  <translation tag="A browser wants to save these G-code lines as LED macros. The printer runs them when its lights are switched or its state changes:" ru="Браузер хочет сохранить эти строки G-code как макросы LED. Принтер выполняет их при переключении подсветки или изменении своего состояния:"/>
   <translation tag="A buzzer or speaker for alerts and sounds. Set what plays in the sound settings." ru="Зуммер или динамик для оповещений и звуков. Что воспроизводится, настраивается в настройках звука."/>
   <translation tag="A camera Moonraker streams. Add the camera widget to the home screen to watch it, and see it during a print." ru="Камера, которую транслирует Moonraker. Добавьте виджет камеры на главный экран, чтобы смотреть ее, в том числе во время печати."/>
   <translation tag="A cold pull is already running." ru="Холодная протяжка уже выполняется."/>
@@ -3585,6 +3586,7 @@
   <translation tag="PLA" ru="PLA"/>
   <translation tag="PLA - Black" ru="PLA - Чёрный"/>
   <translation tag="POWER" ru="ПИТАНИЕ"/>
+  <translation tag="PRESETS: {}" ru="ПРЕСЕТЫ: {}"/>
   <translation tag="PRINT" ru="ПЕЧАТЬ"/>
   <translation tag="PRINT OPTIONS" ru="ПАРАМЕТРЫ ПЕЧАТИ"/>
   <translation tag="PRINTER" ru="ПРИНТЕР"/>
@@ -4418,6 +4420,7 @@
   <translation tag="Save As New" ru="Сохранить как новый"/>
   <translation tag="Save Autotuned Rotation" ru="Сохранять автоподбор вращения"/>
   <translation tag="Save Hardware" ru="Сохранить оборудование"/>
+  <translation tag="Save LED macros from a browser?" ru="Сохранить макросы LED из браузера?"/>
   <translation tag="Save Offsets" ru="Сохранить смещения"/>
   <translation tag="Save Printer Configuration" ru="Сохранить конфигурацию принтера"/>
   <translation tag="Save Theme As" ru="Сохранить тему как"/>

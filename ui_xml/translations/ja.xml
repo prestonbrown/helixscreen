@@ -179,6 +179,7 @@
   <translation tag="A 0.2 mm nozzle can&apos;t print every filament, including PA, PC, TPU and carbon- or glass-filled types. If this head has one of them loaded, the printer clears its filament info and you&apos;ll need to set it again." ja="0.2 mmノズルでは、PA、PC、TPU、カーボンファイバー・グラスファイバー入りなど、印刷できないフィラメントがあります。このツールヘッドにそのいずれかが装填されている場合、プリンターはフィラメント情報を消去するため、再設定が必要です。"/>
   <translation tag="A board could not keep up with its timing and shut down." ja="ボードがタイミングに追いつけず停止しました。"/>
   <translation tag="A board stopped answering while the printer was running." ja="プリンターの動作中にボードが応答しなくなりました。"/>
+  <translation tag="A browser wants to save these G-code lines as LED macros. The printer runs them when its lights are switched or its state changes:" ja="ブラウザーがこれらのG-code行をLEDマクロとして保存しようとしています。プリンターは、ライトの切り替え時や状態の変化時にこれらを実行します:"/>
   <translation tag="A buzzer or speaker for alerts and sounds. Set what plays in the sound settings." ja="アラートやサウンド用のブザーまたはスピーカー。再生内容はサウンド設定で選べます。"/>
   <translation tag="A camera Moonraker streams. Add the camera widget to the home screen to watch it, and see it during a print." ja="Moonrakerが配信するカメラ。ホーム画面にカメラウィジェットを追加すると、印刷中も映像を確認できます。"/>
   <translation tag="A cold pull is already running." ja="コールドプルはすでに実行中です。"/>
@@ -3537,6 +3538,7 @@
   <translation tag="PLA" ja="PLA"/>
   <translation tag="PLA - Black" ja="PLA - ブラック"/>
   <translation tag="POWER" ja="電源"/>
+  <translation tag="PRESETS: {}" ja="プリセット: {}"/>
   <translation tag="PRINT" ja="印刷"/>
   <translation tag="PRINT OPTIONS" ja="印刷オプション"/>
   <translation tag="PRINTER" ja="プリンター"/>
@@ -4358,6 +4360,7 @@
   <translation tag="Save As New" ja="新規として保存"/>
   <translation tag="Save Autotuned Rotation" ja="自動調整した回転を保存"/>
   <translation tag="Save Hardware" ja="ハードウェアを保存"/>
+  <translation tag="Save LED macros from a browser?" ja="ブラウザーからのLEDマクロを保存しますか？"/>
   <translation tag="Save Offsets" ja="オフセットを保存"/>
   <translation tag="Save Printer Configuration" ja="プリンター設定を保存"/>
   <translation tag="Save Theme As" ja="テーマを名前を付けて保存"/>
