@@ -160,6 +160,32 @@ nlohmann::json MoonrakerClientMock::Impl::multiace_status_json() const {
     return ace;
 }
 
+nlohmann::json MoonrakerClientMock::Impl::multiace_print_task_config_json() const {
+    // The U1 record: a side-feeder head keeps its own spool, a head an ACE feeds
+    // records the routed bay's filament, and an ACE head with no route holds none.
+    nlohmann::json ptc = u1_snapswap_status_json()["print_task_config"];
+    std::lock_guard<std::mutex> lock(multiace_mutex_);
+    for (size_t h = 0; h < multiace_route_.size(); ++h) {
+        const auto& route = multiace_route_[h];
+        if (multiace_head_is_feeder(static_cast<int>(h))) {
+            continue;
+        }
+        if (route.first < 0 || !u1_filament_detected_[h]) {
+            ptc["filament_exist"][h] = false;
+            ptc["filament_type"][h] = "NONE";
+            ptc["filament_vendor"][h] = "NONE";
+            continue;
+        }
+        const MultiaceBaySeed& bay = kMultiaceBays[static_cast<size_t>(route.second)];
+        char rgba[10];
+        snprintf(rgba, sizeof(rgba), "%02X%02X%02XFF", bay.color[0], bay.color[1], bay.color[2]);
+        ptc["filament_type"][h] = bay.material;
+        ptc["filament_vendor"][h] = bay.brand;
+        ptc["filament_color_rgba"][h] = rgba;
+    }
+    return ptc;
+}
+
 bool MoonrakerClientMock::Impl::apply_multiace_gcode(const std::string& gcode) {
     const size_t token_end = gcode.find_first_of(" \t");
     const std::string cmd = gcode.substr(0, token_end);

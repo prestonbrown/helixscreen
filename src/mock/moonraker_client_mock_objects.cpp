@@ -686,6 +686,10 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                 if (objects.contains("ace")) {
                     status_obj["ace"] = self->impl().multiace_status_json();
                 }
+                if (objects.contains("print_task_config")) {
+                    status_obj["print_task_config"] =
+                        self->impl().multiace_print_task_config_json();
+                }
                 if (objects.contains("filament_feed left")) {
                     status_obj["filament_feed left"] = self->impl().u1_feed_side_json(0);
                 }
@@ -1040,6 +1044,10 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
             if (self->impl().is_mock_multiace()) {
                 if (objects.contains("ace")) {
                     status_obj["ace"] = self->impl().multiace_status_json();
+                }
+                if (objects.contains("print_task_config")) {
+                    status_obj["print_task_config"] =
+                        self->impl().multiace_print_task_config_json();
                 }
                 if (objects.contains("filament_feed left")) {
                     status_obj["filament_feed left"] = self->impl().u1_feed_side_json(0);

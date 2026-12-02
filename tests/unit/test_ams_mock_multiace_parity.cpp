@@ -187,6 +187,27 @@ TEST_CASE_METHOD(MultiaceMockEnv, "mock multiace feeds a feeder head from its si
     CHECK(log.count_containing("unload head 2") > 0);
 }
 
+TEST_CASE_METHOD(MultiaceMockEnv, "a feeder head's load gives the backend its spool's filament",
+                 "[multiace][mock]") {
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::SNAPMAKER_U1);
+    REQUIRE(client.gcode_script("ACE_UNLOAD_HEAD HEAD=3") == 0);
+    REQUIRE(client.gcode_script("ACE_LOAD_HEAD HEAD=2") == 0);
+
+    helix::test::StartedBackend<AmsBackendMultiAce> backend;
+    backend.fire_status(
+        json{{"ace", client.impl().multiace_status_json()},
+             {"print_task_config", client.impl().multiace_print_task_config_json()}});
+
+    // The side-feeder head holds its own spool: the tile's bar takes its colour.
+    const SlotInfo head = backend.get_slot_info(2);
+    CHECK_FALSE(head.material.empty());
+    CHECK(head.color_rgb != 0);
+    // A head an ACE feeds records its routed bay's filament, not a spool of its own.
+    CHECK(backend.get_slot_info(0).color_rgb == 0xFF0000);
+    // A feeder head unloaded from its side port records nothing.
+    CHECK(backend.get_slot_info(3).material.empty());
+}
+
 namespace {
 struct MultiaceBadModeEnv : MultiaceMockEnv {
     MultiaceBadModeEnv() : MultiaceMockEnv("banana", nullptr) {}
