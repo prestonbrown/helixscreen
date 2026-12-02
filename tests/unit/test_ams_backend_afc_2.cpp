@@ -1415,6 +1415,48 @@ TEST_CASE("AFC tip method takes a hub's cut from its own status", "[ams][afc][hu
     }
 }
 
+TEST_CASE("AFC unload steps follow the cuts and tip forming AFC runs",
+          "[ams][afc][phase_template][tip_method]") {
+    AmsBackendAfcTestHelper helper;
+    helper.initialize_test_lanes_with_slots(4);
+    helper.set_discovered_lanes({"lane1", "lane2", "lane3", "lane4"}, {"Turtle_1"});
+
+    const auto ids = [&helper](StepOperationType op) {
+        std::vector<std::string> out;
+        for (const auto& p : helper.toolchange_phase_template(op))
+            out.push_back(p.id);
+        return out;
+    };
+    using Ids = std::vector<std::string>;
+
+    SECTION("tool_cut and form_tip: the cut, then the tip, both before the retract") {
+        AfcTestAccess::load_afc_cfg(helper, "[AFC]\ntool_cut: True\nform_tip: True\n");
+        CHECK(ids(StepOperationType::UNLOAD) == Ids{"heat", "cut", "form_tip", "unload"});
+        CHECK(ids(StepOperationType::LOAD_SWAP) ==
+              Ids{"heat", "cut", "form_tip", "unload", "feed", "load"});
+        CHECK(helper.match_bare_narration_phase("Unloading lane1") ==
+              std::optional<std::string>("cut"));
+    }
+    SECTION("a hub cut from AFC.cfg: after the retract") {
+        AfcTestAccess::load_afc_cfg(helper, "[AFC]\n[AFC_hub Turtle_1]\ncut: True\n");
+        CHECK(ids(StepOperationType::UNLOAD) == Ids{"heat", "unload", "hub_cut"});
+        CHECK(ids(StepOperationType::LOAD_SWAP) ==
+              Ids{"heat", "unload", "hub_cut", "feed", "load"});
+        CHECK(helper.match_bare_narration_phase("Unloading lane1") ==
+              std::optional<std::string>("unload"));
+    }
+    SECTION("a hub cut from the hub's own status, AFC.cfg not loaded: after the retract") {
+        helper.feed_afc_hub("Turtle_1", {{"state", false}, {"cut", true}});
+        CHECK(ids(StepOperationType::UNLOAD) == Ids{"heat", "unload", "hub_cut"});
+    }
+    SECTION("every cutter and tip forming: cut, tip, retract, hub cut") {
+        AfcTestAccess::load_afc_cfg(
+            helper, "[AFC]\ntool_cut: True\nform_tip: True\n[AFC_hub Turtle_1]\ncut: True\n");
+        CHECK(ids(StepOperationType::UNLOAD) ==
+              Ids{"heat", "cut", "form_tip", "unload", "hub_cut"});
+    }
+}
+
 TEST_CASE("AFC load steps follow the poop, wipe and kick settings",
           "[ams][afc][phase_template][service_steps]") {
     AmsBackendAfcTestHelper helper;

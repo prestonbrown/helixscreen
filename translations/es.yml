@@ -1469,6 +1469,7 @@ translations:
   Customize your home screen: Personaliza tu pantalla de inicio
   Cut & retract: 'Cortar y retraer'
   Cut Distance: 'Distancia de corte'
+  Cut at hub: 'Cortar en el hub'
   Cut filament: Cortar filamento
   Cut off the pulled tip and push the filament back into the extruder until it stops, then tap Extrude.: "Corta la punta extraída y empuja el filamento de nuevo dentro del extrusor hasta que se detenga; luego pulsa Extruir."
   'Cut position saved: {}': 'Posición de corte guardada: {}'

@@ -1529,6 +1529,7 @@ translations:
   Customize your home screen: Настройте главный экран
   Cut & retract: 'Обрезка и ретракция'
   Cut Distance: 'Расстояние реза'
+  Cut at hub: 'Обрезка у хаба'
   Cut filament: Обрезать филамент
   Cut off the pulled tip and push the filament back into the extruder until it stops, then tap Extrude.: "Отрежьте вытянутый кончик и вставьте филамент обратно в экструдер до упора, затем нажмите «Экструзия»."
   'Cut position saved: {}': 'Позиция реза сохранена: {}'

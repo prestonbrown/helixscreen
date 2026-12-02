@@ -3,8 +3,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "afc_config_manager.h"
 #include "ams_backend_afc.h"
 
+#include <memory>
 #include <string>
 #include <utility>
 
@@ -71,6 +73,16 @@ class AfcTestAccess {
     template <class B> static void update_tip_method_from_config(B& b) {
         b.update_tip_method_from_config();
     }
+    /// AFC.cfg with `cfg` as its text, read the way load_afc_configs() reads it.
+    template <class B> static void load_afc_cfg(B& b, const std::string& cfg) {
+        b.afc_config_ = std::make_unique<AfcConfigManager>(nullptr);
+        b.afc_config_->load_from_string(cfg, "AFC/AFC.cfg");
+        b.update_tip_method_from_config();
+    }
+    /// The [AFC] flags stock AFC.cfg ships with that shape a toolchange's steps: the toolhead
+    /// cutter, the purge, the brush and the kick.
+    static constexpr const char* kStockAfcCfg =
+        "[AFC]\ntool_cut: True\npoop: True\nwipe: True\nkick: True\n";
     template <class B> static auto& afc_version(B& b) {
         return b.afc_version_;
     }

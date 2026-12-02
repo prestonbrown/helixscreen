@@ -1370,6 +1370,7 @@
   <translation tag="Cut" zh="剪切"/>
   <translation tag="Cut &amp; retract" zh="切断并回抽"/>
   <translation tag="Cut Distance" zh="切割距离"/>
+  <translation tag="Cut at hub" zh="在集线器处切断"/>
   <translation tag="Cut filament" zh="切断耗材"/>
   <translation tag="Cut off the pulled tip and push the filament back into the extruder until it stops, then tap Extrude." zh="剪掉拉出的尖端，将耗材重新推入挤出机直到推不动为止，然后点击“挤出”。"/>
   <translation tag="Cut position saved: {}" zh="切割位置已保存: {}"/>

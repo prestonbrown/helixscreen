@@ -1469,6 +1469,7 @@ translations:
   Customize your home screen: Startbildschirm anpassen
   Cut & retract: 'Schneiden & einziehen'
   Cut Distance: 'Schnittweg'
+  Cut at hub: 'Am Hub schneiden'
   Cut filament: Filament schneiden
   Cut off the pulled tip and push the filament back into the extruder until it stops, then tap Extrude.: "Schneide die gezogene Spitze ab und schiebe das Filament bis zum Anschlag zurück in den Extruder, dann tippe auf Extrudieren."
   'Cut position saved: {}': 'Schnittposition gespeichert: {}'

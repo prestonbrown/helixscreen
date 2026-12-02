@@ -489,7 +489,7 @@ the decorative cut/brush lines.
 | Shape | Phase | Source |
 |-------|-------|--------|
 | `Loading laneN` | `feed` | AFC.py `TOOL_LOAD` |
-| `Unloading laneN` | `form_tip` when AFC.cfg forms tips, else `unload` | AFC.py `TOOL_UNLOAD` |
+| `Unloading laneN` | `cut` with `tool_cut` on, else `form_tip` with `form_tip` on, else `unload` | AFC.py `TOOL_UNLOAD` |
 | `AFC-TIP-FORM: <step>` | `form_tip` | AFC_form_tip.py, every step including the cooldown wait |
 | `AFC-TIP-FORM: Done` | `unload` | tip forming over; TOOL_UNLOAD retracts next |
 | `laneN is now loaded in toolhead t:N` | `load` | load complete (`t:N` absent on pre-toolchanger builds) |
@@ -508,11 +508,20 @@ So each shape is pinned on fixed words in fixed positions plus a token count: `L
 only as exactly two whitespace-separated tokens, and the load-complete line needs all five of
 `is now loaded in toolhead` in sequence.
 
-**The unload names the lane before the tip.** `TOOL_UNLOAD` prints `Unloading laneN`, heats if
-needed, forms the tip or cuts, then retracts to the unit, and the retract narrates nothing until
-`Lane laneN unload done`. With `form_tip` on, the lane line lights Form tip and the tip former's
-`Done` moves the bar to the retract. A cut has no end line at the default verbosity, so with a
-cutter the lane line still lights the retract.
+**The unload names the lane before the tip.** `TOOL_UNLOAD` prints `Unloading laneN`, then
+`unload_sequence()` heats if needed and runs `do_tool_cut_tip_form()`: the toolhead cut
+(`tool_cut_cmd`, then the park) and then tip forming (the park, then `AFC_form_tip`), each when its
+flag is on, both together when both are. It then retracts out of the toolhead and back to the hub,
+clears the hub, and only then cuts at the hub (`AFC_hub.hub_cut()`, or the hub's `cut_cmd`) when
+the hub's `cut` is on. The lane line lights the first of those steps that runs. Tip forming ends on
+its own `Done`, which moves the bar to the retract.
+
+**Two cut ends AFC does not narrate.** `AFC_CUT` prints nothing when the cut finishes, and the
+retract after it narrates nothing, so with `tool_cut` on and `form_tip` off the bar holds Cut tip
+until `Lane laneN unload done`. `hub_cut()` prints nothing at all, so Cut at hub is never lit: the
+unload's end line comes after it and lands on the retract, and a swap's `Loading laneN` passes it.
+Both would need a console line upstream: a `logger.info` in AFC.py `unload_sequence()` before the
+toolhead retract (after `do_tool_cut_tip_form()`), and one before the hub cut.
 
 **The lane is named before the heat wait.** `TOOL_LOAD` and `TOOL_UNLOAD` print `Loading laneN` /
 `Unloading laneN` first and only then heat, so on a cold nozzle the bar would sit on Feed (or Unload)
@@ -539,7 +548,7 @@ and substring-matches, so `AFC_Brush: Clean Nozzle`, `AFC Brush - Clean nozzle` 
 
 | Shape | Phase |
 |-------|-------|
-| `// AFC_Cut: …` (`Cut Filament`, `Moving to cutter pin`, `Retract Filament for Cut`, `Cut Move…`, `Final Cut…`, `Push cut tip back into hotend`, `Clearing cutter pin`) | `cut` |
+| `// AFC_Cut: …` (`Cut Filament`, `Moving to cutter pin`, `Retract Filament for Cut`, `Performing Quick Tip Form`, `Cut Move…`, `Final Cut…`, `Push cut tip back into hotend`, `Clear Pin …`), `// Cut Servo Extended`, `// Cut Servo Retracted` | `cut`; an `AFC_Cut:` line is the cut even when it names a tip form |
 | `// AFC_Brush: …` (`Clean Nozzle`, `Move to Brush.`, `Y Brush Moves`, `X Brush Moves`) | `brush` |
 | `// AFC_Poop: …` (`Starting poop`, `Move To Purge Location`) | `poop` |
 | `// AFC_Kick: …` | `kick` |
@@ -688,12 +697,13 @@ begins. A needle is still only as useful as the template it feeds:
 
 | Operation | Phase ids, in order (opt = optional: stays Pending when never narrated) |
 |---|---|
-| `LOAD_SWAP` (toolchange) | `heat`, `cut` (opt), `unload`, `feed`, `poop` (opt), `brush` (opt), `kick` (opt), `load` |
+| `LOAD_SWAP` (toolchange) | `heat`, `cut` (opt), `form_tip` (opt), `unload`, `hub_cut` (opt), `feed`, `poop` (opt), `brush` (opt), `kick` (opt), `load` |
 | `LOAD_FRESH` | `heat`, `feed`, `poop` (opt), `brush` (opt), `kick` (opt), `load` |
-| `UNLOAD` | `heat`, `cut` (opt), `unload` |
+| `UNLOAD` | `heat`, `cut` (opt), `form_tip` (opt), `unload`, `hub_cut` (opt) |
 
 `poop`, `brush` and `kick` follow AFC.cfg's `[AFC]` `poop`, `wipe` and `kick` flags (AFC runs each macro only
-when its flag is on), the way the tip step follows `tool_cut`/`form_tip`: a flag that is off drops its
+when its flag is on), the way `cut` follows `tool_cut`, `form_tip` follows `form_tip`, and `hub_cut` follows a
+hub's `cut` (from AFC.cfg or the hub's own status): a flag that is off drops its
 step, a key AFC.cfg omits counts as off (AFC's default), and until AFC.cfg has loaded the steps show.
 
 There is no `park` and no `clean` distinct from `brush` — AFC has exactly one purge macro and one

@@ -1168,15 +1168,17 @@ AmsBackendAfc::toolchange_phase_template(StepOperationType op) const {
     // trailing wipe re-reports the brush phase; AmsState::set_narration_phase()
     // latches the high-water index and swallows it.
     //
-    // The tip step follows AFC.cfg (update_tip_method_from_config()): a cut where a cutter is
-    // on, tip forming where form_tip is, and no step while neither is, or is not yet known.
+    // The unload's cut and tip steps follow AFC's unload_sequence(): do_tool_cut_tip_form() runs
+    // the toolhead cut (tool_cut) and then tip forming (form_tip), each when its flag is on, both
+    // before the retract out of the toolhead. A hub cut runs after the retract, once the hub has
+    // cleared. No step shows for a flag that is off or not yet known.
     // The purge, brush and kick steps follow the [AFC] poop, wipe and kick flags the same way:
     // AFC runs each macro only when its flag is on. Until AFC.cfg has loaded all three show.
-    TipMethod tip = TipMethod::NONE;
+    TipConfig tip;
     ServiceStepConfig service;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        tip = system_info_.tip_method;
+        tip = unload_tip_steps_locked();
         if (service_step_config_)
             service = *service_step_config_;
     }
@@ -1195,10 +1197,19 @@ AmsBackendAfc::toolchange_phase_template(StepOperationType op) const {
         return phases;
     };
     const auto with_tip = [tip](std::vector<ToolchangePhase> phases) {
-        if (tip == TipMethod::CUT)
-            phases.insert(phases.begin() + 1, {"cut", "Cut tip", true});
-        else if (tip == TipMethod::TIP_FORM)
-            phases.insert(phases.begin() + 1, {"form_tip", "Form tip", true});
+        const auto unload = std::find_if(phases.begin(), phases.end(),
+                                         [](const ToolchangePhase& p) { return p.id == "unload"; });
+        if (unload == phases.end())
+            return phases;
+        std::vector<ToolchangePhase> before;
+        if (tip.tool_cut)
+            before.push_back({"cut", "Cut tip", true});
+        if (tip.form_tip)
+            before.push_back({"form_tip", "Form tip", true});
+        auto at = phases.insert(unload, before.begin(), before.end()) +
+                  static_cast<std::ptrdiff_t>(before.size());
+        if (tip.hub_cut)
+            phases.insert(at + 1, {"hub_cut", "Cut at hub", true});
         return phases;
     };
     switch (op) {
@@ -1276,6 +1287,10 @@ AmsBackendAfc::match_narration_phase(const std::string& narration) const {
         return "poop";
     if (has("kick"))
         return "kick";
+    // Every AFC_Cut line is part of the cut, "Performing Quick Tip Form" included, so this
+    // precedes the tip-forming needle.
+    if (s.rfind("afc cut ", 0) == 0)
+        return "cut";
     // AFC_form_tip.py prefixes every step "AFC-TIP-FORM:", its retraction step included, so
     // this precedes the retract needle.
     if (has("tip form"))
@@ -1330,7 +1345,7 @@ AmsBackendAfc::match_bare_narration_phase(const std::string& line) const {
     // tests/unit/test_afc_console_corpus.cpp, captured from a live BoxTurtle:
     //
     //   Loading lane3                          -> feed
-    //   Unloading lane1                        -> form_tip when AFC.cfg forms tips, else unload
+    //   Unloading lane1                        -> cut, form_tip or unload (unload_first_phase())
     //   AFC-TIP-FORM: <step>                   -> form_tip
     //   AFC-TIP-FORM: Done                     -> unload
     //   lane3 is now loaded in toolhead t:0    -> load
@@ -1338,9 +1353,9 @@ AmsBackendAfc::match_bare_narration_phase(const std::string& line) const {
     //   Setting extruder temperature to 220.0 and waiting for extruder to reach temperature
     //                                          -> heat
     //
-    // TOOL_UNLOAD names the lane before it forms the tip, and tip forming
-    // reports its own Done, so with form_tip on the lane line lights the tip
-    // step and Done moves the bar to the retract.
+    // TOOL_UNLOAD names the lane before it cuts or forms the tip, and tip
+    // forming reports its own Done, so the lane line lights the first of those
+    // steps and Done moves the bar to the retract.
     //
     // TOOL_LOAD and TOOL_UNLOAD name the lane BEFORE _check_extruder_temp()
     // heats for it, so on a cold nozzle "Loading lane0" is followed by the heat
@@ -1419,12 +1434,17 @@ std::optional<StepOperationType> AmsBackendAfc::firmware_step_operation() const 
 }
 
 std::string AmsBackendAfc::unload_first_phase() const {
-    // Tip forming ends on its own "Done" line, which hands the bar to the retract.
-    // AFC_Cut has no such end line at the default verbosity, so lighting the cut
-    // here would hold it through the whole retract; the cut's own lines are the
-    // only thing that could light it, and they arrive after the lane is named.
+    // TOOL_UNLOAD names the lane, then cuts, then forms the tip, then retracts. A step after
+    // the cut cannot light first: the bar only advances, so it would swallow the cut's own
+    // lines. AFC_Cut prints no line when the cut ends, so the cut step holds until the next
+    // step's own line (tip forming, or the unload's end).
     std::lock_guard<std::mutex> lock(mutex_);
-    return system_info_.tip_method == TipMethod::TIP_FORM ? "form_tip" : "unload";
+    const TipConfig tip = unload_tip_steps_locked();
+    if (tip.tool_cut)
+        return "cut";
+    if (tip.form_tip)
+        return "form_tip";
+    return "unload";
 }
 
 bool AmsBackendAfc::is_narration_drift_candidate(const std::string& line) const {
@@ -6913,6 +6933,13 @@ void AmsBackendAfc::update_tip_method_from_config() {
         tip_config_ = cfg;
     }
     refresh_tip_method_locked();
+}
+
+AmsBackendAfc::TipConfig AmsBackendAfc::unload_tip_steps_locked() const {
+    TipConfig steps = tip_config_.value_or(TipConfig{});
+    steps.hub_cut = steps.hub_cut || std::any_of(hub_cut_.begin(), hub_cut_.end(),
+                                                 [](const auto& kv) { return kv.second; });
+    return steps;
 }
 
 void AmsBackendAfc::refresh_tip_method_locked() {
