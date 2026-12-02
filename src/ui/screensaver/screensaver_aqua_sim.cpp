@@ -930,6 +930,7 @@ void AquaSim::apply_view() {
     v.edge = HeightfieldEdge::FEATHERED_SILHOUETTE;
     v.span_gradient = true;
     v.first_slice_fills = false;
+    v.track_depth = false;
     v.fog = {kAquaZNear, kAquaZNear + kAquaDepth, 0.6f, true};
     renderer_.set_view(v);
 

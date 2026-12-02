@@ -70,6 +70,9 @@ struct HeightfieldView {
     bool first_slice_fills = true;
     /// What the first slice's span shades toward at its bottom when it fills.
     Rgb below_color{};
+    /// False keeps no depth buffer: depth_slice_at() is kNoDepth everywhere and depth_data()
+    /// null.
+    bool track_depth = true;
     HeightfieldFog fog;
 };
 
@@ -165,9 +168,10 @@ class HeightfieldRenderer {
     uint8_t coverage_at(int32_t x, int32_t y) const;
     /// Slice index where coverage at (x, y) first reached 128, or kNoDepth.
     uint16_t depth_slice_at(int32_t x, int32_t y) const;
-    /// depth_slice_at() for every pixel, column-major: (x, y) is at x * h + y.
+    /// depth_slice_at() for every pixel, column-major: (x, y) is at x * h + y. Null when the
+    /// view tracks no depth.
     const uint16_t* depth_data() const {
-        return depth_.data();
+        return depth_.empty() ? nullptr : depth_.data();
     }
     /// Final silhouette of column `x` as a fractional row; h when nothing drew there.
     float top_at(int32_t x) const;
@@ -222,6 +226,10 @@ class HeightfieldRenderer {
     std::vector<Rgb> colors_;
     std::vector<Rgb> edge_color_; ///< w x 3 rows around the silhouette, smoothed
     std::vector<uint8_t> edge_cover_;
+    /// Per column, the rows [written_lo_, written_hi_) the last render() wrote; every other
+    /// pixel is uncovered black.
+    std::vector<int32_t> written_lo_;
+    std::vector<int32_t> written_hi_;
     uint32_t samples_ = 0;
     uint32_t shaded_ = 0;
     uint32_t span_pixels_ = 0;

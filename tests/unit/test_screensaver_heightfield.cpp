@@ -450,6 +450,34 @@ TEST_CASE("a split scene renders exactly as it would with every column coloured"
     CHECK(differing == 0);
 }
 
+TEST_CASE("a render leaves nothing of the last one where it draws less",
+          "[screensaver][heightfield]") {
+    HeightfieldView v = test_view(30, 60, 10);
+    v.track_depth = false;
+    HeightfieldRenderer r;
+    r.init(v);
+    RowScene tall(
+        v, [](size_t, int32_t x) { return 8.0f + static_cast<float>(x % 5); },
+        [](size_t, int32_t) { return Rgb{200, 200, 200}; });
+    RowScene low(
+        v, [](size_t, int32_t) { return 40.0f; }, [](size_t, int32_t) { return Rgb{9, 9, 9}; });
+    r.render(tall);
+    r.render(low);
+    std::vector<Rgb> frame(static_cast<size_t>(v.w) * v.h);
+    r.resolve(nullptr, Rgb{1, 2, 3}, 0, v.h, frame);
+    size_t stale = 0;
+    for (int32_t x = 0; x < v.w; x++) {
+        for (int32_t y = 0; y < 39; y++) {
+            stale += r.coverage_at(x, y) != 0 || !(r.color_at(x, y) == Rgb{}) ? 1 : 0;
+            stale += frame[static_cast<size_t>(y) * v.w + x] == Rgb{1, 2, 3} ? 0 : 1;
+        }
+    }
+    CHECK(stale == 0);
+    CHECK(r.coverage_at(5, 45) == 255);
+    CHECK(r.depth_data() == nullptr);
+    CHECK(r.depth_slice_at(5, 45) == HeightfieldRenderer::kNoDepth);
+}
+
 TEST_CASE("render allocates nothing and heap stays constant", "[screensaver][heightfield]") {
     HeightfieldView v = test_view(64, 48, 30);
     HeightfieldRenderer r;

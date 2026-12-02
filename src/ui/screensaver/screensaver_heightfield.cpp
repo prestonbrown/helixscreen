@@ -110,7 +110,14 @@ void HeightfieldRenderer::set_view(const HeightfieldView& view) {
     const auto h = static_cast<size_t>(std::max(0, view_.h));
     resize_to(color_, w * h);
     resize_to(cover_, w * h);
-    resize_to(depth_, w * h);
+    if (view_.track_depth) {
+        resize_to(depth_, w * h);
+    } else {
+        release_buffer(depth_);
+    }
+    // A new view leaves whatever the buffers held: the next render clears them whole.
+    written_lo_.assign(w, 0);
+    written_hi_.assign(w, static_cast<int32_t>(h));
     resize_to(top_, w);
     resize_to(silhouette_, w);
     resize_to(silhouette_color_, w);
@@ -136,9 +143,22 @@ void HeightfieldRenderer::render(HeightfieldScene& scene) {
     if (W <= 0 || H <= 0) {
         return;
     }
-    std::fill(color_.begin(), color_.end(), Rgb{});
-    std::fill(cover_.begin(), cover_.end(), uint8_t{0});
-    std::fill(depth_.begin(), depth_.end(), kNoDepth);
+    // Only what the last render wrote needs clearing.
+    const bool track_depth = !depth_.empty();
+    for (int32_t x = 0; x < W; x++) {
+        const size_t base = static_cast<size_t>(x) * H;
+        const int32_t lo = written_lo_[x];
+        const int32_t hi = written_hi_[x];
+        if (lo < hi) {
+            std::fill(color_.begin() + base + lo, color_.begin() + base + hi, Rgb{});
+            std::fill(cover_.begin() + base + lo, cover_.begin() + base + hi, uint8_t{0});
+            if (track_depth) {
+                std::fill(depth_.begin() + base + lo, depth_.begin() + base + hi, kNoDepth);
+            }
+        }
+        written_lo_[x] = H;
+        written_hi_[x] = 0;
+    }
     const auto Hf = static_cast<float>(H);
     std::fill(top_.begin(), top_.end(), Hf);
     std::fill(silhouette_.begin(), silhouette_.end(), Hf);
@@ -226,7 +246,11 @@ void HeightfieldRenderer::render(HeightfieldScene& scene) {
             const float inv_span = 1.0f / std::max(yb - row, 1.0f);
             Rgb* col = &color_[static_cast<size_t>(x) * H];
             uint8_t* cov = &cover_[static_cast<size_t>(x) * H];
-            uint16_t* dep = &depth_[static_cast<size_t>(x) * H];
+            uint16_t* dep = track_depth ? &depth_[static_cast<size_t>(x) * H] : nullptr;
+            if (r_from < r_to) {
+                written_lo_[x] = std::min(written_lo_[x], r_from);
+                written_hi_[x] = std::max(written_hi_[x], r_to);
+            }
             // The gradient's share of `last` in 16.16 and the feather's coverage x 255, both
             // stepped down the span: (r - row) / span and (r + 0.5 - row) / feather at row r.
             const float lead = static_cast<float>(r_from) - row;
@@ -248,7 +272,7 @@ void HeightfieldRenderer::render(HeightfieldScene& scene) {
                 if (!soft) {
                     col[r] = pix;
                     cov[r] = 255;
-                    if (dep[r] == kNoDepth) {
+                    if (dep != nullptr && dep[r] == kNoDepth) {
                         dep[r] = depth_mark;
                     }
                     continue;
@@ -262,7 +286,9 @@ void HeightfieldRenderer::render(HeightfieldScene& scene) {
                     // Fully covering an empty pixel: the colour itself.
                     cov[r] = 255;
                     col[r] = pix;
-                    dep[r] = depth_mark;
+                    if (dep != nullptr) {
+                        dep[r] = depth_mark;
+                    }
                     continue;
                 }
                 const uint32_t wcov = (255u - have) * a8; // 0 to 65025
@@ -278,7 +304,7 @@ void HeightfieldRenderer::render(HeightfieldScene& scene) {
                     static_cast<uint8_t>(std::min(255u, dst.g + (pix.g * wcov + 32512u) / 65025u));
                 dst.b =
                     static_cast<uint8_t>(std::min(255u, dst.b + (pix.b * wcov + 32512u) / 65025u));
-                if (have < 128 && now >= 128) {
+                if (dep != nullptr && have < 128 && now >= 128) {
                     dep[r] = depth_mark;
                 }
             }
@@ -312,6 +338,8 @@ void HeightfieldRenderer::feather_silhouette() {
         if (cov > cover_[i]) {
             cover_[i] = static_cast<uint8_t>(cov);
             color_[i] = blend_cov({}, silhouette_color_[x], cov);
+            written_lo_[x] = std::min(written_lo_[x], r0);
+            written_hi_[x] = std::max(written_hi_[x], r0 + 1);
         }
     }
     // [1 2 1] / 4 across columns over the three rows around each silhouette, read from the
@@ -356,6 +384,8 @@ void HeightfieldRenderer::feather_silhouette() {
             const size_t e = static_cast<size_t>(x) * 3 + k;
             cover_[i] = edge_cover_[e];
             color_[i] = edge_color_[e];
+            written_lo_[x] = std::min(written_lo_[x], r);
+            written_hi_[x] = std::max(written_hi_[x], r + 1);
         }
     }
 }
@@ -369,6 +399,9 @@ uint8_t HeightfieldRenderer::coverage_at(int32_t x, int32_t y) const {
 }
 
 uint16_t HeightfieldRenderer::depth_slice_at(int32_t x, int32_t y) const {
+    if (depth_.empty()) {
+        return kNoDepth;
+    }
     return depth_[static_cast<size_t>(x) * view_.h + y];
 }
 
@@ -390,14 +423,26 @@ void HeightfieldRenderer::resolve(const Rgb* background, Rgb flat, int32_t y_fro
     const int32_t H = view_.h;
     y_from = std::max(0, y_from);
     y_to = std::min(H, y_to);
+    // Outside the rows render() wrote, a pixel is uncovered black and resolves to the
+    // background, already in place when the background is `frame` itself.
+    const bool in_place = background == frame.data();
+    const auto put_background = [&](size_t o) {
+        if (!in_place) {
+            frame[o] = background != nullptr ? background[o] : flat;
+        }
+    };
     // Column-major in, row-major out: a strip of columns at a time keeps both sides in cache.
     constexpr int32_t kStrip = 16;
     for (int32_t x0 = 0; x0 < W; x0 += kStrip) {
         const int32_t x1 = std::min(W, x0 + kStrip);
         for (int32_t y = y_from; y < y_to; y++) {
             for (int32_t x = x0; x < x1; x++) {
-                const size_t i = static_cast<size_t>(x) * H + y;
                 const size_t o = static_cast<size_t>(y) * W + x;
+                if (y < written_lo_[x] || y >= written_hi_[x]) {
+                    put_background(o);
+                    continue;
+                }
+                const size_t i = static_cast<size_t>(x) * H + y;
                 const uint32_t a = cover_[i];
                 const Rgb c = color_[i];
                 if (a >= 255) {
@@ -419,13 +464,15 @@ void HeightfieldRenderer::resolve(const Rgb* background, Rgb flat, int32_t y_fro
 size_t HeightfieldRenderer::heap_bytes() const {
     return buffer_bytes(slices_, color_, cover_, depth_, top_, silhouette_, silhouette_color_,
                         front_top_, front_color_, last_color_, last_drew_, heights_, next_heights_,
-                        wanted_, rows_, next_rows_, colors_, edge_color_, edge_cover_);
+                        wanted_, rows_, next_rows_, colors_, edge_color_, edge_cover_, written_lo_,
+                        written_hi_);
 }
 
 void HeightfieldRenderer::clear() {
     release_buffers(slices_, color_, cover_, depth_, top_, silhouette_, silhouette_color_,
                     front_top_, front_color_, last_color_, last_drew_, heights_, next_heights_,
-                    wanted_, rows_, next_rows_, colors_, edge_color_, edge_cover_);
+                    wanted_, rows_, next_rows_, colors_, edge_color_, edge_cover_, written_lo_,
+                    written_hi_);
     samples_ = 0;
     shaded_ = 0;
     span_pixels_ = 0;
