@@ -1141,6 +1141,8 @@ class UpdateChecker {
         /// The release as the main thread saw it when the worker started. The
         /// worker never reads cached_info_.
         std::string url;
+        /// The same file on GitHub, tried when @c url fails; empty when there is none.
+        std::string mirror_url;
         std::string version;
         std::string sha256;
         size_t download_bytes = 0;
@@ -1405,6 +1407,20 @@ bool release_is_verified(const UpdateChecker::ReleaseInfo& info);
 /// @p tag is not `v` plus a version made only of letters, digits, '.' and '-'. The host and
 /// repository are fixed: nothing a GitHub API answer says can move where the file comes from.
 std::string github_release_asset_url(const std::string& tag, std::string_view file);
+
+/// The GitHub copy of a file the release CDN serves for release @p tag, or empty. Only a file
+/// directly under `<r2_base>/releases/<tag>/` has one: the release workflow attaches the same
+/// file to the GitHub release, so a device that cannot reach the CDN still has a source. The
+/// copy is checked against the same SHA-256 as the original.
+std::string release_mirror_url(const std::string& download_url, const std::string& r2_base,
+                               const std::string& tag);
+
+/// Downloads from each of @p urls in turn until @p download returns a non-zero size or
+/// @p stop returns true. Returns that size, or 0 when every source failed; @p used names the
+/// source that answered.
+size_t download_first_available(const std::vector<std::string>& urls,
+                                const std::function<size_t(const std::string&)>& download,
+                                const std::function<bool()>& stop, std::string* used = nullptr);
 
 /**
  * @brief parse_release_manifest() of a GitHub release's own signed manifest

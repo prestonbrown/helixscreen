@@ -963,6 +963,39 @@ std::string github_release_asset_url(const std::string& tag, std::string_view fi
     return std::string(kGithubDownloadPrefix) + tag + "/" + std::string(file);
 }
 
+std::string release_mirror_url(const std::string& download_url, const std::string& r2_base,
+                               const std::string& tag) {
+    if (r2_base.empty() || tag.empty())
+        return "";
+    const std::string dir = r2_base + "/releases/" + tag + "/";
+    if (download_url.size() <= dir.size() || download_url.compare(0, dir.size(), dir) != 0)
+        return "";
+    const std::string file = download_url.substr(dir.size());
+    for (const char c : file) {
+        if (!std::isalnum(static_cast<unsigned char>(c)) && c != '.' && c != '-' && c != '_')
+            return "";
+    }
+    return github_release_asset_url(tag, file);
+}
+
+size_t download_first_available(const std::vector<std::string>& urls,
+                                const std::function<size_t(const std::string&)>& download,
+                                const std::function<bool()>& stop, std::string* used) {
+    for (const auto& url : urls) {
+        if (url.empty())
+            continue;
+        if (stop())
+            return 0;
+        const size_t got = download(url);
+        if (got != 0) {
+            if (used)
+                *used = url;
+            return got;
+        }
+    }
+    return 0;
+}
+
 bool parse_signed_github_release_manifest(const std::string& json_str, int sig_status,
                                           const std::string& sig_body, const std::string& tag,
                                           std::string_view channel,
@@ -2152,7 +2185,18 @@ void UpdateChecker::do_download(UpdateChecker& checker, InstallOrigin origin,
     };
 
     helix::tls::TransferFailure transfer;
-    const size_t result = helix::tls::trusted_download(url, download_path, progress_cb, &transfer);
+    const size_t result = helix::download_first_available(
+        {url, worker.mirror_url},
+        [&](const std::string& source) {
+            if (source != url) {
+                spdlog::warn("[UpdateChecker] Download from {} failed ({}); trying {}", url,
+                             helix::tls::failure_kind_name(transfer.kind), source);
+                worker.progress_shown = 0;
+            }
+            transfer = {};
+            return helix::tls::trusted_download(source, download_path, progress_cb, &transfer);
+        },
+        [&worker] { return worker.abandoned.load() || worker.cancelled.load(); });
 
     if (worker.abandoned.load()) {
         // reap_download_thread() may have detached this thread and the
@@ -2507,6 +2551,8 @@ std::shared_ptr<UpdateChecker::DownloadWorker> UpdateChecker::make_download_work
     auto worker = std::make_shared<DownloadWorker>(async_lifetime_.token(), std::move(plan));
     if (cached_info_) {
         worker->url = cached_info_->download_url;
+        worker->mirror_url = helix::release_mirror_url(cached_info_->download_url,
+                                                       cached_r2_base_url_, cached_info_->tag_name);
         worker->version = cached_info_->version;
         worker->sha256 = cached_info_->sha256;
         worker->download_bytes = cached_info_->download_bytes;

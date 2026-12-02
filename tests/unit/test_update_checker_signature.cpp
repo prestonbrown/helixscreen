@@ -456,6 +456,78 @@ TEST_CASE("GitHub fallback: the manifest URL is built from a release tag only",
     }
 }
 
+TEST_CASE("a release file on the CDN has its GitHub copy as a mirror", "[update_checker]") {
+    const std::string r2 = "https://releases.helixscreen.org";
+    CHECK(helix::release_mirror_url(r2 + "/releases/v1.1.1/helixscreen-pi.zip", r2, "v1.1.1") ==
+          "https://github.com/prestonbrown/helixscreen/releases/download/v1.1.1/"
+          "helixscreen-pi.zip");
+    CHECK(helix::release_mirror_url(r2 + "/releases/v1.2.0-alpha.4/helixscreen-k1.zip", r2,
+                                    "v1.2.0-alpha.4") ==
+          "https://github.com/prestonbrown/helixscreen/releases/download/v1.2.0-alpha.4/"
+          "helixscreen-k1.zip");
+
+    SECTION("a file anywhere else has none") {
+        for (const std::string& url :
+             {std::string("https://dev.example.com/releases/v1.1.1/helixscreen-pi.zip"),
+              r2 + "/releases/v1.1.0/helixscreen-pi.zip", r2 + "/beta/helixscreen-pi.zip",
+              r2 + "/releases/v1.1.1/", r2 + "/releases/v1.1.1/sub/helixscreen-pi.zip",
+              r2 + "/releases/v1.1.1/helixscreen-pi.zip?x=1",
+              r2 + "/releases/v1.1.1/../v1.0.0/helixscreen-pi.zip"}) {
+            CAPTURE(url);
+            CHECK(helix::release_mirror_url(url, r2, "v1.1.1").empty());
+        }
+    }
+    SECTION("nor without a CDN or a release tag") {
+        CHECK(helix::release_mirror_url(r2 + "/releases/v1.1.1/helixscreen-pi.zip", "", "v1.1.1")
+                  .empty());
+        CHECK(helix::release_mirror_url(r2 + "/releases//helixscreen-pi.zip", r2, "").empty());
+        CHECK(helix::release_mirror_url(r2 + "/releases/latest/helixscreen-pi.zip", r2, "latest")
+                  .empty());
+    }
+}
+
+TEST_CASE("a download tries the mirror only after the first source fails", "[update_checker]") {
+    std::vector<std::string> tried;
+    std::map<std::string, size_t> sizes;
+    const auto download = [&](const std::string& url) {
+        tried.push_back(url);
+        return sizes[url];
+    };
+    const auto never = [] { return false; };
+    std::string used;
+
+    SECTION("the first source answers") {
+        sizes = {{"cdn", 100}, {"mirror", 200}};
+        CHECK(helix::download_first_available({"cdn", "mirror"}, download, never, &used) == 100);
+        CHECK(tried == std::vector<std::string>{"cdn"});
+        CHECK(used == "cdn");
+    }
+    SECTION("the first source fails") {
+        sizes = {{"cdn", 0}, {"mirror", 200}};
+        CHECK(helix::download_first_available({"cdn", "mirror"}, download, never, &used) == 200);
+        CHECK(tried == std::vector<std::string>{"cdn", "mirror"});
+        CHECK(used == "mirror");
+    }
+    SECTION("every source fails, or there is no mirror") {
+        CHECK(helix::download_first_available({"cdn", "mirror"}, download, never) == 0);
+        CHECK(tried == std::vector<std::string>{"cdn", "mirror"});
+        tried.clear();
+        CHECK(helix::download_first_available({"cdn", ""}, download, never) == 0);
+        CHECK(tried == std::vector<std::string>{"cdn"});
+    }
+    SECTION("a cancel after the first failure stops it") {
+        bool cancelled = false;
+        const auto failing_then_cancel = [&](const std::string& url) {
+            tried.push_back(url);
+            cancelled = true;
+            return size_t{0};
+        };
+        CHECK(helix::download_first_available({"cdn", "mirror"}, failing_then_cancel,
+                                              [&] { return cancelled; }) == 0);
+        CHECK(tried == std::vector<std::string>{"cdn"});
+    }
+}
+
 TEST_CASE(
     "GitHub fallback: a release manifest over 4 MiB is refused unread, with no signature fetch",
     "[update_checker][signature][2237][2239]") {
