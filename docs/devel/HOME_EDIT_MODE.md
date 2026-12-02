@@ -167,8 +167,9 @@ swipeable: a swipe that starts on a widget must still flip the page.
   up), or a resize when the press landed in a resizable widget's edge band
   (`press_starts_resize`); a fixed-size widget drags from its edge. The rule is the same for a
   selected and an unselected target. A press that lifts before the threshold is a tap: its
-  CLICKED selects the widget under it. Each decision logs one INFO line, `Press motion SWIPE|GRAB`,
-  with the rule's inputs and the press's samples: the evidence the constants are tuned from.
+  CLICKED selects the widget under it. Each decision logs one DEBUG line (`-vv`), `Press motion
+  SWIPE|GRAB`, with the rule's inputs and the press's samples: the evidence the constants are
+  tuned from.
 - **A swipe turns the page at the lift.** The armed press keeps `owns_gesture()` true, so
   `HomePanel::apply_edit_swipe_policy()` clears the carousel's SCROLLABLE flag from the first
   PRESSING to the lift, and the page does not follow the finger. LVGL throws only a scroll it

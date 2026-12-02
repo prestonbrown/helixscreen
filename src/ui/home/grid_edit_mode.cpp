@@ -1476,9 +1476,9 @@ void GridEditMode::handle_long_press(lv_event_t* e) {
             lv_obj_get_coords(selected_, &sel_area);
             gesture_on_selected_ = point_in_area(press_origin_, sel_area);
         }
-        spdlog::info("[GridEditMode] Hold on a widget {}ms after press-down, {}px from it: {}",
-                     lv_tick_elaps(press_down_tick_), gesture_max_travel_px_,
-                     hold_raises_callout() ? "callout" : "grab");
+        spdlog::debug("[GridEditMode] Hold on a widget {}ms after press-down, {}px from it: {}",
+                      lv_tick_elaps(press_down_tick_), gesture_max_travel_px_,
+                      hold_raises_callout() ? "callout" : "grab");
         if (hold_raises_callout()) {
             // The shield stays press-locked under the backdrop, so this finger's
             // release still reaches the grid and is no tap on the callout.
@@ -1545,8 +1545,8 @@ void GridEditMode::handle_pressing(lv_event_t* e) {
         press_motion_.reset(pt.x, pt.y, lv_tick_get(),
                             helix::kPressStillRadiusMm * press_px_per_mm());
         const char* target_name = lv_obj_get_name(target);
-        spdlog::info("[GridEditMode] Press armed on '{}' at ({},{}) on page {}",
-                     target_name ? target_name : "?", pt.x, pt.y, page_index_);
+        spdlog::debug("[GridEditMode] Press armed on '{}' at ({},{}) on page {}",
+                      target_name ? target_name : "?", pt.x, pt.y, page_index_);
         if (target == selected_) {
             // The grab band reaches outside the tile; only a press inside it
             // is a tap on the tile.
@@ -1573,8 +1573,9 @@ void GridEditMode::decide_armed_press() {
         return;
     }
     press_pending_ = true;
-    spdlog::info("[GridEditMode] Press past the drag threshold, waiting for its lift: samples [{}]",
-                 press_motion_.samples_text());
+    spdlog::debug(
+        "[GridEditMode] Press past the drag threshold, waiting for its lift: samples [{}]",
+        press_motion_.samples_text());
     if (!resolve_pending_press(/*released=*/false)) {
         const uint32_t since = lv_tick_diff(lv_tick_get(), press_motion_.motion_start_tick());
         start_press_decision_timer(helix::kFlickLiftWindowMs - since);
@@ -1595,7 +1596,7 @@ bool GridEditMode::resolve_pending_press(bool released) {
     const double moved_mm =
         std::hypot(static_cast<double>(motion.moving_dx), static_cast<double>(motion.moving_dy)) /
         px_per_mm;
-    spdlog::info(
+    spdlog::debug(
         "[GridEditMode] Press motion {} {}: moved {},{}px in {}ms ({:.0f} mm/s), {}ms "
         "after motion start, {:.1f} px/mm, armed {}ms after press-down, samples [{}]",
         verdict == PressMotion::Swipe ? "SWIPE" : "GRAB", released ? "on lift" : "while down",
