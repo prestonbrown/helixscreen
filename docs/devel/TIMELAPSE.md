@@ -305,15 +305,26 @@ MediaCodec backend decodes the local copy (`AMediaExtractor_setDataSourceFd`):
 - **Probe** - width, height and duration from the video track's `MediaFormat`; the frame
   rate from `frame-rate`, else the track's sample count over its duration, else 30.
 - **Decode** - a hardware decoder for the track's MIME type (H.264, H.265, MJPEG: whatever
-  the device has) renders into an `AImageReader` surface in `YUV_420_888`, never the
-  codec's vendor ByteBuffer layouts. One frame is rendered at a time; the next waits until
-  the image is taken. A file whose codec the device cannot decode fails at open, and the
-  player shows its failed state.
+  the device has). It first renders into an `AImageReader` surface in `YUV_420_888`, tried
+  with 16 images and GPU-sampled usage (`AImageReader_newWithUsage`, API 26 and up), then
+  CPU-only, then 24 images. A decoder that allocates no surface buffers (MediaTek OMX on
+  the Fire tablets) falls back to its own output buffers in `COLOR_FormatYUV420Flexible`:
+  the layout comes from the output format's `color-format`, `stride`, `slice-height` and
+  `crop-*` keys, planar I420 and NV12 are read, and a vendor layout ends the video in the
+  failed state. A crop that does not fit the buffer is ignored for the picture size. One
+  frame is rendered at a time; the next waits until it is taken. A file whose codec the
+  device cannot decode fails at open, and the player shows its failed state.
+- **Start cache** - the output that started is remembered per MIME type for the process,
+  so later opens and every seek start the same way at once. If the remembered way fails
+  (the codec is busy elsewhere), the search runs again from the top.
 - **Convert** - `YuvConverter` crops to the image's crop rect, splits interleaved chroma
   (NV12/NV21), scales to the fitted size and packs the display's layout, choosing BT.601
   or BT.709 from the decoder's `color-standard`/`color-range`, else from the height.
 - **Seek** - `AMediaExtractor_seekTo(PREVIOUS_SYNC)`, then the frames before the target are
-  decoded and released unrendered. Pause is the worker not asking for frames.
+  decoded and released unrendered.
+- **Pause** - the worker stops asking for frames. A decoder is declared stalled after 5 s
+  without output, counted only over time spent inside `next_frame()` (`StallWatch`), so a
+  pause of any length resumes where it stopped.
 
 The phone URL comes from `phone_video_url()` (`src/print/timelapse_thumbnailer.cpp#phone_video_url`): `<http base>/server/files/timelapse/<file>`, percent-encoded. A loopback base (Moonraker reached as `localhost`) has its host swapped for the screen's LAN IPv4; with no LAN address the URL is empty and the tap falls to the toast.
 
