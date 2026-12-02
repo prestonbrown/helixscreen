@@ -605,6 +605,11 @@ same schema - only the hostname says which frame it is, so each entry carries a
 tie, and whichever entry the detector reaches first wins; both name a MedusaHC CoreXY, so
 the miss is the frame picture, not the capabilities.
 
+The toolhead drawing: the MedusaHC add-on row hints its own head (`ToolheadStyle::MEDUSAHC`) through
+`BackendTraits::toolhead_style_hint`, which ranks below the user's choice and the printer database's
+`toolhead_style` (`SettingsManager::get_effective_toolhead_style`). The MedusaHC entries above already name
+`medusahc`, so the hint draws the head on a MedusaHC machine the database does not know.
+
 ## Known gaps
 
 Not yet reconciled, and worth knowing before extending this:

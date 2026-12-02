@@ -78,25 +78,25 @@ def _voron_mark(d, cx, cz, size, y, color):
         d.face(pts, y, color)
 
 
-def _duct(d, s):
+def _duct(d, s, body=BODY):
     """One duct foot: a quarter round on the outside, running the full depth under its blower."""
     r, cx, cz = 10.0 * MM, 17.5 * MM, 10.0 * MM
     arc = [(cx + r * math.cos(-math.pi / 2 * i / 8), cz + r * math.sin(-math.pi / 2 * i / 8)) for i in range(9)]
     foot = [(14.6 * MM, DUCT_TOP), (HALF_WIDTH, DUCT_TOP)] + arc + [(15.7 * MM, 0.0), (14.4 * MM, 4.0 * MM)]
     foot = [(s * x, z) for x, z in foot]
-    d.solid(foot, 0.0, DUCT_DEPTH, BODY, bevel=1.0 * MM)
+    d.solid(foot, 0.0, DUCT_DEPTH, body, bevel=1.0 * MM)
 
 
-def _blower(d, s):
+def _blower(d, s, intake_z=31.0 * MM, intake_r=14.0 * MM, color=BLOWER):
     """A 4010 blower standing in the cowl's side, its outlet down into the duct."""
     x0, x1 = sorted((s * PLATE_HALF, s * HALF_WIDTH))
-    d.solid([(x0, DUCT_TOP), (x1, DUCT_TOP), (x1, CAP_BOTTOM), (x0, CAP_BOTTOM)], 0.6 * MM, BODY_DEPTH, BLOWER)
+    d.solid([(x0, DUCT_TOP), (x1, DUCT_TOP), (x1, CAP_BOTTOM), (x0, CAP_BOTTOM)], 0.6 * MM, BODY_DEPTH, color)
     if d.detail:
         # The clips that hold the blower read as notches across its front edge.
         for z in (24.0 * MM, 40.0 * MM):
             d.face([(x0 + 1.5 * MM, z), (x1 - 1.0 * MM, z), (x1 - 1.0 * MM, z + 1.4 * MM), (x0 + 1.5 * MM, z + 1.4 * MM)], 0.5 * MM, DARK)
     if s > 0:
-        _blower_intake(d, HALF_WIDTH, 18.0 * MM, 31.0 * MM, 14.0 * MM)
+        _blower_intake(d, HALF_WIDTH, 18.0 * MM, intake_z, intake_r)
 
 
 def _blower_intake(d, x, cy, cz, r):
@@ -124,14 +124,14 @@ CAP_FRONT_TO_EDGE = [
 ]
 
 
-def _cap(d):
+def _cap(d, body=BODY):
     """The cap over the blowers: a flat front, chamfered back along its top and sides, then straight to its back."""
     pairs = CAP_FRONT_TO_EDGE + [((-f[0], f[1]), (-e[0], e[1])) for f, e in reversed(CAP_FRONT_TO_EDGE) if f[0] != 0]
-    d.solid([e for _, e in pairs], CHAMFER, CAP_DEPTH, BODY)
+    d.solid([e for _, e in pairs], CHAMFER, CAP_DEPTH, body)
     for (f0, e0), (f1, e1) in zip(pairs, pairs[1:] + pairs[:1]):
         if f0 != e0 or f1 != e1:
-            d.facet([(f0[0], 0.0, f0[1]), (f1[0], 0.0, f1[1]), (e1[0], CHAMFER, e1[1]), (e0[0], CHAMFER, e0[1])], BODY)
-    d.face([f for f, _ in pairs], 0.0, BODY)
+            d.facet([(f0[0], 0.0, f0[1]), (f1[0], 0.0, f1[1]), (e1[0], CHAMFER, e1[1]), (e0[0], CHAMFER, e0[1])], body)
+    d.face([f for f, _ in pairs], 0.0, body)
     for x in (-12.3 * MM, 12.3 * MM):
         d.disc(x, 54.5 * MM, 2.2 * MM, -0.001, SCREW, sides=14)
         if d.detail:
@@ -207,15 +207,18 @@ def draw_nozzle_tip(d, tip):
     d.nozzle(tip[0], tip[1], 0.0, r_top=2.6 * MM, r_tip=0.8 * MM, z_tip=tip[2])
 
 
-def draw_cowl(d, front_plate=True):
-    """Duct feet, blowers, the front plate round the hotend fan, and the cap; a head that covers the middle skips the plate."""
-    _duct(d, -1)
-    _blower(d, -1)
+def draw_cowl(d, front_plate=True, body=BODY, cap=True, intake=(31.0 * MM, 14.0 * MM), blower=BLOWER):
+    """Duct feet, blowers, the front plate round the hotend fan, and the cap; a head that covers the middle skips the plate,
+    and one whose cap is shaped otherwise draws its own. body is the printed parts' color, for a head printed in another;
+    intake is the blower intake's center height and radius, for a cowl that seats its blowers lower; blower their color."""
+    _duct(d, -1, body)
+    _blower(d, -1, *intake, blower)
     if front_plate:
         _front_plate(d)
-    _duct(d, 1)
-    _blower(d, 1)
-    _cap(d)
+    _duct(d, 1, body)
+    _blower(d, 1, *intake, blower)
+    if cap:
+        _cap(d, body)
 
 
 def draw_art(scene, tier):
