@@ -313,10 +313,12 @@ template <typename Rerun> void check_replay(const std::string& name, uint64_t va
 
 } // namespace
 
+// [slow]: each canvas saver runs dozens of frames at 800x480 three or four times, Aqua on both
+// shading paths: seconds in all.
 TEST_CASE_METHOD(LVGLTestFixture,
                  "every canvas saver replays its recorded pixel fingerprint and a different seed "
                  "draws different pixels",
-                 "[screensaver][screensaver_fingerprint]") {
+                 "[screensaver][screensaver_fingerprint][slow]") {
     SECTION("pipes") {
         const uint64_t other = pipes_run(43, false);
         const uint64_t run = pipes_run(42, false);
