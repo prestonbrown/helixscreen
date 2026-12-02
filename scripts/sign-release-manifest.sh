@@ -28,7 +28,8 @@
 #               FILE defaults to .github/release-minisign.pub.
 #   --key dev   The dev-channel key: HELIX_DEV_MINISIGN_KEY and HELIX_DEV_MINISIGN_PASSWORD;
 #               FILE defaults to .github/release-minisign-dev.pub. Clients trust it on the dev
-#               channel only, so it refuses, in either mode, any manifest but manifest-dev.json.
+#               channel only, so it refuses, in either mode, any manifest but manifest-dev.json
+#               and a release-manifest.json whose --release-channels is exactly `dev`.
 #
 # Setup of the keys and the secrets: docs/devel/RELEASE_SIGNING.md.
 
@@ -102,6 +103,9 @@ case "$KEY" in
         PASSWORD_VAR=HELIX_DEV_MINISIGN_PASSWORD
         PUBKEY="${PUBKEY:-$(dirname "$0")/../.github/release-minisign-dev.pub}"
         for m in "$@"; do
+            if [[ "$(basename "$m")" == release-manifest.json && "$(echo $RELEASE_CHANNELS)" == dev ]]; then
+                continue
+            fi
             if [[ "$(basename "$m")" != manifest-dev.json ]]; then
                 echo "::error::the dev key signs the dev channel's manifest only, not $m; a release publishing to any other channel signs with the release key" >&2
                 exit 1
