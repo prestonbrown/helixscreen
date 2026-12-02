@@ -339,6 +339,15 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         Modal::hide(resume);
     }
 
+    SECTION("an ERROR edge after the load went out withdraws the offer") {
+        presenter.begin_fault_episode();
+        lv_obj_t* before = Modal::get_top();
+        scope.backend->loaded_lane = 2;
+        refresh_ams();
+        process_lvgl(20);
+        CHECK(Modal::get_top() == before);
+    }
+
     SECTION("the load fails: the same fault shows again") {
         // The filament system faults again after the load went out.
         presenter.begin_fault_episode();
