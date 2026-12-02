@@ -102,10 +102,6 @@ class ToastManager {
      *  sticky toast whose question was answered somewhere else. */
     void hide(toast_action_callback_t action_callback, void* user_data);
 
-    /** Dismiss the toasts showing exactly @p message (animated): a progress
-     *  notice whose work has finished before its timer ran out. */
-    void hide_message(const char* message);
-
     /** Deinit LVGL resources; safe to call before lv_deinit. */
     void deinit_subjects();
 
@@ -118,9 +114,8 @@ class ToastManager {
      */
     struct Event {
         enum class Kind {
-            Show,       ///< show(), show_with_detail() or show_with_action()
-            HideAction, ///< hide(action_callback, user_data)
-            HideMessage ///< hide_message(message)
+            Show,      ///< show(), show_with_detail() or show_with_action()
+            HideAction ///< hide(action_callback, user_data)
         };
         Kind kind = Kind::Show;
         ToastSeverity severity = ToastSeverity::INFO;

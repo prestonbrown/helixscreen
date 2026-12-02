@@ -257,34 +257,3 @@ TEST_CASE_METHOD(LVGLTestFixture,
     wait_for_extraction(overlay);
     CHECK_FALSE(TimelapseVideosOverlayTestAccess::extraction_busy(overlay));
 }
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "timelapse: a remote video's download notice goes when the download ends",
-                 "[timelapse][download]") {
-    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
-    helix::PrinterState state;
-    state.init_subjects(false);
-    MoonrakerAPIMock api{client, state};
-    TimelapseVideosOverlay overlay(&api);
-    TimelapseVideosOverlayTestAccess::set_remote_player(overlay);
-    std::vector<std::string> notices, warnings;
-    helix::ui::set_test_toast_hook(nullptr); // clears the dismissals recorded so far
-    helix::ui::set_test_notification_info_hook(
-        [&notices](const std::string& message) { notices.push_back(message); });
-    helix::ui::set_test_notification_warning_hook(
-        [&warnings](const std::string& message) { warnings.push_back(message); });
-
-    // The mock has no such file, so the download fails.
-    lv_obj_t* card = lv_obj_create(test_screen());
-    lv_obj_set_size(card, 200, 120);
-    REQUIRE(helix::ui::set_owned_user_string(card, "no-such-clip.mp4"));
-    TimelapseVideosOverlayTestAccess::attach_card_handlers(overlay, card);
-    lv_obj_send_event(card, LV_EVENT_CLICKED, nullptr);
-    REQUIRE(api.transfers_mock().download_destinations().size() == 1);
-    helix::ui::UpdateQueue::instance().drain();
-
-    REQUIRE(notices.size() == 1);
-    REQUIRE(helix::ui::dismissed_toast_messages().size() == 1);
-    CHECK(helix::ui::dismissed_toast_messages()[0] == notices[0]);
-    CHECK(warnings.size() == 1); // the failure is still reported
-}

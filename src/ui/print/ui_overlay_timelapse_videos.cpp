@@ -14,7 +14,6 @@
 #include "ui_modal.h"
 #include "ui_notification.h"
 #include "ui_overlay_timelapse_player.h"
-#include "ui_toast_manager.h"
 #include "ui_utils.h"
 
 #include "app_globals.h"
@@ -829,24 +828,18 @@ void TimelapseVideosOverlay::play_video(const std::string& filename) {
     const std::string dest_path = timelapse_dir + "/" + filename;
     spdlog::info("[{}] Downloading remote video '{}' for playback", get_name(), filename);
     ui_notification_info(lv_tr("Downloading the timelapse..."));
-    // The notice lasts as long as the download, not its own timer.
-    static const auto end_download_notice = [] {
-        ToastManager::instance().hide_message(lv_tr("Downloading the timelapse..."));
-    };
 
     auto tok = lifetime_.token();
     api_->transfers().download_file_to_path(
         "timelapse", filename, dest_path,
         [tok, dest_path, filename](const std::string& /*path*/) {
             tok.defer("TimelapseVideosOverlay::play_downloaded", [dest_path, filename]() {
-                end_download_notice();
                 helix::ui::open_timelapse_player(dest_path, filename);
             });
         },
         [tok](const MoonrakerError& error) {
             spdlog::error("[Timelapse Videos] Failed to download video: {}", error.message);
             tok.defer("TimelapseVideosOverlay::download_failed", []() {
-                end_download_notice();
                 ui_notification_warning(lv_tr("The timelapse could not be downloaded"));
             });
         });

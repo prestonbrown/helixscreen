@@ -12,7 +12,6 @@
 #include <cmath>
 #include <functional>
 #include <string>
-#include <vector>
 
 /**
  * @brief UI Test Utilities - Simulate user interactions and wait for UI updates
@@ -202,13 +201,6 @@ bool fire_toast_action(size_t index);
  * Cleared, like the last action, by set_test_toast_hook().
  */
 bool last_action_toast_dismissed();
-
-/**
- * @brief Every message ToastManager::hide_message() dismissed, oldest first.
- *
- * Cleared by set_test_toast_hook().
- */
-const std::vector<std::string>& dismissed_toast_messages();
 bool last_shown_toast_has_closed_cb();
 
 /**
