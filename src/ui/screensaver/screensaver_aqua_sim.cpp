@@ -539,6 +539,14 @@ AquaClockLayout layout_aqua_clock(int32_t w, int32_t h, int32_t dx, int32_t dy) 
 
 /// Shades one slice of water for the renderer: fresnel reflection of the softbox bands, a sun
 /// glint, and light through thin crests, from the height grid plus one octave of wrinkle.
+/// Whether the target vectorizes float loops: 32-bit ARM NEON flushes denormals, so clang keeps
+/// float math scalar there and skipping unwanted columns is the cheaper path.
+#if defined(__aarch64__) || defined(__x86_64__)
+constexpr bool kShadeEveryColumn = true;
+#else
+constexpr bool kShadeEveryColumn = false;
+#endif
+
 class AquaSim::Scene : public HeightfieldScene {
   public:
     explicit Scene(AquaSim& sim) : sim_(sim) {}
@@ -605,17 +613,18 @@ class AquaSim::Scene : public HeightfieldScene {
             wrow[u] = p + (wr[v1 * kWrinkleN * 2 + u] - p) * av;
         }
 
-        // A wanted column's footprint reads the reflection of the column to its right too.
+        // Per column, the slopes with the wrinkle added and the thinness, gathered from the
+        // slice's grid row and wrinkle row first, so the shading below reads plain arrays.
+        float* slope_x = scratch;
+        float* slope_z = scratch + iw;
+        float* thin_at = scratch + 2 * iw;
+        float* fres_at = scratch + 3 * iw;
+        float* sun_at = scratch + 4 * iw;
         for (int32_t c = 0; c < iw; c++) {
-            if (wanted != nullptr && wanted[c] == 0 && (c == 0 || wanted[c - 1] == 0)) {
-                continue;
-            }
             const float fx = s.col_f_[c];
             const float* g0 = grow + static_cast<size_t>(s.col_i_[c]) * 3;
             const float* g1 = g0 + 3;
-            const float h = heights[c];
             const float x = slice.x_left + static_cast<float>(c) * slice.x_step;
-
             const float wu = x * 4.0f + shift_u;
             const float wu_floor = saver_floor(wu);
             const float au = wu - wu_floor;
@@ -623,13 +632,25 @@ class AquaSim::Scene : public HeightfieldScene {
             const int32_t u1 = (u0 + 1) & (kWrinkleN - 1);
             const float* w0 = wrow + u0 * 2;
             const float* w1 = wrow + u1 * 2;
-            const float hx = g0[0] + (g1[0] - g0[0]) * fx + amp * (w0[0] + (w1[0] - w0[0]) * au);
-            const float hz = g0[1] + (g1[1] - g0[1]) * fx + amp * (w0[1] + (w1[1] - w0[1]) * au);
+            slope_x[c] = g0[0] + (g1[0] - g0[0]) * fx + amp * (w0[0] + (w1[0] - w0[0]) * au);
+            slope_z[c] = g0[1] + (g1[1] - g0[1]) * fx + amp * (w0[1] + (w1[1] - w0[1]) * au);
+            thin_at[c] = g0[2] + (g1[2] - g0[2]) * fx;
+        }
+
+        // Fresnel, the sun's glint and the reflected elevation. A wanted column's footprint
+        // reads the column to its right too. Where floats vectorize, every column is shaded:
+        // four lanes at once cost less than the branch that skips the unwanted ones.
+        const float cam_h = sim_.cam_h();
+        const auto shade_column = [&](int32_t c) {
+            const float hx = slope_x[c];
+            const float hz = slope_z[c];
+            const float h = heights[c];
+            const float x = slice.x_left + static_cast<float>(c) * slice.x_step;
             const float n_len = 1.0f / std::sqrt(hx * hx + 1.0f + hz * hz);
             const float nx = -hx * n_len;
             const float ny = n_len;
             const float nz = -hz * n_len;
-            const float vy0 = h - sim_.cam_h();
+            const float vy0 = h - cam_h;
             const float v_len = 1.0f / std::sqrt(x * x + vy0 * vy0 + z * z);
             const float vx = x * v_len;
             const float vy = vy0 * v_len;
@@ -640,20 +661,27 @@ class AquaSim::Scene : public HeightfieldScene {
             const float rz = vz + 2.0f * cosi * nz;
             const float m = 1.0f - cosi;
             const float m2 = m * m;
-            const float fres = std::max(F0 + (1.0f - F0) * m2 * m2 * m, kAquaFresnelFloor);
-            float sp = std::clamp(rx * kSunX + ry * kSunY + rz * kSunZ, 0.0f, 1.0f);
+            fres_at[c] = std::max(F0 + (1.0f - F0) * m2 * m2 * m, kAquaFresnelFloor);
+            const float sp = std::clamp(rx * kSunX + ry * kSunY + rz * kSunZ, 0.0f, 1.0f);
             const float s2 = sp * sp;
             const float s4 = s2 * s2;
             const float s8 = s4 * s4;
             const float s16 = s8 * s8;
             const float s32 = s16 * s16;
             const float s64 = s32 * s32;
-            sp = s64 * s32 * s16 * s8;
-
+            sun_at[c] = s64 * s32 * s16 * s8;
             s.el_[c] = std::clamp(ry, -1.0f, 1.0f);
-            scratch[c * 4 + 0] = fres;
-            scratch[c * 4 + 1] = sp;
-            scratch[c * 4 + 2] = g0[2] + (g1[2] - g0[2]) * fx;
+        };
+        if (kShadeEveryColumn || wanted == nullptr) {
+            for (int32_t c = 0; c < iw; c++) {
+                shade_column(c);
+            }
+        } else {
+            for (int32_t c = 0; c < iw; c++) {
+                if (wanted[c] != 0 || (c > 0 && wanted[c - 1] != 0)) {
+                    shade_column(c);
+                }
+            }
         }
 
         // Reflection: the environment pre-blurred as much as the reflected elevation moves
@@ -676,9 +704,9 @@ class AquaSim::Scene : public HeightfieldScene {
             const auto ei = static_cast<size_t>(std::clamp((el + 1.0f) * 255.5f, 0.0f, 511.0f));
             const float refl =
                 env[l0 * kEnvN + ei] + (env[l1 * kEnvN + ei] - env[l0 * kEnvN + ei]) * lf;
-            const float fres = scratch[c * 4 + 0];
-            const float sp = scratch[c * 4 + 1];
-            const float thin = scratch[c * 4 + 2];
+            const float fres = fres_at[c];
+            const float sp = sun_at[c];
+            const float thin = thin_at[c];
             const float trans = (1.0f - fres) * (0.05f + 0.22f * thin);
             const float shade = (fres * refl * 4.0f + 1.5f * sp + trans) * slice.fog;
             if (index == 0) {
@@ -959,7 +987,7 @@ void AquaSim::apply_view() {
     el_.resize(static_cast<size_t>(iw_));
     prev_el_.resize(static_cast<size_t>(iw_));
     front_shade_.resize(static_cast<size_t>(iw_));
-    scratch_.resize(static_cast<size_t>(iw_) * 4);
+    scratch_.resize(static_cast<size_t>(iw_) * 5);
     const int32_t gx = water_.grid_x();
     const float u_max = water_.u_max();
     for (int32_t c = 0; c < iw_; c++) {

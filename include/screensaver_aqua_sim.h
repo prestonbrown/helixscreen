@@ -404,7 +404,7 @@ class AquaSim {
     std::vector<float> el_;
     std::vector<float> prev_el_;
     std::vector<float> front_shade_;  ///< the first slice's shade, per internal column
-    std::vector<float> scratch_;      ///< per internal column, four values
+    std::vector<float> scratch_;      ///< per internal column, five values
     std::vector<float> edge_rows_;    ///< near edge per output column
     std::vector<uint8_t> clock_save_; ///< still rung: scene pixels under the clock bounds
     DirtyRect clock_saved_box_;
