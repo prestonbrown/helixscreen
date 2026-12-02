@@ -29,7 +29,7 @@ CORNER_BEVEL = 0.06  # the front turns into the side walls over a tight round
 # Measured down the front view (547c744d) from the white's top edge: the logo's centre 36% down,
 # the fan opening's centre 65% down and about 0.6 of the face wide, the seam 83% down.
 FAN_Z, SEAM_Z = 0.39, 0.21
-OPENING_R, FAN_R, FAN_INSET = 0.17, 0.135, 0.1  # the round opening, and the fan set deep behind it
+OPENING_R, FAN_R, FAN_INSET = 0.17, 0.15, 0.02  # the round opening, and the fan just behind it, filling it
 LOGO_Z, LOGO_LETTER_W, LOGO_LETTER_H, LOGO_GAP = 0.633, 0.034, 0.05, 0.01
 COLLAR = (0.04, 0.8)
 CLIP = (-0.1, 0.92)
@@ -102,7 +102,7 @@ def _clip(poly, window):
 
 def _fan_parts(d):
     y = FAN_INSET
-    d.disc(0.0, FAN_Z, FAN_R + 0.025, y, HOLE, amb=0.9, dif=0.2, spec=0.0)
+    d.disc(0.0, FAN_Z, OPENING_R, y, HOLE, amb=0.9, dif=0.2, spec=0.0)
     d.disc(0.0, FAN_Z, FAN_R, y - 0.001, FAN_CORE)
     if d.detail:
         for i in range(20):
@@ -115,10 +115,10 @@ def _fan_parts(d):
 
 
 def _fan(d):
-    """The fan set deep in a round opening in the shroud, centred on the front. The opening shows
-    its shaded inner wall; the fan stands FAN_INSET behind the face, so the camera sees it shifted
-    toward the opening's far rim, which hides the part of the fan behind it."""
-    d.disc(0.0, FAN_Z, OPENING_R, -0.002, "#c6c7c2", amb=0.95, dif=0.1, spec=0.0)
+    """The fan just behind a clean round opening in the shroud, centred on the front: the yellow
+    fills the opening almost edge to edge inside a thin dark ring, and the opening's rim cuts off
+    whatever of the fan its small depth shifts past the edge."""
+    d.disc(0.0, FAN_Z, OPENING_R, -0.002, HOLE, amb=0.9, dif=0.2, spec=0.0)
     window = [d.camera.project((x, -0.002, z)) for x, z in circle(0.0, FAN_Z, OPENING_R, 48)]
     if not _inside(window[2], window[0], window[1]):
         window.reverse()
