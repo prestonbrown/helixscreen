@@ -312,9 +312,9 @@ TEST_CASE("a done tile repeats its result only for a one-reading step", "[calibr
           StepKind::PressureAdvance, StepKind::PressureAdvanceTuning}) {
         CHECK(tile_shows_reading(k));
     }
-    for (StepKind k :
-         {StepKind::BeltTension, StepKind::InputShaper, StepKind::BeltCompare, StepKind::BedScrews,
-          StepKind::ToolOffsets, StepKind::VerticalArtifact, StepKind::VibrationCheck}) {
+    for (StepKind k : {StepKind::BeltTension, StepKind::InputShaper, StepKind::BeltCompare,
+                       StepKind::BedScrews, StepKind::ToolOffsets, StepKind::VerticalArtifact,
+                       StepKind::VibrationCheck, StepKind::TipForming}) {
         CHECK_FALSE(tile_shows_reading(k));
     }
 }

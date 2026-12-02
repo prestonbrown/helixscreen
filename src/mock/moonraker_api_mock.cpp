@@ -576,6 +576,13 @@ void MoonrakerFileTransferAPIMock::download_file(const std::string& root, const 
                 on_success(*content);
             return;
         }
+        const auto afc = MoonrakerClientMock::Impl::afc_rig_config_files();
+        if (const auto it = afc.find(path); it != afc.end()) {
+            spdlog::debug("[MoonrakerAPIMock] Serving AFC rig file: {}", path);
+            if (on_success)
+                on_success(it->second);
+            return;
+        }
     }
 
     // Strip any leading directory components to get just the filename

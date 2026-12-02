@@ -573,11 +573,57 @@ std::string tool_start_pin(bool one_unit, size_t index) {
 }
 } // namespace
 
+namespace {
+/// [AFC_form_tip] as AFC's shipped AFC.cfg sets it.
+constexpr const char* kMockAfcConfig = R"([AFC]
+tool_cut: False
+form_tip: False
+form_tip_cmd: AFC
+
+[AFC_form_tip]
+ramming_volume: 0
+toolchange_temp: 0
+unloading_speed_start: 40
+unloading_speed: 15
+cooling_tube_position: 35
+cooling_tube_length: 10
+initial_cooling_speed: 10
+final_cooling_speed: 50
+cooling_moves: 4
+use_skinnydip: False
+)";
+} // namespace
+
+std::map<std::string, std::string> MoonrakerClientMock::Impl::afc_rig_config_files() {
+    const std::string mode = effective_mock_ams_env();
+    if (unit_shape_for(mode) == nullptr && rig_for(mode) == nullptr) {
+        return {};
+    }
+    return {{"AFC/AFC.cfg", kMockAfcConfig}};
+}
+
 nlohmann::json MoonrakerClientMock::Impl::afc_rig_config_sections() const {
     nlohmann::json sections = nlohmann::json::object();
     if (!is_mock_afc_rig()) {
         return sections;
     }
+    // Keyed lowercased as Klipper keys configfile.settings, with the defaults it read.
+    sections["afc"] = {{"form_tip", false}, {"tool_cut", false}, {"form_tip_cmd", "AFC"}};
+    sections["afc_form_tip"] = {{"ramming_volume", 0.0},
+                                {"toolchange_temp", 0.0},
+                                {"unloading_speed_start", 40.0},
+                                {"unloading_speed", 15.0},
+                                {"cooling_tube_position", 35.0},
+                                {"cooling_tube_length", 10.0},
+                                {"initial_cooling_speed", 10.0},
+                                {"final_cooling_speed", 50.0},
+                                {"cooling_moves", 4},
+                                {"use_skinnydip", false},
+                                {"skinnydip_distance", 30.0},
+                                {"dip_insertion_speed", 30.0},
+                                {"dip_extraction_speed", 70.0},
+                                {"melt_zone_pause", 0.0},
+                                {"cooling_zone_pause", 0.0}};
     std::lock_guard<std::mutex> lock(afc_mutex_);
     std::vector<std::string> extruders;
     std::vector<std::string> tools_unit;
@@ -1398,6 +1444,11 @@ MoonrakerClientMock::Impl::gcode_afc_rig(const std::string& gcode) {
             return reject("AFC: " + gcode + (stage ? " names no lane" : " names no ACE lane"));
         }
         afc_lane_replay(stage ? "stage" : "rollback", lane);
+        return 0;
+    }
+    // Tip forming's runtime values and switch: AFC keeps them in memory only.
+    if (cmd == "SET_TIP_FORMING" || cmd == "AFC_TOGGLE_MACRO") {
+        spdlog::info("[MoonrakerClientMock] AFC: {}", gcode);
         return 0;
     }
     if (cmd == "LANE_UNLOAD") {

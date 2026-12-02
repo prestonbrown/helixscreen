@@ -2001,6 +2001,52 @@
       "attributes": {},
       "inherits": "lv_obj"
     },
+    "tip_shape_sketch": {
+      "attributes": {
+        "shape": {
+          "type": "string"
+        },
+        "bind_block": {
+          "type": "string"
+        },
+        "bind_sink_bottom": {
+          "type": "string"
+        },
+        "bind_sink_top": {
+          "type": "string"
+        },
+        "bind_span_low": {
+          "type": "string"
+        },
+        "bind_span_high": {
+          "type": "string"
+        }
+      },
+      "inherits": "lv_obj"
+    },
+    "hotend_side_view": {
+      "attributes": {
+        "shape": {
+          "type": "string"
+        },
+        "bind_block": {
+          "type": "string"
+        },
+        "bind_sink_bottom": {
+          "type": "string"
+        },
+        "bind_sink_top": {
+          "type": "string"
+        },
+        "bind_span_low": {
+          "type": "string"
+        },
+        "bind_span_high": {
+          "type": "string"
+        }
+      },
+      "inherits": "lv_obj"
+    },
     "helix_sparkline": {
       "attributes": {
         "source": {
@@ -3135,6 +3181,8 @@
     "heater_response_sketch",
     "pa_tower",
     "pluck_animation",
+    "tip_shape_sketch",
+    "hotend_side_view",
     "helix_sparkline",
     "leader_line",
     "plate_glow",

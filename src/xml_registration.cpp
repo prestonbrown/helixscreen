@@ -16,6 +16,9 @@
 #include "ui_card.h"
 #include "ui_carousel.h"
 #include "ui_cold_pull_tip_sketch.h"
+#if !defined(HELIX_PLATFORM_ESP32)
+#include "ui_tip_forming_sketch.h"
+#endif
 #include "ui_component_header_bar.h"
 #include "ui_confetti.h"
 #include "ui_context_menu.h"
@@ -459,6 +462,7 @@ void register_xml_components() {
     // Heater calibration is not in the ESP32 cut, and a reference here would link it.
     helix::ui::register_heater_response_sketch_widget(); // before the heater calibration XML
     helix::ui::register_pa_tower_widget();               // before the pressure advance tuner XML
+    helix::ui::register_tip_forming_sketch_widgets();    // before the tip forming tuner XML
 #endif
 
     register_settings_panel_callbacks(); // Register callbacks before XML parse [L013]

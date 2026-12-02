@@ -4270,6 +4270,20 @@ AmsBackendAfc::parse_configfile_topology(const nlohmann::json& response) {
     static constexpr const char* kOpenamsPrefix = "afc_openams ";
     for (auto it = settings->begin(); it != settings->end(); ++it) {
         const std::string key = helix::text_io::to_lower(it.key());
+        if (key == "afc_form_tip" && it.value().is_object()) {
+            topo.tip_form = helix::tip::values_from_settings(it.value());
+            continue;
+        }
+        if (key == "afc" && it.value().is_object()) {
+            topo.form_tip_cmd = helix::json_util::safe_string(it.value(), "form_tip_cmd");
+            if (const auto* v = helix::json_util::find_member(it.value(), "tool_cut")) {
+                topo.tool_cut = helix::json_util::as_bool(*v);
+            }
+            if (const auto* v = helix::json_util::find_member(it.value(), "form_tip")) {
+                topo.form_tip = helix::json_util::as_bool(*v);
+            }
+            continue;
+        }
         if (key.rfind(kOpenamsPrefix, 0) == 0 && it.value().is_object()) {
             const auto oams = it.value().find("oams");
             if (oams != it.value().end() && oams->is_string()) {
@@ -4315,6 +4329,15 @@ void AmsBackendAfc::apply_configfile_topology(ConfigfileTopology topo) {
         refresh_heads_unlocked();
         unit_oams_names_ = std::move(topo.oams_names);
         toolchanger_extruder_sections_ = std::move(topo.toolchanger_extruders);
+        tip_form_values_ = topo.tip_form;
+        form_tip_cmd_ = std::move(topo.form_tip_cmd);
+        afc_tool_cut_setting_ = topo.tool_cut;
+        afc_form_tip_setting_ = topo.form_tip;
+        // What Klipper runs wins over the AFC.cfg copy and any runtime switch before it.
+        if (topo.form_tip && tip_config_ && !form_tip_runtime_) {
+            tip_config_->form_tip = *topo.form_tip;
+            refresh_tip_method_locked();
+        }
         if (!topo.extruder_sensor_fitted.empty()) {
             extruder_sensor_fitted_ = std::move(topo.extruder_sensor_fitted);
             sensor_changed = refresh_unit_toolhead_sensors_unlocked();
@@ -4406,8 +4429,11 @@ bool AmsBackendAfc::refresh_unit_toolhead_sensors_unlocked() {
     return changed;
 }
 
-void AmsBackendAfc::query_afc_configfile_topology() {
+void AmsBackendAfc::query_afc_configfile_topology(std::function<void()> on_done) {
     if (!client_) {
+        if (on_done) {
+            on_done();
+        }
         return;
     }
 
@@ -4420,16 +4446,22 @@ void AmsBackendAfc::query_afc_configfile_topology() {
     auto token = lifetime_.token();
     client_->send_jsonrpc(
         "printer.objects.query", params,
-        [this, token](const nlohmann::json& response) {
+        [this, token, on_done](const nlohmann::json& response) {
             // WS thread: reduce the whole resolved config to a few names here so
             // the deferred body carries only those, not a copy of the DOM.
             // L081 Mechanism C: the body mutates members under mutex_.
             token.defer("AmsBackendAfc::query_afc_configfile_topology_success",
-                        [this, topo = parse_configfile_topology(response)]() mutable {
+                        [this, on_done, topo = parse_configfile_topology(response)]() mutable {
                             apply_configfile_topology(std::move(topo));
+                            if (on_done) {
+                                on_done();
+                            }
                         });
         },
-        [](const MoonrakerError& err) {
+        [token, on_done](const MoonrakerError& err) {
+            if (on_done) {
+                token.defer("AmsBackendAfc::query_afc_configfile_topology_error", on_done);
+            }
             spdlog::debug("[AMS AFC] Failed to query configfile: {} — tool indices stay derived "
                           "from section names",
                           err.message);

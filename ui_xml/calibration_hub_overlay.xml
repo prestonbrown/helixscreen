@@ -97,6 +97,9 @@
         <calibration_hub_tile name="cal_tile_vibration_check"
                               step="vibration_check" glyph="V" label="Vertical artifact check"
                               callback="on_motor_ripple_row_clicked"/>
+        <calibration_hub_tile name="cal_tile_tip_forming"
+                              step="tip_forming" icon="nozzle" icon_hidden="false" label="Tip forming"
+                              callback="on_tip_forming_clicked"/>
       </lv_obj>
     </overlay_panel-overlay_content>
   </view>
