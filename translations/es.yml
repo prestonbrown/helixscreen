@@ -594,7 +594,6 @@ translations:
   BLUETOOTH PRINTERS: IMPRESORAS BLUETOOTH
   BLUETOOTH SCANNERS: ESCÁNERES BLUETOOTH
   Back: Volver
-  Back to staging. The unit keeps its grip.: 'De vuelta a la preparación. La unidad lo sigue sujetando.'
   'Backtrace: {} frames': 'Traza inversa: {} marcos'
   Backup Feeder: Alimentador de reserva
   Backup Gate: Gate de reserva
@@ -1700,7 +1699,6 @@ translations:
   Eject Velocity: Velocidad de expulsión
   Eject failed: Error al expulsar
   Eject needs [force_move] enabled in printer config: La expulsión requiere [force_move] habilitado en la configuración de la impresora
-  Eject {}: 'Expulsar {}'
   Ejecting: Expulsando
   Electricity: "Electricidad"
   Electricity is added only when both are set: "La electricidad solo se suma cuando ambos están definidos"
@@ -2807,6 +2805,7 @@ translations:
   : 'El sensor del carril {1} perdió el filamento al alimentar: la bobina está vacía, el filamento se rompió o nunca pasó del sensor.'
   'Lane: empty': 'Carril: vacío'
   'Lane: filament': 'Carril: filamento'
+  'Lane: unloading': 'Carril: descargando'
   Lanes: Carriles
   Language: Idioma
   Language & Time: Idioma y hora
@@ -3660,7 +3659,6 @@ translations:
   Oscillating... cycle %d/%d: Oscilando... ciclo %d/%d
   Other: Otro
   Other…: 'Otro…'
-  Out past the gears. You pull it out.: 'Más allá de los engranajes. Usted lo saca.'
   Outcome: Resultado
   Output Device: Dispositivo de salida
   Output Mode: Modo de Salida
@@ -3900,6 +3898,8 @@ translations:
   Pressure advance {} is written to the {} section.: "Pressure advance {} se escribe en la sección {}."
   Pressure on the bed: Presión sobre la cama
   'Pressure:': 'Presión:'
+  Press {}'s lever and pull the filament out.: 'Presione la palanca de {} y saque el filamento.'
+  Press {}'s lever on {} and pull the filament out.: 'Presione la palanca de {} en {} y saque el filamento.'
   Pressed: Pulsado
   Pressure Adv.: 'Pressure Adv.'
   Pressure Advance: 'Pressure Advance'
@@ -4089,8 +4089,6 @@ translations:
   Pull: "Tirar"
   Pull now: "Tire ahora"
   Pull the filament out of the toolhead by hand, then load again.: Saca a mano el filamento del cabezal y vuelve a cargar.
-  Pull {}'s filament out of the unit now.: 'Saque ahora el filamento de {} de la unidad.'
-  Pull {}'s filament out of {} now.: 'Saque ahora el filamento de {} de {}.'
   Pulled: "Extraído"
   ? "Pulling the filament back from the toolhead never cleared the Box's buffer sensor: the filament was not cut through, its tip swelled, or it tangled."
   : 'Al retirar el filamento del cabezal nunca se liberó el sensor del búfer de la Caja: el filamento no se cortó del todo, su punta se hinchó o se enredó.'
@@ -4254,10 +4252,12 @@ translations:
   Reminder Intervals: "Intervalos de aviso"
   Reminder intervals: "Intervalos de aviso"
   Remove: Eliminar
+  Remove Filament: 'Retirar filamento'
   Remove HelixScreen's include lines from printer.cfg; a resume then uses the printer's default mesh profile: Elimina las líneas include de HelixScreen de printer.cfg; una reanudación usará entonces el perfil de malla predeterminado de la impresora
   Remove PIN: Eliminar PIN
   Remove Spoolman?: ¿Eliminar Spoolman?
   Remove any loose part and clear the nozzle, then resume. For false alarms, raise the limit with NOZZLE_CONTROL WEIGHT=.: Retira cualquier pieza suelta y despeja la boquilla, y reanuda. Para falsas alarmas, sube el límite con NOZZLE_CONTROL WEIGHT=.
+  Remove filament: 'Retirar filamento'
   Remove or comment out '{2}' under [{1}] in the included file, then save again.: Elimina o comenta '{2}' en [{1}] en el archivo incluido, y vuelve a guardar.
   Remove plugin from printer: Eliminar plugin de la impresora
   Remove the PEI Sheet: Retirar la lámina PEI
@@ -5404,6 +5404,7 @@ translations:
   The last print may still be on the bed. Remove it before the toolhead moves, then tap Cleared.: "Puede que la última impresión siga en la cama. Retírala antes de que se mueva el cabezal y luego toca Despejado."
   The latch opens and {} can drop. Hold it before you continue, then put it in its dock.: El cierre se abre y {} puede caer. Sujétela antes de continuar y luego colóquela en su base.
   The left RFID reader in this CFS unit may need service: Puede que el lector RFID izquierdo de esta unidad CFS necesite servicio
+  The lever releases the feeder's grip on the strand.: 'La palanca suelta el agarre del alimentador sobre el filamento.'
   'The linked spool says {}.': 'La bobina vinculada indica {}.'
   ? 'The load cell read {1} g on the bed: the nozzle hit the print or a part came loose. During a print the firmware stops the printer.'
   : 'La celda de carga leyó {1} g en la cama: la boquilla golpeó la impresión o una pieza se soltó. Durante una impresión, el firmware detiene la impresora.'
@@ -5624,7 +5625,6 @@ translations:
   The toolheads' docked and picked-up states do not add up.: 'Los estados en base y tomado de los cabezales no cuadran.'
   The top cover has been disconnected. To ensure print quality, reconnect the top cover before continuing.: 'La cubierta superior se ha desconectado. Para asegurar la calidad de impresión, vuelve a conectarla antes de continuar.'
   The tower stopped with an error. Nothing was changed.: "La torre se detuvo con un error. No se cambió nada."
-  The unit has backed it past its gears. Pull the strand straight out of the lane's inlet.: 'La unidad lo ha retrocedido más allá de sus engranajes. Tire del filamento en línea recta para sacarlo de la entrada del carril.'
   The unit is already running another operation. Wait for it to finish, or reset the CFS if it stays stuck: La unidad ya está ejecutando otra operación. Espere a que termine, o reinicie el CFS si se queda bloqueado
   The unit reported a fault with no further detail. Restart the printer if it repeats: La unidad informó de un fallo sin más detalles. Reinicie la impresora si se repite
   The unit whose drawing to set: 'La unidad cuyo dibujo se elige'
@@ -6220,6 +6220,8 @@ translations:
   Wait for the running INDX operation to finish: Espere a que termine la operación INDX en curso
   Wait until the print finishes: Espere a que termine la impresión
   Waiting for Moonraker...: Esperando a Moonraker...
+  Wait while {} unloads {}.: 'Espere mientras {} descarga {}.'
+  Wait while {} unloads.: 'Espere mientras {} se descarga.'
   Waiting for %s to finish. One heater at a time.: Esperando a que %s termine. Solo un calentador a la vez.
   Waiting for another box to finish.: Esperando a que otra caja termine.
   Waiting for bed temperature...: Esperando la temperatura de la cama...
@@ -6829,6 +6831,8 @@ translations:
   '{} spool cleared': '{}: bobina eliminada'
   '{} started': '{} iniciado'
   '{} steps in {} min · review, then save once': '{} pasos en {} min · revisa y guarda una vez'
+  '{} stays in the unit until you remove it.': '{} permanece en la unidad hasta que lo retire.'
+  '{} stays in {} until you remove it.': '{} permanece en {} hasta que lo retire.'
   '{} steps due · about {} min': '{} pasos pendientes · unos {} min'
   '{} steps in {} min · saved': '{} pasos en {} min · guardados'
   '{} steps never run · about {} min': '{} pasos sin ejecutar · unos {} min'

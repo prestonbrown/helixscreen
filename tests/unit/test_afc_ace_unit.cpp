@@ -17,7 +17,6 @@
 #include "test_helpers/registered_backend.h"
 #include "test_helpers/scoped_env.h"
 
-#include <algorithm>
 #include <limits>
 #include <string>
 #include <vector>
@@ -50,18 +49,6 @@ class AfcAceHelper : public AmsBackendAfc {
 
     [[nodiscard]] AmsUnit unit(int index) const {
         return get_system_info().units.at(static_cast<size_t>(index));
-    }
-
-    /// The LANE_UNLOADs the eject queue sends, completed one at a time by
-    /// complete_unload().
-    std::vector<std::string> unloads;
-    void complete_unload() {
-        on_lane_unload_done();
-    }
-
-  protected:
-    void dispatch_lane_unload(const std::string& lane_name, bool full) override {
-        unloads.push_back(lane_unload_gcode(lane_name, full));
     }
 };
 
@@ -332,82 +319,19 @@ TEST_CASE_METHOD(LVGLTestFixture, "AFC ACE mock: its dryer reads as the firmware
     CHECK(dryer.remaining_min == 205);
 }
 
-// Eject out of the unit: LANE_UNLOAD FULL=1, offered where the unit says it takes it
-
-TEST_CASE("AFC unit object: supports_full_eject parses only where published",
-          "[afc][afc_ace][full_eject]") {
-    CHECK_FALSE(afc::parse_unit_object({{"lanes", {"lane1"}}}).supports_full_eject.has_value());
-    CHECK(afc::parse_unit_object({{"supports_full_eject", true}}).supports_full_eject ==
-          std::optional<bool>(true));
-    CHECK(afc::parse_unit_object({{"supports_full_eject", false}}).supports_full_eject ==
-          std::optional<bool>(false));
-    // Moonraker sends only subscribed fields after the first snapshot.
-    const auto fields = afc::unit_object_fields();
-    CHECK(std::find(fields.begin(), fields.end(), "supports_full_eject") != fields.end());
-}
-
-TEST_CASE("AFC LANE_UNLOAD lines: FULL=1 only for the full eject", "[afc][full_eject]") {
-    CHECK(AmsBackendAfc::lane_unload_gcode("lane1", false) == "LANE_UNLOAD LANE=lane1");
-    CHECK(AmsBackendAfc::lane_unload_gcode("lane1", true) == "LANE_UNLOAD LANE=lane1 FULL=1");
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "AFC full eject: offered per unit, as the unit publishes it",
-                 "[afc][afc_ace][ams][full_eject]") {
+TEST_CASE_METHOD(LVGLTestFixture, "AFC ACE unit: an unload leaves its strand gripped",
+                 "[afc][afc_ace][ams][pull_out]") {
     helix::test::RegisteredBackend<AfcAceHelper> reg{eight_lanes()};
     AfcAceHelper& afc = *reg;
-
-    SECTION("an AFC that publishes nothing offers no full eject anywhere") {
-        afc.feed(ace_and_turtle(nlohmann::json::object()));
-        REQUIRE(afc.get_system_info().units.size() == 2);
-        for (int i = 0; i < 8; ++i) {
-            CAPTURE(i);
-            CHECK_FALSE(afc.supports_full_eject(i));
-        }
-        const AmsError refused = afc.eject_lane_full(0);
-        CHECK(refused.result == AmsResult::NOT_SUPPORTED);
-        CHECK(afc.unloads.empty());
-        // The plain eject is untouched.
-        REQUIRE(afc.eject_lane(0).success());
-        CHECK(afc.unloads == std::vector<std::string>{"LANE_UNLOAD LANE=lane1"});
-    }
-
-    SECTION("the ACE's lanes take it, the Box Turtle's do not") {
-        afc.feed(ace_and_turtle({{"supports_full_eject", true}}));
-        REQUIRE(afc.get_system_info().units.size() == 2);
-        for (int i = 0; i < 8; ++i) {
-            CAPTURE(i);
-            CHECK(afc.supports_full_eject(i) == (i < 4));
-        }
-        CHECK_FALSE(afc.supports_full_eject(8));
-        CHECK_FALSE(afc.supports_full_eject(-1));
-
-        REQUIRE(afc.eject_lane_full(1).success());
-        CHECK(afc.unloads == std::vector<std::string>{"LANE_UNLOAD LANE=lane2 FULL=1"});
-        afc.complete_unload();
-
-        const AmsError refused = afc.eject_lane_full(5);
-        CHECK(refused.result == AmsResult::NOT_SUPPORTED);
-        CHECK(afc.unloads.size() == 1);
-    }
-
-    SECTION("a later frame withdrawing it withdraws the offer") {
-        afc.feed(ace_and_turtle({{"supports_full_eject", true}}));
-        REQUIRE(afc.supports_full_eject(0));
-        afc.feed({{"AFC_ACE Ace_1", {{"supports_full_eject", false}}}});
-        CHECK_FALSE(afc.supports_full_eject(0));
-    }
-
-    SECTION("a queued full eject keeps FULL=1 behind a plain one") {
-        afc.feed(ace_and_turtle({{"supports_full_eject", true}}));
-        REQUIRE(afc.eject_lane(0).success());
-        REQUIRE(afc.eject_lane_full(1).success());
-        REQUIRE(afc.eject_lane(1).success());
-        CHECK(afc.unloads == std::vector<std::string>{"LANE_UNLOAD LANE=lane1"});
-        afc.complete_unload();
-        afc.complete_unload();
-        CHECK(afc.unloads == std::vector<std::string>{"LANE_UNLOAD LANE=lane1",
-                                                      "LANE_UNLOAD LANE=lane2 FULL=1",
-                                                      "LANE_UNLOAD LANE=lane2"});
-        afc.complete_unload();
+    afc.feed(ace_and_turtle(nlohmann::json::object()));
+    const AmsSystemInfo info = afc.get_system_info();
+    REQUIRE(info.units.size() == 2);
+    // The ACE's spring-loaded feeders keep a LANE_UNLOADed strand; a Box Turtle's lane
+    // motor winds it off.
+    for (int i = 0; i < 8; ++i) {
+        CAPTURE(i);
+        const AmsUnit* unit = info.unit_for_slot(i);
+        REQUIRE(unit != nullptr);
+        CHECK(unit->unload_leaves_strand_gripped == (i < 4));
     }
 }

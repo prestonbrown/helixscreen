@@ -637,7 +637,7 @@ class AfcEjectPrintGateHelper : public AmsBackendAfc {
 
     /// Production dispatch goes through api_->execute_gcode with completion
     /// callbacks; capture instead so the assertion is on what would be sent.
-    void dispatch_lane_unload(const std::string& lane_name, bool /*full*/) override {
+    void dispatch_lane_unload(const std::string& lane_name) override {
         dispatched.push_back(lane_name);
         on_lane_unload_done();
     }

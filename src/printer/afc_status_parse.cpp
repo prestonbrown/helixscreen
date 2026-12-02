@@ -796,8 +796,7 @@ LaneDrive lane_drive(std::string_view lane_status, bool prep_staging,
 }
 
 std::vector<std::string> unit_object_fields() {
-    std::vector<std::string> fields = {"lanes",   "extruders", "hubs",
-                                       "buffers", "cfs",       "supports_full_eject"};
+    std::vector<std::string> fields = {"lanes", "extruders", "hubs", "buffers", "cfs"};
     fields.insert(fields.end(), std::begin(kAceKeys), std::end(kAceKeys));
     return fields;
 }
@@ -808,7 +807,6 @@ UnitObjectDelta parse_unit_object(const nlohmann::json& data) {
     if (data.is_object()) {
         d.ace = parse_ace_unit(data);
         d.cfs_lane_tags = parse_cfs_lane_tags(data);
-        d.supports_full_eject = ams::read_field<bool>(data, "supports_full_eject");
     }
     return d;
 }

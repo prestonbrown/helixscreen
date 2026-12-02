@@ -6,7 +6,6 @@
 #include "ui_ams_detail.h"
 #include "ui_ams_edit_follow_up.h"
 #include "ui_ams_edit_overlay.h"
-#include "ui_ams_eject_pull_modal.h"
 #include "ui_ams_sidebar.h"
 #include "ui_ams_slot.h"
 #include "ui_button.h"
@@ -19,7 +18,6 @@
 #include "ams_bypass_policy.h"
 #include "ams_gate_selector.h"
 #include "ams_lane_faults.h"
-#include "ams_lane_full_eject.h"
 #include "ams_lane_nouns.h"
 #include "ams_lane_recovery.h"
 #include "ams_state.h"
@@ -79,7 +77,6 @@ HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_purge_shown_subject_;
 HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_bypass_shown_subject_;
 HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_bypass_text_subject_;
 HELIX_PSRAM_BSS char AmsContextMenu::slot_bypass_text_buf_[64];
-HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_full_eject_subject_;
 HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_gate_check_subject_;
 HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_clear_shown_subject_;
 HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_spoolman_shown_subject_;
@@ -121,7 +118,6 @@ void AmsContextMenu::init_subjects() {
         UI_MANAGED_SUBJECT_INT(slot_bypass_shown_subject_, 0, "ams_slot_bypass_shown", s_subjects);
         UI_MANAGED_SUBJECT_STRING(slot_bypass_text_subject_, slot_bypass_text_buf_, "",
                                   "ams_slot_bypass_text", s_subjects);
-        UI_MANAGED_SUBJECT_INT(slot_full_eject_subject_, 0, "ams_slot_full_eject", s_subjects);
         UI_MANAGED_SUBJECT_INT(slot_gate_check_subject_, 0, "ams_slot_gate_check", s_subjects);
         UI_MANAGED_SUBJECT_INT(slot_clear_shown_subject_, 0, "ams_slot_clear_shown", s_subjects);
         UI_MANAGED_SUBJECT_INT(slot_spoolman_shown_subject_, 0, "ams_slot_spoolman_shown",
@@ -261,7 +257,6 @@ void AmsContextMenu::on_created(lv_obj_t* menu_obj) {
     lv_subject_set_int(&slot_purge_shown_subject_, 0);
     lv_subject_set_int(&slot_bypass_shown_subject_, 0);
     lv_subject_set_int(&slot_gate_check_subject_, 0);
-    lv_subject_set_int(&slot_full_eject_subject_, 0);
     lv_subject_set_int(&slot_clear_shown_subject_, 0);
     publish_spoolman_rows();
 
@@ -387,14 +382,6 @@ void AmsContextMenu::on_created(lv_obj_t* menu_obj) {
     const bool unload_enabled = ops.unload_enabled && !unload_withdrawn;
     lv_subject_set_int(&slot_is_loaded_subject_, unload_enabled ? 1 : 0);
 
-    // A unit that can also take the strand out of itself offers both: Unload keeps its
-    // name (back to staging) and Eject sits under it.
-    const ILaneFullEject* full_ejector = backend_ ? backend_->as<ILaneFullEject>() : nullptr;
-    const int full_eject = decide_full_eject(
-        unload_mode_, full_ejector && full_ejector->supports_full_eject(slot_index),
-        unload_enabled);
-    lv_subject_set_int(&slot_full_eject_subject_, full_eject);
-
     lv_obj_t* btn_unload = helix::ui::find_required(menu_obj, "btn_unload", "AmsContextMenu");
     if (btn_unload) {
         switch (unload_mode_) {
@@ -404,10 +391,8 @@ void AmsContextMenu::on_created(lv_obj_t* menu_obj) {
             ui_button_set_icon(btn_unload, "eject");
             break;
         case UnloadMode::Eject:
-            if (full_eject == 0) {
-                ui_button_set_text(btn_unload, lv_tr("Eject"));
-                ui_button_set_icon(btn_unload, "eject");
-            }
+            ui_button_set_text(btn_unload, lv_tr("Eject"));
+            ui_button_set_icon(btn_unload, "eject");
             break;
         case UnloadMode::Unload:
         case UnloadMode::Unavailable:
@@ -611,19 +596,6 @@ void AmsContextMenu::handle_unload() {
         dispatch_ams_action(MenuAction::UNLOAD);
         break;
     }
-}
-
-void AmsContextMenu::handle_eject_full() {
-    spdlog::info("[AmsContextMenu] Eject out of the unit requested for slot {}", get_item_index());
-    dispatch_ams_action(MenuAction::EJECT_FULL);
-}
-
-int AmsContextMenu::decide_full_eject(UnloadMode mode, bool supports_full_eject,
-                                      bool unload_enabled) {
-    if (mode != UnloadMode::Eject || !supports_full_eject) {
-        return 0;
-    }
-    return unload_enabled ? 2 : 1;
 }
 
 void AmsContextMenu::handle_purge() {
@@ -836,7 +808,6 @@ void AmsContextMenu::register_callbacks() {
     register_xml_callbacks({
         {"ams_context_load_cb", on_load_cb},
         {"ams_context_unload_cb", on_unload_cb},
-        {"ams_context_eject_full_cb", on_eject_full_cb},
         {"ams_context_gate_check_cb", on_gate_check_cb},
         {"ams_context_preload_cb", on_preload_cb},
         {"ams_context_mount_cb", on_mount_cb},
@@ -876,13 +847,6 @@ void AmsContextMenu::on_unload_cb(lv_event_t* /*e*/) {
     auto* self = get_active_instance();
     if (self) {
         self->handle_unload();
-    }
-}
-
-void AmsContextMenu::on_eject_full_cb(lv_event_t* /*e*/) {
-    auto* self = get_active_instance();
-    if (self) {
-        self->handle_eject_full();
     }
 }
 
@@ -1053,8 +1017,10 @@ void dispatch_slot_menu_action(const SlotMenuHost& host, AmsContextMenu::MenuAct
     // EJECT / RECOVER_POSITION / CHECK_GATE / PRELOAD / CLEAR_SPOOL / CLEAR_FAULT /
     // MARK_AVAILABLE are
     // pure backend calls; see ams_dispatch_backend_action().
-    if (ams_dispatch_backend_action(action, slot,
-                                    host.path_canvas ? host.path_canvas() : nullptr)) {
+    if (ams_dispatch_backend_action(
+            action, slot, host.path_canvas ? host.path_canvas() : nullptr, [host](int s) {
+                dispatch_slot_menu_action(host, AmsContextMenu::MenuAction::LOAD, s);
+            })) {
         return;
     }
 
@@ -1062,19 +1028,6 @@ void dispatch_slot_menu_action(const SlotMenuHost& host, AmsContextMenu::MenuAct
     AmsOperationSidebar* sidebar = host.sidebar ? host.sidebar() : nullptr;
 
     switch (action) {
-    case MenuAction::EJECT_FULL:
-        if (!backend) {
-            NOTIFY_WARNING(lv_tr("Multi-Filament System not available"));
-            return;
-        }
-        if (ams_eject_lane(*backend, slot, host.path_canvas ? host.path_canvas() : nullptr,
-                           /*full=*/true)) {
-            AmsEjectPullModal::show_for(slot, [host](int s) {
-                dispatch_slot_menu_action(host, AmsContextMenu::MenuAction::LOAD, s);
-            });
-        }
-        break;
-
     case MenuAction::LOAD:
         if (!backend) {
             NOTIFY_WARNING(lv_tr("Multi-Filament System not available"));

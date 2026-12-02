@@ -6,6 +6,7 @@
 #include "ui_ams_detail_labels.h"
 #include "ui_ams_detail_tray.h"
 #include "ui_ams_edit_follow_up.h"
+#include "ui_ams_lane_pull_out_modal.h"
 #include "ui_ams_lane_spool.h"
 #include "ui_ams_slot.h"
 #include "ui_bypass_spool_widget.h"
@@ -20,7 +21,6 @@
 
 #include "ams_dryer.h"
 #include "ams_gate_selector.h"
-#include "ams_lane_full_eject.h"
 #include "ams_lane_nouns.h"
 #include "ams_lane_recovery.h"
 #include "ams_load_sensor_place.h"
@@ -1693,30 +1693,8 @@ bool clear_slot_spool(int slot) {
     return error.success() || error.partially_applied;
 }
 
-bool ams_eject_lane(AmsBackend& backend, int slot, lv_obj_t* path_canvas, bool full) {
-    // Flip the canvas before the call: a backend that dispatches asynchronously
-    // animates while in flight, and the error arm below undoes it for the
-    // refusals that return synchronously.
-    if (path_canvas) {
-        ui_filament_path_canvas_set_eject_mode(path_canvas, true);
-    }
-    ILaneFullEject* const full_ejector = full ? backend.as<ILaneFullEject>() : nullptr;
-    AmsError error = !full ? backend.eject_lane(slot)
-                     : full_ejector
-                         ? full_ejector->eject_lane_full(slot)
-                         : AmsErrorHelper::not_supported("Full lane eject not supported");
-    if (error.result != AmsResult::SUCCESS) {
-        notify_ams_error(error, lv_tr("Eject failed"));
-        if (path_canvas) {
-            ui_filament_path_canvas_set_eject_mode(path_canvas, false);
-        }
-        return false;
-    }
-    return true;
-}
-
-bool ams_dispatch_backend_action(AmsContextMenu::MenuAction action, int slot,
-                                 lv_obj_t* path_canvas) {
+bool ams_dispatch_backend_action(AmsContextMenu::MenuAction action, int slot, lv_obj_t* path_canvas,
+                                 std::function<void(int slot)> load_back) {
     using MenuAction = AmsContextMenu::MenuAction;
 
     switch (action) {
@@ -1750,9 +1728,24 @@ bool ams_dispatch_backend_action(AmsContextMenu::MenuAction action, int slot,
     }
 
     switch (action) {
-    case MenuAction::EJECT:
-        (void)ams_eject_lane(*backend, slot, path_canvas, /*full=*/false);
+    case MenuAction::EJECT: {
+        // Flip the canvas before the call: a backend that dispatches
+        // asynchronously animates while in flight, and the error arm below
+        // undoes it for the refusals that return synchronously.
+        if (path_canvas) {
+            ui_filament_path_canvas_set_eject_mode(path_canvas, true);
+        }
+        AmsError error = backend->eject_lane(slot);
+        if (error.result != AmsResult::SUCCESS) {
+            notify_ams_error(error, lv_tr("Eject failed"));
+            if (path_canvas) {
+                ui_filament_path_canvas_set_eject_mode(path_canvas, false);
+            }
+            break;
+        }
+        (void)AmsLanePullOutModal::offer_after_unload(*backend, slot, std::move(load_back));
         break;
+    }
 
     case MenuAction::RECOVER_POSITION: {
         ILaneRecovery* const recovery = backend->as<ILaneRecovery>();

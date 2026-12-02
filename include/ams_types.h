@@ -1551,6 +1551,10 @@ struct AmsUnit {
     /// Configured to report its climate (an environment sensor or an enclosure heater), whether
     /// or not a reading has arrived: what the unit is, known before its first reading.
     bool reports_climate = false;
+    /// A plain unload leaves the strand in the unit's feeder, still gripped, so taking
+    /// the spool out is a hand step: on an ACE Pro the lane's feeder is spring-loaded and
+    /// its lever releases the strand. The lane menu offers that step after an unload.
+    bool unload_leaves_strand_gripped = false;
 
     // Sensors (Happy Hare)
     bool has_encoder = false;               ///< Has filament encoder

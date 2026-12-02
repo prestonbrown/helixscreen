@@ -64,6 +64,11 @@ std::string timed_out_line(const std::string& what) {
     return std::string(lv_tr(what.c_str())) + lv_tr(" (timed out)");
 }
 
+/// Whether an AFC.units type token names a unit AFC_ACE.py drives ("ACE", "ACE2").
+bool is_ace_unit_type(const std::string& type) {
+    return type.rfind("ACE", 0) == 0;
+}
+
 /// The section of AFC_Macro_Vars.cfg holding the tip-forming variables.
 constexpr const char* kMacroVarsSection = "gcode_macro AFC_MacroVars";
 
@@ -844,11 +849,11 @@ bool AmsBackendAfc::load_sensor_at_hub(int slot_index) const {
     const std::string lane_name = slots_.name_of(slot_index);
     if (lane_name.empty())
         return false;
-    // AFC_ACE.py: an ACE unit's lanes ("ACE" and "ACE2" units) have no load switch, and AFC
-    // reads `load` as the lane staged at the hub.
+    // AFC_ACE.py: an ACE unit's lanes have no load switch, and AFC reads `load` as the lane
+    // staged at the hub.
     for (const AfcUnitInfo& unit : unit_infos_) {
         if (std::find(unit.lanes.begin(), unit.lanes.end(), lane_name) != unit.lanes.end())
-            return unit.type.rfind("ACE", 0) == 0;
+            return is_ace_unit_type(unit.type);
     }
     return false;
 }
@@ -3769,9 +3774,6 @@ void AmsBackendAfc::apply_unit_object(AfcUnitInfo& unit_info, const afc::UnitObj
     if (data.buffers) {
         unit_info.buffers = *data.buffers;
     }
-    if (data.supports_full_eject) {
-        unit_info.supports_full_eject = *data.supports_full_eject;
-    }
 
     refresh_unit_topology(unit_info);
     for (auto& unit : system_info_.units) {
@@ -3868,6 +3870,9 @@ void AmsBackendAfc::rebuild_unit_map_from_klipper() {
                     if (sys_unit.name == display_name) {
                         sys_unit.topology = ui.topology;
                         sys_unit.lane_is_hub_routed = ui.lane_is_hub_routed;
+                        // An ACE's LANE_UNLOAD stops short of its spring-loaded feeder,
+                        // which keeps the strand until its lever is pressed.
+                        sys_unit.unload_leaves_strand_gripped = is_ace_unit_type(ui.type);
                         // For HUB units, derive physical tool label from extruder
                         // name. An unrecognisable name leaves hub_tool_label at its
                         // -1 "absent" default rather than inventing a number.
@@ -5900,14 +5905,6 @@ bool AmsBackendAfc::has_clearable_fault(int slot_index) const {
 }
 
 AmsError AmsBackendAfc::eject_lane(int slot_index) {
-    return eject_lane_checked(slot_index, /*full=*/false);
-}
-
-AmsError AmsBackendAfc::eject_lane_full(int slot_index) {
-    return eject_lane_checked(slot_index, /*full=*/true);
-}
-
-AmsError AmsBackendAfc::eject_lane_checked(int slot_index, bool full) {
     // No gate on cmd_LANE_UNLOAD's own if/elif chain. Those conditions differ
     // across AFC versions and there is no reliable version to read (the
     // afc-install database key reports 1.0.0 on installs that are not), so any
@@ -5949,42 +5946,19 @@ AmsError AmsBackendAfc::eject_lane_checked(int slot_index, bool full) {
             return AmsErrorHelper::invalid_slot(lane_noun(), slot_index,
                                                 system_info_.total_slots - 1);
         }
-        // AFC refuses FULL=1 on a unit that does not support it and moves nothing, so a
-        // full eject the unit never advertised is refused here, where the user hears why.
-        if (full && !unit_supports_full_eject_locked(lane_name)) {
-            return AmsErrorHelper::not_supported("This unit cannot eject a lane out of itself");
-        }
     }
 
-    return enqueue_lane_unload(lane_name, full);
+    return enqueue_lane_unload(lane_name);
 }
 
-bool AmsBackendAfc::supports_full_eject(int slot_index) const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    const std::string lane = slots_.name_of(slot_index);
-    return !lane.empty() && unit_supports_full_eject_locked(lane);
-}
-
-bool AmsBackendAfc::unit_supports_full_eject_locked(const std::string& lane_name) const {
-    return std::any_of(unit_infos_.begin(), unit_infos_.end(), [&](const AfcUnitInfo& ui) {
-        return ui.supports_full_eject &&
-               std::find(ui.lanes.begin(), ui.lanes.end(), lane_name) != ui.lanes.end();
-    });
-}
-
-std::string AmsBackendAfc::lane_unload_gcode(const std::string& lane, bool full) {
-    return "LANE_UNLOAD LANE=" + lane + (full ? " FULL=1" : "");
-}
-
-AmsError AmsBackendAfc::enqueue_lane_unload(const std::string& lane_name, bool full) {
+AmsError AmsBackendAfc::enqueue_lane_unload(const std::string& lane_name) {
     bool fire_now = false;
     {
         std::lock_guard<std::mutex> lock(eject_queue_mutex_);
         if (eject_in_flight_) {
             // Avoid enqueuing duplicate consecutive entries — UI repeat-tap.
-            const PendingEject entry{lane_name, full};
-            if (pending_eject_lanes_.empty() || !(pending_eject_lanes_.back() == entry)) {
-                pending_eject_lanes_.push_back(entry);
+            if (pending_eject_lanes_.empty() || pending_eject_lanes_.back() != lane_name) {
+                pending_eject_lanes_.push_back(lane_name);
             }
             spdlog::info("[AMS AFC] Queued LANE_UNLOAD lane={} (queue depth: {})", lane_name,
                          pending_eject_lanes_.size());
@@ -5998,21 +5972,21 @@ AmsError AmsBackendAfc::enqueue_lane_unload(const std::string& lane_name, bool f
         // LANE_UNLOADs: the queue is the operation cancel() and Abort reach.
         set_eject_queue_running(true);
         set_ejecting_lane(lane_name);
-        dispatch_lane_unload(lane_name, full);
+        dispatch_lane_unload(lane_name);
     }
     return AmsErrorHelper::success();
 }
 
-void AmsBackendAfc::dispatch_lane_unload(const std::string& lane_name, bool full) {
+void AmsBackendAfc::dispatch_lane_unload(const std::string& lane_name) {
     if (!api_) {
         spdlog::error("[AMS AFC] Cannot fire LANE_UNLOAD: api_ is null");
         on_lane_unload_done();
         return;
     }
-    spdlog::info("[AMS AFC] Ejecting lane {}{}", lane_name, full ? " out of its unit" : "");
+    spdlog::info("[AMS AFC] Ejecting lane {}", lane_name);
     auto tok = lifetime_.token();
     api_->execute_gcode(
-        lane_unload_gcode(lane_name, full),
+        "LANE_UNLOAD LANE=" + lane_name,
         [this, tok, lane_name]() {
             // L081 Mechanism C: on_lane_unload_done touches members under lock + redispatches.
             tok.defer("AmsBackendAfc::dispatch_lane_unload_done", [this, lane_name]() {
@@ -6043,7 +6017,7 @@ void AmsBackendAfc::dispatch_lane_unload(const std::string& lane_name, bool full
 }
 
 void AmsBackendAfc::on_lane_unload_done() {
-    PendingEject next;
+    std::string next_lane;
     bool queue_done = false;
     {
         std::lock_guard<std::mutex> lock(eject_queue_mutex_);
@@ -6051,7 +6025,7 @@ void AmsBackendAfc::on_lane_unload_done() {
             eject_in_flight_ = false;
             queue_done = true;
         } else {
-            next = std::move(pending_eject_lanes_.front());
+            next_lane = std::move(pending_eject_lanes_.front());
             pending_eject_lanes_.pop_front();
         }
     }
@@ -6060,8 +6034,8 @@ void AmsBackendAfc::on_lane_unload_done() {
         set_eject_queue_running(false);
         return;
     }
-    set_ejecting_lane(next.lane);
-    dispatch_lane_unload(next.lane, next.full);
+    set_ejecting_lane(next_lane);
+    dispatch_lane_unload(next_lane);
 }
 
 void AmsBackendAfc::set_ejecting_lane(const std::string& lane_name) {

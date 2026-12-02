@@ -597,7 +597,6 @@ translations:
   BLUETOOTH PRINTERS: BLUETOOTH PRINTERS
   BLUETOOTH SCANNERS: BLUETOOTH SCANNERS
   Back: Back
-  Back to staging. The unit keeps its grip.: Back to staging. The unit keeps its grip.
   'Backtrace: {} frames': 'Backtrace: {} frames'
   Backup Feeder: Backup Feeder
   Backup Gate: Backup Gate
@@ -1693,7 +1692,6 @@ translations:
   Eject Velocity: Eject Velocity
   Eject failed: Eject failed
   Eject needs [force_move] enabled in printer config: Eject needs [force_move] enabled in printer config
-  Eject {}: Eject {}
   Ejecting: Ejecting
   Electricity: Electricity
   Electricity is added only when both are set: Electricity is added only when both are set
@@ -2792,6 +2790,7 @@ translations:
   : "Lane {1}'s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor."
   'Lane: empty': 'Lane: empty'
   'Lane: filament': 'Lane: filament'
+  'Lane: unloading': 'Lane: unloading'
   Lanes: Lanes
   Language: Language
   Language & Time: Language & Time
@@ -3634,7 +3633,6 @@ translations:
   Oscillating... cycle %d/%d: Oscillating... cycle %d/%d
   Other: Other
   Other…: Other…
-  Out past the gears. You pull it out.: Out past the gears. You pull it out.
   Outcome: Outcome
   Output Device: Output Device
   Output Mode: Output Mode
@@ -3873,6 +3871,8 @@ translations:
   Pressure advance {} is written to the {} section.: Pressure advance {} is written to the {} section.
   Pressure on the bed: Pressure on the bed
   'Pressure:': 'Pressure:'
+  Press {}'s lever and pull the filament out.: Press {}'s lever and pull the filament out.
+  Press {}'s lever on {} and pull the filament out.: Press {}'s lever on {} and pull the filament out.
   Pressed: Pressed
   Pressure Adv.: Pressure Adv.
   Pressure Advance: Pressure Advance
@@ -4064,8 +4064,6 @@ translations:
   Pull: Pull
   Pull now: Pull now
   Pull the filament out of the toolhead by hand, then load again.: Pull the filament out of the toolhead by hand, then load again.
-  Pull {}'s filament out of the unit now.: Pull {}'s filament out of the unit now.
-  Pull {}'s filament out of {} now.: Pull {}'s filament out of {} now.
   Pulled: Pulled
   ? "Pulling the filament back from the toolhead never cleared the Box's buffer sensor: the filament was not cut through, its tip swelled, or it tangled."
   : "Pulling the filament back from the toolhead never cleared the Box's buffer sensor: the filament was not cut through, its tip swelled, or it tangled."
@@ -4229,10 +4227,12 @@ translations:
   Reminder Intervals: Reminder Intervals
   Reminder intervals: Reminder intervals
   Remove: Remove
+  Remove Filament: Remove Filament
   Remove HelixScreen's include lines from printer.cfg; a resume then uses the printer's default mesh profile: Remove HelixScreen's include lines from printer.cfg; a resume then uses the printer's default mesh profile
   Remove PIN: Remove PIN
   Remove Spoolman?: Remove Spoolman?
   Remove any loose part and clear the nozzle, then resume. For false alarms, raise the limit with NOZZLE_CONTROL WEIGHT=.: Remove any loose part and clear the nozzle, then resume. For false alarms, raise the limit with NOZZLE_CONTROL WEIGHT=.
+  Remove filament: Remove filament
   Remove or comment out '{2}' under [{1}] in the included file, then save again.: Remove or comment out '{2}' under [{1}] in the included file, then save again.
   Remove plugin from printer: Remove plugin from printer
   Remove the PEI Sheet: Remove the PEI Sheet
@@ -5370,6 +5370,7 @@ translations:
   The last print may still be on the bed. Remove it before the toolhead moves, then tap Cleared.: The last print may still be on the bed. Remove it before the toolhead moves, then tap Cleared.
   The latch opens and {} can drop. Hold it before you continue, then put it in its dock.: The latch opens and {} can drop. Hold it before you continue, then put it in its dock.
   The left RFID reader in this CFS unit may need service: The left RFID reader in this CFS unit may need service
+  The lever releases the feeder's grip on the strand.: The lever releases the feeder's grip on the strand.
   The linked spool says {}.: The linked spool says {}.
   ? 'The load cell read {1} g on the bed: the nozzle hit the print or a part came loose. During a print the firmware stops the printer.'
   : 'The load cell read {1} g on the bed: the nozzle hit the print or a part came loose. During a print the firmware stops the printer.'
@@ -5587,7 +5588,6 @@ translations:
   The toolheads' docked and picked-up states do not add up.: The toolheads' docked and picked-up states do not add up.
   The top cover has been disconnected. To ensure print quality, reconnect the top cover before continuing.: The top cover has been disconnected. To ensure print quality, reconnect the top cover before continuing.
   The tower stopped with an error. Nothing was changed.: The tower stopped with an error. Nothing was changed.
-  The unit has backed it past its gears. Pull the strand straight out of the lane's inlet.: The unit has backed it past its gears. Pull the strand straight out of the lane's inlet.
   The unit is already running another operation. Wait for it to finish, or reset the CFS if it stays stuck: The unit is already running another operation. Wait for it to finish, or reset the CFS if it stays stuck
   The unit reported a fault with no further detail. Restart the printer if it repeats: The unit reported a fault with no further detail. Restart the printer if it repeats
   The unit whose drawing to set: The unit whose drawing to set
@@ -6186,6 +6186,8 @@ translations:
   Wait for the running INDX operation to finish: Wait for the running INDX operation to finish
   Wait until the print finishes: Wait until the print finishes
   Waiting for Moonraker...: Waiting for Moonraker...
+  Wait while {} unloads {}.: Wait while {} unloads {}.
+  Wait while {} unloads.: Wait while {} unloads.
   'Waiting for %s to finish. One heater at a time.': 'Waiting for %s to finish. One heater at a time.'
   Waiting for another box to finish.: Waiting for another box to finish.
   Waiting for bed temperature...: Waiting for bed temperature...
@@ -6789,6 +6791,8 @@ translations:
   '{} slots': '{} slots'
   '{} spool cleared': '{} spool cleared'
   '{} started': '{} started'
+  '{} stays in the unit until you remove it.': '{} stays in the unit until you remove it.'
+  '{} stays in {} until you remove it.': '{} stays in {} until you remove it.'
   '{} steps due · about {} min': '{} steps due · about {} min'
   '{} steps in {} min · review, then save once': '{} steps in {} min · review, then save once'
   '{} steps in {} min · saved': '{} steps in {} min · saved'

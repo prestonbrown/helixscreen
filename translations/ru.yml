@@ -646,7 +646,6 @@ translations:
   BLUETOOTH PRINTERS: BLUETOOTH-ПРИНТЕРЫ
   BLUETOOTH SCANNERS: BLUETOOTH-СКАНЕРЫ
   Back: Назад
-  Back to staging. The unit keeps its grip.: 'Назад в позицию ожидания. Узел продолжает его держать.'
   'Backtrace: {} frames':
     one: 'Трассировка: {} кадр'
     few: 'Трассировка: {} кадра'
@@ -1760,7 +1759,6 @@ translations:
   Eject Velocity: Скорость извлечения
   Eject failed: Ошибка извлечения
   Eject needs [force_move] enabled in printer config: Для извлечения нужно включить [force_move] в конфигурации принтера
-  Eject {}: 'Извлечь {}'
   Ejecting: Извлечение
   Electricity: "Электричество"
   Electricity is added only when both are set: "Электричество учитывается, только если заданы оба значения"
@@ -2871,6 +2869,7 @@ translations:
   : 'Датчик канала {1} потерял филамент при подаче: катушка пуста, филамент оборвался или не прошёл дальше датчика.'
   'Lane: empty': 'Канал: пусто'
   'Lane: filament': 'Канал: филамент'
+  'Lane: unloading': 'Канал: выгрузка'
   Lanes: Каналы
   Language: Язык
   Language & Time: Язык и время
@@ -3724,7 +3723,6 @@ translations:
   Oscillating... cycle %d/%d: Осцилляция... цикл %d/%d
   Other: Другое
   Other…: 'Другое…'
-  Out past the gears. You pull it out.: 'За шестерни. Вы вытягиваете его руками.'
   Outcome: Результат
   Output Device: Устройство вывода
   Output Mode: Режим вывода
@@ -3972,6 +3970,8 @@ translations:
   Pressure advance {} is written to the {} section.: "Pressure advance {} записывается в раздел {}."
   Pressure on the bed: Давление на стол
   'Pressure:': 'Давление:'
+  Press {}'s lever and pull the filament out.: 'Нажмите рычаг канала {} и вытяните филамент.'
+  Press {}'s lever on {} and pull the filament out.: 'Нажмите рычаг канала {} на {} и вытяните филамент.'
   Pressed: Нажата
   Pressure Adv.: 'Pressure Adv.'
   Pressure Advance: 'Pressure Advance'
@@ -4169,8 +4169,6 @@ translations:
   Pull: "Вытянуть"
   Pull now: "Тяните сейчас"
   Pull the filament out of the toolhead by hand, then load again.: Вручную вытяните филамент из печатающей головки, затем загрузите снова.
-  Pull {}'s filament out of the unit now.: 'Вытяните филамент канала {} из узла сейчас.'
-  Pull {}'s filament out of {} now.: 'Вытяните филамент канала {} из {} сейчас.'
   Pulled: "Вытянуто"
   ? "Pulling the filament back from the toolhead never cleared the Box's buffer sensor: the filament was not cut through, its tip swelled, or it tangled."
   : 'Обратная протяжка филамента из печатающей головки так и не освободила датчик буфера Бокса: филамент не обрезан до конца, его кончик разбух или он запутался.'
@@ -4334,10 +4332,12 @@ translations:
   Reminder Intervals: "Интервалы напоминаний"
   Reminder intervals: "Интервалы напоминаний"
   Remove: Удалить
+  Remove Filament: 'Извлечь филамент'
   Remove HelixScreen's include lines from printer.cfg; a resume then uses the printer's default mesh profile: Удаляет строки include HelixScreen из printer.cfg; при возобновлении будет использоваться стандартный профиль сетки принтера
   Remove PIN: Удалить PIN
   Remove Spoolman?: Удалить Spoolman?
   Remove any loose part and clear the nozzle, then resume. For false alarms, raise the limit with NOZZLE_CONTROL WEIGHT=.: Уберите отвалившуюся деталь и очистите сопло, затем продолжите. При ложных срабатываниях увеличьте предел командой NOZZLE_CONTROL WEIGHT=.
+  Remove filament: 'Извлечь филамент'
   Remove or comment out '{2}' under [{1}] in the included file, then save again.: Удалите или закомментируйте '{2}' в секции [{1}] во включённом файле, затем сохраните снова.
   Remove plugin from printer: Удалить плагин с принтера
   Remove the PEI Sheet: Снимите лист PEI
@@ -5492,6 +5492,7 @@ translations:
   The last print may still be on the bed. Remove it before the toolhead moves, then tap Cleared.: "Последняя печать, возможно, ещё на столе. Снимите её до того, как головка начнёт двигаться, затем нажмите «Очищено»."
   The latch opens and {} can drop. Hold it before you continue, then put it in its dock.: Защелка откроется, и {} может упасть. Придержите его, прежде чем продолжить, затем поставьте в док.
   The left RFID reader in this CFS unit may need service: Левому RFID-считывателю этого блока CFS может требоваться обслуживание
+  The lever releases the feeder's grip on the strand.: 'Рычаг освобождает филамент из подающего механизма.'
   'The linked spool says {}.': 'Привязанная катушка указывает: {}.'
   ? 'The load cell read {1} g on the bed: the nozzle hit the print or a part came loose. During a print the firmware stops the printer.'
   : 'Тензодатчик показал {1} г на столе: сопло ударилось о модель или деталь отвалилась. Во время печати прошивка останавливает принтер.'
@@ -5712,7 +5713,6 @@ translations:
   The toolheads' docked and picked-up states do not add up.: 'Состояния «в доке» и «на каретке» печатающих головок не сходятся.'
   The top cover has been disconnected. To ensure print quality, reconnect the top cover before continuing.: 'Верхняя крышка отключена. Для качества печати подключите её, прежде чем продолжить.'
   The tower stopped with an error. Nothing was changed.: "Башня остановилась с ошибкой. Ничего не изменено."
-  The unit has backed it past its gears. Pull the strand straight out of the lane's inlet.: 'Узел отвёл его за свои шестерни. Вытяните филамент прямо из входа канала.'
   The unit is already running another operation. Wait for it to finish, or reset the CFS if it stays stuck: Блок уже выполняет другую операцию. Дождитесь её завершения или сбросьте CFS, если он завис
   The unit reported a fault with no further detail. Restart the printer if it repeats: Блок сообщил о неисправности без подробностей. Если повторится, перезапустите принтер
   The unit whose drawing to set: 'Узел, для которого выбирается рисунок'
@@ -6308,6 +6308,8 @@ translations:
   Wait for the running INDX operation to finish: Дождитесь завершения текущей операции INDX
   Wait until the print finishes: Дождитесь завершения печати
   Waiting for Moonraker...: Ожидание Moonraker...
+  Wait while {} unloads {}.: 'Подождите, пока {} выгрузит {}.'
+  Wait while {} unloads.: 'Подождите, пока {} выгружается.'
   Waiting for %s to finish. One heater at a time.: Ожидание завершения %s. Только один нагреватель одновременно.
   Waiting for another box to finish.: Ожидание завершения другой коробки.
   Waiting for bed temperature...: Ожидание температуры стола...
@@ -6953,6 +6955,8 @@ translations:
   '{} spool cleared': '{}: катушка удалена'
   '{} started': '{} запущено'
   '{} steps in {} min · review, then save once': 'Шагов: {} за {} мин · проверьте и сохраните один раз'
+  '{} stays in the unit until you remove it.': '{} остаётся в узле, пока вы его не извлечёте.'
+  '{} stays in {} until you remove it.': '{} остаётся в {}, пока вы его не извлечёте.'
   '{} steps due · about {} min': 'Шагов к выполнению: {} · около {} мин'
   '{} steps in {} min · saved': 'Шагов: {} за {} мин · сохранено'
   '{} steps never run · about {} min': 'Не выполнялось шагов: {} · около {} мин'

@@ -923,8 +923,6 @@ nlohmann::json MoonrakerClientMock::Impl::afc_rig_status_json() const {
                                       {"buffers", unit.has_buffer
                                                       ? nlohmann::json::array({unit.name})
                                                       : nlohmann::json::array()}};
-        // AFC_unit.py get_status: True on afcACE, False on every other unit.
-        unit_object["supports_full_eject"] = ace_type(unit.type);
         if (unit.type == "ACE" || unit.type == "ACE2") {
             // AFC_ACE.py get_status: the ACE's own state, dryer, climate and slots, as the
             // ACE 2 capture (tests/fixtures/afc_u1_virtual_tools.json) publishes them.
@@ -1403,20 +1401,10 @@ MoonrakerClientMock::Impl::gcode_afc_rig(const std::string& gcode) {
         return 0;
     }
     if (cmd == "LANE_UNLOAD") {
-        // The lane's drive winds the filament back off it over seconds; it reads empty after,
-        // which for FULL=1 stands for the user pulling the freed strand out.
+        // The lane's drive winds the filament back off it over seconds; it reads empty after.
         const int lane = lane_param();
         if (lane < 0) {
             return reject("AFC: " + gcode + " names no lane");
-        }
-        if (param(gcode, "FULL") == "1") {
-            std::lock_guard<std::mutex> lock(afc_mutex_);
-            const int unit = afc_lanes_[static_cast<size_t>(lane)].unit;
-            // AFC.py LANE_UNLOAD: a unit without supports_full_eject warns and moves nothing.
-            if (!ace_type(afc_units_[static_cast<size_t>(unit)].type)) {
-                spdlog::warn("[MockAFC] {} refused: unit does not support FULL=1", gcode);
-                return 0;
-            }
         }
         afc_lane_replay("eject", lane);
         return 0;

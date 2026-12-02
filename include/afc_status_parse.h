@@ -347,10 +347,6 @@ struct UnitObjectDelta {
     /// A CFS unit's `cfs.lanes.<lane>.tag`, by lane name: the decoded tag, or
     /// nullopt for a lane whose last read found none (AFC_CFS.py, AFC DEV).
     std::optional<std::map<std::string, std::optional<ams::TagReading>>> cfs_lane_tags;
-    /// `supports_full_eject`: the unit takes `LANE_UNLOAD LANE=<lane> FULL=1`, which unwinds
-    /// the strand past its drive gears so it can be pulled out by hand. Absent on AFC builds
-    /// without the option, which refuse FULL=1.
-    std::optional<bool> supports_full_eject;
 };
 
 [[nodiscard]] UnitObjectDelta parse_unit_object(const nlohmann::json& data);
