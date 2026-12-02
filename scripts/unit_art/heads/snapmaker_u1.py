@@ -9,7 +9,10 @@ same head.
 """
 import math
 
-from ..head import Drawing, HeadDef, lofted_cover, rounded, wordmark
+import dataclasses
+
+from .. import kit
+from ..head import Drawing, HeadDef, circle, lofted_cover, rounded, wordmark
 
 WHITE, TRIM, BODY, DECK, HOLE, ORANGE = "#ececea", "#cfcfcc", "#2b2c30", "#1d1e21", "#0f1012", "#e0772c"
 FAN_CORE, FAN_BLADES, FAN_HUB = "#e7b622", "#a88213", "#d4a21c"  # the fan is yellow
@@ -23,7 +26,7 @@ CORNER_BEVEL = 0.06  # the front turns into the side walls over a tight round
 # Measured on the front view (547c744d) against the shroud's width: the fan's opening is centred
 # a little under half way up, the logo over it about three quarters of the way up.
 FAN_Z, SEAM_Z = 0.47, 0.14
-OPENING_R, FAN_R, FAN_INSET = 0.19, 0.11, 0.08  # the round opening, and the fan set back in it
+OPENING_R, FAN_R, FAN_INSET = 0.19, 0.15, 0.1  # the round opening, and the fan set deep behind it
 LOGO_Z, LOGO_LETTER_W, LOGO_LETTER_H, LOGO_GAP = 0.72, 0.034, 0.05, 0.01
 COLLAR = (0.04, 0.8)
 CLIP = (-0.1, 0.92)
@@ -71,20 +74,57 @@ def _deck(d):
     d.tube(COLLAR[0], COLLAR[1], TOP, ENTRY[2], 0.06, "#26272b")
 
 
-def _fan(d):
-    """The fan set deep in a round opening in the shroud, centred on the front. The opening shows
-    its shaded inner wall; the fan, FAN_INSET behind the face, is drawn in its own plane, so it
-    stands shifted toward the far side of the opening as the camera sees it. It is small enough
-    to stay inside the opening's edge at that depth."""
-    d.disc(0.0, FAN_Z, OPENING_R, -0.002, "#c6c7c2", amb=0.95, dif=0.1, spec=0.0)
+def _inside(p, a, b):
+    return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) >= 0
+
+
+def _clip(poly, window):
+    """poly cut to the convex window, both screen points (Sutherland-Hodgman); window's corners run
+    so that its inside is on the left of each edge."""
+    out = list(poly)
+    for a, b in zip(window, window[1:] + window[:1]):
+        src, out = out, []
+        for p, q in zip(src, src[1:] + src[:1]):
+            pi, qi = _inside(p, a, b), _inside(q, a, b)
+            if pi != qi:
+                dx, dy, ex, ey = q[0] - p[0], q[1] - p[1], b[0] - a[0], b[1] - a[1]
+                t = ((a[0] - p[0]) * ey - (a[1] - p[1]) * ex) / (dx * ey - dy * ex)
+                out.append((p[0] + t * dx, p[1] + t * dy))
+            if qi:
+                out.append(q)
+        if not out:
+            break
+    return out
+
+
+def _fan_parts(d):
     y = FAN_INSET
     d.disc(0.0, FAN_Z, FAN_R + 0.025, y, HOLE, amb=0.9, dif=0.2, spec=0.0)
     d.disc(0.0, FAN_Z, FAN_R, y - 0.001, FAN_CORE)
     if d.detail:
         for i in range(20):
             t = 2 * math.pi * i / 20
-            d.scene.line([(FAN_R * k * math.cos(t), y - 0.002, FAN_Z + FAN_R * k * math.sin(t)) for k in (0.72, 0.98)], FAN_BLADES, 0.005)
+            pts = [(FAN_R * k * math.cos(t), FAN_R * k * math.sin(t)) for k in (0.72, 0.72, 0.98, 0.98)]
+            w = [(0.0, -0.004), (0.0, 0.004), (0.0, 0.004), (0.0, -0.004)]
+            blade = [(px - math.sin(t) * dw, y - 0.002, FAN_Z + pz + math.cos(t) * dw) for (px, pz), (_, dw) in zip(pts, w)]
+            d.scene.poly(blade, FAN_BLADES)
         d.disc(0.0, FAN_Z, 0.02, y - 0.002, FAN_HUB, sides=12)
+
+
+def _fan(d):
+    """The fan set deep in a round opening in the shroud, centred on the front. The opening shows
+    its shaded inner wall; the fan stands FAN_INSET behind the face, so the camera sees it shifted
+    toward the opening's far rim, which hides the part of the fan behind it."""
+    d.disc(0.0, FAN_Z, OPENING_R, -0.002, "#c6c7c2", amb=0.95, dif=0.1, spec=0.0)
+    window = [d.camera.project((x, -0.002, z)) for x, z in circle(0.0, FAN_Z, OPENING_R, 48)]
+    if not _inside(window[2], window[0], window[1]):
+        window.reverse()
+    inset = kit.Scene(d.camera)
+    _fan_parts(Drawing(inset, "full" if d.detail else "thumb"))
+    for item in inset.items:
+        pts = _clip(item.points, window)
+        if len(pts) >= 3:
+            d.scene.items.append(dataclasses.replace(item, points=pts, layer=d.scene.layer))
 
 
 def draw_head(d):
