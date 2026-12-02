@@ -384,6 +384,19 @@ void HeightfieldRenderer::clear() {
 
 namespace {
 
+/// Columns a 2x upscale works through at a time, its scratch on the stack.
+constexpr int32_t kUpscaleChunk = 64;
+
+/// A 2x upscale's output pixel from column sums (x4) of its own column and the neighbour on
+/// its side: 3/4 own, 1/4 side, rounded.
+Rgb lean_rgb(const uint16_t* own, const uint16_t* side) {
+    return {static_cast<uint8_t>((3u * own[0] + side[0] + 8u) >> 4),
+            static_cast<uint8_t>((3u * own[1] + side[1] + 8u) >> 4),
+            static_cast<uint8_t>((3u * own[2] + side[2] + 8u) >> 4)};
+}
+
+static_assert(sizeof(Rgb) == 3, "a 2x upscale reads a frame row as packed bytes");
+
 /// upscale_frame()'s rows and columns in output format `F`; the box is already clipped.
 template <PixelFormat F>
 void upscale_rows(const std::vector<Rgb>& frame, int32_t w, int32_t scale, int32_t y_from,
@@ -414,54 +427,61 @@ void upscale_rows(const std::vector<Rgb>& frame, int32_t w, int32_t scale, int32
             continue;
         }
         // Bilinear at weights 3/4 and 1/4: each output pixel leans to the neighbour on its
-        // own side, rows clamped to the band being written. Blue and red ride in 16-bit lanes
-        // of one 32-bit word and green in another, so each sum is two adds for all three: the
-        // largest lane, (3 * 1020 + 1020 + 8), stays under 2^16, and 32-bit words keep the
-        // arithmetic native on 32-bit cores.
+        // own side, rows clamped to the band being written. Done a chunk of columns at a time
+        // in two passes over plain arrays, which compilers vectorize: a column sum per byte
+        // (3/4 own row, 1/4 neighbour, x4), then each output pair leaning 1/4 toward the
+        // column on its side, rounded back to 0-255. Columns past the frame's edges repeat
+        // the edge column.
         const int32_t sy2 = std::clamp((oy & 1) == 0 ? sy - 1 : sy + 1, y_from, y_to - 1);
-        const Rgb* b = &frame[static_cast<size_t>(sy2) * w];
-        struct Lanes {
-            uint32_t rb; ///< blue in bits 0-15, red in bits 16-31
-            uint32_t g;
-        };
-        const auto lanes = [](Rgb c) {
-            return Lanes{static_cast<uint32_t>(c.b) | static_cast<uint32_t>(c.r) << 16, c.g};
-        };
-        // A column sum: 3/4 own row, 1/4 neighbour, x4.
-        const auto vert = [a, b, &lanes](int32_t sx) {
-            const Lanes p = lanes(a[sx]);
-            const Lanes q = lanes(b[sx]);
-            return Lanes{3 * p.rb + q.rb, 3 * p.g + q.g};
-        };
-        // Leaning 1/4 toward the neighbour column, rounded: each lane back to 0-255.
-        const auto lean = [](Lanes own, Lanes side) {
-            constexpr uint32_t ROUND = 8 | 8u << 16;
-            return Lanes{(3 * own.rb + side.rb + ROUND) >> 4 & 0x00FF00FFu,
-                         (3 * own.g + side.g + 8) >> 4 & 0xFFu};
-        };
-        const auto emit = [&](int32_t ox, Lanes v) {
+        const auto* pa = reinterpret_cast<const uint8_t*>(a);
+        const auto* pb = reinterpret_cast<const uint8_t*>(&frame[static_cast<size_t>(sy2) * w]);
+        for (int32_t c0 = x_from; c0 < x_to; c0 += kUpscaleChunk) {
+            const int32_t c1 = std::min(x_to, c0 + kUpscaleChunk);
+            // vsum[3 * (i + 1) + ch] holds column c0 + i, for i from -1 to c1 - c0.
+            uint16_t vsum[(kUpscaleChunk + 2) * 3];
+            const int32_t lo = std::max(0, c0 - 1);
+            const int32_t hi = std::min(w - 1, c1);
+            uint16_t* vbase = vsum + 3 * (lo - (c0 - 1));
+            const int32_t n = 3 * (hi - lo + 1);
+            const uint8_t* ra = pa + static_cast<size_t>(lo) * 3;
+            const uint8_t* rb = pb + static_cast<size_t>(lo) * 3;
+            for (int32_t j = 0; j < n; j++) {
+                vbase[j] = static_cast<uint16_t>(3 * ra[j] + rb[j]);
+            }
+            if (lo > c0 - 1) {
+                std::memcpy(vsum, vsum + 3, 3 * sizeof(uint16_t));
+            }
+            const int32_t last = c1 - c0 + 1;
+            if (hi < c1) {
+                std::memcpy(vsum + 3 * last, vsum + 3 * (last - 1), 3 * sizeof(uint16_t));
+            }
+            // Output pairs that land wholly inside the canvas; an odd canvas's last column
+            // takes only its left pixel.
+            const int32_t pairs = std::clamp((cols - 2 * c0) / 2, 0, c1 - c0);
             if constexpr (F == PixelFormat::XRGB8888) {
-                const uint32_t word = 0xFF000000u | v.rb | v.g << 8;
-                std::memcpy(row + static_cast<size_t>(ox) * 4, &word, sizeof(word));
+                auto* out = reinterpret_cast<uint32_t*>(row) + static_cast<size_t>(c0) * 2;
+                for (int32_t i = 0; i < pairs; i++) {
+                    const uint16_t* v = vsum + 3 * (i + 1);
+                    const uint32_t r3 = 3u * v[0] + 8u;
+                    const uint32_t g3 = 3u * v[1] + 8u;
+                    const uint32_t b3 = 3u * v[2] + 8u;
+                    out[2 * i] = 0xFF000000u | ((r3 + v[-3]) >> 4) << 16 |
+                                 ((g3 + v[-2]) >> 4) << 8 | (b3 + v[-1]) >> 4;
+                    out[2 * i + 1] = 0xFF000000u | ((r3 + v[3]) >> 4) << 16 |
+                                     ((g3 + v[4]) >> 4) << 8 | (b3 + v[5]) >> 4;
+                }
             } else {
-                put(row, ox, oy,
-                    {static_cast<uint8_t>(v.rb >> 16), static_cast<uint8_t>(v.g),
-                     static_cast<uint8_t>(v.rb & 0xFF)});
+                for (int32_t i = 0; i < pairs; i++) {
+                    const uint16_t* v = vsum + 3 * (i + 1);
+                    const int32_t ox = 2 * (c0 + i);
+                    put(row, ox, oy, lean_rgb(v, v - 3));
+                    put(row, ox + 1, oy, lean_rgb(v, v + 3));
+                }
             }
-        };
-        Lanes prev = vert(std::max(0, x_from - 1));
-        Lanes cur = vert(x_from);
-        for (int32_t sx = x_from; sx < x_to; sx++) {
-            const Lanes next = sx + 1 < w ? vert(sx + 1) : cur;
-            const int32_t ox = sx * 2;
-            if (ox < cols) {
-                emit(ox, lean(cur, prev));
+            if (pairs < c1 - c0 && 2 * (c0 + pairs) < cols) {
+                const uint16_t* v = vsum + 3 * (pairs + 1);
+                put(row, 2 * (c0 + pairs), oy, lean_rgb(v, v - 3));
             }
-            if (ox + 1 < cols) {
-                emit(ox + 1, lean(cur, next));
-            }
-            prev = cur;
-            cur = next;
         }
     }
 }
