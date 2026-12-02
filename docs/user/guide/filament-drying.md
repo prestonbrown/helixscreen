@@ -86,6 +86,8 @@ Three things about the fields are worth knowing:
 - **The temperature range is that box's range**, and it is printed in the field's own label - "Temp °C (35-65)". The keypad won't accept anything outside it. A preset whose usual temperature sits above the ceiling is shown and sent clamped, so a 70 °C preset on a 65 °C box reads 65 °C, and 65 °C is what runs.
 - **Your last values come back.** HelixScreen remembers the temperature and duration you last started a dry with, per printer, and fills them in the next time you open a box.
 
+**Target RH (Happy Hare 4).** A Happy Hare 4 unit with a heater adds a **Target RH** field beside the temperature and time: the relative humidity Happy Hare aims to dry the box down to, sent with the cycle when you tap **Start Drying**. Tap it to type a percentage on the keypad, up to 99%. Left empty, it sends no target of its own, and the field shows in gray the default your Happy Hare configuration sets (`heater_default_dry_humidity`), so you can see what the unit will use. Entering 0 empties it again. Other dryers have no humidity target, and the field is not shown.
+
 Left alone, HelixScreen picks the preset that suits the filament in that box - the most conservative one, meaning the lowest drying temperature among the materials loaded there, so a mixed box isn't dried at the temperature its most tolerant spool would take. Type a value yourself and that stops for the rest of the visit; pick a preset by hand and it starts again.
 
 ## Choosing Lanes to Dry (Happy Hare 4)

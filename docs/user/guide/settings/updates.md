@@ -44,7 +44,7 @@ If the newest release on your channel has no build for your printer, the row say
 
 If your printer can't reach the release server but can reach GitHub, HelixScreen finds the update on GitHub instead and checks it against the same signature, so it installs as usual. A few older releases were published without that signature on GitHub; for one of those the row reads "Couldn't reach the release server, so v1.2.0 can't be verified or installed here." and no install is offered. Check that the printer can open `https://releases.helixscreen.org`; some networks and regions block or throttle it.
 
-A download that fails partway from the release server is tried again from GitHub, and it has to pass the same checks before it installs. On the **Dev** channel, when the release server can't be reached, HelixScreen offers GitHub's newest prerelease instead.
+A download that fails partway from the release server is tried again from GitHub, and it has to pass the same checks before it installs. Current Dev builds, newer than 1.2.0-alpha.5, also check GitHub on the **Dev** channel: when the release server can't be reached, HelixScreen offers GitHub's newest prerelease instead, and installs it only if it passes the same signature check. 1.2.0-alpha.5 and earlier Dev builds look only at the release server.
 
 
 If there's a new version, a dialog walks you through installing it:

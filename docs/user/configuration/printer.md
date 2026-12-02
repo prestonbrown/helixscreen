@@ -142,7 +142,7 @@ The `standard_macros` section is **per screen**. It chooses what the four quick-
 | `quick_button_1` | `"clean_nozzle"` | What button 1 does. |
 | `quick_button_2` | `"bed_level"` | What button 2 does. |
 | `quick_button_3`, `quick_button_4` | `""` | Buttons 3 and 4, empty by default. |
-| `nozzle_offset_cal` | `""` | The macro the **Nozzle Offset** button on the Controls panel runs, on printers with more than one tool. Empty hides the button. There is no detection. **Settings > Printing > Nozzle offset calibration**. |
+| `nozzle_offset_cal` | `""` | The macro the **Nozzle Offset** button on the Controls panel runs. The screen offers this setting only on printers with more than one tool. Empty hides the button. There is no detection. **Settings > Printing > Nozzle offset calibration**. |
 | `load_filament`, `unload_filament`, `purge`, `pause`, `resume`, `cancel`, `bed_mesh`, `bed_level`, `screws_tilt`, `clean_nozzle`, `heat_soak`, `park_toolhead` | `""` | The macro run for each standard action. Empty means detect it from your Klipper config. A macro name pins that action to your macro. |
 
 A quick button takes any of the standard action names above, `"builtin:light"` (turns the button into a light switch, hidden while no light can be controlled), or `""` (hides the button). A key that is **absent** is different from `""`: while a light is controllable and no button is set to `"builtin:light"`, the first button whose key is absent and that would otherwise be empty becomes the light switch. A button set to `""` is never filled that way.

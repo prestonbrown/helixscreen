@@ -222,7 +222,7 @@ Edit the slot when you switch filament.
 
 ## Bondtech INDX
 
-Bondtech INDX is a tool changer with one **Smart Head** on the gantry and up to 12 **passive tools** parked in a dock. A passive tool is a nozzle and a filament path with nothing else on it: the Smart Head carries the only extruder and the only heater. Each tool holds its own filament from its own spool, so no purge is needed between tools.
+Bondtech INDX is a tool changer with one **Smart Head** on the gantry and its **passive tools** parked in a dock. A passive tool is a nozzle and a filament path with nothing else on it: the Smart Head carries the only extruder and the only heater. Each tool holds its own filament from its own spool, so no purge is needed between tools.
 
 HelixScreen shows it as a tool changer with one slot per tool. Because every tool prints through the same heater, only the tool on the head shows a temperature; the docked tools show their material only. The nozzle reads **Nozzle 3** while the third tool is mounted, and plain **Nozzle** with the head empty. HelixScreen shows up to 12 tools, the most that stay readable on the smallest screens, even when the Suite counts more.
 
@@ -267,7 +267,7 @@ Tap the **gear** in the Filament panel's header to open [Multi-Filament System M
 Good to know:
 
 - **The calibrations are plain buttons on the Suite.** HelixScreen sends INDX's own command, and INDX's dialogs ask and run the rest. A calibration may fetch a tool or drive to the purge lane, so read INDX's prompt before you confirm.
-- **Calibrations, the tool cycle and Run INDX setup are refused while a print is running or paused.** **Save a support bundle** is refused while a print holds the printer; **Report INDX status** is never refused.
-- **Calibrate heater needs the nozzle heater off**, and both calibrations need a mounted tool with a hotend.
+- **Calibrations, the tool cycle and Run INDX setup are refused while a print is running or paused.** **Save a support bundle** is refused while a print holds the printer. **Report INDX status** works during a print too.
+- **With INDX Macros, Calibrate heater needs the nozzle heater off**, and both calibrations need a mounted tool with a hotend. On the Suite, INDX's own step fetches the tool and settles the heater.
 - **Tool offsets are measured by INDX.** HelixScreen only shows them; a value INDX has not reported shows as a dash.
 - Only one device action runs at a time. The others gray out until it ends.

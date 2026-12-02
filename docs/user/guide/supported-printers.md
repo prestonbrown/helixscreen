@@ -224,7 +224,7 @@ These filament systems are not tied to one printer model. HelixScreen detects th
 - **OpenAMS** on its own (klipper_openams without AFC, with its UI API installed)
 - **klipper-toolchanger** (multi-toolhead machines)
 - **MedusaHC** (hotend changer, often on a Duender), detected from its controller and dock sensors, with or without klipper-toolchanger
-- **Bondtech INDX** (one Smart Head with up to 12 passive tools in a dock), with either the INDX Suite or INDX Macros: see [Bondtech INDX](filament-tool-changers.md#bondtech-indx)
+- **Bondtech INDX** (one Smart Head with passive tools in a dock; HelixScreen shows up to 12), with either the INDX Suite or INDX Macros: see [Bondtech INDX](filament-tool-changers.md#bondtech-indx)
 - **Anycubic ACE Pro** through the ValgACE, BunnyACE, DuckACE or ACEPRO driver
 
 Details on each are in [Filament Management](filament.md#ams--multi-material-systems).
