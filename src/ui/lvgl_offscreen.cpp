@@ -5,9 +5,11 @@
 
 // The C++ header declares helix_lvgl_thread_check with C linkage; included
 // first, it gives the plain C declaration in the LVGL header that linkage too,
-// so this file calls the same symbol the LVGL entry points do.
-#include "lvgl/src/misc/lv_helix_thread_check.h"
+// so this file calls the same symbol the LVGL entry points do. The order matters.
+// clang-format off
 #include "system/lvgl_thread_check.h"
+#include "lvgl/src/misc/lv_helix_thread_check.h"
+// clang-format on
 
 namespace helix::ui {
 
