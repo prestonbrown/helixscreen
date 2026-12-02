@@ -135,7 +135,7 @@ sizes are ours):
 enum class TipFormStage : int { Setup = 0, Confirm, Loading, Forming, Ejecting, Judge,
                                 Result, Saving, Saved, Failed };
 enum class TipFormRefusal : int { Ok = 0, JobHoldsMachine, NotReady, NoTipForming,
-                                  CutterInUse, OtherLaneLoaded, LaneEmpty, SystemBusy };
+                                  CutterInUse, LaneEmpty, SystemBusy };
 TipFormRefusal tip_form_refusal(PrintState lifecycle, bool klippy_ready, bool tunable,
                                 bool cutter_on, int loaded_slot, int chosen_slot,
                                 bool lane_has_filament, bool system_busy);
@@ -250,8 +250,9 @@ and four tip pictures in `assets/images/tip/` shown in a `pa_reference`-shaped c
   Save is refused during a print.
 - **Heat.** AFC heats for the load; the runner turns the nozzle off at the end only if
   it was off when the tune started and nobody retargeted it.
-- **Refused setups.** A cutter (`tool_cut`) on, a custom `form_tip_cmd`, another lane in
-  the toolhead, an empty lane, the filament system busy.
+- **Refused setups.** A cutter (`tool_cut`) on, a custom `form_tip_cmd`, an empty lane,
+  the filament system busy. Another lane in the toolhead is unloaded first, after the
+  confirm, with the tip values it has now.
 
 ## Tests (tags `[tip_forming]`, `[tip_forming_flow]`, `[tip_forming_runner]`)
 
@@ -277,7 +278,7 @@ TZ V6 2.0 geometry `{21, 24.5, 19}` throughout; PLA print 220, floor 180.
 | `set_command` V0 values | `SET_TIP_FORMING RAMMING_VOLUME=0 TOOLCHANGE_TEMP=190 UNLOADING_SPEED_START=80 UNLOADING_SPEED=40 COOLING_TUBE_POSITION=27 COOLING_TUBE_LENGTH=12 ... COOLING_MOVES=8 USE_SKINNYDIP=false ...` (all 15, `{:g}`) |
 | `config_lines` V0 vs AFC.cfg defaults (start 40, unloading 15) | exactly toolchange_temp, unloading_speed_start, unloading_speed, cooling_tube_position, cooling_tube_length, cooling_moves |
 | `values_from_settings` `{"cooling_moves": 8}` | moves 8, the rest defaults |
-| refusal order | Printing beats NotReady; Paused -> JobHoldsMachine; tool_cut -> CutterInUse; loaded slot 2, chosen 0 -> OtherLaneLoaded |
+| refusal order | Printing beats NotReady; Paused -> JobHoldsMachine; tool_cut -> CutterInUse |
 | flow: one pass | confirmed -> {apply first, form_tip on (when off), load 0}; op ok -> Forming {unload 0}; ok -> Ejecting {eject 0}; ok -> Judge |
 | flow: lane already loaded | confirmed skips the load |
 | flow: op fails mid-Forming | Failed, error kept, exit_actions restores values |
@@ -289,13 +290,16 @@ TZ V6 2.0 geometry `{21, 24.5, 19}` throughout; PLA print 220, floor 180.
 | runner: save | AFC.cfg text holds `cooling_moves: 8` in `[AFC_form_tip]`, comments kept |
 | catalog | `tip_forming` applies only with `has_tip_forming_tuning` |
 
-## Open product questions for Preston
+## Decisions (Preston, 2026-12-02)
 
-1. Long hair: the table turns on skinny dip first, since `toolchange_temp` cannot reach the separation pull and a faster pull skipped steps on the V0. Is skinny dip the first answer you want, or a faster `unloading_speed_start` with a cap?
-2. One confirm per pass listing heat, load, form, unload and eject, or a confirm before each move?
-3. Does the eject bring the strand far enough out to see on every unit (Box Turtle to the inlet, ACE?), or does the Judge step tell the user to pull it out by hand, and should it tell them to cut the formed end off before the next pass?
-4. Another lane in the toolhead at the start: refuse, or offer to unload it first (with the tip values it has now)?
-5. `[AFC_form_tip]` is one setting for every material. Save to AFC.cfg only, or also keep per-material sets in HelixScreen and apply them with `SET_TIP_FORMING` at each load?
-6. If tip forming is off in `[AFC]`, should Save also turn `form_tip: True` on, or ask?
-7. Material: the lane's own material and AFC's temperature for it, read only, or let the user pick one in Setup (which would mean changing the lane's material)?
-8. More hotend profiles to ship beyond the TZ V6 2.0 (Dragon, Rapido, Revo, stock V6)? Each needs a measured side view.
+1. Long hair: skinny dip first.
+2. One confirm per pass, listing every heat and move.
+3. Judge: tell the user to pull the strand out if it is not out already, look at the
+   tip, and cut the formed end off before the next pass. (On the V0 the eject pushed
+   the strand fully out of the ACE.)
+4. Another lane in the toolhead at the start: offer to unload it first, with its
+   current tip values. The first pass's confirm lists that unload.
+5. Save to AFC.cfg `[AFC_form_tip]` only; no per-material sets.
+6. form_tip off at Save: ask "Tip forming is off. Turn it on too?"
+7. Material and temperature in Setup are read-only.
+8. Ship the TZ V6 2.0 profile plus "Measure your own"; more profiles later.
