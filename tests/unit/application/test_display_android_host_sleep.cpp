@@ -180,6 +180,41 @@ TEST_CASE("host sleep is the last resort — real panel control still wins",
             SleepMechanism::PanelPowerOff);
 }
 
+TEST_CASE("an Android kiosk tablet sleeps behind the overlay, never by host sleep",
+          "[application][display][sleep][android][kiosk]") {
+    // A kiosk keeps Android awake on purpose, so host sleep would freeze the last frame
+    // on a lit panel. Every finite timeout takes the overlay.
+    for (int timeout : {1, 60, 3600}) {
+        CAPTURE(timeout);
+        REQUIRE(helix::select_sleep_mechanism(true, false, false, timeout, true) ==
+                SleepMechanism::SoftwareOverlay);
+    }
+    REQUIRE(helix::select_sleep_mechanism(true, false, false, 0, true) ==
+            SleepMechanism::SoftwareOverlay);
+
+    // Real panel control still wins over the overlay.
+    REQUIRE(helix::select_sleep_mechanism(true, true, false, 60, true) ==
+            SleepMechanism::HardwareBlank);
+    REQUIRE(helix::select_sleep_mechanism(true, false, true, 60, true) ==
+            SleepMechanism::PanelPowerOff);
+
+    // A non-kiosk Android device keeps host sleep.
+    REQUIRE(helix::select_sleep_mechanism(true, false, false, 60, false) ==
+            SleepMechanism::HostSleep);
+}
+
+TEST_CASE("the kiosk input changes nothing off Android", "[application][display][sleep][kiosk]") {
+    for (bool hw_blank : {false, true}) {
+        for (bool power_off : {false, true}) {
+            for (int timeout : {-1, 0, 60}) {
+                CAPTURE(hw_blank, power_off, timeout);
+                REQUIRE(helix::select_sleep_mechanism(false, hw_blank, power_off, timeout, true) ==
+                        legacy_mechanism(hw_blank, power_off));
+            }
+        }
+    }
+}
+
 TEST_CASE("non-Android sleep selection is bit-for-bit the pre-#1245 behaviour",
           "[application][display][sleep][1245]") {
     // Exhaustive over the whole input space: with is_android=false the selector
