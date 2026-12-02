@@ -992,15 +992,22 @@ float place_lane_badges(lv_obj_t* badge_layer, const helix::ui::WidgetRef slot_w
     float badge_end = 0;
     for (int i = 0; i < n; ++i) {
         lv_obj_t* badge = ui_ams_slot_get_status_badge(slot_widgets[i]);
-        if (!badge || lv_obj_get_parent(badge) != badge_layer)
+        if (!badge)
             continue;
+        // A badge left in its slot is laid out by the slot, at the theme's size.
+        if (lv_obj_get_parent(badge) != badge_layer) {
+            ui_ams_slot_set_badge_size(slot_widgets[i], 0, nullptr);
+            continue;
+        }
         ui_ams_slot_set_badge_size(slot_widgets[i], look.d, look.font);
         lv_obj_update_layout(badge);
         const float bw = (float)lv_obj_get_width(badge);
         const float bh = (float)lv_obj_get_height(badge);
         // Where the drawing marks the part at the outlet (a sensor block), the badge stands just
-        // right of it, clear of it and of the next lane's mark or the drawing's end.
-        const bool beside = art && art->marked[i] && bw > 0;
+        // right of it, clear of it and of the next lane's mark or the drawing's end. Lanes too
+        // tight beside the mark for even the dot keep the badge over the outlet instead, sized by
+        // the outlets' pitch, so every lane still shows one.
+        bool beside = art && art->marked[i] && bw > 0;
         tray::BadgeBesideMark next_to{};
         if (beside) {
             const lv_area_t& m = art->mark[i];
@@ -1010,7 +1017,9 @@ float place_lane_badges(lv_obj_t* badge_layer, const helix::ui::WidgetRef slot_w
             next_to = tray::badge_beside_mark((float)m.x2 + 1, mid, bw, bh, inset, right);
             if (next_to.scale < kArtBadgeMinFit)
                 next_to = tray::badge_beside_mark((float)m.x2 + 1, mid, bw, bh, inset, right,
-                                                  kArtBadgeDot / std::max(bw, bh));
+                                                  kArtBadgeDot / std::max(bw, bh),
+                                                  kArtBadgeDot * bw / std::max(bw, bh));
+            beside = next_to.fits;
         }
         const bool dot = beside ? next_to.scale < kArtBadgeMinFit
                                 : art && bw > 0 && (pitch - inset) / bw < kArtBadgeMinFit;

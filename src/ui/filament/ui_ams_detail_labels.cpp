@@ -195,22 +195,30 @@ int32_t head_glyph_width(int32_t scale) {
 }
 
 /// Recomputes the view scale from the column @p from (a live widget of the view) stands in.
+/// The shared scale changes only once the new one is whole; it is logged when it changes.
 const helix::ui::PathViewScale& refresh_view_scale(lv_obj_t* from) {
-    s_view_scale = {};
+    static int32_t s_logged_column = -1;
     lv_obj_t* column = from ? view_column(from) : nullptr;
-    if (!column)
+    if (!column) {
+        s_view_scale = {};
         return s_view_scale;
+    }
     const int32_t h = view_column_height(column);
     const char* font_name = lv_xml_get_const(nullptr, "font_small");
     const lv_font_t* font = font_name ? lv_xml_get_font(nullptr, font_name) : nullptr;
-    s_view_scale = helix::ui::path_view_scale(h, helix::ui::kPathTubeLimits, head_glyph_width,
-                                              font ? lv_font_get_line_height(font) : 0);
-    spdlog::debug("[AmsDetail] View scale: column {} unit {:.2f} tube {} sensor_r {} hub_h {} "
-                  "cap_h {} head {} (w {}) bracket {} hub_min_w {} spool_max {} in_hub {}",
-                  h, s_view_scale.unit, s_view_scale.tube_gauge, s_view_scale.sensor_r,
-                  s_view_scale.hub_h, s_view_scale.cap_h, s_view_scale.head_scale,
-                  head_glyph_width(s_view_scale.head_scale), s_view_scale.bracket_h,
-                  s_view_scale.hub_min_w, s_view_scale.spool_max, s_view_scale.buffer_in_hub);
+    const helix::ui::PathViewScale scale = helix::ui::path_view_scale(
+        h, helix::ui::kPathTubeLimits, head_glyph_width, font ? lv_font_get_line_height(font) : 0);
+    s_view_scale = scale;
+    if (h != s_logged_column) {
+        s_logged_column = h;
+        spdlog::debug("[AmsDetail] View scale: column {} unit {:.2f} tube {} sensor_r {} hub_h {} "
+                      "cap_h {} head {} (w {}) bracket {} hub_min_w {} spool_max {} in_hub {} "
+                      "badge {} label {}",
+                      h, scale.unit, scale.tube_gauge, scale.sensor_r, scale.hub_h, scale.cap_h,
+                      scale.head_scale, head_glyph_width(scale.head_scale), scale.bracket_h,
+                      scale.hub_min_w, scale.spool_max, scale.buffer_in_hub, scale.badge_d,
+                      scale.label_font_px);
+    }
     return s_view_scale;
 }
 

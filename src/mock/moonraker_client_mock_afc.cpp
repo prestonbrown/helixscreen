@@ -477,7 +477,8 @@ void MoonrakerClientMock::Impl::init_afc_rig(int lanes) {
     // sensor with no lane to switch to; a "loadfault" lane stands in error short of its load
     // sensor, each named on its own line of AFC's message; a "toolfault" lane stops short of the
     // toolhead's post-gear sensor; a "staging" lane has its spool in but its filament not yet at
-    // the load sensor; an "unset" lane has its spool in with nothing known about it.
+    // the load sensor; an "unset" lane has its spool in with nothing known about it; an
+    // "m:<material>" lane reads that material.
     int tooled_fault = -1;
     if (const char* fill = std::getenv("HELIX_MOCK_AMS_FILL")) {
         std::string_view rest(fill);
@@ -496,6 +497,8 @@ void MoonrakerClientMock::Impl::init_afc_rig(int lanes) {
                 l.present = false;
             } else if (item == "ghost") {
                 l.present = false;
+            } else if (item.rfind("m:", 0) == 0) {
+                l.material = std::string(item.substr(2));
             } else if (item == "unset") {
                 l.name.clear();
                 l.material.clear();

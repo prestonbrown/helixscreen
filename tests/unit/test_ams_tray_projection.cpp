@@ -643,6 +643,19 @@ TEST_CASE("lane badge: beside the drawn sensor block, clear of it and of the nex
     CHECK(badge_beside_mark(141, 206, 34, 34, 4, 218).scale == Approx(1.0f));
 }
 
+TEST_CASE("lane badge: lanes too tight beside the block for the dot do not fit there",
+          "[ams][tray][badge]") {
+    // A 16 px badge whose dot is 8 px, with 6 px between the block and the next lane's.
+    const float dot = 8.0f / 16.0f;
+    CHECK_FALSE(badge_beside_mark(36, 62, 16, 16, 2, 46, dot, 8.0f).fits);
+    // No room at all: never a badge drawn at nothing.
+    CHECK_FALSE(badge_beside_mark(36, 62, 16, 16, 2, 38).fits);
+    // Room for the dot: it fits, at the dot's size.
+    const BadgeBesideMark roomy = badge_beside_mark(36, 62, 16, 16, 2, 50, dot, 8.0f);
+    CHECK(roomy.fits);
+    CHECK(roomy.scale * 16 == Approx(8.0f));
+}
+
 TEST_CASE("env pill: stands at the box's back-right corner", "[ams][tray][env_chip]") {
     const TrayBox b = reference_box();
     CHECK(pill_left_x(b) == Approx(b.fr + kDepthSkew * b.depth));
