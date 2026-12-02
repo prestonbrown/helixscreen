@@ -77,6 +77,9 @@ constexpr int64_t kOutputWaitUs = 5000;
 constexpr auto kImageLostAfter = std::chrono::milliseconds(500);
 // A decoder that takes input but returns nothing for this long is stuck.
 constexpr auto kStallAfter = std::chrono::seconds(5);
+// Flat frames dropped at the start before the output counts as pictureless:
+// a second at 30 fps. A real video opens on a picture well before that.
+constexpr int kBlankLimit = 30;
 // Input buffers queued per next_frame() pass, so one pass never starves output.
 constexpr int kInputsPerPass = 4;
 
@@ -259,6 +262,10 @@ class MediaCodecFrameSource : public FrameSource {
     /// frame worth showing is converted into @p dst; true when it was.
     bool drain_output(int64_t wait_us, std::vector<uint8_t>& dst);
     void read_buffer_layout(AMediaFormat* format);
+    /// Whether @p image is held back as blank. Until the first frame with a
+    /// picture, a flat frame is dropped; kBlankLimit of them in a row mean the
+    /// decoder's output holds no picture at all, and the run fails.
+    bool hold_back_blank(const YuvImage& image);
     /// Convert the reader's next image into @p dst; false when none is waiting.
     bool take_image(std::vector<uint8_t>& dst, bool& converted);
     void update_matrix(AMediaFormat* format);
@@ -269,8 +276,15 @@ class MediaCodecFrameSource : public FrameSource {
     AImageReader* reader_ = nullptr;
     AImageReader_ImageListener listener_{};
     Output output_ = Output::Surface;
-    ByteBufferLayout layout_;   ///< Buffers mode: the output format
-    bool frame_failed_ = false; ///< a frame could not be converted
+    ByteBufferLayout layout_;    ///< Buffers mode: the output format
+    bool frame_failed_ = false;  ///< a frame could not be converted
+    bool logged_output_ = false; ///< the first output buffer of this run was described
+    size_t outputs_ = 0;         ///< output buffers this run, shown or not
+    size_t empty_outputs_ = 0;   ///< of those, ones carrying no bytes
+    /// A frame with a picture has been seen: the blank check is over for
+    /// this source, seeks included.
+    bool picture_seen_ = false;
+    int blank_frames_ = 0;
 
     std::mutex mutex_;
     std::condition_variable image_cv_;
@@ -330,6 +344,9 @@ bool MediaCodecFrameSource::open(double start_s, FrameSize out, RawPixelFormat f
     output_eos_ = false;
     in_flight_ = false;
     frame_failed_ = false;
+    logged_output_ = false;
+    outputs_ = 0;
+    empty_outputs_ = 0;
     frames_ = 0;
     last_progress_ = Clock::now();
     {
@@ -389,6 +406,8 @@ bool MediaCodecFrameSource::start_with_buffers() {
     layout_ = {};
     layout_.width = format_int(demux_.format, kKeyWidth);
     layout_.height = format_int(demux_.format, kKeyHeight);
+    layout_.picture_width = layout_.width;
+    layout_.picture_height = layout_.height;
     if (AMediaFormat* f = AMediaCodec_getOutputFormat(codec_)) {
         read_buffer_layout(f);
         AMediaFormat_delete(f);
@@ -502,6 +521,10 @@ bool MediaCodecFrameSource::drain_output(int64_t wait_us, std::vector<uint8_t>& 
     if (info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM) {
         output_eos_ = true;
     }
+    ++outputs_;
+    if (info.size <= 0) {
+        ++empty_outputs_;
+    }
     // Frames before the seek target decode (they are needed as references)
     // but are never shown.
     const bool show = info.size > 0 && info.presentationTimeUs + 1000 >= target_us_;
@@ -520,23 +543,64 @@ bool MediaCodecFrameSource::drain_output(int64_t wait_us, std::vector<uint8_t>& 
         const uint8_t* base =
             AMediaCodec_getOutputBuffer(codec_, static_cast<size_t>(idx), &capacity);
         const size_t offset = static_cast<size_t>(std::max<int32_t>(0, info.offset));
+        std::string why = "no output buffer";
         const auto image =
             base && offset < capacity
                 ? yuv_image_in_buffer(base + offset,
                                       std::min(capacity - offset, static_cast<size_t>(info.size)),
-                                      layout_)
+                                      layout_, &why)
                 : std::nullopt;
-        converted = image && converter_.convert(*image, out_, format_, matrix_, dst);
-        if (!converted) {
-            spdlog::warn("[TimelapsePlayer] Cannot read decoder output (color format {:#x}, "
-                         "{}x{}, stride {}, slice {}) from {}",
-                         layout_.color_format, layout_.width, layout_.height, layout_.stride,
-                         layout_.slice_height, path_);
+        if (!logged_output_) {
+            logged_output_ = true;
+            const LumaRange luma = image ? sample_luma(*image) : LumaRange{};
+            spdlog::info("[TimelapsePlayer] {} output: color format {:#x}, buffer {}x{}, stride "
+                         "{}, slice {}, crop {},{}-{},{}, picture {}x{}; first buffer offset {} "
+                         "size {} of {}, luma {}..{}",
+                         demux_.mime, layout_.color_format, layout_.width, layout_.height,
+                         layout_.stride, layout_.slice_height, layout_.crop_left, layout_.crop_top,
+                         layout_.crop_right, layout_.crop_bottom, image ? image->width : 0,
+                         image ? image->height : 0, info.offset, info.size, capacity, luma.min,
+                         luma.max);
+        }
+        if (!image) {
+            spdlog::warn("[TimelapsePlayer] Cannot read {} decoder output from {}: {} (color "
+                         "format {:#x}, {}x{}, stride {}, slice {})",
+                         demux_.mime, path_, why, layout_.color_format, layout_.width,
+                         layout_.height, layout_.stride, layout_.slice_height);
             frame_failed_ = true;
+        } else if (!hold_back_blank(*image)) {
+            converted = converter_.convert(*image, out_, format_, matrix_, dst);
+            if (!converted) {
+                spdlog::warn("[TimelapsePlayer] Cannot convert a {}x{} {} frame from {}",
+                             image->width, image->height, demux_.mime, path_);
+                frame_failed_ = true;
+            }
         }
     }
     AMediaCodec_releaseOutputBuffer(codec_, static_cast<size_t>(idx), false);
     return converted;
+}
+
+bool MediaCodecFrameSource::hold_back_blank(const YuvImage& image) {
+    if (picture_seen_) {
+        return false;
+    }
+    const LumaRange luma = sample_luma(image);
+    if (!luma.flat()) {
+        picture_seen_ = true;
+        if (blank_frames_ > 0) {
+            spdlog::info("[TimelapsePlayer] Skipped {} flat frames at the start of {}",
+                         blank_frames_, path_);
+        }
+        return false;
+    }
+    if (++blank_frames_ >= kBlankLimit) {
+        spdlog::warn("[TimelapsePlayer] {} decoder output holds no picture: {} frames of flat "
+                     "luma {} from {}",
+                     demux_.mime, blank_frames_, luma.min, path_);
+        frame_failed_ = true;
+    }
+    return true;
 }
 
 bool MediaCodecFrameSource::take_image(std::vector<uint8_t>& dst, bool& converted) {
@@ -596,6 +660,11 @@ FrameRead MediaCodecFrameSource::next_frame(std::vector<uint8_t>& dst, int timeo
             return FrameRead::Frame;
         }
         if (frame_failed_ || (output_eos_ && !in_flight_)) {
+            if (!frame_failed_ && frames_ == 0) {
+                spdlog::warn("[TimelapsePlayer] {} decoder ended after {} output buffers ({} "
+                             "empty) without a frame to show from {}",
+                             demux_.mime, outputs_, empty_outputs_, path_);
+            }
             return FrameRead::End;
         }
 

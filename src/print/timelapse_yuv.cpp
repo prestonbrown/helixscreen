@@ -10,6 +10,8 @@
 #include <libyuv/convert.h>
 #include <libyuv/convert_argb.h>
 #include <libyuv/scale.h>
+#include <string>
+#include <utility>
 
 namespace helix::timelapse {
 
@@ -46,19 +48,37 @@ constexpr int kColorYuv420PackedSemiPlanar = 39;
 
 } // namespace
 
+namespace {
+
+std::optional<YuvImage> refuse(std::string* why, std::string reason) {
+    if (why) {
+        *why = std::move(reason);
+    }
+    return std::nullopt;
+}
+
+} // namespace
+
 std::optional<YuvImage> yuv_image_in_buffer(const uint8_t* data, size_t size,
-                                            const ByteBufferLayout& layout) {
+                                            const ByteBufferLayout& layout, std::string* why) {
     const bool planar = layout.color_format == kColorYuv420Planar ||
                         layout.color_format == kColorYuv420PackedPlanar;
     const bool semi = layout.color_format == kColorYuv420SemiPlanar ||
                       layout.color_format == kColorYuv420PackedSemiPlanar;
-    if (!data || (!planar && !semi) || layout.width <= 0 || layout.height <= 0) {
-        return std::nullopt;
+    if (!data) {
+        return refuse(why, "no buffer");
+    }
+    if (!planar && !semi) {
+        return refuse(why, "unreadable color format " + std::to_string(layout.color_format));
+    }
+    if (layout.width <= 0 || layout.height <= 0) {
+        return refuse(why, "no buffer size in the output format");
     }
     const int stride = layout.stride > 0 ? layout.stride : layout.width;
     const int slice = layout.slice_height > 0 ? layout.slice_height : layout.height;
     if (stride < layout.width || slice < layout.height) {
-        return std::nullopt;
+        return refuse(why, "stride " + std::to_string(stride) + " or slice height " +
+                               std::to_string(slice) + " smaller than the buffer");
     }
     const size_t luma = static_cast<size_t>(stride) * static_cast<size_t>(slice);
     const int chroma_rows = (layout.height + 1) / 2;
@@ -81,16 +101,45 @@ std::optional<YuvImage> yuv_image_in_buffer(const uint8_t* data, size_t size,
         needed = luma + static_cast<size_t>(stride) * (chroma_rows - 1) + 2 * chroma_cols;
     }
     if (needed > size) {
-        return std::nullopt;
+        return refuse(why, "buffer holds " + std::to_string(size) + " bytes, the layout needs " +
+                               std::to_string(needed));
     }
-    if (layout.crop_right >= 0 && layout.crop_bottom >= 0) {
-        image = crop_yuv(image, {std::max(0, layout.crop_left), std::max(0, layout.crop_top),
-                                 layout.crop_right + 1, layout.crop_bottom + 1});
-        if (image.width <= 0) {
-            return std::nullopt;
-        }
+
+    const bool crop_fits = layout.crop_left >= 0 && layout.crop_top >= 0 &&
+                           layout.crop_right > layout.crop_left &&
+                           layout.crop_bottom > layout.crop_top &&
+                           layout.crop_right < layout.width && layout.crop_bottom < layout.height;
+    CropRect crop{0, 0, layout.width, layout.height};
+    if (crop_fits) {
+        crop = {layout.crop_left, layout.crop_top, layout.crop_right + 1, layout.crop_bottom + 1};
+    } else if (layout.picture_width > 0 && layout.picture_height > 0) {
+        crop.right = std::min(layout.width, layout.picture_width);
+        crop.bottom = std::min(layout.height, layout.picture_height);
+    }
+    image = crop_yuv(image, crop);
+    if (image.width <= 0) {
+        return refuse(why, "empty picture");
     }
     return image;
+}
+
+LumaRange sample_luma(const YuvImage& image) {
+    constexpr int kGrid = 16;
+    LumaRange range;
+    if (!image.y.data || image.width <= 0 || image.height <= 0) {
+        return range;
+    }
+    for (int gy = 0; gy < kGrid; ++gy) {
+        const int row = (2 * gy + 1) * image.height / (2 * kGrid);
+        for (int gx = 0; gx < kGrid; ++gx) {
+            const int col = (2 * gx + 1) * image.width / (2 * kGrid);
+            const int v = image.y.data[static_cast<ptrdiff_t>(row) * image.y.row_stride +
+                                       static_cast<ptrdiff_t>(col) * image.y.pixel_stride];
+            range.min = std::min(range.min, v);
+            range.max = std::max(range.max, v);
+        }
+    }
+    return range;
 }
 
 YuvMatrix yuv_matrix_for(int color_standard, int color_range, int height) {

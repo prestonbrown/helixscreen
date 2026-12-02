@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <string>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -226,8 +227,62 @@ TEST_CASE("YUV buffer: vendor formats and short buffers are refused", "[timelaps
     layout.width = 64;
     layout.height = 48;
     layout.color_format = 0x7FA30C03; // a vendor tiled layout
-    CHECK_FALSE(yuv_image_in_buffer(buf.data(), buf.size(), layout).has_value());
+    std::string why;
+    CHECK_FALSE(yuv_image_in_buffer(buf.data(), buf.size(), layout, &why).has_value());
+    CHECK_FALSE(why.empty()); // the reason reaches the log
     layout.color_format = 21;
     CHECK(yuv_image_in_buffer(buf.data(), buf.size(), layout).has_value());
-    CHECK_FALSE(yuv_image_in_buffer(buf.data(), buf.size() - 1, layout).has_value());
+    why.clear();
+    CHECK_FALSE(yuv_image_in_buffer(buf.data(), buf.size() - 1, layout, &why).has_value());
+    CHECK_FALSE(why.empty());
+}
+
+TEST_CASE("YUV buffer: a missing or impossible crop falls back to the video's own size",
+          "[timelapse][player][yuv]") {
+    // A 1280x720 video in a decoder buffer padded to 736 rows.
+    std::vector<uint8_t> buf(1280 * 736 * 3 / 2, 0);
+    ByteBufferLayout layout;
+    layout.color_format = 19;
+    layout.width = 1280;
+    layout.height = 736;
+    layout.picture_width = 1280;
+    layout.picture_height = 720;
+
+    auto image = yuv_image_in_buffer(buf.data(), buf.size(), layout);
+    REQUIRE(image.has_value());
+    CHECK(image->height == 720);
+
+    // A crop the decoder could not report (all zero) or that leaves the buffer.
+    layout.crop_left = layout.crop_top = layout.crop_right = layout.crop_bottom = 0;
+    image = yuv_image_in_buffer(buf.data(), buf.size(), layout);
+    REQUIRE(image.has_value());
+    CHECK(image->width == 1280);
+    CHECK(image->height == 720);
+    layout.crop_right = 1919;
+    layout.crop_bottom = 1079;
+    image = yuv_image_in_buffer(buf.data(), buf.size(), layout);
+    REQUIRE(image.has_value());
+    CHECK(image->height == 720);
+
+    // A crop that fits wins over the picture size.
+    layout.crop_right = 639;
+    layout.crop_bottom = 359;
+    image = yuv_image_in_buffer(buf.data(), buf.size(), layout);
+    REQUIRE(image.has_value());
+    CHECK(image->width == 640);
+    CHECK(image->height == 360);
+}
+
+TEST_CASE("YUV luma samples: a flat frame reads flat, a picture does not",
+          "[timelapse][player][yuv]") {
+    TestImage flat(64, 32, kRed601);
+    CHECK(sample_luma(flat.image).flat());
+    TestImage picture(64, 32, kRed601);
+    for (int r = 0; r < 16; ++r) {
+        std::fill_n(picture.y.begin() + r * 64, 64, 235); // a bright top half
+    }
+    const LumaRange range = sample_luma(picture.image);
+    CHECK_FALSE(range.flat());
+    CHECK(range.min == kRed601[0]);
+    CHECK(range.max == 235);
 }
