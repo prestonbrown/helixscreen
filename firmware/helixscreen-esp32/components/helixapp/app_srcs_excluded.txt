@@ -169,6 +169,7 @@ src/application/remote_screen_webcam.cpp  # no screen server on the K-Touch
 src/application/remote_pointer.cpp  # not in the v1 Core+AMS cut
 src/application/remote_screen_control.cpp  # no screen server on the K-Touch
 src/application/web_setup_devices.cpp  # Web Setup rides the screen server, which the K-Touch has none of
+src/application/web_setup_labels.cpp  # Web Setup rides the screen server, which the K-Touch has none of
 src/application/web_setup_layout.cpp  # Web Setup rides the screen server, which the K-Touch has none of
 src/application/web_setup_leds.cpp  # Web Setup rides the screen server, which the K-Touch has none of
 src/application/web_setup_materials.cpp  # Web Setup rides the screen server, which the K-Touch has none of

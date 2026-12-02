@@ -2566,6 +2566,7 @@
   <translation tag="Invalid number" pl="Nieprawidłowa liczba"/>
   <translation tag="Invalid parameter" pl="Nieprawidłowy parametr"/>
   <translation tag="Invalid port number" pl="Nieprawidłowy numer portu"/>
+  <translation tag="Invalid printer address" pl="Nieprawidłowy adres drukarki"/>
   <translation tag="Invalid sheet template index: {} (have {})" pl="Nieprawidłowy indeks szablonu arkusza: {} (jest {})"/>
   <translation tag="Invalid status response from printer" pl="Nieprawidłowa odpowiedź stanu z drukarki"/>
   <translation tag="Invalid temperature" pl="Nieprawidłowa temperatura"/>

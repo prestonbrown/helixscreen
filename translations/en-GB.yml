@@ -2622,6 +2622,7 @@ translations:
   Invalid number: ''
   Invalid parameter: ''
   Invalid port number: ''
+  Invalid printer address: ''
   'Invalid sheet template index: {} (have {})': ''
   Invalid status response from printer: ''
   Invalid temperature: ''

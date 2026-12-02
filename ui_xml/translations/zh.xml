@@ -2518,6 +2518,7 @@
   <translation tag="Invalid number" zh="无效编号"/>
   <translation tag="Invalid parameter" zh="无效参数"/>
   <translation tag="Invalid port number" zh="无效的端口号"/>
+  <translation tag="Invalid printer address" zh="无效的打印机地址"/>
   <translation tag="Invalid sheet template index: {} (have {})" zh="标签纸模板索引无效: {} (实际有 {})"/>
   <translation tag="Invalid status response from printer" zh="打印机返回的状态响应无效"/>
   <translation tag="Invalid temperature" zh="温度无效"/>

@@ -2619,6 +2619,7 @@ translations:
   Invalid number: Invalid number
   Invalid parameter: Invalid parameter
   Invalid port number: Invalid port number
+  Invalid printer address: Invalid printer address
   'Invalid sheet template index: {} (have {})': 'Invalid sheet template index: {} (have {})'
   Invalid status response from printer: Invalid status response from printer
   Invalid temperature: Invalid temperature

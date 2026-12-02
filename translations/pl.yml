@@ -2714,6 +2714,7 @@ translations:
   Invalid number: Nieprawidłowa liczba
   Invalid parameter: Nieprawidłowy parametr
   Invalid port number: Nieprawidłowy numer portu
+  Invalid printer address: Nieprawidłowy adres drukarki
   'Invalid sheet template index: {} (have {})': 'Nieprawidłowy indeks szablonu arkusza: {} (jest {})'
   Invalid status response from printer: Nieprawidłowa odpowiedź stanu z drukarki
   Invalid temperature: Nieprawidłowa temperatura

@@ -2644,6 +2644,7 @@ translations:
   Invalid number: Numéro non valide
   Invalid parameter: Paramètre non valide
   Invalid port number: Numéro de port invalide
+  Invalid printer address: "Adresse d'imprimante invalide"
   'Invalid sheet template index: {} (have {})': 'Index de modèle de feuille invalide : {} (sur {})'
   Invalid status response from printer: Réponse d'état invalide de l'imprimante
   Invalid temperature: 'Température non valide'

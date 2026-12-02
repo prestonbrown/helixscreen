@@ -1,6 +1,6 @@
 # Web Setup phase 3: structured settings
 
-Issues: #1604. Status: slices 1, 2, 2b and 3 built. Parent design:
+Issues: #1604. Status: slices 1, 2, 2b, 3, 5a, 5b and 6 built. Parent design:
 `docs/devel/plans/2026-11-30-web-setup-design.md` (intent, anti-goals, the phase 1 and 2
 threat checks, the PIN gate). Everything here inherits those: the same `setup/api` mount,
 pairing, cross-site rules, PIN gate, 32 KB header cap and UI-thread handoff.
@@ -291,3 +291,50 @@ Toggle with one, Presets with a list), whose macro fields the user types.
 | Size and depth limits? | 32 KB body; at most 32 macro devices, 32 presets a device, 64 devices in "Applies to"; each macro field and name one line of at most 63 characters, the page's own field size (`is_display_name`: no control characters, so no second line of G-code). |
 | Validation before anything is stored? | All or nothing. A state's action must be a type the page offers now; color `#RRGGBB`; brightness and WLED preset inside the sliders' bounds; an effect the printer has; a state's macro one of the configured devices the page lists (not free text). "Applies to" names devices the page lists, each once. A macro device passes the editor's `check_macro_device`; its macro text is what the editor accepts (typed text is stored as typed). |
 | Exact revert? | One deep, per printer (409 `printer_changed`): the startup values, enabled, the device list, each changed state's action and the whole macro device list as they were, through the same functions. A part the screen changed after the POST stays as the screen set it and is listed in `changed_on_device`. A device the list drops leaves Automatic LED Control's targets, as the screen's Delete does, and a revert puts the targets back too. |
+
+## Slice 6: label printer and barcode scanner
+
+### What the device has
+
+- **Label Printer** (`label_printer_settings.xml`, opened from Spoolman): the connection type
+  (Network, USB, and Bluetooth where the device has it), a network printer's address and
+  port (typed, or filled by picking a discovered printer, which also sets raw or IPP), the
+  USB or Bluetooth printer picked from what the device finds, the label size (the sizes the
+  chosen printer takes; Brother PT tape is detected, so no choice), the preset (Standard,
+  Compact, QR Only; a small square label is QR Only), and labels per sheet (IPP sheets
+  only). Actions: network discovery, USB detection, Bluetooth scan, connect and forget, Test
+  Print. Stored by `LabelPrinterSettingsManager` (`/label_printer/*`).
+- **Barcode Scanner** (`barcode_scanner_settings.xml`, opened from Spoolman): the keyboard
+  layout (US, German, French), and the scanner picked from USB devices or paired over
+  Bluetooth. Actions: Refresh, Bluetooth scan, pair and forget.
+
+### Design
+
+- **Settings, not actions** (proposal A, 2026-12-01). The browser edits connection type,
+  address and port, label size, preset, labels per sheet and the keyboard layout. The saved
+  USB or Bluetooth printer and the saved scanner show read only: picking one needs the
+  device's own discovery and, for Bluetooth, pairing with the device in hand, so it stays on
+  the screen with Test Print.
+- **The page's rules, shared.** One function decides the sizes a printer takes
+  (`label_sizes_for`, `src/label_printer/label_printer_utils.cpp`), used by printing, the page
+  and the browser; one decides whether the size is detected and whether a size forces QR
+  Only; one checks an address (`label_printer_address_ok`: an IPv4 or IPv6 address, or a
+  hostname of letters, digits, `.` and `-`, at most 253 characters) and a port (1 to
+  65535), and the screen refuses what it refuses. The page's callbacks run one `apply_*`
+  each (`include/ui_settings_label_printer.h`) that the browser runs too.
+- **Declarative dropdowns.** Type, label size, preset and labels per sheet bind published
+  options, selection and disabled subjects (`bind_options`, `bind_selected`); the page and
+  a browser change republish them. Discovery lists stay imperative: the browser does not
+  touch them.
+- **Routes:** `GET/POST setup/api/labels`, `POST setup/api/labels/revert`. A POST carries any
+  of `type`, `address`, `port`, `size`, `preset`, `label_count`, `keymap`.
+
+### Threat check
+
+| Question | Slice 6 |
+|---|---|
+| Who may call it, and how is that authenticated? | `setup_api`: paired browser, PIN gate, cross-site rules on the POSTs. |
+| Origin and DNS rebinding? | Unchanged. |
+| Size and depth limits? | 32 KB body; a flat object of at most seven known keys; an address of at most 253 characters; every other value an index or integer. |
+| Validation before anything is stored? | All or nothing. A type the device offers now (no Bluetooth where it has none); an address `label_printer_address_ok` passes, or empty; a port 1 to 65535; a size index inside the sizes the resulting printer takes, refused where it is detected; a preset of the three, only QR Only for a size that forces it; labels per sheet inside the sheet's count, only for an IPP printer; a keyboard layout of the page's three. Setting an address contacts nothing: the address is used when someone prints a label. A paired, unlocked browser can point label output at any host the screen could. |
+| Exact revert? | One deep, per printer (409 `printer_changed`): each touched value as it was, protocol and IPP resource path included (a new address clears the path), through the same functions. A value the screen changed after the POST stays and is listed in `changed_on_device`. |

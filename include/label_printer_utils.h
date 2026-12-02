@@ -21,6 +21,31 @@ class IppPrinter;
 /// Callback fires on UI thread.
 void print_spool_label(const SpoolInfo& spool, PrintCallback callback);
 
+/// The label sizes a printer takes: an IPP sheet printer its sheets, a USB printer
+/// Phomemo's, a Bluetooth printer its model's (by @p bt_name), any other network printer
+/// Brother QL's.
+std::vector<LabelSize> label_sizes_for(const std::string& type, const std::string& protocol,
+                                       const std::string& bt_name);
+
+/// The sizes the configured printer takes.
+std::vector<LabelSize> configured_label_sizes();
+
+/// True where the printer measures its tape itself (Brother PT over Bluetooth): there is
+/// no size to pick.
+bool label_size_detected(const std::string& type, const std::string& bt_name);
+
+/// True for a label too small for text: only the QR Only preset fits it.
+bool label_size_forces_qr(const LabelSize& size);
+
+/// A network label printer's address: an IPv4 or IPv6 address, or a hostname of letters,
+/// digits, '.' and '-' of at most 253 characters. Empty is not an address.
+bool label_printer_address_ok(const std::string& address);
+
+/// A network label printer's port.
+inline bool label_printer_port_ok(long long port) {
+    return port >= 1 && port <= 65535;
+}
+
 /// Translate a raw label-printer error string into a user-actionable toast message.
 ///
 /// Raw error strings come from BlueZ D-Bus ("br-connection-profile-unavailable",

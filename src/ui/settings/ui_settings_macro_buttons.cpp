@@ -4,6 +4,7 @@
 #include "ui_settings_macro_buttons.h"
 
 #include "ui_callback_helpers.h"
+#include "ui_dropdown_subjects.h"
 
 #include "app_globals.h"
 #include "config.h"
@@ -195,22 +196,6 @@ MacroChoiceSubjects& macro_choices() {
     return s;
 }
 
-void publish_list(Subject& subject, const std::string& options) {
-    if (options != lv_subject_get_string(&subject)) {
-        lv_subject_set_string(&subject, options.c_str());
-    }
-}
-
-/// Always delivered: a refilled list, or a pick that changed nothing, leaves the dropdown
-/// somewhere the stored value does not say.
-void publish_selected(Subject& subject, int index) {
-    if (index != lv_subject_get_int(&subject)) {
-        lv_subject_set_int(&subject, index);
-    } else {
-        lv_subject_notify(&subject);
-    }
-}
-
 } // namespace
 
 void init_macro_choice_subjects() {
@@ -229,14 +214,14 @@ void publish_macro_choices() {
         slot_names.push_back(slot.slot_name);
     }
     quick += std::string("\n") + lv_tr("Light");
-    publish_list(s.quick_options, quick);
+    helix::ui::publish_options(s.quick_options, quick);
     // Each picker shows what its slot resolves to, so a slot the light fills by
     // default reads "Light" rather than the "(Empty)" it stores.
     const StoredQuickSlots stored = read_stored_quick_slots();
     const auto kinds = resolve_current_quick_slots(stored);
     for (size_t i = 0; i < s.quick_selected.size(); ++i) {
-        publish_selected(s.quick_selected[i],
-                         quick_slot_picker_index(kinds[i], stored.value[i], slot_names));
+        helix::ui::publish_selected(s.quick_selected[i],
+                                    quick_slot_picker_index(kinds[i], stored.value[i], slot_names));
     }
 
     // Standard slots: the automatic entry, then the printer's macros.
@@ -256,7 +241,7 @@ void publish_macro_choices() {
             ++listed;
         }
         s.listed[i] = listed;
-        publish_list(s.slot_options[i], options);
+        helix::ui::publish_options(s.slot_options[i], options);
         int selected = 0; // the automatic entry
         for (size_t m = 0; m < listed && !info.configured_macro.empty(); ++m) {
             if (s.macros[m] == info.configured_macro) {
@@ -264,7 +249,7 @@ void publish_macro_choices() {
                 break;
             }
         }
-        publish_selected(s.slot_selected[i], selected);
+        helix::ui::publish_selected(s.slot_selected[i], selected);
     }
 }
 

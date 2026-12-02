@@ -2632,6 +2632,7 @@ translations:
   Invalid number: 无效编号
   Invalid parameter: 无效参数
   Invalid port number: 无效的端口号
+  Invalid printer address: 无效的打印机地址
   'Invalid sheet template index: {} (have {})': '标签纸模板索引无效: {} (实际有 {})'
   Invalid status response from printer: 打印机返回的状态响应无效
   Invalid temperature: '温度无效'

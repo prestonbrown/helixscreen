@@ -2518,6 +2518,7 @@
   <translation tag="Invalid number" it="Numero non valido"/>
   <translation tag="Invalid parameter" it="Parametro non valido"/>
   <translation tag="Invalid port number" it="Numero di porta non valido"/>
+  <translation tag="Invalid printer address" it="Indirizzo della stampante non valido"/>
   <translation tag="Invalid sheet template index: {} (have {})" it="Indice template foglio non valido: {} (disponibili {})"/>
   <translation tag="Invalid status response from printer" it="Risposta di stato non valida dalla stampante"/>
   <translation tag="Invalid temperature" it="Temperatura non valida"/>

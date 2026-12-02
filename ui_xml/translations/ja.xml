@@ -2518,6 +2518,7 @@
   <translation tag="Invalid number" ja="無効な番号"/>
   <translation tag="Invalid parameter" ja="無効なパラメータ"/>
   <translation tag="Invalid port number" ja="無効なポート番号"/>
+  <translation tag="Invalid printer address" ja="無効なプリンターアドレス"/>
   <translation tag="Invalid sheet template index: {} (have {})" ja="無効なシートテンプレートインデックス: {} (現在 {})"/>
   <translation tag="Invalid status response from printer" ja="プリンターからの無効なステータス応答"/>
   <translation tag="Invalid temperature" ja="温度の値が無効です"/>

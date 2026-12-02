@@ -2566,6 +2566,7 @@
   <translation tag="Invalid number" ru="Неверный номер"/>
   <translation tag="Invalid parameter" ru="Неверный параметр"/>
   <translation tag="Invalid port number" ru="Неверный номер порта"/>
+  <translation tag="Invalid printer address" ru="Неверный адрес принтера"/>
   <translation tag="Invalid sheet template index: {} (have {})" ru="Недопустимый индекс шаблона листа: {} (имеется {})"/>
   <translation tag="Invalid status response from printer" ru="Недопустимый ответ статуса от принтера"/>
   <translation tag="Invalid temperature" ru="Неверная температура"/>

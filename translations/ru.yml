@@ -2696,6 +2696,7 @@ translations:
   Invalid number: Неверный номер
   Invalid parameter: Неверный параметр
   Invalid port number: Неверный номер порта
+  Invalid printer address: Неверный адрес принтера
   'Invalid sheet template index: {} (have {})': 'Недопустимый индекс шаблона листа: {} (имеется {})'
   Invalid status response from printer: Недопустимый ответ статуса от принтера
   Invalid temperature: 'Неверная температура'

@@ -121,6 +121,70 @@ void apply_ipp_target(IppPrinter& printer) {
                        settings.get_ipp_resource_path());
 }
 
+std::vector<LabelSize> label_sizes_for(const std::string& type, const std::string& protocol,
+                                       const std::string& bt_name) {
+    if (type == "network" && protocol == "ipp") {
+        return IppPrinter::supported_sizes_static();
+    }
+    if (type == "usb") {
+        return PhomemoPrinter::supported_sizes_static();
+    }
+    if (type == "bluetooth") {
+        if (helix::bluetooth::is_brother_pt_printer(bt_name.c_str())) {
+            return helix::label::BrotherPTBluetoothPrinter::supported_sizes_static();
+        }
+        if (helix::bluetooth::is_brother_printer(bt_name.c_str())) {
+            return BrotherQLPrinter::supported_sizes_static();
+        }
+        if (helix::bluetooth::is_niimbot_printer(bt_name.c_str())) {
+            return helix::label::niimbot_sizes_for_model(bt_name);
+        }
+        if (helix::bluetooth::is_makeid_printer(bt_name.c_str())) {
+            return helix::label::makeid_default_sizes();
+        }
+        return PhomemoPrinter::supported_sizes_static();
+    }
+    return BrotherQLPrinter::supported_sizes_static();
+}
+
+std::vector<LabelSize> configured_label_sizes() {
+    auto& settings = LabelPrinterSettingsManager::instance();
+    return label_sizes_for(settings.get_printer_type(), settings.get_printer_protocol(),
+                           settings.get_bt_name());
+}
+
+bool label_size_detected(const std::string& type, const std::string& bt_name) {
+    return type == "bluetooth" && helix::bluetooth::is_brother_pt_printer(bt_name.c_str());
+}
+
+bool label_size_forces_qr(const LabelSize& size) {
+    return size.width_px <= 250 && size.height_px > 0 && size.height_px <= 250;
+}
+
+bool label_printer_address_ok(const std::string& address) {
+    if (address.empty() || address.size() > 253) {
+        return false;
+    }
+    // An IPv6 address: hex digits, ':' and '.' (an embedded IPv4 tail), with a ':'.
+    if (address.find(':') != std::string::npos) {
+        return address.find_first_not_of("0123456789abcdefABCDEF:.") == std::string::npos;
+    }
+    // An IPv4 address or a hostname: labels of letters, digits and '-', none empty, none
+    // starting or ending with '-', at most 63 characters each.
+    size_t start = 0;
+    while (start <= address.size()) {
+        const size_t end = std::min(address.find('.', start), address.size());
+        const std::string label = address.substr(start, end - start);
+        if (label.empty() || label.size() > 63 || label.front() == '-' || label.back() == '-' ||
+            label.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+                                    "0123456789-") != std::string::npos) {
+            return false;
+        }
+        start = end + 1;
+    }
+    return true;
+}
+
 void print_spool_label(const SpoolInfo& spool, PrintCallback callback) {
     auto& settings = LabelPrinterSettingsManager::instance();
     const std::string type = settings.get_printer_type();
@@ -129,27 +193,7 @@ void print_spool_label(const SpoolInfo& spool, PrintCallback callback) {
     const bool is_bt = (type == "bluetooth");
     const bool is_ipp = (type == "network" && protocol == "ipp");
 
-    std::vector<LabelSize> sizes;
-    if (is_ipp) {
-        sizes = IppPrinter::supported_sizes_static();
-    } else if (is_usb) {
-        sizes = PhomemoPrinter::supported_sizes_static();
-    } else if (is_bt) {
-        const auto bt_name = settings.get_bt_name();
-        if (helix::bluetooth::is_brother_pt_printer(bt_name.c_str())) {
-            sizes = helix::label::BrotherPTBluetoothPrinter::supported_sizes_static();
-        } else if (helix::bluetooth::is_brother_printer(bt_name.c_str())) {
-            sizes = BrotherQLPrinter::supported_sizes_static();
-        } else if (helix::bluetooth::is_niimbot_printer(bt_name.c_str())) {
-            sizes = helix::label::niimbot_sizes_for_model(bt_name);
-        } else if (helix::bluetooth::is_makeid_printer(bt_name.c_str())) {
-            sizes = helix::label::makeid_default_sizes();
-        } else {
-            sizes = PhomemoPrinter::supported_sizes_static();
-        }
-    } else {
-        sizes = BrotherQLPrinter::supported_sizes_static();
-    }
+    const std::vector<LabelSize> sizes = label_sizes_for(type, protocol, settings.get_bt_name());
 
     int size_idx =
         std::clamp(settings.get_label_size_index(), 0, static_cast<int>(sizes.size()) - 1);

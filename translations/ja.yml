@@ -2632,6 +2632,7 @@ translations:
   Invalid number: 無効な番号
   Invalid parameter: 無効なパラメータ
   Invalid port number: 無効なポート番号
+  Invalid printer address: 無効なプリンターアドレス
   'Invalid sheet template index: {} (have {})': '無効なシートテンプレートインデックス: {} (現在 {})'
   Invalid status response from printer: プリンターからの無効なステータス応答
   Invalid temperature: '温度の値が無効です'
