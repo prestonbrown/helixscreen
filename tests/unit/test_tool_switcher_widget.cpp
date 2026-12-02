@@ -30,6 +30,7 @@
 #include "tool_heads_model.h"
 #include "tool_state.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <string>
@@ -1303,6 +1304,76 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                   lv_subject_get_color(lv_xml_get_subject(nullptr, "tool_switcher_face_color")))));
     }
     REQUIRE(color_of("tool_switcher_seg_0_band_text") != color_of("tool_switcher_seg_1_band_text"));
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "tool_switcher: every band's material label draws in the readable colour",
+                 "[tool_switcher][band]") {
+    ToolChangerRig rig(4);
+    map_heads_to_lanes(4);
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), state());
+    process_lvgl(30);
+
+    // A theme apply walks every label and recolours the ones nothing chose a
+    // colour for; the bound readable colour has to survive it.
+    auto apply_theme = [this] {
+        const helix::ThemeData theme = theme_manager_get_active_theme();
+        theme_manager_apply_theme(theme, theme_manager_is_dark_mode());
+        process_lvgl(30);
+    };
+    // The colour the label draws in, against the readable choice for its fill.
+    auto check_label = [](lv_obj_t* cell) {
+        REQUIRE(cell != nullptr);
+        lv_obj_t* fill = lv_obj_find_by_name(cell, "tool_switcher_band_fill");
+        lv_obj_t* text = lv_obj_find_by_name(cell, "tool_switcher_band_text");
+        REQUIRE(fill != nullptr);
+        REQUIRE(text != nullptr);
+        REQUIRE_FALSE(lv_obj_is_hidden(fill));
+        // A single colour paints the fill's bg; a multi-colour spool its stops.
+        const std::vector<lv_color_t> stops = ui::swatch_paint_colors(fill);
+        const lv_color_t want = theme_manager_get_readable_on(
+            stops.empty() ? lv_obj_get_style_bg_color(fill, LV_PART_MAIN) : stops.front());
+        CHECK(lv_color_to_u32(lv_obj_get_style_text_color(text, LV_PART_MAIN)) ==
+              lv_color_to_u32(want));
+        return lv_color_to_u32(want);
+    };
+
+    resize_content(h, 214, 93);
+    process_lvgl(30);
+    REQUIRE(mode() == static_cast<int>(ToolSwitcherMode::Rail));
+    apply_theme();
+    std::vector<uint32_t> seg_text;
+    for (int i = 0; i < 4; ++i) {
+        CAPTURE(i);
+        seg_text.push_back(check_label(named(h, "tool_switcher_seg_" + std::to_string(i))));
+    }
+    // The rig loads a light lane and a dark one, so both answers are checked.
+    REQUIRE(std::count(seg_text.begin(), seg_text.end(), seg_text.front()) < 4);
+
+    for (const int head : {0, 1}) {
+        CAPTURE(head);
+        ToolState::instance().set_ams_topology(helix::test::make_head_topology(4, head));
+        resize_content(h, 90, 90);
+        process_lvgl(30);
+        REQUIRE(mode() == static_cast<int>(ToolSwitcherMode::Single));
+        apply_theme();
+        check_label(named(h, "tool_switcher_face"));
+    }
+
+    ToolSwitcherTestAccess::show_picker(h.widget());
+    lv_obj_t* list = ToolSwitcherTestAccess::picker_list(h.widget());
+    REQUIRE(list != nullptr);
+    apply_theme();
+    for (uint32_t i = 0; i < lv_obj_get_child_count(list); ++i) {
+        lv_obj_t* cell = lv_obj_get_child(list, static_cast<int32_t>(i));
+        lv_obj_t* fill = lv_obj_find_by_name(cell, "tool_switcher_band_fill");
+        if (fill == nullptr || lv_obj_is_hidden(fill))
+            continue;
+        CAPTURE(i);
+        check_label(cell);
+    }
+    ToolSwitcherTestAccess::hide_picker(h.widget());
+    process_lvgl(30);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,

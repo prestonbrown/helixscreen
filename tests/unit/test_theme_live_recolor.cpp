@@ -316,6 +316,38 @@ TEST_CASE_METHOD(XMLTestFixture, "a bound text style off at a switch shows when 
     label_subject.reset();
 }
 
+// A widget that binds a color over an inline token publishes the token's value
+// (a favorite macro or unconfigured power device badge over #secondary); the
+// token still follows a mode switch while the subject holds that value.
+TEST_CASE_METHOD(XMLTestFixture, "a token color with a binding over it follows a mode switch",
+                 "[theme][xml]") {
+    RestoreTheme restore;
+    const auto theme = helix::get_builtin_fallback_theme();
+    theme_manager_apply_theme(theme, false);
+    REQUIRE(hex(theme.light.text_muted) != hex(theme.dark.text_muted));
+
+    helix::Subject bound{};
+    bound.init_color(lv_color_hex(hex(theme.light.text_muted)));
+    lv_xml_register_subject(nullptr, "lr_token_bound", &bound);
+    REQUIRE(lv_xml_register_component_from_data("lr_token_under_bind", R"(<component>
+  <view extends="lv_obj" width="300" height="100">
+    <text_small name="status" text="Off" style_text_color="#text_muted">
+      <bind_style_prop prop="text_color" subject="lr_token_bound"/>
+    </text_small>
+  </view>
+</component>)") == LV_RESULT_OK);
+    lv_obj_t* root = create_component("lr_token_under_bind");
+    REQUIRE(root != nullptr);
+    lv_obj_t* status = named(root, "status");
+    REQUIRE(text_rgb(status) == hex(theme.light.text_muted));
+
+    theme_manager_apply_theme(theme, true);
+    CHECK(text_rgb(status) == hex(theme.dark.text_muted));
+
+    lv_obj_delete(root);
+    bound.reset();
+}
+
 // A status color handed down through a component prop (history_list_row's
 // row_status) is the author's, whichever token or literal the caller passed.
 TEST_CASE_METHOD(XMLTestFixture, "a text color passed through a component prop survives a switch",
