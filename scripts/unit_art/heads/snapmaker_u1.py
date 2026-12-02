@@ -19,9 +19,9 @@ FAN_CORE, FAN_BLADES, FAN_HUB = "#e7b622", "#a88213", "#d4a21c"  # the fan is ye
 HALF_WIDTH, DEPTH, BOTTOM, TOP = 0.3, 1.0, 0.05, 1.0
 SHROUD_DEPTH = 0.55
 ROUND = 0.12  # the radius of the shroud's top front edge
-CORNER_BEVEL = 0.1
+CORNER_BEVEL = 0.06  # the front turns into the side walls over a tight round
 FAN_Z, SEAM_Z = 0.41, 0.14  # the fan's opening sits low on the shroud
-FAN_SINK = 0.014  # how far the fan shows below its opening's centre, under the upper wall's shadow
+OPENING_R, FAN_R, FAN_INSET = 0.19, 0.11, 0.08  # the round opening, and the fan set back in it
 # The logo is small and stands just over the fan's opening.
 LOGO_Z, LOGO_LETTER_W, LOGO_LETTER_H, LOGO_GAP = 0.62, 0.024, 0.032, 0.007
 COLLAR = (0.04, 0.8)
@@ -71,18 +71,19 @@ def _deck(d):
 
 
 def _fan(d):
-    """The fan set back in a round opening in the shroud: the opening's rim, its white inner wall
-    in shade, then the fan, sitting low in the opening so the wall shows most above it."""
-    d.disc(0.0, FAN_Z, 0.185, -0.002, TRIM)
-    d.disc(0.0, FAN_Z, 0.172, -0.003, "#a9aaa6", amb=0.9, dif=0.2, spec=0.0)
-    z = FAN_Z - FAN_SINK
-    d.disc(0.0, z, 0.15, -0.004, HOLE, amb=0.9, dif=0.2, spec=0.0)
-    d.disc(0.0, z, 0.12, -0.005, FAN_CORE)
+    """The fan set deep in a round opening in the shroud, centred on the front. The opening shows
+    its shaded inner wall; the fan, FAN_INSET behind the face, is drawn in its own plane, so it
+    stands shifted toward the far side of the opening as the camera sees it. It is small enough
+    to stay inside the opening's edge at that depth."""
+    d.disc(0.0, FAN_Z, OPENING_R, -0.002, "#c6c7c2", amb=0.95, dif=0.1, spec=0.0)
+    y = FAN_INSET
+    d.disc(0.0, FAN_Z, FAN_R + 0.025, y, HOLE, amb=0.9, dif=0.2, spec=0.0)
+    d.disc(0.0, FAN_Z, FAN_R, y - 0.001, FAN_CORE)
     if d.detail:
         for i in range(20):
             t = 2 * math.pi * i / 20
-            d.scene.line([(0.12 * k * math.cos(t), -0.006, z + 0.12 * k * math.sin(t)) for k in (0.72, 0.98)], FAN_BLADES, 0.005)
-        d.disc(0.0, z, 0.02, -0.006, FAN_HUB, sides=12)
+            d.scene.line([(FAN_R * k * math.cos(t), y - 0.002, FAN_Z + FAN_R * k * math.sin(t)) for k in (0.72, 0.98)], FAN_BLADES, 0.005)
+        d.disc(0.0, FAN_Z, 0.02, y - 0.002, FAN_HUB, sides=12)
 
 
 def draw_head(d):
@@ -90,7 +91,10 @@ def draw_head(d):
     w = HALF_WIDTH
     d.scene.prism([(w, SHROUD_DEPTH), (w, DEPTH), (-w, DEPTH), (-w, SHROUD_DEPTH)], BOTTOM + 0.03, TOP, BODY)
     # Fewer bands on the small tier, where their seams would stripe the white.
-    lofted_cover(d, _lean, _half_width, CORNER_BEVEL, BOTTOM, TOP, SHROUD_DEPTH, WHITE, stations=48 if d.detail else 10)
+    # The white wraps the sides back to the deck; lit by more ambient light than the kit's default
+    # so the shaded side wall still reads as white beside the black body behind it.
+    lofted_cover(d, _lean, _half_width, CORNER_BEVEL, BOTTOM, TOP, SHROUD_DEPTH, WHITE, stations=48 if d.detail else 4,
+                 amb=0.82, dif=0.4)
     _deck(d)
     _fan(d)
     if d.detail:

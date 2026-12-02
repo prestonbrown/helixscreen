@@ -161,8 +161,9 @@ class Drawing:
                 self.scene.poly(pts, kit.shade(self.camera, "#ffffff", nrm, amb=0.62, dif=0.45, spec=0.3), lane=0)
 
 
-def lofted_cover(d, lean, half_width, corner, z0, z1, depth, color, stations=48):
-    """A cover whose face leans back by lean(z) and whose width is half_width(z), its corners rounded by corner."""
+def lofted_cover(d, lean, half_width, corner, z0, z1, depth, color, stations=48, **shade):
+    """A cover whose face leans back by lean(z) and whose width is half_width(z), its corners rounded by corner.
+    shade passes Drawing.facet's lighting (amb, dif, spec) to every facet."""
 
     def section(z):
         y, w = lean(z), half_width(z)
@@ -180,13 +181,13 @@ def lofted_cover(d, lean, half_width, corner, z0, z1, depth, color, stations=48)
                 turn = math.pi / 2 * (j - 0.5) / 6 if j else 0.0
                 if side * math.sin(turn) * d.camera.view[0] - math.cos(turn) * d.camera.view[1] <= 0:
                     continue
-                d.facet([(side * a[j][0], a[j][1], za), (side * a[j + 1][0], a[j + 1][1], za), (side * b[j + 1][0], b[j + 1][1], zb), (side * b[j][0], b[j][1], zb)], color)
-        d.facet([(a[-1][0], a[-1][1], za), (a[-1][0], depth, za), (b[-1][0], depth, zb), (b[-1][0], b[-1][1], zb)], color)
+                d.facet([(side * a[j][0], a[j][1], za), (side * a[j + 1][0], a[j + 1][1], za), (side * b[j + 1][0], b[j + 1][1], zb), (side * b[j][0], b[j][1], zb)], color, **shade)
+        d.facet([(a[-1][0], a[-1][1], za), (a[-1][0], depth, za), (b[-1][0], depth, zb), (b[-1][0], b[-1][1], zb)], color, **shade)
     top = section(z1)
     w = top[-1][0]
     right = [(x, y, z1) for x, y in top]
     left = [(-x, y, z1) for x, y in reversed(top[1:])]
-    d.facet(right + [(w, depth, z1), (-w, depth, z1)] + left, color)
+    d.facet(right + [(w, depth, z1), (-w, depth, z1)] + left, color, **shade)
 
 
 LETTER_STROKES = {
