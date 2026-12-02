@@ -331,7 +331,10 @@ std::pair<std::string, std::string> ToolHeadsModel::target_lines(int i, bool nam
 
 std::string ToolHeadsModel::row_label(int i, bool names) const {
     const HeadIdentity head = head_identity(i);
-    return names ? active_head_name_label(head) : active_head_badge_label(head);
+    // The narrow form is the badge the toolhead glyphs wear, so a head with no
+    // G-code name reads "E0" here as it does on the filament path.
+    return names ? active_head_name_label(head)
+                 : head_toolhead_badge_label(active_tool_number_style(), head);
 }
 
 void ToolHeadsModel::fit_row_labels(const std::string& key, int cell_w) {

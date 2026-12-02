@@ -208,7 +208,7 @@ TEST_CASE_METHOD(ToolStateFixture,
     CHECK(model.picker_lines(5, ToolLabelForm::Full).first == "Tool 6");
     CHECK(model.picker_lines(5, ToolLabelForm::Full).second == "T9");
     CHECK(model.row_label(5, true) == "Tool 6");
-    CHECK(model.row_label(5, false) == "6");
+    CHECK(model.row_label(5, false) == "E6");
 }
 
 TEST_CASE_METHOD(ToolStateFixture,
