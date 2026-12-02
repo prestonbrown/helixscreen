@@ -365,6 +365,13 @@ AmsSystemInfo AmsBackendHappyHare::get_system_info() const {
         unit.environment.reset();
         if (const SlotInfo* lane = shown >= 0 ? info.get_slot_global(shown) : nullptr) {
             unit.environment = lane->environment;
+            // A lane with its own heater reports that heater's temperature.
+            if (unit.environment && shown < static_cast<int>(filament_heaters_.size())) {
+                const auto h = heater_temp_.find(filament_heaters_[shown]);
+                if (h != heater_temp_.end()) {
+                    unit.environment->temperature_c = h->second;
+                }
+            }
         }
     }
 

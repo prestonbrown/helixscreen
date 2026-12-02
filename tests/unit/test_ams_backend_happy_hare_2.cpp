@@ -448,6 +448,9 @@ TEST_CASE_METHOD(HhHelper, "Happy Hare per-gate sensors map to the right unit (m
     REQUIRE(helper.test_apply_filament_heater_status(status));
     REQUIRE(helper.test_apply_environment_sensor_status(status));
 
+    // Unit chips read the selected lane: gate 0 last used, gate 2 active.
+    helper.test_parse_mmu_state({{"gate", 0}});
+    helper.test_parse_mmu_state({{"gate", 2}});
     auto info = helper.get_system_info();
     REQUIRE(info.units.size() == 2);
 

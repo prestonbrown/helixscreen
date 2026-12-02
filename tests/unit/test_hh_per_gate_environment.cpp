@@ -172,11 +172,12 @@ TEST_CASE("Happy Hare short per-gate list does not shift the next unit's gates",
                                                          {"aht10 Lane_3", reading(24.0, 13.0)},
                                                          {"aht10 Lane_4", reading(24.0, 14.0)}}));
 
+    helper.test_parse_mmu_state({{"gate", 3}});
     const auto info = helper.get_system_info();
     CHECK_FALSE(info.get_slot_global(2)->environment.has_value());
     REQUIRE(info.get_slot_global(3)->environment.has_value());
     CHECK(info.get_slot_global(3)->environment->humidity_pct == Catch::Approx(13.0f));
-    // The unit's own reading comes from its first gate's sensor.
+    // The unit's chip reads its active lane.
     REQUIRE(info.units[1].environment.has_value());
     CHECK(info.units[1].environment->humidity_pct == Catch::Approx(13.0f));
 }
