@@ -3456,6 +3456,7 @@ translations:
   'Not enough free memory to listen to belts: {} MB free, {} MB needed.': 'Memória livre insuficiente para ouvir as correias: {} MB livres, {} MB necessários.'
   Not enough free space on the printer for this file. Free some in Settings > System > Storage.: 'Não há espaço livre suficiente na impressora para este arquivo. Libere espaço em Configurações > Sistema > Armazenamento.'
   Not enough free space on the printer to unpack the firmware: 'Espaço livre insuficiente na impressora para descompactar o firmware'
+  Not enough free space to download this video ({} needed): 'Espaço livre insuficiente para baixar este vídeo ({} necessários)'
   Not enough frequency data from the sweeps. Try again.: 'Dados de frequência insuficientes nas medições. Tente novamente.'
   Not enough room for this widget. Rearrange or remove widgets to make space.: Não há espaço suficiente para este widget. Reorganize ou remova widgets para criar espaço.
   Not enough room to put the widget back. It stays removed.: 'Não há espaço suficiente para restaurar o widget. Ele continua removido.'
@@ -5755,6 +5756,8 @@ translations:
   This replaces this screen's home layout for this printer with the one on the printer's own screen.: "Isso substitui o layout da tela inicial desta tela para esta impressora pelo layout da tela da própria impressora."
   This resume needs a newer version of HelixScreen.: Esta retomada precisa de uma versão mais nova do HelixScreen.
   This screen: 'Esta tela'
+  This screen can't download videos over HTTPS: 'Esta tela não pode baixar vídeos por HTTPS'
+  This screen can't download videos over HTTPS. Scan the code with your phone to watch the timelapse.: 'Esta tela não pode baixar vídeos por HTTPS. Escaneie o código com seu celular para assistir ao timelapse.'
   This screen can't play videos: 'Esta tela não pode reproduzir vídeos'
   This screen can't play videos. Scan the code with your phone to watch the timelapse.: 'Esta tela não pode reproduzir vídeos. Escaneie o código com seu celular para assistir ao timelapse.'
   This sets the nozzle size in the printer config.: "Isto define o tamanho do bico na configuração da impressora."

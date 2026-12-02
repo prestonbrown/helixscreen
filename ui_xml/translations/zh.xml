@@ -3327,6 +3327,7 @@
   <translation tag="Not enough free memory to listen to belts: {} MB free, {} MB needed." zh="可用内存不足，无法聆听皮带：可用 {} MB，需要 {} MB。"/>
   <translation tag="Not enough free space on the printer for this file. Free some in Settings &gt; System &gt; Storage." zh="打印机上的可用空间不足以存放此文件。请在设置 &gt; 系统 &gt; 存储中释放空间。"/>
   <translation tag="Not enough free space on the printer to unpack the firmware" zh="打印机可用空间不足，无法解压固件"/>
+  <translation tag="Not enough free space to download this video ({} needed)" zh="可用空间不足，无法下载此视频（需要 {}）"/>
   <translation tag="Not enough frequency data from the sweeps. Try again." zh="扫频得到的频率数据不足，请重试。"/>
   <translation tag="Not enough room for this widget. Rearrange or remove widgets to make space." zh="没有足够的空间放置此小组件。请重新排列或移除小组件以腾出空间。"/>
   <translation tag="Not enough room to put the widget back. It stays removed." zh="没有足够的空间恢复此小组件。它仍处于移除状态。"/>
@@ -5521,6 +5522,8 @@
   <translation tag="This replaces this screen&apos;s home layout for this printer with the one on the printer&apos;s own screen." zh="这将用打印机自身屏幕上的布局替换此屏幕上该打印机的主屏幕布局。"/>
   <translation tag="This resume needs a newer version of HelixScreen." zh="此恢复需要更新版本的 HelixScreen。"/>
   <translation tag="This screen" zh="此屏幕"/>
+  <translation tag="This screen can&apos;t download videos over HTTPS" zh="此屏幕无法通过 HTTPS 下载视频"/>
+  <translation tag="This screen can&apos;t download videos over HTTPS. Scan the code with your phone to watch the timelapse." zh="此屏幕无法通过 HTTPS 下载视频。用手机扫描二维码观看延时摄影。"/>
   <translation tag="This screen can&apos;t play videos" zh="此屏幕无法播放视频"/>
   <translation tag="This screen can&apos;t play videos. Scan the code with your phone to watch the timelapse." zh="此屏幕无法播放视频。用手机扫描二维码观看延时摄影。"/>
   <translation tag="This sets the nozzle size in the printer config." zh="这会在打印机配置中设置喷嘴尺寸。"/>

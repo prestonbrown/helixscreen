@@ -3327,6 +3327,7 @@
   <translation tag="Not enough free memory to listen to belts: {} MB free, {} MB needed." en="Not enough free memory to listen to belts: {} MB free, {} MB needed."/>
   <translation tag="Not enough free space on the printer for this file. Free some in Settings &gt; System &gt; Storage." en="Not enough free space on the printer for this file. Free some in Settings &gt; System &gt; Storage."/>
   <translation tag="Not enough free space on the printer to unpack the firmware" en="Not enough free space on the printer to unpack the firmware"/>
+  <translation tag="Not enough free space to download this video ({} needed)" en="Not enough free space to download this video ({} needed)"/>
   <translation tag="Not enough frequency data from the sweeps. Try again." en="Not enough frequency data from the sweeps. Try again."/>
   <translation tag="Not enough room for this widget. Rearrange or remove widgets to make space." en="Not enough room for this widget. Rearrange or remove widgets to make space."/>
   <translation tag="Not enough room to put the widget back. It stays removed." en="Not enough room to put the widget back. It stays removed."/>
@@ -5521,6 +5522,8 @@
   <translation tag="This replaces this screen&apos;s home layout for this printer with the one on the printer&apos;s own screen." en="This replaces this screen&apos;s home layout for this printer with the one on the printer&apos;s own screen."/>
   <translation tag="This resume needs a newer version of HelixScreen." en="This resume needs a newer version of HelixScreen."/>
   <translation tag="This screen" en="This screen"/>
+  <translation tag="This screen can&apos;t download videos over HTTPS" en="This screen can&apos;t download videos over HTTPS"/>
+  <translation tag="This screen can&apos;t download videos over HTTPS. Scan the code with your phone to watch the timelapse." en="This screen can&apos;t download videos over HTTPS. Scan the code with your phone to watch the timelapse."/>
   <translation tag="This screen can&apos;t play videos" en="This screen can&apos;t play videos"/>
   <translation tag="This screen can&apos;t play videos. Scan the code with your phone to watch the timelapse." en="This screen can&apos;t play videos. Scan the code with your phone to watch the timelapse."/>
   <translation tag="This sets the nozzle size in the printer config." en="This sets the nozzle size in the printer config."/>

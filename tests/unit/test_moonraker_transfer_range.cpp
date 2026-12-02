@@ -493,3 +493,73 @@ TEST_CASE("thumbnail download stores PNG bytes whatever the server's format",
 
     std::filesystem::remove_all(dir);
 }
+
+// download_file_to_path writes <dest>.part and moves it into place only once
+// the whole body is in, so the destination is the whole file or absent.
+TEST_CASE("a file download lands whole at the destination and leaves no partial",
+          "[api][transfer][download]") {
+    char dir_tmpl[] = "/tmp/helix_file_dl_XXXXXX";
+    REQUIRE(::mkdtemp(dir_tmpl) != nullptr);
+    const std::string dir = dir_tmpl;
+    const std::string dest = dir + "/video.mp4";
+    const std::string payload = make_payload(kPayloadSize);
+    RangeResponder server(false, payload);
+    TransferHarness harness(server.base_url());
+
+    const auto out = await([&](auto ok, auto err) {
+        harness.api->download_file_to_path("timelapse", "video.mp4", dest, ok, err);
+    });
+    REQUIRE(out.ok);
+    CHECK(read_fixture(dest.c_str()) == payload);
+    CHECK_FALSE(std::filesystem::exists(dest + ".part"));
+
+    std::filesystem::remove_all(dir);
+}
+
+TEST_CASE("a cancelled file download stops and deletes what it wrote",
+          "[api][transfer][download]") {
+    char dir_tmpl[] = "/tmp/helix_file_cancel_XXXXXX";
+    REQUIRE(::mkdtemp(dir_tmpl) != nullptr);
+    const std::string dir = dir_tmpl;
+    const std::string dest = dir + "/video.mp4";
+    constexpr size_t kLargePayload = 4 * 1024 * 1024;
+    RangeResponder server(false, make_payload(kLargePayload));
+    TransferHarness harness(server.base_url());
+
+    auto cancel = std::make_shared<std::atomic<bool>>(false);
+    std::atomic<size_t> seen{0};
+    const auto out = await([&](auto ok, auto err) {
+        harness.api->download_file_to_path(
+            "timelapse", "video.mp4", dest, ok, err,
+            [&](size_t received, size_t) {
+                seen = received;
+                cancel->store(true);
+            },
+            cancel);
+    });
+    REQUIRE(seen.load() > 0);
+    CHECK_FALSE(out.ok);
+    CHECK_FALSE(std::filesystem::exists(dest));
+    CHECK_FALSE(std::filesystem::exists(dest + ".part"));
+
+    std::filesystem::remove_all(dir);
+}
+
+TEST_CASE("a file download refuses a destination that climbs out of its folder",
+          "[api][transfer][download]") {
+    char dir_tmpl[] = "/tmp/helix_file_dotdot_XXXXXX";
+    REQUIRE(::mkdtemp(dir_tmpl) != nullptr);
+    const std::string dir = dir_tmpl;
+    std::filesystem::create_directories(dir + "/sub");
+    RangeResponder server(false, make_payload(1024));
+    TransferHarness harness(server.base_url());
+
+    const auto out = await([&](auto ok, auto err) {
+        harness.api->download_file_to_path("timelapse", "x.mp4", dir + "/sub/../escaped.mp4", ok,
+                                           err);
+    });
+    CHECK_FALSE(out.ok);
+    CHECK_FALSE(std::filesystem::exists(dir + "/escaped.mp4"));
+
+    std::filesystem::remove_all(dir);
+}

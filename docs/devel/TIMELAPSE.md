@@ -213,6 +213,26 @@ The timelapse settings overlay manages videos:
 print holds the machine a tap goes to the phone, the same rule that holds back thumbnail
 extraction: a full-length decode is CPU Klipper needs. Each card's badge says which (`tap_badge_for()`).
 
+**Remote downloads** (`include/timelapse_download.h`). A video from a Moonraker on another
+host is copied into `<runtime dir>/helix_timelapse/` before it plays:
+
+- **Name** - `local_download_name()`: a hash of the printer and the server's name, then that
+  name's last element reduced to `[A-Za-z0-9._-]` with no leading dot. A name from the file
+  listing never forms a local path, and `download_file_to_path()` refuses a destination with a
+  `..` element besides.
+- **Before starting** - `check_download()`: refused when the URL is https and libhv has no TLS
+  (Android; the platform bridge returns whole bodies in memory, so it cannot stream a video to
+  disk; the QR fallback is offered instead), or when the listed size plus 16 MiB of headroom is
+  more than the free space. A copy already on disk with the listed size plays without a
+  download (`reuse_local_copy()`).
+- **While it runs** - a progress row with Cancel under the render controls. The transfer writes
+  `<name>.part` and renames it only when every byte has arrived; a cancel, an error status, a
+  short body or a failed write deletes the partial file. Leaving the browser cancels it. The
+  Moonraker API key reaches the request through libhv's request hook (`moonraker_auth_http.h`),
+  like every other HTTP call to the printer.
+- **Kept** - the three most recently used copies (`kKeptDownloads`); `prune_downloads()` runs on
+  each open of the browser and after each download, and deletes any `.part` left behind.
+
 ### In-app player
 
 `TimelapsePlayerOverlay` (`include/ui_overlay_timelapse_player.h`,

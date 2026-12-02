@@ -143,11 +143,13 @@ class MoonrakerFileTransferAPI : public helix::ITransfersAPI {
      * @param on_success Callback with dest_path on success
      * @param on_error Error callback
      * @param on_progress Optional callback for progress updates (called from HTTP thread)
+     * @param cancelled Optional flag; once set, the transfer stops and its partial file
+     *                  is deleted
      */
     void download_file_to_path(const std::string& root, const std::string& path,
                                const std::string& dest_path, StringCallback on_success,
-                               ErrorCallback on_error,
-                               ProgressCallback on_progress = nullptr) override;
+                               ErrorCallback on_error, ProgressCallback on_progress = nullptr,
+                               CancelFlag cancelled = nullptr) override;
 
     /// Defined per transport: the desktop HTTP client writes local copies and
     /// reads suffix ranges; the ESP32 lane does neither.
