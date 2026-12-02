@@ -33,6 +33,7 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <arpa/inet.h>
 #include <cctype>
 #include <sys/socket.h>
 #include <sys/time.h>
@@ -165,9 +166,10 @@ bool label_printer_address_ok(const std::string& address) {
     if (address.empty() || address.size() > 253) {
         return false;
     }
-    // An IPv6 address: hex digits, ':' and '.' (an embedded IPv4 tail), with a ':'.
+    // A ':' makes it an IPv6 address, as the system parses one (no zone, no brackets).
     if (address.find(':') != std::string::npos) {
-        return address.find_first_not_of("0123456789abcdefABCDEF:.") == std::string::npos;
+        in6_addr parsed{};
+        return inet_pton(AF_INET6, address.c_str(), &parsed) == 1;
     }
     // An IPv4 address or a hostname: labels of letters, digits and '-', none empty, none
     // starting or ending with '-', at most 63 characters each.
@@ -183,6 +185,15 @@ bool label_printer_address_ok(const std::string& address) {
         start = end + 1;
     }
     return true;
+}
+
+std::string printing_label_message() {
+    auto& settings = LabelPrinterSettingsManager::instance();
+    if (settings.get_printer_type() == "network" && !settings.get_printer_address().empty()) {
+        return fmt::format(fmt::runtime(lv_tr("Printing label on {}...")),
+                           settings.get_printer_address());
+    }
+    return lv_tr("Printing label...");
 }
 
 void print_spool_label(const SpoolInfo& spool, PrintCallback callback) {

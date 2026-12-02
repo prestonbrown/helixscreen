@@ -322,7 +322,8 @@ Toggle with one, Presets with a list), whose macro fields the user types.
   (`label_sizes_for`, `src/label_printer/label_printer_utils.cpp`), used by printing, the page
   and the browser; one decides whether the size is detected and whether a size forces QR
   Only; one checks an address (`label_printer_address_ok`: an IPv4 or IPv6 address, or a
-  hostname of letters, digits, `.` and `-`, at most 253 characters) and a port (1 to
+  hostname of letters, digits, `.` and `-`, at most 253 characters; an IPv6 address as
+  `inet_pton` parses it) and a port (1 to
   65535), and the screen refuses what it refuses. The page's callbacks run one `apply_*`
   each (`include/ui_settings_label_printer.h`) that the browser runs too.
 - **Declarative dropdowns.** Type, label size, preset and labels per sheet bind published
@@ -345,5 +346,5 @@ Toggle with one, Presets with a list), whose macro fields the user types.
 | Who may call it, and how is that authenticated? | `setup_api`: paired browser, PIN gate, cross-site rules on the POSTs. |
 | Origin and DNS rebinding? | Unchanged. |
 | Size and depth limits? | 32 KB body; a flat object of at most seven known keys; an address of at most 253 characters; every other value an index or integer. |
-| Validation before anything is stored? | All or nothing. A type the device offers now (no Bluetooth where it has none); an address `label_printer_address_ok` passes, or empty; a port 1 to 65535; a size index inside the sizes the resulting printer takes, refused where it is detected; a preset of the three, only QR Only for a size that forces it; labels per sheet inside the sheet's count, only for an IPP printer; a keyboard layout of the page's three. Setting an address contacts nothing: the address is used when someone prints a label. A paired, unlocked browser can point label output at any host the screen could. |
+| Validation before anything is stored? | All or nothing. A type the device offers now (no Bluetooth where it has none); an address `label_printer_address_ok` passes, or empty; a port 1 to 65535; a size index inside the sizes the resulting printer takes, refused where it is detected; a preset of the three, only QR Only for a size that forces it; labels per sheet inside the sheet's count, only for an IPP printer; a keyboard layout of the page's three. Setting an address contacts nothing: the address is used when someone prints a label. A paired, unlocked browser can point label output at any host the screen could. Output starts without a Print press too: a spool new to Spoolman gets its label printed as soon as the printer counts as configured (`ui_ams_edit_overlay`'s new-spool path), so a browser that sets an address turns network label output on. Every print's toast names the host it goes to (`printing_label_message`). |
 | Exact revert? | One deep, per printer (409 `printer_changed`): each touched value as it was, protocol and IPP resource path included (a new address clears the path), through the same functions. A value the screen changed after the POST stays and is listed in `changed_on_device`. |

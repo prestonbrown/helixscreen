@@ -74,6 +74,7 @@ translations:
   ? "The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer."
   : "打印机会对 X 和 Y 归位，将工具头移到热床中央，并用各自的张紧器调整每条皮带。完成后电机会释放，移动打印机前请先归位。"
   'PRESETS: {}': '预设: {}'
+  'Printing label on {}...': '正在 {} 上打印标签...'
   'Save LED macros from a browser?': '保存来自浏览器的 LED 宏？'
   The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting.: 打印机尚未告知如何切换到此打印头。请在其耗材系统完成连接后重试。
   'This address is not one the printer can use. Enter an IP address or a host name.': '打印机无法使用此地址。请输入 IP 地址或主机名。'

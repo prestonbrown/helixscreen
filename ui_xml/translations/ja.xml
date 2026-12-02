@@ -3879,6 +3879,7 @@
   <translation tag="PrinterIdentify" ja="プリンターを識別"/>
   <translation tag="Printers" ja="プリンター"/>
   <translation tag="Printing" ja="印刷"/>
+  <translation tag="Printing label on {}..." ja="{} でラベルを印刷中..."/>
   <translation tag="Printing label..." ja="ラベル印刷中..."/>
   <translation tag="Printing now" ja="印刷中"/>
   <translation tag="Printing test label..." ja="テストラベル印刷中..."/>

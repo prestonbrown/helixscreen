@@ -46,6 +46,10 @@ inline bool label_printer_port_ok(long long port) {
     return port >= 1 && port <= 65535;
 }
 
+/// The toast a label print starts with. A network printer is named by its host, so a
+/// print sent somewhere unexpected shows where it went.
+std::string printing_label_message();
+
 /// Translate a raw label-printer error string into a user-actionable toast message.
 ///
 /// Raw error strings come from BlueZ D-Bus ("br-connection-profile-unavailable",

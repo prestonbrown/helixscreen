@@ -3936,6 +3936,7 @@
   <translation tag="PrinterIdentify" ru="Определить принтер"/>
   <translation tag="Printers" ru="Принтеры"/>
   <translation tag="Printing" ru="Печать"/>
+  <translation tag="Printing label on {}..." ru="Печать этикетки на {}..."/>
   <translation tag="Printing label..." ru="Печать этикетки..."/>
   <translation tag="Printing now" ru="Печать"/>
   <translation tag="Printing test label..." ru="Печать тестовой этикетки..."/>

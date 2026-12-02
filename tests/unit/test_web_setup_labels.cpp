@@ -18,8 +18,10 @@
 #include "label_printer.h"
 #include "label_printer_settings.h"
 #include "label_printer_utils.h"
+#include "settings_manager.h"
 #include "web_setup_labels.h"
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -40,7 +42,7 @@ struct LabelsFixture : LVGLUITestFixture {
         auto& s = LabelPrinterSettingsManager::instance();
         return {s.get_printer_type(),    s.get_printer_protocol(), s.get_ipp_resource_path(),
                 s.get_printer_address(), s.get_printer_port(),     s.get_label_size_index(),
-                s.get_label_preset(),    s.get_label_count(),      ui::scanner_keymap_index()};
+                s.get_label_preset(),    s.get_label_count(),      ui::stored_scanner_keymap()};
     }
     static void store(const LabelsEndpoint::Stored& v) {
         auto& s = LabelPrinterSettingsManager::instance();
@@ -52,13 +54,13 @@ struct LabelsFixture : LVGLUITestFixture {
         s.set_label_size_index(v.size);
         s.set_label_preset(v.preset);
         s.set_label_count(v.label_count);
-        ui::apply_scanner_keymap(v.keymap);
+        ui::store_scanner_keymap(v.keymap);
     }
 
     LabelsFixture() {
         LabelPrinterSettingsManager::instance().init_subjects();
         saved = now();
-        store({"network", "raw", "", "192.168.1.50", 9100, 0, 0, 1, 0});
+        store({"network", "raw", "", "192.168.1.50", 9100, 0, 0, 1, "qwerty"});
     }
     ~LabelsFixture() override {
         store(saved);
@@ -103,7 +105,10 @@ TEST_CASE("label printer address: an IP address or a hostname, nothing else",
           std::string("-a.local"), std::string("a-.local"), std::string("a/b"), std::string("a;b"),
           std::string("fe80::1%eth0"), std::string(64, 'a') + ".local", std::string(254, 'a'),
           // A bracketed IPv6 address is a URL's form, not an address.
-          std::string("[fe80::1]")}) {
+          std::string("[fe80::1]"),
+          // A ':' makes an IPv6 address, which these are not.
+          std::string("1.2.3.4:80"), std::string(":"), std::string("::::"),
+          std::string("fe80::1::2"), std::string("12345::1")}) {
         CAPTURE(refused);
         CHECK_FALSE(label_printer_address_ok(refused));
     }
@@ -278,4 +283,42 @@ TEST_CASE_METHOD(LabelsFixture,
     call(SetupRoute::ApplyLabels, json{{"address", "brother-ql.local"}}.dump(), status);
     CHECK(status == 200);
     CHECK(lv_subject_get_int(invalid) == 0);
+}
+
+TEST_CASE_METHOD(LabelsFixture, "web labels: a revert puts back a layout the list does not hold",
+                 "[web_setup][web_labels]") {
+    ui::store_scanner_keymap("dvorak");
+    int status = 0;
+    call(SetupRoute::ApplyLabels, json{{"keymap", 1}}.dump(), status);
+    REQUIRE(status == 200);
+    call(SetupRoute::RevertLabels, "", status);
+    CHECK(status == 200);
+    CHECK(ui::stored_scanner_keymap() == "dvorak");
+}
+
+TEST_CASE_METHOD(LabelsFixture,
+                 "web labels: a stored type this device lacks reads and saves as network",
+                 "[web_setup][web_labels]") {
+    const auto types = settings::label_printer_types();
+    if (std::find(types.begin(), types.end(), "bluetooth") != types.end()) {
+        SKIP("this device has Bluetooth");
+    }
+    auto& lp = LabelPrinterSettingsManager::instance();
+    lp.set_printer_type("bluetooth");
+    // The page publishes its choices on opening and on refresh.
+    settings::publish_label_printer_choices();
+    CHECK(lp.get_printer_type() == "network");
+
+    lp.set_printer_type("bluetooth");
+    int status = 0;
+    call(SetupRoute::ApplyLabels, json{{"address", "printer.local"}}.dump(), status);
+    CHECK(status == 200);
+    CHECK(lp.get_printer_type() == "network");
+    CHECK(lp.get_printer_address() == "printer.local");
+
+    // The revert goes back to what the page showed, not to the type it cannot use.
+    call(SetupRoute::RevertLabels, "", status);
+    CHECK(status == 200);
+    CHECK(lp.get_printer_type() == "network");
+    CHECK(lp.get_printer_address() == "192.168.1.50");
 }

@@ -494,6 +494,16 @@ LabelPrinterChoices label_printer_choices(const std::string& type, const std::st
     return c;
 }
 
+void normalize_label_printer_type() {
+    auto& settings = LabelPrinterSettingsManager::instance();
+    const auto types = label_printer_types();
+    const auto type = settings.get_printer_type();
+    if (std::find(types.begin(), types.end(), type) == types.end()) {
+        spdlog::warn("[Label Printer] Saved type '{}' is not available here, using network", type);
+        settings.set_printer_type("network");
+    }
+}
+
 LabelPrinterChoices label_printer_choices() {
     auto& s = LabelPrinterSettingsManager::instance();
     return label_printer_choices(s.get_printer_type(), s.get_printer_protocol(), s.get_bt_name(),
@@ -643,6 +653,7 @@ void set_flag(Subject& subject, bool on) {
 } // namespace
 
 void publish_label_printer_choices() {
+    normalize_label_printer_type();
     LabelPrinterChoiceSubjects& s = choice_subjects();
     const auto c = label_printer_choices();
 

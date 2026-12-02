@@ -26,6 +26,13 @@ int scanner_keymap_index();
 /// storing nothing, for an index it does not offer.
 bool apply_scanner_keymap(int index);
 
+/// The layout as the settings file holds it, which the dropdown may not list.
+std::string stored_scanner_keymap();
+
+/// Stores @p keymap as written (a value the dropdown does not list included; the scanner
+/// then reads US, as at startup): what a revert puts back.
+void store_scanner_keymap(const std::string& keymap);
+
 /// Persistent settings overlay for barcode scanner selection and configuration.
 /// Twins LabelPrinterSettingsOverlay: keyboard-layout dropdown, USB device list,
 /// Bluetooth discovery + pairing, Auto-detect option. Reached from the Spoolman

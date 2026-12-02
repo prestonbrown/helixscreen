@@ -3316,7 +3316,8 @@ void AmsEditOverlay::print_label_for(const SpoolInfo& spool_info) {
     }
 
     if (!helix::maybe_show_ipp_print_modal(spool_info, label_outcome_toasts)) {
-        ToastManager::instance().show(ToastSeverity::INFO, lv_tr("Printing label..."), 2000);
+        ToastManager::instance().show(ToastSeverity::INFO, helix::printing_label_message().c_str(),
+                                      2000);
         helix::print_spool_label(spool_info, label_outcome_toasts);
     }
 }

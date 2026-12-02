@@ -789,7 +789,8 @@ void SpoolmanPanel::print_label_for_spool(int spool_id) {
     };
 
     if (!helix::maybe_show_ipp_print_modal(*spool, print_cb)) {
-        ToastManager::instance().show(ToastSeverity::INFO, lv_tr("Printing label..."), 2000);
+        ToastManager::instance().show(ToastSeverity::INFO, helix::printing_label_message().c_str(),
+                                      2000);
         helix::print_spool_label(*spool, print_cb);
     }
 }

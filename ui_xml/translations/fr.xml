@@ -3885,6 +3885,7 @@
   <translation tag="PrinterIdentify" fr="Identifier l&apos;imprimante"/>
   <translation tag="Printers" fr="Imprimantes"/>
   <translation tag="Printing" fr="Impression"/>
+  <translation tag="Printing label on {}..." fr="Impression de l&apos;étiquette sur {}..."/>
   <translation tag="Printing label..." fr="Impression de l&apos;étiquette..."/>
   <translation tag="Printing now" fr="Impression"/>
   <translation tag="Printing test label..." fr="Impression de l&apos;étiquette de test..."/>

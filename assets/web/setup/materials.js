@@ -259,6 +259,10 @@
   authObserver.observe($("pin"), { attributes: true, attributeFilter: ["hidden"] });
 
   // Loaded with the Settings tab; unsent edits survive a switch away and back.
-  $("tabBtnSettings").addEventListener("click", function () { if (!dirty()) load(); });
+  // A clean card is refreshed whenever the Settings tab is shown; tabs.js may show it
+  // before this script runs, so a visible tab loads now too.
+  window.addEventListener("helix-setup-tab", function (e) {
+    if (e.detail === "settings" && !dirty()) load();
+  });
   if (!$("tabSettings").hidden) load();
 })();

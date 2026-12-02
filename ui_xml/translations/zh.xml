@@ -3879,6 +3879,7 @@
   <translation tag="PrinterIdentify" zh="识别打印机"/>
   <translation tag="Printers" zh="打印机"/>
   <translation tag="Printing" zh="打印"/>
+  <translation tag="Printing label on {}..." zh="正在 {} 上打印标签..."/>
   <translation tag="Printing label..." zh="正在打印标签..."/>
   <translation tag="Printing now" zh="正在打印"/>
   <translation tag="Printing test label..." zh="正在打印测试标签..."/>

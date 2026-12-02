@@ -46,7 +46,7 @@ class LabelsEndpoint {
         int size = 0;
         int preset = 0;
         int label_count = 0;
-        int keymap = 0;
+        std::string keymap; ///< as stored, which the page's list may not hold
     };
 
   private:

@@ -77,7 +77,7 @@ LabelsEndpoint::Stored stored_now() {
     auto& s = LabelPrinterSettingsManager::instance();
     return {s.get_printer_type(),    s.get_printer_protocol(), s.get_ipp_resource_path(),
             s.get_printer_address(), s.get_printer_port(),     s.get_label_size_index(),
-            s.get_label_preset(),    s.get_label_count(),      ui::scanner_keymap_index()};
+            s.get_label_preset(),    s.get_label_count(),      ui::stored_scanner_keymap()};
 }
 
 /// The saved USB or Bluetooth printer, shown read only: it is picked on the screen.
@@ -165,7 +165,7 @@ SetupReply LabelsEndpoint::get() const {
                 {"max_address", kMaxLabelPrinterAddress}}},
               {"scanner",
                {{"keymaps", keymap_labels()},
-                {"keymap", now.keymap},
+                {"keymap", ui::scanner_keymap_index()},
                 {"device", SettingsManager::instance().get_scanner_device_name()}}},
               {"can_revert", can_revert()}});
 }
@@ -205,7 +205,9 @@ SetupReply LabelsEndpoint::apply(const std::string& body) {
             return bad("type needs one of the connection types this device offers");
         }
     }
-    const std::string next_type = type.value_or(before.type);
+    // A stored type this device lacks reads as network, as the page shows it.
+    const auto shown = settings::label_printer_choices();
+    const std::string next_type = type.value_or(shown.types[static_cast<size_t>(shown.type)]);
     const bool type_changes = type.has_value();
     const std::string next_protocol =
         type_changes && next_type != "network" ? "raw" : before.protocol;
@@ -275,7 +277,12 @@ SetupReply LabelsEndpoint::apply(const std::string& body) {
         return json_reply(200, {{"changed", 0}});
     }
 
-    // Every value was checked against the state it lands in, so each row takes it.
+    // Every value was checked against the state it lands in, so each row takes it. A type
+    // this device lacks becomes network first, as the page saves it on opening.
+    settings::normalize_label_printer_type();
+    // The revert goes back to the settings as the page shows them, never to a type this
+    // device lacks.
+    const Stored base = stored_now();
     bool stored = true;
     if (type) {
         stored &= settings::apply_label_printer_type(*type);
@@ -301,7 +308,7 @@ SetupReply LabelsEndpoint::apply(const std::string& body) {
     if (!stored) {
         spdlog::warn("[WebSetup] a label printer value was refused after its check");
     }
-    revert_ = Revert{Config::get_instance()->get_active_printer_id(), before, stored_now()};
+    revert_ = Revert{Config::get_instance()->get_active_printer_id(), base, stored_now()};
     show_on_screen();
     spdlog::info("[WebSetup] Label printer settings changed from the browser");
     return json_reply(200, {{"changed", 1}});
@@ -361,7 +368,7 @@ SetupReply LabelsEndpoint::revert() {
         lp.set_label_count(r.before.label_count);
     }
     if (back("keymap", r.before.keymap, r.after.keymap, now.keymap)) {
-        ui::apply_scanner_keymap(r.before.keymap);
+        ui::store_scanner_keymap(r.before.keymap);
     }
     show_on_screen();
     spdlog::info("[WebSetup] Label printer settings reverted from the browser");

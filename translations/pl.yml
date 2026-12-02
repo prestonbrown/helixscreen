@@ -118,6 +118,7 @@ translations:
   ? The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer.
   : Drukarka bazuje X i Y, przesuwa głowicę na środek stołu i ustawia każdy pasek jego napinaczem. Na koniec silniki są zwalniane, więc przed ruchem drukarki wykonaj bazowanie.
   'PRESETS: {}': 'USTAWIENIA: {}'
+  'Printing label on {}...': 'Drukowanie etykiety na {}...'
   'Save LED macros from a browser?': 'Zapisać makra LED z przeglądarki?'
   The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting.: Drukarka nie podała jeszcze, jak pobrać tę głowicę. Spróbuj ponownie, gdy jej system filamentu zakończy łączenie.
   'This address is not one the printer can use. Enter an IP address or a host name.': 'Drukarka nie może użyć tego adresu. Wpisz adres IP lub nazwę hosta.'

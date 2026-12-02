@@ -74,6 +74,7 @@ translations:
   ? "The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer."
   : "La stampante esegue l'homing di X e Y, porta la testina al centro del piano e regola ogni cinghia con il suo tenditore. Alla fine i motori vengono rilasciati, quindi eseguire l'homing prima di muovere la stampante."
   'PRESETS: {}': 'PRESET: {}'
+  'Printing label on {}...': 'Stampa dell''etichetta su {}...'
   'Save LED macros from a browser?': 'Salvare le macro LED da un browser?'
   The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting.: La stampante non ha ancora indicato come prelevare questa testina. Riprova quando il suo sistema di filamento avrà finito di connettersi.
   'This address is not one the printer can use. Enter an IP address or a host name.': 'La stampante non può usare questo indirizzo. Inserisci un indirizzo IP o un nome host.'

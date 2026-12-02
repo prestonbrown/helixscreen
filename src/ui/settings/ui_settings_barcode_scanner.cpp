@@ -10,6 +10,7 @@
 #include "ui_utils.h"
 
 #include "bluetooth_loader.h"
+#include "config.h"
 #include "core/log_redact.h"
 #include "core/update_queue.h"
 #include "helix_thread.h"
@@ -405,10 +406,26 @@ bool apply_scanner_keymap(int index) {
     if (index < 0 || index >= static_cast<int>(std::size(kScannerKeymaps))) {
         return false;
     }
-    const char* keymap = kScannerKeymaps[index];
-    helix::SettingsManager::instance().set_scanner_keymap(keymap);
-    helix::UsbScannerMonitor::set_active_layout(helix::UsbScannerMonitor::parse_keymap(keymap));
+    store_scanner_keymap(kScannerKeymaps[index]);
     return true;
+}
+
+std::string stored_scanner_keymap() {
+    return Config::get_instance()->get<std::string>("/scanner/keymap", "qwerty");
+}
+
+void store_scanner_keymap(const std::string& keymap) {
+    const bool listed = std::any_of(std::begin(kScannerKeymaps), std::end(kScannerKeymaps),
+                                    [&keymap](const char* k) { return keymap == k; });
+    // The scanner reads an unlisted layout as US, as it does at startup.
+    const std::string used = listed ? keymap : std::string("qwerty");
+    helix::SettingsManager::instance().set_scanner_keymap(used);
+    helix::UsbScannerMonitor::set_active_layout(helix::UsbScannerMonitor::parse_keymap(used));
+    if (!listed) {
+        Config* config = Config::get_instance();
+        config->set<std::string>("/scanner/keymap", keymap);
+        config->save();
+    }
 }
 
 void BarcodeScannerSettingsOverlay::refresh() {

@@ -74,6 +74,7 @@ translations:
   ? "The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer."
   : "プリンターはXとYを原点復帰し、ツールヘッドをベッド中央に移動して各ベルトをテンショナーで調整します。終了時にモーターが解放されるため、プリンターを動かす前に原点復帰してください。"
   'PRESETS: {}': 'プリセット: {}'
+  'Printing label on {}...': '{} でラベルを印刷中...'
   'Save LED macros from a browser?': 'ブラウザーからのLEDマクロを保存しますか？'
   The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting.: このツールヘッドを取り付ける方法がまだプリンターから送られていません。フィラメントシステムの接続が完了してから、もう一度お試しください。
   'This address is not one the printer can use. Enter an IP address or a host name.': 'このアドレスはプリンターで使用できません。IPアドレスまたはホスト名を入力してください。'

@@ -45,6 +45,10 @@ const char* label_printer_type_name(const std::string& key);
 /// The choices for the stored settings.
 LabelPrinterChoices label_printer_choices();
 
+/// A stored type this device no longer offers (Bluetooth on a device without it) becomes
+/// network and is saved, so the page, Web Setup and printing all use the same printer.
+void normalize_label_printer_type();
+
 /// The choices for these settings: what the page would offer once they are stored.
 LabelPrinterChoices label_printer_choices(const std::string& type, const std::string& protocol,
                                           const std::string& bt_name, int size, int preset,
