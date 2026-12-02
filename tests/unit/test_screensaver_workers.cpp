@@ -2,11 +2,8 @@
 
 #if HELIX_ENABLE_SCREENSAVER
 
+#include "../test_helpers/calling_thread_cpus.h"
 #include "screensaver_workers.h"
-
-#if defined(__linux__)
-#include <sched.h>
-#endif
 
 #include <atomic>
 #include <set>
@@ -65,21 +62,7 @@ TEST_CASE("one saver lane is the caller alone", "[screensaver][saver_workers]") 
 }
 
 #if defined(__linux__)
-namespace {
-std::set<int> calling_thread_cpus() {
-    cpu_set_t set;
-    CPU_ZERO(&set);
-    std::set<int> cpus;
-    if (sched_getaffinity(0, sizeof(set), &set) == 0) {
-        for (int c = 0; c < CPU_SETSIZE; c++) {
-            if (CPU_ISSET(c, &set)) {
-                cpus.insert(c);
-            }
-        }
-    }
-    return cpus;
-}
-} // namespace
+using helix::test::calling_thread_cpus;
 
 TEST_CASE("saver workers given cores keep every lane to them and give the caller its own back",
           "[screensaver][saver_workers]") {

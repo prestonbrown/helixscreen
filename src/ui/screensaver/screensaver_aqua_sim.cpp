@@ -1533,6 +1533,10 @@ size_t AquaSim::heap_bytes() const {
 void AquaSim::set_lanes(size_t lanes, const std::vector<int>& cpus) {
     lanes_ = std::clamp<size_t>(lanes, 1, kMaxRenderLanes);
     lane_cpus_ = cpus;
+    // One lane draws on the caller alone: the threads go, and the caller gets its cores back.
+    if (lanes_ == 1) {
+        workers_.reset();
+    }
 }
 
 void AquaSim::size_shade_lanes(size_t count) {

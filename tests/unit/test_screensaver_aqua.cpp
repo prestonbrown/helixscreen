@@ -4,6 +4,7 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/aqua_sim_test_access.h"
+#include "../test_helpers/calling_thread_cpus.h"
 #include "../test_helpers/sample_checks.h"
 #include "../test_helpers/screensaver_sim_kit.h"
 #include "../test_helpers/screensaver_test_access.h"
@@ -17,6 +18,7 @@
 #include <cmath>
 #include <cstring>
 #include <random>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -656,6 +658,28 @@ TEST_CASE("aqua draws the same frames on several lanes as on one", "[screensaver
     CHECK(differing_frames == 0);
     CHECK(many.renderer().shaded() == one.renderer().shaded());
 }
+
+#if defined(__linux__)
+TEST_CASE("dropping aqua to one lane gives the caller its own cores back at once",
+          "[screensaver][aqua][saver_workers]") {
+    const std::set<int> before = helix::test::calling_thread_cpus();
+    REQUIRE_FALSE(before.empty());
+    const int fast = *before.rbegin();
+    const ClockReading r = reading_at(9 * 3600);
+    TestFrame frame(320, 192, PixelFormat::XRGB8888);
+    std::minstd_rand rng(5);
+    AquaSim sim;
+    sim.set_lanes(2, {fast});
+    sim.init(frame.target, rng, 0, r);
+    std::vector<DirtyRect> dirty;
+    sim.step(33, frame.target, rng, r, dirty);
+    CHECK(helix::test::calling_thread_cpus() == std::set<int>{fast});
+    sim.set_lanes(1);
+    CHECK(helix::test::calling_thread_cpus() == before);
+    sim.step(33, frame.target, rng, r, dirty);
+    CHECK(helix::test::calling_thread_cpus() == before);
+}
+#endif
 
 TEST_CASE("an aqua run replays exactly from a seed, and another seed differs",
           "[screensaver][aqua]") {

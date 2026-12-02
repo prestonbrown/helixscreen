@@ -231,7 +231,8 @@ samples `CLOCK_PROCESS_CPUTIME_ID` (every thread, LVGL's draw thread included) a
   design); a board that mixes designs it cannot rank has none. On a big.LITTLE board the
   saver's threads, the LVGL thread included, keep to the big cores while the saver's workers
   exist (`SaverWorkers`), since the scheduler otherwise settles two half-loaded threads on the
-  little cores. Everything else draws on the LVGL thread
+  little cores. A drop to one thread, as when a print starts mid-run, ends the workers at once
+  and gives the LVGL thread its own cores back. Everything else draws on the LVGL thread
   alone with `saver_budget_share`, as a share of one core: 4 or more cores 100% (50% when every
   core is an in-order efficiency design, `PlatformCapabilities::efficiency_cores_only`), 3 cores
   75%, 2 cores 50%, 1 core 10%. While `SaverHost::is_printing` says a print holds the machine:

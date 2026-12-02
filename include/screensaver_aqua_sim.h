@@ -321,8 +321,9 @@ class AquaSim {
     /// frame, and adds what it wrote to `dirty`. Elsewhere the next frame repaints it anyway.
     void restore(FrameTarget& frame, const DirtyRect& box, std::vector<DirtyRect>& dirty) const;
     /// Lanes the water's render splits into from the next frame on; 1 draws it on the
-    /// caller's thread alone. The picture is the same for every count. With `cpus`, the
-    /// lanes and the caller keep to those cores while the lanes' threads exist.
+    /// caller's thread alone and ends the lanes' threads at once. The picture is the same for
+    /// every count. With `cpus`, the lanes and the caller keep to those cores while the lanes'
+    /// threads exist.
     void set_lanes(size_t lanes, const std::vector<int>& cpus = {});
     size_t heap_bytes() const;
     void clear();
