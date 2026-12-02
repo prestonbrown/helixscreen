@@ -84,6 +84,14 @@ The ring labels on the jog pad show whatever distances you set.
 
 ---
 
+## Toolhead
+
+| Key | Default | Values | What it does |
+|-----|---------|--------|--------------|
+| `nozzle.max_flow_<N>` | absent | `0.5` to `100` (mm³/s) | The most hotend `<N>` melts of any material, counting from 0. Pressure advance tuning never asks a material for more than this. A missing key or `0` means no cap. **Settings > Printing > Toolhead > Max flow**. |
+
+---
+
 ## Capability overrides
 
 HelixScreen detects features such as bed mesh and nozzle cleaning from what Moonraker reports. A capability override forces a feature on or off when detection is wrong. They live in `capability_overrides` in the printer entry.
@@ -134,6 +142,7 @@ The `standard_macros` section is **per screen**. It chooses what the four quick-
 | `quick_button_1` | `"clean_nozzle"` | What button 1 does. |
 | `quick_button_2` | `"bed_level"` | What button 2 does. |
 | `quick_button_3`, `quick_button_4` | `""` | Buttons 3 and 4, empty by default. |
+| `nozzle_offset_cal` | `""` | The macro the **Nozzle Offset** button on the Controls panel runs, on printers with more than one tool. Empty hides the button. There is no detection. **Settings > Printing > Nozzle offset calibration**. |
 | `load_filament`, `unload_filament`, `purge`, `pause`, `resume`, `cancel`, `bed_mesh`, `bed_level`, `screws_tilt`, `clean_nozzle`, `heat_soak`, `park_toolhead` | `""` | The macro run for each standard action. Empty means detect it from your Klipper config. A macro name pins that action to your macro. |
 
 A quick button takes any of the standard action names above, `"builtin:light"` (turns the button into a light switch, hidden while no light can be controlled), or `""` (hides the button). A key that is **absent** is different from `""`: while a light is controllable and no button is set to `"builtin:light"`, the first button whose key is absent and that would otherwise be empty becomes the light switch. A button set to `""` is never filled that way.

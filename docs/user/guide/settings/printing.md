@@ -3,7 +3,7 @@
 **Settings > Printing** holds the settings that change how your printer moves, heats and handles filament, and the buttons and macros HelixScreen runs for you. The page has three sections:
 
 - **MACHINE**: Machine Limits, Motion, Toolhead, Retraction Settings and Enclosure
-- **FILAMENT**: Multi-Filament System Management, Spoolman, Material Temperatures, Print Cost, Z Offset by Material, Allow cold load/unload, Cool nozzle after filament ops, Edit filament on insert, Material presets heat the bed and chamber, Number slots from 0 and Confirm tool changes
+- **FILAMENT**: Multi-Filament System Management, Spoolman, Material Temperatures, Print Cost, Z Offset by Material, Allow cold load/unload, Cool nozzle after filament ops, Edit filament on insert, Material presets heat the bed and chamber, Number slots from 0, Confirm tool changes and Nozzle offset calibration
 - **EXTRAS**: Timelapse, Power-loss recovery, Resume reloads the saved bed mesh, Apply start options to prints from other apps, and Macro Buttons
 
 Rows for things your printer doesn't have are hidden, so your list may be shorter than the one pictured.
@@ -48,12 +48,13 @@ Jog layout, which way the Z buttons move, jog speeds, how far each jog pad butto
 
 ## Toolhead
 
-Tell HelixScreen which nozzle is fitted to each toolhead. It uses the answer to check print files against your printer (see [Does the file fit this printer?](../printing.md#does-the-file-fit-this-printer)) and to size pressure advance tuning. The row's description shows the current size, for example **0.4 mm nozzle**. On a printer with several toolheads it lists each one's size.
+Tell HelixScreen which nozzle is fitted to each toolhead. It uses the answer to check print files against your printer (see [Does the file fit this printer?](../printing.md#does-the-file-fit-this-printer)) and to size pressure advance tuning. Each head can also carry a cap on how much plastic it melts (see **Setting a flow cap** below). The row's description shows the current size, for example **0.4 mm nozzle**. On a printer with several toolheads it lists each one's size.
 
-Tap **Toolhead** to open a page with one card per toolhead. A printer with one nozzle shows one card named **Nozzle**. Where several filament slots feed one nozzle (a hub or an AMS), you still get one card, because the card is for the nozzle and not for each slot. Each card has two rows:
+Tap **Toolhead** to open a page with one card per toolhead. A printer with one nozzle shows one card named **Nozzle**. Where several filament slots feed one nozzle (a hub or an AMS), you still get one card, because the card is for the nozzle and not for each slot. Each card has three rows:
 
 - **Nozzle size**: the diameter of the nozzle. The list runs from 0.2 mm to 1.2 mm.
 - **Flow type**: **Standard** or **High Flow**.
+- **Max flow**: the most this hotend melts, for any material, in mm³/s. It shows **Not set** until you enter a number.
 
 **Changing the size**
 
@@ -72,6 +73,10 @@ A size can't be changed while a print is running or paused. HelixScreen tells yo
 **Setting the flow type**
 
 Most printers do not know whether a nozzle is Standard or High Flow, so the flow type is your statement about the nozzle. A head you have not set shows **Not set** until you pick one. Picking applies at once, with no restart, and HelixScreen remembers it for this printer. A file sliced for High Flow then warns on a Standard head, and the reverse. Until you pick a type, no flow warning appears. On a Snapmaker U1 the printer stores the flow type itself, and High Flow is offered only with a 0.4 mm nozzle.
+
+**Setting a flow cap**
+
+Tap the **Max flow** row on a head and type the cap on the keypad, from 0.5 to 100 mm³/s with one decimal. Enter 0 to clear it. The cap is saved for this printer and each head keeps its own. A nozzle swap keeps it, so change it when you fit a hotend that melts more or less. Pressure advance tuning never asks a material for more than this cap. Where a material states no limit of its own, the cap stands in for it. See [Max flow](#max-flow) under Material Temperatures.
 
 **When a row can't be changed**
 
@@ -197,12 +202,25 @@ Sets the preheat temperatures for each filament material (PLA, PETG, ABS, TPU an
 - **Nozzle Min (°C)** and **Nozzle Max (°C)**: the nozzle's working range for this material. A preset heats the nozzle to the middle of the range.
 - **Bed (°C)**: the bed target.
 - **Chamber (°C)**: the chamber target. Only shown on a printer with a chamber heater.
+- **Flow (mm³/s)**: the most hotend flow this material can use. See [Max flow](#max-flow).
 - **Macro** or **Preheat Macro**: the Klipper macro to run when you preheat this material, or **None**. The field is named **Macro** while **Macro handles heating** is on, and **Preheat Macro** while it is off.
 - **Macro handles heating** (shown once a macro is chosen): when on, only your macro runs and it sets the temperatures. When off, HelixScreen sets the temperatures first and then runs your macro.
 
-Each field has a limit: nozzle 100 to 500 °C, bed 0 to 200 °C, chamber 0 to 120 °C, and Nozzle Min can't be above Nozzle Max. **Reset to Default** puts a built-in material back to its shipped values, and **Save** keeps your edit.
+Each field has a limit: nozzle 100 to 500 °C, bed 0 to 200 °C, chamber 0 to 120 °C, flow 0.5 to 100 mm³/s, and Nozzle Min can't be above Nozzle Max. **Reset to Default** puts a built-in material back to its shipped values, and **Save** keeps your edit.
 
 See [Per-Material Preheat Macros](#per-material-preheat-macros) for when the macro runs.
+
+### Max flow
+
+A hotend melts filament at a limited rate. Past it the extruder skips or the line comes out thin, and a pressure advance test tower printed that fast judges wrong. The **Flow (mm³/s)** field holds that limit for the material. Leave it empty and HelixScreen uses the first of these that states one:
+
+1. The branded filament you picked for the material, when its profile carries its own limit.
+2. The material type's default, taken from OrcaSlicer's generic profile for that type (for example 12 for PLA and 10 for PETG).
+3. The default of the material's family, such as PLA for a PLA variant.
+
+The empty field shows the default it falls back to. A value you type replaces all of them, and typing the default itself stores nothing. A few materials, such as PEEK and PEI, have no default, so tower speeds stay as they are until you enter one. The head's cap from [Toolhead](#toolhead) lowers any of these when it is lower.
+
+The pressure advance tuner is the only place that uses the limit today. See [Pressure Advance Tuning](../calibration.md#pressure-advance-tuning-test-tower).
 
 ### Editing materials and brands by hand
 
@@ -226,7 +244,7 @@ The file has two lists: `types` for materials (PLA, PETG and so on) and `filamen
 
 **Materials (`types`).** An entry with the `name` of a built-in material changes only the fields you list. Everything else keeps its built-in value. The Material Temperatures screen writes to this list too, so a change on the screen shows up in the file and the other way round. An entry with a new `name` adds a material. It then appears in the Material Temperatures list and can be used as a product's `type`.
 
-- Fields: `nozzle_min`, `nozzle_max`, `bed`, `chamber` (0 means no chamber heat), `preheat_macro`, `macro_handles_heating`, `dry_temp`, `dry_time` (minutes), `density` (g/cm³), `category` and `compat_group`.
+- Fields: `nozzle_min`, `nozzle_max`, `bed`, `chamber` (0 means no chamber heat), `max_volumetric_speed` (the Max flow in mm³/s), `preheat_macro`, `macro_handles_heating`, `dry_temp`, `dry_time` (minutes), `density` (g/cm³), `category` and `compat_group`.
 - Write numbers as plain numbers: `205`, not `"205"`. A field holding text or `null` is ignored (with a warning in the log) and the built-in value stays.
 - A new material must set `nozzle_min` and `nozzle_max`, with `nozzle_max` at least `nozzle_min`. One without a usable nozzle range is skipped, with a warning in the log. Set `bed` too; anything else you leave out is 0. Its `compat_group` is its own name unless you set one, so Endless Spool never swaps it for a different material. Set `compat_group` to an existing group (for example `"PLA"`) only if it really can stand in for that group. A material whose `category` is `"Support"` (HIPS, PVA and BVOH are built in that way) is never swapped for another material, whatever its group: its group only sets its drying preset.
 - The built-in list is the `types` section of `assets/filaments.json` in the HelixScreen install folder. Read it for names and defaults, but don't edit it: updates replace it.
@@ -381,6 +399,12 @@ Tapping a filament tube or spool on the filament system's screen never switches 
 
 ---
 
+## Nozzle offset calibration
+
+On a printer with two or more tools, this row picks the Klipper macro that measures the offset between nozzles. Tap the dropdown and choose one of the macros your printer defines. Until you pick one, the **Nozzle Offset** button on the Controls panel stays hidden. Pick **None** to hide it again. The row does not appear on a single-tool printer. See [Nozzle Offset](../calibration.md#nozzle-offset-button) for what the button does.
+
+---
+
 ## Timelapse
 
 > Only shown when the [Moonraker-Timelapse](https://github.com/mainsail-crew/moonraker-timelapse) plugin is installed.
@@ -396,7 +420,7 @@ Sets up how HelixScreen records timelapse videos of your prints.
 
 Changes are saved straight away and sent to Moonraker. The print status screen also has a timelapse switch, so you can turn recording on or off without leaving the print.
 
-If the plugin isn't installed yet, this row is hidden and **Advanced > Timelapse Setup** offers an **Install Wizard** that walks you through the commands. See [Advanced > Timelapse](../advanced.md#timelapse). To watch recorded videos, use **Advanced > Timelapse Videos**.
+If the plugin isn't installed yet, this row is hidden and **Advanced > Setup Timelapse** (in the **ADD-ONS** section) offers an **Install Wizard** that walks you through the commands. See [Advanced > Timelapse](../advanced.md#timelapse). To watch recorded videos, use **Advanced > Timelapse Videos**.
 
 ---
 
