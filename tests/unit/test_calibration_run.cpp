@@ -648,6 +648,20 @@ TEST_CASE("a firmware-managed Z offset is set, and restored, by one command",
           "SET_GCODE_OFFSET Z=0.050");
 }
 
+TEST_CASE("a QIDI calibration result is stored by QIDI's own save while idle",
+          "[calibration_run][zoffset][qidi][2234]") {
+    helix::PrinterDiscovery qidi;
+    qidi.parse_objects(nlohmann::json::array(
+        {"save_variables", "gcode_macro save_zoffset", "gcode_macro set_zoffset"}));
+    // QIDI's PRINT_START replaces the live offset with the stored one, so an
+    // offset set while idle is kept only once the firmware's save stores it.
+    CHECK(helix::zoffset::firmware_managed_offset_gcode(-0.09, qidi, false) ==
+          "SET_GCODE_OFFSET Z=-0.090\nSAVE_ZOFFSET");
+    // Under a print its PRINT_END stores the live offset.
+    CHECK(helix::zoffset::firmware_managed_offset_gcode(-0.09, qidi, true) ==
+          "SET_GCODE_OFFSET Z=-0.090");
+}
+
 TEST_CASE("a guided run's results read as the measured values", "[calibration_run]") {
     CHECK(format_z_offset(-1.3) == "-1.300 mm");
     CHECK(format_pid(22.137, 1.0789, 113.4) == "22.1 / 1.08 / 113");

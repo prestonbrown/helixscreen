@@ -4,7 +4,8 @@
 <component>
   <!-- extends overlay_panel for the shared header, title and back button. An overlay that
        does not extend it renders as a bare box with no way back. -->
-  <view name="ams_zone_overview_overlay" extends="overlay_panel" title="Filament Humidity" bg_color="#screen_bg">
+  <view name="ams_zone_overview_overlay"
+        extends="overlay_panel" z_offset_save_subject="" title="Filament Humidity" bg_color="#screen_bg">
     <overlay_panel-overlay_content flex_flow="column"
                                    style_pad_all="#space_lg" style_pad_gap="#space_sm" scrollable="false">
       <text_muted name="subtitle_label" width="100%" bind_text="zone_ov_subtitle"/>

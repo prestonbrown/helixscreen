@@ -6,6 +6,7 @@
 #include "ui_error_reporting.h"
 #include "ui_modal.h"
 
+#include "ams_state.h"
 #include "app_globals.h"
 #include "config.h"
 #include "core/observer_guard.h"
@@ -461,6 +462,16 @@ AdjustResult adjust(IMoonrakerAPI* api, PrinterState* ps, double session_base_mm
         if (!clear.empty()) {
             gcode = clear + "\n" + gcode;
         }
+        // Firmware that stores the offset only when a print ends would drop
+        // this adjustment at the next print start. The store writes the whole
+        // live offset, so it goes out only when the adjustment started from the
+        // stored value; from an unknown base it would store the bare delta.
+        if (!per_head && ps->get_persisted_z_offset_microns().has_value()) {
+            const std::string store = idle_store_gcode(ps->get_discovery());
+            if (!store.empty()) {
+                gcode += "\n" + store;
+            }
+        }
     }
 
     const double sent_delta = delta_mm;
@@ -598,6 +609,18 @@ bool machine_motion_blocked_now() {
                get_printer_state().print_state().get_machine_motion_blocked_subject()) != 0;
 }
 
+/// A filament system is loading, unloading or otherwise mid-operation. No Save
+/// goes out then: a confirmation raised mid-spool-change reads as the spool
+/// change's own, and the machine-wide save restarts Klipper under the load.
+bool filament_operation_active() {
+    auto& ams = helix::AmsState::instance();
+    if (!ams.are_subjects_initialized()) {
+        return false;
+    }
+    return helix::ams_action_holds_system(
+        static_cast<helix::AmsAction>(lv_subject_get_int(ams.get_ams_action_subject())));
+}
+
 /// Publishes `z_offset_save_available` and holds the observers that keep it
 /// current.
 ///
@@ -626,6 +649,7 @@ struct SaveAvailabilityPublisher {
     ObserverGuard per_tool_z_obs;
     ObserverGuard save_mode_obs;
     ObserverGuard by_material_obs;
+    ObserverGuard filament_action_obs;
 
     void init(bool register_xml) {
         INIT_SUBJECT_INT(z_offset_save_available, 0, subjects, register_xml);
@@ -655,6 +679,10 @@ struct SaveAvailabilityPublisher {
                 ts.get_subjects_lifetime());
         auto& by_material = helix::material_zoffset::MaterialZOffsetState::instance();
         observe(by_material_obs, by_material.rev_subject(), by_material.rev_lifetime());
+        auto& ams = helix::AmsState::instance();
+        if (ams.are_subjects_initialized()) {
+            observe(filament_action_obs, ams.get_ams_action_subject(), ams.get_subjects_lifetime());
+        }
         // The settings toggle writes this subject. A printer switch needs nothing
         // here: its soft restart re-initialises these subjects for the new printer.
         auto& settings = SettingsManager::instance();
@@ -718,11 +746,13 @@ void republish_save_available(lv_observer_t*, lv_subject_t*) {
     // Print Tune's hint is one decision in PrinterProfileState; hand it the setting.
     get_printer_state().profile_state().set_z_offset_save_enabled(facts.save_enabled);
     // The guard follows the route a tap would take: machine-wide while a job
-    // holds the machine is the only blocked one.
+    // holds the machine is blocked, and every route while a filament
+    // operation runs.
     const bool per_material =
         helix::material_zoffset::MaterialZOffsetState::instance().save_target().has_value();
     storage->publish(facts.save_enabled, save_available(facts),
-                     !per_material && machine_motion_blocked_now());
+                     (!per_material && machine_motion_blocked_now()) ||
+                         filament_operation_active());
 }
 
 } // namespace
@@ -758,6 +788,7 @@ void deinit_save_available_subject() {
     storage->per_tool_z_obs.reset();
     storage->save_mode_obs.reset();
     storage->by_material_obs.reset();
+    storage->filament_action_obs.reset();
     storage->motion_blocked_obs.reset();
     storage->subjects.deinit_all();
     storage.reset();
@@ -907,6 +938,11 @@ void save_dirty_offsets_shared() {
                    machine_motion_blocked_now());
     if (route == SaveRoute::None) {
         spdlog::debug("[ZOffsetUtils] No Z-offset adjustment to save");
+        return;
+    }
+    if (filament_operation_active()) {
+        // The buttons are disabled here; this holds for any other caller.
+        spdlog::warn("[ZOffsetUtils] Z-offset save refused while a filament operation runs");
         return;
     }
     if (route == SaveRoute::MacroOwnsOffset) {
@@ -1198,6 +1234,11 @@ std::string firmware_managed_offset_gcode(double z_mm, const PrinterDiscovery& h
         const std::string clear = stale_probe_delta_clear_gcode(hw);
         if (!clear.empty()) {
             cmd = clear + "\n" + cmd;
+        }
+        // An absolute Z= sets the whole offset, so the store has a known base.
+        const std::string store = idle_store_gcode(hw);
+        if (!store.empty()) {
+            cmd += "\n" + store;
         }
     }
     return cmd;

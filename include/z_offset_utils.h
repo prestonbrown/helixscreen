@@ -458,7 +458,9 @@ void save_dirty_offsets(IMoonrakerAPI* api, helix::ui::SaveConfigWatch& save_wat
 
 /// The command that sets a firmware-managed Z offset to @p z_mm, which the
 /// firmware then persists itself. Outside a print it first clears the probe
-/// delta the last print left (stale_probe_delta_clear_gcode()).
+/// delta the last print left (stale_probe_delta_clear_gcode()), and then stores
+/// the offset where firmware that saves only at print end needs it
+/// (idle_store_gcode()).
 [[nodiscard]] std::string firmware_managed_offset_gcode(double z_mm, const PrinterDiscovery& hw,
                                                         bool print_active);
 

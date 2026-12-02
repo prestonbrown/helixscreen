@@ -14,6 +14,7 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/moonraker_client_test_access.h"
 #include "../test_helpers/printer_state_test_access.h"
+#include "ams_state.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "moonraker_api.h"
@@ -22,6 +23,7 @@
 #include "printer_state.h"
 #include "settings_manager.h"
 #include "tool_state.h"
+#include "z_offset_persistence.h"
 #include "z_offset_utils.h"
 
 #include <algorithm>
@@ -389,4 +391,179 @@ TEST_CASE_METHOD(ControlsSaveZOffsetFixture,
 
     state().update_from_status(json{{"print_stats", {{"state", "standby"}}}});
     settle();
+}
+
+// ============================================================================
+// QIDI stock firmware and filament workflows (prestonbrown/helixscreen#2234)
+// ============================================================================
+
+namespace {
+
+/// The objects a QIDI Q2 on stock firmware lists that decide its z-offset: the
+/// probe, save_variables, and the macros its PRINT_START / PRINT_END call.
+json qidi_objects() {
+    return json::array({"gcode_move", "toolhead", "probe", "save_variables",
+                        "gcode_macro PRINT_START", "gcode_macro PRINT_END",
+                        "gcode_macro save_zoffset", "gcode_macro set_zoffset"});
+}
+
+/// A QIDI saved_variables frame storing @p mm.
+json qidi_store(double mm) {
+    return json{
+        {"save_variables", json{{"variables", json{{"z_offset", mm}, {"power_resume_z", 0.0}}}}}};
+}
+
+/// Hand @p hw to PrinterState the way discovery does: set it, then latch the
+/// persistence provider the module matched, if any.
+void discover_as(PrinterState& ps, const json& objects) {
+    helix::PrinterDiscovery hw;
+    hw.parse_objects(objects);
+    ps.set_hardware(hw);
+    if (helix::zoffset::firmware_persists_z_offset(hw)) {
+        ps.set_z_offset_external_persistence_internal(
+            helix::zoffset::persistence_provider_name(hw));
+    } else {
+        ps.clear_z_offset_external_persistence_internal();
+    }
+    ps.set_printer_type_sync("Unknown Printer");
+}
+
+/// Undo discover_as() for the next case, which shares the global PrinterState.
+void forget_printer(PrinterState& ps) {
+    ps.clear_z_offset_external_persistence_internal();
+    ps.set_printer_type_sync("");
+    helix::PrinterStateTestAccess::pin_z_offset_strategy(
+        ps, ZOffsetCalibrationStrategy::PROBE_CALIBRATE);
+}
+
+/// AmsState's subjects exist before the save publisher starts, as they do in
+/// the app (SubjectInitializer registers them first), so the publisher
+/// observes the filament action.
+struct AmsSubjectsFirst {
+    AmsSubjectsFirst() {
+        helix::AmsState::instance().init_subjects(true);
+    }
+    ~AmsSubjectsFirst() {
+        helix::AmsState::instance().deinit_subjects();
+    }
+    AmsSubjectsFirst(const AmsSubjectsFirst&) = delete;
+    AmsSubjectsFirst& operator=(const AmsSubjectsFirst&) = delete;
+};
+
+struct FilamentSaveFixture : AmsSubjectsFirst, ControlsSaveZOffsetFixture {};
+
+} // namespace
+
+TEST_CASE_METHOD(ControlsSaveZOffsetFixture,
+                 "QIDI: the offset its PRINT_END leaves standing is never folded into the probe",
+                 "[controls][zoffset][qidi][2234]") {
+    discover_as(state(), qidi_objects());
+    settle();
+    REQUIRE(state().profile_state().external_persistence());
+
+    // After a print: PRINT_END stored 0.090 and left the live offset at 0.090.
+    state().update_from_status(qidi_store(0.09));
+    set_global_offset_mm(0.09);
+
+    CHECK_FALSE(save_button_visible());
+    CHECK(lv_subject_get_int(helix::zoffset::get_save_available_subject()) == 0);
+    // A tap that gets through anyway, and the shared path every Save calls.
+    click_save();
+    helix::zoffset::save_dirty_offsets_shared();
+    settle();
+    CHECK(ModalStack::instance().stack_empty());
+    CHECK(sent("Z_OFFSET_APPLY_PROBE") == 0);
+    CHECK(sent("SAVE_CONFIG") == 0);
+
+    forget_printer(state());
+    settle();
+}
+
+TEST_CASE_METHOD(ControlsSaveZOffsetFixture,
+                 "QIDI: an idle adjustment is stored the way its own macros store it",
+                 "[controls][zoffset][qidi][2234]") {
+    discover_as(state(), qidi_objects());
+    settle();
+    // After a Klipper restart: the store holds 0.090, the live offset is 0.
+    state().update_from_status(qidi_store(0.09));
+    set_global_offset_mm(0.0);
+    REQUIRE(helix::zoffset::displayed_z_offset_microns(state()) == 90);
+
+    REQUIRE(helix::zoffset::adjust(&api, &state(), 0.09, 0.09, 0.010).sent);
+    settle();
+    REQUIRE(wait_for_sent("SAVE_ZOFFSET"));
+    // The absolute value from the stored base, then the firmware's own save.
+    const auto& history = client.gcode_script_history();
+    const auto at = [&](const std::string& command) {
+        return std::find_if(history.begin(), history.end(), [&](const std::string& script) {
+            return script.find(command) != std::string::npos;
+        });
+    };
+    REQUIRE(at("SET_GCODE_OFFSET Z=0.100") != history.end());
+    CHECK(at("SET_GCODE_OFFSET Z=0.100") <= at("SAVE_ZOFFSET"));
+    CHECK(sent("SAVE_ZOFFSET") == 1);
+    CHECK(sent("Z_OFFSET_APPLY_PROBE") == 0);
+    CHECK(sent("SAVE_CONFIG") == 0);
+
+    forget_printer(state());
+    settle();
+}
+
+TEST_CASE_METHOD(ControlsSaveZOffsetFixture,
+                 "A probe printer that is not QIDI still saves into the probe",
+                 "[controls][zoffset][qidi][2234]") {
+    // A z_offset save-variable of its own, and no QIDI macros.
+    discover_as(state(), json::array({"gcode_move", "toolhead", "probe", "save_variables"}));
+    settle();
+    REQUIRE_FALSE(state().profile_state().external_persistence());
+    state().update_from_status(
+        json{{"save_variables", json{{"variables", json{{"z_offset", 0.25}}}}}});
+    set_global_offset_mm(-0.15);
+    // The live offset, not the save-variable.
+    CHECK(helix::zoffset::displayed_z_offset_microns(state()) == -150);
+
+    REQUIRE(save_button_visible());
+    click_save();
+    REQUIRE(ModalStack::instance().top_dialog() != nullptr);
+    confirm_save();
+    REQUIRE(wait_for_sent("SAVE_CONFIG"));
+    CHECK(sent("Z_OFFSET_APPLY_PROBE") == 1);
+    CHECK(sent("SAVE_ZOFFSET") == 0);
+
+    forget_printer(state());
+    settle();
+}
+
+TEST_CASE_METHOD(FilamentSaveFixture,
+                 "A filament operation disables every Z-offset Save and raises no dialog",
+                 "[controls][zoffset][filament][ams][2234]") {
+    auto& ams = helix::AmsState::instance();
+    set_global_offset_mm(-0.15);
+    REQUIRE(save_button_visible());
+    lv_subject_t* guard = helix::zoffset::get_save_motion_blocked_subject();
+    REQUIRE(guard != nullptr);
+    REQUIRE(lv_subject_get_int(guard) == 0);
+
+    for (const auto action :
+         {helix::AmsAction::LOADING, helix::AmsAction::UNLOADING, helix::AmsAction::SELECTING}) {
+        INFO("action " << static_cast<int>(action));
+        lv_subject_set_int(ams.get_ams_action_subject(), static_cast<int>(action));
+        settle();
+        CHECK(lv_subject_get_int(guard) == 1);
+        CHECK(lv_obj_has_state(save_button(), LV_STATE_DISABLED));
+        click_save();
+        helix::zoffset::save_dirty_offsets_shared();
+        settle();
+        CHECK(ModalStack::instance().stack_empty());
+    }
+    CHECK(sent("Z_OFFSET_APPLY_PROBE") == 0);
+    CHECK(sent("SAVE_CONFIG") == 0);
+
+    // Once the system is idle again the Save is back.
+    lv_subject_set_int(ams.get_ams_action_subject(), static_cast<int>(helix::AmsAction::IDLE));
+    settle();
+    CHECK(lv_subject_get_int(guard) == 0);
+    click_save();
+    CHECK(ModalStack::instance().top_dialog() != nullptr);
+    ModalStack::instance().clear();
 }

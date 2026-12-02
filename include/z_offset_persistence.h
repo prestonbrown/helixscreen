@@ -96,6 +96,17 @@ std::optional<bool> persistence_already_enabled(const PrinterDiscovery& hw,
 /// is correct, excluding the live per-print transient.
 std::string stale_probe_delta_clear_gcode(const PrinterDiscovery& hw);
 
+/// Gcode that stores the live offset in the firmware's own place, or an empty
+/// string where the firmware's SET_GCODE_OFFSET handling already stores every
+/// adjustment. Firmware that stores the offset only at the end of a print
+/// (QIDI's PRINT_END) would otherwise drop an idle adjustment at the next print
+/// start, which re-applies the stored value. Send it immediately after an
+/// adjustment, on the same script, and ONLY while no print is running and the
+/// stored value the adjustment started from is known: the command stores the
+/// whole live offset, so an adjustment from an unknown base would overwrite the
+/// stored offset with the bare delta.
+std::string idle_store_gcode(const PrinterDiscovery& hw);
+
 /// Whether this printer keeps its authoritative z-offset outside gcode_move.
 bool firmware_persists_z_offset(const PrinterDiscovery& hw);
 
