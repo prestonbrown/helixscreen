@@ -1258,7 +1258,7 @@ catalog_products(const helix::printer::FilamentCatalog& catalog, size_t n) {
 
 TEST_CASE_METHOD(PagesFixture,
                  "a new spool starts from the user's favorites, then the common spools",
-                 "[ams_edit_overlay][pages][favorites]") {
+                 "[ams_edit_overlay][pages][favorites][lane_material_save]") {
     const auto catalog = helix::printer::FilamentCatalog::load_full();
     const auto favs = catalog_products(catalog, 3);
     REQUIRE(favs.size() == 3);
@@ -1291,6 +1291,14 @@ TEST_CASE_METHOD(PagesFixture,
     CHECK(access.sel().product_id == favs[1]->id);
     CHECK(access.sel().brand == favs[1]->brand);
     CHECK(access.sel().family == filament::display_family(favs[1]->type));
+
+    // Save writes the product the tile named onto the lane.
+    access.call_handle_save();
+    settle();
+    const SlotInfo saved = backend->get_slot_info(1);
+    CHECK(saved.material == favs[1]->type);
+    CHECK(saved.brand == favs[1]->brand);
+    CHECK(saved.firmware_filament_name() == favs[1]->name);
     close_editor_overlay();
 }
 
