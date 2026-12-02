@@ -39,7 +39,7 @@
     <dialog_frame-footer>
       <modal_button_row primary_text="Done"
                         primary_enable_subject="ams_pull_out_empty" secondary_text="Load It Back"
-                        secondary_disable_subject="ams_pull_out_load_blocked"/>
+                        secondary_disable_subject="ams_pull_out_load_blocked" secondary_moves_machine="true"/>
     </dialog_frame-footer>
   </view>
 </component>

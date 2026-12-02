@@ -346,6 +346,10 @@ struct GuardedFile {
 /// Files whose controls carry a toolhead guard, and how many each carries.
 constexpr GuardedFile kGuardedFiles[] = {
     {"ui_xml/ams_device_operations.xml", 1},
+    // Load It Back loads the lane into the toolhead.
+    {"ui_xml/ams_lane_pull_out_modal.xml", 1},
+    // Run the pass heats, loads, forms a tip and unloads; Start and Run it again lead to it.
+    {"ui_xml/tip_forming_overlay.xml", 1},
     {"ui_xml/batch_filament_modal.xml", 1},
     {"ui_xml/belt_tension_auto_modal.xml", 1},
     {"ui_xml/bed_drying_modal.xml", 1},
