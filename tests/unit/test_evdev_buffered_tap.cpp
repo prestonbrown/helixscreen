@@ -13,6 +13,9 @@
  * driver (compiled for the tests as lv_evdev_under_test.o) inside lv_indev_read().
  */
 
+// TEST_MIRROR_OK: exercises patches/lvgl-evdev-protocol-a.patch, whose driver lives in
+// lib/lvgl and is linked in as lv_evdev_under_test.o, not in include/ or src/.
+
 #ifdef __linux__
 
 #include "../lvgl_test_fixture.h"
