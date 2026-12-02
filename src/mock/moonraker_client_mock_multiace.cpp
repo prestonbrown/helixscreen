@@ -91,6 +91,7 @@ nlohmann::json MoonrakerClientMock::Impl::multiace_status_json() const {
     nlohmann::json head_feeder = nlohmann::json::object();
     nlohmann::json head_manual = nlohmann::json::object();
     nlohmann::json head_source = nlohmann::json::object();
+    nlohmann::json head_loading = nlohmann::json::object();
     nlohmann::json ace_heads = nlohmann::json::array();
     for (int h = 0; h < 4; ++h) {
         const std::string key = std::to_string(h);
@@ -103,6 +104,7 @@ nlohmann::json MoonrakerClientMock::Impl::multiace_status_json() const {
         if (ace_fed) {
             ace_heads.push_back(h);
         }
+        head_loading[key] = multiace_head_loading_[static_cast<size_t>(h)];
         const auto& route = multiace_route_[static_cast<size_t>(h)];
         if (route.first < 0) {
             head_source[key] = nullptr;
@@ -120,6 +122,9 @@ nlohmann::json MoonrakerClientMock::Impl::multiace_status_json() const {
     }
     ace["head_ace"] = head_ace;
     ace["head_source"] = head_source;
+    if (multiace_reports_head_loading_) {
+        ace["head_loading"] = head_loading;
+    }
     ace["head_manual"] = head_manual;
     ace["head_feeder"] = head_feeder;
     ace["ace_heads"] = ace_heads;
@@ -251,9 +256,17 @@ bool MoonrakerClientMock::Impl::apply_multiace_gcode(const std::string& gcode) {
                     multiace_swap_phase_ = "done";
                 }
             }
+            {
+                std::lock_guard<std::mutex> lock(multiace_mutex_);
+                multiace_head_loading_[i] = true;
+            }
             u1_channel_state_[i] = "preload_finish";
             u1_filament_detected_[i] = true;
             publish_u1_channel_frame(h);
+            {
+                std::lock_guard<std::mutex> lock(multiace_mutex_);
+                multiace_head_loading_[i] = false;
+            }
             u1_channel_state_[i] = "load_finish";
             publish_u1_channel_frame(h);
         } else {
@@ -299,6 +312,17 @@ void MoonrakerClientMock::Impl::read_multiace_knobs() {
                          "using 1",
                          units_env);
             multiace_units_ = 1;
+        }
+    }
+    multiace_reports_head_loading_ = true;
+    if (const char* engine_env = std::getenv("HELIX_MOCK_MULTIACE_ENGINE")) {
+        const std::string engine = helix::text_io::to_lower(engine_env);
+        if (engine == "legacy") {
+            multiace_reports_head_loading_ = false;
+        } else if (engine != "current") {
+            spdlog::warn("[MoonrakerClientMock] HELIX_MOCK_MULTIACE_ENGINE='{}' is not 'current' "
+                         "or 'legacy' - using 'current'",
+                         engine_env);
         }
     }
     multiace_kinds_.clear();

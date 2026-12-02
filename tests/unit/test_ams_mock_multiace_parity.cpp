@@ -8,6 +8,7 @@
 
 #include "../helix_test_fixture.h"
 #include "../test_helpers/log_capture.h"
+#include "../test_helpers/moonraker_client_mock_test_access.h"
 #include "../test_helpers/snapmaker_test_access.h"
 #include "ams_backend_multiace.h"
 #include "mock/moonraker_client_mock_impl.h"
@@ -16,8 +17,10 @@
 #include "test_helpers/backend_harness.h"
 
 #include <cstdlib>
+#include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -254,4 +257,101 @@ TEST_CASE_METHOD(MultiaceMixedKindsEnv, "mock multiace serves each unit kind and
     CHECK(backend.lane_noun_for(1) == LaneNoun::Toolhead);
     CHECK(backend.lane_noun_for(3) == LaneNoun::Feeder);
     CHECK(backend.upstream_slot(1) == std::optional<int>{multiace::bay_global(0, 1)});
+}
+
+namespace {
+
+/// Every `ace` object the mock dispatches while @p run executes.
+std::vector<json> ace_frames_during(MoonrakerClientMock& client, const std::function<void()>& run) {
+    std::vector<json> frames;
+    client.register_notify_update([&frames](const json& notification) {
+        const auto params = notification.find("params");
+        if (params == notification.end() || !params->is_array() || params->empty()) {
+            return;
+        }
+        if (const auto ace = (*params)[0].find("ace"); ace != (*params)[0].end()) {
+            frames.push_back(*ace);
+        }
+    });
+    run();
+    return frames;
+}
+
+bool head_loading_of(const json& ace, const char* head) {
+    return ace.at("head_loading").at(head).get<bool>();
+}
+
+/// The engine of the older line: no head_loading in any frame.
+struct MultiaceLegacyEngineEnv : MultiaceMockEnv {
+    MultiaceLegacyEngineEnv() {
+        const char* old = std::getenv("HELIX_MOCK_MULTIACE_ENGINE");
+        had_ = old != nullptr;
+        if (old) {
+            prev_ = old;
+        }
+        setenv("HELIX_MOCK_MULTIACE_ENGINE", "legacy", 1);
+    }
+    ~MultiaceLegacyEngineEnv() override {
+        if (had_) {
+            setenv("HELIX_MOCK_MULTIACE_ENGINE", prev_.c_str(), 1);
+        } else {
+            unsetenv("HELIX_MOCK_MULTIACE_ENGINE");
+        }
+    }
+    bool had_ = false;
+    std::string prev_;
+};
+
+} // namespace
+
+TEST_CASE_METHOD(MultiaceMockEnv, "mock multiace publishes head_loading, true only during a load",
+                 "[multiace][mock]") {
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::SNAPMAKER_U1);
+
+    // The status object and the initial status both carry it, false at rest.
+    const json resting = client.impl().multiace_status_json();
+    REQUIRE(resting.contains("head_loading"));
+    for (const char* head : {"0", "1", "2", "3"}) {
+        CHECK_FALSE(head_loading_of(resting, head));
+    }
+    const auto initial = ace_frames_during(
+        client, [&client] { MoonrakerClientMockTestAccess::dispatch_initial_state(client); });
+    REQUIRE_FALSE(initial.empty());
+    CHECK_FALSE(head_loading_of(initial.back(), "0"));
+
+    // The parser reads it per head.
+    const multiace::StatusDelta d = multiace::parse_ace_status(resting);
+    REQUIRE(d.head_loading.has_value());
+    CHECK(d.head_loading->at(0) == std::optional<bool>{false});
+
+    // A load: true while head 1's channel walks to its end, false once finished.
+    REQUIRE(client.gcode_script("ACE_UNLOAD_HEAD HEAD=0") == 0);
+    const auto load = ace_frames_during(
+        client, [&client] { REQUIRE(client.gcode_script("ACE_LOAD_HEAD HEAD=0") == 0); });
+    REQUIRE(load.size() >= 2);
+    CHECK(head_loading_of(load.front(), "0"));
+    CHECK_FALSE(head_loading_of(load.front(), "1"));
+    CHECK_FALSE(head_loading_of(load.back(), "0"));
+    CHECK_FALSE(head_loading_of(client.impl().multiace_status_json(), "0"));
+
+    // An unload never reports a load.
+    const auto unload = ace_frames_during(
+        client, [&client] { REQUIRE(client.gcode_script("ACE_UNLOAD_HEAD HEAD=0") == 0); });
+    REQUIRE_FALSE(unload.empty());
+    for (const json& frame : unload) {
+        CHECK_FALSE(head_loading_of(frame, "0"));
+    }
+}
+
+TEST_CASE_METHOD(MultiaceLegacyEngineEnv, "mock multiace legacy engine never sends head_loading",
+                 "[multiace][mock]") {
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::SNAPMAKER_U1);
+    CHECK_FALSE(client.impl().multiace_status_json().contains("head_loading"));
+    REQUIRE(client.gcode_script("ACE_UNLOAD_HEAD HEAD=0") == 0);
+    const auto load = ace_frames_during(
+        client, [&client] { REQUIRE(client.gcode_script("ACE_LOAD_HEAD HEAD=0") == 0); });
+    REQUIRE_FALSE(load.empty());
+    for (const json& frame : load) {
+        CHECK_FALSE(frame.contains("head_loading"));
+    }
 }

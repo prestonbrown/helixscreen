@@ -58,6 +58,8 @@ void MoonrakerClientMock::Impl::publish_u1_channel_frame(int ext) {
         frame["print_task_config"] = u1_snapswap_status_json()["print_task_config"];
     } else if (is_mock_multiace()) {
         frame["print_task_config"] = multiace_print_task_config_json();
+        // The load walk reports head_loading in the same frame as the channel state.
+        frame["ace"] = multiace_status_json();
     }
     dispatch_status_update(frame);
 }

@@ -2570,6 +2570,11 @@ class MoonrakerClientMock::Impl {
                (multiace_mode_ != "multi" && head >= multiace_units_);
     }
     /// Guards the fields above across the simulation and gcode threads.
+    /// Per head: a load is running. Published as the engine's `head_loading` (1.99+).
+    /// Guarded by multiace_mutex_.
+    std::array<bool, 4> multiace_head_loading_{};
+    /// False simulates an engine older than 1.99: no `head_loading` key in any frame.
+    bool multiace_reports_head_loading_{true};
     mutable std::mutex multiace_mutex_;
     /// Read the HELIX_MOCK_MULTIACE_* knobs into the members (idempotent).
     void read_multiace_knobs();
