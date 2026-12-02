@@ -87,32 +87,6 @@ bool is_keyword(const nlohmann::json& v) {
                        [](char c) { return (c >= 'a' && c <= 'z') || c == '_'; });
 }
 
-/// The least contrast a text role keeps against a surface it sits on (WCAG's large-text
-/// floor). The screen's editor shows its result live; a browser save applies unseen, so a
-/// palette whose text cannot be read is refused rather than applied.
-constexpr double kMinTextContrast = 3.0;
-
-/// The first text role on a surface below kMinTextContrast, as "dark text on card_bg".
-std::optional<std::string> unreadable_pair(const nlohmann::json& theme) {
-    for (const char* mode : {"dark", "light"}) {
-        const auto p = theme.find(mode);
-        if (p == theme.end()) {
-            continue;
-        }
-        for (const char* fg : {"text", "text_muted"}) {
-            for (const char* bg : {"screen_bg", "card_bg", "elevated_bg"}) {
-                const double ratio = contrast_ratio(
-                    theme_manager_parse_hex_color(json_util::safe_string(*p, fg).c_str()),
-                    theme_manager_parse_hex_color(json_util::safe_string(*p, bg).c_str()));
-                if (ratio < kMinTextContrast) {
-                    return std::string(mode) + " " + fg + " on " + bg;
-                }
-            }
-        }
-    }
-    return std::nullopt;
-}
-
 /// A theme from the browser, rebuilt in the file format from its known fields only;
 /// nullopt with @p why when a field is missing or out of bounds.
 std::optional<nlohmann::json> rebuild_theme(const nlohmann::json& t,
@@ -183,11 +157,6 @@ std::optional<nlohmann::json> rebuild_theme(const nlohmann::json& t,
             return std::nullopt;
         }
     }
-    if (const auto pair = unreadable_pair(out)) {
-        why = *pair + ": text under " + json_util::safe_dump(kMinTextContrast) +
-              ":1 contrast cannot be read";
-        return std::nullopt;
-    }
     if (!int_in("shadow_opa", 0, kMaxShadowOpa) ||
         !int_in("shadow_offset_y", -kMaxShadowOffset, kMaxShadowOffset)) {
         return std::nullopt;
@@ -207,6 +176,41 @@ std::optional<nlohmann::json> rebuild_theme(const nlohmann::json& t,
 }
 
 } // namespace
+
+std::optional<std::string> unreadable_text_pair(const nlohmann::json& theme,
+                                                const std::vector<nlohmann::json>& unchanged_from) {
+    for (const char* mode : {"dark", "light"}) {
+        const nlohmann::json* p = json_util::find_member(theme, mode);
+        if (!p) {
+            continue;
+        }
+        const auto color = [](const nlohmann::json& palette, const char* role) {
+            return json_util::safe_string(palette, role);
+        };
+        for (const char* fg : {"text", "text_muted"}) {
+            for (const char* bg : {"screen_bg", "overlay_bg", "card_bg", "elevated_bg"}) {
+                const std::string f = color(*p, fg);
+                const std::string b = color(*p, bg);
+                // A pair the edit did not change is never refused: shipped themes keep
+                // their own choices.
+                const bool unchanged = std::any_of(
+                    unchanged_from.begin(), unchanged_from.end(), [&](const nlohmann::json& base) {
+                        const nlohmann::json* bp = json_util::find_member(base, mode);
+                        return bp && color(*bp, fg) == f && color(*bp, bg) == b;
+                    });
+                if (unchanged) {
+                    continue;
+                }
+                const double ratio = contrast_ratio(theme_manager_parse_hex_color(f.c_str()),
+                                                    theme_manager_parse_hex_color(b.c_str()));
+                if (ratio < kMinTextContrast) {
+                    return std::string(mode) + " " + fg + " on " + bg;
+                }
+            }
+        }
+    }
+    return std::nullopt;
+}
 
 ThemesEndpoint::ThemesEndpoint(Env env) : env_(std::move(env)) {}
 
@@ -286,12 +290,27 @@ SetupReply ThemesEndpoint::save(const std::string& body) {
     }
 
     const std::string dir = get_themes_directory();
+    const auto listed_themes = discover_themes(dir);
+    // What the edit started from (the theme the page opened), else any theme the device
+    // has: an import of a file exported from one keeps that theme's pairs.
+    std::vector<nlohmann::json> bases;
+    const auto base_name = json_util::read_field<std::string>(j, "base");
+    for (const ThemeInfo& info : listed_themes) {
+        if (!base_name || *base_name == info.filename) {
+            bases.push_back(theme_to_json(load_theme_from_file(info.filename)));
+        }
+    }
+    if (const auto pair = unreadable_text_pair(*rebuilt, bases)) {
+        return json_reply(
+            400, {{"error", *pair + ": text under " + json_util::safe_dump(kMinTextContrast) +
+                                ":1 contrast cannot be read"}});
+    }
     std::string filename;
     const nlohmann::json* target = json_util::find_member(j, "filename");
     if (target && !target->is_null()) {
         // Over an existing theme, as the editor's Save: only a name the device lists.
         const auto wanted = json_util::read_scalar<std::string>(*target);
-        const auto themes = discover_themes(dir);
+        const auto& themes = listed_themes;
         const bool listed =
             wanted && std::any_of(themes.begin(), themes.end(),
                                   [&wanted](const ThemeInfo& t) { return t.filename == *wanted; });

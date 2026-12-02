@@ -3,11 +3,13 @@
 
 #pragma once
 
+#include "json_fwd.h"
 #include "remote_screen_http_server.h"
 
 #include <functional>
 #include <optional>
 #include <string>
+#include <vector>
 
 /// Web Setup's theme editor (docs/devel/plans/2026-12-01-web-setup-phase3-design.md,
 /// "Slice 3"): every theme in the theme file format, saved through the functions the
@@ -16,6 +18,18 @@ namespace helix::web_setup {
 
 /// The most characters a theme name may have.
 inline constexpr size_t kMaxThemeNameChars = 48;
+
+/// The least contrast a text role keeps against a surface it sits on (WCAG's large-text
+/// floor) in a theme a browser saves. The screen's editor shows its result live; a browser
+/// save applies unseen, and an unreadable screen is recovered only over SSH.
+inline constexpr double kMinTextContrast = 3.0;
+
+/// The first pair of @p theme (file format), as "dark text on card_bg", whose text or
+/// text_muted is under kMinTextContrast against screen_bg, overlay_bg, card_bg or
+/// elevated_bg, counting only pairs no theme in @p unchanged_from has with the same two
+/// colors in the same mode. nullopt when none.
+std::optional<std::string> unreadable_text_pair(const nlohmann::json& theme,
+                                                const std::vector<nlohmann::json>& unchanged_from);
 
 /**
  * @brief The theme routes, run on the UI thread (same handoff as the other routes).

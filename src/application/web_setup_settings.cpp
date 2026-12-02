@@ -950,8 +950,11 @@ bool name_char_ok(uint32_t cp) {
     if (cp < 0x20 || (cp >= 0x7F && cp < 0xA0)) {
         return false;
     }
+    // Direction marks and overrides, and characters that show nothing (zero-width,
+    // word joiner, BOM, soft hyphen, line and paragraph separators).
     return !(cp == 0x061C || cp == 0x200E || cp == 0x200F || (cp >= 0x202A && cp <= 0x202E) ||
-             (cp >= 0x2066 && cp <= 0x2069));
+             (cp >= 0x2066 && cp <= 0x2069) || (cp >= 0x200B && cp <= 0x200D) || cp == 0x2060 ||
+             cp == 0xFEFF || cp == 0x00AD || cp == 0x2028 || cp == 0x2029);
 }
 
 } // namespace

@@ -235,6 +235,8 @@
     msg("");
     var body = { theme: edited };
     if (!asNew && source) body.filename = source;
+    // What the edit started from: a pair the user left alone is never refused.
+    if (source) body.base = source;
     return request("api/themes", body).then(function (r) {
       if (r.status === 401) { window.helixAuthRefused(r); return false; }
       if (r.status === 409) { msg("The theme editor is open on the printer's screen. Close it there, then apply.", "err"); return false; }

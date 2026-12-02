@@ -208,6 +208,7 @@ TEST_CASE_METHOD(WebThemesFixture, "web themes: malformed themes and names are r
         {"a control character", named("A\tB")},
         {"DEL", named("A\x7f")},
         {"a direction override", named("abc\xE2\x80\xAE")},
+        {"a zero-width space", named("ab\xE2\x80\x8B")},
         {"too long", named(std::string(kMaxThemeNameChars + 1, 'a'))},
         {"not UTF-8",
          [&named] {
@@ -281,4 +282,33 @@ TEST_CASE_METHOD(WebThemesFixture,
     call(SetupRoute::RevertTheme, "", status);
     CHECK(status == 200);
     CHECK_FALSE(std::filesystem::exists(user_file("mine")));
+}
+
+TEST_CASE_METHOD(WebThemesFixture,
+                 "web themes: only the text pairs an edit changed must reach the contrast floor",
+                 "[web_setup][web_themes]") {
+    // Every shipped theme passes as it ships: its own pairs are unchanged.
+    for (const ThemeInfo& info : discover_themes(get_themes_directory())) {
+        CAPTURE(info.filename);
+        const json t = theme_to_json(load_theme_from_file(info.filename));
+        CHECK_FALSE(unreadable_text_pair(t, {t}).has_value());
+    }
+
+    // A shipped theme with pairs under the floor saves when the edit leaves them alone.
+    json midnight = theme_to_json(load_theme_from_file("midnight"));
+    REQUIRE(unreadable_text_pair(midnight, {}).has_value());
+    midnight["name"] = "Midnight Square";
+    midnight["border_radius_size"] = 0;
+    int status = 0;
+    call(SetupRoute::SaveTheme, json{{"theme", midnight}, {"base", "midnight"}}.dump(), status);
+    CHECK(status == 200);
+
+    // A pair the edit changed is checked, overlay_bg included.
+    json changed = theme_to_json(load_theme_from_file("midnight"));
+    changed["name"] = "Midnight Dim";
+    changed["dark"]["overlay_bg"] = changed["dark"]["text_muted"];
+    const json j =
+        call(SetupRoute::SaveTheme, json{{"theme", changed}, {"base", "midnight"}}.dump(), status);
+    CHECK(status == 400);
+    CHECK(j["error"].get<std::string>().find("on overlay_bg") != std::string::npos);
 }
