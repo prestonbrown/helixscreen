@@ -42,7 +42,7 @@ diff --git a/http/client/HttpClient.cpp b/http/client/HttpClient.cpp
  
  #define CHECK_TIMEOUT                                           \
      do {                                                        \
-@@ -378,18 +391,34 @@
+@@ -378,18 +391,36 @@
      if (resp == NULL) return 0;
      cli->parser->InitResponse(resp);
  recv:
@@ -60,6 +60,8 @@ diff --git a/http/client/HttpClient.cpp b/http/client/HttpClient.cpp
          }
          if (req->cancel) goto disconnect;
 +        const time_t recv_start = gettick_ms();
++        // A fatal SSL_read() can leave errno alone; a stale EAGAIN must not read as a slice.
++        errno = 0;
          nrecv = http_client_recv_data(cli, recvbuf, sizeof(recvbuf));
          if (req->cancel) goto disconnect;
          if (nrecv <= 0) {
@@ -73,12 +75,12 @@ diff --git a/http/client/HttpClient.cpp b/http/client/HttpClient.cpp
 +            if (cli->recv_idle_timeout_ms > 0 && nrecv < 0 &&
 +                (err == EAGAIN || err == EWOULDBLOCK || gettick_ms() - recv_start >= slice - 10)) {
 +                if (gettick_ms() - last_data_time < cli->recv_idle_timeout_ms) continue;
-+                goto disconnect;
++                goto timeout;
 +            }
              if (cli->parser->IsEof()) {
                  err = 0;
                  goto disconnect;
-@@ -401,6 +430,7 @@
+@@ -401,6 +432,7 @@
              }
              goto disconnect;
          }

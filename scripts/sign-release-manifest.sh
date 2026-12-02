@@ -103,7 +103,9 @@ case "$KEY" in
         PASSWORD_VAR=HELIX_DEV_MINISIGN_PASSWORD
         PUBKEY="${PUBKEY:-$(dirname "$0")/../.github/release-minisign-dev.pub}"
         for m in "$@"; do
-            if [[ "$(basename "$m")" == release-manifest.json && "$(echo $RELEASE_CHANNELS)" == dev ]]; then
+            read -ra release_channels <<< "$RELEASE_CHANNELS"
+            if [[ "$(basename "$m")" == release-manifest.json && ${#release_channels[@]} -eq 1 &&
+                  "${release_channels[0]}" == dev ]]; then
                 continue
             fi
             if [[ "$(basename "$m")" != manifest-dev.json ]]; then
