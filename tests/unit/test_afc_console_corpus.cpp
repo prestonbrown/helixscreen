@@ -140,6 +140,12 @@ TEST_CASE("AFC bare narration resolves to a phase", "[afc][narration][corpus]") 
         // Pre-`t:` AFC builds omit the trailing tool id; the shape must still match.
         {"lane1 is now loaded in toolhead", "load"},
         {"Lane lane1 unload done", "unload"},
+        // AFC._check_extruder_temp()'s heat wait, as the BoxTurtle corpus and a
+        // Voron V0 + ACE 2 Pro AFC.log print it.
+        {"Setting extruder temperature to 220 and waiting for extruder to reach temperature",
+         "heat"},
+        {"Setting extruder temperature to 220.0 and waiting for extruder to reach temperature",
+         "heat"},
     };
     for (const auto& c : cases) {
         check_bare(afc, c);
@@ -159,6 +165,9 @@ TEST_CASE("AFC bare lines with no phase in the template stay unmatched",
         {"Tool Change - None -> lane1", nullptr},
         {"Total change time: t:0", nullptr},
         {"lane1 already loaded", nullptr},
+        // A lowered target sets no wait, so nothing heats.
+        {"Setting extruder temperature to 200.0 ", nullptr},
+        {"Current temp 50.8 is below set temp 220.0", nullptr},
     };
     for (const auto& c : cases) {
         check_bare(afc, c);
@@ -174,8 +183,6 @@ TEST_CASE("AFC console noise never matches a phase", "[afc][narration][corpus]")
     const CorpusCase cases[] = {
         {"B:60 /60 T0:220 /220", nullptr},
         {"Rotation distance reset : 4", nullptr},
-        {"Setting extruder temperature to 220 and waiting for extruder to reach temperature",
-         nullptr},
         {"File opened: FAST_MMU_4_COLOR_RING_PLA_1h44m12s.gcode Size: 12345678", nullptr},
         {"File selected", nullptr},
         {"Total number of toolchanges set to 12", nullptr},

@@ -684,6 +684,11 @@ class AmsBackend : public AmsCapabilityHost {
     }
 
   public:
+    /// The template id of the heat step. Narrating it means the firmware is
+    /// waiting on the nozzle, so AmsState holds the bar there until the nozzle
+    /// is hot (AmsState::apply_narration_phase_id()).
+    static constexpr const char* kHeatPhaseId = "heat";
+
     /// One ordered phase in a backend's toolchange narration model.
     struct ToolchangePhase {
         std::string id;    ///< stable key matched from narration, e.g. "brush"

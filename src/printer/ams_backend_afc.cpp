@@ -1311,6 +1311,14 @@ AmsBackendAfc::match_bare_narration_phase(const std::string& line) const {
     //   Unloading lane1                        -> unload
     //   lane3 is now loaded in toolhead t:0    -> load
     //   Lane lane1 unload done t:0             -> unload
+    //   Setting extruder temperature to 220.0 and waiting for extruder to reach temperature
+    //                                          -> heat
+    //
+    // TOOL_LOAD and TOOL_UNLOAD name the lane BEFORE _check_extruder_temp()
+    // heats for it, so on a cold nozzle "Loading lane0" is followed by the heat
+    // wait. AmsState holds the bar on heat through that wait and returns it to
+    // the lane's phase once the nozzle is hot. Only the waiting form is a heat:
+    // a lowered target is set without one.
     //
     // Deliberately NOT mapped, because the step template has no phase for them:
     // `Tool Change - lane1 -> lane3`, `Total change time: t:0`, and the #1183
@@ -1337,6 +1345,13 @@ AmsBackendAfc::match_bare_narration_phase(const std::string& line) const {
 
     if (t.size() >= 4 && t[0] == "lane" && t[2] == "unload" && t[3] == "done")
         return "unload";
+
+    static const std::vector<std::string> kHeatWaitTail = {
+        "and", "waiting", "for", "extruder", "to", "reach", "temperature"};
+    if (t.size() == 5 + kHeatWaitTail.size() && t[0] == "setting" && t[1] == "extruder" &&
+        t[2] == "temperature" && t[3] == "to" &&
+        std::equal(kHeatWaitTail.begin(), kHeatWaitTail.end(), t.begin() + 5))
+        return std::string(kHeatPhaseId);
 
     return std::nullopt;
 }

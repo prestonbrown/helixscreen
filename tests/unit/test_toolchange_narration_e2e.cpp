@@ -25,8 +25,10 @@
 #include "../test_helpers/widget_in_tree.h"
 #include "ams_backend_afc.h"
 #include "ams_state.h"
+#include "app_globals.h"
 #include "core/update_queue.h"
 #include "gcode_narration_router.h"
+#include "printer_state.h"
 
 #include <algorithm>
 #include <string>
@@ -641,4 +643,105 @@ TEST_CASE_METHOD(LVGLTestFixture,
 
     AmsState::instance().set_narration_phase(-1, "");
     install_afc_backend();
+}
+
+namespace {
+
+void set_nozzle(int temp_c10, int target_c10) {
+    auto& temps = get_printer_state().temperature_state();
+    lv_subject_set_int(temps.get_active_extruder_target_subject(), target_c10);
+    lv_subject_set_int(temps.get_active_extruder_temp_subject(), temp_c10);
+    helix::ui::UpdateQueue::instance().drain();
+}
+
+int narrate(GcodeNarrationRouter& router, const char* line) {
+    GcodeNarrationRouterTestAccess::feed(router, line);
+    helix::ui::UpdateQueue::instance().drain();
+    return current_step();
+}
+
+// AFC's TOOL_LOAD on a cold nozzle, as a Voron V0 with an ACE 2 Pro printed it:
+// the lane is announced first, then the heat wait, then (only once the nozzle is
+// within AFC's tolerance) the feed, which narrates nothing until the ACE reaches
+// the toolhead sensor.
+constexpr const char* kLoadingLane = "Loading lane0";
+constexpr const char* kHeatWait =
+    "Setting extruder temperature to 220.0 and waiting for extruder to reach temperature";
+constexpr const char* kAceAdvance = "ACE load: advancing tool_stn 72mm to nozzle for lane0";
+constexpr const char* kLoaded = "lane0 is now loaded in toolhead t:6.784";
+
+} // namespace
+
+TEST_CASE_METHOD(XMLTestFixture, "AFC cold load holds the bar on Heat until the nozzle is hot",
+                 "[ams][afc][narration][stepbar][heat_hold]") {
+    reset_step_baseline();
+    auto& ams = AmsState::instance();
+    ams.set_active_step_operation(StepOperationType::LOAD_FRESH);
+    GcodeNarrationRouter router(nullptr, nullptr);
+    // LOAD_FRESH: heat=0, feed=1, poop=2, brush=3, kick=4, load=5.
+
+    SECTION("cold nozzle: heat until within tolerance, then feed") {
+        set_nozzle(508, 0);
+        narrate(router, kLoadingLane);
+        CHECK(narrate(router, kHeatWait) == 0);
+        CHECK(current_detail() == std::string("Heat nozzle"));
+
+        set_nozzle(1180, 2200);
+        CHECK(current_step() == 0);
+        set_nozzle(2137, 2200);
+        CHECK(current_step() == 0);
+        CHECK(current_detail() == std::string("Heat nozzle"));
+
+        set_nozzle(2151, 2200);
+        CHECK(current_step() == 1);
+        CHECK(current_detail() == std::string("Feed filament"));
+
+        CHECK(narrate(router, kAceAdvance) == 1);
+        // A late temperature dip after the feed began does not pull the bar back.
+        set_nozzle(2120, 2200);
+        CHECK(current_step() == 1);
+        CHECK(narrate(router, kLoaded) == 5);
+    }
+
+    SECTION("hot nozzle: no heat wait, the lane goes straight to feed") {
+        set_nozzle(2200, 2200);
+        CHECK(narrate(router, kLoadingLane) == 1);
+        CHECK(current_detail() == std::string("Feed filament"));
+    }
+
+    SECTION("a phase narrated during the wait ends it") {
+        set_nozzle(508, 0);
+        narrate(router, kLoadingLane);
+        REQUIRE(narrate(router, kHeatWait) == 0);
+        set_nozzle(900, 2200);
+        CHECK(narrate(router, "// AFC_Poop: Starting poop") == 2);
+        set_nozzle(2200, 2200);
+        CHECK(current_step() == 2);
+    }
+
+    ams.set_active_step_operation(StepOperationType::LOAD_SWAP);
+    ams.set_narration_phase(-1, "");
+    set_nozzle(0, 0);
+}
+
+TEST_CASE_METHOD(XMLTestFixture, "AFC cold swap holds Heat before the unload, then resumes it",
+                 "[ams][afc][narration][stepbar][heat_hold]") {
+    reset_step_baseline();
+    GcodeNarrationRouter router(nullptr, nullptr);
+    // LOAD_SWAP: heat=0, cut=1, unload=2, feed=3, poop=4, brush=5, kick=6, load=7.
+
+    set_nozzle(450, 0);
+    narrate(router, "Unloading lane1");
+    CHECK(narrate(router, kHeatWait) == 0);
+    set_nozzle(1500, 2200);
+    CHECK(current_step() == 0);
+    set_nozzle(2160, 2200);
+    CHECK(current_step() == 2);
+    CHECK(current_detail() == std::string("Unload filament"));
+
+    // TOOL_LOAD of the new lane on the now-hot nozzle: no second wait.
+    CHECK(narrate(router, "Loading lane2") == 3);
+
+    AmsState::instance().set_narration_phase(-1, "");
+    set_nozzle(0, 0);
 }
