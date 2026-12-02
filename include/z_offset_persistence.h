@@ -108,6 +108,17 @@ std::string stale_probe_delta_clear_gcode(const PrinterDiscovery& hw);
 /// stored offset with the bare delta.
 std::string idle_store_gcode(const PrinterDiscovery& hw);
 
+/// Gcode a manual Z calibration sends before its approach, or an empty string.
+/// Where the firmware applies its stored offset absolutely at print start and
+/// leaves a print's offset standing afterwards (QIDI), the live offset during
+/// the paper test would sit under the calibrated value, and the accept, an
+/// absolute `SET_GCODE_OFFSET Z=`, drops it: the stored result would be off by
+/// the leftover. Zeroing the live offset first is what QIDI's own Z
+/// calibration (M4029) does. Empty where the firmware stores every
+/// SET_GCODE_OFFSET, since a zero there would overwrite the stored offset
+/// before the user has calibrated anything.
+std::string calibration_reset_gcode(const PrinterDiscovery& hw);
+
 /// The offset, in microns, at and above which idle_store_gcode() stores
 /// nothing, or nullopt where it stores any offset. QIDI's save_zoffset skips an
 /// offset of 0.5 mm or more without a word, so an adjustment that lands there is

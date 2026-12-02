@@ -340,6 +340,9 @@ helix::ui::LvglTimerGuard& idle_store_timer() {
     return timer;
 }
 
+/// The live offset, in microns, the pending store was scheduled for.
+int g_idle_store_expected_microns = 0;
+
 void cancel_idle_store() {
     if (idle_store_timer()) {
         spdlog::debug("[zoffset] Pending idle Z-offset store cancelled");
@@ -358,6 +361,20 @@ void fire_idle_store(lv_timer_t* /*timer*/) {
         spdlog::info("[zoffset] Idle Z-offset store skipped: a print started");
         return;
     }
+    // The store writes whatever the live offset is now. A Klipper restart or
+    // reconnect in the window resets it to 0, and a store then would replace
+    // the user's offset with that; only the value the taps left is stored.
+    if (static_cast<KlippyState>(lv_subject_get_int(
+            ps.network_state().get_klippy_state_subject())) != KlippyState::READY) {
+        spdlog::info("[zoffset] Idle Z-offset store skipped: Klipper is not ready");
+        return;
+    }
+    const int live = lv_subject_get_int(ps.motion_state().get_gcode_z_offset_subject());
+    if (live != g_idle_store_expected_microns) {
+        spdlog::info("[zoffset] Idle Z-offset store skipped: live offset {} um, expected {} um",
+                     live, g_idle_store_expected_microns);
+        return;
+    }
     const std::string store = idle_store_gcode(ps.get_discovery());
     IMoonrakerAPI* api = get_moonraker_api();
     if (store.empty() || !api) {
@@ -372,8 +389,10 @@ void fire_idle_store(lv_timer_t* /*timer*/) {
         });
 }
 
-/// (Re)start the settle window: the store goes out once adjustments stop.
-void schedule_idle_store() {
+/// (Re)start the settle window: the store goes out once adjustments stop, and
+/// only if the live offset is then still @p expected_microns.
+void schedule_idle_store(int expected_microns) {
+    g_idle_store_expected_microns = expected_microns;
     lv_timer_t* timer = lv_timer_create(fire_idle_store, kIdleStoreSettleMs, nullptr);
     if (timer == nullptr) {
         return;
@@ -531,7 +550,7 @@ AdjustResult adjust(IMoonrakerAPI* api, PrinterState* ps, double session_base_mm
         if (!per_head && ps->get_persisted_z_offset_microns().has_value() &&
             !idle_store_gcode(ps->get_discovery()).empty()) {
             if (storable) {
-                schedule_idle_store();
+                schedule_idle_store(new_microns);
             } else {
                 spdlog::warn("[zoffset] {} um is past what the firmware stores; the stored "
                              "offset stays {} um",
@@ -1301,7 +1320,7 @@ void save_dirty_offsets(IMoonrakerAPI* api, helix::ui::SaveConfigWatch& save_wat
 }
 
 std::string firmware_managed_offset_gcode(double z_mm, const PrinterDiscovery& hw,
-                                          bool print_active) {
+                                          bool print_active, bool stored_value_known) {
     std::string cmd = fmt::format("SET_GCODE_OFFSET Z={:.3f}", z_mm);
     if (!print_active) {
         const std::string clear = stale_probe_delta_clear_gcode(hw);
@@ -1310,7 +1329,7 @@ std::string firmware_managed_offset_gcode(double z_mm, const PrinterDiscovery& h
         }
         // An absolute Z= sets the whole offset, so the store has a known base.
         const std::string store = idle_store_gcode(hw);
-        if (!store.empty()) {
+        if (!store.empty() && stored_value_known) {
             cmd += "\n" + store;
         }
     }

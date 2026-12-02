@@ -6354,19 +6354,25 @@ TEST_CASE_METHOD(EditorFixture, "the lane editor's header never offers the Z-off
 }
 
 // Every filament workflow screen that hosts a header bar opts out of the
-// Z-offset Save, so the next one added cannot quietly bring it back.
+// Z-offset Save, so the next one added cannot quietly bring it back. The
+// filament screens by name, plus the shared screens a filament flow opens
+// through their own classes: the color picker (the lane editor's color) and
+// the temperature graph (the Filament panel's temperatures).
 TEST_CASE("filament workflow headers leave the Z-offset Save out",
           "[ams_edit_overlay][zoffset][filament][2234]") {
     namespace fs = std::filesystem;
     const char* prefixes[] = {"ams_", "spool", "cold_pull", "cfs_"};
+    const std::set<std::string> reached = {"color_picker_page.xml", "temp_graph_overlay.xml"};
     int checked = 0;
+    int reached_checked = 0;
     for (const auto& entry : fs::directory_iterator("ui_xml")) {
         const std::string name = entry.path().filename().string();
-        if (entry.path().extension() != ".xml" ||
-            std::none_of(std::begin(prefixes), std::end(prefixes),
-                         [&](const char* p) { return name.rfind(p, 0) == 0; })) {
+        const bool by_name = std::any_of(std::begin(prefixes), std::end(prefixes),
+                                         [&](const char* p) { return name.rfind(p, 0) == 0; });
+        if (entry.path().extension() != ".xml" || (!by_name && reached.count(name) == 0)) {
             continue;
         }
+        reached_checked += reached.count(name) != 0 ? 1 : 0;
         std::ifstream in(entry.path());
         std::stringstream buf;
         buf << in.rdbuf();
@@ -6381,5 +6387,6 @@ TEST_CASE("filament workflow headers leave the Z-offset Save out",
         ++checked;
     }
     // The lane editor, device operations, humidity, spool wizard, Spoolman...
-    CHECK(checked >= 9);
+    CHECK(checked >= 11);
+    CHECK(reached_checked == static_cast<int>(reached.size()));
 }

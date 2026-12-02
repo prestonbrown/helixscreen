@@ -878,6 +878,12 @@ void ZOffsetCalibrationPanel::begin_probe_sequence() {
             return;
         }
         std::string gcode = approach.gcode + "G1 Z0.1 F300";
+        // The accept sets the offset absolutely, so the paper test must run
+        // with nothing under it where a leftover live offset would be dropped.
+        if (const std::string reset = helix::zoffset::calibration_reset_gcode(api_->hardware());
+            !reset.empty()) {
+            gcode = reset + "\n" + gcode;
+        }
 
         spdlog::info("[ZOffsetCal] Starting gcode_offset calibration (center={:.1f},{:.1f})",
                      *approach.nozzle->x, *approach.nozzle->y);
@@ -1055,7 +1061,8 @@ void ZOffsetCalibrationPanel::send_accept() {
         // excludes the live transient and is correct.
         const std::string cmd = helix::zoffset::firmware_managed_offset_gcode(
             cumulative_z_delta_, get_printer_state().get_discovery(),
-            lv_subject_get_int(get_printer_state().print_state().get_print_active_subject()) != 0);
+            lv_subject_get_int(get_printer_state().print_state().get_print_active_subject()) != 0,
+            get_printer_state().get_persisted_z_offset_microns().has_value());
         spdlog::info("[ZOffsetCal] Applying gcode_offset: {}", cmd);
 
         auto tok = lifetime_.token();

@@ -460,8 +460,10 @@ void save_dirty_offsets(IMoonrakerAPI* api, helix::ui::SaveConfigWatch& save_wat
 /// firmware then persists itself. Outside a print it first clears the probe
 /// delta the last print left (stale_probe_delta_clear_gcode()), and then stores
 /// the offset where firmware that saves only at print end needs it
-/// (idle_store_gcode()).
+/// (idle_store_gcode()), but only when @p stored_value_known: a printer that has
+/// reported no stored value may not have the store at all (a config that merely
+/// shares the macro names).
 [[nodiscard]] std::string firmware_managed_offset_gcode(double z_mm, const PrinterDiscovery& hw,
-                                                        bool print_active);
+                                                        bool print_active, bool stored_value_known);
 
 } // namespace helix::zoffset

@@ -736,6 +736,33 @@ TEST_CASE_METHOD(CalibrationSendFixture,
 }
 
 TEST_CASE_METHOD(CalibrationSendFixture,
+                 "Calibration start: QIDI zeroes the offset its last print left before the "
+                 "paper test",
+                 "[ui_integration][zoffset][zoffset_center][qidi][2234]") {
+    // QIDI's PRINT_END leaves the print's offset applied. The accept sets the
+    // result absolutely, so a paper test run on top of -0.090 would store a
+    // value 0.090 off: zero it first, as QIDI's own M4029 does.
+    get_printer_state().update_from_status(
+        json{{"gcode_move", {{"homing_origin", {0.0, 0.0, -0.09, 0.0}}}}});
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    auto qidi = [] {
+        helix::PrinterDiscovery hw;
+        hw.parse_objects(
+            json::array({"save_variables", "gcode_macro save_zoffset", "gcode_macro set_zoffset"}));
+        return hw;
+    };
+    CHECK(start_script(ZOffsetCalibrationStrategy::FIRMWARE_MANAGED, "G1 Z0.1", qidi()) ==
+          "SET_GCODE_OFFSET Z=0 MOVE=0\nG90\nG1 Z5.0 F600\nG1 X175.0 Y175.0 F6000\nG1 Z0.1 F300");
+
+    // ZMOD stores every SET_GCODE_OFFSET: a zero there would overwrite the
+    // stored offset before anything is calibrated.
+    helix::PrinterDiscovery zmod;
+    zmod.parse_objects(json::array({"save_variables", "gcode_macro SAVE_ZMOD_DATA"}));
+    CHECK(start_script(ZOffsetCalibrationStrategy::FIRMWARE_MANAGED, "G1 Z0.1", std::move(zmod))
+              .rfind("SET_GCODE_OFFSET", 0) != 0);
+}
+
+TEST_CASE_METHOD(CalibrationSendFixture,
                  "Calibration start: the manual gcode offset refuses an unknown plate",
                  "[ui_integration][zoffset][zoffset_center]") {
     // Lowering to Z0.1 at a guessed XY can put the nozzle off the plate.

@@ -583,10 +583,10 @@ class ZOffsetStep : public CalibrationStep {
     void start(StepContext& ctx) override {
         ctx_ = &ctx;
         accepted_ = false;
-        // What a firmware-managed offset is before the step, for Discard all.
-        old_offset_mm_ = lv_subject_get_int(
-                             ctx.api.printer_state().motion_state().get_gcode_z_offset_subject()) /
-                         1000.0;
+        // What a firmware-managed offset is before the step, for Discard all:
+        // the stored value while idle, which the firmware's own copy may differ
+        // from (zoffset::displayed_z_offset_microns()).
+        old_offset_mm_ = zoffset::displayed_z_offset_microns(ctx.api.printer_state()) / 1000.0;
         ctx.progress({lv_tr("Waiting for you at the Z offset screen"), -1, {}});
         get_global_zoffset_cal_panel().open_for_run(
             &ctx.api, ctx.index, ctx.count, warm_bed_,
@@ -637,7 +637,8 @@ class ZOffsetStep : public CalibrationStep {
         auto& ps = api.printer_state();
         const std::string cmd = zoffset::firmware_managed_offset_gcode(
             old_offset_mm_, api.hardware(),
-            lv_subject_get_int(ps.print_state().get_print_active_subject()) != 0);
+            lv_subject_get_int(ps.print_state().get_print_active_subject()) != 0,
+            ps.get_persisted_z_offset_microns().has_value());
         spdlog::info("[CalibrationRun] Restoring the Z offset: {}", cmd);
         const double old_mm = old_offset_mm_;
         api.execute_gcode(
