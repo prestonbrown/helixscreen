@@ -102,6 +102,8 @@ translations:
     many: '%zu событий в очереди'
     other: '%zu события в очереди'
   '%zu plugins failed to load': Не удалось загрузить %zu плагинов
+  ? 'A browser wants to save these G-code lines as LED macros. The printer runs them when its lights are switched or its state changes:'
+  : 'Браузер хочет сохранить эти строки G-code как макросы LED. Принтер выполняет их при переключении подсветки или изменении своего состояния:'
   "Auto Belt Tension": "Автонатяжение ремней"
   Both axes: Обе оси
   "Both belts": "Оба ремня"
@@ -115,7 +117,11 @@ translations:
   : "Принтер при необходимости паркует X и Y, затем подводит головку к резаку, чтобы определить его положение. Сначала выгрузите филамент."
   ? "The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer."
   : "Принтер паркует X и Y, переводит головку в центр стола и настраивает каждый ремень его натяжителем. По окончании моторы отключаются, поэтому выполните парковку перед перемещением принтера."
+  'PRESETS: {}': 'ПРЕСЕТЫ: {}'
+  'Printing label on {}...': 'Печать этикетки на {}...'
+  'Save LED macros from a browser?': 'Сохранить макросы LED из браузера?'
   The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting.: Принтер ещё не сообщил, как взять эту печатающую головку. Повторите попытку, когда его система подачи филамента завершит подключение.
+  'This address is not one the printer can use. Enter an IP address or a host name.': 'Принтер не может использовать этот адрес. Введите IP-адрес или имя хоста.'
   "X belt": "Ремень X"
   "Y belt": "Ремень Y"
   "'{}' already exists. Replace the stored mesh?": "'{}' уже существует. Заменить сохранённую сетку?"
@@ -2705,6 +2711,7 @@ translations:
   Invalid number: Неверный номер
   Invalid parameter: Неверный параметр
   Invalid port number: Неверный номер порта
+  Invalid printer address: Неверный адрес принтера
   'Invalid sheet template index: {} (have {})': 'Недопустимый индекс шаблона листа: {} (имеется {})'
   Invalid status response from printer: Недопустимый ответ статуса от принтера
   Invalid temperature: 'Неверная температура'
@@ -4084,6 +4091,7 @@ translations:
   Printer not ready: Принтер не готов
   Printer power: "Мощность принтера"
   Printer ready: Принтер готов
+  Printer reconnected before the save finished: 'Принтер переподключился до завершения сохранения'
   Printer status unknown: 'Состояние принтера неизвестно'
   Printer type mismatch: Несоответствие типа принтера
   'Printer:': 'Принтер:'
@@ -6756,6 +6764,7 @@ translations:
   '{:.1f} Hz left out: far from the other plucks': '{:.1f} Гц отброшено: далеко от остальных щипков'
   '{:.1f} to {:.1f} mm': "от {:.1f} до {:.1f} mm"
   '{:.2f} mm range': 'разброс {:.2f} мм'
+  '{} (out of range)': '{} (вне диапазона)'
   '{} ({})': '{} ({})'
   '{} Extruders': 'Экструдеров: {}'
   '{} Hardware Issues': 'Проблем с оборудованием: {}'

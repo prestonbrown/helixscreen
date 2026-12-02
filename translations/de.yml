@@ -58,6 +58,8 @@ translations:
   '%u layers': '%u Schichten'
   '%zu events queued': '%zu Ereignisse in Warteschlange'
   '%zu plugins failed to load': '%zu Plugins konnten nicht geladen werden'
+  ? 'A browser wants to save these G-code lines as LED macros. The printer runs them when its lights are switched or its state changes:'
+  : 'Ein Browser möchte diese G-Code-Zeilen als LED-Makros speichern. Der Drucker führt sie aus, wenn seine Beleuchtung geschaltet wird oder sich sein Zustand ändert:'
   "Auto Belt Tension": "Automatische Riemenspannung"
   Both axes: Beide Achsen
   "Both belts": "Beide Riemen"
@@ -71,7 +73,11 @@ translations:
   : "Der Drucker referenziert X und Y bei Bedarf und fährt den Druckkopf dann gegen den Schneider, um dessen Position zu ermitteln. Entladen Sie zuerst das Filament."
   ? "The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer."
   : "Der Drucker referenziert X und Y, fährt den Druckkopf in die Mitte des Betts und stellt jeden Riemen mit seinem Spanner ein. Danach sind die Motoren stromlos, referenzieren Sie also, bevor Sie den Drucker bewegen."
+  'PRESETS: {}': 'VOREINSTELLUNGEN: {}'
+  'Printing label on {}...': 'Etikett wird auf {} gedruckt...'
+  'Save LED macros from a browser?': 'LED-Makros aus einem Browser speichern?'
   The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting.: Der Drucker hat noch nicht mitgeteilt, wie dieser Druckkopf aufgenommen wird. Versuche es erneut, sobald sein Filamentsystem fertig verbunden ist.
+  'This address is not one the printer can use. Enter an IP address or a host name.': 'Diese Adresse kann der Drucker nicht verwenden. Gib eine IP-Adresse oder einen Hostnamen ein.'
   "X belt": "X-Riemen"
   "Y belt": "Y-Riemen"
   "'{}' already exists. Replace the stored mesh?": "'{}' existiert bereits. Gespeichertes Netz ersetzen?"
@@ -2641,6 +2647,7 @@ translations:
   Invalid number: Ungültige Nummer
   Invalid parameter: Ungültiger Parameter
   Invalid port number: Ungültige Portnummer
+  Invalid printer address: Ungültige Druckeradresse
   'Invalid sheet template index: {} (have {})': 'Ungültiger Blattvorlagen-Index: {} (vorhanden {})'
   Invalid status response from printer: Ungültige Statusantwort vom Drucker
   Invalid temperature: 'Ungültige Temperatur'
@@ -4008,6 +4015,7 @@ translations:
   Printer not ready: Drucker nicht bereit
   Printer power: "Druckerleistung"
   Printer ready: Drucker bereit
+  Printer reconnected before the save finished: 'Drucker hat sich neu verbunden, bevor das Speichern fertig war'
   Printer status unknown: 'Druckerstatus unbekannt'
   Printer type mismatch: Druckertypabweichung
   'Printer:': 'Drucker:'
@@ -6664,6 +6672,7 @@ translations:
   '{:.1f} Hz left out: far from the other plucks': '{:.1f} Hz verworfen: weit von den anderen Zupfern'
   '{:.1f} to {:.1f} mm': "{:.1f} bis {:.1f} mm"
   '{:.2f} mm range': '{:.2f} mm Spanne'
+  '{} (out of range)': '{} (außerhalb des Bereichs)'
   '{} ({})': '{} ({})'
   '{} Extruders': '{} Extruder'
   '{} Hardware Issues': '{} Hardware-Probleme'

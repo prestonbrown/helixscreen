@@ -131,6 +131,7 @@ All developer documentation lives here. When working on features, look up the re
 | `printers/FLASHFORGE_CREATOR5_PRO_SUPPORT.md` | FlashForge Creator 5 line (MIPS): firmwares, chamber-heater model split, Z-Mod tool changer, mock persona |
 | `printers/ELEGOO_CENTAURI_CARBON_YOCTO.md` | Elegoo Centauri Carbon: the `cc1` and `yocto` targets, and the local Yocto (OpenCentauri COSMOS) dev loop |
 | `REMOTE_SCREEN.md` | The built-in screen server (#1825): frame capture, the HTTP routes and stream, remote touch through the synthetic pointer, pairing and the nginx security model, the Moonraker webcam entry |
+| `WEB_SETUP.md` | Web Setup, the browser setup page on the screen server: request rules, the lock PIN, every area's wire contract and threat model, the "browser runs the screen's functions" rule. Read before adding a Web Setup area or route |
 | `LAN_CLIENT_AUTHORIZATION.md` | Firmware-brokered LAN pairing (printer screen approves a slicer/app, e.g. Snapmaker U1): protocol and traps |
 | `architecture/17-esp32-firmware.md` | ESP32-S3 (K-Touch) firmware architecture. Read before touching `firmware/helixscreen-esp32/` |
 | `ESP32_PORT.md` | Hands-on K-Touch firmware guide: what a shared `src/` change must respect, build and flash recipe, `sdkconfig.local` options, serial console, debugging table, gates |

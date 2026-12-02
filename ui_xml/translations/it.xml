@@ -179,6 +179,7 @@
   <translation tag="A 0.2 mm nozzle can&apos;t print every filament, including PA, PC, TPU and carbon- or glass-filled types. If this head has one of them loaded, the printer clears its filament info and you&apos;ll need to set it again." it="Un ugello da 0,2 mm non può stampare tutti i filamenti, tra cui PA, PC, TPU e i tipi caricati con fibra di carbonio o di vetro. Se questa testina ne ha uno caricato, la stampante cancella le sue informazioni sul filamento e andranno impostate di nuovo."/>
   <translation tag="A board could not keep up with its timing and shut down." it="Una scheda non ha mantenuto la sua temporizzazione e si è spenta."/>
   <translation tag="A board stopped answering while the printer was running." it="Una scheda ha smesso di rispondere mentre la stampante era in funzione."/>
+  <translation tag="A browser wants to save these G-code lines as LED macros. The printer runs them when its lights are switched or its state changes:" it="Un browser vuole salvare queste righe di G-code come macro LED. La stampante le esegue quando le sue luci vengono commutate o il suo stato cambia:"/>
   <translation tag="A buzzer or speaker for alerts and sounds. Set what plays in the sound settings." it="Un cicalino o altoparlante per avvisi e suoni. Scegli cosa riprodurre nelle impostazioni audio."/>
   <translation tag="A camera Moonraker streams. Add the camera widget to the home screen to watch it, and see it during a print." it="Una telecamera trasmessa da Moonraker. Aggiungi il widget telecamera alla schermata iniziale per guardarla, anche durante una stampa."/>
   <translation tag="A cold pull is already running." it="Un cold pull è già in corso."/>
@@ -2527,6 +2528,7 @@
   <translation tag="Invalid number" it="Numero non valido"/>
   <translation tag="Invalid parameter" it="Parametro non valido"/>
   <translation tag="Invalid port number" it="Numero di porta non valido"/>
+  <translation tag="Invalid printer address" it="Indirizzo della stampante non valido"/>
   <translation tag="Invalid sheet template index: {} (have {})" it="Indice template foglio non valido: {} (disponibili {})"/>
   <translation tag="Invalid status response from printer" it="Risposta di stato non valida dalla stampante"/>
   <translation tag="Invalid temperature" it="Temperatura non valida"/>
@@ -3536,6 +3538,7 @@
   <translation tag="PLA" it="PLA"/>
   <translation tag="PLA - Black" it="PLA - Nero"/>
   <translation tag="POWER" it="ALIMENTAZIONE"/>
+  <translation tag="PRESETS: {}" it="PRESET: {}"/>
   <translation tag="PRINT" it="STAMPA"/>
   <translation tag="PRINT OPTIONS" it="OPZIONI STAMPA"/>
   <translation tag="PRINTER" it="STAMPANTE"/>
@@ -3868,6 +3871,7 @@
   <translation tag="Printer not ready" it="Stampante non pronta"/>
   <translation tag="Printer power" it="Potenza della stampante"/>
   <translation tag="Printer ready" it="Stampante pronta"/>
+  <translation tag="Printer reconnected before the save finished" it="La stampante si è ricollegata prima che il salvataggio finisse"/>
   <translation tag="Printer status unknown" it="Stato della stampante sconosciuto"/>
   <translation tag="Printer type mismatch" it="Tipo stampante non corrispondente"/>
   <translation tag="Printer:" it="Stampante:"/>
@@ -3875,6 +3879,7 @@
   <translation tag="PrinterIdentify" it="Identifica stampante"/>
   <translation tag="Printers" it="Stampanti"/>
   <translation tag="Printing" it="Stampa"/>
+  <translation tag="Printing label on {}..." it="Stampa dell&apos;etichetta su {}..."/>
   <translation tag="Printing label..." it="Stampa etichetta in corso..."/>
   <translation tag="Printing now" it="Stampa in corso"/>
   <translation tag="Printing test label..." it="Stampa etichetta di prova..."/>
@@ -4356,6 +4361,7 @@
   <translation tag="Save As New" it="Salva come nuovo"/>
   <translation tag="Save Autotuned Rotation" it="Salva rotazione autoregolata"/>
   <translation tag="Save Hardware" it="Salva hardware"/>
+  <translation tag="Save LED macros from a browser?" it="Salvare le macro LED da un browser?"/>
   <translation tag="Save Offsets" it="Salva offset"/>
   <translation tag="Save Printer Configuration" it="Salva configurazione stampante"/>
   <translation tag="Save Theme As" it="Salva tema come"/>
@@ -5449,6 +5455,7 @@
   <translation tag="This AFC system does not support bypass mode" it="Questo sistema AFC non supporta la modalità bypass"/>
   <translation tag="This CFS firmware exposes no external spool slot" it="Questo firmware CFS non offre uno slot per bobine esterne"/>
   <translation tag="This Happy Hare system does not support bypass mode" it="Questo sistema Happy Hare non supporta la modalità bypass"/>
+  <translation tag="This address is not one the printer can use. Enter an IP address or a host name." it="La stampante non può usare questo indirizzo. Inserisci un indirizzo IP o un nome host."/>
   <translation tag="This applies now. Klipper&apos;s extrusion limit follows at its next restart." it="Si applica subito. Il limite di estrusione di Klipper segue al prossimo riavvio."/>
   <translation tag="This button controls" it="Questo pulsante controlla"/>
   <translation tag="This calibration uses the paper friction method to set your Z-offset." it="Questa calibrazione utilizza il metodo della frizione della carta per impostare lo Z-offset."/>
@@ -6429,6 +6436,7 @@
   <translation tag="{:.1f} Hz left out: far from the other plucks" it="{:.1f} Hz scartato: lontano dagli altri pizzichi"/>
   <translation tag="{:.1f} to {:.1f} mm" it="{:.1f} a {:.1f} mm"/>
   <translation tag="{:.2f} mm range" it="{:.2f} mm di escursione"/>
+  <translation tag="{} (out of range)" it="{} (fuori intervallo)"/>
   <translation tag="{} ({})" it="{} ({})"/>
   <translation tag="{} Extruders" it="{} estrusori"/>
   <translation tag="{} Hardware Issues" it="{} problemi hardware"/>

@@ -216,6 +216,10 @@ class PrinterFanState {
     /// Rename a fan: saves custom name to Config, updates display_name, bumps fans_version
     void rename_fan(const std::string& object_name, const std::string& new_name);
 
+    /// The name the user gave @p object_name on this printer, "" when it keeps its role or
+    /// generated name.
+    [[nodiscard]] std::string custom_name(const std::string& object_name) const;
+
     /// Re-resolve every fan's display name in the current language (custom
     /// names stay as typed) and bump fans_version so consumers redraw.
     void refresh_display_names();

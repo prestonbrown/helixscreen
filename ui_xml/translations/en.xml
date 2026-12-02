@@ -179,6 +179,7 @@
   <translation tag="A 0.2 mm nozzle can&apos;t print every filament, including PA, PC, TPU and carbon- or glass-filled types. If this head has one of them loaded, the printer clears its filament info and you&apos;ll need to set it again." en="A 0.2 mm nozzle can&apos;t print every filament, including PA, PC, TPU and carbon- or glass-filled types. If this head has one of them loaded, the printer clears its filament info and you&apos;ll need to set it again."/>
   <translation tag="A board could not keep up with its timing and shut down." en="A board could not keep up with its timing and shut down."/>
   <translation tag="A board stopped answering while the printer was running." en="A board stopped answering while the printer was running."/>
+  <translation tag="A browser wants to save these G-code lines as LED macros. The printer runs them when its lights are switched or its state changes:" en="A browser wants to save these G-code lines as LED macros. The printer runs them when its lights are switched or its state changes:"/>
   <translation tag="A buzzer or speaker for alerts and sounds. Set what plays in the sound settings." en="A buzzer or speaker for alerts and sounds. Set what plays in the sound settings."/>
   <translation tag="A camera Moonraker streams. Add the camera widget to the home screen to watch it, and see it during a print." en="A camera Moonraker streams. Add the camera widget to the home screen to watch it, and see it during a print."/>
   <translation tag="A cold pull is already running." en="A cold pull is already running."/>
@@ -2527,6 +2528,7 @@
   <translation tag="Invalid number" en="Invalid number"/>
   <translation tag="Invalid parameter" en="Invalid parameter"/>
   <translation tag="Invalid port number" en="Invalid port number"/>
+  <translation tag="Invalid printer address" en="Invalid printer address"/>
   <translation tag="Invalid sheet template index: {} (have {})" en="Invalid sheet template index: {} (have {})"/>
   <translation tag="Invalid status response from printer" en="Invalid status response from printer"/>
   <translation tag="Invalid temperature" en="Invalid temperature"/>
@@ -3536,6 +3538,7 @@
   <translation tag="PLA" en="PLA"/>
   <translation tag="PLA - Black" en="PLA - Black"/>
   <translation tag="POWER" en="POWER"/>
+  <translation tag="PRESETS: {}" en="PRESETS: {}"/>
   <translation tag="PRINT" en="PRINT"/>
   <translation tag="PRINT OPTIONS" en="PRINT OPTIONS"/>
   <translation tag="PRINTER" en="PRINTER"/>
@@ -3868,6 +3871,7 @@
   <translation tag="Printer not ready" en="Printer not ready"/>
   <translation tag="Printer power" en="Printer power"/>
   <translation tag="Printer ready" en="Printer ready"/>
+  <translation tag="Printer reconnected before the save finished" en="Printer reconnected before the save finished"/>
   <translation tag="Printer status unknown" en="Printer status unknown"/>
   <translation tag="Printer type mismatch" en="Printer type mismatch"/>
   <translation tag="Printer:" en="Printer:"/>
@@ -3875,6 +3879,7 @@
   <translation tag="PrinterIdentify" en="PrinterIdentify"/>
   <translation tag="Printers" en="Printers"/>
   <translation tag="Printing" en="Printing"/>
+  <translation tag="Printing label on {}..." en="Printing label on {}..."/>
   <translation tag="Printing label..." en="Printing label..."/>
   <translation tag="Printing now" en="Printing now"/>
   <translation tag="Printing test label..." en="Printing test label..."/>
@@ -4356,6 +4361,7 @@
   <translation tag="Save As New" en="Save As New"/>
   <translation tag="Save Autotuned Rotation" en="Save Autotuned Rotation"/>
   <translation tag="Save Hardware" en="Save Hardware"/>
+  <translation tag="Save LED macros from a browser?" en="Save LED macros from a browser?"/>
   <translation tag="Save Offsets" en="Save Offsets"/>
   <translation tag="Save Printer Configuration" en="Save Printer Configuration"/>
   <translation tag="Save Theme As" en="Save Theme As"/>
@@ -5449,6 +5455,7 @@
   <translation tag="This AFC system does not support bypass mode" en="This AFC system does not support bypass mode"/>
   <translation tag="This CFS firmware exposes no external spool slot" en="This CFS firmware exposes no external spool slot"/>
   <translation tag="This Happy Hare system does not support bypass mode" en="This Happy Hare system does not support bypass mode"/>
+  <translation tag="This address is not one the printer can use. Enter an IP address or a host name." en="This address is not one the printer can use. Enter an IP address or a host name."/>
   <translation tag="This applies now. Klipper&apos;s extrusion limit follows at its next restart." en="This applies now. Klipper&apos;s extrusion limit follows at its next restart."/>
   <translation tag="This button controls" en="This button controls"/>
   <translation tag="This calibration uses the paper friction method to set your Z-offset." en="This calibration uses the paper friction method to set your Z-offset."/>
@@ -6429,6 +6436,7 @@
   <translation tag="{:.1f} Hz left out: far from the other plucks" en="{:.1f} Hz left out: far from the other plucks"/>
   <translation tag="{:.1f} to {:.1f} mm" en="{:.1f} to {:.1f} mm"/>
   <translation tag="{:.2f} mm range" en="{:.2f} mm range"/>
+  <translation tag="{} (out of range)" en="{} (out of range)"/>
   <translation tag="{} ({})" en="{} ({})"/>
   <translation tag="{} Extruders" en="{} Extruders"/>
   <translation tag="{} Hardware Issues" en="{} Hardware Issues"/>

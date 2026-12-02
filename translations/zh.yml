@@ -58,6 +58,8 @@ translations:
   '%u layers': '%u 层'
   '%zu events queued': '%zu 个事件已排队'
   '%zu plugins failed to load': '%zu 个插件加载失败'
+  ? 'A browser wants to save these G-code lines as LED macros. The printer runs them when its lights are switched or its state changes:'
+  : '浏览器想要将这些 G-code 行保存为 LED 宏。打印机会在灯光切换或状态变化时运行它们：'
   "Auto Belt Tension": "自动皮带张紧"
   Both axes: 两个轴
   "Both belts": "两条皮带"
@@ -71,7 +73,11 @@ translations:
   : "打印机会按需对 X 和 Y 归位，然后将工具头推向切刀以确定其位置。请先退出耗材。"
   ? "The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer."
   : "打印机会对 X 和 Y 归位，将工具头移到热床中央，并用各自的张紧器调整每条皮带。完成后电机会释放，移动打印机前请先归位。"
+  'PRESETS: {}': '预设: {}'
+  'Printing label on {}...': '正在 {} 上打印标签...'
+  'Save LED macros from a browser?': '保存来自浏览器的 LED 宏？'
   The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting.: 打印机尚未告知如何切换到此打印头。请在其耗材系统完成连接后重试。
+  'This address is not one the printer can use. Enter an IP address or a host name.': '打印机无法使用此地址。请输入 IP 地址或主机名。'
   "X belt": "X 皮带"
   "Y belt": "Y 皮带"
   "'{}' already exists. Replace the stored mesh?": "'{}' 已存在。替换已保存的网格？"
@@ -2641,6 +2647,7 @@ translations:
   Invalid number: 无效编号
   Invalid parameter: 无效参数
   Invalid port number: 无效的端口号
+  Invalid printer address: 无效的打印机地址
   'Invalid sheet template index: {} (have {})': '标签纸模板索引无效: {} (实际有 {})'
   Invalid status response from printer: 打印机返回的状态响应无效
   Invalid temperature: '温度无效'
@@ -4008,6 +4015,7 @@ translations:
   Printer not ready: 打印机未就绪
   Printer power: "打印机功率"
   Printer ready: 打印机就绪
+  Printer reconnected before the save finished: '保存完成前打印机已重新连接'
   Printer status unknown: '打印机状态未知'
   Printer type mismatch: 打印机类型不匹配
   'Printer:': '打印机:'
@@ -6664,6 +6672,7 @@ translations:
   '{:.1f} Hz left out: far from the other plucks': '已剔除 {:.1f} Hz：与其他拨弦相差过大'
   '{:.1f} to {:.1f} mm': "{:.1f} 至 {:.1f} mm"
   '{:.2f} mm range': '范围 {:.2f} mm'
+  '{} (out of range)': '{}（超出范围）'
   '{} ({})': '{}（{}）'
   '{} Extruders': '{} 个挤出机'
   '{} Hardware Issues': '{} 个硬件问题'

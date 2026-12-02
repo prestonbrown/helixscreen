@@ -71,6 +71,37 @@
 <div id="tabSettings" hidden>
   <div id="smsgs"></div>
   <div id="sbody"><div class="dim">Loading settings...</div></div>
+  <section id="materials" class="card">
+    <h3 id="mtitle">Material Temperatures</h3>
+    <div id="mmsgs"></div>
+    <div id="mbody"></div>
+  </section>
+  <section id="zoffset" class="card">
+    <h3 id="ztitle">Z Offset by Material</h3>
+    <div id="zmsgs"></div>
+    <div id="zbody"></div>
+  </section>
+  <section id="devices" class="card">
+    <h3>Fans and sensors</h3>
+    <div id="dmsgs"></div>
+    <div id="dbody"></div>
+  </section>
+  <section id="leds" class="card">
+    <h3 id="ltitle">LED Settings</h3>
+    <div id="lmsgs"></div>
+    <div id="lbody"></div>
+  </section>
+  <section id="labels" class="card">
+    <h3 id="btitle">Label Printer</h3>
+    <div id="bmsgs"></div>
+    <div id="bbody"></div>
+  </section>
+  <section id="themes" class="card">
+    <h3 id="ttitle">Theme</h3>
+    <div id="tmsgs"></div>
+    <div id="thbody"></div>
+    <input id="themeFile" type="file" accept=".json,application/json" hidden>
+  </section>
 </div>
 
 <div id="tabFiles" hidden>
@@ -162,6 +193,12 @@
 <script src="tabs.js"></script>
 <script src="editor.js"></script>
 <script src="settings.js"></script>
+<script src="materials.js"></script>
+<script src="zoffset.js"></script>
+<script src="devices.js"></script>
+<script src="leds.js"></script>
+<script src="labels.js"></script>
+<script src="themes.js"></script>
 <script src="files.js"></script>
 </body>
 </html>

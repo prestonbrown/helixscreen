@@ -26,7 +26,7 @@
           <lv_obj width="100%"
                   height="content" style_pad_all="0" scrollable="false" flex_flow="row"
                   style_flex_main_place="space_between" style_flex_cross_place="center">
-            <text_small text="Enable Monitoring"/>
+            <text_small name="switch_master_label" text="Enable Monitoring"/>
             <ui_switch name="switch_master_toggle" size="small">
               <bind_state_if_eq subject="filament_master_enabled" state="checked" ref_value="1"/>
               <event_cb trigger="value_changed" callback="on_switch_master_toggle_changed"/>
@@ -60,7 +60,7 @@
           <lv_obj width="100%"
                   height="content" style_pad_all="0" scrollable="false" flex_flow="row"
                   style_flex_main_place="space_between" style_flex_cross_place="center">
-            <text_small text="Warn if a door is open"/>
+            <text_small name="door_check_label" text="Warn if a door is open"/>
             <ui_switch name="door_check_toggle" size="small">
               <bind_state_if_eq subject="input_door_check" state="checked" ref_value="1"/>
               <event_cb trigger="value_changed" callback="on_input_door_check_changed"/>

@@ -12,8 +12,8 @@
 #include <string>
 #include <vector>
 
-/// Web Setup's settings API (docs/devel/plans/2026-11-30-web-setup-design.md,
-/// "Phase 2: every int/bool setting, generically").
+/// Web Setup's settings API (docs/devel/WEB_SETUP.md,
+/// "Settings").
 ///
 /// What the browser shows is what the device's Settings pages declare: the
 /// groups, pages, order, labels, descriptions, kinds, slider bounds, dropdown
@@ -23,7 +23,8 @@
 /// kept off the browser with the reason.
 namespace helix::web_setup {
 
-enum class SettingKind { Toggle, Range, Choice };
+/// Number: a value a keypad edits (`setting_value_row`), bounded and set by its NumberAction.
+enum class SettingKind { Toggle, Range, Choice, Number };
 
 /// One setting row as a Settings page declares it, in hub order.
 struct XmlSettingRow {
@@ -77,9 +78,53 @@ std::vector<XmlSettingRow>
 scan_settings_rows(const std::function<std::optional<std::string>(const std::string& stem)>& read,
                    std::vector<std::string>* other_controls = nullptr);
 
+/// The setting rows of one page (@p page, a component stem), as scan_settings_rows reads
+/// them, for an endpoint that edits what a page other than the Settings hub's declares
+/// (the theme editor's property sliders). `section` is the page's title; no group.
+std::vector<XmlSettingRow>
+scan_page_rows(const std::function<std::optional<std::string>(const std::string& stem)>& read,
+               const std::string& page);
+
+/// The English text a page shows at the node named @p name: its own `text`, else the first
+/// `text` of a node inside it. nullopt when the page or the node has none. For an endpoint
+/// that shows what a page explains (a setup step) in the page's own words.
+std::optional<std::string>
+xml_node_text(const std::function<std::optional<std::string>(const std::string& stem)>& read,
+              const std::string& page, const std::string& name);
+
+/// A node of a page: its attributes, `$`/`${}` props left as written, and the title of the
+/// `setting_group_header` of the `setting_group` around it ("" outside one).
+struct XmlNode {
+    std::map<std::string, std::string> attrs;
+    std::string group_title;
+};
+
+/// Every node of @p page whose tag is @p tag, in document order: for an endpoint that reads
+/// what a page declares about rows it builds from data (a section's role options).
+std::vector<XmlNode>
+xml_nodes(const std::function<std::optional<std::string>(const std::string& stem)>& read,
+          const std::string& page, const std::string& tag);
+
+/// A name a user gives something (a theme, a fan), shown as written: valid UTF-8, 1 to
+/// @p max_chars code points, no control characters, DEL, or direction marks and overrides
+/// (which can make a name read as another).
+bool is_display_name(const std::string& name, size_t max_chars);
+
 /// Puts a setting back as it was when it was saved; false, changing nothing, when that
 /// is no longer possible (the entry it named is gone from its list).
 using Restore = std::function<bool()>;
+
+/// A number row's bounds and the functions its keypad's confirm runs. The XML says only
+/// the label: the bounds and decimals are the keypad's, which C++ configures.
+struct NumberAction {
+    double min = 0.0;
+    double max = 0.0;
+    int decimals = 0;
+    /// What the keypad shows after the value ("W", "/ kg"), "" for none.
+    const char* unit = "";
+    void (*set)(double value) = nullptr;
+    double (*get)() = nullptr;
+};
 
 /// What a browser change of one row runs: the same function its XML callback runs.
 struct SettingAction {
@@ -96,6 +141,14 @@ struct SettingAction {
     /// raw seconds behind a preset index, settings the change also moves. Null: a
     /// revert sets the shown value back through `set`.
     Restore (*save)() = nullptr;
+    /// A Number row's action; `set` and `get` are unused then.
+    const NumberAction* number = nullptr;
+    /// A choice whose callback acts on the picked option's text (a code the XML lists,
+    /// such as a currency), in place of `set` and `get`: called with the option, and
+    /// asked for the one in effect (matched against the row's options; none matching
+    /// reads as -1).
+    void (*set_option)(const std::string& option) = nullptr;
+    std::string (*get_option)() = nullptr;
 };
 const std::vector<SettingAction>& setting_actions();
 
@@ -165,7 +218,9 @@ class SettingsEndpoint {
         SettingKind kind;
         int value;
         std::string subject;
-        Restore restore; ///< From SettingAction::save; empty sets `value` back
+        Restore restore;     ///< From SettingAction::save; empty sets `value` back
+        double number = 0.0; ///< A Number row's value
+        std::string option;  ///< The option text of a `set_option` row's value
     };
     /// The values now of @p changes' keys, each once.
     nlohmann::json values_now(const std::vector<Change>& changes) const;

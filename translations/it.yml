@@ -58,6 +58,8 @@ translations:
   '%u layers': '%u strati'
   '%zu events queued': '%zu eventi in coda'
   '%zu plugins failed to load': Caricamento di %zu plugin non riuscito
+  ? 'A browser wants to save these G-code lines as LED macros. The printer runs them when its lights are switched or its state changes:'
+  : 'Un browser vuole salvare queste righe di G-code come macro LED. La stampante le esegue quando le sue luci vengono commutate o il suo stato cambia:'
   "Auto Belt Tension": "Tensionamento automatico cinghie"
   Both axes: Entrambi gli assi
   "Both belts": "Entrambe le cinghie"
@@ -71,7 +73,11 @@ translations:
   : "La stampante esegue l'homing di X e Y se serve, poi porta la testina contro la taglierina per trovarne la posizione. Scaricare prima il filamento."
   ? "The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer."
   : "La stampante esegue l'homing di X e Y, porta la testina al centro del piano e regola ogni cinghia con il suo tenditore. Alla fine i motori vengono rilasciati, quindi eseguire l'homing prima di muovere la stampante."
+  'PRESETS: {}': 'PRESET: {}'
+  'Printing label on {}...': 'Stampa dell''etichetta su {}...'
+  'Save LED macros from a browser?': 'Salvare le macro LED da un browser?'
   The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting.: La stampante non ha ancora indicato come prelevare questa testina. Riprova quando il suo sistema di filamento avrà finito di connettersi.
+  'This address is not one the printer can use. Enter an IP address or a host name.': 'La stampante non può usare questo indirizzo. Inserisci un indirizzo IP o un nome host.'
   "X belt": "Cinghia X"
   "Y belt": "Cinghia Y"
   "'{}' already exists. Replace the stored mesh?": "'{}' esiste già. Sostituire la mesh salvata?"
@@ -2641,6 +2647,7 @@ translations:
   Invalid number: Numero non valido
   Invalid parameter: Parametro non valido
   Invalid port number: Numero di porta non valido
+  Invalid printer address: Indirizzo della stampante non valido
   'Invalid sheet template index: {} (have {})': 'Indice template foglio non valido: {} (disponibili {})'
   Invalid status response from printer: Risposta di stato non valida dalla stampante
   Invalid temperature: 'Temperatura non valida'
@@ -4008,6 +4015,7 @@ translations:
   Printer not ready: Stampante non pronta
   Printer power: "Potenza della stampante"
   Printer ready: Stampante pronta
+  Printer reconnected before the save finished: 'La stampante si è ricollegata prima che il salvataggio finisse'
   Printer status unknown: 'Stato della stampante sconosciuto'
   Printer type mismatch: Tipo stampante non corrispondente
   'Printer:': 'Stampante:'
@@ -6664,6 +6672,7 @@ translations:
   '{:.1f} Hz left out: far from the other plucks': '{:.1f} Hz scartato: lontano dagli altri pizzichi'
   '{:.1f} to {:.1f} mm': "{:.1f} a {:.1f} mm"
   '{:.2f} mm range': '{:.2f} mm di escursione'
+  '{} (out of range)': '{} (fuori intervallo)'
   '{} ({})': '{} ({})'
   '{} Extruders': '{} estrusori'
   '{} Hardware Issues': '{} problemi hardware'

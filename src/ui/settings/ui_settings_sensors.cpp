@@ -235,35 +235,57 @@ bool SensorRowSection::rows_may_have_changed() const {
                        });
 }
 
+bool apply_sensor_role(sensors::SensorManager& manager, const std::string& klipper_name,
+                       int option) {
+    const auto offered = manager.offered_roles();
+    if (option < 0 || static_cast<size_t>(option) >= offered.size()) {
+        return false;
+    }
+    manager.set_role(klipper_name, offered[static_cast<size_t>(option)]);
+    manager.save_settings();
+    return true;
+}
+
+void apply_sensor_toggle(sensors::SensorManager& manager, const std::string& klipper_name,
+                         sensors::RowToggle toggle, bool on) {
+    switch (toggle) {
+    case RowToggle::Enabled:
+        manager.set_enabled(klipper_name, on);
+        break;
+    case RowToggle::Invert:
+        manager.set_option(klipper_name, on);
+        break;
+    case RowToggle::None:
+        return;
+    }
+    manager.save_settings();
+}
+
+void apply_filament_monitoring(bool on) {
+    auto& mgr = helix::FilamentSensorManager::instance();
+    mgr.set_master_enabled(on);
+    mgr.save_settings();
+    spdlog::info("[SensorSettings] Switch sensor master enabled: {}", on ? "ON" : "OFF");
+}
+
+void apply_door_check(bool on) {
+    auto& mgr = helix::sensors::InputSensorManager::instance();
+    mgr.set_door_check_enabled(on);
+    mgr.save_settings();
+}
+
 void SensorRowSection::pick_role(size_t row, int option) {
-    if (row >= slots_.size() || option < 0) {
+    if (row >= slots_.size()) {
         return;
     }
-    const auto offered = manager_->offered_roles();
-    if (static_cast<size_t>(option) >= offered.size()) {
-        return;
-    }
-    const std::string name = slots_[row].klipper_name;
-    manager_->set_role(name, offered[static_cast<size_t>(option)]);
-    manager_->save_settings();
+    apply_sensor_role(*manager_, slots_[row].klipper_name, option);
 }
 
 void SensorRowSection::set_toggle(size_t row, bool on) {
     if (row >= slots_.size()) {
         return;
     }
-    const std::string name = slots_[row].klipper_name;
-    switch (slots_[row].toggle) {
-    case RowToggle::Enabled:
-        manager_->set_enabled(name, on);
-        break;
-    case RowToggle::Invert:
-        manager_->set_option(name, on);
-        break;
-    case RowToggle::None:
-        return;
-    }
-    manager_->save_settings();
+    apply_sensor_toggle(*manager_, slots_[row].klipper_name, slots_[row].toggle, on);
 }
 
 void SensorRowSection::watch(std::function<void()> after_fill) {
@@ -313,12 +335,7 @@ void SensorSettingsOverlay::register_callbacks() {
                  section->set_toggle(row, event_checked(e));
              }
          }},
-        {"on_input_door_check_changed",
-         [](lv_event_t* e) {
-             auto& mgr = helix::sensors::InputSensorManager::instance();
-             mgr.set_door_check_enabled(event_checked(e));
-             mgr.save_settings();
-         }},
+        {"on_input_door_check_changed", [](lv_event_t* e) { apply_door_check(event_checked(e)); }},
         {"on_switch_master_toggle_changed",
          [](lv_event_t* e) {
              get_sensor_settings_overlay().handle_switch_master_toggle_changed(event_checked(e));
@@ -472,10 +489,7 @@ void SensorSettingsOverlay::populate_chamber_assignment() {
 // EVENT HANDLERS
 
 void SensorSettingsOverlay::handle_switch_master_toggle_changed(bool enabled) {
-    auto& mgr = helix::FilamentSensorManager::instance();
-    mgr.set_master_enabled(enabled);
-    mgr.save_settings();
-    spdlog::info("[{}] Switch sensor master enabled: {}", get_name(), enabled ? "ON" : "OFF");
+    apply_filament_monitoring(enabled);
 }
 
 } // namespace helix::settings

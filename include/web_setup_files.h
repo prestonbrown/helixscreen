@@ -14,7 +14,7 @@
 #include <vector>
 
 /// Web Setup's Files tab: HelixScreen's log and debug bundle
-/// (docs/devel/plans/2026-12-01-web-setup-phase4-design.md, slice 1).
+/// (docs/devel/WEB_SETUP.md, "Log and debug bundle").
 namespace helix::web_setup {
 
 /// `GET log?lines=N`: lines when none are asked for, and the most a request may ask for.

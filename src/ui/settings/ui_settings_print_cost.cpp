@@ -22,9 +22,6 @@ namespace helix::settings {
 namespace {
 
 constexpr const char* kDefaultKey = "default";
-constexpr float kMaxPricePerKg = 100000.0f;
-constexpr float kMaxWatts = 10000.0f;
-constexpr float kMaxPricePerKwh = 1000.0f;
 
 /// Row i's material: "" for the default row 0, else kCostMaterials[i - 1].
 std::string row_material(size_t row) {
@@ -44,11 +41,9 @@ const char* row_subject_name(size_t row) {
     return kNames[row].c_str();
 }
 
-/// @p v to @p decimals places: the keypad hands back a float, and 24.99 should
-/// be saved as 24.99, not 24.989999771118164.
-double rounded(float v, int decimals) {
+double rounded(double v, int decimals) {
     const double scale = std::pow(10.0, decimals);
-    return std::round(static_cast<double>(v) * scale) / scale;
+    return std::round(v * scale) / scale;
 }
 
 /// A setting's field text: the number, or "Not set" for zero.
@@ -61,6 +56,36 @@ void format_value(char* buf, size_t size, double value, int decimals) {
 }
 
 } // namespace
+
+void publish_print_cost_values() {
+    auto& overlay = get_print_cost_overlay();
+    if (overlay.are_subjects_initialized()) {
+        overlay.refresh_values();
+    }
+}
+
+void apply_cost_price(const std::string& material, double price) {
+    SettingsManager::instance().set_cost_price_per_kg(material, rounded(price, kPriceDecimals));
+    publish_print_cost_values();
+}
+
+void apply_cost_watts(double watts) {
+    SettingsManager::instance().set_cost_watts(rounded(watts, kWattsDecimals));
+    publish_print_cost_values();
+}
+
+void apply_cost_kwh(double price) {
+    SettingsManager::instance().set_cost_price_per_kwh(rounded(price, kKwhDecimals));
+    publish_print_cost_values();
+}
+
+void apply_cost_currency(const std::string& code) {
+    if (code.empty()) {
+        return;
+    }
+    SettingsManager::instance().set_cost_currency(code);
+    publish_print_cost_values();
+}
 
 void PrintCostOverlay::init_subjects() {
     UI_MANAGED_SUBJECT_INT(currency_subject_, 0, "print_cost_currency", subjects_);
@@ -134,9 +159,7 @@ void PrintCostOverlay::handle_currency_changed(lv_event_t* e) {
     char code[16] = {};
     lv_dropdown_get_selected_str(dropdown, code, sizeof(code));
     lv_dropdown_set_text(dropdown, nullptr); // DECLARATIVE_OK: a pick replaces the stand-in
-    if (code[0] != '\0') {
-        SettingsManager::instance().set_cost_currency(code);
-    }
+    apply_cost_currency(code);
 }
 
 void PrintCostOverlay::edit_field(const std::string& key) {
@@ -147,36 +170,27 @@ void PrintCostOverlay::edit_field(const std::string& key) {
 
     if (key == "watts") {
         config.initial_value = static_cast<float>(settings.get_cost_watts());
-        config.max_value = kMaxWatts;
+        config.max_value = static_cast<float>(kMaxWatts);
         config.allow_decimal = false;
         config.title_label = lv_tr("Printer power");
         config.unit_label = "W";
-        config.on_confirm = [this](float v) {
-            SettingsManager::instance().set_cost_watts(rounded(v, 0));
-            refresh_values();
-        };
+        config.on_confirm = [](float v) { apply_cost_watts(v); };
     } else if (key == "kwh") {
         config.initial_value = static_cast<float>(settings.get_cost_price_per_kwh());
-        config.max_value = kMaxPricePerKwh;
+        config.max_value = static_cast<float>(kMaxPricePerKwh);
         config.title_label = lv_tr("Price per kWh");
         config.unit_label = "";
-        config.on_confirm = [this](float v) {
-            SettingsManager::instance().set_cost_price_per_kwh(rounded(v, 4));
-            refresh_values();
-        };
+        config.on_confirm = [](float v) { apply_cost_kwh(v); };
     } else {
         const std::string material = key == kDefaultKey ? std::string() : key;
         config.initial_value = static_cast<float>(settings.get_cost_price_per_kg(material));
-        config.max_value = kMaxPricePerKg;
-        config.max_fraction_digits = 2;
+        config.max_value = static_cast<float>(kMaxPricePerKg);
+        config.max_fraction_digits = kPriceDecimals;
         // The keypad keeps the title pointer while it is open.
         editing_title_ = material.empty() ? std::string(lv_tr("Any other material")) : key;
         config.title_label = editing_title_.c_str();
         config.unit_label = "/ kg";
-        config.on_confirm = [this, material](float v) {
-            SettingsManager::instance().set_cost_price_per_kg(material, rounded(v, 2));
-            refresh_values();
-        };
+        config.on_confirm = [material](float v) { apply_cost_price(material, v); };
     }
     ui_keypad_show(&config);
 }

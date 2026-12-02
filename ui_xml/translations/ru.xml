@@ -215,6 +215,7 @@
   <translation tag="A 0.2 mm nozzle can&apos;t print every filament, including PA, PC, TPU and carbon- or glass-filled types. If this head has one of them loaded, the printer clears its filament info and you&apos;ll need to set it again." ru="Сопло 0,2 мм может печатать не все филаменты: в их числе PA, PC, TPU и материалы с углеволокном или стекловолокном. Если в эту печатающую головку загружен один из них, принтер сотрёт данные о филаменте, и их нужно будет задать заново."/>
   <translation tag="A board could not keep up with its timing and shut down." ru="Плата не успевала по времени и отключилась."/>
   <translation tag="A board stopped answering while the printer was running." ru="Плата перестала отвечать во время работы принтера."/>
+  <translation tag="A browser wants to save these G-code lines as LED macros. The printer runs them when its lights are switched or its state changes:" ru="Браузер хочет сохранить эти строки G-code как макросы LED. Принтер выполняет их при переключении подсветки или изменении своего состояния:"/>
   <translation tag="A buzzer or speaker for alerts and sounds. Set what plays in the sound settings." ru="Зуммер или динамик для оповещений и звуков. Что воспроизводится, настраивается в настройках звука."/>
   <translation tag="A camera Moonraker streams. Add the camera widget to the home screen to watch it, and see it during a print." ru="Камера, которую транслирует Moonraker. Добавьте виджет камеры на главный экран, чтобы смотреть ее, в том числе во время печати."/>
   <translation tag="A cold pull is already running." ru="Холодная протяжка уже выполняется."/>
@@ -2575,6 +2576,7 @@
   <translation tag="Invalid number" ru="Неверный номер"/>
   <translation tag="Invalid parameter" ru="Неверный параметр"/>
   <translation tag="Invalid port number" ru="Неверный номер порта"/>
+  <translation tag="Invalid printer address" ru="Неверный адрес принтера"/>
   <translation tag="Invalid sheet template index: {} (have {})" ru="Недопустимый индекс шаблона листа: {} (имеется {})"/>
   <translation tag="Invalid status response from printer" ru="Недопустимый ответ статуса от принтера"/>
   <translation tag="Invalid temperature" ru="Неверная температура"/>
@@ -3584,6 +3586,7 @@
   <translation tag="PLA" ru="PLA"/>
   <translation tag="PLA - Black" ru="PLA - Чёрный"/>
   <translation tag="POWER" ru="ПИТАНИЕ"/>
+  <translation tag="PRESETS: {}" ru="ПРЕСЕТЫ: {}"/>
   <translation tag="PRINT" ru="ПЕЧАТЬ"/>
   <translation tag="PRINT OPTIONS" ru="ПАРАМЕТРЫ ПЕЧАТИ"/>
   <translation tag="PRINTER" ru="ПРИНТЕР"/>
@@ -3925,6 +3928,7 @@
   <translation tag="Printer not ready" ru="Принтер не готов"/>
   <translation tag="Printer power" ru="Мощность принтера"/>
   <translation tag="Printer ready" ru="Принтер готов"/>
+  <translation tag="Printer reconnected before the save finished" ru="Принтер переподключился до завершения сохранения"/>
   <translation tag="Printer status unknown" ru="Состояние принтера неизвестно"/>
   <translation tag="Printer type mismatch" ru="Несоответствие типа принтера"/>
   <translation tag="Printer:" ru="Принтер:"/>
@@ -3932,6 +3936,7 @@
   <translation tag="PrinterIdentify" ru="Определить принтер"/>
   <translation tag="Printers" ru="Принтеры"/>
   <translation tag="Printing" ru="Печать"/>
+  <translation tag="Printing label on {}..." ru="Печать этикетки на {}..."/>
   <translation tag="Printing label..." ru="Печать этикетки..."/>
   <translation tag="Printing now" ru="Печать"/>
   <translation tag="Printing test label..." ru="Печать тестовой этикетки..."/>
@@ -4416,6 +4421,7 @@
   <translation tag="Save As New" ru="Сохранить как новый"/>
   <translation tag="Save Autotuned Rotation" ru="Сохранять автоподбор вращения"/>
   <translation tag="Save Hardware" ru="Сохранить оборудование"/>
+  <translation tag="Save LED macros from a browser?" ru="Сохранить макросы LED из браузера?"/>
   <translation tag="Save Offsets" ru="Сохранить смещения"/>
   <translation tag="Save Printer Configuration" ru="Сохранить конфигурацию принтера"/>
   <translation tag="Save Theme As" ru="Сохранить тему как"/>
@@ -5515,6 +5521,7 @@
   <translation tag="This AFC system does not support bypass mode" ru="Эта система AFC не поддерживает режим обхода"/>
   <translation tag="This CFS firmware exposes no external spool slot" ru="Эта прошивка CFS не предоставляет слот для внешней катушки"/>
   <translation tag="This Happy Hare system does not support bypass mode" ru="Эта система Happy Hare не поддерживает режим обхода"/>
+  <translation tag="This address is not one the printer can use. Enter an IP address or a host name." ru="Принтер не может использовать этот адрес. Введите IP-адрес или имя хоста."/>
   <translation tag="This applies now. Klipper&apos;s extrusion limit follows at its next restart." ru="Применяется сразу. Предел экструзии Klipper изменится при следующем перезапуске."/>
   <translation tag="This button controls" ru="Эта кнопка управляет"/>
   <translation tag="This calibration uses the paper friction method to set your Z-offset." ru="Эта калибровка использует метод трения бумаги об сопло для установки Z-смещения."/>
@@ -6498,6 +6505,7 @@
   <translation tag="{:.1f} Hz left out: far from the other plucks" ru="{:.1f} Гц отброшено: далеко от остальных щипков"/>
   <translation tag="{:.1f} to {:.1f} mm" ru="от {:.1f} до {:.1f} mm"/>
   <translation tag="{:.2f} mm range" ru="разброс {:.2f} мм"/>
+  <translation tag="{} (out of range)" ru="{} (вне диапазона)"/>
   <translation tag="{} ({})" ru="{} ({})"/>
   <translation tag="{} Extruders" ru="Экструдеров: {}"/>
   <translation tag="{} Hardware Issues" ru="Проблем с оборудованием: {}"/>

@@ -181,4 +181,20 @@ struct ChamberAssignmentLabels;
 /// Translated labels both chamber assignment dropdowns are built from.
 ChamberAssignmentLabels chamber_assignment_labels();
 
+/// What a row's role pick runs, on the screen and from a browser: option @p option of
+/// @p manager's offered roles for @p klipper_name, saved. False, changing nothing, for an
+/// option the manager does not offer.
+bool apply_sensor_role(sensors::SensorManager& manager, const std::string& klipper_name,
+                       int option);
+
+/// What a row's toggle runs: enables the sensor or inverts it, as @p toggle says, saved.
+void apply_sensor_toggle(sensors::SensorManager& manager, const std::string& klipper_name,
+                         sensors::RowToggle toggle, bool on);
+
+/// What the switch sensors' Enable Monitoring switch runs.
+void apply_filament_monitoring(bool on);
+
+/// What the inputs' "Warn if a door is open" switch runs.
+void apply_door_check(bool on);
+
 } // namespace helix::settings

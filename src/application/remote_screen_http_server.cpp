@@ -308,6 +308,12 @@ bool setup_route_changes_state(SetupRoute route) {
     case SetupRoute::GetSounds:
     case SetupRoute::DownloadSound:
     case SetupRoute::GetHistory:
+    case SetupRoute::GetMaterials:
+    case SetupRoute::GetThemes:
+    case SetupRoute::GetZOffset:
+    case SetupRoute::GetDevices:
+    case SetupRoute::GetLeds:
+    case SetupRoute::GetLabels:
         return false;
     case SetupRoute::ApplyLayout:
     case SetupRoute::RevertLayout:
@@ -320,6 +326,18 @@ bool setup_route_changes_state(SetupRoute route) {
     case SetupRoute::SetPluginSetting:
     case SetupRoute::UploadSound:
     case SetupRoute::DeleteSound:
+    case SetupRoute::ApplyMaterials:
+    case SetupRoute::RevertMaterials:
+    case SetupRoute::SaveTheme:
+    case SetupRoute::RevertTheme:
+    case SetupRoute::ApplyZOffset:
+    case SetupRoute::RevertZOffset:
+    case SetupRoute::ApplyDevices:
+    case SetupRoute::RevertDevices:
+    case SetupRoute::ApplyLeds:
+    case SetupRoute::RevertLeds:
+    case SetupRoute::ApplyLabels:
+    case SetupRoute::RevertLabels:
     case SetupRoute::Count:
         break;
     }
@@ -580,6 +598,24 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
         {HTTP_GET, "/setup/api/settings", SetupRoute::GetSettings},
         {HTTP_POST, "/setup/api/settings", SetupRoute::ApplySettings},
         {HTTP_POST, "/setup/api/settings/revert", SetupRoute::RevertSettings},
+        {HTTP_GET, "/setup/api/materials", SetupRoute::GetMaterials},
+        {HTTP_POST, "/setup/api/materials", SetupRoute::ApplyMaterials},
+        {HTTP_POST, "/setup/api/materials/revert", SetupRoute::RevertMaterials},
+        {HTTP_GET, "/setup/api/themes", SetupRoute::GetThemes},
+        {HTTP_POST, "/setup/api/themes", SetupRoute::SaveTheme},
+        {HTTP_POST, "/setup/api/themes/revert", SetupRoute::RevertTheme},
+        {HTTP_GET, "/setup/api/zoffset", SetupRoute::GetZOffset},
+        {HTTP_POST, "/setup/api/zoffset", SetupRoute::ApplyZOffset},
+        {HTTP_POST, "/setup/api/zoffset/revert", SetupRoute::RevertZOffset},
+        {HTTP_GET, "/setup/api/devices", SetupRoute::GetDevices},
+        {HTTP_POST, "/setup/api/devices", SetupRoute::ApplyDevices},
+        {HTTP_POST, "/setup/api/devices/revert", SetupRoute::RevertDevices},
+        {HTTP_GET, "/setup/api/leds", SetupRoute::GetLeds},
+        {HTTP_POST, "/setup/api/leds", SetupRoute::ApplyLeds},
+        {HTTP_POST, "/setup/api/leds/revert", SetupRoute::RevertLeds},
+        {HTTP_GET, "/setup/api/labels", SetupRoute::GetLabels},
+        {HTTP_POST, "/setup/api/labels", SetupRoute::ApplyLabels},
+        {HTTP_POST, "/setup/api/labels/revert", SetupRoute::RevertLabels},
         {HTTP_POST, "/setup/api/unlock", SetupRoute::Unlock},
         {HTTP_GET, "/setup/api/log", SetupRoute::GetLog},
         {HTTP_GET, "/setup/api/log/download", SetupRoute::DownloadLog},

@@ -56,7 +56,7 @@ std::optional<float> parse_field(std::string_view text) {
         return std::nullopt;
     text = text.substr(begin, text.find_last_not_of(" \t") - begin + 1);
     const auto v = text_io::parse_double(text);
-    if (!v || *v < kMinSettableMm3S || *v > kMaxSettableMm3S)
+    if (!v || !is_settable(*v))
         return 0.0f;
     return static_cast<float>(std::round(*v * 10.0) / 10.0);
 }

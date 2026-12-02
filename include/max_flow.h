@@ -67,6 +67,11 @@ struct Limit {
 inline constexpr float kMinSettableMm3S = 0.5f;
 inline constexpr float kMaxSettableMm3S = 100.0f;
 
+/// A limit inside the settable range. Outside it a typed or stored limit is no limit. Pure.
+[[nodiscard]] constexpr bool is_settable(double mm3_s) {
+    return mm3_s >= kMinSettableMm3S && mm3_s <= kMaxSettableMm3S;
+}
+
 /// A typed limit: nullopt for an empty field (use the default), 0 for text
 /// that is no number or lies outside the settable range, else the value
 /// rounded to 0.1. Pure.

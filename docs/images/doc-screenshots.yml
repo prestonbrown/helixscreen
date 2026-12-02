@@ -545,6 +545,22 @@ images:
     kind: manual
     source: headless Chrome at 1400x900 on the setup/ page of a --test app with Share Screen on, paired, after a corner resize and Apply
     recapture: start the app with --test, turn on Settings > Connection > Screen Sharing > Share Screen, open http://127.0.0.1:7130/setup/ at 1400x900, pair, edit, Apply
+  - path: docs/images/user/web-setup-files.png
+    kind: manual
+    source: headless Chrome at 1400x900 on the setup/ page's Files tab of a --test app with Share Screen on, paired
+    recapture: start the app with --test, turn on Settings > Connection > Screen Sharing > Share Screen, open http://127.0.0.1:7130/setup/ at 1400x900, pair, open the Files tab
+  - path: docs/images/user/web-setup-led-confirm.png
+    kind: manual
+    source: the printer's screen (ctl screenshot, 800x480 --test app) after a browser applied a macro device with new On and Off G-code on the Settings tab's LED Settings card
+    recapture: with Web Setup paired, change a macro device's On and Off fields on the LED Settings card and press Apply, then capture the printer's screen; tap Cancel afterwards
+  - path: docs/images/user/web-setup-leds.png
+    kind: manual
+    source: headless Chrome at 1400x900 on the setup/ page's Settings tab, scrolled to the LED Settings card, --test app paired
+    recapture: open the Settings tab at 1400x900 and scroll the LED Settings card to the top
+  - path: docs/images/user/web-setup-settings.png
+    kind: manual
+    source: headless Chrome at 1400x900 on the setup/ page's Settings tab, top of the page, --test app paired
+    recapture: open http://127.0.0.1:7130/setup/ at 1400x900, pair, open the Settings tab
   - path: docs/images/user/screen-sharing-pair.png
     kind: manual
     source: the screen page (assets/remote_screen/index.html) in headless Chrome at 1100x700, after a tap on the picture raised the pairing prompt

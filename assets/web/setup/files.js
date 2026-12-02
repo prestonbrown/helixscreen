@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // HelixScreen Web Setup: the Files tab. HelixScreen's own log and debug bundle, read from
 // the printer; the printer redacts both before they leave it.
-// Wire contract: docs/devel/plans/2026-12-01-web-setup-phase4-design.md.
+// Wire contract: docs/devel/WEB_SETUP.md, "Files tab".
 (function () {
   "use strict";
 

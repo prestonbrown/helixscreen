@@ -70,6 +70,8 @@ translations:
   '%u layers': '%u couches'
   '%zu events queued': '%zu événements en file'
   '%zu plugins failed to load': '%zu plugins n''ont pas pu se charger'
+  ? 'A browser wants to save these G-code lines as LED macros. The printer runs them when its lights are switched or its state changes:'
+  : 'Un navigateur veut enregistrer ces lignes de G-code comme macros LED. L''imprimante les exécute quand ses lumières sont commutées ou que son état change :'
   "Auto Belt Tension": "Tension automatique des courroies"
   Both axes: Les deux axes
   "Both belts": "Les deux courroies"
@@ -83,7 +85,11 @@ translations:
   : "L'imprimante prend l'origine de X et Y si nécessaire, puis pousse la tête contre le coupeur pour trouver sa position. Déchargez d'abord le filament."
   ? "The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer."
   : "L'imprimante prend l'origine de X et Y, place la tête au centre du plateau et règle chaque courroie avec son tendeur. Les moteurs sont relâchés à la fin : prenez l'origine avant de déplacer l'imprimante."
+  'PRESETS: {}': 'PRÉRÉGLAGES : {}'
+  'Printing label on {}...': 'Impression de l''étiquette sur {}...'
+  'Save LED macros from a browser?': 'Enregistrer des macros LED depuis un navigateur ?'
   The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting.: L'imprimante n'a pas encore indiqué comment prendre cette tête. Réessayez lorsque son système de filament aura fini de se connecter.
+  'This address is not one the printer can use. Enter an IP address or a host name.': 'L''imprimante ne peut pas utiliser cette adresse. Saisissez une adresse IP ou un nom d''hôte.'
   "X belt": "Courroie X"
   "Y belt": "Courroie Y"
   "'{}' already exists. Replace the stored mesh?": "'{}' existe déjà. Remplacer le maillage enregistré ?"
@@ -2653,6 +2659,7 @@ translations:
   Invalid number: Numéro non valide
   Invalid parameter: Paramètre non valide
   Invalid port number: Numéro de port invalide
+  Invalid printer address: "Adresse d'imprimante invalide"
   'Invalid sheet template index: {} (have {})': 'Index de modèle de feuille invalide : {} (sur {})'
   Invalid status response from printer: Réponse d'état invalide de l'imprimante
   Invalid temperature: 'Température non valide'
@@ -4020,6 +4027,7 @@ translations:
   Printer not ready: Imprimante non prête
   Printer power: "Puissance de l'imprimante"
   Printer ready: Imprimante prête
+  Printer reconnected before the save finished: 'L''imprimante s''est reconnectée avant la fin de l''enregistrement'
   Printer status unknown: 'État de l''imprimante inconnu'
   Printer type mismatch: Type d'imprimante incompatible
   'Printer:': 'Imprimante :'
@@ -6676,6 +6684,7 @@ translations:
   '{:.1f} Hz left out: far from the other plucks': '{:.1f} Hz écarté : loin des autres pincements'
   '{:.1f} to {:.1f} mm': "{:.1f} à {:.1f} mm"
   '{:.2f} mm range': '{:.2f} mm d''écart'
+  '{} (out of range)': '{} (hors plage)'
   '{} ({})': '{} ({})'
   '{} Extruders': '{} extrudeurs'
   '{} Hardware Issues': '{} problèmes matériels'

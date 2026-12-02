@@ -56,8 +56,7 @@ All relative to the mount (`/helixscreen/screen/` behind nginx, `/` on the LAN p
 | `GET /` | The page |
 | `POST touch` | `{type: down|move|up, x, y}` in image pixels; a refused `Host` with pairing not required is 403 `{"reason":"host_not_allowed","message":...}` |
 | `POST pair` | `{code}` → the pairing token; works with control off, only while the code is on the display (403 `{"reason":"code_not_shown"}` otherwise) |
-| `GET setup/`, `setup/api/layout` | Web Setup (docs/devel/plans/2026-11-30-web-setup-design.md): page files public, API needs a pair token in both modes, and with a screen-lock PIN set a live unlock from `POST setup/api/unlock` (`web_setup::PinGate`); POSTs pass the touch cross-site checks without needing control; a body over 32 KB is 413 |
-| `GET setup/api/log`, `log/download`, `bundle/download`; `POST setup/api/bundle` | Web Setup's Files tab, same auth as every `setup/api` route. A reply that carries a `SetupDownload` is streamed: `Transfer-Encoding: chunked`, `Connection: close`, each piece made on `HttpExecutor::fast()` and written on the request's loop, the next asked for only once the socket took the last; at most two at once. A source that fails closes the connection without the last chunk (docs/devel/plans/2026-12-01-web-setup-phase4-design.md) |
+| `GET setup/`, `setup/api/*` | Web Setup (`WEB_SETUP.md`): page files public; every API route needs a pair token in both modes, and with a screen-lock PIN set a live unlock (`web_setup::PinGate`); state-changing routes pass the touch cross-site checks without needing control; a body over 32 KB is 413. Downloads are streamed (`WEB_SETUP.md` § "Downloads") |
 
 ## Control
 

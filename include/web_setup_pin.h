@@ -15,7 +15,7 @@
 #include <string>
 
 /// Web Setup asks for the screen-lock PIN when one is set
-/// (docs/devel/plans/2026-11-30-web-setup-design.md, "The lock PIN").
+/// (docs/devel/WEB_SETUP.md, "The lock PIN").
 namespace helix {
 class PairingStore;
 }

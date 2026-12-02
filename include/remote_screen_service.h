@@ -24,6 +24,12 @@ class FilesEndpoint;
 class PinGate;
 class PluginsEndpoint;
 class SettingsEndpoint;
+class MaterialsEndpoint;
+class ThemesEndpoint;
+class ZOffsetEndpoint;
+class DevicesEndpoint;
+class LedsEndpoint;
+class LabelsEndpoint;
 class SoundsEndpoint;
 } // namespace web_setup
 
@@ -105,6 +111,18 @@ class RemoteScreenService {
     std::unique_ptr<web_setup::LayoutEndpoint> web_setup_;
     /// Web Setup's settings routes; UI thread only.
     std::unique_ptr<web_setup::SettingsEndpoint> web_settings_;
+    /// Web Setup's material table routes; UI thread only.
+    std::unique_ptr<web_setup::MaterialsEndpoint> web_materials_;
+    /// Web Setup's theme routes; UI thread only.
+    std::unique_ptr<web_setup::ThemesEndpoint> web_themes_;
+    /// Web Setup's Z offset by material routes; UI thread only.
+    std::unique_ptr<web_setup::ZOffsetEndpoint> web_zoffset_;
+    /// Web Setup's fans and sensors routes; UI thread only.
+    std::unique_ptr<web_setup::DevicesEndpoint> web_devices_;
+    /// Web Setup's LED settings routes; UI thread only.
+    std::unique_ptr<web_setup::LedsEndpoint> web_leds_;
+    /// Web Setup's label printer and barcode scanner routes; UI thread only.
+    std::unique_ptr<web_setup::LabelsEndpoint> web_labels_;
     /// Web Setup's log and bundle routes; UI thread only.
     std::unique_ptr<web_setup::FilesEndpoint> web_files_;
     /// Web Setup's plugin routes; UI thread only.
