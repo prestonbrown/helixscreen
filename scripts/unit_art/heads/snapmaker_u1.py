@@ -20,10 +20,11 @@ HALF_WIDTH, DEPTH, BOTTOM, TOP = 0.3, 1.0, 0.05, 1.0
 SHROUD_DEPTH = 0.55
 ROUND = 0.12  # the radius of the shroud's top front edge
 CORNER_BEVEL = 0.06  # the front turns into the side walls over a tight round
-FAN_Z, SEAM_Z = 0.41, 0.14  # the fan's opening sits low on the shroud
+# Measured on the front view (547c744d) against the shroud's width: the fan's opening is centred
+# a little under half way up, the logo over it about three quarters of the way up.
+FAN_Z, SEAM_Z = 0.47, 0.14
 OPENING_R, FAN_R, FAN_INSET = 0.19, 0.11, 0.08  # the round opening, and the fan set back in it
-# The logo is small and stands just over the fan's opening.
-LOGO_Z, LOGO_LETTER_W, LOGO_LETTER_H, LOGO_GAP = 0.62, 0.024, 0.032, 0.007
+LOGO_Z, LOGO_LETTER_W, LOGO_LETTER_H, LOGO_GAP = 0.72, 0.034, 0.05, 0.01
 COLLAR = (0.04, 0.8)
 CLIP = (-0.1, 0.92)
 SLOT_Y0, SLOT_Y1 = 0.6, 0.74  # the lever's slot, at the deck's left edge just behind the white
@@ -98,7 +99,7 @@ def draw_head(d):
     _deck(d)
     _fan(d)
     if d.detail:
-        wordmark(d, "snapmaker", 0.0, LOGO_Z, LOGO_LETTER_W, LOGO_LETTER_H, LOGO_GAP, "#4a4d54", stroke=0.005)
+        wordmark(d, "snapmaker", 0.0, LOGO_Z, LOGO_LETTER_W, LOGO_LETTER_H, LOGO_GAP, "#4a4d54")
         d.scene.line([(-0.26, -0.001, SEAM_Z), (0.26, -0.001, SEAM_Z)], TRIM, 0.005)
 
 
