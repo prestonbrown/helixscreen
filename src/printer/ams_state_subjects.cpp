@@ -73,6 +73,7 @@ void AmsState::init_subjects(bool register_xml) {
         install_print_state_observer();
         install_klippy_state_observer();
         install_connection_state_observer();
+        install_heat_hold_observers();
         install_print_lifecycle_observer();
         if (register_xml) {
             register_xml_subject_names();
@@ -651,6 +652,7 @@ void AmsState::init_subjects(bool register_xml) {
     install_print_state_observer();
     install_klippy_state_observer();
     install_connection_state_observer();
+    install_heat_hold_observers();
     install_print_lifecycle_observer();
 }
 
@@ -727,6 +729,19 @@ void AmsState::install_connection_state_observer() {
             }
         },
         get_printer_state().get_subjects_lifetime());
+}
+
+void AmsState::install_heat_hold_observers() {
+    heat_hold_temp_observer_.reset();
+    heat_hold_target_observer_.reset();
+    auto& temps = get_printer_state().temperature_state();
+    const auto lifetime = temps.get_subjects_lifetime();
+    heat_hold_temp_observer_ = helix::ui::observe<int>(
+        temps.get_active_extruder_temp_subject(), this,
+        [](AmsState* self, int /*deci*/) { self->check_heat_hold(); }, lifetime);
+    heat_hold_target_observer_ = helix::ui::observe<int>(
+        temps.get_active_extruder_target_subject(), this,
+        [](AmsState* self, int /*deci*/) { self->check_heat_hold(); }, lifetime);
 }
 
 void AmsState::install_print_state_observer() {
@@ -1036,6 +1051,9 @@ void AmsState::deinit_subjects() {
     print_state_observer_.reset();
     klippy_state_observer_.reset();
     connection_state_observer_.reset();
+    heat_hold_temp_observer_.reset();
+    heat_hold_target_observer_.reset();
+    clear_heat_hold();
     motion_sensor_observer_.reset();
     print_lifecycle_observer_.reset();
 

@@ -31,6 +31,7 @@
 #include "filament_accounting_controller.h"
 #include "filament_database.h"
 #include "filament_display_name.h"
+#include "filament_op_heater.h"
 #include "filament_sensor_manager.h"
 #include "helix_lvgl_anomaly.h"
 #include "helix_psram_attr.h"
@@ -1911,6 +1912,7 @@ void AmsState::publish_action(AmsAction action) {
         last_narration_label_.clear();
         narration_phase_id_.clear();
         narration_phase_high_water_ = -1;
+        clear_heat_hold();
         lv_subject_set_int(&toolchange_step_, -1);
     }
     lv_subject_set_int(&ams_action_, static_cast<int>(action));
@@ -1958,6 +1960,19 @@ void AmsState::apply_narration_phase_id(const std::string& id) {
     if (!backend) {
         return;
     }
+    // A firmware may name the lane before it heats for it (AFC's TOOL_LOAD says
+    // "Loading lane0", then waits on the nozzle). The heat wait then interrupts
+    // that phase, and the bar returns to it once the nozzle is hot. Any other
+    // phase narrated during the wait means the firmware has moved on.
+    const bool heat_wait = id == AmsBackend::kHeatPhaseId;
+    std::string interrupted;
+    if (heat_wait) {
+        interrupted = heat_hold_                                  ? heat_resume_phase_id_
+                      : lv_subject_get_int(&toolchange_step_) > 0 ? narration_phase_id_
+                                                                  : std::string();
+    } else {
+        clear_heat_hold();
+    }
     const auto op = get_active_step_operation();
     const auto tmpl = backend->toolchange_phase_template(op);
     for (size_t k = 0; k < tmpl.size(); ++k) {
@@ -1965,6 +1980,11 @@ void AmsState::apply_narration_phase_id(const std::string& id) {
             spdlog::debug("[AMS State] Narration phase '{}' -> step {} ({})", id, k, tmpl[k].label);
             if (publish_narration_phase(static_cast<int>(k), tmpl[k].label)) {
                 narration_phase_id_ = id;
+                if (heat_wait) {
+                    heat_hold_ = true;
+                    heat_resume_phase_id_ = std::move(interrupted);
+                    check_heat_hold();
+                }
             }
             return;
         }
@@ -1974,6 +1994,32 @@ void AmsState::apply_narration_phase_id(const std::string& id) {
     spdlog::debug("[AMS State] Narration phase '{}' is not in op {}'s template; held", id,
                   static_cast<int>(op));
     narration_phase_id_ = id;
+}
+
+void AmsState::clear_heat_hold() {
+    heat_hold_ = false;
+    heat_resume_phase_id_.clear();
+}
+
+void AmsState::check_heat_hold() {
+    if (!heat_hold_) {
+        return;
+    }
+    auto& temps = get_printer_state().temperature_state();
+    const int target_deci = lv_subject_get_int(temps.get_active_extruder_target_subject());
+    const int temp_deci = lv_subject_get_int(temps.get_active_extruder_temp_subject());
+    // The target can trail the narrated wait by a status frame, so an unset one
+    // keeps the hold rather than reading as "nothing to heat".
+    if (target_deci <= 0 || temp_deci < target_deci - helix::ui::kPreheatMarginC * 10) {
+        return;
+    }
+    std::string resume = std::move(heat_resume_phase_id_);
+    clear_heat_hold();
+    spdlog::debug("[AMS State] Nozzle at {}/{} deci-C: heat wait over, resuming '{}'", temp_deci,
+                  target_deci, resume);
+    if (!resume.empty()) {
+        apply_narration_phase_id(resume);
+    }
 }
 
 void AmsState::set_narration_phase(int index, const std::string& label) {
@@ -2008,6 +2054,7 @@ bool AmsState::publish_narration_phase(int index, const std::string& label) {
     // clears the latch.
     if (index < 0) {
         narration_phase_high_water_ = -1;
+        clear_heat_hold();
     } else if (index == 0) {
         narration_phase_high_water_ = 0;
     } else if (index < narration_phase_high_water_) {

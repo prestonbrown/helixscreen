@@ -492,6 +492,7 @@ the decorative cut/brush lines.
 | `Unloading laneN` | `unload` | AFC.py `TOOL_UNLOAD` |
 | `laneN is now loaded in toolhead t:N` | `load` | load complete (`t:N` absent on pre-toolchanger builds) |
 | `Lane laneN unload done t:N` | `unload` | unload complete |
+| `Setting extruder temperature to N and waiting for extruder to reach temperature` | `heat` | AFC.py `_check_extruder_temp()`, a cold nozzle. The form without the wait (a lowered target) has no phase |
 | `Tool Change - laneN -> laneN`, `Tool Change - None -> laneN` | *(none)* | toolchange banner — no phase in the template |
 | `Total change time: t:N` | *(none)* | toolchange end — no phase in the template |
 | `laneN already loaded` | *(none)* | CHANGE_TOOL no-op (#1183). Must **not** read as a completed load |
@@ -504,6 +505,13 @@ deprecation notice — and `File opened: <name>.gcode Size: N`, where the filena
 So each shape is pinned on fixed words in fixed positions plus a token count: `Loading laneN` matches
 only as exactly two whitespace-separated tokens, and the load-complete line needs all five of
 `is now loaded in toolhead` in sequence.
+
+**The lane is named before the heat wait.** `TOOL_LOAD` and `TOOL_UNLOAD` print `Loading laneN` /
+`Unloading laneN` first and only then heat, so on a cold nozzle the bar would sit on Feed (or Unload)
+for the whole wait. The heat line puts it back on Heat, and `AmsState::apply_narration_phase_id()`
+holds it there until the active extruder is within `kPreheatMarginC` of its target, then returns it
+to the phase the wait interrupted. Any phase narrated during the wait ends the hold. A hot nozzle
+prints no heat line, so the lane's phase stands.
 
 > **Residual exposure.** `Loading <one-word>` is the weakest shape — a user macro doing
 > `M118 Loading mesh` during an active toolchange would advance the bar one step. Tightening it
