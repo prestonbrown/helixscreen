@@ -5070,6 +5070,7 @@ translations:
   '{} axes homed': '{} axes homed'
   '{} axis homed': '{} axis homed'
   '{} cannot be skipped: its name has characters the printer cannot be sent': '{} cannot be skipped: its name has characters the printer cannot be sent'
+  '{} cannot be stored on this printer.': '{} cannot be stored on this printer.'
   '{} changed': '{} changed'
   '{} command timed out': '{} command timed out'
   '{} complete': '{} complete'

@@ -4729,6 +4729,7 @@
   <translation tag="{} axes homed" it="Assi {} in posizione"/>
   <translation tag="{} axis homed" it="Asse {} in posizione"/>
   <translation tag="{} cannot be skipped: its name has characters the printer cannot be sent" it="{} non può essere escluso: il nome contiene caratteri che non possono essere inviati alla stampante"/>
+  <translation tag="{} cannot be stored on this printer." it="{} non può essere salvato su questa stampante."/>
   <translation tag="{} changed" it="{} modificati"/>
   <translation tag="{} command timed out" it="Comando {} scaduto"/>
   <translation tag="{} complete" it="{} completato"/>

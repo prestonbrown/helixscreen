@@ -928,6 +928,8 @@ TEST_CASE("z-offset persistence: QIDI is detected by its save and set macros",
     CHECK_FALSE(helix::zoffset::firmware_applies_z_offset_per_head(hw));
     // Its stores happen at print end, so an idle adjustment needs the save.
     CHECK(helix::zoffset::idle_store_gcode(hw) == "SAVE_ZOFFSET");
+    // save_zoffset stores only `homing_origin.z < 0.5`.
+    CHECK(helix::zoffset::idle_store_limit_microns(hw) == 500);
 }
 
 TEST_CASE("z-offset persistence: one QIDI macro alone detects nothing",
@@ -970,4 +972,7 @@ TEST_CASE("z-offset persistence: no other printer gets an idle store",
     CHECK(helix::zoffset::idle_store_gcode(printer_with_macros({"SAVE_ZMOD_DATA"})).empty());
     CHECK(helix::zoffset::idle_store_gcode(printer_with_macros({"SET_GCODE_OFFSET"})).empty());
     CHECK(helix::zoffset::idle_store_gcode(forge_x_printer()).empty());
+    CHECK_FALSE(helix::zoffset::idle_store_limit_microns(printer_with_macros({})).has_value());
+    CHECK_FALSE(helix::zoffset::idle_store_limit_microns(printer_with_macros({"SAVE_ZMOD_DATA"}))
+                    .has_value());
 }

@@ -6,6 +6,7 @@
 #include "ui_error_reporting.h"
 #include "ui_modal.h"
 #include "ui_observer_guard.h"
+#include "ui_timer_guard.h"
 
 #include "ams_state.h"
 #include "app_globals.h"
@@ -278,6 +279,61 @@ void apply_and_save_or(IMoonrakerAPI* api, helix::ui::SaveConfigWatch& save_watc
     );
 }
 
+/// How long idle adjustments must stop before the firmware's store goes out.
+/// The store writes the firmware's variables file, so a run of taps is one
+/// write rather than one per tap.
+constexpr uint32_t kIdleStoreSettleMs = 1500;
+
+/// The pending idle store. Its destructor cancels with lv_timer_cancel_safe(),
+/// which is a no-op once LVGL is gone, so the static outliving lv_deinit() is
+/// safe; deinit_save_available_subject() cancels it while LVGL is still up.
+helix::ui::LvglTimerGuard& idle_store_timer() {
+    static helix::ui::LvglTimerGuard timer;
+    return timer;
+}
+
+void cancel_idle_store() {
+    if (idle_store_timer()) {
+        spdlog::debug("[zoffset] Pending idle Z-offset store cancelled");
+    }
+    idle_store_timer().reset();
+}
+
+void fire_idle_store(lv_timer_t* /*timer*/) {
+    // A one-shot timer: LVGL deletes it after this callback returns.
+    idle_store_timer().release();
+    PrinterState& ps = get_printer_state();
+    // A print that began meanwhile has its own start macro applying the stored
+    // value, and mid-start the live offset is not the user's: storing it then
+    // would overwrite the stored offset.
+    if (lv_subject_get_int(ps.print_state().get_print_active_subject()) != 0) {
+        spdlog::info("[zoffset] Idle Z-offset store skipped: a print started");
+        return;
+    }
+    const std::string store = idle_store_gcode(ps.get_discovery());
+    IMoonrakerAPI* api = get_moonraker_api();
+    if (store.empty() || !api) {
+        return;
+    }
+    spdlog::info("[zoffset] Storing the idle Z-offset adjustment: {}", store);
+    api->execute_gcode(
+        store, []() { spdlog::debug("[zoffset] idle Z-offset stored"); },
+        [](const MoonrakerError& err) {
+            spdlog::error("[zoffset] idle Z-offset store failed: {}", err.message);
+            helix::ui::notify_error_tr(TR_NOOP("Z-offset failed: {}"), err);
+        });
+}
+
+/// (Re)start the settle window: the store goes out once adjustments stop.
+void schedule_idle_store() {
+    lv_timer_t* timer = lv_timer_create(fire_idle_store, kIdleStoreSettleMs, nullptr);
+    if (timer == nullptr) {
+        return;
+    }
+    lv_timer_set_repeat_count(timer, 1);
+    idle_store_timer().reset(timer);
+}
+
 } // namespace
 
 void apply_and_save(IMoonrakerAPI* api, helix::ui::SaveConfigWatch& save_watch,
@@ -364,6 +420,11 @@ AdjustResult adjust(IMoonrakerAPI* api, PrinterState* ps, double session_base_mm
         ps ? lv_subject_get_int(ps->motion_state().get_gcode_z_offset_subject()) : 0;
     const bool per_head = ps && ps->profile_state().z_offset_reapplied_per_head();
     const bool adjusting_from_persisted = ps && !per_head && base_microns != live_microns;
+    // Firmware whose store skips large offsets keeps the stored value it had,
+    // so the stored reading must not move to one it will never hold.
+    const std::optional<int> store_limit =
+        ps ? idle_store_limit_microns(ps->get_discovery()) : std::nullopt;
+    const bool storable = !store_limit || new_microns < *store_limit;
 
     if (ps) {
         ps->motion_state().add_pending_z_offset_delta(delta_microns);
@@ -375,7 +436,7 @@ AdjustResult adjust(IMoonrakerAPI* api, PrinterState* ps, double session_base_mm
         // send an absolute Z=, which ZMOD's override stores verbatim. Move the
         // persisted subject with it so the Controls row does not show the stale
         // number until save_variables is broadcast back.
-        if (adjusting_from_persisted) {
+        if (adjusting_from_persisted && storable) {
             if (auto* subj = ps->motion_state().get_persisted_z_offset_subject()) {
                 lv_subject_set_int(subj, new_microns);
             }
@@ -408,11 +469,19 @@ AdjustResult adjust(IMoonrakerAPI* api, PrinterState* ps, double session_base_mm
         // Firmware that stores the offset only when a print ends would drop
         // this adjustment at the next print start. The store writes the whole
         // live offset, so it goes out only when the adjustment started from the
-        // stored value; from an unknown base it would store the bare delta.
-        if (!per_head && ps->get_persisted_z_offset_microns().has_value()) {
-            const std::string store = idle_store_gcode(ps->get_discovery());
-            if (!store.empty()) {
-                gcode += "\n" + store;
+        // stored value; from an unknown base it would store the bare delta. It
+        // goes out once the taps settle, and stores the live offset then.
+        if (!per_head && ps->get_persisted_z_offset_microns().has_value() &&
+            !idle_store_gcode(ps->get_discovery()).empty()) {
+            if (storable) {
+                schedule_idle_store();
+            } else {
+                spdlog::warn("[zoffset] {} um is past what the firmware stores; the stored "
+                             "offset stays {} um",
+                             new_microns, *ps->get_persisted_z_offset_microns());
+                NOTIFY_WARNING(
+                    "{}", fmt::format(fmt::runtime(lv_tr("{} cannot be stored on this printer.")),
+                                      fmt::format("{:+.3f} mm", new_microns / 1000.0)));
             }
         }
     }
@@ -637,6 +706,9 @@ void drop_unsaved_delta_at_print_start(lv_observer_t*, lv_subject_t* subject) {
     const int active = lv_subject_get_int(subject);
     const bool started = storage->last_print_active == 0 && active != 0;
     storage->last_print_active = active;
+    if (started) {
+        cancel_idle_store();
+    }
     PrinterState& ps = get_printer_state();
     if (started && ps.profile_state().z_offset_reapplied_per_head() &&
         ps.motion_state().get_pending_z_offset_delta() != 0) {
@@ -682,6 +754,7 @@ void deinit_save_available_subject() {
     if (!storage) {
         return;
     }
+    cancel_idle_store();
     // Observers first: a notification arriving after deinit_all() would write to
     // a freed subject.
     storage->global_offset_obs.reset();

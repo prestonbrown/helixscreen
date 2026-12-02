@@ -181,11 +181,22 @@ every field.)
   not-yet-set placeholder. Round rather than truncate: stored values accumulate
   relative deltas, so a nominal `-0.150` arrives as `-0.1499999`.
 - **idle store** — `nullptr` unless the firmware stores the offset only at
-  print end. Then `idle_store_gcode()` returns the firmware's own save command,
-  which `adjust()` and the calibration panel's firmware-managed accept append
-  after an idle `SET_GCODE_OFFSET`, never mid-print. `adjust()` sends it only when
-  the stored value is known: the command stores the whole live offset, so from an
-  unknown base it would store the bare delta.
+  print end. Then `idle_store_gcode()` returns the firmware's own save command.
+  The calibration panel's firmware-managed accept appends it to an idle result.
+  `adjust()` sends it once idle taps settle (`kIdleStoreSettleMs`, one
+  `LvglTimerGuard` restarted by each tap), so a run of taps is one write of the
+  firmware's variables file; the command stores the live offset when it runs. A
+  print start cancels the pending store, and the timer re-checks `print_active`
+  when it fires, because mid-start the live offset is the start macro's and
+  storing it would overwrite the stored value. `adjust()` sends the store only
+  when the stored value is known: from an unknown base it would store the bare
+  delta.
+- **idle store limit** — `std::nullopt` unless the store silently skips some
+  offsets. QIDI's `save_zoffset` stores only `homing_origin.z < 0.5`, so the row
+  carries 500 microns (`idle_store_limit_microns()`). An idle adjustment at or
+  past it is still sent, so the nozzle moves for the session, but the persisted
+  reading stays the value the firmware holds, no store is scheduled, and the
+  user gets a "{} cannot be stored on this printer." warning.
 - **refutation** — `nullptr` unless the detection is ambiguous. When present,
   it must answer `true` only on positive evidence that the row's storage is
   absent, and `false` for every "no news" frame and for the firmware's own
@@ -254,7 +265,8 @@ keeps the offset as a flat `z_offset` in klipper's `save_variables`:
   standing; CANCEL_PRINT zeroes it afterwards.
 - Nothing wraps `SET_GCODE_OFFSET`, so an idle adjustment reaches only the live
   offset, and the next PRINT_START replaces it with the stored value. The row's
-  idle store (`SAVE_ZOFFSET`) stores it the way PRINT_END would.
+  idle store (`SAVE_ZOFFSET`) stores it the way PRINT_END would, once the taps
+  settle, and its store limit (500 microns) mirrors the macro's guard.
 
 - **Detection:** `gcode_macro save_zoffset` and `gcode_macro set_zoffset`, both.
   The names are generic, so the row carries a refutation: a complete

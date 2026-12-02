@@ -15,6 +15,7 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/moonraker_client_test_access.h"
 #include "../test_helpers/printer_state_test_access.h"
+#include "../ui_test_utils.h"
 #include "ams_state.h"
 #include "app_globals.h"
 #include "moonraker_api.h"
@@ -504,6 +505,91 @@ TEST_CASE_METHOD(ControlsSaveZOffsetFixture,
     CHECK(sent("SAVE_ZOFFSET") == 1);
     CHECK(sent("Z_OFFSET_APPLY_PROBE") == 0);
     CHECK(sent("SAVE_CONFIG") == 0);
+
+    forget_printer(state());
+    settle();
+}
+
+TEST_CASE_METHOD(ControlsSaveZOffsetFixture,
+                 "QIDI: a run of idle taps is stored once, after the taps settle",
+                 "[controls][zoffset][qidi][2234]") {
+    discover_as(state(), qidi_objects());
+    settle();
+    state().update_from_status(qidi_store(0.09));
+    set_global_offset_mm(0.0);
+
+    for (int tap = 0; tap < 3; ++tap) {
+        const double shown = helix::zoffset::displayed_z_offset_microns(state()) / 1000.0;
+        REQUIRE(helix::zoffset::adjust(&api, &state(), 0.09, shown, 0.010).sent);
+        process_lvgl(300);
+        UpdateQueue::instance().drain();
+    }
+    CHECK(sent("SET_GCODE_OFFSET") == 3);
+    // Still inside the settle window: nothing stored yet.
+    CHECK(sent("SAVE_ZOFFSET") == 0);
+
+    process_lvgl(2000);
+    settle();
+    CHECK(sent("SAVE_ZOFFSET") == 1);
+
+    forget_printer(state());
+    settle();
+}
+
+TEST_CASE_METHOD(ControlsSaveZOffsetFixture,
+                 "QIDI: a print that starts before the taps settle cancels the store",
+                 "[controls][zoffset][qidi][2234]") {
+    discover_as(state(), qidi_objects());
+    settle();
+    state().update_from_status(qidi_store(0.09));
+    set_global_offset_mm(0.0);
+
+    REQUIRE(helix::zoffset::adjust(&api, &state(), 0.09, 0.09, 0.010).sent);
+    settle();
+    state().update_from_status(json{{"print_stats", {{"state", "printing"}}}});
+    settle();
+    REQUIRE(lv_subject_get_int(state().print_state().get_print_active_subject()) == 1);
+
+    process_lvgl(2000);
+    settle();
+    CHECK(sent("SAVE_ZOFFSET") == 0);
+
+    state().update_from_status(json{{"print_stats", {{"state", "standby"}}}});
+    forget_printer(state());
+    settle();
+}
+
+TEST_CASE_METHOD(ControlsSaveZOffsetFixture,
+                 "QIDI: an idle offset its store skips is not shown as stored",
+                 "[controls][zoffset][qidi][2234]") {
+    // QIDI's save_zoffset stores only offsets below 0.5 mm.
+    discover_as(state(), qidi_objects());
+    settle();
+    state().update_from_status(qidi_store(0.48));
+    set_global_offset_mm(0.0);
+    REQUIRE(helix::zoffset::displayed_z_offset_microns(state()) == 480);
+
+    std::vector<std::string> warnings;
+    helix::ui::set_test_notification_warning_hook(
+        [&warnings](const std::string& message) { warnings.push_back(message); });
+    // A failed REQUIRE must not leave the hook pointing at this frame.
+    struct HookReset {
+        ~HookReset() {
+            helix::ui::set_test_notification_warning_hook(nullptr);
+        }
+    } hook_reset;
+    REQUIRE(helix::zoffset::adjust(&api, &state(), 0.48, 0.48, 0.030).sent);
+    settle();
+    // The nozzle takes up 0.510 for now, but the stored offset is still 0.480,
+    // and that is what the next print applies.
+    CHECK(sent("SET_GCODE_OFFSET Z=0.510") == 1);
+    CHECK(helix::zoffset::displayed_z_offset_microns(state()) == 480);
+    // Said, not silent: one warning.
+    CHECK(warnings.size() == 1);
+
+    process_lvgl(2000);
+    settle();
+    CHECK(sent("SAVE_ZOFFSET") == 0);
 
     forget_printer(state());
     settle();

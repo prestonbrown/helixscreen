@@ -5218,6 +5218,7 @@ translations:
   '{} axes homed': 'Axes {} référencés'
   '{} axis homed': Axe {} référencé
   '{} cannot be skipped: its name has characters the printer cannot be sent': '{} ne peut pas être exclu : son nom contient des caractères impossibles à envoyer à l''imprimante'
+  '{} cannot be stored on this printer.': "{} ne peut pas être enregistré sur cette imprimante."
   '{} changed': '{} modifié(s)'
   '{} command timed out': Délai d'attente dépassé pour la commande {}
   '{} complete': '{} terminé'
