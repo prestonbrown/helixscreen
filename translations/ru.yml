@@ -5546,6 +5546,7 @@ translations:
   'The previous IPv4 settings could not be restored: {}': 'Не удалось восстановить прежние настройки IPv4: {}'
   The previous settings come back in %d seconds unless you keep these.: 'Прежние настройки вернутся через %d с, если вы не оставите эти.'
   The print already moved to another toolhead: 'Печать уже перешла на другую печатающую головку'
+  The print can no longer resume from here: 'Печать больше нельзя продолжить отсюда'
   The print ended before any layer was printed. Nothing was changed.: Печать завершилась до первого слоя. Ничего не изменено.
   The print file is damaged: Файл печати повреждён
   The print is canceled and you judge what has printed so far.: "Печать отменяется, а вы оцениваете то, что уже напечатано."

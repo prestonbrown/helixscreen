@@ -76,6 +76,11 @@ class RecoveryModalPresenter {
     /// dismiss() is the closing boundary and clears the same state.
     void forget_handled_fault();
 
+    /// A new fault episode opens (AmsErrorBridge, on the rising edge into
+    /// AmsAction::ERROR): forget_handled_fault(), and a watched load that has
+    /// already gone out has its answer, so the offer of Resume is withdrawn.
+    void begin_fault_episode();
+
     [[nodiscard]] bool is_visible() const;
 
     /// The fault the dialog shows, nullptr when none is on screen.
@@ -132,13 +137,15 @@ class RecoveryModalPresenter {
 
     /// After a tap on an action that loads a lane (RecoveryAction::resume_after_load_lane):
     /// follow the filament system until that lane reads loaded, then offer Resume.
-    void watch_load(int lane);
+    void watch_load(int lane, const std::string& gcode);
     /// One check of the watched load; offers Resume once it has finished.
     void check_load();
     /// Stop following the load. No-op when none is watched.
     void stop_load_watch();
-    /// Ask whether to resume the paused print now that the lane has loaded.
-    void offer_resume();
+    /// Ask whether to resume the paused print now that @p lane has loaded.
+    void offer_resume(int lane);
+    /// Resume still makes sense: paused, @p lane still loaded, no fault on screen.
+    [[nodiscard]] bool resume_still_due(int lane) const;
 
     IMoonrakerAPI* api_;
     std::unique_ptr<helix::ui::RecoveryFaultModal> modal_;
@@ -174,6 +181,10 @@ class RecoveryModalPresenter {
 
     /// The lane a tapped load is filling, -1 when none is watched.
     int load_watch_lane_ = -1;
+    /// The watched load's gcode, and whether it has gone to the printer yet (a
+    /// cold nozzle holds it back while it heats).
+    std::string load_watch_gcode_;
+    bool load_sent_ = false;
     ObserverGuard load_watch_;
 
     /// Gates a recovery confirm's callbacks; last, so it expires first.

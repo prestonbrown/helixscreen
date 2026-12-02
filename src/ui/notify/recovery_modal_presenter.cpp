@@ -165,6 +165,15 @@ void RecoveryModalPresenter::mark_handled() {
     handled_actions_ = active_actions_;
 }
 
+void RecoveryModalPresenter::begin_fault_episode() {
+    forget_handled_fault();
+    // The filament system faulted again after the watched load went out: that is
+    // the load's answer, and whatever it shows replaces the offer of Resume.
+    if (load_watch_lane_ >= 0 && load_sent_) {
+        stop_load_watch();
+    }
+}
+
 void RecoveryModalPresenter::forget_handled_fault() {
     handled_detail_.clear();
     handled_actions_.clear();
@@ -182,10 +191,12 @@ void RecoveryModalPresenter::dismiss() {
 }
 
 void RecoveryModalPresenter::present(const helix::ErrorEvent& event) {
-    // A fault while a tapped load is followed is that load's answer: it failed,
-    // and the print is still paused on it, so it shows even if it repeats the
-    // fault the user answered with the load.
-    if (load_watch_lane_ >= 0) {
+    // While a tapped load is followed, a different fault is that load's answer:
+    // it failed, and the print is still paused on it. The fault the load answered
+    // coming round again (a detail tick while the nozzle heats) is not; an ERROR
+    // edge after the load went out is (begin_fault_episode()).
+    if (load_watch_lane_ >= 0 && !(event.detail == handled_detail_ &&
+                                   same_actions(handled_actions_, event.recovery_actions))) {
         stop_load_watch();
         forget_handled_fault();
     }
@@ -356,13 +367,15 @@ void RecoveryModalPresenter::on_recovery_tapped(const std::string& gcode) {
     }
 
     if (action && action->resume_after_load_lane >= 0) {
-        watch_load(action->resume_after_load_lane);
+        watch_load(action->resume_after_load_lane, gcode);
     }
     continue_recovery(gcode, tag, label, needs_hot_nozzle);
 }
 
-void RecoveryModalPresenter::watch_load(int lane) {
+void RecoveryModalPresenter::watch_load(int lane, const std::string& gcode) {
     load_watch_lane_ = lane;
+    load_watch_gcode_ = gcode;
+    load_sent_ = false;
     auto& ams = AmsState::instance();
     load_watch_ = helix::ui::observe<int>(
         ams.get_ams_data_revision_subject(), this,
@@ -372,6 +385,17 @@ void RecoveryModalPresenter::watch_load(int lane) {
 void RecoveryModalPresenter::stop_load_watch() {
     load_watch_.reset();
     load_watch_lane_ = -1;
+    load_watch_gcode_.clear();
+    load_sent_ = false;
+}
+
+bool RecoveryModalPresenter::resume_still_due(int lane) const {
+    if (!get_printer_state().is_paused() || is_visible()) {
+        return false;
+    }
+    const AmsBackend* backend = AmsState::instance().get_backend();
+    const ILaneMove* lanes = backend ? backend->as<ILaneMove>() : nullptr;
+    return lanes != nullptr && lanes->load_completed(lane);
 }
 
 void RecoveryModalPresenter::check_load() {
@@ -392,21 +416,26 @@ void RecoveryModalPresenter::check_load() {
     if (!lanes->load_completed(load_watch_lane_)) {
         return;
     }
-    spdlog::info("[RecoveryModal] Lane {} loaded; offering Resume", load_watch_lane_);
+    const int lane = load_watch_lane_;
+    spdlog::info("[RecoveryModal] Lane {} loaded; offering Resume", lane);
     stop_load_watch();
-    offer_resume();
+    offer_resume(lane);
 }
 
-void RecoveryModalPresenter::offer_resume() {
+void RecoveryModalPresenter::offer_resume(int lane) {
     helix::ui::ConfirmOptions options;
     options.owner_token = lifetime_.token();
     helix::ui::modal_confirm(
         lv_tr("Filament loaded"), lv_tr("The lane is loaded. Resume the print?"),
         ModalSeverity::Info, lv_tr("Resume"),
-        [this]() {
-            if (!get_printer_state().is_paused()) {
+        [this, lane]() {
+            // The answer can come long after the offer: the print resumed or was
+            // cancelled elsewhere, the lane left the toolhead, or a fault is up.
+            if (!resume_still_due(lane)) {
+                spdlog::warn("[RecoveryModal] Resume refused: lane {} no longer ready", lane);
                 ToastManager::instance().show(ToastSeverity::WARNING,
-                                              lv_tr("The print is no longer paused"), 6000);
+                                              lv_tr("The print can no longer resume from here"),
+                                              6000);
                 return;
             }
             // Resuming extrudes on the next move, so it needs the hotend up.
@@ -455,6 +484,9 @@ void RecoveryModalPresenter::continue_recovery(const std::string& gcode, const s
 }
 
 void RecoveryModalPresenter::dispatch_recovery(const std::string& gcode, const std::string& tag) {
+    if (load_watch_lane_ >= 0 && gcode == load_watch_gcode_) {
+        load_sent_ = true;
+    }
     if (!api_)
         return;
     api_->execute_gcode(

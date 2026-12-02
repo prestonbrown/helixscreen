@@ -1333,8 +1333,17 @@ MoonrakerClientMock::Impl::gcode_afc_rig(const std::string& gcode) {
                 afc_hub_strand_ = false;
                 afc_hub_strand_lane_ = -1;
             }
+            // cmd_LANE_MOVE reports Moving for the move and Idle after it.
+            afc_state_ = "Moving";
         }
         dispatch_status_update(afc_rig_status_json());
+        play_console_steps({}, 600, [this] {
+            {
+                std::lock_guard<std::mutex> lock(afc_mutex_);
+                afc_state_ = "Idle";
+            }
+            dispatch_status_update(afc_rig_status_json());
+        });
         return 0;
     }
     if (cmd == "TOOL_UNLOAD") {

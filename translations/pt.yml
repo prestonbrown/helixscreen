@@ -5458,6 +5458,7 @@ translations:
   'The previous IPv4 settings could not be restored: {}': 'Não foi possível restaurar as configurações IPv4 anteriores: {}'
   The previous settings come back in %d seconds unless you keep these.: 'As configurações anteriores voltam em %d segundos, a menos que você mantenha estas.'
   The print already moved to another toolhead: 'A impressão já passou para outro cabeçote'
+  The print can no longer resume from here: 'A impressão não pode mais ser retomada daqui'
   The print ended before any layer was printed. Nothing was changed.: A impressão terminou antes de qualquer camada ser impressa. Nada foi alterado.
   The print file is damaged: O arquivo de impressão está danificado
   The print is canceled and you judge what has printed so far.: "A impressão é cancelada e você avalia o que foi impresso até agora."

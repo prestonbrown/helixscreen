@@ -10,6 +10,7 @@
 #include "ui_modal.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/recovery_modal_presenter_test_access.h"
 #include "ams_backend_mock.h"
 #include "ams_lane_move.h"
 #include "ams_state.h"
@@ -324,7 +325,23 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         Modal::hide(resume);
     }
 
+    SECTION("the same fault coming round without a new episode keeps the watch") {
+        presenter.present(hub_blocked_event());
+        process_lvgl(20);
+        CHECK_FALSE(presenter.is_visible());
+        lv_obj_t* before = Modal::get_top();
+        scope.backend->loaded_lane = 2;
+        refresh_ams();
+        process_lvgl(20);
+        lv_obj_t* resume = Modal::get_top();
+        REQUIRE(resume != nullptr);
+        CHECK(resume != before);
+        Modal::hide(resume);
+    }
+
     SECTION("the load fails: the same fault shows again") {
+        // The filament system faults again after the load went out.
+        presenter.begin_fault_episode();
         presenter.present(hub_blocked_event());
         process_lvgl(20);
         CHECK(presenter.is_visible());
@@ -337,4 +354,28 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         presenter.dismiss();
     }
     process_lvgl(20);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Hub block: Resume sends only while the lane is loaded and no fault is up",
+                 "[hub_blocked][modal]") {
+    HubScope scope;
+    helix::ui::RecoveryModalPresenter presenter(api());
+    scope.backend->loaded_lane = 2;
+    CHECK(RecoveryModalPresenterTestAccess::resume_still_due(presenter, 2));
+
+    // The lane left the toolhead before the answer.
+    CHECK_FALSE(RecoveryModalPresenterTestAccess::resume_still_due(presenter, 1));
+
+    // A fault dialog is up.
+    presenter.present(hub_blocked_event());
+    process_lvgl(20);
+    REQUIRE(presenter.is_visible());
+    CHECK_FALSE(RecoveryModalPresenterTestAccess::resume_still_due(presenter, 2));
+    presenter.dismiss();
+    process_lvgl(20);
+
+    // Resumed or cancelled elsewhere.
+    set_paused(false);
+    CHECK_FALSE(RecoveryModalPresenterTestAccess::resume_still_due(presenter, 2));
 }

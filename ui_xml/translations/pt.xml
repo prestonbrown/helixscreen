@@ -5265,6 +5265,7 @@
   <translation tag="The previous IPv4 settings could not be restored: {}" pt="Não foi possível restaurar as configurações IPv4 anteriores: {}"/>
   <translation tag="The previous settings come back in %d seconds unless you keep these." pt="As configurações anteriores voltam em %d segundos, a menos que você mantenha estas."/>
   <translation tag="The print already moved to another toolhead" pt="A impressão já passou para outro cabeçote"/>
+  <translation tag="The print can no longer resume from here" pt="A impressão não pode mais ser retomada daqui"/>
   <translation tag="The print ended before any layer was printed. Nothing was changed." pt="A impressão terminou antes de qualquer camada ser impressa. Nada foi alterado."/>
   <translation tag="The print file is damaged" pt="O arquivo de impressão está danificado"/>
   <translation tag="The print is canceled and you judge what has printed so far." pt="A impressão é cancelada e você avalia o que foi impresso até agora."/>

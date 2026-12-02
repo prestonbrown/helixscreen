@@ -5458,6 +5458,7 @@ translations:
   'The previous IPv4 settings could not be restored: {}': '以前のIPv4設定を復元できませんでした: {}'
   The previous settings come back in %d seconds unless you keep these.: 'この設定を保持しない場合、%d 秒後に以前の設定に戻ります。'
   The print already moved to another toolhead: '印刷はすでに別のツールヘッドに移っています'
+  The print can no longer resume from here: 'ここからは印刷を再開できなくなりました'
   The print ended before any layer was printed. Nothing was changed.: レイヤーが印刷される前に印刷が終了しました。何も変更されていません。
   The print file is damaged: 印刷ファイルが破損しています
   The print is canceled and you judge what has printed so far.: "印刷はキャンセルされ、ここまでに印刷された部分で判断します。"

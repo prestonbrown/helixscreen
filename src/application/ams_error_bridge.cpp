@@ -66,7 +66,25 @@ bool print_paused() {
 
 } // namespace
 
+bool AmsErrorBridge::shown_fault_still_stands() const {
+    const helix::ErrorEvent* shown = presenter_.shown_fault();
+    if (shown == nullptr) {
+        return false;
+    }
+    const auto standing = AmsState::instance().standing_fault_for(*shown);
+    return standing && standing->detail == shown->detail;
+}
+
 void AmsErrorBridge::refresh_shown_lane_actions() {
+    if (held_past_edge_ && !shown_fault_still_stands()) {
+        held_past_edge_ = false;
+        if (presenter_.is_visible()) {
+            spdlog::debug("[AmsErrorBridge] dismissing error modal (the held fault cleared)");
+            presenter_.dismiss();
+        }
+        presented_ = false;
+        return;
+    }
     const helix::ErrorEvent* shown = presenter_.shown_fault();
     if (shown == nullptr) {
         return;
@@ -148,6 +166,7 @@ void AmsErrorBridge::on_action_changed(int action) {
     const bool was_error = (prev_action_ == static_cast<int>(AmsAction::ERROR));
     prev_action_ = action;
     if (now_error && !was_error) {
+        held_past_edge_ = false;
         // Disarm the post-op cooldown an EARLIER operation left running. Nothing
         // else cancels it on a fault, so ~120s after the error it zeroes the
         // extruder and whichever recovery the user taps next runs into a cold
@@ -163,7 +182,7 @@ void AmsErrorBridge::on_action_changed(int action) {
         // A new fault episode opens here. Anything the user dismissed or acted
         // on during an earlier one stops suppressing, so a fault identical to a
         // previously answered one is shown again instead of being swallowed.
-        presenter_.forget_handled_fault();
+        presenter_.begin_fault_episode();
 
         auto& ams = AmsState::instance();
         ams.refresh_fault_cause();
@@ -200,9 +219,15 @@ void AmsErrorBridge::on_action_changed(int action) {
             presented_cause_ = ams.fault_cause();
         }
     } else if (!now_error && was_error && presented_) {
-        spdlog::debug("[AmsErrorBridge] dismissing error modal (action exited ERROR)");
-        presenter_.dismiss();
-        presented_ = false;
+        if (shown_fault_still_stands()) {
+            spdlog::debug("[AmsErrorBridge] action left ERROR but the fault stands; keeping it");
+            held_past_edge_ = true;
+        } else {
+            spdlog::debug("[AmsErrorBridge] dismissing error modal (action exited ERROR)");
+            presenter_.dismiss();
+            presented_ = false;
+            held_past_edge_ = false;
+        }
     }
     evaluate_current_error_with_cause();
 }

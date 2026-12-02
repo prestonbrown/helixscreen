@@ -5458,6 +5458,7 @@ translations:
   'The previous IPv4 settings could not be restored: {}': '无法恢复之前的 IPv4 设置：{}'
   The previous settings come back in %d seconds unless you keep these.: '如果不保留这些设置，之前的设置将在 %d 秒后恢复。'
   The print already moved to another toolhead: '打印已转移到另一个工具头'
+  The print can no longer resume from here: '无法再从此处恢复打印'
   The print ended before any layer was printed. Nothing was changed.: 打印在任何一层完成前就结束了。未做任何更改。
   The print file is damaged: 打印文件已损坏
   The print is canceled and you judge what has printed so far.: "打印将被取消，你根据已打印的部分进行判断。"

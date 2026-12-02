@@ -804,7 +804,10 @@ Beside the load: Eject the lane in the hub (`LANE_UNLOAD`) and Recover (`AFC_RES
 LANE=<lane> DISTANCE=<mm>`, allowed while paused, refused while printing, so the card shows only
 during a pause): one move at a time, no Feed while the hub reads filament, no Retract once it
 reads clear, and the net travel within `jog_travel_limit_mm()`, AFC_hub's `hub_clear_move_dis`
-default (65 mm, which AFC's status does not publish) plus 15 mm.
+default (65 mm, which AFC's status does not publish) plus 15 mm. `LANE_MOVE` reports
+`current_state` Moving, then Idle, which takes the action out of ERROR while AFC still holds the
+fault; AmsErrorBridge keeps the dialog up while the fault it shows still stands, and closes it
+on the first sync after that fault clears.
 
 #### Per-Lane Stepper Fields
 

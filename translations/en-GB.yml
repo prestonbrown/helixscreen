@@ -5426,6 +5426,7 @@ translations:
   'The previous IPv4 settings could not be restored: {}': ''
   The previous settings come back in %d seconds unless you keep these.: ''
   The print already moved to another toolhead: ''
+  The print can no longer resume from here: ''
   The print ended before any layer was printed. Nothing was changed.: ''
   The print file is damaged: ''
   The print is canceled and you judge what has printed so far.: ''

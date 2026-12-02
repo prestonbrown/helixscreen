@@ -5331,6 +5331,7 @@
   <translation tag="The previous IPv4 settings could not be restored: {}" ru="Не удалось восстановить прежние настройки IPv4: {}"/>
   <translation tag="The previous settings come back in %d seconds unless you keep these." ru="Прежние настройки вернутся через %d с, если вы не оставите эти."/>
   <translation tag="The print already moved to another toolhead" ru="Печать уже перешла на другую печатающую головку"/>
+  <translation tag="The print can no longer resume from here" ru="Печать больше нельзя продолжить отсюда"/>
   <translation tag="The print ended before any layer was printed. Nothing was changed." ru="Печать завершилась до первого слоя. Ничего не изменено."/>
   <translation tag="The print file is damaged" ru="Файл печати повреждён"/>
   <translation tag="The print is canceled and you judge what has printed so far." ru="Печать отменяется, а вы оцениваете то, что уже напечатано."/>
