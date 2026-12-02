@@ -59,6 +59,9 @@ void install_afc_backend() {
 // initialized so toolchange_step persists between cases. Establish a known
 // LOAD_SWAP + sentinel(-1) baseline so each test is order-independent.
 void reset_step_baseline() {
+    // The heat hold observes PrinterState's extruder subjects, which must exist
+    // before AmsState binds to them.
+    get_printer_state().init_subjects(false);
     AmsState::instance().init_subjects(true);
     AmsState::instance().set_active_step_operation(StepOperationType::LOAD_SWAP);
     AmsState::instance().set_narration_phase(-1, "");
