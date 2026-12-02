@@ -482,8 +482,11 @@ start_remote_screen() {
     if ! start-stop-daemon -S -b -m -p "$HELIX_REMOTE_SCREEN_PID" -x /bin/sh -- -c \
         "exec /usr/bin/python3 $HELIX_FB_HTTP --bind 127.0.0.1 --port 8092 $_rs_backend --html-dir $HELIX_FB_HTTP_HTML >$_rs_out 2>&1"; then
         # No writer will open the fifo: open and close it so the filter sees EOF.
+        # A read-write open never blocks, even once the filter has exited.
         if [ -n "$_rs_fifo" ]; then
-            : > "$_rs_fifo" 2>/dev/null || true
+            exec 3<>"$_rs_fifo"
+            exec 3>&-
+            rm -f "$_rs_fifo"
         fi
     fi
     unset _rs_out _rs_fifo
