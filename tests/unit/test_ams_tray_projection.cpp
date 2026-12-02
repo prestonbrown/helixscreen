@@ -468,6 +468,23 @@ TEST_CASE("labels over a drawn unit: the fewest rows that give every label its r
     CHECK(ams_over_lane_label_rows(x, huge, fit, 4, 4, -40, 160) == 1);
 }
 
+TEST_CASE("labels over a drawn unit: neighbors that collide centered take separate rows",
+          "[ams][tray][stagger][over-lane]") {
+    using helix::ui::ams_over_lane_label_rows;
+    // Two multi-word labels over neighboring lanes 96 px apart, with room past both ends:
+    // at the label size a large column draws them, each is wider than its half of the way.
+    const float x[2] = {0, 96};
+    const int32_t scaled[2] = {150, 150};
+    CHECK(ams_over_lane_label_rows(x, scaled, scaled, 2, 6, -400, 500) == 2);
+    // Narrow enough to stand centered within its half: one row.
+    const int32_t narrow[2] = {88, 88};
+    CHECK(ams_over_lane_label_rows(x, narrow, narrow, 2, 6, -400, 500) == 1);
+    // A label that collides only with the row's end still slides along it.
+    const float lone[1] = {10};
+    const int32_t wide[1] = {60};
+    CHECK(ams_over_lane_label_rows(lone, wide, wide, 1, 6, 0, 200) == 1);
+}
+
 TEST_CASE("labels over a drawn unit: spans clear neighbours and the ticks rising past them",
           "[ams][tray][stagger][over-lane]") {
     using helix::ui::AmsLabelSpan;

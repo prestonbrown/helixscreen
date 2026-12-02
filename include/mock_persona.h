@@ -395,7 +395,7 @@ inline constexpr std::array<PersonaEntry, 16> kPersonas = {{
         {"afc-ace", 4, 4},     {"afc_cfs", 4, 4},       {"afc-cfs", 4, 4},  {"hh_qidi", 4, 4},
         {"hh_vivid", 4, 4},    {"hh_night_owl", 2, 2},  {"afc", 2, 8},      {"box_turtle", 2, 8},
         {"boxturtle", 2, 8},   {"hh_box_turtle", 2, 8}, {"hh_yammu", 4, 4}, {"afc_bmcu", 4, 4},
-        {"afc-bmcu", 4, 4},
+        {"afc-bmcu", 4, 4},    {"afc_ace2", 4, 4},      {"afc-ace2", 4, 4},
     };
     for (const Row& row : kRows) {
         if (mode == row.mode) {
@@ -548,6 +548,8 @@ inline constexpr std::array<const char*, 12> kMockBackendKnobs = {
         {"boxturtle", "AFC"},
         {"afc_ace", "AFC"},
         {"afc-ace", "AFC"},
+        {"afc_ace2", "AFC"},
+        {"afc-ace2", "AFC"},
         {"afc_cfs", "AFC"},
         {"afc-cfs", "AFC"},
         {"quattro_box", "AFC"},

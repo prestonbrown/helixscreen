@@ -979,11 +979,15 @@ float place_lane_badges(lv_obj_t* badge_layer, const helix::ui::WidgetRef slot_w
     float pitch = INFINITY;
     for (int i = 1; art && i < n; ++i)
         pitch = std::min(pitch, (float)std::abs(art->outlet[i].x - art->outlet[i - 1].x));
+    // On art the badge grows with the drawing, by the view scale that sizes it; elsewhere it
+    // keeps the theme's size.
+    const LaneBadgeLook look = art ? lane_badge_look(badge_layer) : LaneBadgeLook{};
     float badge_end = 0;
     for (int i = 0; i < n; ++i) {
         lv_obj_t* badge = ui_ams_slot_get_status_badge(slot_widgets[i]);
         if (!badge || lv_obj_get_parent(badge) != badge_layer)
             continue;
+        ui_ams_slot_set_badge_size(slot_widgets[i], look.d, look.font);
         lv_obj_update_layout(badge);
         const float bw = (float)lv_obj_get_width(badge);
         const float bh = (float)lv_obj_get_height(badge);

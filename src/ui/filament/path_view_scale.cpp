@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 
 namespace helix::ui {
 
@@ -49,7 +50,19 @@ PathViewScale path_view_scale(int32_t column_h, TubeLimits tube,
     s.bracket_h = round_px(u * kBracketUnits);
     s.hub_min_w = round_px(u * kHubWidthUnits);
     s.spool_max = round_px(u * kSpoolUnits);
+    s.badge_d = std::max(kPathBadgeMinPx, round_px(u * kPathBadgeUnits));
+    s.badge_font_px = round_px((float)s.badge_d * kPathBadgeFontShare);
+    s.label_font_px = std::max(kPathLabelMinPx, round_px(u * kPathLabelUnits));
     return s;
+}
+
+int32_t nearest_face_px(int32_t px, const int32_t faces[], int n) {
+    int32_t best = 0;
+    for (int i = 0; i < n; ++i) {
+        if (best == 0 || std::abs(faces[i] - px) < std::abs(best - px))
+            best = faces[i];
+    }
+    return best;
 }
 
 } // namespace helix::ui

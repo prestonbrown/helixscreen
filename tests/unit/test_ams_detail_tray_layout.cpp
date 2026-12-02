@@ -2379,8 +2379,9 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
                  "base material",
                  "[ams][tray][ui_integration][over-lane][short-label]") {
     // At 480x272 twelve "Silk PLA" lanes fit no row; four take two rows whole and one row as
-    // "PLA", which the unit's height wants more; two fit one row whole. 800x480 keeps whole
-    // names. A filled grade keeps its filler: "PLA-CF" reads "PLA-CF" short too.
+    // "PLA", which the unit's height wants more; two collide centered over their lanes, so
+    // they too read "PLA" in one row. 800x480 keeps whole names. A filled grade keeps its
+    // filler: "PLA-CF" reads "PLA-CF" short too.
     struct Case {
         int32_t w, h;
         int lanes;
@@ -2389,7 +2390,7 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
         const char* short_text = "PLA";
     };
     const Case c =
-        GENERATE(Case{480, 272, 12, true}, Case{480, 272, 4, true}, Case{480, 272, 2, false},
+        GENERATE(Case{480, 272, 12, true}, Case{480, 272, 4, true}, Case{480, 272, 2, true},
                  Case{800, 480, 12, false}, Case{480, 272, 4, true, "Silk PLA-CF", "PLA-CF"});
     CAPTURE(c.w, c.h, c.lanes);
     helix::test::ScopedGeometry geometry(c.w, c.h);

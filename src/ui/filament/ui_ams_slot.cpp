@@ -391,6 +391,19 @@ static void bind_drying_badge(AmsSlotData* data, lv_subject_t* subject) {
  * keep the 1-based global order. Re-read on status changes: routing changes
  * arrive with them and the alias follows the routing.
  */
+/// Shifts the badge's number so its drawn glyphs, not its line box, stand in the badge's middle.
+static void center_badge_number(AmsSlotData* data) {
+    if (!data || !data->slot_badge)
+        return;
+    const lv_point_t shift = helix::ui::text_ink_center_shift(
+        lv_label_get_text(data->slot_badge),
+        lv_obj_get_style_text_font(data->slot_badge, LV_PART_MAIN),
+        lv_obj_get_style_text_letter_space(data->slot_badge, LV_PART_MAIN));
+    // DECLARATIVE_OK: measured layout; the glyph box differs per digit and face
+    lv_obj_set_style_translate_x(data->slot_badge, shift.x, LV_PART_MAIN);
+    lv_obj_set_style_translate_y(data->slot_badge, shift.y, LV_PART_MAIN);
+}
+
 static void apply_badge_number(AmsSlotData* data) {
     if (!data || !data->slot_badge)
         return;
@@ -398,6 +411,7 @@ static void apply_badge_number(AmsSlotData* data) {
     const int number = backend ? helix::spool_display_number(*backend, data->slot_index)
                                : helix::ui::lane_number(data->slot_index);
     lv_label_set_text(data->slot_badge, ams_draw::lane_badge_text(number).c_str());
+    center_badge_number(data);
 }
 
 /**
@@ -1162,6 +1176,24 @@ void ui_ams_slot_set_spool_size(lv_obj_t* obj, int32_t spool_size) {
 }
 
 // NAMESPACE_OK: the widget's C API, beside its siblings
+void ui_ams_slot_set_badge_size(lv_obj_t* obj, int32_t d, const lv_font_t* font) {
+    auto* data = get_slot_data(obj);
+    if (!data || !data->status_badge_bg)
+        return;
+    if (d <= 0)
+        d = theme_manager_get_spacing("ams_slot_status_badge_size");
+    // DECLARATIVE_OK: measured layout; the badge grows with the unit's drawing
+    lv_obj_set_height(data->status_badge_bg, d);
+    lv_obj_set_style_min_width(data->status_badge_bg, d, LV_PART_MAIN);
+    lv_obj_set_style_radius(data->status_badge_bg, LV_RADIUS_CIRCLE, LV_PART_MAIN);
+    if (data->slot_badge) {
+        lv_obj_set_style_text_font(
+            data->slot_badge, font ? font : theme_manager_get_font("font_small"), LV_PART_MAIN);
+    }
+    center_badge_number(data);
+}
+
+// NAMESPACE_OK: the widget's C API, beside its siblings
 void ui_ams_slot_set_badge_marks(lv_obj_t* obj, bool plus, bool error,
                                  helix::SlotError::Severity severity, bool hollow) {
     auto* data = get_slot_data(obj);
@@ -1317,13 +1349,18 @@ void ui_ams_slot_set_layout_info(lv_obj_t* obj, int slot_index, int total_count,
     data->label_spread = label_rows > 0;
 
     // Staggered labels below the medium breakpoint take the extra-small font, so
-    // their rows stay one short line apart.
+    // their rows stay one short line apart. A label over a drawn unit keeps the face the
+    // unit view gives it, which grows with the drawing.
     const char* font_name = lv_xml_get_const(
         NULL, stagger_rows > 1 && bp < UiBreakpoint::Medium ? "font_xs" : "font_small");
-    const lv_font_t* label_font = font_name ? lv_xml_get_font(NULL, font_name) : &noto_sans_16;
+    const lv_font_t* label_font =
+        data->label_spread && data->material_label
+            ? lv_obj_get_style_text_font(data->material_label, LV_PART_MAIN)
+        : font_name ? lv_xml_get_font(NULL, font_name)
+                    : &noto_sans_16;
     int32_t line_height = lv_font_get_line_height(label_font);
     const int32_t row_height = helix::ui::ams_stagger_row_height(line_height, bp);
-    if (data->material_label && stagger_rows > 1) {
+    if (data->material_label && stagger_rows > 1 && !data->label_spread) {
         // DECLARATIVE_OK: computed font; the stagger rows are sized from it. The
         // label is held to one line, so its height follows the font.
         lv_obj_set_style_text_font(data->material_label, label_font, LV_PART_MAIN);
