@@ -201,6 +201,18 @@ TEST_CASE("saver_floor and saver_ceil round like std::floor and std::ceil",
     CHECK(helix::ui::saver_ceil(inf) == inf);
 }
 
+TEST_CASE("saver_low_bits keeps a float's low bits as the int64 conversion does",
+          "[screensaver][pixel_writer]") {
+    for (const float v : {0.0f, 5.0f, 1023.0f, 1024.0f, 1029.0f, -1.0f, -3.0f, -1025.0f, 2.0e9f,
+                          -2.0e9f, 3.0e9f, -3.0e9f, 1.0e12f, -1.0e12f}) {
+        CAPTURE(v);
+        CHECK(helix::ui::saver_low_bits(v, 1023) ==
+              static_cast<int32_t>(static_cast<int64_t>(v) & 1023));
+        CHECK(helix::ui::saver_low_bits(v, 63) ==
+              static_cast<int32_t>(static_cast<int64_t>(v) & 63));
+    }
+}
+
 TEST_CASE("fast_log2 stays within 2e-5 of std::log2 and is exact at powers of two",
           "[screensaver][pixel_writer]") {
     float worst = 0.0f;

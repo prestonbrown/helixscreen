@@ -112,12 +112,26 @@ inline float saver_ceil(float v) {
     return t < v ? t + 1.0f : t;
 }
 
+/**
+ * @brief The bits `mask` of a whole-numbered float, as `static_cast<int64_t>(whole) & mask`
+ * gives them
+ *
+ * Through int32 whenever the value fits, since a 32-bit ARM converts a float to int64 with a
+ * library call.
+ */
+inline int32_t saver_low_bits(float whole, int32_t mask) {
+    if (std::fabs(whole) < 2147483648.0f) {
+        return static_cast<int32_t>(whole) & mask;
+    }
+    return static_cast<int32_t>(static_cast<int64_t>(whole) & mask);
+}
+
 inline float fast_sin(float x) {
     constexpr float steps_per_radian = static_cast<float>(kFastSinN) / 6.28318530717958f;
     const float f = x * steps_per_radian;
     const float fl = saver_floor(f);
     const float frac = f - fl;
-    const int i = static_cast<int>(static_cast<int64_t>(fl) & (kFastSinN - 1));
+    const int i = saver_low_bits(fl, kFastSinN - 1);
     return kFastSinTable.v[i] + (kFastSinTable.v[i + 1] - kFastSinTable.v[i]) * frac;
 }
 
