@@ -3,6 +3,7 @@
 #include "grid_edit_press_motion.h"
 
 #include <cmath>
+#include <fmt/format.h>
 
 namespace helix {
 
@@ -74,6 +75,19 @@ PressMotionInput PressMotionTracker::input(double px_per_mm) const {
     in.recent_dy = now.y - base.y;
     in.recent_ms = now.tick_ms - base.tick_ms;
     return in;
+}
+
+std::string PressMotionTracker::samples_text() const {
+    std::string out;
+    for (int i = count_ - 1; i >= 0; --i) {
+        const Sample& s = ring_[static_cast<size_t>((head_ - i + kHistory) % kHistory)];
+        if (!out.empty()) {
+            out += ' ';
+        }
+        out +=
+            fmt::format("+{}:{},{}", s.tick_ms - origin_.tick_ms, s.x - origin_.x, s.y - origin_.y);
+    }
+    return out;
 }
 
 } // namespace helix

@@ -1453,6 +1453,9 @@ void GridEditMode::handle_long_press(lv_event_t* e) {
             lv_obj_get_coords(selected_, &sel_area);
             gesture_on_selected_ = point_in_area(press_origin_, sel_area);
         }
+        spdlog::info("[GridEditMode] Hold on a widget {}ms after press-down, {}px from it: {}",
+                     lv_tick_elaps(press_down_tick_), gesture_max_travel_px_,
+                     hold_raises_callout() ? "callout" : "grab");
         if (hold_raises_callout()) {
             // The shield stays press-locked under the backdrop, so this finger's
             // release still reaches the grid and is no tap on the callout.
@@ -1539,13 +1542,19 @@ void GridEditMode::decide_armed_press(lv_event_t* e) {
     if (!press_held_) {
         // LVGL's DPI is the UI's own physical model: the 160 DPI reference
         // scaled by the UI scale the resolved panel DPI chose.
-        const PressMotionInput motion = press_motion_.input(
-            static_cast<double>(lv_display_get_dpi(lv_obj_get_display(container_))) / 25.4);
-        if (classify_press_motion(motion) == PressMotion::Swipe) {
-            spdlog::debug("[GridEditMode] Press on a widget is a swipe: {}px,{}px in {}ms "
-                          "(recent {}px,{}px in {}ms)",
-                          motion.travel_dx, motion.travel_dy, motion.elapsed_ms, motion.recent_dx,
-                          motion.recent_dy, motion.recent_ms);
+        const int32_t dpi = lv_display_get_dpi(lv_obj_get_display(container_));
+        const PressMotionInput motion = press_motion_.input(static_cast<double>(dpi) / 25.4);
+        const PressMotion verdict = classify_press_motion(motion);
+        // One line per press on a widget that moves: the classifier's inputs
+        // and its verdict, the evidence its threshold is tuned from.
+        spdlog::info("[GridEditMode] Press motion {}: travel {},{}px in {}ms, recent {},{}px in "
+                     "{}ms, dpi {}, armed {}ms after press-down, samples [{}]",
+                     verdict == PressMotion::Swipe ? "SWIPE" : "GRAB", motion.travel_dx,
+                     motion.travel_dy, motion.elapsed_ms, motion.recent_dx, motion.recent_dy,
+                     motion.recent_ms, dpi,
+                     lv_tick_diff(press_motion_.origin_tick(), press_down_tick_),
+                     press_motion_.samples_text());
+        if (verdict == PressMotion::Swipe) {
             // Released before this event returns, so the scroller adopts the
             // gesture in this same read, from the travel it has accumulated.
             press_target_ = nullptr;
@@ -1751,6 +1760,7 @@ void GridEditMode::begin_press() {
     }
     clear_gesture_state();
     ++gesture_serial_;
+    press_down_tick_ = lv_tick_get();
     if (lv_indev_t* indev = lv_indev_active()) {
         lv_indev_get_point(indev, &gesture_start_);
         gesture_start_known_ = true;

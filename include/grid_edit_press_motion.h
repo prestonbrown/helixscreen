@@ -4,6 +4,7 @@
 
 #include <array>
 #include <cstdint>
+#include <string>
 
 /**
  * @file grid_edit_press_motion.h
@@ -86,6 +87,15 @@ class PressMotionTracker {
     /// window runs from the newest sample at least kSwipeRecentWindowMs older
     /// than the latest, or from the press-down when none is that old.
     PressMotionInput input(double px_per_mm) const;
+
+    /// The samples held, oldest first, as "+ms:dx,dy" offsets from the
+    /// press-down, for the classification log line.
+    std::string samples_text() const;
+
+    /// The press-down sample's tick.
+    uint32_t origin_tick() const {
+        return origin_.tick_ms;
+    }
 
   private:
     struct Sample {

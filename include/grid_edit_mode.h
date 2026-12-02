@@ -761,6 +761,9 @@ class GridEditMode {
     /// A hold has raised the callout over the armed press: its travel grabs
     /// whatever its speed, since the hold already chose the tile.
     bool press_held_ = false;
+    /// lv_tick_get() at the gesture's PRESSED (begin_press), for the
+    /// classification log: how long after it the press armed.
+    uint32_t press_down_tick_ = 0;
 
     /// The current gesture's first PRESSING has decided whether it arms. A
     /// gesture that did not arm takes no later arm or selection.

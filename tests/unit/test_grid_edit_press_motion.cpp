@@ -125,6 +125,14 @@ TEST_CASE("press motion: the tracker measures from the press and over the recent
         CHECK(in.elapsed_ms == 36);
     }
 
+    SECTION("the samples read as offsets from the press-down, oldest first") {
+        t.reset(100, 200, 5000);
+        t.add(104, 199, 5016);
+        t.add(130, 195, 5033);
+        CHECK(t.samples_text() == "+0:0,0 +16:4,-1 +33:30,-5");
+        CHECK(t.origin_tick() == 5000);
+    }
+
     SECTION("reset forgets the previous press") {
         t.reset(0, 0, 0);
         t.add(500, 0, 10);
