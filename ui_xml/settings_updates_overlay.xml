@@ -40,7 +40,6 @@
                                 label="Update Channel" icon="swap_vertical" options="Stable&#10;Beta&#10;Dev"
                                 options_tag="Stable&#10;Beta&#10;Dev"
                                 description="Dev is 1.2 test builds; returning is a downgrade"
-                                description_tag="Dev is 1.2 test builds; returning is a downgrade"
                                 callback="on_about_update_channel_changed"/>
         </lv_obj>
         <!-- Check for Updates (reactive description shows available version) -->
