@@ -396,27 +396,8 @@ public class HelixActivity extends SDLActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        applyKioskHomeExtra(getIntent());
         mWifiBinder = new WifiBinder(this);
         mWifiBinder.start();
-    }
-
-    /**
-     * Turns the KioskHome alias (the HOME intent filter) on or off. The manifest
-     * ships it disabled and Fire OS refuses `pm enable` from the adb shell, so a
-     * kiosk install asks the app to flip its own component:
-     *   adb shell am start -n org.helixscreen.app/.HelixActivity --ez kiosk_home true
-     * then picks HelixScreen as home (`cmd package set-home-activity`).
-     */
-    private void applyKioskHomeExtra(Intent intent) {
-        if (intent == null || !intent.hasExtra("kiosk_home")) return;
-        boolean enable = intent.getBooleanExtra("kiosk_home", false);
-        getPackageManager().setComponentEnabledSetting(
-                new android.content.ComponentName(this, "org.helixscreen.app.KioskHome"),
-                enable ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                       : PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
-                PackageManager.DONT_KILL_APP);
-        Log.i("HelixScreen", "kiosk home alias " + (enable ? "enabled" : "reset to manifest default"));
     }
 
     @Override
