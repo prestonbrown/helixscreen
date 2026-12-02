@@ -179,6 +179,11 @@ jobs:
             firmware/helixscreen-esp32/size_budget.json \
             firmware/helixscreen-esp32/build/helixscreen_esp32.map
 
+      # The app checks the storage partition against the asset image it was built beside; a
+      # build where the two disagree would reject its own assets on every board.
+      - name: The app carries its asset image's hash
+        run: scripts/esp32_check_asset_hash.sh firmware/helixscreen-esp32/build
+
       - name: Package release firmware
         if: inputs.release_tag != ''
         # Same image the build step ran in, so the merge uses the esptool that

@@ -50,16 +50,8 @@ if [ -f "$VERSION_FILE" ] && [ "$TAG" = "v$(head -n1 "$VERSION_FILE" | tr -d '[:
     echo "error: $TAG is this tree's version but $BUILD_DIR was not built as a release (helix_release_build)" >&2
     exit 1
 fi
-# The storage image published beside the app must be the one the app checks itself against
-# at boot, or every board on this release would reject its own assets.
-ASSET_ID="$BUILD_DIR/asset_image_id/asset_image_id.h"
-[ -f "$ASSET_ID" ] || { echo "error: no $ASSET_ID (build first)" >&2; exit 1; }
-built_sha=$(sed -n 's/^#define HELIX_ASSET_SHA256 "\([0-9a-f]*\)"$/\1/p' "$ASSET_ID")
-storage_sha=$(sha256sum "$BUILD_DIR/storage_frogfs.bin" | cut -d' ' -f1)
-if [ -z "$built_sha" ] || [ "$built_sha" != "$storage_sha" ]; then
-    echo "error: storage_frogfs.bin ($storage_sha) is not the asset image the app was built with ('$built_sha')" >&2
-    exit 1
-fi
+# The storage image published beside the app must be the one the app checks itself against.
+"$(dirname "$0")/esp32_check_asset_hash.sh" "$BUILD_DIR"
 
 mkdir -p "$OUT_DIR"
 OUT_DIR="$(cd "$OUT_DIR" && pwd)"

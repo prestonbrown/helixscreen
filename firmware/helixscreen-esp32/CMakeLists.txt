@@ -64,15 +64,35 @@ idf_build_set_property(HELIX_IS_RELEASE_BUILD ${HELIX_IS_RELEASE_BUILD})
 project(helixscreen_esp32)
 # What the packaging step checks: 1 for a release build, 0 otherwise.
 file(WRITE ${CMAKE_BINARY_DIR}/helix_release_build "${HELIX_IS_RELEASE_BUILD}\n")
-# A release build carries none of the bench switches: sdkconfig.local is git-ignored, so a clean
-# tree can still hold a test key that a release would then trust, an asset check turned off, or a
-# mirror other than the release's.
+# A release build carries none of the bench switches. sdkconfig.local is git-ignored, so a clean
+# tree can still hold a test key a release would then trust, an asset check turned off, a bench
+# mirror, the HIL WiFi credentials (which the image would publish), a mock printer, a test probe
+# or fault injection; and an overlay named in the environment layers on top of all of it.
 if(HELIX_IS_RELEASE_BUILD)
-    if(NOT CONFIG_HELIX_ASSET_CHECK OR NOT "${CONFIG_HELIX_OTA_TEST_PUBKEY}" STREQUAL ""
-       OR NOT "${CONFIG_HELIX_OTA_MIRROR_URL}" STREQUAL "http://dl.helixscreen.org")
-        message(FATAL_ERROR "A release build must keep CONFIG_HELIX_ASSET_CHECK on, "
-                            "CONFIG_HELIX_OTA_TEST_PUBKEY empty and CONFIG_HELIX_OTA_MIRROR_URL at "
-                            "its default; remove the override (sdkconfig.local?).")
+    set(helix_bench_settings "")
+    if(NOT CONFIG_HELIX_ASSET_CHECK)
+        list(APPEND helix_bench_settings CONFIG_HELIX_ASSET_CHECK=n)
+    endif()
+    foreach(option CONFIG_HELIX_OTA_TEST_PUBKEY CONFIG_HELIX_HIL_WIFI_SSID CONFIG_HELIX_HIL_WIFI_PASS
+                   CONFIG_HELIX_HIL_MOONRAKER_URL CONFIG_HELIX_FAULT_CRASH_HOST)
+        if(NOT "${${option}}" STREQUAL "")
+            list(APPEND helix_bench_settings ${option})
+        endif()
+    endforeach()
+    foreach(option CONFIG_HELIX_NET_HIL CONFIG_HELIX_HTTP_HIL CONFIG_HELIX_MOCK_PRINTER)
+        if(${option})
+            list(APPEND helix_bench_settings ${option})
+        endif()
+    endforeach()
+    if(NOT "${CONFIG_HELIX_OTA_MIRROR_URL}" STREQUAL "http://dl.helixscreen.org")
+        list(APPEND helix_bench_settings CONFIG_HELIX_OTA_MIRROR_URL)
+    endif()
+    if(DEFINED ENV{HELIX_SDKCONFIG_OVERLAY})
+        list(APPEND helix_bench_settings HELIX_SDKCONFIG_OVERLAY)
+    endif()
+    if(helix_bench_settings)
+        message(FATAL_ERROR "A release build carries no bench settings; remove: "
+                            "${helix_bench_settings} (sdkconfig.local or the environment)")
     endif()
 endif()
 
