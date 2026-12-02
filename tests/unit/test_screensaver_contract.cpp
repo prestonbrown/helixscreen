@@ -79,11 +79,15 @@ template <> struct CanvasSaverTraits<FlipClockScreensaver> {
     static constexpr bool kDefersLevel = false;
 };
 template <> struct CanvasSaverTraits<AquaScreensaver> {
-    static constexpr lv_color_format_t kFormat = kLvDrawCanvasFormat;
+    // The test display takes LVGL's default format, which ignores the fourth byte.
+    static constexpr lv_color_format_t kFormat =
+        helix::ui::lv_draw_canvas_format_for(LV_COLOR_FORMAT_DEFAULT);
     static constexpr bool kDefersLevel = false;
 };
 template <> struct CanvasSaverTraits<HighFlyScreensaver> {
-    static constexpr lv_color_format_t kFormat = kLvDrawCanvasFormat;
+    // The test display takes LVGL's default format, which ignores the fourth byte.
+    static constexpr lv_color_format_t kFormat =
+        helix::ui::lv_draw_canvas_format_for(LV_COLOR_FORMAT_DEFAULT);
     static constexpr bool kDefersLevel = false;
 };
 template <> struct CanvasSaverTraits<NixieClockScreensaver> {
@@ -255,6 +259,17 @@ TEMPLATE_TEST_CASE_METHOD(SaverFixture, "every X byte of an XRGB8888 saver canva
     }
     REQUIRE(helix::test::lit_pixels(frame) > 0);
     CHECK(helix::test::non_opaque_pixels(frame) == 0);
+}
+
+TEST_CASE("an lv_draw saver canvas drops alpha only where the display ignores the fourth byte",
+          "[screensaver][screensaver_canvas]") {
+    using helix::ui::lv_draw_canvas_format_for;
+    if (kLvDrawCanvasFormat != LV_COLOR_FORMAT_ARGB8888) {
+        SKIP("a 16 bpp build has no fourth byte");
+    }
+    CHECK(lv_draw_canvas_format_for(LV_COLOR_FORMAT_XRGB8888) == LV_COLOR_FORMAT_XRGB8888);
+    CHECK(lv_draw_canvas_format_for(LV_COLOR_FORMAT_ARGB8888) == LV_COLOR_FORMAT_ARGB8888);
+    CHECK(lv_draw_canvas_format_for(LV_COLOR_FORMAT_RGB565) == LV_COLOR_FORMAT_ARGB8888);
 }
 
 #endif // HELIX_ENABLE_SCREENSAVER
