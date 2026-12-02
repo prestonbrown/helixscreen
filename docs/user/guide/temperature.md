@@ -24,7 +24,7 @@ Temperatures appear in three places:
 
 The **Temperature** card on the Controls panel has a row for the **Nozzle**, the **Bed** and, when your printer has a chamber heater or a chamber sensor, the **Chamber**. Each row reads like **Nozzle  205°C / 210°**: the current temperature in large text, colored red while the heater climbs, green at its target and blue while it cools, followed by the target in smaller text. A heater with no target reads **/ Off**.
 
-- **Tap a row** to open the [temperature graph screen](#temperature-graph-screen) for that heater, where you set its target with the presets or **Custom...**. On a multi-head printer the nozzle row opens the graph on the tool the card shows.
+- **Tap a row** to open the [temperature graph screen](#temperature-graph-screen) for that heater, where you set its target with the presets or **Custom**. On a multi-head printer the nozzle row opens the graph on the tool the card shows.
 - **The status line** under a row (hidden on the smallest screens and in portrait) names what the heater is doing (**Heating**, **At target** or **Cooling**), then how hard it is working as a percentage of its power, then an icon: a flame while it heats, a check mark at its target, a snowflake while it cools. On the chamber, a circled **A** means the printer is holding its own standing temperature (see [Heating, Maintaining and Auto](#heating-maintaining-and-auto)). A chamber with only a sensor says **Monitoring**.
 - **"N more sensors"** appears under the rows when your printer has other temperature sensors. Tap it to open the sensor list.
 
@@ -64,7 +64,7 @@ Above the graph, a row of **sensor chips** lets you choose which traces are visi
 - Each chip shows a colored dot matching its graph line and the sensor name.
 - Tap a chip to show or hide that sensor's trace.
 - When you open the screen from a heater, that view starts with its own defaults, and your chip choices are remembered for that printer and that view the next time you open it.
-- Chips wrap across several lines when you have many sensors.
+- The chips sit on one row that scrolls sideways when you have many sensors, so the graph keeps its height.
 - Every generic heater (`[heater_generic]`) other than your chamber heater gets its own chip with a target line, for example a filament dryer's heater.
 
 #### Driver, MCU and Host Temperatures
@@ -78,20 +78,23 @@ Separately from the graph, HelixScreen watches every TMC stepper driver for over
 - **Solid line:** the current temperature.
 - **Dashed line:** the target temperature, for heaters.
 - **Auto-scaling Y axis:** the range adjusts to the traces you have visible.
+- **Theme colors:** the line colors follow the light or dark theme, so the traces stay readable in either.
 
 ### Setting a Temperature
 
-The controls column has:
+The title of the controls names the heater you are setting (**Nozzle**, **Bed** or **Chamber**). A card shows that heater's current temperature followed by its target, and under it sits one block of buttons:
 
-- **Off**, which sets that heater's target to 0.
-- Three **material presets** (see [Temperature Presets](#temperature-presets)). A preset applies at once.
-- **Custom...**, which opens the keypad for an exact temperature.
+- Three **material presets** (see [Temperature Presets](#temperature-presets)). Each shows the material's name over the temperature it sets for this heater. A preset applies at once. The preset whose temperature matches the heater's current target is lit, so you can see which one is running.
+- **Off**, which sets that heater's target to 0. It is dimmed while the heater is already off.
+- **Custom**, which opens the keypad for an exact temperature.
+
+The card grows to use any spare height on your screen. On the smallest screens, and in portrait, the three presets share one row above **Off** and **Custom**. Bed and chamber presets that are a temperature alone show just the number.
 
 If a chamber has a sensor but no heater, the column shows the current temperature and the word **Monitoring** instead of presets and Custom.
 
 ### Picking a Nozzle on the Graph Screen
 
-When the printer has more than one toolhead, the nozzle controls start with a row of heads, one cell per head with its filament color along the bottom, the same cells as the Home screen's tool switcher. The highlighted cell is the tool the screen is aimed at. Tap another to aim the presets and **Custom...** at that nozzle. The nozzle card above them shows that nozzle's temperature and status.
+When the printer has more than one toolhead, the nozzle controls start with a row of heads, one cell per head with its filament color along the bottom, the same cells as the Home screen's tool switcher. The highlighted cell is the tool the screen is aimed at. Tap another to aim the presets and **Custom** at that nozzle. The nozzle card above them shows that nozzle's temperature and status.
 
 - Picking a nozzle here does not change which tool is mounted. It only chooses which heater you are setting.
 - The screen shares its aimed tool with the Controls Temperature card and the Filament panel, so a pick here shows there too, and the other way round. A tool change moves the aim to the mounted tool.
@@ -127,7 +130,7 @@ A preset sets a heater's target in one tap. There are four preset slots, and eac
 - **A nozzle preset can run a macro.** When the slot's material has a preheat macro, tapping its nozzle preset on the graph screen runs that macro, the same as on the Filament screen and the Home screen's Preheat widget, and the preset shows a small script icon. See [Per-Material Preheat Macros](settings/printing.md#per-material-preheat-macros).
 - **Chamber** presets do not depend on the material. They are fixed steps by position: **40°C**, **50°C** and **60°C**. A step above the chamber heater's configured maximum is hidden.
 
-The graph screen has room for **Off** and the first three slots. The Filament screen shows all four.
+The graph screen shows the first three slots beside **Off** and **Custom**. The Filament screen shows all four.
 
 ### Reassigning a Preset's Filament Type
 
@@ -152,7 +155,7 @@ When a filament is loaded, either from an [external spool configuration](filamen
 
 If your printer has a chamber heater or a chamber temperature sensor configured in Klipper, you can open the chamber view by tapping the chamber row in the **Temperature** card, the chamber row in the **Temperatures** widget, or the single **Chamber** temperature tile on the Home screen.
 
-- **Heated chambers** (`heater_generic chamber`) get the full controls: current and target temperature, **Off**, the presets **40°C**, **50°C** and **60°C**, and **Custom...**.
+- **Heated chambers** (`heater_generic chamber`) get the full controls: current and target temperature, **Off**, the presets **40°C**, **50°C** and **60°C**, and **Custom**.
 - **Sensor-only chambers** (`temperature_sensor chamber`) get a monitoring view: the current temperature, the graph and the word **Monitoring**. Presets and target entry are hidden, since there is no heater to control.
 
 ### Heating, Maintaining and Auto
@@ -187,10 +190,10 @@ The card appears only when the heater provides diagnostics. A printer with a pla
 A Panda Breath on its **stock firmware** can also dry filament, and HelixScreen can start and stop that from the chamber card.
 
 1. Tap **Start Drying** on the chamber card.
-2. Choose a material preset in the list. Each entry shows the temperature and time the heater will actually use. The heater caps drying at 60°C and runs in whole hours, up to 12, so a longer or hotter preset is rounded to what it can do.
+2. Choose a material preset in the list. Each entry shows the material with the temperature and time the heater will actually use, like "PLA · 55°C · 4h". The heater caps drying at 60°C and runs in whole hours, up to 12, so a longer or hotter preset is rounded to what it can do.
 3. Leave **Heat the bed to 70°C** switched on if you want the bed to help (see below), then tap **Start**.
 
-While a run is going, the card shows the chamber temperature next to the drying target and the time left, with a **Stop** button. On its own the heater often cannot bring a whole enclosure up to the target, especially with the bed off, so a chamber that levels off below the target is expected. The run still ends on the heater's own timer.
+While a run is going, the card shows the chamber temperature, the drying target and the time left, like "37/45°C · 3:59 left", with a **Stop** button. On its own the heater often cannot bring a whole enclosure up to the target, especially with the bed off, so a chamber that levels off below the target is expected. The run still ends on the heater's own timer.
 
 **Heat the bed to 70°C** is on by default when your printer has a heated bed (the number drops to your bed's maximum if that is lower). It heats the bed for the length of the run, which helps the chamber get warmer. Do not leave plastic spools sitting on a hot bed. HelixScreen turns the bed back off when the run ends, whether it finishes, you tap **Stop**, or the heater stops it itself. If you have set a different bed temperature in the meantime, or a print has started, the bed is left alone.
 
