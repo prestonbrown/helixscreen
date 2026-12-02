@@ -15,7 +15,7 @@ The fifth alpha of the 1.2 line, published to the dev channel only. It brings We
 - **Belt tuner pluck mode** (#2212) - Belt Tension can measure a belt from plucks: it homes, runs the belts once, parks, names the belt to pluck and can buzz it, and reads the belt from the plucks that agree. It measures what it costs the board first and refuses on boards too slow for it.
 - **Filament moves with the unit** - a lane's filament and spool stream and spin as AFC, the ACE or Happy Hare moves them, including preloads, gate checks, staging and ejects, in the unit view, the overview and mixed paths.
 - **multiACE on the Snapmaker U1** (#1660) - while multiACE feeds the U1, its heads show as toolheads, each loaded header names the bay feeding it, and unnamed units read "MMU n".
-- **INDX Suite: offsets, setup and up to 64 tools** (#2230) - Suite offsets come from INDX's screen data, setup, the support bundle and status are device actions, and the nozzle heats through INDX's own heat action.
+- **INDX Suite: offsets, setup and up to 12 tools** (#2230) - Suite offsets come from INDX's screen data, setup, the support bundle and status are device actions, and the nozzle heats through INDX's own heat action.
 - **Advanced settings regrouped** - Console, Maintenance, Filament, History and Add-ons.
 - **Discovered printers show their host names** in the first-start wizard, and a refresh keeps the printer you picked.
 - **Android kiosk mode** - opt-in kiosk mode, a HOME launcher alias and start at boot for Fire tablets.

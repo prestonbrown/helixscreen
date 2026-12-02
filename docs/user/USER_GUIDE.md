@@ -83,8 +83,8 @@ The home screen is yours to build: pick the widgets, size them, and spread them 
 
 - **[Filament Management](guide/filament.md)**: load, unload and purge, extrusion controls, the external spool, and running more than one filament system.
 - **[The Filament System Panel](guide/filament-ams-panel.md)**: slots, lanes, and per-unit controls for AMS-style systems (AFC, Happy Hare, ACE, IFS, QIDI Box, OpenAMS, and more).
-- **[Creality Filament System (CFS)](guide/filament-cfs.md)** and **[Snapmaker U1 and MedusaHC](guide/filament-tool-changers.md)**: what is specific to those systems.
-- **[Filament Drying and Humidity](guide/filament-drying.md)**: per-unit drying controls and humidity monitoring.
+- **[Creality Filament System (CFS)](guide/filament-cfs.md)** and **[Tool Changers](guide/filament-tool-changers.md)**: what is specific to those systems, the Snapmaker U1 (with multiACE), MedusaHC, Creator 5 and Bondtech INDX.
+- **[Filament Drying and Humidity](guide/filament-drying.md)**: per-unit drying controls, the dryer page and humidity monitoring.
 - **[Filament Tracking & Spoolman](guide/filament-tracking.md)**: how material, color and remaining weight are tracked, with the built-in tracker or a Spoolman server.
 
 ![AMS Panel](../images/user/ams.png)

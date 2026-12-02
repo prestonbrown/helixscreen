@@ -117,7 +117,7 @@ When you run a downloaded copy of the installer, put them straight after it: `sh
 |--------|--------------|
 | *(none)* | Installs the latest release for your update channel. If HelixScreen is already installed, it reinstalls over it and keeps your settings |
 | `--update` | Updates an existing install and keeps your settings. Does not ask for confirmation |
-| `--version v1.1.0` | Installs that version instead of the latest. A beta version (such as `v1.1.0-beta.9`) puts a new install on the Beta update channel |
+| `--version v1.1.0` | Installs that version instead of the latest. A beta version (such as `v1.1.0-beta.9`) puts a new install on the Beta update channel, and an alpha version (such as `v1.2.0-alpha.5`) puts it on the Dev channel |
 | `--clean` | Removes the existing install completely, including its settings, settings backups and thumbnail caches, then installs fresh. Asks first; the answer defaults to no |
 | `--yes` or `-y` | Answers yes to that question. Needed for `--clean` when nothing can answer, for example a command run from a web console or from a script |
 | `--dry-run` | Prints the plan and stops. Changes nothing, and exits with an error if a check would stop the install |
@@ -343,7 +343,7 @@ unzip helixscreen-pi.zip -d helixscreen
 
 The installer says `Installing the package next to this installer` and shows the package's version in its plan. If an extracted package was built for a different kind of printer or computer, it stops and changes nothing. Adding `--version` or `--update` makes it download from the internet instead.
 
-A beta package (a version like `v1.1.0-beta.9`) puts a new install on the Beta update channel, so later updates stay on betas. If HelixScreen is already installed, the update channel you chose in the app is kept. Change it any time under **Settings > Updates > Update Channel**.
+A beta package (a version like `v1.1.0-beta.9`) puts a new install on the Beta update channel, so later updates stay on betas. An alpha package (a version like `v1.2.0-alpha.5`) puts it on the Dev channel the same way. If HelixScreen is already installed, the update channel you chose in the app is kept. Change it any time under **Settings > Updates > Update Channel**.
 
 ### Step 3: Complete the Setup Wizard
 
@@ -552,11 +552,11 @@ There are three ways to update, in order of preference: in the app, from Mainsai
 
 ### In the App (Preferred)
 
-Go to **Settings > Updates > Check for Updates**. When a new version is out, tap **Install Update**: the app downloads it with a progress bar and installs it, with no SSH and no web browser. **Update Channel** on the same screen picks Stable or Beta. See [Updates](guide/settings/updates.md) for the full walkthrough.
+Go to **Settings > Updates > Check for Updates**. When a new version is out, tap **Install Update**: the app downloads it with a progress bar and installs it, with no SSH and no web browser. **Update Channel** on the same screen picks Stable, Beta or Dev. See [Updates](guide/settings/updates.md) for the full walkthrough.
 
 ![The Updates screen, with the Update Channel and Check for Updates rows marked](../images/user/settings-updates-check.png)
 
-1. **Update Channel**: picks Stable or Beta.
+1. **Update Channel**: picks Stable, Beta or Dev.
 2. **Check for Updates**: asks for a new version. When one is out, an **Install Update** row appears below it.
 
 Some installs cannot update themselves. Where the printer's firmware ships HelixScreen, the screen says **Managed by your firmware** and you update the firmware instead. Where HelixScreen can see a new version but cannot install it, the screen says to update from a terminal and shows a QR code to [UPGRADING.md](UPGRADING.md). The Linux desktop package and the Android app open the release page instead.
