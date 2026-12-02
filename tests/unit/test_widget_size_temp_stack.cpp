@@ -491,3 +491,25 @@ TEST_CASE_METHOD(LVGLUITestFixture, "temp_stack big rows sit inside the padded b
     REQUIRE(rows_seen > 0);
     samples.done(2 * static_cast<size_t>(rows_seen));
 }
+
+// One cell holds each heater beside its glyph, the glyph a space_xs gap from
+// its reading.
+TEST_CASE_METHOD(LVGLUITestFixture, "temp_stack at 1x1 keeps the beside gap",
+                 "[widget_size][temp_stack]") {
+    PanelWidgetHarness<TempStackWidget> h(test_screen(), "temp_stack", state(), nullptr);
+    h.resize(2, 2, 114, 113);
+    process_lvgl(30);
+    lv_obj_update_layout(h.root());
+
+    for (const char* row_name : {"temp_stack_nozzle_row", "temp_stack_bed_row"}) {
+        lv_obj_t* row = h.child(row_name);
+        REQUIRE(row != nullptr);
+        REQUIRE(lv_obj_get_child_count(row) >= 2);
+        lv_area_t icon, reading;
+        lv_obj_get_coords(lv_obj_get_child(row, 0), &icon);
+        lv_obj_get_coords(lv_obj_get_child(row, 1), &reading);
+        INFO(row_name);
+        CHECK(lv_obj_get_style_flex_flow(row, LV_PART_MAIN) == LV_FLEX_FLOW_ROW);
+        CHECK(reading.x1 - icon.x2 - 1 == theme_manager_get_spacing("space_xs"));
+    }
+}
