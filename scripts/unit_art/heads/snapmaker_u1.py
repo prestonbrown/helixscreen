@@ -52,7 +52,13 @@ BORE_DEPTH, FAN_R, HUB_R = 0.05, 0.168, 0.128
 LOGO_Z, LOGO_X_HEIGHT, LOGO_GAP = 0.81, 0.0375, 0.0035
 MARK = (0.0, 0.155, 0.065, 0.026)  # the top's small mark: centre x, centre y, width, depth
 # On the deck.
-SLOT = (-HALF_WIDTH + 0.03, -0.06, 0.6, 0.72)  # x0, x1, y0, y1: the tab's slot, on the left just behind the white
+# The release paddle's slot: a square opening through the deck's left edge, between the front and
+# back pairs of screw holes (x0, x1, y0, y1).
+SLOT = (-HALF_WIDTH, -0.09, 0.67, 0.83)
+# The paddle: a curved orange wedge lying in the slot's outer end, its inner end just proud of the
+# deck at x -0.19, rolling over the deck's left edge 0.015 past the wall and down the side to a
+# 0.02 tip 0.09 below the deck; 0.14 long front to back.
+PADDLE_X, PADDLE_OVER, PADDLE_DROP, PADDLE_T, PADDLE_INSET = -0.19, 0.015, 0.09, 0.02, 0.01
 SCREWS = [(-0.145, 0.6), (0.145, 0.6), (-0.145, 0.88), (0.145, 0.88)]
 COLLAR = (0.03, 0.75)
 CLIP = (0.03, 0.9, 0.11)  # centre x, centre y, half length of the dog-bone bar across the back
@@ -267,19 +273,28 @@ def _mark(d):
 
 
 def _lever(d):
-    """The orange release tab standing in its slot at the deck's left edge: its long side runs front
-    to back, its top rises over the deck and its grip face, ribbed, turns outward past the edge."""
-    x0, x1 = -HALF_WIDTH - 0.02, -HALF_WIDTH + 0.05
-    y0, y1 = SLOT[2] + 0.015, SLOT[2] + 0.095
-    sections = [(TOP - 0.06, _plan(x0, x1, y0, y1, 0.0, 0.01, 2)), (TOP + 0.025, _plan(x0, x1, y0, y1, 0.0, 0.01, 2)),
-                (TOP + 0.035, _plan(x0 + 0.008, x1 - 0.008, y0 + 0.006, y1 - 0.006, 0.0, 0.006, 2))]
-    _loft(d, sections, ORANGE, amb=0.7, dif=0.45)
+    """The orange release paddle: a curved plate lying in the slot, its inner end just proud of the
+    deck and tilted up a little, its outer end rolled over the deck's left edge and down the side."""
+    outer_x = -HALF_WIDTH - PADDLE_OVER
+    r = 0.055  # the roll over the edge, centred inside the body's rounded corner
+    cx, cz = outer_x + r, TOP + 0.012 - r
+    top = [(PADDLE_X, TOP + 0.02), (cx, TOP + 0.012)]
+    top += [(cx - r * math.sin(a), cz + r * math.cos(a)) for a in (math.pi / 2 * i / 6 for i in range(1, 7))]
+    top.append((outer_x, TOP - PADDLE_DROP))
+    # Its underside sweeps from the thin tip up to the deck's edge; inward of that its thick root
+    # is down in the slot, hidden by the slot's front wall.
+    flat = -HALF_WIDTH + BODY_ROUND
+    under = [(outer_x + PADDLE_T, TOP - PADDLE_DROP + 0.005), (outer_x + 0.035, TOP - 0.055), (flat - 0.015, TOP - 0.012),
+             (flat, TOP - 0.002), (PADDLE_X, TOP - 0.002)]
+    y0, y1 = SLOT[2] + PADDLE_INSET, SLOT[3] - PADDLE_INSET
+    d.solid(top + under, y0, y1, ORANGE, amb=0.7, dif=0.45)
 
 
 def _deck(d):
     """Everything on the black deck, the flat top of the body behind the white."""
     z = TOP + 0.001
     x0, x1, y0, y1 = SLOT
+    x0 = PADDLE_X  # the open part; the paddle fills the rest
     d.scene.poly([(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)], HOLE)
     if d.detail:
         for x, y in SCREWS:
@@ -288,8 +303,9 @@ def _deck(d):
         cx, cy = COLLAR
         arc = [(cx + 0.085 * math.cos(a), cy + 0.085 * math.sin(a)) for a in (math.radians(140 + 80 * i / 6) for i in range(7))]
         d.scene.line([(x, y, z) for x, y in arc], HOLE, 0.014)
-    parts = [_clip_bar, _collar, _lever]
-    for part in parts if d.camera.view[1] < 0 else reversed(parts):
+    # Seen from the front the paddle goes in before the white, which hides its drop down the side.
+    parts = [_clip_bar, _collar] if d.camera.view[1] < 0 else [_lever, _collar, _clip_bar]
+    for part in parts:
         part(d)
 
 
@@ -403,6 +419,8 @@ def draw_head(d):
     parts = [_body, _foot, _core] if d.camera.view[1] < 0 else [_foot, _core, _body]
     for part in parts:
         part(d)
+    if d.camera.view[1] < 0:
+        _lever(d)
     # The white: the band over the core first, then the column in front of it.
     _loft(d, _band_sections(COLUMN_DEPTH, SHROUD_DEPTH, BAND_Z, steps), WHITE, skip_front=True, skip_back=True, **WHITE_LIGHT)
     _l_corner(d)
