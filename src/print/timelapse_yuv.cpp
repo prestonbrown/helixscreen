@@ -36,6 +36,63 @@ YuvImage crop_yuv(const YuvImage& image, CropRect crop) {
     return out;
 }
 
+namespace {
+
+// MediaCodecInfo.CodecCapabilities color formats this reader understands.
+constexpr int kColorYuv420Planar = 19;
+constexpr int kColorYuv420PackedPlanar = 20;
+constexpr int kColorYuv420SemiPlanar = 21;
+constexpr int kColorYuv420PackedSemiPlanar = 39;
+
+} // namespace
+
+std::optional<YuvImage> yuv_image_in_buffer(const uint8_t* data, size_t size,
+                                            const ByteBufferLayout& layout) {
+    const bool planar = layout.color_format == kColorYuv420Planar ||
+                        layout.color_format == kColorYuv420PackedPlanar;
+    const bool semi = layout.color_format == kColorYuv420SemiPlanar ||
+                      layout.color_format == kColorYuv420PackedSemiPlanar;
+    if (!data || (!planar && !semi) || layout.width <= 0 || layout.height <= 0) {
+        return std::nullopt;
+    }
+    const int stride = layout.stride > 0 ? layout.stride : layout.width;
+    const int slice = layout.slice_height > 0 ? layout.slice_height : layout.height;
+    if (stride < layout.width || slice < layout.height) {
+        return std::nullopt;
+    }
+    const size_t luma = static_cast<size_t>(stride) * static_cast<size_t>(slice);
+    const int chroma_rows = (layout.height + 1) / 2;
+    const int chroma_cols = (layout.width + 1) / 2;
+
+    YuvImage image;
+    image.width = layout.width;
+    image.height = layout.height;
+    image.y = {data, stride, 1};
+    size_t needed = 0;
+    if (planar) {
+        const int c_stride = (stride + 1) / 2;
+        const size_t c_plane = static_cast<size_t>(c_stride) * static_cast<size_t>((slice + 1) / 2);
+        image.u = {data + luma, c_stride, 1};
+        image.v = {data + luma + c_plane, c_stride, 1};
+        needed = luma + c_plane + static_cast<size_t>(c_stride) * (chroma_rows - 1) + chroma_cols;
+    } else {
+        image.u = {data + luma, stride, 2};
+        image.v = {data + luma + 1, stride, 2};
+        needed = luma + static_cast<size_t>(stride) * (chroma_rows - 1) + 2 * chroma_cols;
+    }
+    if (needed > size) {
+        return std::nullopt;
+    }
+    if (layout.crop_right >= 0 && layout.crop_bottom >= 0) {
+        image = crop_yuv(image, {std::max(0, layout.crop_left), std::max(0, layout.crop_top),
+                                 layout.crop_right + 1, layout.crop_bottom + 1});
+        if (image.width <= 0) {
+            return std::nullopt;
+        }
+    }
+    return image;
+}
+
 YuvMatrix yuv_matrix_for(int color_standard, int color_range, int height) {
     bool hd = height >= 720;
     if (color_standard == 1 || color_standard == 6) {

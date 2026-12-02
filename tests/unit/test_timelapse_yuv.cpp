@@ -165,3 +165,69 @@ TEST_CASE("YUV convert: an image it cannot read is refused", "[timelapse][player
     CHECK_FALSE(conv.convert(crop_yuv(t.image, {4, 4, 4, 4}), {8, 8}, RawPixelFormat::Xrgb8888,
                              YuvMatrix::Bt601, out));
 }
+
+TEST_CASE("YUV buffer: a planar decoder buffer's planes follow its stride and slice height",
+          "[timelapse][player][yuv]") {
+    std::vector<uint8_t> buf(16 * 10 + 2 * 8 * 5, 0);
+    ByteBufferLayout layout;
+    layout.color_format = 19; // COLOR_FormatYUV420Planar
+    layout.width = 12;
+    layout.height = 8;
+    layout.stride = 16;
+    layout.slice_height = 10;
+    const auto image = yuv_image_in_buffer(buf.data(), buf.size(), layout);
+    REQUIRE(image.has_value());
+    CHECK(image->y.row_stride == 16);
+    CHECK(image->u.data == buf.data() + 160);
+    CHECK(image->v.data == buf.data() + 160 + 8 * 5);
+    CHECK(image->u.row_stride == 8);
+    CHECK(image->u.pixel_stride == 1);
+    CHECK(image->width == 12);
+}
+
+TEST_CASE("YUV buffer: a padded NV12 buffer with an inclusive crop converts to the picture only",
+          "[timelapse][player][yuv]") {
+    // 20x12 picture in a 32-byte stride, 16-row slice; padding holds values
+    // that would show as color.
+    const int stride = 32, slice = 16, w = 20, h = 12;
+    std::vector<uint8_t> buf(static_cast<size_t>(stride) * slice * 3 / 2, 255);
+    for (int r = 0; r < h; ++r) {
+        std::fill_n(buf.begin() + r * stride, w, kRed601[0]);
+    }
+    for (int r = 0; r < h / 2; ++r) {
+        for (int c = 0; c < w / 2; ++c) {
+            buf[stride * slice + r * stride + 2 * c] = kRed601[1];
+            buf[stride * slice + r * stride + 2 * c + 1] = kRed601[2];
+        }
+    }
+    ByteBufferLayout layout;
+    layout.color_format = 21; // COLOR_FormatYUV420SemiPlanar
+    layout.width = stride;
+    layout.height = slice;
+    layout.stride = stride;
+    layout.slice_height = slice;
+    layout.crop_left = 0;
+    layout.crop_top = 0;
+    layout.crop_right = w - 1;
+    layout.crop_bottom = h - 1;
+    const auto image = yuv_image_in_buffer(buf.data(), buf.size(), layout);
+    REQUIRE(image.has_value());
+    CHECK(image->width == w);
+    CHECK(image->height == h);
+    YuvConverter conv;
+    std::vector<uint8_t> out;
+    REQUIRE(conv.convert(*image, {10, 6}, RawPixelFormat::Xrgb8888, YuvMatrix::Bt601, out));
+    CHECK(all_red_xrgb(out));
+}
+
+TEST_CASE("YUV buffer: vendor formats and short buffers are refused", "[timelapse][player][yuv]") {
+    std::vector<uint8_t> buf(64 * 48 * 3 / 2, 0);
+    ByteBufferLayout layout;
+    layout.width = 64;
+    layout.height = 48;
+    layout.color_format = 0x7FA30C03; // a vendor tiled layout
+    CHECK_FALSE(yuv_image_in_buffer(buf.data(), buf.size(), layout).has_value());
+    layout.color_format = 21;
+    CHECK(yuv_image_in_buffer(buf.data(), buf.size(), layout).has_value());
+    CHECK_FALSE(yuv_image_in_buffer(buf.data(), buf.size() - 1, layout).has_value());
+}

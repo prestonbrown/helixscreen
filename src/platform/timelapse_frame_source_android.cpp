@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Android backend of the timelapse player: the NDK's MediaExtractor reads
-// the (downloaded) file, a hardware MediaCodec decodes it into an AImageReader
-// surface, and each YUV_420_888 image is converted to the display's layout by
-// YuvConverter. Android's CMake compiles this in place of
+// the (downloaded) file and a hardware MediaCodec decodes it, into an
+// AImageReader surface (YUV_420_888) where the decoder can allocate one, else
+// into its own ByteBuffers in a planar or NV12 layout. YuvConverter turns each
+// image into the display's layout. Android's CMake compiles this in place of
 // src/print/timelapse_frame_source_ffmpeg.cpp.
 
 #ifdef __ANDROID__
@@ -18,11 +19,14 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <android/api-level.h>
+#include <android/hardware_buffer.h>
 #include <android/native_window.h>
 #include <cerrno>
 #include <chrono>
 #include <condition_variable>
 #include <cstring>
+#include <dlfcn.h>
 #include <fcntl.h>
 #include <media/NdkImage.h>
 #include <media/NdkImageReader.h>
@@ -30,6 +34,7 @@
 #include <media/NdkMediaExtractor.h>
 #include <media/NdkMediaFormat.h>
 #include <mutex>
+#include <optional>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -48,9 +53,23 @@ constexpr const char* kKeyDurationUs = "durationUs";
 constexpr const char* kKeyFrameRate = "frame-rate";
 constexpr const char* kKeyColorStandard = "color-standard";
 constexpr const char* kKeyColorRange = "color-range";
+constexpr const char* kKeyColorFormat = "color-format";
+constexpr const char* kKeyStride = "stride";
+constexpr const char* kKeySliceHeight = "slice-height";
+constexpr const char* kKeyCropLeft = "crop-left";
+constexpr const char* kKeyCropTop = "crop-top";
+constexpr const char* kKeyCropRight = "crop-right";
+constexpr const char* kKeyCropBottom = "crop-bottom";
 
-// Images the reader holds at most: the one being converted and one arriving.
-constexpr int32_t kReaderImages = 3;
+// CodecCapabilities.COLOR_FormatYUV420Flexible: the decoder picks a 4:2:0
+// layout and names it in its output format.
+constexpr int32_t kColorFormatYuv420Flexible = 0x7F420888;
+
+// The reader's buffer count is the decoder's whole output queue: OMX decoders
+// ask for their reference frames plus a margin (MediaTek's AVC decoder wants
+// 7 to 10), so a small reader fails at start with "allocate buffers".
+constexpr int32_t kReaderImages = 16;
+constexpr int32_t kReaderImagesLarge = 24;
 // How long a dequeueOutputBuffer() may block while nothing else is due.
 constexpr int64_t kOutputWaitUs = 5000;
 // A rendered frame the reader never receives is given up on after this.
@@ -129,6 +148,48 @@ int32_t format_int(AMediaFormat* format, const char* key, int32_t fallback = 0) 
     return AMediaFormat_getInt32(format, key, &value) ? value : fallback;
 }
 
+/// How decoded frames leave the codec.
+enum class Output {
+    Surface, ///< rendered into an AImageReader
+    Buffers, ///< read from the codec's own output buffers
+};
+
+/// One way of creating the image reader the decoder renders into.
+struct ReaderTry {
+    int32_t images;
+    uint64_t usage; ///< 0: plain AImageReader_new()
+};
+
+using NewWithUsageFn = media_status_t (*)(int32_t, int32_t, int32_t, uint64_t, int32_t,
+                                          AImageReader**);
+
+/// AImageReader_newWithUsage() where the device has it (API 26 and up); the
+/// app's floor is 24, so it is looked up rather than linked.
+NewWithUsageFn new_with_usage() {
+    static const NewWithUsageFn fn = [] {
+        if (android_get_device_api_level() < 26) {
+            return NewWithUsageFn{nullptr};
+        }
+        return reinterpret_cast<NewWithUsageFn>(dlsym(RTLD_DEFAULT, "AImageReader_newWithUsage"));
+    }();
+    return fn;
+}
+
+/// The readers to try, best first: CPU-readable buffers the compositor path
+/// can also sample, then CPU-readable only, then a plain reader. Without
+/// newWithUsage() only the plain reader, at two sizes.
+std::vector<ReaderTry> reader_tries() {
+    constexpr uint64_t kCpu = AHARDWAREBUFFER_USAGE_CPU_READ_OFTEN;
+    constexpr uint64_t kGpu = AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE;
+    if (new_with_usage()) {
+        return {{kReaderImages, kCpu | kGpu},
+                {kReaderImages, kCpu},
+                {kReaderImagesLarge, kCpu},
+                {kReaderImages, 0}};
+    }
+    return {{kReaderImages, 0}, {kReaderImagesLarge, 0}};
+}
+
 bool decoder_exists(const char* mime) {
     AMediaCodec* codec = AMediaCodec_createDecoderByType(mime);
     if (!codec) {
@@ -153,8 +214,18 @@ class MediaCodecFrameSource : public FrameSource {
 
   private:
     static void on_image_available(void* context, AImageReader*);
+    /// Create and start the decoder, rendering into a reader when one works
+    /// and into its own buffers otherwise. Remembers what worked, so a seek
+    /// reopens the same way at once.
+    bool start_decoder(int32_t width, int32_t height);
+    bool start_with_reader(int32_t width, int32_t height, const ReaderTry& how);
+    bool start_with_buffers();
+    void release_decoder();
     void feed_input();
-    void drain_output(int64_t wait_us);
+    /// Take one output buffer, waiting up to @p wait_us. In Buffers mode a
+    /// frame worth showing is converted into @p dst; true when it was.
+    bool drain_output(int64_t wait_us, std::vector<uint8_t>& dst);
+    void read_buffer_layout(AMediaFormat* format);
     /// Convert the reader's next image into @p dst; false when none is waiting.
     bool take_image(std::vector<uint8_t>& dst, bool& converted);
     void update_matrix(AMediaFormat* format);
@@ -164,6 +235,11 @@ class MediaCodecFrameSource : public FrameSource {
     AMediaCodec* codec_ = nullptr;
     AImageReader* reader_ = nullptr;
     AImageReader_ImageListener listener_{};
+    Output output_ = Output::Surface;
+    std::optional<Output> known_output_; ///< what started on this device
+    std::optional<ReaderTry> known_reader_;
+    ByteBufferLayout layout_;   ///< Buffers mode: the output format
+    bool frame_failed_ = false; ///< a frame could not be converted
 
     std::mutex mutex_;
     std::condition_variable image_cv_;
@@ -205,27 +281,7 @@ bool MediaCodecFrameSource::open(double start_s, FrameSize out, RawPixelFormat f
     }
     const int32_t width = format_int(demux_.format, kKeyWidth);
     const int32_t height = format_int(demux_.format, kKeyHeight);
-    codec_ = AMediaCodec_createDecoderByType(demux_.mime.c_str());
-    if (!codec_ || width <= 0 || height <= 0) {
-        spdlog::warn("[TimelapsePlayer] No {} decoder on this device for {}", demux_.mime, path_);
-        close(true);
-        return false;
-    }
-    if (AImageReader_new(width, height, AIMAGE_FORMAT_YUV_420_888, kReaderImages, &reader_) !=
-        AMEDIA_OK) {
-        spdlog::warn("[TimelapsePlayer] Cannot create a {}x{} image reader", width, height);
-        reader_ = nullptr;
-        close(true);
-        return false;
-    }
-    listener_.context = this;
-    listener_.onImageAvailable = &MediaCodecFrameSource::on_image_available;
-    AImageReader_setImageListener(reader_, &listener_);
-    ANativeWindow* window = nullptr;
-    if (AImageReader_getWindow(reader_, &window) != AMEDIA_OK ||
-        AMediaCodec_configure(codec_, demux_.format, window, nullptr, 0) != AMEDIA_OK ||
-        AMediaCodec_start(codec_) != AMEDIA_OK) {
-        spdlog::warn("[TimelapsePlayer] {} decoder would not start for {}", demux_.mime, path_);
+    if (width <= 0 || height <= 0 || !start_decoder(width, height)) {
         close(true);
         return false;
     }
@@ -242,6 +298,7 @@ bool MediaCodecFrameSource::open(double start_s, FrameSize out, RawPixelFormat f
     input_eos_ = false;
     output_eos_ = false;
     in_flight_ = false;
+    frame_failed_ = false;
     frames_ = 0;
     last_progress_ = Clock::now();
     {
@@ -251,6 +308,123 @@ bool MediaCodecFrameSource::open(double start_s, FrameSize out, RawPixelFormat f
     spdlog::debug("[TimelapsePlayer] {} decoding {}x{} from {:.1f}s", demux_.mime, width, height,
                   start_s);
     return true;
+}
+
+bool MediaCodecFrameSource::start_with_reader(int32_t width, int32_t height, const ReaderTry& how) {
+    codec_ = AMediaCodec_createDecoderByType(demux_.mime.c_str());
+    if (!codec_) {
+        return false;
+    }
+    media_status_t made = AMEDIA_ERROR_UNKNOWN;
+    if (how.usage != 0 && new_with_usage()) {
+        made = new_with_usage()(width, height, AIMAGE_FORMAT_YUV_420_888, how.usage, how.images,
+                                &reader_);
+    } else if (how.usage == 0) {
+        made = AImageReader_new(width, height, AIMAGE_FORMAT_YUV_420_888, how.images, &reader_);
+    }
+    if (made != AMEDIA_OK) {
+        reader_ = nullptr;
+        spdlog::debug("[TimelapsePlayer] No {}x{} reader ({} images, usage {:#x})", width, height,
+                      how.images, how.usage);
+        return false;
+    }
+    listener_.context = this;
+    listener_.onImageAvailable = &MediaCodecFrameSource::on_image_available;
+    AImageReader_setImageListener(reader_, &listener_);
+    ANativeWindow* window = nullptr;
+    if (AImageReader_getWindow(reader_, &window) != AMEDIA_OK ||
+        AMediaCodec_configure(codec_, demux_.format, window, nullptr, 0) != AMEDIA_OK ||
+        AMediaCodec_start(codec_) != AMEDIA_OK) {
+        spdlog::debug("[TimelapsePlayer] {} decoder would not start on a reader ({} images, "
+                      "usage {:#x})",
+                      demux_.mime, how.images, how.usage);
+        return false;
+    }
+    output_ = Output::Surface;
+    return true;
+}
+
+bool MediaCodecFrameSource::start_with_buffers() {
+    codec_ = AMediaCodec_createDecoderByType(demux_.mime.c_str());
+    if (!codec_) {
+        return false;
+    }
+    AMediaFormat_setInt32(demux_.format, kKeyColorFormat, kColorFormatYuv420Flexible);
+    if (AMediaCodec_configure(codec_, demux_.format, nullptr, nullptr, 0) != AMEDIA_OK ||
+        AMediaCodec_start(codec_) != AMEDIA_OK) {
+        return false;
+    }
+    output_ = Output::Buffers;
+    layout_ = {};
+    layout_.width = format_int(demux_.format, kKeyWidth);
+    layout_.height = format_int(demux_.format, kKeyHeight);
+    if (AMediaFormat* f = AMediaCodec_getOutputFormat(codec_)) {
+        read_buffer_layout(f);
+        AMediaFormat_delete(f);
+    }
+    return true;
+}
+
+void MediaCodecFrameSource::release_decoder() {
+    if (codec_) {
+        AMediaCodec_stop(codec_);
+        AMediaCodec_delete(codec_);
+        codec_ = nullptr;
+    }
+    if (reader_) {
+        AImageReader_setImageListener(reader_, nullptr);
+        AImageReader_delete(reader_);
+        reader_ = nullptr;
+    }
+}
+
+bool MediaCodecFrameSource::start_decoder(int32_t width, int32_t height) {
+    if (known_output_) {
+        const bool started = *known_output_ == Output::Buffers
+                                 ? start_with_buffers()
+                                 : start_with_reader(width, height, *known_reader_);
+        if (!started) {
+            release_decoder();
+        }
+        return started;
+    }
+    for (const ReaderTry& how : reader_tries()) {
+        if (start_with_reader(width, height, how)) {
+            known_output_ = Output::Surface;
+            known_reader_ = how;
+            spdlog::info("[TimelapsePlayer] {} decoding into an image reader ({} images, usage "
+                         "{:#x})",
+                         demux_.mime, how.images, how.usage);
+            return true;
+        }
+        release_decoder();
+    }
+    if (start_with_buffers()) {
+        known_output_ = Output::Buffers;
+        spdlog::info("[TimelapsePlayer] {} decoding into its own buffers", demux_.mime);
+        return true;
+    }
+    release_decoder();
+    spdlog::warn("[TimelapsePlayer] No {} decoder on this device would start for {}", demux_.mime,
+                 path_);
+    return false;
+}
+
+void MediaCodecFrameSource::read_buffer_layout(AMediaFormat* format) {
+    layout_.color_format = format_int(format, kKeyColorFormat, layout_.color_format);
+    layout_.width = format_int(format, kKeyWidth, layout_.width);
+    layout_.height = format_int(format, kKeyHeight, layout_.height);
+    layout_.stride = format_int(format, kKeyStride, layout_.stride);
+    layout_.slice_height = format_int(format, kKeySliceHeight, layout_.slice_height);
+    layout_.crop_left = format_int(format, kKeyCropLeft, -1);
+    layout_.crop_top = format_int(format, kKeyCropTop, -1);
+    layout_.crop_right = format_int(format, kKeyCropRight, -1);
+    layout_.crop_bottom = format_int(format, kKeyCropBottom, -1);
+    spdlog::debug("[TimelapsePlayer] Output buffers: color format {:#x}, {}x{}, stride {}, "
+                  "slice {}, crop {},{}-{},{}",
+                  layout_.color_format, layout_.width, layout_.height, layout_.stride,
+                  layout_.slice_height, layout_.crop_left, layout_.crop_top, layout_.crop_right,
+                  layout_.crop_bottom);
 }
 
 void MediaCodecFrameSource::feed_input() {
@@ -276,31 +450,67 @@ void MediaCodecFrameSource::feed_input() {
     }
 }
 
-void MediaCodecFrameSource::drain_output(int64_t wait_us) {
+bool MediaCodecFrameSource::drain_output(int64_t wait_us, std::vector<uint8_t>& dst) {
     AMediaCodecBufferInfo info{};
     const ssize_t idx = AMediaCodec_dequeueOutputBuffer(codec_, &info, wait_us);
-    if (idx >= 0) {
-        last_progress_ = Clock::now();
-        // Frames before the seek target decode (they are needed as references)
-        // but are never shown.
-        const bool show = info.size > 0 && info.presentationTimeUs + 1000 >= target_us_;
+    if (idx == AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED) {
+        if (AMediaFormat* f = AMediaCodec_getOutputFormat(codec_)) {
+            update_matrix(f);
+            if (output_ == Output::Buffers) {
+                read_buffer_layout(f);
+            }
+            AMediaFormat_delete(f);
+        }
+        return false;
+    }
+    if (idx < 0) {
+        return false;
+    }
+    last_progress_ = Clock::now();
+    if (info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM) {
+        output_eos_ = true;
+    }
+    // Frames before the seek target decode (they are needed as references)
+    // but are never shown.
+    const bool show = info.size > 0 && info.presentationTimeUs + 1000 >= target_us_;
+    if (output_ == Output::Surface) {
         AMediaCodec_releaseOutputBuffer(codec_, static_cast<size_t>(idx), show);
         if (show) {
             in_flight_ = true;
             in_flight_since_ = Clock::now();
         }
-        if (info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM) {
-            output_eos_ = true;
-        }
-    } else if (idx == AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED) {
-        if (AMediaFormat* f = AMediaCodec_getOutputFormat(codec_)) {
-            update_matrix(f);
-            AMediaFormat_delete(f);
+        return false;
+    }
+
+    bool converted = false;
+    if (show) {
+        size_t capacity = 0;
+        const uint8_t* base =
+            AMediaCodec_getOutputBuffer(codec_, static_cast<size_t>(idx), &capacity);
+        const size_t offset = static_cast<size_t>(std::max<int32_t>(0, info.offset));
+        const auto image =
+            base && offset < capacity
+                ? yuv_image_in_buffer(base + offset,
+                                      std::min(capacity - offset, static_cast<size_t>(info.size)),
+                                      layout_)
+                : std::nullopt;
+        converted = image && converter_.convert(*image, out_, format_, matrix_, dst);
+        if (!converted) {
+            spdlog::warn("[TimelapsePlayer] Cannot read decoder output (color format {:#x}, "
+                         "{}x{}, stride {}, slice {}) from {}",
+                         layout_.color_format, layout_.width, layout_.height, layout_.stride,
+                         layout_.slice_height, path_);
+            frame_failed_ = true;
         }
     }
+    AMediaCodec_releaseOutputBuffer(codec_, static_cast<size_t>(idx), false);
+    return converted;
 }
 
 bool MediaCodecFrameSource::take_image(std::vector<uint8_t>& dst, bool& converted) {
+    if (!reader_) {
+        return false;
+    }
     AImage* image = nullptr;
     if (AImageReader_acquireNextImage(reader_, &image) != AMEDIA_OK || !image) {
         return false;
@@ -353,7 +563,7 @@ FrameRead MediaCodecFrameSource::next_frame(std::vector<uint8_t>& dst, int timeo
             ++frames_;
             return FrameRead::Frame;
         }
-        if (output_eos_ && !in_flight_) {
+        if (frame_failed_ || (output_eos_ && !in_flight_)) {
             return FrameRead::End;
         }
 
@@ -373,7 +583,10 @@ FrameRead MediaCodecFrameSource::next_frame(std::vector<uint8_t>& dst, int timeo
         feed_input();
         if (!in_flight_) {
             // One frame at a time: the next is rendered once this one is taken.
-            drain_output(kOutputWaitUs);
+            if (drain_output(kOutputWaitUs, dst)) {
+                ++frames_;
+                return FrameRead::Frame;
+            }
         }
         if (in_flight_) {
             std::unique_lock<std::mutex> lock(mutex_);
@@ -385,17 +598,10 @@ FrameRead MediaCodecFrameSource::next_frame(std::vector<uint8_t>& dst, int timeo
 
 void MediaCodecFrameSource::close(bool interrupted) {
     if (codec_) {
-        AMediaCodec_stop(codec_);
-        AMediaCodec_delete(codec_);
-        codec_ = nullptr;
         spdlog::debug("[TimelapsePlayer] Decoder done after {} frames{}", frames_,
                       interrupted ? " (interrupted)" : "");
     }
-    if (reader_) {
-        AImageReader_setImageListener(reader_, nullptr);
-        AImageReader_delete(reader_);
-        reader_ = nullptr;
-    }
+    release_decoder();
     demux_.reset();
     in_flight_ = false;
 }

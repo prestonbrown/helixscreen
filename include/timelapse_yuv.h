@@ -10,7 +10,9 @@
 
 #include "timelapse_playback.h"
 
+#include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 namespace helix::timelapse {
@@ -42,6 +44,28 @@ struct CropRect {
 /// @p image narrowed to @p crop, clamped inside it. Chroma is shared by 2x2
 /// pixels, so left and top round down to even. Width 0 for an empty crop.
 [[nodiscard]] YuvImage crop_yuv(const YuvImage& image, CropRect crop);
+
+/// How a decoder's output ByteBuffer is laid out, from its output MediaFormat.
+struct ByteBufferLayout {
+    int color_format = 0; ///< MediaCodecInfo.CodecCapabilities COLOR_Format*
+    int width = 0;
+    int height = 0;
+    int stride = 0;       ///< bytes per luma row; 0 or less means width
+    int slice_height = 0; ///< luma rows before the chroma starts; 0 or less means height
+    /// The picture inside the buffer, as MediaFormat's crop-* keys give it:
+    /// right and bottom INCLUSIVE. All -1 when the format has no crop.
+    int crop_left = -1;
+    int crop_top = -1;
+    int crop_right = -1;
+    int crop_bottom = -1;
+};
+
+/// The cropped YUV image in a decoder's output buffer @p data of @p size bytes.
+/// Reads the planar (COLOR_FormatYUV420Planar, PackedPlanar) and NV12
+/// (SemiPlanar, PackedSemiPlanar) layouts; nullopt for any other format,
+/// vendor ones included, or a buffer too small for the layout it claims.
+[[nodiscard]] std::optional<YuvImage> yuv_image_in_buffer(const uint8_t* data, size_t size,
+                                                          const ByteBufferLayout& layout);
 
 /// The YUV to RGB equation a video uses.
 enum class YuvMatrix {
