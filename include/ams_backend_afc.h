@@ -1532,7 +1532,14 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     static constexpr std::chrono::milliseconds kPrepStagingWindow{20000};
     bool lanes_seen_ = false; ///< A status frame has been read with the lanes known
     helix::ui::LvglTimerGuard prep_staging_timer_;
-    void arm_prep_staging_timer();
+    /// Arms the one-shot for the earliest staging window still open, if any. Caller holds
+    /// mutex_.
+    void arm_prep_staging_timer_locked();
+    /// When @p lane_name's lane motor stops staging the spool at its prep sensor, nullopt when
+    /// it is not staging one: a lane-motor lane with prep up, load down and no error, from the
+    /// prep rise for kPrepStagingWindow. Caller holds mutex_.
+    [[nodiscard]] std::optional<std::chrono::steady_clock::time_point>
+    prep_staging_ends_locked(const std::string& lane_name) const;
     /// Re-weighs the strand faults when a print stops holding the machine, which no AFC frame
     /// need follow. Main thread.
     ::ObserverGuard print_lifecycle_observer_;
@@ -1715,6 +1722,8 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         std::optional<EnvironmentData> environment;
         /// Each ACE slot's RFID tag, by 0-based slot; nullopt where none was read.
         std::vector<std::optional<ams::TagReading>> slot_tags;
+        /// The last `ace_status` read busy: a delta may carry the status and the action apart.
+        bool busy = false;
         /// What the ACE is doing while it moves filament (`ace_status` busy); empty at rest.
         std::optional<afc::AceAction> action;
     };

@@ -1460,12 +1460,37 @@ void AmsBackendAfc::arm_hub_strand_timer() {
     });
 }
 
-void AmsBackendAfc::arm_prep_staging_timer() {
+std::optional<std::chrono::steady_clock::time_point>
+AmsBackendAfc::prep_staging_ends_locked(const std::string& lane_name) const {
+    const auto sensors = lane_sensors_.find(lane_name);
+    if (sensors == lane_sensors_.end())
+        return std::nullopt;
+    const AfcLaneSensors& s = sensors->second;
+    int slot = -1;
+    // An ACE says what it does itself.
+    if (ace_slot_of_locked(lane_name, slot) || !s.prep || s.load || s.status == "Error" ||
+        !s.prep_since)
+        return std::nullopt;
+    return *s.prep_since + kPrepStagingWindow;
+}
+
+void AmsBackendAfc::arm_prep_staging_timer_locked() {
+    const auto now = std::chrono::steady_clock::now();
+    std::optional<std::chrono::steady_clock::time_point> next;
+    for (const auto& [lane, sensors] : lane_sensors_) {
+        const auto ends = prep_staging_ends_locked(lane);
+        if (ends && *ends > now && (!next || *ends < *next))
+            next = ends;
+    }
+    if (!next)
+        return;
+    // A touch past the window, so the refresh that follows sees it elapsed.
+    const auto delay =
+        std::chrono::duration_cast<std::chrono::milliseconds>(*next - now).count() + 100;
     auto tok = lifetime_.token();
-    tok.defer("AmsBackendAfc::arm_prep_staging_timer", [this]() {
+    tok.defer("AmsBackendAfc::arm_prep_staging_timer", [this, delay]() {
         if (!lv_is_initialized())
             return;
-        // A touch past the window, so the refresh that follows sees it elapsed.
         prep_staging_timer_.reset(lv_timer_create(
             [](lv_timer_t* timer) {
                 auto* self = static_cast<AmsBackendAfc*>(lv_timer_get_user_data(timer));
@@ -1474,11 +1499,13 @@ void AmsBackendAfc::arm_prep_staging_timer() {
                 {
                     std::lock_guard<std::mutex> lock(self->mutex_);
                     changed = self->refresh_lane_motion_locked();
+                    // Another lane's window may still be open.
+                    self->arm_prep_staging_timer_locked();
                 }
                 if (changed)
                     self->emit_event(EVENT_STATE_CHANGED);
             },
-            static_cast<uint32_t>(kPrepStagingWindow.count() + 100), this));
+            static_cast<uint32_t>(delay), this));
         lv_timer_set_repeat_count(prep_staging_timer_.get(), 1);
     });
 }
@@ -2743,7 +2770,7 @@ void AmsBackendAfc::apply_lane_status(int slot_index, const std::string& lane_na
     if (prep_rose) {
         sensors.prep_since = std::chrono::steady_clock::now();
         if (!sensors.load)
-            arm_prep_staging_timer();
+            arm_prep_staging_timer_locked();
     }
     if (data.loaded_to_hub) {
         sensors.loaded_to_hub = *data.loaded_to_hub;
@@ -3318,11 +3345,12 @@ void AmsBackendAfc::apply_ace_unit(const AfcUnitInfo& unit_info, const afc::AceU
         ace.slot_tags = *data.slot_tags;
     }
     // The action names what the ACE does only while it is busy; at rest it is stale or empty.
+    if (data.status)
+        ace.busy = *data.status == "busy";
     if (data.status || data.action) {
-        const bool busy = data.status ? *data.status == "busy" : ace.action.has_value();
-        ace.action = busy && data.action ? afc::parse_ace_action(*data.action)
-                     : busy              ? ace.action
-                                         : std::nullopt;
+        ace.action = ace.busy && data.action ? afc::parse_ace_action(*data.action)
+                     : ace.busy              ? ace.action
+                                             : std::nullopt;
     }
     if (data.temperature_c || data.humidity_pct) {
         EnvironmentData env = ace.environment.value_or(EnvironmentData{});
@@ -4887,6 +4915,8 @@ void AmsBackendAfc::initialize_slots(const std::vector<std::string>& lane_names)
     // AFC names its units in AFC.units; until that arrives the unit is AFC's own.
     slots_.initialize("AFC", lane_names);
     lane_sensors_.clear();
+    // The next lane frame states the new lanes' sensors as they stand, not as rises.
+    lanes_seen_ = false;
 
     AmsUnit unit;
     unit.unit_index = 0;
@@ -6306,15 +6336,17 @@ bool AmsBackendAfc::refresh_lane_motion_locked() {
         const bool known = sensors != lane_sensors_.end();
         int slot = -1;
         const AfcAceUnit* ace = ace_slot_of_locked(entry->backend_name, slot);
-        // A lane motor stages a spool just inserted; an ACE says what it does itself.
-        const bool staging =
-            known && !ace && sensors->second.prep && !sensors->second.load &&
-            sensors->second.status != "Error" && sensors->second.prep_since &&
-            std::chrono::steady_clock::now() - *sensors->second.prep_since < kPrepStagingWindow;
-        const LaneMotion motion =
-            lane_motion_for(afc::lane_drive(known ? sensors->second.status : std::string(), staging,
-                                            ace ? ace->action : std::nullopt, slot),
-                            known && (sensors->second.prep || sensors->second.load));
+        // A lane motor stages a spool just inserted.
+        const auto staging_ends = prep_staging_ends_locked(entry->backend_name);
+        const bool staging = staging_ends && std::chrono::steady_clock::now() < *staging_ends;
+        // AFC leaves a lane Ejecting when its eject stops short (a standalone extruder's, or one
+        // that raised); only a busy AFC is winding it back.
+        std::string status = known ? sensors->second.status : std::string();
+        if (status == "Ejecting" && !ams_action_is_busy(system_info_.action))
+            status.clear();
+        const LaneMotion motion = lane_motion_for(
+            afc::lane_drive(status, staging, ace ? ace->action : std::nullopt, slot),
+            known && (sensors->second.prep || sensors->second.load));
         if (entry->info.motion != motion) {
             entry->info.motion = motion;
             changed = true;
