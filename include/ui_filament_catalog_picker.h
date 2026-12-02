@@ -51,7 +51,8 @@ class FilamentCatalogPickerModal : public Modal {
     void on_hide() override;
 
   private:
-    void handle_select_button();
+    /// A product row tapped: hand it to the caller and close.
+    void commit_pick(const helix::printer::EffectiveFilament& ef);
 
     friend struct FilamentPickerTestAccess;
 

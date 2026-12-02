@@ -22,9 +22,10 @@
          on_show() hides btn_tertiary/div_tertiary for other pickers (e.g. AMS slot
          assignment). hide_tertiary="false" reveals it here by default; the C++ gate narrows
          it to the preset case. -->
-    <modal_button_row primary_text="Select"
-                      primary_callback="catalog_picker_select_cb" secondary_text="Cancel"
-                      secondary_callback="catalog_picker_close_cb" tertiary_text="Reset to defaults"
-                      tertiary_callback="catalog_picker_reset_cb" tertiary_variant="secondary" hide_tertiary="false"/>
+    <!-- A product row tap is the pick, so the only button is Cancel. -->
+    <modal_button_row primary_text="Cancel"
+                      primary_variant="secondary" primary_callback="catalog_picker_close_cb" hide_secondary="true"
+                      tertiary_text="Reset to defaults" tertiary_callback="catalog_picker_reset_cb"
+                      tertiary_variant="secondary" hide_tertiary="false"/>
   </view>
 </component>
