@@ -229,6 +229,36 @@ exec \"\$@\""
     contains "could not take the" "$output"
 }
 
+# The connection can go at any moment after the lock is taken, with a sync or
+# more still to run before the job is asked for. This one lives until the sync's
+# first remote script runs, which is after the lock and before the job.
+@test "a lock connection that dies between the lock and the job reports the failed start" {
+    export MOCK_DIE_AT="$BATS_TEST_TMPDIR/sync-begun"
+    # A tree to sync with nothing in it: this file's git stand-in lists no files.
+    mkdir -p "$BATS_TEST_TMPDIR/tree-x"
+    cp "$BATS_TEST_TMPDIR/bin/git" "$BATS_TEST_TMPDIR/git-of-setup"
+    mock_command_script git 'case "$*" in ls-files*) exit 0 ;; esac; exec "$BATS_TEST_TMPDIR/git-of-setup" "$@"'
+    mock_command_script ssh '
+while [ $# -gt 0 ]; do
+    case "$1" in -o) shift 2 ;; -*) shift ;; *) break ;; esac
+done
+shift
+if [ "$*" = "bash -s" ]; then
+    while IFS= read -r line; do [ "$line" = hold ] && break; done
+    echo LOCKED
+    while [ ! -e "$MOCK_DIE_AT" ]; do sleep 0.01; done
+    exit 0
+fi
+[ "$1 $2" = "bash -se" ] && : > "$MOCK_DIE_AT"
+# The sync reaches rsync as one command line for a shell, as under sshd.
+exec bash -c "$*"'
+    run "$SCRIPT" test "[tag]"
+    [ "$status" -eq 255 ]
+    contains "could not start the job on testhost.invalid" "$output"
+    ! contains "unbound variable" "$output"
+    [ -e "$MOCK_DIE_AT" ]
+}
+
 @test "a run over the load ceiling waits, then starts when the load falls" {
     export HELIX_TEST_MAX_LOAD=72 HELIX_TEST_LOAD_POLL_SECS=1
     export HELIX_TEST_LOADAVG_FILE="$BATS_TEST_TMPDIR/loadavg"

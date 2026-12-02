@@ -817,8 +817,14 @@ SNIPPET
 # link for hours, and the old attempt must not keep this run's tree locked
 # from the new one, nor take it a second time.
 # A host that never answered at all is not retried.
+# lock_in and lock_out are the holder connection's descriptors in this shell, from
+# the lock being taken to the script's end: run_detached's job line and the read
+# of its STARTED go through them.
+lock_in=""
+lock_out=""
+
 take_lock() { # <lock file name> <what it guards> <holder note>
-    local attempt=0 connected=0 down_since="" line rc pid lock_script lock_in lock_out
+    local attempt=0 connected=0 down_since="" line rc pid lock_script
     while :; do
         attempt=$((attempt + 1))
         # Built before the connection exists: its snippets run commands, and bash
@@ -883,13 +889,18 @@ hold
 LOCK
         )
         coproc LOCKER { ssh "${SSH_OPTS[@]}" "$HOST" bash -s 2>&1; }
-        pid=$LOCKER_PID
-        lock_in=${LOCKER[0]} lock_out=${LOCKER[1]}
+        pid=${LOCKER_PID-}
+        lock_in=${LOCKER[0]:-} lock_out=${LOCKER[1]:-}
+        if [ -z "$pid" ] || [ -z "$lock_in" ] || [ -z "$lock_out" ]; then
+            echo "✗ could not take the $2 lock on $HOST: the connection was lost as it opened" >&2
+            return 1
+        fi
         # Bash reaps a coproc, closing its pipes and dropping its array, while a
         # command makes it wait. One that dies as soon as it locks must still be
         # unreaped when its LOCKED is read, so from here to that read nothing but
         # builtins run. A builtin that blocks comes back with it reaped, so the
-        # read goes through a number taken now: closed, it ends the loop like EOF.
+        # read goes through the numbers taken now: closed, they end the loop like
+        # EOF, and nothing reads the array again.
         # SIGPIPE is held off for the write: a connection already gone must not
         # end the runner, and the read reports the lock that could not be taken.
         trap '' PIPE
@@ -939,23 +950,15 @@ client_pings() {
 }
 
 run_detached() {
-    local copy="${TMPDIR:-/tmp}/test-host-follow.$$" got rc status down_since="" phase=follow line lock_in lock_out job
-    # Built before the connection is touched: it runs commands, and bash reaps
-    # the connection while waiting for a command, which closes its pipes.
-    local job
+    local copy="${TMPDIR:-/tmp}/test-host-follow.$$" got rc status down_since="" phase=follow line job
+    # Built before the connection is written to: it runs commands.
     job=$(base64 | tr -d '\n')
-    # bash unsets a coproc's array once it has reaped it, and the connection
-    # holding the lock can drop at any moment after LOCKED.
-    if [ -z "${LOCKER[1]-}" ]; then
-        echo "✗ could not start the job on $HOST: the connection holding the lock is gone" >&2
-        return 255
-    fi
-    lock_out=${LOCKER[1]} lock_in=${LOCKER[0]}
-    # The connection may have left since without bash reaping it, and a write into
-    # its pipe would end this script by SIGPIPE. The write may fail, and may come
-    # back with the connection reaped: the read below says whether the job started.
+    # The connection can drop at any moment after LOCKED. Unreaped, a write into
+    # its pipe would end this script by SIGPIPE; reaped, its descriptors are
+    # closed. SIGPIPE is held off and the write's error left unsaid: the read
+    # below says whether the job started.
     trap '' PIPE
-    printf 'JOB %s\n' "$job" >&"$lock_out" || true
+    { printf 'JOB %s\n' "$job" >&"$lock_out"; } 2>/dev/null || true
     trap - PIPE
     while :; do
         if ! IFS= read -r line 2>/dev/null <&"$lock_in"; then
