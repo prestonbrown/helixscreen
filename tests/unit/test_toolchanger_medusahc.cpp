@@ -1026,6 +1026,11 @@ TEST_CASE("A MedusaHC hints its own head for the AUTO toolhead style", "[ams][to
 
     ToolChangerHelper plain(4);
     CHECK(plain.toolhead_style_hint() == helix::ToolheadStyle::AUTO);
+
+    // Another add-on's machine carries its own head: a Creator 5 under Z-Mod hints nothing.
+    PrinterDiscovery c5;
+    c5.parse_objects(json::array({"zmod_color", "gcode_button extruder_grab1", "extruder"}));
+    CHECK(toolchanger_addon::head_style(c5) == helix::ToolheadStyle::AUTO);
 }
 
 TEST_CASE("A blocked unmount explains itself only when it can", "[ams][toolchanger][labels]") {

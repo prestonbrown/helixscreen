@@ -210,7 +210,7 @@ def draw_nozzle_tip(d, tip):
 def draw_cowl(d, front_plate=True, body=BODY, cap=True, intake=(31.0 * MM, 14.0 * MM), blower=BLOWER):
     """Duct feet, blowers, the front plate round the hotend fan, and the cap; a head that covers the middle skips the plate,
     and one whose cap is shaped otherwise draws its own. body is the printed parts' color, for a head printed in another;
-    intake is the blower intake's centre height and radius, for a cowl that seats its blowers lower; blower their color."""
+    intake is the blower intake's center height and radius, for a cowl that seats its blowers lower; blower their color."""
     _duct(d, -1, body)
     _blower(d, -1, *intake, blower)
     if front_plate:

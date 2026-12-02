@@ -6,8 +6,8 @@ into its middle from the front: a plate round its 3010 fan, with four magnets, a
 perforated fin that carries the filament in at its top. The shared feeder sits on the cowl: a plate with a window
 on the left, the spiral-cut lever on the right with its tension spring and knob, an idler arm across the top, the
 drive gear behind the lever and a round NEMA14 behind them all. Shapes follow a running machine's photos; colors
-follow the project's render. Sizes are in
-millimetres; z counts up from the duct feet's underside, y back from the tool's front.
+follow the project's render. Sizes are in millimeters; z counts up from the duct feet's underside, y back from the
+tool's front.
 """
 import math
 
@@ -144,7 +144,7 @@ def _lever(d):
     y0 = 16.8
     arm = [(10.0, 104.0), (42.0, 104.0), (42.0, 111.0), (10.0, 111.0)]
     d.solid(rounded(_outline(arm), 1.0 * MM), *_ys(18.5, 24.0), ARM, bevel=0.5 * MM)
-    # The spring along x under the lever's right, the red knurled knob on its outer end: the knob turns on the same
+    # The spring along x under the lever's right, the knurled knob on its outer end: the knob turns on the same
     # axis, so it lies flat against the head's side, its face seen from the side and its edge from the front.
     db._cylinder_x(d, 22.0 * MM, (87.0 - FEET) * MM, 2.3 * MM, 23.0 * MM, 30.5 * MM, SPRING, SPRING, n=10)
     db._cylinder_x(d, 22.0 * MM, (87.0 - FEET) * MM, 4.0 * MM, 30.5 * MM, 33.5 * MM, KNOB, kit.shift(KNOB, 20), n=18)
