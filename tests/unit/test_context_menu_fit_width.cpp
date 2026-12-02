@@ -222,6 +222,27 @@ TEST_CASE_METHOD(SwitchMenuFixture,
     CHECK(drawn_name("p0") == "K1");
 }
 
+TEST_CASE_METHOD(SwitchMenuFixture,
+                 "Printer switch menu: the active printer's check leaves its name in the column",
+                 "[context_menu][printer_switch]") {
+    set_printers({"Voron", "K1"});
+    lv_obj_set_pos(badge_, 10, 400);
+    show();
+    lv_obj_t* list = lv_obj_find_by_name(test_screen(), "printer_list");
+    REQUIRE(list != nullptr);
+    auto name_x = [&](const char* id) {
+        lv_obj_t* row = lv_obj_find_by_name(list, id);
+        REQUIRE(row != nullptr);
+        lv_obj_t* label = lv_obj_find_by_name(row, "printer_name");
+        REQUIRE(label != nullptr);
+        lv_area_t a;
+        lv_obj_get_coords(label, &a);
+        return a.x1;
+    };
+    // p0 is active and shows the check; p1 shows none.
+    CHECK(name_x("p0") == name_x("p1"));
+}
+
 TEST_CASE_METHOD(SwitchMenuFixture, "Printer switch menu: the card widens to show a long name",
                  "[context_menu][fit][printer_switch]") {
     const std::string name = "Voron 2.4 350 (Enclosure Build)";
