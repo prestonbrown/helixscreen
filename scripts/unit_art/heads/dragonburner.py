@@ -78,13 +78,13 @@ def _voron_mark(d, cx, cz, size, y, color):
         d.face(pts, y, color)
 
 
-def _duct(d, s):
+def _duct(d, s, body=BODY):
     """One duct foot: a quarter round on the outside, running the full depth under its blower."""
     r, cx, cz = 10.0 * MM, 17.5 * MM, 10.0 * MM
     arc = [(cx + r * math.cos(-math.pi / 2 * i / 8), cz + r * math.sin(-math.pi / 2 * i / 8)) for i in range(9)]
     foot = [(14.6 * MM, DUCT_TOP), (HALF_WIDTH, DUCT_TOP)] + arc + [(15.7 * MM, 0.0), (14.4 * MM, 4.0 * MM)]
     foot = [(s * x, z) for x, z in foot]
-    d.solid(foot, 0.0, DUCT_DEPTH, BODY, bevel=1.0 * MM)
+    d.solid(foot, 0.0, DUCT_DEPTH, body, bevel=1.0 * MM)
 
 
 def _blower(d, s):
@@ -124,14 +124,14 @@ CAP_FRONT_TO_EDGE = [
 ]
 
 
-def _cap(d):
+def _cap(d, body=BODY):
     """The cap over the blowers: a flat front, chamfered back along its top and sides, then straight to its back."""
     pairs = CAP_FRONT_TO_EDGE + [((-f[0], f[1]), (-e[0], e[1])) for f, e in reversed(CAP_FRONT_TO_EDGE) if f[0] != 0]
-    d.solid([e for _, e in pairs], CHAMFER, CAP_DEPTH, BODY)
+    d.solid([e for _, e in pairs], CHAMFER, CAP_DEPTH, body)
     for (f0, e0), (f1, e1) in zip(pairs, pairs[1:] + pairs[:1]):
         if f0 != e0 or f1 != e1:
-            d.facet([(f0[0], 0.0, f0[1]), (f1[0], 0.0, f1[1]), (e1[0], CHAMFER, e1[1]), (e0[0], CHAMFER, e0[1])], BODY)
-    d.face([f for f, _ in pairs], 0.0, BODY)
+            d.facet([(f0[0], 0.0, f0[1]), (f1[0], 0.0, f1[1]), (e1[0], CHAMFER, e1[1]), (e0[0], CHAMFER, e0[1])], body)
+    d.face([f for f, _ in pairs], 0.0, body)
     for x in (-12.3 * MM, 12.3 * MM):
         d.disc(x, 54.5 * MM, 2.2 * MM, -0.001, SCREW, sides=14)
         if d.detail:
@@ -207,15 +207,16 @@ def draw_nozzle_tip(d, tip):
     d.nozzle(tip[0], tip[1], 0.0, r_top=2.6 * MM, r_tip=0.8 * MM, z_tip=tip[2])
 
 
-def draw_cowl(d, front_plate=True):
-    """Duct feet, blowers, the front plate round the hotend fan, and the cap; a head that covers the middle skips the plate."""
-    _duct(d, -1)
+def draw_cowl(d, front_plate=True, body=BODY):
+    """Duct feet, blowers, the front plate round the hotend fan, and the cap; a head that covers the middle skips the plate.
+    body is the printed parts' color, for a head whose cowl is printed in another."""
+    _duct(d, -1, body)
     _blower(d, -1)
     if front_plate:
         _front_plate(d)
-    _duct(d, 1)
+    _duct(d, 1, body)
     _blower(d, 1)
-    _cap(d)
+    _cap(d, body)
 
 
 def draw_art(scene, tier):

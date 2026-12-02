@@ -30,7 +30,7 @@ from unit_art.units import (  # noqa: E402
     emu,
     htlf,
     kms,
-    medusahc_dock,
+    medusahc_head,
     mmx,
     night_owl,
     qidi_box,
@@ -66,7 +66,7 @@ UNITS = [
     yammu.LOWER,
     rail.ERCF,
     rail.TRADRACK,
-    medusahc_dock.UNIT,
+    medusahc_head.UNIT,
 ]
 HEADS = [
     stealthburner.HEAD,
@@ -125,8 +125,13 @@ def rsvg_render(svg_text, width, png_path):
 
 
 def art_dirs(unit, out_dir):
-    """Each set of baked layers a unit has, with its lane count."""
+    """Each set of baked layers a unit has, with its lane count. A mounted head bakes one set
+    with no lane layers, which serves every lane count."""
     root = Path(out_dir) / unit.id
+    if unit.mounted_head:
+        if unit.lane_variants:
+            raise ValueError(f"{unit.id}: a mounted head is one drawing for every lane count; drop lane_variants")
+        return [(root, 0)]
     if unit.lane_variants:
         return [(root / str(lanes), lanes) for lanes in unit.lane_variants]
     return [(root, unit.lanes)]
@@ -498,7 +503,7 @@ def generate_shell_table(units):
         check_tray_regions(unit, parts, bases)
         tagged = kit.tray_region(t)
         # The row's optional tail, in UnitShell's field order, each with its default.
-        tail = [("nullptr, 0", "nullptr, 0"), ("nullptr, 0", "nullptr, 0"), (f"0x{t.lid_color:06x}", "0x000000"), (f"{t.spool_lift_px:.1f}f", "0.0f"), ("true" if t.plain_tray else "false", "false"), (f"0x{regions:02x}", "0x00"), (region_defaults(bases), "{}"), (str(region_index(tagged("body"))), "-1"), (str(region_index(tagged("corner"))), "-1")]
+        tail = [("nullptr, 0", "nullptr, 0"), ("nullptr, 0", "nullptr, 0"), (f"0x{t.lid_color:06x}", "0x000000"), (f"{t.spool_lift_px:.1f}f", "0.0f"), ("true" if t.plain_tray else "false", "false"), (f"0x{regions:02x}", "0x00"), (region_defaults(bases), "{}"), (str(region_index(tagged("body"))), "-1"), (str(region_index(tagged("corner"))), "-1"), ("true" if unit.mounted_head else "false", "false")]
         if unit.carriage_step is not None:
             carriage = carriage_rows(unit)
             out.append(f"constexpr CarriageTrack k_{unit.id}_carriage[] = {{{', '.join(carriage)}}};")

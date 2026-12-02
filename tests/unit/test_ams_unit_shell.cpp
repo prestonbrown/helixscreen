@@ -146,14 +146,17 @@ TEST_CASE("unit shell: a MedusaHC tool changer draws as its dock", "[ams][unit-a
     // Plain klipper-toolchanger reports no model and keeps the generic tray.
     CHECK(unit_shell_for(info, 0) == nullptr);
     info.units[0].model = "MedusaHC";
-    for (int tools : {2, 4, 6}) {
+    // Its drawing is the one head on the carriage, so every tool count shows it.
+    for (int tools : {1, 2, 4, 6, 9}) {
         CAPTURE(tools);
         info.units[0].slot_count = tools;
         const UnitShell* shell = unit_shell_for(info, 0);
         REQUIRE(shell != nullptr);
         CHECK(std::string(shell->id) == "medusahc");
+        CHECK(shell->mounted_head);
         CHECK(unit_shell_has_art_for(*shell, tools));
     }
+    CHECK_FALSE(unit_shell_has_art_for(*helix::ui::tray::unit_shell_by_id("medusahc"), 0));
 }
 
 TEST_CASE("unit shell: every unit names where its lanes merge", "[ams][unit-art]") {

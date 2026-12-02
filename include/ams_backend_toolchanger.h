@@ -172,6 +172,7 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
                           : mounts_to_feed_  ? kTraitsMountFeed
                                              : kTraits;
         t.tool_number_style = tool_number_style_;
+        t.toolhead_style_hint = head_style_;
         return t;
     }
 
@@ -768,6 +769,9 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     /// toolchanger_addon::tool_number_style() of the discovered printer. Set
     /// by set_discovery() before start(), read-only after.
     helix::ui::ToolNumberStyle tool_number_style_ = helix::ui::ToolNumberStyle::Physical;
+    /// toolchanger_addon::head_style() of the discovered printer: the head an add-on such as
+    /// MedusaHC carries. Set by set_discovery() before start(), read-only after.
+    helix::ToolheadStyle head_style_ = helix::ToolheadStyle::AUTO;
     /// The add-on driving this machine (toolchanger_addon::machine_name()), reported as the
     /// unit's model; empty for plain klipper-toolchanger.
     std::string unit_model_;

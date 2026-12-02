@@ -13,7 +13,9 @@ from ..head import Drawing, HeadDef, rounded
 from . import dragonburner as db
 
 MM = db.MM
-TOOL, FEEDER_FRONT, FEEDER_BACK, COVER, SERVO, MOTOR, METAL = "#8f9095", "#3c3d42", "#2f3034", "#6a6b70", "#1a1b1e", "#3a3b40", "#b9bbc0"
+TOOL, FEEDER_FRONT, FEEDER_BACK, COVER, SERVO, MOTOR, METAL = "#8f9095", "#9a9ca1", "#85878c", "#6a6b70", "#1a1b1e", "#3a3b40", "#b9bbc0"
+# The cowl, ducts and carriage are printed navy in the project's renders; the feeder light grey.
+COWL = "#2a3577"
 # The STEP's z of the duct feet's underside; every height below is quoted from the STEP and moved by it.
 FEET = 1.1
 # The cowl sits this far behind the tool's front plate.
@@ -69,7 +71,7 @@ def _slab_x(d, profile, x0, x1, color):
 
 def _cowl_top(d):
     """The cowl runs its full depth above the blowers, behind the cap."""
-    d.solid(_outline([(-db.HALF_WIDTH / MM, 45.1), (db.HALF_WIDTH / MM, 45.1), (db.HALF_WIDTH / MM, 68.5), (-db.HALF_WIDTH / MM, 68.5)]), *_ys(19.2, 43.4), db.BODY)
+    d.solid(_outline([(-db.HALF_WIDTH / MM, 45.1), (db.HALF_WIDTH / MM, 45.1), (db.HALF_WIDTH / MM, 68.5), (-db.HALF_WIDTH / MM, 68.5)]), *_ys(19.2, 43.4), COWL)
 
 
 def _feeder(d):
@@ -130,7 +132,7 @@ def draw_art(scene, tier):
     d = Drawing(scene, tier)
     db.draw_nozzle_tip(d, TIP)
     _cowl_top(d)
-    db.draw_cowl(_Behind(scene, tier, COWL_BACK * MM, 0.0), front_plate=False)
+    db.draw_cowl(_Behind(scene, tier, COWL_BACK * MM, 0.0), front_plate=False, body=COWL)
     _feeder(d)
     _tool(d)
 

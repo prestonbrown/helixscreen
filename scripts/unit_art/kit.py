@@ -344,6 +344,9 @@ class UnitDef:
     # A rail's head-on drawing for the path screen: draw(scene, gates, tier) -> rail_face.FaceAnchors,
     # the carriage in its own layer at gate 0. Baked per lane variant under face/.
     face_art: Optional[Callable] = None
+    # Draws only the head on the carriage, which stands for every lane: no lane has a part of
+    # its own to tint, and it holds no spools.
+    mounted_head: bool = False
 
 
 @dataclass

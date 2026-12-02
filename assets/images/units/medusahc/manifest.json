@@ -1,0 +1,18 @@
+{
+  "id": "medusahc",
+  "lanes": 0,
+  "tiers": {
+    "full": {
+      "width": 320,
+      "back": "full_back.png",
+      "front": "full_front.png",
+      "lanes": []
+    },
+    "thumb": {
+      "width": 40,
+      "back": "thumb_back.png",
+      "front": "thumb_front.png",
+      "lanes": []
+    }
+  }
+}

@@ -1031,6 +1031,15 @@ TEST_CASE("A MedusaHC names itself as its unit's model", "[ams][toolchanger][uni
     CHECK(plain.get_system_info().units[0].model.empty());
 }
 
+TEST_CASE("A MedusaHC hints its own head for the AUTO toolhead style", "[ams][toolchanger]") {
+    ToolChangerHelper tc(4);
+    tc.set_discovery(medusahc_discovery());
+    CHECK(tc.toolhead_style_hint() == helix::ToolheadStyle::MEDUSAHC);
+
+    ToolChangerHelper plain(4);
+    CHECK(plain.toolhead_style_hint() == helix::ToolheadStyle::AUTO);
+}
+
 TEST_CASE("A blocked unmount explains itself only when it can", "[ams][toolchanger][labels]") {
     ToolChangerHelper tc(4);
     tc.set_tool_sensor(toolchanger_addon::resolve_tool_sensor(medusahc_discovery()));

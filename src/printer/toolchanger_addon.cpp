@@ -132,7 +132,10 @@ struct Provider {
     const char* resume_command;
     /// [toolchanger] is the firmware's own view over its changer, not
     /// klipper-toolchanger, so INITIALIZE_TOOLCHANGER does not exist.
-    bool toolchanger_is_a_view;
+    bool toolchanger_is_a_view; /// The head the machine carries, for a printer that names no
+                                /// toolhead style of its own;
+    /// AUTO when the add-on says nothing about the head.
+    ToolheadStyle head_style;
 };
 
 // --- MedusaHC ---------------------------------------------------------------
@@ -306,17 +309,17 @@ const std::vector<Provider>& providers() {
         {"MedusaHC", medusa_detect, medusa_status_objects, medusa_open_gcode, medusa_close_gcode,
          "T", medusa_unselect_gcode, /*owns_swap=*/true, nullptr, nullptr,
          /*feeds_through_mount=*/true, kMedusaResumeMinNozzleC, medusa_clean_gcode,
-         kMedusaResumeCommand, /*toolchanger_is_a_view=*/false},
+         kMedusaResumeCommand, /*toolchanger_is_a_view=*/false, ToolheadStyle::MEDUSAHC},
         {kZmodC5ProviderName, zmod_c5_detect, zmod_c5_status_objects, nullptr, nullptr,
          "_T_IN T=", zmod_c5_unselect_gcode, /*owns_swap=*/true, zmod_c5_material_write,
          zmod_c5_feed_gcode, /*feeds_through_mount=*/false, /*resume_min_nozzle_c=*/0, nullptr,
-         /*resume_command=*/nullptr, /*toolchanger_is_a_view=*/false},
+         /*resume_command=*/nullptr, /*toolchanger_is_a_view=*/false, ToolheadStyle::AUTO},
         {"Reforge", reforge_detect, /*status_objects=*/nullptr, nullptr, nullptr,
          // HEAD_LABEL_OK: the add-on's own select command for a toolchanger whose tools are its
          // heads
          "SELECT_TOOL T=", reforge_unselect_gcode, /*owns_swap=*/true, nullptr, nullptr,
          /*feeds_through_mount=*/false, /*resume_min_nozzle_c=*/0, nullptr,
-         /*resume_command=*/nullptr, /*toolchanger_is_a_view=*/true},
+         /*resume_command=*/nullptr, /*toolchanger_is_a_view=*/true, ToolheadStyle::AUTO},
     };
     return table;
 }
@@ -918,6 +921,11 @@ ToolFeed resolve_tool_feed(const PrinterDiscovery& hw) {
     feed.present = std::any_of(feed.head_gcode.begin(), feed.head_gcode.end(),
                                [](const std::string& g) { return !g.empty(); });
     return feed;
+}
+
+ToolheadStyle head_style(const PrinterDiscovery& hw) {
+    const Provider* p = match(hw);
+    return p ? p->head_style : ToolheadStyle::AUTO;
 }
 
 bool feeds_through_mount(const PrinterDiscovery& hw) {
