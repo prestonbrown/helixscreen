@@ -516,3 +516,15 @@ TEST_CASE("head picker: a head several lanes feed lists each lane to load",
     CHECK(rows[3].slot == 6);
     CHECK_FALSE(rows[3].lane_choice);
 }
+
+TEST_CASE("head picker: a head whose source is empty is no Load target",
+          "[filament][actions][picker]") {
+    HeadState empty_source = ready_head(4);
+    empty_source.source_present = false;
+    const auto rows =
+        decide_head_picker_rows(view_of({empty_source, ready_head(5)}), HeadPickOp::Load);
+    REQUIRE(rows.size() == 2);
+    CHECK_FALSE(rows[0].enabled);
+    CHECK_FALSE(rows[0].reason.empty());
+    CHECK(rows[1].enabled);
+}

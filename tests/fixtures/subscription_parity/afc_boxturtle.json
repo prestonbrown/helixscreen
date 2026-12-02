@@ -71,6 +71,7 @@
     "on_shuttle",
     "status",
     "tool_end_status",
+    "tool_start",
     "tool_start_status"
   ],
   "AFC_hub Turtle_1": [

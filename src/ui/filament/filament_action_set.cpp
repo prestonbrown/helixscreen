@@ -228,6 +228,9 @@ std::vector<HeadPickRow> decide_head_picker_rows(const FilamentHeadView& view, H
                 row.reason = lv_tr("Loaded");
             } else if (!state.source_slot) {
                 row.reason = no_source_reason(state.source_gap);
+            } else if (!loads_by_hand(state.ops) && !state.source_present.value_or(true)) {
+                // A hand load needs no lane sensor to see the filament first.
+                row.reason = lv_tr("Empty");
             } else {
                 row.enabled = true;
             }

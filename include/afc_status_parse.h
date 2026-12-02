@@ -263,6 +263,8 @@ void apply_buffer_delta(BufferHealth& health, const BufferDelta& delta);
 /// One AFC_extruder object.
 struct ExtruderObjectDelta {
     std::optional<bool> tool_start;
+    /// AFC_extruder.tool_start: the sensor's pin, null where none is fitted.
+    Clearable<std::string> tool_start_pin;
     std::optional<bool> tool_end;
     std::optional<bool> on_shuttle;
     Clearable<std::string> lane_loaded;

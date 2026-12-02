@@ -253,6 +253,32 @@ TEST_CASE("AFC heads follow Klipper extruder order, not AFC's list or section na
     CHECK(helper.head_for_slot(2) == 1); // e2 drives extruder1
 }
 
+// The usual order on a real printer: AFC's frame names the extruders before the
+// configfile query says which Klipper extruder each section drives.
+TEST_CASE("AFC heads reorder when configfile names the extruders after the frame",
+          "[ams][afc][multi_extruder][heads]") {
+    AmsBackendAfcTestHelper helper;
+    helper.initialize_test_lanes(3);
+    helper.feed_afc_state({{"extruders", {"e1", "e0", "e2"}}});
+    helper.feed_afc_stepper("lane1", {{"extruder", "e0"}});
+    helper.feed_afc_stepper("lane2", {{"extruder", "e1"}});
+    helper.feed_afc_stepper("lane3", {{"extruder", "e2"}});
+    AfcTestAccess::apply_configfile_topology(
+        helper, AmsBackendAfc::parse_configfile_topology(
+                    {{"result",
+                      {{"status",
+                        {{"configfile",
+                          {{"settings",
+                            {{"afc_extruder e0", {{"extruder_name", "extruder2"}}},
+                             {"afc_extruder e1", {{"extruder_name", "extruder"}}},
+                             {"afc_extruder e2", {{"extruder_name", "extruder1"}}}}}}}}}}}}));
+
+    REQUIRE(helper.filament_head_count() == 3);
+    CHECK(helper.head_for_slot(0) == 2);
+    CHECK(helper.head_for_slot(1) == 0);
+    CHECK(helper.head_for_slot(2) == 1);
+}
+
 namespace {
 /// Two heads: extruder fed from a hub by lane1 and lane2, lane2 seated in it;
 /// extruder1 fed directly by lane3 alone.
@@ -303,4 +329,27 @@ TEST_CASE("AFC head fed by several lanes with none seated names no lane",
     CHECK(view.heads[0].lane_options[1].slot == 1);
     CHECK_FALSE(view.heads[0].unload_slot.has_value());
     CHECK(view.heads[1].source_slot == 2);
+}
+
+// A head nothing is seated in has nothing to unload where its toolhead sensor,
+// reported fitted by AFC itself, reads clear, or where its only lane is empty.
+TEST_CASE("AFC head with nothing seated is no Unload target", "[ams][afc][multi_extruder][heads]") {
+    AmsBackendAfcTestHelper helper;
+    stage_two_heads(helper);
+
+    SECTION("its sensor, fitted per AFC_extruder.tool_start, reads clear") {
+        helper.feed_afc_extruder("extruder1",
+                                 {{"tool_start", "sht36:PA1"}, {"tool_start_status", false}});
+        CHECK(helper.head_has_filament(1) == std::optional<bool>(false));
+    }
+    SECTION("its only lane is empty, whatever the sensor reads") {
+        helper.feed_afc_stepper("lane3", {{"prep", false}, {"load", false}});
+        helper.feed_afc_extruder("extruder1", {{"tool_start_status", true}});
+        CHECK(helper.head_has_filament(1) == std::optional<bool>(false));
+    }
+    const auto view = helix::ui::read_filament_head_view(&helper, get_printer_state());
+    const auto unload = helix::ui::decide_head_picker_rows(view, helix::ui::HeadPickOp::Unload);
+    REQUIRE(unload.size() == 2);
+    CHECK(unload[0].enabled); // lane2 seated in extruder
+    CHECK_FALSE(unload[1].enabled);
 }

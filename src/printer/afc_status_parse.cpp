@@ -596,6 +596,7 @@ ExtruderObjectDelta parse_extruder_object(const nlohmann::json& data) {
     ExtruderObjectDelta d;
     d.tool_start = ams::read_field<bool>(data, "tool_start_status");
     d.tool_end = ams::read_field<bool>(data, "tool_end_status");
+    d.tool_start_pin = read_clearable<std::string>(data, "tool_start");
     // Absent on older AFC, which is not the same as reported false.
     d.on_shuttle = ams::read_field<bool>(data, "on_shuttle");
     // null is set_unloaded() saying nothing is seated here.

@@ -133,6 +133,9 @@ struct AfcExtruderSensors {
     /// Whether AFC ever reported on_shuttle for this extruder. Older AFC omits
     /// it entirely, and "absent" must not be read as "not mounted".
     bool has_on_shuttle = false;
+    /// Whether a tool_start sensor is fitted, from AFC_extruder.tool_start (its
+    /// pin; null when none). Unset until AFC reports it.
+    std::optional<bool> sensor_fitted;
 };
 
 /**
@@ -1298,6 +1301,12 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     void refresh_heads_unlocked();
     /// The head @p slot's lane feeds; 0 on a one-head machine. Caller holds mutex_.
     [[nodiscard]] std::optional<int> head_of_slot_unlocked(int slot) const;
+    /// The head @p lane feeds, by its extruder; 0 on a one-head machine. Caller holds mutex_.
+    [[nodiscard]] std::optional<int> head_of_lane_unlocked(const SlotInfo* lane) const;
+    /// The one lane in @p info feeding @p head, or nullopt for none or several.
+    /// Caller holds mutex_.
+    [[nodiscard]] std::optional<int> only_lane_of_head_unlocked(int head,
+                                                                const AmsSystemInfo& info) const;
 
     /**
      * @brief A hub sensor reads filament that no loaded lane accounts for

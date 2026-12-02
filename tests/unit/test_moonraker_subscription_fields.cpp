@@ -481,7 +481,7 @@ TEST_CASE("Subscription: AFC field lists are exactly the parsers' inputs",
                        "multiplier_low", "rotation_distance", "set_point", "smoothed_fps"}));
     CHECK(subs["AFC_extruder extruder"] ==
           json::array({"extruder_name", "is_standalone", "lane_loaded", "next_pickup", "on_shuttle",
-                       "status", "tool_end_status", "tool_start_status"}));
+                       "status", "tool_end_status", "tool_start", "tool_start_status"}));
     // A unit object also carries an ACE's dryer and climate and a CFS unit's lane tags.
     CHECK(subs["AFC_BoxTurtle turtle1"] ==
           json::array({"lanes", "extruders", "hubs", "buffers", "cfs", "ace_dryer",
