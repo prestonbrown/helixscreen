@@ -64,6 +64,17 @@ idf_build_set_property(HELIX_IS_RELEASE_BUILD ${HELIX_IS_RELEASE_BUILD})
 project(helixscreen_esp32)
 # What the packaging step checks: 1 for a release build, 0 otherwise.
 file(WRITE ${CMAKE_BINARY_DIR}/helix_release_build "${HELIX_IS_RELEASE_BUILD}\n")
+# A release build carries none of the bench switches: sdkconfig.local is git-ignored, so a clean
+# tree can still hold a test key that a release would then trust, an asset check turned off, or a
+# mirror other than the release's.
+if(HELIX_IS_RELEASE_BUILD)
+    if(NOT CONFIG_HELIX_ASSET_CHECK OR NOT "${CONFIG_HELIX_OTA_TEST_PUBKEY}" STREQUAL ""
+       OR NOT "${CONFIG_HELIX_OTA_MIRROR_URL}" STREQUAL "http://dl.helixscreen.org")
+        message(FATAL_ERROR "A release build must keep CONFIG_HELIX_ASSET_CHECK on, "
+                            "CONFIG_HELIX_OTA_TEST_PUBKEY empty and CONFIG_HELIX_OTA_MIRROR_URL at "
+                            "its default; remove the override (sdkconfig.local?).")
+    endif()
+endif()
 
 # The ELF's SHA256 beside the image. A crash prints the first nine hex digits of the
 # flashed ELF's hash ("ELF file SHA256:"), and symbolizing is only exact against that

@@ -184,7 +184,10 @@ fetches or erases anything: it shows "Assets don't match this build: reflash sto
 `ui_xml/` or asset edit, re-run stage and pack, run `idf.py build` (which records the new hash) and write both with
 `flash_args`. An asset-only reflash (`idf.py -p /dev/ttyUSB0 storage-flash`) leaves the old app's hash in place
 and shows that message, unless `sdkconfig.local` sets `CONFIG_HELIX_ASSET_CHECK=n`. A bench test of the recovery
-fetch builds with `HELIX_RELEASE_TAG=v<VERSION.txt>` in the environment from a clean tree.
+fetch builds with `HELIX_RELEASE_TAG=v<VERSION.txt>` in the environment from a clean tree. A release build's
+configure fails when `CONFIG_HELIX_ASSET_CHECK` is off, `CONFIG_HELIX_OTA_TEST_PUBKEY` is set or
+`CONFIG_HELIX_OTA_MIRROR_URL` is not the default, and packaging refuses a storage image whose hash is not the one the
+app was built with.
 
 Without a dev setup, the same images install from a browser through the helixscreen.org/flash web flasher, or from
 a release zip with esptool; [`../user/guide/install-esp32.md`](../user/guide/install-esp32.md) has both.

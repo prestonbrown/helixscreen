@@ -22,6 +22,9 @@ setup() {
     echo app > "$BUILD/app.bin"
     echo ota-app > "$BUILD/helixscreen_esp32.bin"
     echo ota-storage > "$BUILD/storage_frogfs.bin"
+    mkdir -p "$BUILD/asset_image_id"
+    printf '#pragma once\n#define HELIX_ASSET_SHA256 "%s"\n#define HELIX_ASSET_SIZE 12u\n' \
+        "$(sha256sum "$BUILD/storage_frogfs.bin" | cut -d' ' -f1)" > "$BUILD/asset_image_id/asset_image_id.h"
     echo table > "$BUILD/partition_table/partition-table.bin"
     echo '{"format": 1, "tokens": {"0": "boot {}"}}' > "$BUILD/helixscreen_esp32.logtok.json"
     printf 'nvs,      data, nvs,     0x9000,   0x6000,\ncfg,      data, spiffs,  0x1000,   0x20000,\n' \
@@ -82,6 +85,14 @@ EOF
     echo 1 > "$BUILD/helix_release_build"
     PYTHON="$FAKE_PY" FAKE_FACTORY_BYTES=4096 run bash "$SCRIPT" "$tag" "$BUILD" "$OUT"
     [ "$status" -eq 0 ] || fail "$output"
+}
+
+@test "a storage image other than the one the app was built with is refused" {
+    echo repacked-storage > "$BUILD/storage_frogfs.bin"
+    PYTHON="$FAKE_PY" FAKE_FACTORY_BYTES=4096 run bash "$SCRIPT" v1.2.3 "$BUILD" "$OUT"
+    [ "$status" -ne 0 ] || fail "packaged assets the app does not match: $output"
+    [[ "$output" == *"not the asset image the app was built with"* ]] || fail "$output"
+    [ ! -e "$OUT/helixscreen-esp32-ktouch-storage-v1.2.3.bin" ] || fail "storage image published anyway"
 }
 
 @test "a build without its token database is refused" {
