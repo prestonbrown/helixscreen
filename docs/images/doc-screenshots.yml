@@ -468,6 +468,8 @@ images:
       HELIX_MOCK_AMS: "multiace"
       HELIX_MOCK_MULTIACE_UNITS: "2"
       HELIX_MOCK_MULTIACE_KINDS: "v1,v2"
+      HELIX_MOCK_MULTIACE_MODE: "head"
+      HELIX_MOCK_MULTIACE_FEEDER_HEADS: "3,4"
     steps:
       - demo ams
       - wait_idle
