@@ -412,8 +412,8 @@ namespace {
 class ToolsUnitBackend : public AmsBackendMock {
   public:
     explicit ToolsUnitBackend(PathTopology topology = PathTopology::PARALLEL, int lanes = 0)
-        : AmsBackendMock(4), topology_(topology), lanes_(lanes) {
-        set_multi_unit_mode(true);
+        : AmsBackendMock(6), topology_(topology), lanes_(lanes) {
+        set_unit_layout({4, 2});
     }
     [[nodiscard]] AmsSystemInfo get_system_info() const override {
         AmsSystemInfo info = AmsBackendMock::get_system_info();
