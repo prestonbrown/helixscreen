@@ -131,13 +131,25 @@ enum class ApplyResult {
 
 using ProgressFn = std::function<void(std::uint64_t done, std::uint64_t total)>;
 
+struct ApplyOptions {
+    /// Polled between reads when given.
+    const std::atomic<bool>* cancel = nullptr;
+    /// Refuse a response that declares no length (a chunked one), as well as a wrong one.
+    bool require_declared_length = false;
+    /// Set to whether the slot's begin() was called, which may already have erased what the
+    /// slot held: the recovery's flash-wear limits count only those attempts.
+    bool* began = nullptr;
+};
+
 /// Streams @p image from @p url through @p buf into @p slot, hashing as it goes, and activates
 /// the slot only when the whole image arrived at its declared size and hashed to its sha256.
-/// Every other outcome aborts a begun write, so a refused image never becomes bootable.
-/// @p cancel, when given, is polled between reads.
+/// The slot is begun (for a data partition, erased) only after the response opened with the
+/// right declared length and its first bytes arrived, so a server that answers and then sends
+/// nothing costs the slot nothing. Every outcome past begin() other than Activated aborts the
+/// write, so a refused image never becomes bootable.
 ApplyResult apply_image(const ImageEntry& image, const std::string& url, ImageSource& source,
                         SlotWriter& slot, std::uint8_t* buf, std::size_t buf_len,
-                        const ProgressFn& progress, const std::atomic<bool>* cancel,
+                        const ProgressFn& progress, const ApplyOptions& options,
                         std::string& error);
 
 /// A data partition, written the way flash is: a range is erased before it is written.
@@ -184,13 +196,28 @@ inline constexpr int kPendingImageAssetAttempts = 3;
 inline constexpr int kAssetHashFailureLimit = 3;
 
 /// The failed asset fetches so far.
+/// How many asset fetches that got as far as erasing the partition a confirmed release build
+/// makes before it stops. A link that keeps dropping mid-download erases the whole image each
+/// time; a daily budget would need the wall clock the recovery screen does not have, so this cap
+/// is on the total, kept across restarts.
+inline constexpr int kAssetEraseLimit = 8;
+
+/// The failed asset fetches for one asset image so far, kept across restarts.
 struct RecoveryHistory {
     int failures = 0;      ///< every failed attempt, the network's included
     int hash_failures = 0; ///< complete downloads that did not hash to the built-in sha256
+    int erases = 0;        ///< attempts that began writing, and so erased, the partition
 };
 
-/// Counts the failed attempt that ended in @p result.
-void note_recovery_failure(RecoveryHistory& history, ApplyResult result);
+/// Counts the failed attempt that ended in @p result, which began writing when @p began.
+void note_recovery_failure(RecoveryHistory& history, ApplyResult result, bool began);
+
+/// @p history as a short text record for @p image_sha256's asset image.
+std::string encode_recovery_history(const RecoveryHistory& history, std::string_view image_sha256);
+
+/// The history @p record keeps for @p image_sha256, or a fresh one when the record is for
+/// another image (a new app) or does not parse.
+RecoveryHistory decode_recovery_history(std::string_view record, std::string_view image_sha256);
 
 enum class RecoveryAction {
     Fetch,          ///< fetch the asset image after retry_after_ms
@@ -210,7 +237,8 @@ struct RecoveryStep {
 /// asks for a USB reflash. A release build fetches at once, then backs off from 10 s to 5 min.
 /// A pending one rolls back after kPendingImageAssetAttempts failures of any kind; a confirmed
 /// one, with no slot to go back to, asks for a USB reflash after kAssetHashFailureLimit
-/// downloads that hashed wrong and otherwise keeps retrying.
+/// downloads that hashed wrong or kAssetEraseLimit attempts that erased the partition, and
+/// otherwise keeps retrying.
 RecoveryStep next_recovery_step(bool release_build, bool image_pending_verify,
                                 const RecoveryHistory& history);
 

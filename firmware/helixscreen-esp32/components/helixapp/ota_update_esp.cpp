@@ -238,8 +238,7 @@ void run_update(const char* channel) {
     {
         helix::esp::EspHttpSource source;
         EspOtaSlot slot(next);
-        result =
-            apply_image(rel.app, url, source, slot, buf, kChunkBytes, progress, nullptr, error);
+        result = apply_image(rel.app, url, source, slot, buf, kChunkBytes, progress, {}, error);
     }
     heap_caps_free(buf);
     spdlog::info("[OTA] worker stack high-water mark: {} bytes free",

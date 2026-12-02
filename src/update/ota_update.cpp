@@ -7,6 +7,7 @@
 #include "version.h"
 
 #include <algorithm>
+#include <charconv>
 #include <string>
 
 #include "hv/json.hpp"
@@ -144,61 +145,72 @@ std::string mirror_image_url(std::string_view mirror_base, const Release& releas
 
 ApplyResult apply_image(const ImageEntry& image, const std::string& url, ImageSource& source,
                         SlotWriter& slot, std::uint8_t* buf, std::size_t buf_len,
-                        const ProgressFn& progress, const std::atomic<bool>* cancel,
+                        const ProgressFn& progress, const ApplyOptions& options,
                         std::string& error) {
+    if (options.began)
+        *options.began = false;
     std::int64_t content_length = -1;
     if (!source.open(url, content_length, error))
         return ApplyResult::OpenFailed;
+    if (content_length < 0 && options.require_declared_length) {
+        error = "the server declares no length";
+        return ApplyResult::LengthMismatch;
+    }
     if (content_length >= 0 && static_cast<std::uint64_t>(content_length) != image.size) {
         error = "the server declares " + std::to_string(content_length) + " bytes, the manifest " +
                 std::to_string(image.size);
         return ApplyResult::LengthMismatch;
     }
-    if (!slot.begin(image.size, error))
-        return ApplyResult::BeginFailed;
 
     Sha256Hasher hasher;
     std::uint64_t done = 0;
-    while (true) {
-        if (cancel && cancel->load()) {
+    bool began = false;
+    // Ends a begun write; one not yet begun has nothing to give up.
+    const auto fail = [&](ApplyResult result) {
+        if (began)
             slot.abort();
+        return result;
+    };
+    while (true) {
+        if (options.cancel && options.cancel->load()) {
             error = "cancelled";
-            return ApplyResult::Cancelled;
+            return fail(ApplyResult::Cancelled);
         }
         const int n = source.read(buf, buf_len);
         if (n < 0) {
-            slot.abort();
             error = "the download failed after " + std::to_string(done) + " bytes";
-            return ApplyResult::ReadFailed;
+            return fail(ApplyResult::ReadFailed);
         }
         if (n == 0)
             break;
         if (done + static_cast<std::uint64_t>(n) > image.size) {
-            slot.abort();
             error =
                 "the download runs past the manifest's " + std::to_string(image.size) + " bytes";
-            return ApplyResult::TooLong;
+            return fail(ApplyResult::TooLong);
+        }
+        if (!began) {
+            began = true;
+            if (options.began)
+                *options.began = true;
+            if (!slot.begin(image.size, error))
+                return ApplyResult::BeginFailed;
         }
         hasher.update(buf, static_cast<std::size_t>(n));
-        if (!slot.write(buf, static_cast<std::size_t>(n), error)) {
-            slot.abort();
-            return ApplyResult::WriteFailed;
-        }
+        if (!slot.write(buf, static_cast<std::size_t>(n), error))
+            return fail(ApplyResult::WriteFailed);
         done += static_cast<std::uint64_t>(n);
         if (progress)
             progress(done, image.size);
     }
     if (done != image.size) {
-        slot.abort();
         error = "the download ended at " + std::to_string(done) + " of " +
                 std::to_string(image.size) + " bytes";
-        return ApplyResult::Truncated;
+        return fail(ApplyResult::Truncated);
     }
     const std::string digest = hasher.hex_digest();
     if (digest != image.sha256) {
-        slot.abort();
         error = "the image hashes to " + digest + ", the manifest says " + image.sha256;
-        return ApplyResult::HashMismatch;
+        return fail(ApplyResult::HashMismatch);
     }
     if (!slot.finish(error))
         return ApplyResult::FinishFailed;
@@ -271,10 +283,50 @@ bool HeaderLastWriter::activate(std::string&) {
     return true;
 }
 
-void note_recovery_failure(RecoveryHistory& history, ApplyResult result) {
+void note_recovery_failure(RecoveryHistory& history, ApplyResult result, bool began) {
     ++history.failures;
     if (result == ApplyResult::HashMismatch)
         ++history.hash_failures;
+    if (began)
+        ++history.erases;
+}
+
+namespace {
+constexpr std::string_view kHistoryPrefix = "h1 ";
+
+// The next space-separated non-negative count in @p rest, consumed.
+bool take_count(std::string_view& rest, int& out) {
+    while (!rest.empty() && rest.front() == ' ')
+        rest.remove_prefix(1);
+    const char* end = rest.data() + rest.size();
+    const auto [ptr, ec] = std::from_chars(rest.data(), end, out);
+    if (ec != std::errc() || out < 0)
+        return false;
+    rest.remove_prefix(static_cast<std::size_t>(ptr - rest.data()));
+    return true;
+}
+} // namespace
+
+std::string encode_recovery_history(const RecoveryHistory& history, std::string_view image_sha256) {
+    std::string out(kHistoryPrefix);
+    out += image_sha256;
+    out += ' ' + std::to_string(history.failures) + ' ' + std::to_string(history.hash_failures) +
+           ' ' + std::to_string(history.erases);
+    return out;
+}
+
+RecoveryHistory decode_recovery_history(std::string_view record, std::string_view image_sha256) {
+    if (record.substr(0, kHistoryPrefix.size()) != kHistoryPrefix)
+        return {};
+    record.remove_prefix(kHistoryPrefix.size());
+    if (image_sha256.empty() || record.substr(0, image_sha256.size()) != image_sha256)
+        return {};
+    record.remove_prefix(image_sha256.size());
+    RecoveryHistory history;
+    if (!take_count(record, history.failures) || !take_count(record, history.hash_failures) ||
+        !take_count(record, history.erases) || !record.empty())
+        return {};
+    return history;
 }
 
 RecoveryStep next_recovery_step(bool release_build, bool image_pending_verify,
@@ -289,7 +341,8 @@ RecoveryStep next_recovery_step(bool release_build, bool image_pending_verify,
         step.action = RecoveryAction::RollBack;
         return step;
     }
-    if (!image_pending_verify && history.hash_failures >= kAssetHashFailureLimit) {
+    if (!image_pending_verify &&
+        (history.hash_failures >= kAssetHashFailureLimit || history.erases >= kAssetEraseLimit)) {
         step.action = RecoveryAction::ReflashOverUsb;
         return step;
     }

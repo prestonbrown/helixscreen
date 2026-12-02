@@ -122,11 +122,11 @@ class FakeSlot : public SlotWriter {
 };
 
 ApplyResult apply_from(const ImageEntry& image, FakeSource& src, FakeSlot& slot,
-                       const std::atomic<bool>* cancel = nullptr) {
+                       ApplyOptions options = {}) {
     std::vector<std::uint8_t> buf(4096);
     std::string error;
     return apply_image(image, "http://dl.example/releases/v1.3.0/a.bin", src, slot, buf.data(),
-                       buf.size(), nullptr, cancel, error);
+                       buf.size(), nullptr, options, error);
 }
 
 ImageEntry entry_for(const std::string& bytes) {
@@ -357,8 +357,10 @@ TEST_CASE("OTA apply: a failed GET, a refused image and a cancel leave the slot 
     }
     SECTION("cancelled before the first read") {
         const std::atomic<bool> cancel{true};
-        CHECK(apply_from(entry_for(bytes), src, slot, &cancel) == ApplyResult::Cancelled);
-        CHECK(slot.aborts == 1);
+        ApplyOptions options;
+        options.cancel = &cancel;
+        CHECK(apply_from(entry_for(bytes), src, slot, options) == ApplyResult::Cancelled);
+        CHECK(slot.begins == 0);
         CHECK(slot.activations == 0);
     }
 }
@@ -419,7 +421,7 @@ ApplyResult apply_to_partition(const std::string& served, const ImageEntry& imag
     std::vector<std::uint8_t> buf(4096);
     std::string error;
     return apply_image(image, "http://dl.example/releases/v1.3.0/s.bin", src, writer, buf.data(),
-                       buf.size(), nullptr, nullptr, error);
+                       buf.size(), nullptr, {}, error);
 }
 
 } // namespace
@@ -460,14 +462,50 @@ TEST_CASE("Asset write: an image larger than the partition erases nothing", "[ot
     CHECK(part.mem[0] == 0x5a);
 }
 
+TEST_CASE("OTA apply: nothing is begun until the response's first bytes arrive", "[ota_update]") {
+    const std::string bytes = image_bytes(10000);
+    FakeSource src;
+    src.body = bytes;
+    FakeSlot slot;
+    bool began = true;
+    ApplyOptions options;
+    options.began = &began;
+
+    SECTION("the body fails before its first byte") {
+        src.fail_after = 0;
+        CHECK(apply_from(entry_for(bytes), src, slot, options) == ApplyResult::ReadFailed);
+    }
+    SECTION("the body is empty") {
+        src.body.clear();
+        src.declared = -1;
+        CHECK(apply_from(entry_for(bytes), src, slot, options) == ApplyResult::Truncated);
+    }
+    SECTION("a required length is not declared") {
+        src.declared = -1;
+        options.require_declared_length = true;
+        CHECK(apply_from(entry_for(bytes), src, slot, options) == ApplyResult::LengthMismatch);
+    }
+    CHECK(slot.begins == 0);
+    CHECK_FALSE(began);
+}
+
 namespace {
 
-RecoveryHistory history_of(std::initializer_list<ApplyResult> results) {
+struct Attempt {
+    ApplyResult result;
+    bool began;
+};
+
+RecoveryHistory history_of(std::initializer_list<Attempt> attempts) {
     RecoveryHistory history;
-    for (const ApplyResult r : results)
-        note_recovery_failure(history, r);
+    for (const Attempt& a : attempts)
+        note_recovery_failure(history, a.result, a.began);
     return history;
 }
+
+constexpr Attempt kNoAnswer{ApplyResult::OpenFailed, false};
+constexpr Attempt kDropped{ApplyResult::ReadFailed, true};
+constexpr Attempt kWrongBytes{ApplyResult::HashMismatch, true};
 
 } // namespace
 
@@ -485,33 +523,57 @@ TEST_CASE("Asset recovery: a dev build never fetches", "[ota_update]") {
 TEST_CASE("Asset recovery: a pending release image rolls back after its attempts", "[ota_update]") {
     RecoveryHistory history;
     for (int i = 1; i < kPendingImageAssetAttempts; ++i) {
-        note_recovery_failure(history, ApplyResult::OpenFailed);
+        note_recovery_failure(history, ApplyResult::OpenFailed, false);
         CHECK(next_recovery_step(true, true, history).action == RecoveryAction::Fetch);
     }
-    note_recovery_failure(history, ApplyResult::HashMismatch);
+    note_recovery_failure(history, ApplyResult::HashMismatch, true);
     CHECK(next_recovery_step(true, true, history).action == RecoveryAction::RollBack);
 }
 
-TEST_CASE("Asset recovery: a confirmed release image stops on hashes that keep failing, not on "
-          "the network",
+TEST_CASE("Asset recovery: a confirmed release image retries a network that never answers",
           "[ota_update]") {
-    const RecoveryHistory network =
-        history_of({ApplyResult::OpenFailed, ApplyResult::ReadFailed, ApplyResult::Truncated,
-                    ApplyResult::OpenFailed, ApplyResult::OpenFailed, ApplyResult::OpenFailed});
-    const RecoveryStep waiting = next_recovery_step(true, false, network);
+    RecoveryHistory history;
+    for (int i = 0; i < 50; ++i)
+        note_recovery_failure(history, ApplyResult::OpenFailed, false);
+    const RecoveryStep waiting = next_recovery_step(true, false, history);
     CHECK(waiting.action == RecoveryAction::Fetch);
     CHECK(waiting.retry_after_ms == 300'000);
-    CHECK(next_recovery_step(true, false, history_of({ApplyResult::ReadFailed})).retry_after_ms ==
-          10'000);
-    CHECK(next_recovery_step(true, false,
-                             history_of({ApplyResult::ReadFailed, ApplyResult::ReadFailed}))
-              .retry_after_ms == 20'000);
+    CHECK(next_recovery_step(true, false, history_of({kNoAnswer})).retry_after_ms == 10'000);
+    CHECK(next_recovery_step(true, false, history_of({kNoAnswer, kDropped})).retry_after_ms ==
+          20'000);
+}
 
-    const RecoveryHistory bad_image =
-        history_of({ApplyResult::HashMismatch, ApplyResult::OpenFailed, ApplyResult::HashMismatch});
-    CHECK(next_recovery_step(true, false, bad_image).action == RecoveryAction::Fetch);
-    const RecoveryHistory third =
-        history_of({ApplyResult::HashMismatch, ApplyResult::OpenFailed, ApplyResult::HashMismatch,
-                    ApplyResult::HashMismatch});
-    CHECK(next_recovery_step(true, false, third).action == RecoveryAction::ReflashOverUsb);
+TEST_CASE("Asset recovery: a confirmed release image stops on wrong bytes or on too many erases",
+          "[ota_update]") {
+    CHECK(
+        next_recovery_step(true, false, history_of({kWrongBytes, kNoAnswer, kWrongBytes})).action ==
+        RecoveryAction::Fetch);
+    CHECK(next_recovery_step(true, false,
+                             history_of({kWrongBytes, kNoAnswer, kWrongBytes, kWrongBytes}))
+              .action == RecoveryAction::ReflashOverUsb);
+
+    // Downloads that drop after they began each erased the partition.
+    RecoveryHistory dropping;
+    for (int i = 1; i < kAssetEraseLimit; ++i)
+        note_recovery_failure(dropping, ApplyResult::Truncated, true);
+    CHECK(next_recovery_step(true, false, dropping).action == RecoveryAction::Fetch);
+    note_recovery_failure(dropping, ApplyResult::ReadFailed, true);
+    CHECK(next_recovery_step(true, false, dropping).action == RecoveryAction::ReflashOverUsb);
+}
+
+TEST_CASE("Asset recovery: the history survives a restart only for the same asset image",
+          "[ota_update]") {
+    const std::string sha(64, 'c');
+    const RecoveryHistory history = history_of({kWrongBytes, kNoAnswer, kDropped});
+    const RecoveryHistory back =
+        decode_recovery_history(encode_recovery_history(history, sha), sha);
+    CHECK(back.failures == 3);
+    CHECK(back.hash_failures == 1);
+    CHECK(back.erases == 2);
+
+    // A new app build brings another image and starts over.
+    CHECK(decode_recovery_history(encode_recovery_history(history, sha), std::string(64, 'd'))
+              .failures == 0);
+    CHECK(decode_recovery_history("h1 " + sha + " 3 x 1", sha).failures == 0);
+    CHECK(decode_recovery_history("", sha).failures == 0);
 }
