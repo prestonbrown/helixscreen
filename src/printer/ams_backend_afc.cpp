@@ -1299,6 +1299,20 @@ std::optional<int> AmsBackendAfc::narrated_heat_target_deci(const std::string& l
     return static_cast<int>(*celsius * 10.0 + 0.5);
 }
 
+std::optional<StepOperationType> AmsBackendAfc::firmware_step_operation() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (toolchange_in_progress_)
+        return StepOperationType::LOAD_SWAP;
+    switch (system_info_.action) {
+    case AmsAction::UNLOADING:
+        return StepOperationType::UNLOAD;
+    case AmsAction::LOADING:
+        return StepOperationType::LOAD_FRESH;
+    default:
+        return std::nullopt;
+    }
+}
+
 std::string AmsBackendAfc::unload_first_phase() const {
     // Tip forming ends on its own "Done" line, which hands the bar to the retract.
     // AFC_Cut has no such end line at the default verbosity, so lighting the cut

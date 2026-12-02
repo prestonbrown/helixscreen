@@ -1416,10 +1416,13 @@ void AmsOperationSidebar::update_step_progress(AmsAction action) {
 
     // An operation this sidebar did not start is named by the backend when it
     // knows it: read from the action frames, a load still heating looks like a
-    // swap.
-    const std::optional<StepOperationType> known_op = is_external && is_active_action && backend
-                                                          ? backend->running_step_operation()
-                                                          : std::nullopt;
+    // swap, and an unload with filament loaded looks like one too.
+    std::optional<StepOperationType> known_op;
+    if (is_external && is_active_action && backend) {
+        known_op = backend->running_step_operation();
+        if (!known_op)
+            known_op = backend->firmware_step_operation();
+    }
     if (known_op) {
         if (!step_progress_ || current_operation_type_ != *known_op) {
             recreate_step_progress_for_operation(*known_op);

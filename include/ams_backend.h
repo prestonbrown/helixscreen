@@ -741,6 +741,15 @@ class AmsBackend {
         return std::nullopt;
     }
 
+    /// The operation the firmware's own status says it is running, for a step bar
+    /// this screen did not start. nullopt (default) => the status does not say,
+    /// and the sidebar guesses from the action frames. Distinct from
+    /// running_step_operation(), which names an operation this screen sequences
+    /// itself. Main thread.
+    [[nodiscard]] virtual std::optional<StepOperationType> firmware_step_operation() const {
+        return std::nullopt;
+    }
+
     // ========================================================================
     // Operation Step Model (backend-driven step bar)
     // ========================================================================

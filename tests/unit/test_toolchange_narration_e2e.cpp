@@ -31,6 +31,7 @@
 #include "printer_state.h"
 
 #include <algorithm>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -87,6 +88,16 @@ class ScriptedAfcBackend : public AmsBackendAfc {
         return info;
     }
 
+    /// One AFC-object status frame through the backend's own parser, without the
+    /// AmsState sync, so the next sync_action() carries it.
+    void feed_afc(const nlohmann::json& afc) {
+        nlohmann::json params;
+        params["AFC"] = afc;
+        nlohmann::json notification;
+        notification["params"] = nlohmann::json::array({params, 0.0});
+        handle_status_update(notification);
+    }
+
     AmsAction action = AmsAction::IDLE;
     int current_slot = -1;
 };
@@ -100,6 +111,10 @@ ScriptedAfcBackend* install_scripted_afc_backend() {
 
 void sync_action(ScriptedAfcBackend* backend, AmsAction action) {
     backend->action = action;
+    {
+        std::lock_guard<std::mutex> lock(AfcTestAccess::mutex(*backend));
+        AfcTestAccess::system_info(*backend).action = action;
+    }
     AmsState::instance().sync_from_backend();
     helix::ui::UpdateQueue::instance().drain();
 }
@@ -565,7 +580,9 @@ TEST_CASE_METHOD(NarratedSidebarFixture,
     CHECK(status_text() != std::string("Load complete"));
 
     // AFC narrates the unload a few hundred ms before its action reaches the
-    // sidebar, which only then builds the bar for the operation.
+    // sidebar, which only then builds the bar for the operation. CHANGE_TOOL has
+    // named the incoming lane by then.
+    backend_->feed_afc({{"next_lane", "lane20"}});
     GcodeNarrationRouterTestAccess::feed(router, "Unloading lane19");
     helix::ui::UpdateQueue::instance().drain();
     sync_action(backend_, AmsAction::UNLOADING);
@@ -837,4 +854,27 @@ TEST_CASE_METHOD(XMLTestFixture, "AFC unload steps follow the tip forming and th
     ams.set_narration_phase(-1, "");
     set_nozzle(0, 0);
     install_afc_backend();
+}
+
+TEST_CASE_METHOD(NarratedSidebarFixture,
+                 "AMS sidebar shows a console unload's own steps, not a swap's",
+                 "[ams][afc][narration][stepbar][sidebar][unload_steps]") {
+    GcodeNarrationRouter router(nullptr, nullptr);
+
+    SECTION("TOOL_UNLOAD with no lane to load next is an unload") {
+        backend_->feed_afc({{"next_lane", nullptr}});
+        sync_action(backend_, AmsAction::UNLOADING);
+        CHECK(AmsState::instance().get_active_step_operation() == StepOperationType::UNLOAD);
+        // UNLOAD with the stock cutter: heat=0, cut=1, unload=2.
+        CHECK(narrate(router, "Unloading lane0") == 2);
+        CHECK(status_text() == std::string("Retract filament"));
+    }
+
+    SECTION("an unload under CHANGE_TOOL is the first half of a swap") {
+        backend_->feed_afc({{"next_lane", "lane1"}});
+        sync_action(backend_, AmsAction::UNLOADING);
+        CHECK(AmsState::instance().get_active_step_operation() == StepOperationType::LOAD_SWAP);
+    }
+
+    sync_action(backend_, AmsAction::IDLE);
 }
