@@ -372,6 +372,39 @@ _remote_screen_backend_args() {
     fi
 }
 
+# Most lines _remote_screen_log_filter writes per fb-http start.
+HELIX_REMOTE_SCREEN_LOG_MAX="${HELIX_REMOTE_SCREEN_LOG_MAX:-200}"
+
+# Copy fb-http's output (stdin) into the log file $1, keeping what explains a
+# failed remote screen: its startup lines (which device it writes taps into),
+# its errors (a touch write that fails) and any traceback. Each snapshot and
+# each touch it serves is dropped, a message repeated back to back is written
+# once, and after HELIX_REMOTE_SCREEN_LOG_MAX lines it writes one notice and
+# nothing more, so one start adds a bounded amount to the file.
+_remote_screen_log_filter() {
+    _rsf_n=0
+    _rsf_last=""
+    while IFS= read -r _rsf_line; do
+        case "$_rsf_line" in
+            *"] Snapshot: "* | *"] Tap at ("* | *"] Touch down at ("* | *"] Touch up") continue ;;
+        esac
+        # fb-http stamps "[HH:MM:SS] message"; the copy carries a full date instead.
+        _rsf_msg=${_rsf_line#\[[0-9][0-9]:[0-9][0-9]:[0-9][0-9]\] }
+        [ "$_rsf_msg" = "$_rsf_last" ] && continue
+        _rsf_last=$_rsf_msg
+        if [ "$_rsf_n" -ge "$HELIX_REMOTE_SCREEN_LOG_MAX" ]; then
+            if [ "$_rsf_n" -eq "$HELIX_REMOTE_SCREEN_LOG_MAX" ]; then
+                echo "[$(date '+%Y-%m-%d %H:%M:%S')] [fb-http] further output dropped" >> "$1"
+                _rsf_n=$((_rsf_n + 1))
+            fi
+            continue
+        fi
+        echo "[$(date '+%Y-%m-%d %H:%M:%S')] [fb-http] $_rsf_msg" >> "$1"
+        _rsf_n=$((_rsf_n + 1))
+    done
+    unset _rsf_n _rsf_last _rsf_line _rsf_msg
+}
+
 # Start fb-http (idempotent). No-op if the tool is absent or the toggle is off.
 start_remote_screen() {
     [ -f "$HELIX_FB_HTTP" ] || return 0
@@ -423,17 +456,38 @@ start_remote_screen() {
     else
         echo "Remote screen: starting fb-http (fbdev /dev/fb0) + in-app fb0 mirror on 127.0.0.1:8092"
     fi
-    # Output is discarded to /dev/null: fb-http is a long-lived daemon (whole UI
-    # session) and Mainsail/Fluidd poll /screen/ continuously, so its per-request
-    # logging is unbounded. On the U1 /tmp is tmpfs, and an unbounded log there
-    # starves Klipper — the failure mode that filled tmpfs with 498 MB of stray
-    # output on this platform (see docs/devel/LOGGING.md and the LOGFILE tmpfs
-    # guard in config/helixscreen.init).
+    # fb-http is a long-lived daemon (whole UI session) and Mainsail/Fluidd poll
+    # /screen/ continuously, so its raw per-request logging is unbounded. On the
+    # U1 /tmp is tmpfs, and an unbounded log there starves Klipper: the failure
+    # mode that filled tmpfs with 498 MB of stray output on this platform (see
+    # docs/devel/LOGGING.md and the LOGFILE tmpfs guard in config/helixscreen.init).
+    # Its output therefore goes through _remote_screen_log_filter into the
+    # launcher log (which debug bundles collect), bounded per start, or to
+    # /dev/null when there is no launcher log to write.
+    _rs_out=/dev/null
+    _rs_fifo=""
+    if [ -n "${LOGFILE:-}" ] && touch "$LOGFILE" 2>/dev/null; then
+        _rs_fifo="${HELIX_REMOTE_SCREEN_PID}.fifo"
+        rm -f "$_rs_fifo"
+        if mkfifo "$_rs_fifo" 2>/dev/null; then
+            # Ends at EOF, when fb-http exits.
+            _remote_screen_log_filter "$LOGFILE" < "$_rs_fifo" >/dev/null 2>&1 &
+            _rs_out="$_rs_fifo"
+        else
+            _rs_fifo=""
+        fi
+    fi
     #
     # $_rs_backend is deliberately unquoted so it word-splits into flags (or
     # vanishes when empty); it is a fixed internal string, never user input.
-    start-stop-daemon -S -b -m -p "$HELIX_REMOTE_SCREEN_PID" -x /bin/sh -- -c \
-        "exec /usr/bin/python3 $HELIX_FB_HTTP --bind 127.0.0.1 --port 8092 $_rs_backend --html-dir $HELIX_FB_HTTP_HTML >/dev/null 2>&1"
+    if ! start-stop-daemon -S -b -m -p "$HELIX_REMOTE_SCREEN_PID" -x /bin/sh -- -c \
+        "exec /usr/bin/python3 $HELIX_FB_HTTP --bind 127.0.0.1 --port 8092 $_rs_backend --html-dir $HELIX_FB_HTTP_HTML >$_rs_out 2>&1"; then
+        # No writer will open the fifo: open and close it so the filter sees EOF.
+        if [ -n "$_rs_fifo" ]; then
+            : > "$_rs_fifo" 2>/dev/null || true
+        fi
+    fi
+    unset _rs_out _rs_fifo
     unset _rs_backend _rs_mode_file
 }
 
@@ -454,11 +508,12 @@ stop_remote_screen() {
             start-stop-daemon -K -p "$HELIX_REMOTE_SCREEN_PID" -s TERM 2>/dev/null || \
                 kill -TERM "$_rs_pid" 2>/dev/null || true
         fi
-        rm -f "$HELIX_REMOTE_SCREEN_PID" "${HELIX_REMOTE_SCREEN_PID}.mode"
+        rm -f "$HELIX_REMOTE_SCREEN_PID" "${HELIX_REMOTE_SCREEN_PID}.mode" \
+            "${HELIX_REMOTE_SCREEN_PID}.fifo"
         unset _rs_pid _fb_name
     else
         pkill -f "$HELIX_FB_HTTP" 2>/dev/null || true
-        rm -f "${HELIX_REMOTE_SCREEN_PID}.mode"
+        rm -f "${HELIX_REMOTE_SCREEN_PID}.mode" "${HELIX_REMOTE_SCREEN_PID}.fifo"
     fi
 }
 

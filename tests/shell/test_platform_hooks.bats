@@ -472,13 +472,88 @@ INIT_SCRIPT="config/helixscreen.init"
     grep -A15 '^platform_post_stop()' "$HOOKS_DIR/hooks-snapmaker-u1.sh" | grep -q 'stop_remote_screen'
 }
 
-@test "start_remote_screen discards fb-http output (no unbounded tmpfs log)" {
-    # Regression guard: fb-http is long-lived and /screen/ is polled continuously,
-    # so its request log is unbounded. On the U1 /tmp is tmpfs, and an unbounded
-    # log there starves Klipper (the 498 MB tmpfs-fill failure). The launch must
-    # discard output to /dev/null, never redirect into a growable /tmp file.
-    refute grep -q '/tmp/fb-http\.log' "$HOOKS_DIR/hooks-snapmaker-u1.sh"
-    grep -A2 '^    start-stop-daemon -S' "$HOOKS_DIR/hooks-snapmaker-u1.sh" | grep -q '>/dev/null 2>&1'
+@test "start_remote_screen never logs fb-http to a /tmp file" {
+    # fb-http is long-lived and /screen/ is polled continuously, so its raw request
+    # log is unbounded. On the U1 /tmp is tmpfs, and an unbounded log there starves
+    # Klipper (the 498 MB tmpfs-fill failure).
+    refute grep -q '/tmp/fb-http' "$HOOKS_DIR/hooks-snapmaker-u1.sh"
+}
+
+@test "the fb-http log filter keeps startup lines and errors, once each, up to its cap" {
+    run sh -c '
+        . "'"$HOOKS_DIR"'/hooks-snapmaker-u1.sh"
+        log="$(mktemp)"
+        HELIX_REMOTE_SCREEN_LOG_MAX=4
+        printf "%s\n" \
+            "[20:00:00] Touch device: /dev/input/event0, range: 480x320" \
+            "[20:00:01] Snapshot: 1234 bytes, etag=abc" \
+            "[20:00:02] Touch down at (10, 20)" \
+            "[20:00:02] Touch up" \
+            "[20:00:03] Tap at (10, 20) -> touch (10, 20)" \
+            "[20:00:04] Touch error: [Errno 19] No such device" \
+            "[20:00:05] Touch error: [Errno 19] No such device" \
+            "Traceback (most recent call last):" \
+            "[20:00:06] Snapshot error: boom" \
+            "[20:00:07] Touch error: [Errno 5] I/O error" \
+            "[20:00:08] Touch error: [Errno 19] No such device" \
+            | _remote_screen_log_filter "$log"
+        cat "$log"; rm -f "$log"
+    '
+    [ "$status" -eq 0 ]
+    [ "${#lines[@]}" -eq 5 ] || fail "$output"
+    [[ "${lines[0]}" == *"] [fb-http] Touch device: /dev/input/event0, range: 480x320" ]] || fail "$output"
+    [[ "${lines[1]}" == *"] [fb-http] Touch error: [Errno 19] No such device" ]] || fail "$output"
+    [[ "${lines[2]}" == *"] [fb-http] Traceback (most recent call last):" ]] || fail "$output"
+    [[ "${lines[3]}" == *"] [fb-http] Snapshot error: boom" ]] || fail "$output"
+    [[ "${lines[4]}" == *"] [fb-http] further output dropped" ]] || fail "$output"
+    [[ "${lines[0]}" =~ ^\[[0-9]{4}-[0-9]{2}-[0-9]{2}\ [0-9:]{8}\] ]] || fail "$output"
+}
+
+@test "start_remote_screen sends fb-http output through the filter into the launcher log" {
+    run sh -c '
+        stubdir="$(mktemp -d)"
+        # Runs the daemon command in the foreground, as -b would in the background.
+        printf "%s\n" "#!/bin/sh" "while [ \$# -gt 0 ] && [ \"\$1\" != -- ]; do shift; done" \
+            "shift; exec /bin/sh \"\$@\"" > "$stubdir/start-stop-daemon"
+        chmod +x "$stubdir/start-stop-daemon"
+        PATH="$stubdir:$PATH"
+        . "'"$HOOKS_DIR"'/hooks-snapmaker-u1.sh"
+        _remote_screen_enabled() { return 0; }
+        f="$stubdir/fb-http.py"
+        printf "%s\n" "print(\"[20:00:00] Snapshot: 99 bytes\", flush=True)" \
+            "print(\"[20:00:01] Touch error: [Errno 19] No such device\", flush=True)" > "$f"
+        HELIX_FB_HTTP="$f"
+        HELIX_REMOTE_SCREEN_PID="$stubdir/rs.pid"
+        LOGFILE="$stubdir/launcher.log"
+        start_remote_screen >/dev/null
+        wait
+        cat "$LOGFILE"
+        rm -rf "$stubdir"
+    '
+    [ "$status" -eq 0 ]
+    contains "[fb-http] Touch error: [Errno 19] No such device" "$output"
+    lacks "Snapshot" "$output"
+}
+
+@test "start_remote_screen discards fb-http output when there is no launcher log" {
+    run sh -c '
+        stubdir="$(mktemp -d)"
+        printf "#!/bin/sh\necho \"\$@\"\n" > "$stubdir/start-stop-daemon"
+        chmod +x "$stubdir/start-stop-daemon"
+        PATH="$stubdir:$PATH"
+        . "'"$HOOKS_DIR"'/hooks-snapmaker-u1.sh"
+        _remote_screen_enabled() { return 0; }
+        f="$stubdir/fb-http.py"; : > "$f"
+        HELIX_FB_HTTP="$f"
+        HELIX_REMOTE_SCREEN_PID="$stubdir/rs.pid"
+        unset LOGFILE
+        start_remote_screen
+        [ ! -e "$stubdir/rs.pid.fifo" ] || echo "FIFO-CREATED"
+        rm -rf "$stubdir"
+    '
+    [ "$status" -eq 0 ]
+    contains ">/dev/null 2>&1" "$output"
+    lacks "FIFO-CREATED" "$output"
 }
 
 @test "backend probe selects DRM flags when fb-http advertises --backend" {
