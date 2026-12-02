@@ -1422,6 +1422,7 @@ translations:
   : Ładuj lub rozładowuj krótszymi krokami albo zwiększ max_extrude_only_distance w sekcji ekstrudera. Sprawdź, czy slicer i początkowy G-code zgadzają się co do ekstruzji względnej lub bezwzględnej.
   Load stopped: Ładowanie zatrzymane
   Load, unload, purge, and extrude filament: Ładuj, rozładowuj, płucz i wytłaczaj filament
+  Load {}: 'Ładuj {}'
   Load, unload, and purge from here. Choose a material to set its temperatures first.: Ładuj, rozładowuj i płucz stąd. Najpierw wybierz materiał, aby ustawić jego temperatury.
   Load, unload, and swap spools, set temperatures, and monitor runout sensors.: Ładuj, rozładowuj i wymieniaj szpule, ustawiaj temperatury i monitoruj czujniki końca filamentu.
   Long hair: 'Długa nitka'
@@ -1773,6 +1774,7 @@ translations:
   Eject failed: Wysuwanie nieudane
   Eject needs [force_move] enabled in printer config: Wysuwanie wymaga włączonego [force_move] w konfiguracji drukarki
   Eject the strand back out of the unit: 'Wysunąć filament z modułu'
+  Eject {}: 'Wysuń {}'
   Ejecting: Wysuwanie
   Ejecting the strand: 'Wysuwanie filamentu'
   Electricity: Energia elektryczna
@@ -2112,6 +2114,7 @@ translations:
   Favorites: Ulubione
   Feature not available: Funkcja niedostępna
   'Features: ': 'Funkcje: '
+  Feed: 'Podaj'
   Feed Assist: Wspomaganie podawania
   Feed assist and bypass macros: Makra wspomagania podawania i obejścia
   Feed assist and debug tools: Wspomaganie podawania i narzędzia diagnostyczne
@@ -2624,6 +2627,8 @@ translations:
   Hub: Hub
   Hub & Cutter: Hub i obcinak
   Hub Bowden Length: Długość Bowdena do huba
+  'Hub: clear': 'Hub: wolny'
+  'Hub: filament': 'Hub: filament'
   Hue: Odcień
   Humidity: Wilgotność
   Humidity inside the enclosure: Wilgotność w obudowie
@@ -3049,6 +3054,7 @@ translations:
   Load Extruder: Załaduj ekstruder
   Load Failed: Ładowanie nieudane
   Load Filament: Załaduj filament
+  Load T{}: 'Ładuj T{}'
   Load a filament first before trying to unload: Najpierw załaduj filament, zanim spróbujesz go rozładować
   Load a matching spool, or load any slot by hand and resume.: Załaduj pasującą szpulę albo załaduj dowolny slot ręcznie i wznów.
   Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one: Załaduj nową szpulę do tego slotu albo włącz Auto-Refill, aby przełączyć na pasującą
@@ -5625,10 +5631,12 @@ translations:
   : 'Komputer hosta nie wysłał ruchów do płyty sterującej na czas, zwykle z powodu przeciążenia: wysokie użycie CPU lub swapu, wolna karta SD, niestabilny zasilacz albo stream z kamery.'
   ? 'The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination.'
   : 'Host nie otrzymał nic od tej płyty przez kilka sekund: luźny lub uszkodzony kabel USB lub CAN, utrata zasilania płyty albo magistrala CAN bez terminacji.'
+  The hub is clear. {} can load now.: 'Hub jest wolny. {} może teraz ładować.'
   'The label didn''t print: {}': 'Etykieta się nie wydrukowała: {}'
   The lane did not reach the toolhead: 'Tor nie dotarł do głowicy'
   The lane forgets this spool. The filament itself stays where it is.: Tor zapomina tę szpulę. Sam filament zostaje na miejscu.
   The lane is empty and ready for a new spool.: 'Tor jest pusty i gotowy na nową szpulę.'
+  The lane is loaded. Resume the print?: 'Tor jest załadowany. Wznowić wydruk?'
   The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.: Ustawień toru nie zmieniono, a szpuli nie zapisano. Naciśnij Zapisz, aby zapisać szpulę.
   The lane settings weren't changed.: Ustawień toru nie zmieniono.
   The lane that takes over when this one runs out: Tor, który przejmuje druk, gdy ten się skończy
@@ -5691,6 +5699,7 @@ translations:
   'The previous IPv4 settings could not be restored: {}': 'Nie udało się przywrócić poprzednich ustawień IPv4: {}'
   The previous settings come back in %d seconds unless you keep these.: Poprzednie ustawienia wrócą za %d s, chyba że zachowasz te.
   The print already moved to another toolhead: Wydruk już przeszedł na inną głowicę
+  The print can no longer resume from here: 'Wydruku nie można już wznowić stąd'
   The print ended before any layer was printed. Nothing was changed.: Wydruk zakończył się przed wydrukowaniem jakiejkolwiek warstwy. Nic nie zmieniono.
   The print file is damaged: Plik wydruku jest uszkodzony
   The print is canceled and you judge what has printed so far.: Wydruk zostanie anulowany, a ty ocenisz to, co już się wydrukowało.
@@ -6996,6 +7005,8 @@ translations:
   '{} could not preload its filament': '{} nie załadował wstępnie filamentu'
   '{} could not unload': Nie udało się rozładować {}
   '{} could not unload its filament': '{} nie rozładował filamentu'
+  "{} couldn't load: filament is still in the hub.": '{} nie mógł załadować: w hubie wciąż jest filament.'
+  "{} couldn't load: {}'s filament is still in the hub.": '{} nie mógł załadować: filament z {} wciąż jest w hubie.'
   '{} critical': 'Krytyczne: {}'
   '{} critical hardware issues':
     one: '{} krytyczny problem sprzętowy'

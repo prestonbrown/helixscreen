@@ -1618,6 +1618,7 @@
   <translation tag="Eject failed" fr="Échec de l&apos;éjection"/>
   <translation tag="Eject needs [force_move] enabled in printer config" fr="L&apos;éjection nécessite l&apos;activation de [force_move] dans la configuration de l&apos;imprimante"/>
   <translation tag="Eject the strand back out of the unit" fr="Éjecter le brin hors de l&apos;unité"/>
+  <translation tag="Eject {}" fr="Éjecter {}"/>
   <translation tag="Ejecting" fr="Éjection"/>
   <translation tag="Ejecting the strand" fr="Éjection du brin"/>
   <translation tag="Electricity" fr="Électricité"/>
@@ -1939,6 +1940,7 @@
   <translation tag="Favorites" fr="Favoris"/>
   <translation tag="Feature not available" fr="Fonctionnalité non disponible"/>
   <translation tag="Features: " fr="Fonctionnalités : "/>
+  <translation tag="Feed" fr="Avancer"/>
   <translation tag="Feed Assist" fr="Assistance d&apos;alimentation"/>
   <translation tag="Feed assist and bypass macros" fr="Assistance d&apos;alimentation et macros de bypass"/>
   <translation tag="Feed assist and debug tools" fr="Assistance d&apos;alimentation et outils de débogage"/>
@@ -2432,6 +2434,8 @@
   <translation tag="Hub" fr="Hub"/>
   <translation tag="Hub &amp; Cutter" fr="Hub et coupeur"/>
   <translation tag="Hub Bowden Length" fr="Longueur du bowden du hub"/>
+  <translation tag="Hub: clear" fr="Hub : libre"/>
+  <translation tag="Hub: filament" fr="Hub : filament"/>
   <translation tag="Hue" fr="Teinte"/>
   <translation tag="Humidity" fr="Humidité"/>
   <translation tag="Humidity Sensors" fr="Capteurs d&apos;humidité"/>
@@ -2815,6 +2819,7 @@
   <translation tag="Load Filament" fr="Charger le filament"/>
   <translation tag="Load It Back" fr="Recharger"/>
   <translation tag="Load Profile" fr="Charger un profil"/>
+  <translation tag="Load T{}" fr="Charger T{}"/>
   <translation tag="Load a filament first before trying to unload" fr="Chargez d&apos;abord du filament avant d&apos;essayer de le décharger"/>
   <translation tag="Load a matching spool, or load any slot by hand and resume." fr="Chargez une bobine correspondante, ou chargez n&apos;importe quel slot à la main et reprenez."/>
   <translation tag="Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one" fr="Chargez une nouvelle bobine dans ce slot, ou activez le réapprovisionnement automatique pour basculer sur une bobine équivalente"/>
@@ -2846,6 +2851,7 @@
   <translation tag="Load the head again. If it fails again, unload it, cut the filament end square and load it once more." fr="Rechargez la tête. En cas de nouvel échec, déchargez-la, coupez l&apos;extrémité du filament bien droite et rechargez-la encore."/>
   <translation tag="Load the lane to the nozzle" fr="Charger la voie jusqu&apos;à la buse"/>
   <translation tag="Load the required filaments or start anyway?" fr="Charger les filaments requis ou démarrer quand même ?"/>
+  <translation tag="Load {}" fr="Charger {}"/>
   <translation tag="Load, unload, and purge from here. Choose a material to set its temperatures first." fr="Chargez, déchargez et purgez ici. Choisissez d&apos;abord un matériau pour régler ses températures."/>
   <translation tag="Load, unload, and swap spools, set temperatures, and monitor runout sensors." fr="Chargez, déchargez et changez de bobine, réglez les températures et surveillez les capteurs de filament."/>
   <translation tag="Load, unload, purge, and extrude filament" fr="Charger, décharger, purger et extruder le filament"/>
@@ -5272,10 +5278,12 @@
   <translation tag="The helper macros are installed and activate after Klipper restarts." fr="Les macros d&apos;aide sont installées et s&apos;activent après un redémarrage de Klipper."/>
   <translation tag="The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream." fr="L&apos;ordinateur hôte n&apos;a pas envoyé les mouvements à temps à la carte contrôleur, généralement parce qu&apos;il est surchargé : forte utilisation du CPU ou du swap, carte SD lente, alimentation instable, ou flux de webcam."/>
   <translation tag="The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination." fr="L&apos;hôte n&apos;a rien reçu de cette carte pendant plusieurs secondes : un câble USB ou CAN desserré ou défaillant, une perte d&apos;alimentation de la carte, ou un bus CAN sans terminaison."/>
+  <translation tag="The hub is clear. {} can load now." fr="Le hub est libre. {} peut maintenant charger."/>
   <translation tag="The label didn&apos;t print: {}" fr="L&apos;étiquette ne s&apos;est pas imprimée : {}"/>
   <translation tag="The lane did not reach the toolhead" fr="La voie n&apos;a pas atteint la tête d&apos;outil"/>
   <translation tag="The lane forgets this spool. The filament itself stays where it is." fr="La voie oublie cette bobine. Le filament lui-même reste en place."/>
   <translation tag="The lane is empty and ready for a new spool." fr="La voie est vide et prête pour une nouvelle bobine."/>
+  <translation tag="The lane is loaded. Resume the print?" fr="La voie est chargée. Reprendre l&apos;impression ?"/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Press Save to save the spool." fr="Les paramètres de la voie n&apos;ont pas été modifiés et la bobine n&apos;a pas été enregistrée. Appuyez sur Enregistrer pour enregistrer la bobine."/>
   <translation tag="The lane settings weren&apos;t changed." fr="Les paramètres de la voie n&apos;ont pas été modifiés."/>
   <translation tag="The lane that takes over when this one runs out" fr="La voie qui prend le relais quand celle-ci est vide"/>
@@ -5332,6 +5340,7 @@
   <translation tag="The previous IPv4 settings could not be restored: {}" fr="Impossible de restaurer les paramètres IPv4 précédents : {}"/>
   <translation tag="The previous settings come back in %d seconds unless you keep these." fr="Les paramètres précédents reviennent dans %d secondes, sauf si vous conservez ceux-ci."/>
   <translation tag="The print already moved to another toolhead" fr="L&apos;impression est déjà passée sur une autre tête d&apos;outil"/>
+  <translation tag="The print can no longer resume from here" fr="L&apos;impression ne peut plus reprendre d&apos;ici"/>
   <translation tag="The print ended before any layer was printed. Nothing was changed." fr="L&apos;impression s&apos;est terminée avant la première couche. Rien n&apos;a été modifié."/>
   <translation tag="The print file is damaged" fr="Le fichier d&apos;impression est endommagé"/>
   <translation tag="The print is canceled and you judge what has printed so far." fr="L&apos;impression est annulée et vous jugez ce qui a été imprimé jusque-là."/>
@@ -6563,6 +6572,8 @@
   <translation tag="{} could not preload its filament" fr="{} n&apos;a pas pu précharger son filament"/>
   <translation tag="{} could not unload" fr="{} n&apos;a pas pu décharger"/>
   <translation tag="{} could not unload its filament" fr="{} n&apos;a pas pu décharger son filament"/>
+  <translation tag="{} couldn&apos;t load: filament is still in the hub." fr="{} n&apos;a pas pu charger : du filament est encore dans le hub."/>
+  <translation tag="{} couldn&apos;t load: {}&apos;s filament is still in the hub." fr="{} n&apos;a pas pu charger : le filament de {} est encore dans le hub."/>
   <translation tag="{} critical" fr="{} critique(s)"/>
   <translation tag="{} critical hardware issues" fr="{} problèmes de matériel critique"/>
   <translation tag="{} d" fr="{} j"/>

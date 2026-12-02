@@ -1421,6 +1421,7 @@ translations:
   : Загружайте или выгружайте более короткими шагами или увеличьте max_extrude_only_distance в секции экструдера. Убедитесь, что слайсер и стартовый G-code согласованы по относительной или абсолютной экструзии.
   Load stopped: 'Загрузка остановлена'
   "Load, unload, purge, and extrude filament": "Загрузка, выгрузка, прочистка и экструзия филамента"
+  Load {}: 'Загрузить {}'
   "Load, unload, and purge from here. Choose a material to set its temperatures first.": "Здесь можно загрузить, выгрузить и прочистить филамент. Сначала выберите материал, чтобы задать его температуру."
   "Load, unload, and swap spools, set temperatures, and monitor runout sensors.": "Загружайте, выгружайте и меняйте катушки, задавайте температуру и следите за датчиками филамента."
   Long hair: 'Длинная нить'
@@ -1775,6 +1776,7 @@ translations:
   Eject failed: Ошибка извлечения
   Eject needs [force_move] enabled in printer config: Для извлечения нужно включить [force_move] в конфигурации принтера
   Eject the strand back out of the unit: 'Извлечь пруток из блока'
+  Eject {}: 'Извлечь {}'
   Ejecting: Извлечение
   Ejecting the strand: 'Извлечение прутка'
   Electricity: "Электричество"
@@ -2100,6 +2102,7 @@ translations:
   Favorites: 'Избранное'
   Feature not available: Функция недоступна
   'Features: ': 'Функции: '
+  Feed: 'Подать'
   Feed Assist: 'Помощь подачи'
   Feed assist and bypass macros: 'Помощь подачи и макросы обхода'
   Feed assist and debug tools: Помощь подачи и инструменты отладки
@@ -2607,6 +2610,8 @@ translations:
   Hub: Хаб
   Hub & Cutter: 'Хаб и резак'
   Hub Bowden Length: 'Длина боудена хаба'
+  'Hub: clear': 'Хаб: свободен'
+  'Hub: filament': 'Хаб: филамент'
   Hue: Оттенок
   Humidity: Влажность
   Humidity inside the enclosure: Влажность внутри камеры
@@ -3012,6 +3017,7 @@ translations:
   Load Extruder: 'Загрузить экструдер'
   Load Failed: 'Не удалось загрузить'
   Load Filament: Загрузить филамент
+  Load T{}: 'Загрузить T{}'
   Load a filament first before trying to unload: Сначала загрузите филамент, прежде чем пытаться его выгрузить
   Load a matching spool, or load any slot by hand and resume.: Загрузите подходящую катушку или вручную загрузите любой слот и продолжите.
   Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one: Установите новую катушку в этот слот или включите автопополнение для переключения на подходящую
@@ -5540,10 +5546,12 @@ translations:
   : 'Хост-компьютер не отправил перемещения плате управления вовремя, обычно из-за перегрузки: высокая загрузка CPU или swap, медленная SD-карта, нестабильное питание или поток с веб-камеры.'
   ? 'The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination.'
   : 'Хост несколько секунд не получал ответа от этой платы: ослаблен или неисправен кабель USB или CAN, плата потеряла питание или у шины CAN нет терминатора.'
+  The hub is clear. {} can load now.: 'Хаб свободен. {} теперь можно загрузить.'
   "The label didn't print: {}": "Этикетка не напечатана: {}"
   The lane did not reach the toolhead: 'Канал не дошёл до печатающей головки'
   The lane forgets this spool. The filament itself stays where it is.: 'Канал забудет эту катушку. Сам филамент останется на месте.'
   The lane is empty and ready for a new spool.: 'Канал пуст и готов к новой катушке.'
+  The lane is loaded. Resume the print?: 'Канал загружен. Продолжить печать?'
   The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.: 'Настройки канала не изменены, и катушка не сохранена. Нажмите «Сохранить», чтобы сохранить катушку.'
   The lane settings weren't changed.: 'Настройки канала не изменены.'
   The lane that takes over when this one runs out: 'Канал, который продолжит, когда этот закончится'
@@ -5607,6 +5615,7 @@ translations:
   'The previous IPv4 settings could not be restored: {}': 'Не удалось восстановить прежние настройки IPv4: {}'
   The previous settings come back in %d seconds unless you keep these.: 'Прежние настройки вернутся через %d с, если вы не оставите эти.'
   The print already moved to another toolhead: 'Печать уже перешла на другую печатающую головку'
+  The print can no longer resume from here: 'Печать больше нельзя продолжить отсюда'
   The print ended before any layer was printed. Nothing was changed.: Печать завершилась до первого слоя. Ничего не изменено.
   The print file is damaged: Файл печати повреждён
   The print is canceled and you judge what has printed so far.: "Печать отменяется, а вы оцениваете то, что уже напечатано."
@@ -6889,6 +6898,8 @@ translations:
   '{} could not preload its filament': '{}: не удалось предзагрузить филамент'
   '{} could not unload': Не удалось выгрузить {}
   '{} could not unload its filament': '{}: не удалось выгрузить филамент'
+  "{} couldn't load: filament is still in the hub.": '{} не удалось загрузить: в хабе ещё есть филамент.'
+  "{} couldn't load: {}'s filament is still in the hub.": '{} не удалось загрузить: филамент {} ещё в хабе.'
   '{} critical': 'критических: {}'
   '{} critical hardware issues':
     one: '{} критическая проблема с оборудованием'

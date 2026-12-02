@@ -896,3 +896,46 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
     ams.set_backend(nullptr);
 }
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "AmsErrorBridge keeps a fault that still stands when the action leaves ERROR",
+                 "[error-center][ams-bridge][2186]") {
+    auto& ams = AmsState::instance();
+    ams.init_subjects(true);
+    auto backend = std::make_unique<ErrorReportingBackend>(4);
+    auto* raw = backend.get();
+    ams.set_backend(std::move(backend));
+
+    helix::ErrorEvent e;
+    e.source = helix::ErrorSource::AFC;
+    e.severity = helix::ErrorSeverity::CRITICAL;
+    e.detail = "lane1 couldn't load: lane0's filament is still in the hub.";
+    e.recovery_actions = {{"Recover", "AFC_RESET", "afc::reset", "danger"}};
+    raw->set_error(e);
+
+    helix::ui::RecoveryModalPresenter presenter(nullptr);
+    helix::AmsErrorBridge bridge(presenter);
+    bridge.start();
+
+    ams.set_action(AmsAction::ERROR);
+    helix::ui::UpdateQueue::instance().drain();
+    process_lvgl(20);
+    REQUIRE(presenter.is_visible());
+
+    // A lane jog: the firmware reports Moving, then Idle, and keeps the fault.
+    ams.set_action(AmsAction::LOADING);
+    helix::ui::UpdateQueue::instance().drain();
+    ams.set_action(AmsAction::IDLE);
+    helix::ui::UpdateQueue::instance().drain();
+    process_lvgl(20);
+    CHECK(presenter.is_visible());
+
+    // The fault clears: the held dialog goes on the next sync.
+    raw->set_error(std::nullopt);
+    ams.bump_data_revision();
+    helix::ui::UpdateQueue::instance().drain();
+    process_lvgl(20);
+    CHECK_FALSE(presenter.is_visible());
+
+    ams.set_backend(nullptr);
+}

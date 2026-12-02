@@ -1657,6 +1657,7 @@
   <translation tag="Eject failed" ru="Ошибка извлечения"/>
   <translation tag="Eject needs [force_move] enabled in printer config" ru="Для извлечения нужно включить [force_move] в конфигурации принтера"/>
   <translation tag="Eject the strand back out of the unit" ru="Извлечь пруток из блока"/>
+  <translation tag="Eject {}" ru="Извлечь {}"/>
   <translation tag="Ejecting" ru="Извлечение"/>
   <translation tag="Ejecting the strand" ru="Извлечение прутка"/>
   <translation tag="Electricity" ru="Электричество"/>
@@ -1978,6 +1979,7 @@
   <translation tag="Favorites" ru="Избранное"/>
   <translation tag="Feature not available" ru="Функция недоступна"/>
   <translation tag="Features: " ru="Функции: "/>
+  <translation tag="Feed" ru="Подать"/>
   <translation tag="Feed Assist" ru="Помощь подачи"/>
   <translation tag="Feed assist and bypass macros" ru="Помощь подачи и макросы обхода"/>
   <translation tag="Feed assist and debug tools" ru="Помощь подачи и инструменты отладки"/>
@@ -2474,6 +2476,8 @@
   <translation tag="Hub" ru="Хаб"/>
   <translation tag="Hub &amp; Cutter" ru="Хаб и резак"/>
   <translation tag="Hub Bowden Length" ru="Длина боудена хаба"/>
+  <translation tag="Hub: clear" ru="Хаб: свободен"/>
+  <translation tag="Hub: filament" ru="Хаб: филамент"/>
   <translation tag="Hue" ru="Оттенок"/>
   <translation tag="Humidity" ru="Влажность"/>
   <translation tag="Humidity Sensors" ru="Датчики влажности"/>
@@ -2857,6 +2861,7 @@
   <translation tag="Load Filament" ru="Загрузить филамент"/>
   <translation tag="Load It Back" ru="Загрузить обратно"/>
   <translation tag="Load Profile" ru="Загрузить профиль"/>
+  <translation tag="Load T{}" ru="Загрузить T{}"/>
   <translation tag="Load a filament first before trying to unload" ru="Сначала загрузите филамент, прежде чем пытаться его выгрузить"/>
   <translation tag="Load a matching spool, or load any slot by hand and resume." ru="Загрузите подходящую катушку или вручную загрузите любой слот и продолжите."/>
   <translation tag="Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one" ru="Установите новую катушку в этот слот или включите автопополнение для переключения на подходящую"/>
@@ -2888,6 +2893,7 @@
   <translation tag="Load the head again. If it fails again, unload it, cut the filament end square and load it once more." ru="Снова загрузите головку. Если снова не удастся, выгрузите её, ровно обрежьте конец филамента и загрузите ещё раз."/>
   <translation tag="Load the lane to the nozzle" ru="Загрузить канал до сопла"/>
   <translation tag="Load the required filaments or start anyway?" ru="Загрузить нужные филаменты или начать без них?"/>
+  <translation tag="Load {}" ru="Загрузить {}"/>
   <translation tag="Load, unload, and purge from here. Choose a material to set its temperatures first." ru="Здесь можно загрузить, выгрузить и прочистить филамент. Сначала выберите материал, чтобы задать его температуру."/>
   <translation tag="Load, unload, and swap spools, set temperatures, and monitor runout sensors." ru="Загружайте, выгружайте и меняйте катушки, задавайте температуру и следите за датчиками филамента."/>
   <translation tag="Load, unload, purge, and extrude filament" ru="Загрузка, выгрузка, прочистка и экструзия филамента"/>
@@ -5332,10 +5338,12 @@
   <translation tag="The helper macros are installed and activate after Klipper restarts." ru="Вспомогательные макросы установлены и активируются после перезапуска Klipper."/>
   <translation tag="The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream." ru="Хост-компьютер не отправил перемещения плате управления вовремя, обычно из-за перегрузки: высокая загрузка CPU или swap, медленная SD-карта, нестабильное питание или поток с веб-камеры."/>
   <translation tag="The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination." ru="Хост несколько секунд не получал ответа от этой платы: ослаблен или неисправен кабель USB или CAN, плата потеряла питание или у шины CAN нет терминатора."/>
+  <translation tag="The hub is clear. {} can load now." ru="Хаб свободен. {} теперь можно загрузить."/>
   <translation tag="The label didn&apos;t print: {}" ru="Этикетка не напечатана: {}"/>
   <translation tag="The lane did not reach the toolhead" ru="Канал не дошёл до печатающей головки"/>
   <translation tag="The lane forgets this spool. The filament itself stays where it is." ru="Канал забудет эту катушку. Сам филамент останется на месте."/>
   <translation tag="The lane is empty and ready for a new spool." ru="Канал пуст и готов к новой катушке."/>
+  <translation tag="The lane is loaded. Resume the print?" ru="Канал загружен. Продолжить печать?"/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Press Save to save the spool." ru="Настройки канала не изменены, и катушка не сохранена. Нажмите «Сохранить», чтобы сохранить катушку."/>
   <translation tag="The lane settings weren&apos;t changed." ru="Настройки канала не изменены."/>
   <translation tag="The lane that takes over when this one runs out" ru="Канал, который продолжит, когда этот закончится"/>
@@ -5392,6 +5400,7 @@
   <translation tag="The previous IPv4 settings could not be restored: {}" ru="Не удалось восстановить прежние настройки IPv4: {}"/>
   <translation tag="The previous settings come back in %d seconds unless you keep these." ru="Прежние настройки вернутся через %d с, если вы не оставите эти."/>
   <translation tag="The print already moved to another toolhead" ru="Печать уже перешла на другую печатающую головку"/>
+  <translation tag="The print can no longer resume from here" ru="Печать больше нельзя продолжить отсюда"/>
   <translation tag="The print ended before any layer was printed. Nothing was changed." ru="Печать завершилась до первого слоя. Ничего не изменено."/>
   <translation tag="The print file is damaged" ru="Файл печати повреждён"/>
   <translation tag="The print is canceled and you judge what has printed so far." ru="Печать отменяется, а вы оцениваете то, что уже напечатано."/>
@@ -6629,6 +6638,8 @@
   <translation tag="{} could not preload its filament" ru="{}: не удалось предзагрузить филамент"/>
   <translation tag="{} could not unload" ru="Не удалось выгрузить {}"/>
   <translation tag="{} could not unload its filament" ru="{}: не удалось выгрузить филамент"/>
+  <translation tag="{} couldn&apos;t load: filament is still in the hub." ru="{} не удалось загрузить: в хабе ещё есть филамент."/>
+  <translation tag="{} couldn&apos;t load: {}&apos;s filament is still in the hub." ru="{} не удалось загрузить: филамент {} ещё в хабе."/>
   <translation tag="{} critical" ru="критических: {}"/>
   <translation tag="{} critical hardware issues" ru="{} критические проблемы с оборудованием"/>
   <translation tag="{} critical hardware issues_few" ru="{} критические проблемы с оборудованием"/>

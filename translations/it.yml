@@ -1361,6 +1361,7 @@ translations:
   : Carica o scarica a passi più brevi, oppure aumenta max_extrude_only_distance nella sezione dell'estrusore. Verifica che lo slicer e il G-code iniziale concordino sull'estrusione relativa o assoluta.
   Load stopped: Caricamento interrotto
   "Load, unload, purge, and extrude filament": "Carica, scarica, spurga ed estrudi il filamento"
+  Load {}: 'Carica {}'
   "Load, unload, and purge from here. Choose a material to set its temperatures first.": "Carica, scarica e spurga da qui. Scegli prima un materiale per impostarne le temperature."
   "Load, unload, and swap spools, set temperatures, and monitor runout sensors.": "Carica, scarica e cambia bobine, imposta le temperature e controlla i sensori del filamento."
   Long hair: 'Filo lungo'
@@ -1715,6 +1716,7 @@ translations:
   Eject failed: Espulsione fallita
   Eject needs [force_move] enabled in printer config: L'espulsione richiede [force_move] abilitato nella configurazione della stampante
   Eject the strand back out of the unit: 'Espellere il filo fuori dall''unità'
+  Eject {}: 'Espelli {}'
   Ejecting: Espulsione
   Ejecting the strand: 'Espulsione del filo'
   Electricity: "Elettricità"
@@ -2040,6 +2042,7 @@ translations:
   Favorites: 'Preferiti'
   Feature not available: Funzione non disponibile
   'Features: ': 'Caratteristiche: '
+  Feed: 'Avanza'
   Feed Assist: 'Assistenza all''alimentazione'
   Feed assist and bypass macros: 'Assistenza all''alimentazione e macro di bypass'
   Feed assist and debug tools: Assistenza all'alimentazione e strumenti di debug
@@ -2543,6 +2546,8 @@ translations:
   Hub: Hub
   Hub & Cutter: 'Hub e taglierina'
   Hub Bowden Length: 'Lunghezza del bowden dell''hub'
+  'Hub: clear': 'Hub: libero'
+  'Hub: filament': 'Hub: filamento'
   Hue: Tonalità
   Humidity: Umidità
   Humidity inside the enclosure: Umidità nella camera
@@ -2948,6 +2953,7 @@ translations:
   Load Extruder: 'Carica estrusore'
   Load Failed: 'Caricamento non riuscito'
   Load Filament: Carica filamento
+  Load T{}: 'Carica T{}'
   Load a filament first before trying to unload: Prima carica il filamento, poi prova a scaricarlo
   Load a matching spool, or load any slot by hand and resume.: Carica una bobina corrispondente, oppure carica a mano uno slot qualsiasi e riprendi.
   Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one: Caricare una nuova bobina in questo slot, oppure attivare il rifornimento automatico per passare a una compatibile
@@ -5452,10 +5458,12 @@ translations:
   : 'Il computer host non ha inviato in tempo i movimenti alla scheda di controllo, di solito perché è sovraccarico: uso elevato di CPU o di swap, una scheda SD lenta, un alimentatore instabile o uno stream della webcam.'
   ? 'The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination.'
   : "L'host non ha ricevuto nulla da questa scheda per diversi secondi: un cavo USB o CAN allentato o guasto, la scheda che ha perso l'alimentazione oppure un bus CAN senza terminazione."
+  The hub is clear. {} can load now.: 'L''hub è libero. {} ora può caricare.'
   "The label didn't print: {}": "L'etichetta non è stata stampata: {}"
   The lane did not reach the toolhead: 'La corsia non ha raggiunto la testina'
   The lane forgets this spool. The filament itself stays where it is.: 'La corsia dimentica questa bobina. Il filamento resta dov''è.'
   The lane is empty and ready for a new spool.: 'La corsia è vuota e pronta per una nuova bobina.'
+  The lane is loaded. Resume the print?: 'La corsia è caricata. Riprendere la stampa?'
   The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.: 'Le impostazioni della corsia non sono state modificate e la bobina non è stata salvata. Premi Salva per salvare la bobina.'
   The lane settings weren't changed.: 'Le impostazioni della corsia non sono state modificate.'
   The lane that takes over when this one runs out: 'La corsia che subentra quando questa si esaurisce'
@@ -5519,6 +5527,7 @@ translations:
   'The previous IPv4 settings could not be restored: {}': 'Impossibile ripristinare le impostazioni IPv4 precedenti: {}'
   The previous settings come back in %d seconds unless you keep these.: 'Le impostazioni precedenti tornano tra %d secondi, a meno che tu non mantenga queste.'
   The print already moved to another toolhead: 'La stampa è già passata a un''altra testina'
+  The print can no longer resume from here: 'La stampa non può più riprendere da qui'
   The print ended before any layer was printed. Nothing was changed.: La stampa è terminata prima di stampare uno strato. Non è stato cambiato nulla.
   The print file is damaged: Il file di stampa è danneggiato
   The print is canceled and you judge what has printed so far.: "La stampa viene annullata e valuti quanto stampato finora."
@@ -6793,6 +6802,8 @@ translations:
   '{} could not preload its filament': '{} non è riuscita a precaricare il suo filamento'
   '{} could not unload': Impossibile scaricare {}
   '{} could not unload its filament': '{} non è riuscita a scaricare il suo filamento'
+  "{} couldn't load: filament is still in the hub.": '{} non è riuscito a caricare: c''è ancora filamento nell''hub.'
+  "{} couldn't load: {}'s filament is still in the hub.": '{} non è riuscito a caricare: il filamento di {} è ancora nell''hub.'
   '{} critical': '{} critici'
   '{} critical hardware issues': '{} problemi hardware critici'
   '{} d': "{} g"

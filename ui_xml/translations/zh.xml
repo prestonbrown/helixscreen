@@ -1612,6 +1612,7 @@
   <translation tag="Eject failed" zh="弹出失败"/>
   <translation tag="Eject needs [force_move] enabled in printer config" zh="弹出需要在打印机配置中启用 [force_move]"/>
   <translation tag="Eject the strand back out of the unit" zh="将耗材从单元中弹出"/>
+  <translation tag="Eject {}" zh="弹出{}"/>
   <translation tag="Ejecting" zh="弹出中"/>
   <translation tag="Ejecting the strand" zh="正在弹出耗材"/>
   <translation tag="Electricity" zh="电费"/>
@@ -1933,6 +1934,7 @@
   <translation tag="Favorites" zh="收藏"/>
   <translation tag="Feature not available" zh="功能不可用"/>
   <translation tag="Features: " zh="特性: "/>
+  <translation tag="Feed" zh="送料"/>
   <translation tag="Feed Assist" zh="送料辅助"/>
   <translation tag="Feed assist and bypass macros" zh="送料辅助与旁路宏"/>
   <translation tag="Feed assist and debug tools" zh="送料辅助与调试工具"/>
@@ -2426,6 +2428,8 @@
   <translation tag="Hub" zh="集线器"/>
   <translation tag="Hub &amp; Cutter" zh="集线器与切刀"/>
   <translation tag="Hub Bowden Length" zh="集线器波顿管长度"/>
+  <translation tag="Hub: clear" zh="集线器: 空闲"/>
+  <translation tag="Hub: filament" zh="集线器: 有耗材"/>
   <translation tag="Hue" zh="色相"/>
   <translation tag="Humidity" zh="湿度"/>
   <translation tag="Humidity Sensors" zh="湿度传感器"/>
@@ -2809,6 +2813,7 @@
   <translation tag="Load Filament" zh="加载耗材"/>
   <translation tag="Load It Back" zh="重新加载"/>
   <translation tag="Load Profile" zh="加载配置"/>
+  <translation tag="Load T{}" zh="加载T{}"/>
   <translation tag="Load a filament first before trying to unload" zh="请先装载耗材，再尝试卸载"/>
   <translation tag="Load a matching spool, or load any slot by hand and resume." zh="请加载匹配的料盘，或手动加载任意槽位后恢复。"/>
   <translation tag="Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one" zh="请在此槽位装入新料盘，或开启自动续料以切换到匹配的料盘"/>
@@ -2840,6 +2845,7 @@
   <translation tag="Load the head again. If it fails again, unload it, cut the filament end square and load it once more." zh="请重新装载该工具头。如再次失败，请卸载，将耗材端部剪平后再装载一次。"/>
   <translation tag="Load the lane to the nozzle" zh="将耗材通道加载到喷嘴"/>
   <translation tag="Load the required filaments or start anyway?" zh="加载所需耗材还是直接开始？"/>
+  <translation tag="Load {}" zh="加载{}"/>
   <translation tag="Load, unload, and purge from here. Choose a material to set its temperatures first." zh="在此加载、卸载和排料。先选择材料以设置其温度。"/>
   <translation tag="Load, unload, and swap spools, set temperatures, and monitor runout sensors." zh="加载、卸载和更换料盘，设置温度，并监控耗材传感器。"/>
   <translation tag="Load, unload, purge, and extrude filament" zh="装载、卸载、清洗和挤出耗材"/>
@@ -5266,10 +5272,12 @@
   <translation tag="The helper macros are installed and activate after Klipper restarts." zh="帮助宏已安装，将在 Klipper 重启后启用。"/>
   <translation tag="The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream." zh="主机未能及时向控制板发送移动指令，通常是因为负载过高：CPU 或交换空间占用高、SD 卡太慢、电源不稳，或正在推送摄像头视频流。"/>
   <translation tag="The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination." zh="主机已有数秒未收到此主板的任何消息：USB 或 CAN 线缆松动或损坏、主板断电，或 CAN 总线缺少终端电阻。"/>
+  <translation tag="The hub is clear. {} can load now." zh="集线器已空闲。{}现在可以加载。"/>
   <translation tag="The label didn&apos;t print: {}" zh="标签未打印：{}"/>
   <translation tag="The lane did not reach the toolhead" zh="耗材通道未到达工具头"/>
   <translation tag="The lane forgets this spool. The filament itself stays where it is." zh="耗材通道将忘记此料盘。耗材本身保持原位。"/>
   <translation tag="The lane is empty and ready for a new spool." zh="耗材通道已空，可放入新料盘。"/>
+  <translation tag="The lane is loaded. Resume the print?" zh="耗材通道已加载。恢复打印?"/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Press Save to save the spool." zh="耗材通道设置未更改，料盘也未保存。请点击保存以保存料盘。"/>
   <translation tag="The lane settings weren&apos;t changed." zh="耗材通道设置未更改。"/>
   <translation tag="The lane that takes over when this one runs out" zh="此耗材通道用尽时接替的耗材通道"/>
@@ -5326,6 +5334,7 @@
   <translation tag="The previous IPv4 settings could not be restored: {}" zh="无法恢复之前的 IPv4 设置：{}"/>
   <translation tag="The previous settings come back in %d seconds unless you keep these." zh="如果不保留这些设置，之前的设置将在 %d 秒后恢复。"/>
   <translation tag="The print already moved to another toolhead" zh="打印已转移到另一个工具头"/>
+  <translation tag="The print can no longer resume from here" zh="无法再从此处恢复打印"/>
   <translation tag="The print ended before any layer was printed. Nothing was changed." zh="打印在任何一层完成前就结束了。未做任何更改。"/>
   <translation tag="The print file is damaged" zh="打印文件已损坏"/>
   <translation tag="The print is canceled and you judge what has printed so far." zh="打印将被取消，你根据已打印的部分进行判断。"/>
@@ -6557,6 +6566,8 @@
   <translation tag="{} could not preload its filament" zh="{} 无法预装载耗材"/>
   <translation tag="{} could not unload" zh="{} 无法卸载"/>
   <translation tag="{} could not unload its filament" zh="{} 无法卸载耗材"/>
+  <translation tag="{} couldn&apos;t load: filament is still in the hub." zh="{}无法加载: 集线器中仍有耗材。"/>
+  <translation tag="{} couldn&apos;t load: {}&apos;s filament is still in the hub." zh="{}无法加载: {}的耗材仍在集线器中。"/>
   <translation tag="{} critical" zh="{} 个严重"/>
   <translation tag="{} critical hardware issues" zh="{} 个关键硬件问题"/>
   <translation tag="{} d" zh="{} 天"/>

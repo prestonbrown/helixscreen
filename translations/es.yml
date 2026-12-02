@@ -1361,6 +1361,7 @@ translations:
   : Carga o descarga en pasos más cortos, o sube max_extrude_only_distance en la sección del extrusor. Comprueba que el laminador y el G-code de inicio coincidan en extrusión relativa o absoluta.
   Load stopped: Carga detenida
   "Load, unload, purge, and extrude filament": "Cargar, descargar, purgar y extruir filamento"
+  Load {}: 'Cargar {}'
   "Load, unload, and purge from here. Choose a material to set its temperatures first.": "Carga, descarga y purga desde aquí. Elige primero un material para ajustar sus temperaturas."
   "Load, unload, and swap spools, set temperatures, and monitor runout sensors.": "Carga, descarga y cambia bobinas, ajusta temperaturas y supervisa los sensores de filamento."
   Long hair: 'Hilo largo'
@@ -1715,6 +1716,7 @@ translations:
   Eject failed: Error al expulsar
   Eject needs [force_move] enabled in printer config: La expulsión requiere [force_move] habilitado en la configuración de la impresora
   Eject the strand back out of the unit: 'Expulsar el filamento fuera de la unidad'
+  Eject {}: 'Expulsar {}'
   Ejecting: Expulsando
   Ejecting the strand: 'Expulsando el filamento'
   Electricity: "Electricidad"
@@ -2040,6 +2042,7 @@ translations:
   Favorites: 'Favoritos'
   Feature not available: Función no disponible
   'Features: ': 'Características: '
+  Feed: 'Avanzar'
   Feed Assist: 'Asistencia de alimentación'
   Feed assist and bypass macros: 'Asistencia de avance y macros de bypass'
   Feed assist and debug tools: Asistencia de avance y herramientas de depuración
@@ -2543,6 +2546,8 @@ translations:
   Hub: Hub
   Hub & Cutter: 'Hub y cortador'
   Hub Bowden Length: 'Longitud del bowden del hub'
+  'Hub: clear': 'Hub: libre'
+  'Hub: filament': 'Hub: filamento'
   Hue: Tono
   Humidity: Humedad
   Humidity inside the enclosure: Humedad dentro de la cámara
@@ -2948,6 +2953,7 @@ translations:
   Load Extruder: 'Cargar extrusor'
   Load Failed: 'Fallo al cargar'
   Load Filament: Cargar Filamento
+  Load T{}: 'Cargar T{}'
   Load a filament first before trying to unload: Cargue primero filamento antes de intentar descargar
   Load a matching spool, or load any slot by hand and resume.: Carga una bobina compatible, o carga cualquier ranura a mano y reanuda.
   Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one: Cargue una bobina nueva en esta ranura, o active el rellenado automático para cambiar a una equivalente
@@ -5452,10 +5458,12 @@ translations:
   : 'El ordenador host no envió los movimientos a la placa controladora a tiempo, normalmente porque está sobrecargado: uso alto de CPU o de swap, una tarjeta SD lenta, una fuente de alimentación inestable o una transmisión de webcam.'
   ? 'The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination.'
   : 'El host no recibió nada de esta placa durante varios segundos: un cable USB o CAN suelto o averiado, la placa sin alimentación o un bus CAN sin terminación.'
+  The hub is clear. {} can load now.: 'El hub está libre. {} ya puede cargar.'
   "The label didn't print: {}": "La etiqueta no se imprimió: {}"
   The lane did not reach the toolhead: 'El carril no llegó al cabezal'
   The lane forgets this spool. The filament itself stays where it is.: 'El carril olvida esta bobina. El filamento se queda donde está.'
   The lane is empty and ready for a new spool.: 'El carril está vacío y listo para una bobina nueva.'
+  The lane is loaded. Resume the print?: 'El carril está cargado. ¿Reanudar la impresión?'
   The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.: 'Los ajustes del carril no se cambiaron y la bobina no se guardó. Pulsa Guardar para guardar la bobina.'
   The lane settings weren't changed.: 'Los ajustes del carril no se cambiaron.'
   The lane that takes over when this one runs out: 'El carril que toma el relevo cuando este se agota'
@@ -5519,6 +5527,7 @@ translations:
   'The previous IPv4 settings could not be restored: {}': 'No se pudo restaurar la configuración IPv4 anterior: {}'
   The previous settings come back in %d seconds unless you keep these.: 'La configuración anterior vuelve en %d segundos a menos que mantengas esta.'
   The print already moved to another toolhead: 'La impresión ya pasó a otro cabezal'
+  The print can no longer resume from here: 'La impresión ya no puede reanudarse desde aquí'
   The print ended before any layer was printed. Nothing was changed.: La impresión terminó antes de imprimir ninguna capa. No se cambió nada.
   The print file is damaged: El archivo de impresión está dañado
   The print is canceled and you judge what has printed so far.: "La impresión se cancela y tú evalúas lo impreso hasta ahora."
@@ -6793,6 +6802,8 @@ translations:
   '{} could not preload its filament': '{} no pudo precargar su filamento'
   '{} could not unload': '{} no pudo descargar'
   '{} could not unload its filament': '{} no pudo descargar su filamento'
+  "{} couldn't load: filament is still in the hub.": '{} no pudo cargar: todavía hay filamento en el hub.'
+  "{} couldn't load: {}'s filament is still in the hub.": '{} no pudo cargar: el filamento de {} sigue en el hub.'
   '{} critical': '{} crítico(s)'
   '{} critical hardware issues': '{} problemas de hardware crítico'
   '{} d': "{} d"

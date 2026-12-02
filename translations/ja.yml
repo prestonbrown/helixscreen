@@ -1361,6 +1361,7 @@ translations:
   : 装填や排出を短く分けて行うか、エクストルーダーセクションの max_extrude_only_distance を上げてください。スライサーと開始 G-code で相対／絶対押し出しの設定が一致しているか確認してください。
   Load stopped: 'ロードを停止しました'
   "Load, unload, purge, and extrude filament": "フィラメントのロード、アンロード、パージ、押し出し"
+  Load {}: '{}を装填'
   "Load, unload, and purge from here. Choose a material to set its temperatures first.": "ここで装填、排出、パージを行います。先に材料を選ぶと温度が設定されます。"
   "Load, unload, and swap spools, set temperatures, and monitor runout sensors.": "スプールの装填、排出、交換、温度の設定、フィラメントセンサーの監視ができます。"
   Long hair: '長い糸'
@@ -1715,6 +1716,7 @@ translations:
   Eject failed: イジェクトに失敗しました
   Eject needs [force_move] enabled in printer config: 取り出しにはプリンター設定で [force_move] を有効にする必要があります
   Eject the strand back out of the unit: 'フィラメントをユニットの外へ取り出す'
+  Eject {}: '{}を取り出し'
   Ejecting: 排出中
   Ejecting the strand: 'フィラメントを取り出し中'
   Electricity: "電気代"
@@ -2040,6 +2042,7 @@ translations:
   Favorites: 'お気に入り'
   Feature not available: この機能は利用できません
   'Features: ': '機能: '
+  Feed: '送り'
   Feed Assist: '送りアシスト'
   Feed assist and bypass macros: '送りアシストとバイパスマクロ'
   Feed assist and debug tools: 送りアシストとデバッグツール
@@ -2543,6 +2546,8 @@ translations:
   Hub: ハブ
   Hub & Cutter: 'ハブとカッター'
   Hub Bowden Length: 'ハブのボーデン長'
+  'Hub: clear': 'ハブ: 空き'
+  'Hub: filament': 'ハブ: フィラメントあり'
   Hue: 色相
   Humidity: 湿度
   Humidity inside the enclosure: チャンバー内の湿度
@@ -2948,6 +2953,7 @@ translations:
   Load Extruder: 'エクストルーダーに装填'
   Load Failed: '装填に失敗しました'
   Load Filament: フィラメントを装填
+  Load T{}: 'T{}を装填'
   Load a filament first before trying to unload: 排出する前にまずフィラメントを装填してください
   Load a matching spool, or load any slot by hand and resume.: 一致するスプールを装填するか、任意のスロットに手動で装填して再開してください。
   Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one: このスロットに新しいスプールをセットするか、自動補充を有効にして一致するスプールに切り替えてください
@@ -5452,10 +5458,12 @@ translations:
   : 'ホストコンピューターが制御ボードへ時間内に移動を送れませんでした。通常は過負荷が原因です: CPU やスワップの使用率が高い、SD カードが遅い、電源が不安定、またはウェブカメラの配信です。'
   ? 'The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination.'
   : 'ホストがこのボードから数秒間応答を受け取りませんでした: USB または CAN ケーブルの緩みや故障、ボードの電源喪失、または終端のない CAN バスです。'
+  The hub is clear. {} can load now.: 'ハブが空きました。{}を装填できます。'
   "The label didn't print: {}": "ラベルを印刷できませんでした: {}"
   The lane did not reach the toolhead: 'レーンがツールヘッドに届きませんでした'
   The lane forgets this spool. The filament itself stays where it is.: 'レーンはこのスプールの情報を消去します。フィラメント自体はそのままです。'
   The lane is empty and ready for a new spool.: 'レーンは空で、新しいスプールを入れられます。'
+  The lane is loaded. Resume the print?: 'レーンを装填しました。印刷を再開しますか?'
   The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.: 'レーン設定は変更されず、スプールも保存されていません。保存をタップしてスプールを保存してください。'
   The lane settings weren't changed.: 'レーン設定は変更されていません。'
   The lane that takes over when this one runs out: 'このレーンが切れたときに引き継ぐレーン'
@@ -5519,6 +5527,7 @@ translations:
   'The previous IPv4 settings could not be restored: {}': '以前のIPv4設定を復元できませんでした: {}'
   The previous settings come back in %d seconds unless you keep these.: 'この設定を保持しない場合、%d 秒後に以前の設定に戻ります。'
   The print already moved to another toolhead: '印刷はすでに別のツールヘッドに移っています'
+  The print can no longer resume from here: 'ここからは印刷を再開できなくなりました'
   The print ended before any layer was printed. Nothing was changed.: レイヤーが印刷される前に印刷が終了しました。何も変更されていません。
   The print file is damaged: 印刷ファイルが破損しています
   The print is canceled and you judge what has printed so far.: "印刷はキャンセルされ、ここまでに印刷された部分で判断します。"
@@ -6793,6 +6802,8 @@ translations:
   '{} could not preload its filament': '{} にフィラメントを予備装填できませんでした'
   '{} could not unload': '{} を排出できませんでした'
   '{} could not unload its filament': '{} からフィラメントを排出できませんでした'
+  "{} couldn't load: filament is still in the hub.": '{}を装填できません: ハブにまだフィラメントがあります。'
+  "{} couldn't load: {}'s filament is still in the hub.": '{}を装填できません: {}のフィラメントがまだハブにあります。'
   '{} critical': '重大 {} 件'
   '{} critical hardware issues': '{} 個の重要なハードウェアの問題'
   '{} d': "{}日"

@@ -1361,6 +1361,7 @@ translations:
   : 请分多次短距离加载或卸载，或调高挤出机段中的 max_extrude_only_distance。请检查切片软件与起始 G-code 在相对/绝对挤出上是否一致。
   Load stopped: '装载已停止'
   "Load, unload, purge, and extrude filament": "装载、卸载、清洗和挤出耗材"
+  Load {}: '加载{}'
   "Load, unload, and purge from here. Choose a material to set its temperatures first.": "在此加载、卸载和排料。先选择材料以设置其温度。"
   "Load, unload, and swap spools, set temperatures, and monitor runout sensors.": "加载、卸载和更换料盘，设置温度，并监控耗材传感器。"
   Long hair: '长拉丝'
@@ -1715,6 +1716,7 @@ translations:
   Eject failed: 弹出失败
   Eject needs [force_move] enabled in printer config: 弹出需要在打印机配置中启用 [force_move]
   Eject the strand back out of the unit: '将耗材从单元中弹出'
+  Eject {}: '弹出{}'
   Ejecting: 弹出中
   Ejecting the strand: '正在弹出耗材'
   Electricity: "电费"
@@ -2040,6 +2042,7 @@ translations:
   Favorites: '收藏'
   Feature not available: 功能不可用
   'Features: ': '特性: '
+  Feed: '送料'
   Feed Assist: '送料辅助'
   Feed assist and bypass macros: '送料辅助与旁路宏'
   Feed assist and debug tools: 送料辅助与调试工具
@@ -2543,6 +2546,8 @@ translations:
   Hub: 集线器
   Hub & Cutter: '集线器与切刀'
   Hub Bowden Length: '集线器波顿管长度'
+  'Hub: clear': '集线器: 空闲'
+  'Hub: filament': '集线器: 有耗材'
   Hue: 色相
   Humidity: 湿度
   Humidity inside the enclosure: 腔体内的湿度
@@ -2948,6 +2953,7 @@ translations:
   Load Extruder: '加载挤出机'
   Load Failed: '装载失败'
   Load Filament: 加载耗材
+  Load T{}: '加载T{}'
   Load a filament first before trying to unload: 请先装载耗材，再尝试卸载
   Load a matching spool, or load any slot by hand and resume.: 请加载匹配的料盘，或手动加载任意槽位后恢复。
   Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one: 请在此槽位装入新料盘，或开启自动续料以切换到匹配的料盘
@@ -5452,10 +5458,12 @@ translations:
   : 主机未能及时向控制板发送移动指令，通常是因为负载过高：CPU 或交换空间占用高、SD 卡太慢、电源不稳，或正在推送摄像头视频流。
   ? 'The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination.'
   : 主机已有数秒未收到此主板的任何消息：USB 或 CAN 线缆松动或损坏、主板断电，或 CAN 总线缺少终端电阻。
+  The hub is clear. {} can load now.: '集线器已空闲。{}现在可以加载。'
   "The label didn't print: {}": "标签未打印：{}"
   The lane did not reach the toolhead: '耗材通道未到达工具头'
   The lane forgets this spool. The filament itself stays where it is.: '耗材通道将忘记此料盘。耗材本身保持原位。'
   The lane is empty and ready for a new spool.: '耗材通道已空，可放入新料盘。'
+  The lane is loaded. Resume the print?: '耗材通道已加载。恢复打印?'
   The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.: '耗材通道设置未更改，料盘也未保存。请点击保存以保存料盘。'
   The lane settings weren't changed.: '耗材通道设置未更改。'
   The lane that takes over when this one runs out: '此耗材通道用尽时接替的耗材通道'
@@ -5519,6 +5527,7 @@ translations:
   'The previous IPv4 settings could not be restored: {}': '无法恢复之前的 IPv4 设置：{}'
   The previous settings come back in %d seconds unless you keep these.: '如果不保留这些设置，之前的设置将在 %d 秒后恢复。'
   The print already moved to another toolhead: '打印已转移到另一个工具头'
+  The print can no longer resume from here: '无法再从此处恢复打印'
   The print ended before any layer was printed. Nothing was changed.: 打印在任何一层完成前就结束了。未做任何更改。
   The print file is damaged: 打印文件已损坏
   The print is canceled and you judge what has printed so far.: "打印将被取消，你根据已打印的部分进行判断。"
@@ -6793,6 +6802,8 @@ translations:
   '{} could not preload its filament': '{} 无法预装载耗材'
   '{} could not unload': '{} 无法卸载'
   '{} could not unload its filament': '{} 无法卸载耗材'
+  "{} couldn't load: filament is still in the hub.": '{}无法加载: 集线器中仍有耗材。'
+  "{} couldn't load: {}'s filament is still in the hub.": '{}无法加载: {}的耗材仍在集线器中。'
   '{} critical': '{} 个严重'
   '{} critical hardware issues': '{} 个关键硬件问题'
   '{} d': "{} 天"

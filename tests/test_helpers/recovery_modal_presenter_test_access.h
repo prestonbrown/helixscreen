@@ -56,4 +56,8 @@ struct RecoveryModalPresenterTestAccess {
     static const std::string& shown_detail(const helix::ui::RecoveryModalPresenter& p) {
         return p.shown_detail_;
     }
+    /// What the Resume offer's button re-checks before it sends.
+    static bool resume_still_due(const helix::ui::RecoveryModalPresenter& p, int lane) {
+        return p.resume_still_due(lane);
+    }
 };

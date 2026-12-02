@@ -1363,6 +1363,7 @@ translations:
   : Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion.
   Load stopped: Load stopped
   "Load, unload, purge, and extrude filament": "Load, unload, purge, and extrude filament"
+  Load {}: Load {}
   "Load, unload, and purge from here. Choose a material to set its temperatures first.": "Load, unload, and purge from here. Choose a material to set its temperatures first."
   "Load, unload, and swap spools, set temperatures, and monitor runout sensors.": "Load, unload, and swap spools, set temperatures, and monitor runout sensors."
   Long hair: Long hair
@@ -1709,6 +1710,7 @@ translations:
   Eject failed: Eject failed
   Eject needs [force_move] enabled in printer config: Eject needs [force_move] enabled in printer config
   Eject the strand back out of the unit: Eject the strand back out of the unit
+  Eject {}: Eject {}
   Ejecting: Ejecting
   Ejecting the strand: Ejecting the strand
   Electricity: Electricity
@@ -2032,6 +2034,7 @@ translations:
   Favorites: Favorites
   Feature not available: Feature not available
   'Features: ': 'Features: '
+  Feed: Feed
   Feed Assist: Feed Assist
   Feed assist and bypass macros: Feed assist and bypass macros
   Feed assist and debug tools: Feed assist and debug tools
@@ -2532,6 +2535,8 @@ translations:
   Hub: Hub
   Hub & Cutter: Hub & Cutter
   Hub Bowden Length: Hub Bowden Length
+  'Hub: clear': 'Hub: clear'
+  'Hub: filament': 'Hub: filament'
   Hue: Hue
   Humidity: Humidity
   Humidity inside the enclosure: Humidity inside the enclosure
@@ -2924,6 +2929,7 @@ translations:
   Load Extruder: Load Extruder
   Load Failed: Load Failed
   Load Filament: Load Filament
+  Load T{}: Load T{}
   Load a filament first before trying to unload: Load a filament first before trying to unload
   Load a matching spool, or load any slot by hand and resume.: Load a matching spool, or load any slot by hand and resume.
   Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one: Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one
@@ -5419,10 +5425,12 @@ translations:
   : 'The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream.'
   ? 'The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination.'
   : 'The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination.'
+  The hub is clear. {} can load now.: The hub is clear. {} can load now.
   "The label didn't print: {}": "The label didn't print: {}"
   The lane did not reach the toolhead: The lane did not reach the toolhead
   The lane forgets this spool. The filament itself stays where it is.: The lane forgets this spool. The filament itself stays where it is.
   The lane is empty and ready for a new spool.: The lane is empty and ready for a new spool.
+  The lane is loaded. Resume the print?: The lane is loaded. Resume the print?
   The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.: The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.
   The lane settings weren't changed.: The lane settings weren't changed.
   The lane that takes over when this one runs out: The lane that takes over when this one runs out
@@ -5485,6 +5493,7 @@ translations:
   'The previous IPv4 settings could not be restored: {}': 'The previous IPv4 settings could not be restored: {}'
   The previous settings come back in %d seconds unless you keep these.: The previous settings come back in %d seconds unless you keep these.
   The print already moved to another toolhead: The print already moved to another toolhead
+  The print can no longer resume from here: The print can no longer resume from here
   The print ended before any layer was printed. Nothing was changed.: The print ended before any layer was printed. Nothing was changed.
   The print file is damaged: The print file is damaged
   The print is canceled and you judge what has printed so far.: The print is canceled and you judge what has printed so far.
@@ -6754,6 +6763,8 @@ translations:
   '{} could not preload its filament': '{} could not preload its filament'
   '{} could not unload': '{} could not unload'
   '{} could not unload its filament': '{} could not unload its filament'
+  "{} couldn't load: filament is still in the hub.": "{} couldn't load: filament is still in the hub."
+  "{} couldn't load: {}'s filament is still in the hub.": "{} couldn't load: {}'s filament is still in the hub."
   '{} critical': '{} critical'
   '{} critical hardware issues': '{} critical hardware issues'
   '{} d': '{} d'

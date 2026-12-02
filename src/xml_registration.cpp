@@ -75,6 +75,7 @@
 #include "helix_fs.h"
 #include "helix_sparkline.h"
 #include "page_scroll_auto_inject.h"
+#include "recovery_hub_block.h"
 #include "setting_group.h"
 #include "theme_manager.h"
 #include "z_offset_utils.h"
@@ -417,6 +418,8 @@ void register_xml_components() {
     // <fault_path> + its fault_path_segment subject, embedded by the modals
     // that can show a positioned lane fault.
     helix::ui::fault_path_register();
+    // The hub card's subjects and jog callbacks, bound by recovery_fault_modal.xml.
+    helix::ui::recovery_hub_block_register();
     // NOTE: Other AMS widgets (ams_slot, filament_path_canvas) are
     // registered lazily in ui_panel_ams.cpp when the AMS panel is first accessed
 
