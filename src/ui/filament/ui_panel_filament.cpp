@@ -1395,7 +1395,7 @@ bool FilamentPanel::handle_preset_longpress(int slot) {
         [slot](lv_obj_t* screen) { get_global_filament_panel().open_preset_macro(screen, slot); },
         macro && macro->names_a_macro() ? *macro->preheat_macro : std::string{},
         !macro || macro->macro_heats());
-    // Fires synchronously on the main thread from the modal's Select button click —
+    // Fires synchronously on the main thread from a product row tap —
     // so call straight through get_global_filament_panel() (singleton, lives for
     // process lifetime) with no defer/lifetime-token needed.
     catalog_picker_.show(screen, std::optional<std::string>(helix::presets::name(slot)),
