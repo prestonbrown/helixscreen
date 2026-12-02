@@ -16,12 +16,15 @@
     <!-- The arrangement the widget's size decided (StackShapeSubjects). -->
     <prop name="columns_subject" type="string" default=""/>
     <prop name="stacked_subject" type="string" default=""/>
+    <!-- How the speed and name sit together (FanStackWidget::value_flow_subject_). -->
+    <prop name="value_flow_subject" type="string" default=""/>
   </api>
   <!--
     Each fan row is [icon][name speed]. The name and speed live in their own
-    inner row so the outer row can flip to a column at taller authored sizes
+    inner box so the outer row can flip to a column at taller authored sizes
     (FanStackWidget::on_size_changed) and put the fan glyph ABOVE the pair
-    without breaking them onto separate lines.
+    without breaking them onto separate lines. In columns the pair stacks the
+    speed over the name; in rows the glyph sits left of that stacked pair.
   -->
   <view name="panel_widget_fan_stack"
         extends="lv_obj" height="100%" flex_grow="1" style_pad_all="0" style_pad_left="#space_xs"
@@ -38,17 +41,19 @@
             style_flex_cross_place="center" style_flex_track_place="center" clickable="false" event_bubble="true">
       <bind_style_if_eq name="styles.flow_row" subject="$stacked_subject" ref_value="0"/>
       <bind_style_if_eq name="styles.flow_column" subject="$stacked_subject" ref_value="1"/>
-      <bind_style_if_eq name="styles.stack_gap_beside" subject="$stacked_subject" ref_value="0"/>
+      <bind_style_if_eq name="styles.flow_row_start" subject="$stacked_subject" ref_value="2"/>
+      <bind_style_if_not_eq name="styles.stack_gap_beside" subject="$stacked_subject" ref_value="1"/>
       <bind_style_if_eq name="styles.stack_gap_stacked" subject="$stacked_subject" ref_value="1"/>
       <bind_style_if_eq name="styles.grow_1" subject="$columns_subject" ref_value="1"/>
       <icon name="fan_stack_part_icon" src="fan" size="xs" variant="secondary" clickable="false" event_bubble="true"/>
       <lv_obj name="fan_stack_part_value"
-              width="content" height="content" style_pad_all="0" scrollable="false" style_flex_main_place="start"
-              style_flex_cross_place="center" style_flex_track_place="center" clickable="false" event_bubble="true">
-        <bind_style_if_eq name="styles.flow_row_reverse" subject="$columns_subject" ref_value="0"/>
-        <bind_style_if_eq name="styles.flow_column" subject="$columns_subject" ref_value="1"/>
-        <bind_style_if_eq name="styles.stack_gap_beside" subject="$columns_subject" ref_value="0"/>
-        <bind_style_if_eq name="styles.stack_gap_stacked" subject="$columns_subject" ref_value="1"/>
+              width="content" height="content" style_pad_all="0" scrollable="false" clickable="false"
+              event_bubble="true">
+        <bind_style_if_eq name="styles.flow_row_reverse" subject="$value_flow_subject" ref_value="0"/>
+        <bind_style_if_eq name="styles.flow_column" subject="$value_flow_subject" ref_value="1"/>
+        <bind_style_if_eq name="styles.flow_column_start" subject="$value_flow_subject" ref_value="2"/>
+        <bind_style_if_eq name="styles.stack_gap_beside" subject="$value_flow_subject" ref_value="0"/>
+        <bind_style_if_not_eq name="styles.stack_gap_stacked" subject="$value_flow_subject" ref_value="0"/>
         <text_small name="fan_stack_part_speed"
                     bind_text="$part_speed_subject" style_text_color="#text" style_text_font="#font_xs"
                     clickable="false" event_bubble="true"/>
@@ -63,17 +68,19 @@
             style_flex_cross_place="center" style_flex_track_place="center" clickable="false" event_bubble="true">
       <bind_style_if_eq name="styles.flow_row" subject="$stacked_subject" ref_value="0"/>
       <bind_style_if_eq name="styles.flow_column" subject="$stacked_subject" ref_value="1"/>
-      <bind_style_if_eq name="styles.stack_gap_beside" subject="$stacked_subject" ref_value="0"/>
+      <bind_style_if_eq name="styles.flow_row_start" subject="$stacked_subject" ref_value="2"/>
+      <bind_style_if_not_eq name="styles.stack_gap_beside" subject="$stacked_subject" ref_value="1"/>
       <bind_style_if_eq name="styles.stack_gap_stacked" subject="$stacked_subject" ref_value="1"/>
       <bind_style_if_eq name="styles.grow_1" subject="$columns_subject" ref_value="1"/>
       <icon name="fan_stack_hotend_icon" src="fan" size="xs" variant="secondary" clickable="false" event_bubble="true"/>
       <lv_obj name="fan_stack_hotend_value"
-              width="content" height="content" style_pad_all="0" scrollable="false" style_flex_main_place="start"
-              style_flex_cross_place="center" style_flex_track_place="center" clickable="false" event_bubble="true">
-        <bind_style_if_eq name="styles.flow_row_reverse" subject="$columns_subject" ref_value="0"/>
-        <bind_style_if_eq name="styles.flow_column" subject="$columns_subject" ref_value="1"/>
-        <bind_style_if_eq name="styles.stack_gap_beside" subject="$columns_subject" ref_value="0"/>
-        <bind_style_if_eq name="styles.stack_gap_stacked" subject="$columns_subject" ref_value="1"/>
+              width="content" height="content" style_pad_all="0" scrollable="false" clickable="false"
+              event_bubble="true">
+        <bind_style_if_eq name="styles.flow_row_reverse" subject="$value_flow_subject" ref_value="0"/>
+        <bind_style_if_eq name="styles.flow_column" subject="$value_flow_subject" ref_value="1"/>
+        <bind_style_if_eq name="styles.flow_column_start" subject="$value_flow_subject" ref_value="2"/>
+        <bind_style_if_eq name="styles.stack_gap_beside" subject="$value_flow_subject" ref_value="0"/>
+        <bind_style_if_not_eq name="styles.stack_gap_stacked" subject="$value_flow_subject" ref_value="0"/>
         <text_small name="fan_stack_hotend_speed"
                     bind_text="$hotend_speed_subject" style_text_color="#text" style_text_font="#font_xs"
                     clickable="false" event_bubble="true"/>
@@ -89,18 +96,20 @@
             hidden="true">
       <bind_style_if_eq name="styles.flow_row" subject="$stacked_subject" ref_value="0"/>
       <bind_style_if_eq name="styles.flow_column" subject="$stacked_subject" ref_value="1"/>
-      <bind_style_if_eq name="styles.stack_gap_beside" subject="$stacked_subject" ref_value="0"/>
+      <bind_style_if_eq name="styles.flow_row_start" subject="$stacked_subject" ref_value="2"/>
+      <bind_style_if_not_eq name="styles.stack_gap_beside" subject="$stacked_subject" ref_value="1"/>
       <bind_style_if_eq name="styles.stack_gap_stacked" subject="$stacked_subject" ref_value="1"/>
       <bind_style_if_eq name="styles.grow_1" subject="$columns_subject" ref_value="1"/>
       <bind_flag_if_eq subject="$has_aux_subject" flag="hidden" ref_value="0"/>
       <icon name="fan_stack_aux_icon" src="fan" size="xs" variant="secondary" clickable="false" event_bubble="true"/>
       <lv_obj name="fan_stack_aux_value"
-              width="content" height="content" style_pad_all="0" scrollable="false" style_flex_main_place="start"
-              style_flex_cross_place="center" style_flex_track_place="center" clickable="false" event_bubble="true">
-        <bind_style_if_eq name="styles.flow_row_reverse" subject="$columns_subject" ref_value="0"/>
-        <bind_style_if_eq name="styles.flow_column" subject="$columns_subject" ref_value="1"/>
-        <bind_style_if_eq name="styles.stack_gap_beside" subject="$columns_subject" ref_value="0"/>
-        <bind_style_if_eq name="styles.stack_gap_stacked" subject="$columns_subject" ref_value="1"/>
+              width="content" height="content" style_pad_all="0" scrollable="false" clickable="false"
+              event_bubble="true">
+        <bind_style_if_eq name="styles.flow_row_reverse" subject="$value_flow_subject" ref_value="0"/>
+        <bind_style_if_eq name="styles.flow_column" subject="$value_flow_subject" ref_value="1"/>
+        <bind_style_if_eq name="styles.flow_column_start" subject="$value_flow_subject" ref_value="2"/>
+        <bind_style_if_eq name="styles.stack_gap_beside" subject="$value_flow_subject" ref_value="0"/>
+        <bind_style_if_not_eq name="styles.stack_gap_stacked" subject="$value_flow_subject" ref_value="0"/>
         <text_small name="fan_stack_aux_speed"
                     bind_text="$aux_speed_subject" style_text_color="#text" style_text_font="#font_xs" clickable="false"
                     event_bubble="true"/>

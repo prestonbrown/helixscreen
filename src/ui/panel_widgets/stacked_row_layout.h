@@ -3,6 +3,7 @@
 #pragma once
 
 #include <algorithm>
+#include <optional>
 
 // Pure layout-decision logic shared by the home widgets that stack labelled
 // rows: Temperatures (temp_stack) and Fan Speeds (fan_stack).
@@ -93,6 +94,34 @@ struct ColumnWidths {
     int margin_px = 0; ///< space kept above the first and below the last row, in Columns and Rows
 };
 
+/// The Rows arrangement on its own: a box taller than a cell and wide enough
+/// holds one row per entry down the box, each a big glyph with its value (and
+/// caption) to the right. Only a widget that measured a beside width for it
+/// (ColumnWidths::beside_plain_px) is offered this. row.text_px is everything
+/// drawn beside the glyph, so a widget that puts its name under the value
+/// passes both lines' height there.
+///
+/// classify_stack_layout() asks this after Columns, behind the side-by-side
+/// width gates. Fan Speeds also asks it directly for a one-cell-wide box,
+/// where a fan's percentage and name beside its glyph still fit.
+[[nodiscard]] inline std::optional<StackLayout>
+classify_rows(int rowspan, int width_px, int height_px, int row_count, const StackedRowMetrics& row,
+              int row_gap_px, const ColumnWidths& cols) {
+    if (rowspan < kIconAboveMinRowspan || cols.beside_plain_px <= 0 || row_count <= 0)
+        return std::nullopt;
+    if (width_px <= 0 || height_px <= 0 || row.icon_px <= 0 || row.text_px <= 0)
+        return std::nullopt;
+    const int rows_h =
+        row_count * std::max(row.icon_px, row.text_px) + (row_count - 1) * row_gap_px;
+    if (height_px < rows_h + 2 * cols.margin_px)
+        return std::nullopt;
+    if (row.label_px > 0 && cols.beside_captioned_px > 0 && width_px >= cols.beside_captioned_px)
+        return StackLayout{StackShape::Rows, true};
+    if (width_px >= cols.beside_plain_px)
+        return StackLayout{StackShape::Rows, false};
+    return std::nullopt;
+}
+
 /// Pick the arrangement for a stacked widget: one decision for Temperatures
 /// and Fan Speeds, which then draw it their own way.
 ///
@@ -137,19 +166,9 @@ struct ColumnWidths {
             return {StackShape::Columns, false};
     }
 
-    // A box taller than a cell and wide enough: one row per heater down the
-    // box, each a big glyph with its value (and caption) to the right. Only a
-    // widget that measured a beside width for it offers this.
-    if (rowspan >= kIconAboveMinRowspan && cols.beside_plain_px > 0) {
-        const int rows_h =
-            row_count * std::max(row.icon_px, row.text_px) + (row_count - 1) * row_gap_px;
-        if (height_px >= rows_h + 2 * cols.margin_px) {
-            if (row.label_px > 0 && width_px >= cols.beside_captioned_px)
-                return {StackShape::Rows, true};
-            if (width_px >= cols.beside_plain_px)
-                return {StackShape::Rows, false};
-        }
-    }
+    if (const auto rows =
+            classify_rows(rowspan, width_px, height_px, row_count, row, row_gap_px, cols))
+        return *rows;
     return out;
 }
 
