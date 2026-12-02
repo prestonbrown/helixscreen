@@ -288,8 +288,8 @@
   <translation tag="AFC failure reset complete" ja="AFCエラーリセット完了"/>
   <translation tag="AFC failure reset failed" ja="AFCエラーリセット失敗"/>
   <translation tag="AFC has no Spoolman configured" ja="AFC に Spoolman が設定されていません"/>
+  <translation tag="AFC has no tip forming routine set (form_tip_cmd)" ja="AFCに先端成形ルーチンが設定されていません (form_tip_cmd)"/>
   <translation tag="AFC has no tip forming section in its config" ja="AFCの設定に先端成形のセクションがありません"/>
-  <translation tag="AFC heats this lane to about" ja="AFCはこのレーンを約"/>
   <translation tag="AFC recovery complete" ja="AFC復旧完了"/>
   <translation tag="AFC recovery failed" ja="AFC復旧失敗"/>
   <translation tag="AFC reset complete" ja="AFCリセット完了"/>
@@ -297,7 +297,6 @@
   <translation tag="AFC retracts filament from the toolhead at end of print" ja="AFCは印刷終了時にツールヘッドからフィラメントを引き戻します"/>
   <translation tag="AFC&apos;s remember_spool is retaining spool info in firmware; that takes precedence over this toggle" ja="AFC の remember_spool がファームウェア側でスプール情報を保持しているため、このトグル設定より優先されます"/>
   <translation tag="AFC.cfg could not be changed. Add these lines to your AFC config:" ja="AFC.cfgを変更できませんでした。AFCの設定に次の行を追加してください:"/>
-  <translation tag="AFC.cfg holds these values, and AFC runs them from the next unload." ja="AFC.cfgにこの値が保存され、次の排出からAFCが使用します。"/>
   <translation tag="AI detection" ja="AI 検出"/>
   <translation tag="ALL DEVICES" ja="すべてのデバイス"/>
   <translation tag="ALL HARDWARE" ja="すべてのハードウェア"/>
@@ -3337,7 +3336,7 @@
   <translation tag="No unit has a servo" ja="サーボを持つユニットがありません"/>
   <translation tag="No unit has an encoder" ja="エンコーダーを持つユニットがありません"/>
   <translation tag="No unload macro found: unload by hand, then start again" ja="排出マクロが見つかりません: 手で排出してから、もう一度始めてください"/>
-  <translation tag="No value has room to change for this tip. Save these values, or tune AFC by hand." ja="この先端に対して変更できる値がありません。この値を保存するか、AFCを手動で調整してください。"/>
+  <translation tag="No value has room to change for this tip. Save these values, or tune {} by hand." ja="この先端に対して変更できる値がありません。この値を保存するか、{}を手動で調整してください。"/>
   <translation tag="No vendors found" ja="ベンダーが見つかりません"/>
   <translation tag="No verified bypass command for this CFS firmware" ja="この CFS ファームウェアには検証済みのバイパスコマンドがありません"/>
   <translation tag="No video player installed - showing the timelapse library" ja="動画プレーヤーがありません – タイムラプス一覧を表示します"/>
@@ -4476,7 +4475,7 @@
   <translation tag="Saving config... Klipper will restart." ja="設定を保存中... Klipper が再起動します。"/>
   <translation tag="Saving offsets..." ja="オフセットを保存中..."/>
   <translation tag="Saving the position and parking the toolhead." ja="位置を保存し、ツールヘッドを退避しています。"/>
-  <translation tag="Saving to AFC.cfg" ja="AFC.cfgに保存中"/>
+  <translation tag="Saving to {}" ja="{}に保存中"/>
   <translation tag="Saving will restart Klipper and CANCEL any active print!" ja="保存すると Klipper が再起動し、アクティブな印刷がキャンセルされます！"/>
   <translation tag="Saving {} results" ja="{}件の結果を保存"/>
   <translation tag="Saving..." ja="保存中..."/>
@@ -6585,7 +6584,9 @@
   <translation tag="{} has no hotend" ja="{}にはホットエンドがありません"/>
   <translation tag="{} heard, 3 must agree" ja="{} 回検出、3 回の一致が必要"/>
   <translation tag="{} heater turned off" ja="{} ヒーターをオフにしました"/>
+  <translation tag="{} heats this lane to about" ja="{}はこのレーンを約"/>
   <translation tag="{} holds the same filament, and the printer uses that one." ja="{}に同じフィラメントがあり、プリンターはそちらを使用します。"/>
+  <translation tag="{} holds these values, and they run from the next unload." ja="{}にこの値が保存され、次の排出から使われます。"/>
   <translation tag="{} is asking to connect to this printer." ja="{} がこのプリンターへの接続を求めています。"/>
   <translation tag="{} is blocked — manual intervention required" ja="{} がブロックされています — 手動での対応が必要です"/>
   <translation tag="{} is due" ja="{} の期限です"/>

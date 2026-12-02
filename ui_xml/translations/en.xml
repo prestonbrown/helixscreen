@@ -288,8 +288,8 @@
   <translation tag="AFC failure reset complete" en="AFC failure reset complete"/>
   <translation tag="AFC failure reset failed" en="AFC failure reset failed"/>
   <translation tag="AFC has no Spoolman configured" en="AFC has no Spoolman configured"/>
+  <translation tag="AFC has no tip forming routine set (form_tip_cmd)" en="AFC has no tip forming routine set (form_tip_cmd)"/>
   <translation tag="AFC has no tip forming section in its config" en="AFC has no tip forming section in its config"/>
-  <translation tag="AFC heats this lane to about" en="AFC heats this lane to about"/>
   <translation tag="AFC recovery complete" en="AFC recovery complete"/>
   <translation tag="AFC recovery failed" en="AFC recovery failed"/>
   <translation tag="AFC reset complete" en="AFC reset complete"/>
@@ -297,7 +297,6 @@
   <translation tag="AFC retracts filament from the toolhead at end of print" en="AFC retracts filament from the toolhead at end of print"/>
   <translation tag="AFC&apos;s remember_spool is retaining spool info in firmware; that takes precedence over this toggle" en="AFC&apos;s remember_spool is retaining spool info in firmware; that takes precedence over this toggle"/>
   <translation tag="AFC.cfg could not be changed. Add these lines to your AFC config:" en="AFC.cfg could not be changed. Add these lines to your AFC config:"/>
-  <translation tag="AFC.cfg holds these values, and AFC runs them from the next unload." en="AFC.cfg holds these values, and AFC runs them from the next unload."/>
   <translation tag="AI detection" en="AI detection"/>
   <translation tag="ALL DEVICES" en="ALL DEVICES"/>
   <translation tag="ALL HARDWARE" en="ALL HARDWARE"/>
@@ -3337,7 +3336,7 @@
   <translation tag="No unit has a servo" en="No unit has a servo"/>
   <translation tag="No unit has an encoder" en="No unit has an encoder"/>
   <translation tag="No unload macro found: unload by hand, then start again" en="No unload macro found: unload by hand, then start again"/>
-  <translation tag="No value has room to change for this tip. Save these values, or tune AFC by hand." en="No value has room to change for this tip. Save these values, or tune AFC by hand."/>
+  <translation tag="No value has room to change for this tip. Save these values, or tune {} by hand." en="No value has room to change for this tip. Save these values, or tune {} by hand."/>
   <translation tag="No vendors found" en="No vendors found"/>
   <translation tag="No verified bypass command for this CFS firmware" en="No verified bypass command for this CFS firmware"/>
   <translation tag="No video player installed - showing the timelapse library" en="No video player installed - showing the timelapse library"/>
@@ -4476,7 +4475,7 @@
   <translation tag="Saving config... Klipper will restart." en="Saving config... Klipper will restart."/>
   <translation tag="Saving offsets..." en="Saving offsets..."/>
   <translation tag="Saving the position and parking the toolhead." en="Saving the position and parking the toolhead."/>
-  <translation tag="Saving to AFC.cfg" en="Saving to AFC.cfg"/>
+  <translation tag="Saving to {}" en="Saving to {}"/>
   <translation tag="Saving will restart Klipper and CANCEL any active print!" en="Saving will restart Klipper and CANCEL any active print!"/>
   <translation tag="Saving {} results" en="Saving {} results"/>
   <translation tag="Saving..." en="Saving..."/>
@@ -6585,7 +6584,9 @@
   <translation tag="{} has no hotend" en="{} has no hotend"/>
   <translation tag="{} heard, 3 must agree" en="{} heard, 3 must agree"/>
   <translation tag="{} heater turned off" en="{} heater turned off"/>
+  <translation tag="{} heats this lane to about" en="{} heats this lane to about"/>
   <translation tag="{} holds the same filament, and the printer uses that one." en="{} holds the same filament, and the printer uses that one."/>
+  <translation tag="{} holds these values, and they run from the next unload." en="{} holds these values, and they run from the next unload."/>
   <translation tag="{} is asking to connect to this printer." en="{} is asking to connect to this printer."/>
   <translation tag="{} is blocked — manual intervention required" en="{} is blocked — manual intervention required"/>
   <translation tag="{} is due" en="{} is due"/>

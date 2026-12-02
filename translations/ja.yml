@@ -323,8 +323,8 @@ translations:
   AFC buffer: AFCバッファー
   AFC failure reset complete: AFCエラーリセット完了
   AFC failure reset failed: AFCエラーリセット失敗
+  AFC has no tip forming routine set (form_tip_cmd): 'AFCに先端成形ルーチンが設定されていません (form_tip_cmd)'
   AFC has no tip forming section in its config: 'AFCの設定に先端成形のセクションがありません'
-  AFC heats this lane to about: 'AFCはこのレーンを約'
   AFC recovery complete: AFC復旧完了
   AFC recovery failed: AFC復旧失敗
   AFC reset complete: AFCリセット完了
@@ -3468,7 +3468,7 @@ translations:
   No unit has an encoder: "エンコーダーを持つユニットがありません"
   'No unload macro found: unload by hand, then start again': '排出マクロが見つかりません: 手で排出してから、もう一度始めてください'
 
-  No value has room to change for this tip. Save these values, or tune AFC by hand.: 'この先端に対して変更できる値がありません。この値を保存するか、AFCを手動で調整してください。'
+  No value has room to change for this tip. Save these values, or tune {} by hand.: 'この先端に対して変更できる値がありません。この値を保存するか、{}を手動で調整してください。'
   No vendors found: ベンダーが見つかりません
   No verified bypass command for this CFS firmware: 'この CFS ファームウェアには検証済みのバイパスコマンドがありません'
   No video player installed - showing the timelapse library: '動画プレーヤーがありません – タイムラプス一覧を表示します'
@@ -4627,7 +4627,7 @@ translations:
   Saving offsets...: オフセットを保存中...
   Saving the position and parking the toolhead.: 位置を保存し、ツールヘッドを退避しています。
 
-  Saving to AFC.cfg: 'AFC.cfgに保存中'
+  Saving to {}: '{}に保存中'
   Saving will restart Klipper and CANCEL any active print!: 保存すると Klipper が再起動し、アクティブな印刷がキャンセルされます！
   Saving {} results: '{}件の結果を保存'
   Saving...: 保存中...
@@ -6640,7 +6640,6 @@ translations:
   'off': オフ
   AFC's remember_spool is retaining spool info in firmware; that takes precedence over this toggle: AFC の remember_spool がファームウェア側でスプール情報を保持しているため、このトグル設定より優先されます
   'AFC.cfg could not be changed. Add these lines to your AFC config:': 'AFC.cfgを変更できませんでした。AFCの設定に次の行を追加してください:'
-  AFC.cfg holds these values, and AFC runs them from the next unload.: 'AFC.cfgにこの値が保存され、次の排出からAFCが使用します。'
   AI detection: AI 検出
   Modifying G-code is not available on this device. Printing original file.: 'このデバイスでは G-code を変更できません。元のファイルを印刷します。'
   Modifying G-code needs the HelixPrint plugin. Printing original file.: G-codeの変更にはHelixPrintプラグインが必要です。元のファイルを印刷します。
@@ -6821,7 +6820,9 @@ translations:
   '{} has no hotend': "{}にはホットエンドがありません"
   '{} heard, 3 must agree': '{} 回検出、3 回の一致が必要'
   '{} heater turned off': '{} ヒーターをオフにしました'
+  '{} heats this lane to about': '{}はこのレーンを約'
   '{} holds the same filament, and the printer uses that one.': '{}に同じフィラメントがあり、プリンターはそちらを使用します。'
+  '{} holds these values, and they run from the next unload.': '{}にこの値が保存され、次の排出から使われます。'
   '{} is asking to connect to this printer.': '{} がこのプリンターへの接続を求めています。'
   '{} is blocked — manual intervention required': '{} がブロックされています — 手動での対応が必要です'
   '{} is due': "{} の期限です"

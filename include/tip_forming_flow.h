@@ -69,6 +69,7 @@ struct TipFormActions {
     bool save = false;             ///< write values() to the config file
     bool save_form_tip_on = false; ///< with save: also turn tip forming on there
     bool release_heat = false;     ///< the heat the tune caused may now be turned off
+    bool record = false;           ///< the save landed: record it in the calibration history
     [[nodiscard]] bool empty() const;
 };
 
@@ -91,6 +92,8 @@ class TipFormFlow {
     }
     /// A lane operation is running.
     [[nodiscard]] bool busy() const;
+    /// Something the tune started has not answered: a lane operation or the save.
+    [[nodiscard]] bool waiting() const;
     /// The tune has finished: left, or left after an operation it waited out.
     [[nodiscard]] bool ended() const {
         return ended_;
@@ -111,11 +114,15 @@ class TipFormFlow {
     /// Result -> Saving.
     TipFormActions save(bool turn_form_tip_on);
     TipFormActions save_finished(bool ok, const std::string& error);
-    /// A print or a firmware restart while the tune holds the machine: -> Failed.
-    TipFormActions interrupted(const std::string& why);
-    /// The user leaves. Mid-operation the tune ends when the operation does.
+    /// A job took the machine, or the firmware refused a command, while the tune is
+    /// live: the firmware's own values and form_tip go back, and a pass under way
+    /// stops (-> Failed). After @p firmware_restarted nothing is sent back: the
+    /// restart has already put the firmware's values back.
+    TipFormActions interrupted(const std::string& why, bool firmware_restarted = false);
+    /// The user leaves. Mid-operation or mid-save the tune ends when that answers.
     TipFormActions leave();
-    /// The screen is going away: the tune ends now, mid-operation or not.
+    /// The screen is going away: the tune ends now, mid-operation or not. A save
+    /// under way counts as made: its values stay with the firmware.
     TipFormActions abandon();
 
     [[nodiscard]] const TipAdjustment& last_adjustment() const {
@@ -131,6 +138,8 @@ class TipFormFlow {
   private:
     TipFormActions begin_pass();
     TipFormActions exit_actions();
+    /// The firmware's own values and form_tip back into @p a, once.
+    void restore_into(TipFormActions& a);
     void fail(const std::string& error);
 
     TipFormSetup setup_;

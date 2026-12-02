@@ -15,8 +15,13 @@ using namespace helix;
 namespace {
 
 /// A configfile query answer holding [AFC] and [AFC_form_tip] as Klipper keys them.
-nlohmann::json settings_response(const std::string& form_tip_cmd, bool with_section) {
-    nlohmann::json settings = {{"afc", {{"form_tip_cmd", form_tip_cmd}}}};
+/// An empty @p form_tip_cmd leaves the option out, as Klipper does for a None default.
+nlohmann::json settings_response(const std::string& form_tip_cmd, bool with_section,
+                                 bool tool_cut = false, bool form_tip = false) {
+    nlohmann::json settings = {{"afc", {{"tool_cut", tool_cut}, {"form_tip", form_tip}}}};
+    if (!form_tip_cmd.empty()) {
+        settings["afc"]["form_tip_cmd"] = form_tip_cmd;
+    }
     if (with_section) {
         settings["afc_form_tip"] = {
             {"cooling_moves", 4}, {"unloading_speed_start", 40.0}, {"unloading_speed", 15.0}};
@@ -29,13 +34,52 @@ class TipBackend : public AmsBackendAfcTestHelper {
     TipBackend() {
         initialize_test_lanes(4);
     }
+    TipBackend(helix::IMoonrakerAPI* api, helix::IMoonrakerClient* client)
+        : AmsBackendAfcTestHelper(api, client) {
+        initialize_test_lanes(4);
+    }
     bool toolhead_homed() const override {
         return true;
     }
-    void answer(const std::string& form_tip_cmd, bool with_section) {
+    void answer(const std::string& form_tip_cmd, bool with_section, bool tool_cut = false,
+                bool form_tip = false) {
         AfcTestAccess::apply_configfile_topology(
-            *this, parse_configfile_topology(settings_response(form_tip_cmd, with_section)));
+            *this, parse_configfile_topology(
+                       settings_response(form_tip_cmd, with_section, tool_cut, form_tip)));
     }
+};
+
+tip::TipFormValues tuned();
+
+/// A backend whose AFC.cfg lives in a mock config root, so a save reads and writes it.
+class SaveFixture : public LVGLTestFixture {
+  public:
+    SaveFixture() : client(MoonrakerClientMock::PrinterType::VORON_24) {
+        state.init_subjects(false);
+        api = std::make_unique<MoonrakerAPIMock>(client, state);
+        backend = std::make_unique<TipBackend>(api.get(), &client);
+        backend->answer("AFC", true);
+    }
+    ~SaveFixture() override {
+        backend.reset();
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    }
+    /// The save's answer, once every hop has run.
+    std::pair<bool, std::string> save(bool turn_on) {
+        std::pair<bool, std::string> answer{false, "no answer"};
+        backend->as<ITipForming>()->save_tip_forming(
+            tuned(), turn_on, [&answer](bool ok, const std::string& e) { answer = {ok, e}; });
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        return answer;
+    }
+    std::string written() {
+        return api->transfers_mock().get_uploaded_config("AFC/AFC.cfg").value_or("");
+    }
+
+    MoonrakerClientMock client;
+    helix::PrinterState state;
+    std::unique_ptr<MoonrakerAPIMock> api;
+    std::unique_ptr<TipBackend> backend;
 };
 
 const char* kAfcCfg = R"([AFC]
@@ -89,6 +133,31 @@ TEST_CASE("AFC tip forming is tunable only with its own routine configured", "[a
         b.answer("_MY_TIP", true);
         CHECK_FALSE(tf->tip_forming_unavailable_reason().empty());
     }
+    SECTION("no routine named, which AFC reads as None") {
+        b.answer("", true);
+        CHECK_FALSE(tf->tip_forming_unavailable_reason().empty());
+    }
+}
+
+TEST_CASE("AFC's cutter and tip forming switches come from configfile.settings",
+          "[afc_tip_forming]") {
+    TipBackend b; // AFC.cfg never downloaded
+    b.answer("AFC", true, /*tool_cut=*/true, /*form_tip=*/true);
+    CHECK(b.as<ITipForming>()->tip_forming_cutter_on());
+    CHECK(b.as<ITipForming>()->tip_forming_enabled());
+}
+
+TEST_CASE("AFC answers a refused SET_TIP_FORMING", "[afc_tip_forming]") {
+    TipBackend b;
+    b.answer("AFC", true);
+    bool ok = true;
+    b.as<ITipForming>()->apply_tip_forming(tuned(), [&ok](bool o, const std::string&) { ok = o; });
+    REQUIRE(b.pending_gcode_error);
+    MoonrakerError err;
+    err.message = "Unknown command";
+    b.pending_gcode_error(err);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK_FALSE(ok);
 }
 
 TEST_CASE("AFC tries values with SET_TIP_FORMING and switches unloads with AFC_TOGGLE_MACRO",
@@ -96,13 +165,13 @@ TEST_CASE("AFC tries values with SET_TIP_FORMING and switches unloads with AFC_T
     TipBackend b;
     b.answer("AFC", true);
     auto* tf = b.as<ITipForming>();
-    tf->apply_tip_forming(tuned());
+    tf->apply_tip_forming(tuned(), nullptr);
     CHECK(b.has_gcode(tip::set_command(tuned())));
     // A runtime try is not what the file holds.
     CHECK(tf->tip_forming_values().cooling_moves == 4);
 
     CHECK_FALSE(tf->tip_forming_enabled());
-    tf->set_tip_forming_enabled(true);
+    tf->set_tip_forming_enabled(true, nullptr);
     CHECK(b.has_gcode("AFC_TOGGLE_MACRO FORM_TIP=1"));
     CHECK(tf->tip_forming_enabled());
 }
@@ -141,34 +210,52 @@ TEST_CASE("AFC runs a pass's steps on the lane and answers when each ends", "[af
     CHECK_FALSE(last_ok); // no such lane
 }
 
-TEST_CASE("AFC saves the changed values into AFC.cfg's tip forming section", "[afc_tip_forming]") {
-    TipBackend b;
-    b.answer("AFC", true);
-    AfcTestAccess::afc_config(b) = std::make_unique<AfcConfigManager>(nullptr);
-    AfcTestAccess::afc_config(b)->load_from_string(kAfcCfg, "AFC/AFC.cfg");
+TEST_CASE_METHOD(SaveFixture, "AFC saves the changed values into AFC.cfg as it is now",
+                 "[afc_tip_forming]") {
+    // The file as a web editor left it after connect, comments included.
+    api->transfers_mock().set_config_files({{"AFC/AFC.cfg", std::string(kAfcCfg) + "# edited\n"}});
+    // The backend's own copy holds an unrelated edit it has not saved.
+    AfcTestAccess::afc_config(*backend) = std::make_unique<AfcConfigManager>(nullptr);
+    AfcTestAccess::afc_config(*backend)->load_from_string(kAfcCfg, "AFC/AFC.cfg");
+    AfcTestAccess::afc_config(*backend)->parser().set("AFC", "poop", "True");
+    AfcTestAccess::afc_config(*backend)->mark_dirty();
 
-    b.as<ITipForming>()->save_tip_forming(tuned(), /*turn_on=*/true, nullptr);
-    const std::string text = AfcTestAccess::afc_config(b)->parser().serialize();
+    const auto answer = save(/*turn_on=*/true);
+    CHECK(answer.first);
+    const std::string text = written();
     CHECK(text.find("cooling_moves: 8") != std::string::npos);
     CHECK(text.find("# strokes") != std::string::npos);
     CHECK(text.find("unloading_speed_start: 80") != std::string::npos);
     CHECK(text.find("unloading_speed: 40") != std::string::npos);
     CHECK(text.find("form_tip: True") != std::string::npos);
+    CHECK(text.find("# edited") != std::string::npos);
+    CHECK(text.find("poop") == std::string::npos); // not written by this save
+    // The backend's copy follows the file, its own edit kept.
+    const std::string copy = AfcTestAccess::afc_config(*backend)->parser().serialize();
+    CHECK(copy.find("cooling_moves: 8") != std::string::npos);
+    CHECK(copy.find("poop: True") != std::string::npos);
 }
 
-TEST_CASE("AFC with no tip forming section in AFC.cfg names the lines to add",
-          "[afc_tip_forming]") {
-    TipBackend b;
-    b.answer("AFC", true);
-    AfcTestAccess::afc_config(b) = std::make_unique<AfcConfigManager>(nullptr);
-    AfcTestAccess::afc_config(b)->load_from_string("[AFC]\nform_tip: True\n", "AFC/AFC.cfg");
-    bool ok = true;
-    std::string error;
-    b.as<ITipForming>()->save_tip_forming(tuned(), false, [&](bool o, const std::string& e) {
-        ok = o;
-        error = e;
-    });
-    CHECK_FALSE(ok);
-    CHECK(error.find("[AFC_form_tip]") != std::string::npos);
-    CHECK(error.find("cooling_moves: 8") != std::string::npos);
+TEST_CASE_METHOD(SaveFixture, "AFC's failed save leaves nothing staged", "[afc_tip_forming]") {
+    api->transfers_mock().set_config_files({{"AFC/AFC.cfg", kAfcCfg}});
+    api->transfers_mock().set_config_file_error(
+        "AFC/AFC.cfg", MoonrakerError::file_not_found("download_file", "gone"));
+    AfcTestAccess::afc_config(*backend) = std::make_unique<AfcConfigManager>(nullptr);
+    AfcTestAccess::afc_config(*backend)->load_from_string(kAfcCfg, "AFC/AFC.cfg");
+
+    const auto answer = save(true);
+    CHECK_FALSE(answer.first);
+    CHECK_FALSE(AfcTestAccess::afc_config(*backend)->has_unsaved_changes());
+    CHECK(AfcTestAccess::afc_config(*backend)->parser().serialize().find("cooling_moves: 8") ==
+          std::string::npos);
+    CHECK(written().find("cooling_moves: 8") == std::string::npos);
+}
+
+TEST_CASE_METHOD(SaveFixture, "AFC with no tip forming section in AFC.cfg names the lines to add",
+                 "[afc_tip_forming]") {
+    api->transfers_mock().set_config_files({{"AFC/AFC.cfg", "[AFC]\nform_tip: True\n"}});
+    const auto answer = save(false);
+    CHECK_FALSE(answer.first);
+    CHECK(answer.second.find("[AFC_form_tip]") != std::string::npos);
+    CHECK(answer.second.find("cooling_moves: 8") != std::string::npos);
 }

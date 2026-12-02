@@ -20,6 +20,18 @@ namespace {
 constexpr const char* kTipSection = "AFC_form_tip";
 constexpr const char* kAfcConfigFile = "AFC/AFC.cfg";
 
+/// @p done wrapped so it answers once, whichever of the send's paths reports.
+std::function<void(bool, const std::string&)> answer_once(helix::ITipForming::Done done) {
+    auto once = std::make_shared<helix::ITipForming::Done>(std::move(done));
+    return [once](bool ok, const std::string& error) {
+        if (*once) {
+            helix::ITipForming::Done d = std::move(*once);
+            *once = nullptr;
+            d(ok, error);
+        }
+    };
+}
+
 /// The section as the user would type it, for a save the screen cannot make.
 std::string manual_lines(const helix::tip::TipFormValues& v,
                          const helix::tip::TipFormValues& loaded) {
@@ -42,7 +54,12 @@ std::string AmsBackendAfc::tip_forming_unavailable_reason() const {
     if (!tip_form_values_) {
         return lv_tr("AFC has no tip forming section in its config");
     }
-    if (!form_tip_cmd_.empty() && form_tip_cmd_ != "AFC") {
+    // AFC runs its own routine only for form_tip_cmd: AFC. Left out, the option reads
+    // None and TOOL_UNLOAD runs no tip forming that can be tuned.
+    if (form_tip_cmd_.empty()) {
+        return lv_tr("AFC has no tip forming routine set (form_tip_cmd)");
+    }
+    if (form_tip_cmd_ != "AFC") {
         return lv_tr("Tip forming runs a custom macro, which this tuner cannot change");
     }
     return {};
@@ -50,12 +67,29 @@ std::string AmsBackendAfc::tip_forming_unavailable_reason() const {
 
 bool AmsBackendAfc::tip_forming_cutter_on() const {
     std::lock_guard<std::mutex> lock(mutex_);
+    if (afc_tool_cut_setting_) {
+        return *afc_tool_cut_setting_;
+    }
     return tip_config_ && tip_config_->tool_cut;
 }
 
 bool AmsBackendAfc::tip_forming_enabled() const {
     std::lock_guard<std::mutex> lock(mutex_);
+    if (form_tip_runtime_) {
+        return *form_tip_runtime_;
+    }
+    if (afc_form_tip_setting_) {
+        return *afc_form_tip_setting_;
+    }
     return tip_config_ && tip_config_->form_tip;
+}
+
+std::string AmsBackendAfc::tip_forming_system_name() const {
+    return "AFC";
+}
+
+std::string AmsBackendAfc::tip_forming_config_file() const {
+    return "AFC.cfg";
 }
 
 helix::tip::TipFormValues AmsBackendAfc::tip_forming_values() const {
@@ -63,17 +97,32 @@ helix::tip::TipFormValues AmsBackendAfc::tip_forming_values() const {
     return tip_form_values_.value_or(helix::tip::TipFormValues{});
 }
 
-void AmsBackendAfc::apply_tip_forming(const helix::tip::TipFormValues& v) {
-    const std::string cmd = helix::tip::set_command(v);
-    spdlog::info("[AMS AFC] Tip forming: {}", cmd);
-    (void)execute_gcode(cmd);
+void AmsBackendAfc::send_tip_forming_command(const std::string& cmd, Done done) {
+    auto finish = answer_once(std::move(done));
+    AmsError sent = execute_gcode(
+        cmd, [finish]() { finish(true, {}); },
+        [finish, cmd](const MoonrakerError& err) {
+            spdlog::error("[AMS AFC] {} refused: {}", cmd, err.message);
+            finish(false, err.message);
+        });
+    if (!sent) {
+        finish(false, sent.user_msg.empty() ? sent.technical_msg : sent.user_msg);
+    }
 }
 
-void AmsBackendAfc::set_tip_forming_enabled(bool on) {
+void AmsBackendAfc::apply_tip_forming(const helix::tip::TipFormValues& v, Done done) {
+    const std::string cmd = helix::tip::set_command(v);
+    spdlog::info("[AMS AFC] Tip forming: {}", cmd);
+    send_tip_forming_command(cmd, std::move(done));
+}
+
+void AmsBackendAfc::set_tip_forming_enabled(bool on, Done done) {
     spdlog::info("[AMS AFC] Tip forming on unloads: {}", on);
-    (void)execute_gcode(fmt::format("AFC_TOGGLE_MACRO FORM_TIP={}", on ? 1 : 0));
+    send_tip_forming_command(fmt::format("AFC_TOGGLE_MACRO FORM_TIP={}", on ? 1 : 0),
+                             std::move(done));
     {
         std::lock_guard<std::mutex> lock(mutex_);
+        form_tip_runtime_ = on;
         TipConfig cfg = tip_config_.value_or(TipConfig{});
         cfg.form_tip = on;
         tip_config_ = cfg;
@@ -108,15 +157,7 @@ void AmsBackendAfc::run_tip_forming_step(Step step, int slot_index, Done done) {
         break;
     }
     spdlog::info("[AMS AFC] Tip forming step: {}", cmd);
-    // One answer only: a send refused before it leaves may report through both paths.
-    auto once = std::make_shared<Done>(std::move(done));
-    auto finish = [once](bool ok, const std::string& error) {
-        if (*once) {
-            Done d = std::move(*once);
-            *once = nullptr;
-            d(ok, error);
-        }
-    };
+    auto finish = answer_once(std::move(done));
     auto ok = [finish]() { finish(true, {}); };
     auto fail = [finish](const MoonrakerError& err) { finish(false, err.message); };
     // An eject moves no toolhead; a load and an unload may park and purge.
@@ -131,50 +172,97 @@ void AmsBackendAfc::run_tip_forming_step(Step step, int slot_index, Done done) {
 }
 
 void AmsBackendAfc::save_tip_forming(const helix::tip::TipFormValues& v, bool turn_on, Done done) {
+    auto finish = answer_once(std::move(done));
     helix::tip::TipFormValues loaded;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         loaded = tip_form_values_.value_or(helix::tip::TipFormValues{});
     }
-    if (!afc_config_ || !afc_config_->is_loaded() ||
-        !afc_config_->parser().has_section(kTipSection)) {
-        const std::string text = fmt::format(
-            "{}\n{}", lv_tr("AFC.cfg could not be changed. Add these lines to your AFC config:"),
-            manual_lines(v, helix::tip::TipFormValues{}));
-        if (done) {
-            done(false, text);
-        }
+    const std::string by_hand = fmt::format(
+        "{}\n{}", lv_tr("AFC.cfg could not be changed. Add these lines to your AFC config:"),
+        manual_lines(v, helix::tip::TipFormValues{}));
+    if (!api_) {
+        finish(false, by_hand);
         return;
     }
-    auto& parser = afc_config_->parser();
-    // The values that differ from what Klipper read; the rest the file already says.
-    for (const auto& [key, value] : helix::tip::config_lines(v, loaded)) {
-        parser.set(kTipSection, key, value);
-    }
-    if (turn_on) {
-        parser.set("AFC", "form_tip", "True");
-    }
-    afc_config_->mark_dirty();
-    // The manager carries this backend's lifetime token and answers on the main thread,
-    // so the answer never outlives the backend.
-    afc_config_->save(kAfcConfigFile, [this, v, turn_on, done](bool ok, const std::string& err) {
-        if (ok) {
-            spdlog::info("[AMS AFC] Tip forming saved to {}", kAfcConfigFile);
-            std::lock_guard<std::mutex> lock(mutex_);
-            tip_form_values_ = v;
+    // The file as it is now, not as it was at connect: edits made in a web editor since
+    // stay, and nothing the screen has staged elsewhere goes with this write.
+    auto token = lifetime_.token();
+    api_->transfers().download_file(
+        "config", kAfcConfigFile,
+        [this, token, v, loaded, turn_on, finish, by_hand](const std::string& content) {
+            // L081 Mechanism C: the edit and the upload touch members on the main thread.
+            token.defer("AmsBackendAfc::save_tip_forming_read", [this, token, content, v, loaded,
+                                                                 turn_on, finish, by_hand]() {
+                KlipperConfigParser parser;
+                if (!parser.parse(content) || !parser.has_section(kTipSection)) {
+                    finish(false, by_hand);
+                    return;
+                }
+                const auto lines = helix::tip::config_lines(v, loaded);
+                for (const auto& [key, value] : lines) {
+                    parser.set(kTipSection, key, value);
+                }
+                if (turn_on) {
+                    parser.set("AFC", "form_tip", "True");
+                }
+                const std::string edited = parser.serialize();
+                api_->transfers().upload_file(
+                    "config", kAfcConfigFile, edited,
+                    [this, token, v, lines, turn_on, edited, finish]() {
+                        token.defer("AmsBackendAfc::save_tip_forming_done",
+                                    [this, v, lines, turn_on, edited, finish]() {
+                                        spdlog::info("[AMS AFC] Tip forming saved to {}",
+                                                     kAfcConfigFile);
+                                        tip_forming_saved(v, lines, turn_on, edited);
+                                        finish(true, {});
+                                    });
+                    },
+                    [token, finish](const MoonrakerError& err) {
+                        token.defer("AmsBackendAfc::save_tip_forming_upload_error",
+                                    [finish, msg = err.message]() {
+                                        spdlog::error("[AMS AFC] Tip forming save failed: {}", msg);
+                                        finish(false, msg);
+                                    });
+                    });
+            });
+        },
+        [token, finish](const MoonrakerError& err) {
+            token.defer("AmsBackendAfc::save_tip_forming_read_error",
+                        [finish, msg = err.message]() {
+                            spdlog::error("[AMS AFC] Tip forming save: reading {} failed: {}",
+                                          kAfcConfigFile, msg);
+                            finish(false, msg);
+                        });
+        });
+}
+
+void AmsBackendAfc::tip_forming_saved(const helix::tip::TipFormValues& v,
+                                      const std::vector<std::pair<std::string, std::string>>& lines,
+                                      bool turn_on, const std::string& written) {
+    // The backend's own copy of AFC.cfg follows the file, so its next save keeps these
+    // lines; edits it holds unsaved get the same lines rather than being dropped.
+    if (afc_config_ && afc_config_->is_loaded()) {
+        if (afc_config_->has_unsaved_changes()) {
+            for (const auto& [key, value] : lines) {
+                afc_config_->parser().set(kTipSection, key, value);
+            }
             if (turn_on) {
-                TipConfig cfg = tip_config_.value_or(TipConfig{});
-                cfg.form_tip = true;
-                tip_config_ = cfg;
-                refresh_tip_method_locked();
+                afc_config_->parser().set("AFC", "form_tip", "True");
             }
         } else {
-            spdlog::error("[AMS AFC] Tip forming save failed: {}", err);
+            afc_config_->load_from_string(written, kAfcConfigFile);
         }
-        if (done) {
-            done(ok, err);
-        }
-    });
+    }
+    std::lock_guard<std::mutex> lock(mutex_);
+    tip_form_values_ = v;
+    if (turn_on) {
+        afc_form_tip_setting_ = true;
+        TipConfig cfg = tip_config_.value_or(TipConfig{});
+        cfg.form_tip = true;
+        tip_config_ = cfg;
+        refresh_tip_method_locked();
+    }
 }
 
 } // namespace helix

@@ -50,6 +50,7 @@ class RecordingTipBackend : public helix::AmsBackendMock, public ITipForming {
         helix::AmsSystemInfo info = AmsBackendMock::get_system_info();
         info.current_slot = loaded;
         info.filament_loaded = loaded >= 0;
+        info.action = action;
         return info;
     }
     bool is_filament_loaded() const override {
@@ -68,13 +69,21 @@ class RecordingTipBackend : public helix::AmsBackendMock, public ITipForming {
     helix::tip::TipFormValues tip_forming_values() const override {
         return helix::tip::TipFormValues{};
     }
-    void apply_tip_forming(const helix::tip::TipFormValues& v) override {
-        log.push_back(v.cooling_moves == helix::tip::TipFormValues{}.cooling_moves ? "apply loaded"
-                                                                                   : "apply trial");
+    std::string tip_forming_system_name() const override {
+        return "AFC";
     }
-    void set_tip_forming_enabled(bool on) override {
+    std::string tip_forming_config_file() const override {
+        return "AFC.cfg";
+    }
+    void apply_tip_forming(const helix::tip::TipFormValues& v, Done done) override {
+        const bool loaded_values = v.cooling_moves == helix::tip::TipFormValues{}.cooling_moves;
+        log.push_back(loaded_values ? "apply loaded" : "apply trial");
+        done(!(refuse_trial && !loaded_values), "Unknown command");
+    }
+    void set_tip_forming_enabled(bool on, Done done) override {
         enabled = on;
         log.push_back(on ? "form_tip on" : "form_tip off");
+        done(true, {});
     }
     void run_tip_forming_step(Step step, int slot, Done done) override {
         static const char* kNames[] = {"load", "unload", "eject"};
@@ -106,6 +115,8 @@ class RecordingTipBackend : public helix::AmsBackendMock, public ITipForming {
 
     int loaded = -1;
     bool enabled = false;
+    bool refuse_trial = false; ///< the firmware refuses SET_TIP_FORMING with trial values
+    helix::AmsAction action = helix::AmsAction::IDLE;
     std::vector<std::string> log;
     Done pending;
     Step pending_step = Step::Load;
@@ -173,17 +184,67 @@ TEST_CASE_METHOD(TipRunnerFixture, "a print starting at the confirm sends nothin
     printing();
     runner->confirm();
     CHECK(backend.log.empty());
+    CHECK(runner->flow()->stage() == TipFormStage::Failed);
+}
+
+TEST_CASE_METHOD(TipRunnerFixture, "a confirm while the filament system is busy sends nothing",
+                 "[tip_forming_runner]") {
+    REQUIRE(runner->start() == TipFormRefusal::Ok);
+    backend.action = helix::AmsAction::LOADING;
+    runner->confirm();
+    CHECK(backend.log.empty());
     CHECK(runner->flow()->stage() == TipFormStage::Setup);
 }
 
-TEST_CASE_METHOD(TipRunnerFixture, "a print starting mid-pass stops it before the next move",
+TEST_CASE_METHOD(TipRunnerFixture, "a print starting mid-pass puts the values back, moving no more",
                  "[tip_forming_runner]") {
     run_to_first_step();
     printing();
     CHECK(runner->flow()->stage() == TipFormStage::Failed);
     backend.finish(); // the firmware still finishes the load it had
     CHECK(runner->flow()->stage() == TipFormStage::Failed);
-    CHECK(backend.log.back() == "load 0");
+    CHECK(backend.log == std::vector<std::string>{"apply trial", "form_tip on", "load 0",
+                                                  "apply loaded", "form_tip off"});
+}
+
+TEST_CASE_METHOD(TipRunnerFixture, "a print starting between passes puts the values back",
+                 "[tip_forming_runner]") {
+    run_to_first_step();
+    backend.finish();
+    backend.finish();
+    backend.finish();
+    runner->judge(TipShape::Blob);
+    printing();
+    CHECK(runner->flow()->stage() == TipFormStage::Failed);
+    CHECK(backend.log.back() == "form_tip off");
+    CHECK(backend.log[backend.log.size() - 2] == "apply loaded");
+}
+
+TEST_CASE_METHOD(TipRunnerFixture, "refused trial values stop the pass and are put back",
+                 "[tip_forming_runner]") {
+    backend.refuse_trial = true;
+    run_to_first_step();
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(runner->flow()->stage() == TipFormStage::Failed);
+    CHECK(runner->flow()->error() == "Unknown command");
+    CHECK(backend.log.back() == "form_tip off");
+    backend.finish(); // the load already sent finishes; it moves nothing more
+    CHECK(backend.log.back() == "form_tip off");
+}
+
+TEST_CASE_METHOD(TipRunnerFixture, "closing while another lane unloads keeps the tune",
+                 "[tip_forming_runner]") {
+    backend.loaded = 2;
+    runner->prepare_setup();
+    runner->select_lane(1);
+    run_to_first_step();
+    REQUIRE(runner->flow()->stage() == TipFormStage::Clearing);
+    CHECK(runner->running());
+    runner->prepare_setup(); // the overlay opened again
+    REQUIRE(runner->flow() != nullptr);
+    CHECK(runner->flow()->stage() == TipFormStage::Clearing);
+    backend.finish();
+    CHECK(runner->flow()->stage() == TipFormStage::Loading);
 }
 
 TEST_CASE_METHOD(TipRunnerFixture, "a load the firmware answers before the lane arrives waits",

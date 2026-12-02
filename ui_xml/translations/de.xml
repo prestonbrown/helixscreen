@@ -288,8 +288,8 @@
   <translation tag="AFC failure reset complete" de="AFC-Fehler zurückgesetzt"/>
   <translation tag="AFC failure reset failed" de="AFC-Fehler-Reset fehlgeschlagen"/>
   <translation tag="AFC has no Spoolman configured" de="In AFC ist kein Spoolman eingerichtet"/>
+  <translation tag="AFC has no tip forming routine set (form_tip_cmd)" de="In AFC ist keine Routine für die Spitzenformung eingestellt (form_tip_cmd)"/>
   <translation tag="AFC has no tip forming section in its config" de="AFC hat keinen Abschnitt für die Spitzenformung in seiner Konfiguration"/>
-  <translation tag="AFC heats this lane to about" de="AFC heizt diese Spur auf etwa"/>
   <translation tag="AFC recovery complete" de="AFC-Wiederherstellung abgeschlossen"/>
   <translation tag="AFC recovery failed" de="AFC-Wiederherstellung fehlgeschlagen"/>
   <translation tag="AFC reset complete" de="AFC-Reset abgeschlossen"/>
@@ -297,7 +297,6 @@
   <translation tag="AFC retracts filament from the toolhead at end of print" de="AFC zieht das Filament am Druckende aus dem Werkzeugkopf zurück"/>
   <translation tag="AFC&apos;s remember_spool is retaining spool info in firmware; that takes precedence over this toggle" de="AFCs remember_spool behält Spuleninfos in der Firmware; das hat Vorrang vor diesem Schalter"/>
   <translation tag="AFC.cfg could not be changed. Add these lines to your AFC config:" de="AFC.cfg konnte nicht geändert werden. Fügen Sie diese Zeilen zu Ihrer AFC-Konfiguration hinzu:"/>
-  <translation tag="AFC.cfg holds these values, and AFC runs them from the next unload." de="AFC.cfg enthält diese Werte, und AFC nutzt sie ab dem nächsten Entladen."/>
   <translation tag="AI detection" de="AI-Erkennung"/>
   <translation tag="ALL DEVICES" de="ALLE GERÄTE"/>
   <translation tag="ALL HARDWARE" de="ALLE HARDWARE"/>
@@ -3337,7 +3336,7 @@
   <translation tag="No unit has a servo" de="Keine Einheit hat ein Servo"/>
   <translation tag="No unit has an encoder" de="Keine Einheit hat einen Encoder"/>
   <translation tag="No unload macro found: unload by hand, then start again" de="Kein Entlade-Makro gefunden: Entlade von Hand und starte dann erneut"/>
-  <translation tag="No value has room to change for this tip. Save these values, or tune AFC by hand." de="Für diese Spitze lässt sich kein Wert weiter ändern. Speichern Sie diese Werte oder stellen Sie AFC von Hand ein."/>
+  <translation tag="No value has room to change for this tip. Save these values, or tune {} by hand." de="Für diese Spitze lässt sich kein Wert weiter ändern. Speichern Sie diese Werte oder stellen Sie {} von Hand ein."/>
   <translation tag="No vendors found" de="Keine Hersteller gefunden"/>
   <translation tag="No verified bypass command for this CFS firmware" de="Kein verifizierter Bypass-Befehl für diese CFS-Firmware"/>
   <translation tag="No video player installed - showing the timelapse library" de="Kein Videoplayer installiert – Zeitraffer-Bibliothek wird angezeigt"/>
@@ -4476,7 +4475,7 @@
   <translation tag="Saving config... Klipper will restart." de="Konfiguration wird gespeichert... Klipper wird neu starten."/>
   <translation tag="Saving offsets..." de="Speichere Offsets..."/>
   <translation tag="Saving the position and parking the toolhead." de="Position wird gespeichert und der Werkzeugkopf geparkt."/>
-  <translation tag="Saving to AFC.cfg" de="Speichern in AFC.cfg"/>
+  <translation tag="Saving to {}" de="Speichern in {}"/>
   <translation tag="Saving will restart Klipper and CANCEL any active print!" de="Speichern startet Klipper neu und BRICHT jeden aktiven Druck ab!"/>
   <translation tag="Saving {} results" de="Speichere {} Ergebnisse"/>
   <translation tag="Saving..." de="Speichern..."/>
@@ -6585,7 +6584,9 @@
   <translation tag="{} has no hotend" de="{} hat kein Hotend"/>
   <translation tag="{} heard, 3 must agree" de="{} gehört, 3 müssen übereinstimmen"/>
   <translation tag="{} heater turned off" de="{}-Heizung ausgeschaltet"/>
+  <translation tag="{} heats this lane to about" de="{} heizt diese Spur auf etwa"/>
   <translation tag="{} holds the same filament, and the printer uses that one." de="{} enthält dasselbe Filament, und der Drucker verwendet diesen."/>
+  <translation tag="{} holds these values, and they run from the next unload." de="{} enthält diese Werte, und sie gelten ab dem nächsten Entladen."/>
   <translation tag="{} is asking to connect to this printer." de="{} möchte sich mit diesem Drucker verbinden."/>
   <translation tag="{} is blocked — manual intervention required" de="{} ist blockiert — manueller Eingriff erforderlich"/>
   <translation tag="{} is due" de="{} ist fällig"/>

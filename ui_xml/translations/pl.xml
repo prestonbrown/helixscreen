@@ -324,8 +324,8 @@
   <translation tag="AFC failure reset complete" pl="Reset błędu AFC zakończony"/>
   <translation tag="AFC failure reset failed" pl="Reset błędu AFC nieudany"/>
   <translation tag="AFC has no Spoolman configured" pl="AFC nie ma skonfigurowanego Spoolman"/>
+  <translation tag="AFC has no tip forming routine set (form_tip_cmd)" pl="AFC nie ma ustawionej procedury formowania końcówki (form_tip_cmd)"/>
   <translation tag="AFC has no tip forming section in its config" pl="AFC nie ma sekcji formowania końcówki w konfiguracji"/>
-  <translation tag="AFC heats this lane to about" pl="AFC grzeje ten tor do około"/>
   <translation tag="AFC recovery complete" pl="Odzyskiwanie AFC zakończone"/>
   <translation tag="AFC recovery failed" pl="Odzyskiwanie AFC nieudane"/>
   <translation tag="AFC reset complete" pl="Reset AFC zakończony"/>
@@ -333,7 +333,6 @@
   <translation tag="AFC retracts filament from the toolhead at end of print" pl="AFC wycofuje filament z głowicy na koniec druku"/>
   <translation tag="AFC&apos;s remember_spool is retaining spool info in firmware; that takes precedence over this toggle" pl="remember_spool w AFC przechowuje informacje o szpuli w firmware; to ma pierwszeństwo przed tym przełącznikiem"/>
   <translation tag="AFC.cfg could not be changed. Add these lines to your AFC config:" pl="Nie można zmienić AFC.cfg. Dodaj te linie do konfiguracji AFC:"/>
-  <translation tag="AFC.cfg holds these values, and AFC runs them from the next unload." pl="AFC.cfg zawiera te wartości, a AFC użyje ich od następnego rozładowania."/>
   <translation tag="AI detection" pl="Wykrywanie AI"/>
   <translation tag="ALL DEVICES" pl="WSZYSTKIE URZĄDZENIA"/>
   <translation tag="ALL HARDWARE" pl="CAŁY SPRZĘT"/>
@@ -3385,7 +3384,7 @@
   <translation tag="No unit has a servo" pl="Żadna jednostka nie ma serwa"/>
   <translation tag="No unit has an encoder" pl="Żadna jednostka nie ma enkodera"/>
   <translation tag="No unload macro found: unload by hand, then start again" pl="Nie znaleziono makra rozładowania: rozładuj ręcznie, potem zacznij ponownie"/>
-  <translation tag="No value has room to change for this tip. Save these values, or tune AFC by hand." pl="Żadnej wartości nie można już zmienić dla tej końcówki. Zapisz te wartości lub dostrój AFC ręcznie."/>
+  <translation tag="No value has room to change for this tip. Save these values, or tune {} by hand." pl="Żadnej wartości nie można już zmienić dla tej końcówki. Zapisz te wartości lub dostrój {} ręcznie."/>
   <translation tag="No vendors found" pl="Nie znaleziono producentów"/>
   <translation tag="No verified bypass command for this CFS firmware" pl="Brak sprawdzonego polecenia obejścia dla tego firmware CFS"/>
   <translation tag="No video player installed - showing the timelapse library" pl="Brak zainstalowanego odtwarzacza wideo - pokazuję bibliotekę timelapse"/>
@@ -4536,7 +4535,7 @@
   <translation tag="Saving config... Klipper will restart." pl="Zapisywanie konfiguracji... Klipper się zrestartuje."/>
   <translation tag="Saving offsets..." pl="Zapisywanie offsetów..."/>
   <translation tag="Saving the position and parking the toolhead." pl="Zapisywanie pozycji i parkowanie głowicy."/>
-  <translation tag="Saving to AFC.cfg" pl="Zapisywanie do AFC.cfg"/>
+  <translation tag="Saving to {}" pl="Zapisywanie do {}"/>
   <translation tag="Saving will restart Klipper and CANCEL any active print!" pl="Zapis zrestartuje Klippera i ANULUJE trwający wydruk!"/>
   <translation tag="Saving {} results" pl="Zapisywanie wyników: {}"/>
   <translation tag="Saving..." pl="Zapisywanie..."/>
@@ -6660,7 +6659,9 @@
   <translation tag="{} has no hotend" pl="{} nie ma hotendu"/>
   <translation tag="{} heard, 3 must agree" pl="Usłyszano {}, 3 muszą się zgadzać"/>
   <translation tag="{} heater turned off" pl="Grzałka {} wyłączona"/>
+  <translation tag="{} heats this lane to about" pl="{} grzeje ten tor do około"/>
   <translation tag="{} holds the same filament, and the printer uses that one." pl="{} ma ten sam filament i drukarka używa tamtego."/>
+  <translation tag="{} holds these values, and they run from the next unload." pl="{} zawiera te wartości, a będą użyte od następnego rozładowania."/>
   <translation tag="{} is asking to connect to this printer." pl="{} prosi o połączenie z tą drukarką."/>
   <translation tag="{} is blocked — manual intervention required" pl="{} jest zablokowany — wymagana ręczna interwencja"/>
   <translation tag="{} is due" pl="Termin: {}"/>

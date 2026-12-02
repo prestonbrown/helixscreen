@@ -31,18 +31,25 @@ class ITipForming {
     [[nodiscard]] virtual bool tip_forming_cutter_on() const = 0;
     /// Whether unloads form a tip now.
     [[nodiscard]] virtual bool tip_forming_enabled() const = 0;
-    /// The values the firmware runs with now, as far as the screen knows.
+    /// The values the firmware started with, as far as the screen knows.
     [[nodiscard]] virtual tip::TipFormValues tip_forming_values() const = 0;
+    /// The system's name as the user knows it ("AFC").
+    [[nodiscard]] virtual std::string tip_forming_system_name() const = 0;
+    /// The config file a save writes, as the user knows it ("AFC.cfg").
+    [[nodiscard]] virtual std::string tip_forming_config_file() const = 0;
 
-    /// Runtime only: lost on a firmware restart.
-    virtual void apply_tip_forming(const tip::TipFormValues& v) = 0;
-    virtual void set_tip_forming_enabled(bool on) = 0;
+    /// Runtime only: lost on a firmware restart. @p done runs on the main thread with
+    /// the firmware's answer.
+    virtual void apply_tip_forming(const tip::TipFormValues& v, Done done) = 0;
+    virtual void set_tip_forming_enabled(bool on, Done done) = 0;
     /// Runs one lane operation of a test pass; @p done runs on the main thread once
     /// the firmware has finished it or refused it.
     virtual void run_tip_forming_step(Step step, int slot_index, Done done) = 0;
     /// Writes @p v to the config file that holds the tip forming section, and the
-    /// switch that turns tip forming on with it when @p turn_on. @p done runs on the
-    /// main thread; a failure's text tells the user what to add by hand.
+    /// switch that turns tip forming on with it when @p turn_on, reading the file
+    /// fresh so edits made elsewhere since are kept. Nothing else is written, and a
+    /// failure leaves nothing staged. @p done runs on the main thread; a failure's
+    /// text tells the user what to add by hand.
     virtual void save_tip_forming(const tip::TipFormValues& v, bool turn_on, Done done) = 0;
 
   protected:

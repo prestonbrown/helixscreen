@@ -190,7 +190,9 @@ TEST_CASE("leaving after a save keeps the saved values", "[tip_forming_flow]") {
         const TipFormActions s = f.save(true);
         CHECK(s.save);
         CHECK(s.save_form_tip_on);
-        (void)f.save_finished(true, "");
+        CHECK(s.apply); // the firmware runs what is saved, restarted since or not
+        CHECK(s.form_tip == 1);
+        CHECK(f.save_finished(true, "").record);
         CHECK(f.stage() == TipFormStage::Saved);
         const TipFormActions out = f.leave();
         CHECK_FALSE(out.apply_loaded);
@@ -198,7 +200,10 @@ TEST_CASE("leaving after a save keeps the saved values", "[tip_forming_flow]") {
         CHECK(out.release_heat);
     }
     SECTION("tip forming left off goes back off") {
-        CHECK_FALSE(f.save(false).save_form_tip_on);
+        const TipFormActions s = f.save(false);
+        CHECK_FALSE(s.save_form_tip_on);
+        CHECK(s.apply);
+        CHECK(s.form_tip == -1);
         (void)f.save_finished(true, "");
         const TipFormActions out = f.leave();
         CHECK_FALSE(out.apply_loaded);
@@ -212,7 +217,7 @@ TEST_CASE("a failed save returns to the result with the error", "[tip_forming_fl
     run_pass(f);
     (void)f.judged(TipShape::CleanTaper);
     (void)f.save(false);
-    (void)f.save_finished(false, "no [AFC_form_tip] section");
+    CHECK_FALSE(f.save_finished(false, "no [AFC_form_tip] section").record);
     CHECK(f.stage() == TipFormStage::Result);
     CHECK(f.error() == "no [AFC_form_tip] section");
     CHECK(f.leave().apply_loaded);
@@ -232,15 +237,89 @@ TEST_CASE("leaving mid-operation ends the tune when the operation does", "[tip_f
     CHECK(f.ended());
 }
 
-TEST_CASE("a print starting mid-pass stops it with no further moves", "[tip_forming_flow]") {
-    TipFormFlow f(setup());
+TEST_CASE("a print starting mid-pass puts the values back and moves nothing more",
+          "[tip_forming_flow]") {
+    TipFormFlow f(setup(/*form_tip_on=*/false));
     (void)f.start_pass();
     (void)f.confirmed(-1);
     REQUIRE(f.stage() == TipFormStage::Loading);
-    CHECK(f.interrupted("A print started").empty());
+    const TipFormActions out = f.interrupted("A print started");
+    CHECK(out.apply_loaded);
+    CHECK(out.form_tip == 0);
+    CHECK(out.load_slot == -1);
+    CHECK(out.unload_slot == -1);
     CHECK(f.stage() == TipFormStage::Failed);
     CHECK(f.op_finished(true, "").empty());
     CHECK(f.stage() == TipFormStage::Failed);
+    // Put back once: leaving later sends nothing more back.
+    const TipFormActions left = f.leave();
+    CHECK_FALSE(left.apply_loaded);
+    CHECK(left.form_tip == -1);
+}
+
+TEST_CASE("a print starting between passes puts the values back too", "[tip_forming_flow]") {
+    TipFormFlow f(setup(false));
+    (void)f.start_pass();
+    run_pass(f);
+    (void)f.judged(TipShape::Blob);
+    const TipFormActions out = f.interrupted("A print started");
+    CHECK(out.apply_loaded);
+    CHECK(out.form_tip == 0);
+    CHECK(f.stage() == TipFormStage::Failed);
+}
+
+TEST_CASE("after a firmware restart nothing is sent back", "[tip_forming_flow]") {
+    TipFormFlow f(setup(false));
+    (void)f.start_pass();
+    (void)f.confirmed(-1);
+    CHECK(f.interrupted("Klipper restarted", /*firmware_restarted=*/true).empty());
+    CHECK(f.stage() == TipFormStage::Failed);
+    CHECK_FALSE(f.leave().apply_loaded);
+}
+
+TEST_CASE("every pass switches tip forming on while it was off", "[tip_forming_flow]") {
+    TipFormFlow f(setup(false));
+    (void)f.start_pass();
+    run_pass(f);
+    (void)f.judged(TipShape::Blob);
+    (void)f.try_again();
+    CHECK(f.confirmed(-1).form_tip == 1);
+}
+
+TEST_CASE("leaving mid-save ends the tune when the save answers", "[tip_forming_flow]") {
+    TipFormFlow f(setup(false));
+    (void)f.start_pass();
+    run_pass(f);
+    (void)f.judged(TipShape::CleanTaper);
+    (void)f.save(false);
+    CHECK(f.leave().empty());
+    CHECK_FALSE(f.ended());
+
+    SECTION("a save that lands is kept and recorded") {
+        const TipFormActions out = f.save_finished(true, "");
+        CHECK(out.record);
+        CHECK_FALSE(out.apply_loaded);
+        CHECK(out.form_tip == 0);
+        CHECK(f.ended());
+    }
+    SECTION("a save that fails puts the values back") {
+        const TipFormActions out = f.save_finished(false, "upload failed");
+        CHECK_FALSE(out.record);
+        CHECK(out.apply_loaded);
+        CHECK(f.ended());
+    }
+}
+
+TEST_CASE("abandoning mid-save keeps the values being saved", "[tip_forming_flow]") {
+    TipFormFlow f(setup(false));
+    (void)f.start_pass();
+    run_pass(f);
+    (void)f.judged(TipShape::CleanTaper);
+    (void)f.save(false);
+    const TipFormActions out = f.abandon();
+    CHECK_FALSE(out.apply_loaded);
+    CHECK_FALSE(out.record);
+    CHECK(f.ended());
 }
 
 TEST_CASE("abandoning mid-operation ends the tune at once", "[tip_forming_flow]") {

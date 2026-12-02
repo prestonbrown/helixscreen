@@ -42,7 +42,7 @@
           <lv_obj width="100%"
                   height="content" style_pad_all="0" style_bg_opa="0" style_border_width="0" flex_flow="row"
                   style_pad_gap="#space_xs" scrollable="false">
-            <text_small text="AFC heats this lane to about" style_text_color="#text_muted"/>
+            <text_small bind_text="tip_form_heats_text" style_text_color="#text_muted"/>
             <text_small name="tip_form_temp" bind_text="tip_form_temp_text" style_text_font="#font_body_bold"/>
           </lv_obj>
           <lv_obj width="100%"
@@ -284,7 +284,7 @@
                       width="100%" long_mode="wrap" style_text_color="#danger" bind_text="tip_form_error"
                       hidden_if_empty="tip_form_error"/>
           <lv_obj width="100%" flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0"/>
-          <text_small width="100%" style_text_color="#text_muted" text="Saving to AFC.cfg">
+          <text_small width="100%" style_text_color="#text_muted" bind_text="tip_form_saving_text">
             <bind_flag_if_not_eq subject="tip_form_stage" flag="hidden" ref_value="8"/>
           </text_small>
           <lv_obj width="100%"
@@ -308,8 +308,7 @@
                 style_pad_gap="#space_sm" scrollable="false">
           <bind_flag_if_not_eq subject="tip_form_stage" flag="hidden" ref_value="9"/>
           <text_heading width="100%" long_mode="wrap" text="Saved"/>
-          <text_body width="100%"
-                     long_mode="wrap" text="AFC.cfg holds these values, and AFC runs them from the next unload."/>
+          <text_body width="100%" long_mode="wrap" bind_text="tip_form_saved_text"/>
           <lv_obj width="100%" flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0"/>
           <ui_button name="btn_tip_form_done" width="100%" text="Done">
             <event_cb trigger="clicked" callback="on_tip_form_close"/>

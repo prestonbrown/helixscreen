@@ -288,8 +288,8 @@
   <translation tag="AFC failure reset complete" zh="AFC故障重置完成"/>
   <translation tag="AFC failure reset failed" zh="AFC故障重置失败"/>
   <translation tag="AFC has no Spoolman configured" zh="AFC 未设置 Spoolman"/>
+  <translation tag="AFC has no tip forming routine set (form_tip_cmd)" zh="AFC 未设置尖端成型程序 (form_tip_cmd)"/>
   <translation tag="AFC has no tip forming section in its config" zh="AFC 配置中没有尖端成型部分"/>
-  <translation tag="AFC heats this lane to about" zh="AFC 将此耗材通道加热至约"/>
   <translation tag="AFC recovery complete" zh="AFC恢复完成"/>
   <translation tag="AFC recovery failed" zh="AFC恢复失败"/>
   <translation tag="AFC reset complete" zh="AFC重置完成"/>
@@ -297,7 +297,6 @@
   <translation tag="AFC retracts filament from the toolhead at end of print" zh="AFC 在打印结束时将耗材从工具头退出"/>
   <translation tag="AFC&apos;s remember_spool is retaining spool info in firmware; that takes precedence over this toggle" zh="AFC 的 remember_spool 会在固件中保留料盘信息；其优先级高于此开关"/>
   <translation tag="AFC.cfg could not be changed. Add these lines to your AFC config:" zh="无法修改 AFC.cfg。请将以下内容添加到 AFC 配置中："/>
-  <translation tag="AFC.cfg holds these values, and AFC runs them from the next unload." zh="AFC.cfg 已保存这些数值，AFC 将从下一次卸载起使用它们。"/>
   <translation tag="AI detection" zh="AI 检测"/>
   <translation tag="ALL DEVICES" zh="所有设备"/>
   <translation tag="ALL HARDWARE" zh="全部硬件"/>
@@ -3337,7 +3336,7 @@
   <translation tag="No unit has a servo" zh="没有单元带舵机"/>
   <translation tag="No unit has an encoder" zh="没有单元带编码器"/>
   <translation tag="No unload macro found: unload by hand, then start again" zh="未找到卸载宏:请手动卸载,然后重新开始"/>
-  <translation tag="No value has room to change for this tip. Save these values, or tune AFC by hand." zh="此尖端已没有可调整的数值。请保存这些数值，或手动调整 AFC。"/>
+  <translation tag="No value has room to change for this tip. Save these values, or tune {} by hand." zh="此尖端已没有可调整的数值。请保存这些数值，或手动调整 {}。"/>
   <translation tag="No vendors found" zh="未找到供应商"/>
   <translation tag="No verified bypass command for this CFS firmware" zh="此 CFS 固件没有经验证的旁通命令"/>
   <translation tag="No video player installed - showing the timelapse library" zh="未安装视频播放器 – 显示延时摄影库"/>
@@ -4476,7 +4475,7 @@
   <translation tag="Saving config... Klipper will restart." zh="正在保存配置... Klipper 将重启。"/>
   <translation tag="Saving offsets..." zh="正在保存偏移..."/>
   <translation tag="Saving the position and parking the toolhead." zh="正在保存位置并驻留工具头。"/>
-  <translation tag="Saving to AFC.cfg" zh="正在保存到 AFC.cfg"/>
+  <translation tag="Saving to {}" zh="正在保存到 {}"/>
   <translation tag="Saving will restart Klipper and CANCEL any active print!" zh="保存将重启 Klipper 并取消任何正在进行的打印！"/>
   <translation tag="Saving {} results" zh="正在保存 {} 项结果"/>
   <translation tag="Saving..." zh="保存中..."/>
@@ -6585,7 +6584,9 @@
   <translation tag="{} has no hotend" zh="{} 没有热端"/>
   <translation tag="{} heard, 3 must agree" zh="听到 {} 次，需 3 次一致"/>
   <translation tag="{} heater turned off" zh="{} 加热器已关闭"/>
+  <translation tag="{} heats this lane to about" zh="{} 将此耗材通道加热至约"/>
   <translation tag="{} holds the same filament, and the printer uses that one." zh="{}装有相同的耗材，打印机将使用它。"/>
+  <translation tag="{} holds these values, and they run from the next unload." zh="{} 已保存这些数值，将从下一次卸载起使用。"/>
   <translation tag="{} is asking to connect to this printer." zh="{} 请求连接到此打印机。"/>
   <translation tag="{} is blocked — manual intervention required" zh="{} 被阻塞 — 需要手动干预"/>
   <translation tag="{} is due" zh="{} 已到期"/>

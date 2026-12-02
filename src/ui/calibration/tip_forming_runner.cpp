@@ -119,13 +119,14 @@ int row_of(tip::TipKey key) {
     return -1;
 }
 
-const char* shape_advice(tip::TipShape shape, bool at_limit) {
+std::string shape_advice(tip::TipShape shape, bool at_limit, const std::string& system) {
     if (shape == tip::TipShape::CleanTaper) {
         return lv_tr("A clean taper. Save these values.");
     }
     if (at_limit) {
-        return lv_tr("No value has room to change for this tip. Save these values, or tune "
-                     "AFC by hand.");
+        return fmt::format(fmt::runtime(lv_tr("No value has room to change for this tip. Save "
+                                              "these values, or tune {} by hand.")),
+                           system);
     }
     switch (shape) {
     case tip::TipShape::LongHair:
@@ -216,6 +217,10 @@ void TipFormRunner::init_subjects() {
     UI_MANAGED_SUBJECT_STRING(error_text_, error_text_buf_, "", "tip_form_error", subjects_);
     UI_MANAGED_SUBJECT_STRING(reason_text_, reason_text_buf_, "", "tip_form_reason", subjects_);
     UI_MANAGED_SUBJECT_STRING(clear_text_, clear_text_buf_, "", "tip_form_clear_text", subjects_);
+    UI_MANAGED_SUBJECT_STRING(heats_text_, heats_text_buf_, "", "tip_form_heats_text", subjects_);
+    UI_MANAGED_SUBJECT_STRING(saving_text_, saving_text_buf_, "", "tip_form_saving_text",
+                              subjects_);
+    UI_MANAGED_SUBJECT_STRING(saved_text_, saved_text_buf_, "", "tip_form_saved_text", subjects_);
     for (int i = 0; i < kValueRows; ++i) {
         UI_MANAGED_SUBJECT_STRING_N(values_[i], value_bufs_[i].data(), value_bufs_[i].size(), "",
                                     kValueNames[i], subjects_);
@@ -258,7 +263,15 @@ bool TipFormRunner::lane_has_filament(int slot) const {
 }
 
 bool TipFormRunner::running() const {
-    return flow_ && !flow_->ended() && flow_->pass() > 0;
+    return flow_ && !flow_->ended() && (flow_->pass() > 0 || flow_->waiting());
+}
+
+void TipFormRunner::reset_flow() {
+    cancel_settle_timer();
+    ++step_gen_; // an answer still on its way belongs to the flow going away
+    ++tune_gen_;
+    watch(false);
+    flow_.reset();
 }
 
 tip::TipFormRefusal TipFormRunner::can_start() const {
@@ -272,11 +285,11 @@ tip::TipFormRefusal TipFormRunner::can_start() const {
 }
 
 void TipFormRunner::prepare_setup() {
-    if (flow_ && !flow_->ended() && flow_->pass() > 0) {
+    if (running()) {
         publish();
         return;
     }
-    flow_.reset();
+    reset_flow();
     AmsBackend* b = backend();
     // The lane in the toolhead, else the first lane holding filament.
     slot_ = -1;
@@ -348,6 +361,17 @@ void TipFormRunner::refresh_setup() {
     set_text(reason_text_, reason_text_buf_,
              tf ? tf->tip_forming_unavailable_reason()
                 : std::string(lv_tr("This filament system has no tip forming to tune")));
+    // The system and its file by the names the user knows them.
+    system_name_ = tf ? tf->tip_forming_system_name() : std::string();
+    const std::string file = tf ? tf->tip_forming_config_file() : std::string();
+    set_text(heats_text_, heats_text_buf_,
+             fmt::format(fmt::runtime(lv_tr("{} heats this lane to about")), system_name_));
+    set_text(saving_text_, saving_text_buf_,
+             fmt::format(fmt::runtime(lv_tr("Saving to {}")), file));
+    set_text(saved_text_, saved_text_buf_,
+             fmt::format(fmt::runtime(lv_tr("{} holds these values, and they run from the "
+                                            "next unload.")),
+                         file));
     publish_setup();
     publish();
 }
@@ -369,7 +393,7 @@ void TipFormRunner::select_lane(int step) {
             break;
         }
     }
-    flow_.reset();
+    reset_flow();
     refresh_setup();
 }
 
@@ -379,7 +403,7 @@ void TipFormRunner::select_hotend(TipHotendChoice choice) {
     }
     hotend_ = choice;
     save_geometry();
-    flow_.reset();
+    reset_flow();
     refresh_setup();
 }
 
@@ -406,7 +430,7 @@ void TipFormRunner::adjust_geometry(TipGeometryField field, int delta_tenths_mm)
         std::clamp(tenths(*target) + delta_tenths_mm, kMinMeasureTenths, kMaxMeasureTenths);
     *target = static_cast<float>(next) / 10.0f;
     save_geometry();
-    flow_.reset();
+    reset_flow();
     refresh_setup();
 }
 
@@ -487,9 +511,10 @@ void TipFormRunner::confirm() {
         return;
     }
     // The printer may have changed since the confirm was drawn.
-    if (job_holds_machine(state_.print_state().get_print_lifecycle()) || !control()) {
-        spdlog::info("{} Confirm refused: a job holds the printer", kLogTag);
-        lv_subject_set_int(&refusal_, static_cast<int>(can_start()));
+    const tip::TipFormRefusal refusal = can_start();
+    if (refusal != tip::TipFormRefusal::Ok) {
+        spdlog::info("{} Confirm refused ({})", kLogTag, static_cast<int>(refusal));
+        lv_subject_set_int(&refusal_, static_cast<int>(refusal));
         apply(flow_->back());
         publish();
         return;
@@ -559,15 +584,36 @@ void TipFormRunner::apply(const tip::TipFormActions& a) {
     }
     ITipForming* tf = control();
     if (tf) {
+        // What the tune sends to try values: a refusal stops the tune. What it sends to
+        // put them back is only logged, since nothing is left to stop.
+        const uint32_t gen = tune_gen_;
+        auto tok = lifetime_.token();
+        auto stop_on_refusal = [this, tok, gen](bool ok, const std::string& error) {
+            if (ok) {
+                return;
+            }
+            tok.defer("TipFormRunner::command_refused",
+                      [this, gen, error]() { command_refused(gen, error); });
+        };
+        auto log_only = [](bool ok, const std::string& error) {
+            if (!ok) {
+                spdlog::warn("{} Putting tip forming back was refused: {}", kLogTag, error);
+            }
+        };
         if (a.apply && flow_) {
-            tf->apply_tip_forming(flow_->values());
+            tf->apply_tip_forming(flow_->values(), stop_on_refusal);
         }
         if (a.apply_loaded && flow_) {
-            tf->apply_tip_forming(flow_->setup().loaded);
+            tf->apply_tip_forming(flow_->setup().loaded, log_only);
         }
         if (a.form_tip >= 0) {
-            tf->set_tip_forming_enabled(a.form_tip == 1);
+            tf->set_tip_forming_enabled(a.form_tip == 1, a.form_tip == 1
+                                                             ? ITipForming::Done(stop_on_refusal)
+                                                             : ITipForming::Done(log_only));
         }
+    }
+    if (a.record) {
+        record_history();
     }
     if (a.release_heat) {
         heat_.turn_off();
@@ -586,8 +632,8 @@ void TipFormRunner::apply(const tip::TipFormActions& a) {
                                          return;
                                      }
                                      apply(flow_->save_finished(ok, error));
-                                     if (ok) {
-                                         record_history();
+                                     if (flow_->ended()) {
+                                         watch(false);
                                      }
                                      publish();
                                  });
@@ -716,21 +762,37 @@ void TipFormRunner::watch(bool on) {
         [](TipFormRunner* self, int) { self->on_printer_state(); }, life);
 }
 
+void TipFormRunner::stop_waiting_on_step() {
+    if (flow_ && flow_->busy()) {
+        cancel_settle_timer();
+        ++step_gen_;
+    }
+}
+
 void TipFormRunner::on_printer_state() {
-    if (!flow_ || !flow_->busy()) {
+    if (!flow_ || flow_->ended()) {
         return;
     }
     if (job_holds_machine(state_.print_state().get_print_lifecycle())) {
-        cancel_settle_timer();
-        ++step_gen_;
+        stop_waiting_on_step();
         apply(flow_->interrupted(lv_tr("A print started")));
         publish();
     } else if (!printer_reachable(state_)) {
-        cancel_settle_timer();
-        ++step_gen_;
-        apply(flow_->interrupted(lv_tr("The printer stopped answering")));
+        // A restart has put the firmware's own values back, and nothing can be sent.
+        stop_waiting_on_step();
+        apply(flow_->interrupted(lv_tr("The printer stopped answering"),
+                                 /*firmware_restarted=*/true));
         publish();
     }
+}
+
+void TipFormRunner::command_refused(uint32_t gen, const std::string& error) {
+    if (gen != tune_gen_ || !flow_ || flow_->ended()) {
+        return;
+    }
+    stop_waiting_on_step();
+    apply(flow_->interrupted(error));
+    publish();
 }
 
 void TipFormRunner::publish_setup() {
@@ -792,10 +854,11 @@ void TipFormRunner::publish() {
     lv_subject_set_int(&span_low_, tenths(span.low_mm));
     lv_subject_set_int(&span_high_, tenths(span.high_mm));
 
-    set_text(change_text_, change_text_buf_,
-             flow_ && (result || stage == tip::TipFormStage::Saving)
-                 ? std::string(shape_advice(flow_->last_shape(), flow_->last_adjustment().at_limit))
-                 : std::string());
+    set_text(
+        change_text_, change_text_buf_,
+        flow_ && (result || stage == tip::TipFormStage::Saving)
+            ? shape_advice(flow_->last_shape(), flow_->last_adjustment().at_limit, system_name_)
+            : std::string());
     set_text(error_text_, error_text_buf_, flow_ ? flow_->error() : std::string());
 
     const int other = loaded_slot();

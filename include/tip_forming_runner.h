@@ -79,7 +79,7 @@ class TipFormRunner {
     void save(bool turn_form_tip_on);
     void leave();
 
-    /// A tune has run a pass and not ended.
+    /// A tune has run a pass, or has something under way, and has not ended.
     [[nodiscard]] bool running() const;
     [[nodiscard]] const tip::TipFormFlow* flow() const {
         return flow_ ? &*flow_ : nullptr;
@@ -111,6 +111,12 @@ class TipFormRunner {
     void cancel_settle_timer();
     void watch(bool on);
     void on_printer_state();
+    /// A command that tries values was refused: the tune stops and puts them back.
+    void command_refused(uint32_t gen, const std::string& error);
+    /// A lane operation's answer no longer counts.
+    void stop_waiting_on_step();
+    /// Drop the flow with its timer and any answer still on its way.
+    void reset_flow();
     void own_heat();
     void refresh_setup();
     void publish();
@@ -136,6 +142,9 @@ class TipFormRunner {
     bool form_tip_on_ = false;
 
     uint32_t step_gen_ = 0;
+    /// Counts flows, so a refusal that lands after its tune is gone is ignored.
+    uint32_t tune_gen_ = 0;
+    std::string system_name_;
     Expect settle_expect_ = Expect::Nothing;
     int settle_slot_ = -1;
     uint32_t settle_waited_ms_ = 0;
@@ -172,6 +181,12 @@ class TipFormRunner {
     char reason_text_buf_[128] = {};
     helix::Subject clear_text_{};
     char clear_text_buf_[96] = {};
+    helix::Subject heats_text_{};
+    char heats_text_buf_[96] = {};
+    helix::Subject saving_text_{};
+    char saving_text_buf_[96] = {};
+    helix::Subject saved_text_{};
+    char saved_text_buf_[192] = {};
     std::array<helix::Subject, kValueRows> values_{};
     std::array<std::array<char, 32>, kValueRows> value_bufs_{};
     std::array<helix::Subject, kValueRows> details_{};

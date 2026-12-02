@@ -323,8 +323,8 @@ translations:
   AFC buffer: AFC 缓冲器
   AFC failure reset complete: AFC故障重置完成
   AFC failure reset failed: AFC故障重置失败
+  AFC has no tip forming routine set (form_tip_cmd): 'AFC 未设置尖端成型程序 (form_tip_cmd)'
   AFC has no tip forming section in its config: 'AFC 配置中没有尖端成型部分'
-  AFC heats this lane to about: 'AFC 将此耗材通道加热至约'
   AFC recovery complete: AFC恢复完成
   AFC recovery failed: AFC恢复失败
   AFC reset complete: AFC重置完成
@@ -3468,7 +3468,7 @@ translations:
   No unit has an encoder: "没有单元带编码器"
   'No unload macro found: unload by hand, then start again': 未找到卸载宏:请手动卸载,然后重新开始
 
-  No value has room to change for this tip. Save these values, or tune AFC by hand.: '此尖端已没有可调整的数值。请保存这些数值，或手动调整 AFC。'
+  No value has room to change for this tip. Save these values, or tune {} by hand.: '此尖端已没有可调整的数值。请保存这些数值，或手动调整 {}。'
   No vendors found: 未找到供应商
   No verified bypass command for this CFS firmware: '此 CFS 固件没有经验证的旁通命令'
   No video player installed - showing the timelapse library: '未安装视频播放器 – 显示延时摄影库'
@@ -4627,7 +4627,7 @@ translations:
   Saving offsets...: 正在保存偏移...
   Saving the position and parking the toolhead.: 正在保存位置并驻留工具头。
 
-  Saving to AFC.cfg: '正在保存到 AFC.cfg'
+  Saving to {}: '正在保存到 {}'
   Saving will restart Klipper and CANCEL any active print!: 保存将重启 Klipper 并取消任何正在进行的打印！
   Saving {} results: 正在保存 {} 项结果
   Saving...: 保存中...
@@ -6640,7 +6640,6 @@ translations:
   'off': 关闭
   AFC's remember_spool is retaining spool info in firmware; that takes precedence over this toggle: AFC 的 remember_spool 会在固件中保留料盘信息；其优先级高于此开关
   'AFC.cfg could not be changed. Add these lines to your AFC config:': '无法修改 AFC.cfg。请将以下内容添加到 AFC 配置中：'
-  AFC.cfg holds these values, and AFC runs them from the next unload.: 'AFC.cfg 已保存这些数值，AFC 将从下一次卸载起使用它们。'
   AI detection: AI 检测
   Modifying G-code is not available on this device. Printing original file.: '此设备不支持修改 G-code。将打印原始文件。'
   Modifying G-code needs the HelixPrint plugin. Printing original file.: 修改 G-code 需要 HelixPrint 插件。将打印原始文件。
@@ -6821,7 +6820,9 @@ translations:
   '{} has no hotend': "{} 没有热端"
   '{} heard, 3 must agree': '听到 {} 次，需 3 次一致'
   '{} heater turned off': '{} 加热器已关闭'
+  '{} heats this lane to about': '{} 将此耗材通道加热至约'
   '{} holds the same filament, and the printer uses that one.': '{}装有相同的耗材，打印机将使用它。'
+  '{} holds these values, and they run from the next unload.': '{} 已保存这些数值，将从下一次卸载起使用。'
   '{} is asking to connect to this printer.': '{} 请求连接到此打印机。'
   '{} is blocked — manual intervention required': '{} 被阻塞 — 需要手动干预'
   '{} is due': "{} 已到期"

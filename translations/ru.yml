@@ -371,8 +371,8 @@ translations:
   AFC buffer: Буфер AFC
   AFC failure reset complete: Сброс ошибки AFC завершён
   AFC failure reset failed: Ошибка сброса ошибки AFC
+  AFC has no tip forming routine set (form_tip_cmd): 'В AFC не задана процедура формирования кончика (form_tip_cmd)'
   AFC has no tip forming section in its config: 'В конфигурации AFC нет раздела формирования кончика'
-  AFC heats this lane to about: 'AFC нагревает этот канал примерно до'
   AFC recovery complete: Восстановление AFC завершено
   AFC recovery failed: Восстановление AFC не удалось
   AFC reset complete: Сброс AFC завершён
@@ -3532,7 +3532,7 @@ translations:
   No unit has an encoder: "Ни у одного блока нет энкодера"
   'No unload macro found: unload by hand, then start again': 'Макрос выгрузки не найден: выгрузите вручную и начните заново'
 
-  No value has room to change for this tip. Save these values, or tune AFC by hand.: 'Для этого кончика больше нечего менять. Сохраните значения или настройте AFC вручную.'
+  No value has room to change for this tip. Save these values, or tune {} by hand.: 'Для этого кончика больше нечего менять. Сохраните значения или настройте {} вручную.'
   No vendors found: Производители не найдены
   No verified bypass command for this CFS firmware: 'Нет проверенной команды обхода для этой прошивки CFS'
   No video player installed - showing the timelapse library: 'Видеоплеер не установлен – показана библиотека таймлапсов'
@@ -4707,7 +4707,7 @@ translations:
   Saving offsets...: Сохранение смещений...
   Saving the position and parking the toolhead.: Сохранение позиции и парковка печатающей головки.
 
-  Saving to AFC.cfg: 'Сохранение в AFC.cfg'
+  Saving to {}: 'Сохранение в {}'
   Saving will restart Klipper and CANCEL any active print!: Сохранение перезапустит Klipper и ОТМЕНИТ любую активную печать!
   Saving {} results: 'Сохранение результатов: {}'
   Saving...: Сохранение...
@@ -6732,7 +6732,6 @@ translations:
   'off': выкл
   AFC's remember_spool is retaining spool info in firmware; that takes precedence over this toggle: Параметр remember_spool в AFC сохраняет данные катушки в прошивке и имеет приоритет над этим переключателем
   'AFC.cfg could not be changed. Add these lines to your AFC config:': 'Не удалось изменить AFC.cfg. Добавьте эти строки в конфигурацию AFC:'
-  AFC.cfg holds these values, and AFC runs them from the next unload.: 'AFC.cfg хранит эти значения, и AFC применит их со следующей выгрузки.'
   AI detection: AI-детекция
   Modifying G-code is not available on this device. Printing original file.: 'Изменение G-code недоступно на этом устройстве. Будет напечатан исходный файл.'
   Modifying G-code needs the HelixPrint plugin. Printing original file.: Для изменения G-code нужен плагин HelixPrint. Печатается исходный файл.
@@ -6921,7 +6920,9 @@ translations:
   '{} has no hotend': "У {} нет хотэнда"
   '{} heard, 3 must agree': 'Услышано {}, нужно 3 совпадения'
   '{} heater turned off': Нагреватель {} выключен
+  '{} heats this lane to about': '{} нагревает этот канал примерно до'
   '{} holds the same filament, and the printer uses that one.': 'В {} тот же филамент, и принтер использует её.'
+  '{} holds these values, and they run from the next unload.': '{} хранит эти значения, и они применятся со следующей выгрузки.'
   '{} is asking to connect to this printer.': '{} запрашивает подключение к этому принтеру.'
   '{} is blocked — manual intervention required': '{}: блокировка — требуется ручное вмешательство'
   '{} is due': "{}: пора выполнить"

@@ -321,8 +321,8 @@ translations:
   AFC buffer: AFC buffer
   AFC failure reset complete: AFC failure reset complete
   AFC failure reset failed: AFC failure reset failed
+  AFC has no tip forming routine set (form_tip_cmd): AFC has no tip forming routine set (form_tip_cmd)
   AFC has no tip forming section in its config: AFC has no tip forming section in its config
-  AFC heats this lane to about: AFC heats this lane to about
   AFC recovery complete: AFC recovery complete
   AFC recovery failed: AFC recovery failed
   AFC reset complete: AFC reset complete
@@ -330,7 +330,6 @@ translations:
   AFC retracts filament from the toolhead at end of print: AFC retracts filament from the toolhead at end of print
   AFC's remember_spool is retaining spool info in firmware; that takes precedence over this toggle: AFC's remember_spool is retaining spool info in firmware; that takes precedence over this toggle
   'AFC.cfg could not be changed. Add these lines to your AFC config:': 'AFC.cfg could not be changed. Add these lines to your AFC config:'
-  AFC.cfg holds these values, and AFC runs them from the next unload.: AFC.cfg holds these values, and AFC runs them from the next unload.
   AI detection: AI detection
   ALL DEVICES: ALL DEVICES
   ALL HARDWARE: ALL HARDWARE
@@ -3445,7 +3444,7 @@ translations:
   No unit has a servo: No unit has a servo
   No unit has an encoder: No unit has an encoder
   'No unload macro found: unload by hand, then start again': 'No unload macro found: unload by hand, then start again'
-  No value has room to change for this tip. Save these values, or tune AFC by hand.: No value has room to change for this tip. Save these values, or tune AFC by hand.
+  No value has room to change for this tip. Save these values, or tune {} by hand.: No value has room to change for this tip. Save these values, or tune {} by hand.
   No vendors found: No vendors found
   No verified bypass command for this CFS firmware: No verified bypass command for this CFS firmware
   No video player installed - showing the timelapse library: No video player installed - showing the timelapse library
@@ -4602,7 +4601,7 @@ translations:
   Saving config... Klipper will restart.: Saving config... Klipper will restart.
   Saving offsets...: Saving offsets...
   Saving the position and parking the toolhead.: Saving the position and parking the toolhead.
-  Saving to AFC.cfg: Saving to AFC.cfg
+  Saving to {}: Saving to {}
   Saving will restart Klipper and CANCEL any active print!: Saving will restart Klipper and CANCEL any active print!
   Saving {} results: Saving {} results
   Saving...: Saving...
@@ -6782,7 +6781,9 @@ translations:
   '{} has no hotend': '{} has no hotend'
   '{} heard, 3 must agree': '{} heard, 3 must agree'
   '{} heater turned off': '{} heater turned off'
+  '{} heats this lane to about': '{} heats this lane to about'
   '{} holds the same filament, and the printer uses that one.': '{} holds the same filament, and the printer uses that one.'
+  '{} holds these values, and they run from the next unload.': '{} holds these values, and they run from the next unload.'
   '{} is asking to connect to this printer.': '{} is asking to connect to this printer.'
   '{} is blocked — manual intervention required': '{} is blocked — manual intervention required'
   '{} is due': '{} is due'

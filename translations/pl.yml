@@ -369,8 +369,8 @@ translations:
   AFC buffer: Bufor AFC
   AFC failure reset complete: Reset błędu AFC zakończony
   AFC failure reset failed: Reset błędu AFC nieudany
+  AFC has no tip forming routine set (form_tip_cmd): 'AFC nie ma ustawionej procedury formowania końcówki (form_tip_cmd)'
   AFC has no tip forming section in its config: 'AFC nie ma sekcji formowania końcówki w konfiguracji'
-  AFC heats this lane to about: 'AFC grzeje ten tor do około'
   AFC recovery complete: Odzyskiwanie AFC zakończone
   AFC recovery failed: Odzyskiwanie AFC nieudane
   AFC reset complete: Reset AFC zakończony
@@ -378,7 +378,6 @@ translations:
   AFC retracts filament from the toolhead at end of print: AFC wycofuje filament z głowicy na koniec druku
   AFC's remember_spool is retaining spool info in firmware; that takes precedence over this toggle: remember_spool w AFC przechowuje informacje o szpuli w firmware; to ma pierwszeństwo przed tym przełącznikiem
   'AFC.cfg could not be changed. Add these lines to your AFC config:': 'Nie można zmienić AFC.cfg. Dodaj te linie do konfiguracji AFC:'
-  AFC.cfg holds these values, and AFC runs them from the next unload.: 'AFC.cfg zawiera te wartości, a AFC użyje ich od następnego rozładowania.'
   AI detection: Wykrywanie AI
   ALL DEVICES: WSZYSTKIE URZĄDZENIA
   ALL HARDWARE: 'CAŁY SPRZĘT'
@@ -3609,7 +3608,7 @@ translations:
   No unit has a servo: Żadna jednostka nie ma serwa
   No unit has an encoder: Żadna jednostka nie ma enkodera
   'No unload macro found: unload by hand, then start again': 'Nie znaleziono makra rozładowania: rozładuj ręcznie, potem zacznij ponownie'
-  No value has room to change for this tip. Save these values, or tune AFC by hand.: 'Żadnej wartości nie można już zmienić dla tej końcówki. Zapisz te wartości lub dostrój AFC ręcznie.'
+  No value has room to change for this tip. Save these values, or tune {} by hand.: 'Żadnej wartości nie można już zmienić dla tej końcówki. Zapisz te wartości lub dostrój {} ręcznie.'
   No vendors found: Nie znaleziono producentów
   No verified bypass command for this CFS firmware: Brak sprawdzonego polecenia obejścia dla tego firmware CFS
   No video player installed - showing the timelapse library: Brak zainstalowanego odtwarzacza wideo - pokazuję bibliotekę timelapse
@@ -4795,7 +4794,7 @@ translations:
   Saving config... Klipper will restart.: Zapisywanie konfiguracji... Klipper się zrestartuje.
   Saving offsets...: Zapisywanie offsetów...
   Saving the position and parking the toolhead.: Zapisywanie pozycji i parkowanie głowicy.
-  Saving to AFC.cfg: 'Zapisywanie do AFC.cfg'
+  Saving to {}: 'Zapisywanie do {}'
   Saving will restart Klipper and CANCEL any active print!: Zapis zrestartuje Klippera i ANULUJE trwający wydruk!
   Saving {} results: 'Zapisywanie wyników: {}'
   Saving...: Zapisywanie...
@@ -7028,7 +7027,9 @@ translations:
   '{} has no hotend': '{} nie ma hotendu'
   '{} heard, 3 must agree': 'Usłyszano {}, 3 muszą się zgadzać'
   '{} heater turned off': Grzałka {} wyłączona
+  '{} heats this lane to about': '{} grzeje ten tor do około'
   '{} holds the same filament, and the printer uses that one.': '{} ma ten sam filament i drukarka używa tamtego.'
+  '{} holds these values, and they run from the next unload.': '{} zawiera te wartości, a będą użyte od następnego rozładowania.'
   '{} is asking to connect to this printer.': '{} prosi o połączenie z tą drukarką.'
   '{} is blocked — manual intervention required': '{} jest zablokowany — wymagana ręczna interwencja'
   '{} is due': 'Termin: {}'

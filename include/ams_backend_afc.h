@@ -233,8 +233,10 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     [[nodiscard]] bool tip_forming_cutter_on() const override;
     [[nodiscard]] bool tip_forming_enabled() const override;
     [[nodiscard]] helix::tip::TipFormValues tip_forming_values() const override;
-    void apply_tip_forming(const helix::tip::TipFormValues& v) override;
-    void set_tip_forming_enabled(bool on) override;
+    [[nodiscard]] std::string tip_forming_system_name() const override;
+    [[nodiscard]] std::string tip_forming_config_file() const override;
+    void apply_tip_forming(const helix::tip::TipFormValues& v, Done done) override;
+    void set_tip_forming_enabled(bool on, Done done) override;
     void run_tip_forming_step(Step step, int slot_index, Done done) override;
     void save_tip_forming(const helix::tip::TipFormValues& v, bool turn_on, Done done) override;
 
@@ -310,6 +312,9 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         std::optional<helix::tip::TipFormValues> tip_form;
         /// [AFC] form_tip_cmd; empty when the config leaves it out.
         std::string form_tip_cmd;
+        /// [AFC] tool_cut and form_tip as Klipper read them; unset when not reported.
+        std::optional<bool> tool_cut;
+        std::optional<bool> form_tip;
     };
 
     /// Whether a unit's toolhead has a sensor. @p unit_extruders are the
@@ -1907,6 +1912,18 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// configfile.settings answers, and with no such section.
     std::optional<helix::tip::TipFormValues> tip_form_values_;
     std::string form_tip_cmd_;
+    /// [AFC] tool_cut and form_tip from configfile.settings, which do not need AFC.cfg
+    /// to download; unset until it answers.
+    std::optional<bool> afc_tool_cut_setting_;
+    std::optional<bool> afc_form_tip_setting_;
+    /// form_tip as the screen last switched it at runtime.
+    std::optional<bool> form_tip_runtime_;
+    /// One tip forming command with its answer (SET_TIP_FORMING, AFC_TOGGLE_MACRO).
+    void send_tip_forming_command(const std::string& cmd, Done done);
+    /// The save landed: the backend's copy of AFC.cfg and its own state follow it.
+    void tip_forming_saved(const helix::tip::TipFormValues& v,
+                           const std::vector<std::pair<std::string, std::string>>& lines,
+                           bool turn_on, const std::string& written);
     /// The [AFC] flags that decide which toolhead service macros a load runs
     /// (do_poop_kick_wipe). Unset until AFC.cfg has loaded (all steps show); once loaded, a key it
     /// omits is off, as in AFC.

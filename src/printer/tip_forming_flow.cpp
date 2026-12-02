@@ -34,7 +34,7 @@ TipFormRefusal tip_form_refusal(PrintState lifecycle, bool klippy_ready, bool tu
 
 bool TipFormActions::empty() const {
     return !apply && !apply_loaded && form_tip < 0 && clear_slot < 0 && load_slot < 0 &&
-           unload_slot < 0 && eject_slot < 0 && !save && !release_heat;
+           unload_slot < 0 && eject_slot < 0 && !save && !release_heat && !record;
 }
 
 TipFormFlow::TipFormFlow(TipFormSetup setup) : setup_(std::move(setup)), values_(setup_.first) {}
@@ -49,6 +49,10 @@ bool TipFormFlow::busy() const {
     default:
         return false;
     }
+}
+
+bool TipFormFlow::waiting() const {
+    return busy() || stage_ == TipFormStage::Saving;
 }
 
 TipFormActions TipFormFlow::start_pass() {
@@ -97,7 +101,8 @@ TipFormActions TipFormFlow::begin_pass() {
     TipFormActions a;
     a.apply = true;
     applied_ = true;
-    if (!setup_.form_tip_on && !forced_form_tip_) {
+    // Every pass: a firmware restart since the last one put form_tip back off.
+    if (!setup_.form_tip_on) {
         a.form_tip = 1;
         forced_form_tip_ = true;
     }
@@ -172,7 +177,14 @@ TipFormActions TipFormFlow::save(bool turn_form_tip_on) {
     error_.clear();
     TipFormActions a;
     a.save = true;
+    // The firmware runs what it saves from now on, a restart since the pass or not.
+    a.apply = true;
+    applied_ = true;
     a.save_form_tip_on = turn_form_tip_on && !setup_.form_tip_on;
+    if (a.save_form_tip_on) {
+        a.form_tip = 1;
+        forced_form_tip_ = true;
+    }
     saved_form_tip_on_ = a.save_form_tip_on;
     return a;
 }
@@ -185,28 +197,42 @@ TipFormActions TipFormFlow::save_finished(bool ok, const std::string& error) {
         error_ = error;
         stage_ = TipFormStage::Result;
         saved_form_tip_on_ = false;
-        return {};
+        return leaving_ ? exit_actions() : TipFormActions{};
     }
     saved_ = true;
     stage_ = TipFormStage::Saved;
-    return {};
+    TipFormActions a = leaving_ ? exit_actions() : TipFormActions{};
+    a.record = true;
+    return a;
 }
 
-TipFormActions TipFormFlow::interrupted(const std::string& why) {
-    if (busy()) {
-        if (leaving_) {
-            return exit_actions();
-        }
+TipFormActions TipFormFlow::interrupted(const std::string& why, bool firmware_restarted) {
+    // A save under way finishes on its own; save_finished() answers for it.
+    if (ended_ || stage_ == TipFormStage::Saving) {
+        return {};
+    }
+    if (leaving_) {
+        return exit_actions();
+    }
+    TipFormActions a;
+    if (firmware_restarted) {
+        applied_ = false;
+        forced_form_tip_ = false;
+    } else {
+        restore_into(a);
+    }
+    if (busy() || stage_ == TipFormStage::Confirm || stage_ == TipFormStage::Judge ||
+        stage_ == TipFormStage::Result) {
         fail(why);
     }
-    return {};
+    return a;
 }
 
 TipFormActions TipFormFlow::leave() {
     if (ended_) {
         return {};
     }
-    if (busy()) {
+    if (waiting()) {
         leaving_ = true;
         return {};
     }
@@ -214,15 +240,29 @@ TipFormActions TipFormFlow::leave() {
 }
 
 TipFormActions TipFormFlow::abandon() {
-    return ended_ ? TipFormActions{} : exit_actions();
+    if (ended_) {
+        return {};
+    }
+    if (stage_ == TipFormStage::Saving) {
+        saved_ = true;
+    }
+    return exit_actions();
+}
+
+void TipFormFlow::restore_into(TipFormActions& a) {
+    if (applied_ && !saved_) {
+        a.apply_loaded = true;
+    }
+    if (forced_form_tip_ && !(saved_ && saved_form_tip_on_)) {
+        a.form_tip = 0;
+    }
+    applied_ = false;
+    forced_form_tip_ = false;
 }
 
 TipFormActions TipFormFlow::exit_actions() {
     TipFormActions a;
-    a.apply_loaded = applied_ && !saved_;
-    if (forced_form_tip_ && !(saved_ && saved_form_tip_on_)) {
-        a.form_tip = 0;
-    }
+    restore_into(a);
     a.release_heat = ran_op_;
     ended_ = true;
     stage_ = TipFormStage::Setup;

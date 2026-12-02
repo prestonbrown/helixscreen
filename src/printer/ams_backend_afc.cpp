@@ -4258,6 +4258,12 @@ AmsBackendAfc::parse_configfile_topology(const nlohmann::json& response) {
         }
         if (key == "afc" && it.value().is_object()) {
             topo.form_tip_cmd = helix::json_util::safe_string(it.value(), "form_tip_cmd");
+            if (const auto* v = helix::json_util::find_member(it.value(), "tool_cut")) {
+                topo.tool_cut = helix::json_util::as_bool(*v);
+            }
+            if (const auto* v = helix::json_util::find_member(it.value(), "form_tip")) {
+                topo.form_tip = helix::json_util::as_bool(*v);
+            }
             continue;
         }
         if (key.rfind(kOpenamsPrefix, 0) == 0 && it.value().is_object()) {
@@ -4307,6 +4313,8 @@ void AmsBackendAfc::apply_configfile_topology(ConfigfileTopology topo) {
         toolchanger_extruder_sections_ = std::move(topo.toolchanger_extruders);
         tip_form_values_ = topo.tip_form;
         form_tip_cmd_ = std::move(topo.form_tip_cmd);
+        afc_tool_cut_setting_ = topo.tool_cut;
+        afc_form_tip_setting_ = topo.form_tip;
         if (!topo.extruder_sensor_fitted.empty()) {
             extruder_sensor_fitted_ = std::move(topo.extruder_sensor_fitted);
             sensor_changed = refresh_unit_toolhead_sensors_unlocked();

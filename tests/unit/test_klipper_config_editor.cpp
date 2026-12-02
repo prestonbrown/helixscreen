@@ -163,6 +163,9 @@ TEST_CASE("KlipperConfigEditor - value editing", "[config][editor]") {
         auto semi = editor.set_value(*result, "AFC_form_tip", "skinnydip_distance", "20");
         REQUIRE(semi.has_value());
         CHECK(semi->find("skinnydip_distance: 20 ; mm") != std::string::npos);
+        auto bare = editor.set_value("[s]\nkey: ; note\n", "s", "key", "5");
+        REQUIRE(bare.has_value());
+        CHECK(*bare == "[s]\nkey: 5 ; note\n");
     }
 
     SECTION("set_value returns nullopt for missing key") {

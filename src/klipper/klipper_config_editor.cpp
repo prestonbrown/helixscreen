@@ -361,7 +361,7 @@ std::optional<std::string> KlipperConfigEditor::set_value(const std::string& con
     for (size_t i = value_start; i < raw_line.size(); ++i) {
         const char c = raw_line[i];
         if (c == '#' ||
-            (c == ';' && i > value_start && (raw_line[i - 1] == ' ' || raw_line[i - 1] == '\t'))) {
+            (c == ';' && i > 0 && (raw_line[i - 1] == ' ' || raw_line[i - 1] == '\t'))) {
             comment = raw_line.substr(i);
             comment_col = i;
             break;

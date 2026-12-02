@@ -323,8 +323,8 @@ translations:
   AFC buffer: AFC-Puffer
   AFC failure reset complete: AFC-Fehler zurückgesetzt
   AFC failure reset failed: AFC-Fehler-Reset fehlgeschlagen
+  AFC has no tip forming routine set (form_tip_cmd): 'In AFC ist keine Routine für die Spitzenformung eingestellt (form_tip_cmd)'
   AFC has no tip forming section in its config: 'AFC hat keinen Abschnitt für die Spitzenformung in seiner Konfiguration'
-  AFC heats this lane to about: 'AFC heizt diese Spur auf etwa'
   AFC recovery complete: AFC-Wiederherstellung abgeschlossen
   AFC recovery failed: AFC-Wiederherstellung fehlgeschlagen
   AFC reset complete: AFC-Reset abgeschlossen
@@ -3468,7 +3468,7 @@ translations:
   No unit has an encoder: "Keine Einheit hat einen Encoder"
   'No unload macro found: unload by hand, then start again': 'Kein Entlade-Makro gefunden: Entlade von Hand und starte dann erneut'
 
-  No value has room to change for this tip. Save these values, or tune AFC by hand.: 'Für diese Spitze lässt sich kein Wert weiter ändern. Speichern Sie diese Werte oder stellen Sie AFC von Hand ein.'
+  No value has room to change for this tip. Save these values, or tune {} by hand.: 'Für diese Spitze lässt sich kein Wert weiter ändern. Speichern Sie diese Werte oder stellen Sie {} von Hand ein.'
   No vendors found: Keine Hersteller gefunden
   No verified bypass command for this CFS firmware: 'Kein verifizierter Bypass-Befehl für diese CFS-Firmware'
   No video player installed - showing the timelapse library: 'Kein Videoplayer installiert – Zeitraffer-Bibliothek wird angezeigt'
@@ -4627,7 +4627,7 @@ translations:
   Saving offsets...: Speichere Offsets...
   Saving the position and parking the toolhead.: Position wird gespeichert und der Werkzeugkopf geparkt.
 
-  Saving to AFC.cfg: 'Speichern in AFC.cfg'
+  Saving to {}: 'Speichern in {}'
   Saving will restart Klipper and CANCEL any active print!: Speichern startet Klipper neu und BRICHT jeden aktiven Druck ab!
   Saving {} results: Speichere {} Ergebnisse
   Saving...: Speichern...
@@ -6640,7 +6640,6 @@ translations:
   'off': aus
   AFC's remember_spool is retaining spool info in firmware; that takes precedence over this toggle: AFCs remember_spool behält Spuleninfos in der Firmware; das hat Vorrang vor diesem Schalter
   'AFC.cfg could not be changed. Add these lines to your AFC config:': 'AFC.cfg konnte nicht geändert werden. Fügen Sie diese Zeilen zu Ihrer AFC-Konfiguration hinzu:'
-  AFC.cfg holds these values, and AFC runs them from the next unload.: 'AFC.cfg enthält diese Werte, und AFC nutzt sie ab dem nächsten Entladen.'
   AI detection: AI-Erkennung
   Modifying G-code is not available on this device. Printing original file.: 'Das Ändern von G-Code ist auf diesem Gerät nicht verfügbar. Die Originaldatei wird gedruckt.'
   Modifying G-code needs the HelixPrint plugin. Printing original file.: Zum Ändern von G-Code wird das HelixPrint-Plugin benötigt. Die Originaldatei wird gedruckt.
@@ -6821,7 +6820,9 @@ translations:
   '{} has no hotend': "{} hat kein Hotend"
   '{} heard, 3 must agree': '{} gehört, 3 müssen übereinstimmen'
   '{} heater turned off': '{}-Heizung ausgeschaltet'
+  '{} heats this lane to about': '{} heizt diese Spur auf etwa'
   '{} holds the same filament, and the printer uses that one.': '{} enthält dasselbe Filament, und der Drucker verwendet diesen.'
+  '{} holds these values, and they run from the next unload.': '{} enthält diese Werte, und sie gelten ab dem nächsten Entladen.'
   '{} is asking to connect to this printer.': '{} möchte sich mit diesem Drucker verbinden.'
   '{} is blocked — manual intervention required': '{} ist blockiert — manueller Eingriff erforderlich'
   '{} is due': "{} ist fällig"

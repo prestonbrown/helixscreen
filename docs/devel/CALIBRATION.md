@@ -764,7 +764,8 @@ pulls and 8 strokes: for a TZ V6 2.0 with PLA at 220 °C that is the V0's tuned
 **A pass** is Confirm (every heat and move listed: the other lane's unload when one is in
 the toolhead, the heat, load, form and unload, eject), then the lane operations through
 `ITipForming::run_tip_forming_step()`. The trial values go to the firmware just before
-the load, with `form_tip` switched on for the tune when it was off. A step counts done
+the load, with `form_tip` switched on for every pass while it was off (a firmware restart
+puts it back off). A refused `SET_TIP_FORMING` or `AFC_TOGGLE_MACRO` stops the pass. A step counts done
 once the firmware answers and the toolhead shows the lane in (or out), within
 `TipFormRunner::kSettleTimeoutMs`.
 
@@ -778,14 +779,21 @@ once the firmware answers and the toolhead shows the lane in (or out), within
 | Blob | 2 more strokes (up to 12) and the cool-down 5 °C lower (first 10 under print), not under the floor |
 
 **Save** writes the values the pass ran, and asks first ("Tip forming is off. Turn it on
-too?") when `form_tip` is off. With no `[AFC_form_tip]` section in AFC.cfg the save
-fails with the lines to add by hand.
+too?") when `form_tip` is off. It sends them with `SET_TIP_FORMING` too, and reads AFC.cfg
+fresh before editing it, so edits made in a web editor since connect stay and nothing else
+the screen holds unsaved goes with it; a failed save leaves nothing staged. With no
+`[AFC_form_tip]` section in AFC.cfg the save fails with the lines to add by hand. AFC is
+tunable only with `form_tip_cmd: AFC`: left out, the option reads None. `tool_cut` and
+`form_tip` come from `configfile.settings`, so a failed AFC.cfg download cannot hide a
+cutter.
 
-**Safety.** Nothing starts while a print holds the printer, and the runner looks again
-right before each lane operation. A print starting or Klipper going away mid-pass stops
-it. Every ending but Saved puts the firmware's own values and `form_tip` back
-(`TipFormFlow::exit_actions()`); leaving mid-operation waits for that operation to end
-first. The nozzle is turned off at the end only when it was off at the start.
+**Safety.** Nothing starts while a print holds the printer, and the confirm checks
+everything Start did again; the runner looks once more right before each lane operation.
+A print starting at any point of a live tune puts the firmware's own values and
+`form_tip` back at once and stops a pass under way (`TipFormFlow::interrupted()`); Klipper
+going away stops it with nothing to send back. Every ending but Saved puts them back
+too (`TipFormFlow::exit_actions()`); leaving mid-operation or mid-save waits for that to
+answer first, and only a save that lands is recorded. The nozzle is turned off at the end only when it was off at the start.
 
 ---
 
