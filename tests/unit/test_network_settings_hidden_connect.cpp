@@ -167,6 +167,9 @@ TEST_CASE("a hidden-network join still in flight ends with its fixture",
         std::weak_ptr<helix::WiFiManager> manager() const {
             return wm_;
         }
+        bool joining() const {
+            return helix::WiFiManagerTestAccess::connecting(*wm_);
+        }
     };
     std::weak_ptr<helix::WiFiManager> manager;
     {
@@ -174,6 +177,8 @@ TEST_CASE("a hidden-network join still in flight ends with its fixture",
         // A network the mock stocks keeps its join in flight for the mock's connect delay.
         Fixture::connect(fixture.open("Guest-Access"));
         manager = fixture.manager();
+        REQUIRE(!manager.expired());
+        REQUIRE(fixture.joining());
     }
     CHECK(manager.expired());
 }
