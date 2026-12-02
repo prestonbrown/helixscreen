@@ -12,6 +12,7 @@
 #include "ams_print_routing.h"
 #include "ams_state.h"
 #include "ams_tool_park.h"
+#include "ams_unit_link.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "filament_macro_profiles.h"
@@ -115,6 +116,9 @@ FilamentHeadView read_filament_head_view(AmsBackend* backend, PrinterState& stat
     view.print_blocks_op = print_blocks_filament_op(state.print_state().get_print_lifecycle(),
                                                     backend->filament_ops_self_home());
     view.print_blocks_load = print_blocks_load_now(backend, state);
+    if (const AmsError link = unit_link_refusal(*backend); !link.success()) {
+        view.link_refusal = link.user_msg;
+    }
     // Which head is on the carriage means something only where heads dock.
     if (view.heads_dock && sys.current_slot >= 0) {
         view.mounted_head = backend->head_for_slot(sys.current_slot).value_or(-1);
@@ -125,7 +129,17 @@ FilamentHeadView read_filament_head_view(AmsBackend* backend, PrinterState& stat
 
     const int count = backend->filament_head_count();
     view.heads.reserve(static_cast<size_t>(std::max(count, 0)));
+    // The slots feeding each head, read once: they decide both why a head has
+    // no source and which slot a sourceless head unloads through.
+    std::vector<std::vector<int>> feeding(static_cast<size_t>(std::max(count, 0)));
+    for (int slot = 0; slot < sys.total_slots; ++slot) {
+        const auto head = backend->head_for_slot(slot);
+        if (head && *head >= 0 && *head < count) {
+            feeding[static_cast<size_t>(*head)].push_back(slot);
+        }
+    }
     for (int head = 0; head < count; ++head) {
+        const std::vector<int>& lanes = feeding[static_cast<size_t>(head)];
         HeadState hs;
         hs.ops = backend->head_filament_ops(head);
         hs.source_slot = backend->head_source_slot(head, sys);
@@ -136,11 +150,19 @@ FilamentHeadView read_filament_head_view(AmsBackend* backend, PrinterState& stat
             }
         }
         hs.has_filament = backend->head_has_filament(head);
-        // A head with no assigned source still unloads through its own slot,
-        // where the slot of the same index feeds it.
+        // A head with no assigned source still unloads through the one slot
+        // that feeds it, where only one does.
         hs.unload_slot = hs.source_slot;
-        if (!hs.unload_slot && backend->head_for_slot(head) == head) {
-            hs.unload_slot = head;
+        if (!hs.source_slot) {
+            hs.source_gap = lanes.size() > 1 ? SourceGap::SeveralLanes : SourceGap::Unassigned;
+            if (lanes.size() > 1) {
+                for (int lane : lanes) {
+                    hs.lane_options.push_back({lane, slot_presence(backend->get_slot_info(lane))});
+                }
+            }
+            if (lanes.size() == 1) {
+                hs.unload_slot = lanes.front();
+            }
         }
         view.heads.push_back(std::move(hs));
     }

@@ -10,6 +10,7 @@
 #include "ui_utils.h"
 
 #include "app_globals.h"
+#include "core/observer_factory.h"
 #include "core/subject.h"
 #include "device_display_name.h"
 #include "favorite_macro_config.h"
@@ -106,12 +107,17 @@ void FavoriteMacroWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) 
     }
 
     update_display();
+    // The badge's default fill is a theme token; a theme or mode change repaints it.
+    theme_observer_ = helix::ui::observe<int>(
+        theme_manager_get_changed_subject(), this,
+        [](FavoriteMacroWidget* self, int) { self->update_display(); }, subject_never_freed());
 
     spdlog::debug("[FavoriteMacroWidget] Attached {} (macro: {})", widget_id_,
                   macro_name_.empty() ? "none" : macro_name_);
 }
 
 void FavoriteMacroWidget::detach() {
+    theme_observer_.reset();
     lifetime_.invalidate();
     config_modal_.reset();
 

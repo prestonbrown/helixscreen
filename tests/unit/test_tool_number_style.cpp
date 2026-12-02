@@ -251,9 +251,9 @@ TEST_CASE_METHOD(ToolStyleFixture, "a printer names its heads in one numbering o
             row.head = static_cast<int>(i);
             const std::string picker_row =
                 helix::ui::BatchFilamentModal::head_row_label(*backend, row);
-            CHECK(picker_row == helix::ui::active_head_name_label(head));
-            // The picker row names the head by the same number, and a 1-based
+            // The picker row names the head by its badge, and a 1-based
             // printer's row never names it by a G-code number.
+            CHECK(picker_row == number);
             CHECK(picker_row.size() >= number.size());
             CHECK(picker_row.compare(picker_row.size() - number.size(), number.size(), number) ==
                   0);
@@ -289,8 +289,9 @@ TEST_CASE_METHOD(ToolStyleFixture, "a head known by its tool is named by its hea
     helix::ui::BatchFilamentModal::HeadRowText row;
     row.slot_noun = helix::ui::LaneNoun::Slot;
     row.head = left;
+    // The picker names the head by its badge, as the switcher does.
     CHECK(helix::ui::BatchFilamentModal::head_row_label(*AmsState::instance().get_backend(), row) ==
-          "Left");
+          "1");
 
     discover_changer(changer_named({"T0", "T1", "T2", "T3"}), 0);
     CHECK(active_head_name_label_for_tool(2) == "T2");
@@ -368,7 +369,7 @@ TEST_CASE_METHOD(ToolStyleFixture, "a backend's head is named by its extruder, n
         CHECK(helix::ui::active_slot_head_name_label(backend, 0) == extruder2);
         helix::ui::BatchFilamentModal::HeadRowText row;
         row.head = 0;
-        CHECK(helix::ui::BatchFilamentModal::head_row_label(backend, row) == extruder2);
+        CHECK(helix::ui::BatchFilamentModal::head_row_label(backend, row) == "3");
     }
 }
 

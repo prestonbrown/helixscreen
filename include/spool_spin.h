@@ -61,11 +61,19 @@ struct SpoolSpinInput {
     int extruder_velocity_centimm = 0; ///< live extruder velocity in 0.01 mm/s; <= 0 is unknown
     bool animations_enabled = false;
     bool reduced_effects = false; ///< this board is too slow for decorative animation
+    /// The lane the unit moves filament along (SlotInfo::motion), -1 when none: it turns
+    /// whether or not an operation runs, and a load or unload elsewhere is that lane's.
+    int motion_lane = -1;
+    LaneMotion motion = LaneMotion::None;
+    /// The operation is one the action does not show (AmsSystemInfo::hidden_operation, an AFC
+    /// lane eject): the moving lane is its whole work, whatever lane the action names.
+    bool hidden_operation = false;
 };
 
-/// The rotation for one lane. A load or unload spins the moving lane fast; a
-/// printing lane turns slowly, paced by the flow when it is known; anything
-/// else stands still, as does every lane with animations off or on a slow board.
+/// The rotation for one lane. The lane the unit moves on its own (motion_lane) spins fast,
+/// paying out toward the hub or winding back; a hidden operation spins no other lane; a load or
+/// unload spins its lane fast; a printing lane turns slowly, paced by the flow when it is known;
+/// anything else stands still, as does every lane with animations off or on a slow board.
 SpoolSpin decide_spool_spin(const SpoolSpinInput& input);
 
 } // namespace helix::ui

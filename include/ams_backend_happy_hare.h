@@ -777,6 +777,10 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
 
     // Dryer state (v4 - KMS/EMU hardware)
     DryerInfo dryer_info_;
+    /// printer.mmu.action as Happy Hare spells it ("Preload", "Checking", ...).
+    std::string action_word_;
+    /// Each gate's LaneMotion from the action word; caller holds mutex_.
+    void refresh_lane_motion_locked();
     std::time_t dry_end_epoch_ = 0; ///< HelixScreen-initiated drying end (epoch s), 0 = none
     /// printer.mmu.drying per unit: the cycle Happy Hare is running, whoever
     /// started it. Empty on a Happy Hare that does not publish it.
@@ -816,6 +820,9 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     std::vector<std::string> filament_heaters_; ///< per-gate heaters (plural), empty if shared
     std::vector<std::string>
         environment_sensors_; ///< per-gate env sensors (plural), empty if shared
+    /// Each gate's own sensor, indexed globally: "" for a gate whose unit has
+    /// none or one shared by the whole unit, whose reading is the unit's.
+    std::vector<std::string> lane_environment_sensors_;
     /// Firmware drying state per gate, indexed globally. Empty on the scalar form.
     std::vector<std::string> gate_drying_states_;
     std::map<std::string, float> heater_temp_; ///< live temp (°C) keyed by heater object name

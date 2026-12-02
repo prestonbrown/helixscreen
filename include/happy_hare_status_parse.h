@@ -294,6 +294,9 @@ enum class UnitFeature {
 struct UnitObjects {
     std::string shared;
     std::vector<std::string> per_gate;
+    /// Each gate's object from its own unit's per-gate list, in global gate
+    /// order; "" for a gate whose unit has none, or only one shared object.
+    std::vector<std::string> own_per_gate;
 };
 enum class UnitObjectKind { Heater, EnvironmentSensor };
 [[nodiscard]] UnitObjects collect_unit_objects(const std::vector<MachineUnit>& units,

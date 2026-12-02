@@ -431,24 +431,23 @@ void mock_seed_ready() {
     spdlog::info("app_boot: mock printer seeded READY/CONNECTED + type Voron 2.4");
 }
 
-// Task 15 R3: mirrors desktop's HELIX_MOCK_AMS=multi (src/printer/ams_backend.cpp
-// try_create_mock()) — but that path is gated on RuntimeConfig::should_mock_ams(),
-// which requires test_mode, deliberately never set on ESP (see the NOTE in
-// app_boot_ui() below: test_mode would route MoonrakerManager through the
-// unlinkable app-layer mock arms). So this constructs AmsBackendMock directly,
-// bypassing the factory, and installs it as AmsState's active backend the same
-// way a real backend would install via AmsState::init_backend_from_hardware().
-// set_multi_unit_mode(true) alone (no HELIX_MOCK_AMS_STATE scenario) never
-// spawns AmsBackendMock's internal scenario_thread_ — only "loading"/"bypass"
-// initial-state scenarios do that — so this stays thread-free, matching R1's
-// "no new BG surfaces" constraint.
+// A mock AMS for the demo shell: AmsBackendMock's Happy Hare persona, split into two
+// units so the overview has more than one card. The desktop factory path
+// (try_create_mock() in src/printer/ams_backend.cpp) is gated on
+// RuntimeConfig::should_mock_ams(), which requires test_mode, deliberately never set on
+// ESP (see the NOTE in app_boot_ui() below: test_mode would route MoonrakerManager
+// through the unlinkable app-layer mock arms). So this constructs AmsBackendMock
+// directly, bypassing the factory, and installs it as AmsState's active backend the same
+// way a real backend would install via AmsState::init_backend_from_hardware(). With no
+// HELIX_MOCK_AMS_STATE scenario the mock never spawns its scenario_thread_ (only the
+// "loading"/"bypass" initial-state scenarios do), so this stays thread-free.
 void mock_seed_ams() {
-    auto backend = std::make_unique<helix::AmsBackendMock>(4);
-    backend->set_multi_unit_mode(true);
+    auto backend = std::make_unique<helix::AmsBackendMock>(6);
+    backend->set_unit_layout({4, 2});
     backend->start();
     helix::AmsState::instance().set_backend(std::move(backend));
     helix::AmsState::instance().sync_from_backend();
-    spdlog::info("app_boot: mock AMS seeded (multi-unit)");
+    spdlog::info("app_boot: mock AMS seeded (two Happy Hare units)");
 }
 
 void mock_push_temps() {

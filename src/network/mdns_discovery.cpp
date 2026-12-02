@@ -43,21 +43,6 @@ constexpr size_t kMdnsBufferSize = 2048;
 constexpr int kSocketTimeoutMs = 500;
 
 /**
- * @brief Extract display name from a full hostname
- *
- * Removes ".local" suffix if present to get a human-readable name.
- * Example: "voron.local" -> "voron", "printer" -> "printer"
- */
-std::string extract_display_name(const std::string& hostname) {
-    const std::string suffix = ".local";
-    if (hostname.size() > suffix.size() &&
-        hostname.compare(hostname.size() - suffix.size(), suffix.size(), suffix) == 0) {
-        return hostname.substr(0, hostname.size() - suffix.size());
-    }
-    return hostname;
-}
-
-/**
  * @brief Convert IPv4 sockaddr to string
  */
 std::string sockaddr_to_string(const struct sockaddr_in* addr) {
@@ -93,7 +78,7 @@ struct ServiceRecord {
             return txt.model_name;
         if (!txt.product.empty())
             return txt.product;
-        return extract_display_name(hostname);
+        return short_hostname(hostname);
     }
 };
 

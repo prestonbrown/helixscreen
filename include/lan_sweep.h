@@ -58,6 +58,8 @@ struct MoonrakerProbe {
     /// It answered 401 or 403: Moonraker behind its login, refusing this request.
     bool login_required = false;
     std::string klippy_state; ///< Its `result.klippy_state`, when it gave one
+    /// The host's name from Klipper's /printer/info, when the sweep asked and it said.
+    std::string hostname;
     /// Why not, when it did not: nothing answered in time, the port refused, or something
     /// other than Moonraker answered (Unknown).
     ConnectFailureKind failure = ConnectFailureKind::Unknown;
@@ -68,6 +70,9 @@ struct MoonrakerProbe {
 /// Moonraker's own keys, or a 401/403 whose top-level `error` object carries `code` and
 /// `message` (Moonraker behind its login). A router's or web server's page on port 80 is not.
 MoonrakerProbe read_server_info_response(const std::string& http_response);
+
+/// The `result.hostname` of a 2xx answer to GET /printer/info, or empty.
+std::string read_printer_info_hostname(const std::string& http_response);
 
 /// read_server_info_response(@p http_response).moonraker
 bool is_moonraker_server_info_response(const std::string& http_response);
@@ -90,6 +95,12 @@ MoonrakerProbe probe_moonraker_http(const std::string& host, uint16_t port,
                                     std::chrono::milliseconds connect_timeout,
                                     std::chrono::milliseconds total_timeout,
                                     const std::string& api_key = "");
+
+/// probe_moonraker_http(), then, when Moonraker answered without asking for a login, one
+/// GET /printer/info for the host's name: the sweep's probe, so its rows can show it.
+MoonrakerProbe probe_moonraker_with_hostname(const std::string& host, uint16_t port,
+                                             std::chrono::milliseconds connect_timeout,
+                                             std::chrono::milliseconds total_timeout);
 
 /// How hard a sweep pushes the network. lan_sweep_default_limits() gives each platform's.
 struct LanSweepLimits {
@@ -219,7 +230,7 @@ class LanSweepDiscovery : public IMdnsDiscovery {
 
     /// The real network under this platform's limits.
     LanSweepDiscovery();
-    /// The real network: active_local_ipv4() and probe_moonraker_http() under @p limits.
+    /// The real network: active_local_ipv4() and probe_moonraker_with_hostname() under @p limits.
     explicit LanSweepDiscovery(LanSweepLimits limits);
     LanSweepDiscovery(LanSweepLimits limits, LocalNetFn local_net, ProbeFn probe,
                       StartWorkersFn start_workers = start_lan_sweep_workers);
@@ -239,7 +250,7 @@ class LanSweepDiscovery : public IMdnsDiscovery {
 
   private:
     static void run_on_worker(const std::shared_ptr<Sweep>& sweep);
-    void on_found(const std::string& host, uint16_t port);
+    void on_found(const std::string& host, uint16_t port, const std::string& hostname);
     void on_finished();
 
     LanSweepLimits limits_;

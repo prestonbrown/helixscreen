@@ -4,7 +4,20 @@
 
 Access via the **More** icon in the navigation bar.
 
-The panel groups its rows into sections (Tools, Calibration, and so on). A row that does not apply to your printer is hidden, and a section with no rows left disappears along with its heading. Calibration rows, including **Pressure Advance** on printers that can measure it, are covered in [Calibration & Tuning](calibration.md); **Dry Filament** is covered in [Drying Filament on the Bed](temperature.md#drying-filament-on-the-bed).
+The panel groups its rows into sections. A row that does not apply to your printer is hidden, and a section with no rows left disappears along with its heading.
+
+| Section | Rows |
+|---------|------|
+| **CONSOLE** | **Macro Browser**, **G-code Console**, **Host Terminal** (once it is turned on under **HOST ACCESS**) |
+| **MAINTENANCE** | **Cold Pull**, **Dry Filament** |
+| **FILAMENT** | **Spoolman** (it reads **Not configured** when your printer has no Spoolman server) |
+| **HISTORY** | **Print History**, **Notification History**, **Timelapse Videos** |
+| **ADD-ONS** | **Setup Timelapse**, the **HelixPrint Plugin** rows (install, overview, uninstall), the **Helper Macros** rows |
+| **CALIBRATION** | **Calibration**, **Probe Management** |
+| **HOST ACCESS** | The **Host Terminal** switch |
+| **POWER** | **Shutdown**, **Reboot** |
+
+Calibration rows, including **Pressure Advance** on printers that can measure it, are covered in [Calibration & Tuning](calibration.md); **Dry Filament** is covered in [Drying Filament on the Bed](temperature.md#drying-filament-on-the-bed).
 
 ---
 
@@ -75,13 +88,13 @@ The feature does not exist on Android, and it is missing from builds that leave 
 
 1. Open **Advanced** and scroll to the **HOST ACCESS** section.
 2. Switch **Host Terminal** on.
-3. The **Host Terminal** row, described as "A shell on the machine running this screen", now appears under **Tools**, next to **G-code Console**.
+3. The **Host Terminal** row, described as "A shell on the machine running this screen", now appears under **CONSOLE**, next to **G-code Console**.
 
 Switch it off in the same place to hide the row again.
 
 **Using it**
 
-1. Tap **Host Terminal** under **Tools**.
+1. Tap **Host Terminal** under **CONSOLE**.
 2. The first time, a warning names the user the shell runs as. Tap **Open Terminal** to continue. It does not ask again.
 3. Tap the terminal to bring up the keyboard and type. Everything you type goes straight to the shell.
 4. Above the terminal, while the on-screen keyboard is up, a row of keys covers what the keyboard lacks: **Ctrl**, **Esc**, **Tab** and the four arrow keys. **Ctrl** latches for the next key you type, so tap **Ctrl** and then **c** to stop a running command. With a hardware keyboard the row is hidden and you type as usual.
@@ -97,7 +110,7 @@ When you leave the shell with `exit`, the screen says **The shell exited. Tap th
 
 ## Cold Pull
 
-A cold pull cleans a partly clogged nozzle. You melt filament into the nozzle, let it cool until it is firm, then pull it out by hand so the burnt residue comes out with it. **Cold Pull** in the Tools section walks you through it, and so does the **Cold Pull** button on the "Nozzle clog detected" alert.
+A cold pull cleans a partly clogged nozzle. You melt filament into the nozzle, let it cool until it is firm, then pull it out by hand so the burnt residue comes out with it. **Cold Pull** in the **MAINTENANCE** section walks you through it, and so does the **Cold Pull** button on the "Nozzle clog detected" alert.
 
 1. **Choose the material.** PLA, Nylon or cleaning filament. Each has a soak temperature (how hot the nozzle gets) and a pull temperature (when you pull). Adjust either in 5 °C steps; your change is remembered for that material. Do not cold pull a coated nozzle.
 2. **Get the toolhead ready.** The screen can park the head if the printer is homed and has a park macro. Unload the current filament first, unless your filament system has a lane loaded in the head, in which case that filament is used.
@@ -331,7 +344,7 @@ Record timelapse videos of your prints automatically using the [moonraker-timela
 
 If the timelapse plugin is not installed, HelixScreen detects this and offers a guided **Install Wizard**:
 
-1. Navigate to **Advanced > Timelapse Setup**
+1. Navigate to **Advanced > Setup Timelapse** (in the **ADD-ONS** section)
 2. When HelixScreen runs on the same computer as Moonraker, it downloads and links the plugin itself, with no SSH needed. When Moonraker runs on another machine, or HelixScreen cannot tell yet, the screen shows the commands to run over SSH, and you tap **Check Again** afterwards
 3. HelixScreen will configure your `moonraker.conf` automatically
    Videos need `ffmpeg` on the printer. If it is missing, the screen tells you the command to install it, and recording still works without it.

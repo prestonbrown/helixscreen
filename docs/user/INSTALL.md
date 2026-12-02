@@ -208,11 +208,39 @@ Ignore the `.aab` file on the release page. It is for publishing to Google Play 
 **Good to know:**
 
 - **It runs in landscape.** Turn the device sideways, or let auto-rotate do it.
-- **It asks for very little:** network access, and permission to keep the screen awake while you watch a print. No location, storage, contacts or camera.
+- **It asks for very little:** network access, permission to keep the screen awake while you watch a print, and permission to start when the device boots, which it only uses in kiosk mode (below). No location, storage, contacts or camera.
 - **Updating means installing the new APK over the old one.** **Settings > Updates** tells you when a new version is out; installing it opens the release page, where you download the new APK.
 - **Your settings survive updates.** Installing a new APK over the old one keeps your settings and never overwrites a theme you made or edited. When Android's backup is on, your HelixScreen settings are backed up with the rest of the phone and come back on a new device restored from it.
 - **Foldables and unusual screen shapes** can show layout quirks when the device folds or resizes. Reports with a screenshot are welcome.
 - **Power controls are hidden.** An Android app cannot shut down or restart the device it runs on, so the shutdown widget never appears on the Home screen (the widget catalog marks it "Not available on Android") and the power section of the Advanced screen is hidden. Moonraker power devices, such as smart plugs, still work.
+
+### Kiosk mode: a tablet that boots into HelixScreen
+
+A spare tablet can be a dedicated printer screen that starts HelixScreen on its own after every power cut. Kiosk mode is off on every install until you turn it on from a computer, so a phone never changes how it starts.
+
+1. On the tablet, turn on USB debugging. On most Android devices that is **Settings > About** and seven taps on **Build number**; on a Fire tablet it is **Settings > Device Options > About Fire Tablet** and seven taps on **Serial Number**, then **Developer Options > Enable ADB**.
+2. Connect it to a computer with [adb](https://developer.android.com/tools/releases/platform-tools) installed, accept the "Allow USB debugging?" prompt, and run:
+
+   ```bash
+   adb shell am start -n org.helixscreen.app/.KioskSwitchActivity --ez enable true
+   ```
+
+3. On most Android versions, press Home and pick **HelixScreen** as the home app, with **Always**. On a Fire tablet there is no choice to make: Fire OS keeps its own home screen, and HelixScreen starts over it when the tablet boots.
+
+Also worth setting from the computer, so the screen stays on while the tablet is plugged in and never locks:
+
+```bash
+adb shell settings put global stay_on_while_plugged_in 7
+adb shell locksettings set-disabled true
+```
+
+To turn kiosk mode off again:
+
+```bash
+adb shell am start -n org.helixscreen.app/.KioskSwitchActivity --ez enable false
+```
+
+A tablet left on its charger all the time ages its battery faster. A smart plug on a timer, or a charge limiter if the tablet has one, helps.
 
 **Google Play.** HelixScreen is on [Google Play](https://play.google.com/store/apps/details?id=org.helixscreen.app), which installs and updates it like any other app. An install from Play is signed differently from the APKs on the release page, so moving from a downloaded APK to the Play version means uninstalling first and setting the app up again.
 

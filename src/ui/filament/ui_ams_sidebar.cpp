@@ -26,6 +26,7 @@
 #include "ams_step_model.h"
 #include "ams_tip_label.h"
 #include "ams_types.h"
+#include "ams_unit_link.h"
 #include "app_constants.h"
 #include "app_globals.h"
 #include "buffer_status_modal.h"
@@ -642,6 +643,12 @@ void AmsOperationSidebar::init_observers() {
         AmsState::instance().get_ams_can_cancel_subject(), this,
         [](AmsOperationSidebar* self, int) { self->refresh_button_gating(); },
         AmsState::instance().get_subjects_lifetime());
+    // A unit can stop answering (IUnitLink) with no action or
+    // slot edge to say so.
+    data_revision_observer_ = observe<int>(
+        AmsState::instance().get_ams_data_revision_subject(), this,
+        [](AmsOperationSidebar* self, int) { self->refresh_button_gating(); },
+        AmsState::instance().get_subjects_lifetime());
     print_state_observer_ = observe<int>(
         printer_state_.print_state().get_print_lifecycle_subject(), this,
         [](AmsOperationSidebar* self, int) { self->refresh_button_gating(); },
@@ -787,6 +794,7 @@ void AmsOperationSidebar::cleanup() {
     indeterminate_observer_.reset();
     filament_loaded_observer_.reset();
     can_cancel_observer_.reset();
+    data_revision_observer_.reset();
     print_state_observer_.reset();
 
     // Reset extracted modules AFTER observers — they may have their own observers
@@ -1527,7 +1535,8 @@ helix::ui::MachineOpGating AmsOperationSidebar::read_machine_op_gating() const {
     return helix::ui::compute_machine_op_gating(
         helix::ui::print_blocks_filament_op(printer_state_.print_state().get_print_lifecycle(),
                                             backend && backend->filament_ops_self_home()),
-        /*reset_moves_filament=*/backend && backend->reset_moves_filament());
+        /*reset_moves_filament=*/backend && backend->reset_moves_filament(),
+        /*unit_offline=*/backend && !helix::unit_link_refusal(*backend).success());
 }
 
 std::string mounted_tool_text(int active_tool) {

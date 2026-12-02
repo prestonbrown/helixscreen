@@ -66,7 +66,7 @@ heater is shared or per-lane.
 | `include/ams_backend.h`, `include/ams_dryer.h` | `get_environment_zones()` on the backend; the `IDryer` capability and `dryer_info()` beside it |
 | `src/printer/ams_backend.cpp` | `AmsBackend::get_environment_zones` - the default walk every backend gets for free |
 | `src/printer/ams_backend_happy_hare.cpp` | The one hardware override, plus `heater_suffix_locked()` and the `MMU_HEATER` command shapes |
-| `src/printer/ams_backend_mock.cpp` | Zone-shape rigs for the six `HELIX_MOCK_AMS_ENV` modes; the only caller of `queue_zones_waiting_for_the_cap()` |
+| `src/printer/ams_backend_mock.cpp` | Zone-shape rigs for the `HELIX_MOCK_AMS_ENV` modes; the only caller of `queue_zones_waiting_for_the_cap()` |
 | `include/ui_ams_environment_overlay.h`, `src/ui/filament/ui_ams_environment_overlay.cpp` | Detail overlay + tab selector, `open_environment_for_unit()`, the dryer control call sites |
 | `include/ui_ams_zone_overview_overlay.h`, `src/ui/filament/ui_ams_zone_overview_overlay.cpp` | The zone list, its status text and unit grouping |
 | `ui_xml/ams_environment_overlay.xml`, `ui_xml/components/zone_tab.xml` | Detail layout and the segmented selector |
@@ -173,7 +173,9 @@ line. It walks `get_system_info().units`, and for each unit (or only the request
 
 - **Per-slot sensors win.** If any slot in the unit carries `SlotInfo::environment`, each such
   slot becomes its own zone, `gates = { first_slot_global_index + slot_index }`, `id` of the form
-  `<unit name>#<global gate>`. Slots with no sensor of their own are skipped.
+  `<unit name>#<global gate>`. Slots with no sensor of their own are skipped. No backend fills
+  `SlotInfo::environment` today: Happy Hare's per-lane sensors reach the zones through its own
+  override below, and the mock reports climate per unit only.
 - **Otherwise the unit is one zone**, if it has `AmsUnit::environment` or a supported dryer.
   Its gates are the unit's whole slot range.
 - **A unit with neither a sensor nor a dryer contributes nothing.**
@@ -439,7 +441,7 @@ the widget subjects, so the next refresh that finds it attaches its observers.
 | Backend | `get_environment_zones()` | Zones produced |
 |---------|---------------------------|----------------|
 | Happy Hare | **Override** | Heated per-gate zones from `filament_heaters` / `environment_sensors`; passive zones for gates with a sensor and no heater; falls back to the default walk on the scalar form |
-| Mock | **Override** (default walk, plus a simulated cap in `"capped"` mode) | Whatever `HELIX_MOCK_AMS_ENV` rigs: passive, per-slot, EMU, mixed or capped |
+| Mock | **Override** (default walk, plus a simulated cap in `"capped"` mode) | Whatever `HELIX_MOCK_AMS_ENV` rigs, one reading per unit: passive, dryer, mixed, capped or a heater per lane |
 | QIDI Box | Default walk | One heated zone per box - per-unit `environment` plus per-unit `DryerInfo` |
 | ACE | Default walk | One heated zone. Temperature always; humidity only on firmware variants that publish a top-level `humidity` |
 | MultiACE | Default walk | One heated zone per ACE unit, with humidity where the unit reports it |

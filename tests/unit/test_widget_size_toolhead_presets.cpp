@@ -403,16 +403,8 @@ TEST_CASE_METHOD(
     ToolChangerRig rig(4);
     rig.backend = nullptr;
     AmsState::instance().clear_backends();
-    std::optional<helix::test::RegisteredAfc<>> box_turtle;
-    if (toolchanger) {
-        auto persona = std::make_unique<AmsBackendMock>(4);
-        persona->set_afc_direct_mode(true);
-        persona->set_operation_delay(0);
-        REQUIRE(persona->start());
-        AmsState::instance().set_backend(std::move(persona));
-    } else {
-        box_turtle.emplace();
-    }
+    const helix::test::RegisteredAfc<> afc(toolchanger ? helix::test::afc_rig("afc_direct")
+                                                       : helix::test::afc_boxturtle());
     drain();
 
     PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());

@@ -30,9 +30,12 @@ class PrinterDiscovery;
 
 namespace helix::indx {
 
-/// Upstream ships T0..T3 and tells users to add more; the README's own
-/// ceiling is ten tools.
-inline constexpr int kMaxTools = 10;
+/// The most tools the AMS panel shows readably, badges and nozzle row, at
+/// 800x480 and 480x272. The INDX Suite counts up to 64 (indx_api.screen bounds
+/// its per-tool lists there); past this the lane list must scroll sideways
+/// instead of shrinking, the multi-filament path canvas's follow-up. The mock
+/// (HELIX_MOCK_INDX_TOOLS) goes to 64 for that work.
+inline constexpr int kMaxTools = 12;
 
 /// One entry of `gcode_macro LOAD_FILAMENT.filament_presets`.
 struct FilamentPreset {
@@ -93,6 +96,9 @@ enum class Op {
     FanCal,        ///< "fan_cal"
     Speed,         ///< "speed"
     Heat,          ///< "heat"
+    Setup,         ///< "setup"
+    SupportBundle, ///< "support_bundle"
+    Status,        ///< "status"
 };
 
 using Presets = std::map<std::string, FilamentPreset>;
@@ -180,6 +186,22 @@ struct ActionParams {
 /// Pull a reading out of a status frame. nullopt when the frame held nothing
 /// this module reads.
 [[nodiscard]] std::optional<Reading> read_status(const nlohmann::json& status);
+
+/// indx_api.screen.offsets[@p tool].<@p axis> (x, y or z, millimeters) in
+/// @p status, or nullptr when the frame does not carry it or INDX has never
+/// saved it (null). The Suite publishes the same values save_variables keeps.
+[[nodiscard]] const nlohmann::json* screen_tool_offset(const nlohmann::json& status, int tool,
+                                                       char axis);
+
+/// The frame carries indx_api.screen.offsets[@p tool].<@p axis> as null: INDX
+/// holds no saved value for it now.
+[[nodiscard]] bool screen_tool_offset_cleared(const nlohmann::json& status, int tool, char axis);
+
+/// indx_api.screen.global_z_offset in @p status, or nullptr (absent or null).
+[[nodiscard]] const nlohmann::json* screen_global_z_offset(const nlohmann::json& status);
+
+/// The frame carries indx_api.screen.global_z_offset as null.
+[[nodiscard]] bool screen_global_z_offset_cleared(const nlohmann::json& status);
 
 /// Fold @p update into @p into: every field the update carried replaces the
 /// held one, every field it did not carry is kept.

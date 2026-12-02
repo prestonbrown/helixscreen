@@ -14,6 +14,7 @@
 #include "active_material_provider.h"
 #include "ams_firmware_prompt_dedup.h"
 #include "ams_state.h"
+#include "ams_unit_link.h"
 #include "app_constants.h"
 #include "app_globals.h"
 #include "core/temperature_units.h"
@@ -37,6 +38,7 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <optional>
 
 namespace {
 
@@ -108,6 +110,32 @@ bool RecoveryModalPresenter::stands_in_for_prompt(const std::string& title) cons
 }
 
 namespace {
+/// The link refusal when @p gcode is a button of the filament system's fault that
+/// the fault no longer offers because its unit stopped answering: the button was
+/// built before the link dropped. nullopt for every other tap.
+std::optional<std::string> refused_by_unit_link(const helix::ErrorEvent& shown,
+                                                const std::string& gcode) {
+    const helix::AmsBackend* backend = helix::AmsState::instance().get_backend();
+    if (backend == nullptr) {
+        return std::nullopt;
+    }
+    const helix::AmsError link = helix::unit_link_refusal(*backend);
+    if (link.success()) {
+        return std::nullopt;
+    }
+    const auto standing = helix::AmsState::instance().standing_fault_for(shown);
+    if (!standing) {
+        return std::nullopt;
+    }
+    const bool still_offered =
+        std::any_of(standing->recovery_actions.begin(), standing->recovery_actions.end(),
+                    [&gcode](const helix::RecoveryAction& a) { return a.gcode == gcode; });
+    if (still_offered) {
+        return std::nullopt;
+    }
+    return link.user_msg;
+}
+
 /// Whether two recovery sets offer the user the same choices. Compares what the
 /// modal actually renders and dispatches — label and gcode — so a set that
 /// merely restyles a button is still "the same", while one that adds or changes
@@ -280,6 +308,12 @@ void RecoveryModalPresenter::on_recovery_tapped(const std::string& gcode) {
         spdlog::warn("[RecoveryModal] Refusing {}: the print is no longer paused", tag);
         ToastManager::instance().show(ToastSeverity::WARNING,
                                       lv_tr("The print is no longer paused"), 6000);
+        return;
+    }
+
+    if (const auto refusal = refused_by_unit_link(shown_fault_, gcode)) {
+        spdlog::warn("[RecoveryModal] Refusing {}: {}", tag, *refusal);
+        ToastManager::instance().show(ToastSeverity::WARNING, refusal->c_str(), 6000);
         return;
     }
 

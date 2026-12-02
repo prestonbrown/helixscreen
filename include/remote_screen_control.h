@@ -32,13 +32,27 @@ constexpr const char* kPairHeaderName = "X-Helix-Pair";
 /// the connection gets a 413, or is closed when the body has not arrived with the
 /// headers.
 constexpr size_t kMaxRequestBodyBytes = 32 * 1024;
+/// The ceiling at the header stage for a Web Setup upload route, which streams its
+/// body to a file and holds none of it in memory; each route checks its own,
+/// smaller limit before it accepts a byte.
+constexpr size_t kMaxUploadBytes = 1024 * 1024;
+
+/// The Web Setup upload routes, each a POST whose body streams to a file.
+constexpr const char* kSoundUploadPath = "/setup/api/upload/sound";
+
+/// Whether a request is one of the upload routes: a POST to exactly one of their
+/// paths. Only these may carry a body over kMaxRequestBodyBytes; any other method or
+/// path, under /setup/api/upload/ or not, keeps the small cap, since libhv buffers a
+/// body that no state handler takes.
+bool is_setup_upload_route(bool is_post, const std::string& path);
 
 /// Whether a request's body may be read, judged from its headers alone, whatever
 /// the method or route: a chunked body, or a stated Content-Length over
-/// kMaxRequestBodyBytes, is refused. A POST must also state its length; any other
-/// method may omit it (no body).
+/// @p max_bytes, is refused. A POST must also state its length; any other method
+/// may omit it (no body).
 bool request_body_allowed(bool is_post, const std::string& content_length,
-                          const std::string& transfer_encoding);
+                          const std::string& transfer_encoding,
+                          size_t max_bytes = kMaxRequestBodyBytes);
 
 /// One pointer event from the control page, in served-image pixels, which are the
 /// display's logical coordinates.

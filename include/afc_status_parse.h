@@ -11,6 +11,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -263,6 +264,9 @@ void apply_buffer_delta(BufferHealth& health, const BufferDelta& delta);
 /// One AFC_extruder object.
 struct ExtruderObjectDelta {
     std::optional<bool> tool_start;
+    /// AFC_extruder.tool_start / tool_end: the sensors' pin options, null where unset.
+    Clearable<std::string> tool_start_pin;
+    Clearable<std::string> tool_end_pin;
     std::optional<bool> tool_end;
     std::optional<bool> on_shuttle;
     Clearable<std::string> lane_loaded;
@@ -272,6 +276,12 @@ struct ExtruderObjectDelta {
 };
 
 [[nodiscard]] ExtruderObjectDelta parse_extruder_object(const nlohmann::json& data);
+
+/// Whether an AFC_extruder pin option names a sensor at the toolhead, as the
+/// configfile's pin_tool_start / pin_tool_end and the status's tool_start /
+/// tool_end both spell it. "buffer" borrows the buffer's switch and registers
+/// none; empty, "none" and "unknown" name none.
+[[nodiscard]] bool toolhead_sensor_pin_fitted(std::string_view pin);
 
 /// The live hardware state an ACE Pro unit run through AFC publishes on its
 /// `AFC_ACE <name>` / `AFC_ACE2 <name>` object (AFC DEV, AFC_ACE.py get_status).
@@ -289,7 +299,29 @@ struct AceUnitDelta {
     /// `ace_slots`, by ACE slot (0-based): each slot's tag, nullopt where the
     /// ACE has no tag read for it (no tag, a read in progress, no spool).
     std::optional<std::vector<std::optional<ams::TagReading>>> slot_tags;
+    /// `ace_status`: "busy" while the ACE moves filament, "ready" at rest.
+    std::optional<std::string> status;
+    /// `ace_action`: what the ACE is doing, "feeding(slot 0)" or "" at rest.
+    std::optional<std::string> action;
 };
+
+/// What an ACE's `ace_action` says it is doing: a verb ("feeding", "rollback",
+/// "preloading", "unwinding") and the ACE slot it works, -1 where it names none.
+struct AceAction {
+    std::string verb;
+    int slot = -1;
+};
+
+/// Read an `ace_action` value (AFC_ACE.py `_derive_action`: "verb(slot N)", a bare verb, or ""
+/// at rest). Empty for "" and for a value with no verb.
+[[nodiscard]] std::optional<AceAction> parse_ace_action(std::string_view action);
+
+/// What an AFC lane's own drive is doing (helix::lane_motion_for() turns it into motion): its
+/// @p lane_status `Ejecting` retracts and `HUB Loading` feeds; a busy ACE working the lane's ACE
+/// slot @p ace_slot feeds (feeding, preloading) or retracts (rollback, unwinding); and a lane
+/// motor @p prep_staging a spool just inserted (its prep sensor up, its load sensor not yet) feeds.
+[[nodiscard]] LaneDrive lane_drive(std::string_view lane_status, bool prep_staging,
+                                   const std::optional<AceAction>& ace_action, int ace_slot);
 
 /// Whether an action prompt titled @p title is one AFC raised.
 ///

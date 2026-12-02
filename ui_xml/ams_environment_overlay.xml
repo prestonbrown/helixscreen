@@ -13,8 +13,8 @@
 -->
 <component>
   <view name="ams_environment_overlay"
-        extends="overlay_panel" title="Filament Humidity" title_subject="ams_env_overlay_title_text"
-        bg_color="#screen_bg">
+        extends="overlay_panel" z_offset_save_subject="" title="Filament Humidity"
+        title_subject="ams_env_overlay_title_text" bg_color="#screen_bg">
 
     <!-- Content area: no scroll, everything must fit -->
     <overlay_panel-overlay_content style_pad_all="#space_md"

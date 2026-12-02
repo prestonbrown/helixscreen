@@ -7,7 +7,7 @@
         extends="lv_obj" width="#overlay_width_transient" height="100%" align="right_mid" style_border_width="0"
         style_pad_all="0" style_bg_opa="255" style_bg_color="#card_bg" scrollable="false" flex_flow="column">
     <!-- Header Bar with back button -->
-    <header_bar name="overlay_header" title="Spoolman">
+    <header_bar name="overlay_header" z_offset_save_subject="" title="Spoolman">
       <header_bar-actions>
         <header_action name="btn_add_spool"
                        icon="plus" text="Add" role="primary" callback="on_spoolman_add_spool_clicked"/>

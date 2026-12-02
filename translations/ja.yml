@@ -331,7 +331,6 @@ translations:
   ASA: "ASA"
   AUTO FANS: 自動ファン
   AUTO STATE: 自動ステータス
-  AUTOMATION: 自動化
   Abort: 中止
   Abort already in progress: 中止がすでに進行中です
   Abort failed: 中止に失敗
@@ -771,6 +770,7 @@ translations:
   CHANGED FROM LAST SESSION: 前回のセッションから変更
   CLOG: 詰まり
   COLOR SENSORS: カラーセンサー
+  CONSOLE: コンソール
   Clipboard: "クリップボード"
   'Completed: {}': '完了: {}'
   CONFIGURATION: 設定
@@ -962,6 +962,7 @@ translations:
   Check filament: フィラメントを確認
   Check for Updates: 更新を確認
   Check Slot: スロットを確認
+  Check its cable and power. Lane actions return once it answers.: "ケーブルと電源を確認してください。応答が戻るとレーン操作が使えるようになります。"
   Check slot failed: スロットの確認に失敗しました
   Check Slots: スロット確認
   Check slots failed: スロットの確認に失敗しました
@@ -1050,6 +1051,7 @@ translations:
   Checking...: 確認中...
   Checking…: 確認中…
   Choose a Different Spool: '別のスプールを選択'
+  Choose a lane: 'レーンを選択'
   Choose a discovered printer: "見つかったプリンターを選択"
   Choose 12-hour or 24-hour time display: 12時間表示または24時間表示を選択
   Choose Filament: フィラメントを選択
@@ -1596,6 +1598,7 @@ translations:
   Do not turn the printer off until the update finishes.: '更新が完了するまでプリンターの電源を切らないでください。'
   Do what the message asks, then try again.: 'メッセージの指示に従ってから、もう一度お試しください。'
   Dock: ドック
+  Dock checks and diagnostics: ドックの確認と診断
   Dock every toolhead first: '先にすべてのツールヘッドをドックに戻してください'
   Dock position change too large: 'ドック位置の変更が大きすぎます'
   Dock position check failed for {}: '{} のドック位置確認に失敗しました'
@@ -1603,6 +1606,7 @@ translations:
   Dock sensors disagree: ドックセンサーが不一致
   Dock tool: ツールを格納
   Docking tool: ツールを格納中
+  Docks, offsets and heater, step by step in INDX's dialogs: ドック、オフセット、ヒーターをINDXのダイアログで順に設定
   Does clean filament come out of the nozzle?: "ノズルからきれいなフィラメントが出ていますか?"
   Don't Save: 保存しない
   Don't ask again: 今後表示しない
@@ -2125,6 +2129,7 @@ translations:
   Filament stuck inside the CFS hub: CFS ハブ内でフィラメントが詰まっています
   Filament stuck on the nozzle: 'ノズルにフィラメントが付着しています'
   Filament system found: 'フィラメントシステムが見つかりました'
+  Filament system not responding: "フィラメントシステムが応答しません"
   Filament tracking & label printing: フィラメント追跡とラベル印刷
   Filament tracking and inventory: フィラメント追跡と在庫管理
   FilamentSensor: フィラメントセンサー
@@ -2284,6 +2289,7 @@ translations:
   HEPA: 'HEPA'
   HEPA filter: 'HEPAフィルター'
   HEPA filter interval: 'HEPAフィルターの間隔'
+  HISTORY: 履歴
   HOST: ホスト
   HOST ACCESS: 'ホストへのアクセス'
   HOT: '高温'
@@ -2526,7 +2532,10 @@ translations:
   IMPORT FROM USB: USBからインポート
   INCOMPLETE: "未完了"
   INDX dock positions are not calibrated: "INDXのドック位置がキャリブレーションされていません"
+  INDX gathers its logs and settings for Bondtech support: INDXがBondtechサポート用にログと設定を収集
   INDX macros not recognized: "INDXマクロを認識できません"
+  INDX writes its state to the console: INDXが状態をコンソールに出力
+  INDX's own guided setup: INDX独自のガイド付きセットアップ
   INPUTS: 入力
   IP Address / Hostname: IPアドレス / ホスト名
   IP address: 'IPアドレス'
@@ -2995,6 +3004,7 @@ translations:
   MACHINE: マシン
   MACRO DEVICES: マクロデバイス
   MAIN POWER BUTTON: メイン電源ボタン
+  MAINTENANCE: メンテナンス
   MANUAL: 手動
   MB RAM: MB RAM
   MCU: MCU
@@ -4271,6 +4281,7 @@ translations:
   Replay Welcome Tour: ウェルカムツアーを再生
   Replenish ignores color: '補充時に色を無視'
   Replenishing filament...: フィラメントを補充中...
+  Report INDX status: INDXの状態を報告
   Report saved to crash_report.txt: crash_report.txt にレポートを保存しました
   Reprint: 再印刷
   Reprint Last: 前回を再印刷
@@ -4427,6 +4438,7 @@ translations:
   : BLTOUCH_DEBUG COMMAND=reset を実行し、ピンがスムーズに動くこと、配線に問題がないことを確認してください。互換品では pin_up_touch_mode_reports_triggered を False に設定する必要がある場合があります。
   Run Calibration Wizard: 'キャリブレーションウィザードを実行'
   Run Dangerous Macro?: 危険なマクロを実行しますか？
+  Run INDX setup: INDXセットアップを実行
   Run Macro: マクロを実行
   Run Macro?: マクロを実行しますか？
   Run a Klipper macro when preheating this material: この素材の予熱時に Klipper マクロを実行
@@ -4500,6 +4512,7 @@ translations:
   Save Z-Offset: Z-Offset を保存
   Save Z-Offset Buttons: 'Z-Offset 保存ボタン'
   Save Z-Offset?: Z-Offset を保存しますか？
+  Save a support bundle: サポートバンドルを保存
   Save all: 'すべて保存'
   Save and restart Klipper: 保存してKlipperを再起動
   Save as {} mesh?: "{} のメッシュとして保存しますか？"
@@ -4742,7 +4755,7 @@ translations:
   Show Sections: セクションを表示
   Show Touch Points: タッチポイントを表示
   Show a confirmation dialog when tapping a macro: マクロをタップした際に確認ダイアログを表示
-  Show a shell on this machine under Tools. Anyone at the screen can then run commands on it.: 'ツールにこのマシンのシェルを表示します。画面の前にいる人はだれでもコマンドを実行できるようになります。'
+  Show a shell on this machine under Console. Anyone at the screen can then run commands on it.: 'コンソールにこのマシンのシェルを表示します。画面の前にいる人はだれでもコマンドを実行できるようになります。'
   Show and enter temperatures in Celsius or Fahrenheit: 温度を°Cまたは°Fで表示・入力します
   Show instead of dimming: 暗くする代わりに表示
   Show light controls for a light connected to this printer: 'このプリンターに接続したライトの操作を表示'
@@ -5079,7 +5092,6 @@ translations:
   THEME COLORS: テーマカラー
   THERMAL & AIR: '温度とエア'
   'TOGGLE: {}': '切り替え: {}'
-  TOOLS: ツール
   TPU: TPU
   Tab: 'Tab'
   Tag Parts: 部位をタグ付け

@@ -95,7 +95,8 @@
   </styles>
   <!-- The title names the heater the page controls ("Nozzle", "Bed", "Chamber"),
        or "Temperature" for the graph alone: temp_graph_title, set per mode. -->
-  <view name="temp_graph_overlay" extends="overlay_panel" title="Temperature" title_subject="temp_graph_title">
+  <view name="temp_graph_overlay"
+        extends="overlay_panel" z_offset_save_subject="" title="Temperature" title_subject="temp_graph_title">
     <!-- Content area: graph+chips left, controls right (side-by-side) -->
     <overlay_panel-overlay_content style_pad_all="#space_lg"
                                    style_pad_top="0" scrollable="false" style_border_opa="0"

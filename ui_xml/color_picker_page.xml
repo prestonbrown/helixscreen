@@ -6,7 +6,7 @@
      it (color_picker_view, attached into cpp_body by C++). The page edits its
      host's draft live; Back returns, and the host's own Save commits. -->
 <component>
-  <view name="color_picker_page" extends="overlay_panel" title="" title_transform="none">
+  <view name="color_picker_page" extends="overlay_panel" z_offset_save_subject="" title="" title_transform="none">
     <!-- The readout takes the header and goes back like the arrow beside it,
          so the whole left of the header is one back target. -->
     <header_bar-header_content flex_grow="20" style_pad_gap="#space_md">

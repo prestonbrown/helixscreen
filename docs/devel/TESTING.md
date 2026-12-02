@@ -187,6 +187,7 @@ shard 95
 | `fails only pinned` | timing: the case needs a slow or contended CPU, which a loaded sweep is and an idle re-run is not |
 | `fails only in shard composition` | order dependence or state an earlier case in the shard leaked; the printed command reproduces it |
 | `did not reproduce` | not proof the diff is clean; raise `TRIAGE_RETRIES`/`TRIAGE_BUDGET` to sample harder |
+| `crashed` | the shard's own exit status (`SHARD.exit` beside its log) says it died by a signal, or left with no failure in its log; the verdict names it even when no re-run repeats it |
 
 - **A re-run on an idle machine is the one condition a timing flake never fails
   under**, which is why the pinned stages exist. Without `taskset` (macOS) they
