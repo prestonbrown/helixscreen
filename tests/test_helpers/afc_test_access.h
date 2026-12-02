@@ -64,6 +64,12 @@ class AfcTestAccess {
     template <class B> static auto& afc_config(B& b) {
         return b.afc_config_;
     }
+    /// AFC.cfg's form_tip on, whatever else the loaded configs carry.
+    template <class B> static void set_forms_tip(B& b) {
+        auto tip = b.tip_config_.value_or(typename B::TipConfig{});
+        tip.form_tip = true;
+        b.tip_config_ = tip;
+    }
     template <class B> static void watch_print_lifecycle(B& b) {
         b.watch_print_lifecycle();
     }

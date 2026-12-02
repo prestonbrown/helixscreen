@@ -6968,7 +6968,8 @@ std::vector<helix::printer::DeviceSection> AmsBackendAfc::get_device_sections() 
     std::lock_guard<std::mutex> lock(mutex_);
     auto sections = helix::printer::afc_default_sections();
 
-    if (system_info_.tip_method != TipMethod::TIP_FORM) {
+    // AFC forms the tip whenever form_tip is on, after the cut where tool_cut is on too.
+    if (!unload_tip_steps_locked().form_tip) {
         sections.erase(std::remove_if(sections.begin(), sections.end(),
                                       [](const helix::printer::DeviceSection& s) {
                                           return s.id == "tip_forming";
@@ -7050,10 +7051,10 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
 
     auto actions = helix::printer::afc_default_actions();
 
-    // get_device_sections() drops the tip_forming section unless tip forming
-    // is the active method; the section's actions go with it. An action whose
-    // section is not declared renders nowhere.
-    if (system_info_.tip_method != TipMethod::TIP_FORM) {
+    // get_device_sections() drops the tip_forming section unless AFC forms tips;
+    // the section's actions go with it. An action whose section is not declared
+    // renders nowhere.
+    if (!unload_tip_steps_locked().form_tip) {
         actions.erase(
             std::remove_if(actions.begin(), actions.end(),
                            [](const DeviceAction& a) { return a.section == "tip_forming"; }),
