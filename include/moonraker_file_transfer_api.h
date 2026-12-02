@@ -63,8 +63,15 @@ class MoonrakerFileTransferAPI : public helix::ITransfersAPI {
      *
      * @param client MoonrakerClient instance (must remain valid during API lifetime)
      * @param http_base_url Reference to HTTP base URL string (owned by MoonrakerAPI)
+     * @param download_idle_timeout_ms How long download_file_to_path() waits
+     *        without a byte before it fails
      */
-    MoonrakerFileTransferAPI(helix::IMoonrakerClient& client, const std::string& http_base_url);
+    MoonrakerFileTransferAPI(helix::IMoonrakerClient& client, const std::string& http_base_url,
+                             int download_idle_timeout_ms = kDownloadIdleTimeoutMs);
+
+    /// A file stream that receives nothing for this long fails, so a stalled
+    /// server cannot hold the slow lane for the whole request timeout.
+    static constexpr int kDownloadIdleTimeoutMs = 60 * 1000;
 
     /**
      * @brief Destructor — joins all pending HTTP threads
@@ -240,4 +247,5 @@ class MoonrakerFileTransferAPI : public helix::ITransfersAPI {
   protected:
     helix::IMoonrakerClient& client_;
     const std::string& http_base_url_;
+    int download_idle_timeout_ms_;
 };

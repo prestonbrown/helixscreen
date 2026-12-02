@@ -8,6 +8,8 @@
 #include "core/gcode_filename.h"
 #include "core/http_executor.h"
 #include "http_request_epoch.h"
+#include "hv/HttpClient.h"
+#include "hv/herr.h"
 #include "hv/hfile.h"
 #include "hv/hssl.h"
 #include "hv/hurl.h"
@@ -32,8 +34,10 @@ using namespace moonraker_internal;
 // ============================================================================
 
 MoonrakerFileTransferAPI::MoonrakerFileTransferAPI(helix::IMoonrakerClient& client,
-                                                   const std::string& http_base_url)
-    : client_(client), http_base_url_(http_base_url) {}
+                                                   const std::string& http_base_url,
+                                                   int download_idle_timeout_ms)
+    : client_(client), http_base_url_(http_base_url),
+      download_idle_timeout_ms_(download_idle_timeout_ms) {}
 
 MoonrakerFileTransferAPI::~MoonrakerFileTransferAPI() = default;
 
@@ -309,12 +313,13 @@ bool has_parent_element(std::string_view path) {
 
 /// Streams @p url into `<dest_path>.part` and renames it to @p dest_path once
 /// the whole body is in; every other outcome deletes the partial file. Runs on
-/// a slow-lane worker.
+/// a slow-lane worker. A response that sends nothing for @p idle_timeout_ms
+/// fails, and @p cancelled is seen at the next chunk or that timeout.
 void stream_to_file(const std::string& url, const std::string& path, const std::string& dest_path,
                     MoonrakerFileTransferAPI::StringCallback on_success,
                     MoonrakerFileTransferAPI::ErrorCallback on_error,
                     const MoonrakerFileTransferAPI::ProgressCallback& on_progress,
-                    const MoonrakerFileTransferAPI::CancelFlag& cancelled) {
+                    const MoonrakerFileTransferAPI::CancelFlag& cancelled, int idle_timeout_ms) {
     constexpr const char* kOp = "download_file_to_path";
     if (cancelled && cancelled->load()) {
         report_error(on_error, MoonrakerErrorType::UNKNOWN, kOp, "cancelled before it was sent");
@@ -334,6 +339,12 @@ void stream_to_file(const std::string& url, const std::string& path, const std::
     req->method = HTTP_GET;
     req->url = url;
     req->timeout = 3600;
+    // A redirect is a failure, not a hop: libhv follows one on a fresh client
+    // without the idle timeout, and Moonraker serves its files directly.
+    req->redirect = false;
+    // A dropped connection is a failed download: a resend would append the
+    // body again after the bytes already written.
+    req->retry_count = 0;
 
     int status = 0;
     size_t content_length = 0;
@@ -341,10 +352,6 @@ void stream_to_file(const std::string& url, const std::string& path, const std::
     bool write_failed = false;
     bool was_cancelled = false;
     req->http_cb = [&](HttpMessage* msg, http_parser_state state, const char* data, size_t size) {
-        // A redirect's own headers and body are not the file.
-        if (!msg->GetHeader("Location").empty()) {
-            return;
-        }
         if (state == HP_HEADERS_COMPLETE) {
             // The client parses responses, so the message is one.
             status = static_cast<HttpResponse*>(msg)->status_code;
@@ -370,7 +377,10 @@ void stream_to_file(const std::string& url, const std::string& path, const std::
         }
     };
 
-    auto resp = requests::request(req);
+    auto resp = std::make_shared<HttpResponse>();
+    hv::HttpClient client;
+    client.setRecvIdleTimeout(idle_timeout_ms);
+    const int rc = client.send(req.get(), resp.get());
     const bool close_failed = std::fclose(file) != 0;
     was_cancelled = was_cancelled || (cancelled && cancelled->load());
 
@@ -387,13 +397,18 @@ void stream_to_file(const std::string& url, const std::string& path, const std::
         fail(MoonrakerErrorType::UNKNOWN, "Could not write the local copy (disk full?)");
         return;
     }
-    if (!resp) {
-        fail(MoonrakerErrorType::CONNECTION_LOST, "No response received");
+    if (rc != 0) {
+        fail(MoonrakerErrorType::CONNECTION_LOST,
+             rc == ERR_TASK_TIMEOUT ? "The server stopped sending" : "No response received");
         return;
     }
     if (resp->status_code != HTTP_STATUS_OK) {
         fail(http_status_to_error_type(resp->status_code),
              "HTTP " + std::to_string(resp->status_code) + ": " + resp->status_message());
+        return;
+    }
+    if (received == 0) {
+        fail(MoonrakerErrorType::CONNECTION_LOST, "The server sent no file");
         return;
     }
     if (content_length != 0 && received != content_length) {
@@ -446,10 +461,12 @@ void MoonrakerFileTransferAPI::download_file_to_path(
 
     spdlog::debug("[Moonraker API] Streaming download: {} -> {}", url, dest_path);
 
-    helix::http::HttpExecutor::slow().submit(
-        [url, path, dest_path, on_success, on_error, on_progress, cancelled]() {
-            stream_to_file(url, path, dest_path, on_success, on_error, on_progress, cancelled);
-        });
+    helix::http::HttpExecutor::slow().submit([url, path, dest_path, on_success, on_error,
+                                              on_progress, cancelled,
+                                              idle_timeout_ms = download_idle_timeout_ms_]() {
+        stream_to_file(url, path, dest_path, on_success, on_error, on_progress, cancelled,
+                       idle_timeout_ms);
+    });
 }
 
 void MoonrakerFileTransferAPI::download_thumbnail(const std::string& thumbnail_path,

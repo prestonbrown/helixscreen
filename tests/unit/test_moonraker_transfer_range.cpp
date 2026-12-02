@@ -261,8 +261,86 @@ struct TransferHarness {
     std::string base_url;
     std::unique_ptr<MoonrakerFileTransferAPI> api;
 
-    TransferHarness(const std::string& url) : base_url(url) {
-        api = std::make_unique<MoonrakerFileTransferAPI>(client, base_url);
+    TransferHarness(const std::string& url,
+                    int idle_timeout_ms = MoonrakerFileTransferAPI::kDownloadIdleTimeoutMs)
+        : base_url(url) {
+        api = std::make_unique<MoonrakerFileTransferAPI>(client, base_url, idle_timeout_ms);
+    }
+};
+
+/// Answers one connection with @p raw, a whole HTTP response as bytes, then
+/// closes it, or with hold_open keeps it open and silent until destroyed.
+class ScriptedResponder {
+  public:
+    ScriptedResponder(std::string raw, bool hold_open) : raw_(std::move(raw)), hold_(hold_open) {
+        listen_fd_ = ::socket(AF_INET, SOCK_STREAM, 0);
+        REQUIRE(listen_fd_ >= 0);
+        sockaddr_in addr{};
+        addr.sin_family = AF_INET;
+        addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        REQUIRE(::bind(listen_fd_, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == 0);
+        REQUIRE(::listen(listen_fd_, 4) == 0);
+        socklen_t len = sizeof(addr);
+        REQUIRE(::getsockname(listen_fd_, reinterpret_cast<sockaddr*>(&addr), &len) == 0);
+        port_ = ntohs(addr.sin_port);
+        thread_ = std::thread([this] { serve(); });
+    }
+    ~ScriptedResponder() {
+        ::shutdown(listen_fd_, SHUT_RDWR);
+        ::close(listen_fd_);
+        const int conn = conn_.exchange(-1);
+        if (conn >= 0) {
+            ::shutdown(conn, SHUT_RDWR);
+        }
+        thread_.join();
+    }
+    [[nodiscard]] std::string base_url() const {
+        return "http://127.0.0.1:" + std::to_string(port_);
+    }
+
+  private:
+    void serve() {
+        const int conn = ::accept(listen_fd_, nullptr, nullptr);
+        if (conn < 0) {
+            return;
+        }
+        char buf[2048];
+        std::string request;
+        while (request.find("\r\n\r\n") == std::string::npos) {
+            const ssize_t n = ::recv(conn, buf, sizeof(buf), 0);
+            if (n <= 0) {
+                break;
+            }
+            request.append(buf, static_cast<size_t>(n));
+        }
+        ::send(conn, raw_.data(), raw_.size(), MSG_NOSIGNAL);
+        if (hold_) {
+            conn_ = conn;
+            // Silent until the destructor shuts the socket down.
+            while (::recv(conn, buf, sizeof(buf), 0) > 0) {
+            }
+        }
+        ::close(conn);
+    }
+
+    std::string raw_;
+    bool hold_;
+    int listen_fd_ = -1;
+    int port_ = 0;
+    std::atomic<int> conn_{-1};
+    std::thread thread_;
+};
+
+/// A dir under /tmp for one case, removed with it.
+struct DownloadDir {
+    std::string path;
+    DownloadDir() {
+        char tmpl[] = "/tmp/helix_file_dl_XXXXXX";
+        REQUIRE(::mkdtemp(tmpl) != nullptr);
+        path = tmpl;
+    }
+    ~DownloadDir() {
+        std::filesystem::remove_all(path);
     }
 };
 
@@ -562,4 +640,53 @@ TEST_CASE("a file download refuses a destination that climbs out of its folder",
     CHECK_FALSE(std::filesystem::exists(dir + "/escaped.mp4"));
 
     std::filesystem::remove_all(dir);
+}
+
+TEST_CASE("a file download refuses an error, a short body, a redirect and an empty 200",
+          "[api][transfer][download]") {
+    std::string raw;
+    SECTION("404") {
+        raw = "HTTP/1.1 404 Not Found\r\nContent-Length: 9\r\nConnection: close\r\n\r\nnot found";
+    }
+    SECTION("a body shorter than its Content-Length") {
+        raw = "HTTP/1.1 200 OK\r\nContent-Length: 1000\r\nConnection: close\r\n\r\n0123456789";
+    }
+    SECTION("a redirect") {
+        raw = "HTTP/1.1 302 Found\r\nLocation: /elsewhere.mp4\r\nContent-Length: 0\r\n"
+              "Connection: close\r\n\r\n";
+    }
+    SECTION("a 200 with a Location header and no body") {
+        raw = "HTTP/1.1 200 OK\r\nLocation: /elsewhere.mp4\r\nContent-Length: 0\r\n"
+              "Connection: close\r\n\r\n";
+    }
+    DownloadDir dir;
+    const std::string dest = dir.path + "/video.mp4";
+    ScriptedResponder server(raw, false);
+    TransferHarness harness(server.base_url());
+
+    const auto out = await([&](auto ok, auto err) {
+        harness.api->download_file_to_path("timelapse", "video.mp4", dest, ok, err);
+    });
+    CHECK_FALSE(out.ok);
+    CHECK_FALSE(std::filesystem::exists(dest));
+    CHECK_FALSE(std::filesystem::exists(dest + ".part"));
+}
+
+TEST_CASE("a file download fails once the server goes silent mid-body",
+          "[api][transfer][download]") {
+    DownloadDir dir;
+    const std::string dest = dir.path + "/video.mp4";
+    ScriptedResponder server(
+        "HTTP/1.1 200 OK\r\nContent-Length: 100000\r\n\r\n" + make_payload(1000), true);
+    // A 30 ms idle limit against the request's hour-long total.
+    TransferHarness harness(server.base_url(), 30);
+
+    const auto start = std::chrono::steady_clock::now();
+    const auto out = await([&](auto ok, auto err) {
+        harness.api->download_file_to_path("timelapse", "video.mp4", dest, ok, err);
+    });
+    CHECK_FALSE(out.ok);
+    CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(2));
+    CHECK_FALSE(std::filesystem::exists(dest));
+    CHECK_FALSE(std::filesystem::exists(dest + ".part"));
 }
