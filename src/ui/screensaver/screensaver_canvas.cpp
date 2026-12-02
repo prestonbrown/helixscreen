@@ -65,11 +65,11 @@ void SaverCanvas::fill_black() {
     }
 }
 
-void SaverCanvas::invalidate(std::vector<DirtyRect>& areas) {
+void SaverCanvas::invalidate(std::vector<DirtyRect>& areas, size_t max_areas) {
     if (!canvas_) {
         return;
     }
-    reduce_dirty(areas, kSaverMaxDirtyAreas, w_, h_);
+    reduce_dirty(areas, max_areas, w_, h_);
     if (areas.empty()) {
         return;
     }

@@ -71,6 +71,7 @@ class GateHarness {
         ScreensaverManagerTestAccess::set_cpu_clock(mgr, helix::ui::read_process_cpu_clock);
         ScreensaverManagerTestAccess::reset_baseline(mgr);
         mgr.set_host(SaverHost{});
+        ScreensaverManagerTestAccess::set_caps(mgr, {});
         clear_levels();
         if (saved_levels_) {
             helix::Config::get_instance()->set<nlohmann::json>(kLevelsPath, *saved_levels_);
@@ -102,6 +103,18 @@ class GateHarness {
 
     helix::ui::SaverBase* running() const {
         return ScreensaverManagerTestAccess::active(mgr);
+    }
+
+    /// From the next start, the board has four cores of one design: a saver that can split
+    /// its frame draws with two threads while idle.
+    void on_four_uniform_cores() {
+        ScreensaverManagerTestAccess::set_caps(mgr, [] {
+            helix::PlatformCapabilities caps = helix::PlatformCapabilities::cached();
+            caps.cpu_cores = 4;
+            caps.mixed_cores = false;
+            caps.efficiency_cores_only = false;
+            return caps;
+        });
     }
 
     ScreensaverManager& mgr = ScreensaverManager::instance();
@@ -466,6 +479,92 @@ TEST_CASE_METHOD(LVGLTestFixture,
 
     gate.printing = true;
     gate.run(5.0, load);
+    CHECK(gate.running()->level() == 1);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "a saver starts with the threads the print allows and waits for the refresh",
+                 "[screensaver][screensaver_gate]") {
+    GateHarness gate;
+    gate.on_four_uniform_cores();
+    gate.run(10.0, 0.0);
+    for (const bool printing : {false, true, false}) {
+        CAPTURE(printing);
+        gate.printing = printing;
+        gate.mgr.start(ScreensaverType::AQUA);
+        REQUIRE(gate.running() != nullptr);
+        CHECK(gate.running()->threads() == (printing ? 1u : 2u));
+        CHECK(gate.running()->waits_for_refresh());
+        gate.mgr.stop();
+    }
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "a print starting mid-run drops the saver to one thread at the next sample, "
+                 "gated or not",
+                 "[screensaver][screensaver_gate]") {
+    GateHarness gate;
+    gate.on_four_uniform_cores();
+    const bool gated = GENERATE(true, false);
+    CAPTURE(gated);
+    if (!gated) {
+        setenv("HELIX_SCREENSAVER_LEVEL", "0", 1);
+    }
+    gate.run(10.0, 0.0);
+    gate.mgr.start(ScreensaverType::AQUA);
+    REQUIRE(gate.running() != nullptr);
+    REQUIRE(gate.running()->threads() == 2);
+
+    gate.printing = true;
+    gate.run(0.25, 0.1);
+    CHECK(gate.running()->threads() == 1);
+    gate.printing = false;
+    gate.run(0.25, 0.1);
+    CHECK(gate.running()->threads() == 2);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "a window measured on two threads is not judged against the print's budget",
+                 "[screensaver][screensaver_gate]") {
+    GateHarness gate;
+    gate.on_four_uniform_cores();
+    gate.run(10.0, 0.0);
+    gate.mgr.start(ScreensaverType::AQUA);
+    REQUIRE(gate.running() != nullptr);
+    REQUIRE(gate.running()->threads() == 2);
+
+    // 1.5 cores fits two threads' budget; it would be six times the print's.
+    gate.run(4.0, 1.5);
+    gate.printing = true;
+    gate.run(12.0, 0.1);
+    CHECK(gate.running()->level() == 0);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "a level stored on two threads starts a one-thread run a rung lower",
+                 "[screensaver][screensaver_gate]") {
+    GateHarness gate;
+    gate.on_four_uniform_cores();
+    setenv("HELIX_SCREENSAVER_BUDGET_PCT", "20", 1);
+    gate.run(10.0, 0.0);
+    gate.mgr.start(ScreensaverType::AQUA);
+    REQUIRE(gate.running() != nullptr);
+    gate.run(6.25, 0.5);
+    const std::optional<SaverLevelEntry> stored = gate.stored("aqua");
+    REQUIRE(stored.has_value());
+    CHECK(stored->level == 1);
+    CHECK(stored->threads == 2);
+    gate.mgr.stop();
+
+    gate.printing = true;
+    gate.mgr.start(ScreensaverType::AQUA);
+    REQUIRE(gate.running() != nullptr);
+    CHECK(gate.running()->level() == 2);
+    gate.mgr.stop();
+
+    gate.printing = false;
+    gate.mgr.start(ScreensaverType::AQUA);
+    REQUIRE(gate.running() != nullptr);
     CHECK(gate.running()->level() == 1);
 }
 

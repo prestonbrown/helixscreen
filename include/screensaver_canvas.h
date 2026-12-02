@@ -37,6 +37,28 @@ inline constexpr lv_color_format_t kSaverBuildCanvasFormat =
 inline constexpr lv_color_format_t kLvDrawCanvasFormat =
     LV_COLOR_DEPTH == 16 ? LV_COLOR_FORMAT_RGB565 : LV_COLOR_FORMAT_ARGB8888;
 
+/**
+ * @brief kLvDrawCanvasFormat, or XRGB8888 where the display ignores the fourth byte
+ *
+ * LVGL blends an ARGB8888 image pixel by pixel but copies an XRGB8888 one row by row, so on an
+ * XRGB8888 display, which never reads that byte (SDL, a 32 bpp fbdev, DRM: any display set
+ * up as XRGB8888), the copy is safe and a full-screen canvas costs a memcpy per row instead of
+ * a blend per pixel. A display that reads the byte runs ARGB8888 and keeps
+ * kLvDrawCanvasFormat.
+ */
+constexpr lv_color_format_t lv_draw_canvas_format_for(lv_color_format_t display) {
+    return kLvDrawCanvasFormat == LV_COLOR_FORMAT_ARGB8888 && display == LV_COLOR_FORMAT_XRGB8888
+               ? LV_COLOR_FORMAT_XRGB8888
+               : kLvDrawCanvasFormat;
+}
+
+/// lv_draw_canvas_format_for() the default display; kLvDrawCanvasFormat with none.
+inline lv_color_format_t lv_draw_canvas_format() {
+    lv_display_t* display = lv_display_get_default();
+    return display != nullptr ? lv_draw_canvas_format_for(lv_display_get_color_format(display))
+                              : kLvDrawCanvasFormat;
+}
+
 /// PixelWriter format of a canvas: RGB565 for an RGB565 canvas, XRGB8888 for a 4-byte one.
 constexpr PixelFormat pixel_format_for(lv_color_format_t cf) {
     return cf == LV_COLOR_FORMAT_RGB565 ? PixelFormat::RGB565 : PixelFormat::XRGB8888;
@@ -104,7 +126,7 @@ class SaverCanvas {
 
     /// Invalidates `areas`, in canvas pixels, after reduce_dirty() to kSaverMaxDirtyAreas: the
     /// whole canvas when they reduce to it.
-    void invalidate(std::vector<DirtyRect>& areas);
+    void invalidate(std::vector<DirtyRect>& areas, size_t max_areas = kSaverMaxDirtyAreas);
 
     /// Opens a layer session for lv_draw_* calls on the canvas.
     void begin_layer(lv_layer_t* layer);

@@ -40,7 +40,7 @@ sync listing text.
 
 `android/app/build.gradle` sets `compileSdkVersion 36` / `targetSdkVersion 36` (AGP 8.9.1,
 Gradle 8.11.1), which Play has required for new submissions and updates since 2026-08-31.
-`minSdkVersion` is 24 (Android 7.0), the oldest bionic that has every libc call the native code makes. `aligned_alloc` arrived only at 28, so LVGL's SDL draw buffers use `posix_memalign` on Android (`patches/lvgl_sdl_sw_android_debug.patch`). API 36 behaviour changes that touch this app:
+`minSdkVersion` is 24 (Android 7.0), the oldest bionic that has every libc call the native code makes. `aligned_alloc` arrived only at 28, so LVGL's SDL draw buffers use `posix_memalign` on Android (`patches/lvgl_sdl_sw.patch`). API 36 behavior changes that touch this app:
 
 - **Predictive back.** Targeting 36 stops `KEYCODE_BACK` reaching SDL by default, so the
   activity sets `android:enableOnBackInvokedCallback="false"` to keep the back key popping

@@ -684,6 +684,22 @@ HELIX_SCREENSAVER_LEVEL=1 HELIX_SCREENSAVER_NOW=pipes ./build/bin/helix-screen -
 
 Requires a build with screensavers (`HELIX_ENABLE_SCREENSAVER` non-zero).
 
+### `HELIX_SAVER_PHASES`
+
+Logs where a running screensaver's frames spend their time: one WARN line every 120 frames with the frame rate, the main thread's share of one core, the mean milliseconds per frame in each phase, and how many times per second LVGL refreshed, rendered and flushed. The phases are the saver's whole frame and, for savers that time them (Aqua), its simulation, scene, resolve, upscale and overlay steps, then LVGL's refresh, its render and the display driver's flushes, and on the SDL software driver the flush's texture upload (`upload`), clear and copy (`copy`) and present (`present`). Off, it hooks no display event and each timed step costs one check of a flag read once; the SDL software driver reads the clock four times per presented frame either way. On Android, where the environment is hard to reach, the system property `debug.helix.saver_phases` does the same: `adb shell setprop debug.helix.saver_phases 1`, then restart the app. Read once, when the first saver starts.
+
+| Property | Value |
+|----------|-------|
+| **Values** | `1` to log; anything else is off |
+| **Default** | Unset: off, unless the Android property is `1` |
+| **File** | `include/screensaver_phase_timing.h#saver_phase_timing_enabled`, `src/ui/screensaver/screensaver_phase_timing.cpp` |
+
+```bash
+HELIX_SAVER_PHASES=1 HELIX_SCREENSAVER_NOW=aqua HELIX_SCREENSAVER_LEVEL=0 ./build/bin/helix-screen --test -vv
+```
+
+Requires a build with screensavers (`HELIX_ENABLE_SCREENSAVER` non-zero).
+
 ### `HELIX_GLASS`
 
 Forces the glass gate's verdict for this run. `1` makes the Glass Effects row show in Settings > Appearance and glass draw when it is switched on, even on a board that would fail (16 bpp, a limited tier, a software-rotated display) or whose probe failed; `0` hides the row and keeps the UI flat even where a probe passed. The stored probe record is neither read for the decision nor written. Read once, when the gate starts after boot.

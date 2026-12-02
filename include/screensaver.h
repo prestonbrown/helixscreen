@@ -253,7 +253,12 @@ class ScreensaverManager {
 
     /// Level, too-heavy mark and gating a run of `saver` starts with, for the identity
     /// refresh_identity() last read.
-    StartPlan plan_start(const helix::ui::SaverBase& saver, const helix::ui::ScreensaverInfo& info);
+    /// `threads` is what the run starts with: a level earned with more starts a rung lower.
+    StartPlan plan_start(const helix::ui::SaverBase& saver, const helix::ui::ScreensaverInfo& info,
+                         size_t threads);
+
+    /// The threads and budget for `saver` on the identity refresh_identity() last read.
+    helix::ui::SaverCpuPlan cpu_plan(const helix::ui::SaverBase& saver, bool printing) const;
 
     /// Reads the core count, app version and board fingerprint the level store is keyed by.
     void refresh_identity();
@@ -333,6 +338,11 @@ class ScreensaverManager {
     std::optional<double> budget_override_;
     int cores_ = 0;
     bool efficiency_cores_only_ = false;
+    int fast_cores_ = 0; ///< saver_fast_cores for this board
+    /// The board refresh_identity() reads; the fast cores here are the ones a saver pins to.
+    std::function<helix::PlatformCapabilities()> caps_;
+    /// The threads the running saver was last given.
+    size_t planned_threads_ = 1;
     size_t gated_level_ = 0;
     size_t requested_level_ = 0;
     /// The highest rung a raise may reach this run: a rung that stepped down stays closed.

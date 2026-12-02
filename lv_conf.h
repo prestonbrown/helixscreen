@@ -119,9 +119,10 @@
  * The desktop dev build keeps the thread deliberately: a draw task reading a buffer the main
  * thread has already freed can only happen while a real render thread exists, so only then
  * can tests/unit/test_info_qr_modal_stress (under ASAN) and test_draw_buf_guard's drain
- * assertion fail. Its CPU cost is irrelevant on a dev machine. HELIX_DISPLAY_SDL is set only
- * for the sdl backend, which only the native target uses. */
-#ifdef HELIX_DISPLAY_SDL
+ * assertion fail. Its CPU cost is irrelevant on a dev machine. HELIX_DISPLAY_SDL is set for
+ * the sdl backend, which the native target and the Android app use; the Android app ships, so
+ * it renders inline like every board. */
+#if defined(HELIX_DISPLAY_SDL) && !defined(__ANDROID__)
     #define LV_USE_OS LV_OS_PTHREAD
 #else
     #define LV_USE_OS LV_OS_NONE

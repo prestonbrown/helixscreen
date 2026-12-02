@@ -41,7 +41,7 @@ const lv_font_t* highfly_text_font(std::initializer_list<HighflyTextLine> lines)
  * cloud line
  *
  * helix::ui::HighFlySim draws the sky, clouds and numerals; this class draws the date block
- * and AM/PM with lv_draw_label, so the canvas takes kLvDrawCanvasFormat.
+ * and AM/PM with lv_draw_label, so the canvas takes lv_draw_canvas_format().
  */
 class HighFlyScreensaver : public ClockSaver<HighFlySim> {
   public:
@@ -51,7 +51,7 @@ class HighFlyScreensaver : public ClockSaver<HighFlySim> {
 
   protected:
     std::optional<lv_color_format_t> canvas_format() const override {
-        return kLvDrawCanvasFormat;
+        return lv_draw_canvas_format();
     }
     /// The date block and AM/PM, put back wherever `under` repainted beneath them.
     void draw_clock_text(const std::vector<DirtyRect>& under,
