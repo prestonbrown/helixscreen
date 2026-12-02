@@ -681,9 +681,12 @@ void ZOffsetCalibrationPanel::begin_probe_sequence() {
         std::string gcode = approach.gcode + "G1 Z0.1 F300";
         // The accept sets the offset absolutely, so the paper test must run
         // with nothing under it where a leftover live offset would be dropped.
+        restore_offset_on_abort_mm_.reset();
         if (const std::string reset = helix::zoffset::calibration_reset_gcode(api_->hardware());
             !reset.empty()) {
             gcode = reset + "\n" + gcode;
+            restore_offset_on_abort_mm_ =
+                lv_subject_get_int(ps.motion_state().get_gcode_z_offset_subject()) / 1000.0;
         }
 
         spdlog::info("[ZOffsetCal] Starting gcode_offset calibration (center={:.1f},{:.1f})",
@@ -850,6 +853,7 @@ void ZOffsetCalibrationPanel::send_accept() {
     if (strategy == ZOffsetCalibrationStrategy::FIRMWARE_MANAGED) {
         // Apply cumulative delta as gcode Z offset
         set_state(State::SAVING);
+        restore_offset_on_abort_mm_.reset();
         // ZMOD persists this as `z - _TEST_POINT.temp_z_offset`, and through
         // 1.7.2 that variable survived END_PRINT/CANCEL_PRINT - calibration
         // typically follows a print, so without clearing it first the accepted
@@ -972,10 +976,17 @@ void ZOffsetCalibrationPanel::send_abort() {
     const auto strategy = run_strategy();
 
     if (strategy == ZOffsetCalibrationStrategy::FIRMWARE_MANAGED) {
-        // Retract nozzle without applying any offset
+        // Retract nozzle without applying any offset, and put back the live
+        // offset the start's reset cleared.
+        std::string gcode = "G90\nG1 Z5 F1000";
+        if (restore_offset_on_abort_mm_) {
+            gcode +=
+                fmt::format("\nSET_GCODE_OFFSET Z={:.3f} MOVE=0", *restore_offset_on_abort_mm_);
+            restore_offset_on_abort_mm_.reset();
+        }
         spdlog::info("[ZOffsetCal] Aborting gcode_offset mode, retracting");
         api_->execute_gcode(
-            "G90\nG1 Z5 F1000", []() { spdlog::info("[ZOffsetCal] Retracted after abort"); },
+            gcode, []() { spdlog::info("[ZOffsetCal] Retracted after abort"); },
             // Log-only handlers on both abort paths — see adjust_z().
             [](const MoonrakerError& err) {
                 spdlog::warn("[ZOffsetCal] Retract failed: {}", err.message);

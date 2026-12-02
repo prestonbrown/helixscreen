@@ -41,6 +41,11 @@ class ZOffsetCalibrationTestAccess {
         panel.send_accept();
     }
 
+    /// The abort button's send path.
+    static void send_abort(ZOffsetCalibrationPanel& panel) {
+        panel.send_abort();
+    }
+
     /// The API the panel sends through; null until something opens it.
     static helix::IMoonrakerAPI* api(ZOffsetCalibrationPanel& panel) {
         return panel.api_;
