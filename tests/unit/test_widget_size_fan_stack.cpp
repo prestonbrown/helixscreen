@@ -851,3 +851,30 @@ TEST_CASE_METHOD(LVGLUITestFixture, "fan_stack lays a resize out for the new box
     const std::string fresh_wide = names_after({two_by_one});
     CHECK(names_after({one_by_two, two_by_one}) == fresh_wide);
 }
+
+TEST_CASE_METHOD(LVGLUITestFixture, "fan_stack names follow fans discovered after it was sized",
+                 "[widget_size][fan_stack]") {
+    // Sized before any fan is known, the rows read the role words. Discovery then
+    // resolves the names and shows the aux row; the stack lays itself out again
+    // for them rather than keeping the words it measured before.
+    state().fan_state().init_fans({});
+    helix::ui::UpdateQueue::instance().drain();
+
+    PanelWidgetHarness<FanStackWidget> h(test_screen(), "fan_stack", state());
+    h.resize(2, 2, 300, 112); // beside the glyph, wide enough for full names
+    process_lvgl(30);
+    REQUIRE(lv_obj_has_flag(h.child("fan_stack_aux_row"), LV_OBJ_FLAG_HIDDEN));
+
+    state().fan_state().init_fans(
+        {"fan", "heater_fan hotend_fan", "fan_generic chamber_circulation"});
+    helix::ui::UpdateQueue::instance().drain();
+    process_lvgl(30);
+
+    REQUIRE_FALSE(lv_obj_has_flag(h.child("fan_stack_aux_row"), LV_OBJ_FLAG_HIDDEN));
+    CHECK(std::string(lv_label_get_text(h.child("fan_stack_part_name"))) == "Part Cooling Fan");
+    const int cell_w = lv_obj_get_content_width(h.root());
+    for (const char* rn : {"fan_stack_part_row", "fan_stack_hotend_row", "fan_stack_aux_row"}) {
+        INFO(rn);
+        CHECK(lv_obj_get_width(h.child(rn)) <= cell_w);
+    }
+}

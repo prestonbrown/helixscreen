@@ -756,6 +756,8 @@ void FanStackWidget::bind_fans() {
 
     spdlog::debug("[FanStackWidget] Bound fans: part='{}' hotend='{}' aux='{}'", part_fan_name_,
                   hotend_fan_name_, aux_fan_name_);
+    // The names and the visible rows are what the layout was measured against.
+    relayout_for_granted_size();
 }
 
 void FanStackWidget::bind_carousel_fans() {
