@@ -38,9 +38,9 @@ struct Trace {
     std::vector<TraceSample> samples; ///< Press-down at +0:0,0 first
 };
 
-/// Flicks on the AMS tile of a Fire HD 10 at 160 LVGL DPI, as its decision log
-/// printed them: each rests on the tile, then crosses the 12 px threshold in
-/// one 30 Hz read.
+/// Flicks on the AMS and temperature graph tiles of a Fire HD 10 at 160 LVGL
+/// DPI, as its decision log printed them: each rests on the tile, then crosses
+/// the 12 px threshold in one 30 Hz read.
 const std::vector<Trace>& recorded_flicks() {
     static const std::vector<Trace> flicks = {
         {"right, after 38 ms at rest", {{0, 0, 0}, {0, 0, 1}, {5, 0, 1}, {38, 0, 1}, {71, 23, -7}}},
@@ -58,6 +58,19 @@ const std::vector<Trace>& recorded_flicks() {
          {{0, 0, 0}, {0, 0, 0}, {5, 0, 0}, {31, 0, 0}, {42, 0, 0}, {64, -24, -10}}},
         {"right, after 114 ms at rest",
          {{0, 0, 0}, {1, 0, 1}, {6, 0, 1}, {42, 0, 1}, {78, 0, 1}, {114, 0, 1}, {135, 17, -4}}},
+        {"graph, left and up", {{0, 0, 0}, {0, 0, 0}, {6, 0, 0}, {36, -22, -12}}},
+        {"graph, right in 5 ms", {{0, 0, 0}, {1, 0, 0}, {6, 0, 0}, {41, 0, 0}, {46, 49, -9}}},
+        {"graph, up after 110 ms at rest",
+         {{0, 0, 0},
+          {0, 0, 0},
+          {5, 0, 0},
+          {40, 0, 0},
+          {75, 0, 0},
+          {89, 0, 0},
+          {110, 0, 0},
+          {124, -2, -38}}},
+        {"graph, down and left",
+         {{0, 0, 0}, {1, 0, 0}, {6, 0, 0}, {35, 0, 0}, {40, 0, 0}, {70, -13, 29}}},
     };
     return flicks;
 }
