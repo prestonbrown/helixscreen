@@ -333,9 +333,12 @@ TEST_CASE("saver phase totals average each phase over the frames of a line",
     CHECK(totals.mean_ms(SaverPhase::Scene) == Catch::Approx(3.0));
     CHECK(totals.mean_ms(SaverPhase::Flush) == Catch::Approx(2.0));
     CHECK(totals.mean_ms(SaverPhase::Upscale) == 0.0);
+    CHECK(totals.count(SaverPhase::Flush) == helix::ui::SaverPhaseTotals::kFramesPerLine);
+    CHECK(totals.count(SaverPhase::Upscale) == 0);
     totals.reset();
     CHECK_FALSE(totals.due());
     CHECK(totals.mean_ms(SaverPhase::Scene) == 0.0);
+    CHECK(totals.count(SaverPhase::Flush) == 0);
 }
 
 #endif // HELIX_ENABLE_SCREENSAVER

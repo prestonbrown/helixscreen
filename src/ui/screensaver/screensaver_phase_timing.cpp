@@ -114,6 +114,10 @@ std::string SaverPhaseTotals::format(uint64_t wall_ns, uint64_t thread_cpu_ns) c
     for (size_t i = 0; i < static_cast<size_t>(SaverPhase::kCount); i++) {
         line += fmt::format(" {} {:.2f}", kPhaseNames[i], mean_ms(static_cast<SaverPhase>(i)));
     }
+    line += fmt::format("; per second: refreshes {:.1f} renders {:.1f} flushes {:.1f}",
+                        wall_s > 0.0 ? count(SaverPhase::Refresh) / wall_s : 0.0,
+                        wall_s > 0.0 ? count(SaverPhase::Render) / wall_s : 0.0,
+                        wall_s > 0.0 ? count(SaverPhase::Flush) / wall_s : 0.0);
     return line;
 }
 

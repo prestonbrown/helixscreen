@@ -33,6 +33,7 @@ class SaverPhaseTotals {
 
     void add(SaverPhase phase, uint64_t ns) {
         ns_[static_cast<size_t>(phase)] += ns;
+        counts_[static_cast<size_t>(phase)]++;
     }
     void end_frame() {
         frames_++;
@@ -45,16 +46,24 @@ class SaverPhaseTotals {
     }
     /// Mean milliseconds per frame spent in `phase`; 0 before the first frame.
     double mean_ms(SaverPhase phase) const;
+    /// How many times `phase` ran over the run: LVGL can refresh, render or flush more or
+    /// less often than the saver draws.
+    uint32_t count(SaverPhase phase) const {
+        return counts_[static_cast<size_t>(phase)];
+    }
     /// One line for the run: frames per second over `wall_ns`, the share of one core the
-    /// calling thread used over it, and each phase's mean per frame.
+    /// calling thread used over it, each phase's mean per frame, and how often LVGL
+    /// refreshed, rendered and flushed.
     std::string format(uint64_t wall_ns, uint64_t thread_cpu_ns) const;
     void reset() {
         ns_.fill(0);
+        counts_.fill(0);
         frames_ = 0;
     }
 
   private:
     std::array<uint64_t, static_cast<size_t>(SaverPhase::kCount)> ns_{};
+    std::array<uint32_t, static_cast<size_t>(SaverPhase::kCount)> counts_{};
     uint32_t frames_ = 0;
 };
 
