@@ -267,7 +267,13 @@ void* recovery_main(void*) {
         log_stack();
         return nullptr;
     }
-    vTaskDelay(pdMS_TO_TICKS(step.retry_after_ms));
+    // A history read back from earlier runs can owe a wait before the first fetch.
+    if (step.retry_after_ms > 0) {
+        s_retry_s.store(static_cast<int>(step.retry_after_ms / 1000));
+        s_phase.store(static_cast<int>(Phase::Waiting));
+        vTaskDelay(pdMS_TO_TICKS(step.retry_after_ms));
+        s_phase.store(static_cast<int>(Phase::Joining));
+    }
 
     const esp_partition_t* partition = storage_partition();
     auto* buf = static_cast<std::uint8_t*>(
@@ -279,12 +285,17 @@ void* recovery_main(void*) {
         s_phase.store(static_cast<int>(Phase::NoNetworkSaved));
 
     // Counted and kept before the partition is touched, so a reset during the erase counts.
+    // The erase also counts as the attempt's failure, so a reset before its result still backs
+    // the next run off.
+    bool erased = false;
     const std::function<void()> before_erase = [&] {
+        erased = true;
         note_recovery_erase(history);
         persist();
     };
     for (;;) {
         ApplyResult result = ApplyResult::OpenFailed;
+        erased = false;
         if (joined && (xEventGroupWaitBits(s_net_events, kGotIpBit, pdFALSE, pdTRUE,
                                            pdMS_TO_TICKS(kWifiJoinWaitMs)) &
                        kGotIpBit)) {
@@ -303,7 +314,7 @@ void* recovery_main(void*) {
                 return nullptr;
             }
         }
-        note_recovery_failure(history, result);
+        note_recovery_failure(history, result, erased);
         // A wrong hash is the one failure past the erase worth keeping.
         if (result == ApplyResult::HashMismatch)
             persist();

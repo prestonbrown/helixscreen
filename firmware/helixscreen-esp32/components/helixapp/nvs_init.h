@@ -3,19 +3,26 @@
 
 #include "nvs_flash.h"
 
+#include <mutex>
+
 namespace helix::esp {
 
 /// Starts NVS, reformatting it when it is full or was written by a newer NVS version: the two
-/// cases ESP-IDF asks the caller to erase for. Whoever reaches NVS first calls this; a later
-/// call finds it started.
+/// cases ESP-IDF asks the caller to erase for. Runs once, whichever thread gets here first (the
+/// WiFi bring-up and the health check can arrive together); every caller gets its result.
 inline esp_err_t start_nvs() {
-    esp_err_t rc = nvs_flash_init();
-    if (rc == ESP_ERR_NVS_NO_FREE_PAGES || rc == ESP_ERR_NVS_NEW_VERSION_FOUND) {
-        rc = nvs_flash_erase();
-        if (rc == ESP_OK)
-            rc = nvs_flash_init();
-    }
-    return rc;
+    static std::once_flag once;
+    static esp_err_t result = ESP_FAIL;
+    std::call_once(once, [] {
+        esp_err_t rc = nvs_flash_init();
+        if (rc == ESP_ERR_NVS_NO_FREE_PAGES || rc == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+            rc = nvs_flash_erase();
+            if (rc == ESP_OK)
+                rc = nvs_flash_init();
+        }
+        result = rc;
+    });
+    return result;
 }
 
 } // namespace helix::esp
