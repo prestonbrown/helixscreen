@@ -214,12 +214,15 @@ struct RecoveryHistory {
     int erases = 0;        ///< attempts that began writing, and so erased, the partition
 };
 
-/// Counts an attempt about to erase the partition. Called before the erase (as
-/// ApplyOptions::before_begin), so a reset during the erase still counts it.
+/// Counts an attempt about to erase the partition, as an erase and as a failure: success clears
+/// the whole history, and an attempt a reset kills never reaches note_recovery_failure(), so
+/// only counting it here keeps the backoff growing on a board whose supply drops it mid-write.
+/// Called before the erase (as ApplyOptions::before_begin), so a reset during the erase counts.
 void note_recovery_erase(RecoveryHistory& history);
 
-/// Counts the failed attempt that ended in @p result.
-void note_recovery_failure(RecoveryHistory& history, ApplyResult result);
+/// Counts the failed attempt that ended in @p result. @p erased: note_recovery_erase() already
+/// counted it as a failure.
+void note_recovery_failure(RecoveryHistory& history, ApplyResult result, bool erased);
 
 /// The start of a run with @p history read back from the last one: a power-on (someone unplugged
 /// the board, perhaps after fixing the network) starts the erase count over; any other reset

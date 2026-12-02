@@ -283,10 +283,12 @@ bool HeaderLastWriter::activate(std::string&) {
 
 void note_recovery_erase(RecoveryHistory& history) {
     ++history.erases;
+    ++history.failures;
 }
 
-void note_recovery_failure(RecoveryHistory& history, ApplyResult result) {
-    ++history.failures;
+void note_recovery_failure(RecoveryHistory& history, ApplyResult result, bool erased) {
+    if (!erased)
+        ++history.failures;
     if (result == ApplyResult::HashMismatch)
         ++history.hash_failures;
 }

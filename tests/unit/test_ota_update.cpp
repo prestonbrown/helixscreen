@@ -523,7 +523,7 @@ RecoveryHistory history_of(std::initializer_list<Attempt> attempts) {
     for (const Attempt& a : attempts) {
         if (a.erased)
             note_recovery_erase(history);
-        note_recovery_failure(history, a.result);
+        note_recovery_failure(history, a.result, a.erased);
     }
     return history;
 }
@@ -548,11 +548,11 @@ TEST_CASE("Asset recovery: a dev build never fetches", "[ota_update]") {
 TEST_CASE("Asset recovery: a pending release image rolls back after its attempts", "[ota_update]") {
     RecoveryHistory history;
     for (int i = 1; i < kPendingImageAssetAttempts; ++i) {
-        note_recovery_failure(history, ApplyResult::OpenFailed);
+        note_recovery_failure(history, ApplyResult::OpenFailed, false);
         CHECK(next_recovery_step(true, true, history).action == RecoveryAction::Fetch);
     }
     note_recovery_erase(history);
-    note_recovery_failure(history, ApplyResult::HashMismatch);
+    note_recovery_failure(history, ApplyResult::HashMismatch, true);
     CHECK(next_recovery_step(true, true, history).action == RecoveryAction::RollBack);
 }
 
@@ -567,7 +567,7 @@ TEST_CASE("Asset recovery: a confirmed release image retries a network that neve
           "[ota_update]") {
     RecoveryHistory history;
     for (int i = 0; i < 50; ++i)
-        note_recovery_failure(history, ApplyResult::OpenFailed);
+        note_recovery_failure(history, ApplyResult::OpenFailed, false);
     const RecoveryStep waiting = next_recovery_step(true, false, history);
     CHECK(waiting.action == RecoveryAction::Fetch);
     CHECK(waiting.retry_after_ms == 300'000);
@@ -589,7 +589,7 @@ TEST_CASE("Asset recovery: a confirmed release image stops on wrong bytes or on 
     RecoveryHistory dropping;
     for (int i = 1; i < kAssetEraseLimit; ++i) {
         note_recovery_erase(dropping);
-        note_recovery_failure(dropping, ApplyResult::Truncated);
+        note_recovery_failure(dropping, ApplyResult::Truncated, true);
     }
     CHECK(next_recovery_step(true, false, dropping).action == RecoveryAction::Fetch);
     note_recovery_erase(dropping);
@@ -601,6 +601,29 @@ TEST_CASE("Asset recovery: a confirmed release image stops on wrong bytes or on 
     CHECK(next_recovery_step(true, false, after_reset).action == RecoveryAction::EraseLimit);
     note_boot(dropping, true);
     CHECK(next_recovery_step(true, false, dropping).action == RecoveryAction::Fetch);
+}
+
+TEST_CASE("Asset recovery: an attempt a power-on reset kills still counts and backs off",
+          "[ota_update]") {
+    const std::string sha(64, 'c');
+    RecoveryHistory history;
+    std::string kept; // what NVS holds
+    for (int boot = 1; boot <= 3; ++boot) {
+        RecoveryHistory run = decode_recovery_history(kept, sha);
+        note_boot(run, true); // the supply dip reads as a power-on
+        // The erase is counted and kept, then the reset lands before any result.
+        note_recovery_erase(run);
+        kept = encode_recovery_history(run, sha);
+        history = run;
+    }
+    CHECK(history.failures == 3);
+    CHECK(next_recovery_step(true, false, history).retry_after_ms == 40'000);
+
+    // An attempt that erased and then failed is one failure, not two.
+    RecoveryHistory once;
+    note_recovery_erase(once);
+    note_recovery_failure(once, ApplyResult::Truncated, true);
+    CHECK(once.failures == 1);
 }
 
 TEST_CASE("Asset recovery: the history survives a restart only for the same asset image",
