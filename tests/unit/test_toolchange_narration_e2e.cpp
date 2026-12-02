@@ -25,8 +25,10 @@
 #include "../test_helpers/ams_sidebar_xml.h"
 #include "../test_helpers/gcode_narration_router_test_access.h"
 #include "ams_backend_afc.h"
+#include "ams_backend_happy_hare.h"
 #include "ams_state.h"
 #include "app_globals.h"
+#include "connection_state.h"
 #include "gcode_narration_router.h"
 #include "printer_state.h"
 
@@ -876,5 +878,77 @@ TEST_CASE_METHOD(NarratedSidebarFixture,
         CHECK(AmsState::instance().get_active_step_operation() == StepOperationType::LOAD_SWAP);
     }
 
+    sync_action(backend_, AmsAction::IDLE);
+}
+
+TEST_CASE_METHOD(XMLTestFixture, "A heat with no named temperature resumes nothing",
+                 "[ams][narration][stepbar][heat_hold][happy_hare]") {
+    reset_step_baseline();
+    auto& ams = AmsState::instance();
+    ams.set_backend(std::make_unique<AmsBackendHappyHare>(nullptr, nullptr));
+    ams.set_active_step_operation(StepOperationType::LOAD_SWAP);
+    // Happy Hare LOAD_SWAP: heat=0, form_tip=1, cut=2, unload=3, select=4, feed=5.
+    // Its actions publish phase ids with no temperature, as sync_narration_step does.
+    set_nozzle(2000, 2200);
+    ams.apply_narration_phase_id("unload");
+    REQUIRE(current_step() == 3);
+    ams.apply_narration_phase_id("heat");
+    REQUIRE(current_step() == 0);
+    // The unload is over; reaching temperature must not bring it back.
+    set_nozzle(2200, 2200);
+    CHECK(current_step() == 0);
+    ams.apply_narration_phase_id("feed");
+    CHECK(current_step() == 5);
+
+    ams.set_active_step_operation(StepOperationType::LOAD_SWAP);
+    ams.set_narration_phase(-1, "");
+    set_nozzle(0, 0);
+    install_afc_backend();
+}
+
+TEST_CASE_METHOD(XMLTestFixture, "A heat hold does not outlive its connection or backend",
+                 "[ams][afc][narration][stepbar][heat_hold]") {
+    reset_step_baseline();
+    auto& ams = AmsState::instance();
+    ams.set_active_step_operation(StepOperationType::LOAD_FRESH);
+    GcodeNarrationRouter router(nullptr, nullptr);
+    lv_subject_t* conn = get_printer_state().network_state().get_printer_connection_state_subject();
+    const int conn_before = lv_subject_get_int(conn);
+
+    set_nozzle(508, 0);
+    narrate(router, kLoadingLane);
+    REQUIRE(narrate(router, kHeatWait) == 0);
+
+    SECTION("the connection drops") {
+        lv_subject_set_int(conn, static_cast<int>(ConnectionState::CONNECTED));
+        lv_subject_set_int(conn, static_cast<int>(ConnectionState::DISCONNECTED));
+        helix::ui::UpdateQueue::instance().drain();
+    }
+    SECTION("the backend is replaced") {
+        install_afc_backend();
+        ams.set_active_step_operation(StepOperationType::LOAD_FRESH);
+    }
+
+    set_nozzle(2200, 2200);
+    CHECK(current_step() != 1);
+
+    lv_subject_set_int(conn, conn_before);
+    ams.set_active_step_operation(StepOperationType::LOAD_SWAP);
+    ams.set_narration_phase(-1, "");
+    set_nozzle(0, 0);
+    install_afc_backend();
+}
+
+TEST_CASE_METHOD(NarratedSidebarFixture,
+                 "AMS sidebar: a next_lane AFC left on the loaded lane is no swap",
+                 "[ams][afc][narration][stepbar][sidebar][unload_steps]") {
+    // Before AFC v1.2.0, CHANGE_TOOL leaves next_lane naming the lane it loaded.
+    backend_->feed_afc({{"next_lane", "lane1"}});
+    {
+        std::lock_guard<std::mutex> lock(AfcTestAccess::mutex(*backend_));
+        AfcTestAccess::toolhead_lane(*backend_) = "lane1";
+    }
+    sync_action(backend_, AmsAction::UNLOADING);
+    CHECK(AmsState::instance().get_active_step_operation() == StepOperationType::UNLOAD);
     sync_action(backend_, AmsAction::IDLE);
 }

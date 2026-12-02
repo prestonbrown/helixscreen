@@ -73,7 +73,7 @@ void AmsState::init_subjects(bool register_xml) {
         install_print_state_observer();
         install_klippy_state_observer();
         install_connection_state_observer();
-        install_heat_hold_observers();
+        install_heat_hold_observer();
         install_print_lifecycle_observer();
         if (register_xml) {
             register_xml_subject_names();
@@ -652,7 +652,7 @@ void AmsState::init_subjects(bool register_xml) {
     install_print_state_observer();
     install_klippy_state_observer();
     install_connection_state_observer();
-    install_heat_hold_observers();
+    install_heat_hold_observer();
     install_print_lifecycle_observer();
 }
 
@@ -676,6 +676,8 @@ void AmsState::install_klippy_state_observer() {
             self->last_klippy_state_ = state;
             constexpr int kReady = static_cast<int>(KlippyState::READY);
             if (state != kReady) {
+                // A Klipper that is not ready runs no load or unload.
+                self->clear_heat_hold();
                 return;
             }
             const bool restarted = self->klippy_ready_seen_ && prev != -1 && prev != kReady;
@@ -721,6 +723,8 @@ void AmsState::install_connection_state_observer() {
                 return;
             }
             self->connection_lost_ = true;
+            // Nothing heats for an operation the link no longer reports.
+            self->clear_heat_hold();
             self->sync_lane_records_ready();
             for (int i = 0; i < self->backend_count(); ++i) {
                 if (AmsBackend* backend = self->get_backend(i)) {
@@ -731,17 +735,13 @@ void AmsState::install_connection_state_observer() {
         get_printer_state().get_subjects_lifetime());
 }
 
-void AmsState::install_heat_hold_observers() {
+void AmsState::install_heat_hold_observer() {
     heat_hold_temp_observer_.reset();
-    heat_hold_target_observer_.reset();
     auto& temps = get_printer_state().temperature_state();
-    const auto lifetime = temps.get_subjects_lifetime();
     heat_hold_temp_observer_ = helix::ui::observe<int>(
         temps.get_active_extruder_temp_subject(), this,
-        [](AmsState* self, int /*deci*/) { self->check_heat_hold(); }, lifetime);
-    heat_hold_target_observer_ = helix::ui::observe<int>(
-        temps.get_active_extruder_target_subject(), this,
-        [](AmsState* self, int /*deci*/) { self->check_heat_hold(); }, lifetime);
+        [](AmsState* self, int /*deci*/) { self->check_heat_hold(); },
+        temps.get_subjects_lifetime());
 }
 
 void AmsState::install_print_state_observer() {
@@ -1052,7 +1052,6 @@ void AmsState::deinit_subjects() {
     klippy_state_observer_.reset();
     connection_state_observer_.reset();
     heat_hold_temp_observer_.reset();
-    heat_hold_target_observer_.reset();
     clear_heat_hold();
     motion_sensor_observer_.reset();
     print_lifecycle_observer_.reset();

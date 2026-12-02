@@ -1301,7 +1301,11 @@ std::optional<int> AmsBackendAfc::narrated_heat_target_deci(const std::string& l
 
 std::optional<StepOperationType> AmsBackendAfc::firmware_step_operation() const {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (toolchange_in_progress_)
+    // Before v1.2.0 AFC leaves next_lane naming the lane CHANGE_TOOL loaded, so
+    // unloading that very lane is a TOOL_UNLOAD of its own.
+    const bool stale_next_lane =
+        system_info_.action == AmsAction::UNLOADING && next_lane_ == toolhead_lane_;
+    if (toolchange_in_progress_ && !stale_next_lane)
         return StepOperationType::LOAD_SWAP;
     switch (system_info_.action) {
     case AmsAction::UNLOADING:

@@ -517,9 +517,12 @@ cutter the lane line still lights the retract.
 **The lane is named before the heat wait.** `TOOL_LOAD` and `TOOL_UNLOAD` print `Loading laneN` /
 `Unloading laneN` first and only then heat, so on a cold nozzle the bar would sit on Feed (or Unload)
 for the whole wait. The heat line puts it back on Heat, and `AmsState::apply_narration_phase_id()`
-holds it there until the active extruder is within `kPreheatMarginC` of its target, then returns it
+holds it there until the active extruder is within `kPreheatMarginC` of the named temperature, then returns it
 to the phase the wait interrupted. Any phase narrated during the wait ends the hold. A hot nozzle
-prints no heat line, so the lane's phase stands.
+prints no heat line, so the lane's phase stands. The hold waits for the temperature the line names,
+read from the **active** extruder: a tool changer heating the tool it is about to pick up heats an
+extruder that is not active yet, and the hold does not track it. A dropped connection, a Klipper that
+is not ready and a backend change all end the hold without resuming anything.
 
 > **Residual exposure.** `Loading <one-word>` is the weakest shape — a user macro doing
 > `M118 Loading mesh` during an active toolchange would advance the bar one step. Tightening it

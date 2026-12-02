@@ -427,6 +427,8 @@ void AmsState::before_disconnect() {
 
 void AmsState::clear_backends() {
     assert_main_thread();
+    // A hold names a phase of the departing backend's template.
+    clear_heat_hold();
 
     registry_.clear();
     ++backend_generation_;
@@ -1964,8 +1966,10 @@ void AmsState::apply_narration_phase_id(const std::string& id,
     // A firmware may name the lane before it heats for it (AFC's TOOL_LOAD says
     // "Loading lane0", then waits on the nozzle). The heat wait then interrupts
     // that phase, and the bar returns to it once the nozzle is hot. Any other
-    // phase narrated during the wait means the firmware has moved on.
-    const bool heat_wait = id == AmsBackend::kHeatPhaseId;
+    // phase narrated during the wait means the firmware has moved on. Only a
+    // wait that names its temperature is held: a heat with none (Happy Hare's
+    // HEATING action) is just the step, and the phase before it is finished.
+    const bool heat_wait = id == AmsBackend::kHeatPhaseId && heat_target_deci.has_value();
     std::string interrupted;
     if (heat_wait) {
         interrupted = heat_hold_                                  ? heat_resume_phase_id_
@@ -1984,8 +1988,7 @@ void AmsState::apply_narration_phase_id(const std::string& id,
                 if (heat_wait) {
                     heat_hold_ = true;
                     heat_resume_phase_id_ = std::move(interrupted);
-                    if (heat_target_deci)
-                        heat_hold_target_deci_ = heat_target_deci;
+                    heat_hold_target_deci_ = heat_target_deci;
                     check_heat_hold();
                 }
             }
@@ -2006,19 +2009,15 @@ void AmsState::clear_heat_hold() {
 }
 
 void AmsState::check_heat_hold() {
-    if (!heat_hold_) {
+    if (!heat_hold_ || !heat_hold_target_deci_) {
         return;
     }
-    auto& temps = get_printer_state().temperature_state();
-    // The heater's target can still be an older one when the wait is narrated,
-    // so the temperature the narration named wins.
-    const int target_deci = heat_hold_target_deci_
-                                ? *heat_hold_target_deci_
-                                : lv_subject_get_int(temps.get_active_extruder_target_subject());
-    const int temp_deci = lv_subject_get_int(temps.get_active_extruder_temp_subject());
-    // The target can trail the narrated wait by a status frame, so an unset one
-    // keeps the hold rather than reading as "nothing to heat".
-    if (target_deci <= 0 || temp_deci < target_deci - helix::ui::kPreheatMarginC * 10) {
+    // The narrated temperature, not the heater's target: that can still be an
+    // older one when the wait is narrated.
+    const int target_deci = *heat_hold_target_deci_;
+    const int temp_deci = lv_subject_get_int(
+        get_printer_state().temperature_state().get_active_extruder_temp_subject());
+    if (temp_deci < target_deci - helix::ui::kPreheatMarginC * 10) {
         return;
     }
     std::string resume = std::move(heat_resume_phase_id_);
