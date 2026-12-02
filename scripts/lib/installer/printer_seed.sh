@@ -308,6 +308,11 @@ seed_update_channel() {
         num=2 label=dev label_cap=Dev
     fi
     fragment="{\"update\": {\"channel\": $num}}"
+    # This line's app follows a stored Dev only with beta features on
+    # (UpdateChecker::effective_channel).
+    if [ "$num" = 2 ]; then
+        fragment="{\"beta_features\": true, \"update\": {\"channel\": 2}}"
+    fi
     if merge_settings_defaults "$fragment"; then
         log_info "App update channel: $label, unless settings.json already named one"
     else

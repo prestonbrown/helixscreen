@@ -224,6 +224,14 @@ print(d)' "$1" "$2"
     [ "$(json_get "$SETTINGS_FILE" config_version)" = "9" ]
 }
 
+@test "seed_update_channel: a dev channel also turns on beta features, which Dev needs here" {
+    _R2_CHANNEL_TO_SEED=yes
+    R2_CHANNEL=dev
+    seed_update_channel
+    [ "$(json_get "$SETTINGS_FILE" update/channel)" = "2" ]
+    [ "$(json_get "$SETTINGS_FILE" beta_features)" = "True" ]
+}
+
 @test "seed_update_channel: never replaces a channel the user already chose" {
     printf '{"update": {"channel": 2}}\n' > "$SETTINGS_FILE"
     _R2_CHANNEL_TO_SEED=yes
