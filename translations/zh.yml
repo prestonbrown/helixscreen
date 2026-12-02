@@ -3990,6 +3990,7 @@ translations:
   Printer not ready: 打印机未就绪
   Printer power: "打印机功率"
   Printer ready: 打印机就绪
+  Printer reconnected before the save finished: '保存完成前打印机已重新连接'
   Printer status unknown: '打印机状态未知'
   Printer type mismatch: 打印机类型不匹配
   'Printer:': '打印机:'
@@ -6635,6 +6636,7 @@ translations:
   '{:.1f} Hz left out: far from the other plucks': '已剔除 {:.1f} Hz：与其他拨弦相差过大'
   '{:.1f} to {:.1f} mm': "{:.1f} 至 {:.1f} mm"
   '{:.2f} mm range': '范围 {:.2f} mm'
+  '{} (out of range)': '{}（超出范围）'
   '{} ({})': '{}（{}）'
   '{} Extruders': '{} 个挤出机'
   '{} Hardware Issues': '{} 个硬件问题'

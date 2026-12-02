@@ -3850,6 +3850,7 @@
   <translation tag="Printer not ready" zh="打印机未就绪"/>
   <translation tag="Printer power" zh="打印机功率"/>
   <translation tag="Printer ready" zh="打印机就绪"/>
+  <translation tag="Printer reconnected before the save finished" zh="保存完成前打印机已重新连接"/>
   <translation tag="Printer status unknown" zh="打印机状态未知"/>
   <translation tag="Printer type mismatch" zh="打印机类型不匹配"/>
   <translation tag="Printer:" zh="打印机:"/>
@@ -6402,6 +6403,7 @@
   <translation tag="{:.1f} Hz left out: far from the other plucks" zh="已剔除 {:.1f} Hz：与其他拨弦相差过大"/>
   <translation tag="{:.1f} to {:.1f} mm" zh="{:.1f} 至 {:.1f} mm"/>
   <translation tag="{:.2f} mm range" zh="范围 {:.2f} mm"/>
+  <translation tag="{} (out of range)" zh="{}（超出范围）"/>
   <translation tag="{} ({})" zh="{}（{}）"/>
   <translation tag="{} Extruders" zh="{} 个挤出机"/>
   <translation tag="{} Hardware Issues" zh="{} 个硬件问题"/>

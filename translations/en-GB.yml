@@ -3968,6 +3968,7 @@ translations:
   Printer not ready: ''
   Printer power: "Printer power"
   Printer ready: ''
+  Printer reconnected before the save finished: ''
   Printer status unknown: ''
   Printer type mismatch: ''
   'Printer:': ''
@@ -6599,6 +6600,7 @@ translations:
   '{:.1f} Hz left out: far from the other plucks': ''
   '{:.1f} to {:.1f} mm': ''
   '{:.2f} mm range': ''
+  '{} (out of range)': ''
   '{} ({})': ''
   '{} Extruders': ''
   '{} Hardware Issues': ''

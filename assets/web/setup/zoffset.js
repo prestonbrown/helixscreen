@@ -92,6 +92,11 @@
       var txt = el("div", "txt");
       txt.appendChild(el("div", "lbl", m.label));
       if (m.note) txt.appendChild(el("div", "desc", m.note));
+      if (m.out_of_range) {
+        // Applied as stored, but past what may be set now: shown, so it is entered again.
+        row.classList.add("bad");
+        txt.appendChild(el("div", "desc", "Stored " + m.offset_mm + " mm is outside " + data.min_mm + " to " + data.max_mm + " mm. The printer still applies it; enter a value inside the range."));
+      }
       var ctl = el("div", "ctl");
       var nb = document.createElement("input");
       nb.type = "number";
@@ -106,9 +111,16 @@
           // The screen sets an offset but never clears one.
           delete offsets[m.material];
           nb.value = m.offset_mm === null ? "" : m.offset_mm;
+        } else if (n < data.min_mm || n > data.max_mm) {
+          // Refused, never clamped: a typo of -15 for -0.15 must not become -5.
+          row.classList.add("bad");
+          msg(m.label + ": " + nb.value + " mm is outside " + data.min_mm + " to " + data.max_mm + " mm. Not changed.", "err");
+          nb.value = m.material in offsets ? offsets[m.material] : (m.offset_mm === null ? "" : m.offset_mm);
+          return;
         } else {
-          n = Math.max(data.min_mm, Math.min(data.max_mm, +n.toFixed(data.decimals)));
+          n = +n.toFixed(data.decimals);
           nb.value = n;
+          row.classList.remove("bad");
           if (n === m.offset_mm) delete offsets[m.material]; else offsets[m.material] = n;
         }
         row.classList.toggle("changed", m.material in offsets);

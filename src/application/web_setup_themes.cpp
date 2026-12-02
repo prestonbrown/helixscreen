@@ -74,20 +74,14 @@ std::map<std::string, Bound> property_bounds(const ThemesEndpoint::Env& env) {
 }
 
 bool is_hex_color(const nlohmann::json& v) {
-    if (!v.is_string()) {
-        return false;
-    }
-    const std::string s = v.get<std::string>();
+    const std::string s = json_util::read_scalar<std::string>(v).value_or("");
     return s.size() == 7 && s[0] == '#' && std::all_of(s.begin() + 1, s.end(), [](char c) {
                return std::isxdigit(static_cast<unsigned char>(c));
            });
 }
 
 bool is_keyword(const nlohmann::json& v) {
-    if (!v.is_string()) {
-        return false;
-    }
-    const std::string s = v.get<std::string>();
+    const std::string s = json_util::read_scalar<std::string>(v).value_or("");
     return !s.empty() && s.size() <= kMaxKeywordChars &&
            std::all_of(s.begin(), s.end(),
                        [](char c) { return (c >= 'a' && c <= 'z') || c == '_'; });
@@ -108,8 +102,8 @@ std::optional<std::string> unreadable_pair(const nlohmann::json& theme) {
         for (const char* fg : {"text", "text_muted"}) {
             for (const char* bg : {"screen_bg", "card_bg", "elevated_bg"}) {
                 const double ratio = contrast_ratio(
-                    theme_manager_parse_hex_color((*p)[fg].get<std::string>().c_str()),
-                    theme_manager_parse_hex_color((*p)[bg].get<std::string>().c_str()));
+                    theme_manager_parse_hex_color(json_util::safe_string(*p, fg).c_str()),
+                    theme_manager_parse_hex_color(json_util::safe_string(*p, bg).c_str()));
                 if (ratio < kMinTextContrast) {
                     return std::string(mode) + " " + fg + " on " + bg;
                 }
@@ -129,12 +123,12 @@ std::optional<nlohmann::json> rebuild_theme(const nlohmann::json& t,
         return std::nullopt;
     }
     nlohmann::json out = nlohmann::json::object();
-    const auto name = t.find("name");
-    if (name == t.end() || !name->is_string()) {
+    const auto name = json_util::read_field<std::string>(t, "name");
+    if (!name) {
         why = "theme needs a name";
         return std::nullopt;
     }
-    const std::string n = name->get<std::string>();
+    const std::string& n = *name;
     if (!is_display_name(n, kMaxThemeNameChars)) {
         why = "theme name needs 1 to " + std::to_string(kMaxThemeNameChars) +
               " characters, none of them control or direction characters";
@@ -170,16 +164,18 @@ std::optional<nlohmann::json> rebuild_theme(const nlohmann::json& t,
     }
 
     auto int_in = [&t, &out, &why](const std::string& key, int lo, int hi) {
-        const auto v = t.find(key);
-        if (v == t.end()) {
+        const nlohmann::json* f = json_util::find_member(t, key);
+        if (!f) {
             return true; // the file format's default
         }
-        if (!v->is_number_integer() || v->get<long long>() < lo || v->get<long long>() > hi) {
+        const auto v =
+            f->is_number_integer() ? json_util::read_scalar<long long>(*f) : std::nullopt;
+        if (!v || *v < lo || *v > hi) {
             why =
                 key + " needs an integer from " + std::to_string(lo) + " to " + std::to_string(hi);
             return false;
         }
-        out[key] = v->get<int>();
+        out[key] = static_cast<int>(*v);
         return true;
     };
     for (const auto& [key, b] : bounds) {
@@ -291,22 +287,21 @@ SetupReply ThemesEndpoint::save(const std::string& body) {
 
     const std::string dir = get_themes_directory();
     std::string filename;
-    const auto target = j.find("filename");
-    if (target != j.end() && !target->is_null()) {
+    const nlohmann::json* target = json_util::find_member(j, "filename");
+    if (target && !target->is_null()) {
         // Over an existing theme, as the editor's Save: only a name the device lists.
+        const auto wanted = json_util::read_scalar<std::string>(*target);
         const auto themes = discover_themes(dir);
         const bool listed =
-            target->is_string() &&
-            std::any_of(themes.begin(), themes.end(), [&target](const ThemeInfo& t) {
-                return t.filename == target->get<std::string>();
-            });
+            wanted && std::any_of(themes.begin(), themes.end(),
+                                  [&wanted](const ThemeInfo& t) { return t.filename == *wanted; });
         if (!listed) {
             return json_reply(400, {{"error", "not a theme on this screen"}});
         }
-        filename = target->get<std::string>();
+        filename = *wanted;
     } else {
         // A new theme, as the editor's Save As: named from the theme's own name.
-        filename = settings::new_theme_filename((*rebuilt)["name"].get<std::string>(), dir);
+        filename = settings::new_theme_filename(json_util::safe_string(*rebuilt, "name"), dir);
     }
 
     ThemeData theme = parse_theme_json(json_util::safe_dump(*rebuilt), filename);

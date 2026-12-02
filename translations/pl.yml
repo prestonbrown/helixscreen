@@ -4149,6 +4149,7 @@ translations:
   Printer not ready: Drukarka nie jest gotowa
   Printer power: Zasilanie drukarki
   Printer ready: Drukarka gotowa
+  Printer reconnected before the save finished: 'Drukarka połączyła się ponownie przed zakończeniem zapisu'
   Printer status unknown: Nieznany stan drukarki
   Printer type mismatch: Niezgodny typ drukarki
   'Printer:': 'Drukarka:'
@@ -6834,6 +6835,7 @@ translations:
   '{:.1f} Hz left out: far from the other plucks': '{:.1f} Hz odrzucone: daleko od pozostałych szarpnięć'
   '{:.1f} to {:.1f} mm': '{:.1f} do {:.1f} mm'
   '{:.2f} mm range': zakres {:.2f} mm
+  '{} (out of range)': '{} (poza zakresem)'
   '{} ({})': '{} ({})'
   '{} Extruders': 'Ekstrudery: {}'
   '{} Hardware Issues': 'Problemy sprzętowe: {}'

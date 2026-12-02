@@ -60,18 +60,21 @@ bool in_table(const std::string& name) {
 
 /// A record from the browser, rebuilt from the known fields only; nullopt names why not.
 std::optional<MaterialEdit> parse_edit(const nlohmann::json& j, std::string& why) {
+    // Every read is a non-throwing one: a field of another type is a refusal by
+    // construction.
     auto temp = [&j, &why](const char* key, int& out) {
-        const auto it = j.find(key);
-        if (it == j.end() || !it->is_number_integer()) {
+        const nlohmann::json* f = json_util::find_member(j, key);
+        const auto v =
+            f && f->is_number_integer() ? json_util::read_scalar<long long>(*f) : std::nullopt;
+        if (!v) {
             why = std::string(key) + " needs an integer";
             return false;
         }
-        const long long v = it->get<long long>();
-        if (v < -1000 || v > 10000) {
+        if (*v < -1000 || *v > 10000) {
             why = std::string(key) + " out of range";
             return false;
         }
-        out = static_cast<int>(v);
+        out = static_cast<int>(*v);
         return true;
     };
     MaterialEdit e;
@@ -79,39 +82,36 @@ std::optional<MaterialEdit> parse_edit(const nlohmann::json& j, std::string& why
         !temp("bed", e.bed) || !temp("chamber", e.chamber)) {
         return std::nullopt;
     }
-    const auto flow = j.find("max_flow");
-    if (flow == j.end() || !(flow->is_null() || flow->is_number())) {
+    const nlohmann::json* flow = json_util::find_member(j, "max_flow");
+    const auto v = flow && !flow->is_null() ? json_util::read_scalar<double>(*flow) : std::nullopt;
+    if (!flow || (!flow->is_null() && !v)) {
         why = "max_flow needs a number or null";
         return std::nullopt;
     }
-    if (flow->is_number()) {
-        // Bounded as a double first: a float cannot hold every number JSON can.
-        const double v = flow->get<double>();
-        // 0 is no limit of the material's own, as null is.
-        if (v != 0.0) {
-            if (!max_flow::is_settable(v)) {
-                why = "max_flow needs " + max_flow::text_for_field(max_flow::kMinSettableMm3S) +
-                      " to " + max_flow::text_for_field(max_flow::kMaxSettableMm3S) +
-                      " mm³/s, or 0 or null for the material's default";
-                return std::nullopt;
-            }
-            // Tenths, as the screen's field keeps it.
-            e.max_flow = static_cast<float>(std::round(v * 10.0) / 10.0);
+    // Bounded as a double first: a float cannot hold every number JSON can. 0 is no limit
+    // of the material's own, as null is.
+    if (v && *v != 0.0) {
+        if (!max_flow::is_settable(*v)) {
+            why = "max_flow needs " + max_flow::text_for_field(max_flow::kMinSettableMm3S) +
+                  " to " + max_flow::text_for_field(max_flow::kMaxSettableMm3S) +
+                  " mm³/s, or 0 or null for the material's default";
+            return std::nullopt;
         }
+        // Tenths, as the screen's field keeps it.
+        e.max_flow = static_cast<float>(std::round(*v * 10.0) / 10.0);
     }
-    const auto macro = j.find("macro");
-    if (macro == j.end() || !macro->is_string() ||
-        macro->get<std::string>().size() > kMaxMacroChars) {
+    const auto macro = json_util::read_field<std::string>(j, "macro");
+    if (!macro || macro->size() > kMaxMacroChars) {
         why = "macro needs a name or \"\"";
         return std::nullopt;
     }
-    e.macro = macro->get<std::string>();
-    const auto heats = j.find("macro_heats");
-    if (heats == j.end() || !heats->is_boolean()) {
+    e.macro = *macro;
+    const auto heats = json_util::read_field<bool>(j, "macro_heats");
+    if (!heats) {
         why = "macro_heats needs true or false";
         return std::nullopt;
     }
-    e.macro_heats = heats->get<bool>();
+    e.macro_heats = *heats;
     return e;
 }
 

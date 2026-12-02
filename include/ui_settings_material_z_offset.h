@@ -25,9 +25,23 @@
 
 namespace helix::settings {
 
-/// The offset a Z-offset keypad accepts, in mm either side of zero, and its decimals.
-inline constexpr double kZOffsetMaxMm = 5.0;
+/// The offset a per-material Z offset may be set to, in mm either side of zero, on the
+/// screen's keypad and from a browser, and its decimals. A stored value outside it (saved
+/// before the bound was this narrow, or by hand) is kept and applied as stored; the page
+/// shows it as out of range so it is entered again. The machine-wide Z offset has bounds
+/// of its own.
+inline constexpr double kMaterialZOffsetMaxMm = 1.0;
 inline constexpr int kZOffsetDecimals = 3;
+
+/// @p mm in the microns a save stores, rounded half away from zero. Pure.
+[[nodiscard]] int zoffset_microns(double mm);
+
+/// Whether a stored offset lies inside kMaterialZOffsetMaxMm. Pure.
+[[nodiscard]] bool zoffset_in_range(int microns);
+
+/// A row's value as the screen shows it, translated: "+0.050 mm", "Not set", or a stored
+/// value outside the bound marked "(out of range)".
+[[nodiscard]] std::string zoffset_value_text(std::optional<int> microns);
 
 /// The setup's two lines of code, shown as written in every language.
 inline constexpr const char* kZOffsetMacroLine =
@@ -90,7 +104,7 @@ class MaterialZOffsetOverlay : public OverlayBase {
     std::array<helix::Subject, kMaterials.size()> value_subjects_{};
     std::array<helix::Subject, kMaterials.size()> temp_subjects_{};
     std::array<helix::Subject, kMaterials.size()> mesh_subjects_{};
-    char value_bufs_[kMaterials.size()][32]{};
+    char value_bufs_[kMaterials.size()][64]{};
     char temp_bufs_[kMaterials.size()][96]{};
     /// The setup's two lines of code, shown as written in every language.
     helix::Subject macro_line_subject_{};

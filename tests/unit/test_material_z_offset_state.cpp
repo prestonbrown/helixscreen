@@ -652,8 +652,12 @@ TEST_CASE_METHOD(MaterialStateFixture,
     status(json{{"gcode_macro _START_PRINT_VARS", {{"offset_petg", 0.02}}}});
     api.set_config_files({{"printer.cfg", "[include overrides.cfg]\n"}, {"overrides.cfg", vars}});
     api.hold_acks = true;
-    bool old_done = false;
-    state().save_offset("PETG", 80, [&](bool, const std::string&) { old_done = true; });
+    int old_answers = 0;
+    bool old_ok = true;
+    state().save_offset("PETG", 80, [&](bool ok, const std::string&) {
+        ++old_answers;
+        old_ok = ok;
+    });
     REQUIRE(api.held_acks.size() == 1); // the save is in flight
 
     // The switch: the old printer's api goes away, then its answer arrives late.
@@ -661,7 +665,9 @@ TEST_CASE_METHOD(MaterialStateFixture,
     set_moonraker_api(nullptr);
     api.ack_held();
     process_lvgl(100);
-    CHECK_FALSE(old_done);
+    // Answered once, by the reset, as not saved; the late ack answers nothing more.
+    CHECK(old_answers == 1);
+    CHECK_FALSE(old_ok);
     CHECK(api.get_uploaded_config("overrides.cfg") == vars); // the late answer touched nothing
 
     // The next printer keeps its section elsewhere, and its saves still run.
@@ -737,4 +743,26 @@ TEST_CASE_METHOD(MaterialStateFixture,
         CHECK(ModalStack::instance().top_dialog() == nullptr);
     }
     helix::zoffset::reset_shared_save();
+}
+
+TEST_CASE_METHOD(MaterialStateFixture,
+                 "material zoffset state: a reconnect answers every save it drops, once",
+                 "[material_zoffset]") {
+    discover_helix_macro();
+    status(kPetgApplied);
+    REQUIRE(state().table_loaded());
+    std::vector<std::pair<bool, std::string>> answers;
+    auto record = [&answers](bool ok, const std::string& message) {
+        answers.emplace_back(ok, message);
+    };
+    // The first runs, the second waits behind it.
+    state().save_offset("PLA", 50, record);
+    state().save_offset("PETG", 60, record);
+    state().reset_printer_scope();
+    REQUIRE(answers.size() == 2);
+    CHECK_FALSE(answers[0].first);
+    CHECK_FALSE(answers[1].first);
+    CHECK_FALSE(state().table_loaded());
+    process_lvgl(200);
+    CHECK(answers.size() == 2);
 }

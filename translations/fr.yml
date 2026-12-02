@@ -4002,6 +4002,7 @@ translations:
   Printer not ready: Imprimante non prête
   Printer power: "Puissance de l'imprimante"
   Printer ready: Imprimante prête
+  Printer reconnected before the save finished: 'L''imprimante s''est reconnectée avant la fin de l''enregistrement'
   Printer status unknown: 'État de l''imprimante inconnu'
   Printer type mismatch: Type d'imprimante incompatible
   'Printer:': 'Imprimante :'
@@ -6647,6 +6648,7 @@ translations:
   '{:.1f} Hz left out: far from the other plucks': '{:.1f} Hz écarté : loin des autres pincements'
   '{:.1f} to {:.1f} mm': "{:.1f} à {:.1f} mm"
   '{:.2f} mm range': '{:.2f} mm d''écart'
+  '{} (out of range)': '{} (hors plage)'
   '{} ({})': '{} ({})'
   '{} Extruders': '{} extrudeurs'
   '{} Hardware Issues': '{} problèmes matériels'

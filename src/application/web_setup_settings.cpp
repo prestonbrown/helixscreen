@@ -1282,11 +1282,12 @@ SetupReply SettingsEndpoint::apply(const std::string& body) {
         int v = 0;
         if (o->xml.kind == SettingKind::Number) {
             const NumberAction& n = *o->action->number;
-            if (!value.is_number()) {
+            const auto read = json_util::read_scalar<double>(nlohmann::json(value));
+            if (!read) {
                 return bad("needs a number");
             }
             // The action rounds to its decimals, as the keypad's confirm does.
-            const double d = value.get<double>();
+            const double d = *read;
             if (!(d >= n.min && d <= n.max)) {
                 return bad("out of range");
             }

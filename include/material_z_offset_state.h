@@ -15,6 +15,7 @@
 
 #include <deque>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -110,6 +111,12 @@ class MaterialZOffsetState {
     using Done = helix::SharedCallback<void(bool ok, const std::string& message)>;
     void save_offset(const std::string& material, int microns, Done done);
 
+    /// The table holds the printer's entries: a status frame arrived since the last
+    /// printer scope reset. Until then an empty table means "not read yet", not "none".
+    [[nodiscard]] bool table_loaded() const {
+        return table_loaded_;
+    }
+
     // --- Pressure advance by material (material_pa.h) ----------------------
 
     /// The printer's start macro applies pressure advance per material and
@@ -164,8 +171,19 @@ class MaterialZOffsetState {
     /// The config file holding the section, once found this session.
     std::string config_file_;
     /// Saves waiting for the one running to finish.
-    std::deque<std::function<void()>> pending_saves_;
+    /// A save asked for, and its answer, given exactly once: by the save, or by
+    /// reset_printer_scope() when the printer goes before it finishes.
+    struct QueuedSave {
+        std::string material;
+        int microns = 0;
+        std::shared_ptr<Done> done;
+    };
+    std::deque<QueuedSave> pending_saves_;
+    /// The running save's answer; empty when none runs.
+    std::shared_ptr<Done> running_done_;
     bool save_running_ = false;
+    /// A status frame has filled table_ since the last reset.
+    bool table_loaded_ = false;
     AsyncLifetimeGuard lifetime_;
 };
 

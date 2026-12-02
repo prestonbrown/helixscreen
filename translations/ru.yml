@@ -4066,6 +4066,7 @@ translations:
   Printer not ready: Принтер не готов
   Printer power: "Мощность принтера"
   Printer ready: Принтер готов
+  Printer reconnected before the save finished: 'Принтер переподключился до завершения сохранения'
   Printer status unknown: 'Состояние принтера неизвестно'
   Printer type mismatch: Несоответствие типа принтера
   'Printer:': 'Принтер:'
@@ -6727,6 +6728,7 @@ translations:
   '{:.1f} Hz left out: far from the other plucks': '{:.1f} Гц отброшено: далеко от остальных щипков'
   '{:.1f} to {:.1f} mm': "от {:.1f} до {:.1f} mm"
   '{:.2f} mm range': 'разброс {:.2f} мм'
+  '{} (out of range)': '{} (вне диапазона)'
   '{} ({})': '{} ({})'
   '{} Extruders': 'Экструдеров: {}'
   '{} Hardware Issues': 'Проблем с оборудованием: {}'

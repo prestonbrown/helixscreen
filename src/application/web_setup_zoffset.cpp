@@ -54,6 +54,11 @@ double mm_of(int microns) {
     return microns / 1000.0;
 }
 
+/// The printer can take a save now: storage ready and its table read since it connected.
+bool ready(const ZOffsetEndpoint::Env& env) {
+    return env.status() == 2 && (!env.table_loaded || env.table_loaded());
+}
+
 } // namespace
 
 ZOffsetEndpoint::ZOffsetEndpoint(Env env) : env_(std::move(env)) {}
@@ -123,11 +128,14 @@ SetupReply ZOffsetEndpoint::get() const {
     if (status == 2) {
         for (const std::string& m : env_.materials) {
             const auto stored = env_.stored_microns(m);
+            // Applied as stored even outside today's bound; flagged so it is entered again.
+            const bool out_of_range = stored && std::abs(mm_of(*stored)) > env_.max_mm + 1e-9;
             materials.push_back(
                 {{"material", m},
                  {"label", label(row_name(m), m)},
                  {"note", env_.note(m)},
-                 {"offset_mm", stored ? nlohmann::json(mm_of(*stored)) : nlohmann::json(nullptr)}});
+                 {"offset_mm", stored ? nlohmann::json(mm_of(*stored)) : nlohmann::json(nullptr)},
+                 {"out_of_range", out_of_range}});
         }
     }
     nlohmann::json results = nlohmann::json::array();
@@ -180,7 +188,7 @@ SetupReply ZOffsetEndpoint::apply(const std::string& body) {
         return json_reply(400, {{"error", "body needs to be an object"}});
     }
     // The screen offers the rows only once the printer can store them.
-    if (env_.status() != 2) {
+    if (!ready(env_)) {
         return json_reply(409, {{"reason", "not_ready"}});
     }
     if (flight_->pending > 0) {
@@ -199,9 +207,9 @@ SetupReply ZOffsetEndpoint::apply(const std::string& body) {
                 return json_reply(400, {{"error", "not a material this page lists"},
                                         {"material", material.substr(0, 32)}});
             }
-            const auto& v = item.value();
-            const double mm = v.is_number() ? v.get<double>() : NAN;
-            // The keypad's bounds, checked before anything narrows.
+            const auto read = json_util::read_scalar<double>(nlohmann::json(item.value()));
+            const double mm = read.value_or(NAN);
+            // The keypad's bounds, checked before anything narrows; never clamped.
             if (!(mm >= -env_.max_mm && mm <= env_.max_mm)) {
                 return json_reply(
                     400, {{"error", "needs a number from " + json_util::safe_dump(-env_.max_mm) +
@@ -216,11 +224,8 @@ SetupReply ZOffsetEndpoint::apply(const std::string& body) {
         if (it == j.end()) {
             return true;
         }
-        if (!it->is_boolean()) {
-            return false;
-        }
-        out = it->get<bool>();
-        return true;
+        out = json_util::read_scalar<bool>(nlohmann::json(*it));
+        return out.has_value();
     };
     std::optional<bool> enabled, pa_enabled;
     if (!flag("enabled", enabled) || !flag("pa_enabled", pa_enabled)) {
@@ -230,10 +235,15 @@ SetupReply ZOffsetEndpoint::apply(const std::string& body) {
         return json_reply(400, {{"error", "pressure advance by material is not offered here"}});
     }
 
+    // Nothing to change: the pending revert stays.
+    if (offsets.empty() && !enabled && !pa_enabled) {
+        return json_reply(200, {{"pending", 0}});
+    }
     Revert before;
     before.printer = env_.printer_id ? env_.printer_id() : std::string();
     for (const auto& [material, mm] : offsets) {
         before.microns[material] = env_.stored_microns(material);
+        before.wrote[material] = settings::zoffset_microns(mm);
     }
     if (enabled) {
         before.enabled = env_.enabled();
@@ -263,7 +273,7 @@ SetupReply ZOffsetEndpoint::revert() {
         revert_.reset();
         return json_reply(409, {{"reason", "printer_changed"}});
     }
-    if (env_.status() != 2) {
+    if (!ready(env_)) {
         return json_reply(409, {{"reason", "not_ready"}});
     }
     const Revert r = std::move(*revert_);
@@ -276,7 +286,14 @@ SetupReply ZOffsetEndpoint::revert() {
     }
     std::vector<std::pair<std::string, double>> offsets;
     nlohmann::json skipped = nlohmann::json::array();
+    nlohmann::json changed = nlohmann::json::array();
     for (const auto& [material, microns] : r.microns) {
+        // A save on the screen since, or one it queued first, is newer than this revert.
+        const auto wrote = r.wrote.find(material);
+        if (wrote != r.wrote.end() && env_.stored_microns(material) != wrote->second) {
+            changed.push_back(material);
+            continue;
+        }
         // The screen sets an offset but never removes one, so an entry the POST created
         // has no way back but the screen's own.
         if (microns) {
@@ -288,10 +305,14 @@ SetupReply ZOffsetEndpoint::revert() {
     spdlog::info("[WebSetup] {} Z offset(s) reverted from the browser, {} skipped", offsets.size(),
                  skipped.size());
     if (offsets.empty()) {
-        return json_reply(200, {{"pending", 0}, {"skipped", std::move(skipped)}});
+        return json_reply(200, {{"pending", 0},
+                                {"skipped", std::move(skipped)},
+                                {"changed_on_device", std::move(changed)}});
     }
     queue(offsets);
-    return json_reply(202, {{"pending", flight_->pending}, {"skipped", std::move(skipped)}});
+    return json_reply(202, {{"pending", flight_->pending},
+                            {"skipped", std::move(skipped)},
+                            {"changed_on_device", std::move(changed)}});
 }
 
 ZOffsetEndpoint::Env app_zoffset_env() {
@@ -300,6 +321,7 @@ ZOffsetEndpoint::Env app_zoffset_env() {
     env.read_xml = read_ui_xml;
     env.translate = [](const std::string& s) { return std::string(lv_tr(s.c_str())); };
     env.status = [] { return static_cast<int>(MaterialZOffsetState::instance().status()); };
+    env.table_loaded = [] { return MaterialZOffsetState::instance().table_loaded(); };
     env.firmware_supervised = [] { return helix::firmware_supervised(); };
     env.later_steps = [] {
         const auto& hw = get_printer_state().get_discovery();
@@ -329,7 +351,7 @@ ZOffsetEndpoint::Env app_zoffset_env() {
         MaterialZOffsetState::instance().set_pa_enabled(get_moonraker_api(), on);
     };
     env.printer_id = [] { return Config::get_instance()->get_active_printer_id(); };
-    env.max_mm = settings::kZOffsetMaxMm;
+    env.max_mm = settings::kMaterialZOffsetMaxMm;
     env.decimals = settings::kZOffsetDecimals;
     return env;
 }

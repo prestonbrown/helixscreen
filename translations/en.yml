@@ -3965,6 +3965,7 @@ translations:
   Printer not ready: Printer not ready
   Printer power: Printer power
   Printer ready: Printer ready
+  Printer reconnected before the save finished: Printer reconnected before the save finished
   Printer status unknown: Printer status unknown
   Printer type mismatch: Printer type mismatch
   'Printer:': 'Printer:'
@@ -6596,6 +6597,7 @@ translations:
   '{:.1f} Hz left out: far from the other plucks': '{:.1f} Hz left out: far from the other plucks'
   '{:.1f} to {:.1f} mm': '{:.1f} to {:.1f} mm'
   '{:.2f} mm range': '{:.2f} mm range'
+  '{} (out of range)': '{} (out of range)'
   '{} ({})': '{} ({})'
   '{} Extruders': '{} Extruders'
   '{} Hardware Issues': '{} Hardware Issues'

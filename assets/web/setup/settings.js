@@ -169,8 +169,14 @@
     nb.onchange = function () {
       var n = +nb.value;
       if (nb.value === "" || !isFinite(n)) { nb.value = current(def.key); return; }
-      n = Math.max(def.min, Math.min(def.max, +n.toFixed(decimals)));
-      setEdit(def.key, n);
+      // Refused, never clamped: a value past the keypad's bounds is a typo, not its bound.
+      if (n < def.min || n > def.max) {
+        if (rows[def.key]) rows[def.key].el.classList.add("bad");
+        msg((def.label || def.key) + ": " + nb.value + " is outside " + def.min + " to " + def.max + ". Not changed.", "err");
+        nb.value = current(def.key);
+        return;
+      }
+      setEdit(def.key, +n.toFixed(decimals));
     };
     ctl.appendChild(nb); ctl.appendChild(unit);
     return function (v) {

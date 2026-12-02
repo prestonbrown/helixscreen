@@ -3850,6 +3850,7 @@
   <translation tag="Printer not ready" ja="プリンターの準備ができていません"/>
   <translation tag="Printer power" ja="プリンターの消費電力"/>
   <translation tag="Printer ready" ja="プリンター準備完了"/>
+  <translation tag="Printer reconnected before the save finished" ja="保存が終わる前にプリンターが再接続しました"/>
   <translation tag="Printer status unknown" ja="プリンターの状態が不明です"/>
   <translation tag="Printer type mismatch" ja="プリンタータイプの不一致"/>
   <translation tag="Printer:" ja="プリンター:"/>
@@ -6402,6 +6403,7 @@
   <translation tag="{:.1f} Hz left out: far from the other plucks" ja="{:.1f} Hz を除外: 他の測定から離れています"/>
   <translation tag="{:.1f} to {:.1f} mm" ja="{:.1f} ～ {:.1f} mm"/>
   <translation tag="{:.2f} mm range" ja="範囲 {:.2f} mm"/>
+  <translation tag="{} (out of range)" ja="{}（範囲外）"/>
   <translation tag="{} ({})" ja="{}（{}）"/>
   <translation tag="{} Extruders" ja="{} エクストルーダー"/>
   <translation tag="{} Hardware Issues" ja="ハードウェアの問題 {} 件"/>

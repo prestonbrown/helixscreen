@@ -34,6 +34,9 @@ class ZOffsetEndpoint {
         /// 0 no storage, 1 the helper macros need an update, 2 ready
         /// (material_zoffset::Status).
         std::function<int()> status;
+        /// The printer's table has been read since it (re)connected: before that an
+        /// empty table means "not read yet".
+        std::function<bool()> table_loaded;
         /// Firmware that supervises HelixScreen provides the macros itself.
         std::function<bool()> firmware_supervised;
         /// The later setup steps still to do, as the page shows them
@@ -53,7 +56,7 @@ class ZOffsetEndpoint {
         std::function<bool()> pa_enabled;
         std::function<void(bool)> set_pa_enabled;
         std::function<std::string()> printer_id;
-        double max_mm = 5.0;
+        double max_mm = 1.0;
         int decimals = 3;
     };
 
@@ -84,6 +87,7 @@ class ZOffsetEndpoint {
     struct Revert {
         std::string printer;
         std::map<std::string, std::optional<int>> microns; ///< nullopt: it had no entry
+        std::map<std::string, int> wrote;                  ///< What the POST stored, in microns
         std::optional<bool> enabled;
         std::optional<bool> pa_enabled;
     };

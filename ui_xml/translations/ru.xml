@@ -3907,6 +3907,7 @@
   <translation tag="Printer not ready" ru="Принтер не готов"/>
   <translation tag="Printer power" ru="Мощность принтера"/>
   <translation tag="Printer ready" ru="Принтер готов"/>
+  <translation tag="Printer reconnected before the save finished" ru="Принтер переподключился до завершения сохранения"/>
   <translation tag="Printer status unknown" ru="Состояние принтера неизвестно"/>
   <translation tag="Printer type mismatch" ru="Несоответствие типа принтера"/>
   <translation tag="Printer:" ru="Принтер:"/>
@@ -6471,6 +6472,7 @@
   <translation tag="{:.1f} Hz left out: far from the other plucks" ru="{:.1f} Гц отброшено: далеко от остальных щипков"/>
   <translation tag="{:.1f} to {:.1f} mm" ru="от {:.1f} до {:.1f} mm"/>
   <translation tag="{:.2f} mm range" ru="разброс {:.2f} мм"/>
+  <translation tag="{} (out of range)" ru="{} (вне диапазона)"/>
   <translation tag="{} ({})" ru="{} ({})"/>
   <translation tag="{} Extruders" ru="Экструдеров: {}"/>
   <translation tag="{} Hardware Issues" ru="Проблем с оборудованием: {}"/>

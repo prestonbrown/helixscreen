@@ -145,6 +145,12 @@ behind a confirmation that restarts Klipper.
   `zoffset_row_note` (`include/ui_settings_material_z_offset.h`) are what the screen's
   keypad and rows run and what the browser runs. The switches call the state's own
   `set_enabled` / `set_pa_enabled`, as their callbacks do.
+- **The bound and stored values outside it (migration).** The bound was 5 mm either way
+  before; it is 1 mm now, for the material offset only (the machine-wide Z offset keeps
+  its own bounds; nothing else read the old constant). A value stored outside it is never
+  rewritten or clamped: the start macro keeps applying it, the screen marks it
+  "(out of range)" (`zoffset_value_text`) and the page shows it flagged (`out_of_range`),
+  so the user enters it again; a new save must be inside the bound.
 - **Answered when the queue finishes.** `POST setup/api/zoffset` checks every value, then
   queues the saves and answers 202 `{"pending":n}`; the page polls `GET` until `pending` is 0
   and shows each save's own message from `results`. A POST while a browser save is still
@@ -162,8 +168,8 @@ behind a confirmation that restarts Klipper.
 | Who may call it, and how is that authenticated? | `setup_api`: a paired browser, and with a lock PIN set, a live unlock (PinGate before every route); the POSTs pass the cross-site rules. This writes the printer's own state (save_variables, or its config file), so it is never reachable unpaired, in either mode. |
 | Origin and DNS rebinding? | Unchanged: the phase 1 rules. |
 | Size and depth limits? | 32 KB body; `offsets` at most the page's eight materials, each named exactly as the page lists it; booleans for the switches. |
-| Validation before anything is stored? | Each value a JSON number within the keypad's -5 to 5 mm, checked as a double, then kept to its three decimals, before any save is queued; all or nothing. Refused (409 `not_ready`) unless the printer can store offsets, as the screen shows no rows then. Pressure advance only where the screen shows its switch. Not refused during a print, because the screen's per-material save is not: it moves nothing and restarts nothing. |
-| Exact revert? | One deep, for the printer it was made on (409 `printer_changed` after a switch; a printer switch also forgets saves in flight). Each offset is written back through the same save; a material that had no entry is listed in `skipped`, since the screen can set an entry but not remove one. The switches go back to what they were. |
+| Validation before anything is stored? | Each value a JSON number within -1 to 1 mm (`kMaterialZOffsetMaxMm`, the screen keypad's bound too; Preston, 2026-12-01), read without throwing and checked as a double, then kept to its three decimals, before any save is queued; all or nothing. Never clamped, in the page or the server: a typo of -15 for -0.15 is refused, not turned into -1. Refused (409 `not_ready`) unless the printer can store offsets, as the screen shows no rows then, and until its table has been read since it connected. Pressure advance only where the screen shows its switch. Not refused during a print, because the screen's per-material save is not: it moves nothing and restarts nothing. |
+| Exact revert? | One deep, for the printer it was made on (409 `printer_changed` after a switch; a printer switch also forgets saves in flight). Each offset is written back through the same save, only while the printer still holds what the browser wrote (else listed in `changed_on_device`: the screen saved since, or had a save queued first); a material that had no entry is listed in `skipped`, since the screen can set an entry but not remove one. An empty POST keeps the pending revert. A reconnect answers every save it drops (`reset_printer_scope`), so `pending` always reaches 0. The switches go back to what they were. |
 
 ## Slice 3: theme editor
 

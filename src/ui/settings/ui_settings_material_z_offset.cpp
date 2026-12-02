@@ -21,6 +21,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 
 namespace helix::settings {
 
@@ -65,9 +66,28 @@ std::string zoffset_row_note(const std::string& row_material) {
     return material.empty() ? lv_tr("Used when a material has no entry") : "";
 }
 
+int zoffset_microns(double mm) {
+    return static_cast<int>(std::lround(mm * 1000.0));
+}
+
+bool zoffset_in_range(int microns) {
+    return std::abs(microns) <= zoffset_microns(kMaterialZOffsetMaxMm);
+}
+
+std::string zoffset_value_text(std::optional<int> microns) {
+    if (!microns) {
+        return lv_tr("Not set");
+    }
+    const std::string value = fmt::format("{:+.3f} mm", *microns / 1000.0);
+    // Applied as stored, but the keypad would not take it now: said, so it is entered again.
+    return zoffset_in_range(*microns)
+               ? value
+               : fmt::format(fmt::runtime(lv_tr("{} (out of range)")), value);
+}
+
 void save_zoffset_mm(const std::string& row_material, double mm,
                      std::function<void(bool ok, const std::string& message)> done) {
-    const int microns = static_cast<int>(std::lround(mm * 1000.0));
+    const int microns = zoffset_microns(mm);
     material_zoffset::MaterialZOffsetState::instance().save_offset(
         stored_material(row_material), microns,
         [done = std::move(done)](bool ok, const std::string& message) {
@@ -184,11 +204,8 @@ void MaterialZOffsetOverlay::refresh_values() {
     for (size_t i = 0; i < kMaterials.size(); ++i) {
         const std::string material = stored_material(kMaterials[i]);
         const auto key = material_zoffset::material_key(hw, material);
-        if (const auto stored = zoffset_stored_microns(kMaterials[i])) {
-            std::snprintf(value_bufs_[i], sizeof(value_bufs_[i]), "%+.3f mm", *stored / 1000.0);
-        } else {
-            std::snprintf(value_bufs_[i], sizeof(value_bufs_[i]), "%s", lv_tr("Not set"));
-        }
+        std::snprintf(value_bufs_[i], sizeof(value_bufs_[i]), "%s",
+                      zoffset_value_text(zoffset_stored_microns(kMaterials[i])).c_str());
         lv_subject_set_string(&value_subjects_[i], value_bufs_[i]);
 
         std::snprintf(temp_bufs_[i], sizeof(temp_bufs_[i]), "%s",
@@ -206,8 +223,8 @@ void MaterialZOffsetOverlay::edit_offset(const std::string& row_material) {
                                                          state.table(), material);
     ui_keypad_config_t config{};
     config.initial_value = static_cast<float>(stored.value_or(0)) / 1000.0f;
-    config.min_value = static_cast<float>(-kZOffsetMaxMm);
-    config.max_value = static_cast<float>(kZOffsetMaxMm);
+    config.min_value = static_cast<float>(-kMaterialZOffsetMaxMm);
+    config.max_value = static_cast<float>(kMaterialZOffsetMaxMm);
     config.allow_decimal = true;
     config.allow_negative = true;
     config.max_fraction_digits = kZOffsetDecimals;

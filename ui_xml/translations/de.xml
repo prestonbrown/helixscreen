@@ -3850,6 +3850,7 @@
   <translation tag="Printer not ready" de="Drucker nicht bereit"/>
   <translation tag="Printer power" de="Druckerleistung"/>
   <translation tag="Printer ready" de="Drucker bereit"/>
+  <translation tag="Printer reconnected before the save finished" de="Drucker hat sich neu verbunden, bevor das Speichern fertig war"/>
   <translation tag="Printer status unknown" de="Druckerstatus unbekannt"/>
   <translation tag="Printer type mismatch" de="Druckertypabweichung"/>
   <translation tag="Printer:" de="Drucker:"/>
@@ -6402,6 +6403,7 @@
   <translation tag="{:.1f} Hz left out: far from the other plucks" de="{:.1f} Hz verworfen: weit von den anderen Zupfern"/>
   <translation tag="{:.1f} to {:.1f} mm" de="{:.1f} bis {:.1f} mm"/>
   <translation tag="{:.2f} mm range" de="{:.2f} mm Spanne"/>
+  <translation tag="{} (out of range)" de="{} (außerhalb des Bereichs)"/>
   <translation tag="{} ({})" de="{} ({})"/>
   <translation tag="{} Extruders" de="{} Extruder"/>
   <translation tag="{} Hardware Issues" de="{} Hardware-Probleme"/>

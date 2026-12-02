@@ -3990,6 +3990,7 @@ translations:
   Printer not ready: プリンターの準備ができていません
   Printer power: "プリンターの消費電力"
   Printer ready: プリンター準備完了
+  Printer reconnected before the save finished: '保存が終わる前にプリンターが再接続しました'
   Printer status unknown: 'プリンターの状態が不明です'
   Printer type mismatch: プリンタータイプの不一致
   'Printer:': 'プリンター:'
@@ -6635,6 +6636,7 @@ translations:
   '{:.1f} Hz left out: far from the other plucks': '{:.1f} Hz を除外: 他の測定から離れています'
   '{:.1f} to {:.1f} mm': "{:.1f} ～ {:.1f} mm"
   '{:.2f} mm range': '範囲 {:.2f} mm'
+  '{} (out of range)': '{}（範囲外）'
   '{} ({})': '{}（{}）'
   '{} Extruders': '{} エクストルーダー'
   '{} Hardware Issues': 'ハードウェアの問題 {} 件'

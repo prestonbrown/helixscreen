@@ -225,10 +225,11 @@ SetupReply DevicesEndpoint::apply(const std::string& body) {
                              [&object](const Fan& x) { return x.object == object; })) {
                 return bad("not a fan this printer has", object);
             }
-            if (!item.value().is_string()) {
+            const auto read = json_util::read_scalar<std::string>(item.value());
+            if (!read) {
                 return bad("a fan name needs to be text", object);
             }
-            const std::string name = item.value().get<std::string>();
+            const std::string& name = *read;
             if (!name.empty() && !is_display_name(name, kMaxFanNameChars)) {
                 return bad("a fan name needs 1 to " + std::to_string(kMaxFanNameChars) +
                                " characters, none of them control or direction characters",
@@ -262,13 +263,14 @@ SetupReply DevicesEndpoint::apply(const std::string& body) {
                 if (!found) {
                     return bad("not a sensor this page lists", item.key());
                 }
-                if (!item.value().is_number_integer() || found->view.role_count == 0 ||
-                    item.value().get<long long>() < 0 ||
-                    item.value().get<long long>() >=
-                        static_cast<long long>(found->view.role_count)) {
+                const auto option = item.value().is_number_integer()
+                                        ? json_util::read_scalar<long long>(item.value())
+                                        : std::nullopt;
+                if (!option || found->view.role_count == 0 || *option < 0 ||
+                    *option >= static_cast<long long>(found->view.role_count)) {
                     return bad("not a role this row offers", item.key());
                 }
-                roles.push_back({*found, item.key(), item.value().get<int>()});
+                roles.push_back({*found, item.key(), static_cast<int>(*option)});
                 ++count;
             }
         }
@@ -281,11 +283,12 @@ SetupReply DevicesEndpoint::apply(const std::string& body) {
                 if (!found) {
                     return bad("not a sensor this page lists", item.key());
                 }
-                if (found->view.toggle == sensors::RowToggle::None || !item.value().is_boolean()) {
+                const auto on = json_util::read_scalar<bool>(item.value());
+                if (found->view.toggle == sensors::RowToggle::None || !on) {
                     return bad("this row has no such switch, or the value is not true or false",
                                item.key());
                 }
-                toggles.push_back({{*found, item.key()}, item.value().get<bool>()});
+                toggles.push_back({{*found, item.key()}, *on});
                 ++count;
             }
         }
@@ -296,10 +299,11 @@ SetupReply DevicesEndpoint::apply(const std::string& body) {
             if (v == s->end()) {
                 continue;
             }
-            if (!v->is_boolean()) {
+            const auto on = json_util::read_scalar<bool>(nlohmann::json(*v));
+            if (!on) {
                 return bad(std::string(key) + " needs true or false", key);
             }
-            *out = v->get<bool>();
+            *out = *on;
             ++count;
         }
     }
