@@ -3,9 +3,9 @@
 
 /**
  * @file test_ams_lane_pull_out_modal.cpp
- * @brief An unload on a unit whose feeder keeps the strand offers "Remove filament":
- *        a prompt to press the lane's lever and pull the strand out, done once the
- *        lane reads empty.
+ * @brief An unload on a unit whose feeder keeps the strand offers "Remove filament"
+ *        once it has finished: a prompt to press the lane's lever and pull the strand
+ *        out, done once the lane reads empty.
  */
 
 #include "ui_ams_detail.h"
@@ -27,7 +27,6 @@
 
 using namespace helix;
 using helix::ui::AmsLanePullOutModal;
-using Stage = AmsLanePullOutModal::Stage;
 
 namespace {
 
@@ -39,6 +38,7 @@ class GripMock : public AmsBackendMock {
     bool grips = true;
     SlotStatus status = SlotStatus::AVAILABLE;
     int working_slot = -1;
+    AmsAction action = AmsAction::IDLE;
     int ejects = 0;
     [[nodiscard]] AmsSystemInfo get_system_info() const override {
         AmsSystemInfo info = AmsBackendMock::get_system_info();
@@ -46,6 +46,7 @@ class GripMock : public AmsBackendMock {
             unit.unload_leaves_strand_gripped = grips;
         }
         info.operation_working_slot = working_slot;
+        info.action = action;
         return info;
     }
     [[nodiscard]] SlotInfo get_slot_info(int slot_index) const override {
@@ -82,26 +83,37 @@ bool shown(lv_obj_t* root, const char* name) {
 
 } // namespace
 
-TEST_CASE("Lane pull-out: the stage follows the unit and the lane", "[ams][pull_out]") {
+TEST_CASE("Lane pull-out: an unload's progress decides the offer", "[ams][pull_out]") {
+    using Progress = AmsLanePullOutModal::UnloadProgress;
     AmsSystemInfo info;
     SlotInfo slot;
     slot.status = SlotStatus::AVAILABLE;
-    CHECK(AmsLanePullOutModal::stage_for(info, slot, 2) == Stage::Pull);
-    // The unit still winding this lane back: wait.
+    // The unit working this lane: running, whatever came before.
     info.operation_working_slot = 2;
-    CHECK(AmsLanePullOutModal::stage_for(info, slot, 2) == Stage::Unloading);
-    // Another lane's work is not this lane's.
-    CHECK(AmsLanePullOutModal::stage_for(info, slot, 1) == Stage::Pull);
-    // A lane that reads empty is done, whatever else is running.
-    slot.status = SlotStatus::EMPTY;
-    CHECK(AmsLanePullOutModal::stage_for(info, slot, 2) == Stage::Empty);
-    // A lane whose presence cannot be read is not called empty.
-    slot.status = SlotStatus::UNKNOWN;
+    CHECK(AmsLanePullOutModal::unload_progress(info, slot, 2, false) == Progress::Running);
+    // Another lane's unload ahead of it in the queue: this one has not started.
+    info.operation_working_slot = 1;
+    CHECK(AmsLanePullOutModal::unload_progress(info, slot, 2, false) == Progress::NotStarted);
+    // The lane handed back but the system still busy finishing: still running.
     info.operation_working_slot = -1;
-    CHECK(AmsLanePullOutModal::stage_for(info, slot, 2) == Stage::Pull);
+    info.action = AmsAction::UNLOADING;
+    CHECK(AmsLanePullOutModal::unload_progress(info, slot, 2, true) == Progress::Running);
+    info.action = AmsAction::IDLE;
+    // Done, the strand still in the slot: offer it.
+    CHECK(AmsLanePullOutModal::unload_progress(info, slot, 2, false) == Progress::NotStarted);
+    CHECK(AmsLanePullOutModal::unload_progress(info, slot, 2, true) == Progress::Finished);
+    // A lane whose presence cannot be read still has a strand to offer.
+    slot.status = SlotStatus::UNKNOWN;
+    CHECK(AmsLanePullOutModal::unload_progress(info, slot, 2, true) == Progress::Finished);
+    // Already empty, failed, or faulted: nothing to offer.
+    slot.status = SlotStatus::EMPTY;
+    CHECK(AmsLanePullOutModal::unload_progress(info, slot, 2, true) == Progress::Dropped);
+    slot.status = SlotStatus::AVAILABLE;
+    info.action = AmsAction::ERROR;
+    CHECK(AmsLanePullOutModal::unload_progress(info, slot, 2, true) == Progress::Dropped);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "Lane pull-out: an eject offers it only where the unit grips",
+TEST_CASE_METHOD(LVGLUITestFixture, "Lane pull-out: the offer waits for the unload to finish",
                  "[ams][pull_out][dispatch]") {
     AmsState::instance().init_subjects(true);
     test::RegisteredBackend<GripMock> mock(4);
@@ -109,31 +121,80 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Lane pull-out: an eject offers it only wher
     std::vector<std::string> toasts;
     ui::set_test_toast_hook(
         [&toasts](ToastSeverity, const std::string& msg, uint32_t) { toasts.push_back(msg); });
-
-    SECTION("a unit that keeps the strand: the toast's action opens the prompt") {
-        std::vector<int> loaded_back;
+    std::vector<int> loaded_back;
+    const auto eject = [&] {
         REQUIRE(
             ui::ams_dispatch_backend_action(ui::AmsContextMenu::MenuAction::EJECT, 1, nullptr,
                                             [&loaded_back](int s) { loaded_back.push_back(s); }));
+    };
+
+    SECTION("nothing while it runs, then once when it ends with the strand in the slot") {
+        mock->working_slot = 1;
+        eject();
         CHECK(mock->ejects == 1);
+        land_backend_update();
+        CHECK(toasts.empty());
+        // The lane handed back while the firmware still reports the operation.
+        mock->working_slot = -1;
+        mock->action = AmsAction::UNLOADING;
+        land_backend_update();
+        CHECK(toasts.empty());
+        mock->action = AmsAction::IDLE;
+        land_backend_update();
         REQUIRE(toasts.size() == 1);
+        // Later syncs do not repeat it.
+        land_backend_update();
+        CHECK(toasts.size() == 1);
+        // Its action opens the prompt, whose Load It Back loads the lane unloaded.
         REQUIRE(ui::fire_last_toast_action());
         ui::UpdateQueue::instance().drain();
         lv_obj_t* dialog = Modal::get_top();
         REQUIRE(dialog != nullptr);
-        CHECK(lv_obj_find_by_name(dialog, "pill_filament") != nullptr);
-        // Load It Back reaches the lane menu's Load for the lane that was unloaded.
+        REQUIRE(lv_obj_find_by_name(dialog, "btn_secondary") != nullptr);
         lv_obj_send_event(lv_obj_find_by_name(dialog, "btn_secondary"), LV_EVENT_CLICKED, nullptr);
         ui::UpdateQueue::instance().drain();
         CHECK(loaded_back == std::vector<int>{1});
     }
 
+    SECTION("queued behind another lane: nothing until this lane has run") {
+        mock->working_slot = 0;
+        eject();
+        mock->working_slot = -1;
+        land_backend_update();
+        CHECK(toasts.empty());
+        mock->working_slot = 1;
+        land_backend_update();
+        mock->working_slot = -1;
+        land_backend_update();
+        CHECK(toasts.size() == 1);
+    }
+
+    SECTION("a failed unload offers nothing") {
+        mock->working_slot = 1;
+        eject();
+        mock->working_slot = -1;
+        mock->action = AmsAction::ERROR;
+        land_backend_update();
+        CHECK(toasts.empty());
+    }
+
+    SECTION("a slot that already reads empty offers nothing") {
+        mock->working_slot = 1;
+        eject();
+        mock->working_slot = -1;
+        mock->status = SlotStatus::EMPTY;
+        land_backend_update();
+        CHECK(toasts.empty());
+    }
+
     SECTION("a unit whose unload lets the strand go offers nothing") {
         mock->grips = false;
-        REQUIRE(ui::ams_dispatch_backend_action(ui::AmsContextMenu::MenuAction::EJECT, 1, nullptr));
+        mock->working_slot = 1;
+        eject();
+        mock->working_slot = -1;
+        land_backend_update();
         CHECK(mock->ejects == 1);
         CHECK(toasts.empty());
-        CHECK_FALSE(ui::fire_last_toast_action());
     }
 
     ui::set_test_toast_hook(nullptr);
@@ -147,7 +208,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Lane pull-out prompt follows the lane while
                  "[ams][pull_out][modals]") {
     AmsState::instance().init_subjects(true);
     test::RegisteredBackend<GripMock> mock(4);
-    mock->working_slot = 1;
     land_backend_update();
 
     std::vector<int> loaded_back;
@@ -157,16 +217,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Lane pull-out prompt follows the lane while
     lv_obj_t* dialog = modal.dialog();
     REQUIRE(dialog != nullptr);
 
-    // The unit is still winding the lane back: nothing to pull or load yet.
-    CHECK(shown(dialog, "pill_unloading"));
-    CHECK(disabled(dialog, "btn_primary"));
-    CHECK(disabled(dialog, "btn_secondary"));
-
-    // Back in staging: the strand waits to be pulled, and can be loaded again.
-    mock->working_slot = -1;
-    land_backend_update();
+    // The strand waits to be pulled, and can be loaded again.
     CHECK(shown(dialog, "pill_filament"));
-    CHECK_FALSE(shown(dialog, "pill_unloading"));
     CHECK(disabled(dialog, "btn_primary"));
     CHECK_FALSE(disabled(dialog, "btn_secondary"));
 

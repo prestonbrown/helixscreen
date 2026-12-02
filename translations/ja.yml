@@ -2805,7 +2805,6 @@ translations:
   : '送り中にレーン {1} のセンサーがフィラメントを見失いました: スプールが空、フィラメントが切れた、またはセンサーの先まで入っていません。'
   'Lane: empty': 'レーン: 空'
   'Lane: filament': 'レーン: フィラメントあり'
-  'Lane: unloading': 'レーン: 排出中'
   Lanes: レーン
   Language: 言語
   Language & Time: 言語と時刻
@@ -6220,8 +6219,6 @@ translations:
   Wait for the running INDX operation to finish: 実行中のINDX操作が終わるまでお待ちください
   Wait until the print finishes: 印刷が完了するまでお待ちください
   Waiting for Moonraker...: Moonraker を待機中...
-  Wait while {} unloads {}.: '{}が{}を排出するまでお待ちください。'
-  Wait while {} unloads.: '{}の排出が終わるまでお待ちください。'
   Waiting for %s to finish. One heater at a time.: '%s の完了を待っています。ヒーターは一度に1つだけです。'
   Waiting for another box to finish.: 別のボックスの完了を待っています。
   Waiting for bed temperature...: ベッド温度を待機中...

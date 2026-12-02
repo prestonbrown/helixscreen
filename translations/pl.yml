@@ -2886,7 +2886,6 @@ translations:
   : 'Czujnik toru {1} zgubił filament podczas podawania: szpula jest pusta, filament pękł albo nie przeszedł za czujnik.'
   'Lane: empty': 'Tor: pusty'
   'Lane: filament': 'Tor: filament'
-  'Lane: unloading': 'Tor: rozładowywanie'
   Lanes: Tory
   Language: Język
   Language & Time: Język i czas
@@ -6412,8 +6411,6 @@ translations:
   Wait for the running INDX operation to finish: Poczekaj na zakończenie trwającej operacji INDX
   Wait until the print finishes: Poczekaj na zakończenie druku
   Waiting for Moonraker...: Oczekiwanie na Moonrakera...
-  Wait while {} unloads {}.: 'Poczekaj, aż {} rozładuje {}.'
-  Wait while {} unloads.: 'Poczekaj na rozładowanie {}.'
   Waiting for %s to finish. One heater at a time.: Oczekiwanie na zakończenie %s. Jedna grzałka naraz.
   Waiting for another box to finish.: Oczekiwanie na zakończenie innego Boxa.
   Waiting for bed temperature...: Oczekiwanie na temperaturę stołu...

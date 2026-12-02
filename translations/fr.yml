@@ -2817,7 +2817,6 @@ translations:
   : "Le capteur de la voie {1} a perdu le filament pendant l'alimentation : la bobine est vide, le filament s'est cassé, ou il n'a jamais dépassé le capteur."
   'Lane: empty': 'Voie : vide'
   'Lane: filament': 'Voie : filament'
-  'Lane: unloading': 'Voie : déchargement'
   Lanes: Voies
   Language: Langue
   Language & Time: Langue et heure
@@ -6232,8 +6231,6 @@ translations:
   Wait for the running INDX operation to finish: Attendez la fin de l'opération INDX en cours
   Wait until the print finishes: Attendez la fin de l'impression
   Waiting for Moonraker...: En attente de Moonraker...
-  Wait while {} unloads {}.: 'Patientez pendant que {} décharge {}.'
-  Wait while {} unloads.: 'Patientez pendant le déchargement de {}.'
   Waiting for %s to finish. One heater at a time.: En attente de la fin de %s. Un seul chauffage à la fois.
   Waiting for another box to finish.: En attente de la fin d'une autre boîte.
   Waiting for bed temperature...: Attente de la température du plateau...

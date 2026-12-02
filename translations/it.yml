@@ -2805,7 +2805,6 @@ translations:
   : "Il sensore della corsia {1} ha perso il filamento durante l'alimentazione: la bobina è vuota, il filamento si è rotto oppure non è mai entrato oltre il sensore."
   'Lane: empty': 'Corsia: vuota'
   'Lane: filament': 'Corsia: filamento'
-  'Lane: unloading': 'Corsia: in scarico'
   Lanes: Corsie
   Language: Lingua
   Language & Time: Lingua e ora
@@ -6220,8 +6219,6 @@ translations:
   Wait for the running INDX operation to finish: Attendi la fine dell'operazione INDX in corso
   Wait until the print finishes: Attendi che la stampa finisca
   Waiting for Moonraker...: In attesa di Moonraker...
-  Wait while {} unloads {}.: 'Attendi mentre {} scarica {}.'
-  Wait while {} unloads.: 'Attendi mentre {} viene scaricata.'
   Waiting for %s to finish. One heater at a time.: In attesa che %s finisca. Un riscaldatore alla volta.
   Waiting for another box to finish.: In attesa che un'altra scatola finisca.
   Waiting for bed temperature...: In attesa della temperatura del piatto...

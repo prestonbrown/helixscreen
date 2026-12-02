@@ -2805,7 +2805,6 @@ translations:
   : 'O sensor da lane {1} perdeu o filamento durante a alimentação: o carretel está vazio, o filamento quebrou ou nunca passou do sensor.'
   'Lane: empty': 'Lane: vazia'
   'Lane: filament': 'Lane: filamento'
-  'Lane: unloading': 'Lane: descarregando'
   Lanes: Lanes
   Language: Idioma
   Language & Time: Idioma e hora
@@ -6220,8 +6219,6 @@ translations:
   Wait for the running INDX operation to finish: Aguarde a operação INDX em andamento terminar
   Wait until the print finishes: Aguarde até a impressão terminar
   Waiting for Moonraker...: Aguardando Moonraker...
-  Wait while {} unloads {}.: 'Aguarde enquanto {} descarrega {}.'
-  Wait while {} unloads.: 'Aguarde enquanto {} descarrega.'
   Waiting for %s to finish. One heater at a time.: Aguardando %s terminar. Um aquecedor por vez.
   Waiting for another box to finish.: Aguardando outra caixa terminar.
   Waiting for bed temperature...: Aguardando a temperatura da mesa...

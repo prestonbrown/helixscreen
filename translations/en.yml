@@ -2790,7 +2790,6 @@ translations:
   : "Lane {1}'s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor."
   'Lane: empty': 'Lane: empty'
   'Lane: filament': 'Lane: filament'
-  'Lane: unloading': 'Lane: unloading'
   Lanes: Lanes
   Language: Language
   Language & Time: Language & Time
@@ -6186,8 +6185,6 @@ translations:
   Wait for the running INDX operation to finish: Wait for the running INDX operation to finish
   Wait until the print finishes: Wait until the print finishes
   Waiting for Moonraker...: Waiting for Moonraker...
-  Wait while {} unloads {}.: Wait while {} unloads {}.
-  Wait while {} unloads.: Wait while {} unloads.
   'Waiting for %s to finish. One heater at a time.': 'Waiting for %s to finish. One heater at a time.'
   Waiting for another box to finish.: Waiting for another box to finish.
   Waiting for bed temperature...: Waiting for bed temperature...

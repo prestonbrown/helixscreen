@@ -23,10 +23,9 @@ namespace helix::ui {
  *        (AmsUnit::unload_leaves_strand_gripped): press the lane's lever and pull
  *        the filament out.
  *
- * Offered by offer_after_unload() as a toast action. The prompt follows the
- * backend live: it waits while the unit still works the lane, Done is enabled
- * once the lane reads empty, and Load It Back (the lane menu's Load) is offered
- * while the strand is there to load.
+ * Offered by offer_after_unload() as a toast action once the unload has finished.
+ * The prompt follows the backend live: Done is enabled once the lane reads empty,
+ * and Load It Back (the lane menu's Load) is offered while the strand is there.
  *
  * Subjects are static, as for every modal: the XML engine has one name scope.
  */
@@ -34,8 +33,16 @@ class AmsLanePullOutModal : public Modal {
   public:
     using LoadBack = std::function<void(int slot)>;
 
-    /// ams_pull_out_state: what the lane is doing while the prompt is open.
-    enum class Stage { Unloading = 0, Pull = 1, Empty = 2 };
+    /// ams_pull_out_state: a strand waiting to be pulled, or a lane that reads empty.
+    enum class Stage { Pull = 0, Empty = 1 };
+
+    /// Where an accepted unload stands, as offer_after_unload() watches it.
+    enum class UnloadProgress {
+        NotStarted, ///< the unit has not reached this lane yet (another lane's unload runs)
+        Running,    ///< the unit is working this lane
+        Finished,   ///< done, the strand still in the slot: offer the hand step
+        Dropped,    ///< failed, or the slot already reads empty: offer nothing
+    };
 
     AmsLanePullOutModal(int slot, LoadBack load_back);
     ~AmsLanePullOutModal() override = default;
@@ -50,19 +57,30 @@ class AmsLanePullOutModal : public Modal {
     /// Whether an unload of @p slot leaves its strand for the user to pull out.
     [[nodiscard]] static bool needs_hand_pull_out(const AmsSystemInfo& info, int slot);
 
-    /// After @p slot's unload was accepted: when its unit keeps the strand, a toast
-    /// offers "Remove filament", which opens the prompt. @p load_back runs the lane
-    /// menu's Load for the slot. Returns whether it offered.
+    /// How @p slot's unload stands, from the backend's snapshot. @p seen_running says
+    /// whether an earlier snapshot already showed the unit working the lane: until it
+    /// has, a lane the unit is not working has not started, rather than finished. The
+    /// unit working a lane is AmsSystemInfo::operation_working_slot, which the backend
+    /// publishes for its lane ops, and a busy system after that is still finishing; a
+    /// failure is an AmsAction::ERROR or a fault on the slot.
+    [[nodiscard]] static UnloadProgress unload_progress(const AmsSystemInfo& info,
+                                                        const SlotInfo& slot, int slot_index,
+                                                        bool seen_running);
+
+    /// After @p slot's unload was accepted on a unit that keeps the strand: watch the
+    /// backend, and once the unload finishes with the strand still in the slot, toast
+    /// "Remove filament", which opens the prompt. Nothing shows while it runs, after a
+    /// failure, or for a slot that already reads empty. A newer call replaces an
+    /// unfinished watch. @p load_back runs the lane menu's Load for the slot. Returns
+    /// whether it is watching.
     static bool offer_after_unload(const AmsBackend& backend, int slot, LoadBack load_back);
 
     /// Create the prompt for @p slot and show it, stack-owned.
     static void show_for(int slot, LoadBack load_back);
 
-    /// The prompt's stage for @p slot: the unit still working it, a strand to pull,
-    /// or a lane that reads empty. A lane whose presence the backend cannot tell
+    /// The prompt's stage for @p slot. A lane whose presence the backend cannot tell
     /// is not empty.
-    [[nodiscard]] static Stage stage_for(const AmsSystemInfo& info, const SlotInfo& slot,
-                                         int slot_index);
+    [[nodiscard]] static Stage stage_for(const SlotInfo& slot);
 
     /// Write the subjects for @p slot from @p backend (nullptr: no backend).
     static void populate(const AmsBackend* backend, int slot);
@@ -85,8 +103,6 @@ class AmsLanePullOutModal : public Modal {
     ObserverGuard revision_observer_;
     ObserverGuard backend_observer_;
 
-    static helix::Subject wait_subject_;
-    static char wait_buf_[160];
     static helix::Subject prompt_subject_;
     static char prompt_buf_[192];
     static helix::Subject done_subject_;

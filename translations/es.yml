@@ -2805,7 +2805,6 @@ translations:
   : 'El sensor del carril {1} perdió el filamento al alimentar: la bobina está vacía, el filamento se rompió o nunca pasó del sensor.'
   'Lane: empty': 'Carril: vacío'
   'Lane: filament': 'Carril: filamento'
-  'Lane: unloading': 'Carril: descargando'
   Lanes: Carriles
   Language: Idioma
   Language & Time: Idioma y hora
@@ -6220,8 +6219,6 @@ translations:
   Wait for the running INDX operation to finish: Espere a que termine la operación INDX en curso
   Wait until the print finishes: Espere a que termine la impresión
   Waiting for Moonraker...: Esperando a Moonraker...
-  Wait while {} unloads {}.: 'Espere mientras {} descarga {}.'
-  Wait while {} unloads.: 'Espere mientras {} se descarga.'
   Waiting for %s to finish. One heater at a time.: Esperando a que %s termine. Solo un calentador a la vez.
   Waiting for another box to finish.: Esperando a que otra caja termine.
   Waiting for bed temperature...: Esperando la temperatura de la cama...

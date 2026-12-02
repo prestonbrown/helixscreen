@@ -2805,7 +2805,6 @@ translations:
   : 耗材通道 {1} 的传感器在送料时失去了耗材：料盘已空、耗材断裂，或耗材从未越过传感器。
   'Lane: empty': '耗材通道：空'
   'Lane: filament': '耗材通道：有耗材'
-  'Lane: unloading': '耗材通道：卸载中'
   Lanes: 耗材通道
   Language: 语言
   Language & Time: 语言与时间
@@ -6220,8 +6219,6 @@ translations:
   Wait for the running INDX operation to finish: 请等待正在进行的INDX操作完成
   Wait until the print finishes: 请等待打印完成
   Waiting for Moonraker...: 正在等待 Moonraker...
-  Wait while {} unloads {}.: '请等待{}卸载{}。'
-  Wait while {} unloads.: '请等待{}卸载完成。'
   Waiting for %s to finish. One heater at a time.: 正在等待 %s 完成。一次只能使用一个加热器。
   Waiting for another box to finish.: 正在等待另一个料盒完成。
   Waiting for bed temperature...: 正在等待热床温度...

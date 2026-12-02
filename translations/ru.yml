@@ -2869,7 +2869,6 @@ translations:
   : 'Датчик канала {1} потерял филамент при подаче: катушка пуста, филамент оборвался или не прошёл дальше датчика.'
   'Lane: empty': 'Канал: пусто'
   'Lane: filament': 'Канал: филамент'
-  'Lane: unloading': 'Канал: выгрузка'
   Lanes: Каналы
   Language: Язык
   Language & Time: Язык и время
@@ -6308,8 +6307,6 @@ translations:
   Wait for the running INDX operation to finish: Дождитесь завершения текущей операции INDX
   Wait until the print finishes: Дождитесь завершения печати
   Waiting for Moonraker...: Ожидание Moonraker...
-  Wait while {} unloads {}.: 'Подождите, пока {} выгрузит {}.'
-  Wait while {} unloads.: 'Подождите, пока {} выгружается.'
   Waiting for %s to finish. One heater at a time.: Ожидание завершения %s. Только один нагреватель одновременно.
   Waiting for another box to finish.: Ожидание завершения другой коробки.
   Waiting for bed temperature...: Ожидание температуры стола...

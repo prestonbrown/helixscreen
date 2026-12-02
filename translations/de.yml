@@ -2805,7 +2805,6 @@ translations:
   : 'Der Sensor von Spur {1} hat beim Zuführen das Filament verloren: Die Spule ist leer, das Filament ist gerissen oder es wurde nie am Sensor vorbei eingeführt.'
   'Lane: empty': 'Spur: leer'
   'Lane: filament': 'Spur: Filament'
-  'Lane: unloading': 'Spur: entlädt'
   Lanes: Spuren
   Language: Sprache
   Language & Time: Sprache & Zeit
@@ -6220,8 +6219,6 @@ translations:
   Wait for the running INDX operation to finish: Warten Sie, bis der laufende INDX-Vorgang abgeschlossen ist
   Wait until the print finishes: Warten Sie, bis der Druck abgeschlossen ist
   Waiting for Moonraker...: Warte auf Moonraker...
-  Wait while {} unloads {}.: 'Warte, während {} {} entlädt.'
-  Wait while {} unloads.: 'Warte, während {} entladen wird.'
   Waiting for %s to finish. One heater at a time.: Warte, bis %s fertig ist. Nur eine Heizung gleichzeitig.
   Waiting for another box to finish.: Warte, bis eine andere Box fertig ist.
   Waiting for bed temperature...: Warten auf Betttemperatur...
