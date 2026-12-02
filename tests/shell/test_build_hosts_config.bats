@@ -195,6 +195,7 @@ remote_build_history() { # <dir>
 
 # The build script remote-build.sh sent resets the remote clone to <sha>.
 resets_to() { # <sha>
+    [ -n "$1" ] || fail "resets_to needs the commit the remote resets to"
     local build
     build=$(grep -l "JOBS_ARG=" "$BATS_TEST_TMPDIR"/ssh-in-*)
     [ -n "$build" ] || fail "no build script captured: $(ls "$BATS_TEST_TMPDIR")"
@@ -229,8 +230,8 @@ resets_to() { # <sha>
     capture_ssh
     hosts REMOTE_HOST=ok.invalid
     local d="$BATS_TEST_TMPDIR/history" a b
-    remote_build_history "$d"
-    read -r a b <<<"$(git -C "$d/work" rev-parse HEAD~1 HEAD)"
+    read -r a b <<<"$(remote_build_history "$d" | tr '\n' ' ')"
+    [ -n "$a" ] && [ -n "$b" ] || fail "history gave: a=[$a] b=[$b]"
 
     git clone -q "$d/origin.git" "$d/full"
     git -C "$d/full" fetch -q origin refs/pull/1/head
