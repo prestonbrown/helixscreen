@@ -383,6 +383,22 @@ _settings_with_channel() {
     [ "$R2_CHANNEL" = "beta" ]
 }
 
+@test "match_channel_to_version: an alpha on the default channel resolves to dev" {
+    match_channel_to_version "v1.2.0-alpha.4"
+    [ "$R2_CHANNEL" = "dev" ]
+    [ "${_R2_CHANNEL_TO_SEED:-}" = "yes" ]
+}
+
+@test "match_channel_to_version: a channel the app persisted outranks an alpha" {
+    _settings_with_channel 1
+    resolve_update_channel
+
+    match_channel_to_version "v1.2.0-alpha.4"
+
+    [ "$R2_CHANNEL" = "beta" ]
+    [ -z "${_R2_CHANNEL_TO_SEED:-}" ]
+}
+
 @test "match_channel_to_version: a stable version on the default channel stays stable" {
     match_channel_to_version "v1.0.3"
     [ "$R2_CHANNEL" = "stable" ]

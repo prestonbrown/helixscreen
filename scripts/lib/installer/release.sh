@@ -460,10 +460,11 @@ resolve_update_channel() {
     log_info "Update channel: ${R2_CHANNEL} (read from ${settings})"
 }
 
-# The channel this run installs onto, when nothing else has decided it: a
-# prerelease version (any '-' suffix, the same test scripts/release-channel.sh
-# applies to tags) on a fresh install or one with no settings.json is a beta
-# install, and the channel written into moonraker.conf must follow it. A beta
+# The channel this run installs onto, when nothing else has decided it: on a
+# fresh install or one with no settings.json, an alpha (vX.Y.Z-alpha.N, which
+# only the dev channel publishes) is a dev install and any other prerelease
+# version (a '-' suffix) a beta install, and the channel written into
+# moonraker.conf must follow it. A beta
 # or dev R2_CHANNEL from the environment is the operator naming it outright.
 # _R2_CHANNEL_TO_SEED tells seed_update_channel to persist it for the app,
 # which never replaces a channel settings.json already names.
@@ -477,6 +478,11 @@ match_channel_to_version() {
     fi
     [ "${_R2_CHANNEL_FROM_SETTINGS:-}" = "yes" ] && return 0
     case "$1" in
+        *-alpha*)
+            R2_CHANNEL=dev
+            _R2_CHANNEL_TO_SEED=yes
+            log_info "Update channel: dev (${1} is an alpha)"
+            ;;
         *-*)
             R2_CHANNEL=beta
             _R2_CHANNEL_TO_SEED=yes
