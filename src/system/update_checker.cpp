@@ -772,6 +772,44 @@ bool parse_github_beta_release(const std::string& json_str, UpdateChecker::Relea
     return false;
 }
 
+std::string release_mirror_url(const std::string& download_url, const std::string& r2_base,
+                               const std::string& tag) {
+    if (r2_base.empty() || tag.size() < 2 || tag[0] != 'v' ||
+        !version::parse_version(tag.substr(1)))
+        return "";
+    for (const char c : tag) {
+        if (!std::isalnum(static_cast<unsigned char>(c)) && c != '.' && c != '-')
+            return "";
+    }
+    const std::string dir = r2_base + "/releases/" + tag + "/";
+    if (download_url.size() <= dir.size() || download_url.compare(0, dir.size(), dir) != 0)
+        return "";
+    const std::string file = download_url.substr(dir.size());
+    for (const char c : file) {
+        if (!std::isalnum(static_cast<unsigned char>(c)) && c != '.' && c != '-' && c != '_')
+            return "";
+    }
+    return "https://github.com/prestonbrown/helixscreen/releases/download/" + tag + "/" + file;
+}
+
+size_t download_first_available(const std::vector<std::string>& urls,
+                                const std::function<size_t(const std::string&)>& download,
+                                const std::function<bool()>& stop, std::string* used) {
+    for (const auto& url : urls) {
+        if (url.empty())
+            continue;
+        if (stop())
+            return 0;
+        const size_t got = download(url);
+        if (got != 0) {
+            if (used)
+                *used = url;
+            return got;
+        }
+    }
+    return 0;
+}
+
 bool release_has_build_for(const UpdateChecker::ReleaseInfo& info,
                            const std::vector<std::string>& asset_keys) {
     return asset_keys.empty() || !info.download_url.empty();
@@ -1823,6 +1861,7 @@ void UpdateChecker::reap_download_thread(std::chrono::milliseconds wait) {
 
 void UpdateChecker::do_download() {
     std::string url;
+    std::string mirror_url;
     std::string version;
     size_t download_bytes = 0;
     {
@@ -1830,6 +1869,7 @@ void UpdateChecker::do_download() {
         if (!cached_info_)
             return;
         url = cached_info_->download_url;
+        mirror_url = helix::release_mirror_url(url, kDefaultR2BaseUrl, cached_info_->tag_name);
         version = cached_info_->version;
         download_bytes = cached_info_->download_bytes;
     }
@@ -1904,7 +1944,17 @@ void UpdateChecker::do_download() {
 
     // Download the file using libhv
     helix::tls::TransferFailure transfer;
-    size_t result = helix::tls::trusted_download(url, download_path, progress_cb, &transfer);
+    size_t result = helix::download_first_available(
+        {url, mirror_url},
+        [&](const std::string& source) {
+            if (source != url) {
+                spdlog::warn("[UpdateChecker] Download from {} failed ({}); trying {}", url,
+                             helix::tls::failure_kind_name(transfer.kind), source);
+            }
+            transfer = {};
+            return helix::tls::trusted_download(source, download_path, progress_cb, &transfer);
+        },
+        [this] { return shutting_down_.load() || download_cancelled_.load(); });
 
     if (shutting_down_.load()) {
         // reap_download_thread() may have detached this thread and shutdown()

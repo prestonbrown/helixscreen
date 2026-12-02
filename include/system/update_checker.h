@@ -1083,6 +1083,20 @@ bool release_has_build_for(const UpdateChecker::ReleaseInfo& info,
 /// release_has_build_for() with this build's helix::platform::release_asset_keys().
 bool release_has_build_for_this_board(const UpdateChecker::ReleaseInfo& info);
 
+/// The GitHub copy of a file the release CDN serves for release @p tag, or empty. Only a file
+/// directly under `<r2_base>/releases/<tag>/`, with @p tag a `v`-prefixed version, has one:
+/// the release workflow attaches the same file to the GitHub release, so a device that cannot
+/// reach the CDN still has a source. The copy is checked against the same SHA-256.
+std::string release_mirror_url(const std::string& download_url, const std::string& r2_base,
+                               const std::string& tag);
+
+/// Downloads from each of @p urls in turn until @p download returns a non-zero size or
+/// @p stop returns true. Returns that size, or 0 when every source failed; @p used names the
+/// source that answered.
+size_t download_first_available(const std::vector<std::string>& urls,
+                                const std::function<size_t(const std::string&)>& download,
+                                const std::function<bool()>& stop, std::string* used = nullptr);
+
 /// The refusal shown for release @p version when it has no download for @p board_name
 /// ("FlashForge Creator 5"). Translated with lv_tr, so main thread only.
 std::string no_build_message(const std::string& version, const std::string& board_name);
