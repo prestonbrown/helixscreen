@@ -58,6 +58,8 @@
 .lchips { flex-wrap: wrap; gap: 10px; }
 .lmacro { flex-direction: column; align-items: stretch; gap: 6px; }
 .lline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.lfield { display: inline-flex; align-items: center; gap: 6px; }
+.lfield > span { color: var(--dim); font-size: 0.9em; }
 #lbody input[type=text] { width: 200px; padding: 3px 6px; }
 #lbody input[type=color] { width: 34px; height: 24px; padding: 0; }
 #dmsgs .msg { margin: 8px 14px 0; }

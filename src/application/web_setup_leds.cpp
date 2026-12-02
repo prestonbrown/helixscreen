@@ -134,6 +134,44 @@ nlohmann::json device_json(const led::LedMacroInfo& d) {
 }
 
 constexpr const char* kStatesPart = "auto.states.";
+constexpr const char* kMacroForm = "led_macro_edit_form";
+
+/// The macro editor's words, from its form: each field's label by the input it labels, the
+/// type names in the type dropdown's order (on_off, toggle, preset), and the add button.
+nlohmann::json macro_form_words() {
+    nlohmann::json words = nlohmann::json::object();
+    for (const char* tag :
+         {"setting_form_input", "setting_form_dropdown", "setting_form_macro_field"}) {
+        for (const XmlNode& n : xml_nodes(read_ui_xml, kMacroForm, tag)) {
+            const auto label = n.attrs.find("label");
+            if (label == n.attrs.end()) {
+                continue;
+            }
+            for (const char* key : {"input_name", "dropdown_name"}) {
+                const auto name = n.attrs.find(key);
+                if (name != n.attrs.end() && !words.contains(name->second)) {
+                    words[name->second] = translate(label->second);
+                }
+            }
+            const auto options = n.attrs.find("options");
+            if (options != n.attrs.end() && !words.contains("types")) {
+                nlohmann::json types = nlohmann::json::array();
+                size_t start = 0;
+                while (start <= options->second.size()) {
+                    const size_t end =
+                        std::min(options->second.find('\n', start), options->second.size());
+                    types.push_back(translate(options->second.substr(start, end - start)));
+                    start = end + 1;
+                }
+                words["types"] = std::move(types);
+            }
+        }
+    }
+    if (const auto add = xml_node_text(read_ui_xml, kMacroForm, "macro_add_preset_${index}")) {
+        words["add_preset"] = translate(*add);
+    }
+    return words;
+}
 
 /// What a part of the LED settings holds now, as text a revert compares.
 std::string part_now(const std::string& part) {
@@ -236,6 +274,7 @@ SetupReply LedsEndpoint::get() const {
                              {{"devices", std::move(macro_devices)},
                               {"discovered", ctrl.discovered_macros()},
                               {"max_chars", kMaxMacroFieldChars},
+                              {"words", macro_form_words()},
                               {"max_presets", kMaxMacroPresets}}},
                             {"can_revert", can_revert()}});
 }

@@ -82,6 +82,14 @@
     t.onchange = function () { onChange(t.value); };
     return t;
   }
+  // A control with the screen editor's label shown beside it.
+  function labeled(text, control) {
+    var l = el("label", "lfield");
+    l.appendChild(el("span", "", text || ""));
+    control.removeAttribute("aria-label");
+    l.appendChild(control);
+    return l;
+  }
   function labelOf(row) {
     for (var i = 0; i < (data.rows || []).length; i++) if (data.rows[i].row === row) return data.rows[i];
     return null;
@@ -181,32 +189,36 @@
     // Macro devices: each the editor's fields, the G-code a user writes included.
     body.appendChild(el("h4", "dsub", "Macro devices"));
     var max = data.macro_devices.max_chars;
+    var words = data.macro_devices.words || {};
+    var types = words.types || [];
     draft.devices.forEach(function (d, i) {
       var r = el("div", "srow lmacro");
       var line = el("div", "lline");
-      line.appendChild(textInput("Device name", d.name, max, function (v) { d.name = v; changed(); }));
+      line.appendChild(labeled(words.macro_name_input,
+        textInput("", d.name, max, function (v) { d.name = v; changed(); })));
       var ty = document.createElement("select");
-      [["on_off", "On / Off"], ["toggle", "Toggle"], ["preset", "Presets"]].forEach(function (p) {
-        var op = el("option", "", p[1]); op.value = p[0]; ty.appendChild(op);
+      ["on_off", "toggle", "preset"].forEach(function (key, k) {
+        var op = el("option", "", types[k] || key); op.value = key; ty.appendChild(op);
       });
       ty.value = d.type;
       ty.onchange = function () { d.type = ty.value; changed(); render(); };
-      line.appendChild(ty);
+      line.appendChild(labeled(words.macro_type_dropdown, ty));
       var del = el("button", "", "Remove");
       del.onclick = function () { draft.devices.splice(i, 1); changed(); render(); };
       line.appendChild(del);
       r.appendChild(line);
       var fields = el("div", "lline");
       if (d.type === "on_off") {
-        fields.appendChild(textInput("On macro", d.on, max, function (v) { d.on = v; changed(); }));
-        fields.appendChild(textInput("Off macro", d.off, max, function (v) { d.off = v; changed(); }));
+        fields.appendChild(labeled(words.macro_on_text, textInput("", d.on, max, function (v) { d.on = v; changed(); })));
+        fields.appendChild(labeled(words.macro_off_text, textInput("", d.off, max, function (v) { d.off = v; changed(); })));
       } else if (d.type === "toggle") {
-        fields.appendChild(textInput("Toggle macro", d.toggle, max, function (v) { d.toggle = v; changed(); }));
+        fields.appendChild(labeled(words.macro_toggle_text, textInput("", d.toggle, max, function (v) { d.toggle = v; changed(); })));
       } else {
         (d.presets || (d.presets = [])).forEach(function (p, k) {
-          fields.appendChild(textInput("Preset " + (k + 1), p, max, function (v) { d.presets[k] = v; changed(); }));
+          fields.appendChild(labeled((types[2] || "") + " " + (k + 1),
+            textInput("", p, max, function (v) { d.presets[k] = v; changed(); })));
         });
-        var add = el("button", "", "Add preset");
+        var add = el("button", "", words.add_preset || "+");
         add.disabled = d.presets.length >= data.macro_devices.max_presets;
         add.onclick = function () { d.presets.push(""); changed(); render(); };
         fields.appendChild(add);

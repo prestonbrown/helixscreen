@@ -89,6 +89,15 @@ TEST_CASE_METHOD(LedsFixture, "web leds: GET carries the page's bounds, states a
     }
     CHECK(j["auto"]["states"].size() == settings::led_state_rows().size());
     CHECK(j["auto"]["devices"].size() == 1);
+    // The macro editor's own words, from its form: each field's label, the three types.
+    const json& words = j["macro_devices"]["words"];
+    for (const char* field : {"macro_name_input", "macro_type_dropdown", "macro_on_text",
+                              "macro_off_text", "macro_toggle_text", "add_preset"}) {
+        CAPTURE(field);
+        CHECK_FALSE(words.value(field, std::string()).empty());
+    }
+    CHECK(words["macro_on_text"] != words["macro_off_text"]);
+    CHECK(words["types"].size() == 3);
 }
 
 TEST_CASE_METHOD(LedsFixture,
