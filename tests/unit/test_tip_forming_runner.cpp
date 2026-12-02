@@ -9,6 +9,8 @@
  */
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/armed_timers.h"
+#include "../test_helpers/process_async_timers.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "ams_tip_forming.h"
@@ -192,8 +194,15 @@ TEST_CASE_METHOD(TipRunnerFixture, "a load the firmware answers before the lane 
     d(true, {});
     helix::ui::UpdateQueue::instance().drain_until_empty();
     CHECK(runner->flow()->stage() == TipFormStage::Loading);
+    // The settle poll is periodic, which the test pump never runs: fire it by hand.
+    const auto polls = helix::test::armed_timers_for(runner.get());
+    REQUIRE(polls.size() == 1);
+    lv_timer_resume(polls.front());
+    helix::test::fire_timer_once(polls.front());
+    CHECK(runner->flow()->stage() == TipFormStage::Loading); // not there yet
     backend.loaded = 0;
-    process_lvgl(2 * TipFormRunner::kSettlePollMs);
+    lv_timer_resume(polls.front());
+    helix::test::fire_timer_once(polls.front());
     CHECK(runner->flow()->stage() == TipFormStage::Forming);
     CHECK(backend.log.back() == "unload 0");
 }
