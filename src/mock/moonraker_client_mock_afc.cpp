@@ -61,6 +61,7 @@ struct UnitShape {
 };
 constexpr UnitShape kBoxTurtle = {"Turtle_1", "Box_Turtle", "AFC_BoxTurtle ", "AFC_stepper ", true};
 constexpr UnitShape kAce = {"Ace_1", "ACE", "AFC_ACE ", "AFC_lane ", false};
+constexpr UnitShape kAce2 = {"Ace2_1", "ACE2", "AFC_ACE2 ", "AFC_lane ", false};
 constexpr UnitShape kCfs = {"cfs_1", "CFS", "AFC_CFS ", "AFC_lane ", false};
 // A TurtleNeck buffer belongs to the toolhead path, not the unit: these rigs carry one.
 constexpr UnitShape kQuattroBox = {"QuattroBox_1", "Quattro_Box", "AFC_QuattroBox ", "AFC_lane ",
@@ -76,7 +77,8 @@ const UnitShape* unit_shape_for(std::string_view mode) {
     static constexpr Row kRows[] = {
         {"afc", &kBoxTurtle},         {"box_turtle", &kBoxTurtle},
         {"boxturtle", &kBoxTurtle},   {"afc_ace", &kAce},
-        {"afc-ace", &kAce},           {"afc_cfs", &kCfs},
+        {"afc-ace", &kAce},           {"afc_ace2", &kAce2},
+        {"afc-ace2", &kAce2},         {"afc_cfs", &kCfs},
         {"afc-cfs", &kCfs},           {"quattro_box", &kQuattroBox},
         {"quattrobox", &kQuattroBox}, {"afc_bmcu", &kBmcu},
         {"afc-bmcu", &kBmcu},
@@ -147,7 +149,6 @@ constexpr UnitShape kOpenAms2 = {"AMS_2", "OpenAMS", "AFC_OpenAMS ", "AFC_lane "
 // AFC drives Bambu AMS hardware through OpenAMS, whatever the instance is called.
 constexpr UnitShape kOpenAmsBambu1 = {"Bambu_1", "OpenAMS", "AFC_OpenAMS ", "AFC_lane ", false};
 constexpr UnitShape kOpenAmsBambu2 = {"Bambu_2", "OpenAMS", "AFC_OpenAMS ", "AFC_lane ", false};
-constexpr UnitShape kAce2 = {"Ace2_1", "ACE2", "AFC_ACE2 ", "AFC_lane ", false};
 constexpr UnitShape kTools = {"Tools", "Toolchanger", "AFC_Toolchanger ", "AFC_lane ", false};
 constexpr UnitShape kEmu = {"EMU_1", "EMU", "AFC_EMU ", "AFC_lane ", false};
 constexpr UnitShape kClaymore = {"HTLF_claymore_1", "Claymore", "AFC_Claymore ", "AFC_lane ",
@@ -476,7 +477,8 @@ void MoonrakerClientMock::Impl::init_afc_rig(int lanes) {
     // sensor with no lane to switch to; a "loadfault" lane stands in error short of its load
     // sensor, each named on its own line of AFC's message; a "toolfault" lane stops short of the
     // toolhead's post-gear sensor; a "staging" lane has its spool in but its filament not yet at
-    // the load sensor.
+    // the load sensor; an "unset" lane has its spool in with nothing known about it; an
+    // "m:<material>" lane reads that material.
     int tooled_fault = -1;
     if (const char* fill = std::getenv("HELIX_MOCK_AMS_FILL")) {
         std::string_view rest(fill);
@@ -495,6 +497,12 @@ void MoonrakerClientMock::Impl::init_afc_rig(int lanes) {
                 l.present = false;
             } else if (item == "ghost") {
                 l.present = false;
+            } else if (item.rfind("m:", 0) == 0) {
+                l.material = std::string(item.substr(2));
+            } else if (item == "unset") {
+                l.name.clear();
+                l.material.clear();
+                l.spool_id = 0;
             } else if (item == "prepfault") {
                 l.fault = 1;
             } else if (item == "loadfault") {

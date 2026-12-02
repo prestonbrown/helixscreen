@@ -35,6 +35,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <vector>
@@ -194,23 +195,62 @@ int32_t head_glyph_width(int32_t scale) {
 }
 
 /// Recomputes the view scale from the column @p from (a live widget of the view) stands in.
+/// The shared scale changes only once the new one is whole; it is logged when it changes.
 const helix::ui::PathViewScale& refresh_view_scale(lv_obj_t* from) {
-    s_view_scale = {};
+    static int32_t s_logged_column = -1;
     lv_obj_t* column = from ? view_column(from) : nullptr;
-    if (!column)
+    if (!column) {
+        s_view_scale = {};
         return s_view_scale;
+    }
     const int32_t h = view_column_height(column);
     const char* font_name = lv_xml_get_const(nullptr, "font_small");
     const lv_font_t* font = font_name ? lv_xml_get_font(nullptr, font_name) : nullptr;
-    s_view_scale = helix::ui::path_view_scale(h, helix::ui::kPathTubeLimits, head_glyph_width,
-                                              font ? lv_font_get_line_height(font) : 0);
-    spdlog::debug("[AmsDetail] View scale: column {} unit {:.2f} tube {} sensor_r {} hub_h {} "
-                  "cap_h {} head {} (w {}) bracket {} hub_min_w {} spool_max {} in_hub {}",
-                  h, s_view_scale.unit, s_view_scale.tube_gauge, s_view_scale.sensor_r,
-                  s_view_scale.hub_h, s_view_scale.cap_h, s_view_scale.head_scale,
-                  head_glyph_width(s_view_scale.head_scale), s_view_scale.bracket_h,
-                  s_view_scale.hub_min_w, s_view_scale.spool_max, s_view_scale.buffer_in_hub);
+    const helix::ui::PathViewScale scale = helix::ui::path_view_scale(
+        h, helix::ui::kPathTubeLimits, head_glyph_width, font ? lv_font_get_line_height(font) : 0);
+    s_view_scale = scale;
+    if (h != s_logged_column) {
+        s_logged_column = h;
+        spdlog::debug("[AmsDetail] View scale: column {} unit {:.2f} tube {} sensor_r {} hub_h {} "
+                      "cap_h {} head {} (w {}) bracket {} hub_min_w {} spool_max {} in_hub {} "
+                      "badge {} label {}",
+                      h, scale.unit, scale.tube_gauge, scale.sensor_r, scale.hub_h, scale.cap_h,
+                      scale.head_scale, head_glyph_width(scale.head_scale), scale.bracket_h,
+                      scale.hub_min_w, scale.spool_max, scale.buffer_in_hub, scale.badge_d,
+                      scale.label_font_px);
+    }
     return s_view_scale;
+}
+
+/// The faces of the theme's small text, in ascending size: the labels and badge numbers over a
+/// unit take the one nearest the view scale's size that this build links.
+struct LightFace {
+    int32_t px;
+    const char* name;
+};
+constexpr LightFace kLightFaces[] = {
+    {10, "noto_sans_light_10"}, {11, "noto_sans_light_11"}, {12, "noto_sans_light_12"},
+    {14, "noto_sans_light_14"}, {16, "noto_sans_light_16"}, {18, "noto_sans_light_18"},
+    {20, "noto_sans_light_20"}, {26, "noto_sans_light_26"}, {32, "noto_sans_light_32"},
+};
+
+/// The linked light face nearest @p px; null with none linked.
+const lv_font_t* light_face(int32_t px) {
+    int32_t sizes[std::size(kLightFaces)];
+    const lv_font_t* fonts[std::size(kLightFaces)];
+    int n = 0;
+    for (const LightFace& f : kLightFaces) {
+        if (const lv_font_t* font = lv_xml_get_font_silent(nullptr, f.name)) {
+            sizes[n] = f.px;
+            fonts[n++] = font;
+        }
+    }
+    const int32_t want = helix::ui::nearest_face_px(px, sizes, n);
+    for (int i = 0; i < n; ++i) {
+        if (sizes[i] == want)
+            return fonts[i];
+    }
+    return nullptr;
 }
 
 /// What @p unit's spools in a row @p available_width wide of @p slot_count slots size to on
@@ -339,6 +379,20 @@ void give_short_labels(lv_obj_t* const slots[], int n) {
 }
 } // namespace
 
+const lv_font_t* leader_label_font(lv_obj_t* view) {
+    const helix::ui::PathViewScale& scale = refresh_view_scale(view);
+    const lv_font_t* font = scale.unit > 0 ? light_face(scale.label_font_px) : nullptr;
+    return font ? font : theme_manager_get_font("font_small");
+}
+
+LaneBadgeLook lane_badge_look(lv_obj_t* view) {
+    const helix::ui::PathViewScale& scale = refresh_view_scale(view);
+    const lv_font_t* font = scale.unit > 0 ? light_face(scale.badge_font_px) : nullptr;
+    if (!font)
+        return {0, theme_manager_get_font("font_small")};
+    return {scale.badge_d, font};
+}
+
 void note_drawn_spool_size(int32_t size) {
     s_sizer.note_drawn(size);
 }
@@ -408,9 +462,15 @@ int over_lane_label_rows(const helix::ui::WidgetRef slot_widgets[], int count,
     for (int i = 0; i < count && i < kAmsDetailMaxSlots; ++i)
         slots[i] = slot_widgets[i];
     give_short_labels(slots, std::min(count, kAmsDetailMaxSlots));
+    // Measured in the face they are drawn in over the unit.
+    const lv_font_t* font = leader_label_font(slot_area);
     for (int i = 0; i < count && shown < kAmsDetailMaxSlots; ++i) {
         lv_obj_t* label =
             slot_widgets[i] ? ui_ams_slot_get_material_label(slot_widgets[i]) : nullptr;
+        if (label) {
+            // DECLARATIVE_OK: computed font; the labels over a unit grow with its drawing
+            lv_obj_set_style_text_font(label, font, LV_PART_MAIN);
+        }
         if (!label || !lane_shows_label(slot_widgets[i]))
             continue;
         x[shown] = (float)(i * (layout.slot_width - layout.overlap));
@@ -767,12 +827,15 @@ int32_t place_unit_labels() {
     for (int i = 0; i < n && i < kAmsDetailMaxSlots; ++i)
         slots[i] = s_tray.slot[i];
     give_short_labels(slots, std::min(n, kAmsDetailMaxSlots));
+    const lv_font_t* font = leader_label_font(container);
     for (int i = 0; i < n; ++i) {
         lv_obj_t* slot = s_tray.slot[i];
         lv_obj_t* label = slot ? ui_ams_slot_get_material_label(slot) : nullptr;
         s_tray.label_shown[i] = false;
         if (!label || lv_obj_get_parent(label) != layer)
             continue;
+        // DECLARATIVE_OK: computed font; the labels over a unit grow with its drawing
+        lv_obj_set_style_text_font(label, font, LV_PART_MAIN);
         const bool show = lane_shows_label(slot);
         s_tray.label_shown[i] = show;
         // DECLARATIVE_OK: measured layout; an empty lane's badge stands in for its label

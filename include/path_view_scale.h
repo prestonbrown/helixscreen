@@ -33,6 +33,9 @@ struct PathViewScale {
     int32_t hub_min_w = 0;      ///< hub box width before the lane fan widens it
     int32_t spool_max = 0;      ///< the largest spool the unit art draws at
     bool buffer_in_hub = false; ///< the buffer's state rides in the hub box, no capsule row
+    int32_t badge_d = 0;        ///< a lane number badge's height (and least width) on the art
+    int32_t badge_font_px = 0;  ///< the pixel size of the number inside that badge
+    int32_t label_font_px = 0;  ///< the pixel size of the labels over the unit
 };
 
 /// The hub box's height in scale units.
@@ -42,6 +45,20 @@ inline constexpr float kPathHubUnits = 2.3f;
 inline constexpr float kPathViewColumnUnits = 44.0f;
 /// The head is never narrower than this many tubes.
 inline constexpr float kHeadMinTubes = 3.0f;
+
+/// The lane badge's height in scale units, and the least it takes: a number in a smaller
+/// ring stops reading.
+inline constexpr float kPathBadgeUnits = 2.1f;
+inline constexpr int32_t kPathBadgeMinPx = 16;
+/// The badge's number, as a share of the badge's height.
+inline constexpr float kPathBadgeFontShare = 0.8f;
+/// The labels over the unit in scale units, and the smallest size they read at.
+inline constexpr float kPathLabelUnits = 1.7f;
+inline constexpr int32_t kPathLabelMinPx = 11;
+
+/// Of @p faces, pixel sizes in ascending order, the one nearest @p px, the smaller on a tie;
+/// 0 with none.
+int32_t nearest_face_px(int32_t px, const int32_t faces[], int n);
 
 /// The scale for a view in a column @p column_h pixels tall, the tube gauge kept within
 /// @p tube. @p head_width_at returns the head glyph's drawn width at a scale (the head's

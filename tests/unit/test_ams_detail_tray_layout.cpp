@@ -1753,8 +1753,23 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
         band_minus_start[i] = band - start;
         lv_area_t ba;
         lv_obj_get_coords(ui_ams_slot_get_status_badge(slot(i)), &ba);
-        // The number stands on the unit's face, centered over its outlet, above the foot.
-        CHECK(std::abs((ba.x1 + ba.x2) / 2 - (aa.x1 + outlet.x)) <= 1);
+        // The number stands on the unit's face just right of the lane's sensor block, level with
+        // it and clear of it, its outlet's stem left in view, and short of the next lane's block.
+        lv_area_t mark;
+        REQUIRE(helix::ui::unit_art_lane_mark(art, i, mark));
+        lv_area_move(&mark, aa.x1, aa.y1);
+        lv_area_t drawn = ba;
+        lv_obj_get_transformed_area(ui_ams_slot_get_status_badge(slot(i)), &drawn,
+                                    LV_OBJ_POINT_TRANSFORM_FLAG_RECURSIVE);
+        CHECK(drawn.x1 > mark.x2);
+        CHECK(drawn.x1 - mark.x2 <= 2 * theme_manager_get_spacing("space_xxs") + 1);
+        CHECK(drawn.x1 > aa.x1 + outlet.x);
+        CHECK(std::abs((drawn.y1 + drawn.y2) - (mark.y1 + mark.y2)) <= 2);
+        if (i + 1 < 4) {
+            lv_area_t next;
+            REQUIRE(helix::ui::unit_art_lane_mark(art, i + 1, next));
+            CHECK(drawn.x2 < aa.x1 + next.x1);
+        }
         CHECK((float)ba.y2 <= edge_y);
         // The lane's number sits centered in its circle.
         lv_obj_t* number =
@@ -2379,8 +2394,9 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
                  "base material",
                  "[ams][tray][ui_integration][over-lane][short-label]") {
     // At 480x272 twelve "Silk PLA" lanes fit no row; four take two rows whole and one row as
-    // "PLA", which the unit's height wants more; two fit one row whole. 800x480 keeps whole
-    // names. A filled grade keeps its filler: "PLA-CF" reads "PLA-CF" short too.
+    // "PLA", which the unit's height wants more; two collide centered over their lanes, so
+    // they too read "PLA" in one row. 800x480 keeps whole names. A filled grade keeps its
+    // filler: "PLA-CF" reads "PLA-CF" short too.
     struct Case {
         int32_t w, h;
         int lanes;
@@ -2389,7 +2405,7 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
         const char* short_text = "PLA";
     };
     const Case c =
-        GENERATE(Case{480, 272, 12, true}, Case{480, 272, 4, true}, Case{480, 272, 2, false},
+        GENERATE(Case{480, 272, 12, true}, Case{480, 272, 4, true}, Case{480, 272, 2, true},
                  Case{800, 480, 12, false}, Case{480, 272, 4, true, "Silk PLA-CF", "PLA-CF"});
     CAPTURE(c.w, c.h, c.lanes);
     helix::test::ScopedGeometry geometry(c.w, c.h);

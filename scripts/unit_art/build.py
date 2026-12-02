@@ -202,6 +202,7 @@ class LaneGeometry:
     box: tuple
     outlet: tuple
     prep: tuple = ()  # the prep sensor's region as drawn: its outline's corners, x, y in turn
+    mark: tuple = ()  # the part at the outlet its number badge stands clear of: x0, y0, x1, y1
 
 
 def art_drawn_box(scene):
@@ -321,8 +322,11 @@ def art_lane_geometry(scene, lane_count):
         xc = (sp["far"][0] + sp["near"][0]) / 2
         point = scene.outlets.get(lane, (xc, 0.0, 0.0))
         prep = _hull([share(p) for p in scene.sensors.get(lane, {}).get("prep", [])])
+        marked = [share(p) for p in scene.marks.get(lane, [])]
+        mark = (min(p[0] for p in marked), min(p[1] for p in marked), max(p[0] for p in marked),
+                max(p[1] for p in marked)) if marked else ()
         out.append(LaneGeometry(far, near, ey, ez, sp["wound"] / r, sp["core"] / r, box, share(point),
-                                tuple(v for p in prep for v in p)))
+                                tuple(v for p in prep for v in p), mark))
     return out
 
 
@@ -424,8 +428,10 @@ def _geometry_rows(unit):
 
         def lane_row(g):
             fields = [f(v) for v in (*g.far, *g.near, *g.ey, *g.ez, g.wound, g.core, *g.box, *g.outlet)]
-            if g.prep:
+            if g.prep or g.mark:
                 fields += ["{" + ", ".join(f(v) for v in g.prep) + "}", str(len(g.prep) // 2)]
+            if g.mark:
+                fields += ["{" + ", ".join(f(v) for v in g.mark) + "}"]
             return "{" + ", ".join(fields) + "}"
 
         lane_rows = [lane_row(g) for g in geometry]

@@ -30,6 +30,12 @@ int32_t text_width(const char* txt, const lv_font_t* font, int32_t letter_space 
 int32_t text_width_n(const char* txt, uint32_t len, const lv_font_t* font,
                      int32_t letter_space = 0);
 
+/// How far to shift a label showing @p txt in @p font, sized to its text, so the drawn glyphs'
+/// own box centers where the label's box center stood. A label box spans the font's whole line,
+/// ascent and descent, and each glyph's advance, so a digit centered by its box alone stands
+/// off its middle by a pixel or more, more as the font grows. (0, 0) for no text or no font.
+lv_point_t text_ink_center_shift(const char* txt, const lv_font_t* font, int32_t letter_space = 0);
+
 /// text_width() of what @p label shows, in its own font and letter space: the
 /// same whether the label is shown or hidden. A label that cuts a long text
 /// short with dots has had its text rewritten in place, so it measures as wide
