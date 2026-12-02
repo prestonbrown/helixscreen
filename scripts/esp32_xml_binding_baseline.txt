@@ -144,6 +144,7 @@ callback:on_pid_retry
 callback:on_pid_start
 callback:on_pid_temp_down
 callback:on_pid_temp_up
+callback:on_printer_dropdown_closed
 callback:on_printer_image_tagger_cancel
 callback:on_printer_image_tagger_save
 callback:on_printer_image_tagger_skip
