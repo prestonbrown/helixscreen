@@ -17,15 +17,20 @@ from ..head import Drawing, HeadDef, circle, lofted_cover, rounded, wordmark
 WHITE, TRIM, BODY, DECK, HOLE, ORANGE = "#ececea", "#cfcfcc", "#2b2c30", "#1d1e21", "#0f1012", "#e0772c"
 FAN_CORE, FAN_BLADES, FAN_HUB = "#e7b622", "#a88213", "#d4a21c"  # the fan is yellow
 # Measured off the photos against the shroud's 0.6 width: the head is about 1.0 deep and 0.95
-# tall. Seen from the side the white is an upside-down L: the top runs back 0.55 of the depth
-# and comes down the side as a band 0.35 of the height; the front wraps the corner as a column
-# 0.33 of the depth, full height. The rest of the side is the black core and body.
+# tall. The white top runs back 0.55 of the depth and rolls over into the sides; below that
+# roundover the side is the black core. The front wraps the corner as a column 0.33 of the
+# depth, full height. Behind the white, the black body and deck.
 HALF_WIDTH, DEPTH, BOTTOM, TOP = 0.3, 1.0, 0.05, 1.0
 SHROUD_DEPTH = 0.55
 COLUMN_DEPTH = 0.33
-BAND_Z = TOP - 0.35 * (TOP - BOTTOM)
-ROUND = 0.12  # the radius of the shroud's top front edge
-CORNER_BEVEL = 0.06  # the front turns into the side walls over a tight round
+# Edge radii, measured in brightness profiles across the photos' edges (report § "Edges"): the
+# top rolls over into the front and the sides over about 0.13 of the height; the front's upright
+# corners round over about 0.06 of its width; the bottom cap under the seam has chamfered corners
+# about 0.07 of the width.
+ROUND = 0.125  # top to front
+SIDE_ROUND = 0.13  # top to side
+CORNER = 0.036  # front to side
+CAP_CHAMFER = 0.042
 # Measured down the front view (547c744d) from the white's top edge: the logo's centre 36% down,
 # the fan opening's centre 65% down and about 0.6 of the face wide, the seam 83% down.
 FAN_Z, SEAM_Z = 0.39, 0.21
@@ -47,10 +52,15 @@ def _lean(z):
     return ROUND - math.sqrt(max(0.0, ROUND * ROUND - over * over)) if over > 0 else 0.0
 
 
+def _side_round(z):
+    """How far the top-to-side roundover pulls the side in at height z."""
+    over = z - (TOP - SIDE_ROUND)
+    return SIDE_ROUND - math.sqrt(max(0.0, SIDE_ROUND * SIDE_ROUND - over * over)) if over > 0 else 0.0
+
+
 def _half_width(z):
-    """One width top to bottom, easing only at the very top and bottom edges."""
-    edge = min(z - BOTTOM, TOP - z)
-    return HALF_WIDTH - 0.02 * max(0.0, 1 - edge / 0.05) ** 2
+    """One width top to bottom, rolled over into the top and eased at the bottom edge."""
+    return HALF_WIDTH - _side_round(z) - 0.02 * max(0.0, 1 - (z - BOTTOM) / 0.05) ** 2
 
 
 def _lever(d, x, y0, y1):
@@ -130,20 +140,36 @@ def _fan(d):
             d.scene.items.append(dataclasses.replace(item, points=pts, layer=d.scene.layer))
 
 
+def _cap(d, shade):
+    """The white top behind the front column: flat on top and rolled over into both sides, its
+    edge ending where the black core begins below it."""
+    steps = 8
+    arc = [(HALF_WIDTH - _side_round(z), z) for z in
+           (TOP - SIDE_ROUND + SIDE_ROUND * math.sin(math.pi / 2 * i / steps) for i in range(steps + 1))]
+    profile = arc + [(-x, z) for x, z in reversed(arc)]
+    for (xa, za), (xb, zb) in zip(profile, profile[1:]):
+        normal = kit.norm((zb - za, 0.0, -(xb - xa)))
+        if kit.dot(normal, d.camera.view) <= 0:
+            continue
+        d.facet([(xa, COLUMN_DEPTH, za), (xb, COLUMN_DEPTH, zb), (xb, SHROUD_DEPTH, zb), (xa, SHROUD_DEPTH, za)], WHITE, **shade)
+
+
 def draw_head(d):
     """The head itself, for the toolhead art and the unit drawing alike."""
     w = HALF_WIDTH
-    d.scene.prism([(w, COLUMN_DEPTH), (w, DEPTH), (-w, DEPTH), (-w, COLUMN_DEPTH)], BOTTOM + 0.03, TOP, BODY)
-    # The white is lit by more ambient light than the kit's default, so its shaded side still
-    # reads as white beside the black. Fewer bands on the small tier, where their seams would
-    # stripe the white.
+    # The black core under the white cap, then the body behind it at full height.
+    d.scene.prism([(w, COLUMN_DEPTH), (w, SHROUD_DEPTH), (-w, SHROUD_DEPTH), (-w, COLUMN_DEPTH)], BOTTOM + 0.03, TOP - SIDE_ROUND, BODY)
+    d.scene.prism([(w, SHROUD_DEPTH), (w, DEPTH), (-w, DEPTH), (-w, SHROUD_DEPTH)], BOTTOM + 0.03, TOP, BODY)
+    # The white is lit by more ambient light than the kit's default, so its shaded sides still
+    # read as white beside the black. The front column in three pieces: the bottom cap under
+    # the seam with chamfered corners, the upright middle, and the top that rolls over, which
+    # gets most of the bands.
     white = {"amb": 0.82, "dif": 0.4}
-    lofted_cover(d, _lean, _half_width, CORNER_BEVEL, BOTTOM, TOP, COLUMN_DEPTH, WHITE, stations=48 if d.detail else 4,
-                 **white)
-    # The top band: the white top running back to the deck, down the side to BAND_Z. The camera
-    # sees the head's right side only.
-    d.facet([(w, COLUMN_DEPTH, BAND_Z), (w, SHROUD_DEPTH, BAND_Z), (w, SHROUD_DEPTH, TOP), (w, COLUMN_DEPTH, TOP)], WHITE, **white)
-    d.facet([(-w, COLUMN_DEPTH, TOP), (w, COLUMN_DEPTH, TOP), (w, SHROUD_DEPTH, TOP), (-w, SHROUD_DEPTH, TOP)], WHITE, **white)
+    roll = TOP - max(ROUND, SIDE_ROUND)
+    lofted_cover(d, _lean, _half_width, CAP_CHAMFER, BOTTOM, SEAM_Z, COLUMN_DEPTH, WHITE, stations=2, corner_steps=1, **white)
+    lofted_cover(d, _lean, _half_width, CORNER, SEAM_Z, roll, COLUMN_DEPTH, WHITE, stations=2, **white)
+    lofted_cover(d, _lean, _half_width, CORNER, roll, TOP, COLUMN_DEPTH, WHITE, stations=16 if d.detail else 5, **white)
+    _cap(d, white)
     _deck(d)
     _fan(d)
     if d.detail:
