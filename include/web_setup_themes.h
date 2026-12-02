@@ -48,7 +48,15 @@ class ThemesEndpoint {
         std::function<std::string(const std::string&)> translate;
         /// The on-screen theme editor is open: a browser save would be overwritten by it.
         std::function<bool()> editing;
+        /// Puts a theme file back as a revert does (restore_theme_file); unset, that.
+        std::function<bool(const std::string& path, const std::optional<std::string>& before)>
+            restore;
     };
+
+    /// Writes @p before to @p path whole, or removes the file when @p before is nullopt;
+    /// false when the file could not be put back.
+    static bool restore_theme_file(const std::string& path,
+                                   const std::optional<std::string>& before);
 
     explicit ThemesEndpoint(Env env);
 
