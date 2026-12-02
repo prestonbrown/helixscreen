@@ -517,11 +517,6 @@ src/ui/theme_manager_new.cpp
 src/ui/tool_change_request.cpp
 src/ui/tool_heads_model.cpp
 src/ui/tool_picker.cpp
-src/ui/touch_calibration.cpp
-src/ui/touch_calibration_layout.cpp
-src/ui/touch_calibration_controller.cpp
-src/ui/touch_calibration_panel.cpp
-src/ui/touch_calibration_session.cpp
 src/ui/tour/first_run_tour.cpp
 src/ui/tour/tour_overlay.cpp
 src/ui/tour/tour_steps.cpp
@@ -764,7 +759,6 @@ src/ui/ui_text_input.cpp
 src/ui/ui_theme_editor_overlay.cpp
 src/ui/ui_theme_editor_menu.cpp
 src/ui/ui_toast_manager.cpp
-src/ui/ui_touch_calibration_overlay.cpp
 src/ui/ui_unload_lane_choice.cpp
 src/ui/ui_utils.cpp
 src/ui/ui_variant.cpp
