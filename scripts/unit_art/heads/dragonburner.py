@@ -87,16 +87,16 @@ def _duct(d, s, body=BODY):
     d.solid(foot, 0.0, DUCT_DEPTH, body, bevel=1.0 * MM)
 
 
-def _blower(d, s):
+def _blower(d, s, intake_z=31.0 * MM, intake_r=14.0 * MM, color=BLOWER):
     """A 4010 blower standing in the cowl's side, its outlet down into the duct."""
     x0, x1 = sorted((s * PLATE_HALF, s * HALF_WIDTH))
-    d.solid([(x0, DUCT_TOP), (x1, DUCT_TOP), (x1, CAP_BOTTOM), (x0, CAP_BOTTOM)], 0.6 * MM, BODY_DEPTH, BLOWER)
+    d.solid([(x0, DUCT_TOP), (x1, DUCT_TOP), (x1, CAP_BOTTOM), (x0, CAP_BOTTOM)], 0.6 * MM, BODY_DEPTH, color)
     if d.detail:
         # The clips that hold the blower read as notches across its front edge.
         for z in (24.0 * MM, 40.0 * MM):
             d.face([(x0 + 1.5 * MM, z), (x1 - 1.0 * MM, z), (x1 - 1.0 * MM, z + 1.4 * MM), (x0 + 1.5 * MM, z + 1.4 * MM)], 0.5 * MM, DARK)
     if s > 0:
-        _blower_intake(d, HALF_WIDTH, 18.0 * MM, 31.0 * MM, 14.0 * MM)
+        _blower_intake(d, HALF_WIDTH, 18.0 * MM, intake_z, intake_r)
 
 
 def _blower_intake(d, x, cy, cz, r):
@@ -207,16 +207,18 @@ def draw_nozzle_tip(d, tip):
     d.nozzle(tip[0], tip[1], 0.0, r_top=2.6 * MM, r_tip=0.8 * MM, z_tip=tip[2])
 
 
-def draw_cowl(d, front_plate=True, body=BODY):
-    """Duct feet, blowers, the front plate round the hotend fan, and the cap; a head that covers the middle skips the plate.
-    body is the printed parts' color, for a head whose cowl is printed in another."""
+def draw_cowl(d, front_plate=True, body=BODY, cap=True, intake=(31.0 * MM, 14.0 * MM), blower=BLOWER):
+    """Duct feet, blowers, the front plate round the hotend fan, and the cap; a head that covers the middle skips the plate,
+    and one whose cap is shaped otherwise draws its own. body is the printed parts' color, for a head printed in another;
+    intake is the blower intake's centre height and radius, for a cowl that seats its blowers lower; blower their color."""
     _duct(d, -1, body)
-    _blower(d, -1)
+    _blower(d, -1, *intake, blower)
     if front_plate:
         _front_plate(d)
     _duct(d, 1, body)
-    _blower(d, 1)
-    _cap(d, body)
+    _blower(d, 1, *intake, blower)
+    if cap:
+        _cap(d, body)
 
 
 def draw_art(scene, tier):
