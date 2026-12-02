@@ -89,6 +89,13 @@ bool head_can_load(const HeadState& head) {
     if (holds_loaded_filament(head)) {
         return false;
     }
+    // No source of its own, but lanes to pick from: loadable where one may hold filament.
+    if (!head.source_slot && !head.lane_options.empty()) {
+        const bool any_lane =
+            std::any_of(head.lane_options.begin(), head.lane_options.end(),
+                        [](const LaneOption& lane) { return lane.present.value_or(true); });
+        return (automatic(head.ops.load) || loads_by_hand(head.ops)) && any_lane;
+    }
     if (loads_by_hand(head.ops)) {
         // The user pushes the filament into the head, so no lane sensor has to see it.
         return head.source_slot.has_value() && !head.at_nozzle.value_or(false);
@@ -196,6 +203,22 @@ std::vector<HeadPickRow> decide_head_picker_rows(const FilamentHeadView& view, H
         const HeadState& state = view.heads[static_cast<size_t>(head)];
         HeadPickRow row;
         row.head = head;
+        // A head several lanes feed, with none its source, offers each lane.
+        if (op == HeadPickOp::Load && !state.source_slot && !state.lane_options.empty() &&
+            (automatic(state.ops.load) || loads_by_hand(state.ops)) &&
+            !holds_loaded_filament(state)) {
+            for (const LaneOption& lane : state.lane_options) {
+                HeadPickRow choice = row;
+                choice.slot = lane.slot;
+                choice.lane_choice = true;
+                choice.enabled = lane.present.value_or(true);
+                if (!choice.enabled) {
+                    choice.reason = lv_tr("Empty");
+                }
+                rows.push_back(std::move(choice));
+            }
+            continue;
+        }
         switch (op) {
         case HeadPickOp::Load:
             row.slot = state.source_slot.value_or(-1);

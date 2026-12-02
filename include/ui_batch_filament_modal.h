@@ -46,8 +46,12 @@ class BatchFilamentModal : public Modal {
     /// rows, and the backend's per-run cap (0 = none) takes all of them.
     static bool show_select_all(size_t enabled_rows, size_t cap, bool single_select);
 
-    // Pure: multiselect keys are head indices as decimal strings.
+    // Pure: multiselect keys are row indices as decimal strings.
     static std::vector<int> selected_slots(const std::vector<std::string>& keys);
+
+    /// Pure: the enabled rows the picker's selected @p keys stand for.
+    static std::vector<HeadPickRow> chosen_rows(const std::vector<HeadPickRow>& rows,
+                                                const std::vector<std::string>& keys);
 
     // Pure: row text. The lane name, plus what is in the lane and where it
     // stands: a lane carrying material says loaded (at the toolhead), ready to

@@ -151,6 +151,11 @@ FilamentHeadView read_filament_head_view(AmsBackend* backend, PrinterState& stat
         hs.unload_slot = hs.source_slot;
         if (!hs.source_slot) {
             hs.source_gap = lanes.size() > 1 ? SourceGap::SeveralLanes : SourceGap::Unassigned;
+            if (lanes.size() > 1) {
+                for (int lane : lanes) {
+                    hs.lane_options.push_back({lane, slot_presence(backend->get_slot_info(lane))});
+                }
+            }
             if (lanes.size() == 1) {
                 hs.unload_slot = lanes.front();
             }

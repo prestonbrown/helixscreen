@@ -489,3 +489,30 @@ TEST_CASE("head picker: a loaded head is no Load target, whatever the machine ca
     CHECK(head_can_load(parked));
     CHECK(decide_head_picker_rows(view_of({parked}), HeadPickOp::Load)[0].enabled);
 }
+
+TEST_CASE("head picker: a head several lanes feed lists each lane to load",
+          "[filament][actions][picker]") {
+    HeadState hub = ready_head(0);
+    hub.source_slot.reset();
+    hub.source_gap = SourceGap::SeveralLanes;
+    hub.lane_options = {{3, true}, {4, std::nullopt}, {5, false}};
+    HeadState direct = ready_head(6);
+
+    const FilamentHeadView view = view_of({hub, direct});
+    CHECK(decide_filament_actions(view).load.enabled);
+    const auto rows = decide_head_picker_rows(view, HeadPickOp::Load);
+    REQUIRE(rows.size() == 4);
+    for (int i = 0; i < 3; ++i) {
+        CAPTURE(i);
+        CHECK(rows[static_cast<size_t>(i)].head == 0);
+        CHECK(rows[static_cast<size_t>(i)].slot == 3 + i);
+        CHECK(rows[static_cast<size_t>(i)].lane_choice);
+        CHECK_FALSE(rows[static_cast<size_t>(i)].preselected);
+    }
+    CHECK(rows[0].enabled);
+    CHECK(rows[1].enabled);
+    CHECK_FALSE(rows[2].enabled); // that lane holds nothing to load
+    CHECK(rows[3].head == 1);
+    CHECK(rows[3].slot == 6);
+    CHECK_FALSE(rows[3].lane_choice);
+}

@@ -21,6 +21,7 @@
 #include "../catch_amalgamated.hpp"
 
 using helix::ui::BatchFilamentModal;
+using helix::ui::HeadPickRow;
 
 TEST_CASE("BatchFilamentModal selected keys convert to slot indices", "[ams][batch]") {
     SECTION("keys in row order become slots") {
@@ -160,4 +161,21 @@ TEST_CASE("Head picker row label names the head by its badge, its slot and why i
         text.present = false;
         CHECK(BatchFilamentModal::head_row_label(backend, text) == "2");
     }
+}
+
+TEST_CASE("Head picker: a chosen lane row loads that lane alone", "[ams][batch]") {
+    // Head 0 offers two lanes; head 1 its own source. Keys name rows, so
+    // picking the second lane loads it and not its sibling.
+    std::vector<HeadPickRow> rows(3);
+    rows[0] = {.head = 0, .slot = 3, .enabled = true, .lane_choice = true};
+    rows[1] = {.head = 0, .slot = 4, .enabled = true, .lane_choice = true};
+    rows[2] = {.head = 1, .slot = 6, .enabled = true};
+    const auto chosen = BatchFilamentModal::chosen_rows(rows, {"1", "2"});
+    REQUIRE(chosen.size() == 2);
+    CHECK(chosen[0].slot == 4);
+    CHECK(chosen[1].slot == 6);
+    // Two lanes of one head never both run: the first picked stands.
+    const auto both = BatchFilamentModal::chosen_rows(rows, {"0", "1"});
+    REQUIRE(both.size() == 1);
+    CHECK(both[0].slot == 3);
 }

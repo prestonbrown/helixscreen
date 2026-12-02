@@ -298,6 +298,9 @@ TEST_CASE("AFC head fed by several lanes with none seated names no lane",
     REQUIRE(view.heads.size() == 2);
     CHECK_FALSE(view.heads[0].source_slot.has_value());
     CHECK(view.heads[0].source_gap == helix::ui::SourceGap::SeveralLanes);
+    REQUIRE(view.heads[0].lane_options.size() == 2);
+    CHECK(view.heads[0].lane_options[0].slot == 0);
+    CHECK(view.heads[0].lane_options[1].slot == 1);
     CHECK_FALSE(view.heads[0].unload_slot.has_value());
     CHECK(view.heads[1].source_slot == 2);
 }
