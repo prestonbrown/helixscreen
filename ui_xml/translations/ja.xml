@@ -1596,6 +1596,7 @@
   <translation tag="Eject Velocity" ja="取り出し速度"/>
   <translation tag="Eject failed" ja="イジェクトに失敗しました"/>
   <translation tag="Eject needs [force_move] enabled in printer config" ja="取り出しにはプリンター設定で [force_move] を有効にする必要があります"/>
+  <translation tag="Eject {}" ja="{}を取り出し"/>
   <translation tag="Ejecting" ja="排出中"/>
   <translation tag="Electricity" ja="電気代"/>
   <translation tag="Electricity is added only when both are set" ja="両方を設定した場合のみ電気代を加算します"/>
@@ -1915,6 +1916,7 @@
   <translation tag="Favorites" ja="お気に入り"/>
   <translation tag="Feature not available" ja="この機能は利用できません"/>
   <translation tag="Features: " ja="機能: "/>
+  <translation tag="Feed" ja="送り"/>
   <translation tag="Feed Assist" ja="送りアシスト"/>
   <translation tag="Feed assist and bypass macros" ja="送りアシストとバイパスマクロ"/>
   <translation tag="Feed assist and debug tools" ja="送りアシストとデバッグツール"/>
@@ -2403,6 +2405,8 @@
   <translation tag="Hub" ja="ハブ"/>
   <translation tag="Hub &amp; Cutter" ja="ハブとカッター"/>
   <translation tag="Hub Bowden Length" ja="ハブのボーデン長"/>
+  <translation tag="Hub: clear" ja="ハブ: 空き"/>
+  <translation tag="Hub: filament" ja="ハブ: フィラメントあり"/>
   <translation tag="Hue" ja="色相"/>
   <translation tag="Humidity" ja="湿度"/>
   <translation tag="Humidity Sensors" ja="湿度センサー"/>
@@ -2777,6 +2781,7 @@
   <translation tag="Load Failed" ja="装填に失敗しました"/>
   <translation tag="Load Filament" ja="フィラメントを装填"/>
   <translation tag="Load Profile" ja="プロファイルを読み込む"/>
+  <translation tag="Load T{} and Resume" ja="T{}を装填して再開"/>
   <translation tag="Load a filament first before trying to unload" ja="排出する前にまずフィラメントを装填してください"/>
   <translation tag="Load a matching spool, or load any slot by hand and resume." ja="一致するスプールを装填するか、任意のスロットに手動で装填して再開してください。"/>
   <translation tag="Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one" ja="このスロットに新しいスプールをセットするか、自動補充を有効にして一致するスプールに切り替えてください"/>
@@ -2807,6 +2812,7 @@
   <translation tag="Load stopped" ja="ロードを停止しました"/>
   <translation tag="Load the head again. If it fails again, unload it, cut the filament end square and load it once more." ja="ヘッドに再度装填してください。再び失敗した場合は、排出してフィラメントの先端をまっすぐに切り、もう一度装填してください。"/>
   <translation tag="Load the required filaments or start anyway?" ja="必要なフィラメントを装填しますか？それともこのまま開始しますか？"/>
+  <translation tag="Load {} and Resume" ja="{}を装填して再開"/>
   <translation tag="Load, unload, and purge from here. Choose a material to set its temperatures first." ja="ここで装填、排出、パージを行います。先に材料を選ぶと温度が設定されます。"/>
   <translation tag="Load, unload, and swap spools, set temperatures, and monitor runout sensors." ja="スプールの装填、排出、交換、温度の設定、フィラメントセンサーの監視ができます。"/>
   <translation tag="Load, unload, purge, and extrude filament" ja="フィラメントのロード、アンロード、パージ、押し出し"/>
@@ -5201,6 +5207,7 @@
   <translation tag="The helper macros are installed and activate after Klipper restarts." ja="ヘルパーマクロはインストール済みで、Klipper の再起動後に有効になります。"/>
   <translation tag="The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream." ja="ホストコンピューターが制御ボードへ時間内に移動を送れませんでした。通常は過負荷が原因です: CPU やスワップの使用率が高い、SD カードが遅い、電源が不安定、またはウェブカメラの配信です。"/>
   <translation tag="The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination." ja="ホストがこのボードから数秒間応答を受け取りませんでした: USB または CAN ケーブルの緩みや故障、ボードの電源喪失、または終端のない CAN バスです。"/>
+  <translation tag="The hub is clear. {} can load now." ja="ハブが空きました。{}を装填できます。"/>
   <translation tag="The label didn&apos;t print: {}" ja="ラベルを印刷できませんでした: {}"/>
   <translation tag="The lane forgets this spool. The filament itself stays where it is." ja="レーンはこのスプールの情報を消去します。フィラメント自体はそのままです。"/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Press Save to save the spool." ja="レーン設定は変更されず、スプールも保存されていません。保存をタップしてスプールを保存してください。"/>
@@ -6474,6 +6481,8 @@
   <translation tag="{} could not preload its filament" ja="{} にフィラメントを予備装填できませんでした"/>
   <translation tag="{} could not unload" ja="{} を排出できませんでした"/>
   <translation tag="{} could not unload its filament" ja="{} からフィラメントを排出できませんでした"/>
+  <translation tag="{} couldn&apos;t load: filament is still in the hub." ja="{}を装填できません: ハブにまだフィラメントがあります。"/>
+  <translation tag="{} couldn&apos;t load: {}&apos;s filament is still in the hub." ja="{}を装填できません: {}のフィラメントがまだハブにあります。"/>
   <translation tag="{} critical" ja="重大 {} 件"/>
   <translation tag="{} critical hardware issues" ja="{} 個の重要なハードウェアの問題"/>
   <translation tag="{} d" ja="{}日"/>

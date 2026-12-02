@@ -247,8 +247,8 @@ void RecoveryModalPresenter::present(const helix::ErrorEvent& e) {
     // visible content hides the old dialog first, as a programmatic close, which
     // the dismiss callback does not report.
     lv_obj_t* screen = lv_screen_active();
-    const bool shown =
-        screen && modal_->show_fault(screen, modal_title_for(e), e.detail, e.recovery_actions);
+    const bool shown = screen && modal_->show_fault(screen, modal_title_for(e), e.detail,
+                                                    e.recovery_actions, e.hub_blocked);
     if (!shown) {
         spdlog::warn("[RecoveryModal] show_fault failed; falling back to alert");
         shown_detail_.clear();

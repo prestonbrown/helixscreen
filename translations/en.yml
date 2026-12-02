@@ -1348,6 +1348,7 @@ translations:
   : Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion.
   Load stopped: Load stopped
   "Load, unload, purge, and extrude filament": "Load, unload, purge, and extrude filament"
+  Load {} and Resume: Load {} and Resume
   "Load, unload, and purge from here. Choose a material to set its temperatures first.": "Load, unload, and purge from here. Choose a material to set its temperatures first."
   "Load, unload, and swap spools, set temperatures, and monitor runout sensors.": "Load, unload, and swap spools, set temperatures, and monitor runout sensors."
   ? "Long-press any tile to enter edit mode. The rebuilt grid lets you rearrange, resize, remove, or add widgets, and drag them between pages."
@@ -1692,6 +1693,7 @@ translations:
   Eject Velocity: Eject Velocity
   Eject failed: Eject failed
   Eject needs [force_move] enabled in printer config: Eject needs [force_move] enabled in printer config
+  Eject {}: Eject {}
   Ejecting: Ejecting
   Electricity: Electricity
   Electricity is added only when both are set: Electricity is added only when both are set
@@ -2013,6 +2015,7 @@ translations:
   Favorites: Favorites
   Feature not available: Feature not available
   'Features: ': 'Features: '
+  Feed: Feed
   Feed Assist: Feed Assist
   Feed assist and bypass macros: Feed assist and bypass macros
   Feed assist and debug tools: Feed assist and debug tools
@@ -2508,6 +2511,8 @@ translations:
   Hub: Hub
   Hub & Cutter: Hub & Cutter
   Hub Bowden Length: Hub Bowden Length
+  'Hub: clear': 'Hub: clear'
+  'Hub: filament': 'Hub: filament'
   Hue: Hue
   Humidity: Humidity
   Humidity inside the enclosure: Humidity inside the enclosure
@@ -2892,6 +2897,7 @@ translations:
   Load Extruder: Load Extruder
   Load Failed: Load Failed
   Load Filament: Load Filament
+  Load T{} and Resume: Load T{} and Resume
   Load a filament first before trying to unload: Load a filament first before trying to unload
   Load a matching spool, or load any slot by hand and resume.: Load a matching spool, or load any slot by hand and resume.
   Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one: Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one
@@ -5353,6 +5359,7 @@ translations:
   : 'The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream.'
   ? 'The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination.'
   : 'The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination.'
+  The hub is clear. {} can load now.: The hub is clear. {} can load now.
   "The label didn't print: {}": "The label didn't print: {}"
   The lane forgets this spool. The filament itself stays where it is.: The lane forgets this spool. The filament itself stays where it is.
   The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.: The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.
@@ -6670,6 +6677,8 @@ translations:
   '{} could not preload its filament': '{} could not preload its filament'
   '{} could not unload': '{} could not unload'
   '{} could not unload its filament': '{} could not unload its filament'
+  "{} couldn't load: filament is still in the hub.": "{} couldn't load: filament is still in the hub."
+  "{} couldn't load: {}'s filament is still in the hub.": "{} couldn't load: {}'s filament is still in the hub."
   '{} critical': '{} critical'
   '{} critical hardware issues': '{} critical hardware issues'
   '{} d': '{} d'

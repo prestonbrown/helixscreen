@@ -1596,6 +1596,7 @@
   <translation tag="Eject Velocity" pt="Velocidade de Ejeção"/>
   <translation tag="Eject failed" pt="Falha ao ejetar"/>
   <translation tag="Eject needs [force_move] enabled in printer config" pt="A ejeção precisa de [force_move] habilitado na configuração da impressora"/>
+  <translation tag="Eject {}" pt="Ejetar {}"/>
   <translation tag="Ejecting" pt="Ejetando"/>
   <translation tag="Electricity" pt="Eletricidade"/>
   <translation tag="Electricity is added only when both are set" pt="A eletricidade só é somada quando ambos estão definidos"/>
@@ -1915,6 +1916,7 @@
   <translation tag="Favorites" pt="Favoritos"/>
   <translation tag="Feature not available" pt="Recurso não disponível"/>
   <translation tag="Features: " pt="Recursos: "/>
+  <translation tag="Feed" pt="Avançar"/>
   <translation tag="Feed Assist" pt="Assistência de alimentação"/>
   <translation tag="Feed assist and bypass macros" pt="Assistência de alimentação e macros de bypass"/>
   <translation tag="Feed assist and debug tools" pt="Assistência de alimentação e ferramentas de depuração"/>
@@ -2403,6 +2405,8 @@
   <translation tag="Hub" pt="Hub"/>
   <translation tag="Hub &amp; Cutter" pt="Hub e cortador"/>
   <translation tag="Hub Bowden Length" pt="Comprimento do bowden do hub"/>
+  <translation tag="Hub: clear" pt="Hub: livre"/>
+  <translation tag="Hub: filament" pt="Hub: filamento"/>
   <translation tag="Hue" pt="Matiz"/>
   <translation tag="Humidity" pt="Umidade"/>
   <translation tag="Humidity Sensors" pt="Sensores de umidade"/>
@@ -2777,6 +2781,7 @@
   <translation tag="Load Failed" pt="Falha ao carregar"/>
   <translation tag="Load Filament" pt="Carregar Filamento"/>
   <translation tag="Load Profile" pt="Carregar perfil"/>
+  <translation tag="Load T{} and Resume" pt="Carregar T{} e retomar"/>
   <translation tag="Load a filament first before trying to unload" pt="Carregue primeiro filamento antes de tentar descarregar"/>
   <translation tag="Load a matching spool, or load any slot by hand and resume." pt="Carregue um carretel correspondente, ou carregue qualquer slot à mão e retome."/>
   <translation tag="Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one" pt="Carregue um novo carretel neste slot, ou ative o reabastecimento automático para mudar para um equivalente"/>
@@ -2807,6 +2812,7 @@
   <translation tag="Load stopped" pt="Carregamento interrompido"/>
   <translation tag="Load the head again. If it fails again, unload it, cut the filament end square and load it once more." pt="Carregue o cabeçote novamente. Se falhar de novo, descarregue-o, corte a ponta do filamento reta e carregue mais uma vez."/>
   <translation tag="Load the required filaments or start anyway?" pt="Carregar os filamentos necessários ou iniciar mesmo assim?"/>
+  <translation tag="Load {} and Resume" pt="Carregar {} e retomar"/>
   <translation tag="Load, unload, and purge from here. Choose a material to set its temperatures first." pt="Carregue, descarregue e purgue aqui. Escolha primeiro um material para definir suas temperaturas."/>
   <translation tag="Load, unload, and swap spools, set temperatures, and monitor runout sensors." pt="Carregue, descarregue e troque carretéis, ajuste temperaturas e monitore os sensores de filamento."/>
   <translation tag="Load, unload, purge, and extrude filament" pt="Carregar, descarregar, purgar e extrudar filamento"/>
@@ -5201,6 +5207,7 @@
   <translation tag="The helper macros are installed and activate after Klipper restarts." pt="As macros de ajuda estão instaladas e são ativadas após reiniciar o Klipper."/>
   <translation tag="The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream." pt="O computador host não enviou os movimentos para a placa controladora a tempo, geralmente porque está sobrecarregado: uso alto de CPU ou swap, um cartão SD lento, uma fonte de alimentação instável ou uma transmissão de webcam."/>
   <translation tag="The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination." pt="O host não recebeu nada desta placa por vários segundos: um cabo USB ou CAN solto ou com defeito, a placa perdendo alimentação ou um barramento CAN sem terminação."/>
+  <translation tag="The hub is clear. {} can load now." pt="O hub está livre. {} já pode carregar."/>
   <translation tag="The label didn&apos;t print: {}" pt="A etiqueta não foi impressa: {}"/>
   <translation tag="The lane forgets this spool. The filament itself stays where it is." pt="A lane esquece este carretel. O filamento continua onde está."/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Press Save to save the spool." pt="As configurações da lane não foram alteradas e o carretel não foi salvo. Toque em Salvar para salvar o carretel."/>
@@ -6474,6 +6481,8 @@
   <translation tag="{} could not preload its filament" pt="{} não conseguiu pré-carregar o filamento"/>
   <translation tag="{} could not unload" pt="{} não conseguiu descarregar"/>
   <translation tag="{} could not unload its filament" pt="{} não conseguiu descarregar o filamento"/>
+  <translation tag="{} couldn&apos;t load: filament is still in the hub." pt="{} não conseguiu carregar: ainda há filamento no hub."/>
+  <translation tag="{} couldn&apos;t load: {}&apos;s filament is still in the hub." pt="{} não conseguiu carregar: o filamento de {} ainda está no hub."/>
   <translation tag="{} critical" pt="{} crítico(s)"/>
   <translation tag="{} critical hardware issues" pt="{} problemas críticos de hardware"/>
   <translation tag="{} d" pt="{} d"/>

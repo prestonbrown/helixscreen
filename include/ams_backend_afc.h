@@ -7,6 +7,7 @@
 #include "afc_status_parse.h"
 #include "ams_dryer.h"
 #include "ams_lane_faults.h"
+#include "ams_lane_move.h"
 #include "ams_lane_recovery.h"
 #include "ams_load_sensor_place.h"
 #include "ams_narration_matcher.h"
@@ -179,6 +180,7 @@ struct AfcUnitInfo {
 
 class AmsBackendAfc : public AmsSubscriptionBackend,
                       public helix::ILaneRecovery,
+                      public helix::ILaneMove,
                       public helix::INarrationMatcher,
                       public helix::IDryer,
                       public helix::ISpoolRetention,
@@ -207,6 +209,9 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         }
         if (tag == helix::type_tag<helix::ILaneRecovery>()) {
             return static_cast<helix::ILaneRecovery*>(this);
+        }
+        if (tag == helix::type_tag<helix::ILaneMove>()) {
+            return static_cast<helix::ILaneMove*>(this);
         }
         if (tag == helix::type_tag<helix::INarrationMatcher>()) {
             return static_cast<helix::INarrationMatcher*>(this);
@@ -530,6 +535,13 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// load switch triggered, and AFC naming this exact lane as active. See
     /// can_recover_lane_position() for why each is load-bearing.
     [[nodiscard]] bool can_recover_lane_position(int slot_index) const override;
+
+    /// LANE_MOVE LANE=<lane> DISTANCE=<mm>. AFC refuses it while printing but not
+    /// while paused, so it works a strand out of the hub during a paused print.
+    AmsError move_lane(int slot_index, float distance_mm) override;
+    /// The AFC_hub sensor of the hub the lane's `hub` field names; nullopt for a
+    /// direct lane or a hub AFC publishes no state for.
+    [[nodiscard]] std::optional<bool> hub_holds_filament(int slot_index) const override;
     /// AFC_LANE_RESET leaves error_state and the lane's Error status set, so a
     /// reset that reports success on the lane AFC names (current_lane) ends with
     /// clear_fault() (prestonbrown/helixscreen#2049). The verdict is read off the
@@ -1404,6 +1416,18 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     [[nodiscard]] std::vector<helix::RecoveryAction>
     recovery_actions_for_lane(const std::string& lane) const;
 
+    /// The fault for AFC's "<lane> Hub not clear when trying to load" in @p detail:
+    /// worded from the status (which lane's filament is in the hub), with Load and
+    /// Resume, Eject for the lane in the hub, and Recover. nullopt for any other
+    /// text. Caller holds mutex_.
+    [[nodiscard]] std::optional<helix::ErrorEvent>
+    hub_blocked_event_locked(const std::string& detail) const;
+    /// The slot whose filament sits in the hub @p loading_lane loads through, read
+    /// from the status: the lane the toolhead last held, else the one lane through
+    /// that hub AFC places on the shared path, else the hub's only other lane. -1
+    /// when none of those decides it. Caller holds mutex_.
+    [[nodiscard]] int hub_lane_blocking_locked(const std::string& loading_lane) const;
+
     /// current_error()'s event with @p cause as its detail (when non-empty) and
     /// @p lane as the lane to eject. Caller holds mutex_.
     [[nodiscard]] std::optional<helix::ErrorEvent>
@@ -1573,6 +1597,9 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// lane a toolchange is WORKING ON whether or not it reached the toolhead.
     /// Used by toolhead_is_free_unlocked() to mirror upstream's own guard.
     std::string toolhead_lane_;
+    /// The lane toolhead_lane_ named before it last changed: after a toolchange's
+    /// unload, the lane whose filament went back through the hub.
+    std::string previous_toolhead_lane_;
 
     /// Remaining AFC_CLEAR_MESSAGE sends allowed for the in-flight clear_fault().
     /// printer.AFC.message is a FIFO head and each clear pops one entry, so a

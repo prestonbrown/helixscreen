@@ -29,7 +29,8 @@ const char* RecoveryFaultModal::variant_for_style(const std::string& style) {
 
 bool RecoveryFaultModal::show_fault(lv_obj_t* parent, const std::string& title,
                                     const std::string& detail,
-                                    const std::vector<helix::RecoveryAction>& actions) {
+                                    const std::vector<helix::RecoveryAction>& actions,
+                                    const std::optional<helix::HubBlockedLoad>& hub_blocked) {
     // Close the one on screen first: its on_hide() hands the diagram back, which
     // would undo a publish made for the replacement.
     if (is_visible()) {
@@ -53,6 +54,10 @@ bool RecoveryFaultModal::show_fault(lv_obj_t* parent, const std::string& title,
     // unrecognised detail sets the subject to 0 (graphic hidden) and comes back
     // unchanged.
     const std::string message = fault_path_.apply(detail);
+    // Published before the dialog is built, so it opens in the hub's current state.
+    if (hub_blocked) {
+        hub_block_.begin(*hub_blocked, &fault_path_);
+    }
 
     // Every string the attr array points into lives until show() returns.
     std::vector<std::string> values;
@@ -83,6 +88,7 @@ bool RecoveryFaultModal::show_fault(lv_obj_t* parent, const std::string& title,
     attrs.push_back(nullptr);
 
     if (!Modal::show(parent, attrs.data())) {
+        hub_block_.end();
         fault_path_.release();
         return false;
     }
@@ -97,6 +103,7 @@ void RecoveryFaultModal::on_show() {
 }
 
 void RecoveryFaultModal::on_hide() {
+    hub_block_.end();
     fault_path_.release();
     if (close_reason_ != ModalCloseReason::Programmatic && dismiss_callback_) {
         dismiss_callback_();

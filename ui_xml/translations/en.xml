@@ -1596,6 +1596,7 @@
   <translation tag="Eject Velocity" en="Eject Velocity"/>
   <translation tag="Eject failed" en="Eject failed"/>
   <translation tag="Eject needs [force_move] enabled in printer config" en="Eject needs [force_move] enabled in printer config"/>
+  <translation tag="Eject {}" en="Eject {}"/>
   <translation tag="Ejecting" en="Ejecting"/>
   <translation tag="Electricity" en="Electricity"/>
   <translation tag="Electricity is added only when both are set" en="Electricity is added only when both are set"/>
@@ -1915,6 +1916,7 @@
   <translation tag="Favorites" en="Favorites"/>
   <translation tag="Feature not available" en="Feature not available"/>
   <translation tag="Features: " en="Features: "/>
+  <translation tag="Feed" en="Feed"/>
   <translation tag="Feed Assist" en="Feed Assist"/>
   <translation tag="Feed assist and bypass macros" en="Feed assist and bypass macros"/>
   <translation tag="Feed assist and debug tools" en="Feed assist and debug tools"/>
@@ -2403,6 +2405,8 @@
   <translation tag="Hub" en="Hub"/>
   <translation tag="Hub &amp; Cutter" en="Hub &amp; Cutter"/>
   <translation tag="Hub Bowden Length" en="Hub Bowden Length"/>
+  <translation tag="Hub: clear" en="Hub: clear"/>
+  <translation tag="Hub: filament" en="Hub: filament"/>
   <translation tag="Hue" en="Hue"/>
   <translation tag="Humidity" en="Humidity"/>
   <translation tag="Humidity Sensors" en="Humidity Sensors"/>
@@ -2777,6 +2781,7 @@
   <translation tag="Load Failed" en="Load Failed"/>
   <translation tag="Load Filament" en="Load Filament"/>
   <translation tag="Load Profile" en="Load Profile"/>
+  <translation tag="Load T{} and Resume" en="Load T{} and Resume"/>
   <translation tag="Load a filament first before trying to unload" en="Load a filament first before trying to unload"/>
   <translation tag="Load a matching spool, or load any slot by hand and resume." en="Load a matching spool, or load any slot by hand and resume."/>
   <translation tag="Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one" en="Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one"/>
@@ -2807,6 +2812,7 @@
   <translation tag="Load stopped" en="Load stopped"/>
   <translation tag="Load the head again. If it fails again, unload it, cut the filament end square and load it once more." en="Load the head again. If it fails again, unload it, cut the filament end square and load it once more."/>
   <translation tag="Load the required filaments or start anyway?" en="Load the required filaments or start anyway?"/>
+  <translation tag="Load {} and Resume" en="Load {} and Resume"/>
   <translation tag="Load, unload, and purge from here. Choose a material to set its temperatures first." en="Load, unload, and purge from here. Choose a material to set its temperatures first."/>
   <translation tag="Load, unload, and swap spools, set temperatures, and monitor runout sensors." en="Load, unload, and swap spools, set temperatures, and monitor runout sensors."/>
   <translation tag="Load, unload, purge, and extrude filament" en="Load, unload, purge, and extrude filament"/>
@@ -5201,6 +5207,7 @@
   <translation tag="The helper macros are installed and activate after Klipper restarts." en="The helper macros are installed and activate after Klipper restarts."/>
   <translation tag="The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream." en="The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream."/>
   <translation tag="The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination." en="The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination."/>
+  <translation tag="The hub is clear. {} can load now." en="The hub is clear. {} can load now."/>
   <translation tag="The label didn&apos;t print: {}" en="The label didn&apos;t print: {}"/>
   <translation tag="The lane forgets this spool. The filament itself stays where it is." en="The lane forgets this spool. The filament itself stays where it is."/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Press Save to save the spool." en="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Press Save to save the spool."/>
@@ -6474,6 +6481,8 @@
   <translation tag="{} could not preload its filament" en="{} could not preload its filament"/>
   <translation tag="{} could not unload" en="{} could not unload"/>
   <translation tag="{} could not unload its filament" en="{} could not unload its filament"/>
+  <translation tag="{} couldn&apos;t load: filament is still in the hub." en="{} couldn&apos;t load: filament is still in the hub."/>
+  <translation tag="{} couldn&apos;t load: {}&apos;s filament is still in the hub." en="{} couldn&apos;t load: {}&apos;s filament is still in the hub."/>
   <translation tag="{} critical" en="{} critical"/>
   <translation tag="{} critical hardware issues" en="{} critical hardware issues"/>
   <translation tag="{} d" en="{} d"/>

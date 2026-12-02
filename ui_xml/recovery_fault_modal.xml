@@ -26,7 +26,56 @@
     <!-- Capped so the AFC diagram and the button row in the footer stay on the
          card while a long fault message scrolls. -->
     <dialog_frame-body style_max_height="#dialog_content_pinned_max">
-      <text_body name="dialog_message" width="100%" text="$message" style_text_align="left" long_mode="wrap"/>
+      <text_body name="dialog_message" width="100%" text="$message" style_text_align="left" long_mode="wrap">
+        <bind_flag_if_eq subject="recovery_hub_state" flag="hidden" ref_value="2"/>
+      </text_body>
+      <!-- A load the hub refused (RecoveryHubBlock): once the hub reads clear the
+           body says so, and Load and Resume opens up. -->
+      <text_body name="dialog_message_hub_clear"
+                 width="100%" bind_text="recovery_hub_clear_text" style_text_align="left" long_mode="wrap">
+        <bind_flag_if_not_eq subject="recovery_hub_state" flag="hidden" ref_value="2"/>
+      </text_body>
+      <!-- The lane in the hub: who it is, what the hub sensor reads now, and a jog to
+           clear it. The jog row needs a known lane; the pill only a hub reading. -->
+      <ui_card name="hub_lane_card"
+               width="100%" height="content" flex_flow="column" style_pad_all="#space_sm" style_pad_gap="#space_xs"
+               style_bg_color="#screen_bg" scrollable="false">
+        <bind_flag_if_eq subject="recovery_hub_state" flag="hidden" ref_value="0"/>
+        <lv_obj width="100%"
+                height="content" flex_flow="row" style_flex_cross_place="center" style_pad_all="0"
+                style_pad_gap="#space_sm" style_bg_opa="0" style_border_width="0" scrollable="false">
+          <color_swatch name="hub_lane_swatch"
+                        color_subject="recovery_hub_lane_color" clickable="false" size="#space_xl" hit="0" reach="0">
+            <bind_flag_if_eq subject="recovery_hub_lane_known" flag="hidden" ref_value="0"/>
+          </color_swatch>
+          <text_body name="hub_lane_name" width="0" flex_grow="1" bind_text="recovery_hub_lane_name" long_mode="dots"/>
+          <status_pill name="hub_state_filament" text="Hub: filament" variant="warning">
+            <bind_flag_if_not_eq subject="recovery_hub_state" flag="hidden" ref_value="1"/>
+          </status_pill>
+          <status_pill name="hub_state_clear" text="Hub: clear" variant="success">
+            <bind_flag_if_not_eq subject="recovery_hub_state" flag="hidden" ref_value="2"/>
+          </status_pill>
+        </lv_obj>
+        <lv_obj name="hub_jog_row"
+                width="100%" height="content" flex_flow="row" style_flex_cross_place="center" style_pad_all="0"
+                style_pad_gap="#space_sm" style_bg_opa="0" style_border_width="0" scrollable="false">
+          <bind_flag_if_eq subject="recovery_hub_lane_known" flag="hidden" ref_value="0"/>
+          <z_adjust_steps name="hub_jog_steps"
+                          width="0" flex_grow="3" subject="recovery_hub_jog_step" callback="on_recovery_hub_jog_step"
+                          text0="5 mm" text1="10 mm" text2="20 mm" chip3_hidden="true" two_rows="false"
+                          chip_h="#cal_button_h"/>
+          <ui_button name="btn_hub_retract"
+                     width="0" height="#cal_button_h" flex_grow="1" style_min_width="content" style_pad_hor="#space_sm"
+                     icon="arrow_up" text="Retract" style_text_font="#font_small">
+            <event_cb trigger="clicked" callback="on_recovery_hub_retract"/>
+          </ui_button>
+          <ui_button name="btn_hub_feed"
+                     width="0" height="#cal_button_h" flex_grow="1" style_min_width="content" style_pad_hor="#space_sm"
+                     icon="arrow_down" text="Feed" style_text_font="#font_small">
+            <event_cb trigger="clicked" callback="on_recovery_hub_feed"/>
+          </ui_button>
+        </lv_obj>
+      </ui_card>
     </dialog_frame-body>
     <dialog_frame-footer>
       <!-- AFC filament position diagram: self-hides unless the message names an AFC
@@ -35,7 +84,8 @@
       <lv_obj width="100%"
               height="content" style_pad_left="#space_lg" style_pad_right="#space_lg" style_pad_top="0"
               style_pad_bottom="#space_lg" style_bg_opa="0" style_border_width="0" scrollable="false">
-        <bind_flag_if_eq subject="fault_path_segment" flag="hidden" ref_value="0"/>
+        <!-- With the hub card up, the smallest screen gives the diagram's height to the jog row. -->
+        <bind_flag_if cond="fault_path_segment eq 0 or (ui_breakpoint eq 0 and recovery_hub_state ne 0)" flag="hidden"/>
         <fault_path name="fault_path"/>
       </lv_obj>
       <!-- Buttons wired in RecoveryFaultModal::on_show() -->
@@ -44,7 +94,8 @@
                         secondary_variant="$secondary_variant" hide_secondary="$hide_secondary"
                         tertiary_text="$tertiary_text" tertiary_variant="$tertiary_variant"
                         hide_tertiary="$hide_tertiary" quaternary_text="$quaternary_text"
-                        quaternary_variant="$quaternary_variant" hide_quaternary="$hide_quaternary"/>
+                        quaternary_variant="$quaternary_variant" hide_quaternary="$hide_quaternary"
+                        primary_disable_subject="recovery_hub_load_held"/>
     </dialog_frame-footer>
   </view>
 </component>

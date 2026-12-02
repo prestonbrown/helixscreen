@@ -1359,6 +1359,7 @@ translations:
   : Chargez ou déchargez par étapes plus courtes, ou augmentez max_extrude_only_distance dans la section de l'extrudeur. Vérifiez que le trancheur et le G-code de démarrage s'accordent sur l'extrusion relative ou absolue.
   Load stopped: 'Chargement arrêté'
   "Load, unload, purge, and extrude filament": "Charger, décharger, purger et extruder le filament"
+  Load {} and Resume: 'Charger {} et reprendre'
   "Load, unload, and purge from here. Choose a material to set its temperatures first.": "Chargez, déchargez et purgez ici. Choisissez d'abord un matériau pour régler ses températures."
   "Load, unload, and swap spools, set temperatures, and monitor runout sensors.": "Chargez, déchargez et changez de bobine, réglez les températures et surveillez les capteurs de filament."
   ? "Long-press any tile to enter edit mode. The rebuilt grid lets you rearrange, resize, remove, or add widgets, and drag them between pages."
@@ -1711,6 +1712,7 @@ translations:
   Eject Velocity: Vitesse d'éjection
   Eject failed: Échec de l'éjection
   Eject needs [force_move] enabled in printer config: L'éjection nécessite l'activation de [force_move] dans la configuration de l'imprimante
+  Eject {}: 'Éjecter {}'
   Ejecting: Éjection
   Electricity: "Électricité"
   Electricity is added only when both are set: "L'électricité n'est ajoutée que lorsque les deux sont définis"
@@ -2034,6 +2036,7 @@ translations:
   Favorites: 'Favoris'
   Feature not available: Fonctionnalité non disponible
   'Features: ': 'Fonctionnalités : '
+  Feed: 'Avancer'
   Feed Assist: 'Assistance d''alimentation'
   Feed assist and bypass macros: 'Assistance d''alimentation et macros de bypass'
   Feed assist and debug tools: Assistance d'alimentation et outils de débogage
@@ -2532,6 +2535,8 @@ translations:
   Hub: Hub
   Hub & Cutter: 'Hub et coupeur'
   Hub Bowden Length: 'Longueur du bowden du hub'
+  'Hub: clear': 'Hub : libre'
+  'Hub: filament': 'Hub : filament'
   Hue: Teinte
   Humidity: Humidité
   Humidity inside the enclosure: Humidité dans l'enceinte
@@ -2929,6 +2934,7 @@ translations:
   Load Extruder: 'Charger l''extrudeur'
   Load Failed: 'Échec du chargement'
   Load Filament: Charger le filament
+  Load T{} and Resume: 'Charger T{} et reprendre'
   Load a filament first before trying to unload: Chargez d'abord du filament avant d'essayer de le décharger
   Load a matching spool, or load any slot by hand and resume.: Chargez une bobine correspondante, ou chargez n'importe quel slot à la main et reprenez.
   Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one: Chargez une nouvelle bobine dans ce slot, ou activez le réapprovisionnement automatique pour basculer sur une bobine équivalente
@@ -5399,6 +5405,7 @@ translations:
   : "L'ordinateur hôte n'a pas envoyé les mouvements à temps à la carte contrôleur, généralement parce qu'il est surchargé : forte utilisation du CPU ou du swap, carte SD lente, alimentation instable, ou flux de webcam."
   ? 'The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination.'
   : "L'hôte n'a rien reçu de cette carte pendant plusieurs secondes : un câble USB ou CAN desserré ou défaillant, une perte d'alimentation de la carte, ou un bus CAN sans terminaison."
+  The hub is clear. {} can load now.: 'Le hub est libre. {} peut maintenant charger.'
   "The label didn't print: {}": "L'étiquette ne s'est pas imprimée : {}"
   The lane forgets this spool. The filament itself stays where it is.: 'La voie oublie cette bobine. Le filament lui-même reste en place.'
   The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.: 'Les paramètres de la voie n''ont pas été modifiés et la bobine n''a pas été enregistrée. Appuyez sur Enregistrer pour enregistrer la bobine.'
@@ -6721,6 +6728,8 @@ translations:
   '{} could not preload its filament': '{} n''a pas pu précharger son filament'
   '{} could not unload': "{} n'a pas pu décharger"
   '{} could not unload its filament': '{} n''a pas pu décharger son filament'
+  "{} couldn't load: filament is still in the hub.": '{} n''a pas pu charger : du filament est encore dans le hub.'
+  "{} couldn't load: {}'s filament is still in the hub.": '{} n''a pas pu charger : le filament de {} est encore dans le hub.'
   '{} critical': '{} critique(s)'
   '{} critical hardware issues': '{} problèmes de matériel critique'
   '{} d': "{} j"

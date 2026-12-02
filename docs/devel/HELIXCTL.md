@@ -871,6 +871,8 @@ the mock's previous speed), `print-tune`, `ams`, `camera`,
 dialog, with AFC's position diagram or all four of Happy Hare's recovery buttons),
 `recovery-fault-u1-load` (a U1 head's failed load during a print, worded from its fault code;
 `HELIX_MOCK_PRINTER=snapmaker_u1`),
+`recovery-fault-hub-blocked` (a tool change whose load the hub refuses, with the jog for the lane
+in the hub; `HELIX_MOCK_AMS=afc HELIX_MOCK_AMS_STATE=hubjam`),
 `spaghetti-detection`, `bed-check` (the modal a printer bed check raises when it stops a
 print), `guided-load` and `guided-load-confirm` (the steps a stock load wizard leaves to
 the screen, opened on the hand-push step or on the extrusion question), `manual-load` (the

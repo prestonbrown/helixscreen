@@ -7,9 +7,11 @@
 #include "ui_modal.h"
 
 #include "error_event.h"
+#include "recovery_hub_block.h"
 
 #include <cstddef>
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -51,10 +53,14 @@ class RecoveryFaultModal : public Modal {
      * nor a guided flow closes the dialog and sends nothing; with no actions,
      * an OK button does.
      *
+     * With @p hub_blocked, the dialog also shows the card for the lane in the hub
+     * (RecoveryHubBlock) and holds the primary action until the hub reads clear.
+     *
      * @return true if the dialog is on screen
      */
     bool show_fault(lv_obj_t* parent, const std::string& title, const std::string& detail,
-                    const std::vector<helix::RecoveryAction>& actions);
+                    const std::vector<helix::RecoveryAction>& actions,
+                    const std::optional<helix::HubBlockedLoad>& hub_blocked = std::nullopt);
 
     void set_action_callback(ActionCallback callback) {
         action_callback_ = std::move(callback);
@@ -101,6 +107,7 @@ class RecoveryFaultModal : public Modal {
     ActionCallback action_callback_;
     DismissCallback dismiss_callback_;
     FaultPathHold fault_path_;
+    RecoveryHubBlock hub_block_;
 };
 
 } // namespace helix::ui

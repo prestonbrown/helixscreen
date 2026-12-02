@@ -1347,6 +1347,7 @@ translations:
   : Carregue ou descarregue em etapas menores, ou aumente max_extrude_only_distance na seção do extrusor. Verifique se o fatiador e o G-code inicial concordam sobre extrusão relativa ou absoluta.
   Load stopped: Carregamento interrompido
   "Load, unload, purge, and extrude filament": "Carregar, descarregar, purgar e extrudar filamento"
+  Load {} and Resume: 'Carregar {} e retomar'
   "Load, unload, and purge from here. Choose a material to set its temperatures first.": "Carregue, descarregue e purgue aqui. Escolha primeiro um material para definir suas temperaturas."
   "Load, unload, and swap spools, set temperatures, and monitor runout sensors.": "Carregue, descarregue e troque carretéis, ajuste temperaturas e monitore os sensores de filamento."
   ? "Long-press any tile to enter edit mode. The rebuilt grid lets you rearrange, resize, remove, or add widgets, and drag them between pages."
@@ -1699,6 +1700,7 @@ translations:
   Eject Velocity: Velocidade de Ejeção
   Eject failed: Falha ao ejetar
   Eject needs [force_move] enabled in printer config: A ejeção precisa de [force_move] habilitado na configuração da impressora
+  Eject {}: 'Ejetar {}'
   Ejecting: Ejetando
   Electricity: "Eletricidade"
   Electricity is added only when both are set: "A eletricidade só é somada quando ambos estão definidos"
@@ -2022,6 +2024,7 @@ translations:
   Favorites: 'Favoritos'
   Feature not available: Recurso não disponível
   'Features: ': 'Recursos: '
+  Feed: 'Avançar'
   Feed Assist: 'Assistência de alimentação'
   Feed assist and bypass macros: 'Assistência de alimentação e macros de bypass'
   Feed assist and debug tools: Assistência de alimentação e ferramentas de depuração
@@ -2520,6 +2523,8 @@ translations:
   Hub: Hub
   Hub & Cutter: 'Hub e cortador'
   Hub Bowden Length: 'Comprimento do bowden do hub'
+  'Hub: clear': 'Hub: livre'
+  'Hub: filament': 'Hub: filamento'
   Hue: Matiz
   Humidity: Umidade
   Humidity inside the enclosure: Umidade dentro da câmara
@@ -2917,6 +2922,7 @@ translations:
   Load Extruder: 'Carregar extrusor'
   Load Failed: 'Falha ao carregar'
   Load Filament: Carregar Filamento
+  Load T{} and Resume: 'Carregar T{} e retomar'
   Load a filament first before trying to unload: Carregue primeiro filamento antes de tentar descarregar
   Load a matching spool, or load any slot by hand and resume.: Carregue um carretel correspondente, ou carregue qualquer slot à mão e retome.
   Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one: Carregue um novo carretel neste slot, ou ative o reabastecimento automático para mudar para um equivalente
@@ -5387,6 +5393,7 @@ translations:
   : 'O computador host não enviou os movimentos para a placa controladora a tempo, geralmente porque está sobrecarregado: uso alto de CPU ou swap, um cartão SD lento, uma fonte de alimentação instável ou uma transmissão de webcam.'
   ? 'The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination.'
   : 'O host não recebeu nada desta placa por vários segundos: um cabo USB ou CAN solto ou com defeito, a placa perdendo alimentação ou um barramento CAN sem terminação.'
+  The hub is clear. {} can load now.: 'O hub está livre. {} já pode carregar.'
   "The label didn't print: {}": "A etiqueta não foi impressa: {}"
   The lane forgets this spool. The filament itself stays where it is.: 'A lane esquece este carretel. O filamento continua onde está.'
   The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.: 'As configurações da lane não foram alteradas e o carretel não foi salvo. Toque em Salvar para salvar o carretel.'
@@ -6709,6 +6716,8 @@ translations:
   '{} could not preload its filament': '{} não conseguiu pré-carregar o filamento'
   '{} could not unload': '{} não conseguiu descarregar'
   '{} could not unload its filament': '{} não conseguiu descarregar o filamento'
+  "{} couldn't load: filament is still in the hub.": '{} não conseguiu carregar: ainda há filamento no hub.'
+  "{} couldn't load: {}'s filament is still in the hub.": '{} não conseguiu carregar: o filamento de {} ainda está no hub.'
   '{} critical': '{} crítico(s)'
   '{} critical hardware issues': '{} problemas críticos de hardware'
   '{} d': "{} d"

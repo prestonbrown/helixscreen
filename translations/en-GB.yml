@@ -1351,6 +1351,7 @@ translations:
   : ''
   Load stopped: ''
   "Load, unload, purge, and extrude filament": ""
+  Load {} and Resume: ''
   "Load, unload, and purge from here. Choose a material to set its temperatures first.": ""
   "Load, unload, and swap spools, set temperatures, and monitor runout sensors.": ""
   ? "Long-press any tile to enter edit mode. The rebuilt grid lets you rearrange, resize, remove, or add widgets, and drag them between pages."
@@ -1695,6 +1696,7 @@ translations:
   Eject Velocity: ''
   Eject failed: ''
   Eject needs [force_move] enabled in printer config: ''
+  Eject {}: ''
   Ejecting: ''
   Electricity: "Electricity"
   Electricity is added only when both are set: "Electricity is added only when both are set"
@@ -2016,6 +2018,7 @@ translations:
   Favorites: Favourites
   Feature not available: ''
   'Features: ': ''
+  Feed: ''
   Feed Assist: ''
   Feed assist and bypass macros: ''
   Feed assist and debug tools: ''
@@ -2511,6 +2514,8 @@ translations:
   Hub: ''
   Hub & Cutter: ''
   Hub Bowden Length: ''
+  'Hub: clear': ''
+  'Hub: filament': ''
   Hue: ''
   Humidity: ''
   Humidity inside the enclosure: ''
@@ -2895,6 +2900,7 @@ translations:
   Load Extruder: ''
   Load Failed: ''
   Load Filament: ''
+  Load T{} and Resume: ''
   Load a filament first before trying to unload: ''
   Load a matching spool, or load any slot by hand and resume.: ''
   Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one: ''
@@ -5356,6 +5362,7 @@ translations:
   : ''
   ? 'The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination.'
   : ''
+  The hub is clear. {} can load now.: ''
   "The label didn't print: {}": ''
   The lane forgets this spool. The filament itself stays where it is.: ''
   The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.: ''
@@ -6673,6 +6680,8 @@ translations:
   '{} could not preload its filament': ''
   '{} could not unload': ''
   '{} could not unload its filament': ''
+  "{} couldn't load: filament is still in the hub.": ''
+  "{} couldn't load: {}'s filament is still in the hub.": ''
   '{} critical': ''
   '{} critical hardware issues': ''
   '{} d': ''

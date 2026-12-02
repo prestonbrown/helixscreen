@@ -2,6 +2,7 @@
 #pragma once
 
 #include <cctype>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -103,6 +104,18 @@ inline constexpr const char* kLoadLaneFlowId = "load_lane";
 /// Unloads RecoveryAction::lane in place, as the Filament panel's Unload does.
 inline constexpr const char* kUnloadLaneFlowId = "unload_lane";
 
+/// A load the hub refused because another lane's filament is still in it.
+struct HubBlockedLoad {
+    /// The lane that could not load (0-based slot index).
+    int loading_lane = -1;
+    /// The lane whose filament is in the hub, or -1 when the status cannot say.
+    int hub_lane = -1;
+    /// hub_lane as the fault text names it; empty when hub_lane is -1.
+    std::string hub_lane_name;
+    /// The body once the hub reads clear ("The hub is clear. lane1 can load now.").
+    std::string clear_text;
+};
+
 /// Result of classifying one gcode-response line. Produced by the pure
 /// `error_classify::classify()`; consumed by the router's presenter.
 struct ErrorEvent {
@@ -141,6 +154,10 @@ struct ErrorEvent {
     /// reports this same fault, or empty when it raises none. The fault dialog
     /// stands in for that prompt whichever arrives first.
     std::string firmware_prompt;
+    /// Set when this fault is a load the hub refused because filament already sits
+    /// in it. The fault dialog then offers a jog for the lane in the hub and holds
+    /// the load until the hub reads clear.
+    std::optional<HubBlockedLoad> hub_blocked;
 };
 
 /// Inputs the classifier needs beyond the raw line. Kept as a plain struct

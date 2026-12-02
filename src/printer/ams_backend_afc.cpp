@@ -1046,6 +1046,117 @@ AmsBackendAfc::recovery_actions_for_lane(const std::string& lane) const {
     return actions;
 }
 
+namespace {
+
+/// AFC.py TOOL_LOAD's refusal when the hub sensor reads filament, after the lane name.
+constexpr const char* kHubNotClearText = "Hub not clear when trying to load";
+
+/// AFC lane status words that place a lane's filament out on the shared path, past
+/// its own lane (AFC_lane.py AFCLaneState).
+bool status_on_shared_path(const std::string& status) {
+    return status == "Tooled" || status == "Tool Loaded" || status == "Tool Loading" ||
+           status == "Tool Unloading" || status == "HUB Loading";
+}
+
+bool is_direct_route(const std::string& hub) {
+    return hub.empty() || hub == "direct" || hub == "direct_load";
+}
+
+} // namespace
+
+int AmsBackendAfc::hub_lane_blocking_locked(const std::string& loading_lane) const {
+    // Caller holds mutex_.
+    const auto route = lane_hub_routing_.find(loading_lane);
+    if (route == lane_hub_routing_.end() || is_direct_route(route->second)) {
+        return -1;
+    }
+    std::vector<std::string> others;
+    for (int i = 0; i < slots_.slot_count(); ++i) {
+        const std::string name = slots_.name_of(i);
+        const auto r = lane_hub_routing_.find(name);
+        if (name != loading_lane && r != lane_hub_routing_.end() && r->second == route->second) {
+            others.push_back(name);
+        }
+    }
+    const auto pick = [&](const std::string& name) { return slots_.index_of(name); };
+
+    // A toolchange unloads one lane back through the hub, then loads the next.
+    for (const std::string& lane : {toolhead_lane_, previous_toolhead_lane_}) {
+        if (std::find(others.begin(), others.end(), lane) != others.end()) {
+            return pick(lane);
+        }
+    }
+    std::string on_path;
+    int on_path_count = 0;
+    for (const auto& lane : others) {
+        const auto sensors = lane_sensors_.find(lane);
+        if (sensors != lane_sensors_.end() && status_on_shared_path(sensors->second.status)) {
+            on_path = lane;
+            ++on_path_count;
+        }
+    }
+    if (on_path_count == 1) {
+        return pick(on_path);
+    }
+    if (others.size() == 1) {
+        return pick(others.front());
+    }
+    return -1;
+}
+
+std::optional<helix::ErrorEvent>
+AmsBackendAfc::hub_blocked_event_locked(const std::string& detail) const {
+    // Caller holds mutex_.
+    if (!helix::text_io::contains_ignore_case(detail, kHubNotClearText)) {
+        return std::nullopt;
+    }
+    const std::string loading = lane_named_by_locked(detail);
+    const int loading_slot = slots_.index_of(loading);
+    if (loading_slot < 0) {
+        return std::nullopt;
+    }
+    const int hub_slot = hub_lane_blocking_locked(loading);
+    const std::string hub_lane = hub_slot >= 0 ? slots_.name_of(hub_slot) : std::string{};
+
+    const std::string body =
+        hub_slot >= 0
+            ? fmt::format(
+                  fmt::runtime(lv_tr("{} couldn't load: {}'s filament is still in the hub.")),
+                  loading, hub_lane)
+            : fmt::format(fmt::runtime(lv_tr("{} couldn't load: filament is still in the hub.")),
+                          loading);
+
+    std::vector<helix::RecoveryAction> actions;
+    // AFC's own instruction for this fault: load the lane with its tool macro, then
+    // resume. The load pushes filament to the nozzle, so it needs the hotend up.
+    const int tool = slots_.tool_for_slot(loading_slot);
+    helix::RecoveryAction load;
+    load.label = tool >= 0 ? fmt::format(fmt::runtime(lv_tr("Load T{} and Resume")), tool)
+                           : fmt::format(fmt::runtime(lv_tr("Load {} and Resume")), loading);
+    // HEAD_LABEL_OK: AFC's T<n> is the lane's own load macro (its map), as AFC's text names it
+    std::string macro = tool >= 0 ? "T" + std::to_string(tool) : "CHANGE_TOOL LANE=" + loading;
+    load.gcode = macro + "\nRESUME";
+    load.log_tag = "afc::load_and_resume";
+    load.style = "primary";
+    load.needs_hot_nozzle = true;
+    load.requires_paused = true;
+    actions.push_back(std::move(load));
+    if (hub_slot >= 0) {
+        // Lane to spool only: no heat.
+        actions.push_back({fmt::format(fmt::runtime(lv_tr("Eject {}")), hub_lane),
+                           "LANE_UNLOAD LANE=" + hub_lane, "afc::lane_unload", ""});
+    }
+    actions.push_back({lv_tr("Recover"), "AFC_RESET", "afc::reset", "danger"});
+
+    helix::ErrorEvent e = helix::make_ams_fault_event(
+        helix::ErrorSource::AFC, lv_tr("Filament System Error"), body, std::move(actions));
+    e.raw_detail = detail;
+    e.hub_blocked = helix::HubBlockedLoad{
+        loading_slot, hub_slot, hub_lane,
+        fmt::format(fmt::runtime(lv_tr("The hub is clear. {} can load now.")), loading)};
+    return e;
+}
+
 std::optional<helix::ErrorEvent> AmsBackendAfc::current_error() const {
     std::lock_guard<std::mutex> lock(mutex_);
     return fault_event_locked(std::string(), current_lane_name_);
@@ -1076,6 +1187,13 @@ std::optional<helix::ErrorEvent> AmsBackendAfc::fault_event_locked(const std::st
     // condition the firmware does not agree is an error.
     if (!error_state_) {
         return std::nullopt;
+    }
+
+    if (auto hub_blocked = hub_blocked_event_locked(
+            !cause.empty()
+                ? cause
+                : (last_message_type_ == "error" ? last_seen_message_ : std::string{}))) {
+        return hub_blocked;
     }
 
     helix::ErrorEvent e =
@@ -1130,13 +1248,20 @@ AmsBackendAfc::classify_error(const std::string& raw_line,
                                            build_recovery_actions());
     }
 
-    // 2) Catch-all: any pausing !! while AFC is in an error state.
+    // 2) A load the hub refused, during a print: its own wording and actions.
+    if (ctx.is_paused) {
+        if (auto hub_blocked = hub_blocked_event_locked(detail)) {
+            return hub_blocked;
+        }
+    }
+
+    // 3) Catch-all: any pausing !! while AFC is in an error state.
     if (ctx.is_paused && error_state_) {
         return helix::make_ams_fault_event(helix::ErrorSource::AFC, lv_tr("Filament System Error"),
                                            detail, build_recovery_actions());
     }
 
-    // 3) Not an AFC-owned fault — let the generic classifier handle it.
+    // 4) Not an AFC-owned fault — let the generic classifier handle it.
     return std::nullopt;
 }
 
@@ -2420,7 +2545,11 @@ void AmsBackendAfc::apply_afc_state(const afc::StateDelta& afc, std::string& def
     // being worked. "Is the toolhead occupied" wants current_load and only
     // current_load — see can_recover_lane_position()'s toolhead guard.
     if (afc.mentions_load) {
-        toolhead_lane_ = afc.current_load.value_or("");
+        std::string now = afc.current_load.value_or("");
+        if (!toolhead_lane_.empty() && toolhead_lane_ != now) {
+            previous_toolhead_lane_ = toolhead_lane_;
+        }
+        toolhead_lane_ = std::move(now);
     }
 
     // What the toolhead holds is current_load's alone. current_lane names a lane
@@ -5495,6 +5624,36 @@ void AmsBackendAfc::clear_slot_override(int slot_index) {
         execute_gcode(fmt::format("SET_WEIGHT LANE={} WEIGHT=0", lane_name));
     }
     emit_event(kEventSlotChanged, std::to_string(slot_index));
+}
+
+AmsError AmsBackendAfc::move_lane(int slot_index, float distance_mm) {
+    std::string lane_name;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        lane_name = slots_.name_of(slot_index);
+        if (lane_name.empty()) {
+            return AmsErrorHelper::invalid_slot(lane_noun(), slot_index, slots_.slot_count() - 1);
+        }
+    }
+    // LANE_MOVE rejects a zero distance.
+    if (!std::isfinite(distance_mm) || distance_mm == 0.0f) {
+        return AmsErrorHelper::command_failed("LANE_MOVE", "zero or non-finite distance");
+    }
+    // DISTANCE is read with get_float (AFC.py cmd_LANE_MOVE).
+    return execute_gcode(fmt::format("LANE_MOVE LANE={} DISTANCE={:g}", lane_name, distance_mm));
+}
+
+std::optional<bool> AmsBackendAfc::hub_holds_filament(int slot_index) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto route = lane_hub_routing_.find(slots_.name_of(slot_index));
+    if (route == lane_hub_routing_.end() || is_direct_route(route->second)) {
+        return std::nullopt;
+    }
+    const auto hub = hub_sensors_.find(route->second);
+    if (hub == hub_sensors_.end()) {
+        return std::nullopt;
+    }
+    return hub->second;
 }
 
 bool AmsBackendAfc::can_recover_lane_position(int slot_index) const {

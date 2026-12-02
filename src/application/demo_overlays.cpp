@@ -28,6 +28,7 @@
 #include "action_prompt_modal.h"
 #include "ams_backend.h"
 #include "ams_error.h"
+#include "ams_lane_move.h"
 #include "ams_state.h"
 #include "ams_types.h"
 #include "app_globals.h"
@@ -35,10 +36,13 @@
 #include "camera_stream.h"
 #include "color_utils.h"
 #include "core/data_root_resolver.h"
+#include "core/update_queue.h"
 #include "demo_prompt_lines.h"
 #include "display_numbering.h"
 #include "filament_macro_profiles.h"
+#include "gcode_response_lines.h"
 #include "helix-xml/src/xml/lv_xml.h"
+#include "i_moonraker_client.h"
 #include "led/ui_led_control_overlay.h"
 #include "preflight_validator.h"
 #include "recovery_fault_modal.h"
@@ -346,6 +350,52 @@ bool show_demo_overlay(const std::string& name, std::string* error) {
             lv_obj_t* backdrop = modal->backdrop();
             ModalStack::instance().assume_ownership(backdrop, std::move(modal));
         }
+        return true;
+    }
+
+    if (name == "recovery-fault-hub-blocked") {
+        // A tool change whose unload leaves the old lane's tip in the hub: the new
+        // lane's load is refused, and the fault dialog offers a jog for the lane in the
+        // hub. Needs the AFC mock with HELIX_MOCK_AMS_STATE=hubjam and a lane loaded.
+        // The demo asks for the next lane's tool and raises the dialog from the
+        // firmware's own refusal line, as a paused print would.
+        AmsBackend* backend = AmsState::instance().get_backend();
+        IMoonrakerClient* client = get_moonraker_client();
+        const AmsSystemInfo info = backend ? backend->get_system_info() : AmsSystemInfo{};
+        if (!backend || !client || !backend->as<ILaneMove>() || info.current_slot < 0 ||
+            info.total_slots < 2) {
+            spdlog::warn("[Demo] recovery-fault-hub-blocked needs the AFC mock "
+                         "(HELIX_MOCK_AMS=afc, HELIX_MOCK_AMS_STATE=hubjam) with a lane loaded");
+            return true;
+        }
+        const int target = (info.current_slot + 1) % info.total_slots;
+        static const std::string kHandler = "helix_demo_hub_blocked";
+        client->register_method_callback(
+            "notify_gcode_response", kHandler, [client](const nlohmann::json& msg) {
+                for_each_gcode_response_line(msg, [client](const std::string& line) {
+                    if (line.find("Hub not clear") == std::string::npos) {
+                        return;
+                    }
+                    helix::ui::queue_update("demo_hub_blocked", [client, line]() {
+                        client->unregister_method_callback("notify_gcode_response", kHandler);
+                        AmsBackend* b = AmsState::instance().get_backend();
+                        ClassifyContext paused;
+                        paused.is_paused = true;
+                        const auto e = b ? b->classify_error(line, paused) : std::nullopt;
+                        if (!e) {
+                            return;
+                        }
+                        auto modal = std::make_unique<helix::ui::RecoveryFaultModal>();
+                        // The stack frees the demo instance when the dialog closes.
+                        if (modal->show_fault(lv_screen_active(), e->title, e->detail,
+                                              e->recovery_actions, e->hub_blocked)) {
+                            lv_obj_t* backdrop = modal->backdrop();
+                            ModalStack::instance().assume_ownership(backdrop, std::move(modal));
+                        }
+                    });
+                });
+            });
+        backend->change_tool(backend->get_slot_info(target).mapped_tool);
         return true;
     }
 

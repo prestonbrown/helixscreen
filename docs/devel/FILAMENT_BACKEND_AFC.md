@@ -774,6 +774,24 @@ See `path_segment_from_afc_sensors()` in `ams_types.h`.
 
 The bowden tube length from hub to toolhead is read from `AFC_hub.afc_bowden_length` and exposed as a slider in the device actions UI. Adjustable via `SET_BOWDEN_LENGTH LENGTH={mm}` G-code. The generic calibration-section `bowden_length` slider is advertised only when a hub has been discovered (`AFC.hubs` non-empty or an `AFC_hub` object seen): `SET_BOWDEN_LENGTH` is HUB-keyed, so a hub-less topology (PARALLEL / direct_load) has nothing it can address.
 
+#### Hub-blocked load (#2186)
+
+AFC's `TOOL_LOAD` refuses a lane with `"<lane> Hub not clear when trying to load."` while the
+hub sensor reads filament, and pauses a print for it. The lane it names is the one that could
+not load, never the one in the hub. `AmsBackendAfc::hub_blocked_event_locked` rewords it from the
+status ("lane1 couldn't load: lane0's filament is still in the hub.") and fills
+`ErrorEvent::hub_blocked`. The lane in the hub (`hub_lane_blocking_locked`) is, among the other
+lanes routed through the same hub: the lane AFC's `current_load` named last (a toolchange's
+unload goes back through the hub), else the one lane whose status word places it on the shared
+path (`Tooled`, `Tool Loaded`, `Tool Loading`, `Tool Unloading`, `HUB Loading`), else the hub's
+only other lane. Otherwise it names none, and the dialog drops the jog and the Eject.
+
+The actions are AFC's own instruction for the fault: Load T<n> and Resume (`T<n>` then `RESUME`,
+offered into a paused print only), Eject the lane in the hub (`LANE_UNLOAD`), and Recover
+(`AFC_RESET`). The fault dialog (`RecoveryHubBlock`) jogs the lane in the hub through
+`ILaneMove` (`LANE_MOVE LANE=<lane> DISTANCE=<mm>`, allowed while paused) and holds Load and
+Resume until `ILaneMove::hub_holds_filament()` reads the loading lane's hub clear.
+
 #### Per-Lane Stepper Fields
 
 Each `AFC_stepper` object provides sensor states (`prep`, `load`, `loaded_to_hub`), buffer state (`buffer_status`), filament readiness (`filament_status`), and distance to hub (`dist_hub`). These are cached in an `AfcLaneSensors` per lane, keyed by lane name (`include/ams_backend_afc.h#AfcLaneSensors`).
@@ -918,8 +936,8 @@ hardware and is a better answer than anything derivable from a shared hub sensor
 not mean what they say" is understood but only partly acted on. Each of the following is verified
 absent from `src/` and `include/`, and is recorded here so the reasoning is not re-derived:
 
-- **The diagnostic is not classified.** `AmsBackendAfc::classify_error()` has exactly two
-  AFC-owned branches: a toolhead-jam match, and a `ctx.is_paused && error_state_` catch-all
+- **The diagnostic is not classified.** `AmsBackendAfc::classify_error()` has three
+  AFC-owned branches: a toolhead-jam match, the hub-blocked load, and a `ctx.is_paused && error_state_` catch-all
   titled "Filament System Error". `"'<lane>' failed to reset to hub, load switch became false
   during reset"` matches neither on its own. It therefore renders as the generic title when the
   print happens to be paused and AFC is in an error state, and otherwise falls through to the
