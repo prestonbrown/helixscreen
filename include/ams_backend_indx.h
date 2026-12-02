@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-// Bondtech INDX: up to ten passive nozzles parked in a dock, picked up one at a
-// time by a Smart Head that carries the only extruder and the only (induction)
-// heater. A tool changer to the UI: one slot per tool, each with its own
-// filament and spool, a change is a swap.
+// Bondtech INDX: up to 64 passive nozzles (12 shown here) parked in a dock,
+// picked up one at a time by a Smart Head that carries the only extruder and
+// the only (induction) heater. A tool changer to the UI: one slot per tool,
+// each with its own filament and spool, a change is a swap.
 //
 // Built on AmsBackendToolChanger, which already owns the tool slots, the slot
 // store, the optimistic swap dispatch and park. INDX publishes no changer
@@ -13,6 +13,7 @@
 
 #include "ams_backend_toolchanger.h"
 #include "ams_edit_follow_up.h"
+#include "ams_nozzle_heat_command.h"
 #include "axis.h"
 #include "indx_contract.h"
 #include "tool_offsets.h"
@@ -25,11 +26,16 @@
 
 namespace helix {
 
-class AmsBackendIndx : public AmsBackendToolChanger, public IEditFollowUp {
+class AmsBackendIndx : public AmsBackendToolChanger,
+                       public IEditFollowUp,
+                       public INozzleHeatCommand {
   public:
     [[nodiscard]] void* capability(helix::TypeTag tag) override {
         if (tag == helix::type_tag<IEditFollowUp>()) {
             return static_cast<IEditFollowUp*>(this);
+        }
+        if (tag == helix::type_tag<INozzleHeatCommand>()) {
+            return static_cast<INozzleHeatCommand*>(this);
         }
         return AmsBackendToolChanger::capability(tag);
     }
@@ -75,6 +81,14 @@ class AmsBackendIndx : public AmsBackendToolChanger, public IEditFollowUp {
     }
 
     [[nodiscard]] std::string nozzle_heat_blocked_reason() const override;
+
+    /// INDX's `heat` line (INDX_SET_TEMP), its confirmed one where INDX
+    /// publishes it, for a target above 0 on the Smart Head's extruder, so
+    /// INDX's heat rules apply. nullopt (the heater command) without the screen
+    /// API or the action, for a line that names no {temp}, and for a target
+    /// that rounds to 0, which is never refused.
+    [[nodiscard]] std::optional<std::string> nozzle_target_gcode(const std::string& heater,
+                                                                 double celsius) const override;
 
     /// The macro homes; HelixScreen sends no G28 of its own.
     [[nodiscard]] bool delegates_homing_to_printer() const override {

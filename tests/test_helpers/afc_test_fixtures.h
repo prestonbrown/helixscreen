@@ -590,10 +590,14 @@ class AmsBackendAfcTestHelper : public AmsBackendAfc {
         return AfcTestAccess::hub_sensors(*this);
     }
     bool get_tool_start_sensor() const {
-        return AfcTestAccess::tool_start_sensor(*this);
+        const auto& sensors = AfcTestAccess::extruder_sensors(*this);
+        const auto it = sensors.find("extruder");
+        return it != sensors.end() && it->second.tool_start;
     }
     bool get_tool_end_sensor() const {
-        return AfcTestAccess::tool_end_sensor(*this);
+        const auto& sensors = AfcTestAccess::extruder_sensors(*this);
+        const auto it = sensors.find("extruder");
+        return it != sensors.end() && it->second.tool_end;
     }
     bool get_quiet_mode() const {
         return AfcTestAccess::afc_quiet_mode(*this);

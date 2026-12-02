@@ -379,7 +379,6 @@ translations:
   ASA: "ASA"
   AUTO FANS: АВТО ВЕНТИЛЯТОРЫ
   AUTO STATE: АВТО СОСТОЯНИЕ
-  AUTOMATION: АВТОМАТИЗАЦИЯ
   Abort: Прервать
   Abort already in progress: Прерывание уже выполняется
   Abort failed: Ошибка прерывания
@@ -827,6 +826,7 @@ translations:
   CHANGED FROM LAST SESSION: ИЗМЕНЕНО С ПРОШЛОЙ СЕССИИ
   CLOG: ЗАСОР
   COLOR SENSORS: ДАТЧИКИ ЦВЕТА
+  CONSOLE: КОНСОЛЬ
   Clipboard: "Буфер обмена"
   'Completed: {}': 'Завершено: {}'
   CONFIGURATION: КОНФИГУРАЦИЯ
@@ -1018,6 +1018,7 @@ translations:
   Check filament: Проверьте филамент
   Check for Updates: Проверить обновления
   Check Slot: Проверить слот
+  Check its cable and power. Lane actions return once it answers.: "Проверьте кабель и питание. Действия с каналами вернутся, когда она ответит."
   Check slot failed: Ошибка проверки слота
   Check Slots: Проверить
   Check slots failed: Ошибка проверки слотов
@@ -1106,6 +1107,7 @@ translations:
   Checking...: Проверка...
   Checking…: Проверка…
   Choose a Different Spool: 'Выбрать другую катушку'
+  Choose a lane: 'Выберите канал'
   Choose a discovered printer: "Выберите найденный принтер"
   Choose 12-hour or 24-hour time display: Выберите 12-часовой или 24-часовой формат времени
   Choose Filament: Выбрать филамент
@@ -1656,6 +1658,7 @@ translations:
   Do not turn the printer off until the update finishes.: 'Не выключайте принтер до завершения обновления.'
   Do what the message asks, then try again.: 'Выполните то, что требует сообщение, затем попробуйте снова.'
   Dock: Парковать
+  Dock checks and diagnostics: Проверка доков и диагностика
   Dock every toolhead first: 'Сначала поставьте все головки в доки'
   Dock position change too large: 'Слишком большое изменение положения дока'
   Dock position check failed for {}: 'Проверка положения дока не удалась: {}'
@@ -1663,6 +1666,7 @@ translations:
   Dock sensors disagree: Противоречие датчиков стыковки
   Dock tool: Состыковать инструмент
   Docking tool: Парковка инструмента
+  Docks, offsets and heater, step by step in INDX's dialogs: Доки, смещения и нагреватель, шаг за шагом в диалогах INDX
   Does clean filament come out of the nozzle?: "Из сопла выходит чистый филамент?"
   Don't Save: Не сохранять
   Don't ask again: Больше не спрашивать
@@ -2185,6 +2189,7 @@ translations:
   Filament stuck inside the CFS hub: Филамент застрял внутри хаба CFS
   Filament stuck on the nozzle: 'Филамент налип на сопло'
   Filament system found: 'Найдена система филамента'
+  Filament system not responding: "Система филамента не отвечает"
   Filament tracking & label printing: Учёт филамента и печать этикеток
   Filament tracking and inventory: Отслеживание и учёт филамента
   FilamentSensor: Датчик филамента
@@ -2348,6 +2353,7 @@ translations:
   HEPA: 'HEPA'
   HEPA filter: 'HEPA-фильтр'
   HEPA filter interval: 'Интервал HEPA-фильтра'
+  HISTORY: ИСТОРИЯ
   HOST: Хост
   HOST ACCESS: 'ДОСТУП К ХОСТУ'
   HOT: 'ГОРЯЧО'
@@ -2590,7 +2596,10 @@ translations:
   IMPORT FROM USB: ИМПОРТ С USB
   INCOMPLETE: "НЕ ПОЛНОСТЬЮ"
   INDX dock positions are not calibrated: "Позиции доков INDX не откалиброваны"
+  INDX gathers its logs and settings for Bondtech support: INDX собирает свои журналы и настройки для поддержки Bondtech
   INDX macros not recognized: "Макросы INDX не распознаны"
+  INDX writes its state to the console: INDX выводит своё состояние в консоль
+  INDX's own guided setup: Пошаговая настройка INDX
   INPUTS: ВХОДЫ
   IP Address / Hostname: IP-адрес / Имя хоста
   IP address: 'IP-адрес'
@@ -3060,6 +3069,7 @@ translations:
   MACHINE: МАШИНА
   MACRO DEVICES: МАКРО-УСТРОЙСТВА
   MAIN POWER BUTTON: ГЛАВНАЯ КНОПКА ПИТАНИЯ
+  MAINTENANCE: ОБСЛУЖИВАНИЕ
   MANUAL: ВРУЧНУЮ
   MB RAM: МБ ОЗУ
   MCU: MCU
@@ -4352,6 +4362,7 @@ translations:
   Replay Welcome Tour: Повторить приветственный тур
   Replenish ignores color: 'Пополнение игнорирует цвет'
   Replenishing filament...: Пополнение филамента...
+  Report INDX status: Сообщить состояние INDX
   Report saved to crash_report.txt: Отчёт сохранён в crash_report.txt
   Reprint: Повторить печать
   Reprint Last: Перепечатать последнюю
@@ -4508,6 +4519,7 @@ translations:
   : Выполните BLTOUCH_DEBUG COMMAND=reset и убедитесь, что щуп двигается свободно, а проводка исправна. Клонам может потребоваться pin_up_touch_mode_reports_triggered со значением False.
   Run Calibration Wizard: 'Запустить мастер калибровки'
   Run Dangerous Macro?: Запустить опасный макрос?
+  Run INDX setup: Запустить настройку INDX
   Run Macro: Запустить макрос
   Run Macro?: Запустить макрос?
   Run a Klipper macro when preheating this material: Запускать макрос Klipper при преднагреве этого материала
@@ -4581,6 +4593,7 @@ translations:
   Save Z-Offset: Сохранить Z-Offset
   Save Z-Offset Buttons: 'Кнопки сохранения Z-Offset'
   Save Z-Offset?: Сохранить Z-Offset?
+  Save a support bundle: Сохранить пакет для поддержки
   Save all: 'Сохранить все'
   Save and restart Klipper: Сохранить и перезапустить Klipper
   Save as {} mesh?: "Сохранить как сетку {}?"
@@ -4823,7 +4836,7 @@ translations:
   Show Sections: Показать разделы
   Show Touch Points: Показывать точки касания
   Show a confirmation dialog when tapping a macro: Показывать диалог подтверждения при нажатии на макрос
-  Show a shell on this machine under Tools. Anyone at the screen can then run commands on it.: 'Показывает в разделе «Инструменты» командную оболочку этой машины. Любой у экрана сможет выполнять на ней команды.'
+  Show a shell on this machine under Console. Anyone at the screen can then run commands on it.: 'Показывает в разделе «Консоль» командную оболочку этой машины. Любой у экрана сможет выполнять на ней команды.'
   Show and enter temperatures in Celsius or Fahrenheit: Показывать и вводить температуру в градусах Цельсия или Фаренгейта
   Show instead of dimming: Показывать вместо затемнения
   Show light controls for a light connected to this printer: 'Показывать управление подсветкой, подключённой к этому принтеру'
@@ -5168,7 +5181,6 @@ translations:
   THEME COLORS: ЦВЕТА ТЕМЫ
   THERMAL & AIR: 'ТЕПЛО И ВОЗДУХ'
   'TOGGLE: {}': 'ПЕРЕКЛЮЧИТЬ: {}'
-  TOOLS: ИНСТРУМЕНТЫ
   TPU: TPU
   Tab: 'Tab'
   Tag Parts: Отметить узлы

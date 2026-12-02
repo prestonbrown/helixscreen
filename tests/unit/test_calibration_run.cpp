@@ -634,18 +634,36 @@ TEST_CASE_METHOD(RunFixture, "a run with nothing kept offers no discard", "[cali
 TEST_CASE("a firmware-managed Z offset is set, and restored, by one command",
           "[calibration_run][zoffset]") {
     const helix::PrinterDiscovery plain;
-    CHECK(helix::zoffset::firmware_managed_offset_gcode(-1.245, plain, false) ==
+    CHECK(helix::zoffset::firmware_managed_offset_gcode(-1.245, plain, false, false) ==
           "SET_GCODE_OFFSET Z=-1.245");
 
     helix::PrinterDiscovery persisting;
     persisting.parse_objects(nlohmann::json::array({"gcode_macro SAVE_ZMOD_DATA"}));
     const std::string clear = helix::zoffset::stale_probe_delta_clear_gcode(persisting);
     REQUIRE_FALSE(clear.empty());
-    CHECK(helix::zoffset::firmware_managed_offset_gcode(0.05, persisting, false) ==
+    CHECK(helix::zoffset::firmware_managed_offset_gcode(0.05, persisting, false, true) ==
           clear + "\nSET_GCODE_OFFSET Z=0.050");
     // Under a print the delta is live and stays.
-    CHECK(helix::zoffset::firmware_managed_offset_gcode(0.05, persisting, true) ==
+    CHECK(helix::zoffset::firmware_managed_offset_gcode(0.05, persisting, true, true) ==
           "SET_GCODE_OFFSET Z=0.050");
+}
+
+TEST_CASE("a QIDI calibration result is stored by QIDI's own save while idle",
+          "[calibration_run][zoffset][qidi][2234]") {
+    helix::PrinterDiscovery qidi;
+    qidi.parse_objects(nlohmann::json::array(
+        {"save_variables", "gcode_macro save_zoffset", "gcode_macro set_zoffset"}));
+    // QIDI's PRINT_START replaces the live offset with the stored one, so an
+    // offset set while idle is kept only once the firmware's save stores it.
+    CHECK(helix::zoffset::firmware_managed_offset_gcode(-0.09, qidi, false, true) ==
+          "SET_GCODE_OFFSET Z=-0.090\nSAVE_ZOFFSET");
+    // Under a print its PRINT_END stores the live offset.
+    CHECK(helix::zoffset::firmware_managed_offset_gcode(-0.09, qidi, true, true) ==
+          "SET_GCODE_OFFSET Z=-0.090");
+    // Macros with QIDI's names on a printer that has reported no stored value
+    // may have no store behind them: nothing is written there.
+    CHECK(helix::zoffset::firmware_managed_offset_gcode(-0.09, qidi, false, false) ==
+          "SET_GCODE_OFFSET Z=-0.090");
 }
 
 TEST_CASE("a guided run's results read as the measured values", "[calibration_run]") {

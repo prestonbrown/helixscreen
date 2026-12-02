@@ -247,6 +247,10 @@ Bunny Box sets `mmu_vendor: Other`, so Happy Hare reports nothing that names the
 
 HelixScreen ships a **Q2 Happy Hare preset** (`assets/config/presets/qidi_q2.json`) for exactly this path: a Q2 running Happy Hare (e.g. Bunny Box) auto-detects and loads with the Happy Hare MMU pre-gate sensors and heaters wired up. The Q2 install and WiFi were confirmed working by a community user; HelixScreen owns no QIDI hardware, so the Q2 path is community-validated rather than team-tested (prestonbrown/helixscreen#997).
 
+## Z Offset
+
+Stock QIDI firmware keeps the Z offset as `z_offset` in `save_variables`: PRINT_START applies it with an absolute `SET_GCODE_OFFSET Z=`, PRINT_END and CANCEL_PRINT store the live offset back. HelixScreen treats it as firmware-managed (the QIDI row in `src/printer/z_offset_persistence.cpp#providers`), so Save Z Offset never folds it into the probe, and idle adjustments end with QIDI's own `SAVE_ZOFFSET`. Details: [`Z_OFFSET_PERSISTENCE.md`](../Z_OFFSET_PERSISTENCE.md) § "QIDI specifics".
+
 ## Fault codes
 
 QIDI's Klipper extras raise faults as `QD<k>_<module>_<index>` codes (`QDE_004_006`): module 002 is

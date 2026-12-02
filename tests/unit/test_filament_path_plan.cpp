@@ -17,6 +17,7 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../test_fixtures.h"
+#include "../test_helpers/afc_wire.h"
 #include "../test_helpers/ams_state_test_access.h"
 #include "../test_helpers/sample_checks.h"
 #include "../test_helpers/scoped_geometry.h"
@@ -3399,8 +3400,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "FilamentPath: a unit view ends where the over
         ams.clear_external_spool_info();
     }
     SECTION("a unit whose own tool holds one of its lanes gives that lane the trunk") {
-        helix::AmsBackendMock rig(16);
-        rig.set_torture_mode(true);
+        helix::test::StartedAfc<> rig(helix::test::afc_rig("torture"));
         const helix::AmsSystemInfo rig_info = rig.get_system_info();
         REQUIRE(rig_info.units.at(3).first_slot_global_index == 10); // EMU 1; lane1 is current
         ams_detail_setup_path_canvas(w, nullptr, 3, &rig, rig_info);

@@ -331,7 +331,6 @@ translations:
   ASA: "ASA"
   AUTO FANS: VENTOINHAS AUTO
   AUTO STATE: ESTADO AUTO
-  AUTOMATION: AUTOMAÇÃO
   Abort: Abortar
   Abort already in progress: Cancelamento já em andamento
   Abort failed: Falha ao abortar
@@ -771,6 +770,7 @@ translations:
   CHANGED FROM LAST SESSION: ALTERADO DESDE A ÚLTIMA SESSÃO
   CLOG: OBSTRUÇÃO
   COLOR SENSORS: SENSORES DE COR
+  CONSOLE: CONSOLE
   Clipboard: "Área de transferência"
   'Completed: {}': 'Concluído: {}'
   CONFIGURATION: CONFIGURAÇÃO
@@ -962,6 +962,7 @@ translations:
   Check filament: Verificar filamento
   Check for Updates: Verificar Atualizações
   Check Slot: Verificar slot
+  Check its cable and power. Lane actions return once it answers.: "Verifique o cabo e a alimentação. As ações de lane voltam quando ele responder."
   Check slot failed: Falha ao verificar slot
   Check Slots: Verificar
   Check slots failed: Falha ao verificar slots
@@ -1050,6 +1051,7 @@ translations:
   Checking...: Verificando...
   Checking…: Verificando…
   Choose a Different Spool: 'Escolher outro carretel'
+  Choose a lane: 'Escolha uma lane'
   Choose a discovered printer: "Escolha uma impressora encontrada"
   Choose 12-hour or 24-hour time display: Escolha exibição de hora em 12 ou 24 horas
   Choose Filament: Escolher Filamento
@@ -1596,6 +1598,7 @@ translations:
   Do not turn the printer off until the update finishes.: 'Não desligue a impressora até a atualização terminar.'
   Do what the message asks, then try again.: 'Faça o que a mensagem pede e tente novamente.'
   Dock: Encaixar
+  Dock checks and diagnostics: Verificação das docas e diagnóstico
   Dock every toolhead first: 'Coloque todos os cabeçotes na doca primeiro'
   Dock position change too large: 'Mudança da posição da doca grande demais'
   Dock position check failed for {}: 'Falha na verificação da posição da doca de {}'
@@ -1603,6 +1606,7 @@ translations:
   Dock sensors disagree: Sensores de encaixe divergentes
   Dock tool: Encaixar ferramenta
   Docking tool: Encaixando ferramenta
+  Docks, offsets and heater, step by step in INDX's dialogs: Docas, deslocamentos e aquecedor, passo a passo nos diálogos do INDX
   Does clean filament come out of the nozzle?: "Sai filamento limpo do bico?"
   Don't Save: Não Salvar
   Don't ask again: Não perguntar novamente
@@ -2125,6 +2129,7 @@ translations:
   Filament stuck inside the CFS hub: Filamento preso dentro do hub do CFS
   Filament stuck on the nozzle: 'Filamento grudado no bico'
   Filament system found: 'Sistema de filamento encontrado'
+  Filament system not responding: "O sistema de filamento não responde"
   Filament tracking & label printing: Rastreamento de filamento e impressão de etiquetas
   Filament tracking and inventory: Rastreamento e inventário de filamento
   FilamentSensor: Sensor de Filamento
@@ -2284,6 +2289,7 @@ translations:
   HEPA: 'HEPA'
   HEPA filter: 'Filtro HEPA'
   HEPA filter interval: 'Intervalo do filtro HEPA'
+  HISTORY: HISTÓRICO
   HOST: Host
   HOST ACCESS: 'ACESSO AO HOST'
   HOT: 'QUENTE'
@@ -2526,7 +2532,10 @@ translations:
   IMPORT FROM USB: IMPORTAR DO USB
   INCOMPLETE: "INCOMPLETA"
   INDX dock positions are not calibrated: "As posições das docas do INDX não estão calibradas"
+  INDX gathers its logs and settings for Bondtech support: O INDX reúne os seus registos e definições para o suporte da Bondtech
   INDX macros not recognized: "Macros do INDX não reconhecidas"
+  INDX writes its state to the console: O INDX escreve o seu estado na consola
+  INDX's own guided setup: A configuração guiada do INDX
   INPUTS: ENTRADAS
   IP Address / Hostname: Endereço IP / Hostname
   IP address: 'Endereço IP'
@@ -2996,6 +3005,7 @@ translations:
   MACHINE: MÁQUINA
   MACRO DEVICES: DISPOSITIVOS DE MACRO
   MAIN POWER BUTTON: BOTÃO DE ENERGIA PRINCIPAL
+  MAINTENANCE: MANUTENÇÃO
   MANUAL: MANUAL
   MB RAM: MB RAM
   MCU: MCU
@@ -4272,6 +4282,7 @@ translations:
   Replay Welcome Tour: Repetir Tour de Boas-Vindas
   Replenish ignores color: 'O reabastecimento ignora a cor'
   Replenishing filament...: Reabastecendo filamento...
+  Report INDX status: Comunicar o estado do INDX
   Report saved to crash_report.txt: Relatório salvo em crash_report.txt
   Reprint: Reimprimir
   Reprint Last: Reimprimir última
@@ -4428,6 +4439,7 @@ translations:
   : Execute BLTOUCH_DEBUG COMMAND=reset e verifique se o pino se move livremente e se a fiação está boa. Clones podem precisar de pin_up_touch_mode_reports_triggered definido como False.
   Run Calibration Wizard: 'Executar o assistente de calibração'
   Run Dangerous Macro?: Executar Macro Perigosa?
+  Run INDX setup: Executar a configuração do INDX
   Run Macro: Executar macro
   Run Macro?: Executar Macro?
   Run a Klipper macro when preheating this material: Executar uma macro Klipper ao pré-aquecer este material
@@ -4501,6 +4513,7 @@ translations:
   Save Z-Offset: Salvar Z-Offset
   Save Z-Offset Buttons: 'Botões de salvar Z-Offset'
   Save Z-Offset?: Salvar Z-Offset?
+  Save a support bundle: Guardar um pacote de suporte
   Save all: 'Salvar tudo'
   Save and restart Klipper: Salvar e reiniciar o Klipper
   Save as {} mesh?: "Salvar como malha de {}?"
@@ -4743,7 +4756,7 @@ translations:
   Show Sections: Mostrar Seções
   Show Touch Points: Mostrar pontos de toque
   Show a confirmation dialog when tapping a macro: Mostrar diálogo de confirmação ao tocar em uma macro
-  Show a shell on this machine under Tools. Anyone at the screen can then run commands on it.: 'Mostra um shell desta máquina em Ferramentas. Qualquer pessoa diante da tela poderá executar comandos nela.'
+  Show a shell on this machine under Console. Anyone at the screen can then run commands on it.: 'Mostra um shell desta máquina em Console. Qualquer pessoa diante da tela poderá executar comandos nela.'
   Show and enter temperatures in Celsius or Fahrenheit: Exibir e inserir temperaturas em Celsius ou Fahrenheit
   Show instead of dimming: Exibir em vez de escurecer
   Show light controls for a light connected to this printer: 'Mostrar os controles de uma luz conectada a esta impressora'
@@ -5080,7 +5093,6 @@ translations:
   THEME COLORS: CORES DO TEMA
   THERMAL & AIR: 'TÉRMICO E AR'
   'TOGGLE: {}': 'ALTERNAR: {}'
-  TOOLS: FERRAMENTAS
   TPU: TPU
   Tab: 'Tab'
   Tag Parts: Marcar Componentes

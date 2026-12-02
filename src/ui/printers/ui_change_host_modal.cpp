@@ -441,6 +441,7 @@ void ChangeHostModal::register_callbacks() {
     lv_xml_register_event_cb(nullptr, "on_change_host_save", on_save_cb);
     lv_xml_register_event_cb(nullptr, "on_change_host_cancel", on_cancel_cb);
     lv_xml_register_event_cb(nullptr, "on_change_host_printer_picked", on_printer_picked_cb);
+    lv_xml_register_event_cb(nullptr, "on_change_host_dropdown_closed", on_dropdown_closed_cb);
 
     callbacks_registered_ = true;
     spdlog::trace("[ChangeHostModal] Callbacks registered");
@@ -466,8 +467,14 @@ void ChangeHostModal::on_cancel_cb(lv_event_t* e) {
 
 void ChangeHostModal::on_printer_picked_cb(lv_event_t* e) {
     if (auto* self = Modal::from_event<ChangeHostModal>(e)) {
-        auto* dropdown = static_cast<lv_obj_t*>(lv_event_get_target(e));
-        self->handle_printer_picked(lv_dropdown_get_selected(dropdown));
+        self->handle_printer_picked(static_cast<lv_obj_t*>(lv_event_get_target(e)));
+    }
+}
+
+void ChangeHostModal::on_dropdown_closed_cb(lv_event_t* e) {
+    if (auto* self = Modal::from_event<ChangeHostModal>(e)) {
+        self->discovered_.closed(self->discovery_lifetime_.token(),
+                                 [self]() { return self->printer_dropdown(); });
     }
 }
 
@@ -503,21 +510,16 @@ void ChangeHostModal::stop_discovery() {
     discovered_.clear();
 }
 
-void ChangeHostModal::show_discovered(const std::vector<helix::DiscoveredPrinter>& printers) {
-    discovered_ = printers;
-    if (!dialog()) {
-        return;
-    }
-    lv_obj_t* dropdown = helix::ui::find_required(dialog(), "printer_dropdown", get_name());
-    if (dropdown) {
-        const bool searching = discovery_ && discovery_->is_discovering();
-        lv_dropdown_set_options(dropdown,
-                                helix::discovered_printer_options(printers, searching).c_str());
-    }
+lv_obj_t* ChangeHostModal::printer_dropdown() {
+    return dialog() ? helix::ui::find_required(dialog(), "printer_dropdown", get_name()) : nullptr;
 }
 
-void ChangeHostModal::handle_printer_picked(uint32_t selected) {
-    const helix::DiscoveredPrinter* picked = helix::discovered_printer_at(discovered_, selected);
+void ChangeHostModal::show_discovered(const std::vector<helix::DiscoveredPrinter>& printers) {
+    discovered_.update(printer_dropdown(), printers, discovery_ && discovery_->is_discovering());
+}
+
+void ChangeHostModal::handle_printer_picked(lv_obj_t* dropdown) {
+    const helix::DiscoveredPrinter* picked = discovered_.selected(dropdown);
     if (!picked) {
         return;
     }
@@ -768,15 +770,7 @@ bool offer_moved_address(const std::string& title, const std::string& message,
 std::string normalized_hostname(std::string name) {
     std::transform(name.begin(), name.end(), name.begin(),
                    [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    if (!name.empty() && name.back() == '.') {
-        name.pop_back();
-    }
-    const std::string suffix = ".local";
-    if (name.size() > suffix.size() &&
-        name.compare(name.size() - suffix.size(), suffix.size(), suffix) == 0) {
-        name.resize(name.size() - suffix.size());
-    }
-    return name;
+    return short_hostname(std::move(name));
 }
 
 /// The one browse a failure escalation runs; `mdns` is set while it is in flight.

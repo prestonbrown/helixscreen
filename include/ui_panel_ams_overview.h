@@ -63,6 +63,7 @@ struct LaneBarsGeometry {
     /// unit (a fed head's chain ends at its routed bay): those lanes get no
     /// spool box here, the upstream lane already draws the box.
     uint32_t upstream_mask = 0;
+    int32_t height = 0; ///< A tile's bars take the art area's height
 };
 
 /// Whether bars built for @p built must be rebuilt for @p now. Each bar binds
@@ -70,7 +71,8 @@ struct LaneBarsGeometry {
 /// count still needs new bars; color, fill and state repaint in place.
 inline bool lane_bars_stale(const LaneBarsGeometry& built, const LaneBarsGeometry& now) {
     return built.first_slot != now.first_slot || built.slot_count != now.slot_count ||
-           built.width != now.width || built.upstream_mask != now.upstream_mask;
+           built.width != now.width || built.upstream_mask != now.upstream_mask ||
+           built.height != now.height;
 }
 
 /// What a unit card does with its environment readout.
@@ -310,9 +312,10 @@ class AmsOverviewPanel : public PanelBase {
     int units_refreshes_ = 0; ///< refresh_units() runs, for tests
 
     // === Setup Helpers ===
-    /// @p noun is the backend's word for one position, so a card reads "4 lanes"
-    /// on AFC and "4 gates" on Happy Hare rather than always "4 slots".
-    void create_unit_cards(const helix::AmsSystemInfo& info, helix::ui::LaneNoun noun);
+    /// Each card counts its unit's positions in @p backend's word for them
+    /// (helix::lane_noun_for() its first lane), so a card reads "4 lanes" on AFC and
+    /// "4 gates" on Happy Hare rather than always "4 slots".
+    void create_unit_cards(const helix::AmsSystemInfo& info, const helix::AmsBackend& backend);
     // The mini bars take no current_slot: the active-lane outline comes from the
     // per-slot active-loaded subject, not from comparing against current_slot.
     /// Whether a unit is drawn as an art tile.
@@ -342,7 +345,8 @@ class AmsOverviewPanel : public PanelBase {
     /// The share of the overview's column, in percent, the path below the tiles keeps.
     static constexpr int32_t kOverviewPathSharePct = 45;
     static void on_cards_row_resized(lv_event_t* e);
-    void update_unit_card(UnitCard& card, const helix::AmsUnit& unit, helix::ui::LaneNoun noun);
+    void update_unit_card(UnitCard& card, const helix::AmsUnit& unit,
+                          const helix::AmsBackend& backend);
     void create_mini_bars(UnitCard& card, const helix::AmsUnit& unit);
     void refresh_system_path(const helix::AmsSystemInfo& info, int current_slot);
     /// Re-sample every unit card's centre and push it to the path canvas. Must run

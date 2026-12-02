@@ -379,7 +379,6 @@ translations:
   ASA: ASA
   AUTO FANS: AUTO WENTYLATORY
   AUTO STATE: AUTO STAN
-  AUTOMATION: AUTOMATYZACJA
   Abort: Przerwij
   Abort already in progress: Przerywanie już trwa
   Abort failed: Przerwanie nieudane
@@ -829,6 +828,7 @@ translations:
   CHANGED FROM LAST SESSION: ZMIENIONE OD OSTATNIEJ SESJI
   CLOG: ZATOR
   COLOR SENSORS: CZUJNIKI KOLORU
+  CONSOLE: KONSOLA
   Clipboard: Schowek
   'Completed: {}': 'Zakończono: {}'
   CONFIGURATION: KONFIGURACJA
@@ -1020,6 +1020,7 @@ translations:
   Check filament: Sprawdź filament
   Check for Updates: Sprawdź aktualizacje
   Check Slot: Sprawdź slot
+  Check its cable and power. Lane actions return once it answers.: "Sprawdź kabel i zasilanie. Akcje torów wrócą, gdy odpowie."
   Check slot failed: Sprawdzenie slotu nieudane
   Check Slots: Sprawdź sloty
   Check slots failed: Sprawdzenie slotów nieudane
@@ -1109,6 +1110,7 @@ translations:
   Checking...: Sprawdzanie...
   Checking…: Sprawdzanie…
   Choose a Different Spool: Wybierz inną szpulę
+  Choose a lane: 'Wybierz tor'
   Choose a discovered printer: Wybierz wykrytą drukarkę
   Choose 12-hour or 24-hour time display: Wybierz zegar 12- lub 24-godzinny
   Choose Filament: Wybierz filament
@@ -1403,6 +1405,7 @@ translations:
   Load, unload, and swap spools, set temperatures, and monitor runout sensors.: Ładuj, rozładowuj i wymieniaj szpule, ustawiaj temperatury i monitoruj czujniki końca filamentu.
   ? Long-press any tile to enter edit mode. The rebuilt grid lets you rearrange, resize, remove, or add widgets, and drag them between pages.
   : Przytrzymaj dowolny kafelek, aby wejść w tryb edycji. Nowa siatka pozwala przestawiać, zmieniać rozmiar, usuwać lub dodawać widżety i przeciągać je między stronami.
+  MAINTENANCE: KONSERWACJA
   Moonraker answered at {}.: Moonraker odpowiedział pod {}.
   New hardware found: 'Znaleziono nowy sprzęt'
   New in 1.1: Nowości w 1.1
@@ -1657,6 +1660,7 @@ translations:
   Do not turn the printer off until the update finishes.: Nie wyłączaj drukarki do końca aktualizacji.
   Do what the message asks, then try again.: Zrób to, o co prosi komunikat, i spróbuj ponownie.
   Dock: Dok
+  Dock checks and diagnostics: Sprawdzanie doków i diagnostyka
   Dock every toolhead first: Najpierw zadokuj każdą głowicę
   Dock position change too large: Zbyt duża zmiana pozycji doku
   Dock position check failed for {}: Sprawdzenie pozycji doku nieudane dla {}
@@ -1664,6 +1668,7 @@ translations:
   Dock sensors disagree: Czujniki doku są sprzeczne
   Dock tool: Zadokuj narzędzie
   Docking tool: Dokowanie narzędzia
+  Docks, offsets and heater, step by step in INDX's dialogs: Doki, przesunięcia i grzałka, krok po kroku w oknach INDX
   Does clean filament come out of the nozzle?: Czy z dyszy wychodzi czysty filament?
   Don't Save: Nie zapisuj
   Don't ask again: Nie pytaj ponownie
@@ -2194,6 +2199,7 @@ translations:
   Filament stuck inside the CFS hub: Filament utknął w hubie CFS
   Filament stuck on the nozzle: Filament przykleił się do dyszy
   Filament system found: 'Znaleziono system filamentu'
+  Filament system not responding: "System filamentu nie odpowiada"
   Filament tracking & label printing: Śledzenie filamentu i drukowanie etykiet
   Filament tracking and inventory: Śledzenie i magazyn filamentu
   FilamentSensor: FilamentSensor
@@ -2364,6 +2370,7 @@ translations:
   HEPA: HEPA
   HEPA filter: Filtr HEPA
   HEPA filter interval: Interwał filtra HEPA
+  HISTORY: HISTORIA
   HOST: HOST
   HOST ACCESS: DOSTĘP DO HOSTA
   HOT: GORĄCY
@@ -2604,7 +2611,10 @@ translations:
   IMPORT FROM USB: IMPORT Z USB
   INCOMPLETE: NIEKOMPLETNE
   INDX dock positions are not calibrated: Pozycje doków INDX nie są skalibrowane
+  INDX gathers its logs and settings for Bondtech support: INDX zbiera swoje logi i ustawienia dla wsparcia Bondtech
   INDX macros not recognized: Nie rozpoznano makr INDX
+  INDX writes its state to the console: INDX zapisuje swój stan w konsoli
+  INDX's own guided setup: Konfiguracja krok po kroku INDX
   INPUTS: WEJŚCIA
   IP Address / Hostname: Adres IP / nazwa hosta
   IP address: Adres IP
@@ -4437,6 +4447,7 @@ translations:
   Replay Welcome Tour: Powtórz wycieczkę powitalną
   Replenish ignores color: Uzupełnianie ignoruje kolor
   Replenishing filament...: Uzupełnianie filamentu...
+  Report INDX status: Zgłoś stan INDX
   Report saved to crash_report.txt: Zapisano raport w crash_report.txt
   Reprint: Drukuj ponownie
   Reprint Last: Drukuj ostatni ponownie
@@ -4594,6 +4605,7 @@ translations:
   : Uruchom BLTOUCH_DEBUG COMMAND=reset i sprawdź, czy pin porusza się swobodnie, a okablowanie jest sprawne. Klony mogą wymagać ustawienia pin_up_touch_mode_reports_triggered na False.
   Run Calibration Wizard: Uruchom kreator kalibracji
   Run Dangerous Macro?: Uruchomić niebezpieczne makro?
+  Run INDX setup: Uruchom konfigurację INDX
   Run Macro: Uruchom makro
   Run Macro?: Uruchomić makro?
   Run a Klipper macro when preheating this material: Uruchom makro Klippera przy podgrzewaniu tego materiału
@@ -4666,6 +4678,7 @@ translations:
   Save Z-Offset: Zapisz offset Z
   Save Z-Offset Buttons: Przyciski zapisu offsetu Z
   Save Z-Offset?: Zapisać offset Z?
+  Save a support bundle: Zapisz pakiet dla wsparcia
   Save all: Zapisz wszystko
   Save and restart Klipper: Zapisz i uruchom ponownie Klippera
   Save as {} mesh?: Zapisać jako siatkę {}?
@@ -4909,7 +4922,7 @@ translations:
   Show Sections: Pokaż sekcje
   Show Touch Points: Pokaż punkty dotyku
   Show a confirmation dialog when tapping a macro: Pokazuj okno potwierdzenia po dotknięciu makra
-  Show a shell on this machine under Tools. Anyone at the screen can then run commands on it.: Pokaż powłokę tej maszyny w Narzędziach. Każdy przy ekranie może wtedy wykonywać na niej polecenia.
+  Show a shell on this machine under Console. Anyone at the screen can then run commands on it.: Pokaż powłokę tej maszyny w Konsoli. Każdy przy ekranie może wtedy wykonywać na niej polecenia.
   Show and enter temperatures in Celsius or Fahrenheit: Pokazuj i wpisuj temperatury w stopniach Celsjusza lub Fahrenheita
   Show instead of dimming: Pokaż zamiast przyciemniać
   Show light controls for a light connected to this printer: Pokaż sterowanie oświetleniem podłączonym do tej drukarki
@@ -5255,7 +5268,6 @@ translations:
   THEME COLORS: KOLORY MOTYWU
   THERMAL & AIR: TEMPERATURA I POWIETRZE
   'TOGGLE: {}': 'PRZEŁĄCZ: {}'
-  TOOLS: NARZĘDZIA
   TPU: TPU
   Tab: Karta
   Tag Parts: Oznacz części

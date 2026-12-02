@@ -1162,7 +1162,8 @@ bool AmsBackendAd5xIfs::apply_ifs_tool_map_locked(const ad5x::ToolMap& parsed) {
 
 std::optional<bool> AmsBackendAd5xIfs::slot_insert_presence(int slot_index) const {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (!valid_slot(slot_index) || !(ifs_status_ports_seen_.load() || has_per_port_sensors_))
+    if (!valid_slot(slot_index) || !ifs_answering() ||
+        !(ifs_status_ports_seen_.load() || has_per_port_sensors_))
         return std::nullopt;
     return port_presence_[static_cast<size_t>(slot_index)];
 }
@@ -1281,6 +1282,9 @@ void AmsBackendAd5xIfs::update_slot_from_state(int slot_index) {
 
     bool is_active_slot = (system_info_.current_slot == slot_index);
     bool has_filament = port_presence_[idx];
+    // The head switch is on the printer's own board and stays live; the port
+    // reading comes over the IFS link and does not.
+    const bool ports_live = ifs_answering();
 
     SlotStatus prev_status = entry->info.status;
     // The seated lane is LOADED whenever the head sensor sees filament,
@@ -1298,6 +1302,9 @@ void AmsBackendAd5xIfs::update_slot_from_state(int slot_index) {
     // the precondition for has_per_slot_loaded_authority().
     if (is_active_slot && head_filament_) {
         entry->info.status = SlotStatus::LOADED;
+    } else if (!ports_live) {
+        entry->info.status =
+            is_active_slot && head_reads_loaded_locked() ? SlotStatus::LOADED : SlotStatus::UNKNOWN;
     } else if (has_filament) {
         entry->info.status = SlotStatus::AVAILABLE;
     } else {
@@ -1347,7 +1354,7 @@ void AmsBackendAd5xIfs::update_slot_from_state(int slot_index) {
         // spoken, which is a sensor nobody has queried rather than an empty
         // lane. The record is filed either way: "nothing observed" and "no
         // translation ran" are different facts.
-        if (ifs_status_ports_seen_.load() || has_per_port_sensors_) {
+        if (ports_live && (ifs_status_ports_seen_.load() || has_per_port_sensors_)) {
             // The seated lane holding the head's filament is present whatever its port
             // reads: the tail of a spool has cleared the port sensor and still prints.
             sensed.present = port_presence_[idx] || entry->info.status == SlotStatus::LOADED;
@@ -1963,8 +1970,10 @@ AmsSystemInfo AmsBackendAd5xIfs::get_system_info() const {
 
     auto info = slots_.build_system_info(system_info_);
     // Motion-only firmware publishes no head switch: no toolhead sensor to show.
-    for (auto& unit : info.units)
+    for (auto& unit : info.units) {
         unit.has_toolhead_sensor = head_switch_seen_;
+        unit.connected = ifs_answering();
+    }
 
     info.tool_to_slot_map.clear();
     for (int t = 0; t < kToolMapSize; ++t) {
@@ -2036,10 +2045,10 @@ bool AmsBackendAd5xIfs::can_unload_from_toolhead(int slot_index) const {
 
 PathSegment AmsBackendAd5xIfs::get_filament_segment() const {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (head_filament_) {
+    if (head_reads_loaded_locked()) {
         return PathSegment::NOZZLE;
     }
-    if (active_tool_ >= 0 && active_tool_ < kToolMapSize) {
+    if (ifs_answering() && active_tool_ >= 0 && active_tool_ < kToolMapSize) {
         int port = tool_map_[static_cast<size_t>(active_tool_)];
         if (valid_port(port) && port_presence_[static_cast<size_t>(port - 1)]) {
             return PathSegment::LANE;
@@ -2055,11 +2064,16 @@ PathSegment AmsBackendAd5xIfs::get_slot_filament_segment(int slot_index) const {
     }
 
     auto idx = static_cast<size_t>(slot_index);
+    bool is_active = (system_info_.current_slot == slot_index);
+    // With the IFS offline no lane reading is confirmed. Only the head switch,
+    // on the printer's own board, still speaks for the seated lane.
+    if (!ifs_answering()) {
+        return is_active && head_reads_loaded_locked() ? PathSegment::NOZZLE : PathSegment::NONE;
+    }
     if (!port_presence_[idx]) {
         return PathSegment::NONE;
     }
 
-    bool is_active = (system_info_.current_slot == slot_index);
     if (is_active && head_filament_) {
         return PathSegment::NOZZLE;
     }
@@ -2857,9 +2871,25 @@ AmsError AmsBackendAd5xIfs::clear_fault(int /*slot_index*/) {
 }
 
 AmsError AmsBackendAd5xIfs::do_cancel() {
-    auto err = check_preconditions();
-    if (!err.success())
-        return err;
+    // Cancel is the way out of a running or stuck operation, so the busy and
+    // link refusals of check_preconditions() would defeat it: cancel() reaches
+    // here only with an operation in flight, and needs only a started backend.
+    //
+    // With the IFS offline it still goes out. Z-Mod's IFS_UNLOCK runs IFS_F18,
+    // whose serial wait yields to Klipper's reactor and gives up after 10 s,
+    // then _recover() sends IFS_F112 and IFS_F18 under their own bounded waits
+    // before a G-code error comes back. Klipper never hangs, but its G-code
+    // queue is held for about 25 s: a cancel during a print with the IFS dead
+    // stalls the print's motion that long.
+    if (!running_) {
+        return AmsErrorHelper::not_connected(std::string(backend_log_tag()) +
+                                             " backend not started");
+    }
+    // The rule the Cancel button follows: a Z-Mod filament change owns the
+    // action, and its own macro is moving filament that IFS_UNLOCK would cut.
+    if (!can_cancel_operation()) {
+        return AmsErrorHelper::busy("a Z-Mod filament change");
+    }
 
     // IFS_UNLOCK to abort current operation; the module's abort is IFS_STOP
     // (stop the board feeding mid-move).
@@ -2886,7 +2916,7 @@ AmsError AmsBackendAd5xIfs::do_cancel() {
 std::vector<helix::RecoveryAction>
 AmsBackendAd5xIfs::runout_recovery_actions(const RunoutRecoveryInputs& in) {
     std::vector<helix::RecoveryAction> actions;
-    const bool offer_load = !in.head_has_filament && !in.load_gcode.empty();
+    const bool offer_load = !in.unit_offline && !in.head_has_filament && !in.load_gcode.empty();
 
     // The firmware's macro resolves the lane's temperature and heats itself, so
     // the load needs no preheat. Its leading `_G28` homes only an unhomed
@@ -2911,9 +2941,12 @@ AmsBackendAd5xIfs::runout_recovery_actions(const RunoutRecoveryInputs& in) {
     // Last resort: release the IFS if it wedged. The stock IFS_UNLOCK only
     // unclamps, moves no filament and is what a plain dismiss sends; the
     // module's IFS_RESET_DRIVER resets its stepper driver, so it reads as danger.
-    const bool resets_driver = in.unlock_gcode == "IFS_RESET_DRIVER";
-    actions.push_back(
-        {lv_tr("Recover"), in.unlock_gcode, "ifs::unlock", resets_driver ? "danger" : ""});
+    // It goes to the IFS, so it is not offered while the IFS does not answer.
+    if (!in.unit_offline) {
+        const bool resets_driver = in.unlock_gcode == "IFS_RESET_DRIVER";
+        actions.push_back(
+            {lv_tr("Recover"), in.unlock_gcode, "ifs::unlock", resets_driver ? "danger" : ""});
+    }
     return actions;
 }
 
@@ -2923,7 +2956,11 @@ std::vector<helix::RecoveryAction> AmsBackendAd5xIfs::build_recovery_actions() c
     if (!runout_active_) {
         // Operation-timeout fault. The unlock command releases the firmware's
         // operation lock; it moves no filament, so it stays tappable on a cold
-        // nozzle (needs_hot_nozzle defaults false).
+        // nozzle (needs_hot_nozzle defaults false). It goes to the IFS, so an
+        // IFS that does not answer gets no Recover.
+        if (!ifs_answering()) {
+            return {};
+        }
         return {{lv_tr("Recover"), unlock_cmd, "ifs::unlock", "primary"}};
     }
 
@@ -2936,6 +2973,7 @@ std::vector<helix::RecoveryAction> AmsBackendAd5xIfs::build_recovery_actions() c
     in.head_has_filament = head_switch_seen_ && head_switch_present_;
     in.purge_gcode = runout_purge_gcode(bin_purge_macros_);
     in.unlock_gcode = unlock_cmd;
+    in.unit_offline = !ifs_answering();
     const bool load_blocked = print_blocks_filament_load(
         current_print_lifecycle(), filament_ops_self_home(), self_home_skipped_when_homed(),
         toolhead_homed_now(), !head_empty_for_unload_routing_locked());
@@ -2956,9 +2994,9 @@ std::optional<helix::ErrorEvent> AmsBackendAd5xIfs::current_error() const {
         // text, including the plugin sentence.
         return helix::make_ams_fault_event(
             helix::ErrorSource::IFS, lv_tr("Filament runout"),
-            system_info_.operation_detail.empty()
-                ? std::string(lv_tr("Filament ran out at the toolhead"))
-                : std::string(lv_tr(system_info_.operation_detail.c_str())),
+            with_link_note(system_info_.operation_detail.empty()
+                               ? std::string(lv_tr("Filament ran out at the toolhead"))
+                               : std::string(lv_tr(system_info_.operation_detail.c_str()))),
             build_recovery_actions());
     }
     // A failed load or unload leaves the firmware's own `!!` text as the
@@ -2968,15 +3006,24 @@ std::optional<helix::ErrorEvent> AmsBackendAd5xIfs::current_error() const {
                                                           &get_printer_state().get_discovery())) {
         if (const auto worded = helix::error_wording::word(*known)) {
             return helix::make_ams_fault_event(helix::ErrorSource::IFS, worded->summary,
-                                               worded->detail(), build_recovery_actions());
+                                               with_link_note(worded->detail()),
+                                               build_recovery_actions());
         }
     }
     return helix::make_ams_fault_event(
         helix::ErrorSource::IFS, lv_tr("Filament System Error"),
-        system_info_.operation_detail.empty()
-            ? std::string(lv_tr("Filament operation failed"))
-            : std::string(lv_tr(system_info_.operation_detail.c_str())),
+        with_link_note(system_info_.operation_detail.empty()
+                           ? std::string(lv_tr("Filament operation failed"))
+                           : std::string(lv_tr(system_info_.operation_detail.c_str()))),
         build_recovery_actions());
+}
+
+std::string AmsBackendAd5xIfs::with_link_note(std::string detail) const {
+    if (const AmsError link = link_refusal(); !link.success()) {
+        detail += "\n\n";
+        detail += link.user_msg;
+    }
+    return detail;
 }
 
 std::optional<bool> AmsBackendAd5xIfs::toolhead_filament_unaccounted() const {
@@ -5014,6 +5061,9 @@ void AmsBackendAd5xIfs::finalize_zcolor_response() {
 
     if (!lines.empty()) {
         auto result = ad5x::parse_zcolor_silent(lines);
+        if (result.ifs_available) {
+            note_ifs_available(*result.ifs_available);
+        }
         if (result.ifs_chan.has_value()) {
             // Diagnostic: the seated channel + presence view, so a field
             // bundle shows Chan's loaded-idle behaviour.
@@ -5054,6 +5104,11 @@ bool AmsBackendAd5xIfs::apply_zmod_status_objects(const json& status) {
     if (const auto* it = json_util::find_object(status, "zmod_ifs")) {
         ad5x::read_ifs_status_object(*it, result);
         saw_object = true;
+        // Before the reading is applied: apply_zcolor_result() drops the port
+        // reading of a frame that arrives while the IFS is offline.
+        if (result.ifs_available) {
+            note_ifs_available(*result.ifs_available);
+        }
 
         // Re-supply an omitted Chan from the last frame that carried one: a
         // diff frame leaves out what did not change, and dropping the field
@@ -5087,6 +5142,92 @@ bool AmsBackendAd5xIfs::apply_zmod_status_objects(const json& status) {
         apply_zcolor_result(result);
     }
     return true;
+}
+
+void AmsBackendAd5xIfs::note_ifs_available(bool available) {
+    if (ifs_available_.exchange(available) == available) {
+        return;
+    }
+    if (available) {
+        spdlog::info("{} IFS answering again (zmod_ifs.available=true); lanes stay unknown until "
+                     "a fresh port reading lands",
+                     backend_log_tag());
+    } else {
+        ifs_ports_stale_.store(true);
+        spdlog::warn("{} IFS not responding (zmod_ifs.available=false): lane presence unknown, "
+                     "lane actions refused until it answers",
+                     backend_log_tag());
+    }
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        for (int i = 0; i < port_count_.load(); ++i) {
+            update_slot_from_state(i);
+        }
+    }
+    emit_event(EVENT_STATE_CHANGED);
+    if (available) {
+        refresh_zmod_status_objects();
+    }
+}
+
+void AmsBackendAd5xIfs::refresh_zmod_status_objects(int attempt) {
+    if (!client_) {
+        return;
+    }
+    auto token = lifetime_.token();
+    client_->send_jsonrpc(
+        "printer.objects.query",
+        json{{"objects", json{{"zmod_ifs", nullptr}, {"zmod_color", nullptr}}}},
+        [this, token, attempt](const json& response) {
+            json status = json::object();
+            if (const json* found = json_util::find_path(response, "result", "status")) {
+                status = *found;
+            }
+            token.defer("Ad5xIfsBackend::zmod_status_refresh", [this, status, attempt]() {
+                apply_zmod_status_objects(status);
+                retry_zmod_status_refresh(attempt, "the answer carried no port reading");
+            });
+        },
+        [this, token, attempt](const MoonrakerError& err) {
+            token.defer("Ad5xIfsBackend::zmod_status_refresh_err",
+                        [this, attempt, msg = err.message]() {
+                            retry_zmod_status_refresh(attempt, "re-read failed: " + msg);
+                        });
+        });
+}
+
+void AmsBackendAd5xIfs::retry_zmod_status_refresh(int attempt, const std::string& why) {
+    // Nothing to retry once a port reading has landed, or once the IFS is down
+    // again (its return starts a fresh refresh).
+    if (!ifs_available_.load() || !ifs_ports_stale_.load()) {
+        return;
+    }
+    if (attempt > static_cast<int>(kIfsRefreshRetryDelaysMs.size())) {
+        spdlog::warn("{} zmod_ifs re-read: {}; giving up, lanes stay unknown until a frame "
+                     "carrying Ports arrives",
+                     backend_log_tag(), why);
+        return;
+    }
+    const uint32_t delay = kIfsRefreshRetryDelaysMs[static_cast<size_t>(attempt - 1)];
+    spdlog::info("{} zmod_ifs re-read: {}; asking again in {} ms", backend_log_tag(), why, delay);
+    auto token = lifetime_.token();
+    auto ask = [this, token, attempt]() {
+        token.defer("Ad5xIfsBackend::zmod_status_retry",
+                    [this, attempt]() { refresh_zmod_status_objects(attempt + 1); });
+    };
+    if (lv_is_initialized()) {
+        helix::run_after_ms(delay, std::move(ask));
+    } else {
+        ask();
+    }
+}
+
+AmsError AmsBackendAd5xIfs::link_refusal() const {
+    if (!ifs_answering()) {
+        return AmsErrorHelper::unit_offline(std::string(backend_log_tag()) +
+                                            " IFS not responding (zmod_ifs.available=false)");
+    }
+    return AmsErrorHelper::success();
 }
 
 bool AmsBackendAd5xIfs::apply_ifs_module_objects(const json& status) {
@@ -5266,6 +5407,30 @@ bool AmsBackendAd5xIfs::apply_port_count_locked(int count) {
 }
 
 void AmsBackendAd5xIfs::apply_zcolor_result(const ZColorSilentResult& result) {
+    // An offline IFS keeps publishing the Ports and Chan it read before the
+    // link dropped. Neither is evidence of anything now.
+    if (!ifs_available_.load() && (result.ifs_ports || result.ifs_chan)) {
+        ZColorSilentResult live = result;
+        live.ifs_ports.reset();
+        live.ifs_chan.reset();
+        apply_zcolor_result(live);
+        return;
+    }
+    // The first port reading after the IFS came back: the lanes are live
+    // again once it has been applied.
+    if (result.ifs_ports && ifs_ports_stale_.exchange(false)) {
+        apply_zcolor_result(result);
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            for (int i = 0; i < port_count_.load(); ++i) {
+                update_slot_from_state(i);
+            }
+        }
+        spdlog::info("{} IFS port reading landed after the outage: lanes live again",
+                     backend_log_tag());
+        emit_event(EVENT_STATE_CHANGED);
+        return;
+    }
     // The port count comes first: every reading below is indexed by it.
     if (result.port_count) {
         bool regrouped = false;

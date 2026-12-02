@@ -45,6 +45,7 @@
 #include "unit_conversions.h"
 #ifdef HELIX_ENABLE_MOCKS
 #include "ams_backend_mock.h"
+#include "mock_printer_discovery.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #endif
@@ -136,6 +137,12 @@ bool MoonrakerManager::init(const RuntimeConfig& runtime_config, Config* config)
     if (!runtime_config.should_mock_mdns()) {
         helix::set_printer_discovery_source(helix::make_moonraker_discovery);
     }
+#ifdef HELIX_ENABLE_MOCKS
+    else if (helix::env_flag("HELIX_MOCK_DISCOVERED_PRINTERS")) {
+        helix::set_printer_discovery_source(
+            [] { return std::make_unique<helix::MockPrinterDiscovery>(); });
+    }
+#endif
 
     register_callbacks();
 

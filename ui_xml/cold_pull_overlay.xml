@@ -6,7 +6,8 @@
      5 Pull, 6 Inspect, 7 Finished, 8 Cancelled, 9 Abandoned.
      ColdPullRunner owns the run and every subject here. -->
 <component>
-  <view name="cold_pull_overlay" extends="overlay_panel" title="Cold Pull" bg_color="#screen_bg">
+  <view name="cold_pull_overlay"
+        extends="overlay_panel" z_offset_save_subject="" title="Cold Pull" bg_color="#screen_bg">
     <overlay_panel-overlay_content style_pad_all="#space_md"
                                    scrollable="false" flex_flow="column" style_pad_gap="#space_sm">
       <!-- ================================================================ -->

@@ -524,6 +524,51 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Connection step: a keypad pick from the open list is the printer its row showed",
+                 "[wizard][connection][lan_sweep][discovery_dropdown]") {
+    WizardConnectionStep* step = get_wizard_connection_step();
+    RestoreDefaultPortField restore{step};
+    step->init_subjects();
+    step->register_callbacks();
+    auto mock = std::make_unique<MockMdnsDiscovery>();
+    MockMdnsDiscovery* mdns = mock.get();
+    step->set_mdns_discovery(std::move(mock));
+    lv_obj_t* root = step->create(test_screen());
+    REQUIRE(root != nullptr);
+    mdns->add_fake_printer("voron", "voron.local", "192.168.1.112", 7125);
+    mdns->add_fake_printer("ender", "ender.local", "192.168.1.30", 7125);
+    mdns->simulate_discovery();
+    lv_obj_t* dropdown = lv_obj_find_by_name(root, "printer_dropdown");
+    REQUIRE(dropdown != nullptr);
+    REQUIRE(lv_dropdown_get_option_count(dropdown) == 3);
+
+    // A new printer arrives ahead of the others while the list is open under the finger.
+    lv_dropdown_open(dropdown);
+    REQUIRE(lv_dropdown_is_open(dropdown));
+    mdns->clear_fake_printers();
+    mdns->add_fake_printer("prusa", "prusa.local", "192.168.1.7", 7125);
+    mdns->add_fake_printer("voron", "voron.local", "192.168.1.112", 7125);
+    mdns->add_fake_printer("ender", "ender.local", "192.168.1.30", 7125);
+    mdns->simulate_discovery();
+    CHECK(lv_dropdown_get_option_count(dropdown) == 3);
+
+    // Keypad: down twice to ender (row 2 of the rows shown), then release to pick.
+    uint32_t key = LV_KEY_DOWN;
+    lv_obj_send_event(dropdown, LV_EVENT_KEY, &key);
+    lv_obj_send_event(dropdown, LV_EVENT_KEY, &key);
+    lv_obj_send_event(dropdown, LV_EVENT_RELEASED, nullptr);
+    REQUIRE_FALSE(lv_dropdown_is_open(dropdown));
+
+    CHECK(std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "connection_ip"))) ==
+          "192.168.1.30");
+    // The new printer is listed after the pick, with ender still the one chosen.
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(lv_dropdown_get_option_count(dropdown) == 4);
+    CHECK(lv_dropdown_get_selected(dropdown) == 3);
+    lv_subject_set_string(lv_xml_get_subject(nullptr, "connection_ip"), "127.0.0.1");
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
                  "Connection step: picking another printer clears the key entered for this one",
                  "[wizard][connection][api-key][lan_sweep]") {
     helix::test::FakeMoonrakerClient client;

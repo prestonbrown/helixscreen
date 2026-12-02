@@ -303,7 +303,6 @@
   <translation tag="ASA" en="ASA"/>
   <translation tag="AUTO FANS" en="AUTO FANS"/>
   <translation tag="AUTO STATE" en="AUTO STATE"/>
-  <translation tag="AUTOMATION" en="AUTOMATION"/>
   <translation tag="Abort" en="Abort"/>
   <translation tag="Abort already in progress" en="Abort already in progress"/>
   <translation tag="Abort failed" en="Abort failed"/>
@@ -743,6 +742,7 @@
   <translation tag="COLOR SENSORS" en="COLOR SENSORS"/>
   <translation tag="CONFIGURATION" en="CONFIGURATION"/>
   <translation tag="CONNECTION TYPE" en="CONNECTION TYPE"/>
+  <translation tag="CONSOLE" en="CONSOLE"/>
   <translation tag="CONTROLLABLE FANS" en="CONTROLLABLE FANS"/>
   <translation tag="CPU" en="CPU"/>
   <translation tag="CPU: " en="CPU: "/>
@@ -928,6 +928,7 @@
   <translation tag="Check failed" en="Check failed"/>
   <translation tag="Check filament" en="Check filament"/>
   <translation tag="Check for Updates" en="Check for Updates"/>
+  <translation tag="Check its cable and power. Lane actions return once it answers." en="Check its cable and power. Lane actions return once it answers."/>
   <translation tag="Check slot failed" en="Check slot failed"/>
   <translation tag="Check slots failed" en="Check slots failed"/>
   <translation tag="Check that every head is seated in its dock and that the dock and grab switches work." en="Check that every head is seated in its dock and that the dock and grab switches work."/>
@@ -1010,6 +1011,7 @@
   <translation tag="Choose Model" en="Choose Model"/>
   <translation tag="Choose a Different Spool" en="Choose a Different Spool"/>
   <translation tag="Choose a discovered printer" en="Choose a discovered printer"/>
+  <translation tag="Choose a lane" en="Choose a lane"/>
   <translation tag="Choose an existing filament, or tap + New to create one." en="Choose an existing filament, or tap + New to create one."/>
   <translation tag="Choose display language" en="Choose display language"/>
   <translation tag="Choose head" en="Choose head"/>
@@ -1502,6 +1504,7 @@
   <translation tag="Do not turn the printer off until the update finishes." en="Do not turn the printer off until the update finishes."/>
   <translation tag="Do what the message asks, then try again." en="Do what the message asks, then try again."/>
   <translation tag="Dock" en="Dock"/>
+  <translation tag="Dock checks and diagnostics" en="Dock checks and diagnostics"/>
   <translation tag="Dock every toolhead first" en="Dock every toolhead first"/>
   <translation tag="Dock position change too large" en="Dock position change too large"/>
   <translation tag="Dock position check failed for {}" en="Dock position check failed for {}"/>
@@ -1509,6 +1512,7 @@
   <translation tag="Dock sensors disagree" en="Dock sensors disagree"/>
   <translation tag="Dock tool" en="Dock tool"/>
   <translation tag="Docking tool" en="Docking tool"/>
+  <translation tag="Docks, offsets and heater, step by step in INDX&apos;s dialogs" en="Docks, offsets and heater, step by step in INDX&apos;s dialogs"/>
   <translation tag="Does clean filament come out of the nozzle?" en="Does clean filament come out of the nozzle?"/>
   <translation tag="Don&apos;t Save" en="Don&apos;t Save"/>
   <translation tag="Don&apos;t ask again" en="Don&apos;t ask again"/>
@@ -2020,6 +2024,7 @@
   <translation tag="Filament stuck inside the CFS hub" en="Filament stuck inside the CFS hub"/>
   <translation tag="Filament stuck on the nozzle" en="Filament stuck on the nozzle"/>
   <translation tag="Filament system found" en="Filament system found"/>
+  <translation tag="Filament system not responding" en="Filament system not responding"/>
   <translation tag="Filament tracking &amp; label printing" en="Filament tracking &amp; label printing"/>
   <translation tag="Filament tracking and inventory" en="Filament tracking and inventory"/>
   <translation tag="FilamentSensor" en="FilamentSensor"/>
@@ -2178,6 +2183,7 @@
   <translation tag="HEPA" en="HEPA"/>
   <translation tag="HEPA filter" en="HEPA filter"/>
   <translation tag="HEPA filter interval" en="HEPA filter interval"/>
+  <translation tag="HISTORY" en="HISTORY"/>
   <translation tag="HOST" en="HOST"/>
   <translation tag="HOST ACCESS" en="HOST ACCESS"/>
   <translation tag="HOT" en="HOT"/>
@@ -2413,7 +2419,10 @@
   <translation tag="IMPORT FROM USB" en="IMPORT FROM USB"/>
   <translation tag="INCOMPLETE" en="INCOMPLETE"/>
   <translation tag="INDX dock positions are not calibrated" en="INDX dock positions are not calibrated"/>
+  <translation tag="INDX gathers its logs and settings for Bondtech support" en="INDX gathers its logs and settings for Bondtech support"/>
   <translation tag="INDX macros not recognized" en="INDX macros not recognized"/>
+  <translation tag="INDX writes its state to the console" en="INDX writes its state to the console"/>
+  <translation tag="INDX&apos;s own guided setup" en="INDX&apos;s own guided setup"/>
   <translation tag="INPUTS" en="INPUTS"/>
   <translation tag="IP Address / Hostname" en="IP Address / Hostname"/>
   <translation tag="IP address" en="IP address"/>
@@ -2868,6 +2877,7 @@
   <translation tag="MACHINE" en="MACHINE"/>
   <translation tag="MACRO DEVICES" en="MACRO DEVICES"/>
   <translation tag="MAIN POWER BUTTON" en="MAIN POWER BUTTON"/>
+  <translation tag="MAINTENANCE" en="MAINTENANCE"/>
   <translation tag="MANUAL" en="MANUAL"/>
   <translation tag="MB RAM" en="MB RAM"/>
   <translation tag="MCU" en="MCU"/>
@@ -4126,6 +4136,7 @@
   <translation tag="Replay Welcome Tour" en="Replay Welcome Tour"/>
   <translation tag="Replenish ignores color" en="Replenish ignores color"/>
   <translation tag="Replenishing filament..." en="Replenishing filament..."/>
+  <translation tag="Report INDX status" en="Report INDX status"/>
   <translation tag="Report saved to crash_report.txt" en="Report saved to crash_report.txt"/>
   <translation tag="Reprint" en="Reprint"/>
   <translation tag="Reprint Last" en="Reprint Last"/>
@@ -4282,6 +4293,7 @@
   <translation tag="Run BLTOUCH_DEBUG COMMAND=reset and check that the pin moves freely and the wiring is sound. Clones may need pin_up_touch_mode_reports_triggered set to False." en="Run BLTOUCH_DEBUG COMMAND=reset and check that the pin moves freely and the wiring is sound. Clones may need pin_up_touch_mode_reports_triggered set to False."/>
   <translation tag="Run Calibration Wizard" en="Run Calibration Wizard"/>
   <translation tag="Run Dangerous Macro?" en="Run Dangerous Macro?"/>
+  <translation tag="Run INDX setup" en="Run INDX setup"/>
   <translation tag="Run Macro" en="Run Macro"/>
   <translation tag="Run Macro?" en="Run Macro?"/>
   <translation tag="Run a Klipper macro when preheating this material" en="Run a Klipper macro when preheating this material"/>
@@ -4352,6 +4364,7 @@
   <translation tag="Save Z-Offset" en="Save Z-Offset"/>
   <translation tag="Save Z-Offset Buttons" en="Save Z-Offset Buttons"/>
   <translation tag="Save Z-Offset?" en="Save Z-Offset?"/>
+  <translation tag="Save a support bundle" en="Save a support bundle"/>
   <translation tag="Save all" en="Save all"/>
   <translation tag="Save and restart Klipper" en="Save and restart Klipper"/>
   <translation tag="Save as {} mesh?" en="Save as {} mesh?"/>
@@ -4590,7 +4603,7 @@
   <translation tag="Show Sections" en="Show Sections"/>
   <translation tag="Show Touch Points" en="Show Touch Points"/>
   <translation tag="Show a confirmation dialog when tapping a macro" en="Show a confirmation dialog when tapping a macro"/>
-  <translation tag="Show a shell on this machine under Tools. Anyone at the screen can then run commands on it." en="Show a shell on this machine under Tools. Anyone at the screen can then run commands on it."/>
+  <translation tag="Show a shell on this machine under Console. Anyone at the screen can then run commands on it." en="Show a shell on this machine under Console. Anyone at the screen can then run commands on it."/>
   <translation tag="Show and enter temperatures in Celsius or Fahrenheit" en="Show and enter temperatures in Celsius or Fahrenheit"/>
   <translation tag="Show instead of dimming" en="Show instead of dimming"/>
   <translation tag="Show light controls for a light connected to this printer" en="Show light controls for a light connected to this printer"/>
@@ -4919,7 +4932,6 @@
   <translation tag="THEME COLORS" en="THEME COLORS"/>
   <translation tag="THERMAL &amp; AIR" en="THERMAL &amp; AIR"/>
   <translation tag="TOGGLE: {}" en="TOGGLE: {}"/>
-  <translation tag="TOOLS" en="TOOLS"/>
   <translation tag="TPU" en="TPU"/>
   <translation tag="Tab" en="Tab"/>
   <translation tag="Tag Parts" en="Tag Parts"/>

@@ -548,6 +548,22 @@ TEST_CASE("A KDF or crypt record is redacted wherever it appears", "[debug-bundl
           "[REDACTED_HASH]");
 }
 
+TEST_CASE("A log line carrying a PIN hash or a token list is redacted",
+          "[debug-bundle][security]") {
+    using helix::DebugBundleCollector;
+    const std::string hash(64, 'a');
+    const std::string pin_line =
+        DebugBundleCollector::sanitize_value("lock: loaded pin_hash=" + hash + " from settings");
+    CHECK(pin_line.find(hash) == std::string::npos);
+    CHECK(pin_line.find("pin_hash") != std::string::npos);
+
+    const std::string tokens_line = DebugBundleCollector::sanitize_value(
+        "web: paired_tokens=[tokA1b2c3d4e5f6, tokG7h8i9j0k1l2] loaded");
+    CHECK(tokens_line.find("tokA1b2c3d4e5f6") == std::string::npos);
+    CHECK(tokens_line.find("tokG7h8i9j0k1l2") == std::string::npos);
+    CHECK(tokens_line.find("paired_tokens") != std::string::npos);
+}
+
 TEST_CASE("Printer pins, hashes and network fields stay diagnostic", "[debug-bundle][privacy]") {
     // Klipper names its MCU pins `*_pin` and `pin`, BLTouch options start with
     // `pin_`, and Moonraker's update manager reports git hashes: none is a

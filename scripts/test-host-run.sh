@@ -382,7 +382,8 @@ SNIPPET
 
 # Everything that changes the mirror before the sync, under the tree lock: the
 # orphan wait, then the delete of what the last sync sent and this one will not,
-# then the new list replaces the old. Stale paths go before rsync runs so a path
+# and of any directory that leaves empty, then the new list replaces the old.
+# Stale paths go before rsync runs so a path
 # that changed kind (file to directory) is free for it. One that is already a
 # directory (a sync interrupted mid-way) fails its rm and is left for rsync's
 # --force. Interrupted anywhere, the list on the test host still names every file a sync
@@ -405,7 +406,22 @@ if [ -d build ] && [ ! -e $HEAD_FILE ] && [ -f $MANIFEST ]; then
     sudo -n xargs -0 -r touch -c -h -- < $MANIFEST || true
 fi
 if [ -f $MANIFEST ]; then
-    comm -z -23 <(sort -z $MANIFEST) <(sort -z $MANIFEST.new) | sudo -n xargs -0 -r rm -f -- || true
+    # What the last sync sent and this one will not goes. So does a directory
+    # that held nothing else, and the one above it, up to the first that still
+    # holds something: no sync brings an empty directory back. The list sits
+    # outside the mirror: the container owns that, and this shell is the
+    # ssh user's, which writes there through sudo or not at all.
+    stale=\$(mktemp "${TMPDIR:-/tmp}/helix-mirror-stale.XXXXXX")
+    trap 'rm -f "\$stale"' EXIT
+    comm -z -23 <(sort -z $MANIFEST) <(sort -z $MANIFEST.new) > "\$stale"
+    sudo -n xargs -0 -r rm -f -- < "\$stale" || true
+    while IFS= read -r -d '' p; do
+        case \$p in */*) ;; *) continue ;; esac
+        d=\${p%/*}
+        while [ "\$d" != . ] && sudo -n rmdir -- "\$d" 2>/dev/null; do d=\${d%/*}; done
+    done < "\$stale"
+    rm -f "\$stale"
+    trap - EXIT
 fi
 sudo -n mv $MANIFEST.new $MANIFEST
 REMOTE

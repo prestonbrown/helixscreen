@@ -260,6 +260,58 @@ triage() {
     lacks "teardown" "$output"
 }
 
+# The sweep writes the shard's exit status beside its log. Over 128 is the
+# signal that ended the process; an abort from the allocator or a segfault
+# outside a case body leaves no FAILED marker in the log, so the status is the
+# only thing that says the shard crashed.
+@test "a shard that aborted is a crash by its exit status, whether or not a re-run repeats it" {
+    printf '=== shard 5/12\nfree(): invalid pointer\n' > "$DIR/5.log"
+    echo 134 > "$DIR/5.exit"
+    printf 'running victim\n' > "$DIR/5.progress"
+    FAKE_MODE=never triage
+    contains "the shard crashed: exit 134 (signal 6, SIGABRT)" "$output"
+    contains "died inside: victim" "$output"
+    contains "verdict: crashed" "$output"
+    contains "no re-run reproduced it" "$output"
+    lacks "verdict: did not reproduce" "$output"
+
+    FAKE_MODE=composition triage
+    contains "the shard crashed: exit 134 (signal 6, SIGABRT)" "$output"
+    contains "verdict: fails only in shard composition" "$output"
+}
+
+@test "a shard segfaulted after its last case is a crash in exit-time teardown" {
+    printf '=== shard 5/12\n' > "$DIR/5.log"
+    echo 139 > "$DIR/5.exit"
+    printf 'run-ended\n' > "$DIR/5.progress"
+    FAKE_MODE=never triage
+    contains "the shard crashed: exit 139 (signal 11, SIGSEGV)" "$output"
+    contains "every case had finished: died in exit-time teardown" "$output"
+    contains "verdict: crashed" "$output"
+}
+
+@test "a non-zero exit with no failure reported is a crash; a test failure or the time limit is not" {
+    printf '=== shard 5/12\n' > "$DIR/5.log"
+    echo 3 > "$DIR/5.exit"
+    FAKE_MODE=never triage
+    contains "the shard crashed: exit 3 with no test failure reported" "$output"
+    contains "verdict: crashed" "$output"
+
+    # Assertion failures in the log explain the status on their own.
+    write_failing_log
+    echo 1 > "$DIR/5.exit"
+    FAKE_MODE=never triage
+    lacks "the shard crashed" "$output"
+    contains "verdict: did not reproduce" "$output"
+
+    printf '=== shard 5/12\n' > "$DIR/5.log"
+    echo 124 > "$DIR/5.exit"
+    FAKE_MODE=never triage
+    contains "the shard ran past its time limit (exit 124)" "$output"
+    lacks "the shard crashed" "$output"
+    contains "verdict: did not reproduce" "$output"
+}
+
 @test "a SIGTERM at a case's line is the shard timeout, not a failing assertion" {
     local rule
     rule=$(printf -- '-%.0s' $(seq 79))

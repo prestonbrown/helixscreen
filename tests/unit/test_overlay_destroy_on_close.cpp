@@ -569,8 +569,8 @@ class AmsEnvDestroyFixture : public DestroyOnCloseFixture {
     AmsEnvDestroyFixture() {
         auto& ams = AmsState::instance();
         ams.deinit_subjects();
-        auto backend = std::make_unique<AmsBackendMock>();
-        backend->set_multi_unit_mode(true);
+        auto backend = std::make_unique<AmsBackendMock>(6);
+        backend->set_unit_layout({4, 2});
         backend->set_environment_mode("capped");
         REQUIRE(backend->start().success());
         ams.set_backend(std::move(backend));

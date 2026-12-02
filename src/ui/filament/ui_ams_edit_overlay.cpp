@@ -19,6 +19,7 @@
 #include "ui_utils.h"
 
 #include "ams_backend.h"
+#include "ams_lane_nouns.h"
 #include "ams_state.h"
 #include "ams_tag_reading.h"
 #include "app_globals.h"
@@ -117,7 +118,10 @@ std::string editor_lane_label(int slot_index) {
     if (slot_index == -2) {
         return lv_tr("External Filament");
     }
-    return helix::ui::active_tool_lane_label(helix::ui::active_lane_noun(), slot_index);
+    const AmsBackend* backend = AmsState::instance().get_backend();
+    return helix::ui::active_tool_lane_label(backend ? helix::lane_noun_for(*backend, slot_index)
+                                                     : helix::ui::active_lane_noun(),
+                                             slot_index);
 }
 
 /// The Clear Lane confirmation. Its buttons are XML callbacks
@@ -2580,7 +2584,8 @@ void AmsEditOverlay::update_ui() {
     const bool print_blocks = lane_feeds_print(slot_index_);
     lv_subject_set_int(&clear_blocked_subject_, print_blocks ? 1 : 0);
     const std::string hint =
-        print_blocks ? helix::ui::clear_spool_blocked_hint(clear_backend->lane_noun(), slot_index_)
+        print_blocks ? helix::ui::clear_spool_blocked_hint(
+                           helix::lane_noun_for(*clear_backend, slot_index_), slot_index_)
                      : std::string();
     snprintf(clear_hint_buf_, sizeof(clear_hint_buf_), "%s", hint.c_str());
     lv_subject_set_string(&clear_hint_subject_, clear_hint_buf_);

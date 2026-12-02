@@ -42,6 +42,7 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cctype>
 #include <climits>
@@ -221,9 +222,16 @@ bool AmsBackendAfc::owns_filament_sensor(const std::string& bare_name,
                s.compare(s.size() - suffix.size(), suffix.size(), suffix) == 0;
     };
 
-    // Fixed names at the extruder.
-    if (bare_name == "tool_start" || bare_name == "tool_end") {
+    // Fixed names: the extruder's, and the quiet-mode switch AFC registers on itself
+    // (show_quiet_mode), whose ENABLE toggles AFC's quiet moves.
+    if (bare_name == "tool_start" || bare_name == "tool_end" || bare_name == "quiet_mode") {
         return true;
+    }
+    // Each [AFC_hub <name>] registers its switch as <name>_Hub.
+    for (const auto& hub : discovery.afc_hub_names()) {
+        if (bare_name == hub + "_Hub") {
+            return true;
+        }
     }
     // Per-extruder toolhead sensors are <extruder>_tool_start, <extruder>_tool_end.
     // A `pin_tool_start: virtual` one is a software switch whose ENABLE sets AFC's
@@ -413,7 +421,7 @@ nlohmann::json AmsBackendAfc::required_status_objects(const std::vector<std::str
     // which head a toolchanger has mounted (#2191).
     static const json extruder_fields = helix::json_util::string_array(
         {"extruder_name", "is_standalone", "lane_loaded", "next_pickup", "on_shuttle", "status",
-         "tool_end_status", "tool_start_status"});
+         "tool_end", "tool_end_status", "tool_start", "tool_start_status"});
     // Unit-level objects (AFC_BoxTurtle, AFC_OpenAMS, AFC_ACE2, ...): topology arrays,
     // plus an ACE's dryer and climate and a CFS unit's lane tags.
     static const json unit_fields = afc::unit_object_fields();
@@ -832,6 +840,142 @@ bool AmsBackendAfc::load_sensor_at_hub(int slot_index) const {
     return false;
 }
 
+bool AmsBackendAfc::names_extruder_unlocked(const std::string& lane_extruder,
+                                            const std::string& section) const {
+    // A lane names its extruder by Klipper name, resolved when its frame arrived;
+    // the section's own name stands in until configfile maps it.
+    return !lane_extruder.empty() &&
+           (section == lane_extruder || klipper_extruder_name_unlocked(section) == lane_extruder);
+}
+
+void AmsBackendAfc::refresh_heads_unlocked() {
+    heads_.clear();
+    for (const auto& section : extruder_names_) {
+        const std::string klipper = klipper_extruder_name_unlocked(section);
+        if (std::none_of(heads_.begin(), heads_.end(),
+                         [&](const AfcHead& h) { return h.klipper == klipper; })) {
+            heads_.push_back({section, klipper});
+        }
+    }
+    std::stable_sort(heads_.begin(), heads_.end(), [](const AfcHead& a, const AfcHead& b) {
+        const auto na = helix::tool_number_for_extruder(a.klipper);
+        const auto nb = helix::tool_number_for_extruder(b.klipper);
+        if (na.has_value() != nb.has_value()) {
+            return na.has_value();
+        }
+        return na && *na != *nb ? *na < *nb : a.klipper < b.klipper;
+    });
+}
+
+std::optional<int> AmsBackendAfc::head_of_lane_unlocked(const SlotInfo* lane) const {
+    if (lane == nullptr) {
+        return std::nullopt;
+    }
+    if (heads_.size() <= 1) {
+        return 0;
+    }
+    for (size_t h = 0; h < heads_.size(); ++h) {
+        if (names_extruder_unlocked(lane->extruder_name, heads_[h].section)) {
+            return static_cast<int>(h);
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<int> AmsBackendAfc::head_of_slot_unlocked(int slot) const {
+    const auto* entry = slot < 0 ? nullptr : slots_.get(slot);
+    return head_of_lane_unlocked(entry != nullptr ? &entry->info : nullptr);
+}
+
+int AmsBackendAfc::filament_head_count() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return std::max<int>(1, static_cast<int>(heads_.size()));
+}
+
+std::optional<int> AmsBackendAfc::head_for_slot(int slot) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return head_of_slot_unlocked(slot);
+}
+
+std::optional<int> AmsBackendAfc::head_source_slot(int head, const AmsSystemInfo& info) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    // AFC's T numbers are virtual tools, not heads, so the lane comes from the
+    // head itself: the lane seated in it (AFC_extruder.lane_loaded), else the
+    // only lane that feeds it. Several unseated lanes leave the choice per lane.
+    // Lanes are read from the caller's snapshot, as the rest of its head view is.
+    if (head >= 0 && static_cast<size_t>(head) < heads_.size()) {
+        const auto seated = extruder_sensors_.find(heads_[static_cast<size_t>(head)].section);
+        if (seated != extruder_sensors_.end() && !seated->second.lane_loaded.empty()) {
+            const int slot = slots_.index_of(seated->second.lane_loaded);
+            if (slot >= 0 && head_of_lane_unlocked(info.get_slot_global(slot)) == head) {
+                return slot;
+            }
+        }
+    }
+    return only_lane_of_head_unlocked(head, info);
+}
+
+std::optional<int> AmsBackendAfc::only_lane_of_head_unlocked(int head,
+                                                             const AmsSystemInfo& info) const {
+    std::optional<int> only;
+    for (int slot = 0; slot < info.total_slots; ++slot) {
+        if (head_of_lane_unlocked(info.get_slot_global(slot)) != head) {
+            continue;
+        }
+        if (only) {
+            return std::nullopt;
+        }
+        only = slot;
+    }
+    return only;
+}
+
+std::optional<bool> AmsBackendAfc::head_has_filament(int head) const {
+    if (head < 0) {
+        return std::nullopt;
+    }
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (heads_.size() > 1) {
+            if (static_cast<size_t>(head) >= heads_.size()) {
+                return std::nullopt;
+            }
+            const std::string& section = heads_[static_cast<size_t>(head)].section;
+            const auto it = extruder_sensors_.find(section);
+            if (it == extruder_sensors_.end()) {
+                return std::nullopt;
+            }
+            if (!it->second.lane_loaded.empty()) {
+                return true;
+            }
+            // Nothing seated and its only lane empty: nothing can be in the
+            // head, whatever its sensor reads.
+            const AmsSystemInfo info = slots_.build_system_info(system_info_);
+            if (const auto only = only_lane_of_head_unlocked(head, info)) {
+                const SlotInfo* lane = info.get_slot_global(*only);
+                if (lane != nullptr && lane->status == SlotStatus::EMPTY) {
+                    return false;
+                }
+            }
+            if (it->second.tool_start || it->second.tool_end) {
+                return true;
+            }
+            // AFC_extruder.tool_start names the sensor's pin, so the head's own
+            // status says whether it is fitted; configfile answers until it does.
+            bool fitted = false;
+            if (const auto from_status = it->second.sensor_fitted()) {
+                fitted = *from_status;
+            } else if (const auto from_config =
+                           extruder_sensor_fitted_.find(helix::text_io::to_lower(section));
+                       from_config != extruder_sensor_fitted_.end()) {
+                fitted = from_config->second;
+            }
+            return fitted ? std::optional<bool>(false) : std::nullopt;
+        }
+    }
+    return AmsBackend::head_has_filament(head);
+}
+
 bool AmsBackendAfc::slot_has_filament_at_toolhead(int slot_index) const {
     std::lock_guard<std::mutex> lock(mutex_);
 
@@ -868,7 +1012,9 @@ AmsBackendAfc::recovery_actions_for_lane(const std::string& lane) const {
     actions.push_back({lv_tr("Resume"), "RESUME", "afc::resume", "primary",
                        /*needs_hot_nozzle=*/true});
 
-    const bool toolhead_loaded = tool_start_sensor_ || system_info_.filament_loaded;
+    const AfcExtruderSensors* head = extruder_sensors_for_lane_unlocked(lane);
+    const bool toolhead_loaded =
+        (head != nullptr && (head->tool_start || head->tool_end)) || system_info_.filament_loaded;
     if (toolhead_loaded) {
         // Unload from the toolhead before any eject is possible.
         // Retracts filament back out through the melt zone — cold, it snaps or
@@ -1307,6 +1453,39 @@ bool AmsBackendAfc::hub_holds_unowned_strand_locked() const {
            std::chrono::steady_clock::now() - *hub_strand_since_ >= kHubStrandHold;
 }
 
+const AfcExtruderSensors*
+AmsBackendAfc::extruder_sensors_for_lane_unlocked(const std::string& lane_name) const {
+    // 1. The extruder the lane feeds. The lane names it by Klipper name; the
+    //    sensors are keyed by AFC_extruder section, which resolves to that name.
+    //    A lane that names a head reads that head or nothing: another head's
+    //    sensors say nothing about it.
+    const auto* entry = lane_name.empty() ? nullptr : slots_.find_by_name(lane_name);
+    if (entry != nullptr && !entry->info.extruder_name.empty()) {
+        for (const auto& [section, sensors] : extruder_sensors_) {
+            if (names_extruder_unlocked(entry->info.extruder_name, section)) {
+                return &sensors;
+            }
+        }
+        return nullptr;
+    }
+    // 2. No lane to go by (bypass, nothing current): the head on the carriage
+    //    is the one the filament path runs through.
+    if (system_info_.mount_state == MountState::MOUNTED && system_info_.mounted_tool >= 0) {
+        const auto it = extruder_sensors_.find(
+            afc_extruder_section_for_tool_unlocked(system_info_.mounted_tool));
+        if (it != extruder_sensors_.end()) {
+            return &it->second;
+        }
+    }
+    // 3. A machine with one head has only one answer.
+    if (num_extruders_ <= 1 && extruder_sensors_.size() == 1) {
+        return &extruder_sensors_.begin()->second;
+    }
+    // Several heads and none attributable: a parked head's filament says
+    // nothing about this path.
+    return nullptr;
+}
+
 PathSegment AmsBackendAfc::compute_filament_segment_unlocked() const {
     // Must be called with mutex_ held!
     // Returns the furthest point filament has reached based on sensor states.
@@ -1327,12 +1506,19 @@ PathSegment AmsBackendAfc::compute_filament_segment_unlocked() const {
     // distinguish "at hub" from "prepped once"; the hub sensor already covers
     // the real transition as OUTPUT. HUB stays in the enum for Happy Hare.
 
-    // Check toolhead sensors first (furthest along path)
-    if (tool_end_sensor_) {
+    // Check toolhead sensors first (furthest along path). Each extruder has its
+    // own pair, so the current lane is judged by the head it feeds.
+    const std::string current_lane = !current_lane_name_.empty()
+                                         ? current_lane_name_
+                                         : slots_.name_of(system_info_.current_slot);
+    const AfcExtruderSensors* head = extruder_sensors_for_lane_unlocked(current_lane);
+    const bool tool_end = head != nullptr && head->tool_end;
+    const bool tool_start = head != nullptr && head->tool_start;
+    if (tool_end) {
         return PathSegment::NOZZLE;
     }
 
-    if (tool_start_sensor_) {
+    if (tool_start) {
         return PathSegment::TOOLHEAD;
     }
 
@@ -2309,6 +2495,7 @@ void AmsBackendAfc::apply_afc_state(const afc::StateDelta& afc, std::string& def
     // Top-level AFC.extruders, a flat name list (for multi-extruder iteration)
     if (afc.extruders) {
         extruder_names_ = *afc.extruders;
+        refresh_heads_unlocked();
         spdlog::debug("[AMS AFC] Discovered {} extruder names from AFC state",
                       extruder_names_.size());
 
@@ -2777,7 +2964,7 @@ void AmsBackendAfc::apply_lane_status(int slot_index, const std::string& lane_na
             lane_current_tool_.erase(lane_name);
             lane_map_tools_.erase(lane_name);
             slots_.clear_tool_mapping(slot_index);
-            firmware_mapped_slots_.erase(slot_index);
+            firmware_mapped_lanes_.erase(lane_name);
         } else {
             if (has_map) {
                 lane_map_tools_[lane_name] = tools;
@@ -2823,7 +3010,7 @@ void AmsBackendAfc::apply_lane_status(int slot_index, const std::string& lane_na
                 // this — that one is our own intent, sent as SET_MAP.
                 slots_.set_tool_mapping(slot_index, chosen,
                                         helix::printer::SlotRegistry::MappingSource::Firmware);
-                firmware_mapped_slots_.insert(slot_index);
+                firmware_mapped_lanes_.insert(lane_name);
                 spdlog::trace("[AMS AFC] Lane {} mapped to tool T{}", lane_name, chosen);
 
                 // A T(n)-keyed lane_data payload that arrived before any mapping
@@ -3311,12 +3498,20 @@ void AmsBackendAfc::apply_extruder_object(const std::string& ext_name,
     AfcExtruderSensors& sensors = extruder_sensors_[ext_name];
 
     if (data.tool_start) {
-        tool_start_sensor_ = *data.tool_start;
-        sensors.tool_start = tool_start_sensor_;
+        sensors.tool_start = *data.tool_start;
     }
     if (data.tool_end) {
-        tool_end_sensor_ = *data.tool_end;
-        sensors.tool_end = tool_end_sensor_;
+        sensors.tool_end = *data.tool_end;
+    }
+    // The pin options, read as the configfile's are: AFC publishes them raw.
+    auto fitted = [](const afc::Clearable<std::string>& pin) {
+        return pin->has_value() && afc::toolhead_sensor_pin_fitted(**pin);
+    };
+    if (data.tool_start_pin) {
+        sensors.start_sensor_fitted = fitted(data.tool_start_pin);
+    }
+    if (data.tool_end_pin) {
+        sensors.end_sensor_fitted = fitted(data.tool_end_pin);
     }
 
     // has_on_shuttle records whether we may draw any conclusion at all — "not
@@ -3385,7 +3580,7 @@ void AmsBackendAfc::apply_extruder_object(const std::string& ext_name,
     }
 
     spdlog::trace("[AMS AFC] Extruder {}: tool_start={} tool_end={} lane={}", ext_name,
-                  tool_start_sensor_, tool_end_sensor_, current_lane_name_);
+                  sensors.tool_start, sensors.tool_end, current_lane_name_);
 }
 
 void AmsBackendAfc::apply_unit_object(AfcUnitInfo& unit_info, const afc::UnitObjectDelta& data) {
@@ -3895,13 +4090,10 @@ AmsBackendAfc::parse_configfile_topology(const nlohmann::json& response) {
         if (key.rfind(kExtruderPrefix, 0) != 0 || !it.value().is_object()) {
             continue;
         }
-        // `buffer` borrows the buffer's ram sensor: no sensor at the toolhead.
         auto wired = [&](const char* option) {
             const auto pin = it.value().find(option);
-            if (pin == it.value().end() || !pin->is_string())
-                return false;
-            const std::string v = helix::text_io::to_lower(pin->get<std::string>());
-            return !v.empty() && v != "buffer" && v != "none" && v != "unknown";
+            return pin != it.value().end() && pin->is_string() &&
+                   afc::toolhead_sensor_pin_fitted(pin->get<std::string>());
         };
         topo.extruder_sensor_fitted[key.substr(std::strlen(kExtruderPrefix))] =
             wired("pin_tool_start") || wired("pin_tool_end");
@@ -3929,6 +4121,7 @@ void AmsBackendAfc::apply_configfile_topology(ConfigfileTopology topo) {
     {
         std::lock_guard<std::mutex> lock(mutex_);
         extruder_klipper_names_ = std::move(topo.extruder_names);
+        refresh_heads_unlocked();
         unit_oams_names_ = std::move(topo.oams_names);
         toolchanger_extruder_sections_ = std::move(topo.toolchanger_extruders);
         if (!topo.extruder_sensor_fitted.empty()) {
@@ -4234,7 +4427,7 @@ void AmsBackendAfc::apply_lane_data(const std::vector<afc::LaneDataRecord>& reco
         }
 
         const int slot = slots_.is_initialized() ? slots_.slot_for_tool(record.tool) : -1;
-        if (slot >= 0 && firmware_mapped_slots_.count(slot) > 0) {
+        if (slot >= 0 && firmware_mapped_lanes_.count(slots_.name_of(slot)) > 0) {
             if (!slot_records[slot]) {
                 slot_records[slot] = &record;
             }
@@ -4390,8 +4583,10 @@ void AmsBackendAfc::apply_bypass_to_system_info() {
     // switch, not a sensor, and stays on after the spool is pulled out.
     if (bypass_active_) {
         system_info_.current_slot = -2; // -2 = bypass mode
-        system_info_.filament_loaded =
-            toolhead_sensor_known_fitted() ? (tool_start_sensor_ || tool_end_sensor_) : true;
+        const AfcExtruderSensors* head = extruder_sensors_for_lane_unlocked("");
+        system_info_.filament_loaded = toolhead_sensor_known_fitted() && head != nullptr
+                                           ? (head->tool_start || head->tool_end)
+                                           : true;
     }
 }
 
@@ -4670,9 +4865,33 @@ void AmsBackendAfc::initialize_slots(const std::vector<std::string>& lane_names)
 
     // No lane has asserted a mapping yet — the identity map above is a
     // placeholder. apply_lane_data()'s T(n) join must not trust it.
-    firmware_mapped_slots_.clear();
+    firmware_mapped_lanes_.clear();
 
     discovered_lane_names_.clear();
+}
+
+void AmsBackendAfc::reorder_slots_by_name_unlocked(
+    const std::vector<std::pair<std::string, std::vector<std::string>>>& unit_lanes) {
+    // Every slot index system_info_ holds names a lane, and the reorder moves
+    // lanes to new indices. Each one is carried across by its lane's name; a
+    // negative index (none, bypass) is not a lane and stays as it is.
+    std::array<int*, 4> indices = {&system_info_.current_slot, &system_info_.next_slot,
+                                   &system_info_.pending_target_slot,
+                                   &system_info_.operation_working_slot};
+    std::array<std::string, indices.size()> names;
+    for (size_t i = 0; i < indices.size(); ++i) {
+        if (*indices[i] >= 0) {
+            names[i] = slots_.name_of(*indices[i]);
+        }
+    }
+
+    slots_.reorganize(unit_lanes);
+
+    for (size_t i = 0; i < indices.size(); ++i) {
+        if (*indices[i] >= 0) {
+            *indices[i] = names[i].empty() ? -1 : slots_.index_of(names[i]);
+        }
+    }
 }
 
 /**
@@ -4717,7 +4936,7 @@ void AmsBackendAfc::reorganize_slots() {
             return min_a < min_b;
         return a.first < b.first;
     });
-    slots_.reorganize(sorted_units);
+    reorder_slots_by_name_unlocked(sorted_units);
 
     // Rebuild system_info_.units for the unit-level metadata the registry doesn't
     // track. This DESTROYS every AmsUnit: anything not re-derived below is gone.
@@ -4847,10 +5066,11 @@ AmsError AmsBackendAfc::execute_gcode_notify(const std::string& gcode,
 }
 
 bool AmsBackendAfc::bypass_strand_at_toolhead_locked() const {
-    // The toolhead reading is whichever head reported last, and a toolchanger's
-    // parked heads hold their own filament, so only a single head can confirm.
+    // A toolchanger's parked heads hold their own filament, and which head a
+    // bypass strand runs to is not published, so only a single head can confirm.
+    const AfcExtruderSensors* head = extruder_sensors_for_lane_unlocked("");
     return bypass_active_ && num_extruders_ <= 1 && toolhead_sensor_known_fitted() &&
-           (tool_start_sensor_ || tool_end_sensor_);
+           head != nullptr && (head->tool_start || head->tool_end);
 }
 
 AmsError AmsBackendAfc::lane_load_refusal_locked() const {
@@ -5193,9 +5413,10 @@ bool AmsBackendAfc::toolhead_is_free_unlocked() const {
     // tool changer's carriage can set it too (apply_mount_state()). Three narrower
     // signals answer "is anything claiming or blocking the toolhead" directly.
     //
-    // 1. The physical toolhead sensors. Strongest evidence and independent of
-    //    any AFC bookkeeping a restart or a desync could lose.
-    if (tool_start_sensor_ || tool_end_sensor_) {
+    // 1. The physical toolhead sensors, every head's: signals 2 and 3 are
+    //    machine-wide too. Strongest evidence and independent of any AFC
+    //    bookkeeping a restart or a desync could lose.
+    if (toolhead_sensor_reads_locked()) {
         return false;
     }
 
@@ -5230,13 +5451,9 @@ std::optional<bool> AmsBackendAfc::toolhead_filament_unaccounted() const {
 }
 
 bool AmsBackendAfc::toolhead_sensor_reads_locked() const {
-    bool reads = tool_start_sensor_ || tool_end_sensor_;
-    for (const auto& [name, s] : extruder_sensors_) {
-        if (s.tool_start || s.tool_end) {
-            reads = true;
-        }
-    }
-    return reads;
+    return std::any_of(extruder_sensors_.begin(), extruder_sensors_.end(), [](const auto& entry) {
+        return entry.second.tool_start || entry.second.tool_end;
+    });
 }
 
 bool AmsBackendAfc::toolhead_filament_unaccounted_locked() const {

@@ -8,7 +8,6 @@
   "use strict";
 
   var kTokenKey = "helix_screen_token"; // shared with the layout tab and the screen-sharing page
-  var kTabKey = "helix_setup_tab";
 
   function $(id) { return document.getElementById(id); }
 
@@ -432,26 +431,12 @@
     runSteps(steps, false).then(function () { setBusy(false); });
   }
 
-  // --- tabs ----------------------------------------------------------------------------
-  function showTab(name) {
-    var s = name === "settings";
-    $("tabLayout").hidden = s;
-    $("tabSettings").hidden = !s;
-    $("layoutTools").hidden = s;
-    $("settingsTools").hidden = !s;
-    $("tabBtnLayout").classList.toggle("active", !s);
-    $("tabBtnSettings").classList.toggle("active", s);
-    $("tabBtnLayout").setAttribute("aria-selected", String(!s));
-    $("tabBtnSettings").setAttribute("aria-selected", String(s));
-    try { localStorage.setItem(kTabKey, s ? "settings" : "layout"); } catch (e) {}
-    // The layout tab sizes its preview from the stage, which has no size while hidden.
-    if (!s) window.dispatchEvent(new Event("resize"));
-    // Unsent edits stay in the page across tab switches; a clean view is refreshed on entry.
-    if (s && !dirty()) load();
-  }
+  // --- tab -----------------------------------------------------------------------------
+  // Unsent edits stay in the page across tab switches; a clean view is refreshed on entry.
+  window.addEventListener("helix-setup-tab", function (e) {
+    if (e.detail === "settings" && !dirty()) load();
+  });
 
-  $("tabBtnLayout").onclick = function () { showTab("layout"); };
-  $("tabBtnSettings").onclick = function () { showTab("settings"); };
   $("btnSApply").onclick = apply;
   $("btnSDiscard").onclick = discard;
   $("btnSRevert").onclick = revert;
@@ -469,7 +454,4 @@
   authObserver.observe($("pair"), { attributes: true, attributeFilter: ["hidden"] });
   authObserver.observe($("pin"), { attributes: true, attributeFilter: ["hidden"] });
 
-  var saved = "layout";
-  try { saved = localStorage.getItem(kTabKey) || "layout"; } catch (e) {}
-  if (saved === "settings") showTab("settings");
 })();

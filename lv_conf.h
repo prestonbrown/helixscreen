@@ -1780,8 +1780,9 @@
 /** Display driver built on the TFT_eSPI Arduino library, which must be available in the build. */
 #define LV_USE_TFT_ESPI 0
 
-/** Read touchscreen, mouse and keyboard input from Linux /dev/input event devices. */
-#if defined(HELIX_DISPLAY_FBDEV) || defined(HELIX_DISPLAY_DRM)
+/** Read touchscreen, mouse and keyboard input from Linux /dev/input event devices.
+ *  HELIX_TEST_EVDEV is defined only by the unit tests' own compile of lv_evdev.c. */
+#if defined(HELIX_DISPLAY_FBDEV) || defined(HELIX_DISPLAY_DRM) || defined(HELIX_TEST_EVDEV)
     #define LV_USE_EVDEV 1
 #else
     #define LV_USE_EVDEV 0

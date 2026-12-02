@@ -81,29 +81,26 @@ struct AfcMock : MockHardware {
     AfcMock() : MockHardware("afc") {}
 
     json lane(int n) {
-        return mock->impl().afc_boxturtle_status_json()["AFC_stepper lane" + std::to_string(n)];
+        return mock->impl().afc_rig_status_json()["AFC_stepper lane" + std::to_string(n)];
     }
 };
 
 } // namespace
 
-TEST_CASE("mock_hardware_backend: migrated modes run production, the screenshot "
-          "topologies stay on the mock backend",
+TEST_CASE("mock_hardware_backend: migrated modes run production, no mode stays on the mock",
           "[ams][mock]") {
     for (const char* mode :
-         {"toolchanger", "tool_changer", "tc",       "afc",        "box_turtle", "boxturtle",
-          "ifs",         "ad5x",         "ad5x_ifs", "snapmaker",  "snapswap",   "u1",
-          "medusahc",    "indx",         "cfs",      "happy_hare", "hh",         "quattro_box",
-          "afc_bmcu",    "ercf",         "tradrack", "kms",        "hh_qidi",    "hh_vivid",
-          "hh_other",    "ace"}) {
+         {"toolchanger", "tool_changer", "tc",          "afc",        "box_turtle",
+          "boxturtle",   "ifs",          "ad5x",        "ad5x_ifs",   "snapmaker",
+          "snapswap",    "u1",           "medusahc",    "indx",       "cfs",
+          "happy_hare",  "hh",           "quattro_box", "afc_bmcu",   "ercf",
+          "tradrack",    "kms",          "hh_qidi",     "hh_vivid",   "hh_other",
+          "ace",         "mixed",        "multi",       "torture",    "stealth",
+          "vivid",       "htlf",         "htlf_tc",     "afc_direct", "htlf_toolchanger"}) {
         CAPTURE(mode);
         CHECK(helix::mock::mock_hardware_backend(mode, nullptr) != nullptr);
     }
-    for (const char* mode :
-         {"mixed", "multi", "torture", "stealth", "vivid", "htlf_toolchanger", "none"}) {
-        CAPTURE(mode);
-        CHECK(helix::mock::mock_hardware_backend(mode, nullptr) == nullptr);
-    }
+    CHECK(helix::mock::mock_hardware_backend("none", nullptr) == nullptr);
     // With no mode: a hardware persona, else Happy Hare where the persona publishes `mmu`.
     CHECK(helix::mock::mock_hardware_backend("", "creator5_zmod") != nullptr);
     CHECK(std::string(helix::mock::mock_hardware_backend("", "voron_24")) == "Happy Hare");
@@ -315,7 +312,7 @@ TEST_CASE_METHOD(AfcMock, "AFC mock: discovery claims AFC on one Box Turtle, lan
                  "[ams][mock][afc]") {
     const helix::PrinterDiscovery hw = mock->hardware();
     CHECK(hw.mmu_type() == helix::AmsType::AFC);
-    const json status = mock->impl().afc_boxturtle_status_json();
+    const json status = mock->impl().afc_rig_status_json();
     CHECK(status["AFC_BoxTurtle Turtle_1"]["lanes"].size() == 4);
     CHECK(status["AFC"]["current_load"] == "lane1");
     CHECK(lane(1)["status"] == "Tooled");
@@ -325,6 +322,48 @@ TEST_CASE_METHOD(AfcMock, "AFC mock: discovery claims AFC on one Box Turtle, lan
     CHECK(lane(4)["spool_id"].is_null());
     CHECK(lane(4)["weight"].is_null());
     CHECK(lane(2)["status"] == "Loaded");
+    // AFC 1.2.16: a lane's tools are a list beside the one in use, and a lane staged at
+    // its hub reads loaded_to_hub while it waits.
+    CHECK(lane(1)["map"] == json::array({"T0"}));
+    CHECK(lane(1)["current_map"] == "T0");
+    CHECK(lane(2)["loaded_to_hub"] == true);
+}
+
+TEST_CASE("AFC mock: a lane staging at an ACE already reads Loaded", "[ams][mock][afc]") {
+    // Lane 2's spool is in, its filament short of the load sensor. AFC_ACE.py takes the
+    // ACE's ready slot as loaded; a Box Turtle waits for its load sensor.
+    auto [mode, key, status] = GENERATE(table<const char*, const char*, const char*>({
+        {"afc", "AFC_stepper lane2", "None"},
+        {"afc_ace", "AFC_lane lane2", "Loaded"},
+        {"stealth", "AFC_lane lane2", "Loaded"},
+    }));
+    CAPTURE(mode);
+    helix::ScopedEnv fill{"HELIX_MOCK_AMS_FILL", "100,staging"};
+    MockHardware rig(mode);
+    const json lane = rig.mock->impl().afc_rig_status_json()[key];
+    REQUIRE(lane["prep"] == true);
+    REQUIRE(lane["load"] == false);
+    CHECK(lane["status"] == status);
+}
+
+TEST_CASE("AFC mock: a rig's ACE 2 publishes as one and reports what it is doing",
+          "[ams][mock][afc]") {
+    MockHardware rig("stealth");
+    const auto ace = [&rig] { return rig.mock->impl().afc_rig_status_json()["AFC_ACE2 Ace2_1"]; };
+    REQUIRE(rig.mock->impl().afc_rig_status_json()["AFC"]["units"][0] == "ACE2 Ace2_1");
+    CHECK(ace()["ace_status"] == "ready");
+    CHECK(ace()["ace_action"] == "");
+    CHECK(ace()["ace_dryer"] == "stop");
+
+    REQUIRE(rig.mock->gcode_script("_MOCK_ACE_ACTION LANE=lane2 ACTION=feeding") == 0);
+    CHECK(ace()["ace_status"] == "busy");
+    CHECK(ace()["ace_action"] == "feeding(slot 1)");
+
+    REQUIRE(rig.mock->gcode_script("_MOCK_ACE_ACTION LANE=lane2") == 0);
+    CHECK(ace()["ace_status"] == "ready");
+    CHECK(ace()["ace_action"] == "");
+    // A lane of no ACE has no slot to act on.
+    CHECK(rig.mock->gcode_script("_MOCK_ACE_ACTION LANE=lane5 ACTION=feeding") != 0);
 }
 
 TEST_CASE("AFC mock: a first lane with no spool is not the loaded one", "[ams][mock][afc]") {
@@ -332,7 +371,7 @@ TEST_CASE("AFC mock: a first lane with no spool is not the loaded one", "[ams][m
     CAPTURE(fill);
     helix::ScopedEnv fill_env{"HELIX_MOCK_AMS_FILL", fill};
     AfcMock afc;
-    const json status = afc.mock->impl().afc_boxturtle_status_json();
+    const json status = afc.mock->impl().afc_rig_status_json();
     CHECK(status["AFC"]["current_load"].is_null());
     CHECK(afc.lane(1)["status"] != "Tooled");
     CHECK(status["AFC_extruder extruder"]["lane_loaded"].is_null());
@@ -343,7 +382,7 @@ TEST_CASE_METHOD(AfcMock, "AFC mock: load, T<n> and unload move the toolhead lan
     REQUIRE(mock->gcode_script("CHANGE_TOOL LANE=lane3") == 0);
     CHECK(frames.values("AFC", "current_state").back() == "Loading");
     process_lvgl(2000);
-    CHECK(mock->impl().afc_boxturtle_status_json()["AFC"]["current_load"] == "lane3");
+    CHECK(mock->impl().afc_rig_status_json()["AFC"]["current_load"] == "lane3");
     CHECK(lane(3)["tool_loaded"] == true);
     CHECK(lane(1)["tool_loaded"] == false);
     CHECK(frames.values("AFC", "current_state").back() == "Idle");
@@ -351,12 +390,11 @@ TEST_CASE_METHOD(AfcMock, "AFC mock: load, T<n> and unload move the toolhead lan
     // T1 resolves through the lane map: lane2 carries T1.
     REQUIRE(mock->gcode_script("T1") == 0);
     process_lvgl(2000);
-    CHECK(mock->impl().afc_boxturtle_status_json()["AFC_extruder extruder"]["lane_loaded"] ==
-          "lane2");
+    CHECK(mock->impl().afc_rig_status_json()["AFC_extruder extruder"]["lane_loaded"] == "lane2");
 
     REQUIRE(mock->gcode_script("TOOL_UNLOAD") == 0);
     process_lvgl(2000);
-    CHECK(mock->impl().afc_boxturtle_status_json()["AFC"]["current_load"].is_null());
+    CHECK(mock->impl().afc_rig_status_json()["AFC"]["current_load"].is_null());
 
     CHECK(mock->gcode_script("CHANGE_TOOL LANE=lane9") != 0);
     CHECK(mock->gcode_script("T7") != 0);
@@ -368,7 +406,8 @@ TEST_CASE_METHOD(AfcMock, "AFC mock: lane edits and eject republish the lane", "
     REQUIRE(mock->gcode_script("SET_MAP LANE=lane2 MAP=T3") == 0);
     CHECK(lane(2)["color"] == "#00FF00");
     CHECK(lane(2)["material"] == "PETG");
-    CHECK(lane(2)["map"] == "T3");
+    CHECK(lane(2)["map"] == json::array({"T3"}));
+    CHECK(lane(2)["current_map"] == "T3");
     CHECK(frames.values("AFC_stepper lane2", "color").back() == "#00FF00");
 
     REQUIRE(mock->gcode_script("LANE_UNLOAD LANE=lane4") == 0);
@@ -514,7 +553,7 @@ TEST_CASE("AFC mock: a Quattro Box and a BMCU publish their own unit objects", "
     CAPTURE(mode);
     MockHardware afc(mode);
     CHECK(afc.mock->hardware().mmu_type() == helix::AmsType::AFC);
-    const json status = afc.mock->impl().afc_boxturtle_status_json();
+    const json status = afc.mock->impl().afc_rig_status_json();
     CHECK(status["AFC"]["units"] == json::array({unit_entry}));
     REQUIRE(status.contains(unit_object));
     CHECK(status[unit_object]["lanes"].size() == 4);
@@ -601,7 +640,7 @@ TEST_CASE_METHOD(ProductionOverMock,
     helix::ScopedEnv ams{"HELIX_MOCK_AMS", mode};
     helix::ScopedEnv printer{"HELIX_MOCK_PRINTER", nullptr};
     build(helix::AmsType::AFC);
-    mock->dispatch_status_update(mock->impl().afc_boxturtle_status_json());
+    mock->dispatch_status_update(mock->impl().afc_rig_status_json());
     settle(500);
 
     helix::AmsSystemInfo info = backend->get_system_info();
@@ -613,13 +652,82 @@ TEST_CASE_METHOD(ProductionOverMock,
 
     REQUIRE(backend->unload_filament(-1).success());
     settle(2500);
-    CHECK(mock->impl().afc_boxturtle_status_json()["AFC"]["current_load"].is_null());
+    CHECK(mock->impl().afc_rig_status_json()["AFC"]["current_load"].is_null());
     CHECK(backend->get_system_info().current_slot == -1);
 
     REQUIRE(backend->load_filament(2).success());
     settle(2500);
-    CHECK(mock->impl().afc_boxturtle_status_json()["AFC"]["current_load"] == "lane3");
+    CHECK(mock->impl().afc_rig_status_json()["AFC"]["current_load"] == "lane3");
     CHECK(backend->get_system_info().current_slot == 2);
+}
+
+TEST_CASE_METHOD(ProductionOverMock,
+                 "AFC rigs: the production backend builds each rig's units from mock frames",
+                 "[ams][mock][afc][real_backend]") {
+    using helix::PathTopology;
+    struct Unit {
+        int lanes;
+        PathTopology topology;
+        bool hub_sensor;
+    };
+    constexpr PathTopology kHub = PathTopology::HUB;
+    constexpr PathTopology kParallel = PathTopology::PARALLEL;
+    // Every rig loads lane1, the first lane of its first unit. mounted_tool is the tool
+    // whose extruder holds it, -1 where there is one extruder and so no carriage.
+    const auto [mode, units, mounted_tool] =
+        GENERATE_COPY(table<const char*, std::vector<Unit>, int>({
+            {"multi", {{4, kHub, true}, {2, kHub, true}}, -1},
+            {"mixed", {{4, kParallel, false}, {4, kHub, true}, {4, kHub, true}}, 0},
+            {"vivid", {{4, kHub, true}, {4, kHub, true}, {4, kHub, true}}, -1},
+            {"htlf", {{4, PathTopology::MIXED, true}, {3, kParallel, false}}, 0},
+            {"torture",
+             {{4, kHub, true},
+              {2, kParallel, false},
+              {4, kHub, true},
+              {2, kHub, true},
+              {4, kHub, true}},
+             0},
+            {"stealth",
+             {{4, kParallel, false},
+              {4, kHub, true},
+              {4, kHub, true},
+              {4, kHub, true},
+              {4, kHub, true}},
+             0},
+            {"afc_direct",
+             {{4, kHub, true},
+              {1, kParallel, false},
+              {4, kHub, true},
+              {2, kHub, true},
+              {4, kHub, true},
+              {4, kHub, true}},
+             0},
+        }));
+    CAPTURE(mode);
+    helix::ScopedEnv ams{"HELIX_MOCK_AMS", mode};
+    helix::ScopedEnv printer{"HELIX_MOCK_PRINTER", nullptr};
+    build(helix::AmsType::AFC);
+    mock->dispatch_status_update(mock->impl().afc_rig_status_json());
+    settle(100);
+
+    const helix::AmsSystemInfo info = backend->get_system_info();
+    REQUIRE(info.units.size() == units.size());
+    for (size_t u = 0; u < units.size(); ++u) {
+        CAPTURE(u, info.units[u].name);
+        CHECK(info.units[u].slot_count == units[u].lanes);
+        CHECK(info.units[u].topology == units[u].topology);
+        CHECK(info.units[u].has_hub_sensor == units[u].hub_sensor);
+    }
+    CHECK(info.current_slot == 0);
+    CHECK(info.mounted_tool == mounted_tool);
+    // AFC's virtual bypass switch, which it makes when no bypass sensor is fitted.
+    CHECK_FALSE(info.has_hardware_bypass_sensor);
+    // Every head knows whether it holds filament: the rig's config names each toolhead
+    // sensor, as a real printer's configfile answer does.
+    for (int head = 0; head < backend->filament_head_count(); ++head) {
+        CAPTURE(head);
+        CHECK(backend->head_has_filament(head).has_value());
+    }
 }
 
 TEST_CASE_METHOD(ProductionOverMock,
@@ -633,7 +741,7 @@ TEST_CASE_METHOD(ProductionOverMock,
     helix::ScopedEnv fill{"HELIX_MOCK_AMS_FILL", "100,prepfault"};
     build(type);
     mock->dispatch_status_update(type == helix::AmsType::AFC
-                                     ? mock->impl().afc_boxturtle_status_json()
+                                     ? mock->impl().afc_rig_status_json()
                                      : mock->impl().happy_hare_status_json());
     settle(500);
 

@@ -71,7 +71,7 @@ void MoonrakerClientMock::Impl::read_indx_knobs() {
     std::lock_guard<std::mutex> lock(indx_mutex_);
     indx_ = IndxMockState{};
     indx_.tool_count =
-        static_cast<int>(helix::env_float("HELIX_MOCK_INDX_TOOLS", 6.0f, 2.0f, 10.0f));
+        static_cast<int>(helix::env_float("HELIX_MOCK_INDX_TOOLS", 6.0f, 2.0f, 64.0f));
     const char* fault = std::getenv("HELIX_MOCK_INDX_FAULT");
     const std::string f = fault ? fault : "";
     indx_.seat_suspect = f == "seat_suspect" ? 1 : -1;
@@ -205,6 +205,10 @@ nlohmann::json MoonrakerClientMock::Impl::indx_screen_json() const {
     }
     actions["heat"] =
         action("INDX_SET_TEMP TARGET={temp}", "INDX_SET_TEMP TARGET={temp}", heat_why);
+    actions["setup"] = action("INDX_SETUP", nullptr, "");
+    // Bondtech has not published these two lines; the names are the mock's own.
+    actions["support_bundle"] = action("INDX_SUPPORT_BUNDLE", "INDX_SUPPORT_BUNDLE", "");
+    actions["status"] = action("INDX_STATUS", "INDX_STATUS", "");
 
     nlohmann::json offsets = nlohmann::json::array();
     for (const auto& o : indx_.offsets) {
@@ -319,6 +323,31 @@ MoonrakerClientMock::Impl::gcode_indx(const std::string& gcode) {
         }
         return std::nullopt;
     }
+    // The Suite's heat action: INDX's heat rules, then the extruder target.
+    if (cmd == "INDX_SET_TEMP") {
+        const std::string value = param(gcode, "TARGET");
+        const auto target = helix::text_io::parse_leading<double>(value);
+        if (!target) {
+            return refuse("INDX_SET_TEMP: TARGET=");
+        }
+        std::string why;
+        {
+            std::lock_guard<std::mutex> lock(indx_mutex_);
+            const bool no_heat = std::count(indx_.no_heat_tools.begin(), indx_.no_heat_tools.end(),
+                                            indx_.active_tool) > 0;
+            if (*target > 0 && indx_.active_tool < 0) {
+                why = "INDX: no tool on the head";
+            } else if (*target > 0 && no_heat) {
+                why = "INDX: T" +
+                      std::to_string(indx_.active_tool) + // DISPLAY_NUMBERING_OK: INDX's text
+                      " has no heating";
+            }
+        }
+        if (!why.empty()) {
+            return refuse(why);
+        }
+        return gcode_heater_temperature("SET_HEATER_TEMPERATURE HEATER=extruder TARGET=" + value);
+    }
 
     // What every macro that docks refuses on. Caller holds indx_mutex_.
     auto dock_refusal = [this]() -> std::string {
@@ -417,6 +446,24 @@ MoonrakerClientMock::Impl::gcode_indx(const std::string& gcode) {
             }
         }
         spdlog::info("[MoonrakerClientMock] INDX: {}", gcode);
+        return 0;
+    }
+    if (cmd == "INDX_SETUP") {
+        dispatch_gcode_response("// INDX: setup asks before each step");
+        return 0;
+    }
+    if (cmd == "INDX_SUPPORT_BUNDLE") {
+        dispatch_gcode_response("// INDX: support bundle saved to ~/printer_data/logs");
+        return 0;
+    }
+    if (cmd == "INDX_STATUS") {
+        std::string line;
+        {
+            std::lock_guard<std::mutex> lock(indx_mutex_);
+            line = "// INDX: " + std::to_string(indx_.tool_count) + " tools, active " +
+                   std::to_string(indx_.active_tool);
+        }
+        dispatch_gcode_response(line);
         return 0;
     }
     if (cmd == "INDX_CAL_HEATER" || cmd == "INDX_CAL_FAN") {

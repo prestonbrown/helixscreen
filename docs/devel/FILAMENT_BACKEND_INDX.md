@@ -1,6 +1,6 @@
 # Bondtech INDX Filament Backend
 
-Bondtech INDX is a tool changer built around one **Smart Head** on the gantry and up to ten
+Bondtech INDX is a tool changer built around one **Smart Head** on the gantry and up to 64
 **passive tools** parked in a dock (prestonbrown/helixscreen#1333). A passive tool is a
 nozzle and a filament path, nothing else: the Smart Head carries the only extruder (the DX
 drive), the only heater (an induction coil read by an IR sensor) and a load cell. Each tool
@@ -36,7 +36,7 @@ contract. Nothing outside these two tables is read or sent.
 | Latch | `gcode_macro _TOOLCHANGE_VARS.toolhead_state` | `0` locked, `2` open; diagnostic |
 | Speed mode | `gcode_macro _TOOLCHANGE_VARS.mode` | `stealth`, `normal`, `sport` in any case; any other value selects nothing in the Speed dropdown |
 | Tool offsets | `save_variables.variables.t<n>_offset_x\|y\|z`, `.global_z_offset` | Millimeters, written by INDX's own calibration. Read-only here (the `INDX save_variables` row of `src/printer/tool_offsets.cpp`): absence is no news, never zero |
-| Tool count | `gcode_macro TOOL_POSITIONS.tool_count` | Slot count. `indx::config_tool_count()` also reads `variable_tool_count` from the macro's config (`CachedMacroInfo::variables`) so the slots exist before the first frame. An `active_tool` past the count is treated as unknown |
+| Tool count | `gcode_macro TOOL_POSITIONS.tool_count` | Slot count. `indx::config_tool_count()` also reads `variable_tool_count` from the macro's config (`CachedMacroInfo::variables`) so the slots exist before the first frame. An `active_tool` past the count is treated as unknown. Held at 12 (`indx::kMaxTools`), the most the AMS panel shows readably at 800x480 and 480x272; the Suite counts up to 64, which waits on the lane list scrolling sideways |
 | Tools with no hotend | `gcode_macro TOOL_POSITIONS.no_heat_tools` | A pen or cutter: never heated, no filament ops |
 | Docks measured | `indx_api.screen.docks_calibrated` (the INDX Suite, `api_minor` 2 and later) | `False` refuses every change and park. Unknown refuses nothing: INDX Macros' docking macros refuse on their own (`_INDX_CHECK_DOCKS`) and their `!!` line reaches the user. `TOOL_POSITIONS.docks_calibrated` is never read: on the Suite it only says whether to trust `indx.cfg`'s dock positions (prestonbrown/helixscreen#2228). `indx_api` is subscribed whether or not it is listed; Klipper answers only for objects that exist |
 | Load presets | `gcode_macro LOAD_FILAMENT.filament_presets` | `TYPE=` names for Load, sent as the printer spells them |
@@ -99,6 +99,7 @@ are all there is. `indx::screen_api()` is the switch, `indx::Op` names the actio
 | `indx_api.api`, `.api_minor` | `api` changes only when something is removed or changes meaning; `api_minor` when something is added. Only `api` 1 with `api_minor` 2 or later is read as the screen API |
 | `screen.actions.<name>` | `cmd` (placeholders `{tool}`, `{type}`, `{temp}`, `{mode}`), `confirmed` (the line for a screen that asked the user itself; null when INDX has none), `allowed`/`why` hints, `tools` (only the tools whose hint differs, keyed by tool number as a string), `modes` for `speed`. An action this install cannot run is left out, and that holds while Klipper runs |
 | `screen.seat_suspect`, `.latch`, `.speed_mode`, `.speed_modes`, `.toolchange_count`, `.docks_calibrated` | Read in place of the macro variables they replace; within one frame the screen value wins. Null is no news |
+| `screen.offsets[n].x\|y\|z`, `screen.global_z_offset` | The tool offsets save_variables carries, read first by the `INDX save_variables` row of `src/printer/tool_offsets.cpp` (`indx::screen_tool_offset`). Null is never saved, not zero: the same frame's save_variables answers, or nothing does, and the Tool Offsets rows drop the value they held. A frame stating `api` other than 1 or `api_minor` below 2 is not read |
 | `save_variables.variables.t<n>_spool` | The spool `INDX_SET_SPOOL` recorded for tool n, 0 for none |
 
 | Op | Action | Line sent |
@@ -112,7 +113,9 @@ are all there is. `indx::screen_api()` is the switch, `indx::Op` names the actio
 | Cycle every tool | `test_all_tools` | `confirmed`: the guided flow asked |
 | Heater and fan calibration | `heater_cal`, `fan_cal` | `cmd`, from a plain button with no guided flow of ours: INDX's step may fetch a tool or drive to the purge lane, and its own dialogs say so, run it and offer the save. Only the hint gates them |
 | Speed | `speed` | `cmd` with the mode as INDX names it; the dropdown lists `speed_modes` (race too), and race brings INDX's own question |
-| Heat gate | `heat` | Its refusal first, then the macro contract's rule (no tool on the head, a no-hotend tool): the hint is silent while INDX does not know the mounted tool, and HelixScreen heats with `SET_HEATER_TEMPERATURE`, which INDX's heat rules never see (#2230) |
+| Nozzle target above 0 | `heat` | `confirmed` where INDX publishes it, else `cmd` (the user already chose the target; whether INDX's `cmd` asks a question of its own is pending Bondtech's confirmation), with `{temp}` rounded to whole degrees (and `{tool}` the mounted tool, should INDX add it), through `INozzleHeatCommand` (`include/ams_nozzle_heat_command.h`), which `TemperatureController::set_target()` asks before `SET_HEATER_TEMPERATURE`. A target that rounds to 0, a line that names no `{temp}`, the bed and any other heater stay `SET_HEATER_TEMPERATURE`, which nothing refuses. A template that cannot be filled sends nothing. Every route first passes the heater's limits (`moonraker_internal::reject_unsafe_temperature`, the gate `set_temperature` uses), and INDX's `!!` refusal reaches the caller's error callback |
+| Heat gate | `heat` | Its refusal first (for the mounted tool where `tools` names it), then the macro contract's rule (no tool on the head, a no-hotend tool): the hint is silent while INDX does not know the mounted tool |
+| Setup, support bundle, status | `setup`, `support_bundle`, `status` | `cmd`, from a plain button (Run INDX setup, Save a support bundle, Report INDX status): INDX's own dialogs ask and run the rest. The hint gates them; setup and the support bundle are also refused while a print holds the printer, the status report never is |
 | Spool edit | (macro) | `INDX_SET_SPOOL TOOL=<n> ID=<id>` where the macro exists, for any tool, since INDX holds the record |
 
 The hints replace the macro contract's own motion rules (half-seated tool, docks), and a
@@ -148,8 +151,10 @@ Every tool prints through the one `extruder`, so the backend answers
   one heater, nothing to pin. The temp graph series stays "Nozzle": it is the heater's
   history across every change.
 - `nozzle_heat_blocked_reason()` is "No tool on the head" or "Tool 4 (T3) has no hotend".
-  HelixScreen heats with `SET_HEATER_TEMPERATURE`, which bypasses INDX's own `M104` guard,
-  so `TemperatureController::set_target()` refuses a nozzle target above 0 while it is set
+  On INDX Macros, and on a Suite without the `heat` action, HelixScreen heats with
+  `SET_HEATER_TEMPERATURE`, which bypasses INDX's own `M104` guard; on the Suite it sends
+  INDX's `heat` line, whose rules refuse for themselves. Either way
+  `TemperatureController::set_target()` refuses a nozzle target above 0 while it is set
   and toasts the reason. `ams_nozzle_heat_blocked` dims the nozzle presets and Custom button
   (`styles.heat_blocked`), on the temperature overlay and the filament panel; a tap still
   reaches the controller, which says why. PA tuning and extruder PID/MPC calibration, which
@@ -181,14 +186,15 @@ dialog has no buttons.
 
 ## Device actions
 
-Four sections on the device operations overlay, each listed only when it holds an action, and
+Five sections on the device operations overlay, each listed only when it holds an action, and
 nothing at all on an unrecognized contract:
 
 | Section | Actions | Gates |
 |---|---|---|
 | Speed | Tool change speed dropdown (`MODE_*`) | Any time, printing included. An unknown `mode` selects nothing and sends nothing |
+| Setup | Run INDX setup (the Suite's `setup`) | INDX's hint; refused printing or paused |
 | Calibration | Calibrate heater, Calibrate part fan (guided flows), Seat a tool by hand | Calibrations move the machine (refused printing or paused) and need a mounted tool with a hotend; the heater fit also a nozzle target of 0 ("Turn the nozzle heater off first"). Seat by hand is never greyed by a seat fault, uncalibrated docks or an empty head: it is how those get unstuck |
-| Maintenance | Cycle every tool (guided flow) | Refused printing or paused; greyed by a seat fault or uncalibrated docks |
+| Maintenance | Cycle every tool (guided flow); on the Suite, Save a support bundle and Report INDX status | The cycle is refused printing or paused, and greyed by a seat fault or uncalibrated docks; the support bundle is refused while a print holds the printer; both it and the status report are greyed by INDX's hint |
 | Tool Offsets | One read-only row per tool ("X 0.120  Y -0.045  Z 0.030 mm", an unknown axis `-`), and the global Z offset | None |
 
 The flows live in `src/ui/filament/ui_indx_device_flows.cpp`: each asks first, then runs through

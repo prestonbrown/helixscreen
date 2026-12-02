@@ -436,6 +436,16 @@ class AmsState {
     [[nodiscard]] std::optional<ErrorEvent> standing_fault() const;
 
     /**
+     * @brief standing_fault() when it is the fault @p shown describes
+     *
+     * The same fault: raised by the filament system (a source of its own, not
+     * GENERIC, which other surfaces raise under) with the same source and code.
+     * Its text can differ, since the standing copy may carry its cause or a
+     * note the dialog was built without. Main thread only.
+     */
+    [[nodiscard]] std::optional<ErrorEvent> standing_fault_for(const ErrorEvent& shown) const;
+
+    /**
      * @brief Bring fault_cause() up to the fault standing now
      *
      * AmsState's own observers do this; a reader whose observer on the same
@@ -868,6 +878,11 @@ class AmsState {
 
     /// Why the primary backend refuses a nozzle target now, or empty. Main thread.
     [[nodiscard]] std::string nozzle_heat_blocked_reason() const;
+
+    /// The primary backend's own line for a nozzle target
+    /// (INozzleHeatCommand), or nullopt. Main thread.
+    [[nodiscard]] std::optional<std::string> nozzle_target_gcode(const std::string& heater,
+                                                                 double celsius) const;
 
     /**
      * @brief Get current action subject

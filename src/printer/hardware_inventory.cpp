@@ -13,6 +13,7 @@
 #include "klipper_extruder_naming.h"
 #include "printer_discovery.h"
 #include "printer_hardware.h"
+#include "translation_loader.h"
 #include "wizard_config_paths.h"
 
 #include <spdlog/spdlog.h>
@@ -383,6 +384,63 @@ std::vector<std::string> MissingNoticeGate::take(const std::string& printer_key,
         }
     }
     return out;
+}
+
+bool listed_as_issue(const Item& item) {
+    return item.missing() || (item.present && item.state == State::New);
+}
+
+const char* state_label(State state) {
+    switch (state) {
+    case State::InUse:
+        return TR_NOOP("In use");
+    case State::Ignored:
+        return TR_NOOP("Ignored: never warns");
+    case State::NotATool:
+        return TR_NOOP("Not a tool: tool changes and per-tool filament won't include this "
+                       "extruder");
+    case State::New:
+        return TR_NOOP("New");
+    case State::Acknowledged:
+        break;
+    }
+    return TR_NOOP("Accepted");
+}
+
+const char* kind_name(Kind kind) {
+    switch (kind) {
+    case Kind::Extruder:
+        return "extruder";
+    case Kind::Heater:
+        return "heater";
+    case Kind::TemperatureSensor:
+        return "temperature_sensor";
+    case Kind::Fan:
+        return "fan";
+    case Kind::Led:
+        return "led";
+    case Kind::FilamentSensor:
+        return "filament_sensor";
+    case Kind::FilamentSystem:
+        return "filament_system";
+    }
+    return "other";
+}
+
+const char* state_name(State state) {
+    switch (state) {
+    case State::InUse:
+        return "in_use";
+    case State::New:
+        return "new";
+    case State::Acknowledged:
+        return "acknowledged";
+    case State::Ignored:
+        return "ignored";
+    case State::NotATool:
+        return "not_a_tool";
+    }
+    return "acknowledged";
 }
 
 } // namespace helix::inventory

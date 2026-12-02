@@ -15,7 +15,7 @@ scripts/helix-claim check worktree:main        # FREE | LIVE | STALE  (exit 1 if
 if scripts/helix-claim take device:k2plus deploy --pid $$ --note 192.168.1.50; then  # gate on the exit code; never pipe take
     trap 'scripts/helix-claim release-if-owned-by $$ device:k2plus' EXIT; make deploy-k2 K2_HOST=192.168.1.50; fi
 scripts/helix-claim take worktree:main edit --session   # owner = this session's `claude` process (--pid auto); errors if none is an ancestor
-scripts/helix-claim take worktree:main edit --ack-red-main   # worktree:main is refused while Build / Code Quality is red on origin/main; fails open without gh; the merge hook always acks
+scripts/helix-claim take worktree:main edit --ack-red-main   # worktree:main is refused while Build / Code Quality is red on origin/main (Build by its Build Status job); fails open without gh; the merge hook always acks
 scripts/helix-claim list                       # everything, with derived liveness
 scripts/helix-claim resources                  # memory, load, claims, top RSS, test host: before heavy work
 scripts/helix-claim run heavy:sweep -- make unit-sweep   # claimed while it runs
