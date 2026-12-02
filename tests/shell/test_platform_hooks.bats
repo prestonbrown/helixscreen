@@ -535,6 +535,68 @@ INIT_SCRIPT="config/helixscreen.init"
     lacks "Snapshot" "$output"
 }
 
+@test "start_remote_screen replaces a stale fifo left by an earlier start" {
+    run timeout 20 sh -c '
+        stubdir="$(mktemp -d)"
+        printf "%s\n" "#!/bin/sh" "while [ \$# -gt 0 ] && [ \"\$1\" != -- ]; do shift; done" \
+            "shift; exec /bin/sh \"\$@\"" > "$stubdir/start-stop-daemon"
+        chmod +x "$stubdir/start-stop-daemon"
+        PATH="$stubdir:$PATH"
+        . "'"$HOOKS_DIR"'/hooks-snapmaker-u1.sh"
+        _remote_screen_enabled() { return 0; }
+        f="$stubdir/fb-http.py"
+        printf "%s\n" "print(\"[20:00:01] Touch error: [Errno 19] No such device\", flush=True)" > "$f"
+        HELIX_FB_HTTP="$f"
+        HELIX_REMOTE_SCREEN_PID="$stubdir/rs.pid"
+        mkfifo "$stubdir/rs.pid.fifo"
+        LOGFILE="$stubdir/launcher.log"
+        start_remote_screen >/dev/null
+        wait
+        cat "$LOGFILE"
+        rm -rf "$stubdir"
+    '
+    [ "$status" -eq 0 ]
+    contains "[fb-http] Touch error: [Errno 19] No such device" "$output"
+}
+
+@test "a failed fb-http start releases the log filter and removes its fifo" {
+    run timeout 20 sh -c '
+        stubdir="$(mktemp -d)"
+        printf "#!/bin/sh\nexit 1\n" > "$stubdir/start-stop-daemon"
+        chmod +x "$stubdir/start-stop-daemon"
+        PATH="$stubdir:$PATH"
+        . "'"$HOOKS_DIR"'/hooks-snapmaker-u1.sh"
+        _remote_screen_enabled() { return 0; }
+        f="$stubdir/fb-http.py"; : > "$f"
+        HELIX_FB_HTTP="$f"
+        HELIX_REMOTE_SCREEN_PID="$stubdir/rs.pid"
+        LOGFILE="$stubdir/launcher.log"
+        start_remote_screen >/dev/null
+        wait
+        [ ! -e "$stubdir/rs.pid.fifo" ] || echo "FIFO-LEFT"
+        echo "RELEASED"
+        rm -rf "$stubdir"
+    '
+    [ "$status" -eq 0 ]
+    contains "RELEASED" "$output"
+    lacks "FIFO-LEFT" "$output"
+}
+
+@test "stop_remote_screen removes the log fifo" {
+    run sh -c '
+        . "'"$HOOKS_DIR"'/hooks-snapmaker-u1.sh"
+        d="$(mktemp -d)"
+        echo 999999 > "$d/rs.pid"
+        mkfifo "$d/rs.pid.fifo"
+        HELIX_REMOTE_SCREEN_PID="$d/rs.pid"
+        stop_remote_screen
+        [ ! -e "$d/rs.pid.fifo" ] || echo "FIFO-LEFT"
+        rm -rf "$d"
+    '
+    [ "$status" -eq 0 ]
+    lacks "FIFO-LEFT" "$output"
+}
+
 @test "start_remote_screen discards fb-http output when there is no launcher log" {
     run sh -c '
         stubdir="$(mktemp -d)"
