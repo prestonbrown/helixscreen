@@ -11,6 +11,8 @@
 
 #pragma once
 
+#include "ams_step_operation.h"
+
 #include <optional>
 #include <string>
 
@@ -50,6 +52,15 @@ class INarrationMatcher {
     /// heat hold then waits for the extruder's live target instead.
     [[nodiscard]] virtual std::optional<int>
     narrated_heat_target_deci(const std::string& /*line*/) const {
+        return std::nullopt;
+    }
+
+    /// The operation the firmware's own status says it is running, for a step bar
+    /// this screen did not start. nullopt (default) => the status does not say,
+    /// and the sidebar guesses from the action frames. Distinct from
+    /// IStepOperation::running_step_operation(), which names an operation this
+    /// screen sequences itself. Main thread.
+    [[nodiscard]] virtual std::optional<StepOperationType> firmware_step_operation() const {
         return std::nullopt;
     }
 
