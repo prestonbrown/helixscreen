@@ -12,7 +12,7 @@
 #include <string>
 #include <vector>
 
-/// Web Setup's devices (docs/devel/plans/2026-12-01-web-setup-phase3-design.md, "Slice 5a"):
+/// Web Setup's devices (docs/devel/WEB_SETUP.md, "Fans and sensors"):
 /// the fans' names and the sensors' roles and switches, as Settings > Devices > Fans and
 /// Sensors show them, changed through the functions those pages run.
 namespace helix::web_setup {

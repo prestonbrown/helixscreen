@@ -13,8 +13,8 @@
 #include <utility>
 #include <vector>
 
-/// Web Setup's Z offset by material (docs/devel/plans/2026-12-01-web-setup-phase3-design.md,
-/// "Slice 2b"): the screen's rows, saved through the screen's own queue to the printer.
+/// Web Setup's Z offset by material (docs/devel/WEB_SETUP.md,
+/// "Z offset by material"): the screen's rows, saved through the screen's own queue to the printer.
 namespace helix::web_setup {
 
 /**

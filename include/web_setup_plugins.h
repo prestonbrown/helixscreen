@@ -8,7 +8,7 @@
 #include <functional>
 #include <string>
 
-/// Web Setup's plugin routes (docs/devel/plans/2026-12-01-web-setup-phase4-design.md, slice 2).
+/// Web Setup's plugin routes (docs/devel/WEB_SETUP.md, "Plugins").
 namespace helix::plugin {
 class PluginHost;
 }

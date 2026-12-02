@@ -9,7 +9,7 @@
 #include <string>
 
 /// Web Setup's label printer and barcode scanner settings
-/// (docs/devel/plans/2026-12-01-web-setup-phase3-design.md, "Slice 6"): what Label Printer
+/// (docs/devel/WEB_SETUP.md, "Label printer and barcode scanner"): what Label Printer
 /// and Barcode Scanner settings store, stored through the functions those pages run.
 /// Picking a USB or Bluetooth device, discovery, pairing and Test Print stay on the screen.
 namespace helix::web_setup {

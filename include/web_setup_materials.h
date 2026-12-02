@@ -10,8 +10,8 @@
 #include <optional>
 #include <string>
 
-/// Web Setup's material table (docs/devel/plans/2026-12-01-web-setup-phase3-design.md,
-/// "Slice 2"): every material's temperatures, flow and preheat macro, edited through the
+/// Web Setup's material table (docs/devel/WEB_SETUP.md,
+/// "Materials"): every material's temperatures, flow and preheat macro, edited through the
 /// functions the Material Temperatures screen saves with.
 namespace helix::web_setup {
 

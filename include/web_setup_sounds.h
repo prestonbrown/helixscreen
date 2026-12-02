@@ -10,7 +10,7 @@
 #include <string>
 
 /// Web Setup's sound theme routes, the Files tab's uploads
-/// (docs/devel/plans/2026-12-01-web-setup-phase4-design.md, slice 3).
+/// (docs/devel/WEB_SETUP.md, "Sound themes").
 namespace helix::web_setup {
 
 /// The largest sound theme file an upload may carry; the shipped ones are under 13 KB.

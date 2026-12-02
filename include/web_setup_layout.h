@@ -23,8 +23,8 @@ namespace helix {
 class Config;
 class PanelWidgetConfig;
 
-/// Web Setup's home layout API (docs/devel/plans/2026-11-30-web-setup-design.md,
-/// "Phase 1 wire contract"). Spans and positions on the wire are grid tracks.
+/// Web Setup's home layout API (docs/devel/WEB_SETUP.md,
+/// "Layout"). Spans and positions on the wire are grid tracks.
 namespace web_setup {
 
 /// Caps on what one apply may carry (the body itself: kMaxRequestBodyBytes).

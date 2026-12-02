@@ -9,8 +9,8 @@
 
 #include <functional>
 
-/// Web Setup's read-only history (docs/devel/plans/2026-12-01-web-setup-phase4-design.md,
-/// slice 4).
+/// Web Setup's read-only history (docs/devel/WEB_SETUP.md,
+/// "History").
 namespace helix::web_setup {
 
 /// What `GET setup/api/history` shows, gathered on the UI thread.

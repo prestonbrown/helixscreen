@@ -12,8 +12,8 @@
 #include <string>
 #include <vector>
 
-/// Web Setup's settings API (docs/devel/plans/2026-11-30-web-setup-design.md,
-/// "Phase 2: every int/bool setting, generically").
+/// Web Setup's settings API (docs/devel/WEB_SETUP.md,
+/// "Settings").
 ///
 /// What the browser shows is what the device's Settings pages declare: the
 /// groups, pages, order, labels, descriptions, kinds, slider bounds, dropdown

@@ -11,8 +11,8 @@
 #include <string>
 #include <vector>
 
-/// Web Setup's theme editor (docs/devel/plans/2026-12-01-web-setup-phase3-design.md,
-/// "Slice 3"): every theme in the theme file format, saved through the functions the
+/// Web Setup's theme editor (docs/devel/WEB_SETUP.md,
+/// "Themes"): every theme in the theme file format, saved through the functions the
 /// screen's theme editor saves with, so the browser's export and import are theme files.
 namespace helix::web_setup {
 

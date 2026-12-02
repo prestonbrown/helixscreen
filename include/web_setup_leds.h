@@ -13,8 +13,8 @@
 #include <string>
 #include <vector>
 
-/// Web Setup's LED settings (docs/devel/plans/2026-12-01-web-setup-phase3-design.md,
-/// "Slice 5b"): startup, Automatic LED Control and the macro devices, as Settings > Devices
+/// Web Setup's LED settings (docs/devel/WEB_SETUP.md,
+/// "LED settings"): startup, Automatic LED Control and the macro devices, as Settings > Devices
 /// > LED Settings shows them, stored through the functions that page runs.
 namespace helix::web_setup {
 
