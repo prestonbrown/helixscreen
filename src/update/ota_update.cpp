@@ -147,8 +147,6 @@ ApplyResult apply_image(const ImageEntry& image, const std::string& url, ImageSo
                         SlotWriter& slot, std::uint8_t* buf, std::size_t buf_len,
                         const ProgressFn& progress, const ApplyOptions& options,
                         std::string& error) {
-    if (options.began)
-        *options.began = false;
     std::int64_t content_length = -1;
     if (!source.open(url, content_length, error))
         return ApplyResult::OpenFailed;
@@ -190,8 +188,8 @@ ApplyResult apply_image(const ImageEntry& image, const std::string& url, ImageSo
         }
         if (!began) {
             began = true;
-            if (options.began)
-                *options.began = true;
+            if (options.before_begin)
+                options.before_begin();
             if (!slot.begin(image.size, error))
                 return ApplyResult::BeginFailed;
         }
@@ -283,12 +281,23 @@ bool HeaderLastWriter::activate(std::string&) {
     return true;
 }
 
-void note_recovery_failure(RecoveryHistory& history, ApplyResult result, bool began) {
+void note_recovery_erase(RecoveryHistory& history) {
+    ++history.erases;
+}
+
+void note_recovery_failure(RecoveryHistory& history, ApplyResult result) {
     ++history.failures;
     if (result == ApplyResult::HashMismatch)
         ++history.hash_failures;
-    if (began)
-        ++history.erases;
+}
+
+void note_boot(RecoveryHistory& history, bool power_on) {
+    if (power_on)
+        history.erases = 0;
+}
+
+bool keeps_recovery_history(bool image_pending_verify) {
+    return !image_pending_verify;
 }
 
 namespace {
@@ -341,9 +350,12 @@ RecoveryStep next_recovery_step(bool release_build, bool image_pending_verify,
         step.action = RecoveryAction::RollBack;
         return step;
     }
-    if (!image_pending_verify &&
-        (history.hash_failures >= kAssetHashFailureLimit || history.erases >= kAssetEraseLimit)) {
+    if (!image_pending_verify && history.hash_failures >= kAssetHashFailureLimit) {
         step.action = RecoveryAction::ReflashOverUsb;
+        return step;
+    }
+    if (!image_pending_verify && history.erases >= kAssetEraseLimit) {
+        step.action = RecoveryAction::EraseLimit;
         return step;
     }
     if (history.failures == 0)

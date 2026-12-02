@@ -141,9 +141,9 @@ struct ApplyOptions {
     const std::atomic<bool>* cancel = nullptr;
     /// Refuse a response that declares no length (a chunked one), as well as a wrong one.
     bool require_declared_length = false;
-    /// Set to whether the slot's begin() was called, which may already have erased what the
-    /// slot held: the recovery's flash-wear limits count only those attempts.
-    bool* began = nullptr;
+    /// Called once just before the slot's begin(), which may erase what the slot held, so a
+    /// caller counting erases has counted this one even if power fails mid-erase.
+    std::function<void()> before_begin;
 };
 
 /// Streams @p image from @p url through @p buf into @p slot, hashing as it goes, and activates
@@ -200,22 +200,36 @@ inline constexpr int kPendingImageAssetAttempts = 3;
 /// partition again for it only wears the flash.
 inline constexpr int kAssetHashFailureLimit = 3;
 
-/// The failed asset fetches so far.
 /// How many asset fetches that got as far as erasing the partition a confirmed release build
-/// makes before it stops. A link that keeps dropping mid-download erases the whole image each
-/// time; a daily budget would need the wall clock the recovery screen does not have, so this cap
-/// is on the total, kept across restarts.
-inline constexpr int kAssetEraseLimit = 8;
+/// makes before it stops. Each one erases every sector of the image once, against an endurance of
+/// about 100,000 cycles, so the cap is there for a link that drops every download, not for wear
+/// on a flaky one. It counts across restarts, so a brownout or watchdog loop is bounded; a
+/// power-on starts it over (note_boot()).
+inline constexpr int kAssetEraseLimit = 200;
 
-/// The failed asset fetches for one asset image so far, kept across restarts.
+/// The failed asset fetches for one asset image so far.
 struct RecoveryHistory {
     int failures = 0;      ///< every failed attempt, the network's included
     int hash_failures = 0; ///< complete downloads that did not hash to the built-in sha256
     int erases = 0;        ///< attempts that began writing, and so erased, the partition
 };
 
-/// Counts the failed attempt that ended in @p result, which began writing when @p began.
-void note_recovery_failure(RecoveryHistory& history, ApplyResult result, bool began);
+/// Counts an attempt about to erase the partition. Called before the erase (as
+/// ApplyOptions::before_begin), so a reset during the erase still counts it.
+void note_recovery_erase(RecoveryHistory& history);
+
+/// Counts the failed attempt that ended in @p result.
+void note_recovery_failure(RecoveryHistory& history, ApplyResult result);
+
+/// The start of a run with @p history read back from the last one: a power-on (someone unplugged
+/// the board, perhaps after fixing the network) starts the erase count over; any other reset
+/// (brownout, watchdog, crash) keeps it.
+void note_boot(RecoveryHistory& history, bool power_on);
+
+/// Whether the history is kept across restarts. Only a confirmed image's is: a pending image
+/// never outlives a restart (the bootloader aborts it), and a count it left behind would refuse
+/// the same release before it fetched anything when it is offered again after the rollback.
+bool keeps_recovery_history(bool image_pending_verify);
 
 /// @p history as a short text record for @p image_sha256's asset image.
 std::string encode_recovery_history(const RecoveryHistory& history, std::string_view image_sha256);
@@ -228,6 +242,7 @@ enum class RecoveryAction {
     Fetch,          ///< fetch the asset image after retry_after_ms
     RollBack,       ///< mark this pending image invalid and boot the previous slot
     ReflashOverUsb, ///< stop; only a USB flash brings the right assets
+    EraseLimit,     ///< stop; kAssetEraseLimit downloads failed after erasing the partition
 };
 
 struct RecoveryStep {
@@ -242,8 +257,8 @@ struct RecoveryStep {
 /// asks for a USB reflash. A release build fetches at once, then backs off from 10 s to 5 min.
 /// A pending one rolls back after kPendingImageAssetAttempts failures of any kind; a confirmed
 /// one, with no slot to go back to, asks for a USB reflash after kAssetHashFailureLimit
-/// downloads that hashed wrong or kAssetEraseLimit attempts that erased the partition, and
-/// otherwise keeps retrying.
+/// downloads that hashed wrong, stops at EraseLimit after kAssetEraseLimit attempts that erased
+/// the partition, and otherwise keeps retrying.
 RecoveryStep next_recovery_step(bool release_build, bool image_pending_verify,
                                 const RecoveryHistory& history);
 

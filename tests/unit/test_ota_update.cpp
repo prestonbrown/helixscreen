@@ -467,9 +467,9 @@ TEST_CASE("OTA apply: nothing is begun until the response's first bytes arrive",
     FakeSource src;
     src.body = bytes;
     FakeSlot slot;
-    bool began = true;
+    int erases_noted = 0;
     ApplyOptions options;
-    options.began = &began;
+    options.before_begin = [&] { ++erases_noted; };
 
     SECTION("the body fails before its first byte") {
         src.fail_after = 0;
@@ -486,20 +486,45 @@ TEST_CASE("OTA apply: nothing is begun until the response's first bytes arrive",
         CHECK(apply_from(entry_for(bytes), src, slot, options) == ApplyResult::LengthMismatch);
     }
     CHECK(slot.begins == 0);
-    CHECK_FALSE(began);
+    CHECK(erases_noted == 0);
+}
+
+TEST_CASE("OTA apply: the erase is noted before the slot begins", "[ota_update]") {
+    const std::string bytes = image_bytes(10000);
+    FakeSource src;
+    src.body = bytes;
+    src.fail_after = 3000; // the download drops after it began
+    FakeSlot slot;
+    int begins_when_noted = -1;
+    int erases_noted = 0;
+    ApplyOptions options;
+    options.before_begin = [&] {
+        ++erases_noted;
+        begins_when_noted = slot.begins;
+    };
+
+    CHECK(apply_from(entry_for(bytes), src, slot, options) == ApplyResult::ReadFailed);
+    CHECK(erases_noted == 1);
+    // Noted while the slot was still untouched, so a reset during the erase is counted too.
+    CHECK(begins_when_noted == 0);
+    CHECK(slot.begins == 1);
 }
 
 namespace {
 
+/// One failed attempt: how it ended, and whether it had erased the partition first.
 struct Attempt {
     ApplyResult result;
-    bool began;
+    bool erased;
 };
 
 RecoveryHistory history_of(std::initializer_list<Attempt> attempts) {
     RecoveryHistory history;
-    for (const Attempt& a : attempts)
-        note_recovery_failure(history, a.result, a.began);
+    for (const Attempt& a : attempts) {
+        if (a.erased)
+            note_recovery_erase(history);
+        note_recovery_failure(history, a.result);
+    }
     return history;
 }
 
@@ -523,18 +548,26 @@ TEST_CASE("Asset recovery: a dev build never fetches", "[ota_update]") {
 TEST_CASE("Asset recovery: a pending release image rolls back after its attempts", "[ota_update]") {
     RecoveryHistory history;
     for (int i = 1; i < kPendingImageAssetAttempts; ++i) {
-        note_recovery_failure(history, ApplyResult::OpenFailed, false);
+        note_recovery_failure(history, ApplyResult::OpenFailed);
         CHECK(next_recovery_step(true, true, history).action == RecoveryAction::Fetch);
     }
-    note_recovery_failure(history, ApplyResult::HashMismatch, true);
+    note_recovery_erase(history);
+    note_recovery_failure(history, ApplyResult::HashMismatch);
     CHECK(next_recovery_step(true, true, history).action == RecoveryAction::RollBack);
+}
+
+TEST_CASE("Asset recovery: only a confirmed image keeps its history across restarts",
+          "[ota_update]") {
+    // A pending image's count would refuse the same release, unfetched, after the rollback.
+    CHECK_FALSE(keeps_recovery_history(true));
+    CHECK(keeps_recovery_history(false));
 }
 
 TEST_CASE("Asset recovery: a confirmed release image retries a network that never answers",
           "[ota_update]") {
     RecoveryHistory history;
     for (int i = 0; i < 50; ++i)
-        note_recovery_failure(history, ApplyResult::OpenFailed, false);
+        note_recovery_failure(history, ApplyResult::OpenFailed);
     const RecoveryStep waiting = next_recovery_step(true, false, history);
     CHECK(waiting.action == RecoveryAction::Fetch);
     CHECK(waiting.retry_after_ms == 300'000);
@@ -554,11 +587,20 @@ TEST_CASE("Asset recovery: a confirmed release image stops on wrong bytes or on 
 
     // Downloads that drop after they began each erased the partition.
     RecoveryHistory dropping;
-    for (int i = 1; i < kAssetEraseLimit; ++i)
-        note_recovery_failure(dropping, ApplyResult::Truncated, true);
+    for (int i = 1; i < kAssetEraseLimit; ++i) {
+        note_recovery_erase(dropping);
+        note_recovery_failure(dropping, ApplyResult::Truncated);
+    }
     CHECK(next_recovery_step(true, false, dropping).action == RecoveryAction::Fetch);
-    note_recovery_failure(dropping, ApplyResult::ReadFailed, true);
-    CHECK(next_recovery_step(true, false, dropping).action == RecoveryAction::ReflashOverUsb);
+    note_recovery_erase(dropping);
+    CHECK(next_recovery_step(true, false, dropping).action == RecoveryAction::EraseLimit);
+
+    // Unplugging the board starts the erase count over; a brownout or watchdog reset does not.
+    RecoveryHistory after_reset = dropping;
+    note_boot(after_reset, false);
+    CHECK(next_recovery_step(true, false, after_reset).action == RecoveryAction::EraseLimit);
+    note_boot(dropping, true);
+    CHECK(next_recovery_step(true, false, dropping).action == RecoveryAction::Fetch);
 }
 
 TEST_CASE("Asset recovery: the history survives a restart only for the same asset image",
