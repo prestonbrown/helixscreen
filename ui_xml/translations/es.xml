@@ -2781,7 +2781,7 @@
   <translation tag="Load Failed" es="Fallo al cargar"/>
   <translation tag="Load Filament" es="Cargar Filamento"/>
   <translation tag="Load Profile" es="Cargar perfil"/>
-  <translation tag="Load T{} and Resume" es="Cargar T{} y reanudar"/>
+  <translation tag="Load T{}" es="Cargar T{}"/>
   <translation tag="Load a filament first before trying to unload" es="Cargue primero filamento antes de intentar descargar"/>
   <translation tag="Load a matching spool, or load any slot by hand and resume." es="Carga una bobina compatible, o carga cualquier ranura a mano y reanuda."/>
   <translation tag="Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one" es="Cargue una bobina nueva en esta ranura, o active el rellenado automático para cambiar a una equivalente"/>
@@ -2812,7 +2812,7 @@
   <translation tag="Load stopped" es="Carga detenida"/>
   <translation tag="Load the head again. If it fails again, unload it, cut the filament end square and load it once more." es="Vuelve a cargar el cabezal. Si vuelve a fallar, descárgalo, corta recto el extremo del filamento y cárgalo otra vez."/>
   <translation tag="Load the required filaments or start anyway?" es="¿Cargar los filamentos requeridos o iniciar de todos modos?"/>
-  <translation tag="Load {} and Resume" es="Cargar {} y reanudar"/>
+  <translation tag="Load {}" es="Cargar {}"/>
   <translation tag="Load, unload, and purge from here. Choose a material to set its temperatures first." es="Carga, descarga y purga desde aquí. Elige primero un material para ajustar sus temperaturas."/>
   <translation tag="Load, unload, and swap spools, set temperatures, and monitor runout sensors." es="Carga, descarga y cambia bobinas, ajusta temperaturas y supervisa los sensores de filamento."/>
   <translation tag="Load, unload, purge, and extrude filament" es="Cargar, descargar, purgar y extruir filamento"/>
@@ -5210,6 +5210,7 @@
   <translation tag="The hub is clear. {} can load now." es="El hub está libre. {} ya puede cargar."/>
   <translation tag="The label didn&apos;t print: {}" es="La etiqueta no se imprimió: {}"/>
   <translation tag="The lane forgets this spool. The filament itself stays where it is." es="El carril olvida esta bobina. El filamento se queda donde está."/>
+  <translation tag="The lane is loaded. Resume the print?" es="El carril está cargado. ¿Reanudar la impresión?"/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Press Save to save the spool." es="Los ajustes del carril no se cambiaron y la bobina no se guardó. Pulsa Guardar para guardar la bobina."/>
   <translation tag="The lane settings weren&apos;t changed." es="Los ajustes del carril no se cambiaron."/>
   <translation tag="The lane that takes over when this one runs out" es="El carril que toma el relevo cuando este se agota"/>

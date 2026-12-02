@@ -2354,6 +2354,8 @@ class MoonrakerClientMock::Impl {
     /// HELIX_MOCK_AMS_STATE=hubjam: the next tool change unloads the loaded lane but leaves
     /// its tip in the hub, so the new lane's load is refused with "Hub not clear".
     bool afc_hub_jam_ = false;
+    /// The lane whose strand afc_hub_strand_ is, -1 when no lane owns it.
+    int afc_hub_strand_lane_ = -1;
     /// HELIX_MOCK_AFC_SLOW_MOVES: a load reaches the hub after 2 s and the toolhead after 10 s,
     /// an unload takes 10 s; off by default, so a move completes in 1.5 s.
     bool afc_move_at_hub_ = false;

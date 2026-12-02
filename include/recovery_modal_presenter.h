@@ -4,6 +4,7 @@
 #pragma once
 
 #include "async_lifetime_guard.h"
+#include "core/observer_guard.h"
 #include "error_event.h"
 #include "lvgl.h"
 #include "recovery_fault_modal.h"
@@ -129,6 +130,16 @@ class RecoveryModalPresenter {
 
     static void preheat_timer_cb(lv_timer_t* timer);
 
+    /// After a tap on an action that loads a lane (RecoveryAction::resume_after_load_lane):
+    /// follow the filament system until that lane reads loaded, then offer Resume.
+    void watch_load(int lane);
+    /// One check of the watched load; offers Resume once it has finished.
+    void check_load();
+    /// Stop following the load. No-op when none is watched.
+    void stop_load_watch();
+    /// Ask whether to resume the paused print now that the lane has loaded.
+    void offer_resume();
+
     IMoonrakerAPI* api_;
     std::unique_ptr<helix::ui::RecoveryFaultModal> modal_;
     std::string shown_detail_;
@@ -160,6 +171,10 @@ class RecoveryModalPresenter {
     /// clock keeps the bound honest when the main loop stalls.
     int32_t polls_remaining_ = 0;
     uint32_t preheat_budget_ms_;
+
+    /// The lane a tapped load is filling, -1 when none is watched.
+    int load_watch_lane_ = -1;
+    ObserverGuard load_watch_;
 
     /// Gates a recovery confirm's callbacks; last, so it expires first.
     helix::AsyncLifetimeGuard lifetime_;

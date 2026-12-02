@@ -14,6 +14,7 @@
 
 #include "ams_error.h"
 
+#include <functional>
 #include <optional>
 
 namespace helix {
@@ -28,9 +29,24 @@ class ILaneMove {
      *
      * @param slot_index Lane to move (0-based)
      * @param distance_mm Distance in millimeters, nonzero
+     * @param on_done Runs once the firmware has finished or refused the move, on
+     *        any thread; not called when the move is not sent
      * @return AmsError indicating whether the move was sent
      */
-    virtual AmsError move_lane(int slot_index, float distance_mm) = 0;
+    virtual AmsError move_lane(int slot_index, float distance_mm,
+                               std::function<void()> on_done = nullptr) = 0;
+
+    /// The most a recovery jog may move a lane, net, in either direction: about
+    /// the distance the firmware itself backs a strand out of the hub.
+    [[nodiscard]] virtual float jog_travel_limit_mm(int slot_index) const = 0;
+
+    /**
+     * @brief Whether a load of @p slot_index has finished
+     *
+     * The lane sits in its toolhead and the filament system is idle with no fault
+     * on it. A load that fails leaves this false.
+     */
+    [[nodiscard]] virtual bool load_completed(int slot_index) const = 0;
 
     /**
      * @brief Whether the hub @p slot_index loads through reads filament now

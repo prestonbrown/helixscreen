@@ -2781,7 +2781,7 @@
   <translation tag="Load Failed" zh="装载失败"/>
   <translation tag="Load Filament" zh="加载耗材"/>
   <translation tag="Load Profile" zh="加载配置"/>
-  <translation tag="Load T{} and Resume" zh="加载T{}并恢复"/>
+  <translation tag="Load T{}" zh="加载T{}"/>
   <translation tag="Load a filament first before trying to unload" zh="请先装载耗材，再尝试卸载"/>
   <translation tag="Load a matching spool, or load any slot by hand and resume." zh="请加载匹配的料盘，或手动加载任意槽位后恢复。"/>
   <translation tag="Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one" zh="请在此槽位装入新料盘，或开启自动续料以切换到匹配的料盘"/>
@@ -2812,7 +2812,7 @@
   <translation tag="Load stopped" zh="装载已停止"/>
   <translation tag="Load the head again. If it fails again, unload it, cut the filament end square and load it once more." zh="请重新装载该工具头。如再次失败，请卸载，将耗材端部剪平后再装载一次。"/>
   <translation tag="Load the required filaments or start anyway?" zh="加载所需耗材还是直接开始？"/>
-  <translation tag="Load {} and Resume" zh="加载{}并恢复"/>
+  <translation tag="Load {}" zh="加载{}"/>
   <translation tag="Load, unload, and purge from here. Choose a material to set its temperatures first." zh="在此加载、卸载和排料。先选择材料以设置其温度。"/>
   <translation tag="Load, unload, and swap spools, set temperatures, and monitor runout sensors." zh="加载、卸载和更换料盘，设置温度，并监控耗材传感器。"/>
   <translation tag="Load, unload, purge, and extrude filament" zh="装载、卸载、清洗和挤出耗材"/>
@@ -5210,6 +5210,7 @@
   <translation tag="The hub is clear. {} can load now." zh="集线器已空闲。{}现在可以加载。"/>
   <translation tag="The label didn&apos;t print: {}" zh="标签未打印：{}"/>
   <translation tag="The lane forgets this spool. The filament itself stays where it is." zh="耗材通道将忘记此料盘。耗材本身保持原位。"/>
+  <translation tag="The lane is loaded. Resume the print?" zh="耗材通道已加载。恢复打印?"/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Press Save to save the spool." zh="耗材通道设置未更改，料盘也未保存。请点击保存以保存料盘。"/>
   <translation tag="The lane settings weren&apos;t changed." zh="耗材通道设置未更改。"/>
   <translation tag="The lane that takes over when this one runs out" zh="此耗材通道用尽时接替的耗材通道"/>

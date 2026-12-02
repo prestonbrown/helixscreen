@@ -1161,13 +1161,19 @@ nlohmann::json MoonrakerClientMock::Impl::afc_status_json() const {
 }
 
 void MoonrakerClientMock::Impl::afc_hub_jam_change(int lane) {
+    int unloaded = -1;
+    {
+        std::lock_guard<std::mutex> lock(afc_mutex_);
+        unloaded = afc_loaded_;
+    }
     afc_move(-1, "Unloading");
-    play_console_steps({}, 1700, [this, lane] {
+    play_console_steps({}, 1700, [this, lane, unloaded] {
         std::string name;
         {
             std::lock_guard<std::mutex> lock(afc_mutex_);
             afc_hub_jam_ = false;
             afc_hub_strand_ = true;
+            afc_hub_strand_lane_ = unloaded;
             afc_state_ = "Idle";
             name = afc_lanes_[static_cast<size_t>(lane)].lane;
         }
@@ -1310,7 +1316,9 @@ MoonrakerClientMock::Impl::gcode_afc_rig(const std::string& gcode) {
         return 0;
     }
     if (cmd == "LANE_MOVE") {
-        // A retract pulls a strand back out of the hub; a feed pushes one into it.
+        // A feed pushes the lane's strand into the hub. A retract pulls a strand out
+        // only when it is the moved lane's own: one no lane owns, or another lane's,
+        // stays where it is.
         const int lane = lane_param();
         const auto distance = text_io::parse_leading<float>(param(gcode, "DISTANCE"));
         if (lane < 0 || !distance || *distance == 0.0f) {
@@ -1318,7 +1326,13 @@ MoonrakerClientMock::Impl::gcode_afc_rig(const std::string& gcode) {
         }
         {
             std::lock_guard<std::mutex> lock(afc_mutex_);
-            afc_hub_strand_ = *distance > 0.0f;
+            if (*distance > 0.0f) {
+                afc_hub_strand_ = true;
+                afc_hub_strand_lane_ = lane;
+            } else if (lane == afc_hub_strand_lane_) {
+                afc_hub_strand_ = false;
+                afc_hub_strand_lane_ = -1;
+            }
         }
         dispatch_status_update(afc_rig_status_json());
         return 0;

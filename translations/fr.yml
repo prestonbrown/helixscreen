@@ -1359,7 +1359,7 @@ translations:
   : Chargez ou déchargez par étapes plus courtes, ou augmentez max_extrude_only_distance dans la section de l'extrudeur. Vérifiez que le trancheur et le G-code de démarrage s'accordent sur l'extrusion relative ou absolue.
   Load stopped: 'Chargement arrêté'
   "Load, unload, purge, and extrude filament": "Charger, décharger, purger et extruder le filament"
-  Load {} and Resume: 'Charger {} et reprendre'
+  Load {}: 'Charger {}'
   "Load, unload, and purge from here. Choose a material to set its temperatures first.": "Chargez, déchargez et purgez ici. Choisissez d'abord un matériau pour régler ses températures."
   "Load, unload, and swap spools, set temperatures, and monitor runout sensors.": "Chargez, déchargez et changez de bobine, réglez les températures et surveillez les capteurs de filament."
   ? "Long-press any tile to enter edit mode. The rebuilt grid lets you rearrange, resize, remove, or add widgets, and drag them between pages."
@@ -2934,7 +2934,7 @@ translations:
   Load Extruder: 'Charger l''extrudeur'
   Load Failed: 'Échec du chargement'
   Load Filament: Charger le filament
-  Load T{} and Resume: 'Charger T{} et reprendre'
+  Load T{}: 'Charger T{}'
   Load a filament first before trying to unload: Chargez d'abord du filament avant d'essayer de le décharger
   Load a matching spool, or load any slot by hand and resume.: Chargez une bobine correspondante, ou chargez n'importe quel slot à la main et reprenez.
   Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one: Chargez une nouvelle bobine dans ce slot, ou activez le réapprovisionnement automatique pour basculer sur une bobine équivalente
@@ -5408,6 +5408,7 @@ translations:
   The hub is clear. {} can load now.: 'Le hub est libre. {} peut maintenant charger.'
   "The label didn't print: {}": "L'étiquette ne s'est pas imprimée : {}"
   The lane forgets this spool. The filament itself stays where it is.: 'La voie oublie cette bobine. Le filament lui-même reste en place.'
+  The lane is loaded. Resume the print?: 'La voie est chargée. Reprendre l''impression ?'
   The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.: 'Les paramètres de la voie n''ont pas été modifiés et la bobine n''a pas été enregistrée. Appuyez sur Enregistrer pour enregistrer la bobine.'
   The lane settings weren't changed.: 'Les paramètres de la voie n''ont pas été modifiés.'
   The lane that takes over when this one runs out: 'La voie qui prend le relais quand celle-ci est vide'

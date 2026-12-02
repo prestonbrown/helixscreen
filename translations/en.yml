@@ -1348,7 +1348,7 @@ translations:
   : Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion.
   Load stopped: Load stopped
   "Load, unload, purge, and extrude filament": "Load, unload, purge, and extrude filament"
-  Load {} and Resume: Load {} and Resume
+  Load {}: Load {}
   "Load, unload, and purge from here. Choose a material to set its temperatures first.": "Load, unload, and purge from here. Choose a material to set its temperatures first."
   "Load, unload, and swap spools, set temperatures, and monitor runout sensors.": "Load, unload, and swap spools, set temperatures, and monitor runout sensors."
   ? "Long-press any tile to enter edit mode. The rebuilt grid lets you rearrange, resize, remove, or add widgets, and drag them between pages."
@@ -2897,7 +2897,7 @@ translations:
   Load Extruder: Load Extruder
   Load Failed: Load Failed
   Load Filament: Load Filament
-  Load T{} and Resume: Load T{} and Resume
+  Load T{}: Load T{}
   Load a filament first before trying to unload: Load a filament first before trying to unload
   Load a matching spool, or load any slot by hand and resume.: Load a matching spool, or load any slot by hand and resume.
   Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one: Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one
@@ -5362,6 +5362,7 @@ translations:
   The hub is clear. {} can load now.: The hub is clear. {} can load now.
   "The label didn't print: {}": "The label didn't print: {}"
   The lane forgets this spool. The filament itself stays where it is.: The lane forgets this spool. The filament itself stays where it is.
+  The lane is loaded. Resume the print?: The lane is loaded. Resume the print?
   The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.: The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.
   The lane settings weren't changed.: The lane settings weren't changed.
   The lane that takes over when this one runs out: The lane that takes over when this one runs out

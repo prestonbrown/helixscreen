@@ -68,23 +68,28 @@ TEST_CASE("AFC hub-blocked load: the lane in the hub is the lane the toolhead la
     CHECK(e->detail == "lane3 couldn't load: lane2's filament is still in the hub.");
     CHECK(e->hub_blocked->clear_text == "The hub is clear. lane3 can load now.");
 
-    // Load and Resume first (the primary slot), Eject for the lane IN the hub, Recover.
+    // The load first (the primary slot), Eject for the lane IN the hub, Recover.
     REQUIRE(e->recovery_actions.size() == 3);
     const auto& load = e->recovery_actions[0];
-    CHECK(load.log_tag == "afc::load_and_resume");
-    CHECK(load.gcode == "T2\nRESUME");
-    CHECK(load.label == "Load T2 and Resume");
+    CHECK(load.log_tag == "afc::load_lane");
+    // The load alone: AFC reports a failed load and pauses without raising, so a
+    // RESUME sent behind it would resume with nothing loaded.
+    CHECK(load.gcode == "T2");
     CHECK(load.needs_hot_nozzle);
     CHECK(load.requires_paused);
+    CHECK(load.waits_for_clear_hub);
+    CHECK(load.resume_after_load_lane == 2);
     CHECK(e->recovery_actions[1].gcode == "LANE_UNLOAD LANE=lane2");
-    CHECK(e->recovery_actions[1].label == "Eject lane2");
+    CHECK_FALSE(e->recovery_actions[1].waits_for_clear_hub);
     CHECK(e->recovery_actions[2].gcode == "AFC_RESET");
 }
 
-TEST_CASE("AFC hub-blocked load: a lane AFC places on the shared path is the one in the hub",
+TEST_CASE("AFC hub-blocked load: live status outranks the lane the toolhead last held",
           "[afc][hub_blocked]") {
     AmsBackendAfcTestHelper afc;
     setup_hub(afc);
+    afc.feed_afc_state({{"current_load", "lane2"}});
+    afc.feed_afc_state({{"current_load", nullptr}});
     helix::AfcTestAccess::lane_sensors(afc)["lane4"].status = "Tool Unloading";
     helix::AfcTestAccess::lane_sensors(afc)["lane1"].status = "Loaded";
 
@@ -97,7 +102,42 @@ TEST_CASE("AFC hub-blocked load: a lane AFC places on the shared path is the one
     CHECK(eject->gcode == "LANE_UNLOAD LANE=lane4");
 }
 
-TEST_CASE("AFC hub-blocked load: the hub's only other lane is the one in it",
+TEST_CASE("AFC hub-blocked load: two lanes the status puts on the path name none",
+          "[afc][hub_blocked]") {
+    AmsBackendAfcTestHelper afc;
+    setup_hub(afc);
+    // lane2 last left the toolhead, but the live status contradicts itself.
+    afc.feed_afc_state({{"current_load", "lane2"}});
+    afc.feed_afc_state({{"current_load", nullptr}});
+    helix::AfcTestAccess::lane_sensors(afc)["lane1"].status = "Tool Unloading";
+    helix::AfcTestAccess::lane_sensors(afc)["lane4"].status = "HUB Loading";
+
+    const auto e = refused(afc);
+    REQUIRE(e);
+    REQUIRE(e->hub_blocked);
+    CHECK(e->hub_blocked->hub_lane == -1);
+    CHECK(find_action(*e, "afc::lane_unload") == nullptr);
+}
+
+TEST_CASE("AFC hub-blocked load: a load that finished retires the lane the toolhead let go of",
+          "[afc][hub_blocked]") {
+    AmsBackendAfcTestHelper afc;
+    setup_hub(afc);
+    // lane2 went out through the hub, then lane1 loaded through it and unloaded
+    // cleanly: lane2's tip is long gone and says nothing about this hub.
+    afc.feed_afc_state({{"current_load", "lane2"}});
+    afc.feed_afc_state({{"current_load", nullptr}});
+    afc.feed_afc_state({{"current_load", "lane3"}});
+    afc.feed_afc_state({{"current_load", nullptr}});
+
+    const auto e = refused(afc);
+    REQUIRE(e);
+    REQUIRE(e->hub_blocked);
+    // lane3 is the loading lane itself, and lane2 is stale: nothing names the strand.
+    CHECK(e->hub_blocked->hub_lane == -1);
+}
+
+TEST_CASE("AFC hub-blocked load: the hub's only other lane is not taken as fact",
           "[afc][hub_blocked]") {
     AmsBackendAfcTestHelper afc;
     afc.initialize_test_lanes_with_slots(4);
@@ -110,7 +150,7 @@ TEST_CASE("AFC hub-blocked load: the hub's only other lane is the one in it",
     const auto e = refused(afc);
     REQUIRE(e);
     REQUIRE(e->hub_blocked);
-    CHECK(e->hub_blocked->hub_lane == 0);
+    CHECK(e->hub_blocked->hub_lane == -1);
 }
 
 TEST_CASE("AFC hub-blocked load: a hub the status cannot attribute names no lane",
@@ -162,7 +202,14 @@ TEST_CASE("AFC lane move: LANE_MOVE with the lane and signed distance", "[afc][h
     ILaneMove* mover = afc.as<ILaneMove>();
     REQUIRE(mover != nullptr);
 
-    CHECK(mover->move_lane(1, -10.0f).success());
+    bool done = false;
+    CHECK(mover->move_lane(1, -10.0f, [&done]() { done = true; }).success());
+    // Finished only once the firmware answers.
+    CHECK_FALSE(done);
+    REQUIRE(afc.pending_gcode_complete);
+    afc.pending_gcode_complete();
+    CHECK(done);
+
     CHECK(mover->move_lane(3, 5.0f).success());
     CHECK(mover->move_lane(0, 2.5f).success());
     REQUIRE(afc.captured_gcodes.size() == 3);
@@ -170,10 +217,39 @@ TEST_CASE("AFC lane move: LANE_MOVE with the lane and signed distance", "[afc][h
     CHECK(afc.captured_gcodes[1] == "LANE_MOVE LANE=lane4 DISTANCE=5");
     CHECK(afc.captured_gcodes[2] == "LANE_MOVE LANE=lane1 DISTANCE=2.5");
 
+    // A refusal ends the move too.
+    done = false;
+    CHECK(mover->move_lane(1, 5.0f, [&done]() { done = true; }).success());
+    REQUIRE(afc.pending_gcode_error);
+    afc.pending_gcode_error(MoonrakerError{});
+    CHECK(done);
+
     // AFC rejects a zero distance; an unknown lane names nothing to move.
     CHECK_FALSE(mover->move_lane(1, 0.0f).success());
     CHECK_FALSE(mover->move_lane(9, 10.0f).success());
-    CHECK(afc.captured_gcodes.size() == 3);
+    CHECK(afc.captured_gcodes.size() == 4);
+
+    // About AFC_hub's own clear distance, plus a margin.
+    CHECK(mover->jog_travel_limit_mm(1) == Catch::Approx(80.0f));
+}
+
+TEST_CASE("AFC lane move: a load has finished once AFC holds the lane and is idle",
+          "[afc][hub_blocked]") {
+    AmsBackendAfcTestHelper afc;
+    setup_hub(afc);
+    const ILaneMove* mover = afc.as<ILaneMove>();
+    REQUIRE(mover != nullptr);
+
+    afc.feed_afc_state({{"current_state", "Loading"}, {"current_load", nullptr}});
+    CHECK_FALSE(mover->load_completed(2));
+    afc.feed_afc_state({{"current_state", "Loading"}, {"current_load", "lane3"}});
+    CHECK_FALSE(mover->load_completed(2));
+    afc.feed_afc_state({{"current_state", "Idle"}});
+    CHECK(mover->load_completed(2));
+    CHECK_FALSE(mover->load_completed(1));
+    // A lane AFC marked Error did not load.
+    helix::AfcTestAccess::lane_sensors(afc)["lane3"].status = "Error";
+    CHECK_FALSE(mover->load_completed(2));
 }
 
 TEST_CASE("AFC lane move: the hub reading follows the lane's hub", "[afc][hub_blocked]") {

@@ -2787,7 +2787,7 @@
   <translation tag="Load Failed" fr="Échec du chargement"/>
   <translation tag="Load Filament" fr="Charger le filament"/>
   <translation tag="Load Profile" fr="Charger un profil"/>
-  <translation tag="Load T{} and Resume" fr="Charger T{} et reprendre"/>
+  <translation tag="Load T{}" fr="Charger T{}"/>
   <translation tag="Load a filament first before trying to unload" fr="Chargez d&apos;abord du filament avant d&apos;essayer de le décharger"/>
   <translation tag="Load a matching spool, or load any slot by hand and resume." fr="Chargez une bobine correspondante, ou chargez n&apos;importe quel slot à la main et reprenez."/>
   <translation tag="Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one" fr="Chargez une nouvelle bobine dans ce slot, ou activez le réapprovisionnement automatique pour basculer sur une bobine équivalente"/>
@@ -2818,7 +2818,7 @@
   <translation tag="Load stopped" fr="Chargement arrêté"/>
   <translation tag="Load the head again. If it fails again, unload it, cut the filament end square and load it once more." fr="Rechargez la tête. En cas de nouvel échec, déchargez-la, coupez l&apos;extrémité du filament bien droite et rechargez-la encore."/>
   <translation tag="Load the required filaments or start anyway?" fr="Charger les filaments requis ou démarrer quand même ?"/>
-  <translation tag="Load {} and Resume" fr="Charger {} et reprendre"/>
+  <translation tag="Load {}" fr="Charger {}"/>
   <translation tag="Load, unload, and purge from here. Choose a material to set its temperatures first." fr="Chargez, déchargez et purgez ici. Choisissez d&apos;abord un matériau pour régler ses températures."/>
   <translation tag="Load, unload, and swap spools, set temperatures, and monitor runout sensors." fr="Chargez, déchargez et changez de bobine, réglez les températures et surveillez les capteurs de filament."/>
   <translation tag="Load, unload, purge, and extrude filament" fr="Charger, décharger, purger et extruder le filament"/>
@@ -5216,6 +5216,7 @@
   <translation tag="The hub is clear. {} can load now." fr="Le hub est libre. {} peut maintenant charger."/>
   <translation tag="The label didn&apos;t print: {}" fr="L&apos;étiquette ne s&apos;est pas imprimée : {}"/>
   <translation tag="The lane forgets this spool. The filament itself stays where it is." fr="La voie oublie cette bobine. Le filament lui-même reste en place."/>
+  <translation tag="The lane is loaded. Resume the print?" fr="La voie est chargée. Reprendre l&apos;impression ?"/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Press Save to save the spool." fr="Les paramètres de la voie n&apos;ont pas été modifiés et la bobine n&apos;a pas été enregistrée. Appuyez sur Enregistrer pour enregistrer la bobine."/>
   <translation tag="The lane settings weren&apos;t changed." fr="Les paramètres de la voie n&apos;ont pas été modifiés."/>
   <translation tag="The lane that takes over when this one runs out" fr="La voie qui prend le relais quand celle-ci est vide"/>

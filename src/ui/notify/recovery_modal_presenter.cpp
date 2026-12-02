@@ -13,10 +13,12 @@
 #include "action_prompt_manager.h"
 #include "active_material_provider.h"
 #include "ams_firmware_prompt_dedup.h"
+#include "ams_lane_move.h"
 #include "ams_state.h"
 #include "ams_unit_link.h"
 #include "app_constants.h"
 #include "app_globals.h"
+#include "core/observer_factory.h"
 #include "core/temperature_units.h"
 #include "core/timer_guard.h"
 #include "core/update_queue.h"
@@ -179,7 +181,21 @@ void RecoveryModalPresenter::dismiss() {
     forget_handled_fault();
 }
 
-void RecoveryModalPresenter::present(const helix::ErrorEvent& e) {
+void RecoveryModalPresenter::present(const helix::ErrorEvent& event) {
+    // A fault while a tapped load is followed is that load's answer: it failed,
+    // and the print is still paused on it, so it shows even if it repeats the
+    // fault the user answered with the load.
+    if (load_watch_lane_ >= 0) {
+        stop_load_watch();
+        forget_handled_fault();
+    }
+    // The hub card jogs a lane, which the firmware allows only while the print is
+    // paused; anywhere else the fault shows without it.
+    helix::ErrorEvent e = event;
+    if (e.hub_blocked && !get_printer_state().is_paused()) {
+        e.hub_blocked.reset();
+    }
+
     // Dedup: if the same detail AND the same action set are still on screen, do
     // not re-show. A dismissed-but-ongoing fault clears shown_detail_ so it can
     // re-show.
@@ -339,7 +355,65 @@ void RecoveryModalPresenter::on_recovery_tapped(const std::string& gcode) {
         return;
     }
 
+    if (action && action->resume_after_load_lane >= 0) {
+        watch_load(action->resume_after_load_lane);
+    }
     continue_recovery(gcode, tag, label, needs_hot_nozzle);
+}
+
+void RecoveryModalPresenter::watch_load(int lane) {
+    load_watch_lane_ = lane;
+    auto& ams = AmsState::instance();
+    load_watch_ = helix::ui::observe<int>(
+        ams.get_ams_data_revision_subject(), this,
+        [](RecoveryModalPresenter* self, int) { self->check_load(); }, ams.get_subjects_lifetime());
+}
+
+void RecoveryModalPresenter::stop_load_watch() {
+    load_watch_.reset();
+    load_watch_lane_ = -1;
+}
+
+void RecoveryModalPresenter::check_load() {
+    if (load_watch_lane_ < 0) {
+        return;
+    }
+    // Resumed or cancelled elsewhere: nothing left to offer.
+    if (!get_printer_state().is_paused()) {
+        stop_load_watch();
+        return;
+    }
+    const AmsBackend* backend = AmsState::instance().get_backend();
+    const ILaneMove* lanes = backend ? backend->as<ILaneMove>() : nullptr;
+    if (lanes == nullptr) {
+        stop_load_watch();
+        return;
+    }
+    if (!lanes->load_completed(load_watch_lane_)) {
+        return;
+    }
+    spdlog::info("[RecoveryModal] Lane {} loaded; offering Resume", load_watch_lane_);
+    stop_load_watch();
+    offer_resume();
+}
+
+void RecoveryModalPresenter::offer_resume() {
+    helix::ui::ConfirmOptions options;
+    options.owner_token = lifetime_.token();
+    helix::ui::modal_confirm(
+        lv_tr("Filament loaded"), lv_tr("The lane is loaded. Resume the print?"),
+        ModalSeverity::Info, lv_tr("Resume"),
+        [this]() {
+            if (!get_printer_state().is_paused()) {
+                ToastManager::instance().show(ToastSeverity::WARNING,
+                                              lv_tr("The print is no longer paused"), 6000);
+                return;
+            }
+            // Resuming extrudes on the next move, so it needs the hotend up.
+            continue_recovery("RESUME", "recovery::resume_after_load", lv_tr("Resume"),
+                              /*needs_hot_nozzle=*/true);
+        },
+        options);
 }
 
 void RecoveryModalPresenter::on_guided_flow_tapped(const helix::RecoveryAction& action) {

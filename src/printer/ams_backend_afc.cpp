@@ -1078,28 +1078,28 @@ int AmsBackendAfc::hub_lane_blocking_locked(const std::string& loading_lane) con
             others.push_back(name);
         }
     }
-    const auto pick = [&](const std::string& name) { return slots_.index_of(name); };
-
-    // A toolchange unloads one lane back through the hub, then loads the next.
-    for (const std::string& lane : {toolhead_lane_, previous_toolhead_lane_}) {
-        if (std::find(others.begin(), others.end(), lane) != others.end()) {
-            return pick(lane);
-        }
-    }
-    std::string on_path;
-    int on_path_count = 0;
+    // Live status first: the lane AFC holds in the toolhead, or whose status word
+    // puts it on the shared path. Two such lanes contradict each other.
+    std::vector<std::string> live;
     for (const auto& lane : others) {
         const auto sensors = lane_sensors_.find(lane);
-        if (sensors != lane_sensors_.end() && status_on_shared_path(sensors->second.status)) {
-            on_path = lane;
-            ++on_path_count;
+        const bool on_path =
+            lane == toolhead_lane_ ||
+            (sensors != lane_sensors_.end() && status_on_shared_path(sensors->second.status));
+        if (on_path) {
+            live.push_back(lane);
         }
     }
-    if (on_path_count == 1) {
-        return pick(on_path);
+    if (live.size() > 1) {
+        return -1;
     }
-    if (others.size() == 1) {
-        return pick(others.front());
+    if (live.size() == 1) {
+        return slots_.index_of(live.front());
+    }
+    // Nothing live says: the lane the toolhead last let go of, which a toolchange
+    // unloads back through the hub. Any load that finishes clears it.
+    if (std::find(others.begin(), others.end(), previous_toolhead_lane_) != others.end()) {
+        return slots_.index_of(previous_toolhead_lane_);
     }
     return -1;
 }
@@ -1128,18 +1128,22 @@ AmsBackendAfc::hub_blocked_event_locked(const std::string& detail) const {
 
     std::vector<helix::RecoveryAction> actions;
     // AFC's own instruction for this fault: load the lane with its tool macro, then
-    // resume. The load pushes filament to the nozzle, so it needs the hotend up.
+    // resume. The load is its own step: a load AFC fails it reports and pauses on
+    // without raising, so a RESUME sent behind it would resume with nothing loaded.
+    // The presenter offers Resume once the status shows the lane loaded. The load
+    // pushes filament to the nozzle, so it needs the hotend up.
     const int tool = slots_.tool_for_slot(loading_slot);
     helix::RecoveryAction load;
-    load.label = tool >= 0 ? fmt::format(fmt::runtime(lv_tr("Load T{} and Resume")), tool)
-                           : fmt::format(fmt::runtime(lv_tr("Load {} and Resume")), loading);
+    load.label = tool >= 0 ? fmt::format(fmt::runtime(lv_tr("Load T{}")), tool)
+                           : fmt::format(fmt::runtime(lv_tr("Load {}")), loading);
     // HEAD_LABEL_OK: AFC's T<n> is the lane's own load macro (its map), as AFC's text names it
-    std::string macro = tool >= 0 ? "T" + std::to_string(tool) : "CHANGE_TOOL LANE=" + loading;
-    load.gcode = macro + "\nRESUME";
-    load.log_tag = "afc::load_and_resume";
+    load.gcode = tool >= 0 ? "T" + std::to_string(tool) : "CHANGE_TOOL LANE=" + loading;
+    load.log_tag = "afc::load_lane";
     load.style = "primary";
     load.needs_hot_nozzle = true;
     load.requires_paused = true;
+    load.waits_for_clear_hub = true;
+    load.resume_after_load_lane = loading_slot;
     actions.push_back(std::move(load));
     if (hub_slot >= 0) {
         // Lane to spool only: no heat.
@@ -2546,7 +2550,10 @@ void AmsBackendAfc::apply_afc_state(const afc::StateDelta& afc, std::string& def
     // current_load — see can_recover_lane_position()'s toolhead guard.
     if (afc.mentions_load) {
         std::string now = afc.current_load.value_or("");
-        if (!toolhead_lane_.empty() && toolhead_lane_ != now) {
+        if (!now.empty()) {
+            // A load finished: whatever an earlier unload left in the hub went through.
+            previous_toolhead_lane_.clear();
+        } else if (!toolhead_lane_.empty()) {
             previous_toolhead_lane_ = toolhead_lane_;
         }
         toolhead_lane_ = std::move(now);
@@ -5626,7 +5633,8 @@ void AmsBackendAfc::clear_slot_override(int slot_index) {
     emit_event(kEventSlotChanged, std::to_string(slot_index));
 }
 
-AmsError AmsBackendAfc::move_lane(int slot_index, float distance_mm) {
+AmsError AmsBackendAfc::move_lane(int slot_index, float distance_mm,
+                                  std::function<void()> on_done) {
     std::string lane_name;
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -5639,8 +5647,41 @@ AmsError AmsBackendAfc::move_lane(int slot_index, float distance_mm) {
     if (!std::isfinite(distance_mm) || distance_mm == 0.0f) {
         return AmsErrorHelper::command_failed("LANE_MOVE", "zero or non-finite distance");
     }
-    // DISTANCE is read with get_float (AFC.py cmd_LANE_MOVE).
-    return execute_gcode(fmt::format("LANE_MOVE LANE={} DISTANCE={:g}", lane_name, distance_mm));
+    // DISTANCE is read with get_float (AFC.py cmd_LANE_MOVE). The reply comes once
+    // the move has run, or with the refusal.
+    helix::SharedCallback<void()> done = std::move(on_done);
+    return execute_gcode(
+        fmt::format("LANE_MOVE LANE={} DISTANCE={:g}", lane_name, distance_mm),
+        [done]() {
+            if (done) {
+                done();
+            }
+        },
+        [done](const MoonrakerError&) {
+            if (done) {
+                done();
+            }
+        });
+}
+
+float AmsBackendAfc::jog_travel_limit_mm(int /*slot_index*/) const {
+    return kHubClearMoveMm + kJogTravelMarginMm;
+}
+
+bool AmsBackendAfc::load_completed(int slot_index) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const std::string lane = slots_.name_of(slot_index);
+    if (lane.empty() || toolhead_lane_ != lane) {
+        return false;
+    }
+    // AFC's error_state stays set through the whole pause, until AFC_RESUME clears
+    // it (AFC_error.py), so it says nothing about the load. The action does: a load
+    // AFC finishes sets current_state Idle, one it fails marks the lane Error.
+    if (system_info_.action == AmsAction::LOADING || system_info_.action == AmsAction::ERROR) {
+        return false;
+    }
+    const auto sensors = lane_sensors_.find(lane);
+    return sensors == lane_sensors_.end() || sensors->second.status != "Error";
 }
 
 std::optional<bool> AmsBackendAfc::hub_holds_filament(int slot_index) const {

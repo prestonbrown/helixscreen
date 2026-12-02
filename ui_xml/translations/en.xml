@@ -2781,7 +2781,7 @@
   <translation tag="Load Failed" en="Load Failed"/>
   <translation tag="Load Filament" en="Load Filament"/>
   <translation tag="Load Profile" en="Load Profile"/>
-  <translation tag="Load T{} and Resume" en="Load T{} and Resume"/>
+  <translation tag="Load T{}" en="Load T{}"/>
   <translation tag="Load a filament first before trying to unload" en="Load a filament first before trying to unload"/>
   <translation tag="Load a matching spool, or load any slot by hand and resume." en="Load a matching spool, or load any slot by hand and resume."/>
   <translation tag="Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one" en="Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one"/>
@@ -2812,7 +2812,7 @@
   <translation tag="Load stopped" en="Load stopped"/>
   <translation tag="Load the head again. If it fails again, unload it, cut the filament end square and load it once more." en="Load the head again. If it fails again, unload it, cut the filament end square and load it once more."/>
   <translation tag="Load the required filaments or start anyway?" en="Load the required filaments or start anyway?"/>
-  <translation tag="Load {} and Resume" en="Load {} and Resume"/>
+  <translation tag="Load {}" en="Load {}"/>
   <translation tag="Load, unload, and purge from here. Choose a material to set its temperatures first." en="Load, unload, and purge from here. Choose a material to set its temperatures first."/>
   <translation tag="Load, unload, and swap spools, set temperatures, and monitor runout sensors." en="Load, unload, and swap spools, set temperatures, and monitor runout sensors."/>
   <translation tag="Load, unload, purge, and extrude filament" en="Load, unload, purge, and extrude filament"/>
@@ -5210,6 +5210,7 @@
   <translation tag="The hub is clear. {} can load now." en="The hub is clear. {} can load now."/>
   <translation tag="The label didn&apos;t print: {}" en="The label didn&apos;t print: {}"/>
   <translation tag="The lane forgets this spool. The filament itself stays where it is." en="The lane forgets this spool. The filament itself stays where it is."/>
+  <translation tag="The lane is loaded. Resume the print?" en="The lane is loaded. Resume the print?"/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Press Save to save the spool." en="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Press Save to save the spool."/>
   <translation tag="The lane settings weren&apos;t changed." en="The lane settings weren&apos;t changed."/>
   <translation tag="The lane that takes over when this one runs out" en="The lane that takes over when this one runs out"/>

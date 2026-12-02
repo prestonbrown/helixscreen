@@ -1407,7 +1407,7 @@ translations:
   : Ładuj lub rozładowuj krótszymi krokami albo zwiększ max_extrude_only_distance w sekcji ekstrudera. Sprawdź, czy slicer i początkowy G-code zgadzają się co do ekstruzji względnej lub bezwzględnej.
   Load stopped: Ładowanie zatrzymane
   Load, unload, purge, and extrude filament: Ładuj, rozładowuj, płucz i wytłaczaj filament
-  Load {} and Resume: 'Ładuj {} i wznów'
+  Load {}: 'Ładuj {}'
   Load, unload, and purge from here. Choose a material to set its temperatures first.: Ładuj, rozładowuj i płucz stąd. Najpierw wybierz materiał, aby ustawić jego temperatury.
   Load, unload, and swap spools, set temperatures, and monitor runout sensors.: Ładuj, rozładowuj i wymieniaj szpule, ustawiaj temperatury i monitoruj czujniki końca filamentu.
   ? Long-press any tile to enter edit mode. The rebuilt grid lets you rearrange, resize, remove, or add widgets, and drag them between pages.
@@ -3022,7 +3022,7 @@ translations:
   Load Extruder: Załaduj ekstruder
   Load Failed: Ładowanie nieudane
   Load Filament: Załaduj filament
-  Load T{} and Resume: 'Ładuj T{} i wznów'
+  Load T{}: 'Ładuj T{}'
   Load a filament first before trying to unload: Najpierw załaduj filament, zanim spróbujesz go rozładować
   Load a matching spool, or load any slot by hand and resume.: Załaduj pasującą szpulę albo załaduj dowolny slot ręcznie i wznów.
   Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one: Załaduj nową szpulę do tego slotu albo włącz Auto-Refill, aby przełączyć na pasującą
@@ -5568,6 +5568,7 @@ translations:
   The hub is clear. {} can load now.: 'Hub jest wolny. {} może teraz ładować.'
   'The label didn''t print: {}': 'Etykieta się nie wydrukowała: {}'
   The lane forgets this spool. The filament itself stays where it is.: Tor zapomina tę szpulę. Sam filament zostaje na miejscu.
+  The lane is loaded. Resume the print?: 'Tor jest załadowany. Wznowić wydruk?'
   The lane settings weren't changed, and the spool wasn't saved. Press Save to save the spool.: Ustawień toru nie zmieniono, a szpuli nie zapisano. Naciśnij Zapisz, aby zapisać szpulę.
   The lane settings weren't changed.: Ustawień toru nie zmieniono.
   The lane that takes over when this one runs out: Tor, który przejmuje druk, gdy ten się skończy

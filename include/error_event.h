@@ -76,6 +76,13 @@ struct RecoveryAction {
     /// AmsState::standing_fault() drops it when it swaps in a cause that does
     /// not name this lane.
     int acts_on_lane = -1;
+    /// The action loads a lane through a hub that another lane's filament blocks
+    /// (ErrorEvent::hub_blocked): the fault dialog holds it until the hub reads clear.
+    bool waits_for_clear_hub = false;
+    /// The lane this action loads during a paused print, or -1. Once the filament
+    /// system reports that lane loaded, the presenter offers Resume; the action
+    /// itself resumes nothing, since a firmware load that fails still pauses.
+    int resume_after_load_lane = -1;
 };
 
 /// The one rule for an action bound to a lane (RecoveryAction::acts_on_lane):

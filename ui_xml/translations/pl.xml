@@ -2829,7 +2829,7 @@
   <translation tag="Load Failed" pl="Ładowanie nieudane"/>
   <translation tag="Load Filament" pl="Załaduj filament"/>
   <translation tag="Load Profile" pl="Wczytaj profil"/>
-  <translation tag="Load T{} and Resume" pl="Ładuj T{} i wznów"/>
+  <translation tag="Load T{}" pl="Ładuj T{}"/>
   <translation tag="Load a filament first before trying to unload" pl="Najpierw załaduj filament, zanim spróbujesz go rozładować"/>
   <translation tag="Load a matching spool, or load any slot by hand and resume." pl="Załaduj pasującą szpulę albo załaduj dowolny slot ręcznie i wznów."/>
   <translation tag="Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one" pl="Załaduj nową szpulę do tego slotu albo włącz Auto-Refill, aby przełączyć na pasującą"/>
@@ -2860,7 +2860,7 @@
   <translation tag="Load stopped" pl="Ładowanie zatrzymane"/>
   <translation tag="Load the head again. If it fails again, unload it, cut the filament end square and load it once more." pl="Załaduj głowicę ponownie. Jeśli znów się nie uda, rozładuj ją, utnij koniec filamentu prosto i załaduj jeszcze raz."/>
   <translation tag="Load the required filaments or start anyway?" pl="Załadować wymagane filamenty czy uruchomić mimo to?"/>
-  <translation tag="Load {} and Resume" pl="Ładuj {} i wznów"/>
+  <translation tag="Load {}" pl="Ładuj {}"/>
   <translation tag="Load, unload, and purge from here. Choose a material to set its temperatures first." pl="Ładuj, rozładowuj i płucz stąd. Najpierw wybierz materiał, aby ustawić jego temperatury."/>
   <translation tag="Load, unload, and swap spools, set temperatures, and monitor runout sensors." pl="Ładuj, rozładowuj i wymieniaj szpule, ustawiaj temperatury i monitoruj czujniki końca filamentu."/>
   <translation tag="Load, unload, purge, and extrude filament" pl="Ładuj, rozładowuj, płucz i wytłaczaj filament"/>
@@ -5276,6 +5276,7 @@
   <translation tag="The hub is clear. {} can load now." pl="Hub jest wolny. {} może teraz ładować."/>
   <translation tag="The label didn&apos;t print: {}" pl="Etykieta się nie wydrukowała: {}"/>
   <translation tag="The lane forgets this spool. The filament itself stays where it is." pl="Tor zapomina tę szpulę. Sam filament zostaje na miejscu."/>
+  <translation tag="The lane is loaded. Resume the print?" pl="Tor jest załadowany. Wznowić wydruk?"/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Press Save to save the spool." pl="Ustawień toru nie zmieniono, a szpuli nie zapisano. Naciśnij Zapisz, aby zapisać szpulę."/>
   <translation tag="The lane settings weren&apos;t changed." pl="Ustawień toru nie zmieniono."/>
   <translation tag="The lane that takes over when this one runs out" pl="Tor, który przejmuje druk, gdy ten się skończy"/>

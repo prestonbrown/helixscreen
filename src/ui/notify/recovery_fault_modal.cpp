@@ -56,7 +56,9 @@ bool RecoveryFaultModal::show_fault(lv_obj_t* parent, const std::string& title,
     const std::string message = fault_path_.apply(detail);
     // Published before the dialog is built, so it opens in the hub's current state.
     if (hub_blocked) {
-        hub_block_.begin(*hub_blocked, &fault_path_);
+        // The hold is on the load itself: a set the load has left (the print is no
+        // longer paused) has another action in the primary slot.
+        hub_block_.begin(*hub_blocked, &fault_path_, actions_.front().waits_for_clear_hub);
     }
 
     // Every string the attr array points into lives until show() returns.

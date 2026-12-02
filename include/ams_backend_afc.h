@@ -538,7 +538,15 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
 
     /// LANE_MOVE LANE=<lane> DISTANCE=<mm>. AFC refuses it while printing but not
     /// while paused, so it works a strand out of the hub during a paused print.
-    AmsError move_lane(int slot_index, float distance_mm) override;
+    AmsError move_lane(int slot_index, float distance_mm,
+                       std::function<void()> on_done = nullptr) override;
+    /// AFC_hub's hub_clear_move_dis default (AFC_hub.py), which AFC's status does
+    /// not publish, plus a margin.
+    [[nodiscard]] float jog_travel_limit_mm(int slot_index) const override;
+    /// The lane AFC.current_load names, with AFC idle and the lane not in Error.
+    [[nodiscard]] bool load_completed(int slot_index) const override;
+    static constexpr float kHubClearMoveMm = 65.0f;
+    static constexpr float kJogTravelMarginMm = 15.0f;
     /// The AFC_hub sensor of the hub the lane's `hub` field names; nullopt for a
     /// direct lane or a hub AFC publishes no state for.
     [[nodiscard]] std::optional<bool> hub_holds_filament(int slot_index) const override;
@@ -1423,9 +1431,9 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     [[nodiscard]] std::optional<helix::ErrorEvent>
     hub_blocked_event_locked(const std::string& detail) const;
     /// The slot whose filament sits in the hub @p loading_lane loads through, read
-    /// from the status: the lane the toolhead last held, else the one lane through
-    /// that hub AFC places on the shared path, else the hub's only other lane. -1
-    /// when none of those decides it. Caller holds mutex_.
+    /// from the status: the one lane through that hub AFC holds in the toolhead or
+    /// places on the shared path, else the lane the toolhead last let go of. -1 when
+    /// two lanes claim the path or nothing names one. Caller holds mutex_.
     [[nodiscard]] int hub_lane_blocking_locked(const std::string& loading_lane) const;
 
     /// current_error()'s event with @p cause as its detail (when non-empty) and

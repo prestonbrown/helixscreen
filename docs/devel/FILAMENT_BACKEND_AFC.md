@@ -780,17 +780,31 @@ AFC's `TOOL_LOAD` refuses a lane with `"<lane> Hub not clear when trying to load
 hub sensor reads filament, and pauses a print for it. The lane it names is the one that could
 not load, never the one in the hub. `AmsBackendAfc::hub_blocked_event_locked` rewords it from the
 status ("lane1 couldn't load: lane0's filament is still in the hub.") and fills
-`ErrorEvent::hub_blocked`. The lane in the hub (`hub_lane_blocking_locked`) is, among the other
-lanes routed through the same hub: the lane AFC's `current_load` named last (a toolchange's
-unload goes back through the hub), else the one lane whose status word places it on the shared
-path (`Tooled`, `Tool Loaded`, `Tool Loading`, `Tool Unloading`, `HUB Loading`), else the hub's
-only other lane. Otherwise it names none, and the dialog drops the jog and the Eject.
+`ErrorEvent::hub_blocked`. The lane in the hub (`hub_lane_blocking_locked`) comes from the other
+lanes routed through the same hub, live status first: the one lane AFC holds in the toolhead or
+whose status word places it on the shared path (`Tooled`, `Tool Loaded`, `Tool Loading`,
+`Tool Unloading`, `HUB Loading`). Two such lanes contradict each other and name none. With no
+live answer, the lane `current_load` last let go of (a toolchange unloads it back through the
+hub); any load that finishes clears that. Otherwise it names none, and the dialog drops the jog
+and the Eject. Per-lane `loaded_to_hub` is no evidence: it is latched (see below).
 
-The actions are AFC's own instruction for the fault: Load T<n> and Resume (`T<n>` then `RESUME`,
-offered into a paused print only), Eject the lane in the hub (`LANE_UNLOAD`), and Recover
-(`AFC_RESET`). The fault dialog (`RecoveryHubBlock`) jogs the lane in the hub through
-`ILaneMove` (`LANE_MOVE LANE=<lane> DISTANCE=<mm>`, allowed while paused) and holds Load and
-Resume until `ILaneMove::hub_holds_filament()` reads the loading lane's hub clear.
+The recovery is two steps, because a load AFC fails it reports and pauses on without raising,
+so a `RESUME` queued behind the load would resume with nothing loaded:
+
+1. **Load T<n>** (`T<n>`, AFC's own instruction in the fault text, offered into a paused print
+   only) waits in the dialog until `ILaneMove::hub_holds_filament()` reads the loading lane's
+   hub clear. A hub with no reading holds it too.
+2. Once `ILaneMove::load_completed()` reads the lane loaded (`current_load` names it, AFC is
+   idle, the lane is not in `Error`), RecoveryModalPresenter offers **Resume** (`RESUME`). AFC's
+   `error_state` is no signal here: it stays set through the pause until `AFC_RESUME`. A load
+   that fails raises the fault again, and it shows again.
+
+Beside the load: Eject the lane in the hub (`LANE_UNLOAD`) and Recover (`AFC_RESET`). The card
+(`RecoveryHubBlock`) jogs the lane in the hub through `ILaneMove::move_lane()` (`LANE_MOVE
+LANE=<lane> DISTANCE=<mm>`, allowed while paused, refused while printing, so the card shows only
+during a pause): one move at a time, no Feed while the hub reads filament, no Retract once it
+reads clear, and the net travel within `jog_travel_limit_mm()`, AFC_hub's `hub_clear_move_dis`
+default (65 mm, which AFC's status does not publish) plus 15 mm.
 
 #### Per-Lane Stepper Fields
 

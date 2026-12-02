@@ -30,7 +30,7 @@
         <bind_flag_if_eq subject="recovery_hub_state" flag="hidden" ref_value="2"/>
       </text_body>
       <!-- A load the hub refused (RecoveryHubBlock): once the hub reads clear the
-           body says so, and Load and Resume opens up. -->
+           body says so, and the load opens up. -->
       <text_body name="dialog_message_hub_clear"
                  width="100%" bind_text="recovery_hub_clear_text" style_text_align="left" long_mode="wrap">
         <bind_flag_if_not_eq subject="recovery_hub_state" flag="hidden" ref_value="2"/>
@@ -67,11 +67,13 @@
           <ui_button name="btn_hub_retract"
                      width="0" height="#cal_button_h" flex_grow="1" style_min_width="content" style_pad_hor="#space_sm"
                      icon="arrow_up" text="Retract" style_text_font="#font_small">
+            <bind_state_if_eq subject="recovery_hub_retract_ok" state="disabled" ref_value="0"/>
             <event_cb trigger="clicked" callback="on_recovery_hub_retract"/>
           </ui_button>
           <ui_button name="btn_hub_feed"
                      width="0" height="#cal_button_h" flex_grow="1" style_min_width="content" style_pad_hor="#space_sm"
                      icon="arrow_down" text="Feed" style_text_font="#font_small">
+            <bind_state_if_eq subject="recovery_hub_feed_ok" state="disabled" ref_value="0"/>
             <event_cb trigger="clicked" callback="on_recovery_hub_feed"/>
           </ui_button>
         </lv_obj>

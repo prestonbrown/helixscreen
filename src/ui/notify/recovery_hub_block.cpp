@@ -36,6 +36,8 @@ helix::Subject g_lane_name{};
 helix::Subject g_lane_color{};
 helix::Subject g_clear_text{};
 helix::Subject g_jog_step{};
+helix::Subject g_retract_ok{};
+helix::Subject g_feed_ok{};
 char g_lane_name_buf[64] = {};
 char g_clear_text_buf[256] = {};
 SubjectManager g_subjects;
@@ -63,6 +65,8 @@ void ensure_subjects() {
     UI_MANAGED_SUBJECT_STRING(g_clear_text, g_clear_text_buf, "", "recovery_hub_clear_text",
                               g_subjects);
     UI_MANAGED_SUBJECT_INT(g_jog_step, kDefaultStep, "recovery_hub_jog_step", g_subjects);
+    UI_MANAGED_SUBJECT_INT(g_retract_ok, 0, "recovery_hub_retract_ok", g_subjects);
+    UI_MANAGED_SUBJECT_INT(g_feed_ok, 0, "recovery_hub_feed_ok", g_subjects);
     g_initialized = true;
     // It backs a component registered once at boot, so it outlives a printer switch.
     StaticSubjectRegistry::instance().register_deinit("RecoveryHubBlock", deinit_subjects,
@@ -84,7 +88,18 @@ HubBlockState hub_block_state(std::optional<bool> hub_holds_filament) {
 }
 
 bool hub_block_load_enabled(HubBlockState state) {
-    return state != HubBlockState::Filament;
+    return state == HubBlockState::Clear || state == HubBlockState::None;
+}
+
+bool hub_jog_allowed(HubBlockState state, bool in_flight, float net_mm, float step_mm,
+                     float limit_mm, int direction) {
+    if (in_flight || direction == 0 || state == HubBlockState::None) {
+        return false;
+    }
+    if (direction > 0) {
+        return state != HubBlockState::Filament && net_mm + step_mm <= limit_mm;
+    }
+    return state != HubBlockState::Clear && net_mm - step_mm >= -limit_mm;
 }
 
 float hub_block_step_mm(int index) {
@@ -97,7 +112,9 @@ float hub_block_step_mm(int index) {
 void recovery_hub_block_register() {
     ensure_subjects();
     lv_xml_register_event_cb(nullptr, "on_recovery_hub_jog_step", [](lv_event_t* e) {
-        lv_subject_set_int(g_jog_step.get(), user_data_int(e));
+        if (auto* modal = Modal::from_event<RecoveryFaultModal>(e)) {
+            modal->hub_block().select_step(user_data_int(e));
+        }
     });
     lv_xml_register_event_cb(nullptr, "on_recovery_hub_retract", [](lv_event_t* e) {
         if (auto* modal = Modal::from_event<RecoveryFaultModal>(e)) {
@@ -115,16 +132,23 @@ RecoveryHubBlock::~RecoveryHubBlock() {
     end();
 }
 
-void RecoveryHubBlock::begin(const HubBlockedLoad& block, FaultPathHold* fault_path) {
+void RecoveryHubBlock::begin(const HubBlockedLoad& block, FaultPathHold* fault_path,
+                             bool holds_primary) {
     end();
     ensure_subjects();
     block_ = block;
     fault_path_ = fault_path;
+    holds_primary_ = holds_primary;
     active_ = true;
+    in_flight_ = false;
+    net_mm_ = 0.0f;
+    ++jog_generation_;
 
     AmsState& ams = AmsState::instance();
     const AmsBackend* backend = ams.get_backend();
+    const ILaneMove* mover = backend ? backend->as<ILaneMove>() : nullptr;
     const bool known = block_.hub_lane >= 0;
+    limit_mm_ = mover && known ? mover->jog_travel_limit_mm(block_.hub_lane) : 0.0f;
     lv_subject_set_int(g_lane_known.get(), known ? 1 : 0);
     lv_subject_set_string(g_lane_name.get(), block_.hub_lane_name.c_str());
     const uint32_t rgb =
@@ -146,9 +170,12 @@ void RecoveryHubBlock::end() {
     revision_observer_.reset();
     active_ = false;
     fault_path_ = nullptr;
+    state_ = HubBlockState::None;
     if (g_initialized) {
         lv_subject_set_int(g_state.get(), static_cast<int>(HubBlockState::None));
         lv_subject_set_int(g_load_held.get(), 0);
+        lv_subject_set_int(g_retract_ok.get(), 0);
+        lv_subject_set_int(g_feed_ok.get(), 0);
     }
 }
 
@@ -166,17 +193,43 @@ void RecoveryHubBlock::apply(HubBlockState state) {
     if (!active_) {
         return;
     }
-    lv_subject_set_int(g_state.get(), static_cast<int>(state));
-    lv_subject_set_int(g_load_held.get(), hub_block_load_enabled(state) ? 0 : 1);
+    state_ = state;
     // The diagram marks the loading lane stopped short of the hub only while the hub
     // holds filament; once it reads clear nothing stands in its way.
     if (fault_path_) {
         fault_path_->set(state == HubBlockState::Clear ? PathSegment::NONE : PathSegment::HUB);
     }
+    publish();
+}
+
+void RecoveryHubBlock::select_step(int index) {
+    lv_subject_set_int(g_jog_step.get(), index);
+    publish();
+}
+
+void RecoveryHubBlock::publish() {
+    if (!active_) {
+        return;
+    }
+    lv_subject_set_int(g_state.get(), static_cast<int>(state_));
+    lv_subject_set_int(g_load_held.get(),
+                       holds_primary_ && !hub_block_load_enabled(state_) ? 1 : 0);
+    const float step = hub_block_step_mm(lv_subject_get_int(g_jog_step.get()));
+    const bool known = block_.hub_lane >= 0;
+    lv_subject_set_int(g_retract_ok.get(),
+                       known && hub_jog_allowed(state_, in_flight_, net_mm_, step, limit_mm_, -1));
+    lv_subject_set_int(g_feed_ok.get(),
+                       known && hub_jog_allowed(state_, in_flight_, net_mm_, step, limit_mm_, 1));
 }
 
 void RecoveryHubBlock::jog(int direction) {
-    if (!active_ || block_.hub_lane < 0 || direction == 0) {
+    if (!active_ || block_.hub_lane < 0) {
+        return;
+    }
+    const float step = hub_block_step_mm(lv_subject_get_int(g_jog_step.get()));
+    if (!hub_jog_allowed(state_, in_flight_, net_mm_, step, limit_mm_, direction)) {
+        spdlog::debug("[RecoveryHubBlock] Jog refused: hub {}, in flight {}, net {} mm",
+                      static_cast<int>(state_), in_flight_, net_mm_);
         return;
     }
     AmsBackend* backend = AmsState::instance().get_backend();
@@ -185,13 +238,28 @@ void RecoveryHubBlock::jog(int direction) {
         spdlog::warn("[RecoveryHubBlock] The filament system cannot move a lane");
         return;
     }
-    const float mm =
-        hub_block_step_mm(lv_subject_get_int(g_jog_step.get())) * (direction > 0 ? 1.0f : -1.0f);
-    spdlog::info("[RecoveryHubBlock] Jog {} by {} mm", block_.hub_lane_name, mm);
-    const AmsError err = mover->move_lane(block_.hub_lane, mm);
+    const float mm = direction > 0 ? step : -step;
+    spdlog::info("[RecoveryHubBlock] Jog {} by {} mm (net {} mm)", block_.hub_lane_name, mm,
+                 net_mm_ + mm);
+    in_flight_ = true;
+    const unsigned generation = jog_generation_;
+    auto tok = lifetime_.token();
+    const AmsError err = mover->move_lane(block_.hub_lane, mm, [tok, this, generation]() {
+        tok.defer("RecoveryHubBlock::jog_done", [this, generation]() {
+            if (generation == jog_generation_) {
+                in_flight_ = false;
+                publish();
+            }
+        });
+    });
     if (!err) {
+        in_flight_ = false;
+        publish();
         ToastManager::instance().show(ToastSeverity::WARNING, err.user_msg.c_str(), 5000);
+        return;
     }
+    net_mm_ += mm;
+    publish();
 }
 
 } // namespace helix::ui
