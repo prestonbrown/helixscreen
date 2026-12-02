@@ -1796,6 +1796,11 @@ struct AmsSystemInfo {
     /// between LANE_UNLOADs, a tool changer's mount-to-feed run between
     /// publishes. cancel() acts on it, so a surface offering Abort counts it.
     bool hidden_operation = false;
+    /// Warnings and errors the firmware has reported this session, counted as they
+    /// arrive. A surface waiting on an operation compares it before and after to
+    /// tell a refused or failed run from a clean one. A backend whose firmware
+    /// reports no such messages leaves it 0.
+    uint32_t firmware_alert_count = 0;
     /// The status line. A fixed phrase is stored as its untranslated catalog
     /// key (TR_NOOP) and AmsState translates it at display time, so it follows
     /// a language switch; firmware or composed text is shown as it is.

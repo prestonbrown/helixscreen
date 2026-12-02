@@ -2522,6 +2522,9 @@ void AmsBackendAfc::apply_afc_state(const afc::StateDelta& afc, std::string& def
         } else if (msg_text != last_seen_message_) {
             last_seen_message_ = msg_text;
             rederive_lane_sensors_locked();
+            if (msg_type == "warning" || msg_type == "error") {
+                ++system_info_.firmware_alert_count;
+            }
 
             // The seed answers one question — is the text at the queue head
             // the one a previous session already surfaced — so it is spent

@@ -2675,6 +2675,8 @@
   <translation tag="Lane tests and motor resets" de="Spurtests und Motor-Rücksetzungen"/>
   <translation tag="Lane {1}&apos;s motor turns but its motion sensor sees no movement: a tangle on the spool, a kinked PTFE tube, or a slipping drive roller." de="Der Motor von Spur {1} dreht sich, aber ihr Bewegungssensor erkennt keine Bewegung: Verheddern auf der Spule, ein geknickter PTFE-Schlauch oder eine durchrutschende Antriebsrolle."/>
   <translation tag="Lane {1}&apos;s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor." de="Der Sensor von Spur {1} hat beim Zuführen das Filament verloren: Die Spule ist leer, das Filament ist gerissen oder es wurde nie am Sensor vorbei eingeführt."/>
+  <translation tag="Lane: empty" de="Spur: leer"/>
+  <translation tag="Lane: filament" de="Spur: Filament"/>
   <translation tag="Lanes" de="Spuren"/>
   <translation tag="Language" de="Sprache"/>
   <translation tag="Language &amp; Time" de="Sprache &amp; Zeit"/>
@@ -2776,6 +2778,7 @@
   <translation tag="Load Extruder" de="Extruder laden"/>
   <translation tag="Load Failed" de="Laden fehlgeschlagen"/>
   <translation tag="Load Filament" de="Filament laden"/>
+  <translation tag="Load It Back" de="Wieder laden"/>
   <translation tag="Load Profile" de="Profil laden"/>
   <translation tag="Load a filament first before trying to unload" de="Laden Sie zuerst Filament, bevor Sie entladen"/>
   <translation tag="Load a matching spool, or load any slot by hand and resume." de="Eine passende Spule laden oder einen beliebigen Slot von Hand laden und fortsetzen."/>
@@ -3735,6 +3738,8 @@
   <translation tag="Presets come from the WLED device. Edit them in the WLED app." de="Voreinstellungen kommen vom WLED-Gerät. Bearbeiten Sie sie in der WLED-App."/>
   <translation tag="Press Abort to stop" de="Zum Stoppen Abbrechen drücken"/>
   <translation tag="Press Scan to search" de="Scannen drücken zum Suchen"/>
+  <translation tag="Press {}&apos;s lever and pull the filament out." de="Drücke den Hebel von {} und ziehe das Filament heraus."/>
+  <translation tag="Press {}&apos;s lever on {} and pull the filament out." de="Drücke den Hebel von {} an {} und ziehe das Filament heraus."/>
   <translation tag="Pressed" de="Gedrückt"/>
   <translation tag="Pressure Adv." de="Pressure Adv."/>
   <translation tag="Pressure Advance" de="Pressure Advance"/>
@@ -4101,10 +4106,12 @@
   <translation tag="Reminder Intervals" de="Erinnerungsintervalle"/>
   <translation tag="Reminder intervals" de="Erinnerungsintervalle"/>
   <translation tag="Remove" de="Entfernen"/>
+  <translation tag="Remove Filament" de="Filament entnehmen"/>
   <translation tag="Remove HelixScreen&apos;s include lines from printer.cfg; a resume then uses the printer&apos;s default mesh profile" de="Entfernt die Include-Zeilen von HelixScreen aus printer.cfg; ein Fortsetzen verwendet dann das Standard-Bettnetzprofil des Druckers"/>
   <translation tag="Remove PIN" de="PIN entfernen"/>
   <translation tag="Remove Spoolman?" de="Spoolman entfernen?"/>
   <translation tag="Remove any loose part and clear the nozzle, then resume. For false alarms, raise the limit with NOZZLE_CONTROL WEIGHT=." de="Lose Teile entfernen und die Düse freimachen, dann fortsetzen. Bei Fehlalarmen den Grenzwert mit NOZZLE_CONTROL WEIGHT= erhöhen."/>
+  <translation tag="Remove filament" de="Filament entnehmen"/>
   <translation tag="Remove or comment out &apos;{2}&apos; under [{1}] in the included file, then save again." de="&apos;{2}&apos; unter [{1}] in der eingebundenen Datei entfernen oder auskommentieren, dann erneut speichern."/>
   <translation tag="Remove plugin from printer" de="Plugin vom Drucker entfernen"/>
   <translation tag="Remove the PEI Sheet" de="PEI-Platte entfernen"/>
@@ -5203,12 +5210,14 @@
   <translation tag="The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination." de="Der Host hat mehrere Sekunden lang nichts von dieser Platine gehört: ein lockeres oder defektes USB- oder CAN-Kabel, eine Platine ohne Strom oder ein CAN-Bus ohne Terminierung."/>
   <translation tag="The label didn&apos;t print: {}" de="Das Etikett wurde nicht gedruckt: {}"/>
   <translation tag="The lane forgets this spool. The filament itself stays where it is." de="Die Spur vergisst diese Spule. Das Filament selbst bleibt, wo es ist."/>
+  <translation tag="The lane is empty and ready for a new spool." de="Die Spur ist leer und bereit für eine neue Spule."/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Press Save to save the spool." de="Die Spur-Einstellungen wurden nicht geändert, und die Spule wurde nicht gespeichert. Tippe auf Speichern, um die Spule zu speichern."/>
   <translation tag="The lane settings weren&apos;t changed." de="Die Spur-Einstellungen wurden nicht geändert."/>
   <translation tag="The lane that takes over when this one runs out" de="Die Spur, die übernimmt, wenn diese ausläuft"/>
   <translation tag="The last print may still be on the bed. Remove it before the toolhead moves, then tap Cleared." de="Der letzte Druck liegt möglicherweise noch auf dem Heizbett. Entfernen Sie ihn, bevor sich der Werkzeugkopf bewegt, und tippen Sie dann auf Geräumt."/>
   <translation tag="The latch opens and {} can drop. Hold it before you continue, then put it in its dock." de="Die Verriegelung öffnet sich und {} kann herunterfallen. Halten Sie es fest, bevor Sie fortfahren, und stellen Sie es dann in sein Dock."/>
   <translation tag="The left RFID reader in this CFS unit may need service" de="Der linke RFID-Leser dieser CFS-Einheit muss möglicherweise gewartet werden"/>
+  <translation tag="The lever releases the feeder&apos;s grip on the strand." de="Der Hebel löst den Griff der Zuführung am Strang."/>
   <translation tag="The linked spool says {}." de="Die verknüpfte Spule gibt {} an."/>
   <translation tag="The load cell read {1} g on the bed: the nozzle hit the print or a part came loose. During a print the firmware stops the printer." de="Die Wägezelle hat {1} g auf dem Bett gemessen: Die Düse ist gegen den Druck gestoßen oder ein Teil hat sich gelöst. Während eines Drucks stoppt die Firmware den Drucker."/>
   <translation tag="The load cell would not zero" de="Die Wägezelle ließ sich nicht nullen"/>
@@ -6524,6 +6533,8 @@
   <translation tag="{} is not available on this device. Printing original file." de="{} ist auf diesem Gerät nicht verfügbar. Die Originaldatei wird gedruckt."/>
   <translation tag="{} is not heating" de="{} heizt nicht"/>
   <translation tag="{} is not set up on this printer" de="{} ist auf diesem Drucker nicht eingerichtet"/>
+  <translation tag="{} is out of the unit." de="{} ist aus der Einheit heraus."/>
+  <translation tag="{} is out of {}." de="{} ist aus {} heraus."/>
   <translation tag="{} is still printing. The print keeps running after you switch." de="{} druckt noch. Der Druck läuft nach dem Wechsel weiter."/>
   <translation tag="{} is tighter" de="{} ist straffer"/>
   <translation tag="{} is too cold to extrude" de="{} ist zu kalt zum Extrudieren"/>
@@ -6580,6 +6591,8 @@
   <translation tag="{} slots" de="{} Slots"/>
   <translation tag="{} spool cleared" de="{}: Spule gelöscht"/>
   <translation tag="{} started" de="{} gestartet"/>
+  <translation tag="{} stays in the unit until you remove it." de="{} bleibt in der Einheit, bis du es entnimmst."/>
+  <translation tag="{} stays in {} until you remove it." de="{} bleibt in {}, bis du es entnimmst."/>
   <translation tag="{} steps due · about {} min" de="{} Schritte fällig · etwa {} Min."/>
   <translation tag="{} steps in {} min · review, then save once" de="{} Schritte in {} Min. · prüfen, dann einmal speichern"/>
   <translation tag="{} steps in {} min · saved" de="{} Schritte in {} Min. · gespeichert"/>

@@ -9,6 +9,7 @@
 #include "core/observer_guard.h"
 #include "core/subject.h"
 
+#include <cstdint>
 #include <functional>
 #include <string>
 
@@ -59,19 +60,23 @@ class AmsLanePullOutModal : public Modal {
 
     /// How @p slot's unload stands, from the backend's snapshot. @p seen_running says
     /// whether an earlier snapshot already showed the unit working the lane: until it
-    /// has, a lane the unit is not working has not started, rather than finished. The
-    /// unit working a lane is AmsSystemInfo::operation_working_slot, which the backend
-    /// publishes for its lane ops, and a busy system after that is still finishing; a
-    /// failure is an AmsAction::ERROR or a fault on the slot.
+    /// has, the lane is queued while the system is busy or holds a hidden queued
+    /// operation, and dropped once the system is at rest with neither. The unit working
+    /// a lane is AmsSystemInfo::operation_working_slot, which the backend publishes for
+    /// its lane ops, and a busy system after that is still finishing. A failure is an
+    /// AmsAction::ERROR, a fault on the slot, or a firmware warning or error since the
+    /// watch began (@p alerts_at_start against AmsSystemInfo::firmware_alert_count).
     [[nodiscard]] static UnloadProgress unload_progress(const AmsSystemInfo& info,
                                                         const SlotInfo& slot, int slot_index,
-                                                        bool seen_running);
+                                                        bool seen_running,
+                                                        uint32_t alerts_at_start);
 
     /// After @p slot's unload was accepted on a unit that keeps the strand: watch the
     /// backend, and once the unload finishes with the strand still in the slot, toast
     /// "Remove filament", which opens the prompt. Nothing shows while it runs, after a
-    /// failure, or for a slot that already reads empty. A newer call replaces an
-    /// unfinished watch. @p load_back runs the lane menu's Load for the slot. Returns
+    /// failure, or for a slot that already reads empty; a dropped queue or another
+    /// backend ends the watch. A newer call replaces an unfinished watch. Each toast
+    /// opens its own lane. @p load_back runs the lane menu's Load for the slot. Returns
     /// whether it is watching.
     static bool offer_after_unload(const AmsBackend& backend, int slot, LoadBack load_back);
 

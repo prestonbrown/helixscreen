@@ -16,6 +16,8 @@
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
 
+#include <cstdint>
+#include <deque>
 #include <memory>
 
 namespace helix::ui {
@@ -32,11 +34,37 @@ std::string unit_name_for(const AmsSystemInfo& info, int slot) {
     return unit ? unit_display_name(*unit, unit->unit_index) : std::string{};
 }
 
-/// One accepted unload being watched for its end, and then the lane its toast
-/// opens. One at a time: a newer unload replaces it.
+/// A toast's lane and Load It Back, kept by the id the toast carries, so a tap on
+/// an older toast opens its own lane. Bounded: a toast lives seconds.
+struct Offer {
+    uint32_t id = 0;
+    int slot = -1;
+    AmsLanePullOutModal::LoadBack load_back;
+};
+constexpr size_t kMaxOffers = 8;
+std::deque<Offer>& offers() {
+    static std::deque<Offer> list;
+    return list;
+}
+
+void open_offer(void* user_data) {
+    const auto id = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(user_data));
+    for (const Offer& offer : offers()) {
+        if (offer.id == id) {
+            AmsLanePullOutModal::show_for(offer.slot, offer.load_back);
+            return;
+        }
+    }
+}
+
+/// One accepted unload being watched for its end. One at a time: a newer unload
+/// replaces it.
 struct UnloadWatch {
     int slot = -1;
     AmsLanePullOutModal::LoadBack load_back;
+    /// The backend the unload was sent to; another one ends the watch.
+    const AmsBackend* backend = nullptr;
+    uint32_t alerts_at_start = 0;
     bool seen_running = false;
     bool active = false;
     ObserverGuard revision_observer;
@@ -48,33 +76,41 @@ struct UnloadWatch {
         if (!active) {
             return;
         }
-        AmsBackend* backend = AmsState::instance().get_backend();
-        if (!backend) {
+        AmsBackend* current = AmsState::instance().get_backend();
+        if (current != backend || !current) {
+            spdlog::debug("[AmsLanePullOutModal] Backend changed: no offer for slot {}", slot);
             active = false;
             return;
         }
-        const AmsSystemInfo info = backend->get_system_info();
-        const SlotInfo slot_info = backend->get_slot_info(slot);
-        switch (AmsLanePullOutModal::unload_progress(info, slot_info, slot, seen_running)) {
+        const AmsSystemInfo info = current->get_system_info();
+        const SlotInfo slot_info = current->get_slot_info(slot);
+        switch (AmsLanePullOutModal::unload_progress(info, slot_info, slot, seen_running,
+                                                     alerts_at_start)) {
         case AmsLanePullOutModal::UnloadProgress::NotStarted:
             return;
         case AmsLanePullOutModal::UnloadProgress::Running:
             seen_running = true;
             return;
         case AmsLanePullOutModal::UnloadProgress::Dropped:
-            spdlog::debug("[AmsLanePullOutModal] Unload of slot {} ended with nothing to pull",
+            spdlog::debug("[AmsLanePullOutModal] Unload of slot {} ended with nothing to offer",
                           slot);
             active = false;
             return;
         case AmsLanePullOutModal::UnloadProgress::Finished:
             active = false;
-            toast(*backend, info);
+            toast(*current, info);
             return;
         }
     }
 
-    void toast(const AmsBackend& backend, const AmsSystemInfo& info) const {
-        const std::string lane = AmsContextMenu::lane_label_for(&backend, slot);
+    void toast(const AmsBackend& owner, const AmsSystemInfo& info) const {
+        static uint32_t next_id = 0;
+        const uint32_t id = ++next_id;
+        offers().push_back(Offer{id, slot, load_back});
+        if (offers().size() > kMaxOffers) {
+            offers().pop_front();
+        }
+        const std::string lane = AmsContextMenu::lane_label_for(&owner, slot);
         const std::string unit = unit_name_for(info, slot);
         const std::string message =
             unit.empty()
@@ -82,24 +118,15 @@ struct UnloadWatch {
                               lane)
                 : fmt::format(fmt::runtime(lv_tr("{} stays in {} until you remove it.")), lane,
                               unit);
-        ToastManager::instance().show_with_action(ToastSeverity::INFO, message.c_str(),
-                                                  lv_tr("Remove filament"), open_offer, nullptr,
-                                                  10000);
+        ToastManager::instance().show_with_action(
+            ToastSeverity::INFO, message.c_str(), lv_tr("Remove filament"), open_offer,
+            reinterpret_cast<void*>(static_cast<uintptr_t>(id)), 10000);
     }
-
-    static void open_offer(void* /*user_data*/);
 };
 
 UnloadWatch& unload_watch() {
     static UnloadWatch watch;
     return watch;
-}
-
-void UnloadWatch::open_offer(void* /*user_data*/) {
-    const UnloadWatch& watch = unload_watch();
-    if (watch.slot >= 0) {
-        AmsLanePullOutModal::show_for(watch.slot, watch.load_back);
-    }
 }
 } // namespace
 
@@ -142,23 +169,27 @@ AmsLanePullOutModal::Stage AmsLanePullOutModal::stage_for(const SlotInfo& slot) 
     return slot_presence(slot) == std::optional<bool>(false) ? Stage::Empty : Stage::Pull;
 }
 
-AmsLanePullOutModal::UnloadProgress AmsLanePullOutModal::unload_progress(const AmsSystemInfo& info,
-                                                                         const SlotInfo& slot,
-                                                                         int slot_index,
-                                                                         bool seen_running) {
+AmsLanePullOutModal::UnloadProgress
+AmsLanePullOutModal::unload_progress(const AmsSystemInfo& info, const SlotInfo& slot,
+                                     int slot_index, bool seen_running, uint32_t alerts_at_start) {
     if (info.operation_working_slot == slot_index) {
         return UnloadProgress::Running;
     }
     if (!seen_running) {
-        return UnloadProgress::NotStarted;
+        // Queued behind another operation, or about to start. A system at rest with
+        // nothing queued will never reach this lane: the queue was dropped.
+        return info.is_busy() || info.hidden_operation ? UnloadProgress::NotStarted
+                                                       : UnloadProgress::Dropped;
     }
     // The firmware still finishing (AFC reports Ejecting past the command's reply), or
     // the next queued operation under way: its Cancel stays clear of the toast.
     if (info.is_busy()) {
         return UnloadProgress::Running;
     }
-    if (info.action == AmsAction::ERROR || slot.has_fault() ||
-        slot_presence(slot) == std::optional<bool>(false)) {
+    // A refusal or a failed retract the firmware warned about, a fault, or a slot
+    // already empty: nothing waits in the slot to be pulled.
+    if (info.action == AmsAction::ERROR || info.firmware_alert_count != alerts_at_start ||
+        slot.has_fault() || slot_presence(slot) == std::optional<bool>(false)) {
         return UnloadProgress::Dropped;
     }
     return UnloadProgress::Finished;
@@ -166,7 +197,8 @@ AmsLanePullOutModal::UnloadProgress AmsLanePullOutModal::unload_progress(const A
 
 bool AmsLanePullOutModal::offer_after_unload(const AmsBackend& backend, int slot,
                                              LoadBack load_back) {
-    if (!needs_hand_pull_out(backend.get_system_info(), slot)) {
+    const AmsSystemInfo info = backend.get_system_info();
+    if (!needs_hand_pull_out(info, slot)) {
         return false;
     }
     UnloadWatch& watch = unload_watch();
@@ -174,6 +206,8 @@ bool AmsLanePullOutModal::offer_after_unload(const AmsBackend& backend, int slot
     watch.backend_observer.reset();
     watch.slot = slot;
     watch.load_back = std::move(load_back);
+    watch.backend = &backend;
+    watch.alerts_at_start = info.firmware_alert_count;
     watch.seen_running = false;
     watch.active = true;
     auto& ams = AmsState::instance();

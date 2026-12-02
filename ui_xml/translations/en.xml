@@ -2675,6 +2675,8 @@
   <translation tag="Lane tests and motor resets" en="Lane tests and motor resets"/>
   <translation tag="Lane {1}&apos;s motor turns but its motion sensor sees no movement: a tangle on the spool, a kinked PTFE tube, or a slipping drive roller." en="Lane {1}&apos;s motor turns but its motion sensor sees no movement: a tangle on the spool, a kinked PTFE tube, or a slipping drive roller."/>
   <translation tag="Lane {1}&apos;s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor." en="Lane {1}&apos;s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor."/>
+  <translation tag="Lane: empty" en="Lane: empty"/>
+  <translation tag="Lane: filament" en="Lane: filament"/>
   <translation tag="Lanes" en="Lanes"/>
   <translation tag="Language" en="Language"/>
   <translation tag="Language &amp; Time" en="Language &amp; Time"/>
@@ -2776,6 +2778,7 @@
   <translation tag="Load Extruder" en="Load Extruder"/>
   <translation tag="Load Failed" en="Load Failed"/>
   <translation tag="Load Filament" en="Load Filament"/>
+  <translation tag="Load It Back" en="Load It Back"/>
   <translation tag="Load Profile" en="Load Profile"/>
   <translation tag="Load a filament first before trying to unload" en="Load a filament first before trying to unload"/>
   <translation tag="Load a matching spool, or load any slot by hand and resume." en="Load a matching spool, or load any slot by hand and resume."/>
@@ -3735,6 +3738,8 @@
   <translation tag="Presets come from the WLED device. Edit them in the WLED app." en="Presets come from the WLED device. Edit them in the WLED app."/>
   <translation tag="Press Abort to stop" en="Press Abort to stop"/>
   <translation tag="Press Scan to search" en="Press Scan to search"/>
+  <translation tag="Press {}&apos;s lever and pull the filament out." en="Press {}&apos;s lever and pull the filament out."/>
+  <translation tag="Press {}&apos;s lever on {} and pull the filament out." en="Press {}&apos;s lever on {} and pull the filament out."/>
   <translation tag="Pressed" en="Pressed"/>
   <translation tag="Pressure Adv." en="Pressure Adv."/>
   <translation tag="Pressure Advance" en="Pressure Advance"/>
@@ -4101,10 +4106,12 @@
   <translation tag="Reminder Intervals" en="Reminder Intervals"/>
   <translation tag="Reminder intervals" en="Reminder intervals"/>
   <translation tag="Remove" en="Remove"/>
+  <translation tag="Remove Filament" en="Remove Filament"/>
   <translation tag="Remove HelixScreen&apos;s include lines from printer.cfg; a resume then uses the printer&apos;s default mesh profile" en="Remove HelixScreen&apos;s include lines from printer.cfg; a resume then uses the printer&apos;s default mesh profile"/>
   <translation tag="Remove PIN" en="Remove PIN"/>
   <translation tag="Remove Spoolman?" en="Remove Spoolman?"/>
   <translation tag="Remove any loose part and clear the nozzle, then resume. For false alarms, raise the limit with NOZZLE_CONTROL WEIGHT=." en="Remove any loose part and clear the nozzle, then resume. For false alarms, raise the limit with NOZZLE_CONTROL WEIGHT=."/>
+  <translation tag="Remove filament" en="Remove filament"/>
   <translation tag="Remove or comment out &apos;{2}&apos; under [{1}] in the included file, then save again." en="Remove or comment out &apos;{2}&apos; under [{1}] in the included file, then save again."/>
   <translation tag="Remove plugin from printer" en="Remove plugin from printer"/>
   <translation tag="Remove the PEI Sheet" en="Remove the PEI Sheet"/>
@@ -5203,12 +5210,14 @@
   <translation tag="The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination." en="The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination."/>
   <translation tag="The label didn&apos;t print: {}" en="The label didn&apos;t print: {}"/>
   <translation tag="The lane forgets this spool. The filament itself stays where it is." en="The lane forgets this spool. The filament itself stays where it is."/>
+  <translation tag="The lane is empty and ready for a new spool." en="The lane is empty and ready for a new spool."/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Press Save to save the spool." en="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Press Save to save the spool."/>
   <translation tag="The lane settings weren&apos;t changed." en="The lane settings weren&apos;t changed."/>
   <translation tag="The lane that takes over when this one runs out" en="The lane that takes over when this one runs out"/>
   <translation tag="The last print may still be on the bed. Remove it before the toolhead moves, then tap Cleared." en="The last print may still be on the bed. Remove it before the toolhead moves, then tap Cleared."/>
   <translation tag="The latch opens and {} can drop. Hold it before you continue, then put it in its dock." en="The latch opens and {} can drop. Hold it before you continue, then put it in its dock."/>
   <translation tag="The left RFID reader in this CFS unit may need service" en="The left RFID reader in this CFS unit may need service"/>
+  <translation tag="The lever releases the feeder&apos;s grip on the strand." en="The lever releases the feeder&apos;s grip on the strand."/>
   <translation tag="The linked spool says {}." en="The linked spool says {}."/>
   <translation tag="The load cell read {1} g on the bed: the nozzle hit the print or a part came loose. During a print the firmware stops the printer." en="The load cell read {1} g on the bed: the nozzle hit the print or a part came loose. During a print the firmware stops the printer."/>
   <translation tag="The load cell would not zero" en="The load cell would not zero"/>
@@ -6524,6 +6533,8 @@
   <translation tag="{} is not available on this device. Printing original file." en="{} is not available on this device. Printing original file."/>
   <translation tag="{} is not heating" en="{} is not heating"/>
   <translation tag="{} is not set up on this printer" en="{} is not set up on this printer"/>
+  <translation tag="{} is out of the unit." en="{} is out of the unit."/>
+  <translation tag="{} is out of {}." en="{} is out of {}."/>
   <translation tag="{} is still printing. The print keeps running after you switch." en="{} is still printing. The print keeps running after you switch."/>
   <translation tag="{} is tighter" en="{} is tighter"/>
   <translation tag="{} is too cold to extrude" en="{} is too cold to extrude"/>
@@ -6580,6 +6591,8 @@
   <translation tag="{} slots" en="{} slots"/>
   <translation tag="{} spool cleared" en="{} spool cleared"/>
   <translation tag="{} started" en="{} started"/>
+  <translation tag="{} stays in the unit until you remove it." en="{} stays in the unit until you remove it."/>
+  <translation tag="{} stays in {} until you remove it." en="{} stays in {} until you remove it."/>
   <translation tag="{} steps due · about {} min" en="{} steps due · about {} min"/>
   <translation tag="{} steps in {} min · review, then save once" en="{} steps in {} min · review, then save once"/>
   <translation tag="{} steps in {} min · saved" en="{} steps in {} min · saved"/>

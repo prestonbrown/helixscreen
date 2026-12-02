@@ -1039,9 +1039,13 @@ void dispatch_slot_menu_action(const SlotMenuHost& host, AmsContextMenu::MenuAct
                            ams_action_to_string(info.action));
             return;
         }
-        // Preheat-aware load goes through the sidebar rather than a direct load.
+        // Preheat-aware load goes through the sidebar rather than a direct load. A
+        // panel that has released its sidebar (Load It Back after the AMS panel
+        // closed) takes the shared preheat-aware ladder instead.
         if (sidebar) {
             sidebar->handle_load_with_preheat(slot);
+        } else {
+            execute_filament_load(backend, slot, host.log_tag);
         }
         break;
 
