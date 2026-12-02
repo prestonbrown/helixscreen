@@ -74,12 +74,15 @@ ORIGIN_URL=$(git remote get-url origin) || die "no origin remote"
 # The newest commit origin already has. Everything after it — committed or not —
 # travels as a patch. `git rev-list HEAD --not --remotes=origin` lists local-only
 # commits newest-first, so the oldest one's parent is what the remote can fetch.
+# A checkout one commit deep, as a CI run of a pull request holds it, has no
+# parent to name: that commit is the base then, and the remote says whether
+# origin has it.
 OLDEST_LOCAL=$(git rev-list HEAD --not --remotes=origin | tail -1)
+BASE=""
 if [[ -n "$OLDEST_LOCAL" ]]; then
-    BASE=$(git rev-parse "${OLDEST_LOCAL}^")
-else
-    BASE=$(git rev-parse HEAD)
+    BASE=$(git rev-parse --verify --quiet "${OLDEST_LOCAL}^") || BASE=""
 fi
+[[ -n "$BASE" ]] || BASE=$(git rev-parse HEAD)
 say "base (fetched from GitHub by $REMOTE_HOST): $(git rev-parse --short "$BASE")"
 
 # Submodule pins travel as text, not content: the remote checks them out itself.
