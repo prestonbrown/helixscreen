@@ -23,6 +23,7 @@
 #include "nvs.h"
 #include "nvs_flash.h"
 #include "nvs_init.h"
+#include "ota_update_esp.h"
 #include "sdkconfig.h"
 #include "system/ota_update.h"
 #include "wifi_backend_esp.h"
@@ -411,6 +412,8 @@ extern "C" void asset_recovery_set_continue(void (*continue_boot)(void)) {
 }
 
 extern "C" void asset_recovery_ui(void) {
+    // The recovery writes the asset partition: the panel holds the screen from internal RAM.
+    ota_update_screen(true);
     // Its own full-screen object rather than styles on the screen, so the app's shell finds the
     // screen as it would at power-on once this is deleted.
     s_root = lv_obj_create(lv_screen_active());
@@ -440,6 +443,7 @@ extern "C" void asset_recovery_tick(void) {
     const int phase = s_phase.load();
     if (phase == static_cast<int>(Phase::Installed) && s_continue_boot) {
         s_continued = true;
+        ota_update_screen(false);
         lv_obj_delete(s_root);
         s_root = nullptr;
         s_label = nullptr;

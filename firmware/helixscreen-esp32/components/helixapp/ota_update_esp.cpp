@@ -286,6 +286,7 @@ lv_obj_t* s_notice_label = nullptr;
 int s_notice_percent = -1;
 
 void show_install_notice() {
+    ota_update_screen(true);
     s_notice = lv_obj_create(lv_layer_top());
     lv_obj_remove_style_all(s_notice);
     lv_obj_set_size(s_notice, LV_PCT(100), LV_PCT(100));
@@ -312,12 +313,26 @@ void update_install_notice() {
 }
 
 void hide_install_notice() {
+    ota_update_screen(false);
     lv_obj_delete_async(s_notice);
     s_notice = nullptr;
     s_notice_label = nullptr;
 }
 
 } // namespace
+
+namespace {
+void (*s_screen_hook)(bool) = nullptr;
+} // namespace
+
+extern "C" void ota_update_set_screen_hook(void (*hook)(bool update_screen_up)) {
+    s_screen_hook = hook;
+}
+
+extern "C" void ota_update_screen(bool up) {
+    if (s_screen_hook)
+        s_screen_hook(up);
+}
 
 extern "C" void ota_update_set_available(bool available) {
     s_available.store(available);

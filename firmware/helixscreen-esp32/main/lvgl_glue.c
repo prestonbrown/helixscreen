@@ -3,12 +3,14 @@
 
 #include "app_boot.h"
 #include "board_display.h"
+#include "esp32s3/rom/cache.h"
 #include "esp_async_memcpy.h"
 #include "esp_attr.h"
 #include "esp_cache.h"
 #include "esp_heap_caps.h"
 #include "esp_lcd_panel_rgb.h"
 #include "esp_log.h"
+#include "esp_private/cache_utils.h"
 #include "esp_private/periph_ctrl.h"
 #include "esp_pthread.h"
 #include "esp_system.h"
@@ -149,8 +151,8 @@ static volatile uint32_t s_vsync_n;
 static volatile int64_t s_vsync_isr_us;
 static volatile uint32_t s_frame_complete_n;
 
-static bool flush_on_vsync(esp_lcd_panel_handle_t panel,
-                           const esp_lcd_rgb_panel_event_data_t* edata, void* user_ctx) {
+static IRAM_ATTR bool flush_on_vsync(esp_lcd_panel_handle_t panel,
+                                     const esp_lcd_rgb_panel_event_data_t* edata, void* user_ctx) {
     (void)panel;
     (void)edata;
     (void)user_ctx;
@@ -163,13 +165,124 @@ static bool flush_on_vsync(esp_lcd_panel_handle_t panel,
     return high_task_woken == pdTRUE;
 }
 
-static bool on_frame_buf_complete(esp_lcd_panel_handle_t panel,
-                                  const esp_lcd_rgb_panel_event_data_t* edata, void* user_ctx) {
+static IRAM_ATTR bool on_frame_buf_complete(esp_lcd_panel_handle_t panel,
+                                            const esp_lcd_rgb_panel_event_data_t* edata,
+                                            void* user_ctx) {
     (void)panel;
     (void)edata;
     (void)user_ctx;
     s_frame_complete_n++;
     return false;
+}
+
+// ---------------------------------------------------------------------------
+// Panel refill and the update screen.
+//
+// The driver keeps no framebuffer (board_display.c): on_bounce_empty below
+// refills each 20-line bounce buffer, normally by copying the PSRAM FB exactly
+// as the driver would. While flash is erased or written the cache is off and
+// PSRAM unreachable; the ISR still runs (LCD_RGB_ISR_IRAM_SAFE) but cannot read
+// the FB, so it leaves the buffer as it was and the panel repeats those lines.
+// During an update that is every few milliseconds for a minute or more, so the
+// screen flickers throughout.
+//
+// While an update screen is up (lvgl_glue_set_update_screen), the refill reads
+// only internal RAM instead: a 2-bit grey band across the middle of the screen,
+// where the update screens centre their text, and black everywhere else. That
+// needs no cache, so the panel holds steady through every flash write. The
+// presenter converts the band from the shadow after each frame into the buffer
+// the panel is not showing, and the refill switches to it at the next frame
+// top. The two band buffers (2 x 19.2KB internal) exist only while an update
+// screen is up; if they cannot be had, the update shows on the normal path.
+#define QUIET_BAND_LINES 96
+#define QUIET_BAND_Y0 ((BOARD_LCD_V_RES - QUIET_BAND_LINES) / 2)
+#define QUIET_ROW_BYTES (BOARD_LCD_H_RES / 4)
+#define QUIET_BAND_BYTES ((size_t)QUIET_BAND_LINES * QUIET_ROW_BYTES)
+#define FB_PX ((int)BOARD_LCD_H_RES * BOARD_LCD_V_RES)
+
+static uint8_t* s_quiet_bufs[2];
+static volatile bool s_quiet;                 // an update screen is up
+static const uint8_t* volatile s_quiet_shown; // band the refill reads; NULL = the FB
+static const uint8_t* volatile s_quiet_next;  // converted band, taken at the next frame top
+// One band byte (four 2-bit pixels, lowest bits leftmost) as four RGB565 pixels.
+DRAM_ATTR static uint64_t s_quiet_lut[256];
+
+static void quiet_lut_init(void) {
+    uint16_t grey[4];
+    for (int level = 0; level < 4; level++) {
+        const uint32_t v = (uint32_t)level * 85;
+        grey[level] = (uint16_t)(((v >> 3) << 11) | ((v >> 2) << 5) | (v >> 3));
+    }
+    for (int b = 0; b < 256; b++) {
+        uint64_t px = 0;
+        for (int i = 0; i < 4; i++)
+            px |= (uint64_t)grey[(b >> (2 * i)) & 3] << (16 * i);
+        s_quiet_lut[b] = px;
+    }
+}
+
+static IRAM_ATTR bool on_bounce_empty(esp_lcd_panel_handle_t panel, void* bounce_buf, int pos_px,
+                                      int len_bytes, void* user_ctx) {
+    (void)panel;
+    (void)user_ctx;
+    if (pos_px == 0) {
+        if (!s_quiet) {
+            s_quiet_shown = NULL;
+        } else if (s_quiet_next) {
+            s_quiet_shown = s_quiet_next;
+            s_quiet_next = NULL;
+        }
+    }
+    const uint8_t* band = s_quiet_shown;
+    if (band) {
+        const int y0 = pos_px / BOARD_LCD_H_RES;
+        const int lines = len_bytes / (int)FB_STRIDE;
+        for (int l = 0; l < lines; l++) {
+            uint64_t* out = (uint64_t*)((uint8_t*)bounce_buf + (size_t)l * FB_STRIDE);
+            const int row = y0 + l - QUIET_BAND_Y0;
+            if (row < 0 || row >= QUIET_BAND_LINES) {
+                for (int i = 0; i < QUIET_ROW_BYTES; i++)
+                    out[i] = 0;
+                continue;
+            }
+            const uint8_t* in = band + (size_t)row * QUIET_ROW_BYTES;
+            for (int i = 0; i < QUIET_ROW_BYTES; i++)
+                out[i] = s_quiet_lut[in[i]];
+        }
+        return false;
+    }
+    if (!s_fb || !spi_flash_cache_enabled())
+        return false;
+    memcpy(bounce_buf, s_fb + (size_t)pos_px * FB_BPP, (size_t)len_bytes);
+    // Start fetching the next refill's lines, as the driver does for its own FB.
+    int next = pos_px + len_bytes / (int)FB_BPP;
+    if (next >= FB_PX)
+        next = 0;
+    Cache_Start_DCache_Preload((uint32_t)(s_fb + (size_t)next * FB_BPP), (uint32_t)len_bytes, 0);
+    return false;
+}
+
+// Presenter side: grey levels of the shadow's band rows into the band buffer
+// the panel is not showing, published for the next frame top. Waits up to
+// three frames for the previous band to be taken.
+static void quiet_publish_band(void) {
+    for (int i = 0; i < 3 && s_quiet_next; i++)
+        xSemaphoreTake(s_vsync_sem, pdMS_TO_TICKS(50));
+    if (s_quiet_next)
+        return;
+    uint8_t* back = (s_quiet_shown == s_quiet_bufs[0]) ? s_quiet_bufs[1] : s_quiet_bufs[0];
+    for (int row = 0; row < QUIET_BAND_LINES; row++) {
+        const uint16_t* in =
+            (const uint16_t*)(s_shadow + (size_t)(QUIET_BAND_Y0 + row) * FB_STRIDE);
+        uint8_t* out = back + (size_t)row * QUIET_ROW_BYTES;
+        for (int x = 0; x < BOARD_LCD_H_RES; x += 4) {
+            uint8_t b = 0;
+            for (int i = 0; i < 4; i++)
+                b |= (uint8_t)(((in[x + i] >> 9) & 3) << (2 * i)); // top 2 bits of green
+            out[x / 4] = b;
+        }
+    }
+    s_quiet_next = back;
 }
 
 // LVGL draw buffers — INTERNAL DRAM, PARTIAL mode (unchanged from the working
@@ -360,6 +473,15 @@ static bool dma_copy_band(int32_t by, int32_t bh) {
     return true;
 }
 
+// CPU copy of @p rows full-width rows into the FB at row @p y, written back
+// from the cache so the refill (which preloads FB lines) reads them.
+static void fb_write_rows(int32_t y, int32_t rows, const uint8_t* src) {
+    uint8_t* dst = s_fb + (size_t)y * FB_STRIDE;
+    const size_t n = (size_t)rows * FB_STRIDE;
+    memcpy(dst, src, n);
+    esp_cache_msync(dst, n, ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
+}
+
 // Blit shadow rows [y1, y2] (full width) to the FB. Two-hop through the internal
 // band buffer when available (see the s_band comment); direct otherwise.
 static void present_blit(int32_t y1, int32_t y2) {
@@ -393,7 +515,7 @@ static void present_blit(int32_t y1, int32_t y2) {
                 // hop 1: shadow(PSRAM) -> internal band (sequential read)
                 memcpy(s_band, s_shadow + (size_t)by * FB_STRIDE, (size_t)bh * FB_STRIDE);
                 // hop 2: internal band -> FB(PSRAM) (cache-buffered write)
-                esp_lcd_panel_draw_bitmap(s_panel, 0, by, BOARD_LCD_H_RES, by + bh, s_band);
+                fb_write_rows(by, bh, s_band);
             }
             const int64_t over =
                 esp_timer_get_time() - scan_read_us(vsync_us, by, 1, READ_LEAD_MAX);
@@ -413,8 +535,7 @@ static void present_blit(int32_t y1, int32_t y2) {
                      (long)late_y, (long long)late_us, (long)(y2 - y1 + 1));
         }
     } else {
-        esp_lcd_panel_draw_bitmap(s_panel, 0, y1, BOARD_LCD_H_RES, y2 + 1,
-                                  s_shadow + (size_t)y1 * FB_STRIDE);
+        fb_write_rows(y1, y2 - y1 + 1, s_shadow + (size_t)y1 * FB_STRIDE);
     }
 }
 
@@ -465,6 +586,8 @@ static void present_task(void* arg) {
             present_blit(y1, y2);
             s_presents++;
         }
+        if (s_quiet && s_quiet_bufs[0])
+            quiet_publish_band();
         if (locked)
             xSemaphoreGive(s_shadow_lock);
     }
@@ -518,13 +641,24 @@ static void* ui_thread_main(void* arg) {
     // Panel first (RGB init + bounce buffers). Thread-agnostic hardware setup.
     s_panel = board_display_init();
 
+    // The one scan-out FB, in PSRAM, 64-byte aligned like the driver's own (one
+    // data-cache line), zeroed so the panel shows black until the first present.
+    s_fb = heap_caps_aligned_calloc(64, 1, SHADOW_BYTES, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!s_fb) {
+        ESP_LOGE(TAG, "FATAL: no PSRAM framebuffer %uB (largest=%u)", (unsigned)SHADOW_BYTES,
+                 (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM));
+        abort();
+    }
+    quiet_lut_init();
+
     // vsync semaphore (drives the presenter). Register before any flush can run.
-    // on_vsync is not IRAM-safe here (the bounce ISR runs with cache on —
-    // LCD_RGB_ISR_IRAM_SAFE is off), so no IRAM_ATTR and no logging inside it.
+    // The ISR is IRAM-safe (LCD_RGB_ISR_IRAM_SAFE) and runs with the cache off,
+    // so every callback lives in IRAM and logs nothing.
     s_vsync_sem = xSemaphoreCreateBinary();
     esp_lcd_rgb_panel_event_callbacks_t lcd_cbs = {.on_vsync = flush_on_vsync,
-                                                   .on_frame_buf_complete = on_frame_buf_complete};
-    esp_lcd_rgb_panel_register_event_callbacks(s_panel, &lcd_cbs, NULL);
+                                                   .on_frame_buf_complete = on_frame_buf_complete,
+                                                   .on_bounce_empty = on_bounce_empty};
+    ESP_ERROR_CHECK(esp_lcd_rgb_panel_register_event_callbacks(s_panel, &lcd_cbs, NULL));
 
     lv_init();
     lv_tick_set_cb(tick_cb);
@@ -552,15 +686,12 @@ static void* ui_thread_main(void* arg) {
                  (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
     }
 
-    void* fb = NULL;
-    if (esp_lcd_rgb_panel_get_frame_buffer(s_panel, 1, &fb) == ESP_OK && fb) {
+    {
         async_memcpy_config_t mcfg = ASYNC_MEMCPY_DEFAULT_CONFIG();
         mcfg.backlog = 2;
         mcfg.dma_burst_size = 64;
         s_dma_done = xSemaphoreCreateBinary();
-        if (s_dma_done && esp_async_memcpy_install_gdma_ahb(&mcfg, &s_dma) == ESP_OK) {
-            s_fb = (uint8_t*)fb;
-        } else {
+        if (!s_dma_done || esp_async_memcpy_install_gdma_ahb(&mcfg, &s_dma) != ESP_OK) {
             s_dma = NULL;
             ESP_LOGW(TAG, "async memcpy unavailable; CPU blit");
         }
@@ -594,6 +725,7 @@ static void* ui_thread_main(void* arg) {
         ESP_LOGW(TAG, "no restart handler; esp_restart() runs with the panel live");
     }
 
+    ota_update_set_screen_hook(lvgl_glue_set_update_screen);
     s_ui_build();
     ota_health_confirm();
     serial_snapshot_start();
@@ -649,6 +781,54 @@ static void* ui_thread_main(void* arg) {
         vTaskDelay(pdMS_TO_TICKS(delay < 5 ? 5 : delay > 50 ? 50 : delay));
     }
     return NULL;
+}
+
+void lvgl_glue_set_update_screen(bool up) {
+    if (up == s_quiet)
+        return;
+    if (up) {
+        // A band kept from the last update screen is reused.
+        for (int i = 0; i < 2; i++) {
+            if (!s_quiet_bufs[i])
+                s_quiet_bufs[i] =
+                    heap_caps_calloc(1, QUIET_BAND_BYTES, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+        }
+        if (!s_quiet_bufs[0] || !s_quiet_bufs[1]) {
+            ESP_LOGW(TAG,
+                     "update screen: no internal RAM for the band (largest=%u); it shows on "
+                     "the normal path and flickers while flash is written",
+                     (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+            heap_caps_free(s_quiet_bufs[0]);
+            heap_caps_free(s_quiet_bufs[1]);
+            s_quiet_bufs[0] = s_quiet_bufs[1] = NULL;
+            return;
+        }
+        s_quiet = true;
+        // The band shows once the presenter has converted a frame of it.
+        lv_obj_invalidate(lv_screen_active());
+        ESP_LOGI(TAG, "update screen: the panel reads internal RAM until it ends");
+        return;
+    }
+    s_quiet = false;
+    // The refill drops the band at the next frame top (about 31ms). The presenter
+    // converts under the shadow lock, so holding it keeps a conversion from
+    // writing a buffer being freed.
+    for (int i = 0; i < 10 && s_quiet_shown; i++)
+        vTaskDelay(pdMS_TO_TICKS(10));
+    const bool locked = xSemaphoreTake(s_shadow_lock, pdMS_TO_TICKS(SHADOW_LOCK_WAIT_MS)) == pdTRUE;
+    if (s_quiet_shown || !locked) {
+        // Keep the buffers rather than free memory the panel or presenter may read.
+        ESP_LOGW(TAG, "update screen: band still in use; kept (%uB)",
+                 (unsigned)(2 * QUIET_BAND_BYTES));
+    } else {
+        s_quiet_next = NULL;
+        heap_caps_free(s_quiet_bufs[0]);
+        heap_caps_free(s_quiet_bufs[1]);
+        s_quiet_bufs[0] = s_quiet_bufs[1] = NULL;
+    }
+    if (locked)
+        xSemaphoreGive(s_shadow_lock);
+    lv_obj_invalidate(lv_screen_active());
 }
 
 bool helix_on_ui_task(void) {
