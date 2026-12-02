@@ -1016,6 +1016,7 @@ translations:
   Connection Request: 'Запрос на подключение'
   Connection Stability: Стабильность подключения
   Connection failed: Ошибка подключения
+  Connection failed (R2 + GitHub): 'Не удалось подключиться (R2 + GitHub)'
   Connection failed to {}:{}: Не удалось подключиться к {}:{}
   Connection failed. Check IP/port and try again.: Ошибка подключения. Проверьте IP/порт
     и попробуйте снова.
@@ -1842,6 +1843,7 @@ translations:
   Gear sync: Синхронизация шестерни
   Generic: Общий
   Get help and share feedback: Получить помощь и поделиться отзывом
+  GitHub response too large: 'Ответ GitHub слишком большой'
   Glass Effects: Эффекты стекла
   Global: Общий
   Global Z offset: Общее смещение Z

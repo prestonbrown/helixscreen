@@ -990,6 +990,7 @@ translations:
   Connection Request: 'Demande de connexion'
   Connection Stability: Stabilité de la connexion
   Connection failed: Connexion échouée
+  Connection failed (R2 + GitHub): 'Échec de la connexion (R2 + GitHub)'
   Connection failed to {}:{}: Connexion échouée à {}:{}
   Connection failed. Check IP/port and try again.: Connexion échouée. Vérifiez l'adresse
     IP/port et réessayez.
@@ -1825,6 +1826,7 @@ translations:
   Gear sync: Synchro engrenage
   Generic: Générique
   Get help and share feedback: Obtenir de l'aide et partager vos retours
+  GitHub response too large: 'Réponse GitHub trop volumineuse'
   Glass Effects: Effets de verre
   Global: Global
   Global Z offset: Décalage Z global

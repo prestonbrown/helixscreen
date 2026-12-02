@@ -909,6 +909,7 @@ translations:
   Connection Request: '接続リクエスト'
   Connection Stability: 接続の安定性
   Connection failed: 接続に失敗しました
+  Connection failed (R2 + GitHub): '接続に失敗しました (R2 + GitHub)'
   Connection failed to {}:{}: '{}:{} への接続に失敗しました'
   Connection failed. Check IP/port and try again.: 接続に失敗しました。IPアドレス/ポートを確認して再試行してください。
   Connection failed. Check credentials.: 接続に失敗しました。認証情報を確認してください。
@@ -1712,6 +1713,7 @@ translations:
   Gear sync: ギア同期
   Generic: 汎用
   Get help and share feedback: ヘルプとフィードバック
+  GitHub response too large: 'GitHubのレスポンスが大きすぎます'
   Glass Effects: ガラス効果
   Global: グローバル
   Global Z offset: グローバルZオフセット

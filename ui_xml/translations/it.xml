@@ -881,6 +881,7 @@
   <translation tag="Connection Request" it="Richiesta di connessione"/>
   <translation tag="Connection Stability" it="Stabilità della connessione"/>
   <translation tag="Connection failed" it="Connessione fallita"/>
+  <translation tag="Connection failed (R2 + GitHub)" it="Connessione non riuscita (R2 + GitHub)"/>
   <translation tag="Connection failed to {}:{}" it="Connessione fallita a {}:{}"/>
   <translation tag="Connection failed. Check IP/port and try again." it="Connessione fallita. Verificare IP/porta e riprovare."/>
   <translation tag="Connection failed. Check credentials." it="Connessione fallita. Controlla le credenziali."/>
@@ -1638,6 +1639,7 @@
   <translation tag="Generic" it="Generico"/>
   <translation tag="Get help and share feedback" it="Ottieni aiuto e condividi feedback"/>
   <translation tag="Getting Started" it="Primi passi"/>
+  <translation tag="GitHub response too large" it="Risposta di GitHub troppo grande"/>
   <translation tag="Glass Effects" it="Effetti vetro"/>
   <translation tag="Global" it="Globale"/>
   <translation tag="Global Z offset" it="Offset Z globale"/>

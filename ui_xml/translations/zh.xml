@@ -881,6 +881,7 @@
   <translation tag="Connection Request" zh="连接请求"/>
   <translation tag="Connection Stability" zh="连接稳定性"/>
   <translation tag="Connection failed" zh="连接失败"/>
+  <translation tag="Connection failed (R2 + GitHub)" zh="连接失败 (R2 + GitHub)"/>
   <translation tag="Connection failed to {}:{}" zh="连接 {}:{} 失败"/>
   <translation tag="Connection failed. Check IP/port and try again." zh="连接失败。请检查 IP/端口并重试。"/>
   <translation tag="Connection failed. Check credentials." zh="连接失败，请检查凭据。"/>
@@ -1638,6 +1639,7 @@
   <translation tag="Generic" zh="通用"/>
   <translation tag="Get help and share feedback" zh="获取帮助和反馈"/>
   <translation tag="Getting Started" zh="入门"/>
+  <translation tag="GitHub response too large" zh="GitHub 响应过大"/>
   <translation tag="Glass Effects" zh="玻璃效果"/>
   <translation tag="Global" zh="全局"/>
   <translation tag="Global Z offset" zh="全局Z偏移"/>

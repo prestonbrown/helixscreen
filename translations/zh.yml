@@ -907,6 +907,7 @@ translations:
   Connection Request: '连接请求'
   Connection Stability: 连接稳定性
   Connection failed: 连接失败
+  Connection failed (R2 + GitHub): '连接失败 (R2 + GitHub)'
   Connection failed to {}:{}: 连接 {}:{} 失败
   Connection failed. Check IP/port and try again.: 连接失败。请检查 IP/端口并重试。
   Connection failed. Check credentials.: 连接失败，请检查凭据。
@@ -1708,6 +1709,7 @@ translations:
   Gear sync: 齿轮同步
   Generic: 通用
   Get help and share feedback: 获取帮助和反馈
+  GitHub response too large: 'GitHub 响应过大'
   Glass Effects: 玻璃效果
   Global: 全局
   Global Z offset: 全局Z偏移

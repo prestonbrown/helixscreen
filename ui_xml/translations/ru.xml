@@ -923,6 +923,7 @@
   <translation tag="Connection Request" ru="Запрос на подключение"/>
   <translation tag="Connection Stability" ru="Стабильность подключения"/>
   <translation tag="Connection failed" ru="Ошибка подключения"/>
+  <translation tag="Connection failed (R2 + GitHub)" ru="Не удалось подключиться (R2 + GitHub)"/>
   <translation tag="Connection failed to {}:{}" ru="Не удалось подключиться к {}:{}"/>
   <translation tag="Connection failed. Check IP/port and try again." ru="Ошибка подключения. Проверьте IP/порт и попробуйте снова."/>
   <translation tag="Connection failed. Check credentials." ru="Ошибка подключения. Проверьте учётные данные."/>
@@ -1683,6 +1684,7 @@
   <translation tag="Generic" ru="Общий"/>
   <translation tag="Get help and share feedback" ru="Получить помощь и поделиться отзывом"/>
   <translation tag="Getting Started" ru="Начало работы"/>
+  <translation tag="GitHub response too large" ru="Ответ GitHub слишком большой"/>
   <translation tag="Glass Effects" ru="Эффекты стекла"/>
   <translation tag="Global" ru="Общий"/>
   <translation tag="Global Z offset" ru="Общее смещение Z"/>

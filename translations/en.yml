@@ -949,6 +949,7 @@ translations:
   Connection Request: Connection Request
   Connection Stability: Connection Stability
   Connection failed: Connection failed
+  Connection failed (R2 + GitHub): Connection failed (R2 + GitHub)
   Connection failed to {}:{}: Connection failed to {}:{}
   Connection failed. Check IP/port and try again.: Connection failed. Check IP/port
     and try again.
@@ -1755,6 +1756,7 @@ translations:
   Gear sync: Gear sync
   Generic: Generic
   Get help and share feedback: Get help and share feedback
+  GitHub response too large: GitHub response too large
   Glass Effects: Glass Effects
   Global: Global
   Global Z offset: Global Z offset
