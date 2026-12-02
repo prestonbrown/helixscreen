@@ -28,6 +28,7 @@
 #include <cstring>
 #include <dlfcn.h>
 #include <fcntl.h>
+#include <map>
 #include <media/NdkImage.h>
 #include <media/NdkImageReader.h>
 #include <media/NdkMediaCodec.h>
@@ -190,6 +191,38 @@ std::vector<ReaderTry> reader_tries() {
     return {{kReaderImages, 0}, {kReaderImagesLarge, 0}};
 }
 
+/// What started for one MIME type's decoder.
+struct StartedWith {
+    Output output = Output::Surface;
+    ReaderTry reader{};
+};
+
+/// What started, per MIME type, for the life of the process. A device's
+/// decoders never change while the app runs, so every later open (a seek, the
+/// next video) goes straight to what works instead of paying again for the
+/// readers a vendor codec refuses.
+class StartCache {
+  public:
+    std::optional<StartedWith> find(const std::string& mime) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        const auto it = entries_.find(mime);
+        return it == entries_.end() ? std::nullopt : std::optional<StartedWith>(it->second);
+    }
+    void remember(const std::string& mime, StartedWith how) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        entries_[mime] = how;
+    }
+
+  private:
+    std::mutex mutex_;
+    std::map<std::string, StartedWith> entries_;
+};
+
+StartCache& start_cache() {
+    static StartCache cache;
+    return cache;
+}
+
 bool decoder_exists(const char* mime) {
     AMediaCodec* codec = AMediaCodec_createDecoderByType(mime);
     if (!codec) {
@@ -236,8 +269,6 @@ class MediaCodecFrameSource : public FrameSource {
     AImageReader* reader_ = nullptr;
     AImageReader_ImageListener listener_{};
     Output output_ = Output::Surface;
-    std::optional<Output> known_output_; ///< what started on this device
-    std::optional<ReaderTry> known_reader_;
     ByteBufferLayout layout_;   ///< Buffers mode: the output format
     bool frame_failed_ = false; ///< a frame could not be converted
 
@@ -379,19 +410,20 @@ void MediaCodecFrameSource::release_decoder() {
 }
 
 bool MediaCodecFrameSource::start_decoder(int32_t width, int32_t height) {
-    if (known_output_) {
-        const bool started = *known_output_ == Output::Buffers
+    if (const auto known = start_cache().find(demux_.mime)) {
+        const bool started = known->output == Output::Buffers
                                  ? start_with_buffers()
-                                 : start_with_reader(width, height, *known_reader_);
-        if (!started) {
-            release_decoder();
+                                 : start_with_reader(width, height, known->reader);
+        if (started) {
+            return true;
         }
-        return started;
+        // What worked before does not now (the codec is busy elsewhere, or
+        // out of memory): look again from the top.
+        release_decoder();
     }
     for (const ReaderTry& how : reader_tries()) {
         if (start_with_reader(width, height, how)) {
-            known_output_ = Output::Surface;
-            known_reader_ = how;
+            start_cache().remember(demux_.mime, {Output::Surface, how});
             spdlog::info("[TimelapsePlayer] {} decoding into an image reader ({} images, usage "
                          "{:#x})",
                          demux_.mime, how.images, how.usage);
@@ -400,7 +432,7 @@ bool MediaCodecFrameSource::start_decoder(int32_t width, int32_t height) {
         release_decoder();
     }
     if (start_with_buffers()) {
-        known_output_ = Output::Buffers;
+        start_cache().remember(demux_.mime, {Output::Buffers, {}});
         spdlog::info("[TimelapsePlayer] {} decoding into its own buffers", demux_.mime);
         return true;
     }
