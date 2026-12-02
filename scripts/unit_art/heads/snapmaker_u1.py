@@ -22,12 +22,19 @@ def _half_width(z):
     return HALF_WIDTH - 0.02 * max(0.0, 1 - edge / 0.05) ** 2
 
 
+def lever(d, x, y0, y1):
+    """The orange release lever: a thin tab standing in its slot at the top's left edge, its long
+    side running front to back and its grip face turned outward, rising over the top."""
+    outline = [(x + 0.01, TOP - 0.05), (x + 0.055, TOP - 0.05), (x + 0.055, TOP + 0.065), (x + 0.02, TOP + 0.06), (x, TOP + 0.03)]
+    d.solid(rounded(outline, 0.02), y0, y1, ORANGE)
+
+
 def _top_plate(d):
     z = TOP + 0.001
     plate = rounded([(-0.22, 0.12), (0.22, 0.12), (0.26, 0.18), (0.26, DEPTH - 0.01), (-0.26, DEPTH - 0.01), (-0.26, 0.18)], 0.03)
     d.scene.poly([(x, y, z) for x, y in plate], BLACK)
-    d.facet([(-0.2, 0.2, z + 0.001), (-0.08, 0.2, z + 0.001), (-0.08, 0.32, z + 0.001), (-0.2, 0.32, z + 0.001)], HOLE, amb=0.9, dif=0.2, spec=0.0)
-    d.solid([(-0.24, TOP + 0.001), (-0.14, TOP + 0.001), (-0.14, TOP + 0.05), (-0.24, TOP + 0.05)], 0.22, 0.28, ORANGE)
+    d.facet([(-0.24, 0.2, z + 0.001), (-0.1, 0.2, z + 0.001), (-0.1, 0.32, z + 0.001), (-0.24, 0.32, z + 0.001)], HOLE, amb=0.9, dif=0.2, spec=0.0)
+    lever(d, -0.29, 0.2, 0.32)
     d.tube(0.0, 0.28, TOP, TOP + 0.045, 0.06, "#26272b")
 
 

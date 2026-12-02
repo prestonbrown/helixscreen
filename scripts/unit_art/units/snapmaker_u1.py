@@ -3,8 +3,8 @@
 
 A black head body with the white front shroud over its front half: broadly bevelled corners, a
 rounded top front edge, the Snapmaker logo over a round yellow fan, and a seam near its foot.
-Behind the shroud the head's top is black, with an orange latch tab at its front left beside a
-square opening; the gray filament tube rises from a collar in the middle and a black cable from
+Behind the shroud the head's top is black, with the orange release lever standing in a slot at
+its left edge, long side front to back; the gray filament tube rises from a collar in the middle and a black cable from
 a clip behind it. Each head has its own spool and path, so the drawing shows no hub, selector
 or spool.
 
@@ -45,9 +45,9 @@ def _top(d):
     w = u1.HALF_WIDTH - 0.02
     d.scene.poly([(x, y, z) for x, y in rounded([(-w, SHROUD_DEPTH - 0.02), (w, SHROUD_DEPTH - 0.02), (w, u1.DEPTH), (-w, u1.DEPTH)], 0.03)],
                  TOP_FACE)
-    d.facet([(-0.17, 0.28, z + 0.001), (-0.06, 0.28, z + 0.001), (-0.06, 0.38, z + 0.001), (-0.17, 0.38, z + 0.001)], HOLE,
+    d.facet([(-0.24, 0.28, z + 0.001), (-0.1, 0.28, z + 0.001), (-0.1, 0.4, z + 0.001), (-0.24, 0.4, z + 0.001)], HOLE,
             amb=0.9, dif=0.2, spec=0.0)
-    d.solid([(-0.3, u1.TOP), (-0.2, u1.TOP), (-0.2, u1.TOP + 0.05), (-0.3, u1.TOP + 0.05)], 0.28, 0.34, u1.ORANGE)
+    u1.lever(d, -0.3, 0.28, 0.4)
     d.solid([(CLIP_X - 0.06, u1.TOP), (CLIP_X + 0.06, u1.TOP), (CLIP_X + 0.06, u1.TOP + 0.07), (CLIP_X - 0.06, u1.TOP + 0.07)],
             CLIP_Y - 0.04, CLIP_Y + 0.04, CLIP)
     d.tube(COLLAR_X, COLLAR_Y, u1.TOP, u1.TOP + 0.045, 0.06, "#26272b")
