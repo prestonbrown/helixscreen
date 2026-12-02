@@ -368,6 +368,15 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
     impl->router.POST("/setup/api/devices/revert", [this](HttpRequest* req, HttpResponse* resp) {
         return setup_api(req, resp, SetupRoute::RevertDevices);
     });
+    impl->router.GET("/setup/api/leds", [this](HttpRequest* req, HttpResponse* resp) {
+        return setup_api(req, resp, SetupRoute::GetLeds);
+    });
+    impl->router.POST("/setup/api/leds", [this](HttpRequest* req, HttpResponse* resp) {
+        return setup_api(req, resp, SetupRoute::ApplyLeds);
+    });
+    impl->router.POST("/setup/api/leds/revert", [this](HttpRequest* req, HttpResponse* resp) {
+        return setup_api(req, resp, SetupRoute::RevertLeds);
+    });
     impl->router.POST("/setup/api/unlock", [this](HttpRequest* req, HttpResponse* resp) {
         return setup_api(req, resp, SetupRoute::Unlock);
     });
@@ -526,7 +535,8 @@ int ScreenHttpServer::setup_api(HttpRequest* req, HttpResponse* resp, SetupRoute
     }
     const bool read_only = route == SetupRoute::GetLayout || route == SetupRoute::GetSettings ||
                            route == SetupRoute::GetMaterials || route == SetupRoute::GetThemes ||
-                           route == SetupRoute::GetZOffset || route == SetupRoute::GetDevices;
+                           route == SetupRoute::GetZOffset || route == SetupRoute::GetDevices ||
+                           route == SetupRoute::GetLeds;
     if (!read_only) {
         // touch's cross-site rules; Web Setup is not remote control, so control is
         // not asked for (true), and pairing was checked above.

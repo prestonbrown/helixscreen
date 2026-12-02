@@ -254,3 +254,40 @@ targets.
 | Size and depth limits? | 32 KB body; at most 64 changes a POST; fan names 1 to 48 code points (`is_display_name`), or empty for the fan's own name. |
 | Validation before anything is stored? | Every change is checked before any runs: a fan the printer reports, a sensor a Sensors section lists, a role option inside the row's offered roles, a switch the row has, booleans for switches. Allowed while printing, as on the screen. |
 | Exact revert? | One deep, per printer (409 `printer_changed`). Fan names go back to the custom name each had (or none). A role change keeps every row of that manager, since an exclusive role taken from another sensor is that sensor's change too; the revert puts roles back holders-of-nothing first, so exclusive roles land where they were. Switches go back. A sensor or fan gone since is listed in `skipped`. The `role_user_set` flag a pick sets stays set: a revert is a user choice too. |
+
+## Slice 5b: LED settings
+
+Preston, 2026-12-01: all of it editable from the browser, macro devices' G-code included.
+
+### What the device has
+
+Settings > Devices > LED Settings: LED on at Start and Startup Brightness; Automatic LED
+Control (on or off, the devices it applies to, and one action per printer state: off,
+brightness, color, effect, WLED preset or a macro device, the types offered depending on
+what the devices can do); and macro devices (a name and a type: On/Off with two macros,
+Toggle with one, Presets with a list), whose macro fields the user types.
+
+### Design
+
+- **The page's functions, shared.** `apply_led_on_at_start`, `apply_startup_brightness`,
+  `apply_led_auto_enabled`, `apply_led_auto_strips`, `apply_led_auto_mapping`,
+  `apply_macro_devices`, and the editor's check `check_macro_device` (the name trimmed and
+  required, On and Off different), plus what the page offers: `led_state_rows`,
+  `led_action_types`, `led_action_label`, `led_auto_macro_choices`
+  (`include/ui_settings_led.h`). The page refreshes when a change comes from elsewhere,
+  unless a macro form is open.
+- **The page's bounds.** Startup brightness from `row_startup_brightness`; a state's
+  brightness and WLED preset from `led_auto_state_row.xml`'s sliders.
+- **Routes:** `GET/POST setup/api/leds`, `POST setup/api/leds/revert`. A POST carries any of
+  `startup`, `auto` (`enabled`, `strips`, `states`), `macro_devices` (the whole list, as the
+  editor saves it).
+
+### Threat check
+
+| Question | Slice 5b |
+|---|---|
+| Who may call it, and how is that authenticated? | `setup_api`: paired browser, PIN gate, cross-site rules on the POSTs. A macro device stores G-code the printer runs when its light is switched, and a state's macro runs on a print state change, so this is never reachable unpaired. |
+| Origin and DNS rebinding? | Unchanged. |
+| Size and depth limits? | 32 KB body; at most 32 macro devices, 32 presets a device, 64 devices in "Applies to"; each macro field and name one line of at most 63 characters, the page's own field size (`is_display_name`: no control characters, so no second line of G-code). |
+| Validation before anything is stored? | All or nothing. A state's action must be a type the page offers now; color `#RRGGBB`; brightness and WLED preset inside the sliders' bounds; an effect the printer has; a state's macro one of the configured devices the page lists (not free text). "Applies to" names devices the page lists, each once. A macro device passes the editor's `check_macro_device`; its macro text is what the editor accepts (typed text is stored as typed). |
+| Exact revert? | One deep, per printer (409 `printer_changed`): the startup values, enabled, the device list, each changed state's action and the whole macro device list as they were, through the same functions. A part the screen changed after the POST stays as the screen set it and is listed in `changed_on_device`. A device the list drops leaves Automatic LED Control's targets, as the screen's Delete does, and a revert puts the targets back too. |

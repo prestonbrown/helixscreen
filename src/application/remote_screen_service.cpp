@@ -25,6 +25,7 @@
 #include "screen_secrets.h"
 #include "web_setup_devices.h"
 #include "web_setup_layout.h"
+#include "web_setup_leds.h"
 #include "web_setup_materials.h"
 #include "web_setup_pin.h"
 #include "web_setup_settings.h"
@@ -168,6 +169,9 @@ void RemoteScreenService::init(RemoteScreenManager* screens) {
         if (web_devices_) {
             web_devices_->forget_revert();
         }
+        if (web_leds_) {
+            web_leds_->forget_revert();
+        }
         apply_server();
     });
     settings.set_forget_handler([this] {
@@ -189,6 +193,9 @@ void RemoteScreenService::init(RemoteScreenManager* screens) {
         }
         if (web_devices_) {
             web_devices_->forget_revert();
+        }
+        if (web_leds_) {
+            web_leds_->forget_revert();
         }
         if (pin_gate_) {
             pin_gate_->forget();
@@ -297,6 +304,9 @@ void RemoteScreenService::apply_server() {
     if (!web_devices_) {
         web_devices_ = std::make_unique<web_setup::DevicesEndpoint>(web_setup::app_devices_env());
     }
+    if (!web_leds_) {
+        web_leds_ = std::make_unique<web_setup::LedsEndpoint>();
+    }
     if (!pin_gate_) {
         pin_gate_ = std::make_unique<web_setup::PinGate>(web_setup::app_pin_env(pairing_));
     }
@@ -373,6 +383,9 @@ void RemoteScreenService::stop_server() {
     }
     if (web_devices_) {
         web_devices_->forget_revert();
+    }
+    if (web_leds_) {
+        web_leds_->forget_revert();
     }
     if (pin_gate_) {
         pin_gate_->forget();
@@ -471,6 +484,11 @@ SetupReply RemoteScreenService::answer_web_setup(SetupRoute route, const std::st
                                route == SetupRoute::RevertDevices;
     if (devices_route) {
         return web_devices_ ? web_devices_->handle(route, body) : SetupReply{503, {}};
+    }
+    const bool leds_route = route == SetupRoute::GetLeds || route == SetupRoute::ApplyLeds ||
+                            route == SetupRoute::RevertLeds;
+    if (leds_route) {
+        return web_leds_ ? web_leds_->handle(route, body) : SetupReply{503, {}};
     }
     if (!settings_route && web_setup_) {
         return web_setup_->handle(route, body);

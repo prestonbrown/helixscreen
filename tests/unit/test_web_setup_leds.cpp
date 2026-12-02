@@ -1,0 +1,201 @@
+// Copyright (C) 2026 356C LLC
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+/**
+ * @file test_web_setup_leds.cpp
+ * @brief Web Setup's LED settings: startup, Automatic LED Control and macro devices as
+ *        LED Settings shows them, every part checked against what the page offers (its
+ *        sliders' bounds, its lists, the macro editor's own check) before anything is
+ *        stored, and an exact revert.
+ */
+
+#include "ui_settings_led.h"
+
+#include "../lvgl_ui_test_fixture.h"
+#include "core/text_io.h"
+#include "led/led_auto_state.h"
+#include "led/led_controller.h"
+#include "web_setup_leds.h"
+#include "web_setup_settings.h"
+
+#include <string>
+#include <vector>
+
+#include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
+
+using namespace helix;
+using namespace helix::web_setup;
+using json = nlohmann::json;
+
+namespace {
+
+struct LedsFixture : LVGLUITestFixture {
+    LedsEndpoint endpoint;
+    bool on_before = false;
+    int brightness_before = 0;
+
+    LedsFixture() {
+        auto& ctrl = led::LedController::instance();
+        ctrl.deinit();
+        ctrl.init(nullptr, nullptr);
+        led::LedStripInfo s;
+        s.id = "neopixel chamber_light";
+        s.name = "chamber_light";
+        s.backend = led::LedBackendType::NATIVE;
+        s.supports_color = true;
+        ctrl.native().add_strip(s);
+        on_before = ctrl.get_led_on_at_start();
+        brightness_before = ctrl.get_startup_brightness();
+        led::LedAutoState::instance().set_strips({"neopixel chamber_light"});
+    }
+    ~LedsFixture() override {
+        auto& ctrl = led::LedController::instance();
+        ctrl.set_led_on_at_start(on_before);
+        ctrl.set_startup_brightness(brightness_before);
+        ctrl.set_configured_macros({});
+        ctrl.save_config();
+        auto& as = led::LedAutoState::instance();
+        as.set_strips({});
+        as.set_mapping("idle", {});
+        as.save_config();
+        ctrl.deinit();
+    }
+
+    json call(SetupRoute route, const std::string& body, int& status) {
+        const SetupReply r = endpoint.handle(route, body);
+        status = r.status;
+        return json::parse(r.body, nullptr, false);
+    }
+
+    static json lamp(const std::string& name = "Lamp") {
+        return {{"name", name}, {"type", "on_off"}, {"on", "LIGHTS_ON"}, {"off", "LIGHTS_OFF"}};
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(LedsFixture, "web leds: GET carries the page's bounds, states and devices",
+                 "[web_setup][web_leds]") {
+    int status = 0;
+    const json j = call(SetupRoute::GetLeds, "", status);
+    REQUIRE(status == 200);
+    // The bounds the page's own slider row declares.
+    for (const XmlSettingRow& r : scan_page_rows(read_ui_xml, "led_settings_overlay")) {
+        if (r.row == "row_startup_brightness") {
+            CHECK(j["startup"]["min"] == text_io::parse_int<int>(r.min).value_or(-1));
+            CHECK(j["startup"]["max"] == text_io::parse_int<int>(r.max).value_or(-1));
+        }
+    }
+    CHECK(j["auto"]["states"].size() == settings::led_state_rows().size());
+    CHECK(j["auto"]["devices"].size() == 1);
+}
+
+TEST_CASE_METHOD(LedsFixture,
+                 "web leds: a change stores through the page's functions and reverts exactly",
+                 "[web_setup][web_leds]") {
+    auto& ctrl = led::LedController::instance();
+    const int brightness = brightness_before == 42 ? 43 : 42;
+    const json body = {
+        {"startup", {{"on", !on_before}, {"brightness", brightness}}},
+        {"macro_devices", json::array({lamp("  Lamp  ")})},
+        {"auto",
+         {{"states", {{"idle", {{"type", "color"}, {"color", "#00FF00"}, {"brightness", 30}}}}}}}};
+    int status = 0;
+    call(SetupRoute::ApplyLeds, body.dump(), status);
+    REQUIRE(status == 200);
+    CHECK(ctrl.get_led_on_at_start() == !on_before);
+    CHECK(ctrl.get_startup_brightness() == brightness);
+    REQUIRE(ctrl.configured_macros().size() == 1);
+    // Trimmed as the editor's Save trims it.
+    CHECK(ctrl.configured_macros()[0].display_name == "Lamp");
+    const auto* idle = led::LedAutoState::instance().get_mapping("idle");
+    REQUIRE(idle != nullptr);
+    CHECK(idle->color == 0x00FF00);
+
+    call(SetupRoute::RevertLeds, "", status);
+    CHECK(status == 200);
+    CHECK(ctrl.get_led_on_at_start() == on_before);
+    CHECK(ctrl.get_startup_brightness() == brightness_before);
+    CHECK(ctrl.configured_macros().empty());
+    const auto* idle_after = led::LedAutoState::instance().get_mapping("idle");
+    CHECK((idle_after == nullptr || idle_after->color != 0x00FF00));
+}
+
+TEST_CASE_METHOD(LedsFixture, "web leds: revert leaves what the screen changed since, and says so",
+                 "[web_setup][web_leds]") {
+    auto& ctrl = led::LedController::instance();
+    const int brightness = brightness_before == 42 ? 43 : 42;
+    const json body = {{"startup", {{"on", !on_before}, {"brightness", brightness}}}};
+    int status = 0;
+    call(SetupRoute::ApplyLeds, body.dump(), status);
+    REQUIRE(status == 200);
+
+    // The screen's slider moves after the POST.
+    settings::apply_startup_brightness(brightness + 10);
+
+    const json j = call(SetupRoute::RevertLeds, "", status);
+    CHECK(status == 200);
+    CHECK(ctrl.get_led_on_at_start() == on_before);
+    CHECK(ctrl.get_startup_brightness() == brightness + 10);
+    CHECK(j["changed_on_device"] == json::array({"startup.brightness"}));
+}
+
+TEST_CASE_METHOD(LedsFixture,
+                 "web leds: a device the list drops leaves the targets, and revert puts both back",
+                 "[web_setup][web_leds]") {
+    auto& ctrl = led::LedController::instance();
+    auto& as = led::LedAutoState::instance();
+    settings::apply_macro_devices(
+        {led::LedMacroInfo{"Lamp", led::MacroLedType::ON_OFF, "LIGHTS_ON", "LIGHTS_OFF", "", {}}});
+    const std::vector<std::string> targets = {"macro:Lamp", "neopixel chamber_light"};
+    as.set_strips(targets);
+
+    int status = 0;
+    call(SetupRoute::ApplyLeds, json{{"macro_devices", json::array()}}.dump(), status);
+    REQUIRE(status == 200);
+    CHECK(ctrl.configured_macros().empty());
+    CHECK(as.strips() == std::vector<std::string>{"neopixel chamber_light"});
+
+    call(SetupRoute::RevertLeds, "", status);
+    CHECK(status == 200);
+    CHECK(ctrl.configured_macros().size() == 1);
+    CHECK(as.strips() == targets);
+}
+
+TEST_CASE_METHOD(LedsFixture, "web leds: anything outside the page's rules stores nothing",
+                 "[web_setup][web_leds]") {
+    auto& ctrl = led::LedController::instance();
+    json same = lamp();
+    same["off"] = "LIGHTS_ON";
+    json long_macro = lamp();
+    long_macro["on"] = std::string(kMaxMacroFieldChars + 1, 'A');
+    json newline = lamp();
+    newline["on"] = "LIGHTS_ON\nFIRMWARE_RESTART";
+    json too_many = json::array();
+    for (size_t i = 0; i <= kMaxMacroDevices; ++i) {
+        too_many.push_back(lamp("Lamp " + std::to_string(i)));
+    }
+    const std::vector<std::pair<const char*, json>> refused = {
+        {"an unnamed device", {{"macro_devices", json::array({lamp("   ")})}}},
+        {"on and off the same", {{"macro_devices", json::array({same})}}},
+        {"a macro longer than the field", {{"macro_devices", json::array({long_macro})}}},
+        {"a macro of two lines", {{"macro_devices", json::array({newline})}}},
+        {"too many devices", {{"macro_devices", too_many}}},
+        {"a brightness past the slider",
+         {{"auto", {{"states", {{"idle", {{"type", "brightness"}, {"brightness", 101}}}}}}}}},
+        {"an action this printer cannot take",
+         {{"auto", {{"states", {{"idle", {{"type", "wled_preset"}, {"wled_preset", 1}}}}}}}}},
+        {"a device the page does not list", {{"auto", {{"strips", json::array({"neopixel x"})}}}}},
+        {"a startup brightness past the row",
+         {{"startup", {{"brightness", 101}}}, {"macro_devices", json::array({lamp()})}}},
+    };
+    int status = 0;
+    for (const auto& [what, body] : refused) {
+        CAPTURE(what);
+        call(SetupRoute::ApplyLeds, body.dump(), status);
+        CHECK(status == 400);
+    }
+    CHECK(ctrl.configured_macros().empty());
+    CHECK_FALSE(endpoint.can_revert());
+}

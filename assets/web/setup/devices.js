@@ -166,7 +166,11 @@
         if (!r.ok) { msg("The printer answered " + r.status + ".", "err"); return false; }
         fans = {}; roles = {}; toggles = {}; switches = {};
         var skipped = (j && j.skipped) || [];
-        msg(skipped.length ? "Done. Not found any more, so left alone: " + skipped.join(", ") + "." : "Fans and sensors saved", skipped.length ? "warn" : "ok");
+        var changed = (j && j.changed_on_device) || [];
+        var notes = [];
+        if (skipped.length) notes.push("Not found any more, so left alone: " + skipped.join(", ") + ".");
+        if (changed.length) notes.push("Changed on the screen since, so left as the screen set it: " + changed.join(", ") + ".");
+        msg(notes.length ? "Done. " + notes.join(" ") : "Fans and sensors saved", notes.length ? "warn" : "ok");
         return load().then(function () { return true; });
       });
     }).catch(function () {

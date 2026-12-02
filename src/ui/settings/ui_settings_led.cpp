@@ -53,6 +53,146 @@ static constexpr StateRowInfo kStateRows[] = {
 
 static constexpr size_t kStateRowCount = sizeof(kStateRows) / sizeof(kStateRows[0]);
 
+const std::vector<LedStateRow>& led_state_rows() {
+    static const std::vector<LedStateRow> kRows = [] {
+        std::vector<LedStateRow> rows;
+        for (const auto& r : kStateRows) {
+            rows.push_back({r.key, r.display_name});
+        }
+        return rows;
+    }();
+    return kRows;
+}
+
+std::vector<std::string> led_action_types() {
+    std::vector<std::string> types = {"off", "brightness"};
+    auto& ctrl = helix::led::LedController::instance();
+    bool has_color = false;
+    bool has_wled = false;
+    for (const auto& strip_id : helix::led::LedAutoState::instance().targets()) {
+        const auto* s = helix::led::find_strip(ctrl.native().strips(), strip_id);
+        if (s != nullptr && s->supports_color) {
+            has_color = true;
+        }
+        if (ctrl.backend_for_strip(strip_id) == helix::led::LedBackendType::WLED) {
+            has_wled = true;
+        }
+    }
+    if (has_color)
+        types.push_back("color");
+    if (ctrl.effects().is_available())
+        types.push_back("effect");
+    if (has_wled)
+        types.push_back("wled_preset");
+    if (ctrl.macro().is_available())
+        types.push_back("macro");
+    return types;
+}
+
+const char* led_action_label(const std::string& type) {
+    if (type == "off")
+        return "Off";
+    if (type == "brightness")
+        return "Brightness";
+    if (type == "color")
+        return "Color";
+    if (type == "effect")
+        return "Effect";
+    if (type == "wled_preset")
+        return "WLED Preset";
+    if (type == "macro")
+        return "Macro";
+    return "";
+}
+
+std::vector<std::pair<std::string, std::string>> led_auto_macro_choices() {
+    std::vector<std::pair<std::string, std::string>> out;
+    for (const auto& m : helix::led::LedController::instance().macro().macros()) {
+        // on_macro or toggle_macro is the gcode identifier
+        out.emplace_back(m.display_name, m.on_macro.empty() ? m.toggle_macro : m.on_macro);
+    }
+    return out;
+}
+
+const char* check_macro_device(helix::led::LedMacroInfo& device) {
+    std::string& name = device.display_name;
+    const auto start = name.find_first_not_of(" \t\n\r");
+    const auto end = name.find_last_not_of(" \t\n\r");
+    name = (start == std::string::npos) ? "" : name.substr(start, end - start + 1);
+    if (name.empty()) {
+        return "Device name is required";
+    }
+    if (device.type == helix::led::MacroLedType::ON_OFF && device.on_macro == device.off_macro &&
+        !device.on_macro.empty()) {
+        return "On and Off macros must be different";
+    }
+    return nullptr;
+}
+
+void apply_led_on_at_start(bool on) {
+    helix::led::LedController::instance().set_led_on_at_start(on);
+    helix::led::LedController::instance().save_config();
+}
+
+void apply_startup_brightness(int percent) {
+    helix::led::LedController::instance().set_startup_brightness(percent);
+    helix::led::LedController::instance().save_config();
+}
+
+void apply_led_auto_enabled(bool on) {
+    helix::led::LedAutoState::instance().set_enabled(on);
+    helix::led::LedAutoState::instance().save_config();
+}
+
+void apply_led_auto_strips(const std::vector<std::string>& ids) {
+    auto& as = helix::led::LedAutoState::instance();
+    as.set_strips(ids);
+    as.save_config();
+    as.evaluate();
+}
+
+void apply_led_auto_mapping(const std::string& state_key,
+                            const helix::led::LedStateAction& action) {
+    auto& as = helix::led::LedAutoState::instance();
+    as.set_mapping(state_key, action);
+    as.save_config();
+    as.evaluate();
+}
+
+void apply_macro_devices(const std::vector<helix::led::LedMacroInfo>& devices) {
+    auto& ctrl = helix::led::LedController::instance();
+    ctrl.set_configured_macros(devices);
+
+    // A device no longer listed drops out of Automatic LED Control's targets.
+    auto& auto_state = helix::led::LedAutoState::instance();
+    auto strips = auto_state.strips();
+    const auto gone = std::remove_if(strips.begin(), strips.end(), [&devices](const auto& id) {
+        return id.rfind("macro:", 0) == 0 &&
+               std::none_of(devices.begin(), devices.end(),
+                            [&id](const auto& d) { return id == "macro:" + d.display_name; });
+    });
+    if (gone != strips.end()) {
+        strips.erase(gone, strips.end());
+        auto_state.set_strips(strips);
+        auto_state.save_config();
+    }
+
+    ctrl.save_config();
+    ctrl.rebuild_macro_backend();
+}
+
+void LedSettingsOverlay::refresh() {
+    // An open macro form keeps its draft: a change made elsewhere shows once it closes.
+    if (!overlay_root_ || editing_macro_index_ >= 0) {
+        return;
+    }
+    populate_led_chips();
+    init_led_on_at_start_toggle();
+    init_auto_state_toggle();
+    populate_auto_state_rows();
+    populate_macro_devices();
+}
+
 LedSettingsOverlay::~LedSettingsOverlay() {
     discard_unsaved_macro_entry();
 }
@@ -172,14 +312,12 @@ void LedSettingsOverlay::register_callbacks() {
         {"led_auto_macro_cb",
          [](lv_event_t* e) {
              auto row = helix::ui::event_user_int(e);
-             const auto& ms = helix::led::LedController::instance().macro().macros();
+             const auto ms = led_auto_macro_choices();
              const int sel = helix::ui::event_selected(e);
              if (row && *row >= 0 && *row < static_cast<int>(kStateRowCount) && sel >= 0 &&
                  sel < static_cast<int>(ms.size())) {
-                 // on_macro or toggle_macro is the gcode identifier
-                 get_led_settings_overlay().handle_macro_selected(
-                     kStateRows[*row].key,
-                     ms[sel].on_macro.empty() ? ms[sel].toggle_macro : ms[sel].on_macro);
+                 get_led_settings_overlay().handle_macro_selected(kStateRows[*row].key,
+                                                                  ms[sel].second);
              }
          }},
         {"led_macro_edit_cb",
@@ -502,23 +640,7 @@ void LedSettingsOverlay::handle_delete_macro_device(int index) {
     spdlog::info("[{}] Deleting macro device {}: '{}'", get_name(), index, deleted_name);
 
     updated.erase(updated.begin() + index);
-    ctrl.set_configured_macros(updated);
-
-    // Drop the deleted macro from Automatic LED Control's targets.
-    std::string macro_strip_id = "macro:" + deleted_name;
-    auto& auto_state = helix::led::LedAutoState::instance();
-    auto strips = auto_state.strips();
-    auto it = std::find(strips.begin(), strips.end(), macro_strip_id);
-    if (it != strips.end()) {
-        strips.erase(it);
-        auto_state.set_strips(strips);
-        auto_state.save_config();
-    }
-
-    ctrl.save_config();
-
-    // Rebuild macro backend with remaining macros
-    ctrl.rebuild_macro_backend();
+    apply_macro_devices(updated);
 
     // Reset editing state
     editing_macro_index_ = -1;
@@ -567,35 +689,15 @@ void LedSettingsOverlay::handle_save_macro_device(int index) {
     }
     }
 
-    // --- Validation ---
-    // Trim and check for empty name
-    std::string display_name = updated[index].display_name;
-    auto start = display_name.find_first_not_of(" \t\n\r");
-    auto end = display_name.find_last_not_of(" \t\n\r");
-    display_name = (start == std::string::npos) ? "" : display_name.substr(start, end - start + 1);
-    updated[index].display_name = display_name;
-
-    if (display_name.empty()) {
-        ToastManager::instance().show(ToastSeverity::ERROR, lv_tr("Device name is required"));
-        return;
-    }
-
-    // Check for duplicate on/off macros
-    if (updated[index].type == helix::led::MacroLedType::ON_OFF &&
-        updated[index].on_macro == updated[index].off_macro && !updated[index].on_macro.empty()) {
-        ToastManager::instance().show(ToastSeverity::ERROR,
-                                      lv_tr("On and Off macros must be different"));
+    if (const char* refusal = check_macro_device(updated[index])) {
+        ToastManager::instance().show(ToastSeverity::ERROR, lv_tr(refusal));
         return;
     }
 
     spdlog::info("[{}] Saved macro device {}: '{}' type={}", get_name(), index,
                  updated[index].display_name, static_cast<int>(updated[index].type));
 
-    ctrl.set_configured_macros(updated);
-    ctrl.save_config();
-
-    // Rebuild macro backend
-    ctrl.rebuild_macro_backend();
+    apply_macro_devices(updated);
 
     // Exit edit mode
     editing_macro_index_ = -1;
@@ -678,10 +780,8 @@ void LedSettingsOverlay::sync_led_chip_selection() {
 void LedSettingsOverlay::handle_led_chip_clicked(const std::string& led_name) {
     auto& as = helix::led::LedAutoState::instance();
     // The saved list, not targets(): a strip not discovered yet stays selected.
-    as.set_strips(
+    apply_led_auto_strips(
         helix::led::toggle_target(as.strips().empty() ? as.targets() : as.strips(), led_name));
-    as.save_config();
-    as.evaluate();
 
     sync_led_chip_selection();
     populate_auto_state_rows();
@@ -691,8 +791,7 @@ void LedSettingsOverlay::handle_led_chip_clicked(const std::string& led_name) {
 
 void LedSettingsOverlay::handle_led_on_at_start_changed(bool enabled) {
     spdlog::info("[{}] LED on at start toggled: {}", get_name(), enabled ? "ON" : "OFF");
-    helix::led::LedController::instance().set_led_on_at_start(enabled);
-    helix::led::LedController::instance().save_config();
+    apply_led_on_at_start(enabled);
 
     // Drive visibility of the startup brightness slider
     lv_subject_set_int(&led_on_at_start_subject_, enabled ? 1 : 0);
@@ -700,8 +799,7 @@ void LedSettingsOverlay::handle_led_on_at_start_changed(bool enabled) {
 
 void LedSettingsOverlay::handle_startup_brightness_commit(int value) {
     spdlog::info("[{}] Startup brightness committed: {}%", get_name(), value);
-    helix::led::LedController::instance().set_startup_brightness(value);
-    helix::led::LedController::instance().save_config();
+    apply_startup_brightness(value);
 }
 
 void LedSettingsOverlay::handle_startup_brightness_changed(int value) {
@@ -715,8 +813,7 @@ void LedSettingsOverlay::handle_startup_brightness_changed(int value) {
 
 void LedSettingsOverlay::handle_auto_state_changed(bool enabled) {
     spdlog::info("[{}] Auto state toggled: {}", get_name(), enabled ? "ON" : "OFF");
-    helix::led::LedAutoState::instance().set_enabled(enabled);
-    helix::led::LedAutoState::instance().save_config();
+    apply_led_auto_enabled(enabled);
 
     // Update visibility subject so the rows container shows/hides
     lv_subject_set_int(&auto_state_enabled_subject_, enabled ? 1 : 0);
@@ -793,49 +890,13 @@ void LedSettingsOverlay::populate_auto_state_rows() {
     publish_auto_color_presets();
 
     // Capability-filtered action types, shared by every row's dropdown
-    action_type_options_.clear();
-    action_type_options_.push_back("off");
-    action_type_options_.push_back("brightness");
-
     auto& ctrl = helix::led::LedController::instance();
-    const auto targets = auto_state.targets();
-    bool has_color = false;
-    bool has_wled = false;
-    for (const auto& strip_id : targets) {
-        const auto* s = helix::led::find_strip(ctrl.native().strips(), strip_id);
-        if (s != nullptr && s->supports_color) {
-            has_color = true;
-        }
-        if (ctrl.backend_for_strip(strip_id) == helix::led::LedBackendType::WLED) {
-            has_wled = true;
-        }
-    }
-    if (has_color)
-        action_type_options_.push_back("color");
-    if (ctrl.effects().is_available())
-        action_type_options_.push_back("effect");
-    if (has_wled)
-        action_type_options_.push_back("wled_preset");
-    if (ctrl.macro().is_available())
-        action_type_options_.push_back("macro");
-
+    action_type_options_ = led_action_types();
     std::string options_str;
     for (size_t i = 0; i < action_type_options_.size(); i++) {
         if (i > 0)
             options_str += "\n";
-        const auto& opt = action_type_options_[i];
-        if (opt == "off")
-            options_str += lv_tr("Off");
-        else if (opt == "brightness")
-            options_str += lv_tr("Brightness");
-        else if (opt == "color")
-            options_str += lv_tr("Color");
-        else if (opt == "effect")
-            options_str += lv_tr("Effect");
-        else if (opt == "wled_preset")
-            options_str += lv_tr("WLED Preset");
-        else if (opt == "macro")
-            options_str += lv_tr("Macro");
+        options_str += lv_tr(led_action_label(action_type_options_[i]));
     }
     lv_subject_set_string(&auto_action_options_, options_str.c_str());
 
@@ -850,11 +911,11 @@ void LedSettingsOverlay::populate_auto_state_rows() {
     lv_subject_set_int(&auto_effect_count_, static_cast<int>(effects.size()));
 
     std::string macro_opts;
-    const auto& macros = ctrl.macro().macros();
+    const auto macros = led_auto_macro_choices();
     for (size_t i = 0; i < macros.size(); i++) {
         if (i > 0)
             macro_opts += "\n";
-        macro_opts += macros[i].display_name;
+        macro_opts += macros[i].first;
     }
     lv_subject_set_string(&auto_macro_options_, macro_opts.c_str());
     lv_subject_set_int(&auto_macro_count_, static_cast<int>(macros.size()));
@@ -942,8 +1003,7 @@ void LedSettingsOverlay::handle_action_type_changed(const std::string& state_key
         }
     }
 
-    helix::led::LedAutoState::instance().set_mapping(state_key, action);
-    save_and_evaluate(state_key);
+    apply_led_auto_mapping(state_key, action);
 
     if (const auto row = state_row_index(state_key)) {
         publish_auto_state_row(*row, action);
@@ -958,8 +1018,7 @@ void LedSettingsOverlay::handle_brightness_changed(const std::string& state_key,
         action = *existing;
     }
     action.brightness = value;
-    auto_state.set_mapping(state_key, action);
-    save_and_evaluate(state_key);
+    apply_led_auto_mapping(state_key, action);
 }
 
 void LedSettingsOverlay::handle_color_selected(const std::string& state_key, uint32_t color) {
@@ -973,8 +1032,7 @@ void LedSettingsOverlay::handle_color_selected(const std::string& state_key, uin
     }
     action.action_type = "color";
     action.color = color;
-    auto_state.set_mapping(state_key, action);
-    save_and_evaluate(state_key);
+    apply_led_auto_mapping(state_key, action);
 
     const auto row = state_row_index(state_key);
     if (row && *row < auto_color_selected_pool_.size()) {
@@ -990,8 +1048,7 @@ void LedSettingsOverlay::handle_effect_selected(const std::string& state_key,
     helix::led::LedStateAction action;
     action.action_type = "effect";
     action.effect_name = name;
-    auto_state.set_mapping(state_key, action);
-    save_and_evaluate(state_key);
+    apply_led_auto_mapping(state_key, action);
 }
 
 void LedSettingsOverlay::handle_wled_preset_selected(const std::string& state_key, int preset_id) {
@@ -1001,8 +1058,7 @@ void LedSettingsOverlay::handle_wled_preset_selected(const std::string& state_ke
     helix::led::LedStateAction action;
     action.action_type = "wled_preset";
     action.wled_preset = preset_id;
-    auto_state.set_mapping(state_key, action);
-    save_and_evaluate(state_key);
+    apply_led_auto_mapping(state_key, action);
     if (const auto row = state_row_index(state_key)) {
         auto_wled_label_pool_.set_string(*row, fmt::format(lv_tr("Preset ID: {}"), preset_id));
     }
@@ -1016,14 +1072,7 @@ void LedSettingsOverlay::handle_macro_selected(const std::string& state_key,
     helix::led::LedStateAction action;
     action.action_type = "macro";
     action.macro_gcode = gcode;
-    auto_state.set_mapping(state_key, action);
-    save_and_evaluate(state_key);
-}
-
-void LedSettingsOverlay::save_and_evaluate(const std::string& state_key) {
-    (void)state_key; // Used for logging context only
-    helix::led::LedAutoState::instance().save_config();
-    helix::led::LedAutoState::instance().evaluate();
+    apply_led_auto_mapping(state_key, action);
 }
 
 } // namespace helix::settings
