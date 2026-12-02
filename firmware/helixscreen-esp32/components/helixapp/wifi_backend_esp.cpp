@@ -211,6 +211,21 @@ void wifi_backend_esp_clear_stored_credentials() {
     spdlog::info("[WifiBackend] esp32: cleared stored WiFi credentials (provisioning rollback)");
 }
 
+bool wifi_backend_esp_station_config(wifi_config_t& config, const std::string& ssid,
+                                     const std::string& psk) {
+    static_assert(sizeof(config.sta.ssid) == helix::esp::kWifiSsidField &&
+                  sizeof(config.sta.password) == helix::esp::kWifiPasswordField);
+    const bool fits =
+        helix::esp::copy_wifi_field(config.sta.ssid, sizeof(config.sta.ssid), ssid) &&
+        helix::esp::copy_wifi_field(config.sta.password, sizeof(config.sta.password), psk);
+    config.sta.threshold.authmode = psk.empty() ? WIFI_AUTH_OPEN : WIFI_AUTH_WPA2_PSK;
+    // The driver's default fast scan joins the first AP answering for the SSID. On a multi-AP
+    // network that is often a distant one, where lost packets stall the connection.
+    config.sta.scan_method = WIFI_ALL_CHANNEL_SCAN;
+    config.sta.sort_method = WIFI_CONNECT_AP_BY_SIGNAL;
+    return fits;
+}
+
 bool wifi_backend_esp_read_stored_credentials(std::string& ssid, std::string& psk) {
     nvs_handle_t h;
     if (nvs_open(kNvsNamespace, NVS_READONLY, &h) != ESP_OK) {
@@ -621,22 +636,10 @@ class WifiBackendEsp : public WifiBackend {
     void apply_wifi_config_locked() {
         std::lock_guard<std::mutex> lock(cfg_mutex_);
         wifi_config_t wifi_config = {};
-        static_assert(sizeof(wifi_config.sta.ssid) == helix::esp::kWifiSsidField &&
-                      sizeof(wifi_config.sta.password) == helix::esp::kWifiPasswordField);
-        if (!helix::esp::copy_wifi_field(wifi_config.sta.ssid, sizeof(wifi_config.sta.ssid),
-                                         current_ssid_) ||
-            !helix::esp::copy_wifi_field(wifi_config.sta.password, sizeof(wifi_config.sta.password),
-                                         current_psk_)) {
+        if (!helix::wifi_backend_esp_station_config(wifi_config, current_ssid_, current_psk_)) {
             spdlog::warn("[WifiBackend] esp32: the stored SSID or password is longer than the "
                          "driver takes");
         }
-        wifi_config.sta.threshold.authmode =
-            current_psk_.empty() ? WIFI_AUTH_OPEN : WIFI_AUTH_WPA2_PSK;
-        // The driver's default fast scan joins the first AP answering for the
-        // SSID. On a multi-AP network that is often a distant one, where lost
-        // packets stall Moonraker until its 25s pong timeout drops us.
-        wifi_config.sta.scan_method = WIFI_ALL_CHANNEL_SCAN;
-        wifi_config.sta.sort_method = WIFI_CONNECT_AP_BY_SIGNAL;
         if (pinned_bssid_) {
             wifi_config.sta.bssid_set = true;
             std::memcpy(wifi_config.sta.bssid, pinned_bssid_->data(), pinned_bssid_->size());

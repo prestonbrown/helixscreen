@@ -50,6 +50,9 @@ constexpr size_t kChunkBytes = 4096;
 constexpr auto kSmallFetchWait = std::chrono::seconds(90);
 
 std::atomic<bool> s_available{false};
+// Whether a print holds the printer, as the UI thread last read it; the install checks it again
+// just before it switches the boot slot.
+std::atomic<bool> s_job_holds_machine{false};
 std::atomic<int> s_requested{-1};
 std::atomic<bool> s_running{false};
 // Written by the worker once it starts writing the slot; read by the UI thread's poll.
@@ -151,6 +154,10 @@ class EspOtaSlot final : public SlotWriter {
     }
 
     bool activate(std::string& error) override {
+        if (s_job_holds_machine.load()) {
+            error = "a print started during the download";
+            return false;
+        }
         const esp_err_t err = esp_ota_set_boot_partition(partition_);
         if (err != ESP_OK) {
             error = std::string("esp_ota_set_boot_partition: ") + esp_err_to_name(err);
@@ -329,6 +336,9 @@ extern "C" void ota_update_poll(void) {
     } else if (s_notice) {
         hide_install_notice();
     }
+    if (s_available.load())
+        s_job_holds_machine.store(
+            job_holds_machine(get_printer_state().print_state().get_print_lifecycle()));
     const int index = s_requested.exchange(-1);
     if (index < 0)
         return;
@@ -336,7 +346,7 @@ extern "C" void ota_update_poll(void) {
         spdlog::warn("[OTA] refused: the app is not running (asset recovery)");
         return;
     }
-    if (job_holds_machine(get_printer_state().print_state().get_print_lifecycle())) {
+    if (s_job_holds_machine.load()) {
         spdlog::warn("[OTA] refused: the printer is in a job");
         return;
     }

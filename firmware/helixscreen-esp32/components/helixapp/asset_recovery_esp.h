@@ -7,8 +7,8 @@
 // recovery screen instead of the shell: plain LVGL with the built-in font, since nothing on the
 // asset partition can be trusted. On a release build the screen joins the saved WiFi network,
 // fetches this version's asset image from the release mirror, checks it against the built-in
-// hash while it streams into the partition, and restarts. A dev build's assets are published
-// nowhere, so it only asks for a USB reflash (helix::ota::next_recovery_step).
+// hash while it streams into the partition, and continues the boot without a restart. A dev build's
+// assets are published nowhere, so it only asks for a USB reflash (helix::ota::next_recovery_step).
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -23,6 +23,11 @@ bool asset_storage_matches(const char* sha256, uint32_t size);
 
 /// The asset image the recovery screen fetches. Call before asset_recovery_ui().
 void asset_recovery_set_image(const char* sha256, uint32_t size);
+
+/// What runs on the UI thread once the fetched assets are written and verified: it mounts
+/// them and boots the app in this same run, then asset_recovery_tick() forwards to
+/// app_boot_tick(). Call before asset_recovery_ui().
+void asset_recovery_set_continue(void (*continue_boot)(void));
 
 /// lvgl_glue_start() hooks for the recovery screen. UI thread only.
 void asset_recovery_ui(void);

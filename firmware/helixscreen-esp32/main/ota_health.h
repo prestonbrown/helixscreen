@@ -10,8 +10,10 @@ void ota_health_set_assets_ready(bool ready);
 // Call once after the UI is up. On a normal boot: logs slot + version.
 // On the first boot after an OTA (PENDING_VERIFY): marks the image valid so the bootloader
 // won't roll back, provided its assets are mounted. An image booted into the asset recovery
-// screen stays pending: the recovery restarts into it with the assets fetched, or rolls it
-// back after its bounded tries (asset_recovery_esp.h).
+// screen stays pending until the recovery has fetched its assets and booted the app in the same
+// run, which calls this again; or the recovery rolls it back after its bounded tries
+// (asset_recovery_esp.h). No restart comes between: the bootloader marks a still-pending image
+// aborted on the next boot.
 void ota_health_confirm(void);
 
 // The assets hash right but do not mount. A pending image rolls back at once; a confirmed one

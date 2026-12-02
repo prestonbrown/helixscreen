@@ -2,6 +2,7 @@
 
 #include "asset_recovery_esp.h"
 
+#include "app_boot.h"
 #include "esp_event.h"
 #include "esp_heap_caps.h"
 #include "esp_http_image_source.h"
@@ -12,12 +13,14 @@
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "esp_wifi.h"
+#include "esp_wifi_default.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
 #include "freertos/task.h"
 #include "internal_stack_thread.h"
 #include "lvgl.h"
 #include "mbedtls/sha256.h"
+#include "nvs.h"
 #include "nvs_flash.h"
 #include "sdkconfig.h"
 #include "system/ota_update.h"
@@ -51,7 +54,7 @@ enum class Phase : int {
     NoNetworkSaved,
     Downloading,
     Waiting,
-    Restarting,
+    Installed,     ///< verified and written; the UI thread continues the boot
     DevBuild,      ///< a dev build's assets are published nowhere
     BadAssetImage, ///< the published image keeps hashing wrong
 };
@@ -66,6 +69,36 @@ std::atomic<int> s_phase{static_cast<int>(Phase::Joining)};
 std::atomic<int> s_percent{0};
 std::atomic<int> s_retry_s{0};
 EventGroupHandle_t s_net_events = nullptr;
+esp_netif_t* s_netif = nullptr;
+void (*s_continue_boot)(void) = nullptr;
+
+// The recovery history survives a restart, so a power cycle does not reset the limits.
+constexpr const char* kNvsNamespace = "helix_assets";
+constexpr const char* kNvsHistoryKey = "history";
+
+RecoveryHistory load_history() {
+    nvs_handle_t h;
+    if (nvs_open(kNvsNamespace, NVS_READONLY, &h) != ESP_OK)
+        return {};
+    char record[160] = {};
+    size_t len = sizeof(record);
+    const bool read = nvs_get_str(h, kNvsHistoryKey, record, &len) == ESP_OK;
+    nvs_close(h);
+    return read ? decode_recovery_history(record, s_sha256) : RecoveryHistory{};
+}
+
+// Empty @p record erases the key.
+void store_history(const std::string& record) {
+    nvs_handle_t h;
+    if (nvs_open(kNvsNamespace, NVS_READWRITE, &h) != ESP_OK)
+        return;
+    if (record.empty())
+        nvs_erase_key(h, kNvsHistoryKey);
+    else
+        nvs_set_str(h, kNvsHistoryKey, record.c_str());
+    nvs_commit(h);
+    nvs_close(h);
+}
 
 class EspPartitionIo final : public PartitionIo {
   public:
@@ -109,27 +142,40 @@ void on_net_event(void*, esp_event_base_t base, int32_t id, void*) {
 // A bare station on the saved network. The app's WiFi backend is not used here: it needs the
 // app core that the missing assets keep from starting.
 bool join_saved_network() {
-    if (nvs_flash_init() != ESP_OK)
-        return false;
     std::string ssid, psk;
     if (!helix::wifi_backend_esp_read_stored_credentials(ssid, psk))
         return false;
     s_net_events = xEventGroupCreate();
     esp_netif_init();
     esp_event_loop_create_default();
-    esp_netif_create_default_wifi_sta();
+    s_netif = esp_netif_create_default_wifi_sta();
     wifi_init_config_t init = WIFI_INIT_CONFIG_DEFAULT();
-    if (esp_wifi_init(&init) != ESP_OK)
+    if (!s_net_events || !s_netif || esp_wifi_init(&init) != ESP_OK)
         return false;
     esp_event_handler_register(WIFI_EVENT, WIFI_EVENT_STA_DISCONNECTED, &on_net_event, nullptr);
     esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, &on_net_event, nullptr);
     wifi_config_t config = {};
-    std::strncpy(reinterpret_cast<char*>(config.sta.ssid), ssid.c_str(), sizeof(config.sta.ssid));
-    std::strncpy(reinterpret_cast<char*>(config.sta.password), psk.c_str(),
-                 sizeof(config.sta.password));
+    helix::wifi_backend_esp_station_config(config, ssid, psk);
     esp_wifi_set_mode(WIFI_MODE_STA);
     esp_wifi_set_config(WIFI_IF_STA, &config);
     return esp_wifi_start() == ESP_OK && esp_wifi_connect() == ESP_OK;
+}
+
+// Hands the radio back before the app boots: its WiFi backend brings the station up itself.
+void leave_network() {
+    esp_event_handler_unregister(WIFI_EVENT, WIFI_EVENT_STA_DISCONNECTED, &on_net_event);
+    esp_event_handler_unregister(IP_EVENT, IP_EVENT_STA_GOT_IP, &on_net_event);
+    esp_wifi_disconnect();
+    esp_wifi_stop();
+    esp_wifi_deinit();
+    if (s_netif) {
+        esp_netif_destroy_default_wifi(s_netif);
+        s_netif = nullptr;
+    }
+    if (s_net_events) {
+        vEventGroupDelete(s_net_events);
+        s_net_events = nullptr;
+    }
 }
 
 bool running_image_pending_verify() {
@@ -139,7 +185,8 @@ bool running_image_pending_verify() {
 }
 
 // One fetch of the asset image into the partition: Activated when it is there and verified.
-ApplyResult fetch_assets(const esp_partition_t* partition, std::uint8_t* buf) {
+// @p began says whether the partition was erased.
+ApplyResult fetch_assets(const esp_partition_t* partition, std::uint8_t* buf, bool& began) {
     const std::string version = HELIX_VERSION;
     Release release;
     release.tag = "v" + version;
@@ -156,8 +203,14 @@ ApplyResult fetch_assets(const esp_partition_t* partition, std::uint8_t* buf) {
     HeaderLastWriter writer(io, kSectorBytes);
     helix::esp::EspHttpSource source;
     std::string error;
+    // The partition holds the previous app's assets until the first bytes of a response that
+    // declared the right length arrive; a drop after that still costs them, and the previous
+    // app fetches its own again after a rollback.
+    ApplyOptions options;
+    options.require_declared_length = true;
+    options.began = &began;
     const ApplyResult result =
-        apply_image(image, url, source, writer, buf, kChunkBytes, progress, nullptr, error);
+        apply_image(image, url, source, writer, buf, kChunkBytes, progress, options, error);
     if (result != ApplyResult::Activated)
         spdlog::error("[Assets] {}: {}: {}", url, describe(result), error);
     return result;
@@ -173,50 +226,74 @@ ApplyResult fetch_assets(const esp_partition_t* partition, std::uint8_t* buf) {
         vTaskDelay(portMAX_DELAY);
 }
 
+void log_stack() {
+    spdlog::info("[Assets] recovery thread stack high-water mark: {} of {} bytes free",
+                 uxTaskGetStackHighWaterMark(nullptr), kWorkerStackBytes);
+}
+
 void* recovery_main(void*) {
     const bool pending = running_image_pending_verify();
-    RecoveryHistory history;
+    // NVS holds the saved network and the recovery history; the app has not started it.
+    const bool nvs_ok = nvs_flash_init() == ESP_OK;
+    RecoveryHistory history = nvs_ok ? load_history() : RecoveryHistory{};
     RecoveryStep step = next_recovery_step(kReleaseBuild, pending, history);
     if (step.action == RecoveryAction::RollBack)
         roll_back(history);
     if (step.action == RecoveryAction::ReflashOverUsb) {
-        spdlog::error("[Assets] the asset partition does not hold this dev build's assets; "
-                      "nothing is fetched or erased");
-        s_phase.store(static_cast<int>(Phase::DevBuild));
+        spdlog::error("[Assets] the asset partition does not hold this build's assets and they "
+                      "cannot be fetched (failures {}, wrong hashes {}, erases {}); nothing is "
+                      "fetched or erased",
+                      history.failures, history.hash_failures, history.erases);
+        s_phase.store(static_cast<int>(kReleaseBuild ? Phase::BadAssetImage : Phase::DevBuild));
+        log_stack();
         return nullptr;
     }
+    vTaskDelay(pdMS_TO_TICKS(step.retry_after_ms));
 
     const esp_partition_t* partition = storage_partition();
     auto* buf = static_cast<std::uint8_t*>(
         heap_caps_malloc(kChunkBytes, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
     if (!partition || !buf)
         spdlog::error("[Assets] no storage partition or no chunk buffer");
-    const bool joined = partition && buf && join_saved_network();
+    const bool joined = nvs_ok && partition && buf && join_saved_network();
     if (!joined && partition && buf)
         s_phase.store(static_cast<int>(Phase::NoNetworkSaved));
 
     for (;;) {
         ApplyResult result = ApplyResult::OpenFailed;
+        bool began = false;
         if (joined && (xEventGroupWaitBits(s_net_events, kGotIpBit, pdFALSE, pdTRUE,
                                            pdMS_TO_TICKS(kWifiJoinWaitMs)) &
                        kGotIpBit)) {
-            result = fetch_assets(partition, buf);
+            result = fetch_assets(partition, buf, began);
             if (result == ApplyResult::Activated) {
-                s_phase.store(static_cast<int>(Phase::Restarting));
-                spdlog::info("[Assets] asset image verified; restarting");
-                vTaskDelay(pdMS_TO_TICKS(500));
-                esp_restart();
+                spdlog::info("[Assets] asset image verified; continuing the boot");
+                store_history({});
+                leave_network();
+                heap_caps_free(buf);
+                log_stack();
+                // The UI thread mounts the assets and boots the app. A restart instead would
+                // hand a still-pending image to the bootloader, which marks it aborted and
+                // boots the previous slot.
+                s_phase.store(static_cast<int>(Phase::Installed));
+                return nullptr;
             }
         }
-        note_recovery_failure(history, result);
+        note_recovery_failure(history, result, began);
+        // Written when it changes a limit: an erase, or any failure of a pending image.
+        if (nvs_ok && (began || pending))
+            store_history(encode_recovery_history(history, s_sha256));
         step = next_recovery_step(kReleaseBuild, pending, history);
         if (step.action == RecoveryAction::RollBack)
             roll_back(history);
         if (step.action == RecoveryAction::ReflashOverUsb) {
-            spdlog::error("[Assets] the published asset image hashed wrong {} times; stopping",
-                          history.hash_failures);
+            spdlog::error("[Assets] stopping after {} wrong hashes and {} erases",
+                          history.hash_failures, history.erases);
             s_phase.store(static_cast<int>(Phase::BadAssetImage));
+            if (joined)
+                leave_network();
             heap_caps_free(buf);
+            log_stack();
             return nullptr;
         }
         if (joined) {
@@ -227,6 +304,8 @@ void* recovery_main(void*) {
     }
 }
 
+lv_obj_t* s_root = nullptr;
+bool s_continued = false;
 lv_obj_t* s_label = nullptr;
 int s_shown_phase = -1;
 int s_shown_percent = -1;
@@ -274,11 +353,19 @@ extern "C" void asset_recovery_set_image(const char* sha256, uint32_t size) {
     s_size = size;
 }
 
+extern "C" void asset_recovery_set_continue(void (*continue_boot)(void)) {
+    s_continue_boot = continue_boot;
+}
+
 extern "C" void asset_recovery_ui(void) {
-    lv_obj_t* screen = lv_screen_active();
-    lv_obj_set_style_bg_color(screen, lv_color_black(), 0);
-    lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
-    s_label = lv_label_create(screen);
+    // Its own full-screen object rather than styles on the screen, so the app's shell finds the
+    // screen as it would at power-on once this is deleted.
+    s_root = lv_obj_create(lv_screen_active());
+    lv_obj_remove_style_all(s_root);
+    lv_obj_set_size(s_root, LV_PCT(100), LV_PCT(100));
+    lv_obj_set_style_bg_color(s_root, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(s_root, LV_OPA_COVER, 0);
+    s_label = lv_label_create(s_root);
     lv_obj_set_width(s_label, LV_PCT(90));
     lv_obj_set_style_text_color(s_label, lv_color_white(), 0);
     lv_obj_set_style_text_font(s_label, &lv_font_montserrat_14, 0);
@@ -293,7 +380,19 @@ extern "C" void asset_recovery_ui(void) {
 }
 
 extern "C" void asset_recovery_tick(void) {
+    if (s_continued) {
+        app_boot_tick();
+        return;
+    }
     const int phase = s_phase.load();
+    if (phase == static_cast<int>(Phase::Installed) && s_continue_boot) {
+        s_continued = true;
+        lv_obj_delete(s_root);
+        s_root = nullptr;
+        s_label = nullptr;
+        s_continue_boot();
+        return;
+    }
     const int percent = s_percent.load();
     if (phase == s_shown_phase && percent == s_shown_percent)
         return;
@@ -321,8 +420,8 @@ extern "C" void asset_recovery_tick(void) {
                       "Could not download the display files for v%s.\nTrying again in %d s.",
                       HELIX_VERSION, s_retry_s.load());
         break;
-    case Phase::Restarting:
-        std::snprintf(text, sizeof(text), "Display files installed. Restarting...");
+    case Phase::Installed:
+        std::snprintf(text, sizeof(text), "Display files installed. Starting...");
         break;
     case Phase::DevBuild:
         std::snprintf(text, sizeof(text),

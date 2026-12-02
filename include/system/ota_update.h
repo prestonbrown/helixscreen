@@ -19,6 +19,11 @@
 ///
 /// Everything here is platform-free and exception-free. The board supplies the transport
 /// (ImageSource) and the slot (SlotWriter).
+///
+/// What the signature does not cover: freshness. Anyone on the path can keep serving an older
+/// manifest that still verifies, which freezes a board at its installed version (it never offers
+/// an older one without the user's confirmation, so this withholds updates rather than rolling
+/// back). Nothing in a manifest expires; a board that wants to notice would need a trusted clock.
 namespace helix::ota {
 
 /// The largest channel manifest and signature a check reads.
