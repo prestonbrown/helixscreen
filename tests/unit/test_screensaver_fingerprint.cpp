@@ -4,6 +4,7 @@
 #if HELIX_ENABLE_SCREENSAVER
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/aqua_sim_test_access.h"
 #include "../test_helpers/screensaver_clock_scopes.h"
 #include "../test_helpers/screensaver_sim_kit.h"
 #include "../test_helpers/screensaver_test_access.h"
@@ -202,9 +203,12 @@ uint64_t nixie_clock_run(uint32_t start_offset_s, bool printing) {
     return saver_run(ss, 1, 120, 20, kSteadyMs, &elapsed_ms);
 }
 
-uint64_t aqua_run(uint32_t seed, bool printing) {
+/// `every_column` picks the water's shading path; both draw the same pixels.
+uint64_t aqua_run(uint32_t seed, bool printing, bool every_column) {
     ClockSaverScope app;
     AquaScreensaver ss;
+    helix::ui::AquaSimTestAccess::set_shade_every_column(helix::ui::SimSaverTestAccess::sim(ss),
+                                                         every_column);
     uint32_t elapsed_ms = 0;
     ss.set_input_source([&elapsed_ms, printing] { return clock_input_at(elapsed_ms, printing); });
     return saver_run(ss, seed, 90, 15, kUnevenFrameMs, &elapsed_ms);
@@ -383,11 +387,13 @@ TEST_CASE_METHOD(LVGLTestFixture,
         CHECK(run != print);
     }
     SECTION("aqua") {
-        const uint64_t other = aqua_run(20, false);
-        const uint64_t run = aqua_run(19, false);
-        const uint64_t print = aqua_run(19, true);
-        check_replay("aqua", run, [] { return aqua_run(19, false); });
-        check_replay("aqua_print", print, [] { return aqua_run(19, true); });
+        const bool every = GENERATE(true, false);
+        CAPTURE(every);
+        const uint64_t other = aqua_run(20, false, every);
+        const uint64_t run = aqua_run(19, false, every);
+        const uint64_t print = aqua_run(19, true, every);
+        check_replay("aqua", run, [every] { return aqua_run(19, false, every); });
+        check_replay("aqua_print", print, [every] { return aqua_run(19, true, every); });
         CHECK(run != other);
         CHECK(run != print);
     }

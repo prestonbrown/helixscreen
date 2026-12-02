@@ -3,6 +3,7 @@
 #if HELIX_ENABLE_SCREENSAVER
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/aqua_sim_test_access.h"
 #include "../test_helpers/sample_checks.h"
 #include "../test_helpers/screensaver_sim_kit.h"
 #include "../test_helpers/screensaver_test_access.h"
@@ -22,17 +23,6 @@
 #include "../catch_amalgamated.hpp"
 
 namespace helix::ui {
-
-/// Moves an AquaSim's clocks, for runs far longer than a test can step through.
-class AquaSimTestAccess {
-  public:
-    static void skip_to(AquaSim& sim, double t_sim) {
-        sim.t_sim_ = t_sim;
-        sim.water_.t_ = t_sim;
-        sim.water_.next_impulse_ = t_sim + 0.6;
-        sim.water_.impulses_.clear();
-    }
-};
 
 /// Reads the text line an AquaScreensaver owns.
 class AquaScreensaverTestAccess {
@@ -640,7 +630,8 @@ TEST_CASE("the clock fits in the water at every drift and screen size",
 
 TEST_CASE("aqua draws the same frames on several lanes as on one", "[screensaver][aqua]") {
     const size_t lanes = GENERATE(size_t{2}, size_t{3});
-    CAPTURE(lanes);
+    const bool every_column = GENERATE(true, false);
+    CAPTURE(lanes, every_column);
     const ClockReading r = reading_at(9 * 3600);
     // 333 internal columns at scale 2: lanes of unequal width.
     TestFrame one_frame(666, 300, PixelFormat::XRGB8888);
@@ -649,6 +640,8 @@ TEST_CASE("aqua draws the same frames on several lanes as on one", "[screensaver
     std::minstd_rand many_rng(5);
     AquaSim one;
     AquaSim many;
+    AquaSimTestAccess::set_shade_every_column(one, every_column);
+    AquaSimTestAccess::set_shade_every_column(many, every_column);
     one.init(one_frame.target, one_rng, 0, r);
     many.set_lanes(lanes);
     many.init(many_frame.target, many_rng, 0, r);

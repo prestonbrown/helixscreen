@@ -539,13 +539,6 @@ AquaClockLayout layout_aqua_clock(int32_t w, int32_t h, int32_t dx, int32_t dy) 
 
 /// Shades one slice of water for the renderer: fresnel reflection of the softbox bands, a sun
 /// glint, and light through thin crests, from the height grid plus one octave of wrinkle.
-/// Whether the target vectorizes float loops: 32-bit ARM NEON flushes denormals, so clang keeps
-/// float math scalar there and skipping unwanted columns is the cheaper path.
-#if defined(__aarch64__) || defined(__x86_64__)
-constexpr bool kShadeEveryColumn = true;
-#else
-constexpr bool kShadeEveryColumn = false;
-#endif
 
 class AquaSim::Scene : public HeightfieldScene {
   public:
@@ -685,7 +678,7 @@ class AquaSim::Scene : public HeightfieldScene {
             sun_at[c] = s64 * s32 * s16 * s8;
             el_now[c] = std::clamp(ry, -1.0f, 1.0f);
         };
-        if (kShadeEveryColumn || wanted == nullptr) {
+        if (sim_.shade_every_column_ || wanted == nullptr) {
             for (int32_t c = x0; c < x1; c++) {
                 shade_column(c, heights[c]);
             }

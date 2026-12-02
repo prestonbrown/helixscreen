@@ -422,6 +422,16 @@ class AquaSim {
     std::vector<uint8_t> clock_save_; ///< still rung: scene pixels under the clock bounds
     DirtyRect clock_saved_box_;
     int32_t scale_ = 2;
+    /// Whether the target vectorizes float loops: 32-bit ARM NEON flushes denormals, so clang
+    /// keeps float math scalar there and skipping unwanted columns is the cheaper path. Both
+    /// paths draw the same pixels.
+#if defined(__aarch64__) || defined(__x86_64__)
+    static constexpr bool kShadeEveryColumn = true;
+#else
+    static constexpr bool kShadeEveryColumn = false;
+#endif
+    bool shade_every_column_ = kShadeEveryColumn;
+
     int32_t iw_ = 0; ///< internal frame
     int32_t ih_ = 0;
     float focal_ = 0.0f;
