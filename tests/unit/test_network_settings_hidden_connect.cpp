@@ -153,3 +153,27 @@ TEST_CASE_METHOD(HiddenConnectFixture, "Add Hidden Network in network settings o
     REQUIRE(modal != nullptr);
     CHECK(lv_obj_find_by_name(modal, "hidden_form_container") != nullptr);
 }
+
+// The modal is one shared instance, and for as long as it is shown it holds the
+// manager and the callback it was given. So the fixture closes it before its
+// members go, and a join still in flight ends with the manager: kept alive by
+// the modal instead, the join ends during whichever case runs two or three
+// seconds later and reports to a fixture that is gone.
+TEST_CASE("a hidden-network join still in flight ends with its fixture",
+          "[network_settings][hidden]") {
+    struct Fixture : HiddenConnectFixture {
+        using HiddenConnectFixture::connect;
+        using HiddenConnectFixture::open;
+        std::weak_ptr<helix::WiFiManager> manager() const {
+            return wm_;
+        }
+    };
+    std::weak_ptr<helix::WiFiManager> manager;
+    {
+        Fixture fixture;
+        // A network the mock stocks keeps its join in flight for the mock's connect delay.
+        Fixture::connect(fixture.open("Guest-Access"));
+        manager = fixture.manager();
+    }
+    CHECK(manager.expired());
+}
