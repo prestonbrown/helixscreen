@@ -2669,6 +2669,9 @@ class MoonrakerClientMock::Impl {
     bool is_mock_multiace() const;
     /// The `ace` object frame, the engine's get_status() shape.
     [[nodiscard]] nlohmann::json multiace_status_json() const;
+    /// The U1's print_task_config under multiACE: a head an ACE feeds records its
+    /// routed bay's filament, and a side-feeder head its own spool's.
+    [[nodiscard]] nlohmann::json multiace_print_task_config_json() const;
 
     // --- Reforge AFC over ff_toolchange (creator5_afc persona; public for the mock tests) ---
     bool is_mock_reforge_afc() const;

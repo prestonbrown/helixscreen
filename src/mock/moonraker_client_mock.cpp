@@ -2626,6 +2626,7 @@ void MoonrakerClientMock::Impl::dispatch_initial_state() {
     // the production backend's first parse sees what a booted rig reports.
     if (is_mock_multiace()) {
         initial_status["ace"] = multiace_status_json();
+        initial_status["print_task_config"] = multiace_print_task_config_json();
         initial_status["filament_feed left"] = u1_feed_side_json(0);
         initial_status["filament_feed right"] = u1_feed_side_json(2);
     }
