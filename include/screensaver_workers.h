@@ -25,10 +25,10 @@ class SaverWorkers {
     /**
      * @brief Starts `wanted` - 1 workers; lanes() is fewer when a thread could not start
      *
-     * With `cpus` (processor numbers, such as a big.LITTLE board's big cores) the workers and
-     * the constructing thread run on those cores only, until the destructor, which must run
-     * on the constructing thread, puts that thread's cores back. Where the cores cannot be
-     * set, everything runs wherever the scheduler puts it.
+     * With `cpus` (processor numbers, such as a big.LITTLE board's big cores) each worker
+     * keeps to those cores. The constructing thread, which runs lane 0, keeps its own: a
+     * thread it starts later would inherit a narrowed mask. Where the cores cannot be set,
+     * the workers run wherever the scheduler puts them.
      */
     explicit SaverWorkers(size_t wanted, const std::vector<int>& cpus = {});
     ~SaverWorkers();
@@ -54,8 +54,10 @@ class SaverWorkers {
     bool stopping_ = false;
     std::vector<std::thread> threads_;
     std::vector<int> cpus_;
-    /// The constructing thread's cores before they were set, to put back; empty when unset.
-    std::vector<unsigned char> caller_mask_;
+
+    friend class SaverWorkersTestAccess;
+    /// Lanes from this one on fail to start, as a thread start refused by the system does.
+    static inline size_t s_first_failing_lane = SIZE_MAX;
 };
 
 } // namespace helix::ui

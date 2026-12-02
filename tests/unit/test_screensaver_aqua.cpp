@@ -4,10 +4,11 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/aqua_sim_test_access.h"
-#include "../test_helpers/calling_thread_cpus.h"
 #include "../test_helpers/sample_checks.h"
+#include "../test_helpers/saver_workers_test_access.h"
 #include "../test_helpers/screensaver_sim_kit.h"
 #include "../test_helpers/screensaver_test_access.h"
+#include "../test_helpers/thread_probes.h"
 #include "screensaver_aqua.h"
 #include "screensaver_aqua_sim.h"
 #include "screensaver_fast_math.h"
@@ -660,11 +661,13 @@ TEST_CASE("aqua draws the same frames on several lanes as on one", "[screensaver
 }
 
 #if defined(__linux__)
-TEST_CASE("dropping aqua to one lane gives the caller its own cores back at once",
+TEST_CASE("aqua's lanes keep to the given cores, the caller keeps its own, and one lane ends "
+          "the lane threads",
           "[screensaver][aqua][saver_workers]") {
     const std::set<int> before = helix::test::calling_thread_cpus();
     REQUIRE_FALSE(before.empty());
     const int fast = *before.rbegin();
+    const int threads_before = helix::test::threads_named("helix-saver-");
     const ClockReading r = reading_at(9 * 3600);
     TestFrame frame(320, 192, PixelFormat::XRGB8888);
     std::minstd_rand rng(5);
@@ -673,13 +676,32 @@ TEST_CASE("dropping aqua to one lane gives the caller its own cores back at once
     sim.init(frame.target, rng, 0, r);
     std::vector<DirtyRect> dirty;
     sim.step(33, frame.target, rng, r, dirty);
-    CHECK(helix::test::calling_thread_cpus() == std::set<int>{fast});
-    sim.set_lanes(1);
     CHECK(helix::test::calling_thread_cpus() == before);
+    CHECK(helix::test::threads_named("helix-saver-") == threads_before + 1);
+    sim.set_lanes(1);
+    CHECK(helix::test::threads_named("helix-saver-") == threads_before);
     sim.step(33, frame.target, rng, r, dirty);
+    CHECK(helix::test::threads_named("helix-saver-") == threads_before);
     CHECK(helix::test::calling_thread_cpus() == before);
 }
 #endif
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "an aqua saver refused a lane thread draws on one and reports one thread",
+                 "[screensaver][aqua][saver_workers]") {
+    helix::test::SaverWorkersFailingThreads failing(1);
+    AquaScreensaver ss;
+    ScreensaverStopOnExit<AquaScreensaver> stop_on_exit{ss};
+    ss.set_threads(2);
+    REQUIRE(ss.threads() == 2);
+    ss.start();
+    REQUIRE(ss.is_active());
+    advance_saver(ss, 33);
+    CHECK(static_cast<const helix::ui::SaverBase&>(ss).max_threads() == 1);
+    CHECK(ss.threads() == 1);
+    advance_saver(ss, 33);
+    CHECK(ss.is_active());
+}
 
 TEST_CASE("an aqua run replays exactly from a seed, and another seed differs",
           "[screensaver][aqua]") {

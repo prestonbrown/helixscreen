@@ -44,9 +44,9 @@ class AquaScreensaver : public ClockSaver<AquaSim> {
     }
     /// The water's render splits into column lanes, one per thread.
     size_t max_threads() const override {
-        return kMaxRenderLanes;
+        return sim_.lane_capacity();
     }
-    /// On a big.LITTLE board the lanes keep to the big cores.
+    /// On a big.LITTLE board the lane threads keep to the big cores.
     void on_threads(size_t threads) override;
 
   private:

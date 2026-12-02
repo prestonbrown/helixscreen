@@ -14,6 +14,7 @@
 #include "screensaver_print_card.h"
 #include "screensaver_sim_contract.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -116,8 +117,10 @@ class SaverBase : public Screensaver, public ClockInputSink {
     /// Draws with `threads` threads (clamped to [1, max_threads()]) from the next frame on.
     /// The gate sets it from saver_cpu_plan; a saver's picture is the same for every count.
     void set_threads(size_t threads);
+    /// The threads the saver draws with: what set_threads() gave, as far as max_threads()
+    /// still allows, which drops when the system refuses a thread.
     size_t threads() const {
-        return threads_;
+        return std::min(threads_, std::max<size_t>(1, max_threads()));
     }
 
     /// Whether the print progress card is on screen now.

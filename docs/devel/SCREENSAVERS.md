@@ -229,12 +229,13 @@ samples `CLOCK_PROCESS_CPUTIME_ID` (every thread, LVGL's draw thread included) a
   core on a board of one design and the big cores of a big.LITTLE board
   (`PlatformCapabilities::fast_cpus`, the cores whose Arm part is not an in-order efficiency
   design); a board that mixes designs it cannot rank has none, and the manager and the saver
-  read them from one place, `PlatformCapabilities::cached`. On a big.LITTLE board the
-  saver's threads, the LVGL thread included, keep to the big cores while the saver's workers
-  exist (`SaverWorkers`), since the scheduler otherwise settles two half-loaded threads on the
-  little cores. A drop to one thread, as when a print starts mid-run, ends the workers at once
-  and gives the LVGL thread its own cores back. Everything else draws on the LVGL thread
-  alone with `saver_budget_share`, as a share of one core: 4 or more cores 100% (50% when every
+  read them from one place, `PlatformCapabilities::cached`. On a big.LITTLE board the saver's
+  worker threads (`SaverWorkers`) keep to the big cores, since the scheduler otherwise settles
+  two half-loaded threads on the little cores. The LVGL thread keeps its own cores, so a thread
+  it starts while the saver runs does not inherit a narrowed mask. A drop to one thread, as
+  when a print starts mid-run, ends the workers at once; a worker the system refuses to start
+  lowers `max_threads`, and the threads and budget with it. Everything else draws on the LVGL
+  thread alone with `saver_budget_share`, as a share of one core: 4 or more cores 100% (50% when every
   core is an in-order efficiency design, `PlatformCapabilities::efficiency_cores_only`), 3 cores
   75%, 2 cores 50%, 1 core 10%. While `SaverHost::is_printing` says a print holds the machine:
   25%, 18.5%, 12.5% and 5%, on one thread. The manager sets the threads (`SaverBase::set_threads`)

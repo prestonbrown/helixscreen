@@ -1074,7 +1074,16 @@ DirtyRect AquaSim::paint_water(FrameTarget& frame) {
     Scene scene(*this);
     if (lanes_ > 1 && !workers_) {
         workers_ = std::make_unique<SaverWorkers>(lanes_, lane_cpus_);
-        size_shade_lanes(workers_->lanes());
+        if (workers_->lanes() < lanes_) {
+            // The system refused a thread: draw with the lanes that started from now on, and
+            // say so through lane_capacity(), which the saver's threads and budget follow.
+            lane_capacity_ = workers_->lanes();
+            lanes_ = lane_capacity_;
+            if (lanes_ == 1) {
+                workers_.reset();
+            }
+        }
+        size_shade_lanes(lanes_);
     }
     renderer_.render(scene, lanes_ > 1 ? workers_.get() : nullptr);
     phase.emplace(SaverPhase::Resolve);
@@ -1532,7 +1541,7 @@ size_t AquaSim::heap_bytes() const {
 }
 
 void AquaSim::set_lanes(size_t lanes, const std::vector<int>& cpus) {
-    lanes_ = std::clamp<size_t>(lanes, 1, kMaxRenderLanes);
+    lanes_ = std::clamp<size_t>(lanes, 1, lane_capacity_);
     lane_cpus_ = cpus;
     // One lane draws on the caller alone: the threads go, and the caller gets its cores back.
     if (lanes_ == 1) {

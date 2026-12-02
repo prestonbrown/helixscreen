@@ -13,7 +13,6 @@
 #include <string>
 
 #if defined(__linux__)
-#include <cstring>
 #include <pthread.h>
 #include <sched.h>
 #endif
@@ -41,23 +40,13 @@ bool pin_calling_thread([[maybe_unused]] const std::vector<int>& cpus) {
 } // namespace
 
 SaverWorkers::SaverWorkers(size_t wanted, const std::vector<int>& cpus) : cpus_(cpus) {
-#if defined(__linux__)
-    if (!cpus_.empty()) {
-        cpu_set_t before;
-        CPU_ZERO(&before);
-        if (sched_getaffinity(0, sizeof(before), &before) == 0 && pin_calling_thread(cpus_)) {
-            caller_mask_.resize(sizeof(before));
-            std::memcpy(caller_mask_.data(), &before, sizeof(before));
-        } else {
-            spdlog::debug("[SaverWorkers] could not keep the caller on its {} fast cores",
-                          cpus_.size());
-        }
-    }
-#endif
+    threads_.reserve(wanted > 0 ? wanted - 1 : 0);
     for (size_t lane = 1; lane < wanted; lane++) {
-        const bool started = helix::contain_exceptions("[SaverWorkers] thread start", [&] {
-            threads_.push_back(helix::make_thread(&SaverWorkers::work, this, lane));
-        });
+        const bool started =
+            lane < s_first_failing_lane &&
+            helix::contain_exceptions("[SaverWorkers] thread start", [&] {
+                threads_.push_back(helix::make_thread(&SaverWorkers::work, this, lane));
+            });
         if (!started) {
             spdlog::warn("[SaverWorkers] {} of {} lanes started", lanes(), wanted);
             break;
@@ -74,13 +63,6 @@ SaverWorkers::~SaverWorkers() {
     for (std::thread& t : threads_) {
         t.join();
     }
-#if defined(__linux__)
-    if (!caller_mask_.empty()) {
-        cpu_set_t before;
-        std::memcpy(&before, caller_mask_.data(), sizeof(before));
-        sched_setaffinity(0, sizeof(before), &before);
-    }
-#endif
 }
 
 void SaverWorkers::run(size_t lanes, const std::function<void(size_t)>& job) {

@@ -322,9 +322,14 @@ class AquaSim {
     void restore(FrameTarget& frame, const DirtyRect& box, std::vector<DirtyRect>& dirty) const;
     /// Lanes the water's render splits into from the next frame on; 1 draws it on the
     /// caller's thread alone and ends the lanes' threads at once. The picture is the same for
-    /// every count. With `cpus`, the lanes and the caller keep to those cores while the lanes'
-    /// threads exist.
+    /// every count. With `cpus`, the lanes' own threads keep to those cores; the caller keeps
+    /// its own.
     void set_lanes(size_t lanes, const std::vector<int>& cpus = {});
+    /// The most lanes set_lanes() gives: kMaxRenderLanes, or as many as started the one time
+    /// the system refused a thread, for the rest of the process.
+    size_t lane_capacity() const {
+        return lane_capacity_;
+    }
     size_t heap_bytes() const;
     void clear();
 
@@ -441,6 +446,7 @@ class AquaSim {
     bool painted_ = false;
     bool scene_released_ = false;
     size_t lanes_ = 1;
+    size_t lane_capacity_ = kMaxRenderLanes;
     std::vector<int> lane_cpus_;
     /// Started on the first frame that renders in more than one lane. Declared last, so its
     /// threads are joined before any buffer they draw into is freed.
