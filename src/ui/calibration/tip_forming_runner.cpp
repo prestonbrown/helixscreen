@@ -194,7 +194,6 @@ void TipFormRunner::init_subjects() {
     UI_MANAGED_SUBJECT_INT(hotend_subject_, 0, "tip_form_hotend", subjects_);
     UI_MANAGED_SUBJECT_INT(value_hl_, -1, "tip_form_value_hl", subjects_);
     UI_MANAGED_SUBJECT_INT(needs_clear_, 0, "tip_form_needs_clear", subjects_);
-    UI_MANAGED_SUBJECT_INT(form_tip_on_subject_, 1, "tip_form_form_tip_on", subjects_);
     UI_MANAGED_SUBJECT_INT(zone_block_, 0, "tip_form_zone_block", subjects_);
     UI_MANAGED_SUBJECT_INT(zone_sink_bottom_, 0, "tip_form_zone_sink_bottom", subjects_);
     UI_MANAGED_SUBJECT_INT(zone_sink_top_, 0, "tip_form_zone_sink_top", subjects_);
@@ -336,7 +335,6 @@ void TipFormRunner::refresh_setup() {
     set_text(reason_text_, reason_text_buf_,
              tf ? tf->tip_forming_unavailable_reason()
                 : std::string(lv_tr("This filament system has no tip forming to tune")));
-    lv_subject_set_int(&form_tip_on_subject_, form_tip_on_ ? 1 : 0);
     publish_setup();
     publish();
 }

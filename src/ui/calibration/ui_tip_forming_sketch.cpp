@@ -148,8 +148,8 @@ void* tip_create(lv_xml_parser_state_t* state, const char** /*attrs*/) {
     lv_obj_t* obj = lv_obj_create(parent);
     lv_obj_remove_style_all(obj);
     lv_obj_set_scrollable(obj, false);
-    lv_obj_remove_flag(obj, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_flag(obj, LV_OBJ_FLAG_EVENT_BUBBLE);
+    // Not clickable, so a tap reaches the button it sits in.
+    lv_obj_set_clickable(obj, false);
     lv_obj_add_event_cb(obj, draw_tip, LV_EVENT_DRAW_MAIN_END, nullptr);
     return obj;
 }
@@ -254,7 +254,7 @@ void* side_view_create(lv_xml_parser_state_t* state, const char** /*attrs*/) {
     lv_obj_t* obj = lv_obj_create(parent);
     lv_obj_remove_style_all(obj);
     lv_obj_set_scrollable(obj, false);
-    lv_obj_remove_flag(obj, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(obj, false);
     lv_obj_set_user_data(obj, new SideView());
     lv_obj_add_event_cb(obj, draw_side_view, LV_EVENT_DRAW_MAIN_END, nullptr);
     lv_obj_add_event_cb(obj, side_view_delete, LV_EVENT_DELETE, nullptr);
