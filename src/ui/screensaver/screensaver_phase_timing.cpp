@@ -24,7 +24,7 @@
 #endif
 
 #if HELIX_DISPLAY_SDL_SW_TIMES
-// Defined by the SDL software display driver (patches/lvgl_sdl_sw_android_debug.patch).
+// Defined by the SDL software display driver (patches/lvgl_sdl_sw.patch).
 extern "C" uint32_t lv_sdl_sw_update_times(lv_display_t* display, uint64_t* upload_ns,
                                            uint64_t* copy_ns, uint64_t* present_ns);
 #endif

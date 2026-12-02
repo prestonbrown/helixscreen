@@ -86,7 +86,7 @@ water at half resolution at 33 ms, then quarter resolution with fewer slices at 
 250 ms; High Fly per `kHighflyLevels`: half resolution at 33 ms, the same without the
 translucent layers, quarter resolution with fewer slices and no towers at 50 ms and at 125 ms,
 and last a still frame that redraws only the clock. While a saver runs, `helix::RefreshPeriodHold` refreshes the display at
-the saver's current period (`follow`), so the display and the saver stay equal at every level. Device measurements assume the pacing that keeps 16 ms even: EGL vsync and a 1 ms
+the saver's current period (`follow`), so the display and the saver stay equal at every level. The refresh gate (`SaverBase::set_waits_for_refresh`) is on for every saver on every board: a frame due before the display showed the last one waits, so on a slow board frames merge and the measured CPU drops with them. Device measurements assume the pacing that keeps 16 ms even: EGL vsync and a 1 ms
 main-loop floor, which every device run sets explicitly (`scripts/screensaver-perf/arm_measure.sh`).
 
 ## Waking
@@ -804,7 +804,7 @@ per `SaverWorkers` thread, when the scene's `max_lanes()` allows (Aqua's does; H
 Lanes pull chunks of `kRenderChunkColumns` columns until none are left, so a lane on a slower
 core draws fewer. A lane runs every slice over one chunk at a time (`HeightfieldColumns`) and
 keeps its own scratch, the scene takes the column past a lane's end from the grid rather than from the
-neighbouring lane, and `render()` returns once every lane has, before the silhouette pass that
+neighboring lane, and `render()` returns once every lane has, before the silhouette pass that
 reads across columns. The output is the same, byte for byte, for any number of lanes.
 
 ## Aqua Surface

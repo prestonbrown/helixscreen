@@ -491,7 +491,7 @@ void HeightfieldRenderer::resolve(const Rgb* background, Rgb flat, int32_t y_fro
                     continue;
                 }
                 const Rgb bg = background != nullptr ? background[o] : flat;
-                // Premultiplied over: the colour plus what of the background its coverage
+                // Premultiplied over: the color plus what of the background its coverage
                 // leaves.
                 const Rgb under = a == 0 ? bg : blend_cov({}, bg, 255u - a);
                 frame[o] = {static_cast<uint8_t>(std::min(255, c.r + under.r)),
@@ -526,7 +526,7 @@ namespace {
 /// Columns a 2x upscale works through at a time, its scratch on the stack.
 constexpr int32_t kUpscaleChunk = 64;
 
-/// A 2x upscale's output pixel from column sums (x4) of its own column and the neighbour on
+/// A 2x upscale's output pixel from column sums (x4) of its own column and the neighbor on
 /// its side: 3/4 own, 1/4 side, rounded.
 Rgb lean_rgb(const uint16_t* own, const uint16_t* side) {
     return {static_cast<uint8_t>((3u * own[0] + side[0] + 8u) >> 4),
@@ -568,7 +568,7 @@ void upscale_rows(const std::vector<Rgb>& frame, int32_t w, int32_t scale, int32
         // Bilinear at weights 3/4 and 1/4: each output pixel leans to the neighbour on its
         // own side, rows clamped to the band being written. Done a chunk of columns at a time
         // in two passes over plain arrays, which compilers vectorize: a column sum per byte
-        // (3/4 own row, 1/4 neighbour, x4), then each output pair leaning 1/4 toward the
+        // (3/4 own row, 1/4 neighbor, x4), then each output pair leaning 1/4 toward the
         // column on its side, rounded back to 0-255. Columns past the frame's edges repeat
         // the edge column.
         const int32_t sy2 = std::clamp((oy & 1) == 0 ? sy - 1 : sy + 1, y_from, y_to - 1);

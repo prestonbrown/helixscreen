@@ -95,13 +95,13 @@ void build_heightfield_slices(const HeightfieldView& view, std::vector<Heightfie
 /**
  * @brief What render() asks of a scene, one slice at a time
  *
- * A scene implements sample_slice(), or, when its colour costs far more than its height,
+ * A scene implements sample_slice(), or, when its color costs far more than its height,
  * splits_heights() and the pair sample_heights() and shade_slice(). render() then reads each
- * slice's heights one slice ahead and asks for colour only in the columns it can use: those
+ * slice's heights one slice ahead and asks for color only in the columns it can use: those
  * the slice draws, every column of the first slice, and those the next slice draws over a
  * column this one leaves alone. A split scene shades with nothing but those columns, its own
- * neighbours among them and what it kept from the previous slice, and renders exactly as it
- * would with every column coloured.
+ * neighbors among them and what it kept from the previous slice, and renders exactly as it
+ * would with every column colored.
  */
 /**
  * @brief The columns [x0, x1) one lane of a render draws in one pass over the slices
@@ -150,7 +150,7 @@ class HeightfieldScene {
      * @brief Fills `colors` of slice `index` in columns `cols`, whose heights
      * sample_heights() gave, wherever `wanted` is non-zero (every column when it is null)
      *
-     * Each pass's slices come in order, each once. Colours of columns not wanted are never
+     * Each pass's slices come in order, each once. Colors of columns not wanted are never
      * read, and neither is `wanted` outside `cols`.
      */
     virtual void shade_slice(size_t /*index*/, const HeightfieldSlice& /*slice*/,
@@ -210,7 +210,7 @@ class HeightfieldRenderer {
     uint32_t samples() const {
         return samples_;
     }
-    /// Columns coloured in the last render(): samples() for a scene that does not split.
+    /// Columns colored in the last render(): samples() for a scene that does not split.
     uint32_t shaded() const {
         return shaded_;
     }
@@ -251,11 +251,11 @@ class HeightfieldRenderer {
     std::vector<Rgb> silhouette_color_; ///< per column: the colour of the slice that reached it
     std::vector<float> front_top_;      ///< per column
     std::vector<Rgb> front_color_;
-    std::vector<Rgb> last_color_;     ///< per column: the previous slice's colour
+    std::vector<Rgb> last_color_;     ///< per column: the previous slice's color
     std::vector<uint8_t> last_drew_;  ///< per column: the previous slice drew there
     std::vector<float> heights_;      ///< one slice of scene samples
     std::vector<float> next_heights_; ///< a split scene's next slice
-    std::vector<uint8_t> wanted_;     ///< per column: a split scene colours it
+    std::vector<uint8_t> wanted_;     ///< per column: a split scene colors it
     std::vector<float> rows_;         ///< per column: this slice's projected row
     std::vector<float> next_rows_;    ///< and the next slice's, for a split scene
     std::vector<Rgb> colors_;

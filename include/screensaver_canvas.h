@@ -41,9 +41,10 @@ inline constexpr lv_color_format_t kLvDrawCanvasFormat =
  * @brief kLvDrawCanvasFormat, or XRGB8888 where the display ignores the fourth byte
  *
  * LVGL blends an ARGB8888 image pixel by pixel but copies an XRGB8888 one row by row, so on an
- * XRGB8888 display (SDL, which never reads that byte) the copy is safe and a full-screen
- * canvas costs a memcpy per row instead of a blend per pixel. A display that reads the byte
- * runs ARGB8888 and keeps kLvDrawCanvasFormat.
+ * XRGB8888 display, which never reads that byte (SDL, a 32 bpp fbdev, DRM: any display set
+ * up as XRGB8888), the copy is safe and a full-screen canvas costs a memcpy per row instead of
+ * a blend per pixel. A display that reads the byte runs ARGB8888 and keeps
+ * kLvDrawCanvasFormat.
  */
 constexpr lv_color_format_t lv_draw_canvas_format_for(lv_color_format_t display) {
     return kLvDrawCanvasFormat == LV_COLOR_FORMAT_ARGB8888 && display == LV_COLOR_FORMAT_XRGB8888

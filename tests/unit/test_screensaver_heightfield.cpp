@@ -381,10 +381,10 @@ TEST_CASE("depth records the slice where coverage first reached half",
 
 namespace {
 
-/// Colours each column with what that column was given in the previous slice, the way a scene
-/// that keeps per-column state between slices does. Split, it colours only the wanted columns
+/// Colors each column with what that column was given in the previous slice, the way a scene
+/// that keeps per-column state between slices does. Split, it colors only the wanted columns
 /// and paints the rest magenta, which a render that read them would show. Up to `lanes` lanes
-/// may call it at once; touched(lane) counts the columns each lane coloured.
+/// may call it at once; touched(lane) counts the columns each lane colored.
 class CarryScene : public HeightfieldScene {
   public:
     CarryScene(const HeightfieldView& view, bool split, size_t lanes = 1)
@@ -445,7 +445,7 @@ class CarryScene : public HeightfieldScene {
     std::array<std::vector<int>, helix::ui::kMaxRenderLanes> touched_;
 };
 
-/// Pixels, coverage, tops and front colours at which two renders disagree.
+/// Pixels, coverage, tops and front colors at which two renders disagree.
 size_t renders_differ(const HeightfieldRenderer& a, const HeightfieldRenderer& b,
                       const HeightfieldView& v) {
     size_t differing = 0;
@@ -462,7 +462,7 @@ size_t renders_differ(const HeightfieldRenderer& a, const HeightfieldRenderer& b
 
 } // namespace
 
-TEST_CASE("a split scene renders exactly as it would with every column coloured",
+TEST_CASE("a split scene renders exactly as it would with every column colored",
           "[screensaver][heightfield]") {
     const HeightfieldView v = test_view(48, 80, 40);
     HeightfieldRenderer whole;
@@ -476,7 +476,7 @@ TEST_CASE("a split scene renders exactly as it would with every column coloured"
 
     CHECK(split.samples() == whole.samples());
     CHECK(whole.shaded() == whole.samples());
-    // Columns a slice can't draw over go uncoloured.
+    // Columns a slice can't draw over go uncolored.
     CHECK(split.shaded() < split.samples() * 3 / 4);
     CHECK(renders_differ(split, whole, v) == 0);
 }
@@ -507,7 +507,7 @@ TEST_CASE("a render split into lanes draws what one lane draws, each column in o
     CHECK(many.shaded() == one.shaded());
     CHECK(many.span_pixels() == one.span_pixels());
     CHECK(renders_differ(many, one, v) == 0);
-    // Every column of the last render was coloured by exactly one lane.
+    // Every column of the last render was colored by exactly one lane.
     size_t columns_off_by_lanes = 0;
     for (int32_t x = 0; x < v.w; x++) {
         size_t lanes_here = 0;
