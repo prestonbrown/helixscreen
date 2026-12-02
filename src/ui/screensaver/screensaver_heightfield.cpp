@@ -119,6 +119,10 @@ void HeightfieldRenderer::set_view(const HeightfieldView& view) {
     resize_to(last_color_, w);
     resize_to(last_drew_, w);
     resize_to(heights_, w);
+    resize_to(next_heights_, w);
+    resize_to(wanted_, w);
+    resize_to(rows_, w);
+    resize_to(next_rows_, w);
     resize_to(colors_, w);
     resize_to(edge_color_, w * 3);
     resize_to(edge_cover_, w * 3);
@@ -145,16 +149,55 @@ void HeightfieldRenderer::render(HeightfieldScene& scene) {
     const float feather = std::max(1.0f, view_.feather_px);
     const float inv_feather = 1.0f / feather;
 
+    // The row a height projects to in slice `s`, kept within a few screens so the row casts
+    // below stay defined.
+    const auto row_of = [this, Hf](size_t s, float height) {
+        const HeightfieldSlice& slice = slices_[s];
+        return std::clamp(view_.horizon_row +
+                              (view_.cam_h - height * slice.sink) * (view_.focal_y * slice.inv_z),
+                          -Hf, 2.0f * Hf);
+    };
+    const bool split = scene.splits_heights();
+    float* heights = heights_.data();
+    float* next = next_heights_.data();
+    float* rows = rows_.data();
+    float* next_rows = next_rows_.data();
+    if (split) {
+        scene.sample_heights(0, slices_[0], heights);
+        for (int32_t x = 0; x < W; x++) {
+            rows[x] = row_of(0, heights[x]);
+        }
+    }
+    shaded_ = 0;
     for (size_t s = 0; s < slices_.size(); s++) {
         const HeightfieldSlice& slice = slices_[s];
-        scene.sample_slice(s, slice, heights_.data(), colors_.data());
+        if (split) {
+            const bool ahead = s + 1 < slices_.size();
+            if (ahead) {
+                scene.sample_heights(s + 1, slices_[s + 1], next);
+                for (int32_t x = 0; x < W; x++) {
+                    next_rows[x] = row_of(s + 1, next[x]);
+                }
+            }
+            // A column this slice leaves alone keeps its top through it, so whether the next
+            // slice draws there is already known.
+            for (int32_t x = 0; x < W; x++) {
+                const bool want = s == 0 || rows[x] < top_[x] || (ahead && next_rows[x] < top_[x]);
+                wanted_[x] = want ? 1 : 0;
+                shaded_ += want ? 1u : 0u;
+            }
+            scene.shade_slice(s, slice, heights, wanted_.data(), colors_.data());
+        } else {
+            scene.sample_slice(s, slice, heights, colors_.data());
+            for (int32_t x = 0; x < W; x++) {
+                rows[x] = row_of(s, heights[x]);
+            }
+            shaded_ += static_cast<uint32_t>(W);
+        }
         samples_ += static_cast<uint32_t>(W);
-        const float k = view_.focal_y * slice.inv_z;
         const auto depth_mark = static_cast<uint16_t>(std::min<size_t>(s, kNoDepth - 1));
         for (int32_t x = 0; x < W; x++) {
-            // Kept within a few screens so the row casts below stay defined.
-            const float row = std::clamp(
-                view_.horizon_row + (view_.cam_h - heights_[x] * slice.sink) * k, -Hf, 2.0f * Hf);
+            const float row = rows[x];
             const Rgb c = colors_[x];
             if (s == 0) {
                 front_top_[x] = row;
@@ -244,6 +287,8 @@ void HeightfieldRenderer::render(HeightfieldScene& scene) {
             last_drew_[x] = 1;
             last_color_[x] = c;
         }
+        std::swap(heights, next);
+        std::swap(rows, next_rows);
     }
 
     if (!soft) {
@@ -345,38 +390,44 @@ void HeightfieldRenderer::resolve(const Rgb* background, Rgb flat, int32_t y_fro
     const int32_t H = view_.h;
     y_from = std::max(0, y_from);
     y_to = std::min(H, y_to);
-    for (int32_t x = 0; x < W; x++) {
-        const Rgb* col = &color_[static_cast<size_t>(x) * H];
-        const uint8_t* cov = &cover_[static_cast<size_t>(x) * H];
+    // Column-major in, row-major out: a strip of columns at a time keeps both sides in cache.
+    constexpr int32_t kStrip = 16;
+    for (int32_t x0 = 0; x0 < W; x0 += kStrip) {
+        const int32_t x1 = std::min(W, x0 + kStrip);
         for (int32_t y = y_from; y < y_to; y++) {
-            const size_t o = static_cast<size_t>(y) * W + x;
-            const uint32_t a = cov[y];
-            const Rgb c = col[y];
-            if (a >= 255) {
-                frame[o] = c;
-                continue;
+            for (int32_t x = x0; x < x1; x++) {
+                const size_t i = static_cast<size_t>(x) * H + y;
+                const size_t o = static_cast<size_t>(y) * W + x;
+                const uint32_t a = cover_[i];
+                const Rgb c = color_[i];
+                if (a >= 255) {
+                    frame[o] = c;
+                    continue;
+                }
+                const Rgb bg = background != nullptr ? background[o] : flat;
+                // Premultiplied over: the colour plus what of the background its coverage
+                // leaves.
+                const Rgb under = a == 0 ? bg : blend_cov({}, bg, 255u - a);
+                frame[o] = {static_cast<uint8_t>(std::min(255, c.r + under.r)),
+                            static_cast<uint8_t>(std::min(255, c.g + under.g)),
+                            static_cast<uint8_t>(std::min(255, c.b + under.b))};
             }
-            const Rgb bg = background != nullptr ? background[o] : flat;
-            // Premultiplied over: the colour plus what of the background its coverage leaves.
-            const Rgb under = blend_cov({}, bg, 255u - a);
-            frame[o] = {static_cast<uint8_t>(std::min(255, c.r + under.r)),
-                        static_cast<uint8_t>(std::min(255, c.g + under.g)),
-                        static_cast<uint8_t>(std::min(255, c.b + under.b))};
         }
     }
 }
 
 size_t HeightfieldRenderer::heap_bytes() const {
     return buffer_bytes(slices_, color_, cover_, depth_, top_, silhouette_, silhouette_color_,
-                        front_top_, front_color_, last_color_, last_drew_, heights_, colors_,
-                        edge_color_, edge_cover_);
+                        front_top_, front_color_, last_color_, last_drew_, heights_, next_heights_,
+                        wanted_, rows_, next_rows_, colors_, edge_color_, edge_cover_);
 }
 
 void HeightfieldRenderer::clear() {
     release_buffers(slices_, color_, cover_, depth_, top_, silhouette_, silhouette_color_,
-                    front_top_, front_color_, last_color_, last_drew_, heights_, colors_,
-                    edge_color_, edge_cover_);
+                    front_top_, front_color_, last_color_, last_drew_, heights_, next_heights_,
+                    wanted_, rows_, next_rows_, colors_, edge_color_, edge_cover_);
     samples_ = 0;
+    shaded_ = 0;
     span_pixels_ = 0;
 }
 

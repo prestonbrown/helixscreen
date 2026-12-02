@@ -163,6 +163,7 @@ class AquaWater {
     std::vector<AquaImpulse> impulses_;
     std::vector<float> h_;
     std::vector<float> prev_h_;
+    std::vector<float> u_; ///< cell_u() per grid column
 };
 
 /// A flung droplet or short streak, world units and units per sim second.
@@ -392,8 +393,9 @@ class AquaSim {
     std::vector<float> grid_gz_;
     std::vector<float> grid_thin_;
     std::vector<float> grid_mean_; ///< one grid row's local mean, then the blur's scratch
-    /// Per slice: the grids' row at its depth, four floats per cell (height, the two slopes,
-    /// thinness), and the wrinkle table's row at its v.
+    /// Per slice: the height grid's row at its depth, the other grids' row there, three floats
+    /// per cell (the two slopes, thinness), and the wrinkle table's row at its v.
+    std::vector<float> slice_height_;
     std::vector<float> slice_grid_;
     std::vector<float> wrinkle_row_;
     // Per internal column: grid column and its weight, and the last slice's reflection.

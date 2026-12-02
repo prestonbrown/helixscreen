@@ -376,6 +376,80 @@ TEST_CASE("depth records the slice where coverage first reached half",
     CHECK(r.depth_slice_at(2, 26) == 2);
 }
 
+namespace {
+
+/// Colours each column with what that column was given in the previous slice, the way a scene
+/// that keeps per-column state between slices does. Split, it colours only the wanted columns
+/// and paints the rest magenta, which a render that read them would show.
+class CarryScene : public HeightfieldScene {
+  public:
+    CarryScene(const HeightfieldView& view, bool split) : view_(view), split_(split) {
+        carried_.assign(static_cast<size_t>(view.w), Rgb{});
+    }
+
+    static float row(size_t s, int32_t x) {
+        return 40.0f +
+               12.0f * std::sin(0.7f * static_cast<float>(x) + 0.9f * static_cast<float>(s)) -
+               0.8f * static_cast<float>(s);
+    }
+
+    bool splits_heights() const override {
+        return split_;
+    }
+    void sample_heights(size_t index, const HeightfieldSlice& slice, float* heights) override {
+        for (int32_t x = 0; x < view_.w; x++) {
+            heights[x] =
+                view_.cam_h - (row(index, x) - view_.horizon_row) * slice.z / view_.focal_y;
+        }
+    }
+    void shade_slice(size_t index, const HeightfieldSlice& /*slice*/, const float* /*heights*/,
+                     const uint8_t* wanted, Rgb* colors) override {
+        for (int32_t x = 0; x < view_.w; x++) {
+            if (wanted != nullptr && wanted[x] == 0) {
+                colors[x] = Rgb{255, 0, 255};
+                continue;
+            }
+            colors[x] = carried_[x];
+            carried_[x] = Rgb{static_cast<uint8_t>(index * 9), static_cast<uint8_t>(x * 5), 100};
+        }
+    }
+
+  private:
+    HeightfieldView view_;
+    bool split_;
+    std::vector<Rgb> carried_;
+};
+
+} // namespace
+
+TEST_CASE("a split scene renders exactly as it would with every column coloured",
+          "[screensaver][heightfield]") {
+    const HeightfieldView v = test_view(48, 80, 40);
+    HeightfieldRenderer whole;
+    HeightfieldRenderer split;
+    whole.init(v);
+    split.init(v);
+    CarryScene every(v, false);
+    CarryScene wanted(v, true);
+    whole.render(every);
+    split.render(wanted);
+
+    CHECK(split.samples() == whole.samples());
+    CHECK(whole.shaded() == whole.samples());
+    // Columns a slice can't draw over go uncoloured.
+    CHECK(split.shaded() < split.samples() * 3 / 4);
+    size_t differing = 0;
+    for (int32_t x = 0; x < v.w; x++) {
+        differing += split.top_at(x) != whole.top_at(x) ? 1 : 0;
+        differing += split.front_color_at(x) == whole.front_color_at(x) ? 0 : 1;
+        for (int32_t y = 0; y < v.h; y++) {
+            differing += split.color_at(x, y) == whole.color_at(x, y) ? 0 : 1;
+            differing += split.coverage_at(x, y) != whole.coverage_at(x, y) ? 1 : 0;
+        }
+    }
+    CHECK(differing == 0);
+}
+
 TEST_CASE("render allocates nothing and heap stays constant", "[screensaver][heightfield]") {
     HeightfieldView v = test_view(64, 48, 30);
     HeightfieldRenderer r;

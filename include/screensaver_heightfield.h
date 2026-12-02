@@ -88,13 +88,44 @@ struct HeightfieldSlice {
 /// (dz_grow^slices - 1), dz_i+1 = dz_i * dz_grow, so the last slice ends at z_far.
 void build_heightfield_slices(const HeightfieldView& view, std::vector<HeightfieldSlice>& out);
 
-/// What render() asks of a scene, one slice at a time.
+/**
+ * @brief What render() asks of a scene, one slice at a time
+ *
+ * A scene implements sample_slice(), or, when its colour costs far more than its height,
+ * splits_heights() and the pair sample_heights() and shade_slice(). render() then reads each
+ * slice's heights one slice ahead and asks for colour only in the columns it can use: those
+ * the slice draws, every column of the first slice, and those the next slice draws over a
+ * column this one leaves alone. A split scene shades with nothing but those columns, its own
+ * neighbours among them and what it kept from the previous slice, and renders exactly as it
+ * would with every column coloured.
+ */
 class HeightfieldScene {
   public:
     virtual ~HeightfieldScene() = default;
     /// Fills `heights` (before sink) and `colors` for the view's w columns of slice `index`.
+    /// By default, the split pair with every column wanted.
     virtual void sample_slice(size_t index, const HeightfieldSlice& slice, float* heights,
-                              Rgb* colors) = 0;
+                              Rgb* colors) {
+        sample_heights(index, slice, heights);
+        shade_slice(index, slice, heights, nullptr, colors);
+    }
+    /// True when render() should call sample_heights() and shade_slice() instead of
+    /// sample_slice().
+    virtual bool splits_heights() const {
+        return false;
+    }
+    /// Fills `heights` (before sink) for the view's w columns of slice `index`.
+    virtual void sample_heights(size_t /*index*/, const HeightfieldSlice& /*slice*/,
+                                float* /*heights*/) {}
+    /**
+     * @brief Fills `colors` of slice `index`, whose heights sample_heights() gave, wherever
+     * `wanted` is non-zero (every column when it is null)
+     *
+     * Slices come in order, each once. Colours of columns not wanted are never read.
+     */
+    virtual void shade_slice(size_t /*index*/, const HeightfieldSlice& /*slice*/,
+                             const float* /*heights*/, const uint8_t* /*wanted*/, Rgb* /*colors*/) {
+    }
 };
 
 /// Bilinear sample of a `w` x `h` grid of floats at fractional (u, v) in grid cells,
@@ -147,6 +178,10 @@ class HeightfieldRenderer {
     uint32_t samples() const {
         return samples_;
     }
+    /// Columns coloured in the last render(): samples() for a scene that does not split.
+    uint32_t shaded() const {
+        return shaded_;
+    }
     uint32_t span_pixels() const {
         return span_pixels_;
     }
@@ -177,13 +212,18 @@ class HeightfieldRenderer {
     std::vector<Rgb> silhouette_color_; ///< per column: the colour of the slice that reached it
     std::vector<float> front_top_;      ///< per column
     std::vector<Rgb> front_color_;
-    std::vector<Rgb> last_color_;    ///< per column: the previous slice's colour
-    std::vector<uint8_t> last_drew_; ///< per column: the previous slice drew there
-    std::vector<float> heights_;     ///< one slice of scene samples
+    std::vector<Rgb> last_color_;     ///< per column: the previous slice's colour
+    std::vector<uint8_t> last_drew_;  ///< per column: the previous slice drew there
+    std::vector<float> heights_;      ///< one slice of scene samples
+    std::vector<float> next_heights_; ///< a split scene's next slice
+    std::vector<uint8_t> wanted_;     ///< per column: a split scene colours it
+    std::vector<float> rows_;         ///< per column: this slice's projected row
+    std::vector<float> next_rows_;    ///< and the next slice's, for a split scene
     std::vector<Rgb> colors_;
     std::vector<Rgb> edge_color_; ///< w x 3 rows around the silhouette, smoothed
     std::vector<uint8_t> edge_cover_;
     uint32_t samples_ = 0;
+    uint32_t shaded_ = 0;
     uint32_t span_pixels_ = 0;
 };
 
