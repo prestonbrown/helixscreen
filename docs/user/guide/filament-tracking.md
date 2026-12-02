@@ -164,6 +164,10 @@ Some systems set the active spool themselves, and HelixScreen leaves it to them:
 
 On systems that read a spool's tag, a tag that names a Spoolman spool links the slot to that spool, just as picking it by hand would. A tag naming a spool Spoolman does not have gets a short notice and leaves the slot alone. **Link Spools from Tags** in the filament system's settings turns this off.
 
+Per-lane tag readers (systems that publish a Lane Status interface) can also hold a tag that names no spool at all. Pick a spool for that lane while the tag is seated, and HelixScreen pairs the tag with your pick. The next time that tag is seated, the lane links to that spool by itself. Your own pick always wins, and picking a different spool while the tag is seated re-pairs it. A link made any other way, such as by the firmware or another screen, never creates a pairing, and a reader that serves several lanes is never paired.
+
+Pairings need Spoolman. With Spoolman 0.27.0 or newer they live in Spoolman's own tag table, shared by every printer and tool on that Spoolman. With an older Spoolman they live in Moonraker's database on the printer, and move into Spoolman's tag table on their own after you upgrade Spoolman.
+
 ### Pressure advance per filament
 
 > Added in 1.1.

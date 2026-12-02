@@ -1,6 +1,6 @@
-# Snapmaker U1 and MedusaHC
+# Tool Changers
 
-Printers with one toolhead or hot end per slot. Back to [Filament Management](filament.md).
+Printers with one toolhead or hot end per slot: the Snapmaker U1, MedusaHC, Bondtech INDX, VRTX and the Creator 5. Back to [Filament Management](filament.md).
 
 ---
 
@@ -90,6 +90,29 @@ The U1 measures how far each toolhead's nozzle sits from the others, so every he
 Every toolhead is purged and probed, including one with no filament loaded, exactly as on the stock screen; an empty head just turns its extruder over without pushing anything out.
 
 Tapping **Cancel** or leaving the screen stops the calibration and turns the heaters off. If HelixScreen restarts in the middle of a calibration, it ends the printer's calibration mode and turns the heaters off when it reconnects. A step already running finishes first (a heat-up, for example), except probing, which stops straight away. If a step fails, nothing is saved and the heaters are turned off. The button is grayed out while a print is running or paused.
+
+### ACE units through multiACE
+
+A U1 modded with multiACE can feed its four toolheads from ACE units. HelixScreen reads the ACE units' bays, so the Filament panel shows the U1 with the ACE units feeding it, and you load and unload from the bays as well as from the heads.
+
+![The Filament overview of a U1 with two ACE units: the four toolheads, then each ACE unit drawn as its own model](../../images/user/u1-multiace-overview.png)
+
+*The U1 Filament overview with two ACE units feeding the toolheads.*
+
+multiACE feeds the heads in one of two modes, and HelixScreen follows whichever the printer is in:
+
+- **Head mode:** each ACE unit is wired to one toolhead, and all four of its bays feed that head.
+- **Multi mode:** bay 1 of every unit feeds toolhead 1, bay 2 feeds toolhead 2, and so on.
+
+What you see while multiACE feeds the U1:
+
+- **Unit 0 is named Toolheads.** On a stock U1 it is the SnapSwap, and its positions are feeders. While multiACE feeds a head, that head is a toolhead. A head you have switched to its own side feeder still reads as a feeder.
+- **The loaded header names the bay.** When a head is loaded from an ACE bay, the loaded header reads, for example, **Toolhead 1 · MMU 2 Slot 1**, and the head's column in the unit view carries a small caption with the same unit and bay.
+- **Unnamed units read MMU 1, MMU 2 and so on**, by the place the unit sits in, whatever kind of ACE it is. A unit you named in multiACE keeps your name.
+- **Each unit is drawn as its own model.** The drawing follows the unit's model, not its name, so an ACE 2 Pro, an ACE Pro and a Creality CFS Nano each look like the real hardware.
+- **A bay can only be loaded into a head it can feed**, and not while a print is running or paused. Loading a bay into a head that already holds filament unloads the head first.
+
+The ACE units' own Reset is not offered. The U1 keeps its own Auto-Replenish, covered in the note below.
 
 > **Note:** Because each toolhead is independent, the U1 has no Home, Recover, Reset or Bypass controls: those apply to shared-path AMS hardware only. Its Endless Spool is the firmware's own Auto-Replenish: the **Endless Spool** switch on the Multi-Filament System Management screen turns it on or off, and the printer picks the backup head itself.
 
@@ -195,3 +218,56 @@ Edit the slot when you switch filament.
 > **Note:** Like other tool changers, MedusaHC has no Bypass, Endless Spool or dryer
 > controls: each tool is its own path, and those apply to shared-path AMS hardware.
 
+---
+
+## Bondtech INDX
+
+Bondtech INDX is a tool changer with one **Smart Head** on the gantry and up to 12 **passive tools** parked in a dock. A passive tool is a nozzle and a filament path with nothing else on it: the Smart Head carries the only extruder and the only heater. Each tool holds its own filament from its own spool, so no purge is needed between tools.
+
+HelixScreen shows it as a tool changer with one slot per tool. Because every tool prints through the same heater, only the tool on the head shows a temperature; the docked tools show their material only. The nozzle reads **Nozzle 3** while the third tool is mounted, and plain **Nozzle** with the head empty. HelixScreen shows up to 12 tools, the most that stay readable on the smallest screens, even when the Suite counts more.
+
+### INDX Suite and INDX Macros
+
+HelixScreen works with both ways of running INDX, and detects which one you have:
+
+- **INDX Suite** (needs Kalico): the Suite tells HelixScreen what each action does and whether it can run right now, so HelixScreen sends the Suite's own commands for changing tools, parking, loading, unloading, the tool cycle, the calibrations and the speed. A refused action is grayed out with the Suite's own reason.
+- **INDX Macros**, and older Suites: HelixScreen works as it always has, through the macros.
+
+If HelixScreen reports **INDX macros not recognized**, a macro INDX needs is missing, and nothing is sent until it is fixed.
+
+### Changing, loading and unloading
+
+Mount a tool from the tool picker, park it with **Park**, and load or unload a tool from the Filament panel, as on any [tool changer](#choosing-and-picking-up-a-tool). A few INDX specifics:
+
+- **No printer homing step is needed first.** INDX homes an unhomed printer itself when you change tools.
+- **Load** picks the tool up, heats it, feeds the filament and primes it, and leaves the tool mounted and hot.
+- **Unload** is tracked until INDX finishes, so the screen does not go idle early. Without the Suite, Unload is manual: pick up the tool, heat it and pull the filament out.
+- **A tool change is refused while a print is paused**, because resuming would print with another nozzle.
+- **The nozzle heats through INDX.** On the Suite, setting a nozzle temperature uses INDX's own heat action, so its rules apply. Heating is refused with no tool on the head, and for a tool with no hotend, such as a pen or cutter.
+- **Docks must be calibrated.** Changes and parks are refused when the Suite says the docks are not calibrated.
+
+If a tool is only half seated on the head, HelixScreen shows the printer's instructions with two buttons: **Tool is seated** and **Remove tool**. Each asks you to confirm before it acts. Hold the tool fully on the head before you tap **Tool is seated**.
+
+### Device Operations
+
+Tap the **gear** in the Filament panel's header to open [Multi-Filament System Management](filament-ams-panel.md#multi-filament-system-management), which holds the INDX's device operations. Each section appears only when it has something to offer.
+
+![INDX Device Operations on the INDX Suite: tool change speed, setup, calibration, maintenance and the tool offsets](../../images/user/indx-device-operations.png)
+
+*The INDX's device operations on the Multi-Filament System Management screen.*
+
+| Section | What it offers |
+|---|---|
+| **Speed** | **Tool change speed**: Stealth is quiet, Sport is fastest. The Suite may add Race, which asks its own question. Works any time, including during a print |
+| **Setup** | **Run INDX setup** (Suite only): INDX's guided setup for docks, offsets and heater, in INDX's own dialogs |
+| **Calibration** | **Calibrate heater** and **Calibrate part fan**, which fit the induction heater's safety model, and **Seat a tool by hand**, for a first Z home |
+| **Maintenance** | **Cycle every tool**, which picks up and parks each tool in turn, and on the Suite **Save a support bundle** and **Report INDX status** |
+| **Tool Offsets** | A read-only row per tool with its X, Y and Z offset, and the global Z offset |
+
+Good to know:
+
+- **The calibrations are plain buttons on the Suite.** HelixScreen sends INDX's own command, and INDX's dialogs ask and run the rest. A calibration may fetch a tool or drive to the purge lane, so read INDX's prompt before you confirm.
+- **Calibrations, the tool cycle and Run INDX setup are refused while a print is running or paused.** **Save a support bundle** is refused while a print holds the printer; **Report INDX status** is never refused.
+- **Calibrate heater needs the nozzle heater off**, and both calibrations need a mounted tool with a hotend.
+- **Tool offsets are measured by INDX.** HelixScreen only shows them; a value INDX has not reported shows as a dash.
+- Only one device action runs at a time. The others gray out until it ends.
