@@ -166,6 +166,14 @@ instead of in git. Weblate never touches the build: it commits translation chang
 a pull request, and that pull request runs the same Code Quality checks as any other, so the
 format-specifier, coverage, CJK font and locale-file gates still decide what lands.
 
+**Never press "Reset and reapply translations" or "Force synchronization" on this component.**
+Weblate's YAML format has no plural support, so it stores `''` for every plural key, a nested
+`one`/`few`/`many`/`other` mapping in a locale file, and keeps it read-only. A normal Weblate
+commit writes only the units translators edited, so the stored `''` never reaches git. Both of
+those buttons write every unit, read-only ones included, and replace each plural mapping with
+`''`. Pull request #2241 was exactly that. To clear a stuck repository, use plain **Reset**,
+which resets Weblate's copy to main and re-reads main's files.
+
 ### How our Weblate component is set up
 
 The project has two components: `helixscreen` (the 11 locale files) and `glossary` (a local
