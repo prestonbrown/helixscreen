@@ -962,7 +962,7 @@ bool name_char_ok(uint32_t cp) {
 }
 
 /// A character that shows something: not a space of any width.
-bool visible(uint32_t cp) {
+bool shows_a_mark(uint32_t cp) {
     return !(cp == 0x20 || cp == 0xA0 || cp == 0x1680 || (cp >= 0x2000 && cp <= 0x200A) ||
              cp == 0x202F || cp == 0x205F || cp == 0x3000);
 }
@@ -1006,7 +1006,7 @@ bool is_display_name(const std::string& name, size_t max_chars) {
     const auto cps = code_points(name);
     return cps && !cps->empty() && cps->size() <= max_chars &&
            std::all_of(cps->begin(), cps->end(), name_char_ok) &&
-           std::any_of(cps->begin(), cps->end(), visible);
+           std::any_of(cps->begin(), cps->end(), shows_a_mark);
 }
 
 std::optional<std::string>
