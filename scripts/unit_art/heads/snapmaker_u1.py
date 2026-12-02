@@ -1,19 +1,40 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Snapmaker U1: a tall white shell with broadly bevelled corners and a round fan, its top a black plate with an orange lever."""
+"""Snapmaker U1: a deep black head with a white shroud as a block over its front.
+
+The shroud has broadly bevelled corners, a rounded top front edge, the Snapmaker logo over a
+round yellow fan, and a seam near its foot. Its top face ends where the black deck begins: the
+deck carries the orange release lever in a slot at its left edge, screw holes, the filament
+tube's collar and the cable's clip behind it. The unit drawing (units/snapmaker_u1.py) draws the
+same head.
+"""
 import math
 
 from ..head import Drawing, HeadDef, lofted_cover, rounded, wordmark
 
-WHITE, TRIM, BLACK, HOLE, ORANGE = "#ececea", "#cfcfcc", "#1d1e21", "#0f1012", "#e0772c"
+WHITE, TRIM, BODY, DECK, HOLE, ORANGE = "#ececea", "#cfcfcc", "#2b2c30", "#1d1e21", "#0f1012", "#e0772c"
 FAN_CORE, FAN_BLADES, FAN_HUB = "#e7b622", "#a88213", "#d4a21c"  # the fan is yellow
-HALF_WIDTH, DEPTH, BOTTOM, TOP = 0.3, 0.5, 0.05, 1.0
-FAN_Z, SEAM_Z = 0.47, 0.14
+# Measured off the photos against the shroud's 0.6 width: the head is about 1.0 deep and 0.95
+# tall, the white front block a little over half the depth and the black deck the rest, level
+# with the white top.
+HALF_WIDTH, DEPTH, BOTTOM, TOP = 0.3, 1.0, 0.05, 1.0
+SHROUD_DEPTH = 0.55
+ROUND = 0.12  # the radius of the shroud's top front edge
 CORNER_BEVEL = 0.1
-TIP = (0.0, 0.2, 0.02)
+FAN_Z, LOGO_Z, SEAM_Z = 0.41, 0.63, 0.14  # the fan sits low on the shroud, the logo just above it
+COLLAR = (0.04, 0.8)
+CLIP = (-0.1, 0.92)
+SLOT_Y0, SLOT_Y1 = 0.6, 0.74  # the lever's slot, at the deck's left edge just behind the white
+SCREWS = [(-0.2, 0.88), (-0.02, 0.62), (0.2, 0.7)]
+# The nozzle shows through a notch under the white block, centred, just behind its front edge.
+TIP = (0.0, 0.3, 0.02)
+ENTRY = (COLLAR[0], COLLAR[1], TOP + 0.045)
+CABLE_TOP = (CLIP[0], CLIP[1], TOP + 0.07)
 
 
 def _lean(z):
-    return 0.0
+    """The shroud's face, upright until it rounds back over its top front edge."""
+    over = z - (TOP - ROUND)
+    return ROUND - math.sqrt(max(0.0, ROUND * ROUND - over * over)) if over > 0 else 0.0
 
 
 def _half_width(z):
@@ -22,42 +43,58 @@ def _half_width(z):
     return HALF_WIDTH - 0.02 * max(0.0, 1 - edge / 0.05) ** 2
 
 
-def lever(d, x, y0, y1):
+def _lever(d, x, y0, y1):
     """The orange release lever: a thin tab standing in its slot at the top's left edge, its long
     side running front to back and its grip face turned outward, rising over the top."""
     outline = [(x + 0.01, TOP - 0.05), (x + 0.055, TOP - 0.05), (x + 0.055, TOP + 0.065), (x + 0.02, TOP + 0.06), (x, TOP + 0.03)]
     d.solid(rounded(outline, 0.02), y0, y1, ORANGE)
 
 
-def _top_plate(d):
+def _deck(d):
+    """The black deck behind the white block and everything on it."""
     z = TOP + 0.001
-    plate = rounded([(-0.22, 0.12), (0.22, 0.12), (0.26, 0.18), (0.26, DEPTH - 0.01), (-0.26, DEPTH - 0.01), (-0.26, 0.18)], 0.03)
-    d.scene.poly([(x, y, z) for x, y in plate], BLACK)
-    d.facet([(-0.24, 0.2, z + 0.001), (-0.1, 0.2, z + 0.001), (-0.1, 0.32, z + 0.001), (-0.24, 0.32, z + 0.001)], HOLE, amb=0.9, dif=0.2, spec=0.0)
-    lever(d, -0.29, 0.2, 0.32)
-    d.tube(0.0, 0.28, TOP, TOP + 0.045, 0.06, "#26272b")
+    w = HALF_WIDTH
+    d.scene.poly([(x, y, z) for x, y in rounded([(-w, SHROUD_DEPTH), (w, SHROUD_DEPTH), (w, DEPTH), (-w, DEPTH)], 0.04)], DECK)
+    d.facet([(-0.24, SLOT_Y0, z + 0.001), (-0.1, SLOT_Y0, z + 0.001), (-0.1, SLOT_Y1, z + 0.001), (-0.24, SLOT_Y1, z + 0.001)],
+            HOLE, amb=0.9, dif=0.2, spec=0.0)
+    if d.detail:
+        for x, y in SCREWS:
+            d.facet([(x + 0.03 * math.cos(a), y + 0.03 * math.sin(a), z + 0.001) for a in (2 * math.pi * i / 12 for i in range(12))],
+                    HOLE, amb=0.9, dif=0.2, spec=0.0)
+    _lever(d, -0.3, SLOT_Y0, SLOT_Y1)
+    cx, cy = CLIP
+    d.solid([(cx - 0.06, TOP), (cx + 0.06, TOP), (cx + 0.06, CABLE_TOP[2]), (cx - 0.06, CABLE_TOP[2])], cy - 0.04, cy + 0.04, "#232428")
+    d.tube(COLLAR[0], COLLAR[1], TOP, ENTRY[2], 0.06, "#26272b")
 
 
-def _fan(d, z=FAN_Z):
-    d.disc(0.0, z, 0.185, -0.002, TRIM)
-    d.disc(0.0, z, 0.157, -0.003, HOLE, amb=0.9, dif=0.2, spec=0.0)
-    d.disc(0.0, z, 0.135, -0.004, FAN_CORE)
+def _fan(d):
+    d.disc(0.0, FAN_Z, 0.185, -0.002, TRIM)
+    d.disc(0.0, FAN_Z, 0.157, -0.003, HOLE, amb=0.9, dif=0.2, spec=0.0)
+    d.disc(0.0, FAN_Z, 0.135, -0.004, FAN_CORE)
     if d.detail:
         for i in range(20):
             t = 2 * math.pi * i / 20
-            d.scene.line([(0.135 * k * math.cos(t), -0.005, z + 0.135 * k * math.sin(t)) for k in (0.72, 0.98)], FAN_BLADES, 0.005)
-        d.disc(0.0, z, 0.02, -0.005, FAN_HUB, sides=12)
+            d.scene.line([(0.135 * k * math.cos(t), -0.005, FAN_Z + 0.135 * k * math.sin(t)) for k in (0.72, 0.98)], FAN_BLADES, 0.005)
+        d.disc(0.0, FAN_Z, 0.02, -0.005, FAN_HUB, sides=12)
+
+
+def draw_head(d):
+    """The head itself, for the toolhead art and the unit drawing alike."""
+    w = HALF_WIDTH
+    d.scene.prism([(w, SHROUD_DEPTH), (w, DEPTH), (-w, DEPTH), (-w, SHROUD_DEPTH)], BOTTOM + 0.03, TOP, BODY)
+    # Fewer bands on the small tier, where their seams would stripe the white.
+    lofted_cover(d, _lean, _half_width, CORNER_BEVEL, BOTTOM, TOP, SHROUD_DEPTH, WHITE, stations=48 if d.detail else 10)
+    _deck(d)
+    _fan(d)
+    if d.detail:
+        wordmark(d, "snapmaker", 0.0, LOGO_Z, 0.034, 0.05, 0.01, "#4a4d54")
+        d.scene.line([(-0.26, -0.001, SEAM_Z), (0.26, -0.001, SEAM_Z)], TRIM, 0.005)
 
 
 def draw_art(scene, tier):
     d = Drawing(scene, tier)
     d.nozzle(TIP[0], TIP[1], 0.06, r_top=0.024, r_tip=0.008, z_tip=TIP[2])
-    lofted_cover(d, _lean, _half_width, CORNER_BEVEL, BOTTOM, TOP, DEPTH, WHITE)
-    _top_plate(d)
-    _fan(d)
-    if d.detail:
-        wordmark(d, "snapmaker", 0.0, 0.79, 0.034, 0.05, 0.01, "#70737a")
-        d.scene.line([(-0.26, -0.001, SEAM_Z), (0.26, -0.001, SEAM_Z)], TRIM, 0.005)
+    draw_head(d)
 
 
-HEAD = HeadDef("snapmaker_u1", "SNAPMAKER_U1", draw_art, TIP, entry=(0.0, 0.28, TOP + 0.045))
+HEAD = HeadDef("snapmaker_u1", "SNAPMAKER_U1", draw_art, TIP, entry=ENTRY)
