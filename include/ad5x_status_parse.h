@@ -87,6 +87,11 @@ struct ZColorSilentResult {
     /// `color_limit` of a zmod_ifs / zmod_color object: how many ports the
     /// firmware drives. nullopt when the frame did not say.
     std::optional<int> port_count;
+    /// zmod_ifs `available`: false while the IFS does not answer on its serial
+    /// link, when Ports and Chan still hold the reading from before the drop.
+    /// nullopt when the frame did not say (a diff frame, or a firmware that
+    /// does not publish it).
+    std::optional<bool> ifs_available;
 };
 
 /// Parse a GET_ZCOLOR SILENT=1 response, with the IFS_STATUS JSON line that

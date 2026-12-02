@@ -962,6 +962,7 @@ translations:
   Check filament: Verificar filamento
   Check for Updates: Verificar Atualizações
   Check Slot: Verificar slot
+  Check its cable and power. Lane actions return once it answers.: "Verifique o cabo e a alimentação. As ações de lane voltam quando ele responder."
   Check slot failed: Falha ao verificar slot
   Check Slots: Verificar
   Check slots failed: Falha ao verificar slots
@@ -2127,6 +2128,7 @@ translations:
   Filament stuck inside the CFS hub: Filamento preso dentro do hub do CFS
   Filament stuck on the nozzle: 'Filamento grudado no bico'
   Filament system found: 'Sistema de filamento encontrado'
+  Filament system not responding: "O sistema de filamento não responde"
   Filament tracking & label printing: Rastreamento de filamento e impressão de etiquetas
   Filament tracking and inventory: Rastreamento e inventário de filamento
   FilamentSensor: Sensor de Filamento

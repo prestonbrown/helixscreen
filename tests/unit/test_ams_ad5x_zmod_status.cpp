@@ -7,17 +7,21 @@
 // the pushed frames land through the SAME apply path the macro responses use,
 // including Moonraker's diff frames, which carry only what changed.
 
+#include "../fake_moonraker_client.h"
 #include "../lvgl_test_fixture.h"
+#include "../lvgl_ui_test_fixture.h"
 #include "ams_backend_ad5x_ifs.h"
 #include "ams_backend_mock.h"
 #include "ams_insert_signals.h"
 #include "ams_state.h"
 #include "ams_types.h"
 #include "app_globals.h"
+#include "helix-xml/src/xml/lv_xml.h"
 #include "preflight_validator.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
 #include "test_helpers/ad5x_ifs_test_access.h"
+#include "test_helpers/ad5x_ifs_test_fixtures.h"
 #include "test_helpers/backend_harness.h"
 #include "test_helpers/log_capture.h"
 #include "test_helpers/registered_backend.h"
@@ -496,4 +500,252 @@ TEST_CASE_METHOD(LVGLTestFixture, "A backend without insert signals keeps its sl
     const auto info = backend->get_slot_info(0);
     CHECK(slots[0].is_empty ==
           (info.status == helix::SlotStatus::EMPTY || info.status == helix::SlotStatus::UNKNOWN));
+}
+
+namespace {
+
+/// zmod_ifs as Z-Mod publishes it once the IFS stops answering on its serial
+/// link: available=false beside the Ports and Chan read before the drop.
+json ifs_link_frame(bool available, std::vector<bool> ports) {
+    return json{{"zmod_ifs", {{"available", available}, {"Chan", 1}, {"Ports", ports}}}};
+}
+
+} // namespace
+
+TEST_CASE("AD5X IFS reads offline while zmod_ifs reports it unavailable",
+          "[ams][ad5x_ifs][zmod_status][2240]") {
+    helix::test::GcodeCaptureBackend<AmsBackendAd5xIfs> backend;
+    LogCapture log;
+    backend.feed(ifs_link_frame(true, {true, true, false, false}));
+    REQUIRE(backend.get_slot_info(1).status == helix::SlotStatus::AVAILABLE);
+    REQUIRE(backend.get_system_info().units.at(0).connected);
+
+    backend.feed(ifs_link_frame(false, {true, true, false, false}));
+    // A second offline frame carrying a changed stale reading.
+    backend.feed(json{{"zmod_ifs", {{"Ports", json::array({false, false, false, true})}}}});
+
+    // The unit the screens bind to reads disconnected, and the last port
+    // reading is not shown as presence.
+    CHECK_FALSE(backend.get_system_info().units.at(0).connected);
+    CHECK(backend.get_slot_info(1).status == helix::SlotStatus::UNKNOWN);
+    CHECK_FALSE(backend.as<helix::IInsertSignals>()->slot_insert_presence(1).has_value());
+    CHECK_FALSE(Ad5xIfsTestAccess::port_presence(backend, 3));
+    CHECK(log.count_containing("IFS not responding") == 1);
+
+    // Every lane action is refused before anything is sent.
+    CHECK(backend.load_filament(1).result == helix::AmsResult::NOT_CONNECTED);
+    CHECK(backend.unload_filament(0).result == helix::AmsResult::NOT_CONNECTED);
+    CHECK(backend.change_tool(1).result == helix::AmsResult::NOT_CONNECTED);
+    CHECK(backend.eject_lane(1).result == helix::AmsResult::NOT_CONNECTED);
+    CHECK(backend.recover().result == helix::AmsResult::NOT_CONNECTED);
+    CHECK(backend.reset().result == helix::AmsResult::NOT_CONNECTED);
+    CHECK(backend.enable_bypass().result == helix::AmsResult::NOT_CONNECTED);
+    Ad5xIfsTestAccess::set_action(backend, AmsAction::ERROR);
+    CHECK(backend.clear_fault(0).result == helix::AmsResult::NOT_CONNECTED);
+    Ad5xIfsTestAccess::set_action(backend, AmsAction::IDLE);
+    CHECK(backend.sent().empty());
+
+    // Back, but the frame saying so carries no port reading: what the lanes
+    // held before the outage is not trusted.
+    backend.feed(json{{"zmod_ifs", {{"available", true}}}});
+    CHECK(log.count_containing("IFS answering again") == 1);
+    CHECK(backend.get_slot_info(1).status == helix::SlotStatus::UNKNOWN);
+    CHECK(backend.eject_lane(1).result == helix::AmsResult::NOT_CONNECTED);
+    CHECK(backend.sent().empty());
+
+    backend.feed(ifs_link_frame(true, {true, true, false, false}));
+    CHECK(backend.get_system_info().units.at(0).connected);
+    CHECK(backend.get_slot_info(1).status == helix::SlotStatus::AVAILABLE);
+    CHECK(backend.eject_lane(1).success());
+    CHECK_FALSE(backend.sent().empty());
+}
+
+TEST_CASE("AD5X IFS re-reads its state when the link comes back",
+          "[ams][ad5x_ifs][zmod_status][2240]") {
+    helix::test::StartedBackend<AmsBackendAd5xIfs> backend;
+    backend.fire_status(ifs_link_frame(true, {true, false, false, false}));
+    backend.fire_status(ifs_link_frame(false, {true, false, false, false}));
+
+    // Lane 1 was emptied and lane 2 filled while the link was down. The frame
+    // that brings it back is a diff and carries only `available`.
+    backend.wire().respond_to(
+        "printer.objects.query",
+        json{{"status",
+              {{"zmod_ifs",
+                {{"available", true}, {"Chan", 2}, {"Ports", {false, true, false, false}}}}}}});
+    const auto queries = backend.wire().fake_client().rpc_count("printer.objects.query");
+    backend.fire_status(json{{"zmod_ifs", {{"available", true}}}});
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+
+    REQUIRE(backend.wire().fake_client().rpc_count("printer.objects.query") == queries + 1);
+    CHECK_FALSE(Ad5xIfsTestAccess::port_presence(backend, 0));
+    CHECK(Ad5xIfsTestAccess::port_presence(backend, 1));
+    CHECK(backend.get_slot_info(1).status == helix::SlotStatus::AVAILABLE);
+}
+
+namespace {
+
+/// Status frames straight to the backend, over a client whose answers the
+/// test gives itself.
+class FedAd5xIfs : public AmsBackendAd5xIfs {
+  public:
+    using AmsBackendAd5xIfs::AmsBackendAd5xIfs;
+    void feed(const json& status) {
+        handle_status_update(
+            json{{"method", "notify_status_update"}, {"params", json::array({status, 0.0})}});
+        helix::ui::UpdateQueue::instance().drain();
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLTestFixture, "AD5X IFS keeps its lanes unknown when the re-read fails",
+                 "[ams][ad5x_ifs][zmod_status][2240]") {
+    helix::test::FakeMoonrakerClient client;
+    FedAd5xIfs backend(nullptr, &client);
+    backend.feed(ifs_link_frame(true, {true, true, false, false}));
+    backend.feed(ifs_link_frame(false, {true, true, false, false}));
+    backend.feed(json{{"zmod_ifs", {{"available", true}}}});
+
+    // Every attempt fails; each failure asks once more, up to the bound.
+    const size_t retries = AmsBackendAd5xIfs::kIfsRefreshRetryDelaysMs.size();
+    for (size_t attempt = 0; attempt <= retries; ++attempt) {
+        const auto* query = client.last_rpc("printer.objects.query");
+        REQUIRE(query != nullptr);
+        REQUIRE(query->error_cb);
+        MoonrakerError err;
+        err.message = "Klippy busy";
+        query->error_cb(err);
+        helix::ui::UpdateQueue::instance().drain();
+        // Past the longest wait, so a scheduled retry has asked.
+        process_lvgl(static_cast<int>(AmsBackendAd5xIfs::kIfsRefreshRetryDelaysMs.back()) + 500);
+        helix::ui::UpdateQueue::instance().drain();
+    }
+
+    CHECK(client.rpc_count("printer.objects.query") == retries + 1);
+    CHECK(backend.get_slot_info(0).status == helix::SlotStatus::UNKNOWN);
+    CHECK(backend.get_slot_info(1).status == helix::SlotStatus::UNKNOWN);
+    CHECK_FALSE(backend.get_system_info().units.at(0).connected);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "AD5X IFS offline drives the filament screens' disconnected chip",
+                 "[ams][ad5x_ifs][zmod_status][disconnected][2240]") {
+    auto& ams = helix::AmsState::instance();
+    ams.deinit_subjects();
+    helix::test::RegisteredWired<AmsBackendAd5xIfs> backend;
+    ams.init_subjects(true);
+    const auto chip_flag = [&ams]() {
+        ams.sync_from_backend();
+        helix::ui::UpdateQueue::instance().drain();
+        lv_subject_t* subject = lv_xml_get_subject(nullptr, "ams_all_units_disconnected");
+        REQUIRE(subject != nullptr);
+        return lv_subject_get_int(subject);
+    };
+
+    backend->fire_status(ifs_link_frame(true, {true, false, false, false}));
+    CHECK(chip_flag() == 0);
+    backend->fire_status(ifs_link_frame(false, {true, false, false, false}));
+    CHECK(chip_flag() == 1);
+    backend->fire_status(ifs_link_frame(true, {true, false, false, false}));
+    CHECK(chip_flag() == 0);
+}
+
+TEST_CASE("AD5X IFS offline still lets a running operation be cancelled",
+          "[ams][ad5x_ifs][zmod_status][2240]") {
+    helix::test::GcodeCaptureBackend<AmsBackendAd5xIfs> backend;
+    backend.feed(ifs_link_frame(false, {true, false, false, false}));
+    Ad5xIfsTestAccess::set_action(backend, AmsAction::LOADING);
+
+    CHECK(backend.cancel().success());
+    CHECK(backend.sent() == std::vector<std::string>{"IFS_UNLOCK"});
+}
+
+TEST_CASE("AD5X IFS offline leaves only the seated lane's tube filled",
+          "[ams][ad5x_ifs][zmod_status][2240]") {
+    helix::test::GcodeCaptureBackend<AmsBackendAd5xIfs> backend;
+    const json head_loaded{
+        {"zmod_ifs_switch_sensor head_switch_sensor", {{"filament_detected", true}}}};
+    backend.feed(head_loaded);
+    backend.feed(ifs_link_frame(true, {true, true, false, false}));
+    REQUIRE(backend.get_slot_filament_segment(0) == helix::PathSegment::NOZZLE);
+    REQUIRE(backend.get_slot_filament_segment(1) == helix::PathSegment::HUB);
+    // An idle loaded lane: the motion sensor reads no movement, the head
+    // switch still reads filament.
+    backend.feed(
+        json{{"zmod_ifs_motion_sensor ifs_motion_sensor", {{"filament_detected", false}}}});
+
+    backend.feed(ifs_link_frame(false, {true, true, false, false}));
+    CHECK(backend.get_filament_segment() == helix::PathSegment::NOZZLE);
+    CHECK(backend.get_slot_info(0).status == helix::SlotStatus::LOADED);
+    CHECK(backend.get_slot_filament_segment(0) == helix::PathSegment::NOZZLE);
+    CHECK(backend.get_slot_filament_segment(1) == helix::PathSegment::NONE);
+}
+
+TEST_CASE_METHOD(helix::test::Ad5xRunoutFixture,
+                 "AD5X IFS runout while offline offers nothing that needs the IFS",
+                 "[ams][ad5x_ifs][runout][2240]") {
+    helix::test::StartedBackend<AmsBackendAd5xIfs> backend;
+    Ad5xIfsTestAccess::set_zcolor_supported(backend, false);
+    set_print_state(helix::PrintJobState::PAUSED);
+    set_homed_axes("xyz");
+    seat_then_drop_head(backend);
+    Ad5xIfsTestAccess::set_current_slot(backend, 2);
+    REQUIRE(runs_out_after_dwell(backend));
+    REQUIRE(Ad5xIfsTestAccess::runout_slot(backend) == 2);
+    backend.fire_status(ifs_link_frame(false, {true, true, true, false}));
+
+    const auto ev = backend.current_error();
+    REQUIRE(ev.has_value());
+    REQUIRE_FALSE(ev->recovery_actions.empty());
+    for (const auto& a : ev->recovery_actions) {
+        CHECK(a.gcode.find("INSERT_PRUTOK_IFS") == std::string::npos);
+        CHECK(a.gcode.find("IFS_UNLOCK") == std::string::npos);
+    }
+    CHECK(ev->detail.find(backend.link_refusal().user_msg) != std::string::npos);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "AD5X IFS offline preflight names the link, not an empty lane",
+                 "[ams][ad5x_ifs][zmod_status][preflight_validator][2240]") {
+    helix::test::RegisteredWired<helix::AmsBackendAd5xIfs> backend;
+    backend->fire_status(live_color_frame());
+    backend->fire_status(ifs_link_frame(false, {true, false, false, true}));
+
+    const std::vector<helix::GcodeToolInfo> tools = {{0, 0xA03CF7, "PLA"}};
+    helix::ToolMapping m;
+    m.tool_index = 0;
+    m.mapped_slot = 0;
+    m.mapped_backend = 0;
+    auto& ams = helix::AmsState::instance();
+    const auto result = helix::PreflightValidator::validate(
+        tools, ams.collect_available_slots(), {m}, helix::FirmwareRouting::identity(),
+        /*bypass_active=*/false, /*material_needed=*/false);
+    REQUIRE(result.checks.size() == 1);
+    CHECK(result.checks[0].severity == helix::ToolCheck::Severity::EmptySlot);
+    CHECK(result.checks[0].reason == backend->link_refusal().user_msg);
+}
+
+TEST_CASE("AD5X IFS reads the link from a polled IFS_STATUS answer too",
+          "[ams][ad5x_ifs][zmod_status][2240]") {
+    helix::test::GcodeCaptureBackend<AmsBackendAd5xIfs> backend;
+    Ad5xIfsTestAccess::set_zcolor_query_active(backend, true);
+    REQUIRE(Ad5xIfsTestAccess::on_gcode_response_line(
+        backend, R"(// {"Chan": 1, "available": false, "Ports": [true, false, false, false]})"));
+    Ad5xIfsTestAccess::finalize_zcolor_response(backend);
+
+    CHECK_FALSE(backend.link_refusal().success());
+    CHECK_FALSE(backend.get_system_info().units.at(0).connected);
+}
+
+TEST_CASE_METHOD(ZmodChangeIdleFixture, "AD5X IFS refuses to cancel a Z-Mod filament change",
+                 "[ams][ad5x_ifs][zmod_status][cancel][2240]") {
+    helix::test::GcodeCaptureBackend<AmsBackendAd5xIfs> backend;
+    backend.feed(change_macro_frame(99));
+    set_idle_state("Printing");
+    backend.feed(change_macro_frame(1));
+    REQUIRE(backend.get_current_action() == AmsAction::SELECTING);
+    REQUIRE_FALSE(backend.can_cancel_operation());
+
+    CHECK_FALSE(backend.cancel().success());
+    CHECK(backend.sent().empty());
 }

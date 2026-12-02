@@ -232,11 +232,13 @@ struct MachineOpGating {
  * @param reset_moves_filament  AmsBackend::reset_moves_filament(); false when
  *                              there is no backend, since a Reset that reaches
  *                              no backend moves nothing.
+ * @param unit_offline          unit_link_refusal() refuses: the backend
+ *                              refuses both, so both grey.
  */
-[[nodiscard]] inline MachineOpGating compute_machine_op_gating(bool print_blocks_op,
-                                                               bool reset_moves_filament) {
-    return {/*reset_disabled=*/print_blocks_op && reset_moves_filament,
-            /*check_gates_disabled=*/print_blocks_op};
+[[nodiscard]] inline MachineOpGating
+compute_machine_op_gating(bool print_blocks_op, bool reset_moves_filament, bool unit_offline) {
+    return {/*reset_disabled=*/unit_offline || (print_blocks_op && reset_moves_filament),
+            /*check_gates_disabled=*/unit_offline || print_blocks_op};
 }
 
 /**
