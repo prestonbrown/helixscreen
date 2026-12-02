@@ -57,8 +57,16 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/panel_widget_size_harness.h"
+#include "../test_helpers/scoped_breakpoint.h"
+#include "display_settings_manager.h"
 #include "panel_widget_size.h"
 #include "src/ui/panel_widgets/fan_stack_widget.h"
+#include "ui/fan_spin_animation.h"
+
+#include <array>
+#include <cstring>
+#include <string>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -469,12 +477,11 @@ TEST_CASE_METHOD(LVGLUITestFixture, "fan_stack rows fit the cell they were grant
  * The name and speed must stay on ONE line under the glyph — that is what the
  * `fan_stack_*_value` wrapper in panel_widget_fan_stack.xml exists for, and a
  * row flipped to a column without it would break them onto separate lines.
- * And the name gets a MEASURED ladder here rather than the width band: a
- * stacked row hands the name+speed pair the widget's whole content width, so
- * the band (which answers "does a resolved name fit BESIDE the glyph") is
- * calibrated for the wrong layout. Both ends of that ladder are pinned — a
- * sub-band column that still fits a word gets one, a column that fits nothing
- * falls back to the single letter.
+ * And the name gets a MEASURED ladder here rather than the width band: the
+ * band answers "does a resolved name fit BESIDE the glyph", which is the wrong
+ * question once the name has a line of its own. Both ends are pinned: a
+ * sub-band box with room for the Rows line (speed over name, beside the glyph)
+ * shows a word, a column that fits nothing falls back to the single letter.
  */
 TEST_CASE_METHOD(LVGLUITestFixture, "fan_stack stacks icons above name+speed only when it fits",
                  "[widget_size][fan_stack][panel_widget]") {
@@ -511,40 +518,40 @@ TEST_CASE_METHOD(LVGLUITestFixture, "fan_stack stacks icons above name+speed onl
     CHECK(lv_obj_get_x(part_icon) + lv_obj_get_width(part_icon) <= lv_obj_get_x(part_value));
     CHECK(name_and_speed_share_a_line());
 
-    // Taller than a cell, with room: glyph moves above the pair, text goes to
-    // font_body — a rung past the font_small that the width band alone buys.
+    auto speed_over_name_beside_glyph = [&]() {
+        return lv_obj_get_style_flex_flow(part_row, LV_PART_MAIN) == LV_FLEX_FLOW_ROW &&
+               lv_obj_get_x(part_icon) + lv_obj_get_width(part_icon) <= lv_obj_get_x(part_value) &&
+               lv_obj_get_y(part_speed) + lv_obj_get_height(part_speed) <= lv_obj_get_y(part_name);
+    };
+
+    // Taller than a cell, with room beside the glyph: each fan is a line with
+    // the heading-size speed over its name, right of the glyph (Rows). The
+    // name has its own line, so it is a word although the column is BELOW
+    // w_normal(), where the width band alone would force the single letter.
     h.resize(2, 4, w_normal() - 1, 400);
+    process_lvgl(30);
+    CHECK(speed_over_name_beside_glyph());
+    CHECK(lv_obj_get_style_text_font(part_speed, LV_PART_MAIN) ==
+          theme_manager_get_font("font_heading"));
+    CHECK(std::string(lv_label_get_text(part_name)) != lv_tr("P"));
+
+    // Too narrow for that line: the glyph moves above the name+speed pair,
+    // which stays one line, and a column with no room for any word falls back
+    // to the single letter rather than overflowing.
+    h.resize(2, 4, 40, 400);
     process_lvgl(30);
     CHECK(lv_obj_get_style_flex_flow(part_row, LV_PART_MAIN) == LV_FLEX_FLOW_COLUMN);
     CHECK(lv_obj_get_y(part_icon) + lv_obj_get_height(part_icon) <= lv_obj_get_y(part_value));
     CHECK(lv_obj_get_style_text_font(part_speed, LV_PART_MAIN) ==
           theme_manager_get_font("font_body"));
-    CHECK(lv_obj_get_style_text_font(part_name, LV_PART_MAIN) ==
-          theme_manager_get_font("font_body"));
-
-    // ...and the pair is still one line, not two.
     CHECK(name_and_speed_share_a_line());
-
-    // A stacked row puts the name on its own line, so the glyph is no longer
-    // competing for that width and a longer form fits than the width band
-    // would allow beside it. This column is BELOW w_normal() — the band alone
-    // would force the single letter — yet the name is a word.
-    CHECK(std::string(lv_label_get_text(part_name)) != lv_tr("P"));
-
-    // The longer form is measured, not assumed: a column with no room for any
-    // word still falls back to the single letter rather than overflowing.
-    h.resize(2, 4, 40, 400);
-    process_lvgl(30);
-    CHECK(lv_obj_get_style_flex_flow(part_row, LV_PART_MAIN) == LV_FLEX_FLOW_COLUMN);
     CHECK(std::string(lv_label_get_text(part_name)) == lv_tr("P"));
 
-    // Wide AND tall: the name still shares its line with the speed under the
-    // glyph.
+    // Wide AND tall, but not wide enough for columns: still a line per fan.
     h.resize(4, 4, w_normal(), 400);
     process_lvgl(30);
-    CHECK(lv_obj_get_style_flex_flow(part_row, LV_PART_MAIN) == LV_FLEX_FLOW_COLUMN);
+    CHECK(speed_over_name_beside_glyph());
     CHECK(std::string(lv_label_get_text(part_name)) != lv_tr("P"));
-    CHECK(name_and_speed_share_a_line());
 
     // Every visible row uses the SAME form, at every width. Picking each row's
     // own longest-that-fits would render "Part / Hotend / C", which reads as a
@@ -571,4 +578,303 @@ TEST_CASE_METHOD(LVGLUITestFixture, "fan_stack stacks icons above name+speed onl
     CHECK(lv_obj_get_x(part_icon) + lv_obj_get_width(part_icon) <= lv_obj_get_x(part_value));
     CHECK(lv_obj_get_style_text_font(part_speed, LV_PART_MAIN) ==
           theme_manager_get_font("font_xs"));
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture, "fan_stack at 2x1 lays the fans side by side",
+                 "[widget_size][fan_stack][wide]") {
+    require_font_tokens_distinct();
+    state().fan_state().init_fans(
+        {"fan", "heater_fan hotend_fan", "fan_generic chamber_circulation"});
+    helix::ui::UpdateQueue::instance().drain();
+
+    PanelWidgetHarness<FanStackWidget> h(test_screen(), "fan_stack", state());
+    lv_obj_t* part_row = h.child("fan_stack_part_row");
+    lv_obj_t* hotend_row = h.child("fan_stack_hotend_row");
+    lv_obj_t* aux_row = h.child("fan_stack_aux_row");
+    lv_obj_t* part_icon = h.child("fan_stack_part_icon");
+    lv_obj_t* part_value = h.child("fan_stack_part_value");
+    lv_obj_t* hotend_value = h.child("fan_stack_hotend_value");
+    lv_obj_t* aux_value = h.child("fan_stack_aux_value");
+    REQUIRE(part_row != nullptr);
+    REQUIRE(!lv_obj_has_flag(aux_row, LV_OBJ_FLAG_HIDDEN));
+
+    // 2x1 cells = 4x2 tracks.
+    h.resize(4, 2, 2 * w_normal() + 40, 4 * h_tall() / 3);
+    process_lvgl(30);
+    lv_obj_update_layout(h.root());
+
+    CHECK(lv_obj_get_style_flex_flow(h.root(), LV_PART_MAIN) == LV_FLEX_FLOW_ROW);
+    CHECK(lv_obj_get_y(part_row) == lv_obj_get_y(hotend_row));
+    CHECK(lv_obj_get_y(hotend_row) == lv_obj_get_y(aux_row));
+    CHECK(lv_obj_get_x(part_row) + lv_obj_get_width(part_row) <= lv_obj_get_x(hotend_row));
+    CHECK(lv_obj_get_x(hotend_row) + lv_obj_get_width(hotend_row) <= lv_obj_get_x(aux_row));
+    CHECK(lv_obj_get_x(aux_row) + lv_obj_get_width(aux_row) <= lv_obj_get_width(h.root()));
+
+    // Glyph over a large speed over a small name, each pair inside its own column.
+    lv_obj_t* part_speed = h.child("fan_stack_part_speed");
+    lv_obj_t* part_name = h.child("fan_stack_part_name");
+    CHECK(lv_obj_get_y(part_icon) + lv_obj_get_height(part_icon) <= lv_obj_get_y(part_value));
+    CHECK(lv_obj_get_y(part_speed) + lv_obj_get_height(part_speed) <= lv_obj_get_y(part_name));
+    CHECK(lv_obj_get_style_text_font(part_speed, LV_PART_MAIN)->line_height >
+          lv_obj_get_style_text_font(part_name, LV_PART_MAIN)->line_height);
+    for (lv_obj_t* value : {part_value, hotend_value, aux_value}) {
+        lv_obj_t* col = lv_obj_get_parent(value);
+        CHECK(lv_obj_get_x(value) >= 0);
+        CHECK(lv_obj_get_x(value) + lv_obj_get_width(value) <= lv_obj_get_width(col));
+    }
+
+    // One cell again: rows stack in a column.
+    h.resize(2, 2, w_normal() - 1, h_tall() - 1);
+    process_lvgl(30);
+    CHECK(lv_obj_get_style_flex_flow(h.root(), LV_PART_MAIN) == LV_FLEX_FLOW_COLUMN);
+    CHECK(lv_obj_get_y(part_row) < lv_obj_get_y(hotend_row));
+}
+
+// The columns draw the fan glyph larger; it must still turn about its own
+// center, in proportion to the speed, when animations are on.
+TEST_CASE_METHOD(LVGLUITestFixture, "fan_stack columns spin a bigger glyph about its center",
+                 "[widget_size][fan_stack][wide]") {
+    require_font_tokens_distinct();
+    auto& display = helix::DisplaySettingsManager::instance();
+    // Restores the setting on every exit, including a failed REQUIRE.
+    struct AnimationsGuard {
+        helix::DisplaySettingsManager& display;
+        bool previous;
+        ~AnimationsGuard() {
+            display.set_animations_enabled(previous);
+        }
+    } animations_guard{display, display.get_animations_enabled()};
+    display.set_animations_enabled(true);
+
+    state().fan_state().init_fans(
+        {"fan", "heater_fan hotend_fan", "fan_generic chamber_circulation"});
+    state().fan_state().update_fan_speed("fan", 0.35);
+    helix::ui::UpdateQueue::instance().drain();
+
+    {
+        PanelWidgetHarness<FanStackWidget> h(test_screen(), "fan_stack", state());
+        lv_obj_t* icon = h.child("fan_stack_part_icon");
+        lv_obj_t* row = h.child("fan_stack_part_row");
+        REQUIRE(icon != nullptr);
+
+        h.resize(4, 2, 2 * w_normal() + 40, 4 * h_tall() / 3);
+        process_lvgl(30);
+        lv_obj_update_layout(h.root());
+        REQUIRE(lv_obj_get_style_flex_flow(h.root(), LV_PART_MAIN) == LV_FLEX_FLOW_ROW);
+
+        // Larger than the 24px glyph the stacked rows use.
+        CHECK(lv_obj_get_style_text_font(icon, LV_PART_MAIN)->line_height >
+              mdi_icons_24.line_height);
+
+        // Spinning, about the glyph's own center rather than a corner, and the
+        // glyph sits centered in its column so the spin stays in the column.
+        CHECK(lv_anim_get(icon, helix::ui::fan_spin_anim_cb) != nullptr);
+        CHECK(lv_obj_get_style_transform_pivot_x(icon, LV_PART_MAIN) == LV_PCT(50));
+        CHECK(lv_obj_get_style_transform_pivot_y(icon, LV_PART_MAIN) == LV_PCT(50));
+        const int icon_mid = lv_obj_get_x(icon) + lv_obj_get_width(icon) / 2;
+        CHECK(std::abs(icon_mid - lv_obj_get_width(row) / 2) <= 2);
+    }
+}
+
+// The 800x480 2x1 grant (233x112) is tall enough for the heading-size speed;
+// a larger margin than the columns need would step it down a tier.
+TEST_CASE_METHOD(LVGLUITestFixture, "fan_stack 2x1 columns take the heading speed font",
+                 "[widget_size][fan_stack][wide]") {
+    require_font_tokens_distinct();
+    state().fan_state().init_fans(
+        {"fan", "heater_fan hotend_fan", "fan_generic chamber_circulation"});
+    helix::ui::UpdateQueue::instance().drain();
+
+    PanelWidgetHarness<FanStackWidget> h(test_screen(), "fan_stack", state());
+    h.resize(4, 2, 233, 112);
+    process_lvgl(30);
+
+    REQUIRE(lv_obj_get_style_flex_flow(h.root(), LV_PART_MAIN) == LV_FLEX_FLOW_ROW);
+    CHECK(lv_obj_get_style_text_font(h.child("fan_stack_part_speed"), LV_PART_MAIN) ==
+          theme_manager_get_font("font_heading"));
+    // The glyph is the largest that suits the heading speed (at most twice its
+    // line height), never the 16px of a one-cell box.
+    const lv_font_t* glyph =
+        lv_obj_get_style_text_font(h.child("fan_stack_part_icon"), LV_PART_MAIN);
+    CHECK(glyph->line_height >= mdi_icons_24.line_height);
+}
+
+namespace {
+
+// The real 1x2 grants: one cell wide, two tall.
+struct TallBox {
+    const char* name;
+    int32_t hor;
+    int32_t ver;
+    UiBreakpoint bp;
+    int width_px;
+    int height_px;
+};
+constexpr TallBox kTallBoxes[] = {
+    {"800x480 1x2", 800, 480, UiBreakpoint::Medium, 115, 231},
+    {"480x272 1x2", 480, 272, UiBreakpoint::Micro, 70, 130},
+};
+
+// @p child lies inside @p root's content box on both axes.
+bool inside_content(lv_obj_t* root, lv_obj_t* child) {
+    lv_area_t box;
+    lv_obj_get_content_coords(root, &box);
+    lv_area_t c;
+    lv_obj_get_coords(child, &c);
+    return c.x1 >= box.x1 && c.x2 <= box.x2 && c.y1 >= box.y1 && c.y2 <= box.y2;
+}
+
+void init_three_fans(PrinterState& ps) {
+    ps.fan_state().init_fans({"fan", "heater_fan hotend_fan", "fan_generic nevermore"});
+    ps.fan_state().update_fan_speed("fan", 1.0);
+    helix::ui::UpdateQueue::instance().drain();
+}
+
+} // namespace
+
+// One cell wide and two tall: each fan is a line of its own, the glyph at the
+// left and the large percentage beside it with the fan's word under it.
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "fan_stack at 1x2 puts each fan's speed and name beside its glyph",
+                 "[widget_size][fan_stack][tall]") {
+    lv_display_t* disp = lv_display_get_default();
+    REQUIRE(disp != nullptr);
+    init_three_fans(state());
+
+    for (const auto& c : kTallBoxes) {
+        ScopedResolution res(disp, c.hor, c.ver);
+        helix::test::ScopedBreakpoint bp(c.bp);
+        theme_manager_refresh_layout_constants(disp);
+        INFO(c.name);
+
+        PanelWidgetHarness<FanStackWidget> h(test_screen(), "fan_stack", state());
+        h.resize(2, 4, c.width_px, c.height_px);
+        process_lvgl(30);
+        lv_obj_update_layout(h.root());
+
+        REQUIRE(lv_obj_get_style_flex_flow(h.root(), LV_PART_MAIN) == LV_FLEX_FLOW_COLUMN);
+        int prev_bottom = -1;
+        int glyph_x = -1;
+        int rows_gap = -1;
+        for (const char* role : {"part", "hotend", "aux"}) {
+            const std::string p = std::string("fan_stack_") + role;
+            lv_obj_t* row = h.child((p + "_row").c_str());
+            lv_obj_t* icon = h.child((p + "_icon").c_str());
+            lv_obj_t* value = h.child((p + "_value").c_str());
+            lv_obj_t* speed = h.child((p + "_speed").c_str());
+            lv_obj_t* name = h.child((p + "_name").c_str());
+            REQUIRE(name != nullptr);
+            REQUIRE(!lv_obj_has_flag(row, LV_OBJ_FLAG_HIDDEN));
+            INFO(role << " name '" << lv_label_get_text(name) << "' speed '"
+                      << lv_label_get_text(speed) << "'");
+
+            CHECK(lv_obj_get_style_flex_flow(row, LV_PART_MAIN) == LV_FLEX_FLOW_ROW);
+            CHECK(lv_obj_get_y(row) > prev_bottom);
+            prev_bottom = lv_obj_get_y(row) + lv_obj_get_height(row);
+
+            lv_area_t ic, val, sp, nm;
+            lv_obj_get_coords(icon, &ic);
+            lv_obj_get_coords(value, &val);
+            lv_obj_get_coords(speed, &sp);
+            lv_obj_get_coords(name, &nm);
+            // Glyph left of the pair, the speed over the name, both starting
+            // at one x.
+            CHECK(ic.x2 < val.x1);
+            CHECK(sp.y2 < nm.y1);
+            CHECK(sp.x1 == nm.x1);
+            CHECK(lv_obj_get_style_text_font(speed, LV_PART_MAIN)->line_height >
+                  lv_obj_get_style_text_font(name, LV_PART_MAIN)->line_height);
+            // A word, never the single letter.
+            CHECK(std::strlen(lv_label_get_text(name)) > 1);
+            if (glyph_x < 0)
+                glyph_x = ic.x1;
+            CHECK(ic.x1 == glyph_x);
+
+            for (lv_obj_t* part : {row, icon, speed, name})
+                CHECK(inside_content(h.root(), part));
+            rows_gap = val.x1 - ic.x2 - 1;
+        }
+
+        // One cell of the same width: the glyph sits the same gap from its name.
+        h.resize(2, 2, c.width_px, c.height_px / 2);
+        process_lvgl(30);
+        lv_obj_update_layout(h.root());
+        lv_area_t ic, val;
+        lv_obj_get_coords(h.child("fan_stack_part_icon"), &ic);
+        lv_obj_get_coords(h.child("fan_stack_part_value"), &val);
+        const int cell_gap = val.x1 - ic.x2 - 1;
+        CHECK(rows_gap == cell_gap);
+        // The beside gap is the stack's space_xs, which the styles resolve at
+        // load: the 800x480 value under this test's theme.
+        if (c.bp == UiBreakpoint::Medium)
+            CHECK(cell_gap == theme_manager_get_spacing("space_xs"));
+    }
+    theme_manager_refresh_layout_constants(disp);
+}
+
+// The grid announces a new size before laying the tile out again, so the
+// widget's own content box still holds the previous size while it decides.
+TEST_CASE_METHOD(LVGLUITestFixture, "fan_stack lays a resize out for the new box, not the last one",
+                 "[widget_size][fan_stack][tall]") {
+    init_three_fans(state());
+
+    auto names_after = [&](std::vector<std::array<int, 4>> sizes) {
+        PanelWidgetHarness<FanStackWidget> h(test_screen(), "fan_stack", state());
+        for (const auto& [cs, rs, w, ht] : sizes) {
+            // The manager's order: size the tile and announce it, no layout between.
+            lv_obj_set_size(h.root(), w, ht);
+            h.widget().notify_size_changed(cs, rs, w, ht);
+            process_lvgl(30);
+        }
+        lv_obj_update_layout(h.root());
+        std::string names;
+        for (const char* n :
+             {"fan_stack_part_name", "fan_stack_hotend_name", "fan_stack_aux_name"}) {
+            lv_obj_t* lbl = h.child(n);
+            names += std::string(lv_label_get_text(lbl)) + "|";
+            lv_obj_t* value = lv_obj_get_parent(lbl);
+            INFO(n << " '" << lv_label_get_text(lbl) << "' value w " << lv_obj_get_width(value));
+            CHECK(inside_content(h.root(), value));
+        }
+        return names;
+    };
+
+    const std::array<int, 4> one_by_two{2, 4, 115, 231};
+    const std::array<int, 4> two_by_two{4, 4, 234, 231};
+    const std::array<int, 4> two_by_one{4, 2, 234, 113};
+    const std::array<int, 4> one_by_one{2, 2, 115, 113};
+
+    const std::string fresh_tall = names_after({one_by_two});
+    CHECK(names_after({two_by_two, one_by_two}) == fresh_tall);
+    CHECK(names_after({one_by_one, one_by_two}) == fresh_tall);
+
+    const std::string fresh_wide = names_after({two_by_one});
+    CHECK(names_after({one_by_two, two_by_one}) == fresh_wide);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture, "fan_stack names follow fans discovered after it was sized",
+                 "[widget_size][fan_stack]") {
+    // Sized before any fan is known, the rows read the role words. Discovery then
+    // resolves the names and shows the aux row; the stack lays itself out again
+    // for them rather than keeping the words it measured before.
+    state().fan_state().init_fans({});
+    helix::ui::UpdateQueue::instance().drain();
+
+    PanelWidgetHarness<FanStackWidget> h(test_screen(), "fan_stack", state());
+    h.resize(2, 2, 300, 112); // beside the glyph, wide enough for full names
+    process_lvgl(30);
+    REQUIRE(lv_obj_has_flag(h.child("fan_stack_aux_row"), LV_OBJ_FLAG_HIDDEN));
+
+    state().fan_state().init_fans(
+        {"fan", "heater_fan hotend_fan", "fan_generic chamber_circulation"});
+    helix::ui::UpdateQueue::instance().drain();
+    process_lvgl(30);
+
+    REQUIRE_FALSE(lv_obj_has_flag(h.child("fan_stack_aux_row"), LV_OBJ_FLAG_HIDDEN));
+    CHECK(std::string(lv_label_get_text(h.child("fan_stack_part_name"))) == "Part Cooling Fan");
+    const int cell_w = lv_obj_get_content_width(h.root());
+    for (const char* rn : {"fan_stack_part_row", "fan_stack_hotend_row", "fan_stack_aux_row"}) {
+        INFO(rn);
+        CHECK(lv_obj_get_width(h.child(rn)) <= cell_w);
+    }
 }
