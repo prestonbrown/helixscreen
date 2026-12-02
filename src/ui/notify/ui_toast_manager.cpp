@@ -473,6 +473,16 @@ void ToastManager::hide(toast_action_callback_t action_callback, void* user_data
     });
 }
 
+void ToastManager::hide_message(const char* message) {
+    if (!message) {
+        return;
+    }
+    if (observer_) {
+        observer_(Event{Event::Kind::HideMessage, ToastSeverity::INFO, message});
+    }
+    hide_where([message](const ToastInstance& t) { return t.message == message; });
+}
+
 bool ToastManager::is_visible() const {
     return visible_count() > 0;
 }

@@ -552,6 +552,7 @@ toast_action_callback_t g_shown_toast_action = nullptr;
 void* g_shown_toast_action_data = nullptr;
 toast_action_callback_t g_shown_toast_closed_cb = nullptr;
 toast_action_callback_t g_dismissed_toast_action = nullptr;
+std::vector<std::string> g_dismissed_toast_messages;
 void* g_dismissed_toast_action_data = nullptr;
 
 void call(const MessageHook& hook, const std::string& message) {
@@ -590,6 +591,10 @@ void route_notification(const helix::ui::NotificationEvent& e) {
 
 // Records what the real ToastManager was asked to show or dismiss.
 void route_toast(const ToastManager::Event& e) {
+    if (e.kind == ToastManager::Event::Kind::HideMessage) {
+        g_dismissed_toast_messages.push_back(e.message);
+        return;
+    }
     if (e.kind == ToastManager::Event::Kind::HideAction) {
         g_dismissed_toast_action = e.action_cb;
         g_dismissed_toast_action_data = e.action_user_data;
@@ -670,6 +675,11 @@ void set_test_toast_hook(std::function<void(ToastSeverity, const std::string&, u
     g_shown_toast_actions.clear();
     g_shown_toast_action = nullptr;
     g_dismissed_toast_action = nullptr;
+    g_dismissed_toast_messages.clear();
+}
+
+const std::vector<std::string>& dismissed_toast_messages() {
+    return g_dismissed_toast_messages;
 }
 
 bool last_action_toast_dismissed() {
