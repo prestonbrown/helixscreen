@@ -749,10 +749,6 @@ class FilamentPanel : public PanelBase {
     /// True when one did; a preheat another surface asked for is left to the
     /// heater, which the tap's own request replaces.
     bool cancel_pending_preheat();
-    /// The material an op acting on @p target_slot heats for: that slot, the
-    /// external spool (only when the slot names nothing), then the panel's
-    /// material preset. nullopt when none names one.
-    std::optional<helix::ui::PreheatTarget> resolve_material_preheat_temp(int target_slot) const;
     /// The panel's material preset, offered to FilamentOpHeater as the material
     /// to heat for when neither the lane nor the external spool names one.
     std::optional<helix::ui::PreheatTarget> preset_preheat_material() const;
@@ -766,9 +762,10 @@ class FilamentPanel : public PanelBase {
     /// That op failed: the heater forgets its ticket and leaves the nozzle hot.
     void heat_op_failed();
     /// Nozzle-temperature parameter values for @p op's macro, from the live target of
-    /// the extruder the op heats and the material resolve_material_preheat_temp()
-    /// names, held above that extruder's extrusion minimum and at most its max_temp
-    /// (helix::ui::resolve_op_nozzle(), helix::ui::nozzle_temp_prefill()).
+    /// the extruder the op heats and the material it heats for
+    /// (helix::ui::preheat_material_for_op(), the panel's preset as the fallback), held above that
+    /// extruder's extrusion minimum and at most its max_temp (helix::ui::resolve_op_nozzle(),
+    /// helix::ui::nozzle_temp_prefill()).
     std::map<std::string, std::string> macro_temp_prefill(helix::ui::FilamentMacroOp op) const;
     /// Which slot's material a given op should heat for. Load/Unload follow the
     /// dropdown selection (selected_op_slot); Extrude/Retract/Purge follow the
