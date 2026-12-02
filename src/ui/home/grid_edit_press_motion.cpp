@@ -2,8 +2,9 @@
 
 #include "grid_edit_press_motion.h"
 
+#include <spdlog/fmt/fmt.h>
+
 #include <cmath>
-#include <fmt/format.h>
 
 namespace helix {
 
