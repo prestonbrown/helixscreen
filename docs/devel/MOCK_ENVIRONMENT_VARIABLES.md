@@ -27,6 +27,20 @@ HELIX_AMS_GATES=8 ./build/bin/helix-screen --test
 HELIX_AMS_GATES=16 ./build/bin/helix-screen --test
 ```
 
+### `HELIX_MOCK_DISCOVERED_PRINTERS`
+
+Under `--test`, gives the setup wizard's connection step and the Add Printer / Change Host dialog a discovery that finds three printers, one of each row shape: an mDNS printer advertising a model, a LAN-sweep find carrying Klipper's host name, and a bare address on a non-default port. Without it `--test` runs no discovery and the discovered-printers dropdown stays hidden.
+
+| Property | Value |
+|----------|-------|
+| **Values** | on/off flag |
+| **Default** | off |
+| **File** | `include/mock_printer_discovery.h` (installed by `src/application/moonraker_manager.cpp`) |
+
+```bash
+HELIX_MOCK_DISCOVERED_PRINTERS=1 ./build/bin/helix-screen --test --wizard
+```
+
 ### `HELIX_MOCK_DOOR_OPEN`
 
 Makes every door-named `gcode_button` (`frontDoor`, `topDoor` on the Creator 5 personas, or one added with `HELIX_MOCK_OBJECTS="gcode_button door"`) report `RELEASED`, which a Door input reads as open. Without it door buttons report `PRESSED` (closed); every other button reports `RELEASED`.

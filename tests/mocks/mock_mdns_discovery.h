@@ -92,10 +92,18 @@ class MockMdnsDiscovery : public IMdnsDiscovery {
      * @param hostname Full hostname (e.g., "voron.local")
      * @param ip IPv4 address
      * @param port Service port
+     * @param model What the TXT record says it is; empty for none
      */
     void add_fake_printer(const std::string& name, const std::string& hostname,
-                          const std::string& ip, uint16_t port = 7125) {
-        fake_printers_.push_back({name, hostname, ip, port});
+                          const std::string& ip, uint16_t port = 7125,
+                          const std::string& model = "") {
+        DiscoveredPrinter printer;
+        printer.name = name;
+        printer.hostname = hostname;
+        printer.ip_address = ip;
+        printer.port = port;
+        printer.model = model;
+        fake_printers_.push_back(printer);
     }
 
     /**

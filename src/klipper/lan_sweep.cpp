@@ -124,6 +124,25 @@ size_t json_object_member(const std::string& s, size_t open, const char* key) {
     return (v < s.size() && s[v] == '{') ? v : std::string::npos;
 }
 
+/// The string value starting at @p at (its opening quote), or empty when it is not one.
+std::string json_string_at(const std::string& s, size_t at) {
+    if (at >= s.size() || s[at] != '"') {
+        return {};
+    }
+    const size_t end = s.find('"', at + 1);
+    return end == std::string::npos ? std::string() : s.substr(at + 1, end - at - 1);
+}
+
+/// Where the JSON object body of an HTTP response starts (its '{'), or npos.
+size_t http_json_body(const std::string& r) {
+    const size_t body_start = r.find("\r\n\r\n");
+    if (body_start == std::string::npos) {
+        return std::string::npos;
+    }
+    const size_t top = skip_json_space(r, body_start + 4);
+    return (top < r.size() && r[top] == '{') ? top : std::string::npos;
+}
+
 /// Waits up to @p timeout_ms for @p fd to become readable (or writable), true when it is.
 /// The firmware has select() linked already and poll() only as a wrapper around it; the
 /// desktop keeps poll(), which has no FD_SETSIZE ceiling.
@@ -160,12 +179,8 @@ MoonrakerProbe read_server_info_response(const std::string& http_response) {
     if (!ok && !refused) {
         return {};
     }
-    const size_t body_start = r.find("\r\n\r\n");
-    if (body_start == std::string::npos) {
-        return {};
-    }
-    const size_t top = skip_json_space(r, body_start + 4);
-    if (top >= r.size() || r[top] != '{') {
+    const size_t top = http_json_body(r);
+    if (top == std::string::npos) {
         return {};
     }
     // A scan of the top-level and member keys, which is all this needs, rather than a
@@ -186,23 +201,38 @@ MoonrakerProbe read_server_info_response(const std::string& http_response) {
     MoonrakerProbe probe(
         json_member(r, result, "moonraker_version") != std::string::npos ||
         (klippy != std::string::npos && json_member(r, result, "components") != std::string::npos));
-    if (probe.moonraker && klippy < r.size() && r[klippy] == '"') {
-        const size_t end = r.find('"', klippy + 1);
-        if (end != std::string::npos) {
-            probe.klippy_state = r.substr(klippy + 1, end - klippy - 1);
-        }
+    if (probe.moonraker) {
+        probe.klippy_state = json_string_at(r, klippy);
     }
     return probe;
+}
+
+std::string read_printer_info_hostname(const std::string& http_response) {
+    // Only a success carries Klipper's answer; a refusal or a proxy's error page is not it,
+    // whatever its body says.
+    const std::string& r = http_response;
+    const size_t space = r.compare(0, 5, "HTTP/") == 0 ? r.find(' ') : std::string::npos;
+    if (space == std::string::npos || space + 1 >= r.size() || r[space + 1] != '2') {
+        return {};
+    }
+    const size_t top = http_json_body(r);
+    const size_t result =
+        top == std::string::npos ? std::string::npos : json_object_member(r, top, "result");
+    return result == std::string::npos
+               ? std::string()
+               : discovered_printer_text(json_string_at(r, json_member(r, result, "hostname")));
 }
 
 bool is_moonraker_server_info_response(const std::string& http_response) {
     return read_server_info_response(http_response).moonraker;
 }
 
-std::string server_info_request(const std::string& host, uint16_t port,
-                                const std::string& api_key) {
+namespace {
+
+std::string moonraker_get_request(const char* path, const std::string& host, uint16_t port,
+                                  const std::string& api_key) {
     // HTTP/1.0 so the reply is not chunked and the server closes when done.
-    std::string request = "GET /server/info HTTP/1.0\r\nHost: " + host + ":" +
+    std::string request = std::string("GET ") + path + " HTTP/1.0\r\nHost: " + host + ":" +
                           std::to_string(port) + "\r\nAccept: application/json\r\n";
     if (!api_key.empty()) {
         request += std::string(moonraker_auth::kApiKeyHeader) + ": " + api_key + "\r\n";
@@ -210,10 +240,17 @@ std::string server_info_request(const std::string& host, uint16_t port,
     return request + "\r\n";
 }
 
-MoonrakerProbe probe_moonraker_http(const std::string& host, uint16_t port,
-                                    std::chrono::milliseconds connect_timeout,
-                                    std::chrono::milliseconds total_timeout,
-                                    const std::string& api_key) {
+/// What one plain-HTTP exchange got: the whole response, or why there was none.
+struct HttpExchange {
+    std::string response;
+    ConnectFailureKind failure = ConnectFailureKind::Unknown;
+};
+
+/// Sends @p request to @p host:@p port and reads the reply until the server closes, the
+/// reply passes 64 KB, or @p total_timeout runs out. Blocking.
+HttpExchange http_exchange(const std::string& host, uint16_t port, const std::string& request,
+                           std::chrono::milliseconds connect_timeout,
+                           std::chrono::milliseconds total_timeout) {
     using clock = std::chrono::steady_clock;
     const auto deadline = clock::now() + total_timeout;
     auto remaining_ms = [&deadline]() {
@@ -225,7 +262,7 @@ MoonrakerProbe probe_moonraker_http(const std::string& host, uint16_t port,
     sockaddr_in addr{};
     addr.sin_family = AF_INET;
     addr.sin_port = htons(port);
-    MoonrakerProbe failed;
+    HttpExchange failed;
     if (::inet_pton(AF_INET, host.c_str(), &addr.sin_addr) != 1) {
         // A name: Test Connection takes one; the sweep only ever passes addresses.
         addrinfo hints{};
@@ -272,7 +309,6 @@ MoonrakerProbe probe_moonraker_http(const std::string& host, uint16_t port,
         }
     }
 
-    const std::string request = server_info_request(host, port, api_key);
     size_t sent = 0;
     while (sent < request.size()) {
         const ssize_t n = ::send(fd, request.data() + sent, request.size() - sent, MSG_NOSIGNAL);
@@ -289,7 +325,7 @@ MoonrakerProbe probe_moonraker_http(const std::string& host, uint16_t port,
         return failed;
     }
 
-    // /server/info is a few KB; anything far larger is not it.
+    // Moonraker's answers here are a few KB; anything far larger is not one.
     constexpr size_t kMaxResponse = 64 * 1024;
     std::string response;
     char buf[2048];
@@ -304,7 +340,41 @@ MoonrakerProbe probe_moonraker_http(const std::string& host, uint16_t port,
         }
         response.append(buf, static_cast<size_t>(n));
     }
-    return read_server_info_response(response);
+    return {std::move(response), ConnectFailureKind::Unknown};
+}
+
+} // namespace
+
+std::string server_info_request(const std::string& host, uint16_t port,
+                                const std::string& api_key) {
+    return moonraker_get_request("/server/info", host, port, api_key);
+}
+
+MoonrakerProbe probe_moonraker_http(const std::string& host, uint16_t port,
+                                    std::chrono::milliseconds connect_timeout,
+                                    std::chrono::milliseconds total_timeout,
+                                    const std::string& api_key) {
+    HttpExchange ex = http_exchange(host, port, server_info_request(host, port, api_key),
+                                    connect_timeout, total_timeout);
+    if (ex.response.empty()) {
+        MoonrakerProbe none;
+        none.failure = ex.failure;
+        return none;
+    }
+    return read_server_info_response(ex.response);
+}
+
+MoonrakerProbe probe_moonraker_with_hostname(const std::string& host, uint16_t port,
+                                             std::chrono::milliseconds connect_timeout,
+                                             std::chrono::milliseconds total_timeout) {
+    MoonrakerProbe probe = probe_moonraker_http(host, port, connect_timeout, total_timeout);
+    if (probe.moonraker && !probe.login_required) {
+        probe.hostname = read_printer_info_hostname(
+            http_exchange(host, port, moonraker_get_request("/printer/info", host, port, ""),
+                          connect_timeout, total_timeout)
+                .response);
+    }
+    return probe;
 }
 
 // LanSweepDiscovery
@@ -334,14 +404,15 @@ void LanSweepDiscovery::run_on_worker(const std::shared_ptr<Sweep>& sweep) {
             if (sweep->cancelled.load()) {
                 break;
             }
-            const bool found = sweep->probe(sweep->hosts[i], static_cast<uint16_t>(port)).moonraker;
+            MoonrakerProbe answer = sweep->probe(sweep->hosts[i], static_cast<uint16_t>(port));
             if (sweep->pause.count() > 0) {
                 // Leaves the radio and the CPU to the UI between probes.
                 std::this_thread::sleep_for(sweep->pause);
             }
-            if (found) {
-                sweep->tok.defer("LanSweep::found", [sweep, i, port]() {
-                    sweep->owner->on_found(sweep->hosts[i], static_cast<uint16_t>(port));
+            if (answer.moonraker) {
+                sweep->tok.defer("LanSweep::found", [sweep, i, port,
+                                                     hostname = std::move(answer.hostname)]() {
+                    sweep->owner->on_found(sweep->hosts[i], static_cast<uint16_t>(port), hostname);
                 });
                 break;
             }
@@ -355,10 +426,11 @@ void LanSweepDiscovery::run_on_worker(const std::shared_ptr<Sweep>& sweep) {
 LanSweepDiscovery::LanSweepDiscovery() : LanSweepDiscovery(lan_sweep_default_limits()) {}
 
 LanSweepDiscovery::LanSweepDiscovery(LanSweepLimits limits)
-    : LanSweepDiscovery(
-          limits, active_local_ipv4, [limits](const std::string& host, uint16_t port) {
-              return probe_moonraker_http(host, port, limits.connect_timeout, limits.total_timeout);
-          }) {}
+    : LanSweepDiscovery(limits, active_local_ipv4,
+                        [limits](const std::string& host, uint16_t port) {
+                            return probe_moonraker_with_hostname(host, port, limits.connect_timeout,
+                                                                 limits.total_timeout);
+                        }) {}
 
 LanSweepDiscovery::LanSweepDiscovery(LanSweepLimits limits, LocalNetFn local_net, ProbeFn probe,
                                      StartWorkersFn start_workers)
@@ -407,14 +479,17 @@ void LanSweepDiscovery::start_discovery(DiscoveryCallback on_update) {
     }
 }
 
-void LanSweepDiscovery::on_found(const std::string& host, uint16_t port) {
+void LanSweepDiscovery::on_found(const std::string& host, uint16_t port,
+                                 const std::string& hostname) {
     DiscoveredPrinter printer;
     printer.ip_address = host;
     printer.port = port;
+    printer.hostname = hostname;
     if (std::find(found_.begin(), found_.end(), printer) != found_.end()) {
         return;
     }
-    spdlog::info("[LanSweep] Moonraker at {}:{}", host, port);
+    spdlog::info("[LanSweep] Moonraker at {}:{} ({})", host, port,
+                 hostname.empty() ? "no hostname" : hostname);
     found_.push_back(printer);
     if (on_update_) {
         on_update_(found_);
