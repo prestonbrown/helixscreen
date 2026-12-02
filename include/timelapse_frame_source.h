@@ -8,7 +8,7 @@
 // one video file into packed raw frames. Each build compiles exactly one
 // backend, which defines the free functions below: the ffmpeg child on Linux
 // (timelapse_frame_source_ffmpeg.cpp), the NDK's MediaCodec on Android
-// (src/platform/timelapse_frame_source_android.cpp).
+// (src/print/timelapse_frame_source_android.cpp).
 
 #include "helix_features.h"
 

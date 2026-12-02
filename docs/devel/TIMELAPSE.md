@@ -245,7 +245,7 @@ also answers `player_backend_available()` and `probe_video()`:
 | Backend | Builds | Decodes with |
 |---|---|---|
 | `FfmpegFrameSource` (`src/print/timelapse_frame_source_ffmpeg.cpp`) | every Makefile build | an `ffmpeg` child, stdout on a pipe; available when ffmpeg is on PATH |
-| MediaCodec (`src/platform/timelapse_frame_source_android.cpp`) | Android (`android/app/jni/CMakeLists.txt` filters the ffmpeg file out) | NDK `AMediaExtractor` + hardware `AMediaCodec` into an `AImageReader` (YUV_420_888), converted by `YuvConverter` (`include/timelapse_yuv.h`, lib/libyuv); available when the device has an H.264 decoder |
+| MediaCodec (`src/print/timelapse_frame_source_android.cpp`) | Android (`android/app/jni/CMakeLists.txt` filters the ffmpeg file out) | NDK `AMediaExtractor` + hardware `AMediaCodec` into an `AImageReader` (YUV_420_888), converted by `YuvConverter` (`include/timelapse_yuv.h`, lib/libyuv); available when the device has an H.264 decoder |
 
 The rest of this section describes the ffmpeg backend; the MediaCodec one is under
 "Android" below.
@@ -391,7 +391,7 @@ not by a hostname check in the thumbnailer.
 | `include/timelapse_player_decoder.h` | Worker thread that paces a FrameSource's frames into the player |
 | `include/timelapse_frame_source.h` | The decoder seam and the build's backend functions |
 | `src/print/timelapse_frame_source_ffmpeg.cpp` | ffmpeg child backend (every build but Android) |
-| `src/platform/timelapse_frame_source_android.cpp` | MediaCodec backend (Android) |
+| `src/print/timelapse_frame_source_android.cpp` | MediaCodec backend (Android) |
 | `include/timelapse_yuv.h` | YUV 4:2:0 crop, matrix choice and conversion (libyuv) |
 | `include/ui_overlay_timelapse_player.h` | The in-app player overlay |
 | `ui_xml/timelapse_player_overlay.xml` | Player layout (frame, bars, scrub, E-stop) |

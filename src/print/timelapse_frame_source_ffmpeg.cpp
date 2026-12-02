@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The ffmpeg backend of the timelapse player: every build but Android's, whose
-// CMake compiles src/platform/timelapse_frame_source_android.cpp instead.
+// CMake compiles src/print/timelapse_frame_source_android.cpp instead.
 
 #include "timelapse_frame_source_ffmpeg.h"
 

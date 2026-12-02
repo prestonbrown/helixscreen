@@ -235,7 +235,7 @@ list(FILTER HELIX_SOURCES EXCLUDE REGEX ".*/remote/.*\\.cpp$")
 # which Android never defines), and its posix_spawn needs API 28.
 list(FILTER HELIX_SOURCES EXCLUDE REGEX ".*/sound/pcm_pipe_sound_backend\\.cpp$")
 # The timelapse player decodes with MediaCodec here
-# (src/platform/timelapse_frame_source_android.cpp), never an ffmpeg child.
+# (src/print/timelapse_frame_source_android.cpp), never an ffmpeg child.
 list(FILTER HELIX_SOURCES EXCLUDE REGEX ".*/print/timelapse_frame_source_ffmpeg\\.cpp$")
 # Mock backends build only where HELIX_ENABLE_MOCKS is defined (Debug, below): the
 # same files the Makefile drops when ENABLE_MOCKS is off.
