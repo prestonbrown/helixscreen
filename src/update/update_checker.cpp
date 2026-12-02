@@ -971,6 +971,8 @@ std::string release_mirror_url(const std::string& download_url, const std::strin
     if (download_url.size() <= dir.size() || download_url.compare(0, dir.size(), dir) != 0)
         return "";
     const std::string file = download_url.substr(dir.size());
+    if (file[0] == '.')
+        return "";
     for (const char c : file) {
         if (!std::isalnum(static_cast<unsigned char>(c)) && c != '.' && c != '-' && c != '_')
             return "";
@@ -1944,9 +1946,8 @@ void UpdateChecker::start_download(InstallOrigin origin) {
     // NEVER join the previous worker here. This runs on the LVGL thread from a
     // button's event callback, and the worker can be parked inside the
     // SYNCHRONOUS helix::tls::trusted_download(), whose req->timeout is 3600 seconds
-    // and which offers no abort hook at all: its progress callback returns
-    // void. A join therefore freezes the touchscreen for up to an hour with no
-    // repaint.
+    // and which only a TransferCancel ends early. A join therefore freezes the
+    // touchscreen for up to an hour with no repaint.
     //
     // The status enum checked above cannot answer "is a worker alive":
     // cancel_download() only sets a flag, and the worker cannot act on it
@@ -2003,13 +2004,13 @@ void UpdateChecker::start_download(InstallOrigin origin) {
 void UpdateChecker::cancel_download() {
     if (download_worker_) {
         download_worker_->cancelled.store(true);
+        if (download_worker_->transfer_cancel)
+            download_worker_->transfer_cancel->cancel();
     }
-    // Deferred, not immediate. helix::tls::trusted_download() runs to
-    // completion or timeout with no way to abort it, so the worker only
-    // observes this flag once the transfer ends or the socket drops.
-    // download_in_flight() stays true until then and start_download() refuses
-    // re-entry on it — the caller resets download_status_ to Idle long before
-    // the worker is actually gone.
+    // Deferred, not immediate. The transfer ends within about a second of the
+    // cancel, and the worker observes the flag only then. download_in_flight()
+    // stays true until then and start_download() refuses re-entry on it: the
+    // caller resets download_status_ to Idle before the worker is gone.
     if (download_in_flight()) {
         spdlog::info("[UpdateChecker] Download cancel requested — the worker stops when the "
                      "current transfer ends");
@@ -2025,7 +2026,7 @@ void UpdateChecker::reap_download_thread(std::chrono::milliseconds wait) {
     while (worker.active.load()) {
         if (std::chrono::steady_clock::now() >= deadline) {
             // Give up and detach. The worker is inside the synchronous
-            // trusted_download() (req->timeout = 3600s, no abort hook),
+            // trusted_download() (req->timeout = 3600s),
             // so joining would hang shutdown, and on the destructor path
             // process exit, for up to an hour. This is the same escape hatch
             // HttpExecutor::stop() takes, for the same reason.
@@ -2154,7 +2155,7 @@ void UpdateChecker::do_download(UpdateChecker& checker, InstallOrigin origin,
     }
 
     // Never start the transfer on a worker the checker has stopped waiting
-    // for: the transfer has no abort hook and can run for an hour.
+    // for: the transfer can run for an hour.
     if (worker.abandoned.load()) {
         return;
     }
@@ -2194,7 +2195,8 @@ void UpdateChecker::do_download(UpdateChecker& checker, InstallOrigin origin,
                 worker.progress_shown = 0;
             }
             transfer = {};
-            return helix::tls::trusted_download(source, download_path, progress_cb, &transfer);
+            return helix::tls::trusted_download(source, download_path, progress_cb, &transfer,
+                                                worker.transfer_cancel.get());
         },
         [&worker] { return worker.abandoned.load() || worker.cancelled.load(); });
 
@@ -2549,10 +2551,11 @@ std::shared_ptr<UpdateChecker::DownloadWorker> UpdateChecker::make_download_work
     std::lock_guard<std::mutex> lock(mutex_);
     InstallPlan plan = make_install_plan(cached_version_locked());
     auto worker = std::make_shared<DownloadWorker>(async_lifetime_.token(), std::move(plan));
+    worker->transfer_cancel = std::make_shared<helix::tls::TransferCancel>();
     if (cached_info_) {
         worker->url = cached_info_->download_url;
-        worker->mirror_url = helix::release_mirror_url(cached_info_->download_url,
-                                                       cached_r2_base_url_, cached_info_->tag_name);
+        worker->mirror_url = helix::release_mirror_url(
+            cached_info_->download_url, effective_r2_base_url(), cached_info_->tag_name);
         worker->version = cached_info_->version;
         worker->sha256 = cached_info_->sha256;
         worker->download_bytes = cached_info_->download_bytes;

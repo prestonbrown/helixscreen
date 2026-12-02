@@ -1,0 +1,103 @@
+diff --git a/http/client/HttpClient.cpp b/http/client/HttpClient.cpp
+--- a/http/client/HttpClient.cpp
++++ b/http/client/HttpClient.cpp
+@@ -25,6 +25,11 @@
+     int          port;
+     int          https;
+     int          timeout; // s
++    // PATCH NOTE(helixscreen): the longest a sync response may go without a
++    // byte before it fails (0 = only the request's own timeout). A receive
++    // then waits in slices of at most kRecvSliceMs, so a cancel lands within
++    // one slice even while the server sends nothing.
++    int          recv_idle_timeout_ms;
+     http_headers headers;
+     // http_proxy
+     std::string  http_proxy_host;
+@@ -54,6 +59,7 @@
+         port = DEFAULT_HTTP_PORT;
+         https = 0;
+         timeout = DEFAULT_HTTP_TIMEOUT;
++        recv_idle_timeout_ms = 0;
+         http_proxy_port = DEFAULT_HTTP_PORT;
+         https_proxy_port = DEFAULT_HTTP_PORT;
+ #ifdef WITH_CURL
+@@ -104,6 +110,11 @@
+     return 0;
+ }
+ 
++int http_client_set_recv_idle_timeout(http_client_t* cli, int ms) {
++    cli->recv_idle_timeout_ms = ms;
++    return 0;
++}
++
+ int http_client_set_timeout(http_client_t* cli, int timeout) {
+     cli->timeout = timeout;
+     return 0;
+@@ -308,6 +319,8 @@
+     time_t timeout_ms = req->timeout * 1000;
+     time_t start_time = gettick_ms();
+     time_t cur_time = start_time, left_time = INFINITE;
++    time_t last_data_time = start_time;
++    const time_t kRecvSliceMs = 1000;
+ 
+ #define CHECK_TIMEOUT                                           \
+     do {                                                        \
+@@ -378,9 +391,14 @@
+     if (resp == NULL) return 0;
+     cli->parser->InitResponse(resp);
+ recv:
++    last_data_time = gettick_ms();
+     do {
+         CHECK_TIMEOUT
+-        if (left_time != INFINITE) {
++        if (cli->recv_idle_timeout_ms > 0) {
++            time_t slice = MIN(kRecvSliceMs, (time_t)cli->recv_idle_timeout_ms);
++            if (left_time != INFINITE) slice = MIN(slice, left_time);
++            so_rcvtimeo(cli->fd, slice);
++        } else if (left_time != INFINITE) {
+             so_rcvtimeo(cli->fd, left_time);
+         }
+         if (req->cancel) goto disconnect;
+@@ -390,6 +408,10 @@
+             CHECK_TIMEOUT
+             err = socket_errno();
+             if (err == EINTR) continue;
++            if (cli->recv_idle_timeout_ms > 0 && nrecv < 0 && (err == EAGAIN || err == EWOULDBLOCK)) {
++                if (gettick_ms() - last_data_time < cli->recv_idle_timeout_ms) continue;
++                goto disconnect;
++            }
+             if (cli->parser->IsEof()) {
+                 err = 0;
+                 goto disconnect;
+@@ -401,6 +423,7 @@
+             }
+             goto disconnect;
+         }
++        last_data_time = gettick_ms();
+         int nparse = cli->parser->FeedRecvData(recvbuf, nrecv);
+         if (nparse != nrecv) {
+             return ERR_PARSE;
+diff --git a/http/client/HttpClient.h b/http/client/HttpClient.h
+--- a/http/client/HttpClient.h
++++ b/http/client/HttpClient.h
+@@ -35,6 +35,8 @@
+ 
+ // timeout: s
+ HV_EXPORT int http_client_set_timeout(http_client_t* cli, int timeout);
++// PATCH NOTE(helixscreen): fail a sync response that goes this long without a byte.
++HV_EXPORT int http_client_set_recv_idle_timeout(http_client_t* cli, int ms);
+ 
+ // SSL/TLS
+ HV_EXPORT int http_client_set_ssl_ctx(http_client_t* cli, hssl_ctx_t ssl_ctx);
+@@ -105,6 +107,11 @@
+         return http_client_set_timeout(_client, timeout);
+     }
+ 
++    // PATCH NOTE(helixscreen): ms without a byte before a response fails; 0 = off.
++    int setRecvIdleTimeout(int ms) {
++        return http_client_set_recv_idle_timeout(_client, ms);
++    }
++
+     // SSL/TLS
+     int setSslCtx(hssl_ctx_t ssl_ctx) {
+         return http_client_set_ssl_ctx(_client, ssl_ctx);

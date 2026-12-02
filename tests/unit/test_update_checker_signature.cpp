@@ -472,7 +472,8 @@ TEST_CASE("a release file on the CDN has its GitHub copy as a mirror", "[update_
               r2 + "/releases/v1.1.0/helixscreen-pi.zip", r2 + "/beta/helixscreen-pi.zip",
               r2 + "/releases/v1.1.1/", r2 + "/releases/v1.1.1/sub/helixscreen-pi.zip",
               r2 + "/releases/v1.1.1/helixscreen-pi.zip?x=1",
-              r2 + "/releases/v1.1.1/../v1.0.0/helixscreen-pi.zip"}) {
+              r2 + "/releases/v1.1.1/../v1.0.0/helixscreen-pi.zip", r2 + "/releases/v1.1.1/..",
+              r2 + "/releases/v1.1.1/.", r2 + "/releases/v1.1.1/.hidden.zip"}) {
             CAPTURE(url);
             CHECK(helix::release_mirror_url(url, r2, "v1.1.1").empty());
         }

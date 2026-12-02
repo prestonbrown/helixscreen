@@ -71,6 +71,9 @@ ChannelVersionRelation compare_channel_version(const std::string& installed,
 namespace helix {
 class IMoonrakerClient;
 class IMoonrakerAPI;
+namespace tls {
+class TransferCancel;
+}
 
 /// Why a check refuses a release it found, so the row can say so.
 enum class CheckRefusal {
@@ -1143,6 +1146,8 @@ class UpdateChecker {
         std::string url;
         /// The same file on GitHub, tried when @c url fails; empty when there is none.
         std::string mirror_url;
+        /// Ends the transfer in flight when the user cancels.
+        std::shared_ptr<helix::tls::TransferCancel> transfer_cancel;
         std::string version;
         std::string sha256;
         size_t download_bytes = 0;
