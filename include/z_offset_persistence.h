@@ -100,12 +100,19 @@ std::string stale_probe_delta_clear_gcode(const PrinterDiscovery& hw);
 /// string where the firmware's SET_GCODE_OFFSET handling already stores every
 /// adjustment. Firmware that stores the offset only at the end of a print
 /// (QIDI's PRINT_END) would otherwise drop an idle adjustment at the next print
-/// start, which re-applies the stored value. Send it immediately after an
-/// adjustment, on the same script, and ONLY while no print is running and the
-/// stored value the adjustment started from is known: the command stores the
+/// start, which re-applies the stored value. It stores whatever the live offset
+/// is when it runs, so one send after a run of adjustments settles stores them
+/// all. Send it ONLY while no print is running and when the stored value the
+/// adjustments started from is known: the command stores the
 /// whole live offset, so an adjustment from an unknown base would overwrite the
 /// stored offset with the bare delta.
 std::string idle_store_gcode(const PrinterDiscovery& hw);
+
+/// The offset, in microns, at and above which idle_store_gcode() stores
+/// nothing, or nullopt where it stores any offset. QIDI's save_zoffset skips an
+/// offset of 0.5 mm or more without a word, so an adjustment that lands there is
+/// not stored and the stored value the next print applies stays what it was.
+std::optional<int> idle_store_limit_microns(const PrinterDiscovery& hw);
 
 /// Whether this printer keeps its authoritative z-offset outside gcode_move.
 bool firmware_persists_z_offset(const PrinterDiscovery& hw);

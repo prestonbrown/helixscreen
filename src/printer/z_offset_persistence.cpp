@@ -46,6 +46,9 @@ struct Provider {
     /// after an adjustment made while idle, or nullptr where the firmware's own
     /// SET_GCODE_OFFSET handling already stores every adjustment.
     const char* idle_store_gcode;
+    /// idle_store_gcode stores only offsets below this many microns and skips
+    /// the rest without a word; nullopt where it stores any offset.
+    std::optional<int> idle_store_limit_microns;
 };
 
 /// Fetch status.<object>.<member> as an object, or nullptr.
@@ -319,7 +322,8 @@ const std::vector<Provider>& providers() {
          // save-variable is not read back on this machine at all.
          &toolchanger_addon::zmod_c5_present,
          // The override stores every SET_GCODE_OFFSET.
-         nullptr},
+         nullptr,
+         std::nullopt},
         {"Forge-X",
          &detect_forge_x,
          {"mod_params"},
@@ -330,7 +334,8 @@ const std::vector<Provider>& providers() {
          // Likewise mod_params: the mod's own plugin registers it, nothing else.
          nullptr,
          nullptr,
-         nullptr},
+         nullptr,
+         std::nullopt},
         // Above Helper-Script: a QIDI box that also wraps SET_GCODE_OFFSET
         // still stores the offset QIDI's PRINT_START applies.
         {"QIDI",
@@ -342,7 +347,9 @@ const std::vector<Provider>& providers() {
          nullptr,
          &refuted_qidi,
          nullptr,
-         "SAVE_ZOFFSET"},
+         "SAVE_ZOFFSET",
+         // save_zoffset is guarded by `homing_origin.z < 0.5`.
+         500},
         // Keyed on the WRAPPER object. Klipper exposes a builtin command as a
         // printer object ONLY when a [gcode_macro] shadows it (and shadowing a
         // builtin requires rename_existing), so `gcode_macro
@@ -366,7 +373,8 @@ const std::vector<Provider>& providers() {
          nullptr,
          &refuted_helper_script,
          nullptr,
-         nullptr},
+         nullptr,
+         std::nullopt},
     };
     return table;
 }
@@ -461,6 +469,14 @@ std::string idle_store_gcode(const PrinterDiscovery& hw) {
         return p->idle_store_gcode;
     }
     return {};
+}
+
+std::optional<int> idle_store_limit_microns(const PrinterDiscovery& hw) {
+    const Provider* p = match(hw);
+    if (p && p->idle_store_gcode) {
+        return p->idle_store_limit_microns;
+    }
+    return std::nullopt;
 }
 
 bool firmware_persists_z_offset(const PrinterDiscovery& hw) {
