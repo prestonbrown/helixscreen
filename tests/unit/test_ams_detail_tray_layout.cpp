@@ -1753,8 +1753,23 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
         band_minus_start[i] = band - start;
         lv_area_t ba;
         lv_obj_get_coords(ui_ams_slot_get_status_badge(slot(i)), &ba);
-        // The number stands on the unit's face, centered over its outlet, above the foot.
-        CHECK(std::abs((ba.x1 + ba.x2) / 2 - (aa.x1 + outlet.x)) <= 1);
+        // The number stands on the unit's face just right of the lane's sensor block, level with
+        // it and clear of it, its outlet's stem left in view, and short of the next lane's block.
+        lv_area_t mark;
+        REQUIRE(helix::ui::unit_art_lane_mark(art, i, mark));
+        lv_area_move(&mark, aa.x1, aa.y1);
+        lv_area_t drawn = ba;
+        lv_obj_get_transformed_area(ui_ams_slot_get_status_badge(slot(i)), &drawn,
+                                    LV_OBJ_POINT_TRANSFORM_FLAG_RECURSIVE);
+        CHECK(drawn.x1 > mark.x2);
+        CHECK(drawn.x1 - mark.x2 <= 2 * theme_manager_get_spacing("space_xxs") + 1);
+        CHECK(drawn.x1 > aa.x1 + outlet.x);
+        CHECK(std::abs((drawn.y1 + drawn.y2) - (mark.y1 + mark.y2)) <= 2);
+        if (i + 1 < 4) {
+            lv_area_t next;
+            REQUIRE(helix::ui::unit_art_lane_mark(art, i + 1, next));
+            CHECK(drawn.x2 < aa.x1 + next.x1);
+        }
         CHECK((float)ba.y2 <= edge_y);
         // The lane's number sits centered in its circle.
         lv_obj_t* number =

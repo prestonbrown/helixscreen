@@ -267,6 +267,14 @@ def sensor_region(scene, lane, kind, points):
     scene.sensors.setdefault(lane, {})[kind] = list(points)
 
 
+def lane_mark(scene, lane, points):
+    """The part of the drawing at lane's outlet that its number badge stands clear of, such as
+    a sensor block over its port, as world points. A ScaledScene's points are in its own units."""
+    if isinstance(scene, ScaledScene):
+        points, scene = scene._pts(points), scene.scene
+    scene.marks[lane] = list(points)
+
+
 class ScaledScene:
     """Draws into a scene with every length multiplied by k, so a body keeps its own units."""
 
@@ -454,6 +462,8 @@ class Scene:
         self.outlets = {}
         # Per lane, the drawn parts its own sensors stand in: {"prep": [world points]}.
         self.sensors = {}
+        # Per lane, the drawn part at its outlet its number badge stands clear of: [world points].
+        self.marks = {}
         # The lane whose spool is being drawn: spool.draw_spool sets it around its items.
         self.current_spool = None
         # The color region being drawn (Scene.painted) and the color its items are shaded from.

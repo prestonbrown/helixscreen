@@ -175,6 +175,9 @@ struct ArtLaneGeom {
     /// The lane's prep sensor as drawn: prep_n corners (x, y in turn), 0 where it is not drawn.
     float prep[16] = {};
     int prep_n = 0;
+    /// The part at the lane's outlet its number badge stands clear of (a sensor block over the
+    /// port) as drawn: x0, y0, x1, y1, all 0 where the drawing marks none.
+    float mark[4] = {};
 };
 
 /// A unit drawing's lanes at one lane count: its aspect (width over height), what the drawing

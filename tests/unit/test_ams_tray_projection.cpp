@@ -605,6 +605,44 @@ TEST_CASE("lane badge: on the front face, inside the lane's bay", "[ams][tray][b
     }
 }
 
+TEST_CASE("lane badge: beside the drawn sensor block, clear of it and of the next lane's",
+          "[ams][tray][badge]") {
+    // A lane's sensor block and the next lane's (or the drawing's end) at a small screen's
+    // drawing, a mid one's and a large one's, with the badge each draws there.
+    struct Case {
+        float x1, y1, x2, y2; // the block
+        float right_limit;
+        float badge;
+        float gap;
+    };
+    const Case cases[] = {
+        {30, 60, 36, 64, 54, 16, 2},      // 480x272: pitch about 24
+        {70, 120, 81, 128, 117, 20, 2},   // 800x480
+        {120, 200, 141, 212, 218, 34, 4}, // 1280x800
+        {120, 200, 141, 212, 170, 34, 4}, // the last lane, near the drawing's end
+    };
+    for (const Case& c : cases) {
+        CAPTURE(c.x1, c.right_limit, c.badge);
+        const BadgeBesideMark b =
+            badge_beside_mark(c.x2, (c.y1 + c.y2) / 2, c.badge, c.badge, c.gap, c.right_limit);
+        // The drawn badge: scaled about its middle.
+        const float half = c.badge * b.scale / 2;
+        const float mid_x = b.origin.x + c.badge / 2, mid_y = b.origin.y + c.badge / 2;
+        const float left = mid_x - half, right = mid_x + half;
+        const float top = mid_y - half, bottom = mid_y + half;
+        // Never over the block, nor past the next lane's block or the drawing's end.
+        const bool overlaps = left < c.x2 && right > c.x1 && top < c.y2 && bottom > c.y1;
+        CHECK_FALSE(overlaps);
+        CHECK(right <= c.right_limit - c.gap + 0.01f);
+        // Close beside it, so it reads as that lane's, and level with it.
+        CHECK(left == Approx(c.x2 + c.gap));
+        CHECK(mid_y == Approx((c.y1 + c.y2) / 2));
+        CHECK(b.scale <= 1.0f);
+    }
+    // Room for the whole badge: it keeps its size.
+    CHECK(badge_beside_mark(141, 206, 34, 34, 4, 218).scale == Approx(1.0f));
+}
+
 TEST_CASE("env pill: stands at the box's back-right corner", "[ams][tray][env_chip]") {
     const TrayBox b = reference_box();
     CHECK(pill_left_x(b) == Approx(b.fr + kDepthSkew * b.depth));

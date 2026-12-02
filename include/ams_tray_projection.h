@@ -114,6 +114,19 @@ float unit_top_y(const TrayBox& b, float lid_h, bool has_lid);
 PointF lane_badge_origin(const TrayBox& b, float lane_x, float lane_half, float badge_w,
                          float badge_h, float inset);
 
+/// A lane's number badge beside the drawn mark at its outlet (a sensor block over the port):
+/// the badge's top-left before its transform, and the scale its centered transform takes.
+struct BadgeBesideMark {
+    PointF origin;
+    float scale = 1.0f;
+};
+/// The badge, @p badge_w by @p badge_h, drawn @p gap right of the mark's right edge
+/// @p mark_right, its middle level with the mark's (@p mark_mid_y), at the largest scale up to
+/// @p max_scale that keeps it @p gap short of @p right_limit: the next lane's mark, or the
+/// drawing's right end.
+BadgeBesideMark badge_beside_mark(float mark_right, float mark_mid_y, float badge_w, float badge_h,
+                                  float gap, float right_limit, float max_scale = 1.0f);
+
 /// Left edge of the environment pill that stands against the box's right end:
 /// the box's back-right corner, where its right side face ends.
 float pill_left_x(const TrayBox& b);

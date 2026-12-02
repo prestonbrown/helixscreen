@@ -532,6 +532,8 @@ struct UnitViewArt {
     lv_area_t drawn{};                          // what the drawing covers
     lv_area_t lane[kAmsDetailMaxSlots] = {};    // each lane's spool, its flanges' bounds
     lv_point_t outlet[kAmsDetailMaxSlots] = {}; // each lane's outlet: its column is the lane's
+    lv_area_t mark[kAmsDetailMaxSlots] = {};    // the part at each outlet its badge stands clear of
+    bool marked[kAmsDetailMaxSlots] = {};       // whether the drawing marks one
 };
 
 /// A lane's spin, sent to the drawing that stands in for its spool.
@@ -637,6 +639,9 @@ bool place_unit_view_art(lv_obj_t* container, const helix::ui::WidgetRef slot_wi
         lv_area_move(&out.lane[i], x, dy);
         out.outlet[i].x += x;
         out.outlet[i].y += dy;
+        out.marked[i] = helix::ui::unit_art_lane_mark(art, i, out.mark[i]);
+        if (out.marked[i])
+            lv_area_move(&out.mark[i], x, dy);
     }
     s_tray.art_obj = art;
     // The drawing turns each lane's spool in place of the transparent one over it.
@@ -956,7 +961,9 @@ int32_t place_layer_labels(lv_obj_t* labels_layer, int n, lv_point_t origin, int
     return highest != INT32_MAX && highest < origin.y ? origin.y - highest : 0;
 }
 
-/// Each lane's number badge: on art alone on the unit's front face, centered over its outlet
+/// Each lane's number badge: on art that marks the part at each outlet (a sensor block), just
+/// right of that mark and level with it, shrinking to stay clear of the next lane's mark and
+/// the drawing's end; on other art alone on the unit's front face, centered over its outlet
 /// just above the foot, in one row, a number wider than the outlets' pitch shrinking to fit it;
 /// otherwise just right of its tube, inside its bay. Returns the rightmost badge's end, which
 /// the environment pill clears.
@@ -991,12 +998,28 @@ float place_lane_badges(lv_obj_t* badge_layer, const helix::ui::WidgetRef slot_w
         lv_obj_update_layout(badge);
         const float bw = (float)lv_obj_get_width(badge);
         const float bh = (float)lv_obj_get_height(badge);
-        const bool dot = art && bw > 0 && (pitch - inset) / bw < kArtBadgeMinFit;
+        // Where the drawing marks the part at the outlet (a sensor block), the badge stands just
+        // right of it, clear of it and of the next lane's mark or the drawing's end.
+        const bool beside = art && art->marked[i] && bw > 0;
+        tray::BadgeBesideMark next_to{};
+        if (beside) {
+            const lv_area_t& m = art->mark[i];
+            const float right = i + 1 < n && art->marked[i + 1] ? (float)art->mark[i + 1].x1
+                                                                : (float)art->drawn.x2 + 1;
+            const float mid = (float)(m.y1 + m.y2 + 1) / 2.0f;
+            next_to = tray::badge_beside_mark((float)m.x2 + 1, mid, bw, bh, inset, right);
+            if (next_to.scale < kArtBadgeMinFit)
+                next_to = tray::badge_beside_mark((float)m.x2 + 1, mid, bw, bh, inset, right,
+                                                  kArtBadgeDot / std::max(bw, bh));
+        }
+        const bool dot = beside ? next_to.scale < kArtBadgeMinFit
+                                : art && bw > 0 && (pitch - inset) / bw < kArtBadgeMinFit;
         const float fit =
-            !art || bw <= 0 ? 1.0f
-            : dot           ? std::min(kArtBadgeDot, pitch - inset) / std::max(bw, bh)
-                            : std::min({1.0f, (pitch - inset) / bw,
-                                        std::max(kArtBadgeMinFit, kArtBadgePitchShare * pitch / bw)});
+            beside            ? next_to.scale
+            : !art || bw <= 0 ? 1.0f
+            : dot             ? std::min(kArtBadgeDot, pitch - inset) / std::max(bw, bh)
+                              : std::min({1.0f, (pitch - inset) / bw,
+                                          std::max(kArtBadgeMinFit, kArtBadgePitchShare * pitch / bw)});
         if (lv_obj_t* number = lv_obj_find_by_name(badge, "slot_badge_label")) {
             // DECLARATIVE_OK: measured layout; a dot carries no number
             lv_obj_set_style_opa(number, dot ? LV_OPA_TRANSP : LV_OPA_COVER, LV_PART_MAIN);
@@ -1007,10 +1030,11 @@ float place_lane_badges(lv_obj_t* badge_layer, const helix::ui::WidgetRef slot_w
         lv_obj_set_style_transform_scale(badge, (int32_t)std::lround(fit * LV_SCALE_NONE),
                                          LV_PART_MAIN);
         const tray::PointF p =
-            art ? tray::PointF{(float)art->outlet[i].x - bw / 2,
-                               (float)art->outlet[i].y - (0.5f + kArtBadgeLift * fit) * bh}
-                : tray::lane_badge_origin(box, cx[i], std::min(spacing / 2.0f, bw + 2 * inset), bw,
-                                          bh, inset);
+            beside ? next_to.origin
+            : art  ? tray::PointF{(float)art->outlet[i].x - bw / 2,
+                                 (float)art->outlet[i].y - (0.5f + kArtBadgeLift * fit) * bh}
+                   : tray::lane_badge_origin(box, cx[i], std::min(spacing / 2.0f, bw + 2 * inset),
+                                             bw, bh, inset);
         badge_end = std::max(badge_end, p.x + bw + inset);
         // The badge's own translate offsets it from its position.
         lv_obj_set_pos(badge,
