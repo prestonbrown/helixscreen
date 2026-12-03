@@ -64,8 +64,11 @@ struct State {
         if (bin.empty()) {
             return false;
         }
+        const auto paint = files::bin_style(bin) == files::IconStyle::Color
+                               ? icon::ImageIconPaint::OwnColors
+                               : icon::ImageIconPaint::Mask;
         const auto status =
-            icon::register_image_icon(files::icon_source(name), bin, "image_broken_variant");
+            icon::register_image_icon(files::icon_source(name), bin, "image_broken_variant", paint);
         if (status != icon::ImageIconStatus::Ok) {
             spdlog::warn("[UserIcons] {} did not load from its cache ({})", name, bin);
             return false;

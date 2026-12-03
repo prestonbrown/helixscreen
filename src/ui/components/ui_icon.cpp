@@ -344,6 +344,16 @@ const char* drawable_or(const char* name, const char* fallback) {
     return fallback;
 }
 
+bool keeps_own_colors(const char* name) {
+#if HELIX_HAS_IMAGE_ICONS
+    return name && *name && !lookup_codepoint(name) && ensure_image_icon(name) &&
+           image_icon_keeps_colors(name);
+#else
+    (void)name;
+    return false;
+#endif
+}
+
 bool is_configurable(const char* name) {
     if (!name || !*name)
         return false;
