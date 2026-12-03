@@ -47,6 +47,18 @@ class TempGraphOverlayTestAccess {
         lv_obj_send_event(btn, LV_EVENT_CLICKED, nullptr);
         lv_obj_delete(btn);
     }
+    /// Fills the preset strip for @p mode the way opening the overlay does,
+    /// with @p strip standing in for every heater's strip widget.
+    static void configure_strip(TempGraphOverlay& o, TempGraphOverlay::Mode mode, lv_obj_t* strip) {
+        o.mode_ = mode;
+        o.nozzle_strip_ = o.bed_strip_ = o.chamber_strip_ = strip;
+        o.configure_control_strip();
+        o.nozzle_strip_ = o.bed_strip_ = o.chamber_strip_ = nullptr;
+    }
+    /// The target (°C) the strip shows for preset @p idx (0 is Off, 1 the first slot).
+    static int preset_target_c(TempGraphOverlay& o, int idx) {
+        return lv_subject_get_int(&o.preset_target_subjects_[static_cast<size_t>(idx)]) / 10;
+    }
     static void discover(TempGraphOverlay& o) {
         o.discover_series();
     }

@@ -26,9 +26,6 @@ class ChamberHeaterBackend;
 namespace helix {
 class IMoonrakerAPI;
 
-// HeaterPresets lives in heater_type.h (included above) so heater_config_t
-// and this controller share one definition instead of two parallel copies.
-
 /**
  * @brief Compute a heater's preset temperatures from the user's preset materials.
  *
@@ -38,8 +35,8 @@ class IMoonrakerAPI;
  *  - Chamber: a documented, slot-indexed enclosure ladder that is deliberately
  *    NOT material-derived — see kChamberPresetLadderC in the .cpp for why.
  *
- * Free function so callers without a controller instance (TemperatureService
- * construction) share one derivation instead of duplicating the lookups.
+ * Computed on every call and cached nowhere: a reassigned slot or a material
+ * whose temperatures the user changed shows at the next read.
  */
 HeaterPresets compute_heater_presets(HeaterType type);
 
@@ -125,13 +122,6 @@ class TemperatureController {
     /// Fetch the Klipper configfile max_temp for this heater if not yet known.
     /// No-op if api_ is null or the value is already populated.
     void ensure_limits(HeaterType type);
-
-    /// The heater's preset target values (°C).
-    const HeaterPresets& presets(HeaterType type) const;
-
-    /// Recompute every heater's preset temperatures from the user's currently
-    /// configured preset materials. Call after a preset slot is reassigned.
-    void refresh_presets();
 
     /// Whether a preset value should be shown given the configured max (hidden if above it).
     bool preset_visible(HeaterType type, int value_c) const;
@@ -228,7 +218,6 @@ class TemperatureController {
         float keypad_min = 0.0f;
         float keypad_max_default = 0.0f; // 350 nozzle / 150 bed / 80 chamber
         int configured_max = 0;          // °C from configfile, 0 = unknown
-        HeaterPresets presets{};
     };
     std::array<HeaterModel, kHeaterTypeCount> model_{};
     AsyncLifetimeGuard lifetime_;

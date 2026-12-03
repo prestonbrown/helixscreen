@@ -524,3 +524,43 @@ TEST_CASE_METHOD(
     sm.set_material_presets_heat_bed_and_chamber(saved);
     TempGraphOverlayTestAccess::set_deps(overlay, nullptr, nullptr);
 }
+
+TEST_CASE_METHOD(
+    TempGraphOverlayPickFixture,
+    "TempGraphOverlay: preset targets follow the slot's material when the overlay opens",
+    "[temp_graph_overlay][preset_refresh]") {
+    // The service is built before either change below, as it is at startup.
+    auto& materials = helix::MaterialSettingsManager::instance();
+    materials.init();
+    materials.reset_preset_materials();
+    TempGraphOverlay overlay;
+    overlay.ensure_subjects();
+    TempGraphOverlayTestAccess::set_deps(overlay, &state, &service);
+    lv_obj_t* strip = lv_obj_create(lv_screen_active());
+
+    SECTION("a slot reassigned to another material") {
+        materials.set_preset_material(0, "PC");
+        const auto pc = filament::find_material("PC");
+        REQUIRE(pc);
+        TempGraphOverlayTestAccess::configure_strip(overlay, TempGraphOverlay::Mode::Nozzle, strip);
+        CHECK(TempGraphOverlayTestAccess::preset_target_c(overlay, 1) == pc->nozzle_recommended());
+        TempGraphOverlayTestAccess::configure_strip(overlay, TempGraphOverlay::Mode::Bed, strip);
+        CHECK(TempGraphOverlayTestAccess::preset_target_c(overlay, 1) == pc->bed_temp);
+    }
+    SECTION("the slot's material given new temperatures") {
+        filament::MaterialOverride pla;
+        pla.nozzle_min = 201;
+        pla.nozzle_max = 201;
+        pla.bed_temp = 66;
+        materials.set_override("PLA", pla);
+        TempGraphOverlayTestAccess::configure_strip(overlay, TempGraphOverlay::Mode::Nozzle, strip);
+        CHECK(TempGraphOverlayTestAccess::preset_target_c(overlay, 1) == 201);
+        TempGraphOverlayTestAccess::configure_strip(overlay, TempGraphOverlay::Mode::Bed, strip);
+        CHECK(TempGraphOverlayTestAccess::preset_target_c(overlay, 1) == 66);
+        materials.clear_override("PLA");
+    }
+
+    materials.reset_preset_materials();
+    lv_obj_delete(strip);
+    TempGraphOverlayTestAccess::set_deps(overlay, nullptr, nullptr);
+}

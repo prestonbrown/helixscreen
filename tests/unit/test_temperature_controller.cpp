@@ -93,7 +93,7 @@ TEST_CASE("TemperatureController preset visibility honors configured max", "[tem
     REQUIRE_FALSE(f.controller.preset_visible(HeaterType::Chamber, 60));
     // Slot 2 of the chamber's enclosure ladder is still 60 — hiding it above the
     // configured max must not change the underlying value.
-    REQUIRE(f.controller.presets(HeaterType::Chamber).material[2] == 60);
+    REQUIRE(helix::compute_heater_presets(HeaterType::Chamber).material[2] == 60);
 }
 
 TEST_CASE("TemperatureController set_target routes to the resolved name", "[temp_controller]") {

@@ -37,8 +37,6 @@ TemperatureController::TemperatureController(PrinterState& state, IMoonrakerAPI*
     model_[idx(HeaterType::Nozzle)].keypad_max_default = 350.0f;
     model_[idx(HeaterType::Bed)].keypad_max_default = 150.0f;
     model_[idx(HeaterType::Chamber)].keypad_max_default = 80.0f;
-
-    refresh_presets();
 }
 
 /**
@@ -88,14 +86,6 @@ HeaterPresets compute_heater_presets(HeaterType type) {
             (type == HeaterType::Nozzle) ? info->nozzle_recommended() : info->bed_temp;
     }
     return out;
-}
-
-void TemperatureController::refresh_presets() {
-    for (int t = 0; t < kHeaterTypeCount; ++t) {
-        model_[t].presets = compute_heater_presets(static_cast<HeaterType>(t));
-    }
-    spdlog::debug("[TempController] Presets refreshed for slots [{}, {}, {}, {}]", presets::name(0),
-                  presets::name(1), presets::name(2), presets::name(3));
 }
 
 std::string TemperatureController::resolved_name(HeaterType type) const {
@@ -188,10 +178,6 @@ void TemperatureController::ensure_limits(HeaterType type) {
                       [this, type, max_deg]() { set_configured_max(type, max_deg); });
         },
         [](const MoonrakerError&) {});
-}
-
-const HeaterPresets& TemperatureController::presets(HeaterType type) const {
-    return model_[idx(type)].presets;
 }
 
 bool TemperatureController::preset_visible(HeaterType type, int value_c) const {

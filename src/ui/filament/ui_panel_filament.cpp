@@ -1355,9 +1355,6 @@ void FilamentPanel::reassign_preset(int slot, const std::string& material) {
         return;
     }
     helix::presets::refresh_subjects();
-    if (auto* tc = get_temperature_controller()) {
-        tc->refresh_presets();
-    }
     check_and_auto_select_preset(); // refresh CHECKED highlight vs current targets
     update_spool_preset();          // refresh 5th (dynamic spool) button visibility
     spdlog::info("[{}] Preset slot {} reassigned to {}", get_name(), slot, material);
@@ -1366,9 +1363,6 @@ void FilamentPanel::reassign_preset(int slot, const std::string& material) {
 void FilamentPanel::reset_presets_to_defaults() {
     helix::filament_presets::reset_to_defaults();
     helix::presets::refresh_subjects();
-    if (auto* tc = get_temperature_controller()) {
-        tc->refresh_presets();
-    }
     check_and_auto_select_preset();
     update_spool_preset(); // refresh 5th (dynamic spool) button visibility
     spdlog::info("[{}] Presets reset to defaults", get_name());
