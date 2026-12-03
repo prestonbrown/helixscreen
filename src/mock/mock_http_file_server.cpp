@@ -245,6 +245,36 @@ bool MockHttpFileServer::start() {
             return 404;
         });
 
+    // Timelapse videos, by range, for the remote player's streaming path
+    // (HELIX_MOCK_REMOTE_PRINTER=1): the mock's own listing from
+    // assets/test_timelapse/, or HELIX_MOCK_TIMELAPSE_SERVE=<file> for every
+    // video asked for, so a long recording with its index at the end can be
+    // streamed without a printer.
+    impl_->router.GET("/server/files/timelapse/*", [](HttpRequest* req, HttpResponse* resp) {
+        if (range_ignore_enabled()) {
+            req->headers.erase("Range");
+        }
+        const std::string& path = req->path;
+        const std::string name = path.substr(path.find_last_of('/') + 1);
+        if (name.empty() || name.find("..") != std::string::npos) {
+            return 404;
+        }
+        const char* serve = std::getenv("HELIX_MOCK_TIMELAPSE_SERVE");
+        const std::string file =
+            (serve && *serve) ? std::string(serve) : "assets/test_timelapse/" + name;
+        const std::vector<uint8_t> bytes = read_asset(file);
+        if (bytes.empty()) {
+            spdlog::debug("[MockHttpFileServer] 404 {}", path);
+            return 404;
+        }
+        resp->content_type = APPLICATION_OCTET_STREAM;
+        resp->body.assign(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+        apply_range(req, resp);
+        spdlog::debug("[MockHttpFileServer] {} {} ({} bytes, from {})",
+                      static_cast<int>(resp->status_code), path, resp->body.size(), file);
+        return static_cast<int>(resp->status_code);
+    });
+
     int port = 0;
     int fd = bind_tcp_listener("127.0.0.1", 0, &port);
     if (fd < 0) {

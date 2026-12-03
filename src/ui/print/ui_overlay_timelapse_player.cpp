@@ -206,6 +206,8 @@ void TimelapsePlayerOverlay::start_decoder() {
         });
     };
 
+    opened_at_s_ = helix::timelapse::monotonic_seconds();
+    first_frame_pending_ = true;
     decoder_ = std::make_unique<helix::timelapse::PlayerDecoder>();
     spdlog::info("[{}] Playing {}{} ({}x{} {})", get_name(), stream ? stream->name() : path_,
                  stream ? " by range from the printer" : "", config.box.width, config.box.height,
@@ -352,6 +354,11 @@ void TimelapsePlayerOverlay::present_frame() {
         return;
     }
     lv_obj_invalidate(video_frame_);
+    if (first_frame_pending_) {
+        first_frame_pending_ = false;
+        spdlog::info("[{}] First frame on screen {:.0f} ms after the player opened", get_name(),
+                     (helix::timelapse::monotonic_seconds() - opened_at_s_) * 1000.0);
+    }
     if (state_ == kLoading) {
         set_state(kPlaying);
     }

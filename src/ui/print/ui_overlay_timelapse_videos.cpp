@@ -177,6 +177,11 @@ void TimelapseVideosOverlay::on_activate() {
     fetch_timelapse_root();
     fetch_frame_info();
     fetch_video_list();
+    if (!pending_download_.empty()) {
+        const std::string filename = std::move(pending_download_);
+        pending_download_.clear();
+        play_video(filename);
+    }
 
     auto tok = lifetime_.token();
     helix::TimelapseState::instance().set_on_render_complete(
@@ -937,11 +942,18 @@ void TimelapseVideosOverlay::stream_video(const std::string& filename) {
         }
         return std::make_shared<helix::timelapse::StreamedVideo>(std::move(reader), filename);
     };
-    auto tok = lifetime_.token();
-    helix::ui::open_timelapse_stream(std::move(open), filename, [this, tok, filename]() {
-        tok.defer("TimelapseVideosOverlay::stream_fallback",
-                  [this, filename]() { play_video(filename); });
+    helix::ui::open_timelapse_stream(std::move(open), filename, [filename]() {
+        get_global_timelapse_videos().download_after_stream(filename);
     });
+}
+
+void TimelapseVideosOverlay::download_after_stream(const std::string& filename) {
+    if (is_visible()) {
+        play_video(filename);
+        return;
+    }
+    // The player is still closing over the library: start once it shows again.
+    pending_download_ = filename;
 }
 
 std::string TimelapseVideosOverlay::download_dir() {
@@ -1163,6 +1175,8 @@ void TimelapseVideosOverlay::cleanup() {
 void TimelapseVideosOverlay::play_video(const std::string&) {}
 
 void TimelapseVideosOverlay::stream_video(const std::string&) {}
+
+void TimelapseVideosOverlay::download_after_stream(const std::string&) {}
 
 void TimelapseVideosOverlay::apply_timelapse_root(const std::vector<FileRoot>&) {}
 

@@ -134,6 +134,8 @@ class TimelapsePlayerOverlay : public OverlayBase {
     double fps_ = 30.0;
     double duration_s_ = 0.0;
     long shown_second_ = -1;
+    double opened_at_s_ = 0.0;         ///< monotonic_seconds() when the decoder started
+    bool first_frame_pending_ = false; ///< the time to the first frame is still to be logged
     bool scrubbing_ = false;
     State state_ = kLoading;
     LvglTimerGuard hide_timer_;
