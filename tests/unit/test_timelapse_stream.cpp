@@ -423,7 +423,7 @@ bool send_text(int fd, const std::string& text) {
 
 /// Reads from @p fd until the server closes, nothing comes for @p idle_ms, or
 /// @p limit bytes have arrived.
-std::string read_response(int fd, int idle_ms = 2000, size_t limit = SIZE_MAX) {
+std::string read_until_closed(int fd, int idle_ms = 2000, size_t limit = SIZE_MAX) {
     std::string out;
     char buf[8192];
     while (out.size() < limit) {
@@ -445,7 +445,7 @@ std::string loopback_exchange(int port, const std::string& request) {
     const int fd = loopback_connect(port);
     std::string out;
     if (fd >= 0 && send_text(fd, request)) {
-        out = read_response(fd);
+        out = read_until_closed(fd);
     }
     if (fd >= 0) {
         ::close(fd);
@@ -559,12 +559,12 @@ TEST_CASE("Loopback: a client that stops reading for a while still gets the whol
     const int fd = loopback_connect(u.port, 4096);
     REQUIRE(fd >= 0);
     REQUIRE(send_text(fd, request_for(u)));
-    std::string resp = read_response(fd, 2000, 64 * 1024);
+    std::string resp = read_until_closed(fd, 2000, 64 * 1024);
     REQUIRE(resp.size() == 64 * 1024);
 
     std::this_thread::sleep_for(50ms);
 
-    resp += read_response(fd);
+    resp += read_until_closed(fd);
     ::close(fd);
     CHECK(body_of(resp).size() == size);
     CHECK(body_of(resp) == as_string(remote->file));
@@ -588,7 +588,7 @@ TEST_CASE("Loopback: connections past the cap are closed unanswered",
     const int third = loopback_connect(u.port);
     REQUIRE(third >= 0);
     REQUIRE(send_text(third, request_for(u)));
-    CHECK(read_response(third, 500).empty());
+    CHECK(read_until_closed(third, 500).empty());
     ::close(third);
 
     // Once they leave, a client is served again.
@@ -625,7 +625,7 @@ TEST_CASE("Loopback: a request head that outgrows the size cap is closed unanswe
         }
     }
     const auto t0 = std::chrono::steady_clock::now();
-    CHECK(read_response(fd, 1000).empty());
+    CHECK(read_until_closed(fd, 1000).empty());
     CHECK(std::chrono::steady_clock::now() - t0 < 500ms);
     ::close(fd);
 }
