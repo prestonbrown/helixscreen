@@ -238,7 +238,7 @@
           <bind_flag_if_eq subject="ams_edit_spool_disagrees" flag="hidden" ref_value="0"/>
           <icon src="alert" size="xs" variant="warning"/>
           <text_small name="spool_disagreement_text"
-                      flex_grow="1" long_mode="wrap" bind_text="ams_edit_spool_disagreement_text"/>
+                      width="1" flex_grow="1" long_mode="dots" bind_text="ams_edit_spool_disagreement_text"/>
           <lv_obj name="btn_unlink_disagreeing"
                   width="content" height="content" style_pad_hor="#space_xs" style_pad_ver="#space_xxs" flex_flow="row"
                   style_flex_cross_place="center" style_radius="#border_radius" style_bg_opa="0" style_border_width="0"
@@ -261,15 +261,16 @@
 
         <!-- The printer has no code for the lane's material, so it holds none
              for the slot and its runout refill cannot pair it. Said while
-             Endless Spool is on, where that is what it costs. -->
+             Endless Spool is on, where that is what it costs, and never beside
+             the disagreement note: the page has room for one note line. -->
         <lv_obj name="firmware_material_note"
                 width="100%" height="content" flex_flow="row" style_flex_cross_place="center" style_pad_all="0"
                 style_pad_gap="#space_xs" scrollable="false" clickable="false" hidden="true">
-          <bind_flag_if cond="ams_edit_firmware_lacks_material eq 0 or (ams_endless_state ne 1 and ams_endless_state ne 5)"
+          <bind_flag_if cond="ams_edit_firmware_lacks_material eq 0 or ams_edit_spool_disagrees eq 1 or (ams_endless_state ne 1 and ams_endless_state ne 5)"
                         flag="hidden"/>
           <icon src="alert" size="xs" variant="warning"/>
           <text_small name="firmware_material_text"
-                      flex_grow="1" long_mode="wrap"
+                      width="1" flex_grow="1" long_mode="dots"
                       text="The printer doesn't know this material, so Endless Spool can't pair it."/>
         </lv_obj>
 
@@ -313,10 +314,14 @@
           </ui_button>
         </lv_obj>
         <!-- A slider's knob reaches past its track ends: the row's padding is
-             the knob's room, so it stays whole at 0% and 100%. -->
+             the knob's room, so it stays whole at 0% and 100%. The drag bar
+             gives its line to a note above, so Clear Lane and Save stay on
+             screen; - / + and the keypad still set the weight. -->
         <lv_obj name="weight_slider_row"
                 width="100%" height="content" style_pad_hor="#slider_knob_room" style_pad_ver="#space_xs"
                 style_bg_opa="0" style_border_width="0" scrollable="false">
+          <bind_flag_if cond="ams_edit_spool_disagrees eq 1 or (ams_edit_firmware_lacks_material eq 1 and (ams_endless_state eq 1 or ams_endless_state eq 5))"
+                        flag="hidden"/>
           <lv_slider name="weight_slider" width="100%" min_value="0" max_value="100" bind_value="ams_edit_weight_pct">
             <event_cb trigger="value_changed" callback="ams_edit_weight_slider_cb"/>
           </lv_slider>
