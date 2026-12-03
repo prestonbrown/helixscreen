@@ -151,6 +151,10 @@ helix::tip::TipFormValues AmsBackendAfc::tip_forming_values() const {
 
 void AmsBackendAfc::send_tip_forming_command(const std::string& cmd, Done done) {
     auto finish = answer_once(std::move(done));
+    // ERROR_OWNERSHIP_OK: this execute_gcode() overload sends with
+    // caller_surfaces_errors=false, so GcodeErrorRouter still shows Klipper's error.
+    // The refusal also goes to done(): a trial's stops the pass on screen, a restore's
+    // is only logged.
     AmsError sent = execute_gcode(
         cmd, [finish]() { finish(true, {}); },
         [finish, cmd](const MoonrakerError& err) {
