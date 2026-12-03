@@ -72,9 +72,6 @@ static constexpr uint32_t kMpcOvertimeBedMs = 60u * 60u * 1000u;      // 60 min
 // shutdown callbacks can skip instead of resurrecting it through the getter.
 static PIDCalibrationPanel* existing_pid_cal_panel();
 
-static int get_material_nozzle_temp(const char* name);
-static int get_material_bed_temp(const char* name);
-
 // CONSTRUCTOR / DESTRUCTOR
 
 PIDCalibrationPanel::PIDCalibrationPanel() {
@@ -729,6 +726,8 @@ void PIDCalibrationPanel::update_temp_display() {
 }
 
 void PIDCalibrationPanel::update_temp_hint() {
+    // The hint describes the material, not the slot: its recommended nozzle
+    // window, which a branded product does not carry, and its bed temperature.
     if (!selected_material_.empty()) {
         auto mat = filament::find_material(selected_material_);
         if (mat) {
@@ -2095,9 +2094,13 @@ void PIDCalibrationPanel::set_page(Page page) {
 }
 
 int PIDCalibrationPanel::preset_temp(int slot) const {
-    const std::string material = helix::presets::name(slot);
-    return selected_heater_ == Heater::EXTRUDER ? get_material_nozzle_temp(material.c_str())
-                                                : get_material_bed_temp(material.c_str());
+    // What the slot prints at, branded product included; an unknown material
+    // tunes at a common working temperature.
+    const auto temps = helix::presets::slot_temps(slot);
+    if (selected_heater_ == Heater::EXTRUDER) {
+        return temps ? temps->nozzle : 200;
+    }
+    return temps ? temps->bed : 60;
 }
 
 void PIDCalibrationPanel::refresh_preset_temps() {
@@ -2340,17 +2343,6 @@ void PIDCalibrationPanel::on_fan_slider_changed(lv_event_t* e) {
     panel->fan_speed_ = speed;
     panel->update_fan_slider(speed);
     spdlog::debug("[PIDCal] Fan speed set to {}%", speed);
-}
-
-// Helper: look up recommended temp from filament database
-static int get_material_nozzle_temp(const char* name) {
-    auto mat = filament::find_material(name);
-    return mat ? mat->nozzle_recommended() : 200;
-}
-
-static int get_material_bed_temp(const char* name) {
-    auto mat = filament::find_material(name);
-    return mat ? mat->bed_temp : 60;
 }
 
 void PIDCalibrationPanel::on_pid_preset_material(lv_event_t* e) {

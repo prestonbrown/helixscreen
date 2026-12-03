@@ -20,7 +20,6 @@
 #include "core/temperature_units.h"
 #include "core/text_io.h"
 #include "core/timer_guard.h"
-#include "filament_database.h"
 #include "filament_op_slot_resolver.h"
 #include "i18n_plural.h"
 #include "i_moonraker_api.h"
@@ -59,9 +58,10 @@ std::string format_clock(int seconds) {
     return fmt::format("{}:{:02d}", seconds / 60, seconds % 60);
 }
 
-int material_nozzle_temp(const std::string& name) {
-    auto mat = filament::find_material(name.c_str());
-    return mat ? mat->nozzle_recommended() : PACalibrationPanel::kTempDefault;
+/// The nozzle temperature preset @p slot prints at, branded product included.
+int slot_nozzle_temp(int slot) {
+    const auto temps = helix::presets::slot_temps(slot);
+    return temps ? temps->nozzle : PACalibrationPanel::kTempDefault;
 }
 
 } // namespace
@@ -209,7 +209,7 @@ void PACalibrationPanel::register_callbacks() {
                      if (!name.empty()) {
                          panel.selected_preset_ = slot;
                          panel.target_temp_ =
-                             std::clamp(material_nozzle_temp(name), kTempMin, kTempMax);
+                             std::clamp(slot_nozzle_temp(slot), kTempMin, kTempMax);
                          panel.refresh_presets();
                          panel.update_temp_display();
                      }
@@ -407,7 +407,7 @@ void PACalibrationPanel::refresh_presets() {
         // Nozzle only. The shared preset_material_N_temps subject carries
         // "220°C / 60°C"; the bed is not part of this decision and would read
         // as noise beside a nozzle target.
-        const int temp = name.empty() ? 0 : material_nozzle_temp(name);
+        const int temp = name.empty() ? 0 : slot_nozzle_temp(i);
         lv_subject_set_string(
             &preset_temp_[i],
             temp ? fmt::format("{}°", helix::units::to_display_temp_whole(temp)).c_str() : "");
@@ -491,7 +491,7 @@ void PACalibrationPanel::adopt_loaded_preset() {
         const std::string name = helix::presets::name(i);
         if (!name.empty() && helix::text_io::equals_ignore_case(name, slot->material)) {
             selected_preset_ = i;
-            target_temp_ = std::clamp(material_nozzle_temp(name), kTempMin, kTempMax);
+            target_temp_ = std::clamp(slot_nozzle_temp(i), kTempMin, kTempMax);
             return;
         }
     }

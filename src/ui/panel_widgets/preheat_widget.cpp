@@ -15,7 +15,6 @@
 #include "core/subject.h"
 #include "core/temperature_units.h"
 #include "display_numbering.h"
-#include "filament_database.h"
 #include "i18n_plural.h"
 #include "i_moonraker_api.h"
 #include "json_utils.h"
@@ -171,13 +170,13 @@ void PreheatWidget::detach() {
 }
 
 PreheatWidget::PreheatTargets PreheatWidget::targets_for_slot(int slot) {
-    // Slot identity comes from the user's configured presets, and find_material()
-    // folds in any MaterialSettingsManager temperature override for it.
-    auto mat = filament::find_material(presets::name(slot));
-    if (!mat) {
+    // What the slot prints at: its branded product, otherwise its material with
+    // the user's override folded in.
+    const auto temps = presets::slot_temps(slot);
+    if (!temps) {
         return {};
     }
-    return {mat->nozzle_recommended(), mat->bed_temp, mat->chamber_temp_c};
+    return {temps->nozzle, temps->bed, temps->chamber};
 }
 
 std::string PreheatWidget::label_for_slot(int slot, bool heaters_active, int32_t width_px) {
@@ -311,8 +310,7 @@ void PreheatWidget::handle_apply() {
     }
 
     const std::string material_name = presets::name(selected_material_);
-    auto mat = filament::find_material(material_name);
-    if (!mat) {
+    if (!presets::slot_temps(selected_material_)) {
         spdlog::error("[PreheatWidget] Material '{}' not found", material_name);
         return;
     }

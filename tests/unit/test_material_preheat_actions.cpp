@@ -354,6 +354,10 @@ TEST_CASE_METHOD(LVGLUITestFixture, "The Filament panel keeps its material when 
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "Reassigned branded presets keep their temperatures and material macro",
                  "[material_preheat][preheat][presets]") {
+    // Every preset surface heats a branded slot to its product's temps.
+    const auto action = GENERATE(PreheatAction::FILAMENT_PRESET, PreheatAction::HOME_WIDGET,
+                                 PreheatAction::TEMP_GRAPH);
+    CAPTURE(static_cast<int>(action));
     MaterialSettingsScope settings;
     Harness h;
     discover_macros(h);
@@ -375,7 +379,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     REQUIRE(manager.get_preset_filament(2).has_value());
     REQUIRE(manager.get_preset_filament(2)->is_branded());
 
-    press(PreheatAction::FILAMENT_PRESET, h);
+    press(action, h);
 
     CHECK(h.client.gcode_script_history() ==
           Scripts{"SET_HEATER_TEMPERATURE HEATER=extruder TARGET=255",

@@ -1088,24 +1088,13 @@ void FilamentPanel::apply_spool_preset_checked() {
 }
 
 void FilamentPanel::check_and_auto_select_preset() {
-    // Check if both nozzle and bed targets match any preset. A branded slot is
-    // matched against its exact product temps (not the generic type's) — otherwise
-    // a branded preset's CHECKED highlight would get cleared the moment the live
-    // temperature observer round-trips the target, since the branded target
-    // generally won't equal the generic material's recommended temps.
-    auto& mgr = helix::MaterialSettingsManager::instance();
+    // Check if both nozzle and bed targets match any preset, by the temps the
+    // preset sends: a branded slot's are its product's, so its CHECKED highlight
+    // survives the live temperature observer round-tripping the target.
     int matching_preset = -1;
     for (int i = 0; i < kPresetCount; i++) {
-        auto branded = mgr.get_preset_filament(i);
-        if (branded && branded->is_branded()) {
-            if (nozzle_target_ == branded->nozzle && bed_target_ == branded->bed) {
-                matching_preset = i;
-                break;
-            }
-            continue;
-        }
-        auto mat = filament::find_material(helix::presets::name(i));
-        if (mat && nozzle_target_ == mat->nozzle_recommended() && bed_target_ == mat->bed_temp) {
+        const auto temps = helix::presets::slot_temps(i);
+        if (temps && nozzle_target_ == temps->nozzle && bed_target_ == temps->bed) {
             matching_preset = i;
             break;
         }
@@ -1295,21 +1284,6 @@ void FilamentPanel::handle_preset_button(int material_id) {
 
     // Delegate state update and display refresh to the public API
     set_material(material_id);
-
-    // A branded product attached to this slot (via the catalog picker) overrides the
-    // generic material-DB temps set_material() just applied — heat to the exact
-    // product's temps instead of the generic material's. PresetFilament::nozzle/bed
-    // are whole-°C ints, same unit set_material() already uses.
-    if (selected_material_ == material_id) {
-        auto branded = helix::MaterialSettingsManager::instance().get_preset_filament(material_id);
-        if (branded && branded->is_branded()) {
-            nozzle_target_ = branded->nozzle;
-            bed_target_ = branded->bed;
-            update_temp_display();
-            update_material_temp_display();
-            update_status();
-        }
-    }
 
     if (selected_material_ != material_id) {
         return;
@@ -2545,21 +2519,22 @@ void FilamentPanel::set_material(int material_id) {
         return;
     }
 
-    auto mat = filament::find_material(helix::presets::name(material_id));
-    if (!mat) {
+    // What the slot prints at: its branded product, otherwise its material.
+    const auto temps = helix::presets::slot_temps(material_id);
+    if (!temps) {
         spdlog::error("[{}] Material '{}' not found in database", get_name(),
                       helix::presets::name(material_id));
         return;
     }
 
     selected_material_ = material_id;
-    nozzle_target_ = mat->nozzle_recommended();
-    bed_target_ = mat->bed_temp;
+    nozzle_target_ = temps->nozzle;
+    bed_target_ = temps->bed;
 
     // The material's chamber temperature, 0 when it needs none or the printer
     // has no chamber heater.
     chamber_target_ = helix::temperature_rules::degrees_to_deci(
-        helix::presets::chamber_request(mat->chamber_temp_c, printer_state_.temperature_state()));
+        helix::presets::chamber_request(temps->chamber, printer_state_.temperature_state()));
 
     lv_subject_set_int(&material_selected_subject_, selected_material_);
     update_preset_buttons_visual();
@@ -2568,8 +2543,7 @@ void FilamentPanel::set_material(int material_id) {
     update_status();
 
     spdlog::info("[{}] Material set: {} (nozzle={}°C, bed={}°C, chamber={}°C)", get_name(),
-                 helix::presets::name(material_id), nozzle_target_, bed_target_,
-                 mat->chamber_temp_c);
+                 helix::presets::name(material_id), nozzle_target_, bed_target_, temps->chamber);
 }
 
 bool FilamentPanel::is_extrusion_allowed() const {
@@ -2618,12 +2592,12 @@ std::optional<helix::ui::PreheatTarget> FilamentPanel::preset_preheat_material()
     if (selected_material_ < 0 || selected_material_ >= kPresetCount) {
         return std::nullopt;
     }
-    auto mat = filament::find_material(helix::presets::name(selected_material_));
-    if (!mat) {
+    // A load heats to what the preset button shows (load_preheat_temp()'s rule).
+    const auto temps = helix::presets::slot_temps(selected_material_);
+    if (!temps) {
         return std::nullopt;
     }
-    return helix::ui::PreheatTarget{helix::ui::load_preheat_temp(*mat),
-                                    helix::presets::name(selected_material_)};
+    return helix::ui::PreheatTarget{temps->nozzle, helix::presets::name(selected_material_)};
 }
 
 std::map<std::string, std::string>
