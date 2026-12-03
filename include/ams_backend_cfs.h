@@ -27,10 +27,12 @@ namespace helix::printer {
 #include "async_lifetime_guard.h"
 #include "cfs_daemon_sync.h"
 #include "cfs_status_parse.h"
+#include "core/observer_guard.h"
 #include "core/timer_guard.h"
 #include "filament_slot_override.h"
 #include "filament_slot_override_store.h"
 #include "lane_binding.h"
+#include "print_lifecycle_state.h"
 
 #include <atomic>
 #include <chrono>
@@ -802,6 +804,8 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// A new session: resets the merged frames, restores persisted state,
     /// starts the unit settle window and queries the box.
     void on_started() override;
+    /// Releases the print-lifecycle observer when the backend stops.
+    void on_stopped() override;
     /// Queries box, motor, sensor and extruder state; the answer is applied as
     /// a status frame. Not a new session.
     void query_box_state();
@@ -1547,6 +1551,19 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     // Recompute system_info_.action from phase_tracker_ state.
     // Caller must hold mutex_.
     void apply_synthesized_action_locked();
+
+    // Watch PrinterState's print lifecycle so an abnormally ended job
+    // (Cancelled / Error) clears any latched stock box_save.error. Without
+    // stock master-server, Creality's box_wrapper.so keeps box_save.error
+    // latched across cancelled prints, causing BoxSave.recode_err on a later
+    // runout to skip re-enabling filament_sensor and silently defeat auto-refill.
+    void watch_print_lifecycle();
+    void on_print_lifecycle_changed(PrintState state);
+
+    // Last observed PrintState; guarded by mutex_. Reset on start/stop/restart.
+    std::optional<PrintState> last_print_lifecycle_;
+    // Declared last so it unsubscribes before any member touched by its callback.
+    ::ObserverGuard print_lifecycle_observer_;
 };
 
 } // namespace helix::printer
