@@ -99,15 +99,17 @@ bool open_standalone_camera_fullscreen(lv_obj_t* parent_screen);
 }
 #endif
 
-// Take the panel's LV_EVENT_DELETE hook off the tree @p root names and clear
-// the tracking pointer. The lv_is_initialized() guard is what makes this safe
-// from ~PrintStatusPanel(), which can run during static destruction after
-// lv_deinit(). Shared by every uninstall path (the destructor, explicit
-// teardown, the re-install in create() and a half-built create()) so they
-// cannot drift apart.
+// Take the panel's LV_EVENT_DELETE hook, and the viewer-leaves observer installed
+// beside it, off the tree @p root names and clear the tracking pointer. Both carry
+// the panel's `this`, and the tree can outlive the panel. The lv_is_initialized()
+// guard is what makes this safe from ~PrintStatusPanel(), which can run during
+// static destruction after lv_deinit(). Shared by every uninstall path (the
+// destructor, explicit teardown, the re-install in create() and a half-built
+// create()) so they cannot drift apart.
 static void uninstall_root_delete_hook(lv_obj_t*& root, lv_event_cb_t cb, void* owner) {
     if (root != nullptr && lv_is_initialized()) {
         lv_obj_remove_event_cb_with_user_data(root, cb, owner);
+        helix::ui::temperature::stop_viewer_leaves(root);
     }
     root = nullptr;
 }
