@@ -30,12 +30,10 @@ class PrinterDiscovery;
 
 namespace helix::indx {
 
-/// The most tools the AMS panel shows readably, badges and nozzle row, at
-/// 800x480 and 480x272. The INDX Suite counts up to 64 (indx_api.screen bounds
-/// its per-tool lists there); past this the lane list must scroll sideways
-/// instead of shrinking, the multi-filament path canvas's follow-up. The mock
-/// (HELIX_MOCK_INDX_TOOLS) goes to 64 for that work.
-inline constexpr int kMaxTools = 12;
+/// The most tools the INDX Suite counts (indx_api.screen bounds its per-tool lists
+/// there). A lane row of more than fit at a usable size scrolls sideways on the AMS
+/// panel, the path and nozzle row with it.
+inline constexpr int kMaxTools = 64;
 
 /// One entry of `gcode_macro LOAD_FILAMENT.filament_presets`.
 struct FilamentPreset {

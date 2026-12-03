@@ -304,6 +304,27 @@ TEST_CASE("Overview plan: toolchanger tools each get a continuous route to their
     CHECK(std::fabs(end.x - (float)calc_tool_x(1, 3, L.x_off, L.width)) < 0.5f);
 }
 
+TEST_CASE("Overview plan: a toolchanger of 64 tools gets a route to every nozzle",
+          "[system_path][filament_path]") {
+    auto d = multi();
+    d->unit_count = 1;
+    d->unit_x_positions[0] = 1600;
+    d->unit_topology[0] = 2;
+    d->unit_tool_count[0] = 64;
+    d->total_tools = 64;
+    d->active_tool = 63;
+    constexpr lv_area_t kWide = {0, 0, 3199, 399};
+    static PathPlan plan;
+    OverviewBoxes boxes;
+    const SysLayout L = compute_sys_layout(*d, kWide);
+    plan_overview(*d, L, plan, boxes);
+    REQUIRE(plan.route_count == 64);
+    REQUIRE(plan.active_route >= 0);
+    const Route& last = plan.routes[plan.active_route];
+    const pg::PathPoint end = seg_end(last.path.segs[last.path.count - 1]);
+    CHECK(std::fabs(end.x - (float)calc_tool_x(63, 64, L.x_off, L.width)) < 0.5f);
+}
+
 // Every head style, so the art heads whose inlet sits below the glyph top
 // (Jabberwocky the deepest) are pinned along with the default glyph.
 TEST_CASE("Overview plan: toolchanger tubes end at each head style's filament inlet",
