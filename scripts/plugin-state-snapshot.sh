@@ -5,7 +5,7 @@
 # printer, read-only, so two snapshots taken around a change show what it did.
 #
 #   scripts/plugin-state-snapshot.sh --ssh USER@HOST [options] DEVICE LABEL
-#   scripts/plugin-state-snapshot.sh --diff SNAPSHOT_A SNAPSHOT_B
+#   scripts/plugin-state-snapshot.sh --diff [--diff-files "F ..."] SNAPSHOT_A SNAPSHOT_B
 #   scripts/plugin-state-snapshot.sh --emit-remote [--chroot DIR]
 #
 # Options:
@@ -45,7 +45,9 @@
 #
 # --diff compares two snapshots and exits 0 when they match, 1 when they differ,
 # 2 on an error. A changed Moonraker pid or start time is reported as a restart
-# and is not a difference.
+# and is not a difference. --diff-files names the section files it compares
+# (files/ is always compared); a caller that restarts the app between the two
+# leaves out summary.txt, whose print state, warnings and log lines move on their own.
 #
 # Nothing on the printer is written: the printer runs read-only commands and
 # streams its output and a tar of the files back over the connection. The
@@ -401,7 +403,7 @@ diff_snapshots() { # <a> <b>
         va=$(sed -n "s/^$k=//p" "$a/paths.txt") vb=$(sed -n "s/^$k=//p" "$b/paths.txt")
         [ "$va" = "$vb" ] || printf 'restart: %s %s -> %s\n' "$k" "${va:-none}" "${vb:-none}"
     done
-    for f in paths.txt summary.txt components_ls.txt gcodes_ls.txt backups.txt units.txt checksums.txt; do
+    for f in $DIFF_FILES; do
         [ -e "$a/$f" ] || [ -e "$b/$f" ] || continue
         if ! out=$(diff -u --label "a/$f" --label "b/$f" \
                     "$( [ -e "$a/$f" ] && echo "$a/$f" || echo /dev/null)" \
@@ -426,6 +428,7 @@ diff_snapshots() { # <a> <b>
 # --- arguments -------------------------------------------------------------------
 
 SSH="" PORT=7125 HTTP_HOST="" CHROOT="" SSHPASS_ENV="" OUT="" ROOT="" NO_HTTP=false
+DIFF_FILES="paths.txt summary.txt components_ls.txt gcodes_ls.txt backups.txt units.txt checksums.txt"
 MODE=snapshot
 [ $# -gt 0 ] || usage
 need() { if [ $# -lt 2 ] || [ -z "$2" ]; then die "$1 needs a value"; fi; }
@@ -440,6 +443,7 @@ while [ $# -gt 0 ]; do
         --root) need "$@"; ROOT=$2; shift 2 ;;
         --no-http) NO_HTTP=true; shift ;;
         --diff) MODE="diff"; shift ;;
+        --diff-files) need "$@"; DIFF_FILES=$2; shift 2 ;;
         --emit-remote) MODE=emit; shift ;;
         -h|--help) usage ;;
         --) shift; break ;;
