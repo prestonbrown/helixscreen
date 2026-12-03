@@ -277,10 +277,11 @@ void AmsOverviewPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
         ui_filament_path_canvas_set_offpage_callback(detail_path_canvas_,
                                                      &AmsOverviewPanel::on_offpage_chip, this);
     }
-    if (detail_widgets_.slot_grid) {
+    lane_row_ = detail_widgets_.slot_grid ? lv_obj_get_parent(detail_widgets_.slot_grid) : nullptr;
+    if (lane_row_) {
         // DECLARATIVE_OK: LV_EVENT_SCROLL has no declarative equivalent; the path follows the lanes
-        lv_obj_add_event_cb(lv_obj_get_parent(detail_widgets_.slot_grid),
-                            &AmsOverviewPanel::on_lane_row_scrolled, LV_EVENT_SCROLL, this);
+        lv_obj_add_event_cb(lane_row_, &AmsOverviewPanel::on_lane_row_scrolled, LV_EVENT_SCROLL,
+                            this);
     }
     if (page_dots_) {
         lv_obj_add_event_cb(page_dots_, &AmsOverviewPanel::on_page_dots_resized,
@@ -946,6 +947,7 @@ void AmsOverviewPanel::clear_panel_reference() {
     forget_path_room();
 
     detail_container_ = nullptr;
+    lane_row_ = nullptr;
     path_container_ = nullptr;
     prev_button_ = nullptr;
     next_button_ = nullptr;
@@ -1314,9 +1316,7 @@ void AmsOverviewPanel::detach_widget_hooks() {
     helix::ui::remove_event_cb_if_alive(detail_path_canvas_,
                                         &AmsOverviewPanel::on_path_layout_changed, this);
     helix::ui::remove_event_cb_if_alive(page_dots_, &AmsOverviewPanel::on_page_dots_resized, this);
-    if (detail_widgets_.slot_grid)
-        helix::ui::remove_event_cb_if_alive(lv_obj_get_parent(detail_widgets_.slot_grid),
-                                            &AmsOverviewPanel::on_lane_row_scrolled, this);
+    helix::ui::remove_event_cb_if_alive(lane_row_, &AmsOverviewPanel::on_lane_row_scrolled, this);
     if (lv_is_initialized()) {
         if (system_path_)
             helix::ui::ui_system_path_canvas_set_parked_chip_callback(system_path_, nullptr,
