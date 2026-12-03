@@ -3618,8 +3618,8 @@ void AmsEditOverlay::update_spool_disagreement() {
             const std::string color = helix::get_color_name_from_hex(rgb);
             stated += stated.empty() ? color : ", " + color;
         }
-        const std::string note =
-            fmt::format(fmt::runtime(lv_tr("The linked spool says {}.")), stated);
+        // What the spool says leads, so a narrow line cuts the words after it.
+        const std::string note = fmt::format(fmt::runtime(lv_tr("{} on the linked spool")), stated);
         snprintf(spool_disagreement_buf_, sizeof(spool_disagreement_buf_), "%s", note.c_str());
         lv_subject_copy_string(&spool_disagreement_text_subject_, spool_disagreement_buf_);
     }

@@ -3050,13 +3050,13 @@ std::string AmsBackendCfs::material_code_locked(const std::string& material,
         hit != observed_material_type_codes_.end()) {
         return hit->second;
     }
-    // The box pairs spools for its refill by code, so a grade it has no code
-    // of goes out as the polymer it prints as rather than as none.
-    if (reach == MaterialCodeReach::OrPolymer) {
-        const std::string polymer = filament::display_family(material);
-        if (!helix::text_io::equals_ignore_case(polymer, material) &&
-            filament::grades_match(material, polymer)) {
-            return material_code_locked(polymer, {}, {}, MaterialCodeReach::ExactOnly);
+    // The box pairs spools for its refill by code, so a recycled grade it has
+    // no code of goes out as the material it is a recycling of. Any other
+    // name it has no code for (a finish, a filler, a hardness) goes out as
+    // none: a code of its base polymer would pair it with plain stock.
+    if (reach == MaterialCodeReach::OrRecycledBase) {
+        if (const std::string base = filament::recycled_polymer(material); !base.empty()) {
+            return material_code_locked(base, {}, {}, MaterialCodeReach::ExactOnly);
         }
     }
     return {};
@@ -4827,7 +4827,7 @@ bool AmsBackendCfs::firmware_lacks_slot_material(int slot) const {
     if (!record || !record->material || record->material->empty()) {
         return false;
     }
-    // No code at all, the polymer's included, so no write will label the bay.
+    // No code at all, a recycled base included, so no write will label the bay.
     return material_code_locked(*record->material, record->brand.value_or(std::string{}),
                                 record->catalog_id.value_or(std::string{}))
         .empty();

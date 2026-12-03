@@ -4977,6 +4977,7 @@ translations:
   '{} new': '新規 {} 件'
   '{} new hardware available': '{} 個の新しいハードウェアが利用可能です'
   '{} new plugins available. Enable them in Settings > Plugins.': '{} 個の新しいプラグインが利用可能です。設定 > プラグインで有効化してください。'
+  '{} on the linked spool': '{} (リンクされたスプール)'
   '{} preset': '{} 個のプリセット'
   '{} presets': '{} 個のプリセット'
   '{} prints': '{} 件'

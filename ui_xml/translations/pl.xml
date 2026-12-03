@@ -4863,6 +4863,7 @@
   <translation tag="{} new" pl="Nowe: {}"/>
   <translation tag="{} new hardware available" pl="Nowy sprzęt dostępny: {}"/>
   <translation tag="{} new plugins available. Enable them in Settings &gt; Plugins." pl="Nowe wtyczki dostępne: {}. Włącz je w Ustawienia &gt; Wtyczki."/>
+  <translation tag="{} on the linked spool" pl="{} na powiązanej szpuli"/>
   <translation tag="{} preset" pl="Ustawienie {}"/>
   <translation tag="{} presets" pl="{} ustawienia"/>
   <translation tag="{} presets_few" pl="{} ustawienia"/>

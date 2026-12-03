@@ -5281,6 +5281,7 @@ translations:
   '{} new': '{} nouveau(x)'
   '{} new hardware available': '{} nouveau matériel disponible'
   '{} new plugins available. Enable them in Settings > Plugins.': '{} nouveaux plugins disponibles. Activez-les dans Paramètres > Plugins.'
+  '{} on the linked spool': '{} sur la bobine liée'
   '{} preset': '{} préréglage'
   '{} presets': '{} préréglages'
   '{} prints': '{} impressions'

@@ -5097,6 +5097,7 @@ translations:
   '{} new': 'Nowe: {}'
   '{} new hardware available': 'Nowy sprzęt dostępny: {}'
   '{} new plugins available. Enable them in Settings > Plugins.': 'Nowe wtyczki dostępne: {}. Włącz je w Ustawienia > Wtyczki.'
+  '{} on the linked spool': '{} na powiązanej szpuli'
   '{} preset': Ustawienie {}
   '{} presets':
     one: '{} ustawienie'

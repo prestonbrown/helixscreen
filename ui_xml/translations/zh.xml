@@ -4791,6 +4791,7 @@
   <translation tag="{} new" zh="{} 个新增"/>
   <translation tag="{} new hardware available" zh="{} 个新硬件可用"/>
   <translation tag="{} new plugins available. Enable them in Settings &gt; Plugins." zh="{} 个新插件可用。请在设置 &gt; 插件中启用。"/>
+  <translation tag="{} on the linked spool" zh="{} (关联的料盘)"/>
   <translation tag="{} preset" zh="{} 个预设"/>
   <translation tag="{} presets" zh="{} 个预设"/>
   <translation tag="{} prints" zh="{} 次打印"/>

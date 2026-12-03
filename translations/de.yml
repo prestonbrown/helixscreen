@@ -4323,7 +4323,7 @@ translations:
   'The printer did not change its bed check: {}': 'Der Drucker hat seine Bettprüfung nicht geändert: {}'
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': 'Der Drucker hat den Druckstart nicht bestätigt ({}). Er kann trotzdem noch starten: Prüfe den Drucker, bevor du ihn erneut startest.'
   The printer did not reset the filter: 'Der Drucker hat den Filter nicht zurückgesetzt'
-  The printer doesn't know this material, so Endless Spool can't pair it.: 'Der Drucker kennt dieses Material nicht, daher kann die Endlosspule sie nicht zuordnen.'
+  The printer doesn't know this material, so Endless Spool can't pair it.: 'Der Drucker kennt dieses Material nicht, daher kann die Endlosspule es nicht zuordnen.'
   The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye.: 'Der Drucker extrudiert in einer Ecke und wiederholt, bis die Messwerte übereinstimmen. Du beurteilst nichts mit dem Auge.'
   The printer finishes this measurement on its own.: 'Der Drucker beendet diese Messung selbst.'
   The printer halted this print and cannot resume it. Restart from the beginning?: Der
@@ -5243,6 +5243,7 @@ translations:
   '{} new': '{} neu'
   '{} new hardware available': '{} neue Hardware verfügbar'
   '{} new plugins available. Enable them in Settings > Plugins.': '{} neue Plugins verfügbar. Aktivieren Sie sie unter Einstellungen > Plugins.'
+  '{} on the linked spool': '{} auf der verknüpften Spule'
   '{} preset': '{} Voreinstellung'
   '{} presets': '{} Voreinstellungen'
   '{} prints': '{} Drucke'

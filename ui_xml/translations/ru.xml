@@ -4866,6 +4866,7 @@
   <translation tag="{} new" ru="новых: {}"/>
   <translation tag="{} new hardware available" ru="Доступно нового оборудования: {}"/>
   <translation tag="{} new plugins available. Enable them in Settings &gt; Plugins." ru="Доступно новых плагинов: {}. Включите их в разделе Настройки &gt; Плагины."/>
+  <translation tag="{} on the linked spool" ru="{} на привязанной катушке"/>
   <translation tag="{} preset" ru="{} пресет"/>
   <translation tag="{} presets" ru="{} пресета"/>
   <translation tag="{} presets_few" ru="{} пресета"/>

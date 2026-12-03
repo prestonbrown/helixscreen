@@ -4967,6 +4967,7 @@ translations:
   '{} new': '{} 个新增'
   '{} new hardware available': '{} 个新硬件可用'
   '{} new plugins available. Enable them in Settings > Plugins.': '{} 个新插件可用。请在设置 > 插件中启用。'
+  '{} on the linked spool': '{} (关联的料盘)'
   '{} preset': '{} 个预设'
   '{} presets': '{} 个预设'
   '{} prints': '{} 次打印'

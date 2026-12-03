@@ -5237,6 +5237,7 @@ translations:
   '{} new': '{} novo(s)'
   '{} new hardware available': '{} novo hardware disponível'
   '{} new plugins available. Enable them in Settings > Plugins.': '{} novos plugins disponíveis. Ative-os em Configurações > Plugins.'
+  '{} on the linked spool': '{} no carretel vinculado'
   '{} preset': '{} predefinição'
   '{} presets': '{} predefinições'
   '{} prints': '{} impressões'

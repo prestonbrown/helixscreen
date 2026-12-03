@@ -5132,6 +5132,7 @@ translations:
   '{} new': '{} new'
   '{} new hardware available': '{} new hardware available'
   '{} new plugins available. Enable them in Settings > Plugins.': '{} new plugins available. Enable them in Settings > Plugins.'
+  '{} on the linked spool': '{} on the linked spool'
   '{} preset': '{} preset'
   '{} presets': '{} presets'
   '{} prints': '{} prints'

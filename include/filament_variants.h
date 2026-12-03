@@ -100,6 +100,18 @@ bool grades_match(std::string_view a, std::string_view b);
 bool is_filled_grade(std::string_view name);
 
 /**
+ * @brief The material a recycled grade's spelling names, as the material
+ *        database spells it, or empty.
+ *
+ * "rPLA", "RePETG", "Re-PETG" and "Recycled PETG" are recycled PLA and PETG.
+ * The remainder must be a material the database knows exactly, so a name that
+ * merely starts like a marker ("Resin") is no recycled grade, and a name with
+ * a finish or filler it does not know ("Re-PETG Carbon") is none either.
+ */
+// NAMESPACE_OK: module convention - extract_base_material lives in namespace filament
+std::string recycled_polymer(std::string_view name);
+
+/**
  * @brief Display family heading for a catalog type string.
  *
  * Thin wrapper over extract_base_material() that guarantees a non-empty result:

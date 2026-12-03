@@ -4791,6 +4791,7 @@
   <translation tag="{} new" en="{} new"/>
   <translation tag="{} new hardware available" en="{} new hardware available"/>
   <translation tag="{} new plugins available. Enable them in Settings &gt; Plugins." en="{} new plugins available. Enable them in Settings &gt; Plugins."/>
+  <translation tag="{} on the linked spool" en="{} on the linked spool"/>
   <translation tag="{} preset" en="{} preset"/>
   <translation tag="{} presets" en="{} presets"/>
   <translation tag="{} prints" en="{} prints"/>

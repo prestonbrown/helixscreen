@@ -5290,6 +5290,7 @@ translations:
   '{} new': 'новых: {}'
   '{} new hardware available': 'Доступно нового оборудования: {}'
   '{} new plugins available. Enable them in Settings > Plugins.': 'Доступно новых плагинов: {}. Включите их в разделе Настройки > Плагины.'
+  '{} on the linked spool': '{} на привязанной катушке'
   '{} preset': '{} пресет'
   '{} presets':
     one: '{} пресет'

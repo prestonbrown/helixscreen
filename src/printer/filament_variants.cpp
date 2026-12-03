@@ -402,10 +402,9 @@ bool is_recycled_marker(std::string_view word) {
         [word](std::string_view m) { return helix::text_io::equals_ignore_case(word, m); });
 }
 
-/// The polymer a recycled grade's spelling names, as the material database
-/// spells it, or empty. "rPLA", "RePETG", "Re-PETG" and "Recycled PETG" are
-/// recycled PLA and PETG. The remainder must be a material the database knows,
-/// so a name that merely starts like a marker ("Resin") is no recycled grade.
+} // namespace
+
+// NAMESPACE_OK: namespace filament, beside extract_base_material
 std::string recycled_polymer(std::string_view name) {
     for (std::string_view marker : kRecycledMarkers) {
         if (name.size() <= marker.size() ||
@@ -425,8 +424,6 @@ std::string recycled_polymer(std::string_view name) {
     }
     return {};
 }
-
-} // namespace
 
 std::string extract_base_material(std::string_view name) {
     std::string_view work = helix::text_io::trim(name);
