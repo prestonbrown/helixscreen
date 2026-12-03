@@ -286,6 +286,47 @@ TEST_CASE("Probe args: ffprobe and the ffmpeg header fallback name the file",
     CHECK(has_arg_pair(header, "-i", "/v.mp4"));
 }
 
+TEST_CASE("Stream args: a URL is read over http and by the timelapse demuxers only",
+          "[timelapse][player][args]") {
+    const std::string url = "http://127.0.0.1:40000/0123abcd/video.mp4";
+    const auto decode = ffmpeg_decode_args(url, 3.0, {640, 480}, RawPixelFormat::Xrgb8888);
+    const auto in = arg_index(decode, "-i");
+    REQUIRE(in >= 0);
+    CHECK(has_arg_pair(decode, "-protocol_whitelist", "http,tcp"));
+    CHECK(has_arg_pair(decode, "-format_whitelist", "mov,matroska,avi"));
+    CHECK(arg_index(decode, "-format_whitelist") < in);
+    CHECK(arg_index(decode, "-protocol_whitelist") < in);
+
+    const auto probe = ffprobe_info_args(url);
+    CHECK(probe.back() == url);
+    CHECK(has_arg_pair(probe, "-format_whitelist", "mov,matroska,avi"));
+    CHECK(has_arg_pair(probe, "-protocol_whitelist", "http,tcp"));
+
+    const auto header = ffmpeg_header_args(url);
+    CHECK(has_arg_pair(header, "-format_whitelist", "mov,matroska,avi"));
+    CHECK(arg_index(header, "-format_whitelist") < arg_index(header, "-i"));
+
+    SECTION("a local file keeps every demuxer") {
+        CHECK(arg_index(ffmpeg_decode_args("/v.mp4", 0.0, {640, 480}, RawPixelFormat::Rgb565),
+                        "-format_whitelist") < 0);
+        CHECK(arg_index(ffprobe_info_args("/v.mp4"), "-protocol_whitelist") < 0);
+    }
+}
+
+TEST_CASE("Protocols: http counts only when ffmpeg lists it as an input",
+          "[timelapse][player][args]") {
+    const std::string with_http = "Supported file protocols:\nInput:\n  file\n  http\n  "
+                                  "https\nOutput:\n  file\n  http\n";
+    const std::string output_only = "Supported file protocols:\nInput:\n  file\n  pipe\n"
+                                    "Output:\n  file\n  http\n";
+    const std::string https_only = "Supported file protocols:\r\nInput:\r\n  file\r\n  "
+                                   "https\r\nOutput:\r\n  file\r\n";
+    CHECK(ffmpeg_lists_input_protocol(with_http, "http"));
+    CHECK_FALSE(ffmpeg_lists_input_protocol(output_only, "http"));
+    CHECK_FALSE(ffmpeg_lists_input_protocol(https_only, "http"));
+    CHECK_FALSE(ffmpeg_lists_input_protocol("", "http"));
+}
+
 TEST_CASE("Scrub: permille and seconds convert both ways, clamped", "[timelapse][player][scrub]") {
     CHECK(seek_seconds_for(500, 60.0) == Catch::Approx(30.0));
     CHECK(seek_seconds_for(0, 60.0) == 0.0);

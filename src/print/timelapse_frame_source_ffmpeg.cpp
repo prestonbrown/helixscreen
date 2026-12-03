@@ -9,6 +9,7 @@
 #if HELIX_HAS_TIMELAPSE_VIEWER
 
 #include "cloexec_pipe.h"
+#include "core/run_capture.h"
 #include "system/child_process.h"
 #include "system/process_runner.h"
 #include "timelapse_stream.h"
@@ -113,7 +114,21 @@ std::optional<VideoInfo> probe_video(const std::string& path, const std::atomic<
 // reaches the children's command lines.
 
 bool stream_backend_available() {
-    return ffmpeg_on_path();
+    // An ffmpeg built without network protocols cannot read the loopback URL.
+    // Its protocols never change while the app runs.
+    static const bool reads_http = [] {
+        if (!ffmpeg_on_path()) {
+            return false;
+        }
+        int exit_code = -1;
+        const bool found = ffmpeg_lists_input_protocol(
+            helix::run_capture("ffmpeg -hide_banner -protocols 2>/dev/null", exit_code), "http");
+        if (!found) {
+            spdlog::info("[TimelapsePlayer] ffmpeg reads no http: remote videos are downloaded");
+        }
+        return found;
+    }();
+    return reads_http;
 }
 
 std::unique_ptr<FrameSource> make_stream_frame_source(StreamedVideo& video,

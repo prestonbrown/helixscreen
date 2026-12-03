@@ -61,6 +61,17 @@ struct VideoInfo {
     double duration_s = 0.0; ///< 0 when unknown
 };
 
+/// The input options ffmpeg and ffprobe open @p path with. A URL (a stream's
+/// loopback address) may use only http over tcp and only the demuxers a
+/// timelapse comes in (MP4/MOV, Matroska, AVI), so a file shaped like a
+/// playlist cannot send the child to another address. A local path gets none.
+[[nodiscard]] std::vector<std::string> ffmpeg_url_input_options(const std::string& path);
+
+/// True when @p protocols_output (`ffmpeg -protocols`) lists @p protocol
+/// among the input protocols.
+[[nodiscard]] bool ffmpeg_lists_input_protocol(const std::string& protocols_output,
+                                               const std::string& protocol);
+
 /// The ffprobe command that prints a video's size, frame rate and duration.
 [[nodiscard]] std::vector<std::string> ffprobe_info_args(const std::string& path);
 
