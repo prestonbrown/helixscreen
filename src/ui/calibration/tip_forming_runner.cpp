@@ -9,6 +9,7 @@
 #include "config.h"
 #include "core/observer_factory.h"
 #include "core/temperature_units.h"
+#include "display_numbering.h"
 #include "filament_database.h"
 #include "filament_op_heater.h"
 #include "i_moonraker_api.h"
@@ -68,7 +69,7 @@ std::string speed_text(float mm_s) {
     return fmt::format("{:g} mm/s", mm_s);
 }
 
-std::string row_text(const tip::TipFormValues& v, int row) {
+std::string value_row_text(const tip::TipFormValues& v, int row) {
     switch (row) {
     case kRowSpan: {
         const auto span = tip::cooling_span(v);
@@ -99,7 +100,7 @@ std::string was_text(const tip::TipFormValues& v, int row) {
     if (row == kRowSpan) {
         return fmt::format("{:g}", tip::cooling_span(v).low_mm);
     }
-    return row_text(v, row);
+    return value_row_text(v, row);
 }
 
 /// Why a pass cannot run now, for a screen that has no refusal line of its own.
@@ -416,10 +417,11 @@ void TipFormRunner::refresh_setup() {
         return;
     }
     const std::string lane =
-        slot_ >= 0 ? (material.empty()
-                          ? fmt::format(fmt::runtime(lv_tr("Lane {}")), slot_ + 1)
-                          : fmt::format(fmt::runtime(lv_tr("Lane {} · {}")), slot_ + 1, material))
-                   : std::string(lv_tr("No lane holds filament"));
+        slot_ >= 0
+            ? (material.empty()
+                   ? fmt::format(fmt::runtime(lv_tr("Lane {}")), lane_number(slot_))
+                   : fmt::format(fmt::runtime(lv_tr("Lane {} · {}")), lane_number(slot_), material))
+            : std::string(lv_tr("No lane holds filament"));
     set_text(lane_text_, lane_text_buf_, lane);
     set_text(temp_text_, temp_text_buf_,
              print_temp_c_ > 0 ? units::format_display_temp(print_temp_c_) : std::string("?"));
@@ -1025,7 +1027,7 @@ void TipFormRunner::publish() {
         }
     }
     for (int i = 0; i < kValueRows; ++i) {
-        set_text(values_[i], value_bufs_[i], row_text(shown, i));
+        set_text(values_[i], value_bufs_[i], value_row_text(shown, i));
         set_text(details_[i], detail_bufs_[i],
                  changed[i]
                      ? fmt::format(fmt::runtime(lv_tr("was {}")), was_text(flow_->values(), i))

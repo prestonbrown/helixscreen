@@ -15,6 +15,7 @@
 #include "ams_state.h"
 #include "ams_tip_forming.h"
 #include "core/update_queue.h"
+#include "display_numbering.h"
 #include "moonraker_client_mock.h"
 #include "printer_state.h"
 #include "tip_forming_runner.h"
@@ -428,4 +429,29 @@ TEST_CASE_METHOD(TipRunnerFixture, "a link dropped mid-save owes nothing that un
     const size_t sent = backend.log.size();
     process_lvgl(TipFormRunner::kOwedSettleMs + 100);
     CHECK(backend.log.size() == sent);
+}
+
+TEST_CASE_METHOD(TipRunnerFixture, "the lane line numbers the lane as the numbering setting does",
+                 "[tip_forming_runner]") {
+    runner->init_subjects();
+    struct RestoreNumbering {
+        ~RestoreNumbering() {
+            helix::ui::set_lane_numbering_from_zero(false);
+        }
+    } restore;
+    const auto lane_text = [] {
+        return std::string(
+            lv_subject_get_string(lv_xml_get_subject(nullptr, "tip_form_lane_text")));
+    };
+    REQUIRE(runner->slot() == 0);
+
+    helix::ui::set_lane_numbering_from_zero(true);
+    runner->prepare_setup();
+    CHECK(lane_text().find('0') != std::string::npos);
+    CHECK(lane_text().find('1') == std::string::npos);
+
+    helix::ui::set_lane_numbering_from_zero(false);
+    runner->prepare_setup();
+    CHECK(lane_text().find('1') != std::string::npos);
+    CHECK(lane_text().find('0') == std::string::npos);
 }
