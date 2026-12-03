@@ -1906,6 +1906,30 @@ TEST_CASE_METHOD(MultiAceFixture,
     CHECK(b.can_unload_from_toolhead(kAceHead));
 }
 
+TEST_CASE_METHOD(MultiAceFixture,
+                 "a head whose extruder sensor reads empty is empty whatever its route says",
+                 "[multiace][capture][head_mode]") {
+    // An unload that gives up leaves head_source standing so its retry pulls the
+    // right bay; the strand pulled out by hand, only the extruder's sensor knows.
+    const json pulled{
+        {"filament_feed left",
+         {{"extruder" + std::to_string(kAceHead), {{"filament_at_extruder", false}}}}}};
+    const int bay = multiace::bay_global(1, 1);
+    CapturingMultiAce b;
+    SECTION("after a restart, with no load this screen saw") {
+        b.frame(status_file("capture_run5_head_idle_loaded.json"));
+    }
+    SECTION("after a load this screen saw finish") {
+        b.frame(status_file("capture_run5_head_idle_empty.json"));
+        replay(b, "capture_run5_head_load_ace.json");
+    }
+    REQUIRE(b.slot_has_filament_at_toolhead(kAceHead));
+    b.frame(pulled);
+    REQUIRE(b.upstream_slot(kAceHead) == std::optional<int>{bay});
+    CHECK_FALSE(b.slot_has_filament_at_toolhead(kAceHead));
+    CHECK(b.get_slot_info(bay).status == SlotStatus::AVAILABLE);
+}
+
 TEST_CASE_METHOD(MultiAceFixture, "a head is not loaded while the engine reports its load running",
                  "[multiace][capture][head_mode]") {
     SECTION("an ACE load: head_source names the bay from the first frame") {

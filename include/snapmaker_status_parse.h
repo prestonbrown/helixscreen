@@ -99,6 +99,8 @@ struct FilamentDetectDelta {
 struct FeedChannelDelta {
     int lane = 0;
     std::optional<bool> filament_detected; ///< the port sensor
+    /// The sensor at the head's extruder: false means the head holds no filament.
+    std::optional<bool> filament_at_extruder;
     std::optional<std::string> channel_state;
     std::optional<std::string> channel_action_state;
     std::optional<std::string> channel_error;

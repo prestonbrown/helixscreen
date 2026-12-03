@@ -466,11 +466,16 @@ std::optional<bool> AmsBackendMultiAce::head_loaded_override_locked(int head) co
     if (loading.value_or(false)) {
         return false;
     }
-    // head_source is written at a load's start and survives a Klipper
-    // restart, which resets the channel to wait_insert: with no load running,
-    // the route is the engine's word that the head holds that bay's filament,
-    // unless this screen saw the route outlive the filament.
-    if (loading && ace_fed_locked(head) && routed_bay_locked(head) && !route_outlived_[h]) {
+    // head_source is written at a load's start and kept through an unload that
+    // could not verify itself, so the retry pulls the right bay: the route alone
+    // never proves filament in the head. The sensor at the extruder does, and it
+    // reads through a Klipper restart, which resets the channel to wait_insert.
+    const std::optional<bool> at_extruder = at_extruder_locked(head);
+    if (loading && at_extruder == false) {
+        return false;
+    }
+    if (loading && at_extruder.value_or(true) && ace_fed_locked(head) && routed_bay_locked(head) &&
+        !route_outlived_[h]) {
         return true;
     }
     return std::nullopt;

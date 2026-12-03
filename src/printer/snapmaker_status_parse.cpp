@@ -312,6 +312,7 @@ std::vector<FeedChannelDelta> parse_feed_channels(const nlohmann::json& status) 
             // frame that said nothing about filament must not clear the port
             // sensor and drop the slot to EMPTY.
             d.filament_detected = ams::read_field<bool>(ch, "filament_detected");
+            d.filament_at_extruder = ams::read_field<bool>(ch, "filament_at_extruder");
             d.channel_state = ams::read_field<std::string>(ch, "channel_state");
             d.channel_action_state = ams::read_field<std::string>(ch, "channel_action_state");
             d.channel_error = ams::read_field<std::string>(ch, "channel_error");
