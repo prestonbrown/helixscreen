@@ -69,10 +69,9 @@ class FocusReturnFx : public LVGLUITestFixture {
         return row;
     }
 
-    /// Opens an alert over the list, taps a focusable control in it (as a color picker's
-    /// cell or button is), then closes it.
-    void open_and_close_alert(const std::function<void()>& while_open = nullptr) {
-        lv_obj_t* dialog = helix::ui::modal_alert("Title", "Message");
+    /// Taps a focusable control put in @p dialog, as a color picker's cell or button is,
+    /// which moves the focus into the dialog.
+    lv_obj_t* focus_inside(lv_obj_t* dialog) {
         REQUIRE(dialog != nullptr);
         lv_obj_t* control = lv_button_create(dialog);
         lv_obj_set_size(control, 80, 40);
@@ -80,6 +79,13 @@ class FocusReturnFx : public LVGLUITestFixture {
         REQUIRE(lv_obj_get_group(control) == group_);
         tap(control);
         REQUIRE(lv_group_get_focused(group_) == control);
+        return control;
+    }
+
+    /// Opens an alert over the list, moves the focus into it, then closes it.
+    void open_and_close_alert(const std::function<void()>& while_open = nullptr) {
+        lv_obj_t* dialog = helix::ui::modal_alert("Title", "Message");
+        focus_inside(dialog);
         if (while_open)
             while_open();
         Modal::hide(dialog);
@@ -161,4 +167,75 @@ TEST_CASE_METHOD(FocusReturnFx,
 
     CHECK(lv_obj_get_scroll_y(list) == scrolled);
     CHECK(lv_group_get_focused(lv_group_get_default()) == row);
+}
+
+TEST_CASE_METHOD(FocusReturnFx, "a dialog from the static factory gives the focus back too",
+                 "[modal][focus]") {
+    lv_obj_t* row = tap_a_high_row();
+    const int32_t scrolled = lv_obj_get_scroll_y(list);
+
+    lv_obj_t* bare = Modal::show("print_cancel_confirm_modal");
+    focus_inside(bare);
+    Modal::hide(bare);
+    process_lvgl(400);
+
+    CHECK(lv_obj_get_scroll_y(list) == scrolled);
+    CHECK(lv_group_get_focused(lv_group_get_default()) == row);
+}
+
+TEST_CASE_METHOD(FocusReturnFx, "stacked dialogs hand the focus back down to the screen",
+                 "[modal][focus]") {
+    lv_obj_t* row = tap_a_high_row();
+    const int32_t scrolled = lv_obj_get_scroll_y(list);
+    lv_obj_t* lower = helix::ui::modal_alert("Lower", "Message");
+    lv_obj_t* in_lower = focus_inside(lower);
+    lv_obj_t* upper = helix::ui::modal_alert("Upper", "Message");
+    focus_inside(upper);
+
+    SECTION("the upper one closes first") {
+        Modal::hide(upper);
+        process_lvgl(400);
+        CHECK(lv_group_get_focused(lv_group_get_default()) == in_lower);
+        Modal::hide(lower);
+    }
+    SECTION("the lower one closes first, as a dialog that hands over to the next does") {
+        Modal::hide(lower);
+        process_lvgl(400);
+        Modal::hide(upper);
+    }
+    process_lvgl(400);
+
+    CHECK(lv_obj_get_scroll_y(list) == scrolled);
+    CHECK(lv_group_get_focused(lv_group_get_default()) == row);
+}
+
+TEST_CASE_METHOD(FocusReturnFx, "focus is not given back where a key could not reach it",
+                 "[modal][focus]") {
+    lv_obj_t* row = tap_a_high_row();
+    const int32_t scrolled = lv_obj_get_scroll_y(list);
+
+    SECTION("its screen closed while the dialog showed") {
+        open_and_close_alert([this] { lv_obj_add_flag(list, LV_OBJ_FLAG_HIDDEN); });
+        lv_obj_remove_flag(list, LV_OBJ_FLAG_HIDDEN);
+    }
+    SECTION("it was disabled while the dialog showed") {
+        open_and_close_alert([row] { lv_obj_add_state(row, LV_STATE_DISABLED); });
+    }
+
+    CHECK(lv_obj_get_scroll_y(list) == scrolled);
+    CHECK(lv_group_get_focused(lv_group_get_default()) == nullptr);
+}
+
+TEST_CASE_METHOD(FocusReturnFx, "focus is not given back to a text field with its keyboard down",
+                 "[modal][focus]") {
+    // Its focus would raise the on-screen keyboard again over a screen the user just closed
+    // a dialog on.
+    lv_obj_t* field = lv_textarea_create(test_screen());
+    lv_obj_align(field, LV_ALIGN_TOP_RIGHT, 0, 0);
+    lv_group_focus_obj(field);
+    REQUIRE(lv_group_get_focused(lv_group_get_default()) == field);
+
+    open_and_close_alert();
+
+    CHECK(lv_group_get_focused(lv_group_get_default()) == nullptr);
 }

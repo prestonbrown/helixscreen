@@ -529,22 +529,50 @@ lv_obj_t* ModalStack::lowest_covering_backdrop() const {
     return nullptr;
 }
 
+namespace {
+/// Whether @p obj can take the focus back from a closing dialog: in @p group, enabled, shown
+/// (no hidden ancestor, as in an overlay that closed while the dialog showed), and not a
+/// textarea, whose focus would raise the on-screen keyboard again unless it is up already.
+bool can_take_focus_back(lv_obj_t* obj, lv_group_t* group) {
+    if (!obj || lv_obj_get_group(obj) != group || group->frozen ||
+        lv_obj_has_state(obj, LV_STATE_DISABLED))
+        return false;
+    for (lv_obj_t* o = obj; o; o = lv_obj_get_parent(o)) {
+        if (lv_obj_is_hidden(o))
+            return false;
+    }
+    return !lv_obj_check_type(obj, &lv_textarea_class) || KeyboardManager::instance().is_visible();
+}
+} // namespace
+
 void ModalStack::return_focus(lv_obj_t* backdrop) {
-    lv_group_t* group = lv_group_get_default();
-    lv_obj_t* focused = group ? lv_group_get_focused(group) : nullptr;
-    if (!backdrop || !focused || !in_tree(focused, backdrop))
+    if (!backdrop || !lv_is_initialized() || StaticPanelRegistry::is_destroying_all())
         return;
     lv_obj_t* before = nullptr;
     for (const auto& entry : stack_) {
         if (entry.backdrop.get() == backdrop)
             before = entry.focus_before.get();
     }
-    if (before && lv_obj_get_group(before) == group && !group->frozen) {
+    // A dialog opened from this one gives the focus, when it closes, to where this one would.
+    for (auto& entry : stack_) {
+        lv_obj_t* theirs = entry.focus_before.get();
+        if (entry.backdrop.get() != backdrop && theirs && in_tree(theirs, backdrop))
+            entry.focus_before = before ? helix::ui::WeakWidget(before) : helix::ui::WeakWidget();
+    }
+
+    lv_group_t* group = lv_group_get_default();
+    lv_obj_t* focused = group ? lv_group_get_focused(group) : nullptr;
+    if (!focused || !in_tree(focused, backdrop))
+        return;
+    if (can_take_focus_back(before, group)) {
         // It held the focus with the screen as it is now, so it needs no scrolling to.
         const bool scrolls = lv_obj_is_scroll_on_focus(before);
+        const helix::ui::WeakWidget target(before);
         lv_obj_set_scroll_on_focus(before, false);
         lv_group_focus_obj(before);
-        lv_obj_set_scroll_on_focus(before, scrolls);
+        // A focus handler may have deleted it.
+        if (lv_obj_t* still = target.get())
+            lv_obj_set_scroll_on_focus(still, scrolls);
         return;
     }
     lv_obj_send_event(focused, LV_EVENT_DEFOCUSED, nullptr);

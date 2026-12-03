@@ -601,10 +601,11 @@ class ModalStack {
     bool mark_exiting(lv_obj_t* backdrop);
 
     /// Takes the input group's focus out of @p backdrop's dialog before the dialog leaves
-    /// the group, so LVGL never moves it on itself: that move focuses the next group member
-    /// (on a settings overlay, its last row), and its scroll-on-focus scrolls the screen
-    /// behind the dialog. The focus goes back, unscrolled, to what held it when the dialog
-    /// opened; with nothing left to take it, nothing holds it until the next key or tap.
+    /// the group, so LVGL never moves it on itself: that move focuses the previous group
+    /// member (on a settings overlay, its last row), and its scroll-on-focus scrolls the
+    /// screen behind the dialog. The focus goes back, unscrolled, to what held it when the
+    /// dialog opened, if that is still shown and enabled; otherwise nothing holds it until the
+    /// next key or tap. A dialog opened from this one inherits where its focus goes back to.
     void return_focus(lv_obj_t* backdrop);
 
     // Check if a modal is currently in exit animation
