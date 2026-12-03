@@ -417,3 +417,25 @@ bool SideBand::take_open_request(SideBandContent) {
 void SideBand::notify_released(SideBandContent) {}
 } // namespace helix::ui
 #endif // !HELIX_HAS_SIDE_BAND
+
+#if !HELIX_HAS_GCODE_VIEWER
+#include "ui_gcode_viewer.h"
+namespace helix::ui {
+bool gcode_viewer_park_handoff(lv_obj_t*, const std::string&, const std::string&) {
+    return false;
+}
+bool gcode_viewer_park_file_handoff(const std::string&, const std::string&) {
+    return false;
+}
+bool gcode_viewer_has_handoff() {
+    return false;
+}
+bool gcode_viewer_has_handoff_for(const std::string&) {
+    return false;
+}
+bool gcode_viewer_adopt_handoff(lv_obj_t*, const std::string&, std::string*) {
+    return false;
+}
+void gcode_viewer_discard_handoff() {}
+} // namespace helix::ui
+#endif // !HELIX_HAS_GCODE_VIEWER

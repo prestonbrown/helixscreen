@@ -1184,28 +1184,6 @@ void helix::ui::gcode_viewer_clear(lv_obj_t*) {}
 
 void helix::ui::gcode_viewer_clear_all_active(void) {}
 
-bool helix::ui::gcode_viewer_park_handoff(lv_obj_t*, const std::string&, const std::string&) {
-    return false;
-}
-
-bool helix::ui::gcode_viewer_park_file_handoff(const std::string&, const std::string&) {
-    return false;
-}
-
-bool helix::ui::gcode_viewer_has_handoff() {
-    return false;
-}
-
-bool helix::ui::gcode_viewer_has_handoff_for(const std::string&) {
-    return false;
-}
-
-bool helix::ui::gcode_viewer_adopt_handoff(lv_obj_t*, const std::string&, std::string*) {
-    return false;
-}
-
-void helix::ui::gcode_viewer_discard_handoff() {}
-
 void helix::ui::gcode_viewer_set_clear_callback(lv_obj_t*, helix::ui::gcode_viewer_clear_cb_t,
                                                 void*) {}
 
