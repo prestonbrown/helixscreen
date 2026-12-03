@@ -1743,15 +1743,25 @@ TEST_CASE_METHOD(LVGLTestFixture, "a ghost replaced, cancelled or torn down drop
         CHECK_FALSE(renderer.has_ghost_output());
     }
 
-    SECTION("a resize drops the ghost drawn for the old size") {
+    SECTION("a resize while a build is finishing rebuilds at the new size") {
         GCodeLayerRenderer renderer;
         renderer.set_gcode(&gcode);
-        publish(renderer);
-        REQUIRE(renderer.has_ghost_output());
+        renderer.pump_offscreen_build(kPx, kPx);
+        GCodeLayerRendererTestAccess::join_ghost_build(renderer);
+        REQUIRE(renderer.is_ghost_build_complete()); // built for kPx, not yet published
 
+        // The finished build is for the old size and is thrown away. A new one
+        // must be under way, or nothing asks for the frames that would start it.
+        renderer.pump_offscreen_build(kPx + 40, kPx);
+        CHECK(GCodeLayerRendererTestAccess::published_ghost(renderer) == nullptr);
+        CHECK((renderer.is_ghost_build_running() || renderer.is_ghost_build_complete()));
+
+        GCodeLayerRendererTestAccess::join_ghost_build(renderer);
         renderer.pump_offscreen_build(kPx + 40, kPx);
         const lv_draw_buf_t* view = GCodeLayerRendererTestAccess::published_ghost(renderer);
-        CHECK((view == nullptr || view->header.w == static_cast<uint32_t>(kPx + 40)));
+        REQUIRE(view != nullptr);
+        CHECK(view->header.w == static_cast<uint32_t>(kPx + 40));
+        CHECK(view->header.h == static_cast<uint32_t>(kPx));
     }
 
     SECTION("the renderer ends with a published ghost and one still building") {
@@ -1759,11 +1769,13 @@ TEST_CASE_METHOD(LVGLTestFixture, "a ghost replaced, cancelled or torn down drop
         published->set_gcode(&gcode);
         publish(*published);
         REQUIRE(published->has_ghost_output());
+        CHECK(GCodeLayerRendererTestAccess::published_ghost(*published) != nullptr);
         published.reset();
 
         auto building = std::make_unique<GCodeLayerRenderer>();
         building->set_gcode(&gcode);
         building->pump_offscreen_build(kPx, kPx);
+        CHECK(GCodeLayerRendererTestAccess::published_ghost(*building) == nullptr);
         building.reset(); // joins the worker before the buffer goes
     }
 }

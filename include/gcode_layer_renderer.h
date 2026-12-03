@@ -18,7 +18,6 @@
 #include <array>
 #include <atomic>
 #include <chrono>
-#include <cstdlib>
 #include <glm/glm.hpp>
 #include <limits>
 #include <memory>
@@ -951,15 +950,10 @@ class GCodeLayerRenderer {
     // buffer using software Bresenham line drawing, then copies to LVGL buffer
     // on main thread when complete.
 
-    struct AlignedFree {
-        void operator()(uint8_t* p) const {
-            std::free(p);
-        }
-    };
     /// The ghost's only pixel buffer (ARGB8888): the worker draws into it, and
-    /// once published ghost_view_ points LVGL at it. Aligned to
-    /// LV_DRAW_BUF_ALIGN, as an LVGL draw buffer's data is.
-    std::unique_ptr<uint8_t[], AlignedFree> ghost_raw_buffer_;
+    /// once published ghost_view_ points LVGL at it. ARGB8888 at a stride of
+    /// width * 4 needs only the 4-byte alignment operator new gives.
+    std::unique_ptr<uint8_t[]> ghost_raw_buffer_;
     int ghost_raw_width_ = 0;
     int ghost_raw_height_ = 0;
     size_t ghost_raw_stride_ = 0; // Bytes per row

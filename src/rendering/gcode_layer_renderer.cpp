@@ -24,6 +24,7 @@
 #include <cmath>
 #include <cstring>
 #include <limits>
+#include <new>
 #include <string>
 #include <thread>
 
@@ -1745,10 +1746,7 @@ void GCodeLayerRenderer::start_background_ghost_render() {
         // Free first: holding the old buffer through the allocation would
         // briefly cost two.
         ghost_raw_buffer_.reset();
-        constexpr size_t kAlign = LV_DRAW_BUF_ALIGN;
-        const size_t alloc_size = (buffer_size + kAlign - 1) / kAlign * kAlign;
-        ghost_raw_buffer_.reset(
-            static_cast<uint8_t*>(std::aligned_alloc(kAlign, std::max(alloc_size, kAlign))));
+        ghost_raw_buffer_.reset(new (std::nothrow) uint8_t[std::max<size_t>(buffer_size, 4)]);
         if (!ghost_raw_buffer_) {
             spdlog::error("[GCodeLayerRenderer] Failed to allocate ghost buffer {}x{}", width,
                           height);
@@ -2140,9 +2138,11 @@ void GCodeLayerRenderer::publish_ghost_build() {
     // A build for a canvas that has since been resized is discarded; the next
     // frame starts one at the new size.
     if (ghost_raw_width_ != canvas_width_ || ghost_raw_height_ != canvas_height_) {
-        spdlog::warn("[GCodeLayerRenderer] Ghost buffer dimension mismatch (built {}x{}, canvas "
-                     "{}x{}), discarding",
-                     ghost_raw_width_, ghost_raw_height_, canvas_width_, canvas_height_);
+        spdlog::debug("[GCodeLayerRenderer] Ghost built at {}x{}, canvas is now {}x{}: rebuilding",
+                      ghost_raw_width_, ghost_raw_height_, canvas_width_, canvas_height_);
+        // Nothing else restarts it: the frame gate asks for frames only while a
+        // build is running or ready.
+        start_background_ghost_render();
         return;
     }
 
