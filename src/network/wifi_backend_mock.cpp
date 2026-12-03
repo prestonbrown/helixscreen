@@ -223,7 +223,7 @@ WiFiError WifiBackendMock::connect_network(const std::string& ssid, const std::s
 WiFiError WifiBackendMock::connect_saved_network(const std::string& ssid) {
     const auto saved = saved_networks_.find(ssid);
     if (saved == saved_networks_.end()) {
-        return WiFiError(WiFiResult::NETWORK_NOT_FOUND, "No saved entry for the network",
+        return WiFiError(WiFiResult::NOT_SAVED, "No saved entry for the network",
                          "This network is not saved", "Enter the network password");
     }
     // A copy: connect_network() writes the map entry it would be reading.
@@ -358,7 +358,7 @@ void WifiBackendMock::connect_thread_func() {
     spdlog::info("[WifiBackend] Mock: Connected to '{}', IP: {}", connecting_ssid_,
                  ip); // PII_OK: mock backend, fixture SSIDs
 
-    dispatch_event("CONNECTED", "ip=" + ip);
+    dispatch_event("CONNECTED", wifi_connected_event_data(connecting_ssid_));
 }
 
 // Status Queries

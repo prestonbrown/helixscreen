@@ -25,6 +25,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 /**
@@ -45,7 +46,8 @@ enum class WiFiResult {
     BACKEND_ERROR,          ///< Internal backend error
     NOT_INITIALIZED,        ///< Backend not started/initialized
     NOT_SUPPORTED,          ///< Capability absent on this backend (nothing failed)
-    UNKNOWN_ERROR           ///< Unexpected error condition
+    UNKNOWN_ERROR,          ///< Unexpected error condition
+    NOT_SAVED,              ///< No credentials are saved for the network
 };
 
 /**
@@ -264,6 +266,27 @@ struct WiFiNetwork {
  * @return One entry per unique SSID: strongest signal, merged band_mask
  */
 std::vector<WiFiNetwork> wifi_merge_networks_by_ssid(const std::vector<WiFiNetwork>& networks);
+
+/**
+ * @brief "CONNECTED" event data naming the network the link joined
+ *
+ * A backend that knows the SSID sends this, so WiFiManager can tell a join's
+ * own success from the link settling on another network.
+ */
+std::string wifi_connected_event_data(const std::string& ssid);
+
+/// The SSID in "CONNECTED" event data, or nullopt when the backend named none.
+std::optional<std::string> wifi_connected_event_ssid(const std::string& data);
+
+/**
+ * @brief "CONNECT_FAILED" event data: a join that ended for a reason other
+ *        than a rejected key, reported by WiFiManager with @p result at once
+ */
+std::string wifi_connect_failed_event_data(WiFiResult result, const std::string& message);
+
+/// The result and message in "CONNECT_FAILED" event data (CONNECTION_FAILED
+/// when the data carries no result).
+std::pair<WiFiResult, std::string> wifi_connect_failed_event_parse(const std::string& data);
 
 /**
  * @brief Abstract WiFi backend interface
@@ -494,7 +517,7 @@ class WifiBackend : public helix::net::Ipv4Configurable {
      * an open one by an empty password. Results arrive through the same events
      * as connect_network(); a rejected stored key fires "AUTH_FAILED".
      *
-     * @return NETWORK_NOT_FOUND when no saved entry exists for @p ssid,
+     * @return NOT_SAVED when no saved entry exists for @p ssid,
      *         NOT_SUPPORTED on a backend that keeps no credentials
      */
     virtual WiFiError connect_saved_network(const std::string& ssid) {

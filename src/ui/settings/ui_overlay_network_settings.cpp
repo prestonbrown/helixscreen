@@ -1391,12 +1391,10 @@ void NetworkSettingsOverlay::join_without_password(const std::string& ssid, bool
             spdlog::error("[NetworkSettingsOverlay] Failed to connect: {}",
                           helix::redact::names_in_text(error, current_ssid_));
             if (saved && helix::ui::wifi::wifi_saved_join_needs_password(result)) {
-                // The stored key no longer works (or is gone): ask for a new one,
-                // with the reason in the modal.
+                // The stored key no longer works (or is gone): ask for a new one.
+                // The modal is the one surface for this failure.
                 show_password_modal(current_ssid_);
-                show_password_status(helix::connect_failure_message(
-                    result, helix::redact::names_in_text(error, current_ssid_),
-                    lv_tr("Connection failed. Check credentials.")));
+                show_password_status(helix::ui::wifi::wifi_saved_join_retry_message(result));
                 update_wifi_status();
                 return;
             }

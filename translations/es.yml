@@ -1393,6 +1393,7 @@ translations:
   ? "Could not check webcam status.\nCheck printer connection."
   : "No se pudo verificar la webcam.\nCompruebe la conexión."
   Could not confirm cancel: No se pudo confirmar la cancelación
+  Could not connect with the saved settings. Enter the password.: 'No se pudo conectar con la configuración guardada. Introduce la contraseña.'
   Could not copy the printer's layout: "No se pudo copiar el diseño de la impresora"
   'Could not copy {} from USB: {}': 'No se pudo copiar {} desde USB: {}'
   Could not disconnect from WiFi: No se pudo desconectar del WiFi
@@ -5644,6 +5645,7 @@ translations:
   The running step stops. The steps that finished keep their results.: El paso en curso se detiene. Los pasos terminados conservan sus resultados.
   The runout sensor indicates no filament is loaded. Start print anyway?: El sensor de agotamiento indica que no hay filamento cargado. ¿Iniciar la impresión de todos modos?
   The runout sensor reads empty, so the print did not start.: El sensor de fin de filamento lee vacío, así que la impresión no empezó.
+  The saved password was not accepted. Enter the password.: 'La contraseña guardada no fue aceptada. Introduce la contraseña.'
   The saved position is kept. Reconnect or restart the screen to be offered the resume again.: La posición guardada se conserva. Vuelva a conectar o reinicie la pantalla para que se le ofrezca de nuevo la reanudación.
   The screen will lose its connection to the printer for a few seconds.: "La pantalla perderá la conexión con la impresora durante unos segundos."
   The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service: No se puede leer el sensor de esta unidad CFS. Compruebe su conexión o puede que la unidad necesite servicio

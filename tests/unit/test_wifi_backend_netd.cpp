@@ -604,7 +604,7 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd saved networks join with the daemon's
         CHECK(net.saved == (net.ssid == "Studio"));
     }
 
-    CHECK(backend_->connect_saved_network("Cafe").result == WiFiResult::NETWORK_NOT_FOUND);
+    CHECK(backend_->connect_saved_network("Cafe").result == WiFiResult::NOT_SAVED);
 
     WiFiError join{WiFiResult::UNKNOWN_ERROR};
     std::thread joiner([&] { join = backend_->connect_saved_network("Studio"); });

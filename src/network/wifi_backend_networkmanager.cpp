@@ -704,7 +704,7 @@ WiFiError WifiBackendNetworkManager::connect_saved_network(const std::string& ss
     }
     const auto saved = saved_ssids();
     if (std::find(saved.begin(), saved.end(), clean_ssid) == saved.end()) {
-        return WiFiError(WiFiResult::NETWORK_NOT_FOUND, "No saved NetworkManager profile",
+        return WiFiError(WiFiResult::NOT_SAVED, "No saved NetworkManager profile",
                          "This network is not saved", "Enter the network password");
     }
     spdlog::info("[WifiBackend] NM: Connecting to saved network '{}'",
@@ -916,14 +916,19 @@ void WifiBackendNetworkManager::connect_thread_func(std::string ssid, std::strin
 
     if (attempt.timed_out) {
         spdlog::warn("[WifiBackend] NM: Connection to '{}' timed out", helix::redact::ssid(ssid));
-        fire_event("DISCONNECTED", "Connection timed out");
+        if (saved_join) {
+            fire_event("CONNECT_FAILED",
+                       wifi_connect_failed_event_data(WiFiResult::TIMEOUT, "Connection timed out"));
+        } else {
+            fire_event("DISCONNECTED", "Connection timed out");
+        }
         request_status_refresh();
         return;
     }
 
     if (attempt.exit_code == 0) {
         spdlog::info("[WifiBackend] NM: Connected to '{}'", helix::redact::ssid(ssid));
-        fire_event("CONNECTED");
+        fire_event("CONNECTED", wifi_connected_event_data(ssid));
         request_status_refresh();
         return;
     }
@@ -933,9 +938,16 @@ void WifiBackendNetworkManager::connect_thread_func(std::string ssid, std::strin
         spdlog::warn("[WifiBackend] NM: Permission denied connecting to '{}': {}",
                      helix::redact::ssid(ssid),
                      helix::redact::names_in_text(attempt.stderr_out, ssid));
-        fire_event("AUTH_FAILED",
-                   "Permission denied - check WiFi permissions. Re-run the HelixScreen "
-                   "installer, or see Troubleshooting docs");
+        static constexpr const char* kPermissionDenied =
+            "Permission denied - check WiFi permissions. Re-run the HelixScreen "
+            "installer, or see Troubleshooting docs";
+        // A saved join has no password to ask for: a denial stays a denial.
+        if (saved_join) {
+            fire_event("CONNECT_FAILED", wifi_connect_failed_event_data(
+                                             WiFiResult::PERMISSION_DENIED, kPermissionDenied));
+        } else {
+            fire_event("AUTH_FAILED", kPermissionDenied);
+        }
         request_status_refresh();
         return;
     }
@@ -945,15 +957,41 @@ void WifiBackendNetworkManager::connect_thread_func(std::string ssid, std::strin
                  attempt.stderr_out.empty()
                      ? ""
                      : ", stderr: " + helix::redact::names_in_text(attempt.stderr_out, ssid));
+    // A saved join reports what failed: a rejected key asks for a new
+    // password, anything else stays its own error.
+    if (saved_join) {
+        const WiFiResult result = saved_join_failure(attempt.stderr_out);
+        if (result == WiFiResult::AUTHENTICATION_FAILED) {
+            fire_event("AUTH_FAILED", "Connection failed");
+        } else {
+            fire_event("CONNECT_FAILED",
+                       wifi_connect_failed_event_data(
+                           result, helix::redact::names_in_text(attempt.stderr_out, ssid)));
+        }
+        request_status_refresh();
+        return;
+    }
     // nmcli exit code 10 = connection timeout; doesn't cleanly distinguish auth
-    // failure. Fire AUTH_FAILED as the best guess for secured networks, which
-    // for a saved join lets the UI ask for a new password.
-    if (!password.empty() || saved_join) {
+    // failure. Fire AUTH_FAILED as the best guess for secured networks.
+    if (!password.empty()) {
         fire_event("AUTH_FAILED", "Connection failed");
     } else {
         fire_event("DISCONNECTED", "Connection failed");
     }
     request_status_refresh();
+}
+
+WiFiResult WifiBackendNetworkManager::saved_join_failure(const std::string& nmcli_stderr) {
+    // "Secrets were required, but not provided": the stored secret was refused
+    // or is missing, which a new password answers.
+    if (nmcli_stderr.find("Secrets were required") != std::string::npos ||
+        nmcli_stderr.find("802-11-wireless-security") != std::string::npos) {
+        return WiFiResult::AUTHENTICATION_FAILED;
+    }
+    if (nmcli_stderr.find("No network with SSID") != std::string::npos) {
+        return WiFiResult::NETWORK_NOT_FOUND;
+    }
+    return WiFiResult::CONNECTION_FAILED;
 }
 
 WiFiError WifiBackendNetworkManager::disconnect_network() {
@@ -1293,7 +1331,9 @@ std::string WifiBackendNetworkManager::apply_polled_status(const ConnectionStatu
             return {};
         }
         spdlog::info("[WifiBackend] NM: Connection detected via status poll");
-        fire_event("CONNECTED");
+        fire_event("CONNECTED", fresh_status.ssid.empty()
+                                    ? std::string()
+                                    : wifi_connected_event_data(fresh_status.ssid));
         return "CONNECTED";
     }
     if (!now_connected && was_connected) {

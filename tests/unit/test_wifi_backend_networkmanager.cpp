@@ -47,6 +47,7 @@ class TestableNMBackend : public WifiBackendNetworkManager {
     using WifiBackendNetworkManager::parse_profile_ssid;
     using WifiBackendNetworkManager::parse_scan_output;
     using WifiBackendNetworkManager::parse_wifi_profile_uuids;
+    using WifiBackendNetworkManager::saved_join_failure;
     using WifiBackendNetworkManager::split_nmcli_fields;
     using WifiBackendNetworkManager::validate_input;
 
@@ -1053,6 +1054,18 @@ TEST_CASE("NM backend: saved Wi-Fi profiles parse from connection show",
     CHECK(backend.parse_profile_ssid("").empty());
 }
 
+TEST_CASE("NM backend: a failed saved join asks for a password only when the secret failed",
+          "[network][nm][wifi_saved]") {
+    CHECK(TestableNMBackend::saved_join_failure(
+              "Error: Connection activation failed: Secrets were required, but not provided.") ==
+          WiFiResult::AUTHENTICATION_FAILED);
+    CHECK(TestableNMBackend::saved_join_failure("Error: No network with SSID 'Home' found.") ==
+          WiFiResult::NETWORK_NOT_FOUND);
+    CHECK(TestableNMBackend::saved_join_failure("Error: Connection activation failed: (5) IP "
+                                                "configuration could not be reserved.") ==
+          WiFiResult::CONNECTION_FAILED);
+}
+
 // [slow]: each section forks the fake nmcli shell script, about 0.1 s.
 TEST_CASE("NM backend: a saved join activates the stored profile with no password",
           "[network][nm][wifi_saved][slow]") {
@@ -1075,8 +1088,20 @@ TEST_CASE("NM backend: a saved join activates the stored profile with no passwor
     }
 
     SECTION("a network with no profile is refused before nmcli connects") {
-        CHECK(backend.connect_saved_network("Cafe").result == WiFiResult::NETWORK_NOT_FOUND);
+        CHECK(backend.connect_saved_network("Cafe").result == WiFiResult::NOT_SAVED);
         CHECK(fake.call_count() == 0);
+    }
+
+    SECTION("a refused permission stays a permission error") {
+        std::atomic<int> failed_result{-1};
+        backend.register_event_callback("CONNECT_FAILED", [&](const std::string& d) {
+            failed_result = static_cast<int>(wifi_connect_failed_event_parse(d).first);
+        });
+        fake.fail_all("Error: Connection activation failed: Not authorized to control networking.");
+        REQUIRE(backend.connect_saved_network("Home").success());
+        REQUIRE(helix_test::wait_until([&] { return failed_result.load() >= 0; }, 8000));
+        CHECK(failed_result.load() == static_cast<int>(WiFiResult::PERMISSION_DENIED));
+        CHECK_FALSE(auth_failed.load());
     }
 
     SECTION("a rejected profile asks for a password and keeps the profile") {

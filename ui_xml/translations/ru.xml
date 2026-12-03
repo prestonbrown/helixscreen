@@ -1338,6 +1338,7 @@
   <translation tag="Could not check webcam status.&#10;Check printer connection." ru="Не удалось проверить статус веб-камеры.&#10;Проверьте подключение принтера."/>
   <translation tag="Could not check {} - it stays in the queue" ru="Не удалось проверить {} – остаётся в очереди"/>
   <translation tag="Could not confirm cancel" ru="Не удалось подтвердить отмену"/>
+  <translation tag="Could not connect with the saved settings. Enter the password." ru="Не удалось подключиться с сохранёнными настройками. Введите пароль."/>
   <translation tag="Could not copy the printer&apos;s layout" ru="Не удалось скопировать раскладку принтера"/>
   <translation tag="Could not copy {} from USB: {}" ru="Не удалось скопировать {} с USB: {}"/>
   <translation tag="Could not disconnect from WiFi" ru="Не удалось отключиться от WiFi"/>
@@ -5519,6 +5520,7 @@
   <translation tag="The running step stops. The steps that finished keep their results." ru="Текущий шаг останавливается. Завершённые шаги сохраняют свои результаты."/>
   <translation tag="The runout sensor indicates no filament is loaded. Start print anyway?" ru="Датчик окончания филамента показывает, что филамент не загружен. Всё равно начать печать?"/>
   <translation tag="The runout sensor reads empty, so the print did not start." ru="Датчик окончания филамента показывает пусто, поэтому печать не началась."/>
+  <translation tag="The saved password was not accepted. Enter the password." ru="Сохранённый пароль не принят. Введите пароль."/>
   <translation tag="The saved position is kept. Reconnect or restart the screen to be offered the resume again." ru="Сохранённая позиция остаётся. Переподключитесь или перезапустите экран, чтобы снова получить предложение продолжить."/>
   <translation tag="The screen will lose its connection to the printer for a few seconds." ru="Экран потеряет связь с принтером на несколько секунд."/>
   <translation tag="The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service" ru="Не удаётся считать датчик этого блока CFS. Проверьте подключение, иначе блоку требуется обслуживание"/>

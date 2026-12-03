@@ -582,7 +582,10 @@ class WiFiManager {
     helix::wifi::ScanScheduler scan_scheduler_;
 
     // Connection state
-    ConnectCallback connect_callback_;    // guarded by callback_mutex_
+    ConnectCallback connect_callback_; // guarded by callback_mutex_
+    // The SSID the pending join asked for: a CONNECTED naming another network
+    // is not this join's success. Guarded by callback_mutex_.
+    std::string pending_join_ssid_;
     bool connecting_in_progress_ = false; // guarded by callback_mutex_; true during connect
                                           // attempt, prevents false failure on DISCONNECTED
 
@@ -620,6 +623,9 @@ class WiFiManager {
     void handle_connected(const std::string& event_data);
     void handle_disconnected(const std::string& event_data);
     void handle_auth_failed(const std::string& event_data);
+    /// A join that ended for a reason other than a rejected key ("CONNECT_FAILED"):
+    /// reported at once with the result the backend named.
+    void handle_connect_failed(const std::string& event_data);
     void handle_init_failed(bool silent, const std::string& msg);
     // LVGL thread: logs the change, remembers a real country, and rescans
     // while a scan session is open, since the new domain can enable channels
@@ -883,11 +889,12 @@ class WiFiManager {
     // the attempt was superseded is dropped. LVGL thread only.
     uint64_t connect_generation_ = 0;
     /// Shared body of connect() and connect_saved(): @p join runs the
-    /// backend call on the control lane.
+    /// backend call on the control lane. @p caller_reports_failure: the
+    /// caller puts a failure in front of the user itself, so no toast here.
     void start_join(const std::string& ssid, ConnectCallback on_complete,
-                    std::function<WiFiError(WifiBackend&)> join);
-    void apply_connect_result(uint64_t generation, const std::string& ssid,
-                              const WiFiError& result);
+                    std::function<WiFiError(WifiBackend&)> join, bool caller_reports_failure);
+    void apply_connect_result(uint64_t generation, const std::string& ssid, const WiFiError& result,
+                              bool caller_reports_failure = false);
 
     // Toasts a forget outcome and hands it to the caller. Static: it runs
     // after the lane call and needs nothing of the manager. LVGL thread.

@@ -51,7 +51,7 @@ Opens the network screen. It has two columns.
 
 - The Wi-Fi networks in range, with their signal strength.
 - Tap a network to join it. Enter the password if it asks. A network the screen has joined before connects without asking again. To type a new password for it (after the router's password changed), press and hold the network instead; the screen also asks on its own when the saved password stops working.
-- When the network you are on disappears (a phone hotspot turned off, for example), the screen goes back to another saved network in range, preferring the one you picked most recently.
+- When the network you are on disappears (a phone hotspot turned off, for example), the screen goes back to another saved network in range.
 - **Add Hidden Network** joins a network that doesn't broadcast its name.
 - **Refresh** scans again.
 

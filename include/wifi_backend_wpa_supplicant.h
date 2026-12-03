@@ -74,13 +74,17 @@ std::vector<std::string> list_network_ids(const std::string& list_networks_reply
 /// transient back-off that does not count.
 bool networks_left_selected(const std::string& list_networks_reply);
 
-/// The network id a CTRL-EVENT-CONNECTED line names
-/// ("... completed [id=3 id_str=]"), "" when the line carries none.
-std::string connected_event_network_id(const std::string& event);
+/// The network id a monitor event names: CTRL-EVENT-CONNECTED's
+/// "[id=3 id_str=]" or CTRL-EVENT-SSID-TEMP-DISABLED's " id=3 ", "" when the
+/// line carries none.
+std::string event_network_id(const std::string& event);
 
 /// The network id a STATUS reply says is joined (`wpa_state=COMPLETED` with
 /// `id=N`), "" when none is.
 std::string status_joined_network_id(const std::string& status_reply);
+
+/// The SSID bytes of the joined network in a STATUS reply, "" when none is.
+std::string status_joined_ssid(const std::string& status_reply);
 
 /// The priority that puts @p id strictly above every other network in
 /// @p priorities (id, priority), or nullopt when it already is. wpa_supplicant
@@ -238,12 +242,22 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
      *                         so tests can shrink the bound.
      */
     explicit WifiBackendWpaSupplicant(int scan_watchdog_ms = 15000,
-                                      int join_watchdog_ms = kJoinWatchdogMs);
+                                      int join_watchdog_ms = kJoinWatchdogMs,
+                                      int auth_fail_resolve_ms = kAuthFailResolveMs);
 
     /// How long a join may leave the other saved networks disabled before the
     /// backend gives up on it and re-enables them: past WiFiManager's 45 s
     /// connect watchdog, so the UI has reported the outcome first.
     static constexpr int kJoinWatchdogMs = 60000;
+    /// How long after a rejected key the join is given up: past WiFiManager's
+    /// 4 s auth grace, which a CONNECTED after a transient WRONG_KEY ends (#1050).
+    static constexpr int kAuthFailResolveMs = 5000;
+
+    /// Runs just before a resolved join re-enables the other networks. Test
+    /// seam for a second join landing in that gap.
+    void set_before_enable_others_for_test(std::function<void()> hook) {
+        before_enable_others_for_test_ = std::move(hook);
+    }
 
     /**
      * @brief The wpa_supplicant control-socket directory in use, "" when none.
@@ -558,31 +572,54 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
     void resolve_scan();
 
     // A join in flight. SELECT_NETWORK disables every other saved network so
-    // the supplicant cannot settle on one of them mid-join (WiFiManager would
-    // take that CONNECTED as this join's success). Once the join resolves the
-    // others are re-enabled and saved, so a network that later disappears
-    // falls back to another saved one. Resolution: CTRL-EVENT-CONNECTED for
-    // the selected id, a user disconnect, or the join watchdog.
+    // the supplicant cannot settle on one of them mid-join. A join with a typed
+    // password runs on an entry of its own: the saved entry for the same SSID
+    // keeps its key until the new one is proven, so a mistyped password never
+    // replaces a working one, and nothing reaches disk or HelixScreen's store
+    // until the join succeeds. Resolution: CTRL-EVENT-CONNECTED for the joined
+    // id (success), a rejected key (after auth_fail_resolve_ms_), a user
+    // disconnect, or the join watchdog.
+    struct PendingJoin {
+        std::string id;       ///< the entry being joined
+        std::string ssid;     ///< its SSID bytes
+        std::string password; ///< for HelixScreen's store when the config does not persist
+        std::string replaces; ///< saved entry for the same SSID, removed on success
+        bool added = false;   ///< id was added for this join, so failure removes it
+        uint64_t generation = 0;
+    };
     std::mutex join_mutex_;
-    std::string pending_join_id_;               ///< guarded by join_mutex_; "" = no join in flight
+    std::optional<PendingJoin> pending_join_;   ///< guarded by join_mutex_
     uint64_t join_generation_{0};               ///< guarded by join_mutex_
     hv::TimerID join_watchdog_timer_{kNoTimer}; ///< loop-thread only
+    uint64_t auth_fail_armed_generation_{0};    ///< loop-thread only
     const int join_watchdog_ms_;
+    const int auth_fail_resolve_ms_;
+    std::function<void()> before_enable_others_for_test_;
 
-    /// SELECT_NETWORK @p network_id and record it as the join in flight.
-    /// Returns SELECT_NETWORK's reply.
-    std::string select_and_track(const std::string& network_id);
-    /// LOOP THREAD. Arms the watchdog for join @p generation.
-    void arm_join_watchdog(uint64_t generation);
-    /// Clears and returns the join in flight; "" when there is none, or when
-    /// @p generation is given and a newer join replaced it.
-    std::string take_pending_join(std::optional<uint64_t> generation = std::nullopt);
+    /// SELECT_NETWORK @p join's id and record it as the join in flight, as one
+    /// step under join_mutex_. Returns SELECT_NETWORK's reply.
+    std::string select_and_track(PendingJoin join);
+    /// LOOP THREAD. (Re)arms the watchdog that fails join @p generation.
+    void arm_join_watchdog(uint64_t generation, int timeout_ms);
+    /// Clears and returns the join in flight; nullopt when there is none, or
+    /// when @p generation is given and a newer join replaced it.
+    std::optional<PendingJoin> take_pending_join(std::optional<uint64_t> generation = std::nullopt);
     /// LOOP THREAD. A CTRL-EVENT-CONNECTED: finishes the join it completes.
     void on_connected_event(const std::string& event);
-    /// Re-enables every saved network and saves the config. A non-empty
-    /// @p lead_id (the network just joined) is first raised above the others'
-    /// priority.
-    void restore_saved_networks(const std::string& lead_id);
+    /// LOOP THREAD. A rejected key for the join in flight: fails it soon.
+    void on_auth_failed_event(const std::string& event);
+    /// Ends @p join: on success the proven entry replaces the old one and
+    /// leads the priority, on failure an added entry is removed; then the
+    /// others are re-enabled and the config saved, with @p join's credentials
+    /// persisted only when it joined.
+    void finish_join(const PendingJoin& join, bool joined);
+    /// ENABLE_NETWORK all, unless a join newer than @p generation is in
+    /// flight. Returns whether it re-enabled.
+    bool enable_others_unless_superseded(uint64_t generation);
+    /// Verifies a joined network's credentials reached the config, mirroring
+    /// a volatile file, else records them in HelixScreen's own store.
+    void persist_joined_credentials(const PendingJoin& join, const std::string& save_result,
+                                    const WpaConfSnapshot& conf);
     // init_succeeded_: init_wpa() ran to completion with live control + monitor
     // connections. This is the real "backend is up" signal — is_running(),
     // is_enabled(), and the start()/start_async() retry guards key off it so a

@@ -1398,6 +1398,7 @@ translations:
   ? "Could not check webcam status.\nCheck printer connection."
   : ""
   Could not confirm cancel: ''
+  Could not connect with the saved settings. Enter the password.: ''
   Could not copy the printer's layout: ''
   'Could not copy {} from USB: {}': ''
   Could not disconnect from WiFi: ''
@@ -5611,6 +5612,7 @@ translations:
   The running step stops. The steps that finished keep their results.: ''
   The runout sensor indicates no filament is loaded. Start print anyway?: ''
   The runout sensor reads empty, so the print did not start.: ''
+  The saved password was not accepted. Enter the password.: ''
   The saved position is kept. Reconnect or restart the screen to be offered the resume again.: ''
   The screen will lose its connection to the printer for a few seconds.: ''
   The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service: ''

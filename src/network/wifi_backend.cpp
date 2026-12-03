@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <string_view>
 #include <unistd.h>
 #include <unordered_map>
 #ifdef HELIX_ENABLE_MOCKS
@@ -121,6 +122,35 @@ std::vector<WiFiNetwork> wifi_merge_networks_by_ssid(const std::vector<WiFiNetwo
     }
 
     return kept;
+}
+
+namespace {
+constexpr std::string_view kConnectedSsidKey = "ssid=";
+} // namespace
+
+std::string wifi_connected_event_data(const std::string& ssid) {
+    return std::string(kConnectedSsidKey) + ssid;
+}
+
+std::optional<std::string> wifi_connected_event_ssid(const std::string& data) {
+    if (data.compare(0, kConnectedSsidKey.size(), kConnectedSsidKey) != 0)
+        return std::nullopt;
+    return data.substr(kConnectedSsidKey.size());
+}
+
+std::string wifi_connect_failed_event_data(WiFiResult result, const std::string& message) {
+    return std::to_string(static_cast<int>(result)) + ":" + message;
+}
+
+std::pair<WiFiResult, std::string> wifi_connect_failed_event_parse(const std::string& data) {
+    const size_t colon = data.find(':');
+    const auto code =
+        colon == std::string::npos
+            ? std::nullopt
+            : helix::text_io::parse_leading<int>(std::string_view(data).substr(0, colon));
+    if (!code)
+        return {WiFiResult::CONNECTION_FAILED, data};
+    return {static_cast<WiFiResult>(*code), data.substr(colon + 1)};
 }
 
 void WifiBackend::register_event_callback(const std::string& name,

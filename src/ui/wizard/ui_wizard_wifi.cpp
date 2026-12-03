@@ -643,10 +643,8 @@ void WizardWifiStep::join_without_password(const std::string& ssid, bool saved) 
                 // The stored key no longer works (or is gone): ask for a new one.
                 update_wifi_status(get_status_text("enabled"));
                 show_password_modal(current_ssid_);
-                const std::string reason = helix::connect_failure_message(
-                    result, helix::redact::names_in_text(error, current_ssid_),
-                    lv_tr("Connection failed. Check credentials."));
-                show_password_status(reason.c_str());
+                show_password_status(
+                    helix::ui::wifi::wifi_saved_join_retry_message(result).c_str());
                 return;
             }
             char msg[128];
