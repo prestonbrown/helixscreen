@@ -143,7 +143,7 @@ TEST_CASE_METHOD(PrintSelectPanelFixture,
 
     FileMetadata meta;
     meta.filename = fetched.name();
-    meta.layer_count = 50;
+    meta.estimated_time = 50 * 60;
     PrintSelectPanelTestAccess::apply_metadata(*panel_, fetched.name(), meta);
     drain();
 
@@ -153,21 +153,20 @@ TEST_CASE_METHOD(PrintSelectPanelFixture,
     const PrintFileData* blank = PrintSelectPanelTestAccess::find_file(*panel_, pending.name());
     REQUIRE(row != nullptr);
     REQUIRE(blank != nullptr);
-    REQUIRE(row->layer_count_str == "50 layers");
+    const std::string english = row->print_time_str;
+    REQUIRE(english.find("min") != std::string::npos);
     REQUIRE_FALSE(blank->metadata_fetched);
-    REQUIRE(blank->layer_count_str.empty());
+    REQUIRE(blank->print_time_str.empty());
 
     SystemSettingsManager::instance().set_language("ru");
     drain();
 
-    char want[64];
-    std::snprintf(want, sizeof(want), helix::ui::tr_plural("1 layer", "%u layers", 50u), 50u);
-    REQUIRE(std::string(want) != "50 layers");
     row = PrintSelectPanelTestAccess::find_file(*panel_, fetched.name());
     blank = PrintSelectPanelTestAccess::find_file(*panel_, pending.name());
-    CHECK(row->layer_count_str == want);
-    CHECK(row->layer_count_str == "50 слоёв");
-    CHECK(blank->layer_count_str.empty());
+    CHECK_FALSE(row->print_time_str.empty());
+    CHECK(row->print_time_str != english);
+    CHECK(row->print_time_str.find("мин") != std::string::npos);
+    CHECK(blank->print_time_str.empty());
 
     SystemSettingsManager::instance().set_language("en");
     drain();

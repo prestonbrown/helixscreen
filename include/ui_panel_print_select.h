@@ -517,14 +517,14 @@ class PrintSelectPanel : public PanelBase {
      *        detail view shows too
      * @param print_time Formatted print time
      * @param filament_weight Formatted filament weight
-     * @param layer_count Formatted layer count (or "--" if unknown)
+     * @param layer_count Total layer count, 0 if unknown
      * @param print_height Formatted print height (or "--" if unknown)
-     * @param layer_height Formatted layer height string (e.g., "0.24 mm")
+     * @param layer_height_mm Layer height in mm, 0 if unknown
      * @param filament_type Filament type/name (e.g., "ABS" or "PolyMaker PolyLite ABS")
      */
     void set_selected_file(const char* filename, const char* thumbnail_src, const char* print_time,
-                           const char* filament_weight, const char* layer_count,
-                           const char* print_height, const char* layer_height = "",
+                           const char* filament_weight, uint32_t layer_count,
+                           const char* print_height, double layer_height_mm = 0.0,
                            const char* filament_type = "");
 
     /**
@@ -797,17 +797,18 @@ class PrintSelectPanel : public PanelBase {
     helix::Subject selected_filament_weight_subject_{};
     char selected_filament_weight_buffer_[32];
 
-    helix::Subject selected_layer_count_subject_{};
-    char selected_layer_count_buffer_[32];
+    /// Layer count and layer height as one stat (format_layer_stack())
+    helix::Subject selected_layers_subject_{};
+    char selected_layers_buffer_[48];
 
     helix::Subject selected_print_height_subject_{};
     char selected_print_height_buffer_[32];
 
-    helix::Subject selected_layer_height_subject_{};
-    char selected_layer_height_buffer_[32];
-
     helix::Subject selected_filament_type_subject_{};
     char selected_filament_type_buffer_[64]; // Longer for full names like "PolyMaker PolyLite ABS"
+    /// 1 while selected_filament_type names a material; follows it through
+    /// material_known_observer_ whoever writes it.
+    helix::Subject selected_material_known_subject_{};
 
     /// Sliced plates of the selected .3mf (the plate stepper shows from 2), the
     /// shown plate's name or number, and where it sits among them ("1/2", empty
@@ -987,6 +988,7 @@ class PrintSelectPanel : public PanelBase {
     ObserverGuard print_lifecycle_observer_; ///< Observes the lifecycle the button decision reads
     ObserverGuard helix_plugin_observer_;    ///< Observes plugin status for install prompt
     ObserverGuard language_observer_;        ///< Re-formats card metadata on a switch
+    ObserverGuard material_known_observer_;  ///< Derives selected_material_known
 
     /// Observer for PrintHistoryManager - updates file status when history changes
     helix::HistoryChangedCallback history_observer_;

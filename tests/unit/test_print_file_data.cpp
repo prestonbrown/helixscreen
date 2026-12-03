@@ -46,7 +46,6 @@ TEST_CASE("from_moonraker_file creates PrintFileData from FileInfo", "[print_fil
     }
 
     SECTION("initializes optional fields to empty") {
-        REQUIRE(data.layer_count_str.empty());
         REQUIRE(data.print_height_str.empty());
         REQUIRE(data.original_thumbnail_url.empty());
     }
@@ -103,7 +102,6 @@ TEST_CASE("from_usb_file creates PrintFileData from UsbGcodeFile", "[print_file_
     SECTION("uses placeholder for unavailable metadata") {
         REQUIRE(data.print_time_str == "--");
         REQUIRE(data.filament_str == "--");
-        REQUIRE(data.layer_count_str == "--");
         REQUIRE(data.print_height_str == "--");
     }
 
