@@ -85,6 +85,8 @@ class TimelapseVideosOverlay : public OverlayBase {
     void fetch_video_list();
     TimelapseCardDimensions calculate_card_dimensions();
     void populate_video_grid(const std::vector<FileInfo>& files);
+    /// The cover-fit target for @p card's image area, after a layout pass.
+    helix::ThumbnailTarget measure_thumbnail_target(lv_obj_t* card);
     void load_thumbnail_for_card(lv_obj_t* card, VideoEntry& video,
                                  const std::set<std::string>& available_files);
     void clear_video_grid();
@@ -205,6 +207,8 @@ class TimelapseVideosOverlay : public OverlayBase {
     int32_t cached_gradient_w_ = 0;
     int32_t cached_gradient_h_ = 0;
     bool cached_gradient_dark_ = true;
+    /// Every card's thumbnail size: its image area, measured when the grid is built.
+    helix::ThumbnailTarget card_thumb_target_;
 
     void ensure_gradient_cache(int32_t card_width, int32_t card_height);
 };

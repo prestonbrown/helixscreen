@@ -3,8 +3,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <component>
   <!-- Timelapse Video Card Component
-       Displays a thumbnail grid card for timelapse videos.
-       Based on print_file_card.xml with video-specific metadata. -->
+       A thumbnail grid card for one timelapse video: the image area on top, the
+       name and size/date below it. The metadata overlay is print_file_card's. -->
   <api>
     <prop name="thumbnail_src" type="string"/>
     <prop name="filename" type="string"/>
@@ -14,50 +14,53 @@
     <px name="metadata_top_pad" value="4"/>
     <px name="card_height" value="220"/>
     <int name="metadata_overlay_opacity" value="160"/>
-    <px name="thumbnail_height" value="150"/>
-    <px name="metadata_overlay_min_height" value="55"/>
     <px name="play_icon_size" value="40"/>
   </consts>
   <view name="card_root"
-        extends="ui_card" height="#card_height" style_pad_all="0" style_clip_corner="true" clickable="true">
-    <!-- Pre-rendered gradient background -->
-    <lv_image name="gradient_bg" width="100%" height="100%"/>
-    <!-- Thumbnail image -->
-    <lv_image name="thumbnail" width="100%" height="100%" src="$thumbnail_src" align="center" inner_align="contain"/>
-    <!-- No-thumbnail placeholder -->
-    <icon name="no_thumbnail_icon"
-          src="video" size="xl" variant="tertiary" align="center" style_translate_y="-10" hidden="true"/>
-    <!-- Tap badge (centered, semi-transparent): play here, or a QR code for a phone -->
-    <lv_obj name="play_overlay"
-            width="#play_icon_size" height="#play_icon_size" align="center" style_translate_y="-10"
-            style_bg_color="0x000000" style_bg_opa="140" style_radius="20" scrollable="false" clickable="false"
-            event_bubble="true">
-      <!-- timelapse_videos_tap_badge: 0 = no badge, 1 = play, 2 = phone (QR) -->
-      <bind_flag_if_eq subject="timelapse_videos_tap_badge" flag="hidden" ref_value="0"/>
-      <icon name="badge_play" src="play" size="sm" variant="text" align="center" clickable="false" event_bubble="true">
-        <bind_flag_if_not_eq subject="timelapse_videos_tap_badge" flag="hidden" ref_value="1"/>
-      </icon>
-      <icon name="badge_phone"
-            src="qrcode_scan" size="sm" variant="text" align="center" clickable="false" event_bubble="true">
-        <bind_flag_if_not_eq subject="timelapse_videos_tap_badge" flag="hidden" ref_value="2"/>
-      </icon>
-    </lv_obj>
-    <!-- Metadata clip container -->
-    <lv_obj name="metadata_clip"
-            width="100%" height="#metadata_overlay_min_height" style_radius="0" style_pad_all="0" align="bottom_mid"
+        extends="ui_card" height="#card_height" style_pad_all="0" style_pad_gap="0" style_clip_corner="true"
+        flex_flow="column" clickable="true">
+    <!-- Pre-rendered gradient background, at the card's exact size: it draws 1:1. -->
+    <lv_image name="gradient_bg" width="100%" height="100%" ignore_layout="true"/>
+    <!-- Everything above the metadata: the frame fills it, and the badge and
+         placeholder center on it. -->
+    <lv_obj name="image_area"
+            width="100%" flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0" style_radius="0"
             scrollable="false" clickable="false" event_bubble="true">
-      <lv_obj name="metadata_overlay"
-              width="100%" height="62" style_bg_opa="#metadata_overlay_opacity" style_radius="#border_radius"
-              style_pad_left="#space_xs" style_pad_right="#space_xs" style_pad_top="#space_md"
-              style_pad_bottom="#space_xs" align="bottom_mid" flex_flow="column" scrollable="false" clickable="false"
+      <!-- Pre-scaled by ThumbnailProcessor to this area's exact size, cropped to
+           cover it, so it draws 1:1. inner_align="center" never scales: do NOT
+           make it "contain" or "cover", which put the image on LVGL's transform
+           path and scale it on every frame, which the weakest devices cannot afford. -->
+      <lv_image name="thumbnail" width="100%" height="100%" src="$thumbnail_src" align="center" inner_align="center"/>
+      <!-- No-thumbnail placeholder -->
+      <icon name="no_thumbnail_icon" src="video" size="xl" variant="tertiary" align="center" hidden="true"/>
+      <!-- Tap badge (centered, semi-transparent): play here, or a QR code for a phone -->
+      <lv_obj name="play_overlay"
+              width="#play_icon_size" height="#play_icon_size" align="center" style_bg_color="0x000000"
+              style_bg_opa="140" style_radius="20" style_border_width="0" scrollable="false" clickable="false"
               event_bubble="true">
-        <!-- Filename label -->
-        <text_xs name="filename_label"
-                 width="100%" height="18" text="$filename" long_mode="dots" style_text_color="#text"/>
-        <!-- File info (size + date) -->
-        <text_xs name="file_info_label"
-                 width="100%" text="$file_info" style_text_color="#text_muted" style_pad_top="#metadata_top_pad"/>
+        <!-- timelapse_videos_tap_badge: 0 = no badge, 1 = play, 2 = phone (QR) -->
+        <bind_flag_if_eq subject="timelapse_videos_tap_badge" flag="hidden" ref_value="0"/>
+        <icon name="badge_play" src="play" size="sm" variant="text" align="center" clickable="false" event_bubble="true">
+          <bind_flag_if_not_eq subject="timelapse_videos_tap_badge" flag="hidden" ref_value="1"/>
+        </icon>
+        <icon name="badge_phone"
+              src="qrcode_scan" size="sm" variant="text" align="center" clickable="false" event_bubble="true">
+          <bind_flag_if_not_eq subject="timelapse_videos_tap_badge" flag="hidden" ref_value="2"/>
+        </icon>
       </lv_obj>
+    </lv_obj>
+    <!-- Metadata overlay: as tall as its two lines, flush to the card bottom -->
+    <lv_obj name="metadata_overlay"
+            width="100%" height="content" style_bg_color="#card_bg" style_bg_opa="#metadata_overlay_opacity"
+            style_radius="0" style_pad_all="#space_xs" style_border_width="0" flex_flow="column" scrollable="false"
+            clickable="false" event_bubble="true">
+      <!-- Filename label (single line, truncated with ...) -->
+      <text_xs name="filename_label"
+               width="100%" height="content" text="$filename" long_mode="dots" style_text_color="#text"/>
+      <!-- File info (size + date) -->
+      <text_xs name="file_info_label"
+               width="100%" height="content" text="$file_info" long_mode="dots" style_text_color="#text_muted"
+               style_pad_top="#metadata_top_pad"/>
     </lv_obj>
   </view>
 </component>

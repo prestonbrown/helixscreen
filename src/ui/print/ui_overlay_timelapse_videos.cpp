@@ -364,6 +364,7 @@ void TimelapseVideosOverlay::populate_video_grid(const std::vector<FileInfo>& fi
     // Invalidate stale thumbnail callbacks from previous grid population
     thumb_lifetime_.invalidate();
 
+    bool target_measured = false;
     for (auto& video : videos_) {
         const char* attrs[] = {"filename", video.filename.c_str(), "file_info",
                                video.file_info.c_str(), nullptr};
@@ -399,8 +400,30 @@ void TimelapseVideosOverlay::populate_video_grid(const std::vector<FileInfo>& fi
         lv_obj_add_event_cb(card, on_card_clicked, LV_EVENT_CLICKED, this);
         lv_obj_add_event_cb(card, on_card_long_pressed, LV_EVENT_LONG_PRESSED, this);
 
+        if (!target_measured) {
+            // Every card has the first one's size: its image area is every thumbnail's.
+            card_thumb_target_ = measure_thumbnail_target(card);
+            target_measured = true;
+        }
         load_thumbnail_for_card(card, video, available_files);
     }
+}
+
+helix::ThumbnailTarget TimelapseVideosOverlay::measure_thumbnail_target(lv_obj_t* card) {
+    lv_obj_update_layout(video_grid_container_);
+    lv_obj_t* area = helix::ui::find_required(card, "image_area", get_name());
+    const int32_t w = area ? lv_obj_get_width(area) : 0;
+    const int32_t h = area ? lv_obj_get_height(area) : 0;
+    if (w <= 0 || h <= 0) {
+        return helix::ThumbnailProcessor::get_target_for_display(helix::ThumbnailSize::Card);
+    }
+    // The frame fills the area exactly, cut to its shape, and draws 1:1.
+    helix::ThumbnailTarget target;
+    target.width = static_cast<int>(w);
+    target.height = static_cast<int>(h);
+    target.fit = helix::ThumbnailFit::Cover;
+    spdlog::debug("[{}] Thumbnail target {}x{} (cover)", get_name(), target.width, target.height);
+    return target;
 }
 
 void TimelapseVideosOverlay::load_thumbnail_for_card(lv_obj_t* card, VideoEntry& video,
@@ -427,7 +450,7 @@ void TimelapseVideosOverlay::load_thumbnail_for_card(lv_obj_t* card, VideoEntry&
         return;
     }
 
-    auto target = helix::ThumbnailProcessor::get_target_for_display(helix::ThumbnailSize::Card);
+    const helix::ThumbnailTarget target = card_thumb_target_;
 
     // Check if already cached (synchronous, fast path). The request-shaped
     // lookup is the same query as get_if_optimized(key, target) — timelapse
@@ -593,7 +616,7 @@ void TimelapseVideosOverlay::load_extracted_thumbnail(lv_obj_t* card, const Vide
     ThumbnailRequest req;
     req.key = helix::timelapse::extracted_thumbnail_key(video.filename, video.size, video.modified);
     req.source = helix::ThumbnailSource::Timelapse;
-    req.target = helix::ThumbnailProcessor::get_target_for_display(helix::ThumbnailSize::Card);
+    req.target = card_thumb_target_;
 
     std::string cached = get_thumbnail_cache().get_if_cached(req);
     if (!cached.empty()) {
@@ -649,8 +672,7 @@ void TimelapseVideosOverlay::run_next_extraction() {
         app_get_runtime_dir() + "/helix_timelapse_frame_" + std::to_string(++extract_seq_) + ".jpg";
     const std::string cache_key =
         helix::thumbnail_cache_id(helix::ThumbnailSource::Timelapse, job.key);
-    const auto target =
-        helix::ThumbnailProcessor::get_target_for_display(helix::ThumbnailSize::Card);
+    const helix::ThumbnailTarget target = card_thumb_target_;
     // The object's lifetime, not the view's: leaving the overlay mid-job must
     // still deliver the finish, or extract_busy_ never clears.
     auto tok = object_lifetime_.token();
