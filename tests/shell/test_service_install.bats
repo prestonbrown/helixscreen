@@ -1065,6 +1065,23 @@ run_refresh_as() {
     run sh "$IDIR_REFRESH/config/refresh-service-units.sh"
 }
 
+# An update reaches the watcher units only through this refresh: the
+# Moonraker path runs it from the update unit, and every helixscreen start
+# runs it from ExecStartPre, the in-app self-update's included.
+@test "refresh-service-units: an update installs the release's watcher units" {
+    mkdir -p "$BATS_TEST_TMPDIR/opt/helixscreen/config"
+    cp "$WORKTREE_ROOT/config/helixscreen-update.service" \
+        "$WORKTREE_ROOT/config/helixscreen-update.path" "$BATS_TEST_TMPDIR/opt/helixscreen/config/"
+    run_refresh_as nobody
+    [ "$status" -eq 0 ]
+    local unit="$BATS_TEST_TMPDIR/units/helixscreen-update.service"
+    grep -qx 'SuccessExitStatus=SIGTERM' "$unit"
+    grep -q "$BATS_TEST_TMPDIR/opt/helixscreen/config/refresh-service-units.sh" "$unit"
+    run grep -nE '@@[A-Z_]+@@' "$unit" "$BATS_TEST_TMPDIR/units/helixscreen-update.path"
+    [ "$status" -eq 1 ]
+    grep -q 'ExecStartPre=+.*refresh-service-units.sh' "$WORKTREE_ROOT/config/helixscreen.service"
+}
+
 @test "refresh-service-units: repairs a wrongly owned config tree found under the service user's home" {
     run_refresh_as nobody
     [ "$status" -eq 0 ]
