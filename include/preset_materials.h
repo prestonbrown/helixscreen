@@ -67,8 +67,10 @@ struct SlotTemps {
 };
 
 /// The slot's temperatures: the attached branded product's when there is one,
-/// otherwise the filament database recommendation. nullopt when the slot is
-/// out of range or its material is unknown.
+/// otherwise the filament database recommendation. A product temperature of 0
+/// (saved without one) falls back to the material's for that field. nullopt
+/// when the slot is out of range, or its material is unknown and no branded
+/// product is attached.
 std::optional<SlotTemps> slot_temps(int slot);
 
 /// The bed and chamber targets a material preset sends with its nozzle

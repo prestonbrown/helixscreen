@@ -122,8 +122,13 @@ std::optional<SlotTemps> slot_temps(int slot) {
     const int chamber = mat ? mat->chamber_temp_c : 0;
     auto branded = MaterialSettingsManager::instance().get_preset_filament(slot);
     if (branded && branded->is_branded()) {
-        // Exact branded product temps (whole °C ints, same unit as MaterialInfo).
-        return SlotTemps{branded->nozzle, branded->bed, chamber};
+        // The branded product's temps (whole °C, the same unit as MaterialInfo).
+        // A product saved without one reads 0 there, and the material's stands in.
+        const auto or_material = [](int product, int material) {
+            return product > 0 ? product : material;
+        };
+        return SlotTemps{or_material(branded->nozzle, mat ? mat->nozzle_recommended() : 0),
+                         or_material(branded->bed, mat ? mat->bed_temp : 0), chamber};
     }
     if (!mat) {
         return std::nullopt;

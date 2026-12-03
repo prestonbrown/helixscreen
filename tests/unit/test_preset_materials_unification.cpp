@@ -173,6 +173,41 @@ TEST_CASE_METHOD(HelixTestFixture, "Unbranded ABS preset displays ABS/ASA",
     }
 }
 
+TEST_CASE_METHOD(HelixTestFixture,
+                 "A branded slot saved without a temperature takes its material's for it",
+                 "[presets][branded]") {
+    PresetSlotGuard guard;
+    const auto pla = filament::find_material("PLA");
+    REQUIRE(pla.has_value());
+    helix::printer::EffectiveFilament ef;
+    ef.id = "test:pla-product";
+    ef.brand = "Test Brand";
+    ef.name = "PLA Product";
+    ef.type = "PLA";
+
+    SECTION("no nozzle temperature") {
+        ef.nozzle_recommended = 0;
+        ef.bed_temp = 71;
+        MaterialSettingsManager::instance().set_preset_filament(0, ef);
+        REQUIRE(MaterialSettingsManager::instance().get_preset_filament(0)->is_branded());
+        const auto temps = presets::slot_temps(0);
+        REQUIRE(temps.has_value());
+        CHECK(temps->nozzle == pla->nozzle_recommended());
+        CHECK(temps->bed == 71);
+    }
+    SECTION("no bed temperature") {
+        ef.nozzle_recommended = 237;
+        ef.bed_temp = 0;
+        MaterialSettingsManager::instance().set_preset_filament(0, ef);
+        REQUIRE(MaterialSettingsManager::instance().get_preset_filament(0)->is_branded());
+        const auto temps = presets::slot_temps(0);
+        REQUIRE(temps.has_value());
+        CHECK(temps->nozzle == 237);
+        CHECK(temps->bed == pla->bed_temp);
+    }
+    MaterialSettingsManager::instance().clear_preset_filament(0);
+}
+
 // ---------------------------------------------------------------------------
 // TEMP PANELS / HEATER PRESETS
 // ---------------------------------------------------------------------------
