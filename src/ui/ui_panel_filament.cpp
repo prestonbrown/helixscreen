@@ -1190,7 +1190,7 @@ bool FilamentPanel::handle_preset_longpress(int slot) {
     // instance keeps the row hidden.
     catalog_picker_.set_reset_callback(
         []() { get_global_filament_panel().reset_presets_to_defaults(); });
-    // Fires synchronously on the main thread from the modal's Select button click —
+    // Fires synchronously on the main thread from a product row tap —
     // same threading context the old material_picker_ callback ran in — so call
     // straight through get_global_filament_panel() (singleton, lives for process
     // lifetime) with no defer/lifetime-token needed, matching that prior pattern.

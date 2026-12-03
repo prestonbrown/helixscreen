@@ -820,8 +820,9 @@ the re-parse cost matters.
 (`src/printer/ams_backend_cfs.cpp`). On the UI side,
 `FilamentCatalogSelector` (`src/ui/ui_filament_catalog_selector.cpp`) is the
 vendor/type/product browser; `FilamentCatalogPickerModal`
-(`src/ui/ui_filament_catalog_picker.cpp`) is a thin `Modal` over it, which the
-spool editor opens from "Browse catalog..." (§ "The lane spool editor"). The editor's
+(`src/ui/ui_filament_catalog_picker.cpp`) is a thin `Modal` over it, where a tap on a
+product row is the pick and closes the dialog (Cancel and a tap outside pick nothing), which
+the spool editor opens from "Browse catalog..." (§ "The lane spool editor"). The editor's
 Material list reads the pure family queries `all_families()` and `variants_in_family()`, its Brand list `all_brands()` and its
 Product list `products_for_brand()`, keyed on `filament::display_family()`; a recycled grade (`rPLA`) files under its
 polymer there as the Recycled variant, while `extract_base_material()` keeps it a

@@ -29,6 +29,9 @@ class FilamentCatalogSelector {
     using SelectionChangedCallback =
         std::function<void(const helix::printer::EffectiveFilament* ef)>;
 
+    /// Fired when the user taps a product row, once the row is highlighted.
+    using RowTappedCallback = std::function<void(const helix::printer::EffectiveFilament& ef)>;
+
     FilamentCatalogSelector() = default;
     ~FilamentCatalogSelector();
     FilamentCatalogSelector(const FilamentCatalogSelector&) = delete;
@@ -104,6 +107,9 @@ class FilamentCatalogSelector {
     void set_preselect_on_change(bool enable);
 
     void set_selection_changed(SelectionChangedCallback cb);
+    /// A tap on a product row, the user's pick; a highlight that a dropdown
+    /// change or a preselect moves does not fire it.
+    void set_row_tapped(RowTappedCallback cb);
 
     /// Show the per-row edit pencil (standalone catalog picker opts in; the AMS
     /// slot-assignment selector leaves it off, where catalog editing is out of
@@ -232,6 +238,7 @@ class FilamentCatalogSelector {
     std::vector<std::string> vendor_order_;       // dropdown index -> brand
     std::vector<std::string> additional_vendors_; // host-supplied, merged into the vendor list
     SelectionChangedCallback on_selection_changed_;
+    RowTappedCallback on_row_tapped_;
 
     // Product add/edit modal, opened from the list affordances. Owned here so
     // its completion callback can refresh this selector in place.
