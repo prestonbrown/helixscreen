@@ -3,6 +3,10 @@
 
 #include "stb_alloc_budget.h"
 
+// The firmware links its own stb_image with the C allocator; the header gives it inline
+// no-ops, and this file compiles to nothing there.
+#if !defined(HELIX_PLATFORM_ESP32)
+
 #include "core/file_io.h"
 #include "stb_image.h"
 
@@ -119,3 +123,5 @@ void stb_budget_free(void* p) {
 }
 
 } // namespace helix
+
+#endif // !HELIX_PLATFORM_ESP32
