@@ -66,8 +66,17 @@
 # group cannot cut a start in flight. A kill of the whole cgroup (systemctl stop of a unit
 # running this) reaches them anyway; the dead-man timer is what covers that case.
 #
-# The restore, in order: kill the staged app; compare the install manifest and the app's
-# config backups with the ones taken before the stop (a changed backup is written back);
+# The staged app runs on its own copies: HELIX_CONFIG_DIR, HELIX_DATA_DIR, the cache, temp and
+# log paths and HOME all point into the stage, and HELIX_SERVICE_RESTARTS keeps it from running
+# the startup relink that would turn the copies into links to the real printer_data files.
+# The real files behind the install's config links are checked right after the launch and
+# after the walk; a change stops the stage at once and is a restore failure.
+#
+# The baseline of the restore is taken after the stop, so what the service writes while it
+# stops (its log, a settings save) is part of it. The restore, in order: kill the staged app;
+# compare the install manifest, the config link targets and the app's config backups with the
+# baseline (a changed backup or link target is written back from a copy checked against its
+# checksum);
 # put back the Moonraker database keys the staged app changed, only where nobody changed them
 # since; then start the service and check its app runs from the install. The database items
 # are every namespace the app writes, and the two name keys it writes for Mainsail and Fluidd.
@@ -422,6 +431,20 @@ deadman() { # <stage> <install> <tick> <start> <svc timeout> <moonraker url> <de
     echo "$!"
 }
 
+# The real file behind each link in the install's config dir (settings.json and the other
+# user files, linked into printer_data): "C <path as the app sees it> <checksum>". The staged
+# app must never write one of them.
+config_targets() { # <install>
+    _sum=$(pick_sum)
+    for _e in "$(hp "$1")/config"/* "$(hp "$1")/config"/.[!.]*; do
+        [ -L "$_e" ] || continue
+        _t=$(readlink "$_e")
+        case "$_t" in /*) _p=$_t ;; *) _p="$1/config/$_t" ;; esac
+        _r=$(deref "$_e")
+        [ -f "$_r" ] && echo "C $_p $($_sum < "$_r" | awk '{ print $1 }')"
+    done
+}
+
 case "$verb" in
 inventory) # <install>
     a=$(app_proc) || a=""
@@ -429,13 +452,18 @@ inventory) # <install>
     echo "APP ${a##*/} $(app_exe "$a")"
     echo "VERSION $(in_root "$1/bin/helix-screen" --version 2>/dev/null | awk 'NR == 1')"
     ;;
-manifest) # <install> <backup files>: the install's manifest and the config backups' sums
+manifest) # <install> <backup files>: the install's manifest, the config link targets' sums
+    # and the config backups' sums
     manifest "$(hp "$1")" | sed 's/^/M /'
+    config_targets "$1"
     _sum=$(pick_sum)
     for f in $2; do
         if [ -f "$(hp "$f")" ]; then echo "B $f $($_sum < "$(hp "$f")" | awk '{ print $1 }')"
         else echo "B $f absent"; fi
     done
+    ;;
+targets) # <install>: the config link targets' sums alone, cheap enough to ask during a run
+    config_targets "$1"
     ;;
 config) # <install> <file>: one live config file, dereferenced
     _f=$(deref "$(hp "$1")/config/$2")
@@ -462,8 +490,16 @@ prepare) # <stage> <install> <files> <dirs> <needs the service API: 0|1>
         echo "PREPARE refused: no curl, and no wget with --post-data, to reach Moonraker's service API"
         exit 0
     fi
-    rm -f "$HS/bin/helix-watchdog"; rm -rf "$HS/platform"
-    mkdir -p "$HS/config" "$HS/shots" "$HS/cache" "$HS/home" || { echo "PREPARE cannot write $1"; exit 0; }
+    # The app runs <install>/config/restore-user-config.sh at startup when no service
+    # restarts it; on the stage that would replace the copies below with links into the real
+    # printer_data. The launch also says a service restarts it, so neither runs.
+    rm -f "$HS/bin/helix-watchdog" "$HS/config/restore-user-config.sh"; rm -rf "$HS/platform"
+    mkdir -p "$HS/config" "$HS/shots" "$HS/cache" "$HS/home" "$HS/tmp" || { echo "PREPARE cannot write $1"; exit 0; }
+    # A copy written through a link would land in the real file it points at.
+    [ -L "$HS/config" ] && { echo "PREPARE refused: $1/config is a link"; exit 0; }
+    for f in $3; do
+        [ -L "$HS/config/$f" ] && { echo "PREPARE refused: $1/config/$f is a link"; exit 0; }
+    done
     for f in $3; do
         _s=$(deref "$HI/config/$f")
         [ -f "$_s" ] && { cat "$_s" > "$HS/config/$f" || { echo "PREPARE cannot copy $f"; exit 0; }; }
@@ -473,6 +509,7 @@ prepare) # <stage> <install> <files> <dirs> <needs the service API: 0|1>
         [ -d "$_s" ] && { mkdir -p "$HS/config/$d" && cp -R "$_s/." "$HS/config/$d/"; }
     done
     [ -s "$HS/config/settings.json" ] || { echo "PREPARE no settings.json to copy from the install"; exit 0; }
+    [ -L "$HS/config/settings.json" ] && { echo "PREPARE refused: $1/config/settings.json is a link"; exit 0; }
     _env="$HS/config/helixscreen.env"
     [ -f "$_env" ] || : > "$_env"
     grep -v -e '^HELIX_REMOTE_CONTROL=' -e '^HELIX_REMOTE_SOCKET=' -e '^HELIX_DISABLE_AUTO_UPDATES=' \
@@ -534,6 +571,9 @@ launch) # <stage> [drm]: start the staged launcher, report the staged app's pid
     _sa=$(ap "$1")
     _env="HELIX_CACHE_DIR=$_sa/cache HELIX_LOG_DEST=file HELIX_LOG_FILE=$_sa/lab.log HELIX_DISABLE_AUTO_UPDATES=1"
     _env="$_env HELIX_NO_SPLASH=1 HELIX_DIAGNOSTIC_UPLOADS=0 HOME=$_sa/home"
+    # Every writable path inside the stage: config, data root and cwd, temp files. A service
+    # restarts it, so the app never runs the startup relink into printer_data.
+    _env="$_env HELIX_CONFIG_DIR=$_sa/config HELIX_DATA_DIR=$_sa HELIX_TMP_DIR=$_sa/tmp HELIX_SERVICE_RESTARTS=1"
     [ -n "${2:-}" ] && _env="$_env HELIX_DRM_DEVICE=$2"
     _ss=""; command -v setsid >/dev/null 2>&1 && _ss=setsid
     if [ -n "$CHROOT" ]; then
@@ -1016,39 +1056,57 @@ lf_snapshot_install() {
     [ -n "$out" ] || return 1
     sed -n 's/^M //p' <<<"$out" >"$1/manifest.txt"
     sed -n 's/^B //p' <<<"$out" >"$1/backups.txt"
+    sed -n 's/^C //p' <<<"$out" >"$1/targets.txt"
 }
 
-# Copy each config backup the manifest lists into <dir>/<n> and check the copy against the
-# checksum the device took, with the device's algorithm (its length tells which). 1 on a
-# mismatch: a copy that is not the backup must never be written back over it.
+# Copy each config backup (backups.txt) and each config link target (targets.txt) the
+# snapshot in <dir> lists into <dir>/backups/<n> and <dir>/targets/<n>, and check each copy
+# against the checksum the device took, with the device's algorithm (its length tells which).
+# 1, naming the path, on a mismatch: a copy that is not the file must never be written back
+# over it.
 lf_capture_backups() { # <dir>
-    local path sum got i=0
-    mkdir -p "$1/backups"
-    while read -r path sum; do
-        i=$((i + 1))
-        [ "$sum" = absent ] && continue
-        lf_remote catfile "$path" >"$1/backups/$i"
-        case "${#sum}" in
-            64) got=$(sha256sum <"$1/backups/$i" | awk '{ print $1 }') ;;
-            *) got=$(md5sum <"$1/backups/$i" | awk '{ print $1 }') ;;
-        esac
-        [ "$got" = "$sum" ] || { echo "$path"; return 1; }
-    done <"$1/backups.txt"
+    local list path sum got i
+    for list in backups targets; do
+        mkdir -p "$1/$list"
+        i=0
+        while read -r path sum; do
+            i=$((i + 1))
+            [ "$sum" = absent ] && continue
+            lf_remote catfile "$path" >"$1/$list/$i"
+            case "${#sum}" in
+                64) got=$(sha256sum <"$1/$list/$i" | awk '{ print $1 }') ;;
+                *) got=$(md5sum <"$1/$list/$i" | awk '{ print $1 }') ;;
+            esac
+            [ "$got" = "$sum" ] || { echo "$path"; return 1; }
+        done <"$1/$list.txt"
+    done
 }
 
-# Write back each config backup the staged app changed, or remove one it created.
-lf_restore_backups() {
-    local path sum i=0
-    while read -r path sum; do
-        i=$((i + 1))
-        grep -qxF "$path $sum" "$D_OUT/after/backups.txt" && continue
-        if [ "$sum" = absent ]; then
-            lf_ssh "rm -f $(shquote "$(lf_hp "$path")")" >/dev/null 2>&1
-        else
-            lf_ssh "cat > $(shquote "$(lf_hp "$path")")" <"$D_OUT/before/backups/$i" >/dev/null 2>&1
-        fi
-        echo "restored $path" >>"$D_OUT/after/backups-restore.log"
-    done <"$D_OUT/before/backups.txt"
+# Write back each config backup or config link target that differs in <after dir> from the
+# baseline, or remove a backup the run created. Prints each config link target it wrote back.
+lf_restore_backups() { # <after dir>
+    local list path sum i
+    for list in backups targets; do
+        i=0
+        while read -r path sum; do
+            i=$((i + 1))
+            grep -qxF "$path $sum" "$1/$list.txt" && continue
+            if [ "$sum" = absent ]; then
+                lf_ssh "rm -f $(shquote "$(lf_hp "$path")")" >/dev/null 2>&1
+            else
+                lf_ssh "cat > $(shquote "$(lf_hp "$path")")" <"$D_OUT/before/$list/$i" >/dev/null 2>&1
+            fi
+            echo "restored $path" >>"$D_OUT/after/backups-restore.log"
+            [ "$list" = targets ] && echo "$path"
+        done <"$D_OUT/before/$list.txt"
+    done
+}
+
+# The config link targets the staged app has changed so far, one per line; nothing when none.
+lf_changed_targets() {
+    local now
+    now=$(lf_remote targets "$D_INSTALL" | sed -n 's/^C //p')
+    diff <(sort "$D_OUT/before/targets.txt") <(sort <<<"$now") | sed -n 's/^> \([^ ]*\) .*/\1/p'
 }
 
 # The dead-man's bound while the restore runs: long enough for one install manifest; and,
@@ -1103,20 +1161,33 @@ lf_restore() {
 
     # With no app running, nothing but the staged app can have changed the install, the
     # backups or the database.
-    if lf_snapshot_install "$D_OUT/after"; then
-        if ! cmp -s "$D_OUT/before/manifest.txt" "$D_OUT/after/manifest.txt"; then
-            diff "$D_OUT/before/manifest.txt" "$D_OUT/after/manifest.txt" >"$D_OUT/after/manifest.diff"
+    # A run that never took the baseline (the stop failed) has nothing to compare.
+    if [ ! -f "$D_OUT/before/manifest.txt" ]; then
+        :
+    elif lf_snapshot_install "$D_OUT/after"; then
+        local final="$D_OUT/after" written
+        # Config backups and config link targets are written back first, and the comparison
+        # is made on what the device holds then. A changed link target is the real
+        # settings.json (or another user file) written by the staged app: a failure even
+        # once it is written back.
+        if ! cmp -s "$D_OUT/before/backups.txt" "$D_OUT/after/backups.txt" ||
+            ! cmp -s "$D_OUT/before/targets.txt" "$D_OUT/after/targets.txt"; then
+            written=$(lf_restore_backups "$D_OUT/after")
+            [ -z "$written" ] ||
+                what+=("the staged app wrote the real $(tr '\n' ' ' <<<"$written" | sed 's/ $//') (written back)")
+            final="$D_OUT/after/written-back"
+            lf_snapshot_install "$final" || what+=("after-manifest unreadable")
+        fi
+        if ! cmp -s "$D_OUT/before/manifest.txt" "$final/manifest.txt"; then
+            diff "$D_OUT/before/manifest.txt" "$final/manifest.txt" >"$D_OUT/after/manifest.diff"
             what+=("install manifest differs ($(grep -c '^[<>]' "$D_OUT/after/manifest.diff") lines, after/manifest.diff)")
         fi
-        if ! cmp -s "$D_OUT/before/backups.txt" "$D_OUT/after/backups.txt"; then
-            lf_restore_backups
-            lf_snapshot_install "$D_OUT/after/backups-check" &&
-                cmp -s "$D_OUT/before/backups.txt" "$D_OUT/after/backups-check/backups.txt" ||
-                what+=("config backups differ after the restore")
-        fi
+        cmp -s "$D_OUT/before/backups.txt" "$final/backups.txt" || what+=("config backups differ after the restore")
+        cmp -s "$D_OUT/before/targets.txt" "$final/targets.txt" || what+=("config link targets differ after the restore")
     else
         what+=("after-manifest unreadable")
     fi
+    [ -z "${D_REAL_WRITTEN:-}" ] || what+=("the staged app wrote the real $D_REAL_WRITTEN while it ran; stopped at once")
     if [ "${D_DB_BEFORE:-0}" = 1 ]; then
         if ! lf_kick "$(lf_restore_deadline)"; then
             what+=("the dead-man did not answer"); lf_restore_end; return 0
@@ -1283,7 +1354,7 @@ lf_inventory() {
 lf_device() { # <row index>
     local out reason walk_rc pid free need bad
     lf_load "$1"
-    D_OUT="$OUT/$D_NAME"; D_VERSION=""; D_RSS=""; D_LAUNCHER=""; D_DRM_HOLDER=""
+    D_OUT="$OUT/$D_NAME"; D_VERSION=""; D_RSS=""; D_LAUNCHER=""; D_DRM_HOLDER=""; D_REAL_WRITTEN=""
     D_SNAP_BEFORE=""; D_SNAP_SECS=0; D_KEEP_CLAIM=0; D_STOPPED=0; D_CLAIMED=0; D_DB_BEFORE=0
     mkdir -p "$D_OUT"
     lf_log "$D_NAME ($D_HOST)"
@@ -1383,11 +1454,11 @@ lf_device() { # <row index>
     # The yardstick of the restore, taken as late as it can be: the install and the app's
     # config backups right before the stop (the backups copied and checked against their
     # checksums), and a first database read to learn that Moonraker answers.
-    if ! lf_snapshot_install "$D_OUT/before" || ! lf_db_dump "$D_OUT/before/db-probe"; then
+    if ! lf_snapshot_install "$D_OUT/before-stop" || ! lf_db_dump "$D_OUT/before-stop/db-probe"; then
         lf_remote rmstage "$D_STAGE" "$D_INSTALL" >/dev/null
         lf_verdict SKIPPED "Moonraker database or install manifest unreadable"; lf_release; return
     fi
-    if ! bad=$(lf_capture_backups "$D_OUT/before"); then
+    if ! bad=$(lf_capture_backups "$D_OUT/before-stop"); then
         lf_remote rmstage "$D_STAGE" "$D_INSTALL" >/dev/null
         lf_verdict SKIPPED "config backup $bad: the copy does not match its checksum"; lf_release; return
     fi
@@ -1420,7 +1491,16 @@ lf_device() { # <row index>
         lf_restore_verdict && lf_verdict NOT-A-PASS "the service did not stop ($(tr '\n' ' ' <<<"$out"))"
         lf_release; lf_honor_signal; return
     fi
-    # The database as the stopped service left it: nothing but the staged app writes it now.
+    # The baseline of the restore, taken as the stopped service left the printer: what its
+    # own stop wrote (a log line, a settings save) is part of it, and from here nothing but
+    # the staged app writes the install, its config link targets, the backups or the
+    # database.
+    if ! lf_snapshot_install "$D_OUT/before" || ! bad=$(lf_capture_backups "$D_OUT/before"); then
+        rm -f "$D_OUT/before/manifest.txt"
+        lf_restore now
+        lf_restore_verdict && lf_verdict NOT-A-PASS "baseline after the stop unreadable${bad:+ (copy of $bad does not match its checksum)}"
+        lf_release; lf_honor_signal; return
+    fi
     if ! lf_db_dump "$D_OUT/before/db"; then
         lf_restore now
         lf_restore_verdict && lf_verdict NOT-A-PASS "Moonraker database unreadable after the stop"
@@ -1443,6 +1523,14 @@ lf_device() { # <row index>
         lf_restore_verdict && lf_verdict NOT-A-PASS "the staged app never answered ping"
         lf_release; lf_honor_signal; return
     fi
+    # The staged app must run on its own copies: a real config file that changed means it
+    # reached through to the printer's, so it is stopped at once.
+    D_REAL_WRITTEN=$(lf_changed_targets | tr '\n' ' ' | sed 's/ $//')
+    if [ -n "$D_REAL_WRITTEN" ]; then
+        lf_restore now
+        lf_restore_verdict
+        lf_release; lf_honor_signal; return
+    fi
 
     # The walk, from here; its ctl runs on the device through the wrapper.
     local wrapper="$D_OUT/ctl"
@@ -1456,6 +1544,17 @@ lf_device() { # <row index>
         lf_kicker_stop
     else
         walk_rc=3
+    fi
+    if [ "$walk_rc" = 4 ]; then
+        # A modal the walk did not open: what it is, for whoever reads the run.
+        ( lf_ctl_for "$D_NAME" ctl --json -s "$LAB_SOCK" ls ) >"$D_OUT/modal-ls.json" 2>&1
+        ( lf_ctl_for "$D_NAME" ctl --json -s "$LAB_SOCK" screenshot "$D_OUT/modal.png" ) >/dev/null 2>&1
+    fi
+    D_REAL_WRITTEN=$(lf_changed_targets | tr '\n' ' ' | sed 's/ $//')
+    if [ -n "$D_REAL_WRITTEN" ]; then
+        lf_restore now
+        lf_restore_verdict
+        lf_release; lf_honor_signal; return
     fi
     case "$walk_rc" in
         0) reason="every screen passed" ;;

@@ -68,6 +68,7 @@ if [ -n "${FAKE_START_FAIL_ONCE:-}" ] && [ ! -e "$DEV/start-failed-once" ]; then
 fi
 jq -r '."helix-screen".a' "$DB" >>"$BATS_TEST_TMPDIR/start-db.log"
 cat "$DEV/var/lib/helixscreen/settings.json.backup" >>"$BATS_TEST_TMPDIR/start-backup.log" 2>/dev/null
+sha256sum <"$DEV/pd/config/helixscreen/settings.json" >>"$BATS_TEST_TMPDIR/start-settings.log"
 FAKE_DRM_FD=${FAKE_SVC_DRM-1} "$FIX/fakeapp" "$DEV$APP_INSTALL/bin/helix-screen" >/dev/null 2>&1 </dev/null &
 i=0; while [ ! -e "$DEV/proc/$!/exe" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
 echo $! >"$DEV/svc.pid"
@@ -77,6 +78,11 @@ SH
     cat >"$DEV/svc/stop" <<'SH'
 #!/bin/sh
 if [ -n "${FAKE_STOP_HANGS:-}" ]; then echo $$ >>"$PIDS"; while :; do sleep 0.1; done; fi
+# The real service's own stop writes its log and saves its settings.
+if [ -n "${FAKE_STOP_LOGS:-}" ]; then
+    mkdir -p "$DEV$APP_INSTALL/logs"; echo stopping >>"$DEV$APP_INSTALL/logs/launcher.log"
+    echo '{"saved_at_stop":true}' >"$DEV/pd/config/helixscreen/settings.json"
+fi
 [ -n "${FAKE_STOP_SLOW:-}" ] && "$REAL_SLEEP" "$FAKE_STOP_SLOW"
 # FAKE_STOP_DETACHED=N: the service manager stops the app N seconds later, on its own, while
 # this client waits on it and is killed.
@@ -138,6 +144,7 @@ SH
 here=$(cd "$(dirname "$0")" && pwd)
 env >"$here/../launch.env"
 [ -n "${FAKE_STAGE_IGNORES_TERM:-}" ] && export FAKE_IGNORE_TERM=1
+[ -n "${FAKE_STAGE_WRITES_REAL:-}" ] && echo '{"config_version":37}' >"$DEV/pd/config/helixscreen/settings.json"
 [ -n "${FAKE_STAGE_WRITES_BACKUP:-}" ] && echo staged >"$DEV/var/lib/helixscreen/settings.json.backup"
 exec "$FIX/fakeapp" "$here/helix-screen"
 SH
@@ -148,6 +155,7 @@ SH
     printf 'platform_pre_start() { :; }\n' >"$PAY/stage/platform/hooks.sh"
     echo '<y/>' >"$PAY/stage/ui_xml/y.xml"
     echo '{}' >"$PAY/stage/config/printer_database.json"
+    printf '#!/bin/sh\n' >"$PAY/stage/config/restore-user-config.sh"
     chmod +x "$PAY/stage/bin/"*
     make_payload
 
@@ -398,6 +406,10 @@ service_running() { [ -n "$(cat "$DEV/svc.pid" 2>/dev/null)" ] && [ -e "$DEV/pro
     grep -qx "HELIX_NO_SPLASH=1" "$seen/launch.env"
     grep -qx "HELIX_DIAGNOSTIC_UPLOADS=0" "$seen/config/helixscreen.env"
     grep -qx "HOME=$DEV/helix-lab/home" "$seen/launch.env"
+    grep -qx "HELIX_CONFIG_DIR=$DEV/helix-lab/config" "$seen/launch.env"
+    grep -qx "HELIX_DATA_DIR=$DEV/helix-lab" "$seen/launch.env"
+    grep -qx "HELIX_SERVICE_RESTARTS=1" "$seen/launch.env"
+    [ ! -e "$seen/config/restore-user-config.sh" ]
     [ "$(sha256sum <"$env_file")" = "$sum" ]
     [ "$(stat_mtime "$env_file")" = "$mtime" ]
 }
@@ -1118,4 +1130,50 @@ remote_script() {
     [ "$status" -eq 0 ]
     grep -q "127.0.0.1:80/machine/services/stop?service=helixscreen" "$CURL_LOG"
     grep -q "127.0.0.1:80/machine/services/start?service=helixscreen" "$CURL_LOG"
+}
+
+@test "a payload whose config/settings.json is a link is refused, and nothing is written through it" {
+    echo decoy >"$DEV/decoy.json"
+    ln -s "$DEV/decoy.json" "$PAY/stage/config/settings.json"
+    make_payload
+    farm
+    [ "$status" -eq 2 ]
+    contains "config/settings.json is a link" "$output"
+    [ "$(cat "$DEV/decoy.json")" = decoy ]
+    [ ! -s "$SVC_LOG" ]
+}
+
+@test "a staged app that writes the real settings is stopped at once; the file is written back before the start" {
+    real="$DEV/pd/config/helixscreen/settings.json"
+    sum=$(sha256sum <"$real")
+    : >"$BATS_TEST_TMPDIR/start-settings.log"
+    FAKE_STAGE_WRITES_REAL=1 farm
+    [ "$status" -eq 5 ]
+    contains "the staged app wrote the real /pd/config/helixscreen/settings.json while it ran" "$output"
+    [ ! -s "$WALK_LOG" ]
+    [ "$(sha256sum <"$real")" = "$sum" ]
+    [ "$(tail -n 1 "$BATS_TEST_TMPDIR/start-settings.log")" = "$sum" ]
+}
+
+@test "a real settings write during the walk is caught after it and written back" {
+    real="$DEV/pd/config/helixscreen/settings.json"
+    sum=$(sha256sum <"$real")
+    FAKE_WALK_HOOK='echo "{\"config_version\":37}" >"$DEV/pd/config/helixscreen/settings.json"' farm
+    [ "$status" -eq 5 ]
+    contains "the staged app wrote the real /pd/config/helixscreen/settings.json while it ran" "$output"
+    [ "$(sha256sum <"$real")" = "$sum" ]
+}
+
+@test "what the real service writes while it stops is part of the baseline, not a staged-app write" {
+    FAKE_STOP_LOGS=1 farm
+    [ "$status" -eq 0 ]
+    contains "	rig	PASS	" "$output"
+}
+
+@test "a modal the walk did not open is captured: the layer tree and a screenshot" {
+    FAKE_WALK_RC=4 farm
+    [ "$status" -eq 2 ]
+    [ -s "$OUT/rig/modal-ls.json" ]
+    [ "$(cat "$OUT/rig/modal.png")" = PNG ]
+    grep -q "^ctl ls" "$CTL_LOG"
 }
