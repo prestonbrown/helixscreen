@@ -448,6 +448,7 @@ service_running() { [ -n "$(cat "$DEV/svc.pid" 2>/dev/null)" ] && [ -e "$DEV/pro
     # no LED power-on or auto-state, no owed tool-map replay, no self-update.
     jq -e '(.printers.default.timelapse | has("pending_mode_restore") | not)
         and (.printers.default.runout_other_head | has("pending_restore") | not)
+        and .tour.completed == true
         and .printers.default.leds.led_on_at_start == false
         and .printers.default.leds.auto_state.enabled == false and .update.auto_mode == 0' \
         "$seen/config/settings.json"
@@ -1371,6 +1372,14 @@ remote_script() {
     jq -e '.telemetry_enabled == false and .printers.show_printer_switcher == false
            and .printers.default.zoffset_persistence_enable_sent == true
            and .printers.default.leds.auto_state.enabled == false' "$OUT/rig/stage-settings.json"
+    # First-launch prompts the staged build would otherwise open over the walk.
+    jq -e '.plugin_install_declined == true
+           and .tour.completed == true and .tour.last_seen_version >= 1000000
+           and .display.screensaver_migration_notice_pending == false
+           and .upgrade_nudge.intensity == "off" and .update.rollback_notice == ""
+           and .printers.default.hardware_setup_deferred == false' "$OUT/rig/stage-settings.json"
+    # The device's own settings.json is never written.
+    cmp "$BATS_TEST_DIRNAME/fixtures/lab-farm/k1c-settings.json" "$DEV/pd/config/helixscreen/settings.json"
 }
 
 @test "a stage edit that fails ends NOT-A-PASS with jq's reason, untouched, claim released, clean exit" {

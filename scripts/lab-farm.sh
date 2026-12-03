@@ -110,7 +110,10 @@
 # claim tool and the systemd stop script.
 #
 # Run it from thelio's main checkout: helix-claim's claims live in that repository, where the
-# sessions holding devices look.
+# sessions holding devices look. A frozen copy of one commit (git archive <sha> scripts config
+# moonraker-plugin: plugin-state-snapshot.sh reads moonraker-plugin/install.sh) keeps edits to
+# the checkout away from a running shell; run it with the main checkout as the working
+# directory, so its claims still land there.
 
 set -uo pipefail
 
@@ -1254,18 +1257,30 @@ lf_changed_targets() {
 
 # The stage's own settings.json, edited where the staged build reads it (no config migration
 # touches these keys): telemetry off, so nothing goes out under the real device's identity;
-# no self-update; and, for every printer, the startup actions that would send G-code or a
-# Moonraker write with no one asking: the one-shot firmware z-offset persistence command
-# recorded as already sent, an owed timelapse-mode restore dropped, and the LED power-on and
-# auto-state switched off, and a runout recovery owed to the other head dropped. Written back
-# over the copy and read again; 1 on any failure, with the reason on stdout.
+# no self-update; the first-launch prompts answered, so none covers the walk or offers a
+# button that writes outside the stage (the HelixPrint plugin install offer declined, the
+# tour and its what's-new pages seen, the screensaver notice, the rollback notice and the
+# upgrade banner off); and, for every printer, the startup actions that would send G-code or
+# a Moonraker write with no one asking: the one-shot firmware z-offset persistence command
+# recorded as already sent, an owed timelapse-mode restore dropped, the LED power-on and
+# auto-state switched off, a runout recovery owed to the other head dropped, and the offer
+# of a hardware setup deferred at the wizard settled. Written back over the copy and read
+# again; 1 on any failure, with the reason on stdout.
 LF_STAGE_SETTINGS_EDIT='
+  def obj(k): if (.[k] | type) == "object" or .[k] == null then . else error("\(k) is not an object") end;
   .telemetry_enabled = false
   | .update.auto_mode = 0
+  | .update.rollback_notice = ""
+  | .plugin_install_declined = true
+  | obj("tour") | .tour.completed = true
+  | .tour.last_seen_version = ([.tour.last_seen_version // 0, 1000000] | max)
+  | obj("display") | .display.screensaver_migration_notice_pending = false
+  | obj("upgrade_nudge") | .upgrade_nudge.intensity = "off"
   | if (.printers | type) == "object" then .printers |= with_entries(
       # .printers also holds plain settings beside the printer entries (show_printer_switcher).
       if (.value | type) != "object" then . else .value |= (
         .zoffset_persistence_enable_sent = true
+        | .hardware_setup_deferred = false
         | if (.runout_other_head | type) == "object" then del(.runout_other_head.pending_restore) else . end
         | if (.timelapse | type) == "object" then del(.timelapse.pending_mode_restore) else . end
         | if (.leds | type) == "object" then .leds.led_on_at_start = false
