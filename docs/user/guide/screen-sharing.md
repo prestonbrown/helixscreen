@@ -137,8 +137,8 @@ The printer is starting up, or HelixScreen isn't running. The page keeps trying 
 **"That code did not match."**
 Read the code again from **Settings > Connection > Screen Sharing**. If someone pressed **Forget Paired Browsers**, the code has changed.
 
-**"View only: open this page by the printer's IP address or <name>.local to control it"**
-The page was opened through another name. Use the printer's IP address or its `.local` name, or turn on **Require Pairing Code** and pair this browser.
+**"View only from this address. To control the printer from here, turn on Require Pairing Code…"**
+The page was opened through another name, such as your own domain. Turn on **Require Pairing Code** in **Settings > Connection > Screen Sharing** and pair this browser, or use the printer's IP address or its `.local` name.
 
 **"Too many tries. Wait a minute and try again."**
 Five wrong codes in a minute pause pairing for everyone. Wait a minute.

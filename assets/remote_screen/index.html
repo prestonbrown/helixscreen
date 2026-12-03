@@ -140,7 +140,7 @@
   function updateView(polling) {
     img.classList.toggle("control", !!(info.control && !hostRefused()));
     viewonly.textContent = hostRefused()
-      ? "View only: open this page by the printer's IP address or <name>.local to control it"
+      ? "View only from this address. To control the printer from here, turn on Require Pairing Code in Settings > Connection > Screen Sharing, or open this page by the printer's IP address or <name>.local"
       : "View only";
     show(viewonly, !info.control || hostRefused());
     show(tappair, !!(info.control && !info.paired && !wantPair && !hostRefused()));
