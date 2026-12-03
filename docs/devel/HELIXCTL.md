@@ -541,7 +541,7 @@ as a carousel property (`src/ui/components/ui_carousel.cpp#carousel_set_bubble_e
 tile is fine - it is not necessary to hit the gutter between tiles.
 
 **Open the catalog with `click nav_btn_edit_add`, not a second long press.** The long press
-that enters Edit Mode selects the widget under the press and does not start dragging it,
+that enters Edit Mode selects nothing and does not start dragging the widget under it,
 however long it is held: `enter()` marks that hold inert (`src/ui/home/grid_edit_mode.cpp#enter`), and
 an inert hold's long press does nothing. Inside Edit Mode a long press grabs: it picks up the
 selected widget, or the widget under the press once it selects it, and opens the catalog only on
@@ -550,17 +550,17 @@ empty grid with nothing selected (`src/ui/home/grid_edit_mode.cpp#handle_long_pr
 `HomePanel::open_widget_catalog()` (`src/xml_registration.cpp#register_xml_components`) with no
 such condition, so it is the case that always works.
 
-The recipes below enter Edit Mode with `long_press` and pick a widget up with `press`,
-`release`, `press`. A `press`, `sleep`, `release` is a hold like any other: on the grid outside
-Edit Mode it enters Edit Mode and only selects, however long the sleep; inside Edit Mode, on a
+The recipes below enter Edit Mode with `long_press` and pick a widget up with a `press` and
+short `move` steps. A `press`, `sleep`, `release` is a hold like any other: on the grid outside
+Edit Mode it enters Edit Mode and selects nothing, however long the sleep; inside Edit Mode, on a
 widget, it grabs that widget.
 
 **Swiping works in Edit Mode as it does outside it.** While no widget gesture owns the pointer (a
-press armed on the selected widget, a drag or a resize) and the widget catalog is closed, the
-carousel swipes when there is more than one page, and a swipe stops at the last page: the
-next-page slot past it is a drop target, within reach only while a drag is live
-(`src/ui/home/ui_panel_home.cpp#apply_edit_swipe_policy`). A single-page home has nothing to swipe to.
-Swipe on empty grid, or starting on a widget that is not selected:
+press armed on a widget, a drag or a resize) and the widget catalog is closed, the
+carousel swipes, and a swipe, or a flick that starts on a widget, reaches the next-page slot
+past the last page, whose + adds a page and which is a drag's drop target
+(`src/ui/home/ui_panel_home.cpp#apply_edit_swipe_policy`).
+Swipe on empty grid:
 
 ```bash
 helix-screen ctl press 620 160
@@ -569,19 +569,21 @@ helix-screen ctl move 180 160
 helix-screen ctl release 180 160
 ```
 
-**Moving a widget takes a second press.** A press on a widget that is not selected only selects
-it, however the pointer moves afterward. A fresh press on the selected widget arms a grab, and
-moving past the drag threshold starts the drag, or a resize when the press landed in a resizable
-widget's edge band (`src/ui/home/grid_edit_mode.cpp#handle_pressing`). The release commits. A
-release that lands away from its press never changes the selection, so a drop the grid rejects
-leaves the dragged widget selected (`src/ui/home/ui_panel_home.cpp#on_home_grid_clicked`):
+**A press on a widget moves it, unless it flicks.** A press on any widget, selected or not, holds
+the page swipe off until it lifts or grabs. Past the drag threshold, a release within 150 ms of
+the finger starting to move is a flick and turns the page; a pointer still down after that grabs
+(`src/ui/home/grid_edit_mode.cpp#resolve_pending_press`). Each ctl command is a separate process,
+and the gap between a `move` and the next command is often longer than that, so through ctl a
+press on a widget that moves is a drag; swipe from empty grid. A drag selects the widget and
+moves it under the pointer, or resizes it when the press landed in a resizable widget's edge
+band. The release commits. A release that lands away from its
+press never changes the selection, so a drop the grid rejects leaves the dragged widget selected
+(`src/ui/home/ui_panel_home.cpp#on_home_grid_clicked`):
 
 ```bash
 helix-screen ctl geom temp_graph                  # a tile's rect: aim at its centre, CX,CY
-helix-screen ctl press $CX $CY
-helix-screen ctl release $CX $CY                  # selects
-helix-screen ctl press $CX $CY                    # arms the grab
-helix-screen ctl move $((CX - 60)) $CY            # drags
+helix-screen ctl press $CX $CY                    # arms on the tile, selected or not
+for d in 20 40 60; do helix-screen ctl move $((CX - d)) $CY; done   # drags
 helix-screen ctl release $((CX - 60)) $CY         # drops
 ```
 
@@ -593,10 +595,8 @@ Releasing there creates the page, with the widget at the dropped cell; moving ba
 before the release creates nothing. On an 800px-wide window:
 
 ```bash
-helix-screen ctl press $CX $CY
-helix-screen ctl release $CX $CY                  # selects
 helix-screen ctl press $CX $CY                    # arms the grab
-for x in 730 760 785 795; do helix-screen ctl move $x $CY; done
+for x in $((CX + 20)) $((CX + 40)) 730 760 785 795; do helix-screen ctl move $x $CY; done
 sleep 1.5                                         # the push crosses, the page flips
 helix-screen ctl release 795 $CY
 helix-screen ctl get home_populated_pages         # one more than before, see below

@@ -10,6 +10,7 @@
 
 #include "app_globals.h"
 #include "core/timer_guard.h"
+#include "display_metrics.h"
 #include "display_settings_manager.h"
 #include "grid_layout.h"
 #include "lvgl.h"
@@ -115,6 +116,7 @@ GridEditMode::~GridEditMode() {
     // callback holds a raw `this`, and Application::shutdown() only reaches
     // lv_anim_delete_all() after the owning panel has been destroyed.
     cancel_snap_animation();
+    cancel_press_decision_timer();
 }
 
 bool GridEditMode::cancel_snap_animation() {
@@ -271,6 +273,17 @@ bool GridEditMode::prune_empty_page(int page) {
 }
 
 void GridEditMode::notify_gesture_ownership() {
+    // A press the grid owns stays the grid's to its release: an ancestor with
+    // scroll room that adopted its travel would keep every later PRESSING and
+    // the release from the grid handlers. The shield takes every touch, so
+    // ending the scroll chain there holds them all off.
+    if (shield_) {
+        if (owns_gesture()) {
+            lv_obj_remove_flag(shield_, LV_OBJ_FLAG_SCROLL_CHAIN);
+        } else {
+            lv_obj_add_flag(shield_, LV_OBJ_FLAG_SCROLL_CHAIN);
+        }
+    }
     if (gesture_ownership_cb_) {
         gesture_ownership_cb_();
     }
@@ -500,35 +513,7 @@ void GridEditMode::handle_click(lv_event_t* /*e*/) {
     // Ensure layout is up-to-date (enter() may have just modified the container)
     lv_obj_update_layout(container_);
 
-    // Hit-test child widgets (skip floating overlays like shield_ and selection_overlay_)
-    lv_obj_t* hit = nullptr;
-    uint32_t child_count = lv_obj_get_child_count(container_);
-    for (uint32_t i = 0; i < child_count; ++i) {
-        lv_obj_t* child = lv_obj_get_child(container_, static_cast<int32_t>(i));
-        if (!child) {
-            continue;
-        }
-        // Skip our overlay objects
-        if (child == shield_ || child == selection_overlay_) {
-            continue;
-        }
-        // Skip floating objects (they are overlays, not grid widgets)
-        if (lv_obj_is_floating(child)) {
-            continue;
-        }
-        // Skip decoration objects (merged card backgrounds have no name)
-        if (!lv_obj_get_name(child)) {
-            continue;
-        }
-
-        lv_area_t coords;
-        lv_obj_get_coords(child, &coords);
-        if (point.x >= coords.x1 && point.x <= coords.x2 && point.y >= coords.y1 &&
-            point.y <= coords.y2) {
-            hit = child;
-            // Keep searching — later children are drawn on top, so prefer last match
-        }
-    }
+    lv_obj_t* hit = widget_at(point);
 
     if (hit) {
         lv_area_t pre_coords;
@@ -566,11 +551,44 @@ void GridEditMode::handle_click(lv_event_t* /*e*/) {
             }
         }
         if (!in_edge_zone) {
-            spdlog::trace("[GridEditMode] handle_click: no widget at ({},{}) — {} children checked",
-                          point.x, point.y, child_count);
+            spdlog::trace("[GridEditMode] handle_click: no widget at ({},{})", point.x, point.y);
             select_widget(nullptr);
         }
     }
+}
+
+lv_obj_t* GridEditMode::widget_at(lv_point_t pt) const {
+    if (!container_) {
+        return nullptr;
+    }
+    lv_obj_t* hit = nullptr;
+    const uint32_t child_count = lv_obj_get_child_count(container_);
+    for (uint32_t i = 0; i < child_count; ++i) {
+        lv_obj_t* child = lv_obj_get_child(container_, static_cast<int32_t>(i));
+        // The session's own objects, floating overlays and unnamed decorations
+        // (merged card backgrounds) are no grid widgets.
+        if (!child || child == shield_ || child == selection_overlay_ ||
+            lv_obj_is_floating(child) || !lv_obj_get_name(child)) {
+            continue;
+        }
+        lv_area_t coords;
+        lv_obj_get_coords(child, &coords);
+        if (point_in_area(pt, coords)) {
+            hit = child; // later children draw on top, so the last match wins
+        }
+    }
+    return hit;
+}
+
+lv_obj_t* GridEditMode::press_target_at(lv_point_t pt) const {
+    if (selected_) {
+        lv_area_t sel_area;
+        lv_obj_get_coords(selected_, &sel_area);
+        if (press_owns_widget(pt, sel_area)) {
+            return selected_;
+        }
+    }
+    return widget_at(pt);
 }
 
 void GridEditMode::create_selection_chrome(lv_obj_t* widget) {
@@ -1397,8 +1415,20 @@ void GridEditMode::handle_long_press(lv_event_t* e) {
 
     spdlog::debug("[GridEditMode] handle_long_press: selected_={}", (void*)selected_);
 
-    // If no widget is selected, try to select the one under the finger
-    if (!selected_) {
+    // A finger moving past the threshold and still down at the hold is
+    // dragging, whatever the lift window would have said.
+    if (press_pending_) {
+        press_pending_ = false;
+        cancel_press_decision_timer();
+        grab_armed_press();
+        return;
+    }
+
+    // The hold selects the widget its press armed on, or, with none armed,
+    // whatever is under the finger.
+    if (press_target_ && press_target_ != selected_) {
+        select_widget(press_target_);
+    } else if (!selected_) {
         handle_click(e);
     }
 
@@ -1431,30 +1461,33 @@ void GridEditMode::handle_long_press(lv_event_t* e) {
         return;
     }
 
-    // A hold arms a grab, however the selection arose: a hold that found the
-    // widget already selected AND a hold that selected it mid-gesture both
-    // latch the gesture. A swipe never gets here - scroll adoption suppresses
-    // LONG_PRESSED - so a quick drag on an unselected widget still flips the
-    // page.
+    // A hold arms a grab, however the selection arose. A press that classified
+    // as a swipe is inert and never gets here.
     press_armed_ = false;
     if (selected_) {
-        gesture_can_arm_ = true;
+        press_target_ = selected_.get();
         // This hold is the grab's press: drag_start classifies against
         // press_origin_, which no arming cycle set for this gesture.
         lv_indev_t* grab_indev = lv_indev_active();
         if (grab_indev) {
             lv_indev_get_point(grab_indev, &press_origin_);
+            press_motion_.reset(press_origin_.x, press_origin_.y, lv_tick_get(),
+                                helix::kPressStillRadiusMm * press_px_per_mm());
             lv_area_t sel_area;
             lv_obj_get_coords(selected_, &sel_area);
             gesture_on_selected_ = point_in_area(press_origin_, sel_area);
         }
+        spdlog::debug("[GridEditMode] Hold on a widget {}ms after press-down, {}px from it: {}",
+                      lv_tick_elaps(press_down_tick_), gesture_max_travel_px_,
+                      hold_raises_callout() ? "callout" : "grab");
         if (hold_raises_callout()) {
             // The shield stays press-locked under the backdrop, so this finger's
             // release still reaches the grid and is no tap on the callout.
             press_armed_ = true;
+            press_held_ = true;
             open_tile_callout();
         } else {
-            handle_drag_start(e);
+            handle_drag_start(press_origin_);
         }
     }
     notify_gesture_ownership();
@@ -1491,39 +1524,31 @@ void GridEditMode::handle_pressing(lv_event_t* e) {
     lv_point_t pt;
     lv_indev_get_point(indev, &pt);
 
-    // Two-step interaction: a press on an UNselected widget only selects it.
-    // Arming a drag (or resize, via the selected widget's edge band) requires
-    // the widget to have been selected BEFORE this press landed, so a swipe
-    // that begins anywhere - widget or empty cell - still flips the page on a
-    // fully packed grid. The latch is decided once per gesture, on the first
-    // pressing cycle, from the pre-gesture selection, and a gesture that
-    // cannot arm selects on that cycle only: the widget the press landed on
-    // stays selected however the finger moves on, and a press that selects
-    // and keeps moving is a swipe.
     if (!press_armed_) {
-        if (gesture_press_seen_ && !gesture_can_arm_) {
+        // Decided once per gesture, on its first pressing cycle. One the page
+        // scroller already holds is a swipe whatever lies under the finger.
+        if (gesture_press_seen_ || lv_indev_get_scroll_obj(indev)) {
             return;
         }
-        bool owns_selected = false;
-        if (selected_) {
-            lv_area_t sel_area;
-            lv_obj_get_coords(selected_, &sel_area);
-            owns_selected = press_owns_widget(pt, sel_area);
-        }
-        if (!gesture_press_seen_) {
-            gesture_press_seen_ = true;
-            gesture_can_arm_ = owns_selected;
-            if (!gesture_can_arm_) {
-                handle_click(e); // select what is under the finger (or deselect)
-                return;
-            }
-        }
-        if (!owns_selected) {
+        gesture_press_seen_ = true;
+        lv_obj_t* target = press_target_at(pt);
+        if (!target) {
+            handle_click(e); // empty grid: deselects, or keeps a grab-band press's
             return;
         }
+        // Armed on any widget, selected or not, so the page scroller is held
+        // off from this read on: LVGL hands the gesture to the scroller after
+        // this event returns, once the travel passes its scroll limit, and
+        // only speed can say yet whether that travel is a swipe.
         press_armed_ = true;
+        press_target_ = target;
         press_origin_ = pt;
-        {
+        press_motion_.reset(pt.x, pt.y, lv_tick_get(),
+                            helix::kPressStillRadiusMm * press_px_per_mm());
+        const char* target_name = lv_obj_get_name(target);
+        spdlog::debug("[GridEditMode] Press armed on '{}' at ({},{}) on page {}",
+                      target_name ? target_name : "?", pt.x, pt.y, page_index_);
+        if (target == selected_) {
             // The grab band reaches outside the tile; only a press inside it
             // is a tap on the tile.
             lv_area_t sel_area;
@@ -1534,17 +1559,127 @@ void GridEditMode::handle_pressing(lv_event_t* e) {
         return;
     }
 
-    // Drag threshold check: start real drag when finger moves enough
-    if (press_armed_ && selected_) {
-        if (past_drag_threshold(pt)) {
-            press_armed_ = false;
-            handle_drag_start(e);
-            // After the call: its guard rejections return with nothing armed,
-            // and without this notify the swipe policy set at arming would
-            // outlive the gesture that earned it.
-            notify_gesture_ownership();
-        }
+    press_motion_.add(pt.x, pt.y, lv_tick_get());
+    if (press_pending_) {
+        resolve_pending_press(/*released=*/false);
+    } else if (past_drag_threshold(pt)) {
+        decide_armed_press();
     }
+}
+
+void GridEditMode::decide_armed_press() {
+    if (press_held_) {
+        // The hold already chose the tile: its travel grabs whatever its pace.
+        grab_armed_press();
+        return;
+    }
+    press_pending_ = true;
+    press_pending_tick_ = lv_tick_get();
+    spdlog::debug(
+        "[GridEditMode] Press past the drag threshold, waiting for its lift: samples [{}]",
+        press_motion_.samples_text());
+    if (!resolve_pending_press(/*released=*/false)) {
+        start_press_decision_timer(0);
+    }
+}
+
+PressMotionInput GridEditMode::pending_press_input(bool released) const {
+    PressMotionInput in = press_motion_.input(lv_tick_get(), press_px_per_mm(), released);
+    in.since_threshold_ms = lv_tick_elaps(press_pending_tick_);
+    return in;
+}
+
+bool GridEditMode::resolve_pending_press(bool released) {
+    const PressMotionInput motion = pending_press_input(released);
+    const double px_per_mm = motion.px_per_mm;
+    const PressMotion verdict = decide_press_motion(motion);
+    if (verdict == PressMotion::Pending) {
+        return false;
+    }
+    press_pending_ = false;
+    cancel_press_decision_timer();
+    // One line per press on a widget that moves: the rule's inputs and its
+    // verdict, the evidence its window and speed are tuned from.
+    const double moved_mm =
+        std::hypot(static_cast<double>(motion.moving_dx), static_cast<double>(motion.moving_dy)) /
+        px_per_mm;
+    spdlog::debug(
+        "[GridEditMode] Press motion {} {}: moved {},{}px in {}ms ({:.0f} mm/s), {}ms "
+        "after motion start, {:.1f} px/mm, armed {}ms after press-down, samples [{}]",
+        verdict == PressMotion::Swipe ? "SWIPE" : "GRAB", released ? "on lift" : "while down",
+        motion.moving_dx, motion.moving_dy, motion.moving_ms,
+        motion.moving_ms > 0 ? moved_mm * 1000.0 / motion.moving_ms : 0.0, motion.since_motion_ms,
+        px_per_mm, lv_tick_diff(press_motion_.origin_tick(), press_down_tick_),
+        press_motion_.samples_text());
+    if (verdict == PressMotion::Grab) {
+        grab_armed_press();
+        return true;
+    }
+    press_armed_ = false;
+    press_target_ = nullptr;
+    gesture_inert_ = true;
+    notify_gesture_ownership();
+    // The scroller never held this gesture, so LVGL throws nothing at the
+    // lift: the page turns here, one page against a mostly sideways flick.
+    const int dx = press_motion_.latest_x() - press_origin_.x;
+    const int dy = press_motion_.latest_y() - press_origin_.y;
+    if (dx != 0 && std::abs(dx) >= std::abs(dy) && turn_page_cb_) {
+        const int dir = dx < 0 ? 1 : -1;
+        spdlog::debug("[GridEditMode] Flick turns from session page {} by {}", page_index_, dir);
+        turn_page_cb_(dir);
+    }
+    return true;
+}
+
+void GridEditMode::grab_armed_press() {
+    press_armed_ = false;
+    if (press_target_ && press_target_ != selected_) {
+        select_widget(press_target_);
+    }
+    handle_drag_start({press_motion_.latest_x(), press_motion_.latest_y()});
+    // After the call: its guard rejections return with nothing armed, and
+    // without this notify the swipe hold set at arming would outlive the
+    // gesture that earned it.
+    notify_gesture_ownership();
+}
+
+void GridEditMode::start_press_decision_timer(uint32_t delay_ms) {
+    cancel_press_decision_timer();
+    if (delay_ms == 0) {
+        // Until whichever of the window's two clocks closes it first.
+        const PressMotionInput in = pending_press_input(/*released=*/false);
+        const uint32_t since = std::max(in.since_motion_ms, in.since_threshold_ms);
+        delay_ms = since < helix::kFlickLiftWindowMs ? helix::kFlickLiftWindowMs - since : 1;
+    }
+    press_decision_timer_ = lv_timer_create(press_decision_cb, delay_ms, this);
+    lv_timer_set_repeat_count(press_decision_timer_, 1);
+}
+
+void GridEditMode::cancel_press_decision_timer() {
+    if (press_decision_timer_) {
+        helix::ui::lv_timer_cancel_safe(press_decision_timer_);
+        press_decision_timer_ = nullptr;
+    }
+}
+
+void GridEditMode::press_decision_cb(lv_timer_t* timer) {
+    auto* self = static_cast<GridEditMode*>(lv_timer_get_user_data(timer));
+    if (!self) {
+        return;
+    }
+    self->press_decision_timer_ = nullptr; // one-shot: the runner retires it
+    if (self->press_pending_ && !self->resolve_pending_press(/*released=*/false)) {
+        self->start_press_decision_timer(0);
+    }
+}
+
+double GridEditMode::press_px_per_mm() const {
+    lv_display_t* disp = container_ ? lv_obj_get_display(container_) : nullptr;
+    const int32_t dpi = disp ? lv_display_get_dpi(disp) : 0;
+    if (dpi <= 0) {
+        return helix::kPressMotionFallbackPxPerMm;
+    }
+    return static_cast<double>(dpi) / helix::DisplayMetrics::active_scale() / 25.4;
 }
 
 void GridEditMode::handle_released(lv_event_t* e) {
@@ -1555,6 +1690,22 @@ void GridEditMode::handle_released(lv_event_t* e) {
         lv_point_t at;
         lv_indev_get_point(indev, &at);
         track_gesture_travel(at);
+        // A lift that reports a new point moved there; one at the last point
+        // adds no motion and must not stretch the motion's time. A driver that
+        // reports the last move with the release crosses the threshold here.
+        const bool lift_crosses =
+            press_armed_ && !press_pending_ && !press_held_ && past_drag_threshold(at);
+        if ((press_pending_ || lift_crosses) &&
+            (at.x != press_motion_.latest_x() || at.y != press_motion_.latest_y())) {
+            press_motion_.add(at.x, at.y, lv_tick_get());
+        }
+        if (lift_crosses) {
+            press_pending_ = true;
+            press_pending_tick_ = lv_tick_get();
+        }
+    }
+    if (press_pending_) {
+        resolve_pending_press(/*released=*/true);
     }
     // Taken before the end handlers, which clear the gesture state.
     CalloutReleaseFacts facts;
@@ -1734,6 +1885,7 @@ void GridEditMode::begin_press() {
     }
     clear_gesture_state();
     ++gesture_serial_;
+    press_down_tick_ = lv_tick_get();
     if (lv_indev_t* indev = lv_indev_active()) {
         lv_indev_get_point(indev, &gesture_start_);
         gesture_start_known_ = true;
@@ -1750,21 +1902,12 @@ void GridEditMode::begin_press() {
     }
 }
 
-void GridEditMode::handle_drag_start(lv_event_t* /*e*/) {
+void GridEditMode::handle_drag_start(lv_point_t point) {
     spdlog::trace("[GridEditMode] handle_drag_start: dragging_={} resizing_={} selected_={}",
                   dragging_, resizing_, (void*)selected_);
     if (dragging_ || resizing_ || !selected_) {
         return;
     }
-
-    // Verify the gesture started on the selected widget.
-    lv_indev_t* indev = lv_indev_active();
-    if (!indev) {
-        spdlog::trace("[GridEditMode] handle_drag_start: no active indev");
-        return;
-    }
-    lv_point_t point;
-    lv_indev_get_point(indev, &point);
 
     lv_area_t sel_area;
     lv_obj_get_coords(selected_, &sel_area);
@@ -1826,14 +1969,15 @@ void GridEditMode::handle_drag_start(lv_event_t* /*e*/) {
         return;
     }
 
-    // Record drag offset: distance from pointer to widget top-left
-    drag_offset_.x = point.x - sel_area.x1;
-    drag_offset_.y = point.y - sel_area.y1;
+    // The press point's offset in the widget: the drag keeps it under the
+    // finger, so the travel the press made before the grab is caught up here.
+    drag_offset_.x = press_origin_.x - sel_area.x1;
+    drag_offset_.y = press_origin_.y - sel_area.y1;
 
     // The widget, and the selection outline that moves with it, leave the page
-    // for the top layer at the screen position they were laid out at.
+    // for the top layer and land under the finger.
     lift_dragged_widget();
-    drag_widget_pos_ = {sel_area.x1, sel_area.y1};
+    drag_widget_pos_ = {point.x - drag_offset_.x, point.y - drag_offset_.y};
     place_dragged_widget(drag_widget_pos_);
 
     dragging_ = true;
@@ -2663,8 +2807,11 @@ void GridEditMode::clear_gesture_state() {
     dragging_ = false;
     resizing_ = false;
     resize_edge_ = ResizeEdge::None;
+    press_target_ = nullptr;
+    press_held_ = false;
+    press_pending_ = false;
+    cancel_press_decision_timer();
     gesture_press_seen_ = false;
-    gesture_can_arm_ = false;
     gesture_inert_ = false;
     gesture_entered_ = false;
     gesture_on_selected_ = false;
@@ -2693,6 +2840,7 @@ void GridEditMode::forget_container_children() {
         helix::ui::safe_delete_deferred(selected_);
     }
     selected_ = nullptr;
+    press_target_ = nullptr;
     selection_overlay_ = nullptr;
     shield_ = nullptr;
     lattice_spec_ = nullptr;
@@ -2904,18 +3052,7 @@ void GridEditMode::handle_press_cancelled(lv_event_t* e) {
     // place of RELEASED (lib/lvgl/src/indev/lv_indev.c#indev_proc_release).
     if (active_ && gesture_entered_ && lv_event_get_code(e) == LV_EVENT_PRESS_LOST) {
         // The hold that entered edit mode ended its press, so its release
-        // arrives as this and no PRESSING reports the finger moving. The
-        // callout it raised closes here if the finger left the tile's hold.
-        if (lv_indev_t* indev = lv_indev_active()) {
-            lv_point_t at;
-            lv_indev_get_point(indev, &at);
-            track_gesture_travel(at);
-        }
-        if (gesture_max_travel_px_ > kDragThresholdPx) {
-            close_tile_callout();
-        } else {
-            restart_callout_lockout();
-        }
+        // arrives as this. It selected nothing and raised nothing.
         clear_gesture_state();
         return;
     }
