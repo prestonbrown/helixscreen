@@ -436,33 +436,26 @@ ThumbnailProcessor::do_process(const std::vector<uint8_t>& png_data, const std::
     spdlog::trace("[ThumbnailProcessor] Decoded {}x{} ({} channels)", src_width, src_height,
                   src_channels);
 
-    // Step 2: Calculate output dimensions (preserve aspect ratio, cover target)
-    // Scale to fit within the target area while maintaining aspect ratio.
-    // Using min() ensures the image never exceeds the target dimensions.
-
-    float scale_x = static_cast<float>(target.width) / src_width;
-    float scale_y = static_cast<float>(target.height) / src_height;
-    float scale = std::min(scale_x, scale_y);
-
-    int out_width = static_cast<int>(src_width * scale);
-    int out_height = static_cast<int>(src_height * scale);
-
-    // Ensure minimum dimensions
-    out_width = std::max(out_width, 1);
-    out_height = std::max(out_height, 1);
+    // Step 2: The source window and the output size: the whole image fitted
+    // inside the target, or the target's shape cut from its middle to fill it.
+    const ThumbnailScalePlan plan = plan_thumbnail_scale(src_width, src_height, target);
 
     // Clamp output dimensions to prevent integer overflow in buffer allocation
-    out_width = std::min(out_width, kMaxOutputDimension);
-    out_height = std::min(out_height, kMaxOutputDimension);
+    const int out_width = std::min(plan.out_w, kMaxOutputDimension);
+    const int out_height = std::min(plan.out_h, kMaxOutputDimension);
 
-    spdlog::trace("[ThumbnailProcessor] Scaling {}x{} -> {}x{} (scale: {:.2f})", src_width,
-                  src_height, out_width, out_height, scale);
+    spdlog::trace("[ThumbnailProcessor] Scaling {}x{} (window {}x{} at {},{}) -> {}x{}", src_width,
+                  src_height, plan.crop_w, plan.crop_h, plan.crop_x, plan.crop_y, out_width,
+                  out_height);
 
-    // Step 3: Resize with stb_image_resize (high-quality Mitchell filter)
-    std::vector<unsigned char> resized_pixels(out_width * out_height * 4);
+    // Step 3: Resize with stb_image_resize (high-quality Mitchell filter). The
+    // window is read in place: its first pixel, at the full image's row stride.
+    std::vector<unsigned char> resized_pixels(static_cast<size_t>(out_width) * out_height * 4);
+    const unsigned char* window =
+        src_pixels + (static_cast<size_t>(plan.crop_y) * src_width + plan.crop_x) * 4;
 
     int resize_result =
-        stbir_resize_uint8(src_pixels, src_width, src_height, 0,            // input
+        stbir_resize_uint8(window, plan.crop_w, plan.crop_h, src_width * 4, // input
                            resized_pixels.data(), out_width, out_height, 0, // output
                            4                                                // RGBA channels
         );

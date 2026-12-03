@@ -73,8 +73,9 @@ enum class ThumbnailSource : uint8_t {
 /// different file.
 [[nodiscard]] std::string thumbnail_hash(const std::string& cache_id);
 
-/// "{hash}.png" with no target, "{hash}_{w}x{h}_ARGB8888.bin" with one. The
-/// .bin extension is what LVGL's bin decoder accepts.
+/// "{hash}.png" with no target, "{hash}_{w}x{h}_ARGB8888.bin" with one
+/// ("{hash}_{w}x{h}_cover_ARGB8888.bin" for a cover fit). The .bin extension
+/// is what LVGL's bin decoder accepts.
 [[nodiscard]] std::string thumbnail_file_name(const std::string& hash,
                                               const ThumbnailTarget* target);
 
