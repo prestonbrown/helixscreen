@@ -179,7 +179,7 @@ void StreamLoopbackServer::reap_locked() {
 
 void StreamLoopbackServer::accept_loop() {
     while (wait_fd(listen_fd_, POLLIN, -1)) {
-        const int fd = ::accept4(listen_fd_, nullptr, nullptr, SOCK_CLOEXEC);
+        const int fd = helix::accept_cloexec(listen_fd_);
         if (fd < 0) {
             if (errno == EMFILE || errno == ENFILE || errno == ENOBUFS || errno == ENOMEM) {
                 // The pending connection stays queued and the listener stays
