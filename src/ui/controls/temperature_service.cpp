@@ -66,14 +66,6 @@ static const char* heater_label(HeaterType type) {
 
 TemperatureService::TemperatureService(PrinterState& printer_state, IMoonrakerAPI* api)
     : printer_state_(printer_state), api_(api) {
-    // Preset temperatures are derived per user preset slot, not per hardcoded
-    // material. TemperatureController owns the derivation (nozzle/bed from the
-    // filament database, chamber from its documented enclosure ladder) so the
-    // service and the controller can never drift apart.
-    const HeaterPresets nozzle_presets = compute_heater_presets(HeaterType::Nozzle);
-    const HeaterPresets bed_presets = compute_heater_presets(HeaterType::Bed);
-    const HeaterPresets chamber_presets = compute_heater_presets(HeaterType::Chamber);
-
     // ── Nozzle config ───────────────────────────────────────────────────
     auto& nozzle = heaters_[idx(HeaterType::Nozzle)];
     nozzle.config = {.type = HeaterType::Nozzle,
@@ -81,7 +73,6 @@ TemperatureService::TemperatureService(PrinterState& printer_state, IMoonrakerAP
                      .color = helix::temp_graph_series_color(0), // nozzle
                      .temp_range_max = 320.0f,
                      .y_axis_increment = 80,
-                     .presets = nozzle_presets,
                      .keypad_range = {0.0f, 350.0f}};
     nozzle.cooling_threshold_deci = 400; // 40°C
     nozzle.klipper_name = "extruder";    // Updated dynamically for multi-extruder
@@ -95,7 +86,6 @@ TemperatureService::TemperatureService(PrinterState& printer_state, IMoonrakerAP
                   .color = helix::temp_graph_series_color(1), // bed
                   .temp_range_max = 140.0f,
                   .y_axis_increment = 35,
-                  .presets = bed_presets,
                   .keypad_range = {0.0f, 150.0f}};
     bed.cooling_threshold_deci = 350; // 35°C
     bed.klipper_name = "heater_bed";
@@ -109,7 +99,6 @@ TemperatureService::TemperatureService(PrinterState& printer_state, IMoonrakerAP
                       .color = helix::temp_graph_series_color(2), // chamber
                       .temp_range_max = 80.0f,
                       .y_axis_increment = 20,
-                      .presets = chamber_presets,
                       .keypad_range = {0.0f, 80.0f}};
     chamber.cooling_threshold_deci = 300;            // 30°C
     chamber.klipper_name = "heater_generic chamber"; // Updated from discovery

@@ -7,12 +7,12 @@
 #include "core/observer_factory.h"
 #include "core/temperature_units.h"
 #include "core/text_io.h"
-#include "filament_database.h"
 #include "i_moonraker_api.h"
 #include "json_utils.h"
 #include "klipper_extruder_naming.h"
 #include "lvgl.h"
 #include "moonraker_validation.h"
+#include "preset_materials.h"
 #include "printer_state.h"
 #include "spdlog/spdlog.h"
 #include "spool_latch_gate.h"
@@ -37,8 +37,6 @@ TemperatureController::TemperatureController(PrinterState& state, IMoonrakerAPI*
     model_[idx(HeaterType::Nozzle)].keypad_max_default = 350.0f;
     model_[idx(HeaterType::Bed)].keypad_max_default = 150.0f;
     model_[idx(HeaterType::Chamber)].keypad_max_default = 80.0f;
-
-    refresh_presets();
 }
 
 /**
@@ -70,32 +68,21 @@ HeaterPresets compute_heater_presets(HeaterType type) {
             continue;
         }
 
-        // Nozzle and bed presets ARE material-derived: each slot's temperature
-        // comes from the filament database entry for whatever material the user
-        // assigned to that slot, so reassigning a slot moves its temps with it.
-        // find_material() already folds in the user's MaterialSettingsManager
-        // override, so a customized material carries its custom temps here.
-        const std::string material = presets::name(i);
-        auto info = filament::find_material(material);
-        if (!info) {
+        // Nozzle and bed presets are what the slot prints at, the one answer
+        // presets::slot_temps() gives every preset surface: the branded product
+        // attached to the slot, otherwise the slot's material with the user's
+        // override folded in.
+        const auto temps = presets::slot_temps(i);
+        if (!temps) {
             spdlog::warn("[TempController] Preset slot {} material '{}' not in filament database; "
                          "{} preset defaults to 0",
-                         i, material, type == HeaterType::Nozzle ? "nozzle" : "bed");
+                         i, presets::name(i), type == HeaterType::Nozzle ? "nozzle" : "bed");
             out.material[i] = 0;
             continue;
         }
-        out.material[i] =
-            (type == HeaterType::Nozzle) ? info->nozzle_recommended() : info->bed_temp;
+        out.material[i] = (type == HeaterType::Nozzle) ? temps->nozzle : temps->bed;
     }
     return out;
-}
-
-void TemperatureController::refresh_presets() {
-    for (int t = 0; t < kHeaterTypeCount; ++t) {
-        model_[t].presets = compute_heater_presets(static_cast<HeaterType>(t));
-    }
-    spdlog::debug("[TempController] Presets refreshed for slots [{}, {}, {}, {}]", presets::name(0),
-                  presets::name(1), presets::name(2), presets::name(3));
 }
 
 std::string TemperatureController::resolved_name(HeaterType type) const {
@@ -188,10 +175,6 @@ void TemperatureController::ensure_limits(HeaterType type) {
                       [this, type, max_deg]() { set_configured_max(type, max_deg); });
         },
         [](const MoonrakerError&) {});
-}
-
-const HeaterPresets& TemperatureController::presets(HeaterType type) const {
-    return model_[idx(type)].presets;
 }
 
 bool TemperatureController::preset_visible(HeaterType type, int value_c) const {

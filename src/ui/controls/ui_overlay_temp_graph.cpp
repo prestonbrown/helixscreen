@@ -868,7 +868,6 @@ void TempGraphOverlay::configure_control_strip() {
 
     if (!temp_control_panel_)
         return;
-    auto& heater = temp_control_panel_->heater(heater_type);
 
     // Configure preset values for the callback. Index 0 is "Off"; index i>=1 is
     // user preset slot i-1 (helix::presets).
@@ -878,10 +877,11 @@ void TempGraphOverlay::configure_control_strip() {
     // constraint, not an oversight — see the constant's definition. Loop over
     // kTempGraphVisiblePresets, never kPresetCount, or this overruns the
     // buttons that actually exist in temp_graph_overlay.xml.
+    const helix::HeaterPresets presets = helix::compute_heater_presets(heater_type);
     int preset_values[kMaxPresets] = {};
-    preset_values[0] = heater.config.presets.off;
+    preset_values[0] = presets.off;
     for (int i = 0; i < kTempGraphVisiblePresets; ++i) {
-        preset_values[i + 1] = heater.config.presets.material[static_cast<size_t>(i)];
+        preset_values[i + 1] = presets.material[static_cast<size_t>(i)];
     }
 
     // Store preset values indexed by name suffix for lookup in callback
