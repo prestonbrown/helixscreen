@@ -600,6 +600,14 @@ class ModalStack {
     // Returns true if found and marked, false if not found or already exiting
     bool mark_exiting(lv_obj_t* backdrop);
 
+    /// Takes the input group's focus out of @p backdrop's dialog before the dialog leaves
+    /// the group, so LVGL never moves it on itself: that move focuses the previous group
+    /// member (on a settings overlay, its last row), and its scroll-on-focus scrolls the
+    /// screen behind the dialog. The focus goes back, unscrolled, to what held it when the
+    /// dialog opened, if that is still shown and enabled; otherwise nothing holds it until the
+    /// next key or tap. A dialog opened from this one inherits where its focus goes back to.
+    void return_focus(lv_obj_t* backdrop);
+
     // Check if a modal is currently in exit animation
     bool is_exiting(lv_obj_t* backdrop) const;
 
@@ -628,6 +636,9 @@ class ModalStack {
         /// Who asked for this modal; empty for the app's own. A plugin dialog
         /// carries its plugin id.
         std::string tag;
+        /// What held the input group's focus outside the dialog when it opened: closing
+        /// the dialog gives the focus back to it (return_focus).
+        helix::ui::WeakWidget focus_before;
     };
 
     std::vector<ModalEntry> stack_;

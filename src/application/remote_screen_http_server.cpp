@@ -214,9 +214,11 @@ int start_download(std::vector<std::shared_ptr<Download>>& downloads,
                                                                   : reply.content_type);
     writer.WriteHeader("Cache-Control", "no-store");
     writer.WriteHeader("X-Content-Type-Options", "nosniff");
-    if (!reply.filename.empty()) {
+    if (is_safe_attachment_name(reply.filename)) {
         writer.WriteHeader("Content-Disposition",
                            "attachment; filename=\"" + reply.filename + "\"");
+    } else if (!reply.filename.empty()) {
+        writer.WriteHeader("Content-Disposition", "attachment");
     }
     // One response per connection: the writer outlives this handler, and a second
     // request on the same connection would reuse it.
@@ -307,6 +309,8 @@ bool setup_route_changes_state(SetupRoute route) {
     case SetupRoute::GetPluginLog:
     case SetupRoute::GetSounds:
     case SetupRoute::DownloadSound:
+    case SetupRoute::GetIcons:
+    case SetupRoute::DownloadIcon:
     case SetupRoute::GetHistory:
     case SetupRoute::GetMaterials:
     case SetupRoute::GetThemes:
@@ -326,6 +330,9 @@ bool setup_route_changes_state(SetupRoute route) {
     case SetupRoute::SetPluginSetting:
     case SetupRoute::UploadSound:
     case SetupRoute::DeleteSound:
+    case SetupRoute::UploadIcon:
+    case SetupRoute::DeleteIcon:
+    case SetupRoute::RevertIcons:
     case SetupRoute::ApplyMaterials:
     case SetupRoute::RevertMaterials:
     case SetupRoute::SaveTheme:
@@ -630,6 +637,10 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
         {HTTP_GET, "/setup/api/sounds", SetupRoute::GetSounds},
         {HTTP_GET, "/setup/api/sounds/file", SetupRoute::DownloadSound},
         {HTTP_POST, "/setup/api/sounds/delete", SetupRoute::DeleteSound},
+        {HTTP_GET, "/setup/api/icons", SetupRoute::GetIcons},
+        {HTTP_GET, "/setup/api/icons/file", SetupRoute::DownloadIcon},
+        {HTTP_POST, "/setup/api/icons/delete", SetupRoute::DeleteIcon},
+        {HTTP_POST, "/setup/api/icons/revert", SetupRoute::RevertIcons},
         {HTTP_GET, "/setup/api/history", SetupRoute::GetHistory},
     };
     for (const ApiRoute& r : kApiRoutes) {
@@ -651,90 +662,101 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
     }
 
     // The body goes straight to the app's SetupUpload as it arrives; libhv keeps none of
-    // it (a state handler takes every HP_BODY piece instead of req->body).
-    impl->router.Handle(
-        "POST", kSoundUploadPath,
-        http_state_handler([this, raw = impl.get()](const HttpContextPtr& ctx,
-                                                    http_parser_state state, const char* data,
-                                                    size_t size) {
-            auto& uploads = raw->uploads;
-            const auto it = uploads.find(ctx.get());
-            switch (state) {
-            case HP_HEADERS_COMPLETE: {
-                SetupReply reply =
-                    begin_upload(ctx->request.get(), SetupRoute::UploadSound, !uploads.empty());
-                if (!reply.upload) {
-                    answer_and_close(ctx, reply.status == 200 ? 500 : reply.status, reply.body);
+    // it (a state handler takes every HP_BODY piece instead of req->body). Every upload
+    // route shares the one upload slot.
+    struct UploadRoute {
+        const char* path;
+        SetupRoute route;
+    };
+    static constexpr UploadRoute kUploadRoutes[] = {
+        {kSoundUploadPath, SetupRoute::UploadSound},
+        {kIconUploadPath, SetupRoute::UploadIcon},
+    };
+    for (const UploadRoute& upload_route : kUploadRoutes) {
+        impl->router.Handle(
+            "POST", upload_route.path,
+            http_state_handler([this, raw = impl.get(), route = upload_route.route](
+                                   const HttpContextPtr& ctx, http_parser_state state,
+                                   const char* data, size_t size) {
+                auto& uploads = raw->uploads;
+                const auto it = uploads.find(ctx.get());
+                switch (state) {
+                case HP_HEADERS_COMPLETE: {
+                    SetupReply reply = begin_upload(ctx->request.get(), route, !uploads.empty());
+                    if (!reply.upload) {
+                        answer_and_close(ctx, reply.status == 200 ? 500 : reply.status, reply.body);
+                        return 0;
+                    }
+                    const auto declared = text_io::parse_int<unsigned long long>(
+                        ctx->request->GetHeader("Content-Length"));
+                    const uint64_t id = raw->next_upload_id++;
+                    uploads[ctx.get()] = {std::move(reply.upload),
+                                          static_cast<size_t>(declared.value_or(0)),
+                                          0,
+                                          false,
+                                          ctx->request->GetHeader(kPairHeaderName),
+                                          id};
+                    if (hv::EventLoop* loop = currentThreadEventLoop) {
+                        const hv::HttpContext* key = ctx.get();
+                        std::weak_ptr<hv::HttpResponseWriter> writer = ctx->writer;
+                        loop->setTimeout(
+                            cfg_.upload_deadline_ms, [raw, key, id, writer](hv::TimerID) {
+                                auto found = raw->uploads.find(key);
+                                if (found == raw->uploads.end() || found->second.id != id) {
+                                    return;
+                                }
+                                spdlog::info("[RemoteScreen] Web Setup upload timed out");
+                                raw->uploads.erase(found); // removes the partial file
+                                if (auto w = writer.lock()) {
+                                    w->close(true);
+                                }
+                            });
+                    }
                     return 0;
                 }
-                const auto declared = text_io::parse_int<unsigned long long>(
-                    ctx->request->GetHeader("Content-Length"));
-                const uint64_t id = raw->next_upload_id++;
-                uploads[ctx.get()] = {std::move(reply.upload),
-                                      static_cast<size_t>(declared.value_or(0)),
-                                      0,
-                                      false,
-                                      ctx->request->GetHeader(kPairHeaderName),
-                                      id};
-                if (hv::EventLoop* loop = currentThreadEventLoop) {
-                    const hv::HttpContext* key = ctx.get();
-                    std::weak_ptr<hv::HttpResponseWriter> writer = ctx->writer;
-                    loop->setTimeout(cfg_.upload_deadline_ms, [raw, key, id, writer](hv::TimerID) {
-                        auto found = raw->uploads.find(key);
-                        if (found == raw->uploads.end() || found->second.id != id) {
-                            return;
-                        }
-                        spdlog::info("[RemoteScreen] Web Setup upload timed out");
-                        raw->uploads.erase(found); // removes the partial file
-                        if (auto w = writer.lock()) {
-                            w->close(true);
-                        }
-                    });
-                }
-                return 0;
-            }
-            case HP_BODY:
-                if (it == uploads.end() || it->second.failed) {
+                case HP_BODY:
+                    if (it == uploads.end() || it->second.failed) {
+                        return 0;
+                    }
+                    it->second.received += size;
+                    if (it->second.received > it->second.declared ||
+                        !hooks_.pairing->holds(it->second.token) ||
+                        !it->second.sink->write(data, size)) {
+                        it->second.failed = true;
+                        uploads.erase(it); // removes what was written
+                        answer_and_close(ctx, HTTP_STATUS_INTERNAL_SERVER_ERROR, {});
+                    }
                     return 0;
-                }
-                it->second.received += size;
-                if (it->second.received > it->second.declared ||
-                    !hooks_.pairing->holds(it->second.token) ||
-                    !it->second.sink->write(data, size)) {
-                    it->second.failed = true;
-                    uploads.erase(it); // removes what was written
-                    answer_and_close(ctx, HTTP_STATUS_INTERNAL_SERVER_ERROR, {});
-                }
-                return 0;
-            case HP_MESSAGE_COMPLETE: {
-                if (it == uploads.end()) {
-                    return static_cast<int>(HTTP_STATUS_UNFINISHED);
-                }
-                std::shared_ptr<SetupUpload> sink = std::move(it->second.sink);
-                const bool whole = it->second.received == it->second.declared;
-                uploads.erase(it);
-                SetupReply reply = whole ? sink->finish() : SetupReply{400, {}};
-                sink.reset();
-                auto* resp = ctx->response.get();
-                resp->headers["Cache-Control"] = "no-store";
-                if (!reply.body.empty()) {
-                    resp->content_type = APPLICATION_JSON;
-                    resp->body = reply.body;
-                }
-                return reply.status;
-            }
-            case HP_ERROR:
-                // The client went away mid-body: the sink's destructor removes the
-                // partial file.
-                if (it != uploads.end()) {
-                    spdlog::info("[RemoteScreen] Web Setup upload ended before its body did");
+                case HP_MESSAGE_COMPLETE: {
+                    if (it == uploads.end()) {
+                        return static_cast<int>(HTTP_STATUS_UNFINISHED);
+                    }
+                    std::shared_ptr<SetupUpload> sink = std::move(it->second.sink);
+                    const bool whole = it->second.received == it->second.declared;
                     uploads.erase(it);
+                    SetupReply reply = whole ? sink->finish() : SetupReply{400, {}};
+                    sink.reset();
+                    auto* resp = ctx->response.get();
+                    resp->headers["Cache-Control"] = "no-store";
+                    if (!reply.body.empty()) {
+                        resp->content_type = APPLICATION_JSON;
+                        resp->body = reply.body;
+                    }
+                    return reply.status;
                 }
-                return 0;
-            default:
-                return 0;
-            }
-        }));
+                case HP_ERROR:
+                    // The client went away mid-body: the sink's destructor removes the
+                    // partial file.
+                    if (it != uploads.end()) {
+                        spdlog::info("[RemoteScreen] Web Setup upload ended before its body did");
+                        uploads.erase(it);
+                    }
+                    return 0;
+                default:
+                    return 0;
+                }
+            }));
+    }
 
     impl->server.registerHttpService(&impl->router);
     impl->server.setListenFD(fd);

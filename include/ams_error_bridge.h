@@ -41,6 +41,8 @@ class AmsErrorBridge {
     /// print is no longer paused. A dialog the user closed stays closed. Runs
     /// on every backend data sync and print-state change.
     void refresh_shown_lane_actions();
+    /// Whether the fault on screen still stands as shown: same source, code and text.
+    [[nodiscard]] bool shown_fault_still_stands() const;
 
     /// Runs one queue tick after the ERROR edge. Toasts only if the fault is
     /// still current and no dialog anywhere ended up describing it.
@@ -65,6 +67,10 @@ class AmsErrorBridge {
     AsyncLifetimeGuard lifetime_;
     int prev_action_ = -1;   ///< sentinel; no AmsAction maps to -1, so the first tick never edges
     bool presented_ = false; ///< true if we showed the modal for the current ERROR episode
+    /// The action left ERROR while the fault it showed still stood (a lane move
+    /// passes through Moving and back to Idle, and the firmware keeps the fault),
+    /// so the dialog stayed up. It goes once that fault stops standing.
+    bool held_past_edge_ = false;
     /// AmsState::fault_cause() when this bridge last presented the fault.
     std::string presented_cause_;
     /// AmsState::fault_cause(), else the backend operation_detail, captured at

@@ -57,6 +57,8 @@ constexpr std::array<StepRow, kStepCount> kSteps{{
      kPrereqBedClear | kPrereqBuildPlate | kPrereqFilamentLoaded},
     {StepKind::VibrationCheck, "vibration_check", TR_NOOP("Vertical artifact check"),
      Tier::OnRequest, 10, false, true, true, false, kPrereqBedClear | kPrereqAccelerometer},
+    {StepKind::TipForming, "tip_forming", TR_NOOP("Tip forming"), Tier::OnRequest, 10,
+     true, false, true, true, kPrereqNone},
 }};
 // clang-format on
 
@@ -89,6 +91,8 @@ bool applies(StepKind kind, const CatalogInputs& in) {
         return in.has_stepper_resonance_cal;
     case StepKind::VibrationCheck:
         return in.supports_ripple_check;
+    case StepKind::TipForming:
+        return in.has_tip_forming_tuning;
     }
     return false;
 }

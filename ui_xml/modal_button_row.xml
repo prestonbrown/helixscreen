@@ -43,6 +43,8 @@
     <!-- Passing "true" installs the toolhead guard on the primary, for rows
          whose primary runs a filament op. -->
     <prop name="primary_moves_machine" type="string" default="false"/>
+    <!-- The same guard for a secondary that runs a filament op. -->
+    <prop name="secondary_moves_machine" type="string" default="false"/>
     <!-- A subject that carries 1 to enable the primary button; 0 disables it.
          For dialogs whose confirm waits on an acknowledgement. -->
     <prop name="primary_enable_subject" type="string" default=""/>
@@ -111,7 +113,7 @@
                  height="100%" style_min_width="content" style_pad_hor="#space_sm" style_pad_ver="0"
                  hidden="$hide_secondary" variant="$secondary_variant" flex_grow="1" style_radius="0"
                  style_border_width="0" focusable="false" bind_text="$secondary_subject" icon="$secondary_icon"
-                 text="$secondary_text" translation_tag="$secondary_tag">
+                 moves_machine="$secondary_moves_machine" text="$secondary_text" translation_tag="$secondary_tag">
         <bind_flag_if_eq subject="$secondary_show_subject" flag="hidden" ref_value="0"/>
         <bind_state_if_eq subject="$secondary_disable_subject" state="disabled" ref_value="1"/>
         <event_cb trigger="clicked" callback="$secondary_callback" user_data="$secondary_user_data"/>

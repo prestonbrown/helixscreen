@@ -526,6 +526,7 @@ void MoonrakerClientMock::Impl::init_afc_rig(int lanes) {
     const char* ams_state = std::getenv("HELIX_MOCK_AMS_STATE");
     afc_hub_strand_ = ams_state && std::string_view(ams_state) == "hubstrand";
     afc_head_strand_ = ams_state && std::string_view(ams_state) == "headstrand";
+    afc_hub_jam_ = ams_state && std::string_view(ams_state) == "hubjam";
     if (afc_hub_strand_ || afc_head_strand_) {
         afc_loaded_ = -1;
     }
@@ -573,11 +574,57 @@ std::string tool_start_pin(bool one_unit, size_t index) {
 }
 } // namespace
 
+namespace {
+/// [AFC_form_tip] as AFC's shipped AFC.cfg sets it.
+constexpr const char* kMockAfcConfig = R"([AFC]
+tool_cut: False
+form_tip: False
+form_tip_cmd: AFC
+
+[AFC_form_tip]
+ramming_volume: 0
+toolchange_temp: 0
+unloading_speed_start: 40
+unloading_speed: 15
+cooling_tube_position: 35
+cooling_tube_length: 10
+initial_cooling_speed: 10
+final_cooling_speed: 50
+cooling_moves: 4
+use_skinnydip: False
+)";
+} // namespace
+
+std::map<std::string, std::string> MoonrakerClientMock::Impl::afc_rig_config_files() {
+    const std::string mode = effective_mock_ams_env();
+    if (unit_shape_for(mode) == nullptr && rig_for(mode) == nullptr) {
+        return {};
+    }
+    return {{"AFC/AFC.cfg", kMockAfcConfig}};
+}
+
 nlohmann::json MoonrakerClientMock::Impl::afc_rig_config_sections() const {
     nlohmann::json sections = nlohmann::json::object();
     if (!is_mock_afc_rig()) {
         return sections;
     }
+    // Keyed lowercased as Klipper keys configfile.settings, with the defaults it read.
+    sections["afc"] = {{"form_tip", false}, {"tool_cut", false}, {"form_tip_cmd", "AFC"}};
+    sections["afc_form_tip"] = {{"ramming_volume", 0.0},
+                                {"toolchange_temp", 0.0},
+                                {"unloading_speed_start", 40.0},
+                                {"unloading_speed", 15.0},
+                                {"cooling_tube_position", 35.0},
+                                {"cooling_tube_length", 10.0},
+                                {"initial_cooling_speed", 10.0},
+                                {"final_cooling_speed", 50.0},
+                                {"cooling_moves", 4},
+                                {"use_skinnydip", false},
+                                {"skinnydip_distance", 30.0},
+                                {"dip_insertion_speed", 30.0},
+                                {"dip_extraction_speed", 70.0},
+                                {"melt_zone_pause", 0.0},
+                                {"cooling_zone_pause", 0.0}};
     std::lock_guard<std::mutex> lock(afc_mutex_);
     std::vector<std::string> extruders;
     std::vector<std::string> tools_unit;
@@ -1159,6 +1206,28 @@ nlohmann::json MoonrakerClientMock::Impl::afc_status_json() const {
     return nlohmann::json::object();
 }
 
+void MoonrakerClientMock::Impl::afc_hub_jam_change(int lane) {
+    int unloaded = -1;
+    {
+        std::lock_guard<std::mutex> lock(afc_mutex_);
+        unloaded = afc_loaded_;
+    }
+    afc_move(-1, "Unloading");
+    play_console_steps({}, 1700, [this, lane, unloaded] {
+        std::string name;
+        {
+            std::lock_guard<std::mutex> lock(afc_mutex_);
+            afc_hub_jam_ = false;
+            afc_hub_strand_ = true;
+            afc_hub_strand_lane_ = unloaded;
+            afc_state_ = "Idle";
+            name = afc_lanes_[static_cast<size_t>(lane)].lane;
+        }
+        dispatch_status_update(afc_rig_status_json());
+        dispatch_gcode_response("!! " + name + " Hub not clear when trying to load.");
+    });
+}
+
 void MoonrakerClientMock::Impl::afc_move(int lane, const char* state) {
     // AFC reports the operation, then the lane at rest in the toolhead.
     {
@@ -1258,6 +1327,10 @@ MoonrakerClientMock::Impl::gcode_afc_rig(const std::string& gcode) {
             return reject(afc_lanes_[static_cast<size_t>(lane)].lane +
                           " Hub not clear when trying to load.");
         }
+        if (afc_hub_jam_ && afc_loaded_ >= 0 && afc_loaded_ != lane) {
+            afc_hub_jam_change(lane);
+            return 0;
+        }
         afc_move(lane, "Loading");
         return 0;
     }
@@ -1277,7 +1350,46 @@ MoonrakerClientMock::Impl::gcode_afc_rig(const std::string& gcode) {
         if (lane < 0) {
             return reject("AFC: " + cmd + " is mapped to no lane");
         }
+        if (afc_hub_strand_) {
+            return reject(afc_lanes_[static_cast<size_t>(lane)].lane +
+                          " Hub not clear when trying to load.");
+        }
+        if (afc_hub_jam_ && afc_loaded_ >= 0 && afc_loaded_ != lane) {
+            afc_hub_jam_change(lane);
+            return 0;
+        }
         afc_move(lane, "Loading");
+        return 0;
+    }
+    if (cmd == "LANE_MOVE") {
+        // A feed pushes the lane's strand into the hub. A retract pulls a strand out
+        // only when it is the moved lane's own: one no lane owns, or another lane's,
+        // stays where it is.
+        const int lane = lane_param();
+        const auto distance = text_io::parse_leading<float>(param(gcode, "DISTANCE"));
+        if (lane < 0 || !distance || *distance == 0.0f) {
+            return reject("AFC: " + gcode + " needs LANE and a nonzero DISTANCE");
+        }
+        {
+            std::lock_guard<std::mutex> lock(afc_mutex_);
+            if (*distance > 0.0f) {
+                afc_hub_strand_ = true;
+                afc_hub_strand_lane_ = lane;
+            } else if (lane == afc_hub_strand_lane_) {
+                afc_hub_strand_ = false;
+                afc_hub_strand_lane_ = -1;
+            }
+            // cmd_LANE_MOVE reports Moving for the move and Idle after it.
+            afc_state_ = "Moving";
+        }
+        dispatch_status_update(afc_rig_status_json());
+        play_console_steps({}, 600, [this] {
+            {
+                std::lock_guard<std::mutex> lock(afc_mutex_);
+                afc_state_ = "Idle";
+            }
+            dispatch_status_update(afc_rig_status_json());
+        });
         return 0;
     }
     if (cmd == "TOOL_UNLOAD") {
@@ -1398,6 +1510,11 @@ MoonrakerClientMock::Impl::gcode_afc_rig(const std::string& gcode) {
             return reject("AFC: " + gcode + (stage ? " names no lane" : " names no ACE lane"));
         }
         afc_lane_replay(stage ? "stage" : "rollback", lane);
+        return 0;
+    }
+    // Tip forming's runtime values and switch: AFC keeps them in memory only.
+    if (cmd == "SET_TIP_FORMING" || cmd == "AFC_TOGGLE_MACRO") {
+        spdlog::info("[MoonrakerClientMock] AFC: {}", gcode);
         return 0;
     }
     if (cmd == "LANE_UNLOAD") {

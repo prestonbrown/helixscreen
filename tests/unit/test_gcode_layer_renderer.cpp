@@ -19,6 +19,7 @@
 #include <fstream>
 #include <glm/glm.hpp>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <sstream>
 #include <string>
@@ -885,6 +886,35 @@ TEST_CASE("pick_object_at honors the support visibility toggle",
     }
 }
 
+// The solid cache and the ghost each draw through the support rule, so a
+// hidden support object must leave no pixel in either, while the part beside it
+// still draws.
+TEST_CASE_METHOD(LVGLTestFixture, "hidden supports stay out of the solid cache and the ghost",
+                 "[layer_renderer][support]") {
+    GCodeLayerRenderer renderer;
+    auto gcode = make_support_object_gcode();
+    configure(renderer, gcode, 0);
+    renderer.set_show_supports(false);
+
+    const AABB& fit_box = gcode.global_bounding_box;
+    const glm::ivec2 on_support = project_expected(fit_box, 90.0f, 10.0f);
+    const glm::ivec2 on_widget = project_expected(fit_box, 30.0f, 10.0f);
+    auto alpha = [](uint32_t argb) { return argb >> 24; };
+
+    GCodeLayerRendererTestAccess::render_solid_batch(renderer, 0, 0, kPickCanvas, kPickCanvas);
+    CHECK(alpha(GCodeLayerRendererTestAccess::cache_pixel(renderer, on_widget.x, on_widget.y)) !=
+          0);
+    CHECK(alpha(GCodeLayerRendererTestAccess::cache_pixel(renderer, on_support.x, on_support.y)) ==
+          0);
+
+    GCodeLayerRendererTestAccess::run_ghost_pass(renderer);
+    REQUIRE(GCodeLayerRendererTestAccess::ghost_completed(renderer));
+    CHECK(alpha(GCodeLayerRendererTestAccess::ghost_pixel(renderer, on_widget.x, on_widget.y)) !=
+          0);
+    CHECK(alpha(GCodeLayerRendererTestAccess::ghost_pixel(renderer, on_support.x, on_support.y)) ==
+          0);
+}
+
 // ===========================================================================
 // Picking under FRONT, the projection the preview ships with. FRONT rotates XY
 // by 45 degrees and folds Z into screen y, so a footprint and a segment
@@ -1640,6 +1670,116 @@ TEST_CASE_METHOD(LVGLTestFixture,
     REQUIRE(renderer.has_ghost_output());
 }
 
+// The ghost is one canvas-sized buffer for its whole life: the worker draws
+// into it and LVGL blits from it. A second buffer for LVGL, allocated before the
+// build and filled by a copy after it, held the ghost twice through every build.
+TEST_CASE_METHOD(LVGLTestFixture, "the ghost is published from the buffer it was drawn in",
+                 "[layer_renderer][ghost][memory]") {
+    constexpr int kPx = 200;
+    GCodeLayerRenderer renderer;
+    auto gcode = make_support_object_gcode();
+    renderer.set_gcode(&gcode);
+
+    renderer.pump_offscreen_build(kPx, kPx);
+    GCodeLayerRendererTestAccess::join_ghost_build(renderer);
+    REQUIRE(renderer.is_ghost_build_complete());
+    CHECK(GCodeLayerRendererTestAccess::published_ghost(renderer) == nullptr);
+
+    renderer.pump_offscreen_build(kPx, kPx);
+    REQUIRE(renderer.has_ghost_output());
+    const lv_draw_buf_t* published = GCodeLayerRendererTestAccess::published_ghost(renderer);
+    REQUIRE(published != nullptr);
+    CHECK(published->data == GCodeLayerRendererTestAccess::ghost_pixels(renderer));
+    CHECK(published->header.w == static_cast<uint32_t>(kPx));
+    CHECK(published->header.h == static_cast<uint32_t>(kPx));
+    CHECK(published->header.stride == GCodeLayerRendererTestAccess::ghost_stride(renderer));
+    CHECK(renderer.memory_report().bytes_for("ghost_cache") == static_cast<size_t>(kPx) * kPx * 4);
+    CHECK(renderer.memory_report().bytes_for("ghost_raw") == 0);
+}
+
+// Ownership of the one ghost buffer: ghost_raw_buffer_ owns the pixels and the
+// published header only points at them. Every way the ghost goes away (a
+// replacement build, a cancel mid-build, the renderer's end) must drop the
+// header before the pixels are freed or rewritten. Run under ASAN this also
+// catches a leak or a read of freed pixels.
+TEST_CASE_METHOD(LVGLTestFixture, "a ghost replaced, cancelled or torn down drops its view first",
+                 "[layer_renderer][ghost][memory]") {
+    constexpr int kPx = 200;
+    auto gcode = make_support_object_gcode();
+    auto publish = [&](GCodeLayerRenderer& r) {
+        r.pump_offscreen_build(kPx, kPx);
+        GCodeLayerRendererTestAccess::join_ghost_build(r);
+        r.pump_offscreen_build(kPx, kPx);
+    };
+
+    SECTION("a replacement build unpublishes the old ghost before drawing") {
+        GCodeLayerRenderer renderer;
+        renderer.set_gcode(&gcode);
+        publish(renderer);
+        REQUIRE(renderer.has_ghost_output());
+
+        renderer.set_tool_color_overrides({0xFF0000u}); // invalidates both caches
+        CHECK(GCodeLayerRendererTestAccess::published_ghost(renderer) == nullptr);
+        CHECK_FALSE(renderer.has_ghost_output());
+
+        publish(renderer);
+        REQUIRE(renderer.has_ghost_output());
+        CHECK(GCodeLayerRendererTestAccess::published_ghost(renderer)->data ==
+              GCodeLayerRendererTestAccess::ghost_pixels(renderer));
+    }
+
+    SECTION("a build cancelled before it finishes publishes nothing") {
+        GCodeLayerRenderer renderer;
+        renderer.set_gcode(&gcode);
+        publish(renderer);
+        REQUIRE(renderer.has_ghost_output());
+
+        // Restart the build, then cancel it by swapping the data source.
+        renderer.set_tool_color_overrides({0x00FF00u});
+        renderer.pump_offscreen_build(kPx, kPx);
+        CHECK(GCodeLayerRendererTestAccess::published_ghost(renderer) == nullptr);
+        renderer.set_gcode(nullptr);
+        CHECK(GCodeLayerRendererTestAccess::published_ghost(renderer) == nullptr);
+        CHECK_FALSE(renderer.has_ghost_output());
+    }
+
+    SECTION("a resize while a build is finishing rebuilds at the new size") {
+        GCodeLayerRenderer renderer;
+        renderer.set_gcode(&gcode);
+        renderer.pump_offscreen_build(kPx, kPx);
+        GCodeLayerRendererTestAccess::join_ghost_build(renderer);
+        REQUIRE(renderer.is_ghost_build_complete()); // built for kPx, not yet published
+
+        // The finished build is for the old size and is thrown away. A new one
+        // must be under way, or nothing asks for the frames that would start it.
+        renderer.pump_offscreen_build(kPx + 40, kPx);
+        CHECK(GCodeLayerRendererTestAccess::published_ghost(renderer) == nullptr);
+        CHECK((renderer.is_ghost_build_running() || renderer.is_ghost_build_complete()));
+
+        GCodeLayerRendererTestAccess::join_ghost_build(renderer);
+        renderer.pump_offscreen_build(kPx + 40, kPx);
+        const lv_draw_buf_t* view = GCodeLayerRendererTestAccess::published_ghost(renderer);
+        REQUIRE(view != nullptr);
+        CHECK(view->header.w == static_cast<uint32_t>(kPx + 40));
+        CHECK(view->header.h == static_cast<uint32_t>(kPx));
+    }
+
+    SECTION("the renderer ends with a published ghost and one still building") {
+        auto published = std::make_unique<GCodeLayerRenderer>();
+        published->set_gcode(&gcode);
+        publish(*published);
+        REQUIRE(published->has_ghost_output());
+        CHECK(GCodeLayerRendererTestAccess::published_ghost(*published) != nullptr);
+        published.reset();
+
+        auto building = std::make_unique<GCodeLayerRenderer>();
+        building->set_gcode(&gcode);
+        building->pump_offscreen_build(kPx, kPx);
+        CHECK(GCodeLayerRendererTestAccess::published_ghost(*building) == nullptr);
+        building.reset(); // joins the worker before the buffer goes
+    }
+}
+
 // =============================================================================
 // Solid-cache batch budget
 //
@@ -1739,4 +1879,56 @@ TEST_CASE("adaptive layers per frame climbs from 1 under budget, shrinks over it
     CHECK(next_adaptive_layers_per_frame(15, 1, 16, 1.3f, 15) == 15);
     CHECK(next_adaptive_layers_per_frame(7, 16, 16, 2.0f, 100) == 7); // on budget
     CHECK(next_adaptive_layers_per_frame(7, 0, 16, 2.0f, 100) == 7);  // no sample yet
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "an edge-on outer wall renders brighter than an inner wall",
+                 "[layer_renderer][depth_shading]") {
+    // One segment along world (1, 1), which the FRONT view sees edge-on, in a
+    // black filament. Only its feature type differs between the two renders.
+    auto brightest = [&](FeatureType type) {
+        ParsedGCodeFile gcode;
+        Layer layer;
+        layer.z_height = 0.2f;
+        ToolpathSegment seg;
+        seg.start = glm::vec3(10.0f, 10.0f, 0.2f);
+        seg.end = glm::vec3(60.0f, 60.0f, 0.2f);
+        seg.is_extrusion = true;
+        seg.feature_type = type;
+        layer.segments.push_back(seg);
+        layer.bounding_box.expand(seg.start);
+        layer.bounding_box.expand(seg.end);
+        layer.segment_count_extrusion = 1;
+        gcode.layers.push_back(std::move(layer));
+        gcode.total_segments = 1;
+        gcode.global_bounding_box.expand(seg.start);
+        gcode.global_bounding_box.expand(seg.end);
+
+        GCodeLayerRenderer r;
+        r.set_gcode(&gcode);
+        r.set_ghost_mode(false);
+        r.set_antialias_enabled(false);
+        r.set_extrusion_color(lv_color_hex(0x000000));
+        r.set_canvas_size(120, 120);
+        r.auto_fit();
+        REQUIRE(r.get_view_mode() == ViewMode::FRONT);
+        REQUIRE(r.get_depth_shading());
+        GCodeLayerRendererTestAccess::render_solid_batch(r, 0, 0, 120, 120);
+
+        int max_green = -1;
+        for (int y = 0; y < 120; ++y) {
+            for (int x = 0; x < 120; ++x) {
+                const uint32_t px = GCodeLayerRendererTestAccess::cache_pixel(r, x, y);
+                if ((px >> 24) != 0) {
+                    max_green = std::max(max_green, static_cast<int>((px >> 8) & 0xFF));
+                }
+            }
+        }
+        return max_green;
+    };
+
+    const int inner = brightest(FeatureType::InnerWall);
+    const int outer = brightest(FeatureType::OuterWall);
+    REQUIRE(inner >= 0); // the segment drew
+    CHECK(inner <= 51);
+    CHECK(outer >= inner + 80);
 }

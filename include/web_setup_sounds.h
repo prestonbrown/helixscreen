@@ -38,6 +38,21 @@ class FileUpload : public SetupUpload {
     static std::shared_ptr<FileUpload> open(const std::string& final_path, Validate validate,
                                             std::string reply_name,
                                             std::function<void()> on_placed = {});
+
+    /// Where a finished upload goes, or, with @p final_path empty, the @p status and
+    /// reason it is refused with.
+    struct Verdict {
+        std::string final_path;
+        std::string reason;
+        int status = 400;
+    };
+    using Check = std::function<Verdict(const std::string& tmp_path)>;
+    using Placed = std::function<void(const std::string& final_path)>;
+    /// Writes to @p tmp_path; at finish() @p check reads it and names its place, for a
+    /// file whose name depends on what arrived (an image's extension). @p on_placed gets
+    /// the path the file was moved to.
+    static std::shared_ptr<FileUpload> open_checked(const std::string& tmp_path, Check check,
+                                                    std::string reply_name, Placed on_placed = {});
     ~FileUpload() override;
 
     bool write(const char* data, size_t size) override;
@@ -45,13 +60,12 @@ class FileUpload : public SetupUpload {
 
   private:
     FileUpload() = default;
-    std::string final_path_;
     std::string tmp_path_;
     int fd_ = -1;
     bool write_failed_ = false;
-    Validate validate_;
+    Check check_;
     std::string reply_name_;
-    std::function<void()> on_placed_;
+    Placed on_placed_;
     bool done_ = false;
 };
 

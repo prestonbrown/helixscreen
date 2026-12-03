@@ -706,11 +706,9 @@ TEST_CASE_METHOD(LVGLTestFixture, "unit colors: a drawing with no region masks s
                  "[ams][unit-colors]") {
     TwoPrinterConfig config;
     AmsSystemInfo info = turtle_unit();
-    info.units[0].name = "Night_Owl Turtle_1";
-    info.units[0].slot_count = 2;
-    info.units[0].slots.resize(2);
+    info.units[0].name = "ViViD_1";
     const tray::UnitShell* shell = unit_art_shell_for(info, 0);
-    REQUIRE(id_of(shell) == "night_owl");
+    REQUIRE(id_of(shell) == "btt_vivid");
     REQUIRE(shell->color_regions == 0);
 
     lv_obj_t* plain = unit_art_create(test_screen(), UnitArtTier::Full);
@@ -791,11 +789,13 @@ TEST_CASE("unit colors: the menu offers the drawing's own colors, each preset an
 
 namespace {
 
-/// AFC's Box Turtle and Night Owl behind the device operations overlay.
+/// AFC's Box Turtle and Night Owl behind the device operations overlay, the Night Owl drawn as
+/// an EMU, whose drawing has no color regions.
 class UnitColorsRows : public UnitTypePanel {
   public:
     UnitColorsRows() {
         install(true);
+        SettingsManager::instance().set_ams_unit_drawing(identity(1), "emu");
         // The rows open on the viewed unit: the Box Turtle.
         AmsState::instance().set_viewed_unit(
             AmsState::instance().get_backend()->get_system_info().units[0].unit_index);
@@ -1046,4 +1046,114 @@ TEST_CASE_METHOD(LVGLTestFixture, "unit colors: an AFC Box Turtle stands open, w
     const auto* shell = helix::ui::tray::unit_shell_for(info, 0);
     REQUIRE(shell != nullptr);
     CHECK(std::string(shell->id) == "box_turtle");
+}
+
+namespace {
+
+/// Holds the pointer at the middle of @p obj long enough to long-press it, then lets go.
+void hold(lv_obj_t* obj) {
+    REQUIRE(obj != nullptr);
+    lv_area_t a;
+    lv_obj_get_coords(obj, &a);
+    const int32_t x = (a.x1 + a.x2) / 2, y = (a.y1 + a.y2) / 2;
+    REQUIRE(UITest::press_at(x, y));
+    UITest::advance_ms(1500);
+    // The test pump runs no input read timer: a read on the same spot sees the hold.
+    REQUIRE(UITest::move_to(x, y));
+    REQUIRE(UITest::release());
+    ui::UpdateQueue::instance().drain();
+}
+
+/// Whether the device operations overlay is up with its Colors rows set to @p unit, in view.
+bool colors_open_on(int unit) {
+    lv_obj_t* root = get_ams_device_operations_overlay().get_root();
+    if (!root || lv_obj_is_hidden(root))
+        return false;
+    lv_obj_t* rows = lv_obj_find_by_name(root, "unit_colors_rows");
+    if (!rows || lv_obj_is_hidden(rows))
+        return false;
+    const int set_to = lv_subject_get_int(lv_xml_get_subject(nullptr, "ams_unit_type_unit"));
+    lv_obj_t* view = lv_obj_get_parent(lv_obj_get_parent(rows)); // the scrolled content
+    lv_area_t r, v;
+    lv_obj_get_coords(rows, &r);
+    lv_obj_get_coords(view, &v);
+    return set_to == unit && r.y1 >= v.y1 && r.y1 < v.y2;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(UnitTypePanel, "unit colors: a hold on an overview tile opens its colors",
+                 "[ams][unit-colors][ui_integration]") {
+    install(true);
+    open();
+    pick(1, "emu"); // a drawing with no color regions
+    const AmsSystemInfo info = AmsState::instance().get_backend()->get_system_info();
+    REQUIRE(unit_colors_editable(info, 0)); // the Box Turtle
+    REQUIRE_FALSE(unit_colors_editable(info, 1));
+    const auto tiles = AmsPanelTestAccess::unit_cards(overview());
+    const auto units = AmsPanelTestAccess::unit_card_units(overview());
+    auto tile_of = [&](int unit) -> lv_obj_t* {
+        for (size_t i = 0; i < tiles.size(); ++i)
+            if (units[i] == unit)
+                return lv_obj_find_by_name(tiles[i], "unit_art");
+        return nullptr;
+    };
+
+    SECTION("a unit whose drawing has color regions") {
+        hold(tile_of(0));
+        CHECK(colors_open_on(0));
+        // The hold is not also a tap that opens the unit's page.
+        CHECK_FALSE(overview().is_in_unit_view());
+        NavigationManager::instance().go_back();
+        settle();
+    }
+    SECTION("a unit whose drawing has none: the hold ends in the tap") {
+        hold(tile_of(1));
+        CHECK(get_ams_device_operations_overlay().get_root() == nullptr);
+        CHECK(overview().is_in_unit_view());
+    }
+}
+
+TEST_CASE_METHOD(UnitTypePanel, "unit colors: a hold on the unit page's drawing opens its colors",
+                 "[ams][unit-colors][ui_integration]") {
+    install(true);
+    open();
+    pick(1, "emu"); // a drawing with no color regions
+    SECTION("a unit whose drawing has color regions") {
+        overview().show_unit_view(0);
+        settle();
+        process_lvgl(80);
+        hold(lv_obj_find_by_name(lv_screen_active(), "unit_view_art"));
+        CHECK(colors_open_on(0));
+        NavigationManager::instance().go_back();
+        settle();
+    }
+    SECTION("a unit whose drawing has none") {
+        overview().show_unit_view(1);
+        settle();
+        process_lvgl(80);
+        REQUIRE(unit_page_drawing() == "emu");
+        hold(lv_obj_find_by_name(lv_screen_active(), "unit_view_art"));
+        CHECK(get_ams_device_operations_overlay().get_root() == nullptr);
+    }
+}
+
+TEST_CASE_METHOD(UnitColorsRows, "unit colors: a swatch shows only for a region the drawing paints",
+                 "[ams][unit-colors][ui_integration]") {
+    SECTION("the Box Turtle paints all three") {
+        CHECK_FALSE(lv_obj_is_hidden(named("row_unit_color_main")));
+        CHECK_FALSE(lv_obj_is_hidden(named("row_unit_color_accent")));
+        CHECK_FALSE(lv_obj_is_hidden(named("row_unit_color_panels")));
+    }
+    SECTION("the Quattro Box paints its shell and accents, no panels") {
+        SettingsManager::instance().set_ams_unit_drawing(identity(0), "quattro_box");
+        overlay().refresh();
+        settle();
+        const AmsSystemInfo info = AmsState::instance().get_backend()->get_system_info();
+        REQUIRE(id_of(unit_art_shell_for(info, 0)) == "quattro_box");
+        REQUIRE(subject_int("ams_unit_colors_available") == 1);
+        CHECK_FALSE(lv_obj_is_hidden(named("row_unit_color_main")));
+        CHECK_FALSE(lv_obj_is_hidden(named("row_unit_color_accent")));
+        CHECK(lv_obj_is_hidden(named("row_unit_color_panels")));
+    }
 }

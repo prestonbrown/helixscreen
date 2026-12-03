@@ -2351,6 +2351,11 @@ class MoonrakerClientMock::Impl {
     bool afc_hub_strand_ = false;
     /// HELIX_MOCK_AMS_STATE=headstrand: the toolhead sensor reads filament no lane owns.
     bool afc_head_strand_ = false;
+    /// HELIX_MOCK_AMS_STATE=hubjam: the next tool change unloads the loaded lane but leaves
+    /// its tip in the hub, so the new lane's load is refused with "Hub not clear".
+    bool afc_hub_jam_ = false;
+    /// The lane whose strand afc_hub_strand_ is, -1 when no lane owns it.
+    int afc_hub_strand_lane_ = -1;
     /// HELIX_MOCK_AFC_SLOW_MOVES: a load reaches the hub after 2 s and the toolhead after 10 s,
     /// an unload takes 10 s; off by default, so a move completes in 1.5 s.
     bool afc_move_at_hub_ = false;
@@ -2385,6 +2390,9 @@ class MoonrakerClientMock::Impl {
     void append_afc_rig_objects(nlohmann::json& objects) const;
     /// Publishes `state`, then after a beat the lane (-1 = none) at rest in the toolhead.
     void afc_move(int lane, const char* state);
+    /// HELIX_MOCK_AMS_STATE=hubjam's tool change to @p lane: unload, strand left in the hub,
+    /// the load refused.
+    void afc_hub_jam_change(int lane);
 
     // --- Reforge AFC (moonraker_client_mock_reforge.cpp), behind reforge_afc_mutex_ ---
     mutable std::mutex reforge_afc_mutex_;
@@ -2569,6 +2577,11 @@ class MoonrakerClientMock::Impl {
         return multiace_side_feeder_[static_cast<size_t>(head)] ||
                (multiace_mode_ != "multi" && head >= multiace_units_);
     }
+    /// Per head: a load is running. Published as the engine's `head_loading` (1.99+).
+    /// Guarded by multiace_mutex_.
+    std::array<bool, 4> multiace_head_loading_{};
+    /// False simulates an engine older than 1.99: no `head_loading` key in any frame.
+    bool multiace_reports_head_loading_{true};
     /// Guards the fields above across the simulation and gcode threads.
     mutable std::mutex multiace_mutex_;
     /// Read the HELIX_MOCK_MULTIACE_* knobs into the members (idempotent).
@@ -2781,6 +2794,8 @@ class MoonrakerClientMock::Impl {
     /// HELIX_MOCK_KALICO_CONTROL=pid): a printer.cfg whose [extruder] the
     /// PID/MPC migration edits. Empty otherwise.
     static std::map<std::string, std::string> kalico_heater_config_files();
+    /// AFC/AFC.cfg for an AFC rig (HELIX_MOCK_AMS), as AFC ships it; empty otherwise.
+    static std::map<std::string, std::string> afc_rig_config_files();
 
   private:
     void append_material_zoffset_objects(json& objects) const;

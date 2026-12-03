@@ -5,7 +5,9 @@
 
 #include "ui_ams_detail_labels.h"
 #include "ui_ams_detail_tray.h"
+#include "ui_ams_device_operations_overlay.h"
 #include "ui_ams_edit_follow_up.h"
+#include "ui_ams_lane_pull_out_modal.h"
 #include "ui_ams_lane_spool.h"
 #include "ui_ams_slot.h"
 #include "ui_bypass_spool_widget.h"
@@ -295,6 +297,24 @@ void helix::ui::ams_detail_mark_slot_menu(lv_obj_t* slot, bool open) {
     show_slot_pressed(slot, open);
 }
 
+namespace {
+/// A row of lanes wider than its container (AmsSlotLayout::content_width) scrolls sideways in
+/// it: the grid and the layers over it take the row's width. A row that fits takes the
+/// container's, scrolled back to its start.
+void size_lane_row(const AmsDetailWidgets& w, const AmsSlotLayout& layout) {
+    lv_obj_t* row = lv_obj_get_parent(w.slot_grid);
+    const int32_t width = layout.content_width > 0 ? layout.content_width : LV_PCT(100);
+    for (lv_obj_t* part : {w.slot_grid, w.labels_layer, w.slot_tray, w.badge_layer}) {
+        // DECLARATIVE_OK: measured layout; the row's width comes from its lane count
+        if (part && lv_obj_get_parent(part) == row &&
+            lv_obj_get_style_width(part, LV_PART_MAIN) != width)
+            lv_obj_set_width(part, width);
+    }
+    if (layout.content_width <= 0)
+        lv_obj_scroll_to_x(row, 0, LV_ANIM_OFF);
+}
+} // namespace
+
 AmsDetailSlotResult ams_detail_create_slots(AmsDetailWidgets& w,
                                             helix::ui::WidgetRef slot_widgets[], int max_slots,
                                             int unit_index, lv_event_cb_t click_cb,
@@ -395,6 +415,7 @@ AmsDetailSlotResult ams_detail_create_slots(AmsDetailWidgets& w,
 
     // Center the row (and the box around it) in the slot container
     lv_obj_set_style_pad_left(w.slot_grid, result.layout.centering_offset, LV_PART_MAIN);
+    size_lane_row(w, result.layout);
 
     for (int i = 0; i < count; ++i) {
         if (slot_widgets[i]) {
@@ -404,9 +425,10 @@ AmsDetailSlotResult ams_detail_create_slots(AmsDetailWidgets& w,
         }
     }
 
-    spdlog::debug("[AmsDetail] Created {} slots (offset={}, width={}, overlap={}, center_pad={})",
+    spdlog::debug("[AmsDetail] Created {} slots (offset={}, width={}, overlap={}, center_pad={}, "
+                  "scrolling width={})",
                   count, slot_offset, result.layout.slot_width, result.layout.overlap,
-                  result.layout.centering_offset);
+                  result.layout.centering_offset, result.layout.content_width);
 
     return result;
 }
@@ -719,9 +741,14 @@ void set_lane_picking(const helix::ui::WidgetRef slot_widgets[], int n, const Un
         return;
     // DECLARATIVE_OK: the drawing is created in C++; it takes the tap only where lanes are narrow
     lv_obj_remove_event_cb(drawing, pick_lane_cb);
+    lv_obj_remove_event_cb(drawing, helix::ui::ams_detail_view_long_pressed_cb);
     lv_obj_set_clickable(drawing, pick);
-    if (pick)
+    if (pick) {
         lv_obj_add_event_cb(drawing, pick_lane_cb, LV_EVENT_CLICKED, nullptr);
+        // A hold opens the unit's colors here too, as it does on the slots' row.
+        lv_obj_add_event_cb(drawing, helix::ui::ams_detail_view_long_pressed_cb,
+                            LV_EVENT_LONG_PRESSED, nullptr);
+    }
 }
 
 /// Anchors the linked-lanes bracket over the unit to its drawing: each lane's tick drops to its
@@ -1558,6 +1585,40 @@ void ams_detail_pre_show_env_indicator(AmsDetailWidgets& w, int unit_index) {
 namespace helix {
 namespace ui {
 
+void ams_detail_view_long_pressed_cb(lv_event_t* e) {
+    lv_indev_t* indev = lv_event_get_indev(e);
+    if (!indev)
+        return;
+    lv_point_t point;
+    lv_indev_get_point(indev, &point);
+    const int unit = ams_detail_drawn_unit_at(lv_event_get_target_obj(e), point);
+    // A hold that opens the colors is not also a tap on the lane under it.
+    if (unit >= 0 && open_unit_colors(unit))
+        end_press(e);
+}
+
+int ams_detail_drawn_unit_at(lv_obj_t* pressed, lv_point_t point) {
+    lv_obj_t* art = s_tray.art ? s_tray.art_obj.get() : nullptr;
+    lv_area_t drawn;
+    if (!art || lv_obj_is_hidden(art) || !unit_art_drawn_area(art, drawn))
+        return -1;
+    // The drawing stands in the same container as the slots' row: a press elsewhere is
+    // another view's.
+    lv_obj_t* view = lv_obj_get_parent(art);
+    lv_obj_t* in = pressed;
+    while (in && in != view)
+        in = lv_obj_get_parent(in);
+    if (!in)
+        return -1;
+    lv_area_t box;
+    lv_obj_get_coords(art, &box);
+    lv_area_move(&drawn, box.x1, box.y1);
+    if (point.x < drawn.x1 || point.x > drawn.x2 || point.y < drawn.y1 || point.y > drawn.y2)
+        return -1;
+    const auto info = AmsState::instance().system_info();
+    return info ? view_unit(*info, s_tray.unit_index) : -1;
+}
+
 BufferBoxState ams_detail_buffer_box(const AmsSystemInfo& info, int unit_index) {
     BufferBoxState box;
     // A unit's buffer describes one unit: the one asked for, else the one the
@@ -1692,8 +1753,8 @@ bool clear_slot_spool(int slot) {
     return error.success() || error.partially_applied;
 }
 
-bool ams_dispatch_backend_action(AmsContextMenu::MenuAction action, int slot,
-                                 lv_obj_t* path_canvas) {
+bool ams_dispatch_backend_action(AmsContextMenu::MenuAction action, int slot, lv_obj_t* path_canvas,
+                                 std::function<void(int slot)> load_back) {
     using MenuAction = AmsContextMenu::MenuAction;
 
     switch (action) {
@@ -1740,7 +1801,9 @@ bool ams_dispatch_backend_action(AmsContextMenu::MenuAction action, int slot,
             if (path_canvas) {
                 ui_filament_path_canvas_set_eject_mode(path_canvas, false);
             }
+            break;
         }
+        (void)AmsLanePullOutModal::offer_after_unload(*backend, slot, std::move(load_back));
         break;
     }
 

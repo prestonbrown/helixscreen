@@ -290,27 +290,12 @@ ToolOffsetCalibrationPanel& get_global_tool_offset_cal_panel() {
 }
 } // namespace helix::ui
 
-// src/platform/input/touch_calibration_wrapper.cpp is not in the cut, but the touch
-// calibration UI that drives it is (ui_touch_calibration_overlay.cpp,
-// touch_calibration_session.cpp). Both entry points below are the wrapper's
-// evdev-facing half: the raw reading only exists behind lv_evdev, and the ABS
-// range is what lv_evdev is programmed with. This board's touch driver is not
-// evdev, so there is no raw stage to read back and no range to store — the
-// degradation the header already specifies for a non-evdev backend.
+// src/platform/input/touch_calibration_wrapper.cpp is not in the cut. DisplayManager's
+// capture hook (display_manager.h, set_capture_active) still names its evdev range
+// latch, and DisplayManager's vtable references that override, so the symbol must exist.
+// This board's GT911 is not behind lv_evdev, so there is no range stage to hold still.
 namespace helix {
 
-// No evdev stage behind the pointer: report "no raw reading available", which
-// sends the calibration through its affine-only path.
-bool get_last_raw_touch(Point&) {
-    return false;
-}
-
-// Nothing consumes a stored range on this platform (load_touch_range() is only
-// called from the DRM/fbdev backends, both excluded), so persisting one would
-// write config nothing reads back.
-void save_touch_range(const TouchRangeSettings&) {}
-
-// No evdev range stage to hold still during a capture.
 void set_touch_capture_active(bool) {}
 
 // ===========================================================================
@@ -417,3 +402,25 @@ bool SideBand::take_open_request(SideBandContent) {
 void SideBand::notify_released(SideBandContent) {}
 } // namespace helix::ui
 #endif // !HELIX_HAS_SIDE_BAND
+
+#if !HELIX_HAS_GCODE_VIEWER
+#include "ui_gcode_viewer.h"
+namespace helix::ui {
+bool gcode_viewer_park_handoff(lv_obj_t*, const std::string&, const std::string&) {
+    return false;
+}
+bool gcode_viewer_park_file_handoff(const std::string&, const std::string&) {
+    return false;
+}
+bool gcode_viewer_has_handoff() {
+    return false;
+}
+bool gcode_viewer_has_handoff_for(const std::string&) {
+    return false;
+}
+bool gcode_viewer_adopt_handoff(lv_obj_t*, const std::string&, std::string*) {
+    return false;
+}
+void gcode_viewer_discard_handoff() {}
+} // namespace helix::ui
+#endif // !HELIX_HAS_GCODE_VIEWER

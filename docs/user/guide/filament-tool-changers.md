@@ -224,7 +224,7 @@ Edit the slot when you switch filament.
 
 Bondtech INDX is a tool changer with one **Smart Head** on the gantry and its **passive tools** parked in a dock. A passive tool is a nozzle and a filament path with nothing else on it: the Smart Head carries the only extruder and the only heater. Each tool holds its own filament from its own spool, so no purge is needed between tools.
 
-HelixScreen shows it as a tool changer with one slot per tool. Because every tool prints through the same heater, only the tool on the head shows a temperature; the docked tools show their material only. The nozzle reads **Nozzle 3** while the third tool is mounted, and plain **Nozzle** with the head empty. HelixScreen shows up to 12 tools, the most that stay readable on the smallest screens, even when the Suite counts more.
+HelixScreen shows it as a tool changer with one slot per tool. Because every tool prints through the same heater, only the tool on the head shows a temperature; the docked tools show their material only. The nozzle reads **Nozzle 3** while the third tool is mounted, and plain **Nozzle** with the head empty. HelixScreen shows up to 64 tools, the most the Suite counts. When they do not all fit on the screen at a readable size, swipe the spools sideways to reach the rest; the filament paths and the tools below them move with the spools.
 
 ### INDX Suite and INDX Macros
 

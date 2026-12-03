@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<component>
+  <!-- Opens the user's own icons in an icon picker grid (populate_icon_grid). It takes a
+       whole row, so the custom cells after it start a new line. With no custom icons the
+       hint says where they come from. -->
+  <api>
+    <prop name="hide_hint" type="boolean" default="false"/>
+  </api>
+  <view extends="lv_obj"
+        width="100%" height="content" style_pad_all="0" style_pad_top="#space_xs" style_pad_gap="0" style_bg_opa="0"
+        style_border_width="0" flex_flow="column" scrollable="false" clickable="false">
+    <text_small name="custom_icons_heading" text="Your icons"/>
+    <text_small name="custom_icons_hint"
+                width="100%"
+                text="Add PNG, JPG or BMP files to the icons folder in HelixScreen's config, or upload them in Web Setup."
+                style_text_color="#text_muted" long_mode="wrap" hidden="$hide_hint"/>
+  </view>
+</component>

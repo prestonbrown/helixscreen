@@ -334,16 +334,46 @@ void PrintPreviewController::on_viewer_loaded(lv_obj_t* viewer, void* user_data,
                   helix::ui::gcode_viewer_get_filename(viewer));
 }
 
+bool PrintPreviewController::try_adopt_handoff(const std::string& filename) {
+    if (!gcode_viewer_ || !is_load_for_effective_print(filename)) {
+        return false;
+    }
+    if (!helix::ui::gcode_viewer_has_handoff()) {
+        return false;
+    }
+    if (!helix::ui::gcode_viewer_has_handoff_for(filename)) {
+        // Stale slot for a different file: discard immediately.
+        helix::ui::gcode_viewer_discard_handoff();
+        return false;
+    }
+    if (!helix::ui::preview_fetch_enabled()) {
+        helix::ui::gcode_viewer_discard_handoff();
+        return false;
+    }
+
+    const std::string adopted_name = filename;
+    helix::ui::gcode_viewer_set_load_callback(gcode_viewer_,
+                                              &PrintPreviewController::on_viewer_loaded, this);
+    gcode_load_filename_ = adopted_name;
+    std::string local_path;
+    if (!helix::ui::gcode_viewer_adopt_handoff(gcode_viewer_, adopted_name, &local_path)) {
+        return false;
+    }
+    cancel_pending_load();
+    pending_gcode_filename_.clear();
+    if (!local_path.empty()) {
+        fetcher_.adopt_owned_file(local_path);
+    }
+    spdlog::info("[{}] Adopted parked G-code handoff for '{}' (skipped parse)", log_tag_,
+                 adopted_name);
+    return true;
+}
+
 void PrintPreviewController::load_for_viewing(const std::string& filename) {
     spdlog::debug("[{}] Loading G-code for viewing: {}", log_tag_, filename);
 
     if (!gcode_viewer_) {
         spdlog::debug("[{}] No gcode_viewer_ widget - skipping G-code load", log_tag_);
-        return;
-    }
-
-    if (!api_) {
-        spdlog::debug("[{}] No API available - skipping G-code load", log_tag_);
         return;
     }
 
@@ -356,6 +386,15 @@ void PrintPreviewController::load_for_viewing(const std::string& filename) {
                       log_tag_, filename,
                       printer_state_.print_state().get_effective_print_filename());
         ensure_current();
+        return;
+    }
+
+    if (try_adopt_handoff(filename)) {
+        return;
+    }
+
+    if (!api_) {
+        spdlog::debug("[{}] No API available - skipping G-code load", log_tag_);
         return;
     }
 
@@ -600,6 +639,20 @@ void PrintPreviewController::ensure_current() {
     }
 
     if (action.load_gcode) {
+        // Discard any parked slot belonging to a different print immediately.
+        if (helix::ui::gcode_viewer_has_handoff() &&
+            !helix::ui::gcode_viewer_has_handoff_for(desired)) {
+            helix::ui::gcode_viewer_discard_handoff();
+        }
+        // Fast path: adopt parked parsed G-code immediately in 2D mode, where
+        // adoption adds no 3D geometry or VBOs. In 3D mode, keep the deferred
+        // timer so DetailView's GL teardown and heap trim return its VBOs/mesh
+        // to the OS before PrintStatus builds its own 3D mesh; load_for_viewing()
+        // still adopts the parked ParsedGCodeFile when the timer fires.
+        if (host_.is_active() && gcode_viewer_ &&
+            helix::ui::gcode_viewer_is_using_2d_mode(gcode_viewer_) && try_adopt_handoff(desired)) {
+            return;
+        }
         // Queue the (expensive) gcode download. The deferred timer debounces and
         // on_viewer_loaded records gcode_displayed_file_.
         // Schedule immediately when active; otherwise on_activate() runs this again.

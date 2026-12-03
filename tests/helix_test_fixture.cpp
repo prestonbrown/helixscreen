@@ -4,6 +4,7 @@
 #include "helix_test_fixture.h"
 
 #include "ui_ams_edit_overlay.h"
+#include "ui_ams_lane_pull_out_modal.h"
 #include "ui_animations_pref.h"
 #include "ui_insert_notice.h"
 #include "ui_modal.h"
@@ -676,6 +677,10 @@ void HelixTestFixture::reset_all(bool case_start) {
     // lane one test populated would read back in the next as a reading nobody
     // took.
     helix::ams::reset_lane_sources();
+
+    // The Remove filament watch and its toasts' offers are process-wide, and hold
+    // a case's Load It Back; one a failing case left running would act in the next.
+    helix::ui::AmsLanePullOutModal::reset_offers_for_test();
 
     // The screen-start ledger is process-wide, so a start one test noted would
     // be claimed as this screen's by the next. A claim at the end of time

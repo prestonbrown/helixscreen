@@ -143,6 +143,7 @@ target_compile_definitions(${COMPONENT_LIB} PRIVATE
     HELIX_HAS_HIDPI_FONTS=0
     HELIX_PLATFORM_ESP32=1
     HELIX_HAS_PLUGINS=0
+    HELIX_HAS_IMAGE_ICONS=0
     HELIX_HAS_TIMELAPSE_VIEWER=0
     HELIX_HAS_CAMERA=0
     # The Motion panel covers what the Toolhead widget offers; leaving the
@@ -183,6 +184,4 @@ target_include_directories(${COMPONENT_LIB} SYSTEM PRIVATE
     ${REPO_ROOT}/lib/lvgl
     ${REPO_ROOT}/lib/lvgl/src
     ${REPO_ROOT}/lib/stb
-    ${REPO_ROOT}/lib/lv_markdown/src
-    ${REPO_ROOT}/lib/lv_markdown/deps/md4c
     ${REPO_ROOT}/lib/monocypher)

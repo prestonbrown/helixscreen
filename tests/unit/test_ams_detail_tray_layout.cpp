@@ -508,6 +508,67 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     }
 }
 
+TEST_CASE_METHOD(AmsTrayPanelFixture,
+                 "AMS tool changer of 64 tools: lanes keep a usable pitch and scroll, heads under "
+                 "them",
+                 "[ams][tray][ui_integration][filament-path]") {
+    const auto size = GENERATE(std::make_pair(480, 272), std::make_pair(800, 480));
+    CAPTURE(size.first, size.second);
+    helix::test::ScopedGeometry screen(size.first, size.second);
+    constexpr int kTools = 64;
+    build("off", kTools, /*tool_changer=*/true);
+    process_lvgl(60);
+    lv_obj_update_layout(test_screen());
+
+    lv_obj_t* grid = lv_obj_find_by_name(panel_obj_, "slot_grid");
+    REQUIRE(grid != nullptr);
+    REQUIRE((int)lv_obj_get_child_count(grid) == kTools);
+    lv_obj_t* row = lv_obj_get_parent(grid);
+    lv_obj_t* canvas = lv_obj_find_by_name(panel_obj_, "path_canvas");
+    REQUIRE(canvas != nullptr);
+    auto* data = helix::ui::fpath::get_data(canvas);
+    REQUIRE(data != nullptr);
+    REQUIRE(data->topology == static_cast<int>(PathTopology::PARALLEL));
+
+    // No lane shrinks to fit: each stands a usable spool from the next.
+    int32_t narrowest = INT32_MAX;
+    for (int i = 1; i < kTools; ++i) {
+        lv_area_t a, b;
+        lv_obj_get_coords(slot(i - 1), &a);
+        lv_obj_get_coords(slot(i), &b);
+        narrowest = std::min(narrowest, b.x1 - a.x1);
+    }
+    CHECK(narrowest >= helix::ui::kAmsUsableSpoolPx);
+    // So the row runs past its container, and scrolls sideways.
+    REQUIRE(lv_obj_get_scroll_right(row) > 0);
+
+    // Each lane's head stands under it, at either end of the row.
+    const auto worst_head_offset = [&] {
+        const helix::ui::fpath::BaseGeometry g =
+            helix::ui::fpath::compute_base_geometry(canvas, data);
+        const helix::ui::fpath::ParallelRows rows = helix::ui::fpath::parallel_rows(*data, g);
+        int32_t worst = 0;
+        for (int i = 0; i < kTools; ++i)
+            worst = std::max(worst, std::abs(helix::ui::fpath::parallel_head_x(*data, g, rows, i) -
+                                             g.slot_x[i]));
+        return worst;
+    };
+    CHECK(worst_head_offset() <= 1);
+
+    // Scrolling the row repaints the path, and the last lane comes into view, head and all.
+    REQUIRE_FALSE(data->layers.overlay_dirty);
+    lv_obj_scroll_to_x(row, LV_COORD_MAX, LV_ANIM_OFF);
+    lv_obj_update_layout(test_screen());
+    CHECK(data->layers.overlay_dirty);
+    REQUIRE(lv_obj_get_scroll_right(row) == 0);
+    lv_area_t last, view;
+    lv_obj_get_coords(slot(kTools - 1), &last);
+    lv_obj_get_coords(row, &view);
+    CHECK(last.x1 >= view.x1);
+    CHECK(last.x1 < view.x2);
+    CHECK(worst_head_offset() <= 1);
+}
+
 TEST_CASE_METHOD(AmsTrayPanelFixture, "AMS tool changer: each tube hangs from just below its spool",
                  "[ams][tray][ui_integration][filament-path]") {
     const auto size = GENERATE(std::make_pair(480, 320), std::make_pair(800, 480));
@@ -2624,6 +2685,41 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     // With room beside or below the unit (the 800x400 and 1024x500 hosts), it grows.
     if (size == 1 || size == 2)
         CHECK(card > helix::ui::bypass_spool_box_size());
+}
+
+TEST_CASE_METHOD(
+    AmsTrayPanelFixture,
+    "AMS unit art: a hidden bypass spool is placed all the same, for the pill to clear",
+    "[ams][tray][ui_integration][unit-art][bypass]") {
+    host_at(1);
+    unit_name_ = "ACE 1";
+    build("passive", 4, /*tool_changer=*/false, /*ace=*/true);
+    REQUIRE(AmsState::instance().get_backend()->enable_bypass().success());
+    AmsState::instance().sync_from_backend();
+    process_lvgl(50);
+    panel_->refresh_slots();
+    process_lvgl(20);
+    lv_obj_update_layout(test_screen());
+    lv_obj_t* box = lv_obj_find_by_name(panel_obj_, "bypass_spool_box");
+    REQUIRE(box != nullptr);
+    REQUIRE_FALSE(lv_obj_is_hidden(box));
+    lv_area_t shown;
+    lv_obj_get_coords(box, &shown);
+
+    // Hidden and moved away, it comes back to the spot it holds when shown.
+    lv_obj_add_flag(box, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_pos(box, 0, 0);
+    lv_obj_update_layout(test_screen());
+    lv_area_t away;
+    lv_obj_get_coords(box, &away);
+    REQUIRE((away.x1 != shown.x1 || away.y1 != shown.y1));
+    helix::AmsPanelTestAccess::place_bypass(*panel_);
+    process_lvgl(20);
+    lv_obj_update_layout(test_screen());
+    lv_area_t placed;
+    lv_obj_get_coords(box, &placed);
+    CHECK(lv_obj_is_hidden(box));
+    CHECK((placed.x1 == shown.x1 && placed.y1 == shown.y1));
 }
 
 TEST_CASE_METHOD(AmsTrayPanelFixture,

@@ -466,12 +466,14 @@ start_remote_screen() {
     # /dev/null when there is no launcher log to write.
     _rs_out=/dev/null
     _rs_fifo=""
+    _rs_filter_pid=""
     if [ -n "${LOGFILE:-}" ] && touch "$LOGFILE" 2>/dev/null; then
         _rs_fifo="${HELIX_REMOTE_SCREEN_PID}.fifo"
         rm -f "$_rs_fifo"
         if mkfifo "$_rs_fifo" 2>/dev/null; then
             # Ends at EOF, when fb-http exits.
             _remote_screen_log_filter "$LOGFILE" < "$_rs_fifo" >/dev/null 2>&1 &
+            _rs_filter_pid=$!
             _rs_out="$_rs_fifo"
         else
             _rs_fifo=""
@@ -482,15 +484,18 @@ start_remote_screen() {
     # vanishes when empty); it is a fixed internal string, never user input.
     if ! start-stop-daemon -S -b -m -p "$HELIX_REMOTE_SCREEN_PID" -x /bin/sh -- -c \
         "exec /usr/bin/python3 $HELIX_FB_HTTP --bind 127.0.0.1 --port 8092 $_rs_backend --html-dir $HELIX_FB_HTTP_HTML >$_rs_out 2>&1"; then
-        # No writer will open the fifo: open and close it so the filter sees EOF.
-        # A read-write open never blocks, even once the filter has exited.
         if [ -n "$_rs_fifo" ]; then
-            exec 3<>"$_rs_fifo"
-            exec 3>&-
+            # Unlink before signaling so a filter that has not called open() yet
+            # sees ENOENT rather than blocking for a writer, and one already
+            # blocked in open() wakes on SIGTERM.
             rm -f "$_rs_fifo"
+            if [ -n "$_rs_filter_pid" ]; then
+                kill "$_rs_filter_pid" 2>/dev/null || true
+                wait "$_rs_filter_pid" 2>/dev/null || true
+            fi
         fi
     fi
-    unset _rs_out _rs_fifo
+    unset _rs_out _rs_fifo _rs_filter_pid
     unset _rs_backend _rs_mode_file
 }
 

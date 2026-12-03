@@ -279,6 +279,7 @@ class AmsOverviewPanel : public PanelBase {
     helix::ui::WidgetRef page_dots_;
     AmsDetailWidgets detail_widgets_;         ///< Shared widget pointers for the spool box
     helix::ui::WidgetRef detail_path_canvas_; ///< Filament path visualization
+    helix::ui::WidgetRef lane_row_; ///< The unit view's slot_container, its lanes' scroller
     helix::ui::WidgetRef detail_slot_widgets_[kMaxDetailSlots];
     int detail_slot_count_ = 0;
     static constexpr int kMaxRelayoutPasses = helix::ui::kAmsDetailMaxRelayoutPasses;
@@ -397,6 +398,8 @@ class AmsOverviewPanel : public PanelBase {
     static void on_path_layout_changed(lv_event_t* e);
     static void on_page_dots_resized(lv_event_t* e);
     static void on_unit_view_gesture(lv_event_t* e);
+    /// The unit view's lane row scrolled sideways: its path and bypass spool follow the lanes.
+    static void on_lane_row_scrolled(lv_event_t* e);
 
     // === Slot Interaction ===
     std::unique_ptr<helix::ui::AmsContextMenu> context_menu_; ///< Slot context menu (lazy init)

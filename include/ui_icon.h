@@ -87,6 +87,22 @@ void invalidate_font_cache();
 void set_source(lv_obj_t* icon, const char* icon_name);
 
 /**
+ * @p name when an icon of that name draws (an app icon, or an image icon that is
+ * registered or that the image-icon resolver can register), else @p fallback.
+ *
+ * For a tile whose configured icon may be a user's file that has since gone: the tile
+ * draws its own default and keeps the setting, so the icon returns with the file.
+ */
+const char* drawable_or(const char* name, const char* fallback);
+
+/**
+ * True when @p name is an icon a tile may keep in its settings: an app icon, or, on a
+ * build with image icons, a user icon source (`custom:<name>`) whether or not its file
+ * is there now.
+ */
+bool is_configurable(const char* name);
+
+/**
  * The MDI font an icon of @p size_str draws in ("xs" .. "xl").
  *
  * For widgets that size themselves to sit where an icon of that size would.

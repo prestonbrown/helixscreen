@@ -26,6 +26,7 @@
 #include "web_setup_devices.h"
 #include "web_setup_files.h"
 #include "web_setup_history.h"
+#include "web_setup_icons.h"
 #include "web_setup_labels.h"
 #include "web_setup_layout.h"
 #include "web_setup_leds.h"
@@ -214,6 +215,9 @@ void RemoteScreenService::init(RemoteScreenManager* screens) {
         if (web_files_) {
             web_files_->forget();
         }
+        if (web_icons_) {
+            web_icons_->forget();
+        }
     });
     settings.set_remote_input_check(
         [] { return remote::RemotePointer::instance().owns(lv_indev_active()); });
@@ -331,6 +335,9 @@ void RemoteScreenService::apply_server() {
     if (!web_sounds_) {
         web_sounds_ = std::make_unique<web_setup::SoundsEndpoint>(web_setup::app_sounds_env());
     }
+    if (!web_icons_) {
+        web_icons_ = std::make_unique<web_setup::IconsEndpoint>(web_setup::app_icons_env());
+    }
     if (!web_plugins_) {
         web_plugins_ = std::make_unique<web_setup::PluginsEndpoint>(web_setup::app_plugins_env());
     }
@@ -423,6 +430,9 @@ void RemoteScreenService::stop_server() {
     if (web_files_) {
         web_files_->forget();
     }
+    if (web_icons_) {
+        web_icons_->forget();
+    }
     RemoteScreenSettingsManager::instance().set_control_active(false);
     if (remote::RemotePointer::instance().pressed()) {
         auto& ptr = remote::RemotePointer::instance();
@@ -514,6 +524,12 @@ SetupReply RemoteScreenService::answer_web_setup(SetupRoute route, const std::st
                               route == SetupRoute::DeleteSound;
     if (sounds_route) {
         return web_sounds_ ? web_sounds_->handle(route, body, query) : SetupReply{503, {}};
+    }
+    const bool icons_route = route == SetupRoute::GetIcons || route == SetupRoute::UploadIcon ||
+                             route == SetupRoute::DownloadIcon || route == SetupRoute::DeleteIcon ||
+                             route == SetupRoute::RevertIcons;
+    if (icons_route) {
+        return web_icons_ ? web_icons_->handle(route, body, query) : SetupReply{503, {}};
     }
     if (settings_route && web_settings_) {
         return web_settings_->handle(route, body);

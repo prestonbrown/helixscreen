@@ -20,7 +20,7 @@ the page footer and the user guide credit him.
 | `include/web_setup_pin.h` | `PinGate`: the screen-lock PIN in front of every route |
 | `include/web_setup_settings.h` | The settings engine: the XML scan, `setting_actions()`, `excluded_rows()`, `sub_pages()` |
 | `include/web_setup_materials.h`, `web_setup_zoffset.h`, `web_setup_themes.h`, `web_setup_devices.h`, `web_setup_leds.h`, `web_setup_labels.h` | One endpoint per record-shaped area |
-| `include/web_setup_files.h`, `web_setup_plugins.h`, `web_setup_sounds.h`, `web_setup_history.h` | The Files tab |
+| `include/web_setup_files.h`, `web_setup_plugins.h`, `web_setup_sounds.h`, `web_setup_icons.h`, `web_setup_history.h` | The Files tab |
 | `assets/web/setup/` | The page: static HTML/JS/CSS, no build step, `tabs.js` the tab bar |
 
 ## Rules every area keeps
@@ -373,6 +373,42 @@ write error removes the temp file. At the end the file is parsed as the app load
 must hold a sound; only then is it renamed into place. Nothing the device has is overwritten,
 and the active theme cannot be deleted. One upload at a time.
 
+### Custom icons
+
+The user's icon folder (`helix::writable_path("icons")`, prestonbrown/helixscreen#939): the
+pictures every icon picker offers under "Your icons" (`include/user_icons.h`,
+`include/ui_user_icons.h`).
+
+| Route | Does |
+|---|---|
+| `GET icons` | `{"icons":[{"name","file","status","used_by"}],"max_bytes","max_side","max_icons"}`; `used_by` names each tile showing the icon, on any printer, as "Printer: Tile". One request converts at most four new files; the rest are `pending` until a later one |
+| `POST upload/icon?name=` | The picture as the raw body, at most 512 KB. 201; 400 `bad_name`/`empty`/`not_image`/`too_many_pixels`/`undecodable`/`blank`; 409 `exists`/`limit`; 413; 507 `no_space`/`write_failed` |
+| `GET icons/file?name=` | An icon's source file, typed by its magic bytes and named `<name>.<png\|jpg\|bmp>`, never by the folder's file name |
+| `POST icons/delete` | `{"name"}`; 409 `in_use` with `used_by` while a tile shows it |
+| `POST icons/revert` | Undoes the last upload (409 `in_use` once a tile took it; 409 `changed_on_device` unless the file is still the one placed, same name, inode, size and mtime) or delete (409 `exists` once the name is back); 404 `nothing_to_revert` |
+
+The upload is the sound-theme state machine (`FileUpload::open_checked`), so it passes the
+same gates: a paired browser, the cross-site rules, the lock PIN, the header-stage size cap,
+free space for the length plus 1 MB, one upload at a time and the 60 s deadline. The name
+comes from the query only and must be `[a-z0-9_-]{1,32}`, so it never forms a path; the
+body lands in `<name>.part` (`O_EXCL | O_NOFOLLOW`). At the end the bytes are sniffed
+(PNG, JPEG or BMP magic, never the extension, so no other stb loader sees them), their
+declared size checked (512 x 512 at most) and the whole picture decoded and converted to
+the cache; only then is it renamed to `<name>.<png|jpg|bmp>` with `rename_no_replace`. A
+name the folder already has, under any extension, is refused, and 64 icons is the limit.
+The decode runs under a memory ceiling sized from the declared dimensions
+(`include/stb_alloc_budget.h`): stb_image inflates a PNG until its stream ends, so a
+small file could otherwise ask for hundreds of megabytes. A conversion that fails in a
+way the same bytes always would (not an image, too many pixels, undecodable, blank), or
+never finishes, leaves `<name>.<key>.failed` beside the cache, so the file is not decoded
+again until it changes, across restarts too; a full disk or a vanished file leaves none. Every file this area serves or keeps is
+opened `O_NOFOLLOW | O_NONBLOCK` and must be a regular file, and the server writes no
+`Content-Disposition` filename it cannot quote (`is_safe_attachment_name`).
+A delete keeps the file's bytes (at most 512 KB) as its revert; both reverts are dropped
+when the server stops or the paired browsers are forgotten. Every change asks the UI
+thread to reread the folder, so a replaced icon redraws and a deleted one is withdrawn.
+Files put in the folder by hand get the same checks when the folder is read.
+
 ### History
 
 `GET setup/api/history`: each calibration step's last result from `CalibrationHistory` (the
@@ -386,5 +422,5 @@ Hardware Health shows it. Read only: the touchscreen's actions on these rows are
 | `[web_setup]` | Every Web Setup case below, and the route walk that holds the PIN gate in front of every route |
 | `[web_settings]` | The XML scan, coverage of every settings row, conditions, kinds, revert |
 | `[web_materials]`, `[web_zoffset]`, `[web_themes]`, `[web_devices]`, `[web_leds]`, `[web_labels]` | One area each: checks, refusals, revert, `changed_on_device` |
-| `[web_setup][files]`, `[plugins]`, `[sounds]`, `[history]` | The Files tab, downloads and the upload state machine |
+| `[web_setup][files]`, `[plugins]`, `[sounds]`, `[icons]`, `[history]` | The Files tab, downloads and the upload state machine |
 | `[remote_screen][http]` | Routes, size caps, the state-changing set |

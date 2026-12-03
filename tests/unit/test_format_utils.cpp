@@ -522,17 +522,39 @@ TEST_CASE("parse_http_date rejects what is not an IMF-fixdate", "[format_utils][
     CHECK(t == 42);
 }
 
-TEST_CASE("Object height carries 'tall' only when there is a height", "[ui][metadata][qidi_3mf]") {
+TEST_CASE("Object height reads as unavailable when unknown", "[ui][metadata][qidi_3mf]") {
     using helix::display_format::format_print_height;
-    CHECK(format_print_height(42.0, true) == std::string("42 mm ") + lv_tr("tall"));
-    CHECK(format_print_height(0.0, true) == helix::format::UNAVAILABLE);
     CHECK(format_print_height(42.0) == "42 mm");
+    CHECK(format_print_height(4.5) == "4.5 mm");
+    CHECK(format_print_height(0.0) == helix::format::UNAVAILABLE);
 }
 
 TEST_CASE("Layer height reads as unavailable when unknown", "[ui][metadata][qidi_3mf]") {
     using helix::display_format::format_layer_height;
     CHECK(format_layer_height(0.2) == "0.20 mm");
     CHECK(format_layer_height(0.0) == helix::format::UNAVAILABLE);
+}
+
+TEST_CASE("Layer stack shows what is known of the count and the height",
+          "[ui][metadata][layer_stack]") {
+    using helix::display_format::format_layer_stack;
+    const struct {
+        uint32_t count;
+        double height;
+        const char* want;
+    } cases[] = {
+        {240, 0.2, "240 × 0.20 mm"},
+        {1, 0.12, "1 × 0.12 mm"},
+        {240, 0.0, "240 layers"},
+        {1, 0.0, "1 layer"},
+        {0, 0.28, "0.28 mm"},
+        {0, -1.0, helix::format::UNAVAILABLE},
+        {0, 0.0, helix::format::UNAVAILABLE},
+    };
+    for (const auto& c : cases) {
+        INFO(c.count << " / " << c.height);
+        CHECK(format_layer_stack(c.count, c.height) == c.want);
+    }
 }
 
 TEST_CASE("parse_http_date keeps scanf's field widths and spacing", "[format_utils][http_date]") {

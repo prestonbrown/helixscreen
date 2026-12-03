@@ -196,6 +196,23 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK_FALSE(painted_in(buf, 20, 40, 70, 99));
     const auto* row = static_cast<const uint8_t*>(lv_draw_buf_goto_xy(buf, 0, 69));
     CHECK(row[30 * 4 + 0] < 64); // bore (black) at the middle, not wall (white)
+
+    // The same holds where the last piece is an arc: a line along y = 40 into a quarter turn
+    // about (30, 60) that ends at (50, 60), heading down.
+    pg::FilamentPath bend;
+    bend.add_line(10.0f, 40.0f, 30.0f, 40.0f);
+    bend.add_arc(30.0f, 60.0f, 20.0f, -1.5707963f, 1.5707963f);
+    const auto paint_bend = [&](bool open_end) {
+        lv_canvas_fill_bg(canvas, lv_color_black(), LV_OPA_TRANSP);
+        lv_layer_t layer;
+        lv_canvas_init_layer(canvas, &layer);
+        stroke_path(&layer, bend, passes, 2, false, open_end);
+        lv_canvas_finish_layer(canvas, &layer);
+    };
+    paint_bend(false);
+    CHECK(painted_in(buf, 46, 54, 61, 64));
+    paint_bend(true);
+    CHECK_FALSE(painted_in(buf, 40, 59, 61, 99));
     lv_obj_delete(canvas);
     lv_draw_buf_destroy(buf);
 }

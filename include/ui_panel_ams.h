@@ -270,6 +270,7 @@ class AmsPanel : public PanelBase {
     int relayout_passes_ = 0; ///< how deep create_slots() is in laying a too-tall unit out again
     bool relayout_pending_ = false; ///< a relayout_if_capped() pass is queued
     lv_obj_t* slot_grid_ = nullptr; ///< Container for dynamically created slots
+    helix::ui::WidgetRef lane_row_; ///< slot_grid_'s parent, the row the lanes scroll in
 
     // === Filament Path Canvas ===
 
@@ -284,6 +285,9 @@ class AmsPanel : public PanelBase {
     helix::ui::BypassSpoolWidgets bypass_widgets_{};
 
     static void on_path_canvas_size_changed(lv_event_t* e);
+    /// The lanes' row scrolled sideways: the path, the bypass spool and the endless-spool
+    /// arrows follow the lanes in view.
+    static void on_lane_row_scrolled(lv_event_t* e);
     void detach_path_canvas_hooks();
 
     // === Endless Spool Arrows Canvas ===

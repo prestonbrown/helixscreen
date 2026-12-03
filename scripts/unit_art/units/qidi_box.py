@@ -8,6 +8,7 @@ pane is shallow; its roof climbs gently to the rear and clears the spools, and i
 down to the base, whose sides climb toward the rear. A white slider latch sits on the base's
 top edge, over a darker band across the top of the front.
 """
+import math
 from pathlib import Path
 
 from .. import kit, spool
@@ -26,6 +27,10 @@ BODY, SEAM, BAND = "#b8bbc1", "#8f9298", "#9c9fa5"
 SMOKE, FRAME = "#2f3239", "#1b1c20"
 FLOOR, DIVIDER = "#141518", "#0f1013"
 LATCH = "#eef0f3"
+EYELET, EYELET_R = "#c3c6cc", 0.018
+# Where the feeders' eyelets lie in the floor plate, and half the width of each one's sensor region:
+# the lid's foot in front of it and the strip of plate that shows, clear of the latch.
+FEED_Y, FEED_HALF = 0.115, 0.035
 CENTERS = [W * f for f in (0.16, 0.385, 0.615, 0.84)]
 SPOOL_Y = D * 0.48
 # Three fifths of the spool above the base's top edge.
@@ -37,6 +42,15 @@ _REPO = Path(__file__).resolve().parents[3]
 def _side_z(y):
     """The height of the base's sloped side top at depth y: the line the lid sits on."""
     return ZF + (ZB - ZF) * y / D
+
+
+def _eyelet(sc, xc, y, z):
+    """A metal eyelet lying in the floor plate: a ring round a dark hole."""
+    def ring(r):
+        return [(xc + r * math.cos(2 * math.pi * i / 24), y + r * math.sin(2 * math.pi * i / 24), z) for i in range(24)]
+    sc.poly(ring(EYELET_R), EYELET)
+    sc.poly(ring(EYELET_R * 0.5), "#050506")
+    sc.line(ring(EYELET_R) + ring(EYELET_R)[:1], "#f4f5f7", 0.0015, 0.8)
 
 
 def _lid_profile():
@@ -92,6 +106,16 @@ def draw_art(sc, colors, tier):
     rim = [p for p in prof if p[0] < 0.04 and p[1] > LID_FRONT - 0.02]
     rim_y, rim_z = rim[len(rim) // 2]
     sc.line([(0.0, rim_y - 0.001, rim_z), (W, rim_y - 0.001, rim_z)], "#9ea2a9", 0.004 * thick, 0.9)
+
+    # Each bay's filament feeder: a metal eyelet in the dark plate in front of its spool, where the
+    # lane's entry (prep) sensor sees filament go in. The plate's front lies behind the lid's
+    # foot, so the eyelet sits on the strip of it that shows.
+    for lane, xc in enumerate(CENTERS):
+        if detail:
+            _eyelet(sc, xc, FEED_Y, ZF + 0.001)
+        kit.sensor_region(sc, lane, "prep", [(a, b, z) for a in (xc - FEED_HALF, xc + FEED_HALF)
+                                             for b, z in ((-0.003, ZF), (-0.003, ZF + 0.035),
+                                                          (FEED_Y + 0.025, ZF))])
 
     # The slider latch on the base's top edge, at the middle.
     xm = W / 2

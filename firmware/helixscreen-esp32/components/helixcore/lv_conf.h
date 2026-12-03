@@ -167,7 +167,7 @@
 #define LV_DPI_DEF 160
 
 /** Align the stride of all layers and images to this many bytes. */
-/* esp_lcd draw_bitmap expects packed rows */
+/* Packed rows: flush_cb copies chunks row by row into the full-width shadow */
 #define LV_DRAW_BUF_STRIDE_ALIGN 1
 
 /** Align the start address of draw_buf addresses to this many bytes. */
@@ -1548,8 +1548,10 @@
 /** Roller
  *
  *  Enable: LV_USE_LABEL
+ *  Off: no screen the firmware opens has one (scripts/check_esp32_xml_bindings.py
+ *  fails a shipped screen that uses a disabled tag).
  */
-#define LV_USE_ROLLER 1
+#define LV_USE_ROLLER 0
 
 /** Scale */
 #define LV_USE_SCALE 0
@@ -1569,8 +1571,9 @@
 
 #endif /*LV_USE_SPAN*/
 
-/** Spinbox */
-#define LV_USE_SPINBOX 1
+/** Spinbox
+ *  Off: no screen the firmware opens has one. */
+#define LV_USE_SPINBOX 0
 
 /** Spinner */
 #define LV_USE_SPINNER 1

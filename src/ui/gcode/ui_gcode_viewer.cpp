@@ -1035,6 +1035,7 @@ void helix::ui::gcode_viewer_set_clear_callback(lv_obj_t* obj,
 }
 
 void helix::ui::gcode_viewer_clear_all_active() {
+    helix::ui::gcode_viewer_discard_handoff();
     // Copy the list first — helix::ui::gcode_viewer_clear() doesn't mutate it (only
     // _delete_cb does), so a direct iteration would also be safe, but a copy
     // future-proofs against subtle changes to the clear path.

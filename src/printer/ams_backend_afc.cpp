@@ -64,6 +64,11 @@ std::string timed_out_line(const std::string& what) {
     return std::string(lv_tr(what.c_str())) + lv_tr(" (timed out)");
 }
 
+/// Whether an AFC.units type token names a unit AFC_ACE.py drives ("ACE", "ACE2").
+bool is_ace_unit_type(const std::string& type) {
+    return type.rfind("ACE", 0) == 0;
+}
+
 /// The section of AFC_Macro_Vars.cfg holding the tip-forming variables.
 constexpr const char* kMacroVarsSection = "gcode_macro AFC_MacroVars";
 
@@ -844,11 +849,11 @@ bool AmsBackendAfc::load_sensor_at_hub(int slot_index) const {
     const std::string lane_name = slots_.name_of(slot_index);
     if (lane_name.empty())
         return false;
-    // AFC_ACE.py: an ACE unit's lanes ("ACE" and "ACE2" units) have no load switch, and AFC
-    // reads `load` as the lane staged at the hub.
+    // AFC_ACE.py: an ACE unit's lanes have no load switch, and AFC reads `load` as the lane
+    // staged at the hub.
     for (const AfcUnitInfo& unit : unit_infos_) {
         if (std::find(unit.lanes.begin(), unit.lanes.end(), lane_name) != unit.lanes.end())
-            return unit.type.rfind("ACE", 0) == 0;
+            return is_ace_unit_type(unit.type);
     }
     return false;
 }
@@ -1046,6 +1051,121 @@ AmsBackendAfc::recovery_actions_for_lane(const std::string& lane) const {
     return actions;
 }
 
+namespace {
+
+/// AFC.py TOOL_LOAD's refusal when the hub sensor reads filament, after the lane name.
+constexpr const char* kHubNotClearText = "Hub not clear when trying to load";
+
+/// AFC lane status words that place a lane's filament out on the shared path, past
+/// its own lane (AFC_lane.py AFCLaneState).
+bool status_on_shared_path(const std::string& status) {
+    return status == "Tooled" || status == "Tool Loaded" || status == "Tool Loading" ||
+           status == "Tool Unloading" || status == "HUB Loading";
+}
+
+bool is_direct_route(const std::string& hub) {
+    return hub.empty() || hub == "direct" || hub == "direct_load";
+}
+
+} // namespace
+
+int AmsBackendAfc::hub_lane_blocking_locked(const std::string& loading_lane) const {
+    // Caller holds mutex_.
+    const auto route = lane_hub_routing_.find(loading_lane);
+    if (route == lane_hub_routing_.end() || is_direct_route(route->second)) {
+        return -1;
+    }
+    std::vector<std::string> others;
+    for (int i = 0; i < slots_.slot_count(); ++i) {
+        const std::string name = slots_.name_of(i);
+        const auto r = lane_hub_routing_.find(name);
+        if (name != loading_lane && r != lane_hub_routing_.end() && r->second == route->second) {
+            others.push_back(name);
+        }
+    }
+    // Live status first: the lane AFC holds in the toolhead, or whose status word
+    // puts it on the shared path. Two such lanes contradict each other.
+    std::vector<std::string> live;
+    for (const auto& lane : others) {
+        const auto sensors = lane_sensors_.find(lane);
+        const bool on_path =
+            lane == toolhead_lane_ ||
+            (sensors != lane_sensors_.end() && status_on_shared_path(sensors->second.status));
+        if (on_path) {
+            live.push_back(lane);
+        }
+    }
+    if (live.size() > 1) {
+        return -1;
+    }
+    if (live.size() == 1) {
+        return slots_.index_of(live.front());
+    }
+    // Nothing live says: the lane the toolhead last let go of, which a toolchange
+    // unloads back through the hub. Any load that finishes clears it.
+    if (std::find(others.begin(), others.end(), previous_toolhead_lane_) != others.end()) {
+        return slots_.index_of(previous_toolhead_lane_);
+    }
+    return -1;
+}
+
+std::optional<helix::ErrorEvent>
+AmsBackendAfc::hub_blocked_event_locked(const std::string& detail) const {
+    // Caller holds mutex_.
+    if (!helix::text_io::contains_ignore_case(detail, kHubNotClearText)) {
+        return std::nullopt;
+    }
+    const std::string loading = lane_named_by_locked(detail);
+    const int loading_slot = slots_.index_of(loading);
+    if (loading_slot < 0) {
+        return std::nullopt;
+    }
+    const int hub_slot = hub_lane_blocking_locked(loading);
+    const std::string hub_lane = hub_slot >= 0 ? slots_.name_of(hub_slot) : std::string{};
+
+    const std::string body =
+        hub_slot >= 0
+            ? fmt::format(
+                  fmt::runtime(lv_tr("{} couldn't load: {}'s filament is still in the hub.")),
+                  loading, hub_lane)
+            : fmt::format(fmt::runtime(lv_tr("{} couldn't load: filament is still in the hub.")),
+                          loading);
+
+    std::vector<helix::RecoveryAction> actions;
+    // AFC's own instruction for this fault: load the lane with its tool macro, then
+    // resume. The load is its own step: a load AFC fails it reports and pauses on
+    // without raising, so a RESUME sent behind it would resume with nothing loaded.
+    // The presenter offers Resume once the status shows the lane loaded. The load
+    // pushes filament to the nozzle, so it needs the hotend up.
+    const int tool = slots_.tool_for_slot(loading_slot);
+    helix::RecoveryAction load;
+    load.label = tool >= 0 ? fmt::format(fmt::runtime(lv_tr("Load T{}")), tool)
+                           : fmt::format(fmt::runtime(lv_tr("Load {}")), loading);
+    // HEAD_LABEL_OK: AFC's T<n> is the lane's own load macro (its map), as AFC's text names it
+    load.gcode = tool >= 0 ? "T" + std::to_string(tool) : "CHANGE_TOOL LANE=" + loading;
+    load.log_tag = "afc::load_lane";
+    load.style = "primary";
+    load.needs_hot_nozzle = true;
+    load.requires_paused = true;
+    load.waits_for_clear_hub = true;
+    load.resume_after_load_lane = loading_slot;
+    actions.push_back(std::move(load));
+    if (hub_slot >= 0) {
+        // Lane to spool only: no heat.
+        actions.push_back({fmt::format(fmt::runtime(lv_tr("Eject {}")), hub_lane),
+                           "LANE_UNLOAD LANE=" + hub_lane, "afc::lane_unload", ""});
+    }
+    actions.push_back({lv_tr("Recover"), "AFC_RESET", "afc::reset", "danger"});
+
+    helix::ErrorEvent e = helix::make_ams_fault_event(
+        helix::ErrorSource::AFC, lv_tr("Filament System Error"), body, std::move(actions));
+    e.raw_detail = detail;
+    e.hub_blocked = helix::HubBlockedLoad{
+        loading_slot, hub_slot, hub_lane,
+        fmt::format(fmt::runtime(lv_tr("The hub is clear. {} can load now.")), loading)};
+    return e;
+}
+
 std::optional<helix::ErrorEvent> AmsBackendAfc::current_error() const {
     std::lock_guard<std::mutex> lock(mutex_);
     return fault_event_locked(std::string(), current_lane_name_);
@@ -1076,6 +1196,13 @@ std::optional<helix::ErrorEvent> AmsBackendAfc::fault_event_locked(const std::st
     // condition the firmware does not agree is an error.
     if (!error_state_) {
         return std::nullopt;
+    }
+
+    if (auto hub_blocked = hub_blocked_event_locked(
+            !cause.empty()
+                ? cause
+                : (last_message_type_ == "error" ? last_seen_message_ : std::string{}))) {
+        return hub_blocked;
     }
 
     helix::ErrorEvent e =
@@ -1130,13 +1257,20 @@ AmsBackendAfc::classify_error(const std::string& raw_line,
                                            build_recovery_actions());
     }
 
-    // 2) Catch-all: any pausing !! while AFC is in an error state.
+    // 2) A load the hub refused, during a print: its own wording and actions.
+    if (ctx.is_paused) {
+        if (auto hub_blocked = hub_blocked_event_locked(detail)) {
+            return hub_blocked;
+        }
+    }
+
+    // 3) Catch-all: any pausing !! while AFC is in an error state.
     if (ctx.is_paused && error_state_) {
         return helix::make_ams_fault_event(helix::ErrorSource::AFC, lv_tr("Filament System Error"),
                                            detail, build_recovery_actions());
     }
 
-    // 3) Not an AFC-owned fault — let the generic classifier handle it.
+    // 4) Not an AFC-owned fault — let the generic classifier handle it.
     return std::nullopt;
 }
 
@@ -1168,15 +1302,18 @@ AmsBackendAfc::toolchange_phase_template(StepOperationType op) const {
     // trailing wipe re-reports the brush phase; AmsState::set_narration_phase()
     // latches the high-water index and swallows it.
     //
-    // The tip step follows AFC.cfg (update_tip_method_from_config()): a cut where a cutter is
-    // on, tip forming where form_tip is, and no step while neither is, or is not yet known.
+    // The unload's cut and tip steps follow AFC's unload_sequence(): do_tool_cut_tip_form() runs
+    // the toolhead cut (tool_cut) and then tip forming (form_tip), each when its flag is on, both
+    // before the retract out of the toolhead. No step shows for a flag that is off or not yet
+    // known. A hub cut, after the retract, has no step: AFC narrates nothing for it, so it could
+    // never light.
     // The purge, brush and kick steps follow the [AFC] poop, wipe and kick flags the same way:
     // AFC runs each macro only when its flag is on. Until AFC.cfg has loaded all three show.
-    TipMethod tip = TipMethod::NONE;
+    TipConfig tip;
     ServiceStepConfig service;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        tip = system_info_.tip_method;
+        tip = unload_tip_steps_locked();
         if (service_step_config_)
             service = *service_step_config_;
     }
@@ -1195,10 +1332,16 @@ AmsBackendAfc::toolchange_phase_template(StepOperationType op) const {
         return phases;
     };
     const auto with_tip = [tip](std::vector<ToolchangePhase> phases) {
-        if (tip == TipMethod::CUT)
-            phases.insert(phases.begin() + 1, {"cut", "Cut tip", true});
-        else if (tip == TipMethod::TIP_FORM)
-            phases.insert(phases.begin() + 1, {"form_tip", "Form tip", true});
+        const auto unload = std::find_if(phases.begin(), phases.end(),
+                                         [](const ToolchangePhase& p) { return p.id == "unload"; });
+        if (unload == phases.end())
+            return phases;
+        std::vector<ToolchangePhase> before;
+        if (tip.tool_cut)
+            before.push_back({"cut", "Cut tip", true});
+        if (tip.form_tip)
+            before.push_back({"form_tip", "Form tip", true});
+        phases.insert(unload, before.begin(), before.end());
         return phases;
     };
     switch (op) {
@@ -1276,6 +1419,10 @@ AmsBackendAfc::match_narration_phase(const std::string& narration) const {
         return "poop";
     if (has("kick"))
         return "kick";
+    // Every AFC_Cut line is part of the cut, "Performing Quick Tip Form" included, so this
+    // precedes the tip-forming needle.
+    if (s.rfind("afc cut ", 0) == 0)
+        return "cut";
     // AFC_form_tip.py prefixes every step "AFC-TIP-FORM:", its retraction step included, so
     // this precedes the retract needle.
     if (has("tip form"))
@@ -1330,7 +1477,7 @@ AmsBackendAfc::match_bare_narration_phase(const std::string& line) const {
     // tests/unit/test_afc_console_corpus.cpp, captured from a live BoxTurtle:
     //
     //   Loading lane3                          -> feed
-    //   Unloading lane1                        -> form_tip when AFC.cfg forms tips, else unload
+    //   Unloading lane1                        -> cut, form_tip or unload (unload_first_phase())
     //   AFC-TIP-FORM: <step>                   -> form_tip
     //   AFC-TIP-FORM: Done                     -> unload
     //   lane3 is now loaded in toolhead t:0    -> load
@@ -1338,9 +1485,9 @@ AmsBackendAfc::match_bare_narration_phase(const std::string& line) const {
     //   Setting extruder temperature to 220.0 and waiting for extruder to reach temperature
     //                                          -> heat
     //
-    // TOOL_UNLOAD names the lane before it forms the tip, and tip forming
-    // reports its own Done, so with form_tip on the lane line lights the tip
-    // step and Done moves the bar to the retract.
+    // TOOL_UNLOAD names the lane before it cuts or forms the tip, and tip
+    // forming reports its own Done, so the lane line lights the first of those
+    // steps and Done moves the bar to the retract.
     //
     // TOOL_LOAD and TOOL_UNLOAD name the lane BEFORE _check_extruder_temp()
     // heats for it, so on a cold nozzle "Loading lane0" is followed by the heat
@@ -1419,12 +1566,17 @@ std::optional<StepOperationType> AmsBackendAfc::firmware_step_operation() const 
 }
 
 std::string AmsBackendAfc::unload_first_phase() const {
-    // Tip forming ends on its own "Done" line, which hands the bar to the retract.
-    // AFC_Cut has no such end line at the default verbosity, so lighting the cut
-    // here would hold it through the whole retract; the cut's own lines are the
-    // only thing that could light it, and they arrive after the lane is named.
+    // TOOL_UNLOAD names the lane, then cuts, then forms the tip, then retracts. A step after
+    // the cut cannot light first: the bar only advances, so it would swallow the cut's own
+    // lines. AFC_Cut prints no line when the cut ends, so the cut step holds until the next
+    // step's own line (tip forming, or the unload's end).
     std::lock_guard<std::mutex> lock(mutex_);
-    return system_info_.tip_method == TipMethod::TIP_FORM ? "form_tip" : "unload";
+    const TipConfig tip = unload_tip_steps_locked();
+    if (tip.tool_cut)
+        return "cut";
+    if (tip.form_tip)
+        return "form_tip";
+    return "unload";
 }
 
 bool AmsBackendAfc::is_narration_drift_candidate(const std::string& line) const {
@@ -2420,7 +2572,14 @@ void AmsBackendAfc::apply_afc_state(const afc::StateDelta& afc, std::string& def
     // being worked. "Is the toolhead occupied" wants current_load and only
     // current_load — see can_recover_lane_position()'s toolhead guard.
     if (afc.mentions_load) {
-        toolhead_lane_ = afc.current_load.value_or("");
+        std::string now = afc.current_load.value_or("");
+        if (!now.empty()) {
+            // A load finished: whatever an earlier unload left in the hub went through.
+            previous_toolhead_lane_.clear();
+        } else if (!toolhead_lane_.empty()) {
+            previous_toolhead_lane_ = toolhead_lane_;
+        }
+        toolhead_lane_ = std::move(now);
     }
 
     // What the toolhead holds is current_load's alone. current_lane names a lane
@@ -2517,6 +2676,9 @@ void AmsBackendAfc::apply_afc_state(const afc::StateDelta& afc, std::string& def
         } else if (msg_text != last_seen_message_) {
             last_seen_message_ = msg_text;
             rederive_lane_sensors_locked();
+            if (msg_type == "warning" || msg_type == "error") {
+                ++system_info_.firmware_alert_count;
+            }
 
             // The seed answers one question — is the text at the queue head
             // the one a previous session already surfaced — so it is spent
@@ -3865,6 +4027,9 @@ void AmsBackendAfc::rebuild_unit_map_from_klipper() {
                     if (sys_unit.name == display_name) {
                         sys_unit.topology = ui.topology;
                         sys_unit.lane_is_hub_routed = ui.lane_is_hub_routed;
+                        // An ACE's LANE_UNLOAD stops short of its spring-loaded feeder,
+                        // which keeps the strand until its lever is pressed.
+                        sys_unit.unload_leaves_strand_gripped = is_ace_unit_type(ui.type);
                         // For HUB units, derive physical tool label from extruder
                         // name. An unrecognisable name leaves hub_tool_label at its
                         // -1 "absent" default rather than inventing a number.
@@ -4252,6 +4417,20 @@ AmsBackendAfc::parse_configfile_topology(const nlohmann::json& response) {
     static constexpr const char* kOpenamsPrefix = "afc_openams ";
     for (auto it = settings->begin(); it != settings->end(); ++it) {
         const std::string key = helix::text_io::to_lower(it.key());
+        if (key == "afc_form_tip" && it.value().is_object()) {
+            topo.tip_form = helix::tip::values_from_settings(it.value());
+            continue;
+        }
+        if (key == "afc" && it.value().is_object()) {
+            topo.form_tip_cmd = helix::json_util::safe_string(it.value(), "form_tip_cmd");
+            if (const auto* v = helix::json_util::find_member(it.value(), "tool_cut")) {
+                topo.tool_cut = helix::json_util::as_bool(*v);
+            }
+            if (const auto* v = helix::json_util::find_member(it.value(), "form_tip")) {
+                topo.form_tip = helix::json_util::as_bool(*v);
+            }
+            continue;
+        }
         if (key.rfind(kOpenamsPrefix, 0) == 0 && it.value().is_object()) {
             const auto oams = it.value().find("oams");
             if (oams != it.value().end() && oams->is_string()) {
@@ -4297,6 +4476,15 @@ void AmsBackendAfc::apply_configfile_topology(ConfigfileTopology topo) {
         refresh_heads_unlocked();
         unit_oams_names_ = std::move(topo.oams_names);
         toolchanger_extruder_sections_ = std::move(topo.toolchanger_extruders);
+        tip_form_values_ = topo.tip_form;
+        form_tip_cmd_ = std::move(topo.form_tip_cmd);
+        afc_tool_cut_setting_ = topo.tool_cut;
+        afc_form_tip_setting_ = topo.form_tip;
+        // What Klipper runs wins over the AFC.cfg copy and any runtime switch before it.
+        if (topo.form_tip && tip_config_ && !form_tip_runtime_) {
+            tip_config_->form_tip = *topo.form_tip;
+            refresh_tip_method_locked();
+        }
         if (!topo.extruder_sensor_fitted.empty()) {
             extruder_sensor_fitted_ = std::move(topo.extruder_sensor_fitted);
             sensor_changed = refresh_unit_toolhead_sensors_unlocked();
@@ -4388,8 +4576,11 @@ bool AmsBackendAfc::refresh_unit_toolhead_sensors_unlocked() {
     return changed;
 }
 
-void AmsBackendAfc::query_afc_configfile_topology() {
+void AmsBackendAfc::query_afc_configfile_topology(std::function<void()> on_done) {
     if (!client_) {
+        if (on_done) {
+            on_done();
+        }
         return;
     }
 
@@ -4402,16 +4593,22 @@ void AmsBackendAfc::query_afc_configfile_topology() {
     auto token = lifetime_.token();
     client_->send_jsonrpc(
         "printer.objects.query", params,
-        [this, token](const nlohmann::json& response) {
+        [this, token, on_done](const nlohmann::json& response) {
             // WS thread: reduce the whole resolved config to a few names here so
             // the deferred body carries only those, not a copy of the DOM.
             // L081 Mechanism C: the body mutates members under mutex_.
             token.defer("AmsBackendAfc::query_afc_configfile_topology_success",
-                        [this, topo = parse_configfile_topology(response)]() mutable {
+                        [this, on_done, topo = parse_configfile_topology(response)]() mutable {
                             apply_configfile_topology(std::move(topo));
+                            if (on_done) {
+                                on_done();
+                            }
                         });
         },
-        [](const MoonrakerError& err) {
+        [token, on_done](const MoonrakerError& err) {
+            if (on_done) {
+                token.defer("AmsBackendAfc::query_afc_configfile_topology_error", on_done);
+            }
             spdlog::debug("[AMS AFC] Failed to query configfile: {} — tool indices stay derived "
                           "from section names",
                           err.message);
@@ -5497,6 +5694,70 @@ void AmsBackendAfc::clear_slot_override(int slot_index) {
     emit_event(kEventSlotChanged, std::to_string(slot_index));
 }
 
+AmsError AmsBackendAfc::move_lane(int slot_index, float distance_mm,
+                                  std::function<void()> on_done) {
+    std::string lane_name;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        lane_name = slots_.name_of(slot_index);
+        if (lane_name.empty()) {
+            return AmsErrorHelper::invalid_slot(lane_noun(), slot_index, slots_.slot_count() - 1);
+        }
+    }
+    // LANE_MOVE rejects a zero distance.
+    if (!std::isfinite(distance_mm) || distance_mm == 0.0f) {
+        return AmsErrorHelper::command_failed("LANE_MOVE", "zero or non-finite distance");
+    }
+    // DISTANCE is read with get_float (AFC.py cmd_LANE_MOVE). The reply comes once
+    // the move has run, or with the refusal.
+    helix::SharedCallback<void()> done = std::move(on_done);
+    return execute_gcode(
+        fmt::format("LANE_MOVE LANE={} DISTANCE={:g}", lane_name, distance_mm),
+        [done]() {
+            if (done) {
+                done();
+            }
+        },
+        [done](const MoonrakerError&) {
+            if (done) {
+                done();
+            }
+        });
+}
+
+float AmsBackendAfc::jog_travel_limit_mm(int /*slot_index*/) const {
+    return kHubClearMoveMm + kJogTravelMarginMm;
+}
+
+bool AmsBackendAfc::load_completed(int slot_index) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const std::string lane = slots_.name_of(slot_index);
+    if (lane.empty() || toolhead_lane_ != lane) {
+        return false;
+    }
+    // AFC's error_state stays set through the whole pause, until AFC_RESUME clears
+    // it (AFC_error.py), so it says nothing about the load. The action does: a load
+    // AFC finishes sets current_state Idle, one it fails marks the lane Error.
+    if (system_info_.action == AmsAction::LOADING || system_info_.action == AmsAction::ERROR) {
+        return false;
+    }
+    const auto sensors = lane_sensors_.find(lane);
+    return sensors == lane_sensors_.end() || sensors->second.status != "Error";
+}
+
+std::optional<bool> AmsBackendAfc::hub_holds_filament(int slot_index) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto route = lane_hub_routing_.find(slots_.name_of(slot_index));
+    if (route == lane_hub_routing_.end() || is_direct_route(route->second)) {
+        return std::nullopt;
+    }
+    const auto hub = hub_sensors_.find(route->second);
+    if (hub == hub_sensors_.end()) {
+        return std::nullopt;
+    }
+    return hub->second;
+}
+
 bool AmsBackendAfc::can_recover_lane_position(int slot_index) const {
     std::lock_guard<std::mutex> lock(mutex_);
 
@@ -6220,16 +6481,18 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
         const bool info_sendable =
             unlinked && has_filament_info_command_ &&
             (info.brand.empty() || IMoonrakerAPI::is_safe_text_param(info.brand)) &&
-            (info.spool_name.empty() || IMoonrakerAPI::is_safe_text_param(info.spool_name));
+            (info.firmware_filament_name().empty() ||
+             IMoonrakerAPI::is_safe_text_param(info.firmware_filament_name()));
         // A vendor or name still in HelixScreen's record has never reached AFC, so
         // it goes out once, edited or not, before the record lets go of it.
         const auto prior_record = overrides_.find(slot_index);
         const bool record_holds_info =
             prior_record != overrides_.end() &&
             (!prior_record->second.brand.empty() || !prior_record->second.spool_name.empty());
-        const bool info_changed = info.brand != before.brand ||
-                                  info.spool_name != before.spool_name || record_holds_info ||
-                                  unlinking;
+        const bool info_changed =
+            info.brand != before.brand ||
+            info.firmware_filament_name() != before.firmware_filament_name() || record_holds_info ||
+            unlinking;
 
         // Record the user's identity in the override store as well. AFC cannot
         // hold total_weight / color name / filament+vendor ids at all, nor a
@@ -6353,7 +6616,8 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
                     return v.empty() ? std::string() : IMoonrakerAPI::quoted_gcode_param_value(v);
                 };
                 execute_gcode(fmt::format("SET_FILAMENT_INFO LANE={} VENDOR={} NAME={}", lane_name,
-                                          quoted(info.brand), quoted(info.spool_name)));
+                                          quoted(info.brand),
+                                          quoted(info.firmware_filament_name())));
             }
 
             // Tool mapping (lane → tool number) via SET_MAP.
@@ -6915,6 +7179,18 @@ void AmsBackendAfc::update_tip_method_from_config() {
     refresh_tip_method_locked();
 }
 
+AmsBackendAfc::TipConfig AmsBackendAfc::unload_tip_steps_locked() const {
+    // What Klipper runs wins over the AFC.cfg copy, and a runtime switch over both.
+    TipConfig tip = tip_config_.value_or(TipConfig{});
+    if (afc_tool_cut_setting_)
+        tip.tool_cut = *afc_tool_cut_setting_;
+    if (form_tip_runtime_)
+        tip.form_tip = *form_tip_runtime_;
+    else if (afc_form_tip_setting_)
+        tip.form_tip = *afc_form_tip_setting_;
+    return tip;
+}
+
 void AmsBackendAfc::refresh_tip_method_locked() {
     const bool status_hub_cut =
         std::any_of(hub_cut_.begin(), hub_cut_.end(), [](const auto& kv) { return kv.second; });
@@ -6941,7 +7217,8 @@ std::vector<helix::printer::DeviceSection> AmsBackendAfc::get_device_sections() 
     std::lock_guard<std::mutex> lock(mutex_);
     auto sections = helix::printer::afc_default_sections();
 
-    if (system_info_.tip_method != TipMethod::TIP_FORM) {
+    // AFC forms the tip whenever form_tip is on, after the cut where tool_cut is on too.
+    if (!unload_tip_steps_locked().form_tip) {
         sections.erase(std::remove_if(sections.begin(), sections.end(),
                                       [](const helix::printer::DeviceSection& s) {
                                           return s.id == "tip_forming";
@@ -7023,10 +7300,10 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
 
     auto actions = helix::printer::afc_default_actions();
 
-    // get_device_sections() drops the tip_forming section unless tip forming
-    // is the active method; the section's actions go with it. An action whose
-    // section is not declared renders nowhere.
-    if (system_info_.tip_method != TipMethod::TIP_FORM) {
+    // get_device_sections() drops the tip_forming section unless AFC forms tips;
+    // the section's actions go with it. An action whose section is not declared
+    // renders nowhere.
+    if (!unload_tip_steps_locked().form_tip) {
         actions.erase(
             std::remove_if(actions.begin(), actions.end(),
                            [](const DeviceAction& a) { return a.section == "tip_forming"; }),

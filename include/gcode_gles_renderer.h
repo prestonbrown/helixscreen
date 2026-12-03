@@ -51,11 +51,12 @@ constexpr float kCameraLightIntensity = 0.6f;
 constexpr float kFillLightIntensity = 0.2f;
 constexpr float kAmbientIntensity = 0.25f;
 
-// Dark-filament shading. The lift is lower than the 2D renderer's
-// (depth_shading::kLiftStrength): a black part keeps its faces dark here, and
-// the rim light on its outer walls outlines it against the backdrop, which the
-// 2D renderer has no way to draw. The rim's strength is its brightness at a
-// silhouette; its power is how tightly it hugs one (higher = thinner).
+// Dark-filament shading: a low lift keeps a black part's faces dark, and the
+// rim light on its outer walls outlines it against the backdrop. The 2D
+// renderer does the same per segment (depth_shading in gcode_projection.h),
+// with a wider rim because a whole line takes one shade there. The rim's
+// strength is its brightness at a silhouette; its power is how tightly it hugs
+// one (higher = thinner).
 constexpr float kLiftStrength = 0.12f;
 constexpr float kOuterWallRimStrength = 0.45f;
 constexpr float kOuterWallRimPower = 5.0f;

@@ -11,6 +11,7 @@
 #include "ui_bed_drying_modal.h"
 #include "ui_error_reporting.h"
 #include "ui_event_safety.h"
+#include "ui_gcode_viewer.h"
 #include "ui_modal.h"
 #include "ui_nav.h"
 #include "ui_panel_print_status.h"
@@ -362,6 +363,7 @@ void PrintStartController::execute_print_start() {
                             on_cancelled();
                         }
                         if (!success) {
+                            helix::ui::gcode_viewer_discard_handoff();
                             helix::material_zoffset::MaterialZOffsetState::instance()
                                 .note_screen_start_failed(api);
                             helix::TimelapseState::instance().start_ended_without_print();

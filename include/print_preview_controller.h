@@ -141,6 +141,7 @@ class PrintPreviewController {
 
   private:
     bool is_load_for_effective_print(const std::string& print_filename) const;
+    bool try_adopt_handoff(const std::string& filename);
     void schedule_deferred_load();
     static void on_viewer_loaded(lv_obj_t* viewer, void* user_data, bool success);
 

@@ -51,6 +51,14 @@ bool apply_preview_render_mode(lv_obj_t* viewer, const char* log_tag);
 bool preview_viewer_enabled();
 
 /**
+ * @brief May preview G-code be fetched or adopted?
+ *
+ * True when both the render-mode ladder (preview_viewer_enabled()) and the
+ * persisted /display/gcode_3d_enabled config switch allow G-code previews.
+ */
+bool preview_fetch_enabled();
+
+/**
  * @brief Is the preview's render mode left to Auto?
  *
  * True only when no command-line or HELIX_GCODE_MODE override is in force and

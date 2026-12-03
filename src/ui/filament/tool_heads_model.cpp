@@ -331,7 +331,11 @@ std::pair<std::string, std::string> ToolHeadsModel::target_lines(int i, bool nam
 
 std::string ToolHeadsModel::row_label(int i, bool names) const {
     const HeadIdentity head = head_identity(i);
-    return names ? active_head_name_label(head) : active_head_badge_label(head);
+    if (names)
+        return active_head_name_label(head);
+    // A head with no G-code name is known by its extruder ("E0"), as on the
+    // filament path; a configured name stays the badge.
+    return head.name.empty() ? extruder_label(head.index) : active_head_badge_label(head);
 }
 
 void ToolHeadsModel::fit_row_labels(const std::string& key, int cell_w) {

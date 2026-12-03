@@ -1395,7 +1395,7 @@ bool FilamentPanel::handle_preset_longpress(int slot) {
         [slot](lv_obj_t* screen) { get_global_filament_panel().open_preset_macro(screen, slot); },
         macro && macro->names_a_macro() ? *macro->preheat_macro : std::string{},
         !macro || macro->macro_heats());
-    // Fires synchronously on the main thread from the modal's Select button click —
+    // Fires synchronously on the main thread from a product row tap —
     // so call straight through get_global_filament_panel() (singleton, lives for
     // process lifetime) with no defer/lifetime-token needed.
     catalog_picker_.show(screen, std::optional<std::string>(helix::presets::name(slot)),
@@ -2618,14 +2618,6 @@ int FilamentPanel::preheat_slot_for_op(helix::ui::FilamentHeatOp op) const {
     return -1;
 }
 
-std::optional<helix::ui::PreheatTarget>
-FilamentPanel::resolve_material_preheat_temp(int target_slot) const {
-    if (auto resolved = helix::ui::preheat_material_for_slot(target_slot)) {
-        return resolved;
-    }
-    return preset_preheat_material();
-}
-
 std::optional<helix::ui::PreheatTarget> FilamentPanel::preset_preheat_material() const {
     // The panel's own tail: only reached when neither the target lane nor an
     // external spool names a material.
@@ -2642,20 +2634,10 @@ std::optional<helix::ui::PreheatTarget> FilamentPanel::preset_preheat_material()
 
 std::map<std::string, std::string>
 FilamentPanel::macro_temp_prefill(helix::ui::FilamentMacroOp op) const {
-    helix::ui::FilamentHeatOp preheat_op = helix::ui::FilamentHeatOp::Load;
-    switch (op) {
-    case helix::ui::FilamentMacroOp::Load:
-        preheat_op = helix::ui::FilamentHeatOp::Load;
-        break;
-    case helix::ui::FilamentMacroOp::Unload:
-        preheat_op = helix::ui::FilamentHeatOp::Unload;
-        break;
-    case helix::ui::FilamentMacroOp::Purge:
-        preheat_op = helix::ui::FilamentHeatOp::Purge;
-        break;
-    }
-    const int slot = preheat_slot_for_op(preheat_op);
-    const auto material = resolve_material_preheat_temp(slot);
+    const helix::ui::FilamentHeatOp heat_op = helix::ui::heat_op_for(op);
+    const int slot = preheat_slot_for_op(heat_op);
+    const auto material =
+        helix::ui::preheat_material_for_op(heat_op, slot, preset_preheat_material());
     const helix::ui::OpNozzle nozzle = helix::ui::resolve_op_nozzle(
         AmsState::instance().get_backend(), slot, printer_state_, limits_);
     return helix::ui::nozzle_temp_prefill(

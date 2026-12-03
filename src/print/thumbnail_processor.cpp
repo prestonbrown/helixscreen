@@ -1,10 +1,13 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Define STB implementations in this compilation unit only
+// Define STB implementations in this compilation unit only. Every stb_image
+// allocation goes through the budgeted allocator (stb_alloc_budget.h).
 #define STB_IMAGE_IMPLEMENTATION
 #define STB_IMAGE_RESIZE_IMPLEMENTATION
-
+#define STBI_MALLOC(sz) helix::stb_budget_malloc(sz)
+#define STBI_REALLOC(p, newsz) helix::stb_budget_realloc(p, newsz)
+#define STBI_FREE(p) helix::stb_budget_free(p)
 #include "thumbnail_processor.h"
 
 #include "app_globals.h"
@@ -12,6 +15,7 @@
 #include "helix_thread.h"
 #include "lvgl_image_writer.h"
 #include "memory_monitor.h"
+#include "stb_alloc_budget.h"
 #include "system/crash_handler.h"
 #include "thumbnail_cache.h"
 #include "thumbnail_rules.h"

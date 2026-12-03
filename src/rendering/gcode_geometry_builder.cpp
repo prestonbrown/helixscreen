@@ -1144,8 +1144,7 @@ GeometryBuilder::generate_ribbon_vertices(const ToolpathSegment& segment, Ribbon
 
     // Outer walls carry the rim light that outlines a dark part; the flanks of
     // lines inside a surface would alias it into streaks.
-    if (!debug_face_colors_ && (segment.feature_type == FeatureType::OuterWall ||
-                                segment.feature_type == FeatureType::OverhangWall)) {
+    if (!debug_face_colors_ && is_outer_wall(segment.feature_type)) {
         for (auto& fc : face_colors) {
             fc |= RibbonGeometry::kOuterWallStripFlag;
         }

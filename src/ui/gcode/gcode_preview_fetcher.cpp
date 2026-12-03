@@ -7,6 +7,7 @@
 #include "config.h"
 #include "core/file_io.h"
 #include "core/gcode_filename.h"
+#include "core/update_queue.h"
 #include "firmware_3mf_extract.h"
 #include "gcode_preview_cache.h"
 #include "gcode_preview_gate.h"
@@ -25,31 +26,38 @@ using helix::gcode::resolve_gcode_filename;
 
 namespace helix::ui {
 
+struct GcodePreviewFetcher::SharedWaiter {
+    GcodePreviewFetcher* owner = nullptr;
+    LifetimeToken owner_token;
+    RequestPtr req;
+};
+
+std::map<std::string, std::vector<GcodePreviewFetcher::SharedWaiter>>&
+GcodePreviewFetcher::shared_in_flight() {
+    static std::map<std::string, std::vector<SharedWaiter>> map;
+    return map;
+}
+
+bool GcodePreviewFetcher::is_downloading(const std::string& local_path) const {
+    return shared_in_flight().count(local_path) != 0;
+}
+
 void GcodePreviewFetcher::fetch(const std::string& filename, ReadyCb on_ready,
                                 UnavailableCb on_unavailable) {
     auto req = std::make_shared<Request>();
     req->generation = ++generation_;
     req->filename = filename;
     req->on_ready = [this, on_ready = std::move(on_ready)](const std::string& path, Source) {
-        owned_path_ = path;
+        owned_lease_.reset(path);
         if (on_ready) {
             on_ready(path);
         }
     };
     req->on_unavailable = std::move(on_unavailable);
 
-    // Thumbnail Only skips all gcode downloading/parsing.
-    if (!preview_viewer_enabled()) {
-        spdlog::info("[{}] G-code render mode is Thumbnail Only - skipping G-code load", log_tag_);
-        give_up(req, Unavailable::Disabled);
-        return;
-    }
-
-    // Config option to disable 3D rendering entirely
-    auto* cfg = Config::get_instance();
-    if (!cfg->get<bool>("/display/gcode_3d_enabled", true)) {
-        spdlog::info("[{}] G-code 3D rendering disabled via config - using thumbnail only",
-                     log_tag_);
+    // Thumbnail Only or /display/gcode_3d_enabled=false skips all downloading.
+    if (!preview_fetch_enabled()) {
+        spdlog::info("[{}] G-code preview disabled - skipping G-code load", log_tag_);
         give_up(req, Unavailable::Disabled);
         return;
     }
@@ -62,13 +70,15 @@ void GcodePreviewFetcher::fetch(const std::string& filename, ReadyCb on_ready,
         return;
     }
     req->temp_path =
-        cache_dir + "/" + helix::gcode::preview_cache_file_name("print_view_", filename);
+        cache_dir + "/" +
+        helix::gcode::preview_cache_file_name(helix::gcode::kPreviewCachePrefix, filename);
 
-    // The file is already coming down: take over that transfer. Its bytes are
-    // partial, so no cache lookup may see them either.
-    if (auto it = in_flight_.find(req->temp_path); it != in_flight_.end()) {
+    // The file is already coming down (from this or another fetcher): join it.
+    // Checked BEFORE metadata/cache lookup so partial bytes are never read.
+    auto& inflight = shared_in_flight();
+    if (auto it = inflight.find(req->temp_path); it != inflight.end()) {
         spdlog::debug("[{}] Joining the running download of '{}'", log_tag_, filename);
-        it->second.push_back(req);
+        it->second.push_back(SharedWaiter{this, lifetime_.token(), req});
         return;
     }
 
@@ -88,15 +98,18 @@ void GcodePreviewFetcher::fetch(const std::string& filename, ReadyCb on_ready,
 }
 
 void GcodePreviewFetcher::discard_file() {
-    if (owned_path_.empty()) {
+    if (owned_lease_.empty()) {
         return;
     }
-    if (std::remove(owned_path_.c_str()) == 0) {
-        spdlog::debug("[{}] Cleaned up temp G-code file: {}", log_tag_, owned_path_);
+    const std::string path = owned_lease_.path();
+    if (owned_lease_.release_and_try_remove()) {
+        spdlog::debug("[{}] Cleaned up temp G-code file: {}", log_tag_, path);
+    } else if (helix::gcode::preview_cache_in_use(path)) {
+        spdlog::debug("[{}] Kept temp G-code file (still retained by another view): {}", log_tag_,
+                      path);
     } else {
-        spdlog::trace("[{}] Temp G-code file already removed: {}", log_tag_, owned_path_);
+        spdlog::trace("[{}] Temp G-code file already removed: {}", log_tag_, path);
     }
-    owned_path_.clear();
 }
 
 // Every callback below fires on a background thread (get_file_metadata and
@@ -211,8 +224,8 @@ void GcodePreviewFetcher::lookup_metadata(const RequestPtr& req, const std::stri
                         give_up(req, Unavailable::TooExpensive);
                         return;
                     case PreviewGate::TooLarge:
-                        // It will never fit: do not leave it on disk.
-                        std::remove(req->temp_path.c_str());
+                        // It will never fit: remove when no other view retains it.
+                        helix::gcode::preview_cache_try_remove(req->temp_path);
                         break;
                     }
                 }
@@ -256,11 +269,12 @@ void GcodePreviewFetcher::ensure_local(const std::string& root, const std::strin
 
 void GcodePreviewFetcher::ensure_local(const RequestPtr& req, const std::string& root,
                                        const std::string& remote_path, uint64_t expected_bytes) {
-    // A transfer is already running: join it. Checked BEFORE the disk probe, as
-    // the file is partially written and a non-empty copy must not be mistaken for
-    // a complete one.
-    if (auto it = in_flight_.find(req->temp_path); it != in_flight_.end()) {
-        it->second.push_back(req);
+    // A transfer is already running (from any fetcher): join it. Checked BEFORE
+    // the disk probe, as the file is partially written and a non-empty copy must
+    // not be mistaken for a complete one.
+    auto& inflight = shared_in_flight();
+    if (auto it = inflight.find(req->temp_path); it != inflight.end()) {
+        it->second.push_back(SharedWaiter{this, lifetime_.token(), req});
         return;
     }
 
@@ -286,58 +300,62 @@ void GcodePreviewFetcher::ensure_local(const RequestPtr& req, const std::string&
         give_up(req, Unavailable::NoLocalCopies);
         return;
     }
-    in_flight_[req->temp_path].push_back(req);
+    inflight[req->temp_path].push_back(SharedWaiter{this, lifetime_.token(), req});
 
-    if (!owned_path_.empty() && owned_path_ != req->temp_path) {
-        std::remove(owned_path_.c_str());
-        owned_path_.clear();
+    if (!owned_lease_.empty() && owned_lease_.path() != req->temp_path) {
+        owned_lease_.release_and_try_remove();
     }
 
-    // The completions are not stale-checked against `req`: the transfer outlives
-    // a cancel, and whichever requests wait on it now are the ones to tell.
-    auto token = lifetime_.token();
+    // Dispatch on the main thread without tying the transfer to the initiating
+    // fetcher's lifetime: another fetcher may have joined the same temp_path and
+    // still need the completion even if the initiator was destroyed meanwhile.
     const std::string temp_path = req->temp_path;
+    const std::string log_tag = log_tag_;
     api_->transfers().download_file_to_path(
         root, remote_path, temp_path,
-        [this, token, temp_path](const std::string& path) {
-            token.defer("GcodePreviewFetcher::download_ok", [this, temp_path, path]() {
-                bool delivered = false;
-                for (const auto& waiter : take_waiters(temp_path)) {
-                    if (stale(waiter)) {
-                        continue;
+        [temp_path, log_tag](const std::string& path) {
+            helix::ui::queue_update(
+                "GcodePreviewFetcher::download_ok", [temp_path, log_tag, path]() {
+                    bool delivered = false;
+                    for (const auto& waiter : take_waiters(temp_path)) {
+                        if (waiter.owner_token.expired() || waiter.owner->stale(waiter.req)) {
+                            continue;
+                        }
+                        if (!delivered) {
+                            spdlog::debug("[{}] Streamed G-code to disk: {}", log_tag, path);
+                        }
+                        delivered = true;
+                        waiter.owner->hand_over(waiter.req, path, Source::Download);
                     }
-                    if (!delivered) {
-                        spdlog::debug("[{}] Streamed G-code to disk: {}", log_tag_, path);
+                    // Nobody wants the copy, no active lease holds it, and no newer
+                    // transfer is running for it.
+                    if (!delivered && shared_in_flight().count(path) == 0) {
+                        helix::gcode::preview_cache_try_remove(path);
                     }
-                    delivered = true;
-                    hand_over(waiter, path, Source::Download);
-                }
-                // Nobody wants the copy and nothing tracks it for cleanup.
-                if (!delivered && owned_path_ != path) {
-                    std::remove(path.c_str());
-                }
-            });
+                });
         },
-        [this, token, temp_path](const MoonrakerError& err) {
-            token.defer("GcodePreviewFetcher::download_err", [this, temp_path, err]() {
-                for (const auto& waiter : take_waiters(temp_path)) {
-                    if (stale(waiter)) {
-                        continue;
+        [temp_path, log_tag](const MoonrakerError& err) {
+            helix::ui::queue_update(
+                "GcodePreviewFetcher::download_err", [temp_path, log_tag, err]() {
+                    for (const auto& waiter : take_waiters(temp_path)) {
+                        if (waiter.owner_token.expired() || waiter.owner->stale(waiter.req)) {
+                            continue;
+                        }
+                        spdlog::warn("[{}] Failed to stream G-code '{}': {}", log_tag,
+                                     waiter.req->filename, err.message);
+                        waiter.owner->give_up(waiter.req, Unavailable::DownloadFailed);
                     }
-                    spdlog::warn("[{}] Failed to stream G-code '{}': {}", log_tag_,
-                                 waiter->filename, err.message);
-                    give_up(waiter, Unavailable::DownloadFailed);
-                }
-            });
+                });
         });
 }
 
-std::vector<GcodePreviewFetcher::RequestPtr>
+std::vector<GcodePreviewFetcher::SharedWaiter>
 GcodePreviewFetcher::take_waiters(const std::string& temp_path) {
-    std::vector<RequestPtr> waiters;
-    if (auto it = in_flight_.find(temp_path); it != in_flight_.end()) {
+    std::vector<SharedWaiter> waiters;
+    auto& inflight = shared_in_flight();
+    if (auto it = inflight.find(temp_path); it != inflight.end()) {
         waiters = std::move(it->second);
-        in_flight_.erase(it);
+        inflight.erase(it);
     }
     return waiters;
 }

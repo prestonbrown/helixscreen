@@ -23,6 +23,7 @@
 #include "nvs.h"
 #include "nvs_flash.h"
 #include "nvs_init.h"
+#include "ota_update_esp.h"
 #include "sdkconfig.h"
 #include "system/ota_update.h"
 #include "wifi_backend_esp.h"
@@ -425,6 +426,8 @@ extern "C" void asset_recovery_ui(void) {
     lv_obj_set_style_text_align(s_label, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_center(s_label);
     asset_recovery_tick();
+    // The recovery writes the asset partition: the panel holds this screen from internal RAM.
+    ota_update_screen(true);
 
     const int rc = helix::esp::start_internal_stack_thread("asset_fix", kWorkerStackBytes,
                                                            recovery_main, nullptr);
@@ -440,6 +443,7 @@ extern "C" void asset_recovery_tick(void) {
     const int phase = s_phase.load();
     if (phase == static_cast<int>(Phase::Installed) && s_continue_boot) {
         s_continued = true;
+        ota_update_screen(false);
         lv_obj_delete(s_root);
         s_root = nullptr;
         s_label = nullptr;

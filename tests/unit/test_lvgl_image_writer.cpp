@@ -10,6 +10,7 @@
  */
 
 #include "../../include/lvgl_image_writer.h"
+#include "../test_helpers/unique_temp_dir.h"
 #include "lvgl/lvgl.h"
 
 #include <cstdint>
@@ -248,4 +249,22 @@ TEST_CASE("Concurrent writers to one path do not interleave into a shared temp f
     CHECK(leftovers == 0);
 
     std::filesystem::remove_all(tmp_dir);
+}
+
+TEST_CASE("write_lvgl_bin sizes rows by the color format and refuses short data",
+          "[lvgl_image_writer]") {
+    helix::test::ScopedTempDir dir("lvgl_writer_a8");
+    std::vector<uint8_t> mask(10 * 4, 0x7F);
+    REQUIRE(
+        write_lvgl_bin(dir.file("a8.bin"), 10, 4, LV_COLOR_FORMAT_A8, mask.data(), mask.size()));
+    const auto data = read_file_bytes(dir.file("a8.bin"));
+    REQUIRE(data.size() == sizeof(lv_image_header_t) + mask.size());
+    lv_image_header_t header;
+    std::memcpy(&header, data.data(), sizeof(header));
+    CHECK(header.stride == 10);
+
+    // Data that does not fill the image would be read past its end.
+    CHECK_FALSE(
+        write_lvgl_bin(dir.file("short.bin"), 10, 5, LV_COLOR_FORMAT_A8, mask.data(), mask.size()));
+    CHECK_FALSE(std::filesystem::exists(dir.file("short.bin")));
 }

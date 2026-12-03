@@ -82,7 +82,10 @@ esp_lcd_panel_handle_t board_display_init(void) {
         // scan-out desyncs under redraw PSRAM-bandwidth contention, the Task-1
         // trap below). So double-FB is closed on this hardware; tearing is handled
         // in software instead (per-refresh-cycle vsync-gated flush, lvgl_glue.c).
-        .num_fbs = 1,
+        // The driver keeps no framebuffer: lvgl_glue owns the one PSRAM frame and
+        // refills the bounce buffers itself (on_bounce_empty), so it can feed the
+        // panel from internal RAM while flash is written and the cache is off.
+        .num_fbs = 0,
         // 20-line bounce buffers (two 32KB internal buffers). Sizing is
         // measured, not guessed — A/B'd on-device with the [scanout] underrun
         // tripwire (lvgl_glue.c) at verified 80MHz octal PSRAM:
@@ -105,7 +108,7 @@ esp_lcd_panel_handle_t board_display_init(void) {
         .pclk_gpio_num = BOARD_LCD_PIN_PCLK,
         .disp_gpio_num = -1,
         .data_gpio_nums = BOARD_LCD_DATA_PINS,
-        .flags = {.fb_in_psram = 1},
+        .flags = {.no_fb = 1},
     };
     esp_lcd_panel_handle_t panel = NULL;
     // Allocation gate #2 (one-shot, every boot): esp_lcd_new_rgb_panel allocates

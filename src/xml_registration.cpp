@@ -16,6 +16,9 @@
 #include "ui_card.h"
 #include "ui_carousel.h"
 #include "ui_cold_pull_tip_sketch.h"
+#if !defined(HELIX_PLATFORM_ESP32)
+#include "ui_tip_forming_sketch.h"
+#endif
 #include "ui_component_header_bar.h"
 #include "ui_confetti.h"
 #include "ui_context_menu.h"
@@ -34,7 +37,9 @@
 #include "ui_icon_codepoints.h"
 #include "ui_leader_line.h"
 #include "ui_lock_screen.h"
+#if !defined(HELIX_PLATFORM_ESP32)
 #include "ui_markdown.h"
+#endif
 #include "ui_nav.h"
 #include "ui_notification_badge.h"
 #include "ui_overlay_temp_graph.h"
@@ -72,6 +77,7 @@
 #include "helix_fs.h"
 #include "helix_sparkline.h"
 #include "page_scroll_auto_inject.h"
+#include "recovery_hub_block.h"
 #include "setting_group.h"
 #include "theme_manager.h"
 #include "z_offset_utils.h"
@@ -361,11 +367,14 @@ void register_xml_components() {
 
     // Register semantic text widgets (AFTER theme init, BEFORE components that use them)
     ui_text_init();
-    ui_text_input_init();                      // <text_input> with bind_text support
-    ui_spinner_init();                         // <spinner> with responsive sizing
-    ui_button_init();                          // <ui_button> with variant styles and auto-contrast
-    ui_split_button_init();                    // <ui_split_button> with primary action + dropdown
-    ui_markdown_init();                        // <ui_markdown> with theme-aware markdown rendering
+    ui_text_input_init();   // <text_input> with bind_text support
+    ui_spinner_init();      // <spinner> with responsive sizing
+    ui_button_init();       // <ui_button> with variant styles and auto-contrast
+    ui_split_button_init(); // <ui_split_button> with primary action + dropdown
+#if !defined(HELIX_PLATFORM_ESP32)
+    // Only the update and telemetry dialogs use it, and the firmware opens neither.
+    ui_markdown_init(); // <ui_markdown> with theme-aware markdown rendering
+#endif
     ui_notification_badge_init();              // <notification_badge> with auto-contrast text
     helix::ui::register_leader_line_widget();  // <leader_line>, a bare lv_line for callouts
     helix::ui::register_swatch_paint_widget(); // <swatch_paint>, the one colour-swatch painter
@@ -414,6 +423,8 @@ void register_xml_components() {
     // <fault_path> + its fault_path_segment subject, embedded by the modals
     // that can show a positioned lane fault.
     helix::ui::fault_path_register();
+    // The hub card's subjects and jog callbacks, bound by recovery_fault_modal.xml.
+    helix::ui::recovery_hub_block_register();
     // NOTE: Other AMS widgets (ams_slot, filament_path_canvas) are
     // registered lazily in ui_panel_ams.cpp when the AMS panel is first accessed
 
@@ -459,6 +470,7 @@ void register_xml_components() {
     // Heater calibration is not in the ESP32 cut, and a reference here would link it.
     helix::ui::register_heater_response_sketch_widget(); // before the heater calibration XML
     helix::ui::register_pa_tower_widget();               // before the pressure advance tuner XML
+    helix::ui::register_tip_forming_sketch_widgets();    // before the tip forming tuner XML
 #endif
 
     register_settings_panel_callbacks(); // Register callbacks before XML parse [L013]

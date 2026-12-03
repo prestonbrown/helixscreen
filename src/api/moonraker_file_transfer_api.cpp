@@ -21,6 +21,7 @@
 #include "thumbnail_rules.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
@@ -326,7 +327,10 @@ void stream_to_file(const std::string& url, const std::string& path, const std::
         return;
     }
 
-    const std::string part_path = dest_path + std::string(MoonrakerFileTransferAPI::kPartialSuffix);
+    static std::atomic<uint64_t> s_part_seq{0};
+    const std::string part_path =
+        dest_path + "." + std::to_string(s_part_seq.fetch_add(1, std::memory_order_relaxed) + 1) +
+        std::string(MoonrakerFileTransferAPI::kPartialSuffix);
     FILE* file = std::fopen(part_path.c_str(), "wb");
     if (!file) {
         spdlog::error("[Moonraker API] Cannot write {}: {}", part_path, std::strerror(errno));

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "calibration_catalog_inputs.h"
 
+#include "ams_backend.h"
+#include "ams_state.h"
+#include "ams_tip_forming.h"
 #include "calibration_config_results.h"
 #include "pid_calibrate_tolerance.h"
 #include "printer_capabilities_state.h"
@@ -53,6 +56,12 @@ CatalogInputs catalog_inputs_from(const PrinterState& state) {
     in.supports_belt_compare = has(Capability::SupportsBeltCompare);
     in.supports_ripple_check = has(Capability::SupportsRippleCheck);
     in.hide_manual_z_calibration = has(Capability::HideManualZCalibration);
+#if !defined(HELIX_PLATFORM_ESP32)
+    // The firmware's build leaves the tuner out.
+    if (AmsBackend* ams = AmsState::instance().get_backend()) {
+        in.has_tip_forming_tuning = ams->as<ITipForming>() != nullptr;
+    }
+#endif
     in.z_offset_reapplied_per_head = profile.z_offset_reapplied_per_head();
     in.z_strategy = profile.z_offset_calibration_strategy();
     const auto probe = z_probe_type();

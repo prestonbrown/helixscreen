@@ -79,8 +79,8 @@ FavoriteMacroWidget::~FavoriteMacroWidget() {
 void FavoriteMacroWidget::set_config(const nlohmann::json& config) {
     auto c = helix::favorite_macro_config_from_json(config);
     macro_name_ = c.macro;
-    // Validate icon against codepoints — reject stale/invalid names
-    if (c.icon.empty() || helix::ui::icon::lookup_codepoint(c.icon.c_str())) {
+    // Keep only a name an icon can be: an app icon, or a user icon (whose file may come back)
+    if (c.icon.empty() || helix::ui::icon::is_configurable(c.icon.c_str())) {
         icon_name_ = c.icon;
     } else {
         spdlog::warn("[FavoriteMacroWidget] Unknown icon '{}' in config, using default", c.icon);
@@ -180,7 +180,7 @@ void FavoriteMacroWidget::update_display() {
         // Unconfigured: script_text icon. Configured: custom icon or "play" default.
         const char* effective_icon = "script_text";
         if (!unconfigured)
-            effective_icon = icon_name_.empty() ? "play" : icon_name_.c_str();
+            effective_icon = helix::ui::icon::drawable_or(icon_name_.c_str(), "play");
         helix::ui::icon::set_source(icon_label_, effective_icon);
 
         if (paint == tile_color::Paint::Custom) {

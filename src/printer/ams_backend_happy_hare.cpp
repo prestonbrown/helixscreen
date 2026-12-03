@@ -246,12 +246,13 @@ AmsSystemInfo AmsBackendHappyHare::get_system_info() const {
     // panel indicator (heat-waves icon, live temp) and the dryer overlay show a
     // reading. Each unit resolves its OWN heater + env sensor: a scalar shared
     // sensor/heater applies to every unit (QIDI Box, common case); a per-gate
-    // (EMU) list maps each unit to the object at its first gate, so multi-MMU rigs
-    // with distinct box sensors read correctly. Happy Hare keeps one setpoint and one
-    // end-of-cycle clock, so the countdown stays global even where gates dry one by one.
-    // Environment is independent of dryer support: a passive enclosure has a sensor and
-    // no heater, and a heater reports a temperature with no sensor configured. Each unit
-    // below is skipped on its own when it has neither, so no outer gate is needed.
+    // list maps each unit to the object at its first gate, so multi-MMU rigs with
+    // distinct box sensors read correctly. A unit with a sensor per lane (EMU) is
+    // then overridden below: its active lane, else its last used lane, else nothing. Happy Hare
+    // keeps one setpoint and one end-of-cycle clock, so the countdown stays global even where gates
+    // dry one by one. Environment is independent of dryer support: a passive enclosure has a sensor
+    // and no heater, and a heater reports a temperature with no sensor configured. Each unit below
+    // is skipped on its own when it has neither, so no outer gate is needed.
     for (auto& unit : info.units) {
         const int gi = unit.first_slot_global_index;
 
@@ -329,6 +330,49 @@ AmsSystemInfo AmsBackendHappyHare::get_system_info() const {
                 env.has_humidity = true;
             }
             slot.environment = env;
+        }
+    }
+
+    // A unit whose gates each have their own sensor has no one climate: its chip shows
+    // the lane feeding from it, else the lane last used. Neither known shows no reading.
+    for (auto& unit : info.units) {
+        const int first = unit.first_slot_global_index;
+        const int count = static_cast<int>(unit.slots.size());
+        const auto has_own_sensor = [&](int gate) {
+            return gate >= 0 && gate < static_cast<int>(lane_environment_sensors_.size()) &&
+                   !lane_environment_sensors_[gate].empty();
+        };
+        bool per_lane = false;
+        for (int g = first; g < first + count; ++g) {
+            per_lane = per_lane || has_own_sensor(g);
+        }
+        if (!per_lane) {
+            continue;
+        }
+        int shown = -1;
+        const int active = system_info_.current_slot;
+        if (active >= first && active < first + count) {
+            shown = active;
+        } else {
+            uint64_t newest = 0;
+            for (int g = first; g < first + count; ++g) {
+                const auto it = gate_selected_order_.find(g);
+                if (it != gate_selected_order_.end() && it->second > newest) {
+                    newest = it->second;
+                    shown = g;
+                }
+            }
+        }
+        unit.environment.reset();
+        if (const SlotInfo* lane = shown >= 0 ? info.get_slot_global(shown) : nullptr) {
+            unit.environment = lane->environment;
+            // A lane with its own heater reports that heater's temperature.
+            if (unit.environment && shown < static_cast<int>(filament_heaters_.size())) {
+                const auto h = heater_temp_.find(filament_heaters_[shown]);
+                if (h != heater_temp_.end()) {
+                    unit.environment->temperature_c = h->second;
+                }
+            }
         }
     }
 
@@ -554,6 +598,9 @@ void AmsBackendHappyHare::apply_mmu_selector_locked(const happy_hare::MmuCoreDel
     // printer.mmu.gate: -1 = no gate selected, -2 = bypass
     if (core.gate) {
         system_info_.current_slot = *core.gate;
+        if (*core.gate >= 0) {
+            gate_selected_order_[*core.gate] = ++gate_selected_counter_;
+        }
         spdlog::trace("[AMS HappyHare] Current slot: {}", system_info_.current_slot);
     }
 

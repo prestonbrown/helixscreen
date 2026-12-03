@@ -934,10 +934,18 @@ LaneNoun AmsContextMenu::menu_lane_noun(int slot_index) const {
     return backend_ ? helix::lane_noun_for(*backend_, slot_index) : helix::ui::active_lane_noun();
 }
 
+std::string AmsContextMenu::lane_label_for(const AmsBackend* backend, int slot_index) {
+    const std::string name = backend ? backend->lane_name(slot_index) : std::string{};
+    if (!name.empty()) {
+        return name;
+    }
+    const LaneNoun noun =
+        backend ? helix::lane_noun_for(*backend, slot_index) : helix::ui::active_lane_noun();
+    return helix::ui::active_tool_lane_label(noun, slot_index);
+}
+
 std::string AmsContextMenu::menu_lane_label(int slot_index) const {
-    const std::string name = backend_ ? backend_->lane_name(slot_index) : std::string{};
-    return name.empty() ? helix::ui::active_tool_lane_label(menu_lane_noun(slot_index), slot_index)
-                        : name;
+    return lane_label_for(backend_, slot_index);
 }
 
 void open_slot_editor(lv_obj_t* parent_screen, IMoonrakerAPI* api, int slot_index,
@@ -1009,8 +1017,10 @@ void dispatch_slot_menu_action(const SlotMenuHost& host, AmsContextMenu::MenuAct
     // EJECT / RECOVER_POSITION / CHECK_GATE / PRELOAD / CLEAR_SPOOL / CLEAR_FAULT /
     // MARK_AVAILABLE are
     // pure backend calls; see ams_dispatch_backend_action().
-    if (ams_dispatch_backend_action(action, slot,
-                                    host.path_canvas ? host.path_canvas() : nullptr)) {
+    if (ams_dispatch_backend_action(
+            action, slot, host.path_canvas ? host.path_canvas() : nullptr, [host](int s) {
+                dispatch_slot_menu_action(host, AmsContextMenu::MenuAction::LOAD, s);
+            })) {
         return;
     }
 
@@ -1029,9 +1039,13 @@ void dispatch_slot_menu_action(const SlotMenuHost& host, AmsContextMenu::MenuAct
                            ams_action_to_string(info.action));
             return;
         }
-        // Preheat-aware load goes through the sidebar rather than a direct load.
+        // Preheat-aware load goes through the sidebar rather than a direct load. A
+        // panel that has released its sidebar (Load It Back after the AMS panel
+        // closed) takes the shared preheat-aware ladder instead.
         if (sidebar) {
             sidebar->handle_load_with_preheat(slot);
+        } else {
+            execute_filament_load(backend, slot, host.log_tag);
         }
         break;
 

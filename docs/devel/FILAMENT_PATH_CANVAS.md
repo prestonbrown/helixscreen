@@ -12,9 +12,10 @@
 8. [Cache & Invalidation](#cache--invalidation)
 9. [Animation Overlay](#animation-overlay)
 10. [Off-page stubs](#off-page-stubs)
-11. [Extending the Renderer](#extending-the-renderer)
-12. [Testing](#testing)
-13. [File Map](#file-map)
+11. [A lane row that scrolls](#a-lane-row-that-scrolls)
+12. [Extending the Renderer](#extending-the-renderer)
+13. [Testing](#testing)
+14. [File Map](#file-map)
 
 ---
 
@@ -703,6 +704,26 @@ them through `draw_offpage_chips()` just after the hub box.
 - **The hub box.** `ui_filament_path_canvas_get_hub_box()` computes the box from the same
   frame the renderer draws, so a caller can place something level with it before the first
   paint.
+
+## A lane row that scrolls
+
+A unit view's row of loose spools (no drawn unit around them: tool changers, the INDX)
+keeps its lanes at least `kAmsUsableSpoolPx` apart (`include/ui_ams_slot_layout.h`). More
+lanes than fit at that pitch stand at it from the left, and `AmsSlotLayout::content_width`
+is the row's width: `ams_detail_create_slots()` gives the slot grid and the layers over it
+(labels, tray, badges) that width, and `slot_container` (`ams_unit_detail.xml`) scrolls it
+sideways. A row that fits leaves `slot_container` nothing to scroll.
+
+The canvas stays the width of its container; only its layout runs wider.
+`compute_base_geometry()` asks `lane_row_overflow()` how far the row runs past its container
+on each side and widens the frame by as much, so every rule that keeps something inside the
+canvas (the head row's columns, its share of the width for the head size, the bypass) keeps
+it inside the whole row instead, and the lanes, read live from their slots, keep their heads
+under them. The buffer covers the canvas alone, so scrolling costs no memory: each panel
+(`AmsPanel`, the overview's unit view) repaints the canvas on the row's `LV_EVENT_SCROLL`
+and moves the bypass spool and the endless-spool arrows with it.
+
+A drawn unit's row (a tray or the unit's own drawing) still fits its lanes to the width.
 
 ---
 

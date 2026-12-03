@@ -574,6 +574,10 @@ bool same_config(const RouterConfig& a, const RouterConfig& b) {
 InputKey input_key(const Bus* buses, int bus_count, const RouterConfig& cfg) {
     InputKey k;
     k.cfg = cfg;
+    for (int b = 0; buses && b < bus_count; ++b) {
+        ++k.all_buses;
+        k.all_traces += buses[b].count;
+    }
     for (int b = 0; buses && b < bus_count && b < kMaxTraces; ++b) {
         const Bus& bus = buses[b];
         if (bus.count <= 0 || !bus.sources || !bus.sinks || k.traces + bus.count > kMaxTraces)
@@ -590,7 +594,8 @@ bool same_input(const InputKey& a, const InputKey& b) {
     auto same_point = [](const PathPoint& p, const PathPoint& q) {
         return p.x == q.x && p.y == q.y;
     };
-    return a.traces == b.traces && a.bus_count == b.bus_count &&
+    return a.traces == b.traces && a.bus_count == b.bus_count && a.all_traces == b.all_traces &&
+           a.all_buses == b.all_buses &&
            std::equal(a.bus_sizes, a.bus_sizes + a.bus_count, b.bus_sizes) &&
            std::equal(a.sources, a.sources + a.traces, b.sources, same_point) &&
            std::equal(a.sinks, a.sinks + a.traces, b.sinks, same_point) &&

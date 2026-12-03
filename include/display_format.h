@@ -88,18 +88,25 @@ std::string format_layer_progress_compact(int current, int total, bool accurate,
  * Formats object height with appropriate precision.
  * Examples: "42.5 mm", "0.2 mm", helix::format::UNAVAILABLE (if zero/unknown)
  *
- * @param height_mm   Object height in millimeters
- * @param tall_suffix Append the translated "tall" to a known height, never to
- *                    the unavailable glyph
+ * @param height_mm Object height in millimeters
  * @return Formatted height string
  */
-std::string format_print_height(double height_mm, bool tall_suffix = false);
+std::string format_print_height(double height_mm);
 
 /**
  * @brief Format a layer height, e.g. "0.20 mm", or helix::format::UNAVAILABLE
  *        when zero/unknown
  */
 std::string format_layer_height(double height_mm);
+
+/**
+ * @brief Format a file's layer count and layer height as one stat
+ *
+ * "240 × 0.20 mm" when both are known; the layers icon beside it carries the
+ * word. With one known it is that one alone, as format_layer_count() or
+ * format_layer_height() writes it; with neither, helix::format::UNAVAILABLE.
+ */
+std::string format_layer_stack(uint32_t layer_count, double layer_height_mm);
 
 /**
  * @brief Format file size from bytes to human-readable string

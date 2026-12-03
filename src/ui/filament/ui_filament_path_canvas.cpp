@@ -153,6 +153,19 @@ int32_t get_slot_x(const FilamentPathData* data, int slot_index, int32_t canvas_
     return slot_width / 2 + slot_index * slot_spacing;
 }
 
+RowOverflow lane_row_overflow(lv_obj_t* slot_grid) {
+    RowOverflow over;
+    lv_obj_t* row = slot_grid ? lv_obj_get_parent(slot_grid) : nullptr;
+    if (!row)
+        return over;
+    lv_area_t grid, view;
+    lv_obj_get_coords(slot_grid, &grid);
+    lv_obj_get_coords(row, &view);
+    over.before = LV_MAX(0, view.x1 - grid.x1);
+    over.after = LV_MAX(0, grid.x2 - view.x2);
+    return over;
+}
+
 } // namespace helix::ui::fpath
 
 // Pure coordinate hit-test for an axis-aligned box. Mirrors the inline

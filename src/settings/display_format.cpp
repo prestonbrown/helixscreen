@@ -63,7 +63,7 @@ std::string format_layer_count(uint32_t layer_count) {
     return std::string(buf);
 }
 
-std::string format_print_height(double height_mm, bool tall_suffix) {
+std::string format_print_height(double height_mm) {
     if (height_mm <= 0.0) {
         return helix::format::UNAVAILABLE;
     }
@@ -75,12 +75,7 @@ std::string format_print_height(double height_mm, bool tall_suffix) {
     } else {
         snprintf(buf, sizeof(buf), "%.0f mm", height_mm);
     }
-    std::string out(buf);
-    if (tall_suffix) {
-        out += " ";
-        out += lv_tr("tall");
-    }
-    return out;
+    return std::string(buf);
 }
 
 std::string format_layer_height(double height_mm) {
@@ -90,6 +85,14 @@ std::string format_layer_height(double height_mm) {
     char buf[32];
     helix::format::format_distance_mm(height_mm, 2, buf, sizeof(buf));
     return std::string(buf);
+}
+
+std::string format_layer_stack(uint32_t layer_count, double layer_height_mm) {
+    if (layer_count == 0 || layer_height_mm <= 0.0) {
+        return layer_count == 0 ? format_layer_height(layer_height_mm)
+                                : format_layer_count(layer_count);
+    }
+    return std::to_string(layer_count) + " × " + format_layer_height(layer_height_mm);
 }
 
 std::string format_file_size(size_t bytes) {

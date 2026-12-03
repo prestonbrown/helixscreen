@@ -267,7 +267,7 @@ void ThermistorWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
 void ThermistorWidget::attach_single() {
     lv_obj_t* icon_obj = lv_obj_find_by_name(widget_obj_, "thermistor_icon");
     if (icon_obj) {
-        const char* icon = icon_name_.empty() ? kDefaultIcon : icon_name_.c_str();
+        const char* icon = helix::ui::icon::drawable_or(icon_name_.c_str(), kDefaultIcon);
         helix::ui::icon::set_source(icon_obj, icon);
     }
 
@@ -411,7 +411,7 @@ void ThermistorWidget::bind_carousel_sensors() {
         }
 
         const std::string index_text = std::to_string(page_idx);
-        const char* icon_src = icon_name_.empty() ? kDefaultIcon : icon_name_.c_str();
+        const char* icon_src = helix::ui::icon::drawable_or(icon_name_.c_str(), kDefaultIcon);
         const char* page_attrs[] = {
             "prefix", page_prefix_.c_str(), "index", index_text.c_str(), "icon", icon_src, nullptr};
         // DECLARATIVE_OK: ui_carousel_add_item() owns its pages' scroll container and indicators,
@@ -597,7 +597,7 @@ void ThermistorWidget::select_icon(const std::string& name) {
     lv_obj_t* icon_obj =
         widget_obj_ ? lv_obj_find_by_name(widget_obj_, "thermistor_icon") : nullptr;
     if (icon_obj) {
-        const char* effective = icon_name_.empty() ? kDefaultIcon : icon_name_.c_str();
+        const char* effective = helix::ui::icon::drawable_or(icon_name_.c_str(), kDefaultIcon);
         helix::ui::icon::set_source(icon_obj, effective);
     }
 

@@ -48,10 +48,6 @@ void FilamentCatalogPickerModal::register_callbacks() {
         if (auto* self = Modal::from_event<FilamentCatalogPickerModal>(e))
             self->hide();
     });
-    lv_xml_register_event_cb(nullptr, "catalog_picker_select_cb", [](lv_event_t* e) {
-        if (auto* self = Modal::from_event<FilamentCatalogPickerModal>(e))
-            self->handle_select_button();
-    });
     lv_xml_register_event_cb(nullptr, "catalog_picker_reset_cb", [](lv_event_t* e) {
         auto* self = Modal::from_event<FilamentCatalogPickerModal>(e);
         if (!self)
@@ -113,6 +109,9 @@ void FilamentCatalogPickerModal::show(lv_obj_t* parent, std::optional<std::strin
 void FilamentCatalogPickerModal::on_show() {
     lv_obj_t* fragment = helix::ui::find_required(dialog(), "catalog_selector", get_name());
     selector_.attach(fragment);
+    // A tap on a product row is the pick: it commits and closes the picker.
+    selector_.set_row_tapped(
+        [this](const helix::printer::EffectiveFilament& ef) { commit_pick(ef); });
     selector_.configure(seed_type_, allowed_types_, seed_vendor_);
     selector_.set_show_edit_affordances(true); // standalone picker allows catalog editing
     selector_.populate();
@@ -123,16 +122,11 @@ void FilamentCatalogPickerModal::on_hide() {
     selector_.clear_catalog(); // free the catalog; reloaded on next show()
 }
 
-void FilamentCatalogPickerModal::handle_select_button() {
-    const helix::printer::EffectiveFilament* ef = selector_.highlighted();
-    if (!ef) {
-        spdlog::debug("[FilamentCatalogPicker] Select pressed with no product highlighted");
-        return; // no-op; user must pick a row first
-    }
+void FilamentCatalogPickerModal::commit_pick(const helix::printer::EffectiveFilament& ef) {
+    // By value: hiding frees the catalog @p ef lives in.
+    const helix::printer::EffectiveFilament picked = ef;
     if (on_select_) {
-        helix::printer::EffectiveFilament copy =
-            *ef; // by value — nothing dangles after catalog reloads
-        on_select_(copy);
+        on_select_(picked);
     }
     hide();
 }

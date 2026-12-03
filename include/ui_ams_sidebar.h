@@ -350,11 +350,11 @@ class AmsOperationSidebar {
     void refresh_heat_step_display();
     bool is_extruder_below_target() const;
 
-    /// The load temperature the slot (or the external spool) names; nullopt when
-    /// neither names a material.
-    std::optional<int> material_load_temp_for_slot(int slot_index);
+    /// The temperature @p op on @p slot_index heats for (helix::ui::preheat_material_for_op());
+    /// nullopt when nothing names a material.
+    std::optional<int> material_temp_for_op(helix::ui::FilamentMacroOp op, int slot_index);
     /// Nozzle-temperature parameter values for @p op's macro acting on @p slot_index,
-    /// from the live extruder target and material_load_temp_for_slot(), held above the
+    /// from the live extruder target and material_temp_for_op(), held above the
     /// printer's extrusion minimum and at most the hotend's max_temp
     /// (helix::ui::nozzle_temp_prefill()).
     std::map<std::string, std::string> macro_temp_prefill(helix::ui::FilamentMacroOp op,

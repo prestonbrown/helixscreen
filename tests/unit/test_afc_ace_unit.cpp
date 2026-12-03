@@ -318,3 +318,20 @@ TEST_CASE_METHOD(LVGLTestFixture, "AFC ACE mock: its dryer reads as the firmware
     CHECK(dryer.duration_min == 240);
     CHECK(dryer.remaining_min == 205);
 }
+
+TEST_CASE_METHOD(LVGLTestFixture, "AFC ACE unit: an unload leaves its strand gripped",
+                 "[afc][afc_ace][ams][pull_out]") {
+    helix::test::RegisteredBackend<AfcAceHelper> reg{eight_lanes()};
+    AfcAceHelper& afc = *reg;
+    afc.feed(ace_and_turtle(nlohmann::json::object()));
+    const AmsSystemInfo info = afc.get_system_info();
+    REQUIRE(info.units.size() == 2);
+    // The ACE's spring-loaded feeders keep a LANE_UNLOADed strand; a Box Turtle's lane
+    // motor winds it off.
+    for (int i = 0; i < 8; ++i) {
+        CAPTURE(i);
+        const AmsUnit* unit = info.unit_for_slot(i);
+        REQUIRE(unit != nullptr);
+        CHECK(unit->unload_leaves_strand_gripped == (i < 4));
+    }
+}

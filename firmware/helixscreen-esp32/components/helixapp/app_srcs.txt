@@ -76,9 +76,6 @@
 # references every breakpoint tier's font symbols by address, so the other tiers'
 # faces are satisfied by aliases to real medium-tier faces in font_aliases.cpp rather
 # than compiling their glyph data — see that file's header for the full symbol set.
-lib/lv_markdown/deps/md4c/md4c.c
-lib/lv_markdown/src/lv_markdown.c
-lib/lv_markdown/src/lv_markdown_style.c
 lib/monocypher/monocypher.c
 lib/monocypher/monocypher-ed25519.c
 src/abort/abort_manager.cpp
@@ -174,6 +171,7 @@ src/printer/ams_backend_ad5x_ifs.cpp
 src/printer/firmware_lane_writer.cpp
 src/printer/ad5x_status_parse.cpp
 src/printer/ams_backend_afc.cpp
+src/printer/ams_backend_afc_tip_forming.cpp
 src/printer/afc_status_parse.cpp
 src/printer/ams_backend_cfs.cpp
 src/printer/ams_backend_cfs_calibration.cpp
@@ -416,6 +414,7 @@ src/settings/preset_materials.cpp
 src/content/prerender_size_class.cpp
 src/content/prerendered_images.cpp
 src/content/printer_image_manager.cpp
+src/content/stb_alloc_budget.cpp  # empty on the firmware: its stb_impl.c keeps the C allocator, and stb_alloc_budget.h gives printer_image_manager inline no-ops
 src/content/printer_image_regions.cpp
 src/printer/printer_name_sync.cpp
 src/settings/runtime_config.cpp
@@ -463,9 +462,11 @@ src/ui/print/card_thumbnail_plan.cpp
 src/ui/controls/chamber_assignment_options.cpp
 src/ui/controls/fan_spin_animation.cpp
 src/ui/notify/fault_modal_registry.cpp
+src/ui/notify/recovery_hub_block.cpp
 src/ui/filament/filament_action_set.cpp
 src/ui/filament/filament_op_execute.cpp
 src/ui/filament/filament_op_heater.cpp
+src/ui/filament/nozzle_material_memory.cpp
 src/ui/filament/filament_op_router.cpp
 src/ui/filament/filament_motion.cpp
 src/ui/filament/filament_path_geometry.cpp
@@ -589,11 +590,6 @@ src/ui/theme/theme_palette_publisher.cpp
 src/ui/filament/tool_change_request.cpp
 src/ui/filament/tool_heads_model.cpp
 src/ui/filament/tool_picker.cpp
-src/platform/input/touch_calibration.cpp
-src/ui/calibration/touch_calibration_layout.cpp
-src/ui/calibration/touch_calibration_controller.cpp
-src/ui/calibration/touch_calibration_panel.cpp
-src/ui/calibration/touch_calibration_session.cpp
 src/ui/tour/first_run_tour.cpp
 src/ui/tour/tour_overlay.cpp
 src/ui/tour/tour_steps.cpp
@@ -614,6 +610,7 @@ src/ui/filament/ui_ams_lane_settings.cpp
 src/ui/filament/ui_ams_environment_overlay.cpp
 src/ui/filament/ui_ams_zone_overview_overlay.cpp
 src/ui/printers/ui_printer_events_overlay.cpp
+src/ui/filament/ui_ams_lane_pull_out_modal.cpp
 src/ui/filament/ui_ams_lane_bar.cpp
 src/ui/filament/ui_ams_lane_spool.cpp
 src/ui/filament/ui_ams_loading_error_modal.cpp
@@ -713,7 +710,6 @@ src/ui/controls/ui_led_control_overlay.cpp
 src/ui/ui_lock_screen.cpp
 src/ui/controls/ui_maintenance_overlay.cpp
 src/ui/filament/ui_manual_pull_prompt.cpp
-src/ui/components/ui_markdown.cpp
 src/ui/ui_modal.cpp
 src/ui/ui_nav_backdrop.cpp
 src/ui/ui_nav_manager.cpp
@@ -863,7 +859,6 @@ src/ui/components/ui_text_input.cpp
 src/ui/settings/ui_theme_editor_overlay.cpp
 src/ui/settings/ui_theme_editor_menu.cpp
 src/ui/notify/ui_toast_manager.cpp
-src/ui/calibration/ui_touch_calibration_overlay.cpp
 src/ui/filament/ui_unload_lane_choice.cpp
 src/ui/ui_utils.cpp
 src/ui/lvgl_offscreen.cpp
@@ -902,6 +897,7 @@ src/ui/home/grid_edit_mode.cpp
 src/ui/home/grid_edit_cross_page.cpp
 src/ui/home/grid_edit_drop.cpp
 src/ui/home/grid_edit_page_set.cpp
+src/ui/home/grid_edit_press_motion.cpp
 src/ui/home/ui_tile_edit_callout.cpp
 src/ui/components/ui_progress_bar.cpp
 src/ui/filament/ui_ams_detail.cpp
@@ -1061,6 +1057,7 @@ src/calibration/motor_ripple_view.cpp
 # The calibration catalog, history and Calibration screen: session wiring loads the
 # history; the screen's tiles open the step screens, whose excluded ones toast here.
 src/printer/calibration_catalog.cpp
+src/printer/tip_forming.cpp
 src/printer/calibration_catalog_inputs.cpp
 src/calibration/calibration_history_store.cpp
 src/ui/calibration/ui_calibration_hub_overlay.cpp

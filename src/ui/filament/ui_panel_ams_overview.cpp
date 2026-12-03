@@ -277,6 +277,12 @@ void AmsOverviewPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
         ui_filament_path_canvas_set_offpage_callback(detail_path_canvas_,
                                                      &AmsOverviewPanel::on_offpage_chip, this);
     }
+    lane_row_ = detail_widgets_.slot_grid ? lv_obj_get_parent(detail_widgets_.slot_grid) : nullptr;
+    if (lane_row_) {
+        // DECLARATIVE_OK: LV_EVENT_SCROLL has no declarative equivalent; the path follows the lanes
+        lv_obj_add_event_cb(lane_row_, &AmsOverviewPanel::on_lane_row_scrolled, LV_EVENT_SCROLL,
+                            this);
+    }
     if (page_dots_) {
         lv_obj_add_event_cb(page_dots_, &AmsOverviewPanel::on_page_dots_resized,
                             LV_EVENT_SIZE_CHANGED, this);
@@ -873,6 +879,14 @@ void AmsOverviewPanel::on_unit_view_gesture(lv_event_t* e) {
     LVGL_SAFE_EVENT_CB_END();
 }
 
+void AmsOverviewPanel::on_lane_row_scrolled(lv_event_t* e) {
+    auto* self = static_cast<AmsOverviewPanel*>(lv_event_get_user_data(e));
+    if (!self || !self->detail_path_canvas_)
+        return;
+    ui_filament_path_canvas_refresh(self->detail_path_canvas_);
+    self->update_page_bypass_widgets_position();
+}
+
 void AmsOverviewPanel::on_path_layout_changed(lv_event_t* e) {
     if (auto* self = static_cast<AmsOverviewPanel*>(lv_event_get_user_data(e))) {
         self->layout_paging_controls();
@@ -933,6 +947,7 @@ void AmsOverviewPanel::clear_panel_reference() {
     forget_path_room();
 
     detail_container_ = nullptr;
+    lane_row_ = nullptr;
     path_container_ = nullptr;
     prev_button_ = nullptr;
     next_button_ = nullptr;
@@ -1301,6 +1316,7 @@ void AmsOverviewPanel::detach_widget_hooks() {
     helix::ui::remove_event_cb_if_alive(detail_path_canvas_,
                                         &AmsOverviewPanel::on_path_layout_changed, this);
     helix::ui::remove_event_cb_if_alive(page_dots_, &AmsOverviewPanel::on_page_dots_resized, this);
+    helix::ui::remove_event_cb_if_alive(lane_row_, &AmsOverviewPanel::on_lane_row_scrolled, this);
     if (lv_is_initialized()) {
         if (system_path_)
             helix::ui::ui_system_path_canvas_set_parked_chip_callback(system_path_, nullptr,

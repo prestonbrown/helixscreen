@@ -74,6 +74,7 @@ HomePanel::HomePanel(PrinterState& printer_state, IMoonrakerAPI* api)
     // finalize_setup() runs, and every one of them must reach the swipe policy.
     grid_edit_mode_.set_gesture_ownership_callback([this]() { apply_edit_swipe_policy(); });
     grid_edit_mode_.set_show_page_callback([this](int page) { show_edit_page(page); });
+    grid_edit_mode_.set_turn_page_callback([this](int direction) { turn_edit_page(direction); });
     // Read at call time: a carousel rebuilt at the page cap has no slot.
     grid_edit_mode_.set_next_page_slot_callback(
         [this]() { return next_page_container_ != nullptr; });
@@ -259,6 +260,17 @@ void HomePanel::show_edit_page(int page) {
     // the active page, are re-scoped here.
     rescope_edit_page(page);
     spdlog::trace("[{}] Show edit page {} (slot={})", get_name(), page, slot);
+}
+
+void HomePanel::turn_edit_page(int direction) {
+    if (!carousel_) {
+        return;
+    }
+    // One tile along from the one on screen, as a swipe turns it: the slot's
+    // tile is within reach whenever a swipe reaches it, and the page observer
+    // scopes the session to wherever the carousel lands.
+    helix::ui::carousel_goto_tile(carousel_, ui_carousel_get_current_page(carousel_) + direction,
+                                  /*animate=*/true);
 }
 
 void HomePanel::on_edit_pages_changed(const helix::PageSetChange& change) {
@@ -744,16 +756,21 @@ bool HomePanel::relayout_edit_page(const std::vector<std::string>& changed_ids,
 }
 
 void HomePanel::on_page_changed(int new_page) {
-    if (new_page == active_page_index_) {
-        return;
-    }
-
     auto& config = helix::PanelWidgetManager::instance().get_widget_config("home");
     int num_pages = static_cast<int>(config.page_count());
 
-    // The next-page slot is not a page: a drag's flip onto it re-scopes through
-    // show_edit_page()
+    // The next-page slot is not a page: resting there keeps the edit session on
+    // the page it had, and a drag's flip onto it re-scopes through
+    // show_edit_page(). A config page the carousel settles on, by any swipe,
+    // goto or snap, is the one the session edits.
     if (new_page >= num_pages) {
+        return;
+    }
+    if (grid_edit_mode_.is_active() && grid_edit_mode_.page_index() != new_page) {
+        rescope_edit_page(new_page);
+    }
+
+    if (new_page == active_page_index_) {
         return;
     }
 
@@ -1166,6 +1183,7 @@ void HomePanel::on_home_grid_pressed(lv_event_t* e) {
     } else {
         panel.press_point_valid_ = false;
     }
+    panel.grid_drop_logged_ = false;
     if (panel.grid_edit_mode_.is_active()) {
         panel.grid_edit_mode_.begin_press();
     }
@@ -1232,12 +1250,9 @@ void HomePanel::on_home_grid_long_press(lv_event_t* e) {
                 // reach. Flags only, so this dispatch creates and deletes
                 // nothing.
                 panel.apply_edit_swipe_policy();
-                // Select the widget under the finger (if any). The entry hold
-                // selects and never grabs: enter() latched this gesture as a
-                // non-grab, so moving the widget takes a fresh press on it or
-                // a hold within the session.
-                panel.grid_edit_mode_.handle_click(e);
-                panel.grid_edit_mode_.open_tile_callout_next_tick();
+                // The entry hold only enters: it selects nothing and never
+                // grabs, since enter() latched this gesture as a non-grab.
+                // Selecting or moving a widget takes a fresh press.
             }
         } else {
             // Already in edit mode: the hold raises the tile's callout and arms
@@ -1269,8 +1284,29 @@ void HomePanel::on_home_grid_pressing(lv_event_t* e) {
         if (panel.grid_edit_mode_.is_active()) {
             panel.grid_edit_mode_.handle_pressing(e);
         }
+    } else if (panel.grid_edit_mode_.is_active()) {
+        panel.log_grid_input_dropped("press", /*once_per_press=*/true);
     }
     LVGL_SAFE_EVENT_CB_END();
+}
+
+void HomePanel::log_grid_input_dropped(const char* what, bool once_per_press) {
+    if (once_per_press) {
+        if (grid_drop_logged_) {
+            return;
+        }
+        grid_drop_logged_ = true;
+    }
+    lv_indev_t* indev = lv_indev_active();
+    lv_obj_t* scroll = indev ? lv_indev_get_scroll_obj(indev) : nullptr;
+    const char* scroll_name = scroll ? lv_obj_get_name(scroll) : nullptr;
+    spdlog::debug("[{}] Edit-mode {} kept from the grid: scroll on {}, locked {}, carousel page {} "
+                  "with the session on page {}, grid owns the gesture {}",
+                  get_name(), what,
+                  scroll ? (scroll_name ? scroll_name : "an unnamed object") : "none",
+                  helix::LockManager::instance().is_locked(),
+                  carousel_ ? ui_carousel_get_current_page(carousel_) : -1,
+                  grid_edit_mode_.page_index(), grid_edit_mode_.owns_gesture());
 }
 
 void HomePanel::on_home_grid_released(lv_event_t* e) {
@@ -1280,6 +1316,8 @@ void HomePanel::on_home_grid_released(lv_event_t* e) {
         if (panel.grid_edit_mode_.is_active()) {
             panel.grid_edit_mode_.handle_released(e);
         }
+    } else if (panel.grid_edit_mode_.is_active()) {
+        panel.log_grid_input_dropped("release", /*once_per_press=*/false);
     }
     LVGL_SAFE_EVENT_CB_END();
 }

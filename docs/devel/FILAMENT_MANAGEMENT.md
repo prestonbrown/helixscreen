@@ -852,8 +852,9 @@ the re-parse cost matters.
 (`src/printer/ams_backend_cfs.cpp`). On the UI side,
 `FilamentCatalogSelector` (`src/ui/filament/ui_filament_catalog_selector.cpp`) is the
 vendor/type/product browser; `FilamentCatalogPickerModal`
-(`src/ui/filament/ui_filament_catalog_picker.cpp`) is a thin `Modal` over it, which the
-spool editor opens from "Browse catalog..." (§ "The lane spool editor"). The editor's
+(`src/ui/filament/ui_filament_catalog_picker.cpp`) is a thin `Modal` over it, where a tap
+on a product row is the pick and closes the dialog (Cancel and a tap outside pick nothing),
+which the spool editor opens from "Browse catalog..." (§ "The lane spool editor"). The editor's
 Material list reads the pure family queries `all_families()` (or `families_allowing()`
 under a firmware list) and `variants_in_family()`, its Brand list `all_brands()` and its
 Product list `products_for_brand()`, keyed on `filament::display_family()`; a recycled grade (`rPLA`) files under its
@@ -1142,7 +1143,7 @@ open question of how much of the per-lane loop can be expressed in XML.
 
 ### The mini status strip's spool layouts
 
-Spool mode never draws a lane below a usable size: a spool of `kAmsMiniUsableSpoolPx` (36 px),
+Spool mode never draws a lane below a usable size: a spool of `kAmsUsableSpoolPx` (36 px, `include/ui_ams_slot_layout.h`),
 its number whole in its badge, its material and remaining line whole in their font
 (`include/ui_ams_mini_status.h`). Lanes that do not fit at that size scroll sideways instead of
 shrinking:
@@ -2887,6 +2888,39 @@ load_target = max(new_material_temp, last_nonzero_nozzle_target, current_actual_
 | Cooldown-to-0 | ❌ off | must still reach 0 |
 
 **User feedback.** When (and only when) the guard raises the target above the request, an info toast fires: *"Holding nozzle at N°C to purge previous filament."* (plus an `spdlog::info` line). No toast when the request already clears the floor.
+
+### The material in the toolhead
+
+The latch knows a temperature, and only for this session. The material an op heats for also counts
+what is in the toolhead, which a cold start or a lane edit hides from the latch: ASA in the
+nozzle, a swap to a PLA lane, has to melt the ASA out first. `FilamentOpHeater::material_for_op()`
+answers it for `run_after_preheat()` and for both surfaces' macro temperature prefills, by the
+pure `op_preheat_material()` (`include/nozzle_material_memory.h`):
+
+| Op | Heats for the hottest of |
+|----|------|
+| Load, Unload, Extrude, Retract | the op's lane (else the external spool, else the surface's fallback), and the material in the toolhead |
+| Purge | those, and the outgoing material a swap replaced that no purge has cleared yet |
+
+**What is in the toolhead**, per heater: the lane the firmware reports actively loaded on it
+(`AmsBackend::slot_is_actively_loaded()`, its mapped extruder by `resolve_op_nozzle()`) when that
+lane names a material, else the `NozzleMaterialMemory` record while it says loaded. The memory
+learns from the firmware's loaded lanes (on every `slots_version` bump once the heater has been
+asked, and at each request, so a swap run by another client or a print counts), from a Load this
+app ran succeeding (the only source on a printer with no filament system), from an Unload
+succeeding (the material stays as residue, and becomes the outgoing one at the next load), and
+from a Purge succeeding (clears the outgoing material). A failed or cancelled op changes nothing.
+A swap is a change of the loaded lane: the lane still loaded reporting another material is its
+record being corrected, so the new material replaces the old one and nothing becomes outgoing.
+
+Unlike the latch it **is persisted**, as JSON at `Config::df() + "filament/nozzle_materials"`
+(`FilamentOpHeater::config_material_store()`), so it follows a printer switch and survives a
+restart. A switch moves `df()` to the next printer before the old backend is torn down, so the
+heater's `PrinterCacheRegistry` invalidator stops all recording until the session's heater is
+rebuilt; the slots observer re-attaches when AmsState's subjects are rebuilt. The lane's material is always one of the candidates, so a memory that missed a change
+(a load from another client on a printer with no filament system) can only raise an op's
+temperature, never take it below the lane's.
+Tests: `[nozzle_material]`.
 
 ---
 

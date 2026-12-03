@@ -271,7 +271,7 @@ void PowerDeviceWidget::update_display(int status) {
 
     if (icon_obj_) {
         // Apply icon — for paired icons, toggle between on/off variants
-        const char* base_icon = icon_name_.empty() ? kDefaultIcon : icon_name_.c_str();
+        const char* base_icon = helix::ui::icon::drawable_or(icon_name_.c_str(), kDefaultIcon);
         const char* effective_icon = power_resolve_icon_for_state(base_icon, status);
         helix::ui::icon::set_source(icon_obj_, effective_icon);
     }
@@ -625,7 +625,7 @@ void PowerDeviceWidget::select_icon(const std::string& name) {
 
     // Update the widget icon immediately
     if (icon_obj_) {
-        const char* effective = icon_name_.empty() ? kDefaultIcon : icon_name_.c_str();
+        const char* effective = helix::ui::icon::drawable_or(icon_name_.c_str(), kDefaultIcon);
         helix::ui::icon::set_source(icon_obj_, effective);
     }
 
@@ -744,7 +744,7 @@ void PowerDeviceWidget::update_all_devices_display(bool any_on) {
     apply_state_colors(last_status_);
 
     if (icon_obj_) {
-        const char* base_icon = icon_name_.empty() ? kDefaultIcon : icon_name_.c_str();
+        const char* base_icon = helix::ui::icon::drawable_or(icon_name_.c_str(), kDefaultIcon);
         const char* effective_icon = power_resolve_icon_for_state(base_icon, any_on ? 1 : 0);
         helix::ui::icon::set_source(icon_obj_, effective_icon);
     }

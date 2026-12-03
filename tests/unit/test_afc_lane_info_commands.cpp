@@ -180,6 +180,24 @@ TEST_CASE_METHOD(LVGLTestFixture,
         CHECK(std::count(afc.gcodes.begin(), afc.gcodes.end(),
                          "AFC_SET_SPOOL_TEMP LANE=lane2 EXTRUDER_TEMP=220 BED_TEMP=55") == 1);
     }
+    SECTION("a catalog product picked on an unnamed lane is AFC's filament name") {
+        afc.gcodes.clear();
+        SlotInfo info = edited_lane();
+        info.brand = "SUNLU";
+        info.spool_name.clear();
+        info.catalog_id = "sunlu-pla-plus-2-0";
+        info.product_name = "PLA+ 2.0";
+        REQUIRE(afc.apply_user_edit(1, info).success());
+        CHECK(std::count(afc.gcodes.begin(), afc.gcodes.end(),
+                         "SET_FILAMENT_INFO LANE=lane2 VENDOR=\"SUNLU\" NAME=\"PLA+ 2.0\"") == 1);
+
+        afc.gcodes.clear();
+        info.catalog_id = "sunlu-pla-meta";
+        info.product_name = "PLA Meta";
+        REQUIRE(afc.apply_user_edit(1, info).success());
+        CHECK(std::count(afc.gcodes.begin(), afc.gcodes.end(),
+                         "SET_FILAMENT_INFO LANE=lane2 VENDOR=\"SUNLU\" NAME=\"PLA Meta\"") == 1);
+    }
     SECTION("a vendor that cannot be sent stays in HelixScreen's record") {
         afc.gcodes.clear();
         SlotInfo info = edited_lane();

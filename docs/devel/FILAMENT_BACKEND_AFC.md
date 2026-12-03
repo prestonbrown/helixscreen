@@ -421,7 +421,7 @@ given machine. `BT_*` macros are BoxTurtle-specific and do not exist on other un
 | `CHANGE_TOOL LANE={name}` / `T{n}` | Python | Tool change (unload + load) |
 | `TOOL_LOAD LANE={name}` | Python | Load a lane into the toolhead |
 | `TOOL_UNLOAD` | Python | Unload the toolhead |
-| `LANE_UNLOAD LANE={name}` | Python | Eject a lane's filament back to the spool |
+| `LANE_UNLOAD LANE={name}` | Python | Eject a lane's filament back to the spool. On an ACE unit it stops in staging and the lane's spring-loaded feeder keeps the strand, so the backend marks ACE units `AmsUnit::unload_leaves_strand_gripped` and an eject from the lane menu that finishes with the strand still in the slot offers "Remove filament" (nothing while it runs, after a failure, or once the slot reads empty): a prompt to press the lane's lever and pull the strand out, done once the lane reads empty (#2188) |
 | `LANE_MOVE LANE={name} DISTANCE={float}` | Python | Manual lane move. Negative retracts. **Refuses while printing** unless `FORCE=1`. Zero distance is an error. See the note below on `DISTANCE`'s type. |
 | `HUB_LOAD LANE={name}` | Python | Advance a lane to its hub |
 | `AFC_LANE_RESET LANE={name}` | Python | Retract a lane from the bowden back to its hub. Requires hub occupied + toolhead free. |
@@ -489,7 +489,7 @@ the decorative cut/brush lines.
 | Shape | Phase | Source |
 |-------|-------|--------|
 | `Loading laneN` | `feed` | AFC.py `TOOL_LOAD` |
-| `Unloading laneN` | `form_tip` when AFC.cfg forms tips, else `unload` | AFC.py `TOOL_UNLOAD` |
+| `Unloading laneN` | `cut` with `tool_cut` on, else `form_tip` with `form_tip` on, else `unload` | AFC.py `TOOL_UNLOAD` |
 | `AFC-TIP-FORM: <step>` | `form_tip` | AFC_form_tip.py, every step including the cooldown wait |
 | `AFC-TIP-FORM: Done` | `unload` | tip forming over; TOOL_UNLOAD retracts next |
 | `laneN is now loaded in toolhead t:N` | `load` | load complete (`t:N` absent on pre-toolchanger builds) |
@@ -508,11 +508,20 @@ So each shape is pinned on fixed words in fixed positions plus a token count: `L
 only as exactly two whitespace-separated tokens, and the load-complete line needs all five of
 `is now loaded in toolhead` in sequence.
 
-**The unload names the lane before the tip.** `TOOL_UNLOAD` prints `Unloading laneN`, heats if
-needed, forms the tip or cuts, then retracts to the unit, and the retract narrates nothing until
-`Lane laneN unload done`. With `form_tip` on, the lane line lights Form tip and the tip former's
-`Done` moves the bar to the retract. A cut has no end line at the default verbosity, so with a
-cutter the lane line still lights the retract.
+**The unload names the lane before the tip.** `TOOL_UNLOAD` prints `Unloading laneN`, then
+`unload_sequence()` heats if needed and runs `do_tool_cut_tip_form()`: the toolhead cut
+(`tool_cut_cmd`, then the park) and then tip forming (the park, then `AFC_form_tip`), each when its
+flag is on, both together when both are. It then retracts out of the toolhead and back to the hub,
+clears the hub, and only then cuts at the hub (`AFC_hub.hub_cut()`, or the hub's `cut_cmd`) when
+the hub's `cut` is on. The lane line lights the first toolhead step that runs. Tip forming ends on
+its own `Done`, which moves the bar to the retract.
+
+**Two cut ends AFC does not narrate.** `AFC_CUT` prints nothing when the cut finishes, and the
+retract after it narrates nothing, so with `tool_cut` on and `form_tip` off the bar holds Cut tip
+until `Lane laneN unload done`. `hub_cut()` prints nothing at all, so the hub cut has no step: one
+could never light. Both would need a console line upstream: a `logger.info` in AFC.py
+`unload_sequence()` before the toolhead retract (after `do_tool_cut_tip_form()`), and one inside
+`if cur_hub.cut:` before the cut command, which would let a hub cut step follow the retract.
 
 **The lane is named before the heat wait.** `TOOL_LOAD` and `TOOL_UNLOAD` print `Loading laneN` /
 `Unloading laneN` first and only then heat, so on a cold nozzle the bar would sit on Feed (or Unload)
@@ -539,7 +548,7 @@ and substring-matches, so `AFC_Brush: Clean Nozzle`, `AFC Brush - Clean nozzle` 
 
 | Shape | Phase |
 |-------|-------|
-| `// AFC_Cut: …` (`Cut Filament`, `Moving to cutter pin`, `Retract Filament for Cut`, `Cut Move…`, `Final Cut…`, `Push cut tip back into hotend`, `Clearing cutter pin`) | `cut` |
+| `// AFC_Cut: …` (`Cut Filament`, `Moving to cutter pin`, `Retract Filament for Cut`, `Performing Quick Tip Form`, `Cut Move…`, `Final Cut…`, `Push cut tip back into hotend`, `Clear Pin …`), `// Cut Servo Extended`, `// Cut Servo Retracted` | `cut`; an `AFC_Cut:` line is the cut even when it names a tip form |
 | `// AFC_Brush: …` (`Clean Nozzle`, `Move to Brush.`, `Y Brush Moves`, `X Brush Moves`) | `brush` |
 | `// AFC_Poop: …` (`Starting poop`, `Move To Purge Location`) | `poop` |
 | `// AFC_Kick: …` | `kick` |
@@ -688,12 +697,12 @@ begins. A needle is still only as useful as the template it feeds:
 
 | Operation | Phase ids, in order (opt = optional: stays Pending when never narrated) |
 |---|---|
-| `LOAD_SWAP` (toolchange) | `heat`, `cut` (opt), `unload`, `feed`, `poop` (opt), `brush` (opt), `kick` (opt), `load` |
+| `LOAD_SWAP` (toolchange) | `heat`, `cut` (opt), `form_tip` (opt), `unload`, `feed`, `poop` (opt), `brush` (opt), `kick` (opt), `load` |
 | `LOAD_FRESH` | `heat`, `feed`, `poop` (opt), `brush` (opt), `kick` (opt), `load` |
-| `UNLOAD` | `heat`, `cut` (opt), `unload` |
+| `UNLOAD` | `heat`, `cut` (opt), `form_tip` (opt), `unload` |
 
 `poop`, `brush` and `kick` follow AFC.cfg's `[AFC]` `poop`, `wipe` and `kick` flags (AFC runs each macro only
-when its flag is on), the way the tip step follows `tool_cut`/`form_tip`: a flag that is off drops its
+when its flag is on), the way `cut` follows `tool_cut` and `form_tip` follows `form_tip`: a flag that is off drops its
 step, a key AFC.cfg omits counts as off (AFC's default), and until AFC.cfg has loaded the steps show.
 
 There is no `park` and no `clean` distinct from `brush` — AFC has exactly one purge macro and one
@@ -773,6 +782,41 @@ See `path_segment_from_afc_sensors()` in `ams_types.h`.
 #### Hub Bowden Length
 
 The bowden tube length from hub to toolhead is read from `AFC_hub.afc_bowden_length` and exposed as a slider in the device actions UI. Adjustable via `SET_BOWDEN_LENGTH LENGTH={mm}` G-code. The generic calibration-section `bowden_length` slider is advertised only when a hub has been discovered (`AFC.hubs` non-empty or an `AFC_hub` object seen): `SET_BOWDEN_LENGTH` is HUB-keyed, so a hub-less topology (PARALLEL / direct_load) has nothing it can address.
+
+#### Hub-blocked load (#2186)
+
+AFC's `TOOL_LOAD` refuses a lane with `"<lane> Hub not clear when trying to load."` while the
+hub sensor reads filament, and pauses a print for it. The lane it names is the one that could
+not load, never the one in the hub. `AmsBackendAfc::hub_blocked_event_locked` rewords it from the
+status ("lane1 couldn't load: lane0's filament is still in the hub.") and fills
+`ErrorEvent::hub_blocked`. The lane in the hub (`hub_lane_blocking_locked`) comes from the other
+lanes routed through the same hub, live status first: the one lane AFC holds in the toolhead or
+whose status word places it on the shared path (`Tooled`, `Tool Loaded`, `Tool Loading`,
+`Tool Unloading`, `HUB Loading`). Two such lanes contradict each other and name none. With no
+live answer, the lane `current_load` last let go of (a toolchange unloads it back through the
+hub); any load that finishes clears that. Otherwise it names none, and the dialog drops the jog
+and the Eject. Per-lane `loaded_to_hub` is no evidence: it is latched (see below).
+
+The recovery is two steps, because a load AFC fails it reports and pauses on without raising,
+so a `RESUME` queued behind the load would resume with nothing loaded:
+
+1. **Load T<n>** (`T<n>`, AFC's own instruction in the fault text, offered into a paused print
+   only) waits in the dialog until `ILaneMove::hub_holds_filament()` reads the loading lane's
+   hub clear. A hub with no reading holds it too.
+2. Once `ILaneMove::load_completed()` reads the lane loaded (`current_load` names it, AFC is
+   idle, the lane is not in `Error`), RecoveryModalPresenter offers **Resume** (`RESUME`). AFC's
+   `error_state` is no signal here: it stays set through the pause until `AFC_RESUME`. A load
+   that fails raises the fault again, and it shows again.
+
+Beside the load: Eject the lane in the hub (`LANE_UNLOAD`) and Recover (`AFC_RESET`). The card
+(`RecoveryHubBlock`) jogs the lane in the hub through `ILaneMove::move_lane()` (`LANE_MOVE
+LANE=<lane> DISTANCE=<mm>`, allowed while paused, refused while printing, so the card shows only
+during a pause): one move at a time, no Feed while the hub reads filament, no Retract once it
+reads clear, and the net travel within `jog_travel_limit_mm()`, AFC_hub's `hub_clear_move_dis`
+default (65 mm, which AFC's status does not publish) plus 15 mm. `LANE_MOVE` reports
+`current_state` Moving, then Idle, which takes the action out of ERROR while AFC still holds the
+fault; AmsErrorBridge keeps the dialog up while the fault it shows still stands, and closes it
+on the first sync after that fault clears.
 
 #### Per-Lane Stepper Fields
 
@@ -918,8 +962,8 @@ hardware and is a better answer than anything derivable from a shared hub sensor
 not mean what they say" is understood but only partly acted on. Each of the following is verified
 absent from `src/` and `include/`, and is recorded here so the reasoning is not re-derived:
 
-- **The diagnostic is not classified.** `AmsBackendAfc::classify_error()` has exactly two
-  AFC-owned branches: a toolhead-jam match, and a `ctx.is_paused && error_state_` catch-all
+- **The diagnostic is not classified.** `AmsBackendAfc::classify_error()` has three
+  AFC-owned branches: a toolhead-jam match, the hub-blocked load, and a `ctx.is_paused && error_state_` catch-all
   titled "Filament System Error". `"'<lane>' failed to reset to hub, load switch became false
   during reset"` matches neither on its own. It therefore renders as the generic title when the
   print happens to be paused and AFC is in an error state, and otherwise falls through to the
@@ -951,6 +995,7 @@ absent from `src/` and `include/`, and is recorded here so the reasoning is not 
 | Auto-Heat on Load | Yes | AFC uses `default_material_temps` from config |
 | Dryer | ACE units only | `AFC_ACE_DRY` / `AFC_ACE_DRY_STOP` on AFC's DEV branch (AFC #879; see [ACE Pro units](#ace-pro-units-afc_ace-name-afc_ace2-name)) |
 | Device Actions | Yes | Setup, Speed, Toolhead, Maintenance, Hub & Cutter, Tip Forming, Purge & Wipe (see [Device Operations Overlay](FILAMENT_MANAGEMENT.md#device-operations-overlay)) |
+| Tip forming tuning | `ITipForming`, with `[AFC_form_tip]` and `form_tip_cmd: AFC` | `SET_TIP_FORMING` at runtime, `AFC_TOGGLE_MACRO FORM_TIP=` for unloads, AFC.cfg written on Save (`src/printer/ams_backend_afc_tip_forming.cpp`; the tuner is in [CALIBRATION.md](CALIBRATION.md#the-tip-forming-tuner)) |
 
 **Bypass: virtual switch or automatic hardware sensor.** AFC looks up
 `[filament_switch_sensor bypass]` at startup (AFC.py, where it sets `self.bypass`). With none
@@ -1074,7 +1119,7 @@ lists them. Both are LANE-keyed mux commands, which Klipper lists once under the
 | Command | Since | Sent when |
 |---------|-------|-----------|
 | `AFC_SET_SPOOL_TEMP LANE=<lane> EXTRUDER_TEMP=<°C> BED_TEMP=<°C>` | v1.2.0 (b11084e) | An edit changes a stated temperature. AFC holds one nozzle temperature, so it gets the middle of the slot's range, the value the UI preheats to; a temperature the edit does not state is left out. AFC heats to it on load (AFC.py `_get_default_material_temps`), before its material default |
-| `SET_FILAMENT_INFO LANE=<lane> VENDOR="<vendor>" NAME="<name>"` | DEV (a7828f3) | An edit changes the vendor or name, or HelixScreen's record still holds one AFC was never sent. Values are always quoted (an unquoted apostrophe opens a quote for Klipper's tokenizer) and must pass `IMoonrakerAPI::is_safe_text_param`; an empty value clears the field on AFC |
+| `SET_FILAMENT_INFO LANE=<lane> VENDOR="<vendor>" NAME="<name>"` | DEV (a7828f3) | An edit changes the vendor or name, or HelixScreen's record still holds one AFC was never sent. NAME is the catalog product the edit picked, else the lane's own filament name; AFC reports it back as `filament_name`. Values are always quoted (an unquoted apostrophe opens a quote for Klipper's tokenizer) and must pass `IMoonrakerAPI::is_safe_text_param`; an empty value clears the field on AFC |
 
 Neither goes out for a Spoolman-linked lane: AFC's `set_spoolID` fills temperatures,
 vendor and name from Spoolman, and that fetch lands after anything sent with the edit.

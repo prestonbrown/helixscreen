@@ -129,7 +129,7 @@ def _on_top(x, t):
 def _rollers(sc, xc, y):
     """One lane's pair of drums on one axle line, split around the lane's middle."""
     half, reach = 0.026, 0.1
-    rim = {"flange_k": 1.22, "flange_w": 0.008, "sheen": "#4a4744", "end_face": ACCENT_DARK}
+    rim = {"flange_k": 1.22, "flange_w": 0.008, "sheen": "#4a4744", "end_face": ACCENT_DARK, "flange_region": "accent"}
     kit.roller(sc, xc - reach, xc - half, y, ROLLER_Z, ROLLER_R, ROLLER, ACCENT, **rim)
     kit.roller(sc, xc + half, xc + reach, y, ROLLER_Z, ROLLER_R, ROLLER, ACCENT, **rim)
 
@@ -148,24 +148,27 @@ def _drum(sc, x0, x1):
 def _front_rollers(sc, xc, detail):
     """One lane's drive drum: black rubber either side of its feeder, a purple rim at each outer end."""
     half, reach, flange_w = 0.04, PITCH / 2 - 0.024, 0.012
-    rim = {"flange_k": 1.2, "flange_w": flange_w, "end_face": ACCENT, "solid": True}
+    rim = {"flange_k": 1.2, "flange_w": flange_w, "end_face": ACCENT, "solid": True, "flange_region": "accent"}
     kit.roller(sc, xc - reach, xc - half, FRONT_Y, FRONT_Z, FRONT_R, RUBBER, ACCENT, right_flange=False, **rim)
     _drum(sc, xc - reach, xc - half)
     kit.roller(sc, xc + half, xc + reach, FRONT_Y, FRONT_Z, FRONT_R, RUBBER, ACCENT, left_flange=False, **rim)
     _drum(sc, xc + half, xc + reach)
     x = xc + reach + flange_w + 0.0005
-    sc.poly([(x, a, b) for a, b in kit.circle_yz(FRONT_Y, FRONT_Z, FRONT_R * 1.2)], kit.shift(ACCENT, 12))
-    sc.poly([(x + 0.0005, a, b) for a, b in kit.circle_yz(FRONT_Y, FRONT_Z, FRONT_R * 0.85)], kit.shift(ACCENT, -22))
+    with sc.painted("accent"):
+        sc.poly([(x, a, b) for a, b in kit.circle_yz(FRONT_Y, FRONT_Z, FRONT_R * 1.2)], kit.shift(ACCENT, 12))
+        sc.poly([(x + 0.0005, a, b) for a, b in kit.circle_yz(FRONT_Y, FRONT_Z, FRONT_R * 0.85)], kit.shift(ACCENT, -22))
 
 
 def _feeder(sc, xc, detail):
     """One lane's drive in front of its rollers: a purple block, a black cap and its LED button."""
     half = 0.046
     cap = 0.008
-    feeder.box(sc, xc - half, xc + half, FEEDER_Y0, FEEDER_Y1, FEEDER_Z0, FEEDER_Z1 - cap, ACCENT)
+    with sc.painted("accent"):
+        feeder.box(sc, xc - half, xc + half, FEEDER_Y0, FEEDER_Y1, FEEDER_Z0, FEEDER_Z1 - cap, ACCENT)
     feeder.box(sc, xc - half + 0.004, xc + half - 0.004, FEEDER_Y0 + 0.004, FEEDER_Y1, FEEDER_Z1 - cap, FEEDER_Z1, "#202020")
     y = FEEDER_Y0 - 0.001
-    sc.poly(kit.rrect_front(xc - 0.03, xc + 0.03, FEEDER_Z0 + 0.062, FEEDER_Z1 - cap - 0.006, 0.006, y), ACCENT_DARK)
+    with sc.painted("accent"):
+        sc.poly(kit.rrect_front(xc - 0.03, xc + 0.03, FEEDER_Z0 + 0.062, FEEDER_Z1 - cap - 0.006, 0.006, y), ACCENT_DARK)
     if detail:
         for dz in (0.0, 0.026):
             z = FEEDER_Z0 + 0.076 + dz
@@ -181,11 +184,12 @@ def _strip(sc, cam, edge, x0, x1, hole=None, to3=None):
     if kit.dot(n, cam.view) <= 0:
         return
     fill = kit.shade(cam, BODY, n, amb=0.72, dif=0.42, spec=0)
-    if hole is None:
-        sc.poly([(x0, ay, az), (x1, ay, az), (x1, by, bz), (x0, by, bz)], fill)
-        return
-    outer = [(x0, 0.0), (x1, 0.0), (x1, 1.0), (x0, 1.0)]
-    sc.poly([to3(x, t) for x, t in _with_hole(outer, hole)], fill)
+    with sc.painted("main"):
+        if hole is None:
+            sc.poly([(x0, ay, az), (x1, ay, az), (x1, by, bz), (x0, by, bz)], fill)
+            return
+        outer = [(x0, 0.0), (x1, 0.0), (x1, 1.0), (x0, 1.0)]
+        sc.poly([to3(x, t) for x, t in _with_hole(outer, hole)], fill)
 
 
 def _bevels(sc, cam, x_flat, x_edge):
@@ -203,20 +207,23 @@ def _bevels(sc, cam, x_flat, x_edge):
             nrm = tuple(-c for c in nrm)
         if kit.dot(nrm, cam.view) > 0:
             fill = kit.shade(cam, BODY, nrm, amb=0.72, dif=0.42, spec=0)
-            sc.poly([(x_edge, a[0], a[1]), (x_edge, b[0], b[1]), (x_flat, ib[0], ib[1]), (x_flat, ia[0], ia[1])], fill)
+            with sc.painted("main"):
+                sc.poly([(x_edge, a[0], a[1]), (x_edge, b[0], b[1]), (x_flat, ib[0], ib[1]), (x_flat, ia[0], ia[1])], fill)
 
 
 def _side(sc, cam, detail):
     """The right end: its flat side cut for its window, the seam and the lid's latch."""
     x = W
     flat = kit.shade(cam, BODY, (1, 0, 0), amb=0.72, dif=0.42, spec=0)
-    sc.poly([(x, y, z) for y, z in _with_hole(_inset(PROFILE, BEVEL), SIDE_WINDOW)], flat)
+    with sc.painted("main"):
+        sc.poly([(x, y, z) for y, z in _with_hole(_inset(PROFILE, BEVEL), SIDE_WINDOW)], flat)
     sc.poly([(x + 0.001, y, z) for y, z in SIDE_WINDOW], GLASS, 0.5 if detail else 0.6)
     sc.line([(x + 0.002, y, z) for y, z in SIDE_WINDOW + SIDE_WINDOW[:1]], EDGE, 0.003 if detail else 0.008)
     if detail:
         sc.line([(x + 0.002, y, z) for y, z in SIDE_SEAM], "#121110", 0.003, 0.9)
     y0, z0 = SIDE_SEAM[0]
-    sc.prism([(x + 0.012, y0), (x + 0.012, y0 + 0.045), (x, y0 + 0.045), (x, y0)], z0 - 0.01, z0 + 0.06, ACCENT, amb=0.8, dif=0.5, spec=0.1)
+    with sc.painted("accent"):
+        sc.prism([(x + 0.012, y0), (x + 0.012, y0 + 0.045), (x, y0 + 0.045), (x, y0)], z0 - 0.01, z0 + 0.06, ACCENT, amb=0.8, dif=0.5, spec=0.1)
 
 
 def draw_art(sc, colors, tier):
@@ -231,9 +238,12 @@ def draw_art(sc, colors, tier):
         for fy in (0.04, D - 0.08):
             sc.prism([(fx + 0.04, fy), (fx + 0.04, fy + 0.04), (fx, fy + 0.04), (fx, fy)], 0.0, FOOT, "#101010")
     # Inside the shell: its far walls and roof, the left wall and the floor under the rollers.
+    # Regions as the unit is printed: the shell, inside and out (main); the feeder blocks,
+    # roller ends and latch (accent).
     wall = _inset(PROFILE, BEVEL + 0.004)
-    sc.extrude_x(wall, BEVEL, W - BEVEL, INSIDE, 1.0, front=False)
-    sc.poly([(BEVEL, y, z) for y, z in _inset(PROFILE, BEVEL)], "#141312")
+    with sc.painted("main"):
+        sc.extrude_x(wall, BEVEL, W - BEVEL, INSIDE, 1.0, front=False)
+        sc.poly([(BEVEL, y, z) for y, z in _inset(PROFILE, BEVEL)], "#141312")
     floor_z = ROLLER_Z - 0.02
     sc.poly([(BEVEL, 0.05, floor_z), (W - BEVEL, 0.05, floor_z), (W - BEVEL, D - 0.05, floor_z), (BEVEL, D - 0.05, floor_z)], "#211f1e")
     for xc in centers():
@@ -312,9 +322,11 @@ UNIT = UnitDef(
         # The lanes leave the box separately and merge in a hub mounted outside it.
         combiner="external",
         front=[
-            kit.span(2, 2, 3, _TRAY_WALL - 2, 0x2a2826, 3),
-            kit.lane(-11, 11, 5, 24, 0x7b2fd0, 2),
+            kit.span(2, 2, 3, _TRAY_WALL - 2, 0x2a2826, 3, region="main"),
+            kit.lane(-11, 11, 5, 24, 0x7b2fd0, 2, region="accent"),
             kit.lane(-5, 5, 9, 20, 0x62e6a0, 1),
         ],
+        # As the art paints them: the shell and its rail, the purple feeder blocks.
+        regions={"body": "main", "panel": "main", "rail": "main", "accent": "accent"},
     ),
 )

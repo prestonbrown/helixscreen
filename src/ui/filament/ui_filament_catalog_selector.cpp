@@ -85,8 +85,15 @@ void FilamentCatalogSelector::on_row_clicked_cb(lv_event_t* e) {
     auto* row = lv_event_get_current_target_obj(e);
     FilamentCatalogSelector* self = from_event(e);
     const char* id = row ? lv_obj_get_name(row) : nullptr;
-    if (self && id)
-        self->handle_row_selected(id);
+    if (!self || !id)
+        return;
+    self->handle_row_selected(id);
+    const auto* ef = self->highlighted();
+    if (ef && self->on_row_tapped_) {
+        // Copied: the host's handler may close the dialog this selector drives.
+        const RowTappedCallback tapped = self->on_row_tapped_;
+        tapped(*ef);
+    }
 }
 
 void FilamentCatalogSelector::on_row_edit_cb(lv_event_t* e) {
@@ -183,6 +190,10 @@ const helix::printer::EffectiveFilament* FilamentCatalogSelector::highlighted() 
 
 void FilamentCatalogSelector::set_selection_changed(SelectionChangedCallback cb) {
     on_selection_changed_ = std::move(cb);
+}
+
+void FilamentCatalogSelector::set_row_tapped(RowTappedCallback cb) {
+    on_row_tapped_ = std::move(cb);
 }
 
 lv_obj_t* FilamentCatalogSelector::find_child(const char* name) const {

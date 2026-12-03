@@ -40,6 +40,24 @@
           "far_face": "full_lane3_far_face.png"
         }
       ],
+      "regions": {
+        "back_main": {
+          "color": "full_back_main.png",
+          "shade": "full_back_main_shade.png"
+        },
+        "back_accent": {
+          "color": "full_back_accent.png",
+          "shade": "full_back_accent_shade.png"
+        },
+        "front_main": {
+          "color": "full_front_main.png",
+          "shade": "full_front_main_shade.png"
+        },
+        "front_accent": {
+          "color": "full_front_accent.png",
+          "shade": "full_front_accent_shade.png"
+        }
+      },
       "vents": "full_vents.png",
       "vents_lit": "full_vents_lit.png",
       "far_vents": "full_far_vents.png"
@@ -69,7 +87,25 @@
           "shade": "thumb_lane3_shade.png",
           "body": "thumb_lane3_body.png"
         }
-      ]
+      ],
+      "regions": {
+        "back_main": {
+          "color": "thumb_back_main.png",
+          "shade": "thumb_back_main_shade.png"
+        },
+        "back_accent": {
+          "color": "thumb_back_accent.png",
+          "shade": "thumb_back_accent_shade.png"
+        },
+        "front_main": {
+          "color": "thumb_front_main.png",
+          "shade": "thumb_front_main_shade.png"
+        },
+        "front_accent": {
+          "color": "thumb_front_accent.png",
+          "shade": "thumb_front_accent_shade.png"
+        }
+      }
     }
   },
   "drawn": [
@@ -127,7 +163,8 @@
         0.55118,
         0.14627,
         0.54119
-      ]
+      ],
+      "mark": []
     },
     {
       "far": [
@@ -171,7 +208,8 @@
         0.57643,
         0.29114,
         0.56644
-      ]
+      ],
+      "mark": []
     },
     {
       "far": [
@@ -215,7 +253,8 @@
         0.60167,
         0.43601,
         0.59169
-      ]
+      ],
+      "mark": []
     },
     {
       "far": [
@@ -259,7 +298,8 @@
         0.62692,
         0.58087,
         0.61693
-      ]
+      ],
+      "mark": []
     }
   ],
   "lane_order": [

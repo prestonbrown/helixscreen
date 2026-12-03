@@ -466,6 +466,47 @@ Some accelerometers sample slowly. If yours does, the results say how high it ca
 
 On FlashForge printers whose motors have **Vertical Artifact Compensation**, the check runs twice: once with the compensation off and once with it on. Faint lines on the chart are without it, bright lines with it, and the results say how much each wobble dropped. On stock FlashForge firmware the compensation uses the printer's factory settings, and the results say so.
 
+
+---
+
+## Tip Forming
+
+When a filament system unloads without a cutter, it forms the end of the filament into a tip before pulling it back: a quick pull out of the hot zone, then a few short strokes up and down in the cool part of the hotend. A clean, tapered tip slides back through the lane and into the next load. A fat, stringy or blobby one can jam at a splitter or hub. The best settings depend on your hotend and filament, and the defaults are written for other hotends, so Tip Forming helps you tune them by looking at the tip.
+
+### Requirements
+
+The **Tip forming** tile appears with AFC (Box Turtle, ACE and the other AFC units) when AFC forms tips with its own routine. It does not appear when AFC uses a custom tip forming macro. It refuses to start when unloads cut the filament, since no formed tip comes out to look at.
+
+### Setup
+
+1. Make sure no print is running.
+2. Navigate to **Advanced > Calibration > Tip forming**.
+3. Pick the lane with the arrows. AFC heats it to the temperature it uses for that lane's filament, shown below the lane.
+4. Pick your hotend: **TZ V6 2.0**, or **Measure your own** and enter three measurements in 0.5 mm steps: nozzle tip to the top of the heater block, top of the heater block to the top of the heatsink, and the heatsink's height.
+5. The drawing shows your hotend to scale, with the blue band where the cooling strokes run. It belongs inside the heatsink. The card beside it shows the suggested values.
+
+### Running a Pass
+
+Tap **Start**. The next screen lists everything the pass will do: unload another lane first if one is in the toolhead (with its own tip settings), heat the nozzle, load the lane, form the tip and unload, and eject the filament back out of the unit. The toolhead may home and park. Tap **Run the pass** to go ahead, and keep your hands clear until the filament is out.
+
+### Judging the Tip
+
+Pull the filament out of the unit if it is not out already and look at its end, then tap the picture it matches:
+
+| Tip | What it means | What the next pass changes |
+|-----|---------------|----------------------------|
+| **Clean taper** | Good | Nothing. Save these values |
+| **Long hair** | The filament was pulled out while still soft | Turns on a skinny dip, which pushes the tip briefly back into the hot zone to melt the hair off |
+| **Fat and ribbed** | The cooling strokes run too low, or too much was pushed in first | Less ramming, or the cooling band 2 mm higher |
+| **Blob** | The tip was still molten | Two more cooling strokes, and a cooler cool-down |
+
+Cut the formed end off, then push the filament back into its lane so the unit loads it again; the next pass needs it there. The result screen marks the changed values. Tap **Try again** to run a pass with them, or **Save** to keep the values the last pass ran.
+
+### Saving
+
+**Save** writes the values to the `[AFC_form_tip]` section of `AFC.cfg`, and AFC uses them from the next unload with no restart. If tip forming is turned off in AFC, HelixScreen asks whether to turn it on too. If `AFC.cfg` has no `[AFC_form_tip]` section, HelixScreen shows the lines to add by hand.
+
+Leaving without saving puts AFC's own values back. If you leave while the filament is moving, that happens once the move ends.
 ---
 
 ## Belt Tension

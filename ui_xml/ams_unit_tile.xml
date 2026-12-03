@@ -29,6 +29,8 @@
         clickable="true">
     <style name="styles.press_wash" selector="pressed"/>
     <event_cb trigger="clicked" callback="on_ams_unit_card_clicked" user_data="$index"/>
+    <!-- A hold on a unit whose drawing has color regions opens its Colors rows. -->
+    <event_cb trigger="long_pressed" callback="on_ams_unit_tile_long_pressed" user_data="$index"/>
     <bind_state_if_eq subject="$absent" state="disabled" ref_value="1"/>
     <lv_obj name="tile_stage"
             width="100%" height="#ams_tile_art_max_h" style_pad_all="0" overflow_visible="true" scrollable="false"

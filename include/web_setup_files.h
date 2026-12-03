@@ -66,13 +66,15 @@ class RedactedFileDownload : public SetupDownload {
 /// A file as it is, up to its size when it was opened.
 class FileDownload : public SetupDownload {
   public:
-    /// Null when @p path cannot be opened.
+    /// Null when @p path cannot be opened, or is a symlink, a FIFO, a device or a folder:
+    /// only a regular file at that very path is served.
     static std::shared_ptr<FileDownload> open(const std::string& path);
+    ~FileDownload() override;
     Piece next(std::string& out) override;
 
   private:
     FileDownload() = default;
-    std::ifstream in_;
+    int fd_ = -1;
     uint64_t remaining_ = 0;
 };
 

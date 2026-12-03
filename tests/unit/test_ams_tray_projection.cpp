@@ -384,6 +384,28 @@ TEST_CASE("slot layout: a pitch cap holds up to four slots, centered", "[ams][tr
           calculate_ams_slot_layout(470, 8).slot_width);
 }
 
+TEST_CASE("slot layout: lanes too many for the least pitch keep it and run wider", "[ams][tray]") {
+    // Ten slots in 416 px stand 38 apart: they fit, centered, with nothing to scroll.
+    const AmsSlotLayout ten = calculate_ams_slot_layout(416, 10, 0, 36);
+    CHECK(ten.content_width == 0);
+    CHECK(ten.slot_width == calculate_ams_slot_layout(416, 10).slot_width);
+    // Eleven would stand 35 apart: they hold 36 from the left, the row 432 px wide.
+    const AmsSlotLayout eleven = calculate_ams_slot_layout(416, 11, 0, 36);
+    CHECK(eleven.slot_width - eleven.overlap == 36);
+    CHECK(eleven.centering_offset == 0);
+    CHECK(eleven.content_width == 432);
+    // 64 tools: still 36 apart, 72 px slots overlapping by half.
+    const AmsSlotLayout many = calculate_ams_slot_layout(416, 64, 0, 36);
+    CHECK(many.slot_width == 72);
+    CHECK(many.overlap == 36);
+    CHECK(many.content_width == 2340);
+    // Up to four slots do not overlap: each takes the whole pitch.
+    const AmsSlotLayout four = calculate_ams_slot_layout(100, 4, 0, 36);
+    CHECK(four.slot_width == 36);
+    CHECK(four.overlap == 0);
+    CHECK(four.content_width == 144);
+}
+
 TEST_CASE("stagger rows: 1.5 lines from the medium breakpoint up", "[ams][tray][stagger]") {
     CHECK(ams_stagger_row_height(22, UiBreakpoint::Medium) == 33);
     CHECK(ams_stagger_row_height(22, UiBreakpoint::Large) == 33);

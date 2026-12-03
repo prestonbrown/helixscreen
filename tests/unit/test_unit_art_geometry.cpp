@@ -6,6 +6,7 @@
 #include "ams_unit_shell.h"
 #include "unit_art_geometry.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include "../catch_amalgamated.hpp"
@@ -86,6 +87,66 @@ TEST_CASE("unit art geometry: the unit view needs an outlet and a tap band per l
                 CHECK(unit_view_fits(*geom));
             }
         }
+    }
+}
+
+TEST_CASE("unit art geometry: a unit with an entry sensor per lane draws it under each lane",
+          "[unit-art][geometry][prep]") {
+    // Each of these units carries a prep (entry) sensor per lane at a place a reference shows.
+    for (const char* id : {"box_turtle", "quattro_box", "night_owl", "qidi_box", "emu"}) {
+        int checked = 0;
+        for (int n = 1; n <= kMaxArtLanes; ++n) {
+            const UnitArtGeom* geom = unit_art_geometry(id, n);
+            if (!geom)
+                continue;
+            ++checked;
+            CAPTURE(id, n);
+            float prev_x = -1.0f;
+            for (int i = 0; i < n; ++i) {
+                const ArtLaneGeom& g = geom->lane[i];
+                CAPTURE(i);
+                REQUIRE(g.prep_n >= 3);
+                float x0 = 1.0f, x1 = 0.0f, y0 = 1.0f, y1 = 0.0f, cx = 0.0f;
+                for (int k = 0; k < g.prep_n; ++k) {
+                    x0 = std::min(x0, g.prep[2 * k]);
+                    x1 = std::max(x1, g.prep[2 * k]);
+                    y0 = std::min(y0, g.prep[2 * k + 1]);
+                    y1 = std::max(y1, g.prep[2 * k + 1]);
+                    cx += g.prep[2 * k] / (float)g.prep_n;
+                }
+                // A small part of its own lane: inside the drawing, narrower than its spool,
+                // and in lane order across the unit.
+                CHECK(x0 >= geom->drawn[0]);
+                CHECK(x1 <= geom->drawn[2]);
+                CHECK(y0 >= geom->drawn[1]);
+                CHECK(y1 <= geom->drawn[3]);
+                CHECK(x1 - x0 < g.box_x1 - g.box_x0);
+                CHECK(cx > prev_x);
+                prev_x = cx;
+            }
+        }
+        CAPTURE(id);
+        REQUIRE(checked > 0);
+    }
+    // No reference places a prep sensor on these units, so their drawings mark none.
+    for (const char* id : {"3ms", "mmx", "bmcu"}) {
+        int checked = 0;
+        for (int n = 1; n <= kMaxArtLanes; ++n) {
+            const UnitArtGeom* geom = unit_art_geometry(id, n);
+            if (!geom)
+                continue;
+            ++checked;
+            CAPTURE(id, n);
+            for (int i = 0; i < n; ++i)
+                CHECK(geom->lane[i].prep_n == 0);
+        }
+        CAPTURE(id);
+        REQUIRE(checked > 0);
+    }
+    // HTLF has no prep sensor and no per-lane spool geometry to hang one on.
+    for (int n = 1; n <= kMaxArtLanes; ++n) {
+        CAPTURE(n);
+        CHECK(unit_art_geometry("htlf", n) == nullptr);
     }
 }
 

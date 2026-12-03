@@ -28,7 +28,13 @@ struct SystemPathData {
     // Unit cards the overview can draw (kAmsMaxUnits, shared with AmsState); a unit past this has
     // no stem, no hub, and a hub group made only of such units is missing from the plan.
     static constexpr int kMaxUnits = helix::kAmsMaxUnits;
+    // Tools the overview routes to: as many as AmsState carries, held lower on the ESP32, whose
+    // heap and UI-thread stack have little room for 64-entry route tables.
+#if defined(HELIX_PLATFORM_ESP32)
     static constexpr int kMaxTools = 16;
+#else
+    static constexpr int kMaxTools = helix::kAmsMaxSlots;
+#endif
     // X center of each unit's card, relative to this canvas's left edge. Pushed
     // by the panel and re-pushed whenever the card row scrolls, so a stem stays
     // under the card it belongs to. Clamped at draw time by unit_stem_x().

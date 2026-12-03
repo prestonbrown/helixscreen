@@ -42,6 +42,7 @@ components/camera_fullscreen.xml
 components/firmware_update_entry_row.xml
 components/firmware_update_image_row.xml
 components/heater_mpc_switch_steps.xml
+components/pa_reference.xml
 components/panel_widget_camera.xml
 components/panel_widget_gcode_console.xml
 components/panel_widget_toolhead.xml
@@ -60,6 +61,8 @@ memory_stats_overlay.xml
 motor_ripple_panel.xml
 pa_nonlinear_overlay.xml
 pa_tuning_overlay.xml
+tip_forming_overlay.xml
+touch_calibration_overlay.xml
 panel_belt_tension.xml
 printer_image_tagger_overlay.xml
 qr_scanner_overlay.xml
