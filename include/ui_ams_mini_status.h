@@ -26,7 +26,7 @@ extern "C" {
  * - "+N" counting the lanes of whole units that do not fit at a readable size
  * - Auto-hides when slot_count == 0
  *
- * The spool view never draws a lane below kAmsMiniUsableSpoolPx: lanes that
+ * The spool view never draws a lane below kAmsUsableSpoolPx (ui_ams_slot_layout.h): lanes that
  * all fit at that size wrap into the rows that give the largest spool, and
  * lanes that do not scroll sideways in as many rows as the height holds. A
  * widget too short for one usable row shows the bar view. XML attribute
@@ -122,6 +122,8 @@ void ui_ams_mini_status_init(void);
 #endif
 
 #ifdef __cplusplus
+#include "ui_ams_slot_layout.h"
+
 #include <vector>
 
 namespace helix::ui {
@@ -206,11 +208,6 @@ AmsMiniGridPlan plan_ams_mini_scroll(const std::vector<int>& unit_lanes, int ava
  * (@p min_spool) or cost it more than a third of the block's.
  */
 bool ams_mini_grid_prefers_flat(int grouped_spool, int flat_spool, int min_spool);
-
-/// The smallest spool any spool layout draws (px). Below it a lane is not usable:
-/// the spool, its number and its material stop reading, so the lanes scroll
-/// instead.
-inline constexpr int kAmsMiniUsableSpoolPx = 36;
 
 /// How a bar layout boxes its units: not at all (a single unit), a border
 /// hugging each unit's bars that only the active unit draws (a tile too tight

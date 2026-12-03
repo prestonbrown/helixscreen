@@ -284,6 +284,9 @@ class AmsPanel : public PanelBase {
     helix::ui::BypassSpoolWidgets bypass_widgets_{};
 
     static void on_path_canvas_size_changed(lv_event_t* e);
+    /// The lanes' row scrolled sideways: the path, the bypass spool and the endless-spool
+    /// arrows follow the lanes in view.
+    static void on_lane_row_scrolled(lv_event_t* e);
     void detach_path_canvas_hooks();
 
     // === Endless Spool Arrows Canvas ===

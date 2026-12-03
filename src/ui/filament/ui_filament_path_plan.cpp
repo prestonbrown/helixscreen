@@ -1116,10 +1116,13 @@ HeadColumns head_columns(const FilamentPathData& data, const BaseGeometry& g, in
     return {lo, std::max(lo, g.x_off + g.width - 1 - right)};
 }
 
-/// The space a row of per-lane heads at @p scale keeps between neighbors' columns.
-int32_t head_step(const FilamentPathData& data, int32_t scale) {
+/// The space a row of per-lane heads at @p scale keeps between neighbors' columns. Under a row
+/// of lanes that scrolls it is no more than the lanes' own pitch: they stand a usable pitch
+/// apart already, and a wider row of heads would drift off its lanes along the row.
+int32_t head_step(const FilamentPathData& data, const BaseGeometry& g, int32_t scale) {
     const GlyphBounds b = toolhead_glyph_bounds(0, 0, scale);
-    return (b.right - b.left) + 4 * data.theme.sensor_radius;
+    const int32_t step = (b.right - b.left) + 4 * data.theme.sensor_radius;
+    return g.scroll_pitch > 0 ? LV_MIN(step, g.scroll_pitch) : step;
 }
 
 /// Places a row of @p k heads, @p x their wanted columns left to right: each moves inside
@@ -1150,7 +1153,7 @@ int32_t parallel_head_x(const FilamentPathData& data, const BaseGeometry& g,
     int32_t x[FilamentPathData::kMaxSlots];
     std::copy(g.slot_x, g.slot_x + n, x);
     place_head_row(x, n, head_columns(data, g, rows.toolhead_y, rows.tool_scale),
-                   head_step(data, rows.tool_scale));
+                   head_step(data, g, rows.tool_scale));
     return x[i];
 }
 
@@ -1365,7 +1368,7 @@ MixedFrame mixed_frame_with(const FilamentPathData& data, const BaseGeometry& g,
         for (int j = 0; j < k; j++)
             x[j] = heads[j].x;
         place_head_row(x, k, head_columns(data, g, f.toolhead_y, f.tool_scale),
-                       head_step(data, f.tool_scale));
+                       head_step(data, g, f.tool_scale));
         for (int j = 0; j < k; j++) {
             if (heads[j].lane >= 0)
                 f.head_x[heads[j].lane] = x[j];

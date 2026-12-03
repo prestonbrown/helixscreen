@@ -23,7 +23,17 @@ struct AmsSlotLayout {
     int32_t overlap = 0;          ///< Overlap between adjacent slots (pixels, 0 for ≤4 slots)
     int32_t centering_offset = 0; ///< Left padding to center slots within available width
     int label_rows = 0; ///< Rows of labels above a drawn unit; 0 keeps the slots' own labels
+    /// The row's width when it is wider than the width it was laid out in, so it scrolls
+    /// sideways; 0 when it fits.
+    int32_t content_width = 0;
 };
+
+namespace helix::ui {
+/// The smallest spool any spool layout shows of a lane (px): a spool drawn whole, or the part
+/// of an overlapped one its neighbour leaves in view. Below it a lane is not usable: the
+/// spool, its number and its material stop reading, so the lanes scroll instead.
+inline constexpr int kAmsUsableSpoolPx = 36;
+} // namespace helix::ui
 
 /**
  * @brief Calculate slot widths and overlap for a given container width
@@ -39,17 +49,21 @@ struct AmsSlotLayout {
  * @param slot_count       Number of slots to fit
  * @param max_slot_width   Caps the slot width for up to four slots (0 = no cap);
  *                         a capped row is centered in the width it leaves
+ * @param min_pitch        The least distance between neighbouring slots (0 = none). A row
+ *                         that would stand closer keeps this pitch and starts at the left,
+ *                         wider than @p available_width: content_width is its width, and it
+ *                         scrolls sideways
  * @return Computed layout with slot_width and overlap
  */
 inline AmsSlotLayout calculate_ams_slot_layout(int32_t available_width, int slot_count,
-                                               int32_t max_slot_width = 0) {
+                                               int32_t max_slot_width = 0, int32_t min_pitch = 0) {
     AmsSlotLayout layout;
 
     if (slot_count <= 0 || available_width <= 0)
         return layout;
 
+    constexpr float kOverlapRatio = 0.5f;
     if (slot_count > 4) {
-        constexpr float kOverlapRatio = 0.5f;
         layout.slot_width = static_cast<int32_t>(
             available_width / (slot_count * (1.0f - kOverlapRatio) + kOverlapRatio));
         layout.overlap = static_cast<int32_t>(layout.slot_width * kOverlapRatio);
@@ -58,6 +72,19 @@ inline AmsSlotLayout calculate_ams_slot_layout(int32_t available_width, int slot
         layout.overlap = 0;
         if (max_slot_width > 0 && layout.slot_width > max_slot_width)
             layout.slot_width = max_slot_width;
+    }
+
+    if (min_pitch > 0 && slot_count > 1 && layout.slot_width - layout.overlap < min_pitch) {
+        // Too many to fit at a usable pitch: the row keeps it and runs past the width.
+        if (slot_count > 4) {
+            layout.slot_width = static_cast<int32_t>(min_pitch / (1.0f - kOverlapRatio));
+            layout.overlap = layout.slot_width - min_pitch;
+        } else {
+            layout.slot_width = min_pitch;
+            layout.overlap = 0;
+        }
+        layout.content_width = slot_count * layout.slot_width - (slot_count - 1) * layout.overlap;
+        return layout;
     }
 
     // Center the row: the integer rounding remainder, or the room a capped row leaves

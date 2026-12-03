@@ -1451,8 +1451,7 @@ static GridChoice plan_fit(const GridInputs& in, const std::vector<UnitSpan>& sp
         return c;
     };
     auto usable = [&](const GridChoice& c) {
-        return c.plan.spool >= helix::ui::kAmsMiniUsableSpoolPx &&
-               text_cell_w(in, c) <= c.plan.cell_w;
+        return c.plan.spool >= helix::ui::kAmsUsableSpoolPx && text_cell_w(in, c) <= c.plan.cell_w;
     };
     GridChoice best;
     // Larger type first while it costs the spool at most a tenth.
@@ -1480,7 +1479,7 @@ static GridChoice plan_fit(const GridInputs& in, const std::vector<UnitSpan>& sp
 static GridChoice plan_scroll(const GridInputs& in, const std::vector<UnitSpan>& spans) {
     const bool titled = spans.size() >= 2;
     const std::vector<int> unit_lanes = lanes_of(spans);
-    const int usable = helix::ui::kAmsMiniUsableSpoolPx;
+    const int usable = helix::ui::kAmsUsableSpoolPx;
     for (const auto& [k, remaining] :
          {std::pair{1, true}, std::pair{2, true}, std::pair{1, false}, std::pair{2, false}}) {
         GridChoice c = type_on_rung(k, remaining);
@@ -1650,7 +1649,7 @@ static bool rebuild_spools(AmsMiniStatusData* data) {
     in.max_spool = data->fill || data->fill_auto ? kFillMaxSpoolImgPx : kMaxSpoolImgPx;
     in.scrollbar_h = scrollbar_room_px(sc, gap);
     const bool may_title = data->fill_auto && spans.size() >= 2;
-    const int usable = helix::ui::kAmsMiniUsableSpoolPx;
+    const int usable = helix::ui::kAmsUsableSpoolPx;
 
     std::vector<UnitSpan> grid_spans = {all};
     GridChoice grid = plan_fit(in, {all});

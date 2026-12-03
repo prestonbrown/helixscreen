@@ -508,6 +508,67 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     }
 }
 
+TEST_CASE_METHOD(AmsTrayPanelFixture,
+                 "AMS tool changer of 64 tools: lanes keep a usable pitch and scroll, heads under "
+                 "them",
+                 "[ams][tray][ui_integration][filament-path]") {
+    const auto size = GENERATE(std::make_pair(480, 272), std::make_pair(800, 480));
+    CAPTURE(size.first, size.second);
+    helix::test::ScopedGeometry screen(size.first, size.second);
+    constexpr int kTools = 64;
+    build("off", kTools, /*tool_changer=*/true);
+    process_lvgl(60);
+    lv_obj_update_layout(test_screen());
+
+    lv_obj_t* grid = lv_obj_find_by_name(panel_obj_, "slot_grid");
+    REQUIRE(grid != nullptr);
+    REQUIRE((int)lv_obj_get_child_count(grid) == kTools);
+    lv_obj_t* row = lv_obj_get_parent(grid);
+    lv_obj_t* canvas = lv_obj_find_by_name(panel_obj_, "path_canvas");
+    REQUIRE(canvas != nullptr);
+    auto* data = helix::ui::fpath::get_data(canvas);
+    REQUIRE(data != nullptr);
+    REQUIRE(data->topology == static_cast<int>(PathTopology::PARALLEL));
+
+    // No lane shrinks to fit: each stands a usable spool from the next.
+    int32_t narrowest = INT32_MAX;
+    for (int i = 1; i < kTools; ++i) {
+        lv_area_t a, b;
+        lv_obj_get_coords(slot(i - 1), &a);
+        lv_obj_get_coords(slot(i), &b);
+        narrowest = std::min(narrowest, b.x1 - a.x1);
+    }
+    CHECK(narrowest >= helix::ui::kAmsUsableSpoolPx);
+    // So the row runs past its container, and scrolls sideways.
+    REQUIRE(lv_obj_get_scroll_right(row) > 0);
+
+    // Each lane's head stands under it, at either end of the row.
+    const auto worst_head_offset = [&] {
+        const helix::ui::fpath::BaseGeometry g =
+            helix::ui::fpath::compute_base_geometry(canvas, data);
+        const helix::ui::fpath::ParallelRows rows = helix::ui::fpath::parallel_rows(*data, g);
+        int32_t worst = 0;
+        for (int i = 0; i < kTools; ++i)
+            worst = std::max(worst, std::abs(helix::ui::fpath::parallel_head_x(*data, g, rows, i) -
+                                             g.slot_x[i]));
+        return worst;
+    };
+    CHECK(worst_head_offset() <= 1);
+
+    // Scrolling the row repaints the path, and the last lane comes into view, head and all.
+    REQUIRE_FALSE(data->layers.overlay_dirty);
+    lv_obj_scroll_to_x(row, LV_COORD_MAX, LV_ANIM_OFF);
+    lv_obj_update_layout(test_screen());
+    CHECK(data->layers.overlay_dirty);
+    REQUIRE(lv_obj_get_scroll_right(row) == 0);
+    lv_area_t last, view;
+    lv_obj_get_coords(slot(kTools - 1), &last);
+    lv_obj_get_coords(row, &view);
+    CHECK(last.x1 >= view.x1);
+    CHECK(last.x1 < view.x2);
+    CHECK(worst_head_offset() <= 1);
+}
+
 TEST_CASE_METHOD(AmsTrayPanelFixture, "AMS tool changer: each tube hangs from just below its spool",
                  "[ams][tray][ui_integration][filament-path]") {
     const auto size = GENERATE(std::make_pair(480, 320), std::make_pair(800, 480));
