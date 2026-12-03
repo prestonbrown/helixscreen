@@ -108,6 +108,7 @@
 # of each staged log kept), LAB_LOG_ROOM_KB (8192 KB free beyond the payload for those logs),
 # SETTLE
 # (30 s, --rss), LAB_PING_WAIT (60 s), LAB_START_WAIT (30 s for the restored app to appear),
+# LAB_LAUNCH_WAIT (30 s for the staged one),
 # LAB_STABLE (20 s it must then stay up), LAB_DRM_WAIT (60 s for it to open the DRM device).
 # Test hooks: LAB_DEVICE_ROOT reads that directory as the device's "/"; LAB_SMOKE,
 # LAB_SNAPSHOT, HELIX_CLAIM and LAB_DEPLOY_STOP_SCRIPT name the walk, the snapshot tool, the
@@ -149,6 +150,7 @@ LAB_LOG_ROOM_KB="${LAB_LOG_ROOM_KB:-8192}"
 LAB_PING_WAIT="${LAB_PING_WAIT:-60}"
 LAB_STABLE="${LAB_STABLE:-20}"
 LAB_START_WAIT="${LAB_START_WAIT:-30}"
+LAB_LAUNCH_WAIT="${LAB_LAUNCH_WAIT:-30}"
 LAB_DRM_WAIT="${LAB_DRM_WAIT:-60}"
 SETTLE="${SETTLE:-30}"
 export LAB_DEVICE_ROOT="${LAB_DEVICE_ROOT:-}"
@@ -637,7 +639,7 @@ stoparm) # <stage> <install> <seconds> <tick> <stop> <start> <svc timeout> <url>
     rm -f "$(hp "$1")/.prestop"
     echo "STOPPED still-running"
     ;;
-launch) # <stage> [drm]: start the staged launcher, report the staged app's pid
+launch) # <stage> <drm or ""> <seconds>: start the staged launcher, report the staged app's pid
     _sa=$(ap "$1")
     _env="HELIX_CACHE_DIR=$_sa/cache HELIX_LOG_DEST=file HELIX_LOG_FILE=$_sa/lab.log HELIX_DISABLE_AUTO_UPDATES=1"
     _env="$_env HELIX_NO_SPLASH=1 HELIX_DIAGNOSTIC_UPLOADS=0 HOME=$_sa/home"
@@ -656,7 +658,7 @@ launch) # <stage> [drm]: start the staged launcher, report the staged app's pid
     fi
     echo "LAUNCHER $!"
     _i=0
-    while [ "$_i" -lt 30 ]; do
+    while [ "$_i" -lt "${3:-30}" ]; do
         _p=$(pids_in "$1" | awk 'NR == 1')
         [ -n "$_p" ] && { echo "APP $_p"; exit 0; }
         sleep 1; _i=$((_i + 1))
@@ -1769,7 +1771,7 @@ lf_device() { # <row index>
     fi
     D_DB_BEFORE=1
 
-    out=$(lf_remote launch "$D_STAGE" "$D_DRM")
+    out=$(lf_remote launch "$D_STAGE" "$D_DRM" "$LAB_LAUNCH_WAIT")
     D_LAUNCHER=$(sed -n 's/^LAUNCHER //p' <<<"$out")
     pid=$(sed -n 's/^APP \([0-9][0-9]*\)$/\1/p' <<<"$out")
     local waited=0 pong=0
