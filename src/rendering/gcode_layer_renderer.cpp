@@ -2159,8 +2159,8 @@ void GCodeLayerRenderer::publish_ghost_build() {
         return;
     }
     // MODIFIABLE, as a created buffer has: the pixels change on every rebuild.
-    // Not ALLOCATED: with it the decoder uses this header itself rather than
-    // a copy, and the blitted ghost comes out as a checkerboard over the canvas.
+    // Not ALLOCATED: that marks a buffer lv_draw_buf_destroy() may free, and
+    // this header is a member over memory ghost_raw_buffer_ owns.
     ghost_view_.header.flags = LV_IMAGE_FLAGS_MODIFIABLE;
     ghost_buf_ = &ghost_view_;
     ghost_cached_width_ = ghost_raw_width_;

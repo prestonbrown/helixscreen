@@ -19,6 +19,7 @@
 #include <fstream>
 #include <glm/glm.hpp>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <sstream>
 #include <string>
@@ -1694,6 +1695,77 @@ TEST_CASE_METHOD(LVGLTestFixture, "the ghost is published from the buffer it was
     CHECK(published->header.stride == GCodeLayerRendererTestAccess::ghost_stride(renderer));
     CHECK(renderer.memory_report().bytes_for("ghost_cache") == static_cast<size_t>(kPx) * kPx * 4);
     CHECK(renderer.memory_report().bytes_for("ghost_raw") == 0);
+}
+
+// Ownership of the one ghost buffer: ghost_raw_buffer_ owns the pixels and the
+// published header only points at them. Every way the ghost goes away (a
+// replacement build, a cancel mid-build, the renderer's end) must drop the
+// header before the pixels are freed or rewritten. Run under ASAN this also
+// catches a leak or a read of freed pixels.
+TEST_CASE_METHOD(LVGLTestFixture, "a ghost replaced, cancelled or torn down drops its view first",
+                 "[layer_renderer][ghost][memory]") {
+    constexpr int kPx = 200;
+    auto gcode = make_support_object_gcode();
+    auto publish = [&](GCodeLayerRenderer& r) {
+        r.pump_offscreen_build(kPx, kPx);
+        GCodeLayerRendererTestAccess::join_ghost_build(r);
+        r.pump_offscreen_build(kPx, kPx);
+    };
+
+    SECTION("a replacement build unpublishes the old ghost before drawing") {
+        GCodeLayerRenderer renderer;
+        renderer.set_gcode(&gcode);
+        publish(renderer);
+        REQUIRE(renderer.has_ghost_output());
+
+        renderer.set_tool_color_overrides({0xFF0000u}); // invalidates both caches
+        CHECK(GCodeLayerRendererTestAccess::published_ghost(renderer) == nullptr);
+        CHECK_FALSE(renderer.has_ghost_output());
+
+        publish(renderer);
+        REQUIRE(renderer.has_ghost_output());
+        CHECK(GCodeLayerRendererTestAccess::published_ghost(renderer)->data ==
+              GCodeLayerRendererTestAccess::ghost_pixels(renderer));
+    }
+
+    SECTION("a build cancelled before it finishes publishes nothing") {
+        GCodeLayerRenderer renderer;
+        renderer.set_gcode(&gcode);
+        publish(renderer);
+        REQUIRE(renderer.has_ghost_output());
+
+        // Restart the build, then cancel it by swapping the data source.
+        renderer.set_tool_color_overrides({0x00FF00u});
+        renderer.pump_offscreen_build(kPx, kPx);
+        CHECK(GCodeLayerRendererTestAccess::published_ghost(renderer) == nullptr);
+        renderer.set_gcode(nullptr);
+        CHECK(GCodeLayerRendererTestAccess::published_ghost(renderer) == nullptr);
+        CHECK_FALSE(renderer.has_ghost_output());
+    }
+
+    SECTION("a resize drops the ghost drawn for the old size") {
+        GCodeLayerRenderer renderer;
+        renderer.set_gcode(&gcode);
+        publish(renderer);
+        REQUIRE(renderer.has_ghost_output());
+
+        renderer.pump_offscreen_build(kPx + 40, kPx);
+        const lv_draw_buf_t* view = GCodeLayerRendererTestAccess::published_ghost(renderer);
+        CHECK((view == nullptr || view->header.w == static_cast<uint32_t>(kPx + 40)));
+    }
+
+    SECTION("the renderer ends with a published ghost and one still building") {
+        auto published = std::make_unique<GCodeLayerRenderer>();
+        published->set_gcode(&gcode);
+        publish(*published);
+        REQUIRE(published->has_ghost_output());
+        published.reset();
+
+        auto building = std::make_unique<GCodeLayerRenderer>();
+        building->set_gcode(&gcode);
+        building->pump_offscreen_build(kPx, kPx);
+        building.reset(); // joins the worker before the buffer goes
+    }
 }
 
 // =============================================================================
