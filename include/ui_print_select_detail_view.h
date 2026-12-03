@@ -463,6 +463,10 @@ class PrintSelectDetailView : public OverlayBase {
         return picks_held_for_start_;
     }
 
+    /// Park the currently loaded viewer's parsed G-code data (if any) for
+    /// one-shot adoption by PrintStatus, clearing this viewer immediately.
+    void park_preview_for_print_start();
+
     /// Open or close exclude mode over the preview: map + list in thumbnail
     /// mode, render badges + list in 2D/3D. Taps toggle picks.
     void toggle_exclude_mode();

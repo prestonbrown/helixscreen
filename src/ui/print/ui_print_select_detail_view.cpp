@@ -962,6 +962,18 @@ void PrintSelectDetailView::on_activate() {
     load_gcode_for_preview();
 }
 
+void PrintSelectDetailView::park_preview_for_print_start() {
+    if (!gcode_viewer_ || current_filename_.empty() || viewer_file_ != current_filename_) {
+        return;
+    }
+    const std::string key = helix::gcode::join_gcode_path(current_path_, current_filename_);
+    const std::string local = !temp_gcode_lease_.empty() ? temp_gcode_lease_.path() : std::string{};
+    if (helix::ui::gcode_viewer_park_handoff(gcode_viewer_, key, local)) {
+        preserve_temp_gcode_for_print_ = true;
+        gcode_loaded_ = false;
+    }
+}
+
 void PrintSelectDetailView::on_deactivating(DeactivateReason reason) {
     spdlog::debug("[DetailView] on_deactivating({})", deactivate_reason_name(reason));
     const bool suspending = reason == DeactivateReason::Suspended;
@@ -975,6 +987,9 @@ void PrintSelectDetailView::on_deactivating(DeactivateReason reason) {
         reason == DeactivateReason::Shutdown) {
         exclude_objects_.clear_objects();
     }
+    if (reason == DeactivateReason::Shutdown) {
+        helix::ui::gcode_viewer_discard_handoff();
+    }
     preserve_temp_gcode_for_print_ =
         reason == DeactivateReason::NavigateAway && picks_held_for_start_;
 
@@ -986,8 +1001,12 @@ void PrintSelectDetailView::on_deactivating(DeactivateReason reason) {
     }
 
     // Clear and pause gcode viewer immediately so the old model doesn't
-    // linger when the user selects a different file
+    // linger when the user selects a different file. When closing for a print
+    // start, park parsed data for PrintStatus first (idempotent if already parked).
     if (gcode_viewer_) {
+        if (preserve_temp_gcode_for_print_) {
+            park_preview_for_print_start();
+        }
         helix::ui::gcode_viewer_clear(gcode_viewer_);
         helix::ui::gcode_viewer_set_paused(gcode_viewer_, true);
     }

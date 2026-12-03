@@ -202,10 +202,52 @@ void gcode_viewer_clear(lv_obj_t* obj);
  * gcode_viewer_clear() on each. Used by the memory pressure responder
  * to release ParsedGCodeFile + renderer geometry on every active viewer
  * (print_status + print_select_detail) when the system goes low on memory.
+ * Also discards any parked detail-to-print-status handoff slot.
  *
  * Safe to call from the main thread only.
  */
 void gcode_viewer_clear_all_active();
+
+/**
+ * @brief Park parsed G-code data from @p source_viewer for one-shot adoption.
+ *
+ * Moves ParsedGCodeFile + PauseScanPtr (or an open GCodeStreamingController)
+ * out of @p source_viewer into a single parked slot keyed by @p file_key and
+ * clears @p source_viewer to Empty, keeping at most one copy in RAM.
+ * 3D RibbonGeometry is NOT transferred; the adopting viewer builds its own.
+ *
+ * The parked slot drops automatically on filename mismatch, failed/cancelled
+ * print start (gcode_viewer_discard_handoff), 15s expiry, memory pressure
+ * (gcode_viewer_clear_all_active), or shutdown/printer switch.
+ *
+ * @return true if @p source_viewer held Loaded data and was parked; false
+ *         otherwise (@p source_viewer is left untouched on false).
+ */
+bool gcode_viewer_park_handoff(lv_obj_t* source_viewer, const std::string& file_key,
+                               const std::string& local_path = {});
+
+/**
+ * @brief True if a parked handoff slot currently matches @p file_key.
+ */
+bool gcode_viewer_has_handoff_for(const std::string& file_key);
+
+/**
+ * @brief Adopt the parked handoff slot into @p dest_viewer if its key matches.
+ *
+ * On match, installs the moved parsed data (or streaming controller) into
+ * @p dest_viewer, kicks an on-demand 3D build when 3D mode is active, fires the
+ * registered load callback, and optionally writes the backing temp file path to
+ * @p adopted_local_path. On key mismatch, discards the stale slot and returns
+ * false.
+ */
+bool gcode_viewer_adopt_handoff(lv_obj_t* dest_viewer, const std::string& file_key,
+                                std::string* adopted_local_path = nullptr);
+
+/**
+ * @brief Discard any parked handoff slot immediately and reclaim its temp file
+ *        if no other owner holds a lease on it.
+ */
+void gcode_viewer_discard_handoff();
 
 /**
  * @brief Install a callback invoked when this viewer is cleared

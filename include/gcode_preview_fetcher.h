@@ -101,6 +101,12 @@ class GcodePreviewFetcher {
         return !owned_lease_.empty();
     }
 
+    /// Adopt an already-downloaded cache file path so discard_file() manages
+    /// its lease and cleans it up when the print finishes.
+    void adopt_owned_file(const std::string& path) {
+        owned_lease_.reset(path);
+    }
+
     /// Delete the local copy this fetcher handed over, if any and no other
     /// owner still retains it.
     void discard_file();

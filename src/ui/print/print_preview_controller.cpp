@@ -6,6 +6,7 @@
 #include "ui_gcode_viewer.h"
 #include "ui_utils.h"
 
+#include "config.h"
 #include "core/update_queue.h"
 #include "file_analysis.h"
 #include "gcode_preview_setup.h"
@@ -334,6 +335,37 @@ void PrintPreviewController::on_viewer_loaded(lv_obj_t* viewer, void* user_data,
                   helix::ui::gcode_viewer_get_filename(viewer));
 }
 
+bool PrintPreviewController::try_adopt_handoff(const std::string& filename) {
+    if (!gcode_viewer_ || !is_load_for_effective_print(filename)) {
+        return false;
+    }
+    if (!helix::ui::gcode_viewer_has_handoff_for(filename)) {
+        return false;
+    }
+    auto* cfg = Config::get_instance();
+    if (!helix::ui::preview_viewer_enabled() ||
+        !cfg->get<bool>("/display/gcode_3d_enabled", true)) {
+        helix::ui::gcode_viewer_discard_handoff();
+        return false;
+    }
+
+    helix::ui::gcode_viewer_set_load_callback(gcode_viewer_,
+                                              &PrintPreviewController::on_viewer_loaded, this);
+    gcode_load_filename_ = filename;
+    std::string local_path;
+    if (!helix::ui::gcode_viewer_adopt_handoff(gcode_viewer_, filename, &local_path)) {
+        return false;
+    }
+    cancel_pending_load();
+    pending_gcode_filename_.clear();
+    if (!local_path.empty()) {
+        fetcher_.adopt_owned_file(local_path);
+    }
+    spdlog::info("[{}] Adopted parked G-code handoff for '{}' (skipped defer + parse)", log_tag_,
+                 filename);
+    return true;
+}
+
 void PrintPreviewController::load_for_viewing(const std::string& filename) {
     spdlog::debug("[{}] Loading G-code for viewing: {}", log_tag_, filename);
 
@@ -342,20 +374,20 @@ void PrintPreviewController::load_for_viewing(const std::string& filename) {
         return;
     }
 
-    if (!api_) {
-        spdlog::debug("[{}] No API available - skipping G-code load", log_tag_);
-        return;
-    }
-
-    // ensure_current() queues this fetch through a debounce timer (up
-    // to 5s), and the print can move on before the timer fires. Checking here
-    // avoids starting a cache lookup, metadata fetch or download for a print
-    // that is already known to be the wrong one.
     if (!is_load_for_effective_print(filename)) {
         spdlog::debug("[{}] Skipping G-code fetch for '{}': no longer the effective print ('{}')",
                       log_tag_, filename,
                       printer_state_.print_state().get_effective_print_filename());
         ensure_current();
+        return;
+    }
+
+    if (try_adopt_handoff(filename)) {
+        return;
+    }
+
+    if (!api_) {
+        spdlog::debug("[{}] No API available - skipping G-code load", log_tag_);
         return;
     }
 
@@ -600,6 +632,11 @@ void PrintPreviewController::ensure_current() {
     }
 
     if (action.load_gcode) {
+        // Fast path: adopt parked parsed G-code from DetailView immediately,
+        // skipping the 5s defer only when a matching slot was adopted.
+        if (host_.is_active() && try_adopt_handoff(desired)) {
+            return;
+        }
         // Queue the (expensive) gcode download. The deferred timer debounces and
         // on_viewer_loaded records gcode_displayed_file_.
         // Schedule immediately when active; otherwise on_activate() runs this again.

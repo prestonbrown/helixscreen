@@ -2721,6 +2721,7 @@ void PrintSelectPanel::create_print_controller() {
     print_controller_->set_hide_detail_view([this]() {
         if (detail_view_) {
             detail_view_->hold_picks_for_start(true);
+            detail_view_->park_preview_for_print_start();
         }
         hide_detail_view();
     });

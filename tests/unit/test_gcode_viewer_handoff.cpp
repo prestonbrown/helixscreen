@@ -1,0 +1,244 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "ui_gcode_viewer.h"
+
+#include "../lvgl_test_fixture.h"
+#include "../test_helpers/print_status_preview_fixture.h"
+#include "../test_helpers/scoped_cache_dir.h"
+#include "app_globals.h"
+#include "core/static_subject_registry.h"
+#include "gcode_parser.h"
+#include "gcode_preview_cache.h"
+#include "print_preview_controller.h"
+
+#include <filesystem>
+#include <fstream>
+#include <memory>
+#include <string>
+
+#include "../catch_amalgamated.hpp"
+
+namespace {
+
+std::unique_ptr<helix::gcode::ParsedGCodeFile> make_minimal_gcode_file(const std::string& name) {
+    auto file = std::make_unique<helix::gcode::ParsedGCodeFile>();
+    file->filename = name;
+    helix::gcode::Layer layer;
+    layer.z_height = 0.2f;
+    helix::gcode::ToolpathSegment seg;
+    seg.start = {0.0f, 0.0f, 0.2f};
+    seg.end = {10.0f, 0.0f, 0.2f};
+    seg.is_extrusion = true;
+    layer.segments.push_back(seg);
+    layer.bounding_box.expand(seg.start);
+    layer.bounding_box.expand(seg.end);
+    file->global_bounding_box.expand(seg.start);
+    file->global_bounding_box.expand(seg.end);
+    file->layers.push_back(std::move(layer));
+    file->total_segments = 1;
+    file->drawable_segments = 1;
+    return file;
+}
+
+std::string plant_temp_gcode(const std::string& key) {
+    const std::string dir = get_helix_cache_dir("gcode_temp");
+    std::filesystem::create_directories(dir);
+    const std::string path =
+        dir + "/" + helix::gcode::preview_cache_file_name(helix::gcode::kPreviewCachePrefix, key);
+    std::ofstream out(path, std::ios::binary | std::ios::trunc);
+    out << "G1 X10 Y0 E1\n";
+    return path;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "GCodeViewer handoff: move-only transfer moves ParsedGCodeFile without copying",
+                 "[gcode_viewer][gcode_handoff]") {
+    helix::test::ScopedCacheDir cache;
+    lv_obj_t* src = helix::ui::gcode_viewer_create(test_screen());
+    lv_obj_t* dst = helix::ui::gcode_viewer_create(test_screen());
+    REQUIRE(src != nullptr);
+    REQUIRE(dst != nullptr);
+
+    // Keep 2D mode so adopt does not spawn a background 3D build thread.
+    helix::ui::gcode_viewer_set_render_mode(src, helix::GcodeViewerRenderMode::Layer2D);
+    helix::ui::gcode_viewer_set_render_mode(dst, helix::GcodeViewerRenderMode::Layer2D);
+
+    int cleared = 0;
+    helix::ui::gcode_viewer_set_clear_callback(
+        src, [](lv_obj_t*, void* ud) { ++(*static_cast<int*>(ud)); }, &cleared);
+
+    int loaded = 0;
+    bool loaded_ok = false;
+    struct LoadTrack {
+        int* count;
+        bool* ok;
+    } track{&loaded, &loaded_ok};
+    helix::ui::gcode_viewer_set_load_callback(
+        dst,
+        [](lv_obj_t*, void* ud, bool success) {
+            auto* t = static_cast<LoadTrack*>(ud);
+            ++(*t->count);
+            *t->ok = success;
+        },
+        &track);
+
+    auto file = make_minimal_gcode_file("subdir/part.gcode");
+    const helix::gcode::ParsedGCodeFile* original_ptr = file.get();
+    helix::test_access::gcode_viewer_install_loaded_file(src, std::move(file));
+    REQUIRE(helix::ui::gcode_viewer_has_content(src));
+    REQUIRE(helix::ui::gcode_viewer_get_parsed_file(src) == original_ptr);
+
+    const std::string temp_path = plant_temp_gcode("subdir/part.gcode");
+    REQUIRE(helix::ui::gcode_viewer_park_handoff(src, "subdir/part.gcode", temp_path));
+
+    // Source is cleared immediately so only one copy lives in RAM.
+    CHECK_FALSE(helix::ui::gcode_viewer_has_content(src));
+    CHECK(helix::ui::gcode_viewer_get_parsed_file(src) == nullptr);
+    CHECK(cleared == 1);
+    CHECK(helix::ui::gcode_viewer_has_handoff_for("subdir/part.gcode"));
+    CHECK(helix::gcode::preview_cache_in_use(temp_path));
+
+    // Adoption moves the exact same ParsedGCodeFile pointer into dst.
+    std::string adopted_path;
+    REQUIRE(helix::ui::gcode_viewer_adopt_handoff(dst, "subdir/part.gcode", &adopted_path));
+    CHECK(adopted_path == temp_path);
+    CHECK_FALSE(helix::ui::gcode_viewer_has_handoff_for("subdir/part.gcode"));
+    CHECK(helix::ui::gcode_viewer_has_content(dst));
+    CHECK(helix::ui::gcode_viewer_get_parsed_file(dst) == original_ptr);
+    CHECK(loaded == 1);
+    CHECK(loaded_ok);
+    // Adopting transfers lease responsibility to caller without unlinking the file.
+    CHECK(std::filesystem::exists(temp_path));
+
+    helix::ui::gcode_viewer_clear(dst);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "GCodeViewer handoff: empty viewer parks nothing and drop rules clear the slot",
+                 "[gcode_viewer][gcode_handoff]") {
+    helix::test::ScopedCacheDir cache;
+    lv_obj_t* src = helix::ui::gcode_viewer_create(test_screen());
+    lv_obj_t* dst = helix::ui::gcode_viewer_create(test_screen());
+    helix::ui::gcode_viewer_set_render_mode(src, helix::GcodeViewerRenderMode::Layer2D);
+    helix::ui::gcode_viewer_set_render_mode(dst, helix::GcodeViewerRenderMode::Layer2D);
+
+    // Unloaded viewer cannot park.
+    CHECK_FALSE(helix::ui::gcode_viewer_park_handoff(src, "empty.gcode"));
+    CHECK_FALSE(helix::ui::gcode_viewer_has_handoff_for("empty.gcode"));
+
+    auto park_fresh = [&](const std::string& key) {
+        auto file = make_minimal_gcode_file(key);
+        helix::test_access::gcode_viewer_install_loaded_file(src, std::move(file));
+        const std::string temp_path = plant_temp_gcode(key);
+        REQUIRE(helix::ui::gcode_viewer_park_handoff(src, key, temp_path));
+        REQUIRE(helix::ui::gcode_viewer_has_handoff_for(key));
+        REQUIRE(std::filesystem::exists(temp_path));
+        return temp_path;
+    };
+
+    SECTION("filename mismatch discards the parked slot and reclaims its temp file") {
+        const std::string temp_path = park_fresh("first.gcode");
+        CHECK_FALSE(helix::ui::gcode_viewer_adopt_handoff(dst, "other.gcode"));
+        CHECK_FALSE(helix::ui::gcode_viewer_has_handoff_for("first.gcode"));
+        CHECK_FALSE(helix::ui::gcode_viewer_has_content(dst));
+        CHECK_FALSE(std::filesystem::exists(temp_path));
+    }
+
+    SECTION("explicit discard on failed/cancelled start drops the slot and temp file") {
+        const std::string temp_path = park_fresh("cancelled.gcode");
+        helix::ui::gcode_viewer_discard_handoff();
+        CHECK_FALSE(helix::ui::gcode_viewer_has_handoff_for("cancelled.gcode"));
+        CHECK_FALSE(std::filesystem::exists(temp_path));
+    }
+
+    SECTION("15s expiry timer clears an unconsumed slot and reclaims its temp file") {
+        const std::string temp_path = park_fresh("expired.gcode");
+        process_lvgl(14000);
+        CHECK(helix::ui::gcode_viewer_has_handoff_for("expired.gcode"));
+        process_lvgl(1500);
+        CHECK_FALSE(helix::ui::gcode_viewer_has_handoff_for("expired.gcode"));
+        CHECK_FALSE(std::filesystem::exists(temp_path));
+    }
+
+    SECTION("memory pressure (gcode_viewer_clear_all_active) drops the parked slot") {
+        const std::string temp_path = park_fresh("pressure.gcode");
+        helix::ui::gcode_viewer_clear_all_active();
+        CHECK_FALSE(helix::ui::gcode_viewer_has_handoff_for("pressure.gcode"));
+        CHECK_FALSE(std::filesystem::exists(temp_path));
+    }
+
+    SECTION("shutdown/printer switch (StaticSubjectRegistry::deinit_one) drops the parked slot") {
+        const std::string temp_path = park_fresh("shutdown.gcode");
+        REQUIRE(StaticSubjectRegistry::instance().deinit_one(
+            "GcodeViewerHandoff", StaticSubjectRegistry::Scope::PrinterSwitch));
+        CHECK_FALSE(helix::ui::gcode_viewer_has_handoff_for("shutdown.gcode"));
+        CHECK_FALSE(std::filesystem::exists(temp_path));
+    }
+}
+
+TEST_CASE_METHOD(print_status_preview_test::PrintStatusPreviewFixture,
+                 "PrintPreviewController skips the 5s defer only when adopting a parked handoff",
+                 "[print_status][gcode_handoff]") {
+    constexpr const char* kFile = "pause_markers_demo.gcode";
+
+    // Build a PrintPreviewController wired to a 2D viewer and active host.
+    lv_obj_t* thumb = lv_image_create(test_screen());
+    lv_obj_t* viewer = helix::ui::gcode_viewer_create(test_screen());
+    lv_obj_t* src = helix::ui::gcode_viewer_create(test_screen());
+    helix::ui::gcode_viewer_set_render_mode(viewer, helix::GcodeViewerRenderMode::Layer2D);
+    helix::ui::gcode_viewer_set_render_mode(src, helix::GcodeViewerRenderMode::Layer2D);
+
+    PrintLifecycleState lifecycle;
+    lifecycle.on_job_state_changed(helix::PrintJobState::PRINTING, helix::PrintOutcome::NONE,
+                                   /*start_phase=*/1);
+    REQUIRE(lifecycle.state() == PrintState::Preparing);
+    REQUIRE(lifecycle.want_viewer());
+    bool shown_viewer = false;
+    helix::ui::PrintPreviewController controller(
+        "TestPrintStatus", state_, lifecycle,
+        helix::ui::PrintPreviewController::Host{
+            .show_viewer = [&shown_viewer](bool on) { shown_viewer = on; },
+            .parsed_file_loaded = []() {},
+            .is_active = []() { return true; },
+        });
+    controller.set_api(api_.get());
+    controller.attach_widgets(thumb, viewer, nullptr);
+
+    state_.print_state().begin_preparing(helix::PrintJobRef{kFile, "", ""});
+
+    SECTION("with a matching parked handoff, adopts immediately with zero downloads") {
+        auto file = make_minimal_gcode_file(kFile);
+        const helix::gcode::ParsedGCodeFile* original_ptr = file.get();
+        helix::test_access::gcode_viewer_install_loaded_file(src, std::move(file));
+        const std::string temp_path = plant_temp_gcode(kFile);
+        REQUIRE(helix::ui::gcode_viewer_park_handoff(src, kFile, temp_path));
+
+        controller.ensure_current();
+
+        CHECK(transfers_.held_count() == 0);
+        CHECK(helix::ui::gcode_viewer_has_content(viewer));
+        CHECK(helix::ui::gcode_viewer_get_parsed_file(viewer) == original_ptr);
+        CHECK(controller.gcode_displayed_file() == kFile);
+        CHECK(shown_viewer);
+        CHECK(helix::gcode::preview_cache_in_use(temp_path));
+
+        controller.on_print_ended();
+        CHECK_FALSE(std::filesystem::exists(temp_path));
+    }
+
+    SECTION("without a handoff, keeps the 5s defer while preparing") {
+        helix::ui::gcode_viewer_discard_handoff();
+        controller.ensure_current();
+
+        CHECK_FALSE(helix::ui::gcode_viewer_has_content(viewer));
+        CHECK(transfers_.held_count() == 0);
+        CHECK(controller.gcode_displayed_file().empty());
+        controller.cancel_pending_load();
+    }
+
+    controller.detach_widgets();
+    helix::ui::gcode_viewer_clear(viewer);
+    helix::ui::gcode_viewer_clear(src);
+}
