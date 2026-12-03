@@ -590,26 +590,61 @@ INIT_SCRIPT="config/helixscreen.init"
     mkdir -p "$stubdir"
     cat > "$stubdir/start-stop-daemon" <<'STUB'
 #!/bin/sh
-for f in /proc/[0-9]*/stat; do
-    set -- $(cat "$f" 2>/dev/null) || continue
-    [ "$1" != "$$" ] && [ "$4" = "$PPID" ] || continue
-    kill -STOP "$1" && printf '%s\n' "$1" > "${0%/*}/held" && cp "${0%/*}/held" "${0%/*}/held_pid"
+set -f
+children=""
+if [ -r "/proc/$PPID/task/$PPID/children" ]; then
+    read -r children < "/proc/$PPID/task/$PPID/children" 2>/dev/null || true
+else
+    for f in /proc/[0-9]*/stat; do
+        read -r line < "$f" 2>/dev/null || continue
+        rest=${line#*) }
+        set -- $rest
+        [ "$2" = "$PPID" ] && children="$children ${line%% *}"
+    done
+fi
+for pid in $children; do
+    [ "$pid" != "$$" ] || continue
+    if kill -STOP "$pid" 2>/dev/null; then
+        i=0
+        while [ "$i" -lt 100 ]; do
+            read -r line < "/proc/$pid/stat" 2>/dev/null || break
+            rest=${line#*) }
+            case "$rest" in
+                T*) break ;;
+            esac
+            sleep 0.01
+            i=$((i + 1))
+        done
+        printf '%s\n' "$pid" > "${0%/*}/held"
+        printf '%s\n' "$pid" > "${0%/*}/held_pid"
+        break
+    fi
 done
 exit 1
 STUB
     cat > "$stubdir/rm" <<RM
 #!/bin/sh
 if [ -f "\${0%/*}/held" ]; then
-    p=\$(cat "\${0%/*}/held")
+    read -r p < "\${0%/*}/held"
     "$real_rm" -f "\${0%/*}/held"
     kill -CONT "\$p" 2>/dev/null
     : > "\${0%/*}/cont_sent"
-    sleep 0.15
+    i=0
+    while [ "\$i" -lt 200 ]; do
+        [ -d "/proc/\$p" ] || break
+        w=""
+        read -r w < "/proc/\$p/wchan" 2>/dev/null || true
+        case "\$w" in
+            *partner*|*fifo*|*pipe*) break ;;
+        esac
+        sleep 0.01
+        i=\$((i + 1))
+    done
 fi
 exec "$real_rm" "\$@"
 RM
     chmod +x "$stubdir/start-stop-daemon" "$stubdir/rm"
-    run timeout 5 sh -c '
+    run timeout 15 sh -c '
         stubdir="$1"
         PATH="$stubdir:$PATH"
         . "$2/hooks-snapmaker-u1.sh"
@@ -625,7 +660,7 @@ RM
     ' _ "$stubdir" "$HOOKS_DIR"
     if [ "$status" -ne 0 ] && [ -f "$stubdir/held_pid" ]; then
         local held
-        held="$(cat "$stubdir/held_pid")"
+        read -r held < "$stubdir/held_pid"
         kill -CONT "$held" 2>/dev/null || true
         kill -TERM "$held" 2>/dev/null || true
     fi
