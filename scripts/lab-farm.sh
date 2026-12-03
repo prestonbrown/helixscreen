@@ -1551,7 +1551,7 @@ lf_inventory() {
 # --- one device ---------------------------------------------------------------------------
 
 lf_device() { # <row index>
-    local out reason walk_rc pid free need bad why
+    local out reason walk_rc pid free need bad why skipped
     lf_load "$1"
     D_OUT="$OUT/$D_NAME"; D_VERSION=""; D_RSS=""; D_LAUNCHER=""; D_DRM_HOLDER=""; D_REAL_WRITTEN=""
     D_SNAP_BEFORE=""; D_SNAP_SECS=0; D_KEEP_CLAIM=0; D_STOPPED=0; D_CLAIMED=0; D_DB_BEFORE=0
@@ -1778,7 +1778,9 @@ lf_device() { # <row index>
         lf_release; lf_honor_signal; return
     fi
     case "$walk_rc" in
-        0) reason="every screen passed" ;;
+        0) reason="every screen passed"
+           skipped=$(awk -F'\t' '$2 == "SKIP" {printf "%s%s", sep, $1; sep = ", "}' "$D_OUT/walk/summary.tsv" 2>/dev/null)
+           [ -z "$skipped" ] || reason+="; not on this device: $skipped" ;;
         1) reason="walk failed: $(grep -m1 'FIRST FAILURE' "$D_OUT/walk.log" | sed 's/.*FIRST FAILURE: //')" ;;
         3) reason="printer busy during the walk" ;;
         *) reason="lab-smoke exit $walk_rc (not a pass)" ;;

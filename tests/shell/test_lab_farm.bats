@@ -1413,3 +1413,9 @@ remote_script() {
     lacks "unbound variable" "$output"
     lacks "command not found" "$output"
 }
+
+@test "a pass names the screens the walk skipped as not on this device" {
+    FAKE_WALK_HOOK='printf "settings-row_sound\tSKIP\trow_sound is hidden on this device\n" >>"$out/summary.tsv"' farm
+    [ "$status" -eq 0 ]
+    contains "PASS	every screen passed; not on this device: settings-row_sound" "$output"
+}

@@ -12,7 +12,13 @@
 # that nothing overflows; it saves one PNG per screen. Results go to DIR (default
 # ./lab-smoke-<utc>): summary.tsv (screen, verdict, reason) plus the screenshots.
 #
-#   0  every screen passed
+# An overlay whose opener this device hides is SKIP, not FAIL: HelixScreen gates a row or
+# button on a capability (a speaker, a probe, a chamber) by hiding it, never by leaving it
+# out of the tree, so a hidden opener is the app working as built. An opener absent from the
+# tree is FAIL, because nothing in the app removes one: the walk's map or the screen is
+# broken. So is a present, visible opener whose click is refused or opens nothing.
+#
+#   0  every screen passed or was skipped as not on this device
 #   1  a screen failed (the first failure is named on stderr; the walk continues so the
 #      table covers every screen)
 #   2  no usable instance at the socket, no Moonraker to check, or a bad argument: NOT a pass
@@ -87,7 +93,7 @@ LAB_FIRST_FAIL=""
 LAB_MOONRAKER=""
 LAB_FAILS=0
 
-# lab_record <screen> <PASS|FAIL> [reason]
+# lab_record <screen> <PASS|FAIL|SKIP> [reason]
 lab_record() {
   printf '%s\t%s\t%s\n' "$1" "$2" "${3-}" >>"$LAB_OUT/summary.tsv"
   if [ "$2" = FAIL ]; then
@@ -97,9 +103,29 @@ lab_record() {
       echo "lab-smoke: FIRST FAILURE: $LAB_FIRST_FAIL" >&2
     fi
     lab_log "FAIL $1: ${3-}"
+  elif [ "$2" = SKIP ]; then
+    lab_log "SKIP $1: ${3-}"
   else
     lab_log "PASS $1"
   fi
+}
+
+# lab_hidden_opener <target>: why a click that found no widget by name met a hidden one,
+# on stdout, or 1 when the target is not in the tree at all. Name lookup skips hidden
+# widgets; `state` retries with them included.
+lab_hidden_opener() {
+  local out
+  out=$(lab_ctl state "$1" 2>&1) || return 1
+  case "$out" in
+    *'"hidden":true'*) echo "$1 is hidden on this device" ;;
+    *)
+      # Hidden by a container. A display that sleeps hides the whole screen, and then `ls`
+      # lists nothing; that is no capability.
+      case "$(lab_ctl ls 2>/dev/null)" in
+        *'"widgets":[{'*) echo "$1 is inside a container hidden on this device" ;;
+        *) return 1 ;;
+      esac ;;
+  esac
 }
 
 # lab_check_screen <name> <expected panel> <panel|overlay>: assertions on the screen the walk is
@@ -238,7 +264,7 @@ lab_step_panel() {
 }
 
 lab_step_overlay() {
-  local panel="${1%%:*}" target="${1#*:}" name reason
+  local panel="${1%%:*}" target="${1#*:}" name reason out why
   name="$panel-$target"
   lab_begin_step || return $?
   if ! lab_ctl navigate "$panel" >/dev/null 2>&1; then
@@ -246,8 +272,16 @@ lab_step_overlay() {
     return 0
   fi
   lab_guard_idle || return $?
-  if ! lab_ctl click "$target" >/dev/null 2>&1; then
-    lab_record "$name" FAIL "click $target found no opener on $panel"
+  if ! out=$(lab_ctl click "$target" 2>&1); then
+    case "$out" in
+      *"Widget not found"*)
+        if why=$(lab_hidden_opener "$target"); then
+          lab_record "$name" SKIP "$why"
+        else
+          lab_record "$name" FAIL "click $target: no such widget on $panel"
+        fi ;;
+      *) lab_record "$name" FAIL "click $target on $panel was refused: $(printf '%s' "$out" | tr '\n' ' ')" ;;
+    esac
     return 0
   fi
   if reason=$(lab_check_screen "$name" "$panel" overlay); then

@@ -1153,7 +1153,11 @@ It visits `home`, `controls`, `filament`, `settings`, `advanced` and `print-sele
 the overlays behind the Controls, Advanced and Settings rows (motion, temperatures, bed mesh,
 cooling, calibration, display, appearance, touch input, sound). Per screen it checks that `current`
 reports the expected panel, that `ls` lists widgets, and that a PNG was written. `summary.tsv` in
-the output directory holds screen, verdict and reason. Exit 0 means every screen passed, 1 a screen
+the output directory holds screen, verdict and reason. An overlay whose opener this device hides
+(the Sound row on a printer with no speaker, a probe row with no probe) is SKIP with that reason,
+read back through `state`, because the app gates a row on a capability by hiding it; an opener
+absent from the tree, or a visible one whose click is refused or opens nothing, is FAIL. Exit 0
+means every screen passed or was skipped, 1 a screen
 failed (the first is named on stderr, the walk continues), 2 no ctl server answered or a bad
 argument, 3 a printer that is not idle, 4 a foreign modal, 64 a refused verb.
 
