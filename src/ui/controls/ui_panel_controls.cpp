@@ -439,20 +439,23 @@ void ControlsPanel::register_observers() {
         [](ControlsPanel* self, int centimm) {
             if (!self->active_)
                 return;
-            format_position(centimm, self->controls_pos_x_buf_, sizeof(self->controls_pos_x_buf_));
-            lv_subject_set_string(&self->controls_pos_x_subject_, self->controls_pos_x_buf_);
+            char tmp[sizeof(self->controls_pos_x_buf_)];
+            format_position(centimm, tmp, sizeof(tmp));
+            lv_subject_set_string(&self->controls_pos_x_subject_, tmp);
         },
         [](ControlsPanel* self, int centimm) {
             if (!self->active_)
                 return;
-            format_position(centimm, self->controls_pos_y_buf_, sizeof(self->controls_pos_y_buf_));
-            lv_subject_set_string(&self->controls_pos_y_subject_, self->controls_pos_y_buf_);
+            char tmp[sizeof(self->controls_pos_y_buf_)];
+            format_position(centimm, tmp, sizeof(tmp));
+            lv_subject_set_string(&self->controls_pos_y_subject_, tmp);
         },
         [](ControlsPanel* self, int centimm) {
             if (!self->active_)
                 return;
-            format_position(centimm, self->controls_pos_z_buf_, sizeof(self->controls_pos_z_buf_));
-            lv_subject_set_string(&self->controls_pos_z_subject_, self->controls_pos_z_buf_);
+            char tmp[sizeof(self->controls_pos_z_buf_)];
+            format_position(centimm, tmp, sizeof(tmp));
+            lv_subject_set_string(&self->controls_pos_z_subject_, tmp);
         });
 
     // Subscribe to speed/flow factor updates (skip formatting when hidden)
@@ -537,8 +540,9 @@ void ControlsPanel::update_fan_display() {
                       ? lv_subject_get_int(printer_state_.fan_state().get_fan_speed_subject())
                       : 0;
 
-    format_fan_speed(fan_pct, fan_speed_buf_, sizeof(fan_speed_buf_));
-    lv_subject_set_string(&fan_speed_subject_, fan_speed_buf_);
+    char tmp[sizeof(fan_speed_buf_)];
+    format_fan_speed(fan_pct, tmp, sizeof(tmp));
+    lv_subject_set_string(&fan_speed_subject_, tmp);
     lv_subject_set_int(&fan_pct_subject_, fan_pct);
 }
 
