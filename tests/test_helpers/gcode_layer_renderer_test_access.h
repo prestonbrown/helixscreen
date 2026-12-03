@@ -76,6 +76,17 @@ class GCodeLayerRendererTestAccess {
         return renderer.ghost_raw_stride_;
     }
 
+    /// One ARGB word of the finished ghost, or 0 outside it / with none built.
+    static uint32_t ghost_pixel(const GCodeLayerRenderer& renderer, int x, int y) {
+        const uint8_t* px = ghost_pixels(renderer);
+        if (!px || x < 0 || y < 0 || x >= ghost_width(renderer) || y >= ghost_height(renderer)) {
+            return 0;
+        }
+        uint32_t word;
+        std::memcpy(&word, px + static_cast<size_t>(y) * ghost_stride(renderer) + x * 4u, 4);
+        return word;
+    }
+
     /// The per-tool palette every draw path resolves segment colors through.
     /// Private for that reason; a test asking "which color is tool N wearing
     /// now" - after a slicer palette, after AMS overrides, after a retraction -

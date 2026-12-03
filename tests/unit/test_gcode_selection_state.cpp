@@ -91,6 +91,37 @@ TEST_CASE("selection applied after the index map is built still classifies",
     REQUIRE(s.classify(3).highlighted == true);
 }
 
+TEST_CASE("support is decided by name when the index map is built", "[gcode_selection_state]") {
+    // No selection at all: support is a property of the name, not of what the
+    // user picked, so an empty selection must still classify it.
+    SelectionState s;
+    s.rebuild_index_map({"cube_1", "Tree_SUPPORT_raft", "support", "cube_1_supp"});
+    REQUIRE(s.is_support(0) == false);
+    REQUIRE(s.is_support(1) == true);
+    REQUIRE(s.is_support(2) == true);
+    REQUIRE(s.is_support(3) == false);
+}
+
+TEST_CASE("support survives a selection change", "[gcode_selection_state]") {
+    SelectionState s;
+    s.rebuild_index_map({"cube_1", "cube_1_support"});
+    s.set_excluded({"cube_1_support"});
+    s.set_highlighted({"cube_1"});
+    REQUIRE(s.is_support(1) == true);
+    REQUIRE(s.classify(1).excluded == true);
+    REQUIRE(s.is_support(0) == false);
+}
+
+TEST_CASE("support for an unmapped index is left to the caller", "[gcode_selection_state]") {
+    // A streamed layer can intern an object after the snapshot was taken. A
+    // guess of "not support" would draw a hidden support for the life of the
+    // cache, so the map says it does not know.
+    SelectionState s;
+    s.rebuild_index_map(kTable);
+    REQUIRE_FALSE(s.is_support(99).has_value());
+    REQUIRE(s.is_support(-1) == false);
+}
+
 // ---------------------------------------------------------------------------
 // Invalidation scope. A real change to either set invalidates both caches,
 // since the ghost pass dims exclusions and draws the selection; an unchanged

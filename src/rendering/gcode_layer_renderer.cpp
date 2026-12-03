@@ -1418,32 +1418,10 @@ std::string GCodeLayerRenderer::resolve_object_name(int16_t index) const {
     return {};
 }
 
-/// Case-insensitive check for "support" substring in an object name.
-/// Used by both the main-thread member function and the background ghost thread.
-static bool name_looks_like_support(const std::string& name) {
-    static constexpr const char SUPPORT[] = "support";
-    static constexpr size_t kSupportLen = 7;
-
-    if (name.size() < kSupportLen)
-        return false;
-
-    for (size_t i = 0; i <= name.size() - kSupportLen; ++i) {
-        bool match = true;
-        for (size_t j = 0; j < kSupportLen; ++j) {
-            if (std::tolower(static_cast<unsigned char>(name[i + j])) != SUPPORT[j]) {
-                match = false;
-                break;
-            }
-        }
-        if (match)
-            return true;
-    }
-    return false;
-}
-
 bool GCodeLayerRenderer::is_support_segment(const ToolpathSegment& seg) const {
-    if (seg.object_name_index < 0)
-        return false;
+    if (const std::optional<bool> support = selection_.is_support(seg.object_name_index)) {
+        return *support;
+    }
     return name_looks_like_support(resolve_object_name(seg.object_name_index));
 }
 
@@ -1973,23 +1951,13 @@ void GCodeLayerRenderer::background_ghost_render_thread(GhostSnapshot snap) {
         return {};
     };
 
-    // Whether an object is support, decided once per object index: an index
-    // always names the same object, and resolving it means a string copy and
-    // a case-insensitive scan that the segment loop would otherwise pay per
-    // segment. -1 = not yet decided.
-    std::vector<int8_t> support_by_index;
+    // The snapshot's index map answers for every object it has seen; one
+    // interned by a layer this walk loaded is resolved by name.
     auto is_support_object = [&](int16_t index) -> bool {
-        if (index < 0) {
-            return false;
+        if (const std::optional<bool> support = local_selection.is_support(index)) {
+            return *support;
         }
-        const auto slot = static_cast<size_t>(index);
-        if (slot >= support_by_index.size()) {
-            support_by_index.resize(slot + 1, -1);
-        }
-        if (support_by_index[slot] < 0) {
-            support_by_index[slot] = name_looks_like_support(local_resolve_name(index)) ? 1 : 0;
-        }
-        return support_by_index[slot] == 1;
+        return name_looks_like_support(local_resolve_name(index));
     };
 
     // The draw rule lives in segment_drawable(); this wrapper only feeds it the

@@ -885,6 +885,35 @@ TEST_CASE("pick_object_at honors the support visibility toggle",
     }
 }
 
+// The solid cache and the ghost each draw through the support rule, so a
+// hidden support object must leave no pixel in either, while the part beside it
+// still draws.
+TEST_CASE_METHOD(LVGLTestFixture, "hidden supports stay out of the solid cache and the ghost",
+                 "[layer_renderer][support]") {
+    GCodeLayerRenderer renderer;
+    auto gcode = make_support_object_gcode();
+    configure(renderer, gcode, 0);
+    renderer.set_show_supports(false);
+
+    const AABB& fit_box = gcode.global_bounding_box;
+    const glm::ivec2 on_support = project_expected(fit_box, 90.0f, 10.0f);
+    const glm::ivec2 on_widget = project_expected(fit_box, 30.0f, 10.0f);
+    auto alpha = [](uint32_t argb) { return argb >> 24; };
+
+    GCodeLayerRendererTestAccess::render_solid_batch(renderer, 0, 0, kPickCanvas, kPickCanvas);
+    CHECK(alpha(GCodeLayerRendererTestAccess::cache_pixel(renderer, on_widget.x, on_widget.y)) !=
+          0);
+    CHECK(alpha(GCodeLayerRendererTestAccess::cache_pixel(renderer, on_support.x, on_support.y)) ==
+          0);
+
+    GCodeLayerRendererTestAccess::run_ghost_pass(renderer);
+    REQUIRE(GCodeLayerRendererTestAccess::ghost_completed(renderer));
+    CHECK(alpha(GCodeLayerRendererTestAccess::ghost_pixel(renderer, on_widget.x, on_widget.y)) !=
+          0);
+    CHECK(alpha(GCodeLayerRendererTestAccess::ghost_pixel(renderer, on_support.x, on_support.y)) ==
+          0);
+}
+
 // ===========================================================================
 // Picking under FRONT, the projection the preview ships with. FRONT rotates XY
 // by 45 degrees and folds Z into screen y, so a footprint and a segment
