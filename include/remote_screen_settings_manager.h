@@ -103,6 +103,17 @@ class RemoteScreenSettingsManager {
     /// A browser touched the screen recently: drives the on-screen indicator.
     void set_control_active(bool active);
 
+    /// Someone is watching through the viewer page (`RemoteScreenService::viewer_active`,
+    /// mirrored here by its housekeeping tick so code built without the service can ask).
+    /// While true the screen keeps still for the viewer: fan icons stop spinning and
+    /// temperature readouts hold through sensor jitter. Main thread only.
+    void set_viewer_watching(bool watching) {
+        viewer_watching_ = watching;
+    }
+    bool viewer_watching() const {
+        return viewer_watching_;
+    }
+
     /// "Forget paired browsers": hands the request to whoever owns the pairing store.
     void forget_paired_browsers();
     void set_forget_handler(std::function<void()> handler) {
@@ -159,6 +170,7 @@ class RemoteScreenSettingsManager {
     helix::Subject pair_code_subject_{};
     char pair_code_buf_[16] = {};
     bool subjects_initialized_ = false;
+    bool viewer_watching_ = false;
 };
 
 } // namespace helix

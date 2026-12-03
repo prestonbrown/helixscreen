@@ -11,6 +11,7 @@
 
 #include <cmath>
 #include <cstddef>
+#include <cstdlib>
 #include <optional>
 #include <string>
 #include <vector>
@@ -80,6 +81,36 @@ inline int displayed_deci(int deci) {
     }
     return static_cast<int>(std::nearbyint(deci / 10.0)) * 10;
 }
+
+/**
+ * How far a reading may wander from the value on screen, while a remote viewer
+ * watches, before the readout follows it: 0.3°C, in decidegrees. A thermistor holding
+ * steady reports within about ±0.1-0.2°C from one 250 ms update to the next, which
+ * below 100°C flips the shown tenths several times a second; a heater ramping or
+ * cooling moves past 0.3°C within a report or two, so a real change still shows.
+ */
+inline constexpr int kWatchedReadingHoldDeci = 3;
+
+/// The readout rule while watched: keep @p shown_deci unless @p reading_deci is more
+/// than kWatchedReadingHoldDeci away from it.
+inline int held_reading_deci(int shown_deci, int reading_deci) {
+    return std::abs(reading_deci - shown_deci) > kWatchedReadingHoldDeci ? reading_deci
+                                                                         : shown_deci;
+}
+
+/**
+ * The value a temperature readout shows for @p subject (an int subject in
+ * decidegrees; 0 for a null subject).
+ *
+ * With nobody watching the screen remotely, the reading itself. While a viewer
+ * watches (RemoteScreenSettingsManager::viewer_watching), held_reading_deci() against
+ * what this subject's readouts last showed, so jitter does not repaint the screen the
+ * viewer is sent. Held per subject, so every readout of one heater agrees, and asking
+ * twice for one reading returns the same value. The first reading after the viewer
+ * leaves shows as it is. Graphs and anything that acts on a temperature read the
+ * subject, never this. Main thread only.
+ */
+int displayed_reading_deci(lv_subject_t* subject);
 
 // ============================================================================
 // Validation Functions

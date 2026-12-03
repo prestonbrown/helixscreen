@@ -46,6 +46,15 @@ A sleeping panel serves a black image (software overlay) or a frozen one (panel 
 
 While `RemoteScreenService::viewer_active` is true (the server is up and the page polled within `kViewerIdleMs`), `decide_idle`'s `remote_viewer` input caps idle at the dim stage: a due sleep becomes a dim or screensaver start, and an already dimmed display stays there. The page polls every 200 ms while visible (1 s on errors), sending the tag of the frame it shows, and stops when hidden, so 10 s covers a slow poll and releases a closed or hidden tab within ten seconds. Its `info` poll keeps running in a hidden tab and is unmarked. When the viewer goes, an overdue sleep happens on the next tick. A viewer arriving (`remote_viewer_arrived`, the tick `viewer_active` turns true) wakes a sleeping display the way a touch does, auto-lock included; a viewer that stays never wakes it again. The controller logs at info when the hold engages and releases, and when a held sleep dims or starts the screensaver.
 
+## A watched screen holds still
+
+While `RemoteScreenService::viewer_active` is true, its housekeeping tick (500 ms) mirrors it into `RemoteScreenSettingsManager::viewer_watching`, which code built without the service (the K-Touch) can ask too; stopping the server clears it at once. Two things then keep still, because each repaint costs the viewer a new picture:
+
+- **Fan icons stop spinning.** `fan_spin_anim_cb` holds the icon upright and sets nothing while it is already there; the animation keeps running, so the spin resumes when the viewer leaves.
+- **Temperature readouts hold through jitter.** `ui::temperature::displayed_reading_deci` keeps the shown value until the reading moves more than `kWatchedReadingHoldDeci` (0.3 °C) from it, per heater, so the temp display, the home callouts and the print status chips agree. The first reading after the viewer leaves shows as it is. Graphs and anything that acts on a temperature read the subjects, never this.
+
+With nobody watching, both behave as they always have. Measured on the mock with ±0.15 °C jitter at 250 ms, heaters at target and animations on: 27.6 refreshes a second (the stream at its 5 fps cap, 183 KiB/s) became 0.5 (14 KiB/s).
+
 ## Routes
 
 All relative to the mount (`/helixscreen/screen/` behind nginx, `/` on the LAN port).
