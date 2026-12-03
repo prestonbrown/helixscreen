@@ -20,6 +20,8 @@ setup() {
     export LAB_STATE="$BATS_TEST_TMPDIR/state" PAY="$BATS_TEST_TMPDIR/payload"
     export LAB_STABLE=0 LAB_PING_WAIT=4 LAB_DEADMAN_TICK=1 LAB_RESTORE_POLL=0 SETTLE=0
     export LAB_START_WAIT=3 LAB_DRM_WAIT=3 LAB_RESTORE_WAIT=5
+    export TMPDIR="$BATS_TEST_TMPDIR" RUNNER_PID="$BATS_TEST_TMPDIR/runner.pid"
+    export LAB_DEPLOY_STOP_SCRIPT="$DEV/svc/stop"
     export LAB_SMOKE="$FIX/lab-smoke" LAB_SNAPSHOT="$FIX/snapshot" HELIX_CLAIM="$FIX/helix-claim"
     REAL_TAR=$(command -v tar)
     export REAL_TAR
@@ -46,6 +48,7 @@ SH
     # was in place at the time.
     cat >"$DEV/svc/start" <<'SH'
 #!/bin/sh
+[ -n "${FAKE_INT_RUNNER_AT_START:-}" ] && kill -INT "$(cat "$RUNNER_PID")"
 echo "start hold=$([ -e "$DEV/tmp/helix-lab.drmhold" ] && echo yes || echo no)" >>"$SVC_LOG"
 [ -n "${FAKE_START_FAIL:-}" ] && exit 1
 FAKE_DRM_FD=${FAKE_SVC_DRM-1} "$FIX/fakeapp" "$DEV$APP_INSTALL/bin/helix-screen" >/dev/null 2>&1 </dev/null &
@@ -58,6 +61,15 @@ echo "stop hold=$([ -e "$DEV/tmp/helix-lab.drmhold" ] && echo yes || echo no)" >
 p=$(cat "$DEV/svc.pid" 2>/dev/null)
 [ -n "$p" ] && kill "$p"
 i=0; while [ -e "$DEV/proc/$p" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
+# The runner and the printer-side call that is stopping the service both die here.
+if [ -n "${FAKE_KILL_AT_STOP:-}" ]; then
+    kill -9 "$(cat "$RUNNER_PID")"
+    p=$$
+    while [ "$p" -gt 1 ]; do
+        if tr '\000' ' ' <"/proc/$p/cmdline" | grep -q stoparm; then kill -9 "$p"; break; fi
+        p=$(sed 's/.*) //' "/proc/$p/stat" | awk '{ print $2 }')
+    done
+fi
 SH
     chmod +x "$FIX/fakeapp" "$DEV/svc/start" "$DEV/svc/stop"
 
@@ -92,9 +104,11 @@ SH
 #!/bin/sh
 here=$(cd "$(dirname "$0")" && pwd)
 env >"$here/../launch.env"
+[ -n "${FAKE_STAGE_WRITES_BACKUP:-}" ] && echo staged >"$DEV/var/lib/helixscreen/settings.json.backup"
 exec "$FIX/fakeapp" "$here/helix-screen"
 SH
     printf 'remote_control=yes\ndiag_uploads=no\n' >"$PAY/stage/bin/.build-features"
+    echo lab-test >"$PAY/stage/bin/.lab-platform"
     printf '#!/bin/sh\n' >"$PAY/stage/bin/helix-splash"
     printf '#!/bin/sh\n' >"$PAY/stage/bin/helix-watchdog"
     printf 'platform_pre_start() { :; }\n' >"$PAY/stage/platform/hooks.sh"
@@ -112,8 +126,8 @@ SH
 printf "ssh %s\n" "$*" >>"$SSH_LOG"
 for a; do case "$a" in *down.invalid*) exit 255 ;; esac; done
 for last; do :; done
-exec sh -c "$last"'
-    mock_command_script sshpass 'printf "sshpass SSHPASS=%s\n" "$SSHPASS" >>"$SSH_LOG"; shift; exec "$@"'
+exec sh -c "$last" 3>&-'
+    mock_command_script sshpass 'printf "sshpass SSHPASS=%s argv=%s\n" "$SSHPASS" "$*" >>"$SSH_LOG"; shift; exec "$@"'
     for c in make scp; do
         mock_command_script "$c" "echo \"$c \$*\" >>\"\$UNEXPECTED\"; exit 99"
     done
@@ -126,7 +140,7 @@ exit 0
 SH
     cat >"$FIX/snapshot" <<'SH'
 #!/bin/sh
-[ "$1" = --diff ] && exit "${FAKE_SNAP_DIFF_RC:-0}"
+for a; do [ "$a" = --diff ] && { echo "$*" >>"$BATS_TEST_TMPDIR/snapdiff.log"; exit "${FAKE_SNAP_DIFF_RC:-0}"; }; done
 out=""
 while [ $# -gt 2 ]; do [ "$1" = --out ] && out=$2; shift; done
 mkdir -p "$out/snap-$2" && echo "$out/snap-$2"
@@ -142,19 +156,29 @@ echo "walk bin=$bin" >>"$WALK_LOG"
 exit "${FAKE_WALK_RC:-0}"
 SH
     chmod +x "$FIX/helix-claim" "$FIX/snapshot" "$FIX/lab-smoke"
+    # Moonraker: print_stats from $FAKE_STATE or the sequence $STATES, the database from $DB
+    # (FAKE_DB_STATUS answers every database read with that status), and the service API
+    # running the fixture service.
     cat >"$BATS_TEST_TMPDIR/bin/curl" <<'SH'
 #!/usr/bin/env bash
 echo "curl $*" >>"$CURL_LOG"
-url=""; method=GET; ns=""; key=""
+url=""; method=GET; ns=""; key=""; out=""; wfmt=""
 while [ $# -gt 0 ]; do
     case "$1" in
         -X) method=$2; shift 2 ;;
+        -o) out=$2; shift 2 ;;
+        -w) wfmt=$2; shift 2 ;;
         --data-urlencode) case "$2" in namespace=*) ns=${2#namespace=} ;; key=*) key=${2#key=} ;; esac; shift 2 ;;
         --data|--max-time|-H) shift 2 ;;
         http*) url=$1; shift ;;
         *) shift ;;
     esac
 done
+reply() { # <status> <body>
+    if [ -n "$out" ]; then printf '%s' "$2" >"$out"; else printf '%s' "$2"; fi
+    [ -n "$wfmt" ] && printf '%s' "$1"
+    return 0
+}
 case "$url" in
 *print_stats*)
     st=${FAKE_STATE:-standby}
@@ -166,13 +190,16 @@ case "$url" in
     fi
     [ "$st" = unreadable ] && exit 7
     printf '{"result": {"status": {"print_stats": {"state": "%s"}}}}' "$st" ;;
+*/machine/services/stop*) "$DEV/svc/stop" >/dev/null 2>&1 3>&- ;;
+*/machine/services/start*) "$DEV/svc/start" >/dev/null 2>&1 3>&- ;;
 */server/database/item*)
     case $method in
-        GET) v=$(jq -c --arg ns "$ns" '.[$ns]' "$DB")
-             if [ "$v" = null ]; then echo '{"error":{"code":404}}'; else printf '{"result":{"value":%s}}' "$v"; fi ;;
+        GET) [ -n "${FAKE_DB_STATUS:-}" ] && { reply "$FAKE_DB_STATUS" '{"error":{}}'; exit 0; }
+             v=$(jq -c --arg ns "$ns" --arg k "$key" '.[$ns] // null | if $k == "" or . == null then . else getpath($k | split(".")) end' "$DB")
+             if [ "$v" = null ]; then reply 404 '{"error":{"code":404}}'; else reply 200 "{\"result\":{\"value\":$v}}"; fi ;;
         POST) body=$(cat)
-              jq --argjson b "$body" '.[$b.namespace][$b.key] = $b.value' "$DB" >"$DB.n" && mv "$DB.n" "$DB" ;;
-        DELETE) jq --arg ns "$ns" --arg k "$key" 'del(.[$ns][$k]) | if .[$ns] == {} then del(.[$ns]) else . end' \
+              jq --argjson b "$body" 'setpath([$b.namespace] + ($b.key | split(".")); $b.value)' "$DB" >"$DB.n" && mv "$DB.n" "$DB" ;;
+        DELETE) jq --arg ns "$ns" --arg k "$key" 'delpaths([[$ns] + ($k | split("."))]) | if .[$ns] == {} then del(.[$ns]) else . end' \
                     "$DB" >"$DB.n" && mv "$DB.n" "$DB" ;;
     esac ;;
 *) exit 7 ;;
@@ -180,12 +207,12 @@ esac
 SH
     chmod +x "$BATS_TEST_TMPDIR/bin/curl"
 
-    "$DEV/svc/start"
+    "$DEV/svc/start" 3>&-
     : >"$SVC_LOG"
 }
 
 teardown() {
-    rm -f "$DEV/lab/.armed" "$DEV/tmp/helix-lab.drmhold"
+    rm -f "$DEV/helix-lab/.armed" "$DEV/tmp/helix-lab.drmhold"
     local p
     for p in $(cat "$PIDS" 2>/dev/null); do kill "$p" 2>/dev/null || true; done
 }
@@ -203,7 +230,7 @@ make_payload() {
 budgets() {
     jq -n --arg dev "$DEV" "{devices: [{name: \"rig\", ssh: \"root@rig.invalid\",
         service_stop: (\$dev + \"/svc/stop\"), service_start: (\$dev + \"/svc/start\"),
-        lab: {platform: \"lab-test\", install_dir: \"/opt/helix\", stage_dir: \"/lab\",
+        lab: {platform: \"lab-test\", install_dir: \"/opt/helix\", stage_dir: \"/helix-lab\",
               moonraker: \"http://rig.invalid:7125\"}}]} | $1" >"$BUDGETS"
 }
 
@@ -254,7 +281,7 @@ service_running() { [ -n "$(cat "$DEV/svc.pid" 2>/dev/null)" ] && [ -e "$DEV/pro
     [ "$status" -eq 3 ]
     contains "not idle before the stop" "$output"
     [ ! -s "$SVC_LOG" ]
-    [ ! -e "$DEV/lab" ]
+    [ ! -e "$DEV/helix-lab" ]
     grep -q "release-if-owned-by" "$CLAIM_LOG"
 }
 
@@ -264,7 +291,7 @@ service_running() { [ -n "$(cat "$DEV/svc.pid" 2>/dev/null)" ] && [ -e "$DEV/pro
     [ "$status" -eq 3 ]
     contains "not the row's install_dir /opt/other" "$output"
     [ ! -s "$SVC_LOG" ]
-    [ ! -e "$DEV/lab" ]
+    [ ! -e "$DEV/helix-lab" ]
 }
 
 @test "a full pass leaves the install, both link targets and the links byte-identical, and removes the stage" {
@@ -273,7 +300,8 @@ service_running() { [ -n "$(cat "$DEV/svc.pid" 2>/dev/null)" ] && [ -e "$DEV/pro
     [ "$status" -eq 0 ]
     contains "PASS	every screen passed	helix-screen 1.1.0-installed	abc1234def	-	dev-feature build" "$output"
     [ "$(device_tree)" = "$before" ]
-    [ ! -e "$DEV/lab" ]
+    [ ! -e "$DEV/helix-lab" ]
+    grep -q -- "--diff-files paths.txt components_ls.txt checksums.txt --diff" "$BATS_TEST_TMPDIR/snapdiff.log"
     [ "$(cat "$SVC_LOG")" = "$(printf 'stop hold=no\nstart hold=no')" ]
     service_running
     tail -n 1 "$CLAIM_LOG" | grep -q "^release-if-owned-by [0-9]* device:rig$"
@@ -285,7 +313,7 @@ service_running() { [ -n "$(cat "$DEV/svc.pid" 2>/dev/null)" ] && [ -e "$DEV/pro
     env_file="$DEV/pd/config/helixscreen/helixscreen.env"
     sum=$(sha256sum <"$env_file"); mtime=$(stat_mtime "$env_file")
     sleep 1
-    FAKE_WALK_HOOK='cp -R "$DEV/lab" "$BATS_TEST_TMPDIR/seen"' farm
+    FAKE_WALK_HOOK='cp -R "$DEV/helix-lab" "$BATS_TEST_TMPDIR/seen"' farm
     [ "$status" -eq 0 ]
     seen="$BATS_TEST_TMPDIR/seen"
     grep -qx "HELIX_REMOTE_CONTROL=1" "$seen/config/helixscreen.env"
@@ -297,6 +325,9 @@ service_running() { [ -n "$(cat "$DEV/svc.pid" 2>/dev/null)" ] && [ -e "$DEV/pro
     [ ! -e "$seen/bin/helix-watchdog" ]
     [ ! -e "$seen/platform/hooks.sh" ]
     grep -qx "HELIX_DISABLE_AUTO_UPDATES=1" "$seen/launch.env"
+    grep -qx "HELIX_NO_SPLASH=1" "$seen/launch.env"
+    grep -qx "HELIX_DIAGNOSTIC_UPLOADS=0" "$seen/config/helixscreen.env"
+    grep -qx "HOME=$DEV/helix-lab/home" "$seen/launch.env"
     [ "$(sha256sum <"$env_file")" = "$sum" ]
     [ "$(stat_mtime "$env_file")" = "$mtime" ]
 }
@@ -318,7 +349,7 @@ service_running() { [ -n "$(cat "$DEV/svc.pid" 2>/dev/null)" ] && [ -e "$DEV/pro
     [ "$status" -eq 2 ]
     contains "NOT-A-PASS	payload upload failed" "$output"
     [ ! -s "$SVC_LOG" ]
-    [ ! -e "$DEV/lab" ]
+    [ ! -e "$DEV/helix-lab" ]
 }
 
 @test "a staged app that never answers ping is restored at once, NOT-A-PASS" {
@@ -328,7 +359,7 @@ service_running() { [ -n "$(cat "$DEV/svc.pid" 2>/dev/null)" ] && [ -e "$DEV/pro
     [ ! -s "$WALK_LOG" ]
     grep -q "^start" "$SVC_LOG"
     service_running
-    [ ! -e "$DEV/lab" ]
+    [ ! -e "$DEV/helix-lab" ]
 }
 
 @test "busy at restore time waits for idle, then restores" {
@@ -337,7 +368,7 @@ service_running() { [ -n "$(cat "$DEV/svc.pid" 2>/dev/null)" ] && [ -e "$DEV/pro
     contains "PASS" "$output"
     [ "$(wc -l <"$TURN")" -ge 6 ]
     service_running
-    [ ! -e "$DEV/lab" ]
+    [ ! -e "$DEV/helix-lab" ]
 }
 
 @test "busy past LAB_RESTORE_WAIT is RESTORE-PENDING: staged app left running, claim kept, exit 5" {
@@ -346,7 +377,7 @@ service_running() { [ -n "$(cat "$DEV/svc.pid" 2>/dev/null)" ] && [ -e "$DEV/pro
     [ "$(grep -c "RESTORE-PENDING" <<<"$output")" -eq 1 ]
     lacks "	rig	PASS	" "$output"
     [ ! -s "$SVC_LOG" ] || refute_grep "^start" "$SVC_LOG"
-    [ -e "$DEV/lab/bin/helix-screen" ]
+    [ -e "$DEV/helix-lab/bin/helix-screen" ]
     tail -n 1 "$CLAIM_LOG" | grep -q "^take device:rig lab-smoke --note RESTORE PENDING"
     [ -s "$LAB_STATE/quarantine/rig" ]
 }
@@ -356,7 +387,8 @@ service_running() { [ -n "$(cat "$DEV/svc.pid" 2>/dev/null)" ] && [ -e "$DEV/pro
     [ "$status" -eq 5 ]
     contains "RESTORE FAILED on rig (root@rig.invalid)" "$output"
     contains "service start: START none" "$output"
-    contains "service stopped; staged app gone; stage dir gone" "$output"
+    contains "service stopped; staged app gone; stage dir present" "$output"
+    [ -e "$DEV/helix-lab/.armed" ]
     tail -n 1 "$CLAIM_LOG" | grep -q "^take device:rig lab-smoke --note RESTORE FAILED"
     grep -q "RESTORE FAILED" "$LAB_STATE/quarantine/rig"
 
@@ -376,13 +408,17 @@ service_running() { [ -n "$(cat "$DEV/svc.pid" 2>/dev/null)" ] && [ -e "$DEV/pro
 
 @test "Moonraker database keys the staged app changed or added are put back, and the final read matches" {
     before=$(jq -S . "$DB")
-    FAKE_WALK_HOOK='jq ".\"helix-screen\".a = 5 | .\"helix-screen\".c = 3 | .lane_data = {x: 1}" "$DB" >"$DB.n" && mv "$DB.n" "$DB"' farm
+    FAKE_WALK_HOOK='jq ".\"helix-screen\".a = 5 | .\"helix-screen\".c = 3 | .lane_data = {x: 1}
+        | .mainsail.general.printername = \"lab\" | .mainsail.general.theme = \"dark\"" "$DB" >"$DB.n" && mv "$DB.n" "$DB"' farm
     [ "$status" -eq 0 ]
-    [ "$(jq -S . "$DB")" = "$before" ]
+    # The app's own name key goes back; a Mainsail key the app never writes is not touched.
+    [ "$(jq -S 'del(.mainsail.general.theme)' "$DB")" = "$before" ]
+    [ "$(jq -r .mainsail.general.theme "$DB")" = dark ]
     grep -qx "POST helix-screen a" "$OUT/rig/after/db-restore.log"
+    grep -qx "POST mainsail general.printername" "$OUT/rig/after/db-restore.log"
     grep -qx "DELETE helix-screen c" "$OUT/rig/after/db-restore.log"
     grep -qx "DELETE lane_data x" "$OUT/rig/after/db-restore.log"
-    refute_grep "mainsail" "$OUT/rig/after/db-restore.log"
+    refute_grep "theme" "$OUT/rig/after/db-restore.log"
 }
 
 @test "a camera widget on a camera-forbidden device's layout skips it before the stop" {
@@ -416,9 +452,13 @@ service_running() { [ -n "$(cat "$DEV/svc.pid" 2>/dev/null)" ] && [ -e "$DEV/pro
     [ ! -s "$SSH_LOG" ]
 
     rm -rf "$OUT"
+    # The password travels in the environment only, never on a command line.
+    mock_command_script env 'echo "$*" >>"$BATS_TEST_TMPDIR/env.log"; exec /usr/bin/env "$@"'
     RIG_PASSWORD=hunter2 farm
     [ "$status" -eq 0 ]
     grep -q "sshpass SSHPASS=hunter2" "$SSH_LOG"
+    refute_grep "argv=.*hunter2" "$SSH_LOG"
+    [ ! -e "$BATS_TEST_TMPDIR/env.log" ] || refute_grep "hunter2" "$BATS_TEST_TMPDIR/env.log"
     refute_grep "BatchMode=yes" "$SSH_LOG"
 }
 
@@ -442,13 +482,13 @@ printf "%s\n" "$last" >>"$SSH_LOG"
 case "$last" in cat*) echo PNG ;; esac'
     run "$FARM" --ctl-for rig ctl --json -s /tmp/helix-lab.sock screenshot "$BATS_TEST_TMPDIR/shot one.png" --stable
     [ "$status" -eq 0 ]
-    [ "$(sed -n 1p "$SSH_LOG")" = "chroot '$DEV/cr' '/lab/bin/helix-screen' ctl '--json' '-s' '/tmp/helix-lab.sock' 'screenshot' '/lab/shots/shot one.png' '--stable'" ]
-    [ "$(sed -n 2p "$SSH_LOG")" = "cat '$DEV/cr/lab/shots/shot one.png'" ]
+    [ "$(sed -n 1p "$SSH_LOG")" = "chroot '$DEV/cr' '/helix-lab/bin/helix-screen' ctl '--json' '-s' '/tmp/helix-lab.sock' 'screenshot' '/helix-lab/shots/shot one.png' '--stable'" ]
+    [ "$(sed -n 2p "$SSH_LOG")" = "cat '$DEV/cr/helix-lab/shots/shot one.png'" ]
     [ "$(cat "$BATS_TEST_TMPDIR/shot one.png")" = PNG ]
 
     : >"$SSH_LOG"
     run "$FARM" --ctl-for rig ctl text "it's"
-    [ "$(cat "$SSH_LOG")" = "chroot '$DEV/cr' '/lab/bin/helix-screen' ctl 'text' 'it'\''s'" ]
+    [ "$(cat "$SSH_LOG")" = "chroot '$DEV/cr' '/helix-lab/bin/helix-screen' ctl 'text' 'it'\''s'" ]
 }
 
 @test "a payload not built from the commit, or without the ctl server, exits 2 before any ssh" {
@@ -470,7 +510,7 @@ case "$last" in cat*) echo PNG ;; esac'
     contains "rig plan: stage $PAY/lab-test.tar" "$output"
     contains "PLANNED" "$output"
     [ ! -s "$SVC_LOG" ]
-    [ ! -e "$DEV/lab" ]
+    [ ! -e "$DEV/helix-lab" ]
     refute_grep "tar -xf" "$SSH_LOG"
     grep -q "^take device:rig" "$CLAIM_LOG"
     grep -q "^release-if-owned-by" "$CLAIM_LOG"
@@ -481,8 +521,8 @@ case "$last" in cat*) echo PNG ;; esac'
     for _ in $(seq 1 50); do service_running && break; sleep 0.2; done
     service_running
     grep -q "^start" "$SVC_LOG"
-    [ ! -e "$DEV/lab/.armed" ]
-    [ -z "$(ls "$DEV/proc" | while read -r p; do readlink "$DEV/proc/$p/exe"; done | grep "/lab/bin/")" ]
+    [ ! -e "$DEV/helix-lab/.armed" ]
+    [ -z "$(ls "$DEV/proc" | while read -r p; do readlink "$DEV/proc/$p/exe"; done | grep "/helix-lab/bin/")" ]
 }
 
 @test "perf-farm-check skips a lab-only row that has no idle budget" {
@@ -499,4 +539,134 @@ echo "RESTORED ok"'
     [ "$status" -eq 0 ]
     contains "perfrig ok" "$output"
     lacks "rig " "${output//perfrig/}"
+}
+
+# Runs the farm with its pid in $RUNNER_PID, so a fixture can signal it.
+farm_pid() {
+    run sh -c 'echo $$ >"$RUNNER_PID"; exec "$0" "$@"' "$FARM" --out "$OUT" --payload-dir "$PAY" "$@" abc1234def
+}
+
+wait_for_service() {
+    for _ in $(seq 1 60); do service_running && return 0; sleep 0.2; done
+    return 1
+}
+
+@test "a stage holding the plugin's install.sh is refused before the service stops" {
+    mkdir -p "$PAY/stage/moonraker-plugin"
+    printf '#!/bin/sh\n' >"$PAY/stage/moonraker-plugin/install.sh"
+    "$REAL_TAR" -cf "$PAY/lab-test.tar" -C "$PAY/stage" bin ui_xml config platform moonraker-plugin
+    farm
+    [ "$status" -eq 2 ]
+    contains "would relink Moonraker's plugin" "$output"
+    [ ! -s "$SVC_LOG" ]
+    [ ! -e "$DEV/helix-lab" ]
+}
+
+@test "stop_via moonraker-service stops and starts through Moonraker on the device" {
+    budgets '.devices[0].lab.stop_via = "moonraker-service" | del(.devices[0].service_stop, .devices[0].service_start)'
+    farm
+    [ "$status" -eq 0 ]
+    grep -q "127.0.0.1:7125/machine/services/stop?service=helixscreen" "$CURL_LOG"
+    grep -q "127.0.0.1:7125/machine/services/start?service=helixscreen" "$CURL_LOG"
+    [ "$(grep -c '^start' "$SVC_LOG")" -eq 1 ]
+    service_running
+}
+
+@test "with stop_via moonraker-service the dead-man timer starts the service through Moonraker" {
+    budgets '.devices[0].lab.stop_via = "moonraker-service" | del(.devices[0].service_stop, .devices[0].service_start)'
+    LAB_DEADMAN=2 FAKE_WALK_HOOK='kill -9 "$PPID"; sleep 1' farm
+    wait_for_service
+    grep -q "127.0.0.1:7125/machine/services/start" "$CURL_LOG"
+}
+
+@test "stop_via deploy-stop-app runs the stop script on the device and the row's start" {
+    budgets '.devices[0].lab.stop_via = "deploy-stop-app" | .devices[0].lab.service_start = .devices[0].service_start | del(.devices[0].service_stop)'
+    farm
+    [ "$status" -eq 0 ]
+    [ "$(cat "$SVC_LOG")" = "$(printf 'stop hold=no\nstart hold=no')" ]
+    service_running
+}
+
+@test "the dead-man timer is armed before the stop: a runner and call killed at the stop still get the service back" {
+    LAB_DEADMAN=2 FAKE_KILL_AT_STOP=1 farm_pid
+    [ "$status" -eq 137 ]
+    wait_for_service
+    [ "$(grep -c '^start' "$SVC_LOG")" -eq 1 ]
+}
+
+@test "INT during the restore waits for the restore to finish, then exits 130" {
+    FAKE_INT_RUNNER_AT_START=1 farm_pid
+    [ "$status" -eq 130 ]
+    contains "	rig	PASS	" "$output"
+    [ "$(grep -c '^start' "$SVC_LOG")" -eq 1 ]
+    service_running
+    [ ! -e "$DEV/helix-lab" ]
+}
+
+@test "a database answer other than 200 or 404 is unreadable: skipped before the stop" {
+    FAKE_DB_STATUS=500 farm
+    [ "$status" -eq 3 ]
+    contains "Moonraker database or install manifest unreadable" "$output"
+    [ ! -s "$SVC_LOG" ]
+    [ ! -e "$DEV/helix-lab" ]
+}
+
+@test "a stage_dir that is /, the install, around it, inside it or not named helix-lab is refused" {
+    for stage in / /opt/helix /opt /opt/helix/helix-lab /opt/lab; do
+        budgets ".devices[0].lab.stage_dir = \"$stage\""
+        : >"$SSH_LOG"
+        farm
+        [ "$status" -eq 2 ] || fail "stage $stage: exit $status"
+        contains "stage_dir $stage" "$output"
+        [ ! -s "$SSH_LOG" ]
+    done
+}
+
+@test "with camera_forbidden, a minted camera:N widget or unreadable settings skip the device" {
+    budgets '.devices[0].lab.camera_forbidden = true'
+    settings '[{"id":"camera:3","enabled":true}]'
+    farm
+    [ "$status" -eq 3 ]
+    contains "SKIPPED	camera on layout" "$output"
+
+    echo 'not json' >"$DEV/pd/config/helixscreen/settings.json"
+    farm
+    [ "$status" -eq 3 ]
+    contains "camera rule: settings.json unreadable" "$output"
+    [ ! -s "$SVC_LOG" ]
+}
+
+@test "a stage with no settings.json to copy is not a pass and never stops the service" {
+    : >"$DEV/pd/config/helixscreen/settings.json"
+    farm
+    [ "$status" -eq 2 ]
+    contains "no settings.json to copy" "$output"
+    [ ! -s "$SVC_LOG" ]
+    [ ! -e "$DEV/helix-lab" ]
+}
+
+@test "a payload packed for another platform exits 2 before any ssh" {
+    echo cc1 >"$PAY/stage/bin/.lab-platform"
+    make_payload
+    farm
+    [ "$status" -eq 2 ]
+    contains "was not packed for lab-test" "$output"
+    [ ! -s "$SSH_LOG" ]
+}
+
+@test "rows in the local overlay join the tracked ones" {
+    jq '{devices: [.devices[0] | .name = "extra"]}' "$BUDGETS" >"${BUDGETS%.json}.local.json"
+    farm --devices extra
+    [ "$status" -eq 0 ]
+    contains "	extra	PASS	" "$output"
+    [ -z "$(find "$BATS_TEST_TMPDIR" -maxdepth 1 -name 'farm-budgets.*')" ]
+}
+
+@test "a config backup the staged app rewrote is written back before the service starts" {
+    mkdir -p "$DEV/var/lib/helixscreen"
+    echo original >"$DEV/var/lib/helixscreen/settings.json.backup"
+    FAKE_STAGE_WRITES_BACKUP=1 farm
+    [ "$status" -eq 0 ]
+    [ "$(cat "$DEV/var/lib/helixscreen/settings.json.backup")" = original ]
+    grep -qx "restored /var/lib/helixscreen/settings.json.backup" "$OUT/rig/after/backups-restore.log"
 }

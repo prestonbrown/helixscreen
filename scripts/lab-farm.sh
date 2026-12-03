@@ -6,26 +6,31 @@
 #
 #   scripts/lab-farm.sh [--devices NAME,...] [--out DIR] [--payload-dir DIR] [--rss] [--dry-run] <commit>
 #
-# The build is STAGED, never deployed. Per printer: stage the payload in a sibling of the
-# install (the row's lab.stage_dir), stop the service, run the staged launcher against copies
-# of the live config files, walk it, kill it, start the service again. The install tree,
-# settings.json and helixscreen.env are only ever read, and a manifest of the install (every
-# file's checksum, every link and its target's checksum) taken before and after proves it.
-# The staged copy carries no helix-watchdog and no platform/hooks.sh, so the launcher arms no
-# rollback guard and runs no platform start hook. The verdict covers the dev-feature build of
+# The build is STAGED, never deployed. Per printer: stage the payload in <parent>/helix-lab
+# beside the install (the row's lab.stage_dir), stop the service, run the staged launcher
+# against copies of the live config files, walk it, kill it, start the service again. The
+# install tree, settings.json and helixscreen.env are only ever read, and a manifest of the
+# install (every file's checksum, every link and its target's checksum) taken right before the
+# stop and again once the staged app is gone, before the service starts, proves it. The staged
+# copy carries no helix-watchdog, no platform/hooks.sh and no moonraker-plugin: the launcher
+# arms no rollback guard and runs no platform start hook, and the app's plugin self-heal finds
+# no install.sh to relink Moonraker's plugin with. The verdict covers the dev-feature build of
 # the commit, not the package or the install path.
 #
-# Devices are the rows of config/perf_budgets.json that carry a "lab" object:
-#   platform           payload name: <payload-dir>/<platform>.tar (make lab-payload PLATFORM=...)
+# Devices are the rows of config/perf_budgets.json, plus those of config/perf_budgets.local.json
+# when it exists (untracked: rows naming private hosts), that carry a "lab" object:
+#   platform           payload name: <payload-dir>/<platform>.tar (make lab-payload LAB_PLATFORM=...)
 #   install_dir        the install, as the app sees it (inside chroot when there is one)
-#   stage_dir          where the stage goes, same disk as the install, never RAM
+#   stage_dir          <dir>/helix-lab: same disk as the install, never RAM, never inside it
 #   moonraker          http://HOST:PORT; empty reads moonraker_host from the device's settings
 #   chroot             overrides the row's chroot
 #   service_stop/start override the row's commands
 #   stop_via           row (default) | deploy-stop-app (scripts/deploy-stop-app-remote.sh,
-#                      start = service_start) | moonraker-service (Moonraker's service API)
+#                      start = service_start) | moonraker-service (Moonraker's service API, asked
+#                      on the device at 127.0.0.1 so the dead-man timer can use it too)
 #   drm_hold           a DRM device held open from before the stop until the restored app has it
-#   camera_forbidden   true: a camera widget on the home layout skips the device
+#   camera_forbidden   true: a camera widget on the home layout, or settings that cannot be
+#                      read, skip the device
 #
 # Every printer-side command is BusyBox sh. lab-smoke.sh runs here, on the runner host: its
 # --bin is a wrapper that runs `helix-screen ctl` of the stage on the device over ssh, and its
@@ -38,12 +43,22 @@
 # LAB_RESTORE_POLL seconds up to LAB_RESTORE_WAIT, then restores; past that bound it is
 # RESTORE-PENDING.
 #
-# A dead-man timer runs on the device beside the staged app: unless the runner disarms or
-# extends it within LAB_DEADMAN seconds, it kills the staged app and starts the service, so a
-# dropped connection or a dead runner still brings the printer back.
+# A dead-man timer runs on the device, armed in the same call that stops the service: unless
+# the runner extends or disarms it within LAB_DEADMAN seconds, it kills the staged app and,
+# when no app runs from the install, starts the service. The restore shortens it to about two
+# minutes and disarms it only once the service's app is up, so a dropped connection or a dead
+# runner at any point still brings the printer back. The restore itself defers INT, TERM and HUP
+# until it ends.
+#
+# The restore, in order: kill the staged app; compare the install manifest and the app's
+# config backups with the ones taken before the stop (a changed backup is written back);
+# put back the Moonraker database keys the staged app changed, only where nobody changed them
+# since; then start the service and check its app runs from the install. The database keys
+# are the helix-screen and lane_data namespaces and the two name keys the app writes for
+# Mainsail and Fluidd.
 #
 # Results: <out>/<device>/ holds before/ and after/ (manifest, version, Moonraker database
-# namespaces, plugin-state snapshot), walk/ (lab-smoke's summary.tsv and PNGs) and verdict.tsv:
+# items, plugin-state snapshot), walk/ (lab-smoke's summary.tsv and PNGs) and verdict.tsv:
 #   <utc> <device> PASS|FAIL|NOT-A-PASS|SKIPPED|RESTORE-FAILED|RESTORE-PENDING <reason> <installed version> <commit> <rss_kb|-> dev-feature build
 #
 #   0  every device that ran passed, and at least one ran
@@ -51,18 +66,21 @@
 #   2  not a pass: bad arguments or payload, missing credentials, a stage or launch failure,
 #      lab-smoke exit 2, 4 or 64
 #   3  every selected device was skipped (offline, busy, claimed, quarantined, install
-#      mismatch, camera)
+#      mismatch, camera, unreadable database)
 #   5  a restore failed or is pending: a printer is not as it was. The device's claim is kept
 #      and $LAB_STATE/quarantine/<device> refuses it until someone deletes the file
+#   130 interrupted (after any restore in progress finished)
 # Precedence 5, 1, 2, 0; 3 only when nothing ran.
 #
 # Environment: BUDGETS, LAB_SSH_OPTS (extra ssh options), each row's password_env, LAB_RESULTS
 # (a JSONL file to append one record per device to), LAB_STATE (quarantine dir parent),
-# LAB_RESTORE_WAIT (21600 s), LAB_RESTORE_POLL (60 s), LAB_DEADMAN (1800 s), SETTLE (30 s,
-# --rss), LAB_PING_WAIT (60 s), LAB_START_WAIT (30 s for the restored app to appear),
-# LAB_STABLE (20 s it must then stay up), LAB_DRM_WAIT (60 s for it to open the DRM device).
+# LAB_RESTORE_WAIT (21600 s), LAB_RESTORE_POLL (60 s), LAB_DEADMAN (1800 s),
+# LAB_RESTORE_DEADLINE (120 s, the dead-man's bound during a restore), SETTLE (30 s, --rss),
+# LAB_PING_WAIT (60 s), LAB_START_WAIT (30 s for the restored app to appear), LAB_STABLE (20 s it
+# must then stay up), LAB_DRM_WAIT (60 s for it to open the DRM device).
 # Test hooks: LAB_DEVICE_ROOT reads that directory as the device's "/"; LAB_SMOKE,
-# LAB_SNAPSHOT and HELIX_CLAIM name the walk, the snapshot tool and the claim tool.
+# LAB_SNAPSHOT, HELIX_CLAIM and LAB_DEPLOY_STOP_SCRIPT name the walk, the snapshot tool, the
+# claim tool and the systemd stop script.
 #
 # Run it from thelio's main checkout: helix-claim's claims live in that repository, where the
 # sessions holding devices look.
@@ -71,14 +89,16 @@ set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SELF="$HERE/$(basename "${BASH_SOURCE[0]}")"
-export BUDGETS="${BUDGETS:-$HERE/../config/perf_budgets.json}"
+BUDGETS="${BUDGETS:-$HERE/../config/perf_budgets.json}"
 LAB_SMOKE="${LAB_SMOKE:-$HERE/lab-smoke.sh}"
 LAB_SNAPSHOT="${LAB_SNAPSHOT:-$HERE/plugin-state-snapshot.sh}"
 HELIX_CLAIM="${HELIX_CLAIM:-$HERE/helix-claim}"
+LAB_DEPLOY_STOP_SCRIPT="${LAB_DEPLOY_STOP_SCRIPT:-$HERE/deploy-stop-app-remote.sh}"
 LAB_STATE="${LAB_STATE:-${XDG_STATE_HOME:-$HOME/.local/state}/helix-lab-farm}"
 LAB_RESULTS="${LAB_RESULTS:-}"
 LAB_RESTORE_WAIT="${LAB_RESTORE_WAIT:-21600}"
 LAB_RESTORE_POLL="${LAB_RESTORE_POLL:-60}"
+LAB_RESTORE_DEADLINE="${LAB_RESTORE_DEADLINE:-120}"
 LAB_DEADMAN="${LAB_DEADMAN:-1800}"
 LAB_DEADMAN_TICK="${LAB_DEADMAN_TICK:-5}"
 LAB_PING_WAIT="${LAB_PING_WAIT:-60}"
@@ -89,8 +109,11 @@ SETTLE="${SETTLE:-30}"
 export LAB_DEVICE_ROOT="${LAB_DEVICE_ROOT:-}"
 export LAB_SSH_OPTS="${LAB_SSH_OPTS:-}"
 LAB_SOCK=/tmp/helix-lab.sock
-# Moonraker database namespaces the app writes.
-LAB_DB_NAMESPACES="helix-screen lane_data mainsail fluidd"
+# Moonraker database items the app writes: a whole namespace, or namespace:key.
+LAB_DB_ITEMS="helix-screen lane_data mainsail:general.printername fluidd:general.instanceName"
+# The app's rolling config backups (include/app_constants.h): the StateDirectory copy and the
+# $HOME fallback. The staged app runs with HOME in the stage, so only the first can change.
+LAB_BACKUP_FILES="/var/lib/helixscreen/settings.json.backup /var/lib/helixscreen/helixscreen.env.backup"
 
 # shellcheck source=lib/farm_devices.sh
 . "$HERE/lib/farm_devices.sh"
@@ -109,18 +132,41 @@ lf_config_list() { # <variable name>
     sed -n "s/^$1=\"\(.*\)\"\$/\1/p" "$HERE/../config/restore-user-config.sh"
 }
 
+# lf_stage_bad <stage> <install>: why a stage dir is unsafe, or nothing. The stage is removed
+# with rm -rf, so it is never /, never the install, never inside it or around it, and always
+# a dir named helix-lab. The printer-side half applies the same rule (stage_bad).
+lf_stage_bad() {
+    local s="${1%/}" i="${2%/}"
+    case "$s" in /*) ;; *) echo "stage_dir $1 is not absolute"; return ;; esac
+    [ "${s##*/}" = helix-lab ] || { echo "stage_dir $1 is not named helix-lab"; return; }
+    [ "$s" != "$i" ] || { echo "stage_dir $1 is the install"; return; }
+    case "$i/" in "$s/"*) echo "stage_dir $1 contains the install"; return ;; esac
+    case "$s/" in "$i/"*) echo "stage_dir $1 is inside the install"; return ;; esac
+}
+
 # --- the printer-side half ----------------------------------------------------------------
 # One verb per ssh call, read from stdin by `sh -s -- <verb> <args>`. R is the device's "/"
 # (empty on a device). A path "as the app sees it" is inside the chroot when there is one;
-# HP prefixes it with R and the chroot to name it from the host.
+# hp() prefixes it with R and the chroot to name it from the host. A dropped connection must
+# not stop a verb halfway, so HUP is ignored throughout.
 read -r -d '' LAB_REMOTE <<'REMOTE_EOF'
 set -u
+trap '' HUP
 HELIX_PROC_ROOT="$R/proc"
 verb="$1"; shift
 
 hp() { printf '%s%s%s' "$R" "$CHROOT" "$1"; }
 # A path the app is given: chroot-relative under a chroot, else from the host (with R).
 ap() { if [ -n "$CHROOT" ]; then printf '%s' "$1"; else printf '%s%s' "$R" "$1"; fi; }
+
+stage_bad() { # <stage> <install>: the runner's lf_stage_bad, in sh
+    _s="${1%/}"; _i="${2%/}"
+    case "$_s" in /*) ;; *) echo "not absolute"; return ;; esac
+    [ "${_s##*/}" = helix-lab ] || { echo "not named helix-lab"; return; }
+    [ "$_s" != "$_i" ] || { echo "the install"; return; }
+    case "$_i/" in "$_s/"*) echo "contains the install"; return ;; esac
+    case "$_s/" in "$_i/"*) echo "inside the install"; return ;; esac
+}
 
 # Is exe $1 the binary under dir $2 (as the app sees it)?
 exe_in() {
@@ -140,6 +186,13 @@ pids_in() {
         [ "$a1" = ctl ] && continue
         exe_in "$(app_exe "$d")" "$1" && echo "${d##*/}"
     done
+}
+
+# Does process $2, as seen under proc dir $1, carry $3 in its command line? A recorded pid is
+# killed only when it does, so a pid reused since is left alone.
+cmdline_has() { # <proc root> <pid> <needle>
+    [ -n "$2" ] || return 1
+    tr '\000' ' ' < "$1/$2/cmdline" 2>/dev/null | grep -q -F -- "$3"
 }
 
 # The real file behind a config path, following absolute links inside the root.
@@ -173,6 +226,15 @@ in_root() { # <path as the app sees it> [args]
     if [ -n "$CHROOT" ]; then chroot "$R$CHROOT" "$_c" "$@"; else "$R$_c" "$@"; fi
 }
 
+# Run a service command detached from this session, so a dropped connection cannot cut it.
+detached() { # <command>
+    if command -v setsid >/dev/null 2>&1; then
+        setsid sh -c "$1" >/dev/null 2>&1 </dev/null
+    else
+        sh -c "$1" >/dev/null 2>&1 </dev/null
+    fi
+}
+
 kill_wait() { # <pids>
     [ -n "$*" ] || return 0
     kill "$@" 2>/dev/null
@@ -192,7 +254,14 @@ inventory) # <install>
     [ -n "$a" ] || { echo "APP none"; exit 0; }
     echo "APP ${a##*/} $(app_exe "$a")"
     echo "VERSION $(in_root "$1/bin/helix-screen" --version 2>/dev/null | awk 'NR == 1')"
+    ;;
+manifest) # <install> <backup files>: the install's manifest and the config backups' sums
     manifest "$(hp "$1")" | sed 's/^/M /'
+    _sum=$(pick_sum)
+    for f in $2; do
+        if [ -f "$(hp "$f")" ]; then echo "B $f $($_sum < "$(hp "$f")" | awk '{ print $1 }')"
+        else echo "B $f absent"; fi
+    done
     ;;
 config) # <install> <file>: one live config file, dereferenced
     _f=$(deref "$(hp "$1")/config/$2")
@@ -202,11 +271,18 @@ space) # <stage>: KB free on the stage's filesystem
     _d=$(hp "$1"); _d=${_d%/*}
     df -kP "${_d:-/}" 2>/dev/null | awk 'NR == 2 { print $4 }'
     ;;
-prepare) # <stage> <install> <files> <dirs> [drm]
+prepare) # <stage> <install> <files> <dirs>
+    _bad=$(stage_bad "$1" "$2"); [ -z "$_bad" ] || { echo "PREPARE stage $1 is $_bad"; exit 0; }
     HS=$(hp "$1"); HI=$(hp "$2")
     [ -x "$HS/bin/helix-screen" ] && [ -f "$HS/bin/helix-launcher.sh" ] || { echo "PREPARE no payload in $1"; exit 0; }
+    # Every place the app looks for the plugin's install.sh from its own binary: one found
+    # there would relink Moonraker's plugin at the stage.
+    for _m in "$HS/moonraker-plugin" "$HS/bin/moonraker-plugin" "${HS%/*}/moonraker-plugin" \
+              "$HS/share/helix/moonraker-plugin" "$R$CHROOT/usr/share/helix/moonraker-plugin"; do
+        [ -e "$_m/install.sh" ] && { echo "PREPARE refused: $_m/install.sh would relink Moonraker's plugin"; exit 0; }
+    done
     rm -f "$HS/bin/helix-watchdog"; rm -rf "$HS/platform"
-    mkdir -p "$HS/config" "$HS/shots" "$HS/cache" || { echo "PREPARE cannot write $1"; exit 0; }
+    mkdir -p "$HS/config" "$HS/shots" "$HS/cache" "$HS/home" || { echo "PREPARE cannot write $1"; exit 0; }
     for f in $3; do
         _s=$(deref "$HI/config/$f")
         [ -f "$_s" ] && { cat "$_s" > "$HS/config/$f" || { echo "PREPARE cannot copy $f"; exit 0; }; }
@@ -215,13 +291,18 @@ prepare) # <stage> <install> <files> <dirs> [drm]
         _s=$(deref "$HI/config/$d")
         [ -d "$_s" ] && { mkdir -p "$HS/config/$d" && cp -R "$_s/." "$HS/config/$d/"; }
     done
+    [ -s "$HS/config/settings.json" ] || { echo "PREPARE no settings.json to copy from the install"; exit 0; }
     _env="$HS/config/helixscreen.env"
     [ -f "$_env" ] || : > "$_env"
     grep -v -e '^HELIX_REMOTE_CONTROL=' -e '^HELIX_REMOTE_SOCKET=' -e '^HELIX_DISABLE_AUTO_UPDATES=' \
-        "$_env" > "$_env.new"
+        -e '^HELIX_NO_SPLASH=' -e '^HELIX_DIAGNOSTIC_UPLOADS=' "$_env" > "$_env.new"
     { echo "HELIX_REMOTE_CONTROL=1"; echo "HELIX_REMOTE_SOCKET=$SOCK"
-      echo "HELIX_DISABLE_AUTO_UPDATES=1"; } >> "$_env.new"
+      echo "HELIX_DISABLE_AUTO_UPDATES=1"; echo "HELIX_NO_SPLASH=1"
+      echo "HELIX_DIAGNOSTIC_UPLOADS=0"; } >> "$_env.new"
     mv "$_env.new" "$_env" && echo "PREPARE ok"
+    ;;
+catfile) # <path as the app sees it>
+    cat "$(hp "$1")" 2>/dev/null
     ;;
 drmhold) # <device> <seconds>: hold the device open until released or the bound passes
     _flag="$R/tmp/helix-lab.drmhold"
@@ -242,11 +323,32 @@ drmrelease) # <device> <install> <wait> <holder pid>: release once the restored 
         [ -n "$_held" ] && break
         sleep 1; _i=$((_i + 1))
     done
-    rm -f "$R/tmp/helix-lab.drmhold"; kill "$4" 2>/dev/null
+    rm -f "$R/tmp/helix-lab.drmhold"
+    cmdline_has /proc "$4" drmhold && kill "$4" 2>/dev/null
     if [ -n "$_held" ]; then echo "DRM held-by-app"; else echo "DRM not-held"; fi
     ;;
-stop) # <command>: stop the service and confirm no app is left
-    sh -c "$1" >/dev/null 2>&1
+stoparm) # <stage> <install> <seconds> <tick> <stop command> <start command>
+    # The dead-man timer first, then the stop: no moment exists with the service stopped and
+    # nothing to start it again. It fires once the deadline in <stage>/.armed passes: it kills
+    # the staged app and starts the service, unless an app already runs from the install.
+    _a="$(hp "$1")/.armed"
+    [ -e "$_a" ] && { echo "ARMED exists"; exit 0; }
+    echo $(( $(date +%s) + $3 )) > "$_a" || { echo "ARMED failed"; exit 0; }
+    ( while [ -e "$_a" ]; do
+          _dl=$(cat "$_a" 2>/dev/null)
+          if [ -n "$_dl" ] && [ "$(date +%s)" -ge "$_dl" ]; then
+              rm -f "$_a"
+              # shellcheck disable=SC2046  # one word per pid
+              kill_wait $(pids_in "$1")
+              [ -n "$(pids_in "$2")" ] || detached "$6"
+              rm -f "$R/tmp/helix-lab.drmhold"
+              exit 0
+          fi
+          sleep "$4"
+      done
+    ) >/dev/null 2>&1 </dev/null &
+    echo "ARMED $!"
+    detached "$5"
     _i=0
     while [ "$_i" -lt 15 ]; do
         app_proc >/dev/null || { echo "STOPPED ok"; exit 0; }
@@ -255,15 +357,18 @@ stop) # <command>: stop the service and confirm no app is left
     echo "STOPPED still-running"
     ;;
 launch) # <stage> [drm]: start the staged launcher, report the staged app's pid
-    _env="HELIX_CACHE_DIR=$1/cache HELIX_LOG_DEST=file HELIX_LOG_FILE=$1/lab.log HELIX_DISABLE_AUTO_UPDATES=1"
+    _sa=$(ap "$1")
+    _env="HELIX_CACHE_DIR=$_sa/cache HELIX_LOG_DEST=file HELIX_LOG_FILE=$_sa/lab.log HELIX_DISABLE_AUTO_UPDATES=1"
+    _env="$_env HELIX_NO_SPLASH=1 HELIX_DIAGNOSTIC_UPLOADS=0 HOME=$_sa/home"
     [ -n "${2:-}" ] && _env="$_env HELIX_DRM_DEVICE=$2"
     _ss=""; command -v setsid >/dev/null 2>&1 && _ss=setsid
     if [ -n "$CHROOT" ]; then
         # shellcheck disable=SC2086
-        $_ss chroot "$R$CHROOT" sh -c "cd $1 && exec env $_env ./bin/helix-launcher.sh" >/dev/null 2>&1 </dev/null &
+        $_ss chroot "$R$CHROOT" sh -c "cd $(shquote "$1") && exec env $_env $(shquote "$1/bin/helix-launcher.sh")" \
+            >/dev/null 2>&1 </dev/null &
     else
         # shellcheck disable=SC2086
-        ( cd "$R$1" && exec $_ss env $_env ./bin/helix-launcher.sh ) >/dev/null 2>&1 </dev/null &
+        ( cd "$R$1" && exec $_ss env $_env "$R$1/bin/helix-launcher.sh" ) >/dev/null 2>&1 </dev/null &
     fi
     echo "LAUNCHER $!"
     _i=0
@@ -274,39 +379,23 @@ launch) # <stage> [drm]: start the staged launcher, report the staged app's pid
     done
     echo "APP none"
     ;;
-arm) # <stage> <seconds> <tick> <start command>: the dead-man timer
-    _a="$(hp "$1")/.armed"
-    echo $(( $(date +%s) + $2 )) > "$_a" || { echo "ARMED failed"; exit 0; }
-    ( trap '' HUP
-      while [ -e "$_a" ]; do
-          _dl=$(cat "$_a" 2>/dev/null)
-          if [ -n "$_dl" ] && [ "$(date +%s)" -ge "$_dl" ]; then
-              rm -f "$_a"
-              # shellcheck disable=SC2046  # one word per pid
-              kill_wait $(pids_in "$1")
-              sh -c "$4"
-              rm -f "$R/tmp/helix-lab.drmhold"
-              exit 0
-          fi
-          sleep "$3"
-      done
-    ) >/dev/null 2>&1 </dev/null &
-    echo "ARMED $!"
-    ;;
 kick) # <stage> <seconds>: move the dead-man's deadline
     _a="$(hp "$1")/.armed"
     [ -e "$_a" ] && echo $(( $(date +%s) + $2 )) > "$_a"
     ;;
 disarm) # <stage> <dead-man pid>
-    rm -f "$(hp "$1")/.armed"; kill "$2" 2>/dev/null; echo "DISARMED"
+    rm -f "$(hp "$1")/.armed"
+    cmdline_has /proc "$2" "$1" && kill "$2" 2>/dev/null
+    echo "DISARMED"
     ;;
 killstage) # <stage> <launcher pid>
+    _l=""; cmdline_has "$HELIX_PROC_ROOT" "${2:-}" "$(ap "$1")/" && _l=$2
     # shellcheck disable=SC2046  # one word per pid
-    kill_wait $(pids_in "$1") ${2:-}
+    kill_wait $(pids_in "$1") $_l
     if [ -n "$(pids_in "$1")" ]; then echo "KILLED still-running"; else echo "KILLED ok"; fi
     ;;
 start) # <command> <install> <stable seconds> <wait seconds>: start the service; the app must stay up
-    sh -c "$1" >/dev/null 2>&1
+    [ -n "$(pids_in "$2")" ] || detached "$1"
     _i=0; _p=""
     while [ "$_i" -lt "$4" ]; do
         _p=$(pids_in "$2" | awk 'NR == 1')
@@ -326,7 +415,8 @@ state) # <stage> <install>: what a failed restore left
 rss) # <pid>
     awk '/^VmRSS:/ { print $2 }' "$HELIX_PROC_ROOT/$1/status" 2>/dev/null
     ;;
-rmstage) # <stage>
+rmstage) # <stage> <install>
+    _bad=$(stage_bad "$1" "$2"); [ -z "$_bad" ] || { echo "RMSTAGE refused: $1 is $_bad"; exit 0; }
     _h=$(hp "$1")
     rm -rf "$_h"
     if [ -e "$_h" ]; then echo "RMSTAGE failed"; else echo "RMSTAGE ok"; fi
@@ -356,6 +446,12 @@ lf_load() {
     D_DRM=$(lf_lab "$1" drm_hold)
     D_CAMERA_FORBIDDEN=$(jq -r ".devices[$1].lab.camera_forbidden // false" "$BUDGETS")
     farm_device_ssh "$BUDGETS" "$1"
+    farm_ssh_opts "$LAB_SSH_OPTS"
+    # A hung connection is noticed in a minute rather than at TCP's own timeout.
+    FARM_SSH_OPTS+=(-o ServerAliveInterval=15 -o ServerAliveCountMax=4)
+    # One multiplexed connection per device: the walk makes hundreds of short calls.
+    [ -z "${LAB_MUX_DIR:-}" ] ||
+        FARM_SSH_OPTS+=(-o ControlMaster=auto -o "ControlPath=$LAB_MUX_DIR/%C" -o ControlPersist=120)
 }
 
 # Run a command string on the device.
@@ -385,8 +481,6 @@ lf_ctl_for() {
     i=$(jq -r --arg n "$name" '.devices | map(.name) | index($n) // empty' "$BUDGETS")
     [ -n "$i" ] || { echo "lab-farm: no device $name" >&2; return 2; }
     lf_load "$i"
-    farm_ssh_opts "$LAB_SSH_OPTS"
-    lf_mux_opts
     if [ -n "$D_CHROOT" ]; then
         cmd="chroot $(shquote "$LAB_DEVICE_ROOT$D_CHROOT") $(shquote "$D_STAGE/bin/helix-screen") ctl"
     else
@@ -407,12 +501,6 @@ lf_ctl_for() {
     return "$rc"
 }
 
-# One multiplexed connection per device: the walk makes hundreds of short calls.
-lf_mux_opts() {
-    [ -n "${LAB_MUX_DIR:-}" ] || return 0
-    FARM_SSH_OPTS+=(-o ControlMaster=auto -o "ControlPath=$LAB_MUX_DIR/%C" -o ControlPersist=120)
-}
-
 # print_stats.state from the device's Moonraker, empty when unreadable.
 lf_print_state() {
     curl -fsS --max-time 5 "$D_MR/printer/objects/query?print_stats=state" 2>/dev/null |
@@ -423,39 +511,106 @@ lf_idle() {
     lab_in_list "$D_STATE" "$LAB_IDLE_STATES"
 }
 
-# Moonraker database namespaces into <dir>/<ns>.json; null for an absent namespace.
-lf_db_dump() { # <dir>
-    local ns body
-    mkdir -p "$1"
-    for ns in $LAB_DB_NAMESPACES; do
-        body=$(curl -sS --max-time 10 --get --data-urlencode "namespace=$ns" \
-            "$D_MR/server/database/item" 2>/dev/null) || return 1
-        jq -S '.result.value // null' <<<"$body" >"$1/$ns.json" 2>/dev/null || echo null >"$1/$ns.json"
-    done
+# A Moonraker URL with a loopback host names the device itself: ask it at the ssh host.
+lf_unloop() { # <url>
+    local host=${D_HOST#*@} rest=${1#*://} h
+    h=${rest%%[:/]*}
+    case "$h" in
+        127.0.0.1|localhost|"[::1]") printf 'http://%s%s' "$host" "${rest#"$h"}" ;;
+        *) printf '%s' "$1" ;;
+    esac
 }
 
-# Put back every key the run changed and delete every key it added, then read again.
-lf_db_restore() { # <before dir> <after dir> <log>
-    local ns k b a
-    for ns in $LAB_DB_NAMESPACES; do
-        b="$1/$ns.json"; a="$2/$ns.json"
-        cmp -s "$b" "$a" && continue
-        while IFS= read -r k; do
+# The service API commands for stop_via moonraker-service, run on the device, so the dead-man
+# timer can start the service with no runner. wget stands in where a board has no curl.
+lf_service_api() { # <stop|start>
+    local port=${D_MR##*:} url
+    port=${port%%/*}
+    case "$port" in ''|*[!0-9]*) port=7125 ;; esac
+    url="http://127.0.0.1:$port/machine/services/$1?service=helixscreen"
+    printf 'curl -fsS --max-time 30 -X POST %s >/dev/null 2>&1 || wget -q -T 30 -O /dev/null --post-data= %s' \
+        "$(shquote "$url")" "$(shquote "$url")"
+}
+
+# The commands that stop and start the service, as device shell commands.
+lf_stop_cmd() {
+    case "$D_STOP_VIA" in
+        deploy-stop-app) cat "$LAB_DEPLOY_STOP_SCRIPT" ;;
+        moonraker-service) lf_service_api stop ;;
+        *) printf '%s' "$D_STOP" ;;
+    esac
+}
+lf_start_cmd() {
+    case "$D_STOP_VIA" in
+        moonraker-service) lf_service_api start ;;
+        *) printf '%s' "$D_START" ;;
+    esac
+}
+
+# --- the Moonraker database ---------------------------------------------------------------
+
+# lf_db_item <item> <out file>: the item as one JSON object (the namespace, or {key: value}),
+# {} when Moonraker answers 404. 1 for any other answer: unreadable is never "absent".
+lf_db_item() {
+    local ns=${1%%:*} key="" code tmp
+    [ "$ns" = "$1" ] || key=${1#*:}
+    tmp=$(mktemp) || return 1
+    code=$(curl -sS --max-time 10 -o "$tmp" -w '%{http_code}' --get --data-urlencode "namespace=$ns" \
+        ${key:+--data-urlencode "key=$key"} "$D_MR/server/database/item" 2>/dev/null) || code=""
+    case "$code" in
+        200) if [ -n "$key" ]; then jq -S --arg k "$key" '{($k): .result.value}' "$tmp"
+             else jq -S '.result.value // {}' "$tmp"; fi >"$2" 2>/dev/null || code="" ;;
+        404) echo '{}' >"$2" ;;
+    esac
+    rm -f "$tmp"
+    [ "$code" = 200 ] || [ "$code" = 404 ]
+}
+
+# Every item into <dir>/<namespace>.json. 1 when any item is unreadable.
+lf_db_dump() { # <dir>
+    local item
+    mkdir -p "$1"
+    for item in $LAB_DB_ITEMS; do lf_db_item "$item" "$1/${item%%:*}.json" || return 1; done
+}
+
+# Put back what the staged app changed: <before> is the dump before the stop, <left> the one
+# after the staged app died. A key moved since <left> (another client wrote it) is left alone
+# and logged as SKIP. Then each key put back is read again and must match <before>.
+lf_db_restore() { # <before dir> <left dir> <log>
+    local item ns b l c act k acted=""
+    for item in $LAB_DB_ITEMS; do
+        ns=${item%%:*}; b="$1/$ns.json"; l="$2/$ns.json"; c="$2/$ns.current.json"
+        cmp -s "$b" "$l" && continue
+        lf_db_item "$item" "$c" || return 1
+        while IFS=$'\t' read -r act k; do
             [ -n "$k" ] || continue
-            echo "POST $ns $k" >>"$3"
-            jq -c --arg ns "$ns" --arg k "$k" '{namespace: $ns, key: $k, value: .[$k]}' "$b" |
-                curl -sS --max-time 10 -X POST -H 'Content-Type: application/json' --data @- \
-                    "$D_MR/server/database/item" >/dev/null 2>&1 || return 1
-        done < <(jq -r --slurpfile a "$a" '(. // {}) as $b | ($a[0] // {}) as $a
-                   | $b | keys[] | select($a[.] != $b[.])' "$b")
-        while IFS= read -r k; do
-            [ -n "$k" ] || continue
-            echo "DELETE $ns $k" >>"$3"
-            curl -sS --max-time 10 -X DELETE --get --data-urlencode "namespace=$ns" \
-                --data-urlencode "key=$k" "$D_MR/server/database/item" >/dev/null 2>&1 || return 1
-        done < <(jq -r --slurpfile b "$b" '(. // {}) as $a | ($b[0] // {}) as $b
-                   | $a | keys[] as $k | select($b | has($k) | not) | $k' "$a")
+            echo "$act $ns $k" >>"$3"
+            case "$act" in
+                POST)
+                    jq -c --arg ns "$ns" --arg k "$k" '{namespace: $ns, key: $k, value: .[$k]}' "$b" |
+                        curl -fsS --max-time 10 -X POST -H 'Content-Type: application/json' --data @- \
+                            "$D_MR/server/database/item" >/dev/null 2>&1 || return 1
+                    acted+="$item=$k"$'\n' ;;
+                DELETE)
+                    curl -fsS --max-time 10 -X DELETE --get --data-urlencode "namespace=$ns" \
+                        --data-urlencode "key=$k" "$D_MR/server/database/item" >/dev/null 2>&1 || return 1
+                    acted+="$item=$k"$'\n' ;;
+            esac
+        done < <(jq -rn --slurpfile b "$b" --slurpfile l "$l" --slurpfile c "$c" '
+                   ($b[0]) as $b | ($l[0]) as $l | ($c[0]) as $c
+                   | ([$b, $l] | map(keys) | add | unique)[] as $k
+                   | select(($b | has($k)) != ($l | has($k)) or $b[$k] != $l[$k])
+                   | if ($c | has($k)) != ($l | has($k)) or $c[$k] != $l[$k] then "SKIP\t\($k)"
+                     elif ($b | has($k)) then "POST\t\($k)" else "DELETE\t\($k)" end')
     done
+    # The final read: every key put back now matches the dump before the stop.
+    while IFS='=' read -r item k; do
+        [ -n "$item" ] || continue
+        ns=${item%%:*}
+        lf_db_item "$item" "$2/$ns.final.json" || return 1
+        jq -e -n --slurpfile b "$1/$ns.json" --slurpfile f "$2/$ns.final.json" --arg k "$k" \
+            '($b[0] | has($k)) == ($f[0] | has($k)) and $b[0][$k] == $f[0][$k]' >/dev/null || return 2
+    done <<<"$acted"
 }
 
 lf_snapshot() { # <label> <out dir>
@@ -466,7 +621,8 @@ lf_snapshot() { # <label> <out dir>
     hostport=${hostport%%/*}
     args+=(--http "${hostport%%:*}")
     [[ "$hostport" == *:* ]] && args+=(--port "${hostport##*:}")
-    PLUGIN_SNAP_SSH_OPTS="$LAB_SSH_OPTS" "$LAB_SNAPSHOT" "${args[@]}" "$D_NAME" "$1" 2>/dev/null | tail -n 1
+    PLUGIN_SNAP_SSH_OPTS="$LAB_SSH_OPTS -o ServerAliveInterval=15 -o ServerAliveCountMax=4" \
+        "$LAB_SNAPSHOT" "${args[@]}" "$D_NAME" "$1" 2>/dev/null | tail -n 1
 }
 
 # --- the verdict --------------------------------------------------------------------------
@@ -499,6 +655,7 @@ lf_verdict() { # <verdict> <reason>
 D_CLAIMED=0      # this run holds device:<name>
 D_STOPPED=0      # the service is stopped: a restore is owed
 D_KEEP_CLAIM=0   # the restore did not verify: the claim stays
+LF_SIGNAL=""     # a signal that arrived during a restore, acted on once it ends
 
 lf_release() {
     [ "$D_CLAIMED" = 1 ] || return 0
@@ -507,6 +664,8 @@ lf_release() {
     "$HELIX_CLAIM" release-if-owned-by "$$" "device:$D_NAME" >/dev/null 2>&1
 }
 
+# helix-claim has no way to change a live claim's note, and `take` refuses a claim that is
+# LIVE, this run's own included, so the note is changed by a release and a fresh take.
 lf_quarantine() { # <verdict> <what>
     local text
     text="$1 on $D_NAME ($D_HOST): $2; see $D_OUT"
@@ -519,30 +678,45 @@ lf_quarantine() { # <verdict> <what>
         --pid "$$" >/dev/null 2>&1
 }
 
-lf_stop_service() {
-    case "$D_STOP_VIA" in
-        deploy-stop-app)
-            lf_ssh 'sh -s' <"$HERE/deploy-stop-app-remote.sh" >/dev/null 2>&1 || return 1
-            lf_remote stop true | grep -q '^STOPPED ok' ;;
-        moonraker-service)
-            curl -fsS --max-time 30 -X POST "$D_MR/machine/services/stop?service=helixscreen" >/dev/null 2>&1 || return 1
-            lf_remote stop true | grep -q '^STOPPED ok' ;;
-        *)  lf_remote stop "$D_STOP" | grep -q '^STOPPED ok' ;;
-    esac
+# lf_snapshot_install <dir>: the install manifest and the config backups' sums. Sets
+# D_SNAP_SECS to how long it took. 1 when unreadable.
+lf_snapshot_install() {
+    local out t0=$SECONDS
+    mkdir -p "$1"
+    out=$(lf_remote manifest "$D_INSTALL" "$LAB_BACKUP_FILES") || true
+    D_SNAP_SECS=$((SECONDS - t0))
+    [ -n "$out" ] || return 1
+    sed -n 's/^M //p' <<<"$out" >"$1/manifest.txt"
+    sed -n 's/^B //p' <<<"$out" >"$1/backups.txt"
 }
 
-# The command that starts the service, as a device shell command.
-lf_start_cmd() {
-    case "$D_STOP_VIA" in
-        moonraker-service) printf 'true' ;;
-        *) printf '%s' "$D_START" ;;
-    esac
+# Write back each config backup the staged app changed, or remove one it created.
+lf_restore_backups() {
+    local path sum i=0
+    while read -r path sum; do
+        i=$((i + 1))
+        grep -qxF "$path $sum" "$D_OUT/after/backups.txt" && continue
+        if [ "$sum" = absent ]; then
+            lf_ssh "rm -f $(shquote "$(lf_hp "$path")")" >/dev/null 2>&1
+        else
+            lf_ssh "cat > $(shquote "$(lf_hp "$path")")" <"$D_OUT/before/backups/$i" >/dev/null 2>&1
+        fi
+        echo "restored $path" >>"$D_OUT/after/backups-restore.log"
+    done <"$D_OUT/before/backups.txt"
+}
+
+# The dead-man's bound while the restore runs: long enough for one install manifest.
+lf_restore_deadline() {
+    local d=$((3 * ${D_SNAP_SECS:-0} + 60))
+    [ "$d" -gt "$LAB_RESTORE_DEADLINE" ] || d=$LAB_RESTORE_DEADLINE
+    echo "$d"
 }
 
 # lf_restore [now]: bring the service back and prove the printer is as it was. Sets
-# RESTORE_STATE ok | pending | failed and RESTORE_WHAT.
+# RESTORE_STATE ok | pending | failed and RESTORE_WHAT. INT, TERM and HUP wait until it ends.
 lf_restore() {
-    local now="${1:-}" started=$SECONDS waited=0 out what=() drm="" pid
+    local now="${1:-}" started=$SECONDS waited=0 out what=() drm="" pid="" rc
+    trap 'LF_SIGNAL=130' INT TERM HUP
     RESTORE_STATE=ok; RESTORE_WHAT=""
     if [ "$now" != now ]; then
         while ! lf_idle; do
@@ -551,6 +725,7 @@ lf_restore() {
                 RESTORE_STATE=pending
                 RESTORE_WHAT="printer busy (print_stats.state=${D_STATE:-unreadable}) for ${waited}s; staged app left running"
                 lf_remote kick "$D_STAGE" "$LAB_DEADMAN" >/dev/null
+                lf_restore_traps
                 return 0
             fi
             lf_log "$D_NAME busy (${D_STATE:-unreadable}); restore waits ${LAB_RESTORE_POLL}s"
@@ -558,57 +733,83 @@ lf_restore() {
             sleep "$LAB_RESTORE_POLL"
         done
     fi
-    [ -n "${D_DEADMAN:-}" ] && lf_remote disarm "$D_STAGE" "$D_DEADMAN" >/dev/null
+    # From here the dead-man is due within the restore's own bound, and stays armed until the
+    # service's app is up.
+    lf_remote kick "$D_STAGE" "$(lf_restore_deadline)" >/dev/null
     out=$(lf_remote killstage "$D_STAGE" "${D_LAUNCHER:-}")
     [ "$out" = "KILLED ok" ] || what+=("staged app would not stop")
-    if [ "$D_STOP_VIA" = moonraker-service ]; then
-        curl -fsS --max-time 30 -X POST "$D_MR/machine/services/start?service=helixscreen" >/dev/null 2>&1 ||
-            what+=("Moonraker refused the service start")
+
+    # With no app running, nothing but the staged app can have changed the install, the
+    # backups or the database.
+    if lf_snapshot_install "$D_OUT/after"; then
+        if ! cmp -s "$D_OUT/before/manifest.txt" "$D_OUT/after/manifest.txt"; then
+            diff "$D_OUT/before/manifest.txt" "$D_OUT/after/manifest.txt" >"$D_OUT/after/manifest.diff"
+            what+=("install manifest differs ($(grep -c '^[<>]' "$D_OUT/after/manifest.diff") lines, after/manifest.diff)")
+        fi
+        if ! cmp -s "$D_OUT/before/backups.txt" "$D_OUT/after/backups.txt"; then
+            lf_restore_backups
+            lf_snapshot_install "$D_OUT/after/backups-check" &&
+                cmp -s "$D_OUT/before/backups.txt" "$D_OUT/after/backups-check/backups.txt" ||
+                what+=("config backups differ after the restore")
+        fi
+    else
+        what+=("after-manifest unreadable")
     fi
+    if lf_db_dump "$D_OUT/after/db"; then
+        lf_db_restore "$D_OUT/before/db" "$D_OUT/after/db" "$D_OUT/after/db-restore.log"; rc=$?
+        case "$rc" in
+            0) grep -q '^SKIP' "$D_OUT/after/db-restore.log" 2>/dev/null &&
+                   lf_log "$D_NAME: database keys changed by another client were left as they are" ;;
+            2) what+=("Moonraker database differs after the restore") ;;
+            *) what+=("Moonraker database restore failed") ;;
+        esac
+    else
+        what+=("Moonraker database unreadable after the run")
+    fi
+
+    lf_remote kick "$D_STAGE" "$(lf_restore_deadline)" >/dev/null
     out=$(lf_remote start "$(lf_start_cmd)" "$D_INSTALL" "$LAB_STABLE" "$LAB_START_WAIT")
     case "$out" in
         "START "[0-9]*) pid=${out#START } ;;
         *) what+=("service start: ${out:-no answer}") ;;
     esac
+    # The dead-man stands down only once the service's app is up.
+    [ -n "$pid" ] && [ -n "${D_DEADMAN:-}" ] && lf_remote disarm "$D_STAGE" "$D_DEADMAN" >/dev/null
     if [ -n "${D_DRM_HOLDER:-}" ]; then
         drm=$(lf_remote drmrelease "$D_DRM" "$D_INSTALL" "$LAB_DRM_WAIT" "$D_DRM_HOLDER")
         [ "$drm" = "DRM held-by-app" ] || lf_log "$D_NAME: the restored app did not open $D_DRM; hold released"
         D_DRM_HOLDER=""
     fi
     D_STOPPED=0
-    lf_inventory "$D_OUT/after" || what+=("after-inventory unreadable")
-    if [ -f "$D_OUT/after/manifest.txt" ] && ! cmp -s "$D_OUT/before/manifest.txt" "$D_OUT/after/manifest.txt"; then
-        diff "$D_OUT/before/manifest.txt" "$D_OUT/after/manifest.txt" >"$D_OUT/after/manifest.diff"
-        what+=("install manifest differs ($(grep -c '^[<>]' "$D_OUT/after/manifest.diff") lines, after/manifest.diff)")
-    fi
-    [ "$(cat "$D_OUT/after/version.txt" 2>/dev/null)" = "$D_VERSION" ] || what+=("installed version differs")
-    if [ -n "${pid:-}" ] && [ "$(cat "$D_OUT/after/app.txt" 2>/dev/null)" != "$pid" ]; then
-        what+=("the running app is not the install's")
-    fi
-    if lf_db_dump "$D_OUT/after/db"; then
-        if ! lf_db_restore "$D_OUT/before/db" "$D_OUT/after/db" "$D_OUT/after/db-restore.log"; then
-            what+=("Moonraker database restore failed")
-        elif ! lf_db_dump "$D_OUT/after/db-final" ||
-            ! diff -r "$D_OUT/before/db" "$D_OUT/after/db-final" >/dev/null; then
-            what+=("Moonraker database differs after the restore")
-        fi
-    else
-        what+=("Moonraker database unreadable")
+    if [ -n "$pid" ]; then
+        out=$(lf_remote inventory "$D_INSTALL")
+        [ "$(sed -n 's/^VERSION //p' <<<"$out")" = "$D_VERSION" ] || what+=("installed version differs")
     fi
     if [ -n "${D_SNAP_BEFORE:-}" ]; then
         local after_snap
         after_snap=$(lf_snapshot lab-after "$D_OUT/after/plugin-state")
         if [ -z "$after_snap" ] ||
-            ! "$LAB_SNAPSHOT" --diff "$D_SNAP_BEFORE" "$after_snap" >"$D_OUT/after/plugin-state.diff" 2>&1; then
+            ! "$LAB_SNAPSHOT" --diff-files "paths.txt components_ls.txt checksums.txt" \
+                --diff "$D_SNAP_BEFORE" "$after_snap" >"$D_OUT/after/plugin-state.diff" 2>&1; then
             what+=("plugin-state snapshot differs (after/plugin-state.diff)")
         fi
     fi
-    out=$(lf_remote rmstage "$D_STAGE")
-    [ "$out" = "RMSTAGE ok" ] || what+=("stage dir $D_STAGE remains")
+    if [ -n "$pid" ]; then
+        out=$(lf_remote rmstage "$D_STAGE" "$D_INSTALL")
+        [ "$out" = "RMSTAGE ok" ] || what+=("stage dir $D_STAGE remains (${out:-no answer})")
+    else
+        what+=("stage dir $D_STAGE kept for the dead-man timer")
+    fi
     if [ "${#what[@]}" -gt 0 ]; then
         RESTORE_STATE=failed
         RESTORE_WHAT=$(IFS=';'; echo "${what[*]}" | sed 's/;/; /g')
     fi
+    lf_restore_traps
+}
+
+# The run's own signal traps, after a restore deferred them.
+lf_restore_traps() {
+    trap 'exit 130' INT TERM HUP
 }
 
 # Reports a restore that did not verify; 0 when it did.
@@ -630,22 +831,29 @@ lf_restore_verdict() {
     return 1
 }
 
+# Exit after a deferred signal, once the device's restore and verdict are done.
+lf_honor_signal() {
+    [ -z "$LF_SIGNAL" ] || exit "$LF_SIGNAL"
+}
+
 lf_on_exit() {
     local rc=$?
-    trap - EXIT INT TERM
+    trap '' INT TERM HUP
+    trap - EXIT
     if [ "$D_STOPPED" = 1 ]; then
         lf_log "$D_NAME: interrupted with the service stopped; restoring"
         if lf_idle; then lf_restore now; else
             RESTORE_STATE=pending
             RESTORE_WHAT="interrupted while the printer is busy; staged app left running, dead-man armed"
         fi
+        trap '' INT TERM HUP
         lf_restore_verdict || rc=5
     fi
     lf_release
     return "$rc"
 }
 
-# lf_inventory <dir>: app, version and manifest of the install. 1 when unreadable.
+# lf_inventory <dir>: the running app and its version. 1 when unreadable.
 lf_inventory() {
     local out
     mkdir -p "$1"
@@ -654,18 +862,15 @@ lf_inventory() {
     sed -n 's/^APP \([0-9]*\) .*/\1/p' <<<"$out" >"$1/app.txt"
     sed -n 's/^APP [0-9]* //p' <<<"$out" >"$1/exe.txt"
     sed -n 's/^VERSION //p' <<<"$out" >"$1/version.txt"
-    sed -n 's/^M //p' <<<"$out" >"$1/manifest.txt"
 }
 
 # --- one device ---------------------------------------------------------------------------
 
 lf_device() { # <row index>
-    local out rc reason walk_rc pid free need
+    local out reason walk_rc pid free need i path
     lf_load "$1"
-    farm_ssh_opts "$LAB_SSH_OPTS"
-    lf_mux_opts
     D_OUT="$OUT/$D_NAME"; D_VERSION=""; D_RSS=""; D_DEADMAN=""; D_LAUNCHER=""; D_DRM_HOLDER=""
-    D_SNAP_BEFORE=""; D_KEEP_CLAIM=0; D_STOPPED=0; D_CLAIMED=0
+    D_SNAP_BEFORE=""; D_SNAP_SECS=0; D_KEEP_CLAIM=0; D_STOPPED=0; D_CLAIMED=0
     mkdir -p "$D_OUT"
     lf_log "$D_NAME ($D_HOST)"
 
@@ -682,6 +887,7 @@ lf_device() { # <row index>
         D_MR=$(mkdir -p "$D_OUT/cfg" && lf_remote config "$D_INSTALL" settings.json >"$D_OUT/cfg/settings.json" &&
             lab_config_moonraker "$D_OUT/cfg")
         [ -n "$D_MR" ] || { lf_verdict SKIPPED "no Moonraker named in the row or the device's settings"; return; }
+        D_MR=$(lf_unloop "$D_MR")
     fi
     if ! lf_idle; then
         lf_verdict SKIPPED "printer not idle (print_stats.state=${D_STATE:-unreadable})"; return
@@ -690,8 +896,12 @@ lf_device() { # <row index>
         lf_verdict SKIPPED "claimed by another session: $(tr '\n' ' ' <<<"$out")"; return
     fi
     D_CLAIMED=1
+    # Another run may have quarantined the device between the first look and the claim.
+    if [ -f "$LAB_STATE/quarantine/$D_NAME" ]; then
+        lf_verdict SKIPPED "quarantined: $(cat "$LAB_STATE/quarantine/$D_NAME")"; lf_release; return
+    fi
 
-    # Inventory: what the printer is now, the yardstick of the restore.
+    # Inventory: the app the service runs, and from where.
     if ! lf_inventory "$D_OUT/before" || [ ! -s "$D_OUT/before/app.txt" ]; then
         lf_verdict SKIPPED "no running HelixScreen to inventory"; lf_release; return
     fi
@@ -702,27 +912,33 @@ lf_device() { # <row index>
         lf_verdict SKIPPED "the app runs from $exe, not the row's install_dir $D_INSTALL"; lf_release; return
     fi
     lf_remote config "$D_INSTALL" settings.json >"$D_OUT/before/settings.json"
-    if [ "$D_CAMERA_FORBIDDEN" = true ] &&
-        jq -e '[.. | objects | select(.id? == "camera" and (.enabled // true))] | length > 0' \
-            "$D_OUT/before/settings.json" >/dev/null 2>&1; then
-        lf_verdict SKIPPED "camera on layout"; lf_release; return
-    fi
-    if ! lf_db_dump "$D_OUT/before/db"; then
-        lf_verdict SKIPPED "Moonraker database unreadable"; lf_release; return
+    if [ "$D_CAMERA_FORBIDDEN" = true ]; then
+        # Settings that cannot be read could hide a camera, so they skip the device too.
+        if ! jq -e 'type == "object"' "$D_OUT/before/settings.json" >/dev/null 2>&1; then
+            lf_verdict SKIPPED "camera rule: settings.json unreadable"; lf_release; return
+        fi
+        if jq -e '[.. | objects | select((.id? | type) == "string" and (.id | test("^camera(:|$)"))
+                   and (.enabled // true))] | length > 0' "$D_OUT/before/settings.json" >/dev/null 2>&1; then
+            lf_verdict SKIPPED "camera on layout"; lf_release; return
+        fi
     fi
     D_SNAP_BEFORE=$(lf_snapshot lab-before "$D_OUT/before/plugin-state")
     [ -n "$D_SNAP_BEFORE" ] || { lf_verdict NOT-A-PASS "plugin-state snapshot failed"; lf_release; return; }
 
     if [ "$DRY_RUN" = 1 ]; then
-        printf '%s plan: stage %s at %s:%s, stop (%s: %s), launch, walk %s, restore (%s), verify against %s\n' \
-            "$D_NAME" "$PAYLOAD_DIR/$D_PLATFORM.tar" "$D_HOST" "$D_STAGE" "$D_STOP_VIA" "${D_STOP:-}" \
-            "$LAB_SOCK" "$(lf_start_cmd)" "$D_OUT/before"
+        printf '%s plan: stage %s at %s:%s, stop (%s), launch, walk %s, restore, verify against %s\n' \
+            "$D_NAME" "$PAYLOAD_DIR/$D_PLATFORM.tar" "$D_HOST" "$D_STAGE" "$D_STOP_VIA" \
+            "$LAB_SOCK" "$D_OUT/before"
         lf_verdict PLANNED "dry run: checks passed, nothing stopped"
         lf_release; return
     fi
 
     # Stage beside the install. The service is still running; a failure here only removes
-    # the stage.
+    # the stage. A stage a crashed run left behind goes first.
+    out=$(lf_remote rmstage "$D_STAGE" "$D_INSTALL")
+    if [ "$out" != "RMSTAGE ok" ]; then
+        lf_verdict NOT-A-PASS "stage: ${out:-no answer}"; lf_release; return
+    fi
     need=$(( $(stat -c %s "$PAYLOAD_DIR/$D_PLATFORM.tar") / 1024 * 2 ))
     free=$(lf_remote space "$D_STAGE")
     if [ -z "$free" ] || [ "$free" -lt "$need" ]; then
@@ -731,35 +947,49 @@ lf_device() { # <row index>
     fi
     if ! lf_ssh "mkdir -p $(shquote "$(lf_hp "$D_STAGE")") && cd $(shquote "$(lf_hp "$D_STAGE")") && tar -xf -" \
         <"$PAYLOAD_DIR/$D_PLATFORM.tar" >/dev/null 2>&1; then
-        lf_remote rmstage "$D_STAGE" >/dev/null
+        lf_remote rmstage "$D_STAGE" "$D_INSTALL" >/dev/null
         lf_verdict NOT-A-PASS "payload upload failed"; lf_release; return
     fi
     out=$(lf_remote prepare "$D_STAGE" "$D_INSTALL" "$(lf_config_list HELIX_USER_CONFIG_FILES)" \
         "$(lf_config_list HELIX_USER_CONFIG_DIRS)")
     if [ "$out" != "PREPARE ok" ]; then
-        lf_remote rmstage "$D_STAGE" >/dev/null
+        lf_remote rmstage "$D_STAGE" "$D_INSTALL" >/dev/null
         lf_verdict NOT-A-PASS "stage: ${out:-no answer}"; lf_release; return
     fi
 
     if ! lf_idle; then
-        lf_remote rmstage "$D_STAGE" >/dev/null
+        lf_remote rmstage "$D_STAGE" "$D_INSTALL" >/dev/null
         lf_verdict SKIPPED "printer not idle before the stop (print_stats.state=${D_STATE:-unreadable})"
         lf_release; return
     fi
+    # The yardstick of the restore, taken as late as it can be: the install, the app's config
+    # backups and the database, right before the stop.
+    if ! lf_snapshot_install "$D_OUT/before" || ! lf_db_dump "$D_OUT/before/db"; then
+        lf_remote rmstage "$D_STAGE" "$D_INSTALL" >/dev/null
+        lf_verdict SKIPPED "Moonraker database or install manifest unreadable"; lf_release; return
+    fi
+    mkdir -p "$D_OUT/before/backups"
+    i=0
+    while read -r path _; do
+        i=$((i + 1))
+        lf_remote catfile "$path" >"$D_OUT/before/backups/$i"
+    done <"$D_OUT/before/backups.txt"
     if [ -n "$D_DRM" ]; then
         D_DRM_HOLDER=$(lf_remote drmhold "$D_DRM" "$((LAB_DEADMAN + LAB_RESTORE_WAIT))" | sed -n 's/^DRMHOLD //p')
     fi
     D_STOPPED=1
-    if ! lf_stop_service; then
+    out=$(lf_remote stoparm "$D_STAGE" "$D_INSTALL" "$LAB_DEADMAN" "$LAB_DEADMAN_TICK" \
+        "$(lf_stop_cmd)" "$(lf_start_cmd)")
+    D_DEADMAN=$(sed -n 's/^ARMED \([0-9][0-9]*\)$/\1/p' <<<"$out")
+    if ! grep -q '^STOPPED ok' <<<"$out"; then
         lf_restore now
-        lf_restore_verdict && lf_verdict NOT-A-PASS "the service did not stop"
-        lf_release; return
+        lf_restore_verdict && lf_verdict NOT-A-PASS "the service did not stop ($(tr '\n' ' ' <<<"$out"))"
+        lf_release; lf_honor_signal; return
     fi
 
     out=$(lf_remote launch "$D_STAGE" "$D_DRM")
     D_LAUNCHER=$(sed -n 's/^LAUNCHER //p' <<<"$out")
     pid=$(sed -n 's/^APP \([0-9][0-9]*\)$/\1/p' <<<"$out")
-    D_DEADMAN=$(lf_remote arm "$D_STAGE" "$LAB_DEADMAN" "$LAB_DEADMAN_TICK" "$(lf_start_cmd)" | sed -n 's/^ARMED \([0-9]*\)$/\1/p')
     local waited=0 pong=0
     if [ -n "$pid" ]; then
         while [ "$waited" -lt "$LAB_PING_WAIT" ]; do
@@ -770,7 +1000,7 @@ lf_device() { # <row index>
     if [ "$pong" = 0 ]; then
         lf_restore now
         lf_restore_verdict && lf_verdict NOT-A-PASS "the staged app never answered ping"
-        lf_release; return
+        lf_release; lf_honor_signal; return
     fi
 
     # The walk, from here; its ctl runs on the device through the wrapper.
@@ -798,7 +1028,7 @@ lf_device() { # <row index>
     fi
 
     lf_restore
-    lf_restore_verdict || { lf_release; return; }
+    lf_restore_verdict || { lf_release; lf_honor_signal; return; }
     case "$walk_rc" in
         0) lf_verdict PASS "$reason" ;;
         1) lf_verdict FAIL "$reason" ;;
@@ -806,6 +1036,7 @@ lf_device() { # <row index>
         *) lf_verdict NOT-A-PASS "$reason" ;;
     esac
     lf_release
+    lf_honor_signal
 }
 
 # --- the payloads, checked before any device is contacted ------------------------------------
@@ -813,6 +1044,10 @@ lf_device() { # <row index>
 lf_check_payload() { # <platform>
     local tar="$PAYLOAD_DIR/$1.tar" n
     [ -f "$tar" ] || { echo "lab-farm: no payload $tar (make lab-payload LAB_PLATFORM=$1)" >&2; return 1; }
+    if [ "$(tar -xOf "$tar" bin/.lab-platform 2>/dev/null)" != "$1" ]; then
+        echo "lab-farm: $tar was not packed for $1 (bin/.lab-platform says '$(tar -xOf "$tar" bin/.lab-platform 2>/dev/null)')" >&2
+        return 1
+    fi
     if [ "$(tar -xOf "$tar" bin/.build-features 2>/dev/null | sed -n 's/^remote_control=//p')" != yes ]; then
         echo "lab-farm: $tar is not a dev-feature build (bin/.build-features lacks remote_control=yes)" >&2
         return 1
@@ -825,7 +1060,7 @@ lf_check_payload() { # <platform>
 }
 
 lf_main() {
-    local devices="" i name idx rows=() plats=() p
+    local devices="" i name idx rows=() plats=() p bad
     OUT=""; PAYLOAD_DIR="build/lab"; RSS=0; DRY_RUN=0; COMMIT=""
     while [ $# -gt 0 ]; do
         case "$1" in
@@ -842,6 +1077,8 @@ lf_main() {
     [ -n "$COMMIT" ] || { lf_usage; return 2; }
     command -v jq >/dev/null || { echo "lab-farm: jq is required" >&2; return 2; }
     [ -f "$BUDGETS" ] || { echo "lab-farm: no device file at $BUDGETS" >&2; return 2; }
+    farm_budgets "$BUDGETS" || { echo "lab-farm: cannot merge the device overlay" >&2; return 2; }
+    export BUDGETS="$FARM_BUDGETS"
     COMMIT=$(git -C "$HERE/.." rev-parse --verify -q "$COMMIT^{commit}" 2>/dev/null || printf '%s' "$COMMIT")
     [[ "$COMMIT" =~ ^[0-9a-f]{7,40}$ ]] || { echo "lab-farm: $COMMIT is not a commit" >&2; return 2; }
 
@@ -860,6 +1097,8 @@ lf_main() {
         p=$(lf_lab "$i" platform)
         [ -n "$p" ] && [ -n "$(lf_lab "$i" install_dir)" ] && [ -n "$(lf_lab "$i" stage_dir)" ] ||
             { echo "lab-farm: row $(lf_field "$i" name) needs lab.platform, install_dir and stage_dir" >&2; return 2; }
+        bad=$(lf_stage_bad "$(lf_lab "$i" stage_dir)" "$(lf_lab "$i" install_dir)")
+        [ -z "$bad" ] || { echo "lab-farm: row $(lf_field "$i" name): $bad" >&2; return 2; }
         lab_in_list "$p" "${plats[*]:-}" || plats+=("$p")
     done
     for p in "${plats[@]}"; do lf_check_payload "$p" || return 2; done
@@ -867,10 +1106,10 @@ lf_main() {
     [ -n "$OUT" ] || OUT="./lab-farm-$(date -u +%Y%m%dT%H%M%SZ)"
     mkdir -p "$OUT" || { echo "lab-farm: cannot create $OUT" >&2; return 2; }
     OUT=$(cd "$OUT" && pwd)
-    LAB_MUX_DIR=$(mktemp -d /tmp/labfarm.XXXXXX) && export LAB_MUX_DIR
+    LAB_MUX_DIR=$(mktemp -d "${TMPDIR:-/tmp}/labfarm.XXXXXX") && export LAB_MUX_DIR
     D_NAME=""; D_STOPPED=0; D_CLAIMED=0
-    trap 'lf_on_exit; rc=$?; rm -rf "$LAB_MUX_DIR"; exit "$rc"' EXIT
-    trap 'exit 130' INT TERM
+    trap 'lf_on_exit; rc=$?; rm -rf "$LAB_MUX_DIR"; farm_budgets_cleanup; exit "$rc"' EXIT
+    lf_restore_traps
 
     for i in "${rows[@]}"; do lf_device "$i"; done
 
