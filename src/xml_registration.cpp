@@ -37,7 +37,9 @@
 #include "ui_icon_codepoints.h"
 #include "ui_leader_line.h"
 #include "ui_lock_screen.h"
+#if !defined(HELIX_PLATFORM_ESP32)
 #include "ui_markdown.h"
+#endif
 #include "ui_nav.h"
 #include "ui_notification_badge.h"
 #include "ui_overlay_temp_graph.h"
@@ -365,11 +367,14 @@ void register_xml_components() {
 
     // Register semantic text widgets (AFTER theme init, BEFORE components that use them)
     ui_text_init();
-    ui_text_input_init();                      // <text_input> with bind_text support
-    ui_spinner_init();                         // <spinner> with responsive sizing
-    ui_button_init();                          // <ui_button> with variant styles and auto-contrast
-    ui_split_button_init();                    // <ui_split_button> with primary action + dropdown
-    ui_markdown_init();                        // <ui_markdown> with theme-aware markdown rendering
+    ui_text_input_init();   // <text_input> with bind_text support
+    ui_spinner_init();      // <spinner> with responsive sizing
+    ui_button_init();       // <ui_button> with variant styles and auto-contrast
+    ui_split_button_init(); // <ui_split_button> with primary action + dropdown
+#if !defined(HELIX_PLATFORM_ESP32)
+    // Only the update and telemetry dialogs use it, and the firmware opens neither.
+    ui_markdown_init(); // <ui_markdown> with theme-aware markdown rendering
+#endif
     ui_notification_badge_init();              // <notification_badge> with auto-contrast text
     helix::ui::register_leader_line_widget();  // <leader_line>, a bare lv_line for callouts
     helix::ui::register_swatch_paint_widget(); // <swatch_paint>, the one colour-swatch painter

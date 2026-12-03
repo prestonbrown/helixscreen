@@ -1548,8 +1548,10 @@
 /** Roller
  *
  *  Enable: LV_USE_LABEL
+ *  Off: no screen the firmware opens has one (scripts/check_esp32_xml_bindings.py
+ *  fails a shipped screen that uses a disabled tag).
  */
-#define LV_USE_ROLLER 1
+#define LV_USE_ROLLER 0
 
 /** Scale */
 #define LV_USE_SCALE 0
@@ -1569,8 +1571,9 @@
 
 #endif /*LV_USE_SPAN*/
 
-/** Spinbox */
-#define LV_USE_SPINBOX 1
+/** Spinbox
+ *  Off: no screen the firmware opens has one. */
+#define LV_USE_SPINBOX 0
 
 /** Spinner */
 #define LV_USE_SPINNER 1
