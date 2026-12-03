@@ -899,7 +899,8 @@ extern "C" void app_boot_ui(void) {
     if (lv_xml_register_component_from_file(globals.c_str()) != LV_RESULT_OK) {
         spdlog::error("app_boot: globals.xml register FAILED ({})", globals);
     }
-    theme_manager_init(lv_display_get_default(), true);
+    // The saved mode, read as the desktop app reads it (application_display.cpp).
+    theme_manager_init(lv_display_get_default(), config->get<bool>("/dark_mode", true));
     log_heap_milestone("theme-up");
 
     // Phase 5: custom widgets.
