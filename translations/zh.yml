@@ -5563,6 +5563,7 @@ translations:
   The printer did not reset the filter: '打印机未重置滤网'
   The printer did not say whether it is printing. Try again.: '打印机未报告是否正在打印。请重试。'
   The printer did not start the tower.: "打印机未启动测试塔。"
+  The printer doesn't know this material, so Endless Spool can't pair it.: '打印机不认识此材料，因此无限料盘无法为其配对。'
   The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye.: '打印机在角落挤出并重复，直到读数一致为止。你无需用肉眼判断任何东西。'
   The printer finishes this measurement on its own.: '打印机会自行完成这次测量。'
   The printer halted this print and cannot resume it. Restart from the beginning?: 打印机已停止此打印且无法恢复。从头重新开始？

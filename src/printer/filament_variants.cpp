@@ -393,6 +393,40 @@ const std::string* find_library_type(const std::string& candidate) {
     return nullptr;
 }
 
+/// The words that mark a recycled grade, longest first so "Recycled" and "Re"
+/// are tried before the bare "r".
+constexpr std::string_view kRecycledMarkers[] = {"recycled", "re", "r"};
+
+bool is_recycled_marker(std::string_view word) {
+    return std::any_of(
+        std::begin(kRecycledMarkers), std::end(kRecycledMarkers),
+        [word](std::string_view m) { return helix::text_io::equals_ignore_case(word, m); });
+}
+
+/// The polymer a recycled grade's spelling names, as the material database
+/// spells it, or empty. "rPLA", "RePETG", "Re-PETG" and "Recycled PETG" are
+/// recycled PLA and PETG. The remainder must be a material the database knows,
+/// so a name that merely starts like a marker ("Resin") is no recycled grade.
+std::string recycled_polymer(std::string_view name) {
+    for (std::string_view marker : kRecycledMarkers) {
+        if (name.size() <= marker.size() ||
+            !helix::text_io::equals_ignore_case(name.substr(0, marker.size()), marker)) {
+            continue;
+        }
+        std::string_view rest = name.substr(marker.size());
+        while (!rest.empty() && is_separator(rest.front())) {
+            rest.remove_prefix(1);
+        }
+        if (rest.empty()) {
+            continue;
+        }
+        if (const auto material = find_material(rest)) {
+            return std::string(material->name);
+        }
+    }
+    return {};
+}
+
 } // namespace
 
 std::string extract_base_material(std::string_view name) {
@@ -457,10 +491,11 @@ bool is_filled_grade(std::string_view name) {
 
 std::string display_family(std::string_view type) {
     std::string base = extract_base_material(type);
-    // A recycled grade ("rPLA") is a material of its own to the database, but
-    // a variant of its polymer on the shelf: it files under that family.
-    if (base.size() > 1 && base[0] == 'r' && find_material(std::string_view(base).substr(1))) {
-        return base.substr(1);
+    // A recycled grade ("rPLA", "RePETG") is a material of its own to the
+    // database, but a variant of its polymer on the shelf: it files under that
+    // family.
+    if (std::string polymer = recycled_polymer(base); !polymer.empty()) {
+        return polymer;
     }
     // A type we cannot reduce is its own family — one heading, one entry — so
     // user-overlay and firmware-only types stay reachable instead of vanishing.
@@ -587,7 +622,7 @@ std::string variant_label(std::string_view type, std::string_view family) {
     if (rem.empty()) {
         return "Basic";
     }
-    if (helix::text_io::equals_ignore_case(rem, "r")) {
+    if (is_recycled_marker(rem)) {
         return "Recycled";
     }
     return std::string(rem);

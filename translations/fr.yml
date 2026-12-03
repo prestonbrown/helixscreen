@@ -5575,6 +5575,7 @@ translations:
   The printer did not reset the filter: 'L''imprimante n''a pas réinitialisé le filtre'
   The printer did not say whether it is printing. Try again.: 'L''imprimante n''a pas indiqué si elle imprime. Réessayez.'
   The printer did not start the tower.: "L'imprimante n'a pas lancé la tour."
+  The printer doesn't know this material, so Endless Spool can't pair it.: 'L''imprimante ne connaît pas ce matériau, donc Bobine infinie ne peut pas l''associer.'
   The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye.: 'L''imprimante extrude dans un coin et répète jusqu''à ce que les mesures concordent. Vous ne jugez rien à l''œil.'
   The printer finishes this measurement on its own.: 'L''imprimante termine cette mesure d''elle-même.'
   The printer halted this print and cannot resume it. Restart from the beginning?: L'imprimante a arrêté cette impression et ne peut pas la reprendre. Redémarrer depuis le début ?

@@ -1211,3 +1211,101 @@ TEST_CASE("CFS endless spool: auto-refill on and off are distinguishable",
         CHECK_FALSE(backend.reset_endless_spool().success());
     }
 }
+
+TEST_CASE("CFS a recycled grade the box has no code for goes out as its polymer's code",
+          "[ams][cfs][firmware_writeback][endless_spool]") {
+    helix::test::RegisteredWired<CfsRemapHelper> reg;
+    auto& b = *reg;
+    b.fire_status(make_cfs_notification(
+        make_single_unit_box({"-1", "-1", "-1", "-1"}, {"-1", "-1", "-1", "-1"})));
+
+    // PETG's generic code: what the box's refill matching pairs on.
+    const char* spellings[] = {"RePETG", "repetg", "Recycled PETG"};
+    for (int slot = 0; slot < 3; ++slot) {
+        INFO(spellings[slot]);
+        b.captured.clear();
+        SlotInfo edit = b.get_slot_info(slot);
+        edit.material = spellings[slot];
+        edit.brand = "Filament PM";
+        edit.color_rgb = 0x333536;
+        REQUIRE(b.commit_user_edit(slot, b.get_slot_info(slot), edit).success());
+        REQUIRE_FALSE(b.captured.empty());
+        CHECK(b.captured[0].find("PART=material_type DATA=000003") != std::string::npos);
+    }
+}
+
+TEST_CASE("CFS a filled grade the box has no code for is not written as its polymer",
+          "[ams][cfs][firmware_writeback][endless_spool]") {
+    // A carbon-filled PETG prints unlike PETG, so the box gets no material.
+    helix::test::RegisteredWired<CfsRemapHelper> reg;
+    auto& b = *reg;
+    b.fire_status(make_cfs_notification(
+        make_single_unit_box({"-1", "-1", "-1", "-1"}, {"-1", "-1", "-1", "-1"})));
+
+    SlotInfo edit = b.get_slot_info(0);
+    edit.material = "RePETG-CF";
+    edit.brand = "Filament PM";
+    edit.color_rgb = 0x333536;
+    REQUIRE(b.commit_user_edit(0, b.get_slot_info(0), edit).success());
+    REQUIRE_FALSE(b.captured.empty());
+    for (const auto& gcode : b.captured) {
+        CHECK(gcode.find("PART=material_type") == std::string::npos);
+    }
+}
+
+TEST_CASE("CFS a recycled grade's lane shows its own material over the polymer code",
+          "[ams][cfs][firmware_writeback][endless_spool]") {
+    helix::test::RegisteredWired<CfsRemapHelper> reg;
+    auto& b = *reg;
+    b.fire_status(make_cfs_notification(
+        make_single_unit_box({"-1", "-1", "-1", "-1"}, {"-1", "-1", "-1", "-1"})));
+
+    SlotInfo edit = b.get_slot_info(0);
+    edit.material = "RePETG";
+    edit.brand = "Filament PM";
+    edit.color_rgb = 0x333536;
+    REQUIRE(b.commit_user_edit(0, b.get_slot_info(0), edit).success());
+    const auto record = CfsTestAccess::get_override(b, 0);
+    REQUIRE(record.has_value());
+    helix::test::file_override_as_lane_records(b, 0, *record);
+    // The box restates PETG's code, which names its own product.
+    b.fire_status(make_cfs_notification(
+        make_single_unit_box({"000003", "-1", "-1", "-1"}, {"0333536", "-1", "-1", "-1"})));
+    CHECK(b.get_slot_info(0).material == "RePETG");
+    CHECK(b.get_slot_info(0).brand == "Filament PM");
+}
+
+TEST_CASE("CFS says when the box holds no material for a lane that names one",
+          "[ams][cfs][firmware_writeback][endless_spool]") {
+    helix::test::RegisteredWired<CfsRemapHelper> reg;
+    auto& b = *reg;
+    const json unlabeled =
+        make_single_unit_box({"-1", "-1", "-1", "-1"}, {"0333536", "0333536", "-1", "-1"});
+    b.fire_status(make_cfs_notification(unlabeled));
+
+    auto label = [&](int slot, const char* material) {
+        SlotInfo edit = b.get_slot_info(slot);
+        edit.material = material;
+        edit.brand = "ACME";
+        edit.color_rgb = 0x333536;
+        REQUIRE(b.commit_user_edit(slot, b.get_slot_info(slot), edit).success());
+        const auto record = CfsTestAccess::get_override(b, slot);
+        REQUIRE(record.has_value());
+        helix::test::file_override_as_lane_records(b, slot, *record);
+    };
+    label(0, "Unobtanium");
+    label(1, "RePETG");
+    // The box restates only the colours: no code went out for Unobtanium, and
+    // this frame has not yet caught up with RePETG's.
+    b.fire_status(make_cfs_notification(unlabeled));
+    CHECK(b.firmware_lacks_slot_material(0));
+    // A lane whose material has a code is not one the box lacks for good.
+    CHECK_FALSE(b.firmware_lacks_slot_material(1));
+    // A lane naming nothing lacks nothing.
+    CHECK_FALSE(b.firmware_lacks_slot_material(2));
+
+    // The printer's own screen labels the bay.
+    b.fire_status(make_cfs_notification(
+        make_single_unit_box({"000003", "-1", "-1", "-1"}, {"0333536", "0333536", "-1", "-1"})));
+    CHECK_FALSE(b.firmware_lacks_slot_material(0));
+}

@@ -62,6 +62,32 @@ TEST_CASE("variant_label derives the family when not given", "[catalog][edit-spo
     CHECK(filament::variant_label("rPLA") == "Recycled");
 }
 
+TEST_CASE("every spelling of a recycled grade files under its polymer", "[catalog][edit-spool]") {
+    struct Case {
+        const char* type;
+        const char* family;
+    };
+    const Case cases[] = {{"RePETG", "PETG"},        {"repetg", "PETG"},     {"REPETG", "PETG"},
+                          {"Re-PETG", "PETG"},       {"rPETG", "PETG"},      {"R-PLA", "PLA"},
+                          {"Recycled PETG", "PETG"}, {"recycled-pla", "PLA"}};
+    for (const auto& c : cases) {
+        INFO(c.type);
+        CHECK(filament::display_family(c.type) == c.family);
+        CHECK(filament::variant_label(c.type) == "Recycled");
+    }
+    // A filler reduces first, then the recycled marker.
+    CHECK(filament::display_family("RePETG-CF") == "PETG");
+}
+
+TEST_CASE("a name that only starts like a recycled grade stays its own family",
+          "[catalog][edit-spool]") {
+    // The remainder must be a material the database knows.
+    CHECK(filament::display_family("Resin") == "Resin");
+    CHECK(filament::display_family("Recycled") == "Recycled");
+    CHECK(filament::display_family("Re") == "Re");
+    CHECK(filament::display_family("PETG") == "PETG");
+}
+
 TEST_CASE("compose_family_type mirrors catalog spellings", "[catalog][edit-spool]") {
     CHECK(filament::compose_family_type("PLA", "Basic") == "PLA");
     CHECK(filament::compose_family_type("PLA", "CF") == "PLA-CF");
