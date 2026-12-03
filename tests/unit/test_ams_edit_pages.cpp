@@ -1002,6 +1002,26 @@ TEST_CASE_METHOD(
 }
 
 TEST_CASE_METHOD(PagesFixture,
+                 "an unlinked lane on a store with no colors offers no Translucent checkbox",
+                 "[ams_edit_overlay][pages][translucent]") {
+    backend->set_stores_multi_color_for_testing(false);
+    SlotInfo lane = describe_lane(*backend, 0, "PETG");
+    lane.spoolman_id = 0;
+    REQUIRE(helix::test::apply_edit(*backend, 0, lane).success());
+    open(0, backend->get_slot_info(0));
+    access.call_open_color_page();
+    settle();
+    auto& page = helix::ui::get_color_picker_page();
+    REQUIRE(page.view().attached());
+    CHECK(lv_obj_find_by_name(page.get_root(), "translucent_check") == nullptr);
+
+    NavigationManager::instance().go_back();
+    settle();
+    process_lvgl(400);
+    close_editor_overlay();
+}
+
+TEST_CASE_METHOD(PagesFixture,
                  "the color page's Translucent checkbox is staged, and Save commits it",
                  "[ams_edit_overlay][pages][translucent]") {
     open(0, describe_lane(*backend, 0, "PETG"));
