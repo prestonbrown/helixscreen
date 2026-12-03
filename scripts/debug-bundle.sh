@@ -489,7 +489,7 @@ if reports:
                     in_trace = False
                     continue
                 trace.append(body)
-                for mm in re.findall(r'\[([A-Za-z_][A-Za-z0-9_.-]*)\]', body):
+                for mm in re.findall(r'\[([A-Za-z0-9_.-]+)\]', body):
                     if mm not in modules:
                         modules.append(mm)
         if trace:

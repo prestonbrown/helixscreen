@@ -114,7 +114,7 @@ JSON
       "[  500.000000] helix-screen invoked oom-killer: gfp_mask=0x14201ca, order=2, oom_score_adj=0",
       "[  500.000100] Hardware name: Generic DT based system",
       "[  500.000110] [<c010e8a4>] (unwind_backtrace) from [<c010ab54>] (show_stack+0x10/0x14)",
-      "[  500.000120] [<c010ab54>] (show_stack) from [<c0201234>] (dump_header+0x54/0x1c0)",
+      "[  500.000120] [<c010ab54>] (show_stack) from [<bf012340>] (rtw_wx_get_scan+0x40/0x120 [8821cu])",
       "[  500.000200] Mem-Info:",
       "[  500.000210] Normal: 8*4kB (U) 2*8kB (M) 0*16kB = 48kB",
       "[  500.000300] Out of memory: Kill process 512 (helix-screen) score 700 or sacrifice child",
@@ -126,7 +126,7 @@ JSON
     run "$FAKE_ROOT/scripts/debug-bundle.sh" CODE --pretty
     [ "$status" -eq 0 ]
     contains "unwind_backtrace" "$output"
-    contains "dump_header+0x54/0x1c0" "$output"
+    contains "modules: 8821cu" "$output"
     contains "Zone: Normal" "$output"
     contains "48 kB" "$output"
     contains "0 kB free in >=order-2" "$output"
