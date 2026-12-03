@@ -135,6 +135,16 @@ void AmsDeviceOperationsOverlay::init_subjects() {
     });
 }
 
+namespace {
+/// A hold on an overview tile, whose user_data is its unit's index. A hold that opens the
+/// unit's colors is not also a tap on the tile.
+void unit_tile_long_pressed_cb(lv_event_t* e) {
+    const auto unit = event_user_int(e);
+    if (unit && open_unit_colors(*unit))
+        end_press(e);
+}
+} // namespace
+
 void AmsDeviceOperationsOverlay::register_callbacks() {
     // The Toolhead settings row binds the summary subject, which has to exist before
     // this page's XML does.
@@ -272,13 +282,7 @@ void AmsDeviceOperationsOverlay::register_callbacks() {
                  get_ams_device_operations_overlay().on_unit_color_clicked(
                      kUnitColorRegions[static_cast<size_t>(index)]);
          }},
-        // A hold on a unit's drawing that opens its colors is not also a tap on it.
-        {"on_ams_unit_tile_long_pressed",
-         [](lv_event_t* e) {
-             const auto unit = event_user_int(e);
-             if (unit && open_unit_colors(*unit))
-                 end_press(e);
-         }},
+        {"on_ams_unit_tile_long_pressed", unit_tile_long_pressed_cb},
         {"on_ams_unit_view_long_pressed", ams_detail_view_long_pressed_cb},
         {"on_ams_force_bypass_controls_toggled",
          [](lv_event_t* e) {
@@ -502,24 +506,22 @@ bool unit_colors_editable(const AmsSystemInfo& info, int unit_index) {
 }
 
 bool open_unit_colors(int unit_index) {
-    AmsBackend* backend = AmsState::instance().get_backend();
-    if (!backend)
+    const auto info = AmsState::instance().system_info();
+    if (!info || !unit_colors_editable(*info, unit_index))
         return false;
-    const AmsSystemInfo info = backend->get_system_info();
-    if (!unit_colors_editable(info, unit_index))
-        return false;
-    spdlog::info("[AMS] Opening unit {}'s colors", unit_index);
     return get_ams_device_operations_overlay().show_unit_colors(
-        lv_screen_active(), ams_unit_identity(info.units[static_cast<size_t>(unit_index)]));
+        lv_screen_active(), ams_unit_identity(info->units[static_cast<size_t>(unit_index)]));
 }
 
 bool AmsDeviceOperationsOverlay::show_unit_colors(lv_obj_t* parent_screen,
                                                   const std::string& identity) {
-    open_on_unit_ = identity;
-    if (!show(parent_screen)) {
-        open_on_unit_.clear();
+    spdlog::info("[{}] Opening the colors of {}", get_name(), identity);
+    unit_type_identity_ = identity;
+    open_on_unit_ = true;
+    const bool shown = show(parent_screen);
+    open_on_unit_ = false;
+    if (!shown)
         return false;
-    }
     if (lv_obj_t* rows =
             get_root() ? lv_obj_find_by_name(get_root(), "unit_colors_rows") : nullptr) {
         lv_obj_update_layout(get_root());

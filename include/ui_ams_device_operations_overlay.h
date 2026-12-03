@@ -29,7 +29,6 @@
 #include <lvgl/lvgl.h>
 
 #include <string>
-#include <utility>
 #include <vector>
 
 // Forward declarations
@@ -134,7 +133,8 @@ class AmsDeviceOperationsOverlay : public OverlayBase {
     /// Re-queries the backend on every open. The Unit Type rows open on the unit
     /// show_unit_colors() names, else on the unit being viewed.
     void before_show() override {
-        unit_type_identity_ = std::exchange(open_on_unit_, {});
+        if (!open_on_unit_)
+            unit_type_identity_.clear();
         refresh();
     }
 
@@ -277,8 +277,8 @@ class AmsDeviceOperationsOverlay : public OverlayBase {
     std::vector<std::string> unit_type_units_;
     std::string unit_type_identity_;
     helix::ui::UnitTypeMenu unit_type_menu_;
-    /// The unit the next show opens the rows on; empty for the viewed unit.
-    std::string open_on_unit_;
+    /// True while show_unit_colors() shows the overlay on the unit it set the rows to.
+    bool open_on_unit_ = false;
 
     /// The Colors rows: 1 when the unit's drawing bakes color regions, the preset menu and
     /// its selected option (unit_color_option), and each region's swatch color.
