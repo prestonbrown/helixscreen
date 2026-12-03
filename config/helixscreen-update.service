@@ -18,6 +18,12 @@ Description=Restart HelixScreen after update
 [Service]
 Type=oneshot
 
+# helixscreen.service's first ExecStartPre stops this unit, so the restart this
+# script asks for ends it with SIGTERM while `systemctl restart helixscreen` is
+# still waiting. That is the restart going as planned, not a failure, and a
+# oneshot otherwise reads a SIGTERM as one (Result=signal, unit failed).
+SuccessExitStatus=SIGTERM
+
 # One ExecStart script, so a guard that skips exits 0 and the unit reads as
 # succeeded instead of failed. ExecCondition= would say the same thing, but
 # systemd before 243 (Debian Buster) ignores the key and the guards with it.
@@ -74,5 +80,6 @@ ExecStart=/bin/sh -c '\
     fi; \
   done; \
   @@INSTALL_DIR@@/config/refresh-service-units.sh || exit $$?; \
+  echo "Restarting helixscreen; its start stops this unit"; \
   systemctl restart helixscreen || exit $$?; \
   systemctl restart helixscreen-update.path'
