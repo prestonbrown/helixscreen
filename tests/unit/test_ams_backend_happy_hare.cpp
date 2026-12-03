@@ -7844,3 +7844,28 @@ TEST_CASE("Happy Hare's gate_name names the gate over gate_filament_name",
     helix::ui::UpdateQueue::instance().drain();
     CHECK(spool_name() == std::optional<std::string>("PETG Clear"));
 }
+
+TEST_CASE("a multi-color spool linked on Happy Hare settles on the gate map's echo",
+          "[ams][happy_hare][lane_sources]") {
+    TuningRig rig;
+    rig.connect();
+    const SlotInfo original = rig.reg->get_slot_info(3);
+    SlotInfo edited = original;
+    edited.spoolman_id = 19;
+    edited.material = "PETG";
+    edited.spool_name = "PETG Duo";
+    edited.color_rgb = 0xF1F1F1;
+    edited.multi_color_hexes = "F1F1F1,000000";
+    edited.color_mode = "gradient";
+    REQUIRE(rig.reg->commit_user_edit(3, original, edited).success());
+    helix::ui::UpdateQueue::instance().drain();
+    rig.reg->feed_mmu_status(
+        {{"gate_color_rgb", {{0, 0, 0}, {0, 0, 0}, {0, 0, 0}, {0.945, 0.945, 0.945}}},
+         {"gate_filament_name", {"", "", "", "PETG Duo"}},
+         {"gate_material", {"", "", "", "PETG"}},
+         {"gate_spool_id", {-1, -1, -1, 19}}});
+    for (int i = 0; i < 4; ++i) {
+        helix::ui::UpdateQueue::instance().drain();
+    }
+    CHECK_FALSE(helix::ams::lane_sources(rig.reg->lane_id(3)).pending.has_value());
+}
