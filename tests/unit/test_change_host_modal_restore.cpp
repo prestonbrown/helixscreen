@@ -461,7 +461,11 @@ TEST_CASE_METHOD(ChangeHostRestoreFixture, "Change Host: a typed port is the onl
     lv_obj_t* dialog = Modal::get_top();
     REQUIRE(dialog != nullptr);
     lv_subject_set_string(lv_xml_get_subject(nullptr, "change_host_ip"), "10.9.9.9");
-    lv_subject_set_string(lv_xml_get_subject(nullptr, "change_host_port"), "7125");
+    // The port field opens pre-filled with "7125"; simulate the user typing
+    // "7125" (clearing and re-entering) so the subject actually changes.
+    lv_subject_t* port_subj = lv_xml_get_subject(nullptr, "change_host_port");
+    lv_subject_set_string(port_subj, "");
+    lv_subject_set_string(port_subj, "7125");
     click(dialog, "btn_test_connection");
 
     CHECK(net_.asked == std::vector<std::string>{"10.9.9.9:7125"});
