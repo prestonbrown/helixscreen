@@ -1740,3 +1740,55 @@ TEST_CASE("adaptive layers per frame climbs from 1 under budget, shrinks over it
     CHECK(next_adaptive_layers_per_frame(7, 16, 16, 2.0f, 100) == 7); // on budget
     CHECK(next_adaptive_layers_per_frame(7, 0, 16, 2.0f, 100) == 7);  // no sample yet
 }
+
+TEST_CASE_METHOD(LVGLTestFixture, "an edge-on outer wall renders brighter than an inner wall",
+                 "[layer_renderer][depth_shading]") {
+    // One segment along world (1, 1), which the FRONT view sees edge-on, in a
+    // black filament. Only its feature type differs between the two renders.
+    auto brightest = [&](FeatureType type) {
+        ParsedGCodeFile gcode;
+        Layer layer;
+        layer.z_height = 0.2f;
+        ToolpathSegment seg;
+        seg.start = glm::vec3(10.0f, 10.0f, 0.2f);
+        seg.end = glm::vec3(60.0f, 60.0f, 0.2f);
+        seg.is_extrusion = true;
+        seg.feature_type = type;
+        layer.segments.push_back(seg);
+        layer.bounding_box.expand(seg.start);
+        layer.bounding_box.expand(seg.end);
+        layer.segment_count_extrusion = 1;
+        gcode.layers.push_back(std::move(layer));
+        gcode.total_segments = 1;
+        gcode.global_bounding_box.expand(seg.start);
+        gcode.global_bounding_box.expand(seg.end);
+
+        GCodeLayerRenderer r;
+        r.set_gcode(&gcode);
+        r.set_ghost_mode(false);
+        r.set_antialias_enabled(false);
+        r.set_extrusion_color(lv_color_hex(0x000000));
+        r.set_canvas_size(120, 120);
+        r.auto_fit();
+        REQUIRE(r.get_view_mode() == ViewMode::FRONT);
+        REQUIRE(r.get_depth_shading());
+        GCodeLayerRendererTestAccess::render_solid_batch(r, 0, 0, 120, 120);
+
+        int max_green = -1;
+        for (int y = 0; y < 120; ++y) {
+            for (int x = 0; x < 120; ++x) {
+                const uint32_t px = GCodeLayerRendererTestAccess::cache_pixel(r, x, y);
+                if ((px >> 24) != 0) {
+                    max_green = std::max(max_green, static_cast<int>((px >> 8) & 0xFF));
+                }
+            }
+        }
+        return max_green;
+    };
+
+    const int inner = brightest(FeatureType::InnerWall);
+    const int outer = brightest(FeatureType::OuterWall);
+    REQUIRE(inner >= 0); // the segment drew
+    CHECK(inner <= 51);
+    CHECK(outer >= inner + 80);
+}

@@ -810,3 +810,36 @@ TEST_CASE("thumbnail_parity::LIFT matches the #preview_offset_y design token",
     REQUIRE(found);
     REQUIRE(token == Approx(-100.0f * projection::thumbnail_parity::kLift).margin(0.05f));
 }
+
+// ============================================================================
+// DEPTH SHADING: dark filaments
+// ============================================================================
+
+TEST_CASE("apply_shading keeps a black filament dark at the model's brightest point",
+          "[projection][depth_shading]") {
+    // Brightness 1.0 is the top front of the model, where the lift is largest.
+    const uint8_t top = apply_shading(0, 1.0f);
+    CHECK(top > 0);   // still lifted, so the depth gradient reads
+    CHECK(top <= 51); // but no lighter than 20% grey
+}
+
+TEST_CASE("apply_shading barely moves a light filament", "[projection][depth_shading]") {
+    CHECK(apply_shading(230, 1.0f) - 230 <= 4);
+    CHECK(apply_shading(255, 1.0f, outer_wall_rim(1.0f, 1.0f)) == 255);
+}
+
+TEST_CASE("outer_wall_rim lights a wall seen edge-on, not one facing the camera",
+          "[projection][depth_shading]") {
+    // The FRONT camera looks along world (1, 1): a wall running that way is
+    // edge-on (the part's left or right silhouette); one running along (1, -1)
+    // faces the camera.
+    const float edge_on = outer_wall_rim(1.0f, 1.0f);
+    const float facing = outer_wall_rim(1.0f, -1.0f);
+    CHECK(edge_on >= 0.4f);
+    CHECK(facing < 0.05f);
+    CHECK(outer_wall_rim(-3.0f, -3.0f) == Approx(edge_on));
+    CHECK(outer_wall_rim(0.0f, 0.0f) == 0.0f);
+
+    // On a black filament the edge-on rim is what makes the wall stand out.
+    CHECK(apply_shading(0, 1.0f, edge_on) >= apply_shading(0, 1.0f) + 80);
+}
