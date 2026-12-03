@@ -185,6 +185,17 @@ TEST_CASE_METHOD(TemperatureSensorTestFixture, "TemperatureSensorManager - disco
         REQUIRE(configs[0].enabled == true);
     }
 
+    SECTION("Skips temperature_sensor objects that report a switch or a weight") {
+        std::vector<std::string> sensors = {
+            "temperature_sensor chamber_temp", "temperature_sensor cutValue",
+            "temperature_sensor weightValue", "temperature_sensor filamentValue"};
+        mgr().discover(helix::test::discovery_of(sensors));
+
+        auto configs = mgr().get_sensors();
+        REQUIRE(configs.size() == 1);
+        REQUIRE(configs[0].klipper_name == "temperature_sensor chamber_temp");
+    }
+
     SECTION("Discovers temperature_fan objects") {
         std::vector<std::string> sensors = {"temperature_fan exhaust_fan"};
         mgr().discover(helix::test::discovery_of(sensors));

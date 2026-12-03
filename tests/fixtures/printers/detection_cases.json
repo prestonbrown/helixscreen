@@ -1227,11 +1227,11 @@
     "note": "Both AD5X and AD5M share: flashforge hostname, weight sensor, corexy AD5X should win due to IFS objects and 4-extruder tool count",
     "hardware": {
       "heaters": ["extruder", "extruder1", "extruder2", "extruder3", "heater_bed"],
-      "sensors": ["weightValue", "weight"],
+      "sensors": [],
       "fans": [],
       "leds": [],
       "hostname": "flashforge",
-      "printer_objects": ["zmod_ifs_switch_sensor _ifs_port_sensor_1", "gcode_macro SET_EXTRUDER_SLOT"],
+      "printer_objects": ["zmod_ifs_switch_sensor _ifs_port_sensor_1", "gcode_macro SET_EXTRUDER_SLOT", "temperature_sensor weightValue", "temperature_sensor weight"],
       "steppers": [],
       "kinematics": "corexy"
     },
@@ -1242,11 +1242,11 @@
     "note": "Stock AD5M Pro entry has macro_exclude for SUPPORT_FORGE_X When ForgeX IS present, only the ForgeX entry should match",
     "hardware": {
       "heaters": ["extruder", "heater_bed"],
-      "sensors": ["tvocValue", "weightValue"],
+      "sensors": ["tvocValue"],
       "fans": [],
       "leds": ["led chamber_light"],
       "hostname": "flashforge-ad5m-pro",
-      "printer_objects": ["mod_params", "gcode_macro SUPPORT_FORGE_X"],
+      "printer_objects": ["mod_params", "gcode_macro SUPPORT_FORGE_X", "temperature_sensor weightValue"],
       "steppers": [],
       "kinematics": "corexy"
     },
@@ -1257,7 +1257,8 @@
     "note": "Stock AD5M Pro fingerprint: chamber_light LED + tvoc/weight sensors + FlashForge hostname. The LED heuristic stays a useful corroborating signal (it breaks the Pro-vs-5M tie), and the sensor/hostname heuristics alone carry detection well past the high-confidence bar.",
     "hardware": {
       "heaters": ["extruder", "heater_bed"],
-      "sensors": ["tvocValue", "weightValue", "temperature_sensor chamber_temp"],
+      "sensors": ["tvocValue", "temperature_sensor chamber_temp"],
+      "printer_objects": ["temperature_sensor weightValue"],
       "fans": ["fan", "fan_generic exhaust_fan"],
       "leds": ["led chamber_light"],
       "hostname": "flashforge-ad5m-pro",
@@ -1371,10 +1372,11 @@
     "note": "weightValue is FlashForge-family evidence; the family leads and the models tie, so the recorded winner is a tiebreak.",
     "hardware": {
       "heaters": ["extruder"],
-      "sensors": ["weightValue"],
+      "sensors": [],
       "fans": [],
       "leds": ["led chamber_light"],
-      "hostname": "test"
+      "hostname": "test",
+      "printer_objects": ["temperature_sensor weightValue"]
     },
     "detected": true,
     "family": "FlashForge",
@@ -1944,11 +1946,11 @@
     "note": "Regression test for #375: AD5X was incorrectly detected as AD5M because the hostname on many AD5X devices is \"flashforge\" (not \"ad5x\"), and the AD5M had stronger heuristics winning the scoring. The IFS objects are AD5X-exclusive hardware",
     "hardware": {
       "heaters": ["extruder", "extruder1", "extruder2", "extruder3", "heater_bed"],
-      "sensors": ["weightValue", "weight"],
+      "sensors": [],
       "fans": [],
       "leds": [],
       "hostname": "flashforge",
-      "printer_objects": ["zmod_ifs_switch_sensor _ifs_port_sensor_1", "zmod_ifs_switch_sensor _ifs_port_sensor_2", "zmod_ifs_switch_sensor _ifs_port_sensor_3", "zmod_ifs_switch_sensor _ifs_port_sensor_4", "gcode_macro SET_EXTRUDER_SLOT", "gcode_macro IFS_STATUS", "gcode_macro START_PRINT"],
+      "printer_objects": ["zmod_ifs_switch_sensor _ifs_port_sensor_1", "zmod_ifs_switch_sensor _ifs_port_sensor_2", "zmod_ifs_switch_sensor _ifs_port_sensor_3", "zmod_ifs_switch_sensor _ifs_port_sensor_4", "gcode_macro SET_EXTRUDER_SLOT", "gcode_macro IFS_STATUS", "gcode_macro START_PRINT", "temperature_sensor weightValue", "temperature_sensor weight"],
       "steppers": [],
       "kinematics": "corexy",
       "cpu_arch": "MIPS Ingenic X2600"
@@ -1960,11 +1962,11 @@
     "note": "hostname_exclude should prevent AD5M from matching when hostname has \"ad5x\" Should NOT detect as any AD5M variant (hostname_exclude blocks it)",
     "hardware": {
       "heaters": ["extruder", "heater_bed"],
-      "sensors": ["tvocValue", "tvoc", "weightValue", "weight"],
+      "sensors": ["tvocValue", "tvoc"],
       "fans": [],
       "leds": [],
       "hostname": "ad5x-flashforge",
-      "printer_objects": ["mod_params", "gcode_macro SUPPORT_FORGE_X"],
+      "printer_objects": ["mod_params", "gcode_macro SUPPORT_FORGE_X", "temperature_sensor weightValue", "temperature_sensor weight"],
       "steppers": [],
       "kinematics": "corexy"
     },
@@ -2059,11 +2061,11 @@
     "note": "zmod_color exists on AD5X Z-Mod too; with the grab buttons absent it must never pull the machine toward either Creator 5 entry, and the IFS objects must exclude both outright. \"Creator 5\" is a substring of \"Creator 5 Pro\", so one check covers both entries as winner and as runner-up.",
     "hardware": {
       "heaters": ["extruder", "extruder1", "extruder2", "extruder3", "heater_bed"],
-      "sensors": ["weightValue", "weight"],
+      "sensors": [],
       "fans": [],
       "leds": [],
       "hostname": "flashforge",
-      "printer_objects": ["zmod", "zmod_color", "zmod_ifs", "zmod_ifs_switch_sensor _ifs_port_sensor_1", "zmod_ifs_switch_sensor _ifs_port_sensor_2", "zmod_ifs_switch_sensor _ifs_port_sensor_3", "zmod_ifs_switch_sensor _ifs_port_sensor_4", "gcode_macro SET_EXTRUDER_SLOT", "gcode_macro _IFS_AUTOINSERT"],
+      "printer_objects": ["zmod", "zmod_color", "zmod_ifs", "zmod_ifs_switch_sensor _ifs_port_sensor_1", "zmod_ifs_switch_sensor _ifs_port_sensor_2", "zmod_ifs_switch_sensor _ifs_port_sensor_3", "zmod_ifs_switch_sensor _ifs_port_sensor_4", "gcode_macro SET_EXTRUDER_SLOT", "gcode_macro _IFS_AUTOINSERT", "temperature_sensor weightValue", "temperature_sensor weight"],
       "steppers": [],
       "kinematics": "corexy",
       "cpu_arch": "MIPS Ingenic X2600"
@@ -2077,11 +2079,11 @@
     "note": "The AD5X is an enclosed printer and exposes `led chamber_light` just like the AD5M Pro. If the user has not renamed their Moonraker host and the hostname therefore lacks \"ad5x\", the AD5M Pro's hostname_exclude never fires. AD5M Pro's chamber-LED match (confidence 100) then ties AD5X's combined score at 100 but wins the best_single_confidence tiebreaker over AD5X's 98-confidence IFS object. The fix: AD5M variants now macro_exclude on SET_EXTRUDER_SLOT (IFS control macro), which is exclusive to the AD5X.",
     "hardware": {
       "heaters": ["extruder", "extruder1", "extruder2", "extruder3", "heater_bed"],
-      "sensors": ["tvocValue", "weightValue"],
+      "sensors": ["tvocValue"],
       "fans": [],
       "leds": ["led chamber_light"],
       "hostname": "flashforge",
-      "printer_objects": ["zmod_ifs_switch_sensor _ifs_port_sensor_1", "zmod_ifs_switch_sensor _ifs_port_sensor_2", "zmod_ifs_switch_sensor _ifs_port_sensor_3", "zmod_ifs_switch_sensor _ifs_port_sensor_4", "gcode_macro SET_EXTRUDER_SLOT", "gcode_macro START_PRINT"],
+      "printer_objects": ["zmod_ifs_switch_sensor _ifs_port_sensor_1", "zmod_ifs_switch_sensor _ifs_port_sensor_2", "zmod_ifs_switch_sensor _ifs_port_sensor_3", "zmod_ifs_switch_sensor _ifs_port_sensor_4", "gcode_macro SET_EXTRUDER_SLOT", "gcode_macro START_PRINT", "temperature_sensor weightValue"],
       "steppers": [],
       "kinematics": "corexy",
       "cpu_arch": "MIPS Ingenic X2600"
@@ -2093,11 +2095,11 @@
     "note": "Regression for bundle Q8PJP63J: AD5X running ZMOD firmware does NOT publish the `zmod_ifs_switch_sensor` object or a public `SET_EXTRUDER_SLOT` macro. Instead it has a `[zmod_ifs]` section and private `_IFS_*` macros (_IFS_AUTOINSERT, _IFS_ON/OFF, _IFS_REMOVE_*, _PRINT_IFS_MOTION). Combined with the chamber LED that the AD5X shares with the AD5M Pro, the detector previously misclassified this hardware as \"Adventurer 5M Pro\". The [zmod_ifs] section and private _IFS_* macros are AD5X-exclusive",
     "hardware": {
       "heaters": ["extruder", "extruder1", "extruder2", "extruder3", "heater_bed"],
-      "sensors": ["weightValue"],
+      "sensors": [],
       "fans": [],
       "leds": ["led chamber_led"],
       "hostname": "flashforge",
-      "printer_objects": ["zmod_ifs", "zmod_ifs_motion_sensor ifs_motion_sensor", "filament_motion_sensor ifs_motion_sensor", "filament_switch_sensor head_switch_sensor", "gcode_macro _IFS_AUTOINSERT", "gcode_macro _IFS_ON", "gcode_macro _IFS_OFF", "gcode_macro _IFS_REMOVE_PRUTOK", "gcode_macro _PRINT_IFS_MOTION", "gcode_macro IFS_UNLOCK", "gcode_macro END_CHANGE_FILAMENT", "gcode_macro START_PRINT"],
+      "printer_objects": ["zmod_ifs", "zmod_ifs_motion_sensor ifs_motion_sensor", "filament_motion_sensor ifs_motion_sensor", "filament_switch_sensor head_switch_sensor", "gcode_macro _IFS_AUTOINSERT", "gcode_macro _IFS_ON", "gcode_macro _IFS_OFF", "gcode_macro _IFS_REMOVE_PRUTOK", "gcode_macro _PRINT_IFS_MOTION", "gcode_macro IFS_UNLOCK", "gcode_macro END_CHANGE_FILAMENT", "gcode_macro START_PRINT", "temperature_sensor weightValue"],
       "steppers": [],
       "kinematics": "corexy",
       "cpu_arch": "MIPS Ingenic X2600"
@@ -2129,11 +2131,11 @@
     "note": "SUPPORT_FORGE_X rules out the stock entries; which ForgeX variant (5M vs 5M Pro) needs the chamber light this rig never reported, so the two ForgeX entries tie.",
     "hardware": {
       "heaters": ["extruder", "heater_bed"],
-      "sensors": ["tvocValue", "weightValue"],
+      "sensors": ["tvocValue"],
       "fans": [],
       "leds": [],
       "hostname": "flashforge-ad5m",
-      "printer_objects": ["mod_params", "gcode_macro SUPPORT_FORGE_X"],
+      "printer_objects": ["mod_params", "gcode_macro SUPPORT_FORGE_X", "temperature_sensor weightValue"],
       "steppers": [],
       "kinematics": "corexy"
     },
@@ -2147,11 +2149,11 @@
     "note": "No ForgeX macros: a stock 5M-family entry wins (the siblings tie on the silent chamber light, as in Regular AD5M without LED).",
     "hardware": {
       "heaters": ["extruder", "heater_bed"],
-      "sensors": ["tvocValue", "weightValue"],
+      "sensors": ["tvocValue"],
       "fans": [],
       "leds": [],
       "hostname": "flashforge-ad5m",
-      "printer_objects": [],
+      "printer_objects": ["temperature_sensor weightValue"],
       "steppers": [],
       "kinematics": "corexy"
     },
@@ -2226,10 +2228,11 @@
     "note": "The gate must not cost us the printers we genuinely recognise. AD5M Pro earns its score from the stock TVOC/weight sensors and the hostname.",
     "hardware": {
       "heaters": ["extruder", "heater_bed"],
-      "sensors": ["tvocValue", "weightValue", "temperature_sensor chamber_temp"],
+      "sensors": ["tvocValue", "temperature_sensor chamber_temp"],
       "fans": ["fan", "fan_generic exhaust_fan"],
       "leds": ["led chamber_light"],
       "hostname": "flashforge-ad5m-pro",
+      "printer_objects": ["temperature_sensor weightValue"],
       "kinematics": "corexy"
     },
     "expect": "FlashForge Adventurer 5M Pro",
