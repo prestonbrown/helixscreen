@@ -6,6 +6,7 @@
 #include "gcode_parser.h"
 
 #include <algorithm>
+#include <cmath>
 #include <glm/glm.hpp>
 #include <limits>
 #include <optional>
@@ -224,12 +225,49 @@ constexpr float kFullGradientHeight = 50.0f; ///< Objects shorter than this get 
 
 namespace depth_shading {
 /// How much headroom-proportional light apply_shading() adds on top of the
-/// multiply. Chosen so a black filament gains real form without a light one
-/// changing perceptibly.
-constexpr float kLiftStrength = 0.40f;
+/// multiply. Low enough that a black filament stays dark (its brightest face
+/// reaches about 15% grey) while still showing the depth gradient; the outer
+/// wall rim, not the lift, is what separates a dark part from the backdrop.
+constexpr float kLiftStrength = 0.15f;
 /// Bottom of compute_depth_brightness()'s range: kMinBrightness * kBackFadeMin.
 constexpr float kBrightnessFloor = kMinBrightness * kBackFadeMin;
+/// Outer-wall rim light, the 2D counterpart of the GLES renderer's: its
+/// strength is the share of headroom added where a wall turns edge-on to the
+/// viewer, its power how tightly it hugs that edge (higher = thinner). Wider
+/// than the GLES rim: a whole line takes one shade here, so a tight rim would
+/// light only the few segments exactly edge-on and leave a lattice unlit.
+constexpr float kOuterWallRimStrength = 0.60f;
+constexpr int kOuterWallRimPower = 3;
 } // namespace depth_shading
+
+/**
+ * @brief Rim light for one outer-wall segment in the FRONT view, in [0, kOuterWallRimStrength].
+ *
+ * A wall's surface normal is horizontal and perpendicular to the segment, and
+ * the FRONT camera looks along world (1, 1) from 45 degrees up. Where the
+ * segment runs along that line of sight the wall is edge-on, which is the
+ * part's left or right silhouette, and the rim is at full strength; a wall
+ * facing the camera gets almost none. The sign of the normal is ignored: the
+ * two edge-on sides of a loop are both silhouettes, and a back wall facing
+ * away is as far from edge-on as a front one.
+ *
+ * @param dx,dy  The segment's world XY direction (any length)
+ */
+inline float outer_wall_rim(float dx, float dy) {
+    const float len_sq = dx * dx + dy * dy;
+    if (len_sq <= 1e-12f) {
+        return 0.0f;
+    }
+    // |segment . screen-right| = |normal . view|, horizontally. Screen right
+    // is world (1, -1) * kCosH in the FRONT projection (project()'s rx).
+    const float across = std::abs(dx - dy) * projection::kCosH / std::sqrt(len_sq);
+    float t = 1.0f - projection::kCosE * std::min(across, 1.0f);
+    float rim = 1.0f;
+    for (int i = 0; i < depth_shading::kOuterWallRimPower; ++i) {
+        rim *= t;
+    }
+    return rim * depth_shading::kOuterWallRimStrength;
+}
 
 /**
  * @brief Apply a depth-shading factor to one colour channel.
@@ -255,8 +293,8 @@ constexpr float kBrightnessFloor = kMinBrightness * kBackFadeMin;
  * remaining HEADROOM (255 - c). That term is what makes this adaptive rather
  * than a trade:
  *
- *   - black has all the headroom, so it gains the entire highlight range and
- *     goes from one flat tone to real form
+ *   - black has all the headroom, so it gains a gradient where it had one flat
+ *     tone, kept low (kLiftStrength) so the part still reads as black
  *   - white has almost none, so the term is worth a few levels and its existing
  *     tonal range is preserved intact
  *
@@ -264,8 +302,12 @@ constexpr float kBrightnessFloor = kMinBrightness * kBackFadeMin;
  * would fix black but wreck white, whose 75 distinct luminances collapse to 17
  * as the highlight half compresses into the 15 levels it has left.
  * Proportional-to-headroom has no such trade.
+ *
+ * @param rim  Extra share of headroom to add (outer_wall_rim()), 0 elsewhere.
+ *             Scaled by headroom like the lift, so it outlines a dark part and
+ *             leaves a light one, already distinct, nearly as it was.
  */
-inline uint8_t apply_shading(uint8_t c, float brightness) {
+inline uint8_t apply_shading(uint8_t c, float brightness, float rim = 0.0f) {
     constexpr float floor_b = depth_shading::kBrightnessFloor;
     float norm = (brightness - floor_b) / (1.0f - floor_b);
     if (norm < 0.0f) {
@@ -276,7 +318,7 @@ inline uint8_t apply_shading(uint8_t c, float brightness) {
     }
 
     const float base = static_cast<float>(c);
-    const float lift = (255.0f - base) * norm * depth_shading::kLiftStrength;
+    const float lift = (255.0f - base) * (norm * depth_shading::kLiftStrength + rim);
     float out = base * brightness + lift;
 
     if (out < 0.0f) {

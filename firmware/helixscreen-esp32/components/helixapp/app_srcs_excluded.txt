@@ -485,3 +485,12 @@ src/content/user_icons.cpp  # HELIX_HAS_IMAGE_ICONS=0: no writable user icon fol
 src/ui/components/ui_user_icons.cpp  # HELIX_HAS_IMAGE_ICONS=0: no writable user icon folder
 src/application/web_setup_icons.cpp  # not in the v1 Core+AMS cut
 src/content/stb_alloc_budget.cpp  # the firmware's stb_impl.c keeps the C allocator
+
+# --- unreachable on the K-Touch ---
+src/platform/input/touch_calibration.cpp  # GT911 needs no calibration: supports_touch_calibration() is false on the firmware, so its settings row is hidden and the overlay never opens
+src/ui/calibration/touch_calibration_layout.cpp  # GT911 needs no calibration: supports_touch_calibration() is false on the firmware, so its settings row is hidden and the overlay never opens
+src/ui/calibration/touch_calibration_controller.cpp  # GT911 needs no calibration: supports_touch_calibration() is false on the firmware, so its settings row is hidden and the overlay never opens
+src/ui/calibration/touch_calibration_panel.cpp  # GT911 needs no calibration: supports_touch_calibration() is false on the firmware, so its settings row is hidden and the overlay never opens
+src/ui/calibration/touch_calibration_session.cpp  # GT911 needs no calibration: supports_touch_calibration() is false on the firmware, so its settings row is hidden and the overlay never opens
+src/ui/calibration/ui_touch_calibration_overlay.cpp  # GT911 needs no calibration: supports_touch_calibration() is false on the firmware, so its settings row is hidden and the overlay never opens
+src/ui/components/ui_markdown.cpp  # <ui_markdown> appears only in update_notify_modal and telemetry_info_modal, two screens the firmware never opens (scripts/esp32_xml_exempt_screens.txt)

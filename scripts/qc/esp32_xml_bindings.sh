@@ -7,9 +7,10 @@
 # shellcheck disable=SC2034,SC2154
 
 # A staged src/ or include/ hunk can move a binding only by adding or removing a
-# registration, or a preprocessor line that puts one in or out of a firmware
-# branch. Anything else leaves the gate's answer unchanged.
-QC_ESP32_BINDING_HUNK_RE='lv_xml_register_subject|lv_xml_register_event_cb|register_xml_callbacks|register_subject|publish[[:space:]]*\(|_SUBJECT_|SUBJECT_INIT|^[+-][[:space:]]*#[[:space:]]*(if|el|endif)'
+# registration, a call to a widget's registering function, or a preprocessor line
+# that puts one in or out of a firmware branch. Anything else leaves the gate's
+# answer unchanged.
+QC_ESP32_BINDING_HUNK_RE='lv_xml_register_subject|lv_xml_register_event_cb|lv_xml_register_widget|register_xml_callbacks|register_subject|register_[[:alnum:]_]*widget[[:space:]]*\(|_(init|register)[[:space:]]*\([[:space:]]*\)|publish[[:space:]]*\(|_SUBJECT_|SUBJECT_INIT|^[+-][[:space:]]*#[[:space:]]*(if|el|endif)'
 
 # Paths that change the gate's answer whatever the hunk says.
 QC_ESP32_BINDING_ALWAYS_RE='^ui_xml/.*\.xml$|^firmware/helixscreen-esp32/(components|ui_xml_overrides)/|^lib/helix-xml/src/xml/lv_xml\.c$|^scripts/(check_esp32_xml_bindings|check_orphan_callbacks|check_orphan_subjects|check_esp32_app_srcs)\.py$|^scripts/esp32_xml_exempt_screens\.txt$'
@@ -25,8 +26,9 @@ qc_esp32_bindings_touched() {
 # ====================================================================
 # ESP32 firmware XML bindings
 # ====================================================================
-# Every subject and callback the desktop registers must be registered in a file
-# and branch the firmware compiles, or the device shows a dead row.
+# Every subject, callback and custom widget the desktop registers must be
+# registered in a file and branch the firmware compiles, or the device shows a
+# dead row or drops the element.
 qc_esp32_xml_bindings() {
   if ! qc_esp32_bindings_touched; then
     echo "⏭️  ESP32 XML bindings: no staged registration, #if or XML change"

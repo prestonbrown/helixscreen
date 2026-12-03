@@ -283,6 +283,28 @@ build_3d_geometry_in_budget(const helix::gcode::ParsedGCodeFile& file, const cha
 }
 #endif
 
+namespace helix::gcode_viewer {
+namespace {
+
+/// What a full load builds once its parse is done.
+enum class LoadBuild {
+    Build3D,    ///< the 3D mesh
+    GpuGivenUp, ///< nothing: 3D was wanted, but the GPU gave up this session
+    TwoDOnly,   ///< nothing: the view draws 2D
+};
+
+/// The one answer to "will this load build 3D?", asked when the parse is
+/// planned (for its arc tolerance) and again when the build step runs.
+LoadBuild decide_load_build(bool gpu_given_up, bool using_2d_mode) {
+    if (using_2d_mode) {
+        return LoadBuild::TwoDOnly;
+    }
+    return gpu_given_up ? LoadBuild::GpuGivenUp : LoadBuild::Build3D;
+}
+
+} // namespace
+} // namespace helix::gcode_viewer
+
 /// Whether a load of a @p file_size byte file streams. A screen's opt-out
 /// only counts when this viewer will render 3D and the full parse fits RAM;
 /// see gcode_viewer_should_stream(). @p log_override says at INFO when the
@@ -583,8 +605,14 @@ static void ui_gcode_viewer_load_file_async(lv_obj_t* obj, const char* file_path
 #else
     const bool gpu_given_up = true;
 #endif
+    // Only a parse the 2D preview alone draws takes the coarser arc chords.
+    const float arc_tolerance_mm =
+        helix::gcode_viewer::decide_load_build(gpu_given_up, st->is_using_2d_mode()) ==
+                helix::gcode_viewer::LoadBuild::Build3D
+            ? helix::gcode::kArcChordTolerance3DMm
+            : helix::gcode::kArcChordTolerance2DMm;
     st->start_build([st, obj = helix::ui::WeakWidget(obj), path = std::string(file_path), gen,
-                     default_rgb, measured_rate, gpu_given_up]() {
+                     default_rgb, measured_rate, gpu_given_up, arc_tolerance_mm]() {
         auto result = std::make_unique<AsyncBuildResult>();
 
         try {
@@ -594,7 +622,7 @@ static void ui_gcode_viewer_load_file_async(lv_obj_t* obj, const char* file_path
                 result->success = false;
                 result->error_msg = "Failed to open file: " + path;
             } else {
-                helix::gcode::GCodeParser parser;
+                helix::gcode::GCodeParser parser(arc_tolerance_mm);
                 std::string line;
 
                 // Poll cancellation while parsing, not just after it.
@@ -652,18 +680,24 @@ static void ui_gcode_viewer_load_file_async(lv_obj_t* obj, const char* file_path
                 // build runs on demand from helix::ui::gcode_viewer_set_render_mode().
                 // Segments are deliberately retained even after the build so the 2D
                 // renderer can walk them when the user switches back.
-                if (gpu_given_up && !st->is_using_2d_mode()) {
+                using helix::gcode_viewer::LoadBuild;
+                switch (
+                    helix::gcode_viewer::decide_load_build(gpu_given_up, st->is_using_2d_mode())) {
+                case LoadBuild::GpuGivenUp:
                     spdlog::debug("[GCode Viewer] GPU path given up this session - 2D");
                     result->force_2d = true;
-                } else if (!st->is_using_2d_mode()) {
+                    break;
+                case LoadBuild::Build3D:
                     result->geometry = build_3d_geometry_in_budget(
                         *result->gcode_file, "Initial load", default_rgb, measured_rate,
                         [st]() { return st->is_cancelled(); });
                     if (!result->geometry) {
                         result->force_2d = true;
                     }
-                } else {
+                    break;
+                case LoadBuild::TwoDOnly:
                     spdlog::debug("[GCode Viewer] 2D mode - skipping 3D geometry build");
+                    break;
                 }
 #else
                 (void)default_rgb;
@@ -833,6 +867,12 @@ void helix::gcode_viewer::start_on_demand_3d_build(gcode_viewer_state_t* st, lv_
     const helix::gcode::ParsedGCodeFile* file = st->gcode_file.get();
     const uint32_t default_rgb = default_3d_extrusion_rgb();
     const float measured_rate = planning_render_rate();
+    // The file was parsed for the 2D preview; its coarser arc chords are kept
+    // rather than reading the file again.
+    if (file && file->arc_chord_tolerance_mm != helix::gcode::kArcChordTolerance3DMm) {
+        spdlog::debug("[GCode Viewer] On-demand 3D build from a 2D parse ({} mm arc chords)",
+                      file->arc_chord_tolerance_mm);
+    }
 
     struct OnDemandBuild {
         std::unique_ptr<helix::gcode::RibbonGeometry> geometry;
