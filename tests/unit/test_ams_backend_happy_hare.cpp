@@ -7809,9 +7809,12 @@ TEST_CASE("a gate's filament name follows Happy Hare through a clear and a new s
     rig.reg->feed_mmu_status(frame("", "", -1));
     helix::ui::UpdateQueue::instance().drain();
     const auto firmware = [&rig]() {
-        return *helix::ams::lane_sources(rig.reg->lane_id(3)).firmware;
+        const auto reading = helix::ams::lane_sources(rig.reg->lane_id(3)).firmware;
+        REQUIRE(reading.has_value());
+        return *reading;
     };
     CHECK_FALSE(firmware().spool_name.has_value());
+    CHECK(rig.reg->get_slot_info(3).color_name.empty());
 
     const SlotInfo original = rig.reg->get_slot_info(3);
     SlotInfo edited = original;
@@ -7830,7 +7833,9 @@ TEST_CASE("Happy Hare's gate_name names the gate over gate_filament_name",
     TuningRig rig;
     rig.connect();
     const auto spool_name = [&rig]() {
-        return helix::ams::lane_sources(rig.reg->lane_id(3)).firmware->spool_name;
+        const auto reading = helix::ams::lane_sources(rig.reg->lane_id(3)).firmware;
+        REQUIRE(reading.has_value());
+        return reading->spool_name;
     };
     rig.reg->feed_mmu_status(
         {{"gate_name", {"", "", "", "PETG Clear"}}, {"gate_filament_name", {"", "", "", "PETG"}}});

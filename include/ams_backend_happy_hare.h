@@ -715,9 +715,10 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend {
     /// reading it back would file a user's own choice as something the MMU
     /// remembers.
     std::map<int, helix::ams::Observation> gate_readings_;
-    /// Happy Hare publishes gate_name, which then names each gate's spool;
-    /// otherwise gate_filament_name does, clears included.
-    bool gate_name_published_{false};
+    /// Each gate's last gate_name and gate_filament_name, which together name
+    /// it (apply_gate_binding_locked()).
+    std::vector<std::string> gate_name_raw_;
+    std::vector<std::string> gate_filament_name_raw_;
 
     // Path visualization state
     int filament_pos_{0};     ///< Happy Hare filament_pos value
