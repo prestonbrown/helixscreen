@@ -108,12 +108,15 @@
 # of each staged log kept), LAB_LOG_ROOM_KB (8192 KB free beyond the payload for those logs),
 # SETTLE
 # (30 s, --rss), LAB_PING_WAIT (60 s), LAB_START_WAIT (30 s for the restored app to appear),
+# LAB_LAUNCH_WAIT (30 s for the staged one),
 # LAB_STABLE (20 s it must then stay up), LAB_DRM_WAIT (60 s for it to open the DRM device).
 # Test hooks: LAB_DEVICE_ROOT reads that directory as the device's "/"; LAB_SMOKE,
 # LAB_SNAPSHOT, HELIX_CLAIM and LAB_DEPLOY_STOP_SCRIPT name the walk, the snapshot tool, the
 # claim tool and the systemd stop script. With LAB_DEVICE_ROOT set, LAB_FAKE_CLOCK_FILE names
 # a file holding the epoch second every deadline here and on the device is measured against
 # (lf_now, now), so a test moves time itself instead of racing a timer.
+# LAB_TEST_FAIL_AT=walk|verdict|restore makes the runner fail as an unbound name would: after
+# the walk, after the device's verdict, or inside the restore the EXIT trap runs.
 #
 # Run it from thelio's main checkout: helix-claim's claims live in that repository, where the
 # sessions holding devices look. A frozen copy of one commit (git archive <sha> scripts config
@@ -149,6 +152,7 @@ LAB_LOG_ROOM_KB="${LAB_LOG_ROOM_KB:-8192}"
 LAB_PING_WAIT="${LAB_PING_WAIT:-60}"
 LAB_STABLE="${LAB_STABLE:-20}"
 LAB_START_WAIT="${LAB_START_WAIT:-30}"
+LAB_LAUNCH_WAIT="${LAB_LAUNCH_WAIT:-30}"
 LAB_DRM_WAIT="${LAB_DRM_WAIT:-60}"
 SETTLE="${SETTLE:-30}"
 export LAB_DEVICE_ROOT="${LAB_DEVICE_ROOT:-}"
@@ -637,7 +641,7 @@ stoparm) # <stage> <install> <seconds> <tick> <stop> <start> <svc timeout> <url>
     rm -f "$(hp "$1")/.prestop"
     echo "STOPPED still-running"
     ;;
-launch) # <stage> [drm]: start the staged launcher, report the staged app's pid
+launch) # <stage> <drm or ""> <seconds>: start the staged launcher, report the staged app's pid
     _sa=$(ap "$1")
     _env="HELIX_CACHE_DIR=$_sa/cache HELIX_LOG_DEST=file HELIX_LOG_FILE=$_sa/lab.log HELIX_DISABLE_AUTO_UPDATES=1"
     _env="$_env HELIX_NO_SPLASH=1 HELIX_DIAGNOSTIC_UPLOADS=0 HOME=$_sa/home"
@@ -656,7 +660,7 @@ launch) # <stage> [drm]: start the staged launcher, report the staged app's pid
     fi
     echo "LAUNCHER $!"
     _i=0
-    while [ "$_i" -lt 30 ]; do
+    while [ "$_i" -lt "${3:-30}" ]; do
         _p=$(pids_in "$1" | awk 'NR == 1')
         [ -n "$_p" ] && { echo "APP $_p"; exit 0; }
         sleep 1; _i=$((_i + 1))
@@ -1179,6 +1183,8 @@ D_CLAIMED=0      # this run holds device:<name>
 D_STOPPED=0      # the service is stopped: a restore is owed
 D_KEEP_CLAIM=0   # the restore did not verify: the claim stays
 LF_SIGNAL=""     # a signal that arrived during a restore, acted on once it ends
+LF_SIGNALED=""   # the run is ending because of a signal
+LF_DONE=""       # the run reached its own end
 LF_IN_EXIT=0     # the EXIT trap runs: signals stay ignored to the end
 D_KICKER=""      # the dead-man kicker that runs during the walk
 RESTORE_STATE=ok # the last restore: ok | pending | failed (lf_restore)
@@ -1330,7 +1336,7 @@ lf_start_deadline() {
 
 # The run's own signal traps, after a restore deferred them; ignored to the end in the EXIT trap.
 lf_restore_traps() {
-    if [ "$LF_IN_EXIT" = 1 ]; then trap '' INT TERM HUP; else trap 'exit 130' INT TERM HUP; fi
+    if [ "$LF_IN_EXIT" = 1 ]; then trap '' INT TERM HUP; else trap 'LF_SIGNALED=1; exit 130' INT TERM HUP; fi
 }
 
 # The staged app's log and its launcher's output into the device's results (app.log,
@@ -1493,14 +1499,14 @@ lf_restore() {
     lf_restore_end
 }
 
-# The end of every restore path: the verdict state, and the run's signal handling back.
+# The end of every restore path: the verdict state. Signals stay deferred until
+# lf_honor_signal, after the verdict: a signal before then would start a second restore.
 lf_restore_end() {
     if [ "${#what[@]}" -gt 0 ]; then
         RESTORE_STATE=failed
         RESTORE_WHAT=$(IFS=';'; echo "${what[*]}" | sed 's/;/; /g')
     fi
     LF_DETACH=0
-    lf_restore_traps
 }
 
 # Reports a restore that did not verify; 0 when it did.
@@ -1523,10 +1529,12 @@ lf_restore_verdict() {
     return 1
 }
 
-# Exit after a deferred signal, once the device's restore and verdict are done. A printer
-# that is not as it was still says so in the exit code.
+# The run's signal traps back once the device's restore and verdict are done, and exit for a
+# signal deferred until then. A printer that is not as it was still says so in the exit code.
 lf_honor_signal() {
+    lf_restore_traps
     [ -n "$LF_SIGNAL" ] || return 0
+    LF_SIGNALED=1
     if [ "$ANY_RESTORE" = 1 ]; then exit 5; fi
     exit "$LF_SIGNAL"
 }
@@ -1549,29 +1557,101 @@ lf_kicker_start() {
     D_KICKER=$!
     set +m
 }
+# A TERM that reaches the kicker before its first command runs (a quick walk stops it at
+# once) can be lost, so the stop is checked and repeated, and ends with KILL: a kicker left
+# running would hold the wait, and the run, for up to LAB_WALK_CAP.
 lf_kicker_stop() {
-    [ -n "$D_KICKER" ] || return 0
-    kill -TERM -- "-$D_KICKER" 2>/dev/null || kill "$D_KICKER" 2>/dev/null
-    wait "$D_KICKER" 2>/dev/null
+    local k=$D_KICKER i
+    [ -n "$k" ] || return 0
     D_KICKER=""
+    for i in 1 2 3 4 5 6 7 8 9 10; do
+        kill -TERM -- "-$k" 2>/dev/null || kill -TERM "$k" 2>/dev/null
+        lf_proc_gone "$k" && break
+        sleep 0.1
+    done
+    lf_proc_gone "$k" || { kill -KILL -- "-$k" 2>/dev/null; kill -KILL "$k" 2>/dev/null; }
+    wait "$k" 2>/dev/null
 }
 
-lf_on_exit() {
-    local rc=$?
+# 0 when <pid> has exited, reaped or not: no /proc entry, or a zombie (the state field follows
+# the ") " that ends the command name).
+lf_proc_gone() {
+    local st
+    [ -r "/proc/$1/stat" ] || return 0
+    st=$(sed 's/.*) //' "/proc/$1/stat" 2>/dev/null | cut -d' ' -f1)
+    [ -z "$st" ] || [ "$st" = Z ]
+}
+
+# The EXIT trap, run only in the runner itself (the trap line checks BASHPID: every child the
+# runner forks keeps its traps until its first command or exec, and a signal in that window
+# would run this in the child). <command> is what ran when the run ended. An end that is
+# neither the run's own nor a signal is the runner failing: it says so, with that command
+# and its line, and still restores the device. The restore runs in a subshell: inside a trap
+# handler a bare `return` gives the status from before the trap, so every function the
+# restore calls would read as failing.
+# Test hook: fail here, as an unbound name under set -u would, when LAB_TEST_FAIL_AT names <point>.
+lf_test_fail() { # <point>
+    # shellcheck disable=SC2154  # unbound on purpose
+    [ "${LAB_TEST_FAIL_AT:-}" != "$1" ] || : "$lab_test_unset"
+}
+
+lf_on_exit() { # <exit status> <command>
+    local rc=$1 cmd="${2%%$'\n'*}" failed="" line
     trap '' INT TERM HUP
     trap - EXIT
     LF_IN_EXIT=1
     lf_kicker_stop
+    if [ -z "$LF_DONE$LF_SIGNALED$LF_SIGNAL" ]; then
+        line=$(grep -nF -- "$cmd" "$SELF" 2>/dev/null | cut -d: -f1 | paste -sd, -)
+        failed="the runner failed (exit $rc) at line ${line:-unknown}: $cmd"
+        echo "lab-farm: $failed" >&2
+    fi
+    # The subshell says it got to its end; a restore that died before then is itself a
+    # restore failure, and the device stays quarantined until someone looks.
+    local stopped=$D_STOPPED sentinel="$LAB_MUX_DIR/exit-restore.done"
+    rm -f "$sentinel"
+    ( lf_exit_restore "$rc" "$failed" "$sentinel" ); rc=$?
+    if [ "$stopped" = 1 ] && [ ! -e "$sentinel" ]; then
+        ( D_STOPPED=0
+          lf_quarantine "RESTORE FAILED" "the restore itself failed (exit $rc); the dead-man timer may still be armed"
+          lf_verdict RESTORE-FAILED "the restore itself failed (exit $rc); the dead-man timer may still be armed" )
+        rc=5
+    fi
+    return "$rc"
+}
+
+lf_exit_restore() { # <exit status> <failure, or empty for a signal or the run's own end> <done file>
+    local rc=$1 failed=$2
+    [ -z "$failed" ] || rc=2
     if [ "$D_STOPPED" = 1 ]; then
-        lf_log "$D_NAME: interrupted with the service stopped; restoring"
+        if [ -n "$failed" ]; then
+            lf_log "$D_NAME: the runner failed with the service stopped; restoring"
+        else
+            lf_log "$D_NAME: interrupted with the service stopped; restoring"
+        fi
+        lf_test_fail restore
         if lf_idle; then lf_restore now; else
             RESTORE_STATE=pending
-            RESTORE_WHAT="interrupted while the printer is busy; staged app left running, dead-man armed"
+            RESTORE_WHAT="${failed:-interrupted} while the printer is busy; staged app left running, dead-man armed"
             lf_kick "$LAB_DEADMAN" || RESTORE_WHAT+="; the dead-man did not answer"
         fi
-        lf_restore_verdict || rc=5
+        [ -z "$failed" ] || [ "$RESTORE_STATE" != failed ] || RESTORE_WHAT="$failed; $RESTORE_WHAT"
+        if lf_restore_verdict; then
+            [ -z "$failed" ] || { lf_verdict NOT-A-PASS "$failed; restored"; rc=2; }
+        else
+            rc=5
+        fi
+    elif [ -n "$failed" ]; then
+        # One row whatever the moment: the device's own when it has no verdict yet, else the
+        # run's ("-"), so verdicts.tsv and the results never read as a quiet run.
+        if [ -z "$D_NAME" ] || [ -s "$D_OUT/verdict.tsv" ]; then
+            lf_release
+            D_NAME=- D_OUT="$OUT/runner" D_VERSION="" D_RSS=""
+        fi
+        lf_verdict NOT-A-PASS "$failed"
     fi
     lf_release
+    : >"$3"
     return "$rc"
 }
 
@@ -1769,7 +1849,7 @@ lf_device() { # <row index>
     fi
     D_DB_BEFORE=1
 
-    out=$(lf_remote launch "$D_STAGE" "$D_DRM")
+    out=$(lf_remote launch "$D_STAGE" "$D_DRM" "$LAB_LAUNCH_WAIT")
     D_LAUNCHER=$(sed -n 's/^LAUNCHER //p' <<<"$out")
     pid=$(sed -n 's/^APP \([0-9][0-9]*\)$/\1/p' <<<"$out")
     local waited=0 pong=0
@@ -1803,6 +1883,7 @@ lf_device() { # <row index>
             >"$D_OUT/walk.log" 2>&1
         walk_rc=$?
         lf_kicker_stop
+        lf_test_fail walk
     else
         walk_rc=3
     fi
@@ -1840,6 +1921,7 @@ lf_device() { # <row index>
         3) lf_verdict SKIPPED "$reason" ;;
         *) lf_verdict NOT-A-PASS "$reason" ;;
     esac
+    lf_test_fail verdict
     lf_release
     lf_honor_signal
 }
@@ -1913,7 +1995,7 @@ lf_main() {
     OUT=$(cd "$OUT" && pwd)
     LAB_MUX_DIR=$(mktemp -d "${TMPDIR:-/tmp}/labfarm.XXXXXX") && export LAB_MUX_DIR
     D_NAME=""; D_STOPPED=0; D_CLAIMED=0
-    trap 'lf_on_exit; rc=$?; rm -rf "$LAB_MUX_DIR"; farm_budgets_cleanup; exit "$rc"' EXIT
+    trap 'rc=$?; [ "$BASHPID" = "$$" ] || exit "$rc"; lf_on_exit "$rc" "$BASH_COMMAND"; rc=$?; rm -rf "$LAB_MUX_DIR"; farm_budgets_cleanup; exit "$rc"' EXIT
     lf_restore_traps
 
     for i in "${rows[@]}"; do lf_device "$i"; done
@@ -1937,5 +2019,7 @@ lf_main() {
         exit $?
     fi
     lf_main "$@"
-    exit $?
+    rc=$?
+    LF_DONE=1
+    exit "$rc"
 }
