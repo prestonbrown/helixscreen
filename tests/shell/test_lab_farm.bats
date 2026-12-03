@@ -60,6 +60,7 @@ if [ -n "${FAKE_START_FAIL_ONCE:-}" ] && [ ! -e "$DEV/start-failed-once" ]; then
     : >"$DEV/start-failed-once"; exit 1
 fi
 jq -r '."helix-screen".a' "$DB" >>"$BATS_TEST_TMPDIR/start-db.log"
+cat "$DEV/var/lib/helixscreen/settings.json.backup" >>"$BATS_TEST_TMPDIR/start-backup.log" 2>/dev/null
 FAKE_DRM_FD=${FAKE_SVC_DRM-1} "$FIX/fakeapp" "$DEV$APP_INSTALL/bin/helix-screen" >/dev/null 2>&1 </dev/null &
 i=0; while [ ! -e "$DEV/proc/$!/exe" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
 echo $! >"$DEV/svc.pid"
@@ -67,6 +68,7 @@ SH
     cat >"$DEV/svc/stop" <<'SH'
 #!/bin/sh
 if [ -n "${FAKE_STOP_HANGS:-}" ]; then echo $$ >>"$PIDS"; while :; do sleep 0.1; done; fi
+[ -n "${FAKE_STOP_SLOW:-}" ] && "$REAL_SLEEP" "$FAKE_STOP_SLOW"
 echo "stop hold=$([ -e "$DEV/tmp/helix-lab.drmhold" ] && echo yes || echo no)" >>"$SVC_LOG"
 p=$(cat "$DEV/svc.pid" 2>/dev/null)
 [ -n "$p" ] && kill "$p"
@@ -455,13 +457,11 @@ service_running() { [ -n "$(cat "$DEV/svc.pid" 2>/dev/null)" ] && [ -e "$DEV/pro
     before=$(jq -S . "$DB")
     FAKE_WALK_HOOK='jq ".\"helix-screen\".a = 5 | .\"helix-screen\".c = 3 | .lane_data = {x: 1}
         | .mainsail.general.printername = \"lab\" | .mainsail.general.theme = \"dark\"
-        | .\"helix-screen\".obj.x = 9 | .\"helix-screen\"[\"a.b\"] = 2 | .helixscreen = {theme: \"t\"}" \
+        | .\"helix-screen\".obj.x = 9 | .helixscreen = {theme: \"t\"}" \
         "$DB" >"$DB.n" && mv "$DB.n" "$DB"' farm
     [ "$status" -eq 0 ]
     # The app's own name key goes back; a Mainsail key the app never writes is not touched.
-    # A key with a dot in its name cannot be addressed, so it stays as the run left it.
-    [ "$(jq -S 'del(.mainsail.general.theme) | ."helix-screen"["a.b"] = 1' "$DB")" = "$before" ]
-    grep -qx "DOT helix-screen a.b" "$OUT/rig/after/db-restore.log"
+    [ "$(jq -S 'del(.mainsail.general.theme)' "$DB")" = "$before" ]
     # Inside an object only the sub-key that changed is written back.
     grep -qx "POST helix-screen obj.x" "$OUT/rig/after/db-restore.log"
     refute_grep "obj.y\|obj$" "$OUT/rig/after/db-restore.log"
@@ -741,10 +741,12 @@ wait_for_service() {
 }
 
 @test "the dead-man timer waits while the printer prints, then brings the service back" {
-    LAB_DEADMAN=1 LAB_DEADMAN_DEFER=1 FAKE_WALK_HOOK='echo printing >"$MRSTATE"; kill -9 "$PPID"' farm
-    "$REAL_SLEEP" 3
+    LAB_DEADMAN=3 LAB_DEADMAN_DEFER=1 FAKE_WALK_HOOK='echo printing >"$MRSTATE"; kill -9 "$PPID"' farm
+    "$REAL_SLEEP" 5
     refute service_running
     [ -n "$(ls "$DEV/proc")" ]
+    # The device asks its own Moonraker, not the LAN address the runner uses.
+    grep -q "127.0.0.1:7125/printer/objects/query" "$CURL_LOG"
     echo standby >"$MRSTATE"
     wait_for_service
 }
@@ -761,10 +763,10 @@ wait_for_service() {
     [ -e "$DEV/helix-lab/.armed" ]
 }
 
-@test "a stop command that never returns times out; the service is restored and the run is not a pass" {
+@test "a stop command that never returns times out and is killed; the device is skipped and restored" {
     FAKE_STOP_HANGS=1 LAB_SVC_TIMEOUT=2 farm
-    [ "$status" -eq 2 ]
-    contains "STOPPED timeout" "$output"
+    [ "$status" -eq 3 ]
+    contains "SKIPPED	the service stop timed out" "$output"
     service_running
     [ ! -e "$DEV/helix-lab" ]
 }
@@ -855,7 +857,7 @@ wait_for_service() {
 }
 
 @test "the dead-man timer starts the service when the runner's own start failed" {
-    FAKE_START_FAIL_ONCE=1 LAB_RESTORE_DEADLINE=1 LAB_KICK_MARGIN=0 LAB_SVC_TIMEOUT=1 LAB_START_WAIT=1 farm
+    FAKE_START_FAIL_ONCE=1 LAB_RESTORE_DEADLINE=3 LAB_KICK_MARGIN=0 LAB_SVC_TIMEOUT=4 LAB_START_WAIT=1 farm
     [ "$status" -eq 5 ]
     contains "service start: START none" "$output"
     wait_for_service
@@ -868,4 +870,79 @@ wait_for_service() {
     [ "$status" -eq 0 ]
     [ "$(cat "$BATS_TEST_TMPDIR/staged")" = alive ]
     [ "$(grep -c '^start' "$SVC_LOG")" -eq 1 ]
+}
+
+@test "a Mainsail name key the run added is deleted alone; the rest of general is untouched" {
+    echo '{"helix-screen":{"a":1},"mainsail":{"general":{"theme":"dark"}}}' >"$DB"
+    FAKE_WALK_HOOK='jq ".mainsail.general.printername = \"lab\"" "$DB" >"$DB.n" && mv "$DB.n" "$DB"' farm
+    [ "$status" -eq 0 ]
+    [ "$(jq -c .mainsail.general "$DB")" = '{"theme":"dark"}' ]
+    [ "$(cat "$OUT/rig/after/db-restore.log")" = "DELETE mainsail general.printername" ]
+}
+
+@test "a Mainsail name key the run removed is written back alone" {
+    echo '{"helix-screen":{"a":1},"mainsail":{"general":{"printername":"rig","theme":"dark"}}}' >"$DB"
+    FAKE_WALK_HOOK='jq "del(.mainsail.general.printername) | .mainsail.general.theme = \"light\"" "$DB" >"$DB.n" && mv "$DB.n" "$DB"' farm
+    [ "$status" -eq 0 ]
+    [ "$(jq -c .mainsail.general "$DB")" = '{"theme":"light","printername":"rig"}' ]
+    [ "$(cat "$OUT/rig/after/db-restore.log")" = "POST mainsail general.printername" ]
+}
+
+@test "a changed key with a dot in its name is RESTORE-FAILED" {
+    FAKE_WALK_HOOK='jq ".\"helix-screen\"[\"a.b\"] = 2" "$DB" >"$DB.n" && mv "$DB.n" "$DB"' farm
+    [ "$status" -eq 5 ]
+    contains "keys with a dot in their name changed" "$output"
+    grep -qx "DOT helix-screen a.b" "$OUT/rig/after/db-restore.log"
+}
+
+@test "a stop slower than LAB_SVC_TIMEOUT is killed, so it cannot stop the restored service later" {
+    FAKE_STOP_SLOW=2 LAB_SVC_TIMEOUT=2 farm
+    [ "$status" -eq 3 ]
+    contains "the service stop timed out" "$output"
+    "$REAL_SLEEP" 3
+    service_running
+    [ ! -e "$DEV/helix-lab" ]
+}
+
+@test "a kick finds the dead-man watcher gone and arms a fresh one" {
+    LAB_DEADMAN=3 FAKE_WALK_HOOK='
+        for c in /proc/[0-9]*/cmdline; do
+            line=$(tr "\000" " " <"$c" 2>/dev/null)
+            case "$line" in "sh -s -- stoparm "*"$DEV/"*) kill -9 "$(basename "$(dirname "$c")")" ;; esac
+        done
+        "$REAL_SLEEP" 0.5
+        kill -9 "$PPID"' farm
+    wait_for_service
+}
+
+@test "the dead-man stops waiting out a print after LAB_DEADMAN_DEFER_CAP" {
+    LAB_DEADMAN=3 LAB_DEADMAN_DEFER=1 LAB_DEADMAN_DEFER_CAP=1 \
+        FAKE_WALK_HOOK='echo printing >"$MRSTATE"; kill -9 "$PPID"' farm
+    wait_for_service
+}
+
+@test "config backups are written back before the service starts" {
+    mkdir -p "$DEV/var/lib/helixscreen"
+    echo original >"$DEV/var/lib/helixscreen/settings.json.backup"
+    : >"$BATS_TEST_TMPDIR/start-backup.log"
+    FAKE_STAGE_WRITES_BACKUP=1 farm
+    [ "$status" -eq 0 ]
+    [ "$(cat "$BATS_TEST_TMPDIR/start-backup.log")" = original ]
+}
+
+@test "the printer-side half refuses an unsafe stage dir on its own" {
+    remote="$BATS_TEST_TMPDIR/remote.sh"
+    { printf "R='%s'\nCHROOT=''\nSOCK=x\n" "$DEV"
+      cat "$BATS_TEST_DIRNAME/../../scripts/lib/printer_side.sh"
+      sed -n "/^read -r -d '' LAB_REMOTE <<'REMOTE_EOF'/,/^REMOTE_EOF/p" "$FARM" | sed '1d;$d'; } >"$remote"
+    mkdir -p "$DEV/srv/helix-lab"
+    : >"$DEV/srv/helix-lab/keep"
+    run sh "$remote" rmstage /srv/helix-lab /srv/helix-lab
+    [ "$output" = "RMSTAGE refused: /srv/helix-lab is the install" ]
+    [ -e "$DEV/srv/helix-lab/keep" ]
+    run sh "$remote" rmstage /opt /opt/helix
+    [ "$output" = "RMSTAGE refused: /opt is not named helix-lab" ]
+    run sh "$remote" prepare /opt/helix/helix-lab /opt/helix "" "" 0
+    [ "$output" = "PREPARE stage /opt/helix/helix-lab is inside the install" ]
+    [ -x "$DEV/opt/helix/bin/helix-screen" ]
 }

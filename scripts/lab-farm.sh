@@ -50,7 +50,9 @@
 # the runner extends or disarms it in time, it kills every process of the stage and, when no
 # app runs from the stage or the install, starts the service. It never swaps the UI during a
 # print: when Moonraker reads printing or paused it re-arms for LAB_DEADMAN_DEFER seconds
-# instead (it fires as before only when neither curl nor wget can ask). The runner extends it
+# instead, up to LAB_DEADMAN_DEFER_CAP in all (it fires as before when neither curl nor wget
+# can ask). It asks Moonraker at 127.0.0.1 unless the row's Moonraker is another host (a
+# display with no printer of its own). It also waits while a service command still runs. The runner extends it
 # while the walk runs (up to LAB_WALK_CAP seconds) and at every step of the restore, checks
 # each extension, and disarms it only once the service's app is up. Every service command on
 # the device runs detached and bounded by LAB_SVC_TIMEOUT.
@@ -84,7 +86,7 @@
 # Environment: BUDGETS, LAB_SSH_OPTS (extra ssh options), each row's password_env, LAB_RESULTS
 # (a JSONL file to append one record per device to), LAB_STATE (quarantine dir parent),
 # LAB_RESTORE_WAIT (21600 s), LAB_RESTORE_POLL (60 s), LAB_DEADMAN (1800 s), LAB_DEADMAN_DEFER
-# (300 s), LAB_WALK_CAP (7200 s), LAB_RESTORE_DEADLINE (120 s, the dead-man's bound during a
+# (300 s), LAB_DEADMAN_DEFER_CAP (86400 s of waiting out prints in all), LAB_WALK_CAP (7200 s), LAB_RESTORE_DEADLINE (120 s, the dead-man's bound during a
 # restore), LAB_KICK_MARGIN (60 s), LAB_SVC_TIMEOUT (60 s), LAB_KILL_WAIT (10 s), SETTLE
 # (30 s, --rss), LAB_PING_WAIT (60 s), LAB_START_WAIT (30 s for the restored app to appear),
 # LAB_STABLE (20 s it must then stay up), LAB_DRM_WAIT (60 s for it to open the DRM device).
@@ -112,6 +114,7 @@ LAB_RESTORE_DEADLINE="${LAB_RESTORE_DEADLINE:-120}"
 LAB_KICK_MARGIN="${LAB_KICK_MARGIN:-60}"
 LAB_DEADMAN="${LAB_DEADMAN:-1800}"
 LAB_DEADMAN_DEFER="${LAB_DEADMAN_DEFER:-300}"
+LAB_DEADMAN_DEFER_CAP="${LAB_DEADMAN_DEFER_CAP:-86400}"
 LAB_DEADMAN_TICK="${LAB_DEADMAN_TICK:-5}"
 LAB_WALK_CAP="${LAB_WALK_CAP:-7200}"
 LAB_SVC_TIMEOUT="${LAB_SVC_TIMEOUT:-60}"
@@ -268,18 +271,42 @@ detached() { # <command>
     fi
 }
 
-# A service command, detached and bounded: "finished" once it returns, "timeout" when it has not
-# within <seconds> (it is left running).
+# The service command running now, if any: the base path of its .pid and .done files. Start
+# and disarm refuse while it runs, and the dead-man waits for it.
+JOB="$R/tmp/helix-lab.svcjob"
+pg_alive() { kill -0 -"$1" 2>/dev/null || kill -0 "$1" 2>/dev/null; }
+pg_kill() { kill -"$2" -"$1" 2>/dev/null || kill -"$2" "$1" 2>/dev/null; }
+job_alive() {
+    _j=$(cat "$JOB" 2>/dev/null)
+    [ -n "$_j" ] && [ ! -e "$_j.done" ] && [ -s "$_j.pid" ] && pg_alive "$(cat "$_j.pid")"
+}
+
+# A service command, detached in a session and process group of its own and bounded:
+# "finished" once it returns; "timeout" when it has not within <seconds>, and then the whole
+# group is killed, so a stop or start that finishes late cannot undo what came after. Done is
+# a file the job writes when it returns: a zombie keeps kill -0 true under some shells.
 svc_run() { # <command> <seconds>
+    _f="$R/tmp/helix-lab.svc.$$"
+    rm -f "$_f.done" "$_f.pid"
+    echo "$_f" > "$JOB"
+    _ss=""; command -v setsid >/dev/null 2>&1 && _ss=setsid
     # A subshell redirected as a whole: a function redirected in place keeps a saved copy of
     # the caller's $(...) pipe open, and the caller would wait on the job forever.
-    ( detached "$1" ) >/dev/null 2>&1 </dev/null &
-    _sp=$!
+    # shellcheck disable=SC2016  # the inner shell expands them
+    ( $_ss sh -c 'echo $$ >"$1.pid"; sh -c "$2"' svc "$_f" "$1"; : > "$_f.done" ) >/dev/null 2>&1 </dev/null &
     _i=0
-    while kill -0 "$_sp" 2>/dev/null; do
-        [ "$_i" -ge "$2" ] && { echo timeout; return 0; }
+    while [ ! -e "$_f.done" ]; do
+        if [ "$_i" -ge "$2" ]; then
+            _pg=$(cat "$_f.pid" 2>/dev/null)
+            if [ -n "$_pg" ]; then
+                pg_kill "$_pg" TERM; sleep 1
+                pg_alive "$_pg" && pg_kill "$_pg" KILL
+            fi
+            echo timeout; return 0
+        fi
         sleep 1; _i=$((_i + 1))
     done
+    rm -f "$_f.done" "$_f.pid" "$JOB"
     echo finished
 }
 
@@ -304,6 +331,37 @@ kill_wait() { # <seconds> <pids>
         sleep 1; _i=$((_i + 1))
     done
     kill -9 "$@" 2>/dev/null
+}
+
+# Start the dead-man watcher; prints its pid. Past the deadline in <stage>/.armed it kills
+# every process of the stage and starts the service, unless an app already runs from the
+# stage or the install. While Moonraker reads printing or paused it waits another <defer>
+# seconds, for at most <defer cap> seconds in all; while a service command still runs it waits
+# for that.
+deadman() { # <stage> <install> <tick> <start> <svc timeout> <moonraker url> <defer> <defer cap>
+    _a="$(hp "$1")/.armed"
+    ( _deferred=0
+      while [ -e "$_a" ]; do
+          _dl=$(cat "$_a" 2>/dev/null)
+          if [ -n "$_dl" ] && [ "$(date +%s)" -ge "$_dl" ]; then
+              if [ "$_deferred" -lt "$8" ]; then
+                  case "$(mr_state "$6")" in
+                      printing|paused)
+                          echo $(( $(date +%s) + $7 )) > "$_a"; _deferred=$((_deferred + $7)); continue ;;
+                  esac
+              fi
+              if job_alive; then sleep "$3"; continue; fi
+              rm -f "$_a"
+              # shellcheck disable=SC2046  # one word per pid
+              kill_wait 10 $(stage_pids "$1" | sort -u)
+              [ -n "$(pids_in "$1")$(pids_in "$2")" ] || svc_run "$4" "$5" >/dev/null
+              rm -f "$R/tmp/helix-lab.drmhold"
+              exit 0
+          fi
+          sleep "$3"
+      done
+    ) >/dev/null 2>&1 </dev/null &
+    echo "$!"
 }
 
 case "$verb" in
@@ -389,31 +447,13 @@ drmrelease) # <device> <install> <wait> <holder pid>: release once the restored 
     cmdline_has /proc "$4" drmhold && kill "$4" 2>/dev/null
     if [ -n "$_held" ]; then echo "DRM held-by-app"; else echo "DRM not-held"; fi
     ;;
-stoparm) # <stage> <install> <seconds> <tick> <stop> <start> <svc timeout> <moonraker url> <defer>
+stoparm) # <stage> <install> <seconds> <tick> <stop> <start> <svc timeout> <url> <defer> <cap>
     # The dead-man timer first, then the stop: no moment exists with the service stopped and
-    # nothing to start it again. Past the deadline in <stage>/.armed it kills every process of
-    # the stage and starts the service, unless an app already runs from the stage or the
-    # install; while Moonraker reads printing or paused it waits another <defer> seconds.
+    # nothing to start it again.
     _a="$(hp "$1")/.armed"
     [ -e "$_a" ] && { echo "ARMED exists"; exit 0; }
     echo $(( $(date +%s) + $3 )) > "$_a" || { echo "ARMED failed"; exit 0; }
-    ( while [ -e "$_a" ]; do
-          _dl=$(cat "$_a" 2>/dev/null)
-          if [ -n "$_dl" ] && [ "$(date +%s)" -ge "$_dl" ]; then
-              case "$(mr_state "$8")" in
-                  printing|paused) echo $(( $(date +%s) + $9 )) > "$_a"; continue ;;
-              esac
-              rm -f "$_a"
-              # shellcheck disable=SC2046  # one word per pid
-              kill_wait 10 $(stage_pids "$1" | sort -u)
-              [ -n "$(pids_in "$1")$(pids_in "$2")" ] || svc_run "$6" "$7" >/dev/null
-              rm -f "$R/tmp/helix-lab.drmhold"
-              exit 0
-          fi
-          sleep "$4"
-      done
-    ) >/dev/null 2>&1 </dev/null &
-    echo "ARMED $!"
+    echo "ARMED $(deadman "$1" "$2" "$4" "$6" "$7" "$8" "$9" "${10}")"
     [ "$(svc_run "$5" "$7")" = finished ] || { echo "STOPPED timeout"; exit 0; }
     _i=0
     while [ "$_i" -lt 15 ]; do
@@ -445,11 +485,20 @@ launch) # <stage> [drm]: start the staged launcher, report the staged app's pid
     done
     echo "APP none"
     ;;
-kick) # <stage> <seconds>: move the dead-man's deadline; KICKED only when it is still armed
+kick) # <stage> <seconds> <watcher pid> <install> <tick> <start> <svc timeout> <url> <defer> <cap>
+    # Move the deadline; KICKED <watcher pid> only while it is armed. A watcher that is gone,
+    # or a pid that is no longer the stage's watcher, is replaced by a fresh one.
     _a="$(hp "$1")/.armed"
-    if [ -e "$_a" ] && echo $(( $(date +%s) + $2 )) > "$_a"; then echo KICKED; else echo "KICK missing"; fi
+    [ -e "$_a" ] || { echo "KICK missing"; exit 0; }
+    echo $(( $(date +%s) + $2 )) > "$_a" || { echo "KICK failed"; exit 0; }
+    if [ -n "$3" ] && kill -0 "$3" 2>/dev/null && cmdline_has /proc "$3" "$1"; then
+        echo "KICKED $3"
+    else
+        echo "KICKED $(deadman "$1" "$4" "$5" "$6" "$7" "$8" "$9" "${10}")"
+    fi
     ;;
 disarm) # <stage> <dead-man pid>
+    job_alive && { echo "DISARM busy"; exit 0; }
     rm -f "$(hp "$1")/.armed"
     cmdline_has /proc "$2" "$1" && kill "$2" 2>/dev/null
     echo "DISARMED"
@@ -462,6 +511,7 @@ killstage) # <stage> <launcher pid> <seconds>
     ;;
 start) # <command> <install> <stable seconds> <wait seconds> <svc timeout>
     # Start the service; an app must run from the install, and still run after <stable>.
+    job_alive && { echo "START busy: a service command is still running"; exit 0; }
     if [ -z "$(pids_in "$2")" ]; then
         [ "$(svc_run "$1" "$5")" = finished ] || { echo "START timeout"; exit 0; }
     fi
@@ -557,8 +607,41 @@ lf_remote() {
 }
 
 # Move the dead-man's deadline <seconds> out; 1 when it did not answer that it is armed.
+# The Moonraker the dead-man asks about prints: the device's own at 127.0.0.1, unless the
+# row's Moonraker is on another host than the ssh one.
+lf_watch_url() {
+    local mr_host=${D_MR#*://} ssh_host=${D_HOST#*@} port
+    mr_host=${mr_host%%/*}
+    port=${mr_host##*:}
+    case "$mr_host" in \[*) mr_host="${mr_host%%]*}]" ;; *) mr_host=${mr_host%%:*} ;; esac
+    case "$port" in ''|*[!0-9]*) port=7125 ;; esac
+    case "$mr_host" in
+        "$ssh_host"|127.0.0.1|localhost|"[::1]") printf 'http://127.0.0.1:%s' "$port" ;;
+        *) printf '%s' "$D_MR" ;;
+    esac
+}
+
+# The dead-man's own arguments, for the call that arms it and every kick that may re-arm it.
+lf_deadman_args() {
+    DM_ARGS=("$D_INSTALL" "$LAB_DEADMAN_TICK" "$(lf_start_cmd)" "$LAB_SVC_TIMEOUT" "$(lf_watch_url)"
+        "$LAB_DEADMAN_DEFER" "$LAB_DEADMAN_DEFER_CAP")
+}
+
+# Move the dead-man's deadline <seconds> out, up to three tries; a watcher that died is
+# replaced, and D_DEADMAN follows it. 1 when the device never answered KICKED, or answered that
+# the timer is no longer armed.
 lf_kick() {
-    [ "$(lf_remote kick "$D_STAGE" "$1")" = KICKED ]
+    local out try
+    lf_deadman_args
+    for try in 1 2 3; do
+        out=$(lf_remote kick "$D_STAGE" "$1" "${D_DEADMAN:-}" "${DM_ARGS[@]}")
+        case "$out" in
+            "KICKED "[0-9]*) D_DEADMAN=${out#KICKED }; return 0 ;;
+            "KICK missing") return 1 ;;
+        esac
+        [ "$try" = 3 ] || sleep "$try"
+    done
+    return 1
 }
 
 # A path the device's host shell names, and the one the app is given.
@@ -646,9 +729,9 @@ lf_start_cmd() {
 
 # --- the Moonraker database ---------------------------------------------------------------
 
-# lf_db_item <item> <out file>: the item as one JSON object: the namespace, or the one key
-# nested at its path ({"general": {"printername": ...}}); {} when Moonraker answers 404. 1 for
-# any other answer: unreadable is never "absent".
+# lf_db_item <item> <out file>: a namespace as one JSON object, {} when Moonraker answers 404;
+# a namespace:key item as {"value": V}, {} when the key is absent. 1 for any other answer:
+# unreadable is never "absent".
 lf_db_item() {
     local ns=${1%%:*} key="" code tmp
     [ "$ns" = "$1" ] || key=${1#*:}
@@ -656,8 +739,7 @@ lf_db_item() {
     code=$(lf_run curl -sS --max-time 10 -o "$tmp" -w '%{http_code}' --get --data-urlencode "namespace=$ns" \
         ${key:+--data-urlencode "key=$key"} "$D_MR/server/database/item" 2>/dev/null) || code=""
     case "$code" in
-        200) if [ -n "$key" ]; then jq -S --arg k "$key" '{} | setpath($k | split("."); input.result.value)' \
-                 <(echo null) "$tmp"
+        200) if [ -n "$key" ]; then jq -S '{value: .result.value}' "$tmp"
              else jq -S '.result.value // {}' "$tmp"; fi >"$2" 2>/dev/null || code="" ;;
         404) echo '{}' >"$2" ;;
     esac
@@ -665,19 +747,23 @@ lf_db_item() {
     [ "$code" = 200 ] || [ "$code" = 404 ]
 }
 
-# Every item into <dir>/<namespace>.json. 1 when any item is unreadable.
-lf_db_dump() { # <dir>
+# Every item into <dir>/<namespace>.json. 1 when any item is unreadable, 3 when a kick
+# (with "kick", during a restore: one before each item) failed.
+lf_db_dump() { # <dir> [kick]
     local item
     mkdir -p "$1"
-    for item in $LAB_DB_ITEMS; do lf_db_item "$item" "$1/${item%%:*}.json" || return 1; done
+    for item in $LAB_DB_ITEMS; do
+        if [ "${2:-}" = kick ]; then lf_kick "$(lf_restore_deadline)" || return 3; fi
+        lf_db_item "$item" "$1/${item%%:*}.json" || return 1
+    done
 }
 
 # The changes between two dumps of one namespace, one per line: ACTION<TAB>dotted.key.
 # Keys are compared one level down inside an object both sides hold, so a change to one
 # sub-key never rewrites its siblings. A key whose name holds "." cannot be addressed through
-# Moonraker's dotted keys, so it is reported as DOT and left alone. Given the current dump, a
-# key that moved since <left> (another client wrote it) is SKIP; else POST (put back) or
-# DELETE (the run added it).
+# Moonraker's dotted keys: DOT, a restore failure. Given the current dump, a key that moved
+# since <left> (another client wrote it) is SKIP; else POST (put back) or DELETE (the run
+# added it).
 LF_DB_ACTIONS='
   def has_path($p): if ($p | length) == 1 then has($p[0])
                     else ((.[$p[0]] | type) == "object") and (.[$p[0]] | has($p[1])) end;
@@ -693,15 +779,26 @@ LF_DB_ACTIONS='
     elif ($b | has_path($p)) then "POST\t\($p | join("."))"
     else "DELETE\t\($p | join("."))" end'
 
+# A namespace:key item acts on exactly that key: one line, or none when it did not change.
+LF_DB_KEY_ACTION='
+  ($b[0]) as $b | ($l[0]) as $l | ($c[0]) as $c
+  | if $b == $l then empty
+    elif $c != $l then "SKIP\t\($k)"
+    elif ($b | has("value")) then "POST\t\($k)"
+    else "DELETE\t\($k)" end'
+
 # Put back what the staged app changed: <before> is the dump after the stop, <left> the one
-# after the staged app died. Each write is preceded by a dead-man kick. Then each namespace
+# after the staged app died. A dead-man kick precedes each item and each write. Then each item
 # written to is read once and every key put back must match <before>.
-# 0 done, 1 Moonraker refused a read or write, 2 a key differs after, 3 a kick failed.
+# 0 done, 1 Moonraker refused a read or write, 2 a key differs after, 3 a kick failed,
+# 4 a changed key has a dot in its name and could not be put back.
 lf_db_restore() { # <before dir> <left dir> <log>
-    local item ns b l c act k written=""
+    local item ns key b l c act k written="" dots=0
     for item in $LAB_DB_ITEMS; do
-        ns=${item%%:*}; b="$1/$ns.json"; l="$2/$ns.json"; c="$2/$ns.current.json"
+        ns=${item%%:*}; key=""; [ "$ns" = "$item" ] || key=${item#*:}
+        b="$1/$ns.json"; l="$2/$ns.json"; c="$2/$ns.current.json"
         cmp -s "$b" "$l" && continue
+        lf_kick "$(lf_restore_deadline)" || return 3
         lf_db_item "$item" "$c" || return 1
         while IFS=$'\t' read -r act k; do
             [ -n "$k" ] || continue
@@ -709,22 +806,34 @@ lf_db_restore() { # <before dir> <left dir> <log>
             case "$act" in
                 POST)
                     lf_kick "$(lf_restore_deadline)" || return 3
-                    jq -c --arg ns "$ns" --arg k "$k" '{namespace: $ns, key: $k, value: getpath($k | split("."))}' "$b" |
-                        lf_run curl -fsS --max-time 10 -X POST -H 'Content-Type: application/json' --data @- \
-                            "$D_MR/server/database/item" >/dev/null 2>&1 || return 1 ;;
+                    if [ -n "$key" ]; then
+                        jq -c --arg ns "$ns" --arg k "$k" '{namespace: $ns, key: $k, value: .value}' "$b"
+                    else
+                        jq -c --arg ns "$ns" --arg k "$k" '{namespace: $ns, key: $k, value: getpath($k | split("."))}' "$b"
+                    fi | lf_run curl -fsS --max-time 10 -X POST -H 'Content-Type: application/json' --data @- \
+                        "$D_MR/server/database/item" >/dev/null 2>&1 || return 1 ;;
                 DELETE)
                     lf_kick "$(lf_restore_deadline)" || return 3
                     lf_run curl -fsS --max-time 10 -X DELETE --get --data-urlencode "namespace=$ns" \
                         --data-urlencode "key=$k" "$D_MR/server/database/item" >/dev/null 2>&1 || return 1 ;;
+                DOT) dots=1 ;;
             esac
             case "$act" in POST|DELETE) written+="$item"$'\n' ;; esac
-        done < <(jq -rn --slurpfile b "$b" --slurpfile l "$l" --slurpfile c "$c" "$LF_DB_ACTIONS")
+        done < <(if [ -n "$key" ]; then
+                     jq -rn --slurpfile b "$b" --slurpfile l "$l" --slurpfile c "$c" --arg k "$key" "$LF_DB_KEY_ACTION"
+                 else
+                     jq -rn --slurpfile b "$b" --slurpfile l "$l" --slurpfile c "$c" "$LF_DB_ACTIONS"
+                 fi)
     done
-    # The final read: one per namespace written to.
+    # The final read: one per item written to.
     while IFS= read -r item; do
         [ -n "$item" ] || continue
-        ns=${item%%:*}
+        ns=${item%%:*}; key=""; [ "$ns" = "$item" ] || key=${item#*:}
         lf_db_item "$item" "$2/$ns.final.json" || return 1
+        if [ -n "$key" ]; then
+            [ "$(jq -cS . "$1/$ns.json")" = "$(jq -cS . "$2/$ns.final.json")" ] || return 2
+            continue
+        fi
         while IFS=$'\t' read -r act k; do
             [ "$act" = POST ] || [ "$act" = DELETE ] || continue
             jq -e -n --slurpfile b "$1/$ns.json" --slurpfile f "$2/$ns.final.json" --arg k "$k" '
@@ -735,6 +844,7 @@ lf_db_restore() { # <before dir> <left dir> <log>
                 at($b[0]) == at($f[0])' >/dev/null || return 2
         done < <(grep -E "^(POST|DELETE) $ns " "$3" | sed "s/^\([A-Z]*\) $ns /\1\t/")
     done < <(printf '%s' "$written" | awk 'NF && !seen[$0]++')
+    [ "$dots" = 0 ] || return 4
 }
 
 lf_snapshot() { # <label> <out dir>
@@ -919,13 +1029,17 @@ lf_restore() {
         if ! lf_kick "$(lf_restore_deadline)"; then
             what+=("the dead-man did not answer"); lf_restore_end; return 0
         fi
-        if lf_db_dump "$D_OUT/after/db"; then
+        lf_db_dump "$D_OUT/after/db" kick; rc=$?
+        if [ "$rc" = 3 ]; then
+            what+=("the dead-man did not answer"); lf_restore_end; return 0
+        elif [ "$rc" = 0 ]; then
             lf_db_restore "$D_OUT/before/db" "$D_OUT/after/db" "$D_OUT/after/db-restore.log"; rc=$?
             case "$rc" in
-                0) grep -q '^SKIP\|^DOT' "$D_OUT/after/db-restore.log" 2>/dev/null &&
-                       lf_log "$D_NAME: database keys another client changed, or with a dot in their name, were left as they are" ;;
+                0) grep -q '^SKIP' "$D_OUT/after/db-restore.log" 2>/dev/null &&
+                       lf_log "$D_NAME: database keys another client changed were left as that client wrote them" ;;
                 2) what+=("Moonraker database differs after the restore") ;;
                 3) what+=("the dead-man did not answer"); lf_restore_end; return 0 ;;
+                4) what+=("Moonraker keys with a dot in their name changed and cannot be put back (after/db-restore.log)") ;;
                 *) what+=("Moonraker database restore failed") ;;
             esac
         else
@@ -942,7 +1056,10 @@ lf_restore() {
         *) what+=("service start: ${out:-no answer}") ;;
     esac
     # The dead-man stands down only once the service's app is up.
-    [ -n "$pid" ] && [ -n "${D_DEADMAN:-}" ] && lf_remote disarm "$D_STAGE" "$D_DEADMAN" >/dev/null
+    if [ -n "$pid" ] && [ "$(lf_remote disarm "$D_STAGE" "${D_DEADMAN:-}")" != DISARMED ]; then
+        what+=("a service command still runs; the dead-man stays armed")
+        pid=""
+    fi
     if [ -n "${D_DRM_HOLDER:-}" ]; then
         drm=$(lf_remote drmrelease "$D_DRM" "$D_INSTALL" "$LAB_DRM_WAIT" "$D_DRM_HOLDER")
         [ "$drm" = "DRM held-by-app" ] || lf_log "$D_NAME: the restored app did not open $D_DRM; hold released"
@@ -1011,21 +1128,25 @@ lf_honor_signal() {
 
 # The dead-man kicker: while the walk runs, extend the deadline every third of it, for at most
 # LAB_WALK_CAP seconds, and stop when the runner is gone.
+# It runs in a process group of its own, so stopping it also stops a kick in flight, which
+# would otherwise land after the restore's shorter deadline and push it back out.
 lf_kicker_start() {
     local every=$((LAB_DEADMAN / 3)) runner=$$
     [ "$every" -ge 1 ] || every=1
+    set -m
     ( trap - INT TERM HUP
       t0=$SECONDS
       while [ $((SECONDS - t0)) -lt "$LAB_WALK_CAP" ] && kill -0 "$runner" 2>/dev/null; do
           sleep "$every"
           kill -0 "$runner" 2>/dev/null || exit 0
-          lf_remote kick "$D_STAGE" "$LAB_DEADMAN" >/dev/null
+          lf_kick "$LAB_DEADMAN" >/dev/null
       done ) >/dev/null 2>&1 &
     D_KICKER=$!
+    set +m
 }
 lf_kicker_stop() {
     [ -n "$D_KICKER" ] || return 0
-    kill "$D_KICKER" 2>/dev/null
+    kill -TERM -- "-$D_KICKER" 2>/dev/null || kill "$D_KICKER" 2>/dev/null
     wait "$D_KICKER" 2>/dev/null
     D_KICKER=""
 }
@@ -1173,9 +1294,17 @@ lf_device() { # <row index>
         D_DRM_HOLDER=$(lf_remote drmhold "$D_DRM" "$((LAB_DEADMAN + LAB_RESTORE_WAIT))" | sed -n 's/^DRMHOLD //p')
     fi
     D_STOPPED=1
+    lf_deadman_args
     out=$(lf_remote stoparm "$D_STAGE" "$D_INSTALL" "$LAB_DEADMAN" "$LAB_DEADMAN_TICK" \
-        "$(lf_stop_cmd)" "$(lf_start_cmd)" "$LAB_SVC_TIMEOUT" "$D_MR" "$LAB_DEADMAN_DEFER")
+        "$(lf_stop_cmd)" "$(lf_start_cmd)" "$LAB_SVC_TIMEOUT" "${DM_ARGS[4]}" "$LAB_DEADMAN_DEFER" \
+        "$LAB_DEADMAN_DEFER_CAP")
     D_DEADMAN=$(sed -n 's/^ARMED \([0-9][0-9]*\)$/\1/p' <<<"$out")
+    if grep -q '^STOPPED timeout' <<<"$out"; then
+        # The stop's whole process group was killed: no late stop can land after the restore.
+        lf_restore now
+        lf_restore_verdict && lf_verdict SKIPPED "the service stop timed out after ${LAB_SVC_TIMEOUT}s and was killed"
+        lf_release; lf_honor_signal; return
+    fi
     if ! grep -q '^STOPPED ok' <<<"$out"; then
         lf_restore now
         lf_restore_verdict && lf_verdict NOT-A-PASS "the service did not stop ($(tr '\n' ' ' <<<"$out"))"
