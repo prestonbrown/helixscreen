@@ -54,18 +54,20 @@ TEST_CASE_METHOD(XMLTestFixture, "timelapse_video_card: metadata band routes cli
                            nullptr};
     lv_obj_t* card = create_component("timelapse_video_card", attrs);
     REQUIRE(card != nullptr);
+    // The library's grid gives every card its column's width.
+    lv_obj_set_width(card, 200);
     lv_obj_update_layout(card);
 
-    lv_obj_t* clip = lv_obj_find_by_name(card, "metadata_clip");
     lv_obj_t* overlay = lv_obj_find_by_name(card, "metadata_overlay");
     lv_obj_t* filename = lv_obj_find_by_name(card, "filename_label");
-    REQUIRE(clip != nullptr);
+    lv_obj_t* file_info = lv_obj_find_by_name(card, "file_info_label");
     REQUIRE(overlay != nullptr);
     REQUIRE(filename != nullptr);
+    REQUIRE(file_info != nullptr);
 
     check_reaches_root(test_screen(), card, overlay, "metadata_overlay");
     check_reaches_root(test_screen(), card, filename, "filename_label");
-    check_reaches_root(test_screen(), card, clip, "metadata_clip");
+    check_reaches_root(test_screen(), card, file_info, "file_info_label");
 }
 
 // nozzle_temps_widget.cpp:465 attaches CLICKED to the row root.
