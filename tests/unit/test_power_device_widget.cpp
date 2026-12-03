@@ -160,6 +160,10 @@ TEST_CASE_METHOD(PowerTileFixture, "Power tile: two tiles keep their own state",
         test_screen(), HarnessConfig{{{"device", "bed_lamp"}}, true}, "power_device:2");
     psu.create_tile(test_screen());
     lamp.create_tile(test_screen());
+    // Give each tile a real cell size so long_mode="dots" labels measure against
+    // a visible width instead of ellipsizing to "..." at 0 px.
+    psu.resize(1, 1, 160, 120);
+    lamp.resize(1, 1, 160, 120);
     drain();
     auto text = [](PanelWidgetHarnessBase& h, const char* name) {
         return std::string(lv_label_get_text(h.child(name)));
