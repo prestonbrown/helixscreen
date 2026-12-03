@@ -1522,3 +1522,51 @@ remote_script() {
     [ ! -e "$OUT/rig/app.log" ]
     [ ! -e "$OUT/rig/launcher.log" ]
 }
+
+# The runner's own kicker, signal traps and EXIT trap, lifted out of lab-farm.sh into a
+# harness whose lf_on_exit only records which process ran it.
+kicker_harness() {
+    { echo 'set -uo pipefail'
+      echo 'LAB_DEADMAN=3 LAB_WALK_CAP=60 LF_IN_EXIT=0 D_KICKER="" D_NAME=rig D_MR=http://x LF_SIGNALED=""'
+      echo 'LAB_MUX_DIR=$(mktemp -d) SELF=/bin/false'
+      echo 'lf_now() { echo 1000; }; lf_kick() { :; }; farm_budgets_cleanup() { :; }'
+      echo 'lf_on_exit() { echo "ON_EXIT $BASHPID main=$$" >>"$HARNESS_LOG"; return 0; }'
+      sed -n '/^lf_restore_traps() {/,/^}/p; /^lf_kicker_start() {/,/^}/p; /^lf_kicker_stop() {/,/^}/p
+              /^lf_proc_gone() {/,/^}/p' "$FARM"
+      grep -m1 "^ *trap '.*lf_on_exit" "$FARM" | sed 's/^ *//'
+      echo 'lf_restore_traps'
+      echo 'for _ in $(seq 1 "$1"); do lf_kicker_start; lf_kicker_stop; done'
+      echo 'echo DONE >>"$HARNESS_LOG"'; } >"$BATS_TEST_TMPDIR/kicker-harness.sh"
+}
+
+@test "a kicker stopped as soon as it starts never runs the runner's EXIT trap, and never hangs the stop" {
+    kicker_harness
+    export HARNESS_LOG="$BATS_TEST_TMPDIR/harness.log"
+    run timeout 120 bash "$BATS_TEST_TMPDIR/kicker-harness.sh" 150
+    [ "$status" -eq 0 ]
+    grep -qx DONE "$HARNESS_LOG"
+    # The one EXIT trap that runs is the runner's own, at its end.
+    [ "$(grep -c '^ON_EXIT' "$HARNESS_LOG")" -eq 1 ]
+    grep -Eq '^ON_EXIT ([0-9]+) main=\1$' "$HARNESS_LOG"
+}
+
+@test "a runner that fails mid-run restores and says it failed, naming the command and its line, never 'interrupted'" {
+    LAB_TEST_UNBOUND_AFTER_WALK=1 farm
+    [ "$status" -eq 2 ]
+    lacks "interrupted" "$output"
+    contains "rig: the runner failed with the service stopped" "$output"
+    grep -q "	rig	NOT-A-PASS	the runner failed (exit 1) at line [0-9][0-9]*: : \"\$lab_test_unset\"; restored" "$OUT/verdicts.tsv"
+    service_running
+    [ ! -e "$DEV/helix-lab" ]
+}
+
+@test "INT during the walk restores the printer cleanly from the EXIT trap: exit 130, no restore failure" {
+    FAKE_WALK_HOOK='kill -INT "$PPID"' farm
+    [ "$status" -eq 130 ]
+    contains "rig: interrupted with the service stopped; restoring" "$output"
+    lacks "RESTORE" "$output"
+    lacks "the runner failed" "$output"
+    service_running
+    [ ! -e "$DEV/helix-lab" ]
+    [ ! -e "$DEV/helix-lab/.armed" ]
+}
