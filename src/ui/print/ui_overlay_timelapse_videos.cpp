@@ -82,6 +82,14 @@ TimelapseVideosOverlay& get_global_timelapse_videos() {
 
 void init_global_timelapse_videos(helix::IMoonrakerAPI* api) {
     helix::lazy_global<TimelapseVideosOverlay>("TimelapseVideosOverlay", api);
+    // Finding the installed decoders runs ffmpeg (100-500 ms on a slow board),
+    // and each answer is cached for the run: ask once now, off the UI thread,
+    // so the library's first open reads cached answers. An open that comes
+    // first waits for the answer in flight.
+    (void)helix::http::HttpExecutor::fast().submit([] {
+        (void)helix::timelapse::player_backend_available();
+        (void)helix::timelapse::stream_backend_available();
+    });
     spdlog::trace("[Timelapse Videos] TimelapseVideosOverlay initialized");
 }
 
