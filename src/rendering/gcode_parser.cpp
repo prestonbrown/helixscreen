@@ -1918,7 +1918,9 @@ GCodeHeaderMetadata extract_header_metadata_from_content(const std::string& cont
 
 int arc_segment_count(float radius_mm, float sweep_rad) {
     const float sweep = std::abs(sweep_rad);
-    if (!(radius_mm > kArcChordToleranceMm) || !(sweep > 0.0f)) {
+    // A chord never strays more than the diameter from its arc, so an arc no
+    // wider than the tolerance is one chord whatever its sweep.
+    if (!(radius_mm > kArcChordToleranceMm / 2.0f) || !(sweep > 0.0f)) {
         return 1;
     }
     // A chord spanning angle a deviates from its arc by r * (1 - cos(a / 2)),

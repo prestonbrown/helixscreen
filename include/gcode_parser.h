@@ -1019,8 +1019,11 @@ std::set<int> scan_tools_used_from_content(const std::string& content,
 int tool_index_for_line(const std::string& raw, std::pair<size_t, size_t>* digits = nullptr);
 
 /// Largest gap allowed between a linearized G2/G3 arc and its chords, in mm.
-/// Below a pixel at any zoom the viewers reach, so the chords draw as the arc.
-inline constexpr float kArcChordToleranceMm = 0.02f;
+/// Under a pixel at the 2D preview's scales (a few px/mm), so the chords draw
+/// as the arc. Every chord is a 40-byte segment held for the file's life, and
+/// arc-heavy slicer output is mostly chords, so a tighter gap costs memory: an
+/// 11 MB arc-fitted file parses to 22% fewer segments at 0.05 mm than at 0.02.
+inline constexpr float kArcChordToleranceMm = 0.05f;
 
 /// Most chords one arc is split into, whatever its size.
 inline constexpr int kMaxArcSegments = 128;

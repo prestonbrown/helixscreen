@@ -58,6 +58,12 @@ TEST_CASE("arc_segment_count: a small fillet is a few chords, not eight", "[gcod
     CHECK(n <= 4);
 }
 
+// The tolerance is a memory decision as much as a drawing one: a 10 mm circle
+// costs 32 chords at 0.05 mm, where 0.02 mm spent 50.
+TEST_CASE("arc_segment_count: a 10 mm circle is 32 chords", "[gcode][parser][arc]") {
+    CHECK(arc_segment_count(10.0f, static_cast<float>(2 * kPi)) == 32);
+}
+
 TEST_CASE("arc_segment_count: degenerate arcs and huge circles stay bounded",
           "[gcode][parser][arc]") {
     CHECK(arc_segment_count(0.0f, 1.0f) == 1);
