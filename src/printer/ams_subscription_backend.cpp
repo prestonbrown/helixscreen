@@ -344,6 +344,7 @@ void AmsSubscriptionBackend::adopt_lane_records(
         const bool had_pending = helix::ams::lane_sources(lane).pending.has_value();
         helix::ams::Observation record = helix::ams::record_observation(entry.record);
         drop_firmware_held_fields(record);
+        reconcile_firmware_for_record(slot, record);
         helix::ams::ingest(lane, record);
         changed = changed || had_pending != helix::ams::lane_sources(lane).pending.has_value();
     }
