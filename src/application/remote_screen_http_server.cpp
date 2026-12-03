@@ -214,9 +214,11 @@ int start_download(std::vector<std::shared_ptr<Download>>& downloads,
                                                                   : reply.content_type);
     writer.WriteHeader("Cache-Control", "no-store");
     writer.WriteHeader("X-Content-Type-Options", "nosniff");
-    if (!reply.filename.empty()) {
+    if (is_safe_attachment_name(reply.filename)) {
         writer.WriteHeader("Content-Disposition",
                            "attachment; filename=\"" + reply.filename + "\"");
+    } else if (!reply.filename.empty()) {
+        writer.WriteHeader("Content-Disposition", "attachment");
     }
     // One response per connection: the writer outlives this handler, and a second
     // request on the same connection would reuse it.

@@ -36,6 +36,29 @@ struct State {
         }
     }
 
+    /// Rereads the folder, then brings every registered icon in line with it: a replaced
+    /// file registers again from its new cache (every label showing it redraws), and a
+    /// gone or failing one is withdrawn. A scan removes a replaced file's old cache, which
+    /// a registered icon reads again for any size it has not drawn yet, so a registered
+    /// icon never outlives its cache.
+    void rescan() {
+        store.scan();
+        scanned = true;
+        std::vector<std::string> gone;
+        for (const auto& [name, bin] : registered) {
+            const std::string now = store.cached_bin(name);
+            if (now.empty()) {
+                gone.push_back(name);
+            } else if (now != bin) {
+                register_name(name);
+            }
+        }
+        for (const std::string& name : gone) {
+            icon::unregister_image_icon(files::icon_source(name));
+            registered.erase(name);
+        }
+    }
+
     bool register_name(const std::string& name) {
         const std::string bin = store.cached_bin(name);
         if (bin.empty()) {
@@ -65,7 +88,7 @@ bool resolve(const std::string& source) {
     }
     s->ensure_scanned();
     if (!s->store.find(name)) {
-        s->store.scan(); // a file dropped in since the last read
+        s->rescan(); // a file dropped in since the last read
     }
     return s->register_name(name);
 }
@@ -98,8 +121,7 @@ std::vector<std::string> pickable_sources() {
     if (!s) {
         return {};
     }
-    s->store.scan();
-    s->scanned = true;
+    s->rescan();
     std::vector<std::string> sources;
     for (const std::string& name : s->store.usable_names()) {
         if (!s->store.cached_bin(name).empty()) {
@@ -114,21 +136,7 @@ void refresh() {
     if (!s) {
         return;
     }
-    s->store.scan();
-    s->scanned = true;
-    std::vector<std::string> gone;
-    for (const auto& [name, bin] : s->registered) {
-        const std::string now = s->store.cached_bin(name);
-        if (now.empty()) {
-            gone.push_back(name);
-        } else if (now != bin) {
-            s->register_name(name); // the file was replaced: every label showing it redraws
-        }
-    }
-    for (const std::string& name : gone) {
-        icon::unregister_image_icon(files::icon_source(name));
-        s->registered.erase(name);
-    }
+    s->rescan();
 }
 
 } // namespace helix::ui::user_icons

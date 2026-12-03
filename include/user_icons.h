@@ -16,7 +16,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <map>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -45,6 +44,7 @@ const char* mime_type_for(ImageFormat format);
 enum class Status {
     Ok,          ///< usable
     Missing,     ///< no such file, or not a regular file
+    Unreadable,  ///< listed in the folder but its size or times cannot be read
     TooLarge,    ///< over kMaxSourceBytes
     TooManyPx,   ///< a side over kMaxSourceSide
     NotImage,    ///< not PNG, JPEG or BMP bytes
@@ -57,6 +57,8 @@ enum class Status {
 
 /// A short reason word for @p status, as Web Setup answers it ("too_large", ...).
 const char* status_reason(Status status);
+/// The Status a status_reason() word names; Undecodable for any other text.
+Status status_from_reason(std::string_view reason);
 
 /// A name a user icon may have: 1 to 32 of `[a-z0-9_-]`, so it never forms a path.
 bool is_valid_name(std::string_view name);
@@ -74,6 +76,14 @@ std::string name_of(std::string_view source);
 /// inverted luminance, so dark ink on a light background is the glyph.
 std::vector<uint8_t> mono_mask(const uint8_t* rgba, uint32_t w, uint32_t h);
 
+/// The format @p path's first bytes announce; Unknown for a symlink, a FIFO, a device or
+/// a file that cannot be read.
+ImageFormat sniff_file(const std::string& path);
+
+/// The whole of an icon file: Missing for a symlink, a FIFO, a device or no file, and
+/// TooLarge (nothing read) over kMaxSourceBytes.
+Status read_icon_file(const std::string& path, std::vector<uint8_t>& out);
+
 /// Checks a file without decoding its pixels: size, magic bytes and declared dimensions.
 /// Never follows a symlink. @p format receives the sniffed format when not null.
 Status check_file(const std::string& path, ImageFormat* format = nullptr);
@@ -82,11 +92,19 @@ Status check_file(const std::string& path, ImageFormat* format = nullptr);
 /// to @p out_bin as an LVGL A8 bin (atomically). Every check_file() refusal applies first.
 Status convert(const std::string& src_path, const std::string& out_bin);
 
-/// The cache key of a file: a hash of its size and mtime, so a replaced file is new.
+/// The cache key of a file: a hash of its size, mtime, change time and inode, so a replaced
+/// or re-copied file is new.
 /// Empty when the file cannot be stat'ed.
 std::string cache_key(const std::string& path);
 /// `<cache_dir>/<name>.<key>.bin`.
 std::string cache_file(const std::string& cache_dir, std::string_view name, std::string_view key);
+/// `<cache_dir>/<name>.<key>.failed`: why the file with that key is not an icon.
+std::string failure_file(const std::string& cache_dir, std::string_view name, std::string_view key);
+
+/// convert() into the cache for @p name and @p key, leaving a failure file when it fails,
+/// and leaving one while it runs, so a decode that kills the process stays failed.
+Status convert_once(const std::string& src_path, const std::string& cache_dir,
+                    std::string_view name, std::string_view key);
 
 /// One file in the icons folder.
 struct Icon {
@@ -107,8 +125,9 @@ class Store {
 
     /// Re-reads the folder: subfolders, dotfiles, symlinks and other extensions are
     /// skipped; duplicates resolve png, jpg, jpeg, bmp; files past kMaxIcons are listed
-    /// as OverLimit. Removes cache files no current source matches.
-    void scan();
+    /// as OverLimit; a file whose conversion failed keeps that status until it changes.
+    /// Removes cache files no current source matches, and says whether it removed any.
+    bool scan();
 
     /// Every listed file, by name. A conversion failure shows in its status.
     const std::vector<Icon>& icons() const {
@@ -122,6 +141,8 @@ class Store {
     /// The cached mask for @p name, converted now when missing or stale; empty when it
     /// cannot be had, and the entry's status says why.
     std::string cached_bin(std::string_view name);
+    /// True unless @p name is usable and has no cache yet (cached_bin() would decode).
+    bool is_converted(std::string_view name) const;
 
     const std::string& icons_dir() const {
         return icons_dir_;
@@ -135,8 +156,6 @@ class Store {
     std::string icons_dir_;
     std::string cache_dir_;
     std::vector<Icon> icons_;
-    /// name -> (cache key, status) of a conversion that failed.
-    std::map<std::string, std::pair<std::string, Status>> failed_;
 };
 
 } // namespace helix::user_icons

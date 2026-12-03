@@ -23,6 +23,8 @@
 #include <fcntl.h>
 #include <filesystem>
 #include <mutex>
+#include <set>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include "hv/json.hpp"
@@ -31,16 +33,47 @@ namespace helix::web_setup {
 
 namespace icons = ::helix::user_icons;
 
+/// What tells one file from another that later took its name.
+struct FileIdentity {
+    uint64_t inode = 0;
+    uint64_t size = 0;
+    int64_t mtime_ns = 0;
+    bool valid = false;
+
+    static FileIdentity of(const std::string& path) {
+        struct stat st {};
+        if (::lstat(path.c_str(), &st) != 0 || !S_ISREG(st.st_mode)) {
+            return {};
+        }
+#if defined(__APPLE__)
+        const auto& m = st.st_mtimespec;
+#else
+        const auto& m = st.st_mtim;
+#endif
+        return {static_cast<uint64_t>(st.st_ino), static_cast<uint64_t>(st.st_size),
+                static_cast<int64_t>(m.tv_sec) * 1000000000 + m.tv_nsec, true};
+    }
+    bool operator==(const FileIdentity& o) const {
+        return valid && o.valid && inode == o.inode && size == o.size && mtime_ns == o.mtime_ns;
+    }
+};
+
 struct IconsEndpoint::Last {
     enum class Kind { None, Upload, Delete };
     std::mutex mutex;
     Kind kind = Kind::None;
     std::string name;
-    std::string filename; ///< a deleted icon's file name
+    std::string filename; ///< the uploaded or deleted icon's file name
     std::string bytes;    ///< a deleted icon's file, at most kMaxSourceBytes
+    /// The uploaded file as it was placed: a revert removes only that same file.
+    FileIdentity placed;
 };
 
 namespace {
+
+/// How many icons one list request converts; the rest are listed as "pending" and
+/// converted by later requests or the first picker that shows them.
+constexpr size_t kMaxConversionsPerList = 4;
 
 SetupReply json_reply(int status, const nlohmann::json& j) {
     return {status, json_util::safe_dump(j)};
@@ -95,13 +128,24 @@ SetupReply IconsEndpoint::handle(SetupRoute route, const std::string& body,
     switch (route) {
     case SetupRoute::GetIcons: {
         icons::Store store(env_.icons_dir, env_.cache_dir);
-        store.scan();
-        nlohmann::json list = nlohmann::json::array();
+        if (store.scan() && env_.icons_changed) {
+            env_.icons_changed(); // a replaced file's old cache went: the screen rereads
+        }
+        // A conversion failure shows in the status, and stays recorded beside the cache,
+        // so a failing file is decoded once, not on every request.
+        std::set<std::string> pending;
+        size_t converted = 0;
         for (const icons::Icon& icon : store.icons()) {
-            if (icon.status == icons::Status::Ok) {
-                store.cached_bin(icon.name); // a conversion failure shows in the status
+            if (icon.status != icons::Status::Ok || store.is_converted(icon.name)) {
+                continue;
+            }
+            if (converted++ < kMaxConversionsPerList) {
+                store.cached_bin(icon.name);
+            } else {
+                pending.insert(icon.name);
             }
         }
+        nlohmann::json list = nlohmann::json::array();
         for (const icons::Icon& icon : store.icons()) {
             nlohmann::json users = nlohmann::json::array();
             if (env_.used_by && icon.status != icons::Status::Duplicate) {
@@ -109,10 +153,12 @@ SetupReply IconsEndpoint::handle(SetupRoute route, const std::string& body,
                     users.push_back(u);
                 }
             }
-            list.push_back({{"name", icon.name},
-                            {"file", icon.filename},
-                            {"status", icons::status_reason(icon.status)},
-                            {"used_by", std::move(users)}});
+            list.push_back(
+                {{"name", icon.name},
+                 {"file", icon.filename},
+                 {"status",
+                  pending.count(icon.name) ? "pending" : icons::status_reason(icon.status)},
+                 {"used_by", std::move(users)}});
         }
         return json_reply(200, {{"icons", std::move(list)},
                                 {"max_bytes", icons::kMaxSourceBytes},
@@ -130,16 +176,15 @@ SetupReply IconsEndpoint::handle(SetupRoute route, const std::string& body,
             return json_reply(404, {{"reason", "no_icon"}});
         }
         const std::string path = env_.icons_dir + "/" + icon->filename;
-        const std::string head = text_io::read_file(path, 16).value_or("");
-        const char* mime = icons::mime_type_for(
-            icons::sniff_format(reinterpret_cast<const uint8_t*>(head.data()), head.size()));
+        const icons::ImageFormat format = icons::sniff_file(path);
         SetupReply r;
         r.download = FileDownload::open(path);
-        if (!r.download) {
+        if (!r.download || format == icons::ImageFormat::Unknown) {
             return json_reply(404, {{"reason", "no_icon"}});
         }
-        r.content_type = *mime ? mime : "application/octet-stream";
-        r.filename = icon->filename;
+        r.content_type = icons::mime_type_for(format);
+        // The icon's name, never the folder's file name, which may hold any character.
+        r.filename = icon->name + icons::extension_for(format);
         return r;
     }
     case SetupRoute::DeleteIcon:
@@ -180,33 +225,44 @@ SetupReply IconsEndpoint::upload(const std::string& length_text, const std::stri
     }
     // Checked and converted in full before it is placed: a file the pickers would refuse
     // never reaches the folder.
-    FileUpload::Check check = [icons_dir = env_.icons_dir, cache_dir = env_.cache_dir,
-                               name](const std::string& tmp) -> FileUpload::Verdict {
+    // The key the temp file's cache was made under; the move into place changes the
+    // file's change time, so the cache follows it to the placed file's key.
+    auto tmp_key = std::make_shared<std::string>();
+    FileUpload::Check check = [icons_dir = env_.icons_dir, cache_dir = env_.cache_dir, name,
+                               tmp_key](const std::string& tmp) -> FileUpload::Verdict {
         icons::ImageFormat format = icons::ImageFormat::Unknown;
         icons::Status status = icons::check_file(tmp, &format);
         if (status == icons::Status::Ok) {
-            const std::string key = icons::cache_key(tmp);
-            status = key.empty() ? icons::Status::Missing
-                                 : icons::convert(tmp, icons::cache_file(cache_dir, name, key));
+            *tmp_key = icons::cache_key(tmp);
+            status = tmp_key->empty() ? icons::Status::Missing
+                                      : icons::convert_once(tmp, cache_dir, name, *tmp_key);
         }
         if (status != icons::Status::Ok) {
-            return {{}, icons::status_reason(status)};
+            ::unlink(icons::failure_file(cache_dir, name, *tmp_key).c_str());
+            return {
+                {}, icons::status_reason(status), status == icons::Status::WriteFailed ? 507 : 400};
         }
         return {icons_dir + "/" + name + icons::extension_for(format), {}};
     };
+    FileUpload::Placed placed = [last = last_, name, cache_dir = env_.cache_dir, tmp_key,
+                                 changed = env_.icons_changed](const std::string& final_path) {
+        ::rename(icons::cache_file(cache_dir, name, *tmp_key).c_str(),
+                 icons::cache_file(cache_dir, name, icons::cache_key(final_path)).c_str());
+        {
+            std::lock_guard<std::mutex> lock(last->mutex);
+            last->kind = Last::Kind::Upload;
+            last->name = name;
+            last->filename = std::filesystem::path(final_path).filename().string();
+            last->placed = FileIdentity::of(final_path);
+            last->bytes.clear();
+        }
+        if (changed) {
+            changed();
+        }
+    };
     SetupReply r;
     r.upload = FileUpload::open_checked(env_.icons_dir + "/" + name + ".part", std::move(check),
-                                        name, [last = last_, name, changed = env_.icons_changed] {
-                                            {
-                                                std::lock_guard<std::mutex> lock(last->mutex);
-                                                last->kind = Last::Kind::Upload;
-                                                last->name = name;
-                                                last->bytes.clear();
-                                            }
-                                            if (changed) {
-                                                changed();
-                                            }
-                                        });
+                                        name, std::move(placed));
     if (!r.upload) {
         return json_reply(507, {{"reason", "write_failed"}});
     }
@@ -230,9 +286,10 @@ SetupReply IconsEndpoint::remove(const std::string& body) {
     const std::string path = env_.icons_dir + "/" + icon->filename;
     const std::string filename = icon->filename;
     // Kept for the revert; a file over the upload limit (dropped in by hand) has none.
-    std::string bytes = text_io::read_file(path, icons::kMaxSourceBytes + 1).value_or("");
-    if (bytes.size() > icons::kMaxSourceBytes) {
-        bytes.clear();
+    std::vector<uint8_t> kept;
+    std::string bytes;
+    if (icons::read_icon_file(path, kept) == icons::Status::Ok) {
+        bytes.assign(kept.begin(), kept.end());
     }
     if (::unlink(path.c_str()) != 0) {
         return json_reply(500, {{"reason", "delete_failed"}});
@@ -263,7 +320,11 @@ SetupReply IconsEndpoint::revert() {
     store.scan();
     const icons::Icon* icon = store.find(name);
     if (kind == Last::Kind::Upload) {
-        if (!icon) {
+        // Only the very file the upload placed: one put in by hand under that name since,
+        // in any format, is not this revert's to remove.
+        const std::string placed_path = env_.icons_dir + "/" + last_->filename;
+        if (!icon || icon->filename != last_->filename ||
+            !(FileIdentity::of(placed_path) == last_->placed)) {
             last_->kind = Last::Kind::None;
             return json_reply(409, {{"reason", "changed_on_device"}});
         }

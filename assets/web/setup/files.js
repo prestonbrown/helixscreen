@@ -402,6 +402,8 @@
       nothing_to_revert: "There is nothing to revert.",
       changed_on_device: "The icon changed on the printer since then, so there is nothing to revert.",
       duplicate: "Another file in the icons folder has the same name.",
+      pending: "Not checked yet. Refresh the page to check it.",
+      unreadable: "The printer could not read this file.",
       write_failed: "The printer could not save the icon.",
       missing: "The file is gone from the printer.",
       empty: "The file is empty."
@@ -416,8 +418,17 @@
     });
   }
 
-  function iconPreview(name, img) {
-    request("api/icons/file?name=" + encodeURIComponent(name)).then(function (r) {
+  // One preview at a time: the printer serves two downloads at once and answers 503 past
+  // that, so a busy answer waits its Retry-After and asks again, a few times at most.
+  function iconPreview(name, img, tries) {
+    tries = tries || 0;
+    return request("api/icons/file?name=" + encodeURIComponent(name)).then(function (r) {
+      if (r.status === 503 && tries < 3) {
+        var wait = (parseInt(r.headers.get("Retry-After"), 10) || 1) * 1000;
+        return new Promise(function (ok) { setTimeout(ok, wait); }).then(function () {
+          return iconPreview(name, img, tries + 1);
+        });
+      }
       if (!r.ok) return;
       return r.blob().then(function (b) {
         var url = URL.createObjectURL(b);
@@ -434,6 +445,7 @@
     var list = $("iconList");
     list.textContent = "";
     if (!(j.icons || []).length) list.appendChild(el("div", "dim", "No custom icons yet."));
+    var previews = Promise.resolve();
     (j.icons || []).forEach(function (t) {
       var row = el("div", "row sound");
       var img = el("img", "iconthumb");
@@ -441,7 +453,7 @@
       row.appendChild(img);
       row.appendChild(el("span", "sname", t.name));
       if (t.status !== "ok") {
-        row.appendChild(el("span", "pstatus st-invalid", "not used"));
+        row.appendChild(el("span", "pstatus st-invalid", t.status === "pending" ? "not checked" : "not used"));
         row.appendChild(el("span", "dim", iconReason(t.status) || t.status));
       } else if (t.used_by && t.used_by.length) {
         row.appendChild(el("span", "pstatus st-loaded", "in use"));
@@ -464,7 +476,7 @@
       };
       row.appendChild(del);
       list.appendChild(row);
-      if (t.status === "ok") iconPreview(t.name, img);
+      if (t.status === "ok") previews = previews.then(function () { return iconPreview(t.name, img); });
     });
   }
 

@@ -14,6 +14,7 @@
 #include "remote_screen_http_server.h"
 #include "remote_screen_server_sink.h"
 #include "user_icons.h"
+#include "web_setup_files.h"
 #include "web_setup_icons.h"
 #include "web_setup_sounds.h"
 
@@ -22,6 +23,8 @@
 #include <fstream>
 #include <mutex>
 #include <string>
+#include <sys/stat.h>
+#include <unistd.h>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -224,6 +227,94 @@ TEST_CASE("web_setup icons: reverting an upload removes it unless a tile took it
     fx.users.clear();
     CHECK(fx.ep->handle(SetupRoute::RevertIcons, "{}", "").status == 200);
     CHECK_FALSE(on_disk(fx.icons() + "/flux.png"));
+}
+
+TEST_CASE("web_setup icons: an upload's revert removes only the file it placed",
+          "[web_setup][icons]") {
+    IconsFx fx;
+    std::filesystem::remove(fx.icons() + "/flux.png");
+    REQUIRE(fx.upload("flux", fx.png).status == 201);
+
+    // Removed by hand, and another picture put in under the same icon name.
+    std::filesystem::remove(fx.icons() + "/flux.png");
+    REQUIRE(helix::test::write_square_jpg(fx.icons() + "/Flux.jpg", 32, 32));
+    const auto other = fx.ep->handle(SetupRoute::RevertIcons, "{}", "");
+    CHECK(other.status == 409);
+    CHECK(IconsFx::reason(other) == "changed_on_device");
+    CHECK(on_disk(fx.icons() + "/Flux.jpg"));
+    // The revert is spent.
+    CHECK(fx.ep->handle(SetupRoute::RevertIcons, "{}", "").status == 404);
+
+    // Same name, same extension, other bytes: not the placed file either.
+    std::filesystem::remove(fx.icons() + "/Flux.jpg");
+    REQUIRE(fx.upload("flux", fx.png).status == 201);
+    std::filesystem::remove(fx.icons() + "/flux.png");
+    REQUIRE(helix::test::write_square_png(fx.icons() + "/flux.png", 40, 40));
+    CHECK(IconsFx::reason(fx.ep->handle(SetupRoute::RevertIcons, "{}", "")) == "changed_on_device");
+    CHECK(on_disk(fx.icons() + "/flux.png"));
+}
+
+TEST_CASE("web_setup icons: a download is named by the icon, never by the folder's file",
+          "[web_setup][icons]") {
+    IconsFx fx;
+    fx.put("My \"Fav\" Icon.png", fx.png);
+    const auto r = fx.ep->handle(SetupRoute::DownloadIcon, "", "name=my__fav__icon");
+    REQUIRE(r.download);
+    CHECK(r.filename == "my__fav__icon.png");
+    CHECK(r.content_type == "image/png");
+
+    // The server sends no filename it could not quote safely.
+    CHECK(is_safe_attachment_name("my__fav__icon.png"));
+    CHECK(is_safe_attachment_name("debug bundle.tar.gz"));
+    CHECK_FALSE(is_safe_attachment_name("a\"b.png"));
+    CHECK_FALSE(is_safe_attachment_name("a\r\nSet-Cookie: x.png"));
+    CHECK_FALSE(is_safe_attachment_name("a\\b.png"));
+    CHECK_FALSE(is_safe_attachment_name(""));
+
+    // Only a regular file at that very path is served.
+    REQUIRE(::symlink((fx.icons() + "/flux.png").c_str(), fx.dir.file("link.png").c_str()) == 0);
+    CHECK_FALSE(FileDownload::open(fx.dir.file("link.png")));
+    REQUIRE(::mkfifo(fx.dir.file("pipe.png").c_str(), 0600) == 0);
+    CHECK_FALSE(FileDownload::open(fx.dir.file("pipe.png"))); // and the open does not block
+    CHECK(FileDownload::open(fx.icons() + "/flux.png"));
+}
+
+TEST_CASE("web_setup icons: a conversion that cannot be written is out of space, not a bad file",
+          "[web_setup][icons]") {
+    IconsFx fx;
+    helix::test::write_bytes(fx.dir.file("not_a_dir"), "x", 1);
+    IconsEndpoint::Env env;
+    env.icons_dir = fx.icons();
+    env.cache_dir = fx.dir.file("not_a_dir"); // a file: nothing can be written under it
+    env.free_bytes = [](const std::string&) { return uint64_t{1} << 40; };
+    IconsEndpoint ep(std::move(env));
+    SetupReply r = ep.handle(SetupRoute::UploadIcon, std::to_string(fx.png.size()), "name=bolt");
+    REQUIRE(r.upload);
+    REQUIRE(r.upload->write(fx.png.data(), fx.png.size()));
+    const auto done = r.upload->finish();
+    CHECK(done.status == 507);
+    CHECK(IconsFx::reason(done) == "write_failed");
+    CHECK_FALSE(on_disk(fx.icons() + "/bolt.png"));
+}
+
+TEST_CASE("web_setup icons: one list converts a few icons; the rest wait for the next",
+          "[web_setup][icons]") {
+    IconsFx fx;
+    for (const char* n : {"a", "b", "c", "d", "e"}) {
+        fx.put(std::string(n) + ".png", fx.png);
+    }
+    auto statuses = [&] {
+        auto j =
+            nlohmann::json::parse(fx.ep->handle(SetupRoute::GetIcons, "", "").body, nullptr, false);
+        std::vector<std::string> out;
+        for (auto& icon : j["icons"]) {
+            out.push_back(icon["status"].get<std::string>());
+        }
+        return out;
+    };
+    // Six unconverted icons (a to e, flux): four converted, two left for later.
+    CHECK(statuses() == std::vector<std::string>{"ok", "ok", "ok", "ok", "pending", "pending"});
+    CHECK(statuses() == std::vector<std::string>{"ok", "ok", "ok", "ok", "ok", "ok"});
 }
 
 TEST_CASE("web_setup icons: the list names each file's state and the tiles showing it",

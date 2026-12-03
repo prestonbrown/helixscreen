@@ -381,11 +381,11 @@ pictures every icon picker offers under "Your icons" (`include/user_icons.h`,
 
 | Route | Does |
 |---|---|
-| `GET icons` | `{"icons":[{"name","file","status","used_by"}],"max_bytes","max_side","max_icons"}`; `used_by` names each tile showing the icon, on any printer, as "Printer: Tile" |
-| `POST upload/icon?name=` | The picture as the raw body, at most 512 KB. 201; 400 `bad_name`/`empty`/`not_image`/`too_many_pixels`/`undecodable`/`blank`; 409 `exists`/`limit`; 413; 507 |
-| `GET icons/file?name=` | An icon's source file, typed by its magic bytes |
+| `GET icons` | `{"icons":[{"name","file","status","used_by"}],"max_bytes","max_side","max_icons"}`; `used_by` names each tile showing the icon, on any printer, as "Printer: Tile". One request converts at most four new files; the rest are `pending` until a later one |
+| `POST upload/icon?name=` | The picture as the raw body, at most 512 KB. 201; 400 `bad_name`/`empty`/`not_image`/`too_many_pixels`/`undecodable`/`blank`; 409 `exists`/`limit`; 413; 507 `no_space`/`write_failed` |
+| `GET icons/file?name=` | An icon's source file, typed by its magic bytes and named `<name>.<png\|jpg\|bmp>`, never by the folder's file name |
 | `POST icons/delete` | `{"name"}`; 409 `in_use` with `used_by` while a tile shows it |
-| `POST icons/revert` | Undoes the last upload (409 `in_use` once a tile took it) or delete (409 `exists` once the name is back); 404 `nothing_to_revert` |
+| `POST icons/revert` | Undoes the last upload (409 `in_use` once a tile took it; 409 `changed_on_device` unless the file is still the one placed, same name, inode, size and mtime) or delete (409 `exists` once the name is back); 404 `nothing_to_revert` |
 
 The upload is the sound-theme state machine (`FileUpload::open_checked`), so it passes the
 same gates: a paired browser, the cross-site rules, the lock PIN, the header-stage size cap,
@@ -396,6 +396,13 @@ body lands in `<name>.part` (`O_EXCL | O_NOFOLLOW`). At the end the bytes are sn
 declared size checked (512 x 512 at most) and the whole picture decoded and converted to
 the cache; only then is it renamed to `<name>.<png|jpg|bmp>` with `rename_no_replace`. A
 name the folder already has, under any extension, is refused, and 64 icons is the limit.
+The decode runs under a memory ceiling sized from the declared dimensions
+(`include/stb_alloc_budget.h`): stb_image inflates a PNG until its stream ends, so a
+small file could otherwise ask for hundreds of megabytes. A conversion that fails, or
+never finishes, leaves `<name>.<key>.failed` beside the cache, so the file is not decoded
+again until it changes, across restarts too. Every file this area serves or keeps is
+opened `O_NOFOLLOW | O_NONBLOCK` and must be a regular file, and the server writes no
+`Content-Disposition` filename it cannot quote (`is_safe_attachment_name`).
 A delete keeps the file's bytes (at most 512 KB) as its revert; both reverts are dropped
 when the server stops or the paired browsers are forgotten. Every change asks the UI
 thread to reread the folder, so a replaced icon redraws and a deleted one is withdrawn.

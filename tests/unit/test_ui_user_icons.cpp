@@ -67,6 +67,21 @@ Drawn drawn(lv_obj_t* label) {
     return {g.resolved_font == font && icon::image_icon_base_font(font) != nullptr, g.box_w};
 }
 
+/// The mask value at the top-left of the glyph @p label draws (0 when it draws none).
+uint8_t corner_alpha(lv_obj_t* label) {
+    const lv_font_t* font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
+    uint32_t i = 0;
+    const uint32_t letter = lv_text_encoded_next(lv_label_get_text(label), &i);
+    lv_font_glyph_dsc_t g;
+    if (!lv_font_get_glyph_dsc(font, &g, letter, 0) || g.resolved_font != font) {
+        return 0;
+    }
+    lv_draw_buf_t* buf = lv_draw_buf_create(g.box_w, g.box_h, LV_COLOR_FORMAT_A8, LV_STRIDE_AUTO);
+    const uint8_t value = lv_font_get_glyph_bitmap(&g, buf) == buf ? buf->data[0] : 0;
+    lv_draw_buf_destroy(buf);
+    return value;
+}
+
 int outlined(lv_obj_t* grid) {
     int hit = -1;
     for (uint32_t i = 0; i < lv_obj_get_child_count(grid); ++i) {
@@ -152,6 +167,37 @@ TEST_CASE_METHOD(UserIconsFx, "icon grid: the user's icons follow the built-ins 
     CHECK(outlined(grid) == 1);
     refresh_icon_grid(grid, "custom:flux");
     CHECK(outlined(grid) == 3);
+}
+
+TEST_CASE_METHOD(UserIconsFx, "user icons: a file replaced by hand draws its new picture",
+                 "[user_icons][icons]") {
+    lv_obj_t* grid = lv_obj_create(test_screen());
+    populate_icon_grid(grid, kBuiltIns, 2, "", [](const char*) {});
+    REQUIRE(drawn(lv_obj_find_by_name(lv_obj_get_child(grid, 3), "glyph")).image);
+
+    // Replaced in the folder (all ink now, so its corners are no longer clear), then a
+    // picker opens again.
+    std::vector<uint8_t> ink(40 * 40 * 4, 0);
+    for (size_t i = 3; i < ink.size(); i += 4) {
+        ink[i] = 255;
+    }
+    unsigned char* png = nullptr;
+    size_t size = 0;
+    REQUIRE(lodepng_encode32(&png, &size, ink.data(), 40, 40) == 0);
+    std::filesystem::remove(icons() + "/flux.png");
+    helix::test::write_bytes(icons() + "/flux.png", png, size);
+    free(png);
+    lv_obj_t* again = lv_obj_create(test_screen());
+    populate_icon_grid(again, kBuiltIns, 2, "", [](const char*) {});
+
+    // The open cell and a size never drawn before both show the new picture.
+    CHECK(corner_alpha(lv_obj_find_by_name(lv_obj_get_child(again, 3), "glyph")) == 255);
+    const char* attrs[] = {"src", "custom:flux", "size", "xl", nullptr};
+    auto* big = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "icon", attrs));
+    REQUIRE(big);
+    CHECK(drawn(big).image);
+    CHECK(corner_alpha(big) == 255);
+    lv_obj_delete(big);
 }
 
 TEST_CASE_METHOD(UserIconsFx, "icon grid: an empty folder says where icons come from",

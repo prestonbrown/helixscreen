@@ -19,6 +19,7 @@
 #include "printer_images.h"
 #include "printer_state.h"
 #include "settings_manager.h"
+#include "stb_alloc_budget.h"
 #include "wizard_config_paths.h"
 
 #include <spdlog/spdlog.h>
@@ -566,9 +567,16 @@ PrinterImageManager::import_image(const std::string& source_path) {
     // Extract base name from source
     std::string stem{hfs::stem(source_path)};
 
-    // Load with stbi — force 4 channels (RGBA)
+    // Load with stbi — force 4 channels (RGBA), within the memory a picture of the
+    // declared size needs: a small file whose stream inflates without end fails here.
     int w = 0, h = 0, channels = 0;
-    uint8_t* pixels = stbi_load(source_path.c_str(), &w, &h, &channels, 4);
+    uint8_t* pixels = nullptr;
+    {
+        const auto bytes = helix::text_io::file_size(source_path).value_or(0);
+        StbAllocBudget budget(
+            stb_decode_budget(validation.width, validation.height, static_cast<size_t>(bytes)));
+        pixels = stbi_load(source_path.c_str(), &w, &h, &channels, 4);
+    }
     if (!pixels) {
         result.error = "Failed to decode image: " + std::string(stbi_failure_reason());
         spdlog::error("[PrinterImageManager] {}", result.error);

@@ -9,9 +9,11 @@
 
 #include "../test_helpers/icon_test_images.h"
 #include "../test_helpers/unique_temp_dir.h"
+#include "stb_alloc_budget.h"
 #include "user_icons.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -241,4 +243,89 @@ TEST_CASE("user icons: the folder offers at most kMaxIcons, in name order", "[us
     REQUIRE(store.find("i064"));
     CHECK(store.find("i064")->status == Status::OverLimit);
     CHECK(store.find("i063")->status == Status::Ok);
+}
+
+TEST_CASE("user icons: a PNG that inflates past its declared size fails within a budget",
+          "[user_icons][stb_budget]") {
+    ScopedTempDir dir("user_icons_bomb");
+    const std::string bomb = helix::test::png_bomb(512, 512, 48u * 1024 * 1024);
+    REQUIRE(bomb.size() <= kMaxSourceBytes);
+    helix::test::write_bytes(dir.file("bomb.png"), bomb.data(), bomb.size());
+    REQUIRE(check_file(dir.file("bomb.png")) == Status::Ok); // its header is plausible
+
+    helix::StbAllocBudget outer(SIZE_MAX / 2); // sees every stb allocation the decode makes
+    CHECK(convert(dir.file("bomb.png"), dir.file("bomb.bin")) == Status::Undecodable);
+    CHECK(outer.peak() < 8u * 1024 * 1024);
+    CHECK_FALSE(std::filesystem::exists(dir.file("bomb.bin")));
+
+    // A real picture of the largest size still fits.
+    REQUIRE(helix::test::write_square_png(dir.file("big.png"), kMaxSourceSide, kMaxSourceSide));
+    CHECK(convert(dir.file("big.png"), dir.file("big.bin")) == Status::Ok);
+}
+
+TEST_CASE("user icons: the stb budget refuses what would pass its ceiling",
+          "[user_icons][stb_budget]") {
+    {
+        helix::StbAllocBudget budget(1000);
+        void* p = helix::stb_budget_malloc(600);
+        REQUIRE(p);
+        CHECK(helix::stb_budget_malloc(500) == nullptr);
+        void* q = helix::stb_budget_realloc(p, 900);
+        REQUIRE(q);
+        CHECK(helix::stb_budget_realloc(q, 1100) == nullptr);
+        helix::stb_budget_free(q);
+        void* r = helix::stb_budget_malloc(1000); // freed memory counts no more
+        CHECK(r);
+        helix::stb_budget_free(r);
+        CHECK(budget.peak() == 1000);
+    }
+    void* free_again = helix::stb_budget_malloc(4096); // no budget: no ceiling
+    CHECK(free_again);
+    helix::stb_budget_free(free_again);
+}
+
+TEST_CASE("user icons: a failed conversion is remembered across restarts until the file changes",
+          "[user_icons]") {
+    ScopedTempDir dir("user_icons_failed");
+    const std::string icons = dir.file("icons");
+    const std::string cache = dir.file("cache");
+    std::filesystem::create_directories(icons);
+    const std::string bomb = helix::test::png_bomb(64, 64, 4u * 1024 * 1024);
+    helix::test::write_bytes(icons + "/bomb.png", bomb.data(), bomb.size());
+    {
+        Store first(icons, cache);
+        first.scan();
+        CHECK(first.cached_bin("bomb").empty());
+    }
+    Store next(icons, cache); // a restart
+    next.scan();
+    REQUIRE(next.find("bomb"));
+    CHECK(next.find("bomb")->status == Status::Undecodable);
+    CHECK(next.usable_names().empty());
+
+    // A conversion that never finished (the process died in it) counts as failed too.
+    REQUIRE(helix::test::write_square_png(icons + "/crash.png", 16, 16));
+    const std::string key = cache_key(icons + "/crash.png");
+    helix::test::write_bytes(failure_file(cache, "crash", key), "undecodable", 11);
+    next.scan();
+    REQUIRE(next.find("crash"));
+    CHECK(next.find("crash")->status == Status::Undecodable);
+
+    // A new file under the name is tried afresh.
+    std::filesystem::remove(icons + "/bomb.png");
+    REQUIRE(helix::test::write_square_png(icons + "/bomb.png", 16, 16));
+    next.scan();
+    CHECK_FALSE(next.cached_bin("bomb").empty());
+}
+
+TEST_CASE("user icons: a copy that kept size and mtime is still a new file to the cache",
+          "[user_icons]") {
+    ScopedTempDir dir("user_icons_key");
+    REQUIRE(helix::test::write_square_png(dir.file("a.png"), 16, 16));
+    std::filesystem::copy_file(dir.file("a.png"), dir.file("b.png"));
+    std::filesystem::last_write_time(dir.file("b.png"),
+                                     std::filesystem::last_write_time(dir.file("a.png")));
+    REQUIRE(std::filesystem::file_size(dir.file("a.png")) ==
+            std::filesystem::file_size(dir.file("b.png")));
+    CHECK(cache_key(dir.file("a.png")) != cache_key(dir.file("b.png")));
 }

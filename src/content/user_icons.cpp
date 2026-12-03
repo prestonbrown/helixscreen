@@ -3,8 +3,10 @@
 
 #include "user_icons.h"
 
+#include "core/file_io.h"
 #include "lvgl.h"
 #include "lvgl_image_writer.h"
+#include "stb_alloc_budget.h"
 #include "stb_image.h"
 #include "stb_image_resize.h"
 
@@ -46,15 +48,25 @@ int extension_rank(std::string_view filename) {
     return -1;
 }
 
+/// An O_RDONLY descriptor on @p path, or -1: a symlink, a FIFO, a device or a folder is
+/// refused, and O_NONBLOCK keeps a FIFO from blocking the open.
+int open_regular(const std::string& path, struct stat* st) {
+    const int fd = ::open(path.c_str(), O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+    if (fd < 0) {
+        return -1;
+    }
+    if (::fstat(fd, st) != 0 || !S_ISREG(st->st_mode)) {
+        ::close(fd);
+        return -1;
+    }
+    return fd;
+}
+
 /// The whole file, refusing a symlink, a non-regular file and anything over the cap.
 Status read_source(const std::string& path, std::vector<uint8_t>& out) {
-    const int fd = ::open(path.c_str(), O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
-    if (fd < 0) {
-        return Status::Missing;
-    }
     struct stat st {};
-    if (::fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) {
-        ::close(fd);
+    const int fd = open_regular(path, &st);
+    if (fd < 0) {
         return Status::Missing;
     }
     if (static_cast<uint64_t>(st.st_size) > kMaxSourceBytes) {
@@ -79,7 +91,8 @@ Status read_source(const std::string& path, std::vector<uint8_t>& out) {
 }
 
 /// Size, magic and declared dimensions of bytes already read.
-Status check_bytes(const std::vector<uint8_t>& bytes, ImageFormat* format) {
+Status check_bytes(const std::vector<uint8_t>& bytes, ImageFormat* format, int* w_out = nullptr,
+                   int* h_out = nullptr) {
     const ImageFormat f = sniff_format(bytes.data(), bytes.size());
     if (format) {
         *format = f;
@@ -96,6 +109,10 @@ Status check_bytes(const std::vector<uint8_t>& bytes, ImageFormat* format) {
     }
     if (static_cast<uint32_t>(w) > kMaxSourceSide || static_cast<uint32_t>(h) > kMaxSourceSide) {
         return Status::TooManyPx;
+    }
+    if (w_out && h_out) {
+        *w_out = w;
+        *h_out = h;
     }
     return Status::Ok;
 }
@@ -161,6 +178,8 @@ const char* status_reason(Status status) {
         return "ok";
     case Status::Missing:
         return "missing";
+    case Status::Unreadable:
+        return "unreadable";
     case Status::TooLarge:
         return "too_large";
     case Status::TooManyPx:
@@ -242,6 +261,10 @@ std::vector<uint8_t> mono_mask(const uint8_t* rgba, uint32_t w, uint32_t h) {
     return mask;
 }
 
+Status read_icon_file(const std::string& path, std::vector<uint8_t>& out) {
+    return read_source(path, out);
+}
+
 Status check_file(const std::string& path, ImageFormat* format) {
     std::vector<uint8_t> bytes;
     const Status read = read_source(path, bytes);
@@ -253,18 +276,24 @@ Status check_file(const std::string& path, ImageFormat* format) {
 
 Status convert(const std::string& src_path, const std::string& out_bin) {
     std::vector<uint8_t> bytes;
+    int w = 0;
+    int h = 0;
     Status status = read_source(src_path, bytes);
     if (status == Status::Ok) {
-        status = check_bytes(bytes, nullptr);
+        status = check_bytes(bytes, nullptr, &w, &h);
     }
     if (status != Status::Ok) {
         return status;
     }
-    int w = 0;
-    int h = 0;
     int channels = 0;
-    uint8_t* rgba =
-        stbi_load_from_memory(bytes.data(), static_cast<int>(bytes.size()), &w, &h, &channels, 4);
+    uint8_t* rgba = nullptr;
+    {
+        // The memory a picture of the declared size needs, no more: a stream that
+        // inflates past it fails here instead of taking the board's memory.
+        StbAllocBudget budget(stb_decode_budget(w, h, bytes.size()));
+        rgba = stbi_load_from_memory(bytes.data(), static_cast<int>(bytes.size()), &w, &h,
+                                     &channels, 4);
+    }
     if (!rgba || w <= 0 || h <= 0) {
         stbi_image_free(rgba);
         return Status::Undecodable;
@@ -291,18 +320,25 @@ Status convert(const std::string& src_path, const std::string& out_bin) {
 }
 
 std::string cache_key(const std::string& path) {
-    std::error_code ec;
-    const auto size = std::filesystem::file_size(path, ec);
-    if (ec) {
+    struct stat st {};
+    if (::lstat(path.c_str(), &st) != 0) {
         return {};
     }
-    const auto mtime = std::filesystem::last_write_time(path, ec);
-    if (ec) {
-        return {};
-    }
+#if defined(__APPLE__)
+    const auto& mtime = st.st_mtimespec;
+    const auto& ctime = st.st_ctimespec;
+#else
+    const auto& mtime = st.st_mtim;
+    const auto& ctime = st.st_ctim;
+#endif
+    // The change time and inode tell apart two same-size files a copy gave one mtime.
     uint64_t h = 14695981039346656037ULL;
-    h = fnv1a(h, static_cast<uint64_t>(size));
-    h = fnv1a(h, static_cast<uint64_t>(mtime.time_since_epoch().count()));
+    for (const uint64_t v :
+         {static_cast<uint64_t>(st.st_size), static_cast<uint64_t>(mtime.tv_sec),
+          static_cast<uint64_t>(mtime.tv_nsec), static_cast<uint64_t>(ctime.tv_sec),
+          static_cast<uint64_t>(ctime.tv_nsec), static_cast<uint64_t>(st.st_ino)}) {
+        h = fnv1a(h, v);
+    }
     char buf[17];
     std::snprintf(buf, sizeof(buf), "%016llx", static_cast<unsigned long long>(h));
     return buf;
@@ -312,10 +348,56 @@ std::string cache_file(const std::string& cache_dir, std::string_view name, std:
     return cache_dir + "/" + std::string(name) + "." + std::string(key) + ".bin";
 }
 
+std::string failure_file(const std::string& cache_dir, std::string_view name,
+                         std::string_view key) {
+    return cache_dir + "/" + std::string(name) + "." + std::string(key) + ".failed";
+}
+
+Status status_from_reason(std::string_view reason) {
+    for (Status s : {Status::Ok, Status::Missing, Status::Unreadable, Status::TooLarge,
+                     Status::TooManyPx, Status::NotImage, Status::Undecodable, Status::Blank,
+                     Status::Duplicate, Status::OverLimit, Status::WriteFailed}) {
+        if (reason == status_reason(s)) {
+            return s;
+        }
+    }
+    return Status::Undecodable;
+}
+
+Status convert_once(const std::string& src_path, const std::string& cache_dir,
+                    std::string_view name, std::string_view key) {
+    // The failure record is written before the decode and removed after it succeeds, so a
+    // conversion that kills the process is not tried again on every start.
+    const std::string failed = failure_file(cache_dir, name, key);
+    text_io::write_file(failed, status_reason(Status::Undecodable));
+    const Status status = convert(src_path, cache_file(cache_dir, name, key));
+    if (status == Status::Ok) {
+        ::unlink(failed.c_str());
+    } else {
+        text_io::write_file(failed, status_reason(status));
+    }
+    return status;
+}
+
+ImageFormat sniff_file(const std::string& path) {
+    struct stat st {};
+    const int fd = open_regular(path, &st);
+    if (fd < 0) {
+        return ImageFormat::Unknown;
+    }
+    uint8_t head[16];
+    ssize_t n = 0;
+    do {
+        n = ::read(fd, head, sizeof(head));
+    } while (n < 0 && errno == EINTR);
+    ::close(fd);
+    return n > 0 ? sniff_format(head, static_cast<size_t>(n)) : ImageFormat::Unknown;
+}
+
 Store::Store(std::string icons_dir, std::string cache_dir)
     : icons_dir_(std::move(icons_dir)), cache_dir_(std::move(cache_dir)) {}
 
-void Store::scan() {
+bool Store::scan() {
     // name -> (extension rank, filename) of the file that wins it.
     std::map<std::string, std::pair<int, std::string>> winners;
     std::vector<Icon> losers;
@@ -347,17 +429,26 @@ void Store::scan() {
 
     std::vector<Icon> next;
     next.reserve(winners.size() + losers.size());
+    std::set<std::string> keep; // cache and failure files a current source still matches
     size_t usable = 0;
     for (const auto& [name, held] : winners) {
         Icon icon{name, held.second, Status::Ok};
+        const std::string src = icons_dir_ + "/" + icon.filename;
         std::error_code ec;
-        if (std::filesystem::file_size(icons_dir_ + "/" + icon.filename, ec) > kMaxSourceBytes) {
+        const auto size = std::filesystem::file_size(src, ec);
+        const std::string key = cache_key(src);
+        if (ec || key.empty()) {
+            icon.status = Status::Unreadable;
+        } else if (size > kMaxSourceBytes) {
             icon.status = Status::TooLarge;
-        } else if (const auto f = failed_.find(name);
-                   f != failed_.end() &&
-                   f->second.first == cache_key(icons_dir_ + "/" + icon.filename)) {
-            // A conversion that failed stays failed until the file changes.
-            icon.status = f->second.second;
+        } else {
+            keep.insert(name + "." + key + ".bin");
+            keep.insert(name + "." + key + ".failed");
+            // A conversion that failed, or never finished, stays failed until the
+            // file changes, across restarts.
+            if (const auto reason = text_io::read_file(failure_file(cache_dir_, name, key), 64)) {
+                icon.status = status_from_reason(*reason);
+            }
         }
         if (icon.status == Status::Ok && ++usable > kMaxIcons) {
             icon.status = Status::OverLimit;
@@ -369,29 +460,24 @@ void Store::scan() {
                      [](const Icon& a, const Icon& b) { return a.name < b.name; });
     icons_ = std::move(next);
 
-    // Cache files whose source is gone or changed.
-    std::set<std::string> keep;
-    for (const Icon& icon : icons_) {
-        if (icon.status == Status::Ok || icon.status == Status::OverLimit) {
-            const std::string key = cache_key(icons_dir_ + "/" + icon.filename);
-            if (!key.empty()) {
-                keep.insert(icon.name + "." + key + ".bin");
-            }
-        }
-    }
+    // Cache and failure files whose source is gone or changed.
+    bool swept = false;
     if (DIR* dir = ::opendir(cache_dir_.c_str())) {
         std::vector<std::string> stale;
         while (const dirent* e = ::readdir(dir)) {
             const std::string f = e->d_name;
-            if (f.size() > 4 && f.compare(f.size() - 4, 4, ".bin") == 0 && !keep.count(f)) {
+            const bool ours = (f.size() > 4 && f.compare(f.size() - 4, 4, ".bin") == 0) ||
+                              (f.size() > 7 && f.compare(f.size() - 7, 7, ".failed") == 0);
+            if (ours && !keep.count(f)) {
                 stale.push_back(f);
             }
         }
         ::closedir(dir);
         for (const std::string& f : stale) {
-            ::unlink((cache_dir_ + "/" + f).c_str());
+            swept |= ::unlink((cache_dir_ + "/" + f).c_str()) == 0;
         }
     }
+    return swept;
 }
 
 std::vector<std::string> Store::usable_names() const {
@@ -434,15 +520,24 @@ std::string Store::cached_bin(std::string_view name) {
         return bin;
     }
     std::filesystem::create_directories(cache_dir_, ec);
-    const Status status = convert(src, bin);
+    const Status status = convert_once(src, cache_dir_, name, key);
     if (status != Status::Ok) {
         spdlog::warn("[UserIcons] {} cannot be an icon: {}", icon->filename, status_reason(status));
         icon->status = status;
-        failed_[icon->name] = {key, status};
         return {};
     }
     spdlog::info("[UserIcons] Imported {} as icon '{}'", icon->filename, icon->name);
     return bin;
+}
+
+bool Store::is_converted(std::string_view name) const {
+    const Icon* icon = find(name);
+    if (!icon || icon->status != Status::Ok) {
+        return true; // nothing left to convert
+    }
+    const std::string key = cache_key(icons_dir_ + "/" + icon->filename);
+    std::error_code ec;
+    return !key.empty() && std::filesystem::exists(cache_file(cache_dir_, name, key), ec);
 }
 
 } // namespace helix::user_icons

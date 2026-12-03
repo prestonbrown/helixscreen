@@ -84,13 +84,16 @@ std::shared_ptr<FileUpload> FileUpload::open(const std::string& final_path, Vali
     Check check = [final_path, validate = std::move(validate)](const std::string& tmp) {
         return validate && validate(tmp) ? Verdict{final_path, {}} : Verdict{{}, "invalid_theme"};
     };
+    Placed placed;
+    if (on_placed) {
+        placed = [on_placed = std::move(on_placed)](const std::string&) { on_placed(); };
+    }
     return open_checked(final_path + ".part", std::move(check), std::move(reply_name),
-                        std::move(on_placed));
+                        std::move(placed));
 }
 
 std::shared_ptr<FileUpload> FileUpload::open_checked(const std::string& tmp_path, Check check,
-                                                     std::string reply_name,
-                                                     std::function<void()> on_placed) {
+                                                     std::string reply_name, Placed on_placed) {
     std::shared_ptr<FileUpload> u(new FileUpload());
     u->tmp_path_ = tmp_path;
     u->check_ = std::move(check);
@@ -142,7 +145,7 @@ SetupReply FileUpload::finish() {
     }
     const Verdict verdict = check_ ? check_(tmp_path_) : Verdict{{}, "invalid"};
     if (verdict.final_path.empty()) {
-        return json_reply(400, {{"reason", verdict.reason}});
+        return json_reply(verdict.status, {{"reason", verdict.reason}});
     }
     // Never replaces a file that appeared while this one arrived.
     if (!rename_no_replace(tmp_path_, verdict.final_path)) {
@@ -152,7 +155,7 @@ SetupReply FileUpload::finish() {
     done_ = true;
     spdlog::info("[WebSetup] '{}' uploaded by a paired browser", reply_name_);
     if (on_placed_) {
-        on_placed_();
+        on_placed_(verdict.final_path);
     }
     return json_reply(201, {{"name", reply_name_}});
 }
