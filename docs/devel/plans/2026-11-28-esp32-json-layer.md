@@ -1,6 +1,9 @@
 # ESP32 JSON layer: measured cost and plan (#1918)
 
-Status: phase 1 landed (`f7dd59dd8a`). Phase 3's first slice is built: constant string lists
+Status: phase 1 (option C) is withdrawn: firmware code does parse with a callback
+(`src/printer/filament_database.cpp#read_asset_types` reads only the material types out of
+`filaments.json`), so the callback parser stays in the image. `scripts/esp32_json_cost.py` landed
+and stays. Phase 3's first slice is built: constant string lists
 (`json::array({"a", "b"})`) in every file the firmware compiles go through one out-of-line
 `helix::json_util::string_array()` (`src/core/json_utils.cpp`), 36 sites in the firmware's own
 `build_subscription_objects` and 53 in shared code. Its measured saving is recorded here
@@ -152,6 +155,10 @@ inline function no TU calls costs no flash. **Estimated saving: about 0 flash.**
 compile time, not as a size lever.
 
 ### C. Drop the unused callback parser (firmware vendored header only)
+
+**Withdrawn.** The callback parser is not unused: `filament_database.cpp` parses `filaments.json`
+with one, and without it the firmware has no material table. `tests/python/test_esp32_json_shim.py`
+pins a callback parse through the firmware header.
 
 A `HELIX LOCAL CHANGE` block in `components/helixnet/shim/nlohmann/json.hpp` (the precedent
 block is at the `std::string` input adapter) makes `parser::parse()` construct only
