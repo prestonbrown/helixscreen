@@ -349,7 +349,8 @@ TEST_CASE_METHOD(XMLTestFixture, "a token color with a binding over it follows a
 }
 
 // A status color handed down through a component prop (history_list_row's
-// row_status) is the author's, whichever token or literal the caller passed.
+// row_status) is the author's: a token the caller passed follows the switch as
+// that token, and a literal stays as written.
 TEST_CASE_METHOD(XMLTestFixture, "a text color passed through a component prop survives a switch",
                  "[theme][xml]") {
     RestoreTheme restore;
@@ -372,13 +373,55 @@ TEST_CASE_METHOD(XMLTestFixture, "a text color passed through a component prop s
     REQUIRE(root != nullptr);
     lv_obj_t* done = named(named(root, "done"), "row_status");
     lv_obj_t* failed = named(named(root, "failed"), "row_status");
-    const uint32_t success = const_rgb("success");
-    REQUIRE(text_rgb(done) == success);
-    REQUIRE(success != hex(theme.light.text_muted));
+    REQUIRE(text_rgb(done) == const_rgb("success"));
 
     theme_manager_apply_theme(theme, false);
-    CHECK(text_rgb(done) == success);
+    const uint32_t light_success = const_rgb("success");
+    REQUIRE(light_success != hex(theme.light.text_muted));
+    CHECK(text_rgb(done) == light_success);
     CHECK(text_rgb(failed) == 0xD03030);
+}
+
+// The Appearance overlay hands overlay_panel bg_color="#screen_bg", which
+// reaches the panel root through the $bg_color prop; the header sits on that
+// root, so its title and back arrow are only readable if the root follows.
+TEST_CASE_METHOD(XMLTestFixture,
+                 "an overlay open during a mode switch matches one built in the new mode",
+                 "[theme][xml][overlay]") {
+    RestoreTheme restore;
+    const auto theme = helix::get_builtin_fallback_theme();
+    theme_manager_apply_theme(theme, true);
+    REQUIRE(hex(theme.dark.screen_bg) != hex(theme.light.screen_bg));
+    REQUIRE(hex(theme.dark.card_bg) != hex(theme.light.card_bg));
+
+    REQUIRE(register_component("header_bar"));
+    REQUIRE(register_component("overlay_panel"));
+    REQUIRE(lv_xml_register_component_from_data("lr_screen_bg_overlay", R"(<component>
+  <view extends="overlay_panel" title="Appearance" bg_color="#screen_bg"/>
+</component>)") == LV_RESULT_OK);
+    REQUIRE(lv_xml_register_component_from_data("lr_default_bg_overlay", R"(<component>
+  <view extends="overlay_panel" title="Default"/>
+</component>)") == LV_RESULT_OK);
+
+    lv_obj_t* open = create_component("lr_screen_bg_overlay");
+    lv_obj_t* open_default = create_component("lr_default_bg_overlay");
+    REQUIRE(open != nullptr);
+    REQUIRE(open_default != nullptr);
+    REQUIRE(bg_rgb(open) == hex(theme.dark.screen_bg));
+    REQUIRE(bg_rgb(open_default) == hex(theme.dark.card_bg));
+
+    theme_manager_apply_theme(theme, false);
+    CHECK(bg_rgb(open) == hex(theme.light.screen_bg));
+    CHECK(bg_rgb(open_default) == hex(theme.light.card_bg));
+
+    lv_obj_t* fresh = create_component("lr_screen_bg_overlay");
+    REQUIRE(fresh != nullptr);
+    CHECK(bg_rgb(fresh) == hex(theme.light.screen_bg));
+    CHECK(text_rgb(named(open, "header_title")) == text_rgb(named(fresh, "header_title")));
+    CHECK(text_rgb(named(open, "back_icon")) == text_rgb(named(fresh, "back_icon")));
+    INFO("back arrow contrast on the switched panel = "
+         << contrast(text_rgb(named(open, "back_icon")), bg_rgb(open)));
+    CHECK(contrast(text_rgb(named(open, "back_icon")), bg_rgb(open)) >= 3.0);
 }
 
 TEST_CASE_METHOD(XMLTestFixture,
