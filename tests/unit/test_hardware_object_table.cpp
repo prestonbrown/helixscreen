@@ -267,14 +267,16 @@ TEST_CASE("hw table: value-carrying temperature_sensor objects are not temperatu
     CHECK(obj("temperature_sensor weight_shelf").kind == ObjectKind::TemperatureSensor);
 }
 
-TEST_CASE("hw table: value-carrying sections match the lowercased config names",
-          "[hw_object_table]") {
+TEST_CASE("hw table: value-carrying sensors match in any case", "[hw_object_table]") {
+    // A config section written in lowercase names an object of the same case.
     const nlohmann::json body = nlohmann::json::object();
     for (const char* name : {"temperature_sensor cutvalue", "temperature_sensor weightvalue",
                              "temperature_sensor filamentvalue"}) {
         INFO(name);
+        CHECK(obj(name).kind == ObjectKind::ValueSensor);
         CHECK(classify_section(name, body).kind == ObjectKind::ValueSensor);
     }
+    CHECK(classify_section("temperature_sensor cutValue", body).kind == ObjectKind::ValueSensor);
     CHECK(classify_section("temperature_sensor chamber_temp", body).kind ==
           ObjectKind::TemperatureSensor);
 }
