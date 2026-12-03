@@ -1440,6 +1440,17 @@ TEST_CASE("FilamentPath plan: sensor bands only where the unit reports the senso
     }
 }
 
+TEST_CASE("FilamentPath plan: once its strand leaves the hub, no lane stays drawn over the bus",
+          "[filament-path][plan][bus]") {
+    auto d = make_data(helix::PathTopology::HUB);
+    load_active(*d, 2, PathSegment::NOZZLE);
+    REQUIRE(plan_for(*d).top_route >= 0);
+    // Unloaded: the canvas replans into the same plan, and no strand reaches the hub now.
+    d->filament_segment = static_cast<int>(PathSegment::NONE);
+    d->active_slot = -1;
+    CHECK(plan_for(*d).top_route == -1);
+}
+
 TEST_CASE("FilamentPath plan: filament stuck in the hub with no lane fills the idle trunk",
           "[filament-path][plan][stuck]") {
     auto d = make_data(helix::PathTopology::HUB);
@@ -3148,11 +3159,19 @@ TEST_CASE("FilamentPath: a lone lane turns along the bus to the trunk, filleted,
 
 TEST_CASE("FilamentPath: a path keeping its bypass's room lays out the same drawn or not",
           "[filament-path][plan][bus][no-jump]") {
+    // A pass-through unit whose four outlets stand close together, as an HTLF's do.
+    static const helix::ui::tray::RailFaceArt kArt{4,         1.69235f, 0.44159f, 0.10514f,
+                                                   -0.00212f, 0.44159f, 0.99392f};
+    const bool through_art = GENERATE(false, true);
     const bool buffer = GENERATE(false, true);
     const bool scaled = GENERATE(false, true);
-    CAPTURE(buffer, scaled);
+    // Short canvases too, where the art, the hub and the buffer give up their room.
+    const int shrink = GENERATE(0, 15, 30, 45);
+    CAPTURE(through_art, buffer, scaled, shrink);
     auto d = make_data(helix::PathTopology::HUB);
     d->buffer_present = buffer;
+    if (through_art)
+        d->rail_art = &kArt;
     if (scaled) {
         d->view_hub_h = 24;
         d->view_unit = 10.0f;
@@ -3162,14 +3181,15 @@ TEST_CASE("FilamentPath: a path keeping its bypass's room lays out the same draw
         d->show_bypass = shown;
         d->bypass_room = room;
         BaseGeometry at = g;
-        at.height = linear_hub_required_height(*d, g);
+        at.height = linear_hub_required_height(*d, g) * (100 - shrink) / 100;
         const LinearHubFrame f = compute_linear_hub_frame(*d, at);
-        return std::array<int32_t, 6>{at.height,    f.hub_y,    f.buffer_y,
-                                      f.toolhead_y, f.nozzle_y, f.bypass_merge_y};
+        return std::array<int32_t, 12>{
+            at.height,   f.hub_y,     f.buffer_y, f.toolhead_y, f.nozzle_y,       f.bypass_merge_y,
+            f.through.y, f.through.h, f.output_y, f.has_buffer, f.sync_on_output, f.tool_scale};
     };
     const auto drawn = laid_out(true, true);
     // Whether the bypass is drawn moves a ratio layout's path where it keeps no room for it.
-    if (!scaled)
+    if (!scaled && shrink == 0)
         REQUIRE(laid_out(false, false) != drawn);
     CHECK(laid_out(false, true) == drawn);
     CHECK(laid_out(true, false) == drawn);
