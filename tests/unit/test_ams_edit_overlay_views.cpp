@@ -406,6 +406,55 @@ TEST_CASE_METHOD(BoxWinsFixture, "a box-held lane shows the box and names only a
     close_editor_overlay();
 }
 
+TEST_CASE_METHOD(BoxWinsFixture, "the summary says when the printer holds no material for the lane",
+                 "[ams_edit_overlay][box_wins][endless_spool]") {
+    AmsState::instance().init_subjects(true);
+    lv_subject_t* endless = lv_xml_get_subject(nullptr, "ams_endless_state");
+    REQUIRE(endless != nullptr);
+    const int endless_before = lv_subject_get_int(endless);
+    lv_subject_set_int(endless, static_cast<int>(helix::printer::EndlessSpoolStatusKind::On));
+    SlotInfo agreeing = box_lane();
+    agreeing.material = "ASA";
+    agreeing.color_rgb = 0x000000;
+
+    backend->set_firmware_lacks_slot_material_for_testing(true);
+    open(true, agreeing);
+    REQUIRE(access.spool_disagrees() == 0);
+    CHECK(access.firmware_lacks_material() == 1);
+    lv_obj_t* note = access.widget("firmware_material_note");
+    lv_obj_t* drag_bar = access.widget("weight_slider_row");
+    REQUIRE(note != nullptr);
+    REQUIRE(drag_bar != nullptr);
+    // The note takes the drag bar's line, so the action row stays on screen.
+    CHECK_FALSE(lv_obj_is_hidden(note));
+    CHECK(lv_obj_is_hidden(drag_bar));
+    // With Endless Spool off, nothing is lost by it.
+    lv_subject_set_int(endless, static_cast<int>(helix::printer::EndlessSpoolStatusKind::Off));
+    CHECK(lv_obj_is_hidden(note));
+    CHECK_FALSE(lv_obj_is_hidden(drag_bar));
+    lv_subject_set_int(endless,
+                       static_cast<int>(helix::printer::EndlessSpoolStatusKind::OnWithoutBackup));
+    CHECK_FALSE(lv_obj_is_hidden(note));
+    close_editor_overlay();
+
+    // The page has one note line: a disagreeing spool's note, with its
+    // actions, takes it.
+    open(true, box_lane());
+    REQUIRE(access.spool_disagrees() == 1);
+    CHECK(lv_obj_is_hidden(access.widget("firmware_material_note")));
+    CHECK_FALSE(lv_obj_is_hidden(access.widget("spool_disagreement_note")));
+    CHECK(lv_obj_is_hidden(access.widget("weight_slider_row")));
+    close_editor_overlay();
+
+    backend->set_firmware_lacks_slot_material_for_testing(false);
+    open(true, agreeing);
+    CHECK(access.firmware_lacks_material() == 0);
+    CHECK(lv_obj_is_hidden(access.widget("firmware_material_note")));
+    CHECK_FALSE(lv_obj_is_hidden(access.widget("weight_slider_row")));
+    close_editor_overlay();
+    lv_subject_set_int(endless, endless_before);
+}
+
 TEST_CASE_METHOD(BoxWinsFixture,
                  "re-applying keeps the lane's product and temperatures only for its own vendor",
                  "[ams_edit_overlay][box_wins]") {

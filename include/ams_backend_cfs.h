@@ -21,6 +21,7 @@ namespace helix::printer {
 #include "ams_cfs_calibration.h"
 #include "ams_print_area_intrusion.h"
 #include "ams_print_routing.h"
+#include "ams_slot_material_codes.h"
 #include "ams_spoolman_tag_links.h"
 #include "ams_subscription_backend.h"
 #include "async_lifetime_guard.h"
@@ -38,6 +39,7 @@ namespace helix::printer {
 #include <optional>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace helix {
@@ -130,7 +132,8 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
                       public ICfsCalibration,
                       public IPrintRouting,
                       public IPrintAreaIntrusion,
-                      public ISpoolmanTagLinks {
+                      public ISpoolmanTagLinks,
+                      public helix::ISlotMaterialCodes {
   public:
     AmsBackendCfs(IMoonrakerAPI* api, helix::IMoonrakerClient* client);
 
@@ -146,6 +149,9 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
         }
         if (tag == helix::type_tag<ISpoolmanTagLinks>()) {
             return static_cast<ISpoolmanTagLinks*>(this);
+        }
+        if (tag == helix::type_tag<helix::ISlotMaterialCodes>()) {
+            return static_cast<helix::ISlotMaterialCodes*>(this);
         }
         return AmsSubscriptionBackend::capability(tag);
     }
@@ -341,6 +347,11 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// The fork's swap chain where it publishes one; otherwise another loaded
     /// slot in this slot's same_material group, -1 when none is loaded.
     [[nodiscard]] std::optional<int> runout_backup_for(int slot) const override;
+
+    /// The lane record names a material this box has no code for, its
+    /// recycled base included, and the box reports none for the bay: its
+    /// same_material groups leave the slot out.
+    [[nodiscard]] bool firmware_lacks_slot_material(int slot) const override;
 
   protected:
     /// The auto-refill setter: BOX_ENABLE_AUTO_REFILL, or the fork's _BOX_SET_RUNOUT_SWAP.
@@ -840,15 +851,22 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// generic code for it, then any code this box reported for the material.
     /// A catalog code is written in the full form the box reported it, and an
     /// unreported one only when it is generic (prefix 0, the form a K1's
-    /// tn_data.json carries). "" when the box has no code for the material.
+    /// tn_data.json carries). With none for the material itself and
+    /// MaterialCodeReach::OrRecycledBase, a recycled grade takes the code of
+    /// the material it recycles ("RePETG" takes PETG's); every other name stays
+    /// without one ("Silk PLA", "PETG-CF15"), since its base polymer's code
+    /// would pair it with plain stock. "" when the box has no code for it.
     /// Caller holds mutex_.
-    [[nodiscard]] std::string material_code_locked(const std::string& material,
-                                                   const std::string& brand,
-                                                   const std::string& catalog_id) const;
+    enum class MaterialCodeReach { ExactOnly, OrRecycledBase };
+    [[nodiscard]] std::string
+    material_code_locked(const std::string& material, const std::string& brand,
+                         const std::string& catalog_id,
+                         MaterialCodeReach reach = MaterialCodeReach::OrRecycledBase) const;
 
     /// Whether @p lane's record names a material this stock box has no code
-    /// for. The box then still carries the previous label's code, and the
-    /// record's material is what the lane shows. Caller holds mutex_.
+    /// of its own for. The box then carries the previous label's code or its
+    /// polymer's, and the record's material is what the lane shows. Caller
+    /// holds mutex_.
     [[nodiscard]] bool record_material_stands_locked(helix::ams::LaneId lane) const;
 
     /// Whether @p lane's record names a brand. Caller holds mutex_.
@@ -1360,6 +1378,10 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// reads EMPTY-with-retained-identity again until the label is rewritten.
     /// All access under mutex_.
     std::unordered_map<int, std::string> pushed_material_codes_;
+
+    /// Bays whose last frame carried no material code the parse could read.
+    /// All access under mutex_.
+    std::unordered_set<int> bays_without_material_;
 
     /// A bay's last identity write the box has not restated yet: the
     /// fingerprint it will report once it has, and when the expectation lapses

@@ -5370,6 +5370,7 @@
   <translation tag="The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting." zh="打印机尚未告知如何切换到此打印头。请在其耗材系统完成连接后重试。"/>
   <translation tag="The printer did not say whether it is printing. Try again." zh="打印机未报告是否正在打印。请重试。"/>
   <translation tag="The printer did not start the tower." zh="打印机未启动测试塔。"/>
+  <translation tag="The printer doesn&apos;t know this material, so Endless Spool can&apos;t pair it." zh="打印机不认识此材料，因此无限料盘无法为其配对。"/>
   <translation tag="The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye." zh="打印机在角落挤出并重复，直到读数一致为止。你无需用肉眼判断任何东西。"/>
   <translation tag="The printer finishes this measurement on its own." zh="打印机会自行完成这次测量。"/>
   <translation tag="The printer halted this print and cannot resume it. Restart from the beginning?" zh="打印机已停止此打印且无法恢复。从头重新开始？"/>
@@ -6663,6 +6664,7 @@
   <translation tag="{} of {} points" zh="{} / {} 个点"/>
   <translation tag="{} of {} steps didn&apos;t finish" zh="{}/{} 个步骤未完成"/>
   <translation tag="{} of {} steps finished. Review them, then save them all at once." zh="已完成 {} 个步骤，共 {} 个。请查看，然后一次性全部保存。"/>
+  <translation tag="{} on the linked spool" zh="{} (关联的料盘)"/>
   <translation tag="{} packages to update" zh="{} 个软件包待更新"/>
   <translation tag="{} plucks agree, {} heard" zh="{} 次拨弦一致，共听到 {} 次"/>
   <translation tag="{} preset" zh="{} 个预设"/>

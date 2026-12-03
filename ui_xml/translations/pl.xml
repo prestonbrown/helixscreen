@@ -5436,6 +5436,7 @@
   <translation tag="The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting." pl="Drukarka nie podała jeszcze, jak pobrać tę głowicę. Spróbuj ponownie, gdy jej system filamentu zakończy łączenie."/>
   <translation tag="The printer did not say whether it is printing. Try again." pl="Drukarka nie podała, czy drukuje. Spróbuj ponownie."/>
   <translation tag="The printer did not start the tower." pl="Drukarka nie uruchomiła wieży."/>
+  <translation tag="The printer doesn&apos;t know this material, so Endless Spool can&apos;t pair it." pl="Drukarka nie zna tego materiału, więc Nieskończona szpula nie może jej sparować."/>
   <translation tag="The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye." pl="Drukarka wytłacza w rogu i powtarza, aż odczyty będą zgodne. Niczego nie oceniasz na oko."/>
   <translation tag="The printer finishes this measurement on its own." pl="Drukarka sama dokończy ten pomiar."/>
   <translation tag="The printer halted this print and cannot resume it. Restart from the beginning?" pl="Drukarka przerwała ten wydruk i nie może go wznowić. Zacząć od początku?"/>
@@ -6747,6 +6748,7 @@
   <translation tag="{} of {} points" pl="{} z {} punktów"/>
   <translation tag="{} of {} steps didn&apos;t finish" pl="{} z {} kroków się nie zakończyło"/>
   <translation tag="{} of {} steps finished. Review them, then save them all at once." pl="Zakończono {} z {} kroków. Przejrzyj je, potem zapisz wszystkie naraz."/>
+  <translation tag="{} on the linked spool" pl="{} na powiązanej szpuli"/>
   <translation tag="{} packages to update" pl="Pakiety do aktualizacji: {}"/>
   <translation tag="{} plucks agree, {} heard" pl="{} szarpnięć się zgadza, usłyszano {}"/>
   <translation tag="{} preset" pl="Ustawienie {}"/>
