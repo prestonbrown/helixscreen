@@ -452,6 +452,8 @@
       img.alt = "";
       row.appendChild(img);
       row.appendChild(el("span", "sname", t.name));
+      // A mono icon takes the tile's color; a color one keeps its own.
+      if (t.style) row.appendChild(el("span", "dim", t.style === "color" ? "full color" : "one color"));
       if (t.status !== "ok") {
         row.appendChild(el("span", "pstatus st-invalid", t.status === "pending" ? "not checked" : "not used"));
         row.appendChild(el("span", "dim", iconReason(t.status) || t.status));

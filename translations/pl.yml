@@ -5975,6 +5975,7 @@ translations:
   The filament went into the toolhead past its feeder. Load it by hand.: Filament wszedł do głowicy z pominięciem podajnika. Załaduj go ręcznie.
   This toolhead has no automatic feeder. Load the filament by hand.: Ta głowica nie ma automatycznego podajnika. Załaduj filament ręcznie.
   This head until a tool change; Save after the print to apply it to every head: Ta głowica do zmiany narzędzia; Zapisz po wydruku, aby zastosować do każdej głowicy
+  This icon keeps its own colors.: 'Ta ikona zachowuje własne kolory.'
   ? This installs the HelixScreen helper macros on the printer and adds them to printer.cfg. A print is running, so Klipper restarts after it finishes.
   : To zainstaluje makra pomocnicze HelixScreen na drukarce i doda je do printer.cfg. Trwa wydruk, więc Klipper zrestartuje się po jego zakończeniu.
   This installs the HelixScreen helper macros on the printer, adds them to printer.cfg, and restarts Klipper.: To zainstaluje makra pomocnicze HelixScreen na drukarce, doda je do printer.cfg i zrestartuje Klippera.

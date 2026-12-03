@@ -72,6 +72,10 @@ bool started_new_job(PrintState lifecycle) {
     return lifecycle == PrintState::Preparing || lifecycle == PrintState::Printing;
 }
 
+bool began_new_job(PrintState prev, PrintState current) {
+    return started_new_job(current) && !started_new_job(prev) && prev != PrintState::Paused;
+}
+
 bool should_notify_print_ended(PrintState prev, PrintState current, PrintOutcome outcome) {
     const bool is_terminal = (current == PrintState::Complete || current == PrintState::Cancelled ||
                               current == PrintState::Error);
@@ -150,6 +154,11 @@ static void on_print_state_changed_for_notification(lv_observer_t* observer,
     // death, so once it has been taken down these calls are no-ops.
     if (started_new_job(lifecycle)) {
         publish_ui_request({UiRequestKind::DismissPrintCompletion});
+    }
+    // A fault dialog the last job left up describes a job that is over. Edge,
+    // not level: a fault raised once this job began belongs to it and stays.
+    if (began_new_job(prev_lifecycle, lifecycle)) {
+        publish_ui_request({UiRequestKind::DismissStaleFaultModals});
     }
 
     if (should_notify_print_ended(prev_lifecycle, lifecycle, outcome)) {

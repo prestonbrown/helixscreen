@@ -381,7 +381,7 @@ pictures every icon picker offers under "Your icons" (`include/user_icons.h`,
 
 | Route | Does |
 |---|---|
-| `GET icons` | `{"icons":[{"name","file","status","used_by"}],"max_bytes","max_side","max_icons"}`; `used_by` names each tile showing the icon, on any printer, as "Printer: Tile". One request converts at most four new files; the rest are `pending` until a later one |
+| `GET icons` | `{"icons":[{"name","file","status","style","used_by"}],"max_bytes","max_side","max_icons"}`; `style` is `mono` (takes the tile's color) or `color` (keeps its own), present once the icon is converted; `used_by` names each tile showing the icon, on any printer, as "Printer: Tile". One request converts at most four new files; the rest are `pending` until a later one |
 | `POST upload/icon?name=` | The picture as the raw body, at most 512 KB. 201; 400 `bad_name`/`empty`/`not_image`/`too_many_pixels`/`undecodable`/`blank`; 409 `exists`/`limit`; 413; 507 `no_space`/`write_failed` |
 | `GET icons/file?name=` | An icon's source file, typed by its magic bytes and named `<name>.<png\|jpg\|bmp>`, never by the folder's file name |
 | `POST icons/delete` | `{"name"}`; 409 `in_use` with `used_by` while a tile shows it |

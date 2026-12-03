@@ -20,7 +20,9 @@
  *
  * Registered dialogs are swept when the condition clears — in practice when
  * Klipper transitions back to READY, driven from EmergencyStopOverlay's
- * existing klippy_state observer.
+ * existing klippy_state observer — and when a new print begins
+ * (UiRequestKind::DismissStaleFaultModals from the print lifecycle observer),
+ * since a fault the last job left up says nothing about the next one.
  *
  * This lives in its own translation unit rather than inside ui_notification.cpp
  * so tests can drive the registry without raising notifications.
@@ -74,9 +76,10 @@ bool fault_modal_showing(const std::string& key);
  *
  * **Main thread only.**
  *
+ * @param reason Why the faults are stale, for the log ("Printer fault cleared")
  * @return Number of modals actually dismissed
  */
-int dismiss_fault_modals();
+int dismiss_fault_modals(const char* reason = "Printer fault cleared");
 
 /**
  * @brief Name the dialog that now restates the printer fault

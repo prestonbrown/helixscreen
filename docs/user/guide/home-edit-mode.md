@@ -142,7 +142,7 @@ Every icon picker (Macro Button, Power, Temperature Sensors and the fan picker) 
 - **From a computer:** upload it on the **Files** tab of [Web Setup](web-setup/files.md#custom-icons), or
 - **From Mainsail or Fluidd:** put the file in the `helixscreen/icons` folder of the printer's configuration files, or copy it there over SSH (`~/printer_data/config/helixscreen/icons/` on most printers).
 
-A picture is a PNG, JPG or BMP of at most 512 KB and 512 x 512 pixels; HelixScreen offers up to 64. The file name becomes the icon's name. The icon takes the tile's color like a built-in icon, and follows the theme and dark mode: transparent pixels are the background, and in a picture with no transparency, light pixels are the background and dark ones are the icon. A square picture with the drawing filling most of it looks best.
+A picture is a PNG, JPG or BMP of at most 512 KB and 512 x 512 pixels; HelixScreen offers up to 64. The file name becomes the icon's name. A black-and-white or grey picture takes the tile's color like a built-in icon, and follows the theme and dark mode: transparent pixels are the background, and in a picture with no transparency, light pixels are the background and dark ones are the icon. A picture in color keeps its own colors in every theme; while one is selected, the color choice under it is turned off and says "This icon keeps its own colors." A square picture with the drawing filling most of it looks best.
 
 If you delete a file a tile uses, the tile shows its usual icon again and keeps your choice, so putting the file back brings your icon back.
 

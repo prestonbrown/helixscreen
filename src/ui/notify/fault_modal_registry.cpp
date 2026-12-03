@@ -6,6 +6,8 @@
 #include "ui_modal.h"
 #include "ui_utils.h"
 
+#include "notice.h"
+
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
@@ -164,13 +166,19 @@ void track_fault_modal(lv_obj_t* dialog, const std::string& key) {
     lv_obj_add_event_cb(dialog, forget_fault_modal, LV_EVENT_DELETE, nullptr);
 }
 
-int dismiss_fault_modals() {
+int dismiss_fault_modals(const char* reason) {
     const int dismissed = hide_fault_modals();
     if (dismissed > 0) {
-        spdlog::info("[FaultModal] Printer fault cleared - dismissed {} stale modal(s)", dismissed);
+        spdlog::info("[FaultModal] {} - dismissed {} stale modal(s)", reason, dismissed);
     }
     return dismissed;
 }
+
+namespace {
+const UiRequestRegistration s_new_job_request{
+    UiRequestKind::DismissStaleFaultModals,
+    [](const UiRequest&) { dismiss_fault_modals("New print started"); }};
+} // namespace
 
 void set_fault_carrier(lv_obj_t* dialog) {
     // Callers may hold a dialog a backdrop tap already deleted. backdrop_for()

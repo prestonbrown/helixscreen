@@ -418,6 +418,11 @@ constexpr Row kKlipperRows[] = {
      nullptr, nullptr},
     {"GC-3", "Malformed command '", nullptr, nullptr, false, C::Command, S::FollowPrint, nullptr,
      nullptr, nullptr},
+    // A wait (M109, M190, TEMPERATURE_WAIT) that HEATER_INTERRUPT cut short.
+    // Someone sent it on purpose, so it is never a fault: our own cancel
+    // expects the answer, and another sender's is worth a toast.
+    {"GC-7", "Command interrupted", nullptr, nullptr, false, C::Command, S::Interrupt, nullptr,
+     nullptr, nullptr},
     // A macro that stops on purpose (action_raise_error) raises a CommandError
     // carrying its own message, which is the reason the user needs to read.
     {"GC-6", "Error evaluating '", "CommandError: ",

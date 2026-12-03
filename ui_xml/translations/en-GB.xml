@@ -139,6 +139,7 @@
   <translation tag="The printer has not reported whether Auto-Replenish is on" en-GB="The printer has not reported whether Auto-Replenish is on"/>
   <translation tag="The printer may home and move the toolhead, then the motorized tensioners set the X and Y belts. Keep the bed and gantry clear." en-GB="The printer may home and move the toolhead, then the motorised tensioners set the X and Y belts. Keep the bed and gantry clear."/>
   <translation tag="Theme Colors" en-GB="Theme Colours"/>
+  <translation tag="This icon keeps its own colors." en-GB="This icon keeps its own colours."/>
   <translation tag="This printer fills its gates from Spoolman. Make color, material and spool changes in Spoolman." en-GB="This printer fills its gates from Spoolman. Make colour, material and spool changes in Spoolman."/>
   <translation tag="This wait ends only at its temperature: canceling takes an emergency stop and a firmware restart." en-GB="This wait ends only at its temperature: cancelling takes an emergency stop and a firmware restart."/>
   <translation tag="Translucent" en-GB="Translucent"/>

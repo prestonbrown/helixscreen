@@ -99,14 +99,15 @@ enum class UiRequestKind {
     OfferClearAfterUnverifiedInsert,      ///< Main thread; @ref UiRequest::slot is the lane
     PromptEndHeldNozzleOffsetCalibration, ///< Main thread
     OpenHardwareHealth,                   ///< Main thread
-    OpenPrintStatus,        ///< Main thread; a no-op while print status is on the stack
-    ExpectKlippyDisconnect, ///< Any thread; in effect before publish returns
-    ExpectKlippyRestart,    ///< Any thread; @ref UiRequest::api is the connection about to drop
-    ExpectMoonrakerRestart, ///< Any thread; in effect before publish returns
-    ShowUpdateNotification, ///< Main thread; the release-notes subjects are already set
-    ShowPrintCompletion,    ///< Main thread; @ref UiRequest::code is the ended PrintJobState, @ref
-                            ///< UiRequest::text its display name
-    DismissPrintCompletion, ///< Main thread; a new job makes the last one's result stale
+    OpenPrintStatus,         ///< Main thread; a no-op while print status is on the stack
+    ExpectKlippyDisconnect,  ///< Any thread; in effect before publish returns
+    ExpectKlippyRestart,     ///< Any thread; @ref UiRequest::api is the connection about to drop
+    ExpectMoonrakerRestart,  ///< Any thread; in effect before publish returns
+    ShowUpdateNotification,  ///< Main thread; the release-notes subjects are already set
+    ShowPrintCompletion,     ///< Main thread; @ref UiRequest::code is the ended PrintJobState, @ref
+                             ///< UiRequest::text its display name
+    DismissPrintCompletion,  ///< Main thread; a new job makes the last one's result stale
+    DismissStaleFaultModals, ///< Main thread; a new job makes the last one's fault dialogs stale
     OfferUnclaimedToolheadAsBypass, ///< Main thread; filament at the toolhead no lane claims
     DismissUnclaimedToolheadPrompt, ///< Main thread; that filament is accounted for now
     kCount

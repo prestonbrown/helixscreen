@@ -639,3 +639,29 @@ TEST_CASE("started_new_job decides when the last print's result is stale",
         REQUIRE_FALSE(started_new_job(PrintState::Error));
     }
 }
+
+TEST_CASE("began_new_job is the edge into a job, never a continuation",
+          "[printcompletion][faultmodal][2249]") {
+    // A fault dialog the last job left up is swept on this edge, so an edge
+    // inside one job would take down a fault that job still owns.
+    SECTION("from no job into one") {
+        for (PrintState prev :
+             {PrintState::Idle, PrintState::Complete, PrintState::Cancelled, PrintState::Error}) {
+            CAPTURE(static_cast<int>(prev));
+            CHECK(began_new_job(prev, PrintState::Preparing));
+            CHECK(began_new_job(prev, PrintState::Printing));
+        }
+    }
+
+    SECTION("within one job") {
+        CHECK_FALSE(began_new_job(PrintState::Preparing, PrintState::Printing));
+        CHECK_FALSE(began_new_job(PrintState::Paused, PrintState::Printing));
+        CHECK_FALSE(began_new_job(PrintState::Printing, PrintState::Printing));
+        CHECK_FALSE(began_new_job(PrintState::Printing, PrintState::Paused));
+    }
+
+    SECTION("a job ending") {
+        CHECK_FALSE(began_new_job(PrintState::Printing, PrintState::Cancelled));
+        CHECK_FALSE(began_new_job(PrintState::Cancelled, PrintState::Idle));
+    }
+}
