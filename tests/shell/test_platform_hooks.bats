@@ -593,11 +593,11 @@ INIT_SCRIPT="config/helixscreen.init"
 set -f
 children=""
 if [ -r "/proc/$PPID/task/$PPID/children" ]; then
-    read -r children < "/proc/$PPID/task/$PPID/children" 2>/dev/null || true
+    read -r children 2>/dev/null < "/proc/$PPID/task/$PPID/children" || true
 else
     for f in /proc/[0-9]*/stat; do
-        read -r line < "$f" 2>/dev/null || continue
-        rest=${line#*) }
+        read -r line 2>/dev/null < "$f" || continue
+        rest=${line##*) }
         set -- $rest
         [ "$2" = "$PPID" ] && children="$children ${line%% *}"
     done
@@ -607,8 +607,8 @@ for pid in $children; do
     if kill -STOP "$pid" 2>/dev/null; then
         i=0
         while [ "$i" -lt 100 ]; do
-            read -r line < "/proc/$pid/stat" 2>/dev/null || break
-            rest=${line#*) }
+            read -r line 2>/dev/null < "/proc/$pid/stat" || break
+            rest=${line##*) }
             case "$rest" in
                 T*) break ;;
             esac
@@ -633,7 +633,7 @@ if [ -f "\${0%/*}/held" ]; then
     while [ "\$i" -lt 200 ]; do
         [ -d "/proc/\$p" ] || break
         w=""
-        read -r w < "/proc/\$p/wchan" 2>/dev/null || true
+        read -r w 2>/dev/null < "/proc/\$p/wchan" || true
         case "\$w" in
             *partner*|*fifo*|*pipe*) break ;;
         esac
