@@ -325,6 +325,41 @@ TEST_CASE("Overview plan: a toolchanger of 64 tools gets a route to every nozzle
     CHECK(std::fabs(end.x - (float)calc_tool_x(63, 64, L.x_off, L.width)) < 0.5f);
 }
 
+TEST_CASE("Overview plan: more routes than the router takes, after a plan it routed, all draw",
+          "[system_path][filament_path][tube_router]") {
+    // 32 tools from one unit, then eight more from a second unit to their right: the first 32
+    // routes start and end where they did, and the router takes only 32.
+    auto d = multi();
+    d->unit_count = 1;
+    d->unit_x_positions[0] = 1600;
+    d->unit_x_positions[1] = 3000;
+    for (int u = 0; u < 2; u++) {
+        d->unit_topology[u] = 2;
+        d->unit_has_hub_sensor[u] = false;
+    }
+    d->unit_tool_count[0] = 32;
+    d->unit_first_tool[0] = 0;
+    d->unit_tool_count[1] = 8;
+    d->unit_first_tool[1] = 32;
+    d->total_tools = 40;
+    d->active_tool = 0;
+    constexpr lv_area_t kWide = {0, 0, 3199, 599};
+    static PathPlan plan;
+    OverviewBoxes boxes;
+    plan_overview(*d, compute_sys_layout(*d, kWide), plan, boxes);
+    REQUIRE(plan.route_count == 32);
+    REQUIRE(d->route_memo.routes_fit);
+
+    d->unit_count = 2;
+    OverviewBoxes more;
+    plan_overview(*d, compute_sys_layout(*d, kWide), plan, more);
+    REQUIRE(plan.route_count == 40);
+    int empty = 0;
+    for (int i = 0; i < plan.route_count; i++)
+        empty += plan.routes[i].path.count <= 0;
+    CHECK(empty == 0);
+}
+
 // Every head style, so the art heads whose inlet sits below the glyph top
 // (Jabberwocky the deepest) are pinned along with the default glyph.
 TEST_CASE("Overview plan: toolchanger tubes end at each head style's filament inlet",
