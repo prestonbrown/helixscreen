@@ -230,6 +230,17 @@ void helix::ui::fit_dialog_to_screen(lv_obj_t* dialog) {
     }
 }
 
+namespace {
+/// Whether @p obj is @p root or stands inside it.
+bool in_tree(lv_obj_t* obj, const lv_obj_t* root) {
+    for (; obj; obj = lv_obj_get_parent(obj)) {
+        if (obj == root)
+            return true;
+    }
+    return false;
+}
+} // namespace
+
 void ModalStack::push(lv_obj_t* backdrop, lv_obj_t* dialog, const std::string& component_name,
                       Modal* owner) {
     stack_.push_back({helix::ui::WeakWidget(backdrop),
@@ -239,6 +250,12 @@ void ModalStack::push(lv_obj_t* backdrop, lv_obj_t* dialog, const std::string& c
                       owner,
                       true,
                       {}});
+    // The dialog's own controls joined the group as they were created; focus that landed on
+    // one of them (an empty group focuses the first member it gets) is not the screen's.
+    lv_group_t* group = lv_group_get_default();
+    lv_obj_t* focused = group ? lv_group_get_focused(group) : nullptr;
+    if (focused && !in_tree(focused, backdrop))
+        stack_.back().focus_before = helix::ui::WeakWidget(focused);
     sync_chrome_cover(*this);
     // Fit now, then again once the owner's on_show() has filled the content.
     helix::ui::fit_dialog_to_screen(dialog);
@@ -510,6 +527,28 @@ lv_obj_t* ModalStack::lowest_covering_backdrop() const {
         }
     }
     return nullptr;
+}
+
+void ModalStack::return_focus(lv_obj_t* backdrop) {
+    lv_group_t* group = lv_group_get_default();
+    lv_obj_t* focused = group ? lv_group_get_focused(group) : nullptr;
+    if (!backdrop || !focused || !in_tree(focused, backdrop))
+        return;
+    lv_obj_t* before = nullptr;
+    for (const auto& entry : stack_) {
+        if (entry.backdrop.get() == backdrop)
+            before = entry.focus_before.get();
+    }
+    if (before && lv_obj_get_group(before) == group && !group->frozen) {
+        // It held the focus with the screen as it is now, so it needs no scrolling to.
+        const bool scrolls = lv_obj_is_scroll_on_focus(before);
+        lv_obj_set_scroll_on_focus(before, false);
+        lv_group_focus_obj(before);
+        lv_obj_set_scroll_on_focus(before, scrolls);
+        return;
+    }
+    lv_obj_send_event(focused, LV_EVENT_DEFOCUSED, nullptr);
+    group->obj_focus = nullptr;
 }
 
 bool ModalStack::mark_exiting(lv_obj_t* backdrop) {
@@ -906,6 +945,7 @@ Modal::~Modal() {
 
         // Hide immediately without calling virtual on_hide() - derived class already destroyed
         // Note: lv_obj_safe_delete handles focus group cleanup (helix::ui::defocus_tree)
+        stack.return_focus(backdrop_);
         stack.remove(backdrop_);
         helix::ui::safe_delete(backdrop_);
         // dialog_ is a child of backdrop_ and was destroyed with it
@@ -1129,6 +1169,7 @@ void Modal::hide(lv_obj_t* dialog, ModalCloseReason reason) {
     disarm_tree(backdrop, dialog);
 
     // Remove entire tree from focus group to prevent scroll-on-focus during exit animation
+    stack.return_focus(backdrop);
     helix::ui::defocus_tree(backdrop);
 
     // Mark as exiting (stays in stack until animation completes)
@@ -1315,6 +1356,7 @@ void Modal::hide(ModalCloseReason reason) {
     dialog_ = nullptr;
 
     // Remove entire tree from focus group to prevent scroll-on-focus during exit animation
+    ModalStack::instance().return_focus(backdrop);
     helix::ui::defocus_tree(backdrop);
 
     // Mark as exiting (stays in stack until animation completes)

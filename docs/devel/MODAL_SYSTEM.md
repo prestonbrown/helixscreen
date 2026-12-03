@@ -686,6 +686,17 @@ visible modal back above the overlay it just brought forward
 (`ModalStack::raise_visible_to_foreground`), and closing a modal raises the ones still
 visible. An overlay pushed while a dialog is up appears beneath it.
 
+### Focus goes back where it was
+
+With a keyboard attached the app has a default input group, and a tap focuses whatever it
+lands on in it, so a tap on a dialog's control leaves the focus inside the dialog. Left to
+LVGL, taking the dialog's controls out of the group on close would move that focus to the
+group's previous member, often the last row of the screen behind, whose scroll-on-focus
+scrolls that screen to its end. Every close path (`Modal::hide`, the owner-less hide, an
+instance destroyed while it shows) calls `ModalStack::return_focus` first: the focus goes
+back to what held it when the dialog opened, without scrolling to it, or, when that is gone,
+to nothing until the next key or tap. The screen behind stays scrolled as the user left it.
+
 ### Tags: app modals and plugin dialogs
 
 Each stack entry may carry a tag: empty for the app's own modals, the plugin id for a
