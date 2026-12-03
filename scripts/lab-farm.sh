@@ -41,8 +41,9 @@
 #
 # Never while printing: print_stats.state must read standby, complete, cancelled or error
 # before the claim, right before the stop, before the walk, and before the restore; anything
-# else, unreadable included, is busy. Busy before the stop skips the device untouched. Busy at
-# restore time leaves the staged app (a working UI) for the print and polls every
+# else, unreadable included, is busy. Busy before the stop skips the device untouched, and so
+# does a set FlashForge PA-sweep driver latch (output_pin enable_pin_tmc_x/_y not 0, asked at
+# the same two points) or settings older than config_version 35. Busy at restore time leaves the staged app (a working UI) for the print and polls every
 # LAB_RESTORE_POLL seconds up to LAB_RESTORE_WAIT, then restores; past that bound, or on a
 # signal while it waits, it is RESTORE-PENDING.
 #
@@ -468,7 +469,8 @@ state_listing() { # <install>
     for _d in $(state_dirs "$1" | sort -u); do
         _h=$(hp "$_d")
         [ -e "$_h" ] || { echo "S $_d absent"; continue; }
-        find "$_h" 2>/dev/null | sort | while IFS= read -r p; do
+        # "$_h/" so a root that is itself a link is walked, not just named.
+        find "$_h/" 2>/dev/null | sed 's#//*$##; s#//#/#g' | sort | while IFS= read -r p; do
             case "$p" in "$_h"/cache|"$_h"/cache/*|"$_h"/logs|"$_h"/logs/*) continue ;; esac
             _rel="$_d${p#"$_h"}"
             if [ -L "$p" ]; then echo "S $_rel l $(readlink "$p")"
@@ -478,7 +480,7 @@ state_listing() { # <install>
             fi
         done
     done
-    if [ -e "$R/tmp/helix-screen-safe-mode.flag" ]; then echo "S /tmp/helix-screen-safe-mode.flag present"
+    if [ -e "$(hp /tmp/helix-screen-safe-mode.flag)" ]; then echo "S /tmp/helix-screen-safe-mode.flag present"
     else echo "S /tmp/helix-screen-safe-mode.flag absent"; fi
 }
 
@@ -871,6 +873,30 @@ lf_mr_port() {
     esac
 }
 
+# The FlashForge PA-sweep driver latches that read set (output_pin enable_pin_tmc_x/_y not 0),
+# one per line; 1 when Moonraker cannot be asked. The dev build's pa_run_recovery answers a
+# set latch with live G-code the installed release never sends, so such a board is skipped.
+# A board without those pins lists nothing.
+lf_pa_latched() {
+    local body
+    body=$(lf_run curl -fsS --max-time 5 \
+        "$D_MR/printer/objects/query?output_pin%20enable_pin_tmc_x&output_pin%20enable_pin_tmc_y" 2>/dev/null) ||
+        return 1
+    jq -r '.result.status // {} | to_entries[]
+           | select(.key | startswith("output_pin enable_pin_tmc_"))
+           | select((.value.value // 0) != 0) | .key' <<<"$body" 2>/dev/null
+}
+
+# lf_pa_skip_reason: why the PA latch check skips this device, or nothing.
+lf_pa_skip_reason() {
+    local pins
+    if ! pins=$(lf_pa_latched); then
+        echo "could not read the PA-sweep driver latches"
+    elif [ -n "$pins" ]; then
+        echo "PA-sweep driver latch set ($(tr '\n' ',' <<<"$pins" | sed 's/,$//')): the staged app would send its recovery G-code"
+    fi
+}
+
 # A Moonraker URL with a loopback host names the device itself: ask it at the ssh host.
 lf_unloop() { # <url>
     local host=${D_HOST#*@} rest=${1#*://} h
@@ -916,6 +942,7 @@ lf_start_cmd() {
 lf_db_item() {
     local ns=${1%%:*} key="" code tmp
     [ "$ns" = "$1" ] || key=${1#*:}
+    if [ "$1" = webcams ]; then lf_webcam_list "$2"; return; fi
     tmp=$(mktemp) || return 1
     code=$(lf_run curl -sS --max-time 10 -o "$tmp" -w '%{http_code}' --get --data-urlencode "namespace=$ns" \
         ${key:+--data-urlencode "key=$key"} "$D_MR/server/database/item" 2>/dev/null) || code=""
@@ -923,6 +950,23 @@ lf_db_item() {
         200) if [ -n "$key" ]; then jq -S '{value: .result.value}' "$tmp"
              else jq -S '.result.value // {}' "$tmp"; fi >"$2" 2>/dev/null || code="" ;;
         404) echo '{}' >"$2" ;;
+    esac
+    rm -f "$tmp"
+    [ "$code" = 200 ] || [ "$code" = 404 ]
+}
+
+# Moonraker's webcams, read through its webcam API, the only way its live list changes:
+# {"<uid>": {fields}} for each webcam not sourced from moonraker.conf; {} when Moonraker has
+# no webcam API (404). 1 when unreadable.
+lf_webcam_list() { # <out file>
+    local code tmp
+    tmp=$(mktemp) || return 1
+    code=$(lf_run curl -sS --max-time 10 -o "$tmp" -w '%{http_code}' "$D_MR/server/webcams/list" 2>/dev/null) ||
+        code=""
+    case "$code" in
+        200) jq -S '[.result.webcams // [] | .[] | select(.source != "config")]
+                    | map({(.uid): del(.uid)}) | add // {}' "$tmp" >"$1" 2>/dev/null || code="" ;;
+        404) echo '{}' >"$1" ;;
     esac
     rm -f "$tmp"
     [ "$code" = 200 ] || [ "$code" = 404 ]
@@ -960,6 +1004,18 @@ LF_DB_ACTIONS='
     elif ($b | has_path($p)) then "POST\t\($p | join("."))"
     else "DELETE\t\($p | join("."))" end'
 
+# Webcams act on whole webcams by uid, through the webcam API: POST puts a changed one back
+# in place, READD posts one the run removed (Moonraker gives it a new uid), DELETE removes
+# one the run added.
+LF_WEBCAM_ACTIONS='
+  ($b[0]) as $b | ($l[0]) as $l | ($c[0]) as $c
+  | ([$b, $l] | map(keys) | add | unique)[] as $k
+  | select($b[$k] != $l[$k])
+  | if $c[$k] != $l[$k] then "SKIP\t\($k)"
+    elif ($b | has($k)) and ($l | has($k)) then "POST\t\($k)"
+    elif ($b | has($k)) then "READD\t\($k)"
+    else "DELETE\t\($k)" end'
+
 # A namespace:key item acts on exactly that key: one line, or none when it did not change.
 LF_DB_KEY_ACTION='
   ($b[0]) as $b | ($l[0]) as $l | ($c[0]) as $c
@@ -984,6 +1040,21 @@ lf_db_restore() { # <before dir> <left dir> <log>
         while IFS=$'\t' read -r act k; do
             [ -n "$k" ] || continue
             echo "$act $ns $k" >>"$3"
+            if [ "$item" = webcams ]; then
+                lf_kick "$(lf_restore_deadline)" || return 3
+                case "$act" in
+                    POST|READD)
+                        jq -c --arg k "$k" --arg act "$act" \
+                            '.[$k] + (if $act == "POST" then {uid: $k} else {} end)' "$b" |
+                            lf_run curl -fsS --max-time 10 -X POST -H 'Content-Type: application/json' \
+                                --data @- "$D_MR/server/webcams/item" >/dev/null 2>&1 || return 1 ;;
+                    DELETE)
+                        lf_run curl -fsS --max-time 10 -X DELETE --get --data-urlencode "uid=$k" \
+                            "$D_MR/server/webcams/item" >/dev/null 2>&1 || return 1 ;;
+                esac
+                case "$act" in POST|READD|DELETE) written+="$item"$'\n' ;; esac
+                continue
+            fi
             case "$act" in
                 POST)
                     lf_kick "$(lf_restore_deadline)" || return 3
@@ -1000,7 +1071,9 @@ lf_db_restore() { # <before dir> <left dir> <log>
                 DOT) dots=1 ;;
             esac
             case "$act" in POST|DELETE) written+="$item"$'\n' ;; esac
-        done < <(if [ -n "$key" ]; then
+        done < <(if [ "$item" = webcams ]; then
+                     jq -rn --slurpfile b "$b" --slurpfile l "$l" --slurpfile c "$c" "$LF_WEBCAM_ACTIONS"
+                 elif [ -n "$key" ]; then
                      jq -rn --slurpfile b "$b" --slurpfile l "$l" --slurpfile c "$c" --arg k "$key" "$LF_DB_KEY_ACTION"
                  else
                      jq -rn --slurpfile b "$b" --slurpfile l "$l" --slurpfile c "$c" "$LF_DB_ACTIONS"
@@ -1011,6 +1084,11 @@ lf_db_restore() { # <before dir> <left dir> <log>
         [ -n "$item" ] || continue
         ns=${item%%:*}; key=""; [ "$ns" = "$item" ] || key=${item#*:}
         lf_db_item "$item" "$2/$ns.final.json" || return 1
+        if [ "$item" = webcams ]; then
+            # A webcam posted again carries a new uid: compare the webcams themselves.
+            [ "$(jq -cS '[.[]] | sort' "$1/$ns.json")" = "$(jq -cS '[.[]] | sort' "$2/$ns.final.json")" ] || return 2
+            continue
+        fi
         if [ -n "$key" ]; then
             [ "$(jq -cS . "$1/$ns.json")" = "$(jq -cS . "$2/$ns.final.json")" ] || return 2
             continue
@@ -1070,6 +1148,8 @@ D_KEEP_CLAIM=0   # the restore did not verify: the claim stays
 LF_SIGNAL=""     # a signal that arrived during a restore, acted on once it ends
 LF_IN_EXIT=0     # the EXIT trap runs: signals stay ignored to the end
 D_KICKER=""      # the dead-man kicker that runs during the walk
+RESTORE_STATE=ok # the last restore: ok | pending | failed (lf_restore)
+RESTORE_WHAT=""  # what that restore could not put back
 
 lf_release() {
     [ "$D_CLAIMED" = 1 ] || return 0
@@ -1166,23 +1246,31 @@ lf_changed_targets() {
 # no self-update; and, for every printer, the startup actions that would send G-code or a
 # Moonraker write with no one asking: the one-shot firmware z-offset persistence command
 # recorded as already sent, an owed timelapse-mode restore dropped, and the LED power-on and
-# auto-state switched off. Written back over the copy and read again; 1 on any failure.
+# auto-state switched off, and a runout recovery owed to the other head dropped. Written back
+# over the copy and read again; 1 on any failure, with the reason on stdout.
 LF_STAGE_SETTINGS_EDIT='
   .telemetry_enabled = false
   | .update.auto_mode = 0
-  | if (.printers | type) == "object" then .printers |= with_entries(.value |= (
+  | if (.printers | type) == "object" then .printers |= with_entries(
+      # .printers also holds plain settings beside the printer entries (show_printer_switcher).
+      if (.value | type) != "object" then . else .value |= (
         .zoffset_persistence_enable_sent = true
+        | if (.runout_other_head | type) == "object" then del(.runout_other_head.pending_restore) else . end
         | if (.timelapse | type) == "object" then del(.timelapse.pending_mode_restore) else . end
         | if (.leds | type) == "object" then .leds.led_on_at_start = false
             | if (.leds.auto_state | type) == "object" then .leds.auto_state.enabled = false else . end
-          else . end))
+          else . end) end)
     else . end'
 lf_stage_settings() {
-    local src="$D_OUT/stage-settings.orig.json" new="$D_OUT/stage-settings.json"
+    local src="$D_OUT/stage-settings.orig.json" new="$D_OUT/stage-settings.json" err
     lf_remote catfile "$D_STAGE/config/settings.json" >"$src"
-    jq "$LF_STAGE_SETTINGS_EDIT" "$src" >"$new" 2>/dev/null || return 1
-    lf_ssh "cat > $(shquote "$(lf_hp "$D_STAGE/config/settings.json")")" <"$new" >/dev/null 2>&1 || return 1
-    [ "$(lf_remote catfile "$D_STAGE/config/settings.json")" = "$(cat "$new")" ]
+    if ! err=$(jq "$LF_STAGE_SETTINGS_EDIT" "$src" 2>&1 >"$new"); then
+        echo "jq: $(tr '\n' ' ' <<<"$err" | sed 's/^jq: //; s/ *$//')"; return 1
+    fi
+    lf_ssh "cat > $(shquote "$(lf_hp "$D_STAGE/config/settings.json")")" <"$new" >/dev/null 2>&1 ||
+        { echo "the write failed"; return 1; }
+    [ "$(lf_remote catfile "$D_STAGE/config/settings.json")" = "$(cat "$new")" ] ||
+        { echo "it did not read back as written"; return 1; }
 }
 
 # The dead-man's bound while the restore runs: long enough for one install manifest; and,
@@ -1434,10 +1522,11 @@ lf_inventory() {
 # --- one device ---------------------------------------------------------------------------
 
 lf_device() { # <row index>
-    local out reason walk_rc pid free need bad
+    local out reason walk_rc pid free need bad why
     lf_load "$1"
     D_OUT="$OUT/$D_NAME"; D_VERSION=""; D_RSS=""; D_LAUNCHER=""; D_DRM_HOLDER=""; D_REAL_WRITTEN=""
     D_SNAP_BEFORE=""; D_SNAP_SECS=0; D_KEEP_CLAIM=0; D_STOPPED=0; D_CLAIMED=0; D_DB_BEFORE=0
+    RESTORE_STATE=ok; RESTORE_WHAT=""
     mkdir -p "$D_OUT"
     lf_log "$D_NAME ($D_HOST)"
 
@@ -1458,6 +1547,11 @@ lf_device() { # <row index>
     fi
     if ! lf_idle; then
         lf_verdict SKIPPED "printer not idle (print_stats.state=${D_STATE:-unreadable})"; return
+    fi
+    local pa_why
+    pa_why=$(lf_pa_skip_reason)
+    if [ -n "$pa_why" ]; then
+        lf_verdict SKIPPED "$pa_why"; return
     fi
     if ! out=$("$HELIX_CLAIM" take "device:$D_NAME" lab-smoke --note "$D_HOST, Moonraker $D_MR" --pid "$$" 2>&1); then
         lf_verdict SKIPPED "claimed by another session: $(tr '\n' ' ' <<<"$out")"; return
@@ -1489,6 +1583,13 @@ lf_device() { # <row index>
             lf_verdict SKIPPED "camera on layout"; lf_release; return
         fi
     fi
+    # Settings older than version 35 keep LED auto-state at the top level, where the stage edit
+    # does not reach it.
+    local cv
+    cv=$(jq -r 'if type == "object" then (.config_version // 0) else empty end' "$D_OUT/before/settings.json" 2>/dev/null)
+    if [ -n "$cv" ] && [ "$cv" -lt 35 ] 2>/dev/null; then
+        lf_verdict SKIPPED "settings config_version $cv is older than 35"; lf_release; return
+    fi
     D_SNAP_BEFORE=$(lf_snapshot lab-before "$D_OUT/before/plugin-state")
     [ -n "$D_SNAP_BEFORE" ] || { lf_verdict NOT-A-PASS "plugin-state snapshot failed"; lf_release; return; }
 
@@ -1519,8 +1620,8 @@ lf_device() { # <row index>
     fi
     out=$(lf_remote prepare "$D_STAGE" "$D_INSTALL" "$(lf_config_list HELIX_USER_CONFIG_FILES)" \
         "$(lf_config_list HELIX_USER_CONFIG_DIRS)" "$([ "$D_STOP_VIA" = moonraker-service ] && echo 1 || echo 0)")
-    if [ "$out" = "PREPARE ok" ] && ! lf_stage_settings; then
-        out="PREPARE could not turn telemetry off and record the z-offset command in the stage's settings.json"
+    if [ "$out" = "PREPARE ok" ] && ! why=$(lf_stage_settings); then
+        out="PREPARE could not edit the stage's settings.json: $why"
     fi
     if [ "$out" != "PREPARE ok" ]; then
         lf_remote rmstage "$D_STAGE" "$D_INSTALL" >/dev/null
@@ -1535,6 +1636,11 @@ lf_device() { # <row index>
         lf_remote rmstage "$D_STAGE" "$D_INSTALL" >/dev/null
         lf_verdict SKIPPED "printer not idle before the stop (print_stats.state=${D_STATE:-unreadable})"
         lf_release; return
+    fi
+    pa_why=$(lf_pa_skip_reason)
+    if [ -n "$pa_why" ]; then
+        lf_remote rmstage "$D_STAGE" "$D_INSTALL" >/dev/null
+        lf_verdict SKIPPED "$pa_why"; lf_release; return
     fi
     # The yardstick of the restore, taken as late as it can be: the install and the app's
     # config backups right before the stop (the backups copied and checked against their
@@ -1747,12 +1853,17 @@ lf_main() {
     return 3
 }
 
-if [ "${1-}" = --ctl-for ]; then
-    shift
-    name="${1-}"; shift
-    [ "${1-}" = -- ] && shift
-    lf_ctl_for "$name" "$@"
+# One compound command, read whole before any of it runs: bash reads a script as it goes, so an
+# edit to this file during a run would otherwise feed the running shell whatever now sits at
+# its old read offset.
+{
+    if [ "${1-}" = --ctl-for ]; then
+        shift
+        name="${1-}"; shift
+        [ "${1-}" = -- ] && shift
+        lf_ctl_for "$name" "$@"
+        exit $?
+    fi
+    lf_main "$@"
     exit $?
-fi
-lf_main "$@"
-exit $?
+}

@@ -218,13 +218,13 @@ SH
 echo "curl $*" >>"$CURL_LOG"
 [ -n "${ON_DEVICE:-}" ] && [ -n "${FAKE_DEVICE_NO_CURL:-}" ] && exit 127
 [ "$1" = --version ] && exit 0
-url=""; method=GET; ns=""; key=""; out=""; wfmt=""
+url=""; method=GET; ns=""; key=""; uid=""; out=""; wfmt=""
 while [ $# -gt 0 ]; do
     case "$1" in
         -X) method=$2; shift 2 ;;
         -o) out=$2; shift 2 ;;
         -w) wfmt=$2; shift 2 ;;
-        --data-urlencode) case "$2" in namespace=*) ns=${2#namespace=} ;; key=*) key=${2#key=} ;; esac; shift 2 ;;
+        --data-urlencode) case "$2" in namespace=*) ns=${2#namespace=} ;; key=*) key=${2#key=} ;; uid=*) uid=${2#uid=} ;; esac; shift 2 ;;
         --data|--max-time|-H) shift 2 ;;
         http*) url=$1; shift ;;
         *) shift ;;
@@ -249,6 +249,26 @@ case "$url" in
         kill -INT "$(cat "$RUNNER_PID")"
     [ "$st" = unreadable ] && exit 7
     printf '{"result": {"status": {"print_stats": {"state": "%s"}}}}' "$st" ;;
+*enable_pin_tmc*)
+    # FAKE_TMC_STATUS answers the PA latch query; FAKE_TMC_LATER only from its second ask on.
+    st='{}'
+    if [ -n "${FAKE_TMC_LATER:-}" ]; then
+        echo x >>"$BATS_TEST_TMPDIR/tmc.asks"
+        [ "$(wc -l <"$BATS_TEST_TMPDIR/tmc.asks")" -ge 2 ] && st=$FAKE_TMC_LATER
+    elif [ -n "${FAKE_TMC_STATUS:-}" ]; then st=$FAKE_TMC_STATUS; fi
+    printf '{"result": {"status": %s}}' "$st" ;;
+*/server/webcams/list*)
+    [ -n "${FAKE_NO_WEBCAM_API:-}" ] && { reply 404 '{"error":{}}'; exit 0; }
+    reply 200 "$(jq -c '{result: {webcams: ([(.webcams // {}) | to_entries[] | .value + {uid: .key, source: "database"}]
+        + [{uid: "conf1", name: "Conf", source: "config"}])}}' "$DB")" ;;
+*/server/webcams/item*)
+    case $method in
+        POST) body=$(cat)
+              jq --argjson b "$body" '(($b.uid // ("re-" + ($b.name // "x")))) as $u
+                  | .webcams[$u] = ($b | del(.uid, .source))' "$DB" >"$DB.n" && mv "$DB.n" "$DB" ;;
+        DELETE) jq --arg u "$uid" 'del(.webcams[$u]) | if .webcams == {} then del(.webcams) else . end' \
+                    "$DB" >"$DB.n" && mv "$DB.n" "$DB" ;;
+    esac ;;
 */machine/services/stop*) "$DEV/svc/stop" >/dev/null 2>&1 3>&- ;;
 */machine/services/start*) "$DEV/svc/start" >/dev/null 2>&1 3>&- ;;
 */server/database/item*)
@@ -299,7 +319,7 @@ teardown() {
 }
 
 settings() { # <home layout widgets JSON>
-    printf '{"printers":{"default":{"moonraker_host":"rig.invalid"}},"home_layout":{"widgets":%s}}\n' "$1" \
+    printf '{"config_version":35,"printers":{"default":{"moonraker_host":"rig.invalid"}},"home_layout":{"widgets":%s}}\n' "$1" \
         >"$DEV/pd/config/helixscreen/settings.json"
 }
 
@@ -394,7 +414,8 @@ service_running() { [ -n "$(cat "$DEV/svc.pid" 2>/dev/null)" ] && [ -e "$DEV/pro
     env_file="$DEV/pd/config/helixscreen/helixscreen.env"
     sum=$(sha256sum <"$env_file"); mtime=$(stat_mtime "$env_file")
     sleep 1
-    printf '%s\n' '{"printers":{"default":{"moonraker_host":"rig.invalid","timelapse":{"pending_mode_restore":"x"},' \
+    printf '%s\n' '{"config_version":35,"printers":{"default":{"moonraker_host":"rig.invalid","timelapse":{"pending_mode_restore":"x"},' \
+        '"runout_other_head":{"pending_restore":"T1"},' \
         '"leds":{"led_on_at_start":true,"auto_state":{"enabled":true}}}},' \
         '"update":{"auto_mode":2},"home_layout":{"widgets":[{"id":"temps","enabled":true}]}}' \
         >"$DEV/pd/config/helixscreen/settings.json"
@@ -426,6 +447,7 @@ service_running() { [ -n "$(cat "$DEV/svc.pid" 2>/dev/null)" ] && [ -e "$DEV/pro
     # No startup action that sends G-code or a Moonraker write unasked: no timelapse restore,
     # no LED power-on or auto-state, no owed tool-map replay, no self-update.
     jq -e '(.printers.default.timelapse | has("pending_mode_restore") | not)
+        and (.printers.default.runout_other_head | has("pending_restore") | not)
         and .printers.default.leds.led_on_at_start == false
         and .printers.default.leds.auto_state.enabled == false and .update.auto_mode == 0' \
         "$seen/config/settings.json"
@@ -523,6 +545,8 @@ service_running() { [ -n "$(cat "$DEV/svc.pid" 2>/dev/null)" ] && [ -e "$DEV/pro
     refute_grep "obj.y\|obj$" "$OUT/rig/after/db-restore.log"
     grep -qx "DELETE helixscreen theme" "$OUT/rig/after/db-restore.log"
     grep -qx "DELETE webcams cam" "$OUT/rig/after/db-restore.log"
+    grep -q -- "-X DELETE --get --data-urlencode uid=cam .*/server/webcams/item" "$CURL_LOG"
+    refute_grep "namespace=webcams" <(grep -- "-X \(POST\|DELETE\)" "$CURL_LOG")
     [ "$(jq -r .mainsail.general.theme "$DB")" = dark ]
     grep -qx "POST helix-screen a" "$OUT/rig/after/db-restore.log"
     grep -qx "POST mainsail general.printername" "$OUT/rig/after/db-restore.log"
@@ -897,7 +921,7 @@ wait_for_service() {
 
 @test "a loopback Moonraker in the device's settings is asked at the ssh host" {
     budgets 'del(.devices[0].lab.moonraker)'
-    printf '{"printers":{"default":{"moonraker_host":"127.0.0.1","moonraker_port":7125}}}\n' \
+    printf '{"config_version":35,"printers":{"default":{"moonraker_host":"127.0.0.1","moonraker_port":7125}}}\n' \
         >"$DEV/pd/config/helixscreen/settings.json"
     farm
     [ "$status" -eq 0 ]
@@ -1246,4 +1270,115 @@ remote_script() {
     [ "$status" -eq 2 ]
     contains "config/themes holds a link" "$output"
     [ ! -s "$SVC_LOG" ]
+}
+
+@test "a set PA-sweep driver latch skips the device untouched, before the claim or before the stop" {
+    FAKE_TMC_STATUS='{"output_pin enable_pin_tmc_x":{"value":1}}' farm
+    [ "$status" -eq 3 ]
+    contains "PA-sweep driver latch set (output_pin enable_pin_tmc_x)" "$output"
+    [ ! -s "$CLAIM_LOG" ]
+
+    rm -rf "$OUT"
+    FAKE_TMC_LATER='{"output_pin enable_pin_tmc_y":{"value":1},"output_pin enable_pin_tmc_x":{"value":0}}' farm
+    [ "$status" -eq 3 ]
+    contains "PA-sweep driver latch set (output_pin enable_pin_tmc_y)" "$output"
+    [ ! -s "$SVC_LOG" ]
+    [ ! -e "$DEV/helix-lab" ]
+
+    rm -rf "$OUT" "$BATS_TEST_TMPDIR/tmc.asks"
+    FAKE_TMC_STATUS='{"output_pin enable_pin_tmc_x":{"value":0},"output_pin enable_pin_tmc_y":{"value":0}}' farm
+    [ "$status" -eq 0 ]
+}
+
+@test "settings older than config_version 35 skip the device untouched" {
+    jq '.config_version = 34' "$DEV/pd/config/helixscreen/settings.json" >"$BATS_TEST_TMPDIR/s.json"
+    cp "$BATS_TEST_TMPDIR/s.json" "$DEV/pd/config/helixscreen/settings.json"
+    farm
+    [ "$status" -eq 3 ]
+    contains "settings config_version 34 is older than 35" "$output"
+    [ ! -s "$SVC_LOG" ]
+}
+
+@test "the safe-mode flag is looked for inside the chroot" {
+    remote="$BATS_TEST_TMPDIR/remote.sh"
+    { printf "R='%s'\nCHROOT='/cr'\nSOCK=x\n" "$DEV"
+      cat "$BATS_TEST_DIRNAME/../../scripts/lib/printer_side.sh"
+      sed -n "/^read -r -d '' LAB_REMOTE <<'REMOTE_EOF'/,/^REMOTE_EOF/p" "$FARM" | sed '1d;$d'; } >"$remote"
+    mkdir -p "$DEV/cr/tmp"
+    : >"$DEV/cr/tmp/helix-screen-safe-mode.flag"
+    run sh "$remote" manifest /opt/helix ""
+    contains "S /tmp/helix-screen-safe-mode.flag present" "$output"
+}
+
+@test "a state root that is a link is walked" {
+    mkdir -p "$DEV/data/real-state" "$DEV/usr/data"
+    ln -s "$DEV/data/real-state" "$DEV/usr/data/helixscreen-state"
+    FAKE_STAGE_WRITES=/data/real-state/device_id farm
+    [ "$status" -eq 5 ]
+    grep -q "/usr/data/helixscreen-state/device_id" "$OUT/rig/after/states.diff"
+}
+
+@test "a webcam the run changed is put back in place, and one it removed is posted again" {
+    jq '.webcams = {cam1: {name: "Printer", stream_url: "/a"}, cam2: {name: "Bed", stream_url: "/b"}}' "$DB" >"$DB.n"
+    mv "$DB.n" "$DB"
+    FAKE_WALK_HOOK='jq ".webcams.cam1.stream_url = \"/changed\" | del(.webcams.cam2)" "$DB" >"$DB.n" && mv "$DB.n" "$DB"' farm
+    [ "$status" -eq 0 ]
+    grep -qx "POST webcams cam1" "$OUT/rig/after/db-restore.log"
+    grep -qx "READD webcams cam2" "$OUT/rig/after/db-restore.log"
+    grep -q "/server/webcams/list" "$CURL_LOG"
+    refute_grep "namespace=webcams" "$CURL_LOG"
+    [ "$(jq -r .webcams.cam1.stream_url "$DB")" = /a ]
+    [ "$(jq -c '[.webcams[] | .name] | sort' "$DB")" = '["Bed","Printer"]' ]
+}
+
+@test "a Moonraker without the webcam API counts as no webcams, and webcams from moonraker.conf are left alone" {
+    farm
+    [ "$status" -eq 0 ]
+    [ "$(cat "$OUT/rig/before/db/webcams.json")" = "{}" ]
+
+    rm -rf "$OUT"
+    FAKE_NO_WEBCAM_API=1 farm
+    [ "$status" -eq 0 ]
+    [ "$(cat "$OUT/rig/before/db/webcams.json")" = "{}" ]
+}
+
+@test "a real settings.json, printers beside a boolean switch, gets its stage edit" {
+    cp "$BATS_TEST_DIRNAME/fixtures/lab-farm/k1c-settings.json" "$DEV/pd/config/helixscreen/settings.json"
+    farm
+    [ "$status" -eq 0 ]
+    jq -e '.telemetry_enabled == false and .printers.show_printer_switcher == false
+           and .printers.default.zoffset_persistence_enable_sent == true
+           and .printers.default.leds.auto_state.enabled == false' "$OUT/rig/stage-settings.json"
+}
+
+@test "a stage edit that fails ends NOT-A-PASS with jq's reason, untouched, claim released, clean exit" {
+    printf '%s\n' '{"config_version":35,"update":7,"printers":{"default":{"moonraker_host":"rig.invalid"}}}' \
+        >"$DEV/pd/config/helixscreen/settings.json"
+    farm
+    [ "$status" -eq 2 ]
+    contains "NOT-A-PASS" "$output"
+    contains "settings.json: jq: error" "$output"
+    contains "Cannot index number" "$output"
+    lacks "unbound variable" "$output"
+    [ ! -s "$SVC_LOG" ]
+    [ ! -e "$DEV/helix-lab" ]
+    tail -n 1 "$CLAIM_LOG" | grep -q "^release-if-owned-by [0-9]* device:rig$"
+    [ ! -e "$LAB_STATE/quarantine/rig" ]
+}
+
+@test "an edit to the runner's file during a run feeds the running shell nothing" {
+    tree="$BATS_TEST_TMPDIR/tree"
+    mkdir -p "$tree/scripts" "$tree/config"
+    cp -R "$BATS_TEST_DIRNAME/../../scripts/lib" "$tree/scripts/"
+    cp "$FARM" "$BATS_TEST_DIRNAME/../../scripts/lab-smoke.sh" \
+        "$BATS_TEST_DIRNAME/../../scripts/deploy-stop-app-remote.sh" "$tree/scripts/"
+    cp "$BATS_TEST_DIRNAME/../../config/restore-user-config.sh" "$tree/config/"
+    export FARM="$tree/scripts/lab-farm.sh"
+    # Thirteen bytes in front, the length of a call line: the old read offset now sits one
+    # line further back.
+    FAKE_WALK_HOOK='[ -e "$FARM.n" ] || { { printf "%012d\n" 0; cat "$FARM"; } >"$FARM.n" && cat "$FARM.n" >"$FARM"; }' farm
+    [ "$status" -eq 0 ]
+    [ "$(grep -c "lab-farm: rig (" <<<"$output")" -eq 1 ]
+    lacks "unbound variable" "$output"
+    lacks "command not found" "$output"
 }
