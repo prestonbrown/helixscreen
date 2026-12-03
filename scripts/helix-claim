@@ -441,17 +441,19 @@ case "$cmd" in
 take)
     res=${1:-}; op=${2:-}; shift 2 2>/dev/null || true
     res=$(canon "$res")
-    [ -n "$res" ] && [ -n "$op" ] || die "usage: helix-claim take <resource> <op> [--note X] [--pid N|auto|--session]"
-    note=""; pid=""; ack_red=0
+    [ -n "$res" ] && [ -n "$op" ] || die "usage: helix-claim take <resource> <op> [--note X] [--pid N|auto|--session|--no-pid]"
+    note=""; pid=""; ack_red=0; no_pid=0
     while [ $# -gt 0 ]; do
         case $1 in
             --ack-red-main) ack_red=1; shift;;
             --note) [ $# -ge 2 ] || die "--note needs a value"; note=$2; shift 2;;
             --pid)  [ $# -ge 2 ] || die "--pid needs a value";  pid=$2;  shift 2;;
             --session) pid=auto; shift;;
+            --no-pid) no_pid=1; shift;;
             *) die "unknown option: $1";;
         esac
     done
+    [ "$no_pid" = 1 ] && [ -n "$pid" ] && die "--no-pid takes no --pid or --session"
     owner_kind=pid
     if [ "$pid" = auto ]; then
         pid=$(claude_ancestor) ||
@@ -459,7 +461,11 @@ take)
         owner_kind=session
     fi
     case "$pid" in *[!0-9]*) die "--pid needs a number or 'auto', got: $pid";; esac
-    if [ -z "$pid" ]; then
+    if [ "$no_pid" = 1 ]; then
+        # A claim no process owns: LIVE until someone releases it (state_of), for a caller
+        # whose own processes are gone the moment it returns (another machine's, over ssh).
+        owner_kind=none
+    elif [ -z "$pid" ]; then
         if pid=$(claude_ancestor); then owner_kind=session; else pid=$(session_pid); fi
     fi
     mkdir -p "$CLAIM_DIR" || die "cannot create $CLAIM_DIR"
@@ -491,12 +497,12 @@ take)
 {
   "resource": "$res",
   "op": "$op",
-  "session": "${HELIX_SESSION_NAME:-$(hostname)-$pid}",
+  "session": "${HELIX_SESSION_NAME:-$(hostname)-${pid:-nopid}}",
   "session_id": "$(caller_session_id)",
   "owner_kind": "$owner_kind",
   "socket": "${HELIX_SESSION_SOCKET:-${CLAUDE_CODE_MESSAGING_SOCKET:-}}",
-  "pid": $pid,
-  "pid_start": "$(pid_starttime "$pid")",
+  "pid": ${pid:-\"\"},
+  "pid_start": "$([ -n "$pid" ] && pid_starttime "$pid")",
   "cwd": "$PWD",
   "started": "$(date +%Y-%m-%dT%H:%M:%S%z)",
   "started_epoch": $(date +%s),
@@ -504,7 +510,7 @@ take)
 }
 EOF
     mv -f "$tmp" "$f" || die "cannot write $f"
-    printf 'CLAIMED %s (pid %s)\n' "$res" "$pid"
+    printf 'CLAIMED %s (pid %s)\n' "$res" "${pid:-none}"
     ;;
 check)
     res=$(canon "${1:-}"); [ -n "$res" ] || die "usage: helix-claim check <resource>"
@@ -820,10 +826,12 @@ release)
     cat <<'USAGE'
 helix-claim - advisory claims on resources shared between agent sessions
 
-  take <resource> <op> [--note X] [--pid N | --session]
+  take <resource> <op> [--note X] [--pid N | --session | --no-pid]
                                               claim; refuses if a LIVE claim exists.
                                               --session (= --pid auto) owns it by the
-                                              nearest `claude` ancestor (errors if none)
+                                              nearest `claude` ancestor (errors if none);
+                                              --no-pid is owned by no process: LIVE
+                                              until released by hand
                                               worktree:<main> is refused while the latest
                                               Build / Code Quality push run on origin/main
                                               failed (failure, timed_out, startup_failure),
