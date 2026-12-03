@@ -903,7 +903,7 @@ void PrintSelectPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
             }
             file.print_time_str = format_print_time(card_total_minutes(file.print_time_minutes));
             file.layer_count_str = format_layer_count(file.layer_count);
-            file.print_height_str = format_print_height(file.object_height, /*tall_suffix=*/true);
+            file.print_height_str = format_print_height(file.object_height);
         }
         self->schedule_view_refresh();
     });
@@ -1304,7 +1304,7 @@ void PrintSelectPanel::process_metadata_result(size_t i, const std::string& file
     std::string print_time_str = format_print_time(card_total_minutes(print_time_minutes));
     std::string filament_str = format_filament_weight(filament_grams);
     std::string layer_count_str = format_layer_count(layer_count);
-    std::string print_height_str = format_print_height(object_height, /*tall_suffix=*/true);
+    std::string print_height_str = format_print_height(object_height);
     std::string layer_height_str = format_layer_height(layer_height);
 
     bool thumb_is_local = !thumb_path.empty() && hfs::exists(thumb_path);

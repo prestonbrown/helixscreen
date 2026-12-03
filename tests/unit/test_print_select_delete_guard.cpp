@@ -179,6 +179,6 @@ TEST_CASE_METHOD(PrintSelectPanelFixture,
     drain();
     row = PrintSelectPanelTestAccess::find_file(*panel_, file.name());
     REQUIRE(row != nullptr);
-    CHECK(row->print_height_str == std::string("42 mm ") + lv_tr("tall"));
+    CHECK(row->print_height_str == "42 mm");
     CHECK(row->layer_height_str == "0.20 mm");
 }

@@ -253,7 +253,7 @@
                    preview and the options own the column. -->
               <lv_obj name="detail_metadata_stats"
                       width="100%" height="content" style_pad_all="0" flex_flow="row_wrap" style_pad_row="#space_xxs"
-                      style_pad_column="#space_lg" style_flex_cross_place="center" scrollable="false">
+                      style_pad_column="#space_sm" style_flex_cross_place="center" scrollable="false">
                 <lv_obj name="detail_stat_time"
                         width="content" height="content" style_max_width="100%" style_pad_all="0" flex_flow="row"
                         style_pad_gap="#space_xxs" style_flex_cross_place="center" scrollable="false">

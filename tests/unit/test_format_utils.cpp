@@ -522,11 +522,11 @@ TEST_CASE("parse_http_date rejects what is not an IMF-fixdate", "[format_utils][
     CHECK(t == 42);
 }
 
-TEST_CASE("Object height carries 'tall' only when there is a height", "[ui][metadata][qidi_3mf]") {
+TEST_CASE("Object height reads as unavailable when unknown", "[ui][metadata][qidi_3mf]") {
     using helix::display_format::format_print_height;
-    CHECK(format_print_height(42.0, true) == std::string("42 mm ") + lv_tr("tall"));
-    CHECK(format_print_height(0.0, true) == helix::format::UNAVAILABLE);
     CHECK(format_print_height(42.0) == "42 mm");
+    CHECK(format_print_height(4.5) == "4.5 mm");
+    CHECK(format_print_height(0.0) == helix::format::UNAVAILABLE);
 }
 
 TEST_CASE("Layer height reads as unavailable when unknown", "[ui][metadata][qidi_3mf]") {
