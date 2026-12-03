@@ -729,7 +729,8 @@ std::vector<ToolpathSegment> GCodeStreamingController::load_layer(size_t layer_i
         return segments;
     }
 
-    GCodeParser parser;
+    // A streamed file is only ever drawn by the 2D preview.
+    GCodeParser parser(kArcChordTolerance2DMm);
     // Seed with the tool active at THIS layer's byte offset. Layer chunks don't
     // include the file prologue — nor the `Tn` that ends the previous chunk — so
     // a fresh parser would default to T0 and tag every segment with the wrong

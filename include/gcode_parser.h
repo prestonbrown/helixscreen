@@ -319,6 +319,18 @@ struct GCodeObject {
     bool is_excluded{false};        ///< User exclusion state (local UI state)
 };
 
+/// Largest gap allowed between a linearized G2/G3 arc and its chords, in mm,
+/// per consumer of the parse. Every chord is a 40-byte segment held for the
+/// file's life, and arc-fitted slicer output is mostly chords.
+///
+/// The 2D preview draws at a few px/mm, where 0.05 mm stays under a pixel; an
+/// 11 MB arc-fitted file parses to 22% fewer segments than at 0.02.
+inline constexpr float kArcChordTolerance2DMm = 0.05f;
+/// The 3D builder merges near-collinear chords, and merges coarse ones less:
+/// at 0.05 mm an arc-heavy file's N8 mesh grows by up to a quarter, so 3D
+/// keeps the finer chords.
+inline constexpr float kArcChordTolerance3DMm = 0.02f;
+
 /**
  * @brief Parsed G-code file with layer-indexed toolpath data
  *
@@ -358,6 +370,8 @@ struct ParsedGCodeFile {
     float filament_diameter_mm{1.75f};          ///< Filament diameter (default: 1.75mm)
     float layer_height_mm{0.2f};                ///< Layer height (default: 0.2mm)
     float first_layer_height_mm{0.0f};          ///< First layer height (0 = use layer_height)
+    /// The chord tolerance G2/G3 arcs were split at (kArcChordTolerance*Mm).
+    float arc_chord_tolerance_mm{kArcChordTolerance3DMm};
 
     // Multi-color support
     std::vector<std::string> tool_color_palette; ///< Hex colors per tool (e.g., ["#ED1C24", ...])
@@ -473,7 +487,9 @@ std::vector<GCodeObject> collect_exclude_object_defines(std::string_view content
  */
 class GCodeParser {
   public:
-    GCodeParser();
+    /// @param arc_chord_tolerance_mm How closely G2/G3 chords follow the arc:
+    ///        kArcChordTolerance2DMm for a parse only the 2D preview draws.
+    explicit GCodeParser(float arc_chord_tolerance_mm = kArcChordTolerance3DMm);
     ~GCodeParser() = default;
 
     /**
@@ -789,6 +805,7 @@ class GCodeParser {
     static std::string_view trim_line(std::string_view line);
 
     // Parser state
+    float arc_chord_tolerance_mm_; ///< See kArcChordTolerance2DMm / kArcChordTolerance3DMm
     glm::vec3 current_position_{0.0f, 0.0f, 0.0f}; ///< Current XYZ position
     float current_e_{0.0f};                        ///< Current E (extruder) position
     std::string current_object_;       ///< Current object name (from EXCLUDE_OBJECT_START)
@@ -1018,21 +1035,17 @@ std::set<int> scan_tools_used_from_content(const std::string& content,
  */
 int tool_index_for_line(const std::string& raw, std::pair<size_t, size_t>* digits = nullptr);
 
-/// Largest gap allowed between a linearized G2/G3 arc and its chords, in mm.
-/// Below a pixel at any zoom the viewers reach, so the chords draw as the arc.
-inline constexpr float kArcChordToleranceMm = 0.02f;
-
 /// Most chords one arc is split into, whatever its size.
 inline constexpr int kMaxArcSegments = 128;
 
 /**
  * @brief How many chords an arc of @p radius_mm sweeping @p sweep_rad needs.
  *
- * The fewest whose deviation from the arc stays within kArcChordToleranceMm,
+ * The fewest whose deviation from the arc stays within @p tolerance_mm,
  * clamped to [1, kMaxArcSegments]. A sliced fillet a fraction of a millimetre
- * across needs two or three; an arc no larger than the tolerance needs one.
+ * across needs two or three; an arc no wider than the tolerance needs one.
  */
-int arc_segment_count(float radius_mm, float sweep_rad);
+int arc_segment_count(float radius_mm, float sweep_rad, float tolerance_mm);
 
 /**
  * @brief Streaming, memory-safe variant of scan_tools_used_from_content() that
