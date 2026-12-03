@@ -221,22 +221,9 @@ static uint8_t* s_quiet_bufs[2];
 static volatile bool s_quiet;                 // an update screen is up
 static const uint8_t* volatile s_quiet_shown; // band the refill reads; NULL = the FB
 static const uint8_t* volatile s_quiet_next;  // converted band, taken at the next frame top
-// One band byte (four 2-bit pixels, lowest bits leftmost) as four RGB565 pixels.
-static uint64_t s_quiet_lut[256];
-
-static void quiet_lut_init(void) {
-    uint16_t grey[4];
-    for (int level = 0; level < 4; level++) {
-        const uint32_t v = (uint32_t)level * 85;
-        grey[level] = (uint16_t)(((v >> 3) << 11) | ((v >> 2) << 5) | (v >> 3));
-    }
-    for (int b = 0; b < 256; b++) {
-        uint64_t px = 0;
-        for (int i = 0; i < 4; i++)
-            px |= (uint64_t)grey[(b >> (2 * i)) & 3] << (16 * i);
-        s_quiet_lut[b] = px;
-    }
-}
+// The four grey levels of a 2-bit band pixel as RGB565 (0, 85, 170, 255 per channel). In
+// internal RAM: the refill reads it with the cache off.
+static DRAM_ATTR const uint16_t kQuietGrey[4] = {0x0000, 0x52AA, 0xAD55, 0xFFFF};
 
 static IRAM_ATTR bool on_bounce_empty(esp_lcd_panel_handle_t panel, void* bounce_buf, int pos_px,
                                       int len_bytes, void* user_ctx) {
@@ -255,16 +242,21 @@ static IRAM_ATTR bool on_bounce_empty(esp_lcd_panel_handle_t panel, void* bounce
         const int y0 = pos_px / BOARD_LCD_H_RES;
         const int lines = len_bytes / (int)FB_STRIDE;
         for (int l = 0; l < lines; l++) {
-            uint64_t* out = (uint64_t*)((uint8_t*)bounce_buf + (size_t)l * FB_STRIDE);
+            // Two 32-bit stores per band byte (four pixels, lowest bits leftmost): no 64-bit
+            // arithmetic, whose libgcc helpers live in flash.
+            uint32_t* out = (uint32_t*)((uint8_t*)bounce_buf + (size_t)l * FB_STRIDE);
             const int row = y0 + l - QUIET_BAND_Y0;
             if (row < 0 || row >= QUIET_BAND_LINES) {
-                for (int i = 0; i < QUIET_ROW_BYTES; i++)
+                for (int i = 0; i < 2 * QUIET_ROW_BYTES; i++)
                     out[i] = 0;
                 continue;
             }
             const uint8_t* in = band + (size_t)row * QUIET_ROW_BYTES;
-            for (int i = 0; i < QUIET_ROW_BYTES; i++)
-                out[i] = s_quiet_lut[in[i]];
+            for (int i = 0; i < QUIET_ROW_BYTES; i++) {
+                const uint32_t b = in[i];
+                out[2 * i] = kQuietGrey[b & 3] | ((uint32_t)kQuietGrey[(b >> 2) & 3] << 16);
+                out[2 * i + 1] = kQuietGrey[(b >> 4) & 3] | ((uint32_t)kQuietGrey[b >> 6] << 16);
+            }
         }
         return false;
     }
@@ -673,7 +665,6 @@ static void* ui_thread_main(void* arg) {
                  (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM));
         abort();
     }
-    quiet_lut_init();
     for (int core = 0; core < portNUM_PROCESSORS; core++) {
         if (esp_ipc_call_blocking(core, record_ipc_task, &s_ipc_task[core]) != ESP_OK)
             ESP_LOGW(TAG, "no IPC task handle for core %d", core);
