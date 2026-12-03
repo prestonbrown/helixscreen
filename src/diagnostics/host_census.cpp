@@ -159,7 +159,7 @@ std::string read_proc_table(const std::string& proc_root, const char* name, size
     return std::move(*body);
 }
 
-HostCensus collect_host_census(const std::string& root) {
+HostCensus collect_host_census(const std::string& root, bool printing) {
     HostCensus census;
     for (const char* rel : {"/etc/os-release", "/usr/lib/os-release"}) {
         if (auto body = helix::text_io::read_file(root + rel)) {
@@ -183,7 +183,10 @@ HostCensus collect_host_census(const std::string& root) {
     const std::string proc_root = root.empty() ? "/proc" : root + "/proc";
     census.processes = census_processes(proc_root, kMaxProcesses);
     census.buddyinfo = read_proc_table(proc_root, "buddyinfo", kMaxBuddyinfoBytes);
-    census.pagetypeinfo = read_proc_table(proc_root, "pagetypeinfo", kMaxPagetypeinfoBytes);
+    if (printing)
+        census.pagetypeinfo_skipped = kPagetypeinfoSkippedPrinting;
+    else
+        census.pagetypeinfo = read_proc_table(proc_root, "pagetypeinfo", kMaxPagetypeinfoBytes);
     return census;
 }
 

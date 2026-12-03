@@ -151,6 +151,14 @@ TEST_CASE("collect_host_census carries the buddy and page-type tables", "[bundle
     census = helix::diag::collect_host_census(box.root.string());
     CHECK(census.buddyinfo == buddy);
     CHECK(census.pagetypeinfo == pagetype);
+    CHECK(census.pagetypeinfo_skipped.empty());
+
+    // While a print is active, /proc/pagetypeinfo is skipped so its IRQ-off
+    // free-list walk cannot stall Klipper; /proc/buddyinfo is still read.
+    census = helix::diag::collect_host_census(box.root.string(), /*printing=*/true);
+    CHECK(census.buddyinfo == buddy);
+    CHECK(census.pagetypeinfo.empty());
+    CHECK(census.pagetypeinfo_skipped == helix::diag::kPagetypeinfoSkippedPrinting);
 }
 
 TEST_CASE("read_proc_table cuts a long table on a line end and says so", "[bundle][1692][2248]") {

@@ -40,9 +40,12 @@ struct HostCensus {
     /// cannot be read.
     std::string buddyinfo;
     /// /proc/pagetypeinfo: the free pages of each zone, per migrate type and
-    /// order. The kernel makes it root-only, so "" unless the screen runs as
-    /// root.
+    /// order. "" when it cannot be read (the kernel makes it root-only) and
+    /// when @p pagetypeinfo_skipped says why it was not read.
     std::string pagetypeinfo;
+    /// Why /proc/pagetypeinfo was left unread ("printing"); "" when it was
+    /// read, or when nothing was skipped.
+    std::string pagetypeinfo_skipped;
 };
 
 /// The competing touchscreen UIs, matched as cmdline substrings. The installer
@@ -74,8 +77,15 @@ std::optional<std::vector<std::string>> failed_units_from(int exit_status,
 /// @p cap. A process that vanishes mid-walk is skipped; nothing here throws.
 std::vector<CensusProcess> census_processes(const std::string& proc_root, size_t cap);
 
+/// Why collect_host_census() left /proc/pagetypeinfo alone: a print job owns
+/// the machine.
+inline constexpr const char* kPagetypeinfoSkippedPrinting = "printing";
+
 /// The census of the machine under @p root ("" = this one). systemctl is only
 /// run against the live machine; under a test root it is detected, not run.
-HostCensus collect_host_census(const std::string& root = "");
+/// /proc/buddyinfo is a few counters and is always read. /proc/pagetypeinfo
+/// walks every zone's free lists with interrupts off, so it is not opened
+/// while @p printing: `pagetypeinfo_skipped` then says so instead.
+HostCensus collect_host_census(const std::string& root = "", bool printing = false);
 
 } // namespace helix::diag

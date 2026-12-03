@@ -144,6 +144,14 @@ TEST_CASE("DebugBundleCollector: collect_system_info() projects its Diagnostics"
     REQUIRE(sys.contains("pagetypeinfo"));
     CHECK(sys["buddyinfo"] == json(census.buddyinfo));
     CHECK(sys["pagetypeinfo"] == json(census.pagetypeinfo));
+
+    // When /proc/pagetypeinfo was skipped during a print, the bundle records
+    // the skip rather than omitting the key or reading the file.
+    census.pagetypeinfo.clear();
+    census.pagetypeinfo_skipped = helix::diag::kPagetypeinfoSkippedPrinting;
+    sys = helix::DebugBundleCollector::collect_system_info(diag, census);
+    REQUIRE(sys.contains("pagetypeinfo"));
+    CHECK(sys["pagetypeinfo"] == json("skipped: printing"));
 }
 
 TEST_CASE("DebugBundleCollector: system section agrees with diagnostics section",
@@ -2668,6 +2676,173 @@ TEST_CASE("DebugBundleCollector: kernel_log reads whole OOM reports from dmesg",
     CHECK(all.find("usb 1-1") == std::string::npos);
     CHECK(section["oom_reports"][1].back().get<std::string>().find(
               "Out of memory: Killed process 1453 (python3)") != std::string::npos);
+}
+
+TEST_CASE("DebugBundleCollector: kernel_log closes an unclosed OOM report before unrelated or "
+          "segfault lines",
+          "[debug-bundle][2248]") {
+    using helix::DebugBundleCollector;
+    constexpr size_t cap = DebugBundleCollector::kKernelOomReportMaxLines;
+
+    // Timestamped log: a report with no closing line closes before a line more
+    // than kKernelOomReportMaxGapS past its opening stamp, so unrelated kernel
+    // traffic and later segfaults stay out of the report.
+    const std::string stamped =
+        kline(100, 0, "kworker/u17:5 invoked oom-killer: gfp_mask=0x100cca, order=3") + "\n" +
+        kline(100, 100000, "CPU: 0 PID: 65 Comm: kworker/u17:5 Not tainted 6.1.63") + "\n" +
+        kline(100, 200000, "Mem-Info:") + "\n" + kline(101, 0, "Node 0, zone Normal: 10*4kB (U)") +
+        "\n" + kline(120, 0, "usb 1-1: SerialNumber: SECRET-USB-999") + "\n" +
+        kline(120, 500, "audit: apparmor=\"DENIED\" name=\"/home/alice/private\"") + "\n" +
+        kline(120, 1000, "systemd-logind: New session 4 of user alice") + "\n" +
+        kline(120, 2000, "foo[101]: segfault at 0 ip 0000 sp 0000 error 4 in foo") + "\n" +
+        kline(120, 3000, "foo[102]: segfault at 0 ip 0000 sp 0000 error 4 in foo") + "\n" +
+        kline(120, 4000, "foo[103]: segfault at 0 ip 0000 sp 0000 error 4 in foo") + "\n";
+
+    const json stamped_sec = DebugBundleCollector::filter_kernel_log(stamped, "dmesg");
+    REQUIRE(stamped_sec["oom_reports"].size() == 1);
+    const auto stamped_rep = stamped_sec["oom_reports"][0].get<std::vector<std::string>>();
+    const std::string stamped_all = join(stamped_rep);
+    CHECK(stamped_rep.size() == 4);
+    CHECK(stamped_all.find("SECRET-USB-999") == std::string::npos);
+    CHECK(stamped_all.find("/home/alice") == std::string::npos);
+    CHECK(stamped_all.find("user alice") == std::string::npos);
+    CHECK(stamped_all.find("segfault") == std::string::npos);
+    // The segfaults still land in kernel_log.lines (1 start + 3 segfaults).
+    CHECK(stamped_sec["lines"].size() == 4);
+
+    // Stampless log: no timestamp gap to close on, so the report stops at the
+    // body cap; segfault lines are not closing lines and cannot pass the cap.
+    std::string unstamped = "kworker/u17:5 invoked oom-killer: gfp_mask=0x100cca, order=3\n";
+    for (size_t i = 0; i < cap + 50; ++i)
+        unstamped += "unrelated kernel noise line " + std::to_string(i) + "\n";
+    for (int i = 0; i < 20; ++i)
+        unstamped += "respawner[" + std::to_string(200 + i) + "]: segfault at 0 ip 0000 error 4\n";
+
+    const json unstamped_sec = DebugBundleCollector::filter_kernel_log(unstamped, "dmesg");
+    REQUIRE(unstamped_sec["oom_reports"].size() == 1);
+    const auto unstamped_rep = unstamped_sec["oom_reports"][0].get<std::vector<std::string>>();
+    CHECK(unstamped_rep.size() <= cap + 1);
+    CHECK(unstamped_rep.back().rfind("[helix] ", 0) == 0);
+    CHECK(join(unstamped_rep).find("segfault") == std::string::npos);
+    CHECK(unstamped_sec["lines"].size() == 21);
+
+    // A new OOM start closes the open report; unrelated late lines stay out of
+    // both reports. Also cover a second start within the gap window (closing by
+    // start line rather than timestamp gap).
+    const std::string two_reports =
+        kline(200, 0, "kworker/u17:5 invoked oom-killer: gfp_mask=0x100cca, order=3") + "\n" +
+        kline(200, 50000, "Mem-Info:") + "\n" +
+        kline(225, 0, "usb 1-2: SerialNumber: SHOULD-NOT-APPEAR") + "\n" +
+        oom_report(230, "python3", "alloc_pages+0x10/0x40", {}, 901, "python3");
+    const json two_sec = DebugBundleCollector::filter_kernel_log(two_reports, "dmesg");
+    REQUIRE(two_sec["oom_reports"].size() == 2);
+    CHECK(two_sec["oom_reports"][0].size() == 2);
+    CHECK(
+        join(two_sec["oom_reports"][0].get<std::vector<std::string>>()).find("SHOULD-NOT-APPEAR") ==
+        std::string::npos);
+    CHECK(two_sec["oom_reports"][1].back().get<std::string>().find("Killed process 901") !=
+          std::string::npos);
+
+    const std::string back_to_back =
+        kline(250, 0, "kworker/u17:5 invoked oom-killer: order=3") + "\n" +
+        kline(250, 1000, "Mem-Info:") + "\n" +
+        oom_report(251, "python3", "alloc_pages+0x10/0x40", {}, 902, "python3");
+    const json b2b_sec = DebugBundleCollector::filter_kernel_log(back_to_back, "dmesg");
+    REQUIRE(b2b_sec["oom_reports"].size() == 2);
+    CHECK(b2b_sec["oom_reports"][0].size() == 2);
+    CHECK(b2b_sec["oom_reports"][1].back().get<std::string>().find("Killed process 902") !=
+          std::string::npos);
+}
+
+TEST_CASE("DebugBundleCollector: kernel_log closes OOM reports on no-kill outcomes",
+          "[debug-bundle][2248]") {
+    using helix::DebugBundleCollector;
+
+    // Each no-kill outcome closes the report immediately (same timestamp as the
+    // start, well inside kKernelOomReportMaxGapS, so only the predicate can
+    // close it before the following unrelated line).
+    for (const char* closer : {
+             "Out of memory and no killable processes",
+             "Out of memory: Task 99 (foo) is already exiting. Skip killing the task",
+             "Out of memory: process 99 (foo) is already exiting",
+         }) {
+        const std::string log = kline(50, 0, "python3 invoked oom-killer: gfp_mask=0xd0, order=0") +
+                                "\n" + kline(50, 1000, closer) + "\n" +
+                                kline(50, 2000, "usb 1-1: unrelated line right after no-kill") +
+                                "\n";
+        const json sec = DebugBundleCollector::filter_kernel_log(log, "dmesg");
+        REQUIRE(sec["oom_reports"].size() == 1);
+        const auto rep = sec["oom_reports"][0].get<std::vector<std::string>>();
+        CHECK(rep.size() == 2);
+        CHECK(rep.back().find(closer) != std::string::npos);
+        CHECK(join(rep).find("unrelated line right after") == std::string::npos);
+    }
+}
+
+TEST_CASE("DebugBundleCollector: kernel_log keeps three closing lines past the cap",
+          "[debug-bundle][2248]") {
+    using helix::DebugBundleCollector;
+    constexpr size_t cap = DebugBundleCollector::kKernelOomReportMaxLines;
+    constexpr size_t reserve = DebugBundleCollector::kKernelOomReportTailReserve;
+
+    // Oversized report with three closing lines (oom-kill:, 4.x "Kill process
+    // ... or sacrifice child", "Killed process"): all three fit in the reserve.
+    std::string three_tail = kline(300, 0, "kworker invoked oom-killer: order=3") + "\n";
+    for (size_t i = 0; i < cap + 50; ++i)
+        three_tail +=
+            kline(300, static_cast<int>(i + 1), task_row(2000 + static_cast<int>(i), "p", 10)) +
+            "\n";
+    three_tail +=
+        kline(301, 0, "oom-kill:constraint=CONSTRAINT_NONE,task=helix-screen,pid=4086") + "\n";
+    three_tail +=
+        kline(301, 1,
+              "Out of memory: Kill process 4086 (helix-screen) score 800 or sacrifice child") +
+        "\n";
+    three_tail +=
+        kline(301, 2, "Out of memory: Killed process 4086 (helix-screen) total-vm:500000kB") + "\n";
+    const json three_sec = DebugBundleCollector::filter_kernel_log(three_tail, "dmesg");
+    REQUIRE(three_sec["oom_reports"].size() == 1);
+    const auto three_rep = three_sec["oom_reports"][0].get<std::vector<std::string>>();
+    CHECK(three_rep.size() == cap + 1 + reserve);
+    CHECK(three_rep[three_rep.size() - 3].find("oom-kill:") != std::string::npos);
+    CHECK(three_rep[three_rep.size() - 2].find("or sacrifice child") != std::string::npos);
+    CHECK(three_rep.back().find("Killed process 4086") != std::string::npos);
+}
+
+TEST_CASE("DebugBundleCollector: kernel_log caps closing lines at the tail reserve",
+          "[debug-bundle][2248]") {
+    using helix::DebugBundleCollector;
+    constexpr size_t cap = DebugBundleCollector::kKernelOomReportMaxLines;
+    constexpr size_t reserve = DebugBundleCollector::kKernelOomReportTailReserve;
+
+    // Past the body cap, repeated oom-kill: lines with no end cannot exceed
+    // kKernelOomReportTailReserve.
+    std::string flood = kline(400, 0, "kworker invoked oom-killer: order=3") + "\n";
+    for (size_t i = 0; i < cap + 20; ++i)
+        flood += kline(400, static_cast<int>(i + 1), "filler " + std::to_string(i)) + "\n";
+    for (int i = 0; i < 10; ++i)
+        flood +=
+            kline(401, i, "oom-kill:constraint=CONSTRAINT_NONE,pid=" + std::to_string(i)) + "\n";
+    const json flood_sec = DebugBundleCollector::filter_kernel_log(flood, "dmesg");
+    REQUIRE(flood_sec["oom_reports"].size() == 1);
+    const auto flood_rep = flood_sec["oom_reports"][0].get<std::vector<std::string>>();
+    const size_t tail_count = static_cast<size_t>(
+        std::count_if(flood_rep.begin(), flood_rep.end(), [](const std::string& l) {
+            return l.find("oom-kill:") != std::string::npos;
+        }));
+    CHECK(tail_count == reserve);
+    CHECK(flood_rep.size() <= cap + 2 + reserve);
+}
+
+// collect() forks systemctl/dmesg and walks /proc, so it can exceed 100 ms under load.
+TEST_CASE("DebugBundleCollector: collect() skips /proc/pagetypeinfo while print_active is set",
+          "[debug-bundle][2248][slow]") {
+    helix::BundleOptions opts;
+    opts.printer.print_active = true;
+    const json bundle = helix::DebugBundleCollector::collect(opts);
+    REQUIRE(bundle.contains("system"));
+    REQUIRE(bundle["system"].contains("pagetypeinfo"));
+    CHECK(bundle["system"]["pagetypeinfo"] == json("skipped: printing"));
 }
 
 TEST_CASE("DebugBundleCollector: a /dev/kmsg record reads as a dmesg line", "[debug-bundle]") {

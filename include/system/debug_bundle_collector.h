@@ -45,6 +45,9 @@ struct PrinterSnapshot {
     /// The plugin's event_journal feature is ready, so the bundle's
     /// `event_journal` reads server.helix.journal rather than the screen's own.
     bool journal_from_plugin = false;
+    /// A print job owns the machine (Preparing, Printing or Paused). Used on
+    /// the worker thread to skip /proc/pagetypeinfo while printing.
+    bool print_active = false;
 };
 
 /// Maps a log's name ("launcher.log", "klippy.log", "moonraker.log") to the
@@ -474,15 +477,29 @@ class DebugBundleCollector {
     static bool is_kernel_oom_report_start(const std::string& line);
 
     /// Whether a kernel log line closes the OOM report: the OOM killer's
-    /// "... Killed process <pid> (<name>) total-vm:..." record, the last line
-    /// it logs for one kill.
+    /// "... Killed process <pid> (<name>) total-vm:..." line, or one of its
+    /// no-kill outcomes ("Skip killing the task", "is already exiting",
+    /// "no killable processes").
     static bool is_kernel_oom_report_end(const std::string& line);
 
-    /// Lines kept from one OOM report. A report is about 150 lines on a
+    /// Whether a kernel log line is one of the OOM killer's closing records
+    /// (`oom-kill:`, "Out of memory: Kill...", or an end line above) that may
+    /// pass the report line cap up to kKernelOomReportTailReserve.
+    static bool is_kernel_oom_report_tail(const std::string& line);
+
+    /// Body lines kept from one OOM report. A report is about 150 lines on a
     /// printer, one per process in its task table; past this the task table's
-    /// middle is left out, a note in its place says how many, and the report
-    /// still ends with its kill lines.
+    /// middle is left out, a note in its place says how many, and up to
+    /// kKernelOomReportTailReserve closing lines still follow.
     static constexpr size_t kKernelOomReportMaxLines = 400;
+    /// Closing lines (`oom-kill:`, "Out of memory: Kill...", "Killed process")
+    /// allowed past kKernelOomReportMaxLines. Unrelated fault lines never use
+    /// this reserve.
+    static constexpr size_t kKernelOomReportTailReserve = 3;
+    /// Maximum since-boot timestamp span (seconds) from a report's opening line
+    /// before an unclosed report is closed ahead of the late line, so a report
+    /// that never logs a closing line cannot soak unrelated kernel traffic.
+    static constexpr double kKernelOomReportMaxGapS = 10.0;
     /// Whole OOM reports kept in `kernel_log.oom_reports`, the newest. Kills
     /// come in a burst (the first victim frees too little), so this holds one
     /// incident.
