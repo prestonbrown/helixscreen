@@ -997,6 +997,7 @@
   <translation tag="Check the tension of the motion belts" en="Check the tension of the motion belts"/>
   <translation tag="Check this head&apos;s feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn." en="Check this head&apos;s feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn."/>
   <translation tag="Check your heater&apos;s rating (typically 40-60W for hotends)" en="Check your heater&apos;s rating (typically 40-60W for hotends)"/>
+  <translation tag="Checked {} · shows how far to turn each screw" en="Checked {} · shows how far to turn each screw"/>
   <translation tag="Checking" en="Checking"/>
   <translation tag="Checking Bed Mesh..." en="Checking Bed Mesh..."/>
   <translation tag="Checking Spoolman server..." en="Checking Spoolman server..."/>
@@ -2372,6 +2373,7 @@
   <translation tag="Home the printer first: the calibration needs X, Y and Z homed" en="Home the printer first: the calibration needs X, Y and Z homed"/>
   <translation tag="Home the printer so every toolhead is docked, then retry." en="Home the printer so every toolhead is docked, then retry."/>
   <translation tag="Home the printer, check that the head moves freely in its dock, then try again." en="Home the printer, check that the head moves freely in its dock, then try again."/>
+  <translation tag="Homes, then probes beside each bed screw" en="Homes, then probes beside each bed screw"/>
   <translation tag="Homing" en="Homing"/>
   <translation tag="Homing AFC system..." en="Homing AFC system..."/>
   <translation tag="Homing Failed" en="Homing Failed"/>
@@ -3952,6 +3954,7 @@
   <translation tag="Probe readings disagree" en="Probe readings disagree"/>
   <translation tag="Probe readings don&apos;t agree" en="Probe readings don&apos;t agree"/>
   <translation tag="Probe the bed" en="Probe the bed"/>
+  <translation tag="Probe the screws" en="Probe the screws"/>
   <translation tag="Probe triggered too early" en="Probe triggered too early"/>
   <translation tag="Probing Bed Mesh" en="Probing Bed Mesh"/>
   <translation tag="Probing Bed Mesh..." en="Probing Bed Mesh..."/>
@@ -4690,7 +4693,9 @@
   <translation tag="Show whatever curves you last had visible on the full graph." en="Show whatever curves you last had visible on the full graph."/>
   <translation tag="Showing the 50 newest files. See more in the printer&apos;s web UI." en="Showing the 50 newest files. See more in the printer&apos;s web UI."/>
   <translation tag="Shown with the other sensors" en="Shown with the other sensors"/>
+  <translation tag="Shows how far to turn each screw" en="Shows how far to turn each screw"/>
   <translation tag="Shows the new K next to the old one. You choose to save it" en="Shows the new K next to the old one. You choose to save it"/>
+  <translation tag="Shows which way and how far to turn each one" en="Shows which way and how far to turn each one"/>
   <translation tag="Shuffle" en="Shuffle"/>
   <translation tag="Shut down or restart the host" en="Shut down or restart the host"/>
   <translation tag="Shutdown" en="Shutdown"/>
@@ -5665,6 +5670,7 @@
   <translation tag="This {0} looks like it has {1} ({2}% confidence), but it is set up as stock. A wrong profile applies incorrect pre-print options and presets." en="This {0} looks like it has {1} ({2}% confidence), but it is set up as stock. A wrong profile applies incorrect pre-print options and presets."/>
   <translation tag="This {0} looks like it has {1} ({2}% confidence), but it is set up for {3}. A wrong profile applies incorrect pre-print options and presets." en="This {0} looks like it has {1} ({2}% confidence), but it is set up for {3}. A wrong profile applies incorrect pre-print options and presets."/>
   <translation tag="Thorough" en="Thorough"/>
+  <translation tag="Thread" en="Thread"/>
   <translation tag="Three towers, one value each" en="Three towers, one value each"/>
   <translation tag="Thumbnail Only" en="Thumbnail Only"/>
   <translation tag="Thumbnail: " en="Thumbnail: "/>
@@ -5847,6 +5853,7 @@
   <translation tag="Turn the pairing code off on the printer&apos;s own screen." en="Turn the pairing code off on the printer&apos;s own screen."/>
   <translation tag="Turn the picture to match how the screen is mounted. Applies after restart." en="Turn the picture to match how the screen is mounted. Applies after restart."/>
   <translation tag="Turn the printer&apos;s lights on or off" en="Turn the printer&apos;s lights on or off"/>
+  <translation tag="Turn the screws, then probe again until the bed is level" en="Turn the screws, then probe again until the bed is level"/>
   <translation tag="Two belt paths" en="Two belt paths"/>
   <translation tag="Two configuration sections define the same command." en="Two configuration sections define the same command."/>
   <translation tag="Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper&apos;s message names the pin." en="Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper&apos;s message names the pin."/>
@@ -6392,6 +6399,7 @@
   <translation tag="helixscreen.env ignored: writable by other users" en="helixscreen.env ignored: writable by other users"/>
   <translation tag="helixscreen.env ignored: {}" en="helixscreen.env ignored: {}"/>
   <translation tag="homes, then moves fast" en="homes, then moves fast"/>
+  <translation tag="homes, then probes" en="homes, then probes"/>
   <translation tag="hotend" en="hotend"/>
   <translation tag="idle" en="idle"/>
   <translation tag="in unit {} slot {}" en="in unit {} slot {}"/>
@@ -6468,6 +6476,7 @@
   <translation tag="reset at {} h" en="reset at {} h"/>
   <translation tag="right where the paper dragged last time" en="right where the paper dragged last time"/>
   <translation tag="runs on its own" en="runs on its own"/>
+  <translation tag="screwdriver or hex key" en="screwdriver or hex key"/>
   <translation tag="set manually" en="set manually"/>
   <translation tag="similar color" en="similar color"/>
   <translation tag="sleep {} min" en="sleep {} min"/>

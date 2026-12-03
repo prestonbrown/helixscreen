@@ -1047,6 +1047,7 @@ translations:
   ? Check this head's feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn.
   : 'Verifique se há filamento preso no alimentador deste cabeçote e carregue-o novamente. Reinicie a impressora se o motor ainda não girar.'
   Check your heater's rating (typically 40-60W for hotends): Verifique a potência do aquecedor (normalmente 40-60W para hotends)
+  Checked {} · shows how far to turn each screw: 'Verificado {} · mostra quanto girar cada parafuso'
   Checking: Verificando
   Checking Spoolman server...: Verificando servidor Spoolman...
   Checking accelerometer...: Verificando acelerômetro...
@@ -2488,6 +2489,7 @@ translations:
   'Home the printer first: the calibration needs X, Y and Z homed': 'Posicione a impressora primeiro: a calibração precisa de X, Y e Z posicionados'
   Home the printer so every toolhead is docked, then retry.: 'Faça home da impressora para que todos os cabeçotes fiquem na doca e tente outra vez.'
   Home the printer, check that the head moves freely in its dock, then try again.: Faça home da impressora, verifique se o cabeçote se move livremente na doca e tente novamente.
+  Homes, then probes beside each bed screw: 'Faz home e depois mede ao lado de cada parafuso da mesa'
   Homing: Posicionando
   Homing AFC system...: Homing do sistema AFC...
   Homing Failed: 'Falha ao referenciar'
@@ -4095,6 +4097,7 @@ translations:
   Probe readings disagree: 'Leituras da sonda divergentes'
   Probe readings don't agree: As leituras da sonda não concordam
   Probe the bed: Medir a mesa
+  Probe the screws: 'Medir os parafusos'
   Probe triggered too early: 'Sonda acionada cedo demais'
   Probing Bed Mesh: Sondando Malha da Mesa
   Probing Bed Mesh...: Sondando Malha da Mesa...
@@ -4846,7 +4849,9 @@ translations:
   Show whatever curves you last had visible on the full graph.: Mostrar as curvas que estavam visíveis por último no gráfico completo.
   Showing the 50 newest files. See more in the printer's web UI.: 'Mostrando os 50 arquivos mais recentes. Veja mais na interface web da impressora.'
   Shown with the other sensors: 'Exibido com os outros sensores'
+  Shows how far to turn each screw: 'Mostra quanto girar cada parafuso'
   Shows the new K next to the old one. You choose to save it: Mostra o novo K ao lado do antigo. Você escolhe se salva
+  Shows which way and how far to turn each one: 'Mostra para que lado e quanto girar cada um'
   Shuffle: 'Alternar'
   Shut down or restart the host: Desligar ou reiniciar o host
   Shutdown: Desligar
@@ -5906,6 +5911,7 @@ translations:
   ? This {0} looks like it has {1} ({2}% confidence), but it is set up for {3}. A wrong profile applies incorrect pre-print options and presets.
   : 'Esta {0} parece ter {1} ({2}% de confiança), mas está configurada para {3}. Um perfil errado aplica opções de pré-impressão e predefinições incorretas.'
   Thorough: Completo
+  Thread: 'Rosca'
   Three towers, one value each: "Três torres, um valor cada"
   Thumbnail Only: Apenas miniatura
   'Thumbnail: ': 'Miniatura: '
@@ -6087,6 +6093,7 @@ translations:
   Turn the pairing code off on the printer's own screen.: 'Desative o código de pareamento na própria tela da impressora.'
   Turn the picture to match how the screen is mounted. Applies after restart.: Gira a imagem para corresponder à montagem da tela. Aplicado após reiniciar.
   Turn the printer's lights on or off: Ligar ou desligar as luzes
+  Turn the screws, then probe again until the bed is level: 'Gire os parafusos e meça de novo até a mesa ficar nivelada'
   Two belt paths: Dois percursos de correia
   Two configuration sections define the same command.: 'Duas seções da configuração definem o mesmo comando.'
   Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper's message names the pin.: Dois recursos usam o mesmo pino, ou um pino está escrito numa forma que o Klipper não aceita. A mensagem do Klipper indica o pino.
@@ -6619,6 +6626,7 @@ translations:
   'helixscreen.env ignored: writable by other users': 'helixscreen.env ignorado: gravável por outros usuários'
   'helixscreen.env ignored: {}': 'helixscreen.env ignorado: {}'
   homes, then moves fast: faz home e depois se move rápido
+  homes, then probes: 'faz home e depois mede'
   hotend: "hotend"
   idle: ocioso
   in unit {} slot {}: na unidade {} slot {}
@@ -6703,6 +6711,7 @@ translations:
   reset at {} h: 'resetado em {} h'
   runs on its own: funciona sozinho
   right where the paper dragged last time: "exatamente onde o papel arrastou da última vez"
+  screwdriver or hex key: 'chave de fenda ou chave Allen'
   set manually: 'manual'
   similar color: cor parecida
   sleep {} min: suspender em {} min

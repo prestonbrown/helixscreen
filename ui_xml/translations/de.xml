@@ -997,6 +997,7 @@
   <translation tag="Check the tension of the motion belts" de="Spannung der Antriebsriemen prüfen"/>
   <translation tag="Check this head&apos;s feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn." de="Zuführung dieses Kopfs auf verklemmtes Filament prüfen, dann den Kopf erneut laden. Den Drucker neu starten, wenn der Motor sich weiterhin nicht dreht."/>
   <translation tag="Check your heater&apos;s rating (typically 40-60W for hotends)" de="Heizleistung prüfen (typisch 40-60W für Hotends)"/>
+  <translation tag="Checked {} · shows how far to turn each screw" de="Geprüft {} · zeigt, wie weit jede Schraube zu drehen ist"/>
   <translation tag="Checking" de="Prüfen"/>
   <translation tag="Checking Bed Mesh..." de="Prüfe Bettnetz..."/>
   <translation tag="Checking Spoolman server..." de="Spoolman-Server wird geprüft..."/>
@@ -2372,6 +2373,7 @@
   <translation tag="Home the printer first: the calibration needs X, Y and Z homed" de="Zuerst den Drucker referenzieren: Die Kalibrierung braucht X, Y und Z referenziert"/>
   <translation tag="Home the printer so every toolhead is docked, then retry." de="Drucker referenzieren, damit alle Werkzeugköpfe angedockt sind, dann erneut versuchen."/>
   <translation tag="Home the printer, check that the head moves freely in its dock, then try again." de="Drucker referenzieren, prüfen, ob sich der Kopf frei in seinem Dock bewegt, dann erneut versuchen."/>
+  <translation tag="Homes, then probes beside each bed screw" de="Referenziert, dann wird neben jeder Bettschraube abgetastet"/>
   <translation tag="Homing" de="Referenzfahrt"/>
   <translation tag="Homing AFC system..." de="AFC-Referenzfahrt..."/>
   <translation tag="Homing Failed" de="Referenzfahrt fehlgeschlagen"/>
@@ -3952,6 +3954,7 @@
   <translation tag="Probe readings disagree" de="Tasterwerte widersprechen sich"/>
   <translation tag="Probe readings don&apos;t agree" de="Tastermessungen stimmen nicht überein"/>
   <translation tag="Probe the bed" de="Heizbett abtasten"/>
+  <translation tag="Probe the screws" de="Schrauben abtasten"/>
   <translation tag="Probe triggered too early" de="Taster hat zu früh ausgelöst"/>
   <translation tag="Probing Bed Mesh" de="Bettnetz wird abgetastet"/>
   <translation tag="Probing Bed Mesh..." de="Bettnetz wird abgetastet..."/>
@@ -4690,7 +4693,9 @@
   <translation tag="Show whatever curves you last had visible on the full graph." de="Zeigt die zuletzt im vollständigen Diagramm sichtbaren Kurven an."/>
   <translation tag="Showing the 50 newest files. See more in the printer&apos;s web UI." de="Es werden die 50 neuesten Dateien angezeigt. Mehr findest du in der Weboberfläche des Druckers."/>
   <translation tag="Shown with the other sensors" de="Wird bei den anderen Sensoren angezeigt"/>
+  <translation tag="Shows how far to turn each screw" de="Zeigt, wie weit jede Schraube zu drehen ist"/>
   <translation tag="Shows the new K next to the old one. You choose to save it" de="Zeigt den neuen K neben dem alten. Du entscheidest, ob er gespeichert wird"/>
+  <translation tag="Shows which way and how far to turn each one" de="Zeigt für jede, in welche Richtung und wie weit sie zu drehen ist"/>
   <translation tag="Shuffle" de="Abwechselnd"/>
   <translation tag="Shut down or restart the host" de="Host herunterfahren oder neu starten"/>
   <translation tag="Shutdown" de="Herunterfahren"/>
@@ -5665,6 +5670,7 @@
   <translation tag="This {0} looks like it has {1} ({2}% confidence), but it is set up as stock. A wrong profile applies incorrect pre-print options and presets." de="Dieser {0} scheint {1} zu haben ({2}% Konfidenz), ist aber im Serienzustand eingerichtet. Ein falsches Profil wendet falsche Optionen und Voreinstellungen für die Druckvorbereitung an."/>
   <translation tag="This {0} looks like it has {1} ({2}% confidence), but it is set up for {3}. A wrong profile applies incorrect pre-print options and presets." de="Dieser {0} scheint {1} zu haben ({2}% Konfidenz), ist aber für {3} eingerichtet. Ein falsches Profil wendet falsche Optionen und Voreinstellungen für die Druckvorbereitung an."/>
   <translation tag="Thorough" de="Gründlich"/>
+  <translation tag="Thread" de="Gewinde"/>
   <translation tag="Three towers, one value each" de="Drei Türme, je ein Wert"/>
   <translation tag="Thumbnail Only" de="Nur Vorschaubild"/>
   <translation tag="Thumbnail: " de="Miniaturbild: "/>
@@ -5847,6 +5853,7 @@
   <translation tag="Turn the pairing code off on the printer&apos;s own screen." de="Schalten Sie den Kopplungscode am Bildschirm des Druckers selbst aus."/>
   <translation tag="Turn the picture to match how the screen is mounted. Applies after restart." de="Dreht das Bild passend zur Einbaulage des Bildschirms. Wird nach einem Neustart wirksam."/>
   <translation tag="Turn the printer&apos;s lights on or off" de="Druckerlicht ein- oder ausschalten"/>
+  <translation tag="Turn the screws, then probe again until the bed is level" de="Schrauben drehen, dann erneut abtasten, bis das Bett eben ist"/>
   <translation tag="Two belt paths" de="Zwei Riemenwege"/>
   <translation tag="Two configuration sections define the same command." de="Zwei Konfigurationsabschnitte definieren denselben Befehl."/>
   <translation tag="Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper&apos;s message names the pin." de="Zwei Funktionen verwenden denselben Pin, oder ein Pin ist in einer Form geschrieben, die Klipper nicht akzeptiert. Klippers Meldung nennt den Pin."/>
@@ -6392,6 +6399,7 @@
   <translation tag="helixscreen.env ignored: writable by other users" de="helixscreen.env ignoriert: von anderen Benutzern beschreibbar"/>
   <translation tag="helixscreen.env ignored: {}" de="helixscreen.env ignoriert: {}"/>
   <translation tag="homes, then moves fast" de="referenziert, dann schnelle Bewegungen"/>
+  <translation tag="homes, then probes" de="referenziert, dann Abtasten"/>
   <translation tag="hotend" de="Hotend"/>
   <translation tag="idle" de="Leerlauf"/>
   <translation tag="in unit {} slot {}" de="in Einheit {} Slot {}"/>
@@ -6468,6 +6476,7 @@
   <translation tag="reset at {} h" de="zurückgesetzt bei {} Std"/>
   <translation tag="right where the paper dragged last time" de="genau dort, wo das Papier letztes Mal schleifte"/>
   <translation tag="runs on its own" de="läuft von selbst"/>
+  <translation tag="screwdriver or hex key" de="Schraubendreher oder Inbusschlüssel"/>
   <translation tag="set manually" de="manuell gesetzt"/>
   <translation tag="similar color" de="ähnliche Farbe"/>
   <translation tag="sleep {} min" de="Ruhezustand nach {} Min."/>

@@ -1003,6 +1003,7 @@
   <translation tag="Check the tension of the motion belts" fr="Vérifier la tension des courroies de mouvement"/>
   <translation tag="Check this head&apos;s feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn." fr="Vérifiez que l&apos;alimentateur de cette tête n&apos;est pas bourré de filament, puis rechargez la tête. Redémarrez l&apos;imprimante si le moteur ne tourne toujours pas."/>
   <translation tag="Check your heater&apos;s rating (typically 40-60W for hotends)" fr="Vérifiez la puissance de votre chauffage (généralement 40-60W pour les hotends)"/>
+  <translation tag="Checked {} · shows how far to turn each screw" fr="Vérifié {} · indique de combien tourner chaque vis"/>
   <translation tag="Checking" fr="Vérification"/>
   <translation tag="Checking Bed Mesh..." fr="Vérification du maillage du plateau..."/>
   <translation tag="Checking Spoolman server..." fr="Vérification du serveur Spoolman..."/>
@@ -2378,6 +2379,7 @@
   <translation tag="Home the printer first: the calibration needs X, Y and Z homed" fr="Référencez d&apos;abord l&apos;imprimante : la calibration exige X, Y et Z référencés"/>
   <translation tag="Home the printer so every toolhead is docked, then retry." fr="Faites la prise d&apos;origine pour que toutes les têtes d&apos;outil soient rangées, puis réessayez."/>
   <translation tag="Home the printer, check that the head moves freely in its dock, then try again." fr="Faites la prise d&apos;origine de l&apos;imprimante, vérifiez que la tête bouge librement dans son dock, puis réessayez."/>
+  <translation tag="Homes, then probes beside each bed screw" fr="Prise d&apos;origine, puis palpage à côté de chaque vis du plateau"/>
   <translation tag="Homing" fr="Mise à l&apos;origine"/>
   <translation tag="Homing AFC system..." fr="Référence du système AFC..."/>
   <translation tag="Homing Failed" fr="Échec de la prise d&apos;origine"/>
@@ -3958,6 +3960,7 @@
   <translation tag="Probe readings disagree" fr="Mesures de la sonde incohérentes"/>
   <translation tag="Probe readings don&apos;t agree" fr="Les mesures de la sonde ne concordent pas"/>
   <translation tag="Probe the bed" fr="Palper le plateau"/>
+  <translation tag="Probe the screws" fr="Palper les vis"/>
   <translation tag="Probe triggered too early" fr="Sonde déclenchée trop tôt"/>
   <translation tag="Probing Bed Mesh" fr="Palpage du maillage du plateau"/>
   <translation tag="Probing Bed Mesh..." fr="Palpage du maillage du plateau..."/>
@@ -4696,7 +4699,9 @@
   <translation tag="Show whatever curves you last had visible on the full graph." fr="Afficher les dernières courbes visibles sur le graphique complet."/>
   <translation tag="Showing the 50 newest files. See more in the printer&apos;s web UI." fr="Les 50 fichiers les plus récents sont affichés. Consultez les autres dans l&apos;interface web de l&apos;imprimante."/>
   <translation tag="Shown with the other sensors" fr="Affiché avec les autres capteurs"/>
+  <translation tag="Shows how far to turn each screw" fr="Indique de combien tourner chaque vis"/>
   <translation tag="Shows the new K next to the old one. You choose to save it" fr="Affiche le nouveau K à côté de l&apos;ancien. Vous choisissez de l&apos;enregistrer"/>
+  <translation tag="Shows which way and how far to turn each one" fr="Indique dans quel sens et de combien tourner chacune"/>
   <translation tag="Shuffle" fr="Alterner"/>
   <translation tag="Shut down or restart the host" fr="Éteindre ou redémarrer l&apos;hôte"/>
   <translation tag="Shutdown" fr="Éteindre"/>
@@ -5671,6 +5676,7 @@
   <translation tag="This {0} looks like it has {1} ({2}% confidence), but it is set up as stock. A wrong profile applies incorrect pre-print options and presets." fr="Cette {0} semble avoir {1} ({2} % de confiance), mais elle est configurée d&apos;origine. Un profil erroné applique des options et des préréglages de pré-impression incorrects."/>
   <translation tag="This {0} looks like it has {1} ({2}% confidence), but it is set up for {3}. A wrong profile applies incorrect pre-print options and presets." fr="Cette {0} semble avoir {1} ({2} % de confiance), mais elle est configurée pour {3}. Un profil erroné applique des options et des préréglages de pré-impression incorrects."/>
   <translation tag="Thorough" fr="Approfondi"/>
+  <translation tag="Thread" fr="Filetage"/>
   <translation tag="Three towers, one value each" fr="Trois tours, une valeur chacune"/>
   <translation tag="Thumbnail Only" fr="Miniature uniquement"/>
   <translation tag="Thumbnail: " fr="Miniature : "/>
@@ -5853,6 +5859,7 @@
   <translation tag="Turn the pairing code off on the printer&apos;s own screen." fr="Désactivez le code d&apos;appairage sur l&apos;écran de l&apos;imprimante elle-même."/>
   <translation tag="Turn the picture to match how the screen is mounted. Applies after restart." fr="Fait pivoter l&apos;image selon l&apos;orientation de montage de l&apos;écran. Prend effet après redémarrage."/>
   <translation tag="Turn the printer&apos;s lights on or off" fr="Allumer ou éteindre les lumières"/>
+  <translation tag="Turn the screws, then probe again until the bed is level" fr="Tournez les vis, puis palpez à nouveau jusqu&apos;à ce que le plateau soit de niveau"/>
   <translation tag="Two belt paths" fr="Deux trajets de courroie"/>
   <translation tag="Two configuration sections define the same command." fr="Deux sections de la configuration définissent la même commande."/>
   <translation tag="Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper&apos;s message names the pin." fr="Deux fonctions utilisent la même broche, ou une broche est écrite sous une forme que Klipper n&apos;accepte pas. Le message de Klipper indique la broche."/>
@@ -6398,6 +6405,7 @@
   <translation tag="helixscreen.env ignored: writable by other users" fr="helixscreen.env ignoré : accessible en écriture aux autres utilisateurs"/>
   <translation tag="helixscreen.env ignored: {}" fr="helixscreen.env ignoré : {}"/>
   <translation tag="homes, then moves fast" fr="prise d&apos;origine, puis mouvements rapides"/>
+  <translation tag="homes, then probes" fr="prise d&apos;origine, puis palpage"/>
   <translation tag="hotend" fr="hotend"/>
   <translation tag="idle" fr="inactif"/>
   <translation tag="in unit {} slot {}" fr="dans l&apos;unité {} slot {}"/>
@@ -6474,6 +6482,7 @@
   <translation tag="reset at {} h" fr="réinitialisé à {} h"/>
   <translation tag="right where the paper dragged last time" fr="pile là où le papier a frotté la dernière fois"/>
   <translation tag="runs on its own" fr="fonctionne seul"/>
+  <translation tag="screwdriver or hex key" fr="tournevis ou clé Allen"/>
   <translation tag="set manually" fr="manuel"/>
   <translation tag="similar color" fr="couleur proche"/>
   <translation tag="sleep {} min" fr="veille dans {} min"/>

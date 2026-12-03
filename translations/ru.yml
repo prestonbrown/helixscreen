@@ -1103,6 +1103,7 @@ translations:
   ? Check this head's feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn.
   : 'Проверьте фидер этой головки на замятие филамента, затем снова загрузите головку. Если мотор всё ещё не вращается, перезапустите принтер.'
   Check your heater's rating (typically 40-60W for hotends): Проверьте мощность нагревателя (обычно 40–60W для хотэндов)
+  Checked {} · shows how far to turn each screw: 'Проверено {} · показывает, на сколько повернуть каждый винт'
   Checking: Проверка
   Checking Spoolman server...: Проверка сервера Spoolman...
   Checking accelerometer...: Проверка акселерометра...
@@ -2552,6 +2553,7 @@ translations:
   'Home the printer first: the calibration needs X, Y and Z homed': 'Сначала выполните парковку принтера: для калибровки нужны припаркованные X, Y и Z'
   Home the printer so every toolhead is docked, then retry.: 'Запаркуйте принтер, чтобы все печатающие головки были в доках, затем повторите.'
   Home the printer, check that the head moves freely in its dock, then try again.: Выполните парковку принтера, убедитесь, что головка свободно двигается в доке, затем попробуйте снова.
+  Homes, then probes beside each bed screw: 'Парковка, затем измерение рядом с каждым винтом стола'
   Homing: Парковка
   Homing AFC system...: Парковка системы AFC...
   Homing Failed: 'Ошибка парковки'
@@ -4171,6 +4173,7 @@ translations:
   Probe readings disagree: 'Показания зонда расходятся'
   Probe readings don't agree: Показания зонда не совпадают
   Probe the bed: Измерить стол
+  Probe the screws: 'Измерить винты'
   Probe triggered too early: 'Зонд сработал слишком рано'
   Probing Bed Mesh: Зондирование сетки стола
   Probing Bed Mesh...: Зондирование сетки стола...
@@ -4926,7 +4929,9 @@ translations:
   Show whatever curves you last had visible on the full graph.: Показывать те кривые, что были видны на полном графике в последний раз.
   Showing the 50 newest files. See more in the printer's web UI.: 'Показаны 50 последних файлов. Остальные - в веб-интерфейсе принтера.'
   Shown with the other sensors: 'Показывается вместе с другими датчиками'
+  Shows how far to turn each screw: 'Показывает, на сколько повернуть каждый винт'
   Shows the new K next to the old one. You choose to save it: Показывает новый K рядом со старым. Сохранять или нет, решаете вы
+  Shows which way and how far to turn each one: 'Показывает, в какую сторону и на сколько повернуть каждый'
   Shuffle: 'По очереди'
   Shut down or restart the host: Выключение или перезагрузка хоста
   Shutdown: Выключение
@@ -5994,6 +5999,7 @@ translations:
   ? This {0} looks like it has {1} ({2}% confidence), but it is set up for {3}. A wrong profile applies incorrect pre-print options and presets.
   : 'Похоже, на этом {0} есть {1} (уверенность {2}%), но он настроен для {3}. Неверный профиль применяет неправильные параметры перед печатью и пресеты.'
   Thorough: Тщательно
+  Thread: 'Резьба'
   Three towers, one value each: "Три башни, по одному значению"
   Thumbnail Only: Только миниатюра
   'Thumbnail: ': 'Миниатюра: '
@@ -6175,6 +6181,7 @@ translations:
   Turn the pairing code off on the printer's own screen.: 'Отключите код сопряжения на экране самого принтера.'
   Turn the picture to match how the screen is mounted. Applies after restart.: Поворачивает изображение в соответствии с положением экрана. Применяется после перезапуска.
   Turn the printer's lights on or off: Включить или выключить подсветку
+  Turn the screws, then probe again until the bed is level: 'Поверните винты и измеряйте снова, пока стол не станет ровным'
   Two belt paths: Два пути ремней
   Two configuration sections define the same command.: 'Две секции конфигурации определяют одну и ту же команду.'
   Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper's message names the pin.: Две функции используют один пин, или пин записан в форме, которую Klipper не принимает. Пин указан в сообщении Klipper.
@@ -6711,6 +6718,7 @@ translations:
   'helixscreen.env ignored: writable by other users': 'helixscreen.env проигнорирован: доступен на запись другим пользователям'
   'helixscreen.env ignored: {}': 'helixscreen.env проигнорирован: {}'
   homes, then moves fast: парковка, затем быстрые движения
+  homes, then probes: 'парковка, затем измерение'
   hotend: "хотенда"
   idle: простой
   in unit {} slot {}: 'в блоке {} слот {}'
@@ -6795,6 +6803,7 @@ translations:
   reset at {} h: 'сброс на {} ч'
   runs on its own: работает сам
   right where the paper dragged last time: "ровно там, где бумага цеплялась в прошлый раз"
+  screwdriver or hex key: 'отвёртка или шестигранник'
   set manually: 'вручную'
   similar color: похожий цвет
   sleep {} min: сон через {} мин

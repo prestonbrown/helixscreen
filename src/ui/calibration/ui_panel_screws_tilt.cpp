@@ -3,6 +3,7 @@
 
 #include "ui_panel_screws_tilt.h"
 
+#include "ui_calibration_time.h"
 #include "ui_callback_helpers.h"
 #include "ui_nav.h"
 #include "ui_screws_tilt_share_modal.h"
@@ -11,6 +12,8 @@
 #include "app_globals.h"
 #include "bed_mesh_gradient.h"
 #include "bed_plate_context.h"
+#include "calibration_catalog.h"
+#include "calibration_intro_text.h"
 #include "core/static_panel_registry.h"
 #include "core/subject.h"
 #include "core/update_queue.h"
@@ -30,6 +33,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <memory>
@@ -127,6 +131,15 @@ void ScrewsTiltPanel::init_subjects() {
     UI_MANAGED_SUBJECT_STRING(tilt_spread_subject_, tilt_spread_buf_, "", "screws_tilt_spread_text",
                               subjects_);
 
+    UI_MANAGED_SUBJECT_INT(intro_screw_count_, 0, "screws_tilt_intro_count", subjects_);
+    // Klipper's own default until the configfile query answers.
+    UI_MANAGED_SUBJECT_STRING(intro_thread_, intro_thread_buf_, "CW-M3", "screws_tilt_intro_thread",
+                              subjects_);
+    UI_MANAGED_SUBJECT_STRING(intro_caption_, intro_caption_buf_, "", "screws_tilt_intro_caption",
+                              subjects_);
+    UI_MANAGED_SUBJECT_STRING(intro_time_, intro_time_buf_, "", "screws_tilt_intro_time",
+                              subjects_);
+
     subjects_initialized_ = true;
     spdlog::debug("[ScrewsTilt] Subjects initialized and registered");
 }
@@ -199,6 +212,7 @@ void ScrewsTiltPanel::on_activate() {
     lv_subject_set_int(&results_is_leveled_subject_, 0);
     set_state(State::IDLE);
     clear_results();
+    refresh_intro();
 
     // Refresh the thread pitch each time: it decides how wide the level window
     // is, and the answer arrives well before the first probe completes.
@@ -765,17 +779,19 @@ void ScrewsTiltPanel::query_screw_thread() {
             // stands until one does, and only the displayed turn count would
             // move - the level verdict is pitch-invariant.
             const json* thread_value = nullptr;
+            int screws = 0;
             for (const char* section_name : screws_tilt::config_section_names()) {
                 auto* section = helix::json_util::find_object(settings, section_name);
                 if (section == nullptr) {
                     continue;
                 }
+                screws = std::max(screws, screws_tilt::config_screw_count(*section));
                 const auto screw_thread = section->find("screw_thread");
-                if (screw_thread != section->end() && screw_thread->is_string()) {
+                if (!thread_value && screw_thread != section->end() && screw_thread->is_string()) {
                     thread_value = &*screw_thread;
-                    break;
                 }
             }
+            lv_subject_set_int(&intro_screw_count_, screws);
             if (!thread_value) {
                 spdlog::debug("[ScrewsTilt] No screw_thread key — assuming {:.1f}mm/turn",
                               screw_pitch_mm_);
@@ -784,10 +800,27 @@ void ScrewsTiltPanel::query_screw_thread() {
 
             std::string thread = thread_value->get<std::string>();
             screw_pitch_mm_ = screw_thread_pitch_mm(thread);
+            snprintf(intro_thread_buf_, sizeof(intro_thread_buf_), "%s", thread.c_str());
+            lv_subject_set_string(&intro_thread_, intro_thread_buf_);
             spdlog::info("[ScrewsTilt] screw_thread={} -> {:.1f}mm/turn, level window {} min",
                          thread, screw_pitch_mm_, screw_level_tolerance_minutes(screw_pitch_mm_));
         });
     });
+}
+
+void ScrewsTiltPanel::refresh_intro() {
+    // Text set from C++ follows the language each time the intro opens.
+    const auto when = helix::calibration::last_run_month_day("bed_screws");
+    const std::string caption =
+        when ? fmt::format(lv_tr("Checked {} · shows how far to turn each screw"), *when)
+             : std::string(lv_tr("Shows how far to turn each screw"));
+    snprintf(intro_caption_buf_, sizeof(intro_caption_buf_), "%s", caption.c_str());
+    lv_subject_set_string(&intro_caption_, intro_caption_buf_);
+
+    const std::string time = helix::calibration::time_you_line(
+        helix::calibration::step_default_minutes(helix::calibration::StepKind::BedScrews));
+    snprintf(intro_time_buf_, sizeof(intro_time_buf_), "%s", time.c_str());
+    lv_subject_set_string(&intro_time_, intro_time_buf_);
 }
 
 // EVENT HANDLERS

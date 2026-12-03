@@ -1039,6 +1039,7 @@
   <translation tag="Check the tension of the motion belts" ru="Проверить натяжение ремней"/>
   <translation tag="Check this head&apos;s feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn." ru="Проверьте фидер этой головки на замятие филамента, затем снова загрузите головку. Если мотор всё ещё не вращается, перезапустите принтер."/>
   <translation tag="Check your heater&apos;s rating (typically 40-60W for hotends)" ru="Проверьте мощность нагревателя (обычно 40–60W для хотэндов)"/>
+  <translation tag="Checked {} · shows how far to turn each screw" ru="Проверено {} · показывает, на сколько повернуть каждый винт"/>
   <translation tag="Checking" ru="Проверка"/>
   <translation tag="Checking Bed Mesh..." ru="Проверка сетки стола..."/>
   <translation tag="Checking Spoolman server..." ru="Проверка сервера Spoolman..."/>
@@ -2420,6 +2421,7 @@
   <translation tag="Home the printer first: the calibration needs X, Y and Z homed" ru="Сначала выполните парковку принтера: для калибровки нужны припаркованные X, Y и Z"/>
   <translation tag="Home the printer so every toolhead is docked, then retry." ru="Запаркуйте принтер, чтобы все печатающие головки были в доках, затем повторите."/>
   <translation tag="Home the printer, check that the head moves freely in its dock, then try again." ru="Выполните парковку принтера, убедитесь, что головка свободно двигается в доке, затем попробуйте снова."/>
+  <translation tag="Homes, then probes beside each bed screw" ru="Парковка, затем измерение рядом с каждым винтом стола"/>
   <translation tag="Homing" ru="Парковка"/>
   <translation tag="Homing AFC system..." ru="Парковка системы AFC..."/>
   <translation tag="Homing Failed" ru="Ошибка парковки"/>
@@ -4009,6 +4011,7 @@
   <translation tag="Probe readings disagree" ru="Показания зонда расходятся"/>
   <translation tag="Probe readings don&apos;t agree" ru="Показания зонда не совпадают"/>
   <translation tag="Probe the bed" ru="Измерить стол"/>
+  <translation tag="Probe the screws" ru="Измерить винты"/>
   <translation tag="Probe triggered too early" ru="Зонд сработал слишком рано"/>
   <translation tag="Probing Bed Mesh" ru="Зондирование сетки стола"/>
   <translation tag="Probing Bed Mesh..." ru="Зондирование сетки стола..."/>
@@ -4750,7 +4753,9 @@
   <translation tag="Show whatever curves you last had visible on the full graph." ru="Показывать те кривые, что были видны на полном графике в последний раз."/>
   <translation tag="Showing the 50 newest files. See more in the printer&apos;s web UI." ru="Показаны 50 последних файлов. Остальные - в веб-интерфейсе принтера."/>
   <translation tag="Shown with the other sensors" ru="Показывается вместе с другими датчиками"/>
+  <translation tag="Shows how far to turn each screw" ru="Показывает, на сколько повернуть каждый винт"/>
   <translation tag="Shows the new K next to the old one. You choose to save it" ru="Показывает новый K рядом со старым. Сохранять или нет, решаете вы"/>
+  <translation tag="Shows which way and how far to turn each one" ru="Показывает, в какую сторону и на сколько повернуть каждый"/>
   <translation tag="Shuffle" ru="По очереди"/>
   <translation tag="Shut down or restart the host" ru="Выключение или перезагрузка хоста"/>
   <translation tag="Shutdown" ru="Выключение"/>
@@ -5731,6 +5736,7 @@
   <translation tag="This {0} looks like it has {1} ({2}% confidence), but it is set up as stock. A wrong profile applies incorrect pre-print options and presets." ru="Похоже, на этом {0} есть {1} (уверенность {2}%), но он настроен как стоковый. Неверный профиль применяет неправильные параметры перед печатью и пресеты."/>
   <translation tag="This {0} looks like it has {1} ({2}% confidence), but it is set up for {3}. A wrong profile applies incorrect pre-print options and presets." ru="Похоже, на этом {0} есть {1} (уверенность {2}%), но он настроен для {3}. Неверный профиль применяет неправильные параметры перед печатью и пресеты."/>
   <translation tag="Thorough" ru="Тщательно"/>
+  <translation tag="Thread" ru="Резьба"/>
   <translation tag="Three towers, one value each" ru="Три башни, по одному значению"/>
   <translation tag="Thumbnail Only" ru="Только миниатюра"/>
   <translation tag="Thumbnail: " ru="Миниатюра: "/>
@@ -5913,6 +5919,7 @@
   <translation tag="Turn the pairing code off on the printer&apos;s own screen." ru="Отключите код сопряжения на экране самого принтера."/>
   <translation tag="Turn the picture to match how the screen is mounted. Applies after restart." ru="Поворачивает изображение в соответствии с положением экрана. Применяется после перезапуска."/>
   <translation tag="Turn the printer&apos;s lights on or off" ru="Включить или выключить подсветку"/>
+  <translation tag="Turn the screws, then probe again until the bed is level" ru="Поверните винты и измеряйте снова, пока стол не станет ровным"/>
   <translation tag="Two belt paths" ru="Два пути ремней"/>
   <translation tag="Two configuration sections define the same command." ru="Две секции конфигурации определяют одну и ту же команду."/>
   <translation tag="Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper&apos;s message names the pin." ru="Две функции используют один пин, или пин записан в форме, которую Klipper не принимает. Пин указан в сообщении Klipper."/>
@@ -6461,6 +6468,7 @@
   <translation tag="helixscreen.env ignored: writable by other users" ru="helixscreen.env проигнорирован: доступен на запись другим пользователям"/>
   <translation tag="helixscreen.env ignored: {}" ru="helixscreen.env проигнорирован: {}"/>
   <translation tag="homes, then moves fast" ru="парковка, затем быстрые движения"/>
+  <translation tag="homes, then probes" ru="парковка, затем измерение"/>
   <translation tag="hotend" ru="хотенда"/>
   <translation tag="idle" ru="простой"/>
   <translation tag="in unit {} slot {}" ru="в блоке {} слот {}"/>
@@ -6537,6 +6545,7 @@
   <translation tag="reset at {} h" ru="сброс на {} ч"/>
   <translation tag="right where the paper dragged last time" ru="ровно там, где бумага цеплялась в прошлый раз"/>
   <translation tag="runs on its own" ru="работает сам"/>
+  <translation tag="screwdriver or hex key" ru="отвёртка или шестигранник"/>
   <translation tag="set manually" ru="вручную"/>
   <translation tag="similar color" ru="похожий цвет"/>
   <translation tag="sleep {} min" ru="сон через {} мин"/>

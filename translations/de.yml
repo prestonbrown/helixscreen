@@ -1047,6 +1047,7 @@ translations:
   ? Check this head's feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn.
   : 'Zuführung dieses Kopfs auf verklemmtes Filament prüfen, dann den Kopf erneut laden. Den Drucker neu starten, wenn der Motor sich weiterhin nicht dreht.'
   Check your heater's rating (typically 40-60W for hotends): Heizleistung prüfen (typisch 40-60W für Hotends)
+  Checked {} · shows how far to turn each screw: 'Geprüft {} · zeigt, wie weit jede Schraube zu drehen ist'
   Checking: Prüfen
   Checking Spoolman server...: Spoolman-Server wird geprüft...
   Checking accelerometer...: Beschleunigungssensor prüfen...
@@ -2488,6 +2489,7 @@ translations:
   'Home the printer first: the calibration needs X, Y and Z homed': 'Zuerst den Drucker referenzieren: Die Kalibrierung braucht X, Y und Z referenziert'
   Home the printer so every toolhead is docked, then retry.: 'Drucker referenzieren, damit alle Werkzeugköpfe angedockt sind, dann erneut versuchen.'
   Home the printer, check that the head moves freely in its dock, then try again.: Drucker referenzieren, prüfen, ob sich der Kopf frei in seinem Dock bewegt, dann erneut versuchen.
+  Homes, then probes beside each bed screw: 'Referenziert, dann wird neben jeder Bettschraube abgetastet'
   Homing: Referenzfahrt
   Homing AFC system...: AFC-Referenzfahrt...
   Homing Failed: 'Referenzfahrt fehlgeschlagen'
@@ -4095,6 +4097,7 @@ translations:
   Probe readings disagree: 'Tasterwerte widersprechen sich'
   Probe readings don't agree: Tastermessungen stimmen nicht überein
   Probe the bed: Heizbett abtasten
+  Probe the screws: 'Schrauben abtasten'
   Probe triggered too early: 'Taster hat zu früh ausgelöst'
   Probing Bed Mesh: Bettnetz wird abgetastet
   Probing Bed Mesh...: Bettnetz wird abgetastet...
@@ -4846,7 +4849,9 @@ translations:
   Show whatever curves you last had visible on the full graph.: Zeigt die zuletzt im vollständigen Diagramm sichtbaren Kurven an.
   Showing the 50 newest files. See more in the printer's web UI.: 'Es werden die 50 neuesten Dateien angezeigt. Mehr findest du in der Weboberfläche des Druckers.'
   Shown with the other sensors: 'Wird bei den anderen Sensoren angezeigt'
+  Shows how far to turn each screw: 'Zeigt, wie weit jede Schraube zu drehen ist'
   Shows the new K next to the old one. You choose to save it: Zeigt den neuen K neben dem alten. Du entscheidest, ob er gespeichert wird
+  Shows which way and how far to turn each one: 'Zeigt für jede, in welche Richtung und wie weit sie zu drehen ist'
   Shuffle: 'Abwechselnd'
   Shut down or restart the host: Host herunterfahren oder neu starten
   Shutdown: Herunterfahren
@@ -5906,6 +5911,7 @@ translations:
   ? This {0} looks like it has {1} ({2}% confidence), but it is set up for {3}. A wrong profile applies incorrect pre-print options and presets.
   : 'Dieser {0} scheint {1} zu haben ({2}% Konfidenz), ist aber für {3} eingerichtet. Ein falsches Profil wendet falsche Optionen und Voreinstellungen für die Druckvorbereitung an.'
   Thorough: Gründlich
+  Thread: 'Gewinde'
   Three towers, one value each: "Drei Türme, je ein Wert"
   Thumbnail Only: Nur Vorschaubild
   'Thumbnail: ': 'Miniaturbild: '
@@ -6087,6 +6093,7 @@ translations:
   Turn the pairing code off on the printer's own screen.: 'Schalten Sie den Kopplungscode am Bildschirm des Druckers selbst aus.'
   Turn the picture to match how the screen is mounted. Applies after restart.: Dreht das Bild passend zur Einbaulage des Bildschirms. Wird nach einem Neustart wirksam.
   Turn the printer's lights on or off: Druckerlicht ein- oder ausschalten
+  Turn the screws, then probe again until the bed is level: 'Schrauben drehen, dann erneut abtasten, bis das Bett eben ist'
   Two belt paths: Zwei Riemenwege
   Two configuration sections define the same command.: 'Zwei Konfigurationsabschnitte definieren denselben Befehl.'
   Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper's message names the pin.: Zwei Funktionen verwenden denselben Pin, oder ein Pin ist in einer Form geschrieben, die Klipper nicht akzeptiert. Klippers Meldung nennt den Pin.
@@ -6619,6 +6626,7 @@ translations:
   'helixscreen.env ignored: writable by other users': 'helixscreen.env ignoriert: von anderen Benutzern beschreibbar'
   'helixscreen.env ignored: {}': 'helixscreen.env ignoriert: {}'
   homes, then moves fast: referenziert, dann schnelle Bewegungen
+  homes, then probes: 'referenziert, dann Abtasten'
   hotend: "Hotend"
   idle: Leerlauf
   in unit {} slot {}: 'in Einheit {} Slot {}'
@@ -6703,6 +6711,7 @@ translations:
   reset at {} h: 'zurückgesetzt bei {} Std'
   runs on its own: läuft von selbst
   right where the paper dragged last time: "genau dort, wo das Papier letztes Mal schleifte"
+  screwdriver or hex key: 'Schraubendreher oder Inbusschlüssel'
   set manually: 'manuell gesetzt'
   similar color: ähnliche Farbe
   sleep {} min: Ruhezustand nach {} Min.

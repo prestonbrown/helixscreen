@@ -1047,6 +1047,7 @@ translations:
   ? Check this head's feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn.
   : 'このヘッドのフィーダーにフィラメントが詰まっていないか確認してから、再度装填してください。それでもモーターが回らない場合はプリンターを再起動してください。'
   Check your heater's rating (typically 40-60W for hotends): ヒーターの定格を確認してください（ホットエンドは通常40〜60W）
+  Checked {} · shows how far to turn each screw: '{} に確認 · 各ネジを回す量を表示'
   Checking: 確認中
   Checking Spoolman server...: Spoolman サーバーを確認中...
   Checking accelerometer...: 加速度センサーを確認中...
@@ -2488,6 +2489,7 @@ translations:
   'Home the printer first: the calibration needs X, Y and Z homed': '先にプリンターをホーミングしてください: キャリブレーションには X、Y、Z のホーミングが必要です'
   Home the printer so every toolhead is docked, then retry.: 'すべてのツールヘッドがドックに戻るようホーミングしてから、再試行してください。'
   Home the printer, check that the head moves freely in its dock, then try again.: プリンターをホーミングし、ヘッドがドック内でスムーズに動くことを確認してから、もう一度お試しください。
+  Homes, then probes beside each bed screw: '原点復帰してから、各ベッドネジの横を測定'
   Homing: ホーミング
   Homing AFC system...: AFCシステムをホーミング中...
   Homing Failed: 'ホーミングに失敗しました'
@@ -4095,6 +4097,7 @@ translations:
   Probe readings disagree: 'プローブの測定値が一致しません'
   Probe readings don't agree: プローブの測定値が一致しません
   Probe the bed: ベッドを測定
+  Probe the screws: 'ネジを測定'
   Probe triggered too early: 'プローブが早く反応しすぎました'
   Probing Bed Mesh: ベッドメッシュをプローブ中
   Probing Bed Mesh...: ベッドメッシュをプローブ中...
@@ -4846,7 +4849,9 @@ translations:
   Show whatever curves you last had visible on the full graph.: フルグラフで最後に表示していた曲線を表示します。
   Showing the 50 newest files. See more in the printer's web UI.: '最新の50ファイルを表示しています。それ以外はプリンターのWeb画面で確認してください。'
   Shown with the other sensors: '他のセンサーとともに表示されます'
+  Shows how far to turn each screw: '各ネジを回す量を表示'
   Shows the new K next to the old one. You choose to save it: 新しいKを以前の値と並べて表示します。保存するかはあなたが選びます
+  Shows which way and how far to turn each one: 'それぞれを回す向きと量を表示'
   Shuffle: '毎回変える'
   Shut down or restart the host: ホストのシャットダウンまたは再起動
   Shutdown: シャットダウン
@@ -5906,6 +5911,7 @@ translations:
   ? This {0} looks like it has {1} ({2}% confidence), but it is set up for {3}. A wrong profile applies incorrect pre-print options and presets.
   : 'この{0}には{1}があるようです（信頼度 {2}%）が、{3}用に設定されています。誤ったプロファイルでは不正確な印刷前オプションとプリセットが適用されます。'
   Thorough: 徹底的
+  Thread: 'ネジ規格'
   Three towers, one value each: "3 つのタワー、それぞれ 1 つの値"
   Thumbnail Only: サムネイルのみ
   'Thumbnail: ': 'サムネイル: '
@@ -6087,6 +6093,7 @@ translations:
   Turn the pairing code off on the printer's own screen.: 'ペアリングコードはプリンター本体の画面でオフにしてください。'
   Turn the picture to match how the screen is mounted. Applies after restart.: 画面の取り付け向きに合わせて表示を回転します。再起動後に適用されます。
   Turn the printer's lights on or off: プリンターのライトをオン/オフ
+  Turn the screws, then probe again until the bed is level: 'ネジを回し、ベッドが水平になるまで再測定'
   Two belt paths: 2つのベルト経路
   Two configuration sections define the same command.: '2つの設定セクションが同じコマンドを定義しています。'
   Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper's message names the pin.: 2 つの機能が同じピンを使っているか、Klipper が受け付けない形式でピンが書かれています。Klipper のメッセージにピン名が示されています。
@@ -6619,6 +6626,7 @@ translations:
   'helixscreen.env ignored: writable by other users': 'helixscreen.env は無視されました：他のユーザーが書き込み可能です'
   'helixscreen.env ignored: {}': 'helixscreen.env は無視されました：{}'
   homes, then moves fast: 原点復帰後に高速移動
+  homes, then probes: '原点復帰後に測定'
   hotend: "ホットエンド"
   idle: アイドル
   in unit {} slot {}: 'ユニット {} スロット {}'
@@ -6703,6 +6711,7 @@ translations:
   reset at {} h: '{} 時間時点でリセット'
   runs on its own: 自動で進む
   right where the paper dragged last time: "前回紙が引っかかった位置ちょうど"
+  screwdriver or hex key: 'ドライバーまたは六角レンチ'
   set manually: '手動設定'
   similar color: 近い色
   sleep {} min: '{}分でスリープ'

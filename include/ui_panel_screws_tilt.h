@@ -199,6 +199,9 @@ class ScrewsTiltPanel : public OverlayBase {
      */
     void query_screw_thread();
 
+    /// The intro's "last checked" caption and time line, in the current language.
+    void refresh_intro();
+
     // Widget references
     // Note: overlay_root_ inherited from OverlayBase
     helix::IMoonrakerClient* client_ = nullptr;
@@ -252,6 +255,15 @@ class ScrewsTiltPanel : public OverlayBase {
     char error_message_buf_[kErrorMsgBufSize] = {};
     static constexpr size_t kRecenterHintBufSize = 160;
     char recenter_hint_buf_[kRecenterHintBufSize] = {};
+
+    // The intro: what printer.cfg says about the screws, and when they were last checked
+    helix::Subject intro_screw_count_{}; ///< screwN entries in the config; 0 until known
+    helix::Subject intro_thread_{};      ///< screw_thread as configured ("CW-M3")
+    helix::Subject intro_caption_{};
+    helix::Subject intro_time_{};
+    char intro_thread_buf_[24] = {};
+    char intro_caption_buf_[128] = {};
+    char intro_time_buf_[96] = {};
 
     // Screw data
     std::vector<ScrewTiltResult> screw_results_;

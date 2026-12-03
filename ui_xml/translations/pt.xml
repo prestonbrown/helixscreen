@@ -997,6 +997,7 @@
   <translation tag="Check the tension of the motion belts" pt="Verificar a tensão das correias de movimento"/>
   <translation tag="Check this head&apos;s feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn." pt="Verifique se há filamento preso no alimentador deste cabeçote e carregue-o novamente. Reinicie a impressora se o motor ainda não girar."/>
   <translation tag="Check your heater&apos;s rating (typically 40-60W for hotends)" pt="Verifique a potência do aquecedor (normalmente 40-60W para hotends)"/>
+  <translation tag="Checked {} · shows how far to turn each screw" pt="Verificado {} · mostra quanto girar cada parafuso"/>
   <translation tag="Checking" pt="Verificando"/>
   <translation tag="Checking Bed Mesh..." pt="Verificando Malha da Mesa..."/>
   <translation tag="Checking Spoolman server..." pt="Verificando servidor Spoolman..."/>
@@ -2372,6 +2373,7 @@
   <translation tag="Home the printer first: the calibration needs X, Y and Z homed" pt="Posicione a impressora primeiro: a calibração precisa de X, Y e Z posicionados"/>
   <translation tag="Home the printer so every toolhead is docked, then retry." pt="Faça home da impressora para que todos os cabeçotes fiquem na doca e tente outra vez."/>
   <translation tag="Home the printer, check that the head moves freely in its dock, then try again." pt="Faça home da impressora, verifique se o cabeçote se move livremente na doca e tente novamente."/>
+  <translation tag="Homes, then probes beside each bed screw" pt="Faz home e depois mede ao lado de cada parafuso da mesa"/>
   <translation tag="Homing" pt="Posicionando"/>
   <translation tag="Homing AFC system..." pt="Homing do sistema AFC..."/>
   <translation tag="Homing Failed" pt="Falha ao referenciar"/>
@@ -3952,6 +3954,7 @@
   <translation tag="Probe readings disagree" pt="Leituras da sonda divergentes"/>
   <translation tag="Probe readings don&apos;t agree" pt="As leituras da sonda não concordam"/>
   <translation tag="Probe the bed" pt="Medir a mesa"/>
+  <translation tag="Probe the screws" pt="Medir os parafusos"/>
   <translation tag="Probe triggered too early" pt="Sonda acionada cedo demais"/>
   <translation tag="Probing Bed Mesh" pt="Sondando Malha da Mesa"/>
   <translation tag="Probing Bed Mesh..." pt="Sondando Malha da Mesa..."/>
@@ -4690,7 +4693,9 @@
   <translation tag="Show whatever curves you last had visible on the full graph." pt="Mostrar as curvas que estavam visíveis por último no gráfico completo."/>
   <translation tag="Showing the 50 newest files. See more in the printer&apos;s web UI." pt="Mostrando os 50 arquivos mais recentes. Veja mais na interface web da impressora."/>
   <translation tag="Shown with the other sensors" pt="Exibido com os outros sensores"/>
+  <translation tag="Shows how far to turn each screw" pt="Mostra quanto girar cada parafuso"/>
   <translation tag="Shows the new K next to the old one. You choose to save it" pt="Mostra o novo K ao lado do antigo. Você escolhe se salva"/>
+  <translation tag="Shows which way and how far to turn each one" pt="Mostra para que lado e quanto girar cada um"/>
   <translation tag="Shuffle" pt="Alternar"/>
   <translation tag="Shut down or restart the host" pt="Desligar ou reiniciar o host"/>
   <translation tag="Shutdown" pt="Desligar"/>
@@ -5665,6 +5670,7 @@
   <translation tag="This {0} looks like it has {1} ({2}% confidence), but it is set up as stock. A wrong profile applies incorrect pre-print options and presets." pt="Esta {0} parece ter {1} ({2}% de confiança), mas está configurada como original. Um perfil errado aplica opções de pré-impressão e predefinições incorretas."/>
   <translation tag="This {0} looks like it has {1} ({2}% confidence), but it is set up for {3}. A wrong profile applies incorrect pre-print options and presets." pt="Esta {0} parece ter {1} ({2}% de confiança), mas está configurada para {3}. Um perfil errado aplica opções de pré-impressão e predefinições incorretas."/>
   <translation tag="Thorough" pt="Completo"/>
+  <translation tag="Thread" pt="Rosca"/>
   <translation tag="Three towers, one value each" pt="Três torres, um valor cada"/>
   <translation tag="Thumbnail Only" pt="Apenas miniatura"/>
   <translation tag="Thumbnail: " pt="Miniatura: "/>
@@ -5847,6 +5853,7 @@
   <translation tag="Turn the pairing code off on the printer&apos;s own screen." pt="Desative o código de pareamento na própria tela da impressora."/>
   <translation tag="Turn the picture to match how the screen is mounted. Applies after restart." pt="Gira a imagem para corresponder à montagem da tela. Aplicado após reiniciar."/>
   <translation tag="Turn the printer&apos;s lights on or off" pt="Ligar ou desligar as luzes"/>
+  <translation tag="Turn the screws, then probe again until the bed is level" pt="Gire os parafusos e meça de novo até a mesa ficar nivelada"/>
   <translation tag="Two belt paths" pt="Dois percursos de correia"/>
   <translation tag="Two configuration sections define the same command." pt="Duas seções da configuração definem o mesmo comando."/>
   <translation tag="Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper&apos;s message names the pin." pt="Dois recursos usam o mesmo pino, ou um pino está escrito numa forma que o Klipper não aceita. A mensagem do Klipper indica o pino."/>
@@ -6392,6 +6399,7 @@
   <translation tag="helixscreen.env ignored: writable by other users" pt="helixscreen.env ignorado: gravável por outros usuários"/>
   <translation tag="helixscreen.env ignored: {}" pt="helixscreen.env ignorado: {}"/>
   <translation tag="homes, then moves fast" pt="faz home e depois se move rápido"/>
+  <translation tag="homes, then probes" pt="faz home e depois mede"/>
   <translation tag="hotend" pt="hotend"/>
   <translation tag="idle" pt="ocioso"/>
   <translation tag="in unit {} slot {}" pt="na unidade {} slot {}"/>
@@ -6468,6 +6476,7 @@
   <translation tag="reset at {} h" pt="resetado em {} h"/>
   <translation tag="right where the paper dragged last time" pt="exatamente onde o papel arrastou da última vez"/>
   <translation tag="runs on its own" pt="funciona sozinho"/>
+  <translation tag="screwdriver or hex key" pt="chave de fenda ou chave Allen"/>
   <translation tag="set manually" pt="manual"/>
   <translation tag="similar color" pt="cor parecida"/>
   <translation tag="sleep {} min" pt="suspender em {} min"/>

@@ -1047,6 +1047,7 @@ translations:
   ? Check this head's feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn.
   : '请检查此工具头的送料器是否卡料，然后重新装载。如电机仍不转动，请重启打印机。'
   Check your heater's rating (typically 40-60W for hotends): 检查加热器功率（热端通常为 40-60W）
+  Checked {} · shows how far to turn each screw: '检查于 {} · 显示每颗螺丝要拧多少'
   Checking: 检查中
   Checking Spoolman server...: 正在检查 Spoolman 服务器...
   Checking accelerometer...: 正在检查加速度计...
@@ -2488,6 +2489,7 @@ translations:
   'Home the printer first: the calibration needs X, Y and Z homed': 请先让打印机归位：校准需要 X、Y 和 Z 都已归位
   Home the printer so every toolhead is docked, then retry.: '请归位打印机使所有工具头停靠，然后重试。'
   Home the printer, check that the head moves freely in its dock, then try again.: 请将打印机归位，检查工具头在停靠位中移动顺畅，然后重试。
+  Homes, then probes beside each bed screw: '先回零，再在每颗热床螺丝旁探测'
   Homing: 归零
   Homing AFC system...: AFC系统归位中...
   Homing Failed: '回零失败'
@@ -4095,6 +4097,7 @@ translations:
   Probe readings disagree: '探针读数不一致'
   Probe readings don't agree: 探针读数不一致
   Probe the bed: 探测热床
+  Probe the screws: '探测螺丝'
   Probe triggered too early: '探针过早触发'
   Probing Bed Mesh: 正在探测热床网格
   Probing Bed Mesh...: 正在探测热床网格...
@@ -4846,7 +4849,9 @@ translations:
   Show whatever curves you last had visible on the full graph.: 显示您上次在完整图表上可见的曲线。
   Showing the 50 newest files. See more in the printer's web UI.: '仅显示最新的 50 个文件。更多请在打印机网页界面查看。'
   Shown with the other sensors: '与其他传感器一起显示'
+  Shows how far to turn each screw: '显示每颗螺丝要拧多少'
   Shows the new K next to the old one. You choose to save it: 在旧值旁显示新的 K 值，由你决定是否保存
+  Shows which way and how far to turn each one: '显示每颗螺丝的旋转方向和圈数'
   Shuffle: '轮换'
   Shut down or restart the host: 关闭或重启主机
   Shutdown: 关机
@@ -5906,6 +5911,7 @@ translations:
   ? This {0} looks like it has {1} ({2}% confidence), but it is set up for {3}. A wrong profile applies incorrect pre-print options and presets.
   : '此 {0} 似乎装有 {1}（置信度 {2}%），但当前设置为 {3}。错误的配置会应用不正确的打印前选项和预设。'
   Thorough: 全面
+  Thread: '螺纹'
   Three towers, one value each: "三个测试塔，各取一个值"
   Thumbnail Only: 仅缩略图
   'Thumbnail: ': '缩略图: '
@@ -6087,6 +6093,7 @@ translations:
   Turn the pairing code off on the printer's own screen.: '请在打印机本身的屏幕上关闭配对码。'
   Turn the picture to match how the screen is mounted. Applies after restart.: 旋转画面以匹配屏幕的安装方向。重启后生效。
   Turn the printer's lights on or off: 开启或关闭打印机灯光
+  Turn the screws, then probe again until the bed is level: '拧动螺丝，再次探测，直到热床调平'
   Two belt paths: 两条皮带路径
   Two configuration sections define the same command.: '两个配置段定义了同一个命令。'
   Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper's message names the pin.: 两个功能使用了同一个引脚，或引脚的写法 Klipper 不接受。Klipper 的消息中注明了该引脚。
@@ -6619,6 +6626,7 @@ translations:
   'helixscreen.env ignored: writable by other users': '已忽略 helixscreen.env：其他用户可写入'
   'helixscreen.env ignored: {}': '已忽略 helixscreen.env：{}'
   homes, then moves fast: 先回零，再快速移动
+  homes, then probes: '先回零，再探测'
   hotend: "热端"
   idle: 空闲
   in unit {} slot {}: 在单元 {} 槽位 {}
@@ -6703,6 +6711,7 @@ translations:
   reset at {} h: '于 {} 小时时重置'
   runs on its own: 自动运行
   right where the paper dragged last time: "正好在上次纸张有阻力的位置"
+  screwdriver or hex key: '螺丝刀或内六角扳手'
   set manually: '手动设置'
   similar color: 相近颜色
   sleep {} min: '{} 分钟后休眠'
