@@ -102,6 +102,15 @@ std::string format_print_height(double height_mm, bool tall_suffix = false);
 std::string format_layer_height(double height_mm);
 
 /**
+ * @brief Format a file's layer count and layer height as one stat
+ *
+ * "240 × 0.20 mm" when both are known; the layers icon beside it carries the
+ * word. With one known it is that one alone, as format_layer_count() or
+ * format_layer_height() writes it; with neither, helix::format::UNAVAILABLE.
+ */
+std::string format_layer_stack(uint32_t layer_count, double layer_height_mm);
+
+/**
  * @brief Format file size from bytes to human-readable string
  *
  * Converts bytes to appropriate unit (KB/MB/GB) with decimal precision.

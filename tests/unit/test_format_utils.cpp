@@ -535,6 +535,28 @@ TEST_CASE("Layer height reads as unavailable when unknown", "[ui][metadata][qidi
     CHECK(format_layer_height(0.0) == helix::format::UNAVAILABLE);
 }
 
+TEST_CASE("Layer stack shows what is known of the count and the height",
+          "[ui][metadata][layer_stack]") {
+    using helix::display_format::format_layer_stack;
+    const struct {
+        uint32_t count;
+        double height;
+        const char* want;
+    } cases[] = {
+        {240, 0.2, "240 × 0.20 mm"},
+        {1, 0.12, "1 × 0.12 mm"},
+        {240, 0.0, "240 layers"},
+        {1, 0.0, "1 layer"},
+        {0, 0.28, "0.28 mm"},
+        {0, -1.0, helix::format::UNAVAILABLE},
+        {0, 0.0, helix::format::UNAVAILABLE},
+    };
+    for (const auto& c : cases) {
+        INFO(c.count << " / " << c.height);
+        CHECK(format_layer_stack(c.count, c.height) == c.want);
+    }
+}
+
 TEST_CASE("parse_http_date keeps scanf's field widths and spacing", "[format_utils][http_date]") {
     std::time_t t = 42;
     // Single-digit day and extra blanks between fields still read.

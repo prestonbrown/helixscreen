@@ -166,8 +166,8 @@ void PrintSelectDetailView::init_subjects() {
     UI_MANAGED_SUBJECT_INT(detail_history_status_,
                            static_cast<int>(FileHistoryStatus::NEVER_PRINTED),
                            "detail_history_status", subjects_);
-    UI_MANAGED_SUBJECT_STRING(detail_history_text_, detail_history_text_buf_, "",
-                              "detail_history_text", subjects_);
+    UI_MANAGED_SUBJECT_STRING(detail_history_count_, detail_history_count_buf_, "",
+                              "detail_history_count", subjects_);
     UI_MANAGED_SUBJECT_STRING(detail_print_cost_, detail_print_cost_buf_, "", "detail_print_cost",
                               subjects_);
     UI_MANAGED_SUBJECT_INT(detail_print_cost_visible_, 0, "detail_print_cost_visible", subjects_);
@@ -1283,27 +1283,13 @@ void PrintSelectDetailView::handle_resize(lv_obj_t* parent_screen) {
 // Internal Methods
 
 void PrintSelectDetailView::update_history_status(FileHistoryStatus status, int success_count) {
-    char buf[64] = "";
-    switch (status) {
-    case FileHistoryStatus::NEVER_PRINTED:
-        break;
-    case FileHistoryStatus::CURRENTLY_PRINTING:
-        snprintf(buf, sizeof(buf), "%s", lv_tr("Currently printing"));
-        break;
-    case FileHistoryStatus::COMPLETED:
-        snprintf(
-            buf, sizeof(buf),
-            tr_plural("Printed %d time", "Printed %d times", static_cast<uint64_t>(success_count)),
-            success_count);
-        break;
-    case FileHistoryStatus::FAILED:
-        snprintf(buf, sizeof(buf), "%s", lv_tr("Last print failed"));
-        break;
-    case FileHistoryStatus::CANCELLED:
-        snprintf(buf, sizeof(buf), "%s", lv_tr("Last print canceled"));
-        break;
+    // The XML shows the count beside a completed print's glyph only, so a number
+    // beside a failure never reads as a count of failures.
+    char buf[16] = "";
+    if (success_count > 0) {
+        snprintf(buf, sizeof(buf), "%d", success_count);
     }
-    lv_subject_set_string(&detail_history_text_, buf);
+    lv_subject_set_string(&detail_history_count_, buf);
     lv_subject_set_int(&detail_history_status_, static_cast<int>(status));
 }
 

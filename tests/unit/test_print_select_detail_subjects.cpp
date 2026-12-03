@@ -587,7 +587,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
-                 "History row sits in the metadata strip and shows the file's last outcome",
+                 "History rides the filename line: the last outcome's glyph, and the count "
+                 "after a completed print",
                  "[print_select][detail][xml]") {
     register_detail_callbacks();
     helix::ui::PrintSelectDetailView view;
@@ -595,33 +596,34 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     lv_obj_t* const root = view.create(test_screen());
     REQUIRE(root != nullptr);
     lv_obj_t* const row = lv_obj_find_by_name(root, "history_status_row");
-    lv_obj_t* const strip = lv_obj_find_by_name(root, "detail_metadata_overlay");
+    lv_obj_t* const title = lv_obj_find_by_name(root, "detail_title_row");
+    lv_obj_t* const count = lv_obj_find_by_name(root, "history_count_label");
     REQUIRE(row != nullptr);
-    REQUIRE(strip != nullptr);
-    bool inside = false;
-    for (lv_obj_t* p = lv_obj_get_parent(row); p; p = lv_obj_get_parent(p)) {
-        inside = inside || p == strip;
-    }
-    CHECK(inside);
-    CHECK(std::string(lv_obj_get_name(lv_obj_get_parent(row))) == "detail_history_wrap");
+    REQUIRE(title != nullptr);
+    REQUIRE(count != nullptr);
+    // On the filename's own line, not a line of its own.
+    CHECK(lv_obj_get_parent(row) == title);
+    CHECK(lv_obj_get_parent(lv_obj_find_by_name(root, "detail_filename_label")) == title);
 
     CHECK(lv_obj_is_hidden(row));
     const struct {
         FileHistoryStatus status;
         const char* icon;
-        const char* text;
+        bool shows_count;
     } outcomes[] = {
-        {FileHistoryStatus::CURRENTLY_PRINTING, "history_status_printing", "Currently printing"},
-        {FileHistoryStatus::COMPLETED, "history_status_completed", "Printed 3 times"},
-        {FileHistoryStatus::FAILED, "history_status_failed", "Last print failed"},
-        {FileHistoryStatus::CANCELLED, "history_status_canceled", "Last print canceled"},
+        {FileHistoryStatus::CURRENTLY_PRINTING, "history_status_printing", false},
+        {FileHistoryStatus::COMPLETED, "history_status_completed", true},
+        {FileHistoryStatus::FAILED, "history_status_failed", false},
+        {FileHistoryStatus::CANCELLED, "history_status_canceled", false},
     };
     for (const auto& o : outcomes) {
         view.update_history_status(o.status, 3);
         INFO(o.icon);
         CHECK_FALSE(lv_obj_is_hidden(row));
-        CHECK(std::string(lv_label_get_text(lv_obj_find_by_name(row, "history_status_label"))) ==
-              o.text);
+        CHECK(lv_obj_is_hidden(count) == !o.shows_count);
+        if (o.shows_count) {
+            CHECK(std::string(lv_label_get_text(count)) == "3");
+        }
         for (const auto& other : outcomes) {
             CHECK(lv_obj_is_hidden(lv_obj_find_by_name(row, other.icon)) == (&other != &o));
         }
@@ -629,6 +631,43 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     view.update_history_status(FileHistoryStatus::NEVER_PRINTED, 0);
     CHECK(lv_obj_is_hidden(row));
 
+    view.hide();
+    helix::ui::UpdateQueue::instance().drain();
+    lv_timer_handler(); // the close callback runs on the next tick
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "The material stat shows only where the Filaments card does not",
+                 "[print_select][detail][xml]") {
+    register_detail_callbacks();
+    helix::ui::PrintSelectDetailView view;
+    view.init_subjects();
+    lv_obj_t* const root = view.create(test_screen());
+    REQUIRE(root != nullptr);
+    lv_obj_t* const material = lv_obj_find_by_name(root, "detail_stat_material");
+    REQUIRE(material != nullptr);
+    lv_subject_t* const visible = lv_xml_get_subject(nullptr, "filament_mapping_visible");
+    lv_subject_t* const bp = lv_xml_get_subject(nullptr, "ui_breakpoint");
+    lv_subject_t* const portrait = lv_xml_get_subject(nullptr, "ui_is_portrait");
+    REQUIRE(visible != nullptr);
+    REQUIRE(bp != nullptr);
+    REQUIRE(portrait != nullptr);
+    const int32_t real_bp = lv_subject_get_int(bp);
+    const int32_t real_portrait = lv_subject_get_int(portrait);
+    // A full strip: landscape above micro.
+    lv_subject_set_int(bp, 3);
+    lv_subject_set_int(portrait, 0);
+
+    lv_subject_set_int(visible, 1);
+    process_lvgl(20);
+    CHECK(lv_obj_is_hidden(material));
+    lv_subject_set_int(visible, 0);
+    process_lvgl(20);
+    CHECK_FALSE(lv_obj_is_hidden(material));
+
+    lv_subject_set_int(bp, real_bp);
+    lv_subject_set_int(portrait, real_portrait);
+    process_lvgl(20);
     view.hide();
     helix::ui::UpdateQueue::instance().drain();
     lv_timer_handler(); // the close callback runs on the next tick

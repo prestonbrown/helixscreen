@@ -702,10 +702,11 @@ class PrintSelectDetailView : public OverlayBase {
     void handle_resize(lv_obj_t* parent_screen);
 
     /**
-     * @brief Update the print history status display
+     * @brief Update the print history glyph and count beside the filename
      *
-     * @param status The history status (NEVER_PRINTED, CURRENTLY_PRINTING, COMPLETED, FAILED)
-     * @param success_count Number of successful prints (used when status is COMPLETED)
+     * @param status The history status (NEVER_PRINTED, CURRENTLY_PRINTING, COMPLETED, FAILED,
+     *        CANCELLED)
+     * @param success_count Number of successful prints (shown when status is COMPLETED)
      */
     void update_history_status(FileHistoryStatus status, int success_count);
 
@@ -798,10 +799,11 @@ class PrintSelectDetailView : public OverlayBase {
     helix::ui::WidgetRef confirmation_dialog_widget_;
     lv_obj_t* gcode_viewer_ = nullptr;
 
-    // History status display: the FileHistoryStatus value picks the row's icon in XML
+    // History beside the filename: the FileHistoryStatus value picks the glyph in
+    // XML, and the count is the number of successful prints, shown after a completed one.
     helix::Subject detail_history_status_{};
-    helix::Subject detail_history_text_{};
-    char detail_history_text_buf_[64]{};
+    helix::Subject detail_history_count_{};
+    char detail_history_count_buf_[16]{};
     /// What the shown file would cost to print; empty when it cannot be priced.
     helix::Subject detail_print_cost_{};
     char detail_print_cost_buf_[48]{};

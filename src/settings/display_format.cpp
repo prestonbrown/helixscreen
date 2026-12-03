@@ -92,6 +92,14 @@ std::string format_layer_height(double height_mm) {
     return std::string(buf);
 }
 
+std::string format_layer_stack(uint32_t layer_count, double layer_height_mm) {
+    if (layer_count == 0 || layer_height_mm <= 0.0) {
+        return layer_count == 0 ? format_layer_height(layer_height_mm)
+                                : format_layer_count(layer_count);
+    }
+    return std::to_string(layer_count) + " × " + format_layer_height(layer_height_mm);
+}
+
 std::string format_file_size(size_t bytes) {
     char buf[32];
     if (bytes < 1024) {

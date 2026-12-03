@@ -209,9 +209,9 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         }
 
         // The metadata strip compacts in portrait at every size and at micro
-        // in both orientations: rows 2 and 3 and the history wrap fold away
-        // so the preview and the options own the column. Landscape above
-        // micro keeps the full strip. Read the same subjects the XML does.
+        // in both orientations: the height and layer stats fold away so the
+        // preview and the options own the column. Landscape above micro keeps
+        // them. Read the same subjects the XML does.
         {
             lv_subject_t* const bp = lv_xml_get_subject(nullptr, "ui_breakpoint");
             lv_subject_t* const portrait_sub = lv_xml_get_subject(nullptr, "ui_is_portrait");
@@ -220,7 +220,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
             const bool compact =
                 lv_subject_get_int(bp) == 0 || lv_subject_get_int(portrait_sub) == 1;
             INFO("compact " << compact);
-            for (const char* name : {"metadata_row_2", "metadata_row_3", "detail_history_wrap"}) {
+            for (const char* name : {"detail_stat_height", "detail_stat_layers"}) {
                 INFO(name);
                 lv_obj_t* const row = lv_obj_find_by_name(root, name);
                 REQUIRE(row != nullptr);
@@ -228,6 +228,29 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                     CHECK(lv_obj_is_hidden(row));
                 } else {
                     CHECK_FALSE(lv_obj_is_hidden(row));
+                }
+            }
+        }
+
+        // The stat cells wrap whole: each one shown lies inside the strip and
+        // none overlaps another.
+        {
+            lv_obj_t* const stats = lv_obj_find_by_name(root, "detail_metadata_stats");
+            REQUIRE(stats != nullptr);
+            const Rect strip_r = coords_of(stats);
+            std::vector<Rect> shown;
+            for (uint32_t i = 0; i < lv_obj_get_child_count(stats); ++i) {
+                lv_obj_t* const cell = lv_obj_get_child(stats, i);
+                if (!lv_obj_is_hidden(cell)) {
+                    shown.push_back(coords_of(cell));
+                }
+            }
+            REQUIRE(shown.size() >= 2);
+            for (size_t i = 0; i < shown.size(); ++i) {
+                INFO("cell " << i);
+                CHECK(rect_contains(strip_r, shown[i]));
+                for (size_t j = i + 1; j < shown.size(); ++j) {
+                    CHECK_FALSE(rect_intersects(shown[i], shown[j]));
                 }
             }
         }

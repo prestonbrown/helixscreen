@@ -98,6 +98,7 @@ using namespace helix;
 using helix::display_format::format_filament_weight;
 using helix::display_format::format_layer_count;
 using helix::display_format::format_layer_height;
+using helix::display_format::format_layer_stack;
 using helix::display_format::format_print_height;
 using helix::display_format::format_print_time;
 using helix::gcode::strip_gcode_extension;
@@ -306,12 +307,10 @@ void PrintSelectPanel::init_subjects() {
                               "selected_print_time", subjects_);
     UI_MANAGED_SUBJECT_STRING(selected_filament_weight_subject_, selected_filament_weight_buffer_,
                               "", "selected_filament_weight", subjects_);
-    UI_MANAGED_SUBJECT_STRING(selected_layer_count_subject_, selected_layer_count_buffer_, "",
-                              "selected_layer_count", subjects_);
+    UI_MANAGED_SUBJECT_STRING(selected_layers_subject_, selected_layers_buffer_, "",
+                              "selected_layers_text", subjects_);
     UI_MANAGED_SUBJECT_STRING(selected_print_height_subject_, selected_print_height_buffer_, "",
                               "selected_print_height", subjects_);
-    UI_MANAGED_SUBJECT_STRING(selected_layer_height_subject_, selected_layer_height_buffer_, "",
-                              "selected_layer_height", subjects_);
     UI_MANAGED_SUBJECT_STRING(selected_filament_type_subject_, selected_filament_type_buffer_, "",
                               "selected_filament_type", subjects_);
     UI_MANAGED_SUBJECT_INT(selected_plate_count_subject_, 0, "selected_plate_count", subjects_);
@@ -1677,11 +1676,10 @@ void PrintSelectPanel::process_metadata_result(size_t i, const std::string& file
                               d->filename);
                 const std::string& filament_display =
                     !d->filament_name.empty() ? d->filament_name : d->filament_type;
-                self->set_selected_file(d->filename.c_str(),
-                                        self->file_list_[d->index].thumbnail_path.c_str(),
-                                        d->print_time_str.c_str(), d->filament_str.c_str(),
-                                        d->layer_count_str.c_str(), d->print_height_str.c_str(),
-                                        d->layer_height_str.c_str(), filament_display.c_str());
+                self->set_selected_file(
+                    d->filename.c_str(), self->file_list_[d->index].thumbnail_path.c_str(),
+                    d->print_time_str.c_str(), d->filament_str.c_str(), d->layer_count,
+                    d->print_height_str.c_str(), d->layer_height, filament_display.c_str());
             }
         };
         apply(d_owned.get());
@@ -1705,9 +1703,8 @@ void PrintSelectPanel::show_file_in_detail(const PrintFileData& file) {
     const std::string& filament_display =
         file.filament_name.empty() ? file.filament_type : file.filament_name;
     set_selected_file(file.filename.c_str(), file.thumbnail_path.c_str(),
-                      file.print_time_str.c_str(), file.filament_str.c_str(),
-                      file.layer_count_str.c_str(), file.print_height_str.c_str(),
-                      file.layer_height_str.c_str(), filament_display.c_str());
+                      file.print_time_str.c_str(), file.filament_str.c_str(), file.layer_count,
+                      file.print_height_str.c_str(), file.layer_height, filament_display.c_str());
 }
 
 void PrintSelectPanel::set_api(IMoonrakerAPI* api) {
@@ -2109,8 +2106,8 @@ void PrintSelectPanel::navigate_up() {
 
 void PrintSelectPanel::set_selected_file(const char* filename, const char* thumbnail_src,
                                          const char* print_time, const char* filament_weight,
-                                         const char* layer_count, const char* print_height,
-                                         const char* layer_height, const char* filament_type) {
+                                         uint32_t layer_count, const char* print_height,
+                                         double layer_height_mm, const char* filament_type) {
     create_detail_view();
     lv_subject_set_string(&selected_filename_subject_, filename);
     update_plate_stepper();
@@ -2154,9 +2151,9 @@ void PrintSelectPanel::set_selected_file(const char* filename, const char* thumb
 
     lv_subject_set_string(&selected_print_time_subject_, print_time);
     lv_subject_set_string(&selected_filament_weight_subject_, filament_weight);
-    lv_subject_set_string(&selected_layer_count_subject_, layer_count);
+    lv_subject_set_string(&selected_layers_subject_,
+                          format_layer_stack(layer_count, layer_height_mm).c_str());
     lv_subject_set_string(&selected_print_height_subject_, print_height);
-    lv_subject_set_string(&selected_layer_height_subject_, layer_height ? layer_height : "");
     lv_subject_set_string(&selected_filament_type_subject_, filament_type ? filament_type : "");
     apply_plate_stats_to_detail();
     // The open detail view knows which tools the print uses; its text wins.
@@ -2840,9 +2837,8 @@ void PrintSelectPanel::apply_file_selection(const PrintFileData& file) {
     std::string filament_display =
         file.filament_name.empty() ? file.filament_type : file.filament_name;
     set_selected_file(file.filename.c_str(), file.thumbnail_path.c_str(),
-                      file.print_time_str.c_str(), file.filament_str.c_str(),
-                      file.layer_count_str.c_str(), file.print_height_str.c_str(),
-                      file.layer_height_str.c_str(), filament_display.c_str());
+                      file.print_time_str.c_str(), file.filament_str.c_str(), file.layer_count,
+                      file.print_height_str.c_str(), file.layer_height, filament_display.c_str());
     selected_filament_type_ = file.filament_type;
     selected_filament_colors_ = file.filament_colors;
     selected_filament_materials_ = file.filament_types;
