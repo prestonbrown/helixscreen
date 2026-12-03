@@ -13,7 +13,9 @@
 # Every long_pressed handler is found and its body read:
 #   - XML  <event_cb trigger="long_pressed" callback="NAME"/>, NAME resolved through
 #     the C++ registration that names it ("NAME", lambda-or-function). A $prop callback
-#     is resolved through every instance of the component that sets the prop.
+#     is resolved through every instance of the component that sets the prop: an XML
+#     element, or a C++ attribute pair ("prop", "NAME") in a source that names the
+#     component (the lv_xml_create() attrs of a row built at run time).
 #   - C++  lv_obj_add_event_cb(obj, FN, LV_EVENT_LONG_PRESSED, ...).
 # A body passes when it calls end_press( or carries `HOLD_DECLINES_OK: <reason>` (a
 # gesture machine that needs the release, such as the keyboard's alternates popover).
@@ -129,12 +131,16 @@ def registered_body(sources: dict[Path, str], name: str) -> str | None:
             if rest.startswith("["):
                 return lambda_body(text, m.end())
             ident = re.match(r"&?([A-Za-z_][\w:]*)", rest)
-            if ident:
-                return function_body(sources, ident.group(1), path)
+            # The name also appears where it is set as an attribute value
+            # ("prop", "NAME", nullptr); only a registration resolves to a body.
+            body = function_body(sources, ident.group(1), path) if ident else None
+            if body is not None:
+                return body
     return None
 
 
-def xml_hold_callbacks(xml_root: Path) -> tuple[list[tuple[str, str]], list[str]]:
+def xml_hold_callbacks(xml_root: Path, sources: dict[Path, str] | None = None
+                       ) -> tuple[list[tuple[str, str]], list[str]]:
     """(where, callback name) for every long_pressed event_cb; plus parse errors."""
     found: list[tuple[str, str]] = []
     errors: list[str] = []
@@ -159,6 +165,11 @@ def xml_hold_callbacks(xml_root: Path) -> tuple[list[tuple[str, str]], list[str]
         use = re.compile(r"<" + re.escape(component) + r"\b[^>]*\b" + re.escape(prop) +
                          r'="([^"$]+)"')
         names = {m.group(1) for text in texts.values() for m in use.finditer(text)}
+        attr = re.compile(r'"' + re.escape(prop) + r'"\s*,\s*"([^"$]+)"')
+        for text in (sources or {}).values():
+            if f'"{component}"' in text:
+                code = blank_cxx(text, strings="keep")  # comments out, literals kept
+                names.update(m.group(1) for m in attr.finditer(code))
         if not names:
             errors.append(f"{where}: no instance of <{component}> sets {prop}")
         for name in sorted(names):
@@ -174,7 +185,7 @@ def check(root: Path) -> list[str]:
 
     xml_dir = root / "ui_xml"
     if xml_dir.is_dir():
-        callbacks, errors = xml_hold_callbacks(xml_dir)
+        callbacks, errors = xml_hold_callbacks(xml_dir, sources)
         problems.extend(errors)
         for where, name in callbacks:
             body = registered_body(sources, name)
