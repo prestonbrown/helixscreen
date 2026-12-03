@@ -195,6 +195,14 @@ void RemoteScreenSettingsManager::set_control_active(bool active) {
     }
 }
 
+void RemoteScreenSettingsManager::set_viewer_watching(bool watching) {
+    const bool left = viewer_watching_ && !watching;
+    viewer_watching_ = watching;
+    if (left && viewer_left_handler_) {
+        viewer_left_handler_();
+    }
+}
+
 void RemoteScreenSettingsManager::forget_paired_browsers() {
     if (forget_handler_) {
         forget_handler_();

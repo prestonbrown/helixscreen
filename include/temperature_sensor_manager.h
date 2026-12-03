@@ -80,6 +80,10 @@ class TemperatureSensorManager : public SensorManager {
     [[nodiscard]] lv_subject_t* get_temp_subject(const std::string& klipper_name,
                                                  SubjectLifetime& lifetime);
 
+    /// Notify every sensor's temperature subject once at its current value, so readouts
+    /// read them again. Main thread only.
+    void renotify_readings();
+
     /// Same subject without a lifetime; only for reads that do not observe.
     [[nodiscard]] lv_subject_t* get_temp_subject(const std::string& klipper_name);
 

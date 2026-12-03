@@ -5,6 +5,7 @@
 
 #include "ui_nav.h"
 #include "ui_panel_home.h"
+#include "ui_temperature_utils.h"
 
 #include "app_globals.h"
 #include "config.h"
@@ -183,6 +184,8 @@ void RemoteScreenService::init(RemoteScreenManager* screens) {
         }
         apply_server();
     });
+    // A held readout would keep its held value until its subject next notified.
+    settings.set_viewer_left_handler([] { ui::temperature::show_unheld_readings(); });
     settings.set_forget_handler([this] {
         if (pairing_) {
             pairing_->forget_all();
@@ -613,6 +616,7 @@ void RemoteScreenService::shutdown() {
     settings.set_change_handler(nullptr);
     settings.set_printer_handler(nullptr);
     settings.set_forget_handler(nullptr);
+    settings.set_viewer_left_handler(nullptr);
     settings.set_remote_input_check(nullptr);
     print_observer_.reset();
     stop_server();

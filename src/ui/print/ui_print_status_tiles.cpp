@@ -470,7 +470,8 @@ std::vector<OtherToolReading> PrintStatusTiles::other_tool_readings() {
                      temps.active_extruder_name())) {
         OtherToolReading r = other_tool_label(
             style, tools.head_identity(tools.physical_heads()[static_cast<size_t>(head.head)]));
-        r.current_deci = subject_int_or_zero(temps.get_extruder_temp_subject(head.extruder));
+        r.current_deci =
+            temperature::displayed_reading_deci(temps.get_extruder_temp_subject(head.extruder));
         r.target_deci = subject_int_or_zero(temps.get_extruder_target_subject(head.extruder));
         r.start_deci =
             track_heat_start(other_heat_starts_[head.extruder], r.current_deci, r.target_deci);

@@ -11,6 +11,7 @@
  * icon or a flickering tenth keeps it at its frame-rate cap.
  */
 
+#include "ui_heater_icon_binder.h"
 #include "ui_temp_display.h"
 #include "ui_temperature_utils.h"
 
@@ -18,6 +19,8 @@
 #include "../test_fixtures.h"
 #include "../test_helpers/invalidation_count.h"
 #include "core/subject.h"
+#include "core/update_queue.h"
+#include "heater_type.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"
@@ -30,6 +33,7 @@
 
 using helix::RemoteScreenSettingsManager;
 using helix::test::invalidations_during;
+using helix::ui::HeaterIconBinder;
 using helix::ui::temperature::displayed_reading_deci;
 
 namespace {
@@ -106,8 +110,11 @@ TEST_CASE_METHOD(LVGLTestFixture, "readout hold: only while watched, and per hea
     lv_subject_set_int(&bed, 599);
     CHECK(displayed_reading_deci(&bed) == 599);
 
-    // Watched: jitter holds at what was on screen; asking twice agrees.
+    // Watched: the first reading the viewer sees anchors the hold, and jitter stays
+    // there; asking twice agrees.
     watch.set(true);
+    CHECK(displayed_reading_deci(&bed) == 599);
+    CHECK(displayed_reading_deci(&nozzle) == 2050);
     lv_subject_set_int(&bed, 601);
     CHECK(displayed_reading_deci(&bed) == 599);
     CHECK(displayed_reading_deci(&bed) == 599);
@@ -155,6 +162,7 @@ TEST_CASE_METHOD(XMLTestFixture,
     }
     SECTION("watched: jitter leaves the readout alone, a real move shows, and leaving resumes") {
         watch.set(true);
+        lv_subject_notify(current); // the next status frame, at the reading on screen
         CHECK(invalidations_during(display, [&] {
                   lv_subject_set_int(current, 601);
                   lv_subject_set_int(current, 598);
@@ -168,4 +176,113 @@ TEST_CASE_METHOD(XMLTestFixture,
         lv_subject_set_int(current, 606);
         CHECK(std::string(lv_label_get_text(reading)) == "60.6");
     }
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "viewer-left handler: runs once, only when the last viewer leaves",
+                 "[remote_viewer]") {
+    auto& m = RemoteScreenSettingsManager::instance();
+    int runs = 0;
+    m.set_viewer_left_handler([&] { ++runs; });
+    struct Restore {
+        ~Restore() {
+            RemoteScreenSettingsManager::instance().set_viewer_left_handler(nullptr);
+            RemoteScreenSettingsManager::instance().set_viewer_watching(false);
+        }
+    } restore;
+    m.set_viewer_watching(false);
+    m.set_viewer_watching(true);
+    m.set_viewer_watching(true);
+    CHECK(runs == 0);
+    m.set_viewer_watching(false);
+    CHECK(runs == 1);
+    m.set_viewer_watching(false);
+    CHECK(runs == 1);
+}
+
+TEST_CASE_METHOD(XMLTestFixture,
+                 "temp_display: when the viewer leaves, a held readout shows the reading at once",
+                 "[temp_display][remote_viewer]") {
+    lv_obj_t* container = lv_obj_create(test_screen());
+    lv_obj_set_size(container, 300, 80);
+    const char* attrs[] = {"bind_current", "chamber_temp", nullptr};
+    auto* display = static_cast<lv_obj_t*>(lv_xml_create(container, "temp_display", attrs));
+    REQUIRE(display != nullptr);
+    lv_obj_t* reading = lv_obj_get_child(display, 0);
+    lv_subject_t* chamber = state().temperature_state().get_chamber_temp_subject();
+    lv_subject_set_int(chamber, 243);
+    REQUIRE(std::string(lv_label_get_text(reading)) == "24.3");
+
+    // As the service installs it.
+    auto& m = RemoteScreenSettingsManager::instance();
+    m.set_viewer_left_handler([] { helix::ui::temperature::show_unheld_readings(); });
+    struct Restore {
+        ~Restore() {
+            RemoteScreenSettingsManager::instance().set_viewer_left_handler(nullptr);
+            RemoteScreenSettingsManager::instance().set_viewer_watching(false);
+        }
+    } restore;
+    m.set_viewer_watching(true);
+    lv_subject_notify(chamber);       // the first frame the viewer sees
+    lv_subject_set_int(chamber, 246); // crept up under the viewer, inside the hold
+    REQUIRE(std::string(lv_label_get_text(reading)) == "24.3");
+
+    // The chamber does not notify again; the readout still has to catch up.
+    m.set_viewer_watching(false);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(std::string(lv_label_get_text(reading)) == "24.6");
+}
+
+TEST_CASE_METHOD(XMLTestFixture,
+                 "heater icon: while watched it classifies the held reading the label shows",
+                 "[heater_binder][remote_viewer]") {
+    lv_obj_t* root = lv_obj_create(test_screen());
+    const char* name = HeaterIconBinder::default_icon_name(HeaterType::Bed);
+    lv_obj_t* icon = lv_obj_create(root);
+    lv_obj_set_name(icon, name);
+    lv_subject_t* bed = state().temperature_state().get_bed_temp_subject();
+    lv_subject_set_int(state().temperature_state().get_bed_target_subject(), 600);
+    // Below 100C, where the readout shows tenths: just inside the at-temperature band.
+    lv_subject_set_int(bed, 581);
+    Watch watch(false);
+
+    HeaterIconBinder binder;
+    REQUIRE(binder.bind(root, state(), HeaterType::Bed));
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    const lv_color_t at_temp = lv_obj_get_style_text_color(icon, LV_PART_MAIN);
+
+    // Nobody watching: 0.2 lower, just outside the band, reads as heating.
+    lv_subject_set_int(bed, 579);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    const lv_color_t below = lv_obj_get_style_text_color(icon, LV_PART_MAIN);
+    REQUIRE_FALSE(lv_color_eq(below, at_temp));
+
+    // Watched: the label holds 58.1, and the icon beside it agrees.
+    lv_subject_set_int(bed, 581);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    watch.set(true);
+    lv_subject_notify(bed); // the first frame the viewer sees
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    lv_subject_set_int(bed, 579);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(lv_color_eq(lv_obj_get_style_text_color(icon, LV_PART_MAIN), at_temp));
+    binder.unbind();
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "readout hold: a subject set up again starts from its own reading",
+                 "[temp_display][remote_viewer]") {
+    helix::Subject bed;
+    bed.init_int(600);
+    Watch watch(false);
+    CHECK(displayed_reading_deci(&bed) == 600);
+    watch.set(true);
+    REQUIRE(displayed_reading_deci(&bed) == 600);
+    lv_subject_set_int(&bed, 602);
+    REQUIRE(displayed_reading_deci(&bed) == 600);
+
+    // Torn down and made again at the same address: nothing of the old hold survives.
+    bed.reset();
+    bed.init_int(602);
+    CHECK(displayed_reading_deci(&bed) == 602);
 }

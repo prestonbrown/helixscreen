@@ -51,6 +51,7 @@
 #include "panel_widget_manager.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
+#include "remote_screen_settings_manager.h"
 #include "src/ui/panel_widgets/nozzle_layout.h"
 #include "src/ui/panel_widgets/nozzle_temps_widget.h"
 #include "target_tool.h"
@@ -608,6 +609,33 @@ TEST_CASE_METHOD(NozzleTempsFixture,
     CHECK(text_of(temp_label) == "212°");
     CHECK(text_of(target_label) == "/ 428°");
     CHECK(text_of(bed_temp) == "140°");
+}
+
+TEST_CASE_METHOD(NozzleTempsFixture,
+                 "nozzle_temps: a watched screen holds the bed reading through jitter",
+                 "[nozzle_temps][heater_value][remote_viewer]") {
+    CelsiusUnit celsius;
+    configure_one_extruder(state());
+    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), state());
+    lv_obj_t* container = h.child("nozzle_temps_container");
+    REQUIRE(container != nullptr);
+    lv_obj_t* bed_temp = bed_part(container, "bed_temp_label");
+    struct Unwatch {
+        ~Unwatch() {
+            helix::RemoteScreenSettingsManager::instance().set_viewer_watching(false);
+        }
+    } unwatch;
+
+    report(state(), "heater_bed", 60.0, 60.0);
+    report(state(), "heater_bed", 60.2, 60.0);
+    REQUIRE(text_of(bed_temp) == "60.2°"); // nobody watching: as it is
+
+    helix::RemoteScreenSettingsManager::instance().set_viewer_watching(true);
+    report(state(), "heater_bed", 60.2, 60.0); // the first frame the viewer sees
+    report(state(), "heater_bed", 60.0, 60.0);
+    CHECK(text_of(bed_temp) == "60.2°");
+    report(state(), "heater_bed", 60.7, 60.0);
+    CHECK(text_of(bed_temp) == "60.7°");
 }
 
 // --- The display-sleep hold (prestonbrown/helixscreen#2037). A row's reading

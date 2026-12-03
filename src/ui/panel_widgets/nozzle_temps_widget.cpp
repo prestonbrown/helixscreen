@@ -294,7 +294,7 @@ void NozzleTempsWidget::observe_bed_sources() {
 void NozzleTempsWidget::current_reading_cb(lv_observer_t* observer, lv_subject_t* subject) {
     auto* self = static_cast<NozzleTempsWidget*>(lv_observer_get_user_data(observer));
     self->on_reading(static_cast<lv_obj_t*>(lv_observer_get_target(observer)), false,
-                     lv_subject_get_int(subject));
+                     helix::ui::temperature::displayed_reading_deci(subject));
 }
 
 void NozzleTempsWidget::target_reading_cb(lv_observer_t* observer, lv_subject_t* subject) {

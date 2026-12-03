@@ -295,6 +295,8 @@ TEST_CASE_METHOD(
     lv_subject_set_int(bed, 600);
     settle();
     watch.set_viewer_watching(true);
+    lv_subject_notify(bed); // the first frame the viewer sees
+    settle();
     lv_subject_set_int(bed, 598);
     settle();
     CHECK(text_of(h, "callout_chip_bed") == at_target);

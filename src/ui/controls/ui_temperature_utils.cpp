@@ -5,15 +5,18 @@
 
 #include "app_globals.h"
 #include "config.h"
+#include "core/subject.h"
 #include "core/temperature_units.h"
 #include "klipper_extruder_naming.h"
 #include "lvgl.h"
+#include "lvgl/src/core/lv_observer_private.h" // the marker observer's cb and auto-free flag
 #include "moonraker_types.h"
 #include "printer_state.h"
 #include "remote_screen_settings_manager.h"
 #include "safety_settings_manager.h"
 #include "sort_small.h"
 #include "spdlog/spdlog.h"
+#include "temperature_sensor_manager.h"
 #include "theme_manager.h"
 #include "tool_state.h"
 
@@ -21,7 +24,6 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
-#include <unordered_map>
 #include <utility>
 
 namespace helix {
@@ -403,21 +405,67 @@ std::string resolve_cooldown_gcode(const helix::PrinterTemperatureState& temps) 
     return build_cooldown_gcode(cooldown.gcode, extruder_names, temps.chamber_heater_name());
 }
 
+namespace {
+
+/// Marks the observer that carries a subject's shown reading. Never acts: notifies only
+/// keep it attached, and LVGL frees its user data when the subject is reset or freed.
+void shown_reading_marker_cb(lv_observer_t* /*observer*/, lv_subject_t* /*subject*/) {}
+
+/// The value @p subject's readouts show, kept on the subject itself, so it dies with
+/// the subject and a subject made later at the same address starts from its own
+/// reading. Created only when @p create (a viewer watches), so a screen nobody has
+/// watched carries none; nullptr when there is none.
+int* shown_reading_slot(lv_subject_t* subject, bool create, bool& fresh) {
+    for (auto* o = static_cast<lv_observer_t*>(lv_ll_get_head(&subject->subs_ll)); o;
+         o = static_cast<lv_observer_t*>(lv_ll_get_next(&subject->subs_ll, o))) {
+        if (o->cb == shown_reading_marker_cb) {
+            fresh = false;
+            return static_cast<int*>(o->user_data);
+        }
+    }
+    fresh = true;
+    if (!create) {
+        return nullptr;
+    }
+    auto* shown = static_cast<int*>(lv_malloc(sizeof(int)));
+    if (!shown) {
+        return nullptr;
+    }
+    *shown = lv_subject_get_int(subject);
+    lv_observer_t* marker = lv_subject_add_observer(subject, shown_reading_marker_cb, shown);
+    if (!marker) {
+        lv_free(shown);
+        return nullptr;
+    }
+    marker->auto_free_user_data = 1;
+    return shown;
+}
+
+} // namespace
+
 int displayed_reading_deci(lv_subject_t* subject) {
     if (!subject) {
         return 0;
     }
     const int reading = lv_subject_get_int(subject);
-    // What each heater's readouts show; kept with nobody watching too, so a hold that
-    // starts when a viewer arrives starts from the value on screen.
-    static std::unordered_map<const lv_subject_t*, int> shown;
-    auto [it, fresh] = shown.try_emplace(subject, reading);
-    if (fresh || !helix::RemoteScreenSettingsManager::instance().viewer_watching()) {
-        it->second = reading;
-    } else {
-        it->second = held_reading_deci(it->second, reading);
+    if (!helix::subject_is_live(subject)) {
+        return reading; // a reset subject refuses observers until it is set up again
     }
-    return it->second;
+    const bool watching = helix::RemoteScreenSettingsManager::instance().viewer_watching();
+    bool fresh = false;
+    int* shown = shown_reading_slot(subject, watching, fresh);
+    if (!shown) {
+        return reading;
+    }
+    // A hold starts from the first reading a viewer sees; after the viewer, readings
+    // pass straight through and keep the slot current for the next one.
+    *shown = (fresh || !watching) ? reading : held_reading_deci(*shown, reading);
+    return *shown;
+}
+
+void show_unheld_readings() {
+    get_printer_state().temperature_state().renotify_readings();
+    helix::sensors::TemperatureSensorManager::instance().renotify_readings();
 }
 
 } // namespace temperature
