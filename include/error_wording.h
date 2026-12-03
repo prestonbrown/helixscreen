@@ -55,9 +55,9 @@ enum class Category {
 /// rejected command blocks while a print runs or is paused, and is a toast
 /// otherwise. Warning is always a toast. Quiet is never shown, only logged and
 /// journaled: a firmware's own bookkeeping that stops nothing. Interrupt is the
-/// firmware's answer to a command being interrupted: Quiet when this host asked
-/// for the interrupt (ClassifyContext::interrupt_requested), FollowPrint when
-/// nobody here did.
+/// firmware's answer to a command someone deliberately interrupted: Quiet when
+/// this host asked for it (ClassifyContext::interrupt_requested), Warning when
+/// another client or a macro did.
 enum class Severity { FollowPrint, Warning, Quiet, Interrupt };
 
 /// One recognized message.

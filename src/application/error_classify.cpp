@@ -69,8 +69,10 @@ std::optional<ErrorEvent> classify(const std::string& raw_line, const ClassifyCo
         e.severity = table.severity;
         e.title = std::move(table.title);
         e.recovery_actions = std::move(table.recovery_actions);
-    } else if (known && known->severity == error_wording::Severity::Warning) {
-        // A `!!` the firmware sends for a warning: it stops nothing.
+    } else if (known && (known->severity == error_wording::Severity::Warning ||
+                         known->severity == error_wording::Severity::Interrupt)) {
+        // A `!!` the firmware sends for a warning, or the answer to an interrupt
+        // another client or macro asked for: it stops nothing.
         e.source = ErrorSource::KLIPPER;
         e.severity = ErrorSeverity::WARNING;
     } else { // uncoded `!!` — no Klipper error code to key off

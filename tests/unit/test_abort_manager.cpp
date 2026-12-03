@@ -205,6 +205,12 @@ TEST_CASE_METHOD(AbortManagerTestFixture,
     REQUIRE(m.get_state() == AbortManager::State::TRY_HEATER_INTERRUPT);
     CHECK(m.interrupted_a_command());
 
+    // A cancel still running past the window keeps owning its answer.
+    AbortManagerTestAccess::mark_heater_interrupt_sent(m,
+                                                       AbortManager::kInterruptEchoWindowMs + 1000);
+    CHECK(m.interrupted_a_command());
+    AbortManagerTestAccess::mark_heater_interrupt_sent(m);
+
     // The answer can reach the console after the abort has finished.
     AbortManagerTestAccess::on_reconnect_timeout(m);
     REQUIRE(m.get_state() == AbortManager::State::COMPLETE);
