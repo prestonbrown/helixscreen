@@ -18,7 +18,13 @@
       "print_budget_pct": 22,
       "print_anim_off_budget_pct": 10,
       "note": "Ingenic XBurst II MIPS32, 2 cores, 256 MB. No SIMD blend path, draw loop at -Os, framebuffer is 32bpp so LV_COLOR_DEPTH 16 never applies. Shares its CPU with Klipper. Takes a password; set HELIX_K1C_PASSWORD. Dropbear 2019.78 needs an RSA key where keys are used.",
-      "password_env": "HELIX_K1C_PASSWORD"
+      "password_env": "HELIX_K1C_PASSWORD",
+      "lab": {
+        "platform": "mips",
+        "install_dir": "/usr/data/helixscreen",
+        "stage_dir": "/usr/data/helix-lab",
+        "moonraker": "http://192.168.30.182:7125"
+      }
     },
     {
       "name": "ad5x",
@@ -30,7 +36,14 @@
       "idle_budget_pct": 5,
       "print_budget_pct": 22,
       "print_anim_off_budget_pct": 10,
-      "note": "Ingenic X2600, 2 cores, 473 MB, one-of-one Forge-X port with the app in a chroot; the unified static binary runs from outside it. No curl outside the chroot, so the state check uses wget. The init script prints Failed to start though the app starts. A release binary has no mock, so it is measured idle only."
+      "note": "Ingenic X2600, 2 cores, 473 MB, one-of-one Forge-X port with the app in a chroot; the unified static binary runs from outside it. No curl outside the chroot, so the state check uses wget. The init script prints Failed to start though the app starts. A release binary has no mock, so it is measured idle only.",
+      "lab": {
+        "platform": "mips",
+        "chroot": "/usr/data/.mod/.forge-x",
+        "install_dir": "/opt/config/mod_data/helixscreen",
+        "stage_dir": "/helix-lab",
+        "moonraker": "http://192.168.30.254:7125"
+      }
     },
     {
       "name": "ad5m",
@@ -43,7 +56,13 @@
       "idle_budget_pct": 5,
       "print_budget_pct": 27,
       "print_anim_off_budget_pct": 11,
-      "note": "Cortex-A7 with NEON, 110 MB and about 50 MB available - the tightest box in the fleet on memory. Forge-X runs the app inside its chroot, so the row names it and the binary path is the one inside the root. The root fs is over 80 percent full: stage test builds under /data. Release binaries have no mock; a mock-enabled ad5m build needs ENABLE_MOCKS=yes."
+      "note": "Cortex-A7 with NEON, 110 MB and about 50 MB available - the tightest box in the fleet on memory. Forge-X runs the app inside its chroot, so the row names it and the binary path is the one inside the root. The root fs is over 80 percent full: stage test builds under /data. Release binaries have no mock; a mock-enabled ad5m build needs ENABLE_MOCKS=yes.",
+      "lab": {
+        "platform": "ad5m",
+        "install_dir": "/opt/config/mod_data/helixscreen",
+        "stage_dir": "/helix-lab",
+        "moonraker": "http://192.168.1.67:7125"
+      }
     },
     {
       "name": "cc1",
@@ -53,11 +72,17 @@
       "service_start": "/etc/init.d/helixscreen start",
       "extra_flags": "",
       "idle_budget_pct": 10,
-      "note": "Elegoo Centauri Carbon, armv7, 112 MB and already swapping at idle. Mocks are compiled OUT of this build (mk/cross.mk ENABLE_MOCKS := no), so the script detects their absence and measures idle only. BusyBox here rejects 'head -c' and bare 'head -N'."
+      "note": "Elegoo Centauri Carbon, armv7, 112 MB and already swapping at idle. Mocks are compiled OUT of this build (mk/cross.mk ENABLE_MOCKS := no), so the script detects their absence and measures idle only. BusyBox here rejects 'head -c' and bare 'head -N'.",
+      "lab": {
+        "platform": "cc1",
+        "install_dir": "/user-resource/helixscreen",
+        "stage_dir": "/user-resource/helix-lab",
+        "moonraker": "http://192.168.1.52:7125"
+      }
     },
     {
       "name": "c5pro",
-      "ssh": "root@192.168.30.130",
+      "ssh": "root@192.168.30.131",
       "binary": "/usr/data/.mod/.zmod/srv/helixscreen/bin/helix-screen",
       "service_stop": "chroot /usr/data/.mod/.zmod /etc/init.d/S80helixscreen stop",
       "service_start": "chroot /usr/data/.mod/.zmod /etc/init.d/S80helixscreen start",
@@ -65,7 +90,15 @@
       "idle_budget_pct": 5,
       "print_budget_pct": 27,
       "print_anim_off_budget_pct": 13,
-      "note": "FlashForge Creator 5 Pro on Z-Mod: Ingenic XBurst II, 2 cores, 228 MB and no swap; Klipper runs at nice -20. The app lives in Z-Mod's chroot and the static binary runs from outside it. Dropbear takes a password, not our keys. Gcodes are under /usr/data/gcodes."
+      "note": "FlashForge Creator 5 Pro on Z-Mod: Ingenic XBurst II, 2 cores, 228 MB and no swap; Klipper runs at nice -20. The app lives in Z-Mod's chroot and the static binary runs from outside it. Dropbear takes a password, not our keys. Gcodes are under /usr/data/gcodes.",
+      "lab": {
+        "platform": "mips",
+        "chroot": "/usr/data/.mod/.zmod",
+        "install_dir": "/srv/helixscreen",
+        "stage_dir": "/helix-lab",
+        "moonraker": "http://192.168.30.131:7125"
+      },
+      "password_env": "HELIX_C5PRO_PASSWORD"
     }
   ]
 }

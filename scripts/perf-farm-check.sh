@@ -13,6 +13,9 @@
 # such as -o ProxyJump=user@host from off the printers' network. A device whose budget row
 # names password_env uses sshpass with that variable; every other device uses keys.
 #
+# Devices are the rows of config/perf_budgets.json, plus those of config/perf_budgets.local.json
+# when it exists (untracked: rows naming private hosts).
+#
 # PERF_RESULTS names a file to append one JSON record per device to: its status, the raw
 # samples of each phase, its budgets and the version the device reported.
 # perf-farm-scheduled.sh keeps those records across runs.
@@ -83,6 +86,10 @@ CYAN=$'\033[0;36m'; BOLD=$'\033[1m'; RESET=$'\033[0m'
 
 command -v jq >/dev/null || { echo "${RED}jq is required${RESET}" >&2; exit 2; }
 [[ -f "$BUDGETS" ]] || { echo "${RED}No budget file at $BUDGETS${RESET}" >&2; exit 2; }
+# Rows in config/perf_budgets.local.json, when it exists, join the tracked ones.
+farm_budgets "$BUDGETS" || { echo "${RED}Cannot merge the device overlay${RESET}" >&2; exit 2; }
+BUDGETS="$FARM_BUDGETS"
+trap farm_budgets_cleanup EXIT
 
 # Everything below runs ON the device under whatever /bin/sh it has. BusyBox-safe:
 # no `pgrep -x`, no `head -c`, no bare `head -N`. The comm field is stripped before
