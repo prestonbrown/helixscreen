@@ -369,8 +369,14 @@ traps (USB-stick re-trigger, empty `/opt`, port signature) are recorded in
   sections** — per-MCU lines do not start at column 0 (`grep '^mcu @'` finds
   nothing; parse inline). Spool-weight data shows up as Stats fields
   (`filamentValue: temp=`, `cutValue: temp=`, `weightValue: temp=840.0` — grams
-  masquerading as a temperature) but there is **no `weightValue` object** in
-  `objects/list`, so the printer-DB heuristic keyed on it will not match;
+  masquerading as a temperature). Whether `objects/list` carries them depends on
+  the firmware. A ZMOD AD5X lists no `weightValue` object, so the printer-DB
+  heuristic keyed on it does not match there; a Forge-X AD5X (225 objects, idle)
+  lists `temperature_sensor cutValue` (a `Generic 3950` thermistor input on
+  `eboard:PA2` that reads the cutter's position switch) and
+  `temperature_sensor weightValue` (`load_cell_serial`, spool grams), and no
+  `filamentValue`. The app classifies all three names as `ObjectKind::ValueSensor`,
+  so none appears as a temperature. On ZMOD
   the higher-confidence signals (`zmod_ifs`, hostname, `SET_EXTRUDER_SLOT`)
   carry detection.
 

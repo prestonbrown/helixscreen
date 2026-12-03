@@ -255,6 +255,30 @@ std::vector<std::string> fields_of(ObjectKind kind) {
 }
 } // namespace
 
+TEST_CASE("hw table: value-carrying temperature_sensor objects are not temperature sensors",
+          "[hw_object_table]") {
+    for (const char* name : {"temperature_sensor cutValue", "temperature_sensor weightValue",
+                             "temperature_sensor filamentValue"}) {
+        INFO(name);
+        CHECK(obj(name).kind == ObjectKind::ValueSensor);
+        CHECK(fields_of(obj(name).kind).empty());
+    }
+    CHECK(obj("temperature_sensor chamber_temp").kind == ObjectKind::TemperatureSensor);
+    CHECK(obj("temperature_sensor weight_shelf").kind == ObjectKind::TemperatureSensor);
+}
+
+TEST_CASE("hw table: value-carrying sections match the lowercased config names",
+          "[hw_object_table]") {
+    const nlohmann::json body = nlohmann::json::object();
+    for (const char* name : {"temperature_sensor cutvalue", "temperature_sensor weightvalue",
+                             "temperature_sensor filamentvalue"}) {
+        INFO(name);
+        CHECK(classify_section(name, body).kind == ObjectKind::ValueSensor);
+    }
+    CHECK(classify_section("temperature_sensor chamber_temp", body).kind ==
+          ObjectKind::TemperatureSensor);
+}
+
 TEST_CASE("hw table: status fields per kind", "[hw_object_table]") {
     using V = std::vector<std::string>;
     CHECK(fields_of(ObjectKind::LoadCell) == V{"force_g"});

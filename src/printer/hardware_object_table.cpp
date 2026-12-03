@@ -60,6 +60,17 @@ constexpr Row kRows[] = {
     {Match::Prefix, "stepper_", ObjectKind::Stepper, 0, Scope::Both},
     {Match::Exact, "heater_bed", ObjectKind::Heater, 0, Scope::Both},
     {Match::Prefix, "heater_generic ", ObjectKind::GenericHeater, 0, Scope::Both},
+    // Firmware that reads a switch or a load cell through a temperature_sensor object
+    // publishes the raw value as "temperature". These precede the generic row below.
+    {Match::Exact, "temperature_sensor cutValue", ObjectKind::ValueSensor, 0, Scope::Both},
+    {Match::Exact, "temperature_sensor weightValue", ObjectKind::ValueSensor, 0, Scope::Both},
+    {Match::Exact, "temperature_sensor filamentValue", ObjectKind::ValueSensor, 0, Scope::Both},
+    // Klipper lowercases configfile section names.
+    {Match::Exact, "temperature_sensor cutvalue", ObjectKind::ValueSensor, 0, Scope::SectionOnly},
+    {Match::Exact, "temperature_sensor weightvalue", ObjectKind::ValueSensor, 0,
+     Scope::SectionOnly},
+    {Match::Exact, "temperature_sensor filamentvalue", ObjectKind::ValueSensor, 0,
+     Scope::SectionOnly},
     {Match::Prefix, "temperature_sensor ", ObjectKind::TemperatureSensor, 0, Scope::Both},
     {Match::Prefix, "temperature_fan ", ObjectKind::TemperatureFan, 0, Scope::Both},
     // Of Klipper's TMC drivers only the TMC2240 reports a die temperature; every
@@ -374,6 +385,7 @@ FieldList status_fields(ObjectKind kind) {
     case ObjectKind::Stepper:
     case ObjectKind::Speaker:
     case ObjectKind::Accelerometer:
+    case ObjectKind::ValueSensor:
         return {};
     }
     return {};
