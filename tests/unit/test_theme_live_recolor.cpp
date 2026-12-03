@@ -351,7 +351,8 @@ TEST_CASE_METHOD(XMLTestFixture, "a token color with a binding over it follows a
 // A status color handed down through a component prop (history_list_row's
 // row_status) is the author's: a token the caller passed follows the switch as
 // that token, and a literal stays as written.
-TEST_CASE_METHOD(XMLTestFixture, "a text color passed through a component prop survives a switch",
+TEST_CASE_METHOD(XMLTestFixture,
+                 "a text color passed through a component prop follows its token through a switch",
                  "[theme][xml]") {
     RestoreTheme restore;
     const auto theme = helix::get_builtin_fallback_theme();
