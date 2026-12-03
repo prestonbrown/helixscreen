@@ -68,6 +68,10 @@ bool is_hidden_scan_ssid(const std::string& ssid);
 /// Every network id in a raw LIST_NETWORKS reply, in reply order.
 std::vector<std::string> list_network_ids(const std::string& list_networks_reply);
 
+/// Every network id in a raw LIST_NETWORKS reply whose SSID is @p ssid.
+std::vector<std::string> find_network_ids(const std::string& list_networks_reply,
+                                          const std::string& ssid);
+
 /// Whether a raw LIST_NETWORKS reply shows what SELECT_NETWORK leaves behind:
 /// some network enabled and at least one other `[DISABLED]`. Every network
 /// disabled is the radio-off state, not this one, and `[TEMP-DISABLED]` is a
@@ -634,9 +638,18 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
     void persist_credentials(const Credentials& cred, const std::string& save_result,
                              const WpaConfSnapshot& conf);
     /// Copies the non-secret settings of saved entry @p from onto @p to, so a
-    /// new key keeps the network's security type. Returns @p from's id_str
-    /// ("" when it has none).
-    std::string copy_entry_settings(const std::string& from, const std::string& to);
+    /// new key keeps the network's security type; key_mgmt only when @p keyed
+    /// and it names a key type. Returns @p from's id_str ("" when it has none
+    /// or it is the unproven marker).
+    std::string copy_entry_settings(const std::string& from, const std::string& to, bool keyed);
+    /// Whether @p id_str (as GET_NETWORK prints it) is the unproven marker.
+    static bool is_unproven_id_str(const std::string& id_str);
+    /// The saved entry for @p ssid: never the join in flight's added entry nor
+    /// any entry still marked unproven. "" when there is none.
+    std::string saved_entry_id(const std::string& list_networks_reply, const std::string& ssid);
+    /// Saves @p join's carried credentials (SAVE_CONFIG, then the store
+    /// fallback); nothing when it carries none.
+    void persist_carried(const PendingJoin& join);
     /// Removes every entry still marked kUnprovenIdStr. Returns whether any was.
     bool remove_unproven_entries(const std::string& list_networks_reply);
     /// Network @p id's priority (0 when unset or unreadable).
