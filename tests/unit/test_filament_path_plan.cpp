@@ -3203,10 +3203,14 @@ TEST_CASE_METHOD(LVGLTestFixture,
                  "FilamentPath taps: a finger-sized hub, meter or chip never takes a lane's tap",
                  "[filament-path][canvas][offpage]") {
     // As short as the unit view's path on a small screen, under its view scale: the hub, its
-    // meter and the chips beside it stand closest to the lanes' row here.
+    // meter and the chips beside it stand closest to the lanes' row here. Five lanes span the
+    // canvas so one falls over the hub/meter and the flanking ones over the off-page chips.
     constexpr int32_t kShortH = 110;
+    constexpr int kSlots = 5;
     lv_obj_t* w = make_canvas(test_screen(), static_cast<int>(helix::PathTopology::HUB));
     lv_obj_set_size(w, W, kShortH);
+    ui_filament_path_canvas_set_slot_count(w, kSlots);
+    ui_filament_path_canvas_set_slot_width(w, W / kSlots);
     ui_filament_path_canvas_set_view_scale(
         w, helix::ui::path_view_scale(kShortH, helix::ui::kPathTubeLimits));
     ui_filament_path_canvas_set_buffer_info(w, true, 0);
@@ -3223,13 +3227,44 @@ TEST_CASE_METHOD(LVGLTestFixture,
 
     const FilamentPathData* d = get_data(w);
     REQUIRE(d->hits.hub_valid);
+    REQUIRE(d->hits.buffer_valid);
+    REQUIRE(d->hits.offpage_valid[0]);
+    REQUIRE(d->hits.offpage_valid[1]);
     lv_area_t c;
     lv_obj_get_coords(w, &c);
-    // The lowest row a lane takes its tap on: the prep row and the margin under it.
-    const int32_t y =
+    // The lowest row of the lane tap zone that still stands above the drawn hub, meter and
+    // off-page chips: a tap on a drawn widget belongs to it, while its 44px finger target
+    // must yield to a lane's own tap zone.
+    const int32_t lane_bottom =
         c.y1 + (int32_t)(lv_area_get_height(&c) * kPrepYRatio) + kEntryHitMarginBottom;
+    const int32_t widgets_top = LV_MIN(LV_MIN(d->hits.hub.y1, d->hits.buffer.y1),
+                                       LV_MIN(d->hits.offpage[0].y1, d->hits.offpage[1].y1));
+    const int32_t y = LV_MIN(lane_bottom, widgets_top - 1);
+    REQUIRE(y >= c.y1 + (int32_t)(lv_area_get_height(&c) * kEntryYRatio) - kEntryHitMarginTop);
+
+    // Setup check: every widget's finger target reaches at least one lane click point at row y,
+    // and none of their drawn boxes covers any lane click point.
+    const lv_point_t now{c.x1, c.y1};
+    const auto reaches_lane_only_by_halo = [&](const lv_area_t& box) {
+        bool halo_hit = false;
+        bool drawn_hit = false;
+        for (int i = 0; i < kSlots; ++i) {
+            const lv_point_t p{c.x1 + get_slot_x(d, i, c.x1), y};
+            if (helix::ui::recorded_box_hit(p, box, d->hits.origin, now, 0))
+                drawn_hit = true;
+            if (helix::ui::recorded_box_hit(p, box, d->hits.origin, now, 4,
+                                            helix::ui::kPathFingerPx))
+                halo_hit = true;
+        }
+        return halo_hit && !drawn_hit;
+    };
+    REQUIRE(reaches_lane_only_by_halo(d->hits.hub));
+    REQUIRE(reaches_lane_only_by_halo(d->hits.buffer));
+    REQUIRE(reaches_lane_only_by_halo(d->hits.offpage[0]));
+    REQUIRE(reaches_lane_only_by_halo(d->hits.offpage[1]));
+
     UITest::init(test_screen());
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < kSlots; ++i) {
         CAPTURE(i);
         slot = -1;
         REQUIRE(UITest::click_at(c.x1 + get_slot_x(d, i, c.x1), y));
