@@ -25,8 +25,8 @@ setup() {
     export LAB_SMOKE="$FIX/lab-smoke" LAB_SNAPSHOT="$FIX/snapshot" HELIX_CLAIM="$FIX/helix-claim"
     export WGET_LOG="$BATS_TEST_TMPDIR/wget.log" MRSTATE="$BATS_TEST_TMPDIR/mrstate"
     export LAB_KILL_WAIT=3 LAB_SVC_TIMEOUT=40
-    REAL_TAR=$(command -v tar) REAL_SLEEP=$(command -v sleep)
-    export REAL_TAR REAL_SLEEP
+    REAL_TAR=$(command -v tar) REAL_SLEEP=$(command -v sleep) REAL_SETSID=$(command -v setsid)
+    export REAL_TAR REAL_SLEEP REAL_SETSID
     # A wait of a second or more takes a twentieth of one: every device-side wait counts
     # rounds, and the dead-man's deadline is read from the clock.
     mock_command_script sleep 'case "$1" in 0|0.*) exec "$REAL_SLEEP" "$1" ;; *) exec "$REAL_SLEEP" 0.05 ;; esac'
@@ -64,11 +64,23 @@ cat "$DEV/var/lib/helixscreen/settings.json.backup" >>"$BATS_TEST_TMPDIR/start-b
 FAKE_DRM_FD=${FAKE_SVC_DRM-1} "$FIX/fakeapp" "$DEV$APP_INSTALL/bin/helix-screen" >/dev/null 2>&1 </dev/null &
 i=0; while [ ! -e "$DEV/proc/$!/exe" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
 echo $! >"$DEV/svc.pid"
+if [ -n "${FAKE_START_HANGS:-}" ] && [ -e "$DEV/started-once" ]; then echo $$ >>"$PIDS"; while :; do sleep 0.1; done; fi
+: >"$DEV/started-once"
 SH
     cat >"$DEV/svc/stop" <<'SH'
 #!/bin/sh
 if [ -n "${FAKE_STOP_HANGS:-}" ]; then echo $$ >>"$PIDS"; while :; do sleep 0.1; done; fi
 [ -n "${FAKE_STOP_SLOW:-}" ] && "$REAL_SLEEP" "$FAKE_STOP_SLOW"
+# FAKE_STOP_DETACHED=N: the service manager stops the app N seconds later, on its own, while
+# this client waits on it and is killed.
+if [ -n "${FAKE_STOP_DETACHED:-}" ]; then
+    echo "stop hold=no" >>"$SVC_LOG"
+    "$REAL_SETSID" sh -c '"$REAL_SLEEP" "$1"; kill "$2"' worker "$FAKE_STOP_DETACHED" "$(cat "$DEV/svc.pid")" \
+        >/dev/null 2>&1 </dev/null 3>&- &
+    echo $! >>"$PIDS"
+    echo $$ >>"$PIDS"
+    while :; do sleep 0.1; done
+fi
 echo "stop hold=$([ -e "$DEV/tmp/helix-lab.drmhold" ] && echo yes || echo no)" >>"$SVC_LOG"
 p=$(cat "$DEV/svc.pid" 2>/dev/null)
 [ -n "$p" ] && kill "$p"
@@ -152,6 +164,8 @@ exec sh -c "$last" 3>&-'
         mock_command_script "$c" "echo \"$c \$*\" >>\"\$UNEXPECTED\"; exit 99"
     done
     mock_command_script chroot 'echo "chroot $*" >>"$UNEXPECTED"; exit 99'
+    # FAKE_NO_SETSID: the device has no setsid (the runner keeps its own).
+    mock_command_script setsid '[ -n "${ON_DEVICE:-}" ] && [ -n "${FAKE_NO_SETSID:-}" ] && exit 127; exec "$REAL_SETSID" "$@"'
     cat >"$FIX/helix-claim" <<'SH'
 #!/bin/sh
 echo "$*" >>"$CLAIM_LOG"
@@ -763,12 +777,12 @@ wait_for_service() {
     [ -e "$DEV/helix-lab/.armed" ]
 }
 
-@test "a stop command that never returns times out and is killed; the device is skipped and restored" {
-    FAKE_STOP_HANGS=1 LAB_SVC_TIMEOUT=2 farm
-    [ "$status" -eq 3 ]
-    contains "SKIPPED	the service stop timed out" "$output"
+@test "a stop that never returns and whose app never exits is RESTORE-FAILED, stage and dead-man kept" {
+    FAKE_STOP_HANGS=1 LAB_SVC_TIMEOUT=2 LAB_STOP_DRAIN=2 farm
+    [ "$status" -eq 5 ]
+    contains "the service stop timed out and its app did not exit" "$output"
     service_running
-    [ ! -e "$DEV/helix-lab" ]
+    [ -e "$DEV/helix-lab/.armed" ]
 }
 
 @test "stop_via moonraker-service is refused before the stop when the device has no way to POST" {
@@ -895,13 +909,11 @@ wait_for_service() {
     grep -qx "DOT helix-screen a.b" "$OUT/rig/after/db-restore.log"
 }
 
-@test "a stop slower than LAB_SVC_TIMEOUT is killed, so it cannot stop the restored service later" {
-    FAKE_STOP_SLOW=2 LAB_SVC_TIMEOUT=2 farm
-    [ "$status" -eq 3 ]
-    contains "the service stop timed out" "$output"
+@test "a stop slower than LAB_SVC_TIMEOUT is killed, so it cannot stop the service later" {
+    FAKE_STOP_SLOW=2 LAB_SVC_TIMEOUT=2 LAB_STOP_DRAIN=2 farm
+    [ "$status" -eq 5 ]
     "$REAL_SLEEP" 3
     service_running
-    [ ! -e "$DEV/helix-lab" ]
 }
 
 @test "a kick finds the dead-man watcher gone and arms a fresh one" {
@@ -932,9 +944,7 @@ wait_for_service() {
 
 @test "the printer-side half refuses an unsafe stage dir on its own" {
     remote="$BATS_TEST_TMPDIR/remote.sh"
-    { printf "R='%s'\nCHROOT=''\nSOCK=x\n" "$DEV"
-      cat "$BATS_TEST_DIRNAME/../../scripts/lib/printer_side.sh"
-      sed -n "/^read -r -d '' LAB_REMOTE <<'REMOTE_EOF'/,/^REMOTE_EOF/p" "$FARM" | sed '1d;$d'; } >"$remote"
+    remote_script "$remote"
     mkdir -p "$DEV/srv/helix-lab"
     : >"$DEV/srv/helix-lab/keep"
     run sh "$remote" rmstage /srv/helix-lab /srv/helix-lab
@@ -945,4 +955,78 @@ wait_for_service() {
     run sh "$remote" prepare /opt/helix/helix-lab /opt/helix "" "" 0
     [ "$output" = "PREPARE stage /opt/helix/helix-lab is inside the install" ]
     [ -x "$DEV/opt/helix/bin/helix-screen" ]
+}
+
+@test "after a stop that outlives its client the runner waits for the app to exit, then starts a fresh one" {
+    first=$(cat "$DEV/svc.pid")
+    FAKE_STOP_DETACHED=1 LAB_SVC_TIMEOUT=2 LAB_STOP_DRAIN=100 farm
+    [ "$status" -eq 2 ]
+    contains "NOT-A-PASS	the service stop timed out after 2s; restored" "$output"
+    "$REAL_SLEEP" 2
+    service_running
+    [ "$(cat "$DEV/svc.pid")" != "$first" ]
+    [ ! -e "$DEV/helix-lab" ]
+}
+
+@test "a start that times out loses only its shell: the app it launched stays up" {
+    FAKE_START_HANGS=1 LAB_SVC_TIMEOUT=10 farm
+    [ "$status" -eq 0 ]
+    "$REAL_SLEEP" 1
+    service_running
+}
+
+# The printer-side script, as lab-farm.sh sends it, with $DEV as the device's /.
+remote_script() {
+    { printf "R='%s'\nCHROOT=''\nSOCK=x\n" "$DEV"
+      cat "$BATS_TEST_DIRNAME/../../scripts/lib/printer_side.sh"
+      sed -n "/^read -r -d '' LAB_REMOTE <<'REMOTE_EOF'/,/^REMOTE_EOF/p" "$FARM" | sed '1d;$d'; } >"$1"
+}
+
+@test "two kicks with a lost watcher record leave exactly one watcher" {
+    remote="$BATS_TEST_TMPDIR/remote.sh"
+    remote_script "$remote"
+    mkdir -p "$DEV/helix-lab"
+    echo $(( $(date +%s) + 60 )) >"$DEV/helix-lab/.armed"
+    sh "$remote" kick /helix-lab 60 /opt/helix 1 true 5 http://x.invalid 1 1 >/dev/null
+    # The record of the watcher is lost: the next kick starts another, which must yield.
+    rm -f "$DEV/helix-lab/.watcher"
+    sh "$remote" kick /helix-lab 60 /opt/helix 1 true 5 http://x.invalid 1 1 >/dev/null
+    "$REAL_SLEEP" 0.5
+    n=0
+    for c in /proc/[0-9]*/cmdline; do
+        case "$(tr '\000' ' ' <"$c" 2>/dev/null)" in "sh $remote kick "*) n=$((n + 1)) ;; esac
+    done
+    rm -f "$DEV/helix-lab/.armed"
+    [ "$n" -eq 1 ]
+}
+
+@test "a service job record past its timeout, or whose pid is no longer the job, does not block a start" {
+    remote="$BATS_TEST_TMPDIR/remote.sh"
+    remote_script "$remote"
+    job="$DEV/tmp/helix-lab.svc.old"
+    "$REAL_SETSID" sh -c 'echo $$ >"$1"; exec sh -c "\"$REAL_SLEEP\" 100
+:" "$2"' w "$job.pid" "$job" >/dev/null 2>&1 </dev/null 3>&- &
+    "$REAL_SLEEP" 0.3
+    cat "$job.pid" >>"$PIDS"
+
+    echo "$job $(date +%s) 60" >"$DEV/tmp/helix-lab.svcjob"
+    run sh "$remote" start true /opt/helix 0 1 5
+    contains "START busy" "$output"
+
+    echo "$job 1000 60" >"$DEV/tmp/helix-lab.svcjob"
+    run sh "$remote" start true /opt/helix 0 1 5
+    lacks "START busy" "$output"
+
+    echo "$DEV/tmp/helix-lab.svc.other $(date +%s) 60" >"$DEV/tmp/helix-lab.svcjob"
+    cp "$job.pid" "$DEV/tmp/helix-lab.svc.other.pid"
+    run sh "$remote" start true /opt/helix 0 1 5
+    lacks "START busy" "$output"
+}
+
+@test "a board with no setsid is skipped before the stop" {
+    FAKE_NO_SETSID=1 farm
+    [ "$status" -eq 3 ]
+    contains "SKIPPED	the board has no setsid" "$output"
+    [ ! -s "$SVC_LOG" ]
+    [ ! -e "$DEV/helix-lab" ]
 }

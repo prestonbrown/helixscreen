@@ -55,7 +55,11 @@
 # display with no printer of its own). It also waits while a service command still runs. The runner extends it
 # while the walk runs (up to LAB_WALK_CAP seconds) and at every step of the restore, checks
 # each extension, and disarms it only once the service's app is up. Every service command on
-# the device runs detached and bounded by LAB_SVC_TIMEOUT.
+# the device runs detached and bounded by LAB_SVC_TIMEOUT; a board without setsid is skipped.
+# A stop that times out has its whole process group killed, but the service manager may still
+# be stopping the app, so the runner waits up to LAB_STOP_DRAIN for the app to exit before it
+# starts the service, and a start counts only when an app that did not run before the stop
+# comes up. A start that times out loses only its own shell, never the launcher it forked.
 #
 # Signals: INT, TERM and HUP wait until a restore ends, and during the restore the runner's
 # own ssh and curl calls run in a session of their own, so a Ctrl-C to the terminal's process
@@ -87,7 +91,8 @@
 # (a JSONL file to append one record per device to), LAB_STATE (quarantine dir parent),
 # LAB_RESTORE_WAIT (21600 s), LAB_RESTORE_POLL (60 s), LAB_DEADMAN (1800 s), LAB_DEADMAN_DEFER
 # (300 s), LAB_DEADMAN_DEFER_CAP (86400 s of waiting out prints in all), LAB_WALK_CAP (7200 s), LAB_RESTORE_DEADLINE (120 s, the dead-man's bound during a
-# restore), LAB_KICK_MARGIN (60 s), LAB_SVC_TIMEOUT (60 s), LAB_KILL_WAIT (10 s), SETTLE
+# restore), LAB_KICK_MARGIN (60 s), LAB_SVC_TIMEOUT (60 s), LAB_STOP_DRAIN (120 s for the app
+# to exit after a stop that timed out), LAB_KILL_WAIT (10 s), SETTLE
 # (30 s, --rss), LAB_PING_WAIT (60 s), LAB_START_WAIT (30 s for the restored app to appear),
 # LAB_STABLE (20 s it must then stay up), LAB_DRM_WAIT (60 s for it to open the DRM device).
 # Test hooks: LAB_DEVICE_ROOT reads that directory as the device's "/"; LAB_SMOKE,
@@ -118,6 +123,7 @@ LAB_DEADMAN_DEFER_CAP="${LAB_DEADMAN_DEFER_CAP:-86400}"
 LAB_DEADMAN_TICK="${LAB_DEADMAN_TICK:-5}"
 LAB_WALK_CAP="${LAB_WALK_CAP:-7200}"
 LAB_SVC_TIMEOUT="${LAB_SVC_TIMEOUT:-60}"
+LAB_STOP_DRAIN="${LAB_STOP_DRAIN:-120}"
 LAB_KILL_WAIT="${LAB_KILL_WAIT:-10}"
 LAB_PING_WAIT="${LAB_PING_WAIT:-60}"
 LAB_STABLE="${LAB_STABLE:-20}"
@@ -271,43 +277,68 @@ detached() { # <command>
     fi
 }
 
-# The service command running now, if any: the base path of its .pid and .done files. Start
-# and disarm refuse while it runs, and the dead-man waits for it.
+# The service command running now, if any: "<base> <start epoch> <timeout>", where <base>
+# names its .pid and .done files and is the job shell's $0, so the pid can be told from a
+# reused one. Start and disarm refuse while it runs, and the dead-man waits for it; a record
+# past its timeout and JOB_MARGIN is stale, so a job that cannot die never blocks for good.
 JOB="$R/tmp/helix-lab.svcjob"
+JOB_MARGIN=30
 pg_alive() { kill -0 -"$1" 2>/dev/null || kill -0 "$1" 2>/dev/null; }
 pg_kill() { kill -"$2" -"$1" 2>/dev/null || kill -"$2" "$1" 2>/dev/null; }
 job_alive() {
-    _j=$(cat "$JOB" 2>/dev/null)
-    [ -n "$_j" ] && [ ! -e "$_j.done" ] && [ -s "$_j.pid" ] && pg_alive "$(cat "$_j.pid")"
+    [ -f "$JOB" ] || return 1
+    read -r _jb _js _jt < "$JOB" || return 1
+    [ -n "$_jb" ] && [ ! -e "$_jb.done" ] && [ -s "$_jb.pid" ] || return 1
+    [ "$(date +%s)" -le $((_js + _jt + JOB_MARGIN)) ] || return 1
+    _jp=$(cat "$_jb.pid")
+    kill -0 "$_jp" 2>/dev/null && cmdline_has /proc "$_jp" "$_jb"
 }
 
 # A service command, detached in a session and process group of its own and bounded:
-# "finished" once it returns; "timeout" when it has not within <seconds>, and then the whole
-# group is killed, so a stop or start that finishes late cannot undo what came after. Done is
-# a file the job writes when it returns: a zombie keeps kill -0 true under some shells.
-svc_run() { # <command> <seconds>
-    _f="$R/tmp/helix-lab.svc.$$"
+# "finished" once it returns; "timeout" when it has not within <seconds>. On a timeout a stop
+# (<kill> group) has its whole process group killed, so it cannot finish late; a start
+# (<kill> shell) loses only its own shell, since an init script forks the launcher into the
+# group and the group kill would take the new UI down. Done is a file the job's wrapper writes
+# when it returns: a zombie keeps kill -0 true under some shells.
+svc_run() { # <command> <seconds> <group|shell>
+    _f="$R/tmp/helix-lab.svc.$$.$(date +%s)"
     rm -f "$_f.done" "$_f.pid"
-    echo "$_f" > "$JOB"
+    echo "$_f $(date +%s) $2" > "$JOB"
     _ss=""; command -v setsid >/dev/null 2>&1 && _ss=setsid
     # A subshell redirected as a whole: a function redirected in place keeps a saved copy of
-    # the caller's $(...) pipe open, and the caller would wait on the job forever.
+    # the caller's $(...) pipe open, and the caller would wait on the job forever. The job
+    # shell execs into the command's own shell, whose $0 is <base>; the trailing ":" keeps
+    # that shell alive until the command returns.
     # shellcheck disable=SC2016  # the inner shell expands them
-    ( $_ss sh -c 'echo $$ >"$1.pid"; sh -c "$2"' svc "$_f" "$1"; : > "$_f.done" ) >/dev/null 2>&1 </dev/null &
+    ( $_ss sh -c 'echo $$ >"$1.pid"; exec sh -c "$2
+:" "$1"' svc "$_f" "$1"; : > "$_f.done" ) >/dev/null 2>&1 </dev/null &
     _i=0
     while [ ! -e "$_f.done" ]; do
         if [ "$_i" -ge "$2" ]; then
             _pg=$(cat "$_f.pid" 2>/dev/null)
-            if [ -n "$_pg" ]; then
+            if [ -n "$_pg" ] && [ "$3" = group ]; then
                 pg_kill "$_pg" TERM; sleep 1
                 pg_alive "$_pg" && pg_kill "$_pg" KILL
+            elif [ -n "$_pg" ]; then
+                kill -TERM "$_pg" 2>/dev/null; sleep 1
+                kill -0 "$_pg" 2>/dev/null && kill -KILL "$_pg" 2>/dev/null
             fi
             echo timeout; return 0
         fi
         sleep 1; _i=$((_i + 1))
     done
-    rm -f "$_f.done" "$_f.pid" "$JOB"
+    # Only this job's own record goes; a concurrent job's stays.
+    [ "$(awk '{ print $1 }' "$JOB" 2>/dev/null)" = "$_f" ] && rm -f "$JOB"
+    rm -f "$_f.done" "$_f.pid"
     echo finished
+}
+
+# The first app from dir $1 that is not one of the pids in $2: an app the start brought up,
+# never one that ran before the stop.
+fresh_pid() { # <dir> <old pids>
+    for _p in $(pids_in "$1"); do
+        case " $2 " in *" $_p "*) ;; *) echo "$_p"; return 0 ;; esac
+    done
 }
 
 # print_stats.state from Moonraker at <url>, through curl or else wget; "noquery" when the
@@ -337,11 +368,23 @@ kill_wait() { # <seconds> <pids>
 # every process of the stage and starts the service, unless an app already runs from the
 # stage or the install. While Moonraker reads printing or paused it waits another <defer>
 # seconds, for at most <defer cap> seconds in all; while a service command still runs it waits
-# for that.
+# for that. One watcher per stage: each holds the lock dir <stage>/.watcher.lock (its pid in
+# it, and in <stage>/.watcher), and one that does not own the lock exits.
 deadman() { # <stage> <install> <tick> <start> <svc timeout> <moonraker url> <defer> <defer cap>
     _a="$(hp "$1")/.armed"
-    ( _deferred=0
+    _l="$(hp "$1")/.watcher.lock"
+    ( _me=$(sh -c 'echo $PPID')
+      if ! mkdir "$_l" 2>/dev/null; then
+          _o=$(cat "$_l/pid" 2>/dev/null)
+          if [ -n "$_o" ] && kill -0 "$_o" 2>/dev/null && cmdline_has /proc "$_o" "$1"; then exit 0; fi
+          rm -rf "$_l"
+          mkdir "$_l" 2>/dev/null || exit 0
+      fi
+      echo "$_me" > "$_l/pid"
+      echo "$_me" > "$(hp "$1")/.watcher"
+      _deferred=0
       while [ -e "$_a" ]; do
+          [ "$(cat "$_l/pid" 2>/dev/null)" = "$_me" ] || exit 0
           _dl=$(cat "$_a" 2>/dev/null)
           if [ -n "$_dl" ] && [ "$(date +%s)" -ge "$_dl" ]; then
               if [ "$_deferred" -lt "$8" ]; then
@@ -354,12 +397,13 @@ deadman() { # <stage> <install> <tick> <start> <svc timeout> <moonraker url> <de
               rm -f "$_a"
               # shellcheck disable=SC2046  # one word per pid
               kill_wait 10 $(stage_pids "$1" | sort -u)
-              [ -n "$(pids_in "$1")$(pids_in "$2")" ] || svc_run "$4" "$5" >/dev/null
+              [ -n "$(pids_in "$1")$(pids_in "$2")" ] || svc_run "$4" "$5" shell >/dev/null
               rm -f "$R/tmp/helix-lab.drmhold"
-              exit 0
+              break
           fi
           sleep "$3"
       done
+      [ "$(cat "$_l/pid" 2>/dev/null)" = "$_me" ] && rm -rf "$_l"
     ) >/dev/null 2>&1 </dev/null &
     echo "$!"
 }
@@ -397,6 +441,9 @@ prepare) # <stage> <install> <files> <dirs> <needs the service API: 0|1>
               "$HS/share/helix/moonraker-plugin" "$R$CHROOT/usr/share/helix/moonraker-plugin"; do
         [ -e "$_m/install.sh" ] && { echo "PREPARE refused: $_m/install.sh would relink Moonraker's plugin"; exit 0; }
     done
+    # A service command is bounded by killing its session's process group; without setsid it
+    # has none of its own.
+    setsid true >/dev/null 2>&1 || { echo "PREPARE skip: the board has no setsid to bound service commands with"; exit 0; }
     if [ "$5" = 1 ] && ! curl --version >/dev/null 2>&1 && ! wget --help 2>&1 | grep -q post-data; then
         echo "PREPARE refused: no curl, and no wget with --post-data, to reach Moonraker's service API"
         exit 0
@@ -454,7 +501,9 @@ stoparm) # <stage> <install> <seconds> <tick> <stop> <start> <svc timeout> <url>
     [ -e "$_a" ] && { echo "ARMED exists"; exit 0; }
     echo $(( $(date +%s) + $3 )) > "$_a" || { echo "ARMED failed"; exit 0; }
     echo "ARMED $(deadman "$1" "$2" "$4" "$6" "$7" "$8" "$9" "${10}")"
-    [ "$(svc_run "$5" "$7")" = finished ] || { echo "STOPPED timeout"; exit 0; }
+    # The apps that ran before the stop: a start is verified only by an app not among them.
+    echo "PRESTOP $(pids_in "$2" | tr '\n' ' ')"
+    [ "$(svc_run "$5" "$7" group)" = finished ] || { echo "STOPPED timeout"; exit 0; }
     _i=0
     while [ "$_i" -lt 15 ]; do
         app_proc >/dev/null || { echo "STOPPED ok"; exit 0; }
@@ -485,22 +534,34 @@ launch) # <stage> [drm]: start the staged launcher, report the staged app's pid
     done
     echo "APP none"
     ;;
-kick) # <stage> <seconds> <watcher pid> <install> <tick> <start> <svc timeout> <url> <defer> <cap>
-    # Move the deadline; KICKED <watcher pid> only while it is armed. A watcher that is gone,
-    # or a pid that is no longer the stage's watcher, is replaced by a fresh one.
+drain) # <install> <seconds>: wait for the install's app to exit (a stop that outlived its client)
+    _i=0
+    while [ -n "$(pids_in "$1")" ]; do
+        [ "$_i" -ge "$2" ] && { echo "DRAINED timeout"; exit 0; }
+        sleep 1; _i=$((_i + 1))
+    done
+    echo "DRAINED ok"
+    ;;
+kick) # <stage> <seconds> <install> <tick> <start> <svc timeout> <url> <defer> <cap>
+    # Move the deadline; KICKED <watcher pid> only while it is armed. The watcher is the one
+    # the device recorded; when it is gone, a fresh one is started.
     _a="$(hp "$1")/.armed"
     [ -e "$_a" ] || { echo "KICK missing"; exit 0; }
     echo $(( $(date +%s) + $2 )) > "$_a" || { echo "KICK failed"; exit 0; }
-    if [ -n "$3" ] && kill -0 "$3" 2>/dev/null && cmdline_has /proc "$3" "$1"; then
-        echo "KICKED $3"
+    _w=$(cat "$(hp "$1")/.watcher" 2>/dev/null)
+    if [ -n "$_w" ] && kill -0 "$_w" 2>/dev/null && cmdline_has /proc "$_w" "$1" &&
+        [ "$(cat "$(hp "$1")/.watcher.lock/pid" 2>/dev/null)" = "$_w" ]; then
+        echo "KICKED $_w"
     else
-        echo "KICKED $(deadman "$1" "$4" "$5" "$6" "$7" "$8" "$9" "${10}")"
+        echo "KICKED $(deadman "$1" "$3" "$4" "$5" "$6" "$7" "$8" "$9")"
     fi
     ;;
-disarm) # <stage> <dead-man pid>
+disarm) # <stage>
     job_alive && { echo "DISARM busy"; exit 0; }
     rm -f "$(hp "$1")/.armed"
-    cmdline_has /proc "$2" "$1" && kill "$2" 2>/dev/null
+    _w=$(cat "$(hp "$1")/.watcher" 2>/dev/null)
+    cmdline_has /proc "$_w" "$1" && kill "$_w" 2>/dev/null
+    rm -rf "$(hp "$1")/.watcher.lock" "$(hp "$1")/.watcher"
     echo "DISARMED"
     ;;
 killstage) # <stage> <launcher pid> <seconds>
@@ -509,22 +570,22 @@ killstage) # <stage> <launcher pid> <seconds>
     kill_wait "$3" $(stage_pids "$1" | sort -u) $_l
     if [ -n "$(pids_in "$1")" ]; then echo "KILLED still-running"; else echo "KILLED ok"; fi
     ;;
-start) # <command> <install> <stable seconds> <wait seconds> <svc timeout>
-    # Start the service; an app must run from the install, and still run after <stable>.
+start) # <command> <install> <stable seconds> <wait seconds> <svc timeout> [pids before the stop]
+    # Start the service; an app not among <pids before the stop> must run from the install,
+    # and still run after <stable>. A start that times out loses only its shell: the app it
+    # launched may still come up, and counts.
     job_alive && { echo "START busy: a service command is still running"; exit 0; }
-    if [ -z "$(pids_in "$2")" ]; then
-        [ "$(svc_run "$1" "$5")" = finished ] || { echo "START timeout"; exit 0; }
-    fi
+    [ -n "$(pids_in "$2")" ] || svc_run "$1" "$5" shell >/dev/null
     _i=0; _p=""
     while [ "$_i" -lt "$4" ]; do
-        _p=$(pids_in "$2" | awk 'NR == 1')
+        _p=$(fresh_pid "$2" "${6:-}")
         [ -n "$_p" ] && break
         sleep 1; _i=$((_i + 1))
     done
     [ -n "$_p" ] || { echo "START none"; exit 0; }
     sleep "$3"
-    # A watchdog may have restarted it meanwhile: any app from the install counts.
-    _p=$(pids_in "$2" | awk 'NR == 1')
+    # A watchdog may have restarted it meanwhile: any new app from the install counts.
+    _p=$(fresh_pid "$2" "${6:-}")
     if [ -n "$_p" ]; then echo "START $_p"; else echo "START died"; fi
     ;;
 state) # <stage> <install>: what a failed restore left
@@ -628,15 +689,15 @@ lf_deadman_args() {
 }
 
 # Move the dead-man's deadline <seconds> out, up to three tries; a watcher that died is
-# replaced, and D_DEADMAN follows it. 1 when the device never answered KICKED, or answered that
+# replaced on the device. 1 when the device never answered KICKED, or answered that
 # the timer is no longer armed.
 lf_kick() {
     local out try
     lf_deadman_args
     for try in 1 2 3; do
-        out=$(lf_remote kick "$D_STAGE" "$1" "${D_DEADMAN:-}" "${DM_ARGS[@]}")
+        out=$(lf_remote kick "$D_STAGE" "$1" "${DM_ARGS[@]}")
         case "$out" in
-            "KICKED "[0-9]*) D_DEADMAN=${out#KICKED }; return 0 ;;
+            "KICKED "[0-9]*) return 0 ;;
             "KICK missing") return 1 ;;
         esac
         [ "$try" = 3 ] || sleep "$try"
@@ -1050,15 +1111,20 @@ lf_restore() {
     if ! lf_kick "$(lf_start_deadline)"; then
         what+=("the dead-man did not answer"); lf_restore_end; return 0
     fi
-    out=$(lf_remote start "$(lf_start_cmd)" "$D_INSTALL" "$LAB_STABLE" "$LAB_START_WAIT" "$LAB_SVC_TIMEOUT")
+    out=$(lf_remote start "$(lf_start_cmd)" "$D_INSTALL" "$LAB_STABLE" "$LAB_START_WAIT" "$LAB_SVC_TIMEOUT" \
+        "${D_STOP_TIMED_OUT:+$D_PRESTOP}")
     case "$out" in
         "START "[0-9]*) pid=${out#START } ;;
         *) what+=("service start: ${out:-no answer}") ;;
     esac
-    # The dead-man stands down only once the service's app is up.
-    if [ -n "$pid" ] && [ "$(lf_remote disarm "$D_STAGE" "${D_DEADMAN:-}")" != DISARMED ]; then
-        what+=("a service command still runs; the dead-man stays armed")
-        pid=""
+    # The dead-man stands down only once an app the start brought up runs.
+    if [ -n "$pid" ]; then
+        out=$(lf_remote disarm "$D_STAGE")
+        case "$out" in
+            DISARMED) ;;
+            "DISARM busy") what+=("a service command still runs; the dead-man stays armed"); pid="" ;;
+            *) what+=("the dead-man did not answer the disarm (${out:-no reply}); it may still be armed"); pid="" ;;
+        esac
     fi
     if [ -n "${D_DRM_HOLDER:-}" ]; then
         drm=$(lf_remote drmrelease "$D_DRM" "$D_INSTALL" "$LAB_DRM_WAIT" "$D_DRM_HOLDER")
@@ -1186,7 +1252,7 @@ lf_inventory() {
 lf_device() { # <row index>
     local out reason walk_rc pid free need bad
     lf_load "$1"
-    D_OUT="$OUT/$D_NAME"; D_VERSION=""; D_RSS=""; D_DEADMAN=""; D_LAUNCHER=""; D_DRM_HOLDER=""
+    D_OUT="$OUT/$D_NAME"; D_VERSION=""; D_RSS=""; D_PRESTOP=""; D_STOP_TIMED_OUT=""; D_LAUNCHER=""; D_DRM_HOLDER=""
     D_SNAP_BEFORE=""; D_SNAP_SECS=0; D_KEEP_CLAIM=0; D_STOPPED=0; D_CLAIMED=0; D_DB_BEFORE=0
     mkdir -p "$D_OUT"
     lf_log "$D_NAME ($D_HOST)"
@@ -1271,7 +1337,11 @@ lf_device() { # <row index>
         "$(lf_config_list HELIX_USER_CONFIG_DIRS)" "$([ "$D_STOP_VIA" = moonraker-service ] && echo 1 || echo 0)")
     if [ "$out" != "PREPARE ok" ]; then
         lf_remote rmstage "$D_STAGE" "$D_INSTALL" >/dev/null
-        lf_verdict NOT-A-PASS "stage: ${out:-no answer}"; lf_release; return
+        case "$out" in
+            "PREPARE skip: "*) lf_verdict SKIPPED "${out#PREPARE skip: }" ;;
+            *) lf_verdict NOT-A-PASS "stage: ${out:-no answer}" ;;
+        esac
+        lf_release; return
     fi
 
     if ! lf_idle; then
@@ -1298,11 +1368,22 @@ lf_device() { # <row index>
     out=$(lf_remote stoparm "$D_STAGE" "$D_INSTALL" "$LAB_DEADMAN" "$LAB_DEADMAN_TICK" \
         "$(lf_stop_cmd)" "$(lf_start_cmd)" "$LAB_SVC_TIMEOUT" "${DM_ARGS[4]}" "$LAB_DEADMAN_DEFER" \
         "$LAB_DEADMAN_DEFER_CAP")
-    D_DEADMAN=$(sed -n 's/^ARMED \([0-9][0-9]*\)$/\1/p' <<<"$out")
+    D_PRESTOP=$(sed -n 's/^PRESTOP //p' <<<"$out")
     if grep -q '^STOPPED timeout' <<<"$out"; then
-        # The stop's whole process group was killed: no late stop can land after the restore.
+        # The stop's client was killed, but the service manager may still be stopping the app.
+        # Wait for that, so the start below is not undone by it; an app that never exits leaves
+        # the printer to the dead-man.
+        out=$(lf_remote drain "$D_INSTALL" "$LAB_STOP_DRAIN")
+        if [ "$out" != "DRAINED ok" ]; then
+            RESTORE_STATE=failed
+            RESTORE_WHAT="the service stop timed out and its app did not exit within ${LAB_STOP_DRAIN}s; stage kept, dead-man left armed"
+            lf_kick "$(lf_restore_deadline)" || RESTORE_WHAT+="; the dead-man did not answer"
+            lf_restore_verdict
+            lf_release; lf_honor_signal; return
+        fi
+        D_STOP_TIMED_OUT=1
         lf_restore now
-        lf_restore_verdict && lf_verdict SKIPPED "the service stop timed out after ${LAB_SVC_TIMEOUT}s and was killed"
+        lf_restore_verdict && lf_verdict NOT-A-PASS "the service stop timed out after ${LAB_SVC_TIMEOUT}s; restored"
         lf_release; lf_honor_signal; return
     fi
     if ! grep -q '^STOPPED ok' <<<"$out"; then
@@ -1313,7 +1394,7 @@ lf_device() { # <row index>
     # The database as the stopped service left it: nothing but the staged app writes it now.
     if ! lf_db_dump "$D_OUT/before/db"; then
         lf_restore now
-        lf_restore_verdict && lf_verdict SKIPPED "Moonraker database unreadable after the stop"
+        lf_restore_verdict && lf_verdict NOT-A-PASS "Moonraker database unreadable after the stop"
         lf_release; lf_honor_signal; return
     fi
     D_DB_BEFORE=1
