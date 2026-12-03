@@ -446,7 +446,7 @@ TEST_CASE_METHOD(
     REQUIRE(slot.has_value());
     client.clear_gcode_script_history();
 
-    TempGraphOverlayTestAccess::preset_clicked(overlay, "preset_1", 215, lv_screen_active());
+    TempGraphOverlayTestAccess::click_named("preset_1", lv_screen_active());
     helix::ui::UpdateQueue::instance().drain();
 
     const auto& hist = client.gcode_script_history();
@@ -455,7 +455,7 @@ TEST_CASE_METHOD(
             return g.find(needle) != std::string::npos;
         });
     };
-    CHECK(sent("TARGET=215"));
+    CHECK(sent("HEATER=extruder TARGET=" + std::to_string(slot->nozzle)));
     CHECK(sent("HEATER=heater_bed TARGET=" + std::to_string(slot->bed)) == heat_bed);
     CHECK(sent("HEATER=heater_bed") == heat_bed);
 
@@ -511,7 +511,7 @@ TEST_CASE_METHOD(
     TempGraphOverlayTestAccess::set_mode(overlay, TempGraphOverlay::Mode::Nozzle);
     client.clear_gcode_script_history();
 
-    TempGraphOverlayTestAccess::preset_clicked(overlay, "preset_1", 215, lv_screen_active());
+    TempGraphOverlayTestAccess::click_named("preset_1", lv_screen_active());
     helix::ui::UpdateQueue::instance().drain();
 
     const auto& hist = client.gcode_script_history();
@@ -605,6 +605,53 @@ TEST_CASE_METHOD(TempGraphOverlayPickFixture,
     CHECK(TempGraphOverlayTestAccess::preset_target_c(overlay, 1) == panel->nozzle);
     CHECK(TempGraphOverlayTestAccess::preset_temp_text(overlay, 0) ==
           helix::presets::nozzle_temp_label(0));
+
+    client.clear_gcode_script_history();
+    TempGraphOverlayTestAccess::set_mode(overlay, TempGraphOverlay::Mode::Nozzle);
+    TempGraphOverlayTestAccess::click_named("preset_1", lv_screen_active());
+    helix::ui::UpdateQueue::instance().drain();
+    const auto& hist = client.gcode_script_history();
+    const auto sent = [&hist](const std::string& g) {
+        return std::find(hist.begin(), hist.end(), g) != hist.end();
+    };
+    CHECK(sent("SET_HEATER_TEMPERATURE HEATER=extruder TARGET=237"));
+    CHECK(sent("SET_HEATER_TEMPERATURE HEATER=heater_bed TARGET=71"));
+
+    materials.clear_preset_filament(0);
+    materials.reset_preset_materials();
+    sm.set_material_presets_heat_bed_and_chamber(saved);
+    lv_obj_delete(strip);
+    TempGraphOverlayTestAccess::set_deps(overlay, nullptr, nullptr);
+}
+
+TEST_CASE_METHOD(TempGraphOverlayPickFixture,
+                 "TempGraphOverlay: a slot edited while the overlay is open sends one pair",
+                 "[temp_graph_overlay][preset_refresh][branded]") {
+    auto& sm = helix::SettingsManager::instance();
+    sm.init_subjects();
+    const bool saved = sm.get_material_presets_heat_bed_and_chamber();
+    sm.set_material_presets_heat_bed_and_chamber(true);
+    auto& materials = helix::MaterialSettingsManager::instance();
+    materials.init();
+    materials.reset_preset_materials();
+    TempGraphOverlay& overlay = get_global_temp_graph_overlay();
+    overlay.ensure_subjects();
+    seed_two_tools();
+    TempGraphOverlayTestAccess::set_deps(overlay, &state, &service);
+    lv_obj_t* strip = lv_obj_create(lv_screen_active());
+    TempGraphOverlayTestAccess::configure_strip(overlay, TempGraphOverlay::Mode::Nozzle, strip);
+
+    // The edit lands after the strip was filled, as one made from another
+    // screen while the overlay stays open does.
+    helix::printer::EffectiveFilament product;
+    product.id = "test:pla-product";
+    product.brand = "Test Brand";
+    product.name = "PLA Product";
+    product.type = "PLA";
+    product.nozzle_recommended = 237;
+    product.bed_temp = 71;
+    materials.set_preset_filament(0, product);
+    REQUIRE(TempGraphOverlayTestAccess::preset_target_c(overlay, 1) != 237);
 
     client.clear_gcode_script_history();
     TempGraphOverlayTestAccess::set_mode(overlay, TempGraphOverlay::Mode::Nozzle);

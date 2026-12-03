@@ -119,7 +119,7 @@ void press(PreheatAction action, Harness& h) {
         auto& overlay = get_global_temp_graph_overlay();
         TempGraphOverlayTestAccess::set_deps(overlay, &h.state, &service);
         TempGraphOverlayTestAccess::set_mode(overlay, TempGraphOverlay::Mode::Nozzle);
-        TempGraphOverlayTestAccess::preset_clicked(overlay, "preset_3", 250, lv_screen_active());
+        TempGraphOverlayTestAccess::click_named("preset_3", lv_screen_active());
         TempGraphOverlayTestAccess::set_deps(overlay, nullptr, nullptr);
         break;
     }

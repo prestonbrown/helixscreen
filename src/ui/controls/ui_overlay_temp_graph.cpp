@@ -954,7 +954,18 @@ void TempGraphOverlay::on_temp_graph_preset_clicked(lv_event_t* e) {
     if (!mode_to_heater_type(self->mode_, type))
         return;
 
-    spdlog::debug("[TempGraphOverlay] Preset clicked: {}°C for heater {}", data.preset_value,
+    // A material preset reads its slot once, at the tap: the target and the bed
+    // and chamber a nozzle preset sends with it come from that one read, so an
+    // edit made while the overlay is open never sends a mixed pair. Off and the
+    // chamber's ladder send the value the strip shows.
+    const bool slot_preset = preset_idx > 0 && type != helix::HeaterType::Chamber;
+    const auto temps = slot_preset ? helix::presets::slot_temps(preset_idx - 1) : std::nullopt;
+    int target_c = data.preset_value;
+    if (slot_preset) {
+        target_c = temps ? (type == helix::HeaterType::Nozzle ? temps->nozzle : temps->bed) : 0;
+    }
+
+    spdlog::debug("[TempGraphOverlay] Preset clicked: {}°C for heater {}", target_c,
                   static_cast<int>(type));
 
     // A nozzle preset goes to the target tool the card displays. The service's
@@ -967,37 +978,35 @@ void TempGraphOverlay::on_temp_graph_preset_clicked(lv_event_t* e) {
         if (!aimed_elsewhere) {
             self->temp_control_panel_->set_heater(
                 type, self->temp_control_panel_->heater(type).current,
-                helix::temperature_rules::degrees_to_deci(data.preset_value));
+                helix::temperature_rules::degrees_to_deci(target_c));
         }
 
         // Send via the controller — it resolves the klipper name internally (chamber
         // never sends a stale HEATER=chamber) and shows the standard error toast.
         if (helix::TemperatureController* c = self->temp_control_panel_->controller()) {
             if (aimed_elsewhere) {
-                c->set_target(target.extruder_name(), static_cast<double>(data.preset_value),
+                c->set_target(target.extruder_name(), static_cast<double>(target_c),
                               {.toast = true});
             } else {
-                c->set_target(type, static_cast<double>(data.preset_value), {.toast = true});
+                c->set_target(type, static_cast<double>(target_c), {.toast = true});
             }
             // A nozzle material preset heats the bed, and the chamber on a printer
             // with a chamber heater, unless "Material presets heat the bed and
             // chamber" is off. Off (index 0) touches the nozzle alone.
-            if (type == helix::HeaterType::Nozzle && preset_idx > 0) {
-                if (const auto temps = helix::presets::slot_temps(preset_idx - 1)) {
-                    const int chamber =
-                        self->printer_state_
-                            ? helix::presets::chamber_request(
-                                  temps->chamber, self->printer_state_->temperature_state())
-                            : 0;
-                    const auto targets = helix::presets::heater_targets(temps->bed, chamber);
-                    if (targets.bed) {
-                        c->set_target(helix::HeaterType::Bed, static_cast<double>(*targets.bed),
-                                      {.toast = true});
-                    }
-                    if (targets.chamber) {
-                        c->set_target(helix::HeaterType::Chamber,
-                                      static_cast<double>(*targets.chamber), {.toast = true});
-                    }
+            if (type == helix::HeaterType::Nozzle && temps) {
+                const int chamber =
+                    self->printer_state_
+                        ? helix::presets::chamber_request(temps->chamber,
+                                                          self->printer_state_->temperature_state())
+                        : 0;
+                const auto targets = helix::presets::heater_targets(temps->bed, chamber);
+                if (targets.bed) {
+                    c->set_target(helix::HeaterType::Bed, static_cast<double>(*targets.bed),
+                                  {.toast = true});
+                }
+                if (targets.chamber) {
+                    c->set_target(helix::HeaterType::Chamber, static_cast<double>(*targets.chamber),
+                                  {.toast = true});
                 }
             }
         }

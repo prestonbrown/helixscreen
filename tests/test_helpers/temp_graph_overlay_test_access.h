@@ -31,14 +31,8 @@ class TempGraphOverlayTestAccess {
     static void keypad_confirm(TempGraphOverlay& o, float value) {
         TempGraphOverlay::keypad_value_cb(value, &o.keypad_ctx_);
     }
-    /// A tap on the nozzle strip's preset button @p name ("preset_1" is the
-    /// first material slot), sending @p deg as that button's target.
-    static void preset_clicked(TempGraphOverlay& o, const char* name, int deg, lv_obj_t* parent) {
-        const int idx = name[std::string(name).size() - 1] - '0';
-        o.preset_data_[static_cast<size_t>(idx)] = {&o, deg};
-        click_named(name, parent);
-    }
-    /// A tap on a button named @p name, whatever that name is.
+    /// A tap on a button named @p name: "preset_1" is the first material slot's
+    /// preset, which sends what that slot holds at the tap.
     static void click_named(const char* name, lv_obj_t* parent) {
         lv_obj_t* btn = lv_obj_create(parent);
         lv_obj_set_name(btn, name);
