@@ -180,9 +180,10 @@ jobs:
             firmware/helixscreen-esp32/build/helixscreen_esp32.map
 
       # The map is what a flash trim reads to find what the image spends its bytes on;
-      # nothing else keeps it once the runner is gone.
+      # nothing else keeps it once the runner is gone. A release build skips it: the
+      # release job downloads every artifact of its run, and the map is ~140 MB.
       - name: Upload linker map
-        if: success() || failure()
+        if: inputs.release_tag == '' && (success() || failure())
         uses: actions/upload-artifact@v7
         with:
           name: esp32-linker-map
