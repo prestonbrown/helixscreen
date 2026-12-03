@@ -88,6 +88,19 @@ std::string find_network_id(const std::string& list_networks_reply, const std::s
     return found;
 }
 
+std::vector<std::string> find_network_ids(const std::string& list_networks_reply,
+                                          const std::string& ssid) {
+    std::vector<std::string> ids;
+    if (ssid.empty())
+        return ids;
+    for_each_list_row(list_networks_reply, [&](const ListRow& row) {
+        if (row.ssid == ssid)
+            ids.push_back(row.id);
+        return false;
+    });
+    return ids;
+}
+
 std::vector<std::string> list_network_ids(const std::string& list_networks_reply) {
     std::vector<std::string> ids;
     for_each_list_row(list_networks_reply, [&](const ListRow& row) {
@@ -1343,6 +1356,7 @@ void WifiBackendWpaSupplicant::cleanup_wpa() {
         if (radio_enabled_.load()) {
             send_command("ENABLE_NETWORK all");
         }
+        persist_carried(*join);
     }
     if (join_watchdog_timer_ != kNoTimer) {
         if (event_loop_active() && loop()) {
@@ -1887,8 +1901,7 @@ WiFiError WifiBackendWpaSupplicant::connect_network(const std::string& ssid,
     // keeps its key until this one is proven: success removes it (one entry
     // per SSID, so nothing duplicate is left to roam between), failure removes
     // the new one. Nothing is saved to disk before the join resolves.
-    const std::string saved_id =
-        helix::wifi::detail::find_network_id(send_command("LIST_NETWORKS"), clean_ssid);
+    const std::string saved_id = saved_entry_id(send_command("LIST_NETWORKS"), clean_ssid);
 
     std::string network_id = send_command("ADD_NETWORK");
     if (network_id.empty() || network_id == "FAIL\n") {
@@ -1923,7 +1936,8 @@ WiFiError WifiBackendWpaSupplicant::connect_network(const std::string& ssid,
     // (an SAE-only router stays SAE). The entry is marked unproven until it
     // connects, so a start after a crash mid-join removes it.
     const std::string replaced_id_str =
-        saved_id.empty() ? std::string() : copy_entry_settings(saved_id, network_id);
+        saved_id.empty() ? std::string()
+                         : copy_entry_settings(saved_id, network_id, !clean_password.empty());
     if (send_command("SET_NETWORK " + network_id + " id_str \"" + kUnprovenIdStr + "\"") !=
         "OK\n") {
         return abandon("Failed to mark the new network entry");
@@ -2019,8 +2033,7 @@ WiFiError WifiBackendWpaSupplicant::connect_saved_network(const std::string& ssi
 
     // The saved entry is used exactly as stored: no SET_NETWORK of any kind,
     // so its key is never rewritten.
-    const std::string network_id =
-        helix::wifi::detail::find_network_id(send_command("LIST_NETWORKS"), clean_ssid);
+    const std::string network_id = saved_entry_id(send_command("LIST_NETWORKS"), clean_ssid);
     if (network_id.empty()) {
         return WiFiError(WiFiResult::NOT_SAVED, "No saved wpa_supplicant entry for the network",
                          "This network is not saved", "Enter the network password");
@@ -2231,24 +2244,74 @@ std::optional<std::string> network_value(std::string reply) {
 } // namespace
 
 std::string WifiBackendWpaSupplicant::copy_entry_settings(const std::string& from,
-                                                          const std::string& to) {
+                                                          const std::string& to, bool keyed) {
     static constexpr const char* kSettings[] = {"key_mgmt", "ieee80211w", "scan_ssid", "proto",
                                                 "pairwise", "group",      "bssid",     "freq_list"};
     for (const char* field : kSettings) {
-        if (const auto value = network_value(send_command("GET_NETWORK " + from + " " + field))) {
-            send_command("SET_NETWORK " + to + " " + field + " " + *value);
+        const auto value = network_value(send_command("GET_NETWORK " + from + " " + field));
+        if (!value) {
+            continue;
         }
+        // A typed key keeps only a key type it can be: a stale key_mgmt=NONE
+        // on a secured network would never match the router.
+        if (std::string_view(field) == "key_mgmt" &&
+            (!keyed || (value->find("PSK") == std::string::npos &&
+                        value->find("SAE") == std::string::npos))) {
+            continue;
+        }
+        send_command("SET_NETWORK " + to + " " + field + " " + *value);
     }
     const auto id_str = network_value(send_command("GET_NETWORK " + from + " id_str"));
-    return id_str ? *id_str : std::string();
+    if (!id_str || is_unproven_id_str(*id_str)) {
+        return std::string();
+    }
+    return *id_str;
+}
+
+bool WifiBackendWpaSupplicant::is_unproven_id_str(const std::string& id_str) {
+    return id_str == std::string("\"") + kUnprovenIdStr + "\"" || id_str == kUnprovenIdStr;
+}
+
+std::string WifiBackendWpaSupplicant::saved_entry_id(const std::string& list_networks_reply,
+                                                     const std::string& ssid) {
+    std::string pending_added;
+    {
+        std::lock_guard<std::mutex> lock(join_mutex_);
+        if (pending_join_ && pending_join_->added) {
+            pending_added = pending_join_->id;
+        }
+    }
+    // A join's own unproven entry is not a saved network: replacing it, or
+    // joining it as saved, would keep its marker on a network the user joined.
+    for (const auto& id : helix::wifi::detail::find_network_ids(list_networks_reply, ssid)) {
+        if (id == pending_added) {
+            continue;
+        }
+        const auto id_str = network_value(send_command("GET_NETWORK " + id + " id_str"));
+        if (id_str && is_unproven_id_str(*id_str)) {
+            continue;
+        }
+        return id;
+    }
+    return std::string();
+}
+
+void WifiBackendWpaSupplicant::persist_carried(const PendingJoin& join) {
+    if (join.carried.empty()) {
+        return;
+    }
+    const std::string save_result = send_command("SAVE_CONFIG");
+    const auto conf = read_wpa_conf_after_save();
+    for (const auto& cred : join.carried) {
+        persist_credentials(cred, save_result, conf);
+    }
 }
 
 bool WifiBackendWpaSupplicant::remove_unproven_entries(const std::string& list_networks_reply) {
-    const std::string marked = std::string("\"") + kUnprovenIdStr + "\"";
     bool removed = false;
     for (const auto& id : helix::wifi::detail::list_network_ids(list_networks_reply)) {
         const auto id_str = network_value(send_command("GET_NETWORK " + id + " id_str"));
-        if (id_str && (*id_str == marked || *id_str == kUnprovenIdStr)) {
+        if (id_str && is_unproven_id_str(*id_str)) {
             spdlog::info("[WifiBackend] Removing network id {} left by a join that never finished",
                          id);
             send_command("REMOVE_NETWORK " + id);
@@ -2321,9 +2384,17 @@ WiFiError WifiBackendWpaSupplicant::set_radio_enabled(bool on) {
         // reach a blocked interface.
         send_command("DISCONNECT");
         // Radio off disables every network on purpose (radio on re-enables
-        // them); only a join's unproven entry is dropped.
-        if (const auto join = take_pending_join(); join && join->added) {
-            send_command("REMOVE_NETWORK " + join->id);
+        // them); only a join's unproven entry is dropped. Proven credentials
+        // it carried are saved first, with the others enabled, so the config
+        // never records the join's SELECT state.
+        if (const auto join = take_pending_join()) {
+            if (join->added) {
+                send_command("REMOVE_NETWORK " + join->id);
+            }
+            if (!join->carried.empty()) {
+                send_command("ENABLE_NETWORK all");
+                persist_carried(*join);
+            }
         }
         const std::string disabled = send_command("DISABLE_NETWORK all");
         if (disabled.compare(0, 2, "OK") != 0)

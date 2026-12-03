@@ -1086,4 +1086,116 @@ TEST_CASE("wpa start removes an entry a join never finished", "[network][wpa][wi
     backend.stop();
 }
 
+TEST_CASE("wpa a retried first-time join keeps the network it proves",
+          "[network][wpa][wifi_saved]") {
+    SavedNetworkFixture fx;
+    // No saved entry for "Cafe": the first typed join adds id 2.
+    fx.fake->set_reply("ADD_NETWORK", "2\n");
+    WifiBackendWpaSupplicant backend(kWatchdogMs, /*join_watchdog_ms=*/60000);
+    REQUIRE(backend.start().success());
+    REQUIRE(backend.connect_network("Cafe", "typo-key", false).success());
+
+    // The retry sees the first join's entry in the list; that it is the join
+    // in flight is enough to pass it over, marker or not.
+    fx.fake->set_reply("LIST_NETWORKS", std::string(kTwoSavedNetworks) + "2\tCafe\tany\t\n");
+    fx.fake->set_reply("ADD_NETWORK", "3\n");
+    const size_t before = fx.fake->commands().size();
+    REQUIRE(backend.connect_network("Cafe", "right-key", false).success());
+    {
+        const auto cmds = commands_since(*fx.fake, before);
+        // Not treated as a saved entry: nothing copied from it.
+        for (const auto& c : cmds)
+            CHECK(c.rfind("GET_NETWORK 2 key_mgmt", 0) != 0);
+    }
+
+    const size_t joined = fx.fake->commands().size();
+    fx.fake->push_event("<3>CTRL-EVENT-CONNECTED - Connection to aa:bb:cc:dd:ee:03 completed "
+                        "[id=3 id_str=helix-pending]");
+    REQUIRE(helix_test::wait_until(
+        [&] { return has_command(commands_since(*fx.fake, joined), "SAVE_CONFIG"); }, 5000));
+    const auto cmds = commands_since(*fx.fake, joined);
+    // The proven entry loses the marker, so the next start keeps it.
+    CHECK(has_command(cmds, "SET_NETWORK 3 id_str \"\""));
+    CHECK_FALSE(has_command(cmds, "SET_NETWORK 3 id_str \"helix-pending\""));
+    CHECK_FALSE(has_command(cmds, "REMOVE_NETWORK 3"));
+    backend.stop();
+}
+
+TEST_CASE("wpa an entry still marked unproven is never a saved network",
+          "[network][wpa][wifi_saved]") {
+    SavedNetworkFixture fx;
+    fx.fake->set_reply("LIST_NETWORKS", std::string(kTwoSavedNetworks) + "2\tCafe\tany\t\n");
+    fx.fake->set_reply("GET_NETWORK 2 id_str", "\"helix-pending\"");
+    WifiBackendWpaSupplicant backend(kWatchdogMs, /*join_watchdog_ms=*/60000);
+    REQUIRE(backend.start().success());
+    CHECK(backend.connect_saved_network("Cafe").result == WiFiResult::NOT_SAVED);
+    backend.stop();
+}
+
+TEST_CASE("wpa a typed key never inherits an open network's key type",
+          "[network][wpa][wifi_saved]") {
+    SavedNetworkFixture fx;
+    fx.fake->set_reply("ADD_NETWORK", "2\n");
+    fx.fake->set_reply("GET_NETWORK 0 key_mgmt", "NONE");
+    WifiBackendWpaSupplicant backend(kWatchdogMs, /*join_watchdog_ms=*/60000);
+    REQUIRE(backend.start().success());
+    const size_t before = fx.fake->commands().size();
+    REQUIRE(backend.connect_network("Home", "new-key", false).success());
+    const auto cmds = commands_since(*fx.fake, before);
+    CHECK(has_command(cmds, "SET_NETWORK 2 psk \"new-key\""));
+    CHECK_FALSE(has_command(cmds, "SET_NETWORK 2 key_mgmt NONE"));
+    backend.stop();
+}
+
+TEST_CASE("wpa proven credentials survive a join that ends without a save",
+          "[network][wpa][wifi_saved]") {
+    SavedNetworkFixture fx;
+    fx.fake->set_reply("ADD_NETWORK", "2\n");
+    WifiBackendWpaSupplicant backend(kWatchdogMs, /*join_watchdog_ms=*/60000);
+    ScanEventCounter scans;
+    scans.register_with(backend);
+    REQUIRE(backend.start().success());
+    REQUIRE(backend.connect_network("Hotspot", "hotspot-key", false).success());
+
+    // The Hotspot join is proven while a newer one is in flight, so its
+    // credentials are carried to that one.
+    std::atomic<bool> second_join{false};
+    backend.set_before_enable_others_for_test([&] {
+        if (!second_join.exchange(true)) {
+            backend.connect_saved_network("Home");
+        }
+    });
+    fx.fake->push_event("<3>CTRL-EVENT-CONNECTED - Connection to aa:bb:cc:dd:ee:02 completed "
+                        "[id=2 id_str=helix-pending]");
+    fx.fake->push_event("<3>CTRL-EVENT-SCAN-RESULTS \n");
+    REQUIRE(scans.wait_for(1));
+    backend.set_before_enable_others_for_test(nullptr);
+    REQUIRE(second_join);
+
+    auto hotspot_stored = [] {
+        for (const auto& net : helix::wifi::store::load())
+            if (net.ssid == "Hotspot" && net.psk == "hotspot-key")
+                return true;
+        return false;
+    };
+    REQUIRE_FALSE(hotspot_stored());
+    const size_t before = fx.fake->commands().size();
+
+    SECTION("turning the radio off") {
+        REQUIRE(backend.set_radio_enabled(false).success());
+        const auto cmds = commands_since(*fx.fake, before);
+        CHECK(command_position(cmds, "ENABLE_NETWORK all") < command_position(cmds, "SAVE_CONFIG"));
+        CHECK(command_position(cmds, "SAVE_CONFIG") <
+              command_position(cmds, "DISABLE_NETWORK all"));
+        CHECK(hotspot_stored());
+        backend.stop();
+    }
+
+    SECTION("stopping") {
+        backend.stop();
+        CHECK(has_command(commands_since(*fx.fake, before), "SAVE_CONFIG"));
+        CHECK(hotspot_stored());
+    }
+}
+
 #endif // !__APPLE__
