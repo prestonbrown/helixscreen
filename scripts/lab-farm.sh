@@ -1028,9 +1028,10 @@ LF_DB_KEY_ACTION='
 # after the staged app died. A dead-man kick precedes each item and each write. Then each item
 # written to is read once and every key put back must match <before>.
 # 0 done, 1 Moonraker refused a read or write, 2 a key differs after, 3 a kick failed,
-# 4 a changed key has a dot in its name and could not be put back.
+# 4 a changed key has a dot in its name and could not be put back, 5 a webcam the run removed
+# is back only under a new uid ("REUID webcams <old> <new>" lines in <log>).
 lf_db_restore() { # <before dir> <left dir> <log>
-    local item ns key b l c act k written="" dots=0
+    local item ns key b l c act k written="" dots=0 reuid=0
     for item in $LAB_DB_ITEMS; do
         ns=${item%%:*}; key=""; [ "$ns" = "$item" ] || key=${item#*:}
         b="$1/$ns.json"; l="$2/$ns.json"; c="$2/$ns.current.json"
@@ -1085,8 +1086,17 @@ lf_db_restore() { # <before dir> <left dir> <log>
         ns=${item%%:*}; key=""; [ "$ns" = "$item" ] || key=${item#*:}
         lf_db_item "$item" "$2/$ns.final.json" || return 1
         if [ "$item" = webcams ]; then
-            # A webcam posted again carries a new uid: compare the webcams themselves.
+            # A webcam posted again carries a new uid: compare the webcams themselves, then name
+            # each uid that moved. Settings elsewhere (HelixScreen's remote-screen webcam,
+            # Mainsail's per-webcam settings) refer to a webcam by its uid.
             [ "$(jq -cS '[.[]] | sort' "$1/$ns.json")" = "$(jq -cS '[.[]] | sort' "$2/$ns.final.json")" ] || return 2
+            jq -rn --slurpfile b "$1/$ns.json" --slurpfile f "$2/$ns.final.json" '
+                ($b[0]) as $b | ($f[0]) as $f
+                | $b | keys[] as $k | select($f | has($k) | not)
+                | "REUID\twebcams\t\($k)\t\([$f | to_entries[] | select(.value == $b[$k]) | .key
+                                               | select(. as $u | $b | has($u) | not)] | join(","))"' |
+                tr '\t' ' ' >>"$3"
+            grep -q '^REUID webcams ' "$3" && reuid=1
             continue
         fi
         if [ -n "$key" ]; then
@@ -1104,6 +1114,7 @@ lf_db_restore() { # <before dir> <left dir> <log>
         done < <(grep -E "^(POST|DELETE) $ns " "$3" | sed "s/^\([A-Z]*\) $ns /\1\t/")
     done < <(printf '%s' "$written" | awk 'NF && !seen[$0]++')
     [ "$dots" = 0 ] || return 4
+    [ "$reuid" = 0 ] || return 5
 }
 
 lf_snapshot() { # <label> <out dir>
@@ -1373,6 +1384,9 @@ lf_restore() {
                 2) what+=("Moonraker database differs after the restore") ;;
                 3) what+=("the dead-man did not answer"); lf_restore_end; return 0 ;;
                 4) what+=("Moonraker keys with a dot in their name changed and cannot be put back (after/db-restore.log)") ;;
+                5) what+=("webcams the run removed are back only under a new uid, which settings naming the old one no longer reach: $(
+                       sed -n 's/^REUID webcams \([^ ]*\) \(.*\)$/\1 is now \2/p' "$D_OUT/after/db-restore.log" |
+                           paste -sd ';' | sed 's/;/; /g')") ;;
                 *) what+=("Moonraker database restore failed") ;;
             esac
         else
@@ -1586,7 +1600,8 @@ lf_device() { # <row index>
     # Settings older than version 35 keep LED auto-state at the top level, where the stage edit
     # does not reach it.
     local cv
-    cv=$(jq -r 'if type == "object" then (.config_version // 0) else empty end' "$D_OUT/before/settings.json" 2>/dev/null)
+    cv=$(jq -r 'if type == "object" then (.config_version // 0 | if type == "number" then floor else 0 end)
+                else empty end' "$D_OUT/before/settings.json" 2>/dev/null)
     if [ -n "$cv" ] && [ "$cv" -lt 35 ] 2>/dev/null; then
         lf_verdict SKIPPED "settings config_version $cv is older than 35"; lf_release; return
     fi

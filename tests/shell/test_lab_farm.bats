@@ -1297,6 +1297,14 @@ remote_script() {
     [ "$status" -eq 3 ]
     contains "settings config_version 34 is older than 35" "$output"
     [ ! -s "$SVC_LOG" ]
+
+    rm -rf "$OUT"
+    jq '.config_version = 34.0' "$DEV/pd/config/helixscreen/settings.json" >"$BATS_TEST_TMPDIR/s.json"
+    cp "$BATS_TEST_TMPDIR/s.json" "$DEV/pd/config/helixscreen/settings.json"
+    farm
+    [ "$status" -eq 3 ]
+    contains "settings config_version 34 is older than 35" "$output"
+    [ ! -s "$SVC_LOG" ]
 }
 
 @test "the safe-mode flag is looked for inside the chroot" {
@@ -1318,11 +1326,25 @@ remote_script() {
     grep -q "/usr/data/helixscreen-state/device_id" "$OUT/rig/after/states.diff"
 }
 
-@test "a webcam the run changed is put back in place, and one it removed is posted again" {
+@test "a webcam the run changed is put back in place" {
+    jq '.webcams = {cam1: {name: "Printer", stream_url: "/a"}, cam2: {name: "Bed", stream_url: "/b"}}' "$DB" >"$DB.n"
+    mv "$DB.n" "$DB"
+    FAKE_WALK_HOOK='jq ".webcams.cam1.stream_url = \"/changed\"" "$DB" >"$DB.n" && mv "$DB.n" "$DB"' farm
+    [ "$status" -eq 0 ]
+    grep -qx "POST webcams cam1" "$OUT/rig/after/db-restore.log"
+    [ "$(jq -r .webcams.cam1.stream_url "$DB")" = /a ]
+    grep -q "/server/webcams/list" "$CURL_LOG"
+    refute_grep "namespace=webcams" "$CURL_LOG"
+}
+
+@test "a webcam the run removed is posted again, and its new uid fails the restore naming both uids" {
     jq '.webcams = {cam1: {name: "Printer", stream_url: "/a"}, cam2: {name: "Bed", stream_url: "/b"}}' "$DB" >"$DB.n"
     mv "$DB.n" "$DB"
     FAKE_WALK_HOOK='jq ".webcams.cam1.stream_url = \"/changed\" | del(.webcams.cam2)" "$DB" >"$DB.n" && mv "$DB.n" "$DB"' farm
-    [ "$status" -eq 0 ]
+    [ "$status" -eq 5 ]
+    contains "RESTORE-FAILED" "$output"
+    contains "cam2 is now re-Bed" "$output"
+    refute_grep "^PASS" "$OUT/rig/verdict.tsv"
     grep -qx "POST webcams cam1" "$OUT/rig/after/db-restore.log"
     grep -qx "READD webcams cam2" "$OUT/rig/after/db-restore.log"
     grep -q "/server/webcams/list" "$CURL_LOG"
