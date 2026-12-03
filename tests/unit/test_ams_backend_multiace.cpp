@@ -1906,6 +1906,64 @@ TEST_CASE_METHOD(MultiAceFixture,
     CHECK(b.can_unload_from_toolhead(kAceHead));
 }
 
+namespace {
+// A frame with only @p head's extruder sensor in it.
+json extruder_sensor(int head, bool at_extruder) {
+    const char* key = head <= 1 ? "filament_feed left" : "filament_feed right";
+    return json{
+        {key, {{"extruder" + std::to_string(head), {{"filament_at_extruder", at_extruder}}}}}};
+}
+} // namespace
+
+TEST_CASE_METHOD(MultiAceFixture,
+                 "a head whose extruder sensor reads empty is empty whatever its route says",
+                 "[multiace][capture][head_mode]") {
+    // An unload that gives up leaves head_source standing so its retry pulls the
+    // right bay; the strand pulled out by hand, only the extruder's sensor knows.
+    CapturingMultiAce b;
+    int head = kAceHead;
+    SECTION("after a restart, with no load this screen saw") {
+        b.frame(status_file("capture_run5_head_idle_loaded.json"));
+    }
+    SECTION("after a load this screen saw finish") {
+        b.frame(status_file("capture_run5_head_idle_empty.json"));
+        replay(b, "capture_run5_head_load_ace.json");
+    }
+    SECTION("a side-feeder head") {
+        b.frame(status_file("capture_run5_head_idle_reloaded.json"));
+        head = kFeederHead;
+    }
+    REQUIRE(b.slot_has_filament_at_toolhead(head));
+    b.frame(extruder_sensor(head, false));
+    CHECK_FALSE(b.slot_has_filament_at_toolhead(head));
+    if (head == kAceHead) {
+        const int bay = multiace::bay_global(1, 1);
+        REQUIRE(b.upstream_slot(kAceHead) == std::optional<int>{bay});
+        CHECK(b.get_slot_info(bay).status == SlotStatus::AVAILABLE);
+    }
+}
+
+TEST_CASE_METHOD(MultiAceFixture, "a cleared extruder sensor leaves some heads their own answer",
+                 "[multiace][capture][head_mode]") {
+    CapturingMultiAce b;
+    std::string why;
+    SECTION("an engine without head_loading keeps the U1's latch") {
+        why = "older engine";
+        b.frame(status_file("capture_run4_head_idle_loaded.json"));
+        replay(b, "capture_run4_head_load_ace.json");
+    }
+    SECTION("the head a print is using: a runout clears the sensor with filament in the nozzle") {
+        why = "printing head";
+        b.frame(status_file("capture_run5_head_idle_loaded.json"));
+        b.frame(json{{"toolhead", {{"extruder", "extruder" + std::to_string(kAceHead)}}},
+                     {"print_stats", {{"state", "printing"}}}});
+    }
+    CAPTURE(why);
+    REQUIRE(b.slot_has_filament_at_toolhead(kAceHead));
+    b.frame(extruder_sensor(kAceHead, false));
+    CHECK(b.slot_has_filament_at_toolhead(kAceHead));
+}
+
 TEST_CASE_METHOD(MultiAceFixture, "a head is not loaded while the engine reports its load running",
                  "[multiace][capture][head_mode]") {
     SECTION("an ACE load: head_source names the bay from the first frame") {

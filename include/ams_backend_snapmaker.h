@@ -267,6 +267,8 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend {
         std::string pending_outcome;
         std::string error{"ok"}; ///< channel_error
         bool filament_detected{false};
+        /// The sensor at the head's extruder, nullopt until a frame reports it.
+        std::optional<bool> at_extruder;
         bool module_exist{false};
         bool disable_auto{false};
         /// A frame has carried module_exist, so module_exist is the firmware's word.
@@ -744,6 +746,10 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend {
     /// @p head's feed channel_state as last reported ("" before any).
     /// Caller holds mutex_.
     [[nodiscard]] const std::string& channel_state_locked(int head) const;
+    /// @p head's extruder sensor as last reported (nullopt before any).
+    [[nodiscard]] std::optional<bool> at_extruder_locked(int head) const;
+    /// print_stats.state names a print in progress (printing or paused).
+    [[nodiscard]] bool print_in_progress_locked() const;
 
     void on_started() override;
     void on_lane_records_read_locked() override;
@@ -1381,9 +1387,6 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend {
     /// line offers Resume as the retry only when @p retry_on_resume.
     [[nodiscard]] AmsError unconfirmed_load_error(int head, std::string technical,
                                                   bool retry_on_resume = true) const;
-
-    /// print_stats.state names a print in progress (printing or paused).
-    [[nodiscard]] bool print_in_progress_locked() const;
 
     /// A nozzle change is out on this head. Its rows are disabled until the answer,
     /// since another pick would be built from a report the change is about to

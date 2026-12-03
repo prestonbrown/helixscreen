@@ -86,6 +86,7 @@ U1 base's `head_loaded_override_locked` hook):
 | Engine reports | Head is loaded |
 |---|---|
 | `head_loading[h]` true (multiACE 1.99+, feeder heads included) | no: a load is running; a side-feeder load reaches `load_finish` a frame before it clears |
+| `head_loading[h]` false, the head's `filament_at_extruder` false, and the head is not the one a print in progress is using | no: `head_source` outlives an unload that could not verify itself (its retry needs the bay), so the sensor at the extruder decides. An ACE head therefore reads empty once the sensor drops during its unload (`unload_doing`), not at `preload_finish`. On a runout the printing head's sensor clears with filament still in the nozzle, so that head skips this row |
 | `head_loading[h]` false, ACE-fed head routed by `head_source` | yes, unless since the route was written this screen saw a load run on it that never reached `load_finish`, or the head's channel end an unload (a stock unload from another client leaves the route standing) |
 | anything else: feeder heads, unrouted heads, a head `head_loading` leaves out, an engine without `head_loading` | the channel_state latch the U1 sets at `load_finish` |
 
