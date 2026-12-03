@@ -409,6 +409,30 @@ TEST_CASE_METHOD(RemoteScreenFixture, "service: only the viewer page's poll make
     CHECK_FALSE(svc.viewer_active());
 }
 
+TEST_CASE_METHOD(RemoteScreenFixture,
+                 "service: the housekeeping tick tells the UI someone is watching",
+                 "[remote_screen][settings][remote_viewer]") {
+    auto& svc = RemoteScreenService::instance();
+    auto& m = RemoteScreenSettingsManager::instance();
+    m.set_enabled(true);
+    svc.init(nullptr);
+    REQUIRE(svc.running());
+    const auto now = std::chrono::steady_clock::now();
+
+    svc.housekeeping_tick(now);
+    CHECK_FALSE(m.viewer_watching());
+
+    svc.store()->note_page_view();
+    REQUIRE(svc.viewer_active());
+    CHECK_FALSE(m.viewer_watching()); // published by the tick, not by the poll
+    svc.housekeeping_tick(now);
+    CHECK(m.viewer_watching());
+
+    // Stopping the server ends the watch at once, with no tick to wait for.
+    m.set_enabled(false);
+    CHECK_FALSE(m.viewer_watching());
+}
+
 TEST_CASE_METHOD(RemoteScreenFixture, "service: firmware-provided screen never starts",
                  "[remote_screen][settings]") {
     ::setenv("HELIX_REMOTE_SCREEN", "firmware", 1);

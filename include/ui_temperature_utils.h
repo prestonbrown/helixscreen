@@ -11,6 +11,7 @@
 
 #include <cmath>
 #include <cstddef>
+#include <cstdlib>
 #include <optional>
 #include <string>
 #include <vector>
@@ -113,6 +114,56 @@ inline int displayed_deci(int deci) {
     }
     return static_cast<int>(std::nearbyint(deci / 10.0)) * 10;
 }
+
+/**
+ * How far a reading may wander from the value on screen, while a remote viewer
+ * watches, before the readout follows it: 0.3°C, in decidegrees. A thermistor holding
+ * steady reports within about ±0.1-0.2°C from one 250 ms update to the next, which
+ * below 100°C flips the shown tenths several times a second; a heater ramping or
+ * cooling moves past 0.3°C within a report or two, so a real change still shows.
+ */
+inline constexpr int kWatchedReadingHoldDeci = 3;
+
+/// The readout rule while watched: keep @p shown_deci unless @p reading_deci is more
+/// than kWatchedReadingHoldDeci away from it.
+inline int held_reading_deci(int shown_deci, int reading_deci) {
+    return std::abs(reading_deci - shown_deci) > kWatchedReadingHoldDeci ? reading_deci
+                                                                         : shown_deci;
+}
+
+/**
+ * The value a temperature readout shows for @p subject (an int subject in
+ * decidegrees; 0 for a null subject).
+ *
+ * With nobody watching the screen remotely, the reading itself. While a viewer
+ * watches (RemoteScreenSettingsManager::viewer_watching), held_reading_deci() against
+ * what this subject's readouts last showed, so jitter does not repaint the screen the
+ * viewer is sent. Held per subject, so every readout of one heater agrees, and asking
+ * twice for one reading returns the same value. The shown value lives on the subject
+ * (a marker observer LVGL frees with it, added only once a viewer watches), so a subject
+ * made later at the same address starts fresh and an unwatched screen adds nothing.
+ * A readout that calls this from an observer also registers rerender_when_viewer_leaves()
+ * or on_viewer_leaves(), so it shows the reading again when the last viewer leaves.
+ * Graphs and anything that acts on a temperature read the subject, never this. Main
+ * thread only.
+ */
+int displayed_reading_deci(lv_subject_t* subject);
+
+/**
+ * When the last viewer leaves, run again every observer bound to @p obj whose callback
+ * is @p readout_cb, on its own subject: displayed_reading_deci() then passes the
+ * reading through, so a held readout shows it at once, with no notify sent to the
+ * reading's subject or to anything else observing it. Bound to @p obj, so LVGL removes
+ * it with the widget. Every readout that calls displayed_reading_deci() from an
+ * observer registers this (or on_viewer_leaves()); one that does not keeps a held
+ * value until its subject next notifies. Main thread only.
+ */
+void rerender_when_viewer_leaves(lv_obj_t* obj, lv_observer_cb_t readout_cb);
+
+/// For a readout that pulls its readings: call @p refresh(@p self) when the last viewer
+/// leaves. Bound to @p obj; a recycled widget removes it with stop_viewer_leaves().
+void on_viewer_leaves(lv_obj_t* obj, void (*refresh)(void* self), void* self);
+void stop_viewer_leaves(lv_obj_t* obj);
 
 // ============================================================================
 // Validation Functions

@@ -3,6 +3,8 @@
 
 #include "remote_screen_settings_manager.h"
 
+#include "ui_subject_registry.h"
+
 #include "config.h"
 #include "printer_cache_registry.h"
 #include "spdlog/spdlog.h"
@@ -45,6 +47,8 @@ void RemoteScreenSettingsManager::init_subjects() {
     UI_MANAGED_SUBJECT_INT(available_subject_, 0, "remote_screen_available", subjects_);
     UI_MANAGED_SUBJECT_INT(lan_mode_subject_, 0, "remote_screen_lan_mode", subjects_);
     UI_MANAGED_SUBJECT_INT(control_active_subject_, 0, "remote_screen_control_active", subjects_);
+    // C++ observers only, so it carries no XML name.
+    lv_subject_init_int(&viewer_watching_subject_, 0);
     UI_MANAGED_SUBJECT_STRING(pair_code_subject_, pair_code_buf_, get_pair_code().c_str(),
                               "remote_screen_pair_code", subjects_);
     drop_control_without_view();
@@ -86,6 +90,7 @@ void RemoteScreenSettingsManager::deinit_subjects() {
         return;
     }
     subjects_.deinit_all();
+    lv_subject_deinit(&viewer_watching_subject_);
     subjects_initialized_ = false;
 }
 
@@ -193,6 +198,17 @@ void RemoteScreenSettingsManager::set_control_active(bool active) {
     if (subjects_initialized_ && lv_subject_get_int(&control_active_subject_) != (active ? 1 : 0)) {
         lv_subject_set_int(&control_active_subject_, active ? 1 : 0);
     }
+}
+
+void RemoteScreenSettingsManager::set_viewer_watching(bool watching) {
+    if (viewer_watching_subject_.type == LV_SUBJECT_TYPE_INT) {
+        helix::ui::set_int_if_changed(&viewer_watching_subject_, watching ? 1 : 0);
+    }
+}
+
+bool RemoteScreenSettingsManager::viewer_watching() const {
+    return viewer_watching_subject_.type == LV_SUBJECT_TYPE_INT &&
+           lv_subject_get_int(const_cast<lv_subject_t*>(&viewer_watching_subject_)) != 0;
 }
 
 void RemoteScreenSettingsManager::forget_paired_browsers() {

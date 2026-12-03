@@ -4,6 +4,7 @@
 
 #include "ui_screensaver.h"
 
+#include "invalidation_count.h"
 #include "refresh_period_hold_test_access.h"
 #include "screensaver_base.h"
 #include "screensaver_pipes.h"
@@ -59,33 +60,6 @@ class ScopedRefreshPeriod {
 inline bool screensaver_same_bits(float a, float b) {
     return std::memcmp(&a, &b, sizeof(float)) == 0;
 }
-
-namespace helix::test {
-
-/// Records every area invalidated on `disp`, for as long as it lives.
-class InvalidatedAreas {
-  public:
-    explicit InvalidatedAreas(lv_display_t* disp) : disp_(disp) {
-        lv_display_add_event_cb(disp_, on_invalidate, LV_EVENT_INVALIDATE_AREA, this);
-    }
-    ~InvalidatedAreas() {
-        lv_display_remove_event_cb_with_user_data(disp_, on_invalidate, this);
-    }
-    InvalidatedAreas(const InvalidatedAreas&) = delete;
-    InvalidatedAreas& operator=(const InvalidatedAreas&) = delete;
-
-    std::vector<lv_area_t> areas;
-
-  private:
-    static void on_invalidate(lv_event_t* e) {
-        auto* self = static_cast<InvalidatedAreas*>(lv_event_get_user_data(e));
-        self->areas.push_back(*static_cast<const lv_area_t*>(lv_event_get_param(e)));
-    }
-
-    lv_display_t* disp_;
-};
-
-} // namespace helix::test
 
 namespace helix::ui {
 

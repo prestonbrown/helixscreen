@@ -466,3 +466,99 @@ TEST_CASE("secret: the placeholder fills the screen size with a centered line of
     REQUIRE(rgb.size() == 300u);
     CHECK(std::all_of(rgb.begin(), rgb.end(), [&](uint8_t v) { return v == rgb[0]; }));
 }
+
+TEST_CASE("store: a refresh that repaints the same pixels keeps the generation",
+          "[remote_screen][server_sink]") {
+    FakeClock clock;
+    ScreenFrameStore store(clock.fn());
+    store.note_request();
+    SolidFrame a(16, 16, 0x40);
+    store.on_frame(a.f);
+    const uint64_t gen = store.generation();
+    auto first = store.snapshot(false, kCap);
+    REQUIRE(first.has_value());
+
+    store.on_frame(a.f);
+    CHECK(store.generation() == gen);
+    clock.now += 10s;
+    auto again = store.snapshot(false, kCap);
+    REQUIRE(again.has_value());
+    CHECK(again->jpeg.get() == first->jpeg.get()); // no second encode
+
+    SolidFrame b(16, 16, 0x41);
+    store.on_frame(b.f);
+    CHECK(store.generation() == gen + 1);
+}
+
+TEST_CASE("store: an identical full repaint still completes and answers the wait",
+          "[remote_screen][server_sink]") {
+    ScreenFrameStore store;
+    store.note_request();
+    SolidFrame a(16, 16, 0x40);
+    store.on_frame(a.f);
+    const uint64_t gen = store.generation();
+    const uint64_t full = store.full_generation();
+
+    store.note_full_invalidate();
+    store.on_frame(a.f);
+    CHECK(store.full_generation() == full + 1);
+    CHECK(store.wait_for_full_refresh_after(full, 1ms));
+    CHECK(store.generation() == gen + 1);
+}
+
+TEST_CASE("secret: the switch to and from the placeholder is a new generation with no pixel moved",
+          "[remote_screen][server_sink][secret]") {
+    FakeClock clock;
+    ScreenFrameStore store(clock.fn());
+    store.note_request();
+    SolidFrame clear(16, 16, 0x40);
+    store.on_frame(clear.f);
+    const uint64_t gen = store.generation();
+
+    // The same pixels, drawn while the code is shown: the stream must send the placeholder.
+    SolidFrame code(16, 16, 0x40);
+    code.f.secret = ScreenSecret::Shown;
+    store.on_frame(code.f);
+    CHECK(store.generation() == gen + 1);
+    CHECK(served(store) == placeholder_jpeg(16, 16));
+
+    // Back to clean through a full repaint of the same pixels: a new generation again.
+    store.on_frame(clear.f);
+    store.note_full_invalidate();
+    clock.now += 10s;
+    const uint64_t before_clean = store.generation();
+    store.on_frame(clear.f);
+    REQUIRE(store.screen_clean());
+    CHECK(store.generation() > before_clean);
+    CHECK(served(store) == solid_jpeg(16, 16, 0x40));
+}
+
+TEST_CASE("store: a snapshot's etag names its bytes", "[remote_screen][server_sink]") {
+    FakeClock clock;
+    ScreenFrameStore store(clock.fn());
+    store.note_request();
+    SolidFrame a(16, 16, 0x40);
+    store.on_frame(a.f);
+    auto first = store.snapshot(false, kCap);
+    REQUIRE(first.has_value());
+    CHECK(first->etag == snapshot_etag(*first->jpeg));
+    CHECK(first->etag.size() == 18); // a quoted 16-digit hex digest
+    CHECK(first->etag.front() == '"');
+    CHECK(first->etag.back() == '"');
+
+    SolidFrame b(16, 16, 0x90);
+    store.on_frame(b.f);
+    clock.now += 10s;
+    auto second = store.snapshot(false, kCap);
+    REQUIRE(second.has_value());
+    CHECK(second->etag == snapshot_etag(*second->jpeg));
+    CHECK(second->etag != first->etag);
+
+    SolidFrame code(16, 16, 0x90);
+    code.f.secret = ScreenSecret::Shown;
+    store.on_frame(code.f);
+    auto hidden = store.snapshot(false, kCap);
+    REQUIRE(hidden.has_value());
+    CHECK(hidden->etag == snapshot_etag(placeholder_jpeg(16, 16)));
+    CHECK(hidden->etag != second->etag);
+}

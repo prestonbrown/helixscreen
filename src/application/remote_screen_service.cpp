@@ -224,10 +224,12 @@ void RemoteScreenService::housekeeping_tick(std::chrono::steady_clock::time_poin
     }
     RemoteScreenSettingsManager::instance().set_control_active(
         serving_.load() && remote_control_active(touch_session_.last_event(), now));
+    RemoteScreenSettingsManager::instance().set_viewer_watching(viewer_active());
 }
 
 void RemoteScreenService::stop_server() {
     serving_.store(false);
+    RemoteScreenSettingsManager::instance().set_viewer_watching(false);
     if (server_) {
         server_->stop();
         server_.reset();

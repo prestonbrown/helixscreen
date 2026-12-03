@@ -338,21 +338,21 @@ ChipContent PrintStatusTiles::heater(PrintStatusChip chip, bool show_power) {
     std::string badge;
     switch (chip) {
     case PrintStatusChip::Nozzle: {
-        current = subject_int_or_zero(temps.get_active_extruder_temp_subject());
+        current = temperature::displayed_reading_deci(temps.get_active_extruder_temp_subject());
         target = subject_int_or_zero(temps.get_active_extruder_target_subject());
         badge = tool_badge();
         break;
     }
     case PrintStatusChip::Bed:
         type = HeaterType::Bed;
-        current = subject_int_or_zero(temps.get_bed_temp_subject());
+        current = temperature::displayed_reading_deci(temps.get_bed_temp_subject());
         target = subject_int_or_zero(temps.get_bed_target_subject());
         break;
     default: {
         type = HeaterType::Chamber;
         auto& caps = printer_state_.capabilities_state();
         present = subject_int_or_zero(caps.subject(Capability::HasChamber)) != 0;
-        current = subject_int_or_zero(temps.get_chamber_temp_subject());
+        current = temperature::displayed_reading_deci(temps.get_chamber_temp_subject());
         // The effective setpoint: a parked chamber holds its target on the fan.
         target = subject_int_or_zero(temps.get_chamber_effective_target_subject());
         mode = static_cast<ChamberMode>(subject_int_or_zero(temps.get_chamber_mode_subject()));

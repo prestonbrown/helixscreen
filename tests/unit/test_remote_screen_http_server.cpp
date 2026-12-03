@@ -654,3 +654,112 @@ TEST_CASE("viewer: the served page marks its snapshot polls",
     CHECK(r.body.find(std::string("\"snapshot.jpg?") + kViewerPageParam + "=1") !=
           std::string::npos);
 }
+
+namespace {
+/// The ETag header's value in @p r, "" when it has none.
+std::string etag_of(const helix::test::RawHttpReply& r) {
+    const std::string key = "etag: ";
+    const auto at = r.headers.find(key);
+    if (at == std::string::npos) {
+        return "";
+    }
+    const auto end = r.headers.find("\r\n", at);
+    return r.headers.substr(at + key.size(), end - at - key.size());
+}
+} // namespace
+
+TEST_CASE("http: a snapshot the client already holds is 304 with no body",
+          "[remote_screen][http]") {
+    ServerFixture fx;
+    fx.store->note_request();
+    fx.capture();
+    auto first = raw_http(fx.server->port(), "GET", "/snapshot.jpg?viewer=1");
+    REQUIRE(first.status == 200);
+    const std::string tag = etag_of(first);
+    REQUIRE(tag.size() == 18);
+
+    auto same =
+        raw_http(fx.server->port(), "GET", "/snapshot.jpg?viewer=1", {{"If-None-Match", tag}});
+    CHECK(same.status == 304);
+    CHECK(same.body.empty());
+    CHECK(etag_of(same) == tag);
+    CHECK(same.has_header("cache-control: no-store"));
+
+    SECTION("a tag that is not the current frame's gets the frame") {
+        auto stale = raw_http(fx.server->port(), "GET", "/snapshot.jpg?viewer=1",
+                              {{"If-None-Match", "\"0000000000000000\""}});
+        CHECK(stale.status == 200);
+        CHECK(stale.body == first.body);
+        CHECK(etag_of(stale) == tag);
+    }
+    SECTION("a tag in a list, or weak, still matches") {
+        auto listed = raw_http(fx.server->port(), "GET", "/snapshot.jpg",
+                               {{"If-None-Match", "\"0000000000000000\", W/" + tag}});
+        CHECK(listed.status == 304);
+    }
+    SECTION("an oversized header is ignored and the frame is sent") {
+        std::string big(kMaxIfNoneMatchBytes, ',');
+        big += tag;
+        auto r = raw_http(fx.server->port(), "GET", "/snapshot.jpg", {{"If-None-Match", big}});
+        CHECK(r.status == 200);
+        CHECK(r.body == first.body);
+    }
+    SECTION("a wildcard is never a match") {
+        auto r = raw_http(fx.server->port(), "GET", "/snapshot.jpg", {{"If-None-Match", "*"}});
+        CHECK(r.status == 200);
+    }
+}
+
+TEST_CASE("http: while the code is shown, a client holding the screen's tag gets the placeholder",
+          "[remote_screen][http][secret]") {
+    ServerFixture fx;
+    fx.store->note_request();
+    fx.capture(32, 24);
+    auto live = raw_http(fx.server->port(), "GET", "/snapshot.jpg?viewer=1");
+    REQUIRE(live.status == 200);
+    const std::string live_tag = etag_of(live);
+
+    // The code goes up with the screen otherwise unchanged: no 304 may vouch for the
+    // frame the client holds.
+    Frame code(32, 24);
+    code.f.secret = ScreenSecret::Shown;
+    fx.store->on_frame(code.f);
+    auto hidden =
+        raw_http(fx.server->port(), "GET", "/snapshot.jpg?viewer=1", {{"If-None-Match", live_tag}});
+    CHECK(hidden.status == 200);
+    CHECK(hidden.body == placeholder_jpeg_bytes(32, 24));
+    const std::string hidden_tag = etag_of(hidden);
+    CHECK(hidden_tag != live_tag);
+
+    // Holding the placeholder's tag: 304 until the screen is clean again, never the frame
+    // under the code.
+    auto still =
+        raw_http(fx.server->port(), "GET", "/snapshot.jpg", {{"If-None-Match", hidden_tag}});
+    CHECK(still.status == 304);
+    CHECK(still.body.empty());
+}
+
+TEST_CASE("http: snapshot_not_modified reads only an exact listed tag", "[remote_screen][http]") {
+    const std::string tag = "\"0123456789abcdef\"";
+    CHECK(snapshot_not_modified(tag, tag));
+    CHECK(snapshot_not_modified(" \t" + tag + " ", tag));
+    CHECK(snapshot_not_modified("\"x\",W/" + tag, tag));
+    CHECK_FALSE(snapshot_not_modified("", tag));
+    CHECK_FALSE(snapshot_not_modified("*", tag));
+    CHECK_FALSE(snapshot_not_modified("0123456789abcdef", tag)); // unquoted
+    CHECK_FALSE(snapshot_not_modified(tag + "x", tag));
+    CHECK_FALSE(snapshot_not_modified(tag, ""));
+    CHECK_FALSE(
+        snapshot_not_modified(std::string(kMaxIfNoneMatchBytes - tag.size() + 1, ',') + tag, tag));
+    CHECK(snapshot_not_modified(std::string(kMaxIfNoneMatchBytes - tag.size(), ',') + tag, tag));
+}
+
+TEST_CASE("viewer: the served page sends its frame's tag back", "[remote_screen][http]") {
+    ScreenServerConfig cfg;
+    cfg.page_path = "assets/remote_screen/index.html";
+    ServerFixture fx(cfg);
+    auto r = raw_http(fx.server->port(), "GET", "/");
+    REQUIRE(r.status == 200);
+    CHECK(r.body.find("\"If-None-Match\"") != std::string::npos);
+    CHECK(r.body.find("r.status === 304") != std::string::npos);
+}

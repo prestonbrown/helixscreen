@@ -96,14 +96,17 @@ bool open_standalone_camera_fullscreen(lv_obj_t* parent_screen);
 }
 #endif
 
-// Take the panel's LV_EVENT_DELETE hook off the tree @p root names and clear
-// the tracking pointer. The lv_is_initialized() guard is what makes this safe
-// from ~PrintStatusPanel(), which can run during static destruction after
-// lv_deinit(). Shared by all three uninstall paths (destructor, explicit
-// teardown, and the re-install in create()) so they cannot drift apart.
+// Take the panel's LV_EVENT_DELETE hook, and the viewer-leaves observer installed
+// beside it, off the tree @p root names and clear the tracking pointer. Both carry
+// the panel's `this`, and the tree can outlive the panel. The lv_is_initialized()
+// guard is what makes this safe from ~PrintStatusPanel(), which can run during
+// static destruction after lv_deinit(). Shared by all three uninstall paths
+// (destructor, explicit teardown, and the re-install in create()) so they cannot
+// drift apart.
 static void uninstall_root_delete_hook(lv_obj_t*& root, lv_event_cb_t cb, void* owner) {
     if (root != nullptr && lv_is_initialized()) {
         lv_obj_remove_event_cb_with_user_data(root, cb, owner);
+        helix::ui::temperature::stop_viewer_leaves(root);
     }
     root = nullptr;
 }
@@ -1041,6 +1044,10 @@ lv_obj_t* PrintStatusPanel::create(lv_obj_t* parent) {
     // would run against the freed child pointers on the next drain.
     // DECLARATIVE_OK: LV_EVENT_DELETE cleanup has no declarative equivalent.
     lv_obj_add_event_cb(overlay_root_, on_root_deleted, LV_EVENT_DELETE, this);
+    // The chips read through the readout hold; when the last viewer leaves they read again.
+    helix::ui::temperature::on_viewer_leaves(
+        overlay_root_,
+        [](void* self) { static_cast<PrintStatusPanel*>(self)->tiles_.request_update(); }, this);
     delete_hook_root_ = overlay_root_;
 
     spdlog::debug("[{}] Setting up panel...", get_name());

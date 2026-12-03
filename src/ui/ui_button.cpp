@@ -18,6 +18,7 @@
 #include "lvgl/lvgl.h"
 #include "sound_manager.h"
 #include "theme_manager.h"
+#include "ui/ui_widget_helpers.h"
 
 #include <spdlog/spdlog.h>
 
@@ -312,14 +313,6 @@ void clear_local_prop(lv_obj_t* obj, lv_style_prop_t prop) {
     }
 }
 
-void set_local_text_color(lv_obj_t* obj, lv_color_t color) {
-    lv_style_value_t cur;
-    if (lv_obj_get_local_style_prop(obj, LV_STYLE_TEXT_COLOR, &cur, LV_PART_MAIN) == LV_RESULT_OK &&
-        lv_color_eq(cur.color, color))
-        return;
-    lv_obj_set_style_text_color(obj, color, LV_PART_MAIN);
-}
-
 /**
  * @brief Update button text color for contrast against the button background
  *
@@ -380,7 +373,7 @@ void update_button_text_contrast(lv_obj_t* btn) {
     auto set_contrast = [&](lv_obj_t* obj) {
         if (!obj)
             return;
-        set_local_text_color(obj, text_color);
+        helix::ui::set_local_text_color(obj, text_color);
         set_local_opa(obj, LV_STYLE_TEXT_OPA, text_opa);
     };
 

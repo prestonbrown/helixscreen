@@ -34,6 +34,8 @@ color_transform_hook          generation++                     RGB888 under the 
 - **Frames are logical.** The hook wraps the backend's `flush_cb`, and the fbdev driver rotates inside that callback (`lv_linux_fbdev.c#flush_cb`), so the hook sees what the user sees. The shadow is `disp_w × disp_h` and the served image is upright.
 - **No viewer, no work.** `ScreenFrameStore::wants_frames()` is true only within `kViewerIdleMs` (10 s) of a request or while a stream is open. The shadow is allocated by the first frame after a request and freed by the housekeeping tick once the viewer is gone. The first request after idle asks the UI for a full repaint (`request_full_redraw`) and waits up to `kFirstFrameWaitMs`; with nothing captured it answers 503 `Retry-After: 1`.
 - **Rate caps** (`snapshot_rate_cap`): 5 fps idle; while printing 2 fps, or 1 fps on a constrained host (`MemoryInfo::is_constrained_device()` or one core). A static screen costs one encode in total: the cache is keyed on the frame generation.
+- **The generation moves only for a new picture.** The blit compares each rect with the shadow as it copies (`BlitTarget::compare`, stopping at the first difference), and `ScreenFrameStore::on_frame` advances the generation for a refresh that changed a pixel, delivered the first frame or a requested full repaint, or switched between the screen and the placeholder. LVGL repaints widgets that were set to what they already showed; those refreshes cost no encode and send no stream part. The compare costs at most one more read of the dirty area (about 10 µs for a whole 800x480 screen on a desktop, against 6 ms for the encode it saves).
+- **Unchanged frames are not resent.** `snapshot.jpg` carries an `ETag`, a quoted FNV-1a digest of the JPEG's bytes (`snapshot_etag`). A request whose `If-None-Match` lists it (`snapshot_not_modified`: at most `kMaxIfNoneMatchBytes`, comma-separated, `W/` accepted, `*` never matches) gets `304` with no body. The page sends back the tag of the frame it shows, so a still screen costs headers only.
 - **Memory while watched:** shadow `W×H×bpp` + RGB888 `W×H×3` + one JPEG. About 2.8 MB at 800×480×32.
 
 ## Idle: a watched display never sleeps
@@ -42,7 +44,17 @@ A sleeping panel serves a black image (software overlay) or a frozen one (panel 
 
 **Who counts as a viewer.** Only the HelixScreen page (`assets/remote_screen/index.html`, also what Mainsail and Fluidd embed as an `iframe` with control on) marks its snapshot polls with `?viewer=1` (`kViewerPageParam`), and only that marker feeds `ScreenFrameStore::note_page_view` and `page_viewer_present`. Every other request (an unmarked `snapshot.jpg`, `stream.mjpg`, `POST touch`) feeds only `note_request` / `wants_frames`, which decides whether frames are captured and nothing else. The screen is published as a Moonraker webcam, so Obico, OctoEverywhere, Home Assistant camera entities, moonraker-timelapse and a view-only `mjpegstreamer` tab all poll it unattended; counting them would keep the display from ever sleeping and wake it (into the PIN lock) whenever they resume. A touch never counts, so it cannot race the wake latch as an arrival.
 
-While `RemoteScreenService::viewer_active` is true (the server is up and the page polled within `kViewerIdleMs`), `decide_idle`'s `remote_viewer` input caps idle at the dim stage: a due sleep becomes a dim or screensaver start, and an already dimmed display stays there. The page polls every 200 ms while visible (1 s on errors) and stops when hidden, so 10 s covers a slow poll and releases a closed or hidden tab within ten seconds. Its `info` poll keeps running in a hidden tab and is unmarked. When the viewer goes, an overdue sleep happens on the next tick. A viewer arriving (`remote_viewer_arrived`, the tick `viewer_active` turns true) wakes a sleeping display the way a touch does, auto-lock included; a viewer that stays never wakes it again. The controller logs at info when the hold engages and releases, and when a held sleep dims or starts the screensaver.
+While `RemoteScreenService::viewer_active` is true (the server is up and the page polled within `kViewerIdleMs`), `decide_idle`'s `remote_viewer` input caps idle at the dim stage: a due sleep becomes a dim or screensaver start, and an already dimmed display stays there. The page polls every 200 ms while visible (1 s on errors), sending the tag of the frame it shows, and stops when hidden, so 10 s covers a slow poll and releases a closed or hidden tab within ten seconds. Its `info` poll keeps running in a hidden tab and is unmarked. When the viewer goes, an overdue sleep happens on the next tick. A viewer arriving (`remote_viewer_arrived`, the tick `viewer_active` turns true) wakes a sleeping display the way a touch does, auto-lock included; a viewer that stays never wakes it again. The controller logs at info when the hold engages and releases, and when a held sleep dims or starts the screensaver.
+
+## A watched screen holds still
+
+While `RemoteScreenService::viewer_active` is true, its housekeeping tick (500 ms) mirrors it into a subject on `RemoteScreenSettingsManager` (`subject_viewer_watching`, `viewer_watching()` reads it), which code built without the service (the K-Touch) can ask too; stopping the server clears it at once. Two things then keep still, because each repaint costs the viewer a new picture:
+
+- **Fan icons stop spinning.** `fan_spin_anim_cb` holds the icon upright and sets nothing while it is already there; the animation keeps running, so the spin resumes when the viewer leaves.
+- **Temperature readouts hold through jitter.** `ui::temperature::displayed_reading_deci` keeps the shown value until the reading moves more than `kWatchedReadingHoldDeci` (0.3 °C) from it, per subject, so every readout of one heater agrees: the temp display, the heater icon beside it, the home callouts, the nozzle temps widget and the print status chips. The held value lives on the subject as a marker observer whose user data LVGL frees with it, added only while a viewer watches.
+- **Leaving.** Each readout that holds also observes the watching subject, bound to its own widget (`rerender_when_viewer_leaves` re-runs the widget's own reading observers on their subjects; `on_viewer_leaves` calls a pull readout's refresh). When the last viewer leaves they read again with the hold already off, so each shows its reading at once, including one bound to a widget's own copy of a reading that only changes when the reading does. No reading subject is notified, so graphs, history, plugins and other observers of a reading hear nothing. A new readout that calls `displayed_reading_deci` registers one of the two, or it keeps a held value until its subject next notifies.
+
+With nobody watching, both behave as they always have. Measured on the mock with ±0.15 °C jitter at 250 ms, heaters at target and animations on: 27.6 refreshes a second (the stream at its 5 fps cap, 183 KiB/s) became 0.5 (14 KiB/s).
 
 ## Routes
 
@@ -50,7 +62,7 @@ All relative to the mount (`/helixscreen/screen/` behind nginx, `/` on the LAN p
 
 | Route | Purpose |
 |---|---|
-| `GET snapshot.jpg` | One JPEG, query string ignored, `Cache-Control: no-store` |
+| `GET snapshot.jpg` | One JPEG, query string ignored, `Cache-Control: no-store`, `ETag` of its bytes; `304` with no body when `If-None-Match` names that tag |
 | `GET stream.mjpg` | `multipart/x-mixed-replace; boundary=helixframe`, one part per new frame. One joinable thread encodes the frames and posts each to the server's event loop, which writes it to every open stream (libhv's channels are touched only on their loop); at most 4 |
 | `GET info` | `{w, h, control, paired}`, plus `reason: "host_not_allowed"` when pairing is off and `Host` is refused |
 | `GET /` | The page |
@@ -102,11 +114,11 @@ the server faces the LAN with pairing; the Pi's MainsailOS nginx has it.
 
 | Tag | Covers |
 |---|---|
-| `[remote_screen][blit]` | Format pairs, partial-mode origin, both bounds guards |
+| `[remote_screen][blit]` | Format pairs, partial-mode origin, both bounds guards, the change compare on each conversion path |
 | `[jpeg]` | Encode/decode round trip, conversion |
-| `[remote_screen][server_sink]` | Viewer gating, cache, rate cap, resize |
+| `[remote_screen][server_sink]` | Viewer gating, cache, rate cap, resize, the generation held for an identical refresh, the ETag |
 | `[remote_screen][secret]` | Placeholder while the code is shown, the full-repaint rule, the marked-widget state, the Screen Sharing page's row |
-| `[remote_screen][http]` | Routes, 503 path, stream, stop() promptness |
+| `[remote_screen][http]` | Routes, 503 path, stream, stop() promptness, `304` for a held frame and never for one under the placeholder |
 | `[remote_screen][control]` | Gate table, forwarded host, pairing, stale press, indicator, touches through LVGL |
 | `[remote_screen][settings]` | Settings rules, service start/stop |
 | `[pairing_off]` | The `Host` allowlist, the pairing verdict, refused rebinding and cross-site requests with pairing off (the default), the live switch, the confirmation and the remote-tap refusal on the Screen Sharing page |

@@ -6,9 +6,12 @@
 #include "app_globals.h"
 #include "config.h"
 #include "klipper_extruder_naming.h"
+#include "lvgl/src/core/lv_observer_private.h" // observer cb, target, user_cb, auto-free flag
+#include "lvgl/src/misc/lv_event_private.h"    // lv_event_dsc_t: a widget's bound observers
 #include "lvgl/src/others/translation/lv_translation.h"
 #include "moonraker_types.h"
 #include "printer_state.h"
+#include "remote_screen_settings_manager.h"
 #include "safety_settings_manager.h"
 #include "spdlog/spdlog.h"
 #include "theme_manager.h"
@@ -458,6 +461,167 @@ std::string resolve_cooldown_gcode(const helix::PrinterTemperatureState& temps) 
         extruder_names.push_back(name);
     }
     return build_cooldown_gcode(cooldown.gcode, extruder_names, temps.chamber_heater_name());
+}
+
+namespace {
+
+/// Marks the observer that carries a subject's shown reading. Never acts: notifies only
+/// keep it attached, and LVGL frees its user data when the subject is reset or freed.
+void shown_reading_marker_cb(lv_observer_t* /*observer*/, lv_subject_t* /*subject*/) {}
+
+/// The value @p subject's readouts show, kept on the subject itself, so it dies with
+/// the subject and a subject made later at the same address starts from its own
+/// reading. Created only when @p create (a viewer watches), so a screen nobody has
+/// watched carries none; nullptr when there is none.
+int* shown_reading_slot(lv_subject_t* subject, bool create, bool& fresh) {
+    for (auto* o = static_cast<lv_observer_t*>(lv_ll_get_head(&subject->subs_ll)); o;
+         o = static_cast<lv_observer_t*>(lv_ll_get_next(&subject->subs_ll, o))) {
+        if (o->cb == shown_reading_marker_cb) {
+            fresh = false;
+            return static_cast<int*>(o->user_data);
+        }
+    }
+    fresh = true;
+    if (!create) {
+        return nullptr;
+    }
+    auto* shown = static_cast<int*>(lv_malloc(sizeof(int)));
+    if (!shown) {
+        return nullptr;
+    }
+    *shown = lv_subject_get_int(subject);
+    lv_observer_t* marker = lv_subject_add_observer(subject, shown_reading_marker_cb, shown);
+    if (!marker) {
+        lv_free(shown);
+        return nullptr;
+    }
+    marker->auto_free_user_data = 1;
+    return shown;
+}
+
+} // namespace
+
+int displayed_reading_deci(lv_subject_t* subject) {
+    if (!subject) {
+        return 0;
+    }
+    const int reading = lv_subject_get_int(subject);
+    if (subject->type != LV_SUBJECT_TYPE_INT) {
+        return reading; // a deinitialized subject takes no observers until it is set up again
+    }
+    const bool watching = helix::RemoteScreenSettingsManager::instance().viewer_watching();
+    bool fresh = false;
+    int* shown = shown_reading_slot(subject, watching, fresh);
+    if (!shown) {
+        return reading;
+    }
+    // A hold starts from the first reading a viewer sees; after the viewer, readings
+    // pass straight through and keep the slot current for the next one.
+    *shown = (fresh || !watching) ? reading : held_reading_deci(*shown, reading);
+    return *shown;
+}
+
+namespace {
+
+/// Set while an edge observer is being added: LVGL calls it once on the spot, which is
+/// no edge.
+bool s_adding_edge_observer = false;
+
+/// True on the notify that says the last viewer left.
+bool viewer_just_left(lv_subject_t* watching) {
+    return !s_adding_edge_observer && lv_subject_get_int(watching) == 0;
+}
+
+/// What an edge observer does on the edge: re-run the widget's readouts whose callback
+/// is `readout`, or call `pull(self)`. Allocated with the observer, freed with it.
+struct EdgeAction {
+    lv_observer_cb_t readout = nullptr;
+    void (*pull)(void* self) = nullptr;
+    void* self = nullptr;
+};
+
+/// Binds @p edge_cb to the viewer-watching subject on @p obj with @p action. LVGL removes
+/// it, and frees the action, with @p obj.
+void add_viewer_edge_observer(lv_obj_t* obj, lv_observer_cb_t edge_cb, const EdgeAction& action) {
+    lv_subject_t* watching =
+        helix::RemoteScreenSettingsManager::instance().subject_viewer_watching();
+    if (!obj || !watching || watching->type != LV_SUBJECT_TYPE_INT) {
+        return; // no screen server set up: nobody can watch
+    }
+    auto* held = static_cast<EdgeAction*>(lv_malloc(sizeof(EdgeAction)));
+    if (!held) {
+        return;
+    }
+    *held = action;
+    s_adding_edge_observer = true;
+    lv_observer_t* edge = lv_subject_add_observer_obj(watching, edge_cb, obj, held);
+    s_adding_edge_observer = false;
+    if (!edge) {
+        lv_free(held);
+        return;
+    }
+    edge->auto_free_user_data = 1;
+}
+
+/// Runs again every observer bound to @p edge's widget whose callback is @p readout_cb,
+/// on its own subject. LVGL lists a widget's bound observers as events whose callback
+/// is its private unsubscribe-on-delete hook, and the edge observer's own event names
+/// that hook. Only observers alive on the widget are reached, so no subject pointer is
+/// kept anywhere.
+void rerun_bound_readouts(lv_observer_t* edge, lv_observer_cb_t readout_cb) {
+    auto* obj = static_cast<lv_obj_t*>(lv_observer_get_target(edge));
+    const uint32_t count = lv_obj_get_event_count(obj);
+    lv_event_cb_t bound_hook = nullptr;
+    for (uint32_t i = 0; i < count && !bound_hook; ++i) {
+        lv_event_dsc_t* dsc = lv_obj_get_event_dsc(obj, i);
+        if (dsc && dsc->user_data == edge) {
+            bound_hook = dsc->cb;
+        }
+    }
+    if (!bound_hook) {
+        return;
+    }
+    for (uint32_t i = 0; i < count; ++i) {
+        lv_event_dsc_t* dsc = lv_obj_get_event_dsc(obj, i);
+        if (!dsc || dsc->cb != bound_hook || dsc->user_data == edge) {
+            continue;
+        }
+        auto* o = static_cast<lv_observer_t*>(dsc->user_data);
+        if (o->cb == readout_cb) {
+            readout_cb(o, o->subject);
+        }
+    }
+}
+
+void rerun_edge_cb(lv_observer_t* edge, lv_subject_t* watching) {
+    if (viewer_just_left(watching)) {
+        rerun_bound_readouts(edge, static_cast<EdgeAction*>(edge->user_data)->readout);
+    }
+}
+
+void pull_edge_cb(lv_observer_t* edge, lv_subject_t* watching) {
+    if (viewer_just_left(watching)) {
+        const auto* action = static_cast<EdgeAction*>(edge->user_data);
+        action->pull(action->self);
+    }
+}
+
+} // namespace
+
+void rerender_when_viewer_leaves(lv_obj_t* obj, lv_observer_cb_t readout_cb) {
+    add_viewer_edge_observer(obj, rerun_edge_cb, EdgeAction{readout_cb, nullptr, nullptr});
+}
+
+void on_viewer_leaves(lv_obj_t* obj, void (*refresh)(void* self), void* self) {
+    add_viewer_edge_observer(obj, pull_edge_cb, EdgeAction{nullptr, refresh, self});
+}
+
+void stop_viewer_leaves(lv_obj_t* obj) {
+    lv_subject_t* watching =
+        helix::RemoteScreenSettingsManager::instance().subject_viewer_watching();
+    if (obj && watching && watching->type == LV_SUBJECT_TYPE_INT) {
+        lv_obj_remove_from_subject(obj, watching);
+    }
 }
 
 } // namespace temperature

@@ -109,6 +109,8 @@ class NozzleTempsWidget : public PanelWidget {
     helix::AsyncLifetimeGuard lifetime_;
 
     void rebuild_rows();
+    /// Show each row's reading again, after a remote viewer's hold ends.
+    void reread_held_readings();
     void clear_rows();
 
     /// Null every cached widget pointer (row objects/labels, bed row/labels)

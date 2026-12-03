@@ -19,6 +19,9 @@ struct BlitTarget {
     int w = 0;
     int h = 0;
     int bpp = 0; ///< 16 (RGB565) or 32 (BGRA).
+    /// Compare each written row with what the target held, for `BlitResult::changed`.
+    /// Off for an mmapped framebuffer, whose reads are slow and whose content nobody asks about.
+    bool compare = false;
 };
 
 enum class BlitStatus {
@@ -38,6 +41,9 @@ struct BlitResult {
     int32_t y = 0;
     int32_t w = 0;
     int32_t h = 0;
+    /// With `BlitTarget::compare`: whether any written byte differs from what the target
+    /// held. Comparing stops at the first difference; the rest of the rect is only copied.
+    bool changed = false;
 };
 
 /// Bytes per pixel of @p fmt: 4, 2, or 0 when the format is unknown.

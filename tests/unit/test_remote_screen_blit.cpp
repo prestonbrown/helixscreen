@@ -153,3 +153,50 @@ TEST_CASE("blit: Unknown format and null px_map return their statuses", "[remote
     CHECK(remote_frame_src_bpp(RemoteScreenPixelFormat::RGB565) == 2);
     CHECK(remote_frame_src_bpp(RemoteScreenPixelFormat::Unknown) == 0);
 }
+
+TEST_CASE("blit: with compare on, changed says whether any written byte differed",
+          "[remote_screen][blit]") {
+    // One case per conversion path: each compares in its own loop.
+    struct Path {
+        const char* name;
+        RemoteScreenPixelFormat fmt;
+        int src_bpp;
+        int dst_bpp;
+    };
+    const Path paths[] = {
+        {"same format", RemoteScreenPixelFormat::BGRA8888, 4, 32},
+        {"RGB565 to 32bpp", RemoteScreenPixelFormat::RGB565, 2, 32},
+        {"BGRA to 16bpp", RemoteScreenPixelFormat::BGRA8888, 4, 16},
+    };
+    for (const Path& p : paths) {
+        DYNAMIC_SECTION(p.name) {
+            std::vector<uint8_t> src(4 * 2 * static_cast<size_t>(p.src_bpp), 0x5A);
+            const auto f =
+                frame_of(src.data(), 0, 0, 3, 1, static_cast<uint32_t>(4 * p.src_bpp), p.fmt, 4, 2);
+            Target t(4, 2, p.dst_bpp);
+            t.view.compare = true;
+
+            CHECK(blit_remote_frame(f, t.view).changed); // an empty target differs
+            const std::vector<uint8_t> after_first = t.bytes;
+            CHECK_FALSE(blit_remote_frame(f, t.view).changed);
+            CHECK(t.bytes == after_first);
+
+            // One color byte of the last pixel alone (BGRA's alpha does not reach RGB565).
+            src[src.size() - 2] ^= 0xFF;
+            const auto r = blit_remote_frame(f, t.view);
+            CHECK(r.changed);
+            CHECK(t.bytes != after_first);
+            CHECK_FALSE(blit_remote_frame(f, t.view).changed);
+        }
+    }
+}
+
+TEST_CASE("blit: with compare off, changed stays false", "[remote_screen][blit]") {
+    const std::vector<uint8_t> src = {0x11, 0x22, 0x33, 0x44};
+    Target t(1, 1, 32);
+    auto r = blit_remote_frame(
+        frame_of(src.data(), 0, 0, 0, 0, 4, RemoteScreenPixelFormat::BGRA8888, 1, 1), t.view);
+    REQUIRE(r.status == BlitStatus::Copied);
+    CHECK(t.bytes == src);
+    CHECK_FALSE(r.changed);
+}
