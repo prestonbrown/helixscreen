@@ -931,56 +931,49 @@ void AmsBackendHappyHare::apply_gate_binding_locked(const happy_hare::MmuStatusD
         spdlog::trace("[AMS HappyHare] Parsed gate_temperature for {} gates", gate_temps.size());
     }
 
-    // gate_name (v4): per-gate filament names
-    if (identity.name) {
-        gate_name_published_ = true;
-        const auto& gate_names = *identity.name;
-        for (size_t i = 0; i < gate_names.size(); ++i) {
-            auto* entry = slots_.get_mut(static_cast<int>(i));
-            if (!entry || !gate_names[i]) {
-                continue;
-            }
-            const std::string& name = *gate_names[i];
-            entry->info.color_name = name;
-            auto& reading = gate_reading_locked(static_cast<int>(i));
-            if (name.empty()) {
-                reading.spool_name.reset();
-            } else {
-                reading.spool_name = name;
-            }
-        }
-        spdlog::trace("[AMS HappyHare] Parsed gate_name for {} gates", gate_names.size());
-    }
-
-    // gate_filament_name: the gate's name on a Happy Hare that publishes no
-    // gate_name (4.x, EMU), where an empty one clears it.
+    // gate_name and gate_filament_name (EMU and 4.x publish only the latter)
+    // name a gate together: its gate_name where that is set, else its
+    // gate_filament_name, an empty one clearing it. Each key's last word per
+    // gate is kept, since a frame carries only the keys that changed.
     //
-    // The record's precedence is decided on which keys the MMU publishes, never
-    // on SlotInfo::color_name: a user's own name is merged into that field, so
+    // The precedence is decided on what the MMU states, never on
+    // SlotInfo::color_name: a user's own name is merged into that field, so
     // asking it would let a person's edit choose which of the MMU's two keys
     // the vendor-cache record believes.
-    if (identity.filament_name) {
-        const auto& names = *identity.filament_name;
-        for (size_t i = 0; i < names.size(); ++i) {
-            auto* entry = slots_.get_mut(static_cast<int>(i));
-            if (!entry || !names[i]) {
-                continue;
-            }
-            const std::string& name = *names[i];
-            if (entry->info.color_name.empty()) {
-                entry->info.color_name = name;
-            }
-            if (gate_name_published_) {
-                continue;
-            }
-            auto& reading = gate_reading_locked(static_cast<int>(i));
-            if (name.empty()) {
-                reading.spool_name.reset();
-            } else {
-                reading.spool_name = name;
+    std::set<int> named;
+    const auto keep_names = [&](const happy_hare::GateArray<std::string>& names,
+                                std::vector<std::string>& kept) {
+        if (!names) {
+            return;
+        }
+        kept.resize(std::max(kept.size(), names->size()));
+        for (size_t i = 0; i < names->size(); ++i) {
+            if ((*names)[i]) {
+                kept[i] = *(*names)[i];
+                named.insert(static_cast<int>(i));
             }
         }
-        spdlog::trace("[AMS HappyHare] Parsed gate_filament_name for {} gates", names.size());
+    };
+    keep_names(identity.name, gate_name_raw_);
+    keep_names(identity.filament_name, gate_filament_name_raw_);
+    for (int gate : named) {
+        auto* entry = slots_.get_mut(gate);
+        if (!entry) {
+            continue;
+        }
+        const auto kept = [gate](const std::vector<std::string>& names) {
+            return static_cast<size_t>(gate) < names.size() ? names[static_cast<size_t>(gate)]
+                                                            : std::string();
+        };
+        const std::string gate_name = kept(gate_name_raw_);
+        const std::string name = gate_name.empty() ? kept(gate_filament_name_raw_) : gate_name;
+        entry->info.color_name = name;
+        auto& reading = gate_reading_locked(gate);
+        if (name.empty()) {
+            reading.spool_name.reset();
+        } else {
+            reading.spool_name = name;
+        }
     }
 
     // ttg_map (tool-to-gate mapping): update both legacy and registry tool maps.
