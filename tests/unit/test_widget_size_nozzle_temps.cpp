@@ -441,6 +441,8 @@ TEST_CASE_METHOD(NozzleTempsFixture,
 TEST_CASE_METHOD(NozzleTempsFixture,
                  "nozzle_temps: a watched screen holds the bed reading through jitter",
                  "[nozzle_temps][remote_viewer]") {
+    // As the app does at startup, before the widget registers for the viewer leaving.
+    helix::RemoteScreenSettingsManager::instance().init_subjects();
     configure_one_extruder(state());
     PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), state());
     lv_obj_t* container = h.child("nozzle_temps_container");
@@ -475,4 +477,43 @@ TEST_CASE_METHOD(NozzleTempsFixture,
     lv_subject_set_int(bed, 607);
     settle();
     CHECK(std::string(lv_label_get_text(bed_temp)) != jittered);
+    const std::string moved = lv_label_get_text(bed_temp);
+    lv_subject_set_int(bed, 605); // inside the hold
+    settle();
+    REQUIRE(std::string(lv_label_get_text(bed_temp)) == moved);
+
+    // The viewer leaves with no new reading: the row shows the reading at once.
+    helix::RemoteScreenSettingsManager::instance().set_viewer_watching(false);
+    settle();
+    CHECK(std::string(lv_label_get_text(bed_temp)) != moved);
+}
+
+// A row's reading handler is queued. A klippy restart that drops the extruder in the
+// same drain frees its subject before the handler runs; the handler must not read it.
+// Watched, so the handler's hold would also write a marker into that subject.
+TEST_CASE_METHOD(NozzleTempsFixture,
+                 "nozzle_temps: a queued reading skips an extruder dropped in the same drain",
+                 "[nozzle_temps][remote_viewer]") {
+    // As the app does at startup, before the widget registers for the viewer leaving.
+    helix::RemoteScreenSettingsManager::instance().init_subjects();
+    configure_one_extruder(state());
+    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), state());
+    add_second_extruder(state());
+    lv_obj_t* container = h.child("nozzle_temps_container");
+    REQUIRE(container != nullptr);
+    REQUIRE(lv_obj_get_child_count(container) == 3); // two extruder rows + the bed row
+    struct Unwatch {
+        ~Unwatch() {
+            helix::RemoteScreenSettingsManager::instance().set_viewer_watching(false);
+        }
+    } unwatch;
+    helix::RemoteScreenSettingsManager::instance().set_viewer_watching(true);
+
+    lv_subject_t* dropped = state().temperature_state().get_extruder_temp_subject("extruder1");
+    REQUIRE(dropped != nullptr);
+    lv_subject_set_int(dropped, 2105); // queues the row's handler
+    configure_one_extruder(state());   // extruder1 is freed first, then the tools follow
+    helix::ui::UpdateQueueTestAccess::drain_all(helix::ui::UpdateQueue::instance());
+
+    CHECK(lv_obj_get_child_count(container) == 2); // rebuilt without the dropped row
 }

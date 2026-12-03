@@ -105,15 +105,14 @@ class RemoteScreenSettingsManager {
     /// Someone is watching through the viewer page (`RemoteScreenService::viewer_active`,
     /// mirrored here by its housekeeping tick so code built without the service can ask).
     /// While true the screen keeps still for the viewer: fan icons stop spinning and
-    /// temperature readouts hold through sensor jitter. Main thread only. The last
-    /// viewer leaving (true to false) runs the viewer-left handler.
+    /// temperature readouts hold through sensor jitter. Main thread only.
     void set_viewer_watching(bool watching);
-    bool viewer_watching() const {
-        return viewer_watching_;
-    }
-    /// Re-drives whatever held still for the viewer; installed by the service.
-    void set_viewer_left_handler(std::function<void()> handler) {
-        viewer_left_handler_ = std::move(handler);
+    /// Reads the subject, so its observers already see the new value.
+    bool viewer_watching() const;
+    /// Int 0/1, set up with the other subjects; readouts that hold observe it to show
+    /// their reading again when the last viewer leaves. Not live before init_subjects().
+    lv_subject_t* subject_viewer_watching() {
+        return &viewer_watching_subject_;
     }
 
     /// "Forget paired browsers": hands the request to whoever owns the pairing store.
@@ -172,8 +171,7 @@ class RemoteScreenSettingsManager {
     lv_subject_t pair_code_subject_{};
     char pair_code_buf_[16] = {};
     bool subjects_initialized_ = false;
-    bool viewer_watching_ = false;
-    std::function<void()> viewer_left_handler_;
+    lv_subject_t viewer_watching_subject_{};
 };
 
 } // namespace helix

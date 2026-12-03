@@ -3,7 +3,6 @@
 
 #include "remote_screen_service.h"
 
-#include "ui_temperature_utils.h"
 #include "ui_timer_guard.h"
 #include "ui_update_queue.h"
 
@@ -101,8 +100,6 @@ void RemoteScreenService::init(RemoteScreenManager* screens) {
     settings.set_change_handler([this] { apply_settings(); });
     // The next printer's own connect reconciles its webcam list.
     settings.set_printer_handler([this] { apply_server(); });
-    // A held readout would keep its held value until its subject next notified.
-    settings.set_viewer_left_handler([] { ui::temperature::show_unheld_readings(); });
     settings.set_forget_handler([this] {
         if (pairing_) {
             pairing_->forget_all();
@@ -303,7 +300,6 @@ void RemoteScreenService::shutdown() {
     settings.set_change_handler(nullptr);
     settings.set_printer_handler(nullptr);
     settings.set_forget_handler(nullptr);
-    settings.set_viewer_left_handler(nullptr);
     settings.set_remote_input_check(nullptr);
     print_observer_.reset();
     stop_server();

@@ -245,6 +245,8 @@ TEST_CASE_METHOD(
     LVGLUITestFixture,
     "callouts: a watched screen holds the bed chip through jitter, as before otherwise",
     "[printer_image][callouts][remote_viewer]") {
+    // As the app does at startup, before the widget registers for the viewer leaving.
+    helix::RemoteScreenSettingsManager::instance().init_subjects();
     const auto regions = prepare_tagged_widget();
     PanelWidgetHarness<PrinterImageWidget> h(test_screen());
     h.resize(4, 4, 160, 160);
@@ -277,8 +279,10 @@ TEST_CASE_METHOD(
     settle();
     CHECK(text_of(h, "callout_chip_bed") == at_target);
 
-    // The viewer leaves: the next reading shows as it is.
+    // The viewer leaves: the chip shows the reading at once, with no new one.
     watch.set_viewer_watching(false);
+    settle();
+    CHECK(text_of(h, "callout_chip_bed") == dipped);
     lv_subject_set_int(bed, 599);
     settle();
     CHECK(text_of(h, "callout_chip_bed") == dipped);

@@ -267,10 +267,6 @@ bool TemperatureSensorManager::parse_status(const nlohmann::json& status) {
     return changed;
 }
 
-void TemperatureSensorManager::renotify_readings() {
-    temp_subjects_.notify_all();
-}
-
 void TemperatureSensorManager::refresh_subjects() {
     struct Reading {
         std::string name;

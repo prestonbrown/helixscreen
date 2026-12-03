@@ -54,14 +54,6 @@ void DynamicSubjectMap::remove_missing(const std::vector<std::string>& keep) {
     }
 }
 
-void DynamicSubjectMap::notify_all() {
-    for (auto& slot : slots_) {
-        if (slot->subject.type == LV_SUBJECT_TYPE_INT) {
-            lv_subject_notify(&slot->subject);
-        }
-    }
-}
-
 void DynamicSubjectMap::clear() {
     for (auto& slot : slots_) {
         release(*slot);

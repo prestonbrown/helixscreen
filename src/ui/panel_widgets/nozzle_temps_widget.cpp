@@ -112,6 +112,11 @@ void NozzleTempsWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
     widget_obj_ = widget_obj;
     parent_screen_ = parent_screen;
     install_delete_hook(widget_obj);
+    // Readings held for a remote viewer are read again when the last one leaves.
+    helix::ui::temperature::stop_viewer_leaves(widget_obj_);
+    helix::ui::temperature::on_viewer_leaves(
+        widget_obj_,
+        [](void* self) { static_cast<NozzleTempsWidget*>(self)->reread_held_readings(); }, this);
 
     rebuild_rows();
 
@@ -176,7 +181,24 @@ void NozzleTempsWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
     spdlog::debug("[NozzleTempsWidget] Attached with {} extruder rows", extruder_rows_.size());
 }
 
+void NozzleTempsWidget::reread_held_readings() {
+    auto& temps = printer_state_.temperature_state();
+    // Looked up by name, so a row whose extruder is gone finds nothing.
+    for (ExtruderRow& row : extruder_rows_) {
+        lv_subject_t* subject = temps.get_extruder_temp_subject(row.name);
+        if (!subject || subject->type != LV_SUBJECT_TYPE_INT)
+            continue;
+        row.cached_temp = helix::ui::temperature::displayed_reading_deci(subject);
+        update_row_display(row.temp_label, row.target_label, row.cached_temp, row.cached_target,
+                           false);
+    }
+    cached_bed_temp_ = helix::ui::temperature::displayed_reading_deci(temps.get_bed_temp_subject());
+    update_row_display(bed_temp_label_, bed_target_label_, cached_bed_temp_, cached_bed_target_,
+                       true);
+}
+
 void NozzleTempsWidget::detach() {
+    helix::ui::temperature::stop_viewer_leaves(widget_obj_);
     lifetime_.invalidate();
     version_observer_.reset();
     language_observer_.reset();
@@ -298,9 +320,13 @@ void NozzleTempsWidget::rebuild_rows() {
             auto* target_lbl = row.target_label;
             row.temp_observer = helix::ui::observe<int>(
                 temp_subj, this,
-                [token, idx = extruder_rows_.size(), temp_lbl, target_lbl,
-                 temp_subj](NozzleTempsWidget* self, int /*value*/) {
+                [token, idx = extruder_rows_.size(), temp_lbl, target_lbl, temp_subj,
+                 alive = row.temp_lifetime](NozzleTempsWidget* self, int /*value*/) {
                     if (token.expired())
+                        return;
+                    // Queued: the extruder may have been dropped, and its subject freed,
+                    // earlier in the same drain. Its token reads dead before that.
+                    if (!alive || !*alive)
                         return;
                     const int temp = helix::ui::temperature::displayed_reading_deci(temp_subj);
                     if (idx < self->extruder_rows_.size()) {

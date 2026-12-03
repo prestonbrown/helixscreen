@@ -655,6 +655,8 @@ static void ui_temp_display_apply_cb(lv_xml_parser_state_t* state, const char** 
             if (subject && data && data->current_label) {
                 lv_subject_add_observer_obj(subject, current_temp_observer_cb, data->current_label,
                                             nullptr);
+                helix::ui::temperature::rerender_when_viewer_leaves(data->current_label,
+                                                                    current_temp_observer_cb);
                 const int deci = helix::ui::temperature::displayed_reading_deci(subject);
                 data->current_deci = deci;
                 data->current_temp = deci_to_degrees(deci);

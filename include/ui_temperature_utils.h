@@ -141,18 +141,29 @@ inline int held_reading_deci(int shown_deci, int reading_deci) {
  * viewer is sent. Held per subject, so every readout of one heater agrees, and asking
  * twice for one reading returns the same value. The shown value lives on the subject
  * (a marker observer LVGL frees with it, added only once a viewer watches), so a subject
- * made later at the same address starts fresh and an unwatched screen adds nothing. Graphs and
- * anything that acts on a temperature read the subject, never this. Main thread only.
+ * made later at the same address starts fresh and an unwatched screen adds nothing.
+ * A readout that calls this from an observer also registers rerender_when_viewer_leaves()
+ * or on_viewer_leaves(), so it shows the reading again when the last viewer leaves.
+ * Graphs and anything that acts on a temperature read the subject, never this. Main
+ * thread only.
  */
 int displayed_reading_deci(lv_subject_t* subject);
 
 /**
- * Re-notify every temperature reading subject once, so each readout reads it again.
- * Called when the last viewer leaves: a held readout would otherwise keep its held
- * value until its subject next notifies, and some (chamber, sensors) notify only on a
- * change. Main thread only.
+ * When the last viewer leaves, run again every observer bound to @p obj whose callback
+ * is @p readout_cb, on its own subject: displayed_reading_deci() then passes the
+ * reading through, so a held readout shows it at once, with no notify sent to the
+ * reading's subject or to anything else observing it. Bound to @p obj, so LVGL removes
+ * it with the widget. Every readout that calls displayed_reading_deci() from an
+ * observer registers this (or on_viewer_leaves()); one that does not keeps a held
+ * value until its subject next notifies. Main thread only.
  */
-void show_unheld_readings();
+void rerender_when_viewer_leaves(lv_obj_t* obj, lv_observer_cb_t readout_cb);
+
+/// For a readout that pulls its readings: call @p refresh(@p self) when the last viewer
+/// leaves. Bound to @p obj; a recycled widget removes it with stop_viewer_leaves().
+void on_viewer_leaves(lv_obj_t* obj, void (*refresh)(void* self), void* self);
+void stop_viewer_leaves(lv_obj_t* obj);
 
 // ============================================================================
 // Validation Functions

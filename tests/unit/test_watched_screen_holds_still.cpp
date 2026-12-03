@@ -39,6 +39,7 @@ namespace {
 /// Sets whether a viewer watches, and clears it when the test ends.
 struct Watch {
     explicit Watch(bool on) {
+        RemoteScreenSettingsManager::instance().init_subjects(); // as the app does at startup
         set(on);
     }
     ~Watch() {
@@ -178,26 +179,37 @@ TEST_CASE_METHOD(XMLTestFixture,
     }
 }
 
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "viewer-left handler: runs once, only when the last viewer leaves",
+TEST_CASE_METHOD(XMLTestFixture, "viewer leaving: nothing observing a reading hears it",
                  "[remote_viewer]") {
-    auto& m = RemoteScreenSettingsManager::instance();
-    int runs = 0;
-    m.set_viewer_left_handler([&] { ++runs; });
-    struct Restore {
-        ~Restore() {
-            RemoteScreenSettingsManager::instance().set_viewer_left_handler(nullptr);
-            RemoteScreenSettingsManager::instance().set_viewer_watching(false);
-        }
-    } restore;
-    m.set_viewer_watching(false);
-    m.set_viewer_watching(true);
-    m.set_viewer_watching(true);
-    CHECK(runs == 0);
-    m.set_viewer_watching(false);
-    CHECK(runs == 1);
-    m.set_viewer_watching(false);
-    CHECK(runs == 1);
+    int notifies = 0;
+    const auto count = [](lv_observer_t* o, lv_subject_t*) {
+        ++*static_cast<int*>(lv_observer_get_user_data(o));
+    };
+    lv_observer_t* bed = lv_subject_add_observer(state().temperature_state().get_bed_temp_subject(),
+                                                 count, &notifies);
+    lv_observer_t* chamber = lv_subject_add_observer(
+        state().temperature_state().get_chamber_temp_subject(), count, &notifies);
+    // A readout held on the chamber, so leaving has something to show again.
+    lv_obj_t* container = lv_obj_create(test_screen());
+    const char* attrs[] = {"bind_current", "chamber_temp", nullptr};
+    auto* display = static_cast<lv_obj_t*>(lv_xml_create(container, "temp_display", attrs));
+    REQUIRE(display != nullptr);
+    lv_obj_t* reading = lv_obj_get_child(display, 0);
+    lv_subject_t* chamber_temp = state().temperature_state().get_chamber_temp_subject();
+    lv_subject_set_int(chamber_temp, 300);
+    Watch watch(true);
+    lv_subject_notify(chamber_temp);
+    lv_subject_set_int(chamber_temp, 302);
+    REQUIRE(std::string(lv_label_get_text(reading)) == "30.0");
+
+    notifies = 0;
+    watch.set(false);
+    helix::ui::UpdateQueueTestAccess::drain_all(helix::ui::UpdateQueue::instance());
+    CHECK(std::string(lv_label_get_text(reading)) == "30.2");
+    CHECK(notifies == 0);
+    lv_observer_remove(bed);
+    lv_observer_remove(chamber);
+    lv_obj_delete(container);
 }
 
 TEST_CASE_METHOD(XMLTestFixture,
@@ -213,25 +225,45 @@ TEST_CASE_METHOD(XMLTestFixture,
     lv_subject_set_int(chamber, 243);
     REQUIRE(std::string(lv_label_get_text(reading)) == "24.3");
 
-    // What the service's handler does, against this fixture's own PrinterState (the
-    // service test covers the handler against the app's).
-    auto& m = RemoteScreenSettingsManager::instance();
-    m.set_viewer_left_handler([this] { state().temperature_state().renotify_readings(); });
-    struct Restore {
-        ~Restore() {
-            RemoteScreenSettingsManager::instance().set_viewer_left_handler(nullptr);
-            RemoteScreenSettingsManager::instance().set_viewer_watching(false);
-        }
-    } restore;
-    m.set_viewer_watching(true);
+    Watch watch(true);
     lv_subject_notify(chamber);       // the first frame the viewer sees
     lv_subject_set_int(chamber, 246); // crept up under the viewer, inside the hold
     REQUIRE(std::string(lv_label_get_text(reading)) == "24.3");
 
     // The chamber does not notify again; the readout still has to catch up.
-    m.set_viewer_watching(false);
+    watch.set(false);
     helix::ui::UpdateQueueTestAccess::drain_all(helix::ui::UpdateQueue::instance());
     CHECK(std::string(lv_label_get_text(reading)) == "24.6");
+}
+
+TEST_CASE_METHOD(
+    XMLTestFixture,
+    "temp_display: a readout bound to a mirror catches up with no change at the source",
+    "[temp_display][remote_viewer]") {
+    // A widget's own copy of a reading, set only on change (as the thermistor widget's).
+    // Static: its XML name stays registered after the case.
+    static lv_subject_t mirror{};
+    if (mirror.type == LV_SUBJECT_TYPE_INT) {
+        lv_subject_set_int(&mirror, 412);
+    } else {
+        lv_subject_init_int(&mirror, 412);
+    }
+    lv_xml_register_subject(nullptr, "test_watched_mirror_temp", &mirror);
+    lv_obj_t* container = lv_obj_create(test_screen());
+    const char* attrs[] = {"bind_current", "test_watched_mirror_temp", nullptr};
+    auto* display = static_cast<lv_obj_t*>(lv_xml_create(container, "temp_display", attrs));
+    REQUIRE(display != nullptr);
+    lv_obj_t* reading = lv_obj_get_child(display, 0);
+    REQUIRE(std::string(lv_label_get_text(reading)) == "41.2");
+
+    Watch watch(true);
+    lv_subject_notify(&mirror);       // the first frame the viewer sees
+    lv_subject_set_int(&mirror, 414); // inside the hold
+    REQUIRE(std::string(lv_label_get_text(reading)) == "41.2");
+
+    watch.set(false);
+    CHECK(std::string(lv_label_get_text(reading)) == "41.4");
+    lv_obj_delete(container);
 }
 
 TEST_CASE_METHOD(XMLTestFixture,
@@ -267,6 +299,11 @@ TEST_CASE_METHOD(XMLTestFixture,
     lv_subject_set_int(bed, 579);
     helix::ui::UpdateQueueTestAccess::drain_all(helix::ui::UpdateQueue::instance());
     CHECK(lv_color_eq(lv_obj_get_style_text_color(icon, LV_PART_MAIN), at_temp));
+
+    // The viewer leaves with no new reading: the icon classifies the raw 57.9 again.
+    watch.set(false);
+    helix::ui::UpdateQueueTestAccess::drain_all(helix::ui::UpdateQueue::instance());
+    CHECK(lv_color_eq(lv_obj_get_style_text_color(icon, LV_PART_MAIN), below));
     binder.unbind();
 }
 
