@@ -44,8 +44,8 @@ littlefs. Custom icons are not supported there, and this plan does not change th
   a file dropped while no picker is open is picked up the next time one opens. A file
   replaced under the same name re-imports, and every tile showing it redraws
   (`register_image_icon` already does that).
-- Upload UI later (phase 3): a Web Setup "Icons" section on the Files tab, the sound-theme
-  upload with a different validator (§ Threat check).
+- Upload UI in phase 1: a Web Setup "Icons" section on the Files tab, the sound-theme
+  upload with an image validator (§ Threat check).
 
 ### Formats, conversion and limits
 
@@ -53,16 +53,18 @@ Convert once, cache, decode never at draw time:
 
 1. `stat` first: a file over **512 KB** is refused unread. `stbi_info` next: a side over
    **512 px** is refused undecoded. That bounds the one transient buffer at 1 MB RGBA.
-2. Decode with `stb_image` (4 channels), the decoder `PrinterImageManager` already ships.
-   Format by magic bytes (`\x89PNG`, `FF D8 FF`, `BM`), never by extension.
-3. Classify. **Mono** when the picture carries alpha that varies, or is grayscale (no pixel's
-   chroma above a small threshold). **Color** otherwise. Mono mask: the alpha channel, or,
-   for an opaque picture (every JPG and BMP, many PNGs), the inverted luminance, so dark ink
-   on a white background reads as the glyph.
+2. Format by magic bytes (`\x89PNG`, `FF D8 FF`, `BM`), never by extension, before any
+   decoder runs: only PNG, JPEG and BMP bytes ever reach `stb_image`, so its GIF, PSD, TGA,
+   HDR, PIC and PNM loaders never see icon input. Decode with `stb_image` (4 channels), the
+   decoder `PrinterImageManager` already ships.
+3. Mask (phase 1 makes every picture mono): the alpha channel when it varies, otherwise
+   (every JPG and BMP, many PNGs) the inverted luminance, so dark ink on a white background
+   reads as the glyph. Phase 2 adds the color class: a picture whose pixels carry chroma
+   keeps its colors.
 4. Normalize to **128 px** on the long side (the largest MDI face, `mdi_icons_128`), aspect
-   kept, and write `get_helix_cache_dir("icons")/<name>.bin`: LVGL bin, `A8` for mono
-   (16 KB), `ARGB8888` for color (64 KB). The cache key is the source's size and mtime;
-   the user's file is never modified.
+   kept, and write `get_helix_cache_dir("icons")/<name>-<key>.bin`: LVGL bin, `A8` (16 KB).
+   The key is a hash of the source's size and mtime, so a replaced file imports again; the
+   user's file is never modified.
 5. **At most 64 icons**; files past that are listed, not imported.
 
 Draw path: a custom icon's name is `custom:<name>` (the prefix `PrinterImageManager` already
@@ -78,7 +80,7 @@ Memory, the 1.2 RAM rule (unload what is not in use):
 | Mask per size in use | side^2 bytes: 24 px 576 B, 64 px 4 KB, 96 px 9 KB | while any label uses that size |
 | Normalized A8 plane | 16 KB | read from the cache file to build a new size, then dropped. Today `Entry::alpha` keeps it for the process; dropping it helps plugin icons too |
 | Import transient | at most 1 MB RGBA + 64 KB | during one import, freed before the next |
-| Picker open, N custom icons | N x 576 B (24 px cells) | masks of icons no tile references are dropped when the picker closes |
+| Picker opened once, N custom icons | N x 576 B (24 px cells), 37 KB for 64 | for the process: a glyph font lives as long as a label might hold it |
 | Color icon (phase 2) | side^2 x 4 per size: 64 px 16 KB | same rule as masks |
 
 A home screen with four custom 64 px tiles holds about 16 KB on any board, Pi or AD5M/K1. The
@@ -168,7 +170,7 @@ already `scrollable="true"`.
 ```
 
 The alternative is a two-way switch over the grid ("Built-in" / "Yours"), which fits one
-grid per view at 800x480 but adds a control and a choice the user has to notice (Decision 3).
+grid per view at 800x480 but adds a control and a choice the user has to notice; not chosen.
 
 ### ESP32
 
@@ -178,10 +180,11 @@ picker shows no "Your icons" section, `is_pickable` refuses `custom:` names, and
 file carrying one (copied from a Pi) draws the tile's default. The K-Touch has no writable
 place for user files that a browser or file manager reaches.
 
-### Threat check (phase 3, the Web Setup upload)
+### Threat check (the Web Setup upload, binding for phase 1)
 
-Anything a browser can call is network-facing. The upload is the sound-theme upload with an
-image validator; it adds no new kind of route.
+Anything a browser can call is network-facing. The upload is the sound-theme upload
+(`FileUpload`, the same libhv state handler) with an image validator; it adds no new kind of
+route.
 
 | Question | Answer |
 |---|---|
@@ -191,42 +194,38 @@ image validator; it adds no new kind of route.
 | Depth and dimensions | `stbi_info_from_memory` on the arrived bytes before decoding: a side over 512 px is 400 `too_large`, so a small file cannot claim a huge canvas. 64 icons at most: 409 `limit` |
 | Name and path traversal | The name comes from the query (`?name=`), never from a filename in the body, and must match `[a-z0-9_-]{1,32}`, so it never forms a path. The extension is chosen by the sniffed magic bytes. The file is opened in `icons/` with `O_NOFOLLOW`; a symlink already there is refused |
 | Validation before storing | Written to `<name>.part`, fully decoded, classified and converted to the cache in `finish()`; only then `rename_no_replace` puts it in place. A refusal or disconnect leaves nothing. An existing name is 409 `exists`: replace is delete then upload |
-| Decoder exposure | `stb_image` runs in-process on untrusted bytes. The folder path is the wider door: Moonraker on a trusted LAN often takes uploads unauthenticated, and custom printer images have the same exposure today. Mitigations: the caps above run before any decode; define `STBI_ONLY_PNG`, `STBI_ONLY_JPEG`, `STBI_ONLY_BMP` (plus whatever thumbnails need) in the one stb implementation unit, so GIF, PSD, TGA, HDR, PIC and PNM decoders are not compiled in; a test corpus of truncated, zero-length, lying-header and wrong-magic files |
-| Reads | `GET icons` lists names, kind, status and the tiles using each. `GET icons/file?name=` serves the user's source file with its sniffed type and `X-Content-Type-Options: nosniff`; names outside the list are 404 |
+| Decoder exposure | `stb_image` runs in-process on untrusted bytes. The folder path is the wider door: Moonraker on a trusted LAN often takes uploads unauthenticated, and custom printer images have the same exposure today. Mitigations: the caps above run before any decode, and the magic-byte sniff hands `stb_image` only PNG, JPEG and BMP bytes, so its other loaders never see icon input (they stay compiled in: custom printer images accept GIF). A test corpus of truncated, zero-length, lying-header and wrong-magic files |
+| Reads | `GET icons` lists names, status and the tiles using each. `GET icons/file?name=` serves the user's source file with its sniffed type and `X-Content-Type-Options: nosniff`; names outside the list are 404 |
 | Delete | `POST icons/delete {"name"}`: 409 `in_use` naming the tiles that show it, on any printer; otherwise the source and cache file go |
-| Exact revert | An upload only adds a file, so its revert deletes it (refused once a tile uses it, 409 `in_use`). A delete keeps the source bytes in memory (at most 512 KB) as its one-deep revert, which puts the same bytes back under the same name; dropped when the server stops or browsers are forgotten. Nothing the device had is ever overwritten |
+| Exact revert | `POST icons/revert` undoes the last upload or delete. An upload only adds a file, so its revert deletes it (refused once a tile uses it, 409 `in_use`). A delete keeps the source bytes in memory (at most 512 KB) as its one-deep revert, which puts the same bytes back under the same name; dropped when the server stops or browsers are forgotten. Nothing the device had is ever overwritten |
 
 ## Phases
 
 Smallest useful first. Each phase lands on its own train.
 
-1. **Folder, import, macro picker.** `icons/` in `HELIX_USER_CONFIG_DIRS`; `UserIconStore`
-   (scan, import with the caps, A8 cache, lazy `custom:` registration, invalid list);
-   `decode_alpha` reads A8 bins and stops keeping the plane resident; `is_pickable`; the shared
-   picker's "Your icons" section; the favorite macro widget and modal accept `custom:` names;
-   `HELIX_HAS_IMAGE_ICONS`. Tests: import (each format, each refusal, classification, the
-   luminance mask), the name rule, lazy registration and fallback, the picker section and
-   selection round trip, a tile with a missing file drawing its default. User doc: the
-   folder, formats, limits, and how mono icons take the tile color.
-2. **Every icon widget, and color icons.** Fan stack, power device and thermistor take
-   `is_pickable` (their pickers already show the section through the shared helper). Color
-   icons through image glyphs, and the configure cards' disabled Color column.
-3. **Web Setup Icons section.** List with previews, upload, delete, revert, per § Threat
-   check; the `STBI_ONLY_*` trim and the malformed-file corpus land here at the latest.
+1. **Folder, import, every icon tile, Web Setup upload.** `icons/` in
+   `HELIX_USER_CONFIG_DIRS` (and the restore script's copy); the user-icon store (scan, import
+   with the caps, A8 cache, invalid list); lazy `custom:` registration through a resolver
+   hook; `decode_alpha` reads A8 bins and stops keeping the plane resident; one rule for "draw
+   this icon or the tile's default"; the shared picker's "Your icons" section, so the macro
+   button, fan stack, power device and thermistor tiles all offer custom icons;
+   `HELIX_HAS_IMAGE_ICONS`; the Web Setup Icons section (list, preview, upload, delete,
+   revert) under § Threat check. Tests: the converter (each format, each limit, malformed
+   files), the name rule and scan, the resolver (a `custom:` name draws, a missing file
+   draws the tile's default), the picker section, and the upload endpoint's refusals (too
+   big, bad type, traversal name, unauthenticated, in-use delete) and revert. User doc: the
+   folder, formats, limits, upload, and how mono icons take the tile color.
+2. **Color icons.** The color class through image glyphs, and the configure cards' disabled
+   Color column.
 
-## Decisions for Preston
+## Decided (Preston, 2026-12-02)
 
-1. **Full-color icons.** Recommend: mono in phase 1, with the mask taken from alpha or, for an
-   opaque picture, from dark ink; full color in phase 2 as promised in the thread, the Color
-   column disabled while one is picked.
-2. **Phase 1 scope.** Recommend all four icon widgets in phase 1, not macro buttons alone:
-   the picker is one shared helper, so the other three cost one validation call each plus
-   their tests.
-3. **Picker layout.** Recommend the "Your icons" section after the built-ins in the same
-   grid: no new control, one row fits unscrolled at 800x480, and 480x272 already scrolls this
-   section. Alternative: a Built-in / Yours switch over the grid.
-4. **Limits.** Recommend 64 icons, 512 KB and 512 x 512 per source file, normalized to 128 px.
-5. **The upload UI.** Recommend building it (phase 3) even though the Mainsail and Fluidd
-   file managers already reach the folder: it is the only path on an install without
-   `printer_data`, and the upload machinery exists. Deleting an icon a tile uses is refused
-   there; a file removed by hand leaves the tile on its default until the file returns.
+1. Mono first; full color is phase 2.
+2. All four icon tiles in phase 1.
+3. One grid, "Your icons" after the built-ins. Limits: 64 icons, 512 KB and 512 x 512 per
+   file, normalized to 128 px.
+4. The Web Setup upload ships in phase 1, and § Threat check is binding: pairing plus the
+   screen-lock PIN, the cross-site and rebinding defenses, the size and dimension limits,
+   validation and decoding before anything is stored, name sanitizing with no path
+   traversal, the 409 in-use delete refusal, and an exact revert, on the sound-theme
+   `FileUpload` state machine.
