@@ -107,16 +107,8 @@ template <typename Fn> static void for_each_in_tree(lv_obj_t* obj, Fn&& fn) {
     }
 }
 
-// Clear user_data on an object tree to prevent stale pointer dispatch.
-// Subclasses that stash `this` there rely on this: ClogDetectionConfigModal
-// walks up looking for the first non-null user_data and casts it to its own type
-// (clog_detection_config_modal.cpp:20), so a slot left set after teardown resolves
-// to a freed instance.
-//
-// ui_button and ui_markdown own their slot: each delete handler frees a heap
-// allocation by reading it back, so nulling it here strands that allocation.
 // The firmware registers no <ui_markdown> widget (xml_registration.cpp), so no
-// object there can own its slot that way.
+// object there can own its user_data slot.
 static bool markdown_owns_user_data(const lv_obj_t* obj) {
 #if defined(HELIX_PLATFORM_ESP32)
     (void)obj;
@@ -126,6 +118,14 @@ static bool markdown_owns_user_data(const lv_obj_t* obj) {
 #endif
 }
 
+// Clear user_data on an object tree to prevent stale pointer dispatch.
+// Subclasses that stash `this` there rely on this: ClogDetectionConfigModal
+// walks up looking for the first non-null user_data and casts it to its own type
+// (clog_detection_config_modal.cpp:20), so a slot left set after teardown resolves
+// to a freed instance.
+//
+// ui_button and ui_markdown own their slot: each delete handler frees a heap
+// allocation by reading it back, so nulling it here strands that allocation.
 static void clear_user_data_in_tree(lv_obj_t* root) {
     for_each_in_tree(root, [](lv_obj_t* obj) {
         if (lv_obj_get_user_data(obj) != nullptr && !ui_button_owns_user_data(obj) &&

@@ -110,7 +110,6 @@ static bool color_from_chosen_style(lv_obj_t* obj, lv_style_prop_t prop,
     return false;
 }
 
-// Every local colour this file writes goes through here.
 // A build with LV_USE_SPINBOX off has no spinbox class to compare against.
 static bool is_spinbox(const lv_obj_t* obj) {
 #if LV_USE_SPINBOX
@@ -121,6 +120,7 @@ static bool is_spinbox(const lv_obj_t* obj) {
 #endif
 }
 
+// Every local colour this file writes goes through here.
 static void set_palette_color(lv_obj_t* obj, lv_style_prop_t prop, lv_color_t color,
                               lv_style_selector_t selector) {
     // A color the XML author wrote inline (a token or a literal) is theirs: a
