@@ -247,6 +247,15 @@ void LaneSourceStore::trim_pending(LaneId lane, const std::function<void(Observa
     run(settled);
 }
 
+void LaneSourceStore::trim_firmware(LaneId lane, const std::function<void(Observation&)>& trim) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    auto it = lanes_.find(lane);
+    if (it == lanes_.end() || !it->second.firmware.has_value()) {
+        return;
+    }
+    trim(*it->second.firmware);
+}
+
 void LaneSourceStore::clear() {
     Settlements settled;
     {
@@ -436,6 +445,13 @@ void retract_lane_declarations(LaneId lane, const std::function<void(Observation
         trim(kept);
         ingest(lane, kept);
     }
+}
+
+void retract_firmware_fields(LaneId lane, const std::function<void(Observation&)>& trim) {
+    if (!is_lane_id(lane)) {
+        return;
+    }
+    LaneSourceStore::instance().trim_firmware(lane, trim);
 }
 
 void supersede_pending_weight(LaneId lane) {

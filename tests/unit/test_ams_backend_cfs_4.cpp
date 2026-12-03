@@ -1322,3 +1322,103 @@ TEST_CASE("CFS says when the box holds no material for a lane that names one",
         make_single_unit_box({"000003", "-1", "-1", "-1"}, {"0333536", "0333536", "-1", "-1"})));
     CHECK_FALSE(b.firmware_lacks_slot_material(0));
 }
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "CFS assigning a Spoolman spool after Clear Lane settles with the spool's brand "
+                 "before the next box poll",
+                 "[ams][cfs][firmware_writeback][brand_after_clear]") {
+    CfsOverrideRig rig("cfs_brand_after_clear");
+    CfsTestAccess::mark_running(*rig.backend);
+
+    // Post-Clear-Lane state on a seated untagged/unknown-vender bay: material_type
+    // and color_value are "-1" while vender reads "unknown". The parse falls back
+    // to "Creality" as the firmware brand until a user record states one.
+    const json cleared_box =
+        make_unit_box_explicit({"-1", "-1", "-1", "-1"}, {"-1", "-1", "-1", "-1"},
+                               {"unknown", "unknown", "none", "none"}, {"100", "100", "-1", "-1"});
+    rig.poll(cleared_box);
+    rig.backend->refresh_lane_records();
+    helix::ui::UpdateQueue::instance().drain();
+
+    // Precondition: both cleared bays hold the firmware's "Creality" fallback.
+    REQUIRE(rig.backend->get_slot_info(0).brand == "Creality");
+    REQUIRE(rig.backend->get_slot_info(1).brand == "Creality");
+
+    // Assign a Spoolman spool with an uncoded/recycled material (RePETG) to slot 0
+    // and a coded material (PLA) to slot 1. Once lane_data echoes (refresh_lane_records),
+    // the settled SlotInfo must carry the spool's brand immediately — before any
+    // subsequent box status poll arrives — because the assignment toast reads it then.
+    SlotInfo spool9 = rig.backend->get_slot_info(0);
+    spool9.spoolman_id = 9;
+    spool9.brand = "Filament PM";
+    spool9.material = "RePETG";
+    spool9.spool_name = "Proof (Recycled)";
+    spool9.color_rgb = 0x333536;
+    REQUIRE(rig.backend->commit_user_edit(0, rig.backend->get_slot_info(0), spool9).success());
+
+    SlotInfo spool10 = rig.backend->get_slot_info(1);
+    spool10.spoolman_id = 10;
+    spool10.brand = "Polymaker";
+    spool10.material = "PLA";
+    spool10.spool_name = "Jet Black";
+    spool10.color_rgb = 0x1A1A2E;
+    REQUIRE(rig.backend->commit_user_edit(1, rig.backend->get_slot_info(1), spool10).success());
+
+    rig.backend->refresh_lane_records();
+    helix::ui::UpdateQueue::instance().drain();
+
+    const SlotInfo settled0 = rig.backend->get_slot_info(0);
+    CHECK(settled0.brand == "Filament PM");
+    CHECK(settled0.material == "RePETG");
+    CHECK(settled0.spool_name == "Proof (Recycled)");
+
+    const SlotInfo settled1 = rig.backend->get_slot_info(1);
+    CHECK(settled1.brand == "Polymaker");
+    CHECK(settled1.material == "PLA");
+    CHECK(settled1.spool_name == "Jet Black");
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "CFS relabeling a Creality-coded bay with another brand settles with the new "
+                 "brand before the next box poll",
+                 "[ams][cfs][firmware_writeback][brand_after_clear]") {
+    CfsOverrideRig rig("cfs_brand_over_coded_bay");
+    CfsTestAccess::mark_running(*rig.backend);
+
+    // Both bays hold Creality Hyper PLA (101001).
+    const json coded_box =
+        make_unit_box_explicit({"101001", "101001", "-1", "-1"}, {"0FFFFFF", "0FFFFFF", "-1", "-1"},
+                               {"unknown", "unknown", "none", "none"}, {"100", "100", "-1", "-1"});
+    rig.poll(coded_box);
+    rig.backend->refresh_lane_records();
+    helix::ui::UpdateQueue::instance().drain();
+
+    REQUIRE(rig.backend->get_slot_info(0).brand == "Creality");
+    REQUIRE(rig.backend->get_slot_info(1).brand == "Creality");
+
+    // Slot 0: record-only / recycled material (ExactOnly empty -> record stands).
+    SlotInfo edit0 = rig.backend->get_slot_info(0);
+    edit0.spoolman_id = 9;
+    edit0.brand = "Filament PM";
+    edit0.material = "RePETG";
+    edit0.spool_name = "Proof (Recycled)";
+    edit0.color_rgb = 0x333536;
+    REQUIRE(rig.backend->commit_user_edit(0, rig.backend->get_slot_info(0), edit0).success());
+
+    // Slot 1: generic-coded material (000001 Generic PLA).
+    SlotInfo edit1 = rig.backend->get_slot_info(1);
+    edit1.spoolman_id = 10;
+    edit1.brand = "Polymaker";
+    edit1.material = "PLA";
+    edit1.spool_name = "Jet Black";
+    edit1.color_rgb = 0x1A1A2E;
+    REQUIRE(rig.backend->commit_user_edit(1, rig.backend->get_slot_info(1), edit1).success());
+
+    rig.backend->refresh_lane_records();
+    helix::ui::UpdateQueue::instance().drain();
+
+    CHECK(rig.backend->get_slot_info(0).brand == "Filament PM");
+    CHECK(rig.backend->get_slot_info(0).material == "RePETG");
+    CHECK(rig.backend->get_slot_info(1).brand == "Polymaker");
+    CHECK(rig.backend->get_slot_info(1).material == "PLA");
+}

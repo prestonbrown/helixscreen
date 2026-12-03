@@ -863,10 +863,11 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
                          const std::string& catalog_id,
                          MaterialCodeReach reach = MaterialCodeReach::OrRecycledBase) const;
 
-    /// Whether @p lane's record names a material this stock box has no code
-    /// of its own for. The box then carries the previous label's code or its
-    /// polymer's, and the record's material is what the lane shows. Caller
-    /// holds mutex_.
+    /// Whether @p record names a material this stock box has no code of its own
+    /// for. The box then carries the previous label's code or its polymer's,
+    /// and the record's material is what the lane shows. Caller holds mutex_.
+    [[nodiscard]] bool
+    record_material_stands_locked(const std::optional<helix::ams::Observation>& record) const;
     [[nodiscard]] bool record_material_stands_locked(helix::ams::LaneId lane) const;
 
     /// Whether @p lane's record names a brand. Caller holds mutex_.
@@ -1296,6 +1297,12 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// Fold legacy fingerprints onto the current shape and re-seed the swap
     /// tracker's baselines from the records just read. Caller holds mutex_.
     void on_lane_records_read_locked() override;
+
+    /// Retract stale Firmware brand/material fallbacks superseded by @p record
+    /// so an edit echo resolves to the record at once without waiting for the
+    /// next box status frame.
+    void reconcile_firmware_for_record(int slot_index,
+                                       const helix::ams::Observation& record) override;
 
     // Per-slot last-observed RFID fingerprint (material_type + "|" +
     // color_value, using the raw pre-strip_code strings). Shared with the

@@ -1439,11 +1439,11 @@ bool AmsBackendCfs::record_states_brand_locked(helix::ams::LaneId lane) {
     return record && record->brand && !record->brand->empty();
 }
 
-bool AmsBackendCfs::record_material_stands_locked(helix::ams::LaneId lane) const {
+bool AmsBackendCfs::record_material_stands_locked(
+    const std::optional<helix::ams::Observation>& record) const {
     if (schema_ == CfsSchema::Flat) {
         return false;
     }
-    const auto record = helix::ams::lane_sources(lane).record;
     if (!record || !record->material || record->material->empty()) {
         return false;
     }
@@ -1451,6 +1451,70 @@ bool AmsBackendCfs::record_material_stands_locked(helix::ams::LaneId lane) const
                                 record->catalog_id.value_or(std::string{}),
                                 MaterialCodeReach::ExactOnly)
         .empty();
+}
+
+bool AmsBackendCfs::record_material_stands_locked(helix::ams::LaneId lane) const {
+    return record_material_stands_locked(helix::ams::lane_sources(lane).record);
+}
+
+void AmsBackendCfs::reconcile_firmware_for_record(int slot_index,
+                                                  const helix::ams::Observation& record) {
+    const helix::ams::LaneId lane = lane_id(slot_index);
+    const auto existing = helix::ams::lane_sources(lane).firmware;
+    if (!existing.has_value() ||
+        (!existing->brand.has_value() && !existing->material.has_value())) {
+        return;
+    }
+
+    bool drop_material = false;
+    bool drop_brand = false;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (schema_ == CfsSchema::Flat) {
+            return;
+        }
+        const bool record_has_brand = record.brand.has_value() && !record.brand->empty();
+        const bool record_stands = record_material_stands_locked(record);
+        if (record_stands) {
+            drop_material = true;
+            drop_brand = true;
+        } else if (record_has_brand) {
+            // Mirror the two brand-yield rules in file_box_readings:
+            // 1. A bay with no material code only carries a vender fallback
+            //    guess ("Creality" from "unknown"), which yields to any user
+            //    brand (e.g. Clear Lane followed by a Spoolman link).
+            // 2. A material that maps to a Generic box code replaces any prior
+            //    branded code with a Generic code whose echo leaves
+            //    firmware.brand unset.
+            if (bays_without_material_.count(slot_index) != 0) {
+                drop_brand = true;
+            } else if (record.material && !record.material->empty()) {
+                const std::string code = material_code_locked(
+                    *record.material, *record.brand, record.catalog_id.value_or(std::string{}),
+                    MaterialCodeReach::ExactOnly);
+                if (!code.empty()) {
+                    const auto catalog = FilamentCatalog::load_codes_cached("cfs");
+                    const auto* f = catalog->resolve_code("cfs", CfsMaterialDb::strip_code(code));
+                    if (f != nullptr && f->brand == "Generic") {
+                        drop_brand = true;
+                    }
+                }
+            }
+        }
+    }
+
+    if (!drop_material && !drop_brand) {
+        return;
+    }
+    helix::ams::retract_firmware_fields(lane,
+                                        [drop_material, drop_brand](helix::ams::Observation& fw) {
+                                            if (drop_material) {
+                                                fw.material.reset();
+                                            }
+                                            if (drop_brand) {
+                                                fw.brand.reset();
+                                            }
+                                        });
 }
 
 std::optional<helix::ams::TagReading> AmsBackendCfs::tag_reading(int slot_index) const {
