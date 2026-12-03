@@ -102,6 +102,25 @@ EOF
     contains "on_part_reset" "$output"
 }
 
+@test "the gate resolves a \$prop hold callback set in C++ attributes" {
+    printf '%s\n' '<component><api><prop name="hold_callback" type="string"/></api>' \
+        '<view name="item" extends="lv_obj"><event_cb trigger="long_pressed" callback="$hold_callback"/></view></component>' \
+        > "$ROOT/ui_xml/item.xml"
+    cat > "$ROOT/src/list.cpp" <<'EOF'
+void List::build() {
+    const char* attrs[] = {"hold_callback", "on_item_hold", nullptr};
+    lv_xml_create(parent, "item", attrs);
+}
+void List::register_callbacks() {
+    lv_xml_register_event_cb(nullptr, "on_item_hold", [](lv_event_t* e) { edit(); });
+}
+EOF
+    run python3 scripts/check_hold_ends_press.py --root "$ROOT"
+    [ "$status" -eq 1 ]
+    contains "on_item_hold" "$output"
+    contains "neither calls" "$output"
+}
+
 @test "the commit hook runs the hold gate" {
     run grep -q 'QC_ALL=.*qc_hold_ends_press' scripts/quality-checks.sh
     [ "$status" -eq 0 ]
