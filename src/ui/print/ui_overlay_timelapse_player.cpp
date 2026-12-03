@@ -47,6 +47,11 @@ void open_timelapse_player(const std::string& path, const std::string& title) {
     get_global_timelapse_player().play(path, title);
 }
 
+void open_timelapse_stream(StreamOpener open, const std::string& title,
+                           std::function<void()> on_unplayable) {
+    get_global_timelapse_player().play_stream(std::move(open), title, std::move(on_unplayable));
+}
+
 TimelapsePlayerOverlay::TimelapsePlayerOverlay() = default;
 
 TimelapsePlayerOverlay::~TimelapsePlayerOverlay() {
@@ -102,7 +107,22 @@ lv_obj_t* TimelapsePlayerOverlay::create(lv_obj_t* parent) {
 
 void TimelapsePlayerOverlay::play(const std::string& path, const std::string& title) {
     path_ = path;
+    open_stream_ = nullptr;
+    on_unplayable_ = nullptr;
     title_ = title;
+    show_on_top();
+}
+
+void TimelapsePlayerOverlay::play_stream(StreamOpener open, const std::string& title,
+                                         std::function<void()> on_unplayable) {
+    path_.clear();
+    open_stream_ = std::move(open);
+    on_unplayable_ = std::move(on_unplayable);
+    title_ = title;
+    show_on_top();
+}
+
+void TimelapsePlayerOverlay::show_on_top() {
     show(lv_screen_active());
     if (overlay_root_) {
         // Above any modal the library left open, like the other full-screen views.
@@ -134,7 +154,11 @@ helix::timelapse::FrameExchange::Stats TimelapsePlayerOverlay::frame_stats() {
 
 void TimelapsePlayerOverlay::start_decoder() {
     stop_decoder();
-    if (path_.empty()) {
+    std::shared_ptr<helix::timelapse::StreamedVideo> stream;
+    if (open_stream_) {
+        stream = open_stream_();
+    }
+    if (path_.empty() && !stream) {
         set_state(kFailed);
         return;
     }
@@ -160,6 +184,7 @@ void TimelapsePlayerOverlay::start_decoder() {
 
     helix::timelapse::PlayerDecoder::Config config;
     config.path = path_;
+    config.stream = stream;
     config.box = {static_cast<int>(lv_display_get_horizontal_resolution(disp)),
                   static_cast<int>(lv_display_get_vertical_resolution(disp))};
     config.format = format_;
@@ -182,8 +207,9 @@ void TimelapsePlayerOverlay::start_decoder() {
     };
 
     decoder_ = std::make_unique<helix::timelapse::PlayerDecoder>();
-    spdlog::info("[{}] Playing {} ({}x{} {})", get_name(), path_, config.box.width,
-                 config.box.height, helix::timelapse::ffmpeg_pix_fmt_name(format_));
+    spdlog::info("[{}] Playing {}{} ({}x{} {})", get_name(), stream ? stream->name() : path_,
+                 stream ? " by range from the printer" : "", config.box.width, config.box.height,
+                 helix::timelapse::ffmpeg_pix_fmt_name(format_));
     decoder_->start(std::move(config), std::move(events));
     start_present_timer();
 }
@@ -234,8 +260,17 @@ void TimelapsePlayerOverlay::on_info(const helix::timelapse::VideoInfo& info) {
 }
 
 void TimelapsePlayerOverlay::on_end(bool failed) {
+    if (failed && open_stream_ && on_unplayable_ && decoder_ &&
+        decoder_->exchange().stats().published == 0) {
+        spdlog::warn("[{}] Could not stream {}; handing it back to download", get_name(), title_);
+        auto fallback = std::move(on_unplayable_);
+        on_unplayable_ = nullptr;
+        close();
+        fallback();
+        return;
+    }
     if (failed) {
-        spdlog::warn("[{}] Could not decode {}", get_name(), path_);
+        spdlog::warn("[{}] Could not decode {}", get_name(), path_.empty() ? title_ : path_);
         cancel_present_timer();
         set_state(kFailed);
         return;
@@ -448,6 +483,15 @@ void TimelapsePlayerOverlay::scrub_released() {
 void helix::ui::open_timelapse_player(const std::string& path, const std::string&) {
     spdlog::debug("[Timelapse Player] Compiled out (HELIX_HAS_TIMELAPSE_VIEWER=0); ignoring {}",
                   path);
+}
+
+void helix::ui::open_timelapse_stream(StreamOpener, const std::string& title,
+                                      std::function<void()> on_unplayable) {
+    spdlog::debug(
+        "[Timelapse Player] Compiled out (HELIX_HAS_TIMELAPSE_VIEWER=0); not streaming {}", title);
+    if (on_unplayable) {
+        on_unplayable();
+    }
 }
 
 #endif // HELIX_HAS_TIMELAPSE_VIEWER

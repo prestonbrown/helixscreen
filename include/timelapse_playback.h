@@ -25,6 +25,7 @@ namespace helix::timelapse {
 /// What a tap on a timelapse video does on this host.
 enum class VideoOpenAction {
     PlayInApp,        ///< The video is on this disk: decode it here
+    StreamInApp,      ///< Moonraker is on another host: decode it here, read by range as it plays
     DownloadThenPlay, ///< Moonraker is on another host: fetch the file, then decode it here
     PhoneQr,          ///< No in-app player: show a QR code of the video's URL for a phone
     NoPlayerToast,    ///< No player and no URL a phone could reach: say so
@@ -34,8 +35,11 @@ struct VideoOpenInputs {
     bool decoder_available = false; ///< player_backend_available(): this host can decode video
     bool board_can_decode = false;  ///< inapp_player_supported() for this board
     bool moonraker_local = false;   ///< the video is on this host's disk
-    bool print_active = false;      ///< a print holds the machine; its CPU is not ours to spend
-    std::string phone_url;          ///< phone_video_url()'s answer; empty when none
+    /// A remote video can be read by range here: the transport opens a range
+    /// reader and the backend decodes from one (stream_backend_available())
+    bool can_stream = false;
+    bool print_active = false; ///< a print holds the machine; its CPU is not ours to spend
+    std::string phone_url;     ///< phone_video_url()'s answer; empty when none
 };
 
 /// The one rule both entry points (the library's card tap and History) follow.

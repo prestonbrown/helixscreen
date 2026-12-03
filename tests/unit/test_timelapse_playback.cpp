@@ -28,10 +28,22 @@ TEST_CASE("Video open: a decoder on a capable board plays in the app",
           VideoOpenAction::PlayInApp);
 }
 
-TEST_CASE("Video open: a remote Moonraker's video is downloaded, then played in the app",
+TEST_CASE("Video open: a remote Moonraker's video streams where it can, else downloads",
           "[timelapse][player][routing]") {
-    CHECK(choose_video_open_action(inputs(true, true, false, "http://x/v.mp4")) ==
-          VideoOpenAction::DownloadThenPlay);
+    VideoOpenInputs remote = inputs(true, true, false, "http://x/v.mp4");
+    CHECK(choose_video_open_action(remote) == VideoOpenAction::DownloadThenPlay);
+    remote.can_stream = true;
+    CHECK(choose_video_open_action(remote) == VideoOpenAction::StreamInApp);
+
+    // A local file is opened from disk whatever the stream backend says.
+    VideoOpenInputs local = inputs(true, true, true, "");
+    local.can_stream = true;
+    CHECK(choose_video_open_action(local) == VideoOpenAction::PlayInApp);
+
+    // Streaming needs the decoder like any other in-app play.
+    VideoOpenInputs no_decoder = inputs(false, true, false, "http://x/v.mp4");
+    no_decoder.can_stream = true;
+    CHECK(choose_video_open_action(no_decoder) == VideoOpenAction::PhoneQr);
 }
 
 TEST_CASE("Video open: without a decoder or on a weak board, the phone QR, else a toast",
@@ -48,6 +60,7 @@ TEST_CASE("Video open: without a decoder or on a weak board, the phone QR, else 
 
 TEST_CASE("Video open: the card badge follows the action", "[timelapse][player][routing]") {
     CHECK(tap_badge_for(VideoOpenAction::PlayInApp) == 1);
+    CHECK(tap_badge_for(VideoOpenAction::StreamInApp) == 1);
     CHECK(tap_badge_for(VideoOpenAction::DownloadThenPlay) == 1);
     CHECK(tap_badge_for(VideoOpenAction::PhoneQr) == 2);
     CHECK(tap_badge_for(VideoOpenAction::NoPlayerToast) == 0);
@@ -68,6 +81,10 @@ TEST_CASE("Video open: during a print a tap goes to the phone, as thumbnails wai
     };
     CHECK(printing(true, "http://x/v.mp4") == VideoOpenAction::PhoneQr);
     CHECK(printing(false, "http://x/v.mp4") == VideoOpenAction::PhoneQr);
+    VideoOpenInputs streaming = inputs(true, true, false, "http://x/v.mp4");
+    streaming.can_stream = true;
+    streaming.print_active = true;
+    CHECK(choose_video_open_action(streaming) == VideoOpenAction::PhoneQr);
     CHECK(printing(true, "") == VideoOpenAction::NoPlayerToast);
 }
 

@@ -7,6 +7,7 @@
 #include "core/file_io.h"
 #include "core/gcode_filename.h"
 #include "core/http_executor.h"
+#include "http_range_reader.h"
 #include "http_request_epoch.h"
 #include "hv/HttpClient.h"
 #include "hv/herr.h"
@@ -293,6 +294,21 @@ bool MoonrakerFileTransferAPI::supports_tail_reads() const {
 
 bool MoonrakerFileTransferAPI::supports_range_reads() const {
     return true;
+}
+
+std::unique_ptr<helix::IFileRangeReader>
+MoonrakerFileTransferAPI::open_range_reader(const std::string& root, const std::string& path) {
+    if (http_base_url_.empty() || !is_safe_path(path)) {
+        return nullptr;
+    }
+    const std::string url =
+        http_base_url_ + "/server/files/" + root + "/" + HUrl::escape(path, "/.-_");
+    // Without libhv TLS an https server is reachable only through the platform
+    // bridge, which returns whole bodies and cannot read by parts.
+    if (helix::needs_platform_tls(url, HV_WITH_SSL)) {
+        return nullptr;
+    }
+    return std::make_unique<helix::http_range::HttpRangeReader>(url);
 }
 
 namespace {

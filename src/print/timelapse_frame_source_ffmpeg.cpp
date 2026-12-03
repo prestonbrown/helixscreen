@@ -11,6 +11,7 @@
 #include "cloexec_pipe.h"
 #include "system/child_process.h"
 #include "system/process_runner.h"
+#include "timelapse_stream.h"
 #include "timelapse_thumbnailer.h"
 
 #include <spdlog/spdlog.h>
@@ -105,6 +106,31 @@ std::optional<VideoInfo> probe_video(const std::string& path, const std::atomic<
     // before it complains that no output was named.
     const CommandResult header = run(ffmpeg_header_args(path), kProbeTimeoutSec);
     return parse_ffmpeg_header(header.output);
+}
+
+// ffmpeg and ffprobe read a stream through its loopback URL: the API key and
+// the remote connection stay in this process, and only the URL's random token
+// reaches the children's command lines.
+
+bool stream_backend_available() {
+    return ffmpeg_on_path();
+}
+
+std::unique_ptr<FrameSource> make_stream_frame_source(StreamedVideo& video,
+                                                      const std::atomic<bool>& /*cancel*/) {
+    std::string url = video.loopback_url();
+    if (url.empty()) {
+        return nullptr;
+    }
+    return std::make_unique<FfmpegFrameSource>(std::move(url));
+}
+
+std::optional<VideoInfo> probe_stream(StreamedVideo& video, const std::atomic<bool>& cancel) {
+    const std::string url = video.loopback_url();
+    if (url.empty()) {
+        return std::nullopt;
+    }
+    return probe_video(url, cancel);
 }
 
 // --- FfmpegFrameSource ---

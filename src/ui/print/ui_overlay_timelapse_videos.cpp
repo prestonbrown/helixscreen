@@ -39,6 +39,7 @@
 #include "timelapse_download.h"
 #include "timelapse_frame_source.h"
 #include "timelapse_state.h"
+#include "timelapse_stream.h"
 #include "timelapse_thumbnailer.h"
 #include "ui/ui_widget_helpers.h"
 
@@ -701,6 +702,7 @@ void TimelapseVideosOverlay::detect_playback_capability() {
 
     has_ffmpeg_ = helix::timelapse::ffmpeg_on_path();
     decoder_available_ = helix::timelapse::player_backend_available();
+    stream_available_ = decoder_available_ && helix::timelapse::stream_backend_available();
     board_can_decode_ = cached_board_can_decode;
 
     // Remote vs same-host playback path follows the live connection verdict
@@ -714,9 +716,9 @@ void TimelapseVideosOverlay::detect_playback_capability() {
                        helix::timelapse::tap_badge_for(
                            helix::timelapse::choose_video_open_action(open_inputs(""))));
 
-    spdlog::info("[{}] Playback capability: decoder={} ffmpeg={} board_can_decode={} local={} "
-                 "lan_ip='{}'",
-                 get_name(), decoder_available_, has_ffmpeg_, board_can_decode_,
+    spdlog::info("[{}] Playback capability: decoder={} stream={} ffmpeg={} board_can_decode={} "
+                 "local={} lan_ip='{}'",
+                 get_name(), decoder_available_, stream_available_, has_ffmpeg_, board_can_decode_,
                  is_local_moonraker_, lan_ipv4_);
 }
 
@@ -726,6 +728,7 @@ TimelapseVideosOverlay::open_inputs(const std::string& filename) const {
     in.decoder_available = decoder_available_;
     in.board_can_decode = board_can_decode_;
     in.moonraker_local = is_local_moonraker_;
+    in.can_stream = stream_available_;
     in.print_active =
         lv_subject_get_int(get_printer_state().print_state().get_print_active_subject()) != 0;
     in.phone_url = phone_url_for(filename);
@@ -797,6 +800,9 @@ void TimelapseVideosOverlay::open_video(const std::string& filename) {
     case helix::timelapse::VideoOpenAction::PlayInApp:
     case helix::timelapse::VideoOpenAction::DownloadThenPlay:
         play_video(filename);
+        return;
+    case helix::timelapse::VideoOpenAction::StreamInApp:
+        stream_video(filename);
         return;
     case helix::timelapse::VideoOpenAction::PhoneQr:
         spdlog::info("[{}] No player this screen can show; offering {} to a phone", get_name(),
@@ -897,6 +903,45 @@ void TimelapseVideosOverlay::play_video(const std::string& filename) {
         break;
     }
     start_download(filename, dest_path, listed_size);
+}
+
+void TimelapseVideosOverlay::stream_video(const std::string& filename) {
+    if (!api_) {
+        return;
+    }
+    // Opening a reader costs no network traffic; a transport that has none to
+    // offer (an https server on a build without TLS) leaves the download path.
+    auto first = api_->transfers().open_range_reader("timelapse", filename);
+    if (!first) {
+        spdlog::info("[{}] {} cannot be read by range here; downloading it", get_name(), filename);
+        play_video(filename);
+        return;
+    }
+    spdlog::info("[{}] Streaming remote video '{}'", get_name(), filename);
+    // The first decoder run takes the reader opened above; a replay after the
+    // player was left and reopened opens a new one, from the same printer only.
+    auto pending = std::make_shared<std::unique_ptr<helix::IFileRangeReader>>(std::move(first));
+    const std::string base_url = api_->get_http_base_url();
+    helix::ui::StreamOpener open =
+        [pending, base_url, filename]() -> std::shared_ptr<helix::timelapse::StreamedVideo> {
+        std::unique_ptr<helix::IFileRangeReader> reader = std::move(*pending);
+        if (!reader) {
+            helix::IMoonrakerAPI* api = get_moonraker_api();
+            if (!api || api->get_http_base_url() != base_url) {
+                return nullptr;
+            }
+            reader = api->transfers().open_range_reader("timelapse", filename);
+        }
+        if (!reader) {
+            return nullptr;
+        }
+        return std::make_shared<helix::timelapse::StreamedVideo>(std::move(reader), filename);
+    };
+    auto tok = lifetime_.token();
+    helix::ui::open_timelapse_stream(std::move(open), filename, [this, tok, filename]() {
+        tok.defer("TimelapseVideosOverlay::stream_fallback",
+                  [this, filename]() { play_video(filename); });
+    });
 }
 
 std::string TimelapseVideosOverlay::download_dir() {
@@ -1116,6 +1161,8 @@ void TimelapseVideosOverlay::cleanup() {
 }
 
 void TimelapseVideosOverlay::play_video(const std::string&) {}
+
+void TimelapseVideosOverlay::stream_video(const std::string&) {}
 
 void TimelapseVideosOverlay::apply_timelapse_root(const std::vector<FileRoot>&) {}
 

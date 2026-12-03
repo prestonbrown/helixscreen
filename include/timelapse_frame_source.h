@@ -25,6 +25,8 @@
 
 namespace helix::timelapse {
 
+class StreamedVideo;
+
 /// What one next_frame() call produced.
 enum class FrameRead {
     Frame,   ///< a whole frame is in the caller's buffer
@@ -73,6 +75,19 @@ class FrameSource {
 /// The video's size, rate and duration. BLOCKING; ends early once @p cancel
 /// turns true.
 std::optional<VideoInfo> probe_video(const std::string& path, const std::atomic<bool>& cancel);
+
+/// Whether this host can decode a video read by range from another host
+/// (StreamedVideo). Where it cannot, a remote video is downloaded first.
+[[nodiscard]] bool stream_backend_available();
+
+/// A source that decodes @p video, which must outlive it; null when this host
+/// cannot stream. @p cancel as make_frame_source().
+[[nodiscard]] std::unique_ptr<FrameSource>
+make_stream_frame_source(StreamedVideo& video, const std::atomic<bool>& cancel);
+
+/// probe_video() for @p video. BLOCKING; ends early once @p cancel turns true
+/// or the stream is cancelled.
+std::optional<VideoInfo> probe_stream(StreamedVideo& video, const std::atomic<bool>& cancel);
 
 } // namespace helix::timelapse
 

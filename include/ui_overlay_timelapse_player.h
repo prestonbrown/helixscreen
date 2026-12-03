@@ -5,6 +5,18 @@
 
 #include "helix_features.h"
 
+#include <functional>
+#include <memory>
+
+namespace helix::timelapse {
+class StreamedVideo;
+}
+
+namespace helix::ui {
+/// Makes a fresh stream of a remote video for each decoder run.
+using StreamOpener = std::function<std::shared_ptr<helix::timelapse::StreamedVideo>()>;
+} // namespace helix::ui
+
 #if HELIX_HAS_TIMELAPSE_VIEWER
 
 #include "ui_widget_ref.h"
@@ -17,6 +29,7 @@
 #include "subject_managed_panel.h"
 #include "timelapse_player_decoder.h"
 
+#include <functional>
 #include <memory>
 #include <string>
 
@@ -60,6 +73,14 @@ class TimelapsePlayerOverlay : public OverlayBase {
     /// Open the player on the video at @p path, titled @p title.
     void play(const std::string& path, const std::string& title);
 
+    /// Open the player on a video on another host, read by range: @p open
+    /// makes a fresh stream for every decoder run. When the stream fails before
+    /// its first frame (a server that cannot seek, a decoder that cannot read
+    /// it), the player closes and @p on_unplayable runs on the main thread in
+    /// place of the failed state.
+    void play_stream(StreamOpener open, const std::string& title,
+                     std::function<void()> on_unplayable);
+
     /// Frames shown and dropped so far, for logs and perf runs.
     [[nodiscard]] helix::timelapse::FrameExchange::Stats frame_stats();
 
@@ -68,6 +89,7 @@ class TimelapsePlayerOverlay : public OverlayBase {
 
     enum State { kLoading = 0, kPlaying = 1, kPaused = 2, kEnded = 3, kFailed = 4 };
 
+    void show_on_top();
     void start_decoder();
     void stop_decoder();
     /// The presentation timer: runs while frames can arrive (playing, or ended
@@ -97,6 +119,8 @@ class TimelapsePlayerOverlay : public OverlayBase {
     void on_ui_destroyed() override;
 
     std::string path_;
+    StreamOpener open_stream_;
+    std::function<void()> on_unplayable_;
     std::string title_;
     helix::timelapse::RawPixelFormat format_ = helix::timelapse::RawPixelFormat::Xrgb8888;
     std::unique_ptr<helix::timelapse::PlayerDecoder> decoder_;
@@ -137,5 +161,10 @@ namespace helix::ui {
 
 /// Play the video at @p path on this screen; a no-op on builds without the viewer.
 void open_timelapse_player(const std::string& path, const std::string& title);
+
+/// TimelapsePlayerOverlay::play_stream(); builds without the viewer run
+/// @p on_unplayable at once.
+void open_timelapse_stream(StreamOpener open, const std::string& title,
+                           std::function<void()> on_unplayable);
 
 } // namespace helix::ui

@@ -117,6 +117,10 @@ class TimelapseVideosOverlay : public OverlayBase {
 
     void confirm_delete(const std::string& filename);
 
+    /// Play remote @p filename read by range from the printer; download it
+    /// instead when it cannot be streamed.
+    void stream_video(const std::string& filename);
+
     /// Where remote videos are copied before they play.
     [[nodiscard]] static std::string download_dir();
     /// Copy @p filename from the remote Moonraker to @p dest_path, showing
@@ -144,6 +148,7 @@ class TimelapseVideosOverlay : public OverlayBase {
     std::vector<VideoEntry> videos_;
     bool has_ffmpeg_ = false;        ///< thumbnails can be extracted from videos
     bool decoder_available_ = false; ///< the in-app player can decode here
+    bool stream_available_ = false;  ///< the in-app player can decode a stream here
     bool board_can_decode_ = false;
     bool is_local_moonraker_ = false;
     std::string timelapse_root_; ///< Moonraker's "timelapse" root on disk, when reported

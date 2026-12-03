@@ -17,7 +17,10 @@ namespace helix::timelapse {
 
 VideoOpenAction choose_video_open_action(const VideoOpenInputs& in) {
     if (in.decoder_available && in.board_can_decode && !in.print_active) {
-        return in.moonraker_local ? VideoOpenAction::PlayInApp : VideoOpenAction::DownloadThenPlay;
+        if (in.moonraker_local) {
+            return VideoOpenAction::PlayInApp;
+        }
+        return in.can_stream ? VideoOpenAction::StreamInApp : VideoOpenAction::DownloadThenPlay;
     }
     return in.phone_url.empty() ? VideoOpenAction::NoPlayerToast : VideoOpenAction::PhoneQr;
 }
@@ -25,6 +28,7 @@ VideoOpenAction choose_video_open_action(const VideoOpenInputs& in) {
 int tap_badge_for(VideoOpenAction action) {
     switch (action) {
     case VideoOpenAction::PlayInApp:
+    case VideoOpenAction::StreamInApp:
     case VideoOpenAction::DownloadThenPlay:
         return 1;
     case VideoOpenAction::PhoneQr:
