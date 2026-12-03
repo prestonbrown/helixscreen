@@ -176,6 +176,15 @@ class WiFiManager {
                  bool is_hidden = false);
 
     /**
+     * @brief Join a network the backend reported as saved, with its stored key
+     *
+     * Same lifecycle and callback as connect(). A stored key the network
+     * rejects completes with WiFiResult::AUTHENTICATION_FAILED; no saved entry
+     * completes with WiFiResult::NETWORK_NOT_FOUND.
+     */
+    void connect_saved(const std::string& ssid, ConnectCallback on_complete);
+
+    /**
      * @brief Disconnect from current network (on the control lane)
      *
      * Warns the user when the backend refuses, or when WiFi control does not
@@ -778,9 +787,13 @@ class WiFiManager {
     ScanRequest request_scan(bool user_refresh);
     void apply_scan_trigger_result(const WiFiError& result, bool user_refresh);
 
-    // Bumped by connect() and disconnect(), so a connect result arriving after
+    // Bumped by every join and by disconnect(), so a connect result arriving after
     // the attempt was superseded is dropped. LVGL thread only.
     uint64_t connect_generation_ = 0;
+    /// Shared body of connect() and connect_saved(): @p join runs the
+    /// backend call on the control lane.
+    void start_join(const std::string& ssid, ConnectCallback on_complete,
+                    std::function<WiFiError(WifiBackend&)> join);
     void apply_connect_result(uint64_t generation, const std::string& ssid,
                               const WiFiError& result);
 

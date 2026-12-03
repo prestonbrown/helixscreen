@@ -90,10 +90,12 @@ std::vector<WiFiNetwork> wifi_merge_networks_by_ssid(const std::vector<WiFiNetwo
         // The losing BSS still contributes its band: this is the whole point of
         // the merge. Without it a 5GHz twin simply disappears (helixscreen#1189).
         uint8_t merged_bands = static_cast<uint8_t>(existing.band_mask | net.band_mask);
+        const bool merged_saved = existing.saved || net.saved;
         if (net.signal_strength > existing.signal_strength) {
             existing = net;
         }
         existing.band_mask = merged_bands;
+        existing.saved = merged_saved;
     }
 
     return kept;

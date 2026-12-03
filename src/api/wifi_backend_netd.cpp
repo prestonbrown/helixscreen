@@ -13,6 +13,7 @@
 // Linux Implementation: netd line-protocol client
 // ============================================================================
 
+#include <algorithm>
 #include <cctype>
 #include <cerrno>
 #include <cstdlib>
@@ -970,6 +971,7 @@ WiFiError WifiBackendNetd::get_scan_results(std::vector<WiFiNetwork>& networks) 
         for (const auto& row : scan_rows_) {
             per_bss.emplace_back(row.ssid, wifi_signal_percent_from_dbm(row.signal_dbm),
                                  row.secured, row.secured ? "PSK" : "", row.frequency_mhz);
+            per_bss.back().saved = row.saved;
         }
     }
     // One row per SSID: mesh and dual-band APs broadcast several BSSes, and
@@ -1052,6 +1054,21 @@ WiFiError WifiBackendNetd::connect_network(const std::string& ssid, const std::s
             "netd connection is down; join was not requested");
     }
     return WiFiErrorHelper::success();
+}
+
+WiFiError WifiBackendNetd::connect_saved_network(const std::string& ssid) {
+    bool saved = false;
+    {
+        std::lock_guard<std::mutex> lock(scan_mutex_);
+        saved = std::any_of(scan_rows_.begin(), scan_rows_.end(),
+                            [&ssid](const auto& row) { return row.saved && row.ssid == ssid; });
+    }
+    if (!saved) {
+        return WiFiError(WiFiResult::NETWORK_NOT_FOUND, "netd reports no saved entry",
+                         "This network is not saved", "Enter the network password");
+    }
+    // A CONNECT_WIFI without psk leaves the daemon on its stored key.
+    return connect_network(ssid, "", false);
 }
 
 WiFiError WifiBackendNetd::disconnect_network() {

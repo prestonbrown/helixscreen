@@ -46,7 +46,9 @@ class TestableNMBackend : public WifiBackendNetworkManager {
     // Expose private methods for unit testing via public wrappers
     using WifiBackendNetworkManager::connect_argv;
     using WifiBackendNetworkManager::is_polkit_permission_error;
+    using WifiBackendNetworkManager::parse_profile_ssid;
     using WifiBackendNetworkManager::parse_scan_output;
+    using WifiBackendNetworkManager::parse_wifi_profile_uuids;
     using WifiBackendNetworkManager::split_nmcli_fields;
     using WifiBackendNetworkManager::validate_input;
 
@@ -173,6 +175,10 @@ struct FakeNmcliDir {
         count_file = dir + "/count";
 
         std::string script = R"SH(#!/bin/sh
+if [ -n "$NMCLI_CONN_DIR" ] && [ "$4" = "connection" ]; then
+  cat "$NMCLI_CONN_DIR/${7:-list}" 2>/dev/null
+  exit 0
+fi
 n=$(($(cat "$NMCLI_COUNT" 2>/dev/null || echo 0) + 1))
 echo "$n" > "$NMCLI_COUNT"
 if [ -n "$NMCLI_FAIL_ALL" ]; then
@@ -193,8 +199,8 @@ exit 0
         ::setenv("NMCLI_COUNT", count_file.c_str(), 1);
     }
     ~FakeNmcliDir() {
-        for (const char* var :
-             {"NMCLI_ARGV", "NMCLI_COUNT", "NMCLI_FAIL_FIRST", "NMCLI_FAIL_ALL"}) {
+        for (const char* var : {"NMCLI_ARGV", "NMCLI_COUNT", "NMCLI_FAIL_FIRST", "NMCLI_FAIL_ALL",
+                                "NMCLI_CONN_DIR"}) {
             ::unsetenv(var);
         }
         std::error_code ec;
@@ -210,6 +216,20 @@ exit 0
     /// Every invocation fails with `stderr_line` on stderr and nothing on stdout.
     void fail_all(const char* stderr_line) {
         ::setenv("NMCLI_FAIL_ALL", stderr_line, 1);
+    }
+
+    /// Saved profiles NetworkManager lists, as (uuid, ssid). Profile reads
+    /// answer from these and are not counted in call_count().
+    void set_profiles(const std::vector<std::pair<std::string, std::string>>& profiles) {
+        const std::string conn_dir = dir + "/conn";
+        std::filesystem::create_directories(conn_dir);
+        ::setenv("NMCLI_CONN_DIR", conn_dir.c_str(), 1);
+        std::string list = "802-3-ethernet:0b1c2d3e-0000-4000-8000-000000000001\n";
+        for (const auto& [uuid, ssid] : profiles) {
+            list += "802-11-wireless:" + uuid + "\n";
+            std::ofstream(conn_dir + "/" + uuid) << "802-11-wireless.ssid:" << ssid << "\n";
+        }
+        std::ofstream(conn_dir + "/list") << list;
     }
 
     /// How many times the fake nmcli was exec'd.
@@ -980,6 +1000,63 @@ TEST_CASE("NM backend: an unreachable daemon allows the wpa_supplicant fallback"
 
     REQUIRE(result.result == WiFiResult::SERVICE_NOT_RUNNING);
     CHECK(backend.supports_wpa_supplicant_fallback());
+}
+
+// ============================================================================
+// Saved profiles
+// ============================================================================
+
+TEST_CASE("NM backend: saved Wi-Fi profiles parse from connection show",
+          "[network][nm][parsing][wifi_saved]") {
+    TestableNMBackend backend;
+    CHECK(backend.parse_wifi_profile_uuids(
+              "802-3-ethernet:0b1c2d3e-0000-4000-8000-000000000001\n"
+              "802-11-wireless:5f1c2d3e-aaaa-4bbb-8ccc-0123456789ab\n"
+              "802-11-wireless:not a uuid; rm -rf /\n"
+              "802-11-wireless:A1B2C3D4-0000-4000-8000-00000000000F\n") ==
+          std::vector<std::string>{"5f1c2d3e-aaaa-4bbb-8ccc-0123456789ab",
+                                   "A1B2C3D4-0000-4000-8000-00000000000F"});
+    CHECK(backend.parse_profile_ssid("802-11-wireless.ssid:Home Net\n") == "Home Net");
+    // nmcli escapes a colon in terse output; an unescaped one still rejoins.
+    CHECK(backend.parse_profile_ssid("802-11-wireless.ssid:a\\:b\n") == "a:b");
+    CHECK(backend.parse_profile_ssid("802-11-wireless.ssid:a:b\n") == "a:b");
+    CHECK(backend.parse_profile_ssid("").empty());
+}
+
+// [slow]: each section forks the fake nmcli shell script, about 0.1 s.
+TEST_CASE("NM backend: a saved join activates the stored profile with no password",
+          "[network][nm][wifi_saved][slow]") {
+    FakeNmcliDir fake;
+    ScopedPathPrepend path_prepend(fake.dir);
+    fake.set_profiles({{"5f1c2d3e-aaaa-4bbb-8ccc-0123456789ab", "Home"}});
+
+    std::atomic<bool> connected{false};
+    std::atomic<bool> auth_failed{false};
+    TestableNMBackend backend;
+    backend.force_running("wlan0");
+    backend.register_event_callback("CONNECTED", [&](const std::string&) { connected = true; });
+    backend.register_event_callback("AUTH_FAILED", [&](const std::string&) { auth_failed = true; });
+
+    SECTION("joins with the profile's own secret") {
+        REQUIRE(backend.connect_saved_network("Home").success());
+        REQUIRE(helix_test::wait_until([&connected] { return connected.load(); }, 8000));
+        CHECK(fake.argv_lines() ==
+              std::vector<std::string>{"device", "wifi", "connect", "Home", "ifname", "wlan0"});
+    }
+
+    SECTION("a network with no profile is refused before nmcli connects") {
+        CHECK(backend.connect_saved_network("Cafe").result == WiFiResult::NETWORK_NOT_FOUND);
+        CHECK(fake.call_count() == 0);
+    }
+
+    SECTION("a rejected profile asks for a password and keeps the profile") {
+        // The stale-profile error is the one the password join answers by
+        // deleting the profile; a saved join has no password to retry with.
+        fake.fail_first();
+        REQUIRE(backend.connect_saved_network("Home").success());
+        REQUIRE(helix_test::wait_until([&auth_failed] { return auth_failed.load(); }, 8000));
+        CHECK(fake.call_count() == 1);
+    }
 }
 
 #else

@@ -218,6 +218,9 @@ struct WiFiNetwork {
     std::string security_type; ///< Security type ("WPA2", "WPA3", "WEP", "Open")
     int frequency_mhz{0};      ///< Frequency of the strongest BSS in MHz (0 = unknown)
     uint8_t band_mask{0};      ///< OR of WiFiBandFlag for every band this SSID was seen on
+    /// The backend holds credentials for this SSID, so connect_saved_network()
+    /// can join it without a password.
+    bool saved{false};
 
     WiFiNetwork() : signal_strength(0), is_secured(false) {}
 
@@ -452,6 +455,23 @@ class WifiBackend {
      */
     virtual WiFiError connect_network(const std::string& ssid, const std::string& password,
                                       bool is_hidden = false) = 0;
+
+    /**
+     * @brief Join a network with the credentials the backend already holds (async)
+     *
+     * For a network get_scan_results() reported as `saved`. The stored key is
+     * used as is and never rewritten, so a saved WPA network is not turned into
+     * an open one by an empty password. Results arrive through the same events
+     * as connect_network(); a rejected stored key fires "AUTH_FAILED".
+     *
+     * @return NETWORK_NOT_FOUND when no saved entry exists for @p ssid,
+     *         NOT_SUPPORTED on a backend that keeps no credentials
+     */
+    virtual WiFiError connect_saved_network(const std::string& ssid) {
+        (void)ssid;
+        return WiFiError(WiFiResult::NOT_SUPPORTED, "Backend keeps no saved credentials",
+                         "Enter the network password");
+    }
 
     /**
      * @brief Disconnect from current network
