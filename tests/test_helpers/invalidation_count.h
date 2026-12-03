@@ -6,35 +6,54 @@
 #include "core/update_queue.h"
 #include "lvgl/lvgl.h"
 
+#include <cstdint>
+#include <vector>
+
 namespace helix::test {
 
-namespace detail {
-inline int& invalidation_count() {
-    static int count = 0;
-    return count;
-}
-inline void count_invalidation(lv_event_t* /*e*/) {
-    ++invalidation_count();
-}
-} // namespace detail
+/// Records every area invalidated on `disp`, for as long as it lives.
+class InvalidatedAreas {
+  public:
+    explicit InvalidatedAreas(lv_display_t* disp) : disp_(disp) {
+        lv_display_add_event_cb(disp_, on_invalidate, LV_EVENT_INVALIDATE_AREA, this);
+    }
+    ~InvalidatedAreas() {
+        lv_display_remove_event_cb_with_user_data(disp_, on_invalidate, this);
+    }
+    InvalidatedAreas(const InvalidatedAreas&) = delete;
+    InvalidatedAreas& operator=(const InvalidatedAreas&) = delete;
 
-/// Repaint requests @p fn causes on @p obj's display, counted through the next refresh
+    /// The pixels the recorded areas cover, overlaps counted twice.
+    int64_t pixels() const {
+        int64_t sum = 0;
+        for (const lv_area_t& a : areas) {
+            sum += static_cast<int64_t>(lv_area_get_width(&a)) * lv_area_get_height(&a);
+        }
+        return sum;
+    }
+
+    std::vector<lv_area_t> areas;
+
+  private:
+    static void on_invalidate(lv_event_t* e) {
+        auto* self = static_cast<InvalidatedAreas*>(lv_event_get_user_data(e));
+        self->areas.push_back(*static_cast<const lv_area_t*>(lv_event_get_param(e)));
+    }
+
+    lv_display_t* disp_;
+};
+
+/// Areas @p fn invalidates on @p obj's display, counted through the next refresh
 /// (labels repaint from the layout pass), after a refresh has drawn everything queued
 /// before it.
 template <typename Fn> int invalidations_during(lv_obj_t* obj, Fn&& fn) {
     helix::ui::UpdateQueue::instance().drain_until_empty();
     lv_refr_now(nullptr);
-    lv_display_t* disp = lv_obj_get_display(obj);
-    detail::invalidation_count() = 0;
-    // A partial-mode display reports each area; a full-mode one asks for a refresh.
-    lv_display_add_event_cb(disp, detail::count_invalidation, LV_EVENT_INVALIDATE_AREA, nullptr);
-    lv_display_add_event_cb(disp, detail::count_invalidation, LV_EVENT_REFR_REQUEST, nullptr);
+    InvalidatedAreas invalidated(lv_obj_get_display(obj));
     fn();
     helix::ui::UpdateQueue::instance().drain_until_empty();
     lv_refr_now(nullptr);
-    lv_display_remove_event_cb_with_user_data(disp, detail::count_invalidation, nullptr);
-    lv_display_remove_event_cb_with_user_data(disp, detail::count_invalidation, nullptr);
-    return detail::invalidation_count();
+    return static_cast<int>(invalidated.areas.size());
 }
 
 } // namespace helix::test
