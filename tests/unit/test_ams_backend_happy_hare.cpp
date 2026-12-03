@@ -7824,3 +7824,23 @@ TEST_CASE("a gate's filament name follows Happy Hare through a clear and a new s
     CHECK(firmware().spool_name == std::optional<std::string>("PETG Clear"));
     CHECK_FALSE(helix::ams::lane_sources(rig.reg->lane_id(3)).pending.has_value());
 }
+
+TEST_CASE("Happy Hare's gate_name names the gate over gate_filament_name",
+          "[ams][happy_hare][lane_sources]") {
+    TuningRig rig;
+    rig.connect();
+    const auto spool_name = [&rig]() {
+        return helix::ams::lane_sources(rig.reg->lane_id(3)).firmware->spool_name;
+    };
+    rig.reg->feed_mmu_status(
+        {{"gate_name", {"", "", "", "PETG Clear"}}, {"gate_filament_name", {"", "", "", "PETG"}}});
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(spool_name() == std::optional<std::string>("PETG Clear"));
+    // A later frame moving only gate_filament_name, a clear included, leaves it.
+    rig.reg->feed_mmu_status({{"gate_filament_name", {"", "", "", "ABS Black"}}});
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(spool_name() == std::optional<std::string>("PETG Clear"));
+    rig.reg->feed_mmu_status({{"gate_filament_name", {"", "", "", ""}}});
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(spool_name() == std::optional<std::string>("PETG Clear"));
+}
