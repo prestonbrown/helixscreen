@@ -6,7 +6,6 @@
 #include "ui_gcode_viewer.h"
 #include "ui_utils.h"
 
-#include "config.h"
 #include "core/update_queue.h"
 #include "file_analysis.h"
 #include "gcode_preview_setup.h"
@@ -339,12 +338,15 @@ bool PrintPreviewController::try_adopt_handoff(const std::string& filename) {
     if (!gcode_viewer_ || !is_load_for_effective_print(filename)) {
         return false;
     }
-    if (!helix::ui::gcode_viewer_has_handoff_for(filename)) {
+    if (!helix::ui::gcode_viewer_has_handoff()) {
         return false;
     }
-    auto* cfg = Config::get_instance();
-    if (!helix::ui::preview_viewer_enabled() ||
-        !cfg->get<bool>("/display/gcode_3d_enabled", true)) {
+    if (!helix::ui::gcode_viewer_has_handoff_for(filename)) {
+        // Stale slot for a different file: discard immediately.
+        helix::ui::gcode_viewer_discard_handoff();
+        return false;
+    }
+    if (!helix::ui::preview_fetch_enabled()) {
         helix::ui::gcode_viewer_discard_handoff();
         return false;
     }
@@ -375,6 +377,10 @@ void PrintPreviewController::load_for_viewing(const std::string& filename) {
         return;
     }
 
+    // ensure_current() queues this fetch through a debounce timer (up
+    // to 5s), and the print can move on before the timer fires. Checking here
+    // avoids starting a cache lookup, metadata fetch or download for a print
+    // that is already known to be the wrong one.
     if (!is_load_for_effective_print(filename)) {
         spdlog::debug("[{}] Skipping G-code fetch for '{}': no longer the effective print ('{}')",
                       log_tag_, filename,
@@ -633,6 +639,11 @@ void PrintPreviewController::ensure_current() {
     }
 
     if (action.load_gcode) {
+        // Discard any parked slot belonging to a different print immediately.
+        if (helix::ui::gcode_viewer_has_handoff() &&
+            !helix::ui::gcode_viewer_has_handoff_for(desired)) {
+            helix::ui::gcode_viewer_discard_handoff();
+        }
         // Fast path: adopt parked parsed G-code immediately in 2D mode, where
         // adoption adds no 3D geometry or VBOs. In 3D mode, keep the deferred
         // timer so DetailView's GL teardown and heap trim return its VBOs/mesh

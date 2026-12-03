@@ -834,9 +834,9 @@ struct ParkedGcodeHandoff {
     helix::gcode::PauseScanPtr pause_scan;
     std::unique_ptr<helix::gcode::GCodeStreamingController> streaming_controller;
     helix::gcode::PreviewCacheLease file_lease;
+    uint64_t source_file_bytes = 0;
     lv_timer_t* expiry_timer = nullptr;
     bool active = false;
-    bool deinit_registered = false;
 
     void cancel_expiry_timer() {
         if (expiry_timer) {
@@ -855,6 +855,35 @@ ParkedGcodeHandoff& handoff_slot() {
     return slot;
 }
 
+void arm_handoff_slot(ParkedGcodeHandoff& slot, const std::string& file_key,
+                      const std::string& local_path) {
+    // Register unconditionally: register_deinit() replaces in place for the
+    // same name, and this stays valid even after a ProcessExit teardown in tests.
+    StaticSubjectRegistry::instance().register_deinit(
+        "GcodeViewerHandoff", []() { helix::ui::gcode_viewer_discard_handoff(); },
+        StaticSubjectRegistry::Lifetime::ProcessRunOnSwitch);
+
+    slot.file_key = file_key;
+    slot.file_lease.reset(local_path);
+    slot.active = true;
+
+    if (lv_is_initialized()) {
+        slot.expiry_timer = lv_timer_create(
+            [](lv_timer_t* timer) {
+                auto& s = handoff_slot();
+                if (s.expiry_timer == timer) {
+                    s.expiry_timer = nullptr; // auto-deleted after one-shot
+                }
+                spdlog::debug("[GCode Viewer] Parked handoff expired after {}ms", kHandoffExpiryMs);
+                helix::ui::gcode_viewer_discard_handoff();
+            },
+            kHandoffExpiryMs, nullptr);
+        if (slot.expiry_timer) {
+            lv_timer_set_repeat_count(slot.expiry_timer, 1);
+        }
+    }
+}
+
 } // namespace
 
 void helix::ui::gcode_viewer_discard_handoff() {
@@ -869,6 +898,7 @@ void helix::ui::gcode_viewer_discard_handoff() {
     slot.gcode_file.reset();
     slot.pause_scan.reset();
     slot.streaming_controller.reset();
+    slot.source_file_bytes = 0;
     if (!slot.file_lease.empty()) {
         const std::string path = slot.file_lease.path();
         if (helix::ui::is_reclaimable_download(path, get_helix_cache_dir("gcode_temp"))) {
@@ -891,68 +921,55 @@ bool helix::ui::gcode_viewer_park_handoff(lv_obj_t* source_viewer, const std::st
         return false;
     }
 
+    // Measure the backing file before moving gcode_file out so adopt_handoff()
+    // can honor the destination viewer's streaming threshold.
+    uint64_t file_bytes = 0;
+    if (!local_path.empty()) {
+        file_bytes = helix::text_io::file_size(local_path).value_or(0);
+    } else if (has_full && !st->gcode_file->filename.empty()) {
+        file_bytes = helix::text_io::file_size(st->gcode_file->filename).value_or(0);
+    }
+
     // Drop any previous parked entry before extracting the new one.
     gcode_viewer_discard_handoff();
 
-    // Teardown order matches gcode_viewer_clear(): destroy 2D renderer before
-    // moving streaming_controller_ (ghost thread holds raw pointer), and join
-    // any build thread before moving gcode_file.
+    // Destroy 2D renderer before moving streaming_controller_ (ghost thread
+    // holds a raw pointer), and join any build thread before moving gcode_file.
     crash_handler::breadcrumb::note("layer_renderer", "handoff_park_pre");
     st->layer_renderer_2d_.reset();
     crash_handler::breadcrumb::note("layer_renderer", "handoff_park_post");
     st->cancel_build();
-    st->bump_generation();
-    remove_loading_ui(st);
 
     auto& slot = handoff_slot();
-    if (!slot.deinit_registered) {
-        slot.deinit_registered = true;
-        StaticSubjectRegistry::instance().register_deinit(
-            "GcodeViewerHandoff", []() { helix::ui::gcode_viewer_discard_handoff(); },
-            StaticSubjectRegistry::Lifetime::ProcessRunOnSwitch);
-    }
-    slot.file_key = file_key;
     slot.gcode_file = std::move(st->gcode_file);
     slot.pause_scan = std::move(st->pause_scan);
     slot.streaming_controller = std::move(st->streaming_controller_);
-    slot.file_lease.reset(local_path);
-    slot.active = true;
+    slot.source_file_bytes = file_bytes;
+    arm_handoff_slot(slot, file_key, local_path);
 
-    st->view_options.tool_colors.clear();
-    st->applied_3d.tool_colors.clear();
-    st->viewer_state = GcodeViewerState::Empty;
-    helix::telemetry_context::gcode_renderer_loaded.store(false, std::memory_order_relaxed);
-#ifdef ENABLE_3D_RENDERER
-    helix::ui::record_render_rate(helix::gcode::render_schedule::last_measured_rate().load());
-    if (st->renderer_) {
-        st->renderer_->release_geometry();
-        st->renderer_->clear_cached_frame();
-    }
-#endif
-    lv_obj_invalidate(source_viewer);
-    if (st->clear_callback) {
-        st->clear_callback(source_viewer, st->clear_callback_user_data);
-    }
-
-    if (lv_is_initialized()) {
-        slot.expiry_timer = lv_timer_create(
-            [](lv_timer_t* timer) {
-                auto& s = handoff_slot();
-                if (s.expiry_timer == timer) {
-                    s.expiry_timer = nullptr; // auto-deleted after one-shot
-                }
-                spdlog::debug("[GCode Viewer] Parked handoff expired after {}ms", kHandoffExpiryMs);
-                helix::ui::gcode_viewer_discard_handoff();
-            },
-            kHandoffExpiryMs, nullptr);
-        if (slot.expiry_timer) {
-            lv_timer_set_repeat_count(slot.expiry_timer, 1);
-        }
-    }
+    // Delegate the rest of the source viewer cleanup to gcode_viewer_clear().
+    helix::ui::gcode_viewer_clear(source_viewer);
 
     spdlog::info("[GCode Viewer] Parked {} handoff for '{}'",
                  slot.gcode_file ? "parsed" : "streaming", file_key);
     return true;
+}
+
+bool helix::ui::gcode_viewer_park_file_handoff(const std::string& file_key,
+                                               const std::string& local_path) {
+    if (file_key.empty() || local_path.empty()) {
+        return false;
+    }
+    gcode_viewer_discard_handoff();
+    auto& slot = handoff_slot();
+    slot.source_file_bytes = helix::text_io::file_size(local_path).value_or(0);
+    arm_handoff_slot(slot, file_key, local_path);
+    spdlog::debug("[GCode Viewer] Parked file-only handoff for '{}'", file_key);
+    return true;
+}
+
+bool helix::ui::gcode_viewer_has_handoff() {
+    return handoff_slot().active;
 }
 
 bool helix::ui::gcode_viewer_has_handoff_for(const std::string& file_key) {
@@ -979,10 +996,34 @@ bool helix::ui::gcode_viewer_adopt_handoff(lv_obj_t* dest_viewer, const std::str
         return false;
     }
 
+    const bool has_stream = slot.streaming_controller && slot.streaming_controller->is_open();
+    const bool has_full = slot.gcode_file != nullptr;
+    if (!has_stream && !has_full) {
+        // File-only slot: leave the lease parked for GcodePreviewFetcher's cache
+        // lookup (bounded by the 15s expiry / discard rules).
+        return false;
+    }
+
+    // Honor the destination viewer's streaming policy: DetailView opts out of
+    // streaming on 3D builds, so a full parse of a large file must not force
+    // PrintStatus off streaming (and onto a full 3D mesh for the whole print).
+    if (!has_stream && has_full && load_streams(st, slot.source_file_bytes, false)) {
+        spdlog::info("[GCode Viewer] Declining full-parse handoff for '{}' (destination viewer "
+                     "streams {}KB); keeping file lease for streaming load",
+                     file_key, slot.source_file_bytes / 1024);
+        slot.gcode_file.reset();
+        slot.pause_scan.reset();
+        if (slot.file_lease.empty()) {
+            gcode_viewer_discard_handoff();
+        }
+        return false;
+    }
+
     // Consume the parked slot into locals before mutating dest_viewer.
     slot.cancel_expiry_timer();
     slot.active = false;
     slot.file_key.clear();
+    slot.source_file_bytes = 0;
     auto gcode_file = std::move(slot.gcode_file);
     auto pause_scan = std::move(slot.pause_scan);
     auto streaming_controller = std::move(slot.streaming_controller);
@@ -995,7 +1036,7 @@ bool helix::ui::gcode_viewer_adopt_handoff(lv_obj_t* dest_viewer, const std::str
 
     reset_viewer_data_for_load(st);
 
-    if (streaming_controller && streaming_controller->is_open()) {
+    if (has_stream) {
         st->streaming_controller_ = std::move(streaming_controller);
         st->pause_scan = std::move(pause_scan);
         spdlog::info("[GCode Viewer] Adopted streaming handoff for '{}' ({} layers)", file_key,
@@ -1004,24 +1045,20 @@ bool helix::ui::gcode_viewer_adopt_handoff(lv_obj_t* dest_viewer, const std::str
         return true;
     }
 
-    if (gcode_file) {
 #ifdef ENABLE_3D_RENDERER
-        const bool gpu_given_up = st->renderer_ && st->renderer_->render_failed();
+    const bool gpu_given_up = st->renderer_ && st->renderer_->render_failed();
 #else
-        const bool gpu_given_up = true;
+    const bool gpu_given_up = true;
 #endif
-        const bool force_2d = gpu_given_up && !st->is_using_2d_mode();
-        spdlog::info("[GCode Viewer] Adopted parsed handoff for '{}' ({} layers, {} segments)",
-                     file_key, gcode_file->layers.size(), gcode_file->total_segments);
-        finish_full_load_on_ui(dest_viewer, st, std::move(gcode_file), std::move(pause_scan),
+    const bool force_2d = gpu_given_up && !st->is_using_2d_mode();
+    spdlog::info("[GCode Viewer] Adopted parsed handoff for '{}' ({} layers, {} segments)",
+                 file_key, gcode_file->layers.size(), gcode_file->total_segments);
+    finish_full_load_on_ui(dest_viewer, st, std::move(gcode_file), std::move(pause_scan),
 #ifdef ENABLE_3D_RENDERER
-                               nullptr,
+                           nullptr,
 #endif
-                               force_2d);
-        return true;
-    }
-
-    return false;
+                           force_2d);
+    return true;
 }
 
 #ifdef ENABLE_3D_RENDERER

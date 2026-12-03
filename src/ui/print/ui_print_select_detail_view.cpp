@@ -569,7 +569,6 @@ void PrintSelectDetailView::show(const std::string& filename, const std::string&
         exclude_objects_.clear_objects();
     }
     picks_held_for_start_ = false;
-    preserve_temp_gcode_for_print_ = false;
 
     current_filename_ = filename;
     current_path_ = current_path;
@@ -963,14 +962,23 @@ void PrintSelectDetailView::on_activate() {
 }
 
 void PrintSelectDetailView::park_preview_for_print_start() {
-    if (!gcode_viewer_ || current_filename_.empty() || viewer_file_ != current_filename_) {
+    if (current_filename_.empty()) {
         return;
     }
     const std::string key = helix::gcode::join_gcode_path(current_path_, current_filename_);
+    // Idempotent: do not overwrite a parsed slot already parked for this file
+    // when hide_detail_view and on_deactivating both run for the same start.
+    if (helix::ui::gcode_viewer_has_handoff_for(key)) {
+        return;
+    }
     const std::string local = !temp_gcode_lease_.empty() ? temp_gcode_lease_.path() : std::string{};
-    if (helix::ui::gcode_viewer_park_handoff(gcode_viewer_, key, local)) {
-        preserve_temp_gcode_for_print_ = true;
+    if (gcode_viewer_ && viewer_file_ == current_filename_ &&
+        helix::ui::gcode_viewer_park_handoff(gcode_viewer_, key, local)) {
         gcode_loaded_ = false;
+        return;
+    }
+    if (!local.empty()) {
+        helix::ui::gcode_viewer_park_file_handoff(key, local);
     }
 }
 
@@ -990,8 +998,6 @@ void PrintSelectDetailView::on_deactivating(DeactivateReason reason) {
     if (reason == DeactivateReason::Shutdown) {
         helix::ui::gcode_viewer_discard_handoff();
     }
-    preserve_temp_gcode_for_print_ =
-        reason == DeactivateReason::NavigateAway && picks_held_for_start_;
 
     // The owning panel's close bookkeeping runs for every dismissal path —
     // this hook is the only one ESC/go_back() and a navbar switch reach. The
@@ -1000,13 +1006,13 @@ void PrintSelectDetailView::on_deactivating(DeactivateReason reason) {
         on_dismissed_cb_();
     }
 
-    // Clear and pause gcode viewer immediately so the old model doesn't
-    // linger when the user selects a different file. When closing for a print
-    // start, park parsed data for PrintStatus first (idempotent if already parked).
+    // When closing for a print start, park parsed data (or a file-only lease)
+    // for PrintStatus before clearing. The parked slot owns the lease under its
+    // 15s expiry / discard rules so on_ui_destroyed() never leaves unowned files.
+    if (reason == DeactivateReason::NavigateAway && picks_held_for_start_) {
+        park_preview_for_print_start();
+    }
     if (gcode_viewer_) {
-        if (preserve_temp_gcode_for_print_) {
-            park_preview_for_print_start();
-        }
         helix::ui::gcode_viewer_clear(gcode_viewer_);
         helix::ui::gcode_viewer_set_paused(gcode_viewer_, true);
     }
@@ -1207,23 +1213,19 @@ void PrintSelectDetailView::on_ui_destroyed() {
     // fire start_print() against a destroyed view (ghost-print guard).
     on_loaded_cb_ = nullptr;
 
-    const bool preserve_for_print = preserve_temp_gcode_for_print_;
-    preserve_temp_gcode_for_print_ = false;
     if (!temp_gcode_lease_.empty()) {
         const std::string path = temp_gcode_lease_.path();
         temp_gcode_lease_.reset();
-        if (!preserve_for_print) {
-            reclaim_download(path);
-        }
+        reclaim_download(path);
     }
 
     // The destroyed session's callers no longer want a shared download still in
     // flight: drop them. A running transfer finishes on its own and removes the
     // file when nobody claims it, and a fresh open joins it meanwhile, so the
-    // canonical file is removed here only when no transfer is writing it and
-    // it was not preserved for an incoming print start.
+    // canonical file is removed here only when no transfer is writing it (and
+    // reclaim_download() keeps it if a parked handoff or PrintStatus leases it).
     gcode_fetcher_.cancel();
-    if (!preserve_for_print && !gcode_fetcher_.is_downloading(canonical_gcode_path())) {
+    if (!gcode_fetcher_.is_downloading(canonical_gcode_path())) {
         reclaim_download(canonical_gcode_path());
     }
 

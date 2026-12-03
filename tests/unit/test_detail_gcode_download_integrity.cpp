@@ -37,6 +37,7 @@
  */
 
 #include "ui_callback_helpers.h"
+#include "ui_gcode_viewer.h"
 #include "ui_modal.h"
 #include "ui_print_select_detail_view.h"
 
@@ -998,7 +999,7 @@ TEST_CASE_METHOD(DetailDownloadFixture,
         CHECK_FALSE(std::filesystem::exists(cached));
     }
 
-    SECTION("hiding for a print start keeps the cached file for PrintStatus") {
+    SECTION("hiding for a print start parks a bounded file-only lease that reclaims on expiry") {
         view_.show(key, "", "PLA", {"#E2DEDB", "#080A0D", "#F4C032", "#E72F1D"}, {}, size, 4244);
         drain_queue_chain();
         REQUIRE(wait_until([this]() { return ready(); }, 15000));
@@ -1008,8 +1009,15 @@ TEST_CASE_METHOD(DetailDownloadFixture,
         pop_and_drain();
         process_lvgl(300);
 
+        // Kept on disk under the parked handoff slot's lease while PrintStatus
+        // transitions, then reclaimed automatically when the 15s slot expires
+        // without PrintStatus taking ownership (no unowned temp leak).
+        CHECK(helix::ui::gcode_viewer_has_handoff_for(key));
         CHECK(std::filesystem::exists(cached));
-        std::filesystem::remove(cached);
+
+        process_lvgl(15100);
+        CHECK_FALSE(helix::ui::gcode_viewer_has_handoff_for(key));
+        CHECK_FALSE(std::filesystem::exists(cached));
     }
 
     SECTION("closing normally respects another owner's preview cache lease") {

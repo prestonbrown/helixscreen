@@ -872,9 +872,6 @@ class PrintSelectDetailView : public OverlayBase {
     ObserverGuard exclude_capability_observer_;
     /// See hold_picks_for_start().
     bool picks_held_for_start_ = false;
-    /// True when the view deactivated for a print start, so on_ui_destroyed()
-    /// leaves the downloaded gcode_temp copy on disk for PrintStatus to reuse.
-    bool preserve_temp_gcode_for_print_ = false;
     /// 1 when the skip button shows (pre_start_exclude_available()).
     helix::Subject detail_exclude_available_{};
     helix::Subject detail_exclude_pick_count_{};

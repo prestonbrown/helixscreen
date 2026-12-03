@@ -5,7 +5,9 @@
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/print_status_preview_fixture.h"
 #include "../test_helpers/scoped_cache_dir.h"
+#include "../test_helpers/scoped_env.h"
 #include "app_globals.h"
+#include "config.h"
 #include "core/static_subject_registry.h"
 #include "gcode_parser.h"
 #include "gcode_preview_cache.h"
@@ -240,34 +242,86 @@ TEST_CASE_METHOD(print_status_preview_test::PrintStatusPreviewFixture,
 
     SECTION("in 3D mode, keeps the 5s defer on ensure_current and adopts when the timer fires") {
         helix::ui::gcode_viewer_set_render_mode(viewer, helix::GcodeViewerRenderMode::Render3D);
-        if (!helix::ui::gcode_viewer_is_using_2d_mode(viewer)) {
-            auto file = make_minimal_gcode_file(kFile);
-            const helix::gcode::ParsedGCodeFile* original_ptr = file.get();
-            helix::test_access::gcode_viewer_install_loaded_file(src, std::move(file));
-            const std::string temp_path = plant_temp_gcode(kFile);
-            REQUIRE(helix::ui::gcode_viewer_park_handoff(src, kFile, temp_path));
-
-            // ensure_current() must NOT adopt synchronously in 3D mode (lets
-            // DetailView finish GL teardown + heap trim before PrintStatus builds
-            // its own 3D mesh).
-            controller.ensure_current();
-            CHECK_FALSE(helix::ui::gcode_viewer_has_content(viewer));
-            CHECK(helix::ui::gcode_viewer_has_handoff_for(kFile));
-
-            // Once the 5s defer fires, load_for_viewing() adopts the parked file
-            // with zero downloads.
-            process_lvgl(5100);
-            helix::test_access::gcode_viewer_wait_for_build(viewer);
-            helix::ui::UpdateQueue::instance().drain_until_empty();
-
-            CHECK(transfers_.held_count() == 0);
-            CHECK(helix::ui::gcode_viewer_has_content(viewer));
-            CHECK(helix::ui::gcode_viewer_get_parsed_file(viewer) == original_ptr);
-            CHECK(controller.gcode_displayed_file() == kFile);
-
-            controller.on_print_ended();
-            CHECK_FALSE(std::filesystem::exists(temp_path));
+        if (helix::ui::gcode_viewer_is_using_2d_mode(viewer)) {
+            controller.detach_widgets();
+            helix::ui::gcode_viewer_clear(viewer);
+            helix::ui::gcode_viewer_clear(src);
+            SKIP("3D GLES renderer unavailable in this build");
         }
+        auto file = make_minimal_gcode_file(kFile);
+        const helix::gcode::ParsedGCodeFile* original_ptr = file.get();
+        helix::test_access::gcode_viewer_install_loaded_file(src, std::move(file));
+        const std::string temp_path = plant_temp_gcode(kFile);
+        REQUIRE(helix::ui::gcode_viewer_park_handoff(src, kFile, temp_path));
+
+        // ensure_current() must NOT adopt synchronously in 3D mode (lets
+        // DetailView finish GL teardown + heap trim before PrintStatus builds
+        // its own 3D mesh).
+        controller.ensure_current();
+        CHECK_FALSE(helix::ui::gcode_viewer_has_content(viewer));
+        CHECK(helix::ui::gcode_viewer_has_handoff_for(kFile));
+
+        // Once the 5s defer fires, load_for_viewing() adopts the parked file
+        // with zero downloads.
+        process_lvgl(5100);
+        helix::test_access::gcode_viewer_wait_for_build(viewer);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+
+        CHECK(transfers_.held_count() == 0);
+        CHECK(helix::ui::gcode_viewer_has_content(viewer));
+        CHECK(helix::ui::gcode_viewer_get_parsed_file(viewer) == original_ptr);
+        CHECK(controller.gcode_displayed_file() == kFile);
+
+        controller.on_print_ended();
+        CHECK_FALSE(std::filesystem::exists(temp_path));
+    }
+
+    SECTION("a parked slot for a different file is discarded on ensure_current") {
+        auto file = make_minimal_gcode_file("other.gcode");
+        helix::test_access::gcode_viewer_install_loaded_file(src, std::move(file));
+        const std::string other_temp = plant_temp_gcode("other.gcode");
+        REQUIRE(helix::ui::gcode_viewer_park_handoff(src, "other.gcode", other_temp));
+        REQUIRE(helix::ui::gcode_viewer_has_handoff_for("other.gcode"));
+
+        controller.ensure_current();
+
+        CHECK_FALSE(helix::ui::gcode_viewer_has_handoff());
+        CHECK_FALSE(std::filesystem::exists(other_temp));
+        controller.cancel_pending_load();
+    }
+
+    SECTION("when /display/gcode_3d_enabled is false, try_adopt discards the parked slot") {
+        auto* cfg = helix::Config::get_instance();
+        const bool prev = cfg->get<bool>("/display/gcode_3d_enabled", true);
+        cfg->set("/display/gcode_3d_enabled", false);
+
+        auto file = make_minimal_gcode_file(kFile);
+        helix::test_access::gcode_viewer_install_loaded_file(src, std::move(file));
+        const std::string temp_path = plant_temp_gcode(kFile);
+        REQUIRE(helix::ui::gcode_viewer_park_handoff(src, kFile, temp_path));
+
+        controller.ensure_current();
+        cfg->set("/display/gcode_3d_enabled", prev);
+
+        CHECK_FALSE(helix::ui::gcode_viewer_has_handoff());
+        CHECK_FALSE(helix::ui::gcode_viewer_has_content(viewer));
+        CHECK_FALSE(std::filesystem::exists(temp_path));
+        controller.cancel_pending_load();
+    }
+
+    SECTION("a full-parse handoff is declined when the destination viewer streams") {
+        helix::ScopedEnv force_stream("HELIX_GCODE_STREAMING", "on");
+        auto file = make_minimal_gcode_file(kFile);
+        helix::test_access::gcode_viewer_install_loaded_file(src, std::move(file));
+        const std::string temp_path = plant_temp_gcode(kFile);
+        REQUIRE(helix::ui::gcode_viewer_park_handoff(src, kFile, temp_path));
+
+        CHECK_FALSE(helix::ui::gcode_viewer_adopt_handoff(viewer, kFile));
+        CHECK_FALSE(helix::ui::gcode_viewer_has_content(viewer));
+        // Backing file stays leased for streaming fetch until discarded/expired.
+        CHECK(std::filesystem::exists(temp_path));
+        helix::ui::gcode_viewer_discard_handoff();
+        CHECK_FALSE(std::filesystem::exists(temp_path));
     }
 
     controller.detach_widgets();

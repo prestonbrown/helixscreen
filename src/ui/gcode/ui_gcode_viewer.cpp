@@ -1188,6 +1188,14 @@ bool helix::ui::gcode_viewer_park_handoff(lv_obj_t*, const std::string&, const s
     return false;
 }
 
+bool helix::ui::gcode_viewer_park_file_handoff(const std::string&, const std::string&) {
+    return false;
+}
+
+bool helix::ui::gcode_viewer_has_handoff() {
+    return false;
+}
+
 bool helix::ui::gcode_viewer_has_handoff_for(const std::string&) {
     return false;
 }

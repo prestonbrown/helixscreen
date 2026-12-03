@@ -534,3 +534,73 @@ TEST_CASE_METHOD(
     CHECK(status_failed == 0);
     CHECK(status_path == shared_path);
 }
+
+TEST_CASE_METHOD(FetcherFixture,
+                 "Fetcher: two fetchers on one cache path share one transfer even if initiator "
+                 "cancels or is destroyed",
+                 "[gcode_preview_fetcher]") {
+    std::filesystem::create_directories(cache_.dir / "gcode_temp");
+    const std::string shared_path =
+        (cache_.dir / "gcode_temp" /
+         helix::gcode::preview_cache_file_name(helix::gcode::kPreviewCachePrefix, REMOTE))
+            .string();
+
+    std::string second_path;
+    int second_failed = 0;
+
+    {
+        GcodePreviewFetcher initiator{"DetailView"};
+        initiator.set_api(api_.get());
+        int first_ready = 0;
+        initiator.ensure_local(
+            "gcodes", REMOTE, shared_path, 0,
+            [&](const std::string&, GcodePreviewFetcher::Source) { ++first_ready; },
+            [](GcodePreviewFetcher::Unavailable) {});
+        drain();
+        REQUIRE(transfers_.held_count() == 1);
+        REQUIRE(fetcher_.is_downloading(shared_path));
+
+        // Second fetcher joins the same transfer rather than starting a second
+        // HTTP download onto the same temp path.
+        fetcher_.fetch(
+            REMOTE, [&](const std::string& path) { second_path = path; },
+            [&](GcodePreviewFetcher::Unavailable) { ++second_failed; });
+        drain();
+        CHECK(transfers_.held_count() == 1);
+
+        // Initiator cancels and is destroyed while the transfer is still running.
+        initiator.cancel();
+    }
+
+    REQUIRE(transfers_.release(REMOTE));
+    drain();
+
+    CHECK(second_failed == 0);
+    CHECK(second_path == shared_path);
+    CHECK(std::filesystem::exists(shared_path));
+    CHECK(fetcher_.owns_file());
+    CHECK_FALSE(fetcher_.is_downloading(shared_path));
+}
+
+TEST_CASE_METHOD(FetcherFixture,
+                 "Fetcher: adopt_owned_file replaces and removes a different previously owned copy",
+                 "[gcode_preview_fetcher]") {
+    std::filesystem::create_directories(cache_.dir / "gcode_temp");
+    const auto first = cache_.dir / "gcode_temp" / "preview_old.gcode";
+    const auto second = cache_.dir / "gcode_temp" / "preview_new.gcode";
+    {
+        std::ofstream(first, std::ios::binary) << "G1 X1\n";
+        std::ofstream(second, std::ios::binary) << "G1 X2\n";
+    }
+
+    fetcher_.adopt_owned_file(first.string());
+    REQUIRE(helix::gcode::preview_cache_in_use(first.string()));
+
+    fetcher_.adopt_owned_file(second.string());
+    CHECK_FALSE(std::filesystem::exists(first));
+    CHECK(std::filesystem::exists(second));
+    CHECK(helix::gcode::preview_cache_in_use(second.string()));
+
+    fetcher_.discard_file();
+    CHECK_FALSE(std::filesystem::exists(second));
+}

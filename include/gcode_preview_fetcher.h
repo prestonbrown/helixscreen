@@ -84,10 +84,8 @@ class GcodePreviewFetcher {
                       const std::string& local_path, uint64_t expected_bytes, LocalReadyCb on_ready,
                       UnavailableCb on_unavailable);
 
-    /// Is a download to @p local_path still running?
-    bool is_downloading(const std::string& local_path) const {
-        return in_flight_.count(local_path) != 0;
-    }
+    /// Is a download to @p local_path still running (from any fetcher instance)?
+    bool is_downloading(const std::string& local_path) const;
 
     /// Drop every fetch still waiting on the network. A running transfer is not
     /// aborted and may finish writing its file; a later fetch of that file
@@ -102,8 +100,12 @@ class GcodePreviewFetcher {
     }
 
     /// Adopt an already-downloaded cache file path so discard_file() manages
-    /// its lease and cleans it up when the print finishes.
+    /// its lease and cleans it up when the print finishes. Replaces and tries to
+    /// remove any different previously owned path.
     void adopt_owned_file(const std::string& path) {
+        if (!owned_lease_.empty() && owned_lease_.path() != path) {
+            owned_lease_.release_and_try_remove();
+        }
         owned_lease_.reset(path);
     }
 
@@ -133,10 +135,12 @@ class GcodePreviewFetcher {
                         const std::string& download_target, uint64_t size);
     void ensure_local(const RequestPtr& req, const std::string& root,
                       const std::string& remote_path, uint64_t expected_bytes);
-    /// Remove and return the requests waiting on the download to @p temp_path.
-    std::vector<RequestPtr> take_waiters(const std::string& temp_path);
     void hand_over(const RequestPtr& req, const std::string& path, Source source);
     void give_up(const RequestPtr& req, Unavailable why);
+
+    struct SharedWaiter;
+    static std::map<std::string, std::vector<SharedWaiter>>& shared_in_flight();
+    static std::vector<SharedWaiter> take_waiters(const std::string& temp_path);
 
     std::string log_tag_;
     IMoonrakerAPI* api_ = nullptr;
@@ -145,9 +149,6 @@ class GcodePreviewFetcher {
     /// replaced or discarded (once no other owner holds a lease on it).
     helix::gcode::PreviewCacheLease owned_lease_;
     uint64_t generation_ = 0;
-    /// Downloads still running, by local path, each with the requests its
-    /// completion is delivered to.
-    std::map<std::string, std::vector<RequestPtr>> in_flight_;
     AsyncLifetimeGuard lifetime_;
 };
 

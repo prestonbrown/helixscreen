@@ -227,6 +227,19 @@ bool gcode_viewer_park_handoff(lv_obj_t* source_viewer, const std::string& file_
                                const std::string& local_path = {});
 
 /**
+ * @brief Park only a downloaded temp-file lease under @p file_key when no
+ *        parsed viewer payload is available (e.g. Thumbnail Only or viewer
+ *        still loading), governed by the same 15s expiry / discard / pressure /
+ *        shutdown drop rules so the file is never leaked.
+ */
+bool gcode_viewer_park_file_handoff(const std::string& file_key, const std::string& local_path);
+
+/**
+ * @brief True if any handoff slot (parsed or file-only) is currently parked.
+ */
+bool gcode_viewer_has_handoff();
+
+/**
  * @brief True if a parked handoff slot currently matches @p file_key.
  */
 bool gcode_viewer_has_handoff_for(const std::string& file_key);
