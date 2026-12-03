@@ -622,6 +622,17 @@ class AmsSubscriptionBackend : public AmsBackend {
         (void)record;
     }
 
+    /// Reconcile a lane's Firmware observation against a newly loaded @p record
+    /// before @p record is ingested (not holding mutex_). Backends whose
+    /// Firmware observation yields specific fields once a record states them
+    /// retract those fields here so the record takes effect immediately instead
+    /// of waiting for the next firmware status frame.
+    virtual void reconcile_firmware_for_record(int slot_index,
+                                               const helix::ams::Observation& record) {
+        (void)slot_index;
+        (void)record;
+    }
+
     /// Stage @p info as @p slot_index's record (stage_user_override(), with
     /// @p material in place of info.material) and save it. Caller holds mutex_.
     void persist_user_record_locked(int slot_index, const SlotInfo& info);

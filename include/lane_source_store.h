@@ -220,6 +220,13 @@ void reset_lane_to_machine_readings(LaneId lane);
 /// Pending record that keeps a field keeps its window and its waiters.
 void retract_lane_declarations(LaneId lane, const std::function<void(Observation&)>& trim);
 
+/// Retract fields from a lane's Firmware observation in place without touching
+/// Pending or waking waiters. Used when a newly loaded Record supersedes a
+/// firmware fallback (e.g. CFS's vender-guess brand or an uncoded material) so
+/// the lane resolves to the record at once instead of waiting for the next
+/// firmware status frame.
+void retract_firmware_fields(LaneId lane, const std::function<void(Observation&)>& trim);
+
 /// A newer metered weight was written over the lane's record: the edit's
 /// pending remaining weight is superseded, not failed. The rest of the edit
 /// keeps waiting for its echo; an edit that stated only the weight ends Echoed.
@@ -264,6 +271,7 @@ class LaneSourceStore {
                                const std::vector<LaneId>& lanes);
     void trim_pending(LaneId lane, const std::function<void(Observation&)>& trim,
                       PendingOutcome emptied);
+    void trim_firmware(LaneId lane, const std::function<void(Observation&)>& trim);
     void await(LaneId lane, std::optional<std::uint64_t> since, PendingSettled settled);
     [[nodiscard]] std::uint64_t filings(LaneId lane) const;
 
