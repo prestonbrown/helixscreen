@@ -572,7 +572,22 @@ TEST_CASE("thumbnail download stores PNG bytes whatever the server's format",
     std::filesystem::remove_all(dir);
 }
 
-// download_file_to_path writes <dest>.part and moves it into place only once
+namespace {
+bool has_partial_file(const std::string& dir) {
+    const std::string_view suffix = helix::ITransfersAPI::kPartialSuffix;
+    std::error_code ec;
+    for (const auto& entry : std::filesystem::directory_iterator(dir, ec)) {
+        const std::string name = entry.path().filename().string();
+        if (name.size() >= suffix.size() &&
+            name.compare(name.size() - suffix.size(), suffix.size(), suffix) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+} // namespace
+
+// download_file_to_path writes <dest>.<seq>.part and moves it into place only once
 // the whole body is in, so the destination is the whole file or absent.
 TEST_CASE("a file download lands whole at the destination and leaves no partial",
           "[api][transfer][download]") {
@@ -589,7 +604,7 @@ TEST_CASE("a file download lands whole at the destination and leaves no partial"
     });
     REQUIRE(out.ok);
     CHECK(read_fixture(dest.c_str()) == payload);
-    CHECK_FALSE(std::filesystem::exists(dest + ".part"));
+    CHECK_FALSE(has_partial_file(dir));
 
     std::filesystem::remove_all(dir);
 }
@@ -618,7 +633,7 @@ TEST_CASE("a cancelled file download stops and deletes what it wrote",
     REQUIRE(seen.load() > 0);
     CHECK_FALSE(out.ok);
     CHECK_FALSE(std::filesystem::exists(dest));
-    CHECK_FALSE(std::filesystem::exists(dest + ".part"));
+    CHECK_FALSE(has_partial_file(dir));
 
     std::filesystem::remove_all(dir);
 }
@@ -669,7 +684,7 @@ TEST_CASE("a file download refuses an error, a short body, a redirect and an emp
     });
     CHECK_FALSE(out.ok);
     CHECK_FALSE(std::filesystem::exists(dest));
-    CHECK_FALSE(std::filesystem::exists(dest + ".part"));
+    CHECK_FALSE(has_partial_file(dir.path));
 }
 
 TEST_CASE("a file download fails once the server goes silent mid-body",
@@ -688,5 +703,5 @@ TEST_CASE("a file download fails once the server goes silent mid-body",
     CHECK_FALSE(out.ok);
     CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(2));
     CHECK_FALSE(std::filesystem::exists(dest));
-    CHECK_FALSE(std::filesystem::exists(dest + ".part"));
+    CHECK_FALSE(has_partial_file(dir.path));
 }

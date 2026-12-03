@@ -16,17 +16,21 @@
 #include "app_globals.h"
 #include "color_utils.h"
 #include "core/file_io.h"
+#include "core/static_subject_registry.h"
+#include "core/timer_guard.h"
 #include "core/update_queue.h"
 #include "gcode_color_metadata.h"
 #include "gcode_gl_fallback.h"
 #include "gcode_parser.h"
 #include "gcode_pause_scan.h"
+#include "gcode_preview_cache.h"
 #include "gcode_preview_cost.h"
 #include "gcode_preview_gate.h"
 #include "gcode_preview_setup.h"
 #include "gcode_render_schedule.h"
 #include "gcode_streaming_config.h"
 #include "gcode_streaming_controller.h"
+#include "gcode_temp_reclaim.h"
 #include "gcode_viewer_state.h"
 #include "geometry_budget_manager.h"
 #include "lvgl.h"
@@ -345,20 +349,9 @@ struct AsyncBuildResult {
     bool force_2d = false; ///< Budget system forced 2D fallback
 };
 
-/**
- * @brief Asynchronously load and build G-code geometry in background thread
- *
- * Shows loading spinner while parsing and building geometry. Uses background
- * thread to avoid blocking the UI thread. Geometry building is thread-safe
- * (no OpenGL calls, pure CPU work).
- */
-static void ui_gcode_viewer_load_file_async(lv_obj_t* obj, const char* file_path) {
-    gcode_viewer_state_t* st = get_state(obj);
-    if (!st || !file_path) {
-        return;
-    }
-
-    spdlog::info("[GCode Viewer] Loading file async: {}", file_path);
+/// Reset existing viewer data sources and bump load generation ahead of a new
+/// load or handoff adoption.
+static uint64_t reset_viewer_data_for_load(gcode_viewer_state_t* st) {
     st->viewer_state = GcodeViewerState::Loading;
     st->load_skipped_for_cost = false;
     st->first_render = true;        // Reset for new file
@@ -366,10 +359,8 @@ static void ui_gcode_viewer_load_file_async(lv_obj_t* obj, const char* file_path
     st->budget_forced_2d_ = false;  // Reset budget 2D override for new file
     gcode_viewer_watchdog_restart(st);
 
-    // Bump generation so any in-flight async callbacks from a prior load are rejected
     const uint64_t gen = st->bump_generation();
 
-    // Clear any existing data sources (mutually exclusive: streaming XOR full-file)
     // Destroy renderer FIRST — its background ghost thread holds a raw pointer to
     // the streaming controller; joining that thread before destroying the controller
     // prevents use-after-free crashes.
@@ -392,6 +383,154 @@ static void ui_gcode_viewer_load_file_async(lv_obj_t* obj, const char* file_path
     }
 #endif
     st->pause_scan.reset();
+    remove_loading_ui(st);
+    return gen;
+}
+
+/// Complete a streaming-mode load on the UI thread once st->streaming_controller_
+/// is open (shared by async indexing completion and handoff adoption).
+static void finish_streaming_load_on_ui(lv_obj_t* obj, gcode_viewer_state_t* st) {
+    const auto& stats = st->streaming_controller_->get_index_stats();
+    if (!st->pause_scan) {
+        st->pause_scan = stats.pause_scan;
+    }
+
+    st->layer_renderer_2d_ = std::make_unique<helix::gcode::GCodeLayerRenderer>();
+    st->layer_renderer_2d_->set_streaming_controller(st->streaming_controller_.get());
+    st->applied_2d = {};
+
+    // The file's color answer, classified once. A per-tool palette goes to
+    // the renderer whole so each tool's segments render in its own color;
+    // collapsing it to a single set_extrusion_color() would paint
+    // everything in palette[initial_tool], which on a dark filament (e.g.
+    // #080A0D, a near-black PLA) looks like a uniformly black model.
+    const auto file_colors = helix::gcode::classify_file_colors(
+        stats.filament_palette, stats.filament_color, stats.initial_tool_index);
+    if (file_colors.has_palette()) {
+        st->layer_renderer_2d_->set_tool_color_palette(file_colors.palette);
+        spdlog::info("[GCode Viewer] Streaming 2D using tool palette "
+                     "(size={}, initial_tool={})",
+                     file_colors.palette.size(), file_colors.initial_tool);
+    } else if (file_colors.has_single_color()) {
+        uint32_t rgb = 0;
+        if (helix::parse_hex_color(file_colors.single_color.c_str(), rgb)) {
+            st->layer_renderer_2d_->set_extrusion_color(lv_color_hex(rgb));
+            spdlog::info("[GCode Viewer] Using filament color from metadata: "
+                         "{} (tool={}, palette={})",
+                         file_colors.single_color, file_colors.initial_tool,
+                         stats.filament_palette.size());
+        } else {
+            spdlog::warn("[GCode Viewer] Unusable filament color '{}' in "
+                         "metadata - keeping current extrusion color",
+                         file_colors.single_color);
+        }
+    }
+
+    apply_view_options(st);
+
+    lv_area_t coords;
+    lv_obj_get_coords(obj, &coords);
+    seed_2d_renderer_view(st, lv_area_get_width(&coords), lv_area_get_height(&coords));
+
+    st->viewer_state = GcodeViewerState::Loaded;
+    st->first_render = false;
+    helix::telemetry_context::gcode_renderer_loaded.store(true, std::memory_order_relaxed);
+
+    lv_obj_invalidate(obj);
+
+    if (st->load_callback) {
+        st->load_callback(obj, st->load_callback_user_data, true);
+    }
+}
+
+/// Complete a full-load install on the UI thread (shared by async parse
+/// completion and handoff adoption). When @p geometry is null and 3D mode is
+/// active, kicks an on-demand 3D build from the installed ParsedGCodeFile.
+static void finish_full_load_on_ui(lv_obj_t* obj, gcode_viewer_state_t* st,
+                                   std::shared_ptr<helix::gcode::ParsedGCodeFile> gcode_file,
+                                   helix::gcode::PauseScanPtr pause_scan,
+#ifdef ENABLE_3D_RENDERER
+                                   std::unique_ptr<helix::gcode::RibbonGeometry> geometry,
+#endif
+                                   bool force_2d) {
+    st->gcode_file = std::move(gcode_file);
+    st->pause_scan = std::move(pause_scan);
+
+    if (st->layer_renderer_2d_) {
+        st->layer_renderer_2d_->set_gcode(st->gcode_file.get());
+        apply_2d_renderer_colors(st);
+        st->layer_renderer_2d_->auto_fit();
+    }
+
+    if (force_2d) {
+        apply_budget_forced_2d(st, obj);
+    }
+
+#ifdef ENABLE_3D_RENDERER
+    if (geometry) {
+        install_3d_geometry(st, std::move(geometry));
+    } else if (!st->is_using_2d_mode()) {
+        // The mode went to 3D after this parse passed its own build step, or
+        // parsed data arrived via handoff without 3D geometry.
+        start_on_demand_3d_build(st, obj);
+    }
+#endif
+
+    st->camera_->fit_to_bounds(st->gcode_file->global_bounding_box);
+    st->viewer_state = GcodeViewerState::Loaded;
+    spdlog::debug("[GCode Viewer] State set to LOADED");
+
+    const auto file_colors = helix::gcode::classify_file_colors(st->gcode_file->tool_color_palette,
+                                                                st->gcode_file->filament_color_hex);
+    if (file_colors.has_single_color()) {
+        uint32_t rgb = 0;
+        if (helix::parse_hex_color(file_colors.single_color.c_str(), rgb)) {
+            const lv_color_t color = lv_color_hex(rgb);
+#ifdef ENABLE_3D_RENDERER
+            st->renderer_->set_extrusion_color(color);
+#endif
+            if (st->layer_renderer_2d_) {
+                st->layer_renderer_2d_->set_extrusion_color(color);
+            }
+            spdlog::debug("[GCode Viewer] Applied filament color: {}", file_colors.single_color);
+        } else {
+            spdlog::warn("[GCode Viewer] Unusable filament color '{}' - "
+                         "keeping current extrusion color",
+                         file_colors.single_color);
+        }
+    }
+
+    st->first_render = false;
+    lv_obj_invalidate(obj);
+
+    spdlog::info("[GCode Viewer] Async load completed successfully");
+
+    if (st->load_callback) {
+        spdlog::debug("[GCode Viewer] Invoking load callback");
+        st->load_callback(obj, st->load_callback_user_data, true);
+    }
+
+    // Re-invalidate after load callback — the callback may have changed
+    // visibility (e.g. show_gcode_viewer), and the earlier invalidate would
+    // have been ignored while hidden.
+    lv_obj_invalidate(obj);
+}
+
+/**
+ * @brief Asynchronously load and build G-code geometry in background thread
+ *
+ * Shows loading spinner while parsing and building geometry. Uses background
+ * thread to avoid blocking the UI thread. Geometry building is thread-safe
+ * (no OpenGL calls, pure CPU work).
+ */
+static void ui_gcode_viewer_load_file_async(lv_obj_t* obj, const char* file_path) {
+    gcode_viewer_state_t* st = get_state(obj);
+    if (!st || !file_path) {
+        return;
+    }
+
+    spdlog::info("[GCode Viewer] Loading file async: {}", file_path);
+    const uint64_t gen = reset_viewer_data_for_load(st);
 
     // =========================================================================
     // PHASE 0: Streaming Mode Detection
@@ -411,10 +550,6 @@ static void ui_gcode_viewer_load_file_async(lv_obj_t* obj, const char* file_path
     const bool use_streaming = load_streams(st, file_size, /*log_override=*/true);
     spdlog::info("[GCode Viewer] File size: {}KB, streaming mode: {}", file_size / 1024,
                  use_streaming ? "ON" : "OFF");
-
-    // The previous load's card. The generation bump above already turns that
-    // load's queued results into no-ops, so nothing queued reaches the card.
-    remove_loading_ui(st);
 
     // =========================================================================
     // STREAMING MODE PATH
@@ -480,70 +615,7 @@ static void ui_gcode_viewer_load_file_async(lv_obj_t* obj, const char* file_path
                                      st->streaming_controller_->get_layer_count());
                         helix::ui::record_preview_rate(
                             st->streaming_controller_->index_throughput_mb_per_cpu_s());
-
-                        // The layer scan collected this file's scheduled pauses on
-                        // the same pass; remember them for the load callback.
-                        const auto& stats = st->streaming_controller_->get_index_stats();
-                        st->pause_scan = stats.pause_scan;
-
-                        // Initialize 2D renderer with streaming controller
-                        st->layer_renderer_2d_ =
-                            std::make_unique<helix::gcode::GCodeLayerRenderer>();
-                        st->layer_renderer_2d_->set_streaming_controller(
-                            st->streaming_controller_.get());
-
-                        st->applied_2d = {};
-
-                        // The file's color answer, classified once. A per-tool palette goes to
-                        // the renderer whole so each tool's segments render in its own color;
-                        // collapsing it to a single set_extrusion_color() would paint
-                        // everything in palette[initial_tool], which on a dark filament (e.g.
-                        // #080A0D, a near-black PLA) looks like a uniformly black model.
-                        const auto file_colors = helix::gcode::classify_file_colors(
-                            stats.filament_palette, stats.filament_color, stats.initial_tool_index);
-                        if (file_colors.has_palette()) {
-                            st->layer_renderer_2d_->set_tool_color_palette(file_colors.palette);
-                            spdlog::info("[GCode Viewer] Streaming 2D using tool palette "
-                                         "(size={}, initial_tool={})",
-                                         file_colors.palette.size(), file_colors.initial_tool);
-                        } else if (file_colors.has_single_color()) {
-                            uint32_t rgb = 0;
-                            if (helix::parse_hex_color(file_colors.single_color.c_str(), rgb)) {
-                                st->layer_renderer_2d_->set_extrusion_color(lv_color_hex(rgb));
-                                spdlog::info("[GCode Viewer] Using filament color from metadata: "
-                                             "{} (tool={}, palette={})",
-                                             file_colors.single_color, file_colors.initial_tool,
-                                             stats.filament_palette.size());
-                            } else {
-                                spdlog::warn("[GCode Viewer] Unusable filament color '{}' in "
-                                             "metadata - keeping current extrusion color",
-                                             file_colors.single_color);
-                            }
-                        }
-
-                        // AMS-known slot colors layer over the metadata palette: they are
-                        // typically more accurate than the slicer's, which can lag
-                        // firmware-side filament swaps.
-                        apply_view_options(st);
-
-                        // Canvas, framing and shading tier — the half of the seed
-                        // that does not depend on where the layer data comes from.
-                        lv_area_t coords;
-                        lv_obj_get_coords(obj, &coords);
-                        seed_2d_renderer_view(st, lv_area_get_width(&coords),
-                                              lv_area_get_height(&coords));
-
-                        st->viewer_state = GcodeViewerState::Loaded;
-                        st->first_render = false;
-                        helix::telemetry_context::gcode_renderer_loaded.store(
-                            true, std::memory_order_relaxed);
-
-                        // Trigger initial render
-                        lv_obj_invalidate(obj);
-
-                        if (st->load_callback) {
-                            st->load_callback(obj, st->load_callback_user_data, true);
-                        }
+                        finish_streaming_load_on_ui(obj, st);
                     } else if (st->streaming_controller_ &&
                                st->streaming_controller_->index_abandoned_for_cost()) {
                         // Not a failure: the preview would cost this board more CPU
@@ -741,88 +813,12 @@ static void ui_gcode_viewer_load_file_async(lv_obj_t* obj, const char* file_path
 
                 if (r->success) {
                     spdlog::debug("[GCode Viewer] Async callback - setting up geometry");
-
-                    // Store G-code data
-                    st->gcode_file = std::move(r->gcode_file);
-                    st->pause_scan = std::move(r->pause_scan);
-
-                    // Update 2D renderer if it exists (prevents dangling pointer).
-                    // The whole colour chain runs here, not just the palette:
-                    // set_gcode() does not reset colours, so a renderer that
-                    // survived a mode flip would otherwise keep the PREVIOUS
-                    // file's single color.
-                    if (st->layer_renderer_2d_) {
-                        st->layer_renderer_2d_->set_gcode(st->gcode_file.get());
-                        apply_2d_renderer_colors(st);
-                        st->layer_renderer_2d_->auto_fit();
-                    }
-
-                    if (r->force_2d) {
-                        apply_budget_forced_2d(st, obj);
-                    }
-
-                // Set pre-built geometry on renderer
+                    finish_full_load_on_ui(obj, st, std::move(r->gcode_file),
+                                           std::move(r->pause_scan),
 #ifdef ENABLE_3D_RENDERER
-                    if (r->geometry) {
-                        install_3d_geometry(st, std::move(r->geometry));
-                    } else if (!st->is_using_2d_mode()) {
-                        // The mode went to 3D after this parse passed its own
-                        // build step.
-                        start_on_demand_3d_build(st, obj);
-                    }
+                                           std::move(r->geometry),
 #endif
-
-                    // Fit camera to model bounds
-                    st->camera_->fit_to_bounds(st->gcode_file->global_bounding_box);
-
-                    st->viewer_state = GcodeViewerState::Loaded;
-                    spdlog::debug("[GCode Viewer] State set to LOADED");
-
-                    // Auto-apply filament color from gcode metadata.
-                    // Both renderers, not just the 3D one. The 2D renderer draws on
-                    // every build without GLES and on any device the user has put in
-                    // 2D mode, and until this it kept the theme default for
-                    // color_extrusion_ - the single-color fallback a file without a
-                    // parsed tool palette lands on.
-                    const auto file_colors = helix::gcode::classify_file_colors(
-                        st->gcode_file->tool_color_palette, st->gcode_file->filament_color_hex);
-                    if (file_colors.has_single_color()) {
-                        uint32_t rgb = 0;
-                        if (helix::parse_hex_color(file_colors.single_color.c_str(), rgb)) {
-                            const lv_color_t color = lv_color_hex(rgb);
-#ifdef ENABLE_3D_RENDERER
-                            st->renderer_->set_extrusion_color(color);
-#endif
-                            if (st->layer_renderer_2d_) {
-                                st->layer_renderer_2d_->set_extrusion_color(color);
-                            }
-                            spdlog::debug("[GCode Viewer] Applied filament color: {}",
-                                          file_colors.single_color);
-                        } else {
-                            spdlog::warn("[GCode Viewer] Unusable filament color '{}' - "
-                                         "keeping current extrusion color",
-                                         file_colors.single_color);
-                        }
-                    }
-
-                    // Clear first_render flag to allow actual rendering on next draw
-                    st->first_render = false;
-
-                    // Trigger redraw (will render geometry now that first_render is false)
-                    lv_obj_invalidate(obj);
-
-                    spdlog::info("[GCode Viewer] Async load completed successfully");
-
-                    // Invoke load callback if registered
-                    if (st->load_callback) {
-                        spdlog::debug("[GCode Viewer] Invoking load callback");
-                        st->load_callback(obj, st->load_callback_user_data, true);
-                    }
-
-                    // Re-invalidate after load callback — the callback may have
-                    // changed visibility (e.g. show_gcode_viewer), and the earlier
-                    // invalidate (above) would have been ignored while hidden.
-                    lv_obj_invalidate(obj);
+                                           r->force_2d);
                 } else {
                     spdlog::error("[GCode Viewer] Async load failed: {}", r->error_msg);
                     st->viewer_state = GcodeViewerState::Error;
@@ -856,6 +852,248 @@ void helix::ui::gcode_viewer_set_layer_index_sidecar(lv_obj_t* obj, std::string 
     if (gcode_viewer_state_t* st = get_state(obj)) {
         st->layer_index_sidecar_ = std::move(sidecar);
     }
+}
+
+// ============================================================================
+// One-shot parsed data handoff (DetailView -> PrintStatus)
+// ============================================================================
+
+namespace {
+
+constexpr uint32_t kHandoffExpiryMs = 15000;
+
+struct ParkedGcodeHandoff {
+    std::string file_key;
+    std::shared_ptr<helix::gcode::ParsedGCodeFile> gcode_file;
+    helix::gcode::PauseScanPtr pause_scan;
+    std::unique_ptr<helix::gcode::GCodeStreamingController> streaming_controller;
+    helix::gcode::PreviewCacheLease file_lease;
+    uint64_t source_file_bytes = 0;
+    lv_timer_t* expiry_timer = nullptr;
+    bool active = false;
+
+    void cancel_expiry_timer() {
+        if (expiry_timer) {
+            helix::ui::lv_timer_cancel_safe(expiry_timer);
+            expiry_timer = nullptr;
+        }
+    }
+
+    ~ParkedGcodeHandoff() {
+        cancel_expiry_timer();
+    }
+};
+
+ParkedGcodeHandoff& handoff_slot() {
+    static ParkedGcodeHandoff slot;
+    return slot;
+}
+
+void arm_handoff_slot(ParkedGcodeHandoff& slot, const std::string& file_key,
+                      const std::string& local_path) {
+    // Register unconditionally: register_deinit() replaces in place for the
+    // same name, and this stays valid even after a ProcessExit teardown in tests.
+    StaticSubjectRegistry::instance().register_deinit(
+        "GcodeViewerHandoff", []() { helix::ui::gcode_viewer_discard_handoff(); },
+        StaticSubjectRegistry::Lifetime::ProcessRunOnSwitch);
+
+    slot.file_key = file_key;
+    slot.file_lease.reset(local_path);
+    slot.active = true;
+
+    if (lv_is_initialized()) {
+        slot.expiry_timer = lv_timer_create(
+            [](lv_timer_t* timer) {
+                auto& s = handoff_slot();
+                if (s.expiry_timer == timer) {
+                    s.expiry_timer = nullptr; // auto-deleted after one-shot
+                }
+                spdlog::debug("[GCode Viewer] Parked handoff expired after {}ms", kHandoffExpiryMs);
+                helix::ui::gcode_viewer_discard_handoff();
+            },
+            kHandoffExpiryMs, nullptr);
+        if (slot.expiry_timer) {
+            lv_timer_set_repeat_count(slot.expiry_timer, 1);
+        }
+    }
+}
+
+} // namespace
+
+void helix::ui::gcode_viewer_discard_handoff() {
+    auto& slot = handoff_slot();
+    slot.cancel_expiry_timer();
+    if (!slot.active) {
+        return;
+    }
+    spdlog::debug("[GCode Viewer] Discarding parked handoff for '{}'", slot.file_key);
+    slot.active = false;
+    slot.file_key.clear();
+    slot.gcode_file.reset();
+    slot.pause_scan.reset();
+    slot.streaming_controller.reset();
+    slot.source_file_bytes = 0;
+    if (!slot.file_lease.empty()) {
+        const std::string path = slot.file_lease.path();
+        if (helix::ui::is_reclaimable_download(path, get_helix_cache_dir("gcode_temp"))) {
+            slot.file_lease.release_and_try_remove();
+        } else {
+            slot.file_lease.reset();
+        }
+    }
+}
+
+bool helix::ui::gcode_viewer_park_handoff(lv_obj_t* source_viewer, const std::string& file_key,
+                                          const std::string& local_path) {
+    gcode_viewer_state_t* st = get_state(source_viewer);
+    if (!st || file_key.empty() || st->viewer_state != GcodeViewerState::Loaded) {
+        return false;
+    }
+    const bool has_full = st->gcode_file != nullptr;
+    const bool has_stream = st->streaming_controller_ && st->streaming_controller_->is_open();
+    if (!has_full && !has_stream) {
+        return false;
+    }
+
+    // Measure the backing file before moving gcode_file out so adopt_handoff()
+    // can honor the destination viewer's streaming threshold.
+    uint64_t file_bytes = 0;
+    if (!local_path.empty()) {
+        file_bytes = helix::text_io::file_size(local_path).value_or(0);
+    } else if (has_full && !st->gcode_file->filename.empty()) {
+        file_bytes = helix::text_io::file_size(st->gcode_file->filename).value_or(0);
+    }
+
+    // Drop any previous parked entry before extracting the new one.
+    gcode_viewer_discard_handoff();
+
+    // Destroy 2D renderer before moving streaming_controller_ (ghost thread
+    // holds a raw pointer), and join any build thread before moving gcode_file.
+    crash_handler::breadcrumb::note("layer_renderer", "handoff_park_pre");
+    st->layer_renderer_2d_.reset();
+    crash_handler::breadcrumb::note("layer_renderer", "handoff_park_post");
+    st->cancel_build();
+
+    auto& slot = handoff_slot();
+    slot.gcode_file = std::move(st->gcode_file);
+    slot.pause_scan = std::move(st->pause_scan);
+    slot.streaming_controller = std::move(st->streaming_controller_);
+    slot.source_file_bytes = file_bytes;
+    arm_handoff_slot(slot, file_key, local_path);
+
+    // Delegate the rest of the source viewer cleanup to gcode_viewer_clear().
+    helix::ui::gcode_viewer_clear(source_viewer);
+
+    spdlog::info("[GCode Viewer] Parked {} handoff for '{}'",
+                 slot.gcode_file ? "parsed" : "streaming", file_key);
+    return true;
+}
+
+bool helix::ui::gcode_viewer_park_file_handoff(const std::string& file_key,
+                                               const std::string& local_path) {
+    if (file_key.empty() || local_path.empty()) {
+        return false;
+    }
+    gcode_viewer_discard_handoff();
+    auto& slot = handoff_slot();
+    slot.source_file_bytes = helix::text_io::file_size(local_path).value_or(0);
+    arm_handoff_slot(slot, file_key, local_path);
+    spdlog::debug("[GCode Viewer] Parked file-only handoff for '{}'", file_key);
+    return true;
+}
+
+bool helix::ui::gcode_viewer_has_handoff() {
+    return handoff_slot().active;
+}
+
+bool helix::ui::gcode_viewer_has_handoff_for(const std::string& file_key) {
+    const auto& slot = handoff_slot();
+    return slot.active && !file_key.empty() && slot.file_key == file_key;
+}
+
+bool helix::ui::gcode_viewer_adopt_handoff(lv_obj_t* dest_viewer, const std::string& file_key,
+                                           std::string* adopted_local_path) {
+    auto& slot = handoff_slot();
+    if (!slot.active) {
+        return false;
+    }
+    if (file_key.empty() || slot.file_key != file_key) {
+        spdlog::debug("[GCode Viewer] Handoff key mismatch (parked='{}', wanted='{}') - discarding",
+                      slot.file_key, file_key);
+        gcode_viewer_discard_handoff();
+        return false;
+    }
+
+    gcode_viewer_state_t* st = get_state(dest_viewer);
+    if (!st) {
+        gcode_viewer_discard_handoff();
+        return false;
+    }
+
+    const bool has_stream = slot.streaming_controller && slot.streaming_controller->is_open();
+    const bool has_full = slot.gcode_file != nullptr;
+    if (!has_stream && !has_full) {
+        // File-only slot: leave the lease parked for GcodePreviewFetcher's cache
+        // lookup (bounded by the 15s expiry / discard rules).
+        return false;
+    }
+
+    // Honor the destination viewer's streaming policy: DetailView opts out of
+    // streaming on 3D builds, so a full parse of a large file — or one whose
+    // backing size is unknown (0) — must not force PrintStatus off streaming.
+    if (!has_stream && has_full &&
+        (slot.source_file_bytes == 0 || load_streams(st, slot.source_file_bytes, false))) {
+        spdlog::info("[GCode Viewer] Declining full-parse handoff for '{}' (destination viewer "
+                     "streams {}KB); keeping file lease for streaming load",
+                     file_key, slot.source_file_bytes / 1024);
+        slot.gcode_file.reset();
+        slot.pause_scan.reset();
+        if (slot.file_lease.empty()) {
+            gcode_viewer_discard_handoff();
+        }
+        return false;
+    }
+
+    // Consume the parked slot into locals before mutating dest_viewer.
+    slot.cancel_expiry_timer();
+    slot.active = false;
+    slot.file_key.clear();
+    slot.source_file_bytes = 0;
+    auto gcode_file = std::move(slot.gcode_file);
+    auto pause_scan = std::move(slot.pause_scan);
+    auto streaming_controller = std::move(slot.streaming_controller);
+    const std::string local_path = slot.file_lease.path();
+    slot.file_lease.reset(); // Release without unlinking; caller adopts ownership.
+
+    if (adopted_local_path) {
+        *adopted_local_path = local_path;
+    }
+
+    reset_viewer_data_for_load(st);
+
+    if (has_stream) {
+        st->streaming_controller_ = std::move(streaming_controller);
+        st->pause_scan = std::move(pause_scan);
+        spdlog::info("[GCode Viewer] Adopted streaming handoff for '{}' ({} layers)", file_key,
+                     st->streaming_controller_->get_layer_count());
+        finish_streaming_load_on_ui(dest_viewer, st);
+        return true;
+    }
+
+#ifdef ENABLE_3D_RENDERER
+    const bool gpu_given_up = st->renderer_ && st->renderer_->render_failed();
+#else
+    const bool gpu_given_up = true;
+#endif
+    const bool force_2d = gpu_given_up && !st->is_using_2d_mode();
+    spdlog::info("[GCode Viewer] Adopted parsed handoff for '{}' ({} layers, {} segments)",
+                 file_key, gcode_file->layers.size(), gcode_file->total_segments);
+    finish_full_load_on_ui(dest_viewer, st, std::move(gcode_file), std::move(pause_scan),
+#ifdef ENABLE_3D_RENDERER
+                           nullptr,
+#endif
+                           force_2d);
+    return true;
 }
 
 #ifdef ENABLE_3D_RENDERER

@@ -463,6 +463,10 @@ class PrintSelectDetailView : public OverlayBase {
         return picks_held_for_start_;
     }
 
+    /// Park the currently loaded viewer's parsed G-code data (if any) for
+    /// one-shot adoption by PrintStatus, clearing this viewer immediately.
+    void park_preview_for_print_start();
+
     /// Open or close exclude mode over the preview: map + list in thumbnail
     /// mode, render badges + list in 2D/3D. Taps toggle picks.
     void toggle_exclude_mode();
@@ -875,8 +879,8 @@ class PrintSelectDetailView : public OverlayBase {
     char detail_exclude_pick_count_text_buf_[8]{};
     /// Push the pick count and the viewer's faded set from the picks.
     void publish_exclude_picks();
-    std::string temp_gcode_path_; // Cached downloaded gcode file path
-    bool gcode_loaded_ = false;   // Whether gcode file has been loaded into viewer
+    helix::gcode::PreviewCacheLease temp_gcode_lease_; // Retained downloaded gcode file path
+    bool gcode_loaded_ = false; // Whether gcode file has been loaded into viewer
     /// The file whose G-code the viewer was last given; its parse belongs to it.
     std::string viewer_file_;
     // Pending print-attempt (or other) callback registered via run_when_loaded()
@@ -1098,11 +1102,11 @@ class PrintSelectDetailView : public OverlayBase {
     /**
      * @brief Canonical shared download path for the current file's gcode
      *
-     * `<cache>/gcode_temp/detail_<hash(printer, full relative path)>.gcode` —
+     * `<cache>/gcode_temp/preview_<hash(printer, full relative path)>.gcode` —
      * hashed on the FULL path (dir + filename), so same-name files in different
      * directories never collide, and on the connected printer, so a same-named
-     * file on another one is never taken for it. The headless tools scan and the
-     * viewer preview load from this ONE file.
+     * file on another one is never taken for it. The headless tools scan, the
+     * detail preview, and PrintStatus share this ONE file.
      */
     [[nodiscard]] std::string canonical_gcode_path() const;
 
