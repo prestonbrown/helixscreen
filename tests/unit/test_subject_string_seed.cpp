@@ -53,3 +53,87 @@ TEST_CASE_METHOD(LVGLTestFixture, "sized string subject keeps a pre-seeded buffe
     CHECK(std::string(buffer.data()) == "7125");
     CHECK(std::string(lv_subject_get_string(&subject)) == "7125");
 }
+
+namespace {
+
+void count_string_notifies(lv_observer_t* obs, lv_subject_t* /*subject*/) {
+    auto* count = static_cast<int*>(lv_observer_get_user_data(obs));
+    ++(*count);
+}
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "string subject suppresses notifies when set to unchanged text without prev_buf",
+                 "[subjects][string_dedup]") {
+    helix::Subject subject;
+    char buf[8];
+    subject.init_string(buf, nullptr, sizeof(buf), "hello");
+
+    int notifies = 0;
+    lv_observer_t* obs = lv_subject_add_observer(&subject, count_string_notifies, &notifies);
+    REQUIRE(notifies == 1); // initial delivery on attach
+
+    // Setting the exact same text through a distinct pointer must not notify.
+    lv_subject_set_string(&subject, "hello");
+    CHECK(notifies == 1);
+
+    // Changing the text notifies once, then repeating the new text does not.
+    lv_subject_set_string(&subject, "world");
+    CHECK(notifies == 2);
+    CHECK(std::string(lv_subject_get_string(&subject)) == "world");
+    lv_subject_set_string(&subject, "world");
+    CHECK(notifies == 2);
+
+    // Truncating write: buf holds 7 chars + NUL ("abcdefg"); setting a longer
+    // string differs from the stored value and must still notify so bound
+    // text_input widgets write the clipped text back to the textarea.
+    lv_subject_set_string(&subject, "abcdefg");
+    CHECK(notifies == 3);
+    lv_subject_set_string(&subject, "abcdefghijk");
+    CHECK(notifies == 4);
+    CHECK(std::string(lv_subject_get_string(&subject)) == "abcdefg");
+    lv_subject_set_string(&subject, "abcdefX");
+    CHECK(notifies == 5);
+
+    // Explicit lv_subject_notify always fires even with unchanged text.
+    lv_subject_notify(&subject);
+    CHECK(notifies == 6);
+
+    lv_observer_delete(obs);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "string subject still notifies when caller mutates its own buffer in place",
+                 "[subjects][string_dedup]") {
+    helix::Subject subject;
+    char buf[32];
+    subject.init_string(buf, nullptr, sizeof(buf), "initial");
+
+    int notifies = 0;
+    lv_observer_t* obs = lv_subject_add_observer(&subject, count_string_notifies, &notifies);
+    REQUIRE(notifies == 1);
+
+    // Legacy in-place pattern: snprintf into the subject's own buffer, then pass
+    // that same pointer to lv_subject_set_string. Must still notify and keep data.
+    std::snprintf(buf, sizeof(buf), "mutated");
+    lv_subject_set_string(&subject, buf);
+    CHECK(notifies == 2);
+    CHECK(std::string(lv_subject_get_string(&subject)) == "mutated");
+
+    // Works even if a prev_buf is attached (must not suppress in-place callers).
+    helix::Subject with_prev;
+    char buf2[32];
+    char prev2[32];
+    with_prev.init_string(buf2, prev2, sizeof(buf2), "first");
+    int notifies2 = 0;
+    lv_observer_t* obs2 = lv_subject_add_observer(&with_prev, count_string_notifies, &notifies2);
+    REQUIRE(notifies2 == 1);
+    std::snprintf(buf2, sizeof(buf2), "second");
+    lv_subject_set_string(&with_prev, buf2);
+    CHECK(notifies2 == 2);
+    CHECK(std::string(lv_subject_get_string(&with_prev)) == "second");
+
+    lv_observer_delete(obs);
+    lv_observer_delete(obs2);
+}

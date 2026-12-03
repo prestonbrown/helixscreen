@@ -1134,12 +1134,15 @@ void MotionPanel::refresh_position_display() {
     const float x = show_actual_ ? live_x_ : current_x_;
     const float y = show_actual_ ? live_y_ : current_y_;
     const float z = show_actual_ ? live_z_ : current_z_;
-    format_axis_value(pos_x_buf_, sizeof(pos_x_buf_), x);
-    format_axis_value(pos_y_buf_, sizeof(pos_y_buf_), y);
-    format_axis_value(pos_z_buf_, sizeof(pos_z_buf_), z);
-    lv_subject_set_string(&pos_x_subject_, pos_x_buf_);
-    lv_subject_set_string(&pos_y_subject_, pos_y_buf_);
-    lv_subject_set_string(&pos_z_subject_, pos_z_buf_);
+    char x_tmp[sizeof(pos_x_buf_)];
+    char y_tmp[sizeof(pos_y_buf_)];
+    char z_tmp[sizeof(pos_z_buf_)];
+    format_axis_value(x_tmp, sizeof(x_tmp), x);
+    format_axis_value(y_tmp, sizeof(y_tmp), y);
+    format_axis_value(z_tmp, sizeof(z_tmp), z);
+    lv_subject_set_string(&pos_x_subject_, x_tmp);
+    lv_subject_set_string(&pos_y_subject_, y_tmp);
+    lv_subject_set_string(&pos_z_subject_, z_tmp);
 }
 
 // Jog Button Handler

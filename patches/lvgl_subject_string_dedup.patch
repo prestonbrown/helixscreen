@@ -1,0 +1,23 @@
+diff --git a/src/core/lv_observer.c b/src/core/lv_observer.c
+--- a/src/core/lv_observer.c
++++ b/src/core/lv_observer.c
+@@ -403,7 +403,18 @@
+                             (void *)subject, (int)subject->type);
+     LV_CHECK_ARG(buf != NULL, return);
+ 
+-    if(subject->size == 0) return;
++    if(subject->size == 0 || subject->value.pointer == NULL) return;
++    if(buf == (const char *)subject->value.pointer) {
++        /* Caller wrote directly into the subject's own buffer and called
++         * lv_subject_set_string(subj, own_buf) to notify. Skip the overlapping
++         * copy and always notify (the buffer cannot be compared with itself). */
++        subject_notify(subject);
++        return;
++    }
++    if(!subject->prev_value.pointer &&
++       lv_strcmp((const char *)subject->value.pointer, buf) == 0) {
++        return;
++    }
+     if(subject->prev_value.pointer) {
+         lv_strlcpy((char *)subject->prev_value.pointer, subject->value.pointer, subject->size);
+     }

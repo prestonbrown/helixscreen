@@ -2065,12 +2065,10 @@ void PrintStatusWidget::DetailedFormatter::update_layer_text() {
     int tot = lv_subject_get_int(ps.print_state().get_print_layer_total_subject());
     std::string text = helix::display_format::format_layer_progress_compact(
         cur, tot, ps.print_state().layer_is_accurate(), 0);
-    snprintf(layer_text_buf_, sizeof(layer_text_buf_), "%s", text.c_str());
-    lv_subject_set_string(&layer_text_subject_, layer_text_buf_);
+    lv_subject_set_string(&layer_text_subject_, text.c_str());
     std::string z = helix::display_format::format_layer_z(ps.print_state().layer_line_z_centimm(
         cur, lv_subject_get_int(ps.motion_state().get_gcode_position_z_subject())));
-    snprintf(layer_z_text_buf_, sizeof(layer_z_text_buf_), "%s", z.c_str());
-    lv_subject_set_string(&layer_z_text_subject_, layer_z_text_buf_);
+    lv_subject_set_string(&layer_z_text_subject_, z.c_str());
     // The count and the Z both grow as the print climbs, so the room for the Z
     // is measured again each time they change.
     for (auto* widget : live_instances()) {
@@ -2083,12 +2081,8 @@ void PrintStatusWidget::DetailedFormatter::update_time_text() {
     int elapsed = lv_subject_get_int(ps.print_state().get_print_elapsed_subject());
     int remain = lv_subject_get_int(ps.print_state().get_print_time_left_subject());
     const size_t old_len = strlen(elapsed_text_buf_) + strlen(remaining_text_buf_);
-    snprintf(elapsed_text_buf_, sizeof(elapsed_text_buf_), "%s",
-             helix::format::duration_padded(elapsed).c_str());
-    lv_subject_set_string(&elapsed_text_subject_, elapsed_text_buf_);
-    snprintf(remaining_text_buf_, sizeof(remaining_text_buf_), "%s",
-             helix::format::duration_padded(remain).c_str());
-    lv_subject_set_string(&remaining_text_subject_, remaining_text_buf_);
+    lv_subject_set_string(&elapsed_text_subject_, helix::format::duration_padded(elapsed).c_str());
+    lv_subject_set_string(&remaining_text_subject_, helix::format::duration_padded(remain).c_str());
     // A time that gains or loses a field ("59m" to "1h 00m") changes what the
     // time row needs; ticks within one length do not.
     if (strlen(elapsed_text_buf_) + strlen(remaining_text_buf_) != old_len) {
@@ -2102,12 +2096,11 @@ void PrintStatusWidget::DetailedFormatter::update_filament_text() {
     int used_mm =
         lv_subject_get_int(get_printer_state().print_state().get_print_filament_used_subject());
     if (used_mm <= 0) {
-        filament_text_buf_[0] = '\0';
+        lv_subject_set_string(&filament_text_subject_, "");
     } else {
         std::string text = helix::format::format_filament_length(static_cast<double>(used_mm));
-        snprintf(filament_text_buf_, sizeof(filament_text_buf_), "%s", text.c_str());
+        lv_subject_set_string(&filament_text_subject_, text.c_str());
     }
-    lv_subject_set_string(&filament_text_subject_, filament_text_buf_);
 
     // Keep the show_filament_active gate honest as filament accumulates.
     // on_size_changed handles the width-band side; this side handles the
@@ -2120,18 +2113,15 @@ void PrintStatusWidget::DetailedFormatter::update_filament_text() {
 void PrintStatusWidget::DetailedFormatter::update_speed_flow_text() {
     auto& ps = get_printer_state();
     // Always the live rates: the percent factors are Tune's to show.
-    snprintf(speed_text_buf_, sizeof(speed_text_buf_), "%s",
-             helix::tune::live_speed_text(
-                 lv_subject_get_int(ps.motion_state().get_live_velocity_subject()))
-                 .c_str());
-    lv_subject_set_string(&speed_text_subject_, speed_text_buf_);
-    snprintf(flow_text_buf_, sizeof(flow_text_buf_), "· %s",
-             helix::tune::live_flow_text(
-                 helix::tune::volumetric_flow_mm3_s(
-                     lv_subject_get_int(ps.motion_state().get_live_extruder_velocity_subject()),
-                     ps.get_discovery().filament_diameter_mm()))
-                 .c_str());
-    lv_subject_set_string(&flow_text_subject_, flow_text_buf_);
+    lv_subject_set_string(&speed_text_subject_,
+                          helix::tune::live_speed_text(
+                              lv_subject_get_int(ps.motion_state().get_live_velocity_subject()))
+                              .c_str());
+    std::string flow_str =
+        "· " + helix::tune::live_flow_text(helix::tune::volumetric_flow_mm3_s(
+                   lv_subject_get_int(ps.motion_state().get_live_extruder_velocity_subject()),
+                   ps.get_discovery().filament_diameter_mm()));
+    lv_subject_set_string(&flow_text_subject_, flow_str.c_str());
     // A rate gaining a digit can push the flow out of its row.
     if (strlen(speed_text_buf_) + strlen(flow_text_buf_) != speed_flow_len_) {
         speed_flow_len_ = strlen(speed_text_buf_) + strlen(flow_text_buf_);
@@ -2162,9 +2152,10 @@ void PrintStatusWidget::DetailedFormatter::update_nozzle_text() {
     // String form kept for the (unused-by-XML but test-asserted) nozzle_text
     // subject, so test_print_status_widget_tool_override.cpp still verifies
     // the pinning + auto-mode dispatch.
-    helix::ui::temperature::format_temperature_pair(cd_to_c(temp_dd), cd_to_c(tgt_dd),
-                                                    nozzle_text_buf_, sizeof(nozzle_text_buf_));
-    lv_subject_set_string(&nozzle_text_subject_, nozzle_text_buf_);
+    char tmp[sizeof(nozzle_text_buf_)];
+    helix::ui::temperature::format_temperature_pair(cd_to_c(temp_dd), cd_to_c(tgt_dd), tmp,
+                                                    sizeof(tmp));
+    lv_subject_set_string(&nozzle_text_subject_, tmp);
 }
 
 bool PrintStatusWidget::DetailedFormatter::set_nozzle_tool_override(
@@ -2253,7 +2244,7 @@ void PrintStatusWidget::DetailedFormatter::update_multi_tool() {
 void PrintStatusWidget::DetailedFormatter::update_tool_label() {
     auto& tools = ToolState::instance();
     if (!tools.names_mounted_nozzle()) {
-        nozzle_badge_text_buf_[0] = '\0';
+        lv_subject_set_string(&nozzle_badge_text_subject_, "");
     } else {
         // The number tracks what the user is VIEWING — the pinned tool when one
         // is set, otherwise the currently active tool. Anything else looks
@@ -2270,10 +2261,9 @@ void PrintStatusWidget::DetailedFormatter::update_tool_label() {
             // "auto", unrecognized, or out-of-range → follow active tool.
             head = tools.head_identity_for_tool(tools.active_tool_index());
         }
-        snprintf(nozzle_badge_text_buf_, sizeof(nozzle_badge_text_buf_), "%s",
-                 helix::ui::active_head_badge_label(head).c_str());
+        lv_subject_set_string(&nozzle_badge_text_subject_,
+                              helix::ui::active_head_badge_label(head).c_str());
     }
-    lv_subject_set_string(&nozzle_badge_text_subject_, nozzle_badge_text_buf_);
 }
 
 namespace helix {
@@ -2348,12 +2338,9 @@ void PrintStatusWidget::DetailedFormatter::update_idle_fields() {
     }
     const double now_s = wall_now_s();
     const LastPrintText text = describe_last_print(*newest, now_s);
-    snprintf(idle_filename_buf_, sizeof(idle_filename_buf_), "%s", text.filename.c_str());
-    lv_subject_set_string(&idle_filename_subject_, idle_filename_buf_);
-    snprintf(idle_when_buf_, sizeof(idle_when_buf_), "%s", text.when.c_str());
-    lv_subject_set_string(&idle_when_subject_, idle_when_buf_);
-    snprintf(idle_meta_buf_, sizeof(idle_meta_buf_), "%s", text.meta.c_str());
-    lv_subject_set_string(&idle_meta_subject_, idle_meta_buf_);
+    lv_subject_set_string(&idle_filename_subject_, text.filename.c_str());
+    lv_subject_set_string(&idle_when_subject_, text.when.c_str());
+    lv_subject_set_string(&idle_meta_subject_, text.meta.c_str());
     lv_subject_set_int(&idle_has_last_subject_, 1);
 }
 

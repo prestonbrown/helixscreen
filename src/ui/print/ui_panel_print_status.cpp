@@ -2870,11 +2870,12 @@ void PrintStatusPanel::update_objects_text() {
     int total = static_cast<int>(defined.size());
     int active = std::max(0, total - static_cast<int>(excluded.size()));
     if (total >= 2) {
-        std::snprintf(objects_text_buf_, sizeof(objects_text_buf_), "%d/%d", active, total);
+        char buf[sizeof(objects_text_buf_)];
+        std::snprintf(buf, sizeof(buf), "%d/%d", active, total);
+        lv_subject_set_string(&objects_text_subject_, buf);
     } else {
-        objects_text_buf_[0] = '\0';
+        lv_subject_set_string(&objects_text_subject_, "");
     }
-    lv_subject_set_string(&objects_text_subject_, objects_text_buf_);
 }
 
 void PrintStatusPanel::update_button_states() {

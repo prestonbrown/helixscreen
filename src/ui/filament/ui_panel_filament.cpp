@@ -936,9 +936,9 @@ void FilamentPanel::bind_extrude_speed_dropdown() {
 // PRIVATE HELPERS
 
 void FilamentPanel::update_temp_display() {
-    format_temperature_pair(nozzle_current_, nozzle_target_, temp_display_buf_,
-                            sizeof(temp_display_buf_));
-    lv_subject_set_string(&temp_display_subject_, temp_display_buf_);
+    char tmp[sizeof(temp_display_buf_)];
+    format_temperature_pair(nozzle_current_, nozzle_target_, tmp, sizeof(tmp));
+    lv_subject_set_string(&temp_display_subject_, tmp);
 }
 
 void FilamentPanel::update_status_icon(const char* icon_name, const char* variant) {
@@ -972,27 +972,30 @@ void FilamentPanel::update_status() {
         // see ramp progress (#8: previously only target was visible, leaving
         // the user staring at a static "Heating to 230°C..." for several
         // minutes with no sign of life from the firmware).
-        std::snprintf(status_buf_, sizeof(status_buf_), lv_tr("Heating: %d / %s"),
+        char tmp[sizeof(status_buf_)];
+        std::snprintf(tmp, sizeof(tmp), lv_tr("Heating: %d / %s"),
                       helix::units::to_display_temp_whole(nozzle_current_),
                       helix::units::format_display_temp(nozzle_target_).c_str());
-        lv_subject_set_string(&status_subject_, status_buf_);
+        lv_subject_set_string(&status_subject_, tmp);
         last_status_branch_ = StatusBranch::NozzleHeating;
         update_status_icon("flash", "warning");
         return; // Already updated, exit early
     } else if (chamber_target_ > 0 && chamber_current_ < deci_to_degrees(chamber_target_) - 5) {
         // Chamber is heating (show only if nozzle is cold)
-        std::snprintf(status_buf_, sizeof(status_buf_), lv_tr("Chamber heating to %s..."),
+        char tmp[sizeof(status_buf_)];
+        std::snprintf(tmp, sizeof(tmp), lv_tr("Chamber heating to %s..."),
                       helix::units::format_display_temp(deci_to_degrees(chamber_target_)).c_str());
-        lv_subject_set_string(&status_subject_, status_buf_);
+        lv_subject_set_string(&status_subject_, tmp);
         last_status_branch_ = StatusBranch::ChamberHeating;
         update_status_icon("fire", "warning");
         return;
     } else if (chamber_target_ > 0 && chamber_current_ >= deci_to_degrees(chamber_target_) - 5 &&
                chamber_current_ <= deci_to_degrees(chamber_target_) + 2) {
         // Chamber at target (show only if nozzle is cold)
-        std::snprintf(status_buf_, sizeof(status_buf_), lv_tr("Chamber at %s"),
+        char tmp[sizeof(status_buf_)];
+        std::snprintf(tmp, sizeof(tmp), lv_tr("Chamber at %s"),
                       helix::units::format_display_temp(deci_to_degrees(chamber_target_)).c_str());
-        lv_subject_set_string(&status_subject_, status_buf_);
+        lv_subject_set_string(&status_subject_, tmp);
         last_status_branch_ = StatusBranch::ChamberAtTarget;
         update_status_icon("check", "success");
         return;
@@ -1011,10 +1014,11 @@ void FilamentPanel::update_status() {
 }
 
 void FilamentPanel::update_warning_text() {
-    std::snprintf(warning_temps_buf_, sizeof(warning_temps_buf_), lv_tr("Current: %s | Target: %s"),
+    char tmp[sizeof(warning_temps_buf_)];
+    std::snprintf(tmp, sizeof(tmp), lv_tr("Current: %s | Target: %s"),
                   helix::units::format_display_temp(nozzle_current_).c_str(),
                   helix::units::format_display_temp(nozzle_target_).c_str());
-    lv_subject_set_string(&warning_temps_subject_, warning_temps_buf_);
+    lv_subject_set_string(&warning_temps_subject_, tmp);
 }
 
 void FilamentPanel::update_safety_warning_text() {
