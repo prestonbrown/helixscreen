@@ -179,6 +179,17 @@ jobs:
             firmware/helixscreen-esp32/size_budget.json \
             firmware/helixscreen-esp32/build/helixscreen_esp32.map
 
+      # The map is what a flash trim reads to find what the image spends its bytes on;
+      # nothing else keeps it once the runner is gone.
+      - name: Upload linker map
+        if: success() || failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: esp32-linker-map
+          path: firmware/helixscreen-esp32/build/helixscreen_esp32.map
+          if-no-files-found: ignore
+          retention-days: 3
+
       # The app checks the storage partition against the asset image it was built beside; a
       # build where the two disagree would reject its own assets on every board.
       - name: The app carries its asset image's hash
