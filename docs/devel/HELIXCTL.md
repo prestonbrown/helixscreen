@@ -1153,7 +1153,7 @@ scripts/lab-smoke.sh --out /tmp/smoke -- /tmp/helix-mytree.sock   # --bin <helix
 
 It visits `home`, `controls`, `filament`, `settings`, `advanced` and `print-select`, then opens
 the overlays behind the Controls, Advanced and Settings rows (motion, temperatures, bed mesh,
-cooling, calibration, display, appearance, touch input, sound). Per screen it checks that `current`
+cooling, calibration, display, appearance, touch input, sound). It first waits, up to `LAB_READY_WAIT` seconds (30), for `status` to read the printer connected and Klipper ready: the app reports Klipper in shutdown until Moonraker's first answer seeds it, which a slow Moonraker gives seconds after the connection is up. Per screen it checks that `current`
 reports the expected panel, that `ls` lists widgets, and that a PNG was written. `summary.tsv` in
 the output directory holds screen, verdict and reason. An overlay whose opener this device hides
 (the Sound row on a printer with no speaker, a probe row with no probe) is SKIP with that reason,

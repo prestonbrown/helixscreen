@@ -162,17 +162,29 @@ lab_check_screen() {
 }
 
 # The printer connection and Klipper must be up (connection_state 2, klippy_state 0), or every
-# later screen would show a disconnected app and still pass.
+# later screen would show a disconnected app and still pass. The app holds klippy_state at
+# SHUTDOWN until Moonraker's first answer seeds it, which a slow Moonraker gives seconds after
+# the connection is up, so status is asked again every LAB_READY_POLL seconds for
+# LAB_READY_WAIT seconds in all (counted in rounds, not read from the clock); only the last
+# answer at that bound fails the check. A Klipper that stays in shutdown or error fails it.
+LAB_READY_WAIT="${LAB_READY_WAIT:-30}"
+LAB_READY_POLL="${LAB_READY_POLL:-0.5}"
 lab_check_instance() {
-  local out
-  out=$(lab_ctl status 2>&1) || { lab_record instance FAIL "status failed: $out"; return; }
+  local out rounds=$((LAB_READY_WAIT * 2)) i=0
+  while :; do
+    out=$(lab_ctl status 2>&1) || out="status failed: $out"
+    case "$out" in
+      *'"connection_state":2'*'"klippy_state":0'* | *'"klippy_state":0'*'"connection_state":2'*)
+        lab_record instance PASS; return ;;
+    esac
+    i=$((i + 1))
+    [ "$i" -lt "$rounds" ] || break
+    sleep "$LAB_READY_POLL"
+  done
   case "$out" in
-    *'"connection_state":2'*) ;;
-    *) lab_record instance FAIL "printer not connected: $out"; return ;;
-  esac
-  case "$out" in
-    *'"klippy_state":0'*) lab_record instance PASS ;;
-    *) lab_record instance FAIL "Klipper is not ready: $out" ;;
+    "status failed: "*) lab_record instance FAIL "$out" ;;
+    *'"connection_state":2'*) lab_record instance FAIL "Klipper is not ready after ${LAB_READY_WAIT}s: $out" ;;
+    *) lab_record instance FAIL "printer not connected after ${LAB_READY_WAIT}s: $out" ;;
   esac
 }
 
