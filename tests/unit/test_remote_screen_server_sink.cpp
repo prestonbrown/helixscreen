@@ -467,3 +467,33 @@ TEST_CASE("secret: the placeholder fills the screen size with a centered line of
     REQUIRE(rgb.size() == 300u);
     CHECK(std::all_of(rgb.begin(), rgb.end(), [&](uint8_t v) { return v == rgb[0]; }));
 }
+
+TEST_CASE("store: a snapshot's etag names its bytes", "[remote_screen][server_sink]") {
+    FakeClock clock;
+    ScreenFrameStore store(clock.fn());
+    store.note_request();
+    SolidFrame a(16, 16, 0x40);
+    store.on_frame(a.f);
+    auto first = store.snapshot(false, kCap);
+    REQUIRE(first.has_value());
+    CHECK(first->etag == snapshot_etag(*first->jpeg));
+    CHECK(first->etag.size() == 18); // a quoted 16-digit hex digest
+    CHECK(first->etag.front() == '"');
+    CHECK(first->etag.back() == '"');
+
+    SolidFrame b(16, 16, 0x90);
+    store.on_frame(b.f);
+    clock.now += 10s;
+    auto second = store.snapshot(false, kCap);
+    REQUIRE(second.has_value());
+    CHECK(second->etag == snapshot_etag(*second->jpeg));
+    CHECK(second->etag != first->etag);
+
+    SolidFrame code(16, 16, 0x90);
+    code.f.secret = ScreenSecret::Shown;
+    store.on_frame(code.f);
+    auto hidden = store.snapshot(false, kCap);
+    REQUIRE(hidden.has_value());
+    CHECK(hidden->etag == snapshot_etag(placeholder_jpeg(16, 16)));
+    CHECK(hidden->etag != second->etag);
+}
