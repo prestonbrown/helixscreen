@@ -468,6 +468,7 @@ src/ui/notify/recovery_hub_block.cpp
 src/ui/filament/filament_action_set.cpp
 src/ui/filament/filament_op_execute.cpp
 src/ui/filament/filament_op_heater.cpp
+src/ui/filament/nozzle_material_memory.cpp
 src/ui/filament/filament_op_router.cpp
 src/ui/filament/filament_motion.cpp
 src/ui/filament/filament_path_geometry.cpp
@@ -616,6 +617,7 @@ src/ui/filament/ui_ams_lane_settings.cpp
 src/ui/filament/ui_ams_environment_overlay.cpp
 src/ui/filament/ui_ams_zone_overview_overlay.cpp
 src/ui/printers/ui_printer_events_overlay.cpp
+src/ui/filament/ui_ams_lane_pull_out_modal.cpp
 src/ui/filament/ui_ams_lane_bar.cpp
 src/ui/filament/ui_ams_lane_spool.cpp
 src/ui/filament/ui_ams_loading_error_modal.cpp

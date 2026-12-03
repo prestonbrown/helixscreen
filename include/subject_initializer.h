@@ -31,7 +31,9 @@ class PluginStatusRefresh;
 namespace helix::ui {
 class FilamentOpHeater;
 class ColdPullRunner;
+#if !defined(HELIX_PLATFORM_ESP32)
 class TipFormRunner;
+#endif
 class PlrOfferController;
 class ChamberStallPrompt;
 } // namespace helix::ui
