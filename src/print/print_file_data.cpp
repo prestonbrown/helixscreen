@@ -32,7 +32,6 @@ PrintFileData PrintFileData::from_moonraker_file(const FileInfo& file,
     data.filament_str = format_filament_weight(data.filament_grams);
 
     // Metadata fields not available until fetch - use consistent placeholder
-    data.layer_count_str = "";
     data.print_height_str = "";
     data.original_thumbnail_url = "";
 
@@ -61,7 +60,6 @@ PrintFileData PrintFileData::from_usb_file(const UsbGcodeFile& file,
     // USB files show "--" for metadata we can't get from Moonraker
     data.print_time_str = "--";
     data.filament_str = "--";
-    data.layer_count_str = "--";
     data.print_height_str = "--";
     data.original_thumbnail_url = "";
 

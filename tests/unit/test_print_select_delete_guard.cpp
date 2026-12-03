@@ -157,7 +157,7 @@ TEST_CASE("MoonrakerClientMock server.files.delete_file removes the file and rep
 // Metadata rows for a file with no object height (prestonbrown/helixscreen#1713)
 
 TEST_CASE_METHOD(PrintSelectPanelFixture,
-                 "A file with no object or layer height shows the unavailable glyph alone",
+                 "A file with no object height shows the unavailable glyph alone",
                  "[print_select][metadata][qidi_3mf]") {
     PlantedGcode file("metadata_no_height.gcode");
     panel_->refresh_files(true);
@@ -171,7 +171,6 @@ TEST_CASE_METHOD(PrintSelectPanelFixture,
     const PrintFileData* row = PrintSelectPanelTestAccess::find_file(*panel_, file.name());
     REQUIRE(row != nullptr);
     CHECK(row->print_height_str == helix::format::UNAVAILABLE);
-    CHECK(row->layer_height_str == helix::format::UNAVAILABLE);
 
     meta.object_height = 42.0;
     meta.layer_height = 0.2;
@@ -180,5 +179,4 @@ TEST_CASE_METHOD(PrintSelectPanelFixture,
     row = PrintSelectPanelTestAccess::find_file(*panel_, file.name());
     REQUIRE(row != nullptr);
     CHECK(row->print_height_str == "42 mm");
-    CHECK(row->layer_height_str == "0.20 mm");
 }

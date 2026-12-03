@@ -96,8 +96,6 @@ namespace tio = helix::text_io;
 
 using namespace helix;
 using helix::display_format::format_filament_weight;
-using helix::display_format::format_layer_count;
-using helix::display_format::format_layer_height;
 using helix::display_format::format_layer_stack;
 using helix::display_format::format_print_height;
 using helix::display_format::format_print_time;
@@ -894,16 +892,14 @@ void PrintSelectPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
                       get_name());
     }
 
-    // Each file's time, layer count and height are formatted in the current
-    // language when its metadata lands; a new language formats them again.
+    // Each file's print time is formatted in the current language when its
+    // metadata lands; a new language formats it again.
     language_observer_ = helix::ui::observe_language_change(this, [](PrintSelectPanel* self) {
         for (auto& file : self->file_list_) {
             if (!file.metadata_fetched) {
                 continue; // metadata not in yet; it formats in the current language
             }
             file.print_time_str = format_print_time(card_total_minutes(file.print_time_minutes));
-            file.layer_count_str = format_layer_count(file.layer_count);
-            file.print_height_str = format_print_height(file.object_height);
         }
         self->schedule_view_refresh();
     });
@@ -1303,9 +1299,7 @@ void PrintSelectPanel::process_metadata_result(size_t i, const std::string& file
     // Formatting translates (tr_plural reads the active language), so it stays on this thread.
     std::string print_time_str = format_print_time(card_total_minutes(print_time_minutes));
     std::string filament_str = format_filament_weight(filament_grams);
-    std::string layer_count_str = format_layer_count(layer_count);
     std::string print_height_str = format_print_height(object_height);
-    std::string layer_height_str = format_layer_height(layer_height);
 
     bool thumb_is_local = !thumb_path.empty() && hfs::exists(thumb_path);
 
@@ -1322,11 +1316,9 @@ void PrintSelectPanel::process_metadata_result(size_t i, const std::string& file
         std::string filament_str;
         uint32_t layer_count;
         uint64_t gcode_end_byte;
-        std::string layer_count_str;
         double object_height;
         std::string print_height_str;
         double layer_height;
-        std::string layer_height_str;
         std::string uuid;
         std::string thumb_path;
         bool thumb_is_local;
@@ -1350,11 +1342,9 @@ void PrintSelectPanel::process_metadata_result(size_t i, const std::string& file
                                                                        filament_str,
                                                                        layer_count,
                                                                        gcode_end_byte,
-                                                                       layer_count_str,
                                                                        object_height,
                                                                        print_height_str,
                                                                        layer_height,
-                                                                       layer_height_str,
                                                                        uuid,
                                                                        thumb_path,
                                                                        thumb_is_local,
@@ -1398,11 +1388,9 @@ void PrintSelectPanel::process_metadata_result(size_t i, const std::string& file
             self->file_list_[d->index].filament_str = d->filament_str;
             self->file_list_[d->index].layer_count = d->layer_count;
             self->file_list_[d->index].gcode_end_byte = d->gcode_end_byte;
-            self->file_list_[d->index].layer_count_str = d->layer_count_str;
             self->file_list_[d->index].object_height = d->object_height;
             self->file_list_[d->index].print_height_str = d->print_height_str;
             self->file_list_[d->index].layer_height = d->layer_height;
-            self->file_list_[d->index].layer_height_str = d->layer_height_str;
             self->file_list_[d->index].uuid = d->uuid;
             self->file_list_[d->index].filament_types = std::move(d->filament_types);
             self->file_list_[d->index].filament_names = std::move(d->filament_names);
