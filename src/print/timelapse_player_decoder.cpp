@@ -76,7 +76,7 @@ void PlayerDecoder::seek(double seconds) {
     cv_.notify_all();
 }
 
-void PlayerDecoder::stop() {
+void PlayerDecoder::request_stop() {
     {
         std::lock_guard<std::mutex> lock(mutex_);
         stop_.store(true);
@@ -85,6 +85,10 @@ void PlayerDecoder::stop() {
         config_.stream->cancel();
     }
     cv_.notify_all();
+}
+
+void PlayerDecoder::stop() {
+    request_stop();
     if (worker_.joinable()) {
         worker_.join();
     }

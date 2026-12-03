@@ -21,6 +21,7 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/scoped_runtime_config.h"
+#include "core/http_executor.h"
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
 #include "runtime_config.h"
@@ -41,12 +42,12 @@ namespace helix::ui {
 class TimelapsePlayerOverlayTestAccess {
   public:
     /// Every later open plays frames filled with @p fill instead of a real file.
-    static void use_fake_video(TimelapsePlayerOverlay& p, uint8_t fill) {
-        p.decoder_overrides_.probe = [](const std::atomic<bool>&) {
+    static void use_fake_video(TimelapsePlayerOverlay& p, uint8_t fill, double fps = 30.0) {
+        p.decoder_overrides_.probe = [fps](const std::atomic<bool>&) {
             VideoInfo info;
             info.width = 160;
             info.height = 120;
-            info.fps = 30.0;
+            info.fps = fps;
             info.duration_s = 60.0;
             return std::optional<VideoInfo>(info);
         };
@@ -80,6 +81,14 @@ class TimelapsePlayerOverlayTestAccess {
         };
         p.decoder_overrides_.make_source = nullptr;
     }
+    /// Every later open plays 240 fps frames filled with @p fill, counting each read in @p reads.
+    static void use_counted_video(TimelapsePlayerOverlay& p, uint8_t fill,
+                                  std::shared_ptr<std::atomic<int>> reads) {
+        use_fake_video(p, fill, 240.0);
+        p.decoder_overrides_.make_source = [fill, reads]() -> std::unique_ptr<FrameSource> {
+            return std::make_unique<CountedSource>(fill, reads);
+        };
+    }
     /// Stops the decoder as closing the player does; true when none is left.
     static bool stop_decoder(TimelapsePlayerOverlay& p) {
         p.stop_decoder();
@@ -97,6 +106,7 @@ class TimelapsePlayerOverlayTestAccess {
     }
 
   private:
+    class CountedSource;
     class SolidSource : public FrameSource {
       public:
         /// @p frames_before_failure < 0: frames forever.
@@ -122,6 +132,18 @@ class TimelapsePlayerOverlayTestAccess {
         uint8_t fill_;
         int frames_left_;
         size_t bytes_ = 0;
+    };
+    class CountedSource : public SolidSource {
+      public:
+        CountedSource(uint8_t fill, std::shared_ptr<std::atomic<int>> reads)
+            : SolidSource(fill), reads_(std::move(reads)) {}
+        FrameRead next_frame(std::vector<uint8_t>& dst, int timeout_ms) override {
+            reads_->fetch_add(1);
+            return SolidSource::next_frame(dst, timeout_ms);
+        }
+
+      private:
+        std::shared_ptr<std::atomic<int>> reads_;
     };
 };
 
@@ -297,6 +319,37 @@ TEST_CASE_METHOD(PlayerOverlayFixture,
     CHECK(took < std::chrono::milliseconds(50));
     close_player();
     CHECK(handed_back == 0);
+}
+
+TEST_CASE_METHOD(
+    PlayerOverlayFixture,
+    "timelapse player: a closed stream stops decoding at once while the executor is busy",
+    "[timelapse][player][overlay]") {
+    auto& player = helix::ui::get_global_timelapse_player();
+    auto reads = std::make_shared<std::atomic<int>>(0);
+    TimelapsePlayerOverlayTestAccess::use_counted_video(player, 0x50, reads);
+    int handed_back = 0;
+    open_stream(handed_back);
+    pump_until([&] { return reads->load() > 2; });
+    REQUIRE(reads->load() > 2);
+
+    // Every fast-lane worker busy: the decoder's join waits in the queue.
+    auto busy = std::make_shared<std::atomic<bool>>(true);
+    for (int i = 0; i < 4; ++i) {
+        (void)helix::http::HttpExecutor::fast().submit([busy] {
+            while (busy->load()) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            }
+        });
+    }
+    REQUIRE(TimelapsePlayerOverlayTestAccess::stop_decoder(player));
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    const int at_stop = reads->load();
+    std::this_thread::sleep_for(std::chrono::milliseconds(40));
+    const int later = reads->load();
+    busy->store(false);
+    CHECK(later == at_stop);
+    close_player();
 }
 
 #endif // HELIX_HAS_TIMELAPSE_VIEWER

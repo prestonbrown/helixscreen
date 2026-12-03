@@ -73,7 +73,10 @@ class PlayerDecoder {
     void resume();
     /// Restart decoding at @p seconds; from an ended stream this replays.
     void seek(double seconds);
-    /// Stop the worker, close the source's run, and join. Idempotent.
+    /// Tell the worker to stop and cancel the stream's read in flight, without
+    /// waiting for either. Any thread; never blocks.
+    void request_stop();
+    /// request_stop(), then join the worker, which closes the source's run. Idempotent.
     void stop();
 
     [[nodiscard]] FrameExchange& exchange() {

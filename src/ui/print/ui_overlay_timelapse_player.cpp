@@ -241,11 +241,14 @@ void TimelapsePlayerOverlay::stop_decoder() {
     if (!decoder_) {
         return;
     }
-    // A stream's cancel cannot cut short a connect, DNS lookup or TLS handshake
-    // in flight, and stopping waits for it: that wait runs on a worker, never
-    // here. Nothing of the decoder reaches this overlay once the lifetime above
-    // is invalidated.
+    // The stop takes effect now: the worker stops decoding and the stream stops
+    // reading. Only the join waits, and for a stream it can wait on a connect,
+    // DNS lookup or TLS handshake its cancel cannot cut short (at most the
+    // range reader's 3 s connect timeout), so that join runs on a worker, never here. It
+    // holds one of the fast lane's workers for that long. Nothing of the
+    // decoder reaches this overlay once the lifetime above is invalidated.
     std::unique_ptr<helix::timelapse::PlayerDecoder> decoder = std::move(decoder_);
+    decoder->request_stop();
     const bool streams = decoder->streams();
     auto finish = [decoder = std::move(decoder), name = std::string(get_name())]() {
         decoder->stop();
