@@ -3,11 +3,14 @@
 
 #include "timelapse_player_decoder.h"
 #include "timelapse_stream.h"
+#include "timelapse_stream_server.h"
 
+#include <algorithm>
 #include <arpa/inet.h>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <memory>
@@ -395,32 +398,64 @@ UrlParts split_url(const std::string& url) {
     return {std::atoi(url.substr(colon + 1, slash - colon - 1).c_str()), url.substr(slash)};
 }
 
-/// Sends @p request to 127.0.0.1:@p port and reads until the server closes.
-std::string loopback_exchange(int port, const std::string& request) {
+/// A socket connected to 127.0.0.1:@p port, -1 when it could not connect.
+/// @p rcvbuf > 0 shrinks its receive buffer first, so a client that stops
+/// reading stalls the server's sends within a few kilobytes.
+int loopback_connect(int port, int rcvbuf = 0) {
     const int fd = ::socket(AF_INET, SOCK_STREAM, 0);
+    if (rcvbuf > 0) {
+        ::setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &rcvbuf, sizeof(rcvbuf));
+    }
     sockaddr_in addr{};
     addr.sin_family = AF_INET;
     addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
     addr.sin_port = htons(static_cast<uint16_t>(port));
-    std::string out;
-    if (::connect(fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == 0 &&
-        ::send(fd, request.data(), request.size(), MSG_NOSIGNAL) ==
-            static_cast<ssize_t>(request.size())) {
-        char buf[8192];
-        while (true) {
-            pollfd p{fd, POLLIN, 0};
-            if (::poll(&p, 1, 2000) <= 0) {
-                break;
-            }
-            const ssize_t n = ::recv(fd, buf, sizeof(buf), 0);
-            if (n <= 0) {
-                break;
-            }
-            out.append(buf, static_cast<size_t>(n));
-        }
+    if (::connect(fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) != 0) {
+        ::close(fd);
+        return -1;
     }
-    ::close(fd);
+    return fd;
+}
+
+bool send_text(int fd, const std::string& text) {
+    return ::send(fd, text.data(), text.size(), MSG_NOSIGNAL) == static_cast<ssize_t>(text.size());
+}
+
+/// Reads from @p fd until the server closes, nothing comes for @p idle_ms, or
+/// @p limit bytes have arrived.
+std::string read_response(int fd, int idle_ms = 2000, size_t limit = SIZE_MAX) {
+    std::string out;
+    char buf[8192];
+    while (out.size() < limit) {
+        pollfd p{fd, POLLIN, 0};
+        if (::poll(&p, 1, idle_ms) <= 0) {
+            break;
+        }
+        const ssize_t n = ::recv(fd, buf, std::min(sizeof(buf), limit - out.size()), 0);
+        if (n <= 0) {
+            break;
+        }
+        out.append(buf, static_cast<size_t>(n));
+    }
     return out;
+}
+
+/// Sends @p request to 127.0.0.1:@p port and reads until the server closes.
+std::string loopback_exchange(int port, const std::string& request) {
+    const int fd = loopback_connect(port);
+    std::string out;
+    if (fd >= 0 && send_text(fd, request)) {
+        out = read_response(fd);
+    }
+    if (fd >= 0) {
+        ::close(fd);
+    }
+    return out;
+}
+
+std::string request_for(const UrlParts& u, const std::string& extra = {}) {
+    return "GET " + u.path + " HTTP/1.1\r\nHost: 127.0.0.1:" + std::to_string(u.port) + "\r\n" +
+           extra + "\r\n";
 }
 
 std::string get(const UrlParts& u, const std::string& path, const std::string& extra,
@@ -511,4 +546,108 @@ TEST_CASE("Loopback: destroying the stream ends a client stalled on the network"
     video.reset();
     CHECK(std::chrono::steady_clock::now() - t0 < 500ms);
     client.join();
+}
+
+TEST_CASE("Loopback: a client that stops reading for a while still gets the whole body",
+          "[timelapse][stream][loopback]") {
+    // A paused player stops draining its decoder, which stops reading the
+    // socket; a body cut short there would read as the video's end.
+    const size_t size = 4 * kBlock;
+    auto remote = remote_of(size);
+    auto video = video_on(remote);
+    const UrlParts u = split_url(video->loopback_url());
+    const int fd = loopback_connect(u.port, 4096);
+    REQUIRE(fd >= 0);
+    REQUIRE(send_text(fd, request_for(u)));
+    std::string resp = read_response(fd, 2000, 64 * 1024);
+    REQUIRE(resp.size() == 64 * 1024);
+
+    std::this_thread::sleep_for(50ms);
+
+    resp += read_response(fd);
+    ::close(fd);
+    CHECK(body_of(resp).size() == size);
+    CHECK(body_of(resp) == as_string(remote->file));
+}
+
+TEST_CASE("Loopback: connections past the cap are closed unanswered",
+          "[timelapse][stream][loopback]") {
+    auto remote = remote_of(kBlock);
+    auto video = video_on(remote);
+    LoopbackLimits limits;
+    limits.max_connections = 2;
+    StreamLoopbackServer server(*video, limits);
+    REQUIRE(server.start());
+    const UrlParts u = split_url(server.url());
+
+    // Two clients hold both places by sending nothing.
+    const int first = loopback_connect(u.port);
+    const int second = loopback_connect(u.port);
+    REQUIRE(first >= 0);
+    REQUIRE(second >= 0);
+    const int third = loopback_connect(u.port);
+    REQUIRE(third >= 0);
+    REQUIRE(send_text(third, request_for(u)));
+    CHECK(read_response(third, 500).empty());
+    ::close(third);
+
+    // Once they leave, a client is served again.
+    ::close(first);
+    ::close(second);
+    std::string served;
+    const auto deadline = std::chrono::steady_clock::now() + 500ms;
+    while (served.empty() && std::chrono::steady_clock::now() < deadline) {
+        served = loopback_exchange(u.port, request_for(u, "Range: bytes=0-9\r\n"));
+    }
+    CHECK(served.rfind("HTTP/1.1 206 ", 0) == 0);
+}
+
+TEST_CASE("Loopback: a request head that outgrows the size cap is closed unanswered",
+          "[timelapse][stream][loopback]") {
+    auto remote = remote_of(kBlock);
+    auto video = video_on(remote);
+    LoopbackLimits limits;
+    limits.max_head_bytes = 256;
+    StreamLoopbackServer server(*video, limits);
+    REQUIRE(server.start());
+    const UrlParts u = split_url(server.url());
+
+    CHECK(loopback_exchange(u.port, request_for(u, "Range: bytes=0-9\r\n"))
+              .rfind("HTTP/1.1 206 ", 0) == 0);
+    // Header lines that never end the head: the cap, not the 5 s head
+    // deadline, closes the connection.
+    const int fd = loopback_connect(u.port);
+    REQUIRE(fd >= 0);
+    REQUIRE(send_text(fd, "GET " + u.path + " HTTP/1.1\r\n"));
+    for (int i = 0; i < 16; ++i) {
+        if (!send_text(fd, "X-Pad: " + std::string(100, 'a') + "\r\n")) {
+            break;
+        }
+    }
+    const auto t0 = std::chrono::steady_clock::now();
+    CHECK(read_response(fd, 1000).empty());
+    CHECK(std::chrono::steady_clock::now() - t0 < 500ms);
+    ::close(fd);
+}
+
+TEST_CASE("Loopback: a client that never finishes its request head is dropped at the deadline",
+          "[timelapse][stream][loopback]") {
+    auto remote = remote_of(kBlock);
+    auto video = video_on(remote);
+    LoopbackLimits limits;
+    limits.head_timeout_ms = 30;
+    StreamLoopbackServer server(*video, limits);
+    REQUIRE(server.start());
+    const UrlParts u = split_url(server.url());
+
+    const int fd = loopback_connect(u.port);
+    REQUIRE(fd >= 0);
+    REQUIRE(send_text(fd, "GET " + u.path + " HTTP/1.1\r\n"));
+    const auto t0 = std::chrono::steady_clock::now();
+    pollfd p{fd, POLLIN, 0};
+    REQUIRE(::poll(&p, 1, 1000) == 1);
+    char byte = 0;
+    CHECK(::recv(fd, &byte, 1, 0) <= 0);
+    CHECK(std::chrono::steady_clock::now() - t0 < 500ms);
+    ::close(fd);
 }

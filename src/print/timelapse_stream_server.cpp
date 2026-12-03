@@ -64,7 +64,8 @@ std::string empty_response(const char* status, const std::string& extra_headers 
 
 } // namespace
 
-StreamLoopbackServer::StreamLoopbackServer(StreamedVideo& video) : video_(video) {}
+StreamLoopbackServer::StreamLoopbackServer(StreamedVideo& video, LoopbackLimits limits)
+    : video_(video), limits_(limits) {}
 
 StreamLoopbackServer::~StreamLoopbackServer() {
     stop();
@@ -147,7 +148,7 @@ bool StreamLoopbackServer::wait_fd(int fd, short events, int timeout_ms) const {
 
 bool StreamLoopbackServer::send_all(int fd, const char* data, size_t len) const {
     while (len > 0) {
-        if (!wait_fd(fd, POLLOUT, kSendIdleTimeoutMs)) {
+        if (!wait_fd(fd, POLLOUT, -1)) {
             return false;
         }
         const ssize_t n = ::send(fd, data, len, MSG_NOSIGNAL | MSG_DONTWAIT);
@@ -180,13 +181,21 @@ void StreamLoopbackServer::accept_loop() {
     while (wait_fd(listen_fd_, POLLIN, -1)) {
         const int fd = ::accept4(listen_fd_, nullptr, nullptr, SOCK_CLOEXEC);
         if (fd < 0) {
+            if (errno == EMFILE || errno == ENFILE || errno == ENOBUFS || errno == ENOMEM) {
+                // The pending connection stays queued and the listener stays
+                // readable: wait for descriptors to free, or for stop.
+                pollfd stop_fd{stop_pipe_[0], POLLIN, 0};
+                if (::poll(&stop_fd, 1, kAcceptBackoffMs) > 0) {
+                    return;
+                }
+            }
             continue;
         }
         std::lock_guard<std::mutex> lock(conns_mutex_);
         reap_locked();
-        if (static_cast<int>(conns_.size()) >= kMaxConnections) {
+        if (static_cast<int>(conns_.size()) >= limits_.max_connections) {
             spdlog::debug("[TimelapseStream] Refusing a connection: {} already open",
-                          kMaxConnections);
+                          limits_.max_connections);
             ::close(fd);
             continue;
         }
@@ -211,12 +220,12 @@ void StreamLoopbackServer::serve(Connection& conn) {
     // The request head, within its deadline and size cap.
     std::string head;
     const auto deadline =
-        std::chrono::steady_clock::now() + std::chrono::milliseconds(kHeadTimeoutMs);
+        std::chrono::steady_clock::now() + std::chrono::milliseconds(limits_.head_timeout_ms);
     char buf[1024];
     while (head.find("\r\n\r\n") == std::string::npos) {
         const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(
             deadline - std::chrono::steady_clock::now());
-        if (head.size() >= kMaxHeadBytes || left.count() <= 0 ||
+        if (head.size() >= limits_.max_head_bytes || left.count() <= 0 ||
             !wait_fd(fd, POLLIN, static_cast<int>(left.count()))) {
             return;
         }

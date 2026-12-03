@@ -19,19 +19,26 @@ namespace helix::timelapse {
 
 class StreamedVideo;
 
-class StreamLoopbackServer {
-  public:
+/// What one loopback server allows. A client that stops reading (a paused
+/// decoder) is never dropped for it: a body cut short reads as the video's
+/// end. stop() ends every connection, and the connection cap bounds how many
+/// a stalled client holds.
+struct LoopbackLimits {
     /// Connections served at once; more are closed unanswered. A decoder that
     /// seeks opens its next connection before it closes the last.
-    static constexpr int kMaxConnections = 4;
+    int max_connections = 4;
     /// A client has this long to send its request head.
-    static constexpr int kHeadTimeoutMs = 5000;
-    /// The largest request head read.
-    static constexpr size_t kMaxHeadBytes = 8192;
-    /// A client that takes no byte for this long is dropped.
-    static constexpr int kSendIdleTimeoutMs = 10000;
+    int head_timeout_ms = 5000;
+    /// A request head still unfinished at this size is dropped.
+    size_t max_head_bytes = 8192;
+};
 
-    explicit StreamLoopbackServer(StreamedVideo& video);
+class StreamLoopbackServer {
+  public:
+    /// How long accept waits before it retries when the process is out of descriptors.
+    static constexpr int kAcceptBackoffMs = 100;
+
+    explicit StreamLoopbackServer(StreamedVideo& video, LoopbackLimits limits = {});
     /// stop().
     ~StreamLoopbackServer();
     StreamLoopbackServer(const StreamLoopbackServer&) = delete;
@@ -61,6 +68,7 @@ class StreamLoopbackServer {
     bool send_all(int fd, const char* data, size_t len) const;
 
     StreamedVideo& video_;
+    LoopbackLimits limits_;
     std::string token_;
     int port_ = 0;
     int listen_fd_ = -1;
