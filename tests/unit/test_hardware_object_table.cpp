@@ -281,6 +281,15 @@ TEST_CASE("hw table: value-carrying sensors match in any case", "[hw_object_tabl
           ObjectKind::TemperatureSensor);
 }
 
+TEST_CASE("hw table: pcb_fan is electronics cooling, other fan_generic stay user fans",
+          "[hw_object_table]") {
+    CHECK(obj("fan_generic pcb_fan").kind == ObjectKind::ControllerFan);
+    CHECK(classify_section("fan_generic pcb_fan", nlohmann::json::object()).kind ==
+          ObjectKind::ControllerFan);
+    CHECK(obj("fan_generic chamber_fan").kind == ObjectKind::GenericFan);
+    CHECK(obj("fan_generic fanM106").kind == ObjectKind::GenericFan);
+}
+
 TEST_CASE("hw table: status fields per kind", "[hw_object_table]") {
     using V = std::vector<std::string>;
     CHECK(fields_of(ObjectKind::LoadCell) == V{"force_g"});

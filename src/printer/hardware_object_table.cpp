@@ -85,6 +85,9 @@ constexpr Row kRows[] = {
     // OpenCreator's Kalico variant of heater_fan; its heater drives it the same way.
     {Match::Prefix, "heater_fan_throttled ", ObjectKind::HeaterFan, 0, Scope::Both},
     {Match::Prefix, "controller_fan ", ObjectKind::ControllerFan, 0, Scope::Both},
+    // The AD5X firmware ignores SET_FAN_SPEED for its mainboard cooling fan and runs it
+    // itself, so it is electronics cooling like a controller_fan, not a user fan.
+    {Match::ExactNoCase, "fan_generic pcb_fan", ObjectKind::ControllerFan, 0, Scope::Both},
     {Match::Prefix, "fan_generic ", ObjectKind::GenericFan, 0, Scope::Both},
 
     {Match::Prefix, "led_effect ", ObjectKind::LedEffect, 0, Scope::Both},

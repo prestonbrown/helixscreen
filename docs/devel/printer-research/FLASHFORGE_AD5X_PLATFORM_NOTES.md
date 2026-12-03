@@ -380,6 +380,15 @@ traps (USB-stick re-trigger, empty `/opt`, port signature) are recorded in
   the higher-confidence signals (`zmod_ifs`, hostname, `SET_EXTRUDER_SLOT`)
   carry detection.
 
+### AD5X fans (Forge-X configfile)
+
+- `fan_generic chamber_fan` is the circulation fan: `AIR_CIRCULATION_EXTERNAL` and
+  `AIR_CIRCULATION_INTERNAL` both run `SET_FAN_SPEED FAN=chamber_fan SPEED=1` ("circulation fan
+  on (no damper fitted)") and `AIR_CIRCULATION_STOP` sets it to 0. The preset's aux fan is right.
+- `fan_generic pcb_fan` is mainboard electronics cooling. The firmware's `SET_FAN_SPEED` override
+  skips `pcb_fan` (`{% if fan != 'pcb_fan' %}`), so commanding it does nothing; `START_PRINT` and
+  `_COMMON_END_PRINT` name it. The object table classifies it as a `ControllerFan`.
+
 ### Klipper-12 retransmit baseline (control arm for the TTC investigation)
 
 163 Stats lines over a ~70-minute idle session:
