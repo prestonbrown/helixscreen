@@ -910,7 +910,7 @@ TEST_CASE("NM backend: status poll fires CONNECTED/DISCONNECTED on transitions",
                                       [&](const std::string& d) { captured_event = "CB:" + d; });
         inner.simulate_status_poll(true);
         // The poll names the network it found joined.
-        CHECK(captured_event == "CB:" + wifi_connected_event_data("TestSSID"));
+        CHECK(captured_event == "CB:" + helix::wifi::wifi_connected_event_data("TestSSID"));
     }
 }
 
@@ -1066,7 +1066,7 @@ TEST_CASE("NM backend: a saved join activates the stored profile with no passwor
     SECTION("a refused permission stays a permission error") {
         std::atomic<int> failed_result{-1};
         backend.register_event_callback("CONNECT_FAILED", [&](const std::string& d) {
-            failed_result = static_cast<int>(wifi_connect_failed_event_parse(d).first);
+            failed_result = static_cast<int>(helix::wifi::wifi_connect_failed_event_parse(d).first);
         });
         fake.fail_all("Error: Connection activation failed: Not authorized to control networking.");
         REQUIRE(backend.connect_saved_network("Home").success());

@@ -941,7 +941,7 @@ TEST_CASE("wpa CONNECTED names the joined network for the manager", "[network][w
         return !data.empty();
     }));
     std::lock_guard<std::mutex> lock(m);
-    CHECK(wifi_connected_event_ssid(data) == std::optional<std::string>("Hotspot"));
+    CHECK(helix::wifi::wifi_connected_event_ssid(data) == std::optional<std::string>("Hotspot"));
     backend.stop();
 }
 

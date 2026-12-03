@@ -935,8 +935,8 @@ void WifiBackendNetworkManager::connect_thread_func(std::string ssid, std::strin
     if (attempt.timed_out) {
         spdlog::warn("[WifiBackend] NM: Connection to '{}' timed out", helix::redact::ssid(ssid));
         if (saved_join) {
-            fire_event("CONNECT_FAILED",
-                       wifi_connect_failed_event_data(WiFiResult::TIMEOUT, "Connection timed out"));
+            fire_event("CONNECT_FAILED", helix::wifi::wifi_connect_failed_event_data(
+                                             WiFiResult::TIMEOUT, "Connection timed out"));
         } else {
             fire_event("DISCONNECTED", "Connection timed out");
         }
@@ -946,7 +946,7 @@ void WifiBackendNetworkManager::connect_thread_func(std::string ssid, std::strin
 
     if (attempt.exit_code == 0) {
         spdlog::info("[WifiBackend] NM: Connected to '{}'", helix::redact::ssid(ssid));
-        fire_event("CONNECTED", wifi_connected_event_data(ssid));
+        fire_event("CONNECTED", helix::wifi::wifi_connected_event_data(ssid));
         request_status_refresh();
         return;
     }
@@ -961,7 +961,7 @@ void WifiBackendNetworkManager::connect_thread_func(std::string ssid, std::strin
             "installer, or see Troubleshooting docs";
         // A saved join has no password to ask for: a denial stays a denial.
         if (saved_join) {
-            fire_event("CONNECT_FAILED", wifi_connect_failed_event_data(
+            fire_event("CONNECT_FAILED", helix::wifi::wifi_connect_failed_event_data(
                                              WiFiResult::PERMISSION_DENIED, kPermissionDenied));
         } else {
             fire_event("AUTH_FAILED", kPermissionDenied);
@@ -983,7 +983,7 @@ void WifiBackendNetworkManager::connect_thread_func(std::string ssid, std::strin
             fire_event("AUTH_FAILED", "Connection failed");
         } else {
             fire_event("CONNECT_FAILED",
-                       wifi_connect_failed_event_data(
+                       helix::wifi::wifi_connect_failed_event_data(
                            result, helix::redact::names_in_text(attempt.stderr_out, ssid)));
         }
         request_status_refresh();
@@ -1321,7 +1321,7 @@ std::string WifiBackendNetworkManager::apply_polled_status(const ConnectionStatu
         spdlog::info("[WifiBackend] NM: Connection detected via status poll");
         fire_event("CONNECTED", fresh_status.ssid.empty()
                                     ? std::string()
-                                    : wifi_connected_event_data(fresh_status.ssid));
+                                    : helix::wifi::wifi_connected_event_data(fresh_status.ssid));
         return "CONNECTED";
     }
     if (!now_connected && was_connected) {

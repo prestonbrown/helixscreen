@@ -1439,7 +1439,7 @@ void WifiBackendWpaSupplicant::handle_wpa_events(void* data, int len) {
         // The manager matches a join to the network that answered it.
         const std::string ssid = helix::wifi::detail::status_joined_ssid(send_command("STATUS"));
         dispatch_event(callback_name,
-                       ssid.empty() ? std::string() : wifi_connected_event_data(ssid));
+                       ssid.empty() ? std::string() : helix::wifi::wifi_connected_event_data(ssid));
         on_connected_event(event);
         return;
     }
@@ -2015,7 +2015,7 @@ WiFiError WifiBackendWpaSupplicant::connect_saved_network(const std::string& ssi
     if (helix::wifi::detail::status_joined_network_id(send_command("STATUS")) == network_id) {
         if (event_loop_active() && loop()) {
             loop()->runInLoop([this, clean_ssid]() {
-                dispatch_event("CONNECTED", wifi_connected_event_data(clean_ssid));
+                dispatch_event("CONNECTED", helix::wifi::wifi_connected_event_data(clean_ssid));
             });
         }
         return WiFiErrorHelper::success();
