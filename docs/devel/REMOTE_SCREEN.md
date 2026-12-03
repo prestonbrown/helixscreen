@@ -34,6 +34,7 @@ color_transform_hook          generation++                     RGB888 under the 
 - **Frames are logical.** The hook wraps the backend's `flush_cb`, and the fbdev driver rotates inside that callback (`lib/lvgl/src/drivers/display/fb/lv_linux_fbdev.c#"Not all framebuffer kernel drivers support hardware rotation"`), so the hook sees what the user sees. The shadow is `disp_w × disp_h` and the served image is upright.
 - **No viewer, no work.** `ScreenFrameStore::wants_frames()` is true only within `kViewerIdleMs` (10 s) of a request or while a stream is open. The shadow is allocated by the first frame after a request and freed by the housekeeping tick once the viewer is gone. The first request after idle asks the UI for a full repaint (`request_full_redraw`) and waits up to `kFirstFrameWaitMs`; with nothing captured it answers 503 `Retry-After: 1`.
 - **Rate caps** (`snapshot_rate_cap`): 5 fps idle; while printing 2 fps, or 1 fps on a constrained host (`MemoryInfo::is_constrained_device()` or one core). A static screen costs one encode in total: the cache is keyed on the frame generation.
+- **The generation moves only for a new picture.** The blit compares each rect with the shadow as it copies (`BlitTarget::compare`, stopping at the first difference), and `ScreenFrameStore::on_frame` advances the generation for a refresh that changed a pixel, delivered the first frame or a requested full repaint, or switched between the screen and the placeholder. LVGL repaints widgets that were set to what they already showed; those refreshes cost no encode and send no stream part. The compare costs at most one more read of the dirty area (about 10 µs for a whole 800x480 screen on a desktop, against 6 ms for the encode it saves).
 - **Unchanged frames are not resent.** `snapshot.jpg` carries an `ETag`, a quoted FNV-1a digest of the JPEG's bytes (`snapshot_etag`). A request whose `If-None-Match` lists it (`snapshot_not_modified`: at most `kMaxIfNoneMatchBytes`, comma-separated, `W/` accepted, `*` never matches) gets `304` with no body. The page sends back the tag of the frame it shows, so a still screen costs headers only.
 - **Memory while watched:** shadow `W×H×bpp` + RGB888 `W×H×3` + one JPEG. About 2.8 MB at 800×480×32.
 
@@ -105,9 +106,9 @@ the server faces the LAN with pairing; the Pi's MainsailOS nginx has it.
 
 | Tag | Covers |
 |---|---|
-| `[remote_screen][blit]` | Format pairs, partial-mode origin, both bounds guards |
+| `[remote_screen][blit]` | Format pairs, partial-mode origin, both bounds guards, the change compare on each conversion path |
 | `[jpeg]` | Encode/decode round trip, conversion |
-| `[remote_screen][server_sink]` | Viewer gating, cache, rate cap, resize, the ETag |
+| `[remote_screen][server_sink]` | Viewer gating, cache, rate cap, resize, the generation held for an identical refresh, the ETag |
 | `[remote_screen][secret]` | Placeholder while the code is shown, the full-repaint rule, the marked-widget state, the Screen Sharing page's row |
 | `[remote_screen][http]` | Routes, 503 path, stream, stop() promptness, `304` for a held frame and never for one under the placeholder |
 | `[remote_screen][control]` | Gate table, forwarded host, pairing, stale press, indicator, touches through LVGL |

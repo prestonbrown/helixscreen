@@ -76,6 +76,16 @@ BlitResult blit_remote_frame(const RemoteScreenFrame& f, const BlitTarget& dst) 
         return res;
     }
 
+    // Until a difference is found, each write is checked against what it replaces.
+    bool seeking = dst.compare;
+    bool changed = false;
+    auto put = [&](uint8_t* at, uint8_t v) {
+        if (seeking && *at != v) {
+            changed = true;
+            seeking = false;
+        }
+        *at = v;
+    };
     for (int32_t row = 0; row < h; ++row) {
         uint8_t* d = dst.data + static_cast<size_t>(y1 + row) * dst.stride +
                      static_cast<size_t>(x1) * static_cast<size_t>(dst_bpp);
@@ -83,16 +93,20 @@ BlitResult blit_remote_frame(const RemoteScreenFrame& f, const BlitTarget& dst) 
                            static_cast<size_t>(src_x1) * static_cast<size_t>(src_bpp);
 
         if (dst_bpp == src_bpp) {
+            if (seeking && std::memcmp(d, s, dst_row_bytes) != 0) {
+                changed = true;
+                seeking = false;
+            }
             std::memcpy(d, s, dst_row_bytes);
         } else if (dst_bpp == 4) {
             for (int32_t col = 0; col < w; ++col) {
                 uint8_t r, g, b;
                 rgb565_to_rgb(static_cast<uint16_t>(s[0] | (s[1] << 8)), r, g, b);
                 s += 2;
-                d[0] = b;
-                d[1] = g;
-                d[2] = r;
-                d[3] = 0xFF;
+                put(d + 0, b);
+                put(d + 1, g);
+                put(d + 2, r);
+                put(d + 3, 0xFF);
                 d += 4;
             }
         } else {
@@ -101,14 +115,15 @@ BlitResult blit_remote_frame(const RemoteScreenFrame& f, const BlitTarget& dst) 
                 const uint16_t p =
                     static_cast<uint16_t>(((s[2] >> 3) << 11) | ((s[1] >> 2) << 5) | (s[0] >> 3));
                 s += 4;
-                d[0] = static_cast<uint8_t>(p & 0xFF);
-                d[1] = static_cast<uint8_t>((p >> 8) & 0xFF);
+                put(d + 0, static_cast<uint8_t>(p & 0xFF));
+                put(d + 1, static_cast<uint8_t>((p >> 8) & 0xFF));
                 d += 2;
             }
         }
     }
 
     res.status = BlitStatus::Copied;
+    res.changed = changed;
     res.x = x1;
     res.y = y1;
     res.w = w;
