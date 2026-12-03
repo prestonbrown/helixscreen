@@ -259,8 +259,8 @@ inline float outer_wall_rim(float dx, float dy) {
         return 0.0f;
     }
     // |segment . screen-right| = |normal . view|, horizontally. Screen right
-    // is world (1, -1) / sqrt(2) in the FRONT projection.
-    const float across = std::abs(dx - dy) * 0.70710678f / std::sqrt(len_sq);
+    // is world (1, -1) * kCosH in the FRONT projection (project()'s rx).
+    const float across = std::abs(dx - dy) * projection::kCosH / std::sqrt(len_sq);
     float t = 1.0f - projection::kCosE * std::min(across, 1.0f);
     float rim = 1.0f;
     for (int i = 0; i < depth_shading::kOuterWallRimPower; ++i) {

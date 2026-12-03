@@ -825,6 +825,8 @@ TEST_CASE("apply_shading keeps a black filament dark at the model's brightest po
 
 TEST_CASE("apply_shading barely moves a light filament", "[projection][depth_shading]") {
     CHECK(apply_shading(230, 1.0f) - 230 <= 4);
+    // A full edge-on rim adds at most three quarters of its 25 levels of headroom.
+    CHECK(apply_shading(230, 1.0f, outer_wall_rim(1.0f, 1.0f)) - 230 <= 20);
     CHECK(apply_shading(255, 1.0f, outer_wall_rim(1.0f, 1.0f)) == 255);
 }
 
@@ -836,7 +838,7 @@ TEST_CASE("outer_wall_rim lights a wall seen edge-on, not one facing the camera"
     const float edge_on = outer_wall_rim(1.0f, 1.0f);
     const float facing = outer_wall_rim(1.0f, -1.0f);
     CHECK(edge_on >= 0.4f);
-    CHECK(facing < 0.05f);
+    CHECK(facing < 0.03f);
     CHECK(outer_wall_rim(-3.0f, -3.0f) == Approx(edge_on));
     CHECK(outer_wall_rim(0.0f, 0.0f) == 0.0f);
 

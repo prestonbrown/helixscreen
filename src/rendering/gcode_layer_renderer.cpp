@@ -1061,7 +1061,7 @@ int GCodeLayerRenderer::render_layers_to_cache(int from_layer, int to_layer) {
                 // outlines a dark part against the backdrop while its faces
                 // stay dark.
                 const float rim =
-                    crease::is_crease_wall(seg)
+                    is_outer_wall(seg.feature_type)
                         ? outer_wall_rim(seg.end.x - seg.start.x, seg.end.y - seg.start.y)
                         : 0.0f;
                 r = apply_shading(r, brightness, rim);
