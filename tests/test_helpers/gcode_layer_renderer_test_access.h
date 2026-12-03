@@ -76,6 +76,11 @@ class GCodeLayerRendererTestAccess {
         return renderer.ghost_raw_stride_;
     }
 
+    /// The draw buffer LVGL blits the ghost from, or null when none is published.
+    static const lv_draw_buf_t* published_ghost(const GCodeLayerRenderer& renderer) {
+        return renderer.ghost_buf_;
+    }
+
     /// One ARGB word of the finished ghost, or 0 outside it / with none built.
     static uint32_t ghost_pixel(const GCodeLayerRenderer& renderer, int x, int y) {
         const uint8_t* px = ghost_pixels(renderer);

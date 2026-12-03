@@ -1669,6 +1669,33 @@ TEST_CASE_METHOD(LVGLTestFixture,
     REQUIRE(renderer.has_ghost_output());
 }
 
+// The ghost is one canvas-sized buffer for its whole life: the worker draws
+// into it and LVGL blits from it. A second buffer for LVGL, allocated before the
+// build and filled by a copy after it, held the ghost twice through every build.
+TEST_CASE_METHOD(LVGLTestFixture, "the ghost is published from the buffer it was drawn in",
+                 "[layer_renderer][ghost][memory]") {
+    constexpr int kPx = 200;
+    GCodeLayerRenderer renderer;
+    auto gcode = make_support_object_gcode();
+    renderer.set_gcode(&gcode);
+
+    renderer.pump_offscreen_build(kPx, kPx);
+    GCodeLayerRendererTestAccess::join_ghost_build(renderer);
+    REQUIRE(renderer.is_ghost_build_complete());
+    CHECK(GCodeLayerRendererTestAccess::published_ghost(renderer) == nullptr);
+
+    renderer.pump_offscreen_build(kPx, kPx);
+    REQUIRE(renderer.has_ghost_output());
+    const lv_draw_buf_t* published = GCodeLayerRendererTestAccess::published_ghost(renderer);
+    REQUIRE(published != nullptr);
+    CHECK(published->data == GCodeLayerRendererTestAccess::ghost_pixels(renderer));
+    CHECK(published->header.w == static_cast<uint32_t>(kPx));
+    CHECK(published->header.h == static_cast<uint32_t>(kPx));
+    CHECK(published->header.stride == GCodeLayerRendererTestAccess::ghost_stride(renderer));
+    CHECK(renderer.memory_report().bytes_for("ghost_cache") == static_cast<size_t>(kPx) * kPx * 4);
+    CHECK(renderer.memory_report().bytes_for("ghost_raw") == 0);
+}
+
 // =============================================================================
 // Solid-cache batch budget
 //

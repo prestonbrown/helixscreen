@@ -18,6 +18,7 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <cstdlib>
 #include <glm/glm.hpp>
 #include <limits>
 #include <memory>
@@ -818,7 +819,13 @@ class GCodeLayerRenderer {
     // Ghost cache - all layers rendered once at reduced opacity
     // Note: We only use draw buffers (no canvas widgets) to avoid clip area
     // contamination from overlays/toasts on lv_layer_top().
+    /// The published ghost: &ghost_view_ once a finished build is published,
+    /// null otherwise (no ghost, or one still building).
     lv_draw_buf_t* ghost_buf_ = nullptr;
+    /// A draw-buffer header over ghost_raw_buffer_, so the finished ghost is
+    /// blitted from the pixels the worker drew instead of a second canvas-sized
+    /// copy. It does not own the pixels.
+    lv_draw_buf_t ghost_view_{};
     int ghost_cached_width_ = 0;
     int ghost_cached_height_ = 0;
     bool ghost_cache_valid_ = false;
@@ -932,6 +939,7 @@ class GCodeLayerRenderer {
     void restore_ssao_shading();
 
     // Ghost cache methods (LVGL-based, for main thread progressive rendering)
+    /// Drop a published ghost drawn for a canvas of another size.
     void ensure_ghost_cache(int width, int height);
     void blit_ghost_cache(lv_layer_t* target);
     void destroy_ghost_cache();
@@ -943,8 +951,15 @@ class GCodeLayerRenderer {
     // buffer using software Bresenham line drawing, then copies to LVGL buffer
     // on main thread when complete.
 
-    /// Raw pixel buffer for background thread rendering (ARGB8888)
-    std::unique_ptr<uint8_t[]> ghost_raw_buffer_;
+    struct AlignedFree {
+        void operator()(uint8_t* p) const {
+            std::free(p);
+        }
+    };
+    /// The ghost's only pixel buffer (ARGB8888): the worker draws into it, and
+    /// once published ghost_view_ points LVGL at it. Aligned to
+    /// LV_DRAW_BUF_ALIGN, as an LVGL draw buffer's data is.
+    std::unique_ptr<uint8_t[], AlignedFree> ghost_raw_buffer_;
     int ghost_raw_width_ = 0;
     int ghost_raw_height_ = 0;
     size_t ghost_raw_stride_ = 0; // Bytes per row
@@ -1023,8 +1038,9 @@ class GCodeLayerRenderer {
     /// Drives one complete ghost pass so a test can measure what it costs.
     friend class GCodeLayerRendererTestAccess;
 
-    /// Copy completed raw buffer to LVGL ghost_buf_ (called on main thread)
-    void copy_raw_to_ghost_buf();
+    /// Hand a finished build to LVGL: point ghost_buf_ at the worker's buffer
+    /// (main thread).
+    void publish_ghost_build();
 
     /// Rasterizer surface over the solid layer cache (main thread only —
     /// cache_buf_ is reallocated there). Null-data when no cache is allocated,

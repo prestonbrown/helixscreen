@@ -698,15 +698,11 @@ void GCodeLayerRenderer::invalidate_cache() {
     // valid - and a valid cache is never rebuilt. The thread is joined above,
     // so the raw buffer has no concurrent writer.
     ghost_thread_ready_.store(false);
+    destroy_ghost_cache();
     ghost_raw_buffer_.reset();
     ghost_raw_width_ = 0;
     ghost_raw_height_ = 0;
     ghost_raw_stride_ = 0;
-
-    if (ghost_buf_) {
-        lv_draw_buf_clear(ghost_buf_, nullptr);
-    }
-    ghost_cache_valid_ = false;
 }
 
 // SSAO Post-Processing
@@ -722,9 +718,12 @@ helix::gcode::RenderMemoryReport GCodeLayerRenderer::memory_report() const {
     };
 
     r.add("solid_cache", draw_buf_bytes(cache_buf_));
-    r.add("ghost_cache", draw_buf_bytes(ghost_buf_));
-    r.add("ghost_raw",
-          ghost_raw_buffer_ ? ghost_raw_stride_ * static_cast<size_t>(ghost_raw_height_) : 0);
+    // One buffer either way: ghost_buf_ is a view over ghost_raw_buffer_ once
+    // published, so it is counted once, under the name of what it is now.
+    const size_t ghost_bytes =
+        ghost_raw_buffer_ ? ghost_raw_stride_ * static_cast<size_t>(ghost_raw_height_) : 0;
+    r.add("ghost_cache", ghost_buf_ ? ghost_bytes : 0);
+    r.add("ghost_raw", ghost_buf_ ? 0 : ghost_bytes);
     // The SSAO pass records only the pixels it darkens, so this line is the
     // measurement of that trade rather than a buffer.
     r.add("ssao_undo", ssao_undo_.capacity() * sizeof(SsaoUndoEntry));
@@ -1119,9 +1118,10 @@ void GCodeLayerRenderer::blit_cache(lv_layer_t* target) {
 // Ghost Cache (faded preview of all layers)
 
 void GCodeLayerRenderer::destroy_ghost_cache() {
-    // ghost_buf_ feeds dsc.src in blit_ghost_cache() — same
-    // parallel-render UAF pattern as cache_buf_ (#929).
-    helix::safe_draw_buf_destroy(ghost_buf_, "ghost_buf");
+    // ghost_buf_ feeds dsc.src in blit_ghost_cache() — same parallel-render
+    // UAF pattern as cache_buf_ (#929). Its pixels are ghost_raw_buffer_, which
+    // the next build draws into, so no draw unit may still be reading them.
+    helix::safe_draw_buf_release(ghost_buf_, "ghost_buf");
     ghost_cached_width_ = 0;
     ghost_cached_height_ = 0;
     ghost_cache_valid_ = false;
@@ -1130,23 +1130,6 @@ void GCodeLayerRenderer::destroy_ghost_cache() {
 void GCodeLayerRenderer::ensure_ghost_cache(int width, int height) {
     if (ghost_buf_ && (ghost_cached_width_ != width || ghost_cached_height_ != height)) {
         destroy_ghost_cache();
-    }
-
-    if (!ghost_buf_) {
-        ghost_buf_ = lv_draw_buf_create(width, height, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO);
-        if (!ghost_buf_) {
-            spdlog::error("[GCodeLayerRenderer] Failed to create ghost buffer {}x{}", width,
-                          height);
-            return;
-        }
-
-        lv_draw_buf_clear(ghost_buf_, nullptr);
-        ghost_cached_width_ = width;
-        ghost_cached_height_ = height;
-        ghost_cache_valid_ = false;
-        spdlog::debug("[GCodeLayerRenderer] Created ghost cache buffer: {}x{}", width, height);
-        helix::MemoryMonitor::log_now("gcode_ghost_buffer_created");
-        log_memory_report("ghost cache created");
     }
 }
 
@@ -1206,12 +1189,12 @@ void GCodeLayerRenderer::render(lv_layer_t* layer, const lv_area_t* widget_area)
 
     // GHOST CACHE: Background thread rendering (non-blocking)
     // Uses unified background thread for both streaming and non-streaming modes.
-    // The background thread renders all layers to a raw buffer, then we copy
-    // to LVGL buffer on main thread when ready.
+    // The background thread renders all layers to a raw buffer, which is
+    // published to LVGL on the main thread when ready.
     bool ghost_enabled = ghost_mode_enabled_.load(std::memory_order_relaxed);
-    if (ghost_enabled && ghost_buf_ && !ghost_cache_valid_) {
+    if (ghost_enabled && !ghost_cache_valid_) {
         if (ghost_thread_ready_.load()) {
-            copy_raw_to_ghost_buf();
+            publish_ghost_build();
         } else if (!ghost_thread_running_.load()) {
             start_background_ghost_render();
         }
@@ -1750,16 +1733,35 @@ void GCodeLayerRenderer::start_background_ghost_render() {
         auto_fit();
     }
 
+    // The buffer the worker draws into is the one a published ghost shows.
+    destroy_ghost_cache();
+
     int width = canvas_width_;
     int height = canvas_height_;
     size_t stride = static_cast<size_t>(width) * 4; // ARGB8888 = 4 bytes per pixel
     size_t buffer_size = stride * static_cast<size_t>(height);
 
     if (ghost_raw_width_ != width || ghost_raw_height_ != height || !ghost_raw_buffer_) {
-        ghost_raw_buffer_ = std::make_unique<uint8_t[]>(buffer_size);
+        // Free first: holding the old buffer through the allocation would
+        // briefly cost two.
+        ghost_raw_buffer_.reset();
+        constexpr size_t kAlign = LV_DRAW_BUF_ALIGN;
+        const size_t alloc_size = (buffer_size + kAlign - 1) / kAlign * kAlign;
+        ghost_raw_buffer_.reset(
+            static_cast<uint8_t*>(std::aligned_alloc(kAlign, std::max(alloc_size, kAlign))));
+        if (!ghost_raw_buffer_) {
+            spdlog::error("[GCodeLayerRenderer] Failed to allocate ghost buffer {}x{}", width,
+                          height);
+            ghost_raw_width_ = 0;
+            ghost_raw_height_ = 0;
+            ghost_raw_stride_ = 0;
+            return;
+        }
         ghost_raw_width_ = width;
         ghost_raw_height_ = height;
         ghost_raw_stride_ = stride;
+        helix::MemoryMonitor::log_now("gcode_ghost_buffer_created");
+        log_memory_report("ghost buffer created");
     }
 
     std::memset(ghost_raw_buffer_.get(), 0, buffer_size);
@@ -1879,15 +1881,12 @@ bool GCodeLayerRenderer::pump_offscreen_build(int width, int height) {
     }
 
     ensure_ghost_cache(width, height);
-    if (!ghost_buf_) {
-        return has_first_output();
-    }
 
     // Same ordering render() uses: take a finished result before considering a
     // respawn, so a completed build is never thrown away and restarted.
     if (!ghost_cache_valid_) {
         if (ghost_thread_ready_.load()) {
-            copy_raw_to_ghost_buf();
+            publish_ghost_build();
         } else if (!ghost_thread_running_.load()) {
             start_background_ghost_render();
         }
@@ -2132,61 +2131,45 @@ void GCodeLayerRenderer::background_ghost_render_thread(GhostSnapshot snap) {
         ghost_plan.count, total_layers, segments_rendered, elapsed);
 }
 
-void GCodeLayerRenderer::copy_raw_to_ghost_buf() {
-    if (!ghost_thread_ready_.load() || !ghost_raw_buffer_ || !ghost_buf_) {
+void GCodeLayerRenderer::publish_ghost_build() {
+    if (!ghost_thread_ready_.load() || !ghost_raw_buffer_) {
         return;
     }
-
-    // Validate dimensions match - if canvas was resized during background render,
-    // the raw buffer dimensions won't match the LVGL buffer
-    // LVGL 9: dimensions are in the header struct
-    uint32_t lvgl_width = ghost_buf_->header.w;
-    uint32_t lvgl_height = ghost_buf_->header.h;
-    if (ghost_raw_width_ != static_cast<int>(lvgl_width) ||
-        ghost_raw_height_ != static_cast<int>(lvgl_height)) {
-        spdlog::warn("[GCodeLayerRenderer] Ghost buffer dimension mismatch (raw {}x{} vs LVGL "
-                     "{}x{}), discarding",
-                     ghost_raw_width_, ghost_raw_height_, lvgl_width, lvgl_height);
-        ghost_thread_ready_.store(false);
-        return;
-    }
-
-    // Get LVGL buffer stride (may differ from our raw stride due to alignment)
-    // LVGL 9: stride is in the header struct
-    uint32_t lvgl_stride = ghost_buf_->header.stride;
-
-    if (static_cast<size_t>(lvgl_stride) == ghost_raw_stride_) {
-        // Fast path: strides match, single memcpy
-        size_t buffer_size = ghost_raw_stride_ * static_cast<size_t>(ghost_raw_height_);
-        std::memcpy(ghost_buf_->data, ghost_raw_buffer_.get(), buffer_size);
-    } else {
-        // Slow path: strides differ, copy row by row
-        spdlog::debug("[GCodeLayerRenderer] Stride mismatch (raw {} vs LVGL {}), row-by-row copy",
-                      ghost_raw_stride_, lvgl_stride);
-        for (int y = 0; y < ghost_raw_height_; ++y) {
-            std::memcpy(static_cast<uint8_t*>(ghost_buf_->data) + y * lvgl_stride,
-                        ghost_raw_buffer_.get() + y * ghost_raw_stride_,
-                        ghost_raw_width_ * 4); // Copy only actual pixel data (4 bytes per pixel)
-        }
-    }
-
-    ghost_cache_valid_ = true;
     ghost_thread_ready_.store(false); // Consumed
 
-    const int copied_width = ghost_raw_width_;
-    const int copied_height = ghost_raw_height_;
+    // A build for a canvas that has since been resized is discarded; the next
+    // frame starts one at the new size.
+    if (ghost_raw_width_ != canvas_width_ || ghost_raw_height_ != canvas_height_) {
+        spdlog::warn("[GCodeLayerRenderer] Ghost buffer dimension mismatch (built {}x{}, canvas "
+                     "{}x{}), discarding",
+                     ghost_raw_width_, ghost_raw_height_, canvas_width_, canvas_height_);
+        return;
+    }
 
-    // The pixels now live in ghost_buf_; the scratch buffer (w*h*4 bytes) is dead weight until
-    // the next ghost build, and start_background_ghost_render() reallocates when it is null.
-    // The background thread is finished with it — ghost_thread_ready_ is only set after its
-    // last write — and start_background_ghost_render() joins before touching these fields.
-    ghost_raw_buffer_.reset();
-    ghost_raw_width_ = 0;
-    ghost_raw_height_ = 0;
-    ghost_raw_stride_ = 0;
+    // The worker is finished with the buffer: ghost_thread_ready_ is set after
+    // its last write, and start_background_ghost_render() joins and releases
+    // this view before the next build writes it.
+    const size_t bytes = ghost_raw_stride_ * static_cast<size_t>(ghost_raw_height_);
+    if (lv_draw_buf_init(&ghost_view_, static_cast<uint32_t>(ghost_raw_width_),
+                         static_cast<uint32_t>(ghost_raw_height_), LV_COLOR_FORMAT_ARGB8888,
+                         static_cast<uint32_t>(ghost_raw_stride_), ghost_raw_buffer_.get(),
+                         static_cast<uint32_t>(bytes)) != LV_RESULT_OK) {
+        spdlog::error("[GCodeLayerRenderer] Could not wrap the ghost buffer ({}x{})",
+                      ghost_raw_width_, ghost_raw_height_);
+        return;
+    }
+    // MODIFIABLE, as a created buffer has: the pixels change on every rebuild.
+    // Not ALLOCATED: with it the decoder uses this header itself rather than
+    // a copy, and the blitted ghost comes out as a checkerboard over the canvas.
+    ghost_view_.header.flags = LV_IMAGE_FLAGS_MODIFIABLE;
+    ghost_buf_ = &ghost_view_;
+    ghost_cached_width_ = ghost_raw_width_;
+    ghost_cached_height_ = ghost_raw_height_;
+    ghost_cache_valid_ = true;
 
-    spdlog::debug("[GCodeLayerRenderer] Copied raw ghost buffer to LVGL ({}x{})", copied_width,
-                  copied_height);
+    spdlog::debug("[GCodeLayerRenderer] Published ghost ({}x{})", ghost_cached_width_,
+                  ghost_cached_height_);
+    log_memory_report("ghost published");
 }
 
 helix::gcode::RasterTarget GCodeLayerRenderer::cache_target() const {
