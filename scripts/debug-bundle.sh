@@ -395,13 +395,15 @@ def parse_meminfo_zones(lines):
     zones = []
     for raw in lines:
         body = strip_stamp(raw)
-        m = re.match(r'^(Node\s+\d+,\s+zone\s+[^:]+):\s*(.+)$', body)
+        # show_free_areas prints "Node 0 Normal: 31*4kB (UME) ..." on NUMA
+        # kernels and "Normal: 8*4kB (U) ..." on !CONFIG_NUMA ARM32/MIPS.
+        m = re.match(r'^((?:Node\s+\d+,?\s+)?(?:zone\s+)?[A-Za-z][A-Za-z0-9_ ]*?):\s*(.+)$', body)
         if not m:
             continue
         pairs = re.findall(r'(\d+)\*(\d+)kB', m.group(2))
         if not pairs:
             continue
-        label = re.sub(r'\s+', ' ', m.group(1))
+        label = re.sub(r'\s+', ' ', m.group(1)).strip()
         orders = {}
         for cnt_s, sz_s in pairs:
             sz = int(sz_s)
@@ -465,21 +467,29 @@ if reports:
             all_req_orders.add(o)
         print(f'  Invoker: {invoker}')
 
-        # Call trace frames + kernel modules mentioned
+        # Call trace frames + kernel modules mentioned. Covers arm64/x86/MIPS
+        # ("Call trace:"/"Call Trace:") and ARM32 ("Backtrace:" or bare
+        # "[<addr>] (func) from [<addr>] ..." lines after Hardware name).
         trace = []
         modules = []
         in_trace = False
+        before_meminfo = True
         for line in rep[1:]:
             body = strip_stamp(line)
-            if re.match(r'^Call [Tt]race:', body):
+            if body.startswith('Mem-Info:') or body.startswith('Tasks state'):
+                in_trace = False
+                before_meminfo = False
+                continue
+            if re.match(r'^(?:Call [Tt]race|Backtrace):', body):
                 in_trace = True
                 continue
-            if in_trace:
-                if body.startswith('Mem-Info:') or body.startswith('Tasks state') or not body:
+            is_arm32_frame = before_meminfo and re.match(r'^\[<[0-9a-fA-F]+>\]', body)
+            if in_trace or is_arm32_frame:
+                if not body:
                     in_trace = False
                     continue
                 trace.append(body)
-                for mm in re.findall(r'\[([A-Za-z0-9_.-]+)\]', body):
+                for mm in re.findall(r'\[([A-Za-z_][A-Za-z0-9_.-]*)\]', body):
                     if mm not in modules:
                         modules.append(mm)
         if trace:
@@ -487,6 +497,8 @@ if reports:
             print(f'  Call trace{mod_note}:')
             for frame in trace[:20]:
                 print(f'    {frame}')
+        else:
+            print('  Call trace: (none found in report)')
 
         zones = parse_meminfo_zones(rep)
         if zones:

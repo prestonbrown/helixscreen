@@ -67,7 +67,7 @@ STUB
       "[ 7100.000210]  dump_backtrace+0xd8/0x130",
       "[ 7100.000220]  drm_atomic_commit+0x2a8/0x310 [rockchip_drm]",
       "[ 7100.000300] Mem-Info:",
-      "[ 7100.000310] Node 0, zone   Normal: 12*4kB (U) 10*8kB (UM) 3*16kB (U) 0*32kB 0*64kB = 176kB",
+      "[ 7100.000310] Node 0 Normal: 12*4kB (UME) 10*8kB (UM) 3*16kB (U) 0*32kB 0*64kB = 176kB",
       "[ 7100.000400] Tasks state (memory values in pages):",
       "[ 7100.000410] [  pid  ]   uid  tgid total_vm      rss pgtables_bytes swapents oom_score_adj name",
       "[ 7100.000420] [   1453]  1000  1453   100000    34250   204800        0             0 python3",
@@ -86,7 +86,7 @@ JSON
     contains "order=3" "$output"
     contains "drm_atomic_commit+0x2a8/0x310 [rockchip_drm]" "$output"
     contains "rockchip_drm" "$output"
-    contains "Node 0, zone Normal" "$output"
+    contains "Node 0 Normal" "$output"
     contains "176 kB" "$output"
     contains "largest block: 16 kB" "$output"
     contains "0 kB free in >=order-3" "$output"
@@ -95,8 +95,41 @@ JSON
     contains "42 lines of this OOM report not kept" "$output"
     contains "Killed process 4086" "$output"
     contains "/proc/buddyinfo" "$output"
+    contains "Node 0, zone Normal" "$output"
     contains "960 kB" "$output"
     contains "Pagetypeinfo: skipped: printing" "$output"
+}
+
+@test "debug-bundle pretty: parses ARM32 unwind frames without a Call trace header and non-NUMA free lists" {
+    cat > "$BUNDLE_FIXTURE" <<'JSON'
+{
+  "version": "1.2.0",
+  "timestamp": "2026-12-03T12:00:00Z",
+  "printer": {"model": "AD5M"},
+  "system": {"platform": "ad5m"},
+  "settings": {},
+  "kernel_log": {
+    "source": "dmesg",
+    "oom_reports": [[
+      "[  500.000000] helix-screen invoked oom-killer: gfp_mask=0x14201ca, order=2, oom_score_adj=0",
+      "[  500.000100] Hardware name: Generic DT based system",
+      "[  500.000110] [<c010e8a4>] (unwind_backtrace) from [<c010ab54>] (show_stack+0x10/0x14)",
+      "[  500.000120] [<c010ab54>] (show_stack) from [<c0201234>] (dump_header+0x54/0x1c0)",
+      "[  500.000200] Mem-Info:",
+      "[  500.000210] Normal: 8*4kB (U) 2*8kB (M) 0*16kB = 48kB",
+      "[  500.000300] Out of memory: Kill process 512 (helix-screen) score 700 or sacrifice child",
+      "[  500.000310] Killed process 512 (helix-screen) total-vm:100000kB, anon-rss:40000kB"
+    ]]
+  }
+}
+JSON
+    run "$FAKE_ROOT/scripts/debug-bundle.sh" CODE --pretty
+    [ "$status" -eq 0 ]
+    contains "unwind_backtrace" "$output"
+    contains "dump_header+0x54/0x1c0" "$output"
+    contains "Zone: Normal" "$output"
+    contains "48 kB" "$output"
+    contains "0 kB free in >=order-2" "$output"
 }
 
 @test "debug-bundle pretty: prints kernel_log.lines fallback and raw pagetypeinfo when present" {
