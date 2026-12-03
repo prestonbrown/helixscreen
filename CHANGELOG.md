@@ -5,6 +5,113 @@ All notable changes to HelixScreen will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.2] - 2026-12-03
+
+HelixScreen 1.1.2 is a large fix release for the stable line. The biggest changes are in Wi-Fi (saved networks join without the password, and a mistyped password can no longer replace a working one), multiACE on the Snapmaker U1, AFC and CFS filament handling, and the print status screen on small displays. It also hardens security: the screen lock PIN is stored salted with a wait after wrong tries, a malformed network message can no longer crash HelixScreen, and debug bundles and crash reports leave out more private details. One default changed: remote control from a browser no longer needs a pairing code unless you ask for one.
+
+### Added
+
+- **Docker image for a home server** (#2149) - HelixScreen can run in a container on an x86 home server and be used from a browser on port 7130. Name the printer with `PRINTER_URL`. Images are published as `ghcr.io/prestonbrown/helixscreen-homeserver`, starting with this release. Controlling the screen from a page opened by the server's IP address needs no code unless Require Pairing Code is on. See the new Docker install guide.
+- **Sound on the Snapmaker U1** - a USB sound card or USB speaker plugged into the U1 now plays sound. Without one there is still no sound.
+- **Debug bundles keep kernel out-of-memory reports** (#2248) - a bundle now holds the newest three whole kernel out-of-memory reports and the memory fragmentation tables, which are skipped while a print is running.
+- **Tapping a catalog row picks it** - in the filament catalog picker of the spool editor and filament presets, one tap on a row chooses it and closes the picker, and the Select button is gone.
+- **More fan widget layouts** - a wide fan stack tile shows its fans side by side, and a tall narrow one gives each fan its own row.
+
+### Changed
+
+**Upgrading from 1.1.1?** If you turned on Allow Remote Control, browsers on your network can now control the screen without the pairing code. Turn on **Require Pairing Code** under Settings > Connection > Screen Sharing to keep asking for it.
+
+- **Remote control without a pairing code** (#2231) - with Allow Remote Control on, a browser on your network controls the shared screen without a code, as Mainsail and Fluidd work. The new per-printer **Require Pairing Code** setting brings the code back. Turning it off asks you to confirm and can only be done on the printer's own screen. Without the code, a browser must reach the printer by its IP address or its `.local` name.
+
+### Fixed
+
+**Security and privacy**
+
+- **Screen lock PIN hardening** - from the fifth wrong PIN the keypad waits 30 seconds, doubling up to 15 minutes, and the count survives a restart. Wrong PINs entered from a browser are counted separately, so they never lock the printer's own keypad. The PIN is now stored salted and stretched, and an existing PIN is converted the next time it is entered correctly. A K-Touch on 1.1 keeps its PIN in the old format with no wait.
+- **Malformed network messages can't crash HelixScreen** (#2239) - a malformed HTTP message can no longer crash HelixScreen, whether it arrives with a download or as a request to the Screen Sharing server. A huge reply from an update server can no longer use up the printer's memory, because every reply is capped as it is read.
+- **Debug bundles redact more** (#2133) - credential values, notification and webhook addresses, the lock PIN record, tokens, and the Wi-Fi network name and password are removed, and a line the redactor cannot handle is left out entirely.
+- **Crash reports leave out your folders** (#2104) - a crash report sends only file names, not the install folder, which can include your account name.
+- **Wi-Fi network names stay out of logs** - the network name is removed from failure messages and from the log lines that carried it, so debug bundles no longer include it.
+
+**Wi-Fi**
+
+- **Saved networks join without the password** - a secured network your printer already holds a key for joins with that key. A long press on the network still opens the password entry, and a rejected key falls back to it.
+- **A mistyped password never replaces a working one** - on most printers, a new password is only saved once the network actually connects. A join that is interrupted, or that ends in a crash, no longer leaves a half-saved entry behind.
+- **Fallback when a hotspot disappears** - after joining a hotspot, the printer used to leave your home network disabled, so it never went back when the hotspot vanished. The other saved networks are now switched back on once a join finishes, and printers left in that state are repaired the first time HelixScreen starts.
+- **Wi-Fi on Forge-X no longer reads "Not connected" while getting an address** (#2193) - a join that is waiting for an address shows as joined, and a connection renewing its address is no longer treated as a disconnect.
+- **Unplugged Ethernet cable** - pulling the cable while the network screen opens now shows as disconnected.
+
+**Snapmaker U1 and multiACE**
+
+- **multiACE heads show as toolheads** (#1660) - while multiACE feeds the U1, its heads appear as toolheads, the loaded header names the bay feeding each one, and unnamed units read "MMU n".
+- **Loaded state follows multiACE** (#1660) - a head reads loaded or empty according to what multiACE and its extruder sensor report, so a printing head stays loaded when its sensor clears, and an empty bay no longer keeps a stale name.
+- **Quick taps register** (#2226) - a tap shorter than the screen's read interval is no longer lost. This also fixes taps from the Snapmaker U1's remote screen not registering during a print.
+
+**AFC**
+
+- **Load steps follow your AFC setup** - the load step bar holds on Heat until the nozzle is hot, and the poop, wipe and kick steps show only when your AFC.cfg uses them.
+- **Unload steps show what AFC does** - the tip forming step appears before the retract, an unload started from the Mainsail or Fluidd console shows the unload's steps rather than a tool change's, and the heat wait uses the temperature AFC announces.
+- **Fixes while changing filament** - an AFC load only loads the lane it names, a half-finished load no longer reads as a runout, an eject hides the step bar, and a load started from the console draws its lane running to the toolhead.
+- **Weight edits** - a weight you type for an AFC lane settles on the whole grams AFC actually stores.
+
+**Creality CFS**
+
+- **CFS recycled filaments** - a recycled grade such as "RePETG" is written to the box as its base material, so refill groups include the slot. Only recycled grades borrow another material's code, so "Silk PLA", "PETG-CF" and "PLA+" are no longer sent as plain PLA or PETG. A slot the box has no material for says so while Endless Spool is on.
+- **CFS brand after clearing a slot** - assigning a Spoolman spool to a slot that was cleared no longer shows "Creality" as the brand in the confirmation message.
+
+**Filament and AMS screens**
+
+- **Happy Hare gate names** - a cleared gate no longer keeps the previous spool's name, and linking the next spool no longer waits 30 seconds for that name to clear.
+- **Slot summary and lane edits** - the Clear Lane and Save buttons stay on screen under long notes, saving a lane with no material keeps the type the editor shows, and linking a multi-color Spoolman spool on Happy Hare or AFC no longer times out after 30 seconds.
+- **Abort and Cancel** - Abort is offered only while something can be aborted, and stays available through work the screen does not show. Cancel on an idle ACE no longer unloads the filament, and Cancel on an idle AD5X IFS sends nothing. An unused bypass is hidden from the home spool strip and shown faded on the AMS screen.
+- **Toolhead names agree everywhere** (#2030) - head labels on the AMS screens, tool switcher, pickers and runout dialog count heads the same way, and a printer whose lanes feed separate extruders keeps the extruder letter, such as E2.
+- **Filament path drawing** - filament only draws as far as a sensor has seen it, the flow follows the running load or unload and stops with it, and a lane waiting at an ACE hub fills up to the hub's inlet.
+- **Icons on small screens** - the Load and Unload buttons show their icon only where it fits beside the label.
+- **Refused commands** - ACE and CFS refuse `#`, `;` and `*` in slot text, an ACE material name with `%` or an apostrophe is refused instead of stopping Klipper, and unloading a slot that does not exist is refused.
+- **ACE on Anycubic's own firmware** - Reset and Recover are no longer offered where the printer's firmware has no command for them.
+
+**Printing**
+
+- **Print state right after connecting** - a print started while HelixScreen was connecting no longer reads as the last job's "complete" for its whole run.
+- **Bed mesh preheat** - the preheat before a bed mesh, Pressure Advance tuning and the tool changer's mount feed no longer waits forever on a heater holding just under its target.
+- **No Klipper restarts mid-print** - the config editor and plugin restarts are refused while a print is running, and a save interrupted by a print starting puts the original files back.
+- **Config edits through the HelixPrint plugin** (#2144) - edits such as a nozzle size change or the switch from PID to MPC no longer fail with older plugin versions. The plugin updates to 1.4.3.
+- **Fit check for multi-tool files** (#2236) - the tools a file sends are counted the way Klipper reads tool changes, so a manual filament change on a one-extruder printer is no longer blocked as a two-tool file. A one-tool printer also prints a one-tool file whatever its tool number (#2207).
+- **Cancel and interrupt messages** (#2249) - a cancel's own "Command interrupted" answer no longer appears as a printer error, an interrupt sent by something else is a short warning, and error dialogs from the last job close when a new one starts.
+- **Runout history** - only the printer's real runout sensors are logged as runouts, so a QIDI Q2 under Happy Hare no longer logs thousands from its tension switch.
+- **Creality shutdown reasons** (#2206) - Printer Events shows the message instead of raw JSON.
+
+**Print status screen**
+
+- **480x272 and 480x320 screens** - the print status screen drops the heater power percentage, the elapsed time and the tool change count, hides the filament line when it would show a lone icon, and trims slicer suffixes from job names. On every screen size, the time left and finish time sit at the right edge of their line.
+
+**Updates and installs**
+
+- **Update channels** (#2205) - Beta is never behind Stable, so Beta users get stable releases like 1.1.1, and Beta never offers a 1.2 alpha. With beta features on, Dev can now be chosen instead of being refused, and its description says that Dev is 1.2 test builds and that going back is a downgrade.
+- **Downloads are checked and recover** - a download is held to the checksum it was announced with, even if you change channel mid-download. A stalled download fails after 60 seconds, a release download that fails on the CDN retries the same file from GitHub, and Cancel ends a transfer within a second.
+- **Updates on a full disk** - a self-update on a nearly full disk no longer leaves HelixScreen's startup script empty, which stopped it from starting.
+- **Installing an alpha** - the installer puts an alpha install on the Dev channel, so later updates follow the alphas instead of offering to go back to 1.1.
+- **K2 Pro timelapse** - the timelapse installer now finds Entware's `git` on a K2 Pro, on new and existing installs.
+- **CC1 installer** (#1304) - installing on an Elegoo Centauri Carbon no longer warns "Unknown platform" and checks that the download is the right kind of program.
+- **HelixPrint plugin install** - the install prompt no longer picks Remote when HelixScreen runs on the printer itself.
+
+**Printer-specific**
+
+- **QIDI Z offset** (#2234) - saving the Z offset no longer adds QIDI's stored offset on top of itself, which left the next first layer too high. Adjustments are saved through QIDI's own Z offset store, a change of 0.5 mm or more warns instead of saving, and an aborted calibration puts the previous offset back. On every printer, the Save Z Offset button no longer appears on filament and spool screens, where it could be tapped by mistake during a spool change.
+- **AD5X IFS** (#2240) - while the IFS is reported unavailable, its lanes read unknown and its actions are refused instead of offered. Cancel still works while it is offline, and a runout while it is offline no longer offers Load or Recover. The AD5X also refuses bypass while filament is at the head.
+- **K-Touch (ESP32)** - the K-Touch starts in the dark or light mode you saved, and a Wi-Fi network with a 64-character hex password or a 32-character name now joins.
+- **INDX Suite** (#2228) - HelixScreen now recognizes the INDX Suite, which every Suite install failed to, and no longer refuses tool changes and parks on a Suite printer whose docks are calibrated.
+- **Kobra 3 touch calibration** - the Kobra 3's touchscreen is recognized as resistive, so touch calibration is offered.
+
+**Other fixes**
+
+- **G-code preview memory** (#2227) - the 3D preview uses far less memory and no longer builds two copies when a print starts, which matters most on 1 GB boards.
+- **Your printer choices survive reconnects** (#1888) - a printer added without the setup wizard no longer has its printer preset re-applied over your settings each time it connects. Filament sensor roles you chose, None included, stay as set.
+- **Printer discovery** - a refresh keeps the printer you picked, rows no longer move under an open list, and a keypad pick or an odd printer name can no longer connect you to the wrong printer.
+- **Fan tile names** (#2204) - fan tiles on the home screen show the fan's name instead of its Klipper object name.
+- **Crash fixes** - rotating the screen or crossing a size breakpoint no longer crashes the Filament screen, a filament unit changing its slot count no longer crashes the path drawing (#2107), and several timing problems in the file list, print history and Screen Sharing are fixed.
+- **Smaller fixes** - the temperature graph draws each line continuously, Polish translations were reviewed, German Abbrechen, Anpassen and Bewegung fit their buttons at 480x320 (#2196), the Custom color picker puts the light back when closed mid-preview (#2209), a Cura file's spool weights are no longer read as filament used (#2208), printer database former names resolve to their entry, the selected navigation icon grows on 480x272 screens (#2238), timelapse library cards no longer cut off their size and date line, and a printer switched to after a K1 no longer keeps the K1's probe type.
+
 ## [1.1.1] - 2026-11-26
 
 HelixScreen 1.1.1 is the first fix release for 1.1. Most of it makes installs and updates
@@ -10790,6 +10897,7 @@ Initial tagged release. Foundation for all subsequent development.
 - Automated GitHub Actions release pipeline
 - One-liner installation script with platform auto-detection
 
+[1.1.2]: https://github.com/prestonbrown/helixscreen/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/prestonbrown/helixscreen/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/prestonbrown/helixscreen/compare/v1.1.0-rc.6...v1.1.0
 [1.1.0-rc.6]: https://github.com/prestonbrown/helixscreen/compare/v1.1.0-rc.5...v1.1.0-rc.6
