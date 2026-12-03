@@ -238,6 +238,38 @@ TEST_CASE_METHOD(print_status_preview_test::PrintStatusPreviewFixture,
         controller.cancel_pending_load();
     }
 
+    SECTION("in 3D mode, keeps the 5s defer on ensure_current and adopts when the timer fires") {
+        helix::ui::gcode_viewer_set_render_mode(viewer, helix::GcodeViewerRenderMode::Render3D);
+        if (!helix::ui::gcode_viewer_is_using_2d_mode(viewer)) {
+            auto file = make_minimal_gcode_file(kFile);
+            const helix::gcode::ParsedGCodeFile* original_ptr = file.get();
+            helix::test_access::gcode_viewer_install_loaded_file(src, std::move(file));
+            const std::string temp_path = plant_temp_gcode(kFile);
+            REQUIRE(helix::ui::gcode_viewer_park_handoff(src, kFile, temp_path));
+
+            // ensure_current() must NOT adopt synchronously in 3D mode (lets
+            // DetailView finish GL teardown + heap trim before PrintStatus builds
+            // its own 3D mesh).
+            controller.ensure_current();
+            CHECK_FALSE(helix::ui::gcode_viewer_has_content(viewer));
+            CHECK(helix::ui::gcode_viewer_has_handoff_for(kFile));
+
+            // Once the 5s defer fires, load_for_viewing() adopts the parked file
+            // with zero downloads.
+            process_lvgl(5100);
+            helix::test_access::gcode_viewer_wait_for_build(viewer);
+            helix::ui::UpdateQueue::instance().drain_until_empty();
+
+            CHECK(transfers_.held_count() == 0);
+            CHECK(helix::ui::gcode_viewer_has_content(viewer));
+            CHECK(helix::ui::gcode_viewer_get_parsed_file(viewer) == original_ptr);
+            CHECK(controller.gcode_displayed_file() == kFile);
+
+            controller.on_print_ended();
+            CHECK_FALSE(std::filesystem::exists(temp_path));
+        }
+    }
+
     controller.detach_widgets();
     helix::ui::gcode_viewer_clear(viewer);
     helix::ui::gcode_viewer_clear(src);
