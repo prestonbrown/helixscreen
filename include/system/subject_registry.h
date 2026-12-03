@@ -193,8 +193,9 @@ namespace helix::ui {
 /**
  * @brief Write @p text into a string subject only when it differs
  *
- * A string subject initialized without a previous-value buffer notifies on
- * every copy, and a bound label then redraws even for the text it shows.
+ * `lv_subject_set_string()` already suppresses notifications when the text is
+ * unchanged; this wrapper returns whether the value moved so callers can gate
+ * follow-up side effects.
  * @return whether the subject changed
  */
 inline bool copy_string_if_changed(lv_subject_t* subject, const char* text) {

@@ -15,7 +15,7 @@ diff --git a/src/core/lv_observer.c b/src/core/lv_observer.c
 +        return;
 +    }
 +    if(!subject->prev_value.pointer &&
-+       lv_strncmp((const char *)subject->value.pointer, buf, subject->size - 1) == 0) {
++       lv_strcmp((const char *)subject->value.pointer, buf) == 0) {
 +        return;
 +    }
      if(subject->prev_value.pointer) {

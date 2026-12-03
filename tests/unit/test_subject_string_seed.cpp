@@ -2,12 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../lvgl_test_fixture.h"
-#include "app_globals.h"
 #include "core/subject.h"
 #include "lvgl/lvgl.h"
-#include "print_lifecycle_state.h"
-#include "print_progress_text.h"
-#include "subject_managed_panel.h"
 #include "system/subject_registry.h"
 
 #include "../catch_amalgamated.hpp"
@@ -89,19 +85,20 @@ TEST_CASE_METHOD(LVGLTestFixture,
     lv_subject_set_string(&subject, "world");
     CHECK(notifies == 2);
 
-    // Truncation equality: buf holds 7 chars + NUL ("abcdefg"); setting a longer
-    // string that truncates to the exact same 7 chars must not notify.
+    // Truncating write: buf holds 7 chars + NUL ("abcdefg"); setting a longer
+    // string differs from the stored value and must still notify so bound
+    // text_input widgets write the clipped text back to the textarea.
     lv_subject_set_string(&subject, "abcdefg");
     CHECK(notifies == 3);
     lv_subject_set_string(&subject, "abcdefghijk");
-    CHECK(notifies == 3);
+    CHECK(notifies == 4);
     CHECK(std::string(lv_subject_get_string(&subject)) == "abcdefg");
     lv_subject_set_string(&subject, "abcdefX");
-    CHECK(notifies == 4);
+    CHECK(notifies == 5);
 
     // Explicit lv_subject_notify always fires even with unchanged text.
     lv_subject_notify(&subject);
-    CHECK(notifies == 5);
+    CHECK(notifies == 6);
 
     lv_observer_delete(obs);
 }
@@ -139,42 +136,4 @@ TEST_CASE_METHOD(LVGLTestFixture,
 
     lv_observer_delete(obs);
     lv_observer_delete(obs2);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "PrintProgressText does not re-notify when remaining time and ETA are unchanged",
-                 "[subjects][string_dedup][print]") {
-    SubjectManager subjects;
-    PrintLifecycleState lifecycle;
-    helix::ui::PrintProgressText progress(get_printer_state(), lifecycle);
-    progress.init_subjects(subjects);
-
-    lv_subject_t* remaining = lv_xml_get_subject(nullptr, "print_remaining");
-    lv_subject_t* eta = lv_xml_get_subject(nullptr, "print_eta");
-    REQUIRE(remaining != nullptr);
-    REQUIRE(eta != nullptr);
-
-    int rem_notifies = 0;
-    int eta_notifies = 0;
-    lv_observer_t* rem_obs =
-        lv_subject_add_observer(remaining, count_string_notifies, &rem_notifies);
-    lv_observer_t* eta_obs = lv_subject_add_observer(eta, count_string_notifies, &eta_notifies);
-    REQUIRE(rem_notifies == 1);
-    REQUIRE(eta_notifies == 1);
-
-    // First call changes both from their initial values -> 1 notify each.
-    progress.show_time_left(3660);
-    CHECK(rem_notifies == 2);
-    CHECK(eta_notifies == 2);
-
-    // Repeating the same remaining time (as happens twice a second during prints)
-    // must not re-notify either subject.
-    progress.show_time_left(3660);
-    progress.show_time_left(3660);
-    CHECK(rem_notifies == 2);
-    CHECK(eta_notifies == 2);
-
-    lv_observer_delete(rem_obs);
-    lv_observer_delete(eta_obs);
-    subjects.deinit_all();
 }

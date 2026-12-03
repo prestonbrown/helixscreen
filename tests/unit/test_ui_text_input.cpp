@@ -634,3 +634,32 @@ TEST_CASE_METHOD(TextInputBindingFixture, "text_input bind_suffix resizes the re
     lv_obj_update_layout(ta);
     CHECK(lv_obj_get_style_pad_right(ta, LV_PART_MAIN) == base_pad);
 }
+
+TEST_CASE_METHOD(TextInputBindingFixture,
+                 "text_input bind_text clips textarea when typing past subject buffer capacity",
+                 "[text_input][xml][string_dedup]") {
+    char small_buf[8]{};
+    helix::Subject small_subject;
+    small_subject.init_string(small_buf, nullptr, sizeof(small_buf), "");
+    lv_xml_register_subject(nullptr, "ti_small_cap_subject", &small_subject);
+
+    const char* attrs[] = {"width", "300", "bind_text", "ti_small_cap_subject", nullptr};
+    lv_obj_t* ta = create_text_input(test_screen(), attrs);
+    REQUIRE(ta != nullptr);
+
+    // Fill the subject right up to its 7-char capacity.
+    lv_textarea_set_text(ta, "abcdefg");
+    lv_obj_send_event(ta, LV_EVENT_VALUE_CHANGED, nullptr);
+    REQUIRE(std::string(lv_subject_get_string(&small_subject)) == "abcdefg");
+    REQUIRE(std::string(lv_textarea_get_text(ta)) == "abcdefg");
+
+    // Typing past capacity truncates at the subject; the truncating set_string
+    // must still notify so textarea_text_observer_cb writes the clipped text back.
+    lv_textarea_set_text(ta, "abcdefghij");
+    lv_obj_send_event(ta, LV_EVENT_VALUE_CHANGED, nullptr);
+    CHECK(std::string(lv_subject_get_string(&small_subject)) == "abcdefg");
+    CHECK(std::string(lv_textarea_get_text(ta)) == "abcdefg");
+
+    lv_obj_delete(ta);
+    small_subject.reset();
+}
