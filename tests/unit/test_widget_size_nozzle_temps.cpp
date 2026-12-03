@@ -42,6 +42,7 @@
 #include "panel_widget_manager.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
+#include "remote_screen_settings_manager.h"
 #include "src/ui/panel_widgets/nozzle_layout.h"
 #include "src/ui/panel_widgets/nozzle_temps_widget.h"
 #include "target_tool.h"
@@ -435,4 +436,43 @@ TEST_CASE_METHOD(NozzleTempsFixture,
     helix::ui::UpdateQueueTestAccess::drain(helix::ui::UpdateQueue::instance());
     NavigationManager::instance().shutdown();
     helix::ui::destroy_static_panels();
+}
+
+TEST_CASE_METHOD(NozzleTempsFixture,
+                 "nozzle_temps: a watched screen holds the bed reading through jitter",
+                 "[nozzle_temps][remote_viewer]") {
+    configure_one_extruder(state());
+    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), state());
+    lv_obj_t* container = h.child("nozzle_temps_container");
+    REQUIRE(container != nullptr);
+    lv_obj_t* bed_temp = lv_obj_find_by_name(container, "bed_temp_label");
+    REQUIRE(bed_temp != nullptr);
+    struct Unwatch {
+        ~Unwatch() {
+            helix::RemoteScreenSettingsManager::instance().set_viewer_watching(false);
+        }
+    } unwatch;
+    lv_subject_t* bed = state().temperature_state().get_bed_temp_subject();
+    lv_subject_set_int(state().temperature_state().get_bed_target_subject(), 600);
+    const auto settle = [] {
+        helix::ui::UpdateQueueTestAccess::drain_all(helix::ui::UpdateQueue::instance());
+    };
+    lv_subject_set_int(bed, 600);
+    settle();
+    lv_subject_set_int(bed, 602);
+    settle();
+    const std::string jittered = lv_label_get_text(bed_temp);
+    lv_subject_set_int(bed, 600);
+    settle();
+    REQUIRE(std::string(lv_label_get_text(bed_temp)) != jittered); // nobody watching: as it is
+
+    helix::RemoteScreenSettingsManager::instance().set_viewer_watching(true);
+    lv_subject_set_int(bed, 602); // the first frame the viewer sees
+    settle();
+    lv_subject_set_int(bed, 600);
+    settle();
+    CHECK(std::string(lv_label_get_text(bed_temp)) == jittered);
+    lv_subject_set_int(bed, 607);
+    settle();
+    CHECK(std::string(lv_label_get_text(bed_temp)) != jittered);
 }

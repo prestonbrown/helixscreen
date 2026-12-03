@@ -104,6 +104,10 @@ class PrinterTemperatureState {
      */
     void update_from_status(const nlohmann::json& status);
 
+    /// Notify every temperature reading subject once at its current value (active and
+    /// per-extruder, bed, chamber), so readouts read them again. Main thread only.
+    void renotify_readings();
+
     /**
      * @brief Initialize extruder tracking from discovered heater objects
      *

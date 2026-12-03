@@ -139,11 +139,20 @@ inline int held_reading_deci(int shown_deci, int reading_deci) {
  * watches (RemoteScreenSettingsManager::viewer_watching), held_reading_deci() against
  * what this subject's readouts last showed, so jitter does not repaint the screen the
  * viewer is sent. Held per subject, so every readout of one heater agrees, and asking
- * twice for one reading returns the same value. The first reading after the viewer
- * leaves shows as it is. Graphs and anything that acts on a temperature read the
- * subject, never this. Main thread only.
+ * twice for one reading returns the same value. The shown value lives on the subject
+ * (a marker observer LVGL frees with it, added only once a viewer watches), so a subject
+ * made later at the same address starts fresh and an unwatched screen adds nothing. Graphs and
+ * anything that acts on a temperature read the subject, never this. Main thread only.
  */
 int displayed_reading_deci(lv_subject_t* subject);
+
+/**
+ * Re-notify every temperature reading subject once, so each readout reads it again.
+ * Called when the last viewer leaves: a held readout would otherwise keep its held
+ * value until its subject next notifies, and some (chamber, sensors) notify only on a
+ * change. Main thread only.
+ */
+void show_unheld_readings();
 
 // ============================================================================
 // Validation Functions

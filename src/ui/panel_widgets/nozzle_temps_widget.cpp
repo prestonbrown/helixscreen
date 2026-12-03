@@ -293,15 +293,16 @@ void NozzleTempsWidget::rebuild_rows() {
             row.name, row.target_lifetime);
 
         if (temp_subj) {
-            row.cached_temp = lv_subject_get_int(temp_subj);
+            row.cached_temp = helix::ui::temperature::displayed_reading_deci(temp_subj);
             auto* temp_lbl = row.temp_label;
             auto* target_lbl = row.target_label;
             row.temp_observer = helix::ui::observe<int>(
                 temp_subj, this,
-                [token, idx = extruder_rows_.size(), temp_lbl, target_lbl](NozzleTempsWidget* self,
-                                                                           int temp) {
+                [token, idx = extruder_rows_.size(), temp_lbl, target_lbl,
+                 temp_subj](NozzleTempsWidget* self, int /*value*/) {
                     if (token.expired())
                         return;
+                    const int temp = helix::ui::temperature::displayed_reading_deci(temp_subj);
                     if (idx < self->extruder_rows_.size()) {
                         self->extruder_rows_[idx].cached_temp = temp;
                         self->update_row_display(temp_lbl, target_lbl, temp,
@@ -357,12 +358,14 @@ void NozzleTempsWidget::rebuild_rows() {
         printer_state_.temperature_state().get_bed_target_subject(bed_target_lifetime_);
 
     if (bed_temp_subj) {
-        cached_bed_temp_ = lv_subject_get_int(bed_temp_subj);
+        cached_bed_temp_ = helix::ui::temperature::displayed_reading_deci(bed_temp_subj);
         bed_temp_observer_ = helix::ui::observe<int>(
             bed_temp_subj, this,
-            [token](NozzleTempsWidget* self, int temp) {
+            [token, bed_temp_subj](NozzleTempsWidget* self, int /*value*/) {
                 if (token.expired())
                     return;
+                // The value every readout of the bed shows, held while a viewer watches.
+                const int temp = helix::ui::temperature::displayed_reading_deci(bed_temp_subj);
                 self->cached_bed_temp_ = temp;
                 self->update_row_display(self->bed_temp_label_, self->bed_target_label_, temp,
                                          self->cached_bed_target_, true);

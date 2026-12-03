@@ -108,7 +108,7 @@ bool HeaterIconBinder::attach_and_observe(lv_obj_t* icon) {
     animator_.attach(icon);
 
     if (current_subject_) {
-        cached_current_ = lv_subject_get_int(current_subject_);
+        cached_current_ = helix::ui::temperature::displayed_reading_deci(current_subject_);
     }
     if (target_subject_) {
         cached_target_ = lv_subject_get_int(target_subject_);
@@ -124,10 +124,12 @@ bool HeaterIconBinder::attach_and_observe(lv_obj_t* icon) {
     if (current_subject_) {
         current_observer_ = observe<int>(
             current_subject_, this,
-            [token](HeaterIconBinder* self, int value) {
+            [token](HeaterIconBinder* self, int /*value*/) {
                 if (token.expired())
                     return;
-                self->cached_current_ = value;
+                // The value the temperature label beside it shows, so the two agree.
+                self->cached_current_ =
+                    helix::ui::temperature::displayed_reading_deci(self->current_subject_);
                 self->refresh();
             },
             current_lifetime_);
