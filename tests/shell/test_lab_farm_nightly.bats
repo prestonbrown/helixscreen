@@ -395,3 +395,11 @@ EOF
     contains "sets no LAB_NIGHTLY_GATE" "$output"
     [ ! -s "$CALLS" ]
 }
+
+@test "a runner failure after a device passed reaches the comment through its run-level row" {
+    FAKE_VERDICTS="k1c:PASS:every screen passed|-:NOT-A-PASS:the runner failed (exit 1) at line 1858: lf_release" \
+        FAKE_FARM_RC=2 run "$NIGHTLY"
+    [ "$status" -eq 2 ]
+    [ "$(grep -c "report-1910" "$CALLS")" -eq 1 ]
+    contains "- **-** NOT-A-PASS: the runner failed (exit 1) at line 1858: lf_release" "$(cat "$T/report.0")"
+}

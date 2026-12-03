@@ -1534,6 +1534,8 @@ kicker_harness() {
       sed -n '/^lf_restore_traps() {/,/^}/p; /^lf_kicker_start() {/,/^}/p; /^lf_kicker_stop() {/,/^}/p
               /^lf_proc_gone() {/,/^}/p' "$FARM"
       grep -m1 "^ *trap '.*lf_on_exit" "$FARM" | sed 's/^ *//'
+      # A renamed function, or one whose closing brace moved, would lift nothing.
+      echo 'declare -F lf_kicker_start lf_kicker_stop lf_proc_gone lf_restore_traps >/dev/null || exit 99'
       echo 'lf_restore_traps'
       echo 'for _ in $(seq 1 "$1"); do lf_kicker_start; lf_kicker_stop; done'
       echo 'echo DONE >>"$HARNESS_LOG"'; } >"$BATS_TEST_TMPDIR/kicker-harness.sh"
@@ -1551,13 +1553,36 @@ kicker_harness() {
 }
 
 @test "a runner that fails mid-run restores and says it failed, naming the command and its line, never 'interrupted'" {
-    LAB_TEST_UNBOUND_AFTER_WALK=1 farm
+    LAB_TEST_FAIL_AT=walk farm
     [ "$status" -eq 2 ]
     lacks "interrupted" "$output"
     contains "rig: the runner failed with the service stopped" "$output"
     grep -q "	rig	NOT-A-PASS	the runner failed (exit 1) at line [0-9][0-9]*: : \"\$lab_test_unset\"; restored" "$OUT/verdicts.tsv"
+    # Restored once, the claim given back, nothing quarantined.
+    [ "$(grep -c '^start' "$SVC_LOG")" -eq 1 ]
+    tail -n 1 "$CLAIM_LOG" | grep -q "^release-if-owned-by [0-9]* device:rig$"
+    [ ! -e "$LAB_STATE/quarantine/rig" ]
     service_running
     [ ! -e "$DEV/helix-lab" ]
+}
+
+@test "a runner that fails after a device's verdict still writes a row: the run's own, exit 2" {
+    budgets '.devices += [.devices[0] | .name = "rig2"]'
+    LAB_TEST_FAIL_AT=verdict farm
+    [ "$status" -eq 2 ]
+    grep -q "	rig	PASS	" "$OUT/verdicts.tsv"
+    grep -q "	-	NOT-A-PASS	the runner failed (exit 1) at line [0-9][0-9]*: " "$OUT/verdicts.tsv"
+    refute_grep "	rig2	" "$OUT/verdicts.tsv"
+    [ "$(wc -l <"$OUT/verdicts.tsv")" -eq 2 ]
+    tail -n 1 "$CLAIM_LOG" | grep -q "^release-if-owned-by [0-9]* device:rig$"
+}
+
+@test "a restore that itself dies in the EXIT trap quarantines the device as RESTORE-FAILED, exit 5" {
+    LAB_TEST_FAIL_AT=restore FAKE_WALK_HOOK='kill -INT "$PPID"' farm
+    [ "$status" -eq 5 ]
+    grep -q "	rig	RESTORE-FAILED	the restore itself failed (exit 1)" "$OUT/verdicts.tsv"
+    [ -s "$LAB_STATE/quarantine/rig" ]
+    [ "$(grep -c RESTORE "$OUT/verdicts.tsv")" -eq 1 ]
 }
 
 @test "INT during the walk restores the printer cleanly from the EXIT trap: exit 130, no restore failure" {
@@ -1566,7 +1591,31 @@ kicker_harness() {
     contains "rig: interrupted with the service stopped; restoring" "$output"
     lacks "RESTORE" "$output"
     lacks "the runner failed" "$output"
+    [ "$(grep -c '^start' "$SVC_LOG")" -eq 1 ]
+    tail -n 1 "$CLAIM_LOG" | grep -q "^release-if-owned-by [0-9]* device:rig$"
+    [ ! -e "$LAB_STATE/quarantine/rig" ]
     service_running
     [ ! -e "$DEV/helix-lab" ]
     [ ! -e "$DEV/helix-lab/.armed" ]
+}
+
+@test "lf_proc_gone tells a running child from an exited one, with or without ps on PATH" {
+    eval "$(sed -n '/^lf_proc_gone() {/,/^}/p' "$FARM")"
+    declare -F lf_proc_gone >/dev/null
+    "$REAL_SLEEP" 30 >/dev/null 2>&1 3>&- & live=$!
+    sh -c 'exit 0' >/dev/null 2>&1 3>&- & dead=$!
+    # Exited: reaped by now, or a zombie.
+    wait_until eval '[ ! -e /proc/$dead ] || [ "$(sed "s/.*) //" /proc/$dead/stat 2>/dev/null | cut -d" " -f1)" = Z ]'
+    # A PATH with the text tools and no ps.
+    mkdir -p "$BATS_TEST_TMPDIR/no-ps"
+    ln -s "$(command -v sed)" "$(command -v cut)" "$BATS_TEST_TMPDIR/no-ps/"
+    saved=$PATH
+    for path in "$saved" "$BATS_TEST_TMPDIR/no-ps"; do
+        PATH=$path
+        if lf_proc_gone "$live"; then PATH=$saved; false; fi
+        lf_proc_gone "$dead" || { PATH=$saved; false; }
+    done
+    PATH=$saved
+    kill "$live"; wait "$live" "$dead" 2>/dev/null || true
+    lf_proc_gone "$dead"
 }

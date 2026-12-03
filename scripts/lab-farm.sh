@@ -115,7 +115,8 @@
 # claim tool and the systemd stop script. With LAB_DEVICE_ROOT set, LAB_FAKE_CLOCK_FILE names
 # a file holding the epoch second every deadline here and on the device is measured against
 # (lf_now, now), so a test moves time itself instead of racing a timer.
-# LAB_TEST_UNBOUND_AFTER_WALK makes the runner fail after the walk, as an unbound name would.
+# LAB_TEST_FAIL_AT=walk|verdict|restore makes the runner fail as an unbound name would: after
+# the walk, after the device's verdict, or inside the restore the EXIT trap runs.
 #
 # Run it from thelio's main checkout: helix-claim's claims live in that repository, where the
 # sessions holding devices look. A frozen copy of one commit (git archive <sha> scripts config
@@ -1498,14 +1499,14 @@ lf_restore() {
     lf_restore_end
 }
 
-# The end of every restore path: the verdict state, and the run's signal handling back.
+# The end of every restore path: the verdict state. Signals stay deferred until
+# lf_honor_signal, after the verdict: a signal before then would start a second restore.
 lf_restore_end() {
     if [ "${#what[@]}" -gt 0 ]; then
         RESTORE_STATE=failed
         RESTORE_WHAT=$(IFS=';'; echo "${what[*]}" | sed 's/;/; /g')
     fi
     LF_DETACH=0
-    lf_restore_traps
 }
 
 # Reports a restore that did not verify; 0 when it did.
@@ -1528,9 +1529,10 @@ lf_restore_verdict() {
     return 1
 }
 
-# Exit after a deferred signal, once the device's restore and verdict are done. A printer
-# that is not as it was still says so in the exit code.
+# The run's signal traps back once the device's restore and verdict are done, and exit for a
+# signal deferred until then. A printer that is not as it was still says so in the exit code.
 lf_honor_signal() {
+    lf_restore_traps
     [ -n "$LF_SIGNAL" ] || return 0
     LF_SIGNALED=1
     if [ "$ANY_RESTORE" = 1 ]; then exit 5; fi
@@ -1571,11 +1573,13 @@ lf_kicker_stop() {
     wait "$k" 2>/dev/null
 }
 
-# 0 when <pid> has exited, reaped or not.
+# 0 when <pid> has exited, reaped or not: no /proc entry, or a zombie (the state field follows
+# the ") " that ends the command name).
 lf_proc_gone() {
     local st
-    st=$(ps -o stat= -p "$1" 2>/dev/null)
-    [ -z "$st" ] || [ "${st:0:1}" = Z ]
+    [ -r "/proc/$1/stat" ] || return 0
+    st=$(sed 's/.*) //' "/proc/$1/stat" 2>/dev/null | cut -d' ' -f1)
+    [ -z "$st" ] || [ "$st" = Z ]
 }
 
 # The EXIT trap, run only in the runner itself (the trap line checks BASHPID: every child the
@@ -1585,6 +1589,12 @@ lf_proc_gone() {
 # and its line, and still restores the device. The restore runs in a subshell: inside a trap
 # handler a bare `return` gives the status from before the trap, so every function the
 # restore calls would read as failing.
+# Test hook: fail here, as an unbound name under set -u would, when LAB_TEST_FAIL_AT names <point>.
+lf_test_fail() { # <point>
+    # shellcheck disable=SC2154  # unbound on purpose
+    [ "${LAB_TEST_FAIL_AT:-}" != "$1" ] || : "$lab_test_unset"
+}
+
 lf_on_exit() { # <exit status> <command>
     local rc=$1 cmd="${2%%$'\n'*}" failed="" line
     trap '' INT TERM HUP
@@ -1596,17 +1606,30 @@ lf_on_exit() { # <exit status> <command>
         failed="the runner failed (exit $rc) at line ${line:-unknown}: $cmd"
         echo "lab-farm: $failed" >&2
     fi
-    ( lf_exit_restore "$rc" "$failed" )
+    # The subshell says it got to its end; a restore that died before then is itself a
+    # restore failure, and the device stays quarantined until someone looks.
+    local stopped=$D_STOPPED sentinel="$LAB_MUX_DIR/exit-restore.done"
+    rm -f "$sentinel"
+    ( lf_exit_restore "$rc" "$failed" "$sentinel" ); rc=$?
+    if [ "$stopped" = 1 ] && [ ! -e "$sentinel" ]; then
+        ( D_STOPPED=0
+          lf_quarantine "RESTORE FAILED" "the restore itself failed (exit $rc); the dead-man timer may still be armed"
+          lf_verdict RESTORE-FAILED "the restore itself failed (exit $rc); the dead-man timer may still be armed" )
+        rc=5
+    fi
+    return "$rc"
 }
 
-lf_exit_restore() { # <exit status> <failure, or empty for a signal or the run's own end>
+lf_exit_restore() { # <exit status> <failure, or empty for a signal or the run's own end> <done file>
     local rc=$1 failed=$2
+    [ -z "$failed" ] || rc=2
     if [ "$D_STOPPED" = 1 ]; then
         if [ -n "$failed" ]; then
             lf_log "$D_NAME: the runner failed with the service stopped; restoring"
         else
             lf_log "$D_NAME: interrupted with the service stopped; restoring"
         fi
+        lf_test_fail restore
         if lf_idle; then lf_restore now; else
             RESTORE_STATE=pending
             RESTORE_WHAT="${failed:-interrupted} while the printer is busy; staged app left running, dead-man armed"
@@ -1618,10 +1641,17 @@ lf_exit_restore() { # <exit status> <failure, or empty for a signal or the run's
         else
             rc=5
         fi
-    elif [ -n "$failed" ] && [ -n "$D_NAME" ] && [ ! -s "$D_OUT/verdict.tsv" ]; then
-        lf_verdict NOT-A-PASS "$failed"; rc=2
+    elif [ -n "$failed" ]; then
+        # One row whatever the moment: the device's own when it has no verdict yet, else the
+        # run's ("-"), so verdicts.tsv and the results never read as a quiet run.
+        if [ -z "$D_NAME" ] || [ -s "$D_OUT/verdict.tsv" ]; then
+            lf_release
+            D_NAME=- D_OUT="$OUT/runner" D_VERSION="" D_RSS=""
+        fi
+        lf_verdict NOT-A-PASS "$failed"
     fi
     lf_release
+    : >"$3"
     return "$rc"
 }
 
@@ -1853,9 +1883,7 @@ lf_device() { # <row index>
             >"$D_OUT/walk.log" 2>&1
         walk_rc=$?
         lf_kicker_stop
-        # Test hook: a runner failure right after the walk (an unbound name under set -u).
-        # shellcheck disable=SC2154  # unbound on purpose
-        [ -z "${LAB_TEST_UNBOUND_AFTER_WALK:-}" ] || : "$lab_test_unset"
+        lf_test_fail walk
     else
         walk_rc=3
     fi
@@ -1893,6 +1921,7 @@ lf_device() { # <row index>
         3) lf_verdict SKIPPED "$reason" ;;
         *) lf_verdict NOT-A-PASS "$reason" ;;
     esac
+    lf_test_fail verdict
     lf_release
     lf_honor_signal
 }
