@@ -23,6 +23,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 /**
@@ -43,7 +44,9 @@ enum class WiFiResult {
     BACKEND_ERROR,          ///< Internal backend error
     NOT_INITIALIZED,        ///< Backend not started/initialized
     NOT_SUPPORTED,          ///< Capability absent on this backend (nothing failed)
-    UNKNOWN_ERROR           ///< Unexpected error condition
+    UNKNOWN_ERROR,          ///< Unexpected error condition
+    NOT_SAVED,              ///< No credentials are saved for the network
+    UNRESPONSIVE,           ///< WiFi control did not answer in time
 };
 
 /**
@@ -218,6 +221,9 @@ struct WiFiNetwork {
     std::string security_type; ///< Security type ("WPA2", "WPA3", "WEP", "Open")
     int frequency_mhz{0};      ///< Frequency of the strongest BSS in MHz (0 = unknown)
     uint8_t band_mask{0};      ///< OR of WiFiBandFlag for every band this SSID was seen on
+    /// The backend holds credentials for this SSID, so connect_saved_network()
+    /// can join it without a password.
+    bool saved{false};
 
     WiFiNetwork() : signal_strength(0), is_secured(false) {}
 
@@ -241,6 +247,31 @@ struct WiFiNetwork {
  * @return One entry per unique SSID: strongest signal, merged band_mask
  */
 std::vector<WiFiNetwork> wifi_merge_networks_by_ssid(const std::vector<WiFiNetwork>& networks);
+
+namespace helix::wifi {
+
+/**
+ * @brief "CONNECTED" event data naming the network the link joined
+ *
+ * A backend that knows the SSID sends this, so WiFiManager can tell a join's
+ * own success from the link settling on another network.
+ */
+std::string wifi_connected_event_data(const std::string& ssid);
+
+/// The SSID in "CONNECTED" event data, or nullopt when the backend named none.
+std::optional<std::string> wifi_connected_event_ssid(const std::string& data);
+
+/**
+ * @brief "CONNECT_FAILED" event data: a join that ended for a reason other
+ *        than a rejected key, reported by WiFiManager with @p result at once
+ */
+std::string wifi_connect_failed_event_data(WiFiResult result, const std::string& message);
+
+/// The result and message in "CONNECT_FAILED" event data (CONNECTION_FAILED
+/// when the data carries no result).
+std::pair<WiFiResult, std::string> wifi_connect_failed_event_parse(const std::string& data);
+
+} // namespace helix::wifi
 
 /**
  * @brief Abstract WiFi backend interface
@@ -452,6 +483,23 @@ class WifiBackend {
      */
     virtual WiFiError connect_network(const std::string& ssid, const std::string& password,
                                       bool is_hidden = false) = 0;
+
+    /**
+     * @brief Join a network with the credentials the backend already holds (async)
+     *
+     * For a network get_scan_results() reported as `saved`. The stored key is
+     * used as is and never rewritten, so a saved WPA network is not turned into
+     * an open one by an empty password. Results arrive through the same events
+     * as connect_network(); a rejected stored key fires "AUTH_FAILED".
+     *
+     * @return NOT_SAVED when no saved entry exists for @p ssid,
+     *         NOT_SUPPORTED on a backend that keeps no credentials
+     */
+    virtual WiFiError connect_saved_network(const std::string& ssid) {
+        (void)ssid;
+        return WiFiError(WiFiResult::NOT_SUPPORTED, "Backend keeps no saved credentials",
+                         "Enter the network password");
+    }
 
     /**
      * @brief Disconnect from current network

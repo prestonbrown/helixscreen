@@ -346,7 +346,9 @@ void WizardWifiStep::populate_network_list(const std::vector<WiFiNetwork>& netwo
     // Create network items
     static int item_counter = 0;
     for (const auto& network : sorted_networks) {
-        const char* item_attrs[] = {"click_callback", "on_wizard_wifi_network_clicked", nullptr};
+        const char* item_attrs[] = {"click_callback", "on_wizard_wifi_network_clicked",
+                                    "long_press_callback", "on_wizard_wifi_network_long_pressed",
+                                    nullptr};
         lv_obj_t* item = static_cast<lv_obj_t*>(
             lv_xml_create(network_list_container_, "wifi_network_item", item_attrs));
         if (!item) {
@@ -656,35 +658,81 @@ void WizardWifiStep::handle_network_item_clicked(lv_event_t* e) {
              network.ssid.c_str());
     update_wifi_status(status_buf);
 
-    if (network.is_secured) {
+    switch (helix::ui::wifi::wifi_join_action(network.is_secured, network.saved)) {
+    case helix::ui::wifi::JoinAction::AskPassword:
         show_password_modal(network.ssid.c_str());
+        break;
+    case helix::ui::wifi::JoinAction::ConnectSaved:
+        join_without_password(network.ssid, /*saved=*/true);
+        break;
+    case helix::ui::wifi::JoinAction::ConnectOpen:
+        join_without_password(network.ssid, /*saved=*/false);
+        break;
+    }
+}
+
+bool WizardWifiStep::handle_network_item_long_pressed(lv_event_t* e) {
+    lv_obj_t* item = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
+    if (!item || lv_obj_has_flag(item, LV_OBJ_FLAG_HIDDEN))
+        return false;
+    auto* item_data = static_cast<WifiWizardNetworkItemData*>(lv_obj_get_user_data(item));
+    // Only a secured network has a password to enter or change.
+    if (!item_data || !item_data->network.is_secured)
+        return false;
+
+    strncpy(current_ssid_, item_data->network.ssid.c_str(), sizeof(current_ssid_) - 1);
+    current_ssid_[sizeof(current_ssid_) - 1] = '\0';
+    current_network_is_secured_ = true;
+    show_password_modal(item_data->network.ssid.c_str());
+    return true;
+}
+
+void WizardWifiStep::join_without_password(const std::string& ssid, bool saved) {
+    if (!wifi_manager_) {
+        LOG_ERROR_INTERNAL("WiFi manager not initialized");
+        NOTIFY_ERROR(lv_tr("WiFi unavailable"));
+        return;
+    }
+    auto token = lifetime_.token();
+    auto on_complete = [this, token, saved](bool success, const std::string& error,
+                                            WiFiResult result) {
+        // No bg-thread token.expired() — token.defer() gates atomically on the main
+        // thread (L081).
+        token.defer([this, success, error, result, saved]() {
+            if (success) {
+                announce_connected();
+                return;
+            }
+            if (saved && helix::ui::wifi::wifi_saved_join_needs_password(result)) {
+                // The stored key no longer works (or is gone): ask for a new one.
+                update_wifi_status(get_status_text("enabled"));
+                show_password_modal(current_ssid_);
+                lv_obj_t* modal_status = password_modal_
+                                             ? lv_obj_find_by_name(password_modal_, "modal_status")
+                                             : nullptr;
+                if (modal_status) {
+                    lv_label_set_text(
+                        modal_status,
+                        helix::ui::wifi::wifi_saved_join_retry_message(result).c_str());
+                    lv_obj_remove_flag(modal_status, LV_OBJ_FLAG_HIDDEN);
+                }
+                return;
+            }
+            char msg[128];
+            snprintf(msg, sizeof(msg), lv_tr("Failed to connect: %s"), error.c_str());
+            update_wifi_status(msg);
+            update_wifi_ip(""); // Clear IP on failure
+            // Stalled WiFi control already has the manager's warning.
+            if (result != WiFiResult::UNRESPONSIVE) {
+                NOTIFY_ERROR(lv_tr("Failed to connect to '{}': {}"),
+                             helix::redact::ssid(current_ssid_), error);
+            }
+        });
+    };
+    if (saved) {
+        wifi_manager_->connect_saved(ssid, std::move(on_complete));
     } else {
-        // Connect to open network
-        if (wifi_manager_) {
-            auto token = lifetime_.token();
-            wifi_manager_->connect(
-                network.ssid, "",
-                [this, token](bool success, const std::string& error, WiFiResult) {
-                    // No bg-thread token.expired() — token.defer() gates atomically on the main
-                    // thread (L081).
-                    token.defer([this, success, error]() {
-                        if (success) {
-                            announce_connected();
-                        } else {
-                            char msg[128];
-                            snprintf(msg, sizeof(msg), lv_tr("Failed to connect: %s"),
-                                     error.c_str());
-                            update_wifi_status(msg);
-                            update_wifi_ip(""); // Clear IP on failure
-                            NOTIFY_ERROR(lv_tr("Failed to connect to '{}': {}"),
-                                         helix::redact::ssid(current_ssid_), error);
-                        }
-                    });
-                });
-        } else {
-            LOG_ERROR_INTERNAL("WiFi manager not initialized");
-            NOTIFY_ERROR(lv_tr("WiFi unavailable"));
-        }
+        wifi_manager_->connect(ssid, "", std::move(on_complete));
     }
 }
 
@@ -881,6 +929,17 @@ void WizardWifiStep::register_callbacks() {
              }
          }},
         {"on_wizard_wifi_network_clicked", on_network_item_clicked_static},
+        {"on_wizard_wifi_network_long_pressed",
+         [](lv_event_t* e) {
+             lv_obj_t* item = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
+             auto* item_data =
+                 item ? static_cast<WifiWizardNetworkItemData*>(lv_obj_get_user_data(item))
+                      : nullptr;
+             // A hold that opens the password entry is not also a tap that joins.
+             if (item_data && item_data->parent &&
+                 item_data->parent->handle_network_item_long_pressed(e))
+                 helix::ui::end_press(e);
+         }},
         {"on_wizard_wifi_password_cancel",
          [](lv_event_t*) {
              if (auto* self = get_wizard_wifi_step()) {

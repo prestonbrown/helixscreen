@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <string_view>
 #include <unistd.h>
 #include <unordered_map>
 #ifdef HELIX_ENABLE_MOCKS
@@ -90,14 +91,49 @@ std::vector<WiFiNetwork> wifi_merge_networks_by_ssid(const std::vector<WiFiNetwo
         // The losing BSS still contributes its band: this is the whole point of
         // the merge. Without it a 5GHz twin simply disappears (helixscreen#1189).
         uint8_t merged_bands = static_cast<uint8_t>(existing.band_mask | net.band_mask);
+        const bool merged_saved = existing.saved || net.saved;
         if (net.signal_strength > existing.signal_strength) {
             existing = net;
         }
         existing.band_mask = merged_bands;
+        existing.saved = merged_saved;
     }
 
     return kept;
 }
+
+namespace helix::wifi {
+
+namespace {
+constexpr std::string_view kConnectedSsidKey = "ssid=";
+} // namespace
+
+std::string wifi_connected_event_data(const std::string& ssid) {
+    return std::string(kConnectedSsidKey) + ssid;
+}
+
+std::optional<std::string> wifi_connected_event_ssid(const std::string& data) {
+    if (data.compare(0, kConnectedSsidKey.size(), kConnectedSsidKey) != 0)
+        return std::nullopt;
+    return data.substr(kConnectedSsidKey.size());
+}
+
+std::string wifi_connect_failed_event_data(WiFiResult result, const std::string& message) {
+    return std::to_string(static_cast<int>(result)) + ":" + message;
+}
+
+std::pair<WiFiResult, std::string> wifi_connect_failed_event_parse(const std::string& data) {
+    const size_t colon = data.find(':');
+    const auto code =
+        colon == std::string::npos
+            ? std::nullopt
+            : helix::text_io::parse_leading<int>(std::string_view(data).substr(0, colon));
+    if (!code)
+        return {WiFiResult::CONNECTION_FAILED, data};
+    return {static_cast<WiFiResult>(*code), data.substr(colon + 1)};
+}
+
+} // namespace helix::wifi
 
 void WifiBackend::register_event_callback(const std::string& name,
                                           std::function<void(const std::string&)> callback) {

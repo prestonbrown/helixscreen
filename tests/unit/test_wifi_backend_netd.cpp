@@ -544,6 +544,89 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd scan rows merge and complete once", "
     REQUIRE(backend_->supports_5ghz());
 }
 
+// The daemon's SAVED=1 marks a network it holds a key for: the row is saved
+// (one saved BSS is enough for the merged row), and a saved join sends no psk.
+TEST_CASE_METHOD(NetdBackendFixture, "netd saved networks join with the daemon's stored key",
+                 "[netd][wifi][wifi_saved]") {
+    use_long_watchdog();
+    register_standard_events();
+    REQUIRE(start_and_settle());
+
+    WiFiError result{WiFiResult::SUCCESS};
+    std::thread caller([&] { result = backend_->trigger_scan(); });
+    helix::test::JoinOnExit caller_join(caller);
+    REQUIRE(wait_until([&] { return line_recorded("SCAN"); }));
+    server_->push_line("FREQUENCY=2437 SIGNAL=-52 SECURITY=PSK NETWORK=" + b64("Studio"));
+    server_->push_line("FREQUENCY=5180 SIGNAL=-61 SECURITY=PSK SAVED=1 NETWORK=" + b64("Studio"));
+    server_->push_line("FREQUENCY=2412 SIGNAL=-70 SECURITY=PSK NETWORK=" + b64("Cafe"));
+    server_->push_line("OK");
+    caller.join();
+    REQUIRE(result.success());
+    REQUIRE(wait_for_event("SCAN_COMPLETE", 1));
+
+    std::vector<WiFiNetwork> networks;
+    REQUIRE(backend_->get_scan_results(networks).success());
+    REQUIRE(networks.size() == 2);
+    for (const auto& net : networks) {
+        CAPTURE(net.ssid);
+        CHECK(net.saved == (net.ssid == "Studio"));
+    }
+
+    CHECK(backend_->connect_saved_network("Cafe").result == WiFiResult::NOT_SAVED);
+
+    WiFiError join{WiFiResult::UNKNOWN_ERROR};
+    std::thread joiner([&] { join = backend_->connect_saved_network("Studio"); });
+    helix::test::JoinOnExit joiner_join(joiner);
+    REQUIRE(wait_until([&] { return line_recorded("CONNECT_WIFI ssid=" + b64("Studio")); }));
+    joiner.join();
+    REQUIRE(join.success());
+    for (const auto& line : server_->recorded_lines()) {
+        CHECK(line.find("psk=") == std::string::npos);
+        CHECK(line.find(b64("Cafe")) == std::string::npos);
+    }
+}
+
+// The SSID can reach the backend in a later read than STATE=CONNECTED: a
+// join's CONNECTED that names no network is followed by one naming the SSID
+// it asked for.
+TEST_CASE_METHOD(NetdBackendFixture, "netd names the joined SSID even when it lands late",
+                 "[netd][wifi][wifi_saved]") {
+    std::mutex m;
+    std::vector<std::string> connected_data;
+    backend_->register_event_callback("CONNECTED", [&](const std::string& d) {
+        {
+            std::lock_guard<std::mutex> lock(m);
+            connected_data.push_back(d);
+        }
+        count_event("CONNECTED");
+    });
+    REQUIRE(start_and_settle());
+
+    WiFiError join{WiFiResult::UNKNOWN_ERROR};
+    std::thread joiner([&] { join = backend_->connect_network("Studio 5G", "pw"); });
+    helix::test::JoinOnExit joiner_join(joiner);
+    REQUIRE(wait_until([&] {
+        return line_recorded("CONNECT_WIFI ssid=" + b64("Studio 5G") + " psk=" + b64("pw"));
+    }));
+    joiner.join();
+    REQUIRE(join.success());
+
+    server_->push_line("MODE=WIFI");
+    server_->push_line("STATE=CONNECTED");
+    REQUIRE(wait_for_event("CONNECTED", 1));
+    server_->push_line("SSID=" + b64("Studio 5G"));
+    REQUIRE(wait_for_event("CONNECTED", 2));
+    server_->push_line("SIGNAL=-50");
+    REQUIRE(drain_wire());
+
+    std::lock_guard<std::mutex> lock(m);
+    REQUIRE(connected_data.size() == 2);
+    // Unnamed is unknown, never a claim about an empty SSID.
+    CHECK(connected_data[0].empty());
+    CHECK(helix::wifi::wifi_connected_event_ssid(connected_data[1]) ==
+          std::optional<std::string>("Studio 5G"));
+}
+
 // ============================================================================
 // A completed scan yields exactly one SCAN_COMPLETE even after the watchdog
 // deadline passes. Short watchdog on purpose: it does not matter which path

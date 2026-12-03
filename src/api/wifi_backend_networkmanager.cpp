@@ -28,6 +28,7 @@
 #include <cstring>
 #include <fcntl.h>
 #include <sstream>
+#include <string_view>
 #include <sys/wait.h>
 #include <thread>
 #include <unistd.h>
@@ -430,6 +431,10 @@ void WifiBackendNetworkManager::scan_thread_func() {
     }
 
     auto networks = parse_scan_output(output);
+    const auto saved = saved_ssids();
+    for (auto& net : networks) {
+        net.saved = std::find(saved.begin(), saved.end(), net.ssid) != saved.end();
+    }
 
     // Cache results
     size_t found_count = 0;
@@ -455,6 +460,65 @@ WiFiError WifiBackendNetworkManager::get_scan_results(std::vector<WiFiNetwork>& 
     std::lock_guard<std::mutex> lock(networks_mutex_);
     networks = cached_networks_;
     return WiFiErrorHelper::success();
+}
+
+std::vector<std::string>
+WifiBackendNetworkManager::parse_wifi_profile_uuids(const std::string& output) {
+    std::vector<std::string> uuids;
+    std::istringstream stream(output);
+    std::string line;
+    while (std::getline(stream, line)) {
+        const auto fields = split_nmcli_fields(line);
+        if (fields.size() < 2 || fields[0] != "802-11-wireless")
+            continue;
+        const std::string& uuid = fields[1];
+        const bool uuid_shaped =
+            !uuid.empty() && uuid.size() <= 36 && std::all_of(uuid.begin(), uuid.end(), [](char c) {
+                return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F') ||
+                       c == '-';
+            });
+        if (uuid_shaped)
+            uuids.push_back(uuid);
+    }
+    return uuids;
+}
+
+std::string WifiBackendNetworkManager::parse_profile_ssid(const std::string& output) {
+    static constexpr std::string_view kField = "802-11-wireless.ssid";
+    std::istringstream stream(output);
+    std::string line;
+    while (std::getline(stream, line)) {
+        const auto fields = split_nmcli_fields(line);
+        if (fields.size() < 2 || fields[0] != kField)
+            continue;
+        // A colon nmcli left unescaped split the SSID; join it back.
+        std::string ssid = fields[1];
+        for (size_t i = 2; i < fields.size(); ++i)
+            ssid += ":" + fields[i];
+        return ssid;
+    }
+    return {};
+}
+
+std::vector<std::string> WifiBackendNetworkManager::saved_ssids() {
+    const auto uuids = parse_wifi_profile_uuids(exec_nmcli("-t -f TYPE,UUID connection show"));
+    std::lock_guard<std::mutex> lock(saved_profiles_mutex_);
+    std::unordered_map<std::string, std::string> current;
+    std::vector<std::string> ssids;
+    for (const auto& uuid : uuids) {
+        auto known = profile_ssids_.find(uuid);
+        std::string ssid = known != profile_ssids_.end()
+                               ? known->second
+                               : parse_profile_ssid(exec_nmcli(
+                                     "-t -f 802-11-wireless.ssid connection show uuid " + uuid));
+        if (ssid.empty())
+            continue; // read again next time rather than cache a failed read
+        ssids.push_back(ssid);
+        current.emplace(uuid, std::move(ssid));
+    }
+    // Deleted profiles drop out of the cache with the list.
+    profile_ssids_ = std::move(current);
+    return ssids;
 }
 
 // ============================================================================
@@ -650,7 +714,33 @@ WiFiError WifiBackendNetworkManager::connect_network(const std::string& ssid,
 
     spdlog::info("[WifiBackend] NM: Connecting to network '{}'{}", helix::redact::ssid(clean_ssid),
                  is_hidden ? " (hidden)" : "");
+    return start_connect(clean_ssid, password, is_hidden, /*saved_join=*/false);
+}
 
+WiFiError WifiBackendNetworkManager::connect_saved_network(const std::string& ssid) {
+    if (!running_) {
+        return WiFiError(WiFiResult::NOT_INITIALIZED, "Backend not started",
+                         "WiFi system not ready");
+    }
+    const std::string clean_ssid = validate_input(ssid, "SSID");
+    if (clean_ssid.empty()) {
+        return WiFiError(WiFiResult::INVALID_PARAMETERS,
+                         "SSID contains invalid characters or is empty", "Invalid network name",
+                         "Check that the network name is correct");
+    }
+    const auto saved = saved_ssids();
+    if (std::find(saved.begin(), saved.end(), clean_ssid) == saved.end()) {
+        return WiFiError(WiFiResult::NOT_SAVED, "No saved NetworkManager profile",
+                         "This network is not saved", "Enter the network password");
+    }
+    spdlog::info("[WifiBackend] NM: Connecting to saved network '{}'",
+                 helix::redact::ssid(clean_ssid));
+    return start_connect(clean_ssid, "", /*is_hidden=*/false, /*saved_join=*/true);
+}
+
+WiFiError WifiBackendNetworkManager::start_connect(const std::string& clean_ssid,
+                                                   const std::string& password, bool is_hidden,
+                                                   bool saved_join) {
     // Clean up existing connect thread
     connect_active_ = false;
     if (connect_thread_.joinable()) {
@@ -663,7 +753,7 @@ WiFiError WifiBackendNetworkManager::connect_network(const std::string& ssid,
     connect_active_ = true;
     try {
         connect_thread_ = helix::make_thread(&WifiBackendNetworkManager::connect_thread_func, this,
-                                             clean_ssid, password, is_hidden);
+                                             clean_ssid, password, is_hidden, saved_join);
     } catch (const std::system_error& e) {
         spdlog::error("[WifiBackend] Failed to spawn connect thread: {}", e.what());
         connect_active_ = false;
@@ -801,7 +891,7 @@ bool WifiBackendNetworkManager::delete_connection_profile(const std::string& pro
 }
 
 void WifiBackendNetworkManager::connect_thread_func(std::string ssid, std::string password,
-                                                    bool is_hidden) {
+                                                    bool is_hidden, bool saved_join) {
     spdlog::debug("[WifiBackend] NM: Connect thread started for '{}'", helix::redact::ssid(ssid));
 
     ConnectAttempt attempt = try_nmcli_connect(ssid, password, is_hidden);
@@ -821,7 +911,9 @@ void WifiBackendNetworkManager::connect_thread_func(std::string ssid, std::strin
                err.find("property is missing") != std::string::npos;
     };
 
-    if (attempt.exit_code != 0 && !attempt.timed_out &&
+    // A saved join has no password to retry with, so deleting its profile
+    // would only lose the stored secret.
+    if (!saved_join && attempt.exit_code != 0 && !attempt.timed_out &&
         looks_like_stale_profile(attempt.stderr_out)) {
         spdlog::warn("[WifiBackend] NM: '{}' has a stale/malformed saved profile "
                      "(key-mgmt missing); deleting and retrying",
@@ -842,14 +934,19 @@ void WifiBackendNetworkManager::connect_thread_func(std::string ssid, std::strin
 
     if (attempt.timed_out) {
         spdlog::warn("[WifiBackend] NM: Connection to '{}' timed out", helix::redact::ssid(ssid));
-        fire_event("DISCONNECTED", "Connection timed out");
+        if (saved_join) {
+            fire_event("CONNECT_FAILED", helix::wifi::wifi_connect_failed_event_data(
+                                             WiFiResult::TIMEOUT, "Connection timed out"));
+        } else {
+            fire_event("DISCONNECTED", "Connection timed out");
+        }
         request_status_refresh();
         return;
     }
 
     if (attempt.exit_code == 0) {
         spdlog::info("[WifiBackend] NM: Connected to '{}'", helix::redact::ssid(ssid));
-        fire_event("CONNECTED");
+        fire_event("CONNECTED", helix::wifi::wifi_connected_event_data(ssid));
         request_status_refresh();
         return;
     }
@@ -859,9 +956,16 @@ void WifiBackendNetworkManager::connect_thread_func(std::string ssid, std::strin
         spdlog::warn("[WifiBackend] NM: Permission denied connecting to '{}': {}",
                      helix::redact::ssid(ssid),
                      helix::redact::names_in_text(attempt.stderr_out, ssid));
-        fire_event("AUTH_FAILED",
-                   "Permission denied - check WiFi permissions. Re-run the HelixScreen "
-                   "installer, or see Troubleshooting docs");
+        static constexpr const char* kPermissionDenied =
+            "Permission denied - check WiFi permissions. Re-run the HelixScreen "
+            "installer, or see Troubleshooting docs";
+        // A saved join has no password to ask for: a denial stays a denial.
+        if (saved_join) {
+            fire_event("CONNECT_FAILED", helix::wifi::wifi_connect_failed_event_data(
+                                             WiFiResult::PERMISSION_DENIED, kPermissionDenied));
+        } else {
+            fire_event("AUTH_FAILED", kPermissionDenied);
+        }
         request_status_refresh();
         return;
     }
@@ -871,6 +975,20 @@ void WifiBackendNetworkManager::connect_thread_func(std::string ssid, std::strin
                  attempt.stderr_out.empty()
                      ? ""
                      : ", stderr: " + helix::redact::names_in_text(attempt.stderr_out, ssid));
+    // A saved join reports what failed: a rejected key asks for a new
+    // password, anything else stays its own error.
+    if (saved_join) {
+        const WiFiResult result = saved_join_failure(attempt.stderr_out);
+        if (result == WiFiResult::AUTHENTICATION_FAILED) {
+            fire_event("AUTH_FAILED", "Connection failed");
+        } else {
+            fire_event("CONNECT_FAILED",
+                       helix::wifi::wifi_connect_failed_event_data(
+                           result, helix::redact::names_in_text(attempt.stderr_out, ssid)));
+        }
+        request_status_refresh();
+        return;
+    }
     // nmcli exit code 10 = connection timeout; doesn't cleanly distinguish auth
     // failure. Fire AUTH_FAILED as the best guess for secured networks.
     if (!password.empty()) {
@@ -879,6 +997,19 @@ void WifiBackendNetworkManager::connect_thread_func(std::string ssid, std::strin
         fire_event("DISCONNECTED", "Connection failed");
     }
     request_status_refresh();
+}
+
+WiFiResult WifiBackendNetworkManager::saved_join_failure(const std::string& nmcli_stderr) {
+    // "Secrets were required, but not provided": the stored secret was refused
+    // or is missing, which a new password answers.
+    if (nmcli_stderr.find("Secrets were required") != std::string::npos ||
+        nmcli_stderr.find("802-11-wireless-security") != std::string::npos) {
+        return WiFiResult::AUTHENTICATION_FAILED;
+    }
+    if (nmcli_stderr.find("No network with SSID") != std::string::npos) {
+        return WiFiResult::NETWORK_NOT_FOUND;
+    }
+    return WiFiResult::CONNECTION_FAILED;
 }
 
 WiFiError WifiBackendNetworkManager::disconnect_network() {
@@ -1188,7 +1319,9 @@ std::string WifiBackendNetworkManager::apply_polled_status(const ConnectionStatu
 
     if (now_connected && !was_connected) {
         spdlog::info("[WifiBackend] NM: Connection detected via status poll");
-        fire_event("CONNECTED");
+        fire_event("CONNECTED", fresh_status.ssid.empty()
+                                    ? std::string()
+                                    : helix::wifi::wifi_connected_event_data(fresh_status.ssid));
         return "CONNECTED";
     }
     if (!now_connected && was_connected) {

@@ -121,7 +121,7 @@ A network that hides its name never appears in the list. Tap **Add Hidden Networ
 
 **Band badges.** A network row can carry a small `2.4G`, `5G` or `2.4/5G` badge, telling you which radio band the network uses. This matters when a dual-band router uses one name for both bands: the screen joins whichever band it connects on. Badges appear only when the scan found networks on more than one band. A screen whose WiFi only supports 2.4GHz shows `(2.4GHz)` next to the WiFi label in Network Settings.
 
-**After setup**, change WiFi in **Settings > Connection > Network Settings** (see [Connection Settings](settings/connection.md#network-settings)). There you can pick another network, add a hidden one, or turn WiFi off.
+**After setup**, change WiFi in **Settings > Connection > Network Settings** (see [Connection Settings](settings/connection.md#network-settings)). There you can pick another network, add a hidden one, or turn WiFi off. A network the screen has joined before connects without asking for its password again; press and hold it to type a new one.
 
 **Forgetting a network.** In Network Settings, the connected network has a trash icon next to its name. Tap it and confirm to remove the network and its password from this screen. You need the password again to reconnect. Do this before you give a screen away, or when the router's password changed and reconnecting keeps failing.
 

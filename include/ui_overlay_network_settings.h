@@ -291,6 +291,12 @@ class NetworkSettingsOverlay : public OverlayBase {
     void handle_test_network_clicked();
     void handle_add_other_clicked();
     void handle_network_item_clicked(lv_event_t* e);
+    /// Opens the password entry for a secured network, saved or not, so a
+    /// changed password can be entered. Returns true when it did.
+    bool handle_network_item_long_pressed(lv_event_t* e);
+    /// Joins @p ssid with no password typed: with the backend's stored key when
+    /// @p saved, else as an open network.
+    void join_without_password(const std::string& ssid, bool saved);
     void handle_network_settings_forget();
     void handle_country_changed(lv_event_t* e);
     void handle_network_forget_confirm();

@@ -5,6 +5,7 @@
 
 #include "helix_fs.h"
 #include "log_redact.h"
+#include "lvgl/src/others/translation/lv_translation.h"
 #include "text_io.h"
 
 #include <spdlog/spdlog.h>
@@ -138,6 +139,25 @@ bool wifi_scan_spans_multiple_bands(const std::vector<WiFiNetwork>& networks) {
     }
     // More than one bit set.
     return seen != 0 && (seen & (seen - 1)) != 0;
+}
+
+JoinAction wifi_join_action(bool is_secured, bool saved) {
+    if (!is_secured)
+        return JoinAction::ConnectOpen;
+    return saved ? JoinAction::ConnectSaved : JoinAction::AskPassword;
+}
+
+bool wifi_saved_join_needs_password(WiFiResult result) {
+    return result == WiFiResult::AUTHENTICATION_FAILED || result == WiFiResult::NOT_SAVED ||
+           result == WiFiResult::NOT_SUPPORTED || result == WiFiResult::TIMEOUT ||
+           result == WiFiResult::CONNECTION_FAILED;
+}
+
+std::string wifi_saved_join_retry_message(WiFiResult result) {
+    if (result == WiFiResult::AUTHENTICATION_FAILED) {
+        return lv_tr("The saved password was not accepted. Enter the password.");
+    }
+    return lv_tr("Could not connect with the saved settings. Enter the password.");
 }
 
 std::string wifi_get_device_mac(const std::string& interface) {

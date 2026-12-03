@@ -55,9 +55,10 @@ class WiFiManagerTestAccess {
         wm.handle_disconnected(data);
     }
 
-    /// Simulate an in-flight connect() without invoking the backend.
-    static void begin_connect(WiFiManager& wm, ConnectCallback cb) {
+    /// Simulate an in-flight connect() to @p ssid without invoking the backend.
+    static void begin_connect(WiFiManager& wm, ConnectCallback cb, const std::string& ssid = "") {
         wm.connect_callback_ = std::move(cb);
+        wm.pending_join_ssid_ = ssid;
         wm.connecting_in_progress_ = true;
     }
 

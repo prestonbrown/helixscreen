@@ -136,6 +136,8 @@ void WiFiManager::register_backend_callbacks(bool silent) {
         "AUTH_FAILED", [this](const std::string& data) { handle_auth_failed(data); });
     // A link that stays joined while its address comes or goes (DHCP running,
     // renewing or finishing) has no connect or disconnect edge to wake the screens.
+    backend_->register_event_callback(
+        "CONNECT_FAILED", [this](const std::string& data) { handle_connect_failed(data); });
     backend_->register_event_callback("ADDRESS_CHANGED", [this](const std::string&) {
         spdlog::debug("[WiFiManager] Address changed event received");
         notify_state_observers();
@@ -699,6 +701,26 @@ std::string connect_failure_message(WiFiResult result, const std::string& reason
 
 void WiFiManager::connect(const std::string& ssid, const std::string& password,
                           ConnectCallback on_complete, bool is_hidden) {
+    start_join(
+        ssid, std::move(on_complete),
+        [ssid, password, is_hidden](WifiBackend& backend) {
+            return backend.connect_network(ssid, password, is_hidden);
+        },
+        /*caller_reports_failure=*/false);
+}
+
+void WiFiManager::connect_saved(const std::string& ssid, ConnectCallback on_complete) {
+    // The UI answers a failed saved join with the password entry or its own
+    // toast, so the manager raises none.
+    start_join(
+        ssid, std::move(on_complete),
+        [ssid](WifiBackend& backend) { return backend.connect_saved_network(ssid); },
+        /*caller_reports_failure=*/true);
+}
+
+void WiFiManager::start_join(const std::string& ssid, ConnectCallback on_complete,
+                             std::function<WiFiError(WifiBackend&)> join,
+                             bool caller_reports_failure) {
     if (!backend_) {
         NOTIFY_ERROR("{}", lv_tr("WiFi unavailable. Cannot connect to network."));
         if (on_complete) {
@@ -733,6 +755,7 @@ void WiFiManager::connect(const std::string& ssid, const std::string& password,
     {
         std::lock_guard<std::mutex> lock(callback_mutex_);
         connect_callback_ = on_complete;
+        pending_join_ssid_ = ssid;
         connecting_in_progress_ = true; // Ignore DISCONNECTED events during connection attempt
     }
     spdlog::debug("[WiFiManager] Connect callback registered for '{}'", helix::redact::ssid(ssid));
@@ -743,19 +766,20 @@ void WiFiManager::connect(const std::string& ssid, const std::string& password,
     // the events once the backend accepts the join.
     submit_user_op(
         "connect_network", user_op_timeouts_.connect_ms,
-        [this, generation, ssid, password, is_hidden]() -> helix::Callback<void()> {
-            WiFiError result = backend_->connect_network(ssid, password, is_hidden);
-            return [this, generation, ssid, result]() {
-                apply_connect_result(generation, ssid, result);
+        [this, generation, ssid, join = std::move(join),
+         caller_reports_failure]() -> helix::Callback<void()> {
+            WiFiError result = join(*backend_);
+            return [this, generation, ssid, result, caller_reports_failure]() {
+                apply_connect_result(generation, ssid, result, caller_reports_failure);
             };
         },
-        [this, generation, ssid]() {
-            apply_connect_result(generation, ssid, unresponsive_error());
+        [this, generation, ssid, caller_reports_failure]() {
+            apply_connect_result(generation, ssid, unresponsive_error(), caller_reports_failure);
         });
 }
 
 void WiFiManager::apply_connect_result(uint64_t generation, const std::string& ssid,
-                                       const WiFiError& result) {
+                                       const WiFiError& result, bool caller_reports_failure) {
     if (generation != connect_generation_) {
         spdlog::debug("[WiFiManager] Connect result for '{}' arrived after the attempt was "
                       "superseded — dropped",
@@ -768,7 +792,7 @@ void WiFiManager::apply_connect_result(uint64_t generation, const std::string& s
         // leaves the user with nothing to act on.
         if (is_unresponsive_error(result)) {
             notify_unresponsive();
-        } else {
+        } else if (!caller_reports_failure) {
             NOTIFY_ERROR(lv_tr("Failed to connect to WiFi network '{}': {}"),
                          helix::redact::ssid(ssid), helix::redact::names_in_text(reason, ssid));
         }
@@ -1560,12 +1584,12 @@ constexpr const char* kUnresponsiveTechnicalMsg = "WiFi control call did not ret
 } // namespace
 
 WiFiError WiFiManager::unresponsive_error() {
-    return WiFiError(WiFiResult::TIMEOUT, kUnresponsiveTechnicalMsg,
+    return WiFiError(WiFiResult::UNRESPONSIVE, kUnresponsiveTechnicalMsg,
                      lv_tr("WiFi isn't responding"));
 }
 
 bool WiFiManager::is_unresponsive_error(const WiFiError& error) {
-    return error.result == WiFiResult::TIMEOUT && error.technical_msg == kUnresponsiveTechnicalMsg;
+    return error.result == WiFiResult::UNRESPONSIVE;
 }
 
 void WiFiManager::notify_unresponsive() {
@@ -1812,13 +1836,28 @@ struct ConnectCallbackData {
 };
 
 void WiFiManager::handle_connected(const std::string& event_data) {
-    (void)event_data; // Could parse IP address from event data
-
     spdlog::debug("[WiFiManager] Connected event received (backend thread)");
 
+    // A join is answered only by a CONNECTED for the network it asked for. The
+    // link settling on another saved network (a rejected key, then a fallback)
+    // leaves the join to its own failure: the auth grace or the watchdog.
+    const std::optional<std::string> joined = helix::wifi::wifi_connected_event_ssid(event_data);
+    bool other_network = false;
+    std::string requested;
     {
         std::lock_guard<std::mutex> lock(callback_mutex_);
-        connecting_in_progress_ = false; // Connection complete
+        requested = pending_join_ssid_;
+        other_network = connect_callback_ && joined && *joined != requested;
+        if (!other_network) {
+            connecting_in_progress_ = false; // Connection complete
+        }
+    }
+    if (other_network) {
+        spdlog::info("[WiFiManager] Connected to '{}' while joining '{}': not this join's "
+                     "success",
+                     helix::redact::ssid(*joined), helix::redact::ssid(requested));
+        notify_state_observers();
+        return;
     }
     {
         // The SSID and address this event joined are unknown here; the cached
@@ -2005,6 +2044,33 @@ void WiFiManager::handle_auth_failed(const std::string& event_data) {
             } else {
                 spdlog::debug(
                     "[WiFiManager] Manager destroyed before auth_failed callback - safely ignored");
+            }
+        });
+}
+
+void WiFiManager::handle_connect_failed(const std::string& event_data) {
+    auto [result, message] = helix::wifi::wifi_connect_failed_event_parse(event_data);
+    spdlog::warn("[WiFiManager] Join failed (backend thread): {}", message);
+    helix::ui::queue_update<ConnectCallbackData>(
+        std::make_unique<ConnectCallbackData>(
+            ConnectCallbackData{self_, false, std::move(message), result}),
+        [](ConnectCallbackData* d) {
+            auto manager = d->manager.lock();
+            if (!manager) {
+                return;
+            }
+            manager->cancel_auth_fail_grace();
+            manager->cancel_connect_timeout();
+            ConnectCallback cb;
+            {
+                std::lock_guard<std::mutex> lock(manager->callback_mutex_);
+                manager->connecting_in_progress_ = false;
+                cb = std::move(manager->connect_callback_);
+                manager->connect_callback_ = nullptr;
+            }
+            manager->notify_state_observers();
+            if (cb) {
+                cb(d->success, d->error, d->result);
             }
         });
 }

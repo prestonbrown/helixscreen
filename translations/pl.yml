@@ -1038,6 +1038,7 @@ translations:
 
     Sprawdź połączenie z drukarką.'
   Could not confirm cancel: Nie udało się potwierdzić anulowania
+  Could not connect with the saved settings. Enter the password.: 'Nie udało się połączyć z zapisanymi ustawieniami. Wprowadź hasło.'
   Could not copy the printer's layout: Nie udało się skopiować układu drukarki
   'Could not copy {} from USB: {}': 'Nie udało się skopiować {} z USB: {}'
   Could not disconnect from WiFi: Nie udało się rozłączyć z Wi-Fi
@@ -4241,6 +4242,7 @@ translations:
   The requested position is outside the printer's bounds: Żądana pozycja jest poza zakresem drukarki
   The right RFID reader in this CFS unit may need service: Prawy czytnik RFID w tej jednostce CFS może wymagać serwisu
   The runout sensor indicates no filament is loaded. Start print anyway?: Czujnik końca filamentu wskazuje brak filamentu. Rozpocząć druk mimo to?
+  The saved password was not accepted. Enter the password.: 'Zapisane hasło nie zostało zaakceptowane. Wprowadź hasło.'
   The saved position is kept. Reconnect or restart the screen to be offered the resume again.: Zapisana pozycja zostaje zachowana. Połącz ponownie lub zrestartuj ekran, aby ponownie zobaczyć propozycję wznowienia.
   The screen will lose its connection to the printer for a few seconds.: Ekran straci połączenie z drukarką na kilka sekund.
   The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service: Nie można odczytać czujnika w tej jednostce CFS. Sprawdź jego połączenie; jednostka może wymagać serwisu

@@ -7,7 +7,9 @@
 #include "wifi_interface.h"
 
 #include <functional>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace helix::wifi::detail {
@@ -45,6 +47,38 @@ std::string validate_wpa_string(const std::string& input, const std::string& fie
 /// "\x00" escapes wpa_supplicant prints for a hidden network that broadcasts
 /// its SSID as zero bytes. Exposed for unit testing.
 bool is_hidden_scan_ssid(const std::string& ssid);
+
+/// Every network id in a raw LIST_NETWORKS reply, in reply order.
+std::vector<std::string> list_network_ids(const std::string& list_networks_reply);
+
+/// Every network id in a raw LIST_NETWORKS reply whose SSID is @p ssid.
+std::vector<std::string> find_network_ids(const std::string& list_networks_reply,
+                                          const std::string& ssid);
+
+/// Whether a raw LIST_NETWORKS reply shows what SELECT_NETWORK leaves behind:
+/// some network enabled and at least one other `[DISABLED]`. Every network
+/// disabled is the radio-off state, not this one, and `[TEMP-DISABLED]` is a
+/// transient back-off that does not count.
+bool networks_left_selected(const std::string& list_networks_reply);
+
+/// The network id a monitor event names: CTRL-EVENT-CONNECTED's
+/// "[id=3 id_str=]" or CTRL-EVENT-SSID-TEMP-DISABLED's " id=3 ", "" when the
+/// line carries none.
+std::string event_network_id(const std::string& event);
+
+/// The network id a STATUS reply says is joined (`wpa_state=COMPLETED` with
+/// `id=N`), "" when none is.
+std::string status_joined_network_id(const std::string& status_reply);
+
+/// The SSID bytes of the joined network in a STATUS reply, "" when none is.
+std::string status_joined_ssid(const std::string& status_reply);
+
+/// The priority that puts @p id strictly above every other network in
+/// @p priorities (id, priority), or nullopt when it already is. wpa_supplicant
+/// tries the highest priority group first, so the network the user picked last
+/// wins whenever it is in range and the others remain fallbacks.
+std::optional<int> priority_to_lead(const std::vector<std::pair<std::string, int>>& priorities,
+                                    const std::string& id);
 } // namespace helix::wifi::detail
 
 #ifndef __APPLE__
@@ -194,7 +228,23 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
      *                         stated on WifiBackend::trigger_scan). Injectable
      *                         so tests can shrink the bound.
      */
-    explicit WifiBackendWpaSupplicant(int scan_watchdog_ms = 15000);
+    explicit WifiBackendWpaSupplicant(int scan_watchdog_ms = 15000,
+                                      int join_watchdog_ms = kJoinWatchdogMs,
+                                      int auth_fail_resolve_ms = kAuthFailResolveMs);
+
+    /// How long a join may leave the other saved networks disabled before the
+    /// backend gives up on it and re-enables them: past WiFiManager's 45 s
+    /// connect watchdog, so the UI has reported the outcome first.
+    static constexpr int kJoinWatchdogMs = 60000;
+    /// How long after a rejected key the join is given up: past WiFiManager's
+    /// 4 s auth grace, which a CONNECTED after a transient WRONG_KEY ends (#1050).
+    static constexpr int kAuthFailResolveMs = 5000;
+
+    /// Runs just before a resolved join re-enables the other networks. Test
+    /// seam for a second join landing in that gap.
+    void set_before_enable_others_for_test(std::function<void()> hook) {
+        before_enable_others_for_test_ = std::move(hook);
+    }
 
     /**
      * @brief Destructor - ensures clean shutdown
@@ -262,6 +312,7 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
     WiFiError get_scan_results(std::vector<WiFiNetwork>& networks) override;
     WiFiError connect_network(const std::string& ssid, const std::string& password,
                               bool is_hidden) override;
+    WiFiError connect_saved_network(const std::string& ssid) override;
     WiFiError disconnect_network() override;
     ConnectionStatus get_status() override;
     bool supports_5ghz() const override;
@@ -477,6 +528,86 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
     /// teardown nothing is dispatched (the manager owns the latch at the stop
     /// boundary; see WifiBackend::trigger_scan's contract, #1405).
     void resolve_scan();
+
+    // A join in flight. SELECT_NETWORK disables every other saved network so
+    // the supplicant cannot settle on one of them mid-join. A join with a typed
+    // password runs on an entry of its own: the saved entry for the same SSID
+    // keeps its key until the new one is proven, so a mistyped password never
+    // replaces a working one, and nothing reaches disk or HelixScreen's store
+    // until the join succeeds. Resolution: CTRL-EVENT-CONNECTED for the joined
+    // id (success), a rejected key (after auth_fail_resolve_ms_), a user
+    // disconnect, or the join watchdog.
+    struct Credentials {
+        std::string ssid;
+        std::string password;
+    };
+    struct PendingJoin {
+        std::string id;       ///< the entry being joined
+        std::string ssid;     ///< its SSID bytes
+        std::string password; ///< for HelixScreen's store when the config does not persist
+        std::string replaces; ///< saved entry for the same SSID, removed on success
+        bool added = false;   ///< id was added for this join, so failure removes it
+        std::string id_str;   ///< the replaced entry's id_str, restored on success
+        /// Joined credentials an older join's finish left to this one to persist:
+        /// it skipped its save because this join was in flight.
+        std::vector<Credentials> carried;
+        uint64_t generation = 0;
+    };
+    /// id_str of an entry a join added and has not proven yet. An entry still
+    /// marked at start belongs to a join that never finished and is removed.
+    static constexpr const char* kUnprovenIdStr = "helix-pending";
+    std::mutex join_mutex_;
+    std::optional<PendingJoin> pending_join_;   ///< guarded by join_mutex_
+    uint64_t join_generation_{0};               ///< guarded by join_mutex_
+    hv::TimerID join_watchdog_timer_{kNoTimer}; ///< loop-thread only
+    uint64_t auth_fail_armed_generation_{0};    ///< loop-thread only
+    const int join_watchdog_ms_;
+    const int auth_fail_resolve_ms_;
+    std::function<void()> before_enable_others_for_test_;
+
+    /// SELECT_NETWORK @p join's id and record it as the join in flight, as one
+    /// step under join_mutex_. A join it supersedes loses its added entry and
+    /// hands over what it carried. Returns SELECT_NETWORK's reply.
+    std::string select_and_track(PendingJoin join);
+    /// LOOP THREAD. (Re)arms the watchdog that fails join @p generation.
+    void arm_join_watchdog(uint64_t generation, int timeout_ms);
+    /// Clears and returns the join in flight; nullopt when there is none, or
+    /// when @p generation is given and a newer join replaced it.
+    std::optional<PendingJoin> take_pending_join(std::optional<uint64_t> generation = std::nullopt);
+    /// LOOP THREAD. A CTRL-EVENT-CONNECTED: finishes the join it completes.
+    void on_connected_event(const std::string& event);
+    /// LOOP THREAD. A rejected key for the join in flight: fails it soon.
+    void on_auth_failed_event(const std::string& event);
+    /// Ends @p join: on success the proven entry replaces the old one and
+    /// leads the priority, on failure an added entry is removed; then the
+    /// others are re-enabled and the config saved, with @p join's credentials
+    /// persisted only when it joined.
+    void finish_join(const PendingJoin& join, bool joined);
+    /// ENABLE_NETWORK all, unless a join is in flight: then @p to_persist is
+    /// carried to it and nothing is re-enabled (its own finish does both, and
+    /// saving now would write its SELECT state). Returns whether it re-enabled.
+    bool enable_others_unless_superseded(const std::vector<Credentials>& to_persist);
+    /// Verifies joined credentials reached the config, mirroring a volatile
+    /// file, else records them in HelixScreen's own store.
+    void persist_credentials(const Credentials& cred, const std::string& save_result,
+                             const WpaConfSnapshot& conf);
+    /// Copies the non-secret settings of saved entry @p from onto @p to, so a
+    /// new key keeps the network's security type; key_mgmt only when @p keyed
+    /// and it names a key type. Returns @p from's id_str ("" when it has none
+    /// or it is the unproven marker).
+    std::string copy_entry_settings(const std::string& from, const std::string& to, bool keyed);
+    /// Whether @p id_str (as GET_NETWORK prints it) is the unproven marker.
+    static bool is_unproven_id_str(const std::string& id_str);
+    /// The saved entry for @p ssid: never the join in flight's added entry nor
+    /// any entry still marked unproven. "" when there is none.
+    std::string saved_entry_id(const std::string& list_networks_reply, const std::string& ssid);
+    /// Saves @p join's carried credentials (SAVE_CONFIG, then the store
+    /// fallback); nothing when it carries none.
+    void persist_carried(const PendingJoin& join);
+    /// Removes every entry still marked kUnprovenIdStr. Returns whether any was.
+    bool remove_unproven_entries(const std::string& list_networks_reply);
+    /// Network @p id's priority (0 when unset or unreadable).
+    int network_priority(const std::string& id);
     // init_succeeded_: init_wpa() ran to completion with live control + monitor
     // connections. This is the real "backend is up" signal — is_running(),
     // is_enabled(), and the start()/start_async() retry guards key off it so a
