@@ -100,8 +100,8 @@ std::vector<TraceSample> drag_trace(uint32_t rest_ms, int step_px, uint32_t unti
     return s;
 }
 
-PressMotionInput input(int dx, int dy, uint32_t moving_ms, uint32_t since_ms, bool released,
-                       double px_per_mm = kRefPxPerMm) {
+PressMotionInput press_input(int dx, int dy, uint32_t moving_ms, uint32_t since_ms, bool released,
+                             double px_per_mm = kRefPxPerMm) {
     PressMotionInput in;
     in.moving_dx = dx;
     in.moving_dy = dy;
@@ -180,24 +180,28 @@ TEST_CASE("press motion: the rule's edges", "[grid_edit][press_motion]") {
     const double nan = std::numeric_limits<double>::quiet_NaN();
     // At 10 px/mm, 30 mm/s is 3 px in 10 ms.
     const Row rows[] = {
-        {"down inside the window", input(40, 0, 33, 100, false), PressMotion::Pending},
-        {"down at the window's close", input(40, 0, 33, kFlickLiftWindowMs, false),
+        {"down inside the window", press_input(40, 0, 33, 100, false), PressMotion::Pending},
+        {"down at the window's close", press_input(40, 0, 33, kFlickLiftWindowMs, false),
          PressMotion::Grab},
-        {"lifted at the window's close", input(40, 0, 33, kFlickLiftWindowMs, true),
+        {"lifted at the window's close", press_input(40, 0, 33, kFlickLiftWindowMs, true),
          PressMotion::Grab},
-        {"a crept nudge lifted in the window", input(13, 0, 140, 145, true), PressMotion::Grab},
-        {"lifted at exactly the swipe speed", input(3, 0, 10, 20, true, 10.0), PressMotion::Swipe},
-        {"lifted just under the swipe speed", input(3, 0, 11, 20, true, 10.0), PressMotion::Grab},
-        {"vertical motion counts like horizontal", input(0, 3, 10, 20, true, 10.0),
+        {"a crept nudge lifted in the window", press_input(13, 0, 140, 145, true),
+         PressMotion::Grab},
+        {"lifted at exactly the swipe speed", press_input(3, 0, 10, 20, true, 10.0),
          PressMotion::Swipe},
-        {"diagonal speed is the vector's length", input(2, 2, 10, 20, true, 10.0),
+        {"lifted just under the swipe speed", press_input(3, 0, 11, 20, true, 10.0),
          PressMotion::Grab},
-        {"travel with no time between samples", input(13, 0, 0, 30, true), PressMotion::Swipe},
-        {"no travel at all", input(0, 0, 0, 30, true), PressMotion::Grab},
+        {"vertical motion counts like horizontal", press_input(0, 3, 10, 20, true, 10.0),
+         PressMotion::Swipe},
+        {"diagonal speed is the vector's length", press_input(2, 2, 10, 20, true, 10.0),
+         PressMotion::Grab},
+        {"travel with no time between samples", press_input(13, 0, 0, 30, true),
+         PressMotion::Swipe},
+        {"no travel at all", press_input(0, 0, 0, 30, true), PressMotion::Grab},
         // An unknown density reads as 160 DPI: 30 mm/s is 6.3 px in 33 ms.
-        {"no density, over the speed", input(7, 0, 33, 40, true, 0.0), PressMotion::Swipe},
-        {"no density, under the speed", input(6, 0, 33, 40, true, 0.0), PressMotion::Grab},
-        {"NaN density, over the speed", input(7, 0, 33, 40, true, nan), PressMotion::Swipe},
+        {"no density, over the speed", press_input(7, 0, 33, 40, true, 0.0), PressMotion::Swipe},
+        {"no density, under the speed", press_input(6, 0, 33, 40, true, 0.0), PressMotion::Grab},
+        {"NaN density, over the speed", press_input(7, 0, 33, 40, true, nan), PressMotion::Swipe},
     };
     for (const Row& row : rows) {
         INFO(row.name);
