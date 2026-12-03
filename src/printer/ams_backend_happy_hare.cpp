@@ -933,6 +933,7 @@ void AmsBackendHappyHare::apply_gate_binding_locked(const happy_hare::MmuStatusD
 
     // gate_name (v4): per-gate filament names
     if (identity.name) {
+        gate_name_published_ = true;
         const auto& gate_names = *identity.name;
         for (size_t i = 0; i < gate_names.size(); ++i) {
             auto* entry = slots_.get_mut(static_cast<int>(i));
@@ -951,10 +952,11 @@ void AmsBackendHappyHare::apply_gate_binding_locked(const happy_hare::MmuStatusD
         spdlog::trace("[AMS HappyHare] Parsed gate_name for {} gates", gate_names.size());
     }
 
-    // Fallback: gate_filament_name (EMU uses this instead of gate_name)
+    // gate_filament_name: the gate's name on a Happy Hare that publishes no
+    // gate_name (4.x, EMU), where an empty one clears it.
     //
-    // The record's precedence is decided on what this parse has read, never on
-    // SlotInfo::color_name: a user's own name is merged into that field, so
+    // The record's precedence is decided on which keys the MMU publishes, never
+    // on SlotInfo::color_name: a user's own name is merged into that field, so
     // asking it would let a person's edit choose which of the MMU's two keys
     // the vendor-cache record believes.
     if (identity.filament_name) {
@@ -968,8 +970,13 @@ void AmsBackendHappyHare::apply_gate_binding_locked(const happy_hare::MmuStatusD
             if (entry->info.color_name.empty()) {
                 entry->info.color_name = name;
             }
+            if (gate_name_published_) {
+                continue;
+            }
             auto& reading = gate_reading_locked(static_cast<int>(i));
-            if (!reading.spool_name.has_value() && !name.empty()) {
+            if (name.empty()) {
+                reading.spool_name.reset();
+            } else {
                 reading.spool_name = name;
             }
         }
