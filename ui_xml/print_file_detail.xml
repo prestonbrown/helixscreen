@@ -51,6 +51,12 @@
     <style name="print_btn_wide" flex_grow="1"/>
     <style name="print_btn_square_landscape" width="#button_height_lg" flex_grow="0"/>
     <style name="print_btn_square_portrait" width="#button_height" flex_grow="0"/>
+    <!-- Metadata stat cells: an icon, then its text. A cell is as wide as its
+         content and at most the strip. Its text stops at 90% of the cell, so a
+         text as wide as the strip ends in dots and still leaves the icon (16 px
+         and the gap, 24 px at xlarge) its room on the narrowest strip, 210 px. -->
+    <style name="stat_cell" width="content" height="content" max_width="100%" pad_all="0" pad_column="#space_xxs"/>
+    <style name="stat_text" max_width="90%"/>
   </styles>
   <view name="print_file_detail"
         extends="lv_obj" width="#overlay_width_transient" height="100%" align="right_mid" style_bg_opa="255"
@@ -247,58 +253,65 @@
                 </lv_obj>
               </lv_obj>
               <!-- Stats as one wrapping row of icon cells: the strip's width
-                   decides how many share a line. Each cell is as wide as its
-                   text and wraps whole; a text wider than the strip ends in
-                   dots. Micro and portrait keep time and weight only, so the
-                   preview and the options own the column. -->
+                   decides how many share a line, and each cell wraps whole.
+                   Micro and portrait keep time and weight only, so the preview
+                   and the options own the column. -->
               <lv_obj name="detail_metadata_stats"
                       width="100%" height="content" style_pad_all="0" flex_flow="row_wrap" style_pad_row="#space_xxs"
                       style_pad_column="#space_sm" style_flex_cross_place="center" scrollable="false">
-                <lv_obj name="detail_stat_time"
-                        width="content" height="content" style_max_width="100%" style_pad_all="0" flex_flow="row"
-                        style_pad_gap="#space_xxs" style_flex_cross_place="center" scrollable="false">
+                <lv_obj name="detail_stat_time" flex_flow="row" style_flex_cross_place="center" scrollable="false">
+                  <style name="stat_cell"/>
                   <icon src="clock" size="xs" variant="primary"/>
-                  <text_small name="detail_time_label" bind_text="selected_print_time" long_mode="dots"/>
+                  <text_small name="detail_time_label" bind_text="selected_print_time" long_mode="dots">
+                    <style name="stat_text"/>
+                  </text_small>
                 </lv_obj>
                 <!-- Weight, and what the print would cost beside it; the cost
                      hides until it can be priced -->
-                <lv_obj name="detail_stat_weight"
-                        width="content" height="content" style_max_width="100%" style_pad_all="0" flex_flow="row"
-                        style_pad_gap="#space_xxs" style_flex_cross_place="center" scrollable="false">
+                <lv_obj name="detail_stat_weight" flex_flow="row" style_flex_cross_place="center" scrollable="false">
+                  <style name="stat_cell"/>
                   <icon src="weight" size="xs" variant="primary"/>
-                  <text_small name="detail_filament_label" bind_text="selected_filament_weight" long_mode="dots"/>
+                  <text_small name="detail_filament_label" bind_text="selected_filament_weight" long_mode="dots">
+                    <style name="stat_text"/>
+                  </text_small>
                   <lv_obj name="detail_cost_cluster"
-                          width="content" height="content" style_pad_all="0" style_pad_left="#space_xs" flex_flow="row"
-                          style_pad_gap="#space_xxs" style_flex_cross_place="center" scrollable="false">
+                          flex_flow="row" style_flex_cross_place="center" style_pad_left="#space_xs" scrollable="false">
+                    <style name="stat_cell"/>
                     <bind_flag_if_eq subject="detail_print_cost_visible" flag="hidden" ref_value="0"/>
                     <icon src="cash" size="xs" variant="primary"/>
-                    <text_small name="detail_cost_label" bind_text="detail_print_cost" long_mode="dots"/>
+                    <text_small name="detail_cost_label" bind_text="detail_print_cost" long_mode="dots">
+                      <style name="stat_text"/>
+                    </text_small>
                   </lv_obj>
                 </lv_obj>
-                <lv_obj name="detail_stat_height"
-                        width="content" height="content" style_max_width="100%" style_pad_all="0" flex_flow="row"
-                        style_pad_gap="#space_xxs" style_flex_cross_place="center" scrollable="false">
+                <lv_obj name="detail_stat_height" flex_flow="row" style_flex_cross_place="center" scrollable="false">
+                  <style name="stat_cell"/>
                   <bind_flag_if cond="ui_breakpoint eq 0 or ui_is_portrait eq 1" flag="hidden"/>
                   <icon src="ruler" size="xs" variant="primary"/>
-                  <text_small name="detail_height_label" bind_text="selected_print_height" long_mode="dots"/>
+                  <text_small name="detail_height_label" bind_text="selected_print_height" long_mode="dots">
+                    <style name="stat_text"/>
+                  </text_small>
                 </lv_obj>
                 <!-- Layer count and layer height in one cell ("240 × 0.20 mm") -->
-                <lv_obj name="detail_stat_layers"
-                        width="content" height="content" style_max_width="100%" style_pad_all="0" flex_flow="row"
-                        style_pad_gap="#space_xxs" style_flex_cross_place="center" scrollable="false">
+                <lv_obj name="detail_stat_layers" flex_flow="row" style_flex_cross_place="center" scrollable="false">
+                  <style name="stat_cell"/>
                   <bind_flag_if cond="ui_breakpoint eq 0 or ui_is_portrait eq 1" flag="hidden"/>
                   <icon src="layers" size="xs" variant="primary"/>
-                  <text_small name="detail_layers_label" bind_text="selected_layers_text" long_mode="dots"/>
+                  <text_small name="detail_layers_label" bind_text="selected_layers_text" long_mode="dots">
+                    <style name="stat_text"/>
+                  </text_small>
                 </lv_obj>
-                <!-- Material, only where the Filaments card does not already
-                     show it -->
+                <!-- Material, only where the Filaments card does not already show
+                     it and the file names one. A line of its own, so a long
+                     filament name scrolls instead of ending early. -->
                 <lv_obj name="detail_stat_material"
-                        width="content" height="content" style_max_width="100%" style_pad_all="0" flex_flow="row"
-                        style_pad_gap="#space_xxs" style_flex_cross_place="center" scrollable="false">
-                  <bind_flag_if cond="ui_breakpoint eq 0 or ui_is_portrait eq 1 or filament_mapping_visible eq 1"
+                        width="100%" height="content" style_pad_all="0" flex_flow="row" style_flex_cross_place="center"
+                        scrollable="false">
+                  <bind_flag_if cond="ui_breakpoint eq 0 or ui_is_portrait eq 1 or filament_mapping_visible eq 1 or selected_material_known eq 0"
                                 flag="hidden"/>
                   <icon src="filament" size="xs" variant="primary"/>
-                  <text_small name="detail_filament_type_label" bind_text="selected_filament_type" long_mode="dots"/>
+                  <text_small name="detail_filament_type_label"
+                              width="0" flex_grow="1" bind_text="selected_filament_type" long_mode="scroll_circular"/>
                 </lv_obj>
               </lv_obj>
             </lv_obj>

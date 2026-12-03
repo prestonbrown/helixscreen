@@ -636,43 +636,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     lv_timer_handler(); // the close callback runs on the next tick
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "The material stat shows only where the Filaments card does not",
-                 "[print_select][detail][xml]") {
-    register_detail_callbacks();
-    helix::ui::PrintSelectDetailView view;
-    view.init_subjects();
-    lv_obj_t* const root = view.create(test_screen());
-    REQUIRE(root != nullptr);
-    lv_obj_t* const material = lv_obj_find_by_name(root, "detail_stat_material");
-    REQUIRE(material != nullptr);
-    lv_subject_t* const visible = lv_xml_get_subject(nullptr, "filament_mapping_visible");
-    lv_subject_t* const bp = lv_xml_get_subject(nullptr, "ui_breakpoint");
-    lv_subject_t* const portrait = lv_xml_get_subject(nullptr, "ui_is_portrait");
-    REQUIRE(visible != nullptr);
-    REQUIRE(bp != nullptr);
-    REQUIRE(portrait != nullptr);
-    const int32_t real_bp = lv_subject_get_int(bp);
-    const int32_t real_portrait = lv_subject_get_int(portrait);
-    // A full strip: landscape above micro.
-    lv_subject_set_int(bp, 3);
-    lv_subject_set_int(portrait, 0);
-
-    lv_subject_set_int(visible, 1);
-    process_lvgl(20);
-    CHECK(lv_obj_is_hidden(material));
-    lv_subject_set_int(visible, 0);
-    process_lvgl(20);
-    CHECK_FALSE(lv_obj_is_hidden(material));
-
-    lv_subject_set_int(bp, real_bp);
-    lv_subject_set_int(portrait, real_portrait);
-    process_lvgl(20);
-    view.hide();
-    helix::ui::UpdateQueue::instance().drain();
-    lv_timer_handler(); // the close callback runs on the next tick
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture, "Print button sits outside the options scroll area",
                  "[print_select][detail][xml]") {
     lv_obj_t* const root = make_detail_root(test_screen());

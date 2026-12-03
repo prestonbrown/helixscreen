@@ -311,6 +311,17 @@ void PrintSelectPanel::init_subjects() {
                               "selected_print_height", subjects_);
     UI_MANAGED_SUBJECT_STRING(selected_filament_type_subject_, selected_filament_type_buffer_, "",
                               "selected_filament_type", subjects_);
+    UI_MANAGED_SUBJECT_INT(selected_material_known_subject_, 0, "selected_material_known",
+                           subjects_);
+    // The panel and the detail view both write the material text; the flag
+    // follows the text, so the strip never shows a material icon with no name.
+    material_known_observer_ = helix::ui::observe<const char*>(
+        &selected_filament_type_subject_, this,
+        [](PrintSelectPanel* self, const char* text) {
+            lv_subject_set_int(&self->selected_material_known_subject_,
+                               text != nullptr && text[0] != '\0' ? 1 : 0);
+        },
+        subjects_.get_subjects_lifetime(), helix::ui::Dispatch::Immediate);
     UI_MANAGED_SUBJECT_INT(selected_plate_count_subject_, 0, "selected_plate_count", subjects_);
     UI_MANAGED_SUBJECT_STRING(selected_plate_text_subject_, selected_plate_text_buffer_, "",
                               "selected_plate_text", subjects_);

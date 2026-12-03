@@ -806,6 +806,9 @@ class PrintSelectPanel : public PanelBase {
 
     helix::Subject selected_filament_type_subject_{};
     char selected_filament_type_buffer_[64]; // Longer for full names like "PolyMaker PolyLite ABS"
+    /// 1 while selected_filament_type names a material; follows it through
+    /// material_known_observer_ whoever writes it.
+    helix::Subject selected_material_known_subject_{};
 
     /// Sliced plates of the selected .3mf (the plate stepper shows from 2), the
     /// shown plate's name or number, and where it sits among them ("1/2", empty
@@ -985,6 +988,7 @@ class PrintSelectPanel : public PanelBase {
     ObserverGuard print_lifecycle_observer_; ///< Observes the lifecycle the button decision reads
     ObserverGuard helix_plugin_observer_;    ///< Observes plugin status for install prompt
     ObserverGuard language_observer_;        ///< Re-formats card metadata on a switch
+    ObserverGuard material_known_observer_;  ///< Derives selected_material_known
 
     /// Observer for PrintHistoryManager - updates file status when history changes
     helix::HistoryChangedCallback history_observer_;
