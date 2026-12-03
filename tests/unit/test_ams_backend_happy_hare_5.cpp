@@ -1166,3 +1166,41 @@ TEST_CASE("Happy Hare bypass and no-gate states stamp nothing", "[ams][happy_har
         }
     }
 }
+
+TEST_CASE("a spool linked on Happy Hare settles on the gate map's echo",
+          "[ams][happy_hare][gate_weights][lane_sources]") {
+    TuningRig rig;
+    rig.connect(happy_hare_fixture_at(GENERATE(std::string("4.1.0"), std::string("4.2.0"))));
+    const SlotInfo original = rig.reg->get_slot_info(3);
+    // A clear two-color spool with a fractional weight, as Spoolman states one.
+    SlotInfo edited = original;
+    edited.spoolman_id = 19;
+    edited.material = "PETG";
+    edited.brand = "Eono";
+    edited.spool_name = "PETG Clear";
+    edited.color_rgb = 0xF1F1F1;
+    edited.translucent = true;
+    edited.multi_color_hexes = "F1F1F1,000000";
+    edited.color_mode = "gradient";
+    edited.remaining_weight_g = 850.483f;
+    edited.total_weight_g = 1000.4f;
+    REQUIRE(rig.reg->commit_user_edit(3, original, edited).success());
+    for (int i = 0; i < 4; ++i) {
+        helix::ui::UpdateQueue::instance().drain();
+    }
+    REQUIRE(helix::ams::lane_sources(rig.reg->lane_id(3)).pending.has_value());
+
+    rig.reg->feed_mmu_status(
+        {{"gate_color_rgb", {{0, 0, 0}, {0, 0, 0}, {0, 0, 0}, {0.945, 0.945, 0.945}}},
+         {"gate_color", {"", "", "", "f1f1f100"}},
+         {"gate_filament_name", {"", "", "", "PETG Clear"}},
+         {"gate_material", {"", "", "", "PETG"}},
+         {"gate_vendor", {"", "", "", "Eono"}},
+         {"gate_spool_id", {-1, -1, -1, 19}},
+         {"gate_remaining_weight", {-1, -1, -1, 850}},
+         {"gate_initial_weight", {-1, -1, -1, 1000}}});
+    for (int i = 0; i < 4; ++i) {
+        helix::ui::UpdateQueue::instance().drain();
+    }
+    CHECK_FALSE(helix::ams::lane_sources(rig.reg->lane_id(3)).pending.has_value());
+}

@@ -1906,6 +1906,15 @@ class AmsBackend : public AmsCapabilityHost {
         return false;
     }
 
+    /// Take off @p edit, the Pending record commit_user_edit() files, each
+    /// field no source on this backend ever states back, and state the rest
+    /// in the form its echo arrives in. A field left that nothing answers holds
+    /// the lane's edit until the pending timeout. Takes the backend's own lock;
+    /// never called with it held.
+    virtual void narrow_edit_to_echoes(helix::ams::Observation& edit) const {
+        (void)edit;
+    }
+
     /**
      * @brief Repaint a slot from the lane model once its lane was written from outside.
      *

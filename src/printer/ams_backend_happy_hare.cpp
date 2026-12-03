@@ -3022,6 +3022,17 @@ AmsError AmsBackendHappyHare::apply_user_edit(int slot_index, const SlotInfo& in
         persist_user_record_locked(slot_index, info);
     }
 
+    // From 4.2 the gate map holds the weights, and states them back in whole
+    // grams whether this edit writes them or Happy Hare takes a linked spool's.
+    if (weights) {
+        const auto whole = [](float grams) {
+            return grams >= 0.0F ? std::optional<float>(static_cast<float>(gate_map_grams(grams)))
+                                 : std::nullopt;
+        };
+        restate_pending_as_stored(slot_index, std::nullopt, std::string(),
+                                  whole(info.remaining_weight_g), whole(info.total_weight_g));
+    }
+
     // Set when the material could not be expressed as a G-code parameter. Reported
     // after every other write has gone out, so a name the gate map cannot store costs
     // the user only the material rather than the whole save — but is never silent.
