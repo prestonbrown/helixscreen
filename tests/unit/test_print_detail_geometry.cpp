@@ -37,6 +37,7 @@
 #include "printer_state.h"
 #include "theme_manager.h"
 
+#include <cstdlib>
 #include <memory>
 #include <string>
 #include <vector>
@@ -241,9 +242,16 @@ TEST_CASE_METHOD(LVGLUITestFixture,
             std::vector<Rect> shown;
             for (uint32_t i = 0; i < lv_obj_get_child_count(stats); ++i) {
                 lv_obj_t* const cell = lv_obj_get_child(stats, i);
-                if (!lv_obj_is_hidden(cell)) {
-                    shown.push_back(coords_of(cell));
+                if (lv_obj_is_hidden(cell)) {
+                    continue;
                 }
+                shown.push_back(coords_of(cell));
+                // The icon and its text share one vertical center.
+                const Rect icon = coords_of(lv_obj_get_child(cell, 0));
+                const Rect text = coords_of(lv_obj_get_child(cell, 1));
+                INFO("cell " << i << " icon " << icon.y1 << ".." << icon.y2 << " text " << text.y1
+                             << ".." << text.y2);
+                CHECK(std::abs((icon.y1 + icon.y2) - (text.y1 + text.y2)) <= 2);
             }
             REQUIRE(shown.size() >= 2);
             for (size_t i = 0; i < shown.size(); ++i) {
