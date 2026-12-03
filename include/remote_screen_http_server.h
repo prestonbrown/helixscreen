@@ -65,6 +65,11 @@ enum class SetupRoute {
     UploadSound,      ///< POST setup/api/upload/sound?name=: a theme file, streamed
     DownloadSound,    ///< GET setup/api/sounds/file?name=: a user theme's file
     DeleteSound,      ///< POST setup/api/sounds/delete
+    GetIcons,         ///< GET setup/api/icons: the user's icon folder
+    UploadIcon,       ///< POST setup/api/upload/icon?name=: a PNG, JPG or BMP, streamed
+    DownloadIcon,     ///< GET setup/api/icons/file?name=: an icon's source file
+    DeleteIcon,       ///< POST setup/api/icons/delete
+    RevertIcons,      ///< POST setup/api/icons/revert: undo the last upload or delete
     GetHistory,       ///< GET setup/api/history: calibration results, hardware health
     Count             ///< Not a route: how many there are, for walking them all
 };

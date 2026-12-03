@@ -10,7 +10,8 @@
  * variant or color exactly as a font glyph does, and follows theme changes.
  *
  * Every image-icon font lives for the process: a label may hold one after its icon is
- * unregistered. An unregistered or undecodable icon draws its fallback app icon, at the
+ * unregistered. Only the per-size masks stay in memory; a size not built yet reads the
+ * file again. An unregistered or undecodable icon draws its fallback app icon, at the
  * same size, through the font's fallback chain.
  *
  * @threading Main thread only
@@ -21,6 +22,7 @@
 #include "lvgl/lvgl.h"
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -51,6 +53,19 @@ void unregister_image_icon(const std::string& name);
 
 /// True while @p name is registered and its image draws.
 bool image_icon_available(const std::string& name);
+
+/// Registers an image icon on first use: called with a name nothing has registered, it
+/// registers that name (register_image_icon) and returns true, or returns false when the
+/// name is not one it knows. Main thread.
+using ImageIconResolver = std::function<bool(const std::string& name)>;
+
+/// Installs the resolver image_icon_glyph() and ensure_image_icon() ask for a name not
+/// yet registered. One at a time; an empty function removes it.
+void set_image_icon_resolver(ImageIconResolver resolve);
+
+/// True when @p name draws as an image icon, registering it through the resolver first
+/// when needed.
+bool ensure_image_icon(const std::string& name);
 
 /// What the icon widget draws for an image-icon source at one size.
 struct ImageIconGlyph {

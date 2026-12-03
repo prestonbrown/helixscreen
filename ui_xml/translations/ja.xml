@@ -349,6 +349,7 @@
   <translation tag="Add &apos;{1}&apos; under [{2}] in the printer&apos;s configuration, then restart Klipper." ja="プリンター設定の [{2}] に &apos;{1}&apos; を追加してから、Klipper を再起動してください。"/>
   <translation tag="Add Filament" ja="フィラメントを追加"/>
   <translation tag="Add Hidden Network" ja="非公開ネットワークを追加"/>
+  <translation tag="Add PNG, JPG or BMP files to the icons folder in HelixScreen&apos;s config, or upload them in Web Setup." ja="PNG、JPG、BMP ファイルを HelixScreen の設定フォルダ内の icons フォルダに置くか、Web Setup でアップロードしてください。"/>
   <translation tag="Add Part Fan to MPC" ja="パーツファンをMPCに追加"/>
   <translation tag="Add Printer" ja="プリンターを追加"/>
   <translation tag="Add Tower to Config" ja="タワーを設定に追加"/>
@@ -6233,6 +6234,7 @@
   <translation tag="Your filament system" ja="フィラメントシステム"/>
   <translation tag="Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)." ja="このファイルは外壁を {0:.0f} mm/s で印刷します。このプリンターは前回の垂直アーティファクトチェックで {1:.0f}-{2:.0f} mm/s で最も強く揺れました。これは X または Y に沿った壁に細い縦線を生じさせることがあります。{3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)。"/>
   <translation tag="Your files" ja="あなたのファイル"/>
+  <translation tag="Your icons" ja="あなたのアイコン"/>
   <translation tag="Your print start or end macro also sets LEDs. It and Automatic LED Control may override each other." ja="印刷開始または終了マクロもLEDを設定しています。マクロと自動LED制御が互いに上書きする可能性があります。"/>
   <translation tag="Your printer at a glance" ja="プリンターを一目で確認"/>
   <translation tag="Your printer has an automatic filament changer" ja="プリンターに自動フィラメントチェンジャーが搭載されています"/>

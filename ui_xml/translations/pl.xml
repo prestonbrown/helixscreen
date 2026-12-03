@@ -385,6 +385,7 @@
   <translation tag="Add &apos;{1}&apos; under [{2}] in the printer&apos;s configuration, then restart Klipper." pl="Dodaj „{1}” w sekcji [{2}] konfiguracji drukarki, a potem uruchom ponownie Klippera."/>
   <translation tag="Add Filament" pl="Dodaj filament"/>
   <translation tag="Add Hidden Network" pl="Dodaj ukrytą sieć"/>
+  <translation tag="Add PNG, JPG or BMP files to the icons folder in HelixScreen&apos;s config, or upload them in Web Setup." pl="Dodaj pliki PNG, JPG lub BMP do folderu icons w konfiguracji HelixScreen albo prześlij je w Web Setup."/>
   <translation tag="Add Part Fan to MPC" pl="Dodaj wentylator modelu do MPC"/>
   <translation tag="Add Printer" pl="Dodaj drukarkę"/>
   <translation tag="Add Tower to Config" pl="Dodaj wieżę do konfiguracji"/>
@@ -6299,6 +6300,7 @@
   <translation tag="Your filament system" pl="Twój system filamentu"/>
   <translation tag="Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)." pl="Plik ustawia ściany zewnętrzne na {0:.0f} mm/s. W ostatnim teście pionowych artefaktów ta drukarka drgała najmocniej przy {1:.0f}-{2:.0f} mm/s, co może dawać drobne pionowe linie na ścianach wzdłuż X lub Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)."/>
   <translation tag="Your files" pl="Twoje pliki"/>
+  <translation tag="Your icons" pl="Twoje ikony"/>
   <translation tag="Your print start or end macro also sets LEDs. It and Automatic LED Control may override each other." pl="Makro startu lub końca druku też ustawia LED. Może ono i Automatyczne sterowanie LED wzajemnie się nadpisywać."/>
   <translation tag="Your printer at a glance" pl="Twoja drukarka w skrócie"/>
   <translation tag="Your printer has an automatic filament changer" pl="Twoja drukarka ma automatyczny zmieniacz filamentu"/>

@@ -1,6 +1,6 @@
 # Web Setup: Files Tab
 
-The **Files** tab moves things between your computer and the printer: HelixScreen's log, Lua plugins, sound themes and debug bundles. It also shows the printer's [calibration results and hardware health](history.md).
+The **Files** tab moves things between your computer and the printer: HelixScreen's log, Lua plugins, sound themes, custom icons and debug bundles. It also shows the printer's [calibration results and hardware health](history.md).
 
 ![The Files tab](../../../images/user/web-setup-files.png)
 
@@ -44,6 +44,22 @@ To add your own theme:
 The printer checks that it can play the file before it keeps it. A theme can't take the name of one HelixScreen ships or one already on the printer, so an upload never replaces anything. Choose the new theme under **Settings > Sound** on the printer, or in the **Sound** card on the [Settings tab](settings-tab.md). [Custom Sound Themes](../settings/sound.md#custom-sound-themes) explains the file.
 
 **Download** saves one of your themes to your computer, and **Delete** removes it from the printer. Download it first if you want to keep a copy. The theme the printer plays now can't be deleted: pick another one first.
+
+---
+
+## Custom icons
+
+The **Custom icons** card lists your own icons, each with a preview. An icon a Home tile shows is marked **in use** with the tile's name, and a file the printer can't use is marked **not used** with the reason.
+
+To add an icon:
+
+1. Pick a PNG, JPG or BMP with the file picker: at most 512 KB and 512 x 512 pixels. The **Name** fills in from the file name.
+2. Change the **Name** if you like: 1 to 32 lowercase letters, digits, `-` or `_`.
+3. Press **Upload icon**.
+
+The printer reads the whole picture before it keeps it, and an upload never replaces an icon already on the printer. Then pick it from a tile's **Configure** on the printer, under **Your icons** (see [Your own icons](../home-edit-mode.md#your-own-icons)).
+
+**Download** saves an icon's file to your computer, and **Delete** removes it from the printer. An icon a tile shows can't be deleted: pick another icon for that tile first. **Revert** undoes the last upload or delete made from this page.
 
 ---
 

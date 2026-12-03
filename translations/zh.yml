@@ -381,6 +381,7 @@ translations:
   Add '{1}' under [{2}] in the printer's configuration, then restart Klipper.: 请在打印机配置的 [{2}] 下添加 '{1}'，然后重启 Klipper。
   Add Filament: 添加耗材
   Add Hidden Network: 添加隐藏网络
+  Add PNG, JPG or BMP files to the icons folder in HelixScreen's config, or upload them in Web Setup.: '将 PNG、JPG 或 BMP 文件放入 HelixScreen 配置中的 icons 文件夹，或在 Web Setup 中上传。'
   Add Part Fan to MPC: '将模型风扇添加到 MPC'
   Add Printer: 添加打印机
   Add Tower to Config: "将测试塔添加到配置"
@@ -6458,6 +6459,7 @@ translations:
   ? 'Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters).'
   : '您的文件要求外墙速度为 {0:.0f} mm/s。此打印机在上次垂直纹路检查中于 {1:.0f}-{2:.0f} mm/s 抖动最强，这可能会在沿 X 或 Y 的墙面上印出细小的竖线。{3}（Orca: Outer wall speed; PrusaSlicer: External perimeters）。'
   Your files: '您的文件'
+  Your icons: '您的图标'
   Your print start or end macro also sets LEDs. It and Automatic LED Control may override each other.: '您的打印开始或结束宏也会设置 LED。它与自动 LED 控制可能会互相覆盖。'
   Your printer at a glance: 一览您的打印机
   Your printer has an automatic filament changer: 您的打印机配有自动换色系统

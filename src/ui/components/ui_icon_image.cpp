@@ -29,14 +29,21 @@ struct GlyphFont {
     std::vector<uint8_t> mask; ///< side x side A8; empty while the image is unavailable
 };
 
+// The decoded plane lives only while masks are built: a new size reads the file again.
 struct Entry {
     std::string fallback_text;
+    std::string path;
     bool available = false;
     std::vector<uint8_t> alpha;
     uint32_t w = 0;
     uint32_t h = 0;
     std::vector<std::unique_ptr<GlyphFont>> fonts;
 };
+
+ImageIconResolver& resolver() {
+    static auto* r = new ImageIconResolver();
+    return *r;
+}
 
 // Never destroyed: a label deleted during process teardown may still name a glyph font.
 std::unordered_map<std::string, std::unique_ptr<Entry>>& registry() {
@@ -79,12 +86,28 @@ const GlyphFont* as_glyph(const lv_font_t* font) {
     return static_cast<const GlyphFont*>(font->dsc);
 }
 
+ImageIconStatus decode_alpha(const std::string& path, Entry& e);
+
+void drop_plane(Entry& e) {
+    e.alpha.clear();
+    e.alpha.shrink_to_fit();
+}
+
 void build_mask(GlyphFont& g) {
-    const Entry& e = *g.entry;
-    if (e.available)
-        g.mask = scale_alpha_mask(e.alpha.data(), e.w, e.h, g.side);
-    else
+    Entry& e = *g.entry;
+    if (!e.available) {
         g.mask.clear();
+        return;
+    }
+    const bool loaded = !e.alpha.empty();
+    if (!loaded && decode_alpha(e.path, e) != ImageIconStatus::Ok) {
+        g.mask.clear(); // the file went away: this size draws the fallback
+        drop_plane(e);
+        return;
+    }
+    g.mask = scale_alpha_mask(e.alpha.data(), e.w, e.h, g.side);
+    if (!loaded)
+        drop_plane(e);
 }
 
 GlyphFont& glyph_font(Entry& e, const lv_font_t* base) {
@@ -136,19 +159,22 @@ ImageIconStatus decode_alpha(const std::string& path, Entry& e) {
     if (lv_image_decoder_open(&dsc, src.c_str(), nullptr) != LV_RESULT_OK)
         return ImageIconStatus::Invalid;
     const lv_draw_buf_t* buf = dsc.decoded;
-    const bool argb = buf && buf->header.cf == LV_COLOR_FORMAT_ARGB8888;
-    if (argb) {
+    // An ARGB8888 picture (a PNG) gives its alpha; an A8 one (a user icon's cache) is
+    // the mask itself.
+    const uint32_t cf = buf ? static_cast<uint32_t>(buf->header.cf) : 0u;
+    const uint32_t px = cf == LV_COLOR_FORMAT_ARGB8888 ? 4 : cf == LV_COLOR_FORMAT_A8 ? 1 : 0;
+    if (px) {
         e.w = buf->header.w;
         e.h = buf->header.h;
         e.alpha.resize(static_cast<size_t>(e.w) * e.h);
         for (uint32_t y = 0; y < e.h; ++y) {
             const uint8_t* row = buf->data + static_cast<size_t>(y) * buf->header.stride;
             for (uint32_t x = 0; x < e.w; ++x)
-                e.alpha[static_cast<size_t>(y) * e.w + x] = row[x * 4 + 3];
+                e.alpha[static_cast<size_t>(y) * e.w + x] = row[x * px + px - 1];
         }
     }
     lv_image_decoder_close(&dsc);
-    return argb ? ImageIconStatus::Ok : ImageIconStatus::Invalid;
+    return px ? ImageIconStatus::Ok : ImageIconStatus::Invalid;
 }
 
 } // namespace
@@ -189,13 +215,13 @@ ImageIconStatus register_image_icon(const std::string& name, const std::string& 
     Entry& e = *slot;
     const char* cp = lookup_codepoint(fallback.c_str());
     e.fallback_text = cp ? cp : lookup_codepoint("image_broken_variant");
-    e.alpha.clear();
+    e.path = path;
+    drop_plane(e);
     const ImageIconStatus status = decode_alpha(path, e);
     e.available = status == ImageIconStatus::Ok;
-    if (!e.available)
-        e.alpha.clear();
     for (auto& g : e.fonts)
         build_mask(*g);
+    drop_plane(e);
     redraw_all();
     return status;
 }
@@ -206,8 +232,7 @@ void unregister_image_icon(const std::string& name) {
         return;
     Entry& e = *it->second;
     e.available = false;
-    e.alpha.clear();
-    e.alpha.shrink_to_fit();
+    drop_plane(e);
     for (auto& g : e.fonts) {
         g->mask.clear();
         g->mask.shrink_to_fit();
@@ -220,10 +245,25 @@ bool image_icon_available(const std::string& name) {
     return it != registry().end() && it->second->available;
 }
 
+void set_image_icon_resolver(ImageIconResolver resolve) {
+    resolver() = std::move(resolve);
+}
+
+bool ensure_image_icon(const std::string& name) {
+    if (image_icon_available(name))
+        return true;
+    return resolver() && resolver()(name) && image_icon_available(name);
+}
+
 ImageIconGlyph image_icon_glyph(const char* name, const lv_font_t* base) {
     if (!name || !base)
         return {};
     auto it = registry().find(name);
+    // A name never registered, or withdrawn since, may be one the resolver can bring in.
+    if ((it == registry().end() || !it->second->available) && resolver()) {
+        resolver()(name);
+        it = registry().find(name);
+    }
     if (it == registry().end())
         return {};
     if (const GlyphFont* g = as_glyph(base))

@@ -15,12 +15,16 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <cerrno>
 #include <chrono>
 #include <cstdio>
 #include <ctime>
+#include <fcntl.h>
 #include <filesystem>
+#include <sys/stat.h>
 #include <sys/statvfs.h>
 #include <system_error>
+#include <unistd.h>
 
 #include "hv/json.hpp"
 
@@ -141,17 +145,44 @@ SetupDownload::Piece RedactedFileDownload::next(std::string& out) {
 
 std::shared_ptr<FileDownload> FileDownload::open(const std::string& path) {
     std::shared_ptr<FileDownload> d(new FileDownload());
-    if (!open_sized(path, d->in_, d->remaining_)) {
-        return nullptr;
+    // O_NONBLOCK keeps a FIFO from blocking the open; the fstat then refuses it.
+    d->fd_ = ::open(path.c_str(), O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+    struct stat st {};
+    if (d->fd_ < 0 || ::fstat(d->fd_, &st) != 0 || !S_ISREG(st.st_mode)) {
+        return nullptr; // the destructor closes the descriptor
     }
+    d->remaining_ = static_cast<uint64_t>(st.st_size);
     return d;
+}
+
+FileDownload::~FileDownload() {
+    if (fd_ >= 0) {
+        ::close(fd_);
+    }
 }
 
 SetupDownload::Piece FileDownload::next(std::string& out) {
     out.clear();
-    if (remaining_ > 0 && !read_piece(in_, remaining_, out)) {
+    if (remaining_ == 0) {
+        return Piece::Done;
+    }
+    const size_t want = static_cast<size_t>(std::min<uint64_t>(remaining_, kDownloadPieceBytes));
+    out.resize(want);
+    ssize_t n = 0;
+    do {
+        n = ::read(fd_, out.data(), want);
+    } while (n < 0 && errno == EINTR);
+    if (n <= 0) {
+        out.clear();
         return Piece::Failed;
     }
+    // A file that shrank under the read fails the transfer: a short download must never
+    // look whole.
+    if (static_cast<size_t>(n) < want) {
+        out.clear();
+        return Piece::Failed;
+    }
+    remaining_ -= static_cast<uint64_t>(n);
     return remaining_ == 0 ? Piece::Done : Piece::More;
 }
 

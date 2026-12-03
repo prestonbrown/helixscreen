@@ -218,6 +218,8 @@ class FanStackWidget : public PanelWidget {
     void show_fan_picker();
     void select_fan(const std::string& object_name);
     void select_icon(const std::string& name);
+    /// Draws the chosen icon (or the fan glyph) on every fan this tile shows.
+    void apply_icon();
     void save_fan_config();
     static void update_speed(RowText& row, int speed_pct);
     void update_fan_animation(lv_obj_t* icon, int speed_pct);

@@ -39,12 +39,18 @@ constexpr size_t kMaxUploadBytes = 1024 * 1024;
 
 /// The Web Setup upload routes, each a POST whose body streams to a file.
 constexpr const char* kSoundUploadPath = "/setup/api/upload/sound";
+constexpr const char* kIconUploadPath = "/setup/api/upload/icon";
 
 /// Whether a request is one of the upload routes: a POST to exactly one of their
 /// paths. Only these may carry a body over kMaxRequestBodyBytes; any other method or
 /// path, under /setup/api/upload/ or not, keeps the small cap, since libhv buffers a
 /// body that no state handler takes.
 bool is_setup_upload_route(bool is_post, const std::string& path);
+
+/// Whether @p name may go into a Content-Disposition header as a quoted filename: 1 to 255
+/// printable ASCII characters with no '"' or '\\', so it can neither end the quoted
+/// string nor start another header line.
+bool is_safe_attachment_name(const std::string& name);
 
 /// Whether a request's body may be read, judged from its headers alone, whatever
 /// the method or route: a chunked body, or a stated Content-Length over

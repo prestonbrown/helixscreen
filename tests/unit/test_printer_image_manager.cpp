@@ -10,6 +10,7 @@
 #include "../../include/printer_image_manager.h"
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/config_dir_guard.h"
+#include "../test_helpers/icon_test_images.h"
 #include "../test_helpers/printer_image_regions_test_access.h"
 #include "../test_helpers/typed_mock_backend.h"
 #include "ams_state.h"
@@ -19,6 +20,7 @@
 #include "printer_detector.h"
 #include "printer_image_regions.h"
 #include "printer_state.h"
+#include "stb_alloc_budget.h"
 #include "wizard_config_paths.h"
 
 #include <cstdint>
@@ -805,4 +807,19 @@ TEST_CASE_METHOD(DetectedK2Fixture,
     CHECK(pim.get_detected_image_path(800).find("snapmaker-u1-tophat") != std::string::npos);
     caps.set_has_chamber_heater(false);
     CHECK(pim.get_detected_image_path(800) == plain);
+}
+
+TEST_CASE("PrinterImageManager import of a PNG that inflates without end fails within a budget",
+          "[printer_image_manager][stb_budget]") {
+    TempDir tmp;
+    auto& pim = helix::PrinterImageManager::instance();
+    pim.init(tmp.str());
+    const std::string bomb_path = tmp.str() + "/bomb.png";
+    const std::string bomb = helix::test::png_bomb(256, 256, 64u * 1024 * 1024);
+    helix::test::write_bytes(bomb_path, bomb.data(), bomb.size());
+
+    helix::StbAllocBudget outer(SIZE_MAX / 2); // sees every stb allocation the import makes
+    const auto result = pim.import_image(bomb_path);
+    CHECK_FALSE(result.success);
+    CHECK(outer.peak() < 8u * 1024 * 1024);
 }

@@ -429,6 +429,7 @@ translations:
   Add '{1}' under [{2}] in the printer's configuration, then restart Klipper.: Добавьте '{1}' в секцию [{2}] конфигурации принтера, затем перезапустите Klipper.
   Add Filament: Добавить филамент
   Add Hidden Network: Добавить скрытую сеть
+  Add PNG, JPG or BMP files to the icons folder in HelixScreen's config, or upload them in Web Setup.: 'Добавьте файлы PNG, JPG или BMP в папку icons в конфигурации HelixScreen или отправьте их через Web Setup.'
   Add Part Fan to MPC: 'Добавить вентилятор детали в MPC'
   Add Printer: Добавить принтер
   Add Tower to Config: "Добавить башню в конфигурацию"
@@ -6546,6 +6547,7 @@ translations:
   ? 'Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters).'
   : 'В файле внешние стенки печатаются на {0:.0f} mm/s. При последней проверке вертикальных артефактов этот принтер сильнее всего трясло на {1:.0f}-{2:.0f} mm/s, что может оставлять тонкие вертикальные линии на стенках вдоль X или Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters).'
   Your files: 'Ваши файлы'
+  Your icons: 'Ваши иконки'
   Your print start or end macro also sets LEDs. It and Automatic LED Control may override each other.: 'Ваш макрос начала или окончания печати тоже управляет светодиодами. Он и автоматическое управление светодиодами могут перезаписывать друг друга.'
   Your printer at a glance: Ваш принтер одним взглядом
   Your printer has an automatic filament changer: Ваш принтер оснащён автоматическим сменщиком филамента

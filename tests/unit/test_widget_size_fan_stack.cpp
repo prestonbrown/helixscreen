@@ -53,6 +53,7 @@
  */
 
 #include "ui_fonts.h"
+#include "ui_icon_codepoints.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/panel_widget_size_harness.h"
@@ -983,4 +984,29 @@ TEST_CASE_METHOD(LVGLUITestFixture, "fan_stack lays a resize out for the new box
 
     const std::string fresh_wide = names_after({two_by_one});
     CHECK(names_after({one_by_two, two_by_one}) == fresh_wide);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture, "fan_stack draws the icon its configure card picked",
+                 "[fan_stack][icons]") {
+    const std::string flash = helix::ui::icon::lookup_codepoint("flash");
+    const std::string fan = helix::ui::icon::lookup_codepoint("fan");
+    PanelWidgetHarness<FanStackWidget> stack(test_screen(), HarnessConfig{{{"icon", "flash"}}},
+                                             "fan_stack", state());
+    for (const char* name :
+         {"fan_stack_part_icon", "fan_stack_hotend_icon", "fan_stack_aux_icon"}) {
+        CAPTURE(name);
+        REQUIRE(stack.child(name));
+        CHECK(std::string(lv_label_get_text(stack.child(name))) == flash);
+    }
+
+    PanelWidgetHarness<FanStackWidget> carousel(
+        test_screen(), HarnessConfig{{{"display_mode", "carousel"}, {"icon", "flash"}}},
+        "fan_stack", state());
+    REQUIRE(carousel.child("fan_icon"));
+    CHECK(std::string(lv_label_get_text(carousel.child("fan_icon"))) == flash);
+
+    // An icon that cannot draw leaves the fan glyph.
+    PanelWidgetHarness<FanStackWidget> gone(
+        test_screen(), HarnessConfig{{{"icon", "custom:not_there"}}}, "fan_stack", state());
+    CHECK(std::string(lv_label_get_text(gone.child("fan_stack_part_icon"))) == fan);
 }

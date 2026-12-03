@@ -98,8 +98,15 @@ std::string trusted_forwarded_host(bool behind_nginx, const std::string& x_forwa
     return {};
 }
 
+bool is_safe_attachment_name(const std::string& name) {
+    return !name.empty() && name.size() <= 255 &&
+           std::all_of(name.begin(), name.end(), [](unsigned char c) {
+               return c >= 0x20 && c < 0x7F && c != '"' && c != '\\';
+           });
+}
+
 bool is_setup_upload_route(bool is_post, const std::string& path) {
-    return is_post && path == kSoundUploadPath;
+    return is_post && (path == kSoundUploadPath || path == kIconUploadPath);
 }
 
 bool request_body_allowed(bool is_post, const std::string& content_length,
