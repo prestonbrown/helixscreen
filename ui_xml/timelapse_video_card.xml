@@ -17,7 +17,6 @@
     <px name="card_height" value="220"/>
     <int name="metadata_overlay_opacity" value="160"/>
     <px name="thumbnail_height" value="150"/>
-    <px name="metadata_overlay_min_height" value="55"/>
     <px name="play_icon_size" value="40"/>
   </consts>
   <view name="card_root"
@@ -36,22 +35,18 @@
             clickable="false" event_bubble="true">
       <icon src="$badge_icon" size="sm" variant="text" align="center" clickable="false" event_bubble="true"/>
     </lv_obj>
-    <!-- Metadata clip container -->
-    <lv_obj name="metadata_clip"
-            width="100%" height="#metadata_overlay_min_height" style_radius="0" style_pad_all="0" align="bottom_mid"
-            scrollable="false" clickable="false" event_bubble="true">
-      <lv_obj name="metadata_overlay"
-              width="100%" height="62" style_bg_opa="#metadata_overlay_opacity" style_radius="#border_radius"
-              style_pad_left="#space_xs" style_pad_right="#space_xs" style_pad_top="#space_md"
-              style_pad_bottom="#space_xs" align="bottom_mid" flex_flow="column" scrollable="false" clickable="false"
-              event_bubble="true">
-        <!-- Filename label -->
-        <text_xs name="filename_label"
-                 width="100%" height="18" text="$filename" long_mode="dots" style_text_color="#text"/>
-        <!-- File info (size + date) -->
-        <text_xs name="file_info_label"
-                 width="100%" text="$file_info" style_text_color="#text_muted" style_pad_top="#metadata_top_pad"/>
-      </lv_obj>
+    <!-- Metadata overlay: as tall as its two lines, like print_file_card's -->
+    <lv_obj name="metadata_overlay"
+            width="100%" height="content" align="bottom_mid" style_bg_color="#card_bg"
+            style_bg_opa="#metadata_overlay_opacity" style_radius="0" style_pad_all="#space_xs" style_border_width="0"
+            flex_flow="column" scrollable="false" clickable="false" event_bubble="true">
+      <!-- Filename label -->
+      <text_xs name="filename_label"
+               width="100%" height="content" text="$filename" long_mode="dots" style_text_color="#text"/>
+      <!-- File info (size + date) -->
+      <text_xs name="file_info_label"
+               width="100%" text="$file_info" long_mode="dots" style_text_color="#text_muted"
+               style_pad_top="#metadata_top_pad"/>
     </lv_obj>
   </view>
 </component>

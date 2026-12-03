@@ -1415,7 +1415,6 @@ const TokenEntry k_token_table[] = {
     {"px", "theme_roles_w_small", "180"},
     {"px", "theme_roles_w_medium", "190"},
     {"px", "theme_roles_w_large", "230"},
-    {"px", "metadata_overlay_min_height", "55"},
     {"px", "play_icon_size", "40"},
     {"px", "timelapse_card_min_w", "140"},
     {"px", "timelapse_card_max_w", "230"},
