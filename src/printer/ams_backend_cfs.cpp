@@ -1387,20 +1387,11 @@ void AmsBackendCfs::file_box_readings(const AmsSystemInfo& new_info,
                 // loaded. `name` says which PRODUCT the bay holds, a
                 // different question from what a spool is called.
                 helix::ams::Observation cache(helix::ams::ObservationSource::Firmware);
-                // A code the box carries for a label the record has replaced
-                // describes nothing, brand included.
-                const bool record_stands = record_material_stands_locked(lane);
-                if (!slot.material.empty() && !record_stands)
+                const FirmwareYield yield = firmware_yields_to_record_locked(
+                    !slot.material.empty(), slot.brand, helix::ams::lane_sources(lane).record);
+                if (yield.keep_material)
                     cache.material = slot.material;
-                // A generic code names no brand: it is what an edit writes
-                // for a brand the box has no code of, which the record holds.
-                // With no code at all the brand is the parse's guess from the
-                // bay's vender entry ("unknown", a raw tag id), which reads
-                // nothing off the spool and gives way to a brand the user set.
-                const bool brand_is_vender_guess =
-                    slot.material.empty() && record_states_brand_locked(lane);
-                if (!slot.brand.empty() && slot.brand != "Generic" && !record_stands &&
-                    !brand_is_vender_guess)
+                if (yield.keep_brand)
                     cache.brand = slot.brand;
                 if (!slot.spool_name.empty())
                     cache.product_name = slot.spool_name;
@@ -1434,9 +1425,25 @@ void AmsBackendCfs::file_box_readings(const AmsSystemInfo& new_info,
     }
 }
 
-bool AmsBackendCfs::record_states_brand_locked(helix::ams::LaneId lane) {
-    const auto record = helix::ams::lane_sources(lane).record;
-    return record && record->brand && !record->brand->empty();
+AmsBackendCfs::FirmwareYield AmsBackendCfs::firmware_yields_to_record_locked(
+    bool box_has_material_code, std::string_view box_brand,
+    const std::optional<helix::ams::Observation>& record) const {
+    // A code the box carries for a label the record has replaced describes
+    // nothing, brand included.
+    const bool record_stands = record_material_stands_locked(record);
+    const bool record_has_brand =
+        record.has_value() && record->brand.has_value() && !record->brand->empty();
+    // A generic code names no brand: it is what an edit writes for a brand the
+    // box has no code of, which the record holds. With no code at all the brand
+    // is the parse's guess from the bay's vender entry ("unknown", a raw tag
+    // id), which reads nothing off the spool and gives way to a brand the user
+    // set.
+    const bool brand_is_vender_guess = !box_has_material_code && record_has_brand;
+    FirmwareYield out;
+    out.keep_material = box_has_material_code && !record_stands;
+    out.keep_brand =
+        !box_brand.empty() && box_brand != "Generic" && !record_stands && !brand_is_vender_guess;
+    return out;
 }
 
 bool AmsBackendCfs::record_material_stands_locked(
@@ -1453,10 +1460,6 @@ bool AmsBackendCfs::record_material_stands_locked(
         .empty();
 }
 
-bool AmsBackendCfs::record_material_stands_locked(helix::ams::LaneId lane) const {
-    return record_material_stands_locked(helix::ams::lane_sources(lane).record);
-}
-
 void AmsBackendCfs::reconcile_firmware_for_record(int slot_index,
                                                   const helix::ams::Observation& record) {
     const helix::ams::LaneId lane = lane_id(slot_index);
@@ -1465,6 +1468,8 @@ void AmsBackendCfs::reconcile_firmware_for_record(int slot_index,
         (!existing->brand.has_value() && !existing->material.has_value())) {
         return;
     }
+    const std::optional<std::string> seen_material = existing->material;
+    const std::optional<std::string> seen_brand = existing->brand;
 
     bool drop_material = false;
     bool drop_brand = false;
@@ -1473,48 +1478,46 @@ void AmsBackendCfs::reconcile_firmware_for_record(int slot_index,
         if (schema_ == CfsSchema::Flat) {
             return;
         }
-        const bool record_has_brand = record.brand.has_value() && !record.brand->empty();
-        const bool record_stands = record_material_stands_locked(record);
-        if (record_stands) {
-            drop_material = true;
-            drop_brand = true;
-        } else if (record_has_brand) {
-            // Mirror the two brand-yield rules in file_box_readings:
-            // 1. A bay with no material code only carries a vender fallback
-            //    guess ("Creality" from "unknown"), which yields to any user
-            //    brand (e.g. Clear Lane followed by a Spoolman link).
-            // 2. A material that maps to a Generic box code replaces any prior
-            //    branded code with a Generic code whose echo leaves
-            //    firmware.brand unset.
-            if (bays_without_material_.count(slot_index) != 0) {
-                drop_brand = true;
-            } else if (record.material && !record.material->empty()) {
-                const std::string code = material_code_locked(
-                    *record.material, *record.brand, record.catalog_id.value_or(std::string{}),
-                    MaterialCodeReach::ExactOnly);
-                if (!code.empty()) {
-                    const auto catalog = FilamentCatalog::load_codes_cached("cfs");
-                    const auto* f = catalog->resolve_code("cfs", CfsMaterialDb::strip_code(code));
-                    if (f != nullptr && f->brand == "Generic") {
-                        drop_brand = true;
-                    }
+        const bool box_has_material = bays_without_material_.count(slot_index) == 0;
+        std::string_view effective_brand =
+            seen_brand.has_value() ? std::string_view(*seen_brand) : std::string_view{};
+        // When the record's edit writes a Generic box code, the box's upcoming
+        // echo carries "Generic" (no brand); feed that into the shared rule so
+        // the Generic-code clause lives in one place.
+        if (record.brand && !record.brand->empty() && record.material &&
+            !record.material->empty()) {
+            const std::string code = material_code_locked(*record.material, *record.brand,
+                                                          record.catalog_id.value_or(std::string{}),
+                                                          MaterialCodeReach::ExactOnly);
+            if (!code.empty()) {
+                const auto catalog = FilamentCatalog::load_codes_cached("cfs");
+                const auto* f = catalog->resolve_code("cfs", CfsMaterialDb::strip_code(code));
+                if (f != nullptr && f->brand == "Generic") {
+                    effective_brand = "Generic";
                 }
             }
         }
+        const FirmwareYield yield =
+            firmware_yields_to_record_locked(box_has_material, effective_brand, record);
+        drop_material = !yield.keep_material;
+        drop_brand = !yield.keep_brand;
     }
 
     if (!drop_material && !drop_brand) {
         return;
     }
-    helix::ams::retract_firmware_fields(lane,
-                                        [drop_material, drop_brand](helix::ams::Observation& fw) {
-                                            if (drop_material) {
-                                                fw.material.reset();
-                                            }
-                                            if (drop_brand) {
-                                                fw.brand.reset();
-                                            }
-                                        });
+    // Conditional on the field still holding the value we decided on: a fresh
+    // box frame filed between reading lane_sources() and acquiring the store's
+    // lock (e.g. a newly read RFID tag) is left standing.
+    helix::ams::retract_firmware_fields(
+        lane, [drop_material, drop_brand, seen_material, seen_brand](helix::ams::Observation& fw) {
+            if (drop_material && fw.material == seen_material) {
+                fw.material.reset();
+            }
+            if (drop_brand && fw.brand == seen_brand) {
+                fw.brand.reset();
+            }
+        });
 }
 
 std::optional<helix::ams::TagReading> AmsBackendCfs::tag_reading(int slot_index) const {

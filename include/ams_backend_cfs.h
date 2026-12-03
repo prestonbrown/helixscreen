@@ -863,15 +863,23 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
                          const std::string& catalog_id,
                          MaterialCodeReach reach = MaterialCodeReach::OrRecycledBase) const;
 
+    /// Which fields of a bay's Firmware observation stand beside @p record.
+    /// Shared by file_box_readings() (Firmware arriving after Record) and
+    /// reconcile_firmware_for_record() (Record arriving after Firmware) so both
+    /// apply the exact same record-stands, vender-guess and Generic-code rules.
+    struct FirmwareYield {
+        bool keep_material = false;
+        bool keep_brand = false;
+    };
+    [[nodiscard]] FirmwareYield
+    firmware_yields_to_record_locked(bool box_has_material_code, std::string_view box_brand,
+                                     const std::optional<helix::ams::Observation>& record) const;
+
     /// Whether @p record names a material this stock box has no code of its own
     /// for. The box then carries the previous label's code or its polymer's,
     /// and the record's material is what the lane shows. Caller holds mutex_.
     [[nodiscard]] bool
     record_material_stands_locked(const std::optional<helix::ams::Observation>& record) const;
-    [[nodiscard]] bool record_material_stands_locked(helix::ams::LaneId lane) const;
-
-    /// Whether @p lane's record names a brand. Caller holds mutex_.
-    [[nodiscard]] static bool record_states_brand_locked(helix::ams::LaneId lane);
 
     /// Tell Creality's local daemon (cfs_daemon_sync.h) that a bay changed, so
     /// Creality Print and the Creality Cloud app show the edit. Called on the

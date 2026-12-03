@@ -1376,6 +1376,13 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(settled1.brand == "Polymaker");
     CHECK(settled1.material == "PLA");
     CHECK(settled1.spool_name == "Jet Black");
+
+    // A subsequent box poll (file_box_readings) agrees with reconcile_firmware_for_record.
+    rig.poll(cleared_box);
+    CHECK(rig.backend->get_slot_info(0).brand == "Filament PM");
+    CHECK(rig.backend->get_slot_info(0).material == "RePETG");
+    CHECK(rig.backend->get_slot_info(1).brand == "Polymaker");
+    CHECK(rig.backend->get_slot_info(1).material == "PLA");
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
@@ -1417,6 +1424,17 @@ TEST_CASE_METHOD(LVGLTestFixture,
     rig.backend->refresh_lane_records();
     helix::ui::UpdateQueue::instance().drain();
 
+    CHECK(rig.backend->get_slot_info(0).brand == "Filament PM");
+    CHECK(rig.backend->get_slot_info(0).material == "RePETG");
+    CHECK(rig.backend->get_slot_info(1).brand == "Polymaker");
+    CHECK(rig.backend->get_slot_info(1).material == "PLA");
+
+    // Feeding the follow-up box frame (file_box_readings path) must agree with
+    // the reconcile verdict above: both callers share one yield decision.
+    const json echoed_box =
+        make_unit_box_explicit({"000003", "000001", "-1", "-1"}, {"0333536", "01A1A2E", "-1", "-1"},
+                               {"unknown", "unknown", "none", "none"}, {"100", "100", "-1", "-1"});
+    rig.poll(echoed_box);
     CHECK(rig.backend->get_slot_info(0).brand == "Filament PM");
     CHECK(rig.backend->get_slot_info(0).material == "RePETG");
     CHECK(rig.backend->get_slot_info(1).brand == "Polymaker");
