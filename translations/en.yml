@@ -382,6 +382,7 @@ translations:
   Add '{1}' under [{2}] in the printer's configuration, then restart Klipper.: Add '{1}' under [{2}] in the printer's configuration, then restart Klipper.
   Add Filament: Add Filament
   Add Hidden Network: Add Hidden Network
+  Add PNG, JPG or BMP files to the icons folder in HelixScreen's config, or upload them in Web Setup.: Add PNG, JPG or BMP files to the icons folder in HelixScreen's config, or upload them in Web Setup.
   Add Part Fan to MPC: Add Part Fan to MPC
   Add Printer: Add Printer
   Add Tower to Config: Add Tower to Config
@@ -6425,6 +6426,7 @@ translations:
   ? 'Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters).'
   : 'Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters).'
   Your files: Your files
+  Your icons: Your icons
   Your print start or end macro also sets LEDs. It and Automatic LED Control may override each other.: Your print start or end macro also sets LEDs. It and Automatic LED Control may override each other.
   Your printer at a glance: Your printer at a glance
   Your printer has an automatic filament changer: Your printer has an automatic filament changer

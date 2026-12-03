@@ -145,6 +145,21 @@
       </div>
     </section>
     <section class="card">
+      <h3>Custom icons</h3>
+      <div class="body">
+        <div id="iconList"></div>
+        <div class="row">
+          <input id="iconFile" type="file" accept=".png,.jpg,.jpeg,.bmp,image/png,image/jpeg,image/bmp">
+          <label for="iconName">Name</label>
+          <input id="iconName" type="text" maxlength="32" pattern="[a-z0-9_-]{1,32}" placeholder="my-icon">
+          <button id="btnIconUpload" class="primary">Upload icon</button>
+          <span class="spacer"></span>
+          <button id="btnIconRevert" title="Undo the last upload or delete">Revert</button>
+        </div>
+        <div class="dim">A PNG, JPG or BMP of at most 512 KB and 512 x 512 pixels. Transparent pixels, or light ones in a picture with none, become the background; the rest takes the tile's color. Pick an icon from a tile's Configure on the printer. Files you put in the icons folder of HelixScreen's config folder show here too.</div>
+      </div>
+    </section>
+    <section class="card">
       <h3>Calibration results</h3>
       <div class="body"><div id="calibrationList" class="dim">Loading...</div></div>
     </section>

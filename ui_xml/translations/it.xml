@@ -349,6 +349,7 @@
   <translation tag="Add &apos;{1}&apos; under [{2}] in the printer&apos;s configuration, then restart Klipper." it="Aggiungi &apos;{1}&apos; sotto [{2}] nella configurazione della stampante, poi riavvia Klipper."/>
   <translation tag="Add Filament" it="Aggiungi filamento"/>
   <translation tag="Add Hidden Network" it="Aggiungi rete nascosta"/>
+  <translation tag="Add PNG, JPG or BMP files to the icons folder in HelixScreen&apos;s config, or upload them in Web Setup." it="Aggiungi file PNG, JPG o BMP alla cartella icons nella configurazione di HelixScreen, oppure caricali in Web Setup."/>
   <translation tag="Add Part Fan to MPC" it="Aggiungi ventola pezzo a MPC"/>
   <translation tag="Add Printer" it="Aggiungi stampante"/>
   <translation tag="Add Tower to Config" it="Aggiungi torre alla configurazione"/>
@@ -6233,6 +6234,7 @@
   <translation tag="Your filament system" it="Il tuo sistema filamento"/>
   <translation tag="Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)." it="Il file richiede pareti esterne a {0:.0f} mm/s. Nell&apos;ultima Verifica artefatti verticali questa stampante ha vibrato di più a {1:.0f}-{2:.0f} mm/s, il che può lasciare sottili linee verticali sulle pareti lungo X o Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)."/>
   <translation tag="Your files" it="I tuoi file"/>
+  <translation tag="Your icons" it="Le tue icone"/>
   <translation tag="Your print start or end macro also sets LEDs. It and Automatic LED Control may override each other." it="La macro di inizio o fine stampa imposta anche i LED. Essa e il controllo automatico dei LED potrebbero sovrascriversi a vicenda."/>
   <translation tag="Your printer at a glance" it="La tua stampante a colpo d&apos;occhio"/>
   <translation tag="Your printer has an automatic filament changer" it="La stampante ha un cambio filamento automatico"/>

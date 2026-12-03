@@ -99,7 +99,7 @@ std::string trusted_forwarded_host(bool behind_nginx, const std::string& x_forwa
 }
 
 bool is_setup_upload_route(bool is_post, const std::string& path) {
-    return is_post && path == kSoundUploadPath;
+    return is_post && (path == kSoundUploadPath || path == kIconUploadPath);
 }
 
 bool request_body_allowed(bool is_post, const std::string& content_length,

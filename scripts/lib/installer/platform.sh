@@ -1446,7 +1446,8 @@ HELIX_USER_CONFIG_FILES="settings.json helixscreen.env .disabled_services tool_s
 #   printer_database.d  writable_path("printer_database.d")  (user DB extensions)
 #   sounds            writable_path("sounds")      (user sound themes; shipped ones
 #                                                   live in assets/config/sounds)
-HELIX_USER_CONFIG_DIRS="custom_images themes printer_database.d sounds"
+#   icons             writable_path("icons")       (user icons: PNG, JPG, BMP)
+HELIX_USER_CONFIG_DIRS="custom_images themes printer_database.d sounds icons"
 
 # Whether a name under config/ is the user's (HELIX_USER_CONFIG_FILES or
 # HELIX_USER_CONFIG_DIRS) rather than a file the release ships and owns.

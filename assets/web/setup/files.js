@@ -383,6 +383,144 @@
   };
   $("btnSoundUpload").onclick = uploadSound;
 
+  // --- custom icons --------------------------------------------------------------------
+  var iconMax = 512 * 1024;
+  var iconUrls = [];
+
+  function iconReason(reason) {
+    return {
+      bad_name: "Use 1 to 32 lowercase letters, digits, - or _ for the name.",
+      exists: "An icon with that name is already on the printer.",
+      limit: "The printer already has as many icons as it offers. Delete one first.",
+      too_large: "The file is too large for an icon (at most 512 KB).",
+      too_many_pixels: "The picture is too big for an icon (at most 512 x 512 pixels).",
+      not_image: "The file is not a PNG, JPG or BMP picture.",
+      undecodable: "The printer could not read this picture.",
+      blank: "The picture has nothing to draw: it is all transparent or all white.",
+      no_space: "The printer is out of storage space.",
+      in_use: "A tile on the printer shows this icon. Pick another icon for it first.",
+      nothing_to_revert: "There is nothing to revert.",
+      changed_on_device: "The icon changed on the printer since then, so there is nothing to revert.",
+      duplicate: "Another file in the icons folder has the same name.",
+      write_failed: "The printer could not save the icon.",
+      missing: "The file is gone from the printer.",
+      empty: "The file is empty."
+    }[reason] || "";
+  }
+
+  function iconFailed(r) {
+    return r.json().catch(function () { return {}; }).then(function (j) {
+      var text = iconReason(j.reason) || ("The printer answered " + r.status + ".");
+      if (j.used_by && j.used_by.length) text += " Shown on: " + j.used_by.join(", ") + ".";
+      msg(text, "err");
+    });
+  }
+
+  function iconPreview(name, img) {
+    request("api/icons/file?name=" + encodeURIComponent(name)).then(function (r) {
+      if (!r.ok) return;
+      return r.blob().then(function (b) {
+        var url = URL.createObjectURL(b);
+        iconUrls.push(url);
+        img.src = url;
+      });
+    }).catch(function () {});
+  }
+
+  function renderIcons(j) {
+    iconMax = j.max_bytes || iconMax;
+    iconUrls.forEach(function (u) { URL.revokeObjectURL(u); });
+    iconUrls = [];
+    var list = $("iconList");
+    list.textContent = "";
+    if (!(j.icons || []).length) list.appendChild(el("div", "dim", "No custom icons yet."));
+    (j.icons || []).forEach(function (t) {
+      var row = el("div", "row sound");
+      var img = el("img", "iconthumb");
+      img.alt = "";
+      row.appendChild(img);
+      row.appendChild(el("span", "sname", t.name));
+      if (t.status !== "ok") {
+        row.appendChild(el("span", "pstatus st-invalid", "not used"));
+        row.appendChild(el("span", "dim", iconReason(t.status) || t.status));
+      } else if (t.used_by && t.used_by.length) {
+        row.appendChild(el("span", "pstatus st-loaded", "in use"));
+        row.appendChild(el("span", "dim", t.used_by.join(", ")));
+      }
+      row.appendChild(el("span", "spacer"));
+      var dl = el("button", "", "Download");
+      dl.onclick = function () { download("api/icons/file?name=" + encodeURIComponent(t.name), t.file, dl); };
+      row.appendChild(dl);
+      var del = el("button", "", "Delete");
+      del.disabled = !!(t.used_by && t.used_by.length);
+      del.onclick = function () {
+        if (!window.confirm("Delete the icon \"" + t.name + "\" from the printer?")) return;
+        clearMsgs();
+        request("api/icons/delete", { name: t.name }).then(function (r) {
+          if (commonStatus(r)) return;
+          if (r.ok) { msg("Deleted " + t.name + ". Revert puts it back.", "ok"); return; }
+          return iconFailed(r);
+        }).catch(function () { msg("Could not reach the printer.", "err"); }).then(loadIcons);
+      };
+      row.appendChild(del);
+      list.appendChild(row);
+      if (t.status === "ok") iconPreview(t.name, img);
+    });
+  }
+
+  function loadIcons() {
+    return request("api/icons").then(function (r) {
+      if (commonStatus(r)) return;
+      if (!r.ok) return;
+      return r.json().then(renderIcons);
+    }).catch(function () {});
+  }
+
+  function uploadIcon() {
+    var file = $("iconFile").files[0];
+    var name = $("iconName").value.trim();
+    clearMsgs();
+    if (!file) { msg("Choose a picture first.", "warn"); return; }
+    if (file.size > iconMax) { msg(iconReason("too_large"), "err"); return; }
+    var btn = $("btnIconUpload");
+    btn.disabled = true;
+    fetch("api/upload/icon?name=" + encodeURIComponent(name), {
+      method: "POST",
+      cache: "no-store",
+      headers: authHeaders({ "Content-Type": "application/json", "X-Helix-Touch": "1" }),
+      body: file
+    }).then(function (r) {
+      if (commonStatus(r)) return;
+      if (r.status === 201) {
+        msg("Uploaded " + name + ". Pick it from a tile's Configure on the printer.", "ok");
+        $("iconFile").value = "";
+        $("iconName").value = "";
+        return loadIcons();
+      }
+      return iconFailed(r);
+    }).catch(function () {
+      msg("The upload did not finish. Nothing was saved.", "err");
+    }).then(function () { btn.disabled = false; });
+  }
+
+  function revertIcons() {
+    clearMsgs();
+    request("api/icons/revert", {}).then(function (r) {
+      if (commonStatus(r)) return;
+      if (r.ok) { msg("Reverted the last icon change.", "ok"); return; }
+      return iconFailed(r);
+    }).catch(function () { msg("Could not reach the printer.", "err"); }).then(loadIcons);
+  }
+
+  $("iconFile").onchange = function () {
+    var f = this.files[0];
+    if (f && !$("iconName").value) {
+      $("iconName").value = f.name.replace(/\.[^.]*$/, "").toLowerCase().replace(/[^a-z0-9_-]/g, "_").slice(0, 32);
+    }
+  };
+  $("btnIconUpload").onclick = uploadIcon;
+  $("btnIconRevert").onclick = revertIcons;
+
   // --- history (read-only) -------------------------------------------------------------
   function renderHistory(j) {
     var cal = $("calibrationList");
@@ -447,6 +585,7 @@
     bundleStatus();
     loadPlugins();
     loadSounds();
+    loadIcons();
     loadHistory();
   }
 

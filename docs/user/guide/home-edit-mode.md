@@ -135,6 +135,17 @@ Some widgets have settings you change from Edit Mode. The menu of one of these w
 
 The Z-Offset widget has no Configure row: its offset, baby steps and **Save** are on the widget itself (see [Z-Offset widget](home-widgets-print.md#z-offset-widget)).
 
+### Your own icons
+
+Every icon picker (Macro Button, Power, Temperature Sensors and the fan picker) lists your own pictures under **Your icons**, after the built-in icons. To add one:
+
+- **From a computer:** upload it on the **Files** tab of [Web Setup](web-setup/files.md#custom-icons), or
+- **From Mainsail or Fluidd:** put the file in the `helixscreen/icons` folder of the printer's configuration files, or copy it there over SSH (`~/printer_data/config/helixscreen/icons/` on most printers).
+
+A picture is a PNG, JPG or BMP of at most 512 KB and 512 x 512 pixels; HelixScreen offers up to 64. The file name becomes the icon's name. The icon takes the tile's color like a built-in icon, and follows the theme and dark mode: transparent pixels are the background, and in a picture with no transparency, light pixels are the background and dark ones are the icon. A square picture with the drawing filling most of it looks best.
+
+If you delete a file a tile uses, the tile shows its usual icon again and keeps your choice, so putting the file back brings your icon back.
+
 To configure a widget:
 
 1. Enter Edit Mode and tap the widget to select it, then tap it again to open its menu.

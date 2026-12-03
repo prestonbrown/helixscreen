@@ -349,6 +349,7 @@
   <translation tag="Add &apos;{1}&apos; under [{2}] in the printer&apos;s configuration, then restart Klipper." pt="Adicione &apos;{1}&apos; em [{2}] na configuração da impressora e reinicie o Klipper."/>
   <translation tag="Add Filament" pt="Adicionar Filamento"/>
   <translation tag="Add Hidden Network" pt="Adicionar Rede Oculta"/>
+  <translation tag="Add PNG, JPG or BMP files to the icons folder in HelixScreen&apos;s config, or upload them in Web Setup." pt="Adicione arquivos PNG, JPG ou BMP à pasta icons da configuração do HelixScreen, ou envie-os pelo Web Setup."/>
   <translation tag="Add Part Fan to MPC" pt="Adicionar ventoinha da peça ao MPC"/>
   <translation tag="Add Printer" pt="Adicionar Impressora"/>
   <translation tag="Add Tower to Config" pt="Adicionar torre à configuração"/>
@@ -6233,6 +6234,7 @@
   <translation tag="Your filament system" pt="Seu sistema de filamento"/>
   <translation tag="Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)." pt="Seu arquivo pede paredes externas a {0:.0f} mm/s. Esta impressora vibrou mais a {1:.0f}-{2:.0f} mm/s na última Verificação de artefatos verticais, o que pode imprimir finas linhas verticais nas paredes ao longo de X ou Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)."/>
   <translation tag="Your files" pt="Seus arquivos"/>
+  <translation tag="Your icons" pt="Seus ícones"/>
   <translation tag="Your print start or end macro also sets LEDs. It and Automatic LED Control may override each other." pt="Sua macro de início ou fim de impressão também controla os LEDs. Ela e o controle automático de LED podem se sobrepor."/>
   <translation tag="Your printer at a glance" pt="Sua impressora num relance"/>
   <translation tag="Your printer has an automatic filament changer" pt="Sua impressora possui um trocador automático de filamento"/>

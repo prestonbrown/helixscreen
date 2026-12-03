@@ -49,9 +49,18 @@
 #define HELIX_HAS_BED_MESH_3D 1
 #endif
 
-// The Lua plugin runtime.
+// Image icons: PNGs drawn by the <icon> widget as masks, for plugins and for the user's
+// own icon folder (prestonbrown/helixscreen#939).
+#ifndef HELIX_HAS_IMAGE_ICONS
+#define HELIX_HAS_IMAGE_ICONS 1
+#endif
+
+// The Lua plugin runtime. Its custom icons are image icons.
 #ifndef HELIX_HAS_PLUGINS
 #define HELIX_HAS_PLUGINS 1
+#endif
+#if HELIX_HAS_PLUGINS && !HELIX_HAS_IMAGE_ICONS
+#error "HELIX_HAS_PLUGINS needs HELIX_HAS_IMAGE_ICONS"
 #endif
 
 // Timelapse viewing (list, download, playback). Capture control is plain JSON-RPC and

@@ -61,9 +61,15 @@ bool write_lvgl_bin(const std::string& path, int width, int height, uint8_t colo
     // This ensures correct byte layout regardless of compiler/platform,
     // as we're using the same struct LVGL uses to read the file.
 
-    // Always ARGB8888 (4 bytes per pixel) — kept generic for header correctness
-    int bytes_per_pixel = 4;
-    int stride = width * bytes_per_pixel;
+    // Tight rows: the caller's pixel_data has no row padding.
+    const int bytes_per_pixel =
+        lv_color_format_get_size(static_cast<lv_color_format_t>(color_format));
+    const int stride = width * bytes_per_pixel;
+    if (bytes_per_pixel == 0 || data_size != static_cast<size_t>(stride) * height) {
+        spdlog::warn("[LvglImageWriter] {} bytes do not fill a {}x{} image of format {}", data_size,
+                     width, height, color_format);
+        return false;
+    }
 
     lv_image_header_t header = {};
     header.magic = LV_IMAGE_HEADER_MAGIC;

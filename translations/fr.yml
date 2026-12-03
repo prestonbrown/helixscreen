@@ -393,6 +393,7 @@ translations:
   Add '{1}' under [{2}] in the printer's configuration, then restart Klipper.: Ajoutez '{1}' sous [{2}] dans la configuration de l'imprimante, puis redémarrez Klipper.
   Add Filament: Ajouter un filament
   Add Hidden Network: Ajouter un réseau masqué
+  Add PNG, JPG or BMP files to the icons folder in HelixScreen's config, or upload them in Web Setup.: 'Ajoutez des fichiers PNG, JPG ou BMP au dossier icons de la configuration de HelixScreen, ou téléversez-les dans Web Setup.'
   Add Part Fan to MPC: 'Ajouter le ventilateur de pièce à MPC'
   Add Printer: Ajouter une imprimante
   Add Tower to Config: "Ajouter la tour à la configuration"
@@ -6470,6 +6471,7 @@ translations:
   ? 'Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters).'
   : 'Votre fichier demande des parois externes à {0:.0f} mm/s. Lors de sa dernière Vérification des artefacts verticaux, cette imprimante a le plus vibré à {1:.0f}-{2:.0f} mm/s, ce qui peut imprimer de fines lignes verticales sur les parois le long de X ou Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters).'
   Your files: 'Vos fichiers'
+  Your icons: 'Vos icônes'
   Your print start or end macro also sets LEDs. It and Automatic LED Control may override each other.: 'Votre macro de début ou de fin d''impression contrôle aussi les LED. Elle et le contrôle automatique des LED peuvent s''annuler mutuellement.'
   Your printer at a glance: Votre imprimante en un coup d'œil
   Your printer has an automatic filament changer: Votre imprimante dispose d'un changeur de filament automatique

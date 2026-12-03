@@ -5,7 +5,11 @@
 
 #include "ui_callback_helpers.h"
 #include "ui_event_safety.h"
+#include "ui_fonts.h"
 #include "ui_icon_codepoints.h"
+#if HELIX_HAS_IMAGE_ICONS
+#include "ui_icon_image.h"
+#endif
 
 #include <string>
 #include <vector>
@@ -14,11 +18,51 @@ namespace helix::ui {
 
 namespace {
 
-/// What a grid carries: the icon each cell index names and what a tap does.
+/// What a grid carries: each cell and the icon it names (cell i names names[i]), and
+/// what a tap does. The custom section's heading is a child but not a cell.
 struct IconGrid {
     std::vector<std::string> names;
+    std::vector<lv_obj_t*> cells;
     std::function<void(const char*)> on_pick;
 };
+
+#if HELIX_HAS_IMAGE_ICONS
+std::function<std::vector<std::string>()>& custom_provider() {
+    static auto* p = new std::function<std::vector<std::string>()>();
+    return *p;
+}
+#endif
+
+/// One cell naming @p name. A name with no codepoint (a custom icon) draws through its
+/// image glyph font sized from the cells' 24 px face, as a tile would draw it.
+void add_cell(lv_obj_t* grid, IconGrid* d, const std::string& name, std::string_view selected) {
+    const std::string index = std::to_string(d->names.size());
+    const char* glyph = icon::lookup_codepoint(name.c_str());
+    const lv_font_t* image_font = nullptr;
+#if HELIX_HAS_IMAGE_ICONS
+    if (!glyph) {
+        const icon::ImageIconGlyph image = icon::image_icon_glyph(name.c_str(), &mdi_icons_24);
+        image_font = image.font;
+        glyph = image.text;
+    }
+#endif
+    const char* attrs[] = {"index",    index.c_str(),
+                           "glyph",    glyph ? glyph : "",
+                           "selected", selected == name ? "true" : "false",
+                           nullptr};
+    auto* cell = static_cast<lv_obj_t*>(lv_xml_create(grid, "icon_picker_cell", attrs));
+    if (!cell) {
+        return;
+    }
+    if (image_font) {
+        // DECLARATIVE_OK: the face is a font built at runtime from the user's picture.
+        if (lv_obj_t* face = lv_obj_find_by_name(cell, "glyph")) {
+            lv_obj_set_style_text_font(face, image_font, LV_PART_MAIN);
+        }
+    }
+    d->names.push_back(name);
+    d->cells.push_back(cell);
+}
 
 IconGrid* grid_data(lv_obj_t* grid) {
     return grid ? static_cast<IconGrid*>(lv_obj_get_user_data(grid)) : nullptr;
@@ -64,21 +108,33 @@ void populate_icon_grid(lv_obj_t* grid, const char* const* icons, size_t count,
     lv_xml_register_event_cb(nullptr, "icon_picker_cell_cb", cell_clicked);
     IconGrid* d = ensure_grid_data(grid);
     d->on_pick = std::move(on_pick);
-    // Cell i names names[i]: a grid cleaned for a refill starts the list over.
+    // A grid cleaned for a refill starts the list over.
     if (lv_obj_get_child_count(grid) == 0) {
         d->names.clear();
+        d->cells.clear();
     }
     for (size_t i = 0; i < count; ++i) {
-        const std::string index = std::to_string(d->names.size());
-        const char* glyph = icon::lookup_codepoint(icons[i]);
-        const char* attrs[] = {"index",    index.c_str(),
-                               "glyph",    glyph ? glyph : "",
-                               "selected", selected == icons[i] ? "true" : "false",
-                               nullptr};
-        if (lv_xml_create(grid, "icon_picker_cell", attrs)) {
-            d->names.emplace_back(icons[i]);
-        }
+        add_cell(grid, d, icons[i], selected);
     }
+#if HELIX_HAS_IMAGE_ICONS
+    if (!custom_provider()) {
+        return;
+    }
+    const std::vector<std::string> custom = custom_provider()();
+    const char* heading_attrs[] = {"hide_hint", custom.empty() ? "false" : "true", nullptr};
+    lv_xml_create(grid, "icon_picker_custom_heading", heading_attrs);
+    for (const std::string& name : custom) {
+        add_cell(grid, d, name, selected);
+    }
+#endif
+}
+
+void set_custom_icon_provider(std::function<std::vector<std::string>()> provider) {
+#if HELIX_HAS_IMAGE_ICONS
+    custom_provider() = std::move(provider);
+#else
+    (void)provider;
+#endif
 }
 
 void refresh_icon_grid(lv_obj_t* grid, std::string_view selected) {
@@ -86,10 +142,8 @@ void refresh_icon_grid(lv_obj_t* grid, std::string_view selected) {
     if (!d) {
         return;
     }
-    const uint32_t n = lv_obj_get_child_count(grid);
-    for (uint32_t i = 0; i < n && i < d->names.size(); ++i) {
-        lv_obj_set_state(lv_obj_get_child(grid, static_cast<int32_t>(i)), LV_STATE_CHECKED,
-                         d->names[i] == selected);
+    for (size_t i = 0; i < d->cells.size(); ++i) {
+        lv_obj_set_state(d->cells[i], LV_STATE_CHECKED, d->names[i] == selected);
     }
 }
 

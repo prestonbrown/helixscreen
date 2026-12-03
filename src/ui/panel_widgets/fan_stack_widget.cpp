@@ -186,6 +186,7 @@ void FanStackWidget::attach_stack(lv_obj_t* /*widget_obj*/) {
         update_speed(*row, 0);
     }
 
+    apply_icon();
     // Rotation pivots at the icon's center, as a percentage so it holds at any glyph size
     for (lv_obj_t* icon : {part_icon_.get(), hotend_icon_.get(), aux_icon_.get()})
         set_icon_pivot(icon);
@@ -836,6 +837,9 @@ void FanStackWidget::bind_carousel_fans() {
         cp.arc = helix::ui::find_required(arc_core, "dial_arc", "FanStackWidget");
         cp.speed_label = helix::ui::find_required(arc_core, "speed_label", "FanStackWidget");
         cp.fan_icon = helix::ui::find_required(arc_core, "fan_icon", "FanStackWidget");
+        if (cp.fan_icon)
+            helix::ui::icon::set_source(
+                cp.fan_icon, helix::ui::icon::drawable_or(icon_name_.c_str(), kDefaultFanIcon));
         cp.object_name = entry.object_name;
         cp.is_controllable = entry.is_controllable;
 
@@ -1202,8 +1206,19 @@ void FanStackWidget::select_fan(const std::string& object_name) {
     spdlog::info("[FanStackWidget] {} selected fan: {}", instance_id_, object_name);
 }
 
+void FanStackWidget::apply_icon() {
+    const char* src = helix::ui::icon::drawable_or(icon_name_.c_str(), kDefaultFanIcon);
+    for (lv_obj_t* icon : {part_icon_.get(), hotend_icon_.get(), aux_icon_.get()})
+        if (icon)
+            helix::ui::icon::set_source(icon, src);
+    for (auto& page : carousel_pages_)
+        if (page.fan_icon)
+            helix::ui::icon::set_source(page.fan_icon, src);
+}
+
 void FanStackWidget::select_icon(const std::string& name) {
     icon_name_ = (name == kDefaultFanIcon) ? "" : name;
+    apply_icon();
     save_fan_config();
     picker_.refresh_icon_highlights();
 

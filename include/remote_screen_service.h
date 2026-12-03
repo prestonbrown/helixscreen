@@ -31,6 +31,7 @@ class DevicesEndpoint;
 class LedsEndpoint;
 class LabelsEndpoint;
 class SoundsEndpoint;
+class IconsEndpoint;
 } // namespace web_setup
 
 /// The firmware already runs a screen server of its own (a platform hook exported
@@ -129,6 +130,7 @@ class RemoteScreenService {
     std::unique_ptr<web_setup::PluginsEndpoint> web_plugins_;
     /// Web Setup's sound theme routes; UI thread only.
     std::unique_ptr<web_setup::SoundsEndpoint> web_sounds_;
+    std::unique_ptr<web_setup::IconsEndpoint> web_icons_;
     /// The lock PIN in front of every Web Setup route. UI thread.
     std::unique_ptr<web_setup::PinGate> pin_gate_;
     TouchSession touch_session_;

@@ -481,3 +481,6 @@ src/printer/tip_forming_flow.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/tip_forming_runner.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/ui_tip_forming_overlay.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/ui_tip_forming_sketch.cpp  # not in the v1 Core+AMS cut
+src/content/user_icons.cpp  # HELIX_HAS_IMAGE_ICONS=0: no writable user icon folder
+src/ui/components/ui_user_icons.cpp  # HELIX_HAS_IMAGE_ICONS=0: no writable user icon folder
+src/application/web_setup_icons.cpp  # not in the v1 Core+AMS cut

@@ -8,6 +8,9 @@
 #include "ui_notification_manager.h"
 #include "ui_printer_status_icon.h"
 #include "ui_toast_manager.h"
+#if HELIX_HAS_IMAGE_ICONS
+#include "ui_user_icons.h"
+#endif
 
 #include "abort_manager.h"
 #include "app_globals.h"
@@ -204,6 +207,9 @@ void init_session_services(IMoonrakerAPI* api, lv_obj_t* screen) {
         });
 
     PrinterImageManager::instance().init(get_user_config_dir());
+#if HELIX_HAS_IMAGE_ICONS
+    ui::user_icons::init(writable_path("icons"), get_helix_cache_dir("icons"));
+#endif
     DisplaySettingsManager::instance().on_theme_changed();
     PostOpCooldownManager::instance().init();
     FilamentConsumptionTracker::instance().start();

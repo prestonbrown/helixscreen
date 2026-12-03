@@ -39,6 +39,7 @@ constexpr size_t kMaxUploadBytes = 1024 * 1024;
 
 /// The Web Setup upload routes, each a POST whose body streams to a file.
 constexpr const char* kSoundUploadPath = "/setup/api/upload/sound";
+constexpr const char* kIconUploadPath = "/setup/api/upload/icon";
 
 /// Whether a request is one of the upload routes: a POST to exactly one of their
 /// paths. Only these may carry a body over kMaxRequestBodyBytes; any other method or

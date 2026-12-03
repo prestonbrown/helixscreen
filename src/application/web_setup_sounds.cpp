@@ -81,10 +81,19 @@ bool rename_no_replace(const std::string& from, const std::string& to) {
 std::shared_ptr<FileUpload> FileUpload::open(const std::string& final_path, Validate validate,
                                              std::string reply_name,
                                              std::function<void()> on_placed) {
+    Check check = [final_path, validate = std::move(validate)](const std::string& tmp) {
+        return validate && validate(tmp) ? Verdict{final_path, {}} : Verdict{{}, "invalid_theme"};
+    };
+    return open_checked(final_path + ".part", std::move(check), std::move(reply_name),
+                        std::move(on_placed));
+}
+
+std::shared_ptr<FileUpload> FileUpload::open_checked(const std::string& tmp_path, Check check,
+                                                     std::string reply_name,
+                                                     std::function<void()> on_placed) {
     std::shared_ptr<FileUpload> u(new FileUpload());
-    u->final_path_ = final_path;
-    u->tmp_path_ = final_path + ".part";
-    u->validate_ = std::move(validate);
+    u->tmp_path_ = tmp_path;
+    u->check_ = std::move(check);
     u->reply_name_ = std::move(reply_name);
     u->on_placed_ = std::move(on_placed);
     // A .part left by a crash is this server's own (one upload runs at a time). unlink
@@ -131,16 +140,17 @@ SetupReply FileUpload::finish() {
     if (!written) {
         return json_reply(507, {{"reason", "write_failed"}});
     }
-    if (!validate_ || !validate_(tmp_path_)) {
-        return json_reply(400, {{"reason", "invalid_theme"}});
+    const Verdict verdict = check_ ? check_(tmp_path_) : Verdict{{}, "invalid"};
+    if (verdict.final_path.empty()) {
+        return json_reply(400, {{"reason", verdict.reason}});
     }
     // Never replaces a file that appeared while this one arrived.
-    if (!rename_no_replace(tmp_path_, final_path_)) {
+    if (!rename_no_replace(tmp_path_, verdict.final_path)) {
         return errno == EEXIST ? json_reply(409, {{"reason", "exists"}})
                                : json_reply(507, {{"reason", "write_failed"}});
     }
     done_ = true;
-    spdlog::info("[WebSetup] Sound theme '{}' uploaded by a paired browser", reply_name_);
+    spdlog::info("[WebSetup] '{}' uploaded by a paired browser", reply_name_);
     if (on_placed_) {
         on_placed_();
     }

@@ -91,9 +91,10 @@ layout has.
 
 - Stored in the widget's existing `icon` field: `"icon": "custom:flux_capacitor"`. No new
   key, no config migration.
-- One shared rule replaces the per-widget codepoint checks: `icon::is_pickable(name)` is
-  true for a codepoint, or for a `custom:` name on a build with image icons. The four widgets
-  and their modals call it instead of `lookup_codepoint`.
+- Two shared rules in `include/ui_icon.h`: `icon::is_configurable(name)` (a codepoint, or a
+  `custom:` name on a build with image icons) decides what a tile keeps in its settings, and
+  `icon::drawable_or(name, fallback)` what it draws. The four widgets call them instead of
+  `lookup_codepoint`.
 - A tile whose custom file is gone keeps the setting and draws its own default icon (`play`
   for a macro), so restoring the file restores the tile. A broken-image glyph on a home tile
   reads as a bug, not as "your file is missing".
@@ -176,7 +177,7 @@ grid per view at 800x480 but adds a control and a choice the user has to notice;
 
 Not supported. The image-icon code moves from `HELIX_HAS_PLUGINS` to a new
 `HELIX_HAS_IMAGE_ICONS` (default 1, which plugins require; 0 on ESP32). With it off, the
-picker shows no "Your icons" section, `is_pickable` refuses `custom:` names, and a settings
+picker shows no "Your icons" section, `is_configurable` refuses `custom:` names, and a settings
 file carrying one (copied from a Pi) draws the tile's default. The K-Touch has no writable
 place for user files that a browser or file manager reaches.
 
@@ -203,7 +204,7 @@ route.
 
 Smallest useful first. Each phase lands on its own train.
 
-1. **Folder, import, every icon tile, Web Setup upload.** `icons/` in
+1. **Folder, import, every icon tile, Web Setup upload** (built on `feature/939-custom-icons`). `icons/` in
    `HELIX_USER_CONFIG_DIRS` (and the restore script's copy); the user-icon store (scan, import
    with the caps, A8 cache, invalid list); lazy `custom:` registration through a resolver
    hook; `decode_alpha` reads A8 bins and stops keeping the plane resident; one rule for "draw

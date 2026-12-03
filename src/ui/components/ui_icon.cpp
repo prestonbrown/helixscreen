@@ -5,8 +5,10 @@
 
 #include "ui_fonts.h"
 #include "ui_icon_codepoints.h"
-#if HELIX_HAS_PLUGINS
+#if HELIX_HAS_IMAGE_ICONS
 #include "ui_icon_image.h"
+
+#include "user_icons.h"
 #endif
 #include "ui_variant.h"
 
@@ -138,7 +140,7 @@ void invalidate_font_cache() {
  */
 static void apply_size(lv_obj_t* obj, IconSize size) {
     const lv_font_t* font = get_font_for_size(size);
-#if HELIX_HAS_PLUGINS
+#if HELIX_HAS_IMAGE_ICONS
     // An image icon keeps its image at the new size.
     const lv_font_t* current = lv_obj_get_style_text_font(obj, LV_PART_MAIN);
     if (image_icon_base_font(current))
@@ -161,7 +163,7 @@ static void apply_source(lv_obj_t* obj, const char* src) {
         src = "image_broken_variant"; // Default icon (broken image)
     }
 
-#if HELIX_HAS_PLUGINS
+#if HELIX_HAS_IMAGE_ICONS
     // An image icon draws through its own glyph font, sized from the current MDI face;
     // any other source draws in that MDI face.
     const lv_font_t* current = lv_obj_get_style_text_font(obj, LV_PART_MAIN);
@@ -325,6 +327,33 @@ void set_source(lv_obj_t* icon, const char* icon_name) {
 
     apply_source(icon, icon_name);
     spdlog::trace("[Icon] Changed icon source to '{}'", icon_name);
+}
+
+const char* drawable_or(const char* name, const char* fallback) {
+    if (!name || !*name)
+        return fallback;
+    if (lookup_codepoint(name))
+        return name;
+    const char* stripped = strip_legacy_prefix(name);
+    if (stripped != name && lookup_codepoint(stripped))
+        return name;
+#if HELIX_HAS_IMAGE_ICONS
+    if (ensure_image_icon(name))
+        return name;
+#endif
+    return fallback;
+}
+
+bool is_configurable(const char* name) {
+    if (!name || !*name)
+        return false;
+    if (lookup_codepoint(name))
+        return true;
+#if HELIX_HAS_IMAGE_ICONS
+    return helix::user_icons::is_custom_source(name);
+#else
+    return false;
+#endif
 }
 
 const lv_font_t* font_for_size(const char* size_str) {
