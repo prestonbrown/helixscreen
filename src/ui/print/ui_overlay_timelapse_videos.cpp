@@ -931,11 +931,7 @@ void TimelapseVideosOverlay::stream_video(const std::string& filename) {
         [pending, base_url, filename]() -> std::shared_ptr<helix::timelapse::StreamedVideo> {
         std::unique_ptr<helix::IFileRangeReader> reader = std::move(*pending);
         if (!reader) {
-            helix::IMoonrakerAPI* api = get_moonraker_api();
-            if (!api || api->get_http_base_url() != base_url) {
-                return nullptr;
-            }
-            reader = api->transfers().open_range_reader("timelapse", filename);
+            reader = get_global_timelapse_videos().reopen_range_reader(base_url, filename);
         }
         if (!reader) {
             return nullptr;
@@ -945,6 +941,15 @@ void TimelapseVideosOverlay::stream_video(const std::string& filename) {
     helix::ui::open_timelapse_stream(std::move(open), filename, [filename]() {
         get_global_timelapse_videos().download_after_stream(filename);
     });
+}
+
+std::unique_ptr<helix::IFileRangeReader>
+TimelapseVideosOverlay::reopen_range_reader(const std::string& base_url,
+                                            const std::string& filename) {
+    if (!api_ || api_->get_http_base_url() != base_url) {
+        return nullptr;
+    }
+    return api_->transfers().open_range_reader("timelapse", filename);
 }
 
 void TimelapseVideosOverlay::download_after_stream(const std::string& filename) {
@@ -1177,6 +1182,11 @@ void TimelapseVideosOverlay::play_video(const std::string&) {}
 void TimelapseVideosOverlay::stream_video(const std::string&) {}
 
 void TimelapseVideosOverlay::download_after_stream(const std::string&) {}
+
+std::unique_ptr<helix::IFileRangeReader>
+TimelapseVideosOverlay::reopen_range_reader(const std::string&, const std::string&) {
+    return nullptr;
+}
 
 void TimelapseVideosOverlay::apply_timelapse_root(const std::vector<FileRoot>&) {}
 

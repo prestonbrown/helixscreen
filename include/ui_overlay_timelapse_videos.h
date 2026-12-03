@@ -125,6 +125,11 @@ class TimelapseVideosOverlay : public OverlayBase {
     /// library shows, else as soon as it shows again.
     void download_after_stream(const std::string& filename);
 
+    /// A new range reader on @p filename, or null once the printer is no
+    /// longer the one at @p base_url.
+    std::unique_ptr<helix::IFileRangeReader> reopen_range_reader(const std::string& base_url,
+                                                                 const std::string& filename);
+
     /// Where remote videos are copied before they play.
     [[nodiscard]] static std::string download_dir();
     /// Copy @p filename from the remote Moonraker to @p dest_path, showing
