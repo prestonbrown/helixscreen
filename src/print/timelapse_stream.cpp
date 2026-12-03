@@ -85,8 +85,12 @@ StreamedVideo::StreamedVideo(std::unique_ptr<IFileRangeReader> reader, std::stri
 
 StreamedVideo::~StreamedVideo() {
     cancel();
-    std::lock_guard<std::mutex> lock(server_mutex_);
-    server_.reset();
+    {
+        std::lock_guard<std::mutex> lock(server_mutex_);
+        server_.reset();
+    }
+    std::lock_guard<std::mutex> lock(mutex_);
+    spdlog::debug("[TimelapseStream] Closed {}: {} cached block(s) freed", name_, blocks_.size());
 }
 
 void StreamedVideo::set_fault(StreamFault fault) {
