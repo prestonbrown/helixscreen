@@ -122,9 +122,9 @@ void ScreenFrameStore::on_frame(const RemoteScreenFrame& f) {
                 full_redraw_needed_ = true;
             }
         }
-        const BlitResult r = blit_remote_frame(f, BlitTarget{shadow_.data(), shadow_.size(),
-                                                             static_cast<uint32_t>(shadow_w_ * bpp),
-                                                             shadow_w_, shadow_h_, bpp * 8});
+        const BlitResult r = blit_remote_frame(
+            f, BlitTarget{shadow_.data(), shadow_.size(), static_cast<uint32_t>(shadow_w_ * bpp),
+                          shadow_w_, shadow_h_, bpp * 8, /*compare=*/true});
         if (diag_frames_ < kDiagFrames) {
             ++diag_frames_;
             spdlog::debug("[RemoteScreen] frame #{} rect=({},{})-({},{}) origin=({},{}) disp={}x{} "
@@ -148,20 +148,30 @@ void ScreenFrameStore::on_frame(const RemoteScreenFrame& f) {
             }
         } else {
             refresh_copied_ = true;
+            refresh_changed_ = refresh_changed_ || r.changed;
         }
         if (!f.last_in_refresh) {
             return;
         }
+        bool advance = refresh_changed_ || !has_frame_;
         refresh_copied_ = false;
+        refresh_changed_ = false;
         has_frame_ = true;
-        ++generation_;
         if (awaiting_full_) {
             awaiting_full_ = false;
             ++full_generation_;
+            advance = true;
         }
         if (clean_pending_ && full_generation_ > clean_after_full_) {
             clean_pending_ = false;
             clean_ = true;
+        }
+        if (clean_ != clean_at_generation_) {
+            clean_at_generation_ = clean_;
+            advance = true;
+        }
+        if (advance) {
+            ++generation_;
         }
     }
     cv_.notify_all();
@@ -288,7 +298,9 @@ void ScreenFrameStore::release_locked() {
     placeholder_etag_.clear();
     cached_etag_.clear();
     clean_ = true;
+    clean_at_generation_ = true;
     clean_pending_ = false;
+    refresh_changed_ = false;
     shadow_w_ = shadow_h_ = shadow_bpp_ = 0;
     cached_w_ = cached_h_ = 0;
     has_frame_ = false;

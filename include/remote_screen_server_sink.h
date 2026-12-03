@@ -88,7 +88,10 @@ class ScreenFrameStore {
 
     /// Copy one dirty rect in, (re)allocating the shadow at the frame's display size
     /// and pixel format. The generation advances on the refresh's last rect, so a
-    /// waiter never sees a screen painted only partway.
+    /// waiter never sees a screen painted only partway, and only when the refresh
+    /// changed a pixel, delivered the first frame or a requested full repaint, or
+    /// switched between the screen and the placeholder. A repaint of identical pixels
+    /// costs no encode and sends no stream part.
     void on_frame(const RemoteScreenFrame& f);
 
     enum class Need { Ready, FullRedraw };
@@ -161,6 +164,11 @@ class ScreenFrameStore {
     bool awaiting_full_ = false;
     /// A rect of the refresh in progress was copied.
     bool refresh_copied_ = false;
+    /// A rect of the refresh in progress changed a shadow pixel.
+    bool refresh_changed_ = false;
+    /// clean_ as of the last generation, so a switch to or from the placeholder is a
+    /// new generation even when no pixel moved.
+    bool clean_at_generation_ = true;
     uint64_t full_generation_ = 0;
 
     /// The shadow holds no pixels drawn while a secret was on the display. An empty
