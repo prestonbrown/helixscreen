@@ -48,10 +48,10 @@ void AmsBackendIndx::set_discovery(const helix::PrinterDiscovery& discovery) {
         offset_reader_ = tool_offsets::resolve_reader(discovery);
         offsets_readable_ = tool_offsets::reads_axis(discovery, Axis::Z);
     }
-    change_gcodes_.clear();
     for (int i = 0; i < indx::kMaxTools; ++i) {
-        change_gcodes_.push_back(indx::change_tool_gcode(discovery, i));
+        tool_macros_[static_cast<size_t>(i)] = indx::has_tool_macro(discovery, i);
     }
+    tool_macros_read_ = true;
 
     // The swap is INDX's own T<n>/CHANGE_TOOL, never SELECT_TOOL: marking the
     // commands present gives the base the G-code-rewrite remap and park.
@@ -511,11 +511,13 @@ AmsError AmsBackendIndx::do_change_tool(int tool_number) {
     if (screen_cmd && screen_cmd->empty()) {
         return AmsErrorHelper::not_supported("INDX change action");
     }
-    if (!screen_cmd &&
-        (tool_number < 0 || tool_number >= static_cast<int>(change_gcodes_.size()))) {
+    if (!screen_cmd && (!tool_macros_read_ || tool_number < 0 || tool_number >= indx::kMaxTools)) {
         return AmsErrorHelper::not_supported("INDX tool " + std::to_string(tool_number));
     }
-    std::string cmd = screen_cmd ? *screen_cmd : change_gcodes_[static_cast<size_t>(tool_number)];
+    std::string cmd =
+        screen_cmd
+            ? *screen_cmd
+            : indx::change_tool_gcode(tool_macros_[static_cast<size_t>(tool_number)], tool_number);
     spdlog::info("{} Changing to tool {}: {}", backend_log_tag(), tool_number, cmd);
     return dispatch_operation(std::move(cmd), AmsAction::SELECTING);
 }

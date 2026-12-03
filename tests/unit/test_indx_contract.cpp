@@ -338,12 +338,15 @@ TEST_CASE("INDX: a frame with nothing INDX in it reads as nothing", "[ams][indx]
 
 TEST_CASE("INDX: change sends T<n> when the macro exists, else CHANGE_TOOL",
           "[ams][indx][commands]") {
+    const auto change = [](const helix::PrinterDiscovery& hw, int tool) {
+        return indx::change_tool_gcode(indx::has_tool_macro(hw, tool), tool);
+    };
     auto with_t = discover(indx_objects(4));
-    CHECK(indx::change_tool_gcode(with_t, 2) == "T2");
+    CHECK(change(with_t, 2) == "T2");
 
     auto no_t = discover(without(indx_objects(4), "gcode_macro T2"));
-    CHECK(indx::change_tool_gcode(no_t, 2) == "CHANGE_TOOL TOOL=2");
-    CHECK(indx::change_tool_gcode(no_t, 1) == "T1");
+    CHECK(change(no_t, 2) == "CHANGE_TOOL TOOL=2");
+    CHECK(change(no_t, 1) == "T1");
     CHECK(indx::park_gcode() == "PARK_TOOL");
 }
 

@@ -18,6 +18,7 @@
 #include "indx_contract.h"
 #include "tool_offsets.h"
 
+#include <bitset>
 #include <map>
 #include <optional>
 #include <string>
@@ -211,8 +212,10 @@ class AmsBackendIndx : public AmsBackendToolChanger,
 
     helix::indx::Contract contract_;
     helix::indx::Reading state_;
-    /// The change command per tool index, from discovery.
-    std::vector<std::string> change_gcodes_;
+    /// Per tool index, from discovery: whether it has its own `T<n>` macro, which decides its
+    /// change command (indx::change_tool_gcode()). A bit per tool, not a string per tool.
+    std::bitset<helix::indx::kMaxTools> tool_macros_;
+    bool tool_macros_read_ = false; ///< discovery has run: tool_macros_ holds its answer
     bool macros_set_active_spool_ = false;
     int sized_tool_count_ = -1;
     /// An out-of-range active_tool was logged; reset by an in-range one.

@@ -30,10 +30,15 @@ class PrinterDiscovery;
 
 namespace helix::indx {
 
-/// The most tools the INDX Suite counts (indx_api.screen bounds its per-tool lists
-/// there). A lane row of more than fit at a usable size scrolls sideways on the AMS
-/// panel, the path and nozzle row with it.
+/// The most tools shown: all the INDX Suite counts (indx_api.screen bounds its per-tool
+/// lists there), a lane row of more than fit at a usable size scrolling sideways on the AMS
+/// panel, the path and nozzle row with it. The ESP32 holds 12: every tool is a slot
+/// widget, and its heap has no room for 64.
+#if defined(HELIX_PLATFORM_ESP32)
+inline constexpr int kMaxTools = 12;
+#else
 inline constexpr int kMaxTools = 64;
+#endif
 
 /// One entry of `gcode_macro LOAD_FILAMENT.filament_presets`.
 struct FilamentPreset {
@@ -253,9 +258,12 @@ struct Contract {
 /// an INDX printer.
 [[nodiscard]] nlohmann::json required_status_objects(const PrinterDiscovery& hw);
 
-/// The swap command for @p tool: `T<n>` when that macro exists, so a user's
-/// wrapper runs exactly as for a slicer change, else `CHANGE_TOOL TOOL=<n>`.
-[[nodiscard]] std::string change_tool_gcode(const PrinterDiscovery& hw, int tool);
+/// The swap command for @p tool: `T<n>` when that macro exists (@p tool_macro,
+/// has_tool_macro()), so a user's wrapper runs exactly as for a slicer change, else
+/// `CHANGE_TOOL TOOL=<n>`.
+[[nodiscard]] std::string change_tool_gcode(bool tool_macro, int tool);
+/// Whether @p hw defines the `T<n>` macro for @p tool.
+[[nodiscard]] bool has_tool_macro(const PrinterDiscovery& hw, int tool);
 
 /// The park command.
 [[nodiscard]] std::string park_gcode();

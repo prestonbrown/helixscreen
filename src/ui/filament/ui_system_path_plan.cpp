@@ -18,7 +18,6 @@
 #include <cmath>
 #include <limits>
 #include <memory>
-#include <vector>
 
 namespace helix::ui::syspath {
 
@@ -545,7 +544,7 @@ void assign_run_heights(const SystemPathData& data, const SysLayout& L, const Ov
     const int32_t bend = (int32_t)kTubeFillet;
     // above[i * n + j]: i's run must be higher than j's. On the heap: n is up to kMaxTools, and
     // n * n of them is more than a draw's stack should carry.
-    std::vector<uint8_t> above(static_cast<size_t>(n > 0 ? n * n : 0), 0);
+    const auto above = std::make_unique<uint8_t[]>(static_cast<size_t>(n > 0 ? n * n : 1));
     auto must_be_above = [&](int i, int j) -> uint8_t& { return above[(size_t)(i * n + j)]; };
     auto in_span = [&](int32_t lo, int32_t hi, const GlobalRoute& r) {
         return runs_across(data, r) && hi > LV_MIN(r.start_x, r.end_x) - gap &&
@@ -694,7 +693,8 @@ void tilt_runs(const SystemPathData& data, GlobalRoute* routes, int n) {
     tilt::set_tilt(data, routes, n, 0.0f);
     // On the heap: n * n distances at up to kMaxTools routes is more than a draw's stack
     // should carry.
-    std::vector<float> level_d2(static_cast<size_t>(n > 0 ? n * n : 0), 0.0f);
+    const size_t pairs = static_cast<size_t>(n > 0 ? n * n : 1);
+    const auto level_d2 = std::make_unique<float[]>(pairs);
     for (int i = 0; i < n; ++i)
         for (int j = i + 1; j < n; ++j)
             level_d2[(size_t)(i * n + j)] = tilt::route_d2(routes[i], routes[j]);
@@ -702,7 +702,7 @@ void tilt_runs(const SystemPathData& data, GlobalRoute* routes, int n) {
     bool leaned = false;
     for (float slope : kTiltSlopes) {
         tilt::set_tilt(data, routes, n, slope);
-        if (tilt::keeps_clear(routes, n, level_d2.data(), gap * gap)) {
+        if (tilt::keeps_clear(routes, n, level_d2.get(), gap * gap)) {
             leaned = true;
             break;
         }
@@ -711,8 +711,8 @@ void tilt_runs(const SystemPathData& data, GlobalRoute* routes, int n) {
         tilt::set_tilt(data, routes, n, 0.0f);
     // Then each route that can runs as one straight line, wherever that keeps every pair a
     // full haloed tube's width apart: a straight line takes no slack from the level layout.
-    std::vector<float>& strict_d2 = level_d2;
-    std::fill(strict_d2.begin(), strict_d2.end(), std::numeric_limits<float>::max());
+    float* strict_d2 = level_d2.get();
+    std::fill(strict_d2, strict_d2 + pairs, std::numeric_limits<float>::max());
     for (int i = 0; i < n; ++i) {
         GlobalRoute& g = routes[i];
         if (!tilt::can_run_straight(data, g))
@@ -720,7 +720,7 @@ void tilt_runs(const SystemPathData& data, GlobalRoute* routes, int n) {
         const int32_t from = g.run_from_y, to = g.run_to_y;
         g.run_from_y = g.start_y;
         g.run_to_y = g.end_y;
-        if (!tilt::keeps_clear(routes, n, strict_d2.data(), gap * gap)) {
+        if (!tilt::keeps_clear(routes, n, strict_d2, gap * gap)) {
             g.run_from_y = from;
             g.run_to_y = to;
         }
