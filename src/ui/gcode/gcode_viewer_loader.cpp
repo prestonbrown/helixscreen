@@ -283,6 +283,9 @@ build_3d_geometry_in_budget(const helix::gcode::ParsedGCodeFile& file, const cha
 }
 #endif
 
+namespace helix::gcode_viewer {
+namespace {
+
 /// What a full load builds once its parse is done.
 enum class LoadBuild {
     Build3D,    ///< the 3D mesh
@@ -292,12 +295,15 @@ enum class LoadBuild {
 
 /// The one answer to "will this load build 3D?", asked when the parse is
 /// planned (for its arc tolerance) and again when the build step runs.
-static LoadBuild decide_load_build(bool gpu_given_up, bool using_2d_mode) {
+LoadBuild decide_load_build(bool gpu_given_up, bool using_2d_mode) {
     if (using_2d_mode) {
         return LoadBuild::TwoDOnly;
     }
     return gpu_given_up ? LoadBuild::GpuGivenUp : LoadBuild::Build3D;
 }
+
+} // namespace
+} // namespace helix::gcode_viewer
 
 /// Whether a load of a @p file_size byte file streams. A screen's opt-out
 /// only counts when this viewer will render 3D and the full parse fits RAM;
@@ -601,7 +607,8 @@ static void ui_gcode_viewer_load_file_async(lv_obj_t* obj, const char* file_path
 #endif
     // Only a parse the 2D preview alone draws takes the coarser arc chords.
     const float arc_tolerance_mm =
-        decide_load_build(gpu_given_up, st->is_using_2d_mode()) == LoadBuild::Build3D
+        helix::gcode_viewer::decide_load_build(gpu_given_up, st->is_using_2d_mode()) ==
+                helix::gcode_viewer::LoadBuild::Build3D
             ? helix::gcode::kArcChordTolerance3DMm
             : helix::gcode::kArcChordTolerance2DMm;
     st->start_build([st, obj = helix::ui::WeakWidget(obj), path = std::string(file_path), gen,
@@ -673,7 +680,9 @@ static void ui_gcode_viewer_load_file_async(lv_obj_t* obj, const char* file_path
                 // build runs on demand from helix::ui::gcode_viewer_set_render_mode().
                 // Segments are deliberately retained even after the build so the 2D
                 // renderer can walk them when the user switches back.
-                switch (decide_load_build(gpu_given_up, st->is_using_2d_mode())) {
+                using helix::gcode_viewer::LoadBuild;
+                switch (
+                    helix::gcode_viewer::decide_load_build(gpu_given_up, st->is_using_2d_mode())) {
                 case LoadBuild::GpuGivenUp:
                     spdlog::debug("[GCode Viewer] GPU path given up this session - 2D");
                     result->force_2d = true;
