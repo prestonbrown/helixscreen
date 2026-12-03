@@ -346,5 +346,227 @@ if d.get('crash_txt'):
     print('--- Crash Info ---')
     print(d['crash_txt'])
 "
+        python3 - "$TMPJSON" <<'OOM_PY'
+import json
+import math
+import re
+import sys
+
+with open(sys.argv[1], 'r', encoding='utf-8', errors='replace') as fh:
+    d = json.load(fh)
+
+klog = d.get('kernel_log') or {}
+sysinfo = d.get('system') or {}
+reports = klog.get('oom_reports') or []
+klines = klog.get('lines') or []
+buddyinfo = sysinfo.get('buddyinfo') or ''
+pagetypeinfo = sysinfo.get('pagetypeinfo') or ''
+
+if not (reports or klines or buddyinfo or pagetypeinfo):
+    sys.exit(0)
+
+
+def fmt_kb(kb):
+    if kb >= 1024 * 1024:
+        return f'{kb / (1024 * 1024):.1f} GB ({kb} kB)'
+    if kb >= 1024:
+        return f'{kb / 1024:.1f} MB ({kb} kB)'
+    return f'{kb} kB'
+
+
+def strip_stamp(line):
+    return re.sub(r'^\[\s*\d+\.\d+\]\s*', '', line).strip()
+
+
+def parse_buddyinfo(text):
+    zones = []
+    for raw in text.splitlines():
+        m = re.match(r'^(Node\s+\d+,\s+zone\s+\S+)\s+([\d\s]+)$', raw.strip())
+        if not m:
+            continue
+        label = re.sub(r'\s+', ' ', m.group(1))
+        counts = [int(x) for x in m.group(2).split()]
+        orders = {i: c for i, c in enumerate(counts)}
+        zones.append((label, orders))
+    return zones
+
+
+def parse_meminfo_zones(lines):
+    zones = []
+    for raw in lines:
+        body = strip_stamp(raw)
+        # show_free_areas prints "Node 0 Normal: 31*4kB (UME) ..." on NUMA
+        # kernels and "Normal: 8*4kB (U) ..." on !CONFIG_NUMA ARM32/MIPS.
+        m = re.match(r'^((?:Node\s+\d+,?\s+)?(?:zone\s+)?[A-Za-z][A-Za-z0-9_ ]*?):\s*(.+)$', body)
+        if not m:
+            continue
+        pairs = re.findall(r'(\d+)\*(\d+)kB', m.group(2))
+        if not pairs:
+            continue
+        label = re.sub(r'\s+', ' ', m.group(1)).strip()
+        orders = {}
+        for cnt_s, sz_s in pairs:
+            sz = int(sz_s)
+            if sz < 4 or (sz & (sz - 1)) != 0:
+                continue
+            order = int(round(math.log2(sz // 4)))
+            orders[order] = orders.get(order, 0) + int(cnt_s)
+        if orders:
+            zones.append((label, orders))
+    return zones
+
+
+def render_zones(zones, req_orders):
+    for label, orders in zones:
+        total_kb = sum(cnt * (4 << o) for o, cnt in orders.items())
+        nonzero = [o for o, cnt in orders.items() if cnt > 0]
+        if nonzero:
+            hi = max(nonzero)
+            largest = f'{4 << hi} kB [order {hi}]'
+        else:
+            largest = '0 kB'
+        print(f'  Zone: {label} (total free: {fmt_kb(total_kb)}, largest block: {largest})')
+        max_o = max(list(orders.keys()) + list(req_orders) + [0])
+        print('    order   block    blocks        free')
+        for o in range(max_o + 1):
+            cnt = orders.get(o, 0)
+            blk = 4 << o
+            free = cnt * blk
+            mark = '  <-- requested' if o in req_orders else ''
+            print(f'    {o:5d}  {blk:5d}kB  {cnt:8d}  {free:8d} kB{mark}')
+        for ro in sorted(req_orders):
+            ge_kb = sum(cnt * (4 << o) for o, cnt in orders.items() if o >= ro)
+            lt_kb = total_kb - ge_kb
+            pct = (100.0 * lt_kb / total_kb) if total_kb > 0 else 0.0
+            print(
+                f'    order={ro} ({4 << ro} kB): {ge_kb} kB free in >=order-{ro} '
+                f'vs {lt_kb} kB in smaller blocks ({pct:.0f}% below)'
+            )
+
+
+print()
+print('--- Kernel OOM / Memory Fragmentation ---')
+src = klog.get('source', '?')
+if src and src != '?':
+    print(f'Kernel log source: {src}')
+
+all_req_orders = set()
+
+if reports:
+    rm = klog.get('reports_matched', len(reports))
+    rt = klog.get('reports_truncated', False)
+    print(f'OOM Reports: {len(reports)} (matched={rm}, truncated={rt})')
+    for idx, rep in enumerate(reports, 1):
+        print()
+        print(f'  [Report {idx}/{len(reports)}]')
+        invoker = strip_stamp(rep[0]) if rep else ''
+        req = set()
+        for m in re.finditer(r'order=(\d+)', invoker):
+            o = int(m.group(1))
+            req.add(o)
+            all_req_orders.add(o)
+        print(f'  Invoker: {invoker}')
+
+        # Call trace frames + kernel modules mentioned. Covers arm64/x86/MIPS
+        # ("Call trace:"/"Call Trace:") and ARM32 ("Backtrace:" or bare
+        # "[<addr>] (func) from [<addr>] ..." lines after Hardware name).
+        trace = []
+        modules = []
+        in_trace = False
+        before_meminfo = True
+        for line in rep[1:]:
+            body = strip_stamp(line)
+            if body.startswith('Mem-Info:') or body.startswith('Tasks state'):
+                in_trace = False
+                before_meminfo = False
+                continue
+            if re.match(r'^(?:Call [Tt]race|Backtrace):', body):
+                in_trace = True
+                continue
+            is_arm32_frame = before_meminfo and re.match(r'^\[<[0-9a-fA-F]+>\]', body)
+            if in_trace or is_arm32_frame:
+                if not body:
+                    in_trace = False
+                    continue
+                trace.append(body)
+                for mm in re.findall(r'\[([A-Za-z0-9_.-]+)\]', body):
+                    if mm not in modules:
+                        modules.append(mm)
+        if trace:
+            mod_note = f' (modules: {", ".join(modules)})' if modules else ''
+            print(f'  Call trace{mod_note}:')
+            for frame in trace[:20]:
+                print(f'    {frame}')
+        else:
+            print('  Call trace: (none found in report)')
+
+        zones = parse_meminfo_zones(rep)
+        if zones:
+            print('  Free lists at OOM:')
+            render_zones(zones, req)
+
+        # Task table: "[  pid  ]  uid  tgid  total_vm  rss ... name"
+        tasks = []
+        for line in rep:
+            body = strip_stamp(line)
+            m = re.match(r'^\[\s*(\d+)\]\s+(.+)$', body)
+            if not m:
+                continue
+            parts = m.group(2).split()
+            if len(parts) < 5 or not parts[3].isdigit():
+                continue
+            tasks.append((int(parts[3]), int(m.group(1)), parts[-1]))
+        if tasks:
+            tasks.sort(key=lambda t: t[0], reverse=True)
+            print('  Top processes by RSS:')
+            for rss_pages, pid, name in tasks[:8]:
+                rss_mb = rss_pages * 4.0 / 1024.0
+                print(f'    pid={pid:<6d}  {rss_mb:6.1f} MB ({rss_pages} pages)  {name}')
+
+        closers = []
+        for line in rep[1:]:
+            body = strip_stamp(line)
+            low = body.lower()
+            if (
+                body.startswith('[helix] ')
+                or 'oom-kill:' in low
+                or 'killed process' in low
+                or 'out of memory:' in low
+                or 'out of memory and no killable' in low
+                or 'skip killing the task' in low
+                or 'is already exiting' in low
+            ):
+                closers.append(body)
+        if closers:
+            print('  Outcome:')
+            for c in closers:
+                print(f'    {c}')
+elif klines:
+    print(f'Kernel kill/fault lines ({len(klines)}):')
+    for line in klines[-15:]:
+        print(f'  {line}')
+
+if buddyinfo:
+    print()
+    print('  --- /proc/buddyinfo (at bundle time) ---')
+    bzones = parse_buddyinfo(buddyinfo)
+    if bzones:
+        render_zones(bzones, all_req_orders)
+    else:
+        for line in buddyinfo.splitlines():
+            print(f'  {line}')
+
+if pagetypeinfo:
+    print()
+    if pagetypeinfo.startswith('skipped:'):
+        print(f'Pagetypeinfo: {pagetypeinfo}')
+    else:
+        print('  --- /proc/pagetypeinfo ---')
+        pt_lines = pagetypeinfo.splitlines()
+        for line in pt_lines[:40]:
+            print(f'  {line}')
+        if len(pt_lines) > 40:
+            print(f'  ... ({len(pt_lines) - 40} more lines)')
+OOM_PY
         ;;
 esac

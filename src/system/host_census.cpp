@@ -141,7 +141,22 @@ std::vector<CensusProcess> census_processes(const std::string& proc_root, size_t
     return out;
 }
 
-HostCensus collect_host_census(const std::string& root) {
+std::string read_proc_table(const std::string& proc_root, const char* name, size_t max_bytes) {
+    if (max_bytes == 0)
+        return {};
+    auto body = helix::text_io::read_file(proc_root + "/" + name, max_bytes + 1);
+    if (!body)
+        return {};
+    if (body->size() <= max_bytes)
+        return std::move(*body);
+    const size_t last_newline = body->rfind('\n', max_bytes - 1);
+    body->resize(last_newline == std::string::npos ? max_bytes : last_newline);
+    *body +=
+        "\n[helix] /proc/" + std::string(name) + " cut at " + std::to_string(max_bytes) + " bytes";
+    return std::move(*body);
+}
+
+HostCensus collect_host_census(const std::string& root, bool printing) {
     HostCensus census;
     for (const char* rel : {"/etc/os-release", "/usr/lib/os-release"}) {
         if (auto body = helix::text_io::read_file(root + rel)) {
@@ -162,7 +177,13 @@ HostCensus collect_host_census(const std::string& root) {
         census.failed_units = failed_units_from(status, output);
     }
 
-    census.processes = census_processes(root.empty() ? "/proc" : root + "/proc", kMaxProcesses);
+    const std::string proc_root = root.empty() ? "/proc" : root + "/proc";
+    census.processes = census_processes(proc_root, kMaxProcesses);
+    census.buddyinfo = read_proc_table(proc_root, "buddyinfo", kMaxBuddyinfoBytes);
+    if (printing)
+        census.pagetypeinfo_skipped = kPagetypeinfoSkippedPrinting;
+    else
+        census.pagetypeinfo = read_proc_table(proc_root, "pagetypeinfo", kMaxPagetypeinfoBytes);
     return census;
 }
 
