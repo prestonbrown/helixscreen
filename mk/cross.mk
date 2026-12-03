@@ -1551,6 +1551,42 @@ DEPLOY_NO_TRACKER := --exclude='*.mod'
 DEPLOY_TAR_NO_TRACKER := --exclude='*.mod'
 DEPLOY_ASSET_DIRS := ui_xml assets config moonraker-plugin
 
+# The staged dev-feature build scripts/lab-farm.sh runs beside an install (#1910):
+# build/lab/<LAB_PLATFORM>.tar holding bin/helix-screen, helix-splash, helix-launcher.sh,
+# .build-features and .lab-platform (the name the runner checks: ad5m and cc1 share a build
+# dir), the asset dirs with the deploy excludes, and the prerendered images. It carries no
+# helix-watchdog, no platform/hooks.sh and no moonraker-plugin: the staged launcher then arms
+# no rollback guard and runs no platform start hook, and the app's plugin self-heal finds no
+# install.sh to point Moonraker's plugin link at the stage with. It does not compile; build first with
+# `make <platform>-docker` (never HELIX_PACKAGING=1: a packaged binary has no ctl server).
+# LAB_PLATFORM names the payload; ad5m and cc1 share build/armv7, so each comes from its own
+# build of that tree.
+#   make lab-payload LAB_PLATFORM=pi|pi32|mips|ad5m|cc1|k2|snapmaker-u1
+LAB_BUILD_DIR_ad5m := armv7
+LAB_BUILD_DIR_cc1 := armv7
+LAB_BIN_DIR = build/$(or $(LAB_BUILD_DIR_$(LAB_PLATFORM)),$(LAB_PLATFORM))/bin
+LAB_PAYLOAD = build/lab/$(LAB_PLATFORM).tar
+LAB_STAGE_TMP = build/lab/.stage-$(LAB_PLATFORM)
+LAB_ASSET_DIRS = $(filter-out moonraker-plugin,$(DEPLOY_ASSET_DIRS))
+
+.PHONY: lab-payload
+lab-payload:
+	@[ -n "$(LAB_PLATFORM)" ] || { echo "$(RED)Usage: make lab-payload LAB_PLATFORM=<pi|pi32|mips|ad5m|cc1|k2|snapmaker-u1>$(RESET)"; exit 2; }
+	$(call require-built,$(LAB_BIN_DIR),$(LAB_PLATFORM)-docker,helix-screen helix-splash .build-features)
+	@grep -qx 'remote_control=yes' $(LAB_BIN_DIR)/.build-features || { \
+		echo "$(RED)$(LAB_BIN_DIR) is a packaged build (remote_control=no): it has no ctl server to walk$(RESET)"; exit 1; }
+	@rm -rf $(LAB_STAGE_TMP) && mkdir -p $(LAB_STAGE_TMP)/bin
+	@cp $(LAB_BIN_DIR)/helix-screen $(LAB_BIN_DIR)/helix-splash $(LAB_BIN_DIR)/.build-features $(LAB_STAGE_TMP)/bin/
+	@cp scripts/helix-launcher.sh $(LAB_STAGE_TMP)/bin/ && chmod +x $(LAB_STAGE_TMP)/bin/*
+	@echo '$(LAB_PLATFORM)' > $(LAB_STAGE_TMP)/bin/.lab-platform
+	@COPYFILE_DISABLE=1 tar -cf - $(DEPLOY_TAR_EXCLUDES) $(if $(filter pi pi32,$(LAB_PLATFORM)),,$(DEPLOY_TAR_NO_TRACKER)) $(LAB_ASSET_DIRS) | tar -xof - -C $(LAB_STAGE_TMP)
+	@for d in prerendered printers/prerendered; do \
+		if [ -d build/assets/images/$$d ]; then mkdir -p $(LAB_STAGE_TMP)/assets/images/$$d && cp build/assets/images/$$d/*.bin $(LAB_STAGE_TMP)/assets/images/$$d/ 2>/dev/null; fi; \
+	done; true
+	@tar -cf $(LAB_PAYLOAD) -C $(LAB_STAGE_TMP) bin $(LAB_ASSET_DIRS)
+	@rm -rf $(LAB_STAGE_TMP)
+	@echo "$(GREEN)✓ $(LAB_PAYLOAD) from $(LAB_BIN_DIR)$(RESET)"
+
 # Binaries helix-screen now carries itself: the EGL rung and the fbdev rung.
 # An older deploy's copies would otherwise sit in bin/ as dead weight.
 # $(1) = SSH target, $(2) = install dir.

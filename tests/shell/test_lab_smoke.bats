@@ -26,7 +26,20 @@ case "$1" in
   status) printf '{"connection_state":%s,"klippy_state":0,"panel":"home"}\n' "${FAKE_CONN-2}" ;;
   navigate) [ "$2" = "${FAKE_FAIL_PANEL-}" ] && exit 1; echo "$2" >"$STATE"; rm -f "$OV"; echo '{}' ;;
   get) printf '{"name":"print_state","type":"STRING","value":"%s"}\n' "$(cat "$FAKE_CALLS.printstate" 2>/dev/null || echo standby)" ;;
-  click) touch "$OV"; [ -n "${FAKE_MODAL_AFTER_CLICK-}" ] && touch "$FAKE_CALLS.modal"; echo '{}' ;;
+  click)
+    # FAKE_HIDDEN: an opener this device hides; FAKE_BOX_HIDDEN: one inside a hidden container;
+    # FAKE_ABSENT: one not in the tree; FAKE_REFUSED: a visible one the click refuses.
+    case " ${FAKE_HIDDEN-} ${FAKE_BOX_HIDDEN-} ${FAKE_ABSENT-} " in
+      *" $2 "*) echo "Error: Widget not found: $2" >&2; exit 1 ;;
+    esac
+    [ "$2" = "${FAKE_REFUSED-}" ] && { echo "Error: Widget '$2' is disabled - a real tap would not reach it." >&2; exit 1; }
+    touch "$OV"; [ -n "${FAKE_MODAL_AFTER_CLICK-}" ] && touch "$FAKE_CALLS.modal"; echo '{}' ;;
+  state)
+    case " ${FAKE_HIDDEN-} " in *" $2 "*)
+      printf '{"flags":{"hidden":false},"path":"x/%s/ctl","target":{"flags":{"hidden":true},"path":"x/%s"}}\n' "$2" "$2"; exit 0 ;; esac
+    case " ${FAKE_BOX_HIDDEN-} " in *" $2 "*)
+      printf '{"flags":{"hidden":false},"path":"x/%s"}\n' "$2"; exit 0 ;; esac
+    echo "Error: Widget not found: $2" >&2; exit 1 ;;
   reset) rm -f "$OV"; rm -f "$FAKE_CALLS.modal"; echo home >"$STATE"; echo '{}' ;;
   current)
     if [ -e "$OV" ]; then o='["some_overlay"]'; else o='[]'; fi
@@ -136,7 +149,8 @@ SH
 }
 
 @test "an overlay that does not open fails its step" {
-    sed -i 's|click) touch "$OV";|click) :;|' "$FAKE"
+    sed -i 's|^    touch "$OV"; \[ -n "${FAKE_MODAL|    : ; [ -n "${FAKE_MODAL|' "$FAKE"
+    refute_grep '^    touch "$OV"' "$FAKE"
     run "$SMOKE" --bin "$FAKE" --out "$OUT" /s
     [ "$status" -eq 1 ]
     contains "FIRST FAILURE: controls-btn_motion: the overlay did not open" "$output"
@@ -245,4 +259,21 @@ SH
 @test "a non-http Moonraker value is a usage error" {
     run "$SMOKE" --bin "$FAKE" --out "$OUT" --moonraker printer.invalid /s
     [ "$status" -eq 2 ]
+}
+
+@test "an opener this device hides is SKIP with the reason, and the walk passes" {
+    FAKE_HIDDEN=row_sound FAKE_BOX_HIDDEN=row_calibration run "$SMOKE" --bin "$FAKE" --out "$OUT" /s
+    [ "$status" -eq 0 ]
+    grep -qx "settings-row_sound	SKIP	row_sound is hidden on this device" "$OUT/summary.tsv"
+    grep -qx "advanced-row_calibration	SKIP	row_calibration is inside a container hidden on this device" "$OUT/summary.tsv"
+    grep -qx "settings-row_display	PASS	" "$OUT/summary.tsv"
+    refute_grep "FAIL" "$OUT/summary.tsv"
+}
+
+@test "an opener absent from the tree, or one whose click is refused, is FAIL" {
+    FAKE_ABSENT=row_sound FAKE_REFUSED=btn_motion run "$SMOKE" --bin "$FAKE" --out "$OUT" /s
+    [ "$status" -eq 1 ]
+    grep -qx "settings-row_sound	FAIL	click row_sound: no such widget on settings" "$OUT/summary.tsv"
+    grep -q "^controls-btn_motion	FAIL	click btn_motion on controls was refused: .*is disabled" "$OUT/summary.tsv"
+    refute_grep "SKIP" "$OUT/summary.tsv"
 }
