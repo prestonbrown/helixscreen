@@ -221,6 +221,7 @@
 #include "detection_manager.h"
 #include "filament_sensor_manager.h"
 #include "gcode_file_modifier.h"
+#include "gcode_preview_cache.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "helix-xml/src/xml/lv_xml_translation.h"
 #include "hv/hlog.h" // libhv logging - sync level with spdlog
@@ -607,8 +608,9 @@ int Application::run(int argc, char** argv) {
         spdlog::warn("[Application] Booting in SAFE MODE — Moonraker connection deferred");
     }
 
-    // Cleanup stale temp files from G-code modifications
+    // Cleanup stale temp files from G-code modifications and interrupted preview downloads
     size_t cleaned = helix::gcode::GCodeFileModifier::cleanup_temp_files();
+    cleaned += helix::gcode::preview_cache_sweep_partials(get_helix_cache_dir("gcode_temp"));
     if (cleaned > 0) {
         spdlog::info("[Application] Cleaned up {} stale G-code temp file(s)", cleaned);
     }

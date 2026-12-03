@@ -4,6 +4,8 @@
 #include "gcode_preview_cache.h"
 
 #include "config.h"
+#include "helix_fs.h"
+#include "i_moonraker_sub_apis.h"
 #include "utils/network_validation.h"
 
 #include <cstdio>
@@ -82,6 +84,30 @@ bool preview_cache_try_remove(const std::string& path) {
         return false;
     }
     return std::remove(path.c_str()) == 0;
+}
+
+size_t preview_cache_sweep_partials(const std::string& cache_dir) {
+    if (cache_dir.empty()) {
+        return 0;
+    }
+    auto entries = helix::fs::list_dir(cache_dir);
+    if (!entries) {
+        return 0;
+    }
+    const std::string_view suffix = helix::ITransfersAPI::kPartialSuffix;
+    size_t removed = 0;
+    for (const auto& entry : *entries) {
+        if (!entry.is_regular) {
+            continue;
+        }
+        if (entry.name.size() >= suffix.size() &&
+            entry.name.compare(entry.name.size() - suffix.size(), suffix.size(), suffix) == 0) {
+            if (helix::fs::remove(entry.path)) {
+                ++removed;
+            }
+        }
+    }
+    return removed;
 }
 
 PreviewCacheLease::PreviewCacheLease(std::string path) : path_(std::move(path)) {

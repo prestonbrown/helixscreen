@@ -27,6 +27,10 @@ void preview_cache_release(const std::string& path);
 /// Returns true if std::remove() succeeded.
 bool preview_cache_try_remove(const std::string& path);
 
+/// Remove stale partial download files (*".part") left in @p cache_dir by an
+/// interrupted run. Complete cached files are untouched.
+size_t preview_cache_sweep_partials(const std::string& cache_dir);
+
 /// Move-only RAII lease on a cached preview file path.
 /// Releases its refcount on reset/destruction without unlinking; call
 /// release_and_try_remove() to unlink once no other owner retains the path.

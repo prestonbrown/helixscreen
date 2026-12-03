@@ -604,3 +604,24 @@ TEST_CASE_METHOD(FetcherFixture,
     fetcher_.discard_file();
     CHECK_FALSE(std::filesystem::exists(second));
 }
+
+TEST_CASE_METHOD(FetcherFixture,
+                 "Fetcher: preview_cache_sweep_partials removes stale .part files and keeps "
+                 "complete copies",
+                 "[gcode_preview_fetcher]") {
+    const auto dir = cache_.dir / "gcode_temp";
+    std::filesystem::create_directories(dir);
+    const auto complete = dir / "preview_123.gcode";
+    const auto part1 = dir / "preview_123.gcode.1.part";
+    const auto part2 = dir / "preview_456.gcode.part";
+    {
+        std::ofstream(complete, std::ios::binary) << "G1 X1\n";
+        std::ofstream(part1, std::ios::binary) << "partial";
+        std::ofstream(part2, std::ios::binary) << "partial";
+    }
+
+    CHECK(helix::gcode::preview_cache_sweep_partials(dir.string()) == 2);
+    CHECK(std::filesystem::exists(complete));
+    CHECK_FALSE(std::filesystem::exists(part1));
+    CHECK_FALSE(std::filesystem::exists(part2));
+}

@@ -21,6 +21,7 @@
 #include "thumbnail_rules.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cerrno>
 #include <cstdio>
 #include <cstring>

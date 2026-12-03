@@ -309,19 +309,62 @@ TEST_CASE_METHOD(print_status_preview_test::PrintStatusPreviewFixture,
         controller.cancel_pending_load();
     }
 
-    SECTION("a full-parse handoff is declined when the destination viewer streams") {
-        helix::ScopedEnv force_stream("HELIX_GCODE_STREAMING", "on");
-        auto file = make_minimal_gcode_file(kFile);
+    SECTION("a full-parse handoff is declined when the destination viewer streams and frees its "
+            "parse") {
+        {
+            helix::ScopedEnv force_stream("HELIX_GCODE_STREAMING", "on");
+            auto file = make_minimal_gcode_file(kFile);
+            helix::test_access::gcode_viewer_install_loaded_file(src, std::move(file));
+            const std::string temp_path = plant_temp_gcode(kFile);
+            REQUIRE(helix::ui::gcode_viewer_park_handoff(src, kFile, temp_path));
+
+            CHECK_FALSE(helix::ui::gcode_viewer_adopt_handoff(viewer, kFile));
+            CHECK_FALSE(helix::ui::gcode_viewer_has_content(viewer));
+            // Backing file stays leased for streaming fetch until discarded/expired.
+            CHECK(helix::ui::gcode_viewer_has_handoff_for(kFile));
+            CHECK(std::filesystem::exists(temp_path));
+        }
+
+        // With streaming off, a second adopt still returns false — proving the
+        // full ParsedGCodeFile was freed when declined, leaving only the file lease.
+        helix::ScopedEnv no_stream("HELIX_GCODE_STREAMING", "off");
+        CHECK_FALSE(helix::ui::gcode_viewer_adopt_handoff(viewer, kFile));
+        helix::ui::gcode_viewer_discard_handoff();
+    }
+
+    SECTION("a full-parse handoff with unknown backing size (0) is declined") {
+        auto file = make_minimal_gcode_file("nonexistent_backing_file.gcode");
         helix::test_access::gcode_viewer_install_loaded_file(src, std::move(file));
-        const std::string temp_path = plant_temp_gcode(kFile);
-        REQUIRE(helix::ui::gcode_viewer_park_handoff(src, kFile, temp_path));
+        REQUIRE(helix::ui::gcode_viewer_park_handoff(src, kFile));
 
         CHECK_FALSE(helix::ui::gcode_viewer_adopt_handoff(viewer, kFile));
         CHECK_FALSE(helix::ui::gcode_viewer_has_content(viewer));
-        // Backing file stays leased for streaming fetch until discarded/expired.
-        CHECK(std::filesystem::exists(temp_path));
-        helix::ui::gcode_viewer_discard_handoff();
-        CHECK_FALSE(std::filesystem::exists(temp_path));
+        CHECK_FALSE(helix::ui::gcode_viewer_has_handoff());
+    }
+
+    SECTION("a streaming controller handoff is adopted without re-indexing") {
+        helix::ScopedEnv force_stream("HELIX_GCODE_STREAMING", "on");
+        const std::string temp_path = plant_temp_gcode(kFile);
+        {
+            std::ofstream out(temp_path, std::ios::binary | std::ios::trunc);
+            out << ";LAYER:0\nG0 Z0.2\nG1 X10 Y0 E1\n;LAYER:1\nG0 Z0.4\nG1 X10 Y10 E2\n";
+        }
+        helix::ui::gcode_viewer_load_file(src, temp_path.c_str());
+        REQUIRE(wait_until([&]() { return helix::ui::gcode_viewer_has_content(src); }, 5000));
+        REQUIRE(helix::ui::gcode_viewer_get_parsed_file(src) == nullptr); // streaming, not full
+        REQUIRE(helix::ui::gcode_viewer_get_layer_count(src) > 0);
+
+        REQUIRE(helix::ui::gcode_viewer_park_handoff(src, kFile, temp_path));
+        CHECK_FALSE(helix::ui::gcode_viewer_has_content(src));
+
+        std::string adopted_path;
+        REQUIRE(helix::ui::gcode_viewer_adopt_handoff(viewer, kFile, &adopted_path));
+        CHECK(adopted_path == temp_path);
+        CHECK(helix::ui::gcode_viewer_has_content(viewer));
+        CHECK(helix::ui::gcode_viewer_get_parsed_file(viewer) == nullptr);
+        CHECK(helix::ui::gcode_viewer_get_layer_count(viewer) > 0);
+        helix::ui::gcode_viewer_clear(viewer);
+        std::filesystem::remove(temp_path);
     }
 
     controller.detach_widgets();

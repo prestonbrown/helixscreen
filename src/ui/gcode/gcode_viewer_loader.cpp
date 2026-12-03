@@ -1005,9 +1005,10 @@ bool helix::ui::gcode_viewer_adopt_handoff(lv_obj_t* dest_viewer, const std::str
     }
 
     // Honor the destination viewer's streaming policy: DetailView opts out of
-    // streaming on 3D builds, so a full parse of a large file must not force
-    // PrintStatus off streaming (and onto a full 3D mesh for the whole print).
-    if (!has_stream && has_full && load_streams(st, slot.source_file_bytes, false)) {
+    // streaming on 3D builds, so a full parse of a large file — or one whose
+    // backing size is unknown (0) — must not force PrintStatus off streaming.
+    if (!has_stream && has_full &&
+        (slot.source_file_bytes == 0 || load_streams(st, slot.source_file_bytes, false))) {
         spdlog::info("[GCode Viewer] Declining full-parse handoff for '{}' (destination viewer "
                      "streams {}KB); keeping file lease for streaming load",
                      file_key, slot.source_file_bytes / 1024);
