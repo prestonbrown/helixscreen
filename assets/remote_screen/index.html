@@ -101,20 +101,43 @@
     if (!document.hidden && info && !pairing()) timer = setTimeout(next, ms);
   }
 
-  function next() {
+  // The tag of the frame on screen. Sent back as If-None-Match, it gets a 304 with no
+  // body while that frame is still the current one.
+  var shownTag = null;
+  function waiting() {
+    setStatus("Waiting for the printer screen…");
+    schedule(kRetryMs);
+  }
+  function showFrame(blob, tag) {
+    var url = URL.createObjectURL(blob);
+    // Decoded off screen first, so the old frame stays up until the new one is ready.
     var probe = new Image();
     probe.onload = function () {
-      if (pairing()) return;
-      img.src = probe.src;
+      if (pairing()) { URL.revokeObjectURL(url); return; }
+      var old = img.getAttribute("src");
+      img.src = url;
+      if (old && old.indexOf("blob:") === 0) URL.revokeObjectURL(old);
+      shownTag = tag;
       setStatus("");
       schedule(kPollMs);
     };
-    probe.onerror = function () {
-      setStatus("Waiting for the printer screen…");
-      schedule(kRetryMs);
-    };
+    probe.onerror = function () { URL.revokeObjectURL(url); waiting(); };
+    probe.src = url;
+  }
+
+  function next() {
+    var headers = {};
+    if (shownTag && img.getAttribute("src")) headers["If-None-Match"] = shownTag;
     // viewer=1 marks a person watching, which keeps the printer's screen from sleeping.
-    probe.src = "snapshot.jpg?viewer=1&t=" + Date.now();
+    fetch("snapshot.jpg?viewer=1&t=" + Date.now(), { cache: "no-store", headers: headers })
+      .then(function (r) {
+        if (pairing()) return;
+        if (r.status === 304) { setStatus(""); schedule(kPollMs); return; }
+        if (!r.ok) { waiting(); return; }
+        var tag = r.headers.get("ETag");
+        return r.blob().then(function (b) { showFrame(b, tag); });
+      })
+      .catch(waiting);
   }
 
   document.addEventListener("visibilitychange", function () {
@@ -148,7 +171,10 @@
     show(pair, pairing());
     if (pairing()) {
       schedule(0);
+      var shown = img.getAttribute("src");
+      if (shown && shown.indexOf("blob:") === 0) URL.revokeObjectURL(shown);
       img.removeAttribute("src");
+      shownTag = null;
     } else if (!polling) {
       schedule(0);
     }

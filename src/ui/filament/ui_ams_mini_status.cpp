@@ -1788,7 +1788,11 @@ static bool rebuild_spools(AmsMiniStatusData* data) {
         // A column-flow cell spaces its children by pad_row, which the
         // component sets to the same space_xxs `gap` the height budget counts
         // once between the spool and the text block.
-        lv_obj_set_flex_flow(cell, LV_FLEX_FLOW_COLUMN_REVERSE);
+        // Only when it differs: every set repaints the cell, and a rebuild runs on each
+        // slot change.
+        if (lv_obj_get_style_layout(cell, LV_PART_MAIN) != LV_LAYOUT_FLEX ||
+            lv_obj_get_style_flex_flow(cell, LV_PART_MAIN) != LV_FLEX_FLOW_COLUMN_REVERSE)
+            lv_obj_set_flex_flow(cell, LV_FLEX_FLOW_COLUMN_REVERSE);
 
         // The graphic renders itself from the per-slot subjects; its size is
         // the one thing the cell still owes it (no-op unless the measured
@@ -1835,8 +1839,10 @@ static bool rebuild_spools(AmsMiniStatusData* data) {
             lv_obj_set_width(mat, text_w);
             // One line: every layout sizes its cells for the widest name, so a
             // shortened one is only the bypass's or a name past the cap.
-            lv_label_set_long_mode(mat, LV_LABEL_LONG_MODE_DOTS);
-            lv_label_set_max_lines(mat, 1);
+            if (lv_label_get_long_mode(mat) != LV_LABEL_LONG_MODE_DOTS)
+                lv_label_set_long_mode(mat, LV_LABEL_LONG_MODE_DOTS);
+            if (lv_label_get_max_lines(mat) != 1)
+                lv_label_set_max_lines(mat, 1);
             lv_obj_set_state(mat, LV_STATE_USER_1, ghosted);
             // DECLARATIVE_OK: the font is measured against the grid cell.
             if (grid.name_font && grid.name_font != mat_font)

@@ -20,7 +20,9 @@
 #include "lvgl/lvgl.h"
 #include "lvgl/src/others/translation/lv_translation.h"
 #include "printer_temperature_state.h" // helix::ChamberMode
+#include "system/subject_registry.h"
 #include "theme_manager.h"
+#include "ui/ui_widget_helpers.h"
 #include "widget_data_registry.h"
 
 #include <spdlog/spdlog.h>
@@ -220,8 +222,7 @@ static void update_heating_color(TempDisplayData* data) {
     // Sensor-only mode: no target binding, so no heating state to show
     // Keep text_primary for readability (e.g., chamber temp sensor)
     if (!data->has_target_binding) {
-        lv_obj_set_style_text_color(data->current_label, theme_manager_get_color("text"),
-                                    LV_PART_MAIN);
+        helix::ui::set_local_text_color(data->current_label, theme_manager_get_color("text"));
         return;
     }
 
@@ -244,7 +245,7 @@ static void update_heating_color(TempDisplayData* data) {
             shown_deci, data->target_deci, mode,
             helix::ui::temperature::kDefaultAtTempToleranceDeci);
         lv_color_t color = helix::ui::temperature::get_heating_state_color(state);
-        lv_obj_set_style_text_color(data->current_label, color, LV_PART_MAIN);
+        helix::ui::set_local_text_color(data->current_label, color);
         return;
     }
 
@@ -252,7 +253,7 @@ static void update_heating_color(TempDisplayData* data) {
     // resolves to Off (muted/gray) via get_heating_state_color(current, 0).
     lv_color_t color = get_heating_state_color(shown_deci, data->target_deci,
                                                helix::ui::temperature::kDefaultAtTempToleranceDeci);
-    lv_obj_set_style_text_color(data->current_label, color, LV_PART_MAIN);
+    helix::ui::set_local_text_color(data->current_label, color);
 }
 
 /**
@@ -401,15 +402,18 @@ static void current_temp_observer_cb(lv_observer_t* observer, lv_subject_t* subj
         return;
     }
 
-    int deci = lv_subject_get_int(subject);
+    const int deci = helix::ui::temperature::displayed_reading_deci(subject);
     data->current_deci = deci;
     data->current_temp = deci_to_degrees(deci);
 
     // Update color since it depends on current vs target comparison
     update_heating_color(data);
 
-    format_deci_temp(data->current_text_buf, sizeof(data->current_text_buf), deci);
-    lv_subject_set_string(&data->current_text_subject, data->current_text_buf);
+    // Status re-notifies an unchanged reading on every frame (the graphs sample it), so
+    // the label takes new text only when the shown text differs.
+    char text[sizeof(data->current_text_buf)];
+    format_deci_temp(text, sizeof(text), deci);
+    helix::ui::copy_string_if_changed(&data->current_text_subject, text);
 }
 
 /** Observer callback for target temperature subject */
@@ -676,7 +680,9 @@ static void ui_temp_display_apply_cb(lv_xml_parser_state_t* state, const char** 
             if (subject && data && data->current_label) {
                 lv_subject_add_observer_obj(subject, current_temp_observer_cb, data->current_label,
                                             nullptr);
-                int deci = lv_subject_get_int(subject);
+                helix::ui::temperature::rerender_when_viewer_leaves(data->current_label,
+                                                                    current_temp_observer_cb);
+                const int deci = helix::ui::temperature::displayed_reading_deci(subject);
                 data->current_deci = deci;
                 data->current_temp = deci_to_degrees(deci);
                 format_deci_temp(data->current_text_buf, sizeof(data->current_text_buf), deci);

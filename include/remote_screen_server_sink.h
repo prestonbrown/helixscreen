@@ -14,6 +14,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -44,9 +45,14 @@ constexpr const char* kScreenHiddenMessage = "Screen hidden while the pairing co
 /// kScreenHiddenMessage centered on it (left out when the frame is too small to hold it).
 void draw_screen_placeholder_rgb888(int w, int h, std::vector<uint8_t>& rgb);
 
+/// The entity tag of a served JPEG: a quoted 64-bit FNV-1a digest of its bytes, so two
+/// snapshots share a tag exactly when a client would receive the same bytes.
+std::string snapshot_etag(const std::vector<uint8_t>& jpeg);
+
 struct EncodedSnapshot {
     std::shared_ptr<const std::vector<uint8_t>> jpeg;
     uint64_t generation = 0;
+    std::string etag; ///< snapshot_etag() of `jpeg`
     int w = 0;
     int h = 0;
 };
@@ -82,7 +88,10 @@ class ScreenFrameStore {
 
     /// Copy one dirty rect in, (re)allocating the shadow at the frame's display size
     /// and pixel format. The generation advances on the refresh's last rect, so a
-    /// waiter never sees a screen painted only partway.
+    /// waiter never sees a screen painted only partway, and only when the refresh
+    /// changed a pixel, delivered the first frame or a requested full repaint, or
+    /// switched between the screen and the placeholder. A repaint of identical pixels
+    /// costs no encode and sends no stream part.
     void on_frame(const RemoteScreenFrame& f);
 
     enum class Need { Ready, FullRedraw };
@@ -153,6 +162,11 @@ class ScreenFrameStore {
     bool awaiting_full_ = false;
     /// A rect of the refresh in progress was copied.
     bool refresh_copied_ = false;
+    /// A rect of the refresh in progress changed a shadow pixel.
+    bool refresh_changed_ = false;
+    /// clean_ as of the last generation, so a switch to or from the placeholder is a
+    /// new generation even when no pixel moved.
+    bool clean_at_generation_ = true;
     uint64_t full_generation_ = 0;
 
     /// The shadow holds no pixels drawn while a secret was on the display. An empty
@@ -168,8 +182,10 @@ class ScreenFrameStore {
     std::shared_ptr<const std::vector<uint8_t>> placeholder_jpeg_;
     int placeholder_w_ = 0;
     int placeholder_h_ = 0;
+    std::string placeholder_etag_;
     std::shared_ptr<const std::vector<uint8_t>> cached_jpeg_;
     uint64_t cached_generation_ = 0;
+    std::string cached_etag_;
     int cached_w_ = 0;
     int cached_h_ = 0;
     std::chrono::steady_clock::time_point last_encode_{};

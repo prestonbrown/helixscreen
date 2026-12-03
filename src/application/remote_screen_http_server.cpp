@@ -297,6 +297,34 @@ struct ScreenHttpServer::Impl {
     uint64_t next_upload_id = 1;
 };
 
+bool snapshot_not_modified(std::string_view if_none_match, std::string_view etag) {
+    if (etag.empty() || if_none_match.size() > kMaxIfNoneMatchBytes) {
+        return false;
+    }
+    size_t pos = 0;
+    while (pos <= if_none_match.size()) {
+        size_t end = if_none_match.find(',', pos);
+        if (end == std::string_view::npos) {
+            end = if_none_match.size();
+        }
+        std::string_view entry = if_none_match.substr(pos, end - pos);
+        while (!entry.empty() && (entry.front() == ' ' || entry.front() == '\t')) {
+            entry.remove_prefix(1);
+        }
+        while (!entry.empty() && (entry.back() == ' ' || entry.back() == '\t')) {
+            entry.remove_suffix(1);
+        }
+        if (entry.size() > 2 && entry.substr(0, 2) == "W/") {
+            entry.remove_prefix(2);
+        }
+        if (entry == etag) {
+            return true;
+        }
+        pos = end + 1;
+    }
+    return false;
+}
+
 bool setup_route_changes_state(SetupRoute route) {
     switch (route) {
     case SetupRoute::GetLayout:
@@ -417,9 +445,15 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
             resp->headers["Retry-After"] = "1";
             return static_cast<int>(HTTP_STATUS_SERVICE_UNAVAILABLE);
         }
-        resp->content_type = IMAGE_JPEG;
         // Lets a page that polls ignore a frame older than one it already shows.
         resp->headers["X-Frame-Generation"] = std::to_string(snap->generation);
+        // The tag names the exact bytes below, so a 304 is sent only to a client that
+        // already holds them: it learns nothing a 200 would not have shown it.
+        resp->headers["ETag"] = snap->etag;
+        if (snapshot_not_modified(req->GetHeader("If-None-Match"), snap->etag)) {
+            return static_cast<int>(HTTP_STATUS_NOT_MODIFIED);
+        }
+        resp->content_type = IMAGE_JPEG;
         resp->body.assign(reinterpret_cast<const char*>(snap->jpeg->data()), snap->jpeg->size());
         return static_cast<int>(HTTP_STATUS_OK);
     });

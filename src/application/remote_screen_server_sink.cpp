@@ -4,6 +4,7 @@
 #include "remote_screen_server_sink.h"
 
 #include "bitmap_font_5x7.h"
+#include "fnv1a.h"
 #include "jpeg_encode.h"
 #include "memory_utils.h"
 #include "remote_screen_blit.h"
@@ -11,6 +12,7 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <cstdio>
 #include <cstring>
 #include <thread>
 #include <utility>
@@ -19,6 +21,13 @@ namespace helix {
 
 SnapshotRateCap snapshot_rate_cap(bool constrained_host) {
     return constrained_host ? SnapshotRateCap{5, 1} : SnapshotRateCap{5, 2};
+}
+
+std::string snapshot_etag(const std::vector<uint8_t>& jpeg) {
+    char tag[24];
+    std::snprintf(tag, sizeof(tag), "\"%016llx\"",
+                  static_cast<unsigned long long>(fnv1a64(jpeg.data(), jpeg.size())));
+    return tag;
 }
 
 bool remote_screen_host_is_constrained() {
@@ -111,9 +120,9 @@ void ScreenFrameStore::on_frame(const RemoteScreenFrame& f) {
                 full_redraw_needed_ = true;
             }
         }
-        const BlitResult r = blit_remote_frame(f, BlitTarget{shadow_.data(), shadow_.size(),
-                                                             static_cast<uint32_t>(shadow_w_ * bpp),
-                                                             shadow_w_, shadow_h_, bpp * 8});
+        const BlitResult r = blit_remote_frame(
+            f, BlitTarget{shadow_.data(), shadow_.size(), static_cast<uint32_t>(shadow_w_ * bpp),
+                          shadow_w_, shadow_h_, bpp * 8, /*compare=*/true});
         if (diag_frames_ < kDiagFrames) {
             ++diag_frames_;
             spdlog::debug("[RemoteScreen] frame #{} rect=({},{})-({},{}) origin=({},{}) disp={}x{} "
@@ -137,20 +146,30 @@ void ScreenFrameStore::on_frame(const RemoteScreenFrame& f) {
             }
         } else {
             refresh_copied_ = true;
+            refresh_changed_ = refresh_changed_ || r.changed;
         }
         if (!f.last_in_refresh) {
             return;
         }
+        bool advance = refresh_changed_ || !has_frame_;
         refresh_copied_ = false;
+        refresh_changed_ = false;
         has_frame_ = true;
-        ++generation_;
         if (awaiting_full_) {
             awaiting_full_ = false;
             ++full_generation_;
+            advance = true;
         }
         if (clean_pending_ && full_generation_ > clean_after_full_) {
             clean_pending_ = false;
             clean_ = true;
+        }
+        if (clean_ != clean_at_generation_) {
+            clean_at_generation_ = clean_;
+            advance = true;
+        }
+        if (advance) {
+            ++generation_;
         }
     }
     cv_.notify_all();
@@ -221,12 +240,13 @@ std::optional<EncodedSnapshot> ScreenFrameStore::snapshot(bool printing, Snapsho
         placeholder = !clean_;
         if (placeholder) {
             if (placeholder_jpeg_ && placeholder_w_ == w && placeholder_h_ == h) {
-                return EncodedSnapshot{placeholder_jpeg_, gen, w, h};
+                return EncodedSnapshot{placeholder_jpeg_, gen, placeholder_etag_, w, h};
             }
         } else {
             if (cached_jpeg_ && (cached_generation_ == generation_ ||
                                  t - last_encode_ < min_encode_interval(cap, printing))) {
-                return EncodedSnapshot{cached_jpeg_, cached_generation_, cached_w_, cached_h_};
+                return EncodedSnapshot{cached_jpeg_, cached_generation_, cached_etag_, cached_w_,
+                                       cached_h_};
             }
             rgb_.resize(static_cast<size_t>(w) * h * 3);
             convert_to_rgb888(shadow_.data(), static_cast<uint32_t>(w * shadow_bpp_), w, h,
@@ -244,19 +264,22 @@ std::optional<EncodedSnapshot> ScreenFrameStore::snapshot(bool printing, Snapsho
         return std::nullopt;
     }
 
+    std::string etag = snapshot_etag(*jpeg);
     std::lock_guard<std::mutex> lock(mutex_);
     if (placeholder) {
         placeholder_jpeg_ = std::move(jpeg);
+        placeholder_etag_ = std::move(etag);
         placeholder_w_ = w;
         placeholder_h_ = h;
-        return EncodedSnapshot{placeholder_jpeg_, gen, w, h};
+        return EncodedSnapshot{placeholder_jpeg_, gen, placeholder_etag_, w, h};
     }
     cached_jpeg_ = std::move(jpeg);
+    cached_etag_ = std::move(etag);
     cached_generation_ = gen;
     cached_w_ = w;
     cached_h_ = h;
     last_encode_ = t;
-    return EncodedSnapshot{cached_jpeg_, gen, w, h};
+    return EncodedSnapshot{cached_jpeg_, gen, cached_etag_, w, h};
 }
 
 bool ScreenFrameStore::screen_clean() const {
@@ -270,8 +293,12 @@ void ScreenFrameStore::release_locked() {
     cached_jpeg_.reset();
     placeholder_jpeg_.reset();
     placeholder_w_ = placeholder_h_ = 0;
+    placeholder_etag_.clear();
+    cached_etag_.clear();
     clean_ = true;
+    clean_at_generation_ = true;
     clean_pending_ = false;
+    refresh_changed_ = false;
     shadow_w_ = shadow_h_ = shadow_bpp_ = 0;
     cached_w_ = cached_h_ = 0;
     has_frame_ = false;

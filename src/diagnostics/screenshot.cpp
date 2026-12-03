@@ -6,6 +6,7 @@
 #include "app_globals.h"
 #include "core/error_reporting.h"
 #include "core/text_io.h"
+#include "fnv1a.h"
 #include "lodepng_encode.h"
 
 #include <spdlog/spdlog.h>
@@ -206,12 +207,7 @@ bool capture_frame(CapturedFrame& out, lv_obj_t* crop_to) {
 }
 
 uint64_t frame_hash(const CapturedFrame& frame) {
-    uint64_t h = 1469598103934665603ULL; // FNV-1a 64-bit offset basis
-    for (uint8_t b : frame.rgba) {
-        h ^= b;
-        h *= 1099511628211ULL; // FNV-1a 64-bit prime
-    }
-    return h;
+    return fnv1a64(frame.rgba.data(), frame.rgba.size());
 }
 
 std::string write_frame(const CapturedFrame& frame, const std::string& out_path) {

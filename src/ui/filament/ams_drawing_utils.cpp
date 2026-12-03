@@ -10,6 +10,7 @@
 #include "display_numbering.h"
 #include "sort_small.h"
 #include "theme_manager.h"
+#include "ui/ui_widget_helpers.h"
 
 #include <spdlog/spdlog.h>
 
@@ -802,11 +803,9 @@ void set_lane_badge_active(lv_obj_t* badge, bool active) {
         // Both fills are accents, so the number starts from the palette text color and
         // shifts toward its pole as 4:1 needs.
         // DECLARATIVE_OK: the text color is computed for contrast against the state's fill
-        lv_obj_set_style_text_color(
-            lbl,
-            theme_manager_get_contrast_adjusted_text(
-                theme_manager_get_color("text"), lv_obj_get_style_bg_color(badge, LV_PART_MAIN)),
-            LV_PART_MAIN);
+        helix::ui::set_local_text_color(lbl, theme_manager_get_contrast_adjusted_text(
+                                                 theme_manager_get_color("text"),
+                                                 lv_obj_get_style_bg_color(badge, LV_PART_MAIN)));
     }
 }
 

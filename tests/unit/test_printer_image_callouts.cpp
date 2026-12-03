@@ -37,6 +37,7 @@
 #include "printer_image_regions.h"
 #include "printer_images.h"
 #include "printer_state.h"
+#include "remote_screen_settings_manager.h"
 #include "src/ui/panel_widgets/callout_chip.h"
 #include "src/ui/panel_widgets/printer_image_widget.h"
 #include "src/ui/panel_widgets/text_measure.h"
@@ -262,6 +263,51 @@ TEST_CASE_METHOD(LVGLUITestFixture, "callouts: heater off but hot keeps the chip
     lv_subject_set_int(state().temperature_state().get_bed_temp_subject(), 500);
     settle();
     CHECK_FALSE(shown(h, "callout_chip_bed"));
+}
+
+TEST_CASE_METHOD(
+    LVGLUITestFixture,
+    "callouts: a watched screen holds the bed chip through jitter, as before otherwise",
+    "[printer_image][callouts][remote_viewer]") {
+    const auto regions = prepare_tagged_widget();
+    PanelWidgetHarness<PrinterImageWidget> h(test_screen());
+    h.resize(4, 4, 160, 160);
+    auto& watch = helix::RemoteScreenSettingsManager::instance();
+    struct Unwatch {
+        ~Unwatch() {
+            helix::RemoteScreenSettingsManager::instance().set_viewer_watching(false);
+        }
+    } unwatch;
+    lv_subject_t* bed = state().temperature_state().get_bed_temp_subject();
+    lv_subject_set_int(state().temperature_state().get_bed_target_subject(), 600);
+    lv_subject_set_int(bed, 600);
+    settle();
+    REQUIRE(shown(h, "callout_chip_bed"));
+    const std::string at_target = text_of(h, "callout_chip_bed");
+
+    // Nobody watching: the bed dipping a few tenths under 60 reads 59.
+    lv_subject_set_int(bed, 598);
+    settle();
+    const std::string dipped = text_of(h, "callout_chip_bed");
+    CHECK(dipped != at_target);
+
+    // Watched: back at 60, then the same dip, holds at what is shown.
+    lv_subject_set_int(bed, 600);
+    settle();
+    watch.set_viewer_watching(true);
+    lv_subject_notify(bed); // the first frame the viewer sees
+    settle();
+    lv_subject_set_int(bed, 598);
+    settle();
+    CHECK(text_of(h, "callout_chip_bed") == at_target);
+
+    // The viewer leaves: the chip shows the reading at once, with no new one.
+    watch.set_viewer_watching(false);
+    settle();
+    CHECK(text_of(h, "callout_chip_bed") == dipped);
+    lv_subject_set_int(bed, 599);
+    settle();
+    CHECK(text_of(h, "callout_chip_bed") == dipped);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "callouts: a heater off but still hot greys its chip text",

@@ -14,6 +14,7 @@
 #include "ui_variant.h"
 
 #include "../test_fixtures.h"
+#include "../test_helpers/invalidation_count.h"
 #include "../test_helpers/scoped_breakpoint.h"
 #include "../test_helpers/scoped_theme_mode.h"
 #include "../test_helpers/widget_in_tree.h"
@@ -1145,13 +1146,6 @@ TEST_CASE_METHOD(UiButtonTestFixture, "ui_button: contrast reaches content insid
     lv_obj_remove_style(btn, &white_fill, LV_PART_MAIN);
 }
 
-namespace {
-int s_invalidations = 0;
-void count_invalidation(lv_event_t* /*e*/) {
-    ++s_invalidations;
-}
-} // namespace
-
 // The contrast pass runs on every style and state change; one that finds the
 // colours already applied must not repaint the button.
 TEST_CASE_METHOD(UiButtonTestFixture,
@@ -1160,17 +1154,8 @@ TEST_CASE_METHOD(UiButtonTestFixture,
     const char* attrs[] = {"text", "Go", "variant", "primary", nullptr};
     lv_obj_t* btn = create_button(attrs);
     REQUIRE(btn != nullptr);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    lv_refr_now(nullptr);
-
-    lv_display_t* disp = lv_obj_get_display(btn);
-    s_invalidations = 0;
-    lv_display_add_event_cb(disp, count_invalidation, LV_EVENT_INVALIDATE_AREA, nullptr);
-    lv_obj_send_event(btn, LV_EVENT_STATE_CHANGED, nullptr);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    lv_display_remove_event_cb_with_user_data(disp, count_invalidation, nullptr);
-
-    CHECK(s_invalidations == 0);
+    CHECK(helix::test::invalidations_during(
+              btn, [&] { lv_obj_send_event(btn, LV_EVENT_STATE_CHANGED, nullptr); }) == 0);
 }
 
 // Rows that share space by content (prestonbrown/helixscreen#1307)
