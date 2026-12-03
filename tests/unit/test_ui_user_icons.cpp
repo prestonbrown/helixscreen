@@ -18,6 +18,7 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/icon_test_images.h"
+#include "../test_helpers/process_async_timers.h"
 #include "../test_helpers/unique_temp_dir.h"
 #include "asset_manager.h"
 #include "lvgl/src/misc/lv_text_private.h"
@@ -354,6 +355,39 @@ TEST_CASE_METHOD(ColorIconsFx, "image icons: a size no label shows lets its pixe
     lv_obj_delete(tile);
     lv_obj_delete(again);
     CHECK(icon::release_unused_image_icons() >= cell_bytes + tile_bytes);
+}
+
+TEST_CASE_METHOD(ColorIconsFx, "image icons: the sweep timer frees what no label shows",
+                 "[user_icons][icons][memory]") {
+    // One sweep period passes and the timer fires, as the main loop would run it.
+    const auto sweep = [] {
+        lv_timer_t* t = icon::image_icon_sweep_timer();
+        REQUIRE(t != nullptr);
+        lv_tick_inc(30001);
+        t->timer_cb(t);
+    };
+    icon::release_unused_image_icons(); // what other tests left goes first
+    lv_obj_t* tile = make_icon(test_screen(), "custom:logo", "xl");
+    REQUIRE(icon::image_icon_resident_bytes() > 0);
+
+    // Shown: a sweep keeps it, and keeps running.
+    sweep();
+    CHECK(icon::image_icon_resident_bytes() > 0);
+    CHECK(is_red(center_rgb(tile)));
+    CHECK(icon::image_icon_sweep_timer() != nullptr);
+
+    // Gone: the next sweep frees it, and with nothing wanted the timer stops.
+    lv_obj_delete(tile);
+    sweep();
+    CHECK(icon::image_icon_resident_bytes() == 0);
+    CHECK(icon::image_icon_sweep_timer() == nullptr);
+
+    // A new handout starts it again, and its sweep frees that size in turn.
+    lv_obj_t* again = make_icon(test_screen(), "custom:logo", "md");
+    REQUIRE(icon::image_icon_resident_bytes() > 0);
+    lv_obj_delete(again);
+    sweep();
+    CHECK(icon::image_icon_resident_bytes() == 0);
 }
 
 #endif // HELIX_HAS_IMAGE_ICONS

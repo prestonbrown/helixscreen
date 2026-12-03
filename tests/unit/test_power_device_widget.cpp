@@ -354,18 +354,68 @@ TEST_CASE_METHOD(PowerTileFixture, "Power tile: a color icon turns the Color cho
     Access::hide_picker(widget);
     process_lvgl(50);
 }
+
+TEST_CASE_METHOD(PowerTileFixture, "Power tile: a color icon leaves the tile on its theme colours",
+                 "[power_device_widget][tile_color][picker][user_icons]") {
+    helix::test::ScopedTempDir dir("power_color_icon_paint");
+    const std::string icons = dir.file("icons");
+    std::filesystem::create_directories(icons);
+    REQUIRE(helix::test::write_color_png(icons + "/logo.png", 32, 32));
+    REQUIRE(helix::test::write_square_png(icons + "/ink.png", 32, 32, true));
+    helix::ui::user_icons::init(icons, dir.file("cache"));
+    struct Unhook {
+        ~Unhook() {
+            helix::ui::user_icons::shutdown();
+        }
+    } unhook;
+    const uint32_t danger = rgb(theme_manager_get_color("danger"));
+    const auto status_rgb = [&] {
+        lv_obj_t* label = harness_->child("power_device_status");
+        REQUIRE(label != nullptr);
+        return rgb(lv_obj_get_style_text_color(label, LV_PART_MAIN));
+    };
+
+    // A saved colour on a color icon: badge and ON line keep the theme's.
+    PowerDeviceState::instance().set_devices({{"printer_psu", "gpio", "on", false}});
+    make_tile({{"device", "printer_psu"}, {"icon", "custom:logo"}, {"color", kBlue}});
+    CHECK(badge_rgb() == danger);
+    CHECK(status_rgb() == danger);
+    // The same colour on a mono icon paints the tile.
+    auto& widget = make_tile({{"device", "printer_psu"}, {"icon", "custom:ink"}, {"color", kBlue}});
+    REQUIRE(badge_rgb() == kBlue);
+    REQUIRE(status_rgb() == kBlue);
+
+    // Picking the color icon takes the colour off live; the mono one brings it back.
+    Access::set_screen(widget, test_screen(), harness_->root());
+    Access::show_picker(widget);
+    lv_obj_t* grid = lv_obj_find_by_name(Access::backdrop(test_screen()), "icon_grid");
+    REQUIRE(grid != nullptr);
+    const uint32_t n = lv_obj_get_child_count(grid);
+    lv_obj_send_event(lv_obj_get_child(grid, n - 1), LV_EVENT_CLICKED, nullptr);
+    drain();
+    CHECK(badge_rgb() == danger);
+    CHECK(status_rgb() == danger);
+    lv_obj_send_event(lv_obj_get_child(grid, n - 2), LV_EVENT_CLICKED, nullptr);
+    drain();
+    CHECK(badge_rgb() == kBlue);
+    CHECK(status_rgb() == kBlue);
+    Access::hide_picker(widget);
+    process_lvgl(50);
+}
 #endif
 
 TEST_CASE("tile_color: paint_for keeps the theme look unless a colour applies", "[tile_color]") {
     using tile_color::Paint;
     using tile_color::TileState;
-    CHECK(tile_color::paint_for(kBlue, TileState::Active) == Paint::Custom);
-    CHECK(tile_color::paint_for(kBlue, TileState::Inactive) == Paint::CustomMuted);
-    CHECK(tile_color::paint_for(kBlue, TileState::Locked) == Paint::Theme);
-    CHECK(tile_color::paint_for(kBlue, TileState::Unconfigured) == Paint::Theme);
+    CHECK(tile_color::paint_for(kBlue, TileState::Active, false) == Paint::Custom);
+    CHECK(tile_color::paint_for(kBlue, TileState::Inactive, false) == Paint::CustomMuted);
+    CHECK(tile_color::paint_for(kBlue, TileState::Locked, false) == Paint::Theme);
+    CHECK(tile_color::paint_for(kBlue, TileState::Unconfigured, false) == Paint::Theme);
     for (auto s :
          {TileState::Active, TileState::Inactive, TileState::Locked, TileState::Unconfigured}) {
-        CHECK(tile_color::paint_for(0, s) == Paint::Theme);
+        CHECK(tile_color::paint_for(0, s, false) == Paint::Theme);
+        // An icon that keeps its own colors takes the user's colour off in every state.
+        CHECK(tile_color::paint_for(kBlue, s, true) == Paint::Theme);
     }
 }
 

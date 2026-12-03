@@ -301,7 +301,8 @@ void PowerDeviceWidget::apply_state_colors(int status) {
     } else if (status == 2) {
         state = tile_color::TileState::Locked;
     }
-    const tile_color::Paint paint = tile_color::paint_for(color_, state);
+    const tile_color::Paint paint =
+        tile_color::paint_for(color_, state, helix::ui::icon::keeps_own_colors(icon_name_.c_str()));
 
     // The state colours: danger while on, muted while off or locked, secondary
     // while unconfigured. A user colour replaces them on and off only.
@@ -630,6 +631,8 @@ void PowerDeviceWidget::select_icon(const std::string& name) {
         helix::ui::icon::set_source(icon_obj_, effective);
     }
 
+    // A color icon takes the tile's colour off; a mono one puts it back.
+    apply_state_colors(last_status_);
     picker_.refresh_icon_highlights();
     tile_color::publish_icon(icon_name_.empty() ? kDefaultIcon : icon_name_.c_str());
 

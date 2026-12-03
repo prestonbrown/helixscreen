@@ -6,12 +6,14 @@
 #include "ui_icon_codepoints.h"
 
 #include "core/timer_guard.h"
+#include "lv_draw_buf_guard.h"
 #include "lvgl/src/display/lv_display_private.h" // disp->screens: LVGL has no screen iterator
 #include "lvgl/src/misc/cache/instance/lv_image_cache.h"
 
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <chrono>
 #include <filesystem>
 #include <image/lv_image_decoder_private.h>
 #include <memory>
@@ -129,9 +131,9 @@ void drop_pixels(GlyphFont& g) {
     g.mask.clear();
     g.mask.shrink_to_fit();
     if (g.image) {
-        lv_image_cache_drop(g.image);
-        lv_draw_buf_destroy(g.image);
-        g.image = nullptr;
+        if (lv_is_initialized())
+            lv_image_cache_drop(g.image);
+        helix::safe_draw_buf_destroy(g.image, "image_icon_glyph");
     }
 }
 
@@ -386,7 +388,16 @@ size_t release_unused_image_icons() {
     size_t freed = 0;
     if (!any_wanted())
         return 0;
+    const auto started = std::chrono::steady_clock::now();
     const auto in_use = fonts_in_use();
+    static bool cost_logged = false;
+    if (!cost_logged) {
+        cost_logged = true;
+        spdlog::debug("[IconImage] A sweep walked every screen in {} us",
+                      std::chrono::duration_cast<std::chrono::microseconds>(
+                          std::chrono::steady_clock::now() - started)
+                          .count());
+    }
     for (auto& [name, e] : registry()) {
         for (auto& g : e->fonts) {
             if (!g->wanted || in_use.count(g.get()))
@@ -400,6 +411,10 @@ size_t release_unused_image_icons() {
         spdlog::debug("[IconImage] Released {} bytes of unused image icon sizes; {} held", freed,
                       image_icon_resident_bytes());
     return freed;
+}
+
+lv_timer_t* image_icon_sweep_timer() {
+    return sweep_timer();
 }
 
 size_t image_icon_resident_bytes() {

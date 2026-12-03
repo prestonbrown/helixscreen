@@ -163,10 +163,14 @@ IMoonrakerAPI* FavoriteMacroWidget::get_api() const {
 
 void FavoriteMacroWidget::update_display() {
     bool unconfigured = macro_name_.empty();
+    // Unconfigured: script_text icon. Configured: custom icon or "play" default.
+    const char* effective_icon =
+        unconfigured ? "script_text" : helix::ui::icon::drawable_or(icon_name_.c_str(), "play");
     // A macro tile has no off state: configured is Active.
-    const tile_color::Paint paint =
-        tile_color::paint_for(icon_color_, unconfigured ? tile_color::TileState::Unconfigured
-                                                        : tile_color::TileState::Active);
+    const tile_color::Paint paint = tile_color::paint_for(
+        icon_color_,
+        unconfigured ? tile_color::TileState::Unconfigured : tile_color::TileState::Active,
+        helix::ui::icon::keeps_own_colors(effective_icon));
 
     // Unconfigured shows the component's own "Configure" label, which
     // re-translates itself.
@@ -177,10 +181,6 @@ void FavoriteMacroWidget::update_display() {
     lv_subject_set_int(&named_subject_, unconfigured ? 0 : 1);
 
     if (icon_label_) {
-        // Unconfigured: script_text icon. Configured: custom icon or "play" default.
-        const char* effective_icon = "script_text";
-        if (!unconfigured)
-            effective_icon = helix::ui::icon::drawable_or(icon_name_.c_str(), "play");
         helix::ui::icon::set_source(icon_label_, effective_icon);
 
         if (paint == tile_color::Paint::Custom) {

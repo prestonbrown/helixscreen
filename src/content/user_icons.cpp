@@ -29,6 +29,10 @@ namespace {
 
 constexpr size_t kMaxNameLength = 32;
 
+/// Part of every cache key: raised whenever convert() would write a different bin for the
+/// same file (2: color pictures became ARGB8888), so older caches convert again.
+constexpr uint64_t kCacheFormat = 2;
+
 /// Folder extensions in the order a duplicate name is resolved.
 constexpr const char* kExtensions[] = {".png", ".jpg", ".jpeg", ".bmp"};
 
@@ -406,7 +410,7 @@ std::string cache_key(const std::string& path) {
     // The change time and inode tell apart two same-size files a copy gave one mtime.
     uint64_t h = 14695981039346656037ULL;
     for (const uint64_t v :
-         {static_cast<uint64_t>(st.st_size), static_cast<uint64_t>(mtime.tv_sec),
+         {kCacheFormat, static_cast<uint64_t>(st.st_size), static_cast<uint64_t>(mtime.tv_sec),
           static_cast<uint64_t>(mtime.tv_nsec), static_cast<uint64_t>(ctime.tv_sec),
           static_cast<uint64_t>(ctime.tv_nsec), static_cast<uint64_t>(st.st_ino)}) {
         h = fnv1a(h, v);

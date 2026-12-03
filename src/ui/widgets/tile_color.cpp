@@ -78,8 +78,8 @@ uint32_t color_from_config(const nlohmann::json& config) {
     return (v >= 0 && v <= 0xFFFFFF) ? static_cast<uint32_t>(v) : 0;
 }
 
-Paint paint_for(uint32_t rgb, TileState state) {
-    if (rgb == 0) {
+Paint paint_for(uint32_t rgb, TileState state, bool icon_keeps_colors) {
+    if (rgb == 0 || icon_keeps_colors) {
         return Paint::Theme;
     }
     switch (state) {

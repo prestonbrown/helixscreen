@@ -43,8 +43,11 @@ enum class Paint {
 };
 
 /// The paint for a tile with user colour @p rgb (0 = none) in @p state. The
-/// user's colour never replaces the unconfigured or locked look.
-Paint paint_for(uint32_t rgb, TileState state);
+/// user's colour never replaces the unconfigured or locked look, and never
+/// applies while the tile's icon keeps its own colors (@p icon_keeps_colors,
+/// from icon::keeps_own_colors), as the configure UI's disabled Color column
+/// says; the colour stays saved for a later icon that takes it.
+Paint paint_for(uint32_t rgb, TileState state, bool icon_keeps_colors);
 
 /// @p custom pulled toward @p muted_ref (the theme's muted text colour), so an
 /// inactive tile keeps its hue but drops to the weight of the theme's off state.

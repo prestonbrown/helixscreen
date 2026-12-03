@@ -79,6 +79,10 @@ size_t release_unused_image_icons();
 /// The bytes of image-icon pixels held now, every icon and size.
 size_t image_icon_resident_bytes();
 
+/// The timer that runs release_unused_image_icons() while any size is wanted, or null
+/// when it has stopped. A test fires it by hand: the test pump runs no periodic timer.
+lv_timer_t* image_icon_sweep_timer();
+
 /// Registers an image icon on first use: called with a name nothing has registered, it
 /// registers that name (register_image_icon) and returns true, or returns false when the
 /// name is not one it knows. Main thread.
