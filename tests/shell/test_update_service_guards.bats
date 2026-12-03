@@ -129,3 +129,19 @@ systemctl restart helixscreen-update.path" ]
     [ "$status" -eq 3 ]
     refute_grep 'systemctl' "$CALLS"
 }
+
+# helixscreen.service's start stops this unit while its `systemctl restart
+# helixscreen` is still waiting, so the script dies of SIGTERM on every update.
+@test "the SIGTERM helixscreen's start sends the unit counts as success" {
+    grep -q '^ExecStartPre=.*systemctl stop [^;]*helixscreen-update\.service' \
+        "$WORKTREE_ROOT/config/helixscreen.service"
+    mock_command_script "systemctl" "echo \"systemctl \$*\" >> \"$CALLS\"
+[ \"\$*\" = 'restart helixscreen' ] && kill -TERM \$PPID
+exit 0"
+    _run_unit
+    [ "$status" -eq 143 ]
+    refute_grep 'helixscreen-update.path' "$CALLS"
+    local success
+    success=$(sed -n 's/^SuccessExitStatus=//p' "$UNIT")
+    [[ " $success " == *" SIGTERM "* ]]
+}
