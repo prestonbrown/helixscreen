@@ -31,10 +31,11 @@ farm_ssh_opts() {
 
 # farm_sshpass <variable> <ssh args...>: ssh through sshpass with the password in the named
 # variable. The password reaches sshpass in its environment only, never on a command line.
+# A caller's FARM_PREFIX array (such as setsid -w) runs in front of sshpass.
 farm_sshpass() {
     local var="$1"
     shift
-    SSHPASS="${!var}" sshpass -e "$@"
+    SSHPASS="${!var}" ${FARM_PREFIX[@]+"${FARM_PREFIX[@]}"} sshpass -e "$@"
 }
 
 # farm_device_ssh <budgets file> <row index>: FARM_SSH, the command that reaches the row's
