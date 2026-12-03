@@ -94,10 +94,12 @@ TEST_CASE("unit art geometry: a unit with an entry sensor per lane draws it unde
           "[unit-art][geometry][prep]") {
     // Each of these units carries a prep (entry) sensor per lane at a place a reference shows.
     for (const char* id : {"box_turtle", "quattro_box", "night_owl", "qidi_box", "emu"}) {
+        int checked = 0;
         for (int n = 1; n <= kMaxArtLanes; ++n) {
             const UnitArtGeom* geom = unit_art_geometry(id, n);
             if (!geom)
                 continue;
+            ++checked;
             CAPTURE(id, n);
             float prev_x = -1.0f;
             for (int i = 0; i < n; ++i) {
@@ -123,17 +125,28 @@ TEST_CASE("unit art geometry: a unit with an entry sensor per lane draws it unde
                 prev_x = cx;
             }
         }
+        CAPTURE(id);
+        REQUIRE(checked > 0);
     }
     // No reference places a prep sensor on these units, so their drawings mark none.
-    for (const char* id : {"htlf", "3ms", "mmx", "bmcu"}) {
+    for (const char* id : {"3ms", "mmx", "bmcu"}) {
+        int checked = 0;
         for (int n = 1; n <= kMaxArtLanes; ++n) {
             const UnitArtGeom* geom = unit_art_geometry(id, n);
             if (!geom)
                 continue;
+            ++checked;
             CAPTURE(id, n);
             for (int i = 0; i < n; ++i)
                 CHECK(geom->lane[i].prep_n == 0);
         }
+        CAPTURE(id);
+        REQUIRE(checked > 0);
+    }
+    // HTLF has no prep sensor and no per-lane spool geometry to hang one on.
+    for (int n = 1; n <= kMaxArtLanes; ++n) {
+        CAPTURE(n);
+        CHECK(unit_art_geometry("htlf", n) == nullptr);
     }
 }
 
