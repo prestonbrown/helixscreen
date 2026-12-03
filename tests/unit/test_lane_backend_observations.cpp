@@ -1333,12 +1333,18 @@ TEST_CASE_METHOD(LVGLTestFixture, "Happy Hare's gate name is the spool's, and ga
     REQUIRE(filled.firmware.has_value());
     CHECK(filled.firmware->spool_name == "EMU Blue");
 
-    // A gate whose name is wiped stops carrying one, and the emulator's key
-    // then fills the gap it left.
+    // A gate whose gate_name is wiped takes the gate_filament_name the MMU
+    // still states for it.
     feed_mmu(*harness, {{"gate_name", nlohmann::json::array({"", ""})}});
     const auto wiped = lane_sources(harness.lane(0));
     REQUIRE(wiped.firmware.has_value());
-    CHECK_FALSE(wiped.firmware->spool_name.has_value());
+    CHECK(wiped.firmware->spool_name == "EMU Black");
+
+    // Once both keys are empty the gate carries no name.
+    feed_mmu(*harness, {{"gate_filament_name", nlohmann::json::array({"", "EMU Blue"})}});
+    const auto cleared = lane_sources(harness.lane(0));
+    REQUIRE(cleared.firmware.has_value());
+    CHECK_FALSE(cleared.firmware->spool_name.has_value());
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "a user's own name never decides Happy Hare's name precedence",
