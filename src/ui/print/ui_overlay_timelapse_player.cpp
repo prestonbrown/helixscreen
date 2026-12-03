@@ -10,6 +10,7 @@
 #include "ui_panel_common.h"
 #include "ui_utils.h"
 
+#include "core/http_executor.h"
 #include "core/static_panel_registry.h"
 #include "lv_draw_buf_guard.h"
 #include "ui/ui_widget_helpers.h"
@@ -240,15 +241,29 @@ void TimelapsePlayerOverlay::stop_decoder() {
     if (!decoder_) {
         return;
     }
-    decoder_->stop();
-    // Frames still queued were never shown; count them before the decoder goes.
-    decoder_->exchange().clear();
-    const auto st = decoder_->exchange().stats();
-    decoder_.reset();
-    spdlog::info("[{}] Stopped: {} frames decoded, {} shown, {} dropped (UI late: {} skipped, "
-                 "{} pushed out; decoder ahead: {}), {} discarded unshown at a seek or close",
-                 get_name(), st.published, st.shown, st.dropped(), st.skipped_late,
-                 st.replaced_late, st.replaced_early, st.discarded);
+    // A stream's cancel cannot cut short a connect, DNS lookup or TLS handshake
+    // in flight, and stopping waits for it: that wait runs on a worker, never
+    // here. Nothing of the decoder reaches this overlay once the lifetime above
+    // is invalidated.
+    std::unique_ptr<helix::timelapse::PlayerDecoder> decoder = std::move(decoder_);
+    const bool streams = decoder->streams();
+    auto finish = [decoder = std::move(decoder), name = std::string(get_name())]() {
+        decoder->stop();
+        // Frames still queued were never shown; count them before the decoder goes.
+        decoder->exchange().clear();
+        const auto st = decoder->exchange().stats();
+        spdlog::info("[{}] Stopped: {} frames decoded, {} shown, {} dropped (UI late: {} skipped, "
+                     "{} pushed out; decoder ahead: {}), {} discarded unshown at a seek or close",
+                     name, st.published, st.shown, st.dropped(), st.skipped_late, st.replaced_late,
+                     st.replaced_early, st.discarded);
+    };
+    if (streams) {
+        // An executor that is not running drops the work, and the decoder
+        // stops as the dropped work is destroyed.
+        (void)helix::http::HttpExecutor::fast().submit(std::move(finish));
+    } else {
+        finish();
+    }
 }
 
 void TimelapsePlayerOverlay::on_info(const helix::timelapse::VideoInfo& info) {

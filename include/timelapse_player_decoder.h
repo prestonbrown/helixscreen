@@ -79,6 +79,10 @@ class PlayerDecoder {
     [[nodiscard]] FrameExchange& exchange() {
         return exchange_;
     }
+    /// True when it plays a video on another host, read by range.
+    [[nodiscard]] bool streams() const {
+        return config_.stream != nullptr;
+    }
     /// The current decode run: 0 from start(), one more for every seek.
     [[nodiscard]] uint64_t generation() const {
         return generation_.load();
