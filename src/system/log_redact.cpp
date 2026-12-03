@@ -3,6 +3,8 @@
 
 #include "log_redact.h"
 
+#include "fnv1a.h"
+
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
@@ -59,12 +61,7 @@ uint64_t boot_salt() {
 // truncated digest we emit is not invertible; with it, the only thing
 // recoverable is which lines refer to the same network, which is the point.
 uint64_t hash_with(std::string_view data, uint64_t domain, uint64_t salt) {
-    uint64_t h = (salt ^ domain) ^ 0xcbf2'9ce4'8422'2325ULL;
-    for (unsigned char c : data) {
-        h ^= static_cast<uint64_t>(c);
-        h *= 0x0000'0100'0000'01b3ULL;
-    }
-    return h;
+    return helix::fnv1a64(data.data(), data.size(), (salt ^ domain) ^ helix::kFnv1aOffsetBasis);
 }
 
 std::string token(std::string_view value, const char* prefix, uint64_t domain, uint64_t salt) {
