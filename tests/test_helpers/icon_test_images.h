@@ -95,10 +95,30 @@ inline bool write_square_bmp(const std::string& path, uint32_t w, uint32_t h) {
     return true;
 }
 
-/// A PNG whose header declares @p w x @p h RGBA and whose one IDAT inflates to
-/// @p inflated zero bytes: a run of 258-byte back-references in a fixed-Huffman block,
-/// about 13 bits each, so megabytes come from a few hundred kilobytes.
-inline std::string png_bomb(uint32_t w, uint32_t h, size_t inflated) {
+/// The inflated size of a w x h picture at @p bytes_px bytes a pixel: each row its pixels
+/// and a filter byte, in the seven Adam7 passes when @p interlaced.
+inline size_t png_raw_size(uint32_t w, uint32_t h, uint32_t bytes_px, bool interlaced) {
+    if (!interlaced)
+        return static_cast<size_t>(h) * (1 + static_cast<size_t>(w) * bytes_px);
+    static constexpr uint32_t kPass[7][4] = {{0, 0, 8, 8}, {4, 0, 8, 8}, {0, 4, 4, 8}, {2, 0, 4, 4},
+                                             {0, 2, 2, 4}, {1, 0, 2, 2}, {0, 1, 1, 2}};
+    size_t total = 0;
+    for (const auto& p : kPass) {
+        const uint32_t pw = w > p[0] ? (w - p[0] + p[2] - 1) / p[2] : 0;
+        const uint32_t ph = h > p[1] ? (h - p[1] + p[3] - 1) / p[3] : 0;
+        if (pw && ph)
+            total += static_cast<size_t>(ph) * (1 + static_cast<size_t>(pw) * bytes_px);
+    }
+    return total;
+}
+
+/// A PNG of @p w x @p h (@p depth bits, @p color_type, Adam7 when @p interlaced) whose one
+/// IDAT inflates to @p inflated zero bytes: a run of 258-byte back-references in a
+/// fixed-Huffman block, about 13 bits each, so megabytes come from a few hundred
+/// kilobytes. With @p inflated equal to png_raw_size() it is a valid all-black picture;
+/// past it, a decompression bomb.
+inline std::string png_zeros(uint32_t w, uint32_t h, uint8_t depth, uint8_t color_type,
+                             bool interlaced, size_t inflated) {
     std::string deflate;
     uint32_t acc = 0;
     int nbits = 0;
@@ -123,10 +143,12 @@ inline std::string png_bomb(uint32_t w, uint32_t h, size_t inflated) {
         put_code(0xC5, 8); // length 258 (symbol 285)
         put_code(0x00, 5); // distance 1
     }
-    put_code(0x00, 7); // end of block
+    for (size_t i = 1 + copies * 258; i < inflated; ++i)
+        put_code(0x30, 8); // the last few as literals
+    put_code(0x00, 7);     // end of block
     if (nbits > 0)
         deflate.push_back(static_cast<char>(acc & 0xFF));
-    const size_t total = 1 + copies * 258;
+    const size_t total = inflated;
     const uint32_t adler = (static_cast<uint32_t>(total % 65521) << 16) | 1u;
 
     auto crc32 = [](const std::string& data) {
@@ -146,10 +168,18 @@ inline std::string png_bomb(uint32_t w, uint32_t h, size_t inflated) {
         const std::string body = std::string(type, 4) + data;
         return be32(static_cast<uint32_t>(data.size())) + body + be32(crc32(body));
     };
-    const std::string ihdr = be32(w) + be32(h) + std::string("\x08\x06\x00\x00\x00", 5);
+    const std::string ihdr = be32(w) + be32(h) +
+                             std::string{static_cast<char>(depth), static_cast<char>(color_type), 0,
+                                         0, static_cast<char>(interlaced ? 1 : 0)};
     const std::string zlib = std::string("\x78\x01", 2) + deflate + be32(adler);
     return std::string("\x89PNG\r\n\x1a\n", 8) + chunk("IHDR", ihdr) + chunk("IDAT", zlib) +
            chunk("IEND", "");
+}
+
+/// An 8-bit RGBA PNG of @p w x @p h whose stream inflates to @p inflated bytes, far past
+/// what the header promises.
+inline std::string png_bomb(uint32_t w, uint32_t h, size_t inflated) {
+    return png_zeros(w, h, 8, 6, false, inflated);
 }
 
 /// An LVGL bin file's header and pixel bytes.

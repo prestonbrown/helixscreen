@@ -3,6 +3,9 @@
 
 #include "stb_alloc_budget.h"
 
+#include "core/file_io.h"
+#include "stb_image.h"
+
 #include <algorithm>
 #include <cstdint>
 #include <cstdlib>
@@ -41,11 +44,19 @@ void note(size_t added) {
 
 } // namespace
 
-size_t stb_decode_budget(int w, int h, size_t file_bytes) {
-    // The compressed copy, the inflated rows (one filter byte each) and the output in
-    // 4 channels, each about w*h*4, plus the input and slack.
+size_t stb_decode_budget(int w, int h, size_t file_bytes, bool sixteen_bit) {
+    // stb's largest moments, in bytes a pixel: a progressive JPEG holds its samples (1 a
+    // component) and coefficients (2 a component) while it makes the 4-channel output, 13
+    // for three components and 16 for CMYK; a 16-bit PNG holds its inflated rows and a
+    // 16-bit output, 16, and about 20 interlaced. Plus the input and some slack.
+    const size_t per_px = sixteen_bit ? 24 : 16;
     const size_t px = static_cast<size_t>(std::max(w, 1)) * static_cast<size_t>(std::max(h, 1));
-    return px * 4 * 3 + file_bytes + 1024 * 1024;
+    return px * per_px + file_bytes + 1024 * 1024;
+}
+
+size_t stb_file_decode_budget(int w, int h, const char* path) {
+    const auto bytes = text_io::file_size(path).value_or(0);
+    return stb_decode_budget(w, h, static_cast<size_t>(bytes), stbi_is_16_bit(path) != 0);
 }
 
 StbAllocBudget::StbAllocBudget(size_t limit)

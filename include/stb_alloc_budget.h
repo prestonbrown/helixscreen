@@ -21,7 +21,10 @@ namespace helix {
 #if defined(HELIX_PLATFORM_ESP32)
 
 // The firmware links its own stb_image with the C allocator and imports no pictures.
-inline size_t stb_decode_budget(int, int, size_t) {
+inline size_t stb_decode_budget(int, int, size_t, bool) {
+    return 0;
+}
+inline size_t stb_file_decode_budget(int, int, const char*) {
     return 0;
 }
 class StbAllocBudget {
@@ -34,9 +37,13 @@ class StbAllocBudget {
 
 #else
 
-/// The ceiling for decoding a picture of @p w x @p h from @p file_bytes of input: the
-/// decoder's own buffers for a picture that size, with room to spare, and no more.
-size_t stb_decode_budget(int w, int h, size_t file_bytes);
+/// The ceiling for decoding a picture of @p w x @p h from @p file_bytes of input, 16 bits
+/// a channel when @p sixteen_bit: the decoder's own buffers for a picture that size, with
+/// room to spare, and no more.
+size_t stb_decode_budget(int w, int h, size_t file_bytes, bool sixteen_bit);
+
+/// stb_decode_budget() for the picture file at @p path, its size and bit depth read from it.
+size_t stb_file_decode_budget(int w, int h, const char* path);
 
 /// Caps stb_image allocations on this thread at @p limit bytes for its lifetime.
 class StbAllocBudget {

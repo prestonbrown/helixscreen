@@ -421,3 +421,31 @@ TEST_CASE("web_setup http: an icon upload needs a paired, same-site browser",
     CHECK(fx.send("POST", "/setup/api/upload/icon?name=../bolt", fx.png).status == 400);
     CHECK(files_in(fx.icons()) == std::vector<std::string>{"bolt.bmp", "flux.png"});
 }
+
+TEST_CASE("web_setup files: a file that shrinks mid-download fails the transfer",
+          "[web_setup][files]") {
+    ScopedTempDir dir("web_setup_shrink");
+    const std::string path = dir.file("big.bin");
+    const std::string bytes(200 * 1024, 'x');
+    helix::test::write_bytes(path, bytes.data(), bytes.size());
+    auto d = FileDownload::open(path);
+    REQUIRE(d);
+    std::string piece;
+    REQUIRE(d->next(piece) == SetupDownload::Piece::More);
+    std::filesystem::resize_file(path, piece.size() + 10);
+    std::string rest;
+    CHECK(d->next(rest) == SetupDownload::Piece::Failed);
+
+    // A file that stays whole ends Done.
+    auto whole = FileDownload::open(path);
+    REQUIRE(whole);
+    std::string all;
+    SetupDownload::Piece p = SetupDownload::Piece::More;
+    while (p == SetupDownload::Piece::More) {
+        std::string next;
+        p = whole->next(next);
+        all += next;
+    }
+    CHECK(p == SetupDownload::Piece::Done);
+    CHECK(all.size() == piece.size() + 10);
+}

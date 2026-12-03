@@ -398,9 +398,10 @@ the cache; only then is it renamed to `<name>.<png|jpg|bmp>` with `rename_no_rep
 name the folder already has, under any extension, is refused, and 64 icons is the limit.
 The decode runs under a memory ceiling sized from the declared dimensions
 (`include/stb_alloc_budget.h`): stb_image inflates a PNG until its stream ends, so a
-small file could otherwise ask for hundreds of megabytes. A conversion that fails, or
+small file could otherwise ask for hundreds of megabytes. A conversion that fails in a
+way the same bytes always would (not an image, too many pixels, undecodable, blank), or
 never finishes, leaves `<name>.<key>.failed` beside the cache, so the file is not decoded
-again until it changes, across restarts too. Every file this area serves or keeps is
+again until it changes, across restarts too; a full disk or a vanished file leaves none. Every file this area serves or keeps is
 opened `O_NOFOLLOW | O_NONBLOCK` and must be a regular file, and the server writes no
 `Content-Disposition` filename it cannot quote (`is_safe_attachment_name`).
 A delete keeps the file's bytes (at most 512 KB) as its revert; both reverts are dropped

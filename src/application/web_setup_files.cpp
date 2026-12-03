@@ -176,12 +176,13 @@ SetupDownload::Piece FileDownload::next(std::string& out) {
         out.clear();
         return Piece::Failed;
     }
-    out.resize(static_cast<size_t>(n));
-    remaining_ -= static_cast<uint64_t>(n);
-    // A file that shrank under the read ends early; what was read is still good.
+    // A file that shrank under the read fails the transfer: a short download must never
+    // look whole.
     if (static_cast<size_t>(n) < want) {
-        remaining_ = 0;
+        out.clear();
+        return Piece::Failed;
     }
+    remaining_ -= static_cast<uint64_t>(n);
     return remaining_ == 0 ? Piece::Done : Piece::More;
 }
 

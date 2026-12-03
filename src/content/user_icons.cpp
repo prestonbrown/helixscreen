@@ -290,7 +290,9 @@ Status convert(const std::string& src_path, const std::string& out_bin) {
     {
         // The memory a picture of the declared size needs, no more: a stream that
         // inflates past it fails here instead of taking the board's memory.
-        StbAllocBudget budget(stb_decode_budget(w, h, bytes.size()));
+        const int len = static_cast<int>(bytes.size());
+        StbAllocBudget budget(stb_decode_budget(
+            w, h, bytes.size(), stbi_is_16_bit_from_memory(bytes.data(), len) != 0));
         rgba = stbi_load_from_memory(bytes.data(), static_cast<int>(bytes.size()), &w, &h,
                                      &channels, 4);
     }
@@ -366,15 +368,18 @@ Status status_from_reason(std::string_view reason) {
 
 Status convert_once(const std::string& src_path, const std::string& cache_dir,
                     std::string_view name, std::string_view key) {
-    // The failure record is written before the decode and removed after it succeeds, so a
-    // conversion that kills the process is not tried again on every start.
+    // The failure record is written before the decode and removed unless the decode failed
+    // in a way the same bytes always will, so a conversion that kills the process is not
+    // tried again on every start.
     const std::string failed = failure_file(cache_dir, name, key);
     text_io::write_file(failed, status_reason(Status::Undecodable));
     const Status status = convert(src_path, cache_file(cache_dir, name, key));
-    if (status == Status::Ok) {
+    // Only what the same bytes would do again is remembered; a missing file or a full
+    // disk may be different next time.
+    const bool recurs = status == Status::NotImage || status == Status::TooManyPx ||
+                        status == Status::Undecodable || status == Status::Blank;
+    if (!recurs || !text_io::write_file(failed, status_reason(status))) {
         ::unlink(failed.c_str());
-    } else {
-        text_io::write_file(failed, status_reason(status));
     }
     return status;
 }

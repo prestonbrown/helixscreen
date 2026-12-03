@@ -10,6 +10,7 @@
 #include "../test_helpers/icon_test_images.h"
 #include "../test_helpers/unique_temp_dir.h"
 #include "stb_alloc_budget.h"
+#include "stb_image.h"
 #include "user_icons.h"
 
 #include <algorithm>
@@ -328,4 +329,92 @@ TEST_CASE("user icons: a copy that kept size and mtime is still a new file to th
     REQUIRE(std::filesystem::file_size(dir.file("a.png")) ==
             std::filesystem::file_size(dir.file("b.png")));
     CHECK(cache_key(dir.file("a.png")) != cache_key(dir.file("b.png")));
+}
+
+namespace {
+
+/// Decodes @p bytes to RGBA under the budget its header calls for; the peak it held, or
+/// 0 when the decode failed.
+size_t peak_within_budget(const std::string& bytes, size_t* budget_out) {
+    const auto* data = reinterpret_cast<const stbi_uc*>(bytes.data());
+    const int len = static_cast<int>(bytes.size());
+    int w = 0, h = 0, comp = 0;
+    REQUIRE(stbi_info_from_memory(data, len, &w, &h, &comp));
+    *budget_out =
+        helix::stb_decode_budget(w, h, bytes.size(), stbi_is_16_bit_from_memory(data, len) != 0);
+    helix::StbAllocBudget budget(*budget_out);
+    stbi_uc* px = stbi_load_from_memory(data, len, &w, &h, &comp, 4);
+    if (!px) {
+        return 0;
+    }
+    stbi_image_free(px);
+    return budget.peak();
+}
+
+std::string fixture_bytes(const char* name) {
+    std::string dir = __FILE__;
+    const auto pos = dir.rfind("/tests/unit/");
+    dir = pos != std::string::npos ? dir.substr(0, pos) + "/tests/fixtures/" : "tests/fixtures/";
+    std::ifstream in(dir + name, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+} // namespace
+
+TEST_CASE("stb budget: a 16-bit interlaced RGBA PNG at the icon limit decodes within it",
+          "[user_icons][stb_budget]") {
+    const std::string png =
+        helix::test::png_zeros(kMaxSourceSide, kMaxSourceSide, 16, 6, true,
+                               helix::test::png_raw_size(kMaxSourceSide, kMaxSourceSide, 8, true));
+    REQUIRE(png.size() < kMaxSourceBytes);
+    size_t budget = 0;
+    const size_t peak = peak_within_budget(png, &budget);
+    CHECK(peak > 0); // it decoded
+    CHECK(peak <= budget);
+
+    // And as an icon: it decodes (all clear, so nothing to draw) rather than failing.
+    ScopedTempDir dir("user_icons_16bit");
+    helix::test::write_bytes(dir.file("deep.png"), png.data(), png.size());
+    CHECK(convert(dir.file("deep.png"), dir.file("deep.bin")) == Status::Blank);
+}
+
+TEST_CASE("stb budget: progressive JPEGs, three components and CMYK, decode within it",
+          "[stb_budget][slow]") {
+    // 2048 px, the largest printer picture: the per-pixel share of the budget, not its
+    // fixed slack, decides at this size. Slow: two full progressive decodes.
+    for (const char* name : {"progressive_444_2048.jpg", "progressive_cmyk_2048.jpg"}) {
+        CAPTURE(name);
+        const std::string jpg = fixture_bytes(name);
+        REQUIRE(jpg.size() > 1000);
+        size_t budget = 0;
+        const size_t peak = peak_within_budget(jpg, &budget);
+        CHECK(peak > 0);
+        CHECK(peak <= budget);
+    }
+}
+
+TEST_CASE("user icons: only a failure the same bytes would repeat is remembered", "[user_icons]") {
+    ScopedTempDir dir("user_icons_record");
+    const std::string cache = dir.file("cache");
+    std::filesystem::create_directories(cache);
+    REQUIRE(helix::test::write_square_png(dir.file("ok.png"), 16, 16));
+    const std::string key = cache_key(dir.file("ok.png"));
+
+    // The cache file cannot be written (a folder sits at its name): a full disk is the
+    // same, and frees up.
+    std::filesystem::create_directories(cache_file(cache, "ok", key));
+    CHECK(convert_once(dir.file("ok.png"), cache, "ok", key) == Status::WriteFailed);
+    CHECK_FALSE(std::filesystem::exists(failure_file(cache, "ok", key)));
+    std::filesystem::remove(cache_file(cache, "ok", key));
+    CHECK(convert_once(dir.file("ok.png"), cache, "ok", key) == Status::Ok);
+    CHECK_FALSE(std::filesystem::exists(failure_file(cache, "ok", key)));
+
+    // A missing file is not a verdict on its bytes either.
+    CHECK(convert_once(dir.file("gone.png"), cache, "gone", "k") == Status::Missing);
+    CHECK_FALSE(std::filesystem::exists(failure_file(cache, "gone", "k")));
+
+    // Bytes that are no picture are.
+    helix::test::write_bytes(dir.file("junk.png"), "junk", 4);
+    CHECK(convert_once(dir.file("junk.png"), cache, "junk", "k") == Status::NotImage);
+    CHECK(std::filesystem::exists(failure_file(cache, "junk", "k")));
 }

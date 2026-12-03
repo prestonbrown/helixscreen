@@ -572,9 +572,8 @@ PrinterImageManager::import_image(const std::string& source_path) {
     int w = 0, h = 0, channels = 0;
     uint8_t* pixels = nullptr;
     {
-        const auto bytes = helix::text_io::file_size(source_path).value_or(0);
         StbAllocBudget budget(
-            stb_decode_budget(validation.width, validation.height, static_cast<size_t>(bytes)));
+            stb_file_decode_budget(validation.width, validation.height, source_path.c_str()));
         pixels = stbi_load(source_path.c_str(), &w, &h, &channels, 4);
     }
     if (!pixels) {
