@@ -7,8 +7,11 @@
   <!-- Uses responsive theme tokens: #space_lg for padding, #font_body for text -->
   <!-- Connected network is indicated via LV_STATE_CHECKED - adds left border accent -->
   <!-- Click triggers the owner's callback, named by the click_callback prop -->
+  <!-- A long press triggers long_press_callback: the owner opens password entry, so a saved
+       network's password can still be changed -->
   <api>
     <prop name="click_callback" type="string" default=""/>
+    <prop name="long_press_callback" type="string" default=""/>
     <!-- Which of the eight signal icons shows: 1-4 open, 5-8 secured (with lock) -->
     <prop name="signal_state" type="string" default="4"/>
     <!-- Security type text, empty for an open network -->
@@ -25,6 +28,7 @@
         style_flex_cross_place="center" style_pad_gap="#space_sm">
     <style name="checked_style" selector="checked"/>
     <event_cb trigger="clicked" callback="$click_callback"/>
+    <event_cb trigger="long_pressed" callback="$long_press_callback"/>
     <!-- Signal strength icons: the one matching signal_state shows -->
     <!-- States 1-4: unsecured networks, States 5-8: secured networks (with lock) -->
     <lv_obj name="signal_icons" style_pad_all="0" clickable="false">

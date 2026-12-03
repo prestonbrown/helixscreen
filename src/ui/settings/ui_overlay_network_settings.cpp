@@ -56,6 +56,7 @@ using namespace helix;
 struct NetworkSettingsItemData {
     std::string ssid;
     bool is_secured;
+    bool saved; ///< The backend holds a key for this network
     char ssid_buffer[64];
     char band_buffer[16];
     /// String subject bound to ssid_label. An SSID may begin with '#', which a
@@ -64,8 +65,9 @@ struct NetworkSettingsItemData {
     helix::Subject band_text{};    ///< String subject bound to band_label's text
     helix::Subject band_visible{}; ///< 1 when the badge should be shown, else 0
 
-    NetworkSettingsItemData(const std::string& ssid_, bool secured, const std::string& band)
-        : ssid(ssid_), is_secured(secured) {
+    NetworkSettingsItemData(const std::string& ssid_, bool secured, bool saved_,
+                            const std::string& band)
+        : ssid(ssid_), is_secured(secured), saved(saved_) {
         std::snprintf(ssid_buffer, sizeof(ssid_buffer), "%s",
                       helix::ui::wifi::display_ssid(ssid_).c_str());
         ssid_text.init_string(ssid_buffer, nullptr, sizeof(ssid_buffer), ssid_buffer);
@@ -223,6 +225,12 @@ void NetworkSettingsOverlay::register_callbacks() {
          [](lv_event_t*) { get_network_settings_overlay().handle_add_other_clicked(); }},
         {"on_network_settings_item_clicked",
          [](lv_event_t* e) { get_network_settings_overlay().handle_network_item_clicked(e); }},
+        {"on_network_settings_item_long_pressed",
+         [](lv_event_t* e) {
+             // A hold that opens the password entry is not also a tap that joins.
+             if (get_network_settings_overlay().handle_network_item_long_pressed(e))
+                 helix::ui::end_press(e);
+         }},
         // Scoped name: the XML callback namespace is flat and other overlays have forget flows.
         {"on_network_settings_forget",
          [](lv_event_t*) { get_network_settings_overlay().handle_network_settings_forget(); }},
@@ -805,11 +813,15 @@ void NetworkSettingsOverlay::build_network_list(const std::vector<WiFiNetwork>& 
         const int icon_state = helix::ui::wifi::wifi_compute_signal_icon_state(
             network.signal_strength, network.is_secured);
         const std::string signal_state = std::to_string(icon_state);
-        const char* item_attrs[] = {
-            "click_callback", "on_network_settings_item_clicked",
-            "signal_state",   signal_state.c_str(),
-            "security",       network.is_secured ? network.security_type.c_str() : "",
-            nullptr};
+        const char* item_attrs[] = {"click_callback",
+                                    "on_network_settings_item_clicked",
+                                    "long_press_callback",
+                                    "on_network_settings_item_long_pressed",
+                                    "signal_state",
+                                    signal_state.c_str(),
+                                    "security",
+                                    network.is_secured ? network.security_type.c_str() : "",
+                                    nullptr};
         lv_obj_t* item =
             static_cast<lv_obj_t*>(lv_xml_create(networks_list_, "wifi_network_item", item_attrs));
         if (!item) {
@@ -833,7 +845,8 @@ void NetworkSettingsOverlay::build_network_list(const std::vector<WiFiNetwork>& 
         // Store network data for click handler; also owns the band subjects
         std::string band_text =
             show_bands ? helix::ui::wifi::wifi_format_band_label(network.band_mask) : std::string();
-        auto* data = new NetworkSettingsItemData(network.ssid, network.is_secured, band_text);
+        auto* data =
+            new NetworkSettingsItemData(network.ssid, network.is_secured, network.saved, band_text);
         lv_obj_set_user_data(item, data);
 
         // Bind the SSID and band badge to this row's own subjects
@@ -1330,43 +1343,78 @@ void NetworkSettingsOverlay::handle_network_item_clicked(lv_event_t* e) {
     current_ssid_[sizeof(current_ssid_) - 1] = '\0';
     current_network_is_secured_ = item_data->is_secured;
 
-    if (item_data->is_secured) {
-        // Show password modal for secured networks
+    switch (helix::ui::wifi::wifi_join_action(item_data->is_secured, item_data->saved)) {
+    case helix::ui::wifi::JoinAction::AskPassword:
         show_password_modal(item_data->ssid.c_str());
-    } else {
-        // Connect to open network
-        if (!wifi_manager_) {
-            spdlog::error("[NetworkSettingsOverlay] WiFiManager not initialized");
-            return;
-        }
+        break;
+    case helix::ui::wifi::JoinAction::ConnectSaved:
+        join_without_password(item_data->ssid, /*saved=*/true);
+        break;
+    case helix::ui::wifi::JoinAction::ConnectOpen:
+        join_without_password(item_data->ssid, /*saved=*/false);
+        break;
+    }
+}
 
-        ++status_generation_;
-        auto token = lifetime_.token();
-        wifi_manager_->connect(
-            item_data->ssid, "",
-            [this, token](bool success, const std::string& error, WiFiResult result) {
-                token.defer([this, success, error, result]() {
-                    if (success) {
-                        spdlog::info("[NetworkSettingsOverlay] Connected to {}",
-                                     helix::redact::ssid(current_ssid_));
-                        refresh_transport_status();
-                    } else {
-                        spdlog::error("[NetworkSettingsOverlay] Failed to connect: {}",
-                                      helix::redact::names_in_text(error, current_ssid_));
-                        // An open network opens no modal, so a toast is the
-                        // only surface this branch has. Without it the user
-                        // taps a network and nothing whatsoever happens.
-                        // NOTIFY_ERROR logs what it shows, so the toast carries the
-                        // scrubbed reason too.
-                        NOTIFY_ERROR("{}",
-                                     helix::connect_failure_message(
-                                         result, helix::redact::names_in_text(error, current_ssid_),
-                                         lv_tr("Connection failed. Check credentials.")));
-                        // The join's start dropped any status answer in flight.
-                        update_wifi_status();
-                    }
-                });
-            });
+bool NetworkSettingsOverlay::handle_network_item_long_pressed(lv_event_t* e) {
+    lv_obj_t* item = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
+    auto* item_data =
+        item ? static_cast<NetworkSettingsItemData*>(lv_obj_get_user_data(item)) : nullptr;
+    // Only a secured network has a password to enter or change.
+    if (!item_data || !item_data->is_secured)
+        return false;
+
+    strncpy(current_ssid_, item_data->ssid.c_str(), sizeof(current_ssid_) - 1);
+    current_ssid_[sizeof(current_ssid_) - 1] = '\0';
+    current_network_is_secured_ = true;
+    show_password_modal(item_data->ssid.c_str());
+    return true;
+}
+
+void NetworkSettingsOverlay::join_without_password(const std::string& ssid, bool saved) {
+    if (!wifi_manager_) {
+        spdlog::error("[NetworkSettingsOverlay] WiFiManager not initialized");
+        return;
+    }
+
+    ++status_generation_;
+    auto token = lifetime_.token();
+    auto on_complete = [this, token, saved](bool success, const std::string& error,
+                                            WiFiResult result) {
+        token.defer([this, success, error, result, saved]() {
+            if (success) {
+                spdlog::info("[NetworkSettingsOverlay] Connected to {}",
+                             helix::redact::ssid(current_ssid_));
+                refresh_transport_status();
+                return;
+            }
+            spdlog::error("[NetworkSettingsOverlay] Failed to connect: {}",
+                          helix::redact::names_in_text(error, current_ssid_));
+            if (saved && helix::ui::wifi::wifi_saved_join_needs_password(result)) {
+                // The stored key no longer works (or is gone): ask for a new one,
+                // with the reason in the modal.
+                show_password_modal(current_ssid_);
+                show_password_status(helix::connect_failure_message(
+                    result, helix::redact::names_in_text(error, current_ssid_),
+                    lv_tr("Connection failed. Check credentials.")));
+                update_wifi_status();
+                return;
+            }
+            // A join without a password opens no modal, so a toast is the only
+            // surface this branch has. Without it the user taps a network and
+            // nothing whatsoever happens. NOTIFY_ERROR logs what it shows, so
+            // the toast carries the scrubbed reason too.
+            NOTIFY_ERROR("{}", helix::connect_failure_message(
+                                   result, helix::redact::names_in_text(error, current_ssid_),
+                                   lv_tr("Connection failed. Check credentials.")));
+            // The join's start dropped any status answer in flight.
+            update_wifi_status();
+        });
+    };
+    if (saved) {
+        wifi_manager_->connect_saved(ssid, std::move(on_complete));
+    } else {
+        wifi_manager_->connect(ssid, "", std::move(on_complete));
     }
 }
 

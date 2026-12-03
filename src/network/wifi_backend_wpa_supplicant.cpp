@@ -7,6 +7,7 @@
 #include "core/error_reporting.h"
 #include "core/log_redact.h"
 #include "core/run_capture.h"
+#include "core/text_io.h"
 #include "core/update_queue.h"
 #include "helix_thread.h"
 #include "lvgl.h"
@@ -18,6 +19,8 @@
 #include "wifi_saved_config.h"
 #include "wifi_ui_utils.h"
 
+#include <cctype>
+#include <optional>
 #include <string_view>
 
 // find_network_id() is pure string parsing with no OS dependency, and its
@@ -147,37 +150,131 @@ std::string validate_ssid(const std::string& ssid) {
     return ssid;
 }
 
-std::string find_network_id(const std::string& list_networks_reply, const std::string& ssid) {
-    if (list_networks_reply.empty() || ssid.empty())
-        return {};
+namespace {
+// One LIST_NETWORKS row: "id\tssid\tbssid\tflags". Splitting is tab-only, since
+// SSIDs may contain spaces.
+struct ListRow {
+    std::string id;
+    std::string ssid;
+    std::string flags;
+};
 
+// Calls @p fn for each row of a raw LIST_NETWORKS reply until it returns true.
+template <typename Fn> void for_each_list_row(const std::string& reply, Fn&& fn) {
     // Skip the header line ("network id / ssid / bssid / flags").
-    size_t line_start = list_networks_reply.find('\n');
+    size_t line_start = reply.find('\n');
     if (line_start == std::string::npos)
-        return {};
+        return;
     line_start += 1;
 
-    while (line_start < list_networks_reply.size()) {
-        const size_t line_end = list_networks_reply.find('\n', line_start);
+    while (line_start < reply.size()) {
+        const size_t line_end = reply.find('\n', line_start);
         const size_t line_len =
             (line_end == std::string::npos) ? std::string::npos : line_end - line_start;
-        const std::string line = list_networks_reply.substr(line_start, line_len);
+        const std::string line = reply.substr(line_start, line_len);
 
         const size_t tab1 = line.find('\t');
         if (tab1 != std::string::npos) {
+            ListRow row;
+            row.id = line.substr(0, tab1);
             const size_t tab2 = line.find('\t', tab1 + 1);
-            const std::string this_ssid = (tab2 == std::string::npos)
-                                              ? line.substr(tab1 + 1)
-                                              : line.substr(tab1 + 1, tab2 - tab1 - 1);
-            if (this_ssid == ssid || this_ssid == wpa_ssid_text(ssid))
-                return line.substr(0, tab1);
+            row.ssid = (tab2 == std::string::npos) ? line.substr(tab1 + 1)
+                                                   : line.substr(tab1 + 1, tab2 - tab1 - 1);
+            if (tab2 != std::string::npos) {
+                const size_t tab3 = line.find('\t', tab2 + 1);
+                if (tab3 != std::string::npos)
+                    row.flags = line.substr(tab3 + 1);
+            }
+            if (fn(row))
+                return;
         }
 
         if (line_end == std::string::npos)
             break;
         line_start = line_end + 1;
     }
-    return {};
+}
+} // namespace
+
+std::string find_network_id(const std::string& list_networks_reply, const std::string& ssid) {
+    if (list_networks_reply.empty() || ssid.empty())
+        return {};
+    std::string found;
+    for_each_list_row(list_networks_reply, [&](const ListRow& row) {
+        if (row.ssid == ssid || row.ssid == wpa_ssid_text(ssid)) {
+            found = row.id;
+            return true;
+        }
+        return false;
+    });
+    return found;
+}
+
+std::vector<std::string> list_network_ids(const std::string& list_networks_reply) {
+    std::vector<std::string> ids;
+    for_each_list_row(list_networks_reply, [&](const ListRow& row) {
+        ids.push_back(row.id);
+        return false;
+    });
+    return ids;
+}
+
+bool networks_left_selected(const std::string& list_networks_reply) {
+    bool any_disabled = false;
+    bool any_enabled = false;
+    for_each_list_row(list_networks_reply, [&](const ListRow& row) {
+        if (row.flags.find("[DISABLED]") != std::string::npos)
+            any_disabled = true;
+        else
+            any_enabled = true;
+        return any_disabled && any_enabled;
+    });
+    return any_disabled && any_enabled;
+}
+
+std::string connected_event_network_id(const std::string& event) {
+    static constexpr std::string_view kMarker = "[id=";
+    const size_t at = event.find(kMarker);
+    if (at == std::string::npos)
+        return {};
+    const size_t begin = at + kMarker.size();
+    size_t end = begin;
+    while (end < event.size() && std::isdigit(static_cast<unsigned char>(event[end])))
+        ++end;
+    return event.substr(begin, end - begin);
+}
+
+std::string status_joined_network_id(const std::string& status_reply) {
+    bool completed = false;
+    std::string id;
+    size_t start = 0;
+    while (start < status_reply.size()) {
+        size_t end = status_reply.find('\n', start);
+        if (end == std::string::npos)
+            end = status_reply.size();
+        const std::string_view line(status_reply.data() + start, end - start);
+        if (line == "wpa_state=COMPLETED")
+            completed = true;
+        else if (line.substr(0, 3) == "id=")
+            id = std::string(line.substr(3));
+        start = end + 1;
+    }
+    return completed ? id : std::string();
+}
+
+std::optional<int> priority_to_lead(const std::vector<std::pair<std::string, int>>& priorities,
+                                    const std::string& id) {
+    std::optional<int> own;
+    std::optional<int> highest_other;
+    for (const auto& [net_id, priority] : priorities) {
+        if (net_id == id)
+            own = priority;
+        else if (!highest_other || priority > *highest_other)
+            highest_other = priority;
+    }
+    if (!highest_other || (own && *own > *highest_other))
+        return std::nullopt;
+    return *highest_other + 1;
 }
 
 // Character/length rules for a PSK spliced into a quoted SET_NETWORK value.
@@ -606,10 +703,10 @@ bool WifiBackendWpaSupplicant::supplicant_accepting() {
     return false;
 }
 
-WifiBackendWpaSupplicant::WifiBackendWpaSupplicant(int scan_watchdog_ms)
+WifiBackendWpaSupplicant::WifiBackendWpaSupplicant(int scan_watchdog_ms, int join_watchdog_ms)
     : hv::EventLoopThread(nullptr), conn(nullptr),
       mon_conn(nullptr), // Initialize monitor connection
-      scan_watchdog_ms_(scan_watchdog_ms),
+      scan_watchdog_ms_(scan_watchdog_ms), join_watchdog_ms_(join_watchdog_ms),
       dhcp_(std::make_unique<helix::wifi::DhcpClientKeeper>(
           helix::board::current_info().app_starts_wifi_dhcp, helix::wifi::system_dhcp_probes())) {
     spdlog::debug("[WifiBackend] Initialized (wpa_supplicant mode)");
@@ -1346,6 +1443,15 @@ void WifiBackendWpaSupplicant::cleanup_wpa() {
     // or after the loop's death from the destructor (resolve_scan guards the
     // killTimer for that path).
     resolve_scan();
+    // A join in flight dies with the connections too; the next start()
+    // re-enables what it left disabled (reconcile_saved_networks()).
+    take_pending_join();
+    if (join_watchdog_timer_ != kNoTimer) {
+        if (event_loop_active() && loop()) {
+            loop()->killTimer(join_watchdog_timer_);
+        }
+        join_watchdog_timer_ = kNoTimer;
+    }
 
     spdlog::trace("[WifiBackend] Cleaning up wpa_supplicant connections");
 
@@ -1445,6 +1551,10 @@ void WifiBackendWpaSupplicant::handle_wpa_events(void* data, int len) {
     }
 
     dispatch_event(callback_name, event);
+
+    if (callback_name == "CONNECTED") {
+        on_connected_event(event);
+    }
 }
 
 void WifiBackendWpaSupplicant::_handle_wpa_events(hio_t* io, void* data, int readbyte) {
@@ -1676,6 +1786,10 @@ WiFiError WifiBackendWpaSupplicant::get_scan_results(std::vector<WiFiNetwork>& n
             spdlog::debug("[WifiBackend] 5GHz support detected from scan results");
         }
         networks = wifi_merge_networks_by_ssid(parsed);
+        const std::string saved_list = send_command("LIST_NETWORKS");
+        for (auto& net : networks) {
+            net.saved = !helix::wifi::detail::find_network_id(saved_list, net.ssid).empty();
+        }
         if (networks.size() < parsed.size()) {
             spdlog::debug("[WifiBackend] Deduplicated {} networks to {} unique SSIDs",
                           parsed.size(), networks.size());
@@ -1722,11 +1836,18 @@ void WifiBackendWpaSupplicant::mirror_if_volatile(const std::string& conf_path) 
 }
 
 void WifiBackendWpaSupplicant::reconcile_saved_networks() {
+    // A join SELECT_NETWORK started and nothing resolved (power cut, crash, a
+    // build that never re-enabled) leaves every other saved network disabled
+    // in the config, with no fallback when the selected one disappears.
+    const std::string list_reply = send_command("LIST_NETWORKS");
+    if (helix::wifi::detail::networks_left_selected(list_reply)) {
+        spdlog::info("[WifiBackend] Reconcile: re-enabling saved networks left disabled");
+        restore_saved_networks("");
+    }
+
     const auto saved = helix::wifi::store::load();
     if (saved.empty())
         return;
-
-    const std::string list_reply = send_command("LIST_NETWORKS");
 
     size_t restored = 0;
     size_t already_present = 0;
@@ -1960,9 +2081,9 @@ WiFiError WifiBackendWpaSupplicant::connect_network(const std::string& ssid,
     }
     spdlog::debug("[WifiBackend] Network {} enabled, selecting for connection", network_id);
 
-    // Step 5: Select network (disconnect others)
-    std::string select_cmd = "SELECT_NETWORK " + network_id;
-    std::string select_result = send_command(select_cmd);
+    // Step 5: Select network. This disables the other saved networks until the
+    // join resolves (select_and_track()).
+    std::string select_result = select_and_track(network_id);
     if (select_result != "OK\n") {
         LOG_ERROR_INTERNAL("Failed to select network: {}", select_result);
         // Never remove a reused id — see the Step 1 comment.
@@ -2015,6 +2136,143 @@ WiFiError WifiBackendWpaSupplicant::connect_network(const std::string& ssid,
     return WiFiErrorHelper::success();
 }
 
+WiFiError WifiBackendWpaSupplicant::connect_saved_network(const std::string& ssid) {
+    if (!is_running()) {
+        return WiFiError(WiFiResult::NOT_INITIALIZED, "Backend not started",
+                         "WiFi system not ready");
+    }
+    const std::string clean_ssid = helix::wifi::detail::validate_ssid(ssid);
+    if (clean_ssid.empty()) {
+        return WiFiError(WiFiResult::INVALID_PARAMETERS, "SSID is empty or longer than 32 bytes",
+                         "Invalid network name", "Check that the network name is correct");
+    }
+
+    // The saved entry is used exactly as stored: no SET_NETWORK of any kind,
+    // so its key is never rewritten.
+    const std::string network_id =
+        helix::wifi::detail::find_network_id(send_command("LIST_NETWORKS"), clean_ssid);
+    if (network_id.empty()) {
+        return WiFiError(WiFiResult::NETWORK_NOT_FOUND,
+                         "No saved wpa_supplicant entry for the network",
+                         "This network is not saved", "Enter the network password");
+    }
+
+    spdlog::info("[WifiBackend] Connecting to saved network '{}' (id {})",
+                 helix::redact::ssid(clean_ssid), network_id);
+
+    // Selecting the network already joined makes the supplicant do nothing, so
+    // no CONNECTED would ever answer this join: answer it from STATUS.
+    if (helix::wifi::detail::status_joined_network_id(send_command("STATUS")) == network_id) {
+        if (event_loop_active() && loop()) {
+            loop()->runInLoop([this]() { dispatch_event("CONNECTED", ""); });
+        }
+        return WiFiErrorHelper::success();
+    }
+
+    const std::string enable_result = send_command("ENABLE_NETWORK " + network_id);
+    if (enable_result != "OK\n") {
+        LOG_ERROR_INTERNAL("Failed to enable saved network: {}", enable_result);
+        return WiFiErrorHelper::connection_failed("Failed to enable saved network");
+    }
+    const std::string select_result = select_and_track(network_id);
+    if (select_result != "OK\n") {
+        LOG_ERROR_INTERNAL("Failed to select saved network: {}", select_result);
+        NOTIFY_ERROR(lv_tr("Failed to connect to '{}'"), helix::redact::ssid(clean_ssid));
+        return WiFiErrorHelper::connection_failed("Failed to select network for connection");
+    }
+    return WiFiErrorHelper::success();
+}
+
+std::string WifiBackendWpaSupplicant::select_and_track(const std::string& network_id) {
+    const std::string result = send_command("SELECT_NETWORK " + network_id);
+    if (result != "OK\n") {
+        return result;
+    }
+    uint64_t generation;
+    {
+        std::lock_guard<std::mutex> lock(join_mutex_);
+        pending_join_id_ = network_id;
+        generation = ++join_generation_;
+    }
+    // Timer ids are loop-thread state, as for the scan watchdog.
+    if (event_loop_active() && loop()) {
+        loop()->runInLoop([this, generation]() { arm_join_watchdog(generation); });
+    }
+    return result;
+}
+
+void WifiBackendWpaSupplicant::arm_join_watchdog(uint64_t generation) {
+    if (join_watchdog_timer_ != kNoTimer) {
+        loop()->killTimer(join_watchdog_timer_);
+        join_watchdog_timer_ = kNoTimer;
+    }
+    join_watchdog_timer_ = loop()->setTimeout(join_watchdog_ms_, [this, generation](hv::TimerID) {
+        join_watchdog_timer_ = kNoTimer;
+        if (take_pending_join(generation).empty()) {
+            return;
+        }
+        spdlog::info("[WifiBackend] Join did not complete within {} ms, re-enabling the other "
+                     "saved networks",
+                     join_watchdog_ms_);
+        restore_saved_networks("");
+    });
+}
+
+std::string WifiBackendWpaSupplicant::take_pending_join(std::optional<uint64_t> generation) {
+    std::lock_guard<std::mutex> lock(join_mutex_);
+    if (generation && *generation != join_generation_) {
+        return {};
+    }
+    std::string id = std::move(pending_join_id_);
+    pending_join_id_.clear();
+    return id;
+}
+
+void WifiBackendWpaSupplicant::on_connected_event(const std::string& event) {
+    const std::string joined = helix::wifi::detail::connected_event_network_id(event);
+    std::string id;
+    {
+        std::lock_guard<std::mutex> lock(join_mutex_);
+        // While the join is in flight every other network is disabled, so an
+        // event without an id can only be the selected one.
+        if (pending_join_id_.empty() || (!joined.empty() && joined != pending_join_id_)) {
+            return;
+        }
+        id = std::move(pending_join_id_);
+        pending_join_id_.clear();
+    }
+    if (join_watchdog_timer_ != kNoTimer) {
+        loop()->killTimer(join_watchdog_timer_);
+        join_watchdog_timer_ = kNoTimer;
+    }
+    restore_saved_networks(id);
+}
+
+void WifiBackendWpaSupplicant::restore_saved_networks(const std::string& lead_id) {
+    const std::string list = send_command("LIST_NETWORKS");
+    if (!lead_id.empty()) {
+        std::vector<std::pair<std::string, int>> priorities;
+        for (const auto& id : helix::wifi::detail::list_network_ids(list)) {
+            const auto priority =
+                helix::text_io::parse_leading<int>(send_command("GET_NETWORK " + id + " priority"));
+            priorities.emplace_back(id, priority.value_or(0));
+        }
+        if (const auto lead = helix::wifi::detail::priority_to_lead(priorities, lead_id)) {
+            send_command("SET_NETWORK " + lead_id + " priority " + std::to_string(*lead));
+        }
+    }
+    const std::string enabled = send_command("ENABLE_NETWORK all");
+    if (enabled.compare(0, 2, "OK") != 0) {
+        LOG_WARN_INTERNAL("ENABLE_NETWORK all returned: {}", enabled);
+    }
+    const std::string saved = send_command("SAVE_CONFIG");
+    const auto conf = read_wpa_conf_after_save();
+    if (!conf.path.empty()) {
+        mirror_if_volatile(conf.path);
+    }
+    spdlog::debug("[WifiBackend] Saved networks re-enabled (SAVE_CONFIG: {})", saved);
+}
+
 WiFiError WifiBackendWpaSupplicant::disconnect_network() {
     if (!is_running()) {
         return WiFiError(WiFiResult::NOT_INITIALIZED, "Backend not started",
@@ -2024,6 +2282,12 @@ WiFiError WifiBackendWpaSupplicant::disconnect_network() {
     std::string result = send_command("DISCONNECT");
     if (result == "OK\n") {
         end_join_by_user();
+        // An abandoned join must not leave the other networks disabled. After
+        // DISCONNECT the supplicant stays off the air until asked to
+        // reconnect, so re-enabling them joins nothing now.
+        if (!take_pending_join().empty()) {
+            restore_saved_networks("");
+        }
         spdlog::debug("[WifiBackend] Disconnect successful");
         return WiFiErrorHelper::success();
     } else if (result.empty()) {
@@ -2067,6 +2331,8 @@ WiFiError WifiBackendWpaSupplicant::set_radio_enabled(bool on) {
         // daemon, then block the radio. Reversed, the DISCONNECT may never
         // reach a blocked interface.
         send_command("DISCONNECT");
+        // Radio off disables every network on purpose; radio on re-enables them.
+        take_pending_join();
         const std::string disabled = send_command("DISABLE_NETWORK all");
         if (disabled.compare(0, 2, "OK") != 0)
             LOG_WARN_INTERNAL("DISABLE_NETWORK all returned: {}", disabled);

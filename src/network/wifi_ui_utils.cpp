@@ -139,6 +139,17 @@ bool wifi_scan_spans_multiple_bands(const std::vector<WiFiNetwork>& networks) {
     return seen != 0 && (seen & (seen - 1)) != 0;
 }
 
+JoinAction wifi_join_action(bool is_secured, bool saved) {
+    if (!is_secured)
+        return JoinAction::ConnectOpen;
+    return saved ? JoinAction::ConnectSaved : JoinAction::AskPassword;
+}
+
+bool wifi_saved_join_needs_password(WiFiResult result) {
+    return result == WiFiResult::AUTHENTICATION_FAILED || result == WiFiResult::NETWORK_NOT_FOUND ||
+           result == WiFiResult::NOT_SUPPORTED;
+}
+
 std::string wifi_get_device_mac(const std::string& interface) {
 #ifdef __APPLE__
     // macOS: Parse ifconfig output for ether line

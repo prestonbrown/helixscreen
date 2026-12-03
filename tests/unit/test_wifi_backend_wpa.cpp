@@ -31,6 +31,7 @@
 #include "wifi_regdomain.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
@@ -796,6 +797,260 @@ TEST_CASE("wpa config check finds a name saved in hex", "[network][wpa][2218]") 
     CHECK(wpa_config_has_network("network={\n\tssid=436166c3a9\n}\n", "Caf\xc3\xa9"));
     CHECK_FALSE(wpa_config_has_network("network={\n\tssid=436166c3a9aa\n}\n", "Caf\xc3\xa9"));
     CHECK(wpa_config_has_network("network={\n\tssid=\"Home\"\n}\n", "Home"));
+}
+
+// ============================================================================
+// Saved networks: joining without a password, and falling back after a join
+// ============================================================================
+
+namespace {
+
+constexpr int kJoinWatchdogMs = 50;
+
+constexpr const char* kTwoSavedNetworks = "network id / ssid / bssid / flags\n"
+                                          "0\tHome\tany\t[CURRENT]\n"
+                                          "1\tHotspot\tany\t\n";
+
+/// The commands the fake received from index @p from on.
+std::vector<std::string> commands_since(helix_test::WpaFakeSupplicant& fake, size_t from) {
+    const auto all = fake.commands();
+    return {all.begin() + static_cast<long>(std::min(from, all.size())), all.end()};
+}
+
+bool has_command(const std::vector<std::string>& cmds, const std::string& cmd) {
+    return std::find(cmds.begin(), cmds.end(), cmd) != cmds.end();
+}
+
+/// Index of @p cmd in @p cmds, or cmds.size() when it is absent.
+size_t command_position(const std::vector<std::string>& cmds, const std::string& cmd) {
+    return static_cast<size_t>(std::find(cmds.begin(), cmds.end(), cmd) - cmds.begin());
+}
+
+/// A wpa fixture with HelixScreen's own network store pointed at a throwaway
+/// dir: the backend reconciles that store at start.
+struct SavedNetworkFixture : WpaFakeFixture {
+    std::string cfg_dir;
+    helix_test::EnvVarGuard config_dir{"HELIX_CONFIG_DIR"};
+
+    SavedNetworkFixture() {
+        cfg_dir = dir + "/cfg";
+        std::filesystem::create_directories(cfg_dir);
+        config_dir.set(cfg_dir);
+        fake->set_reply("LIST_NETWORKS", kTwoSavedNetworks);
+    }
+    ~SavedNetworkFixture() {
+        std::error_code ec;
+        std::filesystem::remove_all(cfg_dir, ec);
+    }
+};
+
+} // namespace
+
+TEST_CASE("wpa LIST_NETWORKS helpers", "[network][wpa][wifi_saved]") {
+    using namespace helix::wifi::detail;
+    CHECK(list_network_ids(kTwoSavedNetworks) == std::vector<std::string>{"0", "1"});
+    CHECK(list_network_ids("").empty());
+
+    // What SELECT_NETWORK leaves: one enabled, the rest disabled.
+    CHECK(networks_left_selected("network id / ssid / bssid / flags\n"
+                                 "0\tHome\tany\t[DISABLED]\n"
+                                 "1\tHotspot\tany\t[CURRENT]\n"));
+    CHECK_FALSE(networks_left_selected(kTwoSavedNetworks));
+    // Everything disabled is radio-off, which is not repaired.
+    CHECK_FALSE(networks_left_selected("network id / ssid / bssid / flags\n"
+                                       "0\tHome\tany\t[DISABLED]\n"
+                                       "1\tHotspot\tany\t[DISABLED]\n"));
+    // A transient back-off is not a disabled network.
+    CHECK_FALSE(networks_left_selected("network id / ssid / bssid / flags\n"
+                                       "0\tHome\tany\t[TEMP-DISABLED]\n"
+                                       "1\tHotspot\tany\t[CURRENT]\n"));
+
+    CHECK(connected_event_network_id(
+              "<3>CTRL-EVENT-CONNECTED - Connection to aa:bb:cc:dd:ee:ff completed [id=12 "
+              "id_str=]") == "12");
+    CHECK(connected_event_network_id("<3>CTRL-EVENT-CONNECTED - Connection completed").empty());
+
+    CHECK(status_joined_network_id("bssid=aa:bb\nfreq=2412\nssid=Home\nid=3\nmode=station\n"
+                                   "wpa_state=COMPLETED\n") == "3");
+    CHECK(status_joined_network_id("wpa_state=SCANNING\nid=3\n").empty());
+}
+
+TEST_CASE("wpa priority_to_lead puts the joined network strictly first",
+          "[network][wpa][wifi_saved]") {
+    using helix::wifi::detail::priority_to_lead;
+    CHECK(priority_to_lead({{"0", 0}, {"1", 0}}, "1") == std::optional<int>(1));
+    CHECK(priority_to_lead({{"0", 5}, {"1", 2}, {"2", 7}}, "1") == std::optional<int>(8));
+    // Already strictly highest: nothing to change.
+    CHECK(priority_to_lead({{"0", 1}, {"1", 4}}, "1") == std::nullopt);
+    // A tie is not a lead.
+    CHECK(priority_to_lead({{"0", 4}, {"1", 4}}, "1") == std::optional<int>(5));
+    // The only network has no one to lead.
+    CHECK(priority_to_lead({{"1", 0}}, "1") == std::nullopt);
+}
+
+TEST_CASE("wpa scan results mark the networks wpa_supplicant has saved",
+          "[network][wpa][wifi_saved]") {
+    SavedNetworkFixture fx;
+    fx.fake->set_reply("SCAN_RESULTS",
+                       scan_results({"aa:bb:cc:dd:ee:01\t2412\t-50\t[WPA2-PSK-CCMP][ESS]\tHome",
+                                     "aa:bb:cc:dd:ee:02\t2437\t-60\t[WPA2-PSK-CCMP][ESS]\tCafe"}));
+    WifiBackendWpaSupplicant backend(kWatchdogMs, kJoinWatchdogMs);
+    REQUIRE(backend.start().success());
+
+    std::vector<WiFiNetwork> networks;
+    REQUIRE(backend.get_scan_results(networks).success());
+    REQUIRE(networks.size() == 2);
+    for (const auto& net : networks) {
+        CAPTURE(net.ssid);
+        CHECK(net.saved == (net.ssid == "Home"));
+    }
+    backend.stop();
+}
+
+TEST_CASE("wpa saved join uses the stored entry and never rewrites its key",
+          "[network][wpa][wifi_saved]") {
+    SavedNetworkFixture fx;
+    WifiBackendWpaSupplicant backend(kWatchdogMs, kJoinWatchdogMs);
+    REQUIRE(backend.start().success());
+
+    SECTION("a saved network is enabled and selected as stored") {
+        const size_t before = fx.fake->commands().size();
+        REQUIRE(backend.connect_saved_network("Hotspot").success());
+        const auto cmds = commands_since(*fx.fake, before);
+        CHECK(has_command(cmds, "ENABLE_NETWORK 1"));
+        CHECK(has_command(cmds, "SELECT_NETWORK 1"));
+        for (const auto& c : cmds) {
+            CAPTURE(c);
+            CHECK(c.rfind("SET_NETWORK", 0) != 0);
+            CHECK(c != "ADD_NETWORK");
+        }
+    }
+
+    SECTION("the network already joined answers at once instead of re-selecting") {
+        std::atomic<int> connected{0};
+        backend.register_event_callback("CONNECTED", [&](const std::string&) { ++connected; });
+        fx.fake->set_reply("STATUS", "ssid=Home\nid=0\nwpa_state=COMPLETED\n");
+        const size_t before = fx.fake->commands().size();
+        REQUIRE(backend.connect_saved_network("Home").success());
+        REQUIRE(helix_test::wait_until([&] { return connected.load() == 1; }, 5000));
+        CHECK_FALSE(has_command(commands_since(*fx.fake, before), "SELECT_NETWORK 0"));
+    }
+
+    SECTION("an unsaved network is refused without touching the config") {
+        const size_t before = fx.fake->commands().size();
+        CHECK(backend.connect_saved_network("Cafe").result == WiFiResult::NETWORK_NOT_FOUND);
+        const auto cmds = commands_since(*fx.fake, before);
+        CHECK(cmds == std::vector<std::string>{"LIST_NETWORKS"});
+    }
+    backend.stop();
+}
+
+TEST_CASE("wpa join re-enables the other saved networks once it resolves",
+          "[network][wpa][wifi_saved]") {
+    SavedNetworkFixture fx;
+    fx.fake->set_reply("GET_NETWORK 0 priority", "3");
+    fx.fake->set_reply("GET_NETWORK 1 priority", "0");
+    WifiBackendWpaSupplicant backend(kWatchdogMs, /*join_watchdog_ms=*/5000);
+    REQUIRE(backend.start().success());
+
+    const size_t before = fx.fake->commands().size();
+
+    SECTION("a completed join leads the priority, then re-enables and saves") {
+        REQUIRE(backend.connect_saved_network("Hotspot").success());
+        // Mid-join the others stay disabled: a fallback the supplicant settled
+        // on now would read as this join's success.
+        CHECK_FALSE(has_command(commands_since(*fx.fake, before), "ENABLE_NETWORK all"));
+
+        fx.fake->push_event("<3>CTRL-EVENT-CONNECTED - Connection to aa:bb:cc:dd:ee:02 completed "
+                            "[id=1 id_str=]");
+        REQUIRE(helix_test::wait_until(
+            [&] { return has_command(commands_since(*fx.fake, before), "SAVE_CONFIG"); }, 5000));
+
+        const auto cmds = commands_since(*fx.fake, before);
+        const size_t select = command_position(cmds, "SELECT_NETWORK 1");
+        const size_t priority = command_position(cmds, "SET_NETWORK 1 priority 4");
+        const size_t enable_all = command_position(cmds, "ENABLE_NETWORK all");
+        const size_t save = command_position(cmds, "SAVE_CONFIG");
+        REQUIRE(select < cmds.size());
+        REQUIRE(priority < cmds.size());
+        REQUIRE(enable_all < cmds.size());
+        CHECK(select < priority);
+        CHECK(priority < enable_all);
+        CHECK(enable_all < save);
+    }
+
+    SECTION("a connect for another network does not finish the join") {
+        ScanEventCounter scans;
+        scans.register_with(backend);
+        REQUIRE(backend.connect_saved_network("Hotspot").success());
+        fx.fake->push_event("<3>CTRL-EVENT-CONNECTED - Connection to aa:bb:cc:dd:ee:01 completed "
+                            "[id=0 id_str=]");
+        // Events are handled one at a time on the loop thread, so once the
+        // scan event after it is delivered the CONNECTED one is fully handled.
+        fx.fake->push_event("<3>CTRL-EVENT-SCAN-RESULTS \n");
+        REQUIRE(scans.wait_for(1));
+        CHECK_FALSE(has_command(commands_since(*fx.fake, before), "ENABLE_NETWORK all"));
+    }
+
+    SECTION("the user's disconnect re-enables without a priority change") {
+        REQUIRE(backend.connect_saved_network("Hotspot").success());
+        REQUIRE(backend.disconnect_network().success());
+        const auto cmds = commands_since(*fx.fake, before);
+        CHECK(command_position(cmds, "DISCONNECT") < command_position(cmds, "ENABLE_NETWORK all"));
+        CHECK(has_command(cmds, "SAVE_CONFIG"));
+        for (const auto& c : cmds)
+            CHECK(c.rfind("SET_NETWORK", 0) != 0);
+    }
+
+    SECTION("turning the radio off leaves every network disabled") {
+        REQUIRE(backend.connect_saved_network("Hotspot").success());
+        REQUIRE(backend.set_radio_enabled(false).success());
+        CHECK_FALSE(has_command(commands_since(*fx.fake, before), "ENABLE_NETWORK all"));
+    }
+    backend.stop();
+}
+
+TEST_CASE("wpa join that never completes re-enables the others at the watchdog",
+          "[network][wpa][wifi_saved]") {
+    SavedNetworkFixture fx;
+    WifiBackendWpaSupplicant backend(kWatchdogMs, kJoinWatchdogMs);
+    REQUIRE(backend.start().success());
+
+    const size_t before = fx.fake->commands().size();
+    REQUIRE(backend.connect_saved_network("Hotspot").success());
+    REQUIRE(helix_test::wait_until(
+        [&] { return has_command(commands_since(*fx.fake, before), "SAVE_CONFIG"); }, 5000));
+    const auto cmds = commands_since(*fx.fake, before);
+    CHECK(command_position(cmds, "ENABLE_NETWORK all") < command_position(cmds, "SAVE_CONFIG"));
+    // A join that failed does not get the lead.
+    for (const auto& c : cmds)
+        CHECK(c.rfind("SET_NETWORK", 0) != 0);
+    backend.stop();
+}
+
+TEST_CASE("wpa start re-enables networks a select left disabled", "[network][wpa][wifi_saved]") {
+    SavedNetworkFixture fx;
+
+    SECTION("one enabled, the rest disabled: repaired") {
+        fx.fake->set_reply("LIST_NETWORKS", "network id / ssid / bssid / flags\n"
+                                            "0\tHome\tany\t[DISABLED]\n"
+                                            "1\tHotspot\tany\t\n");
+        WifiBackendWpaSupplicant backend(kWatchdogMs, kJoinWatchdogMs);
+        REQUIRE(backend.start().success());
+        const auto cmds = fx.fake->commands();
+        CHECK(command_position(cmds, "ENABLE_NETWORK all") < command_position(cmds, "SAVE_CONFIG"));
+        backend.stop();
+    }
+
+    SECTION("every network disabled (radio off): left alone") {
+        fx.fake->set_reply("LIST_NETWORKS", "network id / ssid / bssid / flags\n"
+                                            "0\tHome\tany\t[DISABLED]\n"
+                                            "1\tHotspot\tany\t[DISABLED]\n");
+        WifiBackendWpaSupplicant backend(kWatchdogMs, kJoinWatchdogMs);
+        REQUIRE(backend.start().success());
+        CHECK_FALSE(has_command(fx.fake->commands(), "ENABLE_NETWORK all"));
+        backend.stop();
+    }
 }
 
 #endif // !__APPLE__

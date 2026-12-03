@@ -72,6 +72,20 @@ std::string wifi_format_band_label(uint8_t band_mask);
  */
 bool wifi_scan_spans_multiple_bands(const std::vector<WiFiNetwork>& networks);
 
+/// What tapping a network in a Wi-Fi list does.
+enum class JoinAction {
+    ConnectOpen,  ///< Open network: join with no password
+    ConnectSaved, ///< Secured network the backend holds a key for: join with it
+    AskPassword,  ///< Secured network with nothing saved: ask for the password
+};
+
+/// The tap rule shared by every Wi-Fi network list.
+JoinAction wifi_join_action(bool is_secured, bool saved);
+
+/// Whether a failed saved-credential join should fall back to asking for the
+/// password: the stored key was rejected, or the entry is gone.
+bool wifi_saved_join_needs_password(WiFiResult result);
+
 /**
  * @brief Get device MAC address for specified network interface
  *

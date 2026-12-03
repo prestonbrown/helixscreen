@@ -122,6 +122,9 @@ WiFiError WifiBackendMock::get_scan_results(std::vector<WiFiNetwork>& networks) 
     }
 
     networks = wifi_merge_networks_by_ssid(raw);
+    for (auto& net : networks) {
+        net.saved = saved_networks_.count(net.ssid) > 0;
+    }
 
     std::sort(networks.begin(), networks.end(), [](const WiFiNetwork& a, const WiFiNetwork& b) {
         return a.signal_strength > b.signal_strength;
@@ -201,7 +204,7 @@ WiFiError WifiBackendMock::connect_network(const std::string& ssid, const std::s
     // SAVE_CONFIG happening before the CONNECTED event fires — a test does not
     // have to wait out the simulated connect delay to see forget_network()
     // find this SSID.
-    saved_networks_.insert(ssid);
+    saved_networks_[ssid] = password;
 
     // Cancel and wait for any existing connect thread
     // IMPORTANT: Must join, not detach - detached threads cause use-after-free during destruction
@@ -215,6 +218,17 @@ WiFiError WifiBackendMock::connect_network(const std::string& ssid, const std::s
     connect_thread_ = helix::make_thread(&WifiBackendMock::connect_thread_func, this);
 
     return WiFiErrorHelper::success();
+}
+
+WiFiError WifiBackendMock::connect_saved_network(const std::string& ssid) {
+    const auto saved = saved_networks_.find(ssid);
+    if (saved == saved_networks_.end()) {
+        return WiFiError(WiFiResult::NETWORK_NOT_FOUND, "No saved entry for the network",
+                         "This network is not saved", "Enter the network password");
+    }
+    // A copy: connect_network() writes the map entry it would be reading.
+    const std::string password = saved->second;
+    return connect_network(ssid, password, false);
 }
 
 WiFiError WifiBackendMock::disconnect_network() {

@@ -10,6 +10,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <chrono>
 #include <thread>
 
@@ -567,6 +568,32 @@ TEST_CASE("The mock backend reads its connection under the status lock",
 
     CHECK_FALSE(mock.get_status().connected);
     CHECK_FALSE(mock.is_radio_enabled());
+}
+
+// The mock stands in for a backend that keeps keys: a network it joined is
+// reported saved and can be joined again without the password.
+TEST_CASE("The mock backend remembers the networks it joined",
+          "[network][backend][mock][wifi_saved]") {
+    WifiBackendMock mock;
+    REQUIRE(mock.start().success());
+
+    auto saved_flag = [&mock](const std::string& ssid) {
+        std::vector<WiFiNetwork> networks;
+        REQUIRE(mock.get_scan_results(networks).success());
+        const auto it = std::find_if(networks.begin(), networks.end(),
+                                     [&ssid](const WiFiNetwork& n) { return n.ssid == ssid; });
+        REQUIRE(it != networks.end());
+        return it->saved;
+    };
+
+    CHECK_FALSE(saved_flag("HomeNetwork-5G"));
+    CHECK(mock.connect_saved_network("HomeNetwork-5G").result == WiFiResult::NETWORK_NOT_FOUND);
+
+    REQUIRE(mock.connect_network("HomeNetwork-5G", "12345678", false).success());
+    CHECK(saved_flag("HomeNetwork-5G"));
+    // A secured join with no password is refused outright, so success here
+    // means the stored password was used.
+    CHECK(mock.connect_saved_network("HomeNetwork-5G").success());
 }
 
 // A connect completing onto network Y while a forget of the connected network X

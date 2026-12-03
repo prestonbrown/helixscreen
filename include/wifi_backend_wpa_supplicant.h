@@ -8,7 +8,9 @@
 #include "wifi_interface.h"
 
 #include <functional>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace helix::wifi::detail {
@@ -62,6 +64,30 @@ std::string validate_wpa_string(const std::string& input, const std::string& fie
 /// "\x00" escapes wpa_supplicant prints for a hidden network that broadcasts
 /// its SSID as zero bytes. Exposed for unit testing.
 bool is_hidden_scan_ssid(const std::string& ssid);
+
+/// Every network id in a raw LIST_NETWORKS reply, in reply order.
+std::vector<std::string> list_network_ids(const std::string& list_networks_reply);
+
+/// Whether a raw LIST_NETWORKS reply shows what SELECT_NETWORK leaves behind:
+/// some network enabled and at least one other `[DISABLED]`. Every network
+/// disabled is the radio-off state, not this one, and `[TEMP-DISABLED]` is a
+/// transient back-off that does not count.
+bool networks_left_selected(const std::string& list_networks_reply);
+
+/// The network id a CTRL-EVENT-CONNECTED line names
+/// ("... completed [id=3 id_str=]"), "" when the line carries none.
+std::string connected_event_network_id(const std::string& event);
+
+/// The network id a STATUS reply says is joined (`wpa_state=COMPLETED` with
+/// `id=N`), "" when none is.
+std::string status_joined_network_id(const std::string& status_reply);
+
+/// The priority that puts @p id strictly above every other network in
+/// @p priorities (id, priority), or nullopt when it already is. wpa_supplicant
+/// tries the highest priority group first, so the network the user picked last
+/// wins whenever it is in range and the others remain fallbacks.
+std::optional<int> priority_to_lead(const std::vector<std::pair<std::string, int>>& priorities,
+                                    const std::string& id);
 } // namespace helix::wifi::detail
 
 #ifndef __APPLE__
@@ -211,7 +237,13 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
      *                         stated on WifiBackend::trigger_scan). Injectable
      *                         so tests can shrink the bound.
      */
-    explicit WifiBackendWpaSupplicant(int scan_watchdog_ms = 15000);
+    explicit WifiBackendWpaSupplicant(int scan_watchdog_ms = 15000,
+                                      int join_watchdog_ms = kJoinWatchdogMs);
+
+    /// How long a join may leave the other saved networks disabled before the
+    /// backend gives up on it and re-enables them: past WiFiManager's 45 s
+    /// connect watchdog, so the UI has reported the outcome first.
+    static constexpr int kJoinWatchdogMs = 60000;
 
     /**
      * @brief The wpa_supplicant control-socket directory in use, "" when none.
@@ -303,6 +335,7 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
     WiFiError get_scan_results(std::vector<WiFiNetwork>& networks) override;
     WiFiError connect_network(const std::string& ssid, const std::string& password,
                               bool is_hidden) override;
+    WiFiError connect_saved_network(const std::string& ssid) override;
     WiFiError disconnect_network() override;
     ConnectionStatus get_status() override;
     /// The kernel's address notifications: get_status() reads live state, so
@@ -523,6 +556,33 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
     /// teardown nothing is dispatched (the manager owns the latch at the stop
     /// boundary; see WifiBackend::trigger_scan's contract, #1405).
     void resolve_scan();
+
+    // A join in flight. SELECT_NETWORK disables every other saved network so
+    // the supplicant cannot settle on one of them mid-join (WiFiManager would
+    // take that CONNECTED as this join's success). Once the join resolves the
+    // others are re-enabled and saved, so a network that later disappears
+    // falls back to another saved one. Resolution: CTRL-EVENT-CONNECTED for
+    // the selected id, a user disconnect, or the join watchdog.
+    std::mutex join_mutex_;
+    std::string pending_join_id_;               ///< guarded by join_mutex_; "" = no join in flight
+    uint64_t join_generation_{0};               ///< guarded by join_mutex_
+    hv::TimerID join_watchdog_timer_{kNoTimer}; ///< loop-thread only
+    const int join_watchdog_ms_;
+
+    /// SELECT_NETWORK @p network_id and record it as the join in flight.
+    /// Returns SELECT_NETWORK's reply.
+    std::string select_and_track(const std::string& network_id);
+    /// LOOP THREAD. Arms the watchdog for join @p generation.
+    void arm_join_watchdog(uint64_t generation);
+    /// Clears and returns the join in flight; "" when there is none, or when
+    /// @p generation is given and a newer join replaced it.
+    std::string take_pending_join(std::optional<uint64_t> generation = std::nullopt);
+    /// LOOP THREAD. A CTRL-EVENT-CONNECTED: finishes the join it completes.
+    void on_connected_event(const std::string& event);
+    /// Re-enables every saved network and saves the config. A non-empty
+    /// @p lead_id (the network just joined) is first raised above the others'
+    /// priority.
+    void restore_saved_networks(const std::string& lead_id);
     // init_succeeded_: init_wpa() ran to completion with live control + monitor
     // connections. This is the real "backend is up" signal — is_running(),
     // is_enabled(), and the start()/start_async() retry guards key off it so a

@@ -105,6 +105,8 @@ class WifiBackendNetd : public WifiBackend, private hv::EventLoopThread {
     WiFiError get_scan_results(std::vector<WiFiNetwork>& networks) override;
     WiFiError connect_network(const std::string& ssid, const std::string& password,
                               bool is_hidden) override;
+    /// For a network the daemon's scan marked SAVED=1.
+    WiFiError connect_saved_network(const std::string& ssid) override;
     WiFiError disconnect_network() override;
 
     ConnectionStatus get_status() override;

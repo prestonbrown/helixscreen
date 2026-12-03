@@ -742,6 +742,18 @@ std::string connect_failure_message(WiFiResult result, const std::string& reason
 
 void WiFiManager::connect(const std::string& ssid, const std::string& password,
                           ConnectCallback on_complete, bool is_hidden) {
+    start_join(ssid, std::move(on_complete), [ssid, password, is_hidden](WifiBackend& backend) {
+        return backend.connect_network(ssid, password, is_hidden);
+    });
+}
+
+void WiFiManager::connect_saved(const std::string& ssid, ConnectCallback on_complete) {
+    start_join(ssid, std::move(on_complete),
+               [ssid](WifiBackend& backend) { return backend.connect_saved_network(ssid); });
+}
+
+void WiFiManager::start_join(const std::string& ssid, ConnectCallback on_complete,
+                             std::function<WiFiError(WifiBackend&)> join) {
     if (!backend_) {
         NOTIFY_ERROR("{}", lv_tr("WiFi unavailable. Cannot connect to network."));
         if (on_complete) {
@@ -786,8 +798,8 @@ void WiFiManager::connect(const std::string& ssid, const std::string& password,
     // the events once the backend accepts the join.
     submit_user_op(
         "connect_network", user_op_timeouts_.connect_ms,
-        [this, generation, ssid, password, is_hidden]() -> helix::Callback<void()> {
-            WiFiError result = backend_->connect_network(ssid, password, is_hidden);
+        [this, generation, ssid, join = std::move(join)]() -> helix::Callback<void()> {
+            WiFiError result = join(*backend_);
             return [this, generation, ssid, result]() {
                 apply_connect_result(generation, ssid, result);
             };
