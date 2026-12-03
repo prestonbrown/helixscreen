@@ -1047,6 +1047,7 @@ translations:
   ? Check this head's feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn.
   : 'このヘッドのフィーダーにフィラメントが詰まっていないか確認してから、再度装填してください。それでもモーターが回らない場合はプリンターを再起動してください。'
   Check your heater's rating (typically 40-60W for hotends): ヒーターの定格を確認してください（ホットエンドは通常40〜60W）
+  Checked {} · finds the speeds that leave fine vertical lines: '{} に確認 · 細い縦線が出る速度を見つけます'
   Checked {} · shows how far to turn each screw: '{} に確認 · 各ネジを回す量を表示'
   Checking: 確認中
   Checking Spoolman server...: Spoolman サーバーを確認中...
@@ -2176,6 +2177,7 @@ translations:
   Filter Fan: 'フィルターファン'
   Find the print speeds that shake the printer: 'プリンターを揺らす印刷速度を見つけます'
   Finding where the print stopped...: 印刷が止まった位置を探しています...
+  Finds the speeds that leave fine vertical lines: '細い縦線が出る速度を見つけます'
   Fine: 微動
   Fine Inner: 微動・内側
   Fine Outer: 微動・外側
@@ -3453,6 +3455,7 @@ translations:
   No shared peaks: "共通のピークなし"
   No slot currently matches.: '現在、一致するスロットはありません。'
   No speed shook the printer clearly more than the rest.: '他より明らかにプリンターを揺らした速度はありませんでした。'
+  No speed stood out: '目立つ速度はありません'
   No spool assigned: スプール未割当
   No spool linked: 'スプール未リンク'
   No spools found — tap to retry: スプールが見つかりません — タップして再試行
@@ -3510,6 +3513,7 @@ translations:
   Not available now: 現在は利用できません
   Not available on Android: Androidでは利用できません
   Not calibrated: キャリブレーション未実施
+  Not checked yet: '未確認'
   Not compared yet: まだ比較していません
   Not configured: 未設定
   Not connected: 未接続
@@ -4528,6 +4532,7 @@ translations:
 
   Run the pass: 'パスを実行'
   Run when needed: '必要なときに実行'
+  Run the check: 'チェックを実行'
   Run the official firmware update again so every board is updated, then restart.: 'すべてのボードが更新されるよう公式ファームウェアの更新を再実行してから、再起動してください。'
   Run {}?: '{} を実行しますか？'
   Running loose: '緩み気味'
@@ -4947,6 +4952,7 @@ translations:
   Speed of prime movement: プライム動作の速度
   Speed of retraction movement: リトラクション動作の速度
   Speed used to push filament out of the box (mm/s): フィラメントをボックスから押し出す速度 (mm/s)
+  Speeds to avoid: '避けるべき速度'
   Spool: スプール
   'Spool #': 'スプール #'
   'Spool #{}': 'スプール #{}'
@@ -5694,6 +5700,8 @@ translations:
   The toolhead on the carriage is not the one the printer expected.: 'キャリッジのツールヘッドが想定と異なります。'
   ? The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. It takes about {0} minutes and it is loud. The speeds that shake most are the ones to keep your outer walls away from.
   : 'ツールヘッドが 20 から 300 mm/s の速度で往復し、その間に加速度センサーが各モーターの揺れの強さを測定します。所要時間は約 {0} 分で、大きな音がします。最も揺れる速度が、外壁で避けるべき速度です。'
+  ? The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. The speeds that shake most are the ones to keep your outer walls away from.
+  : 'ツールヘッドが 20 から 300 mm/s の速度で往復し、その間に加速度センサーが各モーターの揺れの強さを測定します。最も揺れる速度が、外壁で避けるべき速度です。'
   The toolhead sensor indicates filament is already loaded. Proceed with load anyway?: ツールヘッドセンサーがフィラメント装填済みを検出しました。それでも装填を続行しますか？
   The toolhead sensor indicates no filament is present. Proceed with unload anyway?: ツールヘッドセンサーがフィラメント未検出を報告しました。それでもアンロードを続行しますか？
   The toolhead sensor went empty, and no other lane holds the same type and color, or backup is off.: ツールヘッドセンサーが空になりましたが、同じ種類と色のレーンが他にないか、予備がオフです。

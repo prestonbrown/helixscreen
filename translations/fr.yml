@@ -1059,6 +1059,7 @@ translations:
   ? Check this head's feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn.
   : 'Vérifiez que l''alimentateur de cette tête n''est pas bourré de filament, puis rechargez la tête. Redémarrez l''imprimante si le moteur ne tourne toujours pas.'
   Check your heater's rating (typically 40-60W for hotends): Vérifiez la puissance de votre chauffage (généralement 40-60W pour les hotends)
+  Checked {} · finds the speeds that leave fine vertical lines: 'Vérifié {} · trouve les vitesses qui laissent de fines lignes verticales'
   Checked {} · shows how far to turn each screw: 'Vérifié {} · indique de combien tourner chaque vis'
   Checking: Vérification
   Checking Spoolman server...: Vérification du serveur Spoolman...
@@ -2188,6 +2189,7 @@ translations:
   Filter Fan: 'Ventilateur de filtre'
   Find the print speeds that shake the printer: 'Trouver les vitesses d''impression qui font vibrer l''imprimante'
   Finding where the print stopped...: Recherche de l'endroit où l'impression s'est arrêtée...
+  Finds the speeds that leave fine vertical lines: 'Trouve les vitesses qui laissent de fines lignes verticales'
   Fine: Fin
   Fine Inner: Fin intérieur
   Fine Outer: Fin extérieur
@@ -3465,6 +3467,7 @@ translations:
   No shared peaks: "Aucun pic commun"
   No slot currently matches.: 'Aucun slot ne correspond actuellement.'
   No speed shook the printer clearly more than the rest.: 'Aucune vitesse n''a fait vibrer l''imprimante nettement plus que les autres.'
+  No speed stood out: 'Aucune vitesse ne s''est démarquée'
   No spool assigned: Aucune bobine assignée
   No spool linked: 'Aucune bobine liée'
   No spools found — tap to retry: Aucune bobine trouvée — appuyez pour réessayer
@@ -3522,6 +3525,7 @@ translations:
   Not available now: Indisponible pour le moment
   Not available on Android: Non disponible sur Android
   Not calibrated: Non calibré
+  Not checked yet: 'Pas encore vérifié'
   Not compared yet: Pas encore comparé
   Not configured: Non configuré
   Not connected: Non connecté
@@ -4540,6 +4544,7 @@ translations:
 
   Run the pass: 'Lancer le passage'
   Run when needed: 'À lancer si besoin'
+  Run the check: 'Lancer la vérification'
   Run the official firmware update again so every board is updated, then restart.: 'Relancez la mise à jour officielle du firmware pour que chaque carte soit à jour, puis redémarrez.'
   Run {}?: Exécuter {} ?
   Running loose: 'Détendu'
@@ -4959,6 +4964,7 @@ translations:
   Speed of prime movement: Vitesse du mouvement d'amorçage
   Speed of retraction movement: Vitesse du mouvement de rétraction
   Speed used to push filament out of the box (mm/s): Vitesse utilisée pour pousser le filament hors de la boîte (mm/s)
+  Speeds to avoid: 'Vitesses à éviter'
   Spool: Bobine
   'Spool #': Bobine n°
   'Spool #{}': 'Bobine #{}'
@@ -5706,6 +5712,8 @@ translations:
   The toolhead on the carriage is not the one the printer expected.: 'La tête d''outil sur le chariot n''est pas celle attendue par l''imprimante.'
   ? The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. It takes about {0} minutes and it is loud. The speeds that shake most are the ones to keep your outer walls away from.
   : 'La tête d''outil fait des allers-retours à des vitesses de 20 à 300 mm/s pendant que l''accéléromètre mesure la vibration de chaque moteur. Cela prend environ {0} minutes et c''est bruyant. Les vitesses qui vibrent le plus sont celles dont il faut éloigner vos parois externes.'
+  ? The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. The speeds that shake most are the ones to keep your outer walls away from.
+  : 'La tête d''outil fait des allers-retours à des vitesses de 20 à 300 mm/s pendant que l''accéléromètre mesure la vibration de chaque moteur. Les vitesses qui vibrent le plus sont celles dont il faut éloigner vos parois externes.'
   The toolhead sensor indicates filament is already loaded. Proceed with load anyway?: Le capteur de la tête d'outil indique que du filament est déjà chargé. Procéder au chargement quand même ?
   The toolhead sensor indicates no filament is present. Proceed with unload anyway?: Le capteur de la tête d'outil indique qu'aucun filament n'est présent. Procéder au déchargement quand même ?
   The toolhead sensor went empty, and no other lane holds the same type and color, or backup is off.: Le capteur de la tête d'outil est passé à vide, et aucune autre voie ne contient le même type et la même couleur, ou le secours est désactivé.

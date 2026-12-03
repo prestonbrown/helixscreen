@@ -997,6 +997,7 @@
   <translation tag="Check the tension of the motion belts" de="Spannung der Antriebsriemen prüfen"/>
   <translation tag="Check this head&apos;s feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn." de="Zuführung dieses Kopfs auf verklemmtes Filament prüfen, dann den Kopf erneut laden. Den Drucker neu starten, wenn der Motor sich weiterhin nicht dreht."/>
   <translation tag="Check your heater&apos;s rating (typically 40-60W for hotends)" de="Heizleistung prüfen (typisch 40-60W für Hotends)"/>
+  <translation tag="Checked {} · finds the speeds that leave fine vertical lines" de="Geprüft {} · findet die Geschwindigkeiten, die feine senkrechte Linien hinterlassen"/>
   <translation tag="Checked {} · shows how far to turn each screw" de="Geprüft {} · zeigt, wie weit jede Schraube zu drehen ist"/>
   <translation tag="Checking" de="Prüfen"/>
   <translation tag="Checking Bed Mesh..." de="Prüfe Bettnetz..."/>
@@ -2066,6 +2067,7 @@
   <translation tag="Find the filament cutter&apos;s position" de="Position des Filamentschneiders ermitteln"/>
   <translation tag="Find the print speeds that shake the printer" de="Finde die Druckgeschwindigkeiten, bei denen der Drucker vibriert"/>
   <translation tag="Finding where the print stopped..." de="Suche, wo der Druck stehen blieb..."/>
+  <translation tag="Finds the speeds that leave fine vertical lines" de="Findet die Geschwindigkeiten, die feine senkrechte Linien hinterlassen"/>
   <translation tag="Fine" de="Fein"/>
   <translation tag="Fine Inner" de="Fein Innen"/>
   <translation tag="Fine Outer" de="Fein Außen"/>
@@ -3323,6 +3325,7 @@
   <translation tag="No shared peaks" de="Keine gemeinsamen Spitzen"/>
   <translation tag="No slot currently matches." de="Derzeit passt kein Slot."/>
   <translation tag="No speed shook the printer clearly more than the rest." de="Keine Geschwindigkeit hat den Drucker deutlich stärker vibrieren lassen als die anderen."/>
+  <translation tag="No speed stood out" de="Keine Geschwindigkeit fiel auf"/>
   <translation tag="No spool assigned" de="Keine Spule zugewiesen"/>
   <translation tag="No spool linked" de="Keine Spule verknüpft"/>
   <translation tag="No spools found — tap to retry" de="Keine Spulen gefunden — tippen zum Wiederholen"/>
@@ -3377,6 +3380,7 @@
   <translation tag="Not available now" de="Derzeit nicht verfügbar"/>
   <translation tag="Not available on Android" de="Auf Android nicht verfügbar"/>
   <translation tag="Not calibrated" de="Nicht kalibriert"/>
+  <translation tag="Not checked yet" de="Noch nicht geprüft"/>
   <translation tag="Not compared yet" de="Noch nicht verglichen"/>
   <translation tag="Not configured" de="Nicht konfiguriert"/>
   <translation tag="Not connected" de="Nicht verbunden"/>
@@ -4375,6 +4379,7 @@
   <translation tag="Run the MMU fans by temperature" de="MMU-Lüfter nach Temperatur betreiben"/>
   <translation tag="Run the calibrations this printer needs now, or later from Advanced, Calibration." de="Führe die Kalibrierungen, die dieser Drucker braucht, jetzt aus oder später unter Erweitert, Kalibrierung."/>
   <translation tag="Run the chamber dryer too" de="Kammertrockner ebenfalls betreiben"/>
+  <translation tag="Run the check" de="Prüfung starten"/>
   <translation tag="Run the official firmware update again so every board is updated, then restart." de="Das offizielle Firmware-Update erneut ausführen, damit jede Platine aktualisiert wird, dann neu starten."/>
   <translation tag="Run the pass" de="Durchgang starten"/>
   <translation tag="Run when needed" de="Bei Bedarf ausführen"/>
@@ -4790,6 +4795,7 @@
   <translation tag="Speed of prime movement" de="Geschwindigkeit der Prime-Bewegung"/>
   <translation tag="Speed of retraction movement" de="Geschwindigkeit der Rückzugsbewegung"/>
   <translation tag="Speed used to push filament out of the box (mm/s)" de="Geschwindigkeit zum Herausschieben des Filaments aus der Box (mm/s)"/>
+  <translation tag="Speeds to avoid" de="Zu meidende Geschwindigkeiten"/>
   <translation tag="Spool" de="Spule"/>
   <translation tag="Spool #" de="Spule #"/>
   <translation tag="Spool #{}" de="Spule #{}"/>
@@ -5496,6 +5502,7 @@
   <translation tag="The toolhead moves. Keep hands clear." de="Der Druckkopf bewegt sich. Hände weg."/>
   <translation tag="The toolhead on the carriage is not the one the printer expected." de="Der Werkzeugkopf auf dem Schlitten ist nicht der, den der Drucker erwartet hat."/>
   <translation tag="The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. It takes about {0} minutes and it is loud. The speeds that shake most are the ones to keep your outer walls away from." de="Der Werkzeugkopf fährt mit Geschwindigkeiten von 20 bis 300 mm/s hin und her, während der Beschleunigungssensor misst, wie stark jeder Motor vibriert. Das dauert etwa {0} Minuten und ist laut. Von den Geschwindigkeiten mit der stärksten Vibration solltest du deine Außenwände fernhalten."/>
+  <translation tag="The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. The speeds that shake most are the ones to keep your outer walls away from." de="Der Werkzeugkopf fährt mit Geschwindigkeiten von 20 bis 300 mm/s hin und her, während der Beschleunigungssensor misst, wie stark jeder Motor vibriert. Von den Geschwindigkeiten mit der stärksten Vibration solltest du deine Außenwände fernhalten."/>
   <translation tag="The toolhead sensor indicates filament is already loaded. Proceed with load anyway?" de="Der Werkzeugkopfsensor zeigt an, dass Filament bereits geladen ist. Trotzdem mit dem Laden fortfahren?"/>
   <translation tag="The toolhead sensor indicates no filament is present. Proceed with unload anyway?" de="Der Werkzeugkopfsensor zeigt an, dass kein Filament vorhanden ist. Trotzdem mit dem Entladen fortfahren?"/>
   <translation tag="The toolhead sensor went empty, and no other lane holds the same type and color, or backup is off." de="Der Werkzeugkopfsensor meldet leer, und keine andere Spur enthält denselben Typ und dieselbe Farbe, oder die Ersatzfunktion ist aus."/>

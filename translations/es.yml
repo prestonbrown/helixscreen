@@ -1047,6 +1047,7 @@ translations:
   ? Check this head's feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn.
   : 'Revisa si hay filamento atascado en el alimentador de este cabezal y vuelve a cargarlo. Reinicia la impresora si el motor sigue sin girar.'
   Check your heater's rating (typically 40-60W for hotends): Consulte la potencia de su calentador (normalmente 40-60W para hotends)
+  Checked {} · finds the speeds that leave fine vertical lines: 'Comprobado {} · encuentra las velocidades que dejan finas líneas verticales'
   Checked {} · shows how far to turn each screw: 'Comprobado {} · indica cuánto girar cada tornillo'
   Checking: Comprobando
   Checking Spoolman server...: Verificando servidor Spoolman...
@@ -2176,6 +2177,7 @@ translations:
   Filter Fan: 'Ventilador de filtro'
   Find the print speeds that shake the printer: 'Encuentra las velocidades de impresión que hacen vibrar la impresora'
   Finding where the print stopped...: Buscando dónde se detuvo la impresión...
+  Finds the speeds that leave fine vertical lines: 'Encuentra las velocidades que dejan finas líneas verticales'
   Fine: Fino
   Fine Inner: Fino interior
   Fine Outer: Fino exterior
@@ -3453,6 +3455,7 @@ translations:
   No shared peaks: "Sin picos comunes"
   No slot currently matches.: 'Actualmente no coincide ninguna ranura.'
   No speed shook the printer clearly more than the rest.: 'Ninguna velocidad hizo vibrar la impresora claramente más que las demás.'
+  No speed stood out: 'Ninguna velocidad destacó'
   No spool assigned: Sin bobina asignada
   No spool linked: 'Sin bobina vinculada'
   No spools found — tap to retry: No se encontraron bobinas — toque para reintentar
@@ -3510,6 +3513,7 @@ translations:
   Not available now: No disponible ahora
   Not available on Android: No disponible en Android
   Not calibrated: No calibrado
+  Not checked yet: 'Aún no comprobado'
   Not compared yet: Aún sin comparar
   Not configured: No configurado
   Not connected: No conectado
@@ -4528,6 +4532,7 @@ translations:
 
   Run the pass: 'Ejecutar la pasada'
   Run when needed: 'Ejecutar cuando sea necesario'
+  Run the check: 'Ejecutar la comprobación'
   Run the official firmware update again so every board is updated, then restart.: 'Vuelve a ejecutar la actualización oficial del firmware para que se actualicen todas las placas, y reinicia.'
   Run {}?: ¿Ejecutar {}?
   Running loose: 'Va suelto'
@@ -4947,6 +4952,7 @@ translations:
   Speed of prime movement: Velocidad del movimiento de cebado
   Speed of retraction movement: Velocidad del movimiento de retracción
   Speed used to push filament out of the box (mm/s): Velocidad usada para empujar el filamento fuera de la caja (mm/s)
+  Speeds to avoid: 'Velocidades a evitar'
   Spool: Bobina
   'Spool #': Bobina n.º
   'Spool #{}': Bobina n.º {}
@@ -5694,6 +5700,8 @@ translations:
   The toolhead on the carriage is not the one the printer expected.: 'El cabezal del carro no es el que esperaba la impresora.'
   ? The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. It takes about {0} minutes and it is loud. The speeds that shake most are the ones to keep your outer walls away from.
   : 'El cabezal se mueve de un lado a otro a velocidades de 20 a 300 mm/s mientras el acelerómetro mide cuánto vibra cada motor. Tarda unos {0} minutos y hace ruido. Las velocidades que más vibran son las que debes evitar en tus paredes exteriores.'
+  ? The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. The speeds that shake most are the ones to keep your outer walls away from.
+  : 'El cabezal se mueve de un lado a otro a velocidades de 20 a 300 mm/s mientras el acelerómetro mide cuánto vibra cada motor. Las velocidades que más vibran son las que debes evitar en tus paredes exteriores.'
   The toolhead sensor indicates filament is already loaded. Proceed with load anyway?: El sensor del cabezal indica que ya hay filamento cargado. ¿Continuar con la carga de todos modos?
   The toolhead sensor indicates no filament is present. Proceed with unload anyway?: El sensor del cabezal indica que no hay filamento presente. ¿Continuar con la descarga de todos modos?
   The toolhead sensor went empty, and no other lane holds the same type and color, or backup is off.: El sensor del cabezal quedó vacío, y ningún otro carril tiene el mismo tipo y color, o el respaldo está desactivado.

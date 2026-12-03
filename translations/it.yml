@@ -1047,6 +1047,7 @@ translations:
   ? Check this head's feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn.
   : 'Controlla che l''alimentatore di questa testina non abbia filamento inceppato, poi carica di nuovo la testina. Riavvia la stampante se il motore continua a non girare.'
   Check your heater's rating (typically 40-60W for hotends): Controlla la potenza del riscaldatore (tipicamente 40-60W per gli hotend)
+  Checked {} · finds the speeds that leave fine vertical lines: 'Controllato {} · trova le velocità che lasciano sottili linee verticali'
   Checked {} · shows how far to turn each screw: 'Controllato {} · indica di quanto girare ogni vite'
   Checking: Verifica
   Checking Spoolman server...: Controllo server Spoolman...
@@ -2176,6 +2177,7 @@ translations:
   Filter Fan: 'Ventola filtro'
   Find the print speeds that shake the printer: 'Trova le velocità di stampa che fanno vibrare la stampante'
   Finding where the print stopped...: Ricerca del punto in cui la stampa si è fermata...
+  Finds the speeds that leave fine vertical lines: 'Trova le velocità che lasciano sottili linee verticali'
   Fine: Preciso
   Fine Inner: Preciso interno
   Fine Outer: Preciso esterno
@@ -3453,6 +3455,7 @@ translations:
   No shared peaks: "Nessun picco comune"
   No slot currently matches.: 'Attualmente nessuno slot corrisponde.'
   No speed shook the printer clearly more than the rest.: 'Nessuna velocità ha fatto vibrare la stampante nettamente più delle altre.'
+  No speed stood out: 'Nessuna velocità si è distinta'
   No spool assigned: Nessuna bobina assegnata
   No spool linked: 'Nessuna bobina collegata'
   No spools found — tap to retry: Nessuna bobina trovata — tocca per riprovare
@@ -3510,6 +3513,7 @@ translations:
   Not available now: Non disponibile ora
   Not available on Android: Non disponibile su Android
   Not calibrated: Non calibrato
+  Not checked yet: 'Non ancora controllato'
   Not compared yet: Non ancora confrontato
   Not configured: Non configurato
   Not connected: Non connesso
@@ -4528,6 +4532,7 @@ translations:
 
   Run the pass: 'Avvia il passaggio'
   Run when needed: 'Esegui quando serve'
+  Run the check: 'Esegui il controllo'
   Run the official firmware update again so every board is updated, then restart.: 'Esegui di nuovo l''aggiornamento firmware ufficiale in modo che ogni scheda sia aggiornata, poi riavvia.'
   Run {}?: Eseguire {}?
   Running loose: 'Allentato'
@@ -4947,6 +4952,7 @@ translations:
   Speed of prime movement: Velocità movimento priming
   Speed of retraction movement: Velocità movimento retrazione
   Speed used to push filament out of the box (mm/s): Velocità usata per spingere il filamento fuori dalla scatola (mm/s)
+  Speeds to avoid: 'Velocità da evitare'
   Spool: Bobina
   'Spool #': 'Bobina #'
   'Spool #{}': 'Bobina #{}'
@@ -5694,6 +5700,8 @@ translations:
   The toolhead on the carriage is not the one the printer expected.: 'La testina sul carrello non è quella che la stampante si aspettava.'
   ? The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. It takes about {0} minutes and it is loud. The speeds that shake most are the ones to keep your outer walls away from.
   : 'La testina si muove avanti e indietro a velocità da 20 a 300 mm/s mentre l''accelerometro misura quanto vibra ogni motore. Richiede circa {0} minuti ed è rumoroso. Le velocità che vibrano di più sono quelle da cui tenere lontane le pareti esterne.'
+  ? The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. The speeds that shake most are the ones to keep your outer walls away from.
+  : 'La testina si muove avanti e indietro a velocità da 20 a 300 mm/s mentre l''accelerometro misura quanto vibra ogni motore. Le velocità che vibrano di più sono quelle da cui tenere lontane le pareti esterne.'
   The toolhead sensor indicates filament is already loaded. Proceed with load anyway?: Il sensore della testina indica che il filamento è già caricato. Procedere comunque con il caricamento?
   The toolhead sensor indicates no filament is present. Proceed with unload anyway?: Il sensore della testina indica che nessun filamento è presente. Procedere comunque con lo scaricamento?
   The toolhead sensor went empty, and no other lane holds the same type and color, or backup is off.: Il sensore della testina risulta vuoto e nessun'altra corsia contiene lo stesso tipo e colore, oppure il backup è disattivato.

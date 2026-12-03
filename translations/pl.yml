@@ -1106,6 +1106,7 @@ translations:
   ? Check this head's feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn.
   : Sprawdź podajnik tej głowicy pod kątem zablokowanego filamentu, potem załaduj głowicę ponownie. Jeśli silnik nadal się nie obraca, zrestartuj drukarkę.
   Check your heater's rating (typically 40-60W for hotends): Sprawdź moc grzałki (zwykle 40-60W dla hotendów)
+  Checked {} · finds the speeds that leave fine vertical lines: 'Sprawdzono {} · znajduje prędkości, które zostawiają cienkie pionowe linie'
   Checked {} · shows how far to turn each screw: 'Sprawdzono {} · pokazuje, o ile obrócić każdą śrubę'
   Checking: Sprawdzanie
   Checking Bed Mesh...: Sprawdzanie siatki stołu...
@@ -2247,6 +2248,7 @@ translations:
   Filter Fan: Wentylator filtra
   Find the print speeds that shake the printer: Znajdź prędkości druku, które trzęsą drukarką
   Finding where the print stopped...: Szukanie miejsca, w którym druk się zatrzymał...
+  Finds the speeds that leave fine vertical lines: 'Znajduje prędkości, które zostawiają cienkie pionowe linie'
   Fine: Dokładnie
   Fine Inner: Dokładnie wewnątrz
   Fine Outer: Dokładnie na zewnątrz
@@ -3595,6 +3597,7 @@ translations:
   No shared peaks: Brak wspólnych szczytów
   No slot currently matches.: Obecnie żaden slot nie pasuje.
   No speed shook the printer clearly more than the rest.: Żadna prędkość nie trzęsła drukarką wyraźnie bardziej niż reszta.
+  No speed stood out: 'Żadna prędkość się nie wyróżniła'
   No spool assigned: Nie przypisano szpuli
   No spool linked: Brak powiązanej szpuli
   No spools found — tap to retry: Nie znaleziono szpul — dotknij, aby ponowić
@@ -3654,6 +3657,7 @@ translations:
   Not available now: Teraz niedostępne
   Not available on Android: Niedostępne na Androidzie
   Not calibrated: Nieskalibrowany
+  Not checked yet: 'Jeszcze nie sprawdzono'
   Not compared yet: Jeszcze nieporównane
   Not configured: Nieskonfigurowany
   Not connected: Niepołączono
@@ -4694,6 +4698,7 @@ translations:
   Run the chamber dryer too: Uruchom też suszarkę komory
   Run the pass: 'Uruchom przebieg'
   Run when needed: Uruchamiaj w razie potrzeby
+  Run the check: 'Uruchom sprawdzenie'
   Run the official firmware update again so every board is updated, then restart.: Uruchom ponownie oficjalną aktualizację firmware, aby zaktualizować każdą płytę, potem zrestartuj.
   Run {}?: Uruchomić {}?
   Running loose: Za luźno
@@ -5114,6 +5119,7 @@ translations:
   Speed of prime movement: Prędkość ruchu wstępnego podania
   Speed of retraction movement: Prędkość ruchu retrakcji
   Speed used to push filament out of the box (mm/s): Prędkość wypychania filamentu z Boxa (mm/s)
+  Speeds to avoid: 'Prędkości do unikania'
   Spool: Szpula
   'Spool #': 'Szpula #'
   'Spool #{}': 'Szpula #{}'
@@ -5864,6 +5870,8 @@ translations:
   The toolhead on the carriage is not the one the printer expected.: Głowica na wózku nie jest tą, której oczekiwała drukarka.
   ? The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. It takes about {0} minutes and it is loud. The speeds that shake most are the ones to keep your outer walls away from.
   : Głowica jeździ tam i z powrotem z prędkościami od 20 do 300 mm/s, a akcelerometr mierzy, jak mocno drga każdy silnik. Trwa to około {0} minut i jest głośne. Prędkości z największymi drganiami to te, których należy unikać dla ścian zewnętrznych.
+  ? The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. The speeds that shake most are the ones to keep your outer walls away from.
+  : 'Głowica jeździ tam i z powrotem z prędkościami od 20 do 300 mm/s, a akcelerometr mierzy, jak mocno drga każdy silnik. Prędkości z największymi drganiami to te, których należy unikać dla ścian zewnętrznych.'
   The toolhead sensor indicates filament is already loaded. Proceed with load anyway?: Czujnik głowicy wskazuje, że filament jest już załadowany. Mimo to kontynuować ładowanie?
   The toolhead sensor indicates no filament is present. Proceed with unload anyway?: Czujnik głowicy wskazuje brak filamentu. Mimo to kontynuować rozładowanie?
   The toolhead sensor went empty, and no other lane holds the same type and color, or backup is off.: Czujnik głowicy pokazuje brak filamentu, a żaden inny tor nie ma tego samego typu i koloru albo zapas jest wyłączony.

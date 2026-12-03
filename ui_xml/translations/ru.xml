@@ -1039,6 +1039,7 @@
   <translation tag="Check the tension of the motion belts" ru="Проверить натяжение ремней"/>
   <translation tag="Check this head&apos;s feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn." ru="Проверьте фидер этой головки на замятие филамента, затем снова загрузите головку. Если мотор всё ещё не вращается, перезапустите принтер."/>
   <translation tag="Check your heater&apos;s rating (typically 40-60W for hotends)" ru="Проверьте мощность нагревателя (обычно 40–60W для хотэндов)"/>
+  <translation tag="Checked {} · finds the speeds that leave fine vertical lines" ru="Проверено {} · находит скорости, оставляющие тонкие вертикальные линии"/>
   <translation tag="Checked {} · shows how far to turn each screw" ru="Проверено {} · показывает, на сколько повернуть каждый винт"/>
   <translation tag="Checking" ru="Проверка"/>
   <translation tag="Checking Bed Mesh..." ru="Проверка сетки стола..."/>
@@ -2111,6 +2112,7 @@
   <translation tag="Find the filament cutter&apos;s position" ru="Определить положение резака филамента"/>
   <translation tag="Find the print speeds that shake the printer" ru="Найти скорости печати, на которых принтер трясёт"/>
   <translation tag="Finding where the print stopped..." ru="Поиск места, где остановилась печать..."/>
+  <translation tag="Finds the speeds that leave fine vertical lines" ru="Находит скорости, оставляющие тонкие вертикальные линии"/>
   <translation tag="Fine" ru="Точно"/>
   <translation tag="Fine Inner" ru="Точно (внутренний)"/>
   <translation tag="Fine Outer" ru="Точно (внешний)"/>
@@ -3371,6 +3373,7 @@
   <translation tag="No shared peaks" ru="Нет общих пиков"/>
   <translation tag="No slot currently matches." ru="Сейчас нет подходящего слота."/>
   <translation tag="No speed shook the printer clearly more than the rest." ru="Ни на одной скорости принтер не трясло заметно сильнее, чем на остальных."/>
+  <translation tag="No speed stood out" ru="Ни одна скорость не выделилась"/>
   <translation tag="No spool assigned" ru="Катушка не назначена"/>
   <translation tag="No spool linked" ru="Катушка не привязана"/>
   <translation tag="No spools found — tap to retry" ru="Катушки не найдены — нажмите для повтора"/>
@@ -3425,6 +3428,7 @@
   <translation tag="Not available now" ru="Сейчас недоступно"/>
   <translation tag="Not available on Android" ru="Недоступно на Android"/>
   <translation tag="Not calibrated" ru="Не откалиброван"/>
+  <translation tag="Not checked yet" ru="Ещё не проверено"/>
   <translation tag="Not compared yet" ru="Ещё не сравнивались"/>
   <translation tag="Not configured" ru="Не настроено"/>
   <translation tag="Not connected" ru="Не подключен"/>
@@ -4435,6 +4439,7 @@
   <translation tag="Run the MMU fans by temperature" ru="Включать вентиляторы MMU по температуре"/>
   <translation tag="Run the calibrations this printer needs now, or later from Advanced, Calibration." ru="Выполните нужные этому принтеру калибровки сейчас или позже в разделе Дополнительно, Калибровка."/>
   <translation tag="Run the chamber dryer too" ru="Включить и сушилку камеры"/>
+  <translation tag="Run the check" ru="Запустить проверку"/>
   <translation tag="Run the official firmware update again so every board is updated, then restart." ru="Снова запустите официальное обновление прошивки, чтобы обновить все платы, затем перезапустите."/>
   <translation tag="Run the pass" ru="Запустить проход"/>
   <translation tag="Run when needed" ru="Запускать при необходимости"/>
@@ -4850,6 +4855,7 @@
   <translation tag="Speed of prime movement" ru="Скорость движения подачи"/>
   <translation tag="Speed of retraction movement" ru="Скорость ретракта"/>
   <translation tag="Speed used to push filament out of the box (mm/s)" ru="Скорость выталкивания филамента из коробки (мм/с)"/>
+  <translation tag="Speeds to avoid" ru="Скорости, которых следует избегать"/>
   <translation tag="Spool" ru="Катушка"/>
   <translation tag="Spool #" ru="Катушка №"/>
   <translation tag="Spool #{}" ru="Катушка #{}"/>
@@ -5562,6 +5568,7 @@
   <translation tag="The toolhead moves. Keep hands clear." ru="Печатающая головка движется. Держите руки подальше."/>
   <translation tag="The toolhead on the carriage is not the one the printer expected." ru="Печатающая головка на каретке не та, которую ожидал принтер."/>
   <translation tag="The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. It takes about {0} minutes and it is loud. The speeds that shake most are the ones to keep your outer walls away from." ru="Печатающая головка движется взад и вперёд на скоростях от 20 до 300 mm/s, а акселерометр измеряет, насколько сильно трясёт каждый мотор. Это займёт около {0} минут и будет шумно. Скорости с самой сильной тряской и есть те, которых следует избегать для внешних стенок."/>
+  <translation tag="The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. The speeds that shake most are the ones to keep your outer walls away from." ru="Печатающая головка движется взад и вперёд на скоростях от 20 до 300 mm/s, а акселерометр измеряет, насколько сильно трясёт каждый мотор. Скорости с самой сильной тряской и есть те, которых следует избегать для внешних стенок."/>
   <translation tag="The toolhead sensor indicates filament is already loaded. Proceed with load anyway?" ru="Датчик печатающей головки показывает, что филамент уже загружен. Всё равно продолжить загрузку?"/>
   <translation tag="The toolhead sensor indicates no filament is present. Proceed with unload anyway?" ru="Датчик печатающей головки показывает, что филамент отсутствует. Всё равно продолжить выгрузку?"/>
   <translation tag="The toolhead sensor went empty, and no other lane holds the same type and color, or backup is off." ru="Датчик печатающей головки показывает пусто, а другого канала с тем же типом и цветом нет или резерв выключен."/>

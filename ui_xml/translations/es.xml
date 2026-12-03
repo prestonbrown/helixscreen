@@ -997,6 +997,7 @@
   <translation tag="Check the tension of the motion belts" es="Comprobar la tensión de las correas de movimiento"/>
   <translation tag="Check this head&apos;s feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn." es="Revisa si hay filamento atascado en el alimentador de este cabezal y vuelve a cargarlo. Reinicia la impresora si el motor sigue sin girar."/>
   <translation tag="Check your heater&apos;s rating (typically 40-60W for hotends)" es="Consulte la potencia de su calentador (normalmente 40-60W para hotends)"/>
+  <translation tag="Checked {} · finds the speeds that leave fine vertical lines" es="Comprobado {} · encuentra las velocidades que dejan finas líneas verticales"/>
   <translation tag="Checked {} · shows how far to turn each screw" es="Comprobado {} · indica cuánto girar cada tornillo"/>
   <translation tag="Checking" es="Comprobando"/>
   <translation tag="Checking Bed Mesh..." es="Comprobando Malla de Cama..."/>
@@ -2066,6 +2067,7 @@
   <translation tag="Find the filament cutter&apos;s position" es="Localiza la posición del cortador de filamento"/>
   <translation tag="Find the print speeds that shake the printer" es="Encuentra las velocidades de impresión que hacen vibrar la impresora"/>
   <translation tag="Finding where the print stopped..." es="Buscando dónde se detuvo la impresión..."/>
+  <translation tag="Finds the speeds that leave fine vertical lines" es="Encuentra las velocidades que dejan finas líneas verticales"/>
   <translation tag="Fine" es="Fino"/>
   <translation tag="Fine Inner" es="Fino interior"/>
   <translation tag="Fine Outer" es="Fino exterior"/>
@@ -3323,6 +3325,7 @@
   <translation tag="No shared peaks" es="Sin picos comunes"/>
   <translation tag="No slot currently matches." es="Actualmente no coincide ninguna ranura."/>
   <translation tag="No speed shook the printer clearly more than the rest." es="Ninguna velocidad hizo vibrar la impresora claramente más que las demás."/>
+  <translation tag="No speed stood out" es="Ninguna velocidad destacó"/>
   <translation tag="No spool assigned" es="Sin bobina asignada"/>
   <translation tag="No spool linked" es="Sin bobina vinculada"/>
   <translation tag="No spools found — tap to retry" es="No se encontraron bobinas — toque para reintentar"/>
@@ -3377,6 +3380,7 @@
   <translation tag="Not available now" es="No disponible ahora"/>
   <translation tag="Not available on Android" es="No disponible en Android"/>
   <translation tag="Not calibrated" es="No calibrado"/>
+  <translation tag="Not checked yet" es="Aún no comprobado"/>
   <translation tag="Not compared yet" es="Aún sin comparar"/>
   <translation tag="Not configured" es="No configurado"/>
   <translation tag="Not connected" es="No conectado"/>
@@ -4375,6 +4379,7 @@
   <translation tag="Run the MMU fans by temperature" es="Accionar los ventiladores del MMU según la temperatura"/>
   <translation tag="Run the calibrations this printer needs now, or later from Advanced, Calibration." es="Ejecuta ahora las calibraciones que necesita esta impresora, o más tarde desde Avanzado, Calibración."/>
   <translation tag="Run the chamber dryer too" es="Usar también el secador de la cámara"/>
+  <translation tag="Run the check" es="Ejecutar la comprobación"/>
   <translation tag="Run the official firmware update again so every board is updated, then restart." es="Vuelve a ejecutar la actualización oficial del firmware para que se actualicen todas las placas, y reinicia."/>
   <translation tag="Run the pass" es="Ejecutar la pasada"/>
   <translation tag="Run when needed" es="Ejecutar cuando sea necesario"/>
@@ -4790,6 +4795,7 @@
   <translation tag="Speed of prime movement" es="Velocidad del movimiento de cebado"/>
   <translation tag="Speed of retraction movement" es="Velocidad del movimiento de retracción"/>
   <translation tag="Speed used to push filament out of the box (mm/s)" es="Velocidad usada para empujar el filamento fuera de la caja (mm/s)"/>
+  <translation tag="Speeds to avoid" es="Velocidades a evitar"/>
   <translation tag="Spool" es="Bobina"/>
   <translation tag="Spool #" es="Bobina n.º"/>
   <translation tag="Spool #{}" es="Bobina n.º {}"/>
@@ -5496,6 +5502,7 @@
   <translation tag="The toolhead moves. Keep hands clear." es="El cabezal se mueve. Mantén las manos alejadas."/>
   <translation tag="The toolhead on the carriage is not the one the printer expected." es="El cabezal del carro no es el que esperaba la impresora."/>
   <translation tag="The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. It takes about {0} minutes and it is loud. The speeds that shake most are the ones to keep your outer walls away from." es="El cabezal se mueve de un lado a otro a velocidades de 20 a 300 mm/s mientras el acelerómetro mide cuánto vibra cada motor. Tarda unos {0} minutos y hace ruido. Las velocidades que más vibran son las que debes evitar en tus paredes exteriores."/>
+  <translation tag="The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. The speeds that shake most are the ones to keep your outer walls away from." es="El cabezal se mueve de un lado a otro a velocidades de 20 a 300 mm/s mientras el acelerómetro mide cuánto vibra cada motor. Las velocidades que más vibran son las que debes evitar en tus paredes exteriores."/>
   <translation tag="The toolhead sensor indicates filament is already loaded. Proceed with load anyway?" es="El sensor del cabezal indica que ya hay filamento cargado. ¿Continuar con la carga de todos modos?"/>
   <translation tag="The toolhead sensor indicates no filament is present. Proceed with unload anyway?" es="El sensor del cabezal indica que no hay filamento presente. ¿Continuar con la descarga de todos modos?"/>
   <translation tag="The toolhead sensor went empty, and no other lane holds the same type and color, or backup is off." es="El sensor del cabezal quedó vacío, y ningún otro carril tiene el mismo tipo y color, o el respaldo está desactivado."/>

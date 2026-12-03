@@ -1039,6 +1039,7 @@
   <translation tag="Check the tension of the motion belts" pl="Sprawdź napięcie pasków ruchu"/>
   <translation tag="Check this head&apos;s feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn." pl="Sprawdź podajnik tej głowicy pod kątem zablokowanego filamentu, potem załaduj głowicę ponownie. Jeśli silnik nadal się nie obraca, zrestartuj drukarkę."/>
   <translation tag="Check your heater&apos;s rating (typically 40-60W for hotends)" pl="Sprawdź moc grzałki (zwykle 40-60W dla hotendów)"/>
+  <translation tag="Checked {} · finds the speeds that leave fine vertical lines" pl="Sprawdzono {} · znajduje prędkości, które zostawiają cienkie pionowe linie"/>
   <translation tag="Checked {} · shows how far to turn each screw" pl="Sprawdzono {} · pokazuje, o ile obrócić każdą śrubę"/>
   <translation tag="Checking" pl="Sprawdzanie"/>
   <translation tag="Checking Bed Mesh..." pl="Sprawdzanie siatki stołu..."/>
@@ -2111,6 +2112,7 @@
   <translation tag="Find the filament cutter&apos;s position" pl="Znajdź pozycję obcinaka filamentu"/>
   <translation tag="Find the print speeds that shake the printer" pl="Znajdź prędkości druku, które trzęsą drukarką"/>
   <translation tag="Finding where the print stopped..." pl="Szukanie miejsca, w którym druk się zatrzymał..."/>
+  <translation tag="Finds the speeds that leave fine vertical lines" pl="Znajduje prędkości, które zostawiają cienkie pionowe linie"/>
   <translation tag="Fine" pl="Dokładnie"/>
   <translation tag="Fine Inner" pl="Dokładnie wewnątrz"/>
   <translation tag="Fine Outer" pl="Dokładnie na zewnątrz"/>
@@ -3371,6 +3373,7 @@
   <translation tag="No shared peaks" pl="Brak wspólnych szczytów"/>
   <translation tag="No slot currently matches." pl="Obecnie żaden slot nie pasuje."/>
   <translation tag="No speed shook the printer clearly more than the rest." pl="Żadna prędkość nie trzęsła drukarką wyraźnie bardziej niż reszta."/>
+  <translation tag="No speed stood out" pl="Żadna prędkość się nie wyróżniła"/>
   <translation tag="No spool assigned" pl="Nie przypisano szpuli"/>
   <translation tag="No spool linked" pl="Brak powiązanej szpuli"/>
   <translation tag="No spools found — tap to retry" pl="Nie znaleziono szpul — dotknij, aby ponowić"/>
@@ -3425,6 +3428,7 @@
   <translation tag="Not available now" pl="Teraz niedostępne"/>
   <translation tag="Not available on Android" pl="Niedostępne na Androidzie"/>
   <translation tag="Not calibrated" pl="Nieskalibrowany"/>
+  <translation tag="Not checked yet" pl="Jeszcze nie sprawdzono"/>
   <translation tag="Not compared yet" pl="Jeszcze nieporównane"/>
   <translation tag="Not configured" pl="Nieskonfigurowany"/>
   <translation tag="Not connected" pl="Niepołączono"/>
@@ -4435,6 +4439,7 @@
   <translation tag="Run the MMU fans by temperature" pl="Steruj wentylatorami MMU według temperatury"/>
   <translation tag="Run the calibrations this printer needs now, or later from Advanced, Calibration." pl="Wykonaj teraz kalibracje potrzebne tej drukarce albo później z Zaawansowane, Kalibracja."/>
   <translation tag="Run the chamber dryer too" pl="Uruchom też suszarkę komory"/>
+  <translation tag="Run the check" pl="Uruchom sprawdzenie"/>
   <translation tag="Run the official firmware update again so every board is updated, then restart." pl="Uruchom ponownie oficjalną aktualizację firmware, aby zaktualizować każdą płytę, potem zrestartuj."/>
   <translation tag="Run the pass" pl="Uruchom przebieg"/>
   <translation tag="Run when needed" pl="Uruchamiaj w razie potrzeby"/>
@@ -4850,6 +4855,7 @@
   <translation tag="Speed of prime movement" pl="Prędkość ruchu wstępnego podania"/>
   <translation tag="Speed of retraction movement" pl="Prędkość ruchu retrakcji"/>
   <translation tag="Speed used to push filament out of the box (mm/s)" pl="Prędkość wypychania filamentu z Boxa (mm/s)"/>
+  <translation tag="Speeds to avoid" pl="Prędkości do unikania"/>
   <translation tag="Spool" pl="Szpula"/>
   <translation tag="Spool #" pl="Szpula #"/>
   <translation tag="Spool #{}" pl="Szpula #{}"/>
@@ -5562,6 +5568,7 @@
   <translation tag="The toolhead moves. Keep hands clear." pl="Głowica się porusza. Trzymaj ręce z daleka."/>
   <translation tag="The toolhead on the carriage is not the one the printer expected." pl="Głowica na wózku nie jest tą, której oczekiwała drukarka."/>
   <translation tag="The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. It takes about {0} minutes and it is loud. The speeds that shake most are the ones to keep your outer walls away from." pl="Głowica jeździ tam i z powrotem z prędkościami od 20 do 300 mm/s, a akcelerometr mierzy, jak mocno drga każdy silnik. Trwa to około {0} minut i jest głośne. Prędkości z największymi drganiami to te, których należy unikać dla ścian zewnętrznych."/>
+  <translation tag="The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. The speeds that shake most are the ones to keep your outer walls away from." pl="Głowica jeździ tam i z powrotem z prędkościami od 20 do 300 mm/s, a akcelerometr mierzy, jak mocno drga każdy silnik. Prędkości z największymi drganiami to te, których należy unikać dla ścian zewnętrznych."/>
   <translation tag="The toolhead sensor indicates filament is already loaded. Proceed with load anyway?" pl="Czujnik głowicy wskazuje, że filament jest już załadowany. Mimo to kontynuować ładowanie?"/>
   <translation tag="The toolhead sensor indicates no filament is present. Proceed with unload anyway?" pl="Czujnik głowicy wskazuje brak filamentu. Mimo to kontynuować rozładowanie?"/>
   <translation tag="The toolhead sensor went empty, and no other lane holds the same type and color, or backup is off." pl="Czujnik głowicy pokazuje brak filamentu, a żaden inny tor nie ma tego samego typu i koloru albo zapas jest wyłączony."/>

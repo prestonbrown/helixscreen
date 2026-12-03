@@ -997,6 +997,7 @@
   <translation tag="Check the tension of the motion belts" it="Controlla la tensione delle cinghie di movimento"/>
   <translation tag="Check this head&apos;s feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn." it="Controlla che l&apos;alimentatore di questa testina non abbia filamento inceppato, poi carica di nuovo la testina. Riavvia la stampante se il motore continua a non girare."/>
   <translation tag="Check your heater&apos;s rating (typically 40-60W for hotends)" it="Controlla la potenza del riscaldatore (tipicamente 40-60W per gli hotend)"/>
+  <translation tag="Checked {} · finds the speeds that leave fine vertical lines" it="Controllato {} · trova le velocità che lasciano sottili linee verticali"/>
   <translation tag="Checked {} · shows how far to turn each screw" it="Controllato {} · indica di quanto girare ogni vite"/>
   <translation tag="Checking" it="Verifica"/>
   <translation tag="Checking Bed Mesh..." it="Verifica mesh piano..."/>
@@ -2066,6 +2067,7 @@
   <translation tag="Find the filament cutter&apos;s position" it="Trova la posizione della taglierina del filamento"/>
   <translation tag="Find the print speeds that shake the printer" it="Trova le velocità di stampa che fanno vibrare la stampante"/>
   <translation tag="Finding where the print stopped..." it="Ricerca del punto in cui la stampa si è fermata..."/>
+  <translation tag="Finds the speeds that leave fine vertical lines" it="Trova le velocità che lasciano sottili linee verticali"/>
   <translation tag="Fine" it="Preciso"/>
   <translation tag="Fine Inner" it="Preciso interno"/>
   <translation tag="Fine Outer" it="Preciso esterno"/>
@@ -3323,6 +3325,7 @@
   <translation tag="No shared peaks" it="Nessun picco comune"/>
   <translation tag="No slot currently matches." it="Attualmente nessuno slot corrisponde."/>
   <translation tag="No speed shook the printer clearly more than the rest." it="Nessuna velocità ha fatto vibrare la stampante nettamente più delle altre."/>
+  <translation tag="No speed stood out" it="Nessuna velocità si è distinta"/>
   <translation tag="No spool assigned" it="Nessuna bobina assegnata"/>
   <translation tag="No spool linked" it="Nessuna bobina collegata"/>
   <translation tag="No spools found — tap to retry" it="Nessuna bobina trovata — tocca per riprovare"/>
@@ -3377,6 +3380,7 @@
   <translation tag="Not available now" it="Non disponibile ora"/>
   <translation tag="Not available on Android" it="Non disponibile su Android"/>
   <translation tag="Not calibrated" it="Non calibrato"/>
+  <translation tag="Not checked yet" it="Non ancora controllato"/>
   <translation tag="Not compared yet" it="Non ancora confrontato"/>
   <translation tag="Not configured" it="Non configurato"/>
   <translation tag="Not connected" it="Non connesso"/>
@@ -4375,6 +4379,7 @@
   <translation tag="Run the MMU fans by temperature" it="Aziona le ventole MMU in base alla temperatura"/>
   <translation tag="Run the calibrations this printer needs now, or later from Advanced, Calibration." it="Esegui ora le calibrazioni di cui questa stampante ha bisogno, o più tardi da Avanzate, Calibrazione."/>
   <translation tag="Run the chamber dryer too" it="Usa anche l&apos;essiccatore della camera"/>
+  <translation tag="Run the check" it="Esegui il controllo"/>
   <translation tag="Run the official firmware update again so every board is updated, then restart." it="Esegui di nuovo l&apos;aggiornamento firmware ufficiale in modo che ogni scheda sia aggiornata, poi riavvia."/>
   <translation tag="Run the pass" it="Avvia il passaggio"/>
   <translation tag="Run when needed" it="Esegui quando serve"/>
@@ -4790,6 +4795,7 @@
   <translation tag="Speed of prime movement" it="Velocità movimento priming"/>
   <translation tag="Speed of retraction movement" it="Velocità movimento retrazione"/>
   <translation tag="Speed used to push filament out of the box (mm/s)" it="Velocità usata per spingere il filamento fuori dalla scatola (mm/s)"/>
+  <translation tag="Speeds to avoid" it="Velocità da evitare"/>
   <translation tag="Spool" it="Bobina"/>
   <translation tag="Spool #" it="Bobina #"/>
   <translation tag="Spool #{}" it="Bobina #{}"/>
@@ -5496,6 +5502,7 @@
   <translation tag="The toolhead moves. Keep hands clear." it="La testina si muove. Tieni le mani lontane."/>
   <translation tag="The toolhead on the carriage is not the one the printer expected." it="La testina sul carrello non è quella che la stampante si aspettava."/>
   <translation tag="The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. It takes about {0} minutes and it is loud. The speeds that shake most are the ones to keep your outer walls away from." it="La testina si muove avanti e indietro a velocità da 20 a 300 mm/s mentre l&apos;accelerometro misura quanto vibra ogni motore. Richiede circa {0} minuti ed è rumoroso. Le velocità che vibrano di più sono quelle da cui tenere lontane le pareti esterne."/>
+  <translation tag="The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. The speeds that shake most are the ones to keep your outer walls away from." it="La testina si muove avanti e indietro a velocità da 20 a 300 mm/s mentre l&apos;accelerometro misura quanto vibra ogni motore. Le velocità che vibrano di più sono quelle da cui tenere lontane le pareti esterne."/>
   <translation tag="The toolhead sensor indicates filament is already loaded. Proceed with load anyway?" it="Il sensore della testina indica che il filamento è già caricato. Procedere comunque con il caricamento?"/>
   <translation tag="The toolhead sensor indicates no filament is present. Proceed with unload anyway?" it="Il sensore della testina indica che nessun filamento è presente. Procedere comunque con lo scaricamento?"/>
   <translation tag="The toolhead sensor went empty, and no other lane holds the same type and color, or backup is off." it="Il sensore della testina risulta vuoto e nessun&apos;altra corsia contiene lo stesso tipo e colore, oppure il backup è disattivato."/>

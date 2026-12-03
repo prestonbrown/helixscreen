@@ -1003,6 +1003,7 @@
   <translation tag="Check the tension of the motion belts" fr="Vérifier la tension des courroies de mouvement"/>
   <translation tag="Check this head&apos;s feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn." fr="Vérifiez que l&apos;alimentateur de cette tête n&apos;est pas bourré de filament, puis rechargez la tête. Redémarrez l&apos;imprimante si le moteur ne tourne toujours pas."/>
   <translation tag="Check your heater&apos;s rating (typically 40-60W for hotends)" fr="Vérifiez la puissance de votre chauffage (généralement 40-60W pour les hotends)"/>
+  <translation tag="Checked {} · finds the speeds that leave fine vertical lines" fr="Vérifié {} · trouve les vitesses qui laissent de fines lignes verticales"/>
   <translation tag="Checked {} · shows how far to turn each screw" fr="Vérifié {} · indique de combien tourner chaque vis"/>
   <translation tag="Checking" fr="Vérification"/>
   <translation tag="Checking Bed Mesh..." fr="Vérification du maillage du plateau..."/>
@@ -2072,6 +2073,7 @@
   <translation tag="Find the filament cutter&apos;s position" fr="Trouver la position du coupe-filament"/>
   <translation tag="Find the print speeds that shake the printer" fr="Trouver les vitesses d&apos;impression qui font vibrer l&apos;imprimante"/>
   <translation tag="Finding where the print stopped..." fr="Recherche de l&apos;endroit où l&apos;impression s&apos;est arrêtée..."/>
+  <translation tag="Finds the speeds that leave fine vertical lines" fr="Trouve les vitesses qui laissent de fines lignes verticales"/>
   <translation tag="Fine" fr="Fin"/>
   <translation tag="Fine Inner" fr="Fin intérieur"/>
   <translation tag="Fine Outer" fr="Fin extérieur"/>
@@ -3329,6 +3331,7 @@
   <translation tag="No shared peaks" fr="Aucun pic commun"/>
   <translation tag="No slot currently matches." fr="Aucun slot ne correspond actuellement."/>
   <translation tag="No speed shook the printer clearly more than the rest." fr="Aucune vitesse n&apos;a fait vibrer l&apos;imprimante nettement plus que les autres."/>
+  <translation tag="No speed stood out" fr="Aucune vitesse ne s&apos;est démarquée"/>
   <translation tag="No spool assigned" fr="Aucune bobine assignée"/>
   <translation tag="No spool linked" fr="Aucune bobine liée"/>
   <translation tag="No spools found — tap to retry" fr="Aucune bobine trouvée — appuyez pour réessayer"/>
@@ -3383,6 +3386,7 @@
   <translation tag="Not available now" fr="Indisponible pour le moment"/>
   <translation tag="Not available on Android" fr="Non disponible sur Android"/>
   <translation tag="Not calibrated" fr="Non calibré"/>
+  <translation tag="Not checked yet" fr="Pas encore vérifié"/>
   <translation tag="Not compared yet" fr="Pas encore comparé"/>
   <translation tag="Not configured" fr="Non configuré"/>
   <translation tag="Not connected" fr="Non connecté"/>
@@ -4381,6 +4385,7 @@
   <translation tag="Run the MMU fans by temperature" fr="Faire tourner les ventilateurs du MMU selon la température"/>
   <translation tag="Run the calibrations this printer needs now, or later from Advanced, Calibration." fr="Lancez maintenant les calibrations dont cette imprimante a besoin, ou plus tard depuis Avancé, Calibration."/>
   <translation tag="Run the chamber dryer too" fr="Faire aussi tourner le séchoir de l&apos;enceinte"/>
+  <translation tag="Run the check" fr="Lancer la vérification"/>
   <translation tag="Run the official firmware update again so every board is updated, then restart." fr="Relancez la mise à jour officielle du firmware pour que chaque carte soit à jour, puis redémarrez."/>
   <translation tag="Run the pass" fr="Lancer le passage"/>
   <translation tag="Run when needed" fr="À lancer si besoin"/>
@@ -4796,6 +4801,7 @@
   <translation tag="Speed of prime movement" fr="Vitesse du mouvement d&apos;amorçage"/>
   <translation tag="Speed of retraction movement" fr="Vitesse du mouvement de rétraction"/>
   <translation tag="Speed used to push filament out of the box (mm/s)" fr="Vitesse utilisée pour pousser le filament hors de la boîte (mm/s)"/>
+  <translation tag="Speeds to avoid" fr="Vitesses à éviter"/>
   <translation tag="Spool" fr="Bobine"/>
   <translation tag="Spool #" fr="Bobine n°"/>
   <translation tag="Spool #{}" fr="Bobine #{}"/>
@@ -5502,6 +5508,7 @@
   <translation tag="The toolhead moves. Keep hands clear." fr="La tête se déplace. Gardez les mains à l&apos;écart."/>
   <translation tag="The toolhead on the carriage is not the one the printer expected." fr="La tête d&apos;outil sur le chariot n&apos;est pas celle attendue par l&apos;imprimante."/>
   <translation tag="The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. It takes about {0} minutes and it is loud. The speeds that shake most are the ones to keep your outer walls away from." fr="La tête d&apos;outil fait des allers-retours à des vitesses de 20 à 300 mm/s pendant que l&apos;accéléromètre mesure la vibration de chaque moteur. Cela prend environ {0} minutes et c&apos;est bruyant. Les vitesses qui vibrent le plus sont celles dont il faut éloigner vos parois externes."/>
+  <translation tag="The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. The speeds that shake most are the ones to keep your outer walls away from." fr="La tête d&apos;outil fait des allers-retours à des vitesses de 20 à 300 mm/s pendant que l&apos;accéléromètre mesure la vibration de chaque moteur. Les vitesses qui vibrent le plus sont celles dont il faut éloigner vos parois externes."/>
   <translation tag="The toolhead sensor indicates filament is already loaded. Proceed with load anyway?" fr="Le capteur de la tête d&apos;outil indique que du filament est déjà chargé. Procéder au chargement quand même ?"/>
   <translation tag="The toolhead sensor indicates no filament is present. Proceed with unload anyway?" fr="Le capteur de la tête d&apos;outil indique qu&apos;aucun filament n&apos;est présent. Procéder au déchargement quand même ?"/>
   <translation tag="The toolhead sensor went empty, and no other lane holds the same type and color, or backup is off." fr="Le capteur de la tête d&apos;outil est passé à vide, et aucune autre voie ne contient le même type et la même couleur, ou le secours est désactivé."/>

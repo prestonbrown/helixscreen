@@ -1103,6 +1103,7 @@ translations:
   ? Check this head's feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn.
   : 'Проверьте фидер этой головки на замятие филамента, затем снова загрузите головку. Если мотор всё ещё не вращается, перезапустите принтер.'
   Check your heater's rating (typically 40-60W for hotends): Проверьте мощность нагревателя (обычно 40–60W для хотэндов)
+  Checked {} · finds the speeds that leave fine vertical lines: 'Проверено {} · находит скорости, оставляющие тонкие вертикальные линии'
   Checked {} · shows how far to turn each screw: 'Проверено {} · показывает, на сколько повернуть каждый винт'
   Checking: Проверка
   Checking Spoolman server...: Проверка сервера Spoolman...
@@ -2236,6 +2237,7 @@ translations:
   Filter Fan: 'Вентилятор фильтра'
   Find the print speeds that shake the printer: 'Найти скорости печати, на которых принтер трясёт'
   Finding where the print stopped...: Поиск места, где остановилась печать...
+  Finds the speeds that leave fine vertical lines: 'Находит скорости, оставляющие тонкие вертикальные линии'
   Fine: Точно
   Fine Inner: Точно (внутренний)
   Fine Outer: Точно (внешний)
@@ -3517,6 +3519,7 @@ translations:
   No shared peaks: "Нет общих пиков"
   No slot currently matches.: 'Сейчас нет подходящего слота.'
   No speed shook the printer clearly more than the rest.: 'Ни на одной скорости принтер не трясло заметно сильнее, чем на остальных.'
+  No speed stood out: 'Ни одна скорость не выделилась'
   No spool assigned: Катушка не назначена
   No spool linked: 'Катушка не привязана'
   No spools found — tap to retry: Катушки не найдены — нажмите для повтора
@@ -3574,6 +3577,7 @@ translations:
   Not available now: Сейчас недоступно
   Not available on Android: Недоступно на Android
   Not calibrated: Не откалиброван
+  Not checked yet: 'Ещё не проверено'
   Not compared yet: Ещё не сравнивались
   Not configured: Не настроено
   Not connected: Не подключен
@@ -4608,6 +4612,7 @@ translations:
 
   Run the pass: 'Запустить проход'
   Run when needed: 'Запускать при необходимости'
+  Run the check: 'Запустить проверку'
   Run the official firmware update again so every board is updated, then restart.: 'Снова запустите официальное обновление прошивки, чтобы обновить все платы, затем перезапустите.'
   Run {}?: Запустить {}?
   Running loose: 'Ослаблен'
@@ -5027,6 +5032,7 @@ translations:
   Speed of prime movement: Скорость движения подачи
   Speed of retraction movement: Скорость ретракта
   Speed used to push filament out of the box (mm/s): Скорость выталкивания филамента из коробки (мм/с)
+  Speeds to avoid: 'Скорости, которых следует избегать'
   Spool: Катушка
   'Spool #': Катушка №
   'Spool #{}': 'Катушка #{}'
@@ -5782,6 +5788,8 @@ translations:
   The toolhead on the carriage is not the one the printer expected.: 'Печатающая головка на каретке не та, которую ожидал принтер.'
   ? The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. It takes about {0} minutes and it is loud. The speeds that shake most are the ones to keep your outer walls away from.
   : 'Печатающая головка движется взад и вперёд на скоростях от 20 до 300 mm/s, а акселерометр измеряет, насколько сильно трясёт каждый мотор. Это займёт около {0} минут и будет шумно. Скорости с самой сильной тряской и есть те, которых следует избегать для внешних стенок.'
+  ? The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. The speeds that shake most are the ones to keep your outer walls away from.
+  : 'Печатающая головка движется взад и вперёд на скоростях от 20 до 300 mm/s, а акселерометр измеряет, насколько сильно трясёт каждый мотор. Скорости с самой сильной тряской и есть те, которых следует избегать для внешних стенок.'
   The toolhead sensor indicates filament is already loaded. Proceed with load anyway?: Датчик печатающей головки показывает, что филамент уже загружен. Всё равно продолжить загрузку?
   The toolhead sensor indicates no filament is present. Proceed with unload anyway?: Датчик печатающей головки показывает, что филамент отсутствует. Всё равно продолжить выгрузку?
   The toolhead sensor went empty, and no other lane holds the same type and color, or backup is off.: Датчик печатающей головки показывает пусто, а другого канала с тем же типом и цветом нет или резерв выключен.

@@ -997,6 +997,7 @@
   <translation tag="Check the tension of the motion belts" en="Check the tension of the motion belts"/>
   <translation tag="Check this head&apos;s feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn." en="Check this head&apos;s feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn."/>
   <translation tag="Check your heater&apos;s rating (typically 40-60W for hotends)" en="Check your heater&apos;s rating (typically 40-60W for hotends)"/>
+  <translation tag="Checked {} · finds the speeds that leave fine vertical lines" en="Checked {} · finds the speeds that leave fine vertical lines"/>
   <translation tag="Checked {} · shows how far to turn each screw" en="Checked {} · shows how far to turn each screw"/>
   <translation tag="Checking" en="Checking"/>
   <translation tag="Checking Bed Mesh..." en="Checking Bed Mesh..."/>
@@ -2066,6 +2067,7 @@
   <translation tag="Find the filament cutter&apos;s position" en="Find the filament cutter&apos;s position"/>
   <translation tag="Find the print speeds that shake the printer" en="Find the print speeds that shake the printer"/>
   <translation tag="Finding where the print stopped..." en="Finding where the print stopped..."/>
+  <translation tag="Finds the speeds that leave fine vertical lines" en="Finds the speeds that leave fine vertical lines"/>
   <translation tag="Fine" en="Fine"/>
   <translation tag="Fine Inner" en="Fine Inner"/>
   <translation tag="Fine Outer" en="Fine Outer"/>
@@ -3323,6 +3325,7 @@
   <translation tag="No shared peaks" en="No shared peaks"/>
   <translation tag="No slot currently matches." en="No slot currently matches."/>
   <translation tag="No speed shook the printer clearly more than the rest." en="No speed shook the printer clearly more than the rest."/>
+  <translation tag="No speed stood out" en="No speed stood out"/>
   <translation tag="No spool assigned" en="No spool assigned"/>
   <translation tag="No spool linked" en="No spool linked"/>
   <translation tag="No spools found — tap to retry" en="No spools found — tap to retry"/>
@@ -3377,6 +3380,7 @@
   <translation tag="Not available now" en="Not available now"/>
   <translation tag="Not available on Android" en="Not available on Android"/>
   <translation tag="Not calibrated" en="Not calibrated"/>
+  <translation tag="Not checked yet" en="Not checked yet"/>
   <translation tag="Not compared yet" en="Not compared yet"/>
   <translation tag="Not configured" en="Not configured"/>
   <translation tag="Not connected" en="Not connected"/>
@@ -4375,6 +4379,7 @@
   <translation tag="Run the MMU fans by temperature" en="Run the MMU fans by temperature"/>
   <translation tag="Run the calibrations this printer needs now, or later from Advanced, Calibration." en="Run the calibrations this printer needs now, or later from Advanced, Calibration."/>
   <translation tag="Run the chamber dryer too" en="Run the chamber dryer too"/>
+  <translation tag="Run the check" en="Run the check"/>
   <translation tag="Run the official firmware update again so every board is updated, then restart." en="Run the official firmware update again so every board is updated, then restart."/>
   <translation tag="Run the pass" en="Run the pass"/>
   <translation tag="Run when needed" en="Run when needed"/>
@@ -4790,6 +4795,7 @@
   <translation tag="Speed of prime movement" en="Speed of prime movement"/>
   <translation tag="Speed of retraction movement" en="Speed of retraction movement"/>
   <translation tag="Speed used to push filament out of the box (mm/s)" en="Speed used to push filament out of the box (mm/s)"/>
+  <translation tag="Speeds to avoid" en="Speeds to avoid"/>
   <translation tag="Spool" en="Spool"/>
   <translation tag="Spool #" en="Spool #"/>
   <translation tag="Spool #{}" en="Spool #{}"/>
@@ -5496,6 +5502,7 @@
   <translation tag="The toolhead moves. Keep hands clear." en="The toolhead moves. Keep hands clear."/>
   <translation tag="The toolhead on the carriage is not the one the printer expected." en="The toolhead on the carriage is not the one the printer expected."/>
   <translation tag="The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. It takes about {0} minutes and it is loud. The speeds that shake most are the ones to keep your outer walls away from." en="The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. It takes about {0} minutes and it is loud. The speeds that shake most are the ones to keep your outer walls away from."/>
+  <translation tag="The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. The speeds that shake most are the ones to keep your outer walls away from." en="The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. The speeds that shake most are the ones to keep your outer walls away from."/>
   <translation tag="The toolhead sensor indicates filament is already loaded. Proceed with load anyway?" en="The toolhead sensor indicates filament is already loaded. Proceed with load anyway?"/>
   <translation tag="The toolhead sensor indicates no filament is present. Proceed with unload anyway?" en="The toolhead sensor indicates no filament is present. Proceed with unload anyway?"/>
   <translation tag="The toolhead sensor went empty, and no other lane holds the same type and color, or backup is off." en="The toolhead sensor went empty, and no other lane holds the same type and color, or backup is off."/>
