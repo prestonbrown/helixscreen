@@ -270,6 +270,7 @@ class AmsPanel : public PanelBase {
     int relayout_passes_ = 0; ///< how deep create_slots() is in laying a too-tall unit out again
     bool relayout_pending_ = false; ///< a relayout_if_capped() pass is queued
     lv_obj_t* slot_grid_ = nullptr; ///< Container for dynamically created slots
+    helix::ui::WidgetRef lane_row_; ///< slot_grid_'s parent, the row the lanes scroll in
 
     // === Filament Path Canvas ===
 

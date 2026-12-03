@@ -676,14 +676,14 @@ void AmsPanel::on_path_canvas_size_changed(lv_event_t* e) {
 
 void AmsPanel::on_lane_row_scrolled(lv_event_t* e) {
     auto* self = static_cast<AmsPanel*>(lv_event_get_user_data(e));
-    if (!self || !self->panel_ || !self->slot_grid_)
+    if (!self || !self->panel_ || !self->lane_row_)
         return;
     if (self->path_canvas_)
         ui_filament_path_canvas_refresh(self->path_canvas_);
     self->update_bypass_spool_position();
     // A row that scrolls starts at the left (no centering offset), so the arrows shift by the
     // scroll alone; reading the layout again here would re-enter LVGL's layout every step.
-    lv_obj_t* row = lv_obj_get_parent(self->slot_grid_);
+    lv_obj_t* row = self->lane_row_;
     if (self->endless_arrows_ && lv_obj_get_scroll_left(row) + lv_obj_get_scroll_right(row) > 0)
         ui_endless_spool_arrows_set_slot_offset(self->endless_arrows_, -lv_obj_get_scroll_x(row));
 }
@@ -691,9 +691,8 @@ void AmsPanel::on_lane_row_scrolled(lv_event_t* e) {
 void AmsPanel::detach_path_canvas_hooks() {
     // The canvas can outlive this panel; its callback must not.
     helix::ui::remove_event_cb_if_alive(path_canvas_, on_path_canvas_size_changed, this);
-    if (slot_grid_)
-        helix::ui::remove_event_cb_if_alive(lv_obj_get_parent(slot_grid_), on_lane_row_scrolled,
-                                            this);
+    // The row may already be deleted with the panel's tree: the handle reads null then.
+    helix::ui::remove_event_cb_if_alive(lane_row_, on_lane_row_scrolled, this);
 }
 
 AmsPanel::~AmsPanel() {
@@ -717,6 +716,7 @@ void AmsPanel::clear_panel_reference() {
     panel_ = nullptr;
     parent_screen_ = nullptr;
     slot_grid_ = nullptr;
+    lane_row_ = nullptr;
     detail_widgets_ = AmsDetailWidgets{};
     path_canvas_ = nullptr;
     bypass_widgets_ = {};
@@ -762,10 +762,10 @@ void AmsPanel::setup_slots() {
 
     detail_widgets_ = ams_detail_find_widgets(unit_detail);
     slot_grid_ = detail_widgets_.slot_grid; // Keep for path canvas sync
+    lane_row_ = slot_grid_ ? lv_obj_get_parent(slot_grid_) : nullptr;
     // DECLARATIVE_OK: LV_EVENT_SCROLL has no declarative equivalent; the path follows the lanes
-    if (slot_grid_)
-        lv_obj_add_event_cb(lv_obj_get_parent(slot_grid_), on_lane_row_scrolled, LV_EVENT_SCROLL,
-                            this);
+    if (lane_row_)
+        lv_obj_add_event_cb(lane_row_, on_lane_row_scrolled, LV_EVENT_SCROLL, this);
 
     spdlog::debug("[{}] setup_slots: widgets resolved, slot creation deferred to on_activate()",
                   get_name());

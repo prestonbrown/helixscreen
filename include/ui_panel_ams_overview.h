@@ -279,6 +279,7 @@ class AmsOverviewPanel : public PanelBase {
     helix::ui::WidgetRef page_dots_;
     AmsDetailWidgets detail_widgets_;         ///< Shared widget pointers for the spool box
     helix::ui::WidgetRef detail_path_canvas_; ///< Filament path visualization
+    helix::ui::WidgetRef lane_row_; ///< The unit view's slot_container, its lanes' scroller
     helix::ui::WidgetRef detail_slot_widgets_[kMaxDetailSlots];
     int detail_slot_count_ = 0;
     static constexpr int kMaxRelayoutPasses = helix::ui::kAmsDetailMaxRelayoutPasses;
