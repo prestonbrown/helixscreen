@@ -9,7 +9,7 @@ This suits trying a new HelixScreen release without installing it on the printer
 ## What you get
 
 - The full HelixScreen interface in a browser tab, on a phone or on a tablet.
-- Taps, drags and scrolling from the browser, once you pair it with a six-digit code.
+- Taps, drags and scrolling from the browser, with optional six-digit code pairing.
 - Settings that stay in a Docker volume, so updating the container keeps them.
 - No change to your printer.
 
