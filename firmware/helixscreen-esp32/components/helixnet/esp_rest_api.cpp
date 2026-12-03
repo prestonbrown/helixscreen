@@ -308,6 +308,12 @@ bool MoonrakerFileTransferAPI::supports_range_reads() const {
     return true;
 }
 
+std::unique_ptr<helix::IFileRangeReader>
+MoonrakerFileTransferAPI::open_range_reader(const std::string& /*root*/,
+                                            const std::string& /*path*/) {
+    return nullptr;
+}
+
 void MoonrakerFileTransferAPI::download_file_to_path(const std::string&, const std::string&,
                                                      const std::string&, StringCallback,
                                                      ErrorCallback on_error, ProgressCallback,

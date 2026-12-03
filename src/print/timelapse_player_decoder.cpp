@@ -76,12 +76,19 @@ void PlayerDecoder::seek(double seconds) {
     cv_.notify_all();
 }
 
-void PlayerDecoder::stop() {
+void PlayerDecoder::request_stop() {
     {
         std::lock_guard<std::mutex> lock(mutex_);
         stop_.store(true);
     }
+    if (config_.stream) {
+        config_.stream->cancel();
+    }
     cv_.notify_all();
+}
+
+void PlayerDecoder::stop() {
+    request_stop();
     if (worker_.joinable()) {
         worker_.join();
     }
@@ -92,15 +99,54 @@ bool PlayerDecoder::wait_while_paused(std::unique_lock<std::mutex>& lock) {
     return stop_.load() || seek_to_.has_value();
 }
 
+const std::string& PlayerDecoder::label() const {
+    return config_.stream ? config_.stream->name() : config_.path;
+}
+
+namespace {
+
+/// A streamed run whose reads failed ends as Failed, not as the video's End:
+/// a decoder reading through a dropped connection sees only a short file.
+class StreamFaultSource : public FrameSource {
+  public:
+    StreamFaultSource(std::unique_ptr<FrameSource> inner, StreamedVideo& video)
+        : inner_(std::move(inner)), video_(video) {}
+    bool open(double start_s, FrameSize out, RawPixelFormat format) override {
+        return inner_->open(start_s, out, format);
+    }
+    FrameRead next_frame(std::vector<uint8_t>& dst, int timeout_ms) override {
+        const FrameRead read = inner_->next_frame(dst, timeout_ms);
+        if (read == FrameRead::End && video_.fault() != StreamFault::None) {
+            return FrameRead::Failed;
+        }
+        return read;
+    }
+    void close(bool interrupted) override {
+        inner_->close(interrupted);
+    }
+
+  private:
+    std::unique_ptr<FrameSource> inner_;
+    StreamedVideo& video_;
+};
+
+} // namespace
+
 void PlayerDecoder::run() {
-    std::optional<VideoInfo> info =
-        config_.probe ? config_.probe(stop_) : probe_video(config_.path, stop_);
+    std::optional<VideoInfo> info;
+    if (config_.probe) {
+        info = config_.probe(stop_);
+    } else if (config_.stream) {
+        info = probe_stream(*config_.stream, stop_);
+    } else {
+        info = probe_video(config_.path, stop_);
+    }
     if (stop_.load()) {
         return;
     }
     const FrameSize out = info ? fit_frame({info->width, info->height}, config_.box) : FrameSize{};
     if (!info || out.empty()) {
-        spdlog::warn("[TimelapsePlayer] Could not read the video size of {}", config_.path);
+        spdlog::warn("[TimelapsePlayer] Could not read the video size of {}", label());
         if (events_.on_end) {
             events_.on_end(true, generation_.load());
         }
@@ -108,16 +154,25 @@ void PlayerDecoder::run() {
     }
     const double fps = effective_fps(info->fps);
     spdlog::info("[TimelapsePlayer] {}: {}x{} at {:.2f} fps, {:.1f}s; decoding at {}x{} {}",
-                 config_.path, info->width, info->height, fps, info->duration_s, out.width,
-                 out.height, ffmpeg_pix_fmt_name(config_.format));
+                 label(), info->width, info->height, fps, info->duration_s, out.width, out.height,
+                 ffmpeg_pix_fmt_name(config_.format));
     if (events_.on_info) {
         events_.on_info(*info, out);
     }
 
-    std::unique_ptr<FrameSource> source =
-        config_.make_source ? config_.make_source() : make_frame_source(config_.path, stop_);
+    std::unique_ptr<FrameSource> source;
+    if (config_.make_source) {
+        source = config_.make_source();
+    } else if (config_.stream) {
+        source = make_stream_frame_source(*config_.stream, stop_);
+    } else {
+        source = make_frame_source(config_.path, stop_);
+    }
+    if (source && config_.stream) {
+        source = std::make_unique<StreamFaultSource>(std::move(source), *config_.stream);
+    }
     if (!source) {
-        spdlog::warn("[TimelapsePlayer] No decoder on this host for {}", config_.path);
+        spdlog::warn("[TimelapsePlayer] No decoder on this host for {}", label());
         if (events_.on_end) {
             events_.on_end(true, generation_.load());
         }
@@ -160,8 +215,7 @@ void PlayerDecoder::run() {
 bool PlayerDecoder::decode_from(FrameSource& source, double start_s, double fps, FrameSize out,
                                 uint64_t generation, bool& got_frame, bool& failed) {
     if (!source.open(start_s, out, config_.format)) {
-        spdlog::warn("[TimelapsePlayer] Could not start decoding {} at {:.1f}s", config_.path,
-                     start_s);
+        spdlog::warn("[TimelapsePlayer] Could not start decoding {} at {:.1f}s", label(), start_s);
         failed = true;
         return false;
     }

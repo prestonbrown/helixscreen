@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Android backend of the timelapse player: the NDK's MediaExtractor reads
-// the (downloaded) file and a hardware MediaCodec decodes it, into an
+// the file (local, downloaded, or streamed by range through a custom data
+// source on API 28 and up) and a hardware MediaCodec decodes it, into an
 // AImageReader surface (YUV_420_888) where the decoder can allocate one, else
 // into its own ByteBuffers in a planar or NV12 layout. YuvConverter turns each
 // image into the display's layout. Android's CMake compiles this in place of
@@ -14,6 +15,7 @@
 
 #if HELIX_HAS_TIMELAPSE_VIEWER
 
+#include "timelapse_stream.h"
 #include "timelapse_yuv.h"
 
 #include <spdlog/spdlog.h>
@@ -24,6 +26,7 @@
 #include <android/native_window.h>
 #include <cerrno>
 #include <chrono>
+#include <climits>
 #include <condition_variable>
 #include <cstring>
 #include <dlfcn.h>
@@ -81,9 +84,80 @@ constexpr double kStallAfterS = 5.0;
 // Input buffers queued per next_frame() pass, so one pass never starves output.
 constexpr int kInputsPerPass = 4;
 
+/// The NDK's custom data source, looked up at run time: it is API 28 and the
+/// app's floor is 24. Missing on older systems, which download instead.
+struct CustomSourceApi {
+    using ReadAtFn = ssize_t (*)(void* userdata, off64_t offset, void* buffer, size_t size);
+    using GetSizeFn = ssize_t (*)(void* userdata);
+    using CloseFn = void (*)(void* userdata);
+
+    AMediaDataSource* (*create)() = nullptr;
+    void (*destroy)(AMediaDataSource*) = nullptr;
+    void (*set_userdata)(AMediaDataSource*, void*) = nullptr;
+    void (*set_read_at)(AMediaDataSource*, ReadAtFn) = nullptr;
+    void (*set_get_size)(AMediaDataSource*, GetSizeFn) = nullptr;
+    void (*set_close)(AMediaDataSource*, CloseFn) = nullptr;
+    media_status_t (*attach)(AMediaExtractor*, AMediaDataSource*) = nullptr;
+
+    [[nodiscard]] bool usable() const {
+        return create && destroy && set_userdata && set_read_at && set_get_size && set_close &&
+               attach;
+    }
+};
+
+const CustomSourceApi& custom_source_api() {
+    static const CustomSourceApi api = [] {
+        CustomSourceApi a;
+        void* lib = dlopen("libmediandk.so", RTLD_NOW | RTLD_NOLOAD);
+        if (!lib) {
+            lib = dlopen("libmediandk.so", RTLD_NOW);
+        }
+        if (!lib) {
+            return a;
+        }
+        a.create = reinterpret_cast<decltype(a.create)>(dlsym(lib, "AMediaDataSource_new"));
+        a.destroy = reinterpret_cast<decltype(a.destroy)>(dlsym(lib, "AMediaDataSource_delete"));
+        a.set_userdata =
+            reinterpret_cast<decltype(a.set_userdata)>(dlsym(lib, "AMediaDataSource_setUserdata"));
+        a.set_read_at =
+            reinterpret_cast<decltype(a.set_read_at)>(dlsym(lib, "AMediaDataSource_setReadAt"));
+        a.set_get_size =
+            reinterpret_cast<decltype(a.set_get_size)>(dlsym(lib, "AMediaDataSource_setGetSize"));
+        a.set_close =
+            reinterpret_cast<decltype(a.set_close)>(dlsym(lib, "AMediaDataSource_setClose"));
+        a.attach =
+            reinterpret_cast<decltype(a.attach)>(dlsym(lib, "AMediaExtractor_setDataSourceCustom"));
+        return a;
+    }();
+    return api;
+}
+
+// The extractor calls these from its own threads (binder threads when it runs
+// out of process); StreamedVideo is thread-safe and fails fast once cancelled.
+ssize_t stream_read_at(void* userdata, off64_t offset, void* buffer, size_t size) {
+    if (offset < 0) {
+        return -1;
+    }
+    auto* video = static_cast<StreamedVideo*>(userdata);
+    const size_t capped = std::min<size_t>(size, static_cast<size_t>(SSIZE_MAX));
+    return static_cast<ssize_t>(
+        video->read_at(static_cast<uint64_t>(offset), static_cast<uint8_t*>(buffer), capped));
+}
+
+ssize_t stream_get_size(void* userdata) {
+    const std::optional<uint64_t> size = static_cast<StreamedVideo*>(userdata)->size();
+    if (!size || *size > static_cast<uint64_t>(SSIZE_MAX)) {
+        return -1;
+    }
+    return static_cast<ssize_t>(*size);
+}
+
+void stream_close(void* /*userdata*/) {}
+
 /// An open file and the extractor reading it, with its first video track selected.
 struct Demuxer {
     int fd = -1;
+    AMediaDataSource* source = nullptr; ///< a stream's data source, deleted after the extractor
     AMediaExtractor* extractor = nullptr;
     AMediaFormat* format = nullptr; ///< the video track's format
     size_t track = 0;
@@ -104,6 +178,10 @@ struct Demuxer {
         if (extractor) {
             AMediaExtractor_delete(extractor);
             extractor = nullptr;
+        }
+        if (source) {
+            custom_source_api().destroy(source);
+            source = nullptr;
         }
         if (fd >= 0) {
             ::close(fd);
@@ -126,6 +204,35 @@ struct Demuxer {
             spdlog::warn("[TimelapsePlayer] MediaExtractor cannot read {}", path);
             return false;
         }
+        return select_video_track(path);
+    }
+
+    /// Reads @p video through a custom data source; false when this system has none.
+    bool open(StreamedVideo& video) {
+        reset();
+        const CustomSourceApi& api = custom_source_api();
+        if (!api.usable()) {
+            spdlog::warn("[TimelapsePlayer] No custom MediaExtractor source on this system");
+            return false;
+        }
+        source = api.create();
+        extractor = AMediaExtractor_new();
+        if (!source || !extractor) {
+            return false;
+        }
+        api.set_userdata(source, &video);
+        api.set_read_at(source, stream_read_at);
+        api.set_get_size(source, stream_get_size);
+        api.set_close(source, stream_close);
+        if (api.attach(extractor, source) != AMEDIA_OK) {
+            spdlog::warn("[TimelapsePlayer] MediaExtractor cannot read the stream of {}",
+                         video.name());
+            return false;
+        }
+        return select_video_track(video.name());
+    }
+
+    bool select_video_track(const std::string& label) {
         const size_t tracks = AMediaExtractor_getTrackCount(extractor);
         for (size_t i = 0; i < tracks; ++i) {
             AMediaFormat* f = AMediaExtractor_getTrackFormat(extractor, i);
@@ -142,7 +249,7 @@ struct Demuxer {
                 AMediaFormat_delete(f);
             }
         }
-        spdlog::warn("[TimelapsePlayer] {} has no video track", path);
+        spdlog::warn("[TimelapsePlayer] {} has no video track", label);
         return false;
     }
 };
@@ -239,6 +346,9 @@ class MediaCodecFrameSource : public FrameSource {
   public:
     MediaCodecFrameSource(std::string path, const std::atomic<bool>& cancel)
         : path_(std::move(path)), cancel_(cancel) {}
+    /// Decodes @p stream, which outlives the source.
+    MediaCodecFrameSource(StreamedVideo& stream, const std::atomic<bool>& cancel)
+        : path_(stream.name()), stream_(&stream), cancel_(cancel) {}
     ~MediaCodecFrameSource() override {
         close(true);
     }
@@ -271,6 +381,7 @@ class MediaCodecFrameSource : public FrameSource {
     void update_matrix(AMediaFormat* format);
 
     std::string path_;
+    StreamedVideo* stream_ = nullptr;
     Demuxer demux_;
     AMediaCodec* codec_ = nullptr;
     AImageReader* reader_ = nullptr;
@@ -319,7 +430,7 @@ void MediaCodecFrameSource::update_matrix(AMediaFormat* format) {
 
 bool MediaCodecFrameSource::open(double start_s, FrameSize out, RawPixelFormat format) {
     close(true);
-    if (!demux_.open(path_)) {
+    if (!(stream_ ? demux_.open(*stream_) : demux_.open(path_))) {
         close(true);
         return false;
     }
@@ -757,11 +868,11 @@ std::unique_ptr<FrameSource> make_frame_source(const std::string& path,
     return std::make_unique<MediaCodecFrameSource>(path, cancel);
 }
 
-std::optional<VideoInfo> probe_video(const std::string& path, const std::atomic<bool>& cancel) {
-    Demuxer demux;
-    if (!demux.open(path)) {
-        return std::nullopt;
-    }
+namespace {
+
+/// The opened @p demux's size, rate and duration; @p path names it in logs.
+std::optional<VideoInfo> probe_demuxer(Demuxer& demux, const std::string& path,
+                                       const std::atomic<bool>& cancel) {
     VideoInfo info;
     info.width = format_int(demux.format, kKeyWidth);
     info.height = format_int(demux.format, kKeyHeight);
@@ -795,6 +906,36 @@ std::optional<VideoInfo> probe_video(const std::string& path, const std::atomic<
     spdlog::debug("[TimelapsePlayer] {} probed: {} {}x{} {:.2f} fps {:.1f}s", path, demux.mime,
                   info.width, info.height, info.fps, info.duration_s);
     return info;
+}
+
+} // namespace
+
+std::optional<VideoInfo> probe_video(const std::string& path, const std::atomic<bool>& cancel) {
+    Demuxer demux;
+    if (!demux.open(path)) {
+        return std::nullopt;
+    }
+    return probe_demuxer(demux, path, cancel);
+}
+
+bool stream_backend_available() {
+    return custom_source_api().usable();
+}
+
+std::unique_ptr<FrameSource> make_stream_frame_source(StreamedVideo& video,
+                                                      const std::atomic<bool>& cancel) {
+    if (!stream_backend_available()) {
+        return nullptr;
+    }
+    return std::make_unique<MediaCodecFrameSource>(video, cancel);
+}
+
+std::optional<VideoInfo> probe_stream(StreamedVideo& video, const std::atomic<bool>& cancel) {
+    Demuxer demux;
+    if (!demux.open(video)) {
+        return std::nullopt;
+    }
+    return probe_demuxer(demux, video.name(), cancel);
 }
 
 } // namespace helix::timelapse

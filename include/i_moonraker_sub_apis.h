@@ -525,6 +525,41 @@ class IRestAPI {
     virtual void get_server_config(RestCallback on_success, ErrorCallback on_error) = 0;
 };
 
+/// What one IFileRangeReader::read_at() came to.
+enum class RangeReadStatus {
+    Ok,               ///< `got` bytes arrived: all that were asked, or fewer at the end of the file
+    End,              ///< the offset is at or past the end of the file
+    RangeUnsupported, ///< the server answered with the whole file: it cannot seek
+    Failed,           ///< an HTTP error, a malformed or inconsistent answer, or a lost connection
+    Cancelled,        ///< cancel() was called
+};
+
+/**
+ * @brief Reads bytes from anywhere in one file on the printer, over its own connection
+ *
+ * Every read is one or more HTTP byte-range requests, sent from the calling
+ * thread and never through a shared HTTP lane, so a stalled server stalls only
+ * this reader. Reads are serialized; cancel() may come from any thread and
+ * makes the read in flight and every later one return Cancelled.
+ */
+class IFileRangeReader {
+  public:
+    struct Result {
+        RangeReadStatus status = RangeReadStatus::Failed;
+        size_t got = 0;
+    };
+
+    virtual ~IFileRangeReader() = default;
+
+    /// Read @p len bytes at @p offset into @p dst. BLOCKING.
+    virtual Result read_at(uint64_t offset, uint8_t* dst, size_t len) = 0;
+
+    /// The file's size, known once a read has answered; 0 before.
+    [[nodiscard]] virtual uint64_t size() const = 0;
+
+    virtual void cancel() = 0;
+};
+
 /**
  * @brief HTTP File Transfer API operations via Moonraker
  *
@@ -603,6 +638,17 @@ class ITransfersAPI {
     /// Whether download_file_tail() can fetch a file's last bytes.
     virtual bool supports_tail_reads() const {
         return true;
+    }
+
+    /// A reader of @p path under @p root by byte ranges, opened without any
+    /// network traffic. Null when this transport cannot read ranges on a
+    /// connection of their own (no HTTP base URL, or an https server and a build
+    /// without TLS).
+    [[nodiscard]] virtual std::unique_ptr<IFileRangeReader>
+    open_range_reader(const std::string& root, const std::string& path) {
+        (void)root;
+        (void)path;
+        return nullptr;
     }
 
     virtual void download_thumbnail(const std::string& thumbnail_path,

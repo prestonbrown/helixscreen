@@ -158,11 +158,13 @@ class MoonrakerFileTransferAPI : public helix::ITransfersAPI {
                                ErrorCallback on_error, ProgressCallback on_progress = nullptr,
                                CancelFlag cancelled = nullptr) override;
 
-    /// Defined per transport: the desktop HTTP client writes local copies and
-    /// reads suffix ranges; the ESP32 lane does neither.
+    /// Defined per transport: the desktop HTTP client writes local copies,
+    /// reads suffix ranges and opens range readers; the ESP32 lane does none of these.
     bool supports_local_copies() const override;
     bool supports_tail_reads() const override;
     bool supports_range_reads() const override;
+    std::unique_ptr<helix::IFileRangeReader> open_range_reader(const std::string& root,
+                                                               const std::string& path) override;
 
     /**
      * @brief Download a thumbnail image and cache it locally

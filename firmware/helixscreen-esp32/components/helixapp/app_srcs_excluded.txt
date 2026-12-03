@@ -214,6 +214,9 @@ src/print/timelapse_player_decoder.cpp  # not in the v1 Core+AMS cut
 src/print/timelapse_playback.cpp  # not in the v1 Core+AMS cut
 src/print/timelapse_thumbnailer.cpp  # not in the v1 Core+AMS cut
 src/print/timelapse_frame_source_ffmpeg.cpp  # not in the v1 Core+AMS cut
+src/print/timelapse_stream.cpp  # not in the v1 Core+AMS cut
+src/print/timelapse_stream_server.cpp  # not in the v1 Core+AMS cut
+src/api/http_range_reader.cpp  # desktop HTTP transport; the ESP32 lane opens no range readers
 src/print/timelapse_yuv.cpp  # not in the v1 Core+AMS cut
 src/printer/ams_backend_mock.cpp  # NOT the blanket rule: this one IS compiled, but only on the CONFIG_HELIX_MOCK_PRINTER arm (MOCK_SRCS in CMakeLists.txt), never in the default build
 src/printer/ams_backend_mock_identity.cpp  # NOT the blanket rule: this one IS compiled, but only on the CONFIG_HELIX_MOCK_PRINTER arm (MOCK_SRCS in CMakeLists.txt), never in the default build

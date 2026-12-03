@@ -9,6 +9,7 @@
 
 #include "timelapse_frame_source.h"
 #include "timelapse_playback.h"
+#include "timelapse_stream.h"
 
 #include <atomic>
 #include <condition_variable>
@@ -49,7 +50,10 @@ class PlayerDecoder {
     };
 
     struct Config {
-        std::string path;
+        std::string path; ///< a file on this host; unused when @c stream is set
+        /// A video on another host, read by range. stop() cancels it, so a read
+        /// stalled on the network returns instead of holding the join.
+        std::shared_ptr<StreamedVideo> stream;
         FrameSize box; ///< the area frames are fitted into
         RawPixelFormat format = RawPixelFormat::Xrgb8888;
         /// Overrides probe_video(); tests use it to avoid the backend.
@@ -69,11 +73,18 @@ class PlayerDecoder {
     void resume();
     /// Restart decoding at @p seconds; from an ended stream this replays.
     void seek(double seconds);
-    /// Stop the worker, close the source's run, and join. Idempotent.
+    /// Tell the worker to stop and cancel the stream's read in flight, without
+    /// waiting for either. Any thread; never blocks.
+    void request_stop();
+    /// request_stop(), then join the worker, which closes the source's run. Idempotent.
     void stop();
 
     [[nodiscard]] FrameExchange& exchange() {
         return exchange_;
+    }
+    /// True when it plays a video on another host, read by range.
+    [[nodiscard]] bool streams() const {
+        return config_.stream != nullptr;
     }
     /// The current decode run: 0 from start(), one more for every seek.
     [[nodiscard]] uint64_t generation() const {
@@ -82,6 +93,8 @@ class PlayerDecoder {
 
   private:
     void run();
+    /// The video's name for logs: the path, or the stream's name.
+    [[nodiscard]] const std::string& label() const;
     /// Decode one run of @p source from @p start_s; false when it ended on its own.
     bool decode_from(FrameSource& source, double start_s, double fps, FrameSize out,
                      uint64_t generation, bool& got_frame, bool& failed);

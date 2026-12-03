@@ -25,6 +25,7 @@ namespace helix::timelapse {
 /// What a tap on a timelapse video does on this host.
 enum class VideoOpenAction {
     PlayInApp,        ///< The video is on this disk: decode it here
+    StreamInApp,      ///< Moonraker is on another host: decode it here, read by range as it plays
     DownloadThenPlay, ///< Moonraker is on another host: fetch the file, then decode it here
     PhoneQr,          ///< No in-app player: show a QR code of the video's URL for a phone
     NoPlayerToast,    ///< No player and no URL a phone could reach: say so
@@ -34,8 +35,11 @@ struct VideoOpenInputs {
     bool decoder_available = false; ///< player_backend_available(): this host can decode video
     bool board_can_decode = false;  ///< inapp_player_supported() for this board
     bool moonraker_local = false;   ///< the video is on this host's disk
-    bool print_active = false;      ///< a print holds the machine; its CPU is not ours to spend
-    std::string phone_url;          ///< phone_video_url()'s answer; empty when none
+    /// A remote video can be read by range here: the transport opens a range
+    /// reader and the backend decodes from one (stream_backend_available())
+    bool can_stream = false;
+    bool print_active = false; ///< a print holds the machine; its CPU is not ours to spend
+    std::string phone_url;     ///< phone_video_url()'s answer; empty when none
 };
 
 /// The one rule both entry points (the library's card tap and History) follow.
@@ -56,6 +60,17 @@ struct VideoInfo {
     double fps = 0.0;        ///< frames per second; 0 when unknown
     double duration_s = 0.0; ///< 0 when unknown
 };
+
+/// The input options ffmpeg and ffprobe open @p path with. A URL (a stream's
+/// loopback address) may use only http over tcp and only the demuxers a
+/// timelapse comes in (MP4/MOV, Matroska, AVI), so a file shaped like a
+/// playlist cannot send the child to another address. A local path gets none.
+[[nodiscard]] std::vector<std::string> ffmpeg_url_input_options(const std::string& path);
+
+/// True when @p protocols_output (`ffmpeg -protocols`) lists @p protocol
+/// among the input protocols.
+[[nodiscard]] bool ffmpeg_lists_input_protocol(const std::string& protocols_output,
+                                               const std::string& protocol);
 
 /// The ffprobe command that prints a video's size, frame rate and duration.
 [[nodiscard]] std::vector<std::string> ffprobe_info_args(const std::string& path);

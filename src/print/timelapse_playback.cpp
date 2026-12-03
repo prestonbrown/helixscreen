@@ -17,7 +17,10 @@ namespace helix::timelapse {
 
 VideoOpenAction choose_video_open_action(const VideoOpenInputs& in) {
     if (in.decoder_available && in.board_can_decode && !in.print_active) {
-        return in.moonraker_local ? VideoOpenAction::PlayInApp : VideoOpenAction::DownloadThenPlay;
+        if (in.moonraker_local) {
+            return VideoOpenAction::PlayInApp;
+        }
+        return in.can_stream ? VideoOpenAction::StreamInApp : VideoOpenAction::DownloadThenPlay;
     }
     return in.phone_url.empty() ? VideoOpenAction::NoPlayerToast : VideoOpenAction::PhoneQr;
 }
@@ -25,6 +28,7 @@ VideoOpenAction choose_video_open_action(const VideoOpenInputs& in) {
 int tap_badge_for(VideoOpenAction action) {
     switch (action) {
     case VideoOpenAction::PlayInApp:
+    case VideoOpenAction::StreamInApp:
     case VideoOpenAction::DownloadThenPlay:
         return 1;
     case VideoOpenAction::PhoneQr:
@@ -60,17 +64,53 @@ bool sane_size(int w, int h) {
 
 } // namespace
 
+std::vector<std::string> ffmpeg_url_input_options(const std::string& path) {
+    if (path.rfind("http://", 0) != 0) {
+        return {};
+    }
+    // "mov" is the demuxer that reads MP4 as well.
+    return {"-protocol_whitelist", "http,tcp", "-format_whitelist", "mov,matroska,avi"};
+}
+
+bool ffmpeg_lists_input_protocol(const std::string& protocols_output, const std::string& protocol) {
+    bool in_inputs = false;
+    size_t start = 0;
+    while (start < protocols_output.size()) {
+        size_t end = protocols_output.find('\n', start);
+        if (end == std::string::npos) {
+            end = protocols_output.size();
+        }
+        std::string line = protocols_output.substr(start, end - start);
+        start = end + 1;
+        const size_t first = line.find_first_not_of(" \t\r");
+        const size_t last = line.find_last_not_of(" \t\r");
+        line = first == std::string::npos ? std::string{} : line.substr(first, last - first + 1);
+        if (line == "Input:") {
+            in_inputs = true;
+        } else if (line == "Output:") {
+            in_inputs = false;
+        } else if (in_inputs && line == protocol) {
+            return true;
+        }
+    }
+    return false;
+}
+
 std::vector<std::string> ffprobe_info_args(const std::string& path) {
-    return {"ffprobe",
-            "-v",
-            "error",
-            "-select_streams",
-            "v:0",
-            "-show_entries",
-            "stream=width,height,r_frame_rate,avg_frame_rate:format=duration",
-            "-of",
-            "default=noprint_wrappers=1",
-            path};
+    std::vector<std::string> args = {
+        "ffprobe",
+        "-v",
+        "error",
+        "-select_streams",
+        "v:0",
+        "-show_entries",
+        "stream=width,height,r_frame_rate,avg_frame_rate:format=duration",
+        "-of",
+        "default=noprint_wrappers=1"};
+    const auto url_options = ffmpeg_url_input_options(path);
+    args.insert(args.end(), url_options.begin(), url_options.end());
+    args.push_back(path);
+    return args;
 }
 
 std::optional<VideoInfo> parse_ffprobe_info(const std::string& output) {
@@ -112,7 +152,11 @@ std::optional<VideoInfo> parse_ffprobe_info(const std::string& output) {
 }
 
 std::vector<std::string> ffmpeg_header_args(const std::string& path) {
-    return {"ffmpeg", "-hide_banner", "-nostdin", "-i", path};
+    std::vector<std::string> args = {"ffmpeg", "-hide_banner", "-nostdin"};
+    const auto url_options = ffmpeg_url_input_options(path);
+    args.insert(args.end(), url_options.begin(), url_options.end());
+    args.insert(args.end(), {"-i", path});
+    return args;
 }
 
 std::optional<VideoInfo> parse_ffmpeg_header(const std::string& text) {
@@ -243,6 +287,8 @@ std::vector<std::string> ffmpeg_decode_args(const std::string& path, double star
         std::snprintf(ss, sizeof(ss), "%.3f", start_s);
         args.insert(args.end(), {"-ss", ss});
     }
+    const auto url_options = ffmpeg_url_input_options(path);
+    args.insert(args.end(), url_options.begin(), url_options.end());
     args.insert(args.end(), {"-i", path, "-an", "-sn", "-vf",
                              "scale=" + std::to_string(out.width) + ":" +
                                  std::to_string(out.height) + ":flags=fast_bilinear",

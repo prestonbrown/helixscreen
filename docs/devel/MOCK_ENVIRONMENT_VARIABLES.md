@@ -168,6 +168,23 @@ HELIX_MOCK_REMOTE_THUMBS=1 HELIX_MOCK_GCODE_SERVE=/tmp/huge.gcode \
   ./build/bin/helix-screen --test -vv
 ```
 
+### `HELIX_MOCK_TIMELAPSE_SERVE`
+
+Serve a real video's bytes from `MockHttpFileServer` for every timelapse video the app asks for, so the remote player's streaming path runs against a realistically long recording.
+
+| Property | Value |
+|----------|-------|
+| **Values** | path to an MP4 readable by the app |
+| **Default** | unset (`/server/files/timelapse/<name>` serves `assets/test_timelapse/<name>`) |
+| **File** | `src/mock/mock_http_file_server.cpp` |
+
+With `HELIX_MOCK_REMOTE_PRINTER=1` the timelapse library treats the mock as another host and streams a tapped video by HTTP range from this server. A file written without `+faststart` keeps its index at the end, the layout a recorder produces. Range headers are honoured per `apply_range`; with `HELIX_MOCK_RANGE_IGNORE` set the stream cannot seek and the library downloads the video instead.
+
+```bash
+HELIX_MOCK_REMOTE_PRINTER=1 HELIX_MOCK_TIMELAPSE_SERVE=/tmp/long_timelapse.mp4 \
+  ./build/bin/helix-screen --test -vv
+```
+
 ### `HELIX_MOCK_RANGE_IGNORE`
 
 Make the mock file server drop every `Range` header, answering `200` with the whole body: the behaviour of server forks that never implemented byte ranges.

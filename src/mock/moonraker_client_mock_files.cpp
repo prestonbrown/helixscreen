@@ -154,6 +154,9 @@ static json build_mock_file_list_response(const std::string& root, const std::st
         result_array.push_back({{"path", "benchy_timelapse_20260310.thumb.jpg"},
                                 {"size", 24576},
                                 {"modified", 1773158400.0}});
+        // A camera's 16:9 frame, the shape most recordings' previews have
+        result_array.push_back(
+            {{"path", "vase_spiral_20260308.jpg"}, {"size", 5365}, {"modified", 1772985600.0}});
 
         json response = {{"result", result_array}};
         spdlog::debug("[MoonrakerClientMock] Returning {} mock timelapse files",

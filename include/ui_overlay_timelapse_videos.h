@@ -21,14 +21,11 @@
 #include <cstdint>
 #include <deque>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
-
-struct TimelapseCardDimensions {
-    int card_width;
-    int card_height;
-};
 
 class TimelapseVideosOverlay : public OverlayBase {
   public:
@@ -83,8 +80,9 @@ class TimelapseVideosOverlay : public OverlayBase {
     void fetch_frame_info();
     void fetch_timelapse_root();
     void fetch_video_list();
-    TimelapseCardDimensions calculate_card_dimensions();
     void populate_video_grid(const std::vector<FileInfo>& files);
+    /// The cover-fit target for @p card's image area, after a layout pass.
+    helix::ThumbnailTarget measure_thumbnail_target(lv_obj_t* card);
     void load_thumbnail_for_card(lv_obj_t* card, VideoEntry& video,
                                  const std::set<std::string>& available_files);
     void clear_video_grid();
@@ -117,6 +115,23 @@ class TimelapseVideosOverlay : public OverlayBase {
 
     void confirm_delete(const std::string& filename);
 
+    /// Play remote @p filename read by range from the printer; download it
+    /// instead when it cannot be streamed.
+    void stream_video(const std::string& filename);
+
+    /// The player could not stream @p filename from the printer at @p base_url:
+    /// download it, now when the library shows, else as soon as it shows again,
+    /// unless the printer is no longer that one.
+    void download_after_stream(const std::string& base_url, const std::string& filename);
+
+    /// True while the connected printer is the one at @p base_url.
+    [[nodiscard]] bool still_on_printer(const std::string& base_url) const;
+
+    /// A new range reader on @p filename, or null once the printer is no
+    /// longer the one at @p base_url.
+    std::unique_ptr<helix::IFileRangeReader> reopen_range_reader(const std::string& base_url,
+                                                                 const std::string& filename);
+
     /// Where remote videos are copied before they play.
     [[nodiscard]] static std::string download_dir();
     /// Copy @p filename from the remote Moonraker to @p dest_path, showing
@@ -144,6 +159,9 @@ class TimelapseVideosOverlay : public OverlayBase {
     std::vector<VideoEntry> videos_;
     bool has_ffmpeg_ = false;        ///< thumbnails can be extracted from videos
     bool decoder_available_ = false; ///< the in-app player can decode here
+    bool stream_available_ = false;  ///< the in-app player can decode a stream here
+    /// A video the player handed back, for on_activate(): the printer's base URL and the file.
+    std::optional<std::pair<std::string, std::string>> pending_download_;
     bool board_can_decode_ = false;
     bool is_local_moonraker_ = false;
     std::string timelapse_root_; ///< Moonraker's "timelapse" root on disk, when reported
@@ -185,13 +203,8 @@ class TimelapseVideosOverlay : public OverlayBase {
     std::string pending_delete_filename_;
     helix::ui::WidgetRef delete_confirmation_dialog_;
 
-    // Cached gradient buffer (shared across all video cards)
-    lv_draw_buf_t* cached_gradient_ = nullptr;
-    int32_t cached_gradient_w_ = 0;
-    int32_t cached_gradient_h_ = 0;
-    bool cached_gradient_dark_ = true;
-
-    void ensure_gradient_cache(int32_t card_width, int32_t card_height);
+    /// Every card's thumbnail size: its image area, measured when the grid is built.
+    helix::ThumbnailTarget card_thumb_target_;
 };
 
 TimelapseVideosOverlay& get_global_timelapse_videos();

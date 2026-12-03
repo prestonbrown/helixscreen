@@ -1,27 +1,29 @@
 diff --git a/http/client/HttpClient.cpp b/http/client/HttpClient.cpp
 --- a/http/client/HttpClient.cpp
 +++ b/http/client/HttpClient.cpp
-@@ -25,6 +25,11 @@
+@@ -25,6 +25,12 @@ struct http_client_s {
      int          port;
      int          https;
      int          timeout; // s
 +    // PATCH NOTE(helixscreen): the longest a sync response may go without a
 +    // byte before it fails (0 = only the request's own timeout). A receive
-+    // then waits in slices of at most kRecvSliceMs, so a cancel lands within
-+    // one slice even while the server sends nothing.
++    // then waits in slices of at most recv_slice_ms (0 = 1000), so a cancel
++    // lands within one slice even while the server sends nothing.
 +    int          recv_idle_timeout_ms;
++    int          recv_slice_ms;
      http_headers headers;
      // http_proxy
      std::string  http_proxy_host;
-@@ -54,6 +59,7 @@
+@@ -54,6 +60,8 @@ struct http_client_s {
          port = DEFAULT_HTTP_PORT;
          https = 0;
          timeout = DEFAULT_HTTP_TIMEOUT;
 +        recv_idle_timeout_ms = 0;
++        recv_slice_ms = 0;
          http_proxy_port = DEFAULT_HTTP_PORT;
          https_proxy_port = DEFAULT_HTTP_PORT;
  #ifdef WITH_CURL
-@@ -104,6 +110,11 @@
+@@ -104,6 +112,16 @@ int http_client_del(http_client_t* cli) {
      return 0;
  }
  
@@ -30,19 +32,24 @@ diff --git a/http/client/HttpClient.cpp b/http/client/HttpClient.cpp
 +    return 0;
 +}
 +
++int http_client_set_recv_slice(http_client_t* cli, int ms) {
++    cli->recv_slice_ms = ms;
++    return 0;
++}
++
  int http_client_set_timeout(http_client_t* cli, int timeout) {
      cli->timeout = timeout;
      return 0;
-@@ -308,6 +319,8 @@
+@@ -308,6 +326,8 @@ static int http_client_exec(http_client_t* cli, HttpRequest* req, HttpResponse*
      time_t timeout_ms = req->timeout * 1000;
      time_t start_time = gettick_ms();
      time_t cur_time = start_time, left_time = INFINITE;
 +    time_t last_data_time = start_time;
-+    const time_t kRecvSliceMs = 1000;
++    const time_t kRecvSliceMs = cli->recv_slice_ms > 0 ? cli->recv_slice_ms : 1000;
  
  #define CHECK_TIMEOUT                                           \
      do {                                                        \
-@@ -378,18 +391,36 @@
+@@ -378,18 +398,36 @@ send:
      if (resp == NULL) return 0;
      cli->parser->InitResponse(resp);
  recv:
@@ -80,7 +87,7 @@ diff --git a/http/client/HttpClient.cpp b/http/client/HttpClient.cpp
              if (cli->parser->IsEof()) {
                  err = 0;
                  goto disconnect;
-@@ -401,6 +432,7 @@
+@@ -401,6 +439,7 @@ recv:
              }
              goto disconnect;
          }
@@ -91,22 +98,29 @@ diff --git a/http/client/HttpClient.cpp b/http/client/HttpClient.cpp
 diff --git a/http/client/HttpClient.h b/http/client/HttpClient.h
 --- a/http/client/HttpClient.h
 +++ b/http/client/HttpClient.h
-@@ -35,6 +35,8 @@
+@@ -35,6 +35,10 @@ HV_EXPORT const char* http_client_strerror(int errcode);
  
  // timeout: s
  HV_EXPORT int http_client_set_timeout(http_client_t* cli, int timeout);
 +// PATCH NOTE(helixscreen): fail a sync response that goes this long without a byte.
 +HV_EXPORT int http_client_set_recv_idle_timeout(http_client_t* cli, int ms);
++// PATCH NOTE(helixscreen): longest single wait inside that timeout; 0 = 1000 ms.
++HV_EXPORT int http_client_set_recv_slice(http_client_t* cli, int ms);
  
  // SSL/TLS
  HV_EXPORT int http_client_set_ssl_ctx(http_client_t* cli, hssl_ctx_t ssl_ctx);
-@@ -105,6 +107,11 @@
+@@ -105,6 +109,16 @@ public:
          return http_client_set_timeout(_client, timeout);
      }
  
 +    // PATCH NOTE(helixscreen): ms without a byte before a response fails; 0 = off.
 +    int setRecvIdleTimeout(int ms) {
 +        return http_client_set_recv_idle_timeout(_client, ms);
++    }
++
++    // PATCH NOTE(helixscreen): how soon a cancel is seen while the server is quiet.
++    int setRecvSlice(int ms) {
++        return http_client_set_recv_slice(_client, ms);
 +    }
 +
      // SSL/TLS

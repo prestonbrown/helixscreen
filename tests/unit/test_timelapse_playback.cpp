@@ -28,10 +28,22 @@ TEST_CASE("Video open: a decoder on a capable board plays in the app",
           VideoOpenAction::PlayInApp);
 }
 
-TEST_CASE("Video open: a remote Moonraker's video is downloaded, then played in the app",
+TEST_CASE("Video open: a remote Moonraker's video streams where it can, else downloads",
           "[timelapse][player][routing]") {
-    CHECK(choose_video_open_action(inputs(true, true, false, "http://x/v.mp4")) ==
-          VideoOpenAction::DownloadThenPlay);
+    VideoOpenInputs remote = inputs(true, true, false, "http://x/v.mp4");
+    CHECK(choose_video_open_action(remote) == VideoOpenAction::DownloadThenPlay);
+    remote.can_stream = true;
+    CHECK(choose_video_open_action(remote) == VideoOpenAction::StreamInApp);
+
+    // A local file is opened from disk whatever the stream backend says.
+    VideoOpenInputs local = inputs(true, true, true, "");
+    local.can_stream = true;
+    CHECK(choose_video_open_action(local) == VideoOpenAction::PlayInApp);
+
+    // Streaming needs the decoder like any other in-app play.
+    VideoOpenInputs no_decoder = inputs(false, true, false, "http://x/v.mp4");
+    no_decoder.can_stream = true;
+    CHECK(choose_video_open_action(no_decoder) == VideoOpenAction::PhoneQr);
 }
 
 TEST_CASE("Video open: without a decoder or on a weak board, the phone QR, else a toast",
@@ -48,6 +60,7 @@ TEST_CASE("Video open: without a decoder or on a weak board, the phone QR, else 
 
 TEST_CASE("Video open: the card badge follows the action", "[timelapse][player][routing]") {
     CHECK(tap_badge_for(VideoOpenAction::PlayInApp) == 1);
+    CHECK(tap_badge_for(VideoOpenAction::StreamInApp) == 1);
     CHECK(tap_badge_for(VideoOpenAction::DownloadThenPlay) == 1);
     CHECK(tap_badge_for(VideoOpenAction::PhoneQr) == 2);
     CHECK(tap_badge_for(VideoOpenAction::NoPlayerToast) == 0);
@@ -68,6 +81,10 @@ TEST_CASE("Video open: during a print a tap goes to the phone, as thumbnails wai
     };
     CHECK(printing(true, "http://x/v.mp4") == VideoOpenAction::PhoneQr);
     CHECK(printing(false, "http://x/v.mp4") == VideoOpenAction::PhoneQr);
+    VideoOpenInputs streaming = inputs(true, true, false, "http://x/v.mp4");
+    streaming.can_stream = true;
+    streaming.print_active = true;
+    CHECK(choose_video_open_action(streaming) == VideoOpenAction::PhoneQr);
     CHECK(printing(true, "") == VideoOpenAction::NoPlayerToast);
 }
 
@@ -267,6 +284,47 @@ TEST_CASE("Probe args: ffprobe and the ffmpeg header fallback name the file",
     const auto header = ffmpeg_header_args("/v.mp4");
     CHECK(header.front() == "ffmpeg");
     CHECK(has_arg_pair(header, "-i", "/v.mp4"));
+}
+
+TEST_CASE("Stream args: a URL is read over http and by the timelapse demuxers only",
+          "[timelapse][player][args]") {
+    const std::string url = "http://127.0.0.1:40000/0123abcd/video.mp4";
+    const auto decode = ffmpeg_decode_args(url, 3.0, {640, 480}, RawPixelFormat::Xrgb8888);
+    const auto in = arg_index(decode, "-i");
+    REQUIRE(in >= 0);
+    CHECK(has_arg_pair(decode, "-protocol_whitelist", "http,tcp"));
+    CHECK(has_arg_pair(decode, "-format_whitelist", "mov,matroska,avi"));
+    CHECK(arg_index(decode, "-format_whitelist") < in);
+    CHECK(arg_index(decode, "-protocol_whitelist") < in);
+
+    const auto probe = ffprobe_info_args(url);
+    CHECK(probe.back() == url);
+    CHECK(has_arg_pair(probe, "-format_whitelist", "mov,matroska,avi"));
+    CHECK(has_arg_pair(probe, "-protocol_whitelist", "http,tcp"));
+
+    const auto header = ffmpeg_header_args(url);
+    CHECK(has_arg_pair(header, "-format_whitelist", "mov,matroska,avi"));
+    CHECK(arg_index(header, "-format_whitelist") < arg_index(header, "-i"));
+
+    SECTION("a local file keeps every demuxer") {
+        CHECK(arg_index(ffmpeg_decode_args("/v.mp4", 0.0, {640, 480}, RawPixelFormat::Rgb565),
+                        "-format_whitelist") < 0);
+        CHECK(arg_index(ffprobe_info_args("/v.mp4"), "-protocol_whitelist") < 0);
+    }
+}
+
+TEST_CASE("Protocols: http counts only when ffmpeg lists it as an input",
+          "[timelapse][player][args]") {
+    const std::string with_http = "Supported file protocols:\nInput:\n  file\n  http\n  "
+                                  "https\nOutput:\n  file\n  http\n";
+    const std::string output_only = "Supported file protocols:\nInput:\n  file\n  pipe\n"
+                                    "Output:\n  file\n  http\n";
+    const std::string https_only = "Supported file protocols:\r\nInput:\r\n  file\r\n  "
+                                   "https\r\nOutput:\r\n  file\r\n";
+    CHECK(ffmpeg_lists_input_protocol(with_http, "http"));
+    CHECK_FALSE(ffmpeg_lists_input_protocol(output_only, "http"));
+    CHECK_FALSE(ffmpeg_lists_input_protocol(https_only, "http"));
+    CHECK_FALSE(ffmpeg_lists_input_protocol("", "http"));
 }
 
 TEST_CASE("Scrub: permille and seconds convert both ways, clamped", "[timelapse][player][scrub]") {
