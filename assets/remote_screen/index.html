@@ -14,7 +14,8 @@
             user-select: none; -webkit-user-drag: none; }
   #screen.control { cursor: pointer; }
   .badge { position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%);
-           background: rgba(0,0,0,.65); padding: 4px 10px; border-radius: 4px; display: none; }
+           background: rgba(0,0,0,.65); padding: 4px 10px; border-radius: 4px; display: none;
+           width: max-content; max-width: min(560px, calc(100vw - 32px)); text-align: center; }
   #pair { position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
           background: #111; }
   #pair form { background: #222; padding: 20px 24px; border-radius: 8px; max-width: 340px;
@@ -140,7 +141,7 @@
   function updateView(polling) {
     img.classList.toggle("control", !!(info.control && !hostRefused()));
     viewonly.textContent = hostRefused()
-      ? "View only: open this page by the printer's IP address or <name>.local to control it"
+      ? "View only from this address. To control the printer from here, turn on Require Pairing Code in Settings > Connection > Screen Sharing, or open this page by the printer's IP address or <name>.local"
       : "View only";
     show(viewonly, !info.control || hostRefused());
     show(tappair, !!(info.control && !info.paired && !wantPair && !hostRefused()));

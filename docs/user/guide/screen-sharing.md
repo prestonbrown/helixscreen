@@ -137,8 +137,8 @@ The printer is starting up, or HelixScreen isn't running. The page keeps trying 
 **"That code did not match."**
 Read the code again from **Settings > Connection > Screen Sharing**. If someone pressed **Forget Paired Browsers**, the code has changed.
 
-**"View only: open this page by the printer's IP address or <name>.local to control it"**
-The page was opened through another name. Use the printer's IP address or its `.local` name, or turn on **Require Pairing Code** and pair this browser.
+**"View only from this address. To control the printer from here, turn on Require Pairing Code…"**
+The page was opened through another name, such as your own domain. Turn on **Require Pairing Code** in **Settings > Connection > Screen Sharing** and pair this browser, or use the printer's IP address or its `.local` name.
 
 **"Too many tries. Wait a minute and try again."**
 Five wrong codes in a minute pause pairing for everyone. Wait a minute.
@@ -154,6 +154,22 @@ Check **Share Screen** is on, and that nothing on your network blocks port 7130.
 
 **Behind my own reverse proxy (for example `https://example.com/printer/`), the webcam tile is blank or taps are refused.**
 Mainsail and Fluidd look for webcams at the root of your site, so the **HelixScreen Screen** tile does not follow a path like `/printer/`. Open the screen page itself instead: `https://example.com/printer/helixscreen/screen/` on printers that need no code. For taps to work, your proxy must pass the browser's host name on, either by keeping the `Host` header or by sending `X-Forwarded-Host` (Caddy and Traefik send it; in nginx add `proxy_set_header X-Forwarded-Host $host;`). Printers that serve the screen themselves use port 7130 over plain `http`, which a proxy has to forward separately. Under your own name taps need **Require Pairing Code** on and the browser paired, since without a code only the printer's IP address or `.local` name may control the screen.
+
+**Over `https` on my own domain, the screen page is blank, but the printer's IP address works.**
+Mainsail and Fluidd keep an offline copy of themselves in your browser (a "service worker"), and browsers allow that only over `https`. Once it is installed, it answers every page on that host name with Mainsail or Fluidd, including `/helixscreen/screen/`, so the screen page never loads. In the browser's developer tools the page shows as coming from the service worker, and Mainsail's or Fluidd's own script files fail to load. Plain `http` by IP address never gets a service worker, which is why that address still works. To confirm it, open the screen page in a private window without opening Mainsail or Fluidd first.
+
+The fix is a host name of its own for the screen, because a service worker covers only the host name that installed it. Point a second name, for example `screen.example.com`, at the same printer, and open `https://screen.example.com/helixscreen/screen/`. Don't open Mainsail or Fluidd under that name, or their offline copy moves in there too. In Traefik that is one more router to the service you already use for the printer:
+
+```yaml
+http:
+  routers:
+    printer-screen:
+      rule: "Host(`screen.example.com`)"
+      service: printer        # the service that already points at the printer
+      tls: {}
+```
+
+In nginx or Caddy, it is a second site with the new name that forwards to the printer the same way your first one does. Taps under your own name still need **Require Pairing Code** on and the browser paired, as in the entry above.
 
 **I use HelixScreen on a separate screen (for example a Pi) to drive a different printer.**
 Then it serves the screen itself on port 7130 (the code is optional, as above), and its webcam is named **HelixScreen Screen (your-pi's-name)** so it never replaces the printer's own entry.
