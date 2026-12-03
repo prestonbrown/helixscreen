@@ -7,6 +7,7 @@
 #include "ui_notification.h"
 #include "ui_toast_manager.h"
 
+#include "abort_manager.h"
 #include "ams_state.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
@@ -310,6 +311,7 @@ ClassifyContext GcodeErrorRouter::current_classify_context() {
     ctx.is_printing = job == PrintJobState::PRINTING;
     ctx.is_job_paused = job == PrintJobState::PAUSED;
     ctx.hw = &get_printer_state().get_discovery();
+    ctx.interrupt_requested = AbortManager::instance().interrupted_a_command();
     return ctx;
 }
 

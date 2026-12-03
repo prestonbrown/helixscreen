@@ -53,7 +53,10 @@ std::optional<ErrorEvent> classify(const std::string& raw_line, const ClassifyCo
     // (klipper_error_classify). Any other firmware code is shown to the user
     // but classifies like an uncoded `!!`, so a fault raised mid-print still
     // blocks rather than reading as a transient toast.
-    if (known && known->severity == error_wording::Severity::Quiet) {
+    // An interrupt this host asked for is answered, not failed.
+    const bool requested_interrupt =
+        known && known->severity == error_wording::Severity::Interrupt && ctx.interrupt_requested;
+    if ((known && known->severity == error_wording::Severity::Quiet) || requested_interrupt) {
         // A firmware's own bookkeeping: logged and journaled, never shown.
         e.source = ErrorSource::KLIPPER;
         e.severity = ErrorSeverity::INFO;
@@ -66,8 +69,10 @@ std::optional<ErrorEvent> classify(const std::string& raw_line, const ClassifyCo
         e.severity = table.severity;
         e.title = std::move(table.title);
         e.recovery_actions = std::move(table.recovery_actions);
-    } else if (known && known->severity == error_wording::Severity::Warning) {
-        // A `!!` the firmware sends for a warning: it stops nothing.
+    } else if (known && (known->severity == error_wording::Severity::Warning ||
+                         known->severity == error_wording::Severity::Interrupt)) {
+        // A `!!` the firmware sends for a warning, or the answer to an interrupt
+        // another client or macro asked for: it stops nothing.
         e.source = ErrorSource::KLIPPER;
         e.severity = ErrorSeverity::WARNING;
     } else { // uncoded `!!` — no Klipper error code to key off
