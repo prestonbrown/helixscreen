@@ -44,7 +44,7 @@ constexpr const char* kSkinnydipKey = "use_skinnydip";
 /// Values closer than this are the same value: the config keeps a few decimals.
 constexpr float kSameEpsilon = 0.0005f;
 
-bool same(float a, float b) {
+bool same_setting(float a, float b) {
     return std::fabs(a - b) < kSameEpsilon;
 }
 
@@ -52,7 +52,7 @@ std::string number_text(float v) {
     return fmt::format("{:g}", v);
 }
 
-std::string upper(const char* key) {
+std::string upper_key(const char* key) {
     std::string out(key);
     std::transform(out.begin(), out.end(), out.begin(),
                    [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
@@ -78,7 +78,7 @@ constexpr float kStrokeShareOfHeatsink = 0.65f;
 
 bool same_values(const TipFormValues& a, const TipFormValues& b) {
     for (const auto& f : kFloatFields) {
-        if (!same(a.*(f.member), b.*(f.member))) {
+        if (!same_setting(a.*(f.member), b.*(f.member))) {
             return false;
         }
     }
@@ -202,10 +202,10 @@ TipAdjustment adjust(const TipFormValues& v, TipShape shape, const HotendZones& 
 std::string set_command(const TipFormValues& v) {
     std::string out = "SET_TIP_FORMING";
     for (const auto& f : kFloatFields) {
-        out += fmt::format(" {}={}", upper(f.key), number_text(v.*(f.member)));
+        out += fmt::format(" {}={}", upper_key(f.key), number_text(v.*(f.member)));
     }
-    out += fmt::format(" {}={}", upper(kCoolingMovesKey), v.cooling_moves);
-    out += fmt::format(" {}={}", upper(kSkinnydipKey), v.use_skinnydip ? "true" : "false");
+    out += fmt::format(" {}={}", upper_key(kCoolingMovesKey), v.cooling_moves);
+    out += fmt::format(" {}={}", upper_key(kSkinnydipKey), v.use_skinnydip ? "true" : "false");
     return out;
 }
 
@@ -213,7 +213,7 @@ std::vector<std::pair<std::string, std::string>> config_lines(const TipFormValue
                                                               const TipFormValues& loaded) {
     std::vector<std::pair<std::string, std::string>> out;
     for (const auto& f : kFloatFields) {
-        if (!same(v.*(f.member), loaded.*(f.member))) {
+        if (!same_setting(v.*(f.member), loaded.*(f.member))) {
             out.emplace_back(f.key, number_text(v.*(f.member)));
         }
     }

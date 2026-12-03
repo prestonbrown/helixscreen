@@ -8,7 +8,10 @@
  * Run with: ./build/bin/helix-tests "[afc_tip_forming]"
  */
 
+#include "ams_backend_afc.h"
+#include "ams_tip_forming.h"
 #include "test_helpers/afc_test_fixtures.h"
+#include "tip_forming.h"
 
 using namespace helix;
 
