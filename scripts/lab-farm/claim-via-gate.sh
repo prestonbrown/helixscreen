@@ -10,19 +10,13 @@
 #   release-if-owned-by <pid> device:<name>                claim release on thelio, which lets go
 #                                                          only of a claim the nightly took
 #
-# Anything else exits 2. LAB_NIGHTLY_GATE names the gate's ssh destination and
-# LAB_NIGHTLY_GATE_KEY its key (default ~/.ssh/helix-lab-gate); both come from the
-# nightly's env file.
+# Anything else exits 2. The ssh call and its settings (LAB_NIGHTLY_GATE and the rest, from
+# the nightly's env file) are gate-ssh.sh's.
 
 set -uo pipefail
 
-GATE="${LAB_NIGHTLY_GATE:-}"
-KEY="${LAB_NIGHTLY_GATE_KEY:-$HOME/.ssh/helix-lab-gate}"
-[ -n "$GATE" ] || { echo "claim-via-gate: LAB_NIGHTLY_GATE is not set" >&2; exit 2; }
-
-gate() {
-    ssh -i "$KEY" -o BatchMode=yes -o ConnectTimeout=15 -o IdentitiesOnly=yes "$GATE" "$@"
-}
+. "$(dirname "${BASH_SOURCE[0]}")/gate-ssh.sh"
+[ -n "${LAB_NIGHTLY_GATE:-}" ] || { echo "claim-via-gate: LAB_NIGHTLY_GATE is not set" >&2; exit 2; }
 
 case "${1:-}" in
 take)
@@ -38,10 +32,10 @@ take)
     # The gate splits on spaces and refuses quotes, so the note travels as plain words.
     note=$(printf '%s' "$note" | tr -c '[:alnum:] .,:;/@_=+()-' ' ')
     # shellcheck disable=SC2086  # the note goes as words
-    gate claim take "$res" "$op" ${note:+--note $note}
+    lab_gate_ssh claim take "$res" "$op" ${note:+--note $note}
     ;;
 release-if-owned-by)
-    gate claim release "${3:-}"
+    lab_gate_ssh claim release "${3:-}"
     ;;
 *)
     echo "claim-via-gate: only take and release-if-owned-by" >&2

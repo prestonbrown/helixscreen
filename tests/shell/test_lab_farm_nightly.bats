@@ -1,26 +1,29 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The unattended lab farm (#1910): scripts/lab-farm-nightly.sh with git, make, ssh and the
-# frozen lab-farm.sh stood in for, and the thelio gate it reports and claims through.
+# The unattended lab farm (#1910): scripts/lab-farm-nightly.sh with git, make, docker, ssh and
+# the frozen lab-farm.sh stood in for; and the thelio gate as install-thelio-gate.sh installs
+# it, running the real helix-claim against a scratch main checkout, with gh stood in for.
 
 setup() {
     load helpers
     ROOT="$BATS_TEST_DIRNAME/../.."
     NIGHTLY="$ROOT/scripts/lab-farm-nightly.sh"
-    GATE="$ROOT/scripts/lab-farm/thelio-gate.sh"
     T="$BATS_TEST_TMPDIR"
     export LAB_NIGHTLY_DIR="$T/state" LAB_NIGHTLY_REPO="$T/repo" LAB_NIGHTLY_ENV="$T/env"
-    export LAB_NIGHTLY_GIT="$T/bin/git" LAB_NIGHTLY_MAKE="$T/bin/make"
+    export LAB_NIGHTLY_GIT="$T/mock/git" LAB_NIGHTLY_MAKE="$T/mock/make" LAB_NIGHTLY_DOCKER="$T/mock/docker"
     export CALLS="$T/calls" FAKE_SHA=0123456789abcdef0123456789abcdef01234567
+    # The gate's own tests run with the machine's real tools: the stand-ins below live in
+    # $T/mock, which only the nightly's PATH puts first.
+    REAL_PATH=$PATH
     : >"$CALLS"
-    mkdir -p "$T/bin" "$T/repo/.git" "$T/repo/config" "$T/src/scripts/lab-farm" "$T/src/config"
+    mkdir -p "$T/mock" "$T/repo/.git" "$T/repo/config" "$T/src/scripts/lab-farm" "$T/src/config"
     cp "$ROOT/config/perf_budgets.json" "$T/repo/config/"
     cp "$ROOT/config/perf_budgets.json" "$T/src/config/"
-    cp "$ROOT/scripts/lab-farm/claim-via-gate.sh" "$T/src/scripts/lab-farm/"
+    cp "$ROOT/scripts/lab-farm/claim-via-gate.sh" "$ROOT/scripts/lab-farm/gate-ssh.sh" "$T/src/scripts/lab-farm/"
     printf 'LAB_NIGHTLY_GATE=gate.invalid\nHELIX_K1C_PASSWORD=pw\n' >"$T/env"
     chmod 600 "$T/env"
 
-    cat >"$T/bin/git" <<'SH'
+    cat >"$T/mock/git" <<'SH'
 #!/bin/bash
 echo "git $*" >>"$CALLS"
 [ "$1" = -C ] && shift 2
@@ -32,21 +35,25 @@ case "$1" in
 esac
 SH
     # FAKE_MAKE_FAIL: the target that fails.
-    cat >"$T/bin/make" <<'SH'
+    cat >"$T/mock/make" <<'SH'
 #!/bin/bash
 shift 2
 echo "make $*" >>"$CALLS"
-[ "$1" = "${FAKE_MAKE_FAIL:-}" ] && { echo "error: compiler said no at root@10.1.2.3"; exit 2; }
+[ "$1" = "${FAKE_MAKE_FAIL:-}" ] && { echo "error: compiler said no"; exit 2; }
 exit 0
 SH
-    # ssh: every call logged; a report's body kept, one file per report.
-    cat >"$T/bin/ssh" <<'SH'
+    printf '#!/bin/sh\n[ -z "${FAKE_DOCKER_DOWN:-}" ]\n' >"$T/mock/docker"
+    printf '#!/bin/sh\n[ -z "${FAKE_HOST_UNKNOWN:-}" ]\n' >"$T/mock/ssh-keygen"
+    # ssh: every call logged; a report's body kept, one file per report. FAKE_GATE_REFUSES=1
+    # answers the first report 126, as the gate does a body it refuses.
+    cat >"$T/mock/ssh" <<'SH'
 #!/bin/bash
 for last; do :; done
 echo "ssh $*" >>"$CALLS"
 if [ "$last" = report-1910 ]; then
     n=$(ls "$BATS_TEST_TMPDIR"/report.* 2>/dev/null | wc -l)
     cat >"$BATS_TEST_TMPDIR/report.$n"
+    [ -n "${FAKE_GATE_REFUSES:-}" ] && [ "$n" = 0 ] && exit 126
 fi
 exit 0
 SH
@@ -54,9 +61,11 @@ SH
     cat >"$T/src/scripts/lab-farm.sh" <<'SH'
 #!/bin/bash
 echo "lab-farm cwd=$PWD claim=$HELIX_CLAIM state=$LAB_STATE $*" >>"$CALLS"
+echo "lab-farm PATH=$PATH" >>"$CALLS"
 out=""; while [ $# -gt 0 ]; do [ "$1" = --out ] && out=$2; shift; done
 mkdir -p "$out"
-IFS='|' read -r -a vs <<<"${FAKE_VERDICTS:-k1c:PASS:every screen passed}"
+: >"$out/verdicts.tsv"
+IFS='|' read -r -a vs <<<"${FAKE_VERDICTS-k1c:PASS:every screen passed}"
 for v in "${vs[@]}"; do
     IFS=: read -r d verdict reason <<<"$v"
     printf '2026-12-04T03:10:00Z\t%s\t%s\t%s\thelix-screen 1.1.0\t%s\t-\tdev-feature build\n' \
@@ -67,63 +76,106 @@ for v in "${vs[@]}"; do
 done
 exit "${FAKE_FARM_RC:-0}"
 SH
-    chmod +x "$T/bin/"* "$T/src/scripts/lab-farm.sh"
-    export PATH="$T/bin:$PATH"
+    chmod +x "$T/mock/"* "$T/src/scripts/lab-farm.sh"
+    export PATH="$T/mock:$PATH"
+}
 
-    # The gate's claim tool and gh: argv and stdin logged.
-    export HELIX_GATE_CLAIM="$T/bin/helix-claim" HELIX_GATE_GH="$T/bin/gh" HELIX_GATE_LOG="$T/gate.log"
-    cat >"$T/bin/helix-claim" <<'SH'
-#!/bin/bash
-printf 'claim' >>"$CALLS"; printf ' [%s]' "$@" >>"$CALLS"; echo >>"$CALLS"
-[ "$1" = check ] && { printf '%s\n' "${FAKE_CHECK:-FREE       $2}"; exit 0; }
-exit 0
-SH
-    cat >"$T/bin/gh" <<'SH'
+# --- the gate ---------------------------------------------------------------------------------
+
+# A scratch main checkout holding the gate and helix-claim, installed from its HEAD into
+# $GATE_DIR; its claim store is $MAIN/.helix-claims.
+install_gate() {
+    MAIN="$T/main" GATE_DIR="$T/libexec/helix-lab-gate"
+    mkdir -p "$MAIN/scripts/lab-farm"
+    cp "$ROOT/scripts/helix-claim" "$MAIN/scripts/"
+    cp "$ROOT/scripts/lab-farm/thelio-gate.sh" "$ROOT/scripts/lab-farm/install-thelio-gate.sh" "$MAIN/scripts/lab-farm/"
+    PATH=$REAL_PATH git -C "$MAIN" init -q
+    PATH=$REAL_PATH git -C "$MAIN" -c user.name=t -c user.email=t@t.invalid add -A
+    PATH=$REAL_PATH git -C "$MAIN" -c user.name=t -c user.email=t@t.invalid commit -qm gate
+    cat >"$T/gh" <<'SH'
 #!/bin/bash
 echo "gh $*" >>"$CALLS"
 cat >"$BATS_TEST_TMPDIR/gh.body"
 SH
-    chmod +x "$T/bin/helix-claim" "$T/bin/gh"
+    chmod +x "$T/gh"
+    PATH=$REAL_PATH run "$MAIN/scripts/lab-farm/install-thelio-gate.sh" 10.9.8.7 --dest "$GATE_DIR" --gh "$T/gh"
+    [ "$status" -eq 0 ]
+    INSTALL_OUT=$output
+    export HELIX_GATE_LOG="$T/gate.log"
+    mkdir -p "$T/home"
 }
 
-gate() { SSH_ORIGINAL_COMMAND="$1" run "$GATE"; }
+# The gate as sshd runs it: a forced command whose working directory is the home, not a
+# checkout.
+gate() { (cd "$T/home" && PATH=$REAL_PATH SSH_ORIGINAL_COMMAND="$1" exec "$GATE_DIR/thelio-gate.sh"); }
 
-# --- the gate ---------------------------------------------------------------------------------
-
-@test "the gate takes a pid-less, tagged device claim and drops the caller's pid" {
-    gate "claim take device:k1c lab-smoke --note root@rig, Moonraker http://rig:7125 --pid 4242"
-    [ "$status" -eq 0 ]
-    grep -qxF "claim [take] [device:k1c] [lab-smoke] [--note] [root@rig, Moonraker http://rig:7125 [helix-dev nightly]]" "$CALLS"
-    refute_grep "4242" "$CALLS"
-    grep -q "ALLOWED claim take device:k1c lab-smoke" "$T/gate.log"
+teardown() {
+    [ -n "${GATE_DIR:-}" ] && chmod -R u+w "$GATE_DIR" 2>/dev/null
+    return 0
 }
 
-@test "the gate releases only a claim the nightly took, and checks any device" {
-    FAKE_CHECK=$'LIVE       device:k1c   lab-smoke\n  note=root@rig [helix-dev nightly]' gate "claim release device:k1c"
-    [ "$status" -eq 0 ]
-    grep -qxF "claim [release] [device:k1c]" "$CALLS"
+@test "the installer copies the gate and helix-claim out of the tree, read-only, summed, and prints a restricted key line" {
+    install_gate
+    [ "$(stat -c %a "$GATE_DIR")" = 500 ]
+    [ "$(stat -c %a "$GATE_DIR/thelio-gate.sh")" = 500 ]
+    [ "$(stat -c %a "$GATE_DIR/gate.conf")" = 400 ]
+    (cd "$GATE_DIR" && sha256sum --strict -c SHA256SUMS)
+    grep -qx "HELIX_GATE_CLAIM_DIR=$(cd "$MAIN" && pwd)/.helix-claims" "$GATE_DIR/gate.conf"
+    contains "restrict,command=\"$GATE_DIR/thelio-gate.sh\",from=\"10.9.8.7\" " "$INSTALL_OUT"
+}
 
-    : >"$CALLS"
-    FAKE_CHECK=$'LIVE       device:k1c   lab-smoke\n  note=a session is on it' gate "claim release device:k1c"
+@test "a claim taken through the gate lands in the main checkout's store, owned by no process, and stays LIVE" {
+    install_gate
+    run gate "claim take device:k1c lab-smoke --note root@rig, Moonraker http://rig:7125 --pid 4242"
+    [ "$status" -eq 0 ]
+    f="$MAIN/.helix-claims/device_k1c.json"
+    [ -f "$f" ]
+    [ ! -e "$T/home/.helix-claims" ]
+    [ "$(jq -r '.pid, .pid_start' "$f" | paste -sd, -)" = "," ]
+    [ "$(jq -r .note "$f")" = "root@rig, Moonraker http://rig:7125 [helix-dev nightly]" ]
+    run gate "claim check device:k1c"
+    [ "$status" -eq 1 ]
+    contains "LIVE" "$output"
+    run gate "claim take device:k1c lab-smoke"
+    [ "$status" -eq 1 ]
+    contains "REFUSED: already claimed" "$output"
+    run gate "claim release device:k1c"
+    [ "$status" -eq 0 ]
+    [ ! -e "$f" ]
+}
+
+@test "the gate releases no claim the nightly did not take" {
+    install_gate
+    PATH=$REAL_PATH HELIX_CLAIM_DIR="$MAIN/.helix-claims" "$MAIN/scripts/helix-claim" take device:k1c lab-smoke --no-pid --note "a session is on it"
+    run gate "claim release device:k1c"
     [ "$status" -eq 126 ]
-    refute_grep "release" "$CALLS"
+    [ -f "$MAIN/.helix-claims/device_k1c.json" ]
+}
 
-    gate "claim check device:ad5m"
-    [ "$status" -eq 0 ]
-    grep -qxF "claim [check] [device:ad5m]" "$CALLS"
+@test "a changed installed file stops the gate" {
+    install_gate
+    chmod u+w "$GATE_DIR" "$GATE_DIR/gate.conf"
+    echo "HELIX_GATE_CLAIM_DIR=/tmp" >>"$GATE_DIR/gate.conf"
+    run gate "claim check device:k1c"
+    [ "$status" -eq 126 ]
+    contains "do not match SHA256SUMS" "$output"
 }
 
 @test "the gate posts a clean report body to #1910 and nowhere else" {
-    SSH_ORIGINAL_COMMAND=report-1910 run "$GATE" <<<"k1c FAIL: walk failed at settings"
+    install_gate
+    run gate report-1910 <<<"k1c FAIL: walk failed at settings, runs/20261204T031000Z/out/k1c/"
     [ "$status" -eq 0 ]
     grep -qxF "gh issue comment 1910 --repo prestonbrown/helixscreen --body-file -" "$CALLS"
-    [ "$(cat "$T/gh.body")" = "k1c FAIL: walk failed at settings" ]
+    [ "$(cat "$T/gh.body")" = "k1c FAIL: walk failed at settings, runs/20261204T031000Z/out/k1c/" ]
 }
 
 @test "every other command shape is refused with 126, run nowhere, and logged with a time" {
+    install_gate
+    n=0
     while IFS= read -r cmd; do
-        gate "$cmd"
+        run gate "$cmd"
         [ "$status" -eq 126 ] || { echo "allowed: $cmd"; false; }
+        n=$((n + 1))
     done <<'EOF'
 
 ls
@@ -146,70 +198,143 @@ claim check device:k1c extra
 claim nuke device:k1c
 report-1910 --repo other/repo
 EOF
-    gate $'claim check device:k1c\nid'
+    run gate $'claim check device:k1c\nid'
     [ "$status" -eq 126 ]
     [ ! -s "$CALLS" ]
-    [ "$(grep -c REFUSED "$T/gate.log")" -eq 21 ]
+    [ ! -d "$MAIN/.helix-claims" ] || [ -z "$(ls "$MAIN/.helix-claims")" ]
+    [ "$(grep -c REFUSED "$T/gate.log")" -eq $((n + 1)) ]
     grep -qE '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}[-+][0-9]{4} REFUSED \(not an allowed command\): ls$' "$T/gate.log"
 }
 
-@test "a report naming an address or an account, an empty one or one over the cap is refused" {
-    for body in "reached 192.168.1.42 at last" "ssh root@k1c failed" "moonraker [fe80::1]:7125" ""; do
-        SSH_ORIGINAL_COMMAND=report-1910 run "$GATE" <<<"$body"
+@test "a report naming an account, address, local host or credential, an empty one or one over the byte cap is refused" {
+    install_gate
+    while IFS= read -r body; do
+        run gate report-1910 <<<"$body"
         [ "$status" -eq 126 ] || { echo "posted: $body"; false; }
-    done
-    SSH_ORIGINAL_COMMAND=report-1910 HELIX_GATE_MAX_BODY=100 run "$GATE" < <(head -c 101 /dev/zero | tr '\000' a)
+    done <<'EOF'
+reached 192.168.1.42 at last
+ssh root@k1c failed
+mail me @ home
+moonraker [fe80::1]:7125
+moonraker fe80::1 down
+host 2001:db8:1:2 down
+host 2001:0:0:0:0:0:0:1 down
+zeus.local did not answer
+token ghp_abcdefghijklmnop
+token github_pat_11AAAA
+sha 0123456789abcdef0123456789abcdef
+blob QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVphYmNkZWZn
+EOF
+    run gate report-1910 </dev/null
     [ "$status" -eq 126 ]
-    SSH_ORIGINAL_COMMAND=report-1910 HELIX_GATE_MAX_BODY=100 run "$GATE" < <(head -c 99 /dev/zero | tr '\000' a)
+    # 60 two-byte characters, in a UTF-8 locale: 120 bytes over a 100-byte cap.
+    LC_ALL=C.UTF-8 HELIX_GATE_MAX_BODY=100 run gate report-1910 < <(for _ in $(seq 60); do printf 'é'; done)
+    [ "$status" -eq 126 ]
+    HELIX_GATE_MAX_BODY=100 run gate report-1910 < <(for _ in $(seq 33); do printf 'ok '; done)
     [ "$status" -eq 0 ]
     [ "$(grep -c '^gh ' "$CALLS")" -eq 1 ]
+}
+
+@test "the gate log keeps each command short and printable, and keeps only its newest part" {
+    install_gate
+    for _ in $(seq 1000); do printf '%070d\n' 0; done >"$T/gate.log"
+    run gate "nope $(head -c 300 /dev/zero | tr '\000' y)"
+    [ "$status" -eq 126 ]
+    [ "$(wc -c <"$T/gate.log")" -le 32768 ]
+    last=$(tail -n 1 "$T/gate.log")
+    [ "${#last}" -le 240 ]
+    contains "REFUSED (not an allowed command): nope yyy" "$last"
 }
 
 # --- the nightly ------------------------------------------------------------------------------
 
 @test "a pass builds each platform's payload, runs the frozen runner from the clone, records, and posts nothing" {
-    echo '{"device":"old"}' >"$T/results.seed"
-    mkdir -p "$T/state"; cp "$T/results.seed" "$T/state/results.jsonl"
+    mkdir -p "$T/state"; echo '{"device":"old"}' >"$T/state/results.jsonl"
     FAKE_VERDICTS="k1c:PASS:every screen passed|ad5m:PASS:ok|cc1:SKIPPED:offline" run "$NIGHTLY"
     [ "$status" -eq 0 ]
     # A payload right after its own build: ad5m and cc1 share build/armv7.
     [ "$(grep '^make ' "$CALLS")" = "$(printf '%s\n' 'make mips-docker' 'make lab-payload LAB_PLATFORM=mips' \
         'make ad5m-docker' 'make lab-payload LAB_PLATFORM=ad5m' 'make cc1-docker' 'make lab-payload LAB_PLATFORM=cc1')" ]
-    grep -q "^git -C $T/repo checkout -q --detach origin/main$" "$CALLS"
+    grep -q "^git -C $T/repo checkout -f -q --detach origin/main$" "$CALLS"
+    grep -q "^git -C $T/repo submodule update --init --recursive --force$" "$CALLS"
     grep -q "^git -C $T/repo archive $FAKE_SHA scripts config moonraker-plugin$" "$CALLS"
     run_dir=$(ls -d "$T/state/runs/"*)
     grep -qF "lab-farm cwd=$T/repo claim=$run_dir/runner/scripts/lab-farm/claim-via-gate.sh state=$T/state --devices ad5m,ad5x,c5pro,cc1,k1c --out $run_dir/out --payload-dir $T/repo/build/lab $FAKE_SHA" "$CALLS"
+    grep -qF "lab-farm PATH=$HOME/bin:$HOME/.local/bin:" "$CALLS"
     [ "$(head -n 1 "$T/state/results.jsonl")" = '{"device":"old"}' ]
     [ "$(wc -l <"$T/state/results.jsonl")" -eq 4 ]
     refute_grep "report-1910" "$CALLS"
 }
 
+@test "the claim wrapper reaches the gate with the host key pinned and the caller's pid left behind" {
+    printf 'LAB_NIGHTLY_GATE_KNOWN_HOSTS=%s\n' "$T/gate_known" >>"$T/env"
+    set -a; . "$T/env"; set +a
+    run "$ROOT/scripts/lab-farm/claim-via-gate.sh" take device:k1c lab-smoke --note "root@rig, x'y" --pid 77
+    [ "$status" -eq 0 ]
+    line=$(grep '^ssh ' "$CALLS")
+    contains "-o BatchMode=yes" "$line"
+    contains "-o StrictHostKeyChecking=yes" "$line"
+    contains "-o UserKnownHostsFile=$T/gate_known" "$line"
+    contains "gate.invalid claim take device:k1c lab-smoke --note root@rig, x y" "$line"
+    lacks " 77" "$line"
+    run "$ROOT/scripts/lab-farm/claim-via-gate.sh" release-if-owned-by 77 device:k1c
+    [ "$(grep '^ssh ' "$CALLS" | tail -n 1 | sed 's/.* gate.invalid //')" = "claim release device:k1c" ]
+}
+
 @test "failed devices post one scrubbed comment naming each device, verdict, reason, step, commit and artifacts" {
-    FAKE_VERDICTS="k1c:FAIL:walk failed: settings-row_sound: no opener (root@192.168.1.5)|cc1:RESTORE-FAILED:stage at /home/someone/x [fe80::2]|ad5m:PASS:ok" \
+    FAKE_VERDICTS="k1c:FAIL:walk failed: settings-row_sound: no opener (root@192.168.1.5, 10.0.0.1,10.0.0.2)|cc1:RESTORE-FAILED:stage at /home/someone/x [fe80::2] zeus.local|ad5m:PASS:ok|ad5x:NOT-A-PASS:the staged app never answered ping" \
         FAKE_FARM_RC=5 run "$NIGHTLY"
     [ "$status" -eq 5 ]
     [ "$(grep -c "report-1910" "$CALLS")" -eq 1 ]
     body=$(cat "$T/report.0")
-    contains "**k1c** FAIL: walk failed: settings-row_sound: no opener (<host>)" "$body"
+    contains "**k1c** FAIL: walk failed: settings-row_sound: no opener (<host>, <address>,<address>)" "$body"
     contains "first failing step: settings-row_sound: click refused" "$body"
-    contains "**cc1** RESTORE-FAILED: stage at ~/x <address>" "$body"
-    contains "$FAKE_SHA" "$body"
-    contains "artifacts: helix-dev:" "$body"
-    lacks "ad5m" "$body"
-    ! grep -Eq '[0-9]{1,3}(\.[0-9]{1,3}){3}|[A-Za-z0-9._-]+@[A-Za-z0-9-]+' <<<"$body"
+    contains "**cc1** RESTORE-FAILED: stage at ~/x <address> <local>" "$body"
+    contains "**ad5x** NOT-A-PASS: the staged app never answered ping" "$body"
+    contains "at ${FAKE_SHA:0:12} (lab-farm exit 5)" "$body"
+    contains "artifacts: runs/" "$body"
+    lacks "**ad5m**" "$body"
+    lacks "$FAKE_SHA" "$body"
+    ! grep -Eq '@|[0-9]{1,3}(\.[0-9]{1,3}){3}|\.local' <<<"$body"
 }
 
-@test "a failed build is recorded and reported once, and the other platforms' devices still run" {
+@test "a night where nothing ran, or every device was skipped, is reported" {
+    FAKE_VERDICTS="k1c:SKIPPED:unreachable over ssh|ad5m:SKIPPED:quarantined" FAKE_FARM_RC=3 run "$NIGHTLY"
+    [ "$status" -eq 3 ]
+    [ "$(grep -c "report-1910" "$CALLS")" -eq 1 ]
+    contains "no device ran: k1c SKIPPED: unreachable over ssh; ad5m SKIPPED: quarantined" "$(cat "$T/report.0")"
+
+    : >"$CALLS"; rm -f "$T"/report.*
+    FAKE_VERDICTS="" FAKE_FARM_RC=2 run "$NIGHTLY"
+    [ "$(grep -c "report-1910" "$CALLS")" -eq 1 ]
+    contains "(lab-farm exit 2)" "$(cat "$T/report.0")"
+}
+
+@test "a report the gate refuses is replaced by the fixed one" {
+    FAKE_GATE_REFUSES=1 FAKE_VERDICTS="k1c:FAIL:walk failed" FAKE_FARM_RC=1 run "$NIGHTLY"
+    [ "$(grep -c "report-1910" "$CALLS")" -eq 2 ]
+    contains "a report was refused by the gate; see runs/" "$(cat "$T/report.1")"
+}
+
+@test "a failed build is recorded and reported once by its log's name, and the other platforms' devices still run" {
     FAKE_MAKE_FAIL=cc1-docker run "$NIGHTLY"
     [ "$status" -eq 0 ]
     [ "$(grep -c "report-1910" "$CALLS")" -eq 1 ]
     contains "the payload build failed for cc1" "$(cat "$T/report.0")"
-    lacks "10.1.2.3" "$(cat "$T/report.0")"
+    contains "build-cc1.log" "$(cat "$T/report.0")"
+    lacks "compiler said no" "$(cat "$T/report.0")"
     jq -e 'select(.device == "cc1") | .verdict == "BUILD-FAILED"' "$T/state/results.jsonl"
     grep -q "^lab-farm .* --devices ad5m,ad5x,c5pro,k1c " "$CALLS"
 }
 
-@test "a failed fetch is reported once, runs nothing and exits 4" {
+@test "no docker or a failed fetch is reported once, runs nothing and exits 4" {
+    FAKE_DOCKER_DOWN=1 run "$NIGHTLY"
+    [ "$status" -eq 4 ]
+    [ "$(grep -c "report-1910" "$CALLS")" -eq 1 ]
+    contains "docker is not available" "$(cat "$T/report.0")"
+    refute_grep "^git \|^make \|^lab-farm" "$CALLS"
+
+    : >"$CALLS"; rm -f "$T"/report.*
     FAKE_FETCH_FAIL=1 run "$NIGHTLY"
     [ "$status" -eq 4 ]
     [ "$(grep -c "report-1910" "$CALLS")" -eq 1 ]
@@ -226,12 +351,15 @@ EOF
     [ ! -s "$CALLS" ]
 }
 
-@test "an env file others can read, or one that names no gate, is refused before anything runs" {
+@test "an env file others can read, one that names no gate, or an unknown gate host key stops the run first" {
     chmod 640 "$T/env"
     run "$NIGHTLY"
     [ "$status" -eq 2 ]
-    contains "readable by others (mode 640)" "$output"
+    contains "readable by no one else (mode 640)" "$output"
     chmod 600 "$T/env"
+    FAKE_HOST_UNKNOWN=1 run "$NIGHTLY"
+    [ "$status" -eq 2 ]
+    contains "the gate's host key is not known" "$output"
     echo 'HELIX_K1C_PASSWORD=pw' >"$T/env"
     run "$NIGHTLY"
     [ "$status" -eq 2 ]

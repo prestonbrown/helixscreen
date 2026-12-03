@@ -170,7 +170,10 @@ lab_check_screen() {
 LAB_READY_WAIT="${LAB_READY_WAIT:-30}"
 LAB_READY_POLL="${LAB_READY_POLL:-0.5}"
 lab_check_instance() {
-  local out rounds=$((LAB_READY_WAIT * 2)) i=0
+  local out rounds i=0
+  # ceil(wait / poll) rounds, at least one; a poll of 0 counts as a second.
+  rounds=$(awk -v w="$LAB_READY_WAIT" -v p="$LAB_READY_POLL" \
+    'BEGIN { if (p <= 0) p = 1; r = w / p; r = (r == int(r)) ? r : int(r) + 1; print (r < 1) ? 1 : r }')
   while :; do
     out=$(lab_ctl status 2>&1) || out="status failed: $out"
     case "$out" in

@@ -105,7 +105,8 @@
 # (300 s), LAB_DEADMAN_DEFER_CAP (86400 s of waiting out prints in all), LAB_WALK_CAP (7200 s), LAB_RESTORE_DEADLINE (120 s, the dead-man's bound during a
 # restore), LAB_KICK_MARGIN (60 s), LAB_SVC_TIMEOUT (60 s), LAB_STOP_DRAIN (120 s for the app
 # to exit after a stop that timed out), LAB_KILL_WAIT (10 s), LAB_APP_LOG_MAX (2097152 bytes
-# of each staged log kept), SETTLE
+# of each staged log kept), LAB_LOG_ROOM_KB (8192 KB free beyond the payload for those logs),
+# SETTLE
 # (30 s, --rss), LAB_PING_WAIT (60 s), LAB_START_WAIT (30 s for the restored app to appear),
 # LAB_STABLE (20 s it must then stay up), LAB_DRM_WAIT (60 s for it to open the DRM device).
 # Test hooks: LAB_DEVICE_ROOT reads that directory as the device's "/"; LAB_SMOKE,
@@ -144,6 +145,7 @@ LAB_SVC_TIMEOUT="${LAB_SVC_TIMEOUT:-60}"
 LAB_STOP_DRAIN="${LAB_STOP_DRAIN:-120}"
 LAB_KILL_WAIT="${LAB_KILL_WAIT:-10}"
 LAB_APP_LOG_MAX="${LAB_APP_LOG_MAX:-2097152}"
+LAB_LOG_ROOM_KB="${LAB_LOG_ROOM_KB:-8192}"
 LAB_PING_WAIT="${LAB_PING_WAIT:-60}"
 LAB_STABLE="${LAB_STABLE:-20}"
 LAB_START_WAIT="${LAB_START_WAIT:-30}"
@@ -1376,6 +1378,10 @@ lf_restore() {
     fi
     out=$(lf_remote killstage "$D_STAGE" "${D_LAUNCHER:-}" "$LAB_KILL_WAIT")
     lf_keep_app_log
+    # Copying a long log takes time out of the dead-man's bound: give it back.
+    if ! lf_kick "$(lf_restore_deadline)"; then
+        what+=("the dead-man did not answer"); lf_restore_end; return 0
+    fi
     if [ "$out" != "KILLED ok" ]; then
         what+=("staged app would not stop (${out:-no answer}); database and service left to the dead-man")
         lf_restore_end; return 0
@@ -1669,7 +1675,9 @@ lf_device() { # <row index>
     if [ "$out" != "RMSTAGE ok" ]; then
         lf_verdict NOT-A-PASS "stage: ${out:-no answer}"; lf_release; return
     fi
-    need=$(( $(stat -c %s "$PAYLOAD_DIR/$D_PLATFORM.tar") / 1024 * 2 ))
+    # The payload twice over (the upload and its unpacking), and room for the staged app's
+    # logs.
+    need=$(( $(stat -c %s "$PAYLOAD_DIR/$D_PLATFORM.tar") / 1024 * 2 + LAB_LOG_ROOM_KB ))
     free=$(lf_remote space "$D_STAGE")
     if [ -z "$free" ] || [ "$free" -lt "$need" ]; then
         lf_verdict NOT-A-PASS "not enough space for the stage (${free:-unknown} KB free, $need KB needed)"

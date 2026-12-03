@@ -24,7 +24,9 @@ setup() {
     export LAB_DEPLOY_STOP_SCRIPT="$DEV/svc/stop"
     export LAB_SMOKE="$FIX/lab-smoke" LAB_SNAPSHOT="$FIX/snapshot" HELIX_CLAIM="$FIX/helix-claim"
     export WGET_LOG="$BATS_TEST_TMPDIR/wget.log" MRSTATE="$BATS_TEST_TMPDIR/mrstate"
-    export LAB_KILL_WAIT=3 LAB_SVC_TIMEOUT=40
+    # A fake app leaves its /proc entry only through its TERM trap, so the kill waits long
+    # enough for any loaded machine to run it; a SIGKILL would leave the entry behind.
+    export LAB_KILL_WAIT=100 LAB_SVC_TIMEOUT=40
     # Every deadline, the runner's and the device's, is read from this clock, which only the
     # test moves (clock_set, clock_advance): no timer races the machine's load.
     export LAB_FAKE_CLOCK_FILE="$BATS_TEST_TMPDIR/clock"
@@ -40,15 +42,16 @@ setup() {
         "$DEV$APP_INSTALL/bin" "$DEV$APP_INSTALL/config" "$DEV$APP_INSTALL/ui_xml"
     : >"$DEV/dev/dri/card0"
 
-    # A HelixScreen stand-in, visible under $DEV/proc by its own pid until it is killed.
+    # A HelixScreen stand-in, visible under $DEV/proc by its own pid until it is killed. Its
+    # exe link comes last, so whoever waits for it finds the whole entry, DRM fd included.
     cat >"$FIX/fakeapp" <<'SH'
 #!/bin/sh
 P="$DEV/proc/$$"
 mkdir -p "$P/fd"
 printf '%s\0' "$1" >"$P/cmdline"
-ln -s "$1" "$P/exe"
 printf 'VmRSS:\t   12345 kB\n' >"$P/status"
 [ -n "${FAKE_DRM_FD:-}" ] && ln -s /dev/dri/card0 "$P/fd/3"
+ln -s "$1" "$P/exe"
 echo $$ >>"$PIDS"
 if [ -n "${FAKE_IGNORE_TERM:-}" ]; then trap '' TERM; else trap 'rm -rf "$P"; exit 0' TERM; fi
 while :; do sleep 0.1; done

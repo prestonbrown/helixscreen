@@ -59,7 +59,7 @@ esac
 SH
     chmod +x "$FAKE"
     export FAKE_CALLS="$CALLS"
-    # Readiness is polled in rounds; none of them waits here.
+    # Readiness is polled in rounds of LAB_READY_POLL seconds; none of them waits here.
     export LAB_READY_POLL=0
     # The app's config names one Moonraker, and a stub curl answers for it: idle by default.
     export HELIX_CONFIG_DIR="$BATS_TEST_TMPDIR/cfg"
@@ -295,5 +295,12 @@ SH
     FAKE_KLIPPY=2 LAB_READY_WAIT=3 run "$SMOKE" --bin "$FAKE" --out "$OUT" /s
     [ "$status" -eq 1 ]
     grep -q '^instance	FAIL	Klipper is not ready after 3s: {"connection_state":2,"klippy_state":2' "$OUT/summary.tsv"
-    [ "$(wc -l <"$CALLS.status")" -eq 6 ]
+    [ "$(wc -l <"$CALLS.status")" -eq 3 ]
+
+    # Rounds are the wait over the poll, rounded up; no round really sleeps here.
+    : >"$CALLS.status"
+    printf '#!/bin/sh\n:\n' >"$BATS_TEST_TMPDIR/sleep"; chmod +x "$BATS_TEST_TMPDIR/sleep"
+    FAKE_KLIPPY=2 LAB_READY_WAIT=3 LAB_READY_POLL=0.4 run "$SMOKE" --bin "$FAKE" --out "$OUT" /s
+    [ "$status" -eq 1 ]
+    [ "$(wc -l <"$CALLS.status")" -eq 8 ]
 }
