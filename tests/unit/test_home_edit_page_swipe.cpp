@@ -53,6 +53,7 @@
 #include "app_globals.h"
 #include "config.h"
 #include "core/update_queue.h"
+#include "display_metrics.h"
 #include "display_settings_manager.h"
 #include "grid_edit_cross_page.h"
 #include "grid_edit_mode.h"
@@ -2447,6 +2448,60 @@ TEST_CASE_METHOD(EditHomeFixture, "the hold that enters edit mode selects nothin
     indev.release(t.x, t.y);
     CHECK(grid().selected_widget() == temperature);
     settle();
+}
+
+TEST_CASE_METHOD(EditHomeFixture,
+                 "a lift that is a press's only read past the threshold decides it",
+                 "[1638][edit-swipe][home][grid_edit]") {
+    // Some drivers report the last move with the release, so the lift itself
+    // crosses the threshold, a quick sideways one that a flick makes.
+    build_home();
+    lv_obj_t* temperature = widget_on(0, "temperature");
+    enter_edit_mode();
+    const lv_point_t c = center_of(temperature);
+    indev.press(c.x, c.y);
+    lv_tick_inc(kReadPeriodMs);
+    indev.move(c.x, c.y);
+    lv_tick_inc(kReadPeriodMs);
+    indev.release(c.x - 2 * past_drag_threshold(), c.y);
+    settle();
+    CHECK(current_page() == 1);
+    CHECK(grid().page_index() == 1);
+    CHECK_FALSE(grid().is_dragging());
+}
+
+TEST_CASE_METHOD(EditHomeFixture, "a flick's speed does not shrink with the UI scale",
+                 "[1638][edit-swipe][home][grid_edit]") {
+    // At 200% the display reports twice the reference DPI; the finger's travel
+    // in pointer pixels is the same as at 100%.
+    lv_display_t* disp = lv_display_get_default();
+    REQUIRE(disp != nullptr);
+    struct ScaleRestore {
+        lv_display_t* disp;
+        int32_t dpi = lv_display_get_dpi(disp);
+        double scale = helix::DisplayMetrics::active_scale();
+        ~ScaleRestore() {
+            lv_display_set_dpi(disp, dpi);
+            helix::DisplayMetrics::set_active_scale(scale);
+        }
+    } restore{disp};
+    lv_display_set_dpi(disp, 2 * static_cast<int32_t>(helix::DisplayMetrics::kReferenceDpi));
+    helix::DisplayMetrics::set_active_scale(2.0);
+
+    build_home();
+    lv_obj_t* temperature = widget_on(0, "temperature");
+    enter_edit_mode();
+    // 20 px in 66 ms after the rest: 48 reference mm/s, a slow recorded flick.
+    const lv_point_t c = center_of(temperature);
+    indev.press(c.x, c.y);
+    lv_tick_inc(kReadPeriodMs);
+    indev.move(c.x, c.y);
+    lv_tick_inc(66);
+    indev.move(c.x - 20, c.y);
+    indev.release(c.x - 20, c.y);
+    settle();
+    CHECK_FALSE(grid().is_dragging());
+    CHECK(current_page() == 1);
 }
 
 TEST_CASE_METHOD(EditHomeFixture, "a tap at the touch read cadence selects the widget it lands on",

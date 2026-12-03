@@ -158,11 +158,15 @@ swipeable: a swipe that starts on a widget must still flip the page.
   single touch read, so the crossing decides nothing: past it the press stays armed and pending
   (`press_pending_`), and `decide_press_motion()` (`include/grid_edit_press_motion.h`) answers on
   every read, at the release, and from a one-shot timer for a finger that rests and sends no
-  read. The window opens at the last sample within `kPressStillRadiusMm` of the press. A
-  **swipe** is a lift within `kFlickLiftWindowMs` (150 ms) of it whose motion ran at least
-  `kFlickMinSpeedMmPerS` (30 mm/s, at LVGL's display DPI: the 160 DPI reference scaled by the UI
-  scale). A finger still down when the window closes, a hold while it is open, or a lift that
-  crept is a **grab**. A grab selects the target if it was not selected and starts a drag under
+  read. The window opens at the resting point: the latest sample within `kPressStillRadiusMm` of
+  the one before it, so the point slides with a rolling finger and a lone jitter sample past the
+  radius starts nothing once the finger is back. A **swipe** is a lift within
+  `kFlickLiftWindowMs` (150 ms) of it whose motion ran at least `kFlickMinSpeedMmPerS` (30 mm/s).
+  The millimeters are reference millimeters, 160 pointer px per inch whatever the UI scale, since
+  the scale enlarges widgets and not the finger's travel. A finger still down when the window
+  closes, from the resting point or from the threshold crossing, a hold while it is open, or a
+  lift that crept is a **grab**. A lift that is the press's only read past the threshold, as some
+  drivers report the last move, is decided on the spot. A grab selects the target if it was not selected and starts a drag under
   the finger (the drag keeps the press point under it, so the travel before the grab is caught
   up), or a resize when the press landed in a resizable widget's edge band
   (`press_starts_resize`); a fixed-size widget drags from its edge. The rule is the same for a

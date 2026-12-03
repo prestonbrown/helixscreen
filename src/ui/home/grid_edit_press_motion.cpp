@@ -19,7 +19,7 @@ double speed_mm_per_s(int dx, int dy, uint32_t ms, double px_per_mm) {
 } // namespace
 
 PressMotion decide_press_motion(const PressMotionInput& in) {
-    if (in.since_motion_ms >= kFlickLiftWindowMs) {
+    if (in.since_motion_ms >= kFlickLiftWindowMs || in.since_threshold_ms >= kFlickLiftWindowMs) {
         return PressMotion::Grab;
     }
     if (!in.released) {
@@ -41,7 +41,6 @@ void PressMotionTracker::reset(int x, int y, uint32_t tick_ms, double still_radi
     origin_ = {x, y, tick_ms};
     still_ = origin_;
     latest_ = origin_;
-    moving_ = false;
     still_radius_sq_ = still_radius_px * still_radius_px;
     ring_[0] = origin_;
     head_ = 0;
@@ -50,14 +49,10 @@ void PressMotionTracker::reset(int x, int y, uint32_t tick_ms, double still_radi
 
 void PressMotionTracker::add(int x, int y, uint32_t tick_ms) {
     latest_ = {x, y, tick_ms};
-    if (!moving_) {
-        const double dx = x - origin_.x;
-        const double dy = y - origin_.y;
-        if (dx * dx + dy * dy > still_radius_sq_) {
-            moving_ = true;
-        } else {
-            still_ = latest_;
-        }
+    const double dx = x - still_.x;
+    const double dy = y - still_.y;
+    if (dx * dx + dy * dy <= still_radius_sq_) {
+        still_ = latest_;
     }
     head_ = (head_ + 1) % kHistory;
     ring_[static_cast<size_t>(head_)] = latest_;

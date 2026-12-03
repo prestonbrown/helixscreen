@@ -687,9 +687,12 @@ class GridEditMode {
     /// Cancel it. Cancel-safe from the destructor and inside lv_timer_handler.
     void cancel_press_decision_timer();
     static void press_decision_cb(lv_timer_t* timer);
-    /// Logical px per mm of the grid's display: the 160 DPI reference scaled
-    /// by the UI scale the resolved panel DPI chose.
+    /// Pointer px per reference mm: the display's DPI with the UI scale
+    /// divided out, since the scale enlarges the widgets, not the finger's
+    /// travel.
     [[nodiscard]] double press_px_per_mm() const;
+    /// The pending press's decision input at the current tick.
+    [[nodiscard]] PressMotionInput pending_press_input(bool released) const;
     /// Whether this hold, latched on the selected tile, raises its callout
     /// instead of grabbing at once: a hold inside the tile that does not start
     /// a resize.
@@ -787,6 +790,8 @@ class GridEditMode {
     /// The armed press passed the drag threshold and waits for its lift or
     /// for the lift window to close. It stays armed, holding the page.
     bool press_pending_ = false;
+    /// When the pending press passed the drag threshold.
+    uint32_t press_pending_tick_ = 0;
     /// Closes the lift window for a finger that rests after moving and sends
     /// no read to decide on.
     lv_timer_t* press_decision_timer_ = nullptr;

@@ -10,6 +10,7 @@
 
 #include "app_globals.h"
 #include "core/timer_guard.h"
+#include "display_metrics.h"
 #include "display_settings_manager.h"
 #include "grid_layout.h"
 #include "lvgl.h"
@@ -1573,18 +1574,24 @@ void GridEditMode::decide_armed_press() {
         return;
     }
     press_pending_ = true;
+    press_pending_tick_ = lv_tick_get();
     spdlog::debug(
         "[GridEditMode] Press past the drag threshold, waiting for its lift: samples [{}]",
         press_motion_.samples_text());
     if (!resolve_pending_press(/*released=*/false)) {
-        const uint32_t since = lv_tick_diff(lv_tick_get(), press_motion_.motion_start_tick());
-        start_press_decision_timer(helix::kFlickLiftWindowMs - since);
+        start_press_decision_timer(0);
     }
 }
 
+PressMotionInput GridEditMode::pending_press_input(bool released) const {
+    PressMotionInput in = press_motion_.input(lv_tick_get(), press_px_per_mm(), released);
+    in.since_threshold_ms = lv_tick_elaps(press_pending_tick_);
+    return in;
+}
+
 bool GridEditMode::resolve_pending_press(bool released) {
-    const double px_per_mm = press_px_per_mm();
-    const PressMotionInput motion = press_motion_.input(lv_tick_get(), px_per_mm, released);
+    const PressMotionInput motion = pending_press_input(released);
+    const double px_per_mm = motion.px_per_mm;
     const PressMotion verdict = decide_press_motion(motion);
     if (verdict == PressMotion::Pending) {
         return false;
@@ -1638,6 +1645,12 @@ void GridEditMode::grab_armed_press() {
 
 void GridEditMode::start_press_decision_timer(uint32_t delay_ms) {
     cancel_press_decision_timer();
+    if (delay_ms == 0) {
+        // Until whichever of the window's two clocks closes it first.
+        const PressMotionInput in = pending_press_input(/*released=*/false);
+        const uint32_t since = std::max(in.since_motion_ms, in.since_threshold_ms);
+        delay_ms = since < helix::kFlickLiftWindowMs ? helix::kFlickLiftWindowMs - since : 1;
+    }
     press_decision_timer_ = lv_timer_create(press_decision_cb, delay_ms, this);
     lv_timer_set_repeat_count(press_decision_timer_, 1);
 }
@@ -1655,15 +1668,18 @@ void GridEditMode::press_decision_cb(lv_timer_t* timer) {
         return;
     }
     self->press_decision_timer_ = nullptr; // one-shot: the runner retires it
-    if (self->press_pending_) {
-        self->resolve_pending_press(/*released=*/false);
+    if (self->press_pending_ && !self->resolve_pending_press(/*released=*/false)) {
+        self->start_press_decision_timer(0);
     }
 }
 
 double GridEditMode::press_px_per_mm() const {
     lv_display_t* disp = container_ ? lv_obj_get_display(container_) : nullptr;
     const int32_t dpi = disp ? lv_display_get_dpi(disp) : 0;
-    return dpi > 0 ? static_cast<double>(dpi) / 25.4 : helix::kPressMotionFallbackPxPerMm;
+    if (dpi <= 0) {
+        return helix::kPressMotionFallbackPxPerMm;
+    }
+    return static_cast<double>(dpi) / helix::DisplayMetrics::active_scale() / 25.4;
 }
 
 void GridEditMode::handle_released(lv_event_t* e) {
@@ -1675,10 +1691,17 @@ void GridEditMode::handle_released(lv_event_t* e) {
         lv_indev_get_point(indev, &at);
         track_gesture_travel(at);
         // A lift that reports a new point moved there; one at the last point
-        // adds no motion and must not stretch the motion's time.
-        if (press_pending_ &&
+        // adds no motion and must not stretch the motion's time. A driver that
+        // reports the last move with the release crosses the threshold here.
+        const bool lift_crosses =
+            press_armed_ && !press_pending_ && !press_held_ && past_drag_threshold(at);
+        if ((press_pending_ || lift_crosses) &&
             (at.x != press_motion_.latest_x() || at.y != press_motion_.latest_y())) {
             press_motion_.add(at.x, at.y, lv_tick_get());
+        }
+        if (lift_crosses) {
+            press_pending_ = true;
+            press_pending_tick_ = lv_tick_get();
         }
     }
     if (press_pending_) {

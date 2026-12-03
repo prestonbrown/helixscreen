@@ -557,9 +557,9 @@ widget, it grabs that widget.
 
 **Swiping works in Edit Mode as it does outside it.** While no widget gesture owns the pointer (a
 press armed on a widget, a drag or a resize) and the widget catalog is closed, the
-carousel swipes when there is more than one page, and a swipe stops at the last page: the
-next-page slot past it is a drop target, within reach only while a drag is live
-(`src/ui/home/ui_panel_home.cpp#apply_edit_swipe_policy`). A single-page home has nothing to swipe to.
+carousel swipes, and a swipe, or a flick that starts on a widget, reaches the next-page slot
+past the last page, whose + adds a page and which is a drag's drop target
+(`src/ui/home/ui_panel_home.cpp#apply_edit_swipe_policy`).
 Swipe on empty grid:
 
 ```bash

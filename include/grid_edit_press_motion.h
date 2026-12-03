@@ -49,14 +49,18 @@ inline constexpr uint32_t kFlickLiftWindowMs = 150;
 /// lets go runs well under 20. 30 sits between with a factor of two each way.
 inline constexpr double kFlickMinSpeedMmPerS = 30.0;
 
-/// Radius around the press-down point that still counts as resting, in mm.
+/// Radius around the resting point that still counts as resting, in mm.
 ///
 /// Touch panels report a resting finger a pixel or so off its landing point;
-/// half a millimeter (3 px at 160 DPI) absorbs that and no real motion.
+/// half a millimeter (3 px at 160 DPI) absorbs that and no real motion. The
+/// resting point slides to every sample inside the radius, so a lone jitter
+/// sample past it is no start of motion once the finger is back.
 inline constexpr double kPressStillRadiusMm = 0.5;
 
-/// Fallback pixel density when the display's is unknown: the 160 DPI that UI
-/// pixel constants are authored against.
+/// Pixel density the rule's millimeters are measured in: the 160 DPI the UI's
+/// pixel constants are authored against, before the UI scale. These are
+/// reference millimeters, a physical millimeter on a 160 DPI surface, and the
+/// window, speed and radius were tuned in them on a Fire HD 10.
 inline constexpr double kPressMotionFallbackPxPerMm = 160.0 / 25.4;
 
 /// What decide_press_motion() decides from.
@@ -68,9 +72,12 @@ struct PressMotionInput {
     uint32_t moving_ms = 0;
     /// Time from the last still sample to now, in ms: the lift window's clock.
     uint32_t since_motion_ms = 0;
+    /// Time since the press passed the drag threshold, in ms. It bounds the
+    /// window for a finger that creeps, whose resting point slides along.
+    uint32_t since_threshold_ms = 0;
     /// The finger has lifted.
     bool released = false;
-    /// Display density in logical px per mm: the pixels the pointer reports.
+    /// Pointer pixels per reference millimeter (kPressMotionFallbackPxPerMm).
     double px_per_mm = kPressMotionFallbackPxPerMm;
 };
 
@@ -79,15 +86,16 @@ struct PressMotionInput {
 /// A lift inside kFlickLiftWindowMs is a swipe when the motion ran at least
 /// kFlickMinSpeedMmPerS (travel with no time between samples is arbitrarily
 /// fast), and a grab when it crept. A finger still down when the window
-/// closes is a grab. Otherwise Pending.
+/// closes, from the start of motion or from the threshold, is a grab.
+/// Otherwise Pending.
 PressMotion decide_press_motion(const PressMotionInput& in);
 
 /// Pointer samples of one press: where it rested, when it started moving, and
 /// the latest point. Value-initialize it per press with reset().
 class PressMotionTracker {
   public:
-    /// Start a press at (@p x, @p y) at @p tick_ms. Samples within
-    /// @p still_radius_px of it are resting.
+    /// Start a press at (@p x, @p y) at @p tick_ms. A sample within
+    /// @p still_radius_px of the resting point is resting, and becomes it.
     void reset(int x, int y, uint32_t tick_ms, double still_radius_px);
 
     /// Record the pointer at (@p x, @p y) at @p tick_ms.
@@ -128,9 +136,8 @@ class PressMotionTracker {
     static constexpr int kHistory = 12;
 
     Sample origin_{};
-    Sample still_{}; ///< The last sample before the first one outside the radius
+    Sample still_{}; ///< The latest sample within the radius of the one before it
     Sample latest_{};
-    bool moving_ = false;
     double still_radius_sq_ = 0.0;
     std::array<Sample, kHistory> ring_{};
     int count_ = 0; ///< Samples in ring_, origin included, capped at kHistory

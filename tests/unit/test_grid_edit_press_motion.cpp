@@ -205,6 +205,41 @@ TEST_CASE("press motion: the rule's edges", "[grid_edit][press_motion]") {
     }
 }
 
+TEST_CASE("press motion: a lone jitter sample past the radius starts no motion",
+          "[grid_edit][press_motion]") {
+    // A noisy panel's spike 4 px off a resting finger, at 30 Hz.
+    PressMotionTracker t;
+    const double radius = kPressStillRadiusMm * kRefPxPerMm;
+    t.reset(0, 0, 0, radius);
+    t.add(4, 0, 33);
+    t.add(0, 0, 66);
+
+    SECTION("a long rest, then a flick lifted at once, swipes") {
+        t.add(0, 0, 400);
+        t.add(-60, 0, 433);
+        CHECK(decide_press_motion(t.input(433, kRefPxPerMm, true)) == PressMotion::Swipe);
+    }
+    SECTION("a quick flick measures from the rest, not the spike") {
+        t.add(-40, 0, 99);
+        const PressMotionInput in = t.input(99, kRefPxPerMm, true);
+        CHECK(in.moving_ms == 33);
+        CHECK(decide_press_motion(in) == PressMotion::Swipe);
+    }
+}
+
+TEST_CASE("press motion: the window also closes from the threshold", "[grid_edit][press_motion]") {
+    // A finger creeping under the radius per read keeps its resting point
+    // with it; the threshold's clock still closes the window on it.
+    PressMotionInput in;
+    in.moving_dx = 2;
+    in.moving_ms = 33;
+    in.since_motion_ms = 33;
+    in.since_threshold_ms = kFlickLiftWindowMs - 1;
+    CHECK(decide_press_motion(in) == PressMotion::Pending);
+    in.since_threshold_ms = kFlickLiftWindowMs;
+    CHECK(decide_press_motion(in) == PressMotion::Grab);
+}
+
 TEST_CASE("press motion: the tracker opens the window at the last resting sample",
           "[grid_edit][press_motion]") {
     PressMotionTracker t;
@@ -213,7 +248,7 @@ TEST_CASE("press motion: the tracker opens the window at the last resting sample
         t.reset(100, 50, 1000, 3.0);
         t.add(101, 51, 1033); // 1.4 px: resting
         t.add(103, 50, 1066); // 3 px: resting, on the radius
-        t.add(104, 50, 1099); // 4 px: moving
+        t.add(107, 50, 1099); // 4 px from the resting point: moving
         t.add(130, 52, 1132);
         CHECK(t.motion_start_tick() == 1066);
         const PressMotionInput in = t.input(1150, kRefPxPerMm, true);
@@ -225,13 +260,24 @@ TEST_CASE("press motion: the tracker opens the window at the last resting sample
         CHECK(in.px_per_mm == kRefPxPerMm);
     }
 
-    SECTION("a return inside the radius does not reopen the window") {
+    SECTION("a return inside the radius rests again") {
         t.reset(0, 0, 0, 3.0);
         t.add(20, 0, 33);
-        t.add(1, 0, 66);
         CHECK(t.motion_start_tick() == 0);
+        t.add(1, 0, 66);
+        CHECK(t.motion_start_tick() == 66);
         CHECK(t.latest_x() == 1);
         CHECK(t.latest_y() == 0);
+    }
+
+    SECTION("the resting point slides with a finger that rolls") {
+        t.reset(0, 0, 0, 3.0);
+        t.add(2, 0, 33);
+        t.add(4, 0, 66); // 4 px from the landing point, 2 from the rest
+        CHECK(t.motion_start_tick() == 66);
+        t.add(20, 0, 99);
+        CHECK(t.motion_start_tick() == 66);
+        CHECK(t.input(99, kRefPxPerMm, true).moving_dx == 16);
     }
 
     SECTION("a press that never moved measures nothing") {
