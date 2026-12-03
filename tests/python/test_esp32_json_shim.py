@@ -6,9 +6,12 @@ callback that keeps only the top-level `types` array, so the product list never 
 a DOM. A firmware json.hpp whose parse() refuses a callback leaves the K-Touch with an
 empty material table: every preset reads 0 °C and every material lookup misses.
 
-The header is compiled the way the firmware compiles it (ESP_PLATFORM, no exceptions, no
-RTTI) with the host compiler; the desktop build never includes this copy.
+The header is compiled the way the firmware compiles it (ESP_PLATFORM and the K-Touch's
+IDF target macros from sdkconfig.h, no exceptions, no RTTI) with the host compiler; the
+desktop build never includes this copy. Without a host compiler the test skips, except
+under CI, where a missing compiler fails it rather than passing silently.
 """
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -17,6 +20,11 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[2]
 SHIM = REPO / "firmware" / "helixscreen-esp32" / "components" / "helixnet" / "shim"
+
+# What ESP-IDF defines for the K-Touch build: ESP_PLATFORM on the command line, the
+# target macros from sdkconfig.h (sdkconfig.defaults: CONFIG_IDF_TARGET="esp32s3").
+FIRMWARE_DEFINES = ["-DESP_PLATFORM", '-DCONFIG_IDF_TARGET="esp32s3"',
+                    "-DCONFIG_IDF_TARGET_ESP32S3=1"]
 
 # The same depth-1 key filter as filament_database.cpp#read_asset_types.
 PROGRAM = r"""
@@ -60,14 +68,17 @@ def host_cxx():
 def test_firmware_json_header_parses_with_a_callback(tmp_path):
     cxx = host_cxx()
     if cxx is None:
+        if os.environ.get("CI"):
+            pytest.fail("no host C++ compiler on a CI runner")
         pytest.skip("no host C++ compiler")
     src = tmp_path / "callback_parse.cpp"
     src.write_text(PROGRAM)
     exe = tmp_path / "callback_parse"
-    subprocess.run(
-        [cxx, "-std=c++17", "-DESP_PLATFORM", "-fno-exceptions", "-fno-rtti",
+    build = subprocess.run(
+        [cxx, "-std=c++17", *FIRMWARE_DEFINES, "-fno-exceptions", "-fno-rtti",
          f"-I{SHIM}", str(src), "-o", str(exe)],
-        check=True, capture_output=True, text=True)
+        capture_output=True, text=True)
+    assert build.returncode == 0, f"the firmware json.hpp did not compile:\n{build.stderr}"
     run = subprocess.run([str(exe)], capture_output=True, text=True)
     assert run.stdout.strip() == "PLA 60"
     assert run.returncode == 0
