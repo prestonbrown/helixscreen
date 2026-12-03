@@ -111,6 +111,16 @@ static bool color_from_chosen_style(lv_obj_t* obj, lv_style_prop_t prop,
 }
 
 // Every local colour this file writes goes through here.
+// A build with LV_USE_SPINBOX off has no spinbox class to compare against.
+static bool is_spinbox(const lv_obj_t* obj) {
+#if LV_USE_SPINBOX
+    return lv_obj_check_type(obj, &lv_spinbox_class);
+#else
+    (void)obj;
+    return false;
+#endif
+}
+
 static void set_palette_color(lv_obj_t* obj, lv_style_prop_t prop, lv_color_t color,
                               lv_style_selector_t selector) {
     // A color the XML author wrote inline (a token or a literal) is theirs: a
@@ -406,7 +416,7 @@ void theme_apply_palette_to_widget(lv_obj_t* obj, const helix::ModePalette& pale
     }
 
     if (lv_obj_check_type(obj, &lv_dropdown_class) || lv_obj_check_type(obj, &lv_textarea_class) ||
-        lv_obj_check_type(obj, &lv_spinbox_class)) {
+        is_spinbox(obj)) {
         lv_color_t outline =
             helix::field_outline_color(text_subtle, screen_bg, overlay_bg, card_bg, elevated_bg);
         set_palette_color(obj, LV_STYLE_BORDER_COLOR, outline, LV_PART_MAIN);
