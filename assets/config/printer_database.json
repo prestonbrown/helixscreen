@@ -183,7 +183,7 @@
         },
         {
           "type": "sensor_match",
-          "field": "sensors",
+          "field": "printer_objects",
           "pattern": "weightValue",
           "confidence": 80,
           "reason": "Spool weight sensor (stock firmware name)"
@@ -300,7 +300,7 @@
         },
         {
           "type": "sensor_match",
-          "field": "sensors",
+          "field": "printer_objects",
           "pattern": "weightValue",
           "confidence": 80,
           "reason": "Spool weight sensor (stock firmware name)"
@@ -412,7 +412,7 @@
         },
         {
           "type": "sensor_match",
-          "field": "sensors",
+          "field": "printer_objects",
           "pattern": "weightValue",
           "confidence": 80,
           "reason": "Spool weight sensor (stock firmware name)"
@@ -551,7 +551,7 @@
         },
         {
           "type": "sensor_match",
-          "field": "sensors",
+          "field": "printer_objects",
           "pattern": "weightValue",
           "confidence": 80,
           "reason": "Spool weight sensor (stock firmware name)"
@@ -685,7 +685,7 @@
         },
         {
           "type": "sensor_match",
-          "field": "sensors",
+          "field": "printer_objects",
           "pattern": "weightValue",
           "confidence": 80,
           "reason": "Spool weight sensor (FlashForge signature)"
@@ -700,8 +700,8 @@
         },
         {
           "type": "sensor_match",
-          "field": "sensors",
-          "pattern": "weight",
+          "field": "printer_objects",
+          "pattern": "temperature_sensor weight",
           "confidence": 70,
           "reason": "Weight sensor detected (FlashForge-like)"
         },

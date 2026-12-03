@@ -255,6 +255,41 @@ std::vector<std::string> fields_of(ObjectKind kind) {
 }
 } // namespace
 
+TEST_CASE("hw table: value-carrying temperature_sensor objects are not temperature sensors",
+          "[hw_object_table]") {
+    for (const char* name : {"temperature_sensor cutValue", "temperature_sensor weightValue",
+                             "temperature_sensor filamentValue"}) {
+        INFO(name);
+        CHECK(obj(name).kind == ObjectKind::ValueSensor);
+        CHECK(fields_of(obj(name).kind).empty());
+    }
+    CHECK(obj("temperature_sensor chamber_temp").kind == ObjectKind::TemperatureSensor);
+    CHECK(obj("temperature_sensor weight_shelf").kind == ObjectKind::TemperatureSensor);
+}
+
+TEST_CASE("hw table: value-carrying sensors match in any case", "[hw_object_table]") {
+    // A config section written in lowercase names an object of the same case.
+    const nlohmann::json body = nlohmann::json::object();
+    for (const char* name : {"temperature_sensor cutvalue", "temperature_sensor weightvalue",
+                             "temperature_sensor filamentvalue"}) {
+        INFO(name);
+        CHECK(obj(name).kind == ObjectKind::ValueSensor);
+        CHECK(classify_section(name, body).kind == ObjectKind::ValueSensor);
+    }
+    CHECK(classify_section("temperature_sensor cutValue", body).kind == ObjectKind::ValueSensor);
+    CHECK(classify_section("temperature_sensor chamber_temp", body).kind ==
+          ObjectKind::TemperatureSensor);
+}
+
+TEST_CASE("hw table: pcb_fan is electronics cooling, other fan_generic stay user fans",
+          "[hw_object_table]") {
+    CHECK(obj("fan_generic pcb_fan").kind == ObjectKind::ControllerFan);
+    CHECK(classify_section("fan_generic pcb_fan", nlohmann::json::object()).kind ==
+          ObjectKind::ControllerFan);
+    CHECK(obj("fan_generic chamber_fan").kind == ObjectKind::GenericFan);
+    CHECK(obj("fan_generic fanM106").kind == ObjectKind::GenericFan);
+}
+
 TEST_CASE("hw table: status fields per kind", "[hw_object_table]") {
     using V = std::vector<std::string>;
     CHECK(fields_of(ObjectKind::LoadCell) == V{"force_g"});

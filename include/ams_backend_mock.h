@@ -7,6 +7,7 @@
 #include "ams_dryer.h"
 #include "ams_gate_selector.h"
 #include "ams_print_routing.h"
+#include "ams_slot_material_codes.h"
 #include "slot_registry.h"
 
 #include <atomic>
@@ -33,7 +34,8 @@ namespace helix {
 class AmsBackendMock : public AmsBackend,
                        public IGateSelector,
                        public IDryer,
-                       public IPrintRouting {
+                       public IPrintRouting,
+                       public helix::ISlotMaterialCodes {
   public:
     /// The mock keeps whatever an edit gives a slot, colors included, unless
     /// a test says otherwise (set_stores_multi_color_for_testing()).
@@ -56,6 +58,9 @@ class AmsBackendMock : public AmsBackend,
         }
         if (tag == helix::type_tag<IPrintRouting>()) {
             return static_cast<IPrintRouting*>(this);
+        }
+        if (tag == helix::type_tag<helix::ISlotMaterialCodes>()) {
+            return static_cast<helix::ISlotMaterialCodes*>(this);
         }
         return AmsBackend::capability(tag);
     }
@@ -135,6 +140,14 @@ class AmsBackendMock : public AmsBackend,
     /// Test hook: answer firmware_owns_lane_identity() as a box-held backend does.
     void set_firmware_owns_lane_identity_for_testing(bool value) {
         firmware_owns_lane_identity_ = value;
+    }
+
+    /// Test hook: answer firmware_lacks_slot_material() for every slot.
+    void set_firmware_lacks_slot_material_for_testing(bool value) {
+        firmware_lacks_slot_material_ = value;
+    }
+    [[nodiscard]] bool firmware_lacks_slot_material(int /*slot*/) const override {
+        return firmware_lacks_slot_material_;
     }
 
     /// Test hook: report a virtual bypass, drawn only while engaged, as AFC's is.
@@ -912,6 +925,7 @@ class AmsBackendMock : public AmsBackend,
     // flip this to exercise the FilamentConsumptionTracker gating path.
     bool tracks_consumption_natively_ = false;
     bool firmware_owns_lane_identity_ = false;
+    bool firmware_lacks_slot_material_ = false;
     bool stores_multi_color_ = true;
     bool bypass_is_virtual_ = false;
 

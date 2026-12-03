@@ -5563,6 +5563,7 @@ translations:
   The printer did not reset the filter: 'La stampante non ha azzerato il filtro'
   The printer did not say whether it is printing. Try again.: 'La stampante non ha indicato se sta stampando. Riprova.'
   The printer did not start the tower.: "La stampante non ha avviato la torre."
+  The printer doesn't know this material, so Endless Spool can't pair it.: 'La stampante non conosce questo materiale, quindi Bobina infinita non può abbinarla.'
   The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye.: 'La stampante estrude in un angolo e ripete finché le letture concordano. Non giudichi nulla a occhio.'
   The printer finishes this measurement on its own.: 'La stampante completa questa misurazione da sola.'
   The printer halted this print and cannot resume it. Restart from the beginning?: La stampante ha interrotto questa stampa e non può riprenderla. Riavviare dall'inizio?
@@ -6899,6 +6900,7 @@ translations:
   '{} of {} points': '{} di {} punti'
   "{} of {} steps didn't finish": "{} passaggi su {} non completati"
   '{} of {} steps finished. Review them, then save them all at once.': '{} passaggi su {} completati. Controllali, poi salvali tutti insieme.'
+  '{} on the linked spool': '{} sulla bobina collegata'
   '{} packages to update': '{} pacchetti da aggiornare'
   '{} plucks agree, {} heard': '{} pizzichi concordano, {} rilevati'
   '{} preset': '{} preset'

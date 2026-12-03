@@ -1075,13 +1075,14 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
 
 namespace {
 PrinterHardwareData plain_ad5m_reporting(bool objects_reported) {
-    PrinterHardwareData hardware{.heaters = {"extruder", "heater_bed"},
-                                 .sensors = {"tvocValue", "weightValue"},
-                                 .fans = {"fan", "fan_generic exhaust_fan"},
-                                 .leds = {},
-                                 .hostname = "flashforge-ad5m",
-                                 .printer_objects = {"extruder", "heater_bed"},
-                                 .kinematics = "corexy"};
+    PrinterHardwareData hardware{
+        .heaters = {"extruder", "heater_bed"},
+        .sensors = {"tvocValue"},
+        .fans = {"fan", "fan_generic exhaust_fan"},
+        .leds = {},
+        .hostname = "flashforge-ad5m",
+        .printer_objects = {"extruder", "heater_bed", "temperature_sensor weightValue"},
+        .kinematics = "corexy"};
     hardware.objects_reported = objects_reported;
     return hardware;
 }
@@ -1249,6 +1250,31 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
         CHECK(result.type_name == e.model);
         CHECK_FALSE(result.ambiguous());
     }
+}
+
+TEST_CASE("PrinterDetector: auto_detect counts a parsed temperature_sensor weightValue",
+          "[printer][detector][1981]") {
+    // weightValue is a spool-weight reading, not a temperature: parse_objects keeps it out of
+    // sensors(), so the FlashForge heuristics must read it from printer_objects. On this
+    // otherwise anonymous machine it is the only FlashForge evidence.
+    auto detect = [](bool with_weight) {
+        nlohmann::json objects = {"extruder", "heater_bed"};
+        if (with_weight) {
+            objects.push_back("temperature_sensor weightValue");
+        }
+        helix::PrinterDiscovery parsed;
+        parsed.parse_objects(objects);
+        parsed.set_hostname("test");
+        REQUIRE(parsed.sensors().empty());
+        return PrinterDetector::auto_detect(parsed);
+    };
+
+    const auto with_weight = detect(true);
+    const auto without_weight = detect(false);
+    CAPTURE(with_weight.type_name, with_weight.confidence, without_weight.type_name,
+            without_weight.confidence);
+    CHECK(with_weight.type_name.rfind("FlashForge", 0) == 0);
+    CHECK(with_weight.confidence > without_weight.confidence);
 }
 
 TEST_CASE("PrinterDetector: auto_detect carries the reported flag from discovery",
@@ -2499,11 +2525,11 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
     SECTION("FlashForge family generics, no firmware fingerprint") {
         PrinterHardwareData hardware{
             .heaters = {"extruder", "extruder1", "extruder2", "extruder3", "heater_bed"},
-            .sensors = {"weightValue", "weight"},
+            .sensors = {},
             .fans = {},
             .leds = {},
             .hostname = "flashforge",
-            .printer_objects = {},
+            .printer_objects = {"temperature_sensor weightValue", "temperature_sensor weight"},
             .steppers = {},
             .kinematics = "corexy",
             .cpu_arch = "MIPS Ingenic X2600",
@@ -2540,14 +2566,15 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
     }
 
     SECTION("One extruder keeps FlashForge generics off the Creator 5") {
-        PrinterHardwareData hardware{.heaters = {"extruder", "heater_bed"},
-                                     .sensors = {"weightValue", "weight"},
-                                     .fans = {},
-                                     .leds = {},
-                                     .hostname = "flashforge",
-                                     .printer_objects = {},
-                                     .steppers = {},
-                                     .kinematics = "corexy"};
+        PrinterHardwareData hardware{
+            .heaters = {"extruder", "heater_bed"},
+            .sensors = {},
+            .fans = {},
+            .leds = {},
+            .hostname = "flashforge",
+            .printer_objects = {"temperature_sensor weightValue", "temperature_sensor weight"},
+            .steppers = {},
+            .kinematics = "corexy"};
 
         auto result = PrinterDetector::detect(hardware);
         CAPTURE(result.type_name, result.confidence, result.runner_up_type_name,
@@ -4063,10 +4090,11 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
     SECTION("with its chamber light, a real AD5M Pro comes back as the Pro") {
         // Host renamed, which is the realistic worst case - users rename hosts.
         PrinterHardwareData hardware{.heaters = {"extruder", "heater_bed"},
-                                     .sensors = {"tvocValue", "weightValue"},
+                                     .sensors = {"tvocValue"},
                                      .fans = {"fan", "heater_fan hotend_fan"},
                                      .leds = {"led chamber_light"},
                                      .hostname = "my-printer",
+                                     .printer_objects = {"temperature_sensor weightValue"},
                                      .kinematics = "corexy"};
         auto result = PrinterDetector::detect(hardware);
         CAPTURE(result.type_name, result.confidence);
@@ -4080,10 +4108,11 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
         // migration's downside is bounded at the adjacent sibling - one row
         // away in the picker - and never at a foreign brand.
         PrinterHardwareData hardware{.heaters = {"extruder", "heater_bed"},
-                                     .sensors = {"tvocValue", "weightValue"},
+                                     .sensors = {"tvocValue"},
                                      .fans = {"fan", "heater_fan hotend_fan"},
                                      .leds = {},
                                      .hostname = "my-printer",
+                                     .printer_objects = {"temperature_sensor weightValue"},
                                      .kinematics = "corexy"};
         auto result = PrinterDetector::detect(hardware);
         CAPTURE(result.type_name, result.confidence, result.runner_up_type_name,

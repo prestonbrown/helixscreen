@@ -27,6 +27,8 @@ enum class ObjectKind : uint8_t {
     Heater,            ///< extruder, extruderN, heater_bed
     GenericHeater,     ///< heater_generic <name>: a heater and a temperature sensor
     TemperatureSensor, ///< temperature_sensor <name>
+    ValueSensor,       ///< a temperature_sensor object whose reading is no temperature (a cutter
+                       ///< position switch, spool grams): never a thermal surface
     TemperatureFan,    ///< temperature_fan <name>: a sensor and a fan
     DriverTemperature, ///< tmc2240 <stepper>: a die temperature and drv_status flags
     StepperDriver,     ///< any other tmc<chip> <stepper>: drv_status flags, no temperature

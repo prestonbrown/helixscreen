@@ -23,7 +23,11 @@ STATE="$FAKE_CALLS.panel"
 OV="$FAKE_CALLS.overlay"
 case "$1" in
   ping) echo pong ;;
-  status) printf '{"connection_state":%s,"klippy_state":0,"panel":"home"}\n' "${FAKE_CONN-2}" ;;
+  status)
+    # FAKE_KLIPPY: klippy_state per status call, in order; the last one repeats.
+    echo x >>"$FAKE_CALLS.status"; n=$(wc -l <"$FAKE_CALLS.status")
+    k=$(echo ${FAKE_KLIPPY-0} | awk -v n="$n" '{ print (n <= NF) ? $n : $NF }')
+    printf '{"connection_state":%s,"klippy_state":%s,"panel":"home"}\n' "${FAKE_CONN-2}" "$k" ;;
   navigate) [ "$2" = "${FAKE_FAIL_PANEL-}" ] && exit 1; echo "$2" >"$STATE"; rm -f "$OV"; echo '{}' ;;
   get) printf '{"name":"print_state","type":"STRING","value":"%s"}\n' "$(cat "$FAKE_CALLS.printstate" 2>/dev/null || echo standby)" ;;
   click)
@@ -55,6 +59,8 @@ esac
 SH
     chmod +x "$FAKE"
     export FAKE_CALLS="$CALLS"
+    # Readiness is polled in rounds of LAB_READY_POLL seconds; none of them waits here.
+    export LAB_READY_POLL=0
     # The app's config names one Moonraker, and a stub curl answers for it: idle by default.
     export HELIX_CONFIG_DIR="$BATS_TEST_TMPDIR/cfg"
     mkdir -p "$HELIX_CONFIG_DIR"
@@ -276,4 +282,25 @@ SH
     grep -qx "settings-row_sound	FAIL	click row_sound: no such widget on settings" "$OUT/summary.tsv"
     grep -q "^controls-btn_motion	FAIL	click btn_motion on controls was refused: .*is disabled" "$OUT/summary.tsv"
     refute_grep "SKIP" "$OUT/summary.tsv"
+}
+
+@test "Klipper reported in shutdown until Moonraker's first answer seeds it passes once it reads ready" {
+    FAKE_KLIPPY="2 2 2 0" run "$SMOKE" --bin "$FAKE" --out "$OUT" /s
+    [ "$status" -eq 0 ]
+    grep -qx "instance	PASS	" "$OUT/summary.tsv"
+    [ "$(wc -l <"$CALLS.status")" -eq 4 ]
+}
+
+@test "Klipper that stays in shutdown fails the instance check at the bound, with the last status" {
+    FAKE_KLIPPY=2 LAB_READY_WAIT=3 run "$SMOKE" --bin "$FAKE" --out "$OUT" /s
+    [ "$status" -eq 1 ]
+    grep -q '^instance	FAIL	Klipper is not ready after 3s: {"connection_state":2,"klippy_state":2' "$OUT/summary.tsv"
+    [ "$(wc -l <"$CALLS.status")" -eq 3 ]
+
+    # Rounds are the wait over the poll, rounded up; no round really sleeps here.
+    : >"$CALLS.status"
+    printf '#!/bin/sh\n:\n' >"$BATS_TEST_TMPDIR/sleep"; chmod +x "$BATS_TEST_TMPDIR/sleep"
+    FAKE_KLIPPY=2 LAB_READY_WAIT=3 LAB_READY_POLL=0.4 run "$SMOKE" --bin "$FAKE" --out "$OUT" /s
+    [ "$status" -eq 1 ]
+    [ "$(wc -l <"$CALLS.status")" -eq 8 ]
 }

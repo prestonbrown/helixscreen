@@ -54,6 +54,9 @@ class AmsEditOverlayViewTestAccess {
     int spool_disagrees() {
         return lv_subject_get_int(&overlay_.spool_disagrees_subject_);
     }
+    int firmware_lacks_material() {
+        return lv_subject_get_int(&overlay_.firmware_lacks_material_subject_);
+    }
     std::string spool_disagreement_text() {
         return lv_subject_get_string(&overlay_.spool_disagreement_text_subject_);
     }

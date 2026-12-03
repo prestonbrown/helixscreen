@@ -113,3 +113,18 @@ TEST_CASE("A hotend-area output_pin fan is read-only and never commanded", "[fan
     CHECK(PrinterFanState::classify_fan_type("output_pin fan1", "") == FanType::OUTPUT_PIN_FAN);
     CHECK(helix::fan_gcode("output_pin aux_fan", 50.0) == "SET_PIN PIN=aux_fan VALUE=0.50");
 }
+
+TEST_CASE("The AD5X mainboard fan is automatic; its circulation and part fans are user fans",
+          "[fan][1981]") {
+    using helix::FanType;
+    using helix::PrinterFanState;
+    CHECK(PrinterFanState::classify_fan_type("fan_generic pcb_fan", "fan_generic fanM106") ==
+          FanType::CONTROLLER_FAN);
+    CHECK_FALSE(PrinterFanState::is_fan_controllable(
+        PrinterFanState::classify_fan_type("fan_generic pcb_fan", "")));
+    // fanM106 holds the part slot, so chamber_fan is the one extra user fan.
+    CHECK(PrinterFanState::count_extra_controllable_fans(
+              {"heater_fan heat_fan", "fan_generic fanM106", "fan_generic pcb_fan",
+               "fan_generic chamber_fan"},
+              "fan_generic fanM106") == 1);
+}
