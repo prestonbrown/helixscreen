@@ -4,10 +4,33 @@
 <!-- Timelapse Videos Overlay - Browse, render, and play timelapse recordings -->
 <component>
   <consts>
-    <!-- Video card width bounds: the grid fits as many columns as it can at
-         the minimum, and never stretches a card past the maximum. -->
-    <px name="timelapse_card_min_w" value="140"/>
-    <px name="timelapse_card_max_w" value="230"/>
+    <!-- Video card size per breakpoint. The grid fits as many columns as it
+         can at the minimum width and never stretches a card past the maximum;
+         the height is fixed per tier, and the card's image area takes what its
+         two metadata lines leave. Bigger screens get fewer, larger cards. -->
+    <px name="timelapse_card_min_w_tiny" value="130"/>
+    <px name="timelapse_card_min_w_small" value="140"/>
+    <px name="timelapse_card_min_w_medium" value="150"/>
+    <px name="timelapse_card_min_w_large" value="170"/>
+    <px name="timelapse_card_min_w_xlarge" value="200"/>
+    <px name="timelapse_card_min_w_xxlarge" value="240"/>
+    <px name="timelapse_card_max_w_small" value="230"/>
+    <px name="timelapse_card_max_w_medium" value="230"/>
+    <px name="timelapse_card_max_w_large" value="260"/>
+    <px name="timelapse_card_max_w_xlarge" value="300"/>
+    <px name="timelapse_card_max_w_xxlarge" value="340"/>
+    <px name="timelapse_card_height_tiny" value="120"/>
+    <px name="timelapse_card_height_small" value="130"/>
+    <px name="timelapse_card_height_medium" value="147"/>
+    <px name="timelapse_card_height_large" value="170"/>
+    <px name="timelapse_card_height_xlarge" value="210"/>
+    <px name="timelapse_card_height_xxlarge" value="250"/>
+    <!-- The tap badge's disc, a little wider than its responsive icon -->
+    <px name="timelapse_badge_size_small" value="36"/>
+    <px name="timelapse_badge_size_medium" value="40"/>
+    <px name="timelapse_badge_size_large" value="44"/>
+    <px name="timelapse_badge_size_xlarge" value="48"/>
+    <px name="timelapse_badge_size_xxlarge" value="52"/>
   </consts>
   <view name="timelapse_videos_overlay" extends="overlay_panel" title="Timelapse Videos" bg_color="#screen_bg">
     <overlay_panel-overlay_content style_pad_top="0"

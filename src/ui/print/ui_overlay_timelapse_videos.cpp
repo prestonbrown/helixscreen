@@ -9,7 +9,6 @@
 #if HELIX_HAS_TIMELAPSE_VIEWER
 
 #include "ui_callback_helpers.h"
-#include "ui_gradient_canvas.h"
 #include "ui_info_qr_modal.h"
 #include "ui_modal.h"
 #include "ui_notification.h"
@@ -203,28 +202,8 @@ void TimelapseVideosOverlay::on_deactivating(DeactivateReason) {
 }
 
 void TimelapseVideosOverlay::cleanup() {
-    // The grid's cards composited this gradient in the last refresh; drain
-    // before freeing.
-    helix::safe_draw_buf_destroy(cached_gradient_, "tl_grad");
-    cached_gradient_w_ = 0;
-    cached_gradient_h_ = 0;
     spdlog::debug("[{}] cleanup()", get_name());
     OverlayBase::cleanup();
-}
-
-void TimelapseVideosOverlay::ensure_gradient_cache(int32_t card_width, int32_t card_height) {
-    bool dark = theme_manager_is_dark_mode();
-    if (cached_gradient_ && cached_gradient_w_ == card_width && cached_gradient_h_ == card_height &&
-        cached_gradient_dark_ == dark) {
-        return;
-    }
-    // clear_video_grid() has already removed the cards that referenced the old
-    // gradient; an in-flight blend of it may remain on the render thread.
-    helix::safe_draw_buf_destroy(cached_gradient_, "tl_grad");
-    cached_gradient_ = ui_gradient_canvas_create_buf(card_width, card_height, dark, 0);
-    cached_gradient_w_ = card_width;
-    cached_gradient_h_ = card_height;
-    cached_gradient_dark_ = dark;
 }
 
 // VIDEO LIST FETCHING
@@ -267,64 +246,6 @@ void TimelapseVideosOverlay::fetch_video_list() {
 
 // VIDEO GRID MANAGEMENT
 
-static constexpr int kCardDefaultHeight = 220;
-
-TimelapseCardDimensions TimelapseVideosOverlay::calculate_card_dimensions() {
-    TimelapseCardDimensions dims{0, kCardDefaultHeight};
-
-    if (!video_grid_container_ || !overlay_root_) {
-        spdlog::debug("[{}] Cannot calculate dimensions: container or root is null", get_name());
-        return dims;
-    }
-
-    lv_obj_update_layout(overlay_root_);
-
-    int32_t overlay_height = lv_obj_get_height(overlay_root_);
-
-    // Get header height (first child of overlay_root, from overlay_panel)
-    lv_obj_t* header = lv_obj_get_child(overlay_root_, 0);
-    int32_t header_height = header ? lv_obj_get_height(header) : 56;
-
-    lv_obj_t* content = helix::ui::find_required(overlay_root_, "overlay_content", get_name());
-    int32_t content_pad_top = content ? lv_obj_get_style_pad_top(content, LV_PART_MAIN) : 0;
-    int32_t content_pad_bottom = content ? lv_obj_get_style_pad_bottom(content, LV_PART_MAIN) : 0;
-
-    lv_obj_t* render_section =
-        helix::ui::find_required(overlay_root_, "render_section", get_name());
-    int32_t render_height = 0;
-    if (render_section && !lv_obj_is_hidden(render_section)) {
-        render_height = lv_obj_get_height(render_section);
-    }
-
-    int32_t grid_pad_top = lv_obj_get_style_pad_top(video_grid_container_, LV_PART_MAIN);
-
-    // Content row gap (between render section and grid)
-    int32_t content_gap = content ? lv_obj_get_style_pad_row(content, LV_PART_MAIN) : 0;
-
-    int32_t available_height = overlay_height - header_height - content_pad_top -
-                               content_pad_bottom - render_height - grid_pad_top - content_gap;
-
-    int card_gap = lv_obj_get_style_pad_row(video_grid_container_, LV_PART_MAIN);
-
-    // Calculate card height for 2 rows
-    int bottom_margin = card_gap / 2;
-    int row_height = (available_height - bottom_margin) / 2;
-    dims.card_height = row_height - card_gap;
-
-    dims.card_height = std::max(dims.card_height, 120);
-    dims.card_height = std::min(dims.card_height, 280);
-
-    spdlog::debug("[{}] Height calc: overlay={} - header={} - content_pad({}+{}) - "
-                  "render={} - grid_pad={} - gap={} = available={}, card_height={}",
-                  get_name(), overlay_height, header_height, content_pad_top, content_pad_bottom,
-                  render_height, grid_pad_top, content_gap, available_height, dims.card_height);
-
-    // The grid's columns decide the width; the gradient buffer is sized per cell.
-    dims.card_width = lv_xml_responsive_grid_get_fit(video_grid_container_).col_w;
-    spdlog::debug("[{}] Card layout: card={}x{}", get_name(), dims.card_width, dims.card_height);
-    return dims;
-}
-
 void TimelapseVideosOverlay::populate_video_grid(const std::vector<FileInfo>& files) {
     clear_video_grid();
     videos_.clear();
@@ -352,9 +273,6 @@ void TimelapseVideosOverlay::populate_video_grid(const std::vector<FileInfo>& fi
     if (videos_.empty() || !video_grid_container_)
         return;
 
-    lv_obj_update_layout(overlay_root_);
-    auto dims = calculate_card_dimensions();
-
     // Build set of available files for companion thumbnail lookup
     std::set<std::string> available_files;
     for (const auto& file : files) {
@@ -375,14 +293,6 @@ void TimelapseVideosOverlay::populate_video_grid(const std::vector<FileInfo>& fi
         if (!card) {
             spdlog::warn("[{}] Failed to create card for '{}'", get_name(), video.filename);
             continue;
-        }
-
-        lv_obj_set_height(card, dims.card_height);
-
-        ensure_gradient_cache(dims.card_width, dims.card_height);
-        lv_obj_t* gradient_bg = helix::ui::find_required(card, "gradient_bg", get_name());
-        if (gradient_bg && cached_gradient_) {
-            lv_image_set_src(gradient_bg, cached_gradient_);
         }
 
         // Store filename in user_data for click handler (owned copy, freed on

@@ -12,15 +12,11 @@
   </api>
   <consts>
     <px name="metadata_top_pad" value="4"/>
-    <px name="card_height" value="220"/>
     <int name="metadata_overlay_opacity" value="160"/>
-    <px name="play_icon_size" value="40"/>
   </consts>
   <view name="card_root"
-        extends="ui_card" height="#card_height" style_pad_all="0" style_pad_gap="0" style_clip_corner="true"
+        extends="ui_card" height="#timelapse_card_height" style_pad_all="0" style_pad_gap="0" style_clip_corner="true"
         flex_flow="column" clickable="true">
-    <!-- Pre-rendered gradient background, at the card's exact size: it draws 1:1. -->
-    <lv_image name="gradient_bg" width="100%" height="100%" ignore_layout="true"/>
     <!-- Everything above the metadata: the frame fills it, and the badge and
          placeholder center on it. -->
     <lv_obj name="image_area"
@@ -35,8 +31,8 @@
       <icon name="no_thumbnail_icon" src="video" size="xl" variant="tertiary" align="center" hidden="true"/>
       <!-- Tap badge (centered, semi-transparent): play here, or a QR code for a phone -->
       <lv_obj name="play_overlay"
-              width="#play_icon_size" height="#play_icon_size" align="center" style_bg_color="0x000000"
-              style_bg_opa="140" style_radius="20" style_border_width="0" scrollable="false" clickable="false"
+              width="#timelapse_badge_size" height="#timelapse_badge_size" align="center" style_bg_color="0x000000"
+              style_bg_opa="140" style_radius="9999" style_border_width="0" scrollable="false" clickable="false"
               event_bubble="true">
         <!-- timelapse_videos_tap_badge: 0 = no badge, 1 = play, 2 = phone (QR) -->
         <bind_flag_if_eq subject="timelapse_videos_tap_badge" flag="hidden" ref_value="0"/>

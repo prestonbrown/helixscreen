@@ -25,11 +25,6 @@
 #include <string>
 #include <vector>
 
-struct TimelapseCardDimensions {
-    int card_width;
-    int card_height;
-};
-
 class TimelapseVideosOverlay : public OverlayBase {
   public:
     explicit TimelapseVideosOverlay(helix::IMoonrakerAPI* api);
@@ -83,7 +78,6 @@ class TimelapseVideosOverlay : public OverlayBase {
     void fetch_frame_info();
     void fetch_timelapse_root();
     void fetch_video_list();
-    TimelapseCardDimensions calculate_card_dimensions();
     void populate_video_grid(const std::vector<FileInfo>& files);
     /// The cover-fit target for @p card's image area, after a layout pass.
     helix::ThumbnailTarget measure_thumbnail_target(lv_obj_t* card);
@@ -202,15 +196,8 @@ class TimelapseVideosOverlay : public OverlayBase {
     std::string pending_delete_filename_;
     helix::ui::WidgetRef delete_confirmation_dialog_;
 
-    // Cached gradient buffer (shared across all video cards)
-    lv_draw_buf_t* cached_gradient_ = nullptr;
-    int32_t cached_gradient_w_ = 0;
-    int32_t cached_gradient_h_ = 0;
-    bool cached_gradient_dark_ = true;
     /// Every card's thumbnail size: its image area, measured when the grid is built.
     helix::ThumbnailTarget card_thumb_target_;
-
-    void ensure_gradient_cache(int32_t card_width, int32_t card_height);
 };
 
 TimelapseVideosOverlay& get_global_timelapse_videos();
