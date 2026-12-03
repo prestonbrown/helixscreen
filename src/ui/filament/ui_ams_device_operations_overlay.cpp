@@ -266,6 +266,14 @@ void AmsDeviceOperationsOverlay::register_callbacks() {
                  get_ams_device_operations_overlay().on_unit_color_clicked(
                      kUnitColorRegions[static_cast<size_t>(index)]);
          }},
+        // A hold on a unit's drawing that opens its colors is not also a tap on it.
+        {"on_ams_unit_tile_long_pressed",
+         [](lv_event_t* e) {
+             const auto unit = event_user_int(e);
+             if (unit && open_unit_colors(*unit))
+                 end_press(e);
+         }},
+        {"on_ams_unit_view_long_pressed", ams_detail_view_long_pressed_cb},
         {"on_ams_force_bypass_controls_toggled",
          [](lv_event_t* e) {
              SettingsManager::instance().set_ams_force_bypass_controls(event_checked(e));
@@ -479,10 +487,45 @@ void AmsDeviceOperationsOverlay::update_unit_type(const AmsSystemInfo* info) {
     update_unit_colors(*info, pos);
 }
 
+bool unit_colors_editable(const AmsSystemInfo& info, int unit_index) {
+    if (unit_index < 0 || unit_index >= static_cast<int>(info.units.size()))
+        return false;
+    const bool climate = unit_reports_climate(unit_index);
+    const tray::UnitShell* shell = unit_art_shell_for(info, unit_index, climate);
+    return shell && shell->color_regions != 0 && unit_art_available(info, unit_index, climate);
+}
+
+bool open_unit_colors(int unit_index) {
+    AmsBackend* backend = AmsState::instance().get_backend();
+    if (!backend)
+        return false;
+    const AmsSystemInfo info = backend->get_system_info();
+    if (!unit_colors_editable(info, unit_index))
+        return false;
+    spdlog::info("[AMS] Opening unit {}'s colors", unit_index);
+    return get_ams_device_operations_overlay().show_unit_colors(
+        lv_screen_active(), ams_unit_identity(info.units[static_cast<size_t>(unit_index)]));
+}
+
+bool AmsDeviceOperationsOverlay::show_unit_colors(lv_obj_t* parent_screen,
+                                                  const std::string& identity) {
+    open_on_unit_ = identity;
+    if (!show(parent_screen)) {
+        open_on_unit_.clear();
+        return false;
+    }
+    if (lv_obj_t* rows =
+            get_root() ? lv_obj_find_by_name(get_root(), "unit_colors_rows") : nullptr) {
+        lv_obj_update_layout(get_root());
+        lv_obj_scroll_to_view_recursive(rows, LV_ANIM_OFF);
+    }
+    return true;
+}
+
 void AmsDeviceOperationsOverlay::update_unit_colors(const AmsSystemInfo& info, int pos) {
-    const tray::UnitShell* shell = unit_art_shell_for(info, pos, unit_reports_climate(pos));
-    const bool colorable = shell && shell->color_regions != 0 &&
-                           unit_art_available(info, pos, unit_reports_climate(pos));
+    const bool colorable = unit_colors_editable(info, pos);
+    const tray::UnitShell* shell =
+        colorable ? unit_art_shell_for(info, pos, unit_reports_climate(pos)) : nullptr;
     lv_subject_set_int(&unit_colors_available_subject_, colorable ? 1 : 0);
     if (!colorable || unit_type_identity_ != unit_colors_identity_) {
         unit_colors_custom_ = false;

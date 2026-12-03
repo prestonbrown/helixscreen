@@ -222,6 +222,14 @@ int32_t ams_detail_spool_size(int32_t available_width, int slot_count);
 /// Whether a unit reports temperature, humidity or a dryer, which means it is closed up.
 bool unit_reports_climate(int unit_index);
 
+/// The unit whose drawing stands at screen point @p point of the unit view @p pressed is part
+/// of (the drawing, its slots or their row), -1 where no drawing does: a long press there
+/// opens the unit's Colors rows.
+int ams_detail_drawn_unit_at(lv_obj_t* pressed, lv_point_t point);
+/// The unit view's long press (on_ams_unit_view_long_pressed): opens the Colors rows of the
+/// unit drawn under the finger (ams_detail_drawn_unit_at), and then the press ends in no tap.
+void ams_detail_view_long_pressed_cb(lv_event_t* e);
+
 /// The box, lid and lane lids the last ams_detail_update_tray() laid out,
 /// relative to the slot_container. False when no box is drawn.
 bool ams_detail_tray_geometry(tray::TrayBox& box, tray::LidMode& lid, float& lid_height,

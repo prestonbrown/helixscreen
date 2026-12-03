@@ -43,6 +43,8 @@
     <event_cb trigger="pressed" callback="on_ams_detail_slot_pressed"/>
     <event_cb trigger="released" callback="on_ams_detail_slot_released"/>
     <event_cb trigger="press_lost" callback="on_ams_detail_slot_released"/>
+    <!-- Held over a drawn unit with color regions, opens the unit's Colors rows. -->
+    <event_cb trigger="long_pressed" callback="on_ams_unit_view_long_pressed"/>
 
     <!-- Per-lane climate under a per-lane lid: the droplet says it is humidity, not
          filament remaining. Temperature stacks above it, since side by side the pair

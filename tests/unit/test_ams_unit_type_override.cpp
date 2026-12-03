@@ -1047,3 +1047,91 @@ TEST_CASE_METHOD(LVGLTestFixture, "unit colors: an AFC Box Turtle stands open, w
     REQUIRE(shell != nullptr);
     CHECK(std::string(shell->id) == "box_turtle");
 }
+
+namespace {
+
+/// Holds the pointer at the middle of @p obj long enough to long-press it, then lets go.
+void hold(lv_obj_t* obj) {
+    REQUIRE(obj != nullptr);
+    lv_area_t a;
+    lv_obj_get_coords(obj, &a);
+    const int32_t x = (a.x1 + a.x2) / 2, y = (a.y1 + a.y2) / 2;
+    REQUIRE(UITest::press_at(x, y));
+    UITest::advance_ms(1500);
+    // The test pump runs no input read timer: a read on the same spot sees the hold.
+    REQUIRE(UITest::move_to(x, y));
+    REQUIRE(UITest::release());
+    ui::UpdateQueue::instance().drain();
+}
+
+/// Whether the device operations overlay is up with its Colors rows set to @p unit, in view.
+bool colors_open_on(int unit) {
+    lv_obj_t* root = get_ams_device_operations_overlay().get_root();
+    if (!root || lv_obj_is_hidden(root))
+        return false;
+    lv_obj_t* rows = lv_obj_find_by_name(root, "unit_colors_rows");
+    if (!rows || lv_obj_is_hidden(rows))
+        return false;
+    const int set_to = lv_subject_get_int(lv_xml_get_subject(nullptr, "ams_unit_type_unit"));
+    lv_obj_t* view = lv_obj_get_parent(lv_obj_get_parent(rows)); // the scrolled content
+    lv_area_t r, v;
+    lv_obj_get_coords(rows, &r);
+    lv_obj_get_coords(view, &v);
+    return set_to == unit && r.y1 >= v.y1 && r.y1 < v.y2;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(UnitTypePanel, "unit colors: a hold on an overview tile opens its colors",
+                 "[ams][unit-colors][ui_integration]") {
+    install(true);
+    open();
+    const AmsSystemInfo info = AmsState::instance().get_backend()->get_system_info();
+    REQUIRE(unit_colors_editable(info, 0));       // the Box Turtle
+    REQUIRE_FALSE(unit_colors_editable(info, 1)); // the Night Owl
+    const auto tiles = AmsPanelTestAccess::unit_cards(overview());
+    const auto units = AmsPanelTestAccess::unit_card_units(overview());
+    auto tile_of = [&](int unit) -> lv_obj_t* {
+        for (size_t i = 0; i < tiles.size(); ++i)
+            if (units[i] == unit)
+                return lv_obj_find_by_name(tiles[i], "unit_art");
+        return nullptr;
+    };
+
+    SECTION("a unit whose drawing has color regions") {
+        hold(tile_of(0));
+        CHECK(colors_open_on(0));
+        // The hold is not also a tap that opens the unit's page.
+        CHECK_FALSE(overview().is_in_unit_view());
+        NavigationManager::instance().go_back();
+        settle();
+    }
+    SECTION("a unit whose drawing has none: the hold ends in the tap") {
+        hold(tile_of(1));
+        CHECK(get_ams_device_operations_overlay().get_root() == nullptr);
+        CHECK(overview().is_in_unit_view());
+    }
+}
+
+TEST_CASE_METHOD(UnitTypePanel, "unit colors: a hold on the unit page's drawing opens its colors",
+                 "[ams][unit-colors][ui_integration]") {
+    install(true);
+    open();
+    SECTION("a unit whose drawing has color regions") {
+        overview().show_unit_view(0);
+        settle();
+        process_lvgl(80);
+        hold(lv_obj_find_by_name(lv_screen_active(), "unit_view_art"));
+        CHECK(colors_open_on(0));
+        NavigationManager::instance().go_back();
+        settle();
+    }
+    SECTION("a unit whose drawing has none") {
+        overview().show_unit_view(1);
+        settle();
+        process_lvgl(80);
+        REQUIRE(unit_page_drawing() == "night_owl");
+        hold(lv_obj_find_by_name(lv_screen_active(), "unit_view_art"));
+        CHECK(get_ams_device_operations_overlay().get_root() == nullptr);
+    }
+}

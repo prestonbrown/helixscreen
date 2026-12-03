@@ -29,6 +29,7 @@
 #include <lvgl/lvgl.h>
 
 #include <string>
+#include <utility>
 #include <vector>
 
 // Forward declarations
@@ -52,6 +53,15 @@ std::vector<DeviceDetailRow> ams_device_detail_rows(const AmsSystemInfo& info);
 /// Cancel the filament system's running operation and toast the outcome. The
 /// one abort every surface that offers one calls.
 void abort_ams_operation();
+
+/// Whether unit @p unit_index of @p info has colors to pick: the drawing it is shown with bakes
+/// color regions. Only then do its Colors rows show and a long press on its drawing open them.
+bool unit_colors_editable(const AmsSystemInfo& info, int unit_index);
+
+/// A long press on unit @p unit_index's drawing: opens Multi-Filament System Management on that
+/// unit with its Colors rows in view. False, opening nothing, for a unit with no colors to pick
+/// or no filament system.
+bool open_unit_colors(int unit_index);
 
 /**
  * @class AmsDeviceOperationsOverlay
@@ -116,10 +126,15 @@ class AmsDeviceOperationsOverlay : public OverlayBase {
      */
     void refresh();
 
+    /// Show on the unit named @p identity (ams_unit_identity) with its Colors rows scrolled
+    /// into view.
+    bool show_unit_colors(lv_obj_t* parent_screen, const std::string& identity);
+
   protected:
-    /// Re-queries the backend on every open.
+    /// Re-queries the backend on every open. The Unit Type rows open on the unit
+    /// show_unit_colors() names, else on the unit being viewed.
     void before_show() override {
-        unit_type_identity_.clear(); // the Unit Type rows open on the unit being viewed
+        unit_type_identity_ = std::exchange(open_on_unit_, {});
         refresh();
     }
 
@@ -262,6 +277,8 @@ class AmsDeviceOperationsOverlay : public OverlayBase {
     std::vector<std::string> unit_type_units_;
     std::string unit_type_identity_;
     helix::ui::UnitTypeMenu unit_type_menu_;
+    /// The unit the next show opens the rows on; empty for the viewed unit.
+    std::string open_on_unit_;
 
     /// The Colors rows: 1 when the unit's drawing bakes color regions, the preset menu and
     /// its selected option (unit_color_option), and each region's swatch color.
