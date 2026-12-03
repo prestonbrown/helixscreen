@@ -3,16 +3,20 @@
 
 /**
  * @file ui_icon_image.h
- * @brief Image icons: a PNG's alpha channel drawn by the <icon> widget like an MDI glyph
+ * @brief Image icons: a picture drawn by the <icon> widget like an MDI glyph
  *
  * An image icon is registered under a name and drawn wherever that name is an icon
- * `src`. Its glyph is an A8 mask scaled to the icon size, so it takes the icon's
- * variant or color exactly as a font glyph does, and follows theme changes.
+ * `src`. A mask icon's glyph is the picture's alpha scaled to the icon size (A8), so it
+ * takes the icon's variant or color exactly as a font glyph does, and follows theme
+ * changes. An own-colors icon's glyph is the picture itself scaled to the icon size
+ * (an LV_FONT_GLYPH_FORMAT_IMAGE glyph, as lv_imgfont draws): the text color, the
+ * variant and the theme never touch it; the label's opacity still does.
  *
  * Every image-icon font lives for the process: a label may hold one after its icon is
- * unregistered. Only the per-size masks stay in memory; a size not built yet reads the
- * file again. An unregistered or undecodable icon draws its fallback app icon, at the
- * same size, through the font's fallback chain.
+ * unregistered. Only the pixels of sizes some label shows stay in memory:
+ * release_unused_image_icons() drops the rest (a timer runs it while any are held), and a
+ * size handed out again reads the file again. An unregistered or undecodable icon draws
+ * its fallback app icon, at the same size, through the font's fallback chain.
  *
  * @threading Main thread only
  */
@@ -31,6 +35,15 @@ namespace helix::ui::icon {
 /// The largest PNG file an image icon reads, and the largest decoded side.
 constexpr size_t kMaxImageIconFileBytes = 64 * 1024;
 constexpr uint32_t kMaxImageIconSide = 256;
+/// The largest file an own-colors icon reads: an uncompressed ARGB8888 bin at the
+/// largest side, with its header.
+constexpr size_t kMaxColorIconFileBytes = size_t{kMaxImageIconSide} * kMaxImageIconSide * 4 + 64;
+
+/// How an image icon's picture becomes its glyph.
+enum class ImageIconPaint {
+    Mask,      ///< the alpha channel (or an A8 file itself), painted in the text color
+    OwnColors, ///< an ARGB8888 picture drawn as it is
+};
 
 enum class ImageIconStatus {
     Ok,       ///< decoded; the image draws
@@ -40,19 +53,31 @@ enum class ImageIconStatus {
 };
 
 /**
- * Registers @p name as an icon drawn from the alpha channel of the image at @p path (a
- * filesystem path). @p fallback is an app icon name, drawn whenever the image is not
+ * Registers @p name as an icon drawn from the image at @p path (a filesystem path): its
+ * alpha channel for ImageIconPaint::Mask, its own pixels for OwnColors (which needs an
+ * ARGB8888 image). @p fallback is an app icon name, drawn whenever the image is not
  * available; an unknown one draws the broken-image icon. Registering a name again
- * replaces its image and fallback, and icons already showing it redraw.
+ * replaces its image, paint and fallback, and icons already showing it redraw.
  */
 ImageIconStatus register_image_icon(const std::string& name, const std::string& path,
-                                    const std::string& fallback);
+                                    const std::string& fallback,
+                                    ImageIconPaint paint = ImageIconPaint::Mask);
 
 /// Withdraws @p name's image. Icons still showing it draw its fallback.
 void unregister_image_icon(const std::string& name);
 
 /// True while @p name is registered and its image draws.
 bool image_icon_available(const std::string& name);
+
+/// True while @p name is available and draws in its own colors.
+bool image_icon_keeps_colors(const std::string& name);
+
+/// Drops the pixels of every image-icon size no label on any screen draws with, and says
+/// how many bytes that freed. Main thread, outside a render.
+size_t release_unused_image_icons();
+
+/// The bytes of image-icon pixels held now, every icon and size.
+size_t image_icon_resident_bytes();
 
 /// Registers an image icon on first use: called with a name nothing has registered, it
 /// registers that name (register_image_icon) and returns true, or returns false when the

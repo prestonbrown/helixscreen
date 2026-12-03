@@ -520,6 +520,7 @@ void PowerDeviceWidget::DevicePicker::on_created(lv_obj_t* backdrop) {
     helix::ui::populate_icon_grid(icon_grid, kPowerIcons, kPowerIconCount, effective_icon,
                                   [this](const char* name) { owner_.select_icon(name); });
     tile_color::publish_palette(owner_.color_);
+    tile_color::publish_icon(effective_icon.c_str());
 
     lv_obj_t* sensor_section =
         helix::ui::find_required(backdrop, "sensor_section", "PowerDeviceWidget");
@@ -630,6 +631,7 @@ void PowerDeviceWidget::select_icon(const std::string& name) {
     }
 
     picker_.refresh_icon_highlights();
+    tile_color::publish_icon(icon_name_.empty() ? kDefaultIcon : icon_name_.c_str());
 
     spdlog::info("[PowerDeviceWidget] {} selected icon: {}", instance_id_,
                  icon_name_.empty() ? "power_cycle (default)" : icon_name_);

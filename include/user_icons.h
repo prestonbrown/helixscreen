@@ -4,18 +4,20 @@
 /**
  * @file user_icons.h
  * @brief The user's own icons: one folder of PNG, JPG and BMP files, each converted once
- *        to a 128 px A8 mask cached as an LVGL bin (prestonbrown/helixscreen#939)
+ *        to a 128 px LVGL bin (prestonbrown/helixscreen#939)
  *
  * A file's icon is drawn wherever the source `custom:<name>` is used, through the image
- * icon glyph path (ui_icon_image.h), so it takes the icon's variant or color like a
- * built-in glyph. Nothing here touches LVGL objects: convert() and check_file() run on
- * any thread; a Store belongs to one thread.
+ * icon glyph path (ui_icon_image.h). A mono picture is cached as an A8 mask and takes the
+ * icon's variant or color like a built-in glyph; a picture whose pixels carry chroma is
+ * cached as ARGB8888 and keeps its own colors. Nothing here touches LVGL objects:
+ * convert() and check_file() run on any thread; a Store belongs to one thread.
  */
 
 #pragma once
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -72,6 +74,32 @@ std::string icon_source(std::string_view name);
 /// The name in a `custom:` source; empty when @p source is not one.
 std::string name_of(std::string_view source);
 
+/// How a converted icon draws.
+enum class IconStyle {
+    Mono,  ///< an A8 mask: the icon takes its variant or color and follows the theme
+    Color, ///< ARGB8888: the icon keeps its own colors
+};
+
+/// A pixel carries chroma when its strongest and weakest channels differ by at least this
+/// much: above the color noise a grey JPEG or an anti-aliased edge leaves.
+inline constexpr uint8_t kChromaMin = 48;
+/// Only pixels at least this opaque count, so a colored fringe nobody sees decides nothing.
+inline constexpr uint8_t kCountedAlphaMin = 128;
+/// A picture keeps its colors when at least one in this many of its counted pixels carry
+/// chroma (about 3%): a colored logo on a white ground does, a black glyph with a stray
+/// tinted pixel does not.
+inline constexpr uint32_t kColorShareDivisor = 32;
+
+/// Color when the tight RGBA picture's counted pixels carry chroma, else Mono.
+IconStyle classify(const uint8_t* rgba, uint32_t w, uint32_t h);
+
+/// The style of a converted icon bin, read from its header: A8 is Mono, ARGB8888 is Color.
+/// Empty when the file is missing or is neither.
+std::optional<IconStyle> bin_style(const std::string& bin);
+
+/// "mono" or "color", as Web Setup lists it.
+const char* style_name(IconStyle style);
+
 /// The A8 mask of a tight RGBA picture: its alpha when any pixel is not opaque, else its
 /// inverted luminance, so dark ink on a light background is the glyph.
 std::vector<uint8_t> mono_mask(const uint8_t* rgba, uint32_t w, uint32_t h);
@@ -88,8 +116,9 @@ Status read_icon_file(const std::string& path, std::vector<uint8_t>& out);
 /// Never follows a symlink. @p format receives the sniffed format when not null.
 Status check_file(const std::string& path, ImageFormat* format = nullptr);
 
-/// Decodes @p src_path, builds its mask, scales the long side to kIconSide and writes it
-/// to @p out_bin as an LVGL A8 bin (atomically). Every check_file() refusal applies first.
+/// Decodes @p src_path, scales the long side to kIconSide and writes it to @p out_bin
+/// (atomically): an ARGB8888 bin when classify() calls it Color, else an A8 bin of its
+/// mono_mask(). Every check_file() refusal applies first.
 Status convert(const std::string& src_path, const std::string& out_bin);
 
 /// The cache key of a file: a hash of its size, mtime, change time and inode, so a replaced
@@ -143,6 +172,8 @@ class Store {
     std::string cached_bin(std::string_view name);
     /// True unless @p name is usable and has no cache yet (cached_bin() would decode).
     bool is_converted(std::string_view name) const;
+    /// The style of @p name's cache; empty while it is not converted or not usable.
+    std::optional<IconStyle> style(std::string_view name) const;
 
     const std::string& icons_dir() const {
         return icons_dir_;

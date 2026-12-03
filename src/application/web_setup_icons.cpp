@@ -153,12 +153,16 @@ SetupReply IconsEndpoint::handle(SetupRoute route, const std::string& body,
                     users.push_back(u);
                 }
             }
-            list.push_back(
-                {{"name", icon.name},
-                 {"file", icon.filename},
-                 {"status",
-                  pending.count(icon.name) ? "pending" : icons::status_reason(icon.status)},
-                 {"used_by", std::move(users)}});
+            nlohmann::json entry = {{"name", icon.name},
+                                    {"file", icon.filename},
+                                    {"status", pending.count(icon.name)
+                                                   ? "pending"
+                                                   : icons::status_reason(icon.status)},
+                                    {"used_by", std::move(users)}};
+            if (const auto style = store.style(icon.name)) {
+                entry["style"] = icons::style_name(*style); // "mono" takes the tile's color
+            }
+            list.push_back(std::move(entry));
         }
         return json_reply(200, {{"icons", std::move(list)},
                                 {"max_bytes", icons::kMaxSourceBytes},

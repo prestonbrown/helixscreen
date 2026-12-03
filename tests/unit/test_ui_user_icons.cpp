@@ -21,6 +21,7 @@
 #include "../test_helpers/unique_temp_dir.h"
 #include "asset_manager.h"
 #include "lvgl/src/misc/lv_text_private.h"
+#include "theme_manager.h"
 
 #include <filesystem>
 #include <string>
@@ -215,6 +216,144 @@ TEST_CASE_METHOD(UserIconsFx, "icon grid: an empty folder says where icons come 
     lv_obj_t* plain = lv_obj_create(test_screen());
     populate_icon_grid(plain, kBuiltIns, 2, "fan", [](const char*) {});
     CHECK(lv_obj_get_child_count(plain) == 2);
+}
+
+namespace {
+
+/// flux.png (a black square, mono) and logo.png (a red square, color) brought into the UI.
+struct ColorIconsFx : UserIconsFx {
+    ColorIconsFx() {
+        REQUIRE(helix::test::write_color_png(icons() + "/logo.png", 32, 32, 0xFF0000, 0xFF0000));
+        user_icons::refresh();
+    }
+};
+
+lv_obj_t* make_icon(lv_obj_t* parent, const char* src, const char* size) {
+    const char* attrs[] = {"src", src, "size", size, nullptr};
+    auto* ic = static_cast<lv_obj_t*>(lv_xml_create(parent, "icon", attrs));
+    REQUIRE(ic);
+    lv_obj_update_layout(ic);
+    return ic;
+}
+
+/// The glyph format @p label's own font gives its letter, or NONE when a fallback draws it.
+lv_font_glyph_format_t glyph_format(lv_obj_t* label) {
+    const lv_font_t* font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
+    uint32_t i = 0;
+    const uint32_t letter = lv_text_encoded_next(lv_label_get_text(label), &i);
+    lv_font_glyph_dsc_t g;
+    if (!lv_font_get_glyph_dsc(font, &g, letter, 0) || g.resolved_font != font) {
+        return LV_FONT_GLYPH_FORMAT_NONE;
+    }
+    return static_cast<lv_font_glyph_format_t>(g.format);
+}
+
+/// The color @p label renders at its center, as 0xRRGGBB.
+uint32_t center_rgb(lv_obj_t* label) {
+    lv_draw_buf_t* snap = lv_snapshot_take(label, LV_COLOR_FORMAT_ARGB8888);
+    REQUIRE(snap != nullptr);
+    const uint8_t* p =
+        snap->data + (snap->header.h / 2) * snap->header.stride + (snap->header.w / 2) * 4;
+    const uint32_t rgb = (uint32_t{p[2]} << 16) | (uint32_t{p[1]} << 8) | p[0];
+    lv_draw_buf_destroy(snap);
+    return rgb;
+}
+
+bool is_red(uint32_t rgb) {
+    return (rgb >> 16) > 0xE0 && ((rgb >> 8) & 0xFF) < 0x30 && (rgb & 0xFF) < 0x30;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(ColorIconsFx, "user icons: a color icon draws its own pixels at every size",
+                 "[user_icons][icons]") {
+    for (const char* size : {"md", "xl"}) {
+        CAPTURE(size);
+        lv_obj_t* ic = make_icon(test_screen(), "custom:logo", size);
+        // An image glyph a box of the icon's line, drawn red whatever color the icon has.
+        CHECK(glyph_format(ic) == LV_FONT_GLYPH_FORMAT_IMAGE);
+        const Drawn d = drawn(ic);
+        CHECK(d.image);
+        CHECK(d.side == static_cast<uint32_t>(icon::font_for_size(size)->line_height));
+        icon::set_color(ic, lv_color_hex(0x00FF00), LV_OPA_COVER);
+        CHECK(is_red(center_rgb(ic)));
+        icon::set_variant(ic, "primary");
+        CHECK(is_red(center_rgb(ic)));
+        lv_obj_delete(ic);
+    }
+    CHECK(icon::keeps_own_colors("custom:logo"));
+    CHECK_FALSE(icon::keeps_own_colors("custom:flux"));
+    CHECK_FALSE(icon::keeps_own_colors("home"));
+    CHECK_FALSE(icon::keeps_own_colors("custom:gone"));
+
+    // The mono icon beside it is still an A8 mask in the icon's color.
+    lv_obj_t* mono = make_icon(test_screen(), "custom:flux", "xl");
+    CHECK(glyph_format(mono) == LV_FONT_GLYPH_FORMAT_A8);
+    icon::set_color(mono, lv_color_hex(0x00FF00), LV_OPA_COVER);
+    CHECK(center_rgb(mono) == 0x00FF00);
+    lv_obj_delete(mono);
+}
+
+TEST_CASE_METHOD(ColorIconsFx, "user icons: a theme switch recolors a mono icon, never a color one",
+                 "[user_icons][icons][theme]") {
+    lv_obj_t* color = make_icon(test_screen(), "custom:logo", "lg");
+    lv_obj_t* mono = make_icon(test_screen(), "custom:flux", "lg");
+    const uint32_t mono_before = center_rgb(mono);
+    REQUIRE(is_red(center_rgb(color)));
+
+    theme_manager_toggle_dark_mode();
+    process_lvgl(20);
+    // The switch reached the icons: the mono one follows the new text color.
+    REQUIRE(center_rgb(mono) != mono_before);
+    CHECK(is_red(center_rgb(color)));
+
+    theme_manager_toggle_dark_mode();
+    process_lvgl(20);
+    CHECK(is_red(center_rgb(color)));
+    lv_obj_delete(color);
+    lv_obj_delete(mono);
+}
+
+TEST_CASE_METHOD(ColorIconsFx, "image icons: a size no label shows lets its pixels go",
+                 "[user_icons][icons][memory]") {
+    AssetManager::register_fonts();
+    lv_obj_t* tile = make_icon(test_screen(), "custom:logo", "xl");
+    lv_obj_t* grid = lv_obj_create(test_screen());
+    populate_icon_grid(grid, kBuiltIns, 2, "", [](const char*) {});
+    lv_obj_t* cell = lv_obj_find_by_name(lv_obj_get_child(grid, 4), "glyph");
+    REQUIRE(cell);
+    REQUIRE(glyph_format(cell) == LV_FONT_GLYPH_FORMAT_IMAGE);
+    // Anything other tests left unshown goes first, so the counts below are this test's.
+    icon::release_unused_image_icons();
+    const size_t cell_bytes = 24 * 24 * 4;
+    const size_t tile_bytes = static_cast<size_t>(drawn(tile).side) * drawn(tile).side * 4;
+    const size_t held = icon::image_icon_resident_bytes();
+    REQUIRE(held >= cell_bytes + tile_bytes);
+
+    // Still shown: nothing goes.
+    CHECK(icon::release_unused_image_icons() == 0);
+
+    // The picker closes: its cell sizes go, the tile's stays and still draws.
+    lv_obj_delete(grid);
+    const size_t freed = icon::release_unused_image_icons();
+    CHECK(freed >= cell_bytes);
+    CHECK(icon::image_icon_resident_bytes() == held - freed);
+    CHECK(icon::image_icon_resident_bytes() >= tile_bytes);
+    CHECK(glyph_format(tile) == LV_FONT_GLYPH_FORMAT_IMAGE);
+    CHECK(is_red(center_rgb(tile)));
+
+    // The picker opens again: the cell rebuilds from the cache and draws.
+    lv_obj_t* again = lv_obj_create(test_screen());
+    populate_icon_grid(again, kBuiltIns, 2, "", [](const char*) {});
+    lv_obj_t* again_cell = lv_obj_find_by_name(lv_obj_get_child(again, 4), "glyph");
+    REQUIRE(again_cell);
+    CHECK(glyph_format(again_cell) == LV_FONT_GLYPH_FORMAT_IMAGE);
+    CHECK(is_red(center_rgb(again_cell)));
+
+    // The tile goes too: its size is released.
+    lv_obj_delete(tile);
+    lv_obj_delete(again);
+    CHECK(icon::release_unused_image_icons() >= cell_bytes + tile_bytes);
 }
 
 #endif // HELIX_HAS_IMAGE_ICONS

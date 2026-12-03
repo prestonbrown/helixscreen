@@ -46,6 +46,8 @@ class FavoriteMacroConfigModal : public Modal {
     void persist();
     void populate_macro_list();
     void populate_icon_grid();
+    /// The icon the tile draws: the configured one, or "play" when none is set.
+    std::string effective_icon() const;
     void refresh_highlights();
     /// Lights the macro list row naming macro_name_.
     void publish_macro_choice();

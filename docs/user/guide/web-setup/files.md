@@ -49,7 +49,7 @@ The printer checks that it can play the file before it keeps it. A theme can't t
 
 ## Custom icons
 
-The **Custom icons** card lists your own icons, each with a preview. An icon a Home tile shows is marked **in use** with the tile's name, and a file the printer can't use is marked **not used** with the reason.
+The **Custom icons** card lists your own icons, each with a preview and whether it is **one color** (it takes the tile's color) or **full color** (it keeps its own). An icon a Home tile shows is marked **in use** with the tile's name, and a file the printer can't use is marked **not used** with the reason.
 
 To add an icon:
 

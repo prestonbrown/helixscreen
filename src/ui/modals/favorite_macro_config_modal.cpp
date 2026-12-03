@@ -112,6 +112,7 @@ void FavoriteMacroConfigModal::on_show() {
     populate_macro_list();
     populate_icon_grid();
     tile_color::publish_palette(icon_color_);
+    tile_color::publish_icon(effective_icon().c_str());
     spdlog::debug("[FavoriteMacroConfig] Opened: widget={}, macro={}", widget_id_, macro_name_);
 }
 
@@ -226,13 +227,15 @@ void FavoriteMacroConfigModal::populate_macro_list() {
     spdlog::debug("[FavoriteMacroConfigModal] Populated macro list ({} macros)", sorted.size());
 }
 
+std::string FavoriteMacroConfigModal::effective_icon() const {
+    return icon_name_.empty() ? "play" : icon_name_;
+}
+
 void FavoriteMacroConfigModal::populate_icon_grid() {
     if (!icon_grid_)
         return;
 
-    std::string effective = icon_name_.empty() ? "play" : icon_name_;
-
-    helix::ui::populate_icon_grid(icon_grid_, kCuratedIcons, kCuratedIconCount, effective,
+    helix::ui::populate_icon_grid(icon_grid_, kCuratedIcons, kCuratedIconCount, effective_icon(),
                                   [this](const char* name) { select_icon(name); });
 
     spdlog::debug("[FavoriteMacroConfigModal] Populated icon grid ({} icons)", kCuratedIconCount);
@@ -250,11 +253,11 @@ void FavoriteMacroConfigModal::refresh_highlights() {
     publish_macro_choice();
 
     if (icon_grid_) {
-        std::string effective = icon_name_.empty() ? "play" : icon_name_;
-        helix::ui::refresh_icon_grid(icon_grid_, effective);
+        helix::ui::refresh_icon_grid(icon_grid_, effective_icon());
     }
 
     tile_color::publish_selection(icon_color_);
+    tile_color::publish_icon(effective_icon().c_str());
 }
 
 void FavoriteMacroConfigModal::select_macro(const std::string& name) {

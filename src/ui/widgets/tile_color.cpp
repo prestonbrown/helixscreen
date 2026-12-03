@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "tile_color.h"
 
+#include "ui_icon.h"
+
 #include "core/subject.h"
 #include "helix/xml/indexed_subject_pool.h"
 #include "json_utils.h"
@@ -42,6 +44,8 @@ constexpr lv_opa_t kMutedShare = 110;
 
 /// Index of the ringed swatch, or -1.
 helix::Subject s_selected_subject{};
+/// 1 while the selected icon keeps its own colors.
+helix::Subject s_icon_colors_subject{};
 /// tile_color_grid's swatches bind tile_color_swatch_color_<i>.
 std::unique_ptr<helix::xml::IndexedSubjectPool> s_color_pool;
 // Registered once with the widget factories, so it outlives a printer switch.
@@ -102,6 +106,8 @@ void register_subjects() {
                 "tile_color_swatch_color", helix::xml::IndexedSubjectPool::Type::Color);
             s_color_pool->ensure_size(kPaletteSize);
             s_subjects.publish("tile_color_selected", &s_selected_subject);
+            s_icon_colors_subject.init_int(0);
+            s_subjects.publish("tile_color_icon_colors", &s_icon_colors_subject);
         },
         [] { s_color_pool.reset(); });
 }
@@ -124,6 +130,14 @@ void publish_selection(uint32_t rgb) {
         return;
     }
     lv_subject_set_int(&s_selected_subject, palette_index(rgb));
+}
+
+void publish_icon(const char* icon_name) {
+    if (!s_subjects.initialized()) {
+        return;
+    }
+    lv_subject_set_int(&s_icon_colors_subject,
+                       helix::ui::icon::keeps_own_colors(icon_name) ? 1 : 0);
 }
 
 } // namespace helix::tile_color

@@ -322,15 +322,20 @@ TEST_CASE("web_setup icons: the list names each file's state and the tiles showi
     IconsFx fx;
     fx.users = {"Voron: Macro Button"};
     fx.put("broken.png", "\x89PNG\r\n\x1a\n");
+    REQUIRE(helix::test::write_color_png(fx.icons() + "/logo.png", 32, 32));
     const auto r = fx.ep->handle(SetupRoute::GetIcons, "", "");
     REQUIRE(r.status == 200);
     auto j = nlohmann::json::parse(r.body, nullptr, false);
-    REQUIRE(j["icons"].size() == 2);
+    REQUIRE(j["icons"].size() == 3);
     CHECK(j["icons"][0]["name"] == "broken");
     CHECK(j["icons"][0]["status"] == "undecodable");
+    CHECK_FALSE(j["icons"][0].contains("style"));
     CHECK(j["icons"][1]["name"] == "flux");
     CHECK(j["icons"][1]["status"] == "ok");
+    CHECK(j["icons"][1]["style"] == "mono");
     CHECK(j["icons"][1]["used_by"] == nlohmann::json::array({"Voron: Macro Button"}));
+    CHECK(j["icons"][2]["name"] == "logo");
+    CHECK(j["icons"][2]["style"] == "color");
     CHECK(j["max_bytes"] == user_icons::kMaxSourceBytes);
 
     const auto dl = fx.ep->handle(SetupRoute::DownloadIcon, "", "name=flux");

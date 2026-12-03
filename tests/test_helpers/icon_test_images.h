@@ -56,6 +56,43 @@ inline bool write_square_png(const std::string& path, uint32_t w, uint32_t h, bo
     return true;
 }
 
+/// RGBA, @p w x @p h: the centered half-size square opaque, its left half @p left and its
+/// right half @p right (each 0xRRGGBB), the rest transparent black.
+inline std::vector<uint8_t> color_square_rgba(uint32_t w, uint32_t h, uint32_t left,
+                                              uint32_t right) {
+    std::vector<uint8_t> px(static_cast<size_t>(w) * h * 4, 0);
+    for (uint32_t y = h / 4; y < h - h / 4; ++y) {
+        for (uint32_t x = w / 4; x < w - w / 4; ++x) {
+            const uint32_t c = x < w / 2 ? left : right;
+            uint8_t* p = &px[(static_cast<size_t>(y) * w + x) * 4];
+            p[0] = static_cast<uint8_t>(c >> 16);
+            p[1] = static_cast<uint8_t>(c >> 8);
+            p[2] = static_cast<uint8_t>(c);
+            p[3] = 255;
+        }
+    }
+    return px;
+}
+
+/// A PNG of @p rgba; true when written.
+inline bool write_rgba_png(const std::string& path, const std::vector<uint8_t>& rgba, uint32_t w,
+                           uint32_t h) {
+    unsigned char* out = nullptr;
+    size_t size = 0;
+    if (lodepng_encode32(&out, &size, rgba.data(), w, h) != 0) {
+        return false;
+    }
+    write_bytes(path, out, size);
+    free(out);
+    return true;
+}
+
+/// A PNG of color_square_rgba(): a red and green logo on a clear ground by default.
+inline bool write_color_png(const std::string& path, uint32_t w, uint32_t h,
+                            uint32_t left = 0xFF0000, uint32_t right = 0x00FF00) {
+    return write_rgba_png(path, color_square_rgba(w, h, left, right), w, h);
+}
+
 /// RGB of an opaque square_rgba().
 inline std::vector<uint8_t> square_rgb(uint32_t w, uint32_t h) {
     const auto rgba = square_rgba(w, h, false);
@@ -75,6 +112,26 @@ inline void append_bytes(void* context, void* data, int size) {
 
 inline bool write_square_jpg(const std::string& path, uint32_t w, uint32_t h) {
     const auto rgb = square_rgb(w, h);
+    std::string out;
+    if (!stbi_write_jpg_to_func(append_bytes, &out, static_cast<int>(w), static_cast<int>(h), 3,
+                                rgb.data(), 95)) {
+        return false;
+    }
+    write_bytes(path, out.data(), out.size());
+    return true;
+}
+
+/// A JPEG of @p rgba laid on a white ground.
+inline bool write_rgba_jpg(const std::string& path, const std::vector<uint8_t>& rgba, uint32_t w,
+                           uint32_t h) {
+    std::vector<uint8_t> rgb;
+    rgb.reserve(static_cast<size_t>(w) * h * 3);
+    for (size_t i = 0; i < rgba.size(); i += 4) {
+        for (size_t c = 0; c < 3; ++c) {
+            rgb.push_back(static_cast<uint8_t>(
+                (rgba[i + c] * rgba[i + 3] + 255 * (255 - rgba[i + 3])) / 255));
+        }
+    }
     std::string out;
     if (!stbi_write_jpg_to_func(append_bytes, &out, static_cast<int>(w), static_cast<int>(h), 3,
                                 rgb.data(), 95)) {

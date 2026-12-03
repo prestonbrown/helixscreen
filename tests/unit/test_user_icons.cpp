@@ -418,3 +418,122 @@ TEST_CASE("user icons: only a failure the same bytes would repeat is remembered"
     CHECK(convert_once(dir.file("junk.png"), cache, "junk", "k") == Status::NotImage);
     CHECK(std::filesystem::exists(failure_file(cache, "junk", "k")));
 }
+
+namespace {
+
+/// One RGBA pixel.
+struct Px {
+    uint8_t r, g, b, a;
+};
+
+/// @p n copies of @p p, then @p m copies of @p q, as a tight RGBA row.
+std::vector<uint8_t> pixels(size_t n, Px p, size_t m = 0, Px q = {}) {
+    std::vector<uint8_t> out;
+    for (size_t i = 0; i < n + m; ++i) {
+        const Px& v = i < n ? p : q;
+        out.insert(out.end(), {v.r, v.g, v.b, v.a});
+    }
+    return out;
+}
+
+IconStyle classify_row(const std::vector<uint8_t>& rgba) {
+    return classify(rgba.data(), static_cast<uint32_t>(rgba.size() / 4), 1);
+}
+
+} // namespace
+
+TEST_CASE("user icons: a picture keeps its colors only when its pixels carry chroma",
+          "[user_icons]") {
+    // A grey photo whose channels wander a little, as a JPEG's do: mono.
+    std::vector<uint8_t> grey;
+    for (uint8_t v = 0; v < 230; v += 5) {
+        const uint8_t wobble = v % 3 == 0 ? 20 : 0;
+        grey.insert(grey.end(), {v, static_cast<uint8_t>(v + wobble / 2),
+                                 static_cast<uint8_t>(v + wobble), 255});
+    }
+    CHECK(classify_row(grey) == IconStyle::Mono);
+    // A black glyph on white, and on a clear ground: mono.
+    CHECK(classify_row(pixels(10, {0, 0, 0, 255}, 30, {255, 255, 255, 255})) == IconStyle::Mono);
+    const auto glyph = helix::test::square_rgba(16, 16, true);
+    CHECK(classify(glyph.data(), 16, 16) == IconStyle::Mono);
+    // A red and green logo on a clear ground, and a single-color blue icon: color.
+    const auto logo = helix::test::color_square_rgba(16, 16, 0xFF0000, 0x00FF00);
+    CHECK(classify(logo.data(), 16, 16) == IconStyle::Color);
+    CHECK(classify_row(pixels(8, {0, 90, 255, 255}, 24, {0, 0, 0, 0})) == IconStyle::Color);
+    // A colored logo on an opaque white ground: color.
+    CHECK(classify_row(pixels(4, {200, 30, 30, 255}, 60, {255, 255, 255, 255})) ==
+          IconStyle::Color);
+
+    // Chroma: the strongest channel 48 above the weakest counts, 47 does not.
+    CHECK(classify_row(pixels(4, {100, 100, 148, 255})) == IconStyle::Color);
+    CHECK(classify_row(pixels(4, {100, 100, 147, 255})) == IconStyle::Mono);
+    // Share: one in 32 counted pixels is enough, a pixel fewer is not.
+    CHECK(classify_row(pixels(2, {255, 0, 0, 255}, 62, {0, 0, 0, 255})) == IconStyle::Color);
+    CHECK(classify_row(pixels(2, {255, 0, 0, 255}, 63, {0, 0, 0, 255})) == IconStyle::Mono);
+    // Barely visible pixels never count, either way.
+    CHECK(classify_row(pixels(10, {255, 0, 0, 127}, 10, {0, 0, 0, 255})) == IconStyle::Mono);
+    CHECK(classify_row(pixels(1, {255, 0, 0, 255}, 100, {0, 0, 0, 127})) == IconStyle::Color);
+    CHECK(classify_row(pixels(10, {0, 0, 0, 0})) == IconStyle::Mono);
+}
+
+TEST_CASE("user icons: a color picture converts to a 128 px ARGB8888 bin", "[user_icons]") {
+    ScopedTempDir dir("user_icons_color");
+    REQUIRE(helix::test::write_color_png(dir.file("logo.png"), 64, 64));
+    REQUIRE(helix::test::write_rgba_jpg(
+        dir.file("logo.jpg"), helix::test::color_square_rgba(64, 64, 0xFF0000, 0x00FF00), 64, 64));
+    for (const char* f : {"logo.png", "logo.jpg"}) {
+        CAPTURE(f);
+        const std::string out = dir.file(std::string(f) + ".bin");
+        REQUIRE(convert(dir.file(f), out) == Status::Ok);
+        CHECK(bin_style(out) == IconStyle::Color);
+        const auto img = read_bin(out);
+        CHECK(img.header.cf == LV_COLOR_FORMAT_ARGB8888);
+        CHECK(img.header.w == 128);
+        CHECK(img.header.h == 128);
+        CHECK(img.header.stride == 128 * 4);
+        REQUIRE(img.data.size() == 128u * 128u * 4u);
+        // B, G, R, A: the left of the square red, the right green.
+        const auto px = [&](uint32_t x, uint32_t y) {
+            return &img.data[static_cast<size_t>(y) * img.header.stride + x * 4];
+        };
+        const uint8_t* red = px(44, 64);
+        CHECK(red[2] > 220);
+        CHECK(red[1] < 40);
+        CHECK(red[0] < 40);
+        CHECK(red[3] == 255);
+        const uint8_t* green = px(84, 64);
+        CHECK(green[1] > 220);
+        CHECK(green[2] < 40);
+        CHECK(green[3] == 255);
+    }
+    // The PNG's ground stays clear; the JPEG's is its opaque white.
+    const auto png = read_bin(dir.file("logo.png.bin"));
+    CHECK(png.data[(4 * 128 + 4) * 4 + 3] == 0);
+    const auto jpg = read_bin(dir.file("logo.jpg.bin"));
+    CHECK(jpg.data[(4 * 128 + 4) * 4 + 3] == 255);
+    CHECK(jpg.data[(4 * 128 + 4) * 4 + 0] > 240);
+
+    // A mono picture still makes an A8 bin, and the header says which is which.
+    REQUIRE(helix::test::write_square_png(dir.file("ink.png"), 64, 64, true));
+    REQUIRE(convert(dir.file("ink.png"), dir.file("ink.bin")) == Status::Ok);
+    CHECK(bin_style(dir.file("ink.bin")) == IconStyle::Mono);
+    CHECK_FALSE(bin_style(dir.file("gone.bin")).has_value());
+    CHECK_FALSE(bin_style(dir.file("logo.png")).has_value());
+}
+
+TEST_CASE("user icons: the store says which cached icons keep their colors", "[user_icons]") {
+    ScopedTempDir dir("user_icons_store_style");
+    const std::string icons = dir.file("icons");
+    std::filesystem::create_directories(icons);
+    REQUIRE(helix::test::write_color_png(icons + "/logo.png", 32, 32));
+    REQUIRE(helix::test::write_square_png(icons + "/ink.png", 32, 32, true));
+    Store store(icons, dir.file("cache"));
+    store.scan();
+    // Nothing is known before a conversion.
+    CHECK_FALSE(store.style("logo").has_value());
+    REQUIRE_FALSE(store.cached_bin("logo").empty());
+    REQUIRE_FALSE(store.cached_bin("ink").empty());
+    CHECK(store.style("logo") == IconStyle::Color);
+    CHECK(store.style("ink") == IconStyle::Mono);
+    CHECK_FALSE(store.style("nope").has_value());
+}

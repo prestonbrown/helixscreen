@@ -239,6 +239,57 @@ std::string name_of(std::string_view source) {
                                     : std::string();
 }
 
+IconStyle classify(const uint8_t* rgba, uint32_t w, uint32_t h) {
+    if (!rgba) {
+        return IconStyle::Mono;
+    }
+    const size_t n = static_cast<size_t>(w) * h;
+    size_t counted = 0;
+    size_t chromatic = 0;
+    for (size_t i = 0; i < n; ++i) {
+        const uint8_t* p = rgba + i * 4;
+        if (p[3] < kCountedAlphaMin) {
+            continue;
+        }
+        ++counted;
+        const uint8_t hi = std::max({p[0], p[1], p[2]});
+        const uint8_t lo = std::min({p[0], p[1], p[2]});
+        if (hi - lo >= kChromaMin) {
+            ++chromatic;
+        }
+    }
+    return chromatic > 0 && chromatic * kColorShareDivisor >= counted ? IconStyle::Color
+                                                                      : IconStyle::Mono;
+}
+
+std::optional<IconStyle> bin_style(const std::string& bin) {
+    struct stat st {};
+    const int fd = open_regular(bin, &st);
+    if (fd < 0) {
+        return std::nullopt;
+    }
+    lv_image_header_t header{};
+    ssize_t n = 0;
+    do {
+        n = ::read(fd, &header, sizeof(header));
+    } while (n < 0 && errno == EINTR);
+    ::close(fd);
+    if (n != static_cast<ssize_t>(sizeof(header)) || header.magic != LV_IMAGE_HEADER_MAGIC) {
+        return std::nullopt;
+    }
+    if (header.cf == LV_COLOR_FORMAT_A8) {
+        return IconStyle::Mono;
+    }
+    if (header.cf == LV_COLOR_FORMAT_ARGB8888) {
+        return IconStyle::Color;
+    }
+    return std::nullopt;
+}
+
+const char* style_name(IconStyle style) {
+    return style == IconStyle::Color ? "color" : "mono";
+}
+
 std::vector<uint8_t> mono_mask(const uint8_t* rgba, uint32_t w, uint32_t h) {
     const size_t n = static_cast<size_t>(w) * h;
     std::vector<uint8_t> mask(n, 0);
@@ -300,16 +351,35 @@ Status convert(const std::string& src_path, const std::string& out_bin) {
         stbi_image_free(rgba);
         return Status::Undecodable;
     }
+    const int longest = std::max(w, h);
+    const int out_w = std::max(1, (w * static_cast<int>(kIconSide) + longest / 2) / longest);
+    const int out_h = std::max(1, (h * static_cast<int>(kIconSide) + longest / 2) / longest);
+
+    if (classify(rgba, static_cast<uint32_t>(w), static_cast<uint32_t>(h)) == IconStyle::Color) {
+        // Alpha-weighted, so a clear pixel's color does not bleed into the edge beside it.
+        std::vector<uint8_t> argb(static_cast<size_t>(out_w) * out_h * 4);
+        const bool scaled_ok =
+            stbir_resize_uint8_srgb(rgba, w, h, 0, argb.data(), out_w, out_h, 0, 4, 3, 0) != 0;
+        stbi_image_free(rgba);
+        if (!scaled_ok) {
+            return Status::Undecodable;
+        }
+        // LVGL's ARGB8888 holds B, G, R, A in memory.
+        for (size_t i = 0; i < argb.size(); i += 4) {
+            std::swap(argb[i], argb[i + 2]);
+        }
+        return write_lvgl_bin(out_bin, out_w, out_h, static_cast<uint8_t>(LV_COLOR_FORMAT_ARGB8888),
+                              argb.data(), argb.size())
+                   ? Status::Ok
+                   : Status::WriteFailed;
+    }
+
     const std::vector<uint8_t> mask =
         mono_mask(rgba, static_cast<uint32_t>(w), static_cast<uint32_t>(h));
     stbi_image_free(rgba);
     if (std::none_of(mask.begin(), mask.end(), [](uint8_t a) { return a != 0; })) {
         return Status::Blank;
     }
-
-    const int longest = std::max(w, h);
-    const int out_w = std::max(1, (w * static_cast<int>(kIconSide) + longest / 2) / longest);
-    const int out_h = std::max(1, (h * static_cast<int>(kIconSide) + longest / 2) / longest);
     std::vector<uint8_t> scaled(static_cast<size_t>(out_w) * out_h);
     if (!stbir_resize_uint8(mask.data(), w, h, 0, scaled.data(), out_w, out_h, 0, 1)) {
         return Status::Undecodable;
@@ -533,6 +603,15 @@ std::string Store::cached_bin(std::string_view name) {
     }
     spdlog::info("[UserIcons] Imported {} as icon '{}'", icon->filename, icon->name);
     return bin;
+}
+
+std::optional<IconStyle> Store::style(std::string_view name) const {
+    const Icon* icon = find(name);
+    if (!icon || icon->status != Status::Ok) {
+        return std::nullopt;
+    }
+    const std::string key = cache_key(icons_dir_ + "/" + icon->filename);
+    return key.empty() ? std::nullopt : bin_style(cache_file(cache_dir_, name, key));
 }
 
 bool Store::is_converted(std::string_view name) const {

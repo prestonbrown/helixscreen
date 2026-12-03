@@ -96,6 +96,13 @@ void set_source(lv_obj_t* icon, const char* icon_name);
 const char* drawable_or(const char* name, const char* fallback);
 
 /**
+ * True when @p name draws in its own colors (a full-color user icon), so the text color,
+ * the variant and a tile's color choice do not paint it. Registers the icon through the
+ * image-icon resolver when needed; false on a build without image icons.
+ */
+bool keeps_own_colors(const char* name);
+
+/**
  * True when @p name is an icon a tile may keep in its settings: an app icon, or, on a
  * build with image icons, a user icon source (`custom:<name>`) whether or not its file
  * is there now.

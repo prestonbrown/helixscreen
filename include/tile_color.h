@@ -50,8 +50,9 @@ Paint paint_for(uint32_t rgb, TileState state);
 /// inactive tile keeps its hue but drops to the weight of the theme's off state.
 lv_color_t muted(lv_color_t custom, lv_color_t muted_ref);
 
-/// Publish tile_color_swatch_color_<i> and tile_color_selected. Process
-/// lifetime; idempotent. Call before parsing XML that uses tile_color_grid.
+/// Publish tile_color_swatch_color_<i>, tile_color_selected and
+/// tile_color_icon_colors. Process lifetime; idempotent. Call before parsing XML
+/// that uses tile_color_grid.
 void register_subjects();
 
 /// Fill the swatches (the "no colour" entry shows the theme's secondary colour)
@@ -60,5 +61,10 @@ void publish_palette(uint32_t rgb);
 
 /// Ring @p rgb's swatch, or none when it is not in the palette.
 void publish_selection(uint32_t rgb);
+
+/// The icon the configure UI has selected: tile_color_icon_colors is 1 while it keeps
+/// its own colors (icon::keeps_own_colors), which disables the color grid and shows why.
+/// Call when the configure UI opens and whenever its icon changes.
+void publish_icon(const char* icon_name);
 
 } // namespace helix::tile_color
