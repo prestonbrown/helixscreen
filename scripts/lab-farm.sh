@@ -143,8 +143,9 @@ export LAB_DEVICE_ROOT="${LAB_DEVICE_ROOT:-}"
 export LAB_SSH_OPTS="${LAB_SSH_OPTS:-}"
 LAB_SOCK=/tmp/helix-lab.sock
 # Every Moonraker database item the app writes: a whole namespace, or namespace:key for the
-# keys it writes into another client's namespace.
-LAB_DB_ITEMS="helix-screen helixscreen lane_data helix-screen-afc-overrides helix-screen-hh-overrides
+# keys it writes into another client's namespace. webcams holds Moonraker's webcam list,
+# which the remote-screen webcam sync posts to and deletes from at connect.
+LAB_DB_ITEMS="helix-screen helixscreen lane_data webcams helix-screen-afc-overrides helix-screen-hh-overrides
 helix-screen-ifs-overrides helix-screen-spool-tags helix_photos mainsail:general.printername
 fluidd:general.instanceName"
 # The app's rolling config backups (include/app_constants.h): the StateDirectory copy and the
@@ -445,6 +446,42 @@ config_targets() { # <install>
     done
 }
 
+# Every directory the app may keep state in outside its install, as the app sees them: each
+# board's state root (helix_cache_dir.cpp#board_state_roots, the AD5M's legacy one too), the
+# StateDirectory, the $HOME fallback, and the directories holding the config link targets.
+# One line per entry, "S <path> <type> [checksum|link target]", cache/ and logs/ left out,
+# "S <dir> absent" for a missing one, and whether the safe-mode flag exists.
+state_dirs() { # <install>
+    printf '%s\n' /data/.helixscreen /data/helixscreen /user-resource/helixscreen-state \
+        /mnt/UDISK/helixscreen-state /usr/data/helixscreen-state \
+        /opt/config/mod_data/helixscreen-state /srv/helixscreen-state \
+        /userdata/helixscreen-state /var/lib/helixscreen "${HOME:-/root}/.helixscreen"
+    config_targets "$1" | awk '{ print $2 }' | sed 's#/[^/]*$##'
+    for _e in "$(hp "$1")/config"/* "$(hp "$1")/config"/.[!.]*; do
+        [ -L "$_e" ] && [ -d "$(deref "$_e")" ] || continue
+        _t=$(readlink "$_e")
+        case "$_t" in /*) echo "$_t" ;; *) echo "$1/config/$_t" ;; esac
+    done
+}
+state_listing() { # <install>
+    _sum=$(pick_sum)
+    for _d in $(state_dirs "$1" | sort -u); do
+        _h=$(hp "$_d")
+        [ -e "$_h" ] || { echo "S $_d absent"; continue; }
+        find "$_h" 2>/dev/null | sort | while IFS= read -r p; do
+            case "$p" in "$_h"/cache|"$_h"/cache/*|"$_h"/logs|"$_h"/logs/*) continue ;; esac
+            _rel="$_d${p#"$_h"}"
+            if [ -L "$p" ]; then echo "S $_rel l $(readlink "$p")"
+            elif [ -f "$p" ]; then echo "S $_rel f $($_sum < "$p" | awk '{ print $1 }')"
+            elif [ -d "$p" ]; then echo "S $_rel d"
+            else echo "S $_rel o"
+            fi
+        done
+    done
+    if [ -e "$R/tmp/helix-screen-safe-mode.flag" ]; then echo "S /tmp/helix-screen-safe-mode.flag present"
+    else echo "S /tmp/helix-screen-safe-mode.flag absent"; fi
+}
+
 case "$verb" in
 inventory) # <install>
     a=$(app_proc) || a=""
@@ -456,6 +493,7 @@ manifest) # <install> <backup files>: the install's manifest, the config link ta
     # and the config backups' sums
     manifest "$(hp "$1")" | sed 's/^/M /'
     config_targets "$1"
+    state_listing "$1"
     _sum=$(pick_sum)
     for f in $2; do
         if [ -f "$(hp "$f")" ]; then echo "B $f $($_sum < "$(hp "$f")" | awk '{ print $1 }')"
@@ -500,6 +538,11 @@ prepare) # <stage> <install> <files> <dirs> <needs the service API: 0|1>
     for f in $3; do
         [ -L "$HS/config/$f" ] && { echo "PREPARE refused: $1/config/$f is a link"; exit 0; }
     done
+    for d in $4; do
+        [ -L "$HS/config/$d" ] && { echo "PREPARE refused: $1/config/$d is a link"; exit 0; }
+        [ -d "$HS/config/$d" ] && [ -n "$(find "$HS/config/$d" -type l 2>/dev/null)" ] &&
+            { echo "PREPARE refused: $1/config/$d holds a link"; exit 0; }
+    done
     for f in $3; do
         _s=$(deref "$HI/config/$f")
         [ -f "$_s" ] && { cat "$_s" > "$HS/config/$f" || { echo "PREPARE cannot copy $f"; exit 0; }; }
@@ -509,6 +552,9 @@ prepare) # <stage> <install> <files> <dirs> <needs the service API: 0|1>
         [ -d "$_s" ] && { mkdir -p "$HS/config/$d" && cp -R "$_s/." "$HS/config/$d/"; }
     done
     [ -s "$HS/config/settings.json" ] || { echo "PREPARE no settings.json to copy from the install"; exit 0; }
+    # A tool-map restore an earlier session owes is replayed at connect as live G-code; the
+    # staged app owes nothing.
+    echo '{}' > "$HS/config/pending_remap.json"
     [ -L "$HS/config/settings.json" ] && { echo "PREPARE refused: $1/config/settings.json is a link"; exit 0; }
     _env="$HS/config/helixscreen.env"
     [ -f "$_env" ] || : > "$_env"
@@ -1057,6 +1103,7 @@ lf_snapshot_install() {
     sed -n 's/^M //p' <<<"$out" >"$1/manifest.txt"
     sed -n 's/^B //p' <<<"$out" >"$1/backups.txt"
     sed -n 's/^C //p' <<<"$out" >"$1/targets.txt"
+    sed -n 's/^S //p' <<<"$out" >"$1/states.txt"
 }
 
 # Copy each config backup (backups.txt) and each config link target (targets.txt) the
@@ -1103,10 +1150,39 @@ lf_restore_backups() { # <after dir>
 }
 
 # The config link targets the staged app has changed so far, one per line; nothing when none.
+# An empty answer where the baseline lists targets is a failed check, never "no change".
 lf_changed_targets() {
     local now
     now=$(lf_remote targets "$D_INSTALL" | sed -n 's/^C //p')
+    if [ -z "$now" ] && [ -s "$D_OUT/before/targets.txt" ]; then
+        echo "(config link targets: the check got no answer)"
+        return 0
+    fi
     diff <(sort "$D_OUT/before/targets.txt") <(sort <<<"$now") | sed -n 's/^> \([^ ]*\) .*/\1/p'
+}
+
+# The stage's own settings.json, edited where the staged build reads it (no config migration
+# touches these keys): telemetry off, so nothing goes out under the real device's identity;
+# no self-update; and, for every printer, the startup actions that would send G-code or a
+# Moonraker write with no one asking: the one-shot firmware z-offset persistence command
+# recorded as already sent, an owed timelapse-mode restore dropped, and the LED power-on and
+# auto-state switched off. Written back over the copy and read again; 1 on any failure.
+LF_STAGE_SETTINGS_EDIT='
+  .telemetry_enabled = false
+  | .update.auto_mode = 0
+  | if (.printers | type) == "object" then .printers |= with_entries(.value |= (
+        .zoffset_persistence_enable_sent = true
+        | if (.timelapse | type) == "object" then del(.timelapse.pending_mode_restore) else . end
+        | if (.leds | type) == "object" then .leds.led_on_at_start = false
+            | if (.leds.auto_state | type) == "object" then .leds.auto_state.enabled = false else . end
+          else . end))
+    else . end'
+lf_stage_settings() {
+    local src="$D_OUT/stage-settings.orig.json" new="$D_OUT/stage-settings.json"
+    lf_remote catfile "$D_STAGE/config/settings.json" >"$src"
+    jq "$LF_STAGE_SETTINGS_EDIT" "$src" >"$new" 2>/dev/null || return 1
+    lf_ssh "cat > $(shquote "$(lf_hp "$D_STAGE/config/settings.json")")" <"$new" >/dev/null 2>&1 || return 1
+    [ "$(lf_remote catfile "$D_STAGE/config/settings.json")" = "$(cat "$new")" ]
 }
 
 # The dead-man's bound while the restore runs: long enough for one install manifest; and,
@@ -1184,6 +1260,12 @@ lf_restore() {
         fi
         cmp -s "$D_OUT/before/backups.txt" "$final/backups.txt" || what+=("config backups differ after the restore")
         cmp -s "$D_OUT/before/targets.txt" "$final/targets.txt" || what+=("config link targets differ after the restore")
+        # Anything else in the state directories: a moved state root, a device identity, a
+        # stray .pre-restore beside the config, a safe-mode flag.
+        if ! cmp -s "$D_OUT/before/states.txt" "$final/states.txt"; then
+            diff "$D_OUT/before/states.txt" "$final/states.txt" >"$D_OUT/after/states.diff"
+            what+=("state directories differ ($(grep -c '^[<>]' "$D_OUT/after/states.diff") lines, after/states.diff)")
+        fi
     else
         what+=("after-manifest unreadable")
     fi
@@ -1437,6 +1519,9 @@ lf_device() { # <row index>
     fi
     out=$(lf_remote prepare "$D_STAGE" "$D_INSTALL" "$(lf_config_list HELIX_USER_CONFIG_FILES)" \
         "$(lf_config_list HELIX_USER_CONFIG_DIRS)" "$([ "$D_STOP_VIA" = moonraker-service ] && echo 1 || echo 0)")
+    if [ "$out" = "PREPARE ok" ] && ! lf_stage_settings; then
+        out="PREPARE could not turn telemetry off and record the z-offset command in the stage's settings.json"
+    fi
     if [ "$out" != "PREPARE ok" ]; then
         lf_remote rmstage "$D_STAGE" "$D_INSTALL" >/dev/null
         case "$out" in

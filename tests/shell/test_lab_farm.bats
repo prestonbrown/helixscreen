@@ -145,6 +145,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 env >"$here/../launch.env"
 [ -n "${FAKE_STAGE_IGNORES_TERM:-}" ] && export FAKE_IGNORE_TERM=1
 [ -n "${FAKE_STAGE_WRITES_REAL:-}" ] && echo '{"config_version":37}' >"$DEV/pd/config/helixscreen/settings.json"
+# FAKE_STAGE_WRITES: device paths the staged app writes a file at.
+for f in ${FAKE_STAGE_WRITES:-}; do mkdir -p "$(dirname "$DEV$f")"; echo staged >"$DEV$f"; done
 [ -n "${FAKE_STAGE_WRITES_BACKUP:-}" ] && echo staged >"$DEV/var/lib/helixscreen/settings.json.backup"
 exec "$FIX/fakeapp" "$here/helix-screen"
 SH
@@ -172,7 +174,8 @@ for a; do case "$a" in *down.invalid*) exit 255 ;; esac; done
 for last; do :; done
 export ON_DEVICE=1
 case "$last" in
-    *catfile*) [ -n "${FAKE_CORRUPT_CAPTURE:-}" ] && { cat >/dev/null; echo corrupt; exit 0; } ;;
+    *catfile*/var/lib/*) [ -n "${FAKE_CORRUPT_CAPTURE:-}" ] && { cat >/dev/null; echo corrupt; exit 0; } ;;
+    *targets*) [ -n "${FAKE_TARGETS_SILENT:-}" ] && { cat >/dev/null; exit 0; } ;;
     *launch*) [ -n "${FAKE_LAUNCHER_PID:-}" ] && { sh -c "$last" 3>&- | sed "s/^LAUNCHER .*/LAUNCHER $FAKE_LAUNCHER_PID/"; exit 0; } ;;
 esac
 exec sh -c "$last" 3>&-'
@@ -391,6 +394,12 @@ service_running() { [ -n "$(cat "$DEV/svc.pid" 2>/dev/null)" ] && [ -e "$DEV/pro
     env_file="$DEV/pd/config/helixscreen/helixscreen.env"
     sum=$(sha256sum <"$env_file"); mtime=$(stat_mtime "$env_file")
     sleep 1
+    printf '%s\n' '{"printers":{"default":{"moonraker_host":"rig.invalid","timelapse":{"pending_mode_restore":"x"},' \
+        '"leds":{"led_on_at_start":true,"auto_state":{"enabled":true}}}},' \
+        '"update":{"auto_mode":2},"home_layout":{"widgets":[{"id":"temps","enabled":true}]}}' \
+        >"$DEV/pd/config/helixscreen/settings.json"
+    echo '{"printers":{"default":{"backend_index":0}}}' >"$DEV/pd/config/helixscreen/pending_remap.json"
+    ln -s /pd/config/helixscreen/pending_remap.json "$DEV$APP_INSTALL/config/pending_remap.json"
     FAKE_WALK_HOOK='cp -R "$DEV/helix-lab" "$BATS_TEST_TMPDIR/seen"' farm
     [ "$status" -eq 0 ]
     seen="$BATS_TEST_TMPDIR/seen"
@@ -410,6 +419,18 @@ service_running() { [ -n "$(cat "$DEV/svc.pid" 2>/dev/null)" ] && [ -e "$DEV/pro
     grep -qx "HELIX_DATA_DIR=$DEV/helix-lab" "$seen/launch.env"
     grep -qx "HELIX_SERVICE_RESTARTS=1" "$seen/launch.env"
     [ ! -e "$seen/config/restore-user-config.sh" ]
+    grep -qx "HELIX_TMP_DIR=$DEV/helix-lab/tmp" "$seen/launch.env"
+    # Telemetry off, and the one-shot z-offset command recorded as sent, in the stage's copy only.
+    jq -e '.telemetry_enabled == false and .printers.default.zoffset_persistence_enable_sent == true' \
+        "$seen/config/settings.json"
+    # No startup action that sends G-code or a Moonraker write unasked: no timelapse restore,
+    # no LED power-on or auto-state, no owed tool-map replay, no self-update.
+    jq -e '(.printers.default.timelapse | has("pending_mode_restore") | not)
+        and .printers.default.leds.led_on_at_start == false
+        and .printers.default.leds.auto_state.enabled == false and .update.auto_mode == 0' \
+        "$seen/config/settings.json"
+    [ "$(cat "$seen/config/pending_remap.json")" = "{}" ]
+    jq -e 'has("telemetry_enabled") | not' "$DEV/pd/config/helixscreen/settings.json"
     [ "$(sha256sum <"$env_file")" = "$sum" ]
     [ "$(stat_mtime "$env_file")" = "$mtime" ]
 }
@@ -492,7 +513,7 @@ service_running() { [ -n "$(cat "$DEV/svc.pid" 2>/dev/null)" ] && [ -e "$DEV/pro
     before=$(jq -S . "$DB")
     FAKE_WALK_HOOK='jq ".\"helix-screen\".a = 5 | .\"helix-screen\".c = 3 | .lane_data = {x: 1}
         | .mainsail.general.printername = \"lab\" | .mainsail.general.theme = \"dark\"
-        | .\"helix-screen\".obj.x = 9 | .helixscreen = {theme: \"t\"}" \
+        | .\"helix-screen\".obj.x = 9 | .helixscreen = {theme: \"t\"} | .webcams = {cam: {name: \"HelixScreen Screen\"}}" \
         "$DB" >"$DB.n" && mv "$DB.n" "$DB"' farm
     [ "$status" -eq 0 ]
     # The app's own name key goes back; a Mainsail key the app never writes is not touched.
@@ -501,6 +522,7 @@ service_running() { [ -n "$(cat "$DEV/svc.pid" 2>/dev/null)" ] && [ -e "$DEV/pro
     grep -qx "POST helix-screen obj.x" "$OUT/rig/after/db-restore.log"
     refute_grep "obj.y\|obj$" "$OUT/rig/after/db-restore.log"
     grep -qx "DELETE helixscreen theme" "$OUT/rig/after/db-restore.log"
+    grep -qx "DELETE webcams cam" "$OUT/rig/after/db-restore.log"
     [ "$(jq -r .mainsail.general.theme "$DB")" = dark ]
     grep -qx "POST helix-screen a" "$OUT/rig/after/db-restore.log"
     grep -qx "POST mainsail general.printername" "$OUT/rig/after/db-restore.log"
@@ -1176,4 +1198,52 @@ remote_script() {
     [ -s "$OUT/rig/modal-ls.json" ]
     [ "$(cat "$OUT/rig/modal.png")" = PNG ]
     grep -q "^ctl ls" "$CTL_LOG"
+}
+
+@test "a file the staged app adds to a board state root is RESTORE-FAILED; its cache is not counted" {
+    mkdir -p "$DEV/usr/data/helixscreen-state"
+    echo keep >"$DEV/usr/data/helixscreen-state/kept"
+    FAKE_STAGE_WRITES=/usr/data/helixscreen-state/cache/thumb farm
+    [ "$status" -eq 0 ]
+    FAKE_STAGE_WRITES=/usr/data/helixscreen-state/device_id farm
+    [ "$status" -eq 5 ]
+    contains "state directories differ" "$output"
+    grep -q "device_id" "$OUT/rig/after/states.diff"
+}
+
+@test "a stray file beside the real config, or a safe-mode flag, is RESTORE-FAILED" {
+    FAKE_STAGE_WRITES=/pd/config/helixscreen/helixscreen.env.pre-restore farm
+    [ "$status" -eq 5 ]
+    grep -q "helixscreen.env.pre-restore" "$OUT/rig/after/states.diff"
+
+    rm -rf "$OUT" "$LAB_STATE" "$DEV/pd/config/helixscreen/helixscreen.env.pre-restore"
+    FAKE_STAGE_WRITES=/tmp/helix-screen-safe-mode.flag farm
+    [ "$status" -eq 5 ]
+    grep -q "safe-mode.flag present" "$OUT/rig/after/states.diff"
+}
+
+@test "a config link to a directory has that directory checked too" {
+    mkdir -p "$DEV/pd/themes"
+    echo '{}' >"$DEV/pd/themes/dark.json"
+    ln -s /pd/themes "$DEV$APP_INSTALL/config/themes"
+    FAKE_STAGE_WRITES=/pd/themes/new.json farm
+    [ "$status" -eq 5 ]
+    grep -q "/pd/themes/new.json" "$OUT/rig/after/states.diff"
+}
+
+@test "a config target check that gets no answer stops the stage as a failure" {
+    FAKE_TARGETS_SILENT=1 farm
+    [ "$status" -eq 5 ]
+    contains "the check got no answer" "$output"
+    [ ! -s "$WALK_LOG" ]
+}
+
+@test "a payload with a link inside a copied config directory is refused" {
+    mkdir -p "$PAY/stage/config/themes"
+    ln -s "$DEV/decoy" "$PAY/stage/config/themes/evil.json"
+    make_payload
+    farm
+    [ "$status" -eq 2 ]
+    contains "config/themes holds a link" "$output"
+    [ ! -s "$SVC_LOG" ]
 }
