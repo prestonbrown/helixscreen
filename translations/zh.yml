@@ -6899,6 +6899,7 @@ translations:
   '{} of {} points': '{} / {} 个点'
   "{} of {} steps didn't finish": "{}/{} 个步骤未完成"
   '{} of {} steps finished. Review them, then save them all at once.': '已完成 {} 个步骤，共 {} 个。请查看，然后一次性全部保存。'
+  '{} on the linked spool': '{} (关联的料盘)'
   '{} packages to update': '{} 个软件包待更新'
   '{} plucks agree, {} heard': '{} 次拨弦一致，共听到 {} 次'
   '{} preset': '{} 个预设'

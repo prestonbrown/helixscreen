@@ -1234,22 +1234,35 @@ TEST_CASE("CFS a recycled grade the box has no code for goes out as its polymer'
     }
 }
 
-TEST_CASE("CFS a filled grade the box has no code for is not written as its polymer",
+TEST_CASE("CFS a grade the box has no code for is never written as its base polymer",
           "[ams][cfs][firmware_writeback][endless_spool]") {
-    // A carbon-filled PETG prints unlike PETG, so the box gets no material.
+    // The box pairs spools for a runout swap by code: a silk, filled or
+    // harder grade written as plain PLA or PETG would swap in for plain stock.
+    struct Case {
+        const char* material;
+        const char* base_code;
+    };
+    const Case cases[] = {{"Silk PLA", "000001"},          {"PLA+", "000001"},
+                          {"PLA Copper", "000001"},        {"PETG-CF15", "000003"},
+                          {"PETG Carbon Fiber", "000003"}, {"RePETG-CF", "000003"}};
     helix::test::RegisteredWired<CfsRemapHelper> reg;
     auto& b = *reg;
     b.fire_status(make_cfs_notification(
         make_single_unit_box({"-1", "-1", "-1", "-1"}, {"-1", "-1", "-1", "-1"})));
 
-    SlotInfo edit = b.get_slot_info(0);
-    edit.material = "RePETG-CF";
-    edit.brand = "Filament PM";
-    edit.color_rgb = 0x333536;
-    REQUIRE(b.commit_user_edit(0, b.get_slot_info(0), edit).success());
-    REQUIRE_FALSE(b.captured.empty());
-    for (const auto& gcode : b.captured) {
-        CHECK(gcode.find("PART=material_type") == std::string::npos);
+    for (const auto& c : cases) {
+        INFO(c.material);
+        b.captured.clear();
+        SlotInfo edit = b.get_slot_info(0);
+        edit.material = c.material;
+        edit.brand = "ACME";
+        edit.color_rgb = 0x333536;
+        REQUIRE(b.commit_user_edit(0, b.get_slot_info(0), edit).success());
+        REQUIRE_FALSE(b.captured.empty());
+        for (const auto& gcode : b.captured) {
+            CHECK(gcode.find(std::string("PART=material_type DATA=") + c.base_code) ==
+                  std::string::npos);
+        }
     }
 }
 

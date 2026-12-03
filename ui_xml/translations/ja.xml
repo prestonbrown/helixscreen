@@ -6663,6 +6663,7 @@
   <translation tag="{} of {} points" ja="{} / {} 点"/>
   <translation tag="{} of {} steps didn&apos;t finish" ja="{}/{}ステップが未完了"/>
   <translation tag="{} of {} steps finished. Review them, then save them all at once." ja="{}/{} ステップが完了しました。確認してから、まとめて保存してください。"/>
+  <translation tag="{} on the linked spool" ja="{} (リンクされたスプール)"/>
   <translation tag="{} packages to update" ja="更新するパッケージ {} 件"/>
   <translation tag="{} plucks agree, {} heard" ja="{} 回が一致、{} 回検出"/>
   <translation tag="{} preset" ja="{} 個のプリセット"/>

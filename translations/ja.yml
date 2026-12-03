@@ -6899,6 +6899,7 @@ translations:
   '{} of {} points': '{} / {} 点'
   "{} of {} steps didn't finish": "{}/{}ステップが未完了"
   '{} of {} steps finished. Review them, then save them all at once.': '{}/{} ステップが完了しました。確認してから、まとめて保存してください。'
+  '{} on the linked spool': '{} (リンクされたスプール)'
   '{} packages to update': '更新するパッケージ {} 件'
   '{} plucks agree, {} heard': '{} 回が一致、{} 回検出'
   '{} preset': '{} 個のプリセット'

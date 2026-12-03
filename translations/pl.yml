@@ -7118,6 +7118,7 @@ translations:
   '{} of {} points': '{} z {} punktów'
   '{} of {} steps didn''t finish': '{} z {} kroków się nie zakończyło'
   '{} of {} steps finished. Review them, then save them all at once.': Zakończono {} z {} kroków. Przejrzyj je, potem zapisz wszystkie naraz.
+  '{} on the linked spool': '{} na powiązanej szpuli'
   '{} packages to update': 'Pakiety do aktualizacji: {}'
   '{} plucks agree, {} heard': '{} szarpnięć się zgadza, usłyszano {}'
   '{} preset': Ustawienie {}

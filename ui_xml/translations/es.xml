@@ -6663,6 +6663,7 @@
   <translation tag="{} of {} points" es="{} de {} puntos"/>
   <translation tag="{} of {} steps didn&apos;t finish" es="{} de {} pasos no terminaron"/>
   <translation tag="{} of {} steps finished. Review them, then save them all at once." es="{} de {} pasos terminados. Revísalos y luego guárdalos todos a la vez."/>
+  <translation tag="{} on the linked spool" es="{} en la bobina vinculada"/>
   <translation tag="{} packages to update" es="{} paquetes por actualizar"/>
   <translation tag="{} plucks agree, {} heard" es="{} pulsaciones coinciden, {} oídas"/>
   <translation tag="{} preset" es="{} preajuste"/>

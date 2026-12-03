@@ -6663,6 +6663,7 @@
   <translation tag="{} of {} points" en="{} of {} points"/>
   <translation tag="{} of {} steps didn&apos;t finish" en="{} of {} steps didn&apos;t finish"/>
   <translation tag="{} of {} steps finished. Review them, then save them all at once." en="{} of {} steps finished. Review them, then save them all at once."/>
+  <translation tag="{} on the linked spool" en="{} on the linked spool"/>
   <translation tag="{} packages to update" en="{} packages to update"/>
   <translation tag="{} plucks agree, {} heard" en="{} plucks agree, {} heard"/>
   <translation tag="{} preset" en="{} preset"/>

@@ -6663,6 +6663,7 @@
   <translation tag="{} of {} points" zh="{} / {} 个点"/>
   <translation tag="{} of {} steps didn&apos;t finish" zh="{}/{} 个步骤未完成"/>
   <translation tag="{} of {} steps finished. Review them, then save them all at once." zh="已完成 {} 个步骤，共 {} 个。请查看，然后一次性全部保存。"/>
+  <translation tag="{} on the linked spool" zh="{} (关联的料盘)"/>
   <translation tag="{} packages to update" zh="{} 个软件包待更新"/>
   <translation tag="{} plucks agree, {} heard" zh="{} 次拨弦一致，共听到 {} 次"/>
   <translation tag="{} preset" zh="{} 个预设"/>

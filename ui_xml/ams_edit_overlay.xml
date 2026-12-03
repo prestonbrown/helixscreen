@@ -237,6 +237,8 @@
                 style_pad_gap="#space_xs" scrollable="false" hidden="true">
           <bind_flag_if_eq subject="ams_edit_spool_disagrees" flag="hidden" ref_value="0"/>
           <icon src="alert" size="xs" variant="warning"/>
+          <!-- What the spool says leads the line, so a cut falls on the words
+               after it, never on its material and color. -->
           <text_small name="spool_disagreement_text"
                       width="1" flex_grow="1" long_mode="dots" bind_text="ams_edit_spool_disagreement_text"/>
           <lv_obj name="btn_unlink_disagreeing"

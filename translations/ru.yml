@@ -7011,6 +7011,7 @@ translations:
   '{} of {} points': '{} из {} точек'
   "{} of {} steps didn't finish": "{} из {} шагов не завершены"
   '{} of {} steps finished. Review them, then save them all at once.': 'Завершено шагов: {} из {}. Проверьте их и сохраните все сразу.'
+  '{} on the linked spool': '{} на привязанной катушке'
   '{} packages to update': 'Пакетов для обновления: {}'
   '{} plucks agree, {} heard': 'Совпало щипков: {}, услышано: {}'
   '{} preset': '{} пресет'

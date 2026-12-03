@@ -6860,6 +6860,7 @@ translations:
   '{} of {} points': '{} of {} points'
   "{} of {} steps didn't finish": "{} of {} steps didn't finish"
   '{} of {} steps finished. Review them, then save them all at once.': '{} of {} steps finished. Review them, then save them all at once.'
+  '{} on the linked spool': '{} on the linked spool'
   '{} packages to update': '{} packages to update'
   '{} plucks agree, {} heard': '{} plucks agree, {} heard'
   '{} preset': '{} preset'

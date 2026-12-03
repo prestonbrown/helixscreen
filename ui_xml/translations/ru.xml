@@ -6747,6 +6747,7 @@
   <translation tag="{} of {} points" ru="{} из {} точек"/>
   <translation tag="{} of {} steps didn&apos;t finish" ru="{} из {} шагов не завершены"/>
   <translation tag="{} of {} steps finished. Review them, then save them all at once." ru="Завершено шагов: {} из {}. Проверьте их и сохраните все сразу."/>
+  <translation tag="{} on the linked spool" ru="{} на привязанной катушке"/>
   <translation tag="{} packages to update" ru="Пакетов для обновления: {}"/>
   <translation tag="{} plucks agree, {} heard" ru="Совпало щипков: {}, услышано: {}"/>
   <translation tag="{} preset" ru="{} пресет"/>

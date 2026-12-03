@@ -349,7 +349,7 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     [[nodiscard]] std::optional<int> runout_backup_for(int slot) const override;
 
     /// The lane record names a material this box has no code for, its
-    /// polymer's included, and the box reports none for the bay: its
+    /// recycled base included, and the box reports none for the bay: its
     /// same_material groups leave the slot out.
     [[nodiscard]] bool firmware_lacks_slot_material(int slot) const override;
 
@@ -852,15 +852,16 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// A catalog code is written in the full form the box reported it, and an
     /// unreported one only when it is generic (prefix 0, the form a K1's
     /// tn_data.json carries). With none for the material itself and
-    /// MaterialCodeReach::OrPolymer, the generic code of the polymer it prints
-    /// as ("RePETG" and "Silk PLA" take PETG's and PLA's; a filled grade such
-    /// as "PLA-CF" prints differently and takes none). "" when the box has no
-    /// code for it. Caller holds mutex_.
-    enum class MaterialCodeReach { ExactOnly, OrPolymer };
+    /// MaterialCodeReach::OrRecycledBase, a recycled grade takes the code of
+    /// the material it recycles ("RePETG" takes PETG's); every other name stays
+    /// without one ("Silk PLA", "PETG-CF15"), since its base polymer's code
+    /// would pair it with plain stock. "" when the box has no code for it.
+    /// Caller holds mutex_.
+    enum class MaterialCodeReach { ExactOnly, OrRecycledBase };
     [[nodiscard]] std::string
     material_code_locked(const std::string& material, const std::string& brand,
                          const std::string& catalog_id,
-                         MaterialCodeReach reach = MaterialCodeReach::OrPolymer) const;
+                         MaterialCodeReach reach = MaterialCodeReach::OrRecycledBase) const;
 
     /// Whether @p lane's record names a material this stock box has no code
     /// of its own for. The box then carries the previous label's code or its

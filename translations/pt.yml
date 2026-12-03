@@ -6899,6 +6899,7 @@ translations:
   '{} of {} points': '{} de {} pontos'
   "{} of {} steps didn't finish": "{} de {} etapas não terminaram"
   '{} of {} steps finished. Review them, then save them all at once.': '{} de {} etapas concluídas. Revise e depois salve todas de uma vez.'
+  '{} on the linked spool': '{} no carretel vinculado'
   '{} packages to update': '{} pacotes para atualizar'
   '{} plucks agree, {} heard': '{} dedilhadas concordam, {} ouvidas'
   '{} preset': '{} predefinição'

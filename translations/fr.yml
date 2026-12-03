@@ -6911,6 +6911,7 @@ translations:
   '{} of {} points': '{} points sur {}'
   "{} of {} steps didn't finish": "{} étapes sur {} n'ont pas abouti"
   '{} of {} steps finished. Review them, then save them all at once.': '{} étapes sur {} terminées. Vérifiez-les, puis enregistrez-les toutes d''un coup.'
+  '{} on the linked spool': '{} sur la bobine liée'
   '{} packages to update': '{} paquets à mettre à jour'
   '{} plucks agree, {} heard': '{} pincements concordent, {} captés'
   '{} preset': '{} préréglage'
