@@ -106,19 +106,25 @@ struct HttpRangeReader::Attempt {
     int status = 0;
 };
 
+struct HttpRangeReader::Connection {
+    hv::HttpClient client; ///< keep-alive across reads
+    std::mutex inflight_mutex;
+    std::shared_ptr<HttpRequest> inflight; ///< the request cancel() stops
+};
+
 HttpRangeReader::HttpRangeReader(std::string url, ReaderTimeouts timeouts)
-    : url_(std::move(url)), timeouts_(timeouts), client_(std::make_unique<hv::HttpClient>()) {
-    client_->setRecvIdleTimeout(timeouts_.idle_ms);
-    client_->setRecvSlice(timeouts_.slice_ms);
+    : url_(std::move(url)), timeouts_(timeouts), conn_(std::make_unique<Connection>()) {
+    conn_->client.setRecvIdleTimeout(timeouts_.idle_ms);
+    conn_->client.setRecvSlice(timeouts_.slice_ms);
 }
 
 HttpRangeReader::~HttpRangeReader() = default;
 
 void HttpRangeReader::cancel() {
     cancelled_.store(true);
-    std::lock_guard<std::mutex> lock(inflight_mutex_);
-    if (inflight_) {
-        inflight_->Cancel();
+    std::lock_guard<std::mutex> lock(conn_->inflight_mutex);
+    if (conn_->inflight) {
+        conn_->inflight->Cancel();
     }
 }
 
@@ -175,17 +181,17 @@ HttpRangeReader::Attempt HttpRangeReader::request_once(uint64_t offset, uint8_t*
     };
 
     {
-        std::lock_guard<std::mutex> lock(inflight_mutex_);
-        inflight_ = req;
+        std::lock_guard<std::mutex> lock(conn_->inflight_mutex);
+        conn_->inflight = req;
         if (cancelled_.load()) {
             req->Cancel();
         }
     }
     HttpResponse resp;
-    a.rc = client_->send(req.get(), &resp);
+    a.rc = conn_->client.send(req.get(), &resp);
     {
-        std::lock_guard<std::mutex> lock(inflight_mutex_);
-        inflight_.reset();
+        std::lock_guard<std::mutex> lock(conn_->inflight_mutex);
+        conn_->inflight.reset();
     }
     return a;
 }

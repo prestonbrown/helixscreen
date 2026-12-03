@@ -16,11 +16,6 @@
 #include <string>
 #include <string_view>
 
-namespace hv {
-class HttpClient;
-}
-struct HttpRequest;
-
 namespace helix::http_range {
 
 /// A parsed "Content-Range: bytes first-last/total" (inclusive, total known).
@@ -74,18 +69,17 @@ class HttpRangeReader : public IFileRangeReader {
 
   private:
     struct Attempt;
+    /// The connection and the request in flight: libhv types stay in the .cpp.
+    struct Connection;
     /// One request for bytes [offset, offset + len); fills @p dst from its start.
     Attempt request_once(uint64_t offset, uint8_t* dst, size_t len);
 
     std::string url_;
     ReaderTimeouts timeouts_;
-    std::unique_ptr<hv::HttpClient> client_;
+    std::unique_ptr<Connection> conn_;
     std::mutex read_mutex_; ///< one request at a time on the connection
     std::atomic<bool> cancelled_{false};
     std::atomic<uint64_t> size_{0};
-
-    std::mutex inflight_mutex_;
-    std::shared_ptr<HttpRequest> inflight_; ///< the request cancel() stops
 };
 
 } // namespace helix::http_range
