@@ -4,6 +4,7 @@
 #include "user_icons.h"
 
 #include "core/file_io.h"
+#include "fnv1a.h"
 #include "lvgl.h"
 #include "lvgl_image_writer.h"
 #include "stb_alloc_budget.h"
@@ -121,12 +122,14 @@ Status check_bytes(const std::vector<uint8_t>& bytes, ImageFormat* format, int* 
     return Status::Ok;
 }
 
+/// FNV-1a over @p v's bytes, least significant first on every host, so the key a
+/// cache was written with reads the same on a big-endian one.
 uint64_t fnv1a(uint64_t h, uint64_t v) {
+    unsigned char bytes[8];
     for (int i = 0; i < 8; ++i) {
-        h ^= (v >> (i * 8)) & 0xFF;
-        h *= 1099511628211ULL;
+        bytes[i] = static_cast<unsigned char>(v >> (i * 8));
     }
-    return h;
+    return fnv1a64(bytes, sizeof(bytes), h);
 }
 
 } // namespace
@@ -408,7 +411,7 @@ std::string cache_key(const std::string& path) {
     const auto& ctime = st.st_ctim;
 #endif
     // The change time and inode tell apart two same-size files a copy gave one mtime.
-    uint64_t h = 14695981039346656037ULL;
+    uint64_t h = kFnv1aOffsetBasis;
     for (const uint64_t v :
          {kCacheFormat, static_cast<uint64_t>(st.st_size), static_cast<uint64_t>(mtime.tv_sec),
           static_cast<uint64_t>(mtime.tv_nsec), static_cast<uint64_t>(ctime.tv_sec),
