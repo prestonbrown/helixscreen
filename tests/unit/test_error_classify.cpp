@@ -260,6 +260,27 @@ TEST_CASE("raw_detail equals detail when nothing words the text", "[error-center
     REQUIRE(e->raw_detail == e->detail);
 }
 
+TEST_CASE("Command interrupted is quiet only when this host interrupted",
+          "[error-center][classify][2249]") {
+    ClassifyContext ctx;
+    ctx.is_printing = true;
+
+    SECTION("our cancel's HEATER_INTERRUPT") {
+        ctx.interrupt_requested = true;
+        auto e = classify("!! Command interrupted", ctx);
+        REQUIRE(e.has_value());
+        CHECK(e->severity == helix::ErrorSeverity::INFO);
+        CHECK_FALSE(e->sticky);
+    }
+
+    SECTION("nobody here asked for it") {
+        auto e = classify("!! Command interrupted", ctx);
+        REQUIRE(e.has_value());
+        CHECK(e->severity == helix::ErrorSeverity::CRITICAL);
+        CHECK(e->detail == "Command interrupted");
+    }
+}
+
 TEST_CASE("non-error line yields nullopt", "[error-center][classify]") {
     ClassifyContext ctx;
     REQUIRE_FALSE(classify("// AFC_Brush: Clean Nozzle", ctx).has_value());

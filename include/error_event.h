@@ -179,6 +179,10 @@ struct ClassifyContext {
     /// is_paused while a PAUSE is still running, so a fault raised in that gap
     /// still belongs to a job.
     bool is_job_paused = false;
+    /// This host just interrupted a running command (a cancel's
+    /// HEATER_INTERRUPT), so the firmware's "Command interrupted" answers it
+    /// and reports no fault.
+    bool interrupt_requested = false;
 };
 
 /// Which error shape a gcode-response line carries. The two mark different

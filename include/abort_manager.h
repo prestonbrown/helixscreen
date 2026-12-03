@@ -161,6 +161,17 @@ class AbortManager {
      */
     bool is_handling_shutdown() const;
 
+    /**
+     * @brief Whether this abort interrupted a running command
+     *
+     * True once the current abort has sent HEATER_INTERRUPT, while the abort
+     * runs and for kInterruptEchoWindowMs after the send: the firmware's
+     * "Command interrupted" answer can reach the console after the abort has
+     * completed. An abort that never sent it answers false, so an interrupt
+     * nobody here asked for is still reported as a fault.
+     */
+    bool interrupted_a_command() const;
+
     State get_state() const;
 
     HeaterInterruptSupport get_heater_interrupt_support() const;
@@ -215,8 +226,11 @@ class AbortManager {
 
     // Timeout Constants (public for testing)
 
-    static constexpr uint32_t kHeaterInterruptTimeoutMs = 1000;                     ///< 1 second
-    static constexpr uint32_t kProbeTimeoutMs = 2000;                               ///< 2 seconds
+    static constexpr uint32_t kHeaterInterruptTimeoutMs = 1000; ///< 1 second
+    static constexpr uint32_t kProbeTimeoutMs = 2000;           ///< 2 seconds
+    /// How long after HEATER_INTERRUPT its "Command interrupted" answer still
+    /// belongs to the cancel that sent it.
+    static constexpr uint32_t kInterruptEchoWindowMs = 5000;
     static constexpr uint32_t kCancelTimeoutMs = MoonrakerJobAPI::kCancelTimeoutMs; ///< 5 minutes
     static constexpr uint32_t kCancelNudgeMs = 15000;                               ///< 15 seconds
     /// Wait window for klippy_state to reach READY after the recovery service
@@ -252,6 +266,8 @@ class AbortManager {
     std::atomic<HeaterInterruptSupport> heater_interrupt_support_{HeaterInterruptSupport::UNKNOWN};
     std::atomic<int> escalation_level_{0};
     std::atomic<int> commands_sent_{0};
+    /// steady_clock milliseconds when this abort sent HEATER_INTERRUPT; 0 = not sent.
+    std::atomic<int64_t> heater_interrupt_sent_ms_{0};
 
     // Result message from last abort (protected by mutex for thread safety)
     mutable std::mutex message_mutex_;

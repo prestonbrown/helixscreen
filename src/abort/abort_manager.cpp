@@ -19,6 +19,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <chrono>
 #include <cstring>
 
 namespace helix {
@@ -101,6 +102,7 @@ void AbortManager::start_abort(Entry entry) {
 
     spdlog::info("[AbortManager] Starting abort sequence");
     escalation_level_ = 0;
+    heater_interrupt_sent_ms_ = 0;
     {
         std::lock_guard<std::mutex> lock(message_mutex_);
         last_result_message_.clear();
@@ -148,6 +150,22 @@ void AbortManager::start_abort(Entry entry) {
 bool AbortManager::is_aborting() const {
     State current = abort_state_.load();
     return current != State::IDLE && current != State::COMPLETE;
+}
+
+namespace {
+int64_t steady_now_ms() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+               std::chrono::steady_clock::now().time_since_epoch())
+        .count();
+}
+} // namespace
+
+bool AbortManager::interrupted_a_command() const {
+    const int64_t sent = heater_interrupt_sent_ms_.load();
+    if (sent == 0) {
+        return false;
+    }
+    return is_aborting() || steady_now_ms() - sent < kInterruptEchoWindowMs;
 }
 
 bool AbortManager::is_idle() const {
@@ -240,6 +258,7 @@ void AbortManager::try_heater_interrupt() {
     lv_timer_set_repeat_count(t, 1);
     heater_interrupt_timer_.reset(t);
 
+    heater_interrupt_sent_ms_ = steady_now_ms();
     // Send HEATER_INTERRUPT G-code.
     // ERROR_OWNERSHIP_OK: the error advances the abort state machine; "Unknown
     // command" from a printer without it is expected and must stay quiet.

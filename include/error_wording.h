@@ -54,8 +54,11 @@ enum class Category {
 /// How the console presents the message. FollowPrint is the generic rule: a
 /// rejected command blocks while a print runs or is paused, and is a toast
 /// otherwise. Warning is always a toast. Quiet is never shown, only logged and
-/// journaled: a firmware's own bookkeeping that stops nothing.
-enum class Severity { FollowPrint, Warning, Quiet };
+/// journaled: a firmware's own bookkeeping that stops nothing. Interrupt is the
+/// firmware's answer to a command being interrupted: Quiet when this host asked
+/// for the interrupt (ClassifyContext::interrupt_requested), FollowPrint when
+/// nobody here did.
+enum class Severity { FollowPrint, Warning, Quiet, Interrupt };
 
 /// One recognized message.
 struct Classification {

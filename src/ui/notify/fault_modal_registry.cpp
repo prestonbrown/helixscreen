@@ -6,6 +6,8 @@
 #include "ui_modal.h"
 #include "ui_utils.h"
 
+#include "notice.h"
+
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
@@ -171,6 +173,17 @@ int dismiss_fault_modals() {
     }
     return dismissed;
 }
+
+namespace {
+const UiRequestRegistration s_new_job_request{
+    UiRequestKind::DismissStaleFaultModals, [](const UiRequest&) {
+        const int dismissed = hide_fault_modals();
+        if (dismissed > 0) {
+            spdlog::info("[FaultModal] New print started - dismissed {} modal(s) from the last job",
+                         dismissed);
+        }
+    }};
+} // namespace
 
 void set_fault_carrier(lv_obj_t* dialog) {
     // Callers may hold a dialog a backdrop tap already deleted. backdrop_for()
