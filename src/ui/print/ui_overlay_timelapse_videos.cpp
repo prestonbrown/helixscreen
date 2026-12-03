@@ -332,7 +332,9 @@ helix::ThumbnailTarget TimelapseVideosOverlay::measure_thumbnail_target(lv_obj_t
     target.width = static_cast<int>(w);
     target.height = static_cast<int>(h);
     target.fit = helix::ThumbnailFit::Cover;
-    spdlog::debug("[{}] Thumbnail target {}x{} (cover)", get_name(), target.width, target.height);
+    const lv_xml_grid_fit_t fit = lv_xml_responsive_grid_get_fit(video_grid_container_);
+    spdlog::debug("[{}] {} column(s) of {} px; thumbnail target {}x{} (cover)", get_name(),
+                  fit.cols, fit.col_w, target.width, target.height);
     return target;
 }
 

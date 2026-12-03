@@ -4,10 +4,11 @@
 <!-- Timelapse Videos Overlay - Browse, render, and play timelapse recordings -->
 <component>
   <consts>
-    <!-- Video card size per breakpoint. The grid fits as many columns as it
-         can at the minimum width and never stretches a card past the maximum;
-         the height is fixed per tier, and the card's image area takes what its
-         two metadata lines leave. Bigger screens get fewer, larger cards. -->
+    <!-- Video card size per breakpoint. The grid fits as many columns as the
+         minimum width allows (4 at 800x480, 4 to 5 on larger panels) and
+         every card grows to fill its column; the maximum sits above 1.5x the
+         minimum so it only binds on a single column. The height is fixed per
+         tier, and the image area takes what the two metadata lines leave. -->
     <px name="timelapse_card_min_w_tiny" value="130"/>
     <px name="timelapse_card_min_w_small" value="140"/>
     <px name="timelapse_card_min_w_medium" value="150"/>
@@ -15,10 +16,10 @@
     <px name="timelapse_card_min_w_xlarge" value="200"/>
     <px name="timelapse_card_min_w_xxlarge" value="240"/>
     <px name="timelapse_card_max_w_small" value="230"/>
-    <px name="timelapse_card_max_w_medium" value="230"/>
-    <px name="timelapse_card_max_w_large" value="260"/>
-    <px name="timelapse_card_max_w_xlarge" value="300"/>
-    <px name="timelapse_card_max_w_xxlarge" value="340"/>
+    <px name="timelapse_card_max_w_medium" value="240"/>
+    <px name="timelapse_card_max_w_large" value="270"/>
+    <px name="timelapse_card_max_w_xlarge" value="320"/>
+    <px name="timelapse_card_max_w_xxlarge" value="380"/>
     <px name="timelapse_card_height_tiny" value="120"/>
     <px name="timelapse_card_height_small" value="130"/>
     <px name="timelapse_card_height_medium" value="147"/>
