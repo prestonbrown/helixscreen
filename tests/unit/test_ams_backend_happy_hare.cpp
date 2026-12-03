@@ -7795,3 +7795,32 @@ TEST_CASE("Happy Hare TTG remap is the routing an unremapped print runs with",
                                                     ams.collect_firmware_routing(), false, false)
                     .has_block());
 }
+
+TEST_CASE("a gate's filament name follows Happy Hare through a clear and a new spool",
+          "[ams][happy_hare][lane_sources]") {
+    TuningRig rig;
+    rig.connect();
+    const auto frame = [](const char* name, const char* material, int spool) {
+        return nlohmann::json{{"gate_filament_name", {"PETG", "PETG", "", name}},
+                              {"gate_material", {"PETG", "PETG", "", material}},
+                              {"gate_spool_id", {22, 20, -1, spool}}};
+    };
+    rig.reg->feed_mmu_status(frame("ABS Black", "ABS", 9));
+    rig.reg->feed_mmu_status(frame("", "", -1));
+    helix::ui::UpdateQueue::instance().drain();
+    const auto firmware = [&rig]() {
+        return *helix::ams::lane_sources(rig.reg->lane_id(3)).firmware;
+    };
+    CHECK_FALSE(firmware().spool_name.has_value());
+
+    const SlotInfo original = rig.reg->get_slot_info(3);
+    SlotInfo edited = original;
+    edited.spoolman_id = 19;
+    edited.material = "PETG";
+    edited.spool_name = "PETG Clear";
+    REQUIRE(rig.reg->commit_user_edit(3, original, edited).success());
+    rig.reg->feed_mmu_status(frame("PETG Clear", "PETG", 19));
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(firmware().spool_name == std::optional<std::string>("PETG Clear"));
+    CHECK_FALSE(helix::ams::lane_sources(rig.reg->lane_id(3)).pending.has_value());
+}
