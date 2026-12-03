@@ -44,6 +44,9 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// HelixScreen's full lane record holds the colors; the narrowed record
     /// beside AFC's or Happy Hare's own (holds_extras_only) does not.
     [[nodiscard]] bool stores_multi_color() const override;
+    /// The narrowed record holds no colors, and no translucency unless the
+    /// firmware states it, so an edit of them has no echo to wait for.
+    void narrow_edit_to_echoes(helix::ams::Observation& edit) const override;
     AmsSubscriptionBackend(IMoonrakerAPI* api, helix::IMoonrakerClient* client);
     ~AmsSubscriptionBackend() override;
 
@@ -658,14 +661,15 @@ class AmsSubscriptionBackend : public AmsBackend {
                                          const std::string& material,
                                          std::optional<bool> translucent = std::nullopt);
 
-    /// An edit's pending colour, material and remaining weight, restated as
-    /// the firmware will store them (@p material normalized, @p color snapped,
-    /// @p remaining_weight_g rounded), so the edit stands until those echo
-    /// rather than for the whole pending timeout. Only a field the pending edit
-    /// holds, and holds differently, is restated.
+    /// An edit's pending colour, material and weights, restated as the
+    /// firmware will store them (@p material normalized, @p color snapped, the
+    /// weights rounded), so the edit stands until those echo rather than for
+    /// the whole pending timeout. Only a field the pending edit holds, and
+    /// holds differently, is restated.
     void restate_pending_as_stored(int slot_index, std::optional<uint32_t> color,
                                    const std::string& material,
-                                   std::optional<float> remaining_weight_g = std::nullopt);
+                                   std::optional<float> remaining_weight_g = std::nullopt,
+                                   std::optional<float> total_weight_g = std::nullopt);
     /// The two answers to a firmware write of a person's edit, for
     /// execute_gcode(): once Klipper has run it, @p recorded is saved as
     /// @p slot_index's lane record; if Klipper rejects it, nothing is saved,

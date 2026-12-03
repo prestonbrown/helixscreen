@@ -35,9 +35,14 @@ class AmsBackendMock : public AmsBackend,
                        public IDryer,
                        public IPrintRouting {
   public:
-    /// The mock keeps whatever an edit gives a slot, colors included.
+    /// The mock keeps whatever an edit gives a slot, colors included, unless
+    /// a test says otherwise (set_stores_multi_color_for_testing()).
     [[nodiscard]] bool stores_multi_color() const override {
-        return true;
+        return stores_multi_color_;
+    }
+    /// Test hook: answer stores_multi_color() as an extras-only store does.
+    void set_stores_multi_color_for_testing(bool value) {
+        stores_multi_color_ = value;
     }
 
     friend class AmsBackendMockTimingTestAccess;
@@ -907,6 +912,7 @@ class AmsBackendMock : public AmsBackend,
     // flip this to exercise the FilamentConsumptionTracker gating path.
     bool tracks_consumption_natively_ = false;
     bool firmware_owns_lane_identity_ = false;
+    bool stores_multi_color_ = true;
     bool bypass_is_virtual_ = false;
 
     // Test override for tool->slot identity mapping. False in production;

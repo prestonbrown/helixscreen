@@ -414,6 +414,17 @@ bool AmsSubscriptionBackend::stores_multi_color() const {
     return override_store_ != nullptr && !override_store_->holds_extras_only();
 }
 
+void AmsSubscriptionBackend::narrow_edit_to_echoes(helix::ams::Observation& edit) const {
+    if (!lane_records_private()) {
+        return;
+    }
+    edit.multi_color_hexes.reset();
+    edit.color_mode.reset();
+    if (!firmware_states_translucency()) {
+        edit.translucent.reset();
+    }
+}
+
 bool AmsSubscriptionBackend::lane_records_private() const {
     std::lock_guard<std::mutex> lock(mutex_);
     return override_store_ != nullptr && override_store_->holds_extras_only();
@@ -639,7 +650,8 @@ bool AmsSubscriptionBackend::mirror_firmware_identity_locked(int slot_index, uin
 void AmsSubscriptionBackend::restate_pending_as_stored(int slot_index,
                                                        std::optional<uint32_t> color,
                                                        const std::string& material,
-                                                       std::optional<float> remaining_weight_g) {
+                                                       std::optional<float> remaining_weight_g,
+                                                       std::optional<float> total_weight_g) {
     const helix::ams::LaneId lane = lane_id(slot_index);
     const auto pending = helix::ams::lane_sources(lane).pending;
     if (!pending.has_value()) {
@@ -656,7 +668,10 @@ void AmsSubscriptionBackend::restate_pending_as_stored(int slot_index,
         *pending->remaining_weight_g != *remaining_weight_g) {
         stored.remaining_weight_g = *remaining_weight_g;
     }
-    if (stored.color_rgb || stored.material || stored.remaining_weight_g) {
+    if (total_weight_g && pending->total_weight_g && *pending->total_weight_g != *total_weight_g) {
+        stored.total_weight_g = *total_weight_g;
+    }
+    if (stored.color_rgb || stored.material || stored.remaining_weight_g || stored.total_weight_g) {
         helix::ams::file_pending(lane, stored);
     }
 }

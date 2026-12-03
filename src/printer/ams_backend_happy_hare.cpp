@@ -931,49 +931,49 @@ void AmsBackendHappyHare::apply_gate_binding_locked(const happy_hare::MmuStatusD
         spdlog::trace("[AMS HappyHare] Parsed gate_temperature for {} gates", gate_temps.size());
     }
 
-    // gate_name (v4): per-gate filament names
-    if (identity.name) {
-        const auto& gate_names = *identity.name;
-        for (size_t i = 0; i < gate_names.size(); ++i) {
-            auto* entry = slots_.get_mut(static_cast<int>(i));
-            if (!entry || !gate_names[i]) {
-                continue;
-            }
-            const std::string& name = *gate_names[i];
-            entry->info.color_name = name;
-            auto& reading = gate_reading_locked(static_cast<int>(i));
-            if (name.empty()) {
-                reading.spool_name.reset();
-            } else {
-                reading.spool_name = name;
-            }
-        }
-        spdlog::trace("[AMS HappyHare] Parsed gate_name for {} gates", gate_names.size());
-    }
-
-    // Fallback: gate_filament_name (EMU uses this instead of gate_name)
+    // gate_name and gate_filament_name (EMU and 4.x publish only the latter)
+    // name a gate together: its gate_name where that is set, else its
+    // gate_filament_name, an empty one clearing it. Each key's last word per
+    // gate is kept, since a frame carries only the keys that changed.
     //
-    // The record's precedence is decided on what this parse has read, never on
+    // The precedence is decided on what the MMU states, never on
     // SlotInfo::color_name: a user's own name is merged into that field, so
     // asking it would let a person's edit choose which of the MMU's two keys
     // the vendor-cache record believes.
-    if (identity.filament_name) {
-        const auto& names = *identity.filament_name;
-        for (size_t i = 0; i < names.size(); ++i) {
-            auto* entry = slots_.get_mut(static_cast<int>(i));
-            if (!entry || !names[i]) {
-                continue;
-            }
-            const std::string& name = *names[i];
-            if (entry->info.color_name.empty()) {
-                entry->info.color_name = name;
-            }
-            auto& reading = gate_reading_locked(static_cast<int>(i));
-            if (!reading.spool_name.has_value() && !name.empty()) {
-                reading.spool_name = name;
+    std::set<int> named;
+    const auto keep_names = [&](const happy_hare::GateArray<std::string>& names,
+                                std::vector<std::string>& kept) {
+        if (!names) {
+            return;
+        }
+        kept.resize(std::max(kept.size(), names->size()));
+        for (size_t i = 0; i < names->size(); ++i) {
+            if ((*names)[i]) {
+                kept[i] = *(*names)[i];
+                named.insert(static_cast<int>(i));
             }
         }
-        spdlog::trace("[AMS HappyHare] Parsed gate_filament_name for {} gates", names.size());
+    };
+    keep_names(identity.name, gate_name_raw_);
+    keep_names(identity.filament_name, gate_filament_name_raw_);
+    for (int gate : named) {
+        auto* entry = slots_.get_mut(gate);
+        if (!entry) {
+            continue;
+        }
+        const auto kept = [gate](const std::vector<std::string>& names) {
+            return static_cast<size_t>(gate) < names.size() ? names[static_cast<size_t>(gate)]
+                                                            : std::string();
+        };
+        const std::string gate_name = kept(gate_name_raw_);
+        const std::string name = gate_name.empty() ? kept(gate_filament_name_raw_) : gate_name;
+        entry->info.color_name = name;
+        auto& reading = gate_reading_locked(gate);
+        if (name.empty()) {
+            reading.spool_name.reset();
+        } else {
+            reading.spool_name = name;
+        }
     }
 
     // ttg_map (tool-to-gate mapping): update both legacy and registry tool maps.
@@ -3020,6 +3020,17 @@ AmsError AmsBackendHappyHare::apply_user_edit(int slot_index, const SlotInfo& in
         // Record the user's identity in the override store: the gate map cannot
         // hold brand / spool_name / total weight / colour name at all.
         persist_user_record_locked(slot_index, info);
+    }
+
+    // From 4.2 the gate map holds the weights, and states them back in whole
+    // grams whether this edit writes them or Happy Hare takes a linked spool's.
+    if (weights) {
+        const auto whole = [](float grams) {
+            return grams >= 0.0F ? std::optional<float>(static_cast<float>(gate_map_grams(grams)))
+                                 : std::nullopt;
+        };
+        restate_pending_as_stored(slot_index, std::nullopt, std::string(),
+                                  whole(info.remaining_weight_g), whole(info.total_weight_g));
     }
 
     // Set when the material could not be expressed as a G-code parameter. Reported
