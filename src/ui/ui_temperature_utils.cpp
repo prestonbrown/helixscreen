@@ -9,6 +9,7 @@
 #include "lvgl/src/others/translation/lv_translation.h"
 #include "moonraker_types.h"
 #include "printer_state.h"
+#include "remote_screen_settings_manager.h"
 #include "safety_settings_manager.h"
 #include "spdlog/spdlog.h"
 #include "theme_manager.h"
@@ -18,6 +19,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <unordered_map>
 #include <utility>
 
 namespace helix {
@@ -458,6 +460,23 @@ std::string resolve_cooldown_gcode(const helix::PrinterTemperatureState& temps) 
         extruder_names.push_back(name);
     }
     return build_cooldown_gcode(cooldown.gcode, extruder_names, temps.chamber_heater_name());
+}
+
+int displayed_reading_deci(lv_subject_t* subject) {
+    if (!subject) {
+        return 0;
+    }
+    const int reading = lv_subject_get_int(subject);
+    // What each heater's readouts show; kept with nobody watching too, so a hold that
+    // starts when a viewer arrives starts from the value on screen.
+    static std::unordered_map<const lv_subject_t*, int> shown;
+    auto [it, fresh] = shown.try_emplace(subject, reading);
+    if (fresh || !helix::RemoteScreenSettingsManager::instance().viewer_watching()) {
+        it->second = reading;
+    } else {
+        it->second = held_reading_deci(it->second, reading);
+    }
+    return it->second;
 }
 
 } // namespace temperature

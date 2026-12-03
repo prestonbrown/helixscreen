@@ -369,7 +369,7 @@ static void current_temp_observer_cb(lv_observer_t* observer, lv_subject_t* subj
         return;
     }
 
-    int deci = lv_subject_get_int(subject);
+    const int deci = helix::ui::temperature::displayed_reading_deci(subject);
     data->current_deci = deci;
     data->current_temp = deci_to_degrees(deci);
 
@@ -655,8 +655,7 @@ static void ui_temp_display_apply_cb(lv_xml_parser_state_t* state, const char** 
             if (subject && data && data->current_label) {
                 lv_subject_add_observer_obj(subject, current_temp_observer_cb, data->current_label,
                                             nullptr);
-                // Set initial value
-                int deci = lv_subject_get_int(subject);
+                const int deci = helix::ui::temperature::displayed_reading_deci(subject);
                 data->current_deci = deci;
                 data->current_temp = deci_to_degrees(deci);
                 format_deci_temp(data->current_text_buf, sizeof(data->current_text_buf), deci);

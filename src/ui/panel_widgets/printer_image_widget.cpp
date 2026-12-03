@@ -787,10 +787,10 @@ void PrinterImageWidget::update_callouts() {
         publish(shown, value, k, text, value ? heater_display(cur, tgt).temp : std::string());
     };
 
-    heater(read_int_or_zero(ps.temperature_state().get_active_extruder_temp_subject()),
+    heater(displayed_reading_deci(ps.temperature_state().get_active_extruder_temp_subject()),
            read_int_or_zero(ps.temperature_state().get_active_extruder_target_subject()), true,
            &s_callout_nozzle_shown, CalloutKind::Nozzle, &s_callout_nozzle_text);
-    const int bed_cur = read_int_or_zero(ps.temperature_state().get_bed_temp_subject());
+    const int bed_cur = displayed_reading_deci(ps.temperature_state().get_bed_temp_subject());
     const int bed_tgt = read_int_or_zero(ps.temperature_state().get_bed_target_subject());
     heater(bed_cur, bed_tgt, true, &s_callout_bed_shown, CalloutKind::Bed, &s_callout_bed_text);
     const HeatState bed_heat = heater_display(bed_cur, bed_tgt).state;
@@ -802,7 +802,7 @@ void PrinterImageWidget::update_callouts() {
         // DECLARATIVE_OK: heat color comes from get_heating_state_color()
         lv_obj_set_style_bg_color(glow, get_heating_state_color(bed_heat), LV_PART_MAIN);
     }
-    heater(read_int_or_zero(ps.temperature_state().get_chamber_temp_subject()),
+    heater(displayed_reading_deci(ps.temperature_state().get_chamber_temp_subject()),
            read_int_or_zero(ps.temperature_state().get_chamber_effective_target_subject()),
            read_int_or_zero(ps.capabilities_state().subject(Capability::HasChamber)) != 0,
            &s_callout_chamber_shown, CalloutKind::Chamber, &s_callout_chamber_text);

@@ -2,10 +2,18 @@
 
 #include "ui/fan_spin_animation.h"
 
+#include "remote_screen_settings_manager.h"
+
 namespace helix::ui {
 
 void fan_spin_anim_cb(void* var, int32_t value) {
-    lv_obj_set_style_transform_rotation(static_cast<lv_obj_t*>(var), value, 0);
+    auto* icon = static_cast<lv_obj_t*>(var);
+    const int32_t angle =
+        helix::RemoteScreenSettingsManager::instance().viewer_watching() ? 0 : value;
+    // Held still, every frame would otherwise re-set the same angle and repaint.
+    if (lv_obj_get_style_transform_rotation(icon, LV_PART_MAIN) == angle)
+        return;
+    lv_obj_set_style_transform_rotation(icon, angle, 0);
 }
 
 void fan_spin_stop(lv_obj_t* icon) {
