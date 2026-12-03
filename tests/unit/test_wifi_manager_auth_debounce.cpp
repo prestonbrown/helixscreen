@@ -145,7 +145,7 @@ TEST_CASE("WiFiManager: a CONNECTED for another network does not answer the join
     REQUIRE(WiFiManagerTestAccess::grace_pending(*wm));
 
     SECTION("the fallback network's CONNECTED leaves the failure to the grace window") {
-        WiFiManagerTestAccess::fire_connected(*wm, wifi_connected_event_data("Home"));
+        WiFiManagerTestAccess::fire_connected(*wm, helix::wifi::wifi_connected_event_data("Home"));
         lv_timer_handler_safe();
         REQUIRE(calls == 0);
         REQUIRE(WiFiManagerTestAccess::grace_pending(*wm));
@@ -156,7 +156,8 @@ TEST_CASE("WiFiManager: a CONNECTED for another network does not answer the join
     }
 
     SECTION("the requested network's CONNECTED is the success") {
-        WiFiManagerTestAccess::fire_connected(*wm, wifi_connected_event_data("Hotspot"));
+        WiFiManagerTestAccess::fire_connected(*wm,
+                                              helix::wifi::wifi_connected_event_data("Hotspot"));
         lv_timer_handler_safe();
         REQUIRE(calls == 1);
         CHECK(last_success);

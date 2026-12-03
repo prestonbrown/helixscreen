@@ -124,6 +124,8 @@ std::vector<WiFiNetwork> wifi_merge_networks_by_ssid(const std::vector<WiFiNetwo
     return kept;
 }
 
+namespace helix::wifi {
+
 namespace {
 constexpr std::string_view kConnectedSsidKey = "ssid=";
 } // namespace
@@ -152,6 +154,8 @@ std::pair<WiFiResult, std::string> wifi_connect_failed_event_parse(const std::st
         return {WiFiResult::CONNECTION_FAILED, data};
     return {static_cast<WiFiResult>(*code), data.substr(colon + 1)};
 }
+
+} // namespace helix::wifi
 
 void WifiBackend::register_event_callback(const std::string& name,
                                           std::function<void(const std::string&)> callback) {

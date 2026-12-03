@@ -267,6 +267,8 @@ struct WiFiNetwork {
  */
 std::vector<WiFiNetwork> wifi_merge_networks_by_ssid(const std::vector<WiFiNetwork>& networks);
 
+namespace helix::wifi {
+
 /**
  * @brief "CONNECTED" event data naming the network the link joined
  *
@@ -287,6 +289,8 @@ std::string wifi_connect_failed_event_data(WiFiResult result, const std::string&
 /// The result and message in "CONNECT_FAILED" event data (CONNECTION_FAILED
 /// when the data carries no result).
 std::pair<WiFiResult, std::string> wifi_connect_failed_event_parse(const std::string& data);
+
+} // namespace helix::wifi
 
 /**
  * @brief Abstract WiFi backend interface

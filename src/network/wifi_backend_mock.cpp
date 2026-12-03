@@ -358,7 +358,7 @@ void WifiBackendMock::connect_thread_func() {
     spdlog::info("[WifiBackend] Mock: Connected to '{}', IP: {}", connecting_ssid_,
                  ip); // PII_OK: mock backend, fixture SSIDs
 
-    dispatch_event("CONNECTED", wifi_connected_event_data(connecting_ssid_));
+    dispatch_event("CONNECTED", helix::wifi::wifi_connected_event_data(connecting_ssid_));
 }
 
 // Status Queries

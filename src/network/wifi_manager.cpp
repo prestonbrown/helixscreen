@@ -1775,7 +1775,7 @@ void WiFiManager::handle_connected(const std::string& event_data) {
     // A join is answered only by a CONNECTED for the network it asked for. The
     // link settling on another saved network (a rejected key, then a fallback)
     // leaves the join to its own failure: the auth grace or the watchdog.
-    const std::optional<std::string> joined = wifi_connected_event_ssid(event_data);
+    const std::optional<std::string> joined = helix::wifi::wifi_connected_event_ssid(event_data);
     bool other_network = false;
     std::string requested;
     {
@@ -1982,7 +1982,7 @@ void WiFiManager::handle_auth_failed(const std::string& event_data) {
 }
 
 void WiFiManager::handle_connect_failed(const std::string& event_data) {
-    auto [result, message] = wifi_connect_failed_event_parse(event_data);
+    auto [result, message] = helix::wifi::wifi_connect_failed_event_parse(event_data);
     spdlog::warn("[WiFiManager] Join failed (backend thread): {}", message);
     helix::ui::queue_update<ConnectCallbackData>(
         std::make_unique<ConnectCallbackData>(

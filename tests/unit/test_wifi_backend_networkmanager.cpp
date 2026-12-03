@@ -1095,7 +1095,7 @@ TEST_CASE("NM backend: a saved join activates the stored profile with no passwor
     SECTION("a refused permission stays a permission error") {
         std::atomic<int> failed_result{-1};
         backend.register_event_callback("CONNECT_FAILED", [&](const std::string& d) {
-            failed_result = static_cast<int>(wifi_connect_failed_event_parse(d).first);
+            failed_result = static_cast<int>(helix::wifi::wifi_connect_failed_event_parse(d).first);
         });
         fake.fail_all("Error: Connection activation failed: Not authorized to control networking.");
         REQUIRE(backend.connect_saved_network("Home").success());
