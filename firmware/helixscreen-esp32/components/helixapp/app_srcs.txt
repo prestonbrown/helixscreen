@@ -76,9 +76,6 @@
 # references every breakpoint tier's font symbols by address, so the other tiers'
 # faces are satisfied by aliases to real medium-tier faces in font_aliases.cpp rather
 # than compiling their glyph data — see that file's header for the full symbol set.
-lib/lv_markdown/deps/md4c/md4c.c
-lib/lv_markdown/src/lv_markdown.c
-lib/lv_markdown/src/lv_markdown_style.c
 lib/monocypher/monocypher.c
 lib/monocypher/monocypher-ed25519.c
 src/abort/abort_manager.cpp
@@ -592,11 +589,6 @@ src/ui/theme/theme_palette_publisher.cpp
 src/ui/filament/tool_change_request.cpp
 src/ui/filament/tool_heads_model.cpp
 src/ui/filament/tool_picker.cpp
-src/platform/input/touch_calibration.cpp
-src/ui/calibration/touch_calibration_layout.cpp
-src/ui/calibration/touch_calibration_controller.cpp
-src/ui/calibration/touch_calibration_panel.cpp
-src/ui/calibration/touch_calibration_session.cpp
 src/ui/tour/first_run_tour.cpp
 src/ui/tour/tour_overlay.cpp
 src/ui/tour/tour_steps.cpp
@@ -717,7 +709,6 @@ src/ui/controls/ui_led_control_overlay.cpp
 src/ui/ui_lock_screen.cpp
 src/ui/controls/ui_maintenance_overlay.cpp
 src/ui/filament/ui_manual_pull_prompt.cpp
-src/ui/components/ui_markdown.cpp
 src/ui/ui_modal.cpp
 src/ui/ui_nav_backdrop.cpp
 src/ui/ui_nav_manager.cpp
@@ -867,7 +858,6 @@ src/ui/components/ui_text_input.cpp
 src/ui/settings/ui_theme_editor_overlay.cpp
 src/ui/settings/ui_theme_editor_menu.cpp
 src/ui/notify/ui_toast_manager.cpp
-src/ui/calibration/ui_touch_calibration_overlay.cpp
 src/ui/filament/ui_unload_lane_choice.cpp
 src/ui/ui_utils.cpp
 src/ui/lvgl_offscreen.cpp

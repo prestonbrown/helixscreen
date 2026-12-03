@@ -220,6 +220,12 @@ constexpr bool is_auxiliary_geometry(FeatureType t) {
     return t == FeatureType::Custom || t == FeatureType::WipeTower;
 }
 
+/// Outer walls, overhangs included: the perimeter that forms the part's skin. One
+/// rule for the 2D and GLES rim lights and the 2D crease shading.
+constexpr bool is_outer_wall(FeatureType t) {
+    return t == FeatureType::OuterWall || t == FeatureType::OverhangWall;
+}
+
 /**
  * @brief Is this feature type visible on the outside of the print?
  *
@@ -229,8 +235,7 @@ constexpr bool is_auxiliary_geometry(FeatureType t) {
  * names features keeps every extrusion rather than losing the whole mesh.
  */
 constexpr bool is_exterior_feature(FeatureType t) {
-    return t == FeatureType::OuterWall || t == FeatureType::OverhangWall ||
-           t == FeatureType::TopSurface || t == FeatureType::BottomSurface ||
+    return is_outer_wall(t) || t == FeatureType::TopSurface || t == FeatureType::BottomSurface ||
            t == FeatureType::Bridge || t == FeatureType::Skirt || t == FeatureType::Brim ||
            t == FeatureType::Support;
 }

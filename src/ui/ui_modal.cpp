@@ -8,7 +8,9 @@
 #include "ui_effects.h"
 #include "ui_event_safety.h"
 #include "ui_keyboard_manager.h"
+#if !defined(HELIX_PLATFORM_ESP32)
 #include "ui_markdown.h"
+#endif
 #include "ui_next_tick.h"
 #include "ui_utils.h"
 #include "ui_widget_ref.h"
@@ -105,6 +107,17 @@ template <typename Fn> static void for_each_in_tree(lv_obj_t* obj, Fn&& fn) {
     }
 }
 
+// The firmware registers no <ui_markdown> widget (xml_registration.cpp), so no
+// object there can own its user_data slot.
+static bool markdown_owns_user_data(const lv_obj_t* obj) {
+#if defined(HELIX_PLATFORM_ESP32)
+    (void)obj;
+    return false;
+#else
+    return ui_markdown_owns_user_data(obj);
+#endif
+}
+
 // Clear user_data on an object tree to prevent stale pointer dispatch.
 // Subclasses that stash `this` there rely on this: ClogDetectionConfigModal
 // walks up looking for the first non-null user_data and casts it to its own type
@@ -116,7 +129,7 @@ template <typename Fn> static void for_each_in_tree(lv_obj_t* obj, Fn&& fn) {
 static void clear_user_data_in_tree(lv_obj_t* root) {
     for_each_in_tree(root, [](lv_obj_t* obj) {
         if (lv_obj_get_user_data(obj) != nullptr && !ui_button_owns_user_data(obj) &&
-            !ui_markdown_owns_user_data(obj)) {
+            !markdown_owns_user_data(obj)) {
             lv_obj_set_user_data(obj, nullptr);
         }
     });
