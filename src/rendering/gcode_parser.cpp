@@ -163,7 +163,8 @@ int ParsedGCodeFile::find_layer_at_z(float z) const {
 
 // GCodeParser Implementation
 
-GCodeParser::GCodeParser() {
+GCodeParser::GCodeParser(float arc_chord_tolerance_mm)
+    : arc_chord_tolerance_mm_(arc_chord_tolerance_mm) {
     reset();
 }
 
@@ -476,7 +477,7 @@ void GCodeParser::parse_arc_command(std::string_view line, bool clockwise) {
             sweep += 2.0f * static_cast<float>(M_PI);
     }
 
-    const int num_segments = arc_segment_count(radius, sweep);
+    const int num_segments = arc_segment_count(radius, sweep, arc_chord_tolerance_mm_);
 
     float total_e_delta = has_extrusion ? (new_e - current_e_) : 0.0f;
     bool is_extruding = has_extrusion && total_e_delta > 0.00001f;
@@ -1302,6 +1303,7 @@ ParsedGCodeFile GCodeParser::finalize(bool whole_file) {
     result.nozzle_diameter_mm = metadata_nozzle_diameter_;
 
     result.layer_height_mm = metadata_layer_height_;
+    result.arc_chord_tolerance_mm = arc_chord_tolerance_mm_;
     result.first_layer_height_mm = metadata_first_layer_height_;
     result.extrusion_width_mm = metadata_extrusion_width_;
     result.perimeter_extrusion_width_mm = metadata_perimeter_extrusion_width_;
@@ -1916,16 +1918,16 @@ GCodeHeaderMetadata extract_header_metadata_from_content(const std::string& cont
 
 // Lightweight tool-change scan (memory-safe; no geometry model)
 
-int arc_segment_count(float radius_mm, float sweep_rad) {
+int arc_segment_count(float radius_mm, float sweep_rad, float tolerance_mm) {
     const float sweep = std::abs(sweep_rad);
     // A chord never strays more than the diameter from its arc, so an arc no
     // wider than the tolerance is one chord whatever its sweep.
-    if (!(radius_mm > kArcChordToleranceMm / 2.0f) || !(sweep > 0.0f)) {
+    if (!(radius_mm > tolerance_mm / 2.0f) || !(sweep > 0.0f)) {
         return 1;
     }
     // A chord spanning angle a deviates from its arc by r * (1 - cos(a / 2)),
     // so the widest angle within tolerance is 2 * acos(1 - tol / r).
-    const float max_step = 2.0f * std::acos(1.0f - kArcChordToleranceMm / radius_mm);
+    const float max_step = 2.0f * std::acos(1.0f - tolerance_mm / radius_mm);
     const float needed = std::ceil(sweep / max_step);
     if (!(needed < static_cast<float>(kMaxArcSegments))) {
         return kMaxArcSegments;

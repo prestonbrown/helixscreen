@@ -583,8 +583,13 @@ static void ui_gcode_viewer_load_file_async(lv_obj_t* obj, const char* file_path
 #else
     const bool gpu_given_up = true;
 #endif
+    // The same answer the build step below gives: only a parse the 2D preview
+    // alone draws takes the coarser arc chords.
+    const float arc_tolerance_mm = (!gpu_given_up && !st->is_using_2d_mode())
+                                       ? helix::gcode::kArcChordTolerance3DMm
+                                       : helix::gcode::kArcChordTolerance2DMm;
     st->start_build([st, obj = helix::ui::WeakWidget(obj), path = std::string(file_path), gen,
-                     default_rgb, measured_rate, gpu_given_up]() {
+                     default_rgb, measured_rate, gpu_given_up, arc_tolerance_mm]() {
         auto result = std::make_unique<AsyncBuildResult>();
 
         try {
@@ -594,7 +599,7 @@ static void ui_gcode_viewer_load_file_async(lv_obj_t* obj, const char* file_path
                 result->success = false;
                 result->error_msg = "Failed to open file: " + path;
             } else {
-                helix::gcode::GCodeParser parser;
+                helix::gcode::GCodeParser parser(arc_tolerance_mm);
                 std::string line;
 
                 // Poll cancellation while parsing, not just after it.
@@ -833,6 +838,12 @@ void helix::gcode_viewer::start_on_demand_3d_build(gcode_viewer_state_t* st, lv_
     const helix::gcode::ParsedGCodeFile* file = st->gcode_file.get();
     const uint32_t default_rgb = default_3d_extrusion_rgb();
     const float measured_rate = planning_render_rate();
+    // The file was parsed for the 2D preview; its coarser arc chords are kept
+    // rather than reading the file again.
+    if (file && file->arc_chord_tolerance_mm != helix::gcode::kArcChordTolerance3DMm) {
+        spdlog::debug("[GCode Viewer] On-demand 3D build from a 2D parse ({} mm arc chords)",
+                      file->arc_chord_tolerance_mm);
+    }
 
     struct OnDemandBuild {
         std::unique_ptr<helix::gcode::RibbonGeometry> geometry;
