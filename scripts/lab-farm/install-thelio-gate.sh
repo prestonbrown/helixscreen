@@ -7,17 +7,19 @@
 #   install-thelio-gate.sh <helix-dev address> [--commit REF] [--dest DIR] [--gh PATH]
 #
 # From the main checkout this script lives in, it copies scripts/lab-farm/thelio-gate.sh and
-# scripts/helix-claim as of REF (default HEAD) into DIR (default
-# ~/.local/libexec/helix-lab-gate), writes gate.conf (the main checkout's claim store, the gh
-# to run, the commit) and SHA256SUMS of all three, makes them read-only (files 0500/0400,
+# scripts/helix-claim as of REF (default origin/main, fetched first: the checkout's own HEAD
+# may be anyone's branch) into DIR (default ~/.local/libexec/helix-lab-gate; no spaces, since
+# sshd runs command= through a shell), writes gate.conf (the main checkout's claim store, the
+# gh to run, the commit) and SHA256SUMS of all three, makes them read-only (files 0500/0400,
 # the directory 0500), and prints the authorized_keys line for helix-dev's key, restricted to
-# <helix-dev address>. Run it again to install another commit. The gate refuses to run when a
-# file no longer matches its sum.
+# <helix-dev address>. gh is kept as given (default the one on PATH), never resolved through
+# a link: a snap gh must be run by its own name. Run it again to install another commit. The
+# gate refuses to run when a file no longer matches its sum.
 
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-addr="" ref=HEAD dest="${XDG_DATA_HOME:-$HOME/.local}/libexec/helix-lab-gate" gh=""
+addr="" ref="" dest="${XDG_DATA_HOME:-$HOME/.local}/libexec/helix-lab-gate" gh=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --commit) ref="${2:?--commit needs a ref}"; shift 2 ;;
@@ -32,8 +34,15 @@ done
 [[ "$addr" =~ ^[0-9A-Za-z.:/,*-]+$ ]] || { echo "install-thelio-gate: '$addr' is no address pattern" >&2; exit 2; }
 [ -n "$gh" ] || gh=$(command -v gh) || { echo "install-thelio-gate: no gh on PATH; pass --gh" >&2; exit 2; }
 [ -x "$gh" ] || { echo "install-thelio-gate: $gh is not executable" >&2; exit 2; }
-gh=$(realpath "$gh")
+case "$gh" in /*) ;; *) gh="$(cd "$(dirname "$gh")" && pwd)/$(basename "$gh")" ;; esac
+"$gh" --version >/dev/null 2>&1 || { echo "install-thelio-gate: $gh --version failed" >&2; exit 2; }
 dest=$(realpath -m "$dest")
+[[ "$dest" =~ ^[A-Za-z0-9._/-]+$ ]] || { echo "install-thelio-gate: '$dest' holds a character sshd's command= would split on" >&2; exit 2; }
+if [ -z "$ref" ]; then
+    git -C "$HERE" fetch -q origin main ||
+        { echo "install-thelio-gate: fetching origin/main failed; pass --commit" >&2; exit 2; }
+    ref=origin/main
+fi
 
 common=$(git -C "$HERE" rev-parse --path-format=absolute --git-common-dir)
 claims="$(dirname "$common")/.helix-claims"

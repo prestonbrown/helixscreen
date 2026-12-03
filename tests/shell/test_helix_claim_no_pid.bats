@@ -13,7 +13,7 @@ setup() {
     mkdir -p "$HELIX_CLAIM_DIR"
 }
 
-@test "a pid-less claim stays LIVE after its taker exits, refuses a second take, and releases by hand" {
+@test "a pid-less claim stays LIVE after its taker exits, refuses a second take, and releases only with --force" {
     run "$CLAIM" take device:rig lab-smoke --no-pid --note "nightly"
     [ "$status" -eq 0 ]
     contains "CLAIMED device:rig (pid none)" "$output"
@@ -24,7 +24,16 @@ setup() {
     run "$CLAIM" take device:rig lab-smoke --no-pid
     [ "$status" -eq 1 ]
     contains "REFUSED: already claimed" "$output"
+    # Nothing else stops any session dropping it, so a plain release is refused, naming the note.
     run "$CLAIM" release device:rig
+    [ "$status" -eq 1 ]
+    contains "REFUSED: a claim no process owns (note: nightly)" "$output"
+    [ -n "$(ls "$HELIX_CLAIM_DIR")" ]
+    # An empty owner would match every such claim.
+    run "$CLAIM" release-if-owned-by "" device:rig
+    [ "$status" -ne 0 ]
+    [ -n "$(ls "$HELIX_CLAIM_DIR")" ]
+    run "$CLAIM" release device:rig --force
     [ "$status" -eq 0 ]
     run "$CLAIM" check device:rig
     contains "FREE" "$output"

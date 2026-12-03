@@ -77,7 +77,7 @@ ln_log() { echo "[$(date -u +%H:%M:%S)] lab-farm-nightly: $*"; }
 ln_scrub() {
     sed -E 's#[A-Za-z0-9._-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*#<host>#g; s#@# at #g
             :ip
-            s#(^|[^0-9.])[0-9]{1,3}(\.[0-9]{1,3}){3}([^0-9.]|$)#\1<address>\3#
+            s#(^|[^0-9])[0-9]{1,3}(\.[0-9]{1,3}){3}(\.?([^0-9.]|$))#\1<address>\3#
             t ip
             s#\[[0-9A-Fa-f:]*:[0-9A-Fa-f:]*\]#<address>#g
             s#[0-9A-Fa-f]*::[0-9A-Fa-f:]*#<address>#g

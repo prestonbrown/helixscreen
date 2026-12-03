@@ -16,8 +16,16 @@ lab_gate_ssh() {
     ssh "${opts[@]}" "$LAB_NIGHTLY_GATE" "$@"
 }
 
-# lab_gate_host_known: 0 when the gate's host key is in the known-hosts file ssh will read.
+# lab_gate_host_known: 0 when the gate's host key is in the known-hosts file ssh will read,
+# under the name ssh looks it up by: the host an ssh-config alias resolves to, and
+# [host]:port for a port other than 22.
 lab_gate_host_known() {
-    local host=${LAB_NIGHTLY_GATE#*@}
-    ssh-keygen -F "$host" -f "${LAB_NIGHTLY_GATE_KNOWN_HOSTS:-$HOME/.ssh/known_hosts}" >/dev/null 2>&1
+    local cfg host port name
+    cfg=$(ssh -G "$LAB_NIGHTLY_GATE" 2>/dev/null) || return 1
+    host=$(awk '$1 == "hostname" { print $2; exit }' <<<"$cfg")
+    port=$(awk '$1 == "port" { print $2; exit }' <<<"$cfg")
+    [ -n "$host" ] || return 1
+    name=$host
+    [ -z "$port" ] || [ "$port" = 22 ] || name="[$host]:$port"
+    ssh-keygen -F "$name" -f "${LAB_NIGHTLY_GATE_KNOWN_HOSTS:-$HOME/.ssh/known_hosts}" >/dev/null 2>&1
 }

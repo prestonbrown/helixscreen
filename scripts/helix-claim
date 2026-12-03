@@ -789,6 +789,8 @@ release-if-owned-by)
     # Release only when the claim names this exact pid, so a hook cannot drop a
     # claim a session is holding across several commits.
     owner=${1:-}; res=$(canon "${2:-}")
+    # An empty pid would match every claim no process owns.
+    [ -n "$owner" ] || die "usage: helix-claim release-if-owned-by <pid> <resource>: the pid is empty"
     f="$CLAIM_DIR/$(slug "$res").json"
     [ -f "$f" ] || exit 0
     body=$(tr -d '\n' < "$f")
@@ -800,7 +802,9 @@ release)
     # sides: it hands the lock away and the holder is never told. So a claim a
     # DIFFERENT live process holds is refused here, and --force is the only way
     # past it. A stale claim, a pid-less one, and your own still release freely,
-    # which is what teardown-worktree.sh needs to clear a dead tree's claim.
+    # which is what teardown-worktree.sh needs to clear a dead tree's claim. A claim
+    # taken with --no-pid (owner_kind none) has no owner to tell, so it too needs
+    # --force: nothing else would stop any session dropping it.
     force=0; res=""
     while [ $# -gt 0 ]; do
         case $1 in
@@ -817,6 +821,12 @@ release)
             printf 'REFUSED: held by another live session\n'
             describe "$f"
             printf '  release it from that session, or --force if you know it is abandoned\n'
+            exit 1
+        fi
+        if [ "$(json_get "$(tr -d '\n' < "$f")" owner_kind)" = none ]; then
+            printf 'REFUSED: a claim no process owns (note: %s)\n' "$(sed -n 's/^  "note": "\(.*\)"$/\1/p' "$f")"
+            describe "$f"
+            printf '  --force releases it, once whoever took it is done with it\n'
             exit 1
         fi
     fi
@@ -841,7 +851,8 @@ helix-claim - advisory claims on resources shared between agent sessions
   check <resource>                            FREE | LIVE | STALE (exit 1 if LIVE)
   list                                        all claims with derived liveness
   release <resource> [--force]                drop your claim; refuses one another
-                                              live session holds unless forced
+                                              live session holds, and one no process
+                                              owns (--no-pid), unless forced
   release-if-owned-by <pid> <resource>        drop it only if that pid claimed it
   held-by-other <resource>                    exit 0 if ANOTHER live session holds it
   run heavy:<what> [--note X] -- <cmd...>     hold heavy:<what> while cmd runs and

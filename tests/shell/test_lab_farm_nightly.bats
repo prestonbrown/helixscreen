@@ -43,11 +43,14 @@ echo "make $*" >>"$CALLS"
 exit 0
 SH
     printf '#!/bin/sh\n[ -z "${FAKE_DOCKER_DOWN:-}" ]\n' >"$T/mock/docker"
-    printf '#!/bin/sh\n[ -z "${FAKE_HOST_UNKNOWN:-}" ]\n' >"$T/mock/ssh-keygen"
+    # ssh-keygen -F: known unless FAKE_HOST_UNKNOWN; the name it was asked for is kept.
+    printf '#!/bin/sh\necho "$2" >"$CALLS.keygen"\n[ -z "${FAKE_HOST_UNKNOWN:-}" ]\n' >"$T/mock/ssh-keygen"
     # ssh: every call logged; a report's body kept, one file per report. FAKE_GATE_REFUSES=1
     # answers the first report 126, as the gate does a body it refuses.
     cat >"$T/mock/ssh" <<'SH'
 #!/bin/bash
+# ssh -G: what the ssh config resolves the destination to (FAKE_SSH_PORT, default 22).
+[ "$1" = -G ] && { printf 'user u\nhostname gate-host.invalid\nport %s\n' "${FAKE_SSH_PORT:-22}"; exit 0; }
 for last; do :; done
 echo "ssh $*" >>"$CALLS"
 if [ "$last" = report-1910 ]; then
@@ -94,11 +97,12 @@ install_gate() {
     PATH=$REAL_PATH git -C "$MAIN" -c user.name=t -c user.email=t@t.invalid commit -qm gate
     cat >"$T/gh" <<'SH'
 #!/bin/bash
+[ "$1" = --version ] && { [ -z "${FAKE_GH_BROKEN:-}" ]; exit; }
 echo "gh $*" >>"$CALLS"
 cat >"$BATS_TEST_TMPDIR/gh.body"
 SH
     chmod +x "$T/gh"
-    PATH=$REAL_PATH run "$MAIN/scripts/lab-farm/install-thelio-gate.sh" 10.9.8.7 --dest "$GATE_DIR" --gh "$T/gh"
+    PATH=$REAL_PATH run "$MAIN/scripts/lab-farm/install-thelio-gate.sh" 10.9.8.7 --commit HEAD --dest "$GATE_DIR" --gh "$T/gh"
     [ "$status" -eq 0 ]
     INSTALL_OUT=$output
     export HELIX_GATE_LOG="$T/gate.log"
@@ -122,6 +126,26 @@ teardown() {
     (cd "$GATE_DIR" && sha256sum --strict -c SHA256SUMS)
     grep -qx "HELIX_GATE_CLAIM_DIR=$(cd "$MAIN" && pwd)/.helix-claims" "$GATE_DIR/gate.conf"
     contains "restrict,command=\"$GATE_DIR/thelio-gate.sh\",from=\"10.9.8.7\" " "$INSTALL_OUT"
+}
+
+@test "the installer wants a commit it can name, a dest sshd can run, and a gh that answers, kept as given" {
+    install_gate
+    inst="$MAIN/scripts/lab-farm/install-thelio-gate.sh"
+    # No --commit: origin/main, and this checkout has no origin.
+    PATH=$REAL_PATH run "$inst" 10.9.8.7 --dest "$T/other" --gh "$T/gh"
+    [ "$status" -eq 2 ]
+    contains "fetching origin/main failed; pass --commit" "$output"
+    PATH=$REAL_PATH run "$inst" 10.9.8.7 --commit HEAD --dest "$T/with space" --gh "$T/gh"
+    [ "$status" -eq 2 ]
+    [ ! -e "$T/with space" ]
+    FAKE_GH_BROKEN=1 PATH=$REAL_PATH run "$inst" 10.9.8.7 --commit HEAD --dest "$T/other" --gh "$T/gh"
+    [ "$status" -eq 2 ]
+    contains "--version failed" "$output"
+    ln -s "$T/gh" "$T/gh-link"
+    PATH=$REAL_PATH run "$inst" 10.9.8.7 --commit HEAD --dest "$T/other" --gh "$T/gh-link"
+    [ "$status" -eq 0 ]
+    grep -qx "HELIX_GATE_GH=$T/gh-link" "$T/other/gate.conf"
+    chmod -R u+w "$T/other"
 }
 
 @test "a claim taken through the gate lands in the main checkout's store, owned by no process, and stays LIVE" {
@@ -261,6 +285,8 @@ EOF
     run_dir=$(ls -d "$T/state/runs/"*)
     grep -qF "lab-farm cwd=$T/repo claim=$run_dir/runner/scripts/lab-farm/claim-via-gate.sh state=$T/state --devices ad5m,ad5x,c5pro,cc1,k1c --out $run_dir/out --payload-dir $T/repo/build/lab $FAKE_SHA" "$CALLS"
     grep -qF "lab-farm PATH=$HOME/bin:$HOME/.local/bin:" "$CALLS"
+    # The gate's host key is looked up under the name ssh resolves the destination to.
+    [ "$(cat "$CALLS.keygen")" = gate-host.invalid ]
     [ "$(head -n 1 "$T/state/results.jsonl")" = '{"device":"old"}' ]
     [ "$(wc -l <"$T/state/results.jsonl")" -eq 4 ]
     refute_grep "report-1910" "$CALLS"
@@ -282,12 +308,12 @@ EOF
 }
 
 @test "failed devices post one scrubbed comment naming each device, verdict, reason, step, commit and artifacts" {
-    FAKE_VERDICTS="k1c:FAIL:walk failed: settings-row_sound: no opener (root@192.168.1.5, 10.0.0.1,10.0.0.2)|cc1:RESTORE-FAILED:stage at /home/someone/x [fe80::2] zeus.local|ad5m:PASS:ok|ad5x:NOT-A-PASS:the staged app never answered ping" \
+    FAKE_VERDICTS="k1c:FAIL:walk failed: settings-row_sound: no opener (root@192.168.1.5, 10.0.0.1,10.0.0.2, seen at 10.0.0.3.)|cc1:RESTORE-FAILED:stage at /home/someone/x [fe80::2] zeus.local|ad5m:PASS:ok|ad5x:NOT-A-PASS:the staged app never answered ping" \
         FAKE_FARM_RC=5 run "$NIGHTLY"
     [ "$status" -eq 5 ]
     [ "$(grep -c "report-1910" "$CALLS")" -eq 1 ]
     body=$(cat "$T/report.0")
-    contains "**k1c** FAIL: walk failed: settings-row_sound: no opener (<host>, <address>,<address>)" "$body"
+    contains "**k1c** FAIL: walk failed: settings-row_sound: no opener (<host>, <address>,<address>, seen at <address>.)" "$body"
     contains "first failing step: settings-row_sound: click refused" "$body"
     contains "**cc1** RESTORE-FAILED: stage at ~/x <address> <local>" "$body"
     contains "**ad5x** NOT-A-PASS: the staged app never answered ping" "$body"
@@ -360,6 +386,9 @@ EOF
     FAKE_HOST_UNKNOWN=1 run "$NIGHTLY"
     [ "$status" -eq 2 ]
     contains "the gate's host key is not known" "$output"
+    # A port other than 22 is looked up as [host]:port.
+    FAKE_SSH_PORT=2222 FAKE_HOST_UNKNOWN=1 run "$NIGHTLY"
+    [ "$(cat "$CALLS.keygen")" = "[gate-host.invalid]:2222" ]
     echo 'HELIX_K1C_PASSWORD=pw' >"$T/env"
     run "$NIGHTLY"
     [ "$status" -eq 2 ]

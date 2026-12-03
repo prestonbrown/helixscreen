@@ -119,7 +119,9 @@ claim)
             refuse "release of a claim the nightly does not hold"
         fi
         gate_log "ALLOWED claim release $res"
-        HELIX_CLAIM_DIR="$CLAIM_DIR" exec "$CLAIM" release "$res"
+        # The tag says the nightly took it, which is all --force overrides for a claim no
+        # process owns.
+        HELIX_CLAIM_DIR="$CLAIM_DIR" exec "$CLAIM" release "$res" --force
         ;;
     check)
         [ "${#w[@]}" -eq 3 ] || refuse "check takes only the resource"
