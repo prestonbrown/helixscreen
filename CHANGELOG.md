@@ -5,6 +5,108 @@ All notable changes to HelixScreen will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0-alpha.6] - 2026-12-03
+
+The sixth alpha of the 1.2 line, published to the dev channel only. It brings a tip forming tuner and a hub-blocked recovery dialog for AFC, custom icons you can add yourself, timelapse videos that play from a remote printer without downloading first, more settings in Web Setup, a faster screen saver, and the fixes from stable 1.1.2. Alphas are development builds: expect rough edges, and stay on the stable or beta channel for a printer you depend on.
+
+### Added
+
+**Filament and AFC**
+
+- **Tip forming tuner** (#2187) - Advanced > Calibration > Tip forming tunes AFC's own tip forming. Pick a lane and your hotend, run a pass, then tap the picture that matches the tip: clean taper, long hair, fat and ribbed, or blob. The next pass adjusts the values to match. Save writes them to `[AFC_form_tip]` in AFC.cfg and keeps the comments on the lines it changes, and leaving without saving puts AFC's own values back. The tuner is not offered when AFC uses a custom tip forming macro, and it refuses to run while unloads cut the filament.
+- **Hub-blocked recovery** (#2186) - when an AFC load fails during a print because filament is still in the hub, the pause dialog shows whether the hub reads clear. From there you can feed or retract the lane in steps, or eject the lane whose filament is stuck. It then loads the tool and offers Resume once the tool reads loaded.
+- **Remove filament after an eject** (#2188) - on an ACE under AFC, the feeders keep their grip on the strand. A finished eject now offers "Remove filament", a prompt to press the lane's lever and pull the strand out. It shows the lane's state live, enables Done once the lane reads empty, and offers Load It Back. An aborted or failed eject offers nothing.
+- **Preheat for what is in the nozzle** - an unload, swap or purge now heats for the hottest material it has to melt, including the one already in the toolhead. Macro temperature prefills follow the same rule.
+- **Up to 64 INDX tools** (#2230) - the AMS screen and overview handle up to 64 tools. When a unit's loose spools don't fit, they scroll sideways instead of shrinking. The K-Touch stays at 12 tools.
+- **Unit colors on more units** (#2127) - Night Owl and Quattro Box take the colors you picked. A long press on a unit's drawing opens that unit's color settings in Multi-Filament System Management.
+
+**Appearance and screens**
+
+- **Custom icons** (#939) - PNG, JPG or BMP pictures appear in every icon picker under "Your icons". Add them to the `helixscreen/icons` folder of the printer's config (usually `~/printer_data/config/helixscreen/icons/`) or upload them on Web Setup's Files tab. Each picture can be up to 512 KB and 512x512 pixels, and up to 64 are offered. Black-and-white icons take the tile's color and follow the theme. Color pictures keep their own colors, and the Macro Button and Power cards turn off their color choice while one is picked. Custom icons are not available on the K-Touch.
+- **Toolhead pictures** (#2225) - the MedusaHC toolhead is redrawn from photos of a running machine, and the Auto toolhead style now picks it on a MedusaHC. The Snapmaker U1's toolhead is also redrawn from photos of the head.
+- **Compact file details** - the file detail strip puts the print history on the filename line and the stats in one wrapping row, which makes it about a third shorter. Long values end in dots inside their cell.
+- **Home screen editing** - in edit mode, pressing and dragging picks up any widget, while a quick flick still turns the carousel. The long press that enters edit mode no longer selects a widget, and a flick on a one-page home no longer leaves you on an empty page.
+- **Catalog pickers pick on a tap** - tapping a row in the spool editor's or the presets' catalog picker picks it right away, and the Select button is gone.
+
+**Timelapse**
+
+- **Stream a remote printer's timelapse** - tapping a video stored on another host plays it right away instead of downloading it first. If the stream fails before the first frame, it falls back to the download. Streaming needs an ffmpeg that can read http; without one, videos download as before.
+- **Timelapse playback on Android** - videos play inside the app on the hardware decoder, including videos that start on dark frames or are paused for a long time.
+
+**Web Setup**
+
+- **More settings from the browser** (#1604) - the Settings tab adds cards for LED settings, the label printer and barcode scanner, material temperatures and print cost, Z offset by material, fan names and sensor roles, and a theme editor with export and import. One Apply, Discard and Revert now covers the whole tab. New LED G-code typed in the browser doesn't take effect until someone taps Save on the printer's screen.
+
+**Updates**
+
+- **Dev falls back to GitHub** - if the CDN can't be reached, the Dev channel reads GitHub's newest prerelease and installs it only through a signed manifest. Every release, alphas included, now attaches a manifest signed with its own key.
+
+### Fixed
+
+**Wi-Fi**
+
+- **Saved networks join without the password**, and a mistyped password never replaces a working one. A long press on a network still opens the password entry. A hotspot that disappears falls back to your home network, and a join that is interrupted leaves no half-saved entry. See 1.1.2 for the details.
+
+**Presets**
+
+- **Branded filament slots heat to the product's temperatures** - the Home preheat tile, the heater screens, the pressure advance and PID panels, and the Filament screen now use the temperatures of the product attached to a slot instead of the generic material's. A branded slot saved without a temperature uses its material's.
+
+**Filament and AMS**
+
+- **AFC steps follow your setup** - the steps shown while a load or unload runs now match what AFC actually does. Load steps follow the poop, wipe and kick settings, and unload steps follow the cut, tip forming and hub cut your AFC runs. "Cut at hub" shows only once AFC reports it. A load stays on Heat until the nozzle is hot, and an unload started from the console shows unload steps instead of a swap's.
+- **Happy Hare** - a gate's label follows its name through clears, and an EMU unit chip shows its lane heater's temperature or the active lane's climate. A heat-up after an unload no longer restarts the unload.
+- **Lane editing** - saving a lane that has no material keeps the material the editor shows. AFC receives the catalog product you picked as the filament name. Linking a clear or multi-color spool on Happy Hare no longer times out after 30 seconds. A note on a slot's page no longer pushes Clear Lane and Save off the screen at 800x480.
+- **CFS** - a recycled grade such as "RePETG" goes to the box as its base polymer's code, so it can join a refill group. Only recycled grades do this, so Silk PLA or PETG-CF never pair with plain stock. A spool assigned to a cleared or Creality-coded bay shows its own brand instead of "Creality".
+- **multiACE heads** (#1660) - a head reads loaded or empty from what the multiACE engine and the head's extruder sensor report.
+- **Toolhead names** - a head with no G-code name is labeled by its extruder, E0 to E6, and a configured tool name is kept.
+- **Lane and badge layout** - badges stand beside a lane's sensor block and grow with a unit's drawing. When there is no room beside it, they stand over the outlet.
+- **AFC tip forming settings** - AFC's tip forming settings now show whenever AFC forms tips, including when it cuts first.
+- **AD5X** (#1981) - the AD5X's `pcb_fan` is no longer listed as a fan you can control, and a value sensor such as a weight or cut count is no longer read as a temperature sensor.
+
+**Printing**
+
+- **Cancel messages** (#2249) - cancelling during a heat-up no longer raises a sticky "Command interrupted" printer error. If your CANCEL_PRINT macro raises it, it shows as a brief warning, and error dialogs left from the last print close when the next one starts.
+
+**Screens and themes**
+
+- **A live dark or light switch updates open screens** - an open screen's background and header follow the switch instead of keeping the old color.
+- **Closing a dialog no longer scrolls the settings screen behind it** to the bottom.
+- **Tiles** - a 1x2 Fans tile lists each fan beside its icon, and a resize measures the new size. A 1x1 Temperatures tile keeps its gap beside each icon.
+- **Klipper and Moonraker versions show while Klipper is starting up** or in an error state.
+- **Printer list** - the check mark on the active printer no longer pushes its name out of the column.
+- **Remote screen** - the view-only notice fits inside the window and names Require Pairing Code as the way to control the screen from another address.
+
+**Screen saver and speed**
+
+- **Faster screen savers** - when no print is running, Aqua uses a second core on boards with four or more. Every saver skips frames that would never be shown. The desktop and Android builds redraw only the rows that changed, and Android draws without a separate render thread.
+
+**G-code preview**
+
+- **Less memory, no second read** (#2227) - tapping Print hands the file already read by the detail view to the print status screen, so only one copy is in memory, and the two views share one cache file. Files with many arcs use less memory in the 2D preview. A black filament renders dark with its outer walls outlined, and the 2D preview redraws after a resize instead of staying blank.
+
+**Timelapse**
+
+- **Library and downloads** - each card shows both info lines and fills its picture. Download progress is correct for large videos on 32-bit boards, and a download that stalls fails after 60 seconds instead of hanging.
+
+**Updates**
+
+- **A release download that stalls fails after 60 seconds** instead of an hour, and Cancel stops it.
+- **The update service no longer shows as failed** in systemd after an update from Moonraker or `install.sh --update`.
+
+**K-Touch**
+
+- **Boots in the saved dark or light mode** instead of always dark, and shows the Centauri Carbon's picture.
+- **Checks its stored assets at boot** - if they don't match the firmware, the K-Touch shows a recovery screen, joins Wi-Fi and downloads the right ones.
+- **Over-the-air updates, first step** (#2221) - the K-Touch can install a newer release over Wi-Fi when started from a USB serial console. The release is checked against the signed manifest, older releases are refused, and the panel holds steady while the update writes. There is no on-screen button yet.
+
+**Debug bundles**
+
+- **Kernel out-of-memory reports** (#2248) - bundles keep the last three kernel out-of-memory reports and the memory fragmentation tables, so a crash from low memory can be traced.
+
+**Android**
+
+- **Tablet scaling and kiosk sleep** - a 10-inch tablet at hdpi renders at 1.5x, and kiosk sleep uses a black overlay at minimum brightness.
+
 ## [1.2.0-alpha.5] - 2026-12-02
 
 The fifth alpha of the 1.2 line, published to the dev channel only. It brings Web Setup's Settings and Files tabs in the browser, a pluck mode for the belt tuner, filament that moves on screen as the unit moves it, multiACE on the Snapmaker U1, and a safer update path. Alphas are development builds: expect rough edges, and stay on the stable or beta channel for a printer you depend on.
@@ -11179,6 +11281,7 @@ Initial tagged release. Foundation for all subsequent development.
 - Automated GitHub Actions release pipeline
 - One-liner installation script with platform auto-detection
 
+[1.2.0-alpha.6]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-alpha.5...v1.2.0-alpha.6
 [1.2.0-alpha.5]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-alpha.4...v1.2.0-alpha.5
 [1.2.0-alpha.4]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-alpha.3...v1.2.0-alpha.4
 [1.2.0-alpha.3]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-alpha.2...v1.2.0-alpha.3
