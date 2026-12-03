@@ -343,9 +343,9 @@ TEST_CASE_METHOD(
         });
     }
     REQUIRE(TimelapsePlayerOverlayTestAccess::stop_decoder(player));
-    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    std::this_thread::sleep_for(std::chrono::milliseconds(5));
     const int at_stop = reads->load();
-    std::this_thread::sleep_for(std::chrono::milliseconds(40));
+    std::this_thread::sleep_for(std::chrono::milliseconds(25));
     const int later = reads->load();
     busy->store(false);
     CHECK(later == at_stop);
