@@ -83,7 +83,9 @@
 # are every namespace the app writes, and the two name keys it writes for Mainsail and Fluidd.
 #
 # Results: <out>/<device>/ holds before/ and after/ (manifest, version, Moonraker database
-# items, plugin-state snapshot), walk/ (lab-smoke's summary.tsv and PNGs) and verdict.tsv:
+# items, plugin-state snapshot), walk/ (lab-smoke's summary.tsv and PNGs), app.log and
+# launcher.log (the staged app's log and its launcher's output, the last LAB_APP_LOG_MAX bytes
+# of each, kept before the stage goes) and verdict.tsv:
 #   <utc> <device> PASS|FAIL|NOT-A-PASS|SKIPPED|RESTORE-FAILED|RESTORE-PENDING <reason> <installed version> <commit> <rss_kb|-> dev-feature build
 #
 #   0  every device that ran passed, and at least one ran
@@ -102,7 +104,8 @@
 # LAB_RESTORE_WAIT (21600 s), LAB_RESTORE_POLL (60 s), LAB_DEADMAN (1800 s), LAB_DEADMAN_DEFER
 # (300 s), LAB_DEADMAN_DEFER_CAP (86400 s of waiting out prints in all), LAB_WALK_CAP (7200 s), LAB_RESTORE_DEADLINE (120 s, the dead-man's bound during a
 # restore), LAB_KICK_MARGIN (60 s), LAB_SVC_TIMEOUT (60 s), LAB_STOP_DRAIN (120 s for the app
-# to exit after a stop that timed out), LAB_KILL_WAIT (10 s), SETTLE
+# to exit after a stop that timed out), LAB_KILL_WAIT (10 s), LAB_APP_LOG_MAX (2097152 bytes
+# of each staged log kept), SETTLE
 # (30 s, --rss), LAB_PING_WAIT (60 s), LAB_START_WAIT (30 s for the restored app to appear),
 # LAB_STABLE (20 s it must then stay up), LAB_DRM_WAIT (60 s for it to open the DRM device).
 # Test hooks: LAB_DEVICE_ROOT reads that directory as the device's "/"; LAB_SMOKE,
@@ -140,6 +143,7 @@ LAB_WALK_CAP="${LAB_WALK_CAP:-7200}"
 LAB_SVC_TIMEOUT="${LAB_SVC_TIMEOUT:-60}"
 LAB_STOP_DRAIN="${LAB_STOP_DRAIN:-120}"
 LAB_KILL_WAIT="${LAB_KILL_WAIT:-10}"
+LAB_APP_LOG_MAX="${LAB_APP_LOG_MAX:-2097152}"
 LAB_PING_WAIT="${LAB_PING_WAIT:-60}"
 LAB_STABLE="${LAB_STABLE:-20}"
 LAB_START_WAIT="${LAB_START_WAIT:-30}"
@@ -581,6 +585,11 @@ prepare) # <stage> <install> <files> <dirs> <needs the service API: 0|1>
 catfile) # <path as the app sees it>
     cat "$(hp "$1")" 2>/dev/null
     ;;
+taillog) # <path as the app sees it> <bytes>: the end of a log, nothing when there is none
+    _f=$(hp "$1")
+    [ -f "$_f" ] || exit 0
+    tail -c "$2" "$_f" 2>/dev/null || tail -n 20000 "$_f"
+    ;;
 drmhold) # <device> <seconds>: hold the device open until released or the bound passes
     _flag="$R/tmp/helix-lab.drmhold"
     : > "$_flag"
@@ -638,10 +647,10 @@ launch) # <stage> [drm]: start the staged launcher, report the staged app's pid
     if [ -n "$CHROOT" ]; then
         # shellcheck disable=SC2086
         $_ss chroot "$R$CHROOT" sh -c "cd $(shquote "$1") && exec env $_env $(shquote "$1/bin/helix-launcher.sh")" \
-            >/dev/null 2>&1 </dev/null &
+            >"$(hp "$1")/launcher.log" 2>&1 </dev/null &
     else
         # shellcheck disable=SC2086
-        ( cd "$R$1" && exec $_ss env $_env "$R$1/bin/helix-launcher.sh" ) >/dev/null 2>&1 </dev/null &
+        ( cd "$R$1" && exec $_ss env $_env "$R$1/bin/helix-launcher.sh" ) >"$(hp "$1")/launcher.log" 2>&1 </dev/null &
     fi
     echo "LAUNCHER $!"
     _i=0
@@ -1322,6 +1331,17 @@ lf_restore_traps() {
     if [ "$LF_IN_EXIT" = 1 ]; then trap '' INT TERM HUP; else trap 'exit 130' INT TERM HUP; fi
 }
 
+# The staged app's log and its launcher's output into the device's results (app.log,
+# launcher.log), the last LAB_APP_LOG_MAX bytes of each: the stage goes at the restore's end,
+# and a device has little room to keep a long one. Nothing is written for a log that is absent.
+lf_keep_app_log() {
+    local f
+    for f in lab.log:app.log launcher.log:launcher.log; do
+        lf_remote taillog "$D_STAGE/${f%%:*}" "$LAB_APP_LOG_MAX" | tail -c "$LAB_APP_LOG_MAX" >"$D_OUT/${f#*:}"
+        [ -s "$D_OUT/${f#*:}" ] || rm -f "$D_OUT/${f#*:}"
+    done
+}
+
 # lf_restore [now]: bring the service back and prove the printer is as it was. Sets
 # RESTORE_STATE ok | pending | failed and RESTORE_WHAT. INT, TERM and HUP wait until it ends,
 # and its children run in a session of their own.
@@ -1340,6 +1360,7 @@ lf_restore() {
                 RESTORE_WHAT="printer busy (print_stats.state=${D_STATE:-unreadable}) for ${waited}s; staged app left running"
                 [ -z "$LF_SIGNAL" ] || RESTORE_WHAT+=" (interrupted)"
                 lf_kick "$LAB_DEADMAN" || RESTORE_WHAT+="; the dead-man did not answer"
+                lf_keep_app_log
                 lf_restore_end; return 0
             fi
             lf_log "$D_NAME busy (${D_STATE:-unreadable}); restore waits ${LAB_RESTORE_POLL}s"
@@ -1351,9 +1372,10 @@ lf_restore() {
     # service's app is up. A kick that fails stops the restore where it is: the dead-man, or
     # whoever reads the quarantine, takes it from there.
     if ! lf_kick "$(lf_restore_deadline)"; then
-        what+=("the dead-man did not answer"); lf_restore_end; return 0
+        what+=("the dead-man did not answer"); lf_keep_app_log; lf_restore_end; return 0
     fi
     out=$(lf_remote killstage "$D_STAGE" "${D_LAUNCHER:-}" "$LAB_KILL_WAIT")
+    lf_keep_app_log
     if [ "$out" != "KILLED ok" ]; then
         what+=("staged app would not stop (${out:-no answer}); database and service left to the dead-man")
         lf_restore_end; return 0

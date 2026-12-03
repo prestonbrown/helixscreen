@@ -161,6 +161,13 @@ env >"$here/../launch.env"
 # FAKE_STAGE_WRITES: device paths the staged app writes a file at.
 for f in ${FAKE_STAGE_WRITES:-}; do mkdir -p "$(dirname "$DEV$f")"; echo staged >"$DEV$f"; done
 [ -n "${FAKE_STAGE_WRITES_BACKUP:-}" ] && echo staged >"$DEV/var/lib/helixscreen/settings.json.backup"
+# The app's log (FAKE_APP_LOG_BYTES of filler first) and a line of the launcher's own.
+if [ -z "${FAKE_APP_NO_LOG:-}" ]; then
+: >"$HELIX_LOG_FILE"
+[ -n "${FAKE_APP_LOG_BYTES:-}" ] && { head -c "$FAKE_APP_LOG_BYTES" /dev/zero | tr '\000' x; echo; } >>"$HELIX_LOG_FILE"
+echo "staged app log end" >>"$HELIX_LOG_FILE"
+echo "launcher output" >&2
+fi
 exec "$FIX/fakeapp" "$here/helix-screen"
 SH
     printf 'remote_control=yes\ndiag_uploads=no\n' >"$PAY/stage/bin/.build-features"
@@ -1479,4 +1486,32 @@ remote_script() {
     FAKE_WALK_HOOK='printf "settings-row_sound\tSKIP\trow_sound is hidden on this device\n" >>"$out/summary.tsv"' farm
     [ "$status" -eq 0 ]
     contains "PASS	every screen passed; not on this device: settings-row_sound" "$output"
+}
+
+@test "the staged app's log and its launcher's output are kept after a pass and after a failed walk" {
+    farm
+    [ "$status" -eq 0 ]
+    [ "$(tail -n 1 "$OUT/rig/app.log")" = "staged app log end" ]
+    grep -qx "launcher output" "$OUT/rig/launcher.log"
+    [ ! -e "$DEV/helix-lab" ]
+
+    rm -rf "$OUT"
+    FAKE_WALK_RC=1 farm
+    [ "$status" -eq 1 ]
+    [ "$(tail -n 1 "$OUT/rig/app.log")" = "staged app log end" ]
+    [ ! -e "$DEV/helix-lab" ]
+}
+
+@test "a staged log longer than LAB_APP_LOG_MAX keeps only its last LAB_APP_LOG_MAX bytes" {
+    LAB_APP_LOG_MAX=1000 FAKE_APP_LOG_BYTES=5000 farm
+    [ "$status" -eq 0 ]
+    [ "$(wc -c <"$OUT/rig/app.log")" -eq 1000 ]
+    [ "$(tail -n 1 "$OUT/rig/app.log")" = "staged app log end" ]
+}
+
+@test "a staged app that wrote no log, and a launcher that said nothing, leave no empty files" {
+    FAKE_APP_NO_LOG=1 farm
+    [ "$status" -eq 0 ]
+    [ ! -e "$OUT/rig/app.log" ]
+    [ ! -e "$OUT/rig/launcher.log" ]
 }
