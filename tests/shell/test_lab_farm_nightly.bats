@@ -349,7 +349,8 @@ EOF
     contains "the payload build failed for cc1" "$(cat "$T/report.0")"
     contains "build-cc1.log" "$(cat "$T/report.0")"
     lacks "compiler said no" "$(cat "$T/report.0")"
-    jq -e 'select(.device == "cc1") | .verdict == "BUILD-FAILED"' "$T/state/results.jsonl"
+    # Slurped: jq 1.6's -e takes its status from the last input line alone.
+    jq -se 'any(.[]; .device == "cc1" and .verdict == "BUILD-FAILED")' "$T/state/results.jsonl"
     grep -q "^lab-farm .* --devices ad5m,ad5x,c5pro,k1c " "$CALLS"
 }
 
