@@ -903,6 +903,13 @@ const std::string& AmsBackendSnapmaker::channel_state_locked(int head) const {
     return channel_snapshots_[static_cast<size_t>(head)].state;
 }
 
+std::optional<bool> AmsBackendSnapmaker::at_extruder_locked(int head) const {
+    if (head < 0 || head >= kNumTools) {
+        return std::nullopt;
+    }
+    return channel_snapshots_[static_cast<size_t>(head)].at_extruder;
+}
+
 bool AmsBackendSnapmaker::slot_has_filament_at_toolhead(int slot_index) const {
     std::lock_guard<std::mutex> lock(mutex_);
     if (slot_index < 0 || slot_index >= kNumTools) {
@@ -2076,6 +2083,9 @@ void AmsBackendSnapmaker::apply_feed_channel_locked(const snapmaker::FeedChannel
     }
     if (channel.filament_detected) {
         snap.filament_detected = *channel.filament_detected;
+    }
+    if (channel.filament_at_extruder) {
+        snap.at_extruder = *channel.filament_at_extruder;
     }
     if (channel.module_exist) {
         snap.module_exist = *channel.module_exist;
