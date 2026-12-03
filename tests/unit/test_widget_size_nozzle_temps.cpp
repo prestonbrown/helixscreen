@@ -636,6 +636,13 @@ TEST_CASE_METHOD(NozzleTempsFixture,
     CHECK(text_of(bed_temp) == "60.2°");
     report(state(), "heater_bed", 60.7, 60.0);
     CHECK(text_of(bed_temp) == "60.7°");
+    report(state(), "heater_bed", 60.5, 60.0); // inside the hold
+    REQUIRE(text_of(bed_temp) == "60.7°");
+
+    // The viewer leaves with no new reading: the row shows the reading at once.
+    helix::RemoteScreenSettingsManager::instance().set_viewer_watching(false);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(text_of(bed_temp) == "60.5°");
 }
 
 // --- The display-sleep hold (prestonbrown/helixscreen#2037). A row's reading

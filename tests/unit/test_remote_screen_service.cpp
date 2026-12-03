@@ -441,19 +441,9 @@ TEST_CASE_METHOD(RemoteScreenFixture,
     svc.housekeeping_tick(now);
     CHECK(m.viewer_watching());
 
-    // Stopping the server ends the watch at once, with no tick to wait for, and the
-    // readings are sent round again so held readouts catch up.
-    int notifies = 0;
-    lv_subject_t* bed = get_printer_state().temperature_state().get_bed_temp_subject();
-    lv_observer_t* counter = lv_subject_add_observer(
-        bed,
-        [](lv_observer_t* o, lv_subject_t*) { ++*static_cast<int*>(lv_observer_get_user_data(o)); },
-        &notifies);
-    notifies = 0; // adding an observer notifies it once
+    // Stopping the server ends the watch at once, with no tick to wait for.
     m.set_enabled(false);
     CHECK_FALSE(m.viewer_watching());
-    CHECK(notifies == 1);
-    lv_observer_delete(counter);
 }
 
 TEST_CASE_METHOD(RemoteScreenFixture, "service: firmware-provided screen never starts",

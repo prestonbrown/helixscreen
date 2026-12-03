@@ -555,19 +555,6 @@ const std::string& PrinterTemperatureState::active_extruder_name() const {
     return active_extruder_name_;
 }
 
-void PrinterTemperatureState::renotify_readings() {
-    for (lv_subject_t* s : {active_extruder_temp_.get(), bed_temp_.get(), chamber_temp_.get()}) {
-        if (helix::subject_is_live(s)) {
-            lv_subject_notify(s);
-        }
-    }
-    for (auto& [name, info] : extruders_) {
-        if (info.temp_subject && helix::subject_is_live(info.temp_subject->get())) {
-            lv_subject_notify(info.temp_subject->get());
-        }
-    }
-}
-
 void PrinterTemperatureState::update_from_status(const nlohmann::json& status) {
     // Klipper reports duty as 0.0-1.0 on a heater object. Publish whole percent
     // and leave the subject alone when the field is absent: a frame that omits

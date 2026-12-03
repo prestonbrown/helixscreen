@@ -281,6 +281,7 @@ void NozzleTempsWidget::observe_row_sources(ExtruderRow& row) {
     // subject's current value.
     observe_reading(temps.get_extruder_temp_subject(row.name), current_reading_cb, row.row_obj);
     observe_reading(temps.get_extruder_target_subject(row.name), target_reading_cb, row.row_obj);
+    helix::ui::temperature::rerender_when_viewer_leaves(row.row_obj, current_reading_cb);
 }
 
 void NozzleTempsWidget::observe_bed_sources() {
@@ -289,6 +290,7 @@ void NozzleTempsWidget::observe_bed_sources() {
     auto& temps = printer_state_.temperature_state();
     observe_reading(temps.get_bed_temp_subject(), current_reading_cb, bed_row_);
     observe_reading(temps.get_bed_target_subject(), target_reading_cb, bed_row_);
+    helix::ui::temperature::rerender_when_viewer_leaves(bed_row_, current_reading_cb);
 }
 
 void NozzleTempsWidget::current_reading_cb(lv_observer_t* observer, lv_subject_t* subject) {

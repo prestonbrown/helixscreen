@@ -294,6 +294,7 @@ void PrinterImageWidget::detach() {
     printer_type_observer_.reset();
     hardware_observers_.clear();
     callout_observers_.clear();
+    helix::ui::temperature::stop_viewer_leaves(widget_obj_);
     bed_temp_lt_.reset();
     bed_target_lt_.reset();
     chamber_temp_lt_.reset();
@@ -721,6 +722,10 @@ bool light_chip_capable(const std::vector<std::string>& targets) {
 
 void PrinterImageWidget::arm_callout_observers() {
     callout_observers_.clear();
+    helix::ui::temperature::stop_viewer_leaves(widget_obj_);
+    helix::ui::temperature::on_viewer_leaves(
+        widget_obj_, [](void* self) { static_cast<PrinterImageWidget*>(self)->update_callouts(); },
+        this);
     auto& ps = get_printer_state();
     const auto on_change = [](PrinterImageWidget* w, int) { w->update_callouts(); };
     const SubjectLifetime life = ps.get_subjects_lifetime();

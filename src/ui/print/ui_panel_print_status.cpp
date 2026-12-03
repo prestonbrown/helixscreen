@@ -1037,6 +1037,10 @@ lv_obj_t* PrintStatusPanel::create(lv_obj_t* parent) {
     // would run against the freed child pointers on the next drain.
     // DECLARATIVE_OK: LV_EVENT_DELETE cleanup has no declarative equivalent.
     lv_obj_add_event_cb(overlay_root_, on_root_deleted, LV_EVENT_DELETE, this);
+    // The chips read through the readout hold; when the last viewer leaves they read again.
+    helix::ui::temperature::on_viewer_leaves(
+        overlay_root_,
+        [](void* self) { static_cast<PrintStatusPanel*>(self)->tiles_.request_update(); }, this);
     delete_hook_root_ = overlay_root_;
 
     spdlog::debug("[{}] Setting up panel...", get_name());

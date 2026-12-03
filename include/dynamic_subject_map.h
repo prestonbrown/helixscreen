@@ -48,9 +48,6 @@ class DynamicSubjectMap {
     /// Tear down every subject.
     void clear();
 
-    /// Notify every live subject once at its current value.
-    void notify_all();
-
     [[nodiscard]] size_t size() const {
         return slots_.size();
     }

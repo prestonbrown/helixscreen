@@ -301,8 +301,10 @@ TEST_CASE_METHOD(
     settle();
     CHECK(text_of(h, "callout_chip_bed") == at_target);
 
-    // The viewer leaves: the next reading shows as it is.
+    // The viewer leaves: the chip shows the reading at once, with no new one.
     watch.set_viewer_watching(false);
+    settle();
+    CHECK(text_of(h, "callout_chip_bed") == dipped);
     lv_subject_set_int(bed, 599);
     settle();
     CHECK(text_of(h, "callout_chip_bed") == dipped);
