@@ -651,3 +651,37 @@ TEST_CASE("Loopback: a client that never finishes its request head is dropped at
     CHECK(std::chrono::steady_clock::now() - t0 < 500ms);
     ::close(fd);
 }
+
+TEST_CASE("Loopback: stop ends a client that has stopped reading",
+          "[timelapse][stream][loopback]") {
+    // A client that stops reading holds its connection until stop(); nothing
+    // else ends it.
+    auto remote = remote_of(4 * kBlock);
+    auto video = video_on(remote);
+    StreamLoopbackServer server(*video);
+    REQUIRE(server.start());
+    const UrlParts u = split_url(server.url());
+    const int fd = loopback_connect(u.port, 4096);
+    REQUIRE(fd >= 0);
+    REQUIRE(send_text(fd, request_for(u)));
+    REQUIRE(read_until_closed(fd, 2000, 16 * 1024).size() == 16 * 1024);
+
+    // Should stop() miss the stalled send, the client leaving after 300 ms
+    // ends it instead (closing with unread bytes resets the connection), and
+    // the timing below fails rather than the test hanging.
+    std::atomic<bool> stopped{false};
+    std::thread client([&] {
+        const auto until = std::chrono::steady_clock::now() + 300ms;
+        while (!stopped.load() && std::chrono::steady_clock::now() < until) {
+            std::this_thread::sleep_for(1ms);
+        }
+        ::close(fd);
+    });
+    std::this_thread::sleep_for(10ms);
+    const auto t0 = std::chrono::steady_clock::now();
+    server.stop();
+    const auto took = std::chrono::steady_clock::now() - t0;
+    stopped.store(true);
+    client.join();
+    CHECK(took < 100ms);
+}
