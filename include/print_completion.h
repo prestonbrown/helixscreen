@@ -79,6 +79,15 @@ bool should_notify_print_ended(PrintState prev, PrintState current, PrintOutcome
 [[nodiscard]] bool started_new_job(PrintState lifecycle);
 
 /**
+ * @brief Is @p prev -> @p current the moment a new job begins?
+ *
+ * The edge into Preparing or Printing from a lifecycle with no job running
+ * (Idle or a terminal state). Preparing -> Printing and Paused -> Printing
+ * continue the same job, so anything raised during it still belongs to it.
+ */
+[[nodiscard]] bool began_new_job(PrintState prev, PrintState current);
+
+/**
  * @brief What to do when a job stops being prepared
  *
  * A start can die before the printer ever reports a print, so nothing

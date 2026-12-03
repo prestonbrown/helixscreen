@@ -18,6 +18,7 @@
 #include "audio_settings_manager.h"
 #include "display_manager.h"
 #include "display_settings_manager.h"
+#include "fault_modal_registry.h"
 #include "format_utils.h"
 #include "moonraker_api.h"
 #include "moonraker_manager.h"
@@ -133,6 +134,10 @@ static void cleanup_helix_temp_file(const std::string& filename) {
 
 bool started_new_job(PrintState lifecycle) {
     return lifecycle == PrintState::Preparing || lifecycle == PrintState::Printing;
+}
+
+bool began_new_job(PrintState prev, PrintState current) {
+    return started_new_job(current) && !started_new_job(prev) && prev != PrintState::Paused;
 }
 
 // Helper to show the rich print completion modal
@@ -385,6 +390,12 @@ static void on_print_state_changed_for_notification(lv_observer_t* observer,
     // death, so once it has been taken down these calls are no-ops.
     if (started_new_job(lifecycle)) {
         dismiss_completion_modal_for_new_print();
+    }
+
+    // A fault dialog the last job left up describes a job that is over. Edge,
+    // not level: a fault raised once this job began belongs to it and stays.
+    if (began_new_job(prev_lifecycle, lifecycle)) {
+        helix::ui::dismiss_fault_modals();
     }
 
     if (should_notify_print_ended(prev_lifecycle, lifecycle, outcome)) {

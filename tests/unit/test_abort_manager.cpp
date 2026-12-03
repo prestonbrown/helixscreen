@@ -185,6 +185,54 @@ TEST_CASE_METHOD(AbortManagerTestFixture, "AbortManager: reply to an earlier seq
     CHECK(AbortManager::instance().get_state() != AbortManager::State::PROBE_QUEUE);
 }
 
+// A cancel that interrupts a heater wait makes the firmware answer "Command
+// interrupted"; the console router asks this whether that answer is ours.
+TEST_CASE_METHOD(AbortManagerTestFixture,
+                 "AbortManager: a cancel that sent HEATER_INTERRUPT owns its interruption",
+                 "[abort][2249]") {
+    PrinterState state;
+    state.init_subjects(false);
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+    HeldReplyApi api(client, state);
+    AbortManager::instance().init(&api, nullptr);
+    auto& m = AbortManager::instance();
+    REQUIRE_FALSE(m.interrupted_a_command());
+
+    AbortManagerTestAccess::set_heater_interrupt_support(
+        m, AbortManager::HeaterInterruptSupport::SUPPORTED);
+    m.start_abort();
+    REQUIRE(m.get_state() == AbortManager::State::TRY_HEATER_INTERRUPT);
+    CHECK(m.interrupted_a_command());
+
+    // The answer can reach the console after the abort has finished.
+    AbortManagerTestAccess::on_reconnect_timeout(m);
+    REQUIRE(m.get_state() == AbortManager::State::COMPLETE);
+    CHECK(m.interrupted_a_command());
+
+    AbortManagerTestAccess::mark_heater_interrupt_sent(m,
+                                                       AbortManager::kInterruptEchoWindowMs + 1000);
+    CHECK_FALSE(m.interrupted_a_command());
+}
+
+TEST_CASE_METHOD(AbortManagerTestFixture,
+                 "AbortManager: an abort that skipped HEATER_INTERRUPT owns no interruption",
+                 "[abort][2249]") {
+    PrinterState state;
+    state.init_subjects(false);
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+    HeldReplyApi api(client, state);
+    AbortManager::instance().init(&api, nullptr);
+    auto& m = AbortManager::instance();
+
+    // An earlier abort interrupted a wait moments ago.
+    AbortManagerTestAccess::mark_heater_interrupt_sent(m);
+    AbortManagerTestAccess::set_heater_interrupt_support(
+        m, AbortManager::HeaterInterruptSupport::UNSUPPORTED);
+    m.start_abort();
+    REQUIRE(m.get_state() == AbortManager::State::PROBE_QUEUE);
+    CHECK_FALSE(m.interrupted_a_command());
+}
+
 // ============================================================================
 // Initial State Tests
 // ============================================================================

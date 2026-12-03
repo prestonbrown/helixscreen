@@ -5,7 +5,15 @@
 #include "klipper_error_table.h"
 #include "lvgl/src/others/translation/lv_translation.h"
 
+#include <string_view>
+
 namespace helix::error_classify {
+
+namespace {
+/// Klipper's answer when HEATER_INTERRUPT cuts a wait (M109, M190,
+/// TEMPERATURE_WAIT) short.
+constexpr std::string_view kCommandInterrupted = "Command interrupted";
+} // namespace
 
 std::optional<ErrorEvent> classify(const std::string& raw_line, const ClassifyContext& ctx) {
     const GcodeErrorLine parsed = parse_gcode_error_line(raw_line);
@@ -31,7 +39,13 @@ std::optional<ErrorEvent> classify(const std::string& raw_line, const ClassifyCo
     // (klipper_error_classify). Any other firmware code is shown to the user
     // but classifies like an uncoded `!!`, so a fault raised mid-print still
     // blocks rather than reading as a transient toast.
-    if (!is_bang) { // "Error:" command error
+    if (ctx.interrupt_requested &&
+        std::string_view(e.raw_detail).substr(0, kCommandInterrupted.size()) ==
+            kCommandInterrupted) {
+        // The interrupt this host asked for, answered: logged, never shown.
+        e.source = ErrorSource::KLIPPER;
+        e.severity = ErrorSeverity::INFO;
+    } else if (!is_bang) { // "Error:" command error
         e.source = ErrorSource::KLIPPER;
         e.severity = ErrorSeverity::WARNING;
     } else if (!code.empty() && scheme == FirmwareCodeScheme::ErrorTable) {

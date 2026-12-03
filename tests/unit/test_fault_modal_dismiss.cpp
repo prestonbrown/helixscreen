@@ -26,11 +26,15 @@
 #include "ui_modal.h"
 #include "ui_update_queue.h"
 
+#include "../lvgl_ui_test_fixture.h"
 #include "../test_fixtures.h"
+#include "../test_helpers/print_state_test_drivers.h"
 #include "../test_helpers/update_queue_test_access.h"
+#include "audio_settings_manager.h"
 #include "display_settings_manager.h"
 #include "fault_modal_registry.h"
 #include "moonraker_api.h"
+#include "print_completion.h"
 #include "printer_state.h"
 
 #include "../catch_amalgamated.hpp"
@@ -483,4 +487,86 @@ TEST_CASE_METHOD(KlippyRecoveryFixture, "A shutdown frame carrying its reason sh
     settle();
     settle();
     CHECK(recovery_message_text().find(kM112Reason) != std::string::npos);
+}
+
+namespace {
+
+/// The app's print-lifecycle observer, with no completion dialog of its own to
+/// stack over the fault under test. The observer reads the process-wide printer
+/// state, which this fixture's state() is.
+class NewPrintFixture : public LVGLUITestFixture {
+  public:
+    NewPrintFixture()
+        : saved_mode_(helix::AudioSettingsManager::instance().get_completion_alert_mode()) {
+        helix::AudioSettingsManager::instance().set_completion_alert_mode(
+            helix::CompletionAlertMode::OFF);
+        completion_ = helix::init_print_completion_observer();
+    }
+
+    ~NewPrintFixture() override {
+        completion_.reset();
+        helix::test::set_wire_state(state(), helix::PrintJobState::STANDBY);
+        settle();
+        dismiss_fault_modals();
+        while (lv_obj_t* top = Modal::get_top()) {
+            Modal::hide(top);
+            settle();
+        }
+        helix::AudioSettingsManager::instance().set_completion_alert_mode(saved_mode_);
+    }
+
+    void settle() {
+        helix::ui::UpdateQueueTestAccess::drain_all(UpdateQueue::instance(), 16);
+    }
+
+    lv_obj_t* raise_fault(const char* title, const char* message) {
+        lv_obj_t* dialog = helix::ui::modal_alert(title, message, ModalSeverity::Error, "OK");
+        REQUIRE(dialog != nullptr);
+        track_fault_modal(dialog);
+        settle();
+        return dialog;
+    }
+
+    void print_state(helix::PrintJobState s) {
+        helix::test::set_wire_state(state(), s);
+        settle();
+    }
+
+    static bool on_screen(lv_obj_t* dialog) {
+        return ModalStack::instance().backdrop_for(dialog) != nullptr;
+    }
+
+  private:
+    helix::CompletionAlertMode saved_mode_;
+    ObserverGuard completion_;
+};
+
+} // namespace
+
+TEST_CASE_METHOD(NewPrintFixture, "A fault dialog from the last print is gone when the next starts",
+                 "[2249][faultmodal]") {
+    print_state(helix::PrintJobState::PRINTING);
+    print_state(helix::PrintJobState::CANCELLED);
+    lv_obj_t* stale = raise_fault("Printer Error", "!! Command interrupted");
+    REQUIRE(on_screen(stale));
+
+    print_state(helix::PrintJobState::PRINTING);
+    process_lvgl(400);
+    CHECK_FALSE(on_screen(stale));
+    CHECK(helix::ui::tracked_fault_modal_count() == 0);
+}
+
+TEST_CASE_METHOD(NewPrintFixture, "A fault raised once the next print began stays up",
+                 "[2249][faultmodal]") {
+    print_state(helix::PrintJobState::CANCELLED);
+    print_state(helix::PrintJobState::PRINTING);
+    lv_obj_t* current =
+        raise_fault("Printer Error", "Heater extruder not heating at expected rate");
+    REQUIRE(on_screen(current));
+
+    // Pausing and resuming continue the same job.
+    print_state(helix::PrintJobState::PAUSED);
+    print_state(helix::PrintJobState::PRINTING);
+    process_lvgl(400);
+    CHECK(on_screen(current));
 }
