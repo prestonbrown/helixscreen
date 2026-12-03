@@ -1584,12 +1584,12 @@ constexpr const char* kUnresponsiveTechnicalMsg = "WiFi control call did not ret
 } // namespace
 
 WiFiError WiFiManager::unresponsive_error() {
-    return WiFiError(WiFiResult::TIMEOUT, kUnresponsiveTechnicalMsg,
+    return WiFiError(WiFiResult::UNRESPONSIVE, kUnresponsiveTechnicalMsg,
                      lv_tr("WiFi isn't responding"));
 }
 
 bool WiFiManager::is_unresponsive_error(const WiFiError& error) {
-    return error.result == WiFiResult::TIMEOUT && error.technical_msg == kUnresponsiveTechnicalMsg;
+    return error.result == WiFiResult::UNRESPONSIVE;
 }
 
 void WiFiManager::notify_unresponsive() {

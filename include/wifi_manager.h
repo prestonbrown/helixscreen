@@ -178,9 +178,12 @@ class WiFiManager {
     /**
      * @brief Join a network the backend reported as saved, with its stored key
      *
-     * Same lifecycle and callback as connect(). A stored key the network
-     * rejects completes with WiFiResult::AUTHENTICATION_FAILED; no saved entry
-     * completes with WiFiResult::NETWORK_NOT_FOUND.
+     * Same lifecycle and callback as connect(), except that it raises no toast
+     * of its own: the caller owns the one surface a failure gets. A stored key
+     * the network rejects completes with WiFiResult::AUTHENTICATION_FAILED, no
+     * saved entry with WiFiResult::NOT_SAVED, and stalled WiFi control with
+     * WiFiResult::UNRESPONSIVE (after the manager's own "not responding"
+     * warning).
      */
     void connect_saved(const std::string& ssid, ConnectCallback on_complete);
 

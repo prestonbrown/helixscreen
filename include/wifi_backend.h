@@ -46,6 +46,7 @@ enum class WiFiResult {
     NOT_SUPPORTED,          ///< Capability absent on this backend (nothing failed)
     UNKNOWN_ERROR,          ///< Unexpected error condition
     NOT_SAVED,              ///< No credentials are saved for the network
+    UNRESPONSIVE,           ///< WiFi control did not answer in time
 };
 
 /**

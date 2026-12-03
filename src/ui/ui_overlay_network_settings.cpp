@@ -1415,6 +1415,12 @@ void NetworkSettingsOverlay::join_without_password(const std::string& ssid, bool
                 update_wifi_status();
                 return;
             }
+            // Stalled WiFi control already has the manager's warning, and no
+            // prompt can help.
+            if (result == WiFiResult::UNRESPONSIVE) {
+                update_wifi_status();
+                return;
+            }
             // A join without a password opens no modal, so a toast is the only
             // surface this branch has. Without it the user taps a network and
             // nothing whatsoever happens. NOTIFY_ERROR logs what it shows, so

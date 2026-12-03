@@ -533,14 +533,25 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
     // until the join succeeds. Resolution: CTRL-EVENT-CONNECTED for the joined
     // id (success), a rejected key (after auth_fail_resolve_ms_), a user
     // disconnect, or the join watchdog.
+    struct Credentials {
+        std::string ssid;
+        std::string password;
+    };
     struct PendingJoin {
         std::string id;       ///< the entry being joined
         std::string ssid;     ///< its SSID bytes
         std::string password; ///< for HelixScreen's store when the config does not persist
         std::string replaces; ///< saved entry for the same SSID, removed on success
         bool added = false;   ///< id was added for this join, so failure removes it
+        std::string id_str;   ///< the replaced entry's id_str, restored on success
+        /// Joined credentials an older join's finish left to this one to persist:
+        /// it skipped its save because this join was in flight.
+        std::vector<Credentials> carried;
         uint64_t generation = 0;
     };
+    /// id_str of an entry a join added and has not proven yet. An entry still
+    /// marked at start belongs to a join that never finished and is removed.
+    static constexpr const char* kUnprovenIdStr = "helix-pending";
     std::mutex join_mutex_;
     std::optional<PendingJoin> pending_join_;   ///< guarded by join_mutex_
     uint64_t join_generation_{0};               ///< guarded by join_mutex_
@@ -551,7 +562,8 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
     std::function<void()> before_enable_others_for_test_;
 
     /// SELECT_NETWORK @p join's id and record it as the join in flight, as one
-    /// step under join_mutex_. Returns SELECT_NETWORK's reply.
+    /// step under join_mutex_. A join it supersedes loses its added entry and
+    /// hands over what it carried. Returns SELECT_NETWORK's reply.
     std::string select_and_track(PendingJoin join);
     /// LOOP THREAD. (Re)arms the watchdog that fails join @p generation.
     void arm_join_watchdog(uint64_t generation, int timeout_ms);
@@ -567,13 +579,22 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
     /// others are re-enabled and the config saved, with @p join's credentials
     /// persisted only when it joined.
     void finish_join(const PendingJoin& join, bool joined);
-    /// ENABLE_NETWORK all, unless a join newer than @p generation is in
-    /// flight. Returns whether it re-enabled.
-    bool enable_others_unless_superseded(uint64_t generation);
-    /// Verifies a joined network's credentials reached the config, mirroring
-    /// a volatile file, else records them in HelixScreen's own store.
-    void persist_joined_credentials(const PendingJoin& join, const std::string& save_result,
-                                    const WpaConfSnapshot& conf);
+    /// ENABLE_NETWORK all, unless a join is in flight: then @p to_persist is
+    /// carried to it and nothing is re-enabled (its own finish does both, and
+    /// saving now would write its SELECT state). Returns whether it re-enabled.
+    bool enable_others_unless_superseded(const std::vector<Credentials>& to_persist);
+    /// Verifies joined credentials reached the config, mirroring a volatile
+    /// file, else records them in HelixScreen's own store.
+    void persist_credentials(const Credentials& cred, const std::string& save_result,
+                             const WpaConfSnapshot& conf);
+    /// Copies the non-secret settings of saved entry @p from onto @p to, so a
+    /// new key keeps the network's security type. Returns @p from's id_str
+    /// ("" when it has none).
+    std::string copy_entry_settings(const std::string& from, const std::string& to);
+    /// Removes every entry still marked kUnprovenIdStr. Returns whether any was.
+    bool remove_unproven_entries(const std::string& list_networks_reply);
+    /// Network @p id's priority (0 when unset or unreadable).
+    int network_priority(const std::string& id);
     // init_succeeded_: init_wpa() ran to completion with live control + monitor
     // connections. This is the real "backend is up" signal — is_running(),
     // is_enabled(), and the start()/start_async() retry guards key off it so a

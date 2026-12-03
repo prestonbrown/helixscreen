@@ -678,14 +678,27 @@ void WifiBackendNetd::handle_snapshot_diff(const helix::netd::NetdSnapshot& afte
     // A join in flight ends at the daemon's next connected verdict, even when
     // the old link stayed joined while the daemon moved to the new one.
     const bool join_landed = now_connected && !last_connected_state_ && connect_in_flight_.load();
-    if (now_connected && (!was_connected_ || join_landed)) {
+    // The daemon can send the SSID in a later read than the CONNECTED state.
+    // A join whose CONNECTED named another SSID (or none) is answered again
+    // when the SSID it asked for lands, so the manager can match it.
+    std::string join_target;
+    {
+        std::lock_guard<std::mutex> lock(snapshot_mutex_);
+        join_target = join_target_ssid_;
+    }
+    const bool target_landed = now_connected && was_connected_ && awaiting_join_ssid_ &&
+                               !after.ssid.empty() && after.ssid == join_target;
+    if (now_connected && (!was_connected_ || join_landed || target_landed)) {
+        awaiting_join_ssid_ = connect_in_flight_.load() && after.ssid != join_target;
         auth_failure_latched_.store(false);
         connect_in_flight_.store(false);
         // Reaching WIFI means the transport flipped and wlan0 exists now; on a
         // box that booted in ETHERNET mode the init-time MAC read found
         // nothing. The empty guard makes this a no-op once resolved.
         read_mac_address_if_empty();
-        dispatch_event("CONNECTED", helix::wifi::wifi_connected_event_data(after.ssid));
+        dispatch_event("CONNECTED", after.ssid.empty()
+                                        ? std::string()
+                                        : helix::wifi::wifi_connected_event_data(after.ssid));
         flush_deferred_scan();
         was_connected_ = true;
     } else if (!link.connected && was_connected_) {
@@ -697,6 +710,7 @@ void WifiBackendNetd::handle_snapshot_diff(const helix::netd::NetdSnapshot& afte
         // latched connect_in_flight_ would block every later trigger_scan()
         // (the single-flight gate).
         connect_in_flight_.store(false);
+        awaiting_join_ssid_ = false;
         dispatch_event("DISCONNECTED", after.state);
         flush_deferred_scan();
         was_connected_ = false;
@@ -1025,6 +1039,10 @@ WiFiError WifiBackendNetd::connect_network(const std::string& ssid, const std::s
     // A new join attempt re-arms the auth latch: a fresh wrong password must
     // fire AUTH_FAILED again even if the previous attempt already had.
     auth_failure_latched_.store(false);
+    {
+        std::lock_guard<std::mutex> lock(snapshot_mutex_);
+        join_target_ssid_ = ssid;
+    }
     connect_in_flight_.store(true);
 
     // Single-flight: the daemon runs one op at a time, and a user-initiated
