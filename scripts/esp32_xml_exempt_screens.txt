@@ -42,6 +42,7 @@ components/camera_fullscreen.xml
 components/firmware_update_entry_row.xml
 components/firmware_update_image_row.xml
 components/heater_mpc_switch_steps.xml
+components/pa_reference.xml
 components/panel_widget_camera.xml
 components/panel_widget_gcode_console.xml
 components/panel_widget_toolhead.xml
