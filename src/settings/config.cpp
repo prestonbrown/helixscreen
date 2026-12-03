@@ -154,13 +154,24 @@ json* node_for_write(json& root, const std::string& ptr, const char** why) {
 
 namespace {
 
+/// Parses a JSON text compiled into the binary. The tables below are data rather than
+/// brace-init constructors: a `json{{...}}` literal inlines its element copies at the use site,
+/// while a text and one parse call are a fraction of that on the firmware. A malformed text
+/// yields null, which the tests that compare each table with == catch.
+json parse_builtin(const char* text) {
+    return json::parse(text, nullptr, false);
+}
+
 /// Default macro configuration - shared between init() and reset_to_defaults()
 json get_default_macros() {
-    return {{"load_filament", {{"label", "Load"}, {"gcode", "LOAD_FILAMENT"}}},
-            {"unload_filament", {{"label", "Unload"}, {"gcode", "UNLOAD_FILAMENT"}}},
-            {"macro_1", {{"label", "Clean Nozzle"}, {"gcode", "HELIX_CLEAN_NOZZLE"}}},
-            {"macro_2", {{"label", "Bed Level"}, {"gcode", "HELIX_BED_MESH_IF_NEEDED"}}},
-            {"cooldown", kDefaultCooldownGcode}};
+    json macros = parse_builtin(R"({
+        "load_filament": {"label": "Load", "gcode": "LOAD_FILAMENT"},
+        "unload_filament": {"label": "Unload", "gcode": "UNLOAD_FILAMENT"},
+        "macro_1": {"label": "Clean Nozzle", "gcode": "HELIX_CLEAN_NOZZLE"},
+        "macro_2": {"label": "Bed Level", "gcode": "HELIX_BED_MESH_IF_NEEDED"}
+    })");
+    macros["cooldown"] = kDefaultCooldownGcode;
+    return macros;
 }
 
 /// default_macros text a shipped preset wrote in an earlier release, keyed by
@@ -181,44 +192,38 @@ const std::map<std::string, std::map<std::string, std::string>>& stale_default_m
 /// Default printer configuration - shared between init() and reset_to_defaults()
 /// @param moonraker_host Host address (empty string for reset, "127.0.0.1" for new config)
 json get_default_printer_config(const std::string& moonraker_host) {
-    return {
-        {"moonraker_api_key", false},
-        {"moonraker_host", moonraker_host},
-        {"moonraker_port", helix::kDefaultMoonrakerPort},
-        {"heaters", {{"bed", "heater_bed"}, {"hotend", "extruder"}}},
-        {"temp_sensors", {{"bed", "heater_bed"}, {"hotend", "extruder"}}},
-        {"motion",
-         {{"jog_speed_xy", 6000},
-          {"jog_speed_z", 600},
-          {"show_actual_position", false},
-          {"bed_map_clearance", 5},
-          {"layout", 0},
-          {"fine_inner", 0.1f},
-          {"fine_outer", 1.0f},
-          {"coarse_inner", 1.0f},
-          {"coarse_outer", 10.0f},
-          {"turbo_inner", 10.0f},
-          {"turbo_outer", 50.0f}}},
-        {"fans",
-         {{"part", "fan"}, {"hotend", "heater_fan hotend_fan"}, {"chamber", ""}, {"exhaust", ""}}},
-        {"leds",
-         {{"strip", ""}, {"selected", json::array()}}}, // Empty default - wizard will auto-detect
-        {"extra_sensors", json::object()},
-        {"hardware", {{"inventory", json::object()}}},
-        {"default_macros", get_default_macros()}};
+    // The motion distances are the doubles the float literals 0.1f et al. widen to: the
+    // 0.1 step is 0.10000000149011612, not 0.1.
+    json printer = parse_builtin(R"({
+        "moonraker_api_key": false,
+        "heaters": {"bed": "heater_bed", "hotend": "extruder"},
+        "temp_sensors": {"bed": "heater_bed", "hotend": "extruder"},
+        "motion": {"jog_speed_xy": 6000, "jog_speed_z": 600, "show_actual_position": false,
+                   "bed_map_clearance": 5, "layout": 0,
+                   "fine_inner": 0.10000000149011612, "fine_outer": 1.0,
+                   "coarse_inner": 1.0, "coarse_outer": 10.0,
+                   "turbo_inner": 10.0, "turbo_outer": 50.0},
+        "fans": {"part": "fan", "hotend": "heater_fan hotend_fan", "chamber": "", "exhaust": ""},
+        "leds": {"strip": "", "selected": []},
+        "extra_sensors": {},
+        "hardware": {"inventory": {}}
+    })");
+    printer["moonraker_host"] = moonraker_host;
+    printer["moonraker_port"] = helix::kDefaultMoonrakerPort;
+    printer["default_macros"] = get_default_macros();
+    return printer;
 }
 
 /// Default display configuration section
 /// Used for both new configs and ensuring display section exists with defaults
 json get_default_display_config() {
-    return {{"sleep_sec", helix::app_constants::display::kDefaultSleepSec},
-            {"dim_sec", 600},
-            {"dim_brightness", 30},
-            {"drm_device", ""},
-            {"gcode_render_mode", 0},
-            {"bed_mesh_render_mode", 0},
-            {"gpu_3d_blocked", false},
-            {"gpu_blur_blocked", false}};
+    json display = parse_builtin(R"({
+        "dim_sec": 600, "dim_brightness": 30, "drm_device": "",
+        "gcode_render_mode": 0, "bed_mesh_render_mode": 0,
+        "gpu_3d_blocked": false, "gpu_blur_blocked": false
+    })");
+    display["sleep_sec"] = helix::app_constants::display::kDefaultSleepSec;
+    return display;
 }
 
 /// Migrate legacy display settings from root level to /display/ section
@@ -570,21 +575,24 @@ json get_default_config(const std::string& moonraker_host, bool include_user_pre
     std::string printer_id = "default";
     json printer_data = get_default_printer_config(moonraker_host);
 
-    json config = {{"config_version", kCurrentConfigVersion},
-                   {"active_printer_id", printer_id},
-                   {"log_path", "/tmp/helixscreen.log"},
-                   {"dark_mode", true},
-                   {"theme", {{"preset", 0}}},
-                   {"display", get_default_display_config()},
-                   {"gcode_viewer", {{"tube_sides", 4}}},
-                   {"printers", {{"show_printer_switcher", false}, {printer_id, printer_data}}}};
+    json config = parse_builtin(R"({
+        "active_printer_id": "default",
+        "log_path": "/tmp/helixscreen.log",
+        "dark_mode": true,
+        "theme": {"preset": 0},
+        "gcode_viewer": {"tube_sides": 4},
+        "printers": {"show_printer_switcher": false}
+    })");
+    config["config_version"] = kCurrentConfigVersion;
+    config["display"] = get_default_display_config();
+    config["printers"][printer_id] = std::move(printer_data);
 
     // The evdev ABS range and axis swap a three-point calibration solved for (#1259,
     // #1276). valid=false means "use whatever range the kernel declared", the same
     // as a stored section without this key.
     config["input"] = get_new_input_section();
-    config["input"]["touch_range"] = {{"valid", false}, {"swap_axes", false}, {"min_x", 0},
-                                      {"max_x", 0},     {"min_y", 0},         {"max_y", 0}};
+    config["input"]["touch_range"] = parse_builtin(R"({"valid": false, "swap_axes": false,
+        "min_x": 0, "max_x": 0, "min_y": 0, "max_y": 0})");
 
     if (include_user_prefs) {
         config["brightness"] = 80;
