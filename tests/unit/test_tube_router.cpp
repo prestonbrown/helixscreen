@@ -249,6 +249,25 @@ TEST_CASE("tube router: every scenario routes octilinear, ordered and clear", "[
     }
 }
 
+TEST_CASE("tube router: an input past kMaxTraces never shares a key with its first traces",
+          "[tube_router]") {
+    // One bus of kMaxTraces, then a second of eight: the key keeps only the first's points.
+    std::vector<PathPoint> src, snk;
+    for (int i = 0; i < kMaxTraces + 8; ++i) {
+        src.push_back({10.0f * (float)i, 0.0f});
+        snk.push_back({10.0f * (float)i, 100.0f});
+    }
+    const Bus all[2] = {{src.data(), snk.data(), kMaxTraces},
+                        {src.data() + kMaxTraces, snk.data() + kMaxTraces, 8}};
+    const RouterConfig cfg;
+    const InputKey longer = input_key(all, 2, cfg);
+    const InputKey first = input_key(all, 1, cfg);
+    REQUIRE(longer.traces == first.traces);
+    CHECK_FALSE(same_input(longer, first));
+    CHECK_FALSE(same_input(first, longer));
+    CHECK(same_input(longer, input_key(all, 2, cfg)));
+}
+
 TEST_CASE("tube router: a lane over its sink drops straight with no bends", "[tube_router]") {
     Scenario s = four_spread_heads();
     s.dst[0][1] = {330, 380}; // lane 1 sits right over its head

@@ -213,7 +213,7 @@ class AmsBackendIndx : public AmsBackendToolChanger,
     helix::indx::Contract contract_;
     helix::indx::Reading state_;
     /// Per tool index, from discovery: whether it has its own `T<n>` macro, which decides its
-    /// change command (indx::change_tool_gcode()). A bit per tool, not a string per tool.
+    /// change command (indx::change_tool_gcode()).
     std::bitset<helix::indx::kMaxTools> tool_macros_;
     bool tool_macros_read_ = false; ///< discovery has run: tool_macros_ holds its answer
     bool macros_set_active_spool_ = false;

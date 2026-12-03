@@ -153,13 +153,18 @@ bool same_config(const RouterConfig& a, const RouterConfig& b);
 struct InputKey {
     int traces = 0;
     int bus_count = 0;
+    /// Every trace and bus given, kept or not: an input past kMaxTraces never matches one
+    /// that stops where it was cut.
+    int all_traces = 0;
+    int all_buses = 0;
     int bus_sizes[kMaxTraces] = {};
     PathPoint sources[kMaxTraces] = {};
     PathPoint sinks[kMaxTraces] = {};
     RouterConfig cfg;
 };
 
-/// The key of @p buses under @p cfg; buses past kMaxTraces traces in all are left out.
+/// The key of @p buses under @p cfg; buses past kMaxTraces traces in all are left out of its
+/// points, but counted.
 InputKey input_key(const Bus* buses, int bus_count, const RouterConfig& cfg);
 
 bool same_input(const InputKey& a, const InputKey& b);
