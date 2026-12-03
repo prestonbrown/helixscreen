@@ -54,6 +54,7 @@ TEST_CASE("Wi-Fi lists ask for a password only when nothing is saved", "[wifi][w
     CHECK(wifi_saved_join_needs_password(WiFiResult::CONNECTION_FAILED));
     CHECK_FALSE(wifi_saved_join_needs_password(WiFiResult::NETWORK_NOT_FOUND));
     CHECK_FALSE(wifi_saved_join_needs_password(WiFiResult::PERMISSION_DENIED));
+    CHECK_FALSE(wifi_saved_join_needs_password(WiFiResult::UNRESPONSIVE));
 }
 
 namespace {
@@ -193,6 +194,15 @@ TEST_CASE_METHOD(SavedJoinFixture, "Network settings joins a saved network witho
         CHECK_FALSE(lv_obj_is_hidden(status));
         CHECK(std::string(lv_label_get_text(status)) ==
               helix::ui::wifi::wifi_saved_join_retry_message(result));
+        CHECK(toasts.errors.empty());
+    }
+
+    SECTION("stalled WiFi control is the manager's warning alone") {
+        ErrorToastCapture toasts;
+        spy->answer_saved_joins_with(WiFiResult::UNRESPONSIVE);
+        lv_obj_send_event(home, LV_EVENT_CLICKED, nullptr);
+        REQUIRE(helix::WiFiManagerTestAccess::settle(*wm));
+        CHECK(ModalStack::instance().top_dialog() == nullptr);
         CHECK(toasts.errors.empty());
     }
 

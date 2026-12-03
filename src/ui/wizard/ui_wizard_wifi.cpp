@@ -651,8 +651,11 @@ void WizardWifiStep::join_without_password(const std::string& ssid, bool saved) 
             snprintf(msg, sizeof(msg), lv_tr("Failed to connect: %s"), error.c_str());
             update_wifi_status(msg);
             update_wifi_ip(""); // Clear IP on failure
-            NOTIFY_ERROR(lv_tr("Failed to connect to '{}': {}"), helix::redact::ssid(current_ssid_),
-                         error);
+            // Stalled WiFi control already has the manager's warning.
+            if (result != WiFiResult::UNRESPONSIVE) {
+                NOTIFY_ERROR(lv_tr("Failed to connect to '{}': {}"),
+                             helix::redact::ssid(current_ssid_), error);
+            }
         });
     };
     if (saved) {

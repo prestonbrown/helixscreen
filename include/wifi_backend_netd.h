@@ -344,6 +344,11 @@ class WifiBackendNetd : public WifiBackend, private hv::EventLoopThread {
     /// The daemon confirmed this link connected and it is still joined
     /// (DHCP renewing counts). Loop thread only.
     bool was_connected_ = false;
+    /// A join's CONNECTED named another SSID than it asked for: the CONNECTED
+    /// is repeated when that SSID lands. Loop thread only.
+    bool awaiting_join_ssid_ = false;
+    /// The SSID the last join asked for. Guarded by snapshot_mutex_.
+    std::string join_target_ssid_;
     /// The last diff's snapshot was in a connected state. Loop thread only.
     bool last_connected_state_ = false;
     /// The link the last diff saw, so a change no CONNECTED/DISCONNECTED edge

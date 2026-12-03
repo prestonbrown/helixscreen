@@ -420,7 +420,7 @@ TEST_CASE_METHOD(ControlLaneFixture,
     wm->set_enabled_async(true, guard.token(), [&](bool ok, bool) { radio_ok = ok; });
 
     REQUIRE(wait_until([&] { return connect_result && forgot && radio_ok; }, 2000));
-    CHECK(*connect_result == WiFiResult::TIMEOUT);
+    CHECK(*connect_result == WiFiResult::UNRESPONSIVE);
     CHECK_FALSE(*forgot);
     CHECK_FALSE(*radio_ok);
     CHECK_FALSE(WiFiManagerTestAccess::connecting(*wm));
@@ -455,7 +455,7 @@ TEST_CASE_METHOD(ControlLaneFixture, "user actions fail at once while WiFi contr
 
     // Answered on the next pass, not after the stuck call.
     REQUIRE(wait_until([&] { return connect_result && forget_error && radio_ok; }, 200));
-    CHECK(*connect_result == WiFiResult::TIMEOUT);
+    CHECK(*connect_result == WiFiResult::UNRESPONSIVE);
     CHECK(*forget_error == "WiFi isn't responding");
     CHECK_FALSE(*radio_ok);
 
