@@ -76,9 +76,10 @@ bool fault_modal_showing(const std::string& key);
  *
  * **Main thread only.**
  *
+ * @param reason Why the faults are stale, for the log ("Printer fault cleared")
  * @return Number of modals actually dismissed
  */
-int dismiss_fault_modals();
+int dismiss_fault_modals(const char* reason = "Printer fault cleared");
 
 /**
  * @brief Name the dialog that now restates the printer fault

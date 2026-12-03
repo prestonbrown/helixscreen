@@ -8,7 +8,7 @@
  * Cancelling during a heater wait sends HEATER_INTERRUPT, and the firmware
  * answers "!! Command interrupted" while print_stats still says printing. The
  * real router, classifier and AbortManager decide whether that line is the
- * cancel's answer or a fault (#2249).
+ * cancel's own answer (logged only) or another sender's (a toast) (#2249).
  */
 
 #include "ui_update_queue.h"
@@ -20,6 +20,7 @@
 #include "../ui_test_utils.h"
 #include "abort_manager.h"
 #include "app_globals.h"
+#include "fault_modal_registry.h"
 #include "fault_surface_correlation.h"
 #include "gcode_error_router.h"
 #include "printer_state.h"
@@ -45,14 +46,14 @@ class CancelInterruptFixture : public LVGLUITestFixture {
         fault_surface_correlation::clear_for_test();
         AbortManagerTestAccess::reset(AbortManager::instance());
         test::set_wire_state(get_printer_state(), PrintJobState::PRINTING);
-        ui::set_test_notification_error_hook(
-            [this](const std::string& m) { reports.push_back(m); });
+        ui::set_test_notification_event_hook(
+            [this](const ui::NotificationEvent& e) { reports.push_back(e); });
         presenter = std::make_unique<ui::RecoveryModalPresenter>(nullptr);
         router = std::make_unique<GcodeErrorRouter>(nullptr, nullptr, *presenter);
     }
 
     ~CancelInterruptFixture() override {
-        ui::set_test_notification_error_hook(nullptr);
+        ui::set_test_notification_event_hook(nullptr);
         router.reset();
         presenter.reset();
         AbortManagerTestAccess::reset(AbortManager::instance());
@@ -69,7 +70,7 @@ class CancelInterruptFixture : public LVGLUITestFixture {
         ui::UpdateQueue::instance().drain();
     }
 
-    std::vector<std::string> reports;
+    std::vector<ui::NotificationEvent> reports;
     std::unique_ptr<ui::RecoveryModalPresenter> presenter;
     std::unique_ptr<GcodeErrorRouter> router;
 };
@@ -88,10 +89,16 @@ TEST_CASE_METHOD(CancelInterruptFixture,
     CHECK(reports.empty());
 }
 
-TEST_CASE_METHOD(CancelInterruptFixture, "A Command interrupted nobody here asked for is a fault",
+TEST_CASE_METHOD(CancelInterruptFixture,
+                 "A Command interrupted another client asked for is a toast, not a fault dialog",
                  "[abort][error-center][2249]") {
     console(kInterruptedLine);
 
     REQUIRE(reports.size() == 1);
-    CHECK(reports.front().find("Command interrupted") != std::string::npos);
+    CHECK(reports.front().message.find("Command interrupted") != std::string::npos);
+    CHECK_FALSE(reports.front().sticky);
+    // The toast arm, not the printer-fault dialog: only toasts are held and
+    // shown late.
+    CHECK(GcodeErrorRouterTestAccess::deferred_shown_count(*router) == 1);
+    CHECK(ui::tracked_fault_modal_count() == 0);
 }

@@ -260,7 +260,7 @@ TEST_CASE("raw_detail equals detail when the cleaner leaves the text alone",
     REQUIRE(e->raw_detail == e->detail);
 }
 
-TEST_CASE("Command interrupted is quiet only when this host interrupted",
+TEST_CASE("Command interrupted is quiet when this host interrupted, a toast otherwise",
           "[error-center][classify][2249]") {
     ClassifyContext ctx;
     ctx.is_printing = true;
@@ -273,10 +273,11 @@ TEST_CASE("Command interrupted is quiet only when this host interrupted",
         CHECK_FALSE(e->sticky);
     }
 
-    SECTION("nobody here asked for it") {
+    SECTION("another client or a macro asked for it") {
         auto e = classify("!! Command interrupted", ctx);
         REQUIRE(e.has_value());
-        CHECK(e->severity == helix::ErrorSeverity::CRITICAL);
+        CHECK(e->severity == helix::ErrorSeverity::WARNING);
+        CHECK_FALSE(e->sticky);
         CHECK(e->detail == "Command interrupted");
     }
 }

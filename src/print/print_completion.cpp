@@ -395,7 +395,7 @@ static void on_print_state_changed_for_notification(lv_observer_t* observer,
     // A fault dialog the last job left up describes a job that is over. Edge,
     // not level: a fault raised once this job began belongs to it and stays.
     if (began_new_job(prev_lifecycle, lifecycle)) {
-        helix::ui::dismiss_fault_modals();
+        helix::ui::dismiss_fault_modals("New print started");
     }
 
     if (should_notify_print_ended(prev_lifecycle, lifecycle, outcome)) {

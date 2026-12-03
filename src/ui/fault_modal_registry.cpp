@@ -164,10 +164,10 @@ void track_fault_modal(lv_obj_t* dialog, const std::string& key) {
     lv_obj_add_event_cb(dialog, forget_fault_modal, LV_EVENT_DELETE, nullptr);
 }
 
-int dismiss_fault_modals() {
+int dismiss_fault_modals(const char* reason) {
     const int dismissed = hide_fault_modals();
     if (dismissed > 0) {
-        spdlog::info("[FaultModal] Printer fault cleared - dismissed {} stale modal(s)", dismissed);
+        spdlog::info("[FaultModal] {} - dismissed {} stale modal(s)", reason, dismissed);
     }
     return dismissed;
 }

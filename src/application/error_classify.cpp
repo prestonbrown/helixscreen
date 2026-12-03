@@ -39,12 +39,13 @@ std::optional<ErrorEvent> classify(const std::string& raw_line, const ClassifyCo
     // (klipper_error_classify). Any other firmware code is shown to the user
     // but classifies like an uncoded `!!`, so a fault raised mid-print still
     // blocks rather than reading as a transient toast.
-    if (ctx.interrupt_requested &&
-        std::string_view(e.raw_detail).substr(0, kCommandInterrupted.size()) ==
-            kCommandInterrupted) {
-        // The interrupt this host asked for, answered: logged, never shown.
+    if (std::string_view(e.raw_detail).substr(0, kCommandInterrupted.size()) ==
+        kCommandInterrupted) {
+        // Someone interrupted the wait on purpose, so it is never a fault: the
+        // interrupt this host asked for is logged only, and one another client
+        // or a macro asked for is a toast.
         e.source = ErrorSource::KLIPPER;
-        e.severity = ErrorSeverity::INFO;
+        e.severity = ctx.interrupt_requested ? ErrorSeverity::INFO : ErrorSeverity::WARNING;
     } else if (!is_bang) { // "Error:" command error
         e.source = ErrorSource::KLIPPER;
         e.severity = ErrorSeverity::WARNING;
