@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <memory>
 
 namespace helix::ui::syspath {
 
@@ -541,7 +542,10 @@ void assign_run_heights(const SystemPathData& data, const SysLayout& L, const Ov
     constexpr int kN = SystemPathData::kMaxTools;
     const int32_t gap = route_gap(data);
     const int32_t bend = (int32_t)kTubeFillet;
-    bool above[kN][kN] = {}; // above[i][j]: i's run must be higher than j's
+    // above[i * n + j]: i's run must be higher than j's. On the heap: n is up to kMaxTools, and
+    // n * n of them is more than a draw's stack should carry.
+    const auto above = std::make_unique<uint8_t[]>(static_cast<size_t>(n > 0 ? n * n : 1));
+    auto must_be_above = [&](int i, int j) -> uint8_t& { return above[(size_t)(i * n + j)]; };
     auto in_span = [&](int32_t lo, int32_t hi, const GlobalRoute& r) {
         return runs_across(data, r) && hi > LV_MIN(r.start_x, r.end_x) - gap &&
                lo < LV_MAX(r.start_x, r.end_x) + gap;
@@ -552,14 +556,14 @@ void assign_run_heights(const SystemPathData& data, const SysLayout& L, const Ov
             if (i == j)
                 continue;
             if (in_run(routes[i].start_x, routes[j]))
-                above[i][j] = true;
+                must_be_above(i, j) = 1;
             if (in_run(routes[i].end_x, routes[j]))
-                above[j][i] = true;
+                must_be_above(j, i) = 1;
         }
     for (int i = 0; i < n; ++i)
         for (int j = i + 1; j < n; ++j)
-            if (above[i][j] && above[j][i])
-                above[i][j] = above[j][i] = false;
+            if (must_be_above(i, j) && must_be_above(j, i))
+                must_be_above(i, j) = must_be_above(j, i) = 0;
 
     // The lowest each run may go on its own.
     const HubRowYs ys = hub_row_ys(data, L);
@@ -592,7 +596,7 @@ void assign_run_heights(const SystemPathData& data, const SysLayout& L, const Ov
             state[i] = 1;
             int32_t y = cap[i];
             for (int j = 0; j < n; ++j)
-                if (above[i][j])
+                if (must_be_above(i, j))
                     y = LV_MIN(y, self(self, j) - step);
             state[i] = 2;
             routes[i].run_y = y;
@@ -650,12 +654,11 @@ float route_d2(const GlobalRoute& a, const GlobalRoute& b) {
 }
 
 // Whether every pair of routes keeps @p gap2 (squared) between its centerlines, or as much as
-// it kept level (@p level_d2) where the level layout already came closer.
+// it kept level (@p level_d2, n x n by rows) where the level layout already came closer.
 bool keeps_clear(const GlobalRoute* routes, int n, const float* level_d2, float gap2) {
     for (int i = 0; i < n; ++i)
         for (int j = i + 1; j < n; ++j)
-            if (route_d2(routes[i], routes[j]) <
-                std::min(gap2, level_d2[i * SystemPathData::kMaxTools + j]) - 0.5f)
+            if (route_d2(routes[i], routes[j]) < std::min(gap2, level_d2[i * n + j]) - 0.5f)
                 return false;
     return true;
 }
@@ -687,17 +690,19 @@ bool can_run_straight(const SystemPathData& data, const GlobalRoute& g) {
 // route that can becomes one straight line from under its unit to its end wherever that still
 // holds. A rig with no room keeps its level runs.
 void tilt_runs(const SystemPathData& data, GlobalRoute* routes, int n) {
-    constexpr int kN = SystemPathData::kMaxTools;
     tilt::set_tilt(data, routes, n, 0.0f);
-    float level_d2[kN * kN];
+    // On the heap: n * n distances at up to kMaxTools routes is more than a draw's stack
+    // should carry.
+    const size_t pairs = static_cast<size_t>(n > 0 ? n * n : 1);
+    const auto level_d2 = std::make_unique<float[]>(pairs);
     for (int i = 0; i < n; ++i)
         for (int j = i + 1; j < n; ++j)
-            level_d2[i * kN + j] = tilt::route_d2(routes[i], routes[j]);
+            level_d2[(size_t)(i * n + j)] = tilt::route_d2(routes[i], routes[j]);
     const float gap = (float)route_gap(data);
     bool leaned = false;
     for (float slope : kTiltSlopes) {
         tilt::set_tilt(data, routes, n, slope);
-        if (tilt::keeps_clear(routes, n, level_d2, gap * gap)) {
+        if (tilt::keeps_clear(routes, n, level_d2.get(), gap * gap)) {
             leaned = true;
             break;
         }
@@ -706,9 +711,8 @@ void tilt_runs(const SystemPathData& data, GlobalRoute* routes, int n) {
         tilt::set_tilt(data, routes, n, 0.0f);
     // Then each route that can runs as one straight line, wherever that keeps every pair a
     // full haloed tube's width apart: a straight line takes no slack from the level layout.
-    float strict_d2[kN * kN];
-    for (float& v : strict_d2)
-        v = std::numeric_limits<float>::max();
+    float* strict_d2 = level_d2.get();
+    std::fill(strict_d2, strict_d2 + pairs, std::numeric_limits<float>::max());
     for (int i = 0; i < n; ++i) {
         GlobalRoute& g = routes[i];
         if (!tilt::can_run_straight(data, g))
@@ -1024,10 +1028,19 @@ int prepare_multi_routes(const SystemPathData& data, const SysLayout& L, GlobalR
     return n;
 }
 
-void plan_multi_tool(const SystemPathData& data, const SysLayout& L, PathPlan& plan,
-                     OverviewBoxes& boxes) {
+/// The several-toolhead routes, what feeds each nozzle and a router's traces, kMaxTools of
+/// each: on the heap, as a draw's stack would carry them only for a few tools.
+struct MultiRoutes {
     GlobalRoute routes[SystemPathData::kMaxTools];
     NozzleFeed feeds[SystemPathData::kMaxTools];
+    tuberoute::Trace traces[SystemPathData::kMaxTools];
+};
+
+void plan_multi_tool(const SystemPathData& data, const SysLayout& L, PathPlan& plan,
+                     OverviewBoxes& boxes) {
+    const auto scratch = std::make_unique<MultiRoutes>();
+    GlobalRoute* routes = scratch->routes;
+    NozzleFeed* feeds = scratch->feeds;
     const int n = prepare_multi_routes(data, L, routes, feeds, boxes);
     const int32_t nozzle_top = tool_row_inlet_y(data, L);
     // The router declines ends that would have to cross, and a rig where no slope, level
@@ -1252,10 +1265,10 @@ int32_t overview_lean_shortfall(const SystemPathData& data, const lv_area_t& coo
     const SysLayout L = compute_sys_layout(data, coords);
     if (!L.multi_tool)
         return 0;
-    GlobalRoute routes[SystemPathData::kMaxTools];
-    NozzleFeed feeds[SystemPathData::kMaxTools];
+    const auto scratch = std::make_unique<MultiRoutes>();
+    GlobalRoute* routes = scratch->routes;
     OverviewBoxes boxes;
-    const int n = prepare_multi_routes(data, L, routes, feeds, boxes);
+    const int n = prepare_multi_routes(data, L, routes, scratch->feeds, boxes);
     if (n <= 0)
         return 0;
     RouterInput in;
@@ -1270,7 +1283,7 @@ int32_t overview_lean_shortfall(const SystemPathData& data, const lv_area_t& coo
     SystemPathData::RouteMemo& memo = data.route_memo;
     const tuberoute::InputKey key = tuberoute::input_key(in.buses, in.bus_count, in.cfg);
     if (!memo.lean_kept || !tuberoute::same_input(memo.lean_key, key)) {
-        tuberoute::Trace traces[SystemPathData::kMaxTools];
+        tuberoute::Trace* traces = scratch->traces;
         float least = std::numeric_limits<float>::max();
         for (float slope : kRouterSlopes) {
             in.cfg.slope = slope;

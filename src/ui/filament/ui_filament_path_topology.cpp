@@ -54,10 +54,22 @@ BaseGeometry compute_base_geometry(lv_obj_t* obj, const FilamentPathData* data) 
     g.width = lv_area_get_width(&obj_coords);
     g.height = lv_area_get_height(&obj_coords);
     g.slot_count = data->slot_count;
+    // A row of lanes wider than its container scrolls sideways in it: the path is laid out as
+    // wide as the row, past the canvas by what the row has out of view on each side, and the
+    // canvas shows the part under the lanes in view.
+    const RowOverflow over = data->slot_grid ? lane_row_overflow(data->slot_grid) : RowOverflow{};
+    g.x_off -= over.before;
+    g.width += over.before + over.after;
 
     int count = LV_MIN(g.slot_count, FilamentPathData::kMaxSlots);
     for (int i = 0; i < count; i++) {
         g.slot_x[i] = g.x_off + get_slot_x(data, i, g.x_off);
+    }
+    if (over.before + over.after > 0) {
+        for (int i = 1; i < count; i++) {
+            const int32_t gap = LV_ABS(g.slot_x[i] - g.slot_x[i - 1]);
+            g.scroll_pitch = g.scroll_pitch > 0 ? LV_MIN(g.scroll_pitch, gap) : gap;
+        }
     }
     if (data->slot_grid && data->lane_entry_offset != INT32_MIN) {
         lv_area_t grid;

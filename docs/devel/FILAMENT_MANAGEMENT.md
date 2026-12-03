@@ -1143,7 +1143,7 @@ open question of how much of the per-lane loop can be expressed in XML.
 
 ### The mini status strip's spool layouts
 
-Spool mode never draws a lane below a usable size: a spool of `kAmsMiniUsableSpoolPx` (36 px),
+Spool mode never draws a lane below a usable size: a spool of `kAmsUsableSpoolPx` (36 px, `include/ui_ams_slot_layout.h`),
 its number whole in its badge, its material and remaining line whole in their font
 (`include/ui_ams_mini_status.h`). Lanes that do not fit at that size scroll sideways instead of
 shrinking:

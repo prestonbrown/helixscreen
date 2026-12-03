@@ -674,9 +674,26 @@ void AmsPanel::on_path_canvas_size_changed(lv_event_t* e) {
         self->update_bypass_spool_position();
 }
 
+void AmsPanel::on_lane_row_scrolled(lv_event_t* e) {
+    auto* self = static_cast<AmsPanel*>(lv_event_get_user_data(e));
+    if (!self || !self->panel_ || !self->slot_grid_)
+        return;
+    if (self->path_canvas_)
+        ui_filament_path_canvas_refresh(self->path_canvas_);
+    self->update_bypass_spool_position();
+    // A row that scrolls starts at the left (no centering offset), so the arrows shift by the
+    // scroll alone; reading the layout again here would re-enter LVGL's layout every step.
+    lv_obj_t* row = lv_obj_get_parent(self->slot_grid_);
+    if (self->endless_arrows_ && lv_obj_get_scroll_left(row) + lv_obj_get_scroll_right(row) > 0)
+        ui_endless_spool_arrows_set_slot_offset(self->endless_arrows_, -lv_obj_get_scroll_x(row));
+}
+
 void AmsPanel::detach_path_canvas_hooks() {
     // The canvas can outlive this panel; its callback must not.
     helix::ui::remove_event_cb_if_alive(path_canvas_, on_path_canvas_size_changed, this);
+    if (slot_grid_)
+        helix::ui::remove_event_cb_if_alive(lv_obj_get_parent(slot_grid_), on_lane_row_scrolled,
+                                            this);
 }
 
 AmsPanel::~AmsPanel() {
@@ -745,6 +762,10 @@ void AmsPanel::setup_slots() {
 
     detail_widgets_ = ams_detail_find_widgets(unit_detail);
     slot_grid_ = detail_widgets_.slot_grid; // Keep for path canvas sync
+    // DECLARATIVE_OK: LV_EVENT_SCROLL has no declarative equivalent; the path follows the lanes
+    if (slot_grid_)
+        lv_obj_add_event_cb(lv_obj_get_parent(slot_grid_), on_lane_row_scrolled, LV_EVENT_SCROLL,
+                            this);
 
     spdlog::debug("[{}] setup_slots: widgets resolved, slot creation deferred to on_activate()",
                   get_name());
@@ -1001,7 +1022,8 @@ void AmsPanel::update_endless_arrows_from_backend() {
             auto layout = helix::ui::ams_detail_slot_layout(available_width, slot_count);
             slot_width = layout.slot_width > 0 ? layout.slot_width : kDefaultSlotWidth;
             overlap = layout.overlap;
-            offset = layout.centering_offset;
+            // A row that scrolls starts at the left, where its scroll leaves it.
+            offset = layout.centering_offset - lv_obj_get_scroll_x(slot_area);
         }
     }
 

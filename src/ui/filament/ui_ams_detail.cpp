@@ -296,6 +296,24 @@ void helix::ui::ams_detail_mark_slot_menu(lv_obj_t* slot, bool open) {
     show_slot_pressed(slot, open);
 }
 
+namespace {
+/// A row of lanes wider than its container (AmsSlotLayout::content_width) scrolls sideways in
+/// it: the grid and the layers over it take the row's width. A row that fits takes the
+/// container's, scrolled back to its start.
+void size_lane_row(const AmsDetailWidgets& w, const AmsSlotLayout& layout) {
+    lv_obj_t* row = lv_obj_get_parent(w.slot_grid);
+    const int32_t width = layout.content_width > 0 ? layout.content_width : LV_PCT(100);
+    for (lv_obj_t* part : {w.slot_grid, w.labels_layer, w.slot_tray, w.badge_layer}) {
+        // DECLARATIVE_OK: measured layout; the row's width comes from its lane count
+        if (part && lv_obj_get_parent(part) == row &&
+            lv_obj_get_style_width(part, LV_PART_MAIN) != width)
+            lv_obj_set_width(part, width);
+    }
+    if (layout.content_width <= 0)
+        lv_obj_scroll_to_x(row, 0, LV_ANIM_OFF);
+}
+} // namespace
+
 AmsDetailSlotResult ams_detail_create_slots(AmsDetailWidgets& w,
                                             helix::ui::WidgetRef slot_widgets[], int max_slots,
                                             int unit_index, lv_event_cb_t click_cb,
@@ -396,6 +414,7 @@ AmsDetailSlotResult ams_detail_create_slots(AmsDetailWidgets& w,
 
     // Center the row (and the box around it) in the slot container
     lv_obj_set_style_pad_left(w.slot_grid, result.layout.centering_offset, LV_PART_MAIN);
+    size_lane_row(w, result.layout);
 
     for (int i = 0; i < count; ++i) {
         if (slot_widgets[i]) {
@@ -405,9 +424,10 @@ AmsDetailSlotResult ams_detail_create_slots(AmsDetailWidgets& w,
         }
     }
 
-    spdlog::debug("[AmsDetail] Created {} slots (offset={}, width={}, overlap={}, center_pad={})",
+    spdlog::debug("[AmsDetail] Created {} slots (offset={}, width={}, overlap={}, center_pad={}, "
+                  "scrolling width={})",
                   count, slot_offset, result.layout.slot_width, result.layout.overlap,
-                  result.layout.centering_offset);
+                  result.layout.centering_offset, result.layout.content_width);
 
     return result;
 }

@@ -269,7 +269,7 @@ int text_w(lv_obj_t* label) {
     return size.x;
 }
 
-/// Every lane is usable: a spool of at least kAmsMiniUsableSpoolPx, its
+/// Every lane is usable: a spool of at least kAmsUsableSpoolPx, its
 /// number whole inside its badge, its material whole inside its label.
 void check_lanes_usable(lv_obj_t* tray, int lanes) {
     helix::test::SampleChecks samples;
@@ -282,7 +282,7 @@ void check_lanes_usable(lv_obj_t* tray, int lanes) {
         // The lane spool widget is its graphic plus the badge's slack.
         SAMPLE_CHECK(samples,
                      lv_obj_get_height(spool) >=
-                         helix::ui::kAmsMiniUsableSpoolPx + helix::ui::kAmsLaneSpoolBadgeMarginPx,
+                         helix::ui::kAmsUsableSpoolPx + helix::ui::kAmsLaneSpoolBadgeMarginPx,
                      label);
         lv_obj_t* badge = lv_obj_find_by_name(cell, ("spool_badge_" + std::to_string(i)).c_str());
         SAMPLE_REQUIRE(samples, badge != nullptr, label);

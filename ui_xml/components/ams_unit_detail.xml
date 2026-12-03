@@ -53,8 +53,12 @@
         scrollable="false">
     <!-- Slot container — holds grid, tray, labels and badges. Flex-grows to fill
          the row beside the pill. Uses width="1" per L066 so LVGL flex
-         allocates based on grown width, not content width. -->
-    <lv_obj name="slot_container" width="1" height="content" flex_grow="1" style_pad_all="0" scrollable="false">
+         allocates based on grown width, not content width. A row of more lanes
+         than fit at a usable size is laid out wider than it (AmsSlotLayout::content_width)
+         and scrolls sideways here; a row that fits leaves nothing to scroll. -->
+    <lv_obj name="slot_container"
+            width="1" height="content" flex_grow="1" style_pad_all="0" scrollable="true" scroll_dir="hor"
+            scrollbar_mode="auto">
       <!-- Slot Grid — back wall of 3D tray drawn via DRAW_MAIN callback on this object -->
       <lv_obj name="slot_grid"
               width="100%" height="content" style_pad_all="0" style_pad_bottom="#space_xs" style_pad_row="0"

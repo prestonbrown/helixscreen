@@ -572,6 +572,15 @@ inline bool lays_out_bypass(const FilamentPathData& data) {
 /// Fallback: computes position from slot_width/overlap when slot_grid unavailable.
 int32_t get_slot_x(const FilamentPathData* data, int slot_index, int32_t canvas_x1);
 
+/// How far a row of lanes runs past the container it scrolls in, on each side (px). Both 0
+/// when the row fits.
+struct RowOverflow {
+    int32_t before = 0; ///< scrolled out of view on the left
+    int32_t after = 0;  ///< still out of view on the right
+};
+/// The overflow of @p slot_grid's row in its parent, the container it scrolls in.
+RowOverflow lane_row_overflow(lv_obj_t* slot_grid);
+
 // Canvas dimensions + pre-computed per-slot X positions, shared across all
 // topology renderers. Computed once per draw to avoid repeated get_slot_x()
 // calls inside the per-slot phase loops.
@@ -598,6 +607,9 @@ struct BaseGeometry {
     int slot_count = 0;
     int32_t slot_x[FilamentPathData::kMaxSlots] = {}; // absolute X per slot
     int32_t center_x = 0; // midpoint between first and last slot, or canvas mid
+    // A row of lanes that scrolls (lane_row_overflow()): its narrowest lane pitch; 0 when the
+    // row fits its container.
+    int32_t scroll_pitch = 0;
     // The spool box's front edge, where the lanes enter the path; INT32_MIN
     // when no box is drawn above the canvas.
     int32_t lane_entry_y = INT32_MIN;

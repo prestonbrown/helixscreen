@@ -1503,10 +1503,11 @@ AmsSlotLayout helix::ui::ams_detail_slot_layout(int32_t available_width, int slo
     if (spool <= 0)
         return calculate_ams_slot_layout(available_width, slot_count);
     // Loose spools keep a compact row with no box to clear: a ring, its badge slack and a gap
-    // apart.
+    // apart, never closer than a usable lane; more than that fits scroll sideways.
     if (!draws_tray())
         return calculate_ams_slot_layout(available_width, slot_count,
-                                         (int32_t)spool + loose_spool_slack());
+                                         (int32_t)spool + loose_spool_slack(),
+                                         helix::ui::kAmsUsableSpoolPx);
     // Spools stand at the real units' pitch, each slot a spool wide, so neighbours
     // overlap. The drawn unit runs from the first lane's end cap to the last's plus
     // the right side face, and is centered in the width.

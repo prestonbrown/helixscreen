@@ -608,11 +608,13 @@ nlohmann::json required_status_objects(const PrinterDiscovery& hw) {
     return objects;
 }
 
-std::string change_tool_gcode(const PrinterDiscovery& hw, int tool) {
-    const std::string t_macro =
-        "T" + std::to_string(tool); // DISPLAY_NUMBERING_OK: gcode macro name
-    if (hw.has_macro(t_macro)) {
-        return t_macro;
+bool has_tool_macro(const PrinterDiscovery& hw, int tool) {
+    return hw.has_macro("T" + std::to_string(tool)); // DISPLAY_NUMBERING_OK: gcode macro name
+}
+
+std::string change_tool_gcode(bool tool_macro, int tool) {
+    if (tool_macro) {
+        return "T" + std::to_string(tool); // DISPLAY_NUMBERING_OK: gcode macro name
     }
     return fmt::format("{} TOOL={}", kChangeTool, tool);
 }
