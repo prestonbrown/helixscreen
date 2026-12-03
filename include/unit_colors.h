@@ -112,6 +112,13 @@ constexpr uint8_t unit_color_mask_bit(UnitArtDepth depth, UnitColorRegion region
                                        static_cast<unsigned>(region)));
 }
 
+/// Whether a drawing that bakes @p baked_masks (UnitShell::color_regions) paints @p region at
+/// either depth: only then does the region have a color to pick.
+constexpr bool unit_color_region_drawn(uint8_t baked_masks, UnitColorRegion region) {
+    return (baked_masks & (unit_color_mask_bit(UnitArtDepth::Back, region) |
+                           unit_color_mask_bit(UnitArtDepth::Front, region))) != 0;
+}
+
 /// One region layer the drawing tints: `<base>_<stem>.png` filled with @p color, then
 /// `<base>_<stem>_shade.png` over it.
 struct UnitColorLayer {

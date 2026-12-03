@@ -289,6 +289,9 @@ class AmsDeviceOperationsOverlay : public OverlayBase {
     helix::Subject unit_color_main_subject_{};
     helix::Subject unit_color_accent_subject_{};
     helix::Subject unit_color_panels_subject_{};
+    /// Per region, in UnitColorRegion order: 1 when the unit's drawing paints it, so its swatch
+    /// shows.
+    helix::Subject unit_color_drawn_subjects_[3]{};
     /// The unit's picked colors and the colors its drawing bakes, as the rows were filled.
     helix::UnitColors unit_colors_picked_;
     helix::UnitColors unit_colors_baked_;

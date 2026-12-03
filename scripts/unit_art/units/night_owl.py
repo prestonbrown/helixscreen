@@ -54,9 +54,10 @@ def _pod_profile():
 
 def _side_plate(sc, x0, x1, plate, cam, near, thick):
     """A black side arc with its thickness showing along the top edge."""
-    sc.extrude_x(plate, x0, x1, PLATE, 1.0, front=True)
-    sc.poly([(x1, y, z) for y, z in plate], kit.shade(cam, PLATE, (1, 0, 0), amb=1.0, dif=0.5, spec=0))
-    sc.line([(x1, y, z) for y, z in plate], SHEEN, 0.004 * thick, 0.8)
+    with sc.painted("accent"):
+        sc.extrude_x(plate, x0, x1, PLATE, 1.0, front=True)
+        sc.poly([(x1, y, z) for y, z in plate], kit.shade(cam, PLATE, (1, 0, 0), amb=1.0, dif=0.5, spec=0))
+        sc.line([(x1, y, z) for y, z in plate], SHEEN, 0.004 * thick, 0.8)
     if near:
         sc.poly([(x1 + 0.001, y, z) for y, z in kit.circle_yz(REAR_Y, REAR_Z, 0.018, n=12)], "#6c7079")
 
@@ -75,11 +76,13 @@ def _bearing(sc, xc, detail):
 
 def _drive(sc, xc, detail):
     """One lane's drive: two black drums butted against a pod between them."""
-    rim = {"flange_k": FLANGE_K, "flange_w": FLANGE_W, "sheen": SHEEN, "end_face": "#101116", "end_hub": FRAME, "solid": True}
+    # The drums are rubber; their flanges and hubs are printed with the frame.
+    rim = {"flange_k": FLANGE_K, "flange_w": FLANGE_W, "sheen": SHEEN, "end_face": "#101116", "end_hub": FRAME, "solid": True, "flange_region": "main"}
     inner = POD_HALF + FLANGE_W + 0.004
     kit.roller(sc, xc - LANE_HALF, xc - inner, ROLLER_Y, ROLLER_Z, ROLLER_R, DRUM, FRAME, **rim)
     _bearing(sc, xc, detail)
-    feeder.solid(sc, _pod_profile(), xc - POD_HALF, xc + POD_HALF, FRAME)
+    with sc.painted("main"):
+        feeder.solid(sc, _pod_profile(), xc - POD_HALF, xc + POD_HALF, FRAME)
     if detail:
         collet = (xc, ROLLER_Y - ROLLER_R * 0.72 - 0.002)
         feeder.disc(sc, collet[0], collet[1], ROLLER_Z - 0.03, 0.026, "#c6c9cf")
@@ -98,8 +101,9 @@ def draw_art(scene, colors, tier):
     sc.poly([(0.02, 0.02, 0), (W + 0.04, 0.02, 0), (W + 0.04, D + 0.03, 0), (0.02, D + 0.03, 0)], "#000", 0.5, blur=True)
     sc.poly([(0.0, 0.0, TOP), (W, 0.0, TOP), (W, D, TOP), (0.0, D, TOP)], DECK)
     _side_plate(sc, 0.0, 0.03, plate, cam, False, thick)
-    for xc in CENTERS:
-        kit.roller(sc, xc - LANE_HALF, xc + LANE_HALF, REAR_Y, REAR_Z, REAR_R, FRAME, FRAME, flange_k=1.7, solid=True)
+    with sc.painted("main"):
+        for xc in CENTERS:
+            kit.roller(sc, xc - LANE_HALF, xc + LANE_HALF, REAR_Y, REAR_Z, REAR_R, FRAME, FRAME, flange_k=1.7, solid=True)
     for lane, (xc, col) in enumerate(zip(CENTERS, colors)):
         spool.draw_spool(scene, (xc * SCALE, SPOOL_Y * SCALE, SPOOL_Z * SCALE), SPOOL_R, col, c, lane, detail=detail)
 
@@ -107,9 +111,13 @@ def draw_art(scene, colors, tier):
     for cx, cy in ((0.06, 0.06), (W - 0.06, 0.06)):
         pad = [(cx - 0.05, cy - 0.05), (cx - 0.05, cy + 0.05), (cx + 0.05, cy + 0.05), (cx + 0.05, cy - 0.05)][::-1]
         sc.prism(pad, 0.0, FOOT_Z, "#101112", amb=0.9, dif=0.4, spec=0)
-    sc.prism(foot, FOOT_Z, TOP, FRAME, amb=0.74, dif=0.5, spec=0.15, power=18)
-    sc.poly(kit.rrect_front(0.09, 0.91, 0.1, TOP - 0.05, 0.02, -0.002), kit.shade(cam, PANEL, (0, -1, 0), amb=0.8, dif=0.4, spec=0))
-    sc.poly([(W + 0.002, 0.12, 0.1), (W + 0.002, D - 0.12, 0.1), (W + 0.002, D - 0.12, TOP - 0.05), (W + 0.002, 0.12, TOP - 0.05)], kit.shade(cam, PANEL, (1, 0, 0), amb=0.8, dif=0.4, spec=0))
+    # Regions as the unit is printed: the navy base, pods, rear rollers and drum flanges (main);
+    # the side plates (accent); the inset panels on the base's front and side (panels).
+    with sc.painted("main"):
+        sc.prism(foot, FOOT_Z, TOP, FRAME, amb=0.74, dif=0.5, spec=0.15, power=18)
+    with sc.painted("panels"):
+        sc.poly(kit.rrect_front(0.09, 0.91, 0.1, TOP - 0.05, 0.02, -0.002), kit.shade(cam, PANEL, (0, -1, 0), amb=0.8, dif=0.4, spec=0))
+        sc.poly([(W + 0.002, 0.12, 0.1), (W + 0.002, D - 0.12, 0.1), (W + 0.002, D - 0.12, TOP - 0.05), (W + 0.002, 0.12, TOP - 0.05)], kit.shade(cam, PANEL, (1, 0, 0), amb=0.8, dif=0.4, spec=0))
     sc.line([(0.0, 0.0, TOP), (W, 0.0, TOP), (W, D, TOP)], kit.shift(DECK, 16), 0.008 * thick)
     for lane, xc in enumerate(CENTERS):
         _drive(sc, xc, detail)
@@ -146,12 +154,14 @@ def _tray_shell():
         rail=_FRAME,
         accent=_FRAME,
         front=[
-            kit.span(0, 0, 0, _WALL, _FRAME, 3),
-            kit.span(7, 7, 6, _WALL - 5, int(PANEL[1:], 16), 2),
+            kit.span(0, 0, 0, _WALL, _FRAME, 3, region="main"),
+            kit.span(7, 7, 6, _WALL - 5, int(PANEL[1:], 16), 2, region="panels"),
             kit.lane(-19, 19, -_DRUM_PX, 0, int(RUBBER[1:], 16), 5),
-            kit.lane(-3, 3, -_DRUM_PX - 3, 1, _FRAME, 1),
+            kit.lane(-3, 3, -_DRUM_PX - 3, 1, _FRAME, 1, region="main"),
         ],
         combiner="internal",
+        # As the art paints them: the navy base and pods, the black inset panels.
+        regions={"body": "main", "rail": "main", "accent": "main", "panel": "panels"},
         # The spools ride on the drums: the base's top edge stands at their flange bottoms.
         spool_lift_px=_WALL - 10.0,
     )

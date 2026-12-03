@@ -126,6 +126,12 @@ void AmsDeviceOperationsOverlay::init_subjects() {
                                  "ams_unit_color_accent", subjects_);
         UI_MANAGED_SUBJECT_COLOR(unit_color_panels_subject_, lv_color_black(),
                                  "ams_unit_color_panels", subjects_);
+        UI_MANAGED_SUBJECT_INT(unit_color_drawn_subjects_[0], 0, "ams_unit_color_main_drawn",
+                               subjects_);
+        UI_MANAGED_SUBJECT_INT(unit_color_drawn_subjects_[1], 0, "ams_unit_color_accent_drawn",
+                               subjects_);
+        UI_MANAGED_SUBJECT_INT(unit_color_drawn_subjects_[2], 0, "ams_unit_color_panels_drawn",
+                               subjects_);
     });
 }
 
@@ -554,6 +560,11 @@ void AmsDeviceOperationsOverlay::update_unit_colors(const AmsSystemInfo& info, i
     lv_subject_set_color(&unit_color_main_subject_, lv_color_hex(shown.main.value_or(0)));
     lv_subject_set_color(&unit_color_accent_subject_, lv_color_hex(shown.accent.value_or(0)));
     lv_subject_set_color(&unit_color_panels_subject_, lv_color_hex(shown.panels.value_or(0)));
+    // A region the drawing does not paint has no swatch.
+    for (size_t i = 0; i < kUnitColorRegions.size(); ++i)
+        lv_subject_set_int(&unit_color_drawn_subjects_[i],
+                           unit_color_region_drawn(shell->color_regions, kUnitColorRegions[i]) ? 1
+                                                                                               : 0);
 }
 
 void AmsDeviceOperationsOverlay::save_unit_colors(const UnitColors& colors) {

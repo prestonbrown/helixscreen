@@ -706,11 +706,9 @@ TEST_CASE_METHOD(LVGLTestFixture, "unit colors: a drawing with no region masks s
                  "[ams][unit-colors]") {
     TwoPrinterConfig config;
     AmsSystemInfo info = turtle_unit();
-    info.units[0].name = "Night_Owl Turtle_1";
-    info.units[0].slot_count = 2;
-    info.units[0].slots.resize(2);
+    info.units[0].name = "ViViD_1";
     const tray::UnitShell* shell = unit_art_shell_for(info, 0);
-    REQUIRE(id_of(shell) == "night_owl");
+    REQUIRE(id_of(shell) == "btt_vivid");
     REQUIRE(shell->color_regions == 0);
 
     lv_obj_t* plain = unit_art_create(test_screen(), UnitArtTier::Full);
@@ -791,11 +789,13 @@ TEST_CASE("unit colors: the menu offers the drawing's own colors, each preset an
 
 namespace {
 
-/// AFC's Box Turtle and Night Owl behind the device operations overlay.
+/// AFC's Box Turtle and Night Owl behind the device operations overlay, the Night Owl drawn as
+/// an EMU, whose drawing has no color regions.
 class UnitColorsRows : public UnitTypePanel {
   public:
     UnitColorsRows() {
         install(true);
+        SettingsManager::instance().set_ams_unit_drawing(identity(1), "emu");
         // The rows open on the viewed unit: the Box Turtle.
         AmsState::instance().set_viewed_unit(
             AmsState::instance().get_backend()->get_system_info().units[0].unit_index);
@@ -1086,9 +1086,10 @@ TEST_CASE_METHOD(UnitTypePanel, "unit colors: a hold on an overview tile opens i
                  "[ams][unit-colors][ui_integration]") {
     install(true);
     open();
+    pick(1, "emu"); // a drawing with no color regions
     const AmsSystemInfo info = AmsState::instance().get_backend()->get_system_info();
-    REQUIRE(unit_colors_editable(info, 0));       // the Box Turtle
-    REQUIRE_FALSE(unit_colors_editable(info, 1)); // the Night Owl
+    REQUIRE(unit_colors_editable(info, 0)); // the Box Turtle
+    REQUIRE_FALSE(unit_colors_editable(info, 1));
     const auto tiles = AmsPanelTestAccess::unit_cards(overview());
     const auto units = AmsPanelTestAccess::unit_card_units(overview());
     auto tile_of = [&](int unit) -> lv_obj_t* {
@@ -1117,6 +1118,7 @@ TEST_CASE_METHOD(UnitTypePanel, "unit colors: a hold on the unit page's drawing 
                  "[ams][unit-colors][ui_integration]") {
     install(true);
     open();
+    pick(1, "emu"); // a drawing with no color regions
     SECTION("a unit whose drawing has color regions") {
         overview().show_unit_view(0);
         settle();
@@ -1130,8 +1132,28 @@ TEST_CASE_METHOD(UnitTypePanel, "unit colors: a hold on the unit page's drawing 
         overview().show_unit_view(1);
         settle();
         process_lvgl(80);
-        REQUIRE(unit_page_drawing() == "night_owl");
+        REQUIRE(unit_page_drawing() == "emu");
         hold(lv_obj_find_by_name(lv_screen_active(), "unit_view_art"));
         CHECK(get_ams_device_operations_overlay().get_root() == nullptr);
+    }
+}
+
+TEST_CASE_METHOD(UnitColorsRows, "unit colors: a swatch shows only for a region the drawing paints",
+                 "[ams][unit-colors][ui_integration]") {
+    SECTION("the Box Turtle paints all three") {
+        CHECK_FALSE(lv_obj_is_hidden(named("row_unit_color_main")));
+        CHECK_FALSE(lv_obj_is_hidden(named("row_unit_color_accent")));
+        CHECK_FALSE(lv_obj_is_hidden(named("row_unit_color_panels")));
+    }
+    SECTION("the Quattro Box paints its shell and accents, no panels") {
+        SettingsManager::instance().set_ams_unit_drawing(identity(0), "quattro_box");
+        overlay().refresh();
+        settle();
+        const AmsSystemInfo info = AmsState::instance().get_backend()->get_system_info();
+        REQUIRE(id_of(unit_art_shell_for(info, 0)) == "quattro_box");
+        REQUIRE(subject_int("ams_unit_colors_available") == 1);
+        CHECK_FALSE(lv_obj_is_hidden(named("row_unit_color_main")));
+        CHECK_FALSE(lv_obj_is_hidden(named("row_unit_color_accent")));
+        CHECK(lv_obj_is_hidden(named("row_unit_color_panels")));
     }
 }
