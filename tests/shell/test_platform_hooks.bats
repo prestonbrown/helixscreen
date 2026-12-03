@@ -582,6 +582,59 @@ INIT_SCRIPT="config/helixscreen.init"
     lacks "FIFO-LEFT" "$output"
 }
 
+@test "a failed fb-http start releases a log filter that opens its fifo late" {
+    [ -d "/proc/$$" ] || skip "needs /proc to hold the filter child"
+    local stubdir="$BATS_TEST_TMPDIR/late-fifo"
+    local real_rm
+    real_rm="$(command -v rm)"
+    mkdir -p "$stubdir"
+    cat > "$stubdir/start-stop-daemon" <<'STUB'
+#!/bin/sh
+for f in /proc/[0-9]*/stat; do
+    set -- $(cat "$f" 2>/dev/null) || continue
+    [ "$1" != "$$" ] && [ "$4" = "$PPID" ] || continue
+    kill -STOP "$1" && printf '%s\n' "$1" > "${0%/*}/held" && cp "${0%/*}/held" "${0%/*}/held_pid"
+done
+exit 1
+STUB
+    cat > "$stubdir/rm" <<RM
+#!/bin/sh
+if [ -f "\${0%/*}/held" ]; then
+    p=\$(cat "\${0%/*}/held")
+    "$real_rm" -f "\${0%/*}/held"
+    kill -CONT "\$p" 2>/dev/null
+    : > "\${0%/*}/cont_sent"
+    sleep 0.15
+fi
+exec "$real_rm" "\$@"
+RM
+    chmod +x "$stubdir/start-stop-daemon" "$stubdir/rm"
+    run timeout 5 sh -c '
+        stubdir="$1"
+        PATH="$stubdir:$PATH"
+        . "$2/hooks-snapmaker-u1.sh"
+        _remote_screen_enabled() { return 0; }
+        f="$stubdir/fb-http.py"; : > "$f"
+        HELIX_FB_HTTP="$f"
+        HELIX_REMOTE_SCREEN_PID="$stubdir/rs.pid"
+        LOGFILE="$stubdir/launcher.log"
+        start_remote_screen >/dev/null
+        wait
+        [ ! -e "$stubdir/rs.pid.fifo" ] || echo "FIFO-LEFT"
+        echo "RELEASED"
+    ' _ "$stubdir" "$HOOKS_DIR"
+    if [ "$status" -ne 0 ] && [ -f "$stubdir/held_pid" ]; then
+        local held
+        held="$(cat "$stubdir/held_pid")"
+        kill -CONT "$held" 2>/dev/null || true
+        kill -TERM "$held" 2>/dev/null || true
+    fi
+    [ -f "$stubdir/cont_sent" ] || fail "filter child was never held and released during rm"
+    [ "$status" -eq 0 ]
+    contains "RELEASED" "$output"
+    lacks "FIFO-LEFT" "$output"
+}
+
 @test "stop_remote_screen removes the log fifo" {
     run sh -c '
         . "'"$HOOKS_DIR"'/hooks-snapmaker-u1.sh"
