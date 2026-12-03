@@ -574,6 +574,9 @@ class AmsEditOverlay : public OverlayBase {
     lv_subject_t spool_disagrees_subject_{};
     lv_subject_t spool_disagreement_text_subject_{}; ///< "ams_edit_spool_disagreement_text"
     char spool_disagreement_buf_[128] = {0};
+    /// 1 = the firmware holds no material for this slot although the lane
+    /// names one ("ams_edit_firmware_lacks_material")
+    lv_subject_t firmware_lacks_material_subject_{};
     struct FormSnapshot {
         SlotInfo working;
         SpoolEditSelection selection;
@@ -825,6 +828,8 @@ class AmsEditOverlay : public OverlayBase {
     void restore_form_after_note_action();
 
     void update_spool_disagreement();
+    /// Whether the firmware got this slot's material, from the backend.
+    void update_firmware_material_note();
     void apply_material_defaults(const std::string& material);
 
     // Pure: true when saving would push a changed filament identity onto a

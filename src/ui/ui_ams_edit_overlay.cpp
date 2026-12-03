@@ -748,6 +748,8 @@ void AmsEditOverlay::init_subjects() {
         UI_MANAGED_SUBJECT_INT(spool_disagrees_subject_, 0, "ams_edit_spool_disagrees", subjects_);
         UI_MANAGED_SUBJECT_STRING(spool_disagreement_text_subject_, spool_disagreement_buf_, "",
                                   "ams_edit_spool_disagreement_text", subjects_);
+        UI_MANAGED_SUBJECT_INT(firmware_lacks_material_subject_, 0,
+                               "ams_edit_firmware_lacks_material", subjects_);
 
         // Scan QR reachability: Spoolman availability AND a camera on this
         // build. The header button binds its hidden flag to this.
@@ -2357,6 +2359,7 @@ void AmsEditOverlay::repopulate() {
 
 void AmsEditOverlay::update_summary() {
     update_spool_disagreement();
+    update_firmware_material_note();
 
     update_color_row();
 
@@ -3615,12 +3618,22 @@ void AmsEditOverlay::update_spool_disagreement() {
             const std::string color = helix::get_color_name_from_hex(rgb);
             stated += stated.empty() ? color : ", " + color;
         }
-        const std::string note =
-            fmt::format(fmt::runtime(lv_tr("The linked spool says {}.")), stated);
+        // What the spool says leads, so a narrow line cuts the words after it.
+        const std::string note = fmt::format(fmt::runtime(lv_tr("{} on the linked spool")), stated);
         snprintf(spool_disagreement_buf_, sizeof(spool_disagreement_buf_), "%s", note.c_str());
         lv_subject_copy_string(&spool_disagreement_text_subject_, spool_disagreement_buf_);
     }
     lv_subject_set_int(&spool_disagrees_subject_, disagrees ? 1 : 0);
+}
+
+void AmsEditOverlay::update_firmware_material_note() {
+    if (!subjects_initialized_) {
+        return;
+    }
+    const AmsBackend* backend = AmsState::instance().get_backend();
+    const bool lacks =
+        backend && slot_index_ >= 0 && backend->firmware_lacks_slot_material(slot_index_);
+    lv_subject_set_int(&firmware_lacks_material_subject_, lacks ? 1 : 0);
 }
 
 bool AmsEditOverlay::needs_identity_confirmation(const SlotInfo& original, const SlotInfo& edited) {

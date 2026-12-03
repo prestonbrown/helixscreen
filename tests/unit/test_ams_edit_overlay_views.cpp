@@ -421,6 +421,55 @@ TEST_CASE_METHOD(BoxWinsFixture, "re-applying the spool replaces the lane's own 
     CHECK(captured.slot_info.spool_name == "Black ASA");
 }
 
+TEST_CASE_METHOD(BoxWinsFixture, "the summary says when the printer holds no material for the lane",
+                 "[ams_edit_overlay][box_wins][endless_spool]") {
+    AmsState::instance().init_subjects(true);
+    lv_subject_t* endless = lv_xml_get_subject(nullptr, "ams_endless_state");
+    REQUIRE(endless != nullptr);
+    const int endless_before = lv_subject_get_int(endless);
+    lv_subject_set_int(endless, static_cast<int>(helix::printer::EndlessSpoolStatusKind::On));
+    SlotInfo agreeing = box_lane();
+    agreeing.material = "ASA";
+    agreeing.color_rgb = 0x000000;
+
+    backend->set_firmware_lacks_slot_material_for_testing(true);
+    open(true, agreeing);
+    REQUIRE(access.spool_disagrees() == 0);
+    CHECK(access.firmware_lacks_material() == 1);
+    lv_obj_t* note = access.widget("firmware_material_note");
+    lv_obj_t* drag_bar = access.widget("weight_slider_row");
+    REQUIRE(note != nullptr);
+    REQUIRE(drag_bar != nullptr);
+    // The note takes the drag bar's line, so the action row stays on screen.
+    CHECK_FALSE(lv_obj_has_flag(note, LV_OBJ_FLAG_HIDDEN));
+    CHECK(lv_obj_has_flag(drag_bar, LV_OBJ_FLAG_HIDDEN));
+    // With Endless Spool off, nothing is lost by it.
+    lv_subject_set_int(endless, static_cast<int>(helix::printer::EndlessSpoolStatusKind::Off));
+    CHECK(lv_obj_has_flag(note, LV_OBJ_FLAG_HIDDEN));
+    CHECK_FALSE(lv_obj_has_flag(drag_bar, LV_OBJ_FLAG_HIDDEN));
+    lv_subject_set_int(endless,
+                       static_cast<int>(helix::printer::EndlessSpoolStatusKind::OnWithoutBackup));
+    CHECK_FALSE(lv_obj_has_flag(note, LV_OBJ_FLAG_HIDDEN));
+    close_editor_overlay();
+
+    // The page has one note line: a disagreeing spool's note, with its
+    // actions, takes it.
+    open(true, box_lane());
+    REQUIRE(access.spool_disagrees() == 1);
+    CHECK(lv_obj_has_flag(access.widget("firmware_material_note"), LV_OBJ_FLAG_HIDDEN));
+    CHECK_FALSE(lv_obj_has_flag(access.widget("spool_disagreement_note"), LV_OBJ_FLAG_HIDDEN));
+    CHECK(lv_obj_has_flag(access.widget("weight_slider_row"), LV_OBJ_FLAG_HIDDEN));
+    close_editor_overlay();
+
+    backend->set_firmware_lacks_slot_material_for_testing(false);
+    open(true, agreeing);
+    CHECK(access.firmware_lacks_material() == 0);
+    CHECK(lv_obj_has_flag(access.widget("firmware_material_note"), LV_OBJ_FLAG_HIDDEN));
+    CHECK_FALSE(lv_obj_has_flag(access.widget("weight_slider_row"), LV_OBJ_FLAG_HIDDEN));
+    close_editor_overlay();
+    lv_subject_set_int(endless, endless_before);
+}
+
 TEST_CASE_METHOD(BoxWinsFixture, "re-applying only a colour keeps the lane's temperatures",
                  "[ams_edit_overlay][box_wins]") {
     SlotInfo lane = box_lane();

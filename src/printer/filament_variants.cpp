@@ -392,7 +392,38 @@ const std::string* find_library_type(const std::string& candidate) {
     return nullptr;
 }
 
+/// The words that mark a recycled grade, longest first so "Recycled" and "Re"
+/// are tried before the bare "r".
+constexpr std::string_view kRecycledMarkers[] = {"recycled", "re", "r"};
+
+bool is_recycled_marker(std::string_view word) {
+    return std::any_of(
+        std::begin(kRecycledMarkers), std::end(kRecycledMarkers),
+        [word](std::string_view m) { return helix::text_io::equals_ignore_case(word, m); });
+}
+
 } // namespace
+
+// NAMESPACE_OK: namespace filament, beside extract_base_material
+std::string recycled_polymer(std::string_view name) {
+    for (std::string_view marker : kRecycledMarkers) {
+        if (name.size() <= marker.size() ||
+            !helix::text_io::equals_ignore_case(name.substr(0, marker.size()), marker)) {
+            continue;
+        }
+        std::string_view rest = name.substr(marker.size());
+        while (!rest.empty() && is_separator(rest.front())) {
+            rest.remove_prefix(1);
+        }
+        if (rest.empty()) {
+            continue;
+        }
+        if (const auto material = find_material(rest)) {
+            return std::string(material->name);
+        }
+    }
+    return {};
+}
 
 std::string extract_base_material(std::string_view name) {
     std::string_view work = helix::text_io::trim(name);
@@ -456,10 +487,11 @@ bool is_filled_grade(std::string_view name) {
 
 std::string display_family(std::string_view type) {
     std::string base = extract_base_material(type);
-    // A recycled grade ("rPLA") is a material of its own to the database, but
-    // a variant of its polymer on the shelf: it files under that family.
-    if (base.size() > 1 && base[0] == 'r' && find_material(std::string_view(base).substr(1))) {
-        return base.substr(1);
+    // A recycled grade ("rPLA", "RePETG") is a material of its own to the
+    // database, but a variant of its polymer on the shelf: it files under that
+    // family.
+    if (std::string polymer = recycled_polymer(base); !polymer.empty()) {
+        return polymer;
     }
     // A type we cannot reduce is its own family — one heading, one entry — so
     // user-overlay and firmware-only types stay reachable instead of vanishing.
@@ -522,7 +554,7 @@ std::string variant_label(std::string_view type, std::string_view family) {
     if (rem.empty()) {
         return "Basic";
     }
-    if (helix::text_io::equals_ignore_case(rem, "r")) {
+    if (is_recycled_marker(rem)) {
         return "Recycled";
     }
     return std::string(rem);

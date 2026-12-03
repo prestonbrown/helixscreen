@@ -4321,6 +4321,7 @@ translations:
   'The printer did not change its bed check: {}': 'A impressora não alterou a verificação da mesa: {}'
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': 'A impressora não confirmou o início da impressão ({}). Ela ainda pode começar: verifique a impressora antes de iniciar de novo.'
   The printer did not reset the filter: 'A impressora não repôs o filtro'
+  The printer doesn't know this material, so Endless Spool can't pair it.: 'A impressora não conhece este material, então o Carretel infinito não pode emparelhá-lo.'
   The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye.: 'A impressora extruda num canto e repete até as leituras coincidirem. Você não julga nada a olho.'
   The printer finishes this measurement on its own.: 'A impressora conclui esta medição por conta própria.'
   The printer halted this print and cannot resume it. Restart from the beginning?: A
@@ -5236,6 +5237,7 @@ translations:
   '{} new': '{} novo(s)'
   '{} new hardware available': '{} novo hardware disponível'
   '{} new plugins available. Enable them in Settings > Plugins.': '{} novos plugins disponíveis. Ative-os em Configurações > Plugins.'
+  '{} on the linked spool': '{} no carretel vinculado'
   '{} preset': '{} predefinição'
   '{} presets': '{} predefinições'
   '{} prints': '{} impressões'
