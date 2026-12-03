@@ -1951,8 +1951,11 @@ void AmsState::set_active_step_operation(StepOperationType op) {
     if (lv_subject_get_int(&toolchange_step_) >= 0) {
         lv_subject_set_int(&toolchange_step_, -1);
     }
+    // A live heat hold is re-applied with its target, so it keeps waiting and
+    // still resumes its interrupted phase, by id, in the new template.
     if (!narration_phase_id_.empty()) {
-        apply_narration_phase_id(std::string(narration_phase_id_));
+        apply_narration_phase_id(std::string(narration_phase_id_),
+                                 heat_hold_ ? heat_hold_target_deci_ : std::nullopt);
     }
 }
 
