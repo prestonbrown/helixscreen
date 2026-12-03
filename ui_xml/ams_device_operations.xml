@@ -233,15 +233,18 @@
             </lv_dropdown>
           </setting_row>
           <setting_row name="row_unit_color_main" label="Frame" description="The frame, posts and rails">
+            <bind_flag_if_eq subject="ams_unit_color_main_drawn" flag="hidden" ref_value="0"/>
             <color_swatch name="unit_color_main_swatch"
                           index="0" color_subject="ams_unit_color_main" callback="on_ams_unit_color_clicked"/>
           </setting_row>
           <setting_row name="row_unit_color_accent" label="Accents" description="Drive blocks and trim">
+            <bind_flag_if_eq subject="ams_unit_color_accent_drawn" flag="hidden" ref_value="0"/>
             <color_swatch name="unit_color_accent_swatch"
                           index="1" color_subject="ams_unit_color_accent" callback="on_ams_unit_color_clicked"/>
           </setting_row>
           <setting_row name="row_unit_color_panels"
                        label="Panels and Corners" description="Honeycomb panels, corner blocks and trays">
+            <bind_flag_if_eq subject="ams_unit_color_panels_drawn" flag="hidden" ref_value="0"/>
             <color_swatch name="unit_color_panels_swatch"
                           index="2" color_subject="ams_unit_color_panels" callback="on_ams_unit_color_clicked"/>
           </setting_row>

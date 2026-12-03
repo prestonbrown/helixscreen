@@ -126,8 +126,24 @@ void AmsDeviceOperationsOverlay::init_subjects() {
                                  "ams_unit_color_accent", subjects_);
         UI_MANAGED_SUBJECT_COLOR(unit_color_panels_subject_, lv_color_black(),
                                  "ams_unit_color_panels", subjects_);
+        UI_MANAGED_SUBJECT_INT(unit_color_drawn_subjects_[0], 0, "ams_unit_color_main_drawn",
+                               subjects_);
+        UI_MANAGED_SUBJECT_INT(unit_color_drawn_subjects_[1], 0, "ams_unit_color_accent_drawn",
+                               subjects_);
+        UI_MANAGED_SUBJECT_INT(unit_color_drawn_subjects_[2], 0, "ams_unit_color_panels_drawn",
+                               subjects_);
     });
 }
+
+namespace {
+/// A hold on an overview tile, whose user_data is its unit's index. A hold that opens the
+/// unit's colors is not also a tap on the tile.
+void unit_tile_long_pressed_cb(lv_event_t* e) {
+    const auto unit = event_user_int(e);
+    if (unit && open_unit_colors(*unit))
+        end_press(e);
+}
+} // namespace
 
 void AmsDeviceOperationsOverlay::register_callbacks() {
     // The Toolhead settings row binds the summary subject, which has to exist before
@@ -266,6 +282,8 @@ void AmsDeviceOperationsOverlay::register_callbacks() {
                  get_ams_device_operations_overlay().on_unit_color_clicked(
                      kUnitColorRegions[static_cast<size_t>(index)]);
          }},
+        {"on_ams_unit_tile_long_pressed", unit_tile_long_pressed_cb},
+        {"on_ams_unit_view_long_pressed", ams_detail_view_long_pressed_cb},
         {"on_ams_force_bypass_controls_toggled",
          [](lv_event_t* e) {
              SettingsManager::instance().set_ams_force_bypass_controls(event_checked(e));
@@ -479,10 +497,43 @@ void AmsDeviceOperationsOverlay::update_unit_type(const AmsSystemInfo* info) {
     update_unit_colors(*info, pos);
 }
 
+bool unit_colors_editable(const AmsSystemInfo& info, int unit_index) {
+    if (unit_index < 0 || unit_index >= static_cast<int>(info.units.size()))
+        return false;
+    const bool climate = unit_reports_climate(unit_index);
+    const tray::UnitShell* shell = unit_art_shell_for(info, unit_index, climate);
+    return shell && shell->color_regions != 0 && unit_art_available(info, unit_index, climate);
+}
+
+bool open_unit_colors(int unit_index) {
+    const auto info = AmsState::instance().system_info();
+    if (!info || !unit_colors_editable(*info, unit_index))
+        return false;
+    return get_ams_device_operations_overlay().show_unit_colors(
+        lv_screen_active(), ams_unit_identity(info->units[static_cast<size_t>(unit_index)]));
+}
+
+bool AmsDeviceOperationsOverlay::show_unit_colors(lv_obj_t* parent_screen,
+                                                  const std::string& identity) {
+    spdlog::info("[{}] Opening the colors of {}", get_name(), identity);
+    unit_type_identity_ = identity;
+    open_on_unit_ = true;
+    const bool shown = show(parent_screen);
+    open_on_unit_ = false;
+    if (!shown)
+        return false;
+    if (lv_obj_t* rows =
+            get_root() ? lv_obj_find_by_name(get_root(), "unit_colors_rows") : nullptr) {
+        lv_obj_update_layout(get_root());
+        lv_obj_scroll_to_view_recursive(rows, LV_ANIM_OFF);
+    }
+    return true;
+}
+
 void AmsDeviceOperationsOverlay::update_unit_colors(const AmsSystemInfo& info, int pos) {
-    const tray::UnitShell* shell = unit_art_shell_for(info, pos, unit_reports_climate(pos));
-    const bool colorable = shell && shell->color_regions != 0 &&
-                           unit_art_available(info, pos, unit_reports_climate(pos));
+    const bool colorable = unit_colors_editable(info, pos);
+    const tray::UnitShell* shell =
+        colorable ? unit_art_shell_for(info, pos, unit_reports_climate(pos)) : nullptr;
     lv_subject_set_int(&unit_colors_available_subject_, colorable ? 1 : 0);
     if (!colorable || unit_type_identity_ != unit_colors_identity_) {
         unit_colors_custom_ = false;
@@ -511,6 +562,11 @@ void AmsDeviceOperationsOverlay::update_unit_colors(const AmsSystemInfo& info, i
     lv_subject_set_color(&unit_color_main_subject_, lv_color_hex(shown.main.value_or(0)));
     lv_subject_set_color(&unit_color_accent_subject_, lv_color_hex(shown.accent.value_or(0)));
     lv_subject_set_color(&unit_color_panels_subject_, lv_color_hex(shown.panels.value_or(0)));
+    // A region the drawing does not paint has no swatch.
+    for (size_t i = 0; i < kUnitColorRegions.size(); ++i)
+        lv_subject_set_int(&unit_color_drawn_subjects_[i],
+                           unit_color_region_drawn(shell->color_regions, kUnitColorRegions[i]) ? 1
+                                                                                               : 0);
 }
 
 void AmsDeviceOperationsOverlay::save_unit_colors(const UnitColors& colors) {

@@ -964,6 +964,51 @@ def test_the_box_turtle_regions_follow_its_printed_colors(unit):
     assert kit.same_hue(panels, box_turtle.PANEL) and not kit.same_hue(panels, box_turtle.FRAME)
 
 
+def test_a_roller_with_printed_ends_paints_them_and_not_its_barrel():
+    scene = kit.Scene(kit.ART_CAMERA)
+    barrel, end = "#c02020", "#2050c0"
+    kit.roller(scene, 0.0, 0.3, 0.2, 0.2, 0.1, barrel, end, end_face=kit.scale(end, 0.6), end_hub=end, solid=True, flange_region="main")
+    painted = [i for i in scene.items if i.region == "main"]
+    plain = [i for i in scene.items if i.region is None]
+    assert painted and plain
+    assert all(kit.same_hue(i.fill, end) for i in painted)
+    assert all(kit.same_hue(i.fill, barrel) for i in plain)
+
+
+PRINTED_UNITS = [night_owl.UNIT, quattro_box.UNIT]
+
+
+@pytest.mark.parametrize("unit", PRINTED_UNITS, ids=lambda u: u.id)
+def test_a_printed_unit_ships_the_region_masks_its_drawing_paints(unit):
+    root = REPO / "assets/images/units" / unit.id
+    manifest = json.loads((root / "manifest.json").read_text())
+    on_disk = {f.name for f in root.glob("*.png") if any(f"_{r}" in f.name for r in kit.UNIT_COLOR_REGIONS)}
+    listed = set()
+    for tier in ("full", "thumb"):
+        scene = kit.Scene(kit.ART_CAMERA)
+        unit.draw_art(scene, ["#ffffff"] * unit.lanes, tier)
+        drawn = {f"{d}_{r}" for d in kit.UNIT_COLOR_DEPTHS for r in scene.regions(d)}
+        regions = manifest["tiers"][tier].get("regions", {})
+        assert drawn and sorted(regions) == sorted(drawn), tier
+        listed |= {name for names in regions.values() for name in names.values()}
+    assert on_disk == listed
+
+
+def test_the_night_owl_and_quattro_box_regions_follow_their_printed_colors():
+    owl = kit.Scene(kit.ART_CAMERA)
+    night_owl.UNIT.draw_art(owl, ["#ffffff"] * 2, "full")
+    main, accent, panels = owl.region_bases()
+    # The navy base, the side plates, the inset panels.
+    assert kit.same_hue(main, night_owl.FRAME) and kit.same_hue(panels, night_owl.PANEL)
+    assert accent is not None
+    box = kit.Scene(kit.ART_CAMERA)
+    quattro_box.UNIT.draw_art(box, ["#ffffff"] * 4, "full")
+    main, accent, panels = box.region_bases()
+    # The shell and the purple parts; nothing printed as panels.
+    assert kit.same_hue(main, quattro_box.BODY) and kit.same_hue(accent, quattro_box.ACCENT)
+    assert panels is None
+
+
 def test_a_tray_color_tagged_with_a_region_must_be_a_shade_of_the_arts():
     regions, bases = build.unit_color_regions(box_turtle.UNIT)
     parts = kit.classic_front(box_turtle.UNIT.tray)

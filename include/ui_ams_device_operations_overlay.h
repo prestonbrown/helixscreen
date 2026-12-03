@@ -53,6 +53,15 @@ std::vector<DeviceDetailRow> ams_device_detail_rows(const AmsSystemInfo& info);
 /// one abort every surface that offers one calls.
 void abort_ams_operation();
 
+/// Whether unit @p unit_index of @p info has colors to pick: the drawing it is shown with bakes
+/// color regions. Only then do its Colors rows show and a long press on its drawing open them.
+bool unit_colors_editable(const AmsSystemInfo& info, int unit_index);
+
+/// A long press on unit @p unit_index's drawing: opens Multi-Filament System Management on that
+/// unit with its Colors rows in view. False, opening nothing, for a unit with no colors to pick
+/// or no filament system.
+bool open_unit_colors(int unit_index);
+
 /**
  * @class AmsDeviceOperationsOverlay
  * @brief Progressive disclosure overlay for AMS device operations
@@ -116,10 +125,16 @@ class AmsDeviceOperationsOverlay : public OverlayBase {
      */
     void refresh();
 
+    /// Show on the unit named @p identity (ams_unit_identity) with its Colors rows scrolled
+    /// into view.
+    bool show_unit_colors(lv_obj_t* parent_screen, const std::string& identity);
+
   protected:
-    /// Re-queries the backend on every open.
+    /// Re-queries the backend on every open. The Unit Type rows open on the unit
+    /// show_unit_colors() names, else on the unit being viewed.
     void before_show() override {
-        unit_type_identity_.clear(); // the Unit Type rows open on the unit being viewed
+        if (!open_on_unit_)
+            unit_type_identity_.clear();
         refresh();
     }
 
@@ -262,6 +277,8 @@ class AmsDeviceOperationsOverlay : public OverlayBase {
     std::vector<std::string> unit_type_units_;
     std::string unit_type_identity_;
     helix::ui::UnitTypeMenu unit_type_menu_;
+    /// True while show_unit_colors() shows the overlay on the unit it set the rows to.
+    bool open_on_unit_ = false;
 
     /// The Colors rows: 1 when the unit's drawing bakes color regions, the preset menu and
     /// its selected option (unit_color_option), and each region's swatch color.
@@ -272,6 +289,9 @@ class AmsDeviceOperationsOverlay : public OverlayBase {
     helix::Subject unit_color_main_subject_{};
     helix::Subject unit_color_accent_subject_{};
     helix::Subject unit_color_panels_subject_{};
+    /// Per region, in UnitColorRegion order: 1 when the unit's drawing paints it, so its swatch
+    /// shows.
+    helix::Subject unit_color_drawn_subjects_[3]{};
     /// The unit's picked colors and the colors its drawing bakes, as the rows were filled.
     helix::UnitColors unit_colors_picked_;
     helix::UnitColors unit_colors_baked_;
