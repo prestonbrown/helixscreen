@@ -711,10 +711,9 @@ void WizardWifiStep::join_without_password(const std::string& ssid, bool saved) 
                                              ? lv_obj_find_by_name(password_modal_, "modal_status")
                                              : nullptr;
                 if (modal_status) {
-                    const std::string reason = helix::connect_failure_message(
-                        result, helix::redact::names_in_text(error, current_ssid_),
-                        lv_tr("Connection failed. Check credentials."));
-                    lv_label_set_text(modal_status, reason.c_str());
+                    lv_label_set_text(
+                        modal_status,
+                        helix::ui::wifi::wifi_saved_join_retry_message(result).c_str());
                     lv_obj_remove_flag(modal_status, LV_OBJ_FLAG_HIDDEN);
                 }
                 return;

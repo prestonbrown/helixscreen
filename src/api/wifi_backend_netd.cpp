@@ -685,7 +685,7 @@ void WifiBackendNetd::handle_snapshot_diff(const helix::netd::NetdSnapshot& afte
         // box that booted in ETHERNET mode the init-time MAC read found
         // nothing. The empty guard makes this a no-op once resolved.
         read_mac_address_if_empty();
-        dispatch_event("CONNECTED", after.state);
+        dispatch_event("CONNECTED", wifi_connected_event_data(after.ssid));
         flush_deferred_scan();
         was_connected_ = true;
     } else if (!link.connected && was_connected_) {
@@ -1015,8 +1015,9 @@ WiFiError WifiBackendNetd::connect_network(const std::string& ssid, const std::s
                           "the snapshot");
             // Dispatch on the loop thread, where snapshot diffs fire events,
             // so ordering against real transitions stays single-threaded.
-            loop()->runInLoop(
-                [this, state = current.state]() { dispatch_event("CONNECTED", state); });
+            loop()->runInLoop([this, ssid = current.ssid]() {
+                dispatch_event("CONNECTED", wifi_connected_event_data(ssid));
+            });
             return WiFiErrorHelper::success();
         }
     }
@@ -1064,7 +1065,7 @@ WiFiError WifiBackendNetd::connect_saved_network(const std::string& ssid) {
                             [&ssid](const auto& row) { return row.saved && row.ssid == ssid; });
     }
     if (!saved) {
-        return WiFiError(WiFiResult::NETWORK_NOT_FOUND, "netd reports no saved entry",
+        return WiFiError(WiFiResult::NOT_SAVED, "netd reports no saved entry",
                          "This network is not saved", "Enter the network password");
     }
     // A CONNECT_WIFI without psk leaves the daemon on its stored key.

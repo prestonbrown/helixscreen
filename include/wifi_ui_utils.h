@@ -81,8 +81,14 @@ enum class JoinAction {
 JoinAction wifi_join_action(bool is_secured, bool saved);
 
 /// Whether a failed saved-credential join should fall back to asking for the
-/// password: the stored key was rejected, or the entry is gone.
+/// password: the stored key was rejected or is gone, or the join failed in a
+/// way a fresh password may fix (a stale security setting, a router that moved
+/// to WPA3). An out-of-range network or a refused permission does not.
 bool wifi_saved_join_needs_password(WiFiResult result);
+
+/// The translated line the password entry shows when a saved join fell back
+/// to it.
+std::string wifi_saved_join_retry_message(WiFiResult result);
 
 /**
  * @brief Get device MAC address for specified network interface

@@ -1400,14 +1400,16 @@ void NetworkSettingsOverlay::join_without_password(const std::string& ssid, bool
                 result, helix::redact::names_in_text(error, current_ssid_),
                 lv_tr("Connection failed. Check credentials."));
             if (saved && helix::ui::wifi::wifi_saved_join_needs_password(result)) {
-                // The stored key no longer works (or is gone): ask for a new one,
-                // with the reason in the modal.
+                // The stored key no longer works (or is gone): ask for a new one.
+                // The modal is the one surface for this failure.
                 show_password_modal(current_ssid_);
                 lv_obj_t* modal_status = password_modal_
                                              ? lv_obj_find_by_name(password_modal_, "modal_status")
                                              : nullptr;
                 if (modal_status) {
-                    lv_label_set_text(modal_status, reason.c_str());
+                    lv_label_set_text(
+                        modal_status,
+                        helix::ui::wifi::wifi_saved_join_retry_message(result).c_str());
                     lv_obj_remove_flag(modal_status, LV_OBJ_FLAG_HIDDEN);
                 }
                 update_wifi_status();

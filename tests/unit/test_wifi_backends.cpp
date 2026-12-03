@@ -556,7 +556,7 @@ TEST_CASE("The mock backend remembers the networks it joined",
     };
 
     CHECK_FALSE(saved_flag("HomeNetwork-5G"));
-    CHECK(mock.connect_saved_network("HomeNetwork-5G").result == WiFiResult::NETWORK_NOT_FOUND);
+    CHECK(mock.connect_saved_network("HomeNetwork-5G").result == WiFiResult::NOT_SAVED);
 
     REQUIRE(mock.connect_network("HomeNetwork-5G", "12345678", false).success());
     CHECK(saved_flag("HomeNetwork-5G"));

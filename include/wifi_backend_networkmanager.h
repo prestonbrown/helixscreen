@@ -187,6 +187,11 @@ class WifiBackendNetworkManager : public WifiBackend {
      */
     static bool is_polkit_permission_error(const std::string& stderr_output);
 
+    /// What a failed saved join's nmcli stderr means: AUTHENTICATION_FAILED for
+    /// a refused or missing secret, NETWORK_NOT_FOUND when the SSID is out of
+    /// range, CONNECTION_FAILED otherwise.
+    static WiFiResult saved_join_failure(const std::string& nmcli_stderr);
+
     /**
      * @brief Find the WiFi device managed by NetworkManager
      * @return Interface name (e.g., "wlan0") or empty string

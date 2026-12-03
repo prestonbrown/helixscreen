@@ -125,3 +125,43 @@ TEST_CASE("WiFiManager: AUTH_FAILED with no CONNECTED surfaces failure after gra
     REQUIRE(last_error == "WRONG_KEY");
     REQUIRE_FALSE(WiFiManagerTestAccess::grace_pending(*wm));
 }
+
+// A rejected key can be followed by the link settling on another saved network.
+// That CONNECTED is not the join's success: the rejection stands.
+TEST_CASE("WiFiManager: a CONNECTED for another network does not answer the join",
+          "[wifi][unit][1050][wifi_saved]") {
+    WifiDebounceFixture fx;
+    auto wm = fx.make_manager();
+
+    int calls = 0;
+    bool last_success = true;
+    WiFiManagerTestAccess::begin_connect(
+        *wm,
+        [&](bool ok, const std::string&, WiFiResult) {
+            calls++;
+            last_success = ok;
+        },
+        "Hotspot");
+
+    WiFiManagerTestAccess::fire_auth_failed(*wm, "WRONG_KEY");
+    lv_timer_handler_safe();
+    REQUIRE(WiFiManagerTestAccess::grace_pending(*wm));
+
+    SECTION("the fallback network's CONNECTED leaves the failure to the grace window") {
+        WiFiManagerTestAccess::fire_connected(*wm, wifi_connected_event_data("Home"));
+        lv_timer_handler_safe();
+        REQUIRE(calls == 0);
+        REQUIRE(WiFiManagerTestAccess::grace_pending(*wm));
+        lv_tick_inc(4500);
+        lv_timer_handler_safe();
+        REQUIRE(calls == 1);
+        CHECK_FALSE(last_success);
+    }
+
+    SECTION("the requested network's CONNECTED is the success") {
+        WiFiManagerTestAccess::fire_connected(*wm, wifi_connected_event_data("Hotspot"));
+        lv_timer_handler_safe();
+        REQUIRE(calls == 1);
+        CHECK(last_success);
+    }
+}
