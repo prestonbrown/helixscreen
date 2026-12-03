@@ -31,7 +31,7 @@ void GcodePreviewFetcher::fetch(const std::string& filename, ReadyCb on_ready,
     req->generation = ++generation_;
     req->filename = filename;
     req->on_ready = [this, on_ready = std::move(on_ready)](const std::string& path, Source) {
-        owned_path_ = path;
+        owned_lease_.reset(path);
         if (on_ready) {
             on_ready(path);
         }
@@ -62,7 +62,8 @@ void GcodePreviewFetcher::fetch(const std::string& filename, ReadyCb on_ready,
         return;
     }
     req->temp_path =
-        cache_dir + "/" + helix::gcode::preview_cache_file_name("print_view_", filename);
+        cache_dir + "/" +
+        helix::gcode::preview_cache_file_name(helix::gcode::kPreviewCachePrefix, filename);
 
     // The file is already coming down: take over that transfer. Its bytes are
     // partial, so no cache lookup may see them either.
@@ -88,15 +89,18 @@ void GcodePreviewFetcher::fetch(const std::string& filename, ReadyCb on_ready,
 }
 
 void GcodePreviewFetcher::discard_file() {
-    if (owned_path_.empty()) {
+    if (owned_lease_.empty()) {
         return;
     }
-    if (std::remove(owned_path_.c_str()) == 0) {
-        spdlog::debug("[{}] Cleaned up temp G-code file: {}", log_tag_, owned_path_);
+    const std::string path = owned_lease_.path();
+    if (owned_lease_.release_and_try_remove()) {
+        spdlog::debug("[{}] Cleaned up temp G-code file: {}", log_tag_, path);
+    } else if (helix::gcode::preview_cache_in_use(path)) {
+        spdlog::debug("[{}] Kept temp G-code file (still retained by another view): {}", log_tag_,
+                      path);
     } else {
-        spdlog::trace("[{}] Temp G-code file already removed: {}", log_tag_, owned_path_);
+        spdlog::trace("[{}] Temp G-code file already removed: {}", log_tag_, path);
     }
-    owned_path_.clear();
 }
 
 // Every callback below fires on a background thread (get_file_metadata and
@@ -211,8 +215,8 @@ void GcodePreviewFetcher::lookup_metadata(const RequestPtr& req, const std::stri
                         give_up(req, Unavailable::TooExpensive);
                         return;
                     case PreviewGate::TooLarge:
-                        // It will never fit: do not leave it on disk.
-                        std::remove(req->temp_path.c_str());
+                        // It will never fit: remove when no other view retains it.
+                        helix::gcode::preview_cache_try_remove(req->temp_path);
                         break;
                     }
                 }
@@ -288,9 +292,8 @@ void GcodePreviewFetcher::ensure_local(const RequestPtr& req, const std::string&
     }
     in_flight_[req->temp_path].push_back(req);
 
-    if (!owned_path_.empty() && owned_path_ != req->temp_path) {
-        std::remove(owned_path_.c_str());
-        owned_path_.clear();
+    if (!owned_lease_.empty() && owned_lease_.path() != req->temp_path) {
+        owned_lease_.release_and_try_remove();
     }
 
     // The completions are not stale-checked against `req`: the transfer outlives
@@ -313,8 +316,8 @@ void GcodePreviewFetcher::ensure_local(const RequestPtr& req, const std::string&
                     hand_over(waiter, path, Source::Download);
                 }
                 // Nobody wants the copy and nothing tracks it for cleanup.
-                if (!delivered && owned_path_ != path) {
-                    std::remove(path.c_str());
+                if (!delivered && owned_lease_.path() != path) {
+                    helix::gcode::preview_cache_try_remove(path);
                 }
             });
         },

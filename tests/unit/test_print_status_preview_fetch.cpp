@@ -16,6 +16,7 @@
 
 #include "../test_helpers/print_status_preview_fixture.h"
 #include "config.h"
+#include "gcode_preview_cache.h"
 
 #include <fstream>
 
@@ -30,7 +31,7 @@ constexpr const char* kPrintA = "pause_markers_demo.gcode";
 std::filesystem::path cached_copy(const std::filesystem::path& cache_root) {
     std::error_code ec;
     for (const auto& entry : std::filesystem::directory_iterator(cache_root / "gcode_temp", ec)) {
-        if (entry.path().filename().string().rfind("print_view_", 0) == 0) {
+        if (entry.path().filename().string().rfind(helix::gcode::kPreviewCachePrefix, 0) == 0) {
             return entry.path();
         }
     }
