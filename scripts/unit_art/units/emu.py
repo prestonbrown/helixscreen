@@ -30,6 +30,7 @@ RED, BLACK = "#b3201c", "#4a4b51"  # the bases and dock are black; grey reads on
 GLASS = "#c9b9b4"
 INTERIOR = "#24100f"
 LED, LED_CORE = "#dff3ec", "#3a4a46"
+SENSOR_HALF = 0.045  # half the width of a lane's entry sensor region on its box's front
 TRAY_PX_PER_UNIT = 46.2 / SPOOL_R
 _REPO = Path(__file__).resolve().parents[3]
 
@@ -94,6 +95,10 @@ def _box(sc, x0, x1, xc, color, lane, c, cam, detail):
     sc.poly([(xc + 0.012, -0.005, BLACK_TOP + 0.037), (xc + 0.034, -0.005, BLACK_TOP + 0.012), (xc + 0.012, -0.005, BLACK_TOP - 0.013)], "#0f0f11")
     if detail:
         feeder.disc(sc, xc - 0.004, -0.006, BLACK_TOP + 0.005, 0.005, "#c8c8c8")
+    # The lane's two pre-stepper (entry) sensors sit in its drive unit under the spool, inside the
+    # black base; nothing of them shows outside, so the region is the base's front over them.
+    kit.sensor_region(sc, lane, "prep", [(a, -0.001, z) for a in (xc - SENSOR_HALF, xc + SENSOR_HALF)
+                                         for z in (BASE_Z + 0.02, BLACK_TOP - 0.03)])
 
 
 def draw_art(sc, colors, tier):
