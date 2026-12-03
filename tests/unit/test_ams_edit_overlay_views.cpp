@@ -421,6 +421,36 @@ TEST_CASE_METHOD(BoxWinsFixture, "re-applying the spool replaces the lane's own 
     CHECK(captured.slot_info.spool_name == "Black ASA");
 }
 
+TEST_CASE_METHOD(BoxWinsFixture, "the summary says when the printer holds no material for the lane",
+                 "[ams_edit_overlay][box_wins][endless_spool]") {
+    AmsState::instance().init_subjects(true);
+    lv_subject_t* endless = lv_xml_get_subject(nullptr, "ams_endless_state");
+    REQUIRE(endless != nullptr);
+    const int endless_before = lv_subject_get_int(endless);
+    lv_subject_set_int(endless, static_cast<int>(helix::printer::EndlessSpoolStatusKind::On));
+
+    backend->set_firmware_lacks_slot_material_for_testing(true);
+    open(true, box_lane());
+    CHECK(access.firmware_lacks_material() == 1);
+    lv_obj_t* note = access.widget("firmware_material_note");
+    REQUIRE(note != nullptr);
+    CHECK_FALSE(lv_obj_has_flag(note, LV_OBJ_FLAG_HIDDEN));
+    // With Endless Spool off, nothing is lost by it.
+    lv_subject_set_int(endless, static_cast<int>(helix::printer::EndlessSpoolStatusKind::Off));
+    CHECK(lv_obj_has_flag(note, LV_OBJ_FLAG_HIDDEN));
+    lv_subject_set_int(endless,
+                       static_cast<int>(helix::printer::EndlessSpoolStatusKind::OnWithoutBackup));
+    CHECK_FALSE(lv_obj_has_flag(note, LV_OBJ_FLAG_HIDDEN));
+    close_editor_overlay();
+
+    backend->set_firmware_lacks_slot_material_for_testing(false);
+    open(true, box_lane());
+    CHECK(access.firmware_lacks_material() == 0);
+    CHECK(lv_obj_has_flag(access.widget("firmware_material_note"), LV_OBJ_FLAG_HIDDEN));
+    close_editor_overlay();
+    lv_subject_set_int(endless, endless_before);
+}
+
 TEST_CASE_METHOD(BoxWinsFixture, "re-applying only a colour keeps the lane's temperatures",
                  "[ams_edit_overlay][box_wins]") {
     SlotInfo lane = box_lane();

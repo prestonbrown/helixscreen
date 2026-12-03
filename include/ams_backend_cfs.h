@@ -34,6 +34,7 @@ namespace helix::printer {
 #include <optional>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace helix {
@@ -340,6 +341,11 @@ class AmsBackendCfs : public AmsSubscriptionBackend {
     /// The fork's swap chain where it publishes one; otherwise another loaded
     /// slot in this slot's same_material group, -1 when none is loaded.
     [[nodiscard]] std::optional<int> runout_backup_for(int slot) const override;
+
+    /// The lane record names a material this box has no code for, its
+    /// polymer's included, and the box reports none for the bay: its
+    /// same_material groups leave the slot out.
+    [[nodiscard]] bool firmware_lacks_slot_material(int slot) const override;
 
   protected:
     /// The auto-refill setter: BOX_ENABLE_AUTO_REFILL, or the fork's _BOX_SET_RUNOUT_SWAP.
@@ -840,15 +846,21 @@ class AmsBackendCfs : public AmsSubscriptionBackend {
     /// generic code for it, then any code this box reported for the material.
     /// A catalog code is written in the full form the box reported it, and an
     /// unreported one only when it is generic (prefix 0, the form a K1's
-    /// tn_data.json carries). "" when the box has no code for the material.
-    /// Caller holds mutex_.
-    [[nodiscard]] std::string material_code_locked(const std::string& material,
-                                                   const std::string& brand,
-                                                   const std::string& catalog_id) const;
+    /// tn_data.json carries). With none for the material itself and
+    /// MaterialCodeReach::OrPolymer, the generic code of the polymer it prints
+    /// as ("RePETG" and "Silk PLA" take PETG's and PLA's; a filled grade such
+    /// as "PLA-CF" prints differently and takes none). "" when the box has no
+    /// code for it. Caller holds mutex_.
+    enum class MaterialCodeReach { ExactOnly, OrPolymer };
+    [[nodiscard]] std::string
+    material_code_locked(const std::string& material, const std::string& brand,
+                         const std::string& catalog_id,
+                         MaterialCodeReach reach = MaterialCodeReach::OrPolymer) const;
 
     /// Whether @p lane's record names a material this stock box has no code
-    /// for. The box then still carries the previous label's code, and the
-    /// record's material is what the lane shows. Caller holds mutex_.
+    /// of its own for. The box then carries the previous label's code or its
+    /// polymer's, and the record's material is what the lane shows. Caller
+    /// holds mutex_.
     [[nodiscard]] bool record_material_stands_locked(helix::ams::LaneId lane) const;
 
     /// Whether @p lane's record names a brand. Caller holds mutex_.
@@ -1321,6 +1333,10 @@ class AmsBackendCfs : public AmsSubscriptionBackend {
     /// reads EMPTY-with-retained-identity again until the label is rewritten.
     /// All access under mutex_.
     std::unordered_map<int, std::string> pushed_material_codes_;
+
+    /// Bays whose last frame carried no material code the parse could read.
+    /// All access under mutex_.
+    std::unordered_set<int> bays_without_material_;
 
     /// A bay's last identity write the box has not restated yet: the
     /// fingerprint it will report once it has, and when the expectation lapses

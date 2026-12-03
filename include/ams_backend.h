@@ -2945,6 +2945,21 @@ class AmsBackend {
     [[nodiscard]] virtual std::optional<int> runout_backup_for(int slot) const;
 
     /**
+     * @brief Whether the firmware holds no material for @p slot although the
+     *        lane names one.
+     *
+     * The lane's material is one the firmware has no code for, so only the
+     * lane record keeps it and the firmware sees an unlabeled slot. Firmware
+     * that pairs like spools for a runout refill leaves such a slot out.
+     *
+     * @note Holds no lock; overrides take `mutex_` themselves.
+     * @return Default false: the firmware takes any material, or holds none.
+     */
+    [[nodiscard]] virtual bool firmware_lacks_slot_material(int /*slot*/) const {
+        return false;
+    }
+
+    /**
      * @brief Set (or clear, with -1) one slot's endless-spool backup.
      *
      * **Deliberately NOT virtual.** Every rejection lives here so the wording

@@ -4315,6 +4315,7 @@ translations:
   'The printer did not change its bed check: {}': 'La stampante non ha modificato il controllo del piano: {}'
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': 'La stampante non ha confermato l''avvio della stampa ({}). Potrebbe comunque avviarsi: controlla la stampante prima di avviarla di nuovo.'
   The printer did not reset the filter: 'La stampante non ha azzerato il filtro'
+  The printer doesn't know this material, so Endless Spool can't pair it.: 'La stampante non conosce questo materiale, quindi Bobina infinita non può abbinarla.'
   The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye.: 'La stampante estrude in un angolo e ripete finché le letture concordano. Non giudichi nulla a occhio.'
   The printer finishes this measurement on its own.: 'La stampante completa questa misurazione da sola.'
   The printer halted this print and cannot resume it. Restart from the beginning?: La

@@ -286,6 +286,20 @@
           </lv_obj>
         </lv_obj>
 
+        <!-- The printer has no code for the lane's material, so it holds none
+             for the slot and its runout refill cannot pair it. Said while
+             Endless Spool is on, where that is what it costs. -->
+        <lv_obj name="firmware_material_note"
+                width="100%" height="content" flex_flow="row" style_flex_cross_place="center" style_pad_all="0"
+                style_pad_gap="#space_xs" scrollable="false" clickable="false" hidden="true">
+          <bind_flag_if cond="ams_edit_firmware_lacks_material eq 0 or (ams_endless_state ne 1 and ams_endless_state ne 5)"
+                        flag="hidden"/>
+          <icon src="alert" size="xs" variant="warning"/>
+          <text_small name="firmware_material_text"
+                      flex_grow="1" long_mode="wrap"
+                      text="The printer doesn't know this material, so Endless Spool can't pair it."/>
+        </lv_obj>
+
         <!-- The spool card: drawn in its color and filled to what is left.
              A tap opens the Filament screen. -->
         <ams_edit_spool_card card_name="summary_card"

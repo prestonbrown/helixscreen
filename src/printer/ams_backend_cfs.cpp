@@ -18,6 +18,7 @@
 #include "filament_op_dispatch.h" // kExternalSpoolSlot — the shared bypass sentinel
 #include "filament_slot_override.h"
 #include "filament_slot_override_store.h"
+#include "filament_variants.h"
 #include "gcode_response_lines.h"
 #include "json_utils.h"
 #include "klipper_error_table.h"
@@ -1952,6 +1953,11 @@ void AmsBackendCfs::file_box_readings(const AmsSystemInfo& new_info,
             }
             for (const auto& slot : unit.slots) {
                 const helix::ams::LaneId lane = lane_id(slot.global_index);
+                if (slot.material.empty()) {
+                    bays_without_material_.insert(slot.global_index);
+                } else {
+                    bays_without_material_.erase(slot.global_index);
+                }
 
                 helix::ams::Observation sensed(helix::ams::ObservationSource::Sensed);
                 sensed.present = slot_status_reports_filament(slot.status);
@@ -2022,7 +2028,8 @@ bool AmsBackendCfs::record_material_stands_locked(helix::ams::LaneId lane) const
         return false;
     }
     return material_code_locked(*record->material, record->brand.value_or(std::string{}),
-                                record->catalog_id.value_or(std::string{}))
+                                record->catalog_id.value_or(std::string{}),
+                                MaterialCodeReach::ExactOnly)
         .empty();
 }
 
@@ -2991,7 +2998,8 @@ AmsError AmsBackendCfs::apply_user_edit(int slot_index, const SlotInfo& info) {
 
 std::string AmsBackendCfs::material_code_locked(const std::string& material,
                                                 const std::string& brand,
-                                                const std::string& catalog_id) const {
+                                                const std::string& catalog_id,
+                                                MaterialCodeReach reach) const {
     if (material.empty()) {
         return {};
     }
@@ -3041,6 +3049,15 @@ std::string AmsBackendCfs::material_code_locked(const std::string& material,
     if (const auto hit = observed_material_type_codes_.find(material);
         hit != observed_material_type_codes_.end()) {
         return hit->second;
+    }
+    // The box pairs spools for its refill by code, so a grade it has no code
+    // of goes out as the polymer it prints as rather than as none.
+    if (reach == MaterialCodeReach::OrPolymer) {
+        const std::string polymer = filament::display_family(material);
+        if (!helix::text_io::equals_ignore_case(polymer, material) &&
+            filament::grades_match(material, polymer)) {
+            return material_code_locked(polymer, {}, {}, MaterialCodeReach::ExactOnly);
+        }
     }
     return {};
 }
@@ -4799,6 +4816,21 @@ std::optional<int> AmsBackendCfs::runout_backup_for(int slot) const {
         }
     }
     return -1;
+}
+
+bool AmsBackendCfs::firmware_lacks_slot_material(int slot) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (schema_ == CfsSchema::Flat || bays_without_material_.count(slot) == 0) {
+        return false;
+    }
+    const auto record = helix::ams::lane_sources(lane_id(slot)).record;
+    if (!record || !record->material || record->material->empty()) {
+        return false;
+    }
+    // No code at all, the polymer's included, so no write will label the bay.
+    return material_code_locked(*record->material, record->brand.value_or(std::string{}),
+                                record->catalog_id.value_or(std::string{}))
+        .empty();
 }
 
 void AmsBackendCfs::record_auto_refill_sent(bool enable) {

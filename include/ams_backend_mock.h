@@ -130,6 +130,14 @@ class AmsBackendMock : public AmsBackend {
         firmware_owns_lane_identity_ = value;
     }
 
+    /// Test hook: answer firmware_lacks_slot_material() for every slot.
+    void set_firmware_lacks_slot_material_for_testing(bool value) {
+        firmware_lacks_slot_material_ = value;
+    }
+    [[nodiscard]] bool firmware_lacks_slot_material(int /*slot*/) const override {
+        return firmware_lacks_slot_material_;
+    }
+
     /**
      * @brief Test hook: enable identity extruder->slot mapping so routing tests
      *        can exercise the per-extruder dispatch path. When true,
@@ -1179,6 +1187,7 @@ class AmsBackendMock : public AmsBackend {
     // flip this to exercise the FilamentConsumptionTracker gating path.
     bool tracks_consumption_natively_ = false;
     bool firmware_owns_lane_identity_ = false;
+    bool firmware_lacks_slot_material_ = false;
 
     // Test override for tool->slot identity mapping. False in production;
     // Phase 5 routing tests set this true to simulate a tool-changer and
