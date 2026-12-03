@@ -4,6 +4,7 @@
 #include "remote_screen_server_sink.h"
 
 #include "bitmap_font_5x7.h"
+#include "fnv1a.h"
 #include "jpeg_encode.h"
 #include "memory_utils.h"
 #include "remote_screen_blit.h"
@@ -11,6 +12,7 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <cstdio>
 #include <cstring>
 #include <thread>
 #include <utility>
@@ -19,6 +21,13 @@ namespace helix {
 
 SnapshotRateCap snapshot_rate_cap(bool constrained_host) {
     return constrained_host ? SnapshotRateCap{5, 1} : SnapshotRateCap{5, 2};
+}
+
+std::string snapshot_etag(const std::vector<uint8_t>& jpeg) {
+    char tag[24];
+    std::snprintf(tag, sizeof(tag), "\"%016llx\"",
+                  static_cast<unsigned long long>(fnv1a64(jpeg.data(), jpeg.size())));
+    return tag;
 }
 
 bool remote_screen_host_is_constrained() {
@@ -223,12 +232,13 @@ std::optional<EncodedSnapshot> ScreenFrameStore::snapshot(bool printing, Snapsho
         placeholder = !clean_;
         if (placeholder) {
             if (placeholder_jpeg_ && placeholder_w_ == w && placeholder_h_ == h) {
-                return EncodedSnapshot{placeholder_jpeg_, gen, w, h};
+                return EncodedSnapshot{placeholder_jpeg_, gen, placeholder_etag_, w, h};
             }
         } else {
             if (cached_jpeg_ && (cached_generation_ == generation_ ||
                                  t - last_encode_ < min_encode_interval(cap, printing))) {
-                return EncodedSnapshot{cached_jpeg_, cached_generation_, cached_w_, cached_h_};
+                return EncodedSnapshot{cached_jpeg_, cached_generation_, cached_etag_, cached_w_,
+                                       cached_h_};
             }
             rgb_.resize(static_cast<size_t>(w) * h * 3);
             convert_to_rgb888(shadow_.data(), static_cast<uint32_t>(w * shadow_bpp_), w, h,
@@ -246,19 +256,22 @@ std::optional<EncodedSnapshot> ScreenFrameStore::snapshot(bool printing, Snapsho
         return std::nullopt;
     }
 
+    std::string etag = snapshot_etag(*jpeg);
     std::lock_guard<std::mutex> lock(mutex_);
     if (placeholder) {
         placeholder_jpeg_ = std::move(jpeg);
+        placeholder_etag_ = std::move(etag);
         placeholder_w_ = w;
         placeholder_h_ = h;
-        return EncodedSnapshot{placeholder_jpeg_, gen, w, h};
+        return EncodedSnapshot{placeholder_jpeg_, gen, placeholder_etag_, w, h};
     }
     cached_jpeg_ = std::move(jpeg);
+    cached_etag_ = std::move(etag);
     cached_generation_ = gen;
     cached_w_ = w;
     cached_h_ = h;
     last_encode_ = t;
-    return EncodedSnapshot{cached_jpeg_, gen, w, h};
+    return EncodedSnapshot{cached_jpeg_, gen, cached_etag_, w, h};
 }
 
 bool ScreenFrameStore::screen_clean() const {
@@ -272,6 +285,8 @@ void ScreenFrameStore::release_locked() {
     cached_jpeg_.reset();
     placeholder_jpeg_.reset();
     placeholder_w_ = placeholder_h_ = 0;
+    placeholder_etag_.clear();
+    cached_etag_.clear();
     clean_ = true;
     clean_pending_ = false;
     shadow_w_ = shadow_h_ = shadow_bpp_ = 0;

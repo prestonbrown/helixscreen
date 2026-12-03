@@ -14,6 +14,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -44,9 +45,14 @@ constexpr const char* kScreenHiddenMessage = "Screen hidden while the pairing co
 /// kScreenHiddenMessage centered on it (left out when the frame is too small to hold it).
 void draw_screen_placeholder_rgb888(int w, int h, std::vector<uint8_t>& rgb);
 
+/// The entity tag of a served JPEG: a quoted 64-bit FNV-1a digest of its bytes, so two
+/// snapshots share a tag exactly when a client would receive the same bytes.
+std::string snapshot_etag(const std::vector<uint8_t>& jpeg);
+
 struct EncodedSnapshot {
     std::shared_ptr<const std::vector<uint8_t>> jpeg;
     uint64_t generation = 0;
+    std::string etag; ///< snapshot_etag() of `jpeg`
     int w = 0;
     int h = 0;
 };
@@ -170,8 +176,10 @@ class ScreenFrameStore {
     std::shared_ptr<const std::vector<uint8_t>> placeholder_jpeg_;
     int placeholder_w_ = 0;
     int placeholder_h_ = 0;
+    std::string placeholder_etag_;
     std::shared_ptr<const std::vector<uint8_t>> cached_jpeg_;
     uint64_t cached_generation_ = 0;
+    std::string cached_etag_;
     int cached_w_ = 0;
     int cached_h_ = 0;
     std::chrono::steady_clock::time_point last_encode_{};

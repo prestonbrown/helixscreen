@@ -9,6 +9,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <string_view>
 
 class HttpRequest; // NAMESPACE_OK: libhv declares it globally
 
@@ -21,6 +22,20 @@ struct EncodedSnapshot;
 /// snapshot.jpg?viewer=1 is the HelixScreen viewer page's poll (assets/remote_screen/index.html),
 /// the only request that counts as a person watching.
 constexpr const char* kViewerPageParam = "viewer";
+
+/// The longest If-None-Match a snapshot request may carry and still be read; a longer one
+/// is ignored and the frame is sent whole. The page sends one tag of 18 bytes.
+constexpr size_t kMaxIfNoneMatchBytes = 256;
+
+/**
+ * @brief Whether a snapshot request already holds the frame it would be sent.
+ *
+ * True when @p if_none_match (the request's header, at most kMaxIfNoneMatchBytes) lists
+ * @p etag, the tag of exactly the bytes a 200 would carry, so a 304 tells the client
+ * nothing it was not already given. Entries are comma-separated and may carry the weak
+ * prefix `W/`; `*` matches nothing, so a client cannot ask never to be sent a frame.
+ */
+bool snapshot_not_modified(std::string_view if_none_match, std::string_view etag);
 
 struct ScreenServerConfig {
     /// "127.0.0.1" behind an nginx route, "0.0.0.0" when the server faces the LAN.

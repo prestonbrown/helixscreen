@@ -34,6 +34,7 @@ color_transform_hook          generation++                     RGB888 under the 
 - **Frames are logical.** The hook wraps the backend's `flush_cb`, and the fbdev driver rotates inside that callback (`lv_linux_fbdev.c#flush_cb`), so the hook sees what the user sees. The shadow is `disp_w × disp_h` and the served image is upright.
 - **No viewer, no work.** `ScreenFrameStore::wants_frames()` is true only within `kViewerIdleMs` (10 s) of a request or while a stream is open. The shadow is allocated by the first frame after a request and freed by the housekeeping tick once the viewer is gone. The first request after idle asks the UI for a full repaint (`request_full_redraw`) and waits up to `kFirstFrameWaitMs`; with nothing captured it answers 503 `Retry-After: 1`.
 - **Rate caps** (`snapshot_rate_cap`): 5 fps idle; while printing 2 fps, or 1 fps on a constrained host (`MemoryInfo::is_constrained_device()` or one core). A static screen costs one encode in total: the cache is keyed on the frame generation.
+- **Unchanged frames are not resent.** `snapshot.jpg` carries an `ETag`, a quoted FNV-1a digest of the JPEG's bytes (`snapshot_etag`). A request whose `If-None-Match` lists it (`snapshot_not_modified`: at most `kMaxIfNoneMatchBytes`, comma-separated, `W/` accepted, `*` never matches) gets `304` with no body. The page sends back the tag of the frame it shows, so a still screen costs headers only.
 - **Memory while watched:** shadow `W×H×bpp` + RGB888 `W×H×3` + one JPEG. About 2.8 MB at 800×480×32.
 
 ## Idle: a watched display never sleeps
@@ -42,7 +43,7 @@ A sleeping panel serves a black image (software overlay) or a frozen one (panel 
 
 **Who counts as a viewer.** Only the HelixScreen page (`assets/remote_screen/index.html`, also what Mainsail and Fluidd embed as an `iframe` with control on) marks its snapshot polls with `?viewer=1` (`kViewerPageParam`), and only that marker feeds `ScreenFrameStore::note_page_view` and `page_viewer_present`. Every other request (an unmarked `snapshot.jpg`, `stream.mjpg`, `POST touch`) feeds only `note_request` / `wants_frames`, which decides whether frames are captured and nothing else. The screen is published as a Moonraker webcam, so Obico, OctoEverywhere, Home Assistant camera entities, moonraker-timelapse and a view-only `mjpegstreamer` tab all poll it unattended; counting them would keep the display from ever sleeping and wake it (into the PIN lock) whenever they resume. A touch never counts, so it cannot race the wake latch as an arrival.
 
-While `RemoteScreenService::viewer_active` is true (the server is up and the page polled within `kViewerIdleMs`), `decide_idle`'s `remote_viewer` input caps idle at the dim stage: a due sleep becomes a dim or screensaver start, and an already dimmed display stays there. The page polls every 200 ms while visible (1 s on errors) and stops when hidden, so 10 s covers a slow poll and releases a closed or hidden tab within ten seconds. Its `info` poll keeps running in a hidden tab and is unmarked. When the viewer goes, an overdue sleep happens on the next tick. A viewer arriving (`remote_viewer_arrived`, the tick `viewer_active` turns true) wakes a sleeping display the way a touch does, auto-lock included; a viewer that stays never wakes it again. The controller logs at info when the hold engages and releases, and when a held sleep dims or starts the screensaver.
+While `RemoteScreenService::viewer_active` is true (the server is up and the page polled within `kViewerIdleMs`), `decide_idle`'s `remote_viewer` input caps idle at the dim stage: a due sleep becomes a dim or screensaver start, and an already dimmed display stays there. The page polls every 200 ms while visible (1 s on errors), sending the tag of the frame it shows, and stops when hidden, so 10 s covers a slow poll and releases a closed or hidden tab within ten seconds. Its `info` poll keeps running in a hidden tab and is unmarked. When the viewer goes, an overdue sleep happens on the next tick. A viewer arriving (`remote_viewer_arrived`, the tick `viewer_active` turns true) wakes a sleeping display the way a touch does, auto-lock included; a viewer that stays never wakes it again. The controller logs at info when the hold engages and releases, and when a held sleep dims or starts the screensaver.
 
 ## Routes
 
@@ -50,7 +51,7 @@ All relative to the mount (`/helixscreen/screen/` behind nginx, `/` on the LAN p
 
 | Route | Purpose |
 |---|---|
-| `GET snapshot.jpg` | One JPEG, query string ignored, `Cache-Control: no-store` |
+| `GET snapshot.jpg` | One JPEG, query string ignored, `Cache-Control: no-store`, `ETag` of its bytes; `304` with no body when `If-None-Match` names that tag |
 | `GET stream.mjpg` | `multipart/x-mixed-replace; boundary=helixframe`, one part per new frame. One joinable thread encodes the frames and posts each to the server's event loop, which writes it to every open stream (libhv's channels are touched only on their loop); at most 4 |
 | `GET info` | `{w, h, control, paired}`, plus `reason: "host_not_allowed"` when pairing is off and `Host` is refused |
 | `GET /` | The page |
@@ -104,9 +105,9 @@ the server faces the LAN with pairing; the Pi's MainsailOS nginx has it.
 |---|---|
 | `[remote_screen][blit]` | Format pairs, partial-mode origin, both bounds guards |
 | `[jpeg]` | Encode/decode round trip, conversion |
-| `[remote_screen][server_sink]` | Viewer gating, cache, rate cap, resize |
+| `[remote_screen][server_sink]` | Viewer gating, cache, rate cap, resize, the ETag |
 | `[remote_screen][secret]` | Placeholder while the code is shown, the full-repaint rule, the marked-widget state, the Screen Sharing page's row |
-| `[remote_screen][http]` | Routes, 503 path, stream, stop() promptness |
+| `[remote_screen][http]` | Routes, 503 path, stream, stop() promptness, `304` for a held frame and never for one under the placeholder |
 | `[remote_screen][control]` | Gate table, forwarded host, pairing, stale press, indicator, touches through LVGL |
 | `[remote_screen][settings]` | Settings rules, service start/stop |
 | `[pairing_off]` | The `Host` allowlist, the pairing verdict, refused rebinding and cross-site requests with pairing off (the default), the live switch, the confirmation and the remote-tap refusal on the Screen Sharing page |
