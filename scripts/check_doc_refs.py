@@ -145,6 +145,10 @@ EXEMPT_SUBSTRINGS = (
     # cites the K2's own AI tuning state. Nothing named user_print_refer.json
     # will ever exist in this repo.
     'user_print_refer.json',
+    # Untracked and per-checkout: each lab host keeps its private device rows
+    # in config/perf_budgets.local.json (gitignored), so it exists only where a
+    # farm is configured and never in a clean tree.
+    'perf_budgets.local.json',
 )
 
 # Tokens that are obviously placeholders rather than real paths.
