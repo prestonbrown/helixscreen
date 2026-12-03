@@ -21,8 +21,10 @@
 #include <cstdint>
 #include <deque>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 class TimelapseVideosOverlay : public OverlayBase {
@@ -117,9 +119,13 @@ class TimelapseVideosOverlay : public OverlayBase {
     /// instead when it cannot be streamed.
     void stream_video(const std::string& filename);
 
-    /// The player could not stream @p filename: download it, now when the
-    /// library shows, else as soon as it shows again.
-    void download_after_stream(const std::string& filename);
+    /// The player could not stream @p filename from the printer at @p base_url:
+    /// download it, now when the library shows, else as soon as it shows again,
+    /// unless the printer is no longer that one.
+    void download_after_stream(const std::string& base_url, const std::string& filename);
+
+    /// True while the connected printer is the one at @p base_url.
+    [[nodiscard]] bool still_on_printer(const std::string& base_url) const;
 
     /// A new range reader on @p filename, or null once the printer is no
     /// longer the one at @p base_url.
@@ -154,7 +160,8 @@ class TimelapseVideosOverlay : public OverlayBase {
     bool has_ffmpeg_ = false;        ///< thumbnails can be extracted from videos
     bool decoder_available_ = false; ///< the in-app player can decode here
     bool stream_available_ = false;  ///< the in-app player can decode a stream here
-    std::string pending_download_;   ///< a video the player handed back, for on_activate()
+    /// A video the player handed back, for on_activate(): the printer's base URL and the file.
+    std::optional<std::pair<std::string, std::string>> pending_download_;
     bool board_can_decode_ = false;
     bool is_local_moonraker_ = false;
     std::string timelapse_root_; ///< Moonraker's "timelapse" root on disk, when reported

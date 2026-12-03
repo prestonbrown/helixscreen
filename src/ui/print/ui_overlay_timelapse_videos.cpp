@@ -176,10 +176,12 @@ void TimelapseVideosOverlay::on_activate() {
     fetch_timelapse_root();
     fetch_frame_info();
     fetch_video_list();
-    if (!pending_download_.empty()) {
-        const std::string filename = std::move(pending_download_);
-        pending_download_.clear();
-        play_video(filename);
+    if (pending_download_) {
+        const auto [base_url, filename] = std::move(*pending_download_);
+        pending_download_.reset();
+        if (still_on_printer(base_url)) {
+            play_video(filename);
+        }
     }
 
     auto tok = lifetime_.token();
@@ -872,27 +874,36 @@ void TimelapseVideosOverlay::stream_video(const std::string& filename) {
         }
         return std::make_shared<helix::timelapse::StreamedVideo>(std::move(reader), filename);
     };
-    helix::ui::open_timelapse_stream(std::move(open), filename, [filename]() {
-        get_global_timelapse_videos().download_after_stream(filename);
+    helix::ui::open_timelapse_stream(std::move(open), filename, [base_url, filename]() {
+        get_global_timelapse_videos().download_after_stream(base_url, filename);
     });
 }
 
 std::unique_ptr<helix::IFileRangeReader>
 TimelapseVideosOverlay::reopen_range_reader(const std::string& base_url,
                                             const std::string& filename) {
-    if (!api_ || api_->get_http_base_url() != base_url) {
+    if (!still_on_printer(base_url)) {
         return nullptr;
     }
     return api_->transfers().open_range_reader("timelapse", filename);
 }
 
-void TimelapseVideosOverlay::download_after_stream(const std::string& filename) {
+bool TimelapseVideosOverlay::still_on_printer(const std::string& base_url) const {
+    return api_ && api_->get_http_base_url() == base_url;
+}
+
+void TimelapseVideosOverlay::download_after_stream(const std::string& base_url,
+                                                   const std::string& filename) {
+    if (!still_on_printer(base_url)) {
+        spdlog::info("[{}] Not downloading '{}': the printer changed", get_name(), filename);
+        return;
+    }
     if (is_visible()) {
         play_video(filename);
         return;
     }
     // The player is still closing over the library: start once it shows again.
-    pending_download_ = filename;
+    pending_download_.emplace(base_url, filename);
 }
 
 std::string TimelapseVideosOverlay::download_dir() {
@@ -1115,7 +1126,7 @@ void TimelapseVideosOverlay::play_video(const std::string&) {}
 
 void TimelapseVideosOverlay::stream_video(const std::string&) {}
 
-void TimelapseVideosOverlay::download_after_stream(const std::string&) {}
+void TimelapseVideosOverlay::download_after_stream(const std::string&, const std::string&) {}
 
 std::unique_ptr<helix::IFileRangeReader>
 TimelapseVideosOverlay::reopen_range_reader(const std::string&, const std::string&) {
