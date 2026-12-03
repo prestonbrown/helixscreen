@@ -19,6 +19,7 @@
 #include "../test_helpers/scoped_moonraker_api.h"
 #include "../test_helpers/temp_graph_overlay_test_access.h"
 #include "core/update_queue.h"
+#include "filament_catalog.h"
 #include "material_settings_manager.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
@@ -561,6 +562,64 @@ TEST_CASE_METHOD(
     }
 
     materials.reset_preset_materials();
+    lv_obj_delete(strip);
+    TempGraphOverlayTestAccess::set_deps(overlay, nullptr, nullptr);
+}
+
+TEST_CASE_METHOD(TempGraphOverlayPickFixture,
+                 "TempGraphOverlay: a branded slot shows and sends what the Filament panel shows",
+                 "[temp_graph_overlay][preset_refresh][branded]") {
+    auto& sm = helix::SettingsManager::instance();
+    sm.init_subjects();
+    const bool saved = sm.get_material_presets_heat_bed_and_chamber();
+    sm.set_material_presets_heat_bed_and_chamber(true);
+    auto& materials = helix::MaterialSettingsManager::instance();
+    materials.init();
+    materials.reset_preset_materials();
+    helix::printer::EffectiveFilament product;
+    product.id = "test:pla-product";
+    product.brand = "Test Brand";
+    product.name = "PLA Product";
+    product.type = "PLA";
+    product.nozzle_recommended = 237;
+    product.bed_temp = 71;
+    materials.set_preset_filament(0, product);
+    const auto pla = filament::find_material("PLA");
+    REQUIRE(pla);
+    REQUIRE(pla->nozzle_recommended() != 237);
+    REQUIRE(pla->bed_temp != 71);
+    const auto panel = helix::presets::slot_temps(0);
+    REQUIRE(panel);
+    REQUIRE(panel->nozzle == 237);
+    REQUIRE(panel->bed == 71);
+
+    TempGraphOverlay& overlay = get_global_temp_graph_overlay();
+    overlay.ensure_subjects();
+    seed_two_tools();
+    TempGraphOverlayTestAccess::set_deps(overlay, &state, &service);
+    lv_obj_t* strip = lv_obj_create(lv_screen_active());
+
+    TempGraphOverlayTestAccess::configure_strip(overlay, TempGraphOverlay::Mode::Bed, strip);
+    CHECK(TempGraphOverlayTestAccess::preset_target_c(overlay, 1) == panel->bed);
+    TempGraphOverlayTestAccess::configure_strip(overlay, TempGraphOverlay::Mode::Nozzle, strip);
+    CHECK(TempGraphOverlayTestAccess::preset_target_c(overlay, 1) == panel->nozzle);
+    CHECK(TempGraphOverlayTestAccess::preset_temp_text(overlay, 0) ==
+          helix::presets::nozzle_temp_label(0));
+
+    client.clear_gcode_script_history();
+    TempGraphOverlayTestAccess::set_mode(overlay, TempGraphOverlay::Mode::Nozzle);
+    TempGraphOverlayTestAccess::click_named("preset_1", lv_screen_active());
+    helix::ui::UpdateQueue::instance().drain();
+    const auto& hist = client.gcode_script_history();
+    const auto sent = [&hist](const std::string& g) {
+        return std::find(hist.begin(), hist.end(), g) != hist.end();
+    };
+    CHECK(sent("SET_HEATER_TEMPERATURE HEATER=extruder TARGET=237"));
+    CHECK(sent("SET_HEATER_TEMPERATURE HEATER=heater_bed TARGET=71"));
+
+    materials.clear_preset_filament(0);
+    materials.reset_preset_materials();
+    sm.set_material_presets_heat_bed_and_chamber(saved);
     lv_obj_delete(strip);
     TempGraphOverlayTestAccess::set_deps(overlay, nullptr, nullptr);
 }

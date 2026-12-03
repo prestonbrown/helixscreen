@@ -59,6 +59,10 @@ class TempGraphOverlayTestAccess {
     static int preset_target_c(TempGraphOverlay& o, int idx) {
         return lv_subject_get_int(&o.preset_target_subjects_[static_cast<size_t>(idx)]) / 10;
     }
+    /// The temperature line the strip shows under material preset @p slot.
+    static std::string preset_temp_text(TempGraphOverlay& o, int slot) {
+        return lv_subject_get_string(&o.preset_temp_subjects_[static_cast<size_t>(slot)]);
+    }
     static void discover(TempGraphOverlay& o) {
         o.discover_series();
     }

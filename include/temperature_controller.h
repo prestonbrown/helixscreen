@@ -30,8 +30,9 @@ class IMoonrakerAPI;
  * @brief Compute a heater's preset temperatures from the user's preset materials.
  *
  * Slot i corresponds to helix::presets::name(i).
- *  - Nozzle / Bed: derived from the filament database entry for that slot's
- *    material (user MaterialSettingsManager overrides already folded in).
+ *  - Nozzle / Bed: helix::presets::slot_temps(i), the slot's branded product
+ *    when one is attached, otherwise its material's filament database entry
+ *    (user MaterialSettingsManager overrides already folded in).
  *  - Chamber: a documented, slot-indexed enclosure ladder that is deliberately
  *    NOT material-derived — see kChamberPresetLadderC in the .cpp for why.
  *
