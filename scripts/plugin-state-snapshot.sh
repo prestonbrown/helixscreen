@@ -63,10 +63,10 @@ valid_name() { # <name>
     case "$1" in ''|.|..|*[!A-Za-z0-9._-]*) return 1 ;; esac
 }
 
-# Single-quote a word for a remote shell.
-shquote() {
-    printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"
-}
+# shquote, and the printer-side helpers emit_remote sends along.
+PRINTER_SIDE="$SELF_DIR/lib/printer_side.sh"
+# shellcheck source=lib/printer_side.sh
+. "$PRINTER_SIDE"
 
 # --- the printer-side script --------------------------------------------------
 
@@ -101,6 +101,7 @@ emit_remote() {
     printf '%s\n' "SNAP_REQUIRED=$(shquote "$(printf '%s' "$REQUIRED_FUNCS" | tr '\n' ' ')")"
     conf_sh
     install_sh_discovery
+    cat "$PRINTER_SIDE"
     cat <<'COLLECTOR'
 
 for f in $SNAP_REQUIRED; do
@@ -155,15 +156,6 @@ home_of() { # <user>
     [ -n "$1" ] || return 0
     awk -F: -v n="$1" '$1 == n { print $6; exit }' "$SNAP_ROOT/etc/passwd" 2>/dev/null
 }
-# The HelixScreen process: argv[0] named helix-screen.
-app_proc() {
-    for f in "$HELIX_PROC_ROOT"/[0-9]*/cmdline; do
-        [ -r "$f" ] || continue
-        a0=$(tr '\000' '\n' < "$f" 2>/dev/null | awk 'NR == 1 { print; exit }')
-        case "$a0" in */helix-screen|helix-screen) dirname "$f"; return 0 ;; esac
-    done
-    return 1
-}
 
 # --- what install.sh would find -------------------------------------------
 mproc=$(running_moonraker_proc) || mproc=""
@@ -181,9 +173,7 @@ if [ -n "$aproc" ]; then
     apid=${aproc##*/}
     app_uid=$(proc_uid "$aproc")
     app_user=$(user_of "$app_uid")
-    exe=$(readlink "$aproc/exe" 2>/dev/null) ||
-        exe=$(tr '\000' '\n' < "$aproc/cmdline" 2>/dev/null | awk 'NR == 1 { print; exit }')
-    case "$exe" in /*/bin/helix-screen*) install_dir=${exe%/bin/helix-screen*} ;; esac
+    install_dir=$(install_dir_of "$(app_exe "$aproc")")
 fi
 # install.sh runs as the app, so its $HOME is the app user's.
 app_home=$(home_of "$app_user")
@@ -307,7 +297,7 @@ section copy-list.txt
 printf '%s\n' "$copy"
 
 section checksums.txt
-if command -v sha256sum >/dev/null 2>&1; then sum=sha256sum; else sum=md5sum; fi
+sum=$(pick_sum)
 printf '%s\n' "$copy" | while IFS= read -r f; do
     [ -n "$f" ] && [ -f "$SNAP_ROOT$f" ] && $sum "$SNAP_ROOT$f" | strip_root
 done

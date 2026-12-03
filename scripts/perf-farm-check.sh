@@ -74,9 +74,9 @@ SETTLE="${SETTLE:-30}"
 SAMPLES="${SAMPLES:-2}"
 ONLY="${ONLY:-}"
 IDLE_ONLY="${IDLE_ONLY:-false}"
-SSH_OPTS=(-o ConnectTimeout=15 -o StrictHostKeyChecking=no)
-# shellcheck disable=SC2206
-SSH_OPTS+=(${PERF_SSH_OPTS:-})
+# shellcheck source=lib/farm_devices.sh
+. "$HERE/lib/farm_devices.sh"
+farm_ssh_opts "${PERF_SSH_OPTS:-}"
 
 RED=$'\033[0;31m'; GREEN=$'\033[0;32m'; YELLOW=$'\033[0;33m'
 CYAN=$'\033[0;36m'; BOLD=$'\033[1m'; RESET=$'\033[0m'
@@ -260,6 +260,8 @@ score() { # name phase values budget
 for i in $(seq 0 $(($(jq -r '.devices | length' "$BUDGETS") - 1))); do
     name=$(jq -r ".devices[$i].name" "$BUDGETS")
     [[ -n "$ONLY" && "$ONLY" != "$name" ]] && continue
+    # A row with no idle budget is not a perf device (a lab-farm-only row).
+    [[ -n "$(jq -r ".devices[$i].idle_budget_pct // empty" "$BUDGETS")" ]] || continue
     host=$(jq -r  ".devices[$i].ssh" "$BUDGETS")
     bin=$(jq -r   ".devices[$i].binary // \"\"" "$BUDGETS")
     stop=$(jq -r  ".devices[$i].service_stop // \"\"" "$BUDGETS")
@@ -270,19 +272,15 @@ for i in $(seq 0 $(($(jq -r '.devices | length' "$BUDGETS") - 1))); do
     b_print=$(jq -r ".devices[$i].print_budget_pct // empty" "$BUDGETS")
     b_poff=$(jq -r  ".devices[$i].print_anim_off_budget_pct // empty" "$BUDGETS")
 
-    pass_env=$(jq -r ".devices[$i].password_env // \"\"" "$BUDGETS")
-    device_ssh=(ssh -o BatchMode=yes)
-    if [[ -n "$pass_env" && -n "${!pass_env:-}" ]]; then
-        device_ssh=(env "SSHPASS=${!pass_env}" sshpass -e ssh -o PubkeyAuthentication=no)
-    fi
+    farm_device_ssh "$BUDGETS" "$i"
 
     printf '%s%-6s%s\n' "$BOLD" "$name" "$RESET"
-    if ! "${device_ssh[@]}" "${SSH_OPTS[@]}" "$host" true 2>/dev/null; then
+    if ! "${FARM_SSH[@]}" "${FARM_SSH_OPTS[@]}" "$host" true 2>/dev/null; then
         printf '    %sUNREACHABLE%s (%s)\n' "$RED" "$RESET" "$host"
         SUMMARY+=("$name UNREACHABLE"); overall=2; record "$i" "$name" unreachable "$host"; continue
     fi
 
-    out=$("${device_ssh[@]}" "${SSH_OPTS[@]}" "$host" \
+    out=$("${FARM_SSH[@]}" "${FARM_SSH_OPTS[@]}" "$host" \
           "sh -s -- '$bin' '$flags' '$stop' '$start' $SETTLE $WINDOW $SAMPLES $IDLE_ONLY '$croot'" \
           <<<"$REMOTE" 2>/dev/null)
     res=$(grep '^RESULT ' <<<"$out" | head -n 1 | sed 's/^RESULT //')
