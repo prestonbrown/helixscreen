@@ -96,6 +96,7 @@ tests/shell/test_hardcoded_pixels_gate.bats	scripts/check_hardcoded_pixels.py sc
 tests/shell/test_helix_claim_date.bats	scripts/helix-claim scripts/lib/build_hosts.sh scripts/lib/mem_available.sh
 tests/shell/test_helix_claim_jobs.bats	Makefile mk/rules.mk mk/tests.mk scripts/helix-claim scripts/lib/build_hosts.sh scripts/lib/mem_available.sh scripts/qc/_lib.sh
 tests/shell/test_helix_claim_liveness.bats	scripts/helix-claim scripts/lib/build_hosts.sh scripts/lib/mem_available.sh
+tests/shell/test_helix_claim_no_pid.bats	scripts/helix-claim scripts/lib/build_hosts.sh scripts/lib/mem_available.sh
 tests/shell/test_helix_claim_pid_auto.bats	scripts/helix-claim scripts/lib/build_hosts.sh scripts/lib/mem_available.sh
 tests/shell/test_helix_claim_red_main.bats	.githooks/lib/claim-tree.sh scripts/helix-claim scripts/lib/build_hosts.sh scripts/lib/mem_available.sh
 tests/shell/test_helix_claim_run.bats	scripts/helix-claim scripts/lib/build_hosts.sh scripts/lib/mem_available.sh
@@ -254,4 +255,5 @@ tests/shell/test_env_leaks_gate.bats	scripts/check_env_leaks.py mk/tests.mk .git
 tests/shell/test_flake_hunt.bats	scripts/flake-hunt.sh scripts/flake_hunt.py scripts/check_test_order_dependence.py mk/tests.mk .github/workflows/nightly.yml
 tests/shell/test_helpers_tmpdir.bats	tests/shell/helpers.bash
 tests/shell/test_lab_farm.bats	scripts/lab-farm.sh scripts/lab-smoke.sh scripts/lib/farm_devices.sh scripts/lib/printer_side.sh scripts/perf-farm-check.sh config/perf_budgets.json config/restore-user-config.sh
+tests/shell/test_lab_farm_nightly.bats	scripts/lab-farm-nightly.sh scripts/lab-farm/ scripts/helix-claim config/perf_budgets.json
 tests/shell/test_lab_smoke.bats	scripts/lab-smoke.sh
