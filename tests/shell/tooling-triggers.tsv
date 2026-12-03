@@ -254,4 +254,5 @@ tests/shell/test_env_leaks_gate.bats	scripts/check_env_leaks.py mk/tests.mk .git
 tests/shell/test_flake_hunt.bats	scripts/flake-hunt.sh scripts/flake_hunt.py scripts/check_test_order_dependence.py mk/tests.mk .github/workflows/nightly.yml
 tests/shell/test_helpers_tmpdir.bats	tests/shell/helpers.bash
 tests/shell/test_lab_farm.bats	scripts/lab-farm.sh scripts/lab-smoke.sh scripts/lib/farm_devices.sh scripts/lib/printer_side.sh scripts/perf-farm-check.sh config/perf_budgets.json config/restore-user-config.sh
+tests/shell/test_lab_farm_nightly.bats	scripts/lab-farm-nightly.sh scripts/lab-farm/ config/perf_budgets.json
 tests/shell/test_lab_smoke.bats	scripts/lab-smoke.sh

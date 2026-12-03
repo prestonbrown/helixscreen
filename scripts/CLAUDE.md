@@ -193,6 +193,9 @@ elsewhere. Rows carry what a gate fails on and its opt-out marker.
 | `perf-farm-scheduled.sh` | `perf-farm-check.sh` unattended: locked, logs kept, trend report |
 | `lab-smoke.sh` | Read-only `helix-screen ctl` walk of one running instance: every main panel and key overlay, an assertion set and a PNG each; refuses any ctl verb off its allowlist. Tests: `tests/shell/test_lab_smoke.bats` |
 | `lab-farm.sh` | Lab smoke farm runner: stages a dev-feature build beside each lab printer's install, walks it with `lab-smoke.sh`, restores and proves the printer unchanged; quarantines a printer whose restore failed. Tests: `tests/shell/test_lab_farm.bats` |
+| `lab-farm-nightly.sh` | `lab-farm.sh` unattended on helix-dev: locked, builds main's payloads, runs a frozen copy, appends results, reports failures on #1910 through the thelio gate. Tests: `tests/shell/test_lab_farm_nightly.bats` |
+| `lab-farm/thelio-gate.sh` | Forced command of helix-dev's key on thelio: device claims and #1910 reports only |
+| `lab-farm/claim-via-gate.sh` | The nightly's `HELIX_CLAIM`: lab-farm's claim calls sent to the gate |
 | `format-xml.py` | XML formatter: 2-space indent, attribute wrapping at ~120 chars |
 | `verify_mdi_codepoints.py` | Verify each icon's claimed name (from `mdi_icon_codepoints.py --table`) against MDI's own metadata cache |
 
