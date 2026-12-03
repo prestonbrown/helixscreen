@@ -471,6 +471,7 @@ start_remote_screen() {
         _rs_fifo="${HELIX_REMOTE_SCREEN_PID}.fifo"
         rm -f "$_rs_fifo"
         if mkfifo "$_rs_fifo" 2>/dev/null; then
+            # Ends at EOF, when fb-http exits.
             _remote_screen_log_filter "$LOGFILE" < "$_rs_fifo" >/dev/null 2>&1 &
             _rs_filter_pid=$!
             _rs_out="$_rs_fifo"
