@@ -203,6 +203,18 @@ class WiFiManager {
                  bool is_hidden = false);
 
     /**
+     * @brief Join a network the backend reported as saved, with its stored key
+     *
+     * Same lifecycle and callback as connect(), except that it raises no toast
+     * of its own: the caller owns the one surface a failure gets. A stored key
+     * the network rejects completes with WiFiResult::AUTHENTICATION_FAILED, no
+     * saved entry with WiFiResult::NOT_SAVED, and stalled WiFi control with
+     * WiFiResult::UNRESPONSIVE (after the manager's own "not responding"
+     * warning).
+     */
+    void connect_saved(const std::string& ssid, ConnectCallback on_complete);
+
+    /**
      * @brief Disconnect from current network (on the control lane)
      *
      * Warns the user when the backend refuses, or when WiFi control does not
@@ -573,7 +585,10 @@ class WiFiManager {
     helix::wifi::ScanScheduler scan_scheduler_;
 
     // Connection state
-    ConnectCallback connect_callback_;    // guarded by callback_mutex_
+    ConnectCallback connect_callback_; // guarded by callback_mutex_
+    // The SSID the pending join asked for: a CONNECTED naming another network
+    // is not this join's success. Guarded by callback_mutex_.
+    std::string pending_join_ssid_;
     bool connecting_in_progress_ = false; // guarded by callback_mutex_; true during connect
                                           // attempt, prevents false failure on DISCONNECTED
 
@@ -611,6 +626,9 @@ class WiFiManager {
     void handle_connected(const std::string& event_data);
     void handle_disconnected(const std::string& event_data);
     void handle_auth_failed(const std::string& event_data);
+    /// A join that ended for a reason other than a rejected key ("CONNECT_FAILED"):
+    /// reported at once with the result the backend named.
+    void handle_connect_failed(const std::string& event_data);
     void handle_init_failed(bool silent, const std::string& msg);
     // LVGL thread: logs the change, remembers a real country, and rescans
     // while a scan session is open, since the new domain can enable channels
@@ -870,11 +888,16 @@ class WiFiManager {
     ScanRequest request_scan(bool user_refresh);
     void apply_scan_trigger_result(const WiFiError& result, bool user_refresh);
 
-    // Bumped by connect() and disconnect(), so a connect result arriving after
+    // Bumped by every join and by disconnect(), so a connect result arriving after
     // the attempt was superseded is dropped. LVGL thread only.
     uint64_t connect_generation_ = 0;
-    void apply_connect_result(uint64_t generation, const std::string& ssid,
-                              const WiFiError& result);
+    /// Shared body of connect() and connect_saved(): @p join runs the
+    /// backend call on the control lane. @p caller_reports_failure: the
+    /// caller puts a failure in front of the user itself, so no toast here.
+    void start_join(const std::string& ssid, ConnectCallback on_complete,
+                    std::function<WiFiError(WifiBackend&)> join, bool caller_reports_failure);
+    void apply_connect_result(uint64_t generation, const std::string& ssid, const WiFiError& result,
+                              bool caller_reports_failure = false);
 
     // Toasts a forget outcome and hands it to the caller. Static: it runs
     // after the lane call and needs nothing of the manager. LVGL thread.

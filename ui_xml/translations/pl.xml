@@ -1338,6 +1338,7 @@
   <translation tag="Could not check webcam status.&#10;Check printer connection." pl="Nie udało się sprawdzić stanu kamery.&#10;Sprawdź połączenie z drukarką."/>
   <translation tag="Could not check {} - it stays in the queue" pl="Nie udało się sprawdzić {} - zostaje w kolejce"/>
   <translation tag="Could not confirm cancel" pl="Nie udało się potwierdzić anulowania"/>
+  <translation tag="Could not connect with the saved settings. Enter the password." pl="Nie udało się połączyć z zapisanymi ustawieniami. Wprowadź hasło."/>
   <translation tag="Could not copy the printer&apos;s layout" pl="Nie udało się skopiować układu drukarki"/>
   <translation tag="Could not copy {} from USB: {}" pl="Nie udało się skopiować {} z USB: {}"/>
   <translation tag="Could not disconnect from WiFi" pl="Nie udało się rozłączyć z Wi-Fi"/>
@@ -5520,6 +5521,7 @@
   <translation tag="The running step stops. The steps that finished keep their results." pl="Bieżący krok się zatrzyma. Zakończone kroki zachowają wyniki."/>
   <translation tag="The runout sensor indicates no filament is loaded. Start print anyway?" pl="Czujnik końca filamentu wskazuje brak filamentu. Rozpocząć druk mimo to?"/>
   <translation tag="The runout sensor reads empty, so the print did not start." pl="Czujnik końca filamentu pokazuje brak filamentu, więc druk się nie rozpoczął."/>
+  <translation tag="The saved password was not accepted. Enter the password." pl="Zapisane hasło nie zostało zaakceptowane. Wprowadź hasło."/>
   <translation tag="The saved position is kept. Reconnect or restart the screen to be offered the resume again." pl="Zapisana pozycja zostaje zachowana. Połącz ponownie lub zrestartuj ekran, aby ponownie zobaczyć propozycję wznowienia."/>
   <translation tag="The screen will lose its connection to the printer for a few seconds." pl="Ekran straci połączenie z drukarką na kilka sekund."/>
   <translation tag="The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service" pl="Nie można odczytać czujnika w tej jednostce CFS. Sprawdź jego połączenie; jednostka może wymagać serwisu"/>

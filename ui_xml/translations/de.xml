@@ -1293,6 +1293,7 @@
   <translation tag="Could not check webcam status.&#10;Check printer connection." de="Webcam-Status konnte nicht geprüft werden.&#10;Druckerverbindung prüfen."/>
   <translation tag="Could not check {} - it stays in the queue" de="{} konnte nicht geprüft werden – bleibt in der Warteschlange"/>
   <translation tag="Could not confirm cancel" de="Abbruch konnte nicht bestätigt werden"/>
+  <translation tag="Could not connect with the saved settings. Enter the password." de="Verbindung mit den gespeicherten Einstellungen fehlgeschlagen. Passwort eingeben."/>
   <translation tag="Could not copy the printer&apos;s layout" de="Das Layout des Druckers konnte nicht kopiert werden"/>
   <translation tag="Could not copy {} from USB: {}" de="{} konnte nicht von USB kopiert werden: {}"/>
   <translation tag="Could not disconnect from WiFi" de="WiFi-Verbindung konnte nicht getrennt werden"/>
@@ -5454,6 +5455,7 @@
   <translation tag="The running step stops. The steps that finished keep their results." de="Der laufende Schritt stoppt. Abgeschlossene Schritte behalten ihre Ergebnisse."/>
   <translation tag="The runout sensor indicates no filament is loaded. Start print anyway?" de="Der Auslaufsensor zeigt an, dass kein Filament geladen ist. Druck trotzdem starten?"/>
   <translation tag="The runout sensor reads empty, so the print did not start." de="Der Auslaufsensor meldet leer, daher wurde der Druck nicht gestartet."/>
+  <translation tag="The saved password was not accepted. Enter the password." de="Das gespeicherte Passwort wurde nicht akzeptiert. Passwort eingeben."/>
   <translation tag="The saved position is kept. Reconnect or restart the screen to be offered the resume again." de="Die gespeicherte Position bleibt erhalten. Verbinden Sie neu oder starten Sie den Bildschirm neu, damit das Fortsetzen erneut angeboten wird."/>
   <translation tag="The screen will lose its connection to the printer for a few seconds." de="Der Bildschirm verliert für einige Sekunden die Verbindung zum Drucker."/>
   <translation tag="The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service" de="Der Sensor dieser CFS-Einheit lässt sich nicht auslesen. Anschluss prüfen, andernfalls muss die Einheit gewartet werden"/>

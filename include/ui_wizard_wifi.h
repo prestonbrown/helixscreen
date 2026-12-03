@@ -211,6 +211,12 @@ class WizardWifiStep : public helix::wizard::Step {
     // Event handler implementations
     void handle_wifi_toggle_changed(lv_event_t* e);
     void handle_network_item_clicked(lv_event_t* e);
+    /// Opens the password entry for a secured network, saved or not, so a
+    /// changed password can be entered. Returns true when it did.
+    bool handle_network_item_long_pressed(lv_event_t* e);
+    /// Joins @p ssid with no password typed: with the backend's stored key when
+    /// @p saved, else as an open network.
+    void join_without_password(const std::string& ssid, bool saved);
     void handle_modal_cancel_clicked();
     void handle_modal_connect_clicked();
     void handle_add_hidden_clicked();

@@ -1393,6 +1393,7 @@ translations:
   ? "Could not check webcam status.\nCheck printer connection."
   : "无法检查摄像头状态。\n请检查打印机连接。"
   Could not confirm cancel: 无法确认取消
+  Could not connect with the saved settings. Enter the password.: '无法使用已保存的设置连接。请输入密码。'
   Could not copy the printer's layout: "无法复制打印机的布局"
   'Could not copy {} from USB: {}': '无法从 USB 复制 {}：{}'
   Could not disconnect from WiFi: 无法断开 WiFi 连接
@@ -5645,6 +5646,7 @@ translations:
   The running step stops. The steps that finished keep their results.: 正在运行的步骤会停止。已完成的步骤保留其结果。
   The runout sensor indicates no filament is loaded. Start print anyway?: 断料传感器显示未装载耗材。仍要开始打印吗？
   The runout sensor reads empty, so the print did not start.: 断料传感器显示为空，打印未开始。
+  The saved password was not accepted. Enter the password.: '已保存的密码未被接受。请输入密码。'
   The saved position is kept. Reconnect or restart the screen to be offered the resume again.: 已保存的位置会保留。重新连接或重启屏幕即可再次提供恢复。
   The screen will lose its connection to the printer for a few seconds.: "屏幕将与打印机断开连接几秒钟。"
   The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service: 无法读取此 CFS 单元的传感器。请检查其连接，否则该单元可能需要维修

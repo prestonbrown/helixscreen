@@ -1393,6 +1393,7 @@ translations:
   ? "Could not check webcam status.\nCheck printer connection."
   : "ウェブカメラの状態を確認できませんでした。\nプリンター接続を確認してください。"
   Could not confirm cancel: キャンセルを確認できませんでした
+  Could not connect with the saved settings. Enter the password.: '保存された設定で接続できませんでした。パスワードを入力してください。'
   Could not copy the printer's layout: "プリンターのレイアウトをコピーできませんでした"
   'Could not copy {} from USB: {}': '{} を USB からコピーできませんでした: {}'
   Could not disconnect from WiFi: WiFi から切断できませんでした
@@ -5645,6 +5646,7 @@ translations:
   The running step stops. The steps that finished keep their results.: 実行中のステップが停止します。完了したステップの結果は残ります。
   The runout sensor indicates no filament is loaded. Start print anyway?: フィラメント切れセンサーがフィラメント未装填を検出しました。それでも印刷を開始しますか？
   The runout sensor reads empty, so the print did not start.: フィラメント切れセンサーが空を示しているため、印刷を開始しませんでした。
+  The saved password was not accepted. Enter the password.: '保存されたパスワードは受け入れられませんでした。パスワードを入力してください。'
   The saved position is kept. Reconnect or restart the screen to be offered the resume again.: 保存された位置は残ります。再接続するか画面を再起動すると、再開が再び提示されます。
   The screen will lose its connection to the printer for a few seconds.: "画面とプリンターの接続が数秒間切断されます。"
   The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service: この CFS ユニットのセンサーを読み取れません。接続を確認してください。改善しない場合は修理が必要です

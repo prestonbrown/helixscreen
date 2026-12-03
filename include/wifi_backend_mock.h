@@ -8,6 +8,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <functional>
+#include <map>
 #include <mutex>
 #include <optional>
 #include <random>
@@ -66,6 +67,7 @@ class WifiBackendMock : public WifiBackend {
     WiFiError get_scan_results(std::vector<WiFiNetwork>& networks) override;
     WiFiError connect_network(const std::string& ssid, const std::string& password,
                               bool is_hidden) override;
+    WiFiError connect_saved_network(const std::string& ssid) override;
     WiFiError disconnect_network() override;
     WiFiError set_radio_enabled(bool on) override;
     bool is_radio_enabled() const override;
@@ -217,7 +219,7 @@ class WifiBackendMock : public WifiBackend {
     // connect_network() rather than only after the simulated connect delay
     // completes, mirroring how the real backend's SAVE_CONFIG happens before
     // the CONNECTED event.
-    std::set<std::string> saved_networks_;
+    std::map<std::string, std::string> saved_networks_; ///< SSID -> password it joined with
 
     // ========================================================================
     // Internal Helpers

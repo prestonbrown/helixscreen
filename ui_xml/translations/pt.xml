@@ -1293,6 +1293,7 @@
   <translation tag="Could not check webcam status.&#10;Check printer connection." pt="Não foi possível verificar status da webcam.&#10;Verifique a conexão da impressora."/>
   <translation tag="Could not check {} - it stays in the queue" pt="Não foi possível verificar {} – permanece na fila"/>
   <translation tag="Could not confirm cancel" pt="Não foi possível confirmar o cancelamento"/>
+  <translation tag="Could not connect with the saved settings. Enter the password." pt="Não foi possível conectar com as configurações salvas. Digite a senha."/>
   <translation tag="Could not copy the printer&apos;s layout" pt="Não foi possível copiar o layout da impressora"/>
   <translation tag="Could not copy {} from USB: {}" pt="Não foi possível copiar {} do USB: {}"/>
   <translation tag="Could not disconnect from WiFi" pt="Não foi possível desconectar do WiFi"/>
@@ -5454,6 +5455,7 @@
   <translation tag="The running step stops. The steps that finished keep their results." pt="A etapa em andamento para. As etapas concluídas mantêm seus resultados."/>
   <translation tag="The runout sensor indicates no filament is loaded. Start print anyway?" pt="O sensor de fim de filamento indica que não há filamento carregado. Iniciar a impressão mesmo assim?"/>
   <translation tag="The runout sensor reads empty, so the print did not start." pt="O sensor de fim de filamento indica vazio, então a impressão não começou."/>
+  <translation tag="The saved password was not accepted. Enter the password." pt="A senha salva não foi aceita. Digite a senha."/>
   <translation tag="The saved position is kept. Reconnect or restart the screen to be offered the resume again." pt="A posição salva é mantida. Reconecte ou reinicie a tela para que a retomada seja oferecida de novo."/>
   <translation tag="The screen will lose its connection to the printer for a few seconds." pt="A tela perderá a conexão com a impressora por alguns segundos."/>
   <translation tag="The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service" pt="Não é possível ler o sensor desta unidade CFS. Verifique a conexão, ou a unidade pode precisar de manutenção"/>
