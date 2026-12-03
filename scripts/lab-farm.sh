@@ -107,7 +107,9 @@
 # LAB_STABLE (20 s it must then stay up), LAB_DRM_WAIT (60 s for it to open the DRM device).
 # Test hooks: LAB_DEVICE_ROOT reads that directory as the device's "/"; LAB_SMOKE,
 # LAB_SNAPSHOT, HELIX_CLAIM and LAB_DEPLOY_STOP_SCRIPT name the walk, the snapshot tool, the
-# claim tool and the systemd stop script.
+# claim tool and the systemd stop script. With LAB_DEVICE_ROOT set, LAB_FAKE_CLOCK_FILE names
+# a file holding the epoch second every deadline here and on the device is measured against
+# (lf_now, now), so a test moves time itself instead of racing a timer.
 #
 # Run it from thelio's main checkout: helix-claim's claims live in that repository, where the
 # sessions holding devices look. A frozen copy of one commit (git archive <sha> scripts config
@@ -144,6 +146,10 @@ LAB_START_WAIT="${LAB_START_WAIT:-30}"
 LAB_DRM_WAIT="${LAB_DRM_WAIT:-60}"
 SETTLE="${SETTLE:-30}"
 export LAB_DEVICE_ROOT="${LAB_DEVICE_ROOT:-}"
+LAB_CLOCK=""
+[ -n "$LAB_DEVICE_ROOT" ] && LAB_CLOCK="${LAB_FAKE_CLOCK_FILE:-}"
+# The epoch second the runner's own bounds are measured against (LAB_CLOCK in tests).
+lf_now() { if [ -n "$LAB_CLOCK" ]; then cat "$LAB_CLOCK"; else date +%s; fi; }
 export LAB_SSH_OPTS="${LAB_SSH_OPTS:-}"
 LAB_SOCK=/tmp/helix-lab.sock
 # Every Moonraker database item the app writes: a whole namespace, or namespace:key for the
@@ -201,6 +207,8 @@ HELIX_PROC_ROOT="$R/proc"
 verb="$1"; shift
 
 hp() { printf '%s%s%s' "$R" "$CHROOT" "$1"; }
+# The epoch second every deadline is measured against: CLOCK names a file holding it in tests.
+now() { if [ -n "${CLOCK:-}" ]; then cat "$CLOCK"; else date +%s; fi; }
 # A path the app is given: chroot-relative under a chroot, else from the host (with R).
 ap() { if [ -n "$CHROOT" ]; then printf '%s' "$1"; else printf '%s%s' "$R" "$1"; fi; }
 
@@ -310,7 +318,7 @@ job_alive() {
     [ -f "$JOB" ] || return 1
     read -r _jb _js _jt < "$JOB" || return 1
     [ -n "$_jb" ] && [ ! -e "$_jb.done" ] && [ -s "$_jb.pid" ] || return 1
-    [ "$(date +%s)" -le $((_js + _jt + JOB_MARGIN)) ] || return 1
+    [ "$(now)" -le $((_js + _jt + JOB_MARGIN)) ] || return 1
     _jp=$(cat "$_jb.pid")
     kill -0 "$_jp" 2>/dev/null && cmdline_has /proc "$_jp" "$_jb"
 }
@@ -324,7 +332,7 @@ job_alive() {
 svc_run() { # <command> <seconds> <group|shell>
     _f="$R/tmp/helix-lab.svc.$$.$(date +%s)"
     rm -f "$_f.done" "$_f.pid"
-    echo "$_f $(date +%s) $2" > "$JOB"
+    echo "$_f $(now) $2" > "$JOB"
     _ss=""; command -v setsid >/dev/null 2>&1 && _ss=setsid
     # A subshell redirected as a whole: a function redirected in place keeps a saved copy of
     # the caller's $(...) pipe open, and the caller would wait on the job forever. The job
@@ -410,15 +418,15 @@ deadman() { # <stage> <install> <tick> <start> <svc timeout> <moonraker url> <de
       while [ -e "$_a" ]; do
           [ "$(cat "$_l/pid" 2>/dev/null)" = "$_id" ] || exit 0
           _dl=$(cat "$_a" 2>/dev/null)
-          if [ -n "$_dl" ] && [ "$(date +%s)" -ge "$_dl" ]; then
+          if [ -n "$_dl" ] && [ "$(now)" -ge "$_dl" ]; then
               if [ "$_deferred" -lt "$8" ]; then
                   case "$(mr_state "$6")" in
                       printing|paused)
-                          echo $(( $(date +%s) + $7 )) > "$_a"; _deferred=$((_deferred + $7)); continue ;;
+                          echo $(( $(now) + $7 )) > "$_a"; _deferred=$((_deferred + $7)); continue ;;
                   esac
                   if [ -n "$(pids_in "$2")" ] &&
                       [ -z "$(fresh_pid "$2" "$(cat "$(hp "$1")/.prestop" 2>/dev/null)")" ]; then
-                      echo $(( $(date +%s) + $7 )) > "$_a"; _deferred=$((_deferred + $7)); continue
+                      echo $(( $(now) + $7 )) > "$_a"; _deferred=$((_deferred + $7)); continue
                   fi
               fi
               if job_alive; then sleep "$3"; continue; fi
@@ -601,7 +609,7 @@ stoparm) # <stage> <install> <seconds> <tick> <stop> <start> <svc timeout> <url>
     # nothing to start it again.
     _a="$(hp "$1")/.armed"
     [ -e "$_a" ] && { echo "ARMED exists"; exit 0; }
-    echo $(( $(date +%s) + $3 )) > "$_a" || { echo "ARMED failed"; exit 0; }
+    echo $(( $(now) + $3 )) > "$_a" || { echo "ARMED failed"; exit 0; }
     echo "ARMED $(deadman "$1" "$2" "$4" "$6" "$7" "$8" "$9" "${10}")"
     # The apps that ran before the stop, kept in the stage for every start that follows (the
     # runner's, its EXIT trap's, the dead-man's): one is verified only by an app not among them.
@@ -657,7 +665,7 @@ kick) # <stage> <seconds> <install> <tick> <start> <svc timeout> <url> <defer> <
     # the device recorded; when it is gone, a fresh one is started.
     _a="$(hp "$1")/.armed"
     [ -e "$_a" ] || { echo "KICK missing"; exit 0; }
-    echo $(( $(date +%s) + $2 )) > "$_a" || { echo "KICK failed"; exit 0; }
+    echo $(( $(now) + $2 )) > "$_a" || { echo "KICK failed"; exit 0; }
     _w=""; _wt=""
     read -r _w _wt < "$(hp "$1")/.watcher" 2>/dev/null
     if [ -n "$_w" ] && [ "$(start_ticks "$_w")" = "$_wt" ] &&
@@ -774,8 +782,8 @@ lf_ssh() {
 lf_remote() {
     local cmd="sh -s --" a
     for a in "$@"; do cmd+=" $(shquote "$a")"; done
-    { printf 'R=%s\nCHROOT=%s\nSOCK=%s\n' "$(shquote "$LAB_DEVICE_ROOT")" "$(shquote "$D_CHROOT")" \
-          "$(shquote "$LAB_SOCK")"
+    { printf 'R=%s\nCHROOT=%s\nSOCK=%s\nCLOCK=%s\n' "$(shquote "$LAB_DEVICE_ROOT")" "$(shquote "$D_CHROOT")" \
+          "$(shquote "$LAB_SOCK")" "$(shquote "$LAB_CLOCK")"
       cat "$HERE/lib/printer_side.sh"
       printf '%s\n' "$LAB_REMOTE"; } | lf_ssh "$cmd" 2>/dev/null
 }
@@ -1189,10 +1197,11 @@ lf_quarantine() { # <verdict> <what>
 # lf_snapshot_install <dir>: the install manifest and the config backups' sums. Sets
 # D_SNAP_SECS to how long it took. 1 when unreadable.
 lf_snapshot_install() {
-    local out t0=$SECONDS
+    local out t0
+    t0=$(lf_now)
     mkdir -p "$1"
     out=$(lf_remote manifest "$D_INSTALL" "$LAB_BACKUP_FILES") || true
-    D_SNAP_SECS=$((SECONDS - t0))
+    D_SNAP_SECS=$(( $(lf_now) - t0 ))
     [ -n "$out" ] || return 1
     sed -n 's/^M //p' <<<"$out" >"$1/manifest.txt"
     sed -n 's/^B //p' <<<"$out" >"$1/backups.txt"
@@ -1317,14 +1326,15 @@ lf_restore_traps() {
 # RESTORE_STATE ok | pending | failed and RESTORE_WHAT. INT, TERM and HUP wait until it ends,
 # and its children run in a session of their own.
 lf_restore() {
-    local now="${1:-}" started=$SECONDS waited=0 out what=() drm="" pid="" rc
+    local now="${1:-}" started waited=0 out what=() drm="" pid="" rc
+    started=$(lf_now)
     [ "$LF_IN_EXIT" = 1 ] || trap 'LF_SIGNAL=130' INT TERM HUP
     LF_DETACH=1
     RESTORE_STATE=ok; RESTORE_WHAT=""
     lf_kicker_stop
     if [ "$now" != now ]; then
         while ! lf_idle; do
-            waited=$((SECONDS - started))
+            waited=$(( $(lf_now) - started ))
             if [ -n "$LF_SIGNAL" ] || [ "$waited" -ge "$LAB_RESTORE_WAIT" ]; then
                 RESTORE_STATE=pending
                 RESTORE_WHAT="printer busy (print_stats.state=${D_STATE:-unreadable}) for ${waited}s; staged app left running"
@@ -1502,8 +1512,8 @@ lf_kicker_start() {
     [ "$every" -ge 1 ] || every=1
     set -m
     ( trap - INT TERM HUP
-      t0=$SECONDS
-      while [ $((SECONDS - t0)) -lt "$LAB_WALK_CAP" ] && kill -0 "$runner" 2>/dev/null; do
+      t0=$(lf_now)
+      while [ $(( $(lf_now) - t0 )) -lt "$LAB_WALK_CAP" ] && kill -0 "$runner" 2>/dev/null; do
           sleep "$every"
           kill -0 "$runner" 2>/dev/null || exit 0
           lf_kick "$LAB_DEADMAN" >/dev/null
