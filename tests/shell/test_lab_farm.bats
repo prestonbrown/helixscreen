@@ -56,6 +56,13 @@ SH
 [ -n "${FAKE_INT_RUNNER_AT_START:-}" ] && kill -INT "$(cat "$RUNNER_PID")"
 echo "start hold=$([ -e "$DEV/tmp/helix-lab.drmhold" ] && echo yes || echo no)" >>"$SVC_LOG"
 [ -n "${FAKE_START_FAIL:-}" ] && exit 1
+# FAKE_START_GHOST: the old app's /proc entry reappears and no app is launched.
+if [ -n "${FAKE_START_GHOST:-}" ]; then
+    old=$(cat "$DEV/svc.pid"); mkdir -p "$DEV/proc/$old"
+    printf '%s\0' "$DEV$APP_INSTALL/bin/helix-screen" >"$DEV/proc/$old/cmdline"
+    ln -sfn "$DEV$APP_INSTALL/bin/helix-screen" "$DEV/proc/$old/exe"
+    exit 0
+fi
 if [ -n "${FAKE_START_FAIL_ONCE:-}" ] && [ ! -e "$DEV/start-failed-once" ]; then
     : >"$DEV/start-failed-once"; exit 1
 fi
@@ -79,6 +86,8 @@ if [ -n "${FAKE_STOP_DETACHED:-}" ]; then
         >/dev/null 2>&1 </dev/null 3>&- &
     echo $! >>"$PIDS"
     echo $$ >>"$PIDS"
+    [ -n "${FAKE_KILL_RUNNER_AT_STOP:-}" ] && kill -9 "$(cat "$RUNNER_PID")"
+    [ -n "${FAKE_INT_RUNNER_AT_STOP:-}" ] && kill -INT "$(cat "$RUNNER_PID")"
     while :; do sleep 0.1; done
 fi
 echo "stop hold=$([ -e "$DEV/tmp/helix-lab.drmhold" ] && echo yes || echo no)" >>"$SVC_LOG"
@@ -613,6 +622,15 @@ farm_pid() {
     run sh -c 'echo $$ >"$RUNNER_PID"; exec "$0" "$@"' "$FARM" --out "$OUT" --payload-dir "$PAY" "$@" abc1234def
 }
 
+# Waits for a service app other than <pid> to run.
+wait_for_new_service() {
+    for _ in $(seq 1 80); do
+        [ "$(cat "$DEV/svc.pid")" != "$1" ] && service_running && return 0
+        "$REAL_SLEEP" 0.2
+    done
+    return 1
+}
+
 wait_for_service() {
     for _ in $(seq 1 60); do service_running && return 0; "$REAL_SLEEP" 0.2; done
     return 1
@@ -1010,16 +1028,16 @@ remote_script() {
     cat "$job.pid" >>"$PIDS"
 
     echo "$job $(date +%s) 60" >"$DEV/tmp/helix-lab.svcjob"
-    run sh "$remote" start true /opt/helix 0 1 5
+    run sh "$remote" start true /opt/helix 0 1 5 /helix-lab
     contains "START busy" "$output"
 
     echo "$job 1000 60" >"$DEV/tmp/helix-lab.svcjob"
-    run sh "$remote" start true /opt/helix 0 1 5
+    run sh "$remote" start true /opt/helix 0 1 5 /helix-lab
     lacks "START busy" "$output"
 
     echo "$DEV/tmp/helix-lab.svc.other $(date +%s) 60" >"$DEV/tmp/helix-lab.svcjob"
     cp "$job.pid" "$DEV/tmp/helix-lab.svc.other.pid"
-    run sh "$remote" start true /opt/helix 0 1 5
+    run sh "$remote" start true /opt/helix 0 1 5 /helix-lab
     lacks "START busy" "$output"
 }
 
@@ -1029,4 +1047,75 @@ remote_script() {
     contains "SKIPPED	the board has no setsid" "$output"
     [ ! -s "$SVC_LOG" ]
     [ ! -e "$DEV/helix-lab" ]
+}
+
+@test "a dead-man whose runner died at a timed-out stop waits for the old app to go, then starts a fresh one" {
+    first=$(cat "$DEV/svc.pid")
+    LAB_DEADMAN=1 LAB_DEADMAN_DEFER=1 FAKE_STOP_DETACHED=3 FAKE_KILL_RUNNER_AT_STOP=1 LAB_SVC_TIMEOUT=2 farm_pid
+    [ "$status" -eq 137 ]
+    wait_for_new_service "$first"
+}
+
+@test "a signal at a timed-out stop restores without counting the old, still-stopping app" {
+    first=$(cat "$DEV/svc.pid")
+    LAB_DEADMAN_DEFER=1 LAB_RESTORE_DEADLINE=1 LAB_KICK_MARGIN=0 FAKE_STOP_DETACHED=4 \
+        FAKE_INT_RUNNER_AT_STOP=1 LAB_SVC_TIMEOUT=2 farm_pid
+    [ "$status" -eq 5 ]
+    contains "service start: START none" "$output"
+    wait_for_new_service "$first"
+}
+
+@test "after a timed-out stop, an app that ran before the stop never verifies the start" {
+    FAKE_STOP_DETACHED=1 FAKE_START_GHOST=1 LAB_SVC_TIMEOUT=2 LAB_STOP_DRAIN=100 farm
+    [ "$status" -eq 5 ]
+    contains "service start: START none" "$output"
+}
+
+@test "a watcher that no longer owns the lock exits within a tick" {
+    remote="$BATS_TEST_TMPDIR/remote.sh"
+    remote_script "$remote"
+    mkdir -p "$DEV/helix-lab"
+    echo $(( $(date +%s) + 60 )) >"$DEV/helix-lab/.armed"
+    sh "$remote" kick /helix-lab 60 /opt/helix 1 true 5 http://x.invalid 1 1 >/dev/null
+    "$REAL_SLEEP" 0.3
+    echo "1 1" >"$DEV/helix-lab/.watcher.lock/pid"
+    "$REAL_SLEEP" 0.5
+    n=0
+    for c in /proc/[0-9]*/cmdline; do
+        case "$(tr '\000' ' ' <"$c" 2>/dev/null)" in "sh $remote kick "*) n=$((n + 1)) ;; esac
+    done
+    rm -f "$DEV/helix-lab/.armed"
+    [ "$n" -eq 0 ]
+}
+
+@test "a lock naming a live pid that is not the recorded watcher gets a fresh watcher" {
+    remote="$BATS_TEST_TMPDIR/remote.sh"
+    remote_script "$remote"
+    mkdir -p "$DEV/helix-lab/.watcher.lock"
+    echo $(( $(date +%s) + 60 )) >"$DEV/helix-lab/.armed"
+    # A live process of the stage (its command line names the stage dir), recorded with a start
+    # time that is not its own: the pid was reused.
+    sh -c '"$REAL_SLEEP" 100' /helix-lab/bin/helix-launcher.sh >/dev/null 2>&1 </dev/null 3>&- &
+    decoy=$!
+    echo "$decoy" >>"$PIDS"
+    echo "$decoy 1" >"$DEV/helix-lab/.watcher.lock/pid"
+    echo "$decoy 1" >"$DEV/helix-lab/.watcher"
+    run sh "$remote" kick /helix-lab 60 /opt/helix 1 true 5 http://x.invalid 1 1
+    "$REAL_SLEEP" 0.5
+    n=0
+    for c in /proc/[0-9]*/cmdline; do
+        case "$(tr '\000' ' ' <"$c" 2>/dev/null)" in "sh $remote kick "*) n=$((n + 1)) ;; esac
+    done
+    rm -f "$DEV/helix-lab/.armed"
+    [ "$output" != "KICKED $decoy" ]
+    [ "$n" -eq 1 ]
+}
+
+@test "a Moonraker URL with no port means port 80 for the service API" {
+    budgets '.devices[0].lab.stop_via = "moonraker-service" | .devices[0].lab.moonraker = "http://rig.invalid"
+        | del(.devices[0].service_stop, .devices[0].service_start)'
+    farm
+    [ "$status" -eq 0 ]
+    grep -q "127.0.0.1:80/machine/services/stop?service=helixscreen" "$CURL_LOG"
+    grep -q "127.0.0.1:80/machine/services/start?service=helixscreen" "$CURL_LOG"
 }
