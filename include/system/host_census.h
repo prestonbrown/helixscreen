@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <vector>
@@ -15,6 +16,10 @@
  * display, none of which the rest of a bundle records
  * (prestonbrown/helixscreen#1692). Bounded and filtered on purpose: a full
  * process dump carries arguments, paths and device serials.
+ *
+ * It also carries the kernel's own view of memory fragmentation, which is
+ * what an order-N allocation failure turns on: a box can have memory free and
+ * no contiguous block of the order asked for (prestonbrown/helixscreen#2248).
  */
 namespace helix::diag {
 
@@ -31,11 +36,28 @@ struct HostCensus {
     /// systemd said nothing failed.
     std::optional<std::vector<std::string>> failed_units;
     std::vector<CensusProcess> processes;
+    /// /proc/buddyinfo: the free blocks of each zone, per order. "" when it
+    /// cannot be read.
+    std::string buddyinfo;
+    /// /proc/pagetypeinfo: the free pages of each zone, per migrate type and
+    /// order. The kernel makes it root-only, so "" unless the screen runs as
+    /// root.
+    std::string pagetypeinfo;
 };
 
 /// The competing touchscreen UIs, matched as cmdline substrings. The installer
 /// stops the same set (COMPETING_UIS in scripts/lib/installer/competing_uis.sh).
 const std::vector<std::string>& competing_ui_names();
+
+/// The most of /proc/buddyinfo and /proc/pagetypeinfo a census keeps. The
+/// tables are a few hundred bytes and a few KB on a printer.
+inline constexpr size_t kMaxBuddyinfoBytes = 4 * 1024;
+inline constexpr size_t kMaxPagetypeinfoBytes = 16 * 1024;
+
+/// /proc/@p name under @p proc_root as text: at most @p max_bytes, cut on a
+/// line end and closing with a line that says so when the table was longer.
+/// "" when the file cannot be read.
+std::string read_proc_table(const std::string& proc_root, const char* name, size_t max_bytes);
 
 /// PRETTY_NAME from os-release content, unquoted; "" when it has none.
 std::string os_release_pretty_name(const std::string& os_release);

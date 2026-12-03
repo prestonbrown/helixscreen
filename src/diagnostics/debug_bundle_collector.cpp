@@ -448,6 +448,14 @@ json DebugBundleCollector::collect_system_info(const diagnostics::Diagnostics& d
             json{{"pid", proc.pid}, {"name", sanitize_value(proc.name)}, {"why", reasons}});
     }
     sys["display_processes"] = std::move(procs);
+    // How fragmented memory is, as the kernel's allocator sees it, so a bundle
+    // taken with no OOM to report can still explain one. Tables of numbers
+    // through the scrubber like every other text section; absent, not empty,
+    // where the host did not let the screen read them.
+    if (!census.buddyinfo.empty())
+        sys["buddyinfo"] = sanitize_text_block(census.buddyinfo);
+    if (!census.pagetypeinfo.empty())
+        sys["pagetypeinfo"] = sanitize_text_block(census.pagetypeinfo);
 
     return sys;
 }
@@ -1272,33 +1280,117 @@ std::string DebugBundleCollector::collect_launcher_log(const std::vector<std::st
 
 namespace {
 
-/// The newest kill/crash lines seen so far, bounded as they arrive so a large
-/// kernel ring never sits in memory whole.
+/// The newest kill/crash lines and whole OOM reports seen so far, each bounded
+/// as they arrive so a large kernel ring never sits in memory whole.
 struct KernelKillLines {
     std::deque<std::string> kept;
     size_t matched = 0;
+    /// Finished OOM reports, oldest first; `report` is the one being read.
+    std::deque<std::vector<std::string>> reports;
+    std::vector<std::string> report;
+    size_t reports_matched = 0;
+    /// Lines of the report being read that its line cap left out since the
+    /// last line kept.
+    size_t report_omitted = 0;
+    bool in_report = false;
 
-    void feed(std::string line, size_t max_lines) {
+    static std::string normalize(std::string line) {
         if (!line.empty() && line.back() == '\r')
             line.pop_back();
-        if (!DebugBundleCollector::is_kernel_kill_line(line))
-            return;
-        ++matched;
         if (line.size() > DebugBundleCollector::kKernelLogMaxLineBytes)
             line.resize(DebugBundleCollector::kKernelLogMaxLineBytes);
-        kept.push_back(std::move(line));
-        while (kept.size() > max_lines)
-            kept.pop_front();
+        return line;
     }
 
-    json to_section(const std::string& source) const {
+    /// A line where the cap left lines out opens with a note saying how many,
+    /// so a reader of the report knows the task table has a gap.
+    std::string omission_note() const {
+        return "[helix] " + std::to_string(report_omitted) + " lines of this OOM report not kept";
+    }
+
+    /// A report ends at its "Killed process" line. One that never reaches it
+    /// (the log ends first, or another report starts) is kept as far as it ran.
+    void close_report() {
+        if (!in_report)
+            return;
+        in_report = false;
+        if (report_omitted > 0) {
+            report.push_back(omission_note());
+            report_omitted = 0;
+        }
+        reports.push_back(std::move(report));
+        report.clear();
+        while (reports.size() > DebugBundleCollector::kKernelOomReportMaxReports)
+            reports.pop_front();
+    }
+
+    /// The lines a report may still take: a pending note counts as one.
+    size_t report_room() const {
+        const size_t used = report.size() + (report_omitted > 0 ? 1 : 0);
+        return used < DebugBundleCollector::kKernelOomReportMaxLines
+                   ? DebugBundleCollector::kKernelOomReportMaxLines - used
+                   : 0;
+    }
+
+    void feed(std::string line, size_t max_lines) {
+        line = normalize(std::move(line));
+        if (line.empty())
+            return;
+        // The kill lines go to `kept` whether or not they sit in a report, so
+        // that list is the same with and without the reports.
+        const bool kill_line = DebugBundleCollector::is_kernel_kill_line(line);
+        if (kill_line) {
+            ++matched;
+            kept.push_back(line);
+            while (kept.size() > max_lines)
+                kept.pop_front();
+        }
+        if (DebugBundleCollector::is_kernel_oom_report_start(line)) {
+            close_report();
+            in_report = true;
+            ++reports_matched;
+            report.push_back(std::move(line));
+            return;
+        }
+        if (!in_report)
+            return;
+        // Everything up to the kill is the report: the invoking task, its call
+        // trace, Mem-Info, the per-order free lists and the task table. The
+        // kill lines are kept past the cap too: the last names the victim.
+        const bool ends = DebugBundleCollector::is_kernel_oom_report_end(line);
+        if (kill_line || report_room() > 0) {
+            if (report_omitted > 0) {
+                report.push_back(omission_note());
+                report_omitted = 0;
+            }
+            report.push_back(std::move(line));
+        } else {
+            ++report_omitted;
+        }
+        if (ends)
+            close_report();
+    }
+
+    /// The section; closes a report still open at the end of the log.
+    json to_section(const std::string& source) {
+        close_report();
         json lines = json::array();
         for (const auto& l : kept)
             lines.push_back(DebugBundleCollector::sanitize_value(l));
+        json oom_reports = json::array();
+        for (const auto& r : reports) {
+            json report_lines = json::array();
+            for (const auto& l : r)
+                report_lines.push_back(DebugBundleCollector::sanitize_value(l));
+            oom_reports.push_back(std::move(report_lines));
+        }
         return json{{"source", source},
                     {"matched", matched},
                     {"truncated", matched > kept.size()},
-                    {"lines", lines}};
+                    {"lines", lines},
+                    {"oom_reports", oom_reports},
+                    {"reports_matched", reports_matched},
+                    {"reports_truncated", reports_matched > reports.size()}};
     }
 };
 
@@ -1325,6 +1417,14 @@ bool DebugBundleCollector::is_kernel_kill_line(const std::string& line) {
     const std::string lower = helix::text_io::to_lower(line);
     return std::any_of(kNeedles.begin(), kNeedles.end(),
                        [&](const std::string& n) { return lower.find(n) != std::string::npos; });
+}
+
+bool DebugBundleCollector::is_kernel_oom_report_start(const std::string& line) {
+    return helix::text_io::contains_ignore_case(line, "invoked oom-killer");
+}
+
+bool DebugBundleCollector::is_kernel_oom_report_end(const std::string& line) {
+    return helix::text_io::contains_ignore_case(line, "killed process");
 }
 
 json DebugBundleCollector::filter_kernel_log(const std::string& text, const std::string& source,
