@@ -1161,3 +1161,43 @@ _mock_m1_gate() {
     # future readers don't strip the pi/pi32 dispatch as dead code.
     grep -q '^[[:space:]]*m1)' "$WORKTREE_ROOT/scripts/lib/installer/platform.sh"
 }
+
+# ---------------------------------------------------------------------------
+# HELIX_APP_PLATFORM: the running app's build, for a host detection cannot name
+# ---------------------------------------------------------------------------
+
+@test "app platform: an unsupported aarch64 host installs as the app's pi build" {
+    HELIX_APP_PLATFORM=pi run resolve_platform_hint unsupported aarch64
+    [ "$status" -eq 0 ]
+    [ "$output" = "pi" ]
+}
+
+@test "app platform: an unsupported armv7l host installs as the app's pi32 build" {
+    HELIX_APP_PLATFORM=pi32 run resolve_platform_hint unsupported armv7l
+    [ "$output" = "pi32" ]
+}
+
+@test "app platform: a detected platform is kept over the app's key" {
+    # An Artillery M1 runs the pi build and still needs its m1 hooks.
+    HELIX_APP_PLATFORM=pi run resolve_platform_hint m1 aarch64
+    [ "$output" = "m1" ]
+    HELIX_APP_PLATFORM=pi32 run resolve_platform_hint pi aarch64
+    [ "$output" = "pi" ]
+}
+
+@test "app platform: no hint leaves an unsupported host unsupported" {
+    unset HELIX_APP_PLATFORM
+    run resolve_platform_hint unsupported aarch64
+    [ "$output" = "unsupported" ]
+}
+
+@test "app platform: a key that is not a generic host build, or not for this CPU, is ignored" {
+    for hint in ad5m armv7 mips k1 cc1 snapmaker-u1 bogus "pi;rm"; do
+        HELIX_APP_PLATFORM="$hint" run resolve_platform_hint unsupported aarch64
+        [ "$output" = "unsupported" ] || fail "hint $hint gave $output"
+    done
+    HELIX_APP_PLATFORM=pi run resolve_platform_hint unsupported armv7l
+    [ "$output" = "unsupported" ]
+    HELIX_APP_PLATFORM=x86 run resolve_platform_hint unsupported aarch64
+    [ "$output" = "unsupported" ]
+}

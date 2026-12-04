@@ -2381,6 +2381,52 @@ TEST_CASE("A timed-out install.sh is stopped together with everything it started
     remove_dir(tmp);
 }
 
+TEST_CASE("The installer is told the platform of the build that runs it",
+          "[update_checker][installer][do_install]") {
+    auto tmp = make_temp_dir("helix_install_platform");
+    REQUIRE(!tmp.empty());
+    const std::string seen = tmp + "/seen_platform";
+    std::string inner = tmp + "/helixscreen";
+    mkdir(inner.c_str(), 0755);
+    create_file(inner + "/install.sh",
+                "#!/bin/sh\nprintf '%s' \"${HELIX_APP_PLATFORM-unset}\" > '" + seen + "'\nexit 1\n",
+                true);
+    const std::string tarball = tmp + "/release.tar.gz";
+    std::string cmd =
+        "cd " + tmp + " && COPYFILE_DISABLE=1 tar czf release.tar.gz helixscreen/install.sh";
+    REQUIRE(std::system(cmd.c_str()) == 0);
+
+    const pid_t pid = fork();
+    if (pid == 0) {
+        ScopedRuntimeConfig scoped_config;
+        get_runtime_config()->test_mode = false;
+        unsetenv("HELIX_APP_PLATFORM");
+        helix::app_constants::update::detail::backup_fallback_dir_ref() = tmp + "/.helixscreen";
+        auto& checker = UpdateChecker::instance();
+        UpdateCheckerTestAccess::set_install_log(checker, tmp + "/install.log");
+        UpdateCheckerTestAccess::set_restart_action(checker, [] {});
+        UpdateCheckerTestAccess::set_status_hold_ms(checker, 0, 0);
+        UpdateCheckerTestAccess::do_install(checker, tarball);
+        _exit(0);
+    }
+    REQUIRE(pid > 0);
+    int wstatus = 0;
+    for (int i = 0; i < 3000 && waitpid(pid, &wstatus, WNOHANG) == 0; ++i)
+        usleep(10 * 1000);
+    if (waitpid(pid, &wstatus, WNOHANG) == 0) {
+        kill(pid, SIGKILL);
+        waitpid(pid, &wstatus, 0);
+        FAIL("do_install did not return within 30s");
+    }
+
+    std::ifstream in(seen);
+    std::string platform((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    REQUIRE_FALSE(helix::platform::current_key().empty());
+    CHECK(platform == helix::platform::current_key());
+
+    remove_dir(tmp);
+}
+
 TEST_CASE("The install log falls back beside the backups, outside the install tree",
           "[update_checker][installer][do_install]") {
     auto tmp = make_temp_dir("helix_install_log");

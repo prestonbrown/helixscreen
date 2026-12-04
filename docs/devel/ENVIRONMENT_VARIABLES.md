@@ -2718,6 +2718,18 @@ Tells `install.sh` that it was spawned by HelixScreen's in-app update rather tha
 
 Set automatically — never by hand. Installer modules (`service.sh`, `competing_uis.sh`) branch on `_is_self_update()` to skip `stop_service`/`start_service` on SysV, because the watchdog handles the restart. The same fork also sets `TMP_DIR` to an app-validated staging directory when that directory's parent is writable, otherwise leaving the installer to probe for one.
 
+### `HELIX_APP_PLATFORM`
+
+The platform key of the HelixScreen build that spawned `install.sh` for an in-app update (`pi`, `pi32`, `x86`, ...). The installer takes it only when `detect_platform()` answers `unsupported`, which covers a host the build already runs on but that has none of the markers detection looks for (Arch Linux ARM: no Debian `os-release`, no `dpkg`, no SBC home).
+
+| Property | Value |
+|----------|-------|
+| **Values** | A platform key from `helix::platform::current_key()` |
+| **Default** | Unset, so a manual install relies on detection alone |
+| **Files** | `src/update/update_checker.cpp` (sets it in the forked child), `scripts/lib/installer/platform.sh` (`resolve_platform_hint()`) |
+
+Set automatically, never by hand. A platform detection finds always wins, so an Artillery M1 running the `pi` build keeps its `m1` hooks. Only the generic-host keys are taken (`pi` and `pi32` on aarch64, `pi32` on armv7l, `x86` and `x86-desktop` on x86_64); any other key is logged and ignored.
+
 ### `HELIX_ROLLBACK_DIR`
 
 Where `helix-launcher.sh`'s automatic-update rollback guard and the app exchange their marker files (`update_rollback.armed`, `.healthy`, `.request`, `.result`). The launcher exports it only when `helix-watchdog` is present; its absence tells the app that no guard is listening, so Install overnight is not offered (UPDATE_SYSTEM.md § "Automatic Updates and Rollback").

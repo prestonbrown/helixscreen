@@ -98,6 +98,22 @@ run_main_from() { # dir args...
 # An archive on the command line
 # ---------------------------------------------------------------------------
 
+@test "a host detection cannot name installs as the platform the running app gives" {
+    make_archive helixscreen-x86-desktop.zip helixscreen-x86-desktop-v1.2.3.tar.gz
+    installer_self_dir() { printf '%s\n' "$BATS_TEST_TMPDIR/elsewhere"; }
+    detect_platform() { echo unsupported; }
+    detect_init_system() { INIT_SYSTEM=systemd; }
+    mock_command_script uname '[ "$1" = -m ] && { echo x86_64; exit 0; }; exec /usr/bin/uname "$@"'
+
+    run main --desktop --local "$DL/helixscreen-x86-desktop-v1.2.3.tar.gz"
+    [ "$status" -ne 0 ]
+    [ ! -e "$DESK/bin/helix-screen" ]
+
+    HELIX_APP_PLATFORM=x86 run main --desktop --local "$DL/helixscreen-x86-desktop-v1.2.3.tar.gz"
+    [ "$status" -eq 0 ] || fail "main failed ($status): $output"
+    [ -x "$DESK/bin/helix-screen" ]
+}
+
 @test "a positional .tar.gz or .zip that exists is --local" {
     : > "$DL/helixscreen-pi-v1.2.3.tar.gz"
     : > "$DL/helixscreen-pi.zip"
