@@ -348,11 +348,9 @@ class IMoonrakerAPI {
     /// @brief Get reference to underlying Moonraker client (transport layer)
     virtual helix::IMoonrakerClient& get_client() = 0;
 
-    /// @brief Get const reference to discovered hardware
+    /// @brief The connected printer's discovered hardware: PrinterState's live discovery.
+    /// Main thread only.
     virtual const helix::PrinterDiscovery& hardware() const = 0;
-
-    /// @brief Get non-const reference to hardware for internal updates
-    virtual helix::PrinterDiscovery& hardware() = 0;
 
     /// @brief Get build volume version subject for change notifications
     virtual lv_subject_t* get_build_volume_version_subject() = 0;

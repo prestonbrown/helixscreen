@@ -198,10 +198,10 @@ class MacrosPanel : public OverlayBase {
     helix::Subject macro_edit_mode_{};         ///< "macro_edit_mode" (0/1)
     helix::Subject macros_edit_save_hidden_{}; ///< "macros_edit_save_hidden" (1 = Save hidden)
 
-    /// Re-runs rebuild_rows() once macros become available (late discovery /
-    /// reconnect / printer switch). nav_buttons_enabled flips to 1 only after
-    /// hardware is populated on the main thread.
+    /// Re-run rebuild_rows() when macros may have changed: a completed discovery
+    /// pass bumps the hardware generation; nav_buttons_enabled flips on reconnect.
     ObserverGuard nav_enabled_observer_;
+    ObserverGuard hardware_generation_observer_;
 };
 
 /**

@@ -67,8 +67,8 @@ void wire_discovery(IMoonrakerAPI& api, IMoonrakerClient& client, DiscoveryHooks
 
     client.set_on_hardware_discovered([a, c, shared](const PrinterDiscovery& hardware) {
         // Copied on the WebSocket thread so the queued callback owns a stable, unaliased
-        // snapshot, and moved on the UI thread so no copy-assign iterates hash-table nodes
-        // there (#761, #789).
+        // snapshot (#761, #789). The subsystems read this objects-only stage directly:
+        // PrinterState's discovery keeps the last completed pass until set_hardware().
         auto snapshot = std::make_shared<PrinterDiscovery>(hardware);
         // Read on the WebSocket thread. A switch stops the previous printer's socket before
         // the next connect moves the epoch, so the previous printer's work carries the old
@@ -84,8 +84,7 @@ void wire_discovery(IMoonrakerAPI& api, IMoonrakerClient& client, DiscoveryHooks
             if (shared->begin_cycle) {
                 shared->begin_cycle();
             }
-            a->hardware() = std::move(*snapshot);
-            init_subsystems_from_hardware(a->hardware(), a, c);
+            init_subsystems_from_hardware(*snapshot, a, c);
             laps.lap("subsystems");
         });
     });
@@ -111,17 +110,11 @@ void wire_discovery(IMoonrakerAPI& api, IMoonrakerClient& client, DiscoveryHooks
             crash_handler::breadcrumb::note("disc", "cb_begin", n);
             LapLog laps("discovery");
 
-            // A copy, not a move: set_hardware moves the snapshot into PrinterState, and
-            // nothing else aliases it (#789, #799).
-            crash_handler::breadcrumb::note("disc", "pre_api_hw",
-                                            static_cast<long>(snapshot->macros().size()));
-            a->hardware() = *snapshot;
-            crash_handler::breadcrumb::note("disc", "post_api_hw", n);
-
             // A reconnect with the same hardware shape skips the steps that are pure
-            // functions of it (hardware_fingerprint.h). Computed from a->hardware(): the
-            // snapshot is empty once set_hardware has run.
-            const size_t fingerprint = compute_hardware_fingerprint(a->hardware());
+            // functions of it (hardware_fingerprint.h). Computed before the steps run:
+            // set_hardware moves the snapshot into PrinterState, which a->hardware()
+            // reads from then on (#789, #799).
+            const size_t fingerprint = compute_hardware_fingerprint(*snapshot);
             const bool hw_changed = shared->changes.note(fingerprint);
             crash_handler::breadcrumb::note("disc", "hw_changed", hw_changed ? 1L : 0L);
             spdlog::info("[Discovery] pass #{}: hardware shape {} (fingerprint=0x{:x})", n,

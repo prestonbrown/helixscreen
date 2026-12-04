@@ -9,6 +9,7 @@
 #include "ui_swatch.h"
 
 #include "../test_fixtures.h"
+#include "../test_helpers/printer_state_test_access.h"
 #include "app_globals.h"
 #include "config.h"
 #include "core/static_subject_registry.h"
@@ -440,7 +441,7 @@ TEST_CASE_METHOD(ConfigModalDefaultsFixture,
 TEST_CASE_METHOD(ConfigModalDefaultsFixture, "a tap on a macro row selects and saves that macro",
                  "[macro][favorite_config]") {
     cache_macros({{"PLAIN_MACRO", "G28"}, {"OTHER_MACRO", "G1 X10"}});
-    api().hardware().parse_objects(
+    helix::writable_hardware(api()).parse_objects(
         nlohmann::json{"gcode_macro PLAIN_MACRO", "gcode_macro OTHER_MACRO"});
     struct ApiScope {
         IMoonrakerAPI* previous = get_moonraker_api();

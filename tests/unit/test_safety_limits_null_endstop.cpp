@@ -3,7 +3,7 @@
 
 /**
  * @file test_safety_limits_null_endstop.cpp
- * @brief Regression tests for update_safety_limits_from_printer() null handling
+ * @brief update_safety_limits_from_printer(): null handling, and the build volume it sets
  *
  * Klipper emits `position_endstop: null` in configfile.settings for any printer
  * configured with `endstop_pin: probe:z_virtual_endstop` — i.e. most
@@ -130,4 +130,26 @@ TEST_CASE_METHOD(SafetyLimitsFixture,
 
     CHECK(api_->get_safety_limits().max_temperature_celsius ==
           Catch::Approx(kProbeExtruderMaxTemp));
+}
+
+// The ESP32 firmware's discovery reads no configfile, so this read is where its build
+// volume comes from. It lands in PrinterState's discovery and keeps what discovery
+// derived beyond the travel.
+TEST_CASE_METHOD(SafetyLimitsFixture,
+                 "the configfile's stepper travel becomes the discovery's build volume",
+                 "[safety_limits][discovery_owner]") {
+    BuildVolume declared{};
+    declared.plate_x_max = 123.0f;
+    helix::PrinterDiscovery hw;
+    hw.set_build_volume(declared);
+    state_.set_hardware(hw);
+
+    REQUIRE(run_update());
+    helix::ui::UpdateQueue::instance().drain();
+
+    const BuildVolume& vol = state_.get_discovery().build_volume();
+    CHECK(vol.x_max > 0.0f);
+    CHECK(vol.y_max > 0.0f);
+    CHECK(vol.z_max > 0.0f);
+    CHECK(vol.plate_x_max == Catch::Approx(123.0f));
 }

@@ -108,6 +108,7 @@ using namespace helix;
 
 PrinterState::PrinterState() {
     capability_overrides_.load_from_config();
+    capability_overrides_.bind_hardware(discovery_);
     plugin_status_state_.set_locality_source(
         [this] { return moonraker_locality() == helix::MoonrakerLocality::Local; });
 }
@@ -561,13 +562,20 @@ void PrinterState::set_led_override(OverrideState state) {
                  CapabilityOverrides::state_to_string(state));
 }
 
+void PrinterState::apply_stepper_travel(const helix::StepperTravel& travel) {
+    BuildVolume volume = discovery_.build_volume();
+    travel.apply_to(volume);
+    discovery_.set_build_volume(volume);
+    spdlog::debug("[PrinterState] Build volume from stepper config: X[{:.0f},{:.0f}] "
+                  "Y[{:.0f},{:.0f}] Z[0,{:.0f}]",
+                  volume.x_min, volume.x_max, volume.y_min, volume.y_max, volume.z_max);
+}
+
 void PrinterState::set_hardware(helix::PrinterDiscovery hardware) {
     // Called directly from the main LVGL thread (hardware discovery callback).
     // No deferral needed — the caller is already inside a queue_update callback.
-    // Taken by value so we own a stable copy — the caller's source may alias
-    // api->hardware_ which can be written by other queued callbacks (#799).
-    static int s_set_hardware_n = 0;
-    long sh_n = static_cast<long>(++s_set_hardware_n);
+    // Taken by value so we own a stable copy: the caller's source may be discovery_
+    // itself, read through get_discovery() or IMoonrakerAPI::hardware() (#799).
     crash_handler::breadcrumb::note("disc", "sh_entry",
                                     static_cast<long>(hardware.macros().size()));
 
@@ -577,11 +585,6 @@ void PrinterState::set_hardware(helix::PrinterDiscovery hardware) {
     discovery_ = std::move(hardware);
     crash_handler::breadcrumb::note("disc", "sh_moved",
                                     static_cast<long>(discovery_.macros().size()));
-
-    // Pass auto-detected hardware to the override layer
-    crash_handler::breadcrumb::note("disc", "pre_co_set", sh_n);
-    capability_overrides_.set_hardware(discovery_);
-    crash_handler::breadcrumb::note("disc", "post_co_set", sh_n);
 
     // Delegate capability subject updates to capabilities_state_ component
     capabilities_state_.set_hardware(discovery_, capability_overrides_);

@@ -17,6 +17,7 @@
 #include "../test_helpers/config_test_access.h"
 #include "../test_helpers/filament_sensor_manager_test_access.h"
 #include "../test_helpers/printer_capture.h"
+#include "../test_helpers/printer_state_test_access.h"
 #include "../test_helpers/scoped_env.h"
 #include "../test_helpers/zoffset_calibration_test_access.h"
 #include "app_globals.h"
@@ -31,12 +32,15 @@
 #include "moonraker_client_mock.h"
 #include "printer_detector.h"
 #include "printer_state.h"
+#include "thermal_rate_model.h"
 #include "wizard_config_paths.h"
 
 #include <algorithm>
+#include <chrono>
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <thread>
 #include <unistd.h>
 #include <vector>
 
@@ -305,7 +309,7 @@ void discover_cc1_sensor_without_preset(helix::PrinterDiscovery& hw) {
 TEST_CASE_METHOD(StepFixture, "a preset applied during discovery sets the sensor roles at once",
                  "[discovery_steps][preset][sensors]") {
     FreshInstallConfig fresh;
-    discover_cc1_sensor_without_preset(api.hardware());
+    discover_cc1_sensor_without_preset(helix::writable_hardware(api));
     REQUIRE_FALSE(cc1_sensor_is_runout());
 
     fresh.config().set_preset("cc1");
@@ -324,7 +328,7 @@ TEST_CASE_METHOD(StepFixture, "a preset applied during discovery sets the sensor
 TEST_CASE_METHOD(StepFixture, "a printer type chosen by the user sets the sensor roles at once",
                  "[discovery_steps][preset][sensors]") {
     FreshInstallConfig fresh;
-    discover_cc1_sensor_without_preset(api.hardware());
+    discover_cc1_sensor_without_preset(helix::writable_hardware(api));
     REQUIRE_FALSE(cc1_sensor_is_runout());
 
     REQUIRE_FALSE(PrinterDetector::apply_type_choice(&fresh.config(), "Elegoo Centauri Carbon",
@@ -339,7 +343,7 @@ TEST_CASE_METHOD(StepFixture, "a printer type chosen by the user sets the sensor
 TEST_CASE_METHOD(StepFixture, "a migrated preset sensor block takes effect in the same session",
                  "[discovery_steps][preset][sensors]") {
     FreshInstallConfig fresh;
-    discover_cc1_sensor_without_preset(api.hardware());
+    discover_cc1_sensor_without_preset(helix::writable_hardware(api));
     REQUIRE_FALSE(cc1_sensor_is_runout());
 
     helix::Config& config = fresh.config();
@@ -367,7 +371,7 @@ TEST_CASE_METHOD(StepFixture, "the filament_temperatures step publishes the firm
         {"snapmaker/filament_para_standard_08.json", "{}"},
         {"snapmaker/filament_para_high_flow_04.json", "{}"},
     });
-    api.hardware().parse_objects(json::array({"extruder", "filament_parameters"}));
+    helix::writable_hardware(api).parse_objects(json::array({"extruder", "filament_parameters"}));
 
     auto ctx = context(/*hw_changed=*/true);
     bool found = false;
@@ -453,16 +457,42 @@ TEST_CASE_METHOD(
     CHECK(ZOffsetCalibrationTestAccess::api(panel) == nullptr);
 }
 
+// The safety-limits step queues the configfile's travel before the work that reads it,
+// so the thermal defaults are sized from the bed the configfile describes.
+TEST_CASE_METHOD(StepFixture, "the safety-limits step sizes the thermal defaults from the travel",
+                 "[discovery_steps][discovery_owner]") {
+    constexpr float kUnset = 9.0f;
+    auto& bed = ThermalRateManager::instance().get_model("heater_bed");
+    bed.set_default_rate(kUnset);
+    auto ctx = context(/*hw_changed=*/true);
+    for (const DiscoveryStep& step : helix::discovery_core_steps()) {
+        if (std::string(step.name) == "safety_limits") {
+            step.run(ctx);
+        }
+    }
+    // The configfile reply arrives on the mock's response thread.
+    for (int i = 0; i < 200 && bed.best_rate() == kUnset; ++i) {
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+
+    const float x_max = get_printer_state().get_discovery().build_volume().x_max;
+    REQUIRE(x_max > 0.0f);
+    // An unknown bed size gets 1.2 s/C; every sized bed gets another rate.
+    CHECK(bed.best_rate() != Catch::Approx(kUnset));
+    CHECK(bed.best_rate() != Catch::Approx(1.2f));
+}
+
 // The set_hardware step hands discovery's tachometer map to the fan state, so a
 // separately published RPM reaches the fan it measures, and its heater-fan map, so
 // the active tool's hotend fan is the one its heater drives.
 TEST_CASE_METHOD(StepFixture,
                  "set_hardware hands the tachometer and heater-fan maps to the fan state",
                  "[discovery_steps][fan_tach]") {
-    api.hardware().parse_objects(json::array(
+    snapshot.parse_objects(json::array(
         {"fan", "output_pin fan2", "fan_feedback", "heater_fan hotend_a", "heater_fan hotend_b"}));
-    api.hardware().set_fan_tachometers({{"fan_feedback", "fan2_speed", "fan"}});
-    api.hardware().set_heater_fans({{"heater_fan hotend_b", {"extruder1"}}});
+    snapshot.set_fan_tachometers({{"fan_feedback", "fan2_speed", "fan"}});
+    snapshot.set_heater_fans({{"heater_fan hotend_b", {"extruder1"}}});
     auto ctx = context(/*hw_changed=*/true);
     bool ran_step = false;
     for (const DiscoveryStep& step : helix::discovery_core_steps()) {

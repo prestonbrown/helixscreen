@@ -9,6 +9,7 @@
 #include "pre_print_option.h"
 
 #include <map>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -127,6 +128,28 @@ namespace helix {
 /// not room to print in, so the span starts at 0. A centre-origin range (a delta's
 /// -100..100) keeps its full extent.
 float printable_axis_span(float min, float max);
+
+/// The [stepper_*] travel limits a configfile read found; an unset field was absent.
+struct StepperTravel {
+    std::optional<float> x_min;
+    std::optional<float> x_max;
+    std::optional<float> y_min;
+    std::optional<float> y_max;
+    std::optional<float> z_max;
+
+    [[nodiscard]] bool any() const {
+        return x_min || x_max || y_min || y_max || z_max;
+    }
+
+    /// Overwrites the extents of @p volume this travel found and keeps the rest.
+    void apply_to(BuildVolume& volume) const {
+        volume.x_min = x_min.value_or(volume.x_min);
+        volume.x_max = x_max.value_or(volume.x_max);
+        volume.y_min = y_min.value_or(volume.y_min);
+        volume.y_max = y_max.value_or(volume.y_max);
+        volume.z_max = z_max.value_or(volume.z_max);
+    }
+};
 
 /// Klipper's probe x_offset/y_offset: the probe's position relative to the nozzle.
 struct ProbeXYOffset {

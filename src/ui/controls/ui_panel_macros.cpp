@@ -179,21 +179,24 @@ lv_obj_t* MacrosPanel::create(lv_obj_t* parent) {
     leading_spacer_ = find_required(overlay_root_, "leading_spacer", get_name());
     trailing_spacer_ = find_required(overlay_root_, "trailing_spacer", get_name());
 
-    // Rebuild reactively as macros arrive. When opened at startup (e.g.
-    // `--test -p macros`) the panel is created before the queued
-    // `api->hardware() = snapshot` runs, so macros() is momentarily empty.
-    // nav_buttons_enabled flips to 1 only after hardware is populated on the
-    // main thread, so observing it re-runs rebuild_rows() once real macros
-    // exist (this also covers reconnect / printer switch).
-    nav_enabled_observer_ = helix::ui::observe<int>(
-        get_printer_state().network_state().get_nav_buttons_enabled_subject(), this,
-        [](MacrosPanel* self, int) {
-            // Macros may have just been populated; rebuild only if they changed.
-            if (self->refresh_macros()) {
-                self->rebuild_rows();
-            }
-        },
-        get_printer_state().get_subjects_lifetime());
+    // Rebuild reactively as macros arrive. Two signals cover every way they do:
+    // a completed discovery pass bumps the hardware generation (first connect,
+    // reconnect, printer switch), and nav_buttons_enabled flips on reconnect.
+    // nav can flip before the pass completes, while the discovery still holds
+    // the previous printer's macros or none, so it is not enough on its own.
+    auto refresh = [](MacrosPanel* self, int) {
+        // Macros may have just been populated; rebuild only if they changed.
+        if (self->refresh_macros()) {
+            self->rebuild_rows();
+        }
+    };
+    helix::PrinterState& ps = get_printer_state();
+    nav_enabled_observer_ =
+        helix::ui::observe<int>(ps.network_state().get_nav_buttons_enabled_subject(), this, refresh,
+                                ps.get_subjects_lifetime());
+    hardware_generation_observer_ = helix::ui::observe<int>(
+        ps.capabilities_state().subject(helix::Capability::HardwareGeneration), this, refresh,
+        ps.capabilities_state().get_subjects_lifetime());
 
     refresh_macros();
     rebuild_rows();
@@ -243,6 +246,7 @@ void MacrosPanel::on_ui_destroyed() {
     slots_.clear();
     slot_items_.clear();
     nav_enabled_observer_.reset();
+    hardware_generation_observer_.reset();
 
     name_pool_.reclaim();
     desc_pool_.reclaim();

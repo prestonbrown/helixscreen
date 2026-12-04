@@ -19,6 +19,7 @@
 #include "ui_wizard.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/printer_state_test_access.h"
 #include "app_globals.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
@@ -161,7 +162,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
     helix::PrinterState state;
     MoonrakerAPIMock api{client, state};
-    api.hardware().parse_objects(nlohmann::json::array({"extruder", "heater_bed"}));
+    helix::writable_hardware(api).parse_objects(nlohmann::json::array({"extruder", "heater_bed"}));
     set_moonraker_api(&api);
     // RAII rather than a trailing reset: a failed REQUIRE below would throw and
     // skip it, leaving this process-global pointed at a stack object other

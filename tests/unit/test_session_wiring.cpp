@@ -14,6 +14,7 @@
 #include "../test_helpers/config_dir_guard.h"
 #include "ams_state.h"
 #include "app_globals.h"
+#include "capability_overrides.h"
 #include "config.h"
 #include "core/data_root_resolver.h"
 #include "core/update_queue.h"
@@ -127,6 +128,61 @@ TEST_CASE_METHOD(SessionWiringFixture,
     CHECK(client.dispatches == 1);
     CHECK(cycles == 1);
     CHECK(passes == std::vector<bool>{true});
+}
+
+TEST_CASE_METHOD(SessionWiringFixture,
+                 "before a reconnect's pass completes, the subsystems see its objects and the "
+                 "readers keep the last completed pass",
+                 "[session_wiring][discovery_owner]") {
+    const auto& ps = get_printer_state();
+    fire(discovery_of({"extruder", "heater_bed", "bed_mesh"}));
+    drain();
+
+    client.on_hardware_discovered(discovery_of({"extruder", "extruder1", "heater_bed"}));
+    drain();
+
+    CHECK(ps.temperature_state().extruders().count("extruder1") == 1);
+    CHECK(ps.get_discovery().has_bed_mesh());
+    CHECK(api.hardware().has_bed_mesh());
+    CHECK(ps.get_capability_overrides().has_bed_mesh());
+}
+
+TEST_CASE_METHOD(SessionWiringFixture,
+                 "a discovery and a reconnect read the same through the API, PrinterState and "
+                 "the capability overrides",
+                 "[session_wiring][discovery_owner]") {
+    const auto& ps = get_printer_state();
+    fire(discovery_of({"extruder", "heater_bed", "bed_mesh"}));
+    drain();
+
+    CHECK(api.hardware().has_bed_mesh());
+    CHECK(ps.get_discovery().has_bed_mesh());
+    CHECK(ps.get_capability_overrides().has_bed_mesh());
+    CHECK_FALSE(ps.get_capability_overrides().has_qgl());
+
+    fire(discovery_of({"extruder", "heater_bed", "quad_gantry_level"}));
+    drain();
+
+    CHECK_FALSE(api.hardware().has_bed_mesh());
+    CHECK_FALSE(ps.get_discovery().has_bed_mesh());
+    CHECK_FALSE(ps.get_capability_overrides().has_bed_mesh());
+    CHECK(api.hardware().has_qgl());
+    CHECK(ps.get_discovery().has_qgl());
+    CHECK(ps.get_capability_overrides().has_qgl());
+}
+
+TEST_CASE_METHOD(SessionWiringFixture, "a printer switch forgets the hardware for every reader",
+                 "[session_wiring][discovery_owner]") {
+    auto& ps = get_printer_state();
+    fire(discovery_of({"extruder", "heater_bed", "bed_mesh"}));
+    drain();
+    REQUIRE(ps.get_capability_overrides().has_bed_mesh());
+
+    // What teardown_printer_scope() runs on PrinterState.
+    ps.clear_printer_data();
+
+    CHECK_FALSE(ps.get_discovery().has_bed_mesh());
+    CHECK_FALSE(ps.get_capability_overrides().has_bed_mesh());
 }
 
 TEST_CASE_METHOD(SessionWiringFixture,

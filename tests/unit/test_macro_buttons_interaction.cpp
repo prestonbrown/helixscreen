@@ -7,6 +7,7 @@
 #include "ui_settings_macro_buttons.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/printer_state_test_access.h"
 #include "../test_helpers/scoped_language.h"
 #include "app_globals.h"
 #include "config.h"
@@ -46,7 +47,7 @@ struct MacroButtonsInteractionFixture : LVGLUITestFixture {
         state.init_subjects(false);
         api = std::make_unique<MoonrakerAPI>(client, state);
         // The picker lists the macros this printer reports, sorted by name.
-        api->hardware().parse_objects(
+        helix::writable_hardware(*api).parse_objects(
             nlohmann::json{"extruder", "gcode_macro ZZ_PURGE", "gcode_macro AA_PARK"});
         StandardMacros::instance().reset();
         StandardMacros::instance().init(api->hardware());
@@ -188,7 +189,8 @@ TEST_CASE_METHOD(MacroButtonsInteractionFixture,
     REQUIRE(std::string(lv_tr("Empty")) != "Empty");
     // A slot whose automatic entry names something: the printer carries the
     // macro the unload slot falls back to.
-    api->hardware().parse_objects(nlohmann::json{"extruder", "gcode_macro HELIX_UNLOAD_FILAMENT"});
+    helix::writable_hardware(*api).parse_objects(
+        nlohmann::json{"extruder", "gcode_macro HELIX_UNLOAD_FILAMENT"});
     StandardMacros::instance().reset();
     StandardMacros::instance().init(api->hardware());
     close();
@@ -245,7 +247,7 @@ TEST_CASE_METHOD(MacroButtonsInteractionFixture,
     pick("row_purge", 2);
     const auto restore = helix::settings::save_standard_macro(StandardMacroSlot::Purge);
     pick("row_purge", 0);
-    api->hardware().parse_objects(nlohmann::json{"extruder", "gcode_macro AA_PARK"});
+    helix::writable_hardware(*api).parse_objects(nlohmann::json{"extruder", "gcode_macro AA_PARK"});
 
     CHECK_FALSE(restore());
     CHECK(StandardMacros::instance().get(StandardMacroSlot::Purge).configured_macro.empty());

@@ -16,6 +16,7 @@
 #include "../test_helpers/gcode_recording_api.h"
 #include "../test_helpers/modal_answer.h"
 #include "../test_helpers/panel_widget_size_harness.h"
+#include "../test_helpers/printer_state_test_access.h"
 #include "../test_helpers/scoped_env.h"
 #include "../test_helpers/tile_boxes.h"
 #include "app_globals.h"
@@ -699,7 +700,7 @@ TEST_CASE_METHOD(MaterialStateFixture,
         if (kalico) {
             const json info{{"app", "Kalico"}, {"software_version", "v2025.1"}};
             hw.apply_printer_info(info);
-            api.hardware().apply_printer_info(info);
+            helix::writable_hardware(api).apply_printer_info(info);
         }
         get_printer_state().set_hardware(hw);
         auto& ts = helix::ToolState::instance();

@@ -14,6 +14,7 @@
 #include "../test_helpers/gcode_recording_api.h"
 #include "../test_helpers/modal_answer.h"
 #include "../test_helpers/print_state_test_drivers.h"
+#include "../test_helpers/printer_state_test_access.h"
 #include "../test_helpers/registered_backend.h"
 #include "../test_helpers/scoped_env.h"
 #include "ams_backend_indx.h"
@@ -172,7 +173,8 @@ TEST_CASE_METHOD(IndxFlowFixture,
                  "INDX flows: on Kalico the save offer promises no restart it will not make",
                  "[indx][flows][save_watch]") {
     ScopedEnv kalico{"HELIX_MOCK_KALICO", "1"};
-    api.hardware().apply_printer_info(json{{"app", "Kalico"}, {"software_version", "v2025.1"}});
+    helix::writable_hardware(api).apply_printer_info(
+        json{{"app", "Kalico"}, {"software_version", "v2025.1"}});
     api.hold_acks = true;
     start("indx_heater_calibration");
     test::answer_top_modal("btn_primary");

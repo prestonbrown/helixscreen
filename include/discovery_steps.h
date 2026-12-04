@@ -32,7 +32,8 @@ class HardwareSetupPrompter;
 struct DiscoveryContext {
     IMoonrakerAPI& api;
     IMoonrakerClient& client;
-    /// api.hardware(): the hardware this pass discovered. Steps read hardware from here,
+    /// api.hardware(), PrinterState's live discovery: the hardware this pass discovered
+    /// once set_hardware_step has run, the first step. Steps read hardware from here,
     /// never from `snapshot`.
     const PrinterDiscovery& hw;
     /// The BG-thread copy of the hardware. set_hardware_step moves it into PrinterState,

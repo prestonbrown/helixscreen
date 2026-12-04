@@ -604,7 +604,7 @@ void MoonrakerAPI::update_safety_limits_from_printer(SuccessCallback on_success,
 
     client_.send_jsonrpc(
         "printer.objects.query", params,
-        [this, on_success](const json& response) {
+        [this, on_success, tok = async_lifetime_.token()](const json& response) {
             const json* settings_json =
                 helix::json_util::find_path(response, "result", "status", "configfile", "settings");
             if (!settings_json) {
@@ -635,9 +635,8 @@ void MoonrakerAPI::update_safety_limits_from_printer(SuccessCallback on_success,
             }
 
             // Extract axis limits from stepper configurations
-            // Also populate build_volume from stepper_x/y for accurate bed dimensions
-            BuildVolume build_vol = hardware().build_volume();
-            bool build_volume_updated = false;
+            // Also take the build volume's travel from stepper_x/y/z
+            helix::StepperTravel travel;
 
             for (const auto& stepper : {"stepper_x", "stepper_y", "stepper_z"}) {
                 if (const json* stepper_cfg = helix::json_util::find_object(settings, stepper)) {
@@ -651,14 +650,11 @@ void MoonrakerAPI::update_safety_limits_from_printer(SuccessCallback on_success,
                         }
                         // Update build_volume for X/Y axes
                         if (std::string(stepper) == "stepper_x") {
-                            build_vol.x_max = static_cast<float>(pos_max);
-                            build_volume_updated = true;
+                            travel.x_max = static_cast<float>(pos_max);
                         } else if (std::string(stepper) == "stepper_y") {
-                            build_vol.y_max = static_cast<float>(pos_max);
-                            build_volume_updated = true;
+                            travel.y_max = static_cast<float>(pos_max);
                         } else if (std::string(stepper) == "stepper_z") {
-                            build_vol.z_max = static_cast<float>(pos_max);
-                            build_volume_updated = true;
+                            travel.z_max = static_cast<float>(pos_max);
                         }
                     }
                     if (auto position_min =
@@ -671,24 +667,21 @@ void MoonrakerAPI::update_safety_limits_from_printer(SuccessCallback on_success,
                         }
                         // Update build_volume for X/Y axes
                         if (std::string(stepper) == "stepper_x") {
-                            build_vol.x_min = static_cast<float>(pos_min);
-                            build_volume_updated = true;
+                            travel.x_min = static_cast<float>(pos_min);
                         } else if (std::string(stepper) == "stepper_y") {
-                            build_vol.y_min = static_cast<float>(pos_min);
-                            build_volume_updated = true;
+                            travel.y_min = static_cast<float>(pos_min);
                         }
                     }
                 }
             }
 
-            // Update build_volume if we found stepper configs
-            if (build_volume_updated) {
-                hardware().set_build_volume(build_vol);
-                notify_build_volume_changed();
-                spdlog::debug("[Moonraker API] Build volume from stepper config: "
-                              "X[{:.0f},{:.0f}] Y[{:.0f},{:.0f}] Z[0,{:.0f}]",
-                              build_vol.x_min, build_vol.x_max, build_vol.y_min, build_vol.y_max,
-                              build_vol.z_max);
+            // The discovery belongs to the main thread, so the travel is applied there.
+            // Queued ahead of on_success, whose own queued work reads the volume.
+            if (travel.any()) {
+                tok.defer("MoonrakerAPI::build_volume_from_config", [this, travel]() {
+                    state_.apply_stepper_travel(travel);
+                    notify_build_volume_changed();
+                });
             }
 
             // stepper_z position_endstop, the non-probe Z-offset reference. A

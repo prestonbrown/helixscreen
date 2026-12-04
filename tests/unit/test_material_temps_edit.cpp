@@ -15,6 +15,7 @@
 
 #include "../fake_moonraker_client.h"
 #include "../test_fixtures.h"
+#include "../test_helpers/printer_state_test_access.h"
 #include "../test_helpers/scoped_geometry.h"
 #include "../test_helpers/scoped_moonraker_api.h"
 #include "../ui_test_utils.h"
@@ -350,7 +351,7 @@ TEST_CASE_METHOD(MaterialEditFixture, "Saving keeps how the macro heats with the
     helix::test::FakeMoonrakerClient client;
     MoonrakerAPI api{client, state()};
     ScopedMoonrakerApi installed(&api);
-    api.hardware().parse_objects(nlohmann::json{"extruder", "gcode_macro HEAT_ABS"});
+    helix::writable_hardware(api).parse_objects(nlohmann::json{"extruder", "gcode_macro HEAT_ABS"});
     auto& overlay = open_abs();
 
     lv_obj_t* dropdown = find_widget("macro_dropdown");

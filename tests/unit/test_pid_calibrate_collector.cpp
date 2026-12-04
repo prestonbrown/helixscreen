@@ -18,6 +18,7 @@
 #include "../../include/printer_state.h"
 #include "../../lvgl/lvgl.h"
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/printer_state_test_access.h"
 #include "../ui_test_utils.h"
 #include "core/update_queue.h"
 
@@ -420,7 +421,7 @@ TEST_CASE_METHOD(PIDCalibrateTestFixture,
         CHECK(start("heater_bed", 60) == "PID_CALIBRATE HEATER=heater_bed TARGET=60");
     }
     SECTION("Kalico: the bed settles at 0.15, a hotend at Kalico's own 0.02") {
-        api_->hardware().apply_printer_info(
+        helix::writable_hardware(*api_).apply_printer_info(
             json{{"app", "Kalico"}, {"software_version", "v2025.1"}});
         CHECK(start("heater_bed", 60) ==
               "PID_CALIBRATE HEATER=heater_bed TARGET=60 TOLERANCE=0.15");

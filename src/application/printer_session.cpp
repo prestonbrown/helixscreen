@@ -255,7 +255,7 @@ bool PrinterSession::init_moonraker() {
 
     set_moonraker_manager(m_moonraker.get());
 
-    // Discovery callbacks on the client update the API's hardware_ and run
+    // Discovery callbacks on the client hand each pass to PrinterState and run
     // the discovery pipeline.
     setup_discovery_callbacks();
 

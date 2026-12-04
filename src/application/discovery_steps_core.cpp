@@ -51,13 +51,12 @@ ReportedPrintActivity discovery_print_activity(bool subject_active, const nlohma
 
 namespace {
 
-// Move the snapshot into PrinterState (by-value param) so no hash-table copy iterates
-// against a live, potentially-mutated api.hardware_ (#799). After this the snapshot is
-// empty: read ctx.hw.
+// Move the snapshot into the API's PrinterState (by-value param), the object ctx.hw
+// reads (#799). After this the snapshot is empty: read ctx.hw.
 void set_hardware_step(DiscoveryContext& ctx) {
     crash_handler::breadcrumb::note("disc", "pre_set_hw",
                                     static_cast<long>(ctx.snapshot.macros().size()));
-    get_printer_state().set_hardware(std::move(ctx.snapshot));
+    ctx.api.printer_state().set_hardware(std::move(ctx.snapshot));
     crash_handler::breadcrumb::note("disc", "post_set_hw", ctx.n);
     const auto& fans = ctx.hw.fans();
     get_printer_state().fan_state().init_fans(
@@ -192,21 +191,21 @@ void safety_limits_step(DiscoveryContext& ctx) {
                 spdlog::debug("[Application] Safety limits propagated to panels");
             });
 
-            // Apply archetype-based thermal rate defaults using build volume
-            // Must marshal to main thread — runs in JSONRPC response callback
-            float bed_x_max = api_ptr->hardware().build_volume().x_max;
-            ui::queue_update("discovery_steps::safety_limits_step", [bed_x_max]() {
+            // Archetype-based thermal rate defaults from the build volume, and the
+            // hardware profile, once the build volume is in. Both read the main
+            // thread's discovery, and the API queued its build volume ahead of this.
+            ui::queue_update("discovery_steps::safety_limits_step", []() {
+                PrinterState& ps = get_printer_state();
                 ThermalRateManager::instance().apply_archetype_defaults(
-                    bed_x_max, get_printer_state().profile_state().printer_type());
+                    ps.get_discovery().build_volume().x_max, ps.profile_state().printer_type());
+                TelemetryManager::instance().record_hardware_profile();
             });
-
-            // Record hardware profile after build volume is populated
-            TelemetryManager::instance().record_hardware_profile();
         },
         [](const MoonrakerError& err) {
             spdlog::warn("[Application] Failed to fetch safety limits: {}", err.message);
             // Record hardware profile anyway, just without build volume
-            TelemetryManager::instance().record_hardware_profile();
+            ui::queue_update("discovery_steps::safety_limits_step_failed",
+                             []() { TelemetryManager::instance().record_hardware_profile(); });
         });
 }
 

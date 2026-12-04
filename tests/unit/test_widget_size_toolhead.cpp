@@ -16,6 +16,7 @@
 
 #include "ui_panel_motion.h"
 
+#include "../test_helpers/printer_state_test_access.h"
 #include "../test_helpers/toolhead_widget_fixtures.h"
 #include "src/ui/panel_widgets/toolhead_widget.h"
 
@@ -563,13 +564,13 @@ TEST_CASE_METHOD(ToolheadFixture, "toolhead: only a delta draws a round plate",
         CHECK_FALSE(h.widget().drawn_plate_input()->circular);
     }
 
-    mock_api.hardware().set_kinematics("delta");
+    helix::writable_hardware(mock_api).set_kinematics("delta");
     PanelWidgetHarness<ToolheadWidget> h(test_screen(), state());
     h.resize(1, 1, kWide.w, kWide.h);
     settle();
     REQUIRE(h.widget().drawn_plate_input().has_value());
     CHECK(h.widget().drawn_plate_input()->circular);
-    mock_api.hardware().set_kinematics("");
+    helix::writable_hardware(mock_api).set_kinematics("");
 }
 
 TEST_CASE_METHOD(ToolheadFixture, "toolhead: any velocity at all counts as moving",

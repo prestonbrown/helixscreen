@@ -11,6 +11,7 @@
 #include "../test_helpers/moonraker_client_mock_test_access.h"
 #include "../test_helpers/pid_calibration_panel_test_access.h"
 #include "../test_helpers/print_state_test_drivers.h"
+#include "../test_helpers/printer_state_test_access.h"
 #include "../test_helpers/registered_backend.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
@@ -202,19 +203,20 @@ TEST_CASE_METHOD(PidHeadsFixture, "MPC migration names the fan that cools the pi
 
     SECTION("single extruder: Klipper's [fan]") {
         load_tools(nlohmann::json::array({"extruder", "heater_bed"}));
-        api.hardware().parse_objects(nlohmann::json::array({"extruder", "heater_bed", "fan"}));
+        helix::writable_hardware(api).parse_objects(
+            nlohmann::json::array({"extruder", "heater_bed", "fan"}));
         Access::activate(panel);
         CHECK(cooling_fan() == "fan");
     }
     SECTION("single extruder with no [fan]: no cooling_fan to name") {
         load_tools(nlohmann::json::array({"extruder", "heater_bed"}));
-        api.hardware().parse_objects(
+        helix::writable_hardware(api).parse_objects(
             nlohmann::json::array({"extruder", "heater_bed", "fan_generic part"}));
         Access::activate(panel);
         CHECK(cooling_fan().empty());
     }
     SECTION("tool changer: the active head's own fan") {
-        api.hardware().parse_objects(
+        helix::writable_hardware(api).parse_objects(
             nlohmann::json::array({"toolchanger", "tool T0", "tool T1", "extruder", "extruder1",
                                    "heater_bed", "fan_generic T1_partfan"}));
         toolchanger(1);
@@ -229,7 +231,7 @@ TEST_CASE_METHOD(PidHeadsFixture, "MPC migration names the fan that cools the pi
     SECTION("tool changer naming its fan_generic by bare name: the fan object") {
         // klipper-toolchanger takes `fan: T1_partfan` for [fan_generic T1_partfan]
         // and reports the name as written; Kalico's cooling_fan needs the object.
-        api.hardware().parse_objects(
+        helix::writable_hardware(api).parse_objects(
             nlohmann::json::array({"toolchanger", "tool T0", "tool T1", "extruder", "extruder1",
                                    "heater_bed", "fan_generic T1_partfan"}));
         toolchanger(1);
@@ -260,7 +262,8 @@ TEST_CASE_METHOD(PidHeadsFixture, "An MPC heater with no cooling_fan is offered 
     kalico.set_is_kalico(true);
     get_printer_state().set_hardware(kalico);
     load_tools(nlohmann::json::array({"extruder", "heater_bed"}));
-    api.hardware().parse_objects(nlohmann::json::array({"extruder", "heater_bed", "fan"}));
+    helix::writable_hardware(api).parse_objects(
+        nlohmann::json::array({"extruder", "heater_bed", "fan"}));
 
     auto activate_and_detect = [&]() {
         Access::activate(panel);

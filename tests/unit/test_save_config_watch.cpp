@@ -6,6 +6,7 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/gcode_recording_api.h"
+#include "../test_helpers/printer_state_test_access.h"
 #include "../test_helpers/scoped_env.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
@@ -48,7 +49,7 @@ class WatchFixture : public LVGLTestFixture {
     }
 
     void kalico() {
-        api->hardware().apply_printer_info(
+        helix::writable_hardware(*api).apply_printer_info(
             nlohmann::json{{"app", "Kalico"}, {"software_version", "v2025.1"}});
     }
 
