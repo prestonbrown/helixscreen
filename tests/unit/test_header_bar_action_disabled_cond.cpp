@@ -286,9 +286,11 @@ TEST_CASE_METHOD(XMLTestFixture,
                  "the run's See results and Done stay live while offline, and its Save does not",
                  "[calibration_gate][calibration_run]") {
     REQUIRE(register_component("wizard_frame_footer"));
+    // A test-owned name: the registry keeps this pointer after the case, and a
+    // later case building the real run overlay must find the overlay's own subject.
     static helix::Subject offers_save;
     offers_save.init_int(1);
-    lv_xml_register_subject(nullptr, "cal_run_offers_save", &offers_save);
+    lv_xml_register_subject(nullptr, "test_footer_offers_save", &offers_save);
     lv_subject_t* nav = state().network_state().get_nav_buttons_enabled_subject();
     REQUIRE(nav != nullptr);
 
@@ -309,10 +311,14 @@ TEST_CASE_METHOD(XMLTestFixture,
 
     const std::string see_results = footer_attr("ui_xml/calibration_run_overlay.xml",
                                                 "cal_run_running_footer", "primary_needs_printer");
-    const std::string results = footer_attr("ui_xml/calibration_run_overlay.xml",
-                                            "cal_run_results_footer", "primary_needs_printer");
+    std::string results = footer_attr("ui_xml/calibration_run_overlay.xml",
+                                      "cal_run_results_footer", "primary_needs_printer");
     REQUIRE_FALSE(see_results.empty());
-    REQUIRE_FALSE(results.empty());
+    // The real condition, read against the test's subject.
+    const std::string kRunSubject = "cal_run_offers_save";
+    const size_t at = results.find(kRunSubject);
+    REQUIRE(at != std::string::npos);
+    results.replace(at, kRunSubject.size(), "test_footer_offers_save");
 
     lv_subject_set_int(nav, 0);
     lv_obj_t* running = make_footer(see_results);
