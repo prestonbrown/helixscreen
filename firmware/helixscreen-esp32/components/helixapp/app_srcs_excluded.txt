@@ -31,6 +31,7 @@ src/calibration/motor_ripple_plan.cpp  # not in the v1 Core+AMS cut
 src/calibration/motor_ripple_runner.cpp  # not in the v1 Core+AMS cut
 src/core/environment_config.cpp  # not in the v1 Core+AMS cut
 src/platform/input/keyboard_shortcuts.cpp  # not in the v1 Core+AMS cut
+src/platform/input/volume_key_reader.cpp  # not in the v1 Core+AMS cut
 src/mock/ripple_batch_source_mock.cpp  # not in the v1 Core+AMS cut
 src/remote/  # all 7 src/ files beneath
 src/update/timelapse_local_installer.cpp  # not in the v1 Core+AMS cut
@@ -179,6 +180,7 @@ src/application/web_setup_history.cpp  # Web Setup rides the screen server, whic
 src/application/web_setup_plugins.cpp  # Web Setup rides the screen server, which the K-Touch has none of
 src/application/web_setup_settings.cpp  # Web Setup rides the screen server, which the K-Touch has none of
 src/application/web_setup_sounds.cpp  # Web Setup rides the screen server, which the K-Touch has none of
+src/ui/ui_volume_hud.cpp  # not in the v1 Core+AMS cut
 src/application/web_setup_themes.cpp  # Web Setup rides the screen server, which the K-Touch has none of
 src/application/web_setup_zoffset.cpp  # Web Setup rides the screen server, which the K-Touch has none of
 src/application/splash_screen_manager.cpp  # not in the v1 Core+AMS cut

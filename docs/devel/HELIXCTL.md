@@ -864,7 +864,8 @@ U1 mock with `HELIX_MOCK_U1_EMPTY_PORTS=0`, so the runout head cannot refeed), `
 `print-status`, `print-live` (starts the mock's sample print at 10x; `wait_for print_progress N`,
 then `freeze`, holds it at a fixed point for a stable capture; the next `demo` command restores
 the mock's previous speed), `print-tune`, `ams`, `camera`,
-`ams-error-toast`,
+`ams-error-toast`, `volume-up` and `volume-down` (one press of a hardware volume key:
+the volume steps and the volume HUD shows, then fades and saves the level 1.5 s later),
 `type-mismatch-toast`, `type-mismatch-toast-model`, `type-mismatch-review`,
 `action-prompt-worst`, `action-prompt-many`, `action-prompt-hex`, `action-prompt-zmod`,
 `action-prompt-afc-cal`, `recovery-fault-afc`, `recovery-fault-hh` (the filament fault

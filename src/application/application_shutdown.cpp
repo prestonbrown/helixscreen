@@ -18,6 +18,7 @@
 #include "remote_screen_service.h"
 #include "system/crash_handler.h"
 #include "theme_manager.h"
+#include "volume_key_reader.h"
 #include "wifi_link_monitor.h"
 
 #include <spdlog/spdlog.h>
@@ -48,6 +49,9 @@ void Application::shutdown() {
         m_hot_reloader->stop();
         m_hot_reloader.reset();
     }
+
+    // No volume key step may reach the UI while it is torn down.
+    m_volume_keys.reset();
 
     // Stop remote control server first (before tearing down UI state)
 #ifdef HELIX_ENABLE_REMOTE_CONTROL
