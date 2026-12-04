@@ -114,16 +114,13 @@ const char* scale_component_px_const(const char* name, const char* value) {
 }
 } // namespace
 
-namespace {
-/// The helix-xml hook for literal lengths, the same rounding as every token.
-int32_t scale_xml_literal_px(int32_t authored_px) {
+int32_t helix::ui_px(int32_t authored_px) {
     return helix::DisplayMetrics::scaled_px(authored_px, helix::DisplayMetrics::active_scale());
 }
-} // namespace
 
 void helix::install_xml_px_scale() {
     lv_xml_set_px_const_transform(scale_component_px_const);
-    lv_xml_set_px_scale(scale_xml_literal_px);
+    lv_xml_set_px_scale(helix::ui_px);
 }
 
 /**

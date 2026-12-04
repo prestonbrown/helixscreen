@@ -434,6 +434,12 @@ const char* theme_manager_get_breakpoint_suffix(int32_t resolution);
  */
 namespace helix {
 void install_xml_px_scale();
+
+/// An authored pixel length at the UI scale now in force
+/// (DisplayMetrics::scaled_px() at DisplayMetrics::active_scale()): the
+/// rounding every token and XML literal goes through, for a C++ layout
+/// constant that has to grow with them.
+int32_t ui_px(int32_t authored_px);
 } // namespace helix
 
 /**
