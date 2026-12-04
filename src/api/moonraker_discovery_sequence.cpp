@@ -612,11 +612,17 @@ void MoonrakerDiscoverySequence::detect_webcam(json service_state, bool probe_lo
                                                       generation,
                                                       current = webcam_generation]() mutable {
                 check_webcams_reachable(cams, probe_local_endpoints);
-                if (current->load() != generation) {
-                    spdlog::debug("[Discovery] Webcam probe result superseded; dropped");
-                    return;
-                }
-                get_printer_state().capabilities_state().set_webcams(std::move(cams));
+                // The worker never touches PrinterState: it can outlive it at
+                // exit. The main thread publishes, and decides there whether a
+                // newer detection or a teardown has superseded this result.
+                helix::ui::queue_update(
+                    [cams = std::move(cams), generation, current = std::move(current)]() mutable {
+                        if (current->load() != generation) {
+                            spdlog::debug("[Discovery] Webcam probe result superseded; dropped");
+                            return;
+                        }
+                        get_printer_state().capabilities_state().set_webcams(std::move(cams));
+                    });
             });
         },
         [](const MoonrakerError& err) {
