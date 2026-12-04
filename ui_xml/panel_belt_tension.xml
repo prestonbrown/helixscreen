@@ -4,6 +4,21 @@
 <!-- Belt Tension Panel - Two resonance sweeps, compared -->
 <!-- States: 0=START, 1=RUNNING, 2=RESULTS, 3=ERROR, 4=TUNING -->
 <component>
+  <consts>
+    <!-- The start cards' buttons: button_height's values, chosen on the cramped
+         axis rather than the height, so a portrait screen's stacked cards keep
+         landscape-sized buttons and give the height to the sketch and animation. -->
+    <px name="bt_start_button_h_micro" value="26"/>
+    <px name="bt_start_button_h_tiny" value="44"/>
+    <px name="bt_start_button_h_small" value="48"/>
+    <px name="bt_start_button_h_medium" value="52"/>
+    <px name="bt_start_button_h_large" value="72"/>
+    <px name="bt_start_button_h_xlarge" value="80"/>
+    <px name="bt_start_button_h_xxlarge" value="96"/>
+    <!-- Portrait: the pluck card's animation as a strip, so the stacked Sweep card
+         keeps the height its belt-path sketch needs. -->
+    <px name="bt_pluck_strip_h" value="56"/>
+  </consts>
   <subjects>
     <!-- Below medium in landscape (not the ultrawide sidebar) the button rows are tight:
          decorative icons go and the short labels take only their own width -->
@@ -28,6 +43,9 @@
     <!-- A Start card: side by side in landscape, stacked in portrait -->
     <style name="bt_card_beside" width="0" height="100%" flex_grow="1"/>
     <style name="bt_card_stacked" width="100%" height="0" flex_grow="1"/>
+    <style name="bt_card_stacked_fit" width="100%" height="content" flex_grow="0"/>
+    <style name="bt_anim_fill" height="0" flex_grow="1"/>
+    <style name="bt_anim_strip" max_height="#bt_pluck_strip_h" flex_grow="0"/>
     <style name="bt_main_full" width="100%" height="100%" flex_grow="1" pad_all="0"/>
     <style name="bt_main_side"
            width="#belt_sidebar_w" height="100%" flex_grow="0" pad_top="0" pad_bottom="0" pad_right="0"
@@ -228,7 +246,7 @@
               <text_small name="bt_sweep_meta"
                           width="100%" bind_text="bt_intro_minutes" style_text_color="#text_muted" long_mode="dots"/>
               <ui_button name="btn_start"
-                         width="100%" height="#button_height" text="Sweep belts" variant="secondary"
+                         width="100%" height="#bt_start_button_h" text="Sweep belts" variant="secondary"
                          moves_machine="true">
                 <bind_state_if_eq subject="bt_can_start" state="disabled" ref_value="0"/>
                 <event_cb trigger="clicked" callback="belt_tension_start_cb"/>
@@ -239,8 +257,11 @@
                     style_border_width="0" style_pad_all="#space_md" style_pad_gap="#space_xs" flex_flow="column"
                     scrollable="false">
               <bind_style_if name="bt_card_beside" cond="ui_is_portrait eq 0"/>
-              <bind_style_if name="bt_card_stacked" cond="ui_is_portrait eq 1"/>
-              <pluck_animation name="bp_start_anim" width="100%" height="0" flex_grow="1"/>
+              <bind_style_if name="bt_card_stacked_fit" cond="ui_is_portrait eq 1"/>
+              <pluck_animation name="bp_start_anim" width="100%">
+                <bind_style_if name="bt_anim_fill" cond="ui_is_portrait eq 0"/>
+                <bind_style_if name="bt_anim_strip" cond="ui_is_portrait eq 1"/>
+              </pluck_animation>
               <text_heading text="Pluck"/>
               <text_small width="100%"
                           text="You pluck each front belt and the accelerometer hears its tone. Matched belts ring at the same pitch."
@@ -261,12 +282,13 @@
                 <bind_flag_if_eq subject="bp_too_slow" flag="hidden" ref_value="0"/>
               </text_small>
               <ui_button name="btn_pluck_remeasure"
-                         width="100%" height="#button_height" text="Measure again" variant="secondary">
+                         width="100%" height="#bt_start_button_h" text="Measure again" variant="secondary">
                 <bind_flag_if_eq subject="bp_too_slow" flag="hidden" ref_value="0"/>
                 <event_cb trigger="clicked" callback="belt_tension_pluck_remeasure_cb"/>
               </ui_button>
               <ui_button name="btn_pluck"
-                         width="100%" height="#button_height" text="Pluck belts" variant="primary" moves_machine="true">
+                         width="100%" height="#bt_start_button_h" text="Pluck belts" variant="primary"
+                         moves_machine="true">
                 <bind_state_if cond="bt_can_start eq 0 or bp_too_slow eq 1" state="disabled"/>
                 <event_cb trigger="clicked" callback="belt_tension_pluck_cb"/>
               </ui_button>
