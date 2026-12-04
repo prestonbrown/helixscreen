@@ -63,7 +63,7 @@
       <bind_flag_if_not_eq subject="pa_cal_state" flag="hidden" ref_value="0"/>
       <bind_state_if_not_eq subject="nav_buttons_enabled" state="disabled" ref_value="1"/>
       <calibration_intro name="pa_intro_frame"
-                         settings_micro_hidden="1" left_label="Filament" right_label="What it does"
+                         settings_micro_hidden_cond="1" left_label="Filament" right_label="What it does"
                          primary_text="Measure pressure advance" primary_callback="on_pa_cal_action"
                          primary_moves_machine="true" secondary_name="btn_pa_tower"
                          secondary_text="Print a test tower instead" secondary_callback="on_pa_cal_tower">

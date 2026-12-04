@@ -108,7 +108,7 @@ TEST_CASE_METHOD(XMLTestFixture,
     REQUIRE(register_component("components/cal_intro_section_label"));
     REQUIRE(register_component("components/calibration_intro"));
 
-    const char* described[] = {"right_label", "What it does", "settings_micro_hidden", "1",
+    const char* described[] = {"right_label", "What it does", "settings_micro_hidden_cond", "1",
                                nullptr};
     lv_obj_t* intro = create_component("calibration_intro", described);
     REQUIRE(intro != nullptr);
