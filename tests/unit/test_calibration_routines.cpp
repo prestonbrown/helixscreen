@@ -13,6 +13,8 @@
 #include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/printer_capture.h"
+#include "../test_helpers/scoped_env.h"
+#include "../test_helpers/unique_temp_dir.h"
 #include "app_globals.h"
 #include "calibration_history_store.h"
 #include "calibration_routines.h"
@@ -26,6 +28,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <fstream>
 #include <functional>
 #include <optional>
 #include <string>
@@ -613,4 +616,24 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     history.clear();
     get_printer_state().set_hardware(PrinterDiscovery{});
     set_moonraker_api(previous_api);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "mock: HELIX_MOCK_CALIBRATION_HISTORY seeds the record the history store reads",
+                 "[calibration_routines][calibration_history]") {
+    helix::test::ScopedTempDir dir("helix-cal-history");
+    const std::string path = dir.file("history.json");
+    std::ofstream(path) << history_to_json(History{}, ResumePoint{"cutter", 0, 1}).dump();
+    helix::ScopedEnv env("HELIX_MOCK_CALIBRATION_HISTORY", path.c_str());
+    // The mock reads the knob when it is built.
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::PrinterState state;
+    state.init_subjects(false);
+    MoonrakerAPIMock api(client, state);
+    CalibrationHistory history;
+    history.load(api);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    REQUIRE(history.loaded());
+    REQUIRE(history.resume());
+    CHECK(*history.resume() == ResumePoint{"cutter", 0, 1});
 }

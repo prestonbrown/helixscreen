@@ -5,7 +5,6 @@
 
 #include "../tests/mocks/mock_printer_state.h"
 #include "app_globals.h"
-#include "calibration_history_store.h"
 #include "chamber_heater_backend.h"
 #include "color_utils.h"
 #include "core/gcode_filename.h"
@@ -228,8 +227,9 @@ void MoonrakerClientMock::Impl::init(PrinterType type, double speedup_factor) {
     seed_db_from_env("HELIX_MOCK_FEATURED_TIP", helix::featured_tip::kNamespace,
                      helix::featured_tip::kKey);
     // The calibration history, with a routine's resume point when the record carries one.
-    seed_db_from_env("HELIX_MOCK_CALIBRATION_HISTORY", helix::calibration::kHistoryDbNamespace,
-                     helix::calibration::kHistoryDbKey);
+    // The namespace and key mirror calibration_history_store.h's kHistoryDbNamespace
+    // and kHistoryDbKey.
+    seed_db_from_env("HELIX_MOCK_CALIBRATION_HISTORY", "helix-screen", "calibration_history");
 
     // HELIX_MOCK_PRINT_COST_RECORDS=<json file> pre-seeds shared print cost
     // records: an object of {"<gcodes-relative file>": <record>}.
