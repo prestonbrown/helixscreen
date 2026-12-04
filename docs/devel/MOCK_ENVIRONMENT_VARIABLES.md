@@ -1250,7 +1250,18 @@ would leave it, so the connect-time "End it now?" prompt shows.
 only Happy Hare's development branch has: `printer.mmu.drying` (one `null` per unit) and
 `[mmu_parameters] endless_spool_auto_groups: 1`, which makes the endless spool groups
 read-only. Unset, the mock is Happy Hare 4.2.0 as released, with `gate_remaining_weight` and
-`gate_initial_weight`. `tests/unit/test_mock_real_ams_backends.cpp` pins both.
+`gate_initial_weight`. `tests/unit/test_mock_real_ams_backends.cpp` pins both. With the
+variable set, a running cycle fills its `drying` entry.
+
+### `HELIX_MOCK_HH_DRYING`
+
+`TEMP,MINUTES,HUMIDITY` (for example `35,300,15`) starts the Happy Hare mock's dryer with a
+cycle already running, as one started from another console or a macro before HelixScreen
+connected: `drying_state` shows every gate drying and nothing has been printed about it, so
+the backend asks with a bare `MMU_HEATER` and reads the report that prints. The default
+persona's unit has a filament heater (`mmu_heater`) whenever it has its dryer sensor, and its
+`MMU_HEATER` takes `DRY=1 TEMP= TIMER= HUMIDITY=`, `STOP=1` and the bare status form, printing
+Happy Hare 4's wording to the console. `tests/unit/test_mock_real_ams_backends.cpp` pins it.
 
 ### `HELIX_MOCK_AMS_STATE`
 

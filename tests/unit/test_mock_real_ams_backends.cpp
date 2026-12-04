@@ -8,6 +8,7 @@
 #include "ams_backend.h"
 #include "ams_dryer.h"
 #include "ams_types.h"
+#include "gcode_response_lines.h"
 #include "happy_hare_status_parse.h"
 #include "mock/moonraker_client_mock_impl.h"
 #include "mock_persona.h"
@@ -189,6 +190,57 @@ TEST_CASE("Happy Hare mock: HELIX_MOCK_HH_DEVELOPMENT publishes development-only
     CHECK_FALSE((*d.drying_cycles)[0]);
     CHECK(hh.mock->impl()
               .happy_hare_config_sections()["mmu_parameters"]["endless_spool_auto_groups"] == 1);
+}
+
+namespace {
+/// Every console line the mock prints from here on.
+struct ConsoleLines {
+    std::vector<std::string> lines;
+    explicit ConsoleLines(MoonrakerClientMock& mock) {
+        mock.register_method_callback(
+            "notify_gcode_response", "hh_console_test", [this](const json& msg) {
+                helix::for_each_gcode_response_line(
+                    msg, [this](const std::string& line) { lines.push_back(line); });
+            });
+    }
+};
+} // namespace
+
+TEST_CASE_METHOD(HappyHareMock,
+                 "Happy Hare mock: MMU_HEATER dries every gate and prints its report",
+                 "[ams][mock][happy_hare][drying_report]") {
+    CHECK(mock->impl().happy_hare_config_sections()["mmu_unit unit0"]["filament_heater"] ==
+          "mmu_heater");
+    ConsoleLines console(*mock);
+    REQUIRE(mock->gcode_script("MMU_HEATER DRY=1 TEMP=35 TIMER=300 HUMIDITY=15") == 0);
+    CHECK(mmu()["drying_state"] == json::array({"active", "active", "active", "active"}));
+    REQUIRE_FALSE(console.lines.empty());
+    const auto report = helix::happy_hare::parse_drying_report(console.lines.back());
+    REQUIRE(report);
+    CHECK(report->gates == std::vector<int>{0, 1, 2, 3});
+    CHECK(report->time_min == 300);
+    CHECK(report->remaining_min == 299);
+    CHECK(report->humidity_target == 15.0f);
+    CHECK(report->temp_c == 35.0f);
+
+    REQUIRE(mock->gcode_script("MMU_HEATER STOP=1") == 0);
+    CHECK(mmu()["drying_state"][0] == "");
+}
+
+TEST_CASE("Happy Hare mock: HELIX_MOCK_HH_DRYING runs a cycle nobody reported",
+          "[ams][mock][happy_hare][drying_report]") {
+    helix::ScopedEnv drying{"HELIX_MOCK_HH_DRYING", "35,300,15"};
+    HappyHareMock hh;
+    CHECK(hh.mmu()["drying_state"][0] == "active");
+    // Only the status form of the report, printed when asked, describes it.
+    ConsoleLines console(*hh.mock);
+    REQUIRE(hh.mock->gcode_script("MMU_HEATER") == 0);
+    REQUIRE(console.lines.size() == 1);
+    CHECK(console.lines[0].rfind("// MMU is in filament drying cycle:", 0) == 0);
+    const auto report = helix::happy_hare::parse_drying_report(console.lines[0]);
+    REQUIRE(report);
+    CHECK(report->remaining_min == 299);
+    CHECK(report->humidity_target == 15.0f);
 }
 
 TEST_CASE_METHOD(HappyHareMock, "Happy Hare mock: unload, load and T<n> step through the path",
