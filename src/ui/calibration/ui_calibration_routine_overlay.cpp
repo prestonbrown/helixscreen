@@ -138,7 +138,7 @@ bool CalibrationRoutineOverlay::open(const std::string& step_id) {
     }
     if (busy() || mode_ == Mode::Resume) {
         // One routine at a time: show the one under way.
-        show(lv_screen_active());
+        show_screen();
         return true;
     }
     if (!load(step_id)) {
@@ -147,7 +147,7 @@ bool CalibrationRoutineOverlay::open(const std::string& step_id) {
     variant_ = 0;
     publish_intro();
     set_mode(Mode::Intro);
-    show(lv_screen_active());
+    show_screen();
     return true;
 }
 
@@ -169,8 +169,17 @@ bool CalibrationRoutineOverlay::open_resume(const cal::ResumePoint& point) {
     set_mode(Mode::Resume);
     spdlog::info("{} {} waits to go on at action {} after a power cycle", kTag, point.routine,
                  point.action);
-    show(lv_screen_active());
+    show_screen();
     return true;
+}
+
+void CalibrationRoutineOverlay::show_screen() {
+    show(lv_screen_active());
+    // The header title and the footer status lines start from their static
+    // text when the XML builds: publish the bound values again over it.
+    lv_subject_notify(&title_);
+    lv_subject_notify(&time_);
+    lv_subject_notify(&primary_);
 }
 
 void CalibrationRoutineOverlay::publish_intro() {

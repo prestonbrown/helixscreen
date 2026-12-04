@@ -86,6 +86,7 @@ class CalibrationRoutineOverlay : public OverlayBase, public calibration::Routin
     enum class Mode : uint8_t { Intro, Running, Resume, Ended };
 
     bool load(const std::string& step_id);
+    void show_screen();
     void publish_intro();
     void set_mode(Mode mode);
     void on_progress(const calibration::StepProgress& p);
