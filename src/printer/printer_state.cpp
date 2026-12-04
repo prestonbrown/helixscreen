@@ -562,10 +562,6 @@ void PrinterState::set_led_override(OverrideState state) {
                  CapabilityOverrides::state_to_string(state));
 }
 
-void PrinterState::adopt_discovered_objects(helix::PrinterDiscovery hardware) {
-    discovery_ = std::move(hardware);
-}
-
 void PrinterState::apply_stepper_travel(const helix::StepperTravel& travel) {
     BuildVolume volume = discovery_.build_volume();
     travel.apply_to(volume);

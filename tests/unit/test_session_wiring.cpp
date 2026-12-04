@@ -131,13 +131,20 @@ TEST_CASE_METHOD(SessionWiringFixture,
 }
 
 TEST_CASE_METHOD(SessionWiringFixture,
-                 "the objects a discovery reports reach every reader before the pass completes",
+                 "before a reconnect's pass completes, the subsystems see its objects and the "
+                 "readers keep the last completed pass",
                  "[session_wiring][discovery_owner]") {
-    client.on_hardware_discovered(discovery_of({"extruder", "heater_bed", "bed_mesh"}));
+    const auto& ps = get_printer_state();
+    fire(discovery_of({"extruder", "heater_bed", "bed_mesh"}));
     drain();
 
+    client.on_hardware_discovered(discovery_of({"extruder", "extruder1", "heater_bed"}));
+    drain();
+
+    CHECK(ps.temperature_state().extruders().count("extruder1") == 1);
+    CHECK(ps.get_discovery().has_bed_mesh());
     CHECK(api.hardware().has_bed_mesh());
-    CHECK(get_printer_state().get_discovery().has_bed_mesh());
+    CHECK(ps.get_capability_overrides().has_bed_mesh());
 }
 
 TEST_CASE_METHOD(SessionWiringFixture,

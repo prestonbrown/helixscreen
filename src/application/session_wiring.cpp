@@ -67,8 +67,8 @@ void wire_discovery(IMoonrakerAPI& api, IMoonrakerClient& client, DiscoveryHooks
 
     client.set_on_hardware_discovered([a, c, shared](const PrinterDiscovery& hardware) {
         // Copied on the WebSocket thread so the queued callback owns a stable, unaliased
-        // snapshot, and moved on the UI thread so no copy-assign iterates hash-table nodes
-        // there (#761, #789).
+        // snapshot (#761, #789). The subsystems read this objects-only stage directly:
+        // PrinterState's discovery keeps the last completed pass until set_hardware().
         auto snapshot = std::make_shared<PrinterDiscovery>(hardware);
         // Read on the WebSocket thread. A switch stops the previous printer's socket before
         // the next connect moves the epoch, so the previous printer's work carries the old
@@ -84,8 +84,7 @@ void wire_discovery(IMoonrakerAPI& api, IMoonrakerClient& client, DiscoveryHooks
             if (shared->begin_cycle) {
                 shared->begin_cycle();
             }
-            a->printer_state().adopt_discovered_objects(std::move(*snapshot));
-            init_subsystems_from_hardware(a->hardware(), a, c);
+            init_subsystems_from_hardware(*snapshot, a, c);
             laps.lap("subsystems");
         });
     });

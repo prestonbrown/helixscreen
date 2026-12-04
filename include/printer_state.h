@@ -557,15 +557,6 @@ class PrinterState {
     void set_hardware(helix::PrinterDiscovery hardware);
 
     /**
-     * @brief Publish the objects stage of a discovery pass, ahead of set_hardware()
-     *
-     * Main thread only. Replaces get_discovery() so every reader sees the objects the
-     * subsystems are initialized from, without re-deriving the capability subjects:
-     * those follow the completed pass in set_hardware().
-     */
-    void adopt_discovered_objects(helix::PrinterDiscovery hardware);
-
-    /**
      * @brief Set the build volume's extents from a later read of the [stepper_*] travel
      *
      * Main thread only. The firmware's discovery does not read the configfile, so this
@@ -627,8 +618,10 @@ class PrinterState {
      * @brief The live hardware discovery of the connected printer
      *
      * The one main-thread copy of the discovery: IMoonrakerAPI::hardware() and the
-     * capability overrides read this same object. Empty after a printer switch until the
-     * next printer's discovery arrives. Main thread only; a background thread takes a
+     * capability overrides read this same object. It is the last completed pass, replaced
+     * by set_hardware(); a pass's earlier objects-only stage goes to the subsystems as a
+     * parameter and never lands here. Empty after a printer switch until the next
+     * printer's discovery completes. Main thread only; a background thread takes a
      * copy under the client's lock with IMoonrakerClient::hardware().
      *
      * @return Reference to the live PrinterDiscovery
