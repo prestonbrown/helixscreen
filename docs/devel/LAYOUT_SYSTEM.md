@@ -754,9 +754,10 @@ same resolver handles it and the preset is part of the signature. No preset ship
 #### Grid-qualified keys
 
 A breakpoint names a *panel*, not a *grid*. The high-DPI UI scale multiplies the cell edge
-(see `include/display_metrics.h`), so one panel at one tier has a different track count per
-scale - 1080x2400 is xxlarge portrait at **14x32** tracks unscaled and fewer at each larger
-scale. A table authored for one of those does not describe the others.
+(see `include/display_metrics.h`), so one panel at one tier can have a different track count per
+scale - 1080x2400 is xxlarge portrait at **14x32** tracks unscaled, and the scale also moves the
+tier itself (the tier is chosen from the panel size divided by the scale). A table authored for
+one of those does not describe the others.
 
 A placement key may therefore name its grid: `"xxlarge@6x14"`. Within a tier the qualified
 key wins over the bare one, and the tier chain still dominates - this tier on some other

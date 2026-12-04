@@ -421,6 +421,20 @@ void theme_manager_deinit();
 const char* theme_manager_get_breakpoint_suffix(int32_t resolution);
 
 /**
+ * @brief Make the XML engine's lengths follow the UI scale.
+ *
+ * Two hooks. Every `<px>` const a component declares (globals.xml's included)
+ * scales as the component registers: a component's consts shadow the scaled
+ * copies the theme registers, so without it they stay at their authored size
+ * while the fonts beside them grow. And every literal length an element or a
+ * `<style>` writes (`width="240"`, `style_pad_all="12"`) scales as it is parsed;
+ * which attributes are lengths is the engine's table (lv_xml_px_scale.h). The
+ * scale is read at each registration and parse; call this once before
+ * globals.xml registers.
+ */
+void theme_manager_install_xml_px_scale();
+
+/**
  * @brief Return the smaller dimension of the display (width or height).
  *
  * Used for responsive breakpoint selection so portrait layouts pick a breakpoint

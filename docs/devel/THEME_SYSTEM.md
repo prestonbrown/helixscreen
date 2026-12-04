@@ -223,7 +223,7 @@ Full explanation, worked example, and the rule for classifying a new token: [UI_
 
 Breakpoints are chosen from **pixel** counts, so resolution stands in for physical size. That proxy holds across printer panels and fails on phone-class ones: a 1080x2400 handset at ~405 DPI picks XXLARGE and draws a 192px grid cell, which measures 12mm instead of the ~30mm the tier intends. Proportions stay right while everything shrinks physically in lockstep.
 
-`DisplayMetrics` (`include/display_metrics.h`) resolves an effective DPI and turns it into a multiplicative scale applied **on top of** the tier ladder. Breakpoint selection itself still runs on raw pixels, so no panel can change tier and a regression is structurally impossible rather than merely unlikely.
+`DisplayMetrics` (`include/display_metrics.h`) resolves an effective DPI and turns it into a multiplicative scale applied **on top of** the tier ladder. The tier is chosen from the display size divided by the scale (`DisplayMetrics::layout_px()`, inside `responsive_dimension()` and `responsive_vertical_dimension()`), and that tier's tokens and fonts are then multiplied by it. A 1920x1200 panel at 150% therefore lays out exactly as 1280x800 does, one and a half times larger: the tokens of a tier fill the panel that tier was drawn for, so the scaled tokens fill the scaled panel. Choosing the tier from the panel's own pixels and then multiplying would need s times the room the panel has. At scale 1.0, every printer panel in the fleet, both steps are identities.
 
 ```
 scale = 1.0                            for dpi <= 225
@@ -237,10 +237,14 @@ The deadband covers every measured printer (CC1 131, SonicPad 170, CB1 187, Pi 2
 | Thing | Where |
 |-------|-------|
 | Every `<px>` token, responsive and static alike | `helix::theme_detail::scale_px_token()` (`src/ui/theme/theme_responsive.cpp`), shared by both registration paths |
+| A component's own `<px>` consts (globals.xml's included) | the helix-xml `lv_xml_set_px_const_transform()` hook, installed by `theme_manager_install_xml_px_scale()`: a component's consts shadow the theme's scaled copies, so they scale as they register |
 | Grid cell track edge | `GridLayout::get_dimensions()` |
-| Font tokens | remapped to the nearest **larger** linked face by `DisplayMetrics::scaled_font_name()` |
+| Font tokens, whatever they are named (`font_body`, `cal_font_title`, `keypad_title_font`) | remapped to the nearest **larger** linked face by `DisplayMetrics::scaled_font_name()`, through `theme_detail::scaled_linked_face()`; a token is a font when its value is a face name (`DisplayMetrics::is_font_face_name()`). The theme's base font goes the same way |
+| Font registration | `AssetManager::register_fonts_for_tier()` registers every tier under a scale above 1.0, since a scaled face can sit in any tier above its own |
 
-Static (non-suffixed) tokens scale too. They are fixed-size boxes - icon badges, chips, swatches, column widths - holding scaled text, so exempting them just makes glyphs overflow their containers. The one exemption is any token whose name ends `_opacity`: those are declared `<px>` but hold an 0-255 alpha, and multiplying one sails past opaque.
+Static (non-suffixed) tokens scale too. They are fixed-size boxes - icon badges, chips, swatches, column widths - holding scaled text, so exempting them just makes glyphs overflow their containers. The one exemption is any token whose name ends `_opacity` or `_opa`: those are declared `<px>` but hold an 0-255 alpha, and multiplying one sails past opaque.
+
+A literal length in XML (`width="240"`, `style_pad_all="12"`, `<style radius="8"/>`, a prop's literal `default`) scales in the engine as it is parsed: `lv_xml_set_px_scale()`, installed by the same call. Which attributes hold a length is one table in `lib/helix-xml/src/xml/lv_xml_px_scale.c` (sizes, positions, padding, margins, gaps, radius, border, outline, shadow and line widths, offsets, translations), decided by the attribute and never by the value: opacities, counts, percentages, flex-grow, transform scales, angles, fonts and colors never scale, nor does a radius of 9999 or more (a pill). A `#const` or a `$prop` value is not a literal there, so nothing scales twice. C++ layout constants scale through `DisplayMetrics::scaled_px()` (the print-select card bounds in `choose_card_columns()`, for one), and pixel values C++ hands to `lv_xml_create()` are the caller's to scale.
 
 **LVGL's own DPI**
 

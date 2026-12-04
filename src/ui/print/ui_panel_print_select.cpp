@@ -2341,9 +2341,11 @@ CardDimensions PrintSelectPanel::calculate_card_dimensions() {
         return d;
     };
 
+    const double ui_scale = helix::DisplayMetrics::active_scale();
     if (!card_view_container_) {
         spdlog::error("[{}] Cannot calculate dimensions: container is null", get_name());
-        return publish({4, 2, kCardMinWidth, kCardDefaultHeight});
+        return publish({4, 2, helix::DisplayMetrics::scaled_px(kCardMinWidth, ui_scale),
+                        helix::DisplayMetrics::scaled_px(kCardDefaultHeight, ui_scale)});
     }
 
     // Read gap from container's XML-defined style (respects design tokens)
@@ -2361,7 +2363,9 @@ CardDimensions PrintSelectPanel::calculate_card_dimensions() {
 
     CardDimensions dims;
 
-    dims.num_rows = (available_height >= kRowCount3MinHeight) ? 3 : 2;
+    dims.num_rows =
+        (available_height >= helix::DisplayMetrics::scaled_px(kRowCount3MinHeight, ui_scale)) ? 3
+                                                                                              : 2;
 
     // Calculate card height based on rows
     // Each row takes card_height + gap (LVGL flex adds gap after each row)
@@ -2378,7 +2382,7 @@ CardDimensions PrintSelectPanel::calculate_card_dimensions() {
 
     // Pick the column count whose card width lands nearest the size the card component
     // was designed for, rather than the count that fits the most columns.
-    int best_cols = choose_card_columns(container_width, card_gap);
+    int best_cols = choose_card_columns(container_width, card_gap, ui_scale);
     if (best_cols > 0) {
         dims.num_columns = best_cols;
         dims.card_width = card_width_for_columns(container_width, card_gap, best_cols);
@@ -2389,10 +2393,11 @@ CardDimensions PrintSelectPanel::calculate_card_dimensions() {
     }
 
     // Fallback
-    dims.num_columns = container_width / (kCardMinWidth + card_gap);
+    const int card_min_width = helix::DisplayMetrics::scaled_px(kCardMinWidth, ui_scale);
+    dims.num_columns = container_width / (card_min_width + card_gap);
     if (dims.num_columns < 1)
         dims.num_columns = 1;
-    dims.card_width = kCardMinWidth;
+    dims.card_width = card_min_width;
 
     spdlog::warn("[{}] No optimal card layout found, using fallback: {} columns", get_name(),
                  dims.num_columns);

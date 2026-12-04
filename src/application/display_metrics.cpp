@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 namespace helix {
 
@@ -205,24 +206,62 @@ int32_t DisplayMetrics::scaled_px(int32_t authored_px, double scale) {
     return scaled;
 }
 
+int32_t DisplayMetrics::layout_px(int32_t device_px, double scale) {
+    if (!std::isfinite(scale) || scale <= 1.0) {
+        return device_px;
+    }
+    return static_cast<int32_t>(std::lround(device_px / scale));
+}
+
+namespace {
+
+/// A face name split into its family prefix and pixel size.
+struct FaceName {
+    std::string prefix; ///< Including the trailing underscore
+    int size_px;
+};
+
+/// Splits on the LAST underscore so "noto_sans_light_26" keeps its weight: the
+/// prefix is "noto_sans_light_", not "noto_sans_". Nullopt when the name does
+/// not end in "_<digits>".
+std::optional<FaceName> split_face_name(const std::string& font_name) {
+    const auto underscore = font_name.rfind('_');
+    if (underscore == std::string::npos || underscore + 1 >= font_name.size()) {
+        return std::nullopt;
+    }
+    const std::string digits = font_name.substr(underscore + 1);
+    if (digits.find_first_not_of("0123456789") != std::string::npos) {
+        return std::nullopt;
+    }
+    return FaceName{font_name.substr(0, underscore + 1),
+                    text_io::parse_leading<int>(digits).value_or(0)};
+}
+
+} // namespace
+
+bool DisplayMetrics::is_font_face_name(const std::string& value) {
+    const auto face = split_face_name(value);
+    if (!face) {
+        return false;
+    }
+    if (face->prefix == "montserrat_") {
+        return true;
+    }
+    return std::any_of(std::begin(kFontFamilies), std::end(kFontFamilies),
+                       [&](const FontFamily& family) { return face->prefix == family.prefix; });
+}
+
 std::string DisplayMetrics::scaled_font_name(const std::string& font_name, double scale) {
     if (!std::isfinite(scale) || std::fabs(scale - 1.0) < 0.001) {
         return font_name;
     }
 
-    // Split on the LAST underscore so "noto_sans_light_26" keeps its weight:
-    // the prefix is "noto_sans_light_", not "noto_sans_".
-    const auto underscore = font_name.rfind('_');
-    if (underscore == std::string::npos || underscore + 1 >= font_name.size()) {
+    const auto face = split_face_name(font_name);
+    if (!face) {
         return font_name;
     }
-    const std::string prefix = font_name.substr(0, underscore + 1);
-    const std::string digits = font_name.substr(underscore + 1);
-    if (digits.find_first_not_of("0123456789") != std::string::npos) {
-        return font_name;
-    }
-
-    const int authored = text_io::parse_leading<int>(digits).value_or(0);
+    const std::string& prefix = face->prefix;
+    const int authored = face->size_px;
     const auto target = static_cast<double>(authored) * scale;
 
     for (const auto& family : kFontFamilies) {

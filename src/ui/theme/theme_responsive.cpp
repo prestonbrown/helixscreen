@@ -35,7 +35,9 @@ using helix::theme_detail::scale_px_token;
 // Returns the smaller dimension of the display — used for responsive breakpoint
 // selection so portrait layouts pick a breakpoint suited to the cramped axis.
 // Landscape: typically the height. Portrait: the width. Either way, the short
-// dimension is the one the design system has to fit content into.
+// dimension is the one the design system has to fit content into. Both axes are
+// in layout pixels (DisplayMetrics::layout_px): under a UI scale the tier is the
+// one whose scaled tokens fill the panel.
 int32_t responsive_dimension(lv_display_t* display) {
     lv_display_t* d = display ? display : lv_display_get_default();
     if (!d)
@@ -44,7 +46,8 @@ int32_t responsive_dimension(lv_display_t* display) {
     int32_t ver = lv_display_get_vertical_resolution(d);
     if (hor <= 0 || ver <= 0)
         return 600;
-    return hor < ver ? hor : ver;
+    return helix::DisplayMetrics::layout_px(hor < ver ? hor : ver,
+                                            helix::DisplayMetrics::active_scale());
 }
 
 // Returns the vertical resolution — the second responsive ladder (#1209).
@@ -56,7 +59,8 @@ int32_t responsive_vertical_dimension(lv_display_t* display) {
     if (!d)
         return 600; // safe fallback when no display is available
     int32_t ver = lv_display_get_vertical_resolution(d);
-    return ver > 0 ? ver : 600;
+    return ver > 0 ? helix::DisplayMetrics::layout_px(ver, helix::DisplayMetrics::active_scale())
+                   : 600;
 }
 
 // Breakpoint classification lives in ui_breakpoint.h as breakpoint_for() — the
@@ -73,29 +77,54 @@ namespace helix::theme_detail {
 /// the responsive half leaves the glyph overflowing its container.
 ///
 /// Opacities are declared as <px> too and must be left alone — an 0-255 alpha
-/// multiplied by 1.578 sails past opaque. `modal_backdrop_opacity` is the only
-/// one today; the suffix test keeps a future one safe without another audit.
+/// multiplied by 1.578 sails past opaque. They are named `*_opacity` or `*_opa`,
+/// with or without a breakpoint suffix after it.
 std::string scale_px_token(const std::string& name, const std::string& value, double scale) {
     if (scale <= 1.0) {
         return value;
     }
-    static constexpr const char* kOpacitySuffix = "_opacity";
-    const size_t suffix_len = std::strlen(kOpacitySuffix);
-    if (name.size() >= suffix_len &&
-        name.compare(name.size() - suffix_len, suffix_len, kOpacitySuffix) == 0) {
-        return value;
+    const std::string base = has_dynamic_suffix(name) ? name.substr(0, name.rfind('_')) : name;
+    for (const char* suffix : {"_opacity", "_opa"}) {
+        const size_t len = std::strlen(suffix);
+        if (base.size() >= len && base.compare(base.size() - len, len, suffix) == 0) {
+            return value;
+        }
     }
-    // Leave anything that is not a bare positive integer alone: percentages and
-    // sizing keywords are not lengths to multiply.
+    // Leave anything that is not a bare integer alone: percentages and sizing
+    // keywords are not lengths to multiply. A negative length (a pull-in
+    // margin) scales like a positive one.
     char* end = nullptr;
     const long authored = std::strtol(value.c_str(), &end, 10);
-    if (!end || *end != '\0' || authored <= 0) {
+    if (value.empty() || !end || *end != '\0' || authored == 0) {
         return value;
     }
     return std::to_string(helix::DisplayMetrics::scaled_px(static_cast<int32_t>(authored), scale));
 }
 
 } // namespace helix::theme_detail
+
+namespace {
+/// The helix-xml const hook behind theme_manager_install_xml_px_scale(). The
+/// engine copies the returned string before the next call.
+const char* scale_component_px_const(const char* name, const char* value) {
+    static std::string scaled;
+    scaled =
+        scale_px_token(name ? name : "", value ? value : "", helix::DisplayMetrics::active_scale());
+    return scaled.c_str();
+}
+} // namespace
+
+namespace {
+/// The helix-xml hook for literal lengths, the same rounding as every token.
+int32_t scale_xml_literal_px(int32_t authored_px) {
+    return helix::DisplayMetrics::scaled_px(authored_px, helix::DisplayMetrics::active_scale());
+}
+} // namespace
+
+void theme_manager_install_xml_px_scale() {
+    lv_xml_set_px_const_transform(scale_component_px_const);
+    lv_xml_set_px_scale(scale_xml_literal_px);
+}
 
 /**
  * Get the breakpoint suffix for a given resolution

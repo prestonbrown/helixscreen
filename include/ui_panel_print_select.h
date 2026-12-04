@@ -24,6 +24,7 @@
 #include "core/subject.h"
 #include "core/text_io.h"
 #include "core/timer_guard.h"
+#include "display_metrics.h"
 #include "gcode_ops_detector.h"
 #include "helix_plugin_installer.h"
 #include "helix_shared_callback.h"
@@ -137,12 +138,17 @@ inline constexpr int kCardWidthTarget = 170;
  *
  * @param container_width Content width available for cards, in pixels
  * @param card_gap        Gap between columns, in pixels
+ * @param ui_scale        The UI scale (DisplayMetrics::active_scale()): the card
+ *                        bounds grow with it, as the card's contents do
  * @return Column count, or 0 when no count yields a card within the bounds
  */
-inline int choose_card_columns(int container_width, int card_gap) {
+inline int choose_card_columns(int container_width, int card_gap, double ui_scale = 1.0) {
     if (container_width <= 0 || card_gap < 0) {
         return 0;
     }
+    const int width_min = helix::DisplayMetrics::scaled_px(kCardWidthMin, ui_scale);
+    const int width_max = helix::DisplayMetrics::scaled_px(kCardWidthMax, ui_scale);
+    const int width_target = helix::DisplayMetrics::scaled_px(kCardWidthTarget, ui_scale);
 
     int best_cols = 0;
     int best_distance = 0;
@@ -151,11 +157,11 @@ inline int choose_card_columns(int container_width, int card_gap) {
         int total_gaps = (cols - 1) * card_gap;
         int card_width = (container_width - total_gaps) / cols;
 
-        if (card_width < kCardWidthMin || card_width > kCardWidthMax) {
+        if (card_width < width_min || card_width > width_max) {
             continue;
         }
 
-        int distance = std::abs(card_width - kCardWidthTarget);
+        int distance = std::abs(card_width - width_target);
         if (best_cols == 0 || distance < best_distance) {
             best_cols = cols;
             best_distance = distance;
