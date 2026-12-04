@@ -120,9 +120,10 @@ static helix::Subject s_belt_tension_state;
 
 BeltTensionPanel::BeltTensionPanel() : pluck_(std::make_unique<helix::ui::BeltPluckController>()) {
     pluck_->set_on_compared([this](const helix::calibration::PluckComparison& c) {
-        record_comparison(
-            fmt::format(fmt::runtime(lv_tr("{:.1f} Hz apart")), std::fabs(c.gap_hz)),
-            {{"method", "pluck"}, {"gap_hz", c.gap_hz}, {"verdict", static_cast<int>(c.verdict)}});
+        record_comparison(fmt::format(fmt::runtime(lv_tr("{:.1f} Hz apart")), std::fabs(c.gap_hz)),
+                          {{"method", "pluck"},
+                           {"gap_hz", c.gap_hz},
+                           {"verdict", helix::calibration::belt_verdict_key(c.verdict)}});
     });
     pluck_->set_on_error([this](const std::string& message) {
         on_error(
@@ -1532,7 +1533,7 @@ void BeltTensionPanel::finish_run() {
     record_comparison(fmt::format(fmt::runtime(lv_tr("{:.0f}% similar")), cmp.similarity_percent),
                       {{"method", "sweep"},
                        {"similarity_percent", cmp.similarity_percent},
-                       {"verdict", static_cast<int>(cmp.verdict)}});
+                       {"verdict", helix::calibration::belt_verdict_key(cmp.verdict)}});
     spdlog::info("[BeltTension] Results: similarity={:.0f}% verdict={} pairs={} unpaired={}/{}",
                  cmp.similarity_percent, static_cast<int>(cmp.verdict), cmp.peaks.pairs.size(),
                  cmp.peaks.unpaired_a.size(), cmp.peaks.unpaired_b.size());

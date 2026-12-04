@@ -50,6 +50,7 @@
 #include "config.h"
 #include "core/subject.h"
 #include "core/update_queue.h"
+#include "json_utils.h"
 #include "lvgl/lvgl.h"
 #include "mock/moonraker_client_mock_impl.h"
 #include "mock_persona.h"
@@ -585,6 +586,8 @@ TEST_CASE("a finished sweep goes into the calibration history and the caption", 
     const auto* entry = history.entry("belt_compare");
     REQUIRE(entry != nullptr);
     CHECK(entry->summary.find('%') != std::string::npos);
+    // The verdict is kept by name, so a saved entry outlives a reordered enum.
+    CHECK(helix::json_util::safe_string(entry->values, "verdict") == "close");
     const auto when = helix::calibration::last_run_month_day("belt_compare");
     REQUIRE(when.has_value());
     CHECK(fx.text("bt_intro_caption").find(*when) != std::string::npos);

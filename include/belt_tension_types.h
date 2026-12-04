@@ -101,6 +101,20 @@ struct BeltResponse {
 
 enum class BeltVerdict { MATCHED, CLOSE, ADJUST };
 
+/// A verdict's stored name ("matched", "close", "adjust"): what the calibration
+/// history keeps, so a saved entry means the same after the enum changes.
+[[nodiscard]] constexpr const char* belt_verdict_key(BeltVerdict v) {
+    switch (v) {
+    case BeltVerdict::MATCHED:
+        return "matched";
+    case BeltVerdict::CLOSE:
+        return "close";
+    case BeltVerdict::ADJUST:
+        break;
+    }
+    return "adjust";
+}
+
 /// Provisional: they sort every real capture in tests/fixtures/belt_sweeps/
 /// plausibly, but no known-good reference exists yet for a printer that reads
 /// Poor (prestonbrown/helixscreen#1737).
