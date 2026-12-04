@@ -503,4 +503,11 @@ inline constexpr int kSnapshotProbeTotalTimeoutSec = 6;
  */
 [[nodiscard]] bool probe_snapshot_reachable(const std::string& snapshot_url);
 
+/// True when @p url answers 200 within the snapshot probe's two budgets. Reads the
+/// status line and headers and closes, so it also serves a never-ending stream.
+[[nodiscard]] bool probe_status_is_ok(const std::string& url);
+
+/// probe_status_is_ok() of an MJPEG stream URL: is the camera's stream live.
+[[nodiscard]] bool probe_stream_reachable(const std::string& stream_url);
+
 } // namespace helix

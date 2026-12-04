@@ -18,6 +18,7 @@
 #include "fan_tachometers.h"
 #include "firmware_fault_codes.h"
 #include "helix_version.h"
+#include "host_identity.h"
 #include "humidity_sensor_types.h"
 #include "hv/hssl.h"
 #include "hv/requests.h"
@@ -56,6 +57,7 @@
 #include "tool_offsets.h"
 #include "toolchanger_addon.h"
 #include "unit_conversions.h"
+#include "webcam_selection.h"
 #include "webcam_service_health.h"
 #include "z_offset_persistence.h"
 
@@ -87,27 +89,51 @@ bool probe_snapshot_reachable(const std::string& snapshot_url) {
         return ok;
     }
 #endif
+    return probe_status_is_ok(snapshot_url);
+}
+
+bool probe_status_is_ok(const std::string& url) {
     auto req = std::make_shared<HttpRequest>();
     req->method = HTTP_GET;
-    req->url = snapshot_url;
+    req->url = url;
     req->connect_timeout = kSnapshotProbeConnectTimeoutSec;
     req->timeout = kSnapshotProbeTotalTimeoutSec;
-    auto resp = requests::request(req);
-    if (resp && resp->status_code == 200) {
+    // The status line is the whole answer: the request ends once the headers are
+    // in, so an MJPEG stream's never-ending body is never read.
+    int status = 0;
+    HttpRequest* raw = req.get();
+    req->http_cb = [&status, raw](HttpMessage* msg, http_parser_state state, const char*, size_t) {
+        if (state == HP_HEADERS_COMPLETE) {
+            status = static_cast<HttpResponse*>(msg)->status_code;
+            raw->Cancel();
+        }
+    };
+    requests::request(req);
+    if (status == 200) {
         return true;
     }
     // Distinguish the two failure shapes in the log: a status code means something
     // answered and said no; "no response" means connect or the response budget ran
     // out. The second is the one worth re-reading if a working camera is dropped.
-    if (resp) {
-        spdlog::debug("[Discovery] Snapshot probe of {} answered {}", snapshot_url,
-                      static_cast<int>(resp->status_code));
+    if (status != 0) {
+        spdlog::debug("[Discovery] Probe of {} answered {}", url, status);
     } else {
-        spdlog::debug("[Discovery] Snapshot probe of {} got no response within {}s "
-                      "(connect budget {}s)",
-                      snapshot_url, kSnapshotProbeTotalTimeoutSec, kSnapshotProbeConnectTimeoutSec);
+        spdlog::debug("[Discovery] Probe of {} got no response within {}s (connect budget {}s)",
+                      url, kSnapshotProbeTotalTimeoutSec, kSnapshotProbeConnectTimeoutSec);
     }
     return false;
+}
+
+bool probe_stream_reachable(const std::string& stream_url) {
+#ifdef __ANDROID__
+    if (needs_platform_tls(stream_url, HV_WITH_SSL)) {
+        // The platform bridge reads a whole body, which a live stream never ends.
+        spdlog::debug("[Discovery] Stream probe of {} skipped: no TLS for a headers-only read",
+                      stream_url);
+        return false;
+    }
+#endif
+    return probe_status_is_ok(stream_url);
 }
 
 MoonrakerDiscoverySequence::MoonrakerDiscoverySequence(MoonrakerClient& client) : client_(client) {}
@@ -480,31 +506,18 @@ void MoonrakerDiscoverySequence::detect_webcam(json service_state, bool probe_lo
                 }
             }
 
-            auto is_absolute = [](const std::string& u) {
-                return u.rfind("http://", 0) == 0 || u.rfind("https://", 0) == 0;
-            };
-
             // Guard against a stale ABSOLUTE webcam URL — e.g. an
             // install-time-detected LAN IP that has since changed via DHCP, or
             // an IOT-subnet address unreachable from here. A registered-but-
             // dead entry otherwise wins over (and suppresses) the localhost
-            // probe below, leaving the camera silently broken. Probe the
-            // SNAPSHOT url only — it returns and closes, unlike an MJPEG stream
-            // that would hang until the timeout and read as a false negative.
+            // probe below, leaving the camera silently broken. Only the
+            // auto-pick winner is checked: its snapshot first, then, for an
+            // MJPEG camera whose snapshot does not answer, its stream (status
+            // line only), so a hung snapshot endpoint never hides a live stream.
             // Relative URLs are skipped: they resolve against the Moonraker
             // base and are the churn-immune case we don't need to second-guess.
-            // One probe per discovery: only the auto-pick winner is checked.
-            auto chosen = webcam::auto_pick_index(cams);
-            if (chosen) {
-                const std::string& snapshot_url = cams[*chosen].snapshot_url;
-                if (is_absolute(snapshot_url) && !probe_snapshot_reachable(snapshot_url)) {
-                    WebcamInfo& cam = cams[*chosen];
-                    spdlog::warn("[Discovery] Configured webcam '{}' unreachable at {}",
-                                 cam.name.empty() ? "<unnamed>" : cam.name, snapshot_url);
-                    cam.unavailable_reason = "unreachable at " + snapshot_url;
-                    chosen = webcam::auto_pick_index(cams);
-                }
-            }
+            auto chosen = webcam::check_auto_pick_reachable(cams, probe_snapshot_reachable,
+                                                            probe_stream_reachable);
 
             if (chosen) {
                 const WebcamInfo feed = webcam::feed_for(cams[*chosen]);
@@ -945,7 +958,9 @@ void MoonrakerDiscoverySequence::query_timelapse_settings(uint64_t seq) {
 }
 
 void MoonrakerDiscoverySequence::query_system_info(uint64_t seq) {
-    const bool probe_local_cameras = helix::board::current_info().local_camera_probe_safe;
+    const bool probe_local_cameras =
+        webcam::should_probe_local_cameras(helix::board::current_info().local_camera_probe_safe,
+                                           extract_host_from_websocket_url(client_.get_last_url()));
     client_.send_jsonrpc(
         "machine.system_info", json::object(),
         [this, seq, probe_local_cameras](const json& sys_response) {

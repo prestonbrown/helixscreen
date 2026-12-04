@@ -4,7 +4,10 @@
 #include "webcam_selection.h"
 
 #include "core/text_io.h"
+#include "host_identity.h"
 #include "json_utils.h"
+
+#include <spdlog/spdlog.h>
 
 #include <algorithm>
 #include <cctype>
@@ -16,6 +19,10 @@ namespace {
 bool ends_with(const std::string& s, const std::string& suffix) {
     return s.size() >= suffix.size() &&
            s.compare(s.size() - suffix.size(), suffix.size(), suffix) == 0;
+}
+
+bool is_absolute_http(const std::string& url) {
+    return url.rfind("http://", 0) == 0 || url.rfind("https://", 0) == 0;
 }
 
 // The path component of a URL (everything before '?' or '#').
@@ -175,6 +182,56 @@ std::optional<WebcamInfo> select_webcam(const std::vector<WebcamInfo>& cams,
 
 bool source_is_honored(const std::vector<WebcamInfo>& cams, const std::string& source) {
     return find_named_usable(cams, source) != nullptr;
+}
+
+std::string conventional_snapshot_url(const WebcamInfo& cam) {
+    if (!is_mjpeg_service(cam.service) || !is_absolute_http(cam.stream_url)) {
+        return {};
+    }
+    const std::string& stream = cam.stream_url;
+    if (const auto at = stream.find("action=stream"); at != std::string::npos) {
+        return stream.substr(0, at) + "action=snapshot" + stream.substr(at + 13);
+    }
+    const auto authority = stream.find("://") + 3;
+    const auto path = stream.find_first_of("/?#", authority);
+    return stream.substr(0, path) + "/?action=snapshot";
+}
+
+std::optional<size_t> check_auto_pick_reachable(std::vector<WebcamInfo>& cams,
+                                                const UrlProbe& snapshot_answers,
+                                                const UrlProbe& stream_answers) {
+    const auto chosen = auto_pick_index(cams);
+    if (!chosen) {
+        return chosen;
+    }
+    WebcamInfo& cam = cams[*chosen];
+    const std::string snapshot = cam.snapshot_url;
+    if (!is_absolute_http(snapshot) || snapshot_answers(snapshot)) {
+        return chosen;
+    }
+    const char* name = cam.name.empty() ? "<unnamed>" : cam.name.c_str();
+    if (is_mjpeg_service(cam.service) && is_absolute_http(cam.stream_url) &&
+        stream_answers(cam.stream_url)) {
+        const std::string alternative = conventional_snapshot_url(cam);
+        if (!alternative.empty() && alternative != snapshot && snapshot_answers(alternative)) {
+            spdlog::info("[Discovery] Webcam '{}': snapshot {} does not answer, {} does; using it",
+                         name, snapshot, alternative);
+            cam.snapshot_url = alternative;
+        } else {
+            spdlog::warn("[Discovery] Webcam '{}': snapshot {} does not answer but stream {} "
+                         "does; stream only",
+                         name, snapshot, cam.stream_url);
+            cam.snapshot_url.clear();
+        }
+        return chosen;
+    }
+    spdlog::warn("[Discovery] Configured webcam '{}' unreachable at {}", name, snapshot);
+    cam.unavailable_reason = "unreachable at " + snapshot;
+    return auto_pick_index(cams);
+}
+
+bool should_probe_local_cameras(bool board_allows, const std::string& moonraker_host) {
+    return board_allows && is_moonraker_on_same_host(moonraker_host);
 }
 
 } // namespace webcam
