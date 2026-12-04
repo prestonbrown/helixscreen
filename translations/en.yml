@@ -1063,6 +1063,8 @@ translations:
   ? Check this head's feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn.
   : Check this head's feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn.
   Check your heater's rating (typically 40-60W for hotends): Check your heater's rating (typically 40-60W for hotends)
+  Checked {} · finds the speeds that leave fine vertical lines: Checked {} · finds the speeds that leave fine vertical lines
+  Checked {} · shows how far to turn each screw: Checked {} · shows how far to turn each screw
   Checking: Checking
   'Checking Bed Mesh...': 'Checking Bed Mesh...'
   Checking Spoolman server...: Checking Spoolman server...
@@ -2184,6 +2186,7 @@ translations:
   Finding the cutter: Finding the cutter
   Finding where the print stopped...: Finding where the print stopped...
   Finds the filament cutter's position: Finds the filament cutter's position
+  Finds the speeds that leave fine vertical lines: Finds the speeds that leave fine vertical lines
   Fine: Fine
   Fine Inner: Fine Inner
   Fine Outer: Fine Outer
@@ -2498,6 +2501,7 @@ translations:
   Homes X and Y: Homes X and Y
   Homes X and Y if needed: Homes X and Y if needed
   Homes the printer: Homes the printer
+  Homes, then probes beside each bed screw: Homes, then probes beside each bed screw
   Homing: Homing
   Homing AFC system...: Homing AFC system...
   Homing Failed: Homing Failed
@@ -3457,6 +3461,7 @@ translations:
   No shared peaks: No shared peaks
   No slot currently matches.: No slot currently matches.
   No speed shook the printer clearly more than the rest.: No speed shook the printer clearly more than the rest.
+  No speed stood out: No speed stood out
   No spool assigned: No spool assigned
   No spool linked: No spool linked
   No spools found — tap to retry: No spools found — tap to retry
@@ -3512,6 +3517,7 @@ translations:
   Not available now: Not available now
   Not available on Android: Not available on Android
   Not calibrated: Not calibrated
+  Not checked yet: Not checked yet
   Not compared yet: Not compared yet
   Not configured: Not configured
   Not connected: Not connected
@@ -4101,6 +4107,7 @@ translations:
   Probe readings don't agree: Probe readings don't agree
   Probe scan calibration: Probe scan calibration
   Probe the bed: Probe the bed
+  Probe the screws: Probe the screws
   Probe triggered too early: Probe triggered too early
   Probing Bed Mesh: Probing Bed Mesh
   'Probing Bed Mesh...': 'Probing Bed Mesh...'
@@ -4530,6 +4537,7 @@ translations:
   Run the chamber dryer too: Run the chamber dryer too
   Run the pass: Run the pass
   Run when needed: Run when needed
+  Run the check: Run the check
   Run the official firmware update again so every board is updated, then restart.: Run the official firmware update again so every board is updated, then restart.
   Run {}?: Run {}?
   Running loose: Running loose
@@ -4858,7 +4866,9 @@ translations:
   Show whatever curves you last had visible on the full graph.: Show whatever curves you last had visible on the full graph.
   Showing the 50 newest files. See more in the printer's web UI.: Showing the 50 newest files. See more in the printer's web UI.
   Shown with the other sensors: Shown with the other sensors
+  Shows how far to turn each screw: Shows how far to turn each screw
   Shows the new K next to the old one. You choose to save it: Shows the new K next to the old one. You choose to save it
+  Shows which way and how far to turn each one: Shows which way and how far to turn each one
   Shuffle: Shuffle
   Shut down or restart the host: Shut down or restart the host
   Shutdown: Shutdown
@@ -4954,6 +4964,7 @@ translations:
   Speed of prime movement: Speed of prime movement
   Speed of retraction movement: Speed of retraction movement
   Speed used to push filament out of the box (mm/s): Speed used to push filament out of the box (mm/s)
+  Speeds to avoid: Speeds to avoid
   Spool: Spool
   'Spool #': 'Spool #'
   'Spool #{}': 'Spool #{}'
@@ -5704,6 +5715,8 @@ translations:
   The toolhead on the carriage is not the one the printer expected.: The toolhead on the carriage is not the one the printer expected.
   ? The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. It takes about {0} minutes and it is loud. The speeds that shake most are the ones to keep your outer walls away from.
   : The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. It takes about {0} minutes and it is loud. The speeds that shake most are the ones to keep your outer walls away from.
+  ? The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. The speeds that shake most are the ones to keep your outer walls away from.
+  : The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. The speeds that shake most are the ones to keep your outer walls away from.
   The toolhead sensor indicates filament is already loaded. Proceed with load anyway?: The toolhead sensor indicates filament is already loaded. Proceed with load anyway?
   The toolhead sensor indicates no filament is present. Proceed with unload anyway?: The toolhead sensor indicates no filament is present. Proceed with unload anyway?
   The toolhead sensor went empty, and no other lane holds the same type and color, or backup is off.: The toolhead sensor went empty, and no other lane holds the same type and color, or backup is off.
@@ -5921,6 +5934,7 @@ translations:
   ? This {0} looks like it has {1} ({2}% confidence), but it is set up for {3}. A wrong profile applies incorrect pre-print options and presets.
   : This {0} looks like it has {1} ({2}% confidence), but it is set up for {3}. A wrong profile applies incorrect pre-print options and presets.
   Thorough: Thorough
+  Thread: Thread
   Three towers, one value each: Three towers, one value each
   Thumbnail Only: Thumbnail Only
   'Thumbnail: ': 'Thumbnail: '
@@ -6104,6 +6118,7 @@ translations:
   Turn the printer off and back on: Turn the printer off and back on
   Turn the printer off, wait ten seconds, then turn it back on.: Turn the printer off, wait ten seconds, then turn it back on.
   Turn the printer's lights on or off: Turn the printer's lights on or off
+  Turn the screws, then probe again until the bed is level: Turn the screws, then probe again until the bed is level
   Two belt paths: Two belt paths
   Two configuration sections define the same command.: Two configuration sections define the same command.
   Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper's message names the pin.: Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper's message names the pin.
@@ -6647,6 +6662,7 @@ translations:
   'helixscreen.env ignored: writable by other users': 'helixscreen.env ignored: writable by other users'
   'helixscreen.env ignored: {}': 'helixscreen.env ignored: {}'
   homes, then moves fast: homes, then moves fast
+  homes, then probes: homes, then probes
   hotend: hotend
   idle: idle
   in unit {} slot {}: in unit {} slot {}
@@ -6725,6 +6741,7 @@ translations:
   reset at {} h: reset at {} h
   right where the paper dragged last time: right where the paper dragged last time
   runs on its own: runs on its own
+  screwdriver or hex key: screwdriver or hex key
   set manually: set manually
   similar color: similar color
   sleep {} min: sleep {} min

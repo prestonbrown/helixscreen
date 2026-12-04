@@ -1059,6 +1059,8 @@ translations:
   ? Check this head's feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn.
   : '请检查此工具头的送料器是否卡料，然后重新装载。如电机仍不转动，请重启打印机。'
   Check your heater's rating (typically 40-60W for hotends): 检查加热器功率（热端通常为 40-60W）
+  Checked {} · finds the speeds that leave fine vertical lines: '检查于 {} · 找出会留下细竖纹的速度'
+  Checked {} · shows how far to turn each screw: '检查于 {} · 显示每颗螺丝要拧多少'
   Checking: 检查中
   Checking Spoolman server...: 正在检查 Spoolman 服务器...
   Checking accelerometer...: 正在检查加速度计...
@@ -2193,6 +2195,7 @@ translations:
   Finding the cutter: "正在定位切刀"
   Finding where the print stopped...: 正在查找打印停止的位置...
   Finds the filament cutter's position: "确定耗材切刀的位置"
+  Finds the speeds that leave fine vertical lines: '找出会留下细竖纹的速度'
   Fine: 细调
   Fine Inner: 细调内圈
   Fine Outer: 细调外圈
@@ -2509,6 +2512,7 @@ translations:
   Homes X and Y: "X和Y归零"
   Homes X and Y if needed: "如有需要，X和Y归零"
   Homes the printer: "打印机归零"
+  Homes, then probes beside each bed screw: '先回零，再在每颗热床螺丝旁探测'
   Homing: 归零
   Homing AFC system...: AFC系统归位中...
   Homing Failed: '回零失败'
@@ -3479,6 +3483,7 @@ translations:
   No shared peaks: "无共同峰值"
   No slot currently matches.: '当前没有匹配的槽位。'
   No speed shook the printer clearly more than the rest.: '没有哪个速度使打印机的抖动明显强于其他速度。'
+  No speed stood out: '没有突出的速度'
   No spool assigned: 未分配料盘
   No spool linked: '未关联料盘'
   No spools found — tap to retry: 未找到料盘 - 点击重试
@@ -3536,6 +3541,7 @@ translations:
   Not available now: 当前不可用
   Not available on Android: Android 上不可用
   Not calibrated: 未校准
+  Not checked yet: '尚未检查'
   Not compared yet: 尚未比较
   Not configured: 未配置
   Not connected: 未连接
@@ -4125,6 +4131,7 @@ translations:
   Probe readings don't agree: 探针读数不一致
   Probe scan calibration: "探针扫描校准"
   Probe the bed: 探测热床
+  Probe the screws: '探测螺丝'
   Probe triggered too early: '探针过早触发'
   Probing Bed Mesh: 正在探测热床网格
   Probing Bed Mesh...: 正在探测热床网格...
@@ -4557,6 +4564,7 @@ translations:
 
   Run the pass: '运行本轮'
   Run when needed: '需要时运行'
+  Run the check: '运行检查'
   Run the official firmware update again so every board is updated, then restart.: '请重新运行原厂固件更新，使每块主板都得到更新，然后重启。'
   Run {}?: 运行 {}？
   Running loose: '偏松'
@@ -4884,7 +4892,9 @@ translations:
   Show whatever curves you last had visible on the full graph.: 显示您上次在完整图表上可见的曲线。
   Showing the 50 newest files. See more in the printer's web UI.: '仅显示最新的 50 个文件。更多请在打印机网页界面查看。'
   Shown with the other sensors: '与其他传感器一起显示'
+  Shows how far to turn each screw: '显示每颗螺丝要拧多少'
   Shows the new K next to the old one. You choose to save it: 在旧值旁显示新的 K 值，由你决定是否保存
+  Shows which way and how far to turn each one: '显示每颗螺丝的旋转方向和圈数'
   Shuffle: '轮换'
   Shut down or restart the host: 关闭或重启主机
   Shutdown: 关机
@@ -4980,6 +4990,7 @@ translations:
   Speed of prime movement: 预挤移动速度
   Speed of retraction movement: 回抽移动速度
   Speed used to push filament out of the box (mm/s): 将耗材推出料盒所用的速度（mm/s）
+  Speeds to avoid: '应避开的速度'
   Spool: 料盘
   'Spool #': '线轴 #'
   'Spool #{}': '线轴 #{}'
@@ -5740,6 +5751,8 @@ translations:
   The toolhead on the carriage is not the one the printer expected.: '滑架上的工具头不是打印机预期的工具头。'
   ? The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. It takes about {0} minutes and it is loud. The speeds that shake most are the ones to keep your outer walls away from.
   : '工具头以 20 到 300 mm/s 的速度来回移动，同时加速度传感器测量每个电机的抖动强度。大约需要 {0} 分钟，并且噪音较大。抖动最强的速度就是外墙应避开的速度。'
+  ? The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. The speeds that shake most are the ones to keep your outer walls away from.
+  : '工具头以 20 到 300 mm/s 的速度来回移动，同时加速度传感器测量每个电机的抖动强度。抖动最强的速度就是外墙应避开的速度。'
   The toolhead sensor indicates filament is already loaded. Proceed with load anyway?: 工具头传感器显示耗材已装载。仍要继续装载吗？
   The toolhead sensor indicates no filament is present. Proceed with unload anyway?: 工具头传感器显示无耗材。仍要继续卸载吗？
   The toolhead sensor went empty, and no other lane holds the same type and color, or backup is off.: 工具头传感器显示为空，且没有其他耗材通道装有相同类型和颜色的耗材，或备用功能已关闭。
@@ -5960,6 +5973,7 @@ translations:
   ? This {0} looks like it has {1} ({2}% confidence), but it is set up for {3}. A wrong profile applies incorrect pre-print options and presets.
   : '此 {0} 似乎装有 {1}（置信度 {2}%），但当前设置为 {3}。错误的配置会应用不正确的打印前选项和预设。'
   Thorough: 全面
+  Thread: '螺纹'
   Three towers, one value each: "三个测试塔，各取一个值"
   Thumbnail Only: 仅缩略图
   'Thumbnail: ': '缩略图: '
@@ -6143,6 +6157,7 @@ translations:
   Turn the printer off and back on: "关闭打印机后重新开机"
   Turn the printer off, wait ten seconds, then turn it back on.: "关闭打印机，等待十秒，然后重新开机。"
   Turn the printer's lights on or off: 开启或关闭打印机灯光
+  Turn the screws, then probe again until the bed is level: '拧动螺丝，再次探测，直到热床调平'
   Two belt paths: 两条皮带路径
   Two configuration sections define the same command.: '两个配置段定义了同一个命令。'
   Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper's message names the pin.: 两个功能使用了同一个引脚，或引脚的写法 Klipper 不接受。Klipper 的消息中注明了该引脚。
@@ -6679,6 +6694,7 @@ translations:
   'helixscreen.env ignored: writable by other users': '已忽略 helixscreen.env：其他用户可写入'
   'helixscreen.env ignored: {}': '已忽略 helixscreen.env：{}'
   homes, then moves fast: 先回零，再快速移动
+  homes, then probes: '先回零，再探测'
   hotend: "热端"
   idle: 空闲
   in unit {} slot {}: 在单元 {} 槽位 {}
@@ -6764,6 +6780,7 @@ translations:
   reset at {} h: '于 {} 小时时重置'
   runs on its own: 自动运行
   right where the paper dragged last time: "正好在上次纸张有阻力的位置"
+  screwdriver or hex key: '螺丝刀或内六角扳手'
   set manually: '手动设置'
   similar color: 相近颜色
   sleep {} min: '{} 分钟后休眠'

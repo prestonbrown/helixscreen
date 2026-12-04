@@ -77,6 +77,17 @@ std::string ripple_band_summary(const std::vector<RippleBand>& bands) {
     return out;
 }
 
+std::string ripple_avoid_speeds(const std::vector<RippleBand>& bands) {
+    std::string ranges;
+    for (const auto& b : merge_bands(bands)) {
+        if (!ranges.empty()) {
+            ranges += ", ";
+        }
+        ranges += fmt::format("{:.0f}-{:.0f}", b.lo_mm_s, b.hi_mm_s);
+    }
+    return ranges.empty() ? ranges : ranges + " mm/s";
+}
+
 std::string ripple_reduction_summary(const SweepResult& result, bool factory_values) {
     std::string out;
     for (size_t k = 0; k < kHarmonics.size(); ++k) {

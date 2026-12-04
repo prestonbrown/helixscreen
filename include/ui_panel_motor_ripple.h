@@ -64,6 +64,11 @@ class MotorRipplePanel : public OverlayBase {
     helix::calibration::StageHolds holds_;
     using Phase = calibration::ripple::MotorRippleRunner::Phase;
 
+    /// What the intro's "Now" card shows: no saved check, the speeds to
+    /// avoid, or a check where no speed stood out.
+    enum class NowState { Never = 0, Speeds = 1, Clear = 2 };
+    /// The intro's "Now" card and caption from the saved check.
+    void refresh_now();
     [[nodiscard]] bool run_active() const;
     void set_view(View v);
     void fail(const std::string& reason);
@@ -92,6 +97,14 @@ class MotorRipplePanel : public OverlayBase {
     char reduction_buf_[512] = {};
     helix::Subject error_text_{};
     char error_buf_[256] = {};
+    // The Start view's intro: the saved check, when it ran, and how long a run takes
+    helix::Subject now_{}; ///< NowState
+    helix::Subject now_speeds_{};
+    char now_speeds_buf_[128] = {};
+    helix::Subject now_caption_{};
+    char now_caption_buf_[160] = {};
+    helix::Subject intro_time_{};
+    char intro_time_buf_[96] = {};
 
     std::unique_ptr<calibration::ripple::MotorRippleRunner> runner_;
     ui_frequency_response_chart_t* chart_ = nullptr;

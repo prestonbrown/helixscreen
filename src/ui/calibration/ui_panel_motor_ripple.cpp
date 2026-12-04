@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui_panel_motor_ripple.h"
 
+#include "ui_calibration_time.h"
 #include "ui_callback_helpers.h"
 #include "ui_frequency_response_chart.h"
 #include "ui_nav.h"
@@ -11,6 +12,7 @@
 #include "i_moonraker_api.h"
 #include "i_moonraker_client.h"
 #include "json_utils.h"
+#include "locale_formats.h"
 #include "motion_envelope.h"
 #include "motor_ripple_analysis.h"
 #include "motor_ripple_store.h"
@@ -32,6 +34,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <ctime>
 
 #include "hv/json.hpp"
 
@@ -102,6 +105,11 @@ void MotorRipplePanel::init_subjects() {
         UI_MANAGED_SUBJECT_STRING(reduction_text_, reduction_buf_, "", "ripple_reduction_text",
                                   subjects_);
         UI_MANAGED_SUBJECT_STRING(error_text_, error_buf_, "", "ripple_error_text", subjects_);
+        UI_MANAGED_SUBJECT_INT(now_, 0, "ripple_now", subjects_);
+        UI_MANAGED_SUBJECT_STRING(now_speeds_, now_speeds_buf_, "", "ripple_now_speeds", subjects_);
+        UI_MANAGED_SUBJECT_STRING(now_caption_, now_caption_buf_, "", "ripple_now_caption",
+                                  subjects_);
+        UI_MANAGED_SUBJECT_STRING(intro_time_, intro_time_buf_, "", "ripple_intro_time", subjects_);
     });
 }
 
@@ -153,12 +161,11 @@ void MotorRipplePanel::before_show() {
                                  get_printer_state().motion_state().get_max_velocity_subject())))
             .size(),
         compare_mode_);
-    std::string intro = fmt::format(
-        fmt::runtime(lv_tr("The toolhead runs back and forth at speeds from 20 to 300 mm/s while "
-                           "the accelerometer measures how hard each motor shakes. It takes "
-                           "about {0} minutes and it is loud. The speeds that shake most are "
-                           "the ones to keep your outer walls away from.")),
-        minutes);
+    set_text(intro_time_, calibration::time_away_line(calibration::AwayKind::Runs, minutes));
+    std::string intro =
+        lv_tr("The toolhead runs back and forth at speeds from 20 to 300 mm/s while the "
+              "accelerometer measures how hard each motor shakes. The speeds that shake most are "
+              "the ones to keep your outer walls away from.");
     if (compare_mode_) {
         intro += "\n";
         intro += lv_tr("This printer has motor compensation, so the check runs twice: with it "
@@ -170,7 +177,35 @@ void MotorRipplePanel::before_show() {
                        "the bed.");
     }
     set_text(intro_text_, intro);
+    refresh_now();
     set_view(View::Start);
+}
+
+void MotorRipplePanel::refresh_now() {
+    const auto& saved = ripple::RippleResultCache::instance().result();
+    if (!saved) {
+        lv_subject_set_int(&now_, static_cast<int>(NowState::Never));
+        set_text(now_speeds_, "");
+    } else {
+        const std::string speeds = ripple::ripple_avoid_speeds(saved->bands);
+        lv_subject_set_int(&now_,
+                           static_cast<int>(speeds.empty() ? NowState::Clear : NowState::Speeds));
+        set_text(now_speeds_, speeds);
+    }
+    std::string when;
+    if (saved && saved->unix_time > 0) {
+        const auto t = static_cast<std::time_t>(saved->unix_time);
+        struct tm local {};
+        if (localtime_r(&t, &local)) {
+            when = locale::format_localized_month_day(&local);
+        }
+    }
+    set_text(now_caption_,
+             when.empty()
+                 ? std::string(lv_tr("Finds the speeds that leave fine vertical lines"))
+                 : fmt::format(fmt::runtime(lv_tr(
+                                   "Checked {} · finds the speeds that leave fine vertical lines")),
+                               when));
 }
 
 void MotorRipplePanel::on_dismissed() {

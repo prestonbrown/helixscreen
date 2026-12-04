@@ -528,9 +528,19 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                       // printer will actually test.
                       {"resonance_tester", self->impl().resonance_tester_settings()},
                       // Bed screw geometry — the screws-tilt panel reads
-                      // screw_thread from here to size its level tolerance.
+                      // screw_thread from here to size its level tolerance,
+                      // and counts the screwN entries for its intro. The
+                      // screws match MockScrewsTiltState's.
                       {"screws_tilt_adjust",
                        {{"screw_thread", kMockScrewThread},
+                        {"screw1", {30.0, 30.0}},
+                        {"screw1_name", "front_left"},
+                        {"screw2", {200.0, 30.0}},
+                        {"screw2_name", "front_right"},
+                        {"screw3", {200.0, 200.0}},
+                        {"screw3_name", "rear_right"},
+                        {"screw4", {30.0, 200.0}},
+                        {"screw4_name", "rear_left"},
                         {"speed", 50.0},
                         {"horizontal_move_z", 10.0}}},
                       {"heater_bed",

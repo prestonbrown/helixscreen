@@ -1059,6 +1059,8 @@ translations:
   ? Check this head's feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn.
   : 'このヘッドのフィーダーにフィラメントが詰まっていないか確認してから、再度装填してください。それでもモーターが回らない場合はプリンターを再起動してください。'
   Check your heater's rating (typically 40-60W for hotends): ヒーターの定格を確認してください（ホットエンドは通常40〜60W）
+  Checked {} · finds the speeds that leave fine vertical lines: '{} に確認 · 細い縦線が出る速度を見つけます'
+  Checked {} · shows how far to turn each screw: '{} に確認 · 各ネジを回す量を表示'
   Checking: 確認中
   Checking Spoolman server...: Spoolman サーバーを確認中...
   Checking accelerometer...: 加速度センサーを確認中...
@@ -2193,6 +2195,7 @@ translations:
   Finding the cutter: "カッターを検出中"
   Finding where the print stopped...: 印刷が止まった位置を探しています...
   Finds the filament cutter's position: "フィラメントカッターの位置を検出します"
+  Finds the speeds that leave fine vertical lines: '細い縦線が出る速度を見つけます'
   Fine: 微動
   Fine Inner: 微動・内側
   Fine Outer: 微動・外側
@@ -2509,6 +2512,7 @@ translations:
   Homes X and Y: "XとYをホーミングします"
   Homes X and Y if needed: "必要に応じてXとYをホーミングします"
   Homes the printer: "プリンターをホーミングします"
+  Homes, then probes beside each bed screw: '原点復帰してから、各ベッドネジの横を測定'
   Homing: ホーミング
   Homing AFC system...: AFCシステムをホーミング中...
   Homing Failed: 'ホーミングに失敗しました'
@@ -3479,6 +3483,7 @@ translations:
   No shared peaks: "共通のピークなし"
   No slot currently matches.: '現在、一致するスロットはありません。'
   No speed shook the printer clearly more than the rest.: '他より明らかにプリンターを揺らした速度はありませんでした。'
+  No speed stood out: '目立つ速度はありません'
   No spool assigned: スプール未割当
   No spool linked: 'スプール未リンク'
   No spools found — tap to retry: スプールが見つかりません — タップして再試行
@@ -3536,6 +3541,7 @@ translations:
   Not available now: 現在は利用できません
   Not available on Android: Androidでは利用できません
   Not calibrated: キャリブレーション未実施
+  Not checked yet: '未確認'
   Not compared yet: まだ比較していません
   Not configured: 未設定
   Not connected: 未接続
@@ -4125,6 +4131,7 @@ translations:
   Probe readings don't agree: プローブの測定値が一致しません
   Probe scan calibration: "プローブのスキャンキャリブレーション"
   Probe the bed: ベッドを測定
+  Probe the screws: 'ネジを測定'
   Probe triggered too early: 'プローブが早く反応しすぎました'
   Probing Bed Mesh: ベッドメッシュをプローブ中
   Probing Bed Mesh...: ベッドメッシュをプローブ中...
@@ -4557,6 +4564,7 @@ translations:
 
   Run the pass: 'パスを実行'
   Run when needed: '必要なときに実行'
+  Run the check: 'チェックを実行'
   Run the official firmware update again so every board is updated, then restart.: 'すべてのボードが更新されるよう公式ファームウェアの更新を再実行してから、再起動してください。'
   Run {}?: '{} を実行しますか？'
   Running loose: '緩み気味'
@@ -4884,7 +4892,9 @@ translations:
   Show whatever curves you last had visible on the full graph.: フルグラフで最後に表示していた曲線を表示します。
   Showing the 50 newest files. See more in the printer's web UI.: '最新の50ファイルを表示しています。それ以外はプリンターのWeb画面で確認してください。'
   Shown with the other sensors: '他のセンサーとともに表示されます'
+  Shows how far to turn each screw: '各ネジを回す量を表示'
   Shows the new K next to the old one. You choose to save it: 新しいKを以前の値と並べて表示します。保存するかはあなたが選びます
+  Shows which way and how far to turn each one: 'それぞれを回す向きと量を表示'
   Shuffle: '毎回変える'
   Shut down or restart the host: ホストのシャットダウンまたは再起動
   Shutdown: シャットダウン
@@ -4980,6 +4990,7 @@ translations:
   Speed of prime movement: プライム動作の速度
   Speed of retraction movement: リトラクション動作の速度
   Speed used to push filament out of the box (mm/s): フィラメントをボックスから押し出す速度 (mm/s)
+  Speeds to avoid: '避けるべき速度'
   Spool: スプール
   'Spool #': 'スプール #'
   'Spool #{}': 'スプール #{}'
@@ -5740,6 +5751,8 @@ translations:
   The toolhead on the carriage is not the one the printer expected.: 'キャリッジのツールヘッドが想定と異なります。'
   ? The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. It takes about {0} minutes and it is loud. The speeds that shake most are the ones to keep your outer walls away from.
   : 'ツールヘッドが 20 から 300 mm/s の速度で往復し、その間に加速度センサーが各モーターの揺れの強さを測定します。所要時間は約 {0} 分で、大きな音がします。最も揺れる速度が、外壁で避けるべき速度です。'
+  ? The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. The speeds that shake most are the ones to keep your outer walls away from.
+  : 'ツールヘッドが 20 から 300 mm/s の速度で往復し、その間に加速度センサーが各モーターの揺れの強さを測定します。最も揺れる速度が、外壁で避けるべき速度です。'
   The toolhead sensor indicates filament is already loaded. Proceed with load anyway?: ツールヘッドセンサーがフィラメント装填済みを検出しました。それでも装填を続行しますか？
   The toolhead sensor indicates no filament is present. Proceed with unload anyway?: ツールヘッドセンサーがフィラメント未検出を報告しました。それでもアンロードを続行しますか？
   The toolhead sensor went empty, and no other lane holds the same type and color, or backup is off.: ツールヘッドセンサーが空になりましたが、同じ種類と色のレーンが他にないか、予備がオフです。
@@ -5960,6 +5973,7 @@ translations:
   ? This {0} looks like it has {1} ({2}% confidence), but it is set up for {3}. A wrong profile applies incorrect pre-print options and presets.
   : 'この{0}には{1}があるようです（信頼度 {2}%）が、{3}用に設定されています。誤ったプロファイルでは不正確な印刷前オプションとプリセットが適用されます。'
   Thorough: 徹底的
+  Thread: 'ネジ規格'
   Three towers, one value each: "3 つのタワー、それぞれ 1 つの値"
   Thumbnail Only: サムネイルのみ
   'Thumbnail: ': 'サムネイル: '
@@ -6143,6 +6157,7 @@ translations:
   Turn the printer off and back on: "プリンターの電源を切り、再び入れます"
   Turn the printer off, wait ten seconds, then turn it back on.: "プリンターの電源を切り、10秒待ってから再び電源を入れてください。"
   Turn the printer's lights on or off: プリンターのライトをオン/オフ
+  Turn the screws, then probe again until the bed is level: 'ネジを回し、ベッドが水平になるまで再測定'
   Two belt paths: 2つのベルト経路
   Two configuration sections define the same command.: '2つの設定セクションが同じコマンドを定義しています。'
   Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper's message names the pin.: 2 つの機能が同じピンを使っているか、Klipper が受け付けない形式でピンが書かれています。Klipper のメッセージにピン名が示されています。
@@ -6679,6 +6694,7 @@ translations:
   'helixscreen.env ignored: writable by other users': 'helixscreen.env は無視されました：他のユーザーが書き込み可能です'
   'helixscreen.env ignored: {}': 'helixscreen.env は無視されました：{}'
   homes, then moves fast: 原点復帰後に高速移動
+  homes, then probes: '原点復帰後に測定'
   hotend: "ホットエンド"
   idle: アイドル
   in unit {} slot {}: 'ユニット {} スロット {}'
@@ -6764,6 +6780,7 @@ translations:
   reset at {} h: '{} 時間時点でリセット'
   runs on its own: 自動で進む
   right where the paper dragged last time: "前回紙が引っかかった位置ちょうど"
+  screwdriver or hex key: 'ドライバーまたは六角レンチ'
   set manually: '手動設定'
   similar color: 近い色
   sleep {} min: '{}分でスリープ'

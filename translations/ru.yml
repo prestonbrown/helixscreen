@@ -1115,6 +1115,8 @@ translations:
   ? Check this head's feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn.
   : 'Проверьте фидер этой головки на замятие филамента, затем снова загрузите головку. Если мотор всё ещё не вращается, перезапустите принтер.'
   Check your heater's rating (typically 40-60W for hotends): Проверьте мощность нагревателя (обычно 40–60W для хотэндов)
+  Checked {} · finds the speeds that leave fine vertical lines: 'Проверено {} · находит скорости, оставляющие тонкие вертикальные линии'
+  Checked {} · shows how far to turn each screw: 'Проверено {} · показывает, на сколько повернуть каждый винт'
   Checking: Проверка
   Checking Spoolman server...: Проверка сервера Spoolman...
   Checking accelerometer...: Проверка акселерометра...
@@ -2253,6 +2255,7 @@ translations:
   Finding the cutter: "Поиск резака"
   Finding where the print stopped...: Поиск места, где остановилась печать...
   Finds the filament cutter's position: "Находит положение резака филамента"
+  Finds the speeds that leave fine vertical lines: 'Находит скорости, оставляющие тонкие вертикальные линии'
   Fine: Точно
   Fine Inner: Точно (внутренний)
   Fine Outer: Точно (внешний)
@@ -2573,6 +2576,7 @@ translations:
   Homes X and Y: "Паркует X и Y"
   Homes X and Y if needed: "При необходимости паркует X и Y"
   Homes the printer: "Паркует принтер"
+  Homes, then probes beside each bed screw: 'Парковка, затем измерение рядом с каждым винтом стола'
   Homing: Парковка
   Homing AFC system...: Парковка системы AFC...
   Homing Failed: 'Ошибка парковки'
@@ -3543,6 +3547,7 @@ translations:
   No shared peaks: "Нет общих пиков"
   No slot currently matches.: 'Сейчас нет подходящего слота.'
   No speed shook the printer clearly more than the rest.: 'Ни на одной скорости принтер не трясло заметно сильнее, чем на остальных.'
+  No speed stood out: 'Ни одна скорость не выделилась'
   No spool assigned: Катушка не назначена
   No spool linked: 'Катушка не привязана'
   No spools found — tap to retry: Катушки не найдены — нажмите для повтора
@@ -3600,6 +3605,7 @@ translations:
   Not available now: Сейчас недоступно
   Not available on Android: Недоступно на Android
   Not calibrated: Не откалиброван
+  Not checked yet: 'Ещё не проверено'
   Not compared yet: Ещё не сравнивались
   Not configured: Не настроено
   Not connected: Не подключен
@@ -4201,6 +4207,7 @@ translations:
   Probe readings don't agree: Показания зонда не совпадают
   Probe scan calibration: "Калибровка сканирования датчика"
   Probe the bed: Измерить стол
+  Probe the screws: 'Измерить винты'
   Probe triggered too early: 'Зонд сработал слишком рано'
   Probing Bed Mesh: Зондирование сетки стола
   Probing Bed Mesh...: Зондирование сетки стола...
@@ -4637,6 +4644,7 @@ translations:
 
   Run the pass: 'Запустить проход'
   Run when needed: 'Запускать при необходимости'
+  Run the check: 'Запустить проверку'
   Run the official firmware update again so every board is updated, then restart.: 'Снова запустите официальное обновление прошивки, чтобы обновить все платы, затем перезапустите.'
   Run {}?: Запустить {}?
   Running loose: 'Ослаблен'
@@ -4964,7 +4972,9 @@ translations:
   Show whatever curves you last had visible on the full graph.: Показывать те кривые, что были видны на полном графике в последний раз.
   Showing the 50 newest files. See more in the printer's web UI.: 'Показаны 50 последних файлов. Остальные - в веб-интерфейсе принтера.'
   Shown with the other sensors: 'Показывается вместе с другими датчиками'
+  Shows how far to turn each screw: 'Показывает, на сколько повернуть каждый винт'
   Shows the new K next to the old one. You choose to save it: Показывает новый K рядом со старым. Сохранять или нет, решаете вы
+  Shows which way and how far to turn each one: 'Показывает, в какую сторону и на сколько повернуть каждый'
   Shuffle: 'По очереди'
   Shut down or restart the host: Выключение или перезагрузка хоста
   Shutdown: Выключение
@@ -5060,6 +5070,7 @@ translations:
   Speed of prime movement: Скорость движения подачи
   Speed of retraction movement: Скорость ретракта
   Speed used to push filament out of the box (mm/s): Скорость выталкивания филамента из коробки (мм/с)
+  Speeds to avoid: 'Скорости, которых следует избегать'
   Spool: Катушка
   'Spool #': Катушка №
   'Spool #{}': 'Катушка #{}'
@@ -5828,6 +5839,8 @@ translations:
   The toolhead on the carriage is not the one the printer expected.: 'Печатающая головка на каретке не та, которую ожидал принтер.'
   ? The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. It takes about {0} minutes and it is loud. The speeds that shake most are the ones to keep your outer walls away from.
   : 'Печатающая головка движется взад и вперёд на скоростях от 20 до 300 mm/s, а акселерометр измеряет, насколько сильно трясёт каждый мотор. Это займёт около {0} минут и будет шумно. Скорости с самой сильной тряской и есть те, которых следует избегать для внешних стенок.'
+  ? The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. The speeds that shake most are the ones to keep your outer walls away from.
+  : 'Печатающая головка движется взад и вперёд на скоростях от 20 до 300 mm/s, а акселерометр измеряет, насколько сильно трясёт каждый мотор. Скорости с самой сильной тряской и есть те, которых следует избегать для внешних стенок.'
   The toolhead sensor indicates filament is already loaded. Proceed with load anyway?: Датчик печатающей головки показывает, что филамент уже загружен. Всё равно продолжить загрузку?
   The toolhead sensor indicates no filament is present. Proceed with unload anyway?: Датчик печатающей головки показывает, что филамент отсутствует. Всё равно продолжить выгрузку?
   The toolhead sensor went empty, and no other lane holds the same type and color, or backup is off.: Датчик печатающей головки показывает пусто, а другого канала с тем же типом и цветом нет или резерв выключен.
@@ -6048,6 +6061,7 @@ translations:
   ? This {0} looks like it has {1} ({2}% confidence), but it is set up for {3}. A wrong profile applies incorrect pre-print options and presets.
   : 'Похоже, на этом {0} есть {1} (уверенность {2}%), но он настроен для {3}. Неверный профиль применяет неправильные параметры перед печатью и пресеты.'
   Thorough: Тщательно
+  Thread: 'Резьба'
   Three towers, one value each: "Три башни, по одному значению"
   Thumbnail Only: Только миниатюра
   'Thumbnail: ': 'Миниатюра: '
@@ -6231,6 +6245,7 @@ translations:
   Turn the printer off and back on: "Выключите принтер и снова включите"
   Turn the printer off, wait ten seconds, then turn it back on.: "Выключите принтер, подождите десять секунд и снова включите его."
   Turn the printer's lights on or off: Включить или выключить подсветку
+  Turn the screws, then probe again until the bed is level: 'Поверните винты и измеряйте снова, пока стол не станет ровным'
   Two belt paths: Два пути ремней
   Two configuration sections define the same command.: 'Две секции конфигурации определяют одну и ту же команду.'
   Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper's message names the pin.: Две функции используют один пин, или пин записан в форме, которую Klipper не принимает. Пин указан в сообщении Klipper.
@@ -6771,6 +6786,7 @@ translations:
   'helixscreen.env ignored: writable by other users': 'helixscreen.env проигнорирован: доступен на запись другим пользователям'
   'helixscreen.env ignored: {}': 'helixscreen.env проигнорирован: {}'
   homes, then moves fast: парковка, затем быстрые движения
+  homes, then probes: 'парковка, затем измерение'
   hotend: "хотенда"
   idle: простой
   in unit {} slot {}: 'в блоке {} слот {}'
@@ -6856,6 +6872,7 @@ translations:
   reset at {} h: 'сброс на {} ч'
   runs on its own: работает сам
   right where the paper dragged last time: "ровно там, где бумага цеплялась в прошлый раз"
+  screwdriver or hex key: 'отвёртка или шестигранник'
   set manually: 'вручную'
   similar color: похожий цвет
   sleep {} min: сон через {} мин

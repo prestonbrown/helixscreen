@@ -4,8 +4,8 @@
 <!-- One numbered line of what a calibration does, in the settings column of
      calibration_intro: the step number in the secondary color, then the text,
      which wraps: static in `text`, or the string subject `bind_text` for a step
-     whose text comes from data. 480x272 has no room for them, so each step
-     hides there. -->
+     whose text comes from data. 480x272 has no room for them: the intro hides
+     its settings there with settings_micro_hidden="1". -->
 <component>
   <api>
     <prop name="number" type="string" default="1"/>
@@ -16,7 +16,6 @@
   <view extends="lv_obj"
         width="100%" height="content" style_pad_all="0" style_pad_gap="#space_md" style_bg_opa="0"
         style_border_width="0" flex_flow="row" scrollable="false">
-    <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
     <text_small width="#space_lg" text="$number" style_text_font="#cal_font_subtitle" style_text_color="#secondary"/>
     <text_small name="cal_intro_step_text"
                 width="0" flex_grow="1" text="$text" translation_tag="$text_tag" bind_text="$bind_text"

@@ -1071,6 +1071,8 @@ translations:
   ? Check this head's feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn.
   : 'Vérifiez que l''alimentateur de cette tête n''est pas bourré de filament, puis rechargez la tête. Redémarrez l''imprimante si le moteur ne tourne toujours pas.'
   Check your heater's rating (typically 40-60W for hotends): Vérifiez la puissance de votre chauffage (généralement 40-60W pour les hotends)
+  Checked {} · finds the speeds that leave fine vertical lines: 'Vérifié {} · trouve les vitesses qui laissent de fines lignes verticales'
+  Checked {} · shows how far to turn each screw: 'Vérifié {} · indique de combien tourner chaque vis'
   Checking: Vérification
   Checking Spoolman server...: Vérification du serveur Spoolman...
   Checking accelerometer...: Vérification de l'accéléromètre...
@@ -2205,6 +2207,7 @@ translations:
   Finding the cutter: "Recherche du coupeur"
   Finding where the print stopped...: Recherche de l'endroit où l'impression s'est arrêtée...
   Finds the filament cutter's position: "Trouve la position du coupeur de filament"
+  Finds the speeds that leave fine vertical lines: 'Trouve les vitesses qui laissent de fines lignes verticales'
   Fine: Fin
   Fine Inner: Fin intérieur
   Fine Outer: Fin extérieur
@@ -2521,6 +2524,7 @@ translations:
   Homes X and Y: "Fait l'origine de X et Y"
   Homes X and Y if needed: "Fait l'origine de X et Y si nécessaire"
   Homes the printer: "Fait l'origine de l'imprimante"
+  Homes, then probes beside each bed screw: 'Prise d''origine, puis palpage à côté de chaque vis du plateau'
   Homing: Mise à l'origine
   Homing AFC system...: Référence du système AFC...
   Homing Failed: 'Échec de la prise d''origine'
@@ -3491,6 +3495,7 @@ translations:
   No shared peaks: "Aucun pic commun"
   No slot currently matches.: 'Aucun slot ne correspond actuellement.'
   No speed shook the printer clearly more than the rest.: 'Aucune vitesse n''a fait vibrer l''imprimante nettement plus que les autres.'
+  No speed stood out: 'Aucune vitesse ne s''est démarquée'
   No spool assigned: Aucune bobine assignée
   No spool linked: 'Aucune bobine liée'
   No spools found — tap to retry: Aucune bobine trouvée — appuyez pour réessayer
@@ -3548,6 +3553,7 @@ translations:
   Not available now: Indisponible pour le moment
   Not available on Android: Non disponible sur Android
   Not calibrated: Non calibré
+  Not checked yet: 'Pas encore vérifié'
   Not compared yet: Pas encore comparé
   Not configured: Non configuré
   Not connected: Non connecté
@@ -4137,6 +4143,7 @@ translations:
   Probe readings don't agree: Les mesures de la sonde ne concordent pas
   Probe scan calibration: "Calibration du balayage de la sonde"
   Probe the bed: Palper le plateau
+  Probe the screws: 'Palper les vis'
   Probe triggered too early: 'Sonde déclenchée trop tôt'
   Probing Bed Mesh: Palpage du maillage du plateau
   Probing Bed Mesh...: Palpage du maillage du plateau...
@@ -4569,6 +4576,7 @@ translations:
 
   Run the pass: 'Lancer le passage'
   Run when needed: 'À lancer si besoin'
+  Run the check: 'Lancer la vérification'
   Run the official firmware update again so every board is updated, then restart.: 'Relancez la mise à jour officielle du firmware pour que chaque carte soit à jour, puis redémarrez.'
   Run {}?: Exécuter {} ?
   Running loose: 'Détendu'
@@ -4896,7 +4904,9 @@ translations:
   Show whatever curves you last had visible on the full graph.: Afficher les dernières courbes visibles sur le graphique complet.
   Showing the 50 newest files. See more in the printer's web UI.: 'Les 50 fichiers les plus récents sont affichés. Consultez les autres dans l''interface web de l''imprimante.'
   Shown with the other sensors: 'Affiché avec les autres capteurs'
+  Shows how far to turn each screw: 'Indique de combien tourner chaque vis'
   Shows the new K next to the old one. You choose to save it: Affiche le nouveau K à côté de l'ancien. Vous choisissez de l'enregistrer
+  Shows which way and how far to turn each one: 'Indique dans quel sens et de combien tourner chacune'
   Shuffle: 'Alterner'
   Shut down or restart the host: Éteindre ou redémarrer l'hôte
   Shutdown: Éteindre
@@ -4992,6 +5002,7 @@ translations:
   Speed of prime movement: Vitesse du mouvement d'amorçage
   Speed of retraction movement: Vitesse du mouvement de rétraction
   Speed used to push filament out of the box (mm/s): Vitesse utilisée pour pousser le filament hors de la boîte (mm/s)
+  Speeds to avoid: 'Vitesses à éviter'
   Spool: Bobine
   'Spool #': Bobine n°
   'Spool #{}': 'Bobine #{}'
@@ -5752,6 +5763,8 @@ translations:
   The toolhead on the carriage is not the one the printer expected.: 'La tête d''outil sur le chariot n''est pas celle attendue par l''imprimante.'
   ? The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. It takes about {0} minutes and it is loud. The speeds that shake most are the ones to keep your outer walls away from.
   : 'La tête d''outil fait des allers-retours à des vitesses de 20 à 300 mm/s pendant que l''accéléromètre mesure la vibration de chaque moteur. Cela prend environ {0} minutes et c''est bruyant. Les vitesses qui vibrent le plus sont celles dont il faut éloigner vos parois externes.'
+  ? The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. The speeds that shake most are the ones to keep your outer walls away from.
+  : 'La tête d''outil fait des allers-retours à des vitesses de 20 à 300 mm/s pendant que l''accéléromètre mesure la vibration de chaque moteur. Les vitesses qui vibrent le plus sont celles dont il faut éloigner vos parois externes.'
   The toolhead sensor indicates filament is already loaded. Proceed with load anyway?: Le capteur de la tête d'outil indique que du filament est déjà chargé. Procéder au chargement quand même ?
   The toolhead sensor indicates no filament is present. Proceed with unload anyway?: Le capteur de la tête d'outil indique qu'aucun filament n'est présent. Procéder au déchargement quand même ?
   The toolhead sensor went empty, and no other lane holds the same type and color, or backup is off.: Le capteur de la tête d'outil est passé à vide, et aucune autre voie ne contient le même type et la même couleur, ou le secours est désactivé.
@@ -5972,6 +5985,7 @@ translations:
   ? This {0} looks like it has {1} ({2}% confidence), but it is set up for {3}. A wrong profile applies incorrect pre-print options and presets.
   : 'Cette {0} semble avoir {1} ({2} % de confiance), mais elle est configurée pour {3}. Un profil erroné applique des options et des préréglages de pré-impression incorrects.'
   Thorough: Approfondi
+  Thread: 'Filetage'
   Three towers, one value each: "Trois tours, une valeur chacune"
   Thumbnail Only: Miniature uniquement
   'Thumbnail: ': 'Miniature : '
@@ -6155,6 +6169,7 @@ translations:
   Turn the printer off and back on: "Éteignez l'imprimante puis rallumez-la"
   Turn the printer off, wait ten seconds, then turn it back on.: "Éteignez l'imprimante, attendez dix secondes, puis rallumez-la."
   Turn the printer's lights on or off: Allumer ou éteindre les lumières
+  Turn the screws, then probe again until the bed is level: 'Tournez les vis, puis palpez à nouveau jusqu''à ce que le plateau soit de niveau'
   Two belt paths: Deux trajets de courroie
   Two configuration sections define the same command.: 'Deux sections de la configuration définissent la même commande.'
   Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper's message names the pin.: Deux fonctions utilisent la même broche, ou une broche est écrite sous une forme que Klipper n'accepte pas. Le message de Klipper indique la broche.
@@ -6691,6 +6706,7 @@ translations:
   'helixscreen.env ignored: writable by other users': 'helixscreen.env ignoré : accessible en écriture aux autres utilisateurs'
   'helixscreen.env ignored: {}': 'helixscreen.env ignoré : {}'
   homes, then moves fast: prise d'origine, puis mouvements rapides
+  homes, then probes: 'prise d''origine, puis palpage'
   hotend: "hotend"
   idle: inactif
   in unit {} slot {}: dans l'unité {} slot {}
@@ -6776,6 +6792,7 @@ translations:
   reset at {} h: 'réinitialisé à {} h'
   runs on its own: fonctionne seul
   right where the paper dragged last time: "pile là où le papier a frotté la dernière fois"
+  screwdriver or hex key: 'tournevis ou clé Allen'
   set manually: 'manuel'
   similar color: couleur proche
   sleep {} min: veille dans {} min

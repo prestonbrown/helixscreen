@@ -4,18 +4,60 @@
      0 Start, 1 Running, 2 Results, 3 Error. MotorRipplePanel owns every subject here
      and draws the chart into ripple_chart. -->
 <component>
+  <styles>
+    <!-- The intro brings its own margins; the other views pad the content. -->
+    <style name="content_padded" pad_all="#space_md" pad_row="#space_sm"/>
+    <style name="content_flush" pad_all="0" pad_row="0"/>
+  </styles>
   <view name="motor_ripple_panel" extends="overlay_panel" title="Vertical Artifact Check" bg_color="#screen_bg">
-    <overlay_panel-overlay_content style_pad_all="#space_md"
-                                   scrollable="false" flex_flow="column" style_pad_gap="#space_sm">
-      <!-- START (0) -->
+    <overlay_panel-overlay_content scrollable="false" flex_flow="column">
+      <bind_style_if_not_eq name="content_padded" subject="ripple_view" ref_value="0"/>
+      <bind_style_if_eq name="content_flush" subject="ripple_view" ref_value="0"/>
+      <!-- START (0): the intro -->
       <lv_obj name="ripple_start"
-              width="100%" flex_grow="1" style_pad_all="0" flex_flow="column" style_pad_gap="#space_sm" scroll_dir="ver">
+              width="100%" flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false">
         <bind_flag_if_not_eq subject="ripple_view" flag="hidden" ref_value="0"/>
-        <text_body width="100%" long_mode="wrap" bind_text="ripple_intro_text"/>
-        <lv_obj width="100%" flex_grow="1" style_pad_all="0" scrollable="false"/>
-        <ui_button name="btn_ripple_start" width="100%" text="Start" moves_machine="true">
-          <event_cb trigger="clicked" callback="on_ripple_start"/>
-        </ui_button>
+        <calibration_intro name="ripple_intro"
+                           settings_micro_hidden="1" left_label="Now" right_label="What it does"
+                           primary_name="btn_ripple_start" primary_text="Run the check"
+                           primary_callback="on_ripple_start" primary_moves_machine="true"
+                           status_subject="ripple_intro_time">
+          <!-- The last check's speeds to avoid, as the print-start warning uses them -->
+          <lv_obj name="ripple_now_card"
+                  width="100%" height="content" style_radius="#border_radius" style_bg_color="#elevated_bg"
+                  style_bg_opa="24%" style_border_width="0" style_pad_hor="#space_md" style_pad_ver="#space_md"
+                  style_pad_gap="#space_xxs" flex_flow="column" scrollable="false">
+            <text_small name="ripple_now_avoid"
+                        width="100%" text="Speeds to avoid" style_text_font="#cal_font_name" style_text_color="#text">
+              <bind_flag_if_not_eq subject="ripple_now" flag="hidden" ref_value="1"/>
+            </text_small>
+            <text_small name="ripple_now_speeds"
+                        width="100%" bind_text="ripple_now_speeds" style_text_font="#cal_font_mono"
+                        style_text_color="#text">
+              <bind_flag_if_not_eq subject="ripple_now" flag="hidden" ref_value="1"/>
+            </text_small>
+            <text_small name="ripple_now_clear"
+                        width="100%" text="No speed stood out" style_text_font="#cal_font_name" style_text_color="#text">
+              <bind_flag_if_not_eq subject="ripple_now" flag="hidden" ref_value="2"/>
+            </text_small>
+            <text_small name="ripple_now_never"
+                        width="100%" text="Not checked yet" style_text_font="#cal_font_name" style_text_color="#text">
+              <bind_flag_if_not_eq subject="ripple_now" flag="hidden" ref_value="0"/>
+            </text_small>
+          </lv_obj>
+          <text_small name="ripple_now_caption"
+                      width="100%" bind_text="ripple_now_caption" style_text_font="#cal_font_detail"
+                      style_text_color="#text_muted"/>
+          <calibration_intro-settings>
+            <text_small name="ripple_intro_desc"
+                        width="100%" bind_text="ripple_intro_text" style_text_font="#cal_font_subtitle"
+                        style_text_color="#text_muted" style_text_line_space="#space_xxs"/>
+          </calibration_intro-settings>
+          <calibration_intro-badges>
+            <cal_intro_badge name="ripple_badge_loud" text="loud" variant="warm"/>
+            <cal_intro_badge name="ripple_badge_moves" text="homes, then moves fast"/>
+          </calibration_intro-badges>
+        </calibration_intro>
       </lv_obj>
 
       <!-- RUNNING (1) and RESULTS (2) share the chart -->

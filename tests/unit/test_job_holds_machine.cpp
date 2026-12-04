@@ -387,6 +387,7 @@ constexpr GuardedFile kGuardedFiles[] = {
     {"ui_xml/plr_wizard_overlay.xml", 3},
     {"ui_xml/motion_panel.xml", 8},
     {"ui_xml/motor_ripple_panel.xml", 1},
+    {"ui_xml/screws_tilt_panel.xml", 1},
     {"ui_xml/components/move_preset_grid.xml", 11},
     {"ui_xml/components/motion_bed_map.xml", 2},
     // Every layout's home key; the layouts themselves hold only components.
@@ -739,7 +740,6 @@ constexpr const char* kNoMachineControlFiles[] = {
     "ui_xml/retraction_settings_overlay.xml",
     "ui_xml/runout_guidance_modal.xml",
     "ui_xml/runout_other_head_modal.xml",
-    "ui_xml/screws_tilt_panel.xml",
     "ui_xml/screws_tilt_share_modal.xml",
     "ui_xml/security_settings_overlay.xml",
     "ui_xml/sensor_row.xml",

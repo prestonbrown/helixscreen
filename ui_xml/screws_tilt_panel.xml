@@ -23,49 +23,69 @@
 
     <px name="panel_button_width" value="140"/>
   </consts>
-  <!-- Responsive constants (bed_diagram_height, screw_indicator_*) defined in globals.xml -->
+  <styles>
+    <!-- The intro brings its own margins; the other states pad the content. -->
+    <style name="content_padded" pad_all="#space_lg" pad_row="#space_md"/>
+    <style name="content_flush" pad_all="0" pad_row="0"/>
+  </styles>
   <view name="screws_tilt_panel"
         extends="lv_obj" width="#overlay_width_transient" height="100%" align="right_mid" style_bg_opa="255"
         style_bg_color="#card_bg" style_pad_all="0" style_border_width="0" scrollable="false" flex_flow="column">
     <!-- Header Bar -->
     <header_bar name="overlay_header" title="Bed Screw Adjustment"/>
     <!-- Content Area -->
-    <lv_obj name="overlay_content"
-            width="100%" flex_grow="1" style_pad_all="#space_lg" flex_flow="column" style_pad_gap="#space_md"
-            scrollable="false">
+    <lv_obj name="overlay_content" width="100%" flex_grow="1" flex_flow="column" scrollable="false">
+      <bind_style_if_not_eq name="content_padded" subject="screws_tilt_state" ref_value="0"/>
+      <bind_style_if_eq name="content_flush" subject="screws_tilt_state" ref_value="0"/>
       <!-- Disable content when printer not connected or klippy not ready -->
       <bind_state_if_not_eq subject="nav_buttons_enabled" state="disabled" ref_value="1"/>
       <!-- ================================================================== -->
-      <!-- STATE: IDLE - Instructions and Start Button -->
+      <!-- STATE: IDLE - the intro                                            -->
       <!-- ================================================================== -->
       <lv_obj name="state_idle"
-              width="100%" flex_grow="1" style_pad_all="0" flex_flow="column" style_flex_main_place="center"
-              style_flex_cross_place="center" style_pad_gap="#space_lg" scrollable="false">
+              width="100%" flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false">
         <bind_flag_if_not_eq subject="screws_tilt_state" flag="hidden" ref_value="0"/>
-        <!-- Instructions -->
-        <lv_obj width="100%" style_pad_all="0" flex_flow="column" style_pad_gap="#space_sm">
-          <text_heading width="100%" text="Manual Bed Leveling" style_text_align="center"/>
-          <text_small width="100%"
-                      text="This tool probes each bed screw and tells you how much to adjust." style_text_align="center"/>
-          <!-- Generic text - not hex-key specific -->
-          <text_small width="100%"
-                      text="Have your bed adjustment tool (screwdriver, hex-key, etc.) ready if your bed isn't adjusted with thumb wheels or some other built-in mechanism."
-                      style_text_align="center"/>
-        </lv_obj>
-        <!-- Steps Preview -->
-        <lv_obj width="90%"
-                height="content" style_bg_color="#section_bg_color" style_radius="#border_radius"
-                style_pad_all="#space_lg" flex_flow="column" style_pad_gap="#space_xs">
-          <text_small width="100%" text="1. Printer will home and probe each screw"/>
-          <text_small width="100%" text="2. Results show how much to turn each screw"/>
-          <text_small width="100%" text="3. Adjust screws, then re-probe to verify"/>
-          <text_small width="100%" text="4. Repeat until bed is level"/>
-        </lv_obj>
-        <!-- Start Button -->
-        <ui_button name="btn_start"
-                   width="content" style_min_width="#panel_button_width" style_pad_hor="#space_sm" text="Start Probing">
-          <event_cb trigger="clicked" callback="screws_tilt_start_cb"/>
-        </ui_button>
+        <calibration_intro name="screws_intro"
+                           settings_micro_hidden="1" left_label="Now" right_label="What it does"
+                           primary_name="btn_start" primary_text="Probe the screws"
+                           primary_callback="screws_tilt_start_cb" primary_moves_machine="true"
+                           status_subject="screws_tilt_intro_time">
+          <!-- The screws and their thread, as printer.cfg has them -->
+          <lv_obj name="screws_now_card"
+                  width="100%" height="content" style_radius="#border_radius" style_bg_color="#elevated_bg"
+                  style_bg_opa="24%" style_border_width="0" style_pad_hor="#space_md" style_pad_ver="#space_xs"
+                  style_pad_gap="0" flex_flow="column" scrollable="false">
+            <lv_obj name="screws_now_count"
+                    width="100%" height="content" style_pad_hor="0" style_pad_ver="#space_sm" style_pad_gap="#space_xs"
+                    style_bg_opa="0" style_border_width="1" style_border_side="bottom" style_border_color="#border"
+                    flex_flow="row" style_flex_cross_place="center" scrollable="false">
+              <bind_flag_if_eq subject="screws_tilt_intro_count" flag="hidden" ref_value="0"/>
+              <text_small text="Bed screws" flex_grow="1" style_text_font="#cal_font_name" style_text_color="#text"/>
+              <text_small bind_text="screws_tilt_intro_count"
+                          bind_text-fmt="%d" style_text_font="#cal_font_mono" style_text_color="#text"/>
+            </lv_obj>
+            <lv_obj name="screws_now_thread"
+                    width="100%" height="content" style_pad_hor="0" style_pad_ver="#space_sm" style_pad_gap="#space_xs"
+                    style_bg_opa="0" style_border_width="0" flex_flow="row" style_flex_cross_place="center"
+                    scrollable="false">
+              <text_small text="Thread" flex_grow="1" style_text_font="#cal_font_name" style_text_color="#text"/>
+              <text_small bind_text="screws_tilt_intro_thread" style_text_font="#cal_font_mono" style_text_color="#text"/>
+            </lv_obj>
+          </lv_obj>
+          <text_small name="screws_now_caption"
+                      width="100%" bind_text="screws_tilt_intro_caption" style_text_font="#cal_font_detail"
+                      style_text_color="#text_muted"/>
+          <calibration_intro-settings>
+            <cal_intro_step name="screws_intro_step_0" number="1" text="Homes, then probes beside each bed screw"/>
+            <cal_intro_step name="screws_intro_step_1" number="2" text="Shows which way and how far to turn each one"/>
+            <cal_intro_step name="screws_intro_step_2"
+                            number="3" text="Turn the screws, then probe again until the bed is level"/>
+          </calibration_intro-settings>
+          <calibration_intro-badges>
+            <cal_intro_badge name="screws_badge_moves" text="homes, then probes"/>
+            <cal_intro_badge name="screws_badge_tool" text="screwdriver or hex key"/>
+          </calibration_intro-badges>
+        </calibration_intro>
       </lv_obj>
       <!-- ================================================================== -->
       <!-- STATE: PROBING - Waiting for probe to complete -->
