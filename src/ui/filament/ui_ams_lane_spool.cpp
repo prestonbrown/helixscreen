@@ -75,7 +75,8 @@ static SpoolVisual create_spool_visual(lv_obj_t* container, int32_t spool_size) 
         spool_size = helix::ui::ams_slot_spool_size();
     sv.spool_size = spool_size;
 
-    int32_t container_size = spool_size + helix::ui::kAmsLaneSpoolBadgeMarginPx; // badge slack
+    int32_t container_size =
+        spool_size + helix::ui_px(helix::ui::kAmsLaneSpoolBadgeMarginPx); // badge slack
     lv_obj_set_size(container, container_size, container_size);
 
     // Created first so it draws behind every spool layer.

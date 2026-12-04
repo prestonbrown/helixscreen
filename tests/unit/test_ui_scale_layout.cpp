@@ -16,8 +16,10 @@
 
 #include "ui_breakpoint.h"
 #include "ui_panel_print_select.h"
+#include "ui_switch.h"
 
 #include "../test_fixtures.h"
+#include "border_radius_sizes.h"
 #include "display_metrics.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "helix-xml/src/xml/lv_xml_component.h"
@@ -25,6 +27,7 @@
 #include "lvgl/lvgl.h"
 #include "theme_manager.h"
 
+#include <optional>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
@@ -52,6 +55,19 @@ class ScopedScaledDisplay {
     }
     ScopedScaledDisplay(const ScopedScaledDisplay&) = delete;
     ScopedScaledDisplay& operator=(const ScopedScaledDisplay&) = delete;
+};
+
+/// The UI scale for one scope, back to 1.0 however the scope ends.
+class ScopedScale {
+  public:
+    explicit ScopedScale(double scale) {
+        DisplayMetrics::set_active_scale(scale);
+    }
+    ~ScopedScale() {
+        DisplayMetrics::set_active_scale(1.0);
+    }
+    ScopedScale(const ScopedScale&) = delete;
+    ScopedScale& operator=(const ScopedScale&) = delete;
 };
 
 std::string global_const(const char* name) {
@@ -145,7 +161,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "A scaled UI steps every font token up, whatev
 TEST_CASE_METHOD(LVGLTestFixture, "A component's own px consts scale with the UI",
                  "[ui_scale][theme]") {
     helix::install_xml_px_scale();
-    DisplayMetrics::set_active_scale(1.5);
+    std::optional<ScopedScale> scale(1.5);
     REQUIRE(lv_xml_register_component_from_data("ui_scale_probe", R"(
         <component>
           <consts>
@@ -159,7 +175,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "A component's own px consts scale with the UI
           </consts>
           <view extends="lv_obj"/>
         </component>)") == LV_RESULT_OK);
-    DisplayMetrics::set_active_scale(1.0);
+    scale.reset();
 
     lv_xml_component_scope_t* scope = lv_xml_component_get_scope("ui_scale_probe");
     REQUIRE(scope != nullptr);
@@ -222,7 +238,7 @@ TEST_CASE("A literal length scales only when it is a plain number", "[ui_scale][
     auto scaled = [&buf](const char* value) {
         return std::string(lv_xml_scale_px_literal(value, buf, sizeof(buf)));
     };
-    DisplayMetrics::set_active_scale(1.5);
+    std::optional<ScopedScale> scale(1.5);
     CHECK(scaled("240") == "360");
     CHECK(scaled("-10") == "-15");
     CHECK(scaled("1") == "2");
@@ -232,14 +248,14 @@ TEST_CASE("A literal length scales only when it is a plain number", "[ui_scale][
         INFO(kept);
         CHECK(scaled(kept) == kept);
     }
-    DisplayMetrics::set_active_scale(1.0);
+    scale.reset();
     CHECK(scaled("240") == "240");
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "A parsed view grows every literal length exactly once",
                  "[ui_scale][xml]") {
     helix::install_xml_px_scale();
-    DisplayMetrics::set_active_scale(1.5);
+    std::optional<ScopedScale> scale(1.5);
     // The child takes a size as a prop, with a literal default.
     REQUIRE(lv_xml_register_component_from_data("ui_scale_child", R"(
         <component>
@@ -263,12 +279,12 @@ TEST_CASE_METHOD(LVGLTestFixture, "A parsed view grows every literal length exac
             </lv_obj>
             <ui_scale_child name="defaulted"/>
             <ui_scale_child name="from_const" side="#probe_pad"/>
-            <ui_scale_child name="written" side="40" width="40"/>
+            <ui_scale_child name="written" side="40"/>
           </view>
         </component>)") == LV_RESULT_OK);
     auto* root =
         static_cast<lv_obj_t*>(lv_xml_create(lv_screen_active(), "ui_scale_parent", nullptr));
-    DisplayMetrics::set_active_scale(1.0);
+    scale.reset();
     REQUIRE(root != nullptr);
     lv_obj_update_layout(root);
 
@@ -293,10 +309,62 @@ TEST_CASE_METHOD(LVGLTestFixture, "A parsed view grows every literal length exac
     REQUIRE(written != nullptr);
     CHECK(lv_obj_get_width(defaulted) == 36);
     CHECK(lv_obj_get_width(from_const) == 30);
-    // The instance's own width is a length it wrote; scaled once at the instance.
+    // A number the instance writes into a prop the component uses as a length
+    // scales once, as its default does.
     CHECK(lv_obj_get_width(written) == 60);
+    CHECK(lv_obj_get_height(written) == 60);
 
     lv_obj_delete(root);
     lv_xml_component_unregister("ui_scale_parent");
     lv_xml_component_unregister("ui_scale_child");
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "The nav strip takes the tier the scaled layout is on",
+                 "[ui_scale][theme]") {
+    int32_t nav_unscaled = 0;
+    {
+        ScopedScaledDisplay unscaled(1280, 800, 1.0);
+        nav_unscaled = std::stoi(global_const("nav_width"));
+    }
+    ScopedScaledDisplay scaled(1920, 1200, 1.5);
+    CHECK(std::stoi(global_const("nav_width")) == DisplayMetrics::scaled_px(nav_unscaled, 1.5));
+}
+
+TEST_CASE_METHOD(XMLTestFixture, "A switch grows with the UI scale", "[ui_scale][ui_switch]") {
+    int32_t w_unscaled = 0;
+    int32_t h_unscaled = 0;
+    {
+        ScopedScaledDisplay unscaled(1280, 800, 1.0);
+        lv_obj_t* sw = ui_switch_create_themed(test_screen(), "medium");
+        REQUIRE(sw != nullptr);
+        w_unscaled = lv_obj_get_style_width(sw, LV_PART_MAIN);
+        h_unscaled = lv_obj_get_style_height(sw, LV_PART_MAIN);
+        lv_obj_delete(sw);
+    }
+    ScopedScaledDisplay scaled(1920, 1200, 1.5);
+    lv_obj_t* sw = ui_switch_create_themed(test_screen(), "medium");
+    REQUIRE(sw != nullptr);
+    CHECK(lv_obj_get_style_width(sw, LV_PART_MAIN) == DisplayMetrics::scaled_px(w_unscaled, 1.5));
+    CHECK(lv_obj_get_style_height(sw, LV_PART_MAIN) == DisplayMetrics::scaled_px(h_unscaled, 1.5));
+    lv_obj_delete(sw);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "A theme's corner radius grows with the UI scale",
+                 "[ui_scale][theme]") {
+    constexpr int kRounded = 4; // BorderRadiusSizes "Rounded"
+    constexpr int kFull = helix::BorderRadiusSizes::kSizeCount - 1;
+    int surface_unscaled = 0;
+    int button_unscaled = 0;
+    {
+        ScopedScaledDisplay unscaled(1280, 800, 1.0);
+        surface_unscaled = helix::theme_border_radius_px(nullptr, kRounded);
+        button_unscaled = helix::theme_button_radius_px(nullptr, kRounded);
+    }
+    ScopedScaledDisplay scaled(1920, 1200, 1.5);
+    CHECK(helix::theme_border_radius_px(nullptr, kRounded) ==
+          DisplayMetrics::scaled_px(surface_unscaled, 1.5));
+    CHECK(helix::theme_button_radius_px(nullptr, kRounded) ==
+          DisplayMetrics::scaled_px(button_unscaled, 1.5));
+    // "Full" is a pill sentinel, not a length.
+    CHECK(helix::theme_button_radius_px(nullptr, kFull) == 9999);
 }

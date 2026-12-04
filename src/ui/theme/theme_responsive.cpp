@@ -9,6 +9,7 @@
 #include "ui_switch.h"
 
 #include "asset_manager.h"
+#include "border_radius_sizes.h"
 #include "content_width_cap.h"
 #include "display_metrics.h"
 #include "helix-xml/src/xml/lv_xml.h"
@@ -113,6 +114,24 @@ const char* scale_component_px_const(const char* name, const char* value) {
     return scaled.c_str();
 }
 } // namespace
+
+namespace {
+/// A radius from the BorderRadiusSizes table at the UI scale; the pill
+/// sentinel stays a sentinel.
+int scaled_radius(int table_px) {
+    return table_px >= 9999 ? table_px : helix::ui_px(table_px);
+}
+} // namespace
+
+int helix::theme_border_radius_px(lv_display_t* display, int size_index) {
+    return scaled_radius(helix::BorderRadiusSizes::pixels(
+        size_index, theme_manager_get_breakpoint_suffix(responsive_dimension(display))));
+}
+
+int helix::theme_button_radius_px(lv_display_t* display, int size_index) {
+    return scaled_radius(helix::BorderRadiusSizes::button_pixels(
+        size_index, theme_manager_get_breakpoint_suffix(responsive_dimension(display))));
+}
 
 int32_t helix::ui_px(int32_t authored_px) {
     return helix::DisplayMetrics::scaled_px(authored_px, helix::DisplayMetrics::active_scale());
@@ -284,9 +303,15 @@ helix::theme_manager_resolve_px_tables(const PxTierTables& t, lv_display_t* disp
     // it uses the vertical resolution to separate 480x272 from 480x320 and to
     // keep the strip slim on ultrawide panels.
     lv_display_t* d = display ? display : lv_display_get_default();
-    const char* nav_suffix = d ? helix::nav_width_suffix(lv_display_get_horizontal_resolution(d),
-                                                         lv_display_get_vertical_resolution(d))
-                               : "_medium";
+    // In layout pixels, like every other tier choice: the strip's width is a
+    // token the scale then multiplies.
+    const double nav_scale = helix::DisplayMetrics::active_scale();
+    const char* nav_suffix =
+        d ? helix::nav_width_suffix(
+                helix::DisplayMetrics::layout_px(lv_display_get_horizontal_resolution(d),
+                                                 nav_scale),
+                helix::DisplayMetrics::layout_px(lv_display_get_vertical_resolution(d), nav_scale))
+          : "_medium";
 
     std::unordered_map<std::string, std::string> resolved;
     for (const auto& [base_name, small_val] : t.small) {

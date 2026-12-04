@@ -186,7 +186,7 @@ class DisplayMetrics {
     static int32_t layout_px(int32_t device_px, double scale);
 
     /// Remap a font asset name to the face nearest the scaled size, e.g.
-    /// "noto_sans_32" at 1.578 becomes "noto_sans_48". Snaps to the NEAREST
+    /// "noto_sans_32" at 1.5 becomes "noto_sans_48". Snaps to the NEAREST
     /// available size rather than rounding down: a scaled 40 wants 63, and 64
     /// is off by 1 where the next rung down is off by 15.
     ///

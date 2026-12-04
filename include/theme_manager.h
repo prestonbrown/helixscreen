@@ -440,6 +440,15 @@ void install_xml_px_scale();
 /// rounding every token and XML literal goes through, for a C++ layout
 /// constant that has to grow with them.
 int32_t ui_px(int32_t authored_px);
+
+/// A theme's surface corner radius (cards, dialogs, inputs) for its
+/// BorderRadiusSizes index, at @p display's tier and the UI scale; nullptr is
+/// the default display.
+int theme_border_radius_px(lv_display_t* display, int size_index);
+
+/// The same for a button, whose largest size is the pill sentinel (9999),
+/// which is not a length and is returned as is.
+int theme_button_radius_px(lv_display_t* display, int size_index);
 } // namespace helix
 
 /**

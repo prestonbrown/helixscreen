@@ -248,9 +248,8 @@ void register_theme_properties(lv_xml_component_scope_t* scope, const helix::The
                                bool dark_mode) {
     char buf[32];
 
-    int32_t resp_res = responsive_dimension(runtime().display);
-    const char* suffix = theme_manager_get_breakpoint_suffix(resp_res);
-    int radius_px = helix::BorderRadiusSizes::pixels(theme.properties.border_radius_size, suffix);
+    const int radius_px =
+        helix::theme_border_radius_px(runtime().display, theme.properties.border_radius_size);
     snprintf(buf, sizeof(buf), "%d", radius_px);
     lv_xml_register_const(scope, "border_radius", buf);
 

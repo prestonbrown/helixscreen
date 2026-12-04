@@ -481,10 +481,8 @@ void apply_theme_as(const helix::ThemeData& theme, bool dark_mode, bool preview)
     // Update border_radius constant for live preview (register_const is first-wins,
     // so we need update_const for subsequent changes)
     {
-        const char* bp_suffix =
-            theme_manager_get_breakpoint_suffix(responsive_dimension(runtime().display));
-        int radius_px = helix::BorderRadiusSizes::pixels(
-            helix::active_theme().properties.border_radius_size, bp_suffix);
+        const int radius_px = helix::theme_border_radius_px(
+            runtime().display, helix::active_theme().properties.border_radius_size);
         char radius_buf[16];
         snprintf(radius_buf, sizeof(radius_buf), "%d", radius_px);
         lv_xml_update_const(nullptr, "border_radius", radius_buf);

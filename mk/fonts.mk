@@ -58,11 +58,10 @@ FONTS_XLARGE := assets/fonts/noto_sans_24.c assets/fonts/noto_sans_32.c \
                 assets/fonts/mdi_icons_80.c
 
 # The 48/64 regular+bold and 32/40 light faces serve the high-DPI UI scale
-# factor (DisplayMetrics), which multiplies the XXLarge tier's authored sizes in
-# place rather than moving to another tier. A ~405 DPI phone asks for 1.578x, so
-# font_heading 40 needs 64, font_body 32 needs ~48, and font_small light_26 needs
-# ~40. Without them the layout would grow while the type stayed put, which looks
-# worse than not scaling at all.
+# factor (DisplayMetrics), which multiplies the authored sizes of the tier the
+# scaled layout lands on: 1920x1200 at 150% takes the XLarge faces up a rung or
+# two (font_heading 32 needs 48, icons 48 need 80). Without them the layout would
+# grow while the type stayed put, which looks worse than not scaling at all.
 #
 # These are confined to XXLARGE on purpose: no printer platform in mk/cross.mk
 # declares the xxlarge tier (the roomiest is k2 at "large xlarge"), so the

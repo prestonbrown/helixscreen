@@ -112,7 +112,12 @@ static bool parse_size_preset(const char* size_str, SwitchSizePreset* out_preset
  * Apply size preset to switch widget
  * Sets width, height, knob padding, and vertical margin as a bundle
  */
-static void apply_size_preset(lv_obj_t* obj, const SwitchSizePreset& preset) {
+static void apply_size_preset(lv_obj_t* obj, const SwitchSizePreset& authored) {
+    // The presets are authored lengths, scaled like every token.
+    const SwitchSizePreset preset{helix::ui_px(authored.width), helix::ui_px(authored.height),
+                                  helix::ui_px(authored.knob_pad),
+                                  helix::ui_px(authored.vert_margin),
+                                  helix::ui_px(authored.horiz_margin)};
     lv_obj_set_size(obj, preset.width, preset.height);
     lv_obj_set_style_pad_all(obj, preset.knob_pad, LV_PART_KNOB);
 

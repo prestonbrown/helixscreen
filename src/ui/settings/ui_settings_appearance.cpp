@@ -408,9 +408,8 @@ void AppearanceSettingsOverlay::apply_preview_palette_to_screen_popups() {
 
     lv_obj_t* modal_dialog = lv_obj_find_by_name(lv_screen_active(), "modal_dialog");
     if (modal_dialog) {
-        const char* suffix = theme_manager_get_breakpoint_suffix(responsive_dimension(nullptr));
-        int radius_px =
-            helix::BorderRadiusSizes::pixels(theme.properties.border_radius_size, suffix);
+        const int radius_px =
+            helix::theme_border_radius_px(nullptr, theme.properties.border_radius_size);
         // DECLARATIVE_OK: live theme preview; no token holds a theme's radius until applied
         lv_obj_set_style_radius(modal_dialog, radius_px, LV_PART_MAIN);
     }
