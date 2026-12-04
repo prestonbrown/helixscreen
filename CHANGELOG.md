@@ -103,6 +103,10 @@ HelixScreen 1.1.2 is a large fix release for the stable line. The biggest change
 - **INDX Suite** (#2228) - HelixScreen now recognizes the INDX Suite, which every Suite install failed to, and no longer refuses tool changes and parks on a Suite printer whose docks are calibrated.
 - **Kobra 3 touch calibration** - the Kobra 3's touchscreen is recognized as resistive, so touch calibration is offered.
 
+**Screen sharing**
+
+- **Screen sharing uses far less while the screen is still** - the browser page downloads a new picture only when the screen changed, and a repaint that changed nothing no longer counts as a new frame. While someone watches, fan icons hold still and temperatures hold through small sensor wobbles, so the shared screen is not redrawn several times a second. With nobody watching, the screen behaves as before.
+
 **Other fixes**
 
 - **G-code preview memory** (#2227) - the 3D preview uses far less memory and no longer builds two copies when a print starts, which matters most on 1 GB boards.
