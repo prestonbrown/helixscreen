@@ -18,6 +18,7 @@
 #include "core/static_panel_registry.h"
 #include "core/subject.h"
 #include "core/timer_guard.h"
+#include "json_fwd.h"
 #include "live_sweep_preview.h"
 #include "memory_utils.h"
 #include "overlay_base.h"
@@ -381,6 +382,10 @@ class BeltTensionPanel : public OverlayBase {
     /// bt_hw_sweep from sweep_cfg_ and the laps; nothing until the range is known.
     /// The intro caption from the calibration history.
     void refresh_intro_caption();
+    /// Put a finished comparison of the belts into the calibration history as
+    /// belt_compare, so this page's caption and the Calibration screen's tile
+    /// show when the belts were last compared.
+    void record_comparison(const std::string& summary, const nlohmann::json& values);
     void refresh_hw_sweep();
     /// Adopt a [resonance_tester] answer; Tune Belts waits for one the printer
     /// reported (bt_tune_range_known).

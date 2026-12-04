@@ -1003,6 +1003,8 @@
   <translation tag="Check the tension of the motion belts" fr="Vérifier la tension des courroies de mouvement"/>
   <translation tag="Check this head&apos;s feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn." fr="Vérifiez que l&apos;alimentateur de cette tête n&apos;est pas bourré de filament, puis rechargez la tête. Redémarrez l&apos;imprimante si le moteur ne tourne toujours pas."/>
   <translation tag="Check your heater&apos;s rating (typically 40-60W for hotends)" fr="Vérifiez la puissance de votre chauffage (généralement 40-60W pour les hotends)"/>
+  <translation tag="Checked {} · finds the speeds that leave fine vertical lines" fr="Vérifié {} · trouve les vitesses qui laissent de fines lignes verticales"/>
+  <translation tag="Checked {} · shows how far to turn each screw" fr="Vérifié {} · indique de combien tourner chaque vis"/>
   <translation tag="Checking" fr="Vérification"/>
   <translation tag="Checking Bed Mesh..." fr="Vérification du maillage du plateau..."/>
   <translation tag="Checking Spoolman server..." fr="Vérification du serveur Spoolman..."/>
@@ -2071,6 +2073,7 @@
   <translation tag="Find the filament cutter&apos;s position" fr="Trouver la position du coupe-filament"/>
   <translation tag="Find the print speeds that shake the printer" fr="Trouver les vitesses d&apos;impression qui font vibrer l&apos;imprimante"/>
   <translation tag="Finding where the print stopped..." fr="Recherche de l&apos;endroit où l&apos;impression s&apos;est arrêtée..."/>
+  <translation tag="Finds the speeds that leave fine vertical lines" fr="Trouve les vitesses qui laissent de fines lignes verticales"/>
   <translation tag="Fine" fr="Fin"/>
   <translation tag="Fine Inner" fr="Fin intérieur"/>
   <translation tag="Fine Outer" fr="Fin extérieur"/>
@@ -2378,6 +2381,7 @@
   <translation tag="Home the printer first: the calibration needs X, Y and Z homed" fr="Référencez d&apos;abord l&apos;imprimante : la calibration exige X, Y et Z référencés"/>
   <translation tag="Home the printer so every toolhead is docked, then retry." fr="Faites la prise d&apos;origine pour que toutes les têtes d&apos;outil soient rangées, puis réessayez."/>
   <translation tag="Home the printer, check that the head moves freely in its dock, then try again." fr="Faites la prise d&apos;origine de l&apos;imprimante, vérifiez que la tête bouge librement dans son dock, puis réessayez."/>
+  <translation tag="Homes, then probes beside each bed screw" fr="Prise d&apos;origine, puis palpage à côté de chaque vis du plateau"/>
   <translation tag="Homing" fr="Mise à l&apos;origine"/>
   <translation tag="Homing AFC system..." fr="Référence du système AFC..."/>
   <translation tag="Homing Failed" fr="Échec de la prise d&apos;origine"/>
@@ -3327,6 +3331,7 @@
   <translation tag="No shared peaks" fr="Aucun pic commun"/>
   <translation tag="No slot currently matches." fr="Aucun slot ne correspond actuellement."/>
   <translation tag="No speed shook the printer clearly more than the rest." fr="Aucune vitesse n&apos;a fait vibrer l&apos;imprimante nettement plus que les autres."/>
+  <translation tag="No speed stood out" fr="Aucune vitesse ne s&apos;est démarquée"/>
   <translation tag="No spool assigned" fr="Aucune bobine assignée"/>
   <translation tag="No spool linked" fr="Aucune bobine liée"/>
   <translation tag="No spools found — tap to retry" fr="Aucune bobine trouvée — appuyez pour réessayer"/>
@@ -3381,6 +3386,7 @@
   <translation tag="Not available now" fr="Indisponible pour le moment"/>
   <translation tag="Not available on Android" fr="Non disponible sur Android"/>
   <translation tag="Not calibrated" fr="Non calibré"/>
+  <translation tag="Not checked yet" fr="Pas encore vérifié"/>
   <translation tag="Not compared yet" fr="Pas encore comparé"/>
   <translation tag="Not configured" fr="Non configuré"/>
   <translation tag="Not connected" fr="Non connecté"/>
@@ -3958,6 +3964,7 @@
   <translation tag="Probe readings disagree" fr="Mesures de la sonde incohérentes"/>
   <translation tag="Probe readings don&apos;t agree" fr="Les mesures de la sonde ne concordent pas"/>
   <translation tag="Probe the bed" fr="Palper le plateau"/>
+  <translation tag="Probe the screws" fr="Palper les vis"/>
   <translation tag="Probe triggered too early" fr="Sonde déclenchée trop tôt"/>
   <translation tag="Probing Bed Mesh" fr="Palpage du maillage du plateau"/>
   <translation tag="Probing Bed Mesh..." fr="Palpage du maillage du plateau..."/>
@@ -4378,6 +4385,7 @@
   <translation tag="Run the MMU fans by temperature" fr="Faire tourner les ventilateurs du MMU selon la température"/>
   <translation tag="Run the calibrations this printer needs now, or later from Advanced, Calibration." fr="Lancez maintenant les calibrations dont cette imprimante a besoin, ou plus tard depuis Avancé, Calibration."/>
   <translation tag="Run the chamber dryer too" fr="Faire aussi tourner le séchoir de l&apos;enceinte"/>
+  <translation tag="Run the check" fr="Lancer la vérification"/>
   <translation tag="Run the official firmware update again so every board is updated, then restart." fr="Relancez la mise à jour officielle du firmware pour que chaque carte soit à jour, puis redémarrez."/>
   <translation tag="Run the pass" fr="Lancer le passage"/>
   <translation tag="Run when needed" fr="À lancer si besoin"/>
@@ -4696,7 +4704,9 @@
   <translation tag="Show whatever curves you last had visible on the full graph." fr="Afficher les dernières courbes visibles sur le graphique complet."/>
   <translation tag="Showing the 50 newest files. See more in the printer&apos;s web UI." fr="Les 50 fichiers les plus récents sont affichés. Consultez les autres dans l&apos;interface web de l&apos;imprimante."/>
   <translation tag="Shown with the other sensors" fr="Affiché avec les autres capteurs"/>
+  <translation tag="Shows how far to turn each screw" fr="Indique de combien tourner chaque vis"/>
   <translation tag="Shows the new K next to the old one. You choose to save it" fr="Affiche le nouveau K à côté de l&apos;ancien. Vous choisissez de l&apos;enregistrer"/>
+  <translation tag="Shows which way and how far to turn each one" fr="Indique dans quel sens et de combien tourner chacune"/>
   <translation tag="Shuffle" fr="Alterner"/>
   <translation tag="Shut down or restart the host" fr="Éteindre ou redémarrer l&apos;hôte"/>
   <translation tag="Shutdown" fr="Éteindre"/>
@@ -4791,6 +4801,7 @@
   <translation tag="Speed of prime movement" fr="Vitesse du mouvement d&apos;amorçage"/>
   <translation tag="Speed of retraction movement" fr="Vitesse du mouvement de rétraction"/>
   <translation tag="Speed used to push filament out of the box (mm/s)" fr="Vitesse utilisée pour pousser le filament hors de la boîte (mm/s)"/>
+  <translation tag="Speeds to avoid" fr="Vitesses à éviter"/>
   <translation tag="Spool" fr="Bobine"/>
   <translation tag="Spool #" fr="Bobine n°"/>
   <translation tag="Spool #{}" fr="Bobine #{}"/>
@@ -5497,6 +5508,7 @@
   <translation tag="The toolhead moves. Keep hands clear." fr="La tête se déplace. Gardez les mains à l&apos;écart."/>
   <translation tag="The toolhead on the carriage is not the one the printer expected." fr="La tête d&apos;outil sur le chariot n&apos;est pas celle attendue par l&apos;imprimante."/>
   <translation tag="The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. It takes about {0} minutes and it is loud. The speeds that shake most are the ones to keep your outer walls away from." fr="La tête d&apos;outil fait des allers-retours à des vitesses de 20 à 300 mm/s pendant que l&apos;accéléromètre mesure la vibration de chaque moteur. Cela prend environ {0} minutes et c&apos;est bruyant. Les vitesses qui vibrent le plus sont celles dont il faut éloigner vos parois externes."/>
+  <translation tag="The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. The speeds that shake most are the ones to keep your outer walls away from." fr="La tête d&apos;outil fait des allers-retours à des vitesses de 20 à 300 mm/s pendant que l&apos;accéléromètre mesure la vibration de chaque moteur. Les vitesses qui vibrent le plus sont celles dont il faut éloigner vos parois externes."/>
   <translation tag="The toolhead sensor indicates filament is already loaded. Proceed with load anyway?" fr="Le capteur de la tête d&apos;outil indique que du filament est déjà chargé. Procéder au chargement quand même ?"/>
   <translation tag="The toolhead sensor indicates no filament is present. Proceed with unload anyway?" fr="Le capteur de la tête d&apos;outil indique qu&apos;aucun filament n&apos;est présent. Procéder au déchargement quand même ?"/>
   <translation tag="The toolhead sensor went empty, and no other lane holds the same type and color, or backup is off." fr="Le capteur de la tête d&apos;outil est passé à vide, et aucune autre voie ne contient le même type et la même couleur, ou le secours est désactivé."/>
@@ -5671,6 +5683,7 @@
   <translation tag="This {0} looks like it has {1} ({2}% confidence), but it is set up as stock. A wrong profile applies incorrect pre-print options and presets." fr="Cette {0} semble avoir {1} ({2} % de confiance), mais elle est configurée d&apos;origine. Un profil erroné applique des options et des préréglages de pré-impression incorrects."/>
   <translation tag="This {0} looks like it has {1} ({2}% confidence), but it is set up for {3}. A wrong profile applies incorrect pre-print options and presets." fr="Cette {0} semble avoir {1} ({2} % de confiance), mais elle est configurée pour {3}. Un profil erroné applique des options et des préréglages de pré-impression incorrects."/>
   <translation tag="Thorough" fr="Approfondi"/>
+  <translation tag="Thread" fr="Filetage"/>
   <translation tag="Three towers, one value each" fr="Trois tours, une valeur chacune"/>
   <translation tag="Thumbnail Only" fr="Miniature uniquement"/>
   <translation tag="Thumbnail: " fr="Miniature : "/>
@@ -5853,6 +5866,7 @@
   <translation tag="Turn the pairing code off on the printer&apos;s own screen." fr="Désactivez le code d&apos;appairage sur l&apos;écran de l&apos;imprimante elle-même."/>
   <translation tag="Turn the picture to match how the screen is mounted. Applies after restart." fr="Fait pivoter l&apos;image selon l&apos;orientation de montage de l&apos;écran. Prend effet après redémarrage."/>
   <translation tag="Turn the printer&apos;s lights on or off" fr="Allumer ou éteindre les lumières"/>
+  <translation tag="Turn the screws, then probe again until the bed is level" fr="Tournez les vis, puis palpez à nouveau jusqu&apos;à ce que le plateau soit de niveau"/>
   <translation tag="Two belt paths" fr="Deux trajets de courroie"/>
   <translation tag="Two configuration sections define the same command." fr="Deux sections de la configuration définissent la même commande."/>
   <translation tag="Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper&apos;s message names the pin." fr="Deux fonctions utilisent la même broche, ou une broche est écrite sous une forme que Klipper n&apos;accepte pas. Le message de Klipper indique la broche."/>
@@ -6398,6 +6412,7 @@
   <translation tag="helixscreen.env ignored: writable by other users" fr="helixscreen.env ignoré : accessible en écriture aux autres utilisateurs"/>
   <translation tag="helixscreen.env ignored: {}" fr="helixscreen.env ignoré : {}"/>
   <translation tag="homes, then moves fast" fr="prise d&apos;origine, puis mouvements rapides"/>
+  <translation tag="homes, then probes" fr="prise d&apos;origine, puis palpage"/>
   <translation tag="hotend" fr="hotend"/>
   <translation tag="idle" fr="inactif"/>
   <translation tag="in unit {} slot {}" fr="dans l&apos;unité {} slot {}"/>
@@ -6474,6 +6489,7 @@
   <translation tag="reset at {} h" fr="réinitialisé à {} h"/>
   <translation tag="right where the paper dragged last time" fr="pile là où le papier a frotté la dernière fois"/>
   <translation tag="runs on its own" fr="fonctionne seul"/>
+  <translation tag="screwdriver or hex key" fr="tournevis ou clé Allen"/>
   <translation tag="set manually" fr="manuel"/>
   <translation tag="similar color" fr="couleur proche"/>
   <translation tag="sleep {} min" fr="veille dans {} min"/>
@@ -6537,6 +6553,7 @@
   <translation tag="{2}" fr="{2}"/>
   <translation tag="{:.0f} g left" fr="reste {:.0f} g"/>
   <translation tag="{:.0f} g of {} · {}%" fr="{:.0f} g sur {} · {}%"/>
+  <translation tag="{:.0f}% similar" fr="{:.0f}% de similarité"/>
   <translation tag="{:.0f}-{:.0f} Hz sweep" fr="balayage {:.0f}-{:.0f} Hz"/>
   <translation tag="{:.0f}-{:.0f} Hz · about {} min" fr="{:.0f}-{:.0f} Hz · environ {} min"/>
   <translation tag="{:.1f} Hz apart" fr="{:.1f} Hz d&apos;écart"/>

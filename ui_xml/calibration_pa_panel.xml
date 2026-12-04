@@ -63,8 +63,9 @@
       <bind_flag_if_not_eq subject="pa_cal_state" flag="hidden" ref_value="0"/>
       <bind_state_if_not_eq subject="nav_buttons_enabled" state="disabled" ref_value="1"/>
       <calibration_intro name="pa_intro_frame"
-                         left_label="Filament" right_label="What it does" primary_text="Measure pressure advance"
-                         primary_callback="on_pa_cal_action" primary_moves_machine="true" secondary_name="btn_pa_tower"
+                         settings_micro_hidden_cond="1" left_label="Filament" right_label="What it does"
+                         primary_text="Measure pressure advance" primary_callback="on_pa_cal_action"
+                         primary_moves_machine="true" secondary_name="btn_pa_tower"
                          secondary_text="Print a test tower instead" secondary_callback="on_pa_cal_tower">
         <!-- The filament on the tool being measured -->
         <lv_obj name="pa_filament_card"
@@ -107,39 +108,12 @@
                           choice="pa_cal_preset_selected_3" value="1" index="3" callback="on_pa_cal_preset"/>
         </lv_obj>
         <calibration_intro-settings>
-          <lv_obj name="pa_intro_step_0"
-                  width="100%" height="content" style_pad_all="0" style_pad_gap="#space_md" style_bg_opa="0"
-                  style_border_width="0" flex_flow="row" scrollable="false">
-            <!-- 480x272 keeps its height for the badges -->
-            <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
-            <text_small width="#space_lg" text="1" style_text_font="#cal_font_subtitle" style_text_color="#secondary"/>
-            <text_small width="0"
-                        flex_grow="1" style_text_font="#cal_font_subtitle" style_text_color="#text_muted"
-                        style_text_line_space="#space_xxs"
-                        text="Heats the nozzle and extrudes short test lines in a corner of the plate"/>
-          </lv_obj>
-          <lv_obj name="pa_intro_step_1"
-                  width="100%" height="content" style_pad_all="0" style_pad_gap="#space_md" style_bg_opa="0"
-                  style_border_width="0" flex_flow="row" scrollable="false">
-            <!-- 480x272 keeps its height for the badges -->
-            <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
-            <text_small width="#space_lg" text="2" style_text_font="#cal_font_subtitle" style_text_color="#secondary"/>
-            <text_small width="0"
-                        flex_grow="1" style_text_font="#cal_font_subtitle" style_text_color="#text_muted"
-                        style_text_line_space="#space_xxs"
-                        text="Measures each line itself, repeating until the readings agree"/>
-          </lv_obj>
-          <lv_obj name="pa_intro_step_2"
-                  width="100%" height="content" style_pad_all="0" style_pad_gap="#space_md" style_bg_opa="0"
-                  style_border_width="0" flex_flow="row" scrollable="false">
-            <!-- 480x272 keeps its height for the badges -->
-            <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
-            <text_small width="#space_lg" text="3" style_text_font="#cal_font_subtitle" style_text_color="#secondary"/>
-            <text_small width="0"
-                        flex_grow="1" style_text_font="#cal_font_subtitle" style_text_color="#text_muted"
-                        style_text_line_space="#space_xxs"
-                        text="Shows the new K next to the old one. You choose to save it"/>
-          </lv_obj>
+          <cal_intro_step name="pa_intro_step_0"
+                          number="1" text="Heats the nozzle and extrudes short test lines in a corner of the plate"/>
+          <cal_intro_step name="pa_intro_step_1"
+                          number="2" text="Measures each line itself, repeating until the readings agree"/>
+          <cal_intro_step name="pa_intro_step_2"
+                          number="3" text="Shows the new K next to the old one. You choose to save it"/>
         </calibration_intro-settings>
         <calibration_intro-badges>
           <cal_intro_badge name="pa_badge_time" text="about 4 min"/>

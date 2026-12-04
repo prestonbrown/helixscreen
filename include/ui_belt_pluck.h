@@ -83,6 +83,13 @@ class BeltPluckController {
         on_error_ = std::move(on_error);
     }
 
+    /// Called on the LVGL thread each time a run reaches its comparison of the two
+    /// belts: once per Compare, again after a belt is plucked over and compared anew.
+    void
+    set_on_compared(std::function<void(const helix::calibration::PluckComparison&)> on_compared) {
+        on_compared_ = std::move(on_compared);
+    }
+
     void skip_taps();
     void next();
     void restart_belt();
@@ -113,6 +120,9 @@ class BeltPluckController {
     uint64_t next_seq_ = 0;      ///< under run_mutex_
     uint64_t published_seq_ = 0; ///< LVGL thread only
     std::function<void(const std::string&)> on_error_;
+    std::function<void(const helix::calibration::PluckComparison&)> on_compared_;
+    /// The last published snapshot carried a comparison; LVGL thread only.
+    bool compared_ = false;
     helix::AsyncLifetimeGuard lifetime_;
 
     helix::ui::WidgetRef chart_host_;

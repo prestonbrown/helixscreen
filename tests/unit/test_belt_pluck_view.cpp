@@ -150,6 +150,8 @@ std::vector<std::string> plucks(const char* belt) {
 
 TEST_CASE_METHOD(PluckViewFixture, "The pluck view follows a session from quiet to compare",
                  "[belt][pluck_view][slow]") {
+    int compared = 0;
+    controller.set_on_compared([&](const helix::calibration::PluckComparison&) { ++compared; });
     CHECK(num("bp_phase") == 0);
     CHECK_FALSE(hidden("bp_prepare"));
     play({"quiet.csv", "quiet.csv"});
@@ -184,8 +186,11 @@ TEST_CASE_METHOD(PluckViewFixture, "The pluck view follows a session from quiet 
     play(plucks("b"));
     REQUIRE(num("bp_can_next") == 1);
 
+    CHECK(compared == 0);
     controller.next();
     REQUIRE(num("bp_phase") == 4);
+    // Reaching the comparison is reported once, for the history.
+    CHECK(compared == 1);
     CHECK_FALSE(hidden("bp_compare"));
     CHECK(hidden("bp_listen"));
     CHECK(text("bp_a_hz").rfind("79.", 0) == 0);
@@ -196,6 +201,7 @@ TEST_CASE_METHOD(PluckViewFixture, "The pluck view follows a session from quiet 
     // Belt A tightened past B: Pluck A again reads it higher, and the advice follows.
     controller.repluck(PluckBelt::A);
     REQUIRE(num("bp_phase") == 2);
+    CHECK(compared == 1);
     std::vector<std::string> tighter;
     for (int round = 0; round < 2; ++round) {
         for (int i = 1; i <= 3; ++i) {
@@ -210,6 +216,7 @@ TEST_CASE_METHOD(PluckViewFixture, "The pluck view follows a session from quiet 
     const auto c = compare_pluck_belts(std::stof(text("bp_a_hz")), std::stof(text("bp_b_hz")));
     INFO(text("bp_a_hz") << " vs " << text("bp_b_hz"));
     REQUIRE(c.verdict == BeltVerdict::ADJUST);
+    CHECK(compared == 2);
     CHECK(num("bp_verdict") == static_cast<int>(BeltVerdict::ADJUST));
     CHECK(text("bp_advice") == helix::ui::pluck_advice(c));
 }

@@ -200,6 +200,7 @@ bool BeltPluckController::start(const std::string& socket_path, const std::strin
         too_slow_ = false;
         published_seq_ = 0;
         next_seq_ = 0;
+        compared_ = false;
         publish(run_->snapshot(), ++next_seq_);
     }
     source_ = source ? std::move(source) : helix::calibration::make_pluck_batch_source();
@@ -412,6 +413,11 @@ void BeltPluckController::publish(const PluckRunSnapshot& snap, uint64_t seq) {
         }
     }
     publish_chart(snap);
+    const bool compared = snap.comparison.has_value();
+    if (compared && !compared_ && on_compared_) {
+        on_compared_(*snap.comparison);
+    }
+    compared_ = compared;
 }
 
 void BeltPluckController::publish_chart(const PluckRunSnapshot& snap) {

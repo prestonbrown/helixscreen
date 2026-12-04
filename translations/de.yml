@@ -1047,6 +1047,8 @@ translations:
   ? Check this head's feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn.
   : 'Zuführung dieses Kopfs auf verklemmtes Filament prüfen, dann den Kopf erneut laden. Den Drucker neu starten, wenn der Motor sich weiterhin nicht dreht.'
   Check your heater's rating (typically 40-60W for hotends): Heizleistung prüfen (typisch 40-60W für Hotends)
+  Checked {} · finds the speeds that leave fine vertical lines: 'Geprüft {} · findet die Geschwindigkeiten, die feine senkrechte Linien hinterlassen'
+  Checked {} · shows how far to turn each screw: 'Geprüft {} · zeigt, wie weit jede Schraube zu drehen ist'
   Checking: Prüfen
   Checking Spoolman server...: Spoolman-Server wird geprüft...
   Checking accelerometer...: Beschleunigungssensor prüfen...
@@ -2175,6 +2177,7 @@ translations:
   Filter Fan: 'Filterlüfter'
   Find the print speeds that shake the printer: 'Finde die Druckgeschwindigkeiten, bei denen der Drucker vibriert'
   Finding where the print stopped...: Suche, wo der Druck stehen blieb...
+  Finds the speeds that leave fine vertical lines: 'Findet die Geschwindigkeiten, die feine senkrechte Linien hinterlassen'
   Fine: Fein
   Fine Inner: Fein Innen
   Fine Outer: Fein Außen
@@ -2488,6 +2491,7 @@ translations:
   'Home the printer first: the calibration needs X, Y and Z homed': 'Zuerst den Drucker referenzieren: Die Kalibrierung braucht X, Y und Z referenziert'
   Home the printer so every toolhead is docked, then retry.: 'Drucker referenzieren, damit alle Werkzeugköpfe angedockt sind, dann erneut versuchen.'
   Home the printer, check that the head moves freely in its dock, then try again.: Drucker referenzieren, prüfen, ob sich der Kopf frei in seinem Dock bewegt, dann erneut versuchen.
+  Homes, then probes beside each bed screw: 'Referenziert, dann wird neben jeder Bettschraube abgetastet'
   Homing: Referenzfahrt
   Homing AFC system...: AFC-Referenzfahrt...
   Homing Failed: 'Referenzfahrt fehlgeschlagen'
@@ -3451,6 +3455,7 @@ translations:
   No shared peaks: "Keine gemeinsamen Spitzen"
   No slot currently matches.: 'Derzeit passt kein Slot.'
   No speed shook the printer clearly more than the rest.: 'Keine Geschwindigkeit hat den Drucker deutlich stärker vibrieren lassen als die anderen.'
+  No speed stood out: 'Keine Geschwindigkeit fiel auf'
   No spool assigned: Keine Spule zugewiesen
   No spool linked: 'Keine Spule verknüpft'
   No spools found — tap to retry: Keine Spulen gefunden — tippen zum Wiederholen
@@ -3508,6 +3513,7 @@ translations:
   Not available now: Derzeit nicht verfügbar
   Not available on Android: Auf Android nicht verfügbar
   Not calibrated: Nicht kalibriert
+  Not checked yet: 'Noch nicht geprüft'
   Not compared yet: Noch nicht verglichen
   Not configured: Nicht konfiguriert
   Not connected: Nicht verbunden
@@ -4095,6 +4101,7 @@ translations:
   Probe readings disagree: 'Tasterwerte widersprechen sich'
   Probe readings don't agree: Tastermessungen stimmen nicht überein
   Probe the bed: Heizbett abtasten
+  Probe the screws: 'Schrauben abtasten'
   Probe triggered too early: 'Taster hat zu früh ausgelöst'
   Probing Bed Mesh: Bettnetz wird abgetastet
   Probing Bed Mesh...: Bettnetz wird abgetastet...
@@ -4525,6 +4532,7 @@ translations:
 
   Run the pass: 'Durchgang starten'
   Run when needed: 'Bei Bedarf ausführen'
+  Run the check: 'Prüfung starten'
   Run the official firmware update again so every board is updated, then restart.: 'Das offizielle Firmware-Update erneut ausführen, damit jede Platine aktualisiert wird, dann neu starten.'
   Run {}?: '{} ausführen?'
   Running loose: 'Läuft locker'
@@ -4846,7 +4854,9 @@ translations:
   Show whatever curves you last had visible on the full graph.: Zeigt die zuletzt im vollständigen Diagramm sichtbaren Kurven an.
   Showing the 50 newest files. See more in the printer's web UI.: 'Es werden die 50 neuesten Dateien angezeigt. Mehr findest du in der Weboberfläche des Druckers.'
   Shown with the other sensors: 'Wird bei den anderen Sensoren angezeigt'
+  Shows how far to turn each screw: 'Zeigt, wie weit jede Schraube zu drehen ist'
   Shows the new K next to the old one. You choose to save it: Zeigt den neuen K neben dem alten. Du entscheidest, ob er gespeichert wird
+  Shows which way and how far to turn each one: 'Zeigt für jede, in welche Richtung und wie weit sie zu drehen ist'
   Shuffle: 'Abwechselnd'
   Shut down or restart the host: Host herunterfahren oder neu starten
   Shutdown: Herunterfahren
@@ -4942,6 +4952,7 @@ translations:
   Speed of prime movement: Geschwindigkeit der Prime-Bewegung
   Speed of retraction movement: Geschwindigkeit der Rückzugsbewegung
   Speed used to push filament out of the box (mm/s): Geschwindigkeit zum Herausschieben des Filaments aus der Box (mm/s)
+  Speeds to avoid: 'Zu meidende Geschwindigkeiten'
   Spool: Spule
   'Spool #': 'Spule #'
   'Spool #{}': 'Spule #{}'
@@ -5689,6 +5700,8 @@ translations:
   The toolhead on the carriage is not the one the printer expected.: 'Der Werkzeugkopf auf dem Schlitten ist nicht der, den der Drucker erwartet hat.'
   ? The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. It takes about {0} minutes and it is loud. The speeds that shake most are the ones to keep your outer walls away from.
   : 'Der Werkzeugkopf fährt mit Geschwindigkeiten von 20 bis 300 mm/s hin und her, während der Beschleunigungssensor misst, wie stark jeder Motor vibriert. Das dauert etwa {0} Minuten und ist laut. Von den Geschwindigkeiten mit der stärksten Vibration solltest du deine Außenwände fernhalten.'
+  ? The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. The speeds that shake most are the ones to keep your outer walls away from.
+  : 'Der Werkzeugkopf fährt mit Geschwindigkeiten von 20 bis 300 mm/s hin und her, während der Beschleunigungssensor misst, wie stark jeder Motor vibriert. Von den Geschwindigkeiten mit der stärksten Vibration solltest du deine Außenwände fernhalten.'
   The toolhead sensor indicates filament is already loaded. Proceed with load anyway?: Der Werkzeugkopfsensor zeigt an, dass Filament bereits geladen ist. Trotzdem mit dem Laden fortfahren?
   The toolhead sensor indicates no filament is present. Proceed with unload anyway?: Der Werkzeugkopfsensor zeigt an, dass kein Filament vorhanden ist. Trotzdem mit dem Entladen fortfahren?
   The toolhead sensor went empty, and no other lane holds the same type and color, or backup is off.: Der Werkzeugkopfsensor meldet leer, und keine andere Spur enthält denselben Typ und dieselbe Farbe, oder die Ersatzfunktion ist aus.
@@ -5906,6 +5919,7 @@ translations:
   ? This {0} looks like it has {1} ({2}% confidence), but it is set up for {3}. A wrong profile applies incorrect pre-print options and presets.
   : 'Dieser {0} scheint {1} zu haben ({2}% Konfidenz), ist aber für {3} eingerichtet. Ein falsches Profil wendet falsche Optionen und Voreinstellungen für die Druckvorbereitung an.'
   Thorough: Gründlich
+  Thread: 'Gewinde'
   Three towers, one value each: "Drei Türme, je ein Wert"
   Thumbnail Only: Nur Vorschaubild
   'Thumbnail: ': 'Miniaturbild: '
@@ -6087,6 +6101,7 @@ translations:
   Turn the pairing code off on the printer's own screen.: 'Schalten Sie den Kopplungscode am Bildschirm des Druckers selbst aus.'
   Turn the picture to match how the screen is mounted. Applies after restart.: Dreht das Bild passend zur Einbaulage des Bildschirms. Wird nach einem Neustart wirksam.
   Turn the printer's lights on or off: Druckerlicht ein- oder ausschalten
+  Turn the screws, then probe again until the bed is level: 'Schrauben drehen, dann erneut abtasten, bis das Bett eben ist'
   Two belt paths: Zwei Riemenwege
   Two configuration sections define the same command.: 'Zwei Konfigurationsabschnitte definieren denselben Befehl.'
   Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper's message names the pin.: Zwei Funktionen verwenden denselben Pin, oder ein Pin ist in einer Form geschrieben, die Klipper nicht akzeptiert. Klippers Meldung nennt den Pin.
@@ -6619,6 +6634,7 @@ translations:
   'helixscreen.env ignored: writable by other users': 'helixscreen.env ignoriert: von anderen Benutzern beschreibbar'
   'helixscreen.env ignored: {}': 'helixscreen.env ignoriert: {}'
   homes, then moves fast: referenziert, dann schnelle Bewegungen
+  homes, then probes: 'referenziert, dann Abtasten'
   hotend: "Hotend"
   idle: Leerlauf
   in unit {} slot {}: 'in Einheit {} Slot {}'
@@ -6703,6 +6719,7 @@ translations:
   reset at {} h: 'zurückgesetzt bei {} Std'
   runs on its own: läuft von selbst
   right where the paper dragged last time: "genau dort, wo das Papier letztes Mal schleifte"
+  screwdriver or hex key: 'Schraubendreher oder Inbusschlüssel'
   set manually: 'manuell gesetzt'
   similar color: ähnliche Farbe
   sleep {} min: Ruhezustand nach {} Min.
@@ -6768,6 +6785,7 @@ translations:
   '{2}': '{2}'
   '{:.0f} g left': noch {:.0f} g
   '{:.0f} g of {} · {}%': '{:.0f} g von {} · {}%'
+  '{:.0f}% similar': '{:.0f}% ähnlich'
   '{:.0f}-{:.0f} Hz sweep': '{:.0f}-{:.0f} Hz Durchlauf'
   '{:.0f}-{:.0f} Hz · about {} min': '{:.0f}-{:.0f} Hz · ca. {} Min.'
   '{:.1f} Hz apart': '{:.1f} Hz Abstand'

@@ -119,6 +119,12 @@ std::string format_turn_amount(float turns) {
 static helix::Subject s_belt_tension_state;
 
 BeltTensionPanel::BeltTensionPanel() : pluck_(std::make_unique<helix::ui::BeltPluckController>()) {
+    pluck_->set_on_compared([this](const helix::calibration::PluckComparison& c) {
+        record_comparison(fmt::format(fmt::runtime(lv_tr("{:.1f} Hz apart")), std::fabs(c.gap_hz)),
+                          {{"method", "pluck"},
+                           {"gap_hz", c.gap_hz},
+                           {"verdict", helix::calibration::belt_verdict_key(c.verdict)}});
+    });
     pluck_->set_on_error([this](const std::string& message) {
         on_error(
             fmt::format(fmt::runtime(lv_tr("Lost Klipper's accelerometer stream: {}")), message));
@@ -1524,6 +1530,10 @@ void BeltTensionPanel::finish_run() {
     last_cmp_ = cmp;
     populate_results(cmp);
     set_view_state(ViewState::RESULTS);
+    record_comparison(fmt::format(fmt::runtime(lv_tr("{:.0f}% similar")), cmp.similarity_percent),
+                      {{"method", "sweep"},
+                       {"similarity_percent", cmp.similarity_percent},
+                       {"verdict", helix::calibration::belt_verdict_key(cmp.verdict)}});
     spdlog::info("[BeltTension] Results: similarity={:.0f}% verdict={} pairs={} unpaired={}/{}",
                  cmp.similarity_percent, static_cast<int>(cmp.verdict), cmp.peaks.pairs.size(),
                  cmp.peaks.unpaired_a.size(), cmp.peaks.unpaired_b.size());
@@ -2549,6 +2559,14 @@ void BeltTensionPanel::refresh_intro_caption() {
     }
     snprintf(intro_caption_buf_, sizeof(intro_caption_buf_), "%s", caption.c_str());
     lv_subject_set_string(&intro_caption_subject_, intro_caption_buf_);
+}
+
+void BeltTensionPanel::record_comparison(const std::string& summary, const nlohmann::json& values) {
+    if (api_) {
+        helix::calibration::CalibrationHistory::instance().record(*api_, "belt_compare", summary,
+                                                                  values);
+    }
+    refresh_intro_caption();
 }
 
 void BeltTensionPanel::refresh_hw_sweep() {

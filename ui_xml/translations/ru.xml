@@ -1039,6 +1039,8 @@
   <translation tag="Check the tension of the motion belts" ru="Проверить натяжение ремней"/>
   <translation tag="Check this head&apos;s feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn." ru="Проверьте фидер этой головки на замятие филамента, затем снова загрузите головку. Если мотор всё ещё не вращается, перезапустите принтер."/>
   <translation tag="Check your heater&apos;s rating (typically 40-60W for hotends)" ru="Проверьте мощность нагревателя (обычно 40–60W для хотэндов)"/>
+  <translation tag="Checked {} · finds the speeds that leave fine vertical lines" ru="Проверено {} · находит скорости, оставляющие тонкие вертикальные линии"/>
+  <translation tag="Checked {} · shows how far to turn each screw" ru="Проверено {} · показывает, на сколько повернуть каждый винт"/>
   <translation tag="Checking" ru="Проверка"/>
   <translation tag="Checking Bed Mesh..." ru="Проверка сетки стола..."/>
   <translation tag="Checking Spoolman server..." ru="Проверка сервера Spoolman..."/>
@@ -2110,6 +2112,7 @@
   <translation tag="Find the filament cutter&apos;s position" ru="Определить положение резака филамента"/>
   <translation tag="Find the print speeds that shake the printer" ru="Найти скорости печати, на которых принтер трясёт"/>
   <translation tag="Finding where the print stopped..." ru="Поиск места, где остановилась печать..."/>
+  <translation tag="Finds the speeds that leave fine vertical lines" ru="Находит скорости, оставляющие тонкие вертикальные линии"/>
   <translation tag="Fine" ru="Точно"/>
   <translation tag="Fine Inner" ru="Точно (внутренний)"/>
   <translation tag="Fine Outer" ru="Точно (внешний)"/>
@@ -2420,6 +2423,7 @@
   <translation tag="Home the printer first: the calibration needs X, Y and Z homed" ru="Сначала выполните парковку принтера: для калибровки нужны припаркованные X, Y и Z"/>
   <translation tag="Home the printer so every toolhead is docked, then retry." ru="Запаркуйте принтер, чтобы все печатающие головки были в доках, затем повторите."/>
   <translation tag="Home the printer, check that the head moves freely in its dock, then try again." ru="Выполните парковку принтера, убедитесь, что головка свободно двигается в доке, затем попробуйте снова."/>
+  <translation tag="Homes, then probes beside each bed screw" ru="Парковка, затем измерение рядом с каждым винтом стола"/>
   <translation tag="Homing" ru="Парковка"/>
   <translation tag="Homing AFC system..." ru="Парковка системы AFC..."/>
   <translation tag="Homing Failed" ru="Ошибка парковки"/>
@@ -3369,6 +3373,7 @@
   <translation tag="No shared peaks" ru="Нет общих пиков"/>
   <translation tag="No slot currently matches." ru="Сейчас нет подходящего слота."/>
   <translation tag="No speed shook the printer clearly more than the rest." ru="Ни на одной скорости принтер не трясло заметно сильнее, чем на остальных."/>
+  <translation tag="No speed stood out" ru="Ни одна скорость не выделилась"/>
   <translation tag="No spool assigned" ru="Катушка не назначена"/>
   <translation tag="No spool linked" ru="Катушка не привязана"/>
   <translation tag="No spools found — tap to retry" ru="Катушки не найдены — нажмите для повтора"/>
@@ -3423,6 +3428,7 @@
   <translation tag="Not available now" ru="Сейчас недоступно"/>
   <translation tag="Not available on Android" ru="Недоступно на Android"/>
   <translation tag="Not calibrated" ru="Не откалиброван"/>
+  <translation tag="Not checked yet" ru="Ещё не проверено"/>
   <translation tag="Not compared yet" ru="Ещё не сравнивались"/>
   <translation tag="Not configured" ru="Не настроено"/>
   <translation tag="Not connected" ru="Не подключен"/>
@@ -4009,6 +4015,7 @@
   <translation tag="Probe readings disagree" ru="Показания зонда расходятся"/>
   <translation tag="Probe readings don&apos;t agree" ru="Показания зонда не совпадают"/>
   <translation tag="Probe the bed" ru="Измерить стол"/>
+  <translation tag="Probe the screws" ru="Измерить винты"/>
   <translation tag="Probe triggered too early" ru="Зонд сработал слишком рано"/>
   <translation tag="Probing Bed Mesh" ru="Зондирование сетки стола"/>
   <translation tag="Probing Bed Mesh..." ru="Зондирование сетки стола..."/>
@@ -4432,6 +4439,7 @@
   <translation tag="Run the MMU fans by temperature" ru="Включать вентиляторы MMU по температуре"/>
   <translation tag="Run the calibrations this printer needs now, or later from Advanced, Calibration." ru="Выполните нужные этому принтеру калибровки сейчас или позже в разделе Дополнительно, Калибровка."/>
   <translation tag="Run the chamber dryer too" ru="Включить и сушилку камеры"/>
+  <translation tag="Run the check" ru="Запустить проверку"/>
   <translation tag="Run the official firmware update again so every board is updated, then restart." ru="Снова запустите официальное обновление прошивки, чтобы обновить все платы, затем перезапустите."/>
   <translation tag="Run the pass" ru="Запустить проход"/>
   <translation tag="Run when needed" ru="Запускать при необходимости"/>
@@ -4750,7 +4758,9 @@
   <translation tag="Show whatever curves you last had visible on the full graph." ru="Показывать те кривые, что были видны на полном графике в последний раз."/>
   <translation tag="Showing the 50 newest files. See more in the printer&apos;s web UI." ru="Показаны 50 последних файлов. Остальные - в веб-интерфейсе принтера."/>
   <translation tag="Shown with the other sensors" ru="Показывается вместе с другими датчиками"/>
+  <translation tag="Shows how far to turn each screw" ru="Показывает, на сколько повернуть каждый винт"/>
   <translation tag="Shows the new K next to the old one. You choose to save it" ru="Показывает новый K рядом со старым. Сохранять или нет, решаете вы"/>
+  <translation tag="Shows which way and how far to turn each one" ru="Показывает, в какую сторону и на сколько повернуть каждый"/>
   <translation tag="Shuffle" ru="По очереди"/>
   <translation tag="Shut down or restart the host" ru="Выключение или перезагрузка хоста"/>
   <translation tag="Shutdown" ru="Выключение"/>
@@ -4845,6 +4855,7 @@
   <translation tag="Speed of prime movement" ru="Скорость движения подачи"/>
   <translation tag="Speed of retraction movement" ru="Скорость ретракта"/>
   <translation tag="Speed used to push filament out of the box (mm/s)" ru="Скорость выталкивания филамента из коробки (мм/с)"/>
+  <translation tag="Speeds to avoid" ru="Скорости, которых следует избегать"/>
   <translation tag="Spool" ru="Катушка"/>
   <translation tag="Spool #" ru="Катушка №"/>
   <translation tag="Spool #{}" ru="Катушка #{}"/>
@@ -5557,6 +5568,7 @@
   <translation tag="The toolhead moves. Keep hands clear." ru="Печатающая головка движется. Держите руки подальше."/>
   <translation tag="The toolhead on the carriage is not the one the printer expected." ru="Печатающая головка на каретке не та, которую ожидал принтер."/>
   <translation tag="The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. It takes about {0} minutes and it is loud. The speeds that shake most are the ones to keep your outer walls away from." ru="Печатающая головка движется взад и вперёд на скоростях от 20 до 300 mm/s, а акселерометр измеряет, насколько сильно трясёт каждый мотор. Это займёт около {0} минут и будет шумно. Скорости с самой сильной тряской и есть те, которых следует избегать для внешних стенок."/>
+  <translation tag="The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. The speeds that shake most are the ones to keep your outer walls away from." ru="Печатающая головка движется взад и вперёд на скоростях от 20 до 300 mm/s, а акселерометр измеряет, насколько сильно трясёт каждый мотор. Скорости с самой сильной тряской и есть те, которых следует избегать для внешних стенок."/>
   <translation tag="The toolhead sensor indicates filament is already loaded. Proceed with load anyway?" ru="Датчик печатающей головки показывает, что филамент уже загружен. Всё равно продолжить загрузку?"/>
   <translation tag="The toolhead sensor indicates no filament is present. Proceed with unload anyway?" ru="Датчик печатающей головки показывает, что филамент отсутствует. Всё равно продолжить выгрузку?"/>
   <translation tag="The toolhead sensor went empty, and no other lane holds the same type and color, or backup is off." ru="Датчик печатающей головки показывает пусто, а другого канала с тем же типом и цветом нет или резерв выключен."/>
@@ -5731,6 +5743,7 @@
   <translation tag="This {0} looks like it has {1} ({2}% confidence), but it is set up as stock. A wrong profile applies incorrect pre-print options and presets." ru="Похоже, на этом {0} есть {1} (уверенность {2}%), но он настроен как стоковый. Неверный профиль применяет неправильные параметры перед печатью и пресеты."/>
   <translation tag="This {0} looks like it has {1} ({2}% confidence), but it is set up for {3}. A wrong profile applies incorrect pre-print options and presets." ru="Похоже, на этом {0} есть {1} (уверенность {2}%), но он настроен для {3}. Неверный профиль применяет неправильные параметры перед печатью и пресеты."/>
   <translation tag="Thorough" ru="Тщательно"/>
+  <translation tag="Thread" ru="Резьба"/>
   <translation tag="Three towers, one value each" ru="Три башни, по одному значению"/>
   <translation tag="Thumbnail Only" ru="Только миниатюра"/>
   <translation tag="Thumbnail: " ru="Миниатюра: "/>
@@ -5913,6 +5926,7 @@
   <translation tag="Turn the pairing code off on the printer&apos;s own screen." ru="Отключите код сопряжения на экране самого принтера."/>
   <translation tag="Turn the picture to match how the screen is mounted. Applies after restart." ru="Поворачивает изображение в соответствии с положением экрана. Применяется после перезапуска."/>
   <translation tag="Turn the printer&apos;s lights on or off" ru="Включить или выключить подсветку"/>
+  <translation tag="Turn the screws, then probe again until the bed is level" ru="Поверните винты и измеряйте снова, пока стол не станет ровным"/>
   <translation tag="Two belt paths" ru="Два пути ремней"/>
   <translation tag="Two configuration sections define the same command." ru="Две секции конфигурации определяют одну и ту же команду."/>
   <translation tag="Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper&apos;s message names the pin." ru="Две функции используют один пин, или пин записан в форме, которую Klipper не принимает. Пин указан в сообщении Klipper."/>
@@ -6461,6 +6475,7 @@
   <translation tag="helixscreen.env ignored: writable by other users" ru="helixscreen.env проигнорирован: доступен на запись другим пользователям"/>
   <translation tag="helixscreen.env ignored: {}" ru="helixscreen.env проигнорирован: {}"/>
   <translation tag="homes, then moves fast" ru="парковка, затем быстрые движения"/>
+  <translation tag="homes, then probes" ru="парковка, затем измерение"/>
   <translation tag="hotend" ru="хотенда"/>
   <translation tag="idle" ru="простой"/>
   <translation tag="in unit {} slot {}" ru="в блоке {} слот {}"/>
@@ -6537,6 +6552,7 @@
   <translation tag="reset at {} h" ru="сброс на {} ч"/>
   <translation tag="right where the paper dragged last time" ru="ровно там, где бумага цеплялась в прошлый раз"/>
   <translation tag="runs on its own" ru="работает сам"/>
+  <translation tag="screwdriver or hex key" ru="отвёртка или шестигранник"/>
   <translation tag="set manually" ru="вручную"/>
   <translation tag="similar color" ru="похожий цвет"/>
   <translation tag="sleep {} min" ru="сон через {} мин"/>
@@ -6600,6 +6616,7 @@
   <translation tag="{2}" ru="{2}"/>
   <translation tag="{:.0f} g left" ru="осталось {:.0f} г"/>
   <translation tag="{:.0f} g of {} · {}%" ru="{:.0f} г из {} · {}%"/>
+  <translation tag="{:.0f}% similar" ru="Сходство {:.0f}%"/>
   <translation tag="{:.0f}-{:.0f} Hz sweep" ru="развертка {:.0f}-{:.0f} Гц"/>
   <translation tag="{:.0f}-{:.0f} Hz · about {} min" ru="{:.0f}-{:.0f} Гц · примерно {} мин"/>
   <translation tag="{:.1f} Hz apart" ru="Разница {:.1f} Гц"/>

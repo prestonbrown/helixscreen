@@ -5,6 +5,7 @@
 // gate and the choice chip's tap index.
 
 #include "../test_fixtures.h"
+#include "../test_helpers/scoped_int_subject.h"
 #include "calibration_intro_text.h"
 #include "core/update_queue.h"
 #include "printer_state.h"
@@ -94,4 +95,39 @@ TEST_CASE_METHOD(XMLTestFixture, "a choice chip reports its index and shows its 
 
     lv_obj_delete(chip);
     choice.reset();
+}
+
+TEST_CASE_METHOD(XMLTestFixture,
+                 "an intro whose settings only describe it drops them and their label at 480x272",
+                 "[calibration_intro][xml]") {
+    helix::test::ScopedIntSubject portrait("ui_is_portrait", 0);
+    helix::test::ScopedIntSubject breakpoint("ui_breakpoint", 2);
+    lv_subject_t* bp = lv_xml_get_subject(nullptr, "ui_breakpoint");
+    REQUIRE(bp != nullptr);
+    REQUIRE(register_component("wizard_frame_footer"));
+    REQUIRE(register_component("components/cal_intro_section_label"));
+    REQUIRE(register_component("components/calibration_intro"));
+
+    const char* described[] = {"right_label", "What it does", "settings_micro_hidden_cond", "1",
+                               nullptr};
+    lv_obj_t* intro = create_component("calibration_intro", described);
+    REQUIRE(intro != nullptr);
+    lv_obj_t* body = lv_obj_find_by_name(intro, "cal_intro_right_body");
+    REQUIRE(body != nullptr);
+    CHECK_FALSE(lv_obj_is_hidden(body));
+    lv_subject_set_int(bp, 0);
+    CHECK(lv_obj_is_hidden(body));
+    lv_subject_set_int(bp, 1);
+    CHECK_FALSE(lv_obj_is_hidden(body));
+    lv_obj_delete(intro);
+
+    // Settings a step needs at every size (input shaper's axis chips) stay.
+    const char* needed[] = {"right_label", "Measure", nullptr};
+    intro = create_component("calibration_intro", needed);
+    REQUIRE(intro != nullptr);
+    lv_subject_set_int(bp, 0);
+    body = lv_obj_find_by_name(intro, "cal_intro_right_body");
+    REQUIRE(body != nullptr);
+    CHECK_FALSE(lv_obj_is_hidden(body));
+    lv_obj_delete(intro);
 }

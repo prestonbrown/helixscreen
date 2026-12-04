@@ -997,6 +997,8 @@
   <translation tag="Check the tension of the motion belts" ja="駆動ベルトのテンションを確認"/>
   <translation tag="Check this head&apos;s feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn." ja="このヘッドのフィーダーにフィラメントが詰まっていないか確認してから、再度装填してください。それでもモーターが回らない場合はプリンターを再起動してください。"/>
   <translation tag="Check your heater&apos;s rating (typically 40-60W for hotends)" ja="ヒーターの定格を確認してください（ホットエンドは通常40〜60W）"/>
+  <translation tag="Checked {} · finds the speeds that leave fine vertical lines" ja="{} に確認 · 細い縦線が出る速度を見つけます"/>
+  <translation tag="Checked {} · shows how far to turn each screw" ja="{} に確認 · 各ネジを回す量を表示"/>
   <translation tag="Checking" ja="確認中"/>
   <translation tag="Checking Bed Mesh..." ja="ベッドメッシュを確認中..."/>
   <translation tag="Checking Spoolman server..." ja="Spoolman サーバーを確認中..."/>
@@ -2065,6 +2067,7 @@
   <translation tag="Find the filament cutter&apos;s position" ja="フィラメントカッターの位置を検出します"/>
   <translation tag="Find the print speeds that shake the printer" ja="プリンターを揺らす印刷速度を見つけます"/>
   <translation tag="Finding where the print stopped..." ja="印刷が止まった位置を探しています..."/>
+  <translation tag="Finds the speeds that leave fine vertical lines" ja="細い縦線が出る速度を見つけます"/>
   <translation tag="Fine" ja="微動"/>
   <translation tag="Fine Inner" ja="微動・内側"/>
   <translation tag="Fine Outer" ja="微動・外側"/>
@@ -2372,6 +2375,7 @@
   <translation tag="Home the printer first: the calibration needs X, Y and Z homed" ja="先にプリンターをホーミングしてください: キャリブレーションには X、Y、Z のホーミングが必要です"/>
   <translation tag="Home the printer so every toolhead is docked, then retry." ja="すべてのツールヘッドがドックに戻るようホーミングしてから、再試行してください。"/>
   <translation tag="Home the printer, check that the head moves freely in its dock, then try again." ja="プリンターをホーミングし、ヘッドがドック内でスムーズに動くことを確認してから、もう一度お試しください。"/>
+  <translation tag="Homes, then probes beside each bed screw" ja="原点復帰してから、各ベッドネジの横を測定"/>
   <translation tag="Homing" ja="ホーミング"/>
   <translation tag="Homing AFC system..." ja="AFCシステムをホーミング中..."/>
   <translation tag="Homing Failed" ja="ホーミングに失敗しました"/>
@@ -3321,6 +3325,7 @@
   <translation tag="No shared peaks" ja="共通のピークなし"/>
   <translation tag="No slot currently matches." ja="現在、一致するスロットはありません。"/>
   <translation tag="No speed shook the printer clearly more than the rest." ja="他より明らかにプリンターを揺らした速度はありませんでした。"/>
+  <translation tag="No speed stood out" ja="目立つ速度はありません"/>
   <translation tag="No spool assigned" ja="スプール未割当"/>
   <translation tag="No spool linked" ja="スプール未リンク"/>
   <translation tag="No spools found — tap to retry" ja="スプールが見つかりません — タップして再試行"/>
@@ -3375,6 +3380,7 @@
   <translation tag="Not available now" ja="現在は利用できません"/>
   <translation tag="Not available on Android" ja="Androidでは利用できません"/>
   <translation tag="Not calibrated" ja="キャリブレーション未実施"/>
+  <translation tag="Not checked yet" ja="未確認"/>
   <translation tag="Not compared yet" ja="まだ比較していません"/>
   <translation tag="Not configured" ja="未設定"/>
   <translation tag="Not connected" ja="未接続"/>
@@ -3952,6 +3958,7 @@
   <translation tag="Probe readings disagree" ja="プローブの測定値が一致しません"/>
   <translation tag="Probe readings don&apos;t agree" ja="プローブの測定値が一致しません"/>
   <translation tag="Probe the bed" ja="ベッドを測定"/>
+  <translation tag="Probe the screws" ja="ネジを測定"/>
   <translation tag="Probe triggered too early" ja="プローブが早く反応しすぎました"/>
   <translation tag="Probing Bed Mesh" ja="ベッドメッシュをプローブ中"/>
   <translation tag="Probing Bed Mesh..." ja="ベッドメッシュをプローブ中..."/>
@@ -4372,6 +4379,7 @@
   <translation tag="Run the MMU fans by temperature" ja="温度に応じて MMU ファンを動かす"/>
   <translation tag="Run the calibrations this printer needs now, or later from Advanced, Calibration." ja="このプリンターに必要なキャリブレーションを今すぐ実行するか、後で詳細設定のキャリブレーションから実行します。"/>
   <translation tag="Run the chamber dryer too" ja="チャンバーのドライヤーも使う"/>
+  <translation tag="Run the check" ja="チェックを実行"/>
   <translation tag="Run the official firmware update again so every board is updated, then restart." ja="すべてのボードが更新されるよう公式ファームウェアの更新を再実行してから、再起動してください。"/>
   <translation tag="Run the pass" ja="パスを実行"/>
   <translation tag="Run when needed" ja="必要なときに実行"/>
@@ -4690,7 +4698,9 @@
   <translation tag="Show whatever curves you last had visible on the full graph." ja="フルグラフで最後に表示していた曲線を表示します。"/>
   <translation tag="Showing the 50 newest files. See more in the printer&apos;s web UI." ja="最新の50ファイルを表示しています。それ以外はプリンターのWeb画面で確認してください。"/>
   <translation tag="Shown with the other sensors" ja="他のセンサーとともに表示されます"/>
+  <translation tag="Shows how far to turn each screw" ja="各ネジを回す量を表示"/>
   <translation tag="Shows the new K next to the old one. You choose to save it" ja="新しいKを以前の値と並べて表示します。保存するかはあなたが選びます"/>
+  <translation tag="Shows which way and how far to turn each one" ja="それぞれを回す向きと量を表示"/>
   <translation tag="Shuffle" ja="毎回変える"/>
   <translation tag="Shut down or restart the host" ja="ホストのシャットダウンまたは再起動"/>
   <translation tag="Shutdown" ja="シャットダウン"/>
@@ -4785,6 +4795,7 @@
   <translation tag="Speed of prime movement" ja="プライム動作の速度"/>
   <translation tag="Speed of retraction movement" ja="リトラクション動作の速度"/>
   <translation tag="Speed used to push filament out of the box (mm/s)" ja="フィラメントをボックスから押し出す速度 (mm/s)"/>
+  <translation tag="Speeds to avoid" ja="避けるべき速度"/>
   <translation tag="Spool" ja="スプール"/>
   <translation tag="Spool #" ja="スプール #"/>
   <translation tag="Spool #{}" ja="スプール #{}"/>
@@ -5491,6 +5502,7 @@
   <translation tag="The toolhead moves. Keep hands clear." ja="ツールヘッドが動きます。手を近づけないでください。"/>
   <translation tag="The toolhead on the carriage is not the one the printer expected." ja="キャリッジのツールヘッドが想定と異なります。"/>
   <translation tag="The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. It takes about {0} minutes and it is loud. The speeds that shake most are the ones to keep your outer walls away from." ja="ツールヘッドが 20 から 300 mm/s の速度で往復し、その間に加速度センサーが各モーターの揺れの強さを測定します。所要時間は約 {0} 分で、大きな音がします。最も揺れる速度が、外壁で避けるべき速度です。"/>
+  <translation tag="The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. The speeds that shake most are the ones to keep your outer walls away from." ja="ツールヘッドが 20 から 300 mm/s の速度で往復し、その間に加速度センサーが各モーターの揺れの強さを測定します。最も揺れる速度が、外壁で避けるべき速度です。"/>
   <translation tag="The toolhead sensor indicates filament is already loaded. Proceed with load anyway?" ja="ツールヘッドセンサーがフィラメント装填済みを検出しました。それでも装填を続行しますか？"/>
   <translation tag="The toolhead sensor indicates no filament is present. Proceed with unload anyway?" ja="ツールヘッドセンサーがフィラメント未検出を報告しました。それでもアンロードを続行しますか？"/>
   <translation tag="The toolhead sensor went empty, and no other lane holds the same type and color, or backup is off." ja="ツールヘッドセンサーが空になりましたが、同じ種類と色のレーンが他にないか、予備がオフです。"/>
@@ -5665,6 +5677,7 @@
   <translation tag="This {0} looks like it has {1} ({2}% confidence), but it is set up as stock. A wrong profile applies incorrect pre-print options and presets." ja="この{0}には{1}があるようです（信頼度 {2}%）が、標準状態として設定されています。誤ったプロファイルでは不正確な印刷前オプションとプリセットが適用されます。"/>
   <translation tag="This {0} looks like it has {1} ({2}% confidence), but it is set up for {3}. A wrong profile applies incorrect pre-print options and presets." ja="この{0}には{1}があるようです（信頼度 {2}%）が、{3}用に設定されています。誤ったプロファイルでは不正確な印刷前オプションとプリセットが適用されます。"/>
   <translation tag="Thorough" ja="徹底的"/>
+  <translation tag="Thread" ja="ネジ規格"/>
   <translation tag="Three towers, one value each" ja="3 つのタワー、それぞれ 1 つの値"/>
   <translation tag="Thumbnail Only" ja="サムネイルのみ"/>
   <translation tag="Thumbnail: " ja="サムネイル: "/>
@@ -5847,6 +5860,7 @@
   <translation tag="Turn the pairing code off on the printer&apos;s own screen." ja="ペアリングコードはプリンター本体の画面でオフにしてください。"/>
   <translation tag="Turn the picture to match how the screen is mounted. Applies after restart." ja="画面の取り付け向きに合わせて表示を回転します。再起動後に適用されます。"/>
   <translation tag="Turn the printer&apos;s lights on or off" ja="プリンターのライトをオン/オフ"/>
+  <translation tag="Turn the screws, then probe again until the bed is level" ja="ネジを回し、ベッドが水平になるまで再測定"/>
   <translation tag="Two belt paths" ja="2つのベルト経路"/>
   <translation tag="Two configuration sections define the same command." ja="2つの設定セクションが同じコマンドを定義しています。"/>
   <translation tag="Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper&apos;s message names the pin." ja="2 つの機能が同じピンを使っているか、Klipper が受け付けない形式でピンが書かれています。Klipper のメッセージにピン名が示されています。"/>
@@ -6392,6 +6406,7 @@
   <translation tag="helixscreen.env ignored: writable by other users" ja="helixscreen.env は無視されました：他のユーザーが書き込み可能です"/>
   <translation tag="helixscreen.env ignored: {}" ja="helixscreen.env は無視されました：{}"/>
   <translation tag="homes, then moves fast" ja="原点復帰後に高速移動"/>
+  <translation tag="homes, then probes" ja="原点復帰後に測定"/>
   <translation tag="hotend" ja="ホットエンド"/>
   <translation tag="idle" ja="アイドル"/>
   <translation tag="in unit {} slot {}" ja="ユニット {} スロット {}"/>
@@ -6468,6 +6483,7 @@
   <translation tag="reset at {} h" ja="{} 時間時点でリセット"/>
   <translation tag="right where the paper dragged last time" ja="前回紙が引っかかった位置ちょうど"/>
   <translation tag="runs on its own" ja="自動で進む"/>
+  <translation tag="screwdriver or hex key" ja="ドライバーまたは六角レンチ"/>
   <translation tag="set manually" ja="手動設定"/>
   <translation tag="similar color" ja="近い色"/>
   <translation tag="sleep {} min" ja="{}分でスリープ"/>
@@ -6531,6 +6547,7 @@
   <translation tag="{2}" ja="{2}"/>
   <translation tag="{:.0f} g left" ja="残り {:.0f} g"/>
   <translation tag="{:.0f} g of {} · {}%" ja="{:.0f} g / {} · {}%"/>
+  <translation tag="{:.0f}% similar" ja="類似度 {:.0f}%"/>
   <translation tag="{:.0f}-{:.0f} Hz sweep" ja="{:.0f}-{:.0f} Hz スイープ"/>
   <translation tag="{:.0f}-{:.0f} Hz · about {} min" ja="{:.0f}-{:.0f} Hz · 約{}分"/>
   <translation tag="{:.1f} Hz apart" ja="{:.1f} Hz の差"/>

@@ -30,6 +30,8 @@
   <translation tag="Center" en-GB="Centre"/>
   <translation tag="Center QR code in frame" en-GB="Centre QR code in frame"/>
   <translation tag="Change LED color based on printer state" en-GB="Change LED colour based on printer state"/>
+  <translation tag="Checked {} · finds the speeds that leave fine vertical lines" en-GB="Checked {} · finds the speeds that leave fine vertical lines"/>
+  <translation tag="Checked {} · shows how far to turn each screw" en-GB="Checked {} · shows how far to turn each screw"/>
   <translation tag="Choose rendering mode for G-code visualization" en-GB="Choose rendering mode for G-code visualisation"/>
   <translation tag="Choose rendering mode for bed mesh visualization" en-GB="Choose rendering mode for bed mesh visualisation"/>
   <translation tag="Choose the model that matches your printer. This sets the print macros, fan roles and calibration behavior HelixScreen uses." en-GB="Choose the model that matches your printer. This sets the print macros, fan roles and calibration behaviour HelixScreen uses."/>
@@ -66,10 +68,12 @@
   <translation tag="Filament price per kg" en-GB="Filament price per kg"/>
   <translation tag="Filament prices and electricity" en-GB="Filament prices and electricity"/>
   <translation tag="Filament ran out and the CFS found no matching spool to switch to. Load a spool of the same material and color, then resume." en-GB="Filament ran out and the CFS found no matching spool to switch to. Load a spool of the same material and colour, then resume."/>
+  <translation tag="Finds the speeds that leave fine vertical lines" en-GB="Finds the speeds that leave fine vertical lines"/>
   <translation tag="For prices that do not come from Spoolman" en-GB="For prices that do not come from Spoolman"/>
   <translation tag="Gray" en-GB="Grey"/>
   <translation tag="Groups follow each slot&apos;s material and color" en-GB="Groups follow each slot&apos;s material and colour"/>
   <translation tag="HelixScreen will integrate with your filament changer for multi-spool/color print operations." en-GB="HelixScreen will integrate with your filament changer for multi-spool/colour print operations."/>
+  <translation tag="Homes, then probes beside each bed screw" en-GB="Homes, then probes beside each bed screw"/>
   <translation tag="INDX macros not recognized" en-GB="INDX macros not recognised"/>
   <translation tag="Initialized" en-GB="Initialised"/>
   <translation tag="Initializing print..." en-GB="Initialising print..."/>
@@ -93,7 +97,9 @@
   <translation tag="Neutralize Tension" en-GB="Neutralise Tension"/>
   <translation tag="No color" en-GB="No colour"/>
   <translation tag="No other toolhead can take over this print." en-GB="No other toolhead can take over this print."/>
+  <translation tag="No speed stood out" en-GB="No speed stood out"/>
   <translation tag="Not Initialized" en-GB="Not Initialised"/>
+  <translation tag="Not checked yet" en-GB="Not checked yet"/>
   <translation tag="Not loaded by its feeder" en-GB="Not loaded by its feeder"/>
   <translation tag="Nozzle did not reach {} — {} canceled" en-GB="Nozzle did not reach {} — {} cancelled"/>
   <translation tag="Nozzle not reported" en-GB="Nozzle not reported"/>
@@ -112,19 +118,24 @@
   <translation tag="Print canceled" en-GB="Print cancelled"/>
   <translation tag="Printer is not ready. Please wait for initialization." en-GB="Printer is not ready. Please wait for initialisation."/>
   <translation tag="Printer power" en-GB="Printer power"/>
+  <translation tag="Probe the screws" en-GB="Probe the screws"/>
   <translation tag="Ran out" en-GB="Ran out"/>
   <translation tag="Reaches {:g} mm from the center, past this printer&apos;s {:g} mm radius." en-GB="Reaches {:g} mm from the centre, past this printer&apos;s {:g} mm radius."/>
   <translation tag="Reduce ringing and ghosting artifacts" en-GB="Reduce ringing and ghosting artefacts"/>
   <translation tag="Reduce vibration artifacts like ringing and ghosting" en-GB="Reduce vibration artefacts like ringing and ghosting"/>
   <translation tag="Replenish ignores color" en-GB="Replenish ignores colour"/>
   <translation tag="Resume canceled" en-GB="Resume cancelled"/>
+  <translation tag="Run the check" en-GB="Run the check"/>
   <translation tag="Same filament" en-GB="Same filament"/>
   <translation tag="Set the X and Y belts with the motorized tensioners" en-GB="Set the X and Y belts with the motorised tensioners"/>
   <translation tag="Set the filament type and color by hand for this slot. If the tag should be readable, re-seat the spool with its label facing the reader once the box is idle" en-GB="Set the filament type and colour by hand for this slot. If the tag should be readable, re-seat the spool with its label facing the reader once the box is idle"/>
   <translation tag="Set this to Spoolman&apos;s currency if you use both." en-GB="Set this to Spoolman&apos;s currency if you use both."/>
   <translation tag="Show sliced colors" en-GB="Show sliced colours"/>
+  <translation tag="Shows how far to turn each screw" en-GB="Shows how far to turn each screw"/>
+  <translation tag="Shows which way and how far to turn each one" en-GB="Shows which way and how far to turn each one"/>
   <translation tag="Sliced colors" en-GB="Sliced colours"/>
   <translation tag="Slot colors, materials, and levels" en-GB="Slot colours, materials, and levels"/>
+  <translation tag="Speeds to avoid" en-GB="Speeds to avoid"/>
   <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for lane {}, or add a new filament?" en-GB="Spoolman already has &quot;{}&quot; from this brand in a close colour. Use it for lane {}, or add a new filament?"/>
   <translation tag="Spoolman needs a color for this filament." en-GB="Spoolman needs a colour for this filament."/>
   <translation tag="Still reading the printer&apos;s lane records" en-GB="Still reading the printer&apos;s lane records"/>
@@ -138,12 +149,15 @@
   <translation tag="The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting." en-GB="The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting."/>
   <translation tag="The printer has not reported whether Auto-Replenish is on" en-GB="The printer has not reported whether Auto-Replenish is on"/>
   <translation tag="The printer may home and move the toolhead, then the motorized tensioners set the X and Y belts. Keep the bed and gantry clear." en-GB="The printer may home and move the toolhead, then the motorised tensioners set the X and Y belts. Keep the bed and gantry clear."/>
+  <translation tag="The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. The speeds that shake most are the ones to keep your outer walls away from." en-GB="The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. The speeds that shake most are the ones to keep your outer walls away from."/>
   <translation tag="Theme Colors" en-GB="Theme Colours"/>
   <translation tag="This icon keeps its own colors." en-GB="This icon keeps its own colours."/>
   <translation tag="This printer fills its gates from Spoolman. Make color, material and spool changes in Spoolman." en-GB="This printer fills its gates from Spoolman. Make colour, material and spool changes in Spoolman."/>
   <translation tag="This wait ends only at its temperature: canceling takes an emergency stop and a firmware restart." en-GB="This wait ends only at its temperature: cancelling takes an emergency stop and a firmware restart."/>
+  <translation tag="Thread" en-GB="Thread"/>
   <translation tag="Translucent" en-GB="Translucent"/>
   <translation tag="Try again in a moment." en-GB="Try again in a moment."/>
+  <translation tag="Turn the screws, then probe again until the bed is level" en-GB="Turn the screws, then probe again until the bed is level"/>
   <translation tag="Upgrade to AFC 1.2.0 or newer for multi-color spools. It also adds filament names, which otherwise need Spoolman." en-GB="Upgrade to AFC 1.2.0 or newer for multi-colour spools. It also adds filament names, which otherwise need Spoolman."/>
   <translation tag="Use Another Toolhead" en-GB="Use Another Toolhead"/>
   <translation tag="Vertical Artifact Check" en-GB="Vertical Artefact Check"/>
@@ -156,6 +170,9 @@
   <translation tag="about {} min with heat-up" en-GB="about {} min with heat-up"/>
   <translation tag="color differs" en-GB="colour differs"/>
   <translation tag="exact: same material and color. material: same material. next: any ready slot, even a different material" en-GB="exact: same material and colour. material: same material. next: any ready slot, even a different material"/>
+  <translation tag="homes, then probes" en-GB="homes, then probes"/>
+  <translation tag="screwdriver or hex key" en-GB="screwdriver or hex key"/>
+  <translation tag="{:.0f}% similar" en-GB="{:.0f}% similar"/>
   <translation tag="{} did not switch to {}. The print is still paused, and {} now carries the filament label of {}." en-GB="{} did not switch to {}. The print is still paused, and {} now carries the filament label of {}."/>
   <translation tag="{} did not switch to {}. The print is still paused." en-GB="{} did not switch to {}. The print is still paused."/>
   <translation tag="{} holds the same filament, and the printer uses that one." en-GB="{} holds the same filament, and the printer uses that one."/>

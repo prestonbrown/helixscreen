@@ -1047,6 +1047,8 @@ translations:
   ? Check this head's feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn.
   : 'Controlla che l''alimentatore di questa testina non abbia filamento inceppato, poi carica di nuovo la testina. Riavvia la stampante se il motore continua a non girare.'
   Check your heater's rating (typically 40-60W for hotends): Controlla la potenza del riscaldatore (tipicamente 40-60W per gli hotend)
+  Checked {} · finds the speeds that leave fine vertical lines: 'Controllato {} · trova le velocità che lasciano sottili linee verticali'
+  Checked {} · shows how far to turn each screw: 'Controllato {} · indica di quanto girare ogni vite'
   Checking: Verifica
   Checking Spoolman server...: Controllo server Spoolman...
   Checking accelerometer...: Controllo accelerometro...
@@ -2175,6 +2177,7 @@ translations:
   Filter Fan: 'Ventola filtro'
   Find the print speeds that shake the printer: 'Trova le velocità di stampa che fanno vibrare la stampante'
   Finding where the print stopped...: Ricerca del punto in cui la stampa si è fermata...
+  Finds the speeds that leave fine vertical lines: 'Trova le velocità che lasciano sottili linee verticali'
   Fine: Preciso
   Fine Inner: Preciso interno
   Fine Outer: Preciso esterno
@@ -2488,6 +2491,7 @@ translations:
   'Home the printer first: the calibration needs X, Y and Z homed': 'Esegui prima l''homing della stampante: la calibrazione richiede X, Y e Z in home'
   Home the printer so every toolhead is docked, then retry.: 'Esegui l''homing della stampante in modo che tutte le testine siano agganciate, poi riprova.'
   Home the printer, check that the head moves freely in its dock, then try again.: Esegui l'homing della stampante, verifica che la testina si muova liberamente nel suo dock, poi riprova.
+  Homes, then probes beside each bed screw: 'Esegue l''homing, poi misura accanto a ogni vite del piano'
   Homing: Azzeramento
   Homing AFC system...: Homing sistema AFC...
   Homing Failed: 'Azzeramento non riuscito'
@@ -3451,6 +3455,7 @@ translations:
   No shared peaks: "Nessun picco comune"
   No slot currently matches.: 'Attualmente nessuno slot corrisponde.'
   No speed shook the printer clearly more than the rest.: 'Nessuna velocità ha fatto vibrare la stampante nettamente più delle altre.'
+  No speed stood out: 'Nessuna velocità si è distinta'
   No spool assigned: Nessuna bobina assegnata
   No spool linked: 'Nessuna bobina collegata'
   No spools found — tap to retry: Nessuna bobina trovata — tocca per riprovare
@@ -3508,6 +3513,7 @@ translations:
   Not available now: Non disponibile ora
   Not available on Android: Non disponibile su Android
   Not calibrated: Non calibrato
+  Not checked yet: 'Non ancora controllato'
   Not compared yet: Non ancora confrontato
   Not configured: Non configurato
   Not connected: Non connesso
@@ -4095,6 +4101,7 @@ translations:
   Probe readings disagree: 'Letture della sonda discordanti'
   Probe readings don't agree: Le letture della sonda non concordano
   Probe the bed: Misura il piano
+  Probe the screws: 'Misura le viti'
   Probe triggered too early: 'Sonda attivata troppo presto'
   Probing Bed Mesh: Sondaggio mesh piano
   Probing Bed Mesh...: Sondaggio mesh piano...
@@ -4525,6 +4532,7 @@ translations:
 
   Run the pass: 'Avvia il passaggio'
   Run when needed: 'Esegui quando serve'
+  Run the check: 'Esegui il controllo'
   Run the official firmware update again so every board is updated, then restart.: 'Esegui di nuovo l''aggiornamento firmware ufficiale in modo che ogni scheda sia aggiornata, poi riavvia.'
   Run {}?: Eseguire {}?
   Running loose: 'Allentato'
@@ -4846,7 +4854,9 @@ translations:
   Show whatever curves you last had visible on the full graph.: Mostra le curve che erano visibili l'ultima volta sul grafico completo.
   Showing the 50 newest files. See more in the printer's web UI.: 'Vengono mostrati i 50 file più recenti. Vedi gli altri nell''interfaccia web della stampante.'
   Shown with the other sensors: 'Mostrato con gli altri sensori'
+  Shows how far to turn each screw: 'Indica di quanto girare ogni vite'
   Shows the new K next to the old one. You choose to save it: Mostra il nuovo K accanto al vecchio. Scegli tu se salvarlo
+  Shows which way and how far to turn each one: 'Indica in che verso e di quanto girare ognuna'
   Shuffle: 'Alterna'
   Shut down or restart the host: Spegni o riavvia l'host
   Shutdown: Spegni
@@ -4942,6 +4952,7 @@ translations:
   Speed of prime movement: Velocità movimento priming
   Speed of retraction movement: Velocità movimento retrazione
   Speed used to push filament out of the box (mm/s): Velocità usata per spingere il filamento fuori dalla scatola (mm/s)
+  Speeds to avoid: 'Velocità da evitare'
   Spool: Bobina
   'Spool #': 'Bobina #'
   'Spool #{}': 'Bobina #{}'
@@ -5689,6 +5700,8 @@ translations:
   The toolhead on the carriage is not the one the printer expected.: 'La testina sul carrello non è quella che la stampante si aspettava.'
   ? The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. It takes about {0} minutes and it is loud. The speeds that shake most are the ones to keep your outer walls away from.
   : 'La testina si muove avanti e indietro a velocità da 20 a 300 mm/s mentre l''accelerometro misura quanto vibra ogni motore. Richiede circa {0} minuti ed è rumoroso. Le velocità che vibrano di più sono quelle da cui tenere lontane le pareti esterne.'
+  ? The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. The speeds that shake most are the ones to keep your outer walls away from.
+  : 'La testina si muove avanti e indietro a velocità da 20 a 300 mm/s mentre l''accelerometro misura quanto vibra ogni motore. Le velocità che vibrano di più sono quelle da cui tenere lontane le pareti esterne.'
   The toolhead sensor indicates filament is already loaded. Proceed with load anyway?: Il sensore della testina indica che il filamento è già caricato. Procedere comunque con il caricamento?
   The toolhead sensor indicates no filament is present. Proceed with unload anyway?: Il sensore della testina indica che nessun filamento è presente. Procedere comunque con lo scaricamento?
   The toolhead sensor went empty, and no other lane holds the same type and color, or backup is off.: Il sensore della testina risulta vuoto e nessun'altra corsia contiene lo stesso tipo e colore, oppure il backup è disattivato.
@@ -5906,6 +5919,7 @@ translations:
   ? This {0} looks like it has {1} ({2}% confidence), but it is set up for {3}. A wrong profile applies incorrect pre-print options and presets.
   : 'Questa {0} sembra avere {1} (affidabilità {2}%), ma è configurata per {3}. Un profilo errato applica opzioni pre-stampa e preset errati.'
   Thorough: Approfondito
+  Thread: 'Filettatura'
   Three towers, one value each: "Tre torri, un valore ciascuna"
   Thumbnail Only: Solo miniatura
   'Thumbnail: ': 'Miniatura: '
@@ -6087,6 +6101,7 @@ translations:
   Turn the pairing code off on the printer's own screen.: 'Disattiva il codice di abbinamento dallo schermo della stampante stessa.'
   Turn the picture to match how the screen is mounted. Applies after restart.: Ruota l'immagine in base a come è montato lo schermo. Ha effetto dopo il riavvio.
   Turn the printer's lights on or off: Accendi o spegni le luci
+  Turn the screws, then probe again until the bed is level: 'Gira le viti, poi misura di nuovo finché il piano è in bolla'
   Two belt paths: Due percorsi delle cinghie
   Two configuration sections define the same command.: 'Due sezioni della configurazione definiscono lo stesso comando.'
   Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper's message names the pin.: Due funzioni usano lo stesso pin, oppure un pin è scritto in una forma che Klipper non accetta. Il messaggio di Klipper indica il pin.
@@ -6619,6 +6634,7 @@ translations:
   'helixscreen.env ignored: writable by other users': 'helixscreen.env ignorato: scrivibile da altri utenti'
   'helixscreen.env ignored: {}': 'helixscreen.env ignorato: {}'
   homes, then moves fast: esegue l'homing, poi si muove veloce
+  homes, then probes: 'esegue l''homing, poi misura'
   hotend: "hotend"
   idle: inattivo
   in unit {} slot {}: 'nell''unità {} slot {}'
@@ -6703,6 +6719,7 @@ translations:
   reset at {} h: 'ripristinato a {} h'
   runs on its own: procede da solo
   right where the paper dragged last time: "proprio dove la carta ha strisciato l'ultima volta"
+  screwdriver or hex key: 'cacciavite o chiave a brugola'
   set manually: 'manuale'
   similar color: colore simile
   sleep {} min: sospensione tra {} min
@@ -6768,6 +6785,7 @@ translations:
   '{2}': '{2}'
   '{:.0f} g left': restano {:.0f} g
   '{:.0f} g of {} · {}%': '{:.0f} g di {} · {}%'
+  '{:.0f}% similar': '{:.0f}% di somiglianza'
   '{:.0f}-{:.0f} Hz sweep': scansione {:.0f}-{:.0f} Hz
   '{:.0f}-{:.0f} Hz · about {} min': '{:.0f}-{:.0f} Hz · circa {} min'
   '{:.1f} Hz apart': '{:.1f} Hz di differenza'

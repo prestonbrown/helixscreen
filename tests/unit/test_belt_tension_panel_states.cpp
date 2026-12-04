@@ -45,9 +45,12 @@
 #include "app_globals.h"
 #include "belt_pluck_gate.h"
 #include "belt_tension_types.h"
+#include "calibration_history_store.h"
+#include "calibration_intro_text.h"
 #include "config.h"
 #include "core/subject.h"
 #include "core/update_queue.h"
+#include "json_utils.h"
 #include "lvgl/lvgl.h"
 #include "mock/moonraker_client_mock_impl.h"
 #include "mock_persona.h"
@@ -169,6 +172,9 @@ class BeltPanelFixture : public XMLTestFixture {
 
     MoonrakerClientMock& mock() {
         return client_;
+    }
+    MoonrakerAPIMock& api() {
+        return api_;
     }
     lv_obj_t* view() {
         return view_;
@@ -489,6 +495,31 @@ TEST_CASE("belt tension panel binds only subjects that exist", "[belt][panel][xm
     }
 }
 
+TEST_CASE("the start page says when the belts were last compared", "[belt][panel][xml]") {
+    BeltPanelFixture fx;
+    auto& history = helix::calibration::CalibrationHistory::instance();
+    lv_obj_t* line = lv_obj_find_by_name(fx.view(), "bt_last_check");
+    REQUIRE(line != nullptr);
+
+    history.clear();
+    fx.reopen();
+    UpdateQueue::instance().drain();
+    const std::string never = fx.text("bt_intro_caption");
+    CHECK_FALSE(never.empty());
+    CHECK(std::string(lv_label_get_text(line)) == never);
+
+    history.record(fx.api(), "belt_compare", "", nlohmann::json::object());
+    fx.reopen();
+    UpdateQueue::instance().drain();
+    const auto when = helix::calibration::last_run_month_day("belt_compare");
+    REQUIRE(when.has_value());
+    const std::string checked = fx.text("bt_intro_caption");
+    CHECK(checked.find(*when) != std::string::npos);
+    CHECK(never.find(*when) == std::string::npos);
+    CHECK(std::string(lv_label_get_text(line)) == checked);
+    history.clear();
+}
+
 // ============================================================================
 // Run flow
 // ============================================================================
@@ -540,6 +571,27 @@ TEST_CASE("Start settles, then runs A then B and lands on RESULTS", "[belt][pane
     CHECK(marks_a.front().freq_hz == Catch::Approx(104.0f).margin(1.0f));
     CHECK(marks_b.front().number == 1);
     CHECK(marks_b.front().freq_hz == Catch::Approx(98.0f).margin(1.0f));
+}
+
+TEST_CASE("a finished sweep goes into the calibration history and the caption", "[belt][panel]") {
+    BeltPanelFixture fx;
+    auto& history = helix::calibration::CalibrationHistory::instance();
+    history.clear();
+    fx.mock().impl().set_belt_peaks_hz(104.0f, 98.0f);
+    REQUIRE(fx.wait_gate_open());
+
+    fx.panel().handle_start_clicked();
+    REQUIRE(fx.pump_until_state(static_cast<int>(BeltTensionPanel::ViewState::RESULTS)));
+
+    const auto* entry = history.entry("belt_compare");
+    REQUIRE(entry != nullptr);
+    CHECK(entry->summary.find('%') != std::string::npos);
+    // The verdict is kept by name, so a saved entry outlives a reordered enum.
+    CHECK(helix::json_util::safe_string(entry->values, "verdict") == "close");
+    const auto when = helix::calibration::last_run_month_day("belt_compare");
+    REQUIRE(when.has_value());
+    CHECK(fx.text("bt_intro_caption").find(*when) != std::string::npos);
+    history.clear();
 }
 
 TEST_CASE("a full sweep keeps both curves", "[belt][panel]") {

@@ -15,6 +15,7 @@
 #include "core/update_queue.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
+#include "motor_ripple_store.h"
 #include "printer_state.h"
 
 #include <array>
@@ -76,6 +77,12 @@ struct RippleInteractionFixture : LVGLUITestFixture {
         lv_obj_t* o = lv_obj_find_by_name(lv_screen_active(), name);
         REQUIRE(o != nullptr);
         return o;
+    }
+
+    std::string subject_text(const char* name) {
+        lv_subject_t* s = lv_xml_get_subject(nullptr, name);
+        REQUIRE(s != nullptr);
+        return lv_subject_get_string(s);
     }
 
     bool shown(const char* name) {
@@ -197,4 +204,40 @@ TEST_CASE_METHOD(RippleInteractionFixture, "Motor ripple: the motor buttons pick
     CHECK(subject_int("ripple_motor") == 1);
     click("btn_ripple_motor_x");
     CHECK(subject_int("ripple_motor") == 0);
+}
+
+TEST_CASE_METHOD(RippleInteractionFixture,
+                 "Motor ripple: the intro shows the saved check's speeds to avoid",
+                 "[motor_ripple][ui_interaction]") {
+    auto& cache = calibration::ripple::RippleResultCache::instance();
+
+    SECTION("no saved check") {
+        cache.clear();
+        open();
+        CHECK(subject_int("ripple_now") == 0);
+        CHECK(shown("ripple_now_never"));
+        CHECK_FALSE(shown("ripple_now_speeds"));
+    }
+
+    SECTION("a saved check with bands") {
+        calibration::ripple::SweepResult saved;
+        saved.unix_time = 1764000000;
+        saved.bands = {
+            {calibration::ripple::MotorId::StepperX, 77.0f, 96.95f, 2, 86.3f, 3011.0f, 215.75f}};
+        cache.save(*api, saved);
+        open();
+        CHECK(subject_int("ripple_now") == 1);
+        CHECK(subject_text("ripple_now_speeds") == "77-97 mm/s");
+        CHECK(shown("ripple_now_speeds"));
+        CHECK_FALSE(shown("ripple_now_never"));
+    }
+
+    SECTION("a saved check where no speed stood out") {
+        cache.save(*api, calibration::ripple::SweepResult{});
+        open();
+        CHECK(subject_int("ripple_now") == 2);
+        CHECK(shown("ripple_now_clear"));
+        CHECK_FALSE(shown("ripple_now_speeds"));
+    }
+    cache.clear();
 }

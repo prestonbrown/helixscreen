@@ -997,6 +997,8 @@
   <translation tag="Check the tension of the motion belts" it="Controlla la tensione delle cinghie di movimento"/>
   <translation tag="Check this head&apos;s feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn." it="Controlla che l&apos;alimentatore di questa testina non abbia filamento inceppato, poi carica di nuovo la testina. Riavvia la stampante se il motore continua a non girare."/>
   <translation tag="Check your heater&apos;s rating (typically 40-60W for hotends)" it="Controlla la potenza del riscaldatore (tipicamente 40-60W per gli hotend)"/>
+  <translation tag="Checked {} · finds the speeds that leave fine vertical lines" it="Controllato {} · trova le velocità che lasciano sottili linee verticali"/>
+  <translation tag="Checked {} · shows how far to turn each screw" it="Controllato {} · indica di quanto girare ogni vite"/>
   <translation tag="Checking" it="Verifica"/>
   <translation tag="Checking Bed Mesh..." it="Verifica mesh piano..."/>
   <translation tag="Checking Spoolman server..." it="Controllo server Spoolman..."/>
@@ -2065,6 +2067,7 @@
   <translation tag="Find the filament cutter&apos;s position" it="Trova la posizione della taglierina del filamento"/>
   <translation tag="Find the print speeds that shake the printer" it="Trova le velocità di stampa che fanno vibrare la stampante"/>
   <translation tag="Finding where the print stopped..." it="Ricerca del punto in cui la stampa si è fermata..."/>
+  <translation tag="Finds the speeds that leave fine vertical lines" it="Trova le velocità che lasciano sottili linee verticali"/>
   <translation tag="Fine" it="Preciso"/>
   <translation tag="Fine Inner" it="Preciso interno"/>
   <translation tag="Fine Outer" it="Preciso esterno"/>
@@ -2372,6 +2375,7 @@
   <translation tag="Home the printer first: the calibration needs X, Y and Z homed" it="Esegui prima l&apos;homing della stampante: la calibrazione richiede X, Y e Z in home"/>
   <translation tag="Home the printer so every toolhead is docked, then retry." it="Esegui l&apos;homing della stampante in modo che tutte le testine siano agganciate, poi riprova."/>
   <translation tag="Home the printer, check that the head moves freely in its dock, then try again." it="Esegui l&apos;homing della stampante, verifica che la testina si muova liberamente nel suo dock, poi riprova."/>
+  <translation tag="Homes, then probes beside each bed screw" it="Esegue l&apos;homing, poi misura accanto a ogni vite del piano"/>
   <translation tag="Homing" it="Azzeramento"/>
   <translation tag="Homing AFC system..." it="Homing sistema AFC..."/>
   <translation tag="Homing Failed" it="Azzeramento non riuscito"/>
@@ -3321,6 +3325,7 @@
   <translation tag="No shared peaks" it="Nessun picco comune"/>
   <translation tag="No slot currently matches." it="Attualmente nessuno slot corrisponde."/>
   <translation tag="No speed shook the printer clearly more than the rest." it="Nessuna velocità ha fatto vibrare la stampante nettamente più delle altre."/>
+  <translation tag="No speed stood out" it="Nessuna velocità si è distinta"/>
   <translation tag="No spool assigned" it="Nessuna bobina assegnata"/>
   <translation tag="No spool linked" it="Nessuna bobina collegata"/>
   <translation tag="No spools found — tap to retry" it="Nessuna bobina trovata — tocca per riprovare"/>
@@ -3375,6 +3380,7 @@
   <translation tag="Not available now" it="Non disponibile ora"/>
   <translation tag="Not available on Android" it="Non disponibile su Android"/>
   <translation tag="Not calibrated" it="Non calibrato"/>
+  <translation tag="Not checked yet" it="Non ancora controllato"/>
   <translation tag="Not compared yet" it="Non ancora confrontato"/>
   <translation tag="Not configured" it="Non configurato"/>
   <translation tag="Not connected" it="Non connesso"/>
@@ -3952,6 +3958,7 @@
   <translation tag="Probe readings disagree" it="Letture della sonda discordanti"/>
   <translation tag="Probe readings don&apos;t agree" it="Le letture della sonda non concordano"/>
   <translation tag="Probe the bed" it="Misura il piano"/>
+  <translation tag="Probe the screws" it="Misura le viti"/>
   <translation tag="Probe triggered too early" it="Sonda attivata troppo presto"/>
   <translation tag="Probing Bed Mesh" it="Sondaggio mesh piano"/>
   <translation tag="Probing Bed Mesh..." it="Sondaggio mesh piano..."/>
@@ -4372,6 +4379,7 @@
   <translation tag="Run the MMU fans by temperature" it="Aziona le ventole MMU in base alla temperatura"/>
   <translation tag="Run the calibrations this printer needs now, or later from Advanced, Calibration." it="Esegui ora le calibrazioni di cui questa stampante ha bisogno, o più tardi da Avanzate, Calibrazione."/>
   <translation tag="Run the chamber dryer too" it="Usa anche l&apos;essiccatore della camera"/>
+  <translation tag="Run the check" it="Esegui il controllo"/>
   <translation tag="Run the official firmware update again so every board is updated, then restart." it="Esegui di nuovo l&apos;aggiornamento firmware ufficiale in modo che ogni scheda sia aggiornata, poi riavvia."/>
   <translation tag="Run the pass" it="Avvia il passaggio"/>
   <translation tag="Run when needed" it="Esegui quando serve"/>
@@ -4690,7 +4698,9 @@
   <translation tag="Show whatever curves you last had visible on the full graph." it="Mostra le curve che erano visibili l&apos;ultima volta sul grafico completo."/>
   <translation tag="Showing the 50 newest files. See more in the printer&apos;s web UI." it="Vengono mostrati i 50 file più recenti. Vedi gli altri nell&apos;interfaccia web della stampante."/>
   <translation tag="Shown with the other sensors" it="Mostrato con gli altri sensori"/>
+  <translation tag="Shows how far to turn each screw" it="Indica di quanto girare ogni vite"/>
   <translation tag="Shows the new K next to the old one. You choose to save it" it="Mostra il nuovo K accanto al vecchio. Scegli tu se salvarlo"/>
+  <translation tag="Shows which way and how far to turn each one" it="Indica in che verso e di quanto girare ognuna"/>
   <translation tag="Shuffle" it="Alterna"/>
   <translation tag="Shut down or restart the host" it="Spegni o riavvia l&apos;host"/>
   <translation tag="Shutdown" it="Spegni"/>
@@ -4785,6 +4795,7 @@
   <translation tag="Speed of prime movement" it="Velocità movimento priming"/>
   <translation tag="Speed of retraction movement" it="Velocità movimento retrazione"/>
   <translation tag="Speed used to push filament out of the box (mm/s)" it="Velocità usata per spingere il filamento fuori dalla scatola (mm/s)"/>
+  <translation tag="Speeds to avoid" it="Velocità da evitare"/>
   <translation tag="Spool" it="Bobina"/>
   <translation tag="Spool #" it="Bobina #"/>
   <translation tag="Spool #{}" it="Bobina #{}"/>
@@ -5491,6 +5502,7 @@
   <translation tag="The toolhead moves. Keep hands clear." it="La testina si muove. Tieni le mani lontane."/>
   <translation tag="The toolhead on the carriage is not the one the printer expected." it="La testina sul carrello non è quella che la stampante si aspettava."/>
   <translation tag="The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. It takes about {0} minutes and it is loud. The speeds that shake most are the ones to keep your outer walls away from." it="La testina si muove avanti e indietro a velocità da 20 a 300 mm/s mentre l&apos;accelerometro misura quanto vibra ogni motore. Richiede circa {0} minuti ed è rumoroso. Le velocità che vibrano di più sono quelle da cui tenere lontane le pareti esterne."/>
+  <translation tag="The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. The speeds that shake most are the ones to keep your outer walls away from." it="La testina si muove avanti e indietro a velocità da 20 a 300 mm/s mentre l&apos;accelerometro misura quanto vibra ogni motore. Le velocità che vibrano di più sono quelle da cui tenere lontane le pareti esterne."/>
   <translation tag="The toolhead sensor indicates filament is already loaded. Proceed with load anyway?" it="Il sensore della testina indica che il filamento è già caricato. Procedere comunque con il caricamento?"/>
   <translation tag="The toolhead sensor indicates no filament is present. Proceed with unload anyway?" it="Il sensore della testina indica che nessun filamento è presente. Procedere comunque con lo scaricamento?"/>
   <translation tag="The toolhead sensor went empty, and no other lane holds the same type and color, or backup is off." it="Il sensore della testina risulta vuoto e nessun&apos;altra corsia contiene lo stesso tipo e colore, oppure il backup è disattivato."/>
@@ -5665,6 +5677,7 @@
   <translation tag="This {0} looks like it has {1} ({2}% confidence), but it is set up as stock. A wrong profile applies incorrect pre-print options and presets." it="Questa {0} sembra avere {1} (affidabilità {2}%), ma è configurata di serie. Un profilo errato applica opzioni pre-stampa e preset errati."/>
   <translation tag="This {0} looks like it has {1} ({2}% confidence), but it is set up for {3}. A wrong profile applies incorrect pre-print options and presets." it="Questa {0} sembra avere {1} (affidabilità {2}%), ma è configurata per {3}. Un profilo errato applica opzioni pre-stampa e preset errati."/>
   <translation tag="Thorough" it="Approfondito"/>
+  <translation tag="Thread" it="Filettatura"/>
   <translation tag="Three towers, one value each" it="Tre torri, un valore ciascuna"/>
   <translation tag="Thumbnail Only" it="Solo miniatura"/>
   <translation tag="Thumbnail: " it="Miniatura: "/>
@@ -5847,6 +5860,7 @@
   <translation tag="Turn the pairing code off on the printer&apos;s own screen." it="Disattiva il codice di abbinamento dallo schermo della stampante stessa."/>
   <translation tag="Turn the picture to match how the screen is mounted. Applies after restart." it="Ruota l&apos;immagine in base a come è montato lo schermo. Ha effetto dopo il riavvio."/>
   <translation tag="Turn the printer&apos;s lights on or off" it="Accendi o spegni le luci"/>
+  <translation tag="Turn the screws, then probe again until the bed is level" it="Gira le viti, poi misura di nuovo finché il piano è in bolla"/>
   <translation tag="Two belt paths" it="Due percorsi delle cinghie"/>
   <translation tag="Two configuration sections define the same command." it="Due sezioni della configurazione definiscono lo stesso comando."/>
   <translation tag="Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper&apos;s message names the pin." it="Due funzioni usano lo stesso pin, oppure un pin è scritto in una forma che Klipper non accetta. Il messaggio di Klipper indica il pin."/>
@@ -6392,6 +6406,7 @@
   <translation tag="helixscreen.env ignored: writable by other users" it="helixscreen.env ignorato: scrivibile da altri utenti"/>
   <translation tag="helixscreen.env ignored: {}" it="helixscreen.env ignorato: {}"/>
   <translation tag="homes, then moves fast" it="esegue l&apos;homing, poi si muove veloce"/>
+  <translation tag="homes, then probes" it="esegue l&apos;homing, poi misura"/>
   <translation tag="hotend" it="hotend"/>
   <translation tag="idle" it="inattivo"/>
   <translation tag="in unit {} slot {}" it="nell&apos;unità {} slot {}"/>
@@ -6468,6 +6483,7 @@
   <translation tag="reset at {} h" it="ripristinato a {} h"/>
   <translation tag="right where the paper dragged last time" it="proprio dove la carta ha strisciato l&apos;ultima volta"/>
   <translation tag="runs on its own" it="procede da solo"/>
+  <translation tag="screwdriver or hex key" it="cacciavite o chiave a brugola"/>
   <translation tag="set manually" it="manuale"/>
   <translation tag="similar color" it="colore simile"/>
   <translation tag="sleep {} min" it="sospensione tra {} min"/>
@@ -6531,6 +6547,7 @@
   <translation tag="{2}" it="{2}"/>
   <translation tag="{:.0f} g left" it="restano {:.0f} g"/>
   <translation tag="{:.0f} g of {} · {}%" it="{:.0f} g di {} · {}%"/>
+  <translation tag="{:.0f}% similar" it="{:.0f}% di somiglianza"/>
   <translation tag="{:.0f}-{:.0f} Hz sweep" it="scansione {:.0f}-{:.0f} Hz"/>
   <translation tag="{:.0f}-{:.0f} Hz · about {} min" it="{:.0f}-{:.0f} Hz · circa {} min"/>
   <translation tag="{:.1f} Hz apart" it="{:.1f} Hz di differenza"/>

@@ -997,6 +997,8 @@
   <translation tag="Check the tension of the motion belts" en="Check the tension of the motion belts"/>
   <translation tag="Check this head&apos;s feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn." en="Check this head&apos;s feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn."/>
   <translation tag="Check your heater&apos;s rating (typically 40-60W for hotends)" en="Check your heater&apos;s rating (typically 40-60W for hotends)"/>
+  <translation tag="Checked {} · finds the speeds that leave fine vertical lines" en="Checked {} · finds the speeds that leave fine vertical lines"/>
+  <translation tag="Checked {} · shows how far to turn each screw" en="Checked {} · shows how far to turn each screw"/>
   <translation tag="Checking" en="Checking"/>
   <translation tag="Checking Bed Mesh..." en="Checking Bed Mesh..."/>
   <translation tag="Checking Spoolman server..." en="Checking Spoolman server..."/>
@@ -2065,6 +2067,7 @@
   <translation tag="Find the filament cutter&apos;s position" en="Find the filament cutter&apos;s position"/>
   <translation tag="Find the print speeds that shake the printer" en="Find the print speeds that shake the printer"/>
   <translation tag="Finding where the print stopped..." en="Finding where the print stopped..."/>
+  <translation tag="Finds the speeds that leave fine vertical lines" en="Finds the speeds that leave fine vertical lines"/>
   <translation tag="Fine" en="Fine"/>
   <translation tag="Fine Inner" en="Fine Inner"/>
   <translation tag="Fine Outer" en="Fine Outer"/>
@@ -2372,6 +2375,7 @@
   <translation tag="Home the printer first: the calibration needs X, Y and Z homed" en="Home the printer first: the calibration needs X, Y and Z homed"/>
   <translation tag="Home the printer so every toolhead is docked, then retry." en="Home the printer so every toolhead is docked, then retry."/>
   <translation tag="Home the printer, check that the head moves freely in its dock, then try again." en="Home the printer, check that the head moves freely in its dock, then try again."/>
+  <translation tag="Homes, then probes beside each bed screw" en="Homes, then probes beside each bed screw"/>
   <translation tag="Homing" en="Homing"/>
   <translation tag="Homing AFC system..." en="Homing AFC system..."/>
   <translation tag="Homing Failed" en="Homing Failed"/>
@@ -3321,6 +3325,7 @@
   <translation tag="No shared peaks" en="No shared peaks"/>
   <translation tag="No slot currently matches." en="No slot currently matches."/>
   <translation tag="No speed shook the printer clearly more than the rest." en="No speed shook the printer clearly more than the rest."/>
+  <translation tag="No speed stood out" en="No speed stood out"/>
   <translation tag="No spool assigned" en="No spool assigned"/>
   <translation tag="No spool linked" en="No spool linked"/>
   <translation tag="No spools found — tap to retry" en="No spools found — tap to retry"/>
@@ -3375,6 +3380,7 @@
   <translation tag="Not available now" en="Not available now"/>
   <translation tag="Not available on Android" en="Not available on Android"/>
   <translation tag="Not calibrated" en="Not calibrated"/>
+  <translation tag="Not checked yet" en="Not checked yet"/>
   <translation tag="Not compared yet" en="Not compared yet"/>
   <translation tag="Not configured" en="Not configured"/>
   <translation tag="Not connected" en="Not connected"/>
@@ -3952,6 +3958,7 @@
   <translation tag="Probe readings disagree" en="Probe readings disagree"/>
   <translation tag="Probe readings don&apos;t agree" en="Probe readings don&apos;t agree"/>
   <translation tag="Probe the bed" en="Probe the bed"/>
+  <translation tag="Probe the screws" en="Probe the screws"/>
   <translation tag="Probe triggered too early" en="Probe triggered too early"/>
   <translation tag="Probing Bed Mesh" en="Probing Bed Mesh"/>
   <translation tag="Probing Bed Mesh..." en="Probing Bed Mesh..."/>
@@ -4372,6 +4379,7 @@
   <translation tag="Run the MMU fans by temperature" en="Run the MMU fans by temperature"/>
   <translation tag="Run the calibrations this printer needs now, or later from Advanced, Calibration." en="Run the calibrations this printer needs now, or later from Advanced, Calibration."/>
   <translation tag="Run the chamber dryer too" en="Run the chamber dryer too"/>
+  <translation tag="Run the check" en="Run the check"/>
   <translation tag="Run the official firmware update again so every board is updated, then restart." en="Run the official firmware update again so every board is updated, then restart."/>
   <translation tag="Run the pass" en="Run the pass"/>
   <translation tag="Run when needed" en="Run when needed"/>
@@ -4690,7 +4698,9 @@
   <translation tag="Show whatever curves you last had visible on the full graph." en="Show whatever curves you last had visible on the full graph."/>
   <translation tag="Showing the 50 newest files. See more in the printer&apos;s web UI." en="Showing the 50 newest files. See more in the printer&apos;s web UI."/>
   <translation tag="Shown with the other sensors" en="Shown with the other sensors"/>
+  <translation tag="Shows how far to turn each screw" en="Shows how far to turn each screw"/>
   <translation tag="Shows the new K next to the old one. You choose to save it" en="Shows the new K next to the old one. You choose to save it"/>
+  <translation tag="Shows which way and how far to turn each one" en="Shows which way and how far to turn each one"/>
   <translation tag="Shuffle" en="Shuffle"/>
   <translation tag="Shut down or restart the host" en="Shut down or restart the host"/>
   <translation tag="Shutdown" en="Shutdown"/>
@@ -4785,6 +4795,7 @@
   <translation tag="Speed of prime movement" en="Speed of prime movement"/>
   <translation tag="Speed of retraction movement" en="Speed of retraction movement"/>
   <translation tag="Speed used to push filament out of the box (mm/s)" en="Speed used to push filament out of the box (mm/s)"/>
+  <translation tag="Speeds to avoid" en="Speeds to avoid"/>
   <translation tag="Spool" en="Spool"/>
   <translation tag="Spool #" en="Spool #"/>
   <translation tag="Spool #{}" en="Spool #{}"/>
@@ -5491,6 +5502,7 @@
   <translation tag="The toolhead moves. Keep hands clear." en="The toolhead moves. Keep hands clear."/>
   <translation tag="The toolhead on the carriage is not the one the printer expected." en="The toolhead on the carriage is not the one the printer expected."/>
   <translation tag="The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. It takes about {0} minutes and it is loud. The speeds that shake most are the ones to keep your outer walls away from." en="The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. It takes about {0} minutes and it is loud. The speeds that shake most are the ones to keep your outer walls away from."/>
+  <translation tag="The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. The speeds that shake most are the ones to keep your outer walls away from." en="The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. The speeds that shake most are the ones to keep your outer walls away from."/>
   <translation tag="The toolhead sensor indicates filament is already loaded. Proceed with load anyway?" en="The toolhead sensor indicates filament is already loaded. Proceed with load anyway?"/>
   <translation tag="The toolhead sensor indicates no filament is present. Proceed with unload anyway?" en="The toolhead sensor indicates no filament is present. Proceed with unload anyway?"/>
   <translation tag="The toolhead sensor went empty, and no other lane holds the same type and color, or backup is off." en="The toolhead sensor went empty, and no other lane holds the same type and color, or backup is off."/>
@@ -5665,6 +5677,7 @@
   <translation tag="This {0} looks like it has {1} ({2}% confidence), but it is set up as stock. A wrong profile applies incorrect pre-print options and presets." en="This {0} looks like it has {1} ({2}% confidence), but it is set up as stock. A wrong profile applies incorrect pre-print options and presets."/>
   <translation tag="This {0} looks like it has {1} ({2}% confidence), but it is set up for {3}. A wrong profile applies incorrect pre-print options and presets." en="This {0} looks like it has {1} ({2}% confidence), but it is set up for {3}. A wrong profile applies incorrect pre-print options and presets."/>
   <translation tag="Thorough" en="Thorough"/>
+  <translation tag="Thread" en="Thread"/>
   <translation tag="Three towers, one value each" en="Three towers, one value each"/>
   <translation tag="Thumbnail Only" en="Thumbnail Only"/>
   <translation tag="Thumbnail: " en="Thumbnail: "/>
@@ -5847,6 +5860,7 @@
   <translation tag="Turn the pairing code off on the printer&apos;s own screen." en="Turn the pairing code off on the printer&apos;s own screen."/>
   <translation tag="Turn the picture to match how the screen is mounted. Applies after restart." en="Turn the picture to match how the screen is mounted. Applies after restart."/>
   <translation tag="Turn the printer&apos;s lights on or off" en="Turn the printer&apos;s lights on or off"/>
+  <translation tag="Turn the screws, then probe again until the bed is level" en="Turn the screws, then probe again until the bed is level"/>
   <translation tag="Two belt paths" en="Two belt paths"/>
   <translation tag="Two configuration sections define the same command." en="Two configuration sections define the same command."/>
   <translation tag="Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper&apos;s message names the pin." en="Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper&apos;s message names the pin."/>
@@ -6392,6 +6406,7 @@
   <translation tag="helixscreen.env ignored: writable by other users" en="helixscreen.env ignored: writable by other users"/>
   <translation tag="helixscreen.env ignored: {}" en="helixscreen.env ignored: {}"/>
   <translation tag="homes, then moves fast" en="homes, then moves fast"/>
+  <translation tag="homes, then probes" en="homes, then probes"/>
   <translation tag="hotend" en="hotend"/>
   <translation tag="idle" en="idle"/>
   <translation tag="in unit {} slot {}" en="in unit {} slot {}"/>
@@ -6468,6 +6483,7 @@
   <translation tag="reset at {} h" en="reset at {} h"/>
   <translation tag="right where the paper dragged last time" en="right where the paper dragged last time"/>
   <translation tag="runs on its own" en="runs on its own"/>
+  <translation tag="screwdriver or hex key" en="screwdriver or hex key"/>
   <translation tag="set manually" en="set manually"/>
   <translation tag="similar color" en="similar color"/>
   <translation tag="sleep {} min" en="sleep {} min"/>
@@ -6531,6 +6547,7 @@
   <translation tag="{2}" en="{2}"/>
   <translation tag="{:.0f} g left" en="{:.0f} g left"/>
   <translation tag="{:.0f} g of {} · {}%" en="{:.0f} g of {} · {}%"/>
+  <translation tag="{:.0f}% similar" en="{:.0f}% similar"/>
   <translation tag="{:.0f}-{:.0f} Hz sweep" en="{:.0f}-{:.0f} Hz sweep"/>
   <translation tag="{:.0f}-{:.0f} Hz · about {} min" en="{:.0f}-{:.0f} Hz · about {} min"/>
   <translation tag="{:.1f} Hz apart" en="{:.1f} Hz apart"/>
