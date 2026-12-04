@@ -165,6 +165,10 @@ bool probe_stream_reachable(const std::string& stream_url) {
 
 MoonrakerDiscoverySequence::MoonrakerDiscoverySequence(MoonrakerClient& client) : client_(client) {}
 
+MoonrakerDiscoverySequence::~MoonrakerDiscoverySequence() {
+    ++*webcam_generation_;
+}
+
 void MoonrakerDiscoverySequence::clear_cache() {
     heaters_.clear();
     sensors_.clear();

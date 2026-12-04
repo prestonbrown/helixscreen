@@ -37,6 +37,9 @@ class MoonrakerClient; // Forward declaration
 class MoonrakerDiscoverySequence {
   public:
     explicit MoonrakerDiscoverySequence(MoonrakerClient& client);
+    /// Retires any webcam probe still running, so a printer switch never shows
+    /// the old printer's cameras.
+    ~MoonrakerDiscoverySequence();
 
     // Non-copyable (has mutex, references)
     MoonrakerDiscoverySequence(const MoonrakerDiscoverySequence&) = delete;
