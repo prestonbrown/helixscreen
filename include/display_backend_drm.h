@@ -91,6 +91,9 @@ class DisplayBackendDRM : public DisplayBackend {
     std::vector<helix::InputWakeSource> input_wake_sources() const override {
         return input_wake_sources_.sources();
     }
+    void add_input_wake_source(lv_indev_t* indev, int fd) override {
+        input_wake_sources_.add(indev, fd);
+    }
 
     // Display rotation via DRM plane property
     void set_display_rotation(lv_display_t* disp, lv_display_rotation_t rot, int phys_w,

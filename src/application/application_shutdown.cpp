@@ -9,6 +9,8 @@
  *            explicit shutdown).
  */
 
+#include "ui_volume_hud.h"
+
 #include "application.h"
 #include "core/http_executor.h"
 #include "display_manager.h"
@@ -50,8 +52,11 @@ void Application::shutdown() {
         m_hot_reloader.reset();
     }
 
-    // No volume key step may reach the UI while it is torn down.
+    // No volume key step may reach the UI while it is torn down, and a level a
+    // press changed in the last moments is saved before it is.
     m_volume_keys.reset();
+    helix::ui::VolumeHud::instance().flush();
+    helix::ui::VolumeHud::instance().set_wake_check({});
 
     // Stop remote control server first (before tearing down UI state)
 #ifdef HELIX_ENABLE_REMOTE_CONTROL

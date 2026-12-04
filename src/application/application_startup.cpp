@@ -390,19 +390,21 @@ void Application::init_volume_keys() {
     if (!backend || backend->type() == DisplayBackendType::SDL) {
         return;
     }
-    auto devices = helix::input::find_volume_key_devices();
-    if (devices.empty()) {
-        spdlog::debug("[Application] No volume key device found");
-        return;
-    }
+    helix::ui::VolumeHud::instance().set_wake_check(
+        [this] { return m_display && m_display->note_wake_key("volume key"); });
     m_volume_keys = std::make_unique<helix::input::VolumeKeyReader>(
-        [](int direction) { helix::ui::VolumeHud::instance().step(direction); });
-    for (const auto& device : devices) {
-        m_volume_keys->open_device(device.path);
-    }
-    if (m_volume_keys->device_count() == 0) {
-        m_volume_keys.reset();
-    }
+        [](int direction, int value) {
+            helix::ui::VolumeHud::instance().key_event(direction, value);
+        },
+        [] {
+            std::vector<std::string> paths;
+            for (const auto& device : helix::input::find_volume_key_devices()) {
+                paths.push_back(device.path);
+            }
+            return paths;
+        },
+        [backend](lv_indev_t* indev, int fd) { backend->add_input_wake_source(indev, fd); });
+    m_volume_keys->start();
 #endif
 }
 

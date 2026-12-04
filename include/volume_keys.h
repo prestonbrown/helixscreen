@@ -15,11 +15,12 @@ inline constexpr int kStepPercent = 5;
 /// The evdev event type for keys (EV_KEY in linux/input-event-codes.h).
 inline constexpr int kEvKey = 1;
 
-/// The step one evdev event asks for: +1 for KEY_VOLUMEUP, -1 for KEY_VOLUMEDOWN,
-/// 0 for anything else. A press (value 1) and the kernel's auto-repeat while the
-/// key is held (value 2) both step; the release (value 0) does not.
-inline int direction_for_event(int type, int code, int value) {
-    if (type != kEvKey || (value != 1 && value != 2)) {
+/// The direction an evdev key event's code steps: +1 for KEY_VOLUMEUP, -1 for
+/// KEY_VOLUMEDOWN, 0 for any other key or event type. The event's value says
+/// whether it is a press (1), the kernel's auto-repeat while held (2) or the
+/// release (0); VolumeHud::key_event() acts on that.
+inline int direction_for_key(int type, int code) {
+    if (type != kEvKey) {
         return 0;
     }
     if (code == input::kKeyVolumeUp) {

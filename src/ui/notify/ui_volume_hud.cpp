@@ -36,9 +36,16 @@ void VolumeHud::step(int direction) {
     }
     auto& audio = AudioSettingsManager::instance();
     const int before = audio.get_volume();
+    if (!idle_timer_) {
+        saved_level_ = before;
+    }
     const int after = audio.preview_volume(volume_keys::stepped_volume(before, direction));
     spdlog::debug("[VolumeHud] Volume key {}: {} -> {}", direction > 0 ? "up" : "down", before,
                   after);
+
+    // A key read outside LVGL's input never reaches its activity clock; adjusting
+    // the volume is using the screen.
+    lv_display_trigger_activity(nullptr);
 
     // The tap is the feedback: it plays at the level just set, so a press at the
     // bottom of the range is silent, the way a muted speaker is.
@@ -62,13 +69,48 @@ void VolumeHud::step(int direction) {
     idle_timer_.reset(timer);
 }
 
+void VolumeHud::key_event(int direction, int value) {
+    if (direction == 0) {
+        return;
+    }
+    const helix::WakeTouchLatch::Sample sample =
+        wake_latch_.filter({value != 0, 0, 0}, lv_tick_get(),
+                           [this](int32_t, int32_t) { return wakes_display_ && wakes_display_(); });
+    if (sample.pressed) {
+        step(direction);
+    }
+}
+
+void VolumeHud::set_wake_check(std::function<bool()> wakes_display) {
+    wakes_display_ = std::move(wakes_display);
+}
+
+void VolumeHud::persist() {
+    auto& audio = AudioSettingsManager::instance();
+    const int level = audio.get_volume();
+    if (level == saved_level_) {
+        spdlog::debug("[VolumeHud] Volume back at the saved {}%; nothing to save", level);
+        return;
+    }
+    audio.set_volume(level);
+    saved_level_ = level;
+    spdlog::info("[VolumeHud] Volume set to {}%", level);
+}
+
+void VolumeHud::flush() {
+    if (!idle_timer_) {
+        return;
+    }
+    idle_timer_.reset();
+    persist();
+    hide_now();
+}
+
 void VolumeHud::on_idle() {
     // A one-shot timer deletes itself after this callback returns.
     idle_timer_.release();
 
-    auto& audio = AudioSettingsManager::instance();
-    audio.set_volume(audio.get_volume());
-    spdlog::info("[VolumeHud] Volume set to {}%", audio.get_volume());
+    persist();
 
     if (!hud_ || !DisplaySettingsManager::instance().get_animations_enabled()) {
         hide_now();

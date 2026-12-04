@@ -180,7 +180,6 @@ src/application/web_setup_history.cpp  # Web Setup rides the screen server, whic
 src/application/web_setup_plugins.cpp  # Web Setup rides the screen server, which the K-Touch has none of
 src/application/web_setup_settings.cpp  # Web Setup rides the screen server, which the K-Touch has none of
 src/application/web_setup_sounds.cpp  # Web Setup rides the screen server, which the K-Touch has none of
-src/ui/ui_volume_hud.cpp  # not in the v1 Core+AMS cut
 src/application/web_setup_themes.cpp  # Web Setup rides the screen server, which the K-Touch has none of
 src/application/web_setup_zoffset.cpp  # Web Setup rides the screen server, which the K-Touch has none of
 src/application/splash_screen_manager.cpp  # not in the v1 Core+AMS cut
@@ -352,6 +351,7 @@ src/ui/filament/ui_ams_tool_text.cpp  # not in the v1 Core+AMS cut
 src/ui/ui_language_refresh.cpp  # not in the v1 Core+AMS cut
 src/ui/notify/ui_crash_report_modal.cpp  # not in the v1 Core+AMS cut
 src/ui/notify/ui_fatal_error.cpp  # not in the v1 Core+AMS cut
+src/ui/notify/ui_volume_hud.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/ui_frequency_response_chart.cpp  # not in the v1 Core+AMS cut
 src/ui/components/ui_icon_loader.cpp  # not in the v1 Core+AMS cut
 src/ui/printers/ui_overlay_printer_image_tagger.cpp  # compiled out by HELIX_HAS_IMAGE_TAGGER=0

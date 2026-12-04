@@ -358,6 +358,12 @@ class DisplayManager : public helix::ICalibrationSink {
         return m_sleep.note_press(x, y);
     }
 
+    /// A hardware key read outside LVGL (a volume key) was pressed. True means it woke
+    /// the display; the caller swallows that key until it is released.
+    bool note_wake_key(const char* key) {
+        return m_sleep.note_key_press(key);
+    }
+
     /**
      * @brief Set backlight brightness directly
      * @param percent Brightness 0-100 (clamped to 10-100 minimum)

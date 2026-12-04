@@ -7,6 +7,8 @@
 
 #include <cstdint>
 #include <functional>
+#include <lvgl.h>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -16,48 +18,69 @@ namespace helix::input {
  * @brief Reads the volume keys straight from their evdev nodes (Linux)
  *
  * A volume rocker is a key device LVGL has no use for: it is not a keyboard, and
- * lv_evdev folds the kernel's auto-repeat into one long press. This reader opens
- * each node non-blocking, drains it from an lv_timer on the main thread, and hands
- * every press and auto-repeat to the step callback (+1 up, -1 down). Nothing
- * grabs the device, so other readers still see the keys. A node whose read fails
- * (unplugged) is closed and dropped.
+ * lv_evdev folds the kernel's auto-repeat into one long press. The reader is one
+ * keypad input device for every volume node, whose read callback drains them and
+ * hands each volume key event to the key callback; it reports nothing to LVGL. As
+ * an input device it is read on LVGL's input period while awake. Its nodes sit in
+ * one epoll set, so the ready callback can hand the backend a single fd that turns
+ * readable when any node does, and while the display sleeps it is read only then.
+ *
+ * Nothing grabs a node, so other readers still see the keys. A node whose read
+ * fails (unplugged) is closed at once; a rescan opens each node the scan names
+ * that is not open yet (plugged in, or enumerated late). The input device lives
+ * as long as LVGL does, and outlives the reader only as a device that reads nothing.
  *
  * Main thread only.
  */
 class VolumeKeyReader {
   public:
-    using StepFn = std::function<void(int direction)>;
+    /// One volume key event: direction +1 up / -1 down, value 1 press, 2 repeat, 0 release.
+    using KeyFn = std::function<void(int direction, int value)>;
+    /// The event nodes that carry volume keys now.
+    using ScanFn = std::function<std::vector<std::string>()>;
+    /// The reader's input device exists: it and the fd that turns readable with any node.
+    using ReadyFn = std::function<void(lv_indev_t* indev, int fd)>;
 
-    static constexpr uint32_t kPollMs = 20;
+    static constexpr uint32_t kRescanMs = 2000;
 
-    explicit VolumeKeyReader(StepFn on_step);
+    VolumeKeyReader(KeyFn on_key, ScanFn scan, ReadyFn on_ready = {});
     ~VolumeKeyReader();
 
     VolumeKeyReader(const VolumeKeyReader&) = delete;
     VolumeKeyReader& operator=(const VolumeKeyReader&) = delete;
 
-    /// Opens @p path read-only and non-blocking and starts reading it. False
-    /// when it cannot be opened.
-    bool open_device(const std::string& path);
+    /// Opens what the scan names now, then rescans every kRescanMs.
+    void start();
 
-    /// Reads @p fd from now on and closes it when done. The fd must be
-    /// non-blocking and deliver struct input_event records.
-    void add_fd(int fd);
+    /// Opens each node the scan names that is not open. The rescan timer calls it.
+    void rescan();
+
+    /// Reads @p fd, named @p path, from now on and closes it when done. The fd
+    /// must be non-blocking and deliver struct input_event records. False when it
+    /// cannot be watched (the fd is closed then).
+    bool add_fd(int fd, const std::string& path);
 
     [[nodiscard]] size_t device_count() const {
-        return fds_.size();
+        return devices_.size();
     }
 
-    /// Reads everything the devices have ready and steps once per press and
-    /// repeat in it. The reader's timer calls it every kPollMs.
-    void poll();
-
   private:
-    void close_all();
+    struct Device {
+        std::string path;
+        int fd = -1;
+    };
 
-    StepFn on_step_;
-    std::vector<int> fds_;
-    helix::ui::LvglTimerGuard timer_;
+    bool ensure_indev();
+    static void read_cb(lv_indev_t* indev, lv_indev_data_t* data);
+    void read_all();
+
+    KeyFn on_key_;
+    ScanFn scan_;
+    ReadyFn on_ready_;
+    std::vector<Device> devices_;
+    int epoll_fd_ = -1;
+    lv_indev_t* indev_ = nullptr;
+    helix::ui::LvglTimerGuard rescan_timer_;
 };
 
 } // namespace helix::input

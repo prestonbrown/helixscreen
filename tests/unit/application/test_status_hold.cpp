@@ -416,6 +416,15 @@ TEST_CASE_METHOD(AsleepWakeFixture,
     CHECK(pending_at_first == 0);
 }
 
+TEST_CASE_METHOD(AsleepWakeFixture, "a key read outside LVGL wakes a sleeping display",
+                 "[status_hold][display][volume_keys]") {
+    CHECK_FALSE(dm.note_wake_key("volume key"));
+    sleep_display();
+    REQUIRE(dm.note_wake_key("volume key"));
+    dm.check_display_sleep();
+    CHECK_FALSE(dm.is_display_sleeping());
+}
+
 TEST_CASE_METHOD(AsleepWakeFixture,
                  "a wake inside a batch renders its first frame from the loop, once settled",
                  "[status_hold][display][wake_frame]") {

@@ -30,11 +30,11 @@
 namespace helix {
 class Config;
 }
-#if HELIX_HAS_PLUGINS
 namespace helix::input {
 class VolumeKeyReader;
 } // namespace helix::input
 
+#if HELIX_HAS_PLUGINS
 namespace helix::plugin {
 class PluginHost;
 class PluginDirWatcher;

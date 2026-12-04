@@ -136,11 +136,16 @@ void Application::handle_keyboard_shortcuts() {
         // Volume keys, and +/- for keyboards without them: the same step the
         // evdev reader takes on a framebuffer build. Android keeps its volume
         // keys for the system mixer.
+        // A shortcut fires once per press, so a held key steps once here.
         for (auto [scancode, direction] :
              {std::pair{SDL_SCANCODE_VOLUMEUP, 1}, std::pair{SDL_SCANCODE_EQUALS, 1},
-              std::pair{SDL_SCANCODE_VOLUMEDOWN, -1}, std::pair{SDL_SCANCODE_MINUS, -1}}) {
-            shortcuts.register_key(
-                scancode, [direction]() { helix::ui::VolumeHud::instance().step(direction); });
+              std::pair{SDL_SCANCODE_KP_PLUS, 1}, std::pair{SDL_SCANCODE_VOLUMEDOWN, -1},
+              std::pair{SDL_SCANCODE_MINUS, -1}, std::pair{SDL_SCANCODE_KP_MINUS, -1}}) {
+            shortcuts.register_key(scancode, [direction]() {
+                auto& hud = helix::ui::VolumeHud::instance();
+                hud.key_event(direction, 1);
+                hud.key_event(direction, 0);
+            });
         }
 #endif
 
