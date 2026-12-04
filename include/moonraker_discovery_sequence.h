@@ -492,6 +492,9 @@ inline constexpr int kSnapshotProbeConnectTimeoutSec = 2;
 /// case down — that one loses on the connect budget above.
 inline constexpr int kSnapshotProbeTotalTimeoutSec = 6;
 
+/// Redirects a reachability probe follows before it gives up on the URL.
+inline constexpr int kProbeMaxRedirects = 3;
+
 /**
  * @brief Probe an absolute snapshot URL to decide whether the webcam is live.
  *

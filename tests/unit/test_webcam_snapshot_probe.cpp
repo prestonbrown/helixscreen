@@ -64,6 +64,10 @@ class ProbeServer : public test::LoopbackHttpServer {
             resp->headers["Location"] = "/fast.jpg";
             return 302;
         });
+        service().GET("/loop", [](HttpRequest*, HttpResponse* resp) {
+            resp->headers["Location"] = "/loop";
+            return 302;
+        });
         service().GET("/image.jpg", [](HttpRequest*, HttpResponse* resp) {
             resp->content_type = IMAGE_JPEG;
             resp->body = kJpegBody;
@@ -193,4 +197,10 @@ TEST_CASE("An image probe wants an image, not any 200", "[webcam][discovery][pro
     CHECK(probe_image_reachable(server.url("/image.jpg")));
     CHECK_FALSE(probe_image_reachable(server.url("/page")));
     CHECK_FALSE(probe_image_reachable(server.url("/missing.jpg")));
+}
+
+TEST_CASE("A redirect loop ends the probe after a few hops", "[webcam][discovery][probe]") {
+    ProbeServer server;
+    REQUIRE(server.started());
+    CHECK_FALSE(probe_status_is_ok(server.url("/loop")));
 }

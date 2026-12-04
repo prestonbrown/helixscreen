@@ -103,18 +103,31 @@ bool probe_status_is_ok(const std::string& url, bool require_image) {
     // The status line is the whole answer: the request ends once the headers are
     // in, so an MJPEG stream's never-ending body is never read.
     int status = 0;
+    int redirects = 0;
     std::string content_type;
     HttpRequest* raw = req.get();
-    req->http_cb = [&status, &content_type, raw](HttpMessage* msg, http_parser_state state,
-                                                 const char*, size_t) {
+    // Each redirect leg gets libhv's budgets afresh, so the probe holds its own
+    // deadline over all of them.
+    const auto deadline =
+        std::chrono::steady_clock::now() + std::chrono::seconds(kSnapshotProbeTotalTimeoutSec);
+    req->http_cb = [&status, &redirects, &content_type, raw,
+                    deadline](HttpMessage* msg, http_parser_state state, const char*, size_t) {
+        if (std::chrono::steady_clock::now() > deadline) {
+            raw->Cancel();
+            return;
+        }
         if (state != HP_HEADERS_COMPLETE) {
             return;
         }
         status = static_cast<HttpResponse*>(msg)->status_code;
         // A redirect is followed (libhv's default), and its target's headers
         // arrive through this callback too; cancelling here would end the
-        // request before the target is asked.
+        // request before the target is asked. libhv follows without a limit, so
+        // a loop is cut off here.
         if (status >= 300 && status < 400) {
+            if (++redirects > kProbeMaxRedirects) {
+                raw->Cancel();
+            }
             return;
         }
         content_type = msg->GetHeader("Content-Type");
