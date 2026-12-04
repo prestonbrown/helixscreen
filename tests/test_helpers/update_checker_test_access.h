@@ -65,6 +65,12 @@ class UpdateCheckerTestAccess {
         c.last_check_time_ = {};
     }
 
+    /// What the channel sync asks instead of updates_externally_managed(); nullptr
+    /// restores the real one.
+    static void set_externally_managed_probe(UpdateChecker& c, bool (*probe)()) {
+        c.externally_managed_ = probe;
+    }
+
     /// sync_moonraker_channel() against @p install_root: the test link has no
     /// resolvable install directory, so the public entry point always skips.
     static void sync_moonraker_channel_for(UpdateChecker& c, const std::string& install_root) {

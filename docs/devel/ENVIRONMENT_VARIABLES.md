@@ -2281,6 +2281,8 @@ HELIX_DISABLE_AUTO_UPDATES=1
 HELIX_DISABLE_AUTO_UPDATES=0
 ```
 
+While updates are managed externally, the app also leaves Moonraker's `[update_manager helixscreen]` stanza alone whatever its channel: the external updater owns that entry (`src/system/update_checker.cpp#sync_moonraker_channel_for`).
+
 **Set, it decides in either direction; unset, the platform does.** A truthy value suppresses and a falsy value force-enables, which is how a dev box overrides a platform that defaults to managed without a rebuild. An **empty** value counts as unset, not as falsy — `helixscreen.env` can export one, and reading it as an explicit "no" would silently re-enable self-update on a firmware-managed box.
 
 The platform default lives in `helix::platform_defaults_to_external_updates()` (`include/platform_info.h`), which asks the board module (`helix::board::firmware_manages_updates()`, `include/board_identity.h`), the single place any platform is named. It is true when the running binary is a firmware package's own, or cannot be shown to be ours while such a package exists ([UPDATE_SYSTEM.md](UPDATE_SYSTEM.md) has the rule): today a **Snapmaker U1** on PAXX Extended Firmware running the pinned, sha256-verified `extended-pkg` package in `/oem/apps/helixscreen`, where self-updating would overwrite a package the firmware owns. The firmware hook exports `HELIX_DATA_DIR`/`HELIX_SUPERVISED` and friends but never this flag. A U1 on stock firmware runs our installer's `/userdata/helixscreen` and self-updates.

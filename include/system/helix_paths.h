@@ -158,6 +158,16 @@ std::string xdg_data_home();
 std::string dirname(const std::string& path);
 
 /**
+ * @brief @p path with a leading home reference spelled as Moonraker's config
+ *        spells one replaced by @p home: "~", "~/x", "$HOME", "$HOME/x",
+ *        "${HOME}" or "${HOME}/x".
+ *
+ * Unchanged when @p home is empty or the path starts with anything else, a
+ * "~user" among them.
+ */
+std::string expand_home(const std::string& path, const std::string& home);
+
+/**
  * @brief Strip trailing slashes but keep a lone "/".
  *
  * Converges on update_checker.cpp strip_trailing_slashes (the loop form, which
