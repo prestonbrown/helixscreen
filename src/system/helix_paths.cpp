@@ -205,14 +205,10 @@ std::string expand_home(const std::string& path, const std::string& home) {
     if (home.empty()) {
         return path;
     }
-    for (const char* prefix : {"${HOME}", "$HOME", "~"}) {
-        const std::string p(prefix);
-        if (path.compare(0, p.size(), p) == 0 &&
-            (path.size() == p.size() || path[p.size()] == '/')) {
-            return home + path.substr(p.size());
-        }
+    if (path.empty() || path[0] != '~' || (path.size() > 1 && path[1] != '/')) {
+        return path;
     }
-    return path;
+    return home + path.substr(1);
 }
 
 std::string strip_trailing_slash(const std::string& path) {
