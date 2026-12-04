@@ -71,7 +71,10 @@ void CalibrationRoutineOverlay::init_subjects() {
                    "cal_routine_variant_label_" + std::to_string(i));
     }
     add_string(time_, time_buf_, kShortLen, "cal_routine_time");
-    add_int(hands_, 0, "cal_routine_hands");
+    add_int(step_count_, 0, "cal_routine_step_count");
+    for (size_t i = 0; i < cal::kRoutineIntroSteps; ++i) {
+        add_string(steps_[i], step_bufs_[i], kLongLen, "cal_routine_step_" + std::to_string(i));
+    }
     add_int(power_cycle_, 0, "cal_routine_power_cycle");
     add_int(loud_, 0, "cal_routine_loud");
     add_int(art_, 0, "cal_routine_art");
@@ -199,7 +202,12 @@ void CalibrationRoutineOverlay::publish_intro() {
     lv_subject_set_int(&variant_subj_, variant_);
     set_text(time_, info_.needs_hands ? cal::time_you_line(info_.minutes)
                                       : cal::time_away_line(cal::AwayKind::Runs, info_.minutes));
-    lv_subject_set_int(&hands_, info_.needs_hands ? 1 : 0);
+    int steps = 0;
+    for (size_t i = 0; about && i < cal::kRoutineIntroSteps && about->steps[i]; ++i) {
+        set_text(steps_[i], lv_tr(about->steps[i]));
+        ++steps;
+    }
+    lv_subject_set_int(&step_count_, steps);
     lv_subject_set_int(&power_cycle_, info_.power_cycle ? 1 : 0);
     lv_subject_set_int(&loud_, info_.loud ? 1 : 0);
 }
@@ -226,8 +234,7 @@ void CalibrationRoutineOverlay::set_mode(Mode mode) {
         lv_subject_set_int(&art_, static_cast<int>(cal::RoutineArt::Power));
         lv_subject_set_int(&busy_subj_, 0);
         set_text(phase_, lv_tr("The printer is back"));
-        set_text(detail_,
-                 fmt::format(lv_tr("Continue {} from where it stopped."), lv_tr(info_.name)));
+        set_text(detail_, lv_tr("Continue from where it stopped."));
         set_text(primary_, lv_tr("Continue"));
         holds_.release();
         break;

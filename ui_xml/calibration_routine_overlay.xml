@@ -12,7 +12,8 @@
        cal_routine_variant_count how many ways it runs; cal_routine_variant the chosen one;
                                  cal_routine_variant_label_<i> each one's label
        cal_routine_time          its time, for the intro's status line
-       cal_routine_hands, cal_routine_power_cycle, cal_routine_loud   1 for each badge
+       cal_routine_step_count    how many numbered lines; cal_routine_step_<i> each one's text
+       cal_routine_power_cycle, cal_routine_loud   1 for each badge
        cal_routine_art           calibration_routines.h#RoutineArt: 0 none, 1 hands, 2 power
        cal_routine_busy          1 while the printer works (the spinner)
        cal_routine_phase         what is happening, or how it ended
@@ -36,19 +37,26 @@
             width="100%" flex_grow="1" style_pad_all="0" style_pad_gap="0" flex_flow="column" scrollable="false">
       <bind_flag_if_not_eq subject="cal_routine_page" flag="hidden" ref_value="0"/>
       <calibration_intro name="cal_routine_intro_page"
-                         left_label="What it does" primary_name="btn_cal_routine_start" primary_text="Start"
-                         primary_callback="on_cal_routine_start" primary_moves_machine="true"
+                         left_label="Now" right_label="What it does" primary_name="btn_cal_routine_start"
+                         primary_text="Start" primary_callback="on_cal_routine_start" primary_moves_machine="true"
                          status_subject="cal_routine_time">
-        <text_body name="cal_routine_desc"
-                   width="100%" bind_text="cal_routine_desc" long_mode="wrap" style_text_font="#cal_font_name"/>
+        <!-- When the routine last ran, and what it is for -->
+        <lv_obj name="cal_routine_now_card"
+                width="100%" height="content" style_radius="#border_radius" style_bg_color="#elevated_bg"
+                style_bg_opa="24%" style_border_width="0" style_pad_hor="#space_md" style_pad_ver="#space_md"
+                style_pad_gap="#space_xxs" flex_flow="column" scrollable="false">
+          <text_small name="cal_routine_last"
+                      width="100%" bind_text="cal_routine_last" style_text_font="#cal_font_name"
+                      style_text_color="#text"/>
+        </lv_obj>
+        <text_small name="cal_routine_desc"
+                    width="100%" bind_text="cal_routine_desc" long_mode="wrap" style_text_font="#cal_font_detail"
+                    style_text_color="#text_muted"/>
         <text_small name="cal_routine_warning"
                     width="100%" bind_text="cal_routine_warning" long_mode="wrap" style_text_font="#cal_font_detail"
                     style_text_color="#warning">
           <bind_flag_if_eq subject="cal_routine_has_warning" flag="hidden" ref_value="0"/>
         </text_small>
-        <text_small name="cal_routine_last"
-                    width="100%" bind_text="cal_routine_last" long_mode="wrap" style_text_font="#cal_font_detail"
-                    style_text_color="#text_muted"/>
         <calibration_intro-settings>
           <!-- The ways the routine runs (a belt, a motor), one chip each, two to a row. -->
           <lv_obj name="cal_routine_variants"
@@ -61,15 +69,16 @@
                               value="$i" index="$i" callback="on_cal_routine_variant" style_min_width="45%"/>
             </repeat>
           </lv_obj>
+          <!-- What happens, in order (calibration_routines.h#RoutineInfo::steps) -->
+          <repeat count="cal_routine_step_count">
+            <cal_intro_step name="cal_routine_step_${i}" number="${i + 1}" bind_text="cal_routine_step_${i}"/>
+          </repeat>
         </calibration_intro-settings>
         <calibration_intro-badges>
-          <cal_intro_badge text="Needs you">
-            <bind_flag_if_eq subject="cal_routine_hands" flag="hidden" ref_value="0"/>
-          </cal_intro_badge>
-          <cal_intro_badge text="Power cycle" variant="warm">
+          <cal_intro_badge name="cal_routine_badge_power" text="power cycle" variant="warm">
             <bind_flag_if_eq subject="cal_routine_power_cycle" flag="hidden" ref_value="0"/>
           </cal_intro_badge>
-          <cal_intro_badge text="Loud" variant="warm">
+          <cal_intro_badge name="cal_routine_badge_loud" text="loud" variant="warm">
             <bind_flag_if_eq subject="cal_routine_loud" flag="hidden" ref_value="0"/>
           </cal_intro_badge>
         </calibration_intro-badges>

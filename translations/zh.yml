@@ -832,6 +832,11 @@ translations:
   Calibrate your printer: '校准您的打印机'
   Calibrate your touchscreen for accurate input: 校准触摸屏以确保输入准确
   Calibrated: 已校准
+  Calibrates a motor the firmware reports as uncalibrated: "校准固件报告未校准的电机"
+  Calibrates the extruder encoder: "校准挤出机编码器"
+  Calibrates the extruder motor's encoder and offset: "校准挤出机电机的编码器和偏移"
+  Calibrates the extruder offset: "校准挤出机偏移"
+  Calibrates the scanning probe against the nozzle's Z zero: "以喷嘴的Z零点校准扫描探针"
   Calibrating: 正在校准
   Calibrating Probe...: 正在校准探针...
   Calibrating bed mesh...: 正在校准热床网格...
@@ -1305,6 +1310,7 @@ translations:
   Console Settings: 控制台设置
   Context: 上下文
   Continue: 继续
+  Continue from where it stopped.: "从停止处继续。"
   Continue on Another Toolhead: '在另一个工具头上继续'
   Continue the earlier tuning?: "继续之前的调校？"
   Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes.: '在{}上继续打印？打印机会将剩余打印转到该工具头，加热后继续。'
@@ -1707,6 +1713,7 @@ translations:
   Each fan can only be selected once: 每个风扇只能选择一次
   Each head keeps its own Z offset on this printer. Use its tool offset calibration instead.: '此打印机的每个工具头都有自己的 Z 偏移。请改用工具偏移校准。'
   Each tap sets a new value from this layer up.: "每次点按都会从这一层起设置新值。"
+  Each tensioner pulls its belt to the target: "每个张紧器将皮带拉到目标值"
   Each tower tunes one value: "每座塔调整一个值"
   Each tower tunes one value. Judge it side-lit.: 每个测试塔调整一个值。请在侧光下判断。
   Edit: 编辑
@@ -2185,6 +2192,7 @@ translations:
   Find the print speeds that shake the printer: '找出使打印机抖动的打印速度'
   Finding the cutter: "正在定位切刀"
   Finding where the print stopped...: 正在查找打印停止的位置...
+  Finds the filament cutter's position: "确定耗材切刀的位置"
   Fine: 细调
   Fine Inner: 细调内圈
   Fine Outer: 细调外圈
@@ -2498,6 +2506,9 @@ translations:
   'Home the printer first: the calibration needs X, Y and Z homed': 请先让打印机归位：校准需要 X、Y 和 Z 都已归位
   Home the printer so every toolhead is docked, then retry.: '请归位打印机使所有工具头停靠，然后重试。'
   Home the printer, check that the head moves freely in its dock, then try again.: 请将打印机归位，检查工具头在停靠位中移动顺畅，然后重试。
+  Homes X and Y: "X和Y归零"
+  Homes X and Y if needed: "如有需要，X和Y归零"
+  Homes the printer: "打印机归零"
   Homing: 归零
   Homing AFC system...: AFC系统归位中...
   Homing Failed: '回零失败'
@@ -2928,6 +2939,7 @@ translations:
   Less ramming, or a higher band: '减少填充或抬高区间'
   Let a browser tap and drag on this screen: '允许浏览器在此屏幕上点击和拖动'
   Let's take a quick tour so you can find things fast.: 让我们快速浏览一下，帮助您快速找到所需内容。
+  Lets the printer's tensioners set the belts: "由打印机的张紧器设置皮带"
   Level: 级别
   Level the bed with the manual leveling procedure.: '请按手动调平流程调平热床。'
   Leveling Gantry...: 正在调平龙门...
@@ -3274,6 +3286,7 @@ translations:
   Move speed multipliers: '移动速度倍率'
   ? Move the axis away from the switch and run QUERY_ENDSTOPS. If it still reads TRIGGERED, invert the pin or replace the switch.
   : 请将该轴移离开关并运行 QUERY_ENDSTOPS。如果仍显示 TRIGGERED，请反转引脚或更换开关。
+  Move the printhead to the middle and the bed to the bottom by hand: "用手将工具头移到中间，并将热床移到最低处"
   Move the printhead to the middle and the bed to the bottom by hand.: "用手将工具头移到中间，并将热床移到最低处。"
   Move the toolhead end to end by hand to spread it.: "用手将工具头从一端移到另一端，使其分布均匀。"
   'Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings.': 移动打印头、归位轴、调平热床，并微调温度、风扇及其他运动设置。
@@ -4310,6 +4323,7 @@ translations:
   Release the filament: 松开耗材
   Release {}'s tensioner, let the spring settle, lock it: "松开 {} 的张紧器,让弹簧复位,再锁紧"
   Released: 释放
+  Releases the motors: "释放电机"
   Reload the saved bed mesh?: 重新加载已保存的热床网格？
   Remaining: '剩余'
   Remaining (g): 剩余 (g)
@@ -5448,6 +5462,7 @@ translations:
   ? The firmware's pressure advance tower needs a [pa_test] section in printer.cfg. HelixScreen adds it with a backup and restarts Klipper.
   : "固件的压力提前测试塔需要 printer.cfg 中有 [pa_test] 段。HelixScreen 会先备份再添加，并重启 Klipper。"
   The firmware's test tower is not in the printer's config. Adding it writes one section and restarts Klipper.: "固件的测试塔不在打印机配置中。添加会写入一个段并重启 Klipper。"
+  The first run switches the motors off: "第一次运行会关闭电机"
   The frame, posts and rails: '框架、支杆和导轨'
   ? The gantry needs a {1} mm correction, more than the {2} mm allowed. It is far out of level (after a crash, or sagging while powered off), or the probe points or the Z motor order are wrong.
   : 龙门需要 {1} mm 的校正，超过允许的 {2} mm。龙门严重不平（撞机后或断电时下垂），或探测点或 Z 电机顺序有误。
@@ -5530,6 +5545,7 @@ translations:
   ? The nozzle is hot. Brush it clean with the wire brush that came with the printer and keep the docking position clean, then tap Next.
   : 喷嘴很烫。请用随机附带的金属刷清洁，并保持停靠位置干净，然后点击下一步。
   The nozzle is lifted clear of the print and X and Y are homed. Resuming lowers it back to the height it stopped at.: "喷嘴已抬离打印件，X 和 Y 已归零。恢复时会降回停止时的高度。"
+  The nozzle probe finds Z zero: "喷嘴探针确定Z零点"
   The nozzle target never arrived.: "喷嘴目标温度未送达。"
   The nozzle temperature asked for is outside the allowed range.: '请求的喷嘴温度超出允许范围。'
   'The nozzle temperature reading is out of range: its sensor is loose or damaged.': '喷嘴温度读数超出范围：其传感器松动或损坏。'
@@ -5679,7 +5695,9 @@ translations:
   The runout sensor reads empty, so the print did not start.: 断料传感器显示为空，打印未开始。
   The saved password was not accepted. Enter the password.: '已保存的密码未被接受。请输入密码。'
   The saved position is kept. Reconnect or restart the screen to be offered the resume again.: 已保存的位置会保留。重新连接或重启屏幕即可再次提供恢复。
+  The scanning probe calibrates against it and saves the result: "扫描探针据此校准并保存结果"
   The screen will lose its connection to the printer for a few seconds.: "屏幕将与打印机断开连接几秒钟。"
+  The second run calibrates the motor: "第二次运行校准电机"
   The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service: 无法读取此 CFS 单元的传感器。请检查其连接，否则该单元可能需要维修
   'The shell could not start: {}': '无法启动 Shell：{}'
   The shell exited. Tap the terminal to start a new one.: 'Shell 已退出。点击终端以启动新的 Shell。'
@@ -5705,6 +5723,7 @@ translations:
   The tool change under way finished, and the tool was not parked: '正在进行的换工具已完成，工具未停放'
   The tool change under way finished, and {} was not put back on the carriage: '正在进行的换工具已完成，{}未放回打印头'
   The tool list is read when HelixScreen connects. Restart now to apply the change.: '工具列表在 HelixScreen 连接时读取。立即重启以应用更改。'
+  The toolhead drives into the cutter to find its position: "工具头移动到切刀处以确定其位置"
   The toolhead drives into the cutter. Unload the filament first.: "工具头会移动到切刀处。请先退出耗材。"
   The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?: 工具头内有耗材，但没有 AMS 槽位报告已装载。请在打印前手动取出耗材。仍要开始打印吗？
   ? The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?
@@ -6121,6 +6140,7 @@ translations:
   Turn the nozzle heater off first: 请先关闭喷嘴加热器
   Turn the pairing code off on the printer's own screen.: '请在打印机本身的屏幕上关闭配对码。'
   Turn the picture to match how the screen is mounted. Applies after restart.: 旋转画面以匹配屏幕的安装方向。重启后生效。
+  Turn the printer off and back on: "关闭打印机后重新开机"
   Turn the printer off, wait ten seconds, then turn it back on.: "关闭打印机，等待十秒，然后重新开机。"
   Turn the printer's lights on or off: 开启或关闭打印机灯光
   Two belt paths: 两条皮带路径
@@ -6184,6 +6204,7 @@ translations:
   Unload the CFS filament before enabling bypass: '启用旁通前请先卸载 CFS 耗材'
   Unload the current filament first, then load {}.: 请先卸载当前耗材，然后加载 {}。
   Unload the current filament, then continue. The extruder and the top of its filament path must be reachable by hand.: "请先卸载当前耗材,然后继续。挤出机和耗材路径顶部必须用手能够到。"
+  Unload the filament: "退出耗材"
   Unload the filament first. The printer is power cycled halfway through.: "请先退出耗材。中途需要将打印机断电重启。"
   Unload the filament from the toolhead by hand, then reconnect the Box or restart.: 请手动从工具头卸载耗材，然后重新连接料盒或重启。
   Unload the head, or pull the leftover filament out of its feed tube, then load the head again.: '请卸载该工具头，或将残留耗材从送料管中拉出，然后重新装载。'
@@ -6722,6 +6743,7 @@ translations:
   pause: "暂停"
   pick the band: "选择条带"
   plate must be clear: 打印板必须清空
+  power cycle: "重新上电"
   preparing: 准备中
   ? pressure_advance is set for this extruder somewhere the save did not reach, such as another included file. Comment it out there and save again.
   : "此挤出机的 pressure_advance 设置在保存未覆盖的位置，例如另一个包含的文件。请在该文件中将其注释掉后重新保存。"

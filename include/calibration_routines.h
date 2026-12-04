@@ -97,6 +97,9 @@ struct Routine {
     std::vector<RoutineVariant> variants;
 };
 
+/// The most numbered lines a routine's intro shows.
+inline constexpr size_t kRoutineIntroSteps = 4;
+
 /// What every firmware's version of a routine shares: the facts the catalog
 /// and the Calibration screen show. Strings are untranslated English.
 struct RoutineInfo {
@@ -106,6 +109,8 @@ struct RoutineInfo {
     const char* description;
     /// What the owner must know before starting; empty for nothing.
     const char* warning;
+    /// What happens, in order, for the intro's numbered lines; unused slots are nullptr.
+    std::array<const char*, kRoutineIntroSteps> steps;
     Tier tier;
     int minutes;
     bool loud;

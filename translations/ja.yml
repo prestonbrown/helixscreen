@@ -832,6 +832,11 @@ translations:
   Calibrate your printer: 'プリンターをキャリブレーション'
   Calibrate your touchscreen for accurate input: タッチスクリーンの入力精度をキャリブレートします
   Calibrated: キャリブレーション済み
+  Calibrates a motor the firmware reports as uncalibrated: "ファームウェアが未キャリブレーションと報告したモーターをキャリブレートします"
+  Calibrates the extruder encoder: "エクストルーダーのエンコーダーをキャリブレートします"
+  Calibrates the extruder motor's encoder and offset: "エクストルーダーモーターのエンコーダーとオフセットをキャリブレートします"
+  Calibrates the extruder offset: "エクストルーダーのオフセットをキャリブレートします"
+  Calibrates the scanning probe against the nozzle's Z zero: "スキャンプローブをノズルのZゼロに合わせてキャリブレートします"
   Calibrating: キャリブレーション中
   Calibrating Probe...: プローブをキャリブレーション中...
   Calibrating bed mesh...: ベッドメッシュをキャリブレーション中...
@@ -1305,6 +1310,7 @@ translations:
   Console Settings: コンソール設定
   Context: コンテキスト
   Continue: 続行
+  Continue from where it stopped.: "停止した位置から続行します。"
   Continue on Another Toolhead: '別のツールヘッドで続行'
   Continue the earlier tuning?: "前回の調整を続けますか？"
   Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes.: '{}で印刷を続行しますか？プリンターは残りの印刷をそこへ移し、加熱して再開します。'
@@ -1707,6 +1713,7 @@ translations:
   Each fan can only be selected once: 各ファンは一度のみ選択できます
   Each head keeps its own Z offset on this printer. Use its tool offset calibration instead.: 'このプリンターでは各ツールヘッドが自分の Z-offset を持ちます。代わりにツールオフセット校正を使ってください。'
   Each tap sets a new value from this layer up.: "タップするたびに、この層から上の値が新しくなります。"
+  Each tensioner pulls its belt to the target: "各テンショナーがベルトを目標値まで張ります"
   Each tower tunes one value: "各タワーで 1 つの値を調整"
   Each tower tunes one value. Judge it side-lit.: 各タワーで 1 つの値を調整します。側面照明で判断してください。
   Edit: 編集
@@ -2185,6 +2192,7 @@ translations:
   Find the print speeds that shake the printer: 'プリンターを揺らす印刷速度を見つけます'
   Finding the cutter: "カッターを検出中"
   Finding where the print stopped...: 印刷が止まった位置を探しています...
+  Finds the filament cutter's position: "フィラメントカッターの位置を検出します"
   Fine: 微動
   Fine Inner: 微動・内側
   Fine Outer: 微動・外側
@@ -2498,6 +2506,9 @@ translations:
   'Home the printer first: the calibration needs X, Y and Z homed': '先にプリンターをホーミングしてください: キャリブレーションには X、Y、Z のホーミングが必要です'
   Home the printer so every toolhead is docked, then retry.: 'すべてのツールヘッドがドックに戻るようホーミングしてから、再試行してください。'
   Home the printer, check that the head moves freely in its dock, then try again.: プリンターをホーミングし、ヘッドがドック内でスムーズに動くことを確認してから、もう一度お試しください。
+  Homes X and Y: "XとYをホーミングします"
+  Homes X and Y if needed: "必要に応じてXとYをホーミングします"
+  Homes the printer: "プリンターをホーミングします"
   Homing: ホーミング
   Homing AFC system...: AFCシステムをホーミング中...
   Homing Failed: 'ホーミングに失敗しました'
@@ -2928,6 +2939,7 @@ translations:
   Less ramming, or a higher band: 'ラミングを減らすか範囲を上げる'
   Let a browser tap and drag on this screen: 'ブラウザからこの画面のタップとドラッグを許可'
   Let's take a quick tour so you can find things fast.: 機能をすぐに見つけられるよう、簡単なツアーを始めましょう。
+  Lets the printer's tensioners set the belts: "プリンターのテンショナーでベルトを調整します"
   Level: レベル
   Level the bed with the manual leveling procedure.: '手動レベリングの手順でベッドを水平にしてください。'
   Leveling Gantry...: ガントリーレベリング中...
@@ -3274,6 +3286,7 @@ translations:
   Move speed multipliers: '移動速度の倍率'
   ? Move the axis away from the switch and run QUERY_ENDSTOPS. If it still reads TRIGGERED, invert the pin or replace the switch.
   : 軸をスイッチから離して QUERY_ENDSTOPS を実行してください。それでも TRIGGERED の場合は、ピンを反転するかスイッチを交換してください。
+  Move the printhead to the middle and the bed to the bottom by hand: "手でツールヘッドを中央に、ベッドを一番下に動かします"
   Move the printhead to the middle and the bed to the bottom by hand.: "手でツールヘッドを中央に、ベッドを一番下に動かしてください。"
   Move the toolhead end to end by hand to spread it.: "ツールヘッドを手で端から端まで動かしてなじませます。"
   'Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings.': ツールヘッドを動かし、軸をホーミングし、ベッドをレベリングし、温度、ファン、その他のモーション設定を微調整します。
@@ -4310,6 +4323,7 @@ translations:
   Release the filament: フィラメントを解放
   Release {}'s tensioner, let the spring settle, lock it: "{}のテンショナーを緩め、バネをなじませてから固定"
   Released: 解放
+  Releases the motors: "モーターを解放します"
   Reload the saved bed mesh?: 保存されたベッドメッシュを再読み込みしますか？
   Remaining: '残り'
   Remaining (g): 残量 (g)
@@ -5448,6 +5462,7 @@ translations:
   ? The firmware's pressure advance tower needs a [pa_test] section in printer.cfg. HelixScreen adds it with a backup and restarts Klipper.
   : "ファームウェアの Pressure Advance タワーには、printer.cfg に [pa_test] セクションが必要です。HelixScreen がバックアップを取ってから追加し、Klipper を再起動します。"
   The firmware's test tower is not in the printer's config. Adding it writes one section and restarts Klipper.: "ファームウェアのテストタワーがプリンター設定にありません。追加すると、セクションが1つ書き込まれ、Klipper が再起動します。"
+  The first run switches the motors off: "1回目の実行でモーターをオフにします"
   The frame, posts and rails: 'フレーム、ポスト、レール'
   ? The gantry needs a {1} mm correction, more than the {2} mm allowed. It is far out of level (after a crash, or sagging while powered off), or the probe points or the Z motor order are wrong.
   : ガントリーに {1} mm の補正が必要で、許容値 {2} mm を超えています。大きく傾いている（衝突後や電源オフ中のたわみ）か、プローブ点や Z モーターの順序が間違っています。
@@ -5530,6 +5545,7 @@ translations:
   ? The nozzle is hot. Brush it clean with the wire brush that came with the printer and keep the docking position clean, then tap Next.
   : ノズルは高温です。付属のワイヤーブラシで清掃し、ドッキング位置もきれいに保ってから「次へ」をタップしてください。
   The nozzle is lifted clear of the print and X and Y are homed. Resuming lowers it back to the height it stopped at.: "ノズルは印刷物から持ち上げられ、XとYはホーミング済みです。再開すると、停止した高さまで再び下がります。"
+  The nozzle probe finds Z zero: "ノズルプローブがZゼロを検出します"
   The nozzle target never arrived.: "ノズルの目標温度が届きませんでした。"
   The nozzle temperature asked for is outside the allowed range.: '指定されたノズル温度が許容範囲外です。'
   'The nozzle temperature reading is out of range: its sensor is loose or damaged.': 'ノズル温度の読み取り値が範囲外です: センサーの緩みか損傷です。'
@@ -5679,7 +5695,9 @@ translations:
   The runout sensor reads empty, so the print did not start.: フィラメント切れセンサーが空を示しているため、印刷を開始しませんでした。
   The saved password was not accepted. Enter the password.: '保存されたパスワードは受け入れられませんでした。パスワードを入力してください。'
   The saved position is kept. Reconnect or restart the screen to be offered the resume again.: 保存された位置は残ります。再接続するか画面を再起動すると、再開が再び提示されます。
+  The scanning probe calibrates against it and saves the result: "スキャンプローブがそれに合わせてキャリブレートし、結果を保存します"
   The screen will lose its connection to the printer for a few seconds.: "画面とプリンターの接続が数秒間切断されます。"
+  The second run calibrates the motor: "2回目の実行でモーターをキャリブレートします"
   The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service: この CFS ユニットのセンサーを読み取れません。接続を確認してください。改善しない場合は修理が必要です
   'The shell could not start: {}': 'シェルを起動できませんでした: {}'
   The shell exited. Tap the terminal to start a new one.: 'シェルが終了しました。ターミナルをタップすると新しいシェルを開始します。'
@@ -5705,6 +5723,7 @@ translations:
   The tool change under way finished, and the tool was not parked: '実行中のツール変更は完了し、ツールは格納されていません'
   The tool change under way finished, and {} was not put back on the carriage: '実行中のツール変更は完了し、{}はキャリッジに戻されていません'
   The tool list is read when HelixScreen connects. Restart now to apply the change.: 'ツールの一覧は HelixScreen の接続時に読み込まれます。今すぐ再起動して変更を適用してください。'
+  The toolhead drives into the cutter to find its position: "ツールヘッドがカッターに当たるまで移動して位置を検出します"
   The toolhead drives into the cutter. Unload the filament first.: "ツールヘッドがカッターに当たるまで移動します。先にフィラメントをアンロードしてください。"
   The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?: ツールヘッドにフィラメントがありますが、装填済みと報告しているAMSスロットはありません。印刷前に手動で引き抜いてください。それでも印刷を開始しますか？
   ? The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?
@@ -6121,6 +6140,7 @@ translations:
   Turn the nozzle heater off first: 先にノズルヒーターをオフにしてください
   Turn the pairing code off on the printer's own screen.: 'ペアリングコードはプリンター本体の画面でオフにしてください。'
   Turn the picture to match how the screen is mounted. Applies after restart.: 画面の取り付け向きに合わせて表示を回転します。再起動後に適用されます。
+  Turn the printer off and back on: "プリンターの電源を切り、再び入れます"
   Turn the printer off, wait ten seconds, then turn it back on.: "プリンターの電源を切り、10秒待ってから再び電源を入れてください。"
   Turn the printer's lights on or off: プリンターのライトをオン/オフ
   Two belt paths: 2つのベルト経路
@@ -6184,6 +6204,7 @@ translations:
   Unload the CFS filament before enabling bypass: 'バイパスを有効にする前に CFS のフィラメントを取り出してください'
   Unload the current filament first, then load {}.: 先に現在のフィラメントを排出してから、{} を装填してください。
   Unload the current filament, then continue. The extruder and the top of its filament path must be reachable by hand.: "現在のフィラメントを排出してから続行してください。エクストルーダーとフィラメント経路の上部に手が届く必要があります。"
+  Unload the filament: "フィラメントをアンロードします"
   Unload the filament first. The printer is power cycled halfway through.: "先にフィラメントをアンロードしてください。途中でプリンターの電源を入れ直します。"
   Unload the filament from the toolhead by hand, then reconnect the Box or restart.: ツールヘッドからフィラメントを手で排出してから、ボックスを再接続するか再起動してください。
   Unload the head, or pull the leftover filament out of its feed tube, then load the head again.: 'ヘッドから排出するか、送りチューブに残ったフィラメントを引き抜いてから、再度装填してください。'
@@ -6722,6 +6743,7 @@ translations:
   pause: "一時停止"
   pick the band: "帯を選ぶ"
   plate must be clear: プレートを空にしてください
+  power cycle: "電源の入れ直し"
   preparing: 準備中
   ? pressure_advance is set for this extruder somewhere the save did not reach, such as another included file. Comment it out there and save again.
   : "このエクストルーダーのpressure_advanceが、保存の届かない場所（別のインクルードファイルなど）で設定されています。そこでコメントアウトしてから再度保存してください。"

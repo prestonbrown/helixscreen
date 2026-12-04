@@ -794,6 +794,11 @@
   <translation tag="Calibrate your printer" it="Calibra la tua stampante"/>
   <translation tag="Calibrate your touchscreen for accurate input" it="Calibra il touchscreen per un input preciso"/>
   <translation tag="Calibrated" it="Calibrato"/>
+  <translation tag="Calibrates a motor the firmware reports as uncalibrated" it="Calibra un motore che il firmware segnala come non calibrato"/>
+  <translation tag="Calibrates the extruder encoder" it="Calibra l&apos;encoder dell&apos;estrusore"/>
+  <translation tag="Calibrates the extruder motor&apos;s encoder and offset" it="Calibra encoder e offset del motore dell&apos;estrusore"/>
+  <translation tag="Calibrates the extruder offset" it="Calibra l&apos;offset dell&apos;estrusore"/>
+  <translation tag="Calibrates the scanning probe against the nozzle&apos;s Z zero" it="Calibra la sonda a scansione sullo zero Z dell&apos;ugello"/>
   <translation tag="Calibrating" it="Calibrazione in corso"/>
   <translation tag="Calibrating Probe..." it="Calibrazione sonda..."/>
   <translation tag="Calibrating bed mesh..." it="Calibrazione mesh piano..."/>
@@ -1249,6 +1254,7 @@
   <translation tag="Console Settings" it="Impostazioni console"/>
   <translation tag="Context" it="Contesto"/>
   <translation tag="Continue" it="Continua"/>
+  <translation tag="Continue from where it stopped." it="Riprendi da dove si è fermato."/>
   <translation tag="Continue on Another Toolhead" it="Continua su un&apos;altra testina"/>
   <translation tag="Continue the earlier tuning?" it="Continuare la taratura precedente?"/>
   <translation tag="Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes." it="Continuare la stampa su {}? La stampante vi sposta il resto della stampa, la riscalda e riprende."/>
@@ -1603,6 +1609,7 @@
   <translation tag="Each fan can only be selected once" it="Ogni ventola può essere selezionata solo una volta"/>
   <translation tag="Each head keeps its own Z offset on this printer. Use its tool offset calibration instead." it="Ogni testina ha il proprio Z-offset su questa stampante. Usa invece la calibrazione dell&apos;offset utensile."/>
   <translation tag="Each tap sets a new value from this layer up." it="Ogni tocco imposta un nuovo valore da questo strato in su."/>
+  <translation tag="Each tensioner pulls its belt to the target" it="Ogni tenditore porta la sua cinghia al valore obiettivo"/>
   <translation tag="Each tower tunes one value" it="Ogni torre regola un valore"/>
   <translation tag="Each tower tunes one value. Judge it side-lit." it="Ogni torre regola un valore. Valutala con luce laterale."/>
   <translation tag="Edit" it="Modifica"/>
@@ -2075,6 +2082,7 @@
   <translation tag="Find the print speeds that shake the printer" it="Trova le velocità di stampa che fanno vibrare la stampante"/>
   <translation tag="Finding the cutter" it="Ricerca della taglierina"/>
   <translation tag="Finding where the print stopped..." it="Ricerca del punto in cui la stampa si è fermata..."/>
+  <translation tag="Finds the filament cutter&apos;s position" it="Trova la posizione della taglierina del filamento"/>
   <translation tag="Fine" it="Preciso"/>
   <translation tag="Fine Inner" it="Preciso interno"/>
   <translation tag="Fine Outer" it="Preciso esterno"/>
@@ -2382,6 +2390,9 @@
   <translation tag="Home the printer first: the calibration needs X, Y and Z homed" it="Esegui prima l&apos;homing della stampante: la calibrazione richiede X, Y e Z in home"/>
   <translation tag="Home the printer so every toolhead is docked, then retry." it="Esegui l&apos;homing della stampante in modo che tutte le testine siano agganciate, poi riprova."/>
   <translation tag="Home the printer, check that the head moves freely in its dock, then try again." it="Esegui l&apos;homing della stampante, verifica che la testina si muova liberamente nel suo dock, poi riprova."/>
+  <translation tag="Homes X and Y" it="Esegue l&apos;homing di X e Y"/>
+  <translation tag="Homes X and Y if needed" it="Esegue l&apos;homing di X e Y se necessario"/>
+  <translation tag="Homes the printer" it="Esegue l&apos;homing della stampante"/>
   <translation tag="Homing" it="Azzeramento"/>
   <translation tag="Homing AFC system..." it="Homing sistema AFC..."/>
   <translation tag="Homing Failed" it="Azzeramento non riuscito"/>
@@ -2788,6 +2799,7 @@
   <translation tag="Let it cool, lower run_current for {1} or improve the cooling over the drivers, then restart the firmware." it="Lascialo raffreddare, riduci run_current per {1} o migliora il raffreddamento dei driver, poi riavvia il firmware."/>
   <translation tag="Let the printer&apos;s tensioners set the belts" it="Lascia che i tenditori della stampante regolino le cinghie"/>
   <translation tag="Let&apos;s take a quick tour so you can find things fast." it="Facciamo un rapido tour così potrai trovare tutto velocemente."/>
+  <translation tag="Lets the printer&apos;s tensioners set the belts" it="Lascia che i tenditori della stampante regolino le cinghie"/>
   <translation tag="Level" it="Livello"/>
   <translation tag="Level the bed with the manual leveling procedure." it="Livella il piano con la procedura di livellamento manuale."/>
   <translation tag="Leveling Gantry..." it="Livellamento gantry..."/>
@@ -3139,6 +3151,7 @@
   <translation tag="Move selector" it="Sposta selettore"/>
   <translation tag="Move speed multipliers" it="Moltiplicatori della velocità di movimento"/>
   <translation tag="Move the axis away from the switch and run QUERY_ENDSTOPS. If it still reads TRIGGERED, invert the pin or replace the switch." it="Allontana l&apos;asse dall&apos;interruttore ed esegui QUERY_ENDSTOPS. Se risulta ancora TRIGGERED, inverti il pin o sostituisci l&apos;interruttore."/>
+  <translation tag="Move the printhead to the middle and the bed to the bottom by hand" it="Sposta a mano la testina al centro e il piano in fondo"/>
   <translation tag="Move the printhead to the middle and the bed to the bottom by hand." it="Sposta a mano la testina al centro e il piano in fondo."/>
   <translation tag="Move the toolhead end to end by hand to spread it." it="Muovi a mano la testina da un capo all&apos;altro per distribuirlo."/>
   <translation tag="Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings." it="Sposta la testina, esegui l&apos;homing degli assi, livella il piano e regola con precisione temperature, ventole e altre impostazioni di movimento."/>
@@ -4163,6 +4176,7 @@
   <translation tag="Release the filament" it="Rilascia il filamento"/>
   <translation tag="Release {}&apos;s tensioner, let the spring settle, lock it" it="Rilascia il tenditore di {}, lascia assestare la molla, bloccalo"/>
   <translation tag="Released" it="Rilasciato"/>
+  <translation tag="Releases the motors" it="Rilascia i motori"/>
   <translation tag="Reload the saved bed mesh?" it="Ricaricare la mesh salvata?"/>
   <translation tag="Remaining" it="Rimanente"/>
   <translation tag="Remaining (g)" it="Rimanente (g)"/>
@@ -5266,6 +5280,7 @@
   <translation tag="The firmware could not read or write the driver for {1}. Motor power being off (UART drivers need it), a driver not seated or a wrong pin in the configuration can cause it." it="Il firmware non è riuscito a leggere o scrivere il driver di {1}. Può dipendere dall&apos;alimentazione dei motori spenta (i driver UART ne hanno bisogno), da un driver non inserito o da un pin errato nella configurazione."/>
   <translation tag="The firmware&apos;s pressure advance tower needs a [pa_test] section in printer.cfg. HelixScreen adds it with a backup and restarts Klipper." it="La torre di Pressure Advance del firmware richiede una sezione [pa_test] in printer.cfg. HelixScreen la aggiunge con un backup e riavvia Klipper."/>
   <translation tag="The firmware&apos;s test tower is not in the printer&apos;s config. Adding it writes one section and restarts Klipper." it="La torre di test del firmware non è nella configurazione della stampante. Aggiungerla scrive una sezione e riavvia Klipper."/>
+  <translation tag="The first run switches the motors off" it="La prima esecuzione spegne i motori"/>
   <translation tag="The frame, posts and rails" it="Il telaio, i montanti e le guide"/>
   <translation tag="The gantry needs a {1} mm correction, more than the {2} mm allowed. It is far out of level (after a crash, or sagging while powered off), or the probe points or the Z motor order are wrong." it="Il portale richiede una correzione di {1} mm, più dei {2} mm consentiti. È molto fuori livello (dopo un urto, o perché si è abbassato a stampante spenta), oppure i punti di tastatura o l&apos;ordine dei motori Z sono errati."/>
   <translation tag="The gap didn&apos;t close (moved {:.1f} Hz). Try a bigger turn." it="La differenza non si è ridotta (spostata di {:.1f} Hz). Prova a girare di più."/>
@@ -5336,6 +5351,7 @@
   <translation tag="The nozzle is clear of the print" it="L&apos;ugello non tocca la stampa"/>
   <translation tag="The nozzle is hot. Brush it clean with the wire brush that came with the printer and keep the docking position clean, then tap Next." it="L&apos;ugello è caldo. Puliscilo con la spazzola metallica in dotazione, mantieni pulita la posizione di aggancio, poi tocca Avanti."/>
   <translation tag="The nozzle is lifted clear of the print and X and Y are homed. Resuming lowers it back to the height it stopped at." it="L&apos;ugello è sollevato dalla stampa e X e Y sono azzerati. Riprendendo, scende di nuovo all&apos;altezza in cui si è fermato."/>
+  <translation tag="The nozzle probe finds Z zero" it="La sonda dell&apos;ugello trova lo zero Z"/>
   <translation tag="The nozzle target never arrived." it="La temperatura obiettivo dell&apos;ugello non è arrivata."/>
   <translation tag="The nozzle temperature asked for is outside the allowed range." it="La temperatura dell&apos;ugello richiesta è fuori dall&apos;intervallo consentito."/>
   <translation tag="The nozzle temperature reading is out of range: its sensor is loose or damaged." it="La lettura della temperatura dell&apos;ugello è fuori intervallo: il suo sensore è allentato o danneggiato."/>
@@ -5487,7 +5503,9 @@
   <translation tag="The runout sensor reads empty, so the print did not start." it="Il sensore di filamento esaurito risulta vuoto, quindi la stampa non è partita."/>
   <translation tag="The saved password was not accepted. Enter the password." it="La password salvata non è stata accettata. Inserisci la password."/>
   <translation tag="The saved position is kept. Reconnect or restart the screen to be offered the resume again." it="La posizione salvata viene mantenuta. Riconnetti o riavvia lo schermo per vederti proporre di nuovo la ripresa."/>
+  <translation tag="The scanning probe calibrates against it and saves the result" it="La sonda a scansione si calibra su di esso e salva il risultato"/>
   <translation tag="The screen will lose its connection to the printer for a few seconds." it="Lo schermo perderà la connessione alla stampante per alcuni secondi."/>
+  <translation tag="The second run calibrates the motor" it="La seconda esecuzione calibra il motore"/>
   <translation tag="The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service" it="Il sensore di questa unità CFS non può essere letto. Controllare il collegamento, altrimenti l&apos;unità richiede assistenza"/>
   <translation tag="The shell could not start: {}" it="Impossibile avviare la shell: {}"/>
   <translation tag="The shell exited. Tap the terminal to start a new one." it="La shell è terminata. Tocca il terminale per avviarne una nuova."/>
@@ -5509,6 +5527,7 @@
   <translation tag="The tool change under way finished, and the tool was not parked" it="Il cambio utensile in corso è terminato e l&apos;utensile non è stato parcheggiato"/>
   <translation tag="The tool change under way finished, and {} was not put back on the carriage" it="Il cambio utensile in corso è terminato e {} non è stato rimesso sul carrello"/>
   <translation tag="The tool list is read when HelixScreen connects. Restart now to apply the change." it="L&apos;elenco degli strumenti viene letto quando HelixScreen si connette. Riavvia ora per applicare la modifica."/>
+  <translation tag="The toolhead drives into the cutter to find its position" it="La testina si spinge contro la taglierina per trovarne la posizione"/>
   <translation tag="The toolhead drives into the cutter. Unload the filament first." it="La testina si spinge contro la taglierina. Scarica prima il filamento."/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?" it="La testina contiene filamento ma nessuno slot AMS lo riporta come caricato. Estrailo manualmente prima di stampare. Avviare comunque?"/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?" it="La testina contiene filamento ma nessuno slot AMS lo riporta come caricato. La stampante potrebbe rifiutare il caricamento di uno slot finché non viene svuotata. Avviare comunque?"/>
@@ -5880,6 +5899,7 @@
   <translation tag="Turn the nozzle heater off first" it="Spegni prima il riscaldatore dell&apos;ugello"/>
   <translation tag="Turn the pairing code off on the printer&apos;s own screen." it="Disattiva il codice di abbinamento dallo schermo della stampante stessa."/>
   <translation tag="Turn the picture to match how the screen is mounted. Applies after restart." it="Ruota l&apos;immagine in base a come è montato lo schermo. Ha effetto dopo il riavvio."/>
+  <translation tag="Turn the printer off and back on" it="Spegni la stampante e riaccendila"/>
   <translation tag="Turn the printer off, wait ten seconds, then turn it back on." it="Spegni la stampante, attendi dieci secondi, poi riaccendila."/>
   <translation tag="Turn the printer&apos;s lights on or off" it="Accendi o spegni le luci"/>
   <translation tag="Two belt paths" it="Due percorsi delle cinghie"/>
@@ -5946,6 +5966,7 @@
   <translation tag="Unload the CFS filament before enabling bypass" it="Scarica il filamento del CFS prima di attivare il bypass"/>
   <translation tag="Unload the current filament first, then load {}." it="Scarica prima il filamento attuale, poi carica {}."/>
   <translation tag="Unload the current filament, then continue. The extruder and the top of its filament path must be reachable by hand." it="Scaricare il filamento attuale, poi continuare. L&apos;estrusore e la parte alta del percorso del filamento devono essere raggiungibili a mano."/>
+  <translation tag="Unload the filament" it="Scarica il filamento"/>
   <translation tag="Unload the filament first. The printer is power cycled halfway through." it="Scarica prima il filamento. A metà la stampante va spenta e riaccesa."/>
   <translation tag="Unload the filament from the toolhead by hand, then reconnect the Box or restart." it="Scarica a mano il filamento dalla testina, poi ricollega il Box o riavvia."/>
   <translation tag="Unload the head, or pull the leftover filament out of its feed tube, then load the head again." it="Scarica la testina, oppure estrai il filamento residuo dal suo tubo di alimentazione, poi carica di nuovo la testina."/>
@@ -6487,6 +6508,7 @@
   <translation tag="pause" it="pausa"/>
   <translation tag="pick the band" it="scegli la fascia"/>
   <translation tag="plate must be clear" it="il piatto deve essere libero"/>
+  <translation tag="power cycle" it="spegni e riaccendi"/>
   <translation tag="preparing" it="preparazione"/>
   <translation tag="pressure_advance is set for this extruder somewhere the save did not reach, such as another included file. Comment it out there and save again." it="pressure_advance è impostato per questo estrusore in un punto che il salvataggio non ha raggiunto, ad esempio un altro file incluso. Commentalo lì e salva di nuovo."/>
   <translation tag="previous measurement" it="misura precedente"/>

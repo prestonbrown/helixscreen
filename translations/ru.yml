@@ -888,6 +888,11 @@ translations:
   Calibrate your printer: 'Откалибруйте принтер'
   Calibrate your touchscreen for accurate input: Калибровка сенсорного экрана для точного ввода
   Calibrated: Откалиброван
+  Calibrates a motor the firmware reports as uncalibrated: "Калибрует мотор, который прошивка считает некалиброванным"
+  Calibrates the extruder encoder: "Калибрует энкодер экструдера"
+  Calibrates the extruder motor's encoder and offset: "Калибрует энкодер и смещение мотора экструдера"
+  Calibrates the extruder offset: "Калибрует смещение экструдера"
+  Calibrates the scanning probe against the nozzle's Z zero: "Калибрует сканирующий датчик по нулю Z сопла"
   Calibrating: Калибровка
   Calibrating Probe...: Калибровка зонда...
   Calibrating bed mesh...: Калибровка сетки стола...
@@ -1365,6 +1370,7 @@ translations:
   Console Settings: Настройки консоли
   Context: Контекст
   Continue: Продолжить
+  Continue from where it stopped.: "Продолжить с места остановки."
   Continue on Another Toolhead: 'Продолжить на другой печатающей головке'
   Continue the earlier tuning?: "Продолжить предыдущую настройку?"
   Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes.: 'Продолжить печать на {}? Принтер перенесёт на неё остаток печати, нагреет её и возобновит печать.'
@@ -1767,6 +1773,7 @@ translations:
   Each fan can only be selected once: Каждый вентилятор можно выбрать только один раз
   Each head keeps its own Z offset on this printer. Use its tool offset calibration instead.: 'У каждой печатающей головки на этом принтере своё Z-смещение. Используйте калибровку смещений инструментов.'
   Each tap sets a new value from this layer up.: "Каждое касание задаёт новое значение начиная с этого слоя."
+  Each tensioner pulls its belt to the target: "Каждый натяжитель натягивает свой ремень до цели"
   Each tower tunes one value: "Каждая башня настраивает одно значение"
   Each tower tunes one value. Judge it side-lit.: Каждая башня настраивает одно значение. Оценивайте при боковом свете.
   Edit: Редактировать
@@ -2245,6 +2252,7 @@ translations:
   Find the print speeds that shake the printer: 'Найти скорости печати, на которых принтер трясёт'
   Finding the cutter: "Поиск резака"
   Finding where the print stopped...: Поиск места, где остановилась печать...
+  Finds the filament cutter's position: "Находит положение резака филамента"
   Fine: Точно
   Fine Inner: Точно (внутренний)
   Fine Outer: Точно (внешний)
@@ -2562,6 +2570,9 @@ translations:
   'Home the printer first: the calibration needs X, Y and Z homed': 'Сначала выполните парковку принтера: для калибровки нужны припаркованные X, Y и Z'
   Home the printer so every toolhead is docked, then retry.: 'Запаркуйте принтер, чтобы все печатающие головки были в доках, затем повторите.'
   Home the printer, check that the head moves freely in its dock, then try again.: Выполните парковку принтера, убедитесь, что головка свободно двигается в доке, затем попробуйте снова.
+  Homes X and Y: "Паркует X и Y"
+  Homes X and Y if needed: "При необходимости паркует X и Y"
+  Homes the printer: "Паркует принтер"
   Homing: Парковка
   Homing AFC system...: Парковка системы AFC...
   Homing Failed: 'Ошибка парковки'
@@ -2992,6 +3003,7 @@ translations:
   Less ramming, or a higher band: 'Меньше рэмминга или выше зона'
   Let a browser tap and drag on this screen: 'Разрешить браузеру нажимать и перетаскивать на этом экране'
   Let's take a quick tour so you can find things fast.: 'Давайте устроим краткий тур, чтобы вы могли быстро находить всё нужное.'
+  Lets the printer's tensioners set the belts: "Натяжители принтера настраивают ремни"
   Level: Уровень
   Level the bed with the manual leveling procedure.: 'Выровняйте стол с помощью процедуры ручного выравнивания.'
   Leveling Gantry...: Выравнивание портала...
@@ -3338,6 +3350,7 @@ translations:
   Move speed multipliers: 'Множители скорости перемещения'
   ? Move the axis away from the switch and run QUERY_ENDSTOPS. If it still reads TRIGGERED, invert the pin or replace the switch.
   : Отведите ось от переключателя и выполните QUERY_ENDSTOPS. Если он всё ещё показывает TRIGGERED, инвертируйте пин или замените переключатель.
+  Move the printhead to the middle and the bed to the bottom by hand: "Вручную переместите печатающую головку в центр, а стол в самый низ"
   Move the printhead to the middle and the bed to the bottom by hand.: "Вручную переместите печатающую головку в центр, а стол в самый низ."
   Move the toolhead end to end by hand to spread it.: "Подвигайте головку вручную от края до края, чтобы распределить."
   'Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings.': 'Перемещайте печатающую головку, паркуйте оси, выравнивайте стол и точно настраивайте температуры, вентиляторы и другие параметры движения.'
@@ -4390,6 +4403,7 @@ translations:
   Release the filament: Отпустить филамент
   Release {}'s tensioner, let the spring settle, lock it: "Отпустите натяжитель {}, дайте пружине сесть, зафиксируйте"
   Released: Отпущена
+  Releases the motors: "Отпускает моторы"
   Reload the saved bed mesh?: Перезагрузить сохранённую сетку?
   Remaining: 'Осталось'
   Remaining (g): Осталось (г)
@@ -5536,6 +5550,7 @@ translations:
   ? The firmware's pressure advance tower needs a [pa_test] section in printer.cfg. HelixScreen adds it with a backup and restarts Klipper.
   : "Башне Pressure Advance в прошивке нужна секция [pa_test] в printer.cfg. HelixScreen добавит её с резервной копией и перезапустит Klipper."
   The firmware's test tower is not in the printer's config. Adding it writes one section and restarts Klipper.: "Тестовой башни прошивки нет в конфигурации принтера. Добавление запишет одну секцию и перезапустит Klipper."
+  The first run switches the motors off: "Первый запуск отключает моторы"
   The frame, posts and rails: 'Рама, стойки и направляющие'
   ? The gantry needs a {1} mm correction, more than the {2} mm allowed. It is far out of level (after a crash, or sagging while powered off), or the probe points or the Z motor order are wrong.
   : Порталу нужна коррекция {1} мм, больше допустимых {2} мм. Он сильно перекошен (после удара или провиснув при выключенном питании) или неверны точки зондирования либо порядок моторов Z.
@@ -5618,6 +5633,7 @@ translations:
   ? The nozzle is hot. Brush it clean with the wire brush that came with the printer and keep the docking position clean, then tap Next.
   : Сопло горячее. Очистите его металлической щёткой из комплекта, держите место парковки чистым и нажмите «Далее».
   The nozzle is lifted clear of the print and X and Y are homed. Resuming lowers it back to the height it stopped at.: "Сопло поднято над печатью, X и Y запаркованы. При продолжении оно опустится на высоту, где остановилось."
+  The nozzle probe finds Z zero: "Датчик сопла находит нуль Z"
   The nozzle target never arrived.: "Заданная температура сопла не поступила."
   The nozzle temperature asked for is outside the allowed range.: 'Запрошенная температура сопла вне допустимого диапазона.'
   'The nozzle temperature reading is out of range: its sensor is loose or damaged.': 'Показание температуры сопла вне диапазона: датчик отошёл или повреждён.'
@@ -5767,7 +5783,9 @@ translations:
   The runout sensor reads empty, so the print did not start.: Датчик окончания филамента показывает пусто, поэтому печать не началась.
   The saved password was not accepted. Enter the password.: 'Сохранённый пароль не принят. Введите пароль.'
   The saved position is kept. Reconnect or restart the screen to be offered the resume again.: Сохранённая позиция остаётся. Переподключитесь или перезапустите экран, чтобы снова получить предложение продолжить.
+  The scanning probe calibrates against it and saves the result: "Сканирующий датчик калибруется по нему и сохраняет результат"
   The screen will lose its connection to the printer for a few seconds.: "Экран потеряет связь с принтером на несколько секунд."
+  The second run calibrates the motor: "Второй запуск калибрует мотор"
   The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service: Не удаётся считать датчик этого блока CFS. Проверьте подключение, иначе блоку требуется обслуживание
   'The shell could not start: {}': 'Не удалось запустить оболочку: {}'
   The shell exited. Tap the terminal to start a new one.: 'Оболочка завершилась. Коснитесь терминала, чтобы запустить новую.'
@@ -5793,6 +5811,7 @@ translations:
   The tool change under way finished, and the tool was not parked: 'Текущая смена инструмента завершена, инструмент не припаркован'
   The tool change under way finished, and {} was not put back on the carriage: 'Текущая смена инструмента завершена, {} не возвращён на каретку'
   The tool list is read when HelixScreen connects. Restart now to apply the change.: 'Список инструментов читается при подключении HelixScreen. Перезапустите сейчас, чтобы применить изменение.'
+  The toolhead drives into the cutter to find its position: "Печатающая головка упирается в резак, чтобы найти его положение"
   The toolhead drives into the cutter. Unload the filament first.: "Печатающая головка упирается в резак. Сначала выгрузите филамент."
   The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?: В печатающей головке есть филамент, но ни один слот AMS не сообщает о его загрузке. Извлеките его вручную перед печатью. Всё равно начать?
   ? The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?
@@ -6209,6 +6228,7 @@ translations:
   Turn the nozzle heater off first: Сначала выключите нагреватель сопла
   Turn the pairing code off on the printer's own screen.: 'Отключите код сопряжения на экране самого принтера.'
   Turn the picture to match how the screen is mounted. Applies after restart.: Поворачивает изображение в соответствии с положением экрана. Применяется после перезапуска.
+  Turn the printer off and back on: "Выключите принтер и снова включите"
   Turn the printer off, wait ten seconds, then turn it back on.: "Выключите принтер, подождите десять секунд и снова включите его."
   Turn the printer's lights on or off: Включить или выключить подсветку
   Two belt paths: Два пути ремней
@@ -6272,6 +6292,7 @@ translations:
   Unload the CFS filament before enabling bypass: 'Выгрузите филамент CFS перед включением обхода'
   Unload the current filament first, then load {}.: Сначала выгрузите текущий филамент, затем загрузите {}.
   Unload the current filament, then continue. The extruder and the top of its filament path must be reachable by hand.: "Выгрузите текущий филамент и продолжайте. Экструдер и верх пути филамента должны быть доступны рукой."
+  Unload the filament: "Выгрузите филамент"
   Unload the filament first. The printer is power cycled halfway through.: "Сначала выгрузите филамент. На полпути принтер нужно выключить и включить."
   Unload the filament from the toolhead by hand, then reconnect the Box or restart.: Вручную выгрузите филамент из печатающей головки, затем переподключите Бокс или перезапустите.
   Unload the head, or pull the leftover filament out of its feed tube, then load the head again.: 'Выгрузите головку или вытащите остаток филамента из её трубки подачи, затем снова загрузите головку.'
@@ -6814,6 +6835,7 @@ translations:
   pause: "пауза"
   pick the band: "выберите полосу"
   plate must be clear: пластина должна быть пустой
+  power cycle: "перезапуск питания"
   preparing: подготовка
   ? pressure_advance is set for this extruder somewhere the save did not reach, such as another included file. Comment it out there and save again.
   : "pressure_advance для этого экструдера задан там, куда сохранение не дошло, например в другом подключённом файле. Закомментируйте его там и сохраните снова."

@@ -135,7 +135,9 @@ class CalibrationRoutineOverlay : public OverlayBase, public calibration::Routin
     char variant_bufs_[kMaxVariants][kShortLen]{};
     helix::Subject time_;
     char time_buf_[kShortLen]{};
-    helix::Subject hands_;
+    helix::Subject step_count_;
+    std::array<helix::Subject, calibration::kRoutineIntroSteps> steps_{};
+    char step_bufs_[calibration::kRoutineIntroSteps][kLongLen]{};
     helix::Subject power_cycle_;
     helix::Subject loud_;
     helix::Subject art_;

@@ -836,6 +836,11 @@ translations:
   Calibrate your printer: Calibrate your printer
   Calibrate your touchscreen for accurate input: Calibrate your touchscreen for accurate input
   Calibrated: Calibrated
+  Calibrates a motor the firmware reports as uncalibrated: Calibrates a motor the firmware reports as uncalibrated
+  Calibrates the extruder encoder: Calibrates the extruder encoder
+  Calibrates the extruder motor's encoder and offset: Calibrates the extruder motor's encoder and offset
+  Calibrates the extruder offset: Calibrates the extruder offset
+  Calibrates the scanning probe against the nozzle's Z zero: Calibrates the scanning probe against the nozzle's Z zero
   Calibrating: Calibrating
   'Calibrating Probe...': 'Calibrating Probe...'
   'Calibrating bed mesh...': 'Calibrating bed mesh...'
@@ -1307,6 +1312,7 @@ translations:
   Console Settings: Console Settings
   Context: Context
   Continue: Continue
+  Continue from where it stopped.: Continue from where it stopped.
   Continue on Another Toolhead: Continue on Another Toolhead
   Continue the earlier tuning?: Continue the earlier tuning?
   Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes.: Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes.
@@ -1701,6 +1707,7 @@ translations:
   Each fan can only be selected once: Each fan can only be selected once
   Each head keeps its own Z offset on this printer. Use its tool offset calibration instead.: 'Each head keeps its own Z offset on this printer. Use its tool offset calibration instead.'
   Each tap sets a new value from this layer up.: Each tap sets a new value from this layer up.
+  Each tensioner pulls its belt to the target: Each tensioner pulls its belt to the target
   Each tower tunes one value: Each tower tunes one value
   Each tower tunes one value. Judge it side-lit.: Each tower tunes one value. Judge it side-lit.
   Edit: Edit
@@ -2176,6 +2183,7 @@ translations:
   Find the print speeds that shake the printer: Find the print speeds that shake the printer
   Finding the cutter: Finding the cutter
   Finding where the print stopped...: Finding where the print stopped...
+  Finds the filament cutter's position: Finds the filament cutter's position
   Fine: Fine
   Fine Inner: Fine Inner
   Fine Outer: Fine Outer
@@ -2487,6 +2495,9 @@ translations:
   'Home the printer first: the calibration needs X, Y and Z homed': 'Home the printer first: the calibration needs X, Y and Z homed'
   Home the printer so every toolhead is docked, then retry.: Home the printer so every toolhead is docked, then retry.
   Home the printer, check that the head moves freely in its dock, then try again.: Home the printer, check that the head moves freely in its dock, then try again.
+  Homes X and Y: Homes X and Y
+  Homes X and Y if needed: Homes X and Y if needed
+  Homes the printer: Homes the printer
   Homing: Homing
   Homing AFC system...: Homing AFC system...
   Homing Failed: Homing Failed
@@ -2905,6 +2916,7 @@ translations:
   Less ramming, or a higher band: Less ramming, or a higher band
   Let a browser tap and drag on this screen: Let a browser tap and drag on this screen
   Let's take a quick tour so you can find things fast.: Let's take a quick tour so you can find things fast.
+  Lets the printer's tensioners set the belts: Lets the printer's tensioners set the belts
   Level: Level
   Level the bed with the manual leveling procedure.: Level the bed with the manual leveling procedure.
   Leveling Gantry...: Leveling Gantry...
@@ -3253,6 +3265,7 @@ translations:
   Move speed multipliers: Move speed multipliers
   ? Move the axis away from the switch and run QUERY_ENDSTOPS. If it still reads TRIGGERED, invert the pin or replace the switch.
   : Move the axis away from the switch and run QUERY_ENDSTOPS. If it still reads TRIGGERED, invert the pin or replace the switch.
+  Move the printhead to the middle and the bed to the bottom by hand: Move the printhead to the middle and the bed to the bottom by hand
   Move the printhead to the middle and the bed to the bottom by hand.: Move the printhead to the middle and the bed to the bottom by hand.
   Move the toolhead end to end by hand to spread it.: Move the toolhead end to end by hand to spread it.
   'Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings.': 'Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings.'
@@ -4285,6 +4298,7 @@ translations:
   Release the filament: Release the filament
   Release {}'s tensioner, let the spring settle, lock it: Release {}'s tensioner, let the spring settle, lock it
   Released: Released
+  Releases the motors: Releases the motors
   Reload the saved bed mesh?: Reload the saved bed mesh?
   Remaining: Remaining
   Remaining (g): Remaining (g)
@@ -5415,6 +5429,7 @@ translations:
   ? The firmware's pressure advance tower needs a [pa_test] section in printer.cfg. HelixScreen adds it with a backup and restarts Klipper.
   : The firmware's pressure advance tower needs a [pa_test] section in printer.cfg. HelixScreen adds it with a backup and restarts Klipper.
   The firmware's test tower is not in the printer's config. Adding it writes one section and restarts Klipper.: The firmware's test tower is not in the printer's config. Adding it writes one section and restarts Klipper.
+  The first run switches the motors off: The first run switches the motors off
   The frame, posts and rails: The frame, posts and rails
   ? The gantry needs a {1} mm correction, more than the {2} mm allowed. It is far out of level (after a crash, or sagging while powered off), or the probe points or the Z motor order are wrong.
   : The gantry needs a {1} mm correction, more than the {2} mm allowed. It is far out of level (after a crash, or sagging while powered off), or the probe points or the Z motor order are wrong.
@@ -5497,6 +5512,7 @@ translations:
   ? The nozzle is hot. Brush it clean with the wire brush that came with the printer and keep the docking position clean, then tap Next.
   : The nozzle is hot. Brush it clean with the wire brush that came with the printer and keep the docking position clean, then tap Next.
   The nozzle is lifted clear of the print and X and Y are homed. Resuming lowers it back to the height it stopped at.: The nozzle is lifted clear of the print and X and Y are homed. Resuming lowers it back to the height it stopped at.
+  The nozzle probe finds Z zero: The nozzle probe finds Z zero
   The nozzle target never arrived.: The nozzle target never arrived.
   The nozzle temperature asked for is outside the allowed range.: The nozzle temperature asked for is outside the allowed range.
   'The nozzle temperature reading is out of range: its sensor is loose or damaged.': 'The nozzle temperature reading is out of range: its sensor is loose or damaged.'
@@ -5643,7 +5659,9 @@ translations:
   The runout sensor reads empty, so the print did not start.: The runout sensor reads empty, so the print did not start.
   The saved password was not accepted. Enter the password.: The saved password was not accepted. Enter the password.
   The saved position is kept. Reconnect or restart the screen to be offered the resume again.: The saved position is kept. Reconnect or restart the screen to be offered the resume again.
+  The scanning probe calibrates against it and saves the result: The scanning probe calibrates against it and saves the result
   The screen will lose its connection to the printer for a few seconds.: The screen will lose its connection to the printer for a few seconds.
+  The second run calibrates the motor: The second run calibrates the motor
   The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service: The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service
   'The shell could not start: {}': 'The shell could not start: {}'
   The shell exited. Tap the terminal to start a new one.: The shell exited. Tap the terminal to start a new one.
@@ -5669,6 +5687,7 @@ translations:
   The tool change under way finished, and the tool was not parked: The tool change under way finished, and the tool was not parked
   The tool change under way finished, and {} was not put back on the carriage: The tool change under way finished, and {} was not put back on the carriage
   The tool list is read when HelixScreen connects. Restart now to apply the change.: The tool list is read when HelixScreen connects. Restart now to apply the change.
+  The toolhead drives into the cutter to find its position: The toolhead drives into the cutter to find its position
   The toolhead drives into the cutter. Unload the filament first.: The toolhead drives into the cutter. Unload the filament first.
   The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?: The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?
   ? The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?
@@ -6082,6 +6101,7 @@ translations:
   Turn the nozzle heater off first: Turn the nozzle heater off first
   Turn the pairing code off on the printer's own screen.: Turn the pairing code off on the printer's own screen.
   Turn the picture to match how the screen is mounted. Applies after restart.: Turn the picture to match how the screen is mounted. Applies after restart.
+  Turn the printer off and back on: Turn the printer off and back on
   Turn the printer off, wait ten seconds, then turn it back on.: Turn the printer off, wait ten seconds, then turn it back on.
   Turn the printer's lights on or off: Turn the printer's lights on or off
   Two belt paths: Two belt paths
@@ -6147,6 +6167,7 @@ translations:
   Unload the CFS filament before enabling bypass: Unload the CFS filament before enabling bypass
   Unload the current filament first, then load {}.: Unload the current filament first, then load {}.
   Unload the current filament, then continue. The extruder and the top of its filament path must be reachable by hand.: Unload the current filament, then continue. The extruder and the top of its filament path must be reachable by hand.
+  Unload the filament: Unload the filament
   Unload the filament first. The printer is power cycled halfway through.: Unload the filament first. The printer is power cycled halfway through.
   Unload the filament from the toolhead by hand, then reconnect the Box or restart.: Unload the filament from the toolhead by hand, then reconnect the Box or restart.
   Unload the head, or pull the leftover filament out of its feed tube, then load the head again.: Unload the head, or pull the leftover filament out of its feed tube, then load the head again.
@@ -6683,6 +6704,7 @@ translations:
   pause: pause
   pick the band: pick the band
   plate must be clear: plate must be clear
+  power cycle: power cycle
   preparing: preparing
   ? pressure_advance is set for this extruder somewhere the save did not reach, such as another included file. Comment it out there and save again.
   : pressure_advance is set for this extruder somewhere the save did not reach, such as another included file. Comment it out there and save again.

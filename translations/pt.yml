@@ -832,6 +832,11 @@ translations:
   Calibrate your printer: 'Calibre sua impressora'
   Calibrate your touchscreen for accurate input: Calibrar a tela touch para entrada precisa
   Calibrated: Calibrado
+  Calibrates a motor the firmware reports as uncalibrated: "Calibra um motor que o firmware indica como não calibrado"
+  Calibrates the extruder encoder: "Calibra o encoder do extrusor"
+  Calibrates the extruder motor's encoder and offset: "Calibra o encoder e o deslocamento do motor do extrusor"
+  Calibrates the extruder offset: "Calibra o deslocamento do extrusor"
+  Calibrates the scanning probe against the nozzle's Z zero: "Calibra a sonda de varredura pelo zero Z do bico"
   Calibrating: Calibrando
   Calibrating Probe...: Calibrando a Sonda...
   Calibrating bed mesh...: Calibrando malha da mesa...
@@ -1305,6 +1310,7 @@ translations:
   Console Settings: Configurações do Console
   Context: Contexto
   Continue: Continuar
+  Continue from where it stopped.: "Continue de onde parou."
   Continue on Another Toolhead: 'Continuar em outro cabeçote'
   Continue the earlier tuning?: "Continuar o ajuste anterior?"
   Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes.: 'Continuar a impressão em {}? A impressora passa o resto da impressão para ele, aquece-o e retoma.'
@@ -1707,6 +1713,7 @@ translations:
   Each fan can only be selected once: Cada ventoinha só pode ser selecionada uma vez
   Each head keeps its own Z offset on this printer. Use its tool offset calibration instead.: 'Cada cabeçote tem seu próprio Z-offset nesta impressora. Use a calibração de offset de ferramenta.'
   Each tap sets a new value from this layer up.: "Cada toque define um novo valor a partir desta camada."
+  Each tensioner pulls its belt to the target: "Cada tensor puxa sua correia até o alvo"
   Each tower tunes one value: "Cada torre ajusta um valor"
   Each tower tunes one value. Judge it side-lit.: Cada torre ajusta um valor. Avalie com luz lateral.
   Edit: Editar
@@ -2185,6 +2192,7 @@ translations:
   Find the print speeds that shake the printer: 'Encontre as velocidades de impressão que fazem a impressora vibrar'
   Finding the cutter: "Procurando o cortador"
   Finding where the print stopped...: Procurando onde a impressão parou...
+  Finds the filament cutter's position: "Encontra a posição do cortador de filamento"
   Fine: Fino
   Fine Inner: Fino Interno
   Fine Outer: Fino Externo
@@ -2498,6 +2506,9 @@ translations:
   'Home the printer first: the calibration needs X, Y and Z homed': 'Posicione a impressora primeiro: a calibração precisa de X, Y e Z posicionados'
   Home the printer so every toolhead is docked, then retry.: 'Faça home da impressora para que todos os cabeçotes fiquem na doca e tente outra vez.'
   Home the printer, check that the head moves freely in its dock, then try again.: Faça home da impressora, verifique se o cabeçote se move livremente na doca e tente novamente.
+  Homes X and Y: "Faz home em X e Y"
+  Homes X and Y if needed: "Faz home em X e Y se necessário"
+  Homes the printer: "Faz home na impressora"
   Homing: Posicionando
   Homing AFC system...: Homing do sistema AFC...
   Homing Failed: 'Falha ao referenciar'
@@ -2928,6 +2939,7 @@ translations:
   Less ramming, or a higher band: 'Menos compactação ou uma zona mais alta'
   Let a browser tap and drag on this screen: 'Permitir que um navegador toque e arraste nesta tela'
   Let's take a quick tour so you can find things fast.: Vamos fazer um tour rápido para você encontrar as coisas com facilidade.
+  Lets the printer's tensioners set the belts: "Deixa os tensores da impressora ajustarem as correias"
   Level: Nível
   Level the bed with the manual leveling procedure.: 'Nivele a mesa com o procedimento de nivelamento manual.'
   Leveling Gantry...: Nivelando pórtico...
@@ -3274,6 +3286,7 @@ translations:
   Move speed multipliers: 'Multiplicadores de velocidade de movimento'
   ? Move the axis away from the switch and run QUERY_ENDSTOPS. If it still reads TRIGGERED, invert the pin or replace the switch.
   : Afaste o eixo da chave e execute QUERY_ENDSTOPS. Se ainda mostrar TRIGGERED, inverta o pino ou substitua a chave.
+  Move the printhead to the middle and the bed to the bottom by hand: "Mova à mão o cabeçote para o centro e a mesa para baixo"
   Move the printhead to the middle and the bed to the bottom by hand.: "Mova à mão o cabeçote para o centro e a mesa para baixo."
   Move the toolhead end to end by hand to spread it.: "Mova o cabeçote à mão de ponta a ponta para espalhar."
   'Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings.': 'Mova o cabeçote, referencie eixos, nivele a mesa e ajuste temperaturas, ventoinhas e outras configurações de movimento.'
@@ -4310,6 +4323,7 @@ translations:
   Release the filament: Soltar o filamento
   Release {}'s tensioner, let the spring settle, lock it: "Solte o tensor de {}, deixe a mola assentar, trave-o"
   Released: Liberado
+  Releases the motors: "Libera os motores"
   Reload the saved bed mesh?: Recarregar a malha salva?
   Remaining: 'Restante'
   Remaining (g): Restante (g)
@@ -5448,6 +5462,7 @@ translations:
   ? The firmware's pressure advance tower needs a [pa_test] section in printer.cfg. HelixScreen adds it with a backup and restarts Klipper.
   : "A torre de Pressure Advance do firmware precisa de uma seção [pa_test] em printer.cfg. O HelixScreen a adiciona com um backup e reinicia o Klipper."
   The firmware's test tower is not in the printer's config. Adding it writes one section and restarts Klipper.: "A torre de teste do firmware não está na configuração da impressora. Adicioná-la grava uma seção e reinicia o Klipper."
+  The first run switches the motors off: "A primeira execução desliga os motores"
   The frame, posts and rails: 'A estrutura, os postes e os trilhos'
   ? The gantry needs a {1} mm correction, more than the {2} mm allowed. It is far out of level (after a crash, or sagging while powered off), or the probe points or the Z motor order are wrong.
   : O gantry precisa de uma correção de {1} mm, mais que os {2} mm permitidos. Ele está muito desnivelado (após uma colisão, ou cedendo enquanto desligado), ou os pontos de sondagem ou a ordem dos motores Z estão errados.
@@ -5530,6 +5545,7 @@ translations:
   ? The nozzle is hot. Brush it clean with the wire brush that came with the printer and keep the docking position clean, then tap Next.
   : O bico está quente. Limpe-o com a escova de arame que acompanha a impressora, mantenha limpa a posição de encaixe e toque em Próximo.
   The nozzle is lifted clear of the print and X and Y are homed. Resuming lowers it back to the height it stopped at.: "O bico está afastado da impressão e X e Y estão posicionados. Ao retomar, ele desce de novo até a altura em que parou."
+  The nozzle probe finds Z zero: "A sonda do bico encontra o zero Z"
   The nozzle target never arrived.: "A temperatura alvo do bico não chegou."
   The nozzle temperature asked for is outside the allowed range.: 'A temperatura do bico pedida está fora da faixa permitida.'
   'The nozzle temperature reading is out of range: its sensor is loose or damaged.': 'A leitura da temperatura do bico está fora da faixa: o sensor está solto ou danificado.'
@@ -5679,7 +5695,9 @@ translations:
   The runout sensor reads empty, so the print did not start.: O sensor de fim de filamento indica vazio, então a impressão não começou.
   The saved password was not accepted. Enter the password.: 'A senha salva não foi aceita. Digite a senha.'
   The saved position is kept. Reconnect or restart the screen to be offered the resume again.: A posição salva é mantida. Reconecte ou reinicie a tela para que a retomada seja oferecida de novo.
+  The scanning probe calibrates against it and saves the result: "A sonda de varredura se calibra por ele e salva o resultado"
   The screen will lose its connection to the printer for a few seconds.: "A tela perderá a conexão com a impressora por alguns segundos."
+  The second run calibrates the motor: "A segunda execução calibra o motor"
   The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service: Não é possível ler o sensor desta unidade CFS. Verifique a conexão, ou a unidade pode precisar de manutenção
   'The shell could not start: {}': 'Não foi possível iniciar o shell: {}'
   The shell exited. Tap the terminal to start a new one.: 'O shell foi encerrado. Toque no terminal para iniciar um novo.'
@@ -5705,6 +5723,7 @@ translations:
   The tool change under way finished, and the tool was not parked: 'A troca de ferramenta em andamento terminou e a ferramenta não foi estacionada'
   The tool change under way finished, and {} was not put back on the carriage: 'A troca de ferramenta em andamento terminou e {} não foi devolvida ao carro'
   The tool list is read when HelixScreen connects. Restart now to apply the change.: 'A lista de ferramentas é lida quando o HelixScreen se conecta. Reinicie agora para aplicar a alteração.'
+  The toolhead drives into the cutter to find its position: "O cabeçote avança contra o cortador para encontrar sua posição"
   The toolhead drives into the cutter. Unload the filament first.: "O cabeçote avança contra o cortador. Descarregue o filamento primeiro."
   The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?: O cabeçote tem filamento, mas nenhum slot AMS o reporta como carregado. Retire-o manualmente antes de imprimir. Iniciar mesmo assim?
   ? The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?
@@ -6121,6 +6140,7 @@ translations:
   Turn the nozzle heater off first: Desligue primeiro o aquecedor do bico
   Turn the pairing code off on the printer's own screen.: 'Desative o código de pareamento na própria tela da impressora.'
   Turn the picture to match how the screen is mounted. Applies after restart.: Gira a imagem para corresponder à montagem da tela. Aplicado após reiniciar.
+  Turn the printer off and back on: "Desligue a impressora e ligue-a novamente"
   Turn the printer off, wait ten seconds, then turn it back on.: "Desligue a impressora, aguarde dez segundos e ligue-a novamente."
   Turn the printer's lights on or off: Ligar ou desligar as luzes
   Two belt paths: Dois percursos de correia
@@ -6184,6 +6204,7 @@ translations:
   Unload the CFS filament before enabling bypass: 'Descarregue o filamento do CFS antes de ativar o bypass'
   Unload the current filament first, then load {}.: Descarregue o filamento atual primeiro e depois carregue {}.
   Unload the current filament, then continue. The extruder and the top of its filament path must be reachable by hand.: "Descarregue o filamento atual e continue. A extrusora e o topo do caminho do filamento precisam estar ao alcance da mão."
+  Unload the filament: "Descarregue o filamento"
   Unload the filament first. The printer is power cycled halfway through.: "Descarregue o filamento primeiro. No meio do processo a impressora é desligada e ligada."
   Unload the filament from the toolhead by hand, then reconnect the Box or restart.: Descarregue o filamento do cabeçote à mão e reconecte a Caixa ou reinicie.
   Unload the head, or pull the leftover filament out of its feed tube, then load the head again.: 'Descarregue o cabeçote, ou puxe o filamento restante do tubo de alimentação, e carregue o cabeçote novamente.'
@@ -6722,6 +6743,7 @@ translations:
   pause: "pausa"
   pick the band: "escolha a faixa"
   plate must be clear: a placa deve estar livre
+  power cycle: "desligar e ligar"
   preparing: preparando
   ? pressure_advance is set for this extruder somewhere the save did not reach, such as another included file. Comment it out there and save again.
   : "pressure_advance está definido para este extrusor num lugar que o salvamento não alcançou, como outro arquivo incluído. Comente-o lá e salve novamente."

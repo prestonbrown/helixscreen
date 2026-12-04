@@ -794,6 +794,11 @@
   <translation tag="Calibrate your printer" ja="プリンターをキャリブレーション"/>
   <translation tag="Calibrate your touchscreen for accurate input" ja="タッチスクリーンの入力精度をキャリブレートします"/>
   <translation tag="Calibrated" ja="キャリブレーション済み"/>
+  <translation tag="Calibrates a motor the firmware reports as uncalibrated" ja="ファームウェアが未キャリブレーションと報告したモーターをキャリブレートします"/>
+  <translation tag="Calibrates the extruder encoder" ja="エクストルーダーのエンコーダーをキャリブレートします"/>
+  <translation tag="Calibrates the extruder motor&apos;s encoder and offset" ja="エクストルーダーモーターのエンコーダーとオフセットをキャリブレートします"/>
+  <translation tag="Calibrates the extruder offset" ja="エクストルーダーのオフセットをキャリブレートします"/>
+  <translation tag="Calibrates the scanning probe against the nozzle&apos;s Z zero" ja="スキャンプローブをノズルのZゼロに合わせてキャリブレートします"/>
   <translation tag="Calibrating" ja="キャリブレーション中"/>
   <translation tag="Calibrating Probe..." ja="プローブをキャリブレーション中..."/>
   <translation tag="Calibrating bed mesh..." ja="ベッドメッシュをキャリブレーション中..."/>
@@ -1249,6 +1254,7 @@
   <translation tag="Console Settings" ja="コンソール設定"/>
   <translation tag="Context" ja="コンテキスト"/>
   <translation tag="Continue" ja="続行"/>
+  <translation tag="Continue from where it stopped." ja="停止した位置から続行します。"/>
   <translation tag="Continue on Another Toolhead" ja="別のツールヘッドで続行"/>
   <translation tag="Continue the earlier tuning?" ja="前回の調整を続けますか？"/>
   <translation tag="Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes." ja="{}で印刷を続行しますか？プリンターは残りの印刷をそこへ移し、加熱して再開します。"/>
@@ -1603,6 +1609,7 @@
   <translation tag="Each fan can only be selected once" ja="各ファンは一度のみ選択できます"/>
   <translation tag="Each head keeps its own Z offset on this printer. Use its tool offset calibration instead." ja="このプリンターでは各ツールヘッドが自分の Z-offset を持ちます。代わりにツールオフセット校正を使ってください。"/>
   <translation tag="Each tap sets a new value from this layer up." ja="タップするたびに、この層から上の値が新しくなります。"/>
+  <translation tag="Each tensioner pulls its belt to the target" ja="各テンショナーがベルトを目標値まで張ります"/>
   <translation tag="Each tower tunes one value" ja="各タワーで 1 つの値を調整"/>
   <translation tag="Each tower tunes one value. Judge it side-lit." ja="各タワーで 1 つの値を調整します。側面照明で判断してください。"/>
   <translation tag="Edit" ja="編集"/>
@@ -2075,6 +2082,7 @@
   <translation tag="Find the print speeds that shake the printer" ja="プリンターを揺らす印刷速度を見つけます"/>
   <translation tag="Finding the cutter" ja="カッターを検出中"/>
   <translation tag="Finding where the print stopped..." ja="印刷が止まった位置を探しています..."/>
+  <translation tag="Finds the filament cutter&apos;s position" ja="フィラメントカッターの位置を検出します"/>
   <translation tag="Fine" ja="微動"/>
   <translation tag="Fine Inner" ja="微動・内側"/>
   <translation tag="Fine Outer" ja="微動・外側"/>
@@ -2382,6 +2390,9 @@
   <translation tag="Home the printer first: the calibration needs X, Y and Z homed" ja="先にプリンターをホーミングしてください: キャリブレーションには X、Y、Z のホーミングが必要です"/>
   <translation tag="Home the printer so every toolhead is docked, then retry." ja="すべてのツールヘッドがドックに戻るようホーミングしてから、再試行してください。"/>
   <translation tag="Home the printer, check that the head moves freely in its dock, then try again." ja="プリンターをホーミングし、ヘッドがドック内でスムーズに動くことを確認してから、もう一度お試しください。"/>
+  <translation tag="Homes X and Y" ja="XとYをホーミングします"/>
+  <translation tag="Homes X and Y if needed" ja="必要に応じてXとYをホーミングします"/>
+  <translation tag="Homes the printer" ja="プリンターをホーミングします"/>
   <translation tag="Homing" ja="ホーミング"/>
   <translation tag="Homing AFC system..." ja="AFCシステムをホーミング中..."/>
   <translation tag="Homing Failed" ja="ホーミングに失敗しました"/>
@@ -2788,6 +2799,7 @@
   <translation tag="Let it cool, lower run_current for {1} or improve the cooling over the drivers, then restart the firmware." ja="冷ましてから、{1} の run_current を下げるかドライバーの冷却を改善し、ファームウェアを再起動してください。"/>
   <translation tag="Let the printer&apos;s tensioners set the belts" ja="プリンターのテンショナーでベルトを調整します"/>
   <translation tag="Let&apos;s take a quick tour so you can find things fast." ja="機能をすぐに見つけられるよう、簡単なツアーを始めましょう。"/>
+  <translation tag="Lets the printer&apos;s tensioners set the belts" ja="プリンターのテンショナーでベルトを調整します"/>
   <translation tag="Level" ja="レベル"/>
   <translation tag="Level the bed with the manual leveling procedure." ja="手動レベリングの手順でベッドを水平にしてください。"/>
   <translation tag="Leveling Gantry..." ja="ガントリーレベリング中..."/>
@@ -3139,6 +3151,7 @@
   <translation tag="Move selector" ja="セレクターを移動"/>
   <translation tag="Move speed multipliers" ja="移動速度の倍率"/>
   <translation tag="Move the axis away from the switch and run QUERY_ENDSTOPS. If it still reads TRIGGERED, invert the pin or replace the switch." ja="軸をスイッチから離して QUERY_ENDSTOPS を実行してください。それでも TRIGGERED の場合は、ピンを反転するかスイッチを交換してください。"/>
+  <translation tag="Move the printhead to the middle and the bed to the bottom by hand" ja="手でツールヘッドを中央に、ベッドを一番下に動かします"/>
   <translation tag="Move the printhead to the middle and the bed to the bottom by hand." ja="手でツールヘッドを中央に、ベッドを一番下に動かしてください。"/>
   <translation tag="Move the toolhead end to end by hand to spread it." ja="ツールヘッドを手で端から端まで動かしてなじませます。"/>
   <translation tag="Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings." ja="ツールヘッドを動かし、軸をホーミングし、ベッドをレベリングし、温度、ファン、その他のモーション設定を微調整します。"/>
@@ -4163,6 +4176,7 @@
   <translation tag="Release the filament" ja="フィラメントを解放"/>
   <translation tag="Release {}&apos;s tensioner, let the spring settle, lock it" ja="{}のテンショナーを緩め、バネをなじませてから固定"/>
   <translation tag="Released" ja="解放"/>
+  <translation tag="Releases the motors" ja="モーターを解放します"/>
   <translation tag="Reload the saved bed mesh?" ja="保存されたベッドメッシュを再読み込みしますか？"/>
   <translation tag="Remaining" ja="残り"/>
   <translation tag="Remaining (g)" ja="残量 (g)"/>
@@ -5266,6 +5280,7 @@
   <translation tag="The firmware could not read or write the driver for {1}. Motor power being off (UART drivers need it), a driver not seated or a wrong pin in the configuration can cause it." ja="ファームウェアが {1} のドライバーを読み書きできませんでした。モーター電源がオフ（UART ドライバーには必要）、ドライバーの取り付け不良、または設定のピンの誤りが原因として考えられます。"/>
   <translation tag="The firmware&apos;s pressure advance tower needs a [pa_test] section in printer.cfg. HelixScreen adds it with a backup and restarts Klipper." ja="ファームウェアの Pressure Advance タワーには、printer.cfg に [pa_test] セクションが必要です。HelixScreen がバックアップを取ってから追加し、Klipper を再起動します。"/>
   <translation tag="The firmware&apos;s test tower is not in the printer&apos;s config. Adding it writes one section and restarts Klipper." ja="ファームウェアのテストタワーがプリンター設定にありません。追加すると、セクションが1つ書き込まれ、Klipper が再起動します。"/>
+  <translation tag="The first run switches the motors off" ja="1回目の実行でモーターをオフにします"/>
   <translation tag="The frame, posts and rails" ja="フレーム、ポスト、レール"/>
   <translation tag="The gantry needs a {1} mm correction, more than the {2} mm allowed. It is far out of level (after a crash, or sagging while powered off), or the probe points or the Z motor order are wrong." ja="ガントリーに {1} mm の補正が必要で、許容値 {2} mm を超えています。大きく傾いている（衝突後や電源オフ中のたわみ）か、プローブ点や Z モーターの順序が間違っています。"/>
   <translation tag="The gap didn&apos;t close (moved {:.1f} Hz). Try a bigger turn." ja="差が縮まりませんでした({:.1f} Hz移動)。もっと大きく回してください。"/>
@@ -5336,6 +5351,7 @@
   <translation tag="The nozzle is clear of the print" ja="ノズルは印刷物から離れている"/>
   <translation tag="The nozzle is hot. Brush it clean with the wire brush that came with the printer and keep the docking position clean, then tap Next." ja="ノズルは高温です。付属のワイヤーブラシで清掃し、ドッキング位置もきれいに保ってから「次へ」をタップしてください。"/>
   <translation tag="The nozzle is lifted clear of the print and X and Y are homed. Resuming lowers it back to the height it stopped at." ja="ノズルは印刷物から持ち上げられ、XとYはホーミング済みです。再開すると、停止した高さまで再び下がります。"/>
+  <translation tag="The nozzle probe finds Z zero" ja="ノズルプローブがZゼロを検出します"/>
   <translation tag="The nozzle target never arrived." ja="ノズルの目標温度が届きませんでした。"/>
   <translation tag="The nozzle temperature asked for is outside the allowed range." ja="指定されたノズル温度が許容範囲外です。"/>
   <translation tag="The nozzle temperature reading is out of range: its sensor is loose or damaged." ja="ノズル温度の読み取り値が範囲外です: センサーの緩みか損傷です。"/>
@@ -5487,7 +5503,9 @@
   <translation tag="The runout sensor reads empty, so the print did not start." ja="フィラメント切れセンサーが空を示しているため、印刷を開始しませんでした。"/>
   <translation tag="The saved password was not accepted. Enter the password." ja="保存されたパスワードは受け入れられませんでした。パスワードを入力してください。"/>
   <translation tag="The saved position is kept. Reconnect or restart the screen to be offered the resume again." ja="保存された位置は残ります。再接続するか画面を再起動すると、再開が再び提示されます。"/>
+  <translation tag="The scanning probe calibrates against it and saves the result" ja="スキャンプローブがそれに合わせてキャリブレートし、結果を保存します"/>
   <translation tag="The screen will lose its connection to the printer for a few seconds." ja="画面とプリンターの接続が数秒間切断されます。"/>
+  <translation tag="The second run calibrates the motor" ja="2回目の実行でモーターをキャリブレートします"/>
   <translation tag="The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service" ja="この CFS ユニットのセンサーを読み取れません。接続を確認してください。改善しない場合は修理が必要です"/>
   <translation tag="The shell could not start: {}" ja="シェルを起動できませんでした: {}"/>
   <translation tag="The shell exited. Tap the terminal to start a new one." ja="シェルが終了しました。ターミナルをタップすると新しいシェルを開始します。"/>
@@ -5509,6 +5527,7 @@
   <translation tag="The tool change under way finished, and the tool was not parked" ja="実行中のツール変更は完了し、ツールは格納されていません"/>
   <translation tag="The tool change under way finished, and {} was not put back on the carriage" ja="実行中のツール変更は完了し、{}はキャリッジに戻されていません"/>
   <translation tag="The tool list is read when HelixScreen connects. Restart now to apply the change." ja="ツールの一覧は HelixScreen の接続時に読み込まれます。今すぐ再起動して変更を適用してください。"/>
+  <translation tag="The toolhead drives into the cutter to find its position" ja="ツールヘッドがカッターに当たるまで移動して位置を検出します"/>
   <translation tag="The toolhead drives into the cutter. Unload the filament first." ja="ツールヘッドがカッターに当たるまで移動します。先にフィラメントをアンロードしてください。"/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?" ja="ツールヘッドにフィラメントがありますが、装填済みと報告しているAMSスロットはありません。印刷前に手動で引き抜いてください。それでも印刷を開始しますか？"/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?" ja="ツールヘッドにフィラメントがありますが、装填済みと報告しているAMSスロットはありません。取り除くまで、プリンターがスロットの装填を拒否する場合があります。それでも印刷を開始しますか？"/>
@@ -5880,6 +5899,7 @@
   <translation tag="Turn the nozzle heater off first" ja="先にノズルヒーターをオフにしてください"/>
   <translation tag="Turn the pairing code off on the printer&apos;s own screen." ja="ペアリングコードはプリンター本体の画面でオフにしてください。"/>
   <translation tag="Turn the picture to match how the screen is mounted. Applies after restart." ja="画面の取り付け向きに合わせて表示を回転します。再起動後に適用されます。"/>
+  <translation tag="Turn the printer off and back on" ja="プリンターの電源を切り、再び入れます"/>
   <translation tag="Turn the printer off, wait ten seconds, then turn it back on." ja="プリンターの電源を切り、10秒待ってから再び電源を入れてください。"/>
   <translation tag="Turn the printer&apos;s lights on or off" ja="プリンターのライトをオン/オフ"/>
   <translation tag="Two belt paths" ja="2つのベルト経路"/>
@@ -5946,6 +5966,7 @@
   <translation tag="Unload the CFS filament before enabling bypass" ja="バイパスを有効にする前に CFS のフィラメントを取り出してください"/>
   <translation tag="Unload the current filament first, then load {}." ja="先に現在のフィラメントを排出してから、{} を装填してください。"/>
   <translation tag="Unload the current filament, then continue. The extruder and the top of its filament path must be reachable by hand." ja="現在のフィラメントを排出してから続行してください。エクストルーダーとフィラメント経路の上部に手が届く必要があります。"/>
+  <translation tag="Unload the filament" ja="フィラメントをアンロードします"/>
   <translation tag="Unload the filament first. The printer is power cycled halfway through." ja="先にフィラメントをアンロードしてください。途中でプリンターの電源を入れ直します。"/>
   <translation tag="Unload the filament from the toolhead by hand, then reconnect the Box or restart." ja="ツールヘッドからフィラメントを手で排出してから、ボックスを再接続するか再起動してください。"/>
   <translation tag="Unload the head, or pull the leftover filament out of its feed tube, then load the head again." ja="ヘッドから排出するか、送りチューブに残ったフィラメントを引き抜いてから、再度装填してください。"/>
@@ -6487,6 +6508,7 @@
   <translation tag="pause" ja="一時停止"/>
   <translation tag="pick the band" ja="帯を選ぶ"/>
   <translation tag="plate must be clear" ja="プレートを空にしてください"/>
+  <translation tag="power cycle" ja="電源の入れ直し"/>
   <translation tag="preparing" ja="準備中"/>
   <translation tag="pressure_advance is set for this extruder somewhere the save did not reach, such as another included file. Comment it out there and save again." ja="このエクストルーダーのpressure_advanceが、保存の届かない場所（別のインクルードファイルなど）で設定されています。そこでコメントアウトしてから再度保存してください。"/>
   <translation tag="previous measurement" ja="前回の測定値"/>
