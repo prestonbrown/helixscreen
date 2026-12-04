@@ -448,6 +448,19 @@ Pair it with `HELIX_MOCK_REMOTE_PRINTER=1` and a fresh `HELIX_CONFIG_DIR` to wat
 HELIX_MOCK_REMOTE_PRINTER=1 HELIX_MOCK_HOME_LAYOUT=/tmp/layout.json ./build/bin/helix-screen --test -vv
 ```
 
+### `HELIX_MOCK_CALIBRATION_HISTORY`
+
+A JSON file holding the calibration history document (`helix-screen` / `calibration_history`,
+`include/calibration_history_store.h`) the mock database starts with. A document with a
+`resume` point opens the routine screen on "The printer is back" once the history loads, as a
+restart after a routine's power cycle does.
+
+```bash
+echo '{"version":1,"steps":{},"resume":{"routine":"extruder_calibration","variant":0,"action":2}}' > /tmp/cal.json
+HELIX_MOCK_PRINTER=k2 HELIX_MOCK_KALICO=1 HELIX_MOCK_CALIBRATION_HISTORY=/tmp/cal.json \
+  ./build/bin/helix-screen --test -vv
+```
+
 ### `HELIX_MOCK_FEATURED_TIP`
 
 **Featured tip:** Pre-seeds the mock Moonraker database's `helix-screen` / `featured_tip` record, the line a chat bot on the printer host (Print Handy) writes for the home tips widget. The widget shows it on its first check, `title` on the tile and `details` behind the tap.
