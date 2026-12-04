@@ -104,7 +104,7 @@ std::string scale_px_token(const std::string& name, const std::string& value, do
 } // namespace helix::theme_detail
 
 namespace {
-/// The helix-xml const hook behind theme_manager_install_xml_px_scale(). The
+/// The helix-xml const hook behind helix::install_xml_px_scale(). The
 /// engine copies the returned string before the next call.
 const char* scale_component_px_const(const char* name, const char* value) {
     static std::string scaled;
@@ -121,7 +121,7 @@ int32_t scale_xml_literal_px(int32_t authored_px) {
 }
 } // namespace
 
-void theme_manager_install_xml_px_scale() {
+void helix::install_xml_px_scale() {
     lv_xml_set_px_const_transform(scale_component_px_const);
     lv_xml_set_px_scale(scale_xml_literal_px);
 }

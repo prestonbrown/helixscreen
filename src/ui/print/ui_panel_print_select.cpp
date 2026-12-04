@@ -44,6 +44,7 @@
 #include "core/update_queue.h"
 #include "display_format.h"
 #include "display_manager.h"
+#include "display_metrics.h"
 #include "display_settings_manager.h"
 #include "filament_chip_model.h"
 #include "filament_mapper.h"
@@ -2331,6 +2332,39 @@ void PrintSelectPanel::set_print_status_panel(lv_obj_t* panel) {
 }
 
 // Internal Methods
+
+namespace helix {
+
+int choose_card_columns(int container_width, int card_gap, double ui_scale) {
+    if (container_width <= 0 || card_gap < 0) {
+        return 0;
+    }
+    const int width_min = helix::DisplayMetrics::scaled_px(kCardWidthMin, ui_scale);
+    const int width_max = helix::DisplayMetrics::scaled_px(kCardWidthMax, ui_scale);
+    const int width_target = helix::DisplayMetrics::scaled_px(kCardWidthTarget, ui_scale);
+
+    int best_cols = 0;
+    int best_distance = 0;
+
+    for (int cols = 1; cols <= 10; cols++) {
+        int total_gaps = (cols - 1) * card_gap;
+        int card_width = (container_width - total_gaps) / cols;
+
+        if (card_width < width_min || card_width > width_max) {
+            continue;
+        }
+
+        int distance = std::abs(card_width - width_target);
+        if (best_cols == 0 || distance < best_distance) {
+            best_cols = cols;
+            best_distance = distance;
+        }
+    }
+
+    return best_cols;
+}
+
+} // namespace helix
 
 CardDimensions PrintSelectPanel::calculate_card_dimensions() {
     // Card thumbnails are pre-scaled to a fixed .bin size, so the processor has to know

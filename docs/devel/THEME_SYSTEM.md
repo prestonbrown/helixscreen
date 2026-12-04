@@ -237,7 +237,7 @@ The deadband covers every measured printer (CC1 131, SonicPad 170, CB1 187, Pi 2
 | Thing | Where |
 |-------|-------|
 | Every `<px>` token, responsive and static alike | `helix::theme_detail::scale_px_token()` (`src/ui/theme/theme_responsive.cpp`), shared by both registration paths |
-| A component's own `<px>` consts (globals.xml's included) | the helix-xml `lv_xml_set_px_const_transform()` hook, installed by `theme_manager_install_xml_px_scale()`: a component's consts shadow the theme's scaled copies, so they scale as they register |
+| A component's own `<px>` consts (globals.xml's included) | the helix-xml `lv_xml_set_px_const_transform()` hook, installed by `helix::install_xml_px_scale()`: a component's consts shadow the theme's scaled copies, so they scale as they register |
 | Grid cell track edge | `GridLayout::get_dimensions()` |
 | Font tokens, whatever they are named (`font_body`, `cal_font_title`, `keypad_title_font`) | remapped to the nearest **larger** linked face by `DisplayMetrics::scaled_font_name()`, through `theme_detail::scaled_linked_face()`; a token is a font when its value is a face name (`DisplayMetrics::is_font_face_name()`). The theme's base font goes the same way |
 | Font registration | `AssetManager::register_fonts_for_tier()` registers every tier under a scale above 1.0, since a scaled face can sit in any tier above its own |

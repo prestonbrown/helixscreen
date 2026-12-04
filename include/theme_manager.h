@@ -432,7 +432,9 @@ const char* theme_manager_get_breakpoint_suffix(int32_t resolution);
  * scale is read at each registration and parse; call this once before
  * globals.xml registers.
  */
-void theme_manager_install_xml_px_scale();
+namespace helix {
+void install_xml_px_scale();
+} // namespace helix
 
 /**
  * @brief Return the smaller dimension of the display (width or height).

@@ -29,6 +29,7 @@
 
 #include "../catch_amalgamated.hpp"
 
+using helix::choose_card_columns;
 using helix::DisplayMetrics;
 using helix::UiBreakpoint;
 
@@ -136,7 +137,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "A scaled UI steps every font token up, whatev
 
 TEST_CASE_METHOD(LVGLTestFixture, "A component's own px consts scale with the UI",
                  "[ui_scale][theme]") {
-    theme_manager_install_xml_px_scale();
+    helix::install_xml_px_scale();
     DisplayMetrics::set_active_scale(1.5);
     REQUIRE(lv_xml_register_component_from_data("ui_scale_probe", R"(
         <component>
@@ -209,7 +210,7 @@ TEST_CASE("The engine's length table names lengths by attribute, not by value", 
 }
 
 TEST_CASE("A literal length scales only when it is a plain number", "[ui_scale][xml]") {
-    theme_manager_install_xml_px_scale();
+    helix::install_xml_px_scale();
     char buf[16];
     auto scaled = [&buf](const char* value) {
         return std::string(lv_xml_scale_px_literal(value, buf, sizeof(buf)));
@@ -230,7 +231,7 @@ TEST_CASE("A literal length scales only when it is a plain number", "[ui_scale][
 
 TEST_CASE_METHOD(LVGLTestFixture, "A parsed view grows every literal length exactly once",
                  "[ui_scale][xml]") {
-    theme_manager_install_xml_px_scale();
+    helix::install_xml_px_scale();
     DisplayMetrics::set_active_scale(1.5);
     // The child takes a size as a prop, with a literal default.
     REQUIRE(lv_xml_register_component_from_data("ui_scale_child", R"(

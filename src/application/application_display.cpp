@@ -365,7 +365,7 @@ bool Application::init_theme() {
 
     // XML lengths follow the UI scale: every component's <px> consts, globals.xml's
     // included, and every literal length an element or style writes.
-    theme_manager_install_xml_px_scale();
+    helix::install_xml_px_scale();
 
     // Register globals.xml first (required for theme constants, fonts, spacing tokens)
     // Note: fonts must be registered before this (done in init_assets phase)
