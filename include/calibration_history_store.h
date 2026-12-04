@@ -59,13 +59,31 @@ struct ResumePoint {
 /// @p t's local date as "YYYY-MM-DD".
 [[nodiscard]] std::string iso_date(std::time_t t);
 
+/// A routine whose first run left the firmware waiting for its second
+/// (FirmwareHold::Arms): which routine and way, when, and Klipper's eventtime
+/// then, which tells a later session whether the printer's host rebooted since.
+struct ArmedRoutine {
+    std::string routine;
+    int variant = 0;
+    /// Local time it was armed, "YYYY-MM-DD HH:MM:SS".
+    std::string armed_at;
+    double klippy_eventtime = 0.0;
+    bool operator==(const ArmedRoutine& o) const {
+        return routine == o.routine && variant == o.variant && armed_at == o.armed_at &&
+               klippy_eventtime == o.klippy_eventtime;
+    }
+};
+
 [[nodiscard]] nlohmann::json history_to_json(const History& h,
-                                             const std::optional<ResumePoint>& resume = {});
+                                             const std::optional<ResumePoint>& resume = {},
+                                             const std::optional<ArmedRoutine>& armed = {});
 /// nullopt for a wrong version or a document of the wrong shape; a malformed
 /// entry is dropped and the rest kept.
 [[nodiscard]] std::optional<History> history_from_json(const nlohmann::json& j);
 /// The document's resume point; nullopt for none or a malformed one.
 [[nodiscard]] std::optional<ResumePoint> resume_from_json(const nlohmann::json& j);
+/// The document's armed routine; nullopt for none or a malformed one.
+[[nodiscard]] std::optional<ArmedRoutine> armed_from_json(const nlohmann::json& j);
 
 /// This printer's calibration history. Main thread only: load() and record()
 /// hand Moonraker's answers back through the update queue.
@@ -89,6 +107,12 @@ class CalibrationHistory {
     /// The routine waiting to go on after a power cycle, or nullopt.
     [[nodiscard]] const std::optional<ResumePoint>& resume() const {
         return resume_;
+    }
+    /// Keep @p armed with the history, or drop it (nullopt), as set_resume().
+    void set_armed(IMoonrakerAPI& api, std::optional<ArmedRoutine> armed);
+    /// The routine the firmware waits on, as last kept, or nullopt.
+    [[nodiscard]] const std::optional<ArmedRoutine>& armed() const {
+        return armed_;
     }
 
     /// @p step_id's last result, or nullptr when it never ran.
@@ -114,7 +138,8 @@ class CalibrationHistory {
   private:
     void bump();
     void save(IMoonrakerAPI& api);
-    void merge_loaded(IMoonrakerAPI& api, History loaded, std::optional<ResumePoint> resume);
+    void merge_loaded(IMoonrakerAPI& api, History loaded, std::optional<ResumePoint> resume,
+                      std::optional<ArmedRoutine> armed);
 
     History history_;
     /// Recorded while no load has succeeded, not yet merged with its answer.
@@ -122,6 +147,9 @@ class CalibrationHistory {
     std::optional<ResumePoint> resume_;
     /// set_resume() ran while no load had succeeded: its point replaces the loaded one.
     bool resume_pending_ = false;
+    std::optional<ArmedRoutine> armed_;
+    /// set_armed() ran while no load had succeeded, as resume_pending_.
+    bool armed_pending_ = false;
     /// A load() has answered with the stored history, or that there is none.
     bool loaded_ = false;
     uint64_t generation_ = 0;

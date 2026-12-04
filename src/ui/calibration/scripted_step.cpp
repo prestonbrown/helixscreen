@@ -10,6 +10,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <utility>
 
 namespace helix::calibration {
@@ -51,6 +52,16 @@ void ScriptedStep::start(StepContext& ctx) {
     }
     spdlog::info("{} {} ({}) variant {} from action {}", kTag, routine_.id, routine_.provider,
                  variant_, start_at_);
+    // The firmware already waits for this way's later command (an earlier
+    // session ran the first): sending the first again would calibrate at once.
+    const RoutineAction& first = actions[std::min(next_, actions.size() - 1)];
+    if (next_ < actions.size() && first.op == RoutineOp::Gcode &&
+        first.hold == FirmwareHold::Arms && host_.firmware_waits_for(routine_.id, variant_)) {
+        spdlog::info("{} {}: the firmware already waits for the second run; skipping \"{}\"", kTag,
+                     routine_.id, first.text);
+        armed_ = true;
+        ++next_;
+    }
     run_next();
 }
 
@@ -121,15 +132,7 @@ void ScriptedStep::send(const RoutineAction& a) {
     spdlog::info("{} {}: {}", kTag, routine_.id, a.text);
     ctx_->api.execute_gcode(
         a.text,
-        lifetime_.bg_cb("ScriptedStep.gcode_done",
-                        [this, hold = a.hold]() {
-                            gcode_in_flight_ = false;
-                            overdue_ = false;
-                            if (hold != FirmwareHold::None) {
-                                armed_ = hold == FirmwareHold::Arms;
-                            }
-                            advance();
-                        }),
+        lifetime_.bg_cb("ScriptedStep.gcode_done", [this, hold = a.hold]() { command_done(hold); }),
         lifetime_.bg_cb("ScriptedStep.gcode_error",
                         [this, a](const MoonrakerError& err) {
                             if (err.type == MoonrakerErrorType::TIMEOUT) {
@@ -151,6 +154,16 @@ void ScriptedStep::send(const RoutineAction& a) {
         a.timeout_ms);
 }
 
+void ScriptedStep::command_done(FirmwareHold hold) {
+    gcode_in_flight_ = false;
+    overdue_ = false;
+    if (hold != FirmwareHold::None) {
+        armed_ = hold == FirmwareHold::Arms;
+        host_.keep_armed(armed_, routine_.id, variant_);
+    }
+    advance();
+}
+
 void ScriptedStep::ask_if_done(const RoutineAction& a) {
     // Klipper runs one script at a time, so an M400 sent now is answered only
     // once the overdue command has finished.
@@ -160,12 +173,7 @@ void ScriptedStep::ask_if_done(const RoutineAction& a) {
                         [this, hold = a.hold]() {
                             spdlog::info("{} {} finished after {:.0f} s", kTag, routine_.id,
                                          seconds_since(sent_at_));
-                            gcode_in_flight_ = false;
-                            overdue_ = false;
-                            if (hold != FirmwareHold::None) {
-                                armed_ = hold == FirmwareHold::Arms;
-                            }
-                            advance();
+                            command_done(hold);
                         }),
         lifetime_.bg_cb("ScriptedStep.done_ask_error",
                         [this, a](const MoonrakerError& err) {

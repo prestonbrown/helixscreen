@@ -158,6 +158,11 @@ class PrinterNetworkState {
         return klippy_state_reported_;
     }
 
+    /// The highest Klipper eventtime seen in this connection session, 0 before
+    /// the first. It rewinds only when the printer's host reboots, so a value
+    /// below one remembered from earlier means the host restarted since.
+    double klippy_eventtime();
+
     /// Start a new connection session: clears the watermark and the live latch and
     /// advances klippy_epoch(). Synchronous, any thread.
     void reset_klippy_state_freshness();

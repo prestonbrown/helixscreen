@@ -227,7 +227,12 @@ chosen variant. The overlay is the step's `RoutineHost`: it shows a prompt's art
 answers when it is tapped, keeps the resume point, and watches for the printer coming back. Stop
 aborts the step; while a command runs in Klipper that is `M112` and a firmware restart, so the
 overlay asks first. Stopped while the firmware waits for a later command (`firmware_armed()`), it
-offers a Klipper `RESTART`, the only thing that clears it.
+offers a Klipper `RESTART`, the only thing that clears it. The hold is kept in the calibration
+history document too (`"armed"`: routine, variant, when, and Klipper's eventtime then), so after
+this app restarts a Start on the same way skips the first command and goes straight to the
+hand-on prompt. A Klipper restart seen under a live connection (`KlipperRestartWatch`), a host
+reboot since (Klipper's eventtime reading lower, `host_rebooted_since()`) and the releasing
+command each drop it. A first run sent from the console is not known to the app.
 
 **Overdue commands.** A command that passes its timeout is not taken as finished: Klipper's idle
 state reads Ready through a long Python command. The step sends `M400`, which Klipper answers only

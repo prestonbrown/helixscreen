@@ -39,9 +39,9 @@
             width="100%" flex_grow="1" style_pad_all="0" style_pad_gap="0" flex_flow="column" scrollable="false">
       <bind_flag_if_not_eq subject="cal_routine_page" flag="hidden" ref_value="0"/>
       <calibration_intro name="cal_routine_intro_page"
-                         left_label="Now" right_label="What it does" settings_micro_hidden="cal_routine_micro_hidden"
-                         primary_name="btn_cal_routine_start" primary_text="Start"
-                         primary_callback="on_cal_routine_start" primary_moves_machine="true"
+                         left_label="Now" right_label="What it does"
+                         settings_micro_hidden_cond="cal_routine_micro_hidden" primary_name="btn_cal_routine_start"
+                         primary_text="Start" primary_callback="on_cal_routine_start" primary_moves_machine="true"
                          status_subject="cal_routine_time">
         <!-- When the routine last ran, and what it is for -->
         <lv_obj name="cal_routine_now_card"

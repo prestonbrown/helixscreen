@@ -29,6 +29,13 @@ class RoutineHost {
     /// Keep @p point so the routine goes on there after this app restarts;
     /// nullopt drops the point kept.
     virtual void keep_resume_point(std::optional<ResumePoint> point) = 0;
+    /// Keep whether the firmware waits for this routine's later command
+    /// (FirmwareHold), so a later session knows after this app restarts.
+    virtual void keep_armed(bool armed, const std::string& routine, size_t variant) = 0;
+    /// Whether the firmware waits for @p routine's later command for @p variant,
+    /// as kept by this or an earlier session.
+    [[nodiscard]] virtual bool firmware_waits_for(const std::string& routine,
+                                                  size_t variant) const = 0;
     /// Call @p back once the printer has been powered off and is back.
     virtual void when_printer_back(std::function<void()> back) = 0;
     /// Drop the prompt or wait in flight without calling it.
@@ -101,6 +108,7 @@ class ScriptedStep : public CalibrationStep {
     void run_next();
     void advance();
     void send(const RoutineAction& a);
+    void command_done(FirmwareHold hold);
     void ask_if_done(const RoutineAction& a);
     void report(const std::string& phase);
     void fail(std::string why, std::string cause = {});
