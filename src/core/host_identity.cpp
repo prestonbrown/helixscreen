@@ -37,15 +37,9 @@ bool is_loopback_literal(std::string_view host) {
 
 // IDF has no gethostname(), so local_hostname() is "" there: a firmware panel is
 // never the machine klipper runs on, so co-location is false by construction.
-/// The host name itself, or its mDNS form `<name>.local`: a string compare, so
-/// no lookup ever blocks the caller.
 bool matches_own_hostname(std::string_view host) {
-    const std::string own = helix::text_io::to_lower(helix::local_hostname());
-    if (own.empty()) {
-        return false;
-    }
-    const std::string h = helix::text_io::to_lower(host);
-    return h == own || h == own + ".local";
+    const std::string own = helix::local_hostname();
+    return !own.empty() && helix::text_io::to_lower(host) == helix::text_io::to_lower(own);
 }
 
 #if defined(HELIX_PLATFORM_ESP32)

@@ -39,16 +39,6 @@ TEST_CASE("host_identity — gethostname matches", "[host_identity]") {
     REQUIRE(helix::is_moonraker_on_same_host(upper));
 }
 
-TEST_CASE("host_identity — this machine's mDNS name matches", "[host_identity][webcam]") {
-    char buf[256] = {};
-    REQUIRE(gethostname(buf, sizeof(buf)) == 0);
-    const std::string own = buf;
-    REQUIRE_FALSE(own.empty());
-    CHECK(helix::is_moonraker_on_same_host(own + ".local"));
-    CHECK(helix::is_moonraker_on_same_host(own + ".LOCAL"));
-    CHECK_FALSE(helix::is_moonraker_on_same_host(own + "-other.local"));
-}
-
 TEST_CASE("host_identity — local interface IP matches", "[host_identity]") {
     REQUIRE(helix::is_moonraker_on_same_host("127.0.0.1"));
 }

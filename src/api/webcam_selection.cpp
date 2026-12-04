@@ -232,7 +232,18 @@ std::optional<size_t> check_auto_pick_reachable(std::vector<WebcamInfo>& cams,
 }
 
 bool should_probe_local_cameras(bool board_allows, const std::string& moonraker_host) {
-    return board_allows && is_moonraker_on_same_host(moonraker_host);
+    if (!board_allows) {
+        return false;
+    }
+    if (is_moonraker_on_same_host(moonraker_host)) {
+        return true;
+    }
+    // This machine's mDNS name, by string compare so nothing waits on a lookup.
+    // Kept to this decision: after an avahi rename (<name>-2.local) the plain
+    // name is another machine, and the cost here is only a few refused
+    // loopback connects, where the shared locality verdict drives installs.
+    const std::string own = text_io::to_lower(local_hostname());
+    return !own.empty() && text_io::to_lower(moonraker_host) == own + ".local";
 }
 
 } // namespace webcam

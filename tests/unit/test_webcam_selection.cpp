@@ -12,6 +12,7 @@
  * everywhere.
  */
 
+#include "host_identity.h"
 #include "webcam_selection.h"
 
 #include <algorithm>
@@ -306,4 +307,12 @@ TEST_CASE("local camera endpoints are probed only when Moonraker is this machine
     CHECK_FALSE(should_probe_local_cameras(true, "192.0.2.52"));
     // A board where probing loopback is unsafe never probes.
     CHECK_FALSE(should_probe_local_cameras(false, "127.0.0.1"));
+
+    // This machine's mDNS name, as a wizard on a Pi often stores it.
+    const std::string own = helix::local_hostname();
+    REQUIRE_FALSE(own.empty());
+    CHECK(should_probe_local_cameras(true, own + ".local"));
+    CHECK(should_probe_local_cameras(true, own + ".LOCAL"));
+    CHECK_FALSE(should_probe_local_cameras(true, own + "-other.local"));
+    CHECK_FALSE(should_probe_local_cameras(false, own + ".local"));
 }
