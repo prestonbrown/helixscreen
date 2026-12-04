@@ -489,8 +489,17 @@ namespace {
 
 /// Checks the auto-pick's addresses (webcam::check_auto_pick_reachable) and, when
 /// nothing listed is usable and @p probe_local_endpoints, this machine's usual
-/// camera ports. Blocks for up to the probes' budgets: an HTTP worker only.
-void check_webcams_reachable(std::vector<WebcamInfo>& cams, bool probe_local_endpoints) {
+/// camera ports. Blocks for up to the probes' budgets: an HTTP worker only. Once
+/// @p current stops returning true the result will be dropped, so every probe
+/// after that answers "no" at once and the worker is freed for other requests.
+void check_webcams_reachable(std::vector<WebcamInfo>& cams, bool probe_local_endpoints,
+                             const std::function<bool()>& current) {
+    if (!current()) {
+        return;
+    }
+    auto while_current = [&current](bool (*probe)(const std::string&)) {
+        return [&current, probe](const std::string& url) { return current() && probe(url); };
+    };
     // Guard against a stale ABSOLUTE webcam URL — e.g. an install-time-detected
     // LAN IP that has since changed via DHCP, or an IOT-subnet address unreachable
     // from here. A registered-but-dead entry otherwise wins over (and suppresses)
@@ -499,8 +508,12 @@ void check_webcams_reachable(std::vector<WebcamInfo>& cams, bool probe_local_end
     // whose snapshot does not answer, its stream (status line only), so a hung
     // snapshot endpoint never hides a live stream. Relative URLs are skipped: they
     // resolve against the Moonraker base and are the churn-immune case.
-    auto chosen = webcam::check_auto_pick_reachable(cams, probe_snapshot_reachable,
-                                                    probe_stream_reachable, probe_image_reachable);
+    auto chosen = webcam::check_auto_pick_reachable(cams, while_current(probe_snapshot_reachable),
+                                                    while_current(probe_stream_reachable),
+                                                    while_current(probe_image_reachable));
+    if (!current()) {
+        return;
+    }
     if (chosen) {
         const WebcamInfo feed = webcam::feed_for(cams[*chosen]);
         spdlog::info("[Discovery] Webcam selected: name='{}' service='{}' "
@@ -525,6 +538,9 @@ void check_webcams_reachable(std::vector<WebcamInfo>& cams, bool probe_local_end
         };
         bool found = false;
         for (const char* url : probe_urls) {
+            if (!current()) {
+                return;
+            }
             spdlog::info("[Discovery] Probing camera at {}", url);
             // Same two-budget probe as the configured-webcam case above.
             // A local go2rtc is just as capable of needing a keyframe
@@ -611,7 +627,9 @@ void MoonrakerDiscoverySequence::detect_webcam(json service_state, bool probe_lo
             helix::http::HttpExecutor::fast().submit([cams = std::move(cams), probe_local_endpoints,
                                                       generation,
                                                       current = webcam_generation]() mutable {
-                check_webcams_reachable(cams, probe_local_endpoints);
+                check_webcams_reachable(cams, probe_local_endpoints, [&current, generation] {
+                    return current->load() == generation;
+                });
                 // The worker never touches PrinterState: it can outlive it at
                 // exit. The main thread publishes, and decides there whether a
                 // newer detection or a teardown has superseded this result.
