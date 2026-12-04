@@ -273,14 +273,30 @@ else ifeq ($(PLATFORM_TARGET),ad5m)
     # -static: Fully static binary - no runtime dependencies on system libs
     # This avoids glibc version mismatch (binary needs 2.33, system has 2.25)
     # -lstdc++fs: Required for std::experimental::filesystem on GCC 10.x
-    # -u pthread_join/-u pthread_detach: libstdc++'s thread.o references both
-    # weakly, and ld does not extract an archive member to satisfy a weak
-    # undefined symbol. Without a strong reference they stay unresolved, ld
-    # rewrites each call site to nop.w, and std::thread::join()/detach() fall
-    # through to __throw_system_error carrying the pthread_t handle as the
-    # error code instead of joining. Listing -lpthread does not prevent this.
+    # -u pthread_*: libstdc++ reaches pthread through weak
+    # references (std::thread's join and detach, std::shared_mutex's
+    # try_lock/try_lock_shared, ~condition_variable's pthread_cond_destroy),
+    # and ld does not extract an archive member to satisfy a weak undefined
+    # symbol. glibc before 2.34 keeps libpthread in its own archive, so a
+    # function nothing references strongly stays unresolved and ld rewrites
+    # each call to nop.w: join() throws instead of joining, and a shared_mutex
+    # try_lock "succeeds" without locking, so the real unlock leaves phantom
+    # readers that hang the next wrlock forever (#2252). Each -u is a strong
+    # reference that makes ld extract the function: every pthread entry point
+    # libstdc++ names weakly behind a std:: primitive (thread, shared_mutex,
+    # shared_timed_mutex, timed_mutex, condition_variable). --whole-archive
+    # -lpthread cannot do it here: the link names libpthread.a a second time,
+    # and its members collide with themselves.
+    # check_static_pthread_symbols.sh (STATIC_PTHREAD_CHECK, at `symbols`)
+    # fails the build when one is missing.
     TARGET_LDFLAGS := -Wl,--gc-sections -flto -static -lstdc++fs \
-                      -Wl,-u,pthread_join -Wl,-u,pthread_detach
+                      -Wl,-u,pthread_join -Wl,-u,pthread_detach \
+                      -Wl,-u,pthread_rwlock_tryrdlock -Wl,-u,pthread_rwlock_trywrlock \
+                      -Wl,-u,pthread_rwlock_timedrdlock -Wl,-u,pthread_rwlock_timedwrlock \
+                      -Wl,-u,pthread_rwlock_clockrdlock -Wl,-u,pthread_rwlock_clockwrlock \
+                      -Wl,-u,pthread_mutex_timedlock -Wl,-u,pthread_mutex_clocklock \
+                      -Wl,-u,pthread_cond_destroy
+    STATIC_PTHREAD_CHECK := yes
     # SSL enabled for HTTPS/WSS support with Moonraker
     ENABLE_SSL := yes
     DISPLAY_BACKEND := fbdev
@@ -385,14 +401,30 @@ else ifeq ($(PLATFORM_TARGET),cc1)
     # -static: Fully static binary - no runtime dependencies on system libs
     # This avoids glibc version mismatch (binary needs 2.33, system has 2.23)
     # -lstdc++fs: Required for std::experimental::filesystem on GCC 10.x
-    # -u pthread_join/-u pthread_detach: libstdc++'s thread.o references both
-    # weakly, and ld does not extract an archive member to satisfy a weak
-    # undefined symbol. Without a strong reference they stay unresolved, ld
-    # rewrites each call site to nop.w, and std::thread::join()/detach() fall
-    # through to __throw_system_error carrying the pthread_t handle as the
-    # error code instead of joining. Listing -lpthread does not prevent this.
+    # -u pthread_*: libstdc++ reaches pthread through weak
+    # references (std::thread's join and detach, std::shared_mutex's
+    # try_lock/try_lock_shared, ~condition_variable's pthread_cond_destroy),
+    # and ld does not extract an archive member to satisfy a weak undefined
+    # symbol. glibc before 2.34 keeps libpthread in its own archive, so a
+    # function nothing references strongly stays unresolved and ld rewrites
+    # each call to nop.w: join() throws instead of joining, and a shared_mutex
+    # try_lock "succeeds" without locking, so the real unlock leaves phantom
+    # readers that hang the next wrlock forever (#2252). Each -u is a strong
+    # reference that makes ld extract the function: every pthread entry point
+    # libstdc++ names weakly behind a std:: primitive (thread, shared_mutex,
+    # shared_timed_mutex, timed_mutex, condition_variable). --whole-archive
+    # -lpthread cannot do it here: the link names libpthread.a a second time,
+    # and its members collide with themselves.
+    # check_static_pthread_symbols.sh (STATIC_PTHREAD_CHECK, at `symbols`)
+    # fails the build when one is missing.
     TARGET_LDFLAGS := -Wl,--gc-sections -flto -static -lstdc++fs \
-                      -Wl,-u,pthread_join -Wl,-u,pthread_detach
+                      -Wl,-u,pthread_join -Wl,-u,pthread_detach \
+                      -Wl,-u,pthread_rwlock_tryrdlock -Wl,-u,pthread_rwlock_trywrlock \
+                      -Wl,-u,pthread_rwlock_timedrdlock -Wl,-u,pthread_rwlock_timedwrlock \
+                      -Wl,-u,pthread_rwlock_clockrdlock -Wl,-u,pthread_rwlock_clockwrlock \
+                      -Wl,-u,pthread_mutex_timedlock -Wl,-u,pthread_mutex_clocklock \
+                      -Wl,-u,pthread_cond_destroy
+    STATIC_PTHREAD_CHECK := yes
     # SSL enabled for HTTPS/WSS support with Moonraker
     ENABLE_SSL := yes
     DISPLAY_BACKEND := fbdev

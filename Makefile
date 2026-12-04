@@ -1436,6 +1436,9 @@ endef
 symbols: $(TARGET)
 ifeq ($(STRIP_BINARY),yes)
 	$(call extract-symbols,$(TARGET))
+ifeq ($(STATIC_PTHREAD_CHECK),yes)
+	$(Q)scripts/check_static_pthread_symbols.sh $(TARGET).sym
+endif
 else
 	@echo "STRIP_BINARY not set — skipping symbol extraction"
 endif
