@@ -241,9 +241,16 @@ class DisplayBackendDRM : public DisplayBackend {
     bool needs_calibration_ = false;
     /// Offer the manual Settings entry point (any real touch panel)
     bool supports_calibration_ = false;
+    /// The mode's size: the unit a digitizer's declared range is compared against.
     int screen_width_ = 0;
     int screen_height_ = 0;
+    /// The display LVGL lays out on, unrotated: the mode divided by the render scale.
+    /// lv_evdev scales touch into it, so the calibration wrapper works in it.
+    int panel_width_ = 0;
+    int panel_height_ = 0;
     bool size_was_explicit_ = false;
+    /// Shrinks the display to the mode divided by requested_render_scale().
+    void apply_render_scale();
 };
 } // namespace HELIX_DRM_PRESENT_NS
 

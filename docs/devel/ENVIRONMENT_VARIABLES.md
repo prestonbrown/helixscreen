@@ -784,6 +784,21 @@ Vertical-blank wait on the framebuffer backend (`HELIX_DISPLAY_BACKEND=fbdev`). 
 HELIX_FBDEV_VSYNC=1 ./bin/helix-screen -vv
 ```
 
+### `HELIX_RENDER_SCALE`
+
+Render scale on the Linux framebuffer and DRM dumb-buffer backends, for development. LVGL lays the UI out at the native panel size divided by the scale, and every flush is upscaled (nearest pixel) and rotated into the framebuffer in one copy (`src/platform/render_scale.cpp`). A 1920x1200 panel at `150` lays out at 1280x800. Touch follows without configuration, since the evdev driver scales the digitizer's range to the smaller display. The persistent setting is `/display/render_scale` in `settings.json` (`0` automatic, or a percent from `100` to `400`); this variable overrides it. Automatic is 1 on Linux. The EGL path ignores it with a warning.
+
+| Property | Value |
+|----------|-------|
+| **Values** | A percent (`150`) or a factor (`1.5`), from 1 to 4 |
+| **Default** | Unset: `/display/render_scale`, else 1 |
+| **Invalid** | Ignored; the setting applies |
+| **File** | `src/application/display_manager.cpp`, `src/platform/display/display_backend_fbdev.cpp`, `src/platform/display/display_backend_drm.cpp`, `patches/lvgl-fbdev-render-scale.patch`, `patches/lvgl-drm-render-scale.patch` |
+
+```bash
+HELIX_RENDER_SCALE=150 ./bin/helix-screen -vv
+```
+
 ### `HELIX_HEADLESS`
 
 Make `scripts/screenshot.sh` run without a display server by forcing SDL's dummy

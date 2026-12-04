@@ -665,6 +665,20 @@ class DisplayBackend {
     }
 
     /**
+     * @brief Ask for a render scale: LVGL lays out at the native size divided by
+     *        @p scale and the backend upscales every flush (render_scale.h).
+     *
+     * Must be called before create_display(). The fbdev and DRM dumb-buffer
+     * backends honor it; the others keep the native size and log that they do.
+     */
+    void set_render_scale(float scale) {
+        render_scale_ = scale;
+    }
+    float requested_render_scale() const {
+        return render_scale_;
+    }
+
+    /**
      * @brief Whether GPU-accelerated rendering (EGL/OpenGL ES) is active.
      *
      * Only the DRM backend can drive an EGL/GLES path; all other backends
@@ -918,6 +932,7 @@ class DisplayBackend {
     }
 
   private:
+    float render_scale_ = 1.0f;
     inline static DisplayBackend* s_active =
         nullptr; // ACTIVE_INSTANCE_OK: display callback context
 };

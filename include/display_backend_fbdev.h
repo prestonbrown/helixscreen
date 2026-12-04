@@ -203,9 +203,14 @@ class DisplayBackendFbdev : public DisplayBackend {
     /// Affine touch calibration coefficients
     helix::TouchCalibration calibration_;
 
-    /// Screen dimensions for coordinate clamping
+    /// The size create_display() was asked for: the native framebuffer, the unit a
+    /// digitizer's declared range is compared against.
     int screen_width_ = 800;
     int screen_height_ = 480;
+    /// The display LVGL lays out on, unrotated: the framebuffer divided by the render
+    /// scale. lv_evdev scales touch into it, so the calibration wrapper works in it.
+    int panel_width_ = 800;
+    int panel_height_ = 480;
 
     /// Calibration context for touch input (member to avoid memory leak)
     helix::CalibrationContext calibration_context_;
@@ -244,6 +249,10 @@ class DisplayBackendFbdev : public DisplayBackend {
      * (due to partial render mode).
      */
     void suppress_console();
+
+    /// Shrinks the display to the framebuffer divided by requested_render_scale(),
+    /// and records the size LVGL lays out on.
+    void apply_render_scale();
 
     /**
      * @brief Restore kernel console text output

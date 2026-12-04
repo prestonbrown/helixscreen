@@ -15,6 +15,7 @@
 #include "framebuffer_fill.h"
 #include "input_device_scanner.h"
 #include "pending_startup_warnings.h"
+#include "render_scale.h"
 #include "touch_calibration.h"
 #include "touch_calibration_wrapper.h"
 
@@ -227,6 +228,8 @@ lv_display_t* DisplayBackendFbdev::create_display(int width, int height) {
                  fbdev_vsync ? "Each frame waits for vertical blank"
                              : "Frames do not wait for vertical blank");
 
+    apply_render_scale();
+
     // Suppress kernel console output to framebuffer.
     // Prevents dmesg/undervoltage warnings from bleeding through LVGL's partial repaints.
     suppress_console();
@@ -234,6 +237,24 @@ lv_display_t* DisplayBackendFbdev::create_display(int width, int height) {
     spdlog::info("[Fbdev Backend] Framebuffer display created: {}x{} on {}", width, height,
                  fb_device_);
     return display_;
+}
+
+void DisplayBackendFbdev::apply_render_scale() {
+    // lv_linux_fbdev_set_file() sized the display to the framebuffer.
+    const int native_w = static_cast<int>(lv_display_get_horizontal_resolution(display_));
+    const int native_h = static_cast<int>(lv_display_get_vertical_resolution(display_));
+    const float scale = requested_render_scale();
+    if (scale > 1.0f) {
+        const int logical_w = helix_render_logical_size(native_w, scale);
+        const int logical_h = helix_render_logical_size(native_h, scale);
+        lv_linux_fbdev_set_render_scale(display_, logical_w, logical_h);
+        spdlog::info("[Fbdev Backend] Render scale {:.2f}: LVGL draws {}x{}, upscaled to the "
+                     "{}x{} framebuffer on each flush",
+                     scale, lv_display_get_horizontal_resolution(display_),
+                     lv_display_get_vertical_resolution(display_), native_w, native_h);
+    }
+    panel_width_ = static_cast<int>(lv_display_get_horizontal_resolution(display_));
+    panel_height_ = static_cast<int>(lv_display_get_vertical_resolution(display_));
 }
 
 lv_indev_t* DisplayBackendFbdev::create_input_pointer() {
@@ -570,10 +591,10 @@ bool DisplayBackendFbdev::open_touch_device(const std::string& touch_path, bool 
     // affine included.
     if (reopening) {
         helix::reinstall_calibration_wrapper(touch_, calibration_context_, calibration_,
-                                             screen_width_, screen_height_);
+                                             panel_width_, panel_height_);
     } else {
-        helix::install_calibration_wrapper(touch_, calibration_context_, calibration_,
-                                           screen_width_, screen_height_);
+        helix::install_calibration_wrapper(touch_, calibration_context_, calibration_, panel_width_,
+                                           panel_height_);
     }
     calibration_wrapper_installed_ = true;
 
@@ -967,8 +988,8 @@ bool DisplayBackendFbdev::set_calibration(const helix::TouchCalibration& cal) {
         spdlog::warn("[Fbdev Backend] Calibrated callback was not pre-installed — "
                      "installing at runtime (unexpected code path)");
 
-        helix::install_calibration_wrapper(touch_, calibration_context_, calibration_,
-                                           screen_width_, screen_height_);
+        helix::install_calibration_wrapper(touch_, calibration_context_, calibration_, panel_width_,
+                                           panel_height_);
         calibration_wrapper_installed_ = true;
 
         spdlog::info("[Fbdev Backend] Calibration callback installed at runtime: "

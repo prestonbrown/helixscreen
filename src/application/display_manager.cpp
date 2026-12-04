@@ -46,6 +46,7 @@
 #include "refresh_timing_env.h"
 #include "remote_screen_fb0_sink.h"
 #include "remote_screen_service.h"
+#include "render_scale.h"
 #include "rotation_probe.h"
 #include "runtime_config.h"
 #include "screen_hide_hold.h"
@@ -264,9 +265,15 @@ bool DisplayManager::init(const Config& config) {
     // Propagate the "user explicitly asked for -s WxH" flag into the backend so
     // it can log warnings / enqueue toasts on fallback. Virtual dispatch: only
     // fbdev/DRM act on it; SDL ignores it.
+    // Persistent choice in /display/render_scale (0 = automatic, else a percent);
+    // HELIX_RENDER_SCALE overrides it for development.
+    m_render_scale = helix::resolve_linux_render_scale(
+        std::getenv("HELIX_RENDER_SCALE"),
+        helix::Config::get_instance()->get<int>("/display/render_scale", 0));
     auto propagate_size_explicit = [&](DisplayBackend* backend) {
         if (backend) {
             backend->set_size_was_explicit(config.size_was_explicit);
+            backend->set_render_scale(m_render_scale);
         }
     };
     propagate_size_explicit(m_backend.get());
@@ -964,6 +971,7 @@ bool DisplayManager::try_drm_to_fbdev_fallback(lv_display_rotation_t rot, bool s
             m_backend->set_splash_active(true);
         }
         m_backend->set_size_was_explicit(m_size_was_explicit);
+        m_backend->set_render_scale(m_render_scale);
         m_display = m_backend->create_display(m_width, m_height);
     }
     if (!m_display) {
@@ -981,12 +989,14 @@ bool DisplayManager::try_drm_to_fbdev_fallback(lv_display_rotation_t rot, bool s
 
 void DisplayManager::warn_fbdev_high_dpi() {
     static constexpr int kHighDpiThreshold = 1920;
-    if (m_width <= kHighDpiThreshold && m_height <= kHighDpiThreshold) {
+    // A render scale already brings the layout down, and the warning is about layout.
+    if ((m_width <= kHighDpiThreshold && m_height <= kHighDpiThreshold) || m_render_scale > 1.0f) {
         return;
     }
     spdlog::warn("[DisplayManager] Fbdev resolution {}x{} exceeds {}px on one axis. "
-                 "Cannot auto-downscale in fbdev mode. Configure a lower resolution "
-                 "via kernel parameters (e.g., framebuffer_width/framebuffer_height "
+                 "Set /display/render_scale (e.g. 150) to lay out at a smaller size, "
+                 "or configure a lower resolution via kernel parameters (e.g., "
+                 "framebuffer_width/framebuffer_height "
                  "in /boot/firmware/config.txt on Raspberry Pi) and reboot.",
                  m_width, m_height, kHighDpiThreshold);
     char toast_msg[256];
