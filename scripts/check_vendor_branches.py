@@ -98,7 +98,7 @@ VENDOR_OWNERS = (
     r"^(?:src/printer|include)/z_offset_persistence\.(?:cpp|h)$",
     r"^(?:src/printer|include)/nozzle_size\.(?:cpp|h)$",
     r"^(?:src/update|include)/firmware_update(?:_check)?\.(?:cpp|h)$",
-    r"^(?:src/printer|include)/belt_cutter_calibration\.(?:cpp|h)$",
+    r"^(?:src/printer|include)/calibration_routines\.(?:cpp|h)$",
     r"^(?:src/printer|include)/filament_macro_profiles\.(?:cpp|h)$",
     r"^(?:src/printer|include)/plr_(?:backend|profile)\.(?:cpp|h)$",
     r"^(?:src/printer|include)/pause_descriptor\.(?:cpp|h)$",

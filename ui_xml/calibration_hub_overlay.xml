@@ -2,9 +2,11 @@
 <!-- Copyright (C) 2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Calibration screen: a tile per calibration step, in the calibration catalog's run
-     order (calibration_catalog.cpp#kSteps). Each tile shows only where the catalog finds
-     its step on this printer, says when it last ran, and opens the step's own screen.
-     CalibrationHubOverlay publishes the subjects on every open. -->
+     order (calibration_catalog.cpp#steps_table): the firmware routines first, then the
+     catalog's own steps. Each tile shows only where the catalog finds its step on this
+     printer, says when it last ran, and opens the step's own screen; every firmware
+     routine opens the one routine screen (on_firmware_routine_clicked, the tile's step id
+     as its user data). CalibrationHubOverlay publishes the subjects on every open. -->
 <component>
   <styles>
     <style name="tiles_standard" pad_row="#space_sm"/>
@@ -65,11 +67,21 @@
               scrollable="false">
         <bind_style_if name="tiles_standard" cond="ui_breakpoint gt 0"/>
         <bind_style_if name="tiles_micro" cond="ui_breakpoint eq 0"/>
+        <calibration_hub_tile name="cal_tile_motor_calibration"
+                              step="motor_calibration" icon="engine" icon_hidden="false" label="Motor calibration"
+                              callback="on_firmware_routine_clicked"/>
+        <calibration_hub_tile name="cal_tile_extruder_calibration"
+                              step="extruder_calibration" glyph="E" label="Extruder motor calibration"
+                              callback="on_firmware_routine_clicked"/>
         <calibration_hub_tile name="cal_tile_belt_tension"
                               step="belt_tension" icon="arrow_left_right" icon_hidden="false" label="Belt tension"
-                              callback="on_belt_tension_auto_clicked"/>
+                              callback="on_firmware_routine_clicked"/>
         <calibration_hub_tile name="cal_tile_cutter"
-                              step="cutter" glyph="C" label="Cutter position" callback="on_cutter_calibration_clicked"/>
+                              step="cutter" icon="content_cut" icon_hidden="false" label="Cutter position"
+                              callback="on_firmware_routine_clicked"/>
+        <calibration_hub_tile name="cal_tile_probe_scan_calibration"
+                              step="probe_scan_calibration" icon="magnify_scan" icon_hidden="false"
+                              label="Probe scan calibration" callback="on_firmware_routine_clicked"/>
         <calibration_hub_tile name="cal_tile_z_offset"
                               step="z_offset" glyph="Z" label="Z offset" callback="on_zoffset_row_clicked"/>
         <calibration_hub_tile name="cal_tile_heaters"

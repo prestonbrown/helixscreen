@@ -226,6 +226,10 @@ void MoonrakerClientMock::Impl::init(PrinterType type, double speedup_factor) {
     // A chat bot's featured line for the tips widget.
     seed_db_from_env("HELIX_MOCK_FEATURED_TIP", helix::featured_tip::kNamespace,
                      helix::featured_tip::kKey);
+    // The calibration history, with a routine's resume point when the record carries one.
+    // The namespace and key mirror calibration_history_store.h's kHistoryDbNamespace
+    // and kHistoryDbKey.
+    seed_db_from_env("HELIX_MOCK_CALIBRATION_HISTORY", "helix-screen", "calibration_history");
 
     // HELIX_MOCK_PRINT_COST_RECORDS=<json file> pre-seeds shared print cost
     // records: an object of {"<gcodes-relative file>": <record>}.
@@ -1520,6 +1524,7 @@ void MoonrakerClientMock::Impl::dispatch_bed_mesh_update() {
 
 void MoonrakerClientMock::Impl::disconnect_body() {
     spdlog::info("[MoonrakerClientMock] Simulating disconnection");
+    host_boot_.store(std::chrono::steady_clock::now());
     stop_temperature_simulation(false);
     set_connection_state(ConnectionState::DISCONNECTED);
     sim_link_down_ = true;
@@ -4151,6 +4156,7 @@ void MoonrakerClientMock::Impl::advance_print_start_simulation() {
 
 void MoonrakerClientMock::Impl::trigger_restart(bool is_firmware) {
     klippy_state_.store(KlippyState::STARTUP);
+    motor_confirm_axes_.clear();
     apply_written_config();
 
     // Clear any active print state

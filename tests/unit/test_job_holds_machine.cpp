@@ -351,8 +351,9 @@ constexpr GuardedFile kGuardedFiles[] = {
     // Run the pass heats, loads, forms a tip and unloads; Start and Run it again lead to it.
     {"ui_xml/tip_forming_overlay.xml", 1},
     {"ui_xml/batch_filament_modal.xml", 1},
-    {"ui_xml/belt_tension_auto_modal.xml", 1},
     {"ui_xml/bed_drying_modal.xml", 1},
+    // Start on the intro, and the primary that answers a hand-on prompt or resumes.
+    {"ui_xml/calibration_routine_overlay.xml", 2},
     {"ui_xml/calibration_run_overlay.xml", 1},
     {"ui_xml/calibration_tool_offset_panel.xml", 2},
     {"ui_xml/chamber_dryer_modal.xml", 1},

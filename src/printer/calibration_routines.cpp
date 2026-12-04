@@ -1,0 +1,313 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "calibration_routines.h"
+
+#include "gcode_response_lines.h"
+#include "hardware_object_table.h"
+#include "printer_discovery.h"
+#include "translation_loader.h"
+
+#include <algorithm>
+#include <string_view>
+
+namespace helix::calibration {
+namespace {
+
+constexpr uint32_t kMinuteMs = 60 * 1000;
+/// G28 on a large printer (IMoonrakerAPI::kHomingTimeoutMs).
+constexpr uint32_t kHomingMs = 5 * kMinuteMs;
+
+// clang-format off
+const std::array<RoutineInfo, kRoutineCount> kInfos{{
+    {"motor_calibration", TR_NOOP("Motor calibration"),
+     TR_NOOP("Calibrates a motor the firmware reports as uncalibrated"),
+     TR_NOOP("Run it when the printer asks for it, or to troubleshoot a motor."),
+     {TR_NOOP("Switches the motors off"),
+      TR_NOOP("Move the printhead to the middle and the bed to the bottom by hand"),
+      TR_NOOP("Calibrates the motor"), nullptr},
+     Tier::OnRequest, 5, false, true, false, kPrereqBedClear},
+    {"extruder_calibration", TR_NOOP("Extruder motor calibration"),
+     TR_NOOP("Calibrates the extruder motor's encoder and offset"), "",
+     {TR_NOOP("Unload the filament"),
+      TR_NOOP("Calibrates the extruder encoder"),
+      TR_NOOP("Turn the printer off and back on"),
+      TR_NOOP("Calibrates the extruder offset")},
+     Tier::OnRequest, 5, false, true, true, kPrereqToolheadUnloaded},
+    {"belt_tension", TR_NOOP("Belt tension"),
+     TR_NOOP("Lets the printer's tensioners set the belts"), "",
+     {TR_NOOP("Homes X and Y"),
+      TR_NOOP("Each tensioner pulls its belt to the target"),
+      TR_NOOP("Releases the motors"), nullptr},
+     Tier::Recommended, 3, true, false, false, kPrereqBedClear},
+    {"cutter", TR_NOOP("Cutter position"),
+     TR_NOOP("Finds the filament cutter's position"), "",
+     {TR_NOOP("Unload the filament"),
+      TR_NOOP("Homes X and Y if needed"),
+      TR_NOOP("The toolhead drives into the cutter to find its position"), nullptr},
+     Tier::Recommended, 2, false, false, false, kPrereqBedClear | kPrereqToolheadUnloaded},
+    {"probe_scan_calibration", TR_NOOP("Probe scan calibration"),
+     TR_NOOP("Calibrates the scanning probe against the nozzle's Z zero"), "",
+     {TR_NOOP("Homes the printer"),
+      TR_NOOP("The nozzle probe finds Z zero"),
+      TR_NOOP("The scanning probe calibrates against it and saves the result"), nullptr},
+     Tier::Recommended, 5, false, false, false, kPrereqBedClear | kPrereqBuildPlate},
+}};
+// clang-format on
+
+bool has_object(const PrinterDiscovery& hw, std::string_view name) {
+    const auto& objects = hw.printer_objects();
+    return std::find(objects.begin(), objects.end(), name) != objects.end();
+}
+
+bool has_object_with_prefix(const PrinterDiscovery& hw, std::string_view prefix) {
+    const auto& objects = hw.printer_objects();
+    return std::any_of(objects.begin(), objects.end(), [prefix](const std::string& name) {
+        return std::string_view(name).substr(0, prefix.size()) == prefix;
+    });
+}
+
+/// One firmware's version of one routine. `available` says whether this
+/// printer's configuration has what the routine needs; `variants` builds its
+/// ways to run on this printer.
+struct RoutineRow {
+    const char* id;
+    bool (*available)(const PrinterDiscovery& hw);
+    std::vector<RoutineVariant> (*variants)(const PrinterDiscovery& hw);
+};
+
+/// One firmware: how to recognize it, and the routines it offers.
+struct Provider {
+    const char* name;
+    bool (*detect)(const PrinterDiscovery& hw);
+    std::vector<RoutineRow> rows;
+};
+
+// --- Kalico port of the Creality K2 (Jacob10383/k2-plus-custom-firmware) ------
+//
+// Sequences follow the port's calibration guide
+// (https://jacob10383.github.io/k2-plus-custom-firmware/calibration/) and the
+// extras that register each command:
+// - extras/motor_control.py loads from [motor_control] and registers
+//   MOTOR_CALIBRATE and CALIBRATE_CUT_POS as Python commands, so neither is a
+//   gcode_macro. MOTOR_CALIBRATE AXIS=<axis> run once switches the motors off
+//   and asks for the printhead in the middle and the bed at the bottom; the
+//   same command again calibrates. AXIS=E is two-stage with filament
+//   unloaded: STAGE=encoder, a power cycle, then STAGE=offset.
+//   CALIBRATE_CUT_POS homes XY if needed, refuses with filament loaded, finds
+//   the cutter hit and stores cut_pos_x under [box].
+// - extras/belt_mdl.py loads one `[belt_mdl x]` / `[belt_mdl y]` section per
+//   tensioner and registers BELT_TENSION_SET AXIS=X|Y, which homes X/Y, sweeps
+//   the carriage to settle the belt, adjusts it and releases the motors.
+//   macros.cfg wraps it: BELT_TENSION [AXES=XY] tensions each axis named.
+// - extras/prtouch.py loads from [prtouch] and registers
+//   PRTOUCH_SCAN_CALIBRATE, the mixed probe mode's probe calibration: it needs
+//   X/Y homed (the guide runs G28 first) and a [cartographer] for the scan
+//   model, and saves its result with SAVE_CONFIG RESTART=0 itself.
+constexpr std::string_view kBeltModulePrefix = "belt_mdl ";
+constexpr const char* kKalicoBeltMacro = "BELT_TENSION";
+
+bool kalico_k2_detect(const PrinterDiscovery& hw) {
+    return hw.is_kalico() &&
+           (has_object_with_prefix(hw, kBeltModulePrefix) || has_object(hw, "motor_control"));
+}
+
+/// A config section or object of the stepper kind named @p name.
+bool has_stepper(const PrinterDiscovery& hw, std::string_view name) {
+    const auto sections = hw.sections_of({hw::ObjectKind::Stepper});
+    const auto& objects = hw.steppers();
+    return std::find(sections.begin(), sections.end(), name) != sections.end() ||
+           std::find(objects.begin(), objects.end(), name) != objects.end();
+}
+
+bool kalico_k2_has_motor_control(const PrinterDiscovery& hw) {
+    return has_object(hw, "motor_control");
+}
+
+// MOTOR_CALIBRATE (motor_control.py#cmd_MOTOR_CALIBRATE) for an axis set it
+// has not just asked about answers with respond_info "Calibration should be
+// run with the printhead in the middle and the bed at the bottom. Run this
+// command again after positioning the printer.", switches the motors off and
+// remembers the axes (_kinematic_calibration_confirm_axes) until Klipper
+// restarts. The same command again calibrates, answering "<axis>:
+// calibrating...", the offset line and "MOTOR_CALIBRATE: completed axes=<axes>";
+// a failed axis answers with "!!". The routine switches the motors off itself
+// (M84) and has the owner position the machine first, so it sends the command
+// once more at once when the firmware asks; a firmware already waiting (a
+// first run from the console, or before this app restarted) then calibrates
+// in the right place.
+constexpr const char* kMotorWaitsReply =
+    "Calibration should be run with the printhead in the middle and the bed at the bottom.";
+RoutineVariant kalico_k2_motor_axis(const char* label, const char* command,
+                                    const char* done_reply) {
+    return {label,
+            {routine_gcode("M84", TR_NOOP("Switching the motors off"), kMinuteMs),
+             routine_prompt(RoutineArt::Hands,
+                            TR_NOOP("Move the printhead to the middle and the bed to the bottom "
+                                    "by hand."),
+                            TR_NOOP("Calibrate")),
+             routine_positioned_gcode(command, TR_NOOP("Calibrating the motor"), 10 * kMinuteMs,
+                                      kMotorWaitsReply, done_reply)}};
+}
+
+std::vector<RoutineVariant> kalico_k2_motor_variants(const PrinterDiscovery& hw) {
+    std::vector<RoutineVariant> out = {
+        kalico_k2_motor_axis(TR_NOOP("X motor"), "MOTOR_CALIBRATE AXIS=X",
+                             "MOTOR_CALIBRATE: completed axes=X"),
+        kalico_k2_motor_axis(TR_NOOP("Y motor"), "MOTOR_CALIBRATE AXIS=Y",
+                             "MOTOR_CALIBRATE: completed axes=Y"),
+    };
+    // Z and Z1 are the K2 Plus's two Z motors. The K2 Pro's single Z motor is
+    // not one of these motors, so it takes X and Y only (the port's
+    // command-reference and config-reference: [motor_control] motor_axes).
+    if (has_stepper(hw, "stepper_z1")) {
+        out.push_back(kalico_k2_motor_axis(TR_NOOP("Z motor"), "MOTOR_CALIBRATE AXIS=Z",
+                                           "MOTOR_CALIBRATE: completed axes=Z"));
+        out.push_back(kalico_k2_motor_axis(TR_NOOP("Z1 motor"), "MOTOR_CALIBRATE AXIS=Z1",
+                                           "MOTOR_CALIBRATE: completed axes=Z1"));
+    }
+    return out;
+}
+
+std::vector<RoutineVariant> kalico_k2_extruder_variants(const PrinterDiscovery&) {
+    return {{"",
+             {routine_gcode("MOTOR_CALIBRATE AXIS=E STAGE=encoder",
+                            TR_NOOP("Calibrating the extruder encoder"), 10 * kMinuteMs),
+              routine_power_cycle(TR_NOOP("Turn the printer off, wait ten seconds, then turn "
+                                          "it back on."),
+                                  TR_NOOP("The printer is back. Continue with the offset stage."),
+                                  TR_NOOP("Continue")),
+              routine_gcode("MOTOR_CALIBRATE AXIS=E STAGE=offset",
+                            TR_NOOP("Calibrating the extruder offset"), 10 * kMinuteMs)}}};
+}
+
+bool kalico_k2_has_belt_tensioners(const PrinterDiscovery& hw) {
+    return has_object_with_prefix(hw, kBeltModulePrefix) && hw.has_macro(kKalicoBeltMacro);
+}
+
+std::vector<RoutineVariant> kalico_k2_belt_variants(const PrinterDiscovery&) {
+    // Tensioning settles and adjusts each belt over many small moves.
+    constexpr uint32_t kTimeout = 15 * kMinuteMs;
+    constexpr const char* kPhase = TR_NOOP("Tensioning the belts");
+    return {{TR_NOOP("Both belts"), {routine_gcode("BELT_TENSION", kPhase, kTimeout)}},
+            {TR_NOOP("X belt"), {routine_gcode("BELT_TENSION AXES=X", kPhase, kTimeout)}},
+            {TR_NOOP("Y belt"), {routine_gcode("BELT_TENSION AXES=Y", kPhase, kTimeout)}}};
+}
+
+bool kalico_k2_has_cutter_calibration(const PrinterDiscovery& hw) {
+    return has_object(hw, "motor_control") && has_object(hw, "box");
+}
+
+std::vector<RoutineVariant> kalico_k2_cutter_variants(const PrinterDiscovery&) {
+    // The search steps the toolhead 0.1 mm at a time.
+    return {
+        {"", {routine_gcode("CALIBRATE_CUT_POS", TR_NOOP("Finding the cutter"), 5 * kMinuteMs)}}};
+}
+
+bool kalico_k2_has_probe_scan_calibration(const PrinterDiscovery& hw) {
+    return has_object(hw, "prtouch") && has_object(hw, "cartographer");
+}
+
+std::vector<RoutineVariant> kalico_k2_probe_scan_variants(const PrinterDiscovery&) {
+    return {{"",
+             {routine_gcode("G28", TR_NOOP("Homing"), kHomingMs),
+              routine_gcode("PRTOUCH_SCAN_CALIBRATE", TR_NOOP("Calibrating the probe"),
+                            10 * kMinuteMs)}}};
+}
+
+const std::vector<Provider>& providers() {
+    static const std::vector<Provider> kProviders = {
+        {"Kalico K2 port",
+         kalico_k2_detect,
+         {
+             {"motor_calibration", kalico_k2_has_motor_control, kalico_k2_motor_variants},
+             {"extruder_calibration", kalico_k2_has_motor_control, kalico_k2_extruder_variants},
+             {"belt_tension", kalico_k2_has_belt_tensioners, kalico_k2_belt_variants},
+             {"cutter", kalico_k2_has_cutter_calibration, kalico_k2_cutter_variants},
+             {"probe_scan_calibration", kalico_k2_has_probe_scan_calibration,
+              kalico_k2_probe_scan_variants},
+         }},
+    };
+    return kProviders;
+}
+
+const Provider* resolve(const PrinterDiscovery& hw) {
+    for (const auto& p : providers()) {
+        if (p.detect(hw)) {
+            return &p;
+        }
+    }
+    return nullptr;
+}
+
+} // namespace
+
+bool firmware_reply_is(std::string_view line, std::string_view reply) {
+    if (reply.empty()) {
+        return false;
+    }
+    line = strip_respond_info_prefix(line);
+    while (!line.empty() && (line.back() == ' ' || line.back() == '\r' || line.back() == '\n')) {
+        line.remove_suffix(1);
+    }
+    return line == reply;
+}
+
+bool firmware_reply_begins(std::string_view line, std::string_view reply) {
+    if (reply.empty()) {
+        return false;
+    }
+    return strip_respond_info_prefix(line).substr(0, reply.size()) == reply;
+}
+
+const std::array<RoutineInfo, kRoutineCount>& routine_infos() {
+    return kInfos;
+}
+
+const RoutineInfo* routine_info(std::string_view id) {
+    for (const auto& info : kInfos) {
+        if (id == info.id) {
+            return &info;
+        }
+    }
+    return nullptr;
+}
+
+std::vector<Routine> available_routines(const PrinterDiscovery& hw) {
+    std::vector<Routine> out;
+    const Provider* provider = resolve(hw);
+    if (!provider) {
+        return out;
+    }
+    for (const auto& info : kInfos) {
+        for (const auto& row : provider->rows) {
+            if (info.id != std::string_view(row.id) || !row.available(hw)) {
+                continue;
+            }
+            auto variants = row.variants(hw);
+            if (!variants.empty()) {
+                out.push_back({row.id, provider->name, std::move(variants)});
+            }
+            break;
+        }
+    }
+    return out;
+}
+
+std::vector<std::string> available_routine_ids(const PrinterDiscovery& hw) {
+    std::vector<std::string> ids;
+    for (auto& r : available_routines(hw)) {
+        ids.push_back(std::move(r.id));
+    }
+    return ids;
+}
+
+std::optional<Routine> find_routine(const PrinterDiscovery& hw, std::string_view id) {
+    for (auto& r : available_routines(hw)) {
+        if (r.id == id) {
+            return std::move(r);
+        }
+    }
+    return std::nullopt;
+}
+
+} // namespace helix::calibration

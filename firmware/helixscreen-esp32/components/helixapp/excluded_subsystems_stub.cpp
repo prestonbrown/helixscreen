@@ -37,7 +37,7 @@
 // their portable, platform-free real .cpp files to app_srcs.txt instead. See
 // the report for details.
 
-#include "ui_belt_cutter_cal.h"
+#include "ui_calibration_routine_overlay.h"
 #include "ui_overlay_timelapse_install.h"
 #include "ui_overlay_timelapse_settings.h"
 #include "ui_overlay_timelapse_videos.h"
@@ -270,12 +270,11 @@ void init_stepper_resonance_cal_row_handler() {
                              esp32_staged_feature_row_cb);
 }
 
-// src/ui/calibration/ui_belt_cutter_cal.cpp: the same staged-row treatment. The rows
-// track printer_can_tension_belts and printer_can_calibrate_cutter, written by the
-// KEPT belt_cutter_cal module.
-void init_belt_cutter_cal_row_handlers() {
-    lv_xml_register_event_cb(nullptr, "on_belt_tension_auto_clicked", esp32_staged_feature_row_cb);
-    lv_xml_register_event_cb(nullptr, "on_cutter_calibration_clicked", esp32_staged_feature_row_cb);
+// src/ui/calibration/ui_calibration_routine_overlay.cpp: the same staged-row treatment.
+// The Calibration screen's routine tiles track cal_shown_<id>, written from the KEPT
+// calibration_routines table.
+void init_calibration_routine_handlers() {
+    lv_xml_register_event_cb(nullptr, "on_firmware_routine_clicked", esp32_staged_feature_row_cb);
 }
 
 // src/ui/calibration/ui_panel_calibration_tool_offset.cpp (DEFINE_GLOBAL_PANEL) — the

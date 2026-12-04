@@ -20,7 +20,7 @@
     <prop name="icon_size" type="string" default="sm"/>
     <prop name="label" type="string" default=""/>
     <prop name="label_tag" type="string" default=""/>
-    <!-- The callback the step's own screen registers. -->
+    <!-- The callback the step's own screen registers; its tap carries the step id as user data. -->
     <prop name="callback" type="string" default=""/>
   </api>
   <styles>
@@ -71,6 +71,6 @@
       </text_small>
     </lv_obj>
     <icon name="tile_chevron" src="chevron_right" size="xs" variant="muted" clickable="false" event_bubble="true"/>
-    <event_cb trigger="clicked" callback="$callback"/>
+    <event_cb trigger="clicked" callback="$callback" user_data="$step"/>
   </view>
 </component>

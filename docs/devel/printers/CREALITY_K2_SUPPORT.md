@@ -287,17 +287,23 @@ envelope. The CFS chute calibration, whose chute and cutter sit in the zone, rea
 `get_kinematic_axis_bounds()` instead. A head parked in the zone still jogs back toward the
 bed by the tapped step (`include/jog_coalescer.h#range_reaching`).
 
-## Belt tensioning and cutter calibration
+## Firmware calibration routines
 
-Advanced > Calibration offers **Auto Belt Tension** and **Cutter Calibration** on printers
-whose firmware runs them itself. `helix::belt_cutter_cal`
-(`src/printer/belt_cutter_calibration.cpp`) owns which firmwares and which commands; the
-rows bind `printer_can_tension_belts` and `printer_can_calibrate_cutter`.
+Advanced > Calibration shows a tile for each calibration the firmware runs itself, and every
+one runs on the routine screen (`docs/devel/CALIBRATION.md` § "Firmware Routines").
+`src/printer/calibration_routines.cpp` owns which firmwares offer which routine and what each
+sends.
 
-| Firmware | Belt tension | Cutter |
-|----------|--------------|--------|
-| Kalico port (`printer.info` app `Kalico`) | `BELT_TENSION`, or `BELT_TENSION AXES=X` / `AXES=Y` for one belt. Needs a `belt_mdl` object and the macro | `CALIBRATE_CUT_POS`, a Python command of `motor_control`. Needs `motor_control` and `box` |
-| Stock K2 | none yet: its command is unconfirmed on hardware | none yet |
+| Firmware | Routine | Needs | Sends |
+|----------|---------|-------|-------|
+| Kalico port (`printer.info` app `Kalico`) | Motor calibration | `motor_control` | `MOTOR_CALIBRATE AXIS=X` (Y; Z and Z1 with `stepper_z1`), the hands-on prompt, the same again |
+| | Extruder motor calibration | `motor_control` | `MOTOR_CALIBRATE AXIS=E STAGE=encoder`, a power cycle, `STAGE=offset` |
+| | Belt tension | a `belt_mdl` object and the `BELT_TENSION` macro | `BELT_TENSION`, or `AXES=X` / `AXES=Y` for one belt |
+| | Cutter position | `motor_control` and `box` | `CALIBRATE_CUT_POS` |
+| | Probe scan calibration | `prtouch` and `cartographer` (mixed probe mode) | `G28`, `PRTOUCH_SCAN_CALIBRATE` |
+| Stock K2 | none yet: its commands are unconfirmed on hardware | | |
+
+The sequences follow the port's [calibration guide](https://jacob10383.github.io/k2-plus-custom-firmware/calibration/).
 
 The Kalico commands come from the port's own source
 ([`Jacob10383/k2-plus-custom-firmware`](https://github.com/Jacob10383/k2-plus-custom-firmware)):

@@ -42,8 +42,8 @@ CatalogInputs everything() {
     in.has_probe = true;
     in.has_bed_mesh = true;
     in.has_accelerometer = true;
-    in.can_tension_belts = true;
-    in.can_calibrate_cutter = true;
+    in.routines = {"motor_calibration", "extruder_calibration", "belt_tension", "cutter",
+                   "probe_scan_calibration"};
     in.has_pa_cal = true;
     in.has_tool_offset_cal = true;
     in.has_screws_tilt = true;

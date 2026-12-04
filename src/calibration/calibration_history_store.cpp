@@ -55,12 +55,39 @@ std::string iso_date(std::time_t t) {
     return buf;
 }
 
-json history_to_json(const History& h) {
+json history_to_json(const History& h, const std::optional<ResumePoint>& resume) {
     json steps = json::object();
     for (const auto& [id, e] : h) {
         steps[id] = {{"date", e.date}, {"summary", e.summary}, {"values", e.values}};
     }
-    return {{"version", kHistorySchemaVersion}, {"steps", steps}};
+    json doc = {{"version", kHistorySchemaVersion}, {"steps", steps}};
+    if (resume) {
+        doc["resume"] = {{"routine", resume->routine},
+                         {"variant", resume->variant},
+                         {"action", resume->action},
+                         {"requested_at", resume->requested_at}};
+    }
+    return doc;
+}
+
+std::optional<ResumePoint> resume_from_json(const json& j) {
+    const json* r = j.is_object() ? json_util::find_member(j, "resume") : nullptr;
+    if (!r || !r->is_object()) {
+        return std::nullopt;
+    }
+    const json* routine = json_util::find_member(*r, "routine");
+    const auto variant = json_util::read_integer_field(*r, "variant");
+    const auto action = json_util::read_integer_field(*r, "action");
+    if (!routine || !routine->is_string() || routine->get<std::string>().empty() || !variant ||
+        !action || *variant < 0 || *action < 0) {
+        spdlog::warn("[CalibrationHistory] Dropping a malformed resume point");
+        return std::nullopt;
+    }
+    const json* requested = json_util::find_member(*r, "requested_at");
+    const int64_t requested_at =
+        requested && requested->is_number_integer() ? requested->get<int64_t>() : 0;
+    return ResumePoint{routine->get<std::string>(), static_cast<int>(*variant),
+                       static_cast<int>(*action), requested_at};
 }
 
 std::optional<History> history_from_json(const json& j) {
@@ -110,7 +137,7 @@ void CalibrationHistory::load(IMoonrakerAPI& api) {
                                              "this version reads; leaving it as it is");
                                 return;
                             }
-                            merge_loaded(*apip, std::move(*loaded));
+                            merge_loaded(*apip, std::move(*loaded), resume_from_json(value));
                         }),
         lifetime_.bg_cb("CalibrationHistory::load_none",
                         [this, gen, apip](const MoonrakerError& err) {
@@ -124,16 +151,22 @@ void CalibrationHistory::load(IMoonrakerAPI& api) {
                                 return;
                             }
                             spdlog::debug("[CalibrationHistory] No saved history yet");
-                            merge_loaded(*apip, History{});
+                            merge_loaded(*apip, History{}, std::nullopt);
                         }));
 }
 
-void CalibrationHistory::merge_loaded(IMoonrakerAPI& api, History loaded) {
+void CalibrationHistory::merge_loaded(IMoonrakerAPI& api, History loaded,
+                                      std::optional<ResumePoint> resume) {
     loaded_ = true;
     history_ = std::move(loaded);
+    const bool write_back = resume_pending_ || !pending_.empty();
+    if (!resume_pending_) {
+        resume_ = std::move(resume);
+    }
+    resume_pending_ = false;
     spdlog::debug("[CalibrationHistory] Loaded {} step result(s)", history_.size());
     bump();
-    if (pending_.empty()) {
+    if (!write_back) {
         return;
     }
     for (auto& [id, e] : pending_) {
@@ -158,9 +191,19 @@ void CalibrationHistory::record(IMoonrakerAPI& api, const std::string& step_id,
     save(api);
 }
 
+void CalibrationHistory::set_resume(IMoonrakerAPI& api, std::optional<ResumePoint> point) {
+    resume_ = std::move(point);
+    bump();
+    if (!loaded_) {
+        resume_pending_ = true;
+        return;
+    }
+    save(api);
+}
+
 void CalibrationHistory::save(IMoonrakerAPI& api) {
-    api.database_post_item(kHistoryDbNamespace, kHistoryDbKey, history_to_json(history_), nullptr,
-                           [](const MoonrakerError& err) {
+    api.database_post_item(kHistoryDbNamespace, kHistoryDbKey, history_to_json(history_, resume_),
+                           nullptr, [](const MoonrakerError& err) {
                                spdlog::warn("[CalibrationHistory] Could not save: {}", err.message);
                            });
 }
@@ -170,6 +213,8 @@ void CalibrationHistory::clear() {
     loaded_ = false;
     history_.clear();
     pending_.clear();
+    resume_.reset();
+    resume_pending_ = false;
     bump();
 }
 

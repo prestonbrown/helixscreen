@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "calibration_catalog.h"
 
+#include "calibration_routines.h"
 #include "pa_tuning.h"
 #include "printer_profile_state.h"
 #include "translation_loader.h"
@@ -26,14 +27,14 @@ struct StepRow {
     bool moves;
     bool needs_hands;
     PrereqSet prereqs;
+    bool power_cycle = false;
 };
 
+/// The catalog's own steps, which run after the firmware routines.
+constexpr size_t kBuiltinCount = kStepCount - kRoutineCount;
+
 // clang-format off
-constexpr std::array<StepRow, kStepCount> kSteps{{
-    {StepKind::BeltTension, "belt_tension", TR_NOOP("Belt tension"), Tier::Recommended, 3,
-     false, true, true, false, kPrereqBedClear},
-    {StepKind::CutterPosition, "cutter", TR_NOOP("Cutter position"), Tier::Recommended, 2,
-     false, false, true, false, kPrereqBedClear},
+constexpr std::array<StepRow, kBuiltinCount> kBuiltin{{
     {StepKind::ZOffset, "z_offset", TR_NOOP("Z offset"), Tier::Recommended, 5,
      false, false, true, false, kPrereqBedClear | kPrereqBuildPlate},
     {StepKind::Heaters, "heaters", TR_NOOP("Heaters"), Tier::Recommended, 10,
@@ -62,13 +63,29 @@ constexpr std::array<StepRow, kStepCount> kSteps{{
 }};
 // clang-format on
 
+/// Every step in run order: the firmware routines, then the catalog's own.
+const std::array<StepRow, kStepCount>& steps_table() {
+    static const std::array<StepRow, kStepCount> rows = [] {
+        std::array<StepRow, kStepCount> out{};
+        size_t i = 0;
+        for (const RoutineInfo& r : routine_infos()) {
+            out[i++] = {StepKind::Firmware, r.id,      r.name,       r.tier,
+                        r.minutes,          false,     r.loud,       true,
+                        r.needs_hands,      r.prereqs, r.power_cycle};
+        }
+        for (const StepRow& row : kBuiltin) {
+            out[i++] = row;
+        }
+        return out;
+    }();
+    return rows;
+}
+
 /// Mirrors the Calibration rows' capability conditions.
-bool applies(StepKind kind, const CatalogInputs& in) {
-    switch (kind) {
-    case StepKind::BeltTension:
-        return in.can_tension_belts;
-    case StepKind::CutterPosition:
-        return in.can_calibrate_cutter;
+bool applies(const StepRow& row, const CatalogInputs& in) {
+    switch (row.kind) {
+    case StepKind::Firmware:
+        return std::find(in.routines.begin(), in.routines.end(), row.id) != in.routines.end();
     case StepKind::ZOffset:
         return in.has_probe && !in.z_offset_reapplied_per_head && !in.probe_sets_nozzle_height &&
                !(in.has_tool_offset_cal && in.hide_manual_z_calibration);
@@ -115,7 +132,8 @@ BedTuning heaters_bed_tuning(const CatalogInputs& in) {
 }
 
 bool known_step_id(const std::string& id) {
-    return std::any_of(kSteps.begin(), kSteps.end(), [&](const StepRow& r) { return id == r.id; });
+    const auto& rows = steps_table();
+    return std::any_of(rows.begin(), rows.end(), [&](const StepRow& r) { return id == r.id; });
 }
 
 } // namespace
@@ -123,8 +141,9 @@ bool known_step_id(const std::string& id) {
 const std::array<const char*, kStepCount>& all_step_ids() {
     static const std::array<const char*, kStepCount> ids = [] {
         std::array<const char*, kStepCount> out{};
-        for (size_t i = 0; i < kSteps.size(); ++i) {
-            out[i] = kSteps[i].id;
+        const auto& rows = steps_table();
+        for (size_t i = 0; i < rows.size(); ++i) {
+            out[i] = rows[i].id;
         }
         return out;
     }();
@@ -132,7 +151,7 @@ const std::array<const char*, kStepCount>& all_step_ids() {
 }
 
 const char* step_name(std::string_view id) {
-    for (const StepRow& r : kSteps) {
+    for (const StepRow& r : steps_table()) {
         if (id == r.id) {
             return r.name;
         }
@@ -166,9 +185,9 @@ const char* tier_id(Tier tier) {
 std::vector<StepInfo> applicable_steps(const CatalogInputs& in) {
     std::vector<StepInfo> out;
     int order = 0;
-    for (const StepRow& row : kSteps) {
+    for (const StepRow& row : steps_table()) {
         ++order;
-        if (!applies(row.kind, in)) {
+        if (!applies(row, in)) {
             continue;
         }
         StepInfo s;
@@ -182,6 +201,7 @@ std::vector<StepInfo> applicable_steps(const CatalogInputs& in) {
         s.moves = row.moves;
         s.needs_hands = row.needs_hands;
         s.prereqs = row.prereqs;
+        s.power_cycle = row.power_cycle;
         s.order = order;
         if (row.kind == StepKind::PressureAdvanceTuning) {
             // The printer prints the tower on its own; the owner judges it.
@@ -255,7 +275,7 @@ float heater_calibration_seconds(const HeaterPricing& heater) {
 }
 
 int step_default_minutes(StepKind kind) {
-    for (const auto& row : kSteps) {
+    for (const auto& row : kBuiltin) {
         if (row.kind == kind) {
             return row.minutes;
         }

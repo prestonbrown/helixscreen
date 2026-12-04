@@ -24,9 +24,9 @@ TEST_CASE("the live card picks its view, badge and warning from the step's kind"
     CHECK(shaper.badge_tone == 3);
     CHECK_FALSE(shaper.hot);
 
-    const auto belt = helix::ui::live_card_text(StepKind::BeltTension, live);
-    CHECK(belt.kind == LiveKind::Belt);
-    CHECK(belt.badge_tone == 1);
+    const auto routine = helix::ui::live_card_text(StepKind::Firmware, live);
+    CHECK(routine.kind == LiveKind::None);
+    CHECK(routine.badge_tone == 1);
 
     const auto other = helix::ui::live_card_text(StepKind::ZOffset, live);
     CHECK(other.kind == LiveKind::None);
@@ -55,14 +55,6 @@ TEST_CASE("the heater card says which heater and method it is tuning", "[calibra
     CHECK(bed_mpc.find("bed") != std::string::npos);
     CHECK(bed_pid.find("PID") != std::string::npos);
     CHECK(bed_pid.find("bed") != std::string::npos);
-}
-
-TEST_CASE("a belt fills its track up to the target mark", "[calibration_live]") {
-    CHECK(helix::ui::belt_fill_percent(0.0f) == 0);
-    CHECK(helix::ui::belt_fill_percent(-1.0f) == 0);
-    CHECK(helix::ui::belt_fill_percent(0.5f) == helix::ui::kBeltTargetPercent / 2);
-    CHECK(helix::ui::belt_fill_percent(1.0f) == helix::ui::kBeltTargetPercent);
-    CHECK(helix::ui::belt_fill_percent(1.7f) == helix::ui::kBeltTargetPercent);
 }
 
 TEST_CASE("the mesh stays dimmed where the probe has not been", "[calibration_live]") {

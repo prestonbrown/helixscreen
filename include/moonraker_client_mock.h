@@ -709,6 +709,10 @@ class MoonrakerClientMock : public helix::MoonrakerClient {
      */
     void toggle_filament_runout_simulation() override;
 
+    /// Set the simulated host's boot @p seconds_ago, as machine.proc_stats
+    /// reports it: a long uptime is a host that did not reboot.
+    void simulate_host_booted(double seconds_ago);
+
     /// Holds @p content for the next restart, which reads the [extruder]
     /// control and cooling_fan it names (apply_written_config()).
     void simulate_config_file_written(const std::string& path, const std::string& content) override;

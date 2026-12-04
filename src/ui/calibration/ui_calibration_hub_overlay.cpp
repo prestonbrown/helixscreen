@@ -27,7 +27,8 @@ namespace helix::ui {
 bool tile_shows_reading(calibration::StepKind kind) {
     using calibration::StepKind;
     switch (kind) {
-    case StepKind::CutterPosition:
+    // A routine's summary, when it has one, is the way it ran ("X belt").
+    case StepKind::Firmware:
     case StepKind::ZOffset:
     case StepKind::Heaters:
     case StepKind::BedMesh:
@@ -35,7 +36,6 @@ bool tile_shows_reading(calibration::StepKind kind) {
     case StepKind::PressureAdvanceTuning:
         return true;
     // A result per axis, belt, screw, tool or band: the step's own screen shows it.
-    case StepKind::BeltTension:
     case StepKind::InputShaper:
     case StepKind::BeltCompare:
     case StepKind::BedScrews:
@@ -151,8 +151,12 @@ void CalibrationHubOverlay::refresh() {
             continue;
         }
         const auto found = in_config.find(step->id);
-        const TileStatus status = tile_status(*step, history.entry(step->id),
-                                              found != in_config.end() ? &found->second : nullptr);
+        TileStatus status = tile_status(*step, history.entry(step->id),
+                                        found != in_config.end() ? &found->second : nullptr);
+        // A routine stopped for a power cycle: its tile opens where it stopped.
+        if (history.resume() && history.resume()->routine == step->id) {
+            status = {lv_tr("Waiting to continue"), TileTone::Due};
+        }
         lv_subject_set_int(&tone_[i], static_cast<int>(status.tone));
         lv_subject_set_string(&status_[i], status.text.c_str());
     }

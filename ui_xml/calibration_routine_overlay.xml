@@ -1,0 +1,136 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- A firmware calibration routine (include/calibration_routines.h), any routine: its
+     intro, then each of its actions as it runs (a command, a hand-on prompt, a power
+     cycle) and how it ended. CalibrationRoutineOverlay publishes:
+       cal_routine_page          0 the intro, 1 running and ended
+       cal_routine_title         the routine's name, for the header
+       cal_routine_desc          what it does
+       cal_routine_warning       what to know first; cal_routine_has_warning 1 when there is one
+       cal_routine_last          when it last ran
+       cal_routine_variant_count how many ways it runs; cal_routine_variant the chosen one;
+                                 cal_routine_variant_label_<i> each one's label
+       cal_routine_time          its time, for the intro's status line
+       cal_routine_step_count    how many numbered lines; cal_routine_step_<i> each one's text
+       cal_routine_micro_hidden  1 hides the right column's label and settings at 480x272: the
+                                 routine has no choice to make there, only steps
+       cal_routine_power_cycle, cal_routine_loud   1 for each badge
+       cal_routine_art           calibration_routines.h#RoutineArt: 0 none, 1 hands, 2 power
+       cal_routine_busy          1 while the printer works (the spinner)
+       cal_routine_phase         what is happening, or how it ended
+       cal_routine_detail        the line under it
+       cal_routine_progress      percent through the actions
+       cal_routine_stop_hidden   1 hides Stop
+       cal_routine_primary       the primary's caption (Calibrate, Continue, Done)
+       cal_routine_primary_hidden 1 hides it -->
+<component>
+  <view name="calibration_routine_overlay"
+        extends="lv_obj" width="#overlay_width_transient" height="100%" align="right_mid" style_bg_opa="255"
+        style_bg_color="#card_bg" style_pad_all="0" style_pad_gap="0" style_border_width="0" scrollable="false"
+        flex_flow="column">
+    <header_bar name="overlay_header"
+                title="Calibration" title_subject="cal_routine_title" title_long_mode="dots"
+                back_button_callback="on_cal_routine_back"/>
+    <!-- ================================================================ -->
+    <!-- INTRO (0) -->
+    <!-- ================================================================ -->
+    <lv_obj name="cal_routine_intro"
+            width="100%" flex_grow="1" style_pad_all="0" style_pad_gap="0" flex_flow="column" scrollable="false">
+      <bind_flag_if_not_eq subject="cal_routine_page" flag="hidden" ref_value="0"/>
+      <calibration_intro name="cal_routine_intro_page"
+                         left_label="Now" right_label="What it does"
+                         settings_micro_hidden_cond="cal_routine_micro_hidden" primary_name="btn_cal_routine_start"
+                         primary_text="Start" primary_callback="on_cal_routine_start" primary_moves_machine="true"
+                         status_subject="cal_routine_time">
+        <!-- When the routine last ran, and what it is for -->
+        <lv_obj name="cal_routine_now_card"
+                width="100%" height="content" style_radius="#border_radius" style_bg_color="#elevated_bg"
+                style_bg_opa="24%" style_border_width="0" style_pad_hor="#space_md" style_pad_ver="#space_md"
+                style_pad_gap="#space_xxs" flex_flow="column" scrollable="false">
+          <text_small name="cal_routine_last"
+                      width="100%" bind_text="cal_routine_last" style_text_font="#cal_font_name"
+                      style_text_color="#text"/>
+        </lv_obj>
+        <text_small name="cal_routine_desc"
+                    width="100%" bind_text="cal_routine_desc" long_mode="wrap" style_text_font="#cal_font_detail"
+                    style_text_color="#text_muted"/>
+        <text_small name="cal_routine_warning"
+                    width="100%" bind_text="cal_routine_warning" long_mode="wrap" style_text_font="#cal_font_detail"
+                    style_text_color="#warning">
+          <bind_flag_if_eq subject="cal_routine_has_warning" flag="hidden" ref_value="0"/>
+        </text_small>
+        <calibration_intro-settings>
+          <!-- The ways the routine runs (a belt, a motor), one chip each, two to a row. -->
+          <lv_obj name="cal_routine_variants"
+                  width="100%" height="content" style_pad_all="0" style_pad_gap="#space_sm" flex_flow="row_wrap"
+                  scrollable="false">
+            <bind_flag_if cond="cal_routine_variant_count lt 2" flag="hidden"/>
+            <repeat count="cal_routine_variant_count">
+              <cal_intro_chip name="cal_routine_variant_${i}"
+                              bind_label="cal_routine_variant_label_${i}" no_detail="true" choice="cal_routine_variant"
+                              value="$i" index="$i" callback="on_cal_routine_variant" style_min_width="45%"/>
+            </repeat>
+          </lv_obj>
+          <!-- What happens, in order (calibration_routines.h#RoutineInfo::steps). 480x272
+               keeps only the chips, which pick what runs. -->
+          <lv_obj name="cal_routine_steps"
+                  width="100%" height="content" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"
+                  style_border_width="0" flex_flow="column" scrollable="false">
+            <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
+            <repeat count="cal_routine_step_count">
+              <cal_intro_step name="cal_routine_step_${i}" number="${i + 1}" bind_text="cal_routine_step_${i}"/>
+            </repeat>
+          </lv_obj>
+        </calibration_intro-settings>
+        <calibration_intro-badges>
+          <cal_intro_badge name="cal_routine_badge_power" text="power cycle" variant="warm">
+            <bind_flag_if_eq subject="cal_routine_power_cycle" flag="hidden" ref_value="0"/>
+          </cal_intro_badge>
+          <cal_intro_badge name="cal_routine_badge_loud" text="loud" variant="warm">
+            <bind_flag_if_eq subject="cal_routine_loud" flag="hidden" ref_value="0"/>
+          </cal_intro_badge>
+        </calibration_intro-badges>
+      </calibration_intro>
+    </lv_obj>
+    <!-- ================================================================ -->
+    <!-- RUNNING AND ENDED (1) -->
+    <!-- ================================================================ -->
+    <lv_obj name="cal_routine_running"
+            width="100%" flex_grow="1" style_pad_all="0" style_pad_gap="0" flex_flow="column" scrollable="false">
+      <bind_flag_if_not_eq subject="cal_routine_page" flag="hidden" ref_value="1"/>
+      <lv_obj width="100%"
+              height="0" flex_grow="1" style_pad_left="#cal_page_pad_x" style_pad_right="#cal_page_pad_x"
+              style_pad_top="#space_md" style_pad_bottom="#space_md" style_pad_gap="#space_md" style_bg_opa="0"
+              style_border_width="0" flex_flow="column" style_flex_main_place="center" style_flex_cross_place="center"
+              style_flex_track_place="center" scrollable="false">
+        <icon name="cal_routine_art_hands" src="hand" size="xl" variant="primary">
+          <bind_flag_if_not_eq subject="cal_routine_art" flag="hidden" ref_value="1"/>
+        </icon>
+        <icon name="cal_routine_art_power" src="power" size="xl" variant="warning">
+          <bind_flag_if_not_eq subject="cal_routine_art" flag="hidden" ref_value="2"/>
+        </icon>
+        <spinner name="cal_routine_spinner" size="md">
+          <bind_flag_if cond="cal_routine_busy eq 0 or cal_routine_art ne 0" flag="hidden"/>
+        </spinner>
+        <text_heading name="cal_routine_phase"
+                      width="100%" bind_text="cal_routine_phase" long_mode="wrap" style_text_align="center"/>
+        <text_body name="cal_routine_detail"
+                   width="100%" bind_text="cal_routine_detail" long_mode="wrap" style_text_align="center"
+                   style_text_color="#text_muted"/>
+        <lv_bar name="cal_routine_bar"
+                width="80%" height="#space_xxs" min_value="0" max_value="100" bind_value="cal_routine_progress"
+                style_bg_color="#overlay_bg" style_bg_opa="255" style_radius="#space_xxs"
+                style_bg_color-indicator="#primary" style_bg_opa-indicator="255" style_radius-indicator="0">
+          <bind_flag_if_eq subject="cal_routine_stop_hidden" flag="hidden" ref_value="1"/>
+        </lv_bar>
+      </lv_obj>
+      <wizard_frame_footer name="cal_routine_footer"
+                           back_text="Stop" back_callback="on_cal_routine_stop" back_name="btn_cal_routine_stop"
+                           back_style="cal_footer_danger" back_hide_subject="cal_routine_stop_hidden"
+                           primary_subject="cal_routine_primary" primary_callback="on_cal_routine_primary"
+                           primary_name="btn_cal_routine_primary" primary_hide_subject="cal_routine_primary_hidden"
+                           primary_moves_machine="true" primary_needs_printer="0"/>
+    </lv_obj>
+  </view>
+</component>

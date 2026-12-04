@@ -33,7 +33,7 @@ class CalibrationRun;
 namespace helix::ui {
 
 /// cal_live_kind: which live view the card shows.
-enum class LiveKind : int { None = 0, Heat = 1, Mesh = 2, Shaper = 3, Belt = 4, Done = 5 };
+enum class LiveKind : int { None = 0, Heat = 1, Mesh = 2, Shaper = 3, Done = 5 };
 
 /// What the card says about a step beside its live view.
 struct LiveCardText {
@@ -54,11 +54,6 @@ struct LiveCardText {
 /// The card's words while the run waits for the printer to finish the command
 /// of @p step_name, a step that failed.
 [[nodiscard]] LiveCardText live_card_wait_text(const char* step_name);
-
-/// The fill of a belt's track, in percent of the track: @p pull_fraction of
-/// the way to the target mark at kBeltTargetPercent.
-inline constexpr int kBeltTargetPercent = 72;
-[[nodiscard]] int belt_fill_percent(float pull_fraction);
 
 /// Percent of the bed the mesh view still dims: 100 before the first point,
 /// 0 once every point is probed or when the total is unknown.
@@ -86,11 +81,9 @@ class CalibrationLiveCard {
     void publish_text(const LiveCardText& text);
     /// The card's translated strings for what it shows now; also on a language change.
     void publish_strings();
-    static float belt_pull(const calibration::StepProgress& progress, int belt);
     void show_heat(lv_obj_t* root, const calibration::StepLive& live);
     void show_mesh(lv_obj_t* root, const calibration::StepLive& live);
     void show_shaper(lv_obj_t* root, const calibration::StepLive& live);
-    void show_belt(const calibration::StepProgress& progress);
     void feed_mesh_map(lv_obj_t* map);
     void watch_deletion(lv_obj_t* body);
     static void on_body_deleted(lv_event_t* e);
@@ -115,13 +108,6 @@ class CalibrationLiveCard {
     helix::Subject shaper_has_curve_;
     helix::Subject shaper_note_;
     char shaper_note_buf_[128]{};
-    static constexpr int kBelts = 2;
-    helix::Subject belt_fill_[kBelts];
-    helix::Subject belt_done_[kBelts];
-    helix::Subject belt_name_[kBelts];
-    char belt_name_bufs_[kBelts][32]{};
-    helix::Subject belt_state_[kBelts];
-    char belt_state_bufs_[kBelts][32]{};
 
     /// What the card shows, kept so a language change can re-word it.
     /// The run has ended and came out as this.

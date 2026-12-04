@@ -77,9 +77,6 @@ struct StepLive {
     /// firmware does not say).
     int probed = 0;
     int probe_total = 0;
-    /// Belt tension: each belt's pull as a fraction of its target (X, then Y);
-    /// negative while the step does not measure it.
-    float belt_pull[2] = {-1.0f, -1.0f};
     /// Input shaper: the axis under test, 'X' or 'Y'; 0 before the first sweep.
     char axis = 0;
     /// Input shaper: the sweep's latest console frequency, 0 when not sweeping.

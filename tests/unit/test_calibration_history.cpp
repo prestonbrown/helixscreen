@@ -221,6 +221,40 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(history_from_json(api.stored)->size() == 3);
 }
 
+TEST_CASE_METHOD(LVGLTestFixture, "a routine's resume point is kept with the history",
+                 "[calibration_history]") {
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::PrinterState state;
+    state.init_subjects(false);
+    DatabaseAPI api(client, state);
+    CalibrationHistory history;
+    const ResumePoint point{"extruder_calibration", 0, 2};
+
+    SECTION("read back from the database, and dropped with the steps kept") {
+        api.stored = history_to_json(sample_history(), point);
+        history.load(api);
+        drain();
+        REQUIRE(history.resume());
+        CHECK(*history.resume() == point);
+        history.set_resume(api, std::nullopt);
+        REQUIRE(api.posts == 1);
+        CHECK_FALSE(resume_from_json(api.stored));
+        CHECK(history_from_json(api.stored)->size() == 2);
+    }
+    SECTION("kept before the load answers, it waits and then wins") {
+        api.stored = history_to_json(sample_history());
+        api.answer_at_once = false;
+        history.load(api);
+        history.set_resume(api, point);
+        CHECK(api.posts == 0);
+        api.answer();
+        drain();
+        REQUIRE(api.posts == 1);
+        CHECK(resume_from_json(api.stored) == point);
+        CHECK(history_from_json(api.stored)->size() == 2);
+    }
+}
+
 TEST_CASE_METHOD(LVGLTestFixture, "a result recorded while the history loads keeps the stored ones",
                  "[calibration_history]") {
     MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
@@ -307,14 +341,13 @@ TEST_CASE_METHOD(LVGLTestFixture,
 
 TEST_CASE("a done tile repeats its result only for a one-reading step", "[calibration_history]") {
     using helix::ui::tile_shows_reading;
-    for (StepKind k :
-         {StepKind::CutterPosition, StepKind::ZOffset, StepKind::Heaters, StepKind::BedMesh,
-          StepKind::PressureAdvance, StepKind::PressureAdvanceTuning}) {
+    for (StepKind k : {StepKind::Firmware, StepKind::ZOffset, StepKind::Heaters, StepKind::BedMesh,
+                       StepKind::PressureAdvance, StepKind::PressureAdvanceTuning}) {
         CHECK(tile_shows_reading(k));
     }
-    for (StepKind k : {StepKind::BeltTension, StepKind::InputShaper, StepKind::BeltCompare,
-                       StepKind::BedScrews, StepKind::ToolOffsets, StepKind::VerticalArtifact,
-                       StepKind::VibrationCheck, StepKind::TipForming}) {
+    for (StepKind k :
+         {StepKind::InputShaper, StepKind::BeltCompare, StepKind::BedScrews, StepKind::ToolOffsets,
+          StepKind::VerticalArtifact, StepKind::VibrationCheck, StepKind::TipForming}) {
         CHECK_FALSE(tile_shows_reading(k));
     }
 }

@@ -236,6 +236,10 @@ auto MoonrakerClientMock::toggle_filament_runout_simulation() -> void {
     return impl_->toggle_filament_runout_simulation_body();
 }
 
+auto MoonrakerClientMock::simulate_host_booted(double seconds_ago) -> void {
+    impl_->set_host_booted(seconds_ago);
+}
+
 auto MoonrakerClientMock::simulate_config_file_written(const std::string& path,
                                                        const std::string& content) -> void {
     return impl_->simulate_config_file_written_body(path, content);

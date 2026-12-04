@@ -1685,6 +1685,9 @@ int MoonrakerClientMock::Impl::gcode_script_body(const std::string& raw_gcode) {
         has_token(g, "PROBE_EDDY_CURRENT_CALIBRATE")) {
         gcode_probe_calibrate(g);
     }
+    if (is_command(g, "MOTOR_CALIBRATE")) {
+        gcode_motor_calibrate(g);
+    }
     if (has_token(g, "TESTZ") && (r = gcode_testz(g))) {
         return *r;
     }

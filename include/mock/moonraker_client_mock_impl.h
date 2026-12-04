@@ -1518,6 +1518,16 @@ class MoonrakerClientMock::Impl {
     void set_openams_spoolman(bool present) {
         openams_spoolman_ = present;
     }
+    void set_host_booted(double seconds_ago) {
+        host_boot_.store(std::chrono::steady_clock::now() -
+                         std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+                             std::chrono::duration<double>(seconds_ago)));
+    }
+    /// Real seconds since the simulated host last booted (host_boot_).
+    [[nodiscard]] double host_uptime_seconds() const {
+        return std::chrono::duration<double>(std::chrono::steady_clock::now() - host_boot_.load())
+            .count();
+    }
     [[nodiscard]] bool openams_spoolman() const {
         return openams_spoolman_;
     }
@@ -2862,6 +2872,15 @@ class MoonrakerClientMock::Impl {
     void end_pa_tower();
     void complete_print_internal();
     GcodeResult gcode_probe_calibrate(const std::string& gcode);
+    /// MOTOR_CALIBRATE as the Kalico K2 port's motor_control.py answers it.
+    GcodeResult gcode_motor_calibrate(const std::string& gcode);
+    /// The axes MOTOR_CALIBRATE last asked to have positioned; a Klipper
+    /// restart forgets them, as the port's MotorControl does.
+    std::string motor_confirm_axes_;
+    /// When the simulated host last booted: construction, and every simulated
+    /// link drop, which stands in for the printer's power going off.
+    /// machine.proc_stats reports system_uptime from it, in real seconds.
+    std::atomic<std::chrono::steady_clock::time_point> host_boot_{std::chrono::steady_clock::now()};
     GcodeResult gcode_testz(const std::string& gcode);
     GcodeResult gcode_accept(const std::string& gcode);
     GcodeResult gcode_abort(const std::string& gcode);

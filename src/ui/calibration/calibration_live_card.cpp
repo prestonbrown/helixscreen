@@ -76,9 +76,8 @@ LiveCardText live_card_text(StepKind kind, const StepLive& live) {
         t.badge_tone = 3;
         t.warn = lv_tr("It is loud. This is normal.");
         break;
-    case StepKind::BeltTension:
-        t.kind = LiveKind::Belt;
-        t.what = lv_tr("The tensioners pull each belt to its target");
+    case StepKind::Firmware:
+        t.what = lv_tr("The printer runs its own calibration routine");
         t.badge = lv_tr("MOTORS");
         t.badge_tone = 1;
         t.warn = lv_tr("Keep hands clear");
@@ -124,13 +123,6 @@ LiveCardText live_card_wait_text(const char* step_name) {
     return t;
 }
 
-int belt_fill_percent(float pull_fraction) {
-    if (!std::isfinite(pull_fraction) || pull_fraction <= 0.0f) {
-        return 0;
-    }
-    return static_cast<int>(std::lround(std::min(1.0f, pull_fraction) * kBeltTargetPercent));
-}
-
 int mesh_unprobed_percent(int probed, int total) {
     if (total <= 0) {
         return 0;
@@ -163,16 +155,6 @@ void CalibrationLiveCard::init_subjects() {
     UI_MANAGED_SUBJECT_INT(shaper_has_curve_, 0, "cal_live_shaper_has_curve", subjects_);
     UI_MANAGED_SUBJECT_STRING(shaper_note_, shaper_note_buf_, "", "cal_live_shaper_note",
                               subjects_);
-    static const char* const kFill[kBelts] = {"cal_live_belt_0", "cal_live_belt_1"};
-    static const char* const kDone[kBelts] = {"cal_live_belt_done_0", "cal_live_belt_done_1"};
-    static const char* const kName[kBelts] = {"cal_live_belt_name_0", "cal_live_belt_name_1"};
-    static const char* const kState[kBelts] = {"cal_live_belt_state_0", "cal_live_belt_state_1"};
-    for (int i = 0; i < kBelts; ++i) {
-        UI_MANAGED_SUBJECT_INT(belt_fill_[i], 0, kFill[i], subjects_);
-        UI_MANAGED_SUBJECT_INT(belt_done_[i], 0, kDone[i], subjects_);
-        UI_MANAGED_SUBJECT_STRING(belt_name_[i], belt_name_bufs_[i], "", kName[i], subjects_);
-        UI_MANAGED_SUBJECT_STRING(belt_state_[i], belt_state_bufs_[i], "", kState[i], subjects_);
-    }
     shaper_chart_.set_on_curve_changed([this](bool has_curve) {
         if (subjects_initialized_) {
             lv_subject_set_int(&shaper_has_curve_, has_curve ? 1 : 0);
@@ -260,9 +242,6 @@ void CalibrationLiveCard::update(const calibration::CalibrationRun* run, lv_obj_
     case LiveKind::Shaper:
         show_shaper(root, entry.progress.live);
         break;
-    case LiveKind::Belt:
-        show_belt(entry.progress);
-        break;
     default:
         break;
     }
@@ -304,16 +283,6 @@ void CalibrationLiveCard::publish_strings() {
                               : live.axis == 0      ? lv_tr("Checking the accelerometer")
                                                : lv_tr("The curve draws in as the axis sweeps"));
         break;
-    case LiveKind::Belt: {
-        const char* const names[kBelts] = {lv_tr("X belt"), lv_tr("Y belt")};
-        for (int i = 0; i < kBelts; ++i) {
-            lv_subject_set_string(&belt_name_[i], names[i]);
-            lv_subject_set_string(&belt_state_[i], belt_pull(shown_progress_, i) >= 1.0f
-                                                       ? lv_tr("at target")
-                                                       : lv_tr("pulling..."));
-        }
-        break;
-    }
     default:
         break;
     }
@@ -501,25 +470,6 @@ void CalibrationLiveCard::stop_shaper() {
     shaper_facts_asked_ = false;
     shaper_facts_.reset();
     shaper_cannot_stream_ = false;
-}
-
-// Belt tension: each belt's pull up to its target mark
-
-float CalibrationLiveCard::belt_pull(const calibration::StepProgress& progress, int belt) {
-    // A step that does not measure each belt shows them pulled together.
-    const float pull = progress.live.belt_pull[belt];
-    if (pull >= 0.0f) {
-        return pull;
-    }
-    return progress.percent < 0 ? 0.0f : static_cast<float>(progress.percent) / 100.0f;
-}
-
-void CalibrationLiveCard::show_belt(const calibration::StepProgress& progress) {
-    for (int i = 0; i < kBelts; ++i) {
-        const float pull = belt_pull(progress, i);
-        lv_subject_set_int(&belt_fill_[i], belt_fill_percent(pull));
-        lv_subject_set_int(&belt_done_[i], pull >= 1.0f ? 1 : 0);
-    }
 }
 
 } // namespace helix::ui

@@ -204,6 +204,7 @@ translations:
   A board could not keep up with its timing and shut down.: A board could not keep up with its timing and shut down.
   A board stopped answering while the printer was running.: A board stopped answering while the printer was running.
   A buzzer or speaker for alerts and sounds. Set what plays in the sound settings.: A buzzer or speaker for alerts and sounds. Set what plays in the sound settings.
+  A calibration is waiting to continue. Open it from Calibration.: A calibration is waiting to continue. Open it from Calibration.
   A camera Moonraker streams. Add the camera widget to the home screen to watch it, and see it during a print.: A camera Moonraker streams. Add the camera widget to the home screen to watch it, and see it during a print.
   A clean taper. Save these values.: A clean taper. Save these values.
   A cold pull is already running.: A cold pull is already running.
@@ -266,6 +267,7 @@ translations:
   : A pressure advance run was interrupted. The X/Y drivers were released and the motion limits and pressure advance reset; home the printer before moving it.
   A print holds the printer: A print holds the printer
   A print holds the printer.: A print holds the printer.
+  A print holds the printer. Continue once it ends.: A print holds the printer. Continue once it ends.
   A print is already running: A print is already running
   A print is already running.: A print is already running.
   A print is in progress - restart still pending: A print is in progress - restart still pending
@@ -820,6 +822,7 @@ translations:
   Calibrate X: Calibrate X
   Calibrate Y: Calibrate Y
   Calibrate All Tools: Calibrate All Tools
+  Calibrate a motor the firmware reports as uncalibrated: Calibrate a motor the firmware reports as uncalibrated
   Calibrate at: Calibrate at
   Calibrate bed: Calibrate bed
   Calibrate heater: Calibrate heater
@@ -827,15 +830,27 @@ translations:
   Calibrate now: Calibrate now
   Calibrate nozzle: Calibrate nozzle
   Calibrate part fan: Calibrate part fan
+  Calibrate the extruder motor's encoder, then its offset: Calibrate the extruder motor's encoder, then its offset
+  Calibrate the scanning probe against the nozzle probe's Z zero: Calibrate the scanning probe against the nozzle probe's Z zero
   Calibrate this printer, step by step: Calibrate this printer, step by step
   Calibrate tool offsets?: Calibrate tool offsets?
   Calibrate which tools?: Calibrate which tools?
   Calibrate your printer: Calibrate your printer
   Calibrate your touchscreen for accurate input: Calibrate your touchscreen for accurate input
   Calibrated: Calibrated
+  Calibrates a motor the firmware reports as uncalibrated: Calibrates a motor the firmware reports as uncalibrated
+  Calibrates the extruder encoder: Calibrates the extruder encoder
+  Calibrates the extruder motor's encoder and offset: Calibrates the extruder motor's encoder and offset
+  Calibrates the extruder offset: Calibrates the extruder offset
+  Calibrates the motor: Calibrates the motor
+  Calibrates the scanning probe against the nozzle's Z zero: Calibrates the scanning probe against the nozzle's Z zero
   Calibrating: Calibrating
   'Calibrating Probe...': 'Calibrating Probe...'
   'Calibrating bed mesh...': 'Calibrating bed mesh...'
+  Calibrating the extruder encoder: Calibrating the extruder encoder
+  Calibrating the extruder offset: Calibrating the extruder offset
+  Calibrating the motor: Calibrating the motor
+  Calibrating the probe: Calibrating the probe
   Calibrating {} axis...: Calibrating {} axis...
   Calibrating...: Calibrating...
   Calibrating... (about 1 minute): Calibrating... (about 1 minute)
@@ -1066,6 +1081,7 @@ translations:
   Checking for webcam...: Checking for webcam...
   Checking plugin: Checking plugin
   Checking slots...: Checking slots...
+  Checking that the printer restarted...: Checking that the printer restarted...
   Checking the PEI sheet is off...: Checking the PEI sheet is off...
   Checking the accelerometer: Checking the accelerometer
   Checking the printer...: Checking the printer...
@@ -1302,10 +1318,12 @@ translations:
   Console Settings: Console Settings
   Context: Context
   Continue: Continue
+  Continue from where it stopped.: Continue from where it stopped.
   Continue on Another Toolhead: Continue on Another Toolhead
   Continue the earlier tuning?: Continue the earlier tuning?
   Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes.: Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes.
   Continue with the remaining steps, or stop the calibration?: Continue with the remaining steps, or stop the calibration?
+  Continue {} from where it stopped.: Continue {} from where it stopped.
   Continues from {} on runout: Continues from {} on runout
   Control optional print start features: Control optional print start features
   Control power relays and smart outlets: Control power relays and smart outlets
@@ -1695,6 +1713,7 @@ translations:
   Each fan can only be selected once: Each fan can only be selected once
   Each head keeps its own Z offset on this printer. Use its tool offset calibration instead.: 'Each head keeps its own Z offset on this printer. Use its tool offset calibration instead.'
   Each tap sets a new value from this layer up.: Each tap sets a new value from this layer up.
+  Each tensioner pulls its belt to the target: Each tensioner pulls its belt to the target
   Each tower tunes one value: Each tower tunes one value
   Each tower tunes one value. Judge it side-lit.: Each tower tunes one value. Judge it side-lit.
   Edit: Edit
@@ -1884,6 +1903,7 @@ translations:
   Extruder and CFS disagree on filament state — inspect both sensors: Extruder and CFS disagree on filament state — inspect both sensors
   Extruder distances and sensor configuration: Extruder distances and sensor configuration
   Extruder heats automatically based on material: Extruder heats automatically based on material
+  Extruder motor calibration: Extruder motor calibration
   Extruder motor calibration failed: Extruder motor calibration failed
   Extruder to Nozzle: Extruder to Nozzle
   Extruder too cold: Extruder too cold
@@ -2167,7 +2187,9 @@ translations:
   Filter: Filter
   Filter Fan: Filter Fan
   Find the print speeds that shake the printer: Find the print speeds that shake the printer
+  Finding the cutter: Finding the cutter
   Finding where the print stopped...: Finding where the print stopped...
+  Finds the filament cutter's position: Finds the filament cutter's position
   Finds the speeds that leave fine vertical lines: Finds the speeds that leave fine vertical lines
   Fine: Fine
   Fine Inner: Fine Inner
@@ -2480,6 +2502,9 @@ translations:
   'Home the printer first: the calibration needs X, Y and Z homed': 'Home the printer first: the calibration needs X, Y and Z homed'
   Home the printer so every toolhead is docked, then retry.: Home the printer so every toolhead is docked, then retry.
   Home the printer, check that the head moves freely in its dock, then try again.: Home the printer, check that the head moves freely in its dock, then try again.
+  Homes X and Y: Homes X and Y
+  Homes X and Y if needed: Homes X and Y if needed
+  Homes the printer: Homes the printer
   Homes, then probes beside each bed screw: Homes, then probes beside each bed screw
   Homing: Homing
   Homing AFC system...: Homing AFC system...
@@ -2844,6 +2869,7 @@ translations:
   Last measured: Last measured
   Last print canceled: Last print canceled
   Last print failed: Last print failed
+  Last run {}: Last run {}
   Last tuned {}: Last tuned {}
   Later: Later
   Layer: Layer
@@ -2898,6 +2924,7 @@ translations:
   Less ramming, or a higher band: Less ramming, or a higher band
   Let a browser tap and drag on this screen: Let a browser tap and drag on this screen
   Let's take a quick tour so you can find things fast.: Let's take a quick tour so you can find things fast.
+  Lets the printer's tensioners set the belts: Lets the printer's tensioners set the belts
   Level: Level
   Level the bed with the manual leveling procedure.: Level the bed with the manual leveling procedure.
   Leveling Gantry...: Leveling Gantry...
@@ -3016,6 +3043,7 @@ translations:
   Lost the printer.: Lost the printer.
   'Lot # (optional)': 'Lot # (optional)'
   Lot/Batch Nr: Lot/Batch Nr
+  Loud: Loud
   Loud and hot at times.: Loud and hot at times.
   Loud at times.: Loud at times.
   Low Memory: Low Memory
@@ -3222,6 +3250,7 @@ translations:
   Motion: Motion
   'Motion sensor stuck: filament is still at the feeder. Resume to feed it.': 'Motion sensor stuck: filament is still at the feeder. Resume to feed it.'
   Motion timed out: Motion timed out
+  Motor calibration: Motor calibration
   Motor controller error: Motor controller error
   Motor drive fault: Motor drive fault
   Motor driver fault: Motor driver fault
@@ -3244,6 +3273,8 @@ translations:
   Move speed multipliers: Move speed multipliers
   ? Move the axis away from the switch and run QUERY_ENDSTOPS. If it still reads TRIGGERED, invert the pin or replace the switch.
   : Move the axis away from the switch and run QUERY_ENDSTOPS. If it still reads TRIGGERED, invert the pin or replace the switch.
+  Move the printhead to the middle and the bed to the bottom by hand: Move the printhead to the middle and the bed to the bottom by hand
+  Move the printhead to the middle and the bed to the bottom by hand.: Move the printhead to the middle and the bed to the bottom by hand.
   Move the toolhead end to end by hand to spread it.: Move the toolhead end to end by hand to spread it.
   'Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings.': 'Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings.'
   Move would go past the printer's limits: Move would go past the printer's limits
@@ -3289,6 +3320,7 @@ translations:
   Needs attention: Needs attention
   Needs repair from a web interface: Needs repair from a web interface
   Needs the {} package to switch spools: Needs the {} package to switch spools
+  Needs you: Needs you
   Needs you, about {}: Needs you, about {}
   'Needs you, about {}: {}': 'Needs you, about {}: {}'
   'Needs {}x{} free: remove or shrink a widget first': 'Needs {}x{} free: remove or shrink a widget first'
@@ -3857,6 +3889,7 @@ translations:
   Post-Sensor Clear: Post-Sensor Clear
   Power: Power
   Power Devices: Power Devices
+  Power cycle: Power cycle
   Power devices Moonraker can switch. Turn them on and off on the Power screen.: Power devices Moonraker can switch. Turn them on and off on the Power screen.
   Power off and check the bed cable connection.: Power off and check the bed cable connection.
   Power off and check the chamber sensor cable.: Power off and check the chamber sensor cable.
@@ -4076,6 +4109,7 @@ translations:
   Probe controls, accuracy test, and settings: Probe controls, accuracy test, and settings
   Probe readings disagree: Probe readings disagree
   Probe readings don't agree: Probe readings don't agree
+  Probe scan calibration: Probe scan calibration
   Probe the bed: Probe the bed
   Probe the screws: Probe the screws
   Probe triggered too early: Probe triggered too early
@@ -4275,6 +4309,7 @@ translations:
   Release the filament: Release the filament
   Release {}'s tensioner, let the spring settle, lock it: Release {}'s tensioner, let the spring settle, lock it
   Released: Released
+  Releases the motors: Releases the motors
   Reload the saved bed mesh?: Reload the saved bed mesh?
   Remaining: Remaining
   Remaining (g): Remaining (g)
@@ -4497,6 +4532,9 @@ translations:
   Run everything again · about {} min: Run everything again · about {} min
   Run filament load/unload even when the nozzle is cold (for macros that heat the nozzle themselves): Run filament load/unload even when the nozzle is cold (for macros that heat the nozzle themselves)
   Run it again: Run it again
+  Run it when the printer asks for it, or to troubleshoot a motor.: Run it when the printer asks for it, or to troubleshoot a motor.
+  ? Run it when the printer asks for it, or to troubleshoot a motor. A run stopped halfway leaves the firmware waiting until Klipper restarts.
+  : Run it when the printer asks for it, or to troubleshoot a motor. A run stopped halfway leaves the firmware waiting until Klipper restarts.
   Run stopped: Run stopped
   Run test sequence on all lanes: Run test sequence on all lanes
   Run the HelixScreen installer with --update from a terminal on this printer. Scan for the command for your platform.: Run the HelixScreen installer with --update from a terminal on this printer. Scan for the command for your platform.
@@ -4520,7 +4558,10 @@ translations:
   Runs everything this printer needs, in order ·: Runs everything this printer needs, in order ·
   Runs on its own once started: Runs on its own once started
   Runs on its own, about {}: Runs on its own, about {}
+  ? 'Runs the calibration twice: the first run switches the motors off so you can move the printhead to the middle and the bed to the bottom by hand, the second calibrates.'
+  : 'Runs the calibration twice: the first run switches the motors off so you can move the printhead to the middle and the bed to the bottom by hand, the second calibrates.'
   Runs the printer's tool offset calibration for every tool.: Runs the printer's tool offset calibration for every tool.
+  'Runs twice, with a hand move between: the printhead to the middle, the bed to the bottom.': 'Runs twice, with a hand move between: the printhead to the middle, the bed to the bottom.'
   'SAVE_CONFIG failed: {}. Tool offsets were applied but not saved. Run SAVE_CONFIG manually or they will be lost on restart.': 'SAVE_CONFIG failed: {}. Tool offsets were applied but not saved. Run SAVE_CONFIG manually or they will be lost on restart.'
   ? 'SAVE_CONFIG failed: {}. Z-offset was applied but not saved. Run SAVE_CONFIG manually or the offset will be lost on restart.'
   : 'SAVE_CONFIG failed: {}. Z-offset was applied but not saved. Run SAVE_CONFIG manually or the offset will be lost on restart.'
@@ -4624,6 +4665,9 @@ translations:
   Saving calibration...: Saving calibration...
   Saving config... Klipper will restart.: Saving config... Klipper will restart.
   Saving offsets...: Saving offsets...
+  Saving the configuration: Saving the configuration
+  Saving the configuration failed.: Saving the configuration failed.
+  Saving the configuration...: Saving the configuration...
   Saving the position and parking the toolhead.: Saving the position and parking the toolhead.
   Saving to {}: Saving to {}
   Saving will restart Klipper and CANCEL any active print!: Saving will restart Klipper and CANCEL any active print!
@@ -5062,6 +5106,7 @@ translations:
   Stop calibration?: Stop calibration?
   Stop drying?: Stop drying?
   Stop failed: Stop failed
+  Stop only: Stop only
   ? "Stop printing \"{}\"?\n\nThis cannot be undone after 5 seconds."
   : "Stop printing \"{}\"?\n\nThis cannot be undone after 5 seconds."
   Stop reloading the saved bed mesh?: Stop reloading the saved bed mesh?
@@ -5117,11 +5162,13 @@ translations:
   Switch to v%s: Switch to v%s
   Switch to {}?: Switch to {}?
   Switched to {}: Switched to {}
+  Switches the motors off: Switches the motors off
   Switches to another spool on runout: Switches to another spool on runout
   ? Switching back to PID changes how this heater is controlled, then calibrates it. That takes several minutes at temperature.
   : Switching back to PID changes how this heater is controlled, then calibrates it. That takes several minutes at temperature.
   Switching back to PID requires a config change and Klipper restart.: Switching back to PID requires a config change and Klipper restart.
   Switching heater control to MPC. Klipper will restart.: Switching heater control to MPC. Klipper will restart.
+  Switching the motors off: Switching the motors off
   Switching to MPC changes how this heater is controlled, then calibrates it. That takes several minutes at temperature.: Switching to MPC changes how this heater is controlled, then calibrates it. That takes several minutes at temperature.
   Switching to MPC requires a config change and Klipper restart.: Switching to MPC requires a config change and Klipper restart.
   Switching to {}. The printer heats and purges it, then resumes the print.: Switching to {}. The printer heats and purges it, then resumes the print.
@@ -5219,6 +5266,7 @@ translations:
   Tension Belts: Tension Belts
   'Tensioner: {}': 'Tensioner: {}'
   Tensioning belts...: Tensioning belts...
+  Tensioning the belts: Tensioning the belts
   Tertiary: Tertiary
   Test: Test
   Test All Lanes: Test All Lanes
@@ -5400,6 +5448,7 @@ translations:
   ? The firmware's pressure advance tower needs a [pa_test] section in printer.cfg. HelixScreen adds it with a backup and restarts Klipper.
   : The firmware's pressure advance tower needs a [pa_test] section in printer.cfg. HelixScreen adds it with a backup and restarts Klipper.
   The firmware's test tower is not in the printer's config. Adding it writes one section and restarts Klipper.: The firmware's test tower is not in the printer's config. Adding it writes one section and restarts Klipper.
+  The first run switches the motors off: The first run switches the motors off
   The frame, posts and rails: The frame, posts and rails
   ? The gantry needs a {1} mm correction, more than the {2} mm allowed. It is far out of level (after a crash, or sagging while powered off), or the probe points or the Z motor order are wrong.
   : The gantry needs a {1} mm correction, more than the {2} mm allowed. It is far out of level (after a crash, or sagging while powered off), or the probe points or the Z motor order are wrong.
@@ -5482,6 +5531,7 @@ translations:
   ? The nozzle is hot. Brush it clean with the wire brush that came with the printer and keep the docking position clean, then tap Next.
   : The nozzle is hot. Brush it clean with the wire brush that came with the printer and keep the docking position clean, then tap Next.
   The nozzle is lifted clear of the print and X and Y are homed. Resuming lowers it back to the height it stopped at.: The nozzle is lifted clear of the print and X and Y are homed. Resuming lowers it back to the height it stopped at.
+  The nozzle probe finds Z zero: The nozzle probe finds Z zero
   The nozzle target never arrived.: The nozzle target never arrived.
   The nozzle temperature asked for is outside the allowed range.: The nozzle temperature asked for is outside the allowed range.
   'The nozzle temperature reading is out of range: its sensor is loose or damaged.': 'The nozzle temperature reading is out of range: its sensor is loose or damaged.'
@@ -5536,7 +5586,9 @@ translations:
   The printer could not work out where to resume.: The printer could not work out where to resume.
   The printer did not change its bed check: The printer did not change its bed check
   'The printer did not change its bed check: {}': 'The printer did not change its bed check: {}'
+  The printer did not confirm the calibration.: The printer did not confirm the calibration.
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': 'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.'
+  The printer did not finish the calibration.: The printer did not finish the calibration.
   The printer did not report its toolhead limits.: The printer did not report its toolhead limits.
   The printer did not reset the filter: The printer did not reset the filter
   The printer did not say whether it is printing. Try again.: The printer did not say whether it is printing. Try again.
@@ -5549,6 +5601,7 @@ translations:
   The printer has not reported its axis limits yet.: The printer has not reported its axis limits yet.
   The printer has not reported its maximum velocity yet.: The printer has not reported its maximum velocity yet.
   The printer has not reported whether Auto-Replenish is on: The printer has not reported whether Auto-Replenish is on
+  The printer has not restarted yet.: The printer has not restarted yet.
   ? The printer heats the nozzle, extrudes a few short test moves in a corner of the plate, and measures them itself. It repeats until the readings agree, then reports one number.
   : The printer heats the nozzle, extrudes a few short test moves in a corner of the plate, and measures them itself. It repeats until the readings agree, then reports one number.
   ? The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer. Clear the bed first.
@@ -5559,6 +5612,8 @@ translations:
   : The printer homes, then moves the plate as far from the nozzle as it goes. Some spools are not heat-resistant enough and can deform. Nothing moves from this screen until you confirm the spools are off the bed; Mainsail, macros and prints sent from a slicer are not blocked.
   The printer homes, then probes each screw position.: The printer homes, then probes each screw position.
   The printer is already resuming the print: The printer is already resuming the print
+  The printer is back: The printer is back
+  The printer is back. Continue with the offset stage.: The printer is back. Continue with the offset stage.
   The printer is busy. Run the check when no print or other motion is in progress.: The printer is busy. Run the check when no print or other motion is in progress.
   The printer is finishing a step's command. Save once it is done.: The printer is finishing a step's command. Save once it is done.
   The printer is not connected.: The printer is not connected.
@@ -5566,6 +5621,7 @@ translations:
   The printer is not ready.: The printer is not ready.
   The printer is not reporting its toolheads: The printer is not reporting its toolheads
   The printer is restarting into the new firmware.: The printer is restarting into the new firmware.
+  The printer is running the calibration. Stopping it now stops the printer at once and restarts its firmware.: The printer is running the calibration. Stopping it now stops the printer at once and restarts its firmware.
   The printer is shut down.: The printer is shut down.
   ? The printer is using this value until Klipper restarts. To keep it, add it as pressure_advance in this tool's extruder section of printer.cfg.
   : The printer is using this value until Klipper restarts. To keep it, add it as pressure_advance in this tool's extruder section of printer.cfg.
@@ -5573,6 +5629,8 @@ translations:
   : The printer is waiting for the chamber to reach a temperature, and only an emergency stop and a firmware restart end that wait. The print stops at once and cannot be resumed.
   The printer is working on the paused print. Wait for it to finish.: The printer is working on the paused print. Wait for it to finish.
   The printer isn't detecting that any filament is currently loaded. What would you like to do?: The printer isn't detecting that any filament is currently loaded. What would you like to do?
+  ? The printer keeps waiting for the second run until Klipper restarts, and a later run would calibrate at once, wherever the printhead is. Restart Klipper to clear it?
+  : The printer keeps waiting for the second run until Klipper restarts, and a later run would calibrate at once, wherever the printhead is. Restart Klipper to clear it?
   The printer kept printing after the cancel.: The printer kept printing after the cancel.
   The printer lost power during a print. It can resume where it left off.: The printer lost power during a print. It can resume where it left off.
   The printer lost power during a print. The resumed layer may not line up exactly.: The printer lost power during a print. The resumed layer may not line up exactly.
@@ -5591,15 +5649,18 @@ translations:
   'The printer refused that port: check the port (Moonraker is usually 7125).': 'The printer refused that port: check the port (Moonraker is usually 7125).'
   The printer refused the command that puts its speed limits back. Restart Klipper before printing.: The printer refused the command that puts its speed limits back. Restart Klipper before printing.
   The printer rejected the filament configuration. The print was not started.: The printer rejected the filament configuration. The print was not started.
+  The printer reported an error.: The printer reported an error.
   The printer reports measured fan speeds. HelixScreen shows them on the Fans screen.: The printer reports measured fan speeds. HelixScreen shows them on the Fans screen.
   The printer reports no lane record, so only clearing the extruder can unload it.: The printer reports no lane record, so only clearing the extruder can unload it.
   The printer reports this flow type: The printer reports this flow type
   'The printer requires an encrypted connection, but it rejected the encrypted job: HTTP {} {}': 'The printer requires an encrypted connection, but it rejected the encrypted job: HTTP {} {}'
   The printer requires an encrypted connection, but the encrypted connection to {}:{} failed: The printer requires an encrypted connection, but the encrypted connection to {}:{} failed
+  The printer runs its own calibration routine: The printer runs its own calibration routine
   The printer shut down: The printer shut down
   The printer shut down while homing or probing.: The printer shut down while homing or probing.
   The printer shut down while it was homing or probing.: The printer shut down while it was homing or probing.
   The printer stayed busy long after the step failed, so the remaining steps did not run.: The printer stayed busy long after the step failed, so the remaining steps did not run.
+  The printer still waits for this calibration. Restart Klipper before running it again.: The printer still waits for this calibration. Restart Klipper before running it again.
   The printer stopped answering: The printer stopped answering
   The printer stopped itself for safety; the firmware gave no specific reason.: The printer stopped itself for safety; the firmware gave no specific reason.
   ? The printer restarts with the Snapmaker screen, and HelixScreen no longer starts. Your HelixScreen settings stay on the printer; run the installer again to come back.
@@ -5623,7 +5684,9 @@ translations:
   The runout sensor reads empty, so the print did not start.: The runout sensor reads empty, so the print did not start.
   The saved password was not accepted. Enter the password.: The saved password was not accepted. Enter the password.
   The saved position is kept. Reconnect or restart the screen to be offered the resume again.: The saved position is kept. Reconnect or restart the screen to be offered the resume again.
+  The scanning probe calibrates against it and saves the result: The scanning probe calibrates against it and saves the result
   The screen will lose its connection to the printer for a few seconds.: The screen will lose its connection to the printer for a few seconds.
+  The second run calibrates the motor: The second run calibrates the motor
   The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service: The sensor in this CFS unit cannot be read. Check its connection, or the unit may need service
   'The shell could not start: {}': 'The shell could not start: {}'
   The shell exited. Tap the terminal to start a new one.: The shell exited. Tap the terminal to start a new one.
@@ -5649,6 +5712,8 @@ translations:
   The tool change under way finished, and the tool was not parked: The tool change under way finished, and the tool was not parked
   The tool change under way finished, and {} was not put back on the carriage: The tool change under way finished, and {} was not put back on the carriage
   The tool list is read when HelixScreen connects. Restart now to apply the change.: The tool list is read when HelixScreen connects. Restart now to apply the change.
+  The toolhead drives into the cutter to find its position: The toolhead drives into the cutter to find its position
+  The toolhead drives into the cutter. Unload the filament first.: The toolhead drives into the cutter. Unload the filament first.
   The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?: The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?
   ? The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?
   : The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?
@@ -5734,6 +5799,8 @@ translations:
   Needs a newer Moonraker to hold uploads.: "Needs a newer Moonraker to hold uploads."
   This applies now. Klipper's extrusion limit follows at its next restart.: This applies now. Klipper's extrusion limit follows at its next restart.
   This button controls: This button controls
+  This calibration cannot run on this printer.: This calibration cannot run on this printer.
+  This calibration is not available on this printer: This calibration is not available on this printer
   This calibration uses the paper friction method to set your Z-offset.: This calibration uses the paper friction method to set your Z-offset.
   This cannot be undone.: This cannot be undone.
   This channel offers v{}, older than the installed v{}. Anything added since then will be removed.: This channel offers v{}, older than the installed v{}. Anything added since then will be removed.
@@ -5841,6 +5908,7 @@ translations:
   This screen can't download videos over HTTPS. Scan the code with your phone to watch the timelapse.: This screen can't download videos over HTTPS. Scan the code with your phone to watch the timelapse.
   This screen can't play videos: This screen can't play videos
   This screen can't play videos. Scan the code with your phone to watch the timelapse.: This screen can't play videos. Scan the code with your phone to watch the timelapse.
+  This screen goes on once the printer is back.: This screen goes on once the printer is back.
   This sets the nozzle size in the printer config.: This sets the nozzle size in the printer config.
   This slot feeds no tool: This slot feeds no tool
   This spool ran out, so the CFS cannot pull the leftover filament back.: This spool ran out, so the CFS cannot pull the leftover filament back.
@@ -6061,6 +6129,8 @@ translations:
   Turn the nozzle heater off first: Turn the nozzle heater off first
   Turn the pairing code off on the printer's own screen.: Turn the pairing code off on the printer's own screen.
   Turn the picture to match how the screen is mounted. Applies after restart.: Turn the picture to match how the screen is mounted. Applies after restart.
+  Turn the printer off and back on: Turn the printer off and back on
+  Turn the printer off, wait ten seconds, then turn it back on.: Turn the printer off, wait ten seconds, then turn it back on.
   Turn the printer's lights on or off: Turn the printer's lights on or off
   Turn the screws, then probe again until the bed is level: Turn the screws, then probe again until the bed is level
   Two belt paths: Two belt paths
@@ -6126,6 +6196,8 @@ translations:
   Unload the CFS filament before enabling bypass: Unload the CFS filament before enabling bypass
   Unload the current filament first, then load {}.: Unload the current filament first, then load {}.
   Unload the current filament, then continue. The extruder and the top of its filament path must be reachable by hand.: Unload the current filament, then continue. The extruder and the top of its filament path must be reachable by hand.
+  Unload the filament: Unload the filament
+  Unload the filament first. The printer is power cycled halfway through.: Unload the filament first. The printer is power cycled halfway through.
   Unload the filament from the toolhead by hand, then reconnect the Box or restart.: Unload the filament from the toolhead by hand, then reconnect the Box or restart.
   Unload the head, or pull the leftover filament out of its feed tube, then load the head again.: Unload the head, or pull the leftover filament out of its feed tube, then load the head again.
   Unload the toolhead by hand, then load again.: Unload the toolhead by hand, then load again.
@@ -6302,6 +6374,7 @@ translations:
   Waiting for the printer to start the tower: Waiting for the printer to start the tower
   Waiting for the printer's status; try again once it is connected: Waiting for the printer's status; try again once it is connected
   Waiting for you at the Z offset screen: Waiting for you at the Z offset screen
+  Waiting to continue: Waiting to continue
   Waiting to read the printer's configuration from Klipper.: "Waiting to read the printer's configuration from Klipper."
   Walk away, about {} min: Walk away, about {} min
   Wall Speed Shakes This Printer: Wall Speed Shakes This Printer
@@ -6479,6 +6552,7 @@ translations:
   Z homing was asked for before X and Y were homed.: Z homing was asked for before X and Y were homed.
   Z is at its limit ({}mm): Z is at its limit ({}mm)
   Z jog feedrate: Z jog feedrate
+  Z motor: Z motor
   Z motor calibration failed: Z motor calibration failed
   Z offset: Z offset
   Z offset by material: Z offset by material
@@ -6508,6 +6582,7 @@ translations:
   Z-offset saved ({:+.3f}mm). Klipper restarting...: Z-offset saved ({:+.3f}mm). Klipper restarting...
   Z-offset saved - Klipper restarting...: Z-offset saved - Klipper restarting...
   'Z-offset saving is off, so HelixScreen did not save this. Klipper holds it until the next config save.': 'Z-offset saving is off, so HelixScreen did not save this. Klipper holds it until the next config save.'
+  Z1 motor: Z1 motor
   'Z:': 'Z:'
   'Z: 0.000': 'Z: 0.000'
   Zone {:.0f}-{:.0f} Hz: Zone {:.0f}-{:.0f} Hz
@@ -6660,6 +6735,7 @@ translations:
   pause: pause
   pick the band: pick the band
   plate must be clear: plate must be clear
+  power cycle: power cycle
   preparing: preparing
   ? pressure_advance is set for this extruder somewhere the save did not reach, such as another included file. Comment it out there and save again.
   : pressure_advance is set for this extruder somewhere the save did not reach, such as another included file. Comment it out there and save again.
@@ -6795,6 +6871,7 @@ translations:
   '{} days': '{} days'
   '{} detected': '{} detected'
   '{} did not arrive; nothing was sent': '{} did not arrive; nothing was sent'
+  '{} did not finish': '{} did not finish'
   '{} did not finish, and the printer is still running its command. The next step starts once the printer is idle.': '{} did not finish, and the printer is still running its command. The next step starts once the printer is idle.'
   '{} did not run': '{} did not run'
   '{} did not switch to {}. The print continued without switching.': '{} did not switch to {}. The print continued without switching.'
@@ -6812,6 +6889,7 @@ translations:
   '{} filament is tangled': '{} filament is tangled'
   '{} filament sensors available': '{} filament sensors available'
   '{} filament • {}': '{} filament • {}'
+  '{} finished': '{} finished'
   '{} firmware': '{} firmware'
   '{} firmware can only be updated from its own screen app.': '{} firmware can only be updated from its own screen app.'
   '{} firmware updates are managed by its own tools.': '{} firmware updates are managed by its own tools.'
@@ -6909,6 +6987,7 @@ translations:
   '{} steps never run · about {} min': '{} steps never run · about {} min'
   '{} steps · about {} min': '{} steps · about {} min'
   '{} steps · {} min': '{} steps · {} min'
+  '{} stopped': '{} stopped'
   '{} target set to {}°C': '{} target set to {}°C'
   '{} temperature reading failed': '{} temperature reading failed'
   '{} things left to confirm': '{} things left to confirm'
