@@ -120,6 +120,8 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
      */
     void disconnect() override;
 
+    bool drain_callbacks(std::chrono::milliseconds timeout) override;
+
     /**
      * @brief Clear all cached discovery data
      *

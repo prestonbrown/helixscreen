@@ -47,11 +47,6 @@ namespace {
 // Rate limiting flags for reconnection notifications
 std::atomic<bool> g_already_notified_disconnect{false};
 
-// How long disconnect() waits for in-flight callbacks to drain before giving up.
-// Generous enough that a merely slow callback still wins the race, short enough
-// that a wedged one costs a visible stutter instead of a dead touchscreen.
-constexpr std::chrono::milliseconds kCallbackDrainTimeout{3000};
-
 // "ws://192.168.1.171:7125/websocket" -> "192.168.1.171:7125". The bare
 // host:port is what a user can act on: compare it against the printer, or find
 // it under Settings > Connection > Host. Falls back to the input unchanged
@@ -304,6 +299,10 @@ MoonrakerClient::~MoonrakerClient() {
         // doomed_callbacks destructs here - lambda destructors may call unregister,
         // but method_callbacks_ is now empty so they'll no-op
     }
+}
+
+bool MoonrakerClient::drain_callbacks(std::chrono::milliseconds timeout) {
+    return helix::drain_shared_holders(callback_lifecycle_mutex_, timeout);
 }
 
 void MoonrakerClient::set_last_url(const std::string& url) {
