@@ -404,35 +404,42 @@ detect_platform() {
     echo "unsupported"
 }
 
-# The platform an in-app update names for this host when detection cannot.
-# The app hands the installer its own build's platform key in
-# HELIX_APP_PLATFORM; a host the build already runs on is one the build can be
-# installed on, even when it carries none of the markers detect_platform looks
-# for (an Arch Linux ARM tablet has no os-release Debian line, no dpkg and no
-# SBC home). Detection still decides whenever it can: an Artillery M1 runs the
-# pi build but needs the m1 hooks, so the hint never replaces a platform
-# detection found. Only the generic-host keys are taken, and only on a CPU that
-# runs that build; a device platform (ad5m, k1, cc1, ...) needs its firmware's
-# paths, which only detection can find.
+# The platform an in-app update names for a host detection calls unsupported.
+# A host the running build already runs on is one that build installs on, even
+# with none of the markers detect_platform looks for (an Arch Linux ARM tablet
+# has no Debian os-release line, no dpkg and no SBC home). The running app
+# hands its build key in HELIX_APP_PLATFORM; an app too old to do that still
+# says HELIX_SELF_UPDATE=1, and then the --local package's own binary names
+# its build (package_binary_platform). main() asks only after detection found
+# nothing: an Artillery M1 runs the pi build but needs the m1 hooks. Only the
+# generic-host builds are taken, and only on a CPU that runs them; a device
+# platform (ad5m, k1, cc1, ...) needs its firmware's paths, which only
+# detection can find.
 #
-# Args: detected_platform arch
-# Echoes: the platform to install as
-resolve_platform_hint() {
-    local detected=$1 arch=$2 hint=${HELIX_APP_PLATFORM:-}
-    if [ "$detected" != "unsupported" ] || [ -z "$hint" ]; then
-        echo "$detected"
+# Args: arch
+# Echoes "<platform> <where it came from>" for a hint this installer takes,
+# "- <why>" for one it refuses, and nothing when there is no hint. Logs
+# nothing: it runs in a subshell, whose log lines would be lost.
+platform_hint() {
+    local arch=$1 hint source
+    if [ -n "${HELIX_APP_PLATFORM:-}" ]; then
+        hint=$HELIX_APP_PLATFORM
+        source="the running HelixScreen"
+    elif _is_self_update && [ -n "${local_tarball:-}" ]; then
+        hint=$(package_binary_platform "$local_tarball")
+        source="the update package's binary"
+        [ -n "$hint" ] || return 0
+    else
         return 0
     fi
     case "$hint:$arch" in
-        pi:aarch64 | pi32:aarch64 | pi32:armv7l | x86:x86_64 | x86-desktop:x86_64) ;;
+        pi:aarch64 | pi32:aarch64 | pi32:armv7l | x86:x86_64 | x86-desktop:x86_64)
+            echo "$hint $source"
+            ;;
         *)
-            log_warn "Ignoring HELIX_APP_PLATFORM=$hint: not a platform this installer takes on $arch"
-            echo "$detected"
-            return 0
+            echo "- $source names $hint, which this installer does not install on $arch"
             ;;
     esac
-    log_info "Platform $hint, from the running HelixScreen (detection found none)"
-    echo "$hint"
 }
 
 # Map a detected platform to the platform key used for release downloads.

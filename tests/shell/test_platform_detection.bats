@@ -1162,41 +1162,41 @@ _mock_m1_gate() {
 }
 
 # ---------------------------------------------------------------------------
-# HELIX_APP_PLATFORM: the running app's build, for a host detection cannot name
+# platform_hint: what an in-app update names for a host detection cannot
 # ---------------------------------------------------------------------------
 
-@test "app platform: an unsupported aarch64 host installs as the app's pi build" {
-    HELIX_APP_PLATFORM=pi run resolve_platform_hint unsupported aarch64
+@test "app platform: the running app's pi build is taken on aarch64" {
+    unset HELIX_SELF_UPDATE
+    HELIX_APP_PLATFORM=pi run platform_hint aarch64
     [ "$status" -eq 0 ]
-    [ "$output" = "pi" ]
+    [ "$output" = "pi the running HelixScreen" ]
 }
 
-@test "app platform: an unsupported armv7l host installs as the app's pi32 build" {
-    HELIX_APP_PLATFORM=pi32 run resolve_platform_hint unsupported armv7l
-    [ "$output" = "pi32" ]
+@test "app platform: the running app's pi32 build is taken on armv7l and on aarch64" {
+    unset HELIX_SELF_UPDATE
+    HELIX_APP_PLATFORM=pi32 run platform_hint armv7l
+    [ "$output" = "pi32 the running HelixScreen" ]
+    HELIX_APP_PLATFORM=pi32 run platform_hint aarch64
+    [ "$output" = "pi32 the running HelixScreen" ]
 }
 
-@test "app platform: a detected platform is kept over the app's key" {
-    # An Artillery M1 runs the pi build and still needs its m1 hooks.
-    HELIX_APP_PLATFORM=pi run resolve_platform_hint m1 aarch64
-    [ "$output" = "m1" ]
-    HELIX_APP_PLATFORM=pi32 run resolve_platform_hint pi aarch64
-    [ "$output" = "pi" ]
+@test "app platform: no hint and no self-update gives no answer" {
+    unset HELIX_APP_PLATFORM HELIX_SELF_UPDATE
+    local_tarball=""
+    run platform_hint aarch64
+    [ "$status" -eq 0 ]
+    [ -z "$output" ]
 }
 
-@test "app platform: no hint leaves an unsupported host unsupported" {
-    unset HELIX_APP_PLATFORM
-    run resolve_platform_hint unsupported aarch64
-    [ "$output" = "unsupported" ]
-}
-
-@test "app platform: a key that is not a generic host build, or not for this CPU, is ignored" {
+@test "app platform: a key that is not a generic host build, or not for this CPU, is refused" {
+    unset HELIX_SELF_UPDATE
     for hint in ad5m armv7 mips k1 cc1 snapmaker-u1 bogus "pi;rm"; do
-        HELIX_APP_PLATFORM="$hint" run resolve_platform_hint unsupported aarch64
-        [ "$output" = "unsupported" ] || fail "hint $hint gave $output"
+        HELIX_APP_PLATFORM="$hint" run platform_hint aarch64
+        [ "$output" = "- the running HelixScreen names $hint, which this installer does not install on aarch64" ] ||
+            fail "hint $hint gave $output"
     done
-    HELIX_APP_PLATFORM=pi run resolve_platform_hint unsupported armv7l
-    [ "$output" = "unsupported" ]
-    HELIX_APP_PLATFORM=x86 run resolve_platform_hint unsupported aarch64
-    [ "$output" = "unsupported" ]
+    HELIX_APP_PLATFORM=pi run platform_hint armv7l
+    [ "${output%% *}" = "-" ]
+    HELIX_APP_PLATFORM=x86 run platform_hint aarch64
+    [ "${output%% *}" = "-" ]
 }

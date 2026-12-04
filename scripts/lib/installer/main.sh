@@ -934,7 +934,19 @@ main() {
 
     # Detect platform. On x86 the flavour is part of the answer: a desktop
     # install is platform x86-desktop from here on, with its own download.
-    platform=$(resolve_platform_hint "$(detect_platform)" "$(uname -m)")
+    platform=$(detect_platform)
+    if [ "$platform" = "unsupported" ]; then
+        local platform_hint_answer
+        platform_hint_answer=$(platform_hint "$(uname -m)")
+        case "$platform_hint_answer" in
+            "") ;;
+            "- "*) log_warn "Ignoring the platform hint: ${platform_hint_answer#- }" ;;
+            *)
+                platform=${platform_hint_answer%% *}
+                log_info "Platform ${platform}, from ${platform_hint_answer#* } (detection found none)"
+                ;;
+        esac
+    fi
     print_platform_banner "$platform"
     resolve_x86_flavour
     _progress_emit platform "$platform"
