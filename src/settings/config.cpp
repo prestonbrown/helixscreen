@@ -156,15 +156,20 @@ namespace {
 
 /// Parses a JSON text compiled into the binary. The tables below are data rather than
 /// brace-init constructors: a `json{{...}}` literal inlines its element copies at the use site,
-/// while a text and one parse call are a fraction of that on the firmware. A malformed text
-/// yields null, which the tests that compare each table with == catch.
-json parse_builtin(const char* text) {
-    return json::parse(text, nullptr, false);
+/// while a text and one parse call are a fraction of that on the firmware. A malformed text is
+/// logged and becomes an empty object; the [golden] tests that compare each table with == catch it.
+json parse_builtin(const char* name, const char* text) {
+    json parsed = json::parse(text, nullptr, false);
+    if (parsed.is_discarded()) {
+        spdlog::critical("[Config] built-in table '{}' is not valid JSON", name);
+        return json::object();
+    }
+    return parsed;
 }
 
 /// Default macro configuration - shared between init() and reset_to_defaults()
 json get_default_macros() {
-    json macros = parse_builtin(R"({
+    json macros = parse_builtin("default_macros", R"({
         "load_filament": {"label": "Load", "gcode": "LOAD_FILAMENT"},
         "unload_filament": {"label": "Unload", "gcode": "UNLOAD_FILAMENT"},
         "macro_1": {"label": "Clean Nozzle", "gcode": "HELIX_CLEAN_NOZZLE"},
@@ -192,9 +197,9 @@ const std::map<std::string, std::map<std::string, std::string>>& stale_default_m
 /// Default printer configuration - shared between init() and reset_to_defaults()
 /// @param moonraker_host Host address (empty string for reset, "127.0.0.1" for new config)
 json get_default_printer_config(const std::string& moonraker_host) {
-    // The motion distances are the doubles the float literals 0.1f et al. widen to: the
-    // 0.1 step is 0.10000000149011612, not 0.1.
-    json printer = parse_builtin(R"({
+    // fine_inner is 0.1f as a double, the value every existing settings.json holds; readers
+    // take it as float.
+    json printer = parse_builtin("printer", R"({
         "moonraker_api_key": false,
         "heaters": {"bed": "heater_bed", "hotend": "extruder"},
         "temp_sensors": {"bed": "heater_bed", "hotend": "extruder"},
@@ -217,7 +222,7 @@ json get_default_printer_config(const std::string& moonraker_host) {
 /// Default display configuration section
 /// Used for both new configs and ensuring display section exists with defaults
 json get_default_display_config() {
-    json display = parse_builtin(R"({
+    json display = parse_builtin("display", R"({
         "dim_sec": 600, "dim_brightness": 30, "drm_device": "",
         "gcode_render_mode": 0, "bed_mesh_render_mode": 0,
         "gpu_3d_blocked": false, "gpu_blur_blocked": false
@@ -575,8 +580,7 @@ json get_default_config(const std::string& moonraker_host, bool include_user_pre
     std::string printer_id = "default";
     json printer_data = get_default_printer_config(moonraker_host);
 
-    json config = parse_builtin(R"({
-        "active_printer_id": "default",
+    json config = parse_builtin("root", R"({
         "log_path": "/tmp/helixscreen.log",
         "dark_mode": true,
         "theme": {"preset": 0},
@@ -584,6 +588,7 @@ json get_default_config(const std::string& moonraker_host, bool include_user_pre
         "printers": {"show_printer_switcher": false}
     })");
     config["config_version"] = kCurrentConfigVersion;
+    config["active_printer_id"] = printer_id;
     config["display"] = get_default_display_config();
     config["printers"][printer_id] = std::move(printer_data);
 
@@ -591,7 +596,8 @@ json get_default_config(const std::string& moonraker_host, bool include_user_pre
     // #1276). valid=false means "use whatever range the kernel declared", the same
     // as a stored section without this key.
     config["input"] = get_new_input_section();
-    config["input"]["touch_range"] = parse_builtin(R"({"valid": false, "swap_axes": false,
+    config["input"]["touch_range"] =
+        parse_builtin("touch_range", R"({"valid": false, "swap_axes": false,
         "min_x": 0, "max_x": 0, "min_y": 0, "max_y": 0})");
 
     if (include_user_prefs) {

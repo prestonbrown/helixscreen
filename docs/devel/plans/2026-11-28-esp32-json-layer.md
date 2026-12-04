@@ -7,9 +7,9 @@ and stays. Phase 3 is built. Constant string lists (`json::array({"a", "b"})`) i
 firmware compiles go through one out-of-line `helix::json_util::string_array()`
 (`src/core/json_utils.cpp`): 36 sites in the firmware's own `build_subscription_objects` and 53 in
 shared code, including every `required_status_objects` list. The `config.cpp` default tables
-(printer, macros, display, root) are JSON text parsed once. Measured on K-Touch builds of main
-`8f80440fed` (string lists already in) and the config tables on top of it: the image is 5,264 B smaller (6,569,040 to 6,563,776), and the
-inlined json.hpp bytes drop 4,341 B (60,769 to 56,428), all of it brace-init building. The
+(printer, macros, display, root) are JSON text parsed by one call. Measured on K-Touch builds of main
+`8f80440fed` (string lists already in) and the config tables on top of it: the image is 5,264 B
+smaller (6,569,040 to 6,563,776), and the inlined json.hpp bytes drop 4,341 B (60,769 to 56,428), all of it brace-init building. The
 string-list slice's own saving is not separable: reverting it on the base no longer builds. The
 `esp_moonraker_client.cpp` inlined bytes fell from 6,333 (census `cfd1ca8a2`) to 1,558 with it.
 Phase 2 (measurement only) is still open.
@@ -262,10 +262,10 @@ decides whether phase 3 uses the attribute (if E alone recovers most of it, D sh
 tables) or call-site conversion.
 
 **Phase 3 (tables to data; the config tables measure 5.3 KB).** The constant tables: `config.cpp` defaults and
-macros as JSON text plus one `parse_builtin()` call, with computed values (host, port, version,
+macros as JSON text plus one `parse_builtin()` call each, with computed values (host, port, version,
 cooldown gcode) assigned after the parse; the static subscription and `required_status_objects`
-lists and `discovery_subscribe`'s payload skeleton through `string_array()`. Each conversion is
-pinned by an equality test against the object it replaced
+lists and `discovery_subscribe`'s payload skeleton through `string_array()`. Each config table
+conversion is pinned by an equality test against the object it replaced
 (`tests/unit/test_config.cpp`, tag `[golden]`). `config.cpp`'s inlined json.hpp bytes fall from
 7,168 to 2,827 (the remainder is `ensure` and migration code, not tables). The `0.1f` motion
 step is written as the double it widens to, `0.10000000149011612`, so the document compares equal.

@@ -3459,6 +3459,7 @@ TEST_CASE_METHOD(FreshConfigFixture, "Config: a first-boot config takes the host
     const json& printer = ConfigTestAccess::data(config)["printers"]["default"];
     CHECK(printer["moonraker_host"] == "127.0.0.1");
     CHECK(printer["moonraker_port"] == 7125);
+    CHECK(config.get<int>("/printers/default/moonraker_port", 0) == 7125);
     CHECK(printer["motion"]["fine_inner"] == 0.10000000149011612);
     CHECK(printer["default_macros"].size() == 5);
 }
