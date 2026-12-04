@@ -308,6 +308,21 @@ TEST_CASE_METHOD(RoutineFixture, "scripted: motor calibration waits for the owne
     CHECK(progress.front().percent < progress.back().percent);
 }
 
+TEST_CASE_METHOD(RoutineFixture,
+                 "scripted: an answer that comes after the step is gone moves nothing",
+                 "[calibration_routines]") {
+    run(routine_of("motor_calibration"), 0);
+    settle();
+    REQUIRE(host.answer);
+    // The screen still holds the button's callback when the step goes away.
+    auto late = host.answer;
+    step.reset();
+    late();
+    settle();
+    CHECK(sent() == std::vector<std::string>{"MOTOR_CALIBRATE AXIS=X"});
+    CHECK_FALSE(outcome);
+}
+
 TEST_CASE_METHOD(RoutineFixture, "scripted: WaitIdle holds the next command until Klipper is idle",
                  "[calibration_routines]") {
     Routine r{"belt_tension",
@@ -525,6 +540,77 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     drain();
     process_lvgl(50);
     CalibrationHistory::instance().clear();
+    get_printer_state().set_hardware(PrinterDiscovery{});
+    set_moonraker_api(previous_api);
+}
+
+namespace {
+
+/// Serves one stored history document and keeps what is written back.
+class HistoryDbAPI : public MoonrakerAPIMock {
+  public:
+    using MoonrakerAPIMock::MoonrakerAPIMock;
+    void database_get_item(const std::string&, const std::string&,
+                           helix::SharedCallback<void(const json&)> on_success,
+                           ErrorCallback) override {
+        on_success(stored);
+    }
+    void database_post_item(const std::string&, const std::string&, const json& value,
+                            helix::SharedCallback<void()> on_success, ErrorCallback) override {
+        stored = value;
+        if (on_success) {
+            on_success();
+        }
+    }
+    json stored;
+};
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "routine screen: after a restart the routine goes on from its resume point",
+                 "[calibration_routines][calibration_hub]") {
+    std::array<lv_obj_t*, kUiPanelCount> panels{};
+    for (auto& p : panels) {
+        p = lv_obj_create(lv_screen_active());
+    }
+    NavigationManager::instance().set_panels(panels.data());
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::PrinterState state;
+    state.init_subjects(false);
+    HistoryDbAPI api(client, state);
+    helix::IMoonrakerAPI* previous_api = get_moonraker_api();
+    set_moonraker_api(&api);
+    get_printer_state().init_subjects(false);
+    get_printer_state().set_hardware(kalico_k2());
+    helix::ui::init_calibration_routine_handlers();
+    client.clear_gcode_script_history();
+    const auto drain = [] { helix::ui::UpdateQueue::instance().drain_until_empty(); };
+
+    // What the history holds after the power cycle restarted the app.
+    api.stored = history_to_json(History{}, ResumePoint{"extruder_calibration", 0, 2});
+    auto& history = CalibrationHistory::instance();
+    history.clear();
+    history.load(api);
+    drain();
+
+    auto& overlay = helix::ui::get_calibration_routine_overlay();
+    REQUIRE(overlay.resume_shown());
+    REQUIRE(overlay.get_root() != nullptr);
+    // Nothing moves until the owner taps Continue.
+    CHECK(client.gcode_script_history().empty());
+
+    overlay.primary(); // Continue
+    drain();
+    CHECK(client.gcode_script_history() ==
+          std::vector<std::string>{"MOTOR_CALIBRATE AXIS=E STAGE=offset"});
+    CHECK_FALSE(history.resume());
+    CHECK_FALSE(resume_from_json(api.stored));
+
+    overlay.primary(); // Done
+    drain();
+    process_lvgl(50);
+    history.clear();
     get_printer_state().set_hardware(PrinterDiscovery{});
     set_moonraker_api(previous_api);
 }
