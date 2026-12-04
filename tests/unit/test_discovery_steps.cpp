@@ -32,12 +32,15 @@
 #include "moonraker_client_mock.h"
 #include "printer_detector.h"
 #include "printer_state.h"
+#include "thermal_rate_model.h"
 #include "wizard_config_paths.h"
 
 #include <algorithm>
+#include <chrono>
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <thread>
 #include <unistd.h>
 #include <vector>
 
@@ -452,6 +455,32 @@ TEST_CASE_METHOD(
 
     // Opening it hands the panel the discovery's API first.
     CHECK(ZOffsetCalibrationTestAccess::api(panel) == nullptr);
+}
+
+// The safety-limits step queues the configfile's travel before the work that reads it,
+// so the thermal defaults are sized from the bed the configfile describes.
+TEST_CASE_METHOD(StepFixture, "the safety-limits step sizes the thermal defaults from the travel",
+                 "[discovery_steps][discovery_owner]") {
+    constexpr float kUnset = 9.0f;
+    auto& bed = ThermalRateManager::instance().get_model("heater_bed");
+    bed.set_default_rate(kUnset);
+    auto ctx = context(/*hw_changed=*/true);
+    for (const DiscoveryStep& step : helix::discovery_core_steps()) {
+        if (std::string(step.name) == "safety_limits") {
+            step.run(ctx);
+        }
+    }
+    // The configfile reply arrives on the mock's response thread.
+    for (int i = 0; i < 200 && bed.best_rate() == kUnset; ++i) {
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+
+    const float x_max = get_printer_state().get_discovery().build_volume().x_max;
+    REQUIRE(x_max > 0.0f);
+    // An unknown bed size gets 1.2 s/C; every sized bed gets another rate.
+    CHECK(bed.best_rate() != Catch::Approx(kUnset));
+    CHECK(bed.best_rate() != Catch::Approx(1.2f));
 }
 
 // The set_hardware step hands discovery's tachometer map to the fan state, so a

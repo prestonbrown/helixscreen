@@ -211,6 +211,26 @@ TEST_CASE_METHOD(MacrosRowsFixture, "Macros with nothing to show reach the empty
     CHECK(lv_obj_is_hidden(list()));
 }
 
+// On a first connect nav is enabled at the printer.info seed, before the discovery pass
+// completes, so a list built then is empty until the completed pass arrives.
+TEST_CASE_METHOD(MacrosRowsFixture,
+                 "A discovery that completes after nav is enabled fills the Macros list",
+                 "[macros][macros_rows][discovery_owner]") {
+    helix::PrinterState& ps = get_printer_state();
+    lv_subject_set_int(ps.network_state().get_nav_buttons_enabled_subject(), 1);
+    MoonrakerAPIMock live_api{mock_client, ps};
+    set_moonraker_api(&live_api);
+    open({});
+    REQUIRE(labels().empty());
+
+    helix::PrinterDiscovery hw;
+    hw.parse_objects(nlohmann::json{"gcode_macro CLEAN_NOZZLE", "gcode_macro PRINT_START"});
+    ps.set_hardware(hw);
+
+    CHECK(labels() == std::vector<std::string>{shown("CLEAN_NOZZLE"), shown("PRINT_START")});
+    set_moonraker_api(nullptr);
+}
+
 TEST_CASE_METHOD(MacrosRowsFixture, "Tapping a Macros row runs the macro it names",
                  "[macros][macros_rows]") {
     open({"CLEAN_NOZZLE", "LOAD_FILAMENT", "PRINT_START"});

@@ -178,11 +178,9 @@ TEST_CASE_METHOD(SessionWiringFixture, "a printer switch forgets the hardware fo
     drain();
     REQUIRE(ps.get_capability_overrides().has_bed_mesh());
 
-    // What teardown_printer_scope() runs on PrinterState; the next printer gets a new API.
+    // What teardown_printer_scope() runs on PrinterState.
     ps.clear_printer_data();
-    MoonrakerAPI next_api{client, ps};
 
-    CHECK_FALSE(next_api.hardware().has_bed_mesh());
     CHECK_FALSE(ps.get_discovery().has_bed_mesh());
     CHECK_FALSE(ps.get_capability_overrides().has_bed_mesh());
 }

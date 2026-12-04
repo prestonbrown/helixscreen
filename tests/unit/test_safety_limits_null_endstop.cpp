@@ -133,10 +133,10 @@ TEST_CASE_METHOD(SafetyLimitsFixture,
 }
 
 // The ESP32 firmware's discovery reads no configfile, so this read is where its build
-// volume comes from. It lands in PrinterState's discovery, the one the API reads, and
-// keeps what discovery derived beyond the travel.
+// volume comes from. It lands in PrinterState's discovery and keeps what discovery
+// derived beyond the travel.
 TEST_CASE_METHOD(SafetyLimitsFixture,
-                 "the configfile's stepper travel becomes the build volume every reader sees",
+                 "the configfile's stepper travel becomes the discovery's build volume",
                  "[safety_limits][discovery_owner]") {
     BuildVolume declared{};
     declared.plate_x_max = 123.0f;
@@ -152,5 +152,4 @@ TEST_CASE_METHOD(SafetyLimitsFixture,
     CHECK(vol.y_max > 0.0f);
     CHECK(vol.z_max > 0.0f);
     CHECK(vol.plate_x_max == Catch::Approx(123.0f));
-    CHECK(api_->hardware().build_volume().x_max == Catch::Approx(vol.x_max));
 }

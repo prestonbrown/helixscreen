@@ -294,7 +294,7 @@ class CapabilityChipsFixture : public LVGLUITestFixture {
         settle();
     }
 
-    /// Discovery as the app hands it over: the API's copy, PrinterState and ToolState.
+    /// Discovery as the app hands it over: PrinterState's discovery and ToolState.
     void discover(const nlohmann::json& objects) {
         helix::writable_hardware(*api()).parse_objects(objects);
         state().set_hardware(api()->hardware());
