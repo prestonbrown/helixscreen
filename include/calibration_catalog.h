@@ -26,8 +26,7 @@ enum class ZOffsetCalibrationStrategy;
 namespace helix::calibration {
 
 enum class StepKind : uint8_t {
-    BeltTension,           ///< motorized belt tensioning run by the firmware
-    CutterPosition,        ///< the filament cutter's position, found by the firmware
+    Firmware,              ///< a routine the firmware runs (calibration_routines.h)
     ZOffset,               ///< nozzle-to-bed distance
     Heaters,               ///< PID / MPC heater calibration
     BedMesh,               ///< probed bed mesh
@@ -101,8 +100,8 @@ struct CatalogInputs {
     bool has_probe = false;
     bool has_bed_mesh = false;
     bool has_accelerometer = false;
-    bool can_tension_belts = false;
-    bool can_calibrate_cutter = false;
+    /// The firmware routines this printer offers (available_routine_ids()).
+    std::vector<std::string> routines;
     bool has_pa_cal = false;
     bool has_tool_offset_cal = false;
     bool has_screws_tilt = false;
@@ -130,8 +129,10 @@ struct CatalogInputs {
     std::vector<TierOverride> tier_overrides;
 };
 
-/// How many steps the catalog knows.
-inline constexpr size_t kStepCount = 14;
+/// How many firmware routines calibration_routines.h knows.
+inline constexpr size_t kRoutineCount = 5;
+/// How many steps the catalog knows: the firmware routines, then its own.
+inline constexpr size_t kStepCount = kRoutineCount + 12;
 /// Every step id the catalog knows, in run order, whatever the printer has.
 [[nodiscard]] const std::array<const char*, kStepCount>& all_step_ids();
 /// The untranslated English name of the step @p id, or nullptr for an unknown id.

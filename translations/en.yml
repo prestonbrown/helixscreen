@@ -820,6 +820,7 @@ translations:
   Calibrate X: Calibrate X
   Calibrate Y: Calibrate Y
   Calibrate All Tools: Calibrate All Tools
+  Calibrate a motor the firmware reports as uncalibrated: Calibrate a motor the firmware reports as uncalibrated
   Calibrate at: Calibrate at
   Calibrate bed: Calibrate bed
   Calibrate heater: Calibrate heater
@@ -827,6 +828,8 @@ translations:
   Calibrate now: Calibrate now
   Calibrate nozzle: Calibrate nozzle
   Calibrate part fan: Calibrate part fan
+  Calibrate the extruder motor's encoder, then its offset: Calibrate the extruder motor's encoder, then its offset
+  Calibrate the scanning probe against the nozzle probe's Z zero: Calibrate the scanning probe against the nozzle probe's Z zero
   Calibrate this printer, step by step: Calibrate this printer, step by step
   Calibrate tool offsets?: Calibrate tool offsets?
   Calibrate which tools?: Calibrate which tools?
@@ -836,6 +839,10 @@ translations:
   Calibrating: Calibrating
   'Calibrating Probe...': 'Calibrating Probe...'
   'Calibrating bed mesh...': 'Calibrating bed mesh...'
+  Calibrating the extruder encoder: Calibrating the extruder encoder
+  Calibrating the extruder offset: Calibrating the extruder offset
+  Calibrating the motor: Calibrating the motor
+  Calibrating the probe: Calibrating the probe
   Calibrating {} axis...: Calibrating {} axis...
   Calibrating...: Calibrating...
   Calibrating... (about 1 minute): Calibrating... (about 1 minute)
@@ -1304,6 +1311,7 @@ translations:
   Continue the earlier tuning?: Continue the earlier tuning?
   Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes.: Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes.
   Continue with the remaining steps, or stop the calibration?: Continue with the remaining steps, or stop the calibration?
+  Continue {} from where it stopped.: Continue {} from where it stopped.
   Continues from {} on runout: Continues from {} on runout
   Control optional print start features: Control optional print start features
   Control power relays and smart outlets: Control power relays and smart outlets
@@ -1882,6 +1890,7 @@ translations:
   Extruder and CFS disagree on filament state — inspect both sensors: Extruder and CFS disagree on filament state — inspect both sensors
   Extruder distances and sensor configuration: Extruder distances and sensor configuration
   Extruder heats automatically based on material: Extruder heats automatically based on material
+  Extruder motor calibration: Extruder motor calibration
   Extruder motor calibration failed: Extruder motor calibration failed
   Extruder to Nozzle: Extruder to Nozzle
   Extruder too cold: Extruder too cold
@@ -2165,6 +2174,7 @@ translations:
   Filter: Filter
   Filter Fan: Filter Fan
   Find the print speeds that shake the printer: Find the print speeds that shake the printer
+  Finding the cutter: Finding the cutter
   Finding where the print stopped...: Finding where the print stopped...
   Fine: Fine
   Fine Inner: Fine Inner
@@ -2840,6 +2850,7 @@ translations:
   Last measured: Last measured
   Last print canceled: Last print canceled
   Last print failed: Last print failed
+  Last run {}: Last run {}
   Last tuned {}: Last tuned {}
   Later: Later
   Layer: Layer
@@ -3012,6 +3023,7 @@ translations:
   Lost the printer.: Lost the printer.
   'Lot # (optional)': 'Lot # (optional)'
   Lot/Batch Nr: Lot/Batch Nr
+  Loud: Loud
   Loud and hot at times.: Loud and hot at times.
   Loud at times.: Loud at times.
   Low Memory: Low Memory
@@ -3218,6 +3230,7 @@ translations:
   Motion: Motion
   'Motion sensor stuck: filament is still at the feeder. Resume to feed it.': 'Motion sensor stuck: filament is still at the feeder. Resume to feed it.'
   Motion timed out: Motion timed out
+  Motor calibration: Motor calibration
   Motor controller error: Motor controller error
   Motor drive fault: Motor drive fault
   Motor driver fault: Motor driver fault
@@ -3240,6 +3253,7 @@ translations:
   Move speed multipliers: Move speed multipliers
   ? Move the axis away from the switch and run QUERY_ENDSTOPS. If it still reads TRIGGERED, invert the pin or replace the switch.
   : Move the axis away from the switch and run QUERY_ENDSTOPS. If it still reads TRIGGERED, invert the pin or replace the switch.
+  Move the printhead to the middle and the bed to the bottom by hand.: Move the printhead to the middle and the bed to the bottom by hand.
   Move the toolhead end to end by hand to spread it.: Move the toolhead end to end by hand to spread it.
   'Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings.': 'Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings.'
   Move would go past the printer's limits: Move would go past the printer's limits
@@ -3285,6 +3299,7 @@ translations:
   Needs attention: Needs attention
   Needs repair from a web interface: Needs repair from a web interface
   Needs the {} package to switch spools: Needs the {} package to switch spools
+  Needs you: Needs you
   Needs you, about {}: Needs you, about {}
   'Needs you, about {}: {}': 'Needs you, about {}: {}'
   'Needs {}x{} free: remove or shrink a widget first': 'Needs {}x{} free: remove or shrink a widget first'
@@ -3851,6 +3866,7 @@ translations:
   Post-Sensor Clear: Post-Sensor Clear
   Power: Power
   Power Devices: Power Devices
+  Power cycle: Power cycle
   Power devices Moonraker can switch. Turn them on and off on the Power screen.: Power devices Moonraker can switch. Turn them on and off on the Power screen.
   Power off and check the bed cable connection.: Power off and check the bed cable connection.
   Power off and check the chamber sensor cable.: Power off and check the chamber sensor cable.
@@ -4070,6 +4086,7 @@ translations:
   Probe controls, accuracy test, and settings: Probe controls, accuracy test, and settings
   Probe readings disagree: Probe readings disagree
   Probe readings don't agree: Probe readings don't agree
+  Probe scan calibration: Probe scan calibration
   Probe the bed: Probe the bed
   Probe triggered too early: Probe triggered too early
   Probing Bed Mesh: Probing Bed Mesh
@@ -4490,6 +4507,7 @@ translations:
   Run everything again · about {} min: Run everything again · about {} min
   Run filament load/unload even when the nozzle is cold (for macros that heat the nozzle themselves): Run filament load/unload even when the nozzle is cold (for macros that heat the nozzle themselves)
   Run it again: Run it again
+  Run it when the printer asks for it, or to troubleshoot a motor.: Run it when the printer asks for it, or to troubleshoot a motor.
   Run stopped: Run stopped
   Run test sequence on all lanes: Run test sequence on all lanes
   Run the HelixScreen installer with --update from a terminal on this printer. Scan for the command for your platform.: Run the HelixScreen installer with --update from a terminal on this printer. Scan for the command for your platform.
@@ -4616,6 +4634,9 @@ translations:
   Saving calibration...: Saving calibration...
   Saving config... Klipper will restart.: Saving config... Klipper will restart.
   Saving offsets...: Saving offsets...
+  Saving the configuration: Saving the configuration
+  Saving the configuration failed.: Saving the configuration failed.
+  Saving the configuration...: Saving the configuration...
   Saving the position and parking the toolhead.: Saving the position and parking the toolhead.
   Saving to {}: Saving to {}
   Saving will restart Klipper and CANCEL any active print!: Saving will restart Klipper and CANCEL any active print!
@@ -5111,6 +5132,7 @@ translations:
   : Switching back to PID changes how this heater is controlled, then calibrates it. That takes several minutes at temperature.
   Switching back to PID requires a config change and Klipper restart.: Switching back to PID requires a config change and Klipper restart.
   Switching heater control to MPC. Klipper will restart.: Switching heater control to MPC. Klipper will restart.
+  Switching the motors off: Switching the motors off
   Switching to MPC changes how this heater is controlled, then calibrates it. That takes several minutes at temperature.: Switching to MPC changes how this heater is controlled, then calibrates it. That takes several minutes at temperature.
   Switching to MPC requires a config change and Klipper restart.: Switching to MPC requires a config change and Klipper restart.
   Switching to {}. The printer heats and purges it, then resumes the print.: Switching to {}. The printer heats and purges it, then resumes the print.
@@ -5208,6 +5230,7 @@ translations:
   Tension Belts: Tension Belts
   'Tensioner: {}': 'Tensioner: {}'
   Tensioning belts...: Tensioning belts...
+  Tensioning the belts: Tensioning the belts
   Tertiary: Tertiary
   Test: Test
   Test All Lanes: Test All Lanes
@@ -5526,6 +5549,7 @@ translations:
   The printer did not change its bed check: The printer did not change its bed check
   'The printer did not change its bed check: {}': 'The printer did not change its bed check: {}'
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': 'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.'
+  The printer did not finish the calibration.: The printer did not finish the calibration.
   The printer did not report its toolhead limits.: The printer did not report its toolhead limits.
   The printer did not reset the filter: The printer did not reset the filter
   The printer did not say whether it is printing. Try again.: The printer did not say whether it is printing. Try again.
@@ -5548,6 +5572,7 @@ translations:
   : The printer homes, then moves the plate as far from the nozzle as it goes. Some spools are not heat-resistant enough and can deform. Nothing moves from this screen until you confirm the spools are off the bed; Mainsail, macros and prints sent from a slicer are not blocked.
   The printer homes, then probes each screw position.: The printer homes, then probes each screw position.
   The printer is already resuming the print: The printer is already resuming the print
+  The printer is back: The printer is back
   The printer is busy. Run the check when no print or other motion is in progress.: The printer is busy. Run the check when no print or other motion is in progress.
   The printer is finishing a step's command. Save once it is done.: The printer is finishing a step's command. Save once it is done.
   The printer is not connected.: The printer is not connected.
@@ -5555,6 +5580,7 @@ translations:
   The printer is not ready.: The printer is not ready.
   The printer is not reporting its toolheads: The printer is not reporting its toolheads
   The printer is restarting into the new firmware.: The printer is restarting into the new firmware.
+  The printer is running the calibration. Stopping it now stops the printer at once and restarts its firmware.: The printer is running the calibration. Stopping it now stops the printer at once and restarts its firmware.
   The printer is shut down.: The printer is shut down.
   ? The printer is using this value until Klipper restarts. To keep it, add it as pressure_advance in this tool's extruder section of printer.cfg.
   : The printer is using this value until Klipper restarts. To keep it, add it as pressure_advance in this tool's extruder section of printer.cfg.
@@ -5580,11 +5606,13 @@ translations:
   'The printer refused that port: check the port (Moonraker is usually 7125).': 'The printer refused that port: check the port (Moonraker is usually 7125).'
   The printer refused the command that puts its speed limits back. Restart Klipper before printing.: The printer refused the command that puts its speed limits back. Restart Klipper before printing.
   The printer rejected the filament configuration. The print was not started.: The printer rejected the filament configuration. The print was not started.
+  The printer reported an error.: The printer reported an error.
   The printer reports measured fan speeds. HelixScreen shows them on the Fans screen.: The printer reports measured fan speeds. HelixScreen shows them on the Fans screen.
   The printer reports no lane record, so only clearing the extruder can unload it.: The printer reports no lane record, so only clearing the extruder can unload it.
   The printer reports this flow type: The printer reports this flow type
   'The printer requires an encrypted connection, but it rejected the encrypted job: HTTP {} {}': 'The printer requires an encrypted connection, but it rejected the encrypted job: HTTP {} {}'
   The printer requires an encrypted connection, but the encrypted connection to {}:{} failed: The printer requires an encrypted connection, but the encrypted connection to {}:{} failed
+  The printer runs its own calibration routine: The printer runs its own calibration routine
   The printer shut down: The printer shut down
   The printer shut down while homing or probing.: The printer shut down while homing or probing.
   The printer shut down while it was homing or probing.: The printer shut down while it was homing or probing.
@@ -5638,6 +5666,7 @@ translations:
   The tool change under way finished, and the tool was not parked: The tool change under way finished, and the tool was not parked
   The tool change under way finished, and {} was not put back on the carriage: The tool change under way finished, and {} was not put back on the carriage
   The tool list is read when HelixScreen connects. Restart now to apply the change.: The tool list is read when HelixScreen connects. Restart now to apply the change.
+  The toolhead drives into the cutter. Unload the filament first.: The toolhead drives into the cutter. Unload the filament first.
   The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?: The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?
   ? The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?
   : The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?
@@ -5721,6 +5750,8 @@ translations:
   Needs a newer Moonraker to hold uploads.: "Needs a newer Moonraker to hold uploads."
   This applies now. Klipper's extrusion limit follows at its next restart.: This applies now. Klipper's extrusion limit follows at its next restart.
   This button controls: This button controls
+  This calibration cannot run on this printer.: This calibration cannot run on this printer.
+  This calibration is not available on this printer: This calibration is not available on this printer
   This calibration uses the paper friction method to set your Z-offset.: This calibration uses the paper friction method to set your Z-offset.
   This cannot be undone.: This cannot be undone.
   This channel offers v{}, older than the installed v{}. Anything added since then will be removed.: This channel offers v{}, older than the installed v{}. Anything added since then will be removed.
@@ -5828,6 +5859,7 @@ translations:
   This screen can't download videos over HTTPS. Scan the code with your phone to watch the timelapse.: This screen can't download videos over HTTPS. Scan the code with your phone to watch the timelapse.
   This screen can't play videos: This screen can't play videos
   This screen can't play videos. Scan the code with your phone to watch the timelapse.: This screen can't play videos. Scan the code with your phone to watch the timelapse.
+  This screen goes on once the printer is back.: This screen goes on once the printer is back.
   This sets the nozzle size in the printer config.: This sets the nozzle size in the printer config.
   This slot feeds no tool: This slot feeds no tool
   This spool ran out, so the CFS cannot pull the leftover filament back.: This spool ran out, so the CFS cannot pull the leftover filament back.
@@ -6047,6 +6079,7 @@ translations:
   Turn the nozzle heater off first: Turn the nozzle heater off first
   Turn the pairing code off on the printer's own screen.: Turn the pairing code off on the printer's own screen.
   Turn the picture to match how the screen is mounted. Applies after restart.: Turn the picture to match how the screen is mounted. Applies after restart.
+  Turn the printer off, wait ten seconds, then turn it back on.: Turn the printer off, wait ten seconds, then turn it back on.
   Turn the printer's lights on or off: Turn the printer's lights on or off
   Two belt paths: Two belt paths
   Two configuration sections define the same command.: Two configuration sections define the same command.
@@ -6111,6 +6144,7 @@ translations:
   Unload the CFS filament before enabling bypass: Unload the CFS filament before enabling bypass
   Unload the current filament first, then load {}.: Unload the current filament first, then load {}.
   Unload the current filament, then continue. The extruder and the top of its filament path must be reachable by hand.: Unload the current filament, then continue. The extruder and the top of its filament path must be reachable by hand.
+  Unload the filament first. The printer is power cycled halfway through.: Unload the filament first. The printer is power cycled halfway through.
   Unload the filament from the toolhead by hand, then reconnect the Box or restart.: Unload the filament from the toolhead by hand, then reconnect the Box or restart.
   Unload the head, or pull the leftover filament out of its feed tube, then load the head again.: Unload the head, or pull the leftover filament out of its feed tube, then load the head again.
   Unload the toolhead by hand, then load again.: Unload the toolhead by hand, then load again.
@@ -6464,6 +6498,7 @@ translations:
   Z homing was asked for before X and Y were homed.: Z homing was asked for before X and Y were homed.
   Z is at its limit ({}mm): Z is at its limit ({}mm)
   Z jog feedrate: Z jog feedrate
+  Z motor: Z motor
   Z motor calibration failed: Z motor calibration failed
   Z offset: Z offset
   Z offset by material: Z offset by material
@@ -6493,6 +6528,7 @@ translations:
   Z-offset saved ({:+.3f}mm). Klipper restarting...: Z-offset saved ({:+.3f}mm). Klipper restarting...
   Z-offset saved - Klipper restarting...: Z-offset saved - Klipper restarting...
   'Z-offset saving is off, so HelixScreen did not save this. Klipper holds it until the next config save.': 'Z-offset saving is off, so HelixScreen did not save this. Klipper holds it until the next config save.'
+  Z1 motor: Z1 motor
   'Z:': 'Z:'
   'Z: 0.000': 'Z: 0.000'
   Zone {:.0f}-{:.0f} Hz: Zone {:.0f}-{:.0f} Hz
@@ -6777,6 +6813,7 @@ translations:
   '{} days': '{} days'
   '{} detected': '{} detected'
   '{} did not arrive; nothing was sent': '{} did not arrive; nothing was sent'
+  '{} did not finish': '{} did not finish'
   '{} did not finish, and the printer is still running its command. The next step starts once the printer is idle.': '{} did not finish, and the printer is still running its command. The next step starts once the printer is idle.'
   '{} did not run': '{} did not run'
   '{} did not switch to {}. The print continued without switching.': '{} did not switch to {}. The print continued without switching.'
@@ -6794,6 +6831,7 @@ translations:
   '{} filament is tangled': '{} filament is tangled'
   '{} filament sensors available': '{} filament sensors available'
   '{} filament • {}': '{} filament • {}'
+  '{} finished': '{} finished'
   '{} firmware': '{} firmware'
   '{} firmware can only be updated from its own screen app.': '{} firmware can only be updated from its own screen app.'
   '{} firmware updates are managed by its own tools.': '{} firmware updates are managed by its own tools.'
@@ -6891,6 +6929,7 @@ translations:
   '{} steps never run · about {} min': '{} steps never run · about {} min'
   '{} steps · about {} min': '{} steps · about {} min'
   '{} steps · {} min': '{} steps · {} min'
+  '{} stopped': '{} stopped'
   '{} target set to {}°C': '{} target set to {}°C'
   '{} temperature reading failed': '{} temperature reading failed'
   '{} things left to confirm': '{} things left to confirm'

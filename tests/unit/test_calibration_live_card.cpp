@@ -24,9 +24,9 @@ TEST_CASE("the live card picks its view, badge and warning from the step's kind"
     CHECK(shaper.badge_tone == 3);
     CHECK_FALSE(shaper.hot);
 
-    const auto belt = helix::ui::live_card_text(StepKind::BeltTension, live);
-    CHECK(belt.kind == LiveKind::Belt);
-    CHECK(belt.badge_tone == 1);
+    const auto routine = helix::ui::live_card_text(StepKind::Firmware, live);
+    CHECK(routine.kind == LiveKind::None);
+    CHECK(routine.badge_tone == 1);
 
     const auto other = helix::ui::live_card_text(StepKind::ZOffset, live);
     CHECK(other.kind == LiveKind::None);

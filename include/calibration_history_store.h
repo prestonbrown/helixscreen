@@ -41,15 +41,31 @@ struct HistoryEntry {
 /// Step id to its last result.
 using History = std::map<std::string, HistoryEntry>;
 
+/// Where a firmware routine (calibration_routines.h) stopped for a power cycle:
+/// the routine, the way it runs, and the action it goes on with once the
+/// printer is back. Kept with the history so a restart of this app, which a
+/// power cycle of a printer running it brings, still finds it.
+struct ResumePoint {
+    std::string routine;
+    int variant = 0;
+    int action = 0;
+    bool operator==(const ResumePoint& o) const {
+        return routine == o.routine && variant == o.variant && action == o.action;
+    }
+};
+
 /// The calendar date of a "YYYY-MM-DD" string, nullopt for anything else.
 [[nodiscard]] std::optional<std::tm> parse_iso_date(std::string_view text);
 /// @p t's local date as "YYYY-MM-DD".
 [[nodiscard]] std::string iso_date(std::time_t t);
 
-[[nodiscard]] nlohmann::json history_to_json(const History& h);
+[[nodiscard]] nlohmann::json history_to_json(const History& h,
+                                             const std::optional<ResumePoint>& resume = {});
 /// nullopt for a wrong version or a document of the wrong shape; a malformed
 /// entry is dropped and the rest kept.
 [[nodiscard]] std::optional<History> history_from_json(const nlohmann::json& j);
+/// The document's resume point; nullopt for none or a malformed one.
+[[nodiscard]] std::optional<ResumePoint> resume_from_json(const nlohmann::json& j);
 
 /// This printer's calibration history. Main thread only: load() and record()
 /// hand Moonraker's answers back through the update queue.
@@ -66,6 +82,14 @@ class CalibrationHistory {
     void record(IMoonrakerAPI& api, const std::string& step_id, const std::string& summary,
                 const nlohmann::json& values);
     void clear();
+
+    /// Keep @p point with the history, or drop the one kept (nullopt). Set
+    /// before a load answers, it waits for the load as record() does.
+    void set_resume(IMoonrakerAPI& api, std::optional<ResumePoint> point);
+    /// The routine waiting to go on after a power cycle, or nullopt.
+    [[nodiscard]] const std::optional<ResumePoint>& resume() const {
+        return resume_;
+    }
 
     /// @p step_id's last result, or nullptr when it never ran.
     [[nodiscard]] const HistoryEntry* entry(const std::string& step_id) const;
@@ -90,11 +114,14 @@ class CalibrationHistory {
   private:
     void bump();
     void save(IMoonrakerAPI& api);
-    void merge_loaded(IMoonrakerAPI& api, History loaded);
+    void merge_loaded(IMoonrakerAPI& api, History loaded, std::optional<ResumePoint> resume);
 
     History history_;
     /// Recorded while no load has succeeded, not yet merged with its answer.
     History pending_;
+    std::optional<ResumePoint> resume_;
+    /// set_resume() ran while no load had succeeded: its point replaces the loaded one.
+    bool resume_pending_ = false;
     /// A load() has answered with the stored history, or that there is none.
     bool loaded_ = false;
     uint64_t generation_ = 0;

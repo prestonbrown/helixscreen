@@ -76,9 +76,8 @@ LiveCardText live_card_text(StepKind kind, const StepLive& live) {
         t.badge_tone = 3;
         t.warn = lv_tr("It is loud. This is normal.");
         break;
-    case StepKind::BeltTension:
-        t.kind = LiveKind::Belt;
-        t.what = lv_tr("The tensioners pull each belt to its target");
+    case StepKind::Firmware:
+        t.what = lv_tr("The printer runs its own calibration routine");
         t.badge = lv_tr("MOTORS");
         t.badge_tone = 1;
         t.warn = lv_tr("Keep hands clear");

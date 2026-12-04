@@ -371,7 +371,8 @@ src/ui/calibration/ui_panel_belt_tension.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/ui_panel_calibration_pid.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/ui_heater_response_sketch.cpp  # only the heater calibration panel draws it
 src/ui/calibration/ui_panel_calibration_tool_offset.cpp  # not in the v1 Core+AMS cut
-src/ui/calibration/ui_belt_cutter_cal.cpp  # not in the v1 Core+AMS cut
+src/ui/calibration/ui_calibration_routine_overlay.cpp  # the routine screen; its ScriptedStep drives the printer outside the v1 Core+AMS cut
+src/ui/calibration/scripted_step.cpp  # only the excluded routine screen runs it
 src/ui/calibration/ui_stepper_resonance_cal_modal.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/ui_calibration_holds.cpp  # its routine starter serves only screens outside the v1 Core+AMS cut
 src/calibration/calibration_result_choices.cpp  # its result pages are on screens outside the v1 Core+AMS cut

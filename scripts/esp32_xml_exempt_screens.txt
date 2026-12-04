@@ -14,6 +14,7 @@ belt_names_modal.xml
 belt_retest_menu.xml
 calibration_pa_panel.xml
 calibration_pid_panel.xml
+calibration_routine_overlay.xml
 calibration_run_overlay.xml
 calibration_tool_offset_panel.xml
 calibration_zoffset_panel.xml
@@ -61,8 +62,6 @@ memory_stats_overlay.xml
 motor_ripple_panel.xml
 pa_nonlinear_overlay.xml
 pa_tuning_overlay.xml
-tip_forming_overlay.xml
-touch_calibration_overlay.xml
 panel_belt_tension.xml
 printer_image_tagger_overlay.xml
 qr_scanner_overlay.xml
@@ -82,7 +81,9 @@ timelapse_player_overlay.xml
 timelapse_settings_overlay.xml
 timelapse_video_card.xml
 timelapse_videos_overlay.xml
+tip_forming_overlay.xml
 toolhead_preset_config_modal.xml
+touch_calibration_overlay.xml
 update_notify_modal.xml
 wizard_ams_identify.xml
 wizard_appearance.xml

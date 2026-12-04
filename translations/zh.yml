@@ -816,6 +816,7 @@ translations:
   Calibrate X: 校准 X 轴
   Calibrate Y: 校准 Y 轴
   Calibrate All Tools: 校准所有工具
+  Calibrate a motor the firmware reports as uncalibrated: "校准固件报告未校准的电机"
   Calibrate at: 校准温度
   Calibrate bed: 校准热床
   Calibrate heater: 校准加热器
@@ -823,6 +824,8 @@ translations:
   Calibrate now: '立即校准'
   Calibrate nozzle: 校准喷嘴
   Calibrate part fan: 校准模型风扇
+  Calibrate the extruder motor's encoder, then its offset: "先校准挤出机电机的编码器，再校准其偏移"
+  Calibrate the scanning probe against the nozzle probe's Z zero: "以喷嘴探针的Z零点校准扫描探针"
   Calibrate this printer, step by step: '分步校准此打印机'
   Calibrate tool offsets?: 校准工具偏移？
   Calibrate which tools?: 校准哪些工具？
@@ -832,6 +835,10 @@ translations:
   Calibrating: 正在校准
   Calibrating Probe...: 正在校准探针...
   Calibrating bed mesh...: 正在校准热床网格...
+  Calibrating the extruder encoder: "正在校准挤出机编码器"
+  Calibrating the extruder offset: "正在校准挤出机偏移"
+  Calibrating the motor: "正在校准电机"
+  Calibrating the probe: "正在校准探针"
   Calibrating {} axis...: '正在校准 {} 轴...'
   Calibrating...: 正在校准...
   Calibrating... (about 1 minute): 校准中...（约1分钟）
@@ -1302,6 +1309,7 @@ translations:
   Continue the earlier tuning?: "继续之前的调校？"
   Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes.: '在{}上继续打印？打印机会将剩余打印转到该工具头，加热后继续。'
   Continue with the remaining steps, or stop the calibration?: '继续剩余步骤，还是停止校准？'
+  Continue {} from where it stopped.: "从停止处继续{}。"
   Continues from {} on runout: '用尽时从{}继续'
   Control optional print start features: 控制可选的打印启动功能
   Control power relays and smart outlets: 控制电源继电器和智能插座
@@ -1890,6 +1898,7 @@ translations:
   Extruder and CFS disagree on filament state — inspect both sensors: 挤出机与 CFS 对耗材状态的判断不一致。请检查两个传感器
   Extruder distances and sensor configuration: '挤出机距离与传感器配置'
   Extruder heats automatically based on material: 挤出机根据材料自动加热
+  Extruder motor calibration: "挤出机电机校准"
   Extruder motor calibration failed: 挤出机电机校准失败
   Extruder to Nozzle: '挤出机至喷嘴'
   Extruder too cold: 挤出机温度过低
@@ -2174,6 +2183,7 @@ translations:
   Filter: "滤网"
   Filter Fan: '过滤风扇'
   Find the print speeds that shake the printer: '找出使打印机抖动的打印速度'
+  Finding the cutter: "正在定位切刀"
   Finding where the print stopped...: 正在查找打印停止的位置...
   Fine: 细调
   Fine Inner: 细调内圈
@@ -2854,6 +2864,7 @@ translations:
   Last measured: '上次测量'
   Last print canceled: 上次打印已取消
   Last print failed: 上次打印失败
+  Last run {}: "上次运行 {}"
   Last tuned {}: 上次调校：{}
   Later: 稍后
   Layer: 层
@@ -3036,6 +3047,7 @@ translations:
   Lost the printer.: "与打印机失去连接。"
   'Lot # (optional)': 批号（可选）
   Lot/Batch Nr: 批次号
+  Loud: "噪音大"
   Loud and hot at times.: 有时噪音大且很烫。
   Loud at times.: 有时噪音大。
   Low Memory: 内存不足
@@ -3239,6 +3251,7 @@ translations:
   Motion: 运动
   'Motion sensor stuck: filament is still at the feeder. Resume to feed it.': '运动传感器卡住：耗材仍在送料器中。继续即可送入。'
   Motion timed out: 运动超时
+  Motor calibration: "电机校准"
   Motor controller error: 电机控制器错误
   Motor drive fault: 电机驱动器故障
   Motor driver fault: '电机驱动器故障'
@@ -3261,6 +3274,7 @@ translations:
   Move speed multipliers: '移动速度倍率'
   ? Move the axis away from the switch and run QUERY_ENDSTOPS. If it still reads TRIGGERED, invert the pin or replace the switch.
   : 请将该轴移离开关并运行 QUERY_ENDSTOPS。如果仍显示 TRIGGERED，请反转引脚或更换开关。
+  Move the printhead to the middle and the bed to the bottom by hand.: "用手将工具头移到中间，并将热床移到最低处。"
   Move the toolhead end to end by hand to spread it.: "用手将工具头从一端移到另一端，使其分布均匀。"
   'Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings.': 移动打印头、归位轴、调平热床，并微调温度、风扇及其他运动设置。
   Move would go past the printer's limits: 移动将超出打印机的限位
@@ -3307,6 +3321,7 @@ translations:
   Needs attention: 需要处理
   Needs repair from a web interface: '需要通过网页界面修复'
   Needs the {} package to switch spools: '切换料盘需要 {} 插件'
+  Needs you: "需要你操作"
   "Needs you, about {}": "需要你操作，约 {}"
   "Needs you, about {}: {}": "需要你操作，约 {}：{}"
   'Needs {}x{} free: remove or shrink a widget first': 需要 {}x{} 空位。请先移除或缩小小组件
@@ -3877,6 +3892,7 @@ translations:
   Post-Sensor Clear: '传感器触发后额外移动'
   Power: 电源
   Power Devices: 电源设备
+  Power cycle: "重新上电"
   Power devices Moonraker can switch. Turn them on and off on the Power screen.: 'Moonraker 可开关的电源设备。在电源界面开关。'
   Power off and check the bed cable connection.: '请断电并检查热床线缆连接。'
   Power off and check the chamber sensor cable.: '请断电并检查腔体传感器线缆。'
@@ -4094,6 +4110,7 @@ translations:
   Probe controls, accuracy test, and settings: 探针控制、精度测试和设置
   Probe readings disagree: '探针读数不一致'
   Probe readings don't agree: 探针读数不一致
+  Probe scan calibration: "探针扫描校准"
   Probe the bed: 探测热床
   Probe triggered too early: '探针过早触发'
   Probing Bed Mesh: 正在探测热床网格
@@ -4516,6 +4533,7 @@ translations:
   Run everything again · about {} min: '全部重新运行 · 约 {} 分钟'
   Run filament load/unload even when the nozzle is cold (for macros that heat the nozzle themselves): 即使喷嘴处于冷态也执行耗材加载/卸载（适用于自行加热喷嘴的宏）
   Run it again: '再次运行'
+  Run it when the printer asks for it, or to troubleshoot a motor.: "在打印机提示时运行，或用于排查电机问题。"
   Run stopped: '运行已停止'
   Run test sequence on all lanes: '在所有耗材通道运行测试流程'
   Run the HelixScreen installer with --update from a terminal on this printer. Scan for the command for your platform.: 在本打印机的终端中运行 HelixScreen 安装程序并加上 --update。扫码获取适用于你的平台的命令。
@@ -4641,6 +4659,9 @@ translations:
   Saving calibration...: 正在保存校准...
   Saving config... Klipper will restart.: 正在保存配置... Klipper 将重启。
   Saving offsets...: 正在保存偏移...
+  Saving the configuration: "正在保存配置"
+  Saving the configuration failed.: "保存配置失败。"
+  Saving the configuration...: "正在保存配置..."
   Saving the position and parking the toolhead.: 正在保存位置并驻留工具头。
 
   Saving to {}: '正在保存到 {}'
@@ -5142,6 +5163,7 @@ translations:
   : 切回 PID 会改变此加热器的控制方式，随后会进行校准。这需要在工作温度下耗时数分钟。
   Switching back to PID requires a config change and Klipper restart.: 切回 PID 需要修改配置并重启 Klipper。
   Switching heater control to MPC. Klipper will restart.: 正在将加热控制切换为 MPC。Klipper 将重启。
+  Switching the motors off: "正在关闭电机"
   Switching to MPC changes how this heater is controlled, then calibrates it. That takes several minutes at temperature.: 切换到 MPC 会改变此加热器的控制方式，随后会进行校准。这需要在工作温度下耗时数分钟。
   Switching to MPC requires a config change and Klipper restart.: 切换到 MPC 需要修改配置并重启 Klipper。
   Switching to {}. The printer heats and purges it, then resumes the print.: "正在切换到 {}。打印机会加热并冲刷它，然后继续打印。"
@@ -5239,6 +5261,7 @@ translations:
   Tension Belts: "张紧皮带"
   'Tensioner: {}': "张紧器：{}"
   Tensioning belts...: "正在张紧皮带..."
+  Tensioning the belts: "正在张紧皮带"
   Tertiary: 第三
   Test: 测试
   Test All Lanes: '测试所有耗材通道'
@@ -5560,6 +5583,7 @@ translations:
   The printer did not change its bed check: '打印机未更改热床检查'
   'The printer did not change its bed check: {}': '打印机未更改热床检查：{}'
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': '打印机未确认打印已开始 ({})。它仍可能开始：再次开始前请检查打印机。'
+  The printer did not finish the calibration.: "打印机未完成校准。"
   The printer did not report its toolhead limits.: '打印机未报告其工具头限制。'
   The printer did not reset the filter: '打印机未重置滤网'
   The printer did not say whether it is printing. Try again.: '打印机未报告是否正在打印。请重试。'
@@ -5584,6 +5608,7 @@ translations:
 
   The printer homes, then probes each screw position.: "打印机先归位，然后探测每个螺丝位置。"
   The printer is already resuming the print: '打印机已在恢复打印'
+  The printer is back: "打印机已恢复"
   The printer is busy. Run the check when no print or other motion is in progress.: '打印机正忙。请在没有打印或其他运动进行时运行检查。'
   The printer is finishing a step's command. Save once it is done.: "打印机正在完成某个步骤的命令。完成后再保存。"
   The printer is not connected.: '打印机未连接。'
@@ -5591,6 +5616,7 @@ translations:
   The printer is not ready.: "打印机未就绪。"
   The printer is not reporting its toolheads: '打印机未上报其工具头'
   The printer is restarting into the new firmware.: '打印机正在以新固件重启。'
+  The printer is running the calibration. Stopping it now stops the printer at once and restarts its firmware.: "打印机正在校准。现在停止会立即停止打印机并重启其固件。"
   The printer is shut down.: '打印机已关机。'
   ? The printer is using this value until Klipper restarts. To keep it, add it as pressure_advance in this tool's extruder section of printer.cfg.
   : '打印机会使用此值直到 Klipper 重启。如需保留，请将其作为 pressure_advance 添加到 printer.cfg 中此工具的挤出机段。'
@@ -5616,11 +5642,13 @@ translations:
   'The printer refused that port: check the port (Moonraker is usually 7125).': "打印机拒绝了该端口:请检查端口(Moonraker 通常为 7125)。"
   The printer refused the command that puts its speed limits back. Restart Klipper before printing.: '打印机拒绝了恢复其速度限制的命令。打印前请重启 Klipper。'
   The printer rejected the filament configuration. The print was not started.: 打印机拒绝了该耗材配置。打印未启动。
+  The printer reported an error.: "打印机报告了错误。"
   The printer reports measured fan speeds. HelixScreen shows them on the Fans screen.: '打印机会报告测得的风扇转速。HelixScreen 在风扇界面显示。'
   The printer reports no lane record, so only clearing the extruder can unload it.: '打印机没有耗材通道记录，所以只能通过清空挤出机来卸载。'
   The printer reports this flow type: "此流量类型由打印机自行报告"
   'The printer requires an encrypted connection, but it rejected the encrypted job: HTTP {} {}': '打印机要求加密连接，但拒绝了加密的任务：HTTP {} {}'
   The printer requires an encrypted connection, but the encrypted connection to {}:{} failed: '打印机要求加密连接，但与 {}:{} 的加密连接失败'
+  The printer runs its own calibration routine: "打印机正在运行其自带的校准程序"
   The printer shut down: '打印机已关闭'
   The printer shut down while homing or probing.: '打印机在归位或探测时关闭。'
   The printer shut down while it was homing or probing.: 打印机在归位或探测时关机。
@@ -5674,6 +5702,7 @@ translations:
   The tool change under way finished, and the tool was not parked: '正在进行的换工具已完成，工具未停放'
   The tool change under way finished, and {} was not put back on the carriage: '正在进行的换工具已完成，{}未放回打印头'
   The tool list is read when HelixScreen connects. Restart now to apply the change.: '工具列表在 HelixScreen 连接时读取。立即重启以应用更改。'
+  The toolhead drives into the cutter. Unload the filament first.: "工具头会移动到切刀处。请先退出耗材。"
   The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?: 工具头内有耗材，但没有 AMS 槽位报告已装载。请在打印前手动取出耗材。仍要开始打印吗？
   ? The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?
   : '工具头内有耗材，但没有 AMS 槽位报告已装载。在清空之前，打印机可能拒绝装载槽位。仍要开始打印吗？'
@@ -5757,6 +5786,8 @@ translations:
   Needs a newer Moonraker to hold uploads.: "需要更新的 Moonraker 才能暂缓上传。"
   This applies now. Klipper's extrusion limit follows at its next restart.: "立即生效。Klipper 的挤出限制将在下次重启时更新。"
   This button controls: 此按钮控制
+  This calibration cannot run on this printer.: "此校准无法在这台打印机上运行。"
+  This calibration is not available on this printer: "此校准在这台打印机上不可用"
   This calibration uses the paper friction method to set your Z-offset.: 此校准使用纸张摩擦法设置 Z 偏移。
   This cannot be undone.: 此操作无法撤销。
   This channel offers v{}, older than the installed v{}. Anything added since then will be removed.: '此通道提供 v{}，早于已安装的 v{}。此后新增的内容都将被移除。'
@@ -5867,6 +5898,7 @@ translations:
   This screen can't download videos over HTTPS. Scan the code with your phone to watch the timelapse.: '此屏幕无法通过 HTTPS 下载视频。用手机扫描二维码观看延时摄影。'
   This screen can't play videos: '此屏幕无法播放视频'
   This screen can't play videos. Scan the code with your phone to watch the timelapse.: '此屏幕无法播放视频。用手机扫描二维码观看延时摄影。'
+  This screen goes on once the printer is back.: "打印机恢复后，此屏幕将继续。"
   This sets the nozzle size in the printer config.: "这会在打印机配置中设置喷嘴尺寸。"
   This slot feeds no tool: '此槽位不向任何工具供料'
   This spool ran out, so the CFS cannot pull the leftover filament back.: '此料盘已用完，CFS 无法将剩余耗材抽回。'
@@ -6086,6 +6118,7 @@ translations:
   Turn the nozzle heater off first: 请先关闭喷嘴加热器
   Turn the pairing code off on the printer's own screen.: '请在打印机本身的屏幕上关闭配对码。'
   Turn the picture to match how the screen is mounted. Applies after restart.: 旋转画面以匹配屏幕的安装方向。重启后生效。
+  Turn the printer off, wait ten seconds, then turn it back on.: "关闭打印机，等待十秒，然后重新开机。"
   Turn the printer's lights on or off: 开启或关闭打印机灯光
   Two belt paths: 两条皮带路径
   Two configuration sections define the same command.: '两个配置段定义了同一个命令。'
@@ -6148,6 +6181,7 @@ translations:
   Unload the CFS filament before enabling bypass: '启用旁通前请先卸载 CFS 耗材'
   Unload the current filament first, then load {}.: 请先卸载当前耗材，然后加载 {}。
   Unload the current filament, then continue. The extruder and the top of its filament path must be reachable by hand.: "请先卸载当前耗材,然后继续。挤出机和耗材路径顶部必须用手能够到。"
+  Unload the filament first. The printer is power cycled halfway through.: "请先退出耗材。中途需要将打印机断电重启。"
   Unload the filament from the toolhead by hand, then reconnect the Box or restart.: 请手动从工具头卸载耗材，然后重新连接料盒或重启。
   Unload the head, or pull the leftover filament out of its feed tube, then load the head again.: '请卸载该工具头，或将残留耗材从送料管中拉出，然后重新装载。'
   Unload the toolhead by hand, then load again.: 请手动卸载工具头，然后重新加载。
@@ -6497,6 +6531,7 @@ translations:
   Z homing was asked for before X and Y were homed.: 'X 和 Y 归位前就请求了 Z 归位。'
   Z is at its limit ({}mm): Z 轴已到达限位 ({}mm)
   Z jog feedrate: Z 轴移动速度
+  Z motor: "Z电机"
   Z motor calibration failed: Z 电机校准失败
   Z offset: 'Z 偏移'
   Z offset by material: "按材料 Z 偏移"
@@ -6526,6 +6561,7 @@ translations:
   Z-offset saved ({:+.3f}mm). Klipper restarting...: Z 偏移已保存 ({:+.3f}mm)。Klipper 正在重启...
   Z-offset saved - Klipper restarting...: Z 偏移已保存 - Klipper 重启中...
   'Z-offset saving is off, so HelixScreen did not save this. Klipper holds it until the next config save.': 'Z 偏移保存已关闭，因此 HelixScreen 未保存此值。Klipper 会保留它，直到下次保存配置。'
+  Z1 motor: "Z1电机"
   'Z:': 'Z:'
   'Z: 0.000': 'Z: 0.000'
   Zone {:.0f}-{:.0f} Hz: "区间 {:.0f}-{:.0f} Hz"
@@ -6816,6 +6852,7 @@ translations:
   '{} days': "{} 天"
   '{} detected': '检测到{}'
   '{} did not arrive; nothing was sent': '{} 未到位；未发送任何指令'
+  '{} did not finish': "{}未完成"
   '{} did not finish, and the printer is still running its command. The next step starts once the printer is idle.': "{} 未完成，打印机仍在运行其命令。打印机空闲后开始下一步。"
   '{} did not run': "{} 未运行"
   '{} did not switch to {}. The print continued without switching.': '{} 未切换到 {}。打印在未切换的情况下继续。'
@@ -6833,6 +6870,7 @@ translations:
   '{} filament is tangled': '{} 耗材打结'
   '{} filament sensors available': '{} 个耗材传感器可用'
   '{} filament • {}': '耗材 {} • {}'
+  '{} finished': "{}已完成"
   '{} firmware': '{} 固件'
   '{} firmware can only be updated from its own screen app.': '{} 固件只能通过其自带的屏幕应用更新。'
   '{} firmware updates are managed by its own tools.': '{} 固件更新由其自带的工具管理。'
@@ -6930,6 +6968,7 @@ translations:
   '{} steps never run · about {} min': '{} 个步骤从未运行 · 约 {} 分钟'
   '{} steps · about {} min': '{} 个步骤 · 约 {} 分钟'
   '{} steps · {} min': '{} 个步骤 · {} 分钟'
+  '{} stopped': "{}已停止"
   '{} target set to {}°C': '{} 目标已设为 {}°C'
   '{} temperature reading failed': '{} 温度读取失败'
   '{} things left to confirm': 还有 {} 项待确认

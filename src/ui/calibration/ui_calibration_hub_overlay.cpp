@@ -27,7 +27,8 @@ namespace helix::ui {
 bool tile_shows_reading(calibration::StepKind kind) {
     using calibration::StepKind;
     switch (kind) {
-    case StepKind::CutterPosition:
+    // A routine's summary, when it has one, is the way it ran ("X belt").
+    case StepKind::Firmware:
     case StepKind::ZOffset:
     case StepKind::Heaters:
     case StepKind::BedMesh:
@@ -35,7 +36,6 @@ bool tile_shows_reading(calibration::StepKind kind) {
     case StepKind::PressureAdvanceTuning:
         return true;
     // A result per axis, belt, screw, tool or band: the step's own screen shows it.
-    case StepKind::BeltTension:
     case StepKind::InputShaper:
     case StepKind::BeltCompare:
     case StepKind::BedScrews:

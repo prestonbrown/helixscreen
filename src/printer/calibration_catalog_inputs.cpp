@@ -5,6 +5,7 @@
 #include "ams_state.h"
 #include "ams_tip_forming.h"
 #include "calibration_config_results.h"
+#include "calibration_routines.h"
 #include "pid_calibrate_tolerance.h"
 #include "printer_capabilities_state.h"
 #include "printer_detector.h"
@@ -47,8 +48,7 @@ CatalogInputs catalog_inputs_from(const PrinterState& state) {
     in.has_probe = has(Capability::HasProbe);
     in.has_bed_mesh = has(Capability::HasBedMesh);
     in.has_accelerometer = has(Capability::HasAccelerometer);
-    in.can_tension_belts = has(Capability::CanTensionBelts);
-    in.can_calibrate_cutter = has(Capability::CanCalibrateCutter);
+    in.routines = available_routine_ids(state.get_discovery());
     in.has_pa_cal = has(Capability::HasPaCal);
     in.has_tool_offset_cal = has(Capability::HasToolOffsetCal);
     in.has_screws_tilt = has(Capability::HasScrewsTilt);

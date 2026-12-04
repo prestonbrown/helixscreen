@@ -27,6 +27,9 @@ cover those. The end-user view is [docs/user/guide/calibration.md](../user/guide
 | File | Purpose |
 |------|---------|
 | `include/calibration_catalog.h`, `src/printer/calibration_catalog.cpp` | The step catalog: `StepKind`, `Tier`, `Prereq`, `StepInfo`, `CatalogInputs`, `applicable_steps()`. No LVGL |
+| `include/calibration_routines.h`, `src/printer/calibration_routines.cpp` | Firmware routines as data: `RoutineInfo` per routine, a provider table of firmwares, each routine's `RoutineVariant`s and `RoutineAction`s. No LVGL |
+| `include/scripted_step.h`, `src/ui/calibration/scripted_step.cpp` | `ScriptedStep`: runs any routine as a `CalibrationStep` through a `RoutineHost`; `PowerCycleLatch` |
+| `include/ui_calibration_routine_overlay.h`, `src/ui/calibration/ui_calibration_routine_overlay.cpp`, `ui_xml/calibration_routine_overlay.xml` | The one screen every routine runs on, and the resume after a power cycle |
 | `include/calibration_catalog_inputs.h`, `src/printer/calibration_catalog_inputs.cpp` | `catalog_inputs_from()`: fills `CatalogInputs` from the live `PrinterState` and the printer database |
 | `include/calibration_step.h` | The step interface the run drives: `CalibrationStep`, `StepContext`, `StepOutcome`, `StepProgress`, `StepResult` |
 | `include/calibration_run.h`, `src/calibration/calibration_run.cpp` | The run engine: `guided_run_steps()`, `picked_by_default()`, `prereq_lines()`, `CalibrationRun`, `RunFinisher`. No LVGL |
@@ -48,6 +51,7 @@ cover those. The end-user view is [docs/user/guide/calibration.md](../user/guide
 | `include/ui_tip_forming_overlay.h`, `src/ui/calibration/ui_tip_forming_overlay.cpp`, `ui_xml/tip_forming_overlay.xml`, `src/ui/calibration/ui_tip_forming_sketch.cpp` | Calibration -> Tip Forming, with `<hotend_side_view>` and `<tip_shape_sketch>` |
 
 Tests: `tests/unit/test_calibration_catalog.cpp` (`[calibration_catalog]`),
+`tests/unit/test_calibration_routines.cpp` (`[calibration_routines]`),
 `tests/unit/test_calibration_run.cpp` and `tests/unit/test_calibration_run_finish.cpp`
 (`[calibration_run]`), `tests/unit/test_calibration_history.cpp` (`[calibration_history]`,
 `[calibration_hub]`), `tests/unit/test_save_config_watch.cpp` (`[save_config]`),
@@ -64,32 +68,33 @@ Tests: `tests/unit/test_calibration_catalog.cpp` (`[calibration_catalog]`),
 
 ### What a step is
 
-The catalog knows thirteen steps (`kStepCount`), each a row of `kSteps` in
-`src/printer/calibration_catalog.cpp#helix::calibration`. A row holds the facts a step has on a
-printer with no database tier for it: its stable id (also its history key), its untranslated name,
-its default tier, its time in minutes, whether it heats, is loud, moves the machine or needs the
-owner's hands, and its prerequisites. **Row order is the run order**; `StepInfo::order` records
-it.
+The catalog knows `kStepCount` steps: the firmware routines first, one row per
+`RoutineInfo` of `src/printer/calibration_routines.cpp` (see "Firmware routines" below), then
+the catalog's own steps, each a row of `kBuiltin` in
+`src/printer/calibration_catalog.cpp#helix::calibration`. `steps_table()` joins the two. A row
+holds the facts a step has on a printer with no database tier for it: its stable id (also its
+history key), its untranslated name, its default tier, its time in minutes, whether it heats, is
+loud, moves the machine, needs the owner's hands or a power cycle, and its prerequisites. **Row
+order is the run order**; `StepInfo::order` records it.
 
 ```cpp
-constexpr std::array<StepRow, kStepCount> kSteps{{
-    {StepKind::BeltTension, "belt_tension", TR_NOOP("Belt tension"), Tier::Recommended, 3,
-     false, true, true, false, kPrereqBedClear},
-    {StepKind::CutterPosition, "cutter", TR_NOOP("Cutter position"), Tier::Recommended, 2,
-     false, false, true, false, kPrereqBedClear},
+constexpr std::array<StepRow, kBuiltinCount> kBuiltin{{
     {StepKind::ZOffset, "z_offset", TR_NOOP("Z offset"), Tier::Recommended, 5,
      false, false, true, false, kPrereqBedClear | kPrereqBuildPlate},
     {StepKind::Heaters, "heaters", TR_NOOP("Heaters"), Tier::Recommended, 10,
      true, false, false, false, kPrereqBuildPlate},
     // ... bed_mesh, input_shaper, pressure_advance, belt_compare, bed_screws,
-    // tool_offsets, vertical_artifact, pa_tuning, vibration_check
+    // tool_offsets, vertical_artifact, pa_tuning, vibration_check, tip_forming
 }};
 ```
 
 | Id | Name | Default tier | Shown when |
 |----|------|--------------|------------|
-| `belt_tension` | Belt tension | Recommended | `CanTensionBelts` (motorized tensioning, K2 family) |
-| `cutter` | Cutter position | Recommended | `CanCalibrateCutter` |
+| `motor_calibration` | Motor calibration | OnRequest | the firmware offers the routine (`CatalogInputs::routines`) |
+| `extruder_calibration` | Extruder motor calibration | OnRequest | the same |
+| `belt_tension` | Belt tension | Recommended | the same |
+| `cutter` | Cutter position | Recommended | the same |
+| `probe_scan_calibration` | Probe scan calibration | Recommended | the same |
 | `z_offset` | Z offset | Recommended | a probe, the printer does not re-apply a Z offset per head, and the tool offset calibration does not already set the reference tool's Z |
 | `heaters` | Heaters | Recommended | always |
 | `bed_mesh` | Bed mesh | Recommended | `HasBedMesh` |
@@ -101,13 +106,14 @@ constexpr std::array<StepRow, kStepCount> kSteps{{
 | `vertical_artifact` | Vertical artifact compensation | OnRequest | `HasStepperResonanceCal` |
 | `pa_tuning` | Pressure advance tuning | OnRequest | always |
 | `vibration_check` | Vertical artifact check | OnRequest | `SupportsRippleCheck` |
+| `tip_forming` | Tip forming | OnRequest | the filament system forms tips the screen can tune |
 
 The "Shown when" column is `applies()` (`src/printer/calibration_catalog.cpp#applies`), which
 mirrors the capability conditions the Advanced panel's old calibration rows used.
 
 ### applicable_steps()
 
-`applicable_steps(const CatalogInputs&)` walks `kSteps`, keeps the rows `applies()` accepts, and
+`applicable_steps(const CatalogInputs&)` walks `steps_table()`, keeps the rows `applies()` accepts, and
 adjusts each kept row for this printer:
 
 - **The Z offset step becomes hands-on** with a paper prerequisite when it is a paper test: the
@@ -185,6 +191,52 @@ whether this pick tunes it (set for a Required bed), and `price_heaters_step()` 
 share in `bed_minutes`, counted in `minutes` only while `tunes_bed` is set.
 
 ---
+
+## Firmware Routines
+
+Some calibrations are the firmware's own: a motor calibration, motorized belt tensioning, the
+cutter's position, a probe's scan model. HelixScreen only has to know whether the printer offers
+one and what to send. `calibration_routines.cpp` holds that as data, and one runner, `ScriptedStep`,
+runs any of it.
+
+- **`RoutineInfo`** (one per routine, `routine_infos()`): its catalog id, name, description,
+  warning, tier, minutes, flags and prerequisites. These rows become the catalog's first steps,
+  `StepKind::Firmware`.
+- **The provider table**: one `Provider` per firmware, recognized by a detection predicate, with a
+  `RoutineRow` per routine it runs. A row's `available` predicate reads only what the printer
+  exposes (config sections, `gcode_macro` objects); its `variants` builds the ways the routine runs
+  on this printer ("X belt", "Y belt"), each a list of `RoutineAction`s: `Gcode`, `WaitIdle`,
+  `Prompt` (art, text, button), `PowerCycle` (what the owner does) and `SaveConfig`. A row cites
+  the documentation its sequence comes from.
+- **`available_routines(hw)` / `find_routine(hw, id)`** answer for the connected printer;
+  `catalog_inputs_from()` fills `CatalogInputs::routines` from `available_routine_ids()`.
+
+| Firmware | Routine | Sequence |
+|----------|---------|----------|
+| Kalico K2 port | `motor_calibration` | per motor (X, Y; Z and Z1 with a `stepper_z1`): `MOTOR_CALIBRATE AXIS=<m>`, the hands-on prompt (printhead to the middle, bed to the bottom), the same command again |
+| | `extruder_calibration` | `MOTOR_CALIBRATE AXIS=E STAGE=encoder`, a power cycle, `MOTOR_CALIBRATE AXIS=E STAGE=offset` |
+| | `belt_tension` | `BELT_TENSION`, or `BELT_TENSION AXES=X` / `AXES=Y` |
+| | `cutter` | `CALIBRATE_CUT_POS` |
+| | `probe_scan_calibration` | mixed probe mode (`[prtouch]` and `[cartographer]`): `G28`, `PRTOUCH_SCAN_CALIBRATE` |
+
+**Running one.** Every routine tile on the Calibration screen calls `on_firmware_routine_clicked`
+with its step id. `CalibrationRoutineOverlay` shows the routine's intro (`calibration_intro`: what
+it does, its warning, its variants as chips, its badges), then runs a `ScriptedStep` over the
+chosen variant. The overlay is the step's `RoutineHost`: it shows a prompt's art and button and
+answers when it is tapped, keeps the resume point, watches for the printer coming back, and saves
+through `SaveConfigWatch`. A `WaitIdle` waits on the run's `PrinterBusyWatch`. Stop aborts the
+step; while a command runs in Klipper that is `M112` and a firmware restart, so the overlay asks
+first.
+
+**Power cycles.** At a `PowerCycle` action the step stores a `ResumePoint` (routine, variant, next
+action) in the calibration history document (`"resume"`, beside `"steps"`) and waits until the
+printer is seen gone and back (`PowerCycleLatch` over the connection and Klipper state). Where
+HelixScreen itself restarts with the printer, the history read after the reconnect brings the
+point back and the overlay opens on "The printer is back": Continue runs the rest from the stored
+action, Back gives the routine up. Ending the routine any way drops the point.
+
+Routines stay off the guided run: their results are the firmware's own, written without the
+run's one save, and a power cycle inside a run would drop every result the run had staged.
 
 ## The Calibration Screen
 
@@ -698,7 +750,7 @@ staged between the question and the save still gets the restart it needs.
 ### A step the catalog and the Calibration screen know
 
 1. **Add the kind and the row.** A `StepKind` value in `include/calibration_catalog.h`, a row in
-   `kSteps` at its place in the run order, and bump `kStepCount`. The id is permanent: it is the
+   `kBuiltin` at its place in the run order, and bump `kStepCount`. The id is permanent: it is the
    history key and the subject suffix.
 2. **Say when it applies.** A case in `applies()`, from a `CatalogInputs` field. A new field is
    filled in `catalog_inputs_from()` from a capability subject, never by asking the printer
@@ -712,6 +764,18 @@ staged between the question and the save still gets the restart it needs.
    differs from the default.
 6. **Tests.** `[calibration_catalog]` cases for `applies()` and the tier, and
    `[calibration_history]` for any reader.
+
+### A firmware routine
+
+1. **Another firmware's version of a routine the table knows**: a `Provider` row with its
+   detection predicate, and a `RoutineRow` per routine, in `calibration_routines.cpp`. Nothing
+   else changes.
+2. **A new kind of routine**: a `RoutineInfo` row at its place in the run order, bump
+   `kRoutineCount` (`include/calibration_catalog.h`), and add its tile to
+   `ui_xml/calibration_hub_overlay.xml` with `callback="on_firmware_routine_clicked"`.
+3. **Ground every predicate** in what the printer exposes, and cite the documentation or source
+   each sequence comes from beside the row.
+4. **Tests.** `[calibration_routines]`: which printers offer it, and exactly what it sends.
 
 ### A step the guided run drives
 

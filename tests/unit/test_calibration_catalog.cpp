@@ -34,15 +34,15 @@ const StepInfo* step_named(const std::vector<StepInfo>& steps, const std::string
     return nullptr;
 }
 
-/// A K2 Plus on Jacobean firmware: CFS cutter, motorized belts, its PRTouch probe, an
-/// accelerometer, measured pressure advance, corexy.
+/// A K2 Plus on Jacobean firmware: its firmware routines (motors, belts, cutter, probe
+/// scan), its PRTouch probe, an accelerometer, measured pressure advance, corexy.
 CatalogInputs k2_jacobean() {
     CatalogInputs in;
     in.has_probe = true;
     in.has_bed_mesh = true;
     in.has_accelerometer = true;
-    in.can_tension_belts = true;
-    in.can_calibrate_cutter = true;
+    in.routines = {"motor_calibration", "extruder_calibration", "belt_tension", "cutter",
+                   "probe_scan_calibration"};
     in.has_pa_cal = true;
     in.supports_belt_compare = true;
     in.z_strategy = ZOffsetCalibrationStrategy::PROBE_CALIBRATE;
@@ -67,8 +67,9 @@ TEST_CASE("each step appears only with the capability that runs it", "[calibrati
         const char* id;
     };
     const Case cases[] = {
-        {[](CatalogInputs& in) { in.can_tension_belts = true; }, "belt_tension"},
-        {[](CatalogInputs& in) { in.can_calibrate_cutter = true; }, "cutter"},
+        {[](CatalogInputs& in) { in.routines = {"belt_tension"}; }, "belt_tension"},
+        {[](CatalogInputs& in) { in.routines = {"cutter"}; }, "cutter"},
+        {[](CatalogInputs& in) { in.routines = {"motor_calibration"}; }, "motor_calibration"},
         {[](CatalogInputs& in) { in.has_probe = true; }, "z_offset"},
         {[](CatalogInputs& in) { in.has_bed_mesh = true; }, "bed_mesh"},
         {[](CatalogInputs& in) { in.has_pa_cal = true; }, "pressure_advance"},
@@ -186,8 +187,8 @@ TEST_CASE("every step runs in the fixed order", "[calibration_catalog]") {
     in.has_probe = true;
     in.has_bed_mesh = true;
     in.has_accelerometer = true;
-    in.can_tension_belts = true;
-    in.can_calibrate_cutter = true;
+    in.routines = {"motor_calibration", "extruder_calibration", "belt_tension", "cutter",
+                   "probe_scan_calibration"};
     in.has_pa_cal = true;
     in.has_tool_offset_cal = true;
     in.has_screws_tilt = true;
@@ -196,10 +197,11 @@ TEST_CASE("every step runs in the fixed order", "[calibration_catalog]") {
     in.supports_ripple_check = true;
     in.has_tip_forming_tuning = true;
     const auto steps = applicable_steps(in);
-    CHECK(ids(steps) == std::vector<std::string>{"belt_tension", "cutter", "z_offset", "heaters",
-                                                 "bed_mesh", "input_shaper", "pressure_advance",
-                                                 "belt_compare", "bed_screws", "tool_offsets",
-                                                 "vertical_artifact", "pa_tuning",
+    CHECK(ids(steps) == std::vector<std::string>{"motor_calibration", "extruder_calibration",
+                                                 "belt_tension", "cutter", "probe_scan_calibration",
+                                                 "z_offset", "heaters", "bed_mesh", "input_shaper",
+                                                 "pressure_advance", "belt_compare", "bed_screws",
+                                                 "tool_offsets", "vertical_artifact", "pa_tuning",
                                                  "vibration_check", "tip_forming"});
     for (size_t i = 1; i < steps.size(); ++i) {
         CHECK(steps[i - 1].order < steps[i].order);
@@ -208,9 +210,10 @@ TEST_CASE("every step runs in the fixed order", "[calibration_catalog]") {
 
 TEST_CASE("the K2 Plus on Jacobean firmware gets its database tiers", "[calibration_catalog]") {
     const auto steps = applicable_steps(k2_jacobean());
-    CHECK(ids(steps) == std::vector<std::string>{"belt_tension", "cutter", "heaters", "bed_mesh",
-                                                 "input_shaper", "pressure_advance", "belt_compare",
-                                                 "pa_tuning"});
+    CHECK(ids(steps) == std::vector<std::string>{"motor_calibration", "extruder_calibration",
+                                                 "belt_tension", "cutter", "probe_scan_calibration",
+                                                 "heaters", "bed_mesh", "input_shaper",
+                                                 "pressure_advance", "belt_compare", "pa_tuning"});
     const auto tier = [&](const char* id) {
         const StepInfo* s = step_named(steps, id);
         REQUIRE(s != nullptr);
@@ -305,7 +308,7 @@ TEST_CASE("the Heaters step counts the bed's minutes only while it tunes the bed
 TEST_CASE("a printer without database tiers gets the defaults", "[calibration_catalog]") {
     CHECK(PrinterDetector::get_calibration_step_tiers("Some Random Printer").empty());
     CatalogInputs in;
-    in.can_calibrate_cutter = true;
+    in.routines = {"cutter"};
     const auto steps = applicable_steps(in);
     REQUIRE(step_named(steps, "cutter") != nullptr);
     CHECK(step_named(steps, "cutter")->tier == Tier::Recommended);

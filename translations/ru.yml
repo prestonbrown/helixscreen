@@ -872,6 +872,7 @@ translations:
   Calibrate X: Калибровать X
   Calibrate Y: Калибровать Y
   Calibrate All Tools: Калибровать все инструменты
+  Calibrate a motor the firmware reports as uncalibrated: "Калибровка мотора, который прошивка считает некалиброванным"
   Calibrate at: Калибровать при
   Calibrate bed: Калибровать стол
   Calibrate heater: Калибровать нагреватель
@@ -879,6 +880,8 @@ translations:
   Calibrate now: 'Откалибровать'
   Calibrate nozzle: Калибровать сопло
   Calibrate part fan: Калибровать обдув модели
+  Calibrate the extruder motor's encoder, then its offset: "Калибровка энкодера мотора экструдера, затем его смещения"
+  Calibrate the scanning probe against the nozzle probe's Z zero: "Калибровка сканирующего датчика по нулю Z датчика сопла"
   Calibrate this printer, step by step: 'Пошаговая калибровка принтера'
   Calibrate tool offsets?: Калибровать смещения инструментов?
   Calibrate which tools?: Какие инструменты калибровать?
@@ -888,6 +891,10 @@ translations:
   Calibrating: Калибровка
   Calibrating Probe...: Калибровка зонда...
   Calibrating bed mesh...: Калибровка сетки стола...
+  Calibrating the extruder encoder: "Калибровка энкодера экструдера"
+  Calibrating the extruder offset: "Калибровка смещения экструдера"
+  Calibrating the motor: "Калибровка мотора"
+  Calibrating the probe: "Калибровка датчика"
   Calibrating {} axis...: 'Калибровка оси {}...'
   Calibrating...: Калибровка...
   Calibrating... (about 1 minute): 'Калибровка... (около 1 минуты)'
@@ -1362,6 +1369,7 @@ translations:
   Continue the earlier tuning?: "Продолжить предыдущую настройку?"
   Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes.: 'Продолжить печать на {}? Принтер перенесёт на неё остаток печати, нагреет её и возобновит печать.'
   Continue with the remaining steps, or stop the calibration?: 'Продолжить оставшиеся шаги или остановить калибровку?'
+  Continue {} from where it stopped.: "Продолжить {} с места остановки."
   Continues from {} on runout: 'При окончании продолжает с {}'
   Control optional print start features: Управление дополнительными функциями начала печати
   Control power relays and smart outlets: Управление реле и умными розетками
@@ -1950,6 +1958,7 @@ translations:
   Extruder and CFS disagree on filament state — inspect both sensors: Экструдер и CFS сообщают разное состояние филамента. Проверьте оба датчика
   Extruder distances and sensor configuration: 'Расстояния экструдера и настройка датчиков'
   Extruder heats automatically based on material: Экструдер нагревается автоматически в зависимости от материала
+  Extruder motor calibration: "Калибровка мотора экструдера"
   Extruder motor calibration failed: Не удалась калибровка двигателя экструдера
   Extruder to Nozzle: 'Экструдер до сопла'
   Extruder too cold: Экструдер слишком холодный
@@ -2234,6 +2243,7 @@ translations:
   Filter: "Фильтр"
   Filter Fan: 'Вентилятор фильтра'
   Find the print speeds that shake the printer: 'Найти скорости печати, на которых принтер трясёт'
+  Finding the cutter: "Поиск резака"
   Finding where the print stopped...: Поиск места, где остановилась печать...
   Fine: Точно
   Fine Inner: Точно (внутренний)
@@ -2918,6 +2928,7 @@ translations:
   Last measured: 'Последний замер'
   Last print canceled: Последняя печать отменена
   Last print failed: Последняя печать не удалась
+  Last run {}: "Последний запуск {}"
   Last tuned {}: 'Последняя настройка: {}'
   Later: Позже
   Layer: Слой
@@ -3100,6 +3111,7 @@ translations:
   Lost the printer.: "Связь с принтером потеряна."
   'Lot # (optional)': 'Партия # (необязательно)'
   Lot/Batch Nr: Nr. партии/серии
+  Loud: "Громко"
   Loud and hot at times.: Временами громко и горячо.
   Loud at times.: Временами громко.
   Low Memory: Мало памяти
@@ -3303,6 +3315,7 @@ translations:
   Motion: Движение
   'Motion sensor stuck: filament is still at the feeder. Resume to feed it.': 'Датчик движения застрял: филамент всё ещё в фидере. Продолжите, чтобы подать его.'
   Motion timed out: Время ожидания движения истекло
+  Motor calibration: "Калибровка моторов"
   Motor controller error: Ошибка контроллера двигателя
   Motor drive fault: Неисправность драйвера двигателя
   Motor driver fault: 'Неисправность драйвера мотора'
@@ -3325,6 +3338,7 @@ translations:
   Move speed multipliers: 'Множители скорости перемещения'
   ? Move the axis away from the switch and run QUERY_ENDSTOPS. If it still reads TRIGGERED, invert the pin or replace the switch.
   : Отведите ось от переключателя и выполните QUERY_ENDSTOPS. Если он всё ещё показывает TRIGGERED, инвертируйте пин или замените переключатель.
+  Move the printhead to the middle and the bed to the bottom by hand.: "Вручную переместите печатающую головку в центр, а стол в самый низ."
   Move the toolhead end to end by hand to spread it.: "Подвигайте головку вручную от края до края, чтобы распределить."
   'Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings.': 'Перемещайте печатающую головку, паркуйте оси, выравнивайте стол и точно настраивайте температуры, вентиляторы и другие параметры движения.'
   Move would go past the printer's limits: Перемещение выйдет за пределы принтера
@@ -3371,6 +3385,7 @@ translations:
   Needs attention: Требует внимания
   Needs repair from a web interface: 'Требуется восстановление через веб-интерфейс'
   Needs the {} package to switch spools: 'Для смены катушки нужен плагин {}'
+  Needs you: "Нужны вы"
   "Needs you, about {}": "Нужны вы, около {}"
   "Needs you, about {}: {}": "Нужны вы, около {}: {}"
   'Needs {}x{} free: remove or shrink a widget first': 'Требуется {}x{} свободного места: сначала удалите или уменьшите виджет'
@@ -3941,6 +3956,7 @@ translations:
   Post-Sensor Clear: 'Догон после датчика'
   Power: Питание
   Power Devices: Устройства питания
+  Power cycle: "Перезапуск питания"
   Power devices Moonraker can switch. Turn them on and off on the Power screen.: 'Устройства питания, которые может переключать Moonraker. Включаются и выключаются на экране «Питание».'
   Power off and check the bed cable connection.: 'Выключите питание и проверьте подключение кабеля стола.'
   Power off and check the chamber sensor cable.: 'Выключите питание и проверьте кабель датчика камеры.'
@@ -4170,6 +4186,7 @@ translations:
   Probe controls, accuracy test, and settings: Управление датчиком, тест точности и настройки
   Probe readings disagree: 'Показания зонда расходятся'
   Probe readings don't agree: Показания зонда не совпадают
+  Probe scan calibration: "Калибровка сканирования датчика"
   Probe the bed: Измерить стол
   Probe triggered too early: 'Зонд сработал слишком рано'
   Probing Bed Mesh: Зондирование сетки стола
@@ -4596,6 +4613,7 @@ translations:
   Run everything again · about {} min: 'Запустить всё снова · около {} мин'
   Run filament load/unload even when the nozzle is cold (for macros that heat the nozzle themselves): Выполнять загрузку/выгрузку филамента даже при холодном сопле (для макросов, которые сами нагревают сопло)
   Run it again: 'Запустить снова'
+  Run it when the printer asks for it, or to troubleshoot a motor.: "Запускайте, когда принтер этого просит, или для диагностики мотора."
   Run stopped: 'Запуск остановлен'
   Run test sequence on all lanes: 'Запустить тестовую последовательность на всех каналах'
   Run the HelixScreen installer with --update from a terminal on this printer. Scan for the command for your platform.: Запустите установщик HelixScreen с ключом --update в терминале на этом принтере. Отсканируйте код, чтобы получить команду для вашей платформы.
@@ -4721,6 +4739,9 @@ translations:
   Saving calibration...: Сохранение калибровки...
   Saving config... Klipper will restart.: Сохранение конфигурации... Klipper перезапустится.
   Saving offsets...: Сохранение смещений...
+  Saving the configuration: "Сохранение конфигурации"
+  Saving the configuration failed.: "Не удалось сохранить конфигурацию."
+  Saving the configuration...: "Сохранение конфигурации..."
   Saving the position and parking the toolhead.: Сохранение позиции и парковка печатающей головки.
 
   Saving to {}: 'Сохранение в {}'
@@ -5230,6 +5251,7 @@ translations:
   : Возврат к PID меняет способ управления этим нагревателем, а затем калибрует его. Это занимает несколько минут при рабочей температуре.
   Switching back to PID requires a config change and Klipper restart.: Возврат к PID требует изменения конфига и перезапуска Klipper.
   Switching heater control to MPC. Klipper will restart.: Переключение управления нагревом на MPC. Klipper перезапустится.
+  Switching the motors off: "Отключение моторов"
   Switching to MPC changes how this heater is controlled, then calibrates it. That takes several minutes at temperature.: Переход на MPC меняет способ управления этим нагревателем, а затем калибрует его. Это занимает несколько минут при рабочей температуре.
   Switching to MPC requires a config change and Klipper restart.: Переход на MPC требует изменения конфига и перезапуска Klipper.
   Switching to {}. The printer heats and purges it, then resumes the print.: "Переключение на {}. Принтер нагревает и прочищает его, затем возобновляет печать."
@@ -5327,6 +5349,7 @@ translations:
   Tension Belts: "Натянуть ремни"
   'Tensioner: {}': "Натяжитель: {}"
   Tensioning belts...: "Натяжение ремней..."
+  Tensioning the belts: "Натяжение ремней"
   Tertiary: Третичный
   Test: Тест
   Test All Lanes: 'Проверить все каналы'
@@ -5648,6 +5671,7 @@ translations:
   The printer did not change its bed check: 'Принтер не изменил проверку стола'
   'The printer did not change its bed check: {}': 'Принтер не изменил проверку стола: {}'
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': 'Принтер не подтвердил начало печати ({}). Печать ещё может начаться: проверьте принтер, прежде чем запускать её снова.'
+  The printer did not finish the calibration.: "Принтер не завершил калибровку."
   The printer did not report its toolhead limits.: 'Принтер не сообщил пределы печатающей головки.'
   The printer did not reset the filter: 'Принтер не сбросил счётчик фильтра'
   The printer did not say whether it is printing. Try again.: 'Принтер не сообщил, идёт ли печать. Повторите попытку.'
@@ -5672,6 +5696,7 @@ translations:
 
   The printer homes, then probes each screw position.: "Принтер выполняет парковку, затем измеряет каждую позицию винта."
   The printer is already resuming the print: 'Принтер уже продолжает печать'
+  The printer is back: "Принтер снова на связи"
   The printer is busy. Run the check when no print or other motion is in progress.: 'Принтер занят. Запустите проверку, когда не идёт печать или другое движение.'
   The printer is finishing a step's command. Save once it is done.: "Принтер завершает команду шага. Сохраните, когда он закончит."
   The printer is not connected.: 'Принтер не подключён.'
@@ -5679,6 +5704,7 @@ translations:
   The printer is not ready.: "Принтер не готов."
   The printer is not reporting its toolheads: 'Принтер не сообщает о своих печатающих головках'
   The printer is restarting into the new firmware.: 'Принтер перезапускается с новой прошивкой.'
+  The printer is running the calibration. Stopping it now stops the printer at once and restarts its firmware.: "Принтер выполняет калибровку. Остановка сейчас немедленно остановит принтер и перезапустит прошивку."
   The printer is shut down.: 'Принтер выключен.'
   ? The printer is using this value until Klipper restarts. To keep it, add it as pressure_advance in this tool's extruder section of printer.cfg.
   : 'Принтер использует это значение до перезапуска Klipper. Чтобы сохранить его, добавьте его как pressure_advance в секцию экструдера этого инструмента в printer.cfg.'
@@ -5704,11 +5730,13 @@ translations:
   'The printer refused that port: check the port (Moonraker is usually 7125).': "Принтер отклонил этот порт: проверьте порт (Moonraker обычно использует 7125)."
   The printer refused the command that puts its speed limits back. Restart Klipper before printing.: 'Принтер отклонил команду, возвращающую его ограничения скорости. Перезапустите Klipper перед печатью.'
   The printer rejected the filament configuration. The print was not started.: Принтер отклонил конфигурацию филамента. Печать не была запущена.
+  The printer reported an error.: "Принтер сообщил об ошибке."
   The printer reports measured fan speeds. HelixScreen shows them on the Fans screen.: 'Принтер сообщает измеренные скорости вентиляторов. HelixScreen показывает их на экране «Вентиляторы».'
   The printer reports no lane record, so only clearing the extruder can unload it.: 'Принтер не сообщает запись канала, поэтому выгрузить можно только очисткой экструдера.'
   The printer reports this flow type: "Принтер сам сообщает этот тип потока"
   'The printer requires an encrypted connection, but it rejected the encrypted job: HTTP {} {}': 'Принтер требует зашифрованного соединения, но отклонил зашифрованное задание: HTTP {} {}'
   The printer requires an encrypted connection, but the encrypted connection to {}:{} failed: 'Принтер требует зашифрованного соединения, но зашифрованное подключение к {}:{} не удалось'
+  The printer runs its own calibration routine: "Принтер выполняет собственную процедуру калибровки"
   The printer shut down: 'Принтер отключился'
   The printer shut down while homing or probing.: 'Принтер отключился во время парковки или измерения.'
   The printer shut down while it was homing or probing.: Принтер выключился во время парковки или зондирования.
@@ -5762,6 +5790,7 @@ translations:
   The tool change under way finished, and the tool was not parked: 'Текущая смена инструмента завершена, инструмент не припаркован'
   The tool change under way finished, and {} was not put back on the carriage: 'Текущая смена инструмента завершена, {} не возвращён на каретку'
   The tool list is read when HelixScreen connects. Restart now to apply the change.: 'Список инструментов читается при подключении HelixScreen. Перезапустите сейчас, чтобы применить изменение.'
+  The toolhead drives into the cutter. Unload the filament first.: "Печатающая головка упирается в резак. Сначала выгрузите филамент."
   The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?: В печатающей головке есть филамент, но ни один слот AMS не сообщает о его загрузке. Извлеките его вручную перед печатью. Всё равно начать?
   ? The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?
   : 'В печатающей головке есть филамент, но ни один слот AMS не сообщает о его загрузке. Принтер может отказаться загружать слот, пока она не будет очищена. Всё равно начать?'
@@ -5845,6 +5874,8 @@ translations:
   Needs a newer Moonraker to hold uploads.: "Нужен более новый Moonraker, чтобы задерживать загрузки."
   This applies now. Klipper's extrusion limit follows at its next restart.: "Применяется сразу. Предел экструзии Klipper изменится при следующем перезапуске."
   This button controls: Эта кнопка управляет
+  This calibration cannot run on this printer.: "Эту калибровку нельзя запустить на этом принтере."
+  This calibration is not available on this printer: "Эта калибровка недоступна на этом принтере"
   This calibration uses the paper friction method to set your Z-offset.: Эта калибровка использует метод трения бумаги об сопло для установки Z-смещения.
   This cannot be undone.: Это действие нельзя отменить.
   This channel offers v{}, older than the installed v{}. Anything added since then will be removed.: 'Этот канал предлагает v{}, старее установленной v{}. Всё добавленное с тех пор будет удалено.'
@@ -5955,6 +5986,7 @@ translations:
   This screen can't download videos over HTTPS. Scan the code with your phone to watch the timelapse.: 'Этот экран не может загружать видео по HTTPS. Отсканируйте код телефоном, чтобы посмотреть таймлапс.'
   This screen can't play videos: 'Этот экран не может воспроизводить видео'
   This screen can't play videos. Scan the code with your phone to watch the timelapse.: 'Этот экран не может воспроизводить видео. Отсканируйте код телефоном, чтобы посмотреть таймлапс.'
+  This screen goes on once the printer is back.: "Этот экран продолжит, когда принтер снова будет на связи."
   This sets the nozzle size in the printer config.: "Задаёт размер сопла в конфигурации принтера."
   This slot feeds no tool: 'Этот слот не подаёт филамент ни в один инструмент'
   This spool ran out, so the CFS cannot pull the leftover filament back.: 'Эта катушка закончилась, поэтому CFS не может втянуть оставшийся филамент.'
@@ -6174,6 +6206,7 @@ translations:
   Turn the nozzle heater off first: Сначала выключите нагреватель сопла
   Turn the pairing code off on the printer's own screen.: 'Отключите код сопряжения на экране самого принтера.'
   Turn the picture to match how the screen is mounted. Applies after restart.: Поворачивает изображение в соответствии с положением экрана. Применяется после перезапуска.
+  Turn the printer off, wait ten seconds, then turn it back on.: "Выключите принтер, подождите десять секунд и снова включите его."
   Turn the printer's lights on or off: Включить или выключить подсветку
   Two belt paths: Два пути ремней
   Two configuration sections define the same command.: 'Две секции конфигурации определяют одну и ту же команду.'
@@ -6236,6 +6269,7 @@ translations:
   Unload the CFS filament before enabling bypass: 'Выгрузите филамент CFS перед включением обхода'
   Unload the current filament first, then load {}.: Сначала выгрузите текущий филамент, затем загрузите {}.
   Unload the current filament, then continue. The extruder and the top of its filament path must be reachable by hand.: "Выгрузите текущий филамент и продолжайте. Экструдер и верх пути филамента должны быть доступны рукой."
+  Unload the filament first. The printer is power cycled halfway through.: "Сначала выгрузите филамент. На полпути принтер нужно выключить и включить."
   Unload the filament from the toolhead by hand, then reconnect the Box or restart.: Вручную выгрузите филамент из печатающей головки, затем переподключите Бокс или перезапустите.
   Unload the head, or pull the leftover filament out of its feed tube, then load the head again.: 'Выгрузите головку или вытащите остаток филамента из её трубки подачи, затем снова загрузите головку.'
   Unload the toolhead by hand, then load again.: Вручную выгрузите печатающую головку, затем загрузите снова.
@@ -6585,6 +6619,7 @@ translations:
   Z homing was asked for before X and Y were homed.: 'Парковка Z запрошена до парковки X и Y.'
   Z is at its limit ({}mm): Z на пределе ({}mm)
   Z jog feedrate: Скорость перемещения по оси Z
+  Z motor: "Мотор Z"
   Z motor calibration failed: Не удалась калибровка двигателя Z
   Z offset: 'Смещение Z'
   Z offset by material: "Z-Offset по материалу"
@@ -6614,6 +6649,7 @@ translations:
   Z-offset saved ({:+.3f}mm). Klipper restarting...: Z-offset сохранён ({:+.3f}мм). Перезапуск Klipper...
   Z-offset saved - Klipper restarting...: Z-смещение сохранено — Klipper перезапускается...
   'Z-offset saving is off, so HelixScreen did not save this. Klipper holds it until the next config save.': 'Сохранение Z-Offset выключено, поэтому HelixScreen не сохранил это. Klipper хранит значение до следующего сохранения конфигурации.'
+  Z1 motor: "Мотор Z1"
   'Z:': 'Z:'
   'Z: 0.000': 'Z: 0.000'
   Zone {:.0f}-{:.0f} Hz: "Зона {:.0f}-{:.0f} Гц"
@@ -6916,6 +6952,7 @@ translations:
   '{} days': "{} дн."
   '{} detected': '{}: обнаружено'
   '{} did not arrive; nothing was sent': '{} не прибыл; ничего не отправлено'
+  '{} did not finish': "{}: не завершено"
   '{} did not finish, and the printer is still running its command. The next step starts once the printer is idle.': "{} не завершён, а принтер ещё выполняет свою команду. Следующий шаг начнётся, когда принтер освободится."
   '{} did not run': "{} не выполнялся"
   '{} did not switch to {}. The print continued without switching.': '{} не переключилась на {}. Печать продолжилась без переключения.'
@@ -6933,6 +6970,7 @@ translations:
   '{} filament is tangled': '{}: филамент запутался'
   '{} filament sensors available': 'Доступно датчиков филамента: {}'
   '{} filament • {}': '{} филамента • {}'
+  '{} finished': "{}: завершено"
   '{} firmware': 'Прошивка {}'
   '{} firmware can only be updated from its own screen app.': 'Прошивку {} можно обновить только из её собственного экранного приложения.'
   '{} firmware updates are managed by its own tools.': 'Обновления прошивки {} управляются её собственными инструментами.'
@@ -7054,6 +7092,7 @@ translations:
   '{} steps never run · about {} min': 'Не выполнялось шагов: {} · около {} мин'
   '{} steps · about {} min': 'Шагов: {} · около {} мин'
   '{} steps · {} min': 'Шагов: {} · {} мин'
+  '{} stopped': "{}: остановлено"
   '{} target set to {}°C': Целевая температура {} — {}°C
   '{} temperature reading failed': '{}: ошибка датчика температуры'
   '{} things left to confirm': 'Осталось подтвердить пунктов: {}'
