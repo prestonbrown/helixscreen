@@ -2,6 +2,7 @@
 
 #include "calibration_routines.h"
 
+#include "hardware_object_table.h"
 #include "printer_discovery.h"
 #include "translation_loader.h"
 
@@ -95,6 +96,14 @@ bool kalico_k2_detect(const PrinterDiscovery& hw) {
            (has_object_with_prefix(hw, kBeltModulePrefix) || has_object(hw, "motor_control"));
 }
 
+/// A config section or object of the stepper kind named @p name.
+bool has_stepper(const PrinterDiscovery& hw, std::string_view name) {
+    const auto sections = hw.sections_of({hw::ObjectKind::Stepper});
+    const auto& objects = hw.steppers();
+    return std::find(sections.begin(), sections.end(), name) != sections.end() ||
+           std::find(objects.begin(), objects.end(), name) != objects.end();
+}
+
 bool kalico_k2_has_motor_control(const PrinterDiscovery& hw) {
     return has_object(hw, "motor_control");
 }
@@ -114,9 +123,10 @@ std::vector<RoutineVariant> kalico_k2_motor_variants(const PrinterDiscovery& hw)
         kalico_k2_motor_axis(TR_NOOP("X motor"), "MOTOR_CALIBRATE AXIS=X"),
         kalico_k2_motor_axis(TR_NOOP("Y motor"), "MOTOR_CALIBRATE AXIS=Y"),
     };
-    // The guide's Z and Z1 are the two Z motors of a K2 Plus; a printer
-    // with one Z stepper (the K2 Pro) calibrates X and Y only.
-    if (has_object(hw, "stepper_z1")) {
+    // Z and Z1 are the K2 Plus's two Z motors. The K2 Pro's single Z motor is
+    // not one of these motors, so it takes X and Y only (the port's
+    // command-reference and config-reference: [motor_control] motor_axes).
+    if (has_stepper(hw, "stepper_z1")) {
         out.push_back(kalico_k2_motor_axis(TR_NOOP("Z motor"), "MOTOR_CALIBRATE AXIS=Z"));
         out.push_back(kalico_k2_motor_axis(TR_NOOP("Z1 motor"), "MOTOR_CALIBRATE AXIS=Z1"));
     }
