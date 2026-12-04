@@ -206,15 +206,17 @@ runs any of it.
   `RoutineRow` per routine it runs. A row's `available` predicate reads only what the printer
   exposes (config sections, `gcode_macro` objects); its `variants` builds the ways the routine runs
   on this printer ("X belt", "Y belt"), each a list of `RoutineAction`s: `Gcode`,
-  `Prompt` (art, text, button) and `PowerCycle` (what the owner does). A `Gcode` action marks a
-  command that leaves the firmware waiting for a later one (`FirmwareHold::Arms`, and `Releases`
-  on the one it waits for). A row cites the documentation its sequence comes from.
+  `PositionedGcode`, `Prompt` (art, text, button) and `PowerCycle` (what the owner does). A
+  `PositionedGcode` follows the firmware's own console reply: when the reply begins with its
+  `waits_reply` (`firmware_reply_begins()`, Klipper's `// ` set aside), the owner gets its prompt
+  and the command goes out again; a reply without it is done. A row cites the documentation its
+  sequence comes from.
 - **`available_routines(hw)` / `find_routine(hw, id)`** answer for the connected printer;
   `catalog_inputs_from()` fills `CatalogInputs::routines` from `available_routine_ids()`.
 
 | Firmware | Routine | Sequence |
 |----------|---------|----------|
-| Kalico K2 port | `motor_calibration` | per motor (X, Y; Z and Z1 with a `stepper_z1`): `MOTOR_CALIBRATE AXIS=<m>`, the hands-on prompt (printhead to the middle, bed to the bottom), the same command again |
+| Kalico K2 port | `motor_calibration` | per motor (X, Y; Z and Z1 with a `stepper_z1`): `MOTOR_CALIBRATE AXIS=<m>`; while the firmware answers "Calibration should be run with the printhead in the middle and the bed at the bottom.", the hands-on prompt and the same command again |
 | | `extruder_calibration` | `MOTOR_CALIBRATE AXIS=E STAGE=encoder`, a power cycle, `MOTOR_CALIBRATE AXIS=E STAGE=offset` |
 | | `belt_tension` | `BELT_TENSION`, or `BELT_TENSION AXES=X` / `AXES=Y` |
 | | `cutter` | `CALIBRATE_CUT_POS` |
@@ -226,13 +228,11 @@ it does, its warning, its variants as chips, its badges), then runs a `ScriptedS
 chosen variant. The overlay is the step's `RoutineHost`: it shows a prompt's art and button and
 answers when it is tapped, keeps the resume point, and watches for the printer coming back. Stop
 aborts the step; while a command runs in Klipper that is `M112` and a firmware restart, so the
-overlay asks first. Stopped while the firmware waits for a later command (`firmware_armed()`), it
-offers a Klipper `RESTART`, the only thing that clears it. The hold is kept in the calibration
-history document too (`"armed"`: routine, variant, when, and Klipper's eventtime then), so after
-this app restarts a Start on the same way skips the first command and goes straight to the
-hand-on prompt. A Klipper restart seen under a live connection (`KlipperRestartWatch`), a host
-reboot since (Klipper's eventtime reading lower, `host_rebooted_since()`) and the releasing
-command each drop it. A first run sent from the console is not known to the app.
+overlay asks first. Stopped while the firmware waits for positioning (`firmware_armed()`), it
+offers a Klipper `RESTART`, the only thing that clears that wait. A firmware already waiting when
+the routine starts (a first run from the console, or before this app restarted) answers the first
+command by calibrating, and a Klipper restart at the prompt makes the next command ask again; the
+screen shows whichever the reply says.
 
 **Overdue commands.** A command that passes its timeout is not taken as finished: Klipper's idle
 state reads Ready through a long Python command. The step sends `M400`, which Klipper answers only

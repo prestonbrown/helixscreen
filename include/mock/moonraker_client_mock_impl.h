@@ -2862,6 +2862,11 @@ class MoonrakerClientMock::Impl {
     void end_pa_tower();
     void complete_print_internal();
     GcodeResult gcode_probe_calibrate(const std::string& gcode);
+    /// MOTOR_CALIBRATE as the Kalico K2 port's motor_control.py answers it.
+    GcodeResult gcode_motor_calibrate(const std::string& gcode);
+    /// The axes MOTOR_CALIBRATE last asked to have positioned; a Klipper
+    /// restart forgets them, as the port's MotorControl does.
+    std::string motor_confirm_axes_;
     GcodeResult gcode_testz(const std::string& gcode);
     GcodeResult gcode_accept(const std::string& gcode);
     GcodeResult gcode_abort(const std::string& gcode);

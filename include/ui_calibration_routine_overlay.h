@@ -43,40 +43,6 @@ struct ResumeGate {
 /// before in this session. Otherwise the routine's tile says it can go on.
 [[nodiscard]] bool resume_opens_itself(const ResumeGate& gate);
 
-/// Sees Klipper restart under a live connection: ready, then not, with the
-/// connection up throughout. A dropped connection forgets the ready it saw, so
-/// reconnecting to a Klipper still starting is not counted. Main thread.
-class KlipperRestartWatch {
-  public:
-    /// Feed the state; true once on each restart seen. @p reported is false
-    /// while Klipper's state is the placeholder a connection starts with.
-    bool update(bool connected, bool reported, bool ready) {
-        if (!connected) {
-            seen_ready_ = false;
-            return false;
-        }
-        if (!reported) {
-            return false;
-        }
-        if (ready) {
-            seen_ready_ = true;
-            return false;
-        }
-        const bool restarted = seen_ready_;
-        seen_ready_ = false;
-        return restarted;
-    }
-
-  private:
-    bool seen_ready_ = false;
-};
-
-/// Whether the printer's host rebooted since Klipper's eventtime was
-/// @p then_eventtime: it reads lower now. Unknown (0) on either side is no.
-[[nodiscard]] inline bool host_rebooted_since(double then_eventtime, double now_eventtime) {
-    return then_eventtime > 0.0 && now_eventtime > 0.0 && now_eventtime < then_eventtime;
-}
-
 class CalibrationRoutineOverlay : public OverlayBase, public calibration::RoutineHost {
   public:
     /// The most ways one routine runs that the intro shows.
@@ -134,9 +100,6 @@ class CalibrationRoutineOverlay : public OverlayBase, public calibration::Routin
     // RoutineHost
     void prompt(const calibration::RoutineAction& action, std::function<void()> answered) override;
     void keep_resume_point(std::optional<calibration::ResumePoint> point) override;
-    void keep_armed(bool armed, const std::string& routine, size_t variant) override;
-    [[nodiscard]] bool firmware_waits_for(const std::string& routine,
-                                          size_t variant) const override;
     void when_printer_back(std::function<void()> back) override;
     void cancel() override;
 

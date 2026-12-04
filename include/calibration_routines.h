@@ -30,19 +30,13 @@ namespace helix::calibration {
 
 /// One thing a routine does, in order.
 enum class RoutineOp : uint8_t {
-    Gcode,      ///< send a command and wait for Klipper to answer it
+    Gcode, ///< send a command and wait for Klipper to answer it
+    /// Send a command the firmware may answer with "position it first"
+    /// (`waits_reply`): then ask the owner by hand (the prompt fields) and send
+    /// it again, until the firmware answers without that line.
+    PositionedGcode,
     Prompt,     ///< ask the owner to do something by hand, then wait for their tap
     PowerCycle, ///< ask for a power cycle and pick up again once the printer is back
-};
-
-/// What a Gcode action leaves in the firmware's memory.
-enum class FirmwareHold : uint8_t {
-    None,
-    /// The firmware now waits for a later command and keeps waiting until
-    /// Klipper restarts; stopping before that command leaves it waiting.
-    Arms,
-    /// The command the firmware was waiting for; it waits no more.
-    Releases,
 };
 
 /// The picture beside a routine's instruction. The values are
@@ -53,38 +47,53 @@ enum class RoutineArt : uint8_t {
     Power = 2, ///< the printer's power switch
 };
 
-/// One action of a routine. Every string is untranslated English; the screen
-/// passes it through lv_tr().
+/// One action of a routine. Every string is untranslated English except
+/// `waits_reply`, the firmware's own words; the screen passes the rest through
+/// lv_tr().
 struct RoutineAction {
     RoutineOp op = RoutineOp::Gcode;
-    /// Gcode: the command. Prompt: what the owner does. PowerCycle: what the
-    /// owner does to cycle the power, shown while the routine waits.
+    /// Gcode and PositionedGcode: the command. Prompt: what the owner does.
+    /// PowerCycle: what the owner does to cycle the power.
     const char* text = "";
-    /// Gcode: the step line while the command runs.
+    /// Gcode and PositionedGcode: the step line while the command runs.
     const char* phase = "";
-    /// Prompt and PowerCycle: the picture beside the instruction.
+    /// Prompt, PositionedGcode and PowerCycle: the picture beside the instruction.
     RoutineArt art = RoutineArt::None;
-    /// Prompt: the button the owner taps when done.
+    /// Prompt and PositionedGcode: the button the owner taps when done.
     const char* button = "";
-    /// Gcode: how long Klipper may take to answer before the routine starts
-    /// asking whether it is still busy; 0 is IMoonrakerAPI::kMacroTimeoutMs.
+    /// Gcode and PositionedGcode: how long Klipper may take to answer before
+    /// the routine asks whether it is still busy; 0 is IMoonrakerAPI::kMacroTimeoutMs.
     uint32_t timeout_ms = 0;
-    /// Gcode: what the command leaves in the firmware's memory.
-    FirmwareHold hold = FirmwareHold::None;
+    /// PositionedGcode: how the firmware's console reply that it waits for
+    /// positioning begins, without Klipper's "// " prefix.
+    const char* waits_reply = "";
+    /// PositionedGcode: what the owner does when the firmware waits.
+    const char* prompt = "";
 };
 
 [[nodiscard]] constexpr RoutineAction routine_gcode(const char* command, const char* phase,
-                                                    uint32_t timeout_ms = 0,
-                                                    FirmwareHold hold = FirmwareHold::None) {
-    return {RoutineOp::Gcode, command, phase, RoutineArt::None, "", timeout_ms, hold};
+                                                    uint32_t timeout_ms = 0) {
+    return {RoutineOp::Gcode, command, phase, RoutineArt::None, "", timeout_ms, "", ""};
+}
+[[nodiscard]] constexpr RoutineAction
+routine_positioned_gcode(const char* command, const char* phase, uint32_t timeout_ms,
+                         const char* waits_reply, RoutineArt art, const char* prompt,
+                         const char* button) {
+    return {
+        RoutineOp::PositionedGcode, command, phase, art, button, timeout_ms, waits_reply, prompt};
 }
 [[nodiscard]] constexpr RoutineAction routine_prompt(RoutineArt art, const char* text,
                                                      const char* button) {
-    return {RoutineOp::Prompt, text, "", art, button, 0, FirmwareHold::None};
+    return {RoutineOp::Prompt, text, "", art, button, 0, "", ""};
 }
 [[nodiscard]] constexpr RoutineAction routine_power_cycle(const char* resume_hint) {
-    return {RoutineOp::PowerCycle, resume_hint, "", RoutineArt::Power, "", 0, FirmwareHold::None};
+    return {RoutineOp::PowerCycle, resume_hint, "", RoutineArt::Power, "", 0, "", ""};
 }
+
+/// Whether a console @p line from the firmware is the reply @p reply
+/// (RoutineAction::waits_reply): it begins with it once Klipper's "// "
+/// respond_info prefix is set aside. An empty @p reply matches nothing.
+[[nodiscard]] bool firmware_reply_begins(std::string_view line, std::string_view reply);
 
 /// One way to run a routine, picked on its intro ("X belt", "Y belt").
 struct RoutineVariant {

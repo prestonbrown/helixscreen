@@ -20,8 +20,7 @@ constexpr uint32_t kHomingMs = 5 * kMinuteMs;
 const std::array<RoutineInfo, kRoutineCount> kInfos{{
     {"motor_calibration", TR_NOOP("Motor calibration"),
      TR_NOOP("Calibrates a motor the firmware reports as uncalibrated"),
-     TR_NOOP("Run it when the printer asks for it, or to troubleshoot a motor. A run stopped "
-             "halfway leaves the firmware waiting until Klipper restarts."),
+     TR_NOOP("Run it when the printer asks for it, or to troubleshoot a motor."),
      {TR_NOOP("The first run switches the motors off"),
       TR_NOOP("Move the printhead to the middle and the bed to the bottom by hand"),
       TR_NOOP("The second run calibrates the motor"), nullptr},
@@ -123,22 +122,26 @@ bool kalico_k2_has_motor_control(const PrinterDiscovery& hw) {
     return has_object(hw, "motor_control");
 }
 
-// MOTOR_CALIBRATE's first run for an axis set only remembers it
-// (motor_control.py#cmd_MOTOR_CALIBRATE, _kinematic_calibration_confirm_axes),
-// switches the motors off and returns; the same command again calibrates and
-// forgets it. Nothing else clears it: no timeout, no status field, no reset
-// command, and get_status() does not report it. Only Klipper restarting, which
-// builds the object afresh (MotorControl.__init__), does.
+// MOTOR_CALIBRATE (motor_control.py#cmd_MOTOR_CALIBRATE) for an axis set it
+// has not just asked about answers with respond_info "Calibration should be
+// run with the printhead in the middle and the bed at the bottom. Run this
+// command again after positioning the printer.", switches the motors off and
+// remembers the axes (_kinematic_calibration_confirm_axes) until Klipper
+// restarts. The same command again calibrates, answering "<axis>:
+// calibrating...", the offset line and "MOTOR_CALIBRATE: completed axes=<axes>".
+// The routine follows that reply rather than counting runs, so a firmware
+// already waiting (a first run from the console, or before this app
+// restarted) or reset (Klipper restarted at the prompt) shows what it does.
+constexpr const char* kMotorWaitsReply =
+    "Calibration should be run with the printhead in the middle and the bed at the bottom.";
+
 RoutineVariant kalico_k2_motor_axis(const char* label, const char* command) {
     return {label,
-            {routine_gcode(command, TR_NOOP("Switching the motors off"), 2 * kMinuteMs,
-                           FirmwareHold::Arms),
-             routine_prompt(RoutineArt::Hands,
-                            TR_NOOP("Move the printhead to the middle and the bed to the bottom "
-                                    "by hand."),
-                            TR_NOOP("Calibrate")),
-             routine_gcode(command, TR_NOOP("Calibrating the motor"), 10 * kMinuteMs,
-                           FirmwareHold::Releases)}};
+            {routine_positioned_gcode(
+                command, TR_NOOP("Calibrating the motor"), 10 * kMinuteMs, kMotorWaitsReply,
+                RoutineArt::Hands,
+                TR_NOOP("Move the printhead to the middle and the bed to the bottom by hand."),
+                TR_NOOP("Calibrate"))}};
 }
 
 std::vector<RoutineVariant> kalico_k2_motor_variants(const PrinterDiscovery& hw) {
@@ -226,6 +229,17 @@ const Provider* resolve(const PrinterDiscovery& hw) {
 }
 
 } // namespace
+
+bool firmware_reply_begins(std::string_view line, std::string_view reply) {
+    if (reply.empty()) {
+        return false;
+    }
+    constexpr std::string_view kInfoPrefix = "// ";
+    if (line.substr(0, kInfoPrefix.size()) == kInfoPrefix) {
+        line.remove_prefix(kInfoPrefix.size());
+    }
+    return line.substr(0, reply.size()) == reply;
+}
 
 const std::array<RoutineInfo, kRoutineCount>& routine_infos() {
     return kInfos;

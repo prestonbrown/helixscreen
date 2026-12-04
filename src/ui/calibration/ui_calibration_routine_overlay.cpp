@@ -32,7 +32,6 @@
 
 #include <cstdlib>
 #include <cstring>
-#include <ctime>
 #include <memory>
 
 namespace helix::ui {
@@ -333,31 +332,6 @@ void CalibrationRoutineOverlay::keep_resume_point(std::optional<cal::ResumePoint
     }
 }
 
-void CalibrationRoutineOverlay::keep_armed(bool armed, const std::string& routine, size_t variant) {
-    IMoonrakerAPI* api = get_moonraker_api();
-    if (!api) {
-        return;
-    }
-    if (!armed) {
-        cal::CalibrationHistory::instance().set_armed(*api, std::nullopt);
-        return;
-    }
-    char at[32];
-    const std::time_t now = std::time(nullptr);
-    std::tm tm{};
-    localtime_r(&now, &tm);
-    std::strftime(at, sizeof(at), "%Y-%m-%d %H:%M:%S", &tm);
-    cal::CalibrationHistory::instance().set_armed(
-        *api, cal::ArmedRoutine{routine, static_cast<int>(variant), at,
-                                get_printer_state().network_state().klippy_eventtime()});
-}
-
-bool CalibrationRoutineOverlay::firmware_waits_for(const std::string& routine,
-                                                   size_t variant) const {
-    const auto& armed = cal::CalibrationHistory::instance().armed();
-    return armed && armed->routine == routine && armed->variant == static_cast<int>(variant);
-}
-
 void CalibrationRoutineOverlay::when_printer_back(std::function<void()> back) {
     printer_back_ = std::move(back);
     latch_.reset();
@@ -611,71 +585,8 @@ void init_calibration_routine_handlers() {
                 });
             },
             history.version_lifetime());
-        // A firmware hold (FirmwareHold::Arms) lasts until Klipper restarts.
-        // A restart seen live clears the kept one; so does a host reboot since
-        // it was kept, which Klipper's eventtime reading lower shows.
-        static ObserverGuard armed_history_obs;
-        armed_history_obs = observe<int>(
-            version, &history,
-            [](cal::CalibrationHistory* h, int) {
-                if (!h->loaded() || !h->armed()) {
-                    return;
-                }
-                const double now = get_printer_state().network_state().klippy_eventtime();
-                if (!host_rebooted_since(h->armed()->klippy_eventtime, now)) {
-                    return;
-                }
-                helix::ui::queue_update("CalibrationRoutineOverlay::armed_rebooted", []() {
-                    auto& hist = cal::CalibrationHistory::instance();
-                    if (IMoonrakerAPI* api = get_moonraker_api(); api && hist.armed()) {
-                        spdlog::info("{} The printer rebooted since {} was armed; the firmware "
-                                     "no longer waits",
-                                     kTag, hist.armed()->routine);
-                        hist.set_armed(*api, std::nullopt);
-                    }
-                });
-            },
-            history.version_lifetime());
-        static KlipperRestartWatch restart_watch;
-        static ObserverGuard armed_klippy_obs;
-        static ObserverGuard armed_connection_obs;
-        const auto on_state = [](CalibrationRoutineOverlay*, int) {
-            auto& net = get_printer_state().network_state();
-            const bool connected =
-                static_cast<ConnectionState>(lv_subject_get_int(
-                    net.get_printer_connection_state_subject())) == ConnectionState::CONNECTED;
-            const bool ready =
-                static_cast<KlippyState>(lv_subject_get_int(net.get_klippy_state_subject())) ==
-                KlippyState::READY;
-            if (!restart_watch.update(connected, net.klippy_state_reported(), ready)) {
-                return;
-            }
-            auto& hist = cal::CalibrationHistory::instance();
-            if (!hist.armed()) {
-                return;
-            }
-            helix::ui::queue_update("CalibrationRoutineOverlay::armed_restart", []() {
-                auto& h = cal::CalibrationHistory::instance();
-                if (IMoonrakerAPI* api = get_moonraker_api(); api && h.armed()) {
-                    spdlog::info("{} Klipper restarted; the firmware no longer waits for {}", kTag,
-                                 h.armed()->routine);
-                    h.set_armed(*api, std::nullopt);
-                }
-            });
-        };
-        auto& net = get_printer_state().network_state();
-        const auto lifetime = get_printer_state().get_subjects_lifetime();
-        auto* overlay = &get_calibration_routine_overlay();
-        armed_klippy_obs =
-            observe<int>(net.get_klippy_state_subject(), overlay, on_state, lifetime);
-        armed_connection_obs =
-            observe<int>(net.get_printer_connection_state_subject(), overlay, on_state, lifetime);
-        StaticSubjectRegistry::instance().register_deinit("CalibrationRoutineResume", []() {
-            resume_obs.reset();
-            armed_history_obs.reset();
-            armed_klippy_obs.reset();
-            armed_connection_obs.reset();
-        });
+        StaticSubjectRegistry::instance().register_deinit("CalibrationRoutineResume",
+                                                          []() { resume_obs.reset(); });
     }
 }
 

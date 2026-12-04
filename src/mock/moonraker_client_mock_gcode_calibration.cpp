@@ -4,6 +4,7 @@
 #include "env_knobs.h"
 #include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
+#include "moonraker_client_mock_internal.h"
 
 #include <spdlog/spdlog.h>
 
@@ -579,5 +580,30 @@ MoonrakerClientMock::Impl::GcodeResult MoonrakerClientMock::Impl::gcode_abort(co
         // Dispatch manual probe state change (is_active=false)
         dispatch_manual_probe_update();
     }
+    return std::nullopt;
+}
+
+// motor_control.py#cmd_MOTOR_CALIBRATE: an axis set it has not just asked about
+// is asked about (motors off) and remembered; the same set again calibrates.
+// AXIS=E runs the requested STAGE at once. Lines are its respond_info words.
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_motor_calibrate(const std::string& gcode) {
+    std::string axes = mock_internal::gcode_param(gcode, "AXIS").value_or("");
+    std::transform(axes.begin(), axes.end(), axes.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+    if (const auto stage = mock_internal::gcode_param(gcode, "STAGE")) {
+        dispatch_gcode_response("// MOTOR_CALIBRATE: completed AXIS=E STAGE=" + *stage);
+        return std::nullopt;
+    }
+    if (motor_confirm_axes_ != axes) {
+        motor_confirm_axes_ = axes;
+        dispatch_gcode_response(
+            "// Calibration should be run with the printhead in the middle and the bed at the "
+            "bottom. Run this command again after positioning the printer.");
+        return std::nullopt;
+    }
+    motor_confirm_axes_.clear();
+    dispatch_gcode_response("// " + axes + ": calibrating...");
+    dispatch_gcode_response("// MOTOR_CALIBRATE: completed axes=" + axes);
     return std::nullopt;
 }

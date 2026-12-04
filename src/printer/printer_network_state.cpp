@@ -248,11 +248,6 @@ bool PrinterNetworkState::apply_webhooks(const nlohmann::json& webhooks, double 
     return changed;
 }
 
-double PrinterNetworkState::klippy_eventtime() {
-    std::lock_guard<std::mutex> lock(klippy_freshness_mutex_);
-    return klippy_state_eventtime_;
-}
-
 void PrinterNetworkState::reset_klippy_state_freshness() {
     // Synchronous on the caller's thread: the next session's frames arrive
     // through a different queue than deferred UI work, so a queued reset could

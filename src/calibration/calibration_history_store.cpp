@@ -55,8 +55,7 @@ std::string iso_date(std::time_t t) {
     return buf;
 }
 
-json history_to_json(const History& h, const std::optional<ResumePoint>& resume,
-                     const std::optional<ArmedRoutine>& armed) {
+json history_to_json(const History& h, const std::optional<ResumePoint>& resume) {
     json steps = json::object();
     for (const auto& [id, e] : h) {
         steps[id] = {{"date", e.date}, {"summary", e.summary}, {"values", e.values}};
@@ -65,12 +64,6 @@ json history_to_json(const History& h, const std::optional<ResumePoint>& resume,
     if (resume) {
         doc["resume"] = {
             {"routine", resume->routine}, {"variant", resume->variant}, {"action", resume->action}};
-    }
-    if (armed) {
-        doc["armed"] = {{"routine", armed->routine},
-                        {"variant", armed->variant},
-                        {"armed_at", armed->armed_at},
-                        {"klippy_eventtime", armed->klippy_eventtime}};
     }
     return doc;
 }
@@ -118,24 +111,6 @@ std::optional<History> history_from_json(const json& j) {
     return out;
 }
 
-std::optional<ArmedRoutine> armed_from_json(const json& j) {
-    const json* a = j.is_object() ? json_util::find_member(j, "armed") : nullptr;
-    if (!a || !a->is_object()) {
-        return std::nullopt;
-    }
-    const json* routine = json_util::find_member(*a, "routine");
-    const auto variant = json_util::read_integer_field(*a, "variant");
-    const json* at = json_util::find_member(*a, "armed_at");
-    const json* eventtime = json_util::find_member(*a, "klippy_eventtime");
-    if (!routine || !routine->is_string() || routine->get<std::string>().empty() || !variant ||
-        *variant < 0 || !at || !at->is_string() || !eventtime || !eventtime->is_number()) {
-        spdlog::warn("[CalibrationHistory] Dropping a malformed armed routine");
-        return std::nullopt;
-    }
-    return ArmedRoutine{routine->get<std::string>(), static_cast<int>(*variant),
-                        at->get<std::string>(), eventtime->get<double>()};
-}
-
 CalibrationHistory& CalibrationHistory::instance() {
     static CalibrationHistory history;
     return history;
@@ -157,8 +132,7 @@ void CalibrationHistory::load(IMoonrakerAPI& api) {
                                              "this version reads; leaving it as it is");
                                 return;
                             }
-                            merge_loaded(*apip, std::move(*loaded), resume_from_json(value),
-                                         armed_from_json(value));
+                            merge_loaded(*apip, std::move(*loaded), resume_from_json(value));
                         }),
         lifetime_.bg_cb("CalibrationHistory::load_none",
                         [this, gen, apip](const MoonrakerError& err) {
@@ -172,24 +146,19 @@ void CalibrationHistory::load(IMoonrakerAPI& api) {
                                 return;
                             }
                             spdlog::debug("[CalibrationHistory] No saved history yet");
-                            merge_loaded(*apip, History{}, std::nullopt, std::nullopt);
+                            merge_loaded(*apip, History{}, std::nullopt);
                         }));
 }
 
 void CalibrationHistory::merge_loaded(IMoonrakerAPI& api, History loaded,
-                                      std::optional<ResumePoint> resume,
-                                      std::optional<ArmedRoutine> armed) {
+                                      std::optional<ResumePoint> resume) {
     loaded_ = true;
     history_ = std::move(loaded);
-    const bool write_back = resume_pending_ || armed_pending_ || !pending_.empty();
+    const bool write_back = resume_pending_ || !pending_.empty();
     if (!resume_pending_) {
         resume_ = std::move(resume);
     }
-    if (!armed_pending_) {
-        armed_ = std::move(armed);
-    }
     resume_pending_ = false;
-    armed_pending_ = false;
     spdlog::debug("[CalibrationHistory] Loaded {} step result(s)", history_.size());
     bump();
     if (!write_back) {
@@ -227,20 +196,9 @@ void CalibrationHistory::set_resume(IMoonrakerAPI& api, std::optional<ResumePoin
     save(api);
 }
 
-void CalibrationHistory::set_armed(IMoonrakerAPI& api, std::optional<ArmedRoutine> armed) {
-    armed_ = std::move(armed);
-    bump();
-    if (!loaded_) {
-        armed_pending_ = true;
-        return;
-    }
-    save(api);
-}
-
 void CalibrationHistory::save(IMoonrakerAPI& api) {
-    api.database_post_item(kHistoryDbNamespace, kHistoryDbKey,
-                           history_to_json(history_, resume_, armed_), nullptr,
-                           [](const MoonrakerError& err) {
+    api.database_post_item(kHistoryDbNamespace, kHistoryDbKey, history_to_json(history_, resume_),
+                           nullptr, [](const MoonrakerError& err) {
                                spdlog::warn("[CalibrationHistory] Could not save: {}", err.message);
                            });
 }
@@ -252,8 +210,6 @@ void CalibrationHistory::clear() {
     pending_.clear();
     resume_.reset();
     resume_pending_ = false;
-    armed_.reset();
-    armed_pending_ = false;
     bump();
 }
 

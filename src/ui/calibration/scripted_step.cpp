@@ -4,6 +4,7 @@
 #include "ui_emergency_stop.h"
 
 #include "calibration_abort.h"
+#include "gcode_response_lines.h"
 #include "i_moonraker_api.h"
 #include "moonraker_error.h"
 #include "translation_loader.h"
@@ -30,6 +31,7 @@ ScriptedStep::ScriptedStep(StepInfo info, Routine routine, size_t variant, Routi
 
 ScriptedStep::~ScriptedStep() {
     lifetime_.invalidate();
+    stop_listening();
 }
 
 const RoutineVariant& ScriptedStep::variant() const {
@@ -52,16 +54,6 @@ void ScriptedStep::start(StepContext& ctx) {
     }
     spdlog::info("{} {} ({}) variant {} from action {}", kTag, routine_.id, routine_.provider,
                  variant_, start_at_);
-    // The firmware already waits for this way's later command (an earlier
-    // session ran the first): sending the first again would calibrate at once.
-    const RoutineAction& first = actions[std::min(next_, actions.size() - 1)];
-    if (next_ < actions.size() && first.op == RoutineOp::Gcode &&
-        first.hold == FirmwareHold::Arms && host_.firmware_waits_for(routine_.id, variant_)) {
-        spdlog::info("{} {}: the firmware already waits for the second run; skipping \"{}\"", kTag,
-                     routine_.id, first.text);
-        armed_ = true;
-        ++next_;
-    }
     run_next();
 }
 
@@ -101,6 +93,7 @@ void ScriptedStep::run_next() {
     auto tok = lifetime_.token();
     switch (a.op) {
     case RoutineOp::Gcode:
+    case RoutineOp::PositionedGcode:
         report(lv_tr(a.phase));
         send(a);
         return;
@@ -125,14 +118,42 @@ void ScriptedStep::run_next() {
     }
 }
 
+void ScriptedStep::listen_for(const RoutineAction& a) {
+    waits_reply_seen_ = false;
+    if (a.op != RoutineOp::PositionedGcode || !ctx_) {
+        return;
+    }
+    static unsigned s_serial = 0;
+    reply_handler_ = "scripted_step_" + std::to_string(++s_serial);
+    const std::string waits = a.waits_reply;
+    // Klipper delivers a command's console lines before its answer, and both
+    // reach the main thread in that order.
+    ctx_->api.register_method_callback(
+        "notify_gcode_response", reply_handler_,
+        [tok = lifetime_.token(), waits, this](const nlohmann::json& msg) {
+            const std::string* line = helix::first_gcode_response_param(msg);
+            if (!line || !firmware_reply_begins(*line, waits)) {
+                return;
+            }
+            tok.defer("ScriptedStep::waits_reply", [this]() { waits_reply_seen_ = true; });
+        });
+}
+
+void ScriptedStep::stop_listening() {
+    if (!reply_handler_.empty() && ctx_) {
+        ctx_->api.unregister_method_callback("notify_gcode_response", reply_handler_);
+    }
+    reply_handler_.clear();
+}
+
 void ScriptedStep::send(const RoutineAction& a) {
+    listen_for(a);
     gcode_in_flight_ = true;
     overdue_ = false;
     sent_at_ = std::chrono::steady_clock::now();
     spdlog::info("{} {}: {}", kTag, routine_.id, a.text);
     ctx_->api.execute_gcode(
-        a.text,
-        lifetime_.bg_cb("ScriptedStep.gcode_done", [this, hold = a.hold]() { command_done(hold); }),
+        a.text, lifetime_.bg_cb("ScriptedStep.gcode_done", [this, a]() { command_done(a); }),
         lifetime_.bg_cb("ScriptedStep.gcode_error",
                         [this, a](const MoonrakerError& err) {
                             if (err.type == MoonrakerErrorType::TIMEOUT) {
@@ -154,14 +175,32 @@ void ScriptedStep::send(const RoutineAction& a) {
         a.timeout_ms);
 }
 
-void ScriptedStep::command_done(FirmwareHold hold) {
+void ScriptedStep::command_done(const RoutineAction& a) {
     gcode_in_flight_ = false;
     overdue_ = false;
-    if (hold != FirmwareHold::None) {
-        armed_ = hold == FirmwareHold::Arms;
-        host_.keep_armed(armed_, routine_.id, variant_);
+    stop_listening();
+    if (a.op != RoutineOp::PositionedGcode) {
+        advance();
+        return;
     }
-    advance();
+    armed_ = waits_reply_seen_;
+    if (!armed_) {
+        spdlog::info("{} {}: {} done without asking for positioning", kTag, routine_.id, a.text);
+        advance();
+        return;
+    }
+    // The firmware waits for the owner, then for the same command again.
+    spdlog::info("{} {}: the firmware waits for positioning before {}", kTag, routine_.id, a.text);
+    report(lv_tr(a.prompt));
+    host_.prompt(a, [this, tok = lifetime_.token(), a]() {
+        tok.defer("ScriptedStep::positioned", [this, a]() {
+            if (!ctx_) {
+                return;
+            }
+            report(lv_tr(a.phase));
+            send(a);
+        });
+    });
 }
 
 void ScriptedStep::ask_if_done(const RoutineAction& a) {
@@ -170,10 +209,10 @@ void ScriptedStep::ask_if_done(const RoutineAction& a) {
     ctx_->api.execute_gcode(
         "M400",
         lifetime_.bg_cb("ScriptedStep.done_asked",
-                        [this, hold = a.hold]() {
+                        [this, a]() {
                             spdlog::info("{} {} finished after {:.0f} s", kTag, routine_.id,
                                          seconds_since(sent_at_));
-                            command_done(hold);
+                            command_done(a);
                         }),
         lifetime_.bg_cb("ScriptedStep.done_ask_error",
                         [this, a](const MoonrakerError& err) {
@@ -217,6 +256,7 @@ void ScriptedStep::abort() {
     }
     const bool restart = abort_restarts_firmware();
     lifetime_.invalidate();
+    stop_listening();
     host_.cancel();
     gcode_in_flight_ = false;
     overdue_ = false;

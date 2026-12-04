@@ -29,13 +29,6 @@ class RoutineHost {
     /// Keep @p point so the routine goes on there after this app restarts;
     /// nullopt drops the point kept.
     virtual void keep_resume_point(std::optional<ResumePoint> point) = 0;
-    /// Keep whether the firmware waits for this routine's later command
-    /// (FirmwareHold), so a later session knows after this app restarts.
-    virtual void keep_armed(bool armed, const std::string& routine, size_t variant) = 0;
-    /// Whether the firmware waits for @p routine's later command for @p variant,
-    /// as kept by this or an earlier session.
-    [[nodiscard]] virtual bool firmware_waits_for(const std::string& routine,
-                                                  size_t variant) const = 0;
     /// Call @p back once the printer has been powered off and is back.
     virtual void when_printer_back(std::function<void()> back) = 0;
     /// Drop the prompt or wait in flight without calling it.
@@ -86,9 +79,9 @@ class ScriptedStep : public CalibrationStep {
     void abort() override;
     /// A command this step sent is still running in Klipper.
     [[nodiscard]] bool abort_restarts_firmware() const override;
-    /// The firmware waits for a later command of this routine
-    /// (FirmwareHold::Arms) that has not gone out: stopping now leaves it
-    /// waiting until Klipper restarts.
+    /// The firmware answered a PositionedGcode with its waits_reply and waits
+    /// for the command again: stopping now leaves it waiting until Klipper
+    /// restarts.
     [[nodiscard]] bool firmware_armed() const {
         return armed_;
     }
@@ -108,7 +101,9 @@ class ScriptedStep : public CalibrationStep {
     void run_next();
     void advance();
     void send(const RoutineAction& a);
-    void command_done(FirmwareHold hold);
+    void command_done(const RoutineAction& a);
+    void listen_for(const RoutineAction& a);
+    void stop_listening();
     void ask_if_done(const RoutineAction& a);
     void report(const std::string& phase);
     void fail(std::string why, std::string cause = {});
@@ -126,6 +121,10 @@ class ScriptedStep : public CalibrationStep {
     bool gcode_in_flight_ = false;
     bool overdue_ = false;
     bool armed_ = false;
+    /// The firmware's waits_reply came for the command in flight.
+    bool waits_reply_seen_ = false;
+    /// The notify_gcode_response handler listening for it, or empty.
+    std::string reply_handler_;
     /// When the command in flight went out.
     std::chrono::steady_clock::time_point sent_at_{};
     helix::AsyncLifetimeGuard lifetime_;

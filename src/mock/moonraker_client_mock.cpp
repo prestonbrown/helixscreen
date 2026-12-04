@@ -4155,6 +4155,7 @@ void MoonrakerClientMock::Impl::advance_print_start_simulation() {
 
 void MoonrakerClientMock::Impl::trigger_restart(bool is_firmware) {
     klippy_state_.store(KlippyState::STARTUP);
+    motor_confirm_axes_.clear();
     apply_written_config();
 
     // Clear any active print state

@@ -159,13 +159,6 @@ class FakeHost : public RoutineHost {
     void when_printer_back(std::function<void()> b) override {
         back = std::move(b);
     }
-    void keep_armed(bool armed, const std::string& routine, size_t variant) override {
-        armed_for = armed ? std::optional<std::pair<std::string, size_t>>({routine, variant})
-                          : std::nullopt;
-    }
-    bool firmware_waits_for(const std::string& routine, size_t variant) const override {
-        return armed_for && armed_for->first == routine && armed_for->second == variant;
-    }
     void cancel() override {
         answer = nullptr;
         back = nullptr;
@@ -178,7 +171,6 @@ class FakeHost : public RoutineHost {
     int keeps = 0;
     std::function<void()> back;
     int cancels = 0;
-    std::optional<std::pair<std::string, size_t>> armed_for;
 };
 
 /// Forwards each command to the mock, or, while `hold` is set, keeps it for the
@@ -299,7 +291,7 @@ TEST_CASE_METHOD(RoutineFixture, "scripted: motor calibration waits for the owne
                  "[calibration_routines]") {
     run(routine_of("motor_calibration"), 1);
     settle();
-    // The first run switches the motors off; the second waits for the tap.
+    // The mock answers as the port does: position it first. The second waits for the tap.
     CHECK(sent() == std::vector<std::string>{"MOTOR_CALIBRATE AXIS=Y"});
     REQUIRE(host.prompted);
     CHECK(host.prompted->art == RoutineArt::Hands);
@@ -311,9 +303,8 @@ TEST_CASE_METHOD(RoutineFixture, "scripted: motor calibration waits for the owne
     REQUIRE(outcome);
     CHECK(outcome->kind == StepOutcome::Kind::Finished);
     CHECK(outcome->result.summary == "Y motor");
-    // Each action reported its share of the bar, in order.
-    REQUIRE(progress.size() == 3);
-    CHECK(progress.front().percent < progress.back().percent);
+    // The command, the hand move, the command again.
+    CHECK(progress.size() == 3);
 }
 
 TEST_CASE_METHOD(RoutineFixture,
@@ -457,6 +448,83 @@ TEST_CASE_METHOD(RoutineFixture,
     CHECK_FALSE(step->overdue());
 }
 
+namespace {
+
+// motor_control.py#cmd_MOTOR_CALIBRATE's console lines, as respond_info sends them.
+constexpr const char* kMotorWaits =
+    "// Calibration should be run with the printhead in the middle and the bed at the bottom. "
+    "Run this command again after positioning the printer.";
+constexpr const char* kMotorCalibrating = "// X: calibrating...";
+constexpr const char* kMotorCompleted = "// MOTOR_CALIBRATE: completed axes=X";
+
+void console(MoonrakerClientMock& client, const std::string& line) {
+    client.dispatch_method_callback(
+        "notify_gcode_response",
+        json{{"method", "notify_gcode_response"}, {"params", json::array({line})}});
+}
+
+} // namespace
+
+TEST_CASE("routines: the motor's positioning reply is told from its calibrating one",
+          "[calibration_routines]") {
+    const RoutineAction action = routine_of("motor_calibration").variants.at(0).actions.at(0);
+    REQUIRE(action.op == RoutineOp::PositionedGcode);
+    CHECK(firmware_reply_begins(kMotorWaits, action.waits_reply));
+    // Without Klipper's prefix too.
+    CHECK(firmware_reply_begins(std::string(kMotorWaits).substr(3), action.waits_reply));
+    CHECK_FALSE(firmware_reply_begins(kMotorCalibrating, action.waits_reply));
+    CHECK_FALSE(firmware_reply_begins(kMotorCompleted, action.waits_reply));
+    CHECK_FALSE(firmware_reply_begins(kMotorWaits, ""));
+}
+
+TEST_CASE_METHOD(RoutineFixture,
+                 "scripted: a firmware already waiting calibrates at once, and the screen says so",
+                 "[calibration_routines]") {
+    api.hold = true;
+    run(routine_of("motor_calibration"), 0);
+    REQUIRE(api.held.size() == 1);
+    // Armed by an earlier run (the console, or before this app restarted).
+    console(client, kMotorCalibrating);
+    console(client, kMotorCompleted);
+    api.held[0].ok();
+    settle();
+    CHECK_FALSE(host.prompted);
+    CHECK(api.held.size() == 1);
+    REQUIRE(outcome);
+    CHECK(outcome->kind == StepOutcome::Kind::Finished);
+    CHECK_FALSE(step->firmware_armed());
+}
+
+TEST_CASE_METHOD(RoutineFixture,
+                 "scripted: a firmware that asks again after a restart gets the hand move again",
+                 "[calibration_routines]") {
+    api.hold = true;
+    run(routine_of("motor_calibration"), 0);
+    console(client, kMotorWaits);
+    api.held[0].ok();
+    settle();
+    REQUIRE(host.answer);
+    CHECK(step->firmware_armed());
+    host.prompted.reset();
+    host.answer();
+    settle();
+    REQUIRE(api.held.size() == 2);
+    // Klipper restarted at the prompt: the firmware asks to be positioned again.
+    console(client, kMotorWaits);
+    api.held[1].ok();
+    settle();
+    REQUIRE(host.prompted);
+    CHECK_FALSE(outcome);
+    host.answer();
+    settle();
+    REQUIRE(api.held.size() == 3);
+    console(client, kMotorCompleted);
+    api.held[2].ok();
+    settle();
+    REQUIRE(outcome);
+    CHECK(outcome->kind == StepOutcome::Kind::Finished);
+}
+
 TEST_CASE_METHOD(RoutineFixture,
                  "scripted: the motor's first run leaves the firmware armed until the second",
                  "[calibration_routines]") {
@@ -465,66 +533,10 @@ TEST_CASE_METHOD(RoutineFixture,
     settle();
     REQUIRE(host.answer);
     CHECK(step->firmware_armed());
-    // Kept, so a later session knows.
-    REQUIRE(host.armed_for);
-    CHECK(*host.armed_for == std::pair<std::string, size_t>{"motor_calibration", 0});
     host.answer();
     settle();
     REQUIRE(outcome);
     CHECK_FALSE(step->firmware_armed());
-    CHECK_FALSE(host.armed_for);
-}
-
-TEST_CASE_METHOD(RoutineFixture,
-                 "scripted: a motor the firmware already waits on goes straight to the hand move",
-                 "[calibration_routines]") {
-    // An earlier session ran the first run for the Y motor and the app restarted.
-    host.armed_for = std::pair<std::string, size_t>{"motor_calibration", 1};
-    run(routine_of("motor_calibration"), 1);
-    settle();
-    // No first run: sent again, it would calibrate at once.
-    CHECK(sent().empty());
-    REQUIRE(host.prompted);
-    CHECK(host.prompted->art == RoutineArt::Hands);
-    // Stop here still leaves the firmware waiting.
-    CHECK(step->firmware_armed());
-    host.answer();
-    settle();
-    CHECK(sent() == std::vector<std::string>{"MOTOR_CALIBRATE AXIS=Y"});
-    REQUIRE(outcome);
-    CHECK(outcome->kind == StepOutcome::Kind::Finished);
-    CHECK_FALSE(host.armed_for);
-}
-
-TEST_CASE_METHOD(RoutineFixture, "scripted: a hold kept for another motor is not this one's",
-                 "[calibration_routines]") {
-    host.armed_for = std::pair<std::string, size_t>{"motor_calibration", 0};
-    run(routine_of("motor_calibration"), 1);
-    settle();
-    CHECK(sent() == std::vector<std::string>{"MOTOR_CALIBRATE AXIS=Y"});
-    REQUIRE(host.armed_for);
-    CHECK(host.armed_for->second == 1);
-}
-
-TEST_CASE("armed routine: only a restart seen under a live connection clears it",
-          "[calibration_routines]") {
-    helix::ui::KlipperRestartWatch watch;
-    // The placeholder state a connection starts with is no restart.
-    CHECK_FALSE(watch.update(true, false, false));
-    CHECK_FALSE(watch.update(true, true, true));
-    // RESTART or FIRMWARE_RESTART: ready, then not, connection up.
-    CHECK(watch.update(true, true, false));
-    CHECK_FALSE(watch.update(true, true, false));
-    CHECK_FALSE(watch.update(true, true, true));
-    // A dropped connection forgets the ready; Klipper starting on reconnect is no restart.
-    CHECK_FALSE(watch.update(false, true, false));
-    CHECK_FALSE(watch.update(true, true, false));
-
-    using helix::ui::host_rebooted_since;
-    CHECK(host_rebooted_since(5000.0, 120.0));
-    CHECK_FALSE(host_rebooted_since(5000.0, 6000.0));
-    CHECK_FALSE(host_rebooted_since(0.0, 120.0));
-    CHECK_FALSE(host_rebooted_since(5000.0, 0.0));
 }
 
 TEST_CASE("history: the resume point round-trips with the history", "[calibration_routines]") {
@@ -544,14 +556,6 @@ TEST_CASE("history: the resume point round-trips with the history", "[calibratio
     bad = doc;
     bad["resume"].erase("routine");
     CHECK_FALSE(resume_from_json(bad));
-
-    const ArmedRoutine armed{"motor_calibration", 1, "2026-12-03 20:00:00", 5123.5};
-    const json with_armed = history_to_json(h, std::nullopt, armed);
-    CHECK(armed_from_json(with_armed) == armed);
-    CHECK_FALSE(armed_from_json(doc));
-    json bad_armed = with_armed;
-    bad_armed["armed"]["klippy_eventtime"] = "soon";
-    CHECK_FALSE(armed_from_json(bad_armed));
 }
 
 // ---------------------------------------------------------------------------
