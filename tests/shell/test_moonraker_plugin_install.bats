@@ -890,7 +890,7 @@ exit 0"
 @test "the shared Moonraker helpers are defined once, in helix_print_conf.sh" {
     local fn f
     for fn in moonraker_request moonraker_answers moonraker_local_url moonraker_get \
-        moonraker_job_state moonraker_plugin_version moonraker_restart \
+        moonraker_job_state plugin_restart_mode moonraker_restart \
         running_moonraker_root running_moonraker_ids; do
         grep -q "^$fn() {$" "$REPO_ROOT/moonraker-plugin/helix_print_conf.sh" || fail "helix_print_conf.sh lacks $fn"
         for f in "$SCRIPT" "$REPO_ROOT"/scripts/lib/installer/*.sh; do
@@ -1996,6 +1996,44 @@ bundled_version() {
     run env HOME="$home" sh "$SCRIPT" --restart-moonraker
     [ "$status" -eq 8 ] || fail "want 8, got $status: $output"
     contains "Moonraker did not restart: its service restart is not available on this host" "$output"
+}
+
+@test "--restart-moonraker restarts Moonraker's service when its plugin version does not answer, never in place (#2252)" {
+    local home="$BATS_TEST_TMPDIR/home" mr="$BATS_TEST_TMPDIR/mr"
+    setup_plain_home "$home"
+    mock_moonraker_http "$mr"
+    echo 0.0.1 > "$mr/version"
+    bundled_version > "$mr/new_version"
+    : > "$mr/bounce" # the first request, the version probe, goes unanswered
+
+    run env HOME="$home" sh "$SCRIPT" --restart-moonraker
+
+    [ "$status" -eq 0 ] || fail "want 0, got $status: $output"
+    grep -qx 'POST http://127.0.0.1:7125/machine/services/restart?service=moonraker' "$mr/log" ||
+        fail "no service restart: $(cat "$mr/log")"
+    if grep -q 'POST .*/server/restart' "$mr/log"; then fail "an in-place restart keeps the plugin it loaded: $(cat "$mr/log")"; fi
+}
+
+@test "--restart-moonraker does not take one unanswered probe after an inert service restart for a restart (#2252)" {
+    local home="$BATS_TEST_TMPDIR/home" mr="$BATS_TEST_TMPDIR/mr"
+    setup_plain_home "$home"
+    mock_moonraker_http "$mr"
+    echo 0.0.1 > "$mr/version"
+    bundled_version > "$mr/new_version"
+    : > "$mr/inert"
+    # The first status probe after the service restart goes unanswered, once.
+    mv "$BATS_TEST_TMPDIR/bin/curl" "$BATS_TEST_TMPDIR/bin/curl.mock"
+    mock_command_script "curl" "case \"\$*\" in *services/restart*) : > '$mr/posted' ;; esac
+case \"\$*\" in *helix/status*)
+    if [ -e '$mr/posted' ] && [ ! -e '$mr/missed' ]; then : > '$mr/missed'; printf '\\n000'; exit 28; fi ;;
+esac
+exec '$BATS_TEST_TMPDIR/bin/curl.mock' \"\$@\""
+
+    run env HOME="$home" sh "$SCRIPT" --restart-moonraker
+
+    [ -e "$mr/missed" ] || fail "the probe was never missed: $(cat "$mr/log")"
+    [ "$status" -eq 8 ] || fail "want 8, got $status: $output"
+    contains "Moonraker did not restart" "$output"
 }
 
 @test "--help names every --restart-moonraker exit code the script's header lists" {
