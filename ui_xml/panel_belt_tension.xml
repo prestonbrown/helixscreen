@@ -43,6 +43,13 @@
     <style name="bt_card_beside" width="0" height="100%" flex_grow="1"/>
     <style name="bt_card_stacked" width="100%" height="0" flex_grow="1"/>
     <style name="bt_card_stacked_fit" width="100%" height="content" flex_grow="0"/>
+    <!-- The start page: side by side, the cards take the height and the Last check
+         line sits at the foot; stacked, the cards fit their content and the line
+         follows them at the cards' own spacing, the spare height below. -->
+    <style name="bt_cards_fill" height="0" flex_grow="1"/>
+    <style name="bt_cards_fit" height="content" flex_grow="0"/>
+    <style name="bt_start_gap_tight" pad_row="#space_sm"/>
+    <style name="bt_start_gap_cards" pad_row="#space_md"/>
     <!-- Each start card's top: its picture over the title in landscape, the picture
          as a thumbnail beside the title and its description in portrait. -->
     <style name="bt_card_top_column"
@@ -225,8 +232,10 @@
         <!-- ============================================================ -->
         <lv_obj name="state_start"
                 width="100%" flex_grow="1" style_pad_hor="#space_lg" style_pad_top="0" style_pad_bottom="#space_md"
-                style_pad_gap="#space_sm" flex_flow="column" scrollable="false">
+                flex_flow="column" scrollable="false">
           <bind_flag_if_not_eq subject="belt_tension_state" flag="hidden" ref_value="0"/>
+          <bind_style_if name="bt_start_gap_tight" cond="ui_is_portrait eq 0"/>
+          <bind_style_if name="bt_start_gap_cards" cond="ui_is_portrait eq 1"/>
           <!-- Why both are refused, shown only when they are: one gate serves both -->
           <lv_obj width="100%"
                   height="content" style_pad_all="0" flex_flow="row" style_flex_cross_place="center"
@@ -236,10 +245,12 @@
             <text_small name="bt_gate_message_label" flex_grow="1" bind_text="bt_gate_message" long_mode="wrap"/>
           </lv_obj>
           <lv_obj name="bt_start_cards"
-                  width="100%" height="0" flex_grow="1" style_pad_all="0" style_pad_gap="#space_md" style_bg_opa="0"
-                  style_border_width="0" scrollable="false">
+                  width="100%" style_pad_all="0" style_pad_gap="#space_md" style_bg_opa="0" style_border_width="0"
+                  scrollable="false">
             <bind_style_if name="bt_flow_row" cond="ui_is_portrait eq 0"/>
             <bind_style_if name="bt_flow_column" cond="ui_is_portrait eq 1"/>
+            <bind_style_if name="bt_cards_fill" cond="ui_is_portrait eq 0"/>
+            <bind_style_if name="bt_cards_fit" cond="ui_is_portrait eq 1"/>
             <lv_obj name="bt_card_sweep"
                     style_radius="#border_radius" style_bg_color="#elevated_bg" style_bg_opa="24%"
                     style_border_width="0" style_pad_all="#space_md" style_pad_gap="#space_xs" flex_flow="column"
