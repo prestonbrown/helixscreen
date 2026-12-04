@@ -55,6 +55,9 @@ setup() {
     # shellcheck disable=SC1090
     . "$service_patched"
     . "$WORKTREE_ROOT/scripts/lib/installer/platform.sh"
+    unset _HELIX_CAMERA_SOURCED _HELIX_RECOVERY_SOURCED
+    . "$WORKTREE_ROOT/scripts/lib/installer/camera.sh"
+    . "$WORKTREE_ROOT/scripts/lib/installer/recovery.sh"
     # shellcheck disable=SC1090
     . "$main_patched"
     load helpers
@@ -128,4 +131,40 @@ on_community_image() { : > "$HELIX_K2_IMAGE_SENTINEL"; }
     install_platform_hooks
     cmp -s "$INSTALL_DIR/assets/config/platform/hooks-k2.sh" "$INSTALL_DIR/platform/hooks.sh" \
         || fail "k2 hooks not deployed"
+}
+
+@test "install_camera_k2: the community image's cameras are left alone" {
+    on_community_image
+    # With the payload's ustreamer present, the stock-K2 camera setup goes on
+    # to stop the stock camera apps; on the image it must not get that far.
+    export CALLS="$BATS_TEST_TMPDIR/calls"
+    mkdir -p "$INSTALL_DIR/bin"
+    printf '#!/bin/sh\nexit 0\n' > "$INSTALL_DIR/bin/ustreamer"
+    chmod +x "$INSTALL_DIR/bin/ustreamer"
+    mock_command_script killall 'echo "killall $*" >> "$CALLS"; exit 0'
+    installer_moonraker_url() { echo "http://127.0.0.1:1"; }
+    export HELIX_INITD_DIR="$BATS_TEST_TMPDIR/etc/init.d" HELIX_RCD_DIR="$BATS_TEST_TMPDIR/etc/rc.d"
+
+    install_camera_k2 "k2"
+
+    [ ! -s "$CALLS" ] || fail "camera step ran on the image: $(cat "$CALLS")"
+}
+
+@test "configure_local_recovery: the community image gets no K2 helper" {
+    on_community_image
+    install_recovery_script() { echo "installed $*" >> "$BATS_TEST_TMPDIR/recovery"; }
+    find_moonraker_conf() { :; }
+
+    configure_local_recovery "k2"
+
+    [ ! -s "$BATS_TEST_TMPDIR/recovery" ] || fail "helper installed: $(cat "$BATS_TEST_TMPDIR/recovery")"
+}
+
+@test "configure_local_recovery: a stock K2 still gets its helper" {
+    install_recovery_script() { echo "installed $*" >> "$BATS_TEST_TMPDIR/recovery"; }
+    find_moonraker_conf() { :; }
+
+    configure_local_recovery "k2"
+
+    grep -q "installed" "$BATS_TEST_TMPDIR/recovery"
 }

@@ -2722,6 +2722,14 @@ K2_USER ?= root
 # fit on.
 K2_DEPLOY_DIR ?= /mnt/UDISK/helixscreen
 
+# The platform-hook key comes from the installer's own rule, asked of the device
+# by scripts/device-profile.sh: the community K2 image takes no hooks, stock
+# firmware takes the k2 ones. Lazily memoized like AD5M_PROFILE. A probe that
+# got no answer at all (no PLATFORM line) falls back to the stock key; an empty
+# key from a probe that answered is the image's answer and stays empty.
+K2_PROFILE = $(eval K2_PROFILE := $(shell scripts/device-profile.sh $(K2_SSH_TARGET) -o ConnectTimeout=5 2>/dev/null))$(K2_PROFILE)
+K2_HOOK_KEY = $(if $(call device-profile-value,PLATFORM,$(K2_PROFILE)),$(call device-profile-value,PLATFORM_HOOK_KEY,$(K2_PROFILE)),k2)
+
 # Build SSH target for K2 (lazy evaluation — only errors when deploy targets actually use it)
 K2_SSH_TARGET = $(if $(K2_HOST),$(K2_USER)@$(K2_HOST),$(error K2_HOST is required. K2 does not resolve via mDNS. Use: make deploy-k2 K2_HOST=192.168.x.x))
 
@@ -2747,7 +2755,7 @@ deploy-k2:
 	@# Stop running processes, remove stale lock, and prepare directory
 	ssh $(K2_SSH_TARGET) "killall helix-watchdog helix-screen helix-splash 2>/dev/null || true; sleep 1; killall -9 helix-watchdog helix-screen helix-splash 2>/dev/null || true; rm -f /tmp/helix-screen.lock; mkdir -p $(K2_DEPLOY_DIR)/bin $(K2_DEPLOY_DIR)/platform"
 	@# Platform hooks stop the stock display-server cleanly via procd.
-	$(call deploy-platform-hooks,$(K2_SSH_TARGET),$(K2_DEPLOY_DIR),k2)
+	$(call deploy-platform-hooks,$(K2_SSH_TARGET),$(K2_DEPLOY_DIR),$(K2_HOOK_KEY))
 	@# Transfer binaries via cat/ssh
 	@echo "$(DIM)Transferring binaries...$(RESET)"
 	cat build/k2/bin/helix-screen | ssh $(K2_SSH_TARGET) "cat > $(K2_DEPLOY_DIR)/bin/helix-screen && chmod +x $(K2_DEPLOY_DIR)/bin/helix-screen"
