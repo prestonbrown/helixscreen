@@ -430,6 +430,11 @@ class MoonrakerDiscoverySequence {
     helix::SharedCallback<void(const std::string&)> on_error_discovery_;
     uint64_t discovery_generation_{0};
     uint64_t discovery_sequence_{0}; // Monotonic counter to invalidate prior discoveries
+    /// Bumped by each webcam detection and by clear_cache(): an HTTP worker's probe
+    /// result publishes only while it still matches the value it started under.
+    /// Shared so the worker can outlive this object.
+    std::shared_ptr<std::atomic<uint64_t>> webcam_generation_ =
+        std::make_shared<std::atomic<uint64_t>>(0);
 
     // Hardware vectors
     std::vector<std::string> heaters_;
@@ -503,9 +508,14 @@ inline constexpr int kSnapshotProbeTotalTimeoutSec = 6;
  */
 [[nodiscard]] bool probe_snapshot_reachable(const std::string& snapshot_url);
 
-/// True when @p url answers 200 within the snapshot probe's two budgets. Reads the
-/// status line and headers and closes, so it also serves a never-ending stream.
-[[nodiscard]] bool probe_status_is_ok(const std::string& url);
+/// True when @p url answers 200 within the snapshot probe's two budgets, after
+/// any redirects, and with an `image/*` Content-Type when @p require_image. Reads
+/// the status line and headers and closes, so it also serves a never-ending stream.
+[[nodiscard]] bool probe_status_is_ok(const std::string& url, bool require_image = false);
+
+/// probe_status_is_ok() wanting an image: is a snapshot this app never registered
+/// really a picture, and not a web page that answers every path.
+[[nodiscard]] bool probe_image_reachable(const std::string& url);
 
 /// probe_status_is_ok() of an MJPEG stream URL: is the camera's stream live.
 [[nodiscard]] bool probe_stream_reachable(const std::string& stream_url);

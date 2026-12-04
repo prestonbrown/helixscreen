@@ -236,31 +236,40 @@ TEST_CASE("webcam reachability: a hung snapshot never hides a stream that answer
 
     SECTION("the conventional snapshot answers: it replaces the dead one") {
         auto pick = check_auto_pick_reachable(
-            cams, answers({"http://192.168.1.52:8080/?action=snapshot"}), stream_live);
+            cams, answers({}), stream_live, answers({"http://192.168.1.52:8080/?action=snapshot"}));
         REQUIRE(pick == std::optional<size_t>(0));
         CHECK(cams[0].unavailable_reason.empty());
         CHECK(cams[0].snapshot_url == "http://192.168.1.52:8080/?action=snapshot");
         CHECK(cams[0].stream_url == "http://192.168.1.52:8080/stream");
     }
     SECTION("no snapshot answers: stream only") {
-        auto pick = check_auto_pick_reachable(cams, answers({}), stream_live);
+        auto pick = check_auto_pick_reachable(cams, answers({}), stream_live, answers({}));
         REQUIRE(pick == std::optional<size_t>(0));
         CHECK(cams[0].unavailable_reason.empty());
         CHECK(cams[0].snapshot_url.empty());
         CHECK(cams[0].stream_url == "http://192.168.1.52:8080/stream");
     }
     SECTION("neither answers: unreachable, as before") {
-        auto pick = check_auto_pick_reachable(cams, answers({}), answers({}));
+        auto pick = check_auto_pick_reachable(cams, answers({}), answers({}), answers({}));
         CHECK_FALSE(pick.has_value());
         CHECK(cams[0].unavailable_reason == "unreachable at http://192.168.1.52:8080/snapshot");
     }
+    SECTION("a conventional snapshot that answers but is no image: stream only") {
+        // Mainsail's nginx answers any path with its web page and a 200.
+        auto pick = check_auto_pick_reachable(
+            cams, answers({"http://192.168.1.52:8080/?action=snapshot"}), stream_live, answers({}));
+        REQUIRE(pick == std::optional<size_t>(0));
+        CHECK(cams[0].snapshot_url.empty());
+    }
     SECTION("a snapshot that answers is left alone and the stream is not asked") {
         bool stream_asked = false;
-        auto pick = check_auto_pick_reachable(cams, answers({"http://192.168.1.52:8080/snapshot"}),
-                                              [&](const std::string&) {
-                                                  stream_asked = true;
-                                                  return true;
-                                              });
+        auto pick = check_auto_pick_reachable(
+            cams, answers({"http://192.168.1.52:8080/snapshot"}),
+            [&](const std::string&) {
+                stream_asked = true;
+                return true;
+            },
+            answers({}));
         REQUIRE(pick == std::optional<size_t>(0));
         CHECK(cams[0].snapshot_url == "http://192.168.1.52:8080/snapshot");
         CHECK_FALSE(stream_asked);
@@ -271,7 +280,8 @@ TEST_CASE("webcam reachability: a non-MJPEG camera has no stream to fall back on
           "[webcam][camera][discovery]") {
     WebcamInfo cam = webrtc("Chamber", "http://192.168.1.52/webrtc/");
     std::vector<WebcamInfo> cams = {cam};
-    auto pick = check_auto_pick_reachable(cams, answers({}), answers({cam.stream_url}));
+    auto pick =
+        check_auto_pick_reachable(cams, answers({}), answers({cam.stream_url}), answers({}));
     CHECK_FALSE(pick.has_value());
     CHECK_FALSE(cams[0].unavailable_reason.empty());
 }

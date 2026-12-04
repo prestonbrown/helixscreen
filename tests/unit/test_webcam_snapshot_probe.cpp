@@ -60,6 +60,20 @@ class ProbeServer : public test::LoopbackHttpServer {
             resp->body = kJpegBody;
             return 200;
         });
+        service().GET("/moved", [](HttpRequest*, HttpResponse* resp) {
+            resp->headers["Location"] = "/fast.jpg";
+            return 302;
+        });
+        service().GET("/image.jpg", [](HttpRequest*, HttpResponse* resp) {
+            resp->content_type = IMAGE_JPEG;
+            resp->body = kJpegBody;
+            return 200;
+        });
+        service().GET("/page", [](HttpRequest*, HttpResponse* resp) {
+            resp->content_type = TEXT_HTML;
+            resp->body = "<html>web interface</html>";
+            return 200;
+        });
         // An MJPEG stream: headers, then a body that never ends.
         service().GET("/stream", [](const HttpContextPtr& ctx) {
             ctx->writer->Begin();
@@ -165,4 +179,18 @@ TEST_CASE("Stream probe answers from the status line of a body that never ends",
     REQUIRE(reachable);
     // Reading the body would run out the whole response budget.
     CHECK(elapsed_ms < kSnapshotProbeConnectTimeoutSec * 1000);
+}
+
+TEST_CASE("A probe follows a redirect to the answer", "[webcam][discovery][probe]") {
+    ProbeServer server;
+    REQUIRE(server.started());
+    CHECK(probe_status_is_ok(server.url("/moved")));
+}
+
+TEST_CASE("An image probe wants an image, not any 200", "[webcam][discovery][probe]") {
+    ProbeServer server;
+    REQUIRE(server.started());
+    CHECK(probe_image_reachable(server.url("/image.jpg")));
+    CHECK_FALSE(probe_image_reachable(server.url("/page")));
+    CHECK_FALSE(probe_image_reachable(server.url("/missing.jpg")));
 }

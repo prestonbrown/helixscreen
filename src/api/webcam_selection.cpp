@@ -199,7 +199,8 @@ std::string conventional_snapshot_url(const WebcamInfo& cam) {
 
 std::optional<size_t> check_auto_pick_reachable(std::vector<WebcamInfo>& cams,
                                                 const UrlProbe& snapshot_answers,
-                                                const UrlProbe& stream_answers) {
+                                                const UrlProbe& stream_answers,
+                                                const UrlProbe& image_answers) {
     const auto chosen = auto_pick_index(cams);
     if (!chosen) {
         return chosen;
@@ -213,7 +214,7 @@ std::optional<size_t> check_auto_pick_reachable(std::vector<WebcamInfo>& cams,
     if (is_mjpeg_service(cam.service) && is_absolute_http(cam.stream_url) &&
         stream_answers(cam.stream_url)) {
         const std::string alternative = conventional_snapshot_url(cam);
-        if (!alternative.empty() && alternative != snapshot && snapshot_answers(alternative)) {
+        if (!alternative.empty() && alternative != snapshot && image_answers(alternative)) {
             spdlog::info("[Discovery] Webcam '{}': snapshot {} does not answer, {} does; using it",
                          name, snapshot, alternative);
             cam.snapshot_url = alternative;

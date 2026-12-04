@@ -124,10 +124,13 @@ using UrlProbe = std::function<bool(const std::string&)>;
 /// becomes conventional_snapshot_url() if that answers, else none (stream only).
 /// A camera with neither is marked unavailable ("unreachable at <snapshot>") and
 /// the auto-pick moves on. @p stream_answers must read only the status line, since
-/// a live MJPEG body never ends.
+/// a live MJPEG body never ends. @p image_answers checks the conventional snapshot,
+/// which nobody registered, so it must be a picture and not any page that answers.
+/// The replacement lives only in this discovery's list; nothing writes it back.
 [[nodiscard]] std::optional<size_t> check_auto_pick_reachable(std::vector<WebcamInfo>& cams,
                                                               const UrlProbe& snapshot_answers,
-                                                              const UrlProbe& stream_answers);
+                                                              const UrlProbe& stream_answers,
+                                                              const UrlProbe& image_answers);
 
 /// Whether discovery probes this machine's loopback camera ports: only when the
 /// board allows it (@p board_allows) and @p moonraker_host is this machine. On a

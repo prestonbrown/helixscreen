@@ -12,6 +12,7 @@
 #include "chamber_air_modes.h"
 #include "chamber_heater_backend.h"
 #include "config.h"
+#include "core/http_executor.h"
 #include "core/text_io.h"
 #include "core/update_queue.h"
 #include "enclosure_top.h"
@@ -92,7 +93,7 @@ bool probe_snapshot_reachable(const std::string& snapshot_url) {
     return probe_status_is_ok(snapshot_url);
 }
 
-bool probe_status_is_ok(const std::string& url) {
+bool probe_status_is_ok(const std::string& url, bool require_image) {
     auto req = std::make_shared<HttpRequest>();
     req->method = HTTP_GET;
     req->url = url;
@@ -101,16 +102,32 @@ bool probe_status_is_ok(const std::string& url) {
     // The status line is the whole answer: the request ends once the headers are
     // in, so an MJPEG stream's never-ending body is never read.
     int status = 0;
+    std::string content_type;
     HttpRequest* raw = req.get();
-    req->http_cb = [&status, raw](HttpMessage* msg, http_parser_state state, const char*, size_t) {
-        if (state == HP_HEADERS_COMPLETE) {
-            status = static_cast<HttpResponse*>(msg)->status_code;
-            raw->Cancel();
+    req->http_cb = [&status, &content_type, raw](HttpMessage* msg, http_parser_state state,
+                                                 const char*, size_t) {
+        if (state != HP_HEADERS_COMPLETE) {
+            return;
         }
+        status = static_cast<HttpResponse*>(msg)->status_code;
+        // A redirect is followed (libhv's default), and its target's headers
+        // arrive through this callback too; cancelling here would end the
+        // request before the target is asked.
+        if (status >= 300 && status < 400) {
+            return;
+        }
+        content_type = msg->GetHeader("Content-Type");
+        raw->Cancel();
     };
     requests::request(req);
-    if (status == 200) {
+    const bool is_image = text_io::to_lower(content_type).rfind("image/", 0) == 0;
+    if (status == 200 && (!require_image || is_image)) {
         return true;
+    }
+    if (status == 200) {
+        spdlog::debug("[Discovery] Probe of {} answered 200 with '{}', not an image", url,
+                      content_type);
+        return false;
     }
     // Distinguish the two failure shapes in the log: a status code means something
     // answered and said no; "no response" means connect or the response budget ran
@@ -122,6 +139,15 @@ bool probe_status_is_ok(const std::string& url) {
                       url, kSnapshotProbeTotalTimeoutSec, kSnapshotProbeConnectTimeoutSec);
     }
     return false;
+}
+
+bool probe_image_reachable(const std::string& url) {
+#ifdef __ANDROID__
+    if (needs_platform_tls(url, HV_WITH_SSL)) {
+        return false;
+    }
+#endif
+    return probe_status_is_ok(url, true);
 }
 
 bool probe_stream_reachable(const std::string& stream_url) {
@@ -150,6 +176,8 @@ void MoonrakerDiscoverySequence::clear_cache() {
         hardware_.set_non_tool_extruders(non_tool_extruders_);
     }
     discovery_completed_.store(false);
+    // A webcam probe still running belongs to the printer this cache described.
+    ++*webcam_generation_;
     MacroParamCache::instance().clear();
 }
 
@@ -452,6 +480,70 @@ void MoonrakerDiscoverySequence::parse_system_info(const json& sys_response) {
     }
 }
 
+namespace {
+
+/// Checks the auto-pick's addresses (webcam::check_auto_pick_reachable) and, when
+/// nothing listed is usable and @p probe_local_endpoints, this machine's usual
+/// camera ports. Blocks for up to the probes' budgets: an HTTP worker only.
+void check_webcams_reachable(std::vector<WebcamInfo>& cams, bool probe_local_endpoints) {
+    // Guard against a stale ABSOLUTE webcam URL — e.g. an install-time-detected
+    // LAN IP that has since changed via DHCP, or an IOT-subnet address unreachable
+    // from here. A registered-but-dead entry otherwise wins over (and suppresses)
+    // the localhost probe below, leaving the camera silently broken. Only the
+    // auto-pick winner is checked: its snapshot first, then, for an MJPEG camera
+    // whose snapshot does not answer, its stream (status line only), so a hung
+    // snapshot endpoint never hides a live stream. Relative URLs are skipped: they
+    // resolve against the Moonraker base and are the churn-immune case.
+    auto chosen = webcam::check_auto_pick_reachable(cams, probe_snapshot_reachable,
+                                                    probe_stream_reachable, probe_image_reachable);
+    if (chosen) {
+        const WebcamInfo feed = webcam::feed_for(cams[*chosen]);
+        spdlog::info("[Discovery] Webcam selected: name='{}' service='{}' "
+                     "stream={} snapshot={} ({} listed)",
+                     feed.name, feed.service.empty() ? "<unset>" : feed.service,
+                     feed.stream_url.empty() ? "<none>" : feed.stream_url,
+                     feed.snapshot_url.empty() ? "<none>" : feed.snapshot_url, cams.size());
+    } else if (!probe_local_endpoints) {
+        spdlog::info("[Discovery] No usable Moonraker webcam");
+    } else {
+        // No usable Moonraker webcam — probe local camera endpoints.
+        // On the HTTP worker this runs on, never a detached std::thread:
+        // thread creation crashes on resource-constrained ARM devices
+        // (AD5M #724). These are loopback addresses, so an unbound port
+        // is refused immediately and the common "no local camera" path
+        // costs milliseconds. Runs once per discovery.
+        spdlog::info("[Discovery] No usable Moonraker webcam, probing local camera...");
+        static const char* probe_urls[] = {
+            "http://127.0.0.1:8080/?action=snapshot",
+            "http://127.0.0.1:8081/?action=snapshot",
+            "http://127.0.0.1:4408/webcam/?action=snapshot",
+        };
+        bool found = false;
+        for (const char* url : probe_urls) {
+            spdlog::info("[Discovery] Probing camera at {}", url);
+            // Same two-budget probe as the configured-webcam case above.
+            // A local go2rtc is just as capable of needing a keyframe
+            // wait, and an unbound loopback port is refused instantly,
+            // so the longer response budget costs nothing here.
+            if (probe_snapshot_reachable(url)) {
+                spdlog::info("[Discovery] Local camera found at {}", url);
+                // An unnamed snapshot-only entry: the auto-pick takes it
+                // and a picker (which lists names) never offers it.
+                WebcamInfo local;
+                local.snapshot_url = url;
+                cams.push_back(std::move(local));
+                found = true;
+                break;
+            }
+        }
+        if (!found) {
+            spdlog::info("[Discovery] No local camera found");
+        }
+    }
+}
+
+} // namespace
+
 // Decide which webcams this printer has and publish the list.
 //
 // Three signals, cheapest first: the Moonraker webcam registry (is one
@@ -466,9 +558,11 @@ void MoonrakerDiscoverySequence::parse_system_info(const json& sys_response) {
 // @param service_state `service_state` out of machine.system_info, or an empty
 //        object when that query failed - which reads as "assume available".
 void MoonrakerDiscoverySequence::detect_webcam(json service_state, bool probe_local_endpoints) {
+    const uint64_t generation = ++*webcam_generation_;
     client_.send_jsonrpc(
         "server.webcams.list", json::object(),
-        [service_state = std::move(service_state), probe_local_endpoints](const json& response) {
+        [service_state = std::move(service_state), probe_local_endpoints, generation,
+         webcam_generation = webcam_generation_](const json& response) {
             std::vector<WebcamInfo> cams;
             if (const json* webcams = helix::json_util::find_path(response, "result", "webcams")) {
                 for (const auto& entry : *webcams) {
@@ -506,67 +600,19 @@ void MoonrakerDiscoverySequence::detect_webcam(json service_state, bool probe_lo
                 }
             }
 
-            // Guard against a stale ABSOLUTE webcam URL — e.g. an
-            // install-time-detected LAN IP that has since changed via DHCP, or
-            // an IOT-subnet address unreachable from here. A registered-but-
-            // dead entry otherwise wins over (and suppresses) the localhost
-            // probe below, leaving the camera silently broken. Only the
-            // auto-pick winner is checked: its snapshot first, then, for an
-            // MJPEG camera whose snapshot does not answer, its stream (status
-            // line only), so a hung snapshot endpoint never hides a live stream.
-            // Relative URLs are skipped: they resolve against the Moonraker
-            // base and are the churn-immune case we don't need to second-guess.
-            auto chosen = webcam::check_auto_pick_reachable(cams, probe_snapshot_reachable,
-                                                            probe_stream_reachable);
-
-            if (chosen) {
-                const WebcamInfo feed = webcam::feed_for(cams[*chosen]);
-                spdlog::info("[Discovery] Webcam selected: name='{}' service='{}' "
-                             "stream={} snapshot={} ({} listed)",
-                             feed.name, feed.service.empty() ? "<unset>" : feed.service,
-                             feed.stream_url.empty() ? "<none>" : feed.stream_url,
-                             feed.snapshot_url.empty() ? "<none>" : feed.snapshot_url, cams.size());
-            } else if (!probe_local_endpoints) {
-                spdlog::info("[Discovery] No usable Moonraker webcam");
-            } else {
-                // No usable Moonraker webcam — probe local camera endpoints.
-                // Run synchronously on the WS callback instead of spawning a
-                // detached std::thread. Thread creation crashes on resource-
-                // constrained ARM devices (AD5M #724) — std::terminate is
-                // called even with try/catch, likely a GCC 10.3/ARM TLS bug.
-                // Synchronous probing blocks the WS thread, but these are all
-                // loopback addresses: an unbound port is refused immediately,
-                // so the common "no local camera" path costs milliseconds, not
-                // the full per-URL budget. Runs once during discovery.
-                spdlog::info("[Discovery] No usable Moonraker webcam, probing local camera...");
-                static const char* probe_urls[] = {
-                    "http://127.0.0.1:8080/?action=snapshot",
-                    "http://127.0.0.1:8081/?action=snapshot",
-                    "http://127.0.0.1:4408/webcam/?action=snapshot",
-                };
-                bool found = false;
-                for (const char* url : probe_urls) {
-                    spdlog::info("[Discovery] Probing camera at {}", url);
-                    // Same two-budget probe as the configured-webcam case above.
-                    // A local go2rtc is just as capable of needing a keyframe
-                    // wait, and an unbound loopback port is refused instantly,
-                    // so the longer response budget costs nothing here.
-                    if (probe_snapshot_reachable(url)) {
-                        spdlog::info("[Discovery] Local camera found at {}", url);
-                        // An unnamed snapshot-only entry: the auto-pick takes it
-                        // and a picker (which lists names) never offers it.
-                        WebcamInfo local;
-                        local.snapshot_url = url;
-                        cams.push_back(std::move(local));
-                        found = true;
-                        break;
-                    }
+            // The probes can take a hung endpoint's whole budget each, so they run
+            // on an HTTP worker, never on this WebSocket thread, whose stall would
+            // freeze status updates. A later discovery supersedes this one's result.
+            helix::http::HttpExecutor::fast().submit([cams = std::move(cams), probe_local_endpoints,
+                                                      generation,
+                                                      current = webcam_generation]() mutable {
+                check_webcams_reachable(cams, probe_local_endpoints);
+                if (current->load() != generation) {
+                    spdlog::debug("[Discovery] Webcam probe result superseded; dropped");
+                    return;
                 }
-                if (!found) {
-                    spdlog::info("[Discovery] No local camera found");
-                }
-            }
-            get_printer_state().capabilities_state().set_webcams(std::move(cams));
+                get_printer_state().capabilities_state().set_webcams(std::move(cams));
+            });
         },
         [](const MoonrakerError& err) {
             spdlog::debug("[Discovery] Webcam detection failed: {}", err.message);
