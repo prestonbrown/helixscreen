@@ -114,11 +114,11 @@ TEST_CASE_METHOD(XMLTestFixture,
     REQUIRE(intro != nullptr);
     lv_obj_t* body = lv_obj_find_by_name(intro, "cal_intro_right_body");
     REQUIRE(body != nullptr);
-    CHECK_FALSE(lv_obj_has_flag(body, LV_OBJ_FLAG_HIDDEN));
+    CHECK_FALSE(lv_obj_is_hidden(body));
     lv_subject_set_int(bp, 0);
-    CHECK(lv_obj_has_flag(body, LV_OBJ_FLAG_HIDDEN));
+    CHECK(lv_obj_is_hidden(body));
     lv_subject_set_int(bp, 1);
-    CHECK_FALSE(lv_obj_has_flag(body, LV_OBJ_FLAG_HIDDEN));
+    CHECK_FALSE(lv_obj_is_hidden(body));
     lv_obj_delete(intro);
 
     // Settings a step needs at every size (input shaper's axis chips) stay.
@@ -128,6 +128,6 @@ TEST_CASE_METHOD(XMLTestFixture,
     lv_subject_set_int(bp, 0);
     body = lv_obj_find_by_name(intro, "cal_intro_right_body");
     REQUIRE(body != nullptr);
-    CHECK_FALSE(lv_obj_has_flag(body, LV_OBJ_FLAG_HIDDEN));
+    CHECK_FALSE(lv_obj_is_hidden(body));
     lv_obj_delete(intro);
 }
