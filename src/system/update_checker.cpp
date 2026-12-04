@@ -2515,6 +2515,10 @@ void UpdateChecker::do_install(const std::string& tarball_path) {
             flog_info("[UpdateChecker] Install log fd={}", log_fd);
         }
 
+        // The installer re-detects the host, and a host only this build knows it
+        // runs on (Arch Linux ARM on a tablet) looks unsupported to it. It takes
+        // this key when its own detection finds nothing.
+        const std::string app_platform = helix::platform::current_key();
         pid_t pid = fork();
         if (pid < 0) {
             flog_error("[UpdateChecker] fork() for install failed: {}", strerror(errno));
@@ -2538,6 +2542,7 @@ void UpdateChecker::do_install(const std::string& tarball_path) {
             // Tell install.sh this is an in-app self-update so it skips
             // stop_service/start_service on SysV — the watchdog handles restart.
             setenv("HELIX_SELF_UPDATE", "1", 1);
+            setenv("HELIX_APP_PLATFORM", app_platform.c_str(), 1);
             // Pass the app-validated staging dir (computed on the parent above)
             // only when its parent is writable; else let the installer probe.
             if (staging_writable) {

@@ -404,6 +404,37 @@ detect_platform() {
     echo "unsupported"
 }
 
+# The platform an in-app update names for this host when detection cannot.
+# The app hands the installer its own build's platform key in
+# HELIX_APP_PLATFORM; a host the build already runs on is one the build can be
+# installed on, even when it carries none of the markers detect_platform looks
+# for (an Arch Linux ARM tablet has no os-release Debian line, no dpkg and no
+# SBC home). Detection still decides whenever it can: an Artillery M1 runs the
+# pi build but needs the m1 hooks, so the hint never replaces a platform
+# detection found. Only the generic-host keys are taken, and only on a CPU that
+# runs that build; a device platform (ad5m, k1, cc1, ...) needs its firmware's
+# paths, which only detection can find.
+#
+# Args: detected_platform arch
+# Echoes: the platform to install as
+resolve_platform_hint() {
+    local detected=$1 arch=$2 hint=${HELIX_APP_PLATFORM:-}
+    if [ "$detected" != "unsupported" ] || [ -z "$hint" ]; then
+        echo "$detected"
+        return 0
+    fi
+    case "$hint:$arch" in
+        pi:aarch64 | pi32:aarch64 | pi32:armv7l | x86:x86_64 | x86-desktop:x86_64) ;;
+        *)
+            log_warn "Ignoring HELIX_APP_PLATFORM=$hint: not a platform this installer takes on $arch"
+            echo "$detected"
+            return 0
+            ;;
+    esac
+    log_info "Platform $hint, from the running HelixScreen (detection found none)"
+    echo "$hint"
+}
+
 # Map a detected platform to the platform key used for release downloads.
 #
 # Most platforms are 1:1 (pi → pi, ad5m → ad5m, …). The exception is platforms

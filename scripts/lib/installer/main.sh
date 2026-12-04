@@ -934,7 +934,7 @@ main() {
 
     # Detect platform. On x86 the flavour is part of the answer: a desktop
     # install is platform x86-desktop from here on, with its own download.
-    platform=$(detect_platform)
+    platform=$(resolve_platform_hint "$(detect_platform)" "$(uname -m)")
     print_platform_banner "$platform"
     resolve_x86_flavour
     _progress_emit platform "$platform"
