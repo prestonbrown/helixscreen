@@ -4823,11 +4823,10 @@ TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync matches the stanza path after
     CHECK(api.restarts == 1);
 }
 
-TEST_CASE_METHOD(ChannelSyncFixture,
-                 "Channel sync reads a stanza path under ~ or $HOME as Moonraker does",
+TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync reads a stanza path under ~ as Moonraker does",
                  "[update_checker][moonraker_channel][update_channel_sync]") {
     helix::ScopedEnv home("HOME", "/opt");
-    const char* path = GENERATE("~/helixscreen", "$HOME/helixscreen", "${HOME}/helixscreen");
+    const char* path = "~/helixscreen";
     seed(conf("stable", path));
     set_app_channel(1);
 

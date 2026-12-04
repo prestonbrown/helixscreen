@@ -261,8 +261,8 @@ class UpdateChecker {
      * (MoonrakerConfigManager::switch_section_off) is switched back on, and a listed one
      * is held to `channel: stable`; on Beta or Dev a listed one is switched off. Nothing
      * is ever created: where the installer wrote no stanza, it judged the update unsafe.
-     * Only a stanza whose `path:` is this install (a leading `~` or `$HOME` read as
-     * Moonraker reads it), in a file stanza_file_editable() allows, is touched, and
+     * Only a stanza whose `path:` is this install (a leading `~` read as Moonraker
+     * reads it), in a file stanza_file_editable() allows, is touched, and
      * none while updates are managed outside the app (updates_externally_managed()):
      * whatever manages them owns the entry. Moonraker reads its config only at startup, so it is
      * restarted whenever the entry it has loaded disagrees (moonraker_entry_matches()), even when
