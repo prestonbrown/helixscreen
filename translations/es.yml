@@ -4560,6 +4560,7 @@ translations:
   ? 'Runs the calibration twice: the first run switches the motors off so you can move the printhead to the middle and the bed to the bottom by hand, the second calibrates.'
   : "Ejecuta la calibración dos veces: la primera apaga los motores para que muevas a mano el cabezal al centro y la cama hasta abajo; la segunda calibra."
   Runs the printer's tool offset calibration for every tool.: Ejecuta la calibración de offsets de herramienta de la impresora para todas las herramientas.
+  'Runs twice, with a hand move between: the printhead to the middle, the bed to the bottom.': "Se ejecuta dos veces, con un movimiento a mano entre ellas: el cabezal al centro, la cama hasta abajo."
   'SAVE_CONFIG failed: {}. Tool offsets were applied but not saved. Run SAVE_CONFIG manually or they will be lost on restart.': 'SAVE_CONFIG falló: {}. Los offsets de herramienta se aplicaron pero no se guardaron. Ejecuta SAVE_CONFIG manualmente o se perderán al reiniciar.'
   ? 'SAVE_CONFIG failed: {}. Z-offset was applied but not saved. Run SAVE_CONFIG manually or the offset will be lost on restart.'
   : 'SAVE_CONFIG falló: {}. El Z-offset se aplicó pero no se guardó. Ejecuta SAVE_CONFIG manualmente o se perderá al reiniciar.'
