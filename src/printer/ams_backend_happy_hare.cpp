@@ -229,11 +229,11 @@ void AmsBackendHappyHare::on_started() {
         auto token = lifetime_.token();
         client_->register_method_callback(
             "notify_gcode_response", kDryReportHandler, [this, token](const nlohmann::json& msg) {
-                // BG THREAD: only a line that can open a report goes to the main thread;
-                // `this` is touched only inside the deferred body.
+                // BG THREAD: only a line that can be a report or an end-of-cycle line
+                // goes to the main thread; `this` is touched only inside the deferred body.
                 std::string text;
                 helix::for_each_gcode_response_line(msg, [&text](const std::string& line) {
-                    if (line.find("drying cycle") != std::string::npos) {
+                    if (line.find("rying") != std::string::npos) {
                         text = line;
                     }
                 });
@@ -1447,19 +1447,33 @@ void AmsBackendHappyHare::track_drying_live_locked() {
         undescribed_dry_since_ = now_fn_();
         dry_report_requested_ = false;
     } else if (!live && drying_live_) {
-        // The cycle ended, wherever it was started: its clock and targets go with it, so
-        // the next cycle never shows them as its own.
-        dry_end_epoch_ = 0;
-        dry_humidity_target_.reset();
-        dryer_info_.duration_min = 0;
-        dryer_info_.remaining_min = 0;
-        undescribed_dry_since_ = 0;
+        forget_dry_cycle_locked();
         dry_report_requested_ = false;
     }
     drying_live_ = live;
 }
 
+void AmsBackendHappyHare::forget_dry_cycle_locked() {
+    // The cycle ended, wherever it was started: its clock and targets go with it, so the
+    // next cycle never shows them as its own.
+    reported_dry_cycles_.clear();
+    dry_end_epoch_ = 0;
+    dry_humidity_target_.reset();
+    dryer_info_.duration_min = 0;
+    dryer_info_.remaining_min = 0;
+    undescribed_dry_since_ = 0;
+}
+
 void AmsBackendHappyHare::on_console_text(std::string_view text) {
+    if (happy_hare::parse_drying_cycle_ended(text)) {
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            forget_dry_cycle_locked();
+        }
+        spdlog::info("[AMS HappyHare] Drying cycle ended: {}", text);
+        emit_event(EVENT_STATE_CHANGED);
+        return;
+    }
     const auto report = happy_hare::parse_drying_report(text);
     if (!report) {
         return;
@@ -1509,10 +1523,8 @@ void AmsBackendHappyHare::request_dry_report_if_undescribed() {
         if (!drying_live_ || undescribed_dry_since_ == 0 || dry_report_requested_) {
             return;
         }
-        const bool firmware_cycle =
-            std::any_of(drying_cycles_.begin(), drying_cycles_.end(),
-                        [](const auto& cycle) { return cycle.has_value(); });
-        if (dry_end_epoch_ > 0 || !reported_dry_cycles_.empty() || firmware_cycle) {
+        // A Happy Hare that publishes `drying` describes every cycle in its status.
+        if (dry_end_epoch_ > 0 || !reported_dry_cycles_.empty() || !drying_cycles_.empty()) {
             return;
         }
         if (now_fn_() - undescribed_dry_since_ < kDryReportGraceS) {
@@ -1524,8 +1536,22 @@ void AmsBackendHappyHare::request_dry_report_if_undescribed() {
         gate = static_cast<int>(it - gate_drying_states_.begin());
     }
     const int unit = std::max(unit_index_for_gate(get_system_info(), gate), 0);
-    // A bare MMU_HEATER prints the running cycle's report, once, in every console.
+    // A bare MMU_HEATER changes nothing on Happy Hare 3 or 4: with no STOP, TEMP or DRY it
+    // only prints the running cycle's report, once, in every console. Never during a
+    // print, where a console line is noise and some setups run macros on any G-code; the
+    // query waits for the print to end.
     lifetime_.token().defer("AmsBackendHappyHare::request_dry_report", [this, unit] {
+        const bool job_running =
+            job_running_fn_
+                ? job_running_fn_()
+                : api_ &&
+                      job_holds_machine(api_->printer_state().print_state().get_print_lifecycle());
+        if (job_running) {
+            std::lock_guard<std::mutex> lock(mutex_);
+            dry_report_requested_ = false;
+            undescribed_dry_since_ = now_fn_();
+            return;
+        }
         spdlog::info("[AMS HappyHare] A drying cycle started elsewhere; asking for its report "
                      "(unit {})",
                      unit);

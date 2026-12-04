@@ -537,6 +537,8 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     /// Track drying_state's live gates: a cycle's start and end, and which reports still
     /// describe a running cycle. Caller holds mutex_.
     void track_drying_live_locked();
+    /// Forget everything known of the running cycle once it ends. Caller holds mutex_.
+    void forget_dry_cycle_locked();
     /// Ask Happy Hare, once per cycle, to describe a cycle nothing has described: one
     /// started while HelixScreen was not connected. Takes mutex_.
     void request_dry_report_if_undescribed();
@@ -840,6 +842,9 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     /// one query asking Happy Hare to describe it has gone out.
     std::time_t undescribed_dry_since_ = 0;
     bool dry_report_requested_ = false;
+    /// Whether a print job holds the machine, in place of PrinterState's answer; unset
+    /// asks PrinterState. Called on the main thread only.
+    std::function<bool()> job_running_fn_;
     std::function<std::time_t()> now_fn_ = [] { return std::time(nullptr); };
     // Dryer enclosure heaters + environment sensors. Happy Hare supports either a
     // single shared enclosure (scalar filament_heater / environment_sensor) OR a
