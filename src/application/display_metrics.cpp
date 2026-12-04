@@ -97,7 +97,7 @@ double DisplayMetrics::ui_scale_for_dpi(double dpi) {
     if (!std::isfinite(dpi) || dpi <= kScaleDeadbandDpi) {
         return 1.0;
     }
-    const double scale = 1.0 + (dpi - kScaleDeadbandDpi) * kScaleSlopePerDpi;
+    const double scale = dpi / kScaleDeadbandDpi;
     return std::min(scale, kMaxScale);
 }
 

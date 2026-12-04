@@ -65,7 +65,7 @@ std::string global_const(const char* name) {
 TEST_CASE("layout_px divides device pixels by the UI scale", "[ui_scale][display_metrics]") {
     CHECK(DisplayMetrics::layout_px(1200, 1.5) == 800);
     CHECK(DisplayMetrics::layout_px(1920, 1.5) == 1280);
-    CHECK(DisplayMetrics::layout_px(1080, 1.578) == 684);
+    CHECK(DisplayMetrics::layout_px(1080, 1.8) == 600);
     CHECK(DisplayMetrics::layout_px(1201, 1.5) == 801);
     // No scale, or a value the UI never uses, leaves the pixels alone.
     CHECK(DisplayMetrics::layout_px(1200, 1.0) == 1200);
@@ -90,7 +90,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "The tier comes from the display size divided 
         {1024, 600, 1.0, UiBreakpoint::Large, UiBreakpoint::Large},
         {800, 480, 1.0, UiBreakpoint::Medium, UiBreakpoint::Medium},
         // A portrait phone: both ladders follow the scale.
-        {1080, 2400, 1.578, UiBreakpoint::Large, UiBreakpoint::XXLarge},
+        {1080, 2400, 1.8, UiBreakpoint::Large, UiBreakpoint::XXLarge},
     };
     for (const auto& c : cases) {
         INFO(c.w << "x" << c.h << " at " << c.scale);

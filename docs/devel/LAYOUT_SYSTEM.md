@@ -757,7 +757,7 @@ A breakpoint names a *panel*, not a *grid*. The high-DPI UI scale multiplies the
 (see `include/display_metrics.h`), so one panel at one tier can have a different track count per
 scale - 1080x2400 is xxlarge portrait at **14x32** tracks unscaled, and the scale also moves the
 tier itself (the tier is chosen from the panel size divided by the scale): at its 405 DPI auto
-scale of 158% the same phone is large portrait at **12x22** (`large@12x22`). A table authored for
+scale of 180% the same phone is large portrait at **10x20** (`large@10x20`). A table authored for
 one of those does not describe the others. A scaled panel is pinned in `kMeasuredGrids` in layout
 pixels, its measured size divided by the scale.
 

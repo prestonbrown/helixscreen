@@ -227,10 +227,10 @@ Breakpoints are chosen from **pixel** counts, so resolution stands in for physic
 
 ```
 scale = 1.0                            for dpi <= 225
-scale = 1.0 + (dpi - 225) * 0.0032118  above, capped at 2.0
+scale = dpi / 225                      above, capped at 2.0
 ```
 
-The deadband covers every measured printer (CC1 131, SonicPad 170, CB1 187, Pi 206, K1C/K2+ 218, AD5M 221 true DPI), so all of them resolve to exactly 1.0 and are bit-identical to an unscaled build. A 405 DPI panel drawn at its native resolution resolves to 1.578. The Android SDL driver never draws a phone that way: above 225 DPI it renders at half the native resolution or less and upscales, so the curve sees the logical pixel's DPI (a 480 DPI Galaxy Z Flip 7 at 1260x540 is 240, scale 1.048).
+The deadband covers every measured printer (CC1 131, SonicPad 170, CB1 187, Pi 206, K1C/K2+ 218, AD5M 221 true DPI), so all of them resolve to exactly 1.0 and are bit-identical to an unscaled build. A denser panel draws every authored length at the physical size a 225 DPI printer panel draws it: a 405 DPI panel drawn at its native resolution resolves to 1.8. The Android SDL driver never draws a phone that way: above 225 DPI it renders at half the native resolution or less and upscales, so the curve sees the logical pixel's DPI (a 480 DPI Galaxy Z Flip 7 at 1260x540 is 240, scale 1.067).
 
 **What the scale multiplies**
 

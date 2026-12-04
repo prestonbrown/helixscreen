@@ -110,18 +110,15 @@ class DisplayMetrics {
     /// AD5M 221) sits at or below this, so none of them move.
     static constexpr double kScaleDeadbandDpi = 225.0;
 
-    /// Growth per DPI above the deadband. Calibrated so 405 DPI yields 1.5781,
-    /// which turns the XXLarge 192px grid cell into 303px and the 40px body
-    /// font into ~63px — the intended physical size for a phone-class panel.
-    static constexpr double kScaleSlopePerDpi = 0.0032118;
-
     /// Ceiling, so an absurd measurement that still passes the plausibility
     /// band cannot produce a UI that cannot lay out.
     static constexpr double kMaxScale = 2.0;
 
-    /// The scale curve: flat across the verified-good band, then a gentle
-    /// linear ramp. Never returns less than 1.0, so a low-DPI panel can only
-    /// keep today's sizing, never shrink below it.
+    /// The scale curve: 1.0 through the deadband, then dpi / kScaleDeadbandDpi,
+    /// so a denser panel draws an authored length at the physical size a
+    /// 225 DPI printer panel draws it (a 405 DPI phone gets 1.8). Continuous at
+    /// the deadband's edge, capped at kMaxScale, and never below 1.0, so a
+    /// low-DPI panel can only keep today's sizing.
     static double ui_scale_for_dpi(double dpi);
 
     /// DPI of the pixels the UI draws in, when the platform presents a logical
