@@ -4480,11 +4480,14 @@ struct ChannelSyncFixture : public GlobalPrintStateFixture {
         // The build under test is a prerelease; these cases run as a stable one.
         saved_running_version = UpdateCheckerTestAccess::running_version(checker);
         UpdateCheckerTestAccess::set_running_version(checker, "1.1.0");
+        // Whatever this host's environment says, the app manages its own updates here.
+        UpdateCheckerTestAccess::set_externally_managed_probe(checker, [] { return false; });
     }
 
     std::string install_root = kInstallRoot;
     std::string saved_running_version;
     ~ChannelSyncFixture() override {
+        UpdateCheckerTestAccess::set_externally_managed_probe(UpdateChecker::instance(), nullptr);
         UpdateCheckerTestAccess::set_running_version(UpdateChecker::instance(),
                                                      saved_running_version);
         UpdateCheckerTestAccess::set_checks_blocked(UpdateChecker::instance(), checks_were_blocked);
@@ -4818,6 +4821,37 @@ TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync matches the stanza path after
 
     CHECK(sync() == off("stable", "/opt/./helixscreen/"));
     CHECK(api.restarts == 1);
+}
+
+TEST_CASE_METHOD(ChannelSyncFixture,
+                 "Channel sync reads a stanza path under ~ or $HOME as Moonraker does",
+                 "[update_checker][moonraker_channel][update_channel_sync]") {
+    helix::ScopedEnv home("HOME", "/opt");
+    const char* path = GENERATE("~/helixscreen", "$HOME/helixscreen", "${HOME}/helixscreen");
+    seed(conf("stable", path));
+    set_app_channel(1);
+
+    CHECK(sync() == off("stable", path));
+    CHECK(api.restarts == 1);
+}
+
+TEST_CASE_METHOD(ChannelSyncFixture,
+                 "Channel sync leaves the entry to whatever manages updates outside the app",
+                 "[update_checker][moonraker_channel][update_channel_sync]") {
+    UpdateCheckerTestAccess::set_externally_managed_probe(UpdateChecker::instance(),
+                                                          [] { return true; });
+    SECTION("listed while the app follows Beta") {
+        seed(conf("stable"));
+        set_app_channel(1);
+        CHECK(sync() == conf("stable"));
+    }
+    SECTION("switched off while the app follows Stable") {
+        seed(off("stable"));
+        set_app_channel(0);
+        CHECK(sync() == off("stable"));
+    }
+    CHECK(api.xfers_.uploads == 0);
+    CHECK(api.restarts == 0);
 }
 
 TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync never touches another install's stanza",

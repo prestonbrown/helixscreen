@@ -55,6 +55,12 @@ class UpdateCheckerTestAccess {
         c.last_check_time_ = {};
     }
 
+    /// What the channel sync asks instead of updates_externally_managed(); nullptr
+    /// restores the real one.
+    static void set_externally_managed_probe(UpdateChecker& c, bool (*probe)()) {
+        c.externally_managed_ = probe;
+    }
+
     /// Replace start_download() for auto_update_tick(); nullptr restores it.
     static void set_auto_install_hook(UpdateChecker& c, std::function<void()> hook) {
         c.auto_install_hook_ = std::move(hook);

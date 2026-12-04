@@ -86,6 +86,19 @@ TEST_CASE("strip_trailing_slash edge cases", "[helix_paths]") {
     CHECK(strip_trailing_slash("/a/b") == "/a/b"); // no trailing slash: unchanged
 }
 
+TEST_CASE("expand_home resolves a leading home reference as Moonraker's config spells one",
+          "[helix_paths]") {
+    CHECK(expand_home("~/printer_data/comms/klippy.sock", "/home/pi") ==
+          "/home/pi/printer_data/comms/klippy.sock");
+    CHECK(expand_home("$HOME/helixscreen", "/home/pi") == "/home/pi/helixscreen");
+    CHECK(expand_home("${HOME}/helixscreen", "/home/pi") == "/home/pi/helixscreen");
+    CHECK(expand_home("~", "/home/pi") == "/home/pi");
+    CHECK(expand_home("/tmp/klippy.sock", "/home/pi") == "/tmp/klippy.sock");
+    CHECK(expand_home("~other/klippy.sock", "/home/pi") == "~other/klippy.sock");
+    CHECK(expand_home("$HOMEDIR/x", "/home/pi") == "$HOMEDIR/x");
+    CHECK(expand_home("~/klippy.sock", "") == "~/klippy.sock");
+}
+
 TEST_CASE("home honors absolute HOME only", "[helix_paths]") {
     EnvVarGuard home_guard("HOME");
 

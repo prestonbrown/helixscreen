@@ -261,9 +261,11 @@ class UpdateChecker {
      * (MoonrakerConfigManager::switch_section_off) is switched back on, and a listed one
      * is held to `channel: stable`; on Beta or Dev a listed one is switched off. Nothing
      * is ever created: where the installer wrote no stanza, it judged the update unsafe.
-     * Only a stanza whose `path:` is this install, in a file stanza_file_editable()
-     * allows, is touched. Moonraker reads its config only at startup, so it is restarted
-     * whenever the entry it has loaded disagrees (moonraker_entry_matches()), even when
+     * Only a stanza whose `path:` is this install (a leading `~` or `$HOME` read as
+     * Moonraker reads it), in a file stanza_file_editable() allows, is touched, and
+     * none while updates are managed outside the app (updates_externally_managed()):
+     * whatever manages them owns the entry. Moonraker reads its config only at startup, so it is
+     * restarted whenever the entry it has loaded disagrees (moonraker_entry_matches()), even when
      * the file already matches. While a job holds the machine nothing is written or
      * restarted, and the sync runs again when the job ends. Called on every Moonraker
      * discovery and whenever the effective channel changes. Main thread only.
@@ -1019,6 +1021,9 @@ class UpdateChecker {
     /// Bumped by each moonraker.conf sync and by detach(), so an in-flight sync
     /// yields to a newer one and abandons a printer it was detached from.
     std::atomic<uint64_t> moonraker_sync_generation_{0};
+    /// What the channel sync asks instead of updates_externally_managed() (a test's
+    /// stand-in); null asks updates_externally_managed() itself.
+    bool (*externally_managed_)() = nullptr;
     std::atomic<bool> initialized_{false};
     Callback pending_callback_;
 

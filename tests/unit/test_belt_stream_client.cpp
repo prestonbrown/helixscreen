@@ -236,14 +236,6 @@ TEST_CASE("socket_reachable rejects an oversized path rather than truncating",
     CHECK_FALSE(BeltStreamClient::socket_reachable("/tmp/" + std::string(200, 'a')));
 }
 
-TEST_CASE("expand_home resolves a leading ~/ in the klippy socket path", "[belt][stream][slow]") {
-    CHECK(BeltStreamClient::expand_home("~/printer_data/comms/klippy.sock", "/home/pi") ==
-          "/home/pi/printer_data/comms/klippy.sock");
-    CHECK(BeltStreamClient::expand_home("/tmp/klippy.sock", "/home/pi") == "/tmp/klippy.sock");
-    CHECK(BeltStreamClient::expand_home("~other/klippy.sock", "/home/pi") == "~other/klippy.sock");
-    CHECK(BeltStreamClient::expand_home("~/klippy.sock", "") == "~/klippy.sock");
-}
-
 TEST_CASE("socket_reachable follows a ~/ path to the listener under $HOME",
           "[belt][stream][slow]") {
     const std::string path = temp_sock_path("home");
