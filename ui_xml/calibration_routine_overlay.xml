@@ -13,6 +13,8 @@
                                  cal_routine_variant_label_<i> each one's label
        cal_routine_time          its time, for the intro's status line
        cal_routine_step_count    how many numbered lines; cal_routine_step_<i> each one's text
+       cal_routine_micro_hidden  1 hides the right column's label and settings at 480x272: the
+                                 routine has no choice to make there, only steps
        cal_routine_power_cycle, cal_routine_loud   1 for each badge
        cal_routine_art           calibration_routines.h#RoutineArt: 0 none, 1 hands, 2 power
        cal_routine_busy          1 while the printer works (the spinner)
@@ -37,8 +39,9 @@
             width="100%" flex_grow="1" style_pad_all="0" style_pad_gap="0" flex_flow="column" scrollable="false">
       <bind_flag_if_not_eq subject="cal_routine_page" flag="hidden" ref_value="0"/>
       <calibration_intro name="cal_routine_intro_page"
-                         left_label="Now" right_label="What it does" primary_name="btn_cal_routine_start"
-                         primary_text="Start" primary_callback="on_cal_routine_start" primary_moves_machine="true"
+                         left_label="Now" right_label="What it does" settings_micro_hidden="cal_routine_micro_hidden"
+                         primary_name="btn_cal_routine_start" primary_text="Start"
+                         primary_callback="on_cal_routine_start" primary_moves_machine="true"
                          status_subject="cal_routine_time">
         <!-- When the routine last ran, and what it is for -->
         <lv_obj name="cal_routine_now_card"
@@ -69,10 +72,16 @@
                               value="$i" index="$i" callback="on_cal_routine_variant" style_min_width="45%"/>
             </repeat>
           </lv_obj>
-          <!-- What happens, in order (calibration_routines.h#RoutineInfo::steps) -->
-          <repeat count="cal_routine_step_count">
-            <cal_intro_step name="cal_routine_step_${i}" number="${i + 1}" bind_text="cal_routine_step_${i}"/>
-          </repeat>
+          <!-- What happens, in order (calibration_routines.h#RoutineInfo::steps). 480x272
+               keeps only the chips, which pick what runs. -->
+          <lv_obj name="cal_routine_steps"
+                  width="100%" height="content" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"
+                  style_border_width="0" flex_flow="column" scrollable="false">
+            <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
+            <repeat count="cal_routine_step_count">
+              <cal_intro_step name="cal_routine_step_${i}" number="${i + 1}" bind_text="cal_routine_step_${i}"/>
+            </repeat>
+          </lv_obj>
         </calibration_intro-settings>
         <calibration_intro-badges>
           <cal_intro_badge name="cal_routine_badge_power" text="power cycle" variant="warm">

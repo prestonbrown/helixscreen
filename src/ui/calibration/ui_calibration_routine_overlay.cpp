@@ -72,6 +72,7 @@ void CalibrationRoutineOverlay::init_subjects() {
     }
     add_string(time_, time_buf_, kShortLen, "cal_routine_time");
     add_int(step_count_, 0, "cal_routine_step_count");
+    add_int(micro_hidden_, 0, "cal_routine_micro_hidden");
     for (size_t i = 0; i < cal::kRoutineIntroSteps; ++i) {
         add_string(steps_[i], step_bufs_[i], kLongLen, "cal_routine_step_" + std::to_string(i));
     }
@@ -199,6 +200,7 @@ void CalibrationRoutineOverlay::publish_intro() {
         set_text(variant_labels_[i], lv_tr(routine_->variants[i].label));
     }
     lv_subject_set_int(&variant_count_, static_cast<int>(count));
+    lv_subject_set_int(&micro_hidden_, count < 2 ? 1 : 0);
     lv_subject_set_int(&variant_subj_, variant_);
     set_text(time_, info_.needs_hands ? cal::time_you_line(info_.minutes)
                                       : cal::time_away_line(cal::AwayKind::Runs, info_.minutes));

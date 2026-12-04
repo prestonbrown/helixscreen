@@ -1009,6 +1009,8 @@
   <translation tag="Check the tension of the motion belts" zh="检查运动皮带的张力"/>
   <translation tag="Check this head&apos;s feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn." zh="请检查此工具头的送料器是否卡料，然后重新装载。如电机仍不转动，请重启打印机。"/>
   <translation tag="Check your heater&apos;s rating (typically 40-60W for hotends)" zh="检查加热器功率（热端通常为 40-60W）"/>
+  <translation tag="Checked {} · finds the speeds that leave fine vertical lines" zh="检查于 {} · 找出会留下细竖纹的速度"/>
+  <translation tag="Checked {} · shows how far to turn each screw" zh="检查于 {} · 显示每颗螺丝要拧多少"/>
   <translation tag="Checking" zh="检查中"/>
   <translation tag="Checking Bed Mesh..." zh="正在检查热床网格..."/>
   <translation tag="Checking Spoolman server..." zh="正在检查 Spoolman 服务器..."/>
@@ -2083,6 +2085,7 @@
   <translation tag="Finding the cutter" zh="正在定位切刀"/>
   <translation tag="Finding where the print stopped..." zh="正在查找打印停止的位置..."/>
   <translation tag="Finds the filament cutter&apos;s position" zh="确定耗材切刀的位置"/>
+  <translation tag="Finds the speeds that leave fine vertical lines" zh="找出会留下细竖纹的速度"/>
   <translation tag="Fine" zh="细调"/>
   <translation tag="Fine Inner" zh="细调内圈"/>
   <translation tag="Fine Outer" zh="细调外圈"/>
@@ -2393,6 +2396,7 @@
   <translation tag="Homes X and Y" zh="X和Y归零"/>
   <translation tag="Homes X and Y if needed" zh="如有需要，X和Y归零"/>
   <translation tag="Homes the printer" zh="打印机归零"/>
+  <translation tag="Homes, then probes beside each bed screw" zh="先回零，再在每颗热床螺丝旁探测"/>
   <translation tag="Homing" zh="归零"/>
   <translation tag="Homing AFC system..." zh="AFC系统归位中..."/>
   <translation tag="Homing Failed" zh="回零失败"/>
@@ -3349,6 +3353,7 @@
   <translation tag="No shared peaks" zh="无共同峰值"/>
   <translation tag="No slot currently matches." zh="当前没有匹配的槽位。"/>
   <translation tag="No speed shook the printer clearly more than the rest." zh="没有哪个速度使打印机的抖动明显强于其他速度。"/>
+  <translation tag="No speed stood out" zh="没有突出的速度"/>
   <translation tag="No spool assigned" zh="未分配料盘"/>
   <translation tag="No spool linked" zh="未关联料盘"/>
   <translation tag="No spools found — tap to retry" zh="未找到料盘 - 点击重试"/>
@@ -3403,6 +3408,7 @@
   <translation tag="Not available now" zh="当前不可用"/>
   <translation tag="Not available on Android" zh="Android 上不可用"/>
   <translation tag="Not calibrated" zh="未校准"/>
+  <translation tag="Not checked yet" zh="尚未检查"/>
   <translation tag="Not compared yet" zh="尚未比较"/>
   <translation tag="Not configured" zh="未配置"/>
   <translation tag="Not connected" zh="未连接"/>
@@ -3982,6 +3988,7 @@
   <translation tag="Probe readings don&apos;t agree" zh="探针读数不一致"/>
   <translation tag="Probe scan calibration" zh="探针扫描校准"/>
   <translation tag="Probe the bed" zh="探测热床"/>
+  <translation tag="Probe the screws" zh="探测螺丝"/>
   <translation tag="Probe triggered too early" zh="探针过早触发"/>
   <translation tag="Probing Bed Mesh" zh="正在探测热床网格"/>
   <translation tag="Probing Bed Mesh..." zh="正在探测热床网格..."/>
@@ -4404,6 +4411,7 @@
   <translation tag="Run the MMU fans by temperature" zh="按温度运行 MMU 风扇"/>
   <translation tag="Run the calibrations this printer needs now, or later from Advanced, Calibration." zh="现在运行这台打印机需要的校准，或稍后在高级中的校准里运行。"/>
   <translation tag="Run the chamber dryer too" zh="同时运行腔体烘干器"/>
+  <translation tag="Run the check" zh="运行检查"/>
   <translation tag="Run the official firmware update again so every board is updated, then restart." zh="请重新运行原厂固件更新，使每块主板都得到更新，然后重启。"/>
   <translation tag="Run the pass" zh="运行本轮"/>
   <translation tag="Run when needed" zh="需要时运行"/>
@@ -4727,7 +4735,9 @@
   <translation tag="Show whatever curves you last had visible on the full graph." zh="显示您上次在完整图表上可见的曲线。"/>
   <translation tag="Showing the 50 newest files. See more in the printer&apos;s web UI." zh="仅显示最新的 50 个文件。更多请在打印机网页界面查看。"/>
   <translation tag="Shown with the other sensors" zh="与其他传感器一起显示"/>
+  <translation tag="Shows how far to turn each screw" zh="显示每颗螺丝要拧多少"/>
   <translation tag="Shows the new K next to the old one. You choose to save it" zh="在旧值旁显示新的 K 值，由你决定是否保存"/>
+  <translation tag="Shows which way and how far to turn each one" zh="显示每颗螺丝的旋转方向和圈数"/>
   <translation tag="Shuffle" zh="轮换"/>
   <translation tag="Shut down or restart the host" zh="关闭或重启主机"/>
   <translation tag="Shutdown" zh="关机"/>
@@ -4822,6 +4832,7 @@
   <translation tag="Speed of prime movement" zh="预挤移动速度"/>
   <translation tag="Speed of retraction movement" zh="回抽移动速度"/>
   <translation tag="Speed used to push filament out of the box (mm/s)" zh="将耗材推出料盒所用的速度（mm/s）"/>
+  <translation tag="Speeds to avoid" zh="应避开的速度"/>
   <translation tag="Spool" zh="料盘"/>
   <translation tag="Spool #" zh="线轴 #"/>
   <translation tag="Spool #{}" zh="线轴 #{}"/>
@@ -5541,6 +5552,7 @@
   <translation tag="The toolhead moves. Keep hands clear." zh="打印头会移动。请让手远离。"/>
   <translation tag="The toolhead on the carriage is not the one the printer expected." zh="滑架上的工具头不是打印机预期的工具头。"/>
   <translation tag="The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. It takes about {0} minutes and it is loud. The speeds that shake most are the ones to keep your outer walls away from." zh="工具头以 20 到 300 mm/s 的速度来回移动，同时加速度传感器测量每个电机的抖动强度。大约需要 {0} 分钟，并且噪音较大。抖动最强的速度就是外墙应避开的速度。"/>
+  <translation tag="The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. The speeds that shake most are the ones to keep your outer walls away from." zh="工具头以 20 到 300 mm/s 的速度来回移动，同时加速度传感器测量每个电机的抖动强度。抖动最强的速度就是外墙应避开的速度。"/>
   <translation tag="The toolhead sensor indicates filament is already loaded. Proceed with load anyway?" zh="工具头传感器显示耗材已装载。仍要继续装载吗？"/>
   <translation tag="The toolhead sensor indicates no filament is present. Proceed with unload anyway?" zh="工具头传感器显示无耗材。仍要继续卸载吗？"/>
   <translation tag="The toolhead sensor went empty, and no other lane holds the same type and color, or backup is off." zh="工具头传感器显示为空，且没有其他耗材通道装有相同类型和颜色的耗材，或备用功能已关闭。"/>
@@ -5718,6 +5730,7 @@
   <translation tag="This {0} looks like it has {1} ({2}% confidence), but it is set up as stock. A wrong profile applies incorrect pre-print options and presets." zh="此 {0} 似乎装有 {1}（置信度 {2}%），但当前设置为原厂状态。错误的配置会应用不正确的打印前选项和预设。"/>
   <translation tag="This {0} looks like it has {1} ({2}% confidence), but it is set up for {3}. A wrong profile applies incorrect pre-print options and presets." zh="此 {0} 似乎装有 {1}（置信度 {2}%），但当前设置为 {3}。错误的配置会应用不正确的打印前选项和预设。"/>
   <translation tag="Thorough" zh="全面"/>
+  <translation tag="Thread" zh="螺纹"/>
   <translation tag="Three towers, one value each" zh="三个测试塔，各取一个值"/>
   <translation tag="Thumbnail Only" zh="仅缩略图"/>
   <translation tag="Thumbnail: " zh="缩略图: "/>
@@ -5902,6 +5915,7 @@
   <translation tag="Turn the printer off and back on" zh="关闭打印机后重新开机"/>
   <translation tag="Turn the printer off, wait ten seconds, then turn it back on." zh="关闭打印机，等待十秒，然后重新开机。"/>
   <translation tag="Turn the printer&apos;s lights on or off" zh="开启或关闭打印机灯光"/>
+  <translation tag="Turn the screws, then probe again until the bed is level" zh="拧动螺丝，再次探测，直到热床调平"/>
   <translation tag="Two belt paths" zh="两条皮带路径"/>
   <translation tag="Two configuration sections define the same command." zh="两个配置段定义了同一个命令。"/>
   <translation tag="Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper&apos;s message names the pin." zh="两个功能使用了同一个引脚，或引脚的写法 Klipper 不接受。Klipper 的消息中注明了该引脚。"/>
@@ -6451,6 +6465,7 @@
   <translation tag="helixscreen.env ignored: writable by other users" zh="已忽略 helixscreen.env：其他用户可写入"/>
   <translation tag="helixscreen.env ignored: {}" zh="已忽略 helixscreen.env：{}"/>
   <translation tag="homes, then moves fast" zh="先回零，再快速移动"/>
+  <translation tag="homes, then probes" zh="先回零，再探测"/>
   <translation tag="hotend" zh="热端"/>
   <translation tag="idle" zh="空闲"/>
   <translation tag="in unit {} slot {}" zh="在单元 {} 槽位 {}"/>
@@ -6528,6 +6543,7 @@
   <translation tag="reset at {} h" zh="于 {} 小时时重置"/>
   <translation tag="right where the paper dragged last time" zh="正好在上次纸张有阻力的位置"/>
   <translation tag="runs on its own" zh="自动运行"/>
+  <translation tag="screwdriver or hex key" zh="螺丝刀或内六角扳手"/>
   <translation tag="set manually" zh="手动设置"/>
   <translation tag="similar color" zh="相近颜色"/>
   <translation tag="sleep {} min" zh="{} 分钟后休眠"/>
