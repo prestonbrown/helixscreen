@@ -33,9 +33,14 @@ class RoutineHost {
     /// power cycle the routine asked for (PowerCycleLatch, then
     /// rebooted_since_request()).
     virtual void when_printer_back(std::function<void()> back) = 0;
-    /// Call @p back once the connection is up again with Klipper freshly
-    /// ready, after it dropped while a command ran.
-    virtual void when_reconnected(std::function<void()> back) = 0;
+    /// The connection session now (PrinterNetworkState::klippy_epoch()).
+    [[nodiscard]] virtual uint64_t connection_session() const = 0;
+    /// Call @p back once the connection is up in a session after
+    /// @p session_at_send with Klipper ready live: a command sent in that
+    /// session lost its answer with the connection.
+    virtual void when_reconnected(uint64_t session_at_send, std::function<void()> back) = 0;
+    /// A print owns the machine now, so nothing that moves it may go out.
+    [[nodiscard]] virtual bool job_holds_machine() const = 0;
     /// Drop the prompt or wait in flight without calling it.
     virtual void cancel() = 0;
 };
@@ -120,6 +125,9 @@ class ScriptedStep : public CalibrationStep {
     void send(const RoutineAction& a, bool keep_listening = false);
     void command_done(const RoutineAction& a);
     void command_lost(const RoutineAction& a, bool connection_lost);
+    /// Ask @p a's prompt (an owner's hand move, or Continue after a power
+    /// cycle) and go on once tapped, unless a print then holds the machine.
+    void ask_then_go_on(const RoutineAction& a);
     void listen_for(const RoutineAction& a);
     void stop_listening();
     void ask_if_done(const RoutineAction& a);
@@ -150,6 +158,8 @@ class ScriptedStep : public CalibrationStep {
     bool resent_ = false;
     /// The notify_gcode_response handler listening for it, or empty.
     std::string reply_handler_;
+    /// The connection session the command in flight went out in.
+    uint64_t session_at_send_ = 0;
     /// When the command in flight went out.
     std::chrono::steady_clock::time_point sent_at_{};
     helix::AsyncLifetimeGuard lifetime_;

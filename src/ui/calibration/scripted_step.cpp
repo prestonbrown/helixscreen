@@ -12,6 +12,7 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <ctime>
 #include <utility>
 
 namespace helix::calibration {
@@ -100,12 +101,12 @@ void ScriptedStep::run_next() {
         return;
     case RoutineOp::Prompt:
         report(lv_tr(a.text));
-        host_.prompt(a,
-                     [this, tok]() { tok.defer("ScriptedStep::prompt", [this]() { advance(); }); });
+        ask_then_go_on(a);
         return;
     case RoutineOp::PowerCycle:
-        host_.keep_resume_point(
-            ResumePoint{routine_.id, static_cast<int>(variant_), static_cast<int>(next_)});
+        host_.keep_resume_point(ResumePoint{routine_.id, static_cast<int>(variant_),
+                                            static_cast<int>(next_),
+                                            static_cast<int64_t>(std::time(nullptr))});
         report(lv_tr(a.text));
         spdlog::info("{} {} waits for a power cycle; resumes at action {}", kTag, routine_.id,
                      next_);
@@ -117,13 +118,30 @@ void ScriptedStep::run_next() {
                 // Nothing goes out until the owner says to go on.
                 spdlog::info("{} {}: printer back after the power cycle", kTag, routine_.id);
                 report(lv_tr(a.back_prompt));
-                host_.prompt(a, [this, tok = lifetime_.token()]() {
-                    tok.defer("ScriptedStep::go_on", [this]() { advance(); });
-                });
+                ask_then_go_on(a);
             });
         });
         return;
     }
+}
+
+void ScriptedStep::ask_then_go_on(const RoutineAction& a) {
+    host_.prompt(a, [this, tok = lifetime_.token(), a]() {
+        tok.defer("ScriptedStep::go_on", [this, a]() {
+            if (!ctx_) {
+                return;
+            }
+            // A print can start from elsewhere while the prompt is up.
+            if (host_.job_holds_machine()) {
+                spdlog::info("{} {}: a print holds the machine; staying on the prompt", kTag,
+                             routine_.id);
+                report(lv_tr("A print holds the printer. Continue once it ends."));
+                ask_then_go_on(a);
+                return;
+            }
+            advance();
+        });
+    });
 }
 
 void ScriptedStep::listen_for(const RoutineAction& a) {
@@ -152,7 +170,7 @@ void ScriptedStep::listen_for(const RoutineAction& a) {
             if (line->rfind("!!", 0) == 0) {
                 tok.defer("ScriptedStep::error_reply",
                           [this, text = *line]() { error_line_ = text; });
-            } else if (firmware_reply_begins(*line, done)) {
+            } else if (firmware_reply_is(*line, done)) {
                 tok.defer("ScriptedStep::done_reply", [this]() { done_reply_seen_ = true; });
             } else if (firmware_reply_begins(*line, waits)) {
                 tok.defer("ScriptedStep::waits_reply", [this]() { waits_reply_seen_ = true; });
@@ -174,6 +192,7 @@ void ScriptedStep::send(const RoutineAction& a, bool keep_listening) {
     gcode_in_flight_ = true;
     overdue_ = false;
     sent_at_ = std::chrono::steady_clock::now();
+    session_at_send_ = host_.connection_session();
     spdlog::info("{} {}: {}", kTag, routine_.id, a.text);
     api_->execute_gcode(
         a.text, lifetime_.bg_cb("ScriptedStep.gcode_done", [this, a]() { command_done(a); }),
@@ -205,7 +224,7 @@ void ScriptedStep::command_lost(const RoutineAction& a, bool connection_lost) {
     overdue_ = true;
     report(lv_tr("Waiting for the printer to finish"));
     if (connection_lost) {
-        host_.when_reconnected([this, tok = lifetime_.token(), a]() {
+        host_.when_reconnected(session_at_send_, [this, tok = lifetime_.token(), a]() {
             tok.defer("ScriptedStep::reconnected", [this, a]() {
                 if (ctx_) {
                     ask_if_done(a);

@@ -62,8 +62,10 @@ json history_to_json(const History& h, const std::optional<ResumePoint>& resume)
     }
     json doc = {{"version", kHistorySchemaVersion}, {"steps", steps}};
     if (resume) {
-        doc["resume"] = {
-            {"routine", resume->routine}, {"variant", resume->variant}, {"action", resume->action}};
+        doc["resume"] = {{"routine", resume->routine},
+                         {"variant", resume->variant},
+                         {"action", resume->action},
+                         {"requested_at", resume->requested_at}};
     }
     return doc;
 }
@@ -81,8 +83,11 @@ std::optional<ResumePoint> resume_from_json(const json& j) {
         spdlog::warn("[CalibrationHistory] Dropping a malformed resume point");
         return std::nullopt;
     }
+    const json* requested = json_util::find_member(*r, "requested_at");
+    const int64_t requested_at =
+        requested && requested->is_number_integer() ? requested->get<int64_t>() : 0;
     return ResumePoint{routine->get<std::string>(), static_cast<int>(*variant),
-                       static_cast<int>(*action)};
+                       static_cast<int>(*action), requested_at};
 }
 
 std::optional<History> history_from_json(const json& j) {

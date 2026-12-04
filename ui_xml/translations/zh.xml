@@ -238,6 +238,7 @@
   <translation tag="A pressure advance run was interrupted. The X/Y drivers were released and the motion limits and pressure advance reset; home the printer before moving it." zh="压力提前测量被中断。X/Y 驱动已释放，运动限制和压力提前已恢复；移动打印机前请先归位。"/>
   <translation tag="A print holds the printer" zh="打印机正在打印"/>
   <translation tag="A print holds the printer." zh="打印任务正在占用打印机。"/>
+  <translation tag="A print holds the printer. Continue once it ends." zh="打印机正在打印。打印结束后再继续。"/>
   <translation tag="A print is already running" zh="已有打印正在进行"/>
   <translation tag="A print is already running." zh="已有打印正在进行。"/>
   <translation tag="A print is in progress - restart still pending" zh="打印进行中 - 重启待执行"/>
@@ -1026,6 +1027,7 @@
   <translation tag="Checking for webcam..." zh="正在检查摄像头..."/>
   <translation tag="Checking plugin" zh="正在检查插件"/>
   <translation tag="Checking slots..." zh="正在检查槽位..."/>
+  <translation tag="Checking that the printer restarted..." zh="正在确认打印机已重启..."/>
   <translation tag="Checking the PEI sheet is off..." zh="正在确认 PEI 板已取下..."/>
   <translation tag="Checking the accelerometer" zh="正在检查加速度计"/>
   <translation tag="Checking the printer..." zh="正在检查打印机..."/>

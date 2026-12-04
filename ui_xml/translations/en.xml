@@ -238,6 +238,7 @@
   <translation tag="A pressure advance run was interrupted. The X/Y drivers were released and the motion limits and pressure advance reset; home the printer before moving it." en="A pressure advance run was interrupted. The X/Y drivers were released and the motion limits and pressure advance reset; home the printer before moving it."/>
   <translation tag="A print holds the printer" en="A print holds the printer"/>
   <translation tag="A print holds the printer." en="A print holds the printer."/>
+  <translation tag="A print holds the printer. Continue once it ends." en="A print holds the printer. Continue once it ends."/>
   <translation tag="A print is already running" en="A print is already running"/>
   <translation tag="A print is already running." en="A print is already running."/>
   <translation tag="A print is in progress - restart still pending" en="A print is in progress - restart still pending"/>
@@ -1026,6 +1027,7 @@
   <translation tag="Checking for webcam..." en="Checking for webcam..."/>
   <translation tag="Checking plugin" en="Checking plugin"/>
   <translation tag="Checking slots..." en="Checking slots..."/>
+  <translation tag="Checking that the printer restarted..." en="Checking that the printer restarted..."/>
   <translation tag="Checking the PEI sheet is off..." en="Checking the PEI sheet is off..."/>
   <translation tag="Checking the accelerometer" en="Checking the accelerometer"/>
   <translation tag="Checking the printer..." en="Checking the printer..."/>

@@ -274,6 +274,7 @@
   <translation tag="A pressure advance run was interrupted. The X/Y drivers were released and the motion limits and pressure advance reset; home the printer before moving it." ru="Измерение pressure advance было прервано. Драйверы X/Y освобождены, ограничения движения и pressure advance сброшены; запаркуйте принтер, прежде чем двигать его."/>
   <translation tag="A print holds the printer" ru="Принтер занят печатью"/>
   <translation tag="A print holds the printer." ru="Принтер занят печатью."/>
+  <translation tag="A print holds the printer. Continue once it ends." ru="Принтер занят печатью. Продолжите, когда она закончится."/>
   <translation tag="A print is already running" ru="Печать уже идёт"/>
   <translation tag="A print is already running." ru="Печать уже идёт."/>
   <translation tag="A print is in progress - restart still pending" ru="Идёт печать - перезапуск ещё отложен"/>
@@ -1068,6 +1069,7 @@
   <translation tag="Checking for webcam..." ru="Проверка веб-камеры..."/>
   <translation tag="Checking plugin" ru="Проверка плагина"/>
   <translation tag="Checking slots..." ru="Проверка слотов..."/>
+  <translation tag="Checking that the printer restarted..." ru="Проверка перезапуска принтера..."/>
   <translation tag="Checking the PEI sheet is off..." ru="Проверка, что лист PEI снят..."/>
   <translation tag="Checking the accelerometer" ru="Проверка акселерометра"/>
   <translation tag="Checking the printer..." ru="Проверка принтера..."/>

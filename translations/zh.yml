@@ -269,6 +269,7 @@ translations:
   : '压力提前测量被中断。X/Y 驱动已释放，运动限制和压力提前已恢复；移动打印机前请先归位。'
   A print holds the printer: '打印机正在打印'
   A print holds the printer.: "打印任务正在占用打印机。"
+  A print holds the printer. Continue once it ends.: "打印机正在打印。打印结束后再继续。"
   A print is already running: '已有打印正在进行'
   A print is already running.: 已有打印正在进行。
   A print is in progress - restart still pending: '打印进行中 - 重启待执行'
@@ -1075,6 +1076,7 @@ translations:
   Checking for webcam...: 正在检查摄像头...
   Checking plugin: 正在检查插件
   Checking slots...: 正在检查槽位...
+  Checking that the printer restarted...: "正在确认打印机已重启..."
   Checking the PEI sheet is off...: 正在确认 PEI 板已取下...
   Checking the accelerometer: '正在检查加速度计'
   Checking the printer...: "正在检查打印机..."

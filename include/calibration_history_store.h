@@ -10,6 +10,7 @@
 #include "core/subject.h"
 #include "subject_managed_panel.h"
 
+#include <cstdint>
 #include <ctime>
 #include <map>
 #include <optional>
@@ -49,8 +50,12 @@ struct ResumePoint {
     std::string routine;
     int variant = 0;
     int action = 0;
+    /// Wall-clock time the power cycle was asked for (Unix seconds), so a later
+    /// session can check the printer really restarted since (its uptime is shorter).
+    int64_t requested_at = 0;
     bool operator==(const ResumePoint& o) const {
-        return routine == o.routine && variant == o.variant && action == o.action;
+        return routine == o.routine && variant == o.variant && action == o.action &&
+               requested_at == o.requested_at;
     }
 };
 

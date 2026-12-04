@@ -137,9 +137,8 @@ bool kalico_k2_has_motor_control(const PrinterDiscovery& hw) {
 // in the right place.
 constexpr const char* kMotorWaitsReply =
     "Calibration should be run with the printhead in the middle and the bed at the bottom.";
-constexpr const char* kMotorDoneReply = "MOTOR_CALIBRATE: completed";
-
-RoutineVariant kalico_k2_motor_axis(const char* label, const char* command) {
+RoutineVariant kalico_k2_motor_axis(const char* label, const char* command,
+                                    const char* done_reply) {
     return {label,
             {routine_gcode("M84", TR_NOOP("Switching the motors off"), kMinuteMs),
              routine_prompt(RoutineArt::Hands,
@@ -147,20 +146,24 @@ RoutineVariant kalico_k2_motor_axis(const char* label, const char* command) {
                                     "by hand."),
                             TR_NOOP("Calibrate")),
              routine_positioned_gcode(command, TR_NOOP("Calibrating the motor"), 10 * kMinuteMs,
-                                      kMotorWaitsReply, kMotorDoneReply)}};
+                                      kMotorWaitsReply, done_reply)}};
 }
 
 std::vector<RoutineVariant> kalico_k2_motor_variants(const PrinterDiscovery& hw) {
     std::vector<RoutineVariant> out = {
-        kalico_k2_motor_axis(TR_NOOP("X motor"), "MOTOR_CALIBRATE AXIS=X"),
-        kalico_k2_motor_axis(TR_NOOP("Y motor"), "MOTOR_CALIBRATE AXIS=Y"),
+        kalico_k2_motor_axis(TR_NOOP("X motor"), "MOTOR_CALIBRATE AXIS=X",
+                             "MOTOR_CALIBRATE: completed axes=X"),
+        kalico_k2_motor_axis(TR_NOOP("Y motor"), "MOTOR_CALIBRATE AXIS=Y",
+                             "MOTOR_CALIBRATE: completed axes=Y"),
     };
     // Z and Z1 are the K2 Plus's two Z motors. The K2 Pro's single Z motor is
     // not one of these motors, so it takes X and Y only (the port's
     // command-reference and config-reference: [motor_control] motor_axes).
     if (has_stepper(hw, "stepper_z1")) {
-        out.push_back(kalico_k2_motor_axis(TR_NOOP("Z motor"), "MOTOR_CALIBRATE AXIS=Z"));
-        out.push_back(kalico_k2_motor_axis(TR_NOOP("Z1 motor"), "MOTOR_CALIBRATE AXIS=Z1"));
+        out.push_back(kalico_k2_motor_axis(TR_NOOP("Z motor"), "MOTOR_CALIBRATE AXIS=Z",
+                                           "MOTOR_CALIBRATE: completed axes=Z"));
+        out.push_back(kalico_k2_motor_axis(TR_NOOP("Z1 motor"), "MOTOR_CALIBRATE AXIS=Z1",
+                                           "MOTOR_CALIBRATE: completed axes=Z1"));
     }
     return out;
 }
@@ -237,6 +240,17 @@ const Provider* resolve(const PrinterDiscovery& hw) {
 }
 
 } // namespace
+
+bool firmware_reply_is(std::string_view line, std::string_view reply) {
+    if (reply.empty()) {
+        return false;
+    }
+    line = strip_respond_info_prefix(line);
+    while (!line.empty() && (line.back() == ' ' || line.back() == '\r' || line.back() == '\n')) {
+        line.remove_suffix(1);
+    }
+    return line == reply;
+}
 
 bool firmware_reply_begins(std::string_view line, std::string_view reply) {
     if (reply.empty()) {

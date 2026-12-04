@@ -269,6 +269,7 @@ translations:
   : 'Se interrumpió una calibración de pressure advance. Se liberaron los drivers X/Y y se restablecieron los límites de movimiento y el pressure advance; referencie la impresora antes de moverla.'
   A print holds the printer: 'Una impresión ocupa la impresora'
   A print holds the printer.: "Una impresión ocupa la impresora."
+  A print holds the printer. Continue once it ends.: "Una impresión ocupa la impresora. Continúa cuando termine."
   A print is already running: 'Ya hay una impresión en curso'
   A print is already running.: Ya hay una impresión en curso.
   A print is in progress - restart still pending: 'Hay una impresión en curso - reinicio pendiente'
@@ -1075,6 +1076,7 @@ translations:
   Checking for webcam...: Comprobando webcam...
   Checking plugin: Comprobando plugin
   Checking slots...: Verificando ranuras...
+  Checking that the printer restarted...: "Comprobando que la impresora se reinició..."
   Checking the PEI sheet is off...: Comprobando que la lámina PEI está retirada...
   Checking the accelerometer: 'Comprobando el acelerómetro'
   Checking the printer...: "Comprobando la impresora..."

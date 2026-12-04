@@ -238,6 +238,7 @@
   <translation tag="A pressure advance run was interrupted. The X/Y drivers were released and the motion limits and pressure advance reset; home the printer before moving it." ja="プレッシャーアドバンスの測定が中断されました。X/Yドライバーを解放し、動作制限とプレッシャーアドバンスを元に戻しました。動かす前にプリンターをホーミングしてください。"/>
   <translation tag="A print holds the printer" ja="印刷中のためプリンターを使用できません"/>
   <translation tag="A print holds the printer." ja="印刷中のためプリンターを使用できません。"/>
+  <translation tag="A print holds the printer. Continue once it ends." ja="印刷中のためプリンターを使用できません。印刷が終わってから続行してください。"/>
   <translation tag="A print is already running" ja="すでに印刷中です"/>
   <translation tag="A print is already running." ja="すでに印刷中です。"/>
   <translation tag="A print is in progress - restart still pending" ja="印刷中です - 再起動は保留中"/>
@@ -1026,6 +1027,7 @@
   <translation tag="Checking for webcam..." ja="ウェブカメラを確認中..."/>
   <translation tag="Checking plugin" ja="プラグインを確認中"/>
   <translation tag="Checking slots..." ja="スロットを確認中..."/>
+  <translation tag="Checking that the printer restarted..." ja="プリンターが再起動したか確認中..."/>
   <translation tag="Checking the PEI sheet is off..." ja="PEIシートが外されているか確認中..."/>
   <translation tag="Checking the accelerometer" ja="加速度センサーを確認中"/>
   <translation tag="Checking the printer..." ja="プリンターを確認中..."/>

@@ -1518,6 +1518,11 @@ class MoonrakerClientMock::Impl {
     void set_openams_spoolman(bool present) {
         openams_spoolman_ = present;
     }
+    void set_host_booted(double seconds_ago) {
+        host_boot_.store(std::chrono::steady_clock::now() -
+                         std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+                             std::chrono::duration<double>(seconds_ago)));
+    }
     /// Real seconds since the simulated host last booted (host_boot_).
     [[nodiscard]] double host_uptime_seconds() const {
         return std::chrono::duration<double>(std::chrono::steady_clock::now() - host_boot_.load())

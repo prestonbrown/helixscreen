@@ -315,6 +315,7 @@ translations:
   : Przerwano pomiar pressure advance. Sterowniki X/Y zostały zwolnione, a limity ruchu i pressure advance zresetowane; przed ruchem drukarki wykonaj bazowanie.
   A print holds the printer: 'Wydruk zajmuje drukarkę'
   A print holds the printer.: Drukarka jest zajęta drukiem.
+  A print holds the printer. Continue once it ends.: "Drukarkę zajmuje wydruk. Kontynuuj po jego zakończeniu."
   A print is already running: Druk już trwa
   A print is already running.: Druk już trwa.
   A print is in progress - restart still pending: Trwa druk - restart nadal oczekuje
@@ -1135,6 +1136,7 @@ translations:
   Checking for webcam...: Sprawdzanie kamery...
   Checking plugin: Sprawdzanie wtyczki
   Checking slots...: Sprawdzanie slotów...
+  Checking that the printer restarted...: "Sprawdzanie, czy drukarka uruchomiła się ponownie..."
   Checking the PEI sheet is off...: Sprawdzanie, czy płyta PEI jest zdjęta...
   Checking the accelerometer: Sprawdzanie akcelerometru
   Checking the printer...: Sprawdzanie drukarki...

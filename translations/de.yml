@@ -269,6 +269,7 @@ translations:
   : 'Ein Pressure-Advance-Lauf wurde unterbrochen. Die X/Y-Treiber wurden freigegeben und die Bewegungsgrenzen sowie Pressure Advance zurückgesetzt; referenzieren Sie den Drucker, bevor Sie ihn bewegen.'
   A print holds the printer: 'Ein Druck belegt den Drucker'
   A print holds the printer.: "Ein Druck belegt den Drucker."
+  A print holds the printer. Continue once it ends.: "Ein Druck belegt den Drucker. Fahren Sie fort, sobald er endet."
   A print is already running: 'Ein Druck läuft bereits'
   A print is already running.: Ein Druck läuft bereits.
   A print is in progress - restart still pending: 'Ein Druck läuft - Neustart noch ausstehend'
@@ -1075,6 +1076,7 @@ translations:
   Checking for webcam...: Webcam wird gesucht...
   Checking plugin: Plugin wird geprüft
   Checking slots...: Prüfe Slots...
+  Checking that the printer restarted...: "Prüfe, ob der Drucker neu gestartet ist..."
   Checking the PEI sheet is off...: Prüfe, ob die PEI-Platte entfernt ist...
   Checking the accelerometer: 'Beschleunigungssensor wird geprüft'
   Checking the printer...: "Drucker wird geprüft..."

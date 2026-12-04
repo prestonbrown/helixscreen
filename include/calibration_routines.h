@@ -67,8 +67,8 @@ struct RoutineAction {
     /// the routine asks whether it is still busy; 0 is IMoonrakerAPI::kMacroTimeoutMs.
     uint32_t timeout_ms = 0;
     /// PositionedGcode: how the firmware's reply that it wants positioning
-    /// begins, and how its reply that it finished begins, both without
-    /// Klipper's "// " prefix.
+    /// begins, and its whole reply that it finished this command, both
+    /// without Klipper's "// " prefix.
     const char* waits_reply = "";
     const char* done_reply = "";
     /// PowerCycle: what the screen says once the printer is back.
@@ -100,6 +100,11 @@ routine_positioned_gcode(const char* command, const char* phase, uint32_t timeou
                                                           const char* button) {
     return {RoutineOp::PowerCycle, hint, "", RoutineArt::Power, button, 0, "", "", back_prompt};
 }
+
+/// Whether a console @p line is exactly the firmware's reply @p reply, once
+/// Klipper's "// " respond_info prefix and trailing spaces are set aside, so
+/// "...axes=Z" never matches a line for Z1. An empty @p reply matches nothing.
+[[nodiscard]] bool firmware_reply_is(std::string_view line, std::string_view reply);
 
 /// Whether a console @p line from the firmware is the reply @p reply
 /// (RoutineAction::waits_reply): it begins with it once Klipper's "// "

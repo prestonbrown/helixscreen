@@ -317,6 +317,7 @@ translations:
   : 'Измерение pressure advance было прервано. Драйверы X/Y освобождены, ограничения движения и pressure advance сброшены; запаркуйте принтер, прежде чем двигать его.'
   A print holds the printer: 'Принтер занят печатью'
   A print holds the printer.: "Принтер занят печатью."
+  A print holds the printer. Continue once it ends.: "Принтер занят печатью. Продолжите, когда она закончится."
   A print is already running: 'Печать уже идёт'
   A print is already running.: Печать уже идёт.
   A print is in progress - restart still pending: 'Идёт печать - перезапуск ещё отложен'
@@ -1131,6 +1132,7 @@ translations:
   Checking for webcam...: Проверка веб-камеры...
   Checking plugin: Проверка плагина
   Checking slots...: Проверка слотов...
+  Checking that the printer restarted...: "Проверка перезапуска принтера..."
   Checking the PEI sheet is off...: Проверка, что лист PEI снят...
   Checking the accelerometer: 'Проверка акселерометра'
   Checking the printer...: "Проверка принтера..."

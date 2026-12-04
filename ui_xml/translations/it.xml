@@ -238,6 +238,7 @@
   <translation tag="A pressure advance run was interrupted. The X/Y drivers were released and the motion limits and pressure advance reset; home the printer before moving it." it="Una misura del pressure advance è stata interrotta. I driver X/Y sono stati rilasciati e i limiti di movimento e il pressure advance ripristinati; esegui l&apos;homing della stampante prima di muoverla."/>
   <translation tag="A print holds the printer" it="Una stampa occupa la stampante"/>
   <translation tag="A print holds the printer." it="Una stampa occupa la stampante."/>
+  <translation tag="A print holds the printer. Continue once it ends." it="Una stampa occupa la stampante. Prosegui quando finisce."/>
   <translation tag="A print is already running" it="Una stampa è già in corso"/>
   <translation tag="A print is already running." it="Una stampa è già in corso."/>
   <translation tag="A print is in progress - restart still pending" it="Stampa in corso - riavvio in attesa"/>
@@ -1026,6 +1027,7 @@
   <translation tag="Checking for webcam..." it="Ricerca webcam in corso..."/>
   <translation tag="Checking plugin" it="Verifica plugin"/>
   <translation tag="Checking slots..." it="Controllo slot..."/>
+  <translation tag="Checking that the printer restarted..." it="Verifica del riavvio della stampante..."/>
   <translation tag="Checking the PEI sheet is off..." it="Verifica che il foglio PEI sia stato rimosso..."/>
   <translation tag="Checking the accelerometer" it="Verifica dell&apos;accelerometro"/>
   <translation tag="Checking the printer..." it="Verifica della stampante..."/>

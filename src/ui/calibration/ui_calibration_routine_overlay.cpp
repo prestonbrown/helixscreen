@@ -35,6 +35,7 @@
 #include <chrono>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <memory>
 
 namespace helix::ui {
@@ -187,11 +188,16 @@ bool CalibrationRoutineOverlay::open_resume(const cal::ResumePoint& point) {
     }
     variant_ = point.variant;
     resume_at_ = static_cast<size_t>(point.action);
+    resume_requested_at_ = point.requested_at;
+    resume_proven_ = false;
     publish_intro();
     set_mode(Mode::Resume);
     spdlog::info("{} {} waits to go on at action {} after a power cycle", kTag, point.routine,
                  point.action);
     show_screen();
+    // This app restarting is no proof the printer did: ask its uptime.
+    watch_printer();
+    check_resume_reboot();
     return true;
 }
 
@@ -253,8 +259,11 @@ void CalibrationRoutineOverlay::set_mode(Mode mode) {
         lv_subject_set_int(&primary_hidden_, 0);
         lv_subject_set_int(&art_, static_cast<int>(cal::RoutineArt::Power));
         lv_subject_set_int(&busy_subj_, 0);
+        // Continue shows once the printer's uptime proves it restarted.
+        lv_subject_set_int(&primary_hidden_, resume_proven_ ? 0 : 1);
         set_text(phase_, lv_tr("The printer is back"));
-        set_text(detail_, lv_tr("Continue from where it stopped."));
+        set_text(detail_, resume_proven_ ? lv_tr("Continue from where it stopped.")
+                                         : lv_tr("Checking that the printer restarted..."));
         set_text(primary_, lv_tr("Continue"));
         holds_.release();
         break;
@@ -291,6 +300,11 @@ void CalibrationRoutineOverlay::start() {
     IMoonrakerAPI* api = get_moonraker_api();
     if (!api) {
         spdlog::warn("{} No API; cannot start {}", kTag, routine_->id);
+        return;
+    }
+    if (mode_ == Mode::Resume && !resume_proven_) {
+        spdlog::warn("{} {}: the printer's restart is not proven; not going on", kTag,
+                     routine_->id);
         return;
     }
     const size_t start_at = mode_ == Mode::Resume ? resume_at_ : 0;
@@ -338,7 +352,8 @@ void CalibrationRoutineOverlay::keep_resume_point(std::optional<cal::ResumePoint
 void CalibrationRoutineOverlay::when_printer_back(std::function<void()> back) {
     printer_back_ = std::move(back);
     power_asked_at_ = std::chrono::steady_clock::now();
-    latch_.reset(get_printer_state().network_state().klippy_epoch());
+    power_asked_epoch_ = get_printer_state().network_state().klippy_epoch();
+    latch_.reset(power_asked_epoch_);
     lv_subject_set_int(&art_, static_cast<int>(cal::RoutineArt::Power));
     lv_subject_set_int(&busy_subj_, 1);
     set_text(detail_, lv_tr("This screen goes on once the printer is back."));
@@ -346,11 +361,21 @@ void CalibrationRoutineOverlay::when_printer_back(std::function<void()> back) {
     watch_printer();
 }
 
-void CalibrationRoutineOverlay::when_reconnected(std::function<void()> back) {
+uint64_t CalibrationRoutineOverlay::connection_session() const {
+    return get_printer_state().network_state().klippy_epoch();
+}
+
+void CalibrationRoutineOverlay::when_reconnected(uint64_t session_at_send,
+                                                 std::function<void()> back) {
     reconnected_ = std::move(back);
-    reconnect_latch_.reset(get_printer_state().network_state().klippy_epoch());
+    reconnect_session_ = session_at_send;
     watch_printer();
     on_printer_state();
+}
+
+bool CalibrationRoutineOverlay::job_holds_machine() const {
+    return lv_subject_get_int(
+               get_printer_state().print_state().get_machine_motion_blocked_subject()) != 0;
 }
 
 void CalibrationRoutineOverlay::watch_printer() {
@@ -374,18 +399,23 @@ void CalibrationRoutineOverlay::on_printer_state() {
                                lv_subject_get_int(net.get_printer_connection_state_subject())) ==
                            ConnectionState::CONNECTED;
     const uint64_t epoch = net.klippy_epoch();
-    if (reconnected_ && reconnect_latch_.update(connected, ready_live, epoch)) {
+    // A command that lost its answer with the connection: any later session,
+    // whether or not this screen saw the drop itself.
+    if (reconnected_ && connected && ready_live && epoch > reconnect_session_) {
         auto back = std::move(reconnected_);
         reconnected_ = nullptr;
         // An observer callback: go on after it returns, not inside it.
         helix::ui::queue_update("CalibrationRoutineOverlay::reconnected", [back]() { back(); });
     }
     if (printer_back_ && latch_.update(connected, ready_live, epoch) && !asking_uptime_) {
-        ask_uptime();
+        ask_uptime([this](double uptime) { on_uptime(uptime); });
+    }
+    if (mode_ == Mode::Resume && !resume_proven_ && connected && ready_live && !asking_uptime_) {
+        check_resume_reboot();
     }
 }
 
-void CalibrationRoutineOverlay::ask_uptime() {
+void CalibrationRoutineOverlay::ask_uptime(std::function<void(double)> done) {
     IMoonrakerAPI* api = get_moonraker_api();
     if (!api) {
         return;
@@ -394,19 +424,17 @@ void CalibrationRoutineOverlay::ask_uptime() {
     api->get_client().send_jsonrpc(
         "machine.proc_stats", nlohmann::json::object(),
         lifetime_.bg_cb("CalibrationRoutineOverlay::uptime",
-                        [this](const nlohmann::json& reply) {
+                        [this, done](const nlohmann::json& reply) {
                             asking_uptime_ = false;
                             const nlohmann::json* result = json_util::find_object(reply, "result");
-                            const double uptime =
-                                result ? json_util::safe_double(*result, "system_uptime", -1.0)
-                                       : -1.0;
-                            on_uptime(uptime);
+                            done(result ? json_util::safe_double(*result, "system_uptime", -1.0)
+                                        : -1.0);
                         }),
         lifetime_.bg_cb(
-            "CalibrationRoutineOverlay::uptime_error", [this](const MoonrakerError& err) {
+            "CalibrationRoutineOverlay::uptime_error", [this, done](const MoonrakerError& err) {
                 asking_uptime_ = false;
                 spdlog::warn("{} Could not read the printer's uptime: {}", kTag, err.message);
-                on_uptime(-1.0);
+                done(-1.0);
             }));
 }
 
@@ -416,13 +444,18 @@ void CalibrationRoutineOverlay::on_uptime(double uptime_s) {
     }
     const double since =
         std::chrono::duration<double>(std::chrono::steady_clock::now() - power_asked_at_).count();
+    if (uptime_s < 0.0) {
+        // No answer (often the link dropping again): the latch keeps what it
+        // saw since the request, and the next state change asks again.
+        return;
+    }
     if (!cal::rebooted_since_request(uptime_s, since)) {
         // The connection came back but the printer did not restart (a WiFi
         // drop, a Moonraker restart): keep waiting for the real power cycle.
         spdlog::info("{} Printer back without a restart (uptime {:.0f} s, asked {:.0f} s ago)",
                      kTag, uptime_s, since);
         set_text(detail_, lv_tr("The printer has not restarted yet."));
-        latch_.reset(get_printer_state().network_state().klippy_epoch());
+        latch_.reset(power_asked_epoch_);
         return;
     }
     spdlog::info("{} Printer restarted (uptime {:.0f} s, asked {:.0f} s ago)", kTag, uptime_s,
@@ -430,6 +463,29 @@ void CalibrationRoutineOverlay::on_uptime(double uptime_s) {
     auto back = std::move(printer_back_);
     printer_back_ = nullptr;
     back();
+}
+
+void CalibrationRoutineOverlay::check_resume_reboot() {
+    if (asking_uptime_ || resume_proven_) {
+        return;
+    }
+    ask_uptime([this](double uptime) {
+        if (mode_ != Mode::Resume) {
+            return;
+        }
+        const double since = static_cast<double>(std::time(nullptr) - resume_requested_at_);
+        if (uptime < 0.0 || resume_requested_at_ <= 0 ||
+            !cal::rebooted_since_request(uptime, since)) {
+            spdlog::info("{} Resume waits: uptime {:.0f} s, power cycle asked {:.0f} s ago", kTag,
+                         uptime, since);
+            set_text(detail_, lv_tr("The printer has not restarted yet."));
+            lv_subject_set_int(&primary_hidden_, 1);
+            return;
+        }
+        resume_proven_ = true;
+        set_text(detail_, lv_tr("Continue from where it stopped."));
+        lv_subject_set_int(&primary_hidden_, 0);
+    });
 }
 
 void CalibrationRoutineOverlay::cancel() {

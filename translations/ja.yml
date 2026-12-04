@@ -269,6 +269,7 @@ translations:
   : 'プレッシャーアドバンスの測定が中断されました。X/Yドライバーを解放し、動作制限とプレッシャーアドバンスを元に戻しました。動かす前にプリンターをホーミングしてください。'
   A print holds the printer: '印刷中のためプリンターを使用できません'
   A print holds the printer.: "印刷中のためプリンターを使用できません。"
+  A print holds the printer. Continue once it ends.: "印刷中のためプリンターを使用できません。印刷が終わってから続行してください。"
   A print is already running: 'すでに印刷中です'
   A print is already running.: すでに印刷中です。
   A print is in progress - restart still pending: '印刷中です - 再起動は保留中'
@@ -1075,6 +1076,7 @@ translations:
   Checking for webcam...: ウェブカメラを確認中...
   Checking plugin: プラグインを確認中
   Checking slots...: スロットを確認中...
+  Checking that the printer restarted...: "プリンターが再起動したか確認中..."
   Checking the PEI sheet is off...: PEIシートが外されているか確認中...
   Checking the accelerometer: '加速度センサーを確認中'
   Checking the printer...: "プリンターを確認中..."

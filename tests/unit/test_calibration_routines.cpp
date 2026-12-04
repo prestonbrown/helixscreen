@@ -162,8 +162,15 @@ class FakeHost : public RoutineHost {
     void when_printer_back(std::function<void()> b) override {
         back = std::move(b);
     }
-    void when_reconnected(std::function<void()> b) override {
+    uint64_t connection_session() const override {
+        return session;
+    }
+    void when_reconnected(uint64_t session_at_send, std::function<void()> b) override {
+        reconnect_after = session_at_send;
         reconnected = std::move(b);
+    }
+    bool job_holds_machine() const override {
+        return print_holds;
     }
     void cancel() override {
         answer = nullptr;
@@ -178,6 +185,9 @@ class FakeHost : public RoutineHost {
     int keeps = 0;
     std::function<void()> back;
     std::function<void()> reconnected;
+    uint64_t session = 1;
+    uint64_t reconnect_after = 0;
+    bool print_holds = false;
     int cancels = 0;
 };
 
@@ -341,6 +351,27 @@ TEST_CASE_METHOD(RoutineFixture, "scripted: motor calibration waits for the owne
     CHECK(outcome->result.summary == "Y motor");
 }
 
+TEST_CASE_METHOD(RoutineFixture, "scripted: a print started at the prompt holds the next command",
+                 "[calibration_routines]") {
+    run(routine_of("motor_calibration"), 0);
+    settle();
+    REQUIRE(host.answer);
+    host.print_holds = true;
+    host.prompted.reset();
+    host.answer();
+    settle();
+    // Still at the prompt: nothing that moves the machine went out.
+    CHECK(sent() == std::vector<std::string>{"M84"});
+    REQUIRE(host.prompted);
+    REQUIRE(host.answer);
+    host.print_holds = false;
+    host.answer();
+    settle();
+    CHECK(sent().size() == 3);
+    REQUIRE(outcome);
+    CHECK(outcome->kind == StepOutcome::Kind::Finished);
+}
+
 TEST_CASE_METHOD(RoutineFixture,
                  "scripted: an answer that comes after the step is gone moves nothing",
                  "[calibration_routines]") {
@@ -401,7 +432,10 @@ TEST_CASE_METHOD(RoutineFixture,
     CHECK(sent() == std::vector<std::string>{"MOTOR_CALIBRATE AXIS=E STAGE=encoder"});
     // Kept before the owner is asked to cut the power: the offset stage is next.
     REQUIRE(host.kept);
-    CHECK(*host.kept == ResumePoint{"extruder_calibration", 0, 2});
+    CHECK(host.kept->routine == "extruder_calibration");
+    CHECK(host.kept->action == 2);
+    // When it was asked, so a later session can check the printer restarted since.
+    CHECK(host.kept->requested_at > 0);
     REQUIRE(host.back);
     CHECK_FALSE(outcome);
 
@@ -522,8 +556,14 @@ TEST_CASE("routines: the motor's positioning reply is told from its calibrating 
     CHECK(firmware_reply_begins(std::string(kMotorWaits).substr(3), action.waits_reply));
     CHECK_FALSE(firmware_reply_begins(kMotorCalibrating, action.waits_reply));
     CHECK_FALSE(firmware_reply_begins(kMotorCompleted, action.waits_reply));
-    CHECK(firmware_reply_begins(kMotorCompleted, action.done_reply));
-    CHECK_FALSE(firmware_reply_begins(kMotorCalibrating, action.done_reply));
+    CHECK(firmware_reply_is(kMotorCompleted, action.done_reply));
+    CHECK_FALSE(firmware_reply_is(kMotorCalibrating, action.done_reply));
+    // Another axis's completion is not this one's: Z1's line never finishes Z.
+    const RoutineAction z = routine_of("motor_calibration").variants.at(2).actions.at(2);
+    REQUIRE(std::string(z.text) == "MOTOR_CALIBRATE AXIS=Z");
+    CHECK(firmware_reply_is("// MOTOR_CALIBRATE: completed axes=Z", z.done_reply));
+    CHECK_FALSE(firmware_reply_is("// MOTOR_CALIBRATE: completed axes=Z1", z.done_reply));
+    CHECK_FALSE(firmware_reply_is(kMotorCompleted, z.done_reply));
     CHECK_FALSE(firmware_reply_begins(kMotorWaits, ""));
 }
 
@@ -657,6 +697,7 @@ TEST_CASE_METHOD(RoutineFixture,
     api.held[0].err(lost);
     settle();
     // Nothing is asked until the connection is back, and nothing is given up.
+    CHECK(host.reconnect_after == 1);
     CHECK(api.held.size() == 1);
     CHECK_FALSE(outcome);
     REQUIRE(host.kept);
@@ -813,8 +854,11 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     // Setup is done, so nothing stops the page opening by itself.
     SetupDoneGuard setup(true);
 
-    // What the history holds after the power cycle restarted the app.
-    api.stored = history_to_json(History{}, ResumePoint{"extruder_calibration", 0, 2});
+    // What the history holds after the power cycle restarted the app: asked
+    // an hour ago, and the mock host has been up only since this case began.
+    api.stored =
+        history_to_json(History{}, ResumePoint{"extruder_calibration", 0, 2,
+                                               static_cast<int64_t>(std::time(nullptr)) - 3600});
     auto& history = CalibrationHistory::instance();
     history.clear();
     history.load(api);
@@ -834,6 +878,53 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK_FALSE(resume_from_json(api.stored));
 
     overlay.primary(); // Done
+    drain();
+    process_lvgl(50);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "routine screen: after an app restart with no reboot the routine does not go on",
+                 "[calibration_routines][calibration_hub]") {
+    std::array<lv_obj_t*, kUiPanelCount> panels{};
+    for (auto& p : panels) {
+        p = lv_obj_create(lv_screen_active());
+    }
+    NavigationManager::instance().set_panels(panels.data());
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::PrinterState state;
+    state.init_subjects(false);
+    HistoryDbAPI api(client, state);
+    ScreenGlobalsGuard globals;
+    set_moonraker_api(&api);
+    get_printer_state().init_subjects(false);
+    get_printer_state().set_hardware(kalico_k2());
+    helix::ui::init_calibration_routine_handlers();
+    client.clear_gcode_script_history();
+    const auto drain = [] { helix::ui::UpdateQueue::instance().drain_until_empty(); };
+    SetupDoneGuard setup(true);
+
+    // The app crashed or updated a minute after asking; the printer never went off.
+    client.simulate_host_booted(3600.0);
+    api.stored =
+        history_to_json(History{}, ResumePoint{"extruder_calibration", 0, 2,
+                                               static_cast<int64_t>(std::time(nullptr)) - 60});
+    auto& history = CalibrationHistory::instance();
+    history.clear();
+    history.load(api);
+    drain();
+
+    // Its tile opens the resume page (the page may already have opened by itself).
+    auto& overlay = helix::ui::get_calibration_routine_overlay();
+    REQUIRE(overlay.open("extruder_calibration"));
+    drain();
+    REQUIRE(overlay.resume_shown());
+    CHECK(std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "cal_routine_detail"))) ==
+          "The printer has not restarted yet.");
+    CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "cal_routine_primary_hidden")) == 1);
+    overlay.primary(); // Continue, were it shown
+    drain();
+    CHECK(client.gcode_script_history().empty());
+    overlay.back();
     drain();
     process_lvgl(50);
 }
@@ -987,26 +1078,163 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
     // The mock's stand-in for the power going off and on: its link drops,
     // which restarts its host's uptime, and comes back with Klipper ready.
+    // The real client starts a new connection session when the socket closes.
     client.disconnect();
+    net.reset_klippy_state_freshness();
     lv_subject_set_int(connection, static_cast<int>(ConnectionState::DISCONNECTED));
     drain();
     client.connect("ws://mock/websocket", []() {}, []() {});
     state.set_klippy_state_sync(helix::KlippyState::READY);
+    SECTION("the host rebooted: on to the offset stage") {
+        connected_and_ready(2.0);
+        drain();
+
+        CHECK_FALSE(overlay.awaiting_power_cycle());
+        CHECK(
+            std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "cal_routine_phase"))) ==
+            "The printer is back. Continue with the offset stage.");
+        // Nothing goes out until the owner taps Continue.
+        CHECK(client.gcode_script_history() ==
+              std::vector<std::string>{"MOTOR_CALIBRATE AXIS=E STAGE=encoder"});
+        overlay.primary(); // Continue
+        drain();
+        CHECK(client.gcode_script_history() ==
+              std::vector<std::string>{"MOTOR_CALIBRATE AXIS=E STAGE=encoder",
+                                       "MOTOR_CALIBRATE AXIS=E STAGE=offset"});
+        overlay.primary(); // Done
+    }
+    SECTION("the link drops again while the uptime is asked: the next reconnect still counts") {
+        client.defer_next("machine.proc_stats");
+        connected_and_ready(2.0);
+        drain();
+        REQUIRE(client.call_count("machine.proc_stats") >= 1);
+        client.disconnect();
+        net.reset_klippy_state_freshness();
+        lv_subject_set_int(connection, static_cast<int>(ConnectionState::DISCONNECTED));
+        MoonrakerError lost;
+        lost.type = MoonrakerErrorType::CONNECTION_LOST;
+        client.fire_deferred_error("machine.proc_stats", lost);
+        drain();
+        CHECK(overlay.awaiting_power_cycle());
+        client.connect("ws://mock/websocket", []() {}, []() {});
+        connected_and_ready(3.0);
+        drain();
+        CHECK_FALSE(overlay.awaiting_power_cycle());
+        CHECK(
+            std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "cal_routine_phase"))) ==
+            "The printer is back. Continue with the offset stage.");
+        overlay.stop();
+    }
+    SECTION("the link came back without a reboot: still waiting") {
+        // A WiFi drop or a Moonraker restart: the host's uptime stays long.
+        client.simulate_host_booted(3600.0);
+        connected_and_ready(2.0);
+        drain();
+        CHECK(overlay.awaiting_power_cycle());
+        CHECK(std::string(lv_subject_get_string(lv_xml_get_subject(
+                  nullptr, "cal_routine_detail"))) == "The printer has not restarted yet.");
+        CHECK(client.gcode_script_history() ==
+              std::vector<std::string>{"MOTOR_CALIBRATE AXIS=E STAGE=encoder"});
+        overlay.stop();
+    }
+    drain();
+    process_lvgl(50);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "routine screen: a command whose answer the connection lost goes on after the "
+                 "reconnect",
+                 "[calibration_routines][calibration_hub]") {
+    std::array<lv_obj_t*, kUiPanelCount> panels{};
+    for (auto& p : panels) {
+        p = lv_obj_create(lv_screen_active());
+    }
+    NavigationManager::instance().set_panels(panels.data());
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::PrinterState state;
+    state.init_subjects(false);
+    HeldAPI api(client, state);
+    ScreenGlobalsGuard globals;
+    set_moonraker_api(&api);
+    get_printer_state().init_subjects(false);
+    get_printer_state().set_hardware(kalico_k2());
+    helix::ui::init_calibration_routine_handlers();
+    const auto drain = [] { helix::ui::UpdateQueue::instance().drain_until_empty(); };
+    auto& net = get_printer_state().network_state();
+    lv_subject_t* connection = net.get_printer_connection_state_subject();
+    const auto connected_and_ready = [&](double eventtime) {
+        net.apply_webhooks(json{{"state", "ready"}}, eventtime, false, net.klippy_epoch());
+        net.mark_klippy_state_live();
+        lv_subject_set_int(connection, static_cast<int>(ConnectionState::CONNECTED));
+    };
+    connected_and_ready(1.0);
+
+    auto& overlay = helix::ui::get_calibration_routine_overlay();
+    REQUIRE(overlay.open("cutter"));
+    drain();
+    api.hold = true;
+    overlay.start();
+    REQUIRE(api.held.size() == 1);
+    // The drop as the real client delivers it: the new session first, then
+    // every pending request fails with CONNECTION_LOST.
     net.reset_klippy_state_freshness();
+    lv_subject_set_int(connection, static_cast<int>(ConnectionState::DISCONNECTED));
+    MoonrakerError lost;
+    lost.type = MoonrakerErrorType::CONNECTION_LOST;
+    api.held[0].err(lost);
+    drain();
+    CHECK(api.held.size() == 1);
+    REQUIRE(overlay.busy());
     connected_and_ready(2.0);
     drain();
-
-    CHECK_FALSE(overlay.awaiting_power_cycle());
-    CHECK(std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "cal_routine_phase"))) ==
-          "The printer is back. Continue with the offset stage.");
-    // Nothing goes out until the owner taps Continue.
-    CHECK(client.gcode_script_history() ==
-          std::vector<std::string>{"MOTOR_CALIBRATE AXIS=E STAGE=encoder"});
-    overlay.primary(); // Continue
+    REQUIRE(api.held.size() == 2);
+    CHECK(api.held[1].gcode == "M400");
+    api.held[1].ok();
     drain();
-    CHECK(client.gcode_script_history() ==
-          std::vector<std::string>{"MOTOR_CALIBRATE AXIS=E STAGE=encoder",
-                                   "MOTOR_CALIBRATE AXIS=E STAGE=offset"});
+    CHECK_FALSE(overlay.busy());
+    CHECK(api.emergency_stops == 0);
+    overlay.primary(); // Done
+    drain();
+    process_lvgl(50);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "routine screen: a print started at the hand move holds the motor command",
+                 "[calibration_routines][calibration_hub]") {
+    std::array<lv_obj_t*, kUiPanelCount> panels{};
+    for (auto& p : panels) {
+        p = lv_obj_create(lv_screen_active());
+    }
+    NavigationManager::instance().set_panels(panels.data());
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::PrinterState state;
+    state.init_subjects(false);
+    MoonrakerAPIMock api(client, state);
+    ScreenGlobalsGuard globals;
+    set_moonraker_api(&api);
+    get_printer_state().init_subjects(false);
+    get_printer_state().set_hardware(kalico_k2());
+    helix::ui::init_calibration_routine_handlers();
+    client.clear_gcode_script_history();
+    const auto drain = [] { helix::ui::UpdateQueue::instance().drain_until_empty(); };
+    lv_subject_t* blocked = get_printer_state().print_state().get_machine_motion_blocked_subject();
+
+    auto& overlay = helix::ui::get_calibration_routine_overlay();
+    REQUIRE(overlay.open("motor_calibration"));
+    drain();
+    overlay.start();
+    drain();
+    REQUIRE(client.gcode_script_history() == std::vector<std::string>{"M84"});
+    // Mainsail starts a print while the owner positions the head.
+    lv_subject_set_int(blocked, 1);
+    overlay.primary(); // Calibrate
+    drain();
+    CHECK(client.gcode_script_history() == std::vector<std::string>{"M84"});
+    CHECK(overlay.busy());
+    lv_subject_set_int(blocked, 0);
+    overlay.primary();
+    drain();
+    CHECK(client.gcode_script_history().size() == 3);
     overlay.primary(); // Done
     drain();
     process_lvgl(50);
