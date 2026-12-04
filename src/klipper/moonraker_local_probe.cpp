@@ -335,6 +335,45 @@ bool moonraker_loads_python_addons(const std::vector<ProcMatch>& procs) {
     });
 }
 
+bool is_moonraker_server(const std::string& cmdline) {
+    std::vector<std::string> argv;
+    for (size_t pos = 0; pos < cmdline.size();) {
+        const size_t end = cmdline.find(' ', pos);
+        const std::string word =
+            cmdline.substr(pos, end == std::string::npos ? std::string::npos : end - pos);
+        if (!word.empty()) {
+            argv.push_back(word);
+        }
+        if (end == std::string::npos) {
+            break;
+        }
+        pos = end + 1;
+    }
+    const auto base = [](const std::string& path) {
+        return path.substr(path.find_last_of('/') + 1);
+    };
+    if (argv.empty()) {
+        return false;
+    }
+    if (base(argv[0]) == "moonruster") {
+        return true;
+    }
+    // The program, or the script its interpreter runs: argv[1], after any flags.
+    for (size_t i = 0; i < argv.size() && i < 4; ++i) {
+        const std::string name = base(argv[i]);
+        if (name == "moonraker.py" || name == "moonraker") {
+            return true;
+        }
+        if (argv[i] == "-m") {
+            return i + 1 < argv.size() && argv[i + 1] == "moonraker";
+        }
+        if (i > 0 && argv[i].rfind('-', 0) != 0) {
+            return false; // the first argument that is not a flag is the script
+        }
+    }
+    return false;
+}
+
 std::vector<ProcMatch> find_moonraker_processes() {
     return select_moonraker_processes(read_process_table());
 }

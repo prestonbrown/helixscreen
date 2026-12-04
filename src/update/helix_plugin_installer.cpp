@@ -663,9 +663,7 @@ bool plugin_restart_finished(PluginRestartOutcome outcome, bool plugin_was_loade
 std::string moonraker_process_identity(const std::string& proc_root) {
     std::vector<std::string> parts;
     for (const auto& proc : diag::select_moonraker_processes(proc::read_process_table(proc_root))) {
-        const bool moonraker = proc.cmdline.find("moonraker") != std::string::npos ||
-                               proc.cmdline.find("moonruster") != std::string::npos;
-        if (!moonraker || proc.cmdline.find("klippy") != std::string::npos) {
+        if (!diag::is_moonraker_server(proc.cmdline)) {
             continue;
         }
         const std::string stat_path = proc_root + "/" + std::to_string(proc.pid) + "/stat";

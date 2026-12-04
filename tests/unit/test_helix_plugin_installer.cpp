@@ -738,6 +738,14 @@ TEST_CASE("moonraker_process_identity names each Moonraker process by pid and st
     write("273/stat", stat_line("273", "python", "100"));
     write("2876/cmdline", "python\0/home/pi/klipper/klippy/klippy.py\0"s);
     write("2876/stat", stat_line("2876", "python", "500"));
+    // Companions named after Moonraker are not it.
+    write("3100/cmdline", "/home/pi/moonraker-obico-env/bin/python3\0-m\0moonraker_obico.app\0"
+                          "-c\0/home/pi/printer_data/config/moonraker-obico.cfg\0"s);
+    write("3100/stat", stat_line("3100", "python3", "600"));
+    write("3200/cmdline", "/home/pi/moonraker-telegram-bot-env/bin/python\0/home/pi/"
+                          "moonraker-telegram-bot/bot/main.py\0-c\0/home/pi/printer_data/"
+                          "config/telegram.conf\0"s);
+    write("3200/stat", stat_line("3200", "python", "700"));
 
     CHECK(helix::moonraker_process_identity(proc.path()) == "b00t/273@100");
 

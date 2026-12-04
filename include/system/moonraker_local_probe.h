@@ -117,6 +117,16 @@ std::vector<std::string> listeners_on_port(uint16_t port);
  */
 std::vector<ProcMatch> select_moonraker_processes(const std::vector<ProcMatch>& candidates);
 
+/**
+ * @brief Whether @p cmdline (NULs collapsed to spaces) runs Moonraker itself
+ *
+ * moonruster as the program, a `moonraker.py` or `moonraker` script as the
+ * program or its interpreter's script, or `-m moonraker`. A companion whose name
+ * starts with "moonraker" (moonraker-obico, moonraker-telegram-bot) is not one,
+ * nor is any process that only names moonraker.conf in its arguments.
+ */
+bool is_moonraker_server(const std::string& cmdline);
+
 /// Processes whose cmdline mentions Moonraker or Klipper. Empty on a system
 /// without /proc, or when neither is running — which is itself the finding.
 /// Reads /proc and applies select_moonraker_processes() to what it finds.
