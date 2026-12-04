@@ -12,6 +12,7 @@
 #include "moonraker_types.h"           // for ::GcodeStoreEntry
 #include "printer_discovery.h"         // for helix::PrinterDiscovery
 
+#include <chrono>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -22,6 +23,11 @@
 namespace helix {
 
 using ::json; // Make global json alias visible in this namespace
+
+/// How long teardown waits for a client's in-flight callbacks before giving up on
+/// them. Generous enough that a merely slow callback still wins the race, short
+/// enough that a wedged one costs a visible stutter instead of a dead touchscreen.
+inline constexpr std::chrono::milliseconds kCallbackDrainTimeout{3000};
 
 /**
  * @brief Unique identifier for notification subscriptions
@@ -117,6 +123,19 @@ class IMoonrakerClient {
 
     /// @brief Get URL from the last connect() call ("" if never connected)
     virtual const std::string& get_last_url() const = 0;
+
+    /// @brief Wait at most @p timeout for the callbacks running on the transport's
+    /// own thread to return
+    ///
+    /// Destroying a client waits for those callbacks with no bound, so its owner
+    /// asks this first. false means one is still running: destroying the client
+    /// now would hang the caller until it returns, then free the client under it.
+    /// A transport that runs no callbacks of its own has none to wait for, which
+    /// is why this one has a body.
+    virtual bool drain_callbacks(std::chrono::milliseconds timeout) {
+        (void)timeout;
+        return true;
+    }
 
     /// @brief Enable/disable automatic reconnection
     ///

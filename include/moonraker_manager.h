@@ -6,14 +6,17 @@
 #include "ui_observer_guard.h"
 
 #include "async_lifetime_guard.h"
+#include "i_moonraker_client.h"
 #include "json_fwd.h"
 #include "mock_http_file_server.h"
 #include "moonraker_events.h"
 #include "runtime_config.h"
 
 #include <atomic>
+#include <chrono>
 #include <memory>
 #include <queue>
+#include <vector>
 
 // Forward declarations
 namespace helix {
@@ -429,6 +432,20 @@ class MoonrakerManager {
     // Owned resources
     std::unique_ptr<helix::IMoonrakerClient> m_client;
     std::unique_ptr<MoonrakerAPI> m_api;
+
+    /// How long shutdown() waits for the client's callbacks before giving up on them.
+    std::chrono::milliseconds m_client_drain_timeout = helix::kCallbackDrainTimeout;
+
+    /// A client shutdown() could not destroy because a callback of its never
+    /// returned, with the API that callback may still reach through a raw pointer.
+    struct AbandonedTransport {
+        std::unique_ptr<helix::IMoonrakerClient> client;
+        std::unique_ptr<MoonrakerAPI> api;
+    };
+
+    /// Every abandoned transport, kept reachable for the life of the process:
+    /// freeing one under its running callback is a use-after-free.
+    static std::vector<AbandonedTransport>& abandoned_transports();
 
     /// A notification and the klippy session it was received in (see
     /// PrinterState::klippy_epoch()).

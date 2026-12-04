@@ -194,7 +194,19 @@ void MoonrakerManager::shutdown() {
     if (get_moonraker_client() == m_client.get()) {
         set_moonraker_client(nullptr);
     }
-    m_client.reset();
+    // The client's destructor waits for its callbacks with no bound, so a callback
+    // that never returns would park this thread there for good: on the way out,
+    // a black screen that never exits (#2252). Asked first, with a bound; a client
+    // still busy after it is left allocated rather than freed under its callback.
+    const bool client_drained = !m_client || m_client->drain_callbacks(m_client_drain_timeout);
+    if (!client_drained) {
+        spdlog::error("[MoonrakerManager] A Moonraker client callback is still running {}ms into "
+                      "shutdown; leaving the client and its API allocated instead of freeing "
+                      "them under it",
+                      m_client_drain_timeout.count());
+    } else {
+        m_client.reset();
+    }
 
     // Before the API it calls goes away; replies still queued are discarded.
     helix::HomeLayoutSync::instance().shutdown();
@@ -206,7 +218,11 @@ void MoonrakerManager::shutdown() {
     if (get_moonraker_api() == m_api.get()) {
         set_moonraker_api(nullptr);
     }
-    m_api.reset();
+    if (client_drained) {
+        m_api.reset();
+    } else {
+        abandoned_transports().push_back({std::move(m_client), std::move(m_api)});
+    }
 
     // Clear notification queue
     {
@@ -218,6 +234,12 @@ void MoonrakerManager::shutdown() {
 
     m_initialized = false;
     spdlog::info("[MoonrakerManager] Shutdown complete");
+}
+
+std::vector<MoonrakerManager::AbandonedTransport>& MoonrakerManager::abandoned_transports() {
+    // Never destroyed: an exit-time destructor would free the transports anyway.
+    static auto* abandoned = new std::vector<AbandonedTransport>();
+    return *abandoned;
 }
 
 int MoonrakerManager::connect(const std::string& websocket_url, const std::string& http_base_url) {
