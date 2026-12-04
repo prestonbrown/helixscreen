@@ -180,6 +180,7 @@ tests/shell/test_release_make_latest.bats	.github/workflows/release.yml scripts/
 tests/shell/test_release_naming_agreement.bats	scripts/dev-release.sh scripts/generate-manifest.sh scripts/lib/installer/release.sh tests/fixtures/version_precedence.txt
 tests/shell/test_release_packaging_artifacts.bats	lv_conf.h mk/cross.mk moonraker-plugin/helix_print.py moonraker-plugin/install.sh scripts/gen_splash_3d.py scripts/lib/lvgl_image_lib.sh
 tests/shell/test_release_packaging_make.bats	Makefile mk/cross.mk
+tests/shell/test_static_pthread_symbols_gate.bats	Makefile mk/cross.mk scripts/check_static_pthread_symbols.sh
 tests/shell/test_required_names_gate.bats	scripts/check_required_names.py scripts/source_strip.py src/layout/layout_manager.cpp
 tests/shell/test_reset_patches.bats	Makefile lib/libhv lib/lua lib/lvgl mk/patches.mk scripts/check_patch_drift.py scripts/own_git_dir.sh
 tests/shell/test_resolve_backtrace.bats	scripts/resolve-backtrace.sh
