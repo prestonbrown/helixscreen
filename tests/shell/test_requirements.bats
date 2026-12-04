@@ -515,6 +515,18 @@ echo "/dev/mmcblk0p7 4831838 4816000 10240 99% $2"
     [[ "$output" == *"already installed"* ]]
 }
 
+@test "detect_missing_runtime_deps: a host without dpkg reports nothing missing and no apt advice" {
+    mock_command_fail "dpkg-query"
+    mock_command_script "apt-get" 'echo "apt-get $*" >> "$BATS_TEST_TMPDIR/apt.log"; exit 0'
+
+    detect_then_install() { detect_missing_runtime_deps "$1" && install_runtime_deps "$1"; }
+    run detect_then_install "pi"
+    [ "$status" -eq 0 ]
+    lacks "apt-get install" "$output"
+    lacks "Missing runtime libraries" "$output"
+    [ ! -e "$BATS_TEST_TMPDIR/apt.log" ]
+}
+
 # ===========================================================================
 # verify_binary_deps
 # ===========================================================================

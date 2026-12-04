@@ -98,20 +98,79 @@ run_main_from() { # dir args...
 # An archive on the command line
 # ---------------------------------------------------------------------------
 
-@test "a host detection cannot name installs as the platform the running app gives" {
-    make_archive helixscreen-x86-desktop.zip helixscreen-x86-desktop-v1.2.3.tar.gz
+# An aarch64 host detect_platform cannot name (Arch Linux ARM), offered the
+# release archive whose binary has ELF class $1 and machine $2.
+run_unnamed_arm_host() { # class machine args...
+    local class=$1 machine=$2
+    shift 2
+    local pkg="$BATS_TEST_TMPDIR/pkg-arm/helixscreen"
+    make_payload "$pkg" helixscreen-pi.zip
+    create_fake_elf "$pkg/bin/helix-screen" "$class" "$machine"
+    head -c 1100000 /dev/urandom > "$pkg/assets/pad.bin"
+    tar -czf "$DL/helixscreen-pi-v1.2.3.tar.gz" -C "$BATS_TEST_TMPDIR/pkg-arm" helixscreen
     installer_self_dir() { printf '%s\n' "$BATS_TEST_TMPDIR/elsewhere"; }
-    detect_platform() { echo unsupported; }
+    detect_platform() { echo "${DETECTED:-unsupported}"; }
     detect_init_system() { INIT_SYSTEM=systemd; }
-    mock_command_script uname '[ "$1" = -m ] && { echo x86_64; exit 0; }; exec /usr/bin/uname "$@"'
+    mock_command_script uname '[ "$1" = -m ] && { echo aarch64; exit 0; }; exec /usr/bin/uname "$@"'
+    run main --dry-run --local "$DL/helixscreen-pi-v1.2.3.tar.gz" "$@"
+}
 
-    run main --desktop --local "$DL/helixscreen-x86-desktop-v1.2.3.tar.gz"
-    [ "$status" -ne 0 ]
-    [ ! -e "$DESK/bin/helix-screen" ]
+@test "an unnamed ARM host is refused when nothing names its platform" {
+    unset HELIX_APP_PLATFORM HELIX_SELF_UPDATE
+    run_unnamed_arm_host 02 b7
+    [ "$status" -eq 1 ]
+    contains "Unsupported platform: aarch64" "$output"
+}
 
-    HELIX_APP_PLATFORM=x86 run main --desktop --local "$DL/helixscreen-x86-desktop-v1.2.3.tar.gz"
+@test "an in-app update on an unnamed ARM host installs as the running app's platform" {
+    # The app's key comes first, over what the package's binary says.
+    HELIX_SELF_UPDATE=1 HELIX_APP_PLATFORM=pi run_unnamed_arm_host 01 28
     [ "$status" -eq 0 ] || fail "main failed ($status): $output"
-    [ -x "$DESK/bin/helix-screen" ]
+    contains "Platform pi, from the running HelixScreen" "$output"
+    contains "Install package: pi " "$output"
+}
+
+@test "an update from an app that names no platform takes the package binary's build" {
+    unset HELIX_APP_PLATFORM
+    HELIX_SELF_UPDATE=1 run_unnamed_arm_host 02 b7
+    [ "$status" -eq 0 ] || fail "main failed ($status): $output"
+    contains "Platform pi, from the update package's binary" "$output"
+    contains "Install package: pi " "$output"
+}
+
+@test "a 32-bit package updating a 64-bit kernel host installs as pi32" {
+    unset HELIX_APP_PLATFORM
+    HELIX_SELF_UPDATE=1 run_unnamed_arm_host 01 28
+    [ "$status" -eq 0 ] || fail "main failed ($status): $output"
+    contains "Platform pi32, from the update package's binary" "$output"
+}
+
+@test "a package whose binary is not a pi build names no platform" {
+    unset HELIX_APP_PLATFORM
+    HELIX_SELF_UPDATE=1 run_unnamed_arm_host 02 3e
+    [ "$status" -eq 1 ]
+    contains "Unsupported platform: aarch64" "$output"
+}
+
+@test "a manual install of the same package still needs detection" {
+    unset HELIX_APP_PLATFORM HELIX_SELF_UPDATE
+    run_unnamed_arm_host 02 b7
+    [ "$status" -eq 1 ]
+    contains "Unsupported platform: aarch64" "$output"
+}
+
+@test "a refused app platform is logged and the host stays unsupported" {
+    HELIX_SELF_UPDATE=1 HELIX_APP_PLATFORM=ad5m run_unnamed_arm_host 02 b7
+    [ "$status" -eq 1 ]
+    contains "Ignoring the platform hint: the running HelixScreen names ad5m" "$output"
+    contains "Unsupported platform: aarch64" "$output"
+}
+
+@test "a platform detection finds is kept over the app's key" {
+    # An Artillery M1 runs the pi build but needs its m1 hooks.
+    DETECTED=m1 HELIX_SELF_UPDATE=1 HELIX_APP_PLATFORM=pi32 run_unnamed_arm_host 02 b7
+    if contains "from the running HelixScreen" "$output"; then fail "hint replaced m1: $output"; fi
+    contains "Detected platform: m1" "$output"
 }
 
 @test "a positional .tar.gz or .zip that exists is --local" {

@@ -1523,18 +1523,11 @@ settle_package_beside_installer() {
     exit 1
 }
 
-# Validate binary architecture matches the current system
-# Args: binary_path platform
-# Returns: 0 if valid, 1 if mismatch or error
-validate_binary_architecture() {
+# The first 20 bytes of @1 as space-separated hex ("7f 45 4c 46 02 ..."), or
+# whatever the first working hex reader printed when the file is not an ELF;
+# nothing when no reader could read it.
+read_elf_header() {
     local binary=$1
-    local platform=$2
-
-    if [ ! -f "$binary" ]; then
-        log_error "Binary not found: $binary"
-        return 1
-    fi
-
     # Read first 20 bytes of ELF header as space-separated hex.
     #
     # Each tool reads the file directly. Piping through `dd` made all three
@@ -1595,6 +1588,46 @@ validate_binary_architecture() {
     if [ -z "$header" ] && [ -n "$raw" ]; then
         header=$raw
     fi
+
+    printf '%s\n' "$header"
+}
+
+# The pi build a release archive carries, from its helix-screen binary's ELF
+# class and machine: pi for 64-bit ARM, pi32 for 32-bit ARM, nothing for any
+# other binary or an archive it cannot read. Reads only the header, streaming
+# the archive to the binary and no further.
+# Args: archive (.tar.gz with a helixscreen/ top directory, or a flat .zip)
+package_binary_platform() {
+    local archive=$1 tmp header
+    [ -f "$archive" ] || return 0
+    tmp=$(mktemp "${TMPDIR:-/tmp}/helix-elf.XXXXXX" 2>/dev/null) || return 0
+    case "$archive" in
+        *.zip) unzip -p "$archive" bin/helix-screen 2>/dev/null | head -c 20 > "$tmp" ;;
+        *) gunzip -c "$archive" 2>/dev/null | tar xOf - helixscreen/bin/helix-screen 2>/dev/null |
+            head -c 20 > "$tmp" ;;
+    esac
+    header=$(read_elf_header "$tmp")
+    rm -f "$tmp"
+    case "$(echo "$header" | awk '{print $1 $2 $3 $4 ":" $5 ":" $19}')" in
+        7f454c46:02:b7) echo pi ;;
+        7f454c46:01:28) echo pi32 ;;
+    esac
+}
+
+# Validate binary architecture matches the current system
+# Args: binary_path platform
+# Returns: 0 if valid, 1 if mismatch or error
+validate_binary_architecture() {
+    local binary=$1
+    local platform=$2
+
+    if [ ! -f "$binary" ]; then
+        log_error "Binary not found: $binary"
+        return 1
+    fi
+
+    local header
+    header=$(read_elf_header "$binary")
 
     if [ -z "$header" ]; then
         log_error "Cannot read binary header (no working hex reader, or file is empty)"
