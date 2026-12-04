@@ -43,9 +43,8 @@ void CapabilityOverrides::load_from_config() {
     spdlog::debug("[CapabilityOverrides] Loaded: {}", summary());
 }
 
-void CapabilityOverrides::set_hardware(const helix::PrinterDiscovery& hardware) {
-    hardware_ = hardware;
-    hardware_set_ = true;
+void CapabilityOverrides::bind_hardware(const helix::PrinterDiscovery& hardware) {
+    hardware_ = &hardware;
 }
 
 OverrideState CapabilityOverrides::get_override(const std::string& name) const {
@@ -79,17 +78,18 @@ bool CapabilityOverrides::is_forced_on(const std::string& name) const {
 }
 
 bool CapabilityOverrides::get_auto_value(const std::string& name) const {
-    if (!hardware_set_) {
-        // No hardware set, default to false for safety
+    if (hardware_ == nullptr) {
+        // No hardware bound, default to false for safety
         return false;
     }
+    const helix::PrinterDiscovery& hardware = *hardware_;
 
     if (name == capability::BED_MESH) {
-        return hardware_.has_bed_mesh();
+        return hardware.has_bed_mesh();
     } else if (name == capability::QGL) {
-        return hardware_.has_qgl();
+        return hardware.has_qgl();
     } else if (name == capability::Z_TILT) {
-        return hardware_.has_z_tilt();
+        return hardware.has_z_tilt();
     } else if (name == capability::NOZZLE_CLEAN) {
         // Two ways a printer can have a nozzle-clean macro, and both count:
         // one of the conventional names (macro_patterns::clean_nozzle(), cached
@@ -98,17 +98,16 @@ bool CapabilityOverrides::get_auto_value(const std::string& name) const {
         // hand-assigned macro counts through the slot, the source the buttons
         // use (#1354). Same shape as SPEAKER below: hardware detection ORed
         // with the module that owns the other source.
-        return hardware_.has_nozzle_clean_macro() ||
-               StandardMacros::instance().has_configured_macro(StandardMacroSlot::CleanNozzle,
-                                                               hardware_);
+        return hardware.has_nozzle_clean_macro() || StandardMacros::instance().has_configured_macro(
+                                                        StandardMacroSlot::CleanNozzle, hardware);
     } else if (name == capability::HEAT_SOAK) {
-        return hardware_.has_heat_soak_macro();
+        return hardware.has_heat_soak_macro();
     } else if (name == capability::CHAMBER) {
-        return hardware_.supports_chamber();
+        return hardware.supports_chamber();
     } else if (name == capability::SPEAKER) {
-        return hardware_.has_speaker() || SoundManager::instance().has_backend();
+        return hardware.has_speaker() || SoundManager::instance().has_backend();
     } else if (name == capability::LED) {
-        return hardware_.has_led();
+        return hardware.has_led();
     }
 
     spdlog::warn("[CapabilityOverrides] Unknown capability: {}", name);

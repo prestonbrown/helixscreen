@@ -125,7 +125,7 @@ class PrinterStateTestAccess {
         ps.clear_printer_data();
         // Production reloads the overrides for the next printer in its cache
         // invalidator; a test starts from none.
-        ps.capability_overrides_ = CapabilityOverrides();
+        ps.capability_overrides_.clear_overrides();
     }
 
     /// Every domain member, in declaration order.

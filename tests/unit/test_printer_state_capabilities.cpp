@@ -123,7 +123,7 @@ TEST_CASE("PrinterCapabilitiesState: every setter's pre-init answer survives ini
     PrinterDiscovery hardware;
     hardware.parse_objects(nlohmann::json::array({"ff_pa", "timelapse"}));
     CapabilityOverrides overrides;
-    overrides.set_hardware(hardware);
+    overrides.bind_hardware(hardware);
 
     PrinterCapabilitiesState caps;
     caps.set_hardware(hardware, overrides);

@@ -95,7 +95,7 @@ TEST_CASE("CapabilityOverrides - is_available logic", "[printer][overrides]") {
     helix::PrinterDiscovery hardware;
     json objects = {"bed_mesh", "quad_gantry_level", "gcode_macro CLEAN_NOZZLE"};
     hardware.parse_objects(objects);
-    overrides.set_hardware(hardware);
+    overrides.bind_hardware(hardware);
 
     SECTION("AUTO uses detected value") {
         // bed_mesh is detected, should be available
@@ -147,7 +147,7 @@ TEST_CASE("CapabilityOverrides - convenience methods", "[printer][overrides]") {
                     "gcode_macro HEAT_SOAK",
                     "heater_generic chamber"};
     hardware.parse_objects(objects);
-    overrides.set_hardware(hardware);
+    overrides.bind_hardware(hardware);
 
     SECTION("Convenience methods work with defaults") {
         REQUIRE(overrides.has_bed_mesh());
@@ -174,7 +174,7 @@ TEST_CASE("CapabilityOverrides - convenience methods", "[printer][overrides]") {
 
 TEST_CASE("CapabilityOverrides - no capabilities set", "[printer][overrides]") {
     CapabilityOverrides overrides;
-    // Don't call set_hardware()
+    // Don't call bind_hardware()
 
     SECTION("AUTO returns false when no capabilities set") {
         overrides.set_override(capability::BED_MESH, OverrideState::AUTO);
@@ -216,7 +216,7 @@ TEST_CASE("CapabilityOverrides - summary", "[printer][overrides]") {
         helix::PrinterDiscovery hardware;
         json objects = {"bed_mesh"};
         hardware.parse_objects(objects);
-        overrides.set_hardware(hardware);
+        overrides.bind_hardware(hardware);
 
         std::string summary = overrides.summary();
         REQUIRE(summary.find("bed_mesh=auto(Y)") != std::string::npos);
@@ -254,7 +254,7 @@ TEST_CASE("CapabilityOverrides - speaker override", "[printer][overrides]") {
         helix::PrinterDiscovery hardware;
         json objects = {"output_pin beeper"};
         hardware.parse_objects(objects);
-        overrides.set_hardware(hardware);
+        overrides.bind_hardware(hardware);
 
         overrides.set_override(capability::SPEAKER, OverrideState::AUTO);
         REQUIRE(overrides.has_speaker());
@@ -264,7 +264,7 @@ TEST_CASE("CapabilityOverrides - speaker override", "[printer][overrides]") {
         helix::PrinterDiscovery hardware;
         json objects = {"bed_mesh"};
         hardware.parse_objects(objects);
-        overrides.set_hardware(hardware);
+        overrides.bind_hardware(hardware);
 
         overrides.set_override(capability::SPEAKER, OverrideState::AUTO);
         // No beeper and no sound backend in unit tests
@@ -281,13 +281,13 @@ TEST_CASE("CapabilityOverrides - led override", "[printer][overrides]") {
     without_led.parse_objects(json{"bed_mesh"});
 
     SECTION("DISABLE hides a light the firmware declares") {
-        overrides.set_hardware(with_led);
+        overrides.bind_hardware(with_led);
         overrides.set_override(capability::LED, OverrideState::DISABLE);
         CHECK_FALSE(overrides.has_led());
     }
 
     SECTION("ENABLE shows lights detection did not find") {
-        overrides.set_hardware(without_led);
+        overrides.bind_hardware(without_led);
         overrides.set_override(capability::LED, OverrideState::ENABLE);
         CHECK(overrides.has_led());
         CHECK(overrides.is_forced_on(capability::LED));
@@ -295,9 +295,9 @@ TEST_CASE("CapabilityOverrides - led override", "[printer][overrides]") {
 
     SECTION("AUTO follows detection") {
         overrides.set_override(capability::LED, OverrideState::AUTO);
-        overrides.set_hardware(with_led);
+        overrides.bind_hardware(with_led);
         CHECK(overrides.has_led());
-        overrides.set_hardware(without_led);
+        overrides.bind_hardware(without_led);
         CHECK_FALSE(overrides.has_led());
     }
 
@@ -324,7 +324,7 @@ TEST_CASE("CapabilityOverrides - copy semantics", "[printer][overrides]") {
     helix::PrinterDiscovery hardware;
     json objects = {"bed_mesh"};
     hardware.parse_objects(objects);
-    original.set_hardware(hardware);
+    original.bind_hardware(hardware);
 
     SECTION("Copy constructor preserves state") {
         CapabilityOverrides copy(original);
@@ -349,11 +349,11 @@ TEST_CASE("CapabilityOverrides - heater interrupt support", "[printer][overrides
     REQUIRE_FALSE(overrides.supports_heater_interrupt());
 
     helix::PrinterDiscovery hardware;
-    overrides.set_hardware(hardware);
+    overrides.bind_hardware(hardware);
     REQUIRE_FALSE(overrides.supports_heater_interrupt());
 
     hardware.set_is_kalico(true);
-    overrides.set_hardware(hardware);
+    overrides.bind_hardware(hardware);
     REQUIRE(overrides.supports_heater_interrupt());
 }
 
@@ -362,11 +362,11 @@ TEST_CASE("CapabilityOverrides - MPC calibration support", "[printer][overrides]
     REQUIRE_FALSE(overrides.supports_mpc_calibration());
 
     helix::PrinterDiscovery hardware;
-    overrides.set_hardware(hardware);
+    overrides.bind_hardware(hardware);
     REQUIRE_FALSE(overrides.supports_mpc_calibration());
 
     hardware.set_is_kalico(true);
-    overrides.set_hardware(hardware);
+    overrides.bind_hardware(hardware);
     REQUIRE(overrides.supports_mpc_calibration());
 }
 
@@ -375,7 +375,7 @@ TEST_CASE("CapabilityOverrides - is_forced_on", "[capability_overrides]") {
 
     SECTION("ENABLE on an undetected capability is forced on") {
         helix::PrinterDiscovery hardware;
-        overrides.set_hardware(hardware);
+        overrides.bind_hardware(hardware);
         overrides.set_override(capability::QGL, OverrideState::ENABLE);
         CHECK(overrides.is_forced_on(capability::QGL));
     }
@@ -383,14 +383,14 @@ TEST_CASE("CapabilityOverrides - is_forced_on", "[capability_overrides]") {
     SECTION("ENABLE on a detected capability is not") {
         helix::PrinterDiscovery hardware;
         hardware.parse_objects(json{"quad_gantry_level"});
-        overrides.set_hardware(hardware);
+        overrides.bind_hardware(hardware);
         overrides.set_override(capability::QGL, OverrideState::ENABLE);
         CHECK_FALSE(overrides.is_forced_on(capability::QGL));
     }
 
     SECTION("AUTO and DISABLE are not") {
         helix::PrinterDiscovery hardware;
-        overrides.set_hardware(hardware);
+        overrides.bind_hardware(hardware);
         overrides.set_override(capability::QGL, OverrideState::AUTO);
         CHECK_FALSE(overrides.is_forced_on(capability::QGL));
         overrides.set_override(capability::QGL, OverrideState::DISABLE);

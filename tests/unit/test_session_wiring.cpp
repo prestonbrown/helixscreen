@@ -14,6 +14,7 @@
 #include "../test_helpers/config_dir_guard.h"
 #include "ams_state.h"
 #include "app_globals.h"
+#include "capability_overrides.h"
 #include "config.h"
 #include "core/data_root_resolver.h"
 #include "core/update_queue.h"
@@ -127,6 +128,22 @@ TEST_CASE_METHOD(SessionWiringFixture,
     CHECK(client.dispatches == 1);
     CHECK(cycles == 1);
     CHECK(passes == std::vector<bool>{true});
+}
+
+TEST_CASE_METHOD(SessionWiringFixture, "a printer switch forgets the hardware for every reader",
+                 "[session_wiring][discovery_owner]") {
+    auto& ps = get_printer_state();
+    fire(discovery_of({"extruder", "heater_bed", "bed_mesh"}));
+    drain();
+    REQUIRE(ps.get_capability_overrides().has_bed_mesh());
+
+    // What teardown_printer_scope() runs on PrinterState; the next printer gets a new API.
+    ps.clear_printer_data();
+    MoonrakerAPI next_api{client, ps};
+
+    CHECK_FALSE(next_api.hardware().has_bed_mesh());
+    CHECK_FALSE(ps.get_discovery().has_bed_mesh());
+    CHECK_FALSE(ps.get_capability_overrides().has_bed_mesh());
 }
 
 TEST_CASE_METHOD(SessionWiringFixture,

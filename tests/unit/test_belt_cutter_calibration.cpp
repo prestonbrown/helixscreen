@@ -109,7 +109,7 @@ TEST_CASE("belt/cutter cal: discovery sets the Calibration rows' subjects", "[be
 
     const PrinterDiscovery hw = kalico_k2();
     CapabilityOverrides overrides;
-    overrides.set_hardware(hw);
+    overrides.bind_hardware(hw);
     caps.set_hardware(hw, overrides);
     CHECK(value(helix::Capability::CanTensionBelts) == 1);
     CHECK(value(helix::Capability::CanCalibrateCutter) == 1);
@@ -117,7 +117,7 @@ TEST_CASE("belt/cutter cal: discovery sets the Calibration rows' subjects", "[be
     PrinterDiscovery bare;
     bare.parse_objects(json{"fan"});
     CapabilityOverrides bare_overrides;
-    bare_overrides.set_hardware(bare);
+    bare_overrides.bind_hardware(bare);
     caps.set_hardware(bare, bare_overrides);
     CHECK(value(helix::Capability::CanTensionBelts) == 0);
     CHECK(value(helix::Capability::CanCalibrateCutter) == 0);
