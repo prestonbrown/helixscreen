@@ -269,12 +269,14 @@ std::string DisplayMetrics::scaled_font_name(const std::string& font_name, doubl
             continue;
         }
         // Nearest rung, not the next one down: a scaled 40 wants 63, where 64
-        // is off by 1 and 48 is off by 15.
+        // is off by 1 and 48 is off by 15. Halfway between two rungs takes the
+        // larger, since the scale only grows: a 48 at 150% wants 72 and gets 80,
+        // not 64.
         int best = family.sizes[0];
         double best_delta = std::fabs(static_cast<double>(best) - target);
         for (int i = 1; i < family.count; ++i) {
             const double delta = std::fabs(static_cast<double>(family.sizes[i]) - target);
-            if (delta < best_delta) {
+            if (delta <= best_delta) {
                 best = family.sizes[i];
                 best_delta = delta;
             }

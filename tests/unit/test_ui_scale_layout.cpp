@@ -103,6 +103,13 @@ TEST_CASE_METHOD(LVGLTestFixture, "The tier comes from the display size divided 
     DisplayMetrics::set_active_scale(1.0);
 }
 
+TEST_CASE("A face halfway between two rungs steps up to the larger",
+          "[ui_scale][display_metrics]") {
+    // 48 * 1.5 = 72, as far from 64 as from 80; 24 * 1.5 = 36, between 32 and 40.
+    CHECK(DisplayMetrics::scaled_font_name("mdi_icons_48", 1.5) == "mdi_icons_80");
+    CHECK(DisplayMetrics::scaled_font_name("noto_sans_24", 1.5) == "noto_sans_40");
+}
+
 TEST_CASE("is_font_face_name recognises faces by their value", "[ui_scale][display_metrics]") {
     CHECK(DisplayMetrics::is_font_face_name("noto_sans_bold_24"));
     CHECK(DisplayMetrics::is_font_face_name("noto_sans_light_26"));
