@@ -9,6 +9,7 @@
 
 #include "ui_calibration_holds.h"
 
+#include "async_lifetime_guard.h"
 #include "calibration_routines.h"
 #include "core/observer_guard.h"
 #include "core/subject.h"
@@ -17,6 +18,7 @@
 #include "subject_managed_panel.h"
 
 #include <array>
+#include <chrono>
 #include <deque>
 #include <functional>
 #include <memory>
@@ -101,6 +103,7 @@ class CalibrationRoutineOverlay : public OverlayBase, public calibration::Routin
     void prompt(const calibration::RoutineAction& action, std::function<void()> answered) override;
     void keep_resume_point(std::optional<calibration::ResumePoint> point) override;
     void when_printer_back(std::function<void()> back) override;
+    void when_reconnected(std::function<void()> back) override;
     void cancel() override;
 
   private:
@@ -114,6 +117,9 @@ class CalibrationRoutineOverlay : public OverlayBase, public calibration::Routin
     void on_done(calibration::StepOutcome outcome);
     void watch_printer();
     void on_printer_state();
+    /// Ask Moonraker's machine.proc_stats for the host's uptime, then on_uptime().
+    void ask_uptime();
+    void on_uptime(double uptime_s);
     void release_step();
     /// RESTART: the only thing that clears a firmware hold (FirmwareHold::Arms).
     void restart_klipper_to_clear();
@@ -133,6 +139,14 @@ class CalibrationRoutineOverlay : public OverlayBase, public calibration::Routin
     std::function<void()> answered_;
     std::function<void()> printer_back_;
     calibration::PowerCycleLatch latch_;
+    calibration::PowerCycleLatch reconnect_latch_;
+    std::function<void()> reconnected_;
+    std::chrono::steady_clock::time_point power_asked_at_{};
+    bool asking_uptime_ = false;
+    /// The routine failed with the firmware still waiting for positioning: Done
+    /// offers the Klipper restart that clears it.
+    bool restart_offered_ = false;
+    helix::AsyncLifetimeGuard lifetime_;
     ObserverGuard klippy_obs_;
     ObserverGuard connection_obs_;
     calibration::StageHolds holds_;

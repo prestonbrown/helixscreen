@@ -841,6 +841,7 @@
   <translation tag="Calibrates the extruder encoder" ru="Калибрует энкодер экструдера"/>
   <translation tag="Calibrates the extruder motor&apos;s encoder and offset" ru="Калибрует энкодер и смещение мотора экструдера"/>
   <translation tag="Calibrates the extruder offset" ru="Калибрует смещение экструдера"/>
+  <translation tag="Calibrates the motor" ru="Калибрует мотор"/>
   <translation tag="Calibrates the scanning probe against the nozzle&apos;s Z zero" ru="Калибрует сканирующий датчик по нулю Z сопла"/>
   <translation tag="Calibrating" ru="Калибровка"/>
   <translation tag="Calibrating Probe..." ru="Калибровка зонда..."/>
@@ -5091,6 +5092,7 @@
   <translation tag="Switch to v%s" ru="Перейти на v%s"/>
   <translation tag="Switch to {}?" ru="Переключиться на {}?"/>
   <translation tag="Switched to {}" ru="Переключено на {}"/>
+  <translation tag="Switches the motors off" ru="Отключает моторы"/>
   <translation tag="Switches to another spool on runout" ru="При обрыве переключится на другую катушку"/>
   <translation tag="Switching back to PID changes how this heater is controlled, then calibrates it. That takes several minutes at temperature." ru="Возврат к PID меняет способ управления этим нагревателем, а затем калибрует его. Это занимает несколько минут при рабочей температуре."/>
   <translation tag="Switching back to PID requires a config change and Klipper restart." ru="Возврат к PID требует изменения конфига и перезапуска Klipper."/>
@@ -5486,6 +5488,7 @@
   <translation tag="The printer could not work out where to resume." ru="Принтер не смог определить, откуда продолжить."/>
   <translation tag="The printer did not change its bed check" ru="Принтер не изменил проверку стола"/>
   <translation tag="The printer did not change its bed check: {}" ru="Принтер не изменил проверку стола: {}"/>
+  <translation tag="The printer did not confirm the calibration." ru="Принтер не подтвердил калибровку."/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." ru="Принтер не подтвердил начало печати ({}). Печать ещё может начаться: проверьте принтер, прежде чем запускать её снова."/>
   <translation tag="The printer did not finish the calibration." ru="Принтер не завершил калибровку."/>
   <translation tag="The printer did not report its toolhead limits." ru="Принтер не сообщил пределы печатающей головки."/>
@@ -5501,6 +5504,7 @@
   <translation tag="The printer has not reported its axis limits yet." ru="Принтер ещё не сообщил пределы осей."/>
   <translation tag="The printer has not reported its maximum velocity yet." ru="Принтер ещё не сообщил максимальную скорость."/>
   <translation tag="The printer has not reported whether Auto-Replenish is on" ru="Принтер не сообщил, включено ли автопополнение"/>
+  <translation tag="The printer has not restarted yet." ru="Принтер ещё не перезапустился."/>
   <translation tag="The printer heats the nozzle, extrudes a few short test moves in a corner of the plate, and measures them itself. It repeats until the readings agree, then reports one number." ru="Принтер нагревает сопло, делает несколько коротких тестовых перемещений в углу стола и сам их измеряет. Он повторяет, пока показания не сойдутся, и затем сообщает одно число."/>
   <translation tag="The printer homes X and Y if needed, then drives the toolhead into the cutter to find its position. Unload the filament and clear the bed first." ru="Принтер при необходимости паркует X и Y, затем подводит печатающую головку к ножу, чтобы найти его положение. Сначала выгрузите филамент и освободите стол."/>
   <translation tag="The printer homes X and Y if needed, then drives the toolhead into the cutter to find its position. Unload the filament first." ru="Принтер при необходимости паркует X и Y, затем подводит головку к резаку, чтобы определить его положение. Сначала выгрузите филамент."/>
@@ -5512,6 +5516,7 @@
   <translation tag="The printer homes, then probes each screw position." ru="Принтер выполняет парковку, затем измеряет каждую позицию винта."/>
   <translation tag="The printer is already resuming the print" ru="Принтер уже продолжает печать"/>
   <translation tag="The printer is back" ru="Принтер снова на связи"/>
+  <translation tag="The printer is back. Continue with the offset stage." ru="Принтер снова на связи. Переходите к этапу смещения."/>
   <translation tag="The printer is busy. Run the check when no print or other motion is in progress." ru="Принтер занят. Запустите проверку, когда не идёт печать или другое движение."/>
   <translation tag="The printer is finishing a step&apos;s command. Save once it is done." ru="Принтер завершает команду шага. Сохраните, когда он закончит."/>
   <translation tag="The printer is not connected." ru="Принтер не подключён."/>
@@ -5556,6 +5561,7 @@
   <translation tag="The printer shut down while homing or probing." ru="Принтер отключился во время парковки или измерения."/>
   <translation tag="The printer shut down while it was homing or probing." ru="Принтер выключился во время парковки или зондирования."/>
   <translation tag="The printer stayed busy long after the step failed, so the remaining steps did not run." ru="Принтер долго оставался занят после сбоя шага, поэтому остальные шаги не выполнялись."/>
+  <translation tag="The printer still waits for this calibration. Restart Klipper before running it again." ru="Принтер всё ещё ждёт эту калибровку. Перезапустите Klipper перед повторным запуском."/>
   <translation tag="The printer stopped answering" ru="Принтер перестал отвечать"/>
   <translation tag="The printer stopped itself for safety; the firmware gave no specific reason." ru="Принтер остановился ради безопасности; прошивка не указала конкретной причины."/>
   <translation tag="The printer stops and cannot print until the update is done." ru="Принтер остановится и не сможет печатать до завершения обновления."/>
@@ -6681,6 +6687,7 @@
   <translation tag="{2}" ru="{2}"/>
   <translation tag="{:.0f} g left" ru="осталось {:.0f} г"/>
   <translation tag="{:.0f} g of {} · {}%" ru="{:.0f} г из {} · {}%"/>
+  <translation tag="{:.0f}% similar" ru="Сходство {:.0f}%"/>
   <translation tag="{:.0f}-{:.0f} Hz sweep" ru="развертка {:.0f}-{:.0f} Гц"/>
   <translation tag="{:.0f}-{:.0f} Hz · about {} min" ru="{:.0f}-{:.0f} Гц · примерно {} мин"/>
   <translation tag="{:.1f} Hz apart" ru="Разница {:.1f} Гц"/>

@@ -799,6 +799,7 @@
   <translation tag="Calibrates the extruder encoder" it="Calibra l&apos;encoder dell&apos;estrusore"/>
   <translation tag="Calibrates the extruder motor&apos;s encoder and offset" it="Calibra encoder e offset del motore dell&apos;estrusore"/>
   <translation tag="Calibrates the extruder offset" it="Calibra l&apos;offset dell&apos;estrusore"/>
+  <translation tag="Calibrates the motor" it="Calibra il motore"/>
   <translation tag="Calibrates the scanning probe against the nozzle&apos;s Z zero" it="Calibra la sonda a scansione sullo zero Z dell&apos;ugello"/>
   <translation tag="Calibrating" it="Calibrazione in corso"/>
   <translation tag="Calibrating Probe..." it="Calibrazione sonda..."/>
@@ -5025,6 +5026,7 @@
   <translation tag="Switch to v%s" it="Passa alla v%s"/>
   <translation tag="Switch to {}?" it="Passare a {}?"/>
   <translation tag="Switched to {}" it="Passato a {}"/>
+  <translation tag="Switches the motors off" it="Spegne i motori"/>
   <translation tag="Switches to another spool on runout" it="Passa a un&apos;altra bobina a filamento esaurito"/>
   <translation tag="Switching back to PID changes how this heater is controlled, then calibrates it. That takes several minutes at temperature." it="Il ritorno al PID cambia come viene controllato questo riscaldatore, poi lo calibra. Richiede diversi minuti a temperatura."/>
   <translation tag="Switching back to PID requires a config change and Klipper restart." it="Il ritorno al PID richiede una modifica alla configurazione e il riavvio di Klipper."/>
@@ -5420,6 +5422,7 @@
   <translation tag="The printer could not work out where to resume." it="La stampante non è riuscita a capire da dove riprendere."/>
   <translation tag="The printer did not change its bed check" it="La stampante non ha modificato il controllo del piano"/>
   <translation tag="The printer did not change its bed check: {}" it="La stampante non ha modificato il controllo del piano: {}"/>
+  <translation tag="The printer did not confirm the calibration." it="La stampante non ha confermato la calibrazione."/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." it="La stampante non ha confermato l&apos;avvio della stampa ({}). Potrebbe comunque avviarsi: controlla la stampante prima di avviarla di nuovo."/>
   <translation tag="The printer did not finish the calibration." it="La stampante non ha completato la calibrazione."/>
   <translation tag="The printer did not report its toolhead limits." it="La stampante non ha comunicato i limiti della testina."/>
@@ -5435,6 +5438,7 @@
   <translation tag="The printer has not reported its axis limits yet." it="La stampante non ha ancora comunicato i limiti degli assi."/>
   <translation tag="The printer has not reported its maximum velocity yet." it="La stampante non ha ancora comunicato la velocità massima."/>
   <translation tag="The printer has not reported whether Auto-Replenish is on" it="La stampante non ha indicato se il rifornimento automatico è attivo"/>
+  <translation tag="The printer has not restarted yet." it="La stampante non si è ancora riavviata."/>
   <translation tag="The printer heats the nozzle, extrudes a few short test moves in a corner of the plate, and measures them itself. It repeats until the readings agree, then reports one number." it="La stampante riscalda l&apos;ugello, fa alcuni brevi movimenti di prova in un angolo del piano e li misura da sola. Ripete finché le letture concordano, poi riporta un unico numero."/>
   <translation tag="The printer homes X and Y if needed, then drives the toolhead into the cutter to find its position. Unload the filament and clear the bed first." it="La stampante esegue l&apos;homing di X e Y se serve, poi porta la testina contro la taglierina per trovarne la posizione. Prima scarica il filamento e libera il piano."/>
   <translation tag="The printer homes X and Y if needed, then drives the toolhead into the cutter to find its position. Unload the filament first." it="La stampante esegue l&apos;homing di X e Y se serve, poi porta la testina contro la taglierina per trovarne la posizione. Scaricare prima il filamento."/>
@@ -5446,6 +5450,7 @@
   <translation tag="The printer homes, then probes each screw position." it="La stampante esegue l&apos;homing, poi tasta ogni posizione delle viti."/>
   <translation tag="The printer is already resuming the print" it="La stampante sta già riprendendo la stampa"/>
   <translation tag="The printer is back" it="La stampante è tornata disponibile"/>
+  <translation tag="The printer is back. Continue with the offset stage." it="La stampante è tornata. Prosegui con la fase dell&apos;offset."/>
   <translation tag="The printer is busy. Run the check when no print or other motion is in progress." it="La stampante è occupata. Esegui la verifica quando non sono in corso stampe o altri movimenti."/>
   <translation tag="The printer is finishing a step&apos;s command. Save once it is done." it="La stampante sta finendo il comando di un passaggio. Salva quando ha finito."/>
   <translation tag="The printer is not connected." it="La stampante non è connessa."/>
@@ -5490,6 +5495,7 @@
   <translation tag="The printer shut down while homing or probing." it="La stampante si è spenta durante l&apos;homing o il sondaggio."/>
   <translation tag="The printer shut down while it was homing or probing." it="La stampante si è spenta durante l&apos;homing o la tastatura."/>
   <translation tag="The printer stayed busy long after the step failed, so the remaining steps did not run." it="La stampante è rimasta occupata a lungo dopo il passaggio fallito, quindi i passaggi rimanenti non sono stati eseguiti."/>
+  <translation tag="The printer still waits for this calibration. Restart Klipper before running it again." it="La stampante attende ancora questa calibrazione. Riavvia Klipper prima di eseguirla di nuovo."/>
   <translation tag="The printer stopped answering" it="La stampante ha smesso di rispondere"/>
   <translation tag="The printer stopped itself for safety; the firmware gave no specific reason." it="La stampante si è fermata per sicurezza; il firmware non ha indicato un motivo specifico."/>
   <translation tag="The printer stops and cannot print until the update is done." it="La stampante si ferma e non può stampare finché l&apos;aggiornamento non è terminato."/>
@@ -6612,6 +6618,7 @@
   <translation tag="{2}" it="{2}"/>
   <translation tag="{:.0f} g left" it="restano {:.0f} g"/>
   <translation tag="{:.0f} g of {} · {}%" it="{:.0f} g di {} · {}%"/>
+  <translation tag="{:.0f}% similar" it="{:.0f}% di somiglianza"/>
   <translation tag="{:.0f}-{:.0f} Hz sweep" it="scansione {:.0f}-{:.0f} Hz"/>
   <translation tag="{:.0f}-{:.0f} Hz · about {} min" it="{:.0f}-{:.0f} Hz · circa {} min"/>
   <translation tag="{:.1f} Hz apart" it="{:.1f} Hz di differenza"/>

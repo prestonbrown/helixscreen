@@ -20,6 +20,8 @@
 #include "core/update_queue.h"
 #include "first_run_tour.h"
 #include "i_moonraker_api.h"
+#include "i_moonraker_client.h"
+#include "json_utils.h"
 #include "klippy_state.h"
 #include "moonraker_error.h"
 #include "notice.h"
@@ -30,6 +32,7 @@
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
 
+#include <chrono>
 #include <cstdlib>
 #include <cstring>
 #include <memory>
@@ -334,12 +337,20 @@ void CalibrationRoutineOverlay::keep_resume_point(std::optional<cal::ResumePoint
 
 void CalibrationRoutineOverlay::when_printer_back(std::function<void()> back) {
     printer_back_ = std::move(back);
-    latch_.reset();
+    power_asked_at_ = std::chrono::steady_clock::now();
+    latch_.reset(get_printer_state().network_state().klippy_epoch());
     lv_subject_set_int(&art_, static_cast<int>(cal::RoutineArt::Power));
     lv_subject_set_int(&busy_subj_, 1);
     set_text(detail_, lv_tr("This screen goes on once the printer is back."));
     holds_.apply({/*machine_busy=*/false, /*hands_on=*/true});
     watch_printer();
+}
+
+void CalibrationRoutineOverlay::when_reconnected(std::function<void()> back) {
+    reconnected_ = std::move(back);
+    reconnect_latch_.reset(get_printer_state().network_state().klippy_epoch());
+    watch_printer();
+    on_printer_state();
 }
 
 void CalibrationRoutineOverlay::watch_printer() {
@@ -354,28 +365,77 @@ void CalibrationRoutineOverlay::watch_printer() {
 }
 
 void CalibrationRoutineOverlay::on_printer_state() {
-    if (!printer_back_) {
-        return;
-    }
     auto& net = get_printer_state().network_state();
-    const bool ready =
+    const bool ready_live =
         static_cast<KlippyState>(lv_subject_get_int(net.get_klippy_state_subject())) ==
-        KlippyState::READY;
+            KlippyState::READY &&
+        net.klippy_state_from_live();
     const bool connected = static_cast<ConnectionState>(
                                lv_subject_get_int(net.get_printer_connection_state_subject())) ==
                            ConnectionState::CONNECTED;
-    if (!latch_.update(connected, ready)) {
+    const uint64_t epoch = net.klippy_epoch();
+    if (reconnected_ && reconnect_latch_.update(connected, ready_live, epoch)) {
+        auto back = std::move(reconnected_);
+        reconnected_ = nullptr;
+        // An observer callback: go on after it returns, not inside it.
+        helix::ui::queue_update("CalibrationRoutineOverlay::reconnected", [back]() { back(); });
+    }
+    if (printer_back_ && latch_.update(connected, ready_live, epoch) && !asking_uptime_) {
+        ask_uptime();
+    }
+}
+
+void CalibrationRoutineOverlay::ask_uptime() {
+    IMoonrakerAPI* api = get_moonraker_api();
+    if (!api) {
         return;
     }
+    asking_uptime_ = true;
+    api->get_client().send_jsonrpc(
+        "machine.proc_stats", nlohmann::json::object(),
+        lifetime_.bg_cb("CalibrationRoutineOverlay::uptime",
+                        [this](const nlohmann::json& reply) {
+                            asking_uptime_ = false;
+                            const nlohmann::json* result = json_util::find_object(reply, "result");
+                            const double uptime =
+                                result ? json_util::safe_double(*result, "system_uptime", -1.0)
+                                       : -1.0;
+                            on_uptime(uptime);
+                        }),
+        lifetime_.bg_cb(
+            "CalibrationRoutineOverlay::uptime_error", [this](const MoonrakerError& err) {
+                asking_uptime_ = false;
+                spdlog::warn("{} Could not read the printer's uptime: {}", kTag, err.message);
+                on_uptime(-1.0);
+            }));
+}
+
+void CalibrationRoutineOverlay::on_uptime(double uptime_s) {
+    if (!printer_back_) {
+        return;
+    }
+    const double since =
+        std::chrono::duration<double>(std::chrono::steady_clock::now() - power_asked_at_).count();
+    if (!cal::rebooted_since_request(uptime_s, since)) {
+        // The connection came back but the printer did not restart (a WiFi
+        // drop, a Moonraker restart): keep waiting for the real power cycle.
+        spdlog::info("{} Printer back without a restart (uptime {:.0f} s, asked {:.0f} s ago)",
+                     kTag, uptime_s, since);
+        set_text(detail_, lv_tr("The printer has not restarted yet."));
+        latch_.reset(get_printer_state().network_state().klippy_epoch());
+        return;
+    }
+    spdlog::info("{} Printer restarted (uptime {:.0f} s, asked {:.0f} s ago)", kTag, uptime_s,
+                 since);
     auto back = std::move(printer_back_);
     printer_back_ = nullptr;
-    // An observer callback: go on after it returns, not inside it.
-    helix::ui::queue_update("CalibrationRoutineOverlay::printer_back", [back]() { back(); });
+    back();
 }
 
 void CalibrationRoutineOverlay::cancel() {
     answered_ = nullptr;
     printer_back_ = nullptr;
+    reconnected_ = nullptr;
     klippy_obs_.reset();
     connection_obs_.reset();
 }
@@ -405,8 +465,16 @@ void CalibrationRoutineOverlay::on_done(cal::StepOutcome outcome) {
         break;
     }
     spdlog::info("{} {} ended ({})", kTag, info_.id, static_cast<int>(outcome.kind));
+    // The firmware still waits for positioning: only a Klipper restart clears it.
+    restart_offered_ =
+        outcome.kind == cal::StepOutcome::Kind::Failed && step_ && step_->firmware_armed();
     release_step();
     set_mode(Mode::Ended);
+    if (restart_offered_) {
+        set_text(detail_, lv_tr("The printer still waits for this calibration. Restart Klipper "
+                                "before running it again."));
+        set_text(primary_, lv_tr("Restart Klipper"));
+    }
 }
 
 void CalibrationRoutineOverlay::release_step() {
@@ -489,6 +557,13 @@ void CalibrationRoutineOverlay::primary() {
         start();
         return;
     case Mode::Ended:
+        if (restart_offered_) {
+            restart_offered_ = false;
+            restart_klipper_to_clear();
+        }
+        set_mode(Mode::Intro);
+        helix::nav::go_back();
+        return;
     case Mode::Intro:
         set_mode(Mode::Intro);
         helix::nav::go_back();

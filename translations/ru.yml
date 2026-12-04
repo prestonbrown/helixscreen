@@ -893,6 +893,7 @@ translations:
   Calibrates the extruder encoder: "Калибрует энкодер экструдера"
   Calibrates the extruder motor's encoder and offset: "Калибрует энкодер и смещение мотора экструдера"
   Calibrates the extruder offset: "Калибрует смещение экструдера"
+  Calibrates the motor: "Калибрует мотор"
   Calibrates the scanning probe against the nozzle's Z zero: "Калибрует сканирующий датчик по нулю Z сопла"
   Calibrating: Калибровка
   Calibrating Probe...: Калибровка зонда...
@@ -5278,6 +5279,7 @@ translations:
   Switch to v%s: 'Перейти на v%s'
   Switch to {}?: 'Переключиться на {}?'
   Switched to {}: 'Переключено на {}'
+  Switches the motors off: "Отключает моторы"
   Switches to another spool on runout: При обрыве переключится на другую катушку
   ? Switching back to PID changes how this heater is controlled, then calibrates it. That takes several minutes at temperature.
   : Возврат к PID меняет способ управления этим нагревателем, а затем калибрует его. Это занимает несколько минут при рабочей температуре.
@@ -5704,6 +5706,7 @@ translations:
   The printer could not work out where to resume.: Принтер не смог определить, откуда продолжить.
   The printer did not change its bed check: 'Принтер не изменил проверку стола'
   'The printer did not change its bed check: {}': 'Принтер не изменил проверку стола: {}'
+  The printer did not confirm the calibration.: "Принтер не подтвердил калибровку."
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': 'Принтер не подтвердил начало печати ({}). Печать ещё может начаться: проверьте принтер, прежде чем запускать её снова.'
   The printer did not finish the calibration.: "Принтер не завершил калибровку."
   The printer did not report its toolhead limits.: 'Принтер не сообщил пределы печатающей головки.'
@@ -5718,6 +5721,7 @@ translations:
   The printer has not reported its axis limits yet.: 'Принтер ещё не сообщил пределы осей.'
   The printer has not reported its maximum velocity yet.: 'Принтер ещё не сообщил максимальную скорость.'
   The printer has not reported whether Auto-Replenish is on: 'Принтер не сообщил, включено ли автопополнение'
+  The printer has not restarted yet.: "Принтер ещё не перезапустился."
   ? The printer heats the nozzle, extrudes a few short test moves in a corner of the plate, and measures them itself. It repeats until the readings agree, then reports one number.
   : 'Принтер нагревает сопло, делает несколько коротких тестовых перемещений в углу стола и сам их измеряет. Он повторяет, пока показания не сойдутся, и затем сообщает одно число.'
   ? The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer. Clear the bed first.
@@ -5731,6 +5735,7 @@ translations:
   The printer homes, then probes each screw position.: "Принтер выполняет парковку, затем измеряет каждую позицию винта."
   The printer is already resuming the print: 'Принтер уже продолжает печать'
   The printer is back: "Принтер снова на связи"
+  The printer is back. Continue with the offset stage.: "Принтер снова на связи. Переходите к этапу смещения."
   The printer is busy. Run the check when no print or other motion is in progress.: 'Принтер занят. Запустите проверку, когда не идёт печать или другое движение.'
   The printer is finishing a step's command. Save once it is done.: "Принтер завершает команду шага. Сохраните, когда он закончит."
   The printer is not connected.: 'Принтер не подключён.'
@@ -5777,6 +5782,7 @@ translations:
   The printer shut down while homing or probing.: 'Принтер отключился во время парковки или измерения.'
   The printer shut down while it was homing or probing.: Принтер выключился во время парковки или зондирования.
   The printer stayed busy long after the step failed, so the remaining steps did not run.: "Принтер долго оставался занят после сбоя шага, поэтому остальные шаги не выполнялись."
+  The printer still waits for this calibration. Restart Klipper before running it again.: "Принтер всё ещё ждёт эту калибровку. Перезапустите Klipper перед повторным запуском."
   The printer stopped answering: 'Принтер перестал отвечать'
   The printer stopped itself for safety; the firmware gave no specific reason.: 'Принтер остановился ради безопасности; прошивка не указала конкретной причины.'
   ? The printer restarts with the Snapmaker screen, and HelixScreen no longer starts. Your HelixScreen settings stay on the printer; run the installer again to come back.

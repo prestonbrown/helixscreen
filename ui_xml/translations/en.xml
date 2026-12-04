@@ -799,6 +799,7 @@
   <translation tag="Calibrates the extruder encoder" en="Calibrates the extruder encoder"/>
   <translation tag="Calibrates the extruder motor&apos;s encoder and offset" en="Calibrates the extruder motor&apos;s encoder and offset"/>
   <translation tag="Calibrates the extruder offset" en="Calibrates the extruder offset"/>
+  <translation tag="Calibrates the motor" en="Calibrates the motor"/>
   <translation tag="Calibrates the scanning probe against the nozzle&apos;s Z zero" en="Calibrates the scanning probe against the nozzle&apos;s Z zero"/>
   <translation tag="Calibrating" en="Calibrating"/>
   <translation tag="Calibrating Probe..." en="Calibrating Probe..."/>
@@ -5025,6 +5026,7 @@
   <translation tag="Switch to v%s" en="Switch to v%s"/>
   <translation tag="Switch to {}?" en="Switch to {}?"/>
   <translation tag="Switched to {}" en="Switched to {}"/>
+  <translation tag="Switches the motors off" en="Switches the motors off"/>
   <translation tag="Switches to another spool on runout" en="Switches to another spool on runout"/>
   <translation tag="Switching back to PID changes how this heater is controlled, then calibrates it. That takes several minutes at temperature." en="Switching back to PID changes how this heater is controlled, then calibrates it. That takes several minutes at temperature."/>
   <translation tag="Switching back to PID requires a config change and Klipper restart." en="Switching back to PID requires a config change and Klipper restart."/>
@@ -5420,6 +5422,7 @@
   <translation tag="The printer could not work out where to resume." en="The printer could not work out where to resume."/>
   <translation tag="The printer did not change its bed check" en="The printer did not change its bed check"/>
   <translation tag="The printer did not change its bed check: {}" en="The printer did not change its bed check: {}"/>
+  <translation tag="The printer did not confirm the calibration." en="The printer did not confirm the calibration."/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." en="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again."/>
   <translation tag="The printer did not finish the calibration." en="The printer did not finish the calibration."/>
   <translation tag="The printer did not report its toolhead limits." en="The printer did not report its toolhead limits."/>
@@ -5435,6 +5438,7 @@
   <translation tag="The printer has not reported its axis limits yet." en="The printer has not reported its axis limits yet."/>
   <translation tag="The printer has not reported its maximum velocity yet." en="The printer has not reported its maximum velocity yet."/>
   <translation tag="The printer has not reported whether Auto-Replenish is on" en="The printer has not reported whether Auto-Replenish is on"/>
+  <translation tag="The printer has not restarted yet." en="The printer has not restarted yet."/>
   <translation tag="The printer heats the nozzle, extrudes a few short test moves in a corner of the plate, and measures them itself. It repeats until the readings agree, then reports one number." en="The printer heats the nozzle, extrudes a few short test moves in a corner of the plate, and measures them itself. It repeats until the readings agree, then reports one number."/>
   <translation tag="The printer homes X and Y if needed, then drives the toolhead into the cutter to find its position. Unload the filament and clear the bed first." en="The printer homes X and Y if needed, then drives the toolhead into the cutter to find its position. Unload the filament and clear the bed first."/>
   <translation tag="The printer homes X and Y if needed, then drives the toolhead into the cutter to find its position. Unload the filament first." en="The printer homes X and Y if needed, then drives the toolhead into the cutter to find its position. Unload the filament first."/>
@@ -5446,6 +5450,7 @@
   <translation tag="The printer homes, then probes each screw position." en="The printer homes, then probes each screw position."/>
   <translation tag="The printer is already resuming the print" en="The printer is already resuming the print"/>
   <translation tag="The printer is back" en="The printer is back"/>
+  <translation tag="The printer is back. Continue with the offset stage." en="The printer is back. Continue with the offset stage."/>
   <translation tag="The printer is busy. Run the check when no print or other motion is in progress." en="The printer is busy. Run the check when no print or other motion is in progress."/>
   <translation tag="The printer is finishing a step&apos;s command. Save once it is done." en="The printer is finishing a step&apos;s command. Save once it is done."/>
   <translation tag="The printer is not connected." en="The printer is not connected."/>
@@ -5490,6 +5495,7 @@
   <translation tag="The printer shut down while homing or probing." en="The printer shut down while homing or probing."/>
   <translation tag="The printer shut down while it was homing or probing." en="The printer shut down while it was homing or probing."/>
   <translation tag="The printer stayed busy long after the step failed, so the remaining steps did not run." en="The printer stayed busy long after the step failed, so the remaining steps did not run."/>
+  <translation tag="The printer still waits for this calibration. Restart Klipper before running it again." en="The printer still waits for this calibration. Restart Klipper before running it again."/>
   <translation tag="The printer stopped answering" en="The printer stopped answering"/>
   <translation tag="The printer stopped itself for safety; the firmware gave no specific reason." en="The printer stopped itself for safety; the firmware gave no specific reason."/>
   <translation tag="The printer stops and cannot print until the update is done." en="The printer stops and cannot print until the update is done."/>
@@ -6612,6 +6618,7 @@
   <translation tag="{2}" en="{2}"/>
   <translation tag="{:.0f} g left" en="{:.0f} g left"/>
   <translation tag="{:.0f} g of {} · {}%" en="{:.0f} g of {} · {}%"/>
+  <translation tag="{:.0f}% similar" en="{:.0f}% similar"/>
   <translation tag="{:.0f}-{:.0f} Hz sweep" en="{:.0f}-{:.0f} Hz sweep"/>
   <translation tag="{:.0f}-{:.0f} Hz · about {} min" en="{:.0f}-{:.0f} Hz · about {} min"/>
   <translation tag="{:.1f} Hz apart" en="{:.1f} Hz apart"/>

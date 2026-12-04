@@ -837,6 +837,7 @@ translations:
   Calibrates the extruder encoder: "Calibra o encoder do extrusor"
   Calibrates the extruder motor's encoder and offset: "Calibra o encoder e o deslocamento do motor do extrusor"
   Calibrates the extruder offset: "Calibra o deslocamento do extrusor"
+  Calibrates the motor: "Calibra o motor"
   Calibrates the scanning probe against the nozzle's Z zero: "Calibra a sonda de varredura pelo zero Z do bico"
   Calibrating: Calibrando
   Calibrating Probe...: Calibrando a Sonda...
@@ -5190,6 +5191,7 @@ translations:
   Switch to v%s: 'Mudar para a v%s'
   Switch to {}?: 'Trocar para {}?'
   Switched to {}: 'Alterado para {}'
+  Switches the motors off: "Desliga os motores"
   Switches to another spool on runout: Troca para outro carretel ao acabar
   ? Switching back to PID changes how this heater is controlled, then calibrates it. That takes several minutes at temperature.
   : Voltar para PID altera como este aquecedor é controlado e depois o calibra. Isso leva vários minutos em temperatura.
@@ -5616,6 +5618,7 @@ translations:
   The printer could not work out where to resume.: A impressora não conseguiu determinar onde retomar.
   The printer did not change its bed check: 'A impressora não alterou a verificação da mesa'
   'The printer did not change its bed check: {}': 'A impressora não alterou a verificação da mesa: {}'
+  The printer did not confirm the calibration.: "A impressora não confirmou a calibração."
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': 'A impressora não confirmou o início da impressão ({}). Ela ainda pode começar: verifique a impressora antes de iniciar de novo.'
   The printer did not finish the calibration.: "A impressora não concluiu a calibração."
   The printer did not report its toolhead limits.: 'A impressora não informou os limites do cabeçote.'
@@ -5630,6 +5633,7 @@ translations:
   The printer has not reported its axis limits yet.: 'A impressora ainda não informou os limites dos eixos.'
   The printer has not reported its maximum velocity yet.: 'A impressora ainda não informou a velocidade máxima.'
   The printer has not reported whether Auto-Replenish is on: 'A impressora não informou se o reabastecimento automático está ativado'
+  The printer has not restarted yet.: "A impressora ainda não reiniciou."
   ? The printer heats the nozzle, extrudes a few short test moves in a corner of the plate, and measures them itself. It repeats until the readings agree, then reports one number.
   : 'A impressora aquece o bico, faz alguns movimentos curtos de teste num canto da placa e os mede sozinha. Repete até as leituras coincidirem e então informa um único número.'
   ? The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer. Clear the bed first.
@@ -5643,6 +5647,7 @@ translations:
   The printer homes, then probes each screw position.: "A impressora faz home e depois sonda cada posição de parafuso."
   The printer is already resuming the print: 'A impressora já está retomando a impressão'
   The printer is back: "A impressora voltou"
+  The printer is back. Continue with the offset stage.: "A impressora voltou. Continue com a etapa de deslocamento."
   The printer is busy. Run the check when no print or other motion is in progress.: 'A impressora está ocupada. Execute a verificação quando nenhuma impressão ou outro movimento estiver em andamento.'
   The printer is finishing a step's command. Save once it is done.: "A impressora está terminando o comando de uma etapa. Salve quando terminar."
   The printer is not connected.: 'A impressora não está conectada.'
@@ -5689,6 +5694,7 @@ translations:
   The printer shut down while homing or probing.: 'A impressora desligou durante o homing ou a sondagem.'
   The printer shut down while it was homing or probing.: A impressora desligou durante o homing ou a sondagem.
   The printer stayed busy long after the step failed, so the remaining steps did not run.: "A impressora ficou ocupada muito tempo após a falha da etapa, então as etapas restantes não foram executadas."
+  The printer still waits for this calibration. Restart Klipper before running it again.: "A impressora ainda aguarda esta calibração. Reinicie o Klipper antes de executá-la novamente."
   The printer stopped answering: 'A impressora parou de responder'
   The printer stopped itself for safety; the firmware gave no specific reason.: 'A impressora parou por segurança; o firmware não deu um motivo específico.'
   ? The printer restarts with the Snapmaker screen, and HelixScreen no longer starts. Your HelixScreen settings stay on the printer; run the installer again to come back.

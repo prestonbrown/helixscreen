@@ -799,6 +799,7 @@
   <translation tag="Calibrates the extruder encoder" ja="エクストルーダーのエンコーダーをキャリブレートします"/>
   <translation tag="Calibrates the extruder motor&apos;s encoder and offset" ja="エクストルーダーモーターのエンコーダーとオフセットをキャリブレートします"/>
   <translation tag="Calibrates the extruder offset" ja="エクストルーダーのオフセットをキャリブレートします"/>
+  <translation tag="Calibrates the motor" ja="モーターをキャリブレートします"/>
   <translation tag="Calibrates the scanning probe against the nozzle&apos;s Z zero" ja="スキャンプローブをノズルのZゼロに合わせてキャリブレートします"/>
   <translation tag="Calibrating" ja="キャリブレーション中"/>
   <translation tag="Calibrating Probe..." ja="プローブをキャリブレーション中..."/>
@@ -5025,6 +5026,7 @@
   <translation tag="Switch to v%s" ja="v%s に切り替え"/>
   <translation tag="Switch to {}?" ja="{} に切り替えますか?"/>
   <translation tag="Switched to {}" ja="{} に切替えました"/>
+  <translation tag="Switches the motors off" ja="モーターをオフにします"/>
   <translation tag="Switches to another spool on runout" ja="フィラメント切れ時に別のスプールへ切り替えます"/>
   <translation tag="Switching back to PID changes how this heater is controlled, then calibrates it. That takes several minutes at temperature." ja="PIDに戻すと、このヒーターの制御方法が変わり、その後キャリブレーションが行われます。温度に達した状態で数分かかります。"/>
   <translation tag="Switching back to PID requires a config change and Klipper restart." ja="PIDに戻すには設定変更とKlipperの再起動が必要です。"/>
@@ -5420,6 +5422,7 @@
   <translation tag="The printer could not work out where to resume." ja="プリンターは再開位置を特定できませんでした。"/>
   <translation tag="The printer did not change its bed check" ja="プリンターはベッドチェックを変更しませんでした"/>
   <translation tag="The printer did not change its bed check: {}" ja="プリンターはベッドチェックを変更しませんでした：{}"/>
+  <translation tag="The printer did not confirm the calibration." ja="プリンターがキャリブレーションを確認しませんでした。"/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." ja="プリンターが印刷開始を確認しませんでした ({})。まだ開始する可能性があります。もう一度開始する前にプリンターを確認してください。"/>
   <translation tag="The printer did not finish the calibration." ja="プリンターがキャリブレーションを完了しませんでした。"/>
   <translation tag="The printer did not report its toolhead limits." ja="プリンターがツールヘッドの限界値を報告しませんでした。"/>
@@ -5435,6 +5438,7 @@
   <translation tag="The printer has not reported its axis limits yet." ja="プリンターがまだ軸の範囲を報告していません。"/>
   <translation tag="The printer has not reported its maximum velocity yet." ja="プリンターがまだ最大速度を報告していません。"/>
   <translation tag="The printer has not reported whether Auto-Replenish is on" ja="プリンターは自動補充がオンかどうかを報告していません"/>
+  <translation tag="The printer has not restarted yet." ja="プリンターはまだ再起動していません。"/>
   <translation tag="The printer heats the nozzle, extrudes a few short test moves in a corner of the plate, and measures them itself. It repeats until the readings agree, then reports one number." ja="プリンターはノズルを加熱し、プレートの隅で短いテスト移動を数回行って自ら測定します。測定値が一致するまで繰り返し、最後にひとつの数値を報告します。"/>
   <translation tag="The printer homes X and Y if needed, then drives the toolhead into the cutter to find its position. Unload the filament and clear the bed first." ja="プリンターは必要に応じてXとYを原点復帰し、ツールヘッドをカッターに当てて位置を検出します。先にフィラメントをアンロードし、ベッドの上を片付けてください。"/>
   <translation tag="The printer homes X and Y if needed, then drives the toolhead into the cutter to find its position. Unload the filament first." ja="プリンターは必要に応じてXとYを原点復帰し、ツールヘッドをカッターに当てて位置を検出します。先にフィラメントをアンロードしてください。"/>
@@ -5446,6 +5450,7 @@
   <translation tag="The printer homes, then probes each screw position." ja="プリンターは原点復帰してから各ネジ位置を測定します。"/>
   <translation tag="The printer is already resuming the print" ja="プリンターはすでに印刷を再開しています"/>
   <translation tag="The printer is back" ja="プリンターが復帰しました"/>
+  <translation tag="The printer is back. Continue with the offset stage." ja="プリンターが復帰しました。オフセットのキャリブレーションに進みます。"/>
   <translation tag="The printer is busy. Run the check when no print or other motion is in progress." ja="プリンターはビジー状態です。印刷やその他の動作が行われていないときにチェックを実行してください。"/>
   <translation tag="The printer is finishing a step&apos;s command. Save once it is done." ja="プリンターがステップのコマンドを終了中です。終わってから保存してください。"/>
   <translation tag="The printer is not connected." ja="プリンターが接続されていません。"/>
@@ -5490,6 +5495,7 @@
   <translation tag="The printer shut down while homing or probing." ja="ホーミングまたはプローブ中にプリンターが停止しました。"/>
   <translation tag="The printer shut down while it was homing or probing." ja="ホーミングまたはプローブ中にプリンターが停止しました。"/>
   <translation tag="The printer stayed busy long after the step failed, so the remaining steps did not run." ja="ステップの失敗後もプリンターが長く使用中だったため、残りのステップは実行されませんでした。"/>
+  <translation tag="The printer still waits for this calibration. Restart Klipper before running it again." ja="プリンターはまだこのキャリブレーションを待っています。再実行する前にKlipperを再起動してください。"/>
   <translation tag="The printer stopped answering" ja="プリンターが応答しなくなりました"/>
   <translation tag="The printer stopped itself for safety; the firmware gave no specific reason." ja="プリンターが安全のため停止しました。ファームウェアから具体的な理由は報告されていません。"/>
   <translation tag="The printer stops and cannot print until the update is done." ja="更新が完了するまでプリンターは停止し、印刷できません。"/>
@@ -6612,6 +6618,7 @@
   <translation tag="{2}" ja="{2}"/>
   <translation tag="{:.0f} g left" ja="残り {:.0f} g"/>
   <translation tag="{:.0f} g of {} · {}%" ja="{:.0f} g / {} · {}%"/>
+  <translation tag="{:.0f}% similar" ja="類似度 {:.0f}%"/>
   <translation tag="{:.0f}-{:.0f} Hz sweep" ja="{:.0f}-{:.0f} Hz スイープ"/>
   <translation tag="{:.0f}-{:.0f} Hz · about {} min" ja="{:.0f}-{:.0f} Hz · 約{}分"/>
   <translation tag="{:.1f} Hz apart" ja="{:.1f} Hz の差"/>

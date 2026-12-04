@@ -41,6 +41,7 @@ const RoutineVariant& ScriptedStep::variant() const {
 
 void ScriptedStep::start(StepContext& ctx) {
     ctx_ = &ctx;
+    api_ = &ctx.api;
     gcode_in_flight_ = false;
     overdue_ = false;
     armed_ = false;
@@ -108,10 +109,17 @@ void ScriptedStep::run_next() {
         report(lv_tr(a.text));
         spdlog::info("{} {} waits for a power cycle; resumes at action {}", kTag, routine_.id,
                      next_);
-        host_.when_printer_back([this, tok]() {
-            tok.defer("ScriptedStep::printer_back", [this]() {
+        host_.when_printer_back([this, tok, a]() {
+            tok.defer("ScriptedStep::printer_back", [this, a]() {
+                if (!ctx_) {
+                    return;
+                }
+                // Nothing goes out until the owner says to go on.
                 spdlog::info("{} {}: printer back after the power cycle", kTag, routine_.id);
-                advance();
+                report(lv_tr(a.back_prompt));
+                host_.prompt(a, [this, tok = lifetime_.token()]() {
+                    tok.defer("ScriptedStep::go_on", [this]() { advance(); });
+                });
             });
         });
         return;
@@ -119,111 +127,154 @@ void ScriptedStep::run_next() {
 }
 
 void ScriptedStep::listen_for(const RoutineAction& a) {
+    stop_listening();
     waits_reply_seen_ = false;
-    if (a.op != RoutineOp::PositionedGcode || !ctx_) {
+    done_reply_seen_ = false;
+    error_line_.clear();
+    resent_ = false;
+    if (!api_) {
         return;
     }
     static unsigned s_serial = 0;
     reply_handler_ = "scripted_step_" + std::to_string(++s_serial);
-    const std::string waits = a.waits_reply;
+    const bool positioned = a.op == RoutineOp::PositionedGcode;
+    const std::string waits = positioned ? a.waits_reply : "";
+    const std::string done = positioned ? a.done_reply : "";
     // Klipper delivers a command's console lines before its answer, and both
-    // reach the main thread in that order.
-    ctx_->api.register_method_callback(
+    // reach the main thread in that order. Lines of anything else are ignored.
+    api_->register_method_callback(
         "notify_gcode_response", reply_handler_,
-        [tok = lifetime_.token(), waits, this](const nlohmann::json& msg) {
+        [tok = lifetime_.token(), waits, done, this](const nlohmann::json& msg) {
             const std::string* line = helix::first_gcode_response_param(msg);
-            if (!line || !firmware_reply_begins(*line, waits)) {
+            if (!line) {
                 return;
             }
-            tok.defer("ScriptedStep::waits_reply", [this]() { waits_reply_seen_ = true; });
+            if (line->rfind("!!", 0) == 0) {
+                tok.defer("ScriptedStep::error_reply",
+                          [this, text = *line]() { error_line_ = text; });
+            } else if (firmware_reply_begins(*line, done)) {
+                tok.defer("ScriptedStep::done_reply", [this]() { done_reply_seen_ = true; });
+            } else if (firmware_reply_begins(*line, waits)) {
+                tok.defer("ScriptedStep::waits_reply", [this]() { waits_reply_seen_ = true; });
+            }
         });
 }
 
 void ScriptedStep::stop_listening() {
-    if (!reply_handler_.empty() && ctx_) {
-        ctx_->api.unregister_method_callback("notify_gcode_response", reply_handler_);
+    if (!reply_handler_.empty() && api_) {
+        api_->unregister_method_callback("notify_gcode_response", reply_handler_);
     }
     reply_handler_.clear();
 }
 
-void ScriptedStep::send(const RoutineAction& a) {
-    listen_for(a);
+void ScriptedStep::send(const RoutineAction& a, bool keep_listening) {
+    if (!keep_listening) {
+        listen_for(a);
+    }
     gcode_in_flight_ = true;
     overdue_ = false;
     sent_at_ = std::chrono::steady_clock::now();
     spdlog::info("{} {}: {}", kTag, routine_.id, a.text);
-    ctx_->api.execute_gcode(
+    api_->execute_gcode(
         a.text, lifetime_.bg_cb("ScriptedStep.gcode_done", [this, a]() { command_done(a); }),
         lifetime_.bg_cb("ScriptedStep.gcode_error",
                         [this, a](const MoonrakerError& err) {
                             if (err.type == MoonrakerErrorType::TIMEOUT) {
-                                // The command can still be running: Klipper's
-                                // idle state reads Ready through a long Python
-                                // command, so only Klipper's own answer settles it.
-                                spdlog::warn("{} {} unanswered after {:.0f} s; asking whether "
-                                             "the printer is still busy",
-                                             kTag, a.text, seconds_since(sent_at_));
-                                overdue_ = true;
-                                report(lv_tr("Waiting for the printer to finish"));
-                                ask_if_done(a);
+                                command_lost(a, /*connection_lost=*/false);
+                                return;
+                            }
+                            if (err.type == MoonrakerErrorType::CONNECTION_LOST) {
+                                command_lost(a, /*connection_lost=*/true);
                                 return;
                             }
                             gcode_in_flight_ = false;
+                            stop_listening();
                             spdlog::warn("{} {} failed: {}", kTag, a.text, err.message);
                             fail(lv_tr("The printer reported an error."), err.message);
                         }),
         a.timeout_ms);
 }
 
+void ScriptedStep::command_lost(const RoutineAction& a, bool connection_lost) {
+    // The command can still be running: Klipper's idle state reads Ready
+    // through a long Python command, so only Klipper's own answer settles it.
+    // The listener stays, so an error line or the firmware's reply still counts.
+    spdlog::warn("{} {} {} after {:.0f} s; asking whether the printer is still busy", kTag, a.text,
+                 connection_lost ? "lost with the connection" : "unanswered",
+                 seconds_since(sent_at_));
+    overdue_ = true;
+    report(lv_tr("Waiting for the printer to finish"));
+    if (connection_lost) {
+        host_.when_reconnected([this, tok = lifetime_.token(), a]() {
+            tok.defer("ScriptedStep::reconnected", [this, a]() {
+                if (ctx_) {
+                    ask_if_done(a);
+                }
+            });
+        });
+        return;
+    }
+    ask_if_done(a);
+}
+
 void ScriptedStep::command_done(const RoutineAction& a) {
     gcode_in_flight_ = false;
     overdue_ = false;
-    stop_listening();
+    if (!error_line_.empty()) {
+        stop_listening();
+        spdlog::warn("{} {} answered with an error: {}", kTag, a.text, error_line_);
+        fail(lv_tr("The printer reported an error."), error_line_);
+        return;
+    }
     if (a.op != RoutineOp::PositionedGcode) {
+        stop_listening();
         advance();
         return;
     }
-    armed_ = waits_reply_seen_;
-    if (!armed_) {
-        spdlog::info("{} {}: {} done without asking for positioning", kTag, routine_.id, a.text);
+    if (done_reply_seen_) {
+        armed_ = false;
+        stop_listening();
+        spdlog::info("{} {}: {} finished", kTag, routine_.id, a.text);
         advance();
         return;
     }
-    // The firmware waits for the owner, then for the same command again.
-    spdlog::info("{} {}: the firmware waits for positioning before {}", kTag, routine_.id, a.text);
-    report(lv_tr(a.prompt));
-    host_.prompt(a, [this, tok = lifetime_.token(), a]() {
-        tok.defer("ScriptedStep::positioned", [this, a]() {
-            if (!ctx_) {
-                return;
-            }
-            report(lv_tr(a.phase));
-            send(a);
-        });
-    });
+    if (waits_reply_seen_ && !resent_) {
+        // The firmware wanted the machine positioned, which the owner already
+        // did: it now waits for the same command again.
+        armed_ = true;
+        resent_ = true;
+        waits_reply_seen_ = false;
+        spdlog::info("{} {}: the firmware asked for positioning; sending {} again", kTag,
+                     routine_.id, a.text);
+        send(a, /*keep_listening=*/true);
+        return;
+    }
+    stop_listening();
+    spdlog::warn("{} {}: {} answered without finishing", kTag, routine_.id, a.text);
+    fail(lv_tr("The printer did not confirm the calibration."));
 }
 
 void ScriptedStep::ask_if_done(const RoutineAction& a) {
     // Klipper runs one script at a time, so an M400 sent now is answered only
     // once the overdue command has finished.
-    ctx_->api.execute_gcode(
+    api_->execute_gcode(
         "M400",
         lifetime_.bg_cb("ScriptedStep.done_asked",
                         [this, a]() {
-                            spdlog::info("{} {} finished after {:.0f} s", kTag, routine_.id,
+                            spdlog::info("{} {} answered after {:.0f} s", kTag, a.text,
                                          seconds_since(sent_at_));
                             command_done(a);
                         }),
         lifetime_.bg_cb("ScriptedStep.done_ask_error",
                         [this, a](const MoonrakerError& err) {
-                            if (err.type == MoonrakerErrorType::TIMEOUT) {
-                                spdlog::warn("{} {} still busy after {:.0f} s", kTag, a.text,
-                                             seconds_since(sent_at_));
-                                ask_if_done(a);
+                            if (err.type == MoonrakerErrorType::TIMEOUT ||
+                                err.type == MoonrakerErrorType::CONNECTION_LOST) {
+                                command_lost(a, err.type == MoonrakerErrorType::CONNECTION_LOST);
                                 return;
                             }
                             gcode_in_flight_ = false;
                             overdue_ = false;
+                            stop_listening();
                             spdlog::warn("{} {} failed while overdue: {}", kTag, a.text,
                                          err.message);
                             fail(lv_tr("The printer reported an error."), err.message);
@@ -239,6 +290,7 @@ void ScriptedStep::fail(std::string why, std::string cause) {
 }
 
 void ScriptedStep::finish(StepOutcome outcome) {
+    stop_listening();
     auto* ctx = ctx_;
     ctx_ = nullptr;
     if (ctx) {
@@ -262,8 +314,8 @@ void ScriptedStep::abort() {
     overdue_ = false;
     if (restart) {
         spdlog::warn("{} {} stopped mid-command: M112 and a firmware restart", kTag, routine_.id);
-        helix::ui::begin_expected_klippy_restart("Firmware restarting...", &ctx_->api);
-        emergency_stop_and_restart(&ctx_->api, "ScriptedStep");
+        helix::ui::begin_expected_klippy_restart("Firmware restarting...", api_);
+        emergency_stop_and_restart(api_, "ScriptedStep");
     }
     host_.keep_resume_point(std::nullopt);
     finish(StepOutcome::aborted());

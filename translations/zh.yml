@@ -837,6 +837,7 @@ translations:
   Calibrates the extruder encoder: "校准挤出机编码器"
   Calibrates the extruder motor's encoder and offset: "校准挤出机电机的编码器和偏移"
   Calibrates the extruder offset: "校准挤出机偏移"
+  Calibrates the motor: "校准电机"
   Calibrates the scanning probe against the nozzle's Z zero: "以喷嘴的Z零点校准扫描探针"
   Calibrating: 正在校准
   Calibrating Probe...: 正在校准探针...
@@ -5190,6 +5191,7 @@ translations:
   Switch to v%s: '切换到 v%s'
   Switch to {}?: '切换到 {}?'
   Switched to {}: '已切换到 {}'
+  Switches the motors off: "关闭电机"
   Switches to another spool on runout: 耗材用尽时切换到另一个料盘
   ? Switching back to PID changes how this heater is controlled, then calibrates it. That takes several minutes at temperature.
   : 切回 PID 会改变此加热器的控制方式，随后会进行校准。这需要在工作温度下耗时数分钟。
@@ -5616,6 +5618,7 @@ translations:
   The printer could not work out where to resume.: 打印机无法确定从哪里恢复。
   The printer did not change its bed check: '打印机未更改热床检查'
   'The printer did not change its bed check: {}': '打印机未更改热床检查：{}'
+  The printer did not confirm the calibration.: "打印机未确认校准。"
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': '打印机未确认打印已开始 ({})。它仍可能开始：再次开始前请检查打印机。'
   The printer did not finish the calibration.: "打印机未完成校准。"
   The printer did not report its toolhead limits.: '打印机未报告其工具头限制。'
@@ -5630,6 +5633,7 @@ translations:
   The printer has not reported its axis limits yet.: '打印机尚未报告其轴限位。'
   The printer has not reported its maximum velocity yet.: '打印机尚未报告其最大速度。'
   The printer has not reported whether Auto-Replenish is on: '打印机未报告自动补充是否开启'
+  The printer has not restarted yet.: "打印机尚未重启。"
   ? The printer heats the nozzle, extrudes a few short test moves in a corner of the plate, and measures them itself. It repeats until the readings agree, then reports one number.
   : '打印机会加热喷嘴，在打印板角落进行几次短促的测试挤出并自行测量。它会重复直到读数一致，然后给出一个数值。'
   ? The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer. Clear the bed first.
@@ -5643,6 +5647,7 @@ translations:
   The printer homes, then probes each screw position.: "打印机先归位，然后探测每个螺丝位置。"
   The printer is already resuming the print: '打印机已在恢复打印'
   The printer is back: "打印机已恢复"
+  The printer is back. Continue with the offset stage.: "打印机已恢复。继续进行偏移阶段。"
   The printer is busy. Run the check when no print or other motion is in progress.: '打印机正忙。请在没有打印或其他运动进行时运行检查。'
   The printer is finishing a step's command. Save once it is done.: "打印机正在完成某个步骤的命令。完成后再保存。"
   The printer is not connected.: '打印机未连接。'
@@ -5689,6 +5694,7 @@ translations:
   The printer shut down while homing or probing.: '打印机在归位或探测时关闭。'
   The printer shut down while it was homing or probing.: 打印机在归位或探测时关机。
   The printer stayed busy long after the step failed, so the remaining steps did not run.: "步骤失败后打印机长时间保持忙碌，因此其余步骤没有运行。"
+  The printer still waits for this calibration. Restart Klipper before running it again.: "打印机仍在等待此校准。再次运行前请重启 Klipper。"
   The printer stopped answering: '打印机已停止响应'
   The printer stopped itself for safety; the firmware gave no specific reason.: '打印机出于安全自行停止；固件未给出具体原因。'
   ? The printer restarts with the Snapmaker screen, and HelixScreen no longer starts. Your HelixScreen settings stay on the printer; run the installer again to come back.

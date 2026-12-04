@@ -837,6 +837,7 @@ translations:
   Calibrates the extruder encoder: "Kalibriert den Extruder-Encoder"
   Calibrates the extruder motor's encoder and offset: "Kalibriert Encoder und Versatz des Extrudermotors"
   Calibrates the extruder offset: "Kalibriert den Extruder-Versatz"
+  Calibrates the motor: "Kalibriert den Motor"
   Calibrates the scanning probe against the nozzle's Z zero: "Kalibriert den Scan-Sensor auf den Z-Nullpunkt der Düse"
   Calibrating: Kalibriere
   Calibrating Probe...: Sonde kalibrieren...
@@ -5190,6 +5191,7 @@ translations:
   Switch to v%s: 'Zu v%s wechseln'
   Switch to {}?: 'Zu {} wechseln?'
   Switched to {}: 'Gewechselt zu {}'
+  Switches the motors off: "Schaltet die Motoren aus"
   Switches to another spool on runout: Wechselt bei leerer Spule auf eine andere Spule
   ? Switching back to PID changes how this heater is controlled, then calibrates it. That takes several minutes at temperature.
   : Der Wechsel zurück zu PID ändert, wie diese Heizung geregelt wird, und kalibriert sie anschließend. Das dauert mehrere Minuten bei Betriebstemperatur.
@@ -5616,6 +5618,7 @@ translations:
   The printer could not work out where to resume.: Der Drucker konnte nicht ermitteln, wo fortgesetzt werden soll.
   The printer did not change its bed check: 'Der Drucker hat seine Bettprüfung nicht geändert'
   'The printer did not change its bed check: {}': 'Der Drucker hat seine Bettprüfung nicht geändert: {}'
+  The printer did not confirm the calibration.: "Der Drucker hat die Kalibrierung nicht bestätigt."
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': 'Der Drucker hat den Druckstart nicht bestätigt ({}). Er kann trotzdem noch starten: Prüfe den Drucker, bevor du ihn erneut startest.'
   The printer did not finish the calibration.: "Der Drucker hat die Kalibrierung nicht abgeschlossen."
   The printer did not report its toolhead limits.: 'Der Drucker hat die Grenzwerte seines Werkzeugkopfs nicht gemeldet.'
@@ -5630,6 +5633,7 @@ translations:
   The printer has not reported its axis limits yet.: 'Der Drucker hat seine Achsgrenzen noch nicht gemeldet.'
   The printer has not reported its maximum velocity yet.: 'Der Drucker hat seine Höchstgeschwindigkeit noch nicht gemeldet.'
   The printer has not reported whether Auto-Replenish is on: 'Der Drucker hat nicht gemeldet, ob Automatisch nachfüllen eingeschaltet ist'
+  The printer has not restarted yet.: "Der Drucker wurde noch nicht neu gestartet."
   ? The printer heats the nozzle, extrudes a few short test moves in a corner of the plate, and measures them itself. It repeats until the readings agree, then reports one number.
   : 'Der Drucker heizt die Düse, macht ein paar kurze Testbewegungen in einer Ecke der Platte und misst sie selbst. Er wiederholt, bis die Messwerte übereinstimmen, und meldet dann eine Zahl.'
   ? The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer. Clear the bed first.
@@ -5643,6 +5647,7 @@ translations:
   The printer homes, then probes each screw position.: "Der Drucker fährt die Referenz an und misst dann jede Schraubenposition."
   The printer is already resuming the print: 'Der Drucker setzt den Druck bereits fort'
   The printer is back: "Der Drucker ist wieder da"
+  The printer is back. Continue with the offset stage.: "Der Drucker ist wieder da. Weiter mit der Versatz-Stufe."
   The printer is busy. Run the check when no print or other motion is in progress.: 'Der Drucker ist beschäftigt. Führe die Prüfung aus, wenn kein Druck und keine andere Bewegung läuft.'
   The printer is finishing a step's command. Save once it is done.: "Der Drucker beendet noch den Befehl eines Schritts. Speichere, sobald er fertig ist."
   The printer is not connected.: 'Der Drucker ist nicht verbunden.'
@@ -5689,6 +5694,7 @@ translations:
   The printer shut down while homing or probing.: 'Der Drucker hat beim Referenzieren oder Abtasten abgeschaltet.'
   The printer shut down while it was homing or probing.: Der Drucker wurde beim Referenzieren oder Abtasten abgeschaltet.
   The printer stayed busy long after the step failed, so the remaining steps did not run.: "Der Drucker blieb nach dem fehlgeschlagenen Schritt lange beschäftigt, daher liefen die übrigen Schritte nicht."
+  The printer still waits for this calibration. Restart Klipper before running it again.: "Der Drucker wartet noch auf diese Kalibrierung. Starten Sie Klipper neu, bevor Sie sie erneut ausführen."
   The printer stopped answering: 'Der Drucker antwortet nicht mehr'
   The printer stopped itself for safety; the firmware gave no specific reason.: 'Der Drucker hat sich zur Sicherheit selbst gestoppt; die Firmware nannte keinen genauen Grund.'
   ? The printer restarts with the Snapmaker screen, and HelixScreen no longer starts. Your HelixScreen settings stay on the printer; run the installer again to come back.

@@ -29,33 +29,50 @@ class RoutineHost {
     /// Keep @p point so the routine goes on there after this app restarts;
     /// nullopt drops the point kept.
     virtual void keep_resume_point(std::optional<ResumePoint> point) = 0;
-    /// Call @p back once the printer has been powered off and is back.
+    /// Call @p back once the printer is proven to have restarted after the
+    /// power cycle the routine asked for (PowerCycleLatch, then
+    /// rebooted_since_request()).
     virtual void when_printer_back(std::function<void()> back) = 0;
+    /// Call @p back once the connection is up again with Klipper freshly
+    /// ready, after it dropped while a command ran.
+    virtual void when_reconnected(std::function<void()> back) = 0;
     /// Drop the prompt or wait in flight without calling it.
     virtual void cancel() = 0;
 };
 
-/// Whether a printer that was asked for a power cycle is back. A power cycle
-/// takes Moonraker down with the printer, so only a lost connection counts as
-/// gone: a Klipper or firmware restart alone keeps the connection and never
-/// passes. Back is the connection up again with Klipper ready. Main thread.
+/// Whether a printer asked for a power cycle is back: the connection must
+/// drop, then Klipper must report ready again live in a later connection
+/// session (@p epoch past the one it was asked in), not from a state cached
+/// across the drop. A WiFi drop or a Moonraker restart passes this too, so
+/// the host then asks the uptime (rebooted_since_request()). Main thread.
 class PowerCycleLatch {
   public:
-    void reset() {
+    /// Start watching: @p epoch is the connection session the request was made in.
+    void reset(uint64_t epoch) {
         went_down_ = false;
+        asked_epoch_ = epoch;
     }
-    /// Feed the printer's state; true once it is back after the connection dropped.
-    bool update(bool connected, bool klippy_ready) {
+    /// Feed the printer's state; true once it is back.
+    bool update(bool connected, bool ready_live, uint64_t epoch) {
         if (!connected) {
             went_down_ = true;
             return false;
         }
-        return went_down_ && klippy_ready;
+        return went_down_ && ready_live && epoch > asked_epoch_;
     }
 
   private:
     bool went_down_ = false;
+    uint64_t asked_epoch_ = 0;
 };
+
+/// Whether the printer's host rebooted after the power cycle was asked for:
+/// its uptime (Moonraker's machine.proc_stats system_uptime) is shorter than
+/// the time since. A WiFi drop or a Moonraker restart leaves it longer.
+[[nodiscard]] inline bool rebooted_since_request(double system_uptime_s,
+                                                 double seconds_since_request) {
+    return system_uptime_s >= 0.0 && system_uptime_s < seconds_since_request;
+}
 
 class ScriptedStep : public CalibrationStep {
   public:
@@ -79,8 +96,8 @@ class ScriptedStep : public CalibrationStep {
     void abort() override;
     /// A command this step sent is still running in Klipper.
     [[nodiscard]] bool abort_restarts_firmware() const override;
-    /// The firmware answered a PositionedGcode with its waits_reply and waits
-    /// for the command again: stopping now leaves it waiting until Klipper
+    /// The firmware answered a PositionedGcode with its waits_reply and has
+    /// not finished since: it waits for the command again until Klipper
     /// restarts.
     [[nodiscard]] bool firmware_armed() const {
         return armed_;
@@ -100,8 +117,9 @@ class ScriptedStep : public CalibrationStep {
   private:
     void run_next();
     void advance();
-    void send(const RoutineAction& a);
+    void send(const RoutineAction& a, bool keep_listening = false);
     void command_done(const RoutineAction& a);
+    void command_lost(const RoutineAction& a, bool connection_lost);
     void listen_for(const RoutineAction& a);
     void stop_listening();
     void ask_if_done(const RoutineAction& a);
@@ -117,12 +135,19 @@ class ScriptedStep : public CalibrationStep {
     /// The action run_next() starts next.
     size_t next_ = 0;
     StepContext* ctx_ = nullptr;
+    /// The API of the run, kept past ctx_ so a listener is always unregistered.
+    IMoonrakerAPI* api_ = nullptr;
     /// A Gcode action is waiting for Klipper's answer.
     bool gcode_in_flight_ = false;
     bool overdue_ = false;
     bool armed_ = false;
-    /// The firmware's waits_reply came for the command in flight.
+    /// What the firmware said about the command in flight: its waits_reply,
+    /// its done_reply, an error ("!!") line.
     bool waits_reply_seen_ = false;
+    bool done_reply_seen_ = false;
+    std::string error_line_;
+    /// The PositionedGcode in flight is the send after the firmware's waits_reply.
+    bool resent_ = false;
     /// The notify_gcode_response handler listening for it, or empty.
     std::string reply_handler_;
     /// When the command in flight went out.

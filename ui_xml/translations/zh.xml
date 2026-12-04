@@ -799,6 +799,7 @@
   <translation tag="Calibrates the extruder encoder" zh="校准挤出机编码器"/>
   <translation tag="Calibrates the extruder motor&apos;s encoder and offset" zh="校准挤出机电机的编码器和偏移"/>
   <translation tag="Calibrates the extruder offset" zh="校准挤出机偏移"/>
+  <translation tag="Calibrates the motor" zh="校准电机"/>
   <translation tag="Calibrates the scanning probe against the nozzle&apos;s Z zero" zh="以喷嘴的Z零点校准扫描探针"/>
   <translation tag="Calibrating" zh="正在校准"/>
   <translation tag="Calibrating Probe..." zh="正在校准探针..."/>
@@ -5025,6 +5026,7 @@
   <translation tag="Switch to v%s" zh="切换到 v%s"/>
   <translation tag="Switch to {}?" zh="切换到 {}?"/>
   <translation tag="Switched to {}" zh="已切换到 {}"/>
+  <translation tag="Switches the motors off" zh="关闭电机"/>
   <translation tag="Switches to another spool on runout" zh="耗材用尽时切换到另一个料盘"/>
   <translation tag="Switching back to PID changes how this heater is controlled, then calibrates it. That takes several minutes at temperature." zh="切回 PID 会改变此加热器的控制方式，随后会进行校准。这需要在工作温度下耗时数分钟。"/>
   <translation tag="Switching back to PID requires a config change and Klipper restart." zh="切回 PID 需要修改配置并重启 Klipper。"/>
@@ -5420,6 +5422,7 @@
   <translation tag="The printer could not work out where to resume." zh="打印机无法确定从哪里恢复。"/>
   <translation tag="The printer did not change its bed check" zh="打印机未更改热床检查"/>
   <translation tag="The printer did not change its bed check: {}" zh="打印机未更改热床检查：{}"/>
+  <translation tag="The printer did not confirm the calibration." zh="打印机未确认校准。"/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." zh="打印机未确认打印已开始 ({})。它仍可能开始：再次开始前请检查打印机。"/>
   <translation tag="The printer did not finish the calibration." zh="打印机未完成校准。"/>
   <translation tag="The printer did not report its toolhead limits." zh="打印机未报告其工具头限制。"/>
@@ -5435,6 +5438,7 @@
   <translation tag="The printer has not reported its axis limits yet." zh="打印机尚未报告其轴限位。"/>
   <translation tag="The printer has not reported its maximum velocity yet." zh="打印机尚未报告其最大速度。"/>
   <translation tag="The printer has not reported whether Auto-Replenish is on" zh="打印机未报告自动补充是否开启"/>
+  <translation tag="The printer has not restarted yet." zh="打印机尚未重启。"/>
   <translation tag="The printer heats the nozzle, extrudes a few short test moves in a corner of the plate, and measures them itself. It repeats until the readings agree, then reports one number." zh="打印机会加热喷嘴，在打印板角落进行几次短促的测试挤出并自行测量。它会重复直到读数一致，然后给出一个数值。"/>
   <translation tag="The printer homes X and Y if needed, then drives the toolhead into the cutter to find its position. Unload the filament and clear the bed first." zh="打印机会按需归零 X 和 Y，然后把打印头推向切刀以确定其位置。请先退出耗材并清空热床。"/>
   <translation tag="The printer homes X and Y if needed, then drives the toolhead into the cutter to find its position. Unload the filament first." zh="打印机会按需对 X 和 Y 归位，然后将工具头推向切刀以确定其位置。请先退出耗材。"/>
@@ -5446,6 +5450,7 @@
   <translation tag="The printer homes, then probes each screw position." zh="打印机先归位，然后探测每个螺丝位置。"/>
   <translation tag="The printer is already resuming the print" zh="打印机已在恢复打印"/>
   <translation tag="The printer is back" zh="打印机已恢复"/>
+  <translation tag="The printer is back. Continue with the offset stage." zh="打印机已恢复。继续进行偏移阶段。"/>
   <translation tag="The printer is busy. Run the check when no print or other motion is in progress." zh="打印机正忙。请在没有打印或其他运动进行时运行检查。"/>
   <translation tag="The printer is finishing a step&apos;s command. Save once it is done." zh="打印机正在完成某个步骤的命令。完成后再保存。"/>
   <translation tag="The printer is not connected." zh="打印机未连接。"/>
@@ -5490,6 +5495,7 @@
   <translation tag="The printer shut down while homing or probing." zh="打印机在归位或探测时关闭。"/>
   <translation tag="The printer shut down while it was homing or probing." zh="打印机在归位或探测时关机。"/>
   <translation tag="The printer stayed busy long after the step failed, so the remaining steps did not run." zh="步骤失败后打印机长时间保持忙碌，因此其余步骤没有运行。"/>
+  <translation tag="The printer still waits for this calibration. Restart Klipper before running it again." zh="打印机仍在等待此校准。再次运行前请重启 Klipper。"/>
   <translation tag="The printer stopped answering" zh="打印机已停止响应"/>
   <translation tag="The printer stopped itself for safety; the firmware gave no specific reason." zh="打印机出于安全自行停止；固件未给出具体原因。"/>
   <translation tag="The printer stops and cannot print until the update is done." zh="更新完成之前打印机会停止，无法打印。"/>
@@ -6612,6 +6618,7 @@
   <translation tag="{2}" zh="{2}"/>
   <translation tag="{:.0f} g left" zh="剩余 {:.0f} g"/>
   <translation tag="{:.0f} g of {} · {}%" zh="{:.0f} g / {} · {}%"/>
+  <translation tag="{:.0f}% similar" zh="相似度 {:.0f}%"/>
   <translation tag="{:.0f}-{:.0f} Hz sweep" zh="{:.0f}-{:.0f} Hz 扫频"/>
   <translation tag="{:.0f}-{:.0f} Hz · about {} min" zh="{:.0f}-{:.0f} Hz · 约 {} 分钟"/>
   <translation tag="{:.1f} Hz apart" zh="相差 {:.1f} Hz"/>

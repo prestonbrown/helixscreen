@@ -2,6 +2,7 @@
 
 #include "calibration_routines.h"
 
+#include "gcode_response_lines.h"
 #include "hardware_object_table.h"
 #include "printer_discovery.h"
 #include "translation_loader.h"
@@ -21,9 +22,9 @@ const std::array<RoutineInfo, kRoutineCount> kInfos{{
     {"motor_calibration", TR_NOOP("Motor calibration"),
      TR_NOOP("Calibrates a motor the firmware reports as uncalibrated"),
      TR_NOOP("Run it when the printer asks for it, or to troubleshoot a motor."),
-     {TR_NOOP("The first run switches the motors off"),
+     {TR_NOOP("Switches the motors off"),
       TR_NOOP("Move the printhead to the middle and the bed to the bottom by hand"),
-      TR_NOOP("The second run calibrates the motor"), nullptr},
+      TR_NOOP("Calibrates the motor"), nullptr},
      Tier::OnRequest, 5, false, true, false, kPrereqBedClear},
     {"extruder_calibration", TR_NOOP("Extruder motor calibration"),
      TR_NOOP("Calibrates the extruder motor's encoder and offset"), "",
@@ -128,20 +129,25 @@ bool kalico_k2_has_motor_control(const PrinterDiscovery& hw) {
 // command again after positioning the printer.", switches the motors off and
 // remembers the axes (_kinematic_calibration_confirm_axes) until Klipper
 // restarts. The same command again calibrates, answering "<axis>:
-// calibrating...", the offset line and "MOTOR_CALIBRATE: completed axes=<axes>".
-// The routine follows that reply rather than counting runs, so a firmware
-// already waiting (a first run from the console, or before this app
-// restarted) or reset (Klipper restarted at the prompt) shows what it does.
+// calibrating...", the offset line and "MOTOR_CALIBRATE: completed axes=<axes>";
+// a failed axis answers with "!!". The routine switches the motors off itself
+// (M84) and has the owner position the machine first, so it sends the command
+// once more at once when the firmware asks; a firmware already waiting (a
+// first run from the console, or before this app restarted) then calibrates
+// in the right place.
 constexpr const char* kMotorWaitsReply =
     "Calibration should be run with the printhead in the middle and the bed at the bottom.";
+constexpr const char* kMotorDoneReply = "MOTOR_CALIBRATE: completed";
 
 RoutineVariant kalico_k2_motor_axis(const char* label, const char* command) {
     return {label,
-            {routine_positioned_gcode(
-                command, TR_NOOP("Calibrating the motor"), 10 * kMinuteMs, kMotorWaitsReply,
-                RoutineArt::Hands,
-                TR_NOOP("Move the printhead to the middle and the bed to the bottom by hand."),
-                TR_NOOP("Calibrate"))}};
+            {routine_gcode("M84", TR_NOOP("Switching the motors off"), kMinuteMs),
+             routine_prompt(RoutineArt::Hands,
+                            TR_NOOP("Move the printhead to the middle and the bed to the bottom "
+                                    "by hand."),
+                            TR_NOOP("Calibrate")),
+             routine_positioned_gcode(command, TR_NOOP("Calibrating the motor"), 10 * kMinuteMs,
+                                      kMotorWaitsReply, kMotorDoneReply)}};
 }
 
 std::vector<RoutineVariant> kalico_k2_motor_variants(const PrinterDiscovery& hw) {
@@ -164,7 +170,9 @@ std::vector<RoutineVariant> kalico_k2_extruder_variants(const PrinterDiscovery&)
              {routine_gcode("MOTOR_CALIBRATE AXIS=E STAGE=encoder",
                             TR_NOOP("Calibrating the extruder encoder"), 10 * kMinuteMs),
               routine_power_cycle(TR_NOOP("Turn the printer off, wait ten seconds, then turn "
-                                          "it back on.")),
+                                          "it back on."),
+                                  TR_NOOP("The printer is back. Continue with the offset stage."),
+                                  TR_NOOP("Continue")),
               routine_gcode("MOTOR_CALIBRATE AXIS=E STAGE=offset",
                             TR_NOOP("Calibrating the extruder offset"), 10 * kMinuteMs)}}};
 }
@@ -234,11 +242,7 @@ bool firmware_reply_begins(std::string_view line, std::string_view reply) {
     if (reply.empty()) {
         return false;
     }
-    constexpr std::string_view kInfoPrefix = "// ";
-    if (line.substr(0, kInfoPrefix.size()) == kInfoPrefix) {
-        line.remove_prefix(kInfoPrefix.size());
-    }
-    return line.substr(0, reply.size()) == reply;
+    return strip_respond_info_prefix(line).substr(0, reply.size()) == reply;
 }
 
 const std::array<RoutineInfo, kRoutineCount>& routine_infos() {

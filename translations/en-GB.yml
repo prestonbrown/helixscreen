@@ -844,6 +844,7 @@ translations:
   Calibrates the extruder encoder: ''
   Calibrates the extruder motor's encoder and offset: ''
   Calibrates the extruder offset: ''
+  Calibrates the motor: ''
   Calibrates the scanning probe against the nozzle's Z zero: ''
   Calibrating: ''
   'Calibrating Probe...': ''
@@ -5162,6 +5163,7 @@ translations:
   Switch to v%s: ''
   Switch to {}?: ''
   Switched to {}: ''
+  Switches the motors off: ''
   Switches to another spool on runout: ''
   ? Switching back to PID changes how this heater is controlled, then calibrates it. That takes several minutes at temperature.
   : ''
@@ -5585,6 +5587,7 @@ translations:
   The printer could not work out where to resume.: ''
   The printer did not change its bed check: ''
   'The printer did not change its bed check: {}': ''
+  The printer did not confirm the calibration.: ''
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': ''
   The printer did not finish the calibration.: ''
   The printer did not report its toolhead limits.: ''
@@ -5599,6 +5602,7 @@ translations:
   The printer has not reported its axis limits yet.: ''
   The printer has not reported its maximum velocity yet.: ''
   The printer has not reported whether Auto-Replenish is on: 'The printer has not reported whether Auto-Replenish is on'
+  The printer has not restarted yet.: ''
   ? The printer heats the nozzle, extrudes a few short test moves in a corner of the plate, and measures them itself. It repeats until the readings agree, then reports one number.
   : ''
   ? The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer. Clear the bed first.
@@ -5610,6 +5614,7 @@ translations:
   The printer homes, then probes each screw position.: ''
   The printer is already resuming the print: ''
   The printer is back: ''
+  The printer is back. Continue with the offset stage.: ''
   The printer is busy. Run the check when no print or other motion is in progress.: ''
   The printer is finishing a step's command. Save once it is done.: ''
   The printer is not connected.: ''
@@ -5656,6 +5661,7 @@ translations:
   The printer shut down while homing or probing.: ''
   The printer shut down while it was homing or probing.: ''
   The printer stayed busy long after the step failed, so the remaining steps did not run.: ''
+  The printer still waits for this calibration. Restart Klipper before running it again.: ''
   The printer stopped answering: ''
   The printer stopped itself for safety; the firmware gave no specific reason.: ''
   ? The printer restarts with the Snapmaker screen, and HelixScreen no longer starts. Your HelixScreen settings stay on the printer; run the installer again to come back.

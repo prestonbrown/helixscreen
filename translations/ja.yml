@@ -837,6 +837,7 @@ translations:
   Calibrates the extruder encoder: "エクストルーダーのエンコーダーをキャリブレートします"
   Calibrates the extruder motor's encoder and offset: "エクストルーダーモーターのエンコーダーとオフセットをキャリブレートします"
   Calibrates the extruder offset: "エクストルーダーのオフセットをキャリブレートします"
+  Calibrates the motor: "モーターをキャリブレートします"
   Calibrates the scanning probe against the nozzle's Z zero: "スキャンプローブをノズルのZゼロに合わせてキャリブレートします"
   Calibrating: キャリブレーション中
   Calibrating Probe...: プローブをキャリブレーション中...
@@ -5190,6 +5191,7 @@ translations:
   Switch to v%s: 'v%s に切り替え'
   Switch to {}?: '{} に切り替えますか?'
   Switched to {}: '{} に切替えました'
+  Switches the motors off: "モーターをオフにします"
   Switches to another spool on runout: フィラメント切れ時に別のスプールへ切り替えます
   ? Switching back to PID changes how this heater is controlled, then calibrates it. That takes several minutes at temperature.
   : PIDに戻すと、このヒーターの制御方法が変わり、その後キャリブレーションが行われます。温度に達した状態で数分かかります。
@@ -5616,6 +5618,7 @@ translations:
   The printer could not work out where to resume.: プリンターは再開位置を特定できませんでした。
   The printer did not change its bed check: 'プリンターはベッドチェックを変更しませんでした'
   'The printer did not change its bed check: {}': 'プリンターはベッドチェックを変更しませんでした：{}'
+  The printer did not confirm the calibration.: "プリンターがキャリブレーションを確認しませんでした。"
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': 'プリンターが印刷開始を確認しませんでした ({})。まだ開始する可能性があります。もう一度開始する前にプリンターを確認してください。'
   The printer did not finish the calibration.: "プリンターがキャリブレーションを完了しませんでした。"
   The printer did not report its toolhead limits.: 'プリンターがツールヘッドの限界値を報告しませんでした。'
@@ -5630,6 +5633,7 @@ translations:
   The printer has not reported its axis limits yet.: 'プリンターがまだ軸の範囲を報告していません。'
   The printer has not reported its maximum velocity yet.: 'プリンターがまだ最大速度を報告していません。'
   The printer has not reported whether Auto-Replenish is on: 'プリンターは自動補充がオンかどうかを報告していません'
+  The printer has not restarted yet.: "プリンターはまだ再起動していません。"
   ? The printer heats the nozzle, extrudes a few short test moves in a corner of the plate, and measures them itself. It repeats until the readings agree, then reports one number.
   : 'プリンターはノズルを加熱し、プレートの隅で短いテスト移動を数回行って自ら測定します。測定値が一致するまで繰り返し、最後にひとつの数値を報告します。'
   ? The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer. Clear the bed first.
@@ -5643,6 +5647,7 @@ translations:
   The printer homes, then probes each screw position.: "プリンターは原点復帰してから各ネジ位置を測定します。"
   The printer is already resuming the print: 'プリンターはすでに印刷を再開しています'
   The printer is back: "プリンターが復帰しました"
+  The printer is back. Continue with the offset stage.: "プリンターが復帰しました。オフセットのキャリブレーションに進みます。"
   The printer is busy. Run the check when no print or other motion is in progress.: 'プリンターはビジー状態です。印刷やその他の動作が行われていないときにチェックを実行してください。'
   The printer is finishing a step's command. Save once it is done.: "プリンターがステップのコマンドを終了中です。終わってから保存してください。"
   The printer is not connected.: 'プリンターが接続されていません。'
@@ -5689,6 +5694,7 @@ translations:
   The printer shut down while homing or probing.: 'ホーミングまたはプローブ中にプリンターが停止しました。'
   The printer shut down while it was homing or probing.: ホーミングまたはプローブ中にプリンターが停止しました。
   The printer stayed busy long after the step failed, so the remaining steps did not run.: "ステップの失敗後もプリンターが長く使用中だったため、残りのステップは実行されませんでした。"
+  The printer still waits for this calibration. Restart Klipper before running it again.: "プリンターはまだこのキャリブレーションを待っています。再実行する前にKlipperを再起動してください。"
   The printer stopped answering: 'プリンターが応答しなくなりました'
   The printer stopped itself for safety; the firmware gave no specific reason.: 'プリンターが安全のため停止しました。ファームウェアから具体的な理由は報告されていません。'
   ? The printer restarts with the Snapmaker screen, and HelixScreen no longer starts. Your HelixScreen settings stay on the printer; run the installer again to come back.

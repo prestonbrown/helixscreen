@@ -896,6 +896,7 @@ translations:
   Calibrates the extruder encoder: "Kalibruje enkoder ekstrudera"
   Calibrates the extruder motor's encoder and offset: "Kalibruje enkoder i przesunięcie silnika ekstrudera"
   Calibrates the extruder offset: "Kalibruje przesunięcie ekstrudera"
+  Calibrates the motor: "Kalibruje silnik"
   Calibrates the scanning probe against the nozzle's Z zero: "Kalibruje sondę skanującą względem zera Z dyszy"
   Calibrating: Kalibracja
   Calibrating Probe...: Kalibracja sondy...
@@ -5366,6 +5367,7 @@ translations:
   Switch to v%s: Przełącz na v%s
   Switch to {}?: Przełączyć na {}?
   Switched to {}: Przełączono na {}
+  Switches the motors off: "Wyłącza silniki"
   Switches to another spool on runout: Przełącza na inną szpulę po skończeniu filamentu
   ? Switching back to PID changes how this heater is controlled, then calibrates it. That takes several minutes at temperature.
   : Powrót do PID zmienia sposób sterowania tą grzałką, a potem ją kalibruje. Trwa to kilka minut w temperaturze.
@@ -5788,6 +5790,7 @@ translations:
   The printer could not work out where to resume.: Drukarka nie ustaliła, skąd wznowić.
   The printer did not change its bed check: Drukarka nie zmieniła sprawdzania stołu
   'The printer did not change its bed check: {}': 'Drukarka nie zmieniła sprawdzania stołu: {}'
+  The printer did not confirm the calibration.: "Drukarka nie potwierdziła kalibracji."
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': 'Drukarka nie potwierdziła rozpoczęcia druku ({}). Może jeszcze wystartować: sprawdź drukarkę, zanim uruchomisz go ponownie.'
   The printer did not finish the calibration.: "Drukarka nie zakończyła kalibracji."
   The printer did not report its toolhead limits.: Drukarka nie podała limitów głowicy.
@@ -5802,6 +5805,7 @@ translations:
   The printer has not reported its axis limits yet.: Drukarka nie podała jeszcze limitów osi.
   The printer has not reported its maximum velocity yet.: Drukarka nie podała jeszcze maksymalnej prędkości.
   The printer has not reported whether Auto-Replenish is on: Drukarka nie podała, czy Auto-Replenish jest włączone
+  The printer has not restarted yet.: "Drukarka jeszcze się nie uruchomiła ponownie."
   ? The printer heats the nozzle, extrudes a few short test moves in a corner of the plate, and measures them itself. It repeats until the readings agree, then reports one number.
   : Drukarka grzeje dyszę, wykonuje kilka krótkich ruchów testowych w rogu płyty i sama je mierzy. Powtarza, aż odczyty będą zgodne, potem podaje jedną liczbę.
   ? The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer. Clear the bed first.
@@ -5813,6 +5817,7 @@ translations:
   The printer homes, then probes each screw position.: Drukarka bazuje, potem mierzy każdą pozycję śruby.
   The printer is already resuming the print: Drukarka już wznawia wydruk
   The printer is back: "Drukarka jest z powrotem"
+  The printer is back. Continue with the offset stage.: "Drukarka wróciła. Przejdź do etapu przesunięcia."
   The printer is busy. Run the check when no print or other motion is in progress.: Drukarka jest zajęta. Uruchom sprawdzanie, gdy nie trwa druk ani inny ruch.
   The printer is finishing a step's command. Save once it is done.: Drukarka kończy polecenie kroku. Zapisz, gdy skończy.
   The printer is not connected.: Drukarka nie jest połączona.
@@ -5859,6 +5864,7 @@ translations:
   The printer shut down while homing or probing.: Drukarka wyłączyła się podczas bazowania lub pomiaru.
   The printer shut down while it was homing or probing.: Drukarka wyłączyła się w trakcie bazowania lub pomiaru.
   The printer stayed busy long after the step failed, so the remaining steps did not run.: Drukarka długo pozostawała zajęta po nieudanym kroku, więc pozostałe kroki się nie wykonały.
+  The printer still waits for this calibration. Restart Klipper before running it again.: "Drukarka wciąż czeka na tę kalibrację. Zrestartuj Klippera przed ponownym uruchomieniem."
   The printer stopped answering: 'Drukarka przestała odpowiadać'
   The printer stopped itself for safety; the firmware gave no specific reason.: Drukarka zatrzymała się dla bezpieczeństwa; firmware nie podało konkretnej przyczyny.
   ? The printer restarts with the Snapmaker screen, and HelixScreen no longer starts. Your HelixScreen settings stay on the printer; run the installer again to come back.
