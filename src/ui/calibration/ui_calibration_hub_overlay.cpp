@@ -151,8 +151,12 @@ void CalibrationHubOverlay::refresh() {
             continue;
         }
         const auto found = in_config.find(step->id);
-        const TileStatus status = tile_status(*step, history.entry(step->id),
-                                              found != in_config.end() ? &found->second : nullptr);
+        TileStatus status = tile_status(*step, history.entry(step->id),
+                                        found != in_config.end() ? &found->second : nullptr);
+        // A routine stopped for a power cycle: its tile opens where it stopped.
+        if (history.resume() && history.resume()->routine == step->id) {
+            status = {lv_tr("Waiting to continue"), TileTone::Due};
+        }
         lv_subject_set_int(&tone_[i], static_cast<int>(status.tone));
         lv_subject_set_string(&status_[i], status.text.c_str());
     }

@@ -13,7 +13,6 @@
 #include "core/observer_guard.h"
 #include "core/subject.h"
 #include "overlay_base.h"
-#include "save_config_restart.h"
 #include "scripted_step.h"
 #include "subject_managed_panel.h"
 
@@ -25,6 +24,24 @@
 #include <string>
 
 namespace helix::ui {
+
+/// What decides whether a routine waiting after a power cycle may open its
+/// screen by itself.
+struct ResumeGate {
+    /// A print owns the machine (printing or paused).
+    bool job_holds_machine = false;
+    /// A dialog is up.
+    bool modal_up = false;
+    /// First-run setup or its tour is still under way.
+    bool setup_running = false;
+    /// The screen already opened by itself once since this app started.
+    bool opened_this_session = false;
+};
+
+/// True when nothing would be covered or interrupted: no print holds the
+/// machine, no dialog is up, setup is done, and it has not opened by itself
+/// before in this session. Otherwise the routine's tile says it can go on.
+[[nodiscard]] bool resume_opens_itself(const ResumeGate& gate);
 
 class CalibrationRoutineOverlay : public OverlayBase, public calibration::RoutineHost {
   public:
@@ -53,6 +70,11 @@ class CalibrationRoutineOverlay : public OverlayBase, public calibration::Routin
     bool open_resume(const calibration::ResumePoint& point);
 
     void choose_variant(int index);
+
+    /// The resume page opened by itself, or its notice showed, since this app
+    /// started (init_calibration_routine_handlers).
+    bool resume_opened_this_session_ = false;
+    bool resume_noticed_this_session_ = false;
     /// The intro's Start, and the resume page's Continue.
     void start();
     /// Stop, confirming first when stopping restarts the firmware.
@@ -79,7 +101,6 @@ class CalibrationRoutineOverlay : public OverlayBase, public calibration::Routin
     void prompt(const calibration::RoutineAction& action, std::function<void()> answered) override;
     void keep_resume_point(std::optional<calibration::ResumePoint> point) override;
     void when_printer_back(std::function<void()> back) override;
-    void save_config(std::function<void()> saved, std::function<void(std::string)> failed) override;
     void cancel() override;
 
   private:
@@ -94,6 +115,8 @@ class CalibrationRoutineOverlay : public OverlayBase, public calibration::Routin
     void watch_printer();
     void on_printer_state();
     void release_step();
+    /// RESTART: the only thing that clears a firmware hold (FirmwareHold::Arms).
+    void restart_klipper_to_clear();
 
     void add_int(helix::Subject& subject, int initial, std::string name);
     void add_string(helix::Subject& subject, char* buf, size_t size, std::string name);
@@ -112,7 +135,6 @@ class CalibrationRoutineOverlay : public OverlayBase, public calibration::Routin
     calibration::PowerCycleLatch latch_;
     ObserverGuard klippy_obs_;
     ObserverGuard connection_obs_;
-    SaveConfigWatch save_watch_;
     calibration::StageHolds holds_;
 
     static constexpr size_t kShortLen = 96;

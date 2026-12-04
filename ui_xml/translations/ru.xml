@@ -218,6 +218,7 @@
   <translation tag="A board stopped answering while the printer was running." ru="Плата перестала отвечать во время работы принтера."/>
   <translation tag="A browser wants to save these G-code lines as LED macros. The printer runs them when its lights are switched or its state changes:" ru="Браузер хочет сохранить эти строки G-code как макросы LED. Принтер выполняет их при переключении подсветки или изменении своего состояния:"/>
   <translation tag="A buzzer or speaker for alerts and sounds. Set what plays in the sound settings." ru="Зуммер или динамик для оповещений и звуков. Что воспроизводится, настраивается в настройках звука."/>
+  <translation tag="A calibration is waiting to continue. Open it from Calibration." ru="Калибровка ждёт продолжения. Откройте её в разделе «Калибровка»."/>
   <translation tag="A camera Moonraker streams. Add the camera widget to the home screen to watch it, and see it during a print." ru="Камера, которую транслирует Moonraker. Добавьте виджет камеры на главный экран, чтобы смотреть ее, в том числе во время печати."/>
   <translation tag="A clean taper. Save these values." ru="Чистый конус. Сохраните эти значения."/>
   <translation tag="A cold pull is already running." ru="Холодная протяжка уже выполняется."/>
@@ -4465,6 +4466,7 @@
   <translation tag="Run filament load/unload even when the nozzle is cold (for macros that heat the nozzle themselves)" ru="Выполнять загрузку/выгрузку филамента даже при холодном сопле (для макросов, которые сами нагревают сопло)"/>
   <translation tag="Run it again" ru="Запустить снова"/>
   <translation tag="Run it when the printer asks for it, or to troubleshoot a motor." ru="Запускайте, когда принтер этого просит, или для диагностики мотора."/>
+  <translation tag="Run it when the printer asks for it, or to troubleshoot a motor. A run stopped halfway leaves the firmware waiting until Klipper restarts." ru="Запускайте, когда принтер этого просит, или для диагностики мотора. Остановленный на полпути запуск оставляет прошивку в ожидании до перезапуска Klipper."/>
   <translation tag="Run stopped" ru="Запуск остановлен"/>
   <translation tag="Run test sequence on all lanes" ru="Запустить тестовую последовательность на всех каналах"/>
   <translation tag="Run the HelixScreen installer with --update from a terminal on this printer. Scan for the command for your platform." ru="Запустите установщик HelixScreen с ключом --update в терминале на этом принтере. Отсканируйте код, чтобы получить команду для вашей платформы."/>
@@ -5034,6 +5036,7 @@
   <translation tag="Stop calibration?" ru="Остановить калибровку?"/>
   <translation tag="Stop drying?" ru="Остановить сушку?"/>
   <translation tag="Stop failed" ru="Ошибка остановки"/>
+  <translation tag="Stop only" ru="Только остановить"/>
   <translation tag="Stop printing &quot;{}&quot;?&#10;&#10;This cannot be undone after 5 seconds." ru="Остановить печать &quot;{}&quot;?&#10;&#10;Это нельзя будет отменить через 5 секунд."/>
   <translation tag="Stop reloading the saved bed mesh?" ru="Больше не загружать сохранённую сетку?"/>
   <translation tag="Stop the check?" ru="Остановить проверку?"/>
@@ -5522,6 +5525,7 @@
   <translation tag="The printer is waiting for the chamber to reach a temperature, and only an emergency stop and a firmware restart end that wait. The print stops at once and cannot be resumed." ru="Принтер ждёт, пока камера достигнет температуры, и прервать это ожидание могут только аварийная остановка и перезапуск прошивки. Печать остановится сразу, продолжить её будет нельзя."/>
   <translation tag="The printer is working on the paused print. Wait for it to finish." ru="Принтер обрабатывает приостановленную печать. Дождитесь завершения."/>
   <translation tag="The printer isn&apos;t detecting that any filament is currently loaded. What would you like to do?" ru="Принтер не обнаруживает загруженный филамент. Что вы хотите сделать?"/>
+  <translation tag="The printer keeps waiting for the second run until Klipper restarts, and a later run would calibrate at once, wherever the printhead is. Restart Klipper to clear it?" ru="Принтер ждёт второго запуска до перезапуска Klipper, и следующий запуск сразу откалибрует, где бы ни была печатающая головка. Перезапустить Klipper, чтобы сбросить это?"/>
   <translation tag="The printer kept printing after the cancel." ru="Принтер продолжил печать после отмены."/>
   <translation tag="The printer lost power during a print. It can resume where it left off." ru="Принтер потерял питание во время печати. Он может продолжить с места остановки."/>
   <translation tag="The printer lost power during a print. The resumed layer may not line up exactly." ru="Принтер потерял питание во время печати. Возобновлённый слой может не совпасть точно."/>
@@ -6228,6 +6232,7 @@
   <translation tag="Waiting for the printer to start the tower" ru="Ожидание запуска башни принтером"/>
   <translation tag="Waiting for the printer&apos;s status; try again once it is connected" ru="Ожидание состояния принтера; повторите попытку после подключения"/>
   <translation tag="Waiting for you at the Z offset screen" ru="Ожидание вас на экране смещения Z"/>
+  <translation tag="Waiting to continue" ru="Ждёт продолжения"/>
   <translation tag="Waiting to read the printer&apos;s configuration from Klipper." ru="Ожидание чтения конфигурации принтера из Klipper."/>
   <translation tag="Walk away, about {} min" ru="Можно отойти, около {} мин"/>
   <translation tag="Wall Speed Shakes This Printer" ru="Скорость стенок вызывает тряску принтера"/>

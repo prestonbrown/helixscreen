@@ -20,7 +20,8 @@ constexpr uint32_t kHomingMs = 5 * kMinuteMs;
 const std::array<RoutineInfo, kRoutineCount> kInfos{{
     {"motor_calibration", TR_NOOP("Motor calibration"),
      TR_NOOP("Calibrates a motor the firmware reports as uncalibrated"),
-     TR_NOOP("Run it when the printer asks for it, or to troubleshoot a motor."),
+     TR_NOOP("Run it when the printer asks for it, or to troubleshoot a motor. A run stopped "
+             "halfway leaves the firmware waiting until Klipper restarts."),
      {TR_NOOP("The first run switches the motors off"),
       TR_NOOP("Move the printhead to the middle and the bed to the bottom by hand"),
       TR_NOOP("The second run calibrates the motor"), nullptr},
@@ -122,14 +123,22 @@ bool kalico_k2_has_motor_control(const PrinterDiscovery& hw) {
     return has_object(hw, "motor_control");
 }
 
+// MOTOR_CALIBRATE's first run for an axis set only remembers it
+// (motor_control.py#cmd_MOTOR_CALIBRATE, _kinematic_calibration_confirm_axes),
+// switches the motors off and returns; the same command again calibrates and
+// forgets it. Nothing else clears it: no timeout, no status field, no reset
+// command, and get_status() does not report it. Only Klipper restarting, which
+// builds the object afresh (MotorControl.__init__), does.
 RoutineVariant kalico_k2_motor_axis(const char* label, const char* command) {
     return {label,
-            {routine_gcode(command, TR_NOOP("Switching the motors off"), 2 * kMinuteMs),
+            {routine_gcode(command, TR_NOOP("Switching the motors off"), 2 * kMinuteMs,
+                           FirmwareHold::Arms),
              routine_prompt(RoutineArt::Hands,
                             TR_NOOP("Move the printhead to the middle and the bed to the bottom "
                                     "by hand."),
                             TR_NOOP("Calibrate")),
-             routine_gcode(command, TR_NOOP("Calibrating the motor"), 10 * kMinuteMs)}};
+             routine_gcode(command, TR_NOOP("Calibrating the motor"), 10 * kMinuteMs,
+                           FirmwareHold::Releases)}};
 }
 
 std::vector<RoutineVariant> kalico_k2_motor_variants(const PrinterDiscovery& hw) {

@@ -204,6 +204,7 @@ translations:
   A board could not keep up with its timing and shut down.: A board could not keep up with its timing and shut down.
   A board stopped answering while the printer was running.: A board stopped answering while the printer was running.
   A buzzer or speaker for alerts and sounds. Set what plays in the sound settings.: A buzzer or speaker for alerts and sounds. Set what plays in the sound settings.
+  A calibration is waiting to continue. Open it from Calibration.: A calibration is waiting to continue. Open it from Calibration.
   A camera Moonraker streams. Add the camera widget to the home screen to watch it, and see it during a print.: A camera Moonraker streams. Add the camera widget to the home screen to watch it, and see it during a print.
   A clean taper. Save these values.: A clean taper. Save these values.
   A cold pull is already running.: A cold pull is already running.
@@ -4529,6 +4530,8 @@ translations:
   Run filament load/unload even when the nozzle is cold (for macros that heat the nozzle themselves): Run filament load/unload even when the nozzle is cold (for macros that heat the nozzle themselves)
   Run it again: Run it again
   Run it when the printer asks for it, or to troubleshoot a motor.: Run it when the printer asks for it, or to troubleshoot a motor.
+  ? Run it when the printer asks for it, or to troubleshoot a motor. A run stopped halfway leaves the firmware waiting until Klipper restarts.
+  : Run it when the printer asks for it, or to troubleshoot a motor. A run stopped halfway leaves the firmware waiting until Klipper restarts.
   Run stopped: Run stopped
   Run test sequence on all lanes: Run test sequence on all lanes
   Run the HelixScreen installer with --update from a terminal on this printer. Scan for the command for your platform.: Run the HelixScreen installer with --update from a terminal on this printer. Scan for the command for your platform.
@@ -5100,6 +5103,7 @@ translations:
   Stop calibration?: Stop calibration?
   Stop drying?: Stop drying?
   Stop failed: Stop failed
+  Stop only: Stop only
   ? "Stop printing \"{}\"?\n\nThis cannot be undone after 5 seconds."
   : "Stop printing \"{}\"?\n\nThis cannot be undone after 5 seconds."
   Stop reloading the saved bed mesh?: Stop reloading the saved bed mesh?
@@ -5618,6 +5622,8 @@ translations:
   : The printer is waiting for the chamber to reach a temperature, and only an emergency stop and a firmware restart end that wait. The print stops at once and cannot be resumed.
   The printer is working on the paused print. Wait for it to finish.: The printer is working on the paused print. Wait for it to finish.
   The printer isn't detecting that any filament is currently loaded. What would you like to do?: The printer isn't detecting that any filament is currently loaded. What would you like to do?
+  ? The printer keeps waiting for the second run until Klipper restarts, and a later run would calibrate at once, wherever the printhead is. Restart Klipper to clear it?
+  : The printer keeps waiting for the second run until Klipper restarts, and a later run would calibrate at once, wherever the printhead is. Restart Klipper to clear it?
   The printer kept printing after the cancel.: The printer kept printing after the cancel.
   The printer lost power during a print. It can resume where it left off.: The printer lost power during a print. It can resume where it left off.
   The printer lost power during a print. The resumed layer may not line up exactly.: The printer lost power during a print. The resumed layer may not line up exactly.
@@ -6360,6 +6366,7 @@ translations:
   Waiting for the printer to start the tower: Waiting for the printer to start the tower
   Waiting for the printer's status; try again once it is connected: Waiting for the printer's status; try again once it is connected
   Waiting for you at the Z offset screen: Waiting for you at the Z offset screen
+  Waiting to continue: Waiting to continue
   Waiting to read the printer's configuration from Klipper.: "Waiting to read the printer's configuration from Klipper."
   Walk away, about {} min: Walk away, about {} min
   Wall Speed Shakes This Printer: Wall Speed Shakes This Printer

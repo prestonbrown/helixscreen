@@ -182,6 +182,7 @@
   <translation tag="A board stopped answering while the printer was running." ja="プリンターの動作中にボードが応答しなくなりました。"/>
   <translation tag="A browser wants to save these G-code lines as LED macros. The printer runs them when its lights are switched or its state changes:" ja="ブラウザーがこれらのG-code行をLEDマクロとして保存しようとしています。プリンターは、ライトの切り替え時や状態の変化時にこれらを実行します:"/>
   <translation tag="A buzzer or speaker for alerts and sounds. Set what plays in the sound settings." ja="アラートやサウンド用のブザーまたはスピーカー。再生内容はサウンド設定で選べます。"/>
+  <translation tag="A calibration is waiting to continue. Open it from Calibration." ja="続行を待っているキャリブレーションがあります。キャリブレーションから開いてください。"/>
   <translation tag="A camera Moonraker streams. Add the camera widget to the home screen to watch it, and see it during a print." ja="Moonrakerが配信するカメラ。ホーム画面にカメラウィジェットを追加すると、印刷中も映像を確認できます。"/>
   <translation tag="A clean taper. Save these values." ja="きれいな先端です。この値を保存してください。"/>
   <translation tag="A cold pull is already running." ja="コールドプルはすでに実行中です。"/>
@@ -4405,6 +4406,7 @@
   <translation tag="Run filament load/unload even when the nozzle is cold (for macros that heat the nozzle themselves)" ja="ノズルがコールドの状態でもフィラメントの装填/取り出しを実行（ノズルを自身で加熱するマクロ向け）"/>
   <translation tag="Run it again" ja="もう一度実行"/>
   <translation tag="Run it when the printer asks for it, or to troubleshoot a motor." ja="プリンターに求められたとき、またはモーターの不具合を調べるときに実行してください。"/>
+  <translation tag="Run it when the printer asks for it, or to troubleshoot a motor. A run stopped halfway leaves the firmware waiting until Klipper restarts." ja="プリンターに求められたとき、またはモーターの不具合を調べるときに実行してください。途中で停止すると、Klipperが再起動するまでファームウェアは待機したままになります。"/>
   <translation tag="Run stopped" ja="実行を停止しました"/>
   <translation tag="Run test sequence on all lanes" ja="全レーンでテストシーケンスを実行"/>
   <translation tag="Run the HelixScreen installer with --update from a terminal on this printer. Scan for the command for your platform." ja="このプリンターのターミナルで HelixScreen インストーラーを --update 付きで実行してください。プラットフォーム別のコマンドはスキャンして確認できます。"/>
@@ -4968,6 +4970,7 @@
   <translation tag="Stop calibration?" ja="キャリブレーションを停止しますか？"/>
   <translation tag="Stop drying?" ja="乾燥を停止しますか?"/>
   <translation tag="Stop failed" ja="停止に失敗"/>
+  <translation tag="Stop only" ja="停止のみ"/>
   <translation tag="Stop printing &quot;{}&quot;?&#10;&#10;This cannot be undone after 5 seconds." ja="&quot;{}&quot; の印刷を停止しますか？&#10;&#10;5秒後は取り消せません。"/>
   <translation tag="Stop reloading the saved bed mesh?" ja="保存されたベッドメッシュの再読み込みを停止しますか？"/>
   <translation tag="Stop the check?" ja="チェックを停止しますか？"/>
@@ -5456,6 +5459,7 @@
   <translation tag="The printer is waiting for the chamber to reach a temperature, and only an emergency stop and a firmware restart end that wait. The print stops at once and cannot be resumed." ja="プリンターはチャンバーが温度に達するのを待っており、この待機を終わらせるには緊急停止とファームウェアの再起動しかありません。印刷はすぐに停止し、再開できません。"/>
   <translation tag="The printer is working on the paused print. Wait for it to finish." ja="プリンターが一時停止中の印刷を処理しています。完了するまでお待ちください。"/>
   <translation tag="The printer isn&apos;t detecting that any filament is currently loaded. What would you like to do?" ja="プリンターは現在フィラメントが装填されていることを検出していません。どうしますか？"/>
+  <translation tag="The printer keeps waiting for the second run until Klipper restarts, and a later run would calibrate at once, wherever the printhead is. Restart Klipper to clear it?" ja="Klipperが再起動するまでプリンターは2回目の実行を待ち続け、次の実行はツールヘッドの位置にかかわらず即座にキャリブレートします。Klipperを再起動して解除しますか？"/>
   <translation tag="The printer kept printing after the cancel." ja="キャンセル後もプリンターは印刷を続けています。"/>
   <translation tag="The printer lost power during a print. It can resume where it left off." ja="印刷中にプリンターの電源が失われました。中断した箇所から再開できます。"/>
   <translation tag="The printer lost power during a print. The resumed layer may not line up exactly." ja="印刷中にプリンターの電源が失われました。再開したレイヤーがわずかにずれる可能性があります。"/>
@@ -6162,6 +6166,7 @@
   <translation tag="Waiting for the printer to start the tower" ja="プリンターがタワーを開始するのを待っています"/>
   <translation tag="Waiting for the printer&apos;s status; try again once it is connected" ja="プリンターの状態を待っています。接続後にもう一度お試しください"/>
   <translation tag="Waiting for you at the Z offset screen" ja="Zオフセット画面で操作をお待ちしています"/>
+  <translation tag="Waiting to continue" ja="続行待ち"/>
   <translation tag="Waiting to read the printer&apos;s configuration from Klipper." ja="Klipperからプリンターの設定を読み込むのを待っています。"/>
   <translation tag="Walk away, about {} min" ja="離れてかまいません 約{}分"/>
   <translation tag="Wall Speed Shakes This Printer" ja="壁の速度でこのプリンターが揺れます"/>

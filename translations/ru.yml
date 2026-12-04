@@ -254,6 +254,7 @@ translations:
   A board could not keep up with its timing and shut down.: 'Плата не успевала по времени и отключилась.'
   A board stopped answering while the printer was running.: 'Плата перестала отвечать во время работы принтера.'
   A buzzer or speaker for alerts and sounds. Set what plays in the sound settings.: 'Зуммер или динамик для оповещений и звуков. Что воспроизводится, настраивается в настройках звука.'
+  A calibration is waiting to continue. Open it from Calibration.: "Калибровка ждёт продолжения. Откройте её в разделе «Калибровка»."
   A camera Moonraker streams. Add the camera widget to the home screen to watch it, and see it during a print.: 'Камера, которую транслирует Moonraker. Добавьте виджет камеры на главный экран, чтобы смотреть ее, в том числе во время печати.'
   A clean taper. Save these values.: 'Чистый конус. Сохраните эти значения.'
   A cold pull is already running.: "Холодная протяжка уже выполняется."
@@ -4635,6 +4636,8 @@ translations:
   Run filament load/unload even when the nozzle is cold (for macros that heat the nozzle themselves): Выполнять загрузку/выгрузку филамента даже при холодном сопле (для макросов, которые сами нагревают сопло)
   Run it again: 'Запустить снова'
   Run it when the printer asks for it, or to troubleshoot a motor.: "Запускайте, когда принтер этого просит, или для диагностики мотора."
+  ? Run it when the printer asks for it, or to troubleshoot a motor. A run stopped halfway leaves the firmware waiting until Klipper restarts.
+  : "Запускайте, когда принтер этого просит, или для диагностики мотора. Остановленный на полпути запуск оставляет прошивку в ожидании до перезапуска Klipper."
   Run stopped: 'Запуск остановлен'
   Run test sequence on all lanes: 'Запустить тестовую последовательность на всех каналах'
   Run the HelixScreen installer with --update from a terminal on this printer. Scan for the command for your platform.: Запустите установщик HelixScreen с ключом --update в терминале на этом принтере. Отсканируйте код, чтобы получить команду для вашей платформы.
@@ -5219,6 +5222,7 @@ translations:
   Stop drying?: Остановить сушку?
 
   Stop failed: Ошибка остановки
+  Stop only: "Только остановить"
   ? "Stop printing \"{}\"?\n\nThis cannot be undone after 5 seconds."
   : "Остановить печать \"{}\"?\n\nЭто нельзя будет отменить через 5 секунд."
   Stop reloading the saved bed mesh?: Больше не загружать сохранённую сетку?
@@ -5742,6 +5746,8 @@ translations:
   : 'Принтер ждёт, пока камера достигнет температуры, и прервать это ожидание могут только аварийная остановка и перезапуск прошивки. Печать остановится сразу, продолжить её будет нельзя.'
   The printer is working on the paused print. Wait for it to finish.: "Принтер обрабатывает приостановленную печать. Дождитесь завершения."
   The printer isn't detecting that any filament is currently loaded. What would you like to do?: Принтер не обнаруживает загруженный филамент. Что вы хотите сделать?
+  ? The printer keeps waiting for the second run until Klipper restarts, and a later run would calibrate at once, wherever the printhead is. Restart Klipper to clear it?
+  : "Принтер ждёт второго запуска до перезапуска Klipper, и следующий запуск сразу откалибрует, где бы ни была печатающая головка. Перезапустить Klipper, чтобы сбросить это?"
   The printer kept printing after the cancel.: 'Принтер продолжил печать после отмены.'
   The printer lost power during a print. It can resume where it left off.: Принтер потерял питание во время печати. Он может продолжить с места остановки.
   The printer lost power during a print. The resumed layer may not line up exactly.: Принтер потерял питание во время печати. Возобновлённый слой может не совпасть точно.
@@ -6481,6 +6487,7 @@ translations:
   Waiting for the printer to start the tower: "Ожидание запуска башни принтером"
   Waiting for the printer's status; try again once it is connected: 'Ожидание состояния принтера; повторите попытку после подключения'
   Waiting for you at the Z offset screen: 'Ожидание вас на экране смещения Z'
+  Waiting to continue: "Ждёт продолжения"
   Waiting to read the printer's configuration from Klipper.: "Ожидание чтения конфигурации принтера из Klipper."
   Walk away, about {} min: Можно отойти, около {} мин
   Wall Speed Shakes This Printer: 'Скорость стенок вызывает тряску принтера'

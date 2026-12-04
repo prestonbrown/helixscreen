@@ -205,9 +205,10 @@ runs any of it.
 - **The provider table**: one `Provider` per firmware, recognized by a detection predicate, with a
   `RoutineRow` per routine it runs. A row's `available` predicate reads only what the printer
   exposes (config sections, `gcode_macro` objects); its `variants` builds the ways the routine runs
-  on this printer ("X belt", "Y belt"), each a list of `RoutineAction`s: `Gcode`, `WaitIdle`,
-  `Prompt` (art, text, button), `PowerCycle` (what the owner does) and `SaveConfig`. A row cites
-  the documentation its sequence comes from.
+  on this printer ("X belt", "Y belt"), each a list of `RoutineAction`s: `Gcode`,
+  `Prompt` (art, text, button) and `PowerCycle` (what the owner does). A `Gcode` action marks a
+  command that leaves the firmware waiting for a later one (`FirmwareHold::Arms`, and `Releases`
+  on the one it waits for). A row cites the documentation its sequence comes from.
 - **`available_routines(hw)` / `find_routine(hw, id)`** answer for the connected printer;
   `catalog_inputs_from()` fills `CatalogInputs::routines` from `available_routine_ids()`.
 
@@ -223,17 +224,26 @@ runs any of it.
 with its step id. `CalibrationRoutineOverlay` shows the routine's intro (`calibration_intro`: what
 it does, its warning, its variants as chips, its badges), then runs a `ScriptedStep` over the
 chosen variant. The overlay is the step's `RoutineHost`: it shows a prompt's art and button and
-answers when it is tapped, keeps the resume point, watches for the printer coming back, and saves
-through `SaveConfigWatch`. A `WaitIdle` waits on the run's `PrinterBusyWatch`. Stop aborts the
-step; while a command runs in Klipper that is `M112` and a firmware restart, so the overlay asks
-first.
+answers when it is tapped, keeps the resume point, and watches for the printer coming back. Stop
+aborts the step; while a command runs in Klipper that is `M112` and a firmware restart, so the
+overlay asks first. Stopped while the firmware waits for a later command (`firmware_armed()`), it
+offers a Klipper `RESTART`, the only thing that clears it.
+
+**Overdue commands.** A command that passes its timeout is not taken as finished: Klipper's idle
+state reads Ready through a long Python command. The step sends `M400`, which Klipper answers only
+once the command before it has finished, and repeats it until it is answered; Stop and the holds
+stay up meanwhile.
 
 **Power cycles.** At a `PowerCycle` action the step stores a `ResumePoint` (routine, variant, next
 action) in the calibration history document (`"resume"`, beside `"steps"`) and waits until the
-printer is seen gone and back (`PowerCycleLatch` over the connection and Klipper state). Where
-HelixScreen itself restarts with the printer, the history read after the reconnect brings the
-point back and the overlay opens on "The printer is back": Continue runs the rest from the stored
-action, Back gives the routine up. Ending the routine any way drops the point.
+Moonraker connection drops and comes back with Klipper ready (`PowerCycleLatch`): a Klipper or
+firmware restart alone keeps the connection and does not count. Where HelixScreen itself restarts
+with the printer, the history read after the reconnect brings the point back. The overlay opens on
+"The printer is back" by itself at most once per app session, and only when no print holds the
+machine, no dialog is up and setup is done (`resume_opens_itself()`); otherwise one notice says a
+calibration is waiting, and the routine's tile reads "Waiting to continue" and opens the same page.
+Continue runs the rest from the stored action, Back gives the routine up. Ending the routine any
+way drops the point.
 
 Routines stay off the guided run: their results are the firmware's own, written without the
 run's one save, and a power cycle inside a run would drop every result the run had staged.

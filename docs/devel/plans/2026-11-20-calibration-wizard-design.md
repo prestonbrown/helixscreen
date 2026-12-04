@@ -158,8 +158,8 @@ Steps report progress through subjects (`calibration_step_progress`,
 ### Firmware routines
 
 `include/calibration_routines.h`: provider table keyed on a detection predicate, as
-`z_offset_persistence`. A row lists its steps as data: `Gcode`, `WaitIdle`,
-`Prompt{art, text, button}`, `PowerCycle{resume_hint}`, `SaveConfig`. `ScriptedStep` runs
+`z_offset_persistence`. A row lists its steps as data: `Gcode`,
+`Prompt{art, text, button}`, `PowerCycle{resume_hint}`. `ScriptedStep` runs
 any row. `belt_cutter_calibration.*` becomes two rows and its header is deleted.
 Power-cycle steps persist the run's position in the history store and resume on
 reconnect.

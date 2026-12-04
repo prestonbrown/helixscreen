@@ -206,6 +206,7 @@ translations:
   A board could not keep up with its timing and shut down.: 'Eine Platine kam mit ihrem Timing nicht nach und hat abgeschaltet.'
   A board stopped answering while the printer was running.: 'Eine Platine hat während des Betriebs nicht mehr geantwortet.'
   A buzzer or speaker for alerts and sounds. Set what plays in the sound settings.: 'Ein Summer oder Lautsprecher für Warnungen und Töne. Lege in den Soundeinstellungen fest, was abgespielt wird.'
+  A calibration is waiting to continue. Open it from Calibration.: "Eine Kalibrierung wartet auf die Fortsetzung. Öffnen Sie sie unter Kalibrierung."
   A camera Moonraker streams. Add the camera widget to the home screen to watch it, and see it during a print.: 'Eine Kamera, die Moonraker streamt. Füge das Kamera-Widget zum Startbildschirm hinzu, um sie anzusehen, auch während eines Drucks.'
   A clean taper. Save these values.: 'Eine saubere Spitze. Speichern Sie diese Werte.'
   A cold pull is already running.: "Ein Cold Pull läuft bereits."
@@ -4555,6 +4556,8 @@ translations:
   Run filament load/unload even when the nozzle is cold (for macros that heat the nozzle themselves): Filament laden/entladen auch bei kalter Düse ausführen (für Makros, die die Düse selbst aufheizen)
   Run it again: 'Erneut ausführen'
   Run it when the printer asks for it, or to troubleshoot a motor.: "Führen Sie dies aus, wenn der Drucker danach fragt, oder zur Fehlersuche an einem Motor."
+  ? Run it when the printer asks for it, or to troubleshoot a motor. A run stopped halfway leaves the firmware waiting until Klipper restarts.
+  : "Führen Sie dies aus, wenn der Drucker danach fragt, oder zur Fehlersuche an einem Motor. Ein auf halbem Weg gestoppter Lauf lässt die Firmware warten, bis Klipper neu startet."
   Run stopped: 'Durchlauf gestoppt'
   Run test sequence on all lanes: 'Testsequenz auf allen Spuren ausführen'
   Run the HelixScreen installer with --update from a terminal on this printer. Scan for the command for your platform.: HelixScreen-Installer mit --update in einem Terminal auf diesem Drucker ausführen. Für den passenden Befehl den Code scannen.
@@ -5131,6 +5134,7 @@ translations:
   Stop drying?: Trocknung stoppen?
 
   Stop failed: Stopp fehlgeschlagen
+  Stop only: "Nur stoppen"
   ? "Stop printing \"{}\"?\n\nThis cannot be undone after 5 seconds."
   : "Druck von \"{}\" stoppen?\n\nDies kann nach 5 Sekunden nicht rückgängig gemacht werden."
   Stop reloading the saved bed mesh?: Das Laden des gespeicherten Bettnetzes beenden?
@@ -5654,6 +5658,8 @@ translations:
   : 'Der Drucker wartet, bis die Kammer eine Temperatur erreicht, und nur ein Notaus mit Firmware-Neustart beendet dieses Warten. Der Druck stoppt sofort und kann nicht fortgesetzt werden.'
   The printer is working on the paused print. Wait for it to finish.: "Der Drucker arbeitet am pausierten Druck. Warten Sie, bis er fertig ist."
   The printer isn't detecting that any filament is currently loaded. What would you like to do?: Der Drucker erkennt derzeit kein geladenes Filament. Was möchten Sie tun?
+  ? The printer keeps waiting for the second run until Klipper restarts, and a later run would calibrate at once, wherever the printhead is. Restart Klipper to clear it?
+  : "Der Drucker wartet auf den zweiten Lauf, bis Klipper neu startet, und ein späterer Lauf würde sofort kalibrieren, wo immer der Werkzeugkopf steht. Klipper neu starten, um das zu löschen?"
   The printer kept printing after the cancel.: 'Der Drucker hat nach dem Abbruch weitergedruckt.'
   The printer lost power during a print. It can resume where it left off.: Der Drucker hatte während eines Drucks einen Stromausfall. Er kann dort fortsetzen, wo er aufgehört hat.
   The printer lost power during a print. The resumed layer may not line up exactly.: Der Drucker hatte während eines Drucks einen Stromausfall. Die fortgesetzte Schicht passt möglicherweise nicht exakt.
@@ -6393,6 +6399,7 @@ translations:
   Waiting for the printer to start the tower: "Warte, bis der Drucker den Turm startet"
   Waiting for the printer's status; try again once it is connected: 'Warten auf den Druckerstatus; erneut versuchen, sobald der Drucker verbunden ist'
   Waiting for you at the Z offset screen: 'Wartet auf dich auf dem Z-Offset-Bildschirm'
+  Waiting to continue: "Wartet auf Fortsetzung"
   Waiting to read the printer's configuration from Klipper.: "Warte darauf, die Konfiguration des Druckers aus Klipper zu lesen."
   Walk away, about {} min: Geh weg, etwa {} Min.
   Wall Speed Shakes This Printer: 'Wandgeschwindigkeit bringt diesen Drucker zum Vibrieren'

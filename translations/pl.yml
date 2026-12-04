@@ -252,6 +252,7 @@ translations:
   A board could not keep up with its timing and shut down.: Płyta sterująca nie nadążyła z taktowaniem i wyłączyła się.
   A board stopped answering while the printer was running.: Płyta sterująca przestała odpowiadać podczas pracy drukarki.
   A buzzer or speaker for alerts and sounds. Set what plays in the sound settings.: Brzęczyk lub głośnik do alertów i dźwięków. Co ma grać, ustawisz w ustawieniach dźwięku.
+  A calibration is waiting to continue. Open it from Calibration.: "Kalibracja czeka na kontynuację. Otwórz ją w Kalibracji."
   A camera Moonraker streams. Add the camera widget to the home screen to watch it, and see it during a print.: Kamera, którą streamuje Moonraker. Dodaj widżet kamery na ekran główny, aby ją oglądać, także w trakcie druku.
   A clean taper. Save these values.: 'Czysta końcówka. Zapisz te wartości.'
   A cold pull is already running.: Zimne wyciąganie (cold pull) już trwa.
@@ -4722,6 +4723,8 @@ translations:
   Run filament load/unload even when the nozzle is cold (for macros that heat the nozzle themselves): Ładuj/rozładowuj filament nawet przy zimnej dyszy (dla makr, które same grzeją dyszę)
   Run it again: 'Uruchom ponownie'
   Run it when the printer asks for it, or to troubleshoot a motor.: "Uruchom, gdy drukarka o to poprosi, lub aby zdiagnozować silnik."
+  ? Run it when the printer asks for it, or to troubleshoot a motor. A run stopped halfway leaves the firmware waiting until Klipper restarts.
+  : "Uruchom, gdy drukarka o to poprosi, lub aby zdiagnozować silnik. Przebieg zatrzymany w połowie zostawia firmware w oczekiwaniu do restartu Klippera."
   Run stopped: Przebieg zatrzymany
   Run test sequence on all lanes: Uruchom sekwencję testową na wszystkich torach
   Run the HelixScreen installer with --update from a terminal on this printer. Scan for the command for your platform.: Uruchom instalator HelixScreen z --update z terminala tej drukarki. Zeskanuj, aby zobaczyć polecenie dla twojej platformy.
@@ -5301,6 +5304,7 @@ translations:
   Stop calibration?: Zatrzymać kalibrację?
   Stop drying?: Zatrzymać suszenie?
   Stop failed: Zatrzymanie nieudane
+  Stop only: "Tylko zatrzymaj"
   ? 'Stop printing "{}"?
 
 
@@ -5824,6 +5828,8 @@ translations:
   : Drukarka czeka, aż komora osiągnie temperaturę, a to oczekiwanie kończy tylko zatrzymanie awaryjne i restart firmware. Wydruk zatrzyma się natychmiast i nie będzie można go wznowić.
   The printer is working on the paused print. Wait for it to finish.: Drukarka pracuje nad wstrzymanym wydrukiem. Poczekaj, aż skończy.
   The printer isn't detecting that any filament is currently loaded. What would you like to do?: Drukarka nie wykrywa załadowanego filamentu. Co chcesz zrobić?
+  ? The printer keeps waiting for the second run until Klipper restarts, and a later run would calibrate at once, wherever the printhead is. Restart Klipper to clear it?
+  : "Drukarka czeka na drugie uruchomienie do restartu Klippera, a kolejne uruchomienie od razu skalibruje, gdziekolwiek jest głowica. Zrestartować Klippera, aby to wyczyścić?"
   The printer kept printing after the cancel.: Drukarka drukowała dalej po anulowaniu.
   The printer lost power during a print. It can resume where it left off.: Drukarka straciła zasilanie podczas druku. Może wznowić od miejsca przerwania.
   The printer lost power during a print. The resumed layer may not line up exactly.: Drukarka straciła zasilanie podczas druku. Wznowiona warstwa może nie pasować idealnie.
@@ -6586,6 +6592,7 @@ translations:
   Waiting for the printer to start the tower: Oczekiwanie, aż drukarka uruchomi wieżę
   Waiting for the printer's status; try again once it is connected: Oczekiwanie na stan drukarki; spróbuj ponownie po połączeniu
   Waiting for you at the Z offset screen: Czeka na ciebie na ekranie offsetu Z
+  Waiting to continue: "Czeka na kontynuację"
   Waiting to read the printer's configuration from Klipper.: Oczekiwanie na odczyt konfiguracji drukarki z Klippera.
   Walk away, about {} min: Możesz odejść, około {} min
   Wall Speed Shakes This Printer: Prędkość ścian wywołuje drgania tej drukarki

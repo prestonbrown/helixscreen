@@ -31,10 +31,18 @@ namespace helix::calibration {
 /// One thing a routine does, in order.
 enum class RoutineOp : uint8_t {
     Gcode,      ///< send a command and wait for Klipper to answer it
-    WaitIdle,   ///< wait until Klipper has finished everything it was sent
     Prompt,     ///< ask the owner to do something by hand, then wait for their tap
     PowerCycle, ///< ask for a power cycle and pick up again once the printer is back
-    SaveConfig, ///< SAVE_CONFIG and the Klipper restart it brings
+};
+
+/// What a Gcode action leaves in the firmware's memory.
+enum class FirmwareHold : uint8_t {
+    None,
+    /// The firmware now waits for a later command and keeps waiting until
+    /// Klipper restarts; stopping before that command leaves it waiting.
+    Arms,
+    /// The command the firmware was waiting for; it waits no more.
+    Releases,
 };
 
 /// The picture beside a routine's instruction. The values are
@@ -58,26 +66,24 @@ struct RoutineAction {
     RoutineArt art = RoutineArt::None;
     /// Prompt: the button the owner taps when done.
     const char* button = "";
-    /// Gcode: how long Klipper may take to answer; 0 is IMoonrakerAPI::kMacroTimeoutMs.
+    /// Gcode: how long Klipper may take to answer before the routine starts
+    /// asking whether it is still busy; 0 is IMoonrakerAPI::kMacroTimeoutMs.
     uint32_t timeout_ms = 0;
+    /// Gcode: what the command leaves in the firmware's memory.
+    FirmwareHold hold = FirmwareHold::None;
 };
 
 [[nodiscard]] constexpr RoutineAction routine_gcode(const char* command, const char* phase,
-                                                    uint32_t timeout_ms = 0) {
-    return {RoutineOp::Gcode, command, phase, RoutineArt::None, "", timeout_ms};
-}
-[[nodiscard]] constexpr RoutineAction routine_wait_idle() {
-    return {RoutineOp::WaitIdle, "", "", RoutineArt::None, "", 0};
+                                                    uint32_t timeout_ms = 0,
+                                                    FirmwareHold hold = FirmwareHold::None) {
+    return {RoutineOp::Gcode, command, phase, RoutineArt::None, "", timeout_ms, hold};
 }
 [[nodiscard]] constexpr RoutineAction routine_prompt(RoutineArt art, const char* text,
                                                      const char* button) {
-    return {RoutineOp::Prompt, text, "", art, button, 0};
+    return {RoutineOp::Prompt, text, "", art, button, 0, FirmwareHold::None};
 }
 [[nodiscard]] constexpr RoutineAction routine_power_cycle(const char* resume_hint) {
-    return {RoutineOp::PowerCycle, resume_hint, "", RoutineArt::Power, "", 0};
-}
-[[nodiscard]] constexpr RoutineAction routine_save_config() {
-    return {RoutineOp::SaveConfig, "", "", RoutineArt::None, "", 0};
+    return {RoutineOp::PowerCycle, resume_hint, "", RoutineArt::Power, "", 0, FirmwareHold::None};
 }
 
 /// One way to run a routine, picked on its intro ("X belt", "Y belt").

@@ -206,6 +206,7 @@ translations:
   A board could not keep up with its timing and shut down.: '某块主板无法跟上时序，已关闭。'
   A board stopped answering while the printer was running.: '打印机运行时某块主板停止响应。'
   A buzzer or speaker for alerts and sounds. Set what plays in the sound settings.: '用于提示和声音的蜂鸣器或扬声器。在声音设置中选择播放内容。'
+  A calibration is waiting to continue. Open it from Calibration.: "有一项校准等待继续。请从校准中打开。"
   A camera Moonraker streams. Add the camera widget to the home screen to watch it, and see it during a print.: 'Moonraker 推流的摄像头。将摄像头小组件添加到主屏幕即可查看,打印时也能看到。'
   A clean taper. Save these values.: '尖端干净。保存这些数值。'
   A cold pull is already running.: "冷拉清理已在运行。"
@@ -4555,6 +4556,8 @@ translations:
   Run filament load/unload even when the nozzle is cold (for macros that heat the nozzle themselves): 即使喷嘴处于冷态也执行耗材加载/卸载（适用于自行加热喷嘴的宏）
   Run it again: '再次运行'
   Run it when the printer asks for it, or to troubleshoot a motor.: "在打印机提示时运行，或用于排查电机问题。"
+  ? Run it when the printer asks for it, or to troubleshoot a motor. A run stopped halfway leaves the firmware waiting until Klipper restarts.
+  : "在打印机提示时运行，或用于排查电机问题。中途停止会让固件一直等待，直到 Klipper 重启。"
   Run stopped: '运行已停止'
   Run test sequence on all lanes: '在所有耗材通道运行测试流程'
   Run the HelixScreen installer with --update from a terminal on this printer. Scan for the command for your platform.: 在本打印机的终端中运行 HelixScreen 安装程序并加上 --update。扫码获取适用于你的平台的命令。
@@ -5131,6 +5134,7 @@ translations:
   Stop drying?: 停止烘干?
 
   Stop failed: 停止失败
+  Stop only: "仅停止"
   ? "Stop printing \"{}\"?\n\nThis cannot be undone after 5 seconds."
   : "停止打印 \"{}\"？\n\n5秒后将无法撤销。"
   Stop reloading the saved bed mesh?: 停止重新加载已保存的热床网格？
@@ -5654,6 +5658,8 @@ translations:
   : '打印机正在等待腔体达到某个温度，只有紧急停止并重启固件才能结束此等待。打印将立即停止且无法恢复。'
   The printer is working on the paused print. Wait for it to finish.: "打印机正在处理已暂停的打印。请等待完成。"
   The printer isn't detecting that any filament is currently loaded. What would you like to do?: 打印机未检测到已加载的耗材。请选择下一步操作。
+  ? The printer keeps waiting for the second run until Klipper restarts, and a later run would calibrate at once, wherever the printhead is. Restart Klipper to clear it?
+  : "在 Klipper 重启前，打印机会一直等待第二次运行，之后的运行会立即校准，无论工具头在哪里。重启 Klipper 以清除？"
   The printer kept printing after the cancel.: '取消后打印机仍在继续打印。'
   The printer lost power during a print. It can resume where it left off.: 打印机在打印过程中断电。可以从中断处继续。
   The printer lost power during a print. The resumed layer may not line up exactly.: 打印机在打印过程中断电。恢复后的层可能无法完全对准。
@@ -6393,6 +6399,7 @@ translations:
   Waiting for the printer to start the tower: "正在等待打印机启动测试塔"
   Waiting for the printer's status; try again once it is connected: '正在等待打印机状态；连接后请重试'
   Waiting for you at the Z offset screen: '正在 Z 偏移界面等待您操作'
+  Waiting to continue: "等待继续"
   Waiting to read the printer's configuration from Klipper.: "正在等待从 Klipper 读取打印机配置。"
   Walk away, about {} min: 可以离开，约 {} 分钟
   Wall Speed Shakes This Printer: '外墙速度会使此打印机抖动'

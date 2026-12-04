@@ -206,6 +206,7 @@ translations:
   A board could not keep up with its timing and shut down.: 'ボードがタイミングに追いつけず停止しました。'
   A board stopped answering while the printer was running.: 'プリンターの動作中にボードが応答しなくなりました。'
   A buzzer or speaker for alerts and sounds. Set what plays in the sound settings.: 'アラートやサウンド用のブザーまたはスピーカー。再生内容はサウンド設定で選べます。'
+  A calibration is waiting to continue. Open it from Calibration.: "続行を待っているキャリブレーションがあります。キャリブレーションから開いてください。"
   A camera Moonraker streams. Add the camera widget to the home screen to watch it, and see it during a print.: 'Moonrakerが配信するカメラ。ホーム画面にカメラウィジェットを追加すると、印刷中も映像を確認できます。'
   A clean taper. Save these values.: 'きれいな先端です。この値を保存してください。'
   A cold pull is already running.: "コールドプルはすでに実行中です。"
@@ -4555,6 +4556,8 @@ translations:
   Run filament load/unload even when the nozzle is cold (for macros that heat the nozzle themselves): ノズルがコールドの状態でもフィラメントの装填/取り出しを実行（ノズルを自身で加熱するマクロ向け）
   Run it again: 'もう一度実行'
   Run it when the printer asks for it, or to troubleshoot a motor.: "プリンターに求められたとき、またはモーターの不具合を調べるときに実行してください。"
+  ? Run it when the printer asks for it, or to troubleshoot a motor. A run stopped halfway leaves the firmware waiting until Klipper restarts.
+  : "プリンターに求められたとき、またはモーターの不具合を調べるときに実行してください。途中で停止すると、Klipperが再起動するまでファームウェアは待機したままになります。"
   Run stopped: '実行を停止しました'
   Run test sequence on all lanes: '全レーンでテストシーケンスを実行'
   Run the HelixScreen installer with --update from a terminal on this printer. Scan for the command for your platform.: このプリンターのターミナルで HelixScreen インストーラーを --update 付きで実行してください。プラットフォーム別のコマンドはスキャンして確認できます。
@@ -5131,6 +5134,7 @@ translations:
   Stop drying?: 乾燥を停止しますか?
 
   Stop failed: 停止に失敗
+  Stop only: "停止のみ"
   ? "Stop printing \"{}\"?\n\nThis cannot be undone after 5 seconds."
   : "\"{}\" の印刷を停止しますか？\n\n5秒後は取り消せません。"
   Stop reloading the saved bed mesh?: 保存されたベッドメッシュの再読み込みを停止しますか？
@@ -5654,6 +5658,8 @@ translations:
   : 'プリンターはチャンバーが温度に達するのを待っており、この待機を終わらせるには緊急停止とファームウェアの再起動しかありません。印刷はすぐに停止し、再開できません。'
   The printer is working on the paused print. Wait for it to finish.: "プリンターが一時停止中の印刷を処理しています。完了するまでお待ちください。"
   The printer isn't detecting that any filament is currently loaded. What would you like to do?: プリンターは現在フィラメントが装填されていることを検出していません。どうしますか？
+  ? The printer keeps waiting for the second run until Klipper restarts, and a later run would calibrate at once, wherever the printhead is. Restart Klipper to clear it?
+  : "Klipperが再起動するまでプリンターは2回目の実行を待ち続け、次の実行はツールヘッドの位置にかかわらず即座にキャリブレートします。Klipperを再起動して解除しますか？"
   The printer kept printing after the cancel.: 'キャンセル後もプリンターは印刷を続けています。'
   The printer lost power during a print. It can resume where it left off.: 印刷中にプリンターの電源が失われました。中断した箇所から再開できます。
   The printer lost power during a print. The resumed layer may not line up exactly.: 印刷中にプリンターの電源が失われました。再開したレイヤーがわずかにずれる可能性があります。
@@ -6393,6 +6399,7 @@ translations:
   Waiting for the printer to start the tower: "プリンターがタワーを開始するのを待っています"
   Waiting for the printer's status; try again once it is connected: 'プリンターの状態を待っています。接続後にもう一度お試しください'
   Waiting for you at the Z offset screen: 'Zオフセット画面で操作をお待ちしています'
+  Waiting to continue: "続行待ち"
   Waiting to read the printer's configuration from Klipper.: "Klipperからプリンターの設定を読み込むのを待っています。"
   Walk away, about {} min: 離れてかまいません 約{}分
   Wall Speed Shakes This Printer: '壁の速度でこのプリンターが揺れます'

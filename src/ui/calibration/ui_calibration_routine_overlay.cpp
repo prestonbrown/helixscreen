@@ -3,6 +3,7 @@
 
 #include "ui_calibration_time.h"
 #include "ui_callback_helpers.h"
+#include "ui_emergency_stop.h"
 #include "ui_modal.h"
 #include "ui_nav.h"
 
@@ -11,13 +12,16 @@
 #include "calibration_catalog_inputs.h"
 #include "calibration_history_store.h"
 #include "calibration_intro_text.h"
-#include "calibration_run_steps.h"
+#include "config.h"
 #include "connection_state.h"
 #include "core/observer_factory.h"
 #include "core/static_panel_registry.h"
 #include "core/static_subject_registry.h"
 #include "core/update_queue.h"
+#include "first_run_tour.h"
+#include "i_moonraker_api.h"
 #include "klippy_state.h"
+#include "moonraker_error.h"
 #include "notice.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
@@ -37,6 +41,11 @@ namespace cal = helix::calibration;
 namespace {
 constexpr const char* kTag = "[CalibrationRoutine]";
 } // namespace
+
+bool resume_opens_itself(const ResumeGate& gate) {
+    return !gate.job_holds_machine && !gate.modal_up && !gate.setup_running &&
+           !gate.opened_this_session;
+}
 
 CalibrationRoutineOverlay& get_calibration_routine_overlay() {
     return helix::lazy_global<CalibrationRoutineOverlay>("CalibrationRoutineOverlay");
@@ -95,8 +104,9 @@ void CalibrationRoutineOverlay::init_subjects() {
             self->connection_obs_.reset();
             self->step_.reset();
             self->ctx_.reset();
-            self->save_watch_.end();
             self->holds_.release();
+            self->resume_opened_this_session_ = false;
+            self->resume_noticed_this_session_ = false;
             self->subjects_.deinit_all();
             self->subjects_initialized_ = false;
         }
@@ -144,6 +154,11 @@ bool CalibrationRoutineOverlay::open(const std::string& step_id) {
         // One routine at a time: show the one under way.
         show_screen();
         return true;
+    }
+    // A routine waiting after its power cycle opens where it stopped.
+    const auto& waiting = cal::CalibrationHistory::instance().resume();
+    if (waiting && waiting->routine == step_id) {
+        return open_resume(*waiting);
     }
     if (!load(step_id)) {
         return false;
@@ -278,9 +293,8 @@ void CalibrationRoutineOverlay::start() {
     const size_t start_at = mode_ == Mode::Resume ? resume_at_ : 0;
     // The intro is the one question before the machine moves.
     mark_bed_cleared();
-    step_ = std::make_unique<cal::ScriptedStep>(
-        info_, *routine_, static_cast<size_t>(variant_), *this,
-        cal::make_printer_busy_watch(get_printer_state()), start_at);
+    step_ = std::make_unique<cal::ScriptedStep>(info_, *routine_, static_cast<size_t>(variant_),
+                                                *this, start_at);
     ctx_ = std::make_unique<cal::StepContext>(cal::StepContext{
         *api, [this](const cal::StepProgress& p) { on_progress(p); },
         [this](cal::StepOutcome o) { on_done(std::move(o)); }, [this]() { stop(); }, 0, 1});
@@ -344,11 +358,13 @@ void CalibrationRoutineOverlay::on_printer_state() {
         return;
     }
     auto& net = get_printer_state().network_state();
-    const bool up = static_cast<KlippyState>(lv_subject_get_int(net.get_klippy_state_subject())) ==
-                        KlippyState::READY &&
-                    static_cast<ConnectionState>(lv_subject_get_int(
-                        net.get_printer_connection_state_subject())) == ConnectionState::CONNECTED;
-    if (!latch_.update(up)) {
+    const bool ready =
+        static_cast<KlippyState>(lv_subject_get_int(net.get_klippy_state_subject())) ==
+        KlippyState::READY;
+    const bool connected = static_cast<ConnectionState>(
+                               lv_subject_get_int(net.get_printer_connection_state_subject())) ==
+                           ConnectionState::CONNECTED;
+    if (!latch_.update(connected, ready)) {
         return;
     }
     auto back = std::move(printer_back_);
@@ -357,19 +373,11 @@ void CalibrationRoutineOverlay::on_printer_state() {
     helix::ui::queue_update("CalibrationRoutineOverlay::printer_back", [back]() { back(); });
 }
 
-void CalibrationRoutineOverlay::save_config(std::function<void()> saved,
-                                            std::function<void(std::string)> failed) {
-    save_watch_.begin(
-        get_moonraker_api(), TR_NOOP("Saving the configuration..."), [saved]() { saved(); },
-        [failed](const std::string& why) { failed(why); });
-}
-
 void CalibrationRoutineOverlay::cancel() {
     answered_ = nullptr;
     printer_back_ = nullptr;
     klippy_obs_.reset();
     connection_obs_.reset();
-    save_watch_.end();
 }
 
 void CalibrationRoutineOverlay::on_done(cal::StepOutcome outcome) {
@@ -413,6 +421,31 @@ void CalibrationRoutineOverlay::stop() {
     if (!step_) {
         return;
     }
+    if (step_->firmware_armed() && !step_->abort_restarts_firmware()) {
+        // The firmware remembers the first run until Klipper restarts, and
+        // the next run of the same command would calibrate at once.
+        ConfirmOptions options;
+        options.cancel_text = lv_tr("Stop only");
+        options.on_cancel = [this]() {
+            if (step_) {
+                step_->abort();
+            }
+        };
+        modal_confirm(
+            lv_tr("Stop calibration?"),
+            lv_tr("The printer keeps waiting for the second run until Klipper "
+                  "restarts, and a later run would calibrate at once, wherever the "
+                  "printhead is. Restart Klipper to clear it?"),
+            ModalSeverity::Warning, lv_tr("Restart Klipper"),
+            [this]() {
+                if (step_) {
+                    step_->abort();
+                }
+                restart_klipper_to_clear();
+            },
+            options);
+        return;
+    }
     if (!step_->abort_restarts_firmware()) {
         step_->abort();
         return;
@@ -427,6 +460,20 @@ void CalibrationRoutineOverlay::stop() {
                       }
                   },
                   {});
+}
+
+void CalibrationRoutineOverlay::restart_klipper_to_clear() {
+    IMoonrakerAPI* api = get_moonraker_api();
+    if (!api) {
+        return;
+    }
+    spdlog::info("{} Restarting Klipper to clear the firmware's waiting calibration", kTag);
+    begin_expected_klippy_restart("Restarting Klipper...", api);
+    api->restart_klipper([]() { spdlog::debug("[CalibrationRoutine] Klipper restart sent"); },
+                         [](const MoonrakerError& err) {
+                             spdlog::warn("[CalibrationRoutine] Klipper restart failed: {}",
+                                          err.message);
+                         });
 }
 
 void CalibrationRoutineOverlay::primary() {
@@ -485,8 +532,10 @@ void init_calibration_routine_handlers() {
     });
 
     // A routine that stopped for a power cycle is picked up once the history
-    // the reconnect reads back holds its resume point. A routine still waiting
-    // in this process goes on through its own wait instead.
+    // the reconnect reads back holds its resume point. It opens by itself at
+    // most once per app session and only over nothing that matters; otherwise
+    // one notice says so, and its tile on the Calibration screen leads back.
+    // A routine still waiting in this process goes on through its own wait.
     static ObserverGuard resume_obs;
     auto& history = cal::CalibrationHistory::instance();
     if (lv_subject_t* version = history.version_subject()) {
@@ -506,10 +555,32 @@ void init_calibration_routine_handlers() {
                     if (o.busy() || o.resume_shown()) {
                         return;
                     }
-                    if (!o.open_resume(point)) {
+                    if (!cal::find_routine(get_printer_state().get_discovery(), point.routine)) {
                         spdlog::warn("{} {} cannot resume on this printer; dropping it", kTag,
                                      point.routine);
                         o.keep_resume_point(std::nullopt);
+                        return;
+                    }
+                    ResumeGate gate;
+                    gate.job_holds_machine =
+                        lv_subject_get_int(get_printer_state()
+                                               .print_state()
+                                               .get_machine_motion_blocked_subject()) != 0;
+                    gate.modal_up = Modal::get_top() != nullptr;
+                    Config* config = Config::get_instance();
+                    gate.setup_running = (config && config->is_wizard_required()) ||
+                                         tour::FirstRunTour::instance().is_running();
+                    gate.opened_this_session = o.resume_opened_this_session_;
+                    if (resume_opens_itself(gate) && o.open_resume(point)) {
+                        o.resume_opened_this_session_ = true;
+                        return;
+                    }
+                    if (!o.resume_noticed_this_session_) {
+                        o.resume_noticed_this_session_ = true;
+                        publish_notice({NoticeSeverity::INFO,
+                                        lv_tr("A calibration is waiting to continue. Open it "
+                                              "from Calibration."),
+                                        6000});
                     }
                 });
             },

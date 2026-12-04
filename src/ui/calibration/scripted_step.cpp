@@ -16,18 +16,19 @@ namespace helix::calibration {
 
 namespace {
 constexpr const char* kTag = "[ScriptedStep]";
+
+double seconds_since(std::chrono::steady_clock::time_point t) {
+    return std::chrono::duration<double>(std::chrono::steady_clock::now() - t).count();
+}
 } // namespace
 
 ScriptedStep::ScriptedStep(StepInfo info, Routine routine, size_t variant, RoutineHost& host,
-                           std::unique_ptr<PrinterBusyWatch> busy, size_t start_at)
+                           size_t start_at)
     : info_(std::move(info)), routine_(std::move(routine)), variant_(variant), host_(host),
-      busy_(std::move(busy)), start_at_(start_at) {}
+      start_at_(start_at) {}
 
 ScriptedStep::~ScriptedStep() {
     lifetime_.invalidate();
-    if (busy_) {
-        busy_->cancel();
-    }
 }
 
 const RoutineVariant& ScriptedStep::variant() const {
@@ -38,7 +39,8 @@ const RoutineVariant& ScriptedStep::variant() const {
 void ScriptedStep::start(StepContext& ctx) {
     ctx_ = &ctx;
     gcode_in_flight_ = false;
-    waiting_idle_ = false;
+    overdue_ = false;
+    armed_ = false;
     next_ = start_at_;
     const auto& actions = variant().actions;
     if (actions.empty() || start_at_ > actions.size()) {
@@ -87,61 +89,9 @@ void ScriptedStep::run_next() {
     const RoutineAction& a = actions[next_++];
     auto tok = lifetime_.token();
     switch (a.op) {
-    case RoutineOp::Gcode: {
+    case RoutineOp::Gcode:
         report(lv_tr(a.phase));
-        gcode_in_flight_ = true;
-        spdlog::info("{} {}: {}", kTag, routine_.id, a.text);
-        ctx_->api.execute_gcode(
-            a.text,
-            lifetime_.bg_cb("ScriptedStep.gcode_done",
-                            [this]() {
-                                gcode_in_flight_ = false;
-                                advance();
-                            }),
-            lifetime_.bg_cb(
-                "ScriptedStep.gcode_error",
-                [this, command = std::string(a.text)](const MoonrakerError& err) {
-                    gcode_in_flight_ = false;
-                    if (err.type == MoonrakerErrorType::TIMEOUT && busy_ && busy_->busy()) {
-                        // The answer is late, not lost: the command is still running.
-                        spdlog::info("{} {} still running past its timeout; waiting", kTag,
-                                     command);
-                        waiting_idle_ = true;
-                        busy_->when_idle(
-                            [this]() {
-                                waiting_idle_ = false;
-                                advance();
-                            },
-                            wait_ceiling_ms(info_),
-                            [this, command](bool) {
-                                waiting_idle_ = false;
-                                fail(lv_tr("The printer did not finish the calibration."), command);
-                            });
-                        return;
-                    }
-                    spdlog::warn("{} {} failed: {}", kTag, command, err.message);
-                    fail(lv_tr("The printer reported an error."), err.message);
-                }),
-            a.timeout_ms);
-        return;
-    }
-    case RoutineOp::WaitIdle:
-        report(lv_tr("Waiting for the printer to finish"));
-        if (!busy_) {
-            run_next();
-            return;
-        }
-        waiting_idle_ = true;
-        busy_->when_idle(
-            [this]() {
-                waiting_idle_ = false;
-                advance();
-            },
-            wait_ceiling_ms(info_),
-            [this](bool) {
-                waiting_idle_ = false;
-                fail(lv_tr("The printer did not finish the calibration."));
-            });
+        send(a);
         return;
     case RoutineOp::Prompt:
         report(lv_tr(a.text));
@@ -161,17 +111,77 @@ void ScriptedStep::run_next() {
             });
         });
         return;
-    case RoutineOp::SaveConfig:
-        report(lv_tr("Saving the configuration"));
-        host_.save_config(
-            [this, tok]() { tok.defer("ScriptedStep::saved", [this]() { advance(); }); },
-            [this, tok](std::string why) {
-                tok.defer("ScriptedStep::save_failed", [this, why = std::move(why)]() {
-                    fail(lv_tr("Saving the configuration failed."), why);
-                });
-            });
-        return;
     }
+}
+
+void ScriptedStep::send(const RoutineAction& a) {
+    gcode_in_flight_ = true;
+    overdue_ = false;
+    sent_at_ = std::chrono::steady_clock::now();
+    spdlog::info("{} {}: {}", kTag, routine_.id, a.text);
+    ctx_->api.execute_gcode(
+        a.text,
+        lifetime_.bg_cb("ScriptedStep.gcode_done",
+                        [this, hold = a.hold]() {
+                            gcode_in_flight_ = false;
+                            overdue_ = false;
+                            if (hold != FirmwareHold::None) {
+                                armed_ = hold == FirmwareHold::Arms;
+                            }
+                            advance();
+                        }),
+        lifetime_.bg_cb("ScriptedStep.gcode_error",
+                        [this, a](const MoonrakerError& err) {
+                            if (err.type == MoonrakerErrorType::TIMEOUT) {
+                                // The command can still be running: Klipper's
+                                // idle state reads Ready through a long Python
+                                // command, so only Klipper's own answer settles it.
+                                spdlog::warn("{} {} unanswered after {:.0f} s; asking whether "
+                                             "the printer is still busy",
+                                             kTag, a.text, seconds_since(sent_at_));
+                                overdue_ = true;
+                                report(lv_tr("Waiting for the printer to finish"));
+                                ask_if_done(a);
+                                return;
+                            }
+                            gcode_in_flight_ = false;
+                            spdlog::warn("{} {} failed: {}", kTag, a.text, err.message);
+                            fail(lv_tr("The printer reported an error."), err.message);
+                        }),
+        a.timeout_ms);
+}
+
+void ScriptedStep::ask_if_done(const RoutineAction& a) {
+    // Klipper runs one script at a time, so an M400 sent now is answered only
+    // once the overdue command has finished.
+    ctx_->api.execute_gcode(
+        "M400",
+        lifetime_.bg_cb("ScriptedStep.done_asked",
+                        [this, hold = a.hold]() {
+                            spdlog::info("{} {} finished after {:.0f} s", kTag, routine_.id,
+                                         seconds_since(sent_at_));
+                            gcode_in_flight_ = false;
+                            overdue_ = false;
+                            if (hold != FirmwareHold::None) {
+                                armed_ = hold == FirmwareHold::Arms;
+                            }
+                            advance();
+                        }),
+        lifetime_.bg_cb("ScriptedStep.done_ask_error",
+                        [this, a](const MoonrakerError& err) {
+                            if (err.type == MoonrakerErrorType::TIMEOUT) {
+                                spdlog::warn("{} {} still busy after {:.0f} s", kTag, a.text,
+                                             seconds_since(sent_at_));
+                                ask_if_done(a);
+                                return;
+                            }
+                            gcode_in_flight_ = false;
+                            overdue_ = false;
+                            spdlog::warn("{} {} failed while overdue: {}", kTag, a.text,
+                                         err.message);
+                            fail(lv_tr("The printer reported an error."), err.message);
+                        }),
+        kBusyAskMs);
 }
 
 void ScriptedStep::fail(std::string why, std::string cause) {
@@ -190,7 +200,7 @@ void ScriptedStep::finish(StepOutcome outcome) {
 }
 
 bool ScriptedStep::abort_restarts_firmware() const {
-    return ctx_ && (gcode_in_flight_ || (waiting_idle_ && busy_ && busy_->busy()));
+    return ctx_ && gcode_in_flight_;
 }
 
 void ScriptedStep::abort() {
@@ -199,12 +209,9 @@ void ScriptedStep::abort() {
     }
     const bool restart = abort_restarts_firmware();
     lifetime_.invalidate();
-    if (busy_) {
-        busy_->cancel();
-    }
     host_.cancel();
     gcode_in_flight_ = false;
-    waiting_idle_ = false;
+    overdue_ = false;
     if (restart) {
         spdlog::warn("{} {} stopped mid-command: M112 and a firmware restart", kTag, routine_.id);
         helix::ui::begin_expected_klippy_restart("Firmware restarting...", &ctx_->api);

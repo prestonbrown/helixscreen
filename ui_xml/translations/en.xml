@@ -182,6 +182,7 @@
   <translation tag="A board stopped answering while the printer was running." en="A board stopped answering while the printer was running."/>
   <translation tag="A browser wants to save these G-code lines as LED macros. The printer runs them when its lights are switched or its state changes:" en="A browser wants to save these G-code lines as LED macros. The printer runs them when its lights are switched or its state changes:"/>
   <translation tag="A buzzer or speaker for alerts and sounds. Set what plays in the sound settings." en="A buzzer or speaker for alerts and sounds. Set what plays in the sound settings."/>
+  <translation tag="A calibration is waiting to continue. Open it from Calibration." en="A calibration is waiting to continue. Open it from Calibration."/>
   <translation tag="A camera Moonraker streams. Add the camera widget to the home screen to watch it, and see it during a print." en="A camera Moonraker streams. Add the camera widget to the home screen to watch it, and see it during a print."/>
   <translation tag="A clean taper. Save these values." en="A clean taper. Save these values."/>
   <translation tag="A cold pull is already running." en="A cold pull is already running."/>
@@ -4405,6 +4406,7 @@
   <translation tag="Run filament load/unload even when the nozzle is cold (for macros that heat the nozzle themselves)" en="Run filament load/unload even when the nozzle is cold (for macros that heat the nozzle themselves)"/>
   <translation tag="Run it again" en="Run it again"/>
   <translation tag="Run it when the printer asks for it, or to troubleshoot a motor." en="Run it when the printer asks for it, or to troubleshoot a motor."/>
+  <translation tag="Run it when the printer asks for it, or to troubleshoot a motor. A run stopped halfway leaves the firmware waiting until Klipper restarts." en="Run it when the printer asks for it, or to troubleshoot a motor. A run stopped halfway leaves the firmware waiting until Klipper restarts."/>
   <translation tag="Run stopped" en="Run stopped"/>
   <translation tag="Run test sequence on all lanes" en="Run test sequence on all lanes"/>
   <translation tag="Run the HelixScreen installer with --update from a terminal on this printer. Scan for the command for your platform." en="Run the HelixScreen installer with --update from a terminal on this printer. Scan for the command for your platform."/>
@@ -4968,6 +4970,7 @@
   <translation tag="Stop calibration?" en="Stop calibration?"/>
   <translation tag="Stop drying?" en="Stop drying?"/>
   <translation tag="Stop failed" en="Stop failed"/>
+  <translation tag="Stop only" en="Stop only"/>
   <translation tag="Stop printing &quot;{}&quot;?&#10;&#10;This cannot be undone after 5 seconds." en="Stop printing &quot;{}&quot;?&#10;&#10;This cannot be undone after 5 seconds."/>
   <translation tag="Stop reloading the saved bed mesh?" en="Stop reloading the saved bed mesh?"/>
   <translation tag="Stop the check?" en="Stop the check?"/>
@@ -5456,6 +5459,7 @@
   <translation tag="The printer is waiting for the chamber to reach a temperature, and only an emergency stop and a firmware restart end that wait. The print stops at once and cannot be resumed." en="The printer is waiting for the chamber to reach a temperature, and only an emergency stop and a firmware restart end that wait. The print stops at once and cannot be resumed."/>
   <translation tag="The printer is working on the paused print. Wait for it to finish." en="The printer is working on the paused print. Wait for it to finish."/>
   <translation tag="The printer isn&apos;t detecting that any filament is currently loaded. What would you like to do?" en="The printer isn&apos;t detecting that any filament is currently loaded. What would you like to do?"/>
+  <translation tag="The printer keeps waiting for the second run until Klipper restarts, and a later run would calibrate at once, wherever the printhead is. Restart Klipper to clear it?" en="The printer keeps waiting for the second run until Klipper restarts, and a later run would calibrate at once, wherever the printhead is. Restart Klipper to clear it?"/>
   <translation tag="The printer kept printing after the cancel." en="The printer kept printing after the cancel."/>
   <translation tag="The printer lost power during a print. It can resume where it left off." en="The printer lost power during a print. It can resume where it left off."/>
   <translation tag="The printer lost power during a print. The resumed layer may not line up exactly." en="The printer lost power during a print. The resumed layer may not line up exactly."/>
@@ -6162,6 +6166,7 @@
   <translation tag="Waiting for the printer to start the tower" en="Waiting for the printer to start the tower"/>
   <translation tag="Waiting for the printer&apos;s status; try again once it is connected" en="Waiting for the printer&apos;s status; try again once it is connected"/>
   <translation tag="Waiting for you at the Z offset screen" en="Waiting for you at the Z offset screen"/>
+  <translation tag="Waiting to continue" en="Waiting to continue"/>
   <translation tag="Waiting to read the printer&apos;s configuration from Klipper." en="Waiting to read the printer&apos;s configuration from Klipper."/>
   <translation tag="Walk away, about {} min" en="Walk away, about {} min"/>
   <translation tag="Wall Speed Shakes This Printer" en="Wall Speed Shakes This Printer"/>

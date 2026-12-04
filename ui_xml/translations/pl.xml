@@ -218,6 +218,7 @@
   <translation tag="A board stopped answering while the printer was running." pl="Płyta sterująca przestała odpowiadać podczas pracy drukarki."/>
   <translation tag="A browser wants to save these G-code lines as LED macros. The printer runs them when its lights are switched or its state changes:" pl="Przeglądarka chce zapisać te linie G-code jako makra LED. Drukarka uruchamia je, gdy jej oświetlenie jest przełączane lub zmienia się jej stan:"/>
   <translation tag="A buzzer or speaker for alerts and sounds. Set what plays in the sound settings." pl="Brzęczyk lub głośnik do alertów i dźwięków. Co ma grać, ustawisz w ustawieniach dźwięku."/>
+  <translation tag="A calibration is waiting to continue. Open it from Calibration." pl="Kalibracja czeka na kontynuację. Otwórz ją w Kalibracji."/>
   <translation tag="A camera Moonraker streams. Add the camera widget to the home screen to watch it, and see it during a print." pl="Kamera, którą streamuje Moonraker. Dodaj widżet kamery na ekran główny, aby ją oglądać, także w trakcie druku."/>
   <translation tag="A clean taper. Save these values." pl="Czysta końcówka. Zapisz te wartości."/>
   <translation tag="A cold pull is already running." pl="Zimne wyciąganie (cold pull) już trwa."/>
@@ -4465,6 +4466,7 @@
   <translation tag="Run filament load/unload even when the nozzle is cold (for macros that heat the nozzle themselves)" pl="Ładuj/rozładowuj filament nawet przy zimnej dyszy (dla makr, które same grzeją dyszę)"/>
   <translation tag="Run it again" pl="Uruchom ponownie"/>
   <translation tag="Run it when the printer asks for it, or to troubleshoot a motor." pl="Uruchom, gdy drukarka o to poprosi, lub aby zdiagnozować silnik."/>
+  <translation tag="Run it when the printer asks for it, or to troubleshoot a motor. A run stopped halfway leaves the firmware waiting until Klipper restarts." pl="Uruchom, gdy drukarka o to poprosi, lub aby zdiagnozować silnik. Przebieg zatrzymany w połowie zostawia firmware w oczekiwaniu do restartu Klippera."/>
   <translation tag="Run stopped" pl="Przebieg zatrzymany"/>
   <translation tag="Run test sequence on all lanes" pl="Uruchom sekwencję testową na wszystkich torach"/>
   <translation tag="Run the HelixScreen installer with --update from a terminal on this printer. Scan for the command for your platform." pl="Uruchom instalator HelixScreen z --update z terminala tej drukarki. Zeskanuj, aby zobaczyć polecenie dla twojej platformy."/>
@@ -5034,6 +5036,7 @@
   <translation tag="Stop calibration?" pl="Zatrzymać kalibrację?"/>
   <translation tag="Stop drying?" pl="Zatrzymać suszenie?"/>
   <translation tag="Stop failed" pl="Zatrzymanie nieudane"/>
+  <translation tag="Stop only" pl="Tylko zatrzymaj"/>
   <translation tag="Stop printing &quot;{}&quot;?&#10;&#10;This cannot be undone after 5 seconds." pl="Zatrzymać drukowanie „{}”?&#10;&#10;Po 5 sekundach nie da się tego cofnąć."/>
   <translation tag="Stop reloading the saved bed mesh?" pl="Przestać wczytywać zapisaną siatkę stołu?"/>
   <translation tag="Stop the check?" pl="Zatrzymać sprawdzanie?"/>
@@ -5522,6 +5525,7 @@
   <translation tag="The printer is waiting for the chamber to reach a temperature, and only an emergency stop and a firmware restart end that wait. The print stops at once and cannot be resumed." pl="Drukarka czeka, aż komora osiągnie temperaturę, a to oczekiwanie kończy tylko zatrzymanie awaryjne i restart firmware. Wydruk zatrzyma się natychmiast i nie będzie można go wznowić."/>
   <translation tag="The printer is working on the paused print. Wait for it to finish." pl="Drukarka pracuje nad wstrzymanym wydrukiem. Poczekaj, aż skończy."/>
   <translation tag="The printer isn&apos;t detecting that any filament is currently loaded. What would you like to do?" pl="Drukarka nie wykrywa załadowanego filamentu. Co chcesz zrobić?"/>
+  <translation tag="The printer keeps waiting for the second run until Klipper restarts, and a later run would calibrate at once, wherever the printhead is. Restart Klipper to clear it?" pl="Drukarka czeka na drugie uruchomienie do restartu Klippera, a kolejne uruchomienie od razu skalibruje, gdziekolwiek jest głowica. Zrestartować Klippera, aby to wyczyścić?"/>
   <translation tag="The printer kept printing after the cancel." pl="Drukarka drukowała dalej po anulowaniu."/>
   <translation tag="The printer lost power during a print. It can resume where it left off." pl="Drukarka straciła zasilanie podczas druku. Może wznowić od miejsca przerwania."/>
   <translation tag="The printer lost power during a print. The resumed layer may not line up exactly." pl="Drukarka straciła zasilanie podczas druku. Wznowiona warstwa może nie pasować idealnie."/>
@@ -6228,6 +6232,7 @@
   <translation tag="Waiting for the printer to start the tower" pl="Oczekiwanie, aż drukarka uruchomi wieżę"/>
   <translation tag="Waiting for the printer&apos;s status; try again once it is connected" pl="Oczekiwanie na stan drukarki; spróbuj ponownie po połączeniu"/>
   <translation tag="Waiting for you at the Z offset screen" pl="Czeka na ciebie na ekranie offsetu Z"/>
+  <translation tag="Waiting to continue" pl="Czeka na kontynuację"/>
   <translation tag="Waiting to read the printer&apos;s configuration from Klipper." pl="Oczekiwanie na odczyt konfiguracji drukarki z Klippera."/>
   <translation tag="Walk away, about {} min" pl="Możesz odejść, około {} min"/>
   <translation tag="Wall Speed Shakes This Printer" pl="Prędkość ścian wywołuje drgania tej drukarki"/>

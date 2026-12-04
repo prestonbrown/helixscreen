@@ -8,16 +8,19 @@
  */
 
 #include "ui_calibration_routine_overlay.h"
+#include "ui_modal.h"
 #include "ui_nav_manager.h"
 
 #include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/modal_answer.h"
 #include "../test_helpers/printer_capture.h"
 #include "../test_helpers/scoped_env.h"
 #include "../test_helpers/unique_temp_dir.h"
 #include "app_globals.h"
 #include "calibration_history_store.h"
 #include "calibration_routines.h"
+#include "config.h"
 #include "core/update_queue.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
@@ -156,15 +159,9 @@ class FakeHost : public RoutineHost {
     void when_printer_back(std::function<void()> b) override {
         back = std::move(b);
     }
-    void save_config(std::function<void()> s, std::function<void(std::string)> f) override {
-        saved = std::move(s);
-        save_failed = std::move(f);
-    }
     void cancel() override {
         answer = nullptr;
         back = nullptr;
-        saved = nullptr;
-        save_failed = nullptr;
         ++cancels;
     }
 
@@ -173,29 +170,34 @@ class FakeHost : public RoutineHost {
     std::optional<ResumePoint> kept;
     int keeps = 0;
     std::function<void()> back;
-    std::function<void()> saved;
-    std::function<void(std::string)> save_failed;
     int cancels = 0;
 };
 
-class FakeBusy : public PrinterBusyWatch {
+/// Forwards each command to the mock, or, while `hold` is set, keeps it for the
+/// test to answer.
+class HeldAPI : public MoonrakerAPIMock {
   public:
-    explicit FakeBusy(bool* printer_busy) : busy_(printer_busy) {}
-    bool busy() const override {
-        return *busy_;
+    using MoonrakerAPIMock::MoonrakerAPIMock;
+    struct Held {
+        std::string gcode;
+        SuccessCallback ok;
+        ErrorCallback err;
+        uint32_t timeout_ms;
+    };
+    void execute_gcode(const std::string& gcode, SuccessCallback on_success, ErrorCallback on_error,
+                       uint32_t timeout_ms = 0, bool silent = false,
+                       SuccessCallback on_queued = nullptr, bool caller_surfaces_errors = true,
+                       bool bypass_busy_gate = false) override {
+        if (!hold) {
+            MoonrakerAPIMock::execute_gcode(gcode, std::move(on_success), std::move(on_error),
+                                            timeout_ms, silent, std::move(on_queued),
+                                            caller_surfaces_errors, bypass_busy_gate);
+            return;
+        }
+        held.push_back({gcode, std::move(on_success), std::move(on_error), timeout_ms});
     }
-    void when_idle(std::function<void()> idle, uint32_t,
-                   std::function<void(bool)> gave_up) override {
-        waiting = std::move(idle);
-        giving_up = std::move(gave_up);
-    }
-    void cancel() override {
-        waiting = nullptr;
-        giving_up = nullptr;
-    }
-    bool* busy_;
-    std::function<void()> waiting;
-    std::function<void(bool)> giving_up;
+    bool hold = false;
+    std::vector<Held> held;
 };
 
 class RoutineFixture : public LVGLTestFixture {
@@ -203,10 +205,8 @@ class RoutineFixture : public LVGLTestFixture {
     // Speedup 1000: the mock's 3 s firmware restart takes a few ms.
     MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24, 1000.0};
     helix::PrinterState state;
-    MoonrakerAPIMock api{client, state};
+    HeldAPI api{client, state};
     FakeHost host;
-    bool printer_busy = false;
-    FakeBusy* busy = nullptr;
     std::unique_ptr<ScriptedStep> step;
     std::vector<StepProgress> progress;
     std::optional<StepOutcome> outcome;
@@ -231,10 +231,7 @@ class RoutineFixture : public LVGLTestFixture {
         if (const auto* about = routine_info(routine.id)) {
             info.power_cycle = about->power_cycle;
         }
-        auto watch = std::make_unique<FakeBusy>(&printer_busy);
-        busy = watch.get();
-        step = std::make_unique<ScriptedStep>(info, routine, variant, host, std::move(watch),
-                                              start_at);
+        step = std::make_unique<ScriptedStep>(info, routine, variant, host, start_at);
         step->start(*ctx);
     }
 
@@ -326,43 +323,6 @@ TEST_CASE_METHOD(RoutineFixture,
     CHECK_FALSE(outcome);
 }
 
-TEST_CASE_METHOD(RoutineFixture, "scripted: WaitIdle holds the next command until Klipper is idle",
-                 "[calibration_routines]") {
-    Routine r{"belt_tension",
-              "test",
-              {{"",
-                {routine_gcode("FIRST", "first"), routine_wait_idle(),
-                 routine_gcode("SECOND", "second")}}}};
-    printer_busy = true;
-    run(r, 0);
-    settle();
-    CHECK(sent() == std::vector<std::string>{"FIRST"});
-    REQUIRE(busy->waiting);
-    // Stopping now would end a running command: M112.
-    CHECK(step->abort_restarts_firmware());
-
-    printer_busy = false;
-    auto idle = std::move(busy->waiting);
-    idle();
-    settle();
-    CHECK(sent() == std::vector<std::string>{"FIRST", "SECOND"});
-    REQUIRE(outcome);
-    CHECK(outcome->kind == StepOutcome::Kind::Finished);
-}
-
-TEST_CASE_METHOD(RoutineFixture, "scripted: a printer that never goes idle fails the routine",
-                 "[calibration_routines]") {
-    Routine r{"belt_tension", "test", {{"", {routine_wait_idle(), routine_gcode("NEVER", "x")}}}};
-    printer_busy = true;
-    run(r, 0);
-    REQUIRE(busy->giving_up);
-    busy->giving_up(true);
-    settle();
-    CHECK(sent().empty());
-    REQUIRE(outcome);
-    CHECK(outcome->kind == StepOutcome::Kind::Failed);
-}
-
 TEST_CASE_METHOD(RoutineFixture, "scripted: abort at a prompt stops without a firmware restart",
                  "[calibration_routines]") {
     run(routine_of("motor_calibration"), 0);
@@ -444,43 +404,63 @@ TEST_CASE_METHOD(RoutineFixture, "scripted: aborting during the power cycle drop
     CHECK(outcome->kind == StepOutcome::Kind::Aborted);
 }
 
-TEST_CASE_METHOD(RoutineFixture, "scripted: SaveConfig goes on only once the save succeeds",
-                 "[calibration_routines]") {
-    Routine r{"belt_tension",
-              "test",
-              {{"", {routine_gcode("A", "a"), routine_save_config(), routine_gcode("B", "b")}}}};
-    SECTION("saved") {
-        run(r, 0);
-        settle();
-        REQUIRE(host.saved);
-        CHECK(sent() == std::vector<std::string>{"A"});
-        host.saved();
-        settle();
-        CHECK(sent() == std::vector<std::string>{"A", "B"});
-        REQUIRE(outcome);
-        CHECK(outcome->kind == StepOutcome::Kind::Finished);
-    }
-    SECTION("failed") {
-        run(r, 0);
-        settle();
-        REQUIRE(host.save_failed);
-        host.save_failed("rejected");
-        settle();
-        CHECK(sent() == std::vector<std::string>{"A"});
-        REQUIRE(outcome);
-        CHECK(outcome->kind == StepOutcome::Kind::Failed);
-        CHECK(outcome->cause == "rejected");
-    }
-}
-
-TEST_CASE("power cycle latch: back only after the printer was seen gone",
+TEST_CASE("power cycle latch: only a dropped connection counts as the power going",
           "[calibration_routines]") {
     PowerCycleLatch latch;
-    CHECK_FALSE(latch.update(true));
-    CHECK_FALSE(latch.update(false));
-    CHECK(latch.update(true));
+    CHECK_FALSE(latch.update(true, true));
+    // A Klipper or firmware restart: Klipper goes down, the connection stays.
+    CHECK_FALSE(latch.update(true, false));
+    CHECK_FALSE(latch.update(true, true));
+    // The power goes: the connection drops, then comes back before Klipper.
+    CHECK_FALSE(latch.update(false, false));
+    CHECK_FALSE(latch.update(true, false));
+    CHECK(latch.update(true, true));
     latch.reset();
-    CHECK_FALSE(latch.update(true));
+    CHECK_FALSE(latch.update(true, true));
+}
+
+TEST_CASE_METHOD(RoutineFixture,
+                 "scripted: an overdue command is finished only when Klipper answers behind it",
+                 "[calibration_routines]") {
+    api.hold = true;
+    run(routine_of("cutter"), 0);
+    REQUIRE(api.held.size() == 1);
+    CHECK(api.held[0].gcode == "CALIBRATE_CUT_POS");
+    // The answer never comes in time.
+    api.held[0].err(MoonrakerError::timeout("printer.gcode.script", api.held[0].timeout_ms));
+    settle();
+    REQUIRE(api.held.size() == 2);
+    CHECK(api.held[1].gcode == "M400");
+    CHECK(step->overdue());
+    // Still running: Stop still means M112.
+    CHECK(step->abort_restarts_firmware());
+    CHECK_FALSE(outcome);
+    // Still busy after the next question too.
+    api.held[1].err(MoonrakerError::timeout("printer.gcode.script", api.held[1].timeout_ms));
+    settle();
+    REQUIRE(api.held.size() == 3);
+    CHECK(api.held[2].gcode == "M400");
+    CHECK_FALSE(outcome);
+    // Klipper answers the M400: the cutter search before it has finished.
+    api.held[2].ok();
+    settle();
+    REQUIRE(outcome);
+    CHECK(outcome->kind == StepOutcome::Kind::Finished);
+    CHECK_FALSE(step->overdue());
+}
+
+TEST_CASE_METHOD(RoutineFixture,
+                 "scripted: the motor's first run leaves the firmware armed until the second",
+                 "[calibration_routines]") {
+    run(routine_of("motor_calibration"), 0);
+    CHECK_FALSE(step->firmware_armed());
+    settle();
+    REQUIRE(host.answer);
+    CHECK(step->firmware_armed());
+    host.answer();
+    settle();
+    REQUIRE(outcome);
+    CHECK_FALSE(step->firmware_armed());
 }
 
 TEST_CASE("history: the resume point round-trips with the history", "[calibration_routines]") {
@@ -506,6 +486,41 @@ TEST_CASE("history: the resume point round-trips with the history", "[calibratio
 // The routine screen
 // ---------------------------------------------------------------------------
 
+namespace {
+
+/// Puts the app globals a routine screen case changes back, however the case
+/// ends: the global API, the printer's hardware and the calibration history.
+struct ScreenGlobalsGuard {
+    helix::IMoonrakerAPI* previous_api = get_moonraker_api();
+    ~ScreenGlobalsGuard() {
+        CalibrationHistory::instance().clear();
+        get_printer_state().set_hardware(PrinterDiscovery{});
+        set_moonraker_api(previous_api);
+    }
+};
+
+/// Holds first-run setup as done (or not) for one case, both the root and
+/// the active printer's flag Config::is_wizard_required() reads.
+struct SetupDoneGuard {
+    explicit SetupDoneGuard(bool done) {
+        Config* c = Config::get_instance();
+        REQUIRE(c != nullptr);
+        root_ = c->get<bool>("/wizard_completed", false);
+        printer_ = c->get<bool>(c->df() + "wizard_completed", false);
+        c->set<bool>("/wizard_completed", done);
+        c->set<bool>(c->df() + "wizard_completed", done);
+    }
+    ~SetupDoneGuard() {
+        Config* c = Config::get_instance();
+        c->set<bool>("/wizard_completed", root_);
+        c->set<bool>(c->df() + "wizard_completed", printer_);
+    }
+    bool root_ = false;
+    bool printer_ = false;
+};
+
+} // namespace
+
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "routine screen: a belt tile runs the picked belt and records the result",
                  "[calibration_routines][calibration_hub]") {
@@ -518,7 +533,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     helix::PrinterState state;
     state.init_subjects(false);
     MoonrakerAPIMock api(client, state);
-    helix::IMoonrakerAPI* previous_api = get_moonraker_api();
+    ScreenGlobalsGuard globals;
     set_moonraker_api(&api);
     get_printer_state().init_subjects(false);
     get_printer_state().set_hardware(kalico_k2());
@@ -542,9 +557,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     overlay.primary(); // Done
     drain();
     process_lvgl(50);
-    CalibrationHistory::instance().clear();
-    get_printer_state().set_hardware(PrinterDiscovery{});
-    set_moonraker_api(previous_api);
 }
 
 namespace {
@@ -582,13 +594,16 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     helix::PrinterState state;
     state.init_subjects(false);
     HistoryDbAPI api(client, state);
-    helix::IMoonrakerAPI* previous_api = get_moonraker_api();
+    ScreenGlobalsGuard globals;
     set_moonraker_api(&api);
     get_printer_state().init_subjects(false);
     get_printer_state().set_hardware(kalico_k2());
     helix::ui::init_calibration_routine_handlers();
     client.clear_gcode_script_history();
     const auto drain = [] { helix::ui::UpdateQueue::instance().drain_until_empty(); };
+
+    // Setup is done, so nothing stops the page opening by itself.
+    SetupDoneGuard setup(true);
 
     // What the history holds after the power cycle restarted the app.
     api.stored = history_to_json(History{}, ResumePoint{"extruder_calibration", 0, 2});
@@ -613,9 +628,109 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     overlay.primary(); // Done
     drain();
     process_lvgl(50);
+}
+
+TEST_CASE("routine screen: a waiting routine opens by itself only over nothing that matters",
+          "[calibration_routines]") {
+    using helix::ui::resume_opens_itself;
+    using helix::ui::ResumeGate;
+    CHECK(resume_opens_itself(ResumeGate{}));
+    ResumeGate printing;
+    printing.job_holds_machine = true;
+    CHECK_FALSE(resume_opens_itself(printing));
+    ResumeGate dialog;
+    dialog.modal_up = true;
+    CHECK_FALSE(resume_opens_itself(dialog));
+    ResumeGate setup;
+    setup.setup_running = true;
+    CHECK_FALSE(resume_opens_itself(setup));
+    ResumeGate again;
+    again.opened_this_session = true;
+    CHECK_FALSE(resume_opens_itself(again));
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "routine screen: during setup a waiting routine stays shut and its tile opens it",
+                 "[calibration_routines][calibration_hub]") {
+    std::array<lv_obj_t*, kUiPanelCount> panels{};
+    for (auto& p : panels) {
+        p = lv_obj_create(lv_screen_active());
+    }
+    NavigationManager::instance().set_panels(panels.data());
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::PrinterState state;
+    state.init_subjects(false);
+    HistoryDbAPI api(client, state);
+    ScreenGlobalsGuard globals;
+    set_moonraker_api(&api);
+    get_printer_state().init_subjects(false);
+    get_printer_state().set_hardware(kalico_k2());
+    helix::ui::init_calibration_routine_handlers();
+    const auto drain = [] { helix::ui::UpdateQueue::instance().drain_until_empty(); };
+    SetupDoneGuard setup(false);
+
+    api.stored = history_to_json(History{}, ResumePoint{"extruder_calibration", 0, 2});
+    auto& history = CalibrationHistory::instance();
     history.clear();
-    get_printer_state().set_hardware(PrinterDiscovery{});
-    set_moonraker_api(previous_api);
+    history.load(api);
+    drain();
+    auto& overlay = helix::ui::get_calibration_routine_overlay();
+    CHECK_FALSE(overlay.resume_shown());
+
+    // The routine's tile leads to the page instead.
+    REQUIRE(overlay.open("extruder_calibration"));
+    drain();
+    CHECK(overlay.resume_shown());
+
+    overlay.back(); // gives the routine up
+    drain();
+    process_lvgl(50);
+    CHECK_FALSE(history.resume());
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "routine screen: stopping an armed motor run offers the Klipper restart that "
+                 "clears it",
+                 "[calibration_routines][calibration_hub]") {
+    std::array<lv_obj_t*, kUiPanelCount> panels{};
+    for (auto& p : panels) {
+        p = lv_obj_create(lv_screen_active());
+    }
+    NavigationManager::instance().set_panels(panels.data());
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24, 1000.0);
+    helix::PrinterState state;
+    state.init_subjects(false);
+    MoonrakerAPIMock api(client, state);
+    ScreenGlobalsGuard globals;
+    set_moonraker_api(&api);
+    get_printer_state().init_subjects(false);
+    get_printer_state().set_hardware(kalico_k2());
+    helix::ui::init_calibration_routine_handlers();
+    const auto drain = [] { helix::ui::UpdateQueue::instance().drain_until_empty(); };
+
+    auto& overlay = helix::ui::get_calibration_routine_overlay();
+    REQUIRE(overlay.open("motor_calibration"));
+    drain();
+    overlay.start();
+    drain();
+    // At the hand-move prompt: the firmware waits for the second run.
+    REQUIRE(overlay.busy());
+    overlay.stop();
+    drain();
+    REQUIRE(Modal::get_top() != nullptr);
+    CHECK(client.get_klippy_state() == MoonrakerClientMock::KlippyState::READY);
+    helix::test::answer_top_modal("btn_primary"); // Restart Klipper
+    drain();
+    CHECK(client.get_klippy_state() == MoonrakerClientMock::KlippyState::STARTUP);
+    CHECK_FALSE(overlay.busy());
+
+    overlay.primary(); // Done
+    drain();
+    for (int i = 0; i < 200 && client.get_klippy_state() != MoonrakerClientMock::KlippyState::READY;
+         ++i) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    process_lvgl(50);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
