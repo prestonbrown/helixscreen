@@ -5,7 +5,7 @@
      calibration_intro: the step number in the secondary color, then the text,
      which wraps: static in `text`, or the string subject `bind_text` for a step
      whose text comes from data. 480x272 has no room for them: the intro hides
-     its settings there with settings_micro_hidden="1". -->
+     its settings there with settings_micro_hidden_cond="1". -->
 <component>
   <api>
     <prop name="number" type="string" default="1"/>

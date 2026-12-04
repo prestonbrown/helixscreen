@@ -6853,6 +6853,7 @@ translations:
   '{2}': '{2}'
   '{:.0f} g left': restam {:.0f} g
   '{:.0f} g of {} · {}%': '{:.0f} g de {} · {}%'
+  '{:.0f}% similar': '{:.0f}% de semelhança'
   '{:.0f}-{:.0f} Hz sweep': varredura de {:.0f}-{:.0f} Hz
   '{:.0f}-{:.0f} Hz · about {} min': '{:.0f}-{:.0f} Hz · cerca de {} min'
   '{:.1f} Hz apart': '{:.1f} Hz de diferença'

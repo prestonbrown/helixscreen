@@ -46,7 +46,7 @@
               width="100%" flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false">
         <bind_flag_if_not_eq subject="screws_tilt_state" flag="hidden" ref_value="0"/>
         <calibration_intro name="screws_intro"
-                           settings_micro_hidden="1" left_label="Now" right_label="What it does"
+                           settings_micro_hidden_cond="1" left_label="Now" right_label="What it does"
                            primary_name="btn_start" primary_text="Probe the screws"
                            primary_callback="screws_tilt_start_cb" primary_moves_machine="true"
                            status_subject="screws_tilt_intro_time">
