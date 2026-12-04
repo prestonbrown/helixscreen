@@ -25,6 +25,15 @@
 
 namespace helix {
 
+/// A drying cycle as MMU_HEATER's console report described it.
+struct ReportedDryCycle {
+    happy_hare::DryingReport report;
+    std::time_t end_epoch = 0; ///< wall-clock end from the report's time left, 0 = none
+    /// A drying_state frame has shown its gates drying; until then a frame from before
+    /// the start must not read as the cycle ending.
+    bool seen_live = false;
+};
+
 class HappyHareTestAccess;
 
 /**
@@ -429,6 +438,7 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
 
     // --- AmsSubscriptionBackend hooks ---
     void on_started() override;
+    void on_stopping() override;
     /// The gate map holds the name on every version, the vendor on v4 and
     /// both weights from 4.2: the extras record keeps the rest.
     void configure_lane_record_store_locked(helix::ams::FilamentSlotOverrideStore& store) override {
@@ -520,6 +530,16 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
                                 int unit, std::vector<int> gates = {}, bool rotate = false);
     /// Forget the selected gates of a cycle HelixScreen started. Caller holds mutex_.
     void forget_dry_gates_locked();
+    /// One notify_gcode_response line: a drying report in it describes the running cycle.
+    void on_console_text(std::string_view text);
+    /// The cycle a drying report described for @p unit, or nullptr. Caller holds mutex_.
+    [[nodiscard]] const ReportedDryCycle* reported_dry_cycle_locked(int unit) const;
+    /// Track drying_state's live gates: a cycle's start and end, and which reports still
+    /// describe a running cycle. Caller holds mutex_.
+    void track_drying_live_locked();
+    /// Ask Happy Hare, once per cycle, to describe a cycle nothing has described: one
+    /// started while HelixScreen was not connected. Takes mutex_.
+    void request_dry_report_if_undescribed();
 
     /// UNIT value naming every unit; v4 takes UNIT=ALL on its per-unit commands.
     static constexpr int kAllUnits = -1;
@@ -811,6 +831,15 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     /// Set once a status frame shows one of dry_gates_ queued or active. Until then a
     /// frame describing the moment before the start must not read as the cycle ending.
     bool dry_gates_seen_live_ = false;
+    /// Cycles MMU_HEATER's console report described, by unit (-1: a report that names
+    /// no gates), for a Happy Hare that publishes no `drying` status.
+    std::map<int, ReportedDryCycle> reported_dry_cycles_;
+    /// Whether the last drying_state had a gate queued or active.
+    bool drying_live_ = false;
+    /// When a cycle that nothing described was first seen (0 = none), and whether the
+    /// one query asking Happy Hare to describe it has gone out.
+    std::time_t undescribed_dry_since_ = 0;
+    bool dry_report_requested_ = false;
     std::function<std::time_t()> now_fn_ = [] { return std::time(nullptr); };
     // Dryer enclosure heaters + environment sensors. Happy Hare supports either a
     // single shared enclosure (scalar filament_heater / environment_sensor) OR a

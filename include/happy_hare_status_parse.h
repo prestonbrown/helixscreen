@@ -187,6 +187,30 @@ struct DryingCycle {
     std::optional<double> end_time;
 };
 
+/// A drying cycle as MMU_HEATER's console report describes it. Released Happy Hare
+/// (3.x, 4.x) publishes only `drying_state` in its status, so the cycle's length, time
+/// left, temperature and humidity target reach a client only through this report,
+/// which every MMU_HEATER DRY=1 and every bare MMU_HEATER prints to all clients. A
+/// field is nullopt when the report does not carry it.
+struct DryingReport {
+    /// "Drying filaments in gates: 0,1,2,3"; empty when the report names none.
+    std::vector<int> gates;
+    std::optional<int> time_min;
+    /// A shared heater's time left; with a heater per gate, the longest of the gates
+    /// drying.
+    std::optional<int> remaining_min;
+    /// A shared heater's drying temperature; with a heater per gate, the highest gate
+    /// target.
+    std::optional<float> temp_c;
+    std::optional<float> humidity_target;
+};
+
+/// The drying report in one notify_gcode_response line, or nullopt when the text is
+/// not one. Klipper sends a multi-line respond_info as one "// a\n// b" string, and a
+/// report opens with "MMU filament drying cycle started:" or "MMU is in filament drying
+/// cycle:".
+[[nodiscard]] std::optional<DryingReport> parse_drying_report(std::string_view text);
+
 /// `drying_state`: an object (KMS) or one string per gate (EMU).
 struct DryingDelta {
     std::optional<DryingObjectDelta> object;

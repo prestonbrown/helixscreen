@@ -389,6 +389,11 @@ class AmsBackendHappyHareTestHelper : public AmsBackendHappyHare {
         handle_status_update(notification);
     }
 
+    /// One notify_gcode_response line, as the console handler hands it on.
+    void feed_console(const std::string& text) {
+        HappyHareTestAccess::console_text(*this, text);
+    }
+
     void set_selector_type(const std::string& type) {
         HappyHareTestAccess::selector_type(*this) = type;
     }

@@ -189,11 +189,12 @@ class AmsEnvironmentOverlay : public OverlayBase {
     /// keypad hands only a value and this overlay.
     DryerField keypad_field_ = DryerField::Temperature;
 
-    /// The temperature and duration text the fields were filled with from the running
+    /// The temperature, duration and humidity text the fields were filled with from the running
     /// cycle, and whether a cycle was running at the last publish. A cycle that starts
     /// fills the fields; one that is running refills them until the user edits one.
     std::string cycle_temp_text_;
     std::string cycle_duration_text_;
+    std::string cycle_humidity_text_;
     bool cycle_was_active_ = false;
 
     /// Set once the user types a dryer value, cleared when the overlay is shown again

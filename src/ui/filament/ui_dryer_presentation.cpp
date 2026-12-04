@@ -14,8 +14,11 @@ std::string drying_status_text(const DryerInfo& dryer) {
     const bool heating = dryer.phase == DryingPhase::Heating && dryer.target_temp_c > 0.0f;
     const char* phase = heating ? lv_tr("Heating") : lv_tr("Drying");
     std::string text = phase;
-    text += kDryingTextSeparator;
-    text += drying_time_left_text(dryer.remaining_min);
+    // 0 is a cycle whose end the dryer does not report.
+    if (dryer.remaining_min > 0) {
+        text += kDryingTextSeparator;
+        text += drying_time_left_text(dryer.remaining_min);
+    }
     return text;
 }
 

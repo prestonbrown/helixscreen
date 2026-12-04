@@ -577,3 +577,72 @@ TEST_CASE("ams_action_from_string maps every Happy Hare action, unknown to IDLE"
         CHECK(ams_action_from_string(text) == action);
     }
 }
+
+// MMU_HEATER's console report: the only place released Happy Hare states a cycle's
+// time and settings. Text as Klipper's respond_info frames it, one string per report.
+
+TEST_CASE("Happy Hare drying report reads a shared heater's cycle",
+          "[happy_hare][status_parse][drying_report]") {
+    const auto r =
+        happy_hare::parse_drying_report("// MMU filament drying cycle started:\n"
+                                        "// Drying filaments in gates: 0,1,2,3\n"
+                                        "// Cycle time: 5 hours (remaining: 4 hours 59 minutes)\n"
+                                        "// Target humidity: 15.0% (current: 17.0%)\n"
+                                        "// Drying temp: 35.0\xC2\xB0"
+                                        "C (current: 28.5\xC2\xB0"
+                                        "C)\n"
+                                        "// Venting not operational (heater_vent_interval is 0)");
+    REQUIRE(r);
+    CHECK(r->gates == std::vector<int>{0, 1, 2, 3});
+    CHECK(r->time_min == 300);
+    CHECK(r->remaining_min == 299);
+    CHECK(r->humidity_target == 15.0f);
+    CHECK(r->temp_c == 35.0f);
+}
+
+TEST_CASE("Happy Hare drying report reads the status form and every duration wording",
+          "[happy_hare][status_parse][drying_report]") {
+    const auto at = [](const char* cycle) {
+        return happy_hare::parse_drying_report(
+            std::string("// MMU is in filament drying cycle:\n// Cycle time: ") + cycle);
+    };
+    CHECK(at("1 hour (remaining: 1 minute)")->remaining_min == 1);
+    CHECK(at("1 hour (remaining: 1 minute)")->time_min == 60);
+    CHECK(at("45 minutes (remaining: <1 minute)")->remaining_min == 0);
+    CHECK(at("2 hours 30 minutes (remaining: 2 hours)")->time_min == 150);
+    CHECK(at("2 hours 30 minutes (remaining: 2 hours)")->remaining_min == 120);
+}
+
+TEST_CASE("Happy Hare drying report reads per-gate heaters in both versions' wording",
+          "[happy_hare][status_parse][drying_report]") {
+    // Happy Hare 3 spells the humidity target "Humidty".
+    const char* humidity = GENERATE("Humidity", "Humidty");
+    const auto r = happy_hare::parse_drying_report(
+        std::string("// MMU filament drying cycle started:\n"
+                    "// Drying filaments in gates: 0,2\n"
+                    "// Per-gate dryer mode (max concurrent heaters: 2). ") +
+        humidity +
+        " target 20.0%\n"
+        "// Gate 0: Drying PLA 41.0\xC2\xB0"
+        "C (target 50.0\xC2\xB0"
+        "C), humidity 30.0%, 1 hour 10 minutes remaining\n"
+        "// Gate 2: Drying PETG 52.0\xC2\xB0"
+        "C (target 65.0\xC2\xB0"
+        "C), 3 hours remaining");
+    REQUIRE(r);
+    CHECK(r->gates == std::vector<int>{0, 2});
+    CHECK(r->humidity_target == 20.0f);
+    // The cycle runs until its last gate is done, at the hottest gate's target.
+    CHECK(r->remaining_min == 180);
+    CHECK(r->temp_c == 65.0f);
+    CHECK_FALSE(r->time_min);
+}
+
+TEST_CASE("Happy Hare drying report ignores every other console line",
+          "[happy_hare][status_parse][drying_report]") {
+    CHECK_FALSE(happy_hare::parse_drying_report("// Not in drying cycle and heater is off"));
+    // A report's lines without its opening line are not taken as one.
+    CHECK_FALSE(happy_hare::parse_drying_report("// Cycle time: 5 hours (remaining: 1 hour)"));
+    CHECK_FALSE(happy_hare::parse_drying_report("// Drying cycle terminated because humidity "
+                                                "goal 25.0% reached"));
+}

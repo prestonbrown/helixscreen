@@ -36,6 +36,9 @@ TEST_CASE_METHOD(HelixTestFixture, "The drying status line says what the dryer i
         d.target_temp_c = 0.0f;
         CHECK(drying_status_text(d) == "Drying \xC2\xB7 30 min left");
     }
+    SECTION("a cycle whose end is not known shows no time left") {
+        CHECK(drying_status_text(running(DryingPhase::Holding, 0)) == "Drying");
+    }
     SECTION("an idle dryer has no status line") {
         DryerInfo d = running(DryingPhase::Heating, 30);
         d.active = false;

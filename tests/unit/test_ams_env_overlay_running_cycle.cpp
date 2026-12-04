@@ -28,6 +28,7 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -59,8 +60,10 @@ class RunningCycleMock : public AmsBackendMock {
         d.active = active;
         d.current_temp_c = 41.0f;
         d.target_temp_c = target_c;
-        d.duration_min = 240;
-        d.remaining_min = 150;
+        d.duration_min = duration_min;
+        d.remaining_min = remaining_min;
+        d.cycle_humidity_target = humidity_target;
+        d.supports_humidity_target = humidity_capable;
         d.supports_live_temp = live_temp_;
         d.supports_live_duration = live_duration_;
         return d;
@@ -92,6 +95,10 @@ class RunningCycleMock : public AmsBackendMock {
 
     bool active = true;
     float target_c = 45.0f;
+    int duration_min = 240;
+    int remaining_min = 150;
+    std::optional<float> humidity_target;
+    bool humidity_capable = false;
     std::vector<Start> starts;
     std::vector<Start> updates;
     int stops = 0;
@@ -222,6 +229,24 @@ TEST_CASE_METHOD(RunningCycleFixture, "The dryer fields show the cycle that is r
     CHECK_FALSE(lv_obj_has_state(find_widget("temp_input"), LV_STATE_DISABLED));
 }
 
+TEST_CASE_METHOD(RunningCycleFixture,
+                 "The dryer fields show only what is known of a cycle started elsewhere",
+                 "[ams][dryer][overlay][dryer_cycle]") {
+    auto* backend = show(false, false, false);
+    REQUIRE(input_text("duration_input") == "2.5");
+
+    // The dryer names the cycle's humidity target but not its length.
+    backend->duration_min = 0;
+    backend->remaining_min = 0;
+    backend->humidity_target = 15.0f;
+    get_ams_environment_overlay().refresh();
+    helix::ui::UpdateQueue::instance().drain();
+
+    CHECK(input_text("temp_input") == "45");
+    CHECK(input_text("duration_input").empty());
+    CHECK(input_text("humidity_target_input") == "15");
+}
+
 TEST_CASE_METHOD(RunningCycleFixture, "A cycle that starts while the page is open fills the fields",
                  "[ams][dryer][overlay][dryer_cycle]") {
     auto* backend = show(false, false, false);
@@ -289,6 +314,24 @@ TEST_CASE_METHOD(RunningCycleFixture, "A dryer that retargets a running cycle ap
     CHECK(backend->updates[0].temp_c == 55.0f);
     // The clock was not edited, so it is left alone.
     CHECK(backend->updates[0].duration_min == -1);
+}
+
+TEST_CASE_METHOD(RunningCycleFixture,
+                 "The cycle's own humidity target in its field does not force a restart",
+                 "[ams][dryer][overlay][dryer_cycle]") {
+    auto* backend = show(true, false, true);
+    backend->humidity_capable = true;
+    backend->humidity_target = 15.0f;
+    get_ams_environment_overlay().refresh();
+    helix::ui::UpdateQueue::instance().drain();
+    REQUIRE(input_text("humidity_target_input") == "15");
+
+    type_temp_55();
+    press_apply();
+    CHECK(ModalStack::instance().top_dialog() == nullptr);
+    CHECK(backend->starts.empty());
+    REQUIRE(backend->updates.size() == 1);
+    CHECK(backend->updates[0].temp_c == 55.0f);
 }
 
 TEST_CASE_METHOD(RunningCycleFixture,

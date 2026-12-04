@@ -51,6 +51,9 @@ class HappyHareTestAccess {
     template <class B> static auto& user_overrides(B& b) {
         return b.user_overrides_;
     }
+    template <class B> static void console_text(B& b, std::string_view text) {
+        b.on_console_text(text);
+    }
     template <class B> static auto& now_fn(B& b) {
         return b.now_fn_;
     }
