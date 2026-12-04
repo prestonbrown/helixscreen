@@ -7981,6 +7981,54 @@ TEST_CASE_METHOD(HhDryer, "Happy Hare cycle nothing described shows no time and 
     CHECK(helper.get_dryer_info(0).cycle_humidity_target == 25.0f);
 }
 
+TEST_CASE_METHOD(HhDryer, "Happy Hare end-of-cycle line ends the cycle at once",
+                 "[ams][happy_hare][dryer][drying_report]") {
+    helper.test_parse_mmu_state(kAllGatesDrying);
+    helper.feed_console(kConsoleDryStart);
+    REQUIRE(helper.get_dryer_info(0).remaining_min == 299);
+
+    // Happy Hare 3 and 4 log this as the cycle stops, before drying_state moves on.
+    helper.feed_console("// Drying cycle terminated because humidity goal 15.0% reached");
+    const DryerInfo d = helper.get_dryer_info(0);
+    CHECK(d.remaining_min == 0);
+    CHECK(d.duration_min == 0);
+    CHECK_FALSE(d.cycle_humidity_target);
+    // An ended cycle is not one to ask about.
+    wall += 5;
+    helper.test_parse_mmu_state({{"action", "Idle"}});
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(heater_queries(helper.captured_gcodes) == 0);
+}
+
+TEST_CASE_METHOD(HhDryer, "Happy Hare cycle nothing described is not asked about mid-print",
+                 "[ams][happy_hare][dryer][drying_report]") {
+    bool printing = true;
+    HappyHareTestAccess::job_running_fn(helper) = [&printing] { return printing; };
+    helper.test_parse_mmu_state(kAllGatesDrying);
+    for (int i = 0; i < 3; ++i) {
+        wall += 5;
+        helper.test_parse_mmu_state({{"action", "Idle"}});
+        helix::ui::UpdateQueue::instance().drain();
+    }
+    CHECK(heater_queries(helper.captured_gcodes) == 0);
+
+    printing = false;
+    wall += 5;
+    helper.test_parse_mmu_state({{"action", "Idle"}});
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(heater_queries(helper.captured_gcodes) == 1);
+}
+
+TEST_CASE_METHOD(HhDryer, "Happy Hare that publishes drying is never asked for a report",
+                 "[ams][happy_hare][dryer][drying_report]") {
+    helper.test_parse_mmu_state(
+        {{"drying_state", {"active", "active", "active", "active"}}, {"drying", {nullptr}}});
+    wall += 5;
+    helper.test_parse_mmu_state({{"action", "Idle"}});
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(heater_queries(helper.captured_gcodes) == 0);
+}
+
 TEST_CASE("Happy Hare drying report arrives through the console",
           "[ams][happy_hare][dryer][drying_report]") {
     helix::test::FakeMoonrakerClient client;

@@ -58,6 +58,9 @@ class HappyHareTestAccess {
     template <class B> static void console_text(B& b, std::string_view text) {
         b.on_console_text(text);
     }
+    template <class B> static auto& job_running_fn(B& b) {
+        return b.job_running_fn_;
+    }
     template <class B> static auto& now_fn(B& b) {
         return b.now_fn_;
     }

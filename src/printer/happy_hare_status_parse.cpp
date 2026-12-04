@@ -686,6 +686,9 @@ MmuStatusDelta parse_mmu_status(const nlohmann::json& mmu) {
         d.sensors = read_sensors(mmu["sensors"]);
     }
 
+    if (mmu.contains("drying")) {
+        d.drying_published = true;
+    }
     if (mmu.contains("drying_state")) {
         const auto& drying = mmu["drying_state"];
         if (drying.is_object()) {
@@ -721,24 +724,42 @@ MmuStatusDelta parse_mmu_status(const nlohmann::json& mmu) {
 
 namespace {
 
-/// Minutes from MMU_HEATER's "4 hours 59 minutes" / "1 hour" / "<1 minute" wording.
+// MMU_HEATER's report and the drying manager's end-of-cycle lines, word for word as
+// Happy Hare 3 (extras/mmu/mmu_environment_manager.py) and 4 (extras/mmu/commands/
+// mmu_heater.py, extras/mmu/unit/mmu_environment_manager.py) print them. A line that
+// does not match exactly leaves its field unknown.
+
+constexpr std::string_view kReportStarted = "MMU filament drying cycle started:";
+constexpr std::string_view kReportStatus = "MMU is in filament drying cycle:";
+
+/// Minutes from Happy Hare's _format_minutes(): "N hour(s)", "N minute(s)", both in
+/// that order, or "<1 minute". Any other wording is nullopt.
 std::optional<int> parse_report_minutes(std::string_view text) {
+    text = tio::trim(text);
+    if (text == "<1 minute") {
+        return 0;
+    }
     const auto words = tio::split_ws(text);
-    std::optional<int> total;
-    for (size_t i = 0; i < words.size(); ++i) {
-        if (words[i] == "<1") {
-            total = total.value_or(0);
-            continue;
-        }
+    if (words.empty() || words.size() % 2 != 0 || words.size() > 4) {
+        return std::nullopt;
+    }
+    int total = 0;
+    bool saw_minutes = false;
+    for (size_t i = 0; i < words.size(); i += 2) {
         const auto n = tio::parse_int<int>(words[i]);
-        if (!n || i + 1 >= words.size()) {
-            continue;
+        if (!n || *n <= 0) {
+            return std::nullopt;
         }
         const std::string_view unit = words[i + 1];
-        if (unit.substr(0, 4) == "hour") {
-            total = total.value_or(0) + *n * 60;
-        } else if (unit.substr(0, 6) == "minute") {
-            total = total.value_or(0) + *n;
+        const bool hours = unit == (*n == 1 ? "hour" : "hours");
+        const bool minutes = unit == (*n == 1 ? "minute" : "minutes");
+        if (hours && i == 0) {
+            total += *n * 60;
+        } else if (minutes && !saw_minutes) {
+            total += *n;
+            saw_minutes = true;
+        } else {
+            return std::nullopt;
         }
     }
     return total;
@@ -752,18 +773,74 @@ std::optional<std::string_view> after_prefix(std::string_view line, std::string_
     return line.substr(prefix.size());
 }
 
-/// The number that follows @p marker anywhere in @p line.
-std::optional<float> number_after(std::string_view line, std::string_view marker) {
+/// The number @p text opens with, when @p unit follows it directly ("35.0°C", "15.0%").
+std::optional<float> number_with_unit(std::string_view text, std::string_view unit) {
+    const auto value = tio::scan_number<float>(text);
+    if (!value || text.substr(0, unit.size()) != unit) {
+        return std::nullopt;
+    }
+    return value;
+}
+
+/// The number with @p unit that follows @p marker in @p line.
+std::optional<float> number_after(std::string_view line, std::string_view marker,
+                                  std::string_view unit) {
     const size_t at = line.find(marker);
     if (at == std::string_view::npos) {
         return std::nullopt;
     }
-    return tio::parse_leading<float>(line.substr(at + marker.size()));
+    return number_with_unit(line.substr(at + marker.size()), unit);
 }
 
-template <typename T> void keep_max(std::optional<T>& slot, std::optional<T> value) {
-    if (value && (!slot || *value > *slot)) {
-        slot = value;
+/// One "Gate N: ..." line of a report on per-gate heaters.
+struct GateLine {
+    bool drying = false; ///< active: neither queued nor finished
+    bool queued = false;
+    std::optional<float> target_c;
+    std::optional<int> remaining_min;
+};
+
+std::optional<GateLine> parse_gate_line(std::string_view line) {
+    auto rest = after_prefix(line, "Gate ");
+    if (!rest) {
+        return std::nullopt;
+    }
+    const size_t colon = rest->find(": ");
+    if (colon == std::string_view::npos || !tio::parse_int<int>(rest->substr(0, colon))) {
+        return std::nullopt;
+    }
+    const std::string_view body = rest->substr(colon + 2);
+    GateLine g;
+    if (const auto queued = after_prefix(body, "(queued waiting for heater slot, target ")) {
+        g.queued = true;
+        g.target_c = number_with_unit(*queued, "\xC2\xB0"
+                                               "C)");
+        return g;
+    }
+    if (body.substr(0, 1) == "(") {
+        return g; // "(complete, ...)" / "(cancelled ...)": this gate is done
+    }
+    // "Drying PLA 41.0°C (target 50.0°C), humidity 30.0%, 2 hours remaining", each part
+    // present only when Happy Hare has it.
+    g.drying = true;
+    g.target_c = number_after(body, "(target ",
+                              "\xC2\xB0"
+                              "C)");
+    constexpr std::string_view kRemaining = " remaining";
+    if (body.size() > kRemaining.size() &&
+        body.substr(body.size() - kRemaining.size()) == kRemaining) {
+        const std::string_view head = body.substr(0, body.size() - kRemaining.size());
+        const size_t comma = head.rfind(", ");
+        g.remaining_min =
+            parse_report_minutes(comma == std::string_view::npos ? head : head.substr(comma + 2));
+    }
+    return g;
+}
+
+/// A line of @p text with Klipper's "// " taken off.
+template <typename Fn> void for_each_report_line(std::string_view text, Fn&& fn) {
+    for (std::string_view raw : tio::lines(text)) {
+        fn(tio::trim(strip_respond_info_prefix(tio::trim(raw))));
     }
 }
 
@@ -771,57 +848,86 @@ template <typename T> void keep_max(std::optional<T>& slot, std::optional<T> val
 
 std::optional<DryingReport> parse_drying_report(std::string_view text) {
     std::optional<DryingReport> report;
-    for (std::string_view raw : tio::lines(text)) {
-        const std::string_view line = tio::trim(strip_respond_info_prefix(tio::trim(raw)));
-        if (line == "MMU filament drying cycle started:" ||
-            line == "MMU is in filament drying cycle:") {
+    // Per-gate heaters: the cycle's end is its last gate's, and its temperature its
+    // hottest gate's. One gate whose value is missing makes the whole value unknown.
+    bool gate_lines = false;
+    bool end_unknown = false;
+    bool temp_unknown = false;
+    std::optional<int> latest_end;
+    std::optional<float> hottest;
+    for_each_report_line(text, [&](std::string_view line) {
+        if (line == kReportStarted || line == kReportStatus) {
             report.emplace();
-            continue;
+            return;
         }
         if (!report) {
-            continue;
+            return;
         }
-        if (const auto gates = after_prefix(line, "Drying filaments in gates:")) {
+        if (const auto gates = after_prefix(line, "Drying filaments in gates: ")) {
+            std::vector<int> parsed;
             for (std::string_view g : tio::lines(*gates, ',')) {
-                if (const auto gate = tio::parse_int<int>(tio::trim(g))) {
-                    report->gates.push_back(*gate);
+                const auto gate = tio::parse_int<int>(g);
+                if (!gate) {
+                    return; // an unreadable list names no gates
                 }
+                parsed.push_back(*gate);
             }
-        } else if (const auto cycle = after_prefix(line, "Cycle time:")) {
+            report->gates = std::move(parsed);
+        } else if (const auto cycle = after_prefix(line, "Cycle time: ")) {
             // "5 hours (remaining: 4 hours 59 minutes)"
-            const size_t open = cycle->find("(remaining:");
-            report->time_min = parse_report_minutes(cycle->substr(0, open));
-            if (open != std::string_view::npos) {
-                const std::string_view rest = cycle->substr(open + 11);
-                report->remaining_min = parse_report_minutes(rest.substr(0, rest.find(')')));
+            const size_t open = cycle->find(" (remaining: ");
+            if (open != std::string_view::npos && cycle->back() == ')') {
+                report->time_min = parse_report_minutes(cycle->substr(0, open));
+                report->remaining_min =
+                    parse_report_minutes(cycle->substr(open + 13, cycle->size() - open - 14));
             }
-        } else if (const auto humidity = after_prefix(line, "Target humidity:")) {
-            report->humidity_target = tio::parse_leading<float>(*humidity);
-        } else if (const auto temp = after_prefix(line, "Drying temp:")) {
-            report->temp_c = tio::parse_leading<float>(*temp);
-        } else if (line.substr(0, 15) == "Per-gate dryer ") {
-            // "...heaters: 2). Humidity target 15.0%"; Happy Hare 3 spells it "Humidty".
-            for (const std::string_view marker : {"Humidity target ", "Humidty target "}) {
-                if (const auto v = number_after(line, marker)) {
+        } else if (const auto humidity = after_prefix(line, "Target humidity: ")) {
+            report->humidity_target = number_with_unit(*humidity, "%");
+        } else if (const auto temp = after_prefix(line, "Drying temp: ")) {
+            report->temp_c = number_with_unit(*temp, "\xC2\xB0"
+                                                     "C");
+        } else if (after_prefix(line, "Per-gate dryer mode (")) {
+            // Happy Hare 3 spells it "Humidty".
+            for (const std::string_view marker : {"). Humidity target ", "). Humidty target "}) {
+                if (const auto v = number_after(line, marker, "%")) {
                     report->humidity_target = v;
                 }
             }
-        } else if (line.substr(0, 5) == "Gate " &&
-                   line.find(": Drying ") != std::string_view::npos) {
-            // "Gate 0: Drying PLA 45.0°C (target 50.0°C), humidity 20.0%, 2 hours remaining"
-            keep_max(report->temp_c, number_after(line, "(target "));
-            constexpr std::string_view kRemaining = " remaining";
-            if (line.size() > kRemaining.size() &&
-                line.substr(line.size() - kRemaining.size()) == kRemaining) {
-                const std::string_view head = line.substr(0, line.size() - kRemaining.size());
-                const size_t comma = head.rfind(", ");
-                if (comma != std::string_view::npos) {
-                    keep_max(report->remaining_min, parse_report_minutes(head.substr(comma + 2)));
+        } else if (const auto gate = parse_gate_line(line)) {
+            gate_lines = true;
+            if (gate->queued || gate->drying) {
+                if (gate->target_c) {
+                    hottest = std::max(hottest.value_or(*gate->target_c), *gate->target_c);
+                } else {
+                    temp_unknown = true;
                 }
             }
+            // A queued gate has not started, so the cycle's end is not known yet.
+            if (gate->queued || (gate->drying && !gate->remaining_min)) {
+                end_unknown = true;
+            } else if (gate->drying) {
+                latest_end =
+                    std::max(latest_end.value_or(*gate->remaining_min), *gate->remaining_min);
+            }
         }
+    });
+    if (report && gate_lines) {
+        report->remaining_min = end_unknown ? std::nullopt : latest_end;
+        report->temp_c = temp_unknown ? std::nullopt : hottest;
     }
     return report;
+}
+
+bool parse_drying_cycle_ended(std::string_view text) {
+    bool ended = false;
+    for_each_report_line(text, [&ended](std::string_view line) {
+        ended = ended || line == "Filament drying stopped" || line == "Cancelled drying cycle" ||
+                line == "Drying cycle complete (all gates)" ||
+                line == "Drying cycle stopped (all selected gates cancelled)" ||
+                after_prefix(line, "Drying cycle complete. Final humidity: ") ||
+                after_prefix(line, "Drying cycle terminated because humidity goal ");
+    });
+    return ended;
 }
 
 } // namespace helix::happy_hare

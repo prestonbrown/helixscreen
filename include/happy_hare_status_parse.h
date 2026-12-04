@@ -180,8 +180,14 @@ struct DryingReport {
 /// The drying report in one notify_gcode_response line, or nullopt when the text is
 /// not one. Klipper sends a multi-line respond_info as one "// a\n// b" string, and a
 /// report opens with "MMU filament drying cycle started:" or "MMU is in filament drying
-/// cycle:".
+/// cycle:". Only Happy Hare's exact wording is read: a line worded any other way leaves
+/// its field unknown, never a guessed number.
 [[nodiscard]] std::optional<DryingReport> parse_drying_report(std::string_view text);
+
+/// Whether one notify_gcode_response line says the whole drying cycle ended: it
+/// completed, reached its humidity goal, or was cancelled. "Cancelled drying for gates:"
+/// ends only those gates and is not one.
+[[nodiscard]] bool parse_drying_cycle_ended(std::string_view text);
 
 /// `drying_state`: an object (KMS) or one string per gate (EMU).
 struct DryingDelta {
@@ -196,6 +202,9 @@ struct MmuStatusDelta {
     MmuTelemetryDelta telemetry;
     std::optional<MmuSensorsDelta> sensors;
     std::optional<DryingDelta> drying;
+    /// The frame carries `drying` (Happy Hare development builds), which describes every
+    /// drying cycle in the status itself.
+    bool drying_published = false;
     /// The endless-spool ENABLE bit, from `endless_spool_enabled` or its older
     /// spelling `endless_spool`.
     std::optional<bool> endless_spool_enabled;
