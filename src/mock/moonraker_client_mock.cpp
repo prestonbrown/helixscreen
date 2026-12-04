@@ -1524,6 +1524,7 @@ void MoonrakerClientMock::Impl::dispatch_bed_mesh_update() {
 
 void MoonrakerClientMock::Impl::disconnect_body() {
     spdlog::info("[MoonrakerClientMock] Simulating disconnection");
+    host_boot_.store(std::chrono::steady_clock::now());
     stop_temperature_simulation(false);
     set_connection_state(ConnectionState::DISCONNECTED);
     sim_link_down_ = true;

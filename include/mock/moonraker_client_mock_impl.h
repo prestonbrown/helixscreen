@@ -1518,6 +1518,11 @@ class MoonrakerClientMock::Impl {
     void set_openams_spoolman(bool present) {
         openams_spoolman_ = present;
     }
+    /// Real seconds since the simulated host last booted (host_boot_).
+    [[nodiscard]] double host_uptime_seconds() const {
+        return std::chrono::duration<double>(std::chrono::steady_clock::now() - host_boot_.load())
+            .count();
+    }
     [[nodiscard]] bool openams_spoolman() const {
         return openams_spoolman_;
     }
@@ -2867,6 +2872,10 @@ class MoonrakerClientMock::Impl {
     /// The axes MOTOR_CALIBRATE last asked to have positioned; a Klipper
     /// restart forgets them, as the port's MotorControl does.
     std::string motor_confirm_axes_;
+    /// When the simulated host last booted: construction, and every simulated
+    /// link drop, which stands in for the printer's power going off.
+    /// machine.proc_stats reports system_uptime from it, in real seconds.
+    std::atomic<std::chrono::steady_clock::time_point> host_boot_{std::chrono::steady_clock::now()};
     GcodeResult gcode_testz(const std::string& gcode);
     GcodeResult gcode_accept(const std::string& gcode);
     GcodeResult gcode_abort(const std::string& gcode);

@@ -1050,6 +1050,23 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
 
     // machine.system_info - Get OS/system information
     // https://moonraker.readthedocs.io/en/latest/web_api/#get-system-info
+    // machine.proc_stats: the host's uptime, from the mock's simulated boot.
+    registry["machine.proc_stats"] =
+        [](MoonrakerClientMock* self, const json& /*params*/,
+           helix::SharedCallback<void(const json&)> success_cb,
+           helix::SharedCallback<void(const MoonrakerError&)> /*error_cb*/) -> bool {
+        const double uptime = self->impl().host_uptime_seconds();
+        json response = {{"jsonrpc", "2.0"},
+                         {"result",
+                          {{"moonraker_stats", json::array()},
+                           {"system_uptime", uptime},
+                           {"websocket_connections", 1}}}};
+        if (success_cb) {
+            success_cb(response);
+        }
+        return true;
+    };
+
     registry["machine.system_info"] =
         [](MoonrakerClientMock* /*self*/, const json& /*params*/,
            helix::SharedCallback<void(const json&)> success_cb,

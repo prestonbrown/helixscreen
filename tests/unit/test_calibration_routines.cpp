@@ -21,10 +21,12 @@
 #include "calibration_history_store.h"
 #include "calibration_routines.h"
 #include "config.h"
+#include "connection_state.h"
 #include "core/update_queue.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "printer_discovery.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
 #include "scripted_step.h"
 
@@ -942,6 +944,72 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(api.emergency_stops == 0);
     const auto sent = api.held_gcodes();
     CHECK(std::find(sent.begin(), sent.end(), "M112") == sent.end());
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "routine screen: a mock power cycle brings the extruder routine to its offset "
+                 "stage",
+                 "[calibration_routines][calibration_hub]") {
+    std::array<lv_obj_t*, kUiPanelCount> panels{};
+    for (auto& p : panels) {
+        p = lv_obj_create(lv_screen_active());
+    }
+    NavigationManager::instance().set_panels(panels.data());
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+    client.connect("ws://mock/websocket", []() {}, []() {});
+    helix::PrinterState state;
+    state.init_subjects(false);
+    MoonrakerAPIMock api(client, state);
+    ScreenGlobalsGuard globals;
+    set_moonraker_api(&api);
+    get_printer_state().init_subjects(false);
+    get_printer_state().set_hardware(kalico_k2());
+    helix::ui::init_calibration_routine_handlers();
+    const auto drain = [] { helix::ui::UpdateQueue::instance().drain_until_empty(); };
+    auto& net = get_printer_state().network_state();
+    lv_subject_t* connection = net.get_printer_connection_state_subject();
+    const auto connected_and_ready = [&](double eventtime) {
+        net.apply_webhooks(json{{"state", "ready"}}, eventtime, false, net.klippy_epoch());
+        net.mark_klippy_state_live();
+        lv_subject_set_int(connection, static_cast<int>(ConnectionState::CONNECTED));
+    };
+    // The API sends to a connected client only with its own state's Klipper ready.
+    state.set_klippy_state_sync(helix::KlippyState::READY);
+    connected_and_ready(1.0);
+    client.clear_gcode_script_history();
+
+    auto& overlay = helix::ui::get_calibration_routine_overlay();
+    REQUIRE(overlay.open("extruder_calibration"));
+    drain();
+    overlay.start();
+    drain();
+    REQUIRE(overlay.awaiting_power_cycle());
+
+    // The mock's stand-in for the power going off and on: its link drops,
+    // which restarts its host's uptime, and comes back with Klipper ready.
+    client.disconnect();
+    lv_subject_set_int(connection, static_cast<int>(ConnectionState::DISCONNECTED));
+    drain();
+    client.connect("ws://mock/websocket", []() {}, []() {});
+    state.set_klippy_state_sync(helix::KlippyState::READY);
+    net.reset_klippy_state_freshness();
+    connected_and_ready(2.0);
+    drain();
+
+    CHECK_FALSE(overlay.awaiting_power_cycle());
+    CHECK(std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "cal_routine_phase"))) ==
+          "The printer is back. Continue with the offset stage.");
+    // Nothing goes out until the owner taps Continue.
+    CHECK(client.gcode_script_history() ==
+          std::vector<std::string>{"MOTOR_CALIBRATE AXIS=E STAGE=encoder"});
+    overlay.primary(); // Continue
+    drain();
+    CHECK(client.gcode_script_history() ==
+          std::vector<std::string>{"MOTOR_CALIBRATE AXIS=E STAGE=encoder",
+                                   "MOTOR_CALIBRATE AXIS=E STAGE=offset"});
+    overlay.primary(); // Done
+    drain();
+    process_lvgl(50);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,

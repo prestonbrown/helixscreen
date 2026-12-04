@@ -448,6 +448,13 @@ Pair it with `HELIX_MOCK_REMOTE_PRINTER=1` and a fresh `HELIX_CONFIG_DIR` to wat
 HELIX_MOCK_REMOTE_PRINTER=1 HELIX_MOCK_HOME_LAYOUT=/tmp/layout.json ./build/bin/helix-screen --test -vv
 ```
 
+### Simulated host uptime
+
+The mock answers `machine.proc_stats` with a `system_uptime` counted in real seconds from its
+construction, restarted by every simulated link drop (`disconnect()`), which stands in for the
+printer's power going off. A calibration routine's power cycle (`docs/devel/CALIBRATION.md`
+§ "Firmware Routines") checks that uptime, so a drop and reconnect completes it under `--test`.
+
 ### `HELIX_MOCK_CALIBRATION_HISTORY`
 
 A JSON file holding the calibration history document (`helix-screen` / `calibration_history`,
