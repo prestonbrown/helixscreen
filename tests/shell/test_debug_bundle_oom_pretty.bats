@@ -175,3 +175,20 @@ JSON
     contains "Debug Bundle: CODE" "$output"
     lacks "Kernel OOM / Memory Fragmentation" "$output"
 }
+
+@test "debug-bundle pretty: a stored touch range reads as calibrated without an affine (#2252)" {
+    cat > "$BUNDLE_FIXTURE" <<'JSON'
+{
+  "version": "1.2.0",
+  "timestamp": "2026-12-03T12:00:00Z",
+  "printer": {"model": "FLSUN T1 Pro"},
+  "system": {"platform": "armv7", "cpu_cores": 2, "total_ram_mb": 715, "uptime_seconds": 60},
+  "settings": {"input": {"calibration": {"valid": false},
+                         "touch_range": {"min_x": -19, "max_x": 486, "valid": true}}}
+}
+JSON
+    run "$FAKE_ROOT/scripts/debug-bundle.sh" CODE --pretty
+    [ "$status" -eq 0 ]
+    contains "Touch cal:  range calibrated" "$output"
+    lacks "NOT calibrated" "$output"
+}
