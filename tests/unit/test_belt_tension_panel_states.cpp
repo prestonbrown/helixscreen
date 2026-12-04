@@ -572,6 +572,25 @@ TEST_CASE("Start settles, then runs A then B and lands on RESULTS", "[belt][pane
     CHECK(marks_b.front().freq_hz == Catch::Approx(98.0f).margin(1.0f));
 }
 
+TEST_CASE("a finished sweep goes into the calibration history and the caption", "[belt][panel]") {
+    BeltPanelFixture fx;
+    auto& history = helix::calibration::CalibrationHistory::instance();
+    history.clear();
+    fx.mock().impl().set_belt_peaks_hz(104.0f, 98.0f);
+    REQUIRE(fx.wait_gate_open());
+
+    fx.panel().handle_start_clicked();
+    REQUIRE(fx.pump_until_state(static_cast<int>(BeltTensionPanel::ViewState::RESULTS)));
+
+    const auto* entry = history.entry("belt_compare");
+    REQUIRE(entry != nullptr);
+    CHECK(entry->summary.find('%') != std::string::npos);
+    const auto when = helix::calibration::last_run_month_day("belt_compare");
+    REQUIRE(when.has_value());
+    CHECK(fx.text("bt_intro_caption").find(*when) != std::string::npos);
+    history.clear();
+}
+
 TEST_CASE("a full sweep keeps both curves", "[belt][panel]") {
     BeltPanelFixture fx;
     REQUIRE(fx.wait_gate_open());

@@ -6547,6 +6547,7 @@
   <translation tag="{2}" zh="{2}"/>
   <translation tag="{:.0f} g left" zh="剩余 {:.0f} g"/>
   <translation tag="{:.0f} g of {} · {}%" zh="{:.0f} g / {} · {}%"/>
+  <translation tag="{:.0f}% similar" zh="相似度 {:.0f}%"/>
   <translation tag="{:.0f}-{:.0f} Hz sweep" zh="{:.0f}-{:.0f} Hz 扫频"/>
   <translation tag="{:.0f}-{:.0f} Hz · about {} min" zh="{:.0f}-{:.0f} Hz · 约 {} 分钟"/>
   <translation tag="{:.1f} Hz apart" zh="相差 {:.1f} Hz"/>

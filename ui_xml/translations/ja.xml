@@ -6547,6 +6547,7 @@
   <translation tag="{2}" ja="{2}"/>
   <translation tag="{:.0f} g left" ja="残り {:.0f} g"/>
   <translation tag="{:.0f} g of {} · {}%" ja="{:.0f} g / {} · {}%"/>
+  <translation tag="{:.0f}% similar" ja="類似度 {:.0f}%"/>
   <translation tag="{:.0f}-{:.0f} Hz sweep" ja="{:.0f}-{:.0f} Hz スイープ"/>
   <translation tag="{:.0f}-{:.0f} Hz · about {} min" ja="{:.0f}-{:.0f} Hz · 約{}分"/>
   <translation tag="{:.1f} Hz apart" ja="{:.1f} Hz の差"/>

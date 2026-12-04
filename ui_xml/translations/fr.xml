@@ -6553,6 +6553,7 @@
   <translation tag="{2}" fr="{2}"/>
   <translation tag="{:.0f} g left" fr="reste {:.0f} g"/>
   <translation tag="{:.0f} g of {} · {}%" fr="{:.0f} g sur {} · {}%"/>
+  <translation tag="{:.0f}% similar" fr="{:.0f}% de similarité"/>
   <translation tag="{:.0f}-{:.0f} Hz sweep" fr="balayage {:.0f}-{:.0f} Hz"/>
   <translation tag="{:.0f}-{:.0f} Hz · about {} min" fr="{:.0f}-{:.0f} Hz · environ {} min"/>
   <translation tag="{:.1f} Hz apart" fr="{:.1f} Hz d&apos;écart"/>

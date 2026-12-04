@@ -6746,6 +6746,7 @@ translations:
   '{2}': '{2}'
   '{:.0f} g left': '{:.0f} g left'
   '{:.0f} g of {} · {}%': '{:.0f} g of {} · {}%'
+  '{:.0f}% similar': '{:.0f}% similar'
   '{:.0f}-{:.0f} Hz sweep': '{:.0f}-{:.0f} Hz sweep'
   '{:.0f}-{:.0f} Hz · about {} min': '{:.0f}-{:.0f} Hz · about {} min'
   '{:.1f} Hz apart': '{:.1f} Hz apart'

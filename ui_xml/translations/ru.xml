@@ -6616,6 +6616,7 @@
   <translation tag="{2}" ru="{2}"/>
   <translation tag="{:.0f} g left" ru="осталось {:.0f} г"/>
   <translation tag="{:.0f} g of {} · {}%" ru="{:.0f} г из {} · {}%"/>
+  <translation tag="{:.0f}% similar" ru="Сходство {:.0f}%"/>
   <translation tag="{:.0f}-{:.0f} Hz sweep" ru="развертка {:.0f}-{:.0f} Гц"/>
   <translation tag="{:.0f}-{:.0f} Hz · about {} min" ru="{:.0f}-{:.0f} Гц · примерно {} мин"/>
   <translation tag="{:.1f} Hz apart" ru="Разница {:.1f} Гц"/>
