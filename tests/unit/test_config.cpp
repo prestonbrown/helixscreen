@@ -3387,3 +3387,79 @@ TEST_CASE("Config::save() persists a document holding invalid UTF-8",
     CHECK(name.find(" 2.4") != std::string::npos);
     CHECK(name.find('\xff') == std::string::npos);
 }
+
+// ----------------------------------------------------------------------------
+// Factory defaults: the whole document, compared with ==
+// ----------------------------------------------------------------------------
+
+TEST_CASE_METHOD(ConfigTestFixture, "Config: reset_to_defaults builds the exact factory document",
+                 "[config][defaults][golden]") {
+    config.reset_to_defaults();
+    json doc = ConfigTestAccess::data(config);
+
+    // /input is covered key by key above; its touch_range is part of this builder.
+    const json touch_range = doc["input"]["touch_range"];
+    doc.erase("input");
+    CHECK(touch_range == json::parse(R"({"valid":false,"swap_axes":false,"min_x":0,"max_x":0,
+                                         "min_y":0,"max_y":0})"));
+
+    // 0.1f widens to the double 0.10000000149011612, not 0.1.
+    json expected = json::parse(R"({
+      "config_version": 0,
+      "active_printer_id": "default",
+      "log_path": "/tmp/helixscreen.log",
+      "dark_mode": true,
+      "theme": {"preset": 0},
+      "display": {"sleep_sec": 3600, "dim_sec": 600, "dim_brightness": 30, "drm_device": "",
+                  "gcode_render_mode": 0, "bed_mesh_render_mode": 0, "gpu_3d_blocked": false,
+                  "gpu_blur_blocked": false},
+      "gcode_viewer": {"tube_sides": 4},
+      "brightness": 80,
+      "sounds_enabled": false,
+      "completion_alert": 2,
+      "wizard_completed": false,
+      "wifi_expected": false,
+      "language": "en",
+      "printers": {
+        "show_printer_switcher": false,
+        "default": {
+          "moonraker_api_key": false,
+          "moonraker_host": "",
+          "moonraker_port": 7125,
+          "heaters": {"bed": "heater_bed", "hotend": "extruder"},
+          "temp_sensors": {"bed": "heater_bed", "hotend": "extruder"},
+          "motion": {"jog_speed_xy": 6000, "jog_speed_z": 600, "show_actual_position": false,
+                     "bed_map_clearance": 5, "layout": 0,
+                     "fine_inner": 0.10000000149011612, "fine_outer": 1.0,
+                     "coarse_inner": 1.0, "coarse_outer": 10.0,
+                     "turbo_inner": 10.0, "turbo_outer": 50.0},
+          "fans": {"part": "fan", "hotend": "heater_fan hotend_fan", "chamber": "",
+                   "exhaust": ""},
+          "leds": {"strip": "", "selected": []},
+          "extra_sensors": {},
+          "hardware": {"inventory": {}},
+          "default_macros": {
+            "load_filament": {"label": "Load", "gcode": "LOAD_FILAMENT"},
+            "unload_filament": {"label": "Unload", "gcode": "UNLOAD_FILAMENT"},
+            "macro_1": {"label": "Clean Nozzle", "gcode": "HELIX_CLEAN_NOZZLE"},
+            "macro_2": {"label": "Bed Level", "gcode": "HELIX_BED_MESH_IF_NEEDED"},
+            "cooldown": "SET_HEATER_TEMPERATURE HEATER=extruder TARGET=0\nSET_HEATER_TEMPERATURE HEATER=heater_bed TARGET=0"
+          }
+        }
+      }
+    })");
+    expected["config_version"] = kCurrentConfigVersion;
+
+    CHECK(doc == expected);
+    CHECK(doc.dump() == expected.dump());
+}
+
+TEST_CASE_METHOD(FreshConfigFixture, "Config: a first-boot config takes the host in its printer",
+                 "[config][defaults][golden]") {
+    const json& printer = ConfigTestAccess::data(config)["printers"]["default"];
+    CHECK(printer["moonraker_host"] == "127.0.0.1");
+    CHECK(printer["moonraker_port"] == 7125);
+    CHECK(config.get<int>("/printers/default/moonraker_port", 0) == 7125);
+    CHECK(printer["motion"]["fine_inner"] == 0.10000000149011612);
+    CHECK(printer["default_macros"].size() == 5);
+}
