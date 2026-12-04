@@ -38,10 +38,12 @@
          touch target, less where a column has no height to spare. -->
     <prop name="row_height" type="string" default="#touch_target_min"/>
     <prop name="length_height" type="string" default="#touch_target_min"/>
-    <!-- Where the heads crowd the tool cells (more than four up to 800x480,
-         more than six above it), Pick up / Park show their glyph alone. -->
+    <!-- Where the heads crowd the tool cells, Pick up / Park show their glyph
+         alone: any row of heads below 800x480 (an ultrawide's row has the
+         width), more than four at 800x480, more than six above it. -->
     <prop name="tool_action_crowded"
-          type="string" default="(tool_switcher_heads gt 4 and ui_breakpoint le 3) or tool_switcher_heads gt 6"/>
+          type="string"
+          default="(tool_switcher_heads gt 1 and ui_breakpoint le 2 and ui_is_ultrawide eq 0) or (tool_switcher_heads gt 4 and ui_breakpoint le 3) or tool_switcher_heads gt 6"/>
     <!-- A landscape 480x400: the rows' column is too narrow for the lengths
          and Extrude/Retract in one row, so Extrude/Retract join Purge/Clean. -->
     <prop name="ops_narrow" type="string" default="ui_breakpoint eq 2 and ui_is_ultrawide eq 0 and ui_is_portrait eq 0"/>

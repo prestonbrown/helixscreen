@@ -238,7 +238,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 }
 
 // Pick up and Park show their glyph alone where the heads crowd the tool row:
-// more than four up to 800x480, more than six above it. Alone, the button is no
+// any row of heads below 800x480 but an ultrawide's, more than four at 800x480,
+// more than six above it. Alone, the button is no
 // wider than its glyph and padding, at least a touch target, and gives the cells
 // the label's width; the label keeps its
 // text, so the button still names its action.
@@ -260,6 +261,9 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         {"800x480 five heads", 800, 480, "413", "287", 5, 2, true},
         {"800x480 nine heads, Pick up", 800, 480, "413", "287", 9, 1, true},
         {"480x272 six heads", 480, 272, "250", "144", 6, 2, true},
+        {"480x272 two heads", 480, 272, "250", "144", 2, 2, true},
+        {"480x400 two heads, Pick up", 480, 400, "238", "230", 2, 1, true},
+        {"1920x440 four heads", 1920, 440, "560", "230", 4, 2, false},
         {"1280x720 six heads", 1280, 720, "640", "400", 6, 2, false},
         {"1280x720 seven heads", 1280, 720, "640", "400", 7, 2, true},
     };
