@@ -59,7 +59,6 @@
       <calibration_live_heat name="cal_live_heat"/>
       <calibration_live_mesh name="cal_live_mesh"/>
       <calibration_live_shaper name="cal_live_shaper"/>
-      <calibration_live_belt name="cal_live_belt"/>
     </lv_obj>
     <lv_obj width="100%"
             height="content" style_pad_all="0" style_bg_opa="0" style_border_width="0" flex_flow="row"

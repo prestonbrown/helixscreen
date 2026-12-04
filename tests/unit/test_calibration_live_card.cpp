@@ -57,14 +57,6 @@ TEST_CASE("the heater card says which heater and method it is tuning", "[calibra
     CHECK(bed_pid.find("bed") != std::string::npos);
 }
 
-TEST_CASE("a belt fills its track up to the target mark", "[calibration_live]") {
-    CHECK(helix::ui::belt_fill_percent(0.0f) == 0);
-    CHECK(helix::ui::belt_fill_percent(-1.0f) == 0);
-    CHECK(helix::ui::belt_fill_percent(0.5f) == helix::ui::kBeltTargetPercent / 2);
-    CHECK(helix::ui::belt_fill_percent(1.0f) == helix::ui::kBeltTargetPercent);
-    CHECK(helix::ui::belt_fill_percent(1.7f) == helix::ui::kBeltTargetPercent);
-}
-
 TEST_CASE("the mesh stays dimmed where the probe has not been", "[calibration_live]") {
     CHECK(helix::ui::mesh_unprobed_percent(0, 49) == 100);
     CHECK(helix::ui::mesh_unprobed_percent(49, 49) == 0);
