@@ -3,12 +3,9 @@
 #pragma once
 
 #include "i_moonraker_client.h"
-#include "moonraker_api.h" // complete type: free_abandoned_clients() destroys one
 #include "moonraker_events.h"
 #include "moonraker_manager.h"
 
-#include <chrono>
-#include <cstddef>
 #include <memory>
 #include <mutex>
 
@@ -25,20 +22,6 @@ class MoonrakerManagerTestAccess {
     static void install_client(MoonrakerManager& mgr, std::unique_ptr<IMoonrakerClient> client) {
         mgr.m_client = std::move(client);
         mgr.m_initialized = true;
-    }
-
-    static void set_client_drain_timeout(MoonrakerManager& mgr, std::chrono::milliseconds timeout) {
-        mgr.m_client_drain_timeout = timeout;
-    }
-
-    /// Clients shutdown() left allocated because a callback of theirs never returned.
-    static size_t abandoned_client_count() {
-        return MoonrakerManager::abandoned_transports().size();
-    }
-
-    /// Frees the abandoned clients. Only once nothing holds their callbacks.
-    static void free_abandoned_clients() {
-        MoonrakerManager::abandoned_transports().clear();
     }
 
     /// Whether a PrintStopReasonTracker is tapping the manager's client.
