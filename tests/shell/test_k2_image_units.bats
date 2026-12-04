@@ -55,8 +55,9 @@ setup() {
     # shellcheck disable=SC1090
     . "$service_patched"
     . "$WORKTREE_ROOT/scripts/lib/installer/platform.sh"
-    unset _HELIX_CAMERA_SOURCED _HELIX_RECOVERY_SOURCED
+    unset _HELIX_CAMERA_SOURCED _HELIX_RECOVERY_SOURCED _HELIX_COMPETING_UIS_SOURCED
     . "$WORKTREE_ROOT/scripts/lib/installer/camera.sh"
+    . "$WORKTREE_ROOT/scripts/lib/installer/competing_uis.sh"
     . "$WORKTREE_ROOT/scripts/lib/installer/recovery.sh"
     # shellcheck disable=SC1090
     . "$main_patched"
@@ -167,4 +168,23 @@ on_community_image() { : > "$HELIX_K2_IMAGE_SENTINEL"; }
     configure_local_recovery "k2"
 
     grep -q "installed" "$BATS_TEST_TMPDIR/recovery"
+}
+
+@test "install notices: no stock UI or stock AI notice on the community image" {
+    on_community_image
+    run _host_ships_a_stock_ui
+    [ "$status" -ne 0 ] || fail "the image is treated as shipping a stock UI"
+
+    log_warn() { echo "WARN $*"; }
+    run print_k2_stock_ai_notice "k2"
+    [ -z "$output" ] || fail "stock AI notice printed on the image: $output"
+}
+
+@test "install notices: a stock K2 still ships a stock UI and gets the AI notice" {
+    run _host_ships_a_stock_ui
+    [ "$status" -eq 0 ]
+
+    log_warn() { echo "WARN $*"; }
+    run print_k2_stock_ai_notice "k2"
+    [ -n "$output" ]
 }
