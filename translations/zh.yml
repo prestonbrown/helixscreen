@@ -4557,6 +4557,8 @@ translations:
   Runs everything this printer needs, in order: '按顺序运行此打印机所需的一切'
   Runs everything this printer needs, in order ·: '按顺序运行此打印机所需的一切 ·'
   "Runs on its own, about {}": "自动运行，约 {}"
+  ? 'Runs the calibration twice: the first run switches the motors off so you can move the printhead to the middle and the bed to the bottom by hand, the second calibrates.'
+  : "校准运行两次：第一次关闭电机，以便你用手将工具头移到中间、将热床移到最低处；第二次进行校准。"
   Runs the printer's tool offset calibration for every tool.: 为所有工具运行打印机的工具偏移校准。
   'SAVE_CONFIG failed: {}. Tool offsets were applied but not saved. Run SAVE_CONFIG manually or they will be lost on restart.': SAVE_CONFIG 失败：{}。工具偏移已应用但未保存。请手动执行 SAVE_CONFIG，否则重启后将丢失。
   ? 'SAVE_CONFIG failed: {}. Z-offset was applied but not saved. Run SAVE_CONFIG manually or the offset will be lost on restart.'

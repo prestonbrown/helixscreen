@@ -4557,6 +4557,8 @@ translations:
   Runs everything this printer needs, in order: 'Esegue tutto ciò che serve a questa stampante, in ordine'
   Runs everything this printer needs, in order ·: 'Esegue tutto ciò che serve a questa stampante, in ordine ·'
   "Runs on its own, about {}": "Procede da sola, circa {}"
+  ? 'Runs the calibration twice: the first run switches the motors off so you can move the printhead to the middle and the bed to the bottom by hand, the second calibrates.'
+  : "Esegue la calibrazione due volte: la prima spegne i motori così puoi spostare a mano la testina al centro e il piano in fondo, la seconda calibra."
   Runs the printer's tool offset calibration for every tool.: Esegue la calibrazione degli offset degli strumenti della stampante per tutti gli strumenti.
   'SAVE_CONFIG failed: {}. Tool offsets were applied but not saved. Run SAVE_CONFIG manually or they will be lost on restart.': 'SAVE_CONFIG non riuscito: {}. Gli offset strumento sono stati applicati ma non salvati. Esegui SAVE_CONFIG manualmente o andranno persi al riavvio.'
   ? 'SAVE_CONFIG failed: {}. Z-offset was applied but not saved. Run SAVE_CONFIG manually or the offset will be lost on restart.'

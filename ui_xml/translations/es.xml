@@ -4406,6 +4406,7 @@
   <translation tag="Runs everything this printer needs, in order ·" es="Ejecuta todo lo que necesita esta impresora, en orden ·"/>
   <translation tag="Runs on its own once started" es="Funciona solo una vez iniciado"/>
   <translation tag="Runs on its own, about {}" es="Funciona solo, unos {}"/>
+  <translation tag="Runs the calibration twice: the first run switches the motors off so you can move the printhead to the middle and the bed to the bottom by hand, the second calibrates." es="Ejecuta la calibración dos veces: la primera apaga los motores para que muevas a mano el cabezal al centro y la cama hasta abajo; la segunda calibra."/>
   <translation tag="Runs the printer&apos;s tool offset calibration for every tool." es="Ejecuta la calibración de offsets de herramienta de la impresora para todas las herramientas."/>
   <translation tag="SAVE_CONFIG failed: {}. Tool offsets were applied but not saved. Run SAVE_CONFIG manually or they will be lost on restart." es="SAVE_CONFIG falló: {}. Los offsets de herramienta se aplicaron pero no se guardaron. Ejecuta SAVE_CONFIG manualmente o se perderán al reiniciar."/>
   <translation tag="SAVE_CONFIG failed: {}. Z-offset was applied but not saved. Run SAVE_CONFIG manually or the offset will be lost on restart." es="SAVE_CONFIG falló: {}. El Z-offset se aplicó pero no se guardó. Ejecuta SAVE_CONFIG manualmente o se perderá al reiniciar."/>

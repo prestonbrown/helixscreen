@@ -4466,6 +4466,7 @@
   <translation tag="Runs everything this printer needs, in order ·" ru="Выполняет всё, что нужно этому принтеру, по порядку ·"/>
   <translation tag="Runs on its own once started" ru="После запуска работает сам"/>
   <translation tag="Runs on its own, about {}" ru="Работает сам, около {}"/>
+  <translation tag="Runs the calibration twice: the first run switches the motors off so you can move the printhead to the middle and the bed to the bottom by hand, the second calibrates." ru="Запускает калибровку дважды: первый запуск отключает моторы, чтобы вы вручную переместили печатающую головку в центр, а стол в самый низ, второй калибрует."/>
   <translation tag="Runs the printer&apos;s tool offset calibration for every tool." ru="Запускает калибровку смещений инструментов принтера для всех инструментов."/>
   <translation tag="SAVE_CONFIG failed: {}. Tool offsets were applied but not saved. Run SAVE_CONFIG manually or they will be lost on restart." ru="Ошибка SAVE_CONFIG: {}. Смещения инструментов применены, но не сохранены. Выполните SAVE_CONFIG вручную, иначе они будут потеряны при перезапуске."/>
   <translation tag="SAVE_CONFIG failed: {}. Z-offset was applied but not saved. Run SAVE_CONFIG manually or the offset will be lost on restart." ru="Ошибка SAVE_CONFIG: {}. Z-смещение применено, но не сохранено. Выполните SAVE_CONFIG вручную, иначе смещение будет потеряно при перезапуске."/>

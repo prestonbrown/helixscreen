@@ -19,7 +19,9 @@ constexpr uint32_t kHomingMs = 5 * kMinuteMs;
 // clang-format off
 const std::array<RoutineInfo, kRoutineCount> kInfos{{
     {"motor_calibration", TR_NOOP("Motor calibration"),
-     TR_NOOP("Calibrate a motor the firmware reports as uncalibrated"),
+     TR_NOOP("Runs the calibration twice: the first run switches the motors off so you can move "
+             "the printhead to the middle and the bed to the bottom by hand, the second "
+             "calibrates."),
      TR_NOOP("Run it when the printer asks for it, or to troubleshoot a motor."),
      Tier::OnRequest, 5, false, true, false, kPrereqBedClear},
     {"extruder_calibration", TR_NOOP("Extruder motor calibration"),
