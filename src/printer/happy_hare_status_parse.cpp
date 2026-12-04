@@ -4,6 +4,7 @@
 #include "happy_hare_status_parse.h"
 
 #include "ams_status_json.h"
+#include "gcode_response_lines.h"
 #include "json_utils.h"
 #include "text_io.h"
 
@@ -716,6 +717,111 @@ MmuStatusDelta parse_mmu_status(const nlohmann::json& mmu) {
         }
     }
     return d;
+}
+
+namespace {
+
+/// Minutes from MMU_HEATER's "4 hours 59 minutes" / "1 hour" / "<1 minute" wording.
+std::optional<int> parse_report_minutes(std::string_view text) {
+    const auto words = tio::split_ws(text);
+    std::optional<int> total;
+    for (size_t i = 0; i < words.size(); ++i) {
+        if (words[i] == "<1") {
+            total = total.value_or(0);
+            continue;
+        }
+        const auto n = tio::parse_int<int>(words[i]);
+        if (!n || i + 1 >= words.size()) {
+            continue;
+        }
+        const std::string_view unit = words[i + 1];
+        if (unit.substr(0, 4) == "hour") {
+            total = total.value_or(0) + *n * 60;
+        } else if (unit.substr(0, 6) == "minute") {
+            total = total.value_or(0) + *n;
+        }
+    }
+    return total;
+}
+
+/// The text after @p prefix when @p line starts with it.
+std::optional<std::string_view> after_prefix(std::string_view line, std::string_view prefix) {
+    if (line.substr(0, prefix.size()) != prefix) {
+        return std::nullopt;
+    }
+    return line.substr(prefix.size());
+}
+
+/// The number that follows @p marker anywhere in @p line.
+std::optional<float> number_after(std::string_view line, std::string_view marker) {
+    const size_t at = line.find(marker);
+    if (at == std::string_view::npos) {
+        return std::nullopt;
+    }
+    return tio::parse_leading<float>(line.substr(at + marker.size()));
+}
+
+template <typename T> void keep_max(std::optional<T>& slot, std::optional<T> value) {
+    if (value && (!slot || *value > *slot)) {
+        slot = value;
+    }
+}
+
+} // namespace
+
+std::optional<DryingReport> parse_drying_report(std::string_view text) {
+    std::optional<DryingReport> report;
+    for (std::string_view raw : tio::lines(text)) {
+        const std::string_view line = tio::trim(strip_respond_info_prefix(tio::trim(raw)));
+        if (line == "MMU filament drying cycle started:" ||
+            line == "MMU is in filament drying cycle:") {
+            report.emplace();
+            continue;
+        }
+        if (!report) {
+            continue;
+        }
+        if (const auto gates = after_prefix(line, "Drying filaments in gates:")) {
+            for (std::string_view g : tio::lines(*gates, ',')) {
+                if (const auto gate = tio::parse_int<int>(tio::trim(g))) {
+                    report->gates.push_back(*gate);
+                }
+            }
+        } else if (const auto cycle = after_prefix(line, "Cycle time:")) {
+            // "5 hours (remaining: 4 hours 59 minutes)"
+            const size_t open = cycle->find("(remaining:");
+            report->time_min = parse_report_minutes(cycle->substr(0, open));
+            if (open != std::string_view::npos) {
+                const std::string_view rest = cycle->substr(open + 11);
+                report->remaining_min = parse_report_minutes(rest.substr(0, rest.find(')')));
+            }
+        } else if (const auto humidity = after_prefix(line, "Target humidity:")) {
+            report->humidity_target = tio::parse_leading<float>(*humidity);
+        } else if (const auto temp = after_prefix(line, "Drying temp:")) {
+            report->temp_c = tio::parse_leading<float>(*temp);
+        } else if (line.substr(0, 15) == "Per-gate dryer ") {
+            // "...heaters: 2). Humidity target 15.0%"; Happy Hare 3 spells it "Humidty".
+            for (const std::string_view marker : {"Humidity target ", "Humidty target "}) {
+                if (const auto v = number_after(line, marker)) {
+                    report->humidity_target = v;
+                }
+            }
+        } else if (line.substr(0, 5) == "Gate " &&
+                   line.find(": Drying ") != std::string_view::npos) {
+            // "Gate 0: Drying PLA 45.0°C (target 50.0°C), humidity 20.0%, 2 hours remaining"
+            keep_max(report->temp_c, number_after(line, "(target "));
+            constexpr std::string_view kRemaining = " remaining";
+            if (line.size() > kRemaining.size() &&
+                line.substr(line.size() - kRemaining.size()) == kRemaining) {
+                const std::string_view head = line.substr(0, line.size() - kRemaining.size());
+                const size_t comma = head.rfind(", ");
+                if (comma != std::string_view::npos) {
+                    keep_max(report->remaining_min, parse_report_minutes(head.substr(comma + 2)));
+                }
+            }
+        }
+    }
+    return report;
 }
 
 } // namespace helix::happy_hare

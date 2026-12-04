@@ -799,10 +799,13 @@ void AmsEnvironmentOverlay::publish_selected_zone() {
     lv_subject_set_int(&drying_active_subject_, dryer.active ? 1 : 0);
 
     if (dryer.active) {
-        int hours = dryer.remaining_min / 60;
-        int mins = dryer.remaining_min % 60;
-        snprintf(drying_text_buf_, sizeof(drying_text_buf_), "%s: %d:%02d %s", lv_tr("Drying"),
-                 hours, mins, lv_tr("left"));
+        // 0 is a cycle whose end the dryer does not report: no time left is shown.
+        if (dryer.remaining_min > 0) {
+            snprintf(drying_text_buf_, sizeof(drying_text_buf_), "%s: %d:%02d %s", lv_tr("Drying"),
+                     dryer.remaining_min / 60, dryer.remaining_min % 60, lv_tr("left"));
+        } else {
+            snprintf(drying_text_buf_, sizeof(drying_text_buf_), "%s", lv_tr("Drying"));
+        }
         lv_subject_copy_string(&drying_text_subject_, drying_text_buf_);
 
         int progress = dryer.get_progress_pct();
@@ -843,7 +846,11 @@ void AmsEnvironmentOverlay::publish_selected_zone() {
     if (dryer.supported) {
         populate_presets();
         if (!dryer_inputs_edited_) {
-            auto_select_preset();
+            if (dryer.active) {
+                show_running_cycle_in_inputs(dryer);
+            } else {
+                auto_select_preset();
+            }
         }
     }
 
@@ -1021,6 +1028,33 @@ void AmsEnvironmentOverlay::apply_preset(int index) {
 
     spdlog::debug("[{}] Applied preset: {} ({}°C, {}min)", get_name(), preset.name, preset.temp_c,
                   preset.duration_min);
+}
+
+void AmsEnvironmentOverlay::show_running_cycle_in_inputs(const DryerInfo& dryer) {
+    // A value the dryer does not report is left blank rather than showing a preset's as
+    // the running cycle's.
+    char buf[16] = "";
+    if (temp_input_) {
+        if (dryer.target_temp_c > 0.0f) {
+            snprintf(buf, sizeof(buf), "%.0f", dryer.target_temp_c);
+        }
+        lv_textarea_set_text(temp_input_, buf);
+    }
+    if (duration_input_) {
+        const int left = dryer.remaining_min > 0 ? dryer.remaining_min : dryer.duration_min;
+        buf[0] = '\0';
+        if (left > 0) {
+            snprintf(buf, sizeof(buf), "%d", left);
+        }
+        lv_textarea_set_text(duration_input_, buf);
+    }
+    if (humidity_target_input_) {
+        buf[0] = '\0';
+        if (dryer.cycle_humidity_target) {
+            snprintf(buf, sizeof(buf), "%.0f", *dryer.cycle_humidity_target);
+        }
+        lv_textarea_set_text(humidity_target_input_, buf);
+    }
 }
 
 void AmsEnvironmentOverlay::auto_select_preset() {

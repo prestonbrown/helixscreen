@@ -144,6 +144,10 @@ class AmsEnvironmentOverlay : public OverlayBase {
     /// Auto-select preset based on loaded materials
     void auto_select_preset();
 
+    /// While a cycle runs, the fields show it: its target, the time it has left (or its
+    /// length) and its humidity target, each blank when the dryer does not report it.
+    void show_running_cycle_in_inputs(const DryerInfo& dryer);
+
     /// Start or stop drying on the shown zone's unit.
     void handle_start_stop();
 

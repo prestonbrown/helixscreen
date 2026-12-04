@@ -6,6 +6,7 @@
 #include "ui_update_queue.h"
 #include "ui_utils.h"
 
+#include "../fake_moonraker_client.h"
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/filament_accounting_cases.h"
 #include "../test_helpers/mock_printer.h"
@@ -361,6 +362,11 @@ class AmsBackendHappyHareTestHelper : public AmsBackendHappyHare {
 
     void set_spoolman_mode(SpoolmanMode mode) {
         system_info_.spoolman_mode = mode;
+    }
+
+    /// One notify_gcode_response line, as the console handler hands it on.
+    void feed_console(const std::string& text) {
+        HappyHareTestAccess::console_text(*this, text);
     }
 
     void set_selector_type(const std::string& type) {
@@ -7873,4 +7879,127 @@ TEST_CASE("a multi-color spool linked on Happy Hare settles on the gate map's ec
         helix::ui::UpdateQueue::instance().drain();
     }
     CHECK_FALSE(helix::ams::lane_sources(rig.reg->lane_id(3)).pending.has_value());
+}
+
+// Released Happy Hare publishes only drying_state; a cycle's time and settings reach
+// a client through MMU_HEATER's console report.
+
+namespace {
+const char* const kConsoleDryStart = "// MMU filament drying cycle started:\n"
+                                     "// Drying filaments in gates: 0,1,2,3\n"
+                                     "// Cycle time: 5 hours (remaining: 4 hours 59 minutes)\n"
+                                     "// Target humidity: 15.0% (current: 17.0%)\n"
+                                     "// Drying temp: 35.0\xC2\xB0"
+                                     "C (current: 28.5\xC2\xB0"
+                                     "C)";
+const nlohmann::json kAllGatesDrying = {{"drying_state", {"active", "active", "active", "active"}}};
+const nlohmann::json kNoGateDrying = {{"drying_state", {"", "", "", ""}}};
+
+int heater_queries(const std::vector<std::string>& gcodes) {
+    return static_cast<int>(std::count(gcodes.begin(), gcodes.end(), "MMU_HEATER"));
+}
+
+struct HhDryer {
+    helix::test::RegisteredBackend<AmsBackendHappyHareTestHelper> helper_reg;
+    AmsBackendHappyHareTestHelper& helper = *helper_reg;
+    std::time_t wall = 1'000'000;
+    HhDryer() {
+        helper.initialize_test_gates(4);
+        HappyHareTestAccess::dryer_info(helper).supported = true;
+        helper.test_set_clock([this] { return wall; });
+    }
+};
+} // namespace
+
+TEST_CASE_METHOD(HhDryer, "Happy Hare cycle started at the console shows its own time",
+                 "[ams][happy_hare][dryer][drying_report]") {
+    // The report and the frame that shows the gates drying arrive in either order.
+    if (GENERATE(true, false)) {
+        helper.test_parse_mmu_state(kAllGatesDrying);
+        helper.feed_console(kConsoleDryStart);
+    } else {
+        helper.feed_console(kConsoleDryStart);
+        helper.test_parse_mmu_state(kAllGatesDrying);
+    }
+
+    const DryerInfo d = helper.get_dryer_info(0);
+    CHECK(d.remaining_min == 299);
+    CHECK(d.duration_min == 300);
+    CHECK(d.cycle_humidity_target == 15.0f);
+    wall += 600;
+    CHECK(helper.get_dryer_info(0).remaining_min == 289);
+    // Happy Hare described it, so nothing asks it to.
+    helper.test_parse_mmu_state({{"action", "Idle"}});
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(heater_queries(helper.captured_gcodes) == 0);
+
+    // Once the gates stop drying the cycle is over and nothing of it is shown again.
+    helper.test_parse_mmu_state(kNoGateDrying);
+    helper.test_parse_mmu_state(kAllGatesDrying);
+    const DryerInfo next = helper.get_dryer_info(0);
+    CHECK(next.remaining_min == 0);
+    CHECK(next.duration_min == 0);
+    CHECK_FALSE(next.cycle_humidity_target);
+}
+
+TEST_CASE_METHOD(HhDryer, "Happy Hare cycle nothing described shows no time and is asked once",
+                 "[ams][happy_hare][dryer][drying_report]") {
+    // HelixScreen's own earlier cycle, finished at the printer.
+    REQUIRE(helper.start_drying(50.0f, 90, -1, 0).success());
+    helper.test_parse_mmu_state(kAllGatesDrying);
+    helper.test_parse_mmu_state(kNoGateDrying);
+    helper.clear_captured_gcodes();
+
+    // A cycle started by a macro while HelixScreen was away: drying_state alone.
+    helper.test_parse_mmu_state(kAllGatesDrying);
+    const DryerInfo d = helper.get_dryer_info(0);
+    CHECK(d.active);
+    CHECK(d.remaining_min == 0);
+    CHECK(d.duration_min == 0);
+    CHECK_FALSE(d.cycle_humidity_target);
+
+    // A start's own report follows within moments, so the query waits for it.
+    helper.test_parse_mmu_state({{"action", "Idle"}});
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(heater_queries(helper.captured_gcodes) == 0);
+    wall += 5;
+    helper.test_parse_mmu_state({{"action", "Idle"}});
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(heater_queries(helper.captured_gcodes) == 1);
+    wall += 60;
+    helper.test_parse_mmu_state({{"action", "Idle"}});
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(heater_queries(helper.captured_gcodes) == 1);
+
+    // Its answer is the status form of the report.
+    helper.feed_console("// MMU is in filament drying cycle:\n"
+                        "// Drying filaments in gates: 0,1,2,3\n"
+                        "// Cycle time: 2 hours (remaining: 1 hour 30 minutes)\n"
+                        "// Target humidity: 25.0% (current: 30.0%)");
+    CHECK(helper.get_dryer_info(0).remaining_min == 90);
+    CHECK(helper.get_dryer_info(0).duration_min == 120);
+    CHECK(helper.get_dryer_info(0).cycle_humidity_target == 25.0f);
+}
+
+TEST_CASE("Happy Hare drying report arrives through the console",
+          "[ams][happy_hare][dryer][drying_report]") {
+    helix::test::FakeMoonrakerClient client;
+    helix::test::RegisteredBackend<AmsBackendHappyHareTestHelper> helper_reg(nullptr, &client);
+    AmsBackendHappyHareTestHelper& helper = *helper_reg;
+    helper.initialize_test_gates(4);
+    HappyHareTestAccess::dryer_info(helper).supported = true;
+    std::time_t wall = 1'000'000;
+    helper.test_set_clock([&wall] { return wall; });
+    HappyHareTestAccess::on_started(helper);
+    helper.test_parse_mmu_state(kAllGatesDrying);
+
+    REQUIRE(client.fire_notification("notify_gcode_response",
+                                     nlohmann::json{{"params", {kConsoleDryStart}}}));
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(helper.get_dryer_info(0).remaining_min == 299);
+
+    // Stopping leaves no console handler behind.
+    helper.set_running(true);
+    helper.stop();
+    CHECK(client.handler_count("notify_gcode_response", "hh_drying_report") == 0);
 }
